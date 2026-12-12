@@ -12,14 +12,13 @@ impl Any {
     /// by-value operand would already have been established by the caller,
     /// which is why the signature, not the caller, carries the laziness —
     /// generated code cannot spell the eager call at all. `FnOnce`, since
-    /// the operand is established at most once; a `Result`, since
-    /// establishing it may throw, and that throw is this operation's.
+    /// the operand is established at most once.
     /// <https://tc39.es/ecma262/#sec-binary-logical-operators>
-    pub fn logical_and(self, rhs: impl FnOnce() -> Result<Self, Self>) -> Result<Self, Self> {
+    pub fn logical_and(self, rhs: impl FnOnce() -> Self) -> Self {
         if self.clone().to_boolean() {
             rhs()
         } else {
-            Ok(self)
+            self
         }
     }
 }

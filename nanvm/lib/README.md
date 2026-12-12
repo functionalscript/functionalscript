@@ -2,9 +2,19 @@
 
 The Rust runtime for FunctionalScript. Compiled modules, native callers and
 the generated operator corpus use the concrete types in `nanvm_lib::vm`.
-`Module` is `fn() -> Result<Any, Any>`. The Rust value holds a tagged enum,
+`Module` is `fn() -> Any`. The Rust value holds a tagged enum,
 and L0 exposes a NaN-boxed handle ABI. [VM](./src/vm/README.md) ·
 [L0](./src/l0/abi.rs)
+
+VM operations, generated functions and modules return their values directly.
+A language `throw` or a VM error panics. A host can wrap a computation in
+[`catch_throw(|| exports(module))`](src/vm/throw.rs) to recover the original
+value when Rust unwinds. Other Rust panics continue unwinding. Compiler
+diagnostics, I/O and JSON serialization retain their own error types.
+
+With `panic = "abort"`, Rust cannot recover from a panic. The dedicated
+[L0 Wasm host](../l0-wasm/src/lib.rs) records VM throws for its caller
+before trapping. A standalone compiled Wasm module has no such handler.
 
 See [`todo/fjs-nanvm-integration.md`](../../todo/fjs-nanvm-integration.md) and [`nanvm/lib/todo/`](./todo/) for design notes.
 
@@ -59,7 +69,7 @@ Operators on [`Any`](src/vm/any/mod.rs) (the top-level VM value type).
 
 | Operator | Description         | `Any` | Notes |
 |----------|---------------------|----------|-------|
-| `&&`     | Logical AND         | ✅       | [`any/and.rs`](src/vm/any/and.rs) — `Any::logical_and()` method (no `core::ops` trait fits: Rust's own `&&` takes `bool`); the right operand is a thunk, `impl FnOnce() -> Result<Any, Any>`, established only if the left is truthy, so `false && (1n / 0n)` is `false` as in JS |
+| `&&`     | Logical AND         | ✅       | [`any/and.rs`](src/vm/any/and.rs) — `Any::logical_and()` method (no `core::ops` trait fits: Rust's own `&&` takes `bool`); the right operand is a thunk, `impl FnOnce() -> Any`, established only if the left is truthy, so `false && (1n / 0n)` is `false` as in JS |
 | `\|\|`   | Logical OR          | ✅       | [`any/or.rs`](src/vm/any/or.rs) — `Any::logical_or()` method, same reason and same thunk, established only if the left is falsy |
 | `??`     | Nullish coalescing  | ✅       | [`any/nullish_coalescing.rs`](src/vm/any/nullish_coalescing.rs) — `Any::nullish_coalescing()` method, checks the `Any::Nullish` variant and evaluates the right-hand thunk only for `null` or `undefined` |
 
@@ -67,7 +77,7 @@ Operators on [`Any`](src/vm/any/mod.rs) (the top-level VM value type).
 
 | Operator   | Description         | `Any` | Notes |
 |------------|---------------------|----------|-------|
-| `?:`       | Conditional         | ✅       | [`any/conditional.rs`](src/vm/any/conditional.rs) — `Any::conditional()` method; the EDAG's `["?:", c, t, e]` (`op3Id`), covered by the corpus as a `Group3`. Both arms are thunks, `impl FnOnce() -> Result<Any, Any>`, and exactly the selected one is established — the corpus's `unreached` cases prove it on this side as amnesia's proof does on the FunctionalScript side |
+| `?:`       | Conditional         | ✅       | [`any/conditional.rs`](src/vm/any/conditional.rs) — `Any::conditional()` method; the EDAG's `["?:", c, t, e]` (`op3Id`), covered by the corpus as a `Group3`. Both arms are thunks, `impl FnOnce() -> Any`, and exactly the selected one is established — the corpus's `unreached` cases prove it on this side as amnesia's proof does on the FunctionalScript side |
 | `entry`    | The `entry` helper  | ✅       | [`any/mod.rs`](src/vm/any/mod.rs) — `Any::entry(key)` method, the body of the language's helper, `(a, b) => { const x = Object.getOwnPropertyDescriptor(a, b); return x?.enumerable ? x.value : undefined; }`, which the EDAG's `['entry']` node is as a function value and the Rust output binds as a static function of two arguments: the value of the enumerable own property the key names, an `Object`'s field by last-duplicate-wins flat lookup ([`object/own_property.rs`](src/vm/object/own_property.rs)), an `Array`'s element or a `String`'s code unit by its canonical index string ([`array/member_access.rs`](src/vm/array/member_access.rs), [`string/member_access.rs`](src/vm/string/member_access.rs)) — and `undefined` for a `length`, and for anything of a function, `Number`, `Boolean` or `BigInt`, as for every absent key; no getter invocation and no prototype chain; the receiver is checked before the key converts, so a nullish one throws whatever the key, and the key converts by `to_string` as `ToPropertyKey` does |
 | `hasEntry` | The `hasEntry` helper | ✅     | [`any/mod.rs`](src/vm/any/mod.rs) — `Any::has_entry(key)` method, the body of the helper beside `entry`, `(a, b) => { const x = Object.getOwnPropertyDescriptor(a, b); return x?.enumerable === true; }`, the EDAG's `['hasEntry']` as a function value: the presence of the same enumerable own property, `true` for one holding `undefined`, by the one lookup `entry` makes, with the same receiver check and key conversion |
 | `.` / `[]` | Member access       | ✅       | [`any/dot.rs`](src/vm/any/dot.rs) — `Any::dot(a, key).end()`, the one property read: `dot` dispatches to [`array/member_access.rs`](src/vm/array/member_access.rs), [`string/member_access.rs`](src/vm/string/member_access.rs), [`object/member_access.rs`](src/vm/object/member_access.rs) and [`function/member_access.rs`](src/vm/function/member_access.rs); `Number`/`Boolean`/`BigInt` have no own properties, so every key on one answers `undefined`; no prototype chain and no getters; a built-in member function is reached by a call, never a read (the chains row below) |

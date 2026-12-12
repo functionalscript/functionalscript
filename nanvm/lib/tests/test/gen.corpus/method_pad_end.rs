@@ -14,15 +14,15 @@ const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
 pub fn run() {
     static LITERAL_0: StaticString = ascii("a");
     static LITERAL_1: StaticString = ascii(".");
-    check("dots", scope(|| { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::PAD_END).end_call(|| Ok([f64_any(0x4010000000000000), String::from_static(&LITERAL_1).to_any()])) }), string_any("a..."));
+    check("dots", || { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::PAD_END).end_call(|| [f64_any(0x4010000000000000), String::from_static(&LITERAL_1).to_any()]) }, string_any("a..."));
     static LITERAL_2: StaticString = ascii("abc");
     static LITERAL_3: StaticString = ascii("xy");
-    check("cut", scope(|| { Any::known_dot(String::from_static(&LITERAL_2).to_any(), &member_functions::PAD_END).end_call(|| Ok([f64_any(0x4020000000000000), String::from_static(&LITERAL_3).to_any()])) }), string_any("abcxyxyx"));
-    check("spaces", scope(|| { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::PAD_END).end_call(|| Ok([f64_any(0x4008000000000000)])) }), string_any("a  "));
+    check("cut", || { Any::known_dot(String::from_static(&LITERAL_2).to_any(), &member_functions::PAD_END).end_call(|| [f64_any(0x4020000000000000), String::from_static(&LITERAL_3).to_any()]) }, string_any("abcxyxyx"));
+    check("spaces", || { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::PAD_END).end_call(|| [f64_any(0x4008000000000000)]) }, string_any("a  "));
     use nanvm_lib::vm::known_strings::EMPTY as LITERAL_4;
-    check("emptyFill", scope(|| { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::PAD_END).end_call(|| Ok([f64_any(0x4014000000000000), String::from_static(&LITERAL_4).to_any()])) }), string_any("a"));
+    check("emptyFill", || { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::PAD_END).end_call(|| [f64_any(0x4014000000000000), String::from_static(&LITERAL_4).to_any()]) }, string_any("a"));
     static LITERAL_5: StaticString = ascii("x");
-    check("shorter", scope(|| { Any::known_dot(String::from_static(&LITERAL_2).to_any(), &member_functions::PAD_END).end_call(|| Ok([f64_any(0x4000000000000000), String::from_static(&LITERAL_5).to_any()])) }), string_any("abc"));
+    check("shorter", || { Any::known_dot(String::from_static(&LITERAL_2).to_any(), &member_functions::PAD_END).end_call(|| [f64_any(0x4000000000000000), String::from_static(&LITERAL_5).to_any()]) }, string_any("abc"));
     static LITERAL_6: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000003]);
-    check_throws("bigintLength", scope(|| { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::PAD_END).end_call(|| Ok([BigInt::from_static(&LITERAL_6).to_any()])) }));
+    check_throws("bigintLength", || { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::PAD_END).end_call(|| [BigInt::from_static(&LITERAL_6).to_any()]) });
 }

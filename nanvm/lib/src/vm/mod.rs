@@ -32,6 +32,7 @@ mod storage;
 mod string;
 mod string_coercion;
 mod string_numeric_literal;
+mod throw;
 pub mod unstable;
 
 pub use crate::vm::{
@@ -55,6 +56,7 @@ pub use crate::vm::{
         bigint, utf16,
     },
     string::{String, to_string::ToString},
+    throw::catch_throw,
 };
 
 /// The whole runtime as a value, for this crate's tests: a compiled module
@@ -66,7 +68,9 @@ pub use crate::vm::runtime::compiled::runtime;
 /// A compiled module, and its export object read through the runtime value.
 pub use crate::vm::runtime::{Module, exports};
 
-pub(crate) use crate::vm::impls::ContainerWrapper;
+#[cfg(all(target_arch = "wasm32", panic = "abort"))]
+pub(crate) use crate::vm::throw::install_throw_handler;
+pub(crate) use crate::vm::{impls::ContainerWrapper, throw::throw};
 
 #[cfg(test)]
 pub(crate) use static_value::descriptor_loads;
@@ -75,4 +79,15 @@ pub(crate) use static_value::descriptor_loads;
 mod test {
     pub(super) mod deep;
     pub(super) mod function;
+
+    /// An aborting build cannot resume a test after a throw.
+    #[track_caller]
+    pub(super) fn assert_throws<T>(f: impl FnOnce() -> T, expected: super::Any) {
+        if cfg!(panic = "unwind") {
+            match super::catch_throw(f) {
+                Err(e) => assert_eq!(e, expected),
+                Ok(_) => panic!("expected a VM throw: {expected:?}"),
+            }
+        }
+    }
 }

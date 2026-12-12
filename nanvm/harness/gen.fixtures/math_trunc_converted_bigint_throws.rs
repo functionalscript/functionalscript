@@ -14,12 +14,11 @@ const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 #[allow(unused_variables)]
-pub fn module() -> Result<Any, Any> {
+pub fn module() -> Any {
     static LITERAL_0: StaticString = ascii("function trunc() { [native code] }");
-    let linked_values: Result<_, Any> = {
-        Ok(({ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() }, Function::function_with_text({ fn math_trunc(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Any::argument(_args, 0).to_number().map(|v| v.trunc().to_any()) } math_trunc }, 1, [], Some(String::from_static(&LITERAL_0))).to_any(),))
+    let (runtime, builtin_math_trunc) = {
+        ({ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() }, Function::function_with_text({ fn math_trunc(_self: &Function, _args: Values<'_>) -> Any { Any::argument(_args, 0).to_number().trunc().to_any() } math_trunc }, 1, [], Some(String::from_static(&LITERAL_0))).to_any(),)
     };
-    let (runtime, builtin_math_trunc) = linked_values?;
     static LITERAL_1: StaticString = ascii("default");
     use nanvm_lib::vm::known_strings::VALUE_OF as LITERAL_2;
     static LITERAL_3: StaticString = ascii("()=>1n");
@@ -28,5 +27,5 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_6: StaticString = ascii("()=>\"1.9\"");
     static LITERAL_7: StaticString = ascii("1.9");
     let _b0: Any = builtin_math_trunc.clone();
-    Ok([(String::from_static(&LITERAL_1), (Any::call_refs(&_b0.clone(), &[&{ static VALUE: StaticObject = { static ITEM_1: StaticFunction = StaticFunction { code: { fn fjs_2(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Ok(String::from_static(&LITERAL_7).to_any()) } fjs_2 }, length: 0, text: Some(&LITERAL_6) }; static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Ok(BigInt::from_static(&LITERAL_4).to_any()) } fjs_1 }, length: 0, text: Some(&LITERAL_3) }; StaticObject(&[(&LITERAL_2, StaticAny::Function(&ITEM_0)), (&LITERAL_5, StaticAny::Function(&ITEM_1))]) }; Object::from_static(&VALUE).to_any() }]))?)].to_object().to_any())
+    [(String::from_static(&LITERAL_1), Any::call_refs(&_b0.clone(), &[&{ static VALUE: StaticObject = { static ITEM_1: StaticFunction = StaticFunction { code: { fn fjs_2(_self: &Function, _args: Values<'_>) -> Any { String::from_static(&LITERAL_7).to_any() } fjs_2 }, length: 0, text: Some(&LITERAL_6) }; static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Any { BigInt::from_static(&LITERAL_4).to_any() } fjs_1 }, length: 0, text: Some(&LITERAL_3) }; StaticObject(&[(&LITERAL_2, StaticAny::Function(&ITEM_0)), (&LITERAL_5, StaticAny::Function(&ITEM_1))]) }; Object::from_static(&VALUE).to_any() }]))].to_object().to_any()
 }

@@ -5,12 +5,12 @@ use nanvm_lib::vm::{Any, Constructor, StaticString, String, ToAny, ToArray, ToOb
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
-pub fn module() -> Result<Any, Any> {
+pub fn module() -> Any {
     static LITERAL_0: StaticString = ascii("default");
     static LITERAL_1: StaticString = ascii("a");
     static LITERAL_2: StaticString = ascii("b");
-    Ok([(String::from_static(&LITERAL_0), {
-        let _b0: Any = (f64_any(0x4000000000000000) * f64_any(0x4008000000000000))?;
-        [(_b0.clone() + f64_any(0x3ff0000000000000))?, (_b0.clone() - f64_any(0x3ff0000000000000))?, (_b0.clone() * f64_any(0x4000000000000000))?, (_b0.clone() / f64_any(0x4010000000000000))?, (_b0.clone() % f64_any(0x4010000000000000))?, (Any::pow(_b0.clone(), f64_any(0x4000000000000000)))?, (<Any as core::ops::Neg>::neg(_b0.clone()))?, (Any::bitwise_not(_b0.clone()))?, (<&Any as core::ops::Not>::not(&_b0))?, (Any::typeof_(&_b0))?, (Any::instanceof_(&[_b0.clone()].to_array().to_any(), Constructor::Array))?, (strict_eq(_b0.clone(), f64_any(0x4018000000000000)))?, (strict_ne(_b0.clone(), f64_any(0x4018000000000000)))?, (Any::lt(_b0.clone(), f64_any(0x401c000000000000)))?, (Any::le(_b0.clone(), f64_any(0x4018000000000000)))?, (Any::gt(_b0.clone(), f64_any(0x401c000000000000)))?, (Any::ge(_b0.clone(), f64_any(0x4018000000000000)))?, (_b0.clone() & f64_any(0x4008000000000000))?, (_b0.clone() | f64_any(0x3ff0000000000000))?, (_b0.clone() ^ f64_any(0x3ff0000000000000))?, (_b0.clone() << f64_any(0x3ff0000000000000))?, (_b0.clone() >> f64_any(0x3ff0000000000000))?, (Any::unsigned_right_shift(_b0.clone(), f64_any(0x3ff0000000000000)))?, (String::from_static(&LITERAL_1).to_any() + String::from_static(&LITERAL_2).to_any())?, (f64_any(0x3ff0000000000000) + (f64_any(0x4000000000000000) * f64_any(0x4008000000000000))?)?].to_array().to_any()
-    })].to_object().to_any())
+    [(String::from_static(&LITERAL_0), {
+        let _b0: Any = f64_any(0x4000000000000000) * f64_any(0x4008000000000000);
+        [_b0.clone() + f64_any(0x3ff0000000000000), _b0.clone() - f64_any(0x3ff0000000000000), _b0.clone() * f64_any(0x4000000000000000), _b0.clone() / f64_any(0x4010000000000000), _b0.clone() % f64_any(0x4010000000000000), Any::pow(_b0.clone(), f64_any(0x4000000000000000)), <Any as core::ops::Neg>::neg(_b0.clone()), Any::bitwise_not(_b0.clone()), <&Any as core::ops::Not>::not(&_b0), Any::typeof_(&_b0), Any::instanceof_(&[_b0.clone()].to_array().to_any(), Constructor::Array), strict_eq(_b0.clone(), f64_any(0x4018000000000000)), strict_ne(_b0.clone(), f64_any(0x4018000000000000)), Any::lt(_b0.clone(), f64_any(0x401c000000000000)), Any::le(_b0.clone(), f64_any(0x4018000000000000)), Any::gt(_b0.clone(), f64_any(0x401c000000000000)), Any::ge(_b0.clone(), f64_any(0x4018000000000000)), _b0.clone() & f64_any(0x4008000000000000), _b0.clone() | f64_any(0x3ff0000000000000), _b0.clone() ^ f64_any(0x3ff0000000000000), _b0.clone() << f64_any(0x3ff0000000000000), _b0.clone() >> f64_any(0x3ff0000000000000), Any::unsigned_right_shift(_b0.clone(), f64_any(0x3ff0000000000000)), String::from_static(&LITERAL_1).to_any() + String::from_static(&LITERAL_2).to_any(), f64_any(0x3ff0000000000000) + (f64_any(0x4000000000000000) * f64_any(0x4008000000000000))].to_array().to_any()
+    })].to_object().to_any()
 }

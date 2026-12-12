@@ -6,11 +6,11 @@ use nanvm_lib::vm::{
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
-pub fn module() -> Result<Any, Any> {
+pub fn module() -> Any {
     static LITERAL_0: StaticString = ascii("actual");
     static LITERAL_1: StaticString = ascii("default");
     static LITERAL_2: StaticString = ascii("expected");
-    Ok({ static VALUE: StaticObject = { static ITEM_2: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x3ff0000000000000)), StaticAny::Number(f64::from_bits(0x4000000000000000)), StaticAny::Number(f64::from_bits(0x4008000000000000))]); static ITEM_0: StaticObject = StaticObject(&[(&LITERAL_1, StaticAny::Array(&ITEM_2))]); static ITEM_1: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x3ff0000000000000)), StaticAny::Number(f64::from_bits(0x4000000000000000)), StaticAny::Number(f64::from_bits(0x4008000000000000))]); StaticObject(&[(&LITERAL_0, StaticAny::Object(&ITEM_0)), (&LITERAL_2, StaticAny::Array(&ITEM_1))]) }; Object::from_static(&VALUE).to_any() })
+    { static VALUE: StaticObject = { static ITEM_2: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x3ff0000000000000)), StaticAny::Number(f64::from_bits(0x4000000000000000)), StaticAny::Number(f64::from_bits(0x4008000000000000))]); static ITEM_0: StaticObject = StaticObject(&[(&LITERAL_1, StaticAny::Array(&ITEM_2))]); static ITEM_1: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x3ff0000000000000)), StaticAny::Number(f64::from_bits(0x4000000000000000)), StaticAny::Number(f64::from_bits(0x4008000000000000))]); StaticObject(&[(&LITERAL_0, StaticAny::Object(&ITEM_0)), (&LITERAL_2, StaticAny::Array(&ITEM_1))]) }; Object::from_static(&VALUE).to_any() }
 }
 
 #[rustfmt::skip]

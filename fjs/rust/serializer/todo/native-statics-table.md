@@ -10,12 +10,12 @@ Where no runtime is given, `operation` in
 wrapper is spelled out at each site:
 
 ```js
-map1(pure(result))(ok(cat(['A::static_function(|_self, _args| ', <body>, `, <arity>, `, vm('Array'), `::default(), ${represented(staticText(tag))})`, toAny])))
+ok(cat([staticFunction(s), '(', nativeCode(s, tag, body), `, ${arity}, [], `, represented(s, staticText(tag)), ')', toAny]))
 ```
 
 for `String.fromCharCode`, the unary `Math` methods, `Math.imul`,
 `Math.max`/`Math.min`, `Object.entries` and the helpers. `closure` is one
-more, with captures in place of `Array::default()`.
+more, with captures in place of `[]`.
 
 Which statics are bound is listed twice in the same function: a refusal
 guard, a chain of `tag !== '…' &&` tests, and then the `if (tag === …)`
@@ -23,7 +23,7 @@ branches under it. A new native is an edit to both, and one added to the
 branches only is refused by the guard before it is reached.
 
 The copies have drifted. The arity is a marked number at some sites
-(`num('1')` for `Object.entries`, ``num(`${length}`)`` for a helper) and
+(`s.tokens.number('1')` for `Object.entries`, ``s.tokens.number(`${length}`)`` for a helper) and
 plain text inside a template at the others, so the marked output
 colours the arity of some natives and not of others. The plain text is
 the same either way.
@@ -31,12 +31,12 @@ the same either way.
 ### Proposal
 
 ```js
-/** `A::static_function(|_self, _args| body, arity, Array::default(), text).to_any()` */
+/** `Function::static_function(code, arity, [], text).to_any()` */
 const nativeFunction = (body, arity, text) => …
 
 /** @type {StringMap<readonly [body: Printed, arity: number]>} */
 const staticNatives = {
-    'String.fromCharCode': [[vm('String'), '::from_char_code(_args).map(|v| v.to_any())'], 1],
+    'String.fromCharCode': [[vm('String'), '::from_char_code(_args).to_any()'], 1],
     'Math.imul': […, 2],
     …
 }

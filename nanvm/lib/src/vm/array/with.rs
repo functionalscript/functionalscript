@@ -4,6 +4,7 @@ use crate::{
     vm::{
         Any, ToArray, error,
         position::{in_range, relative},
+        throw,
     },
 };
 
@@ -13,39 +14,37 @@ impl Array {
     /// element at `index` replaced by `value`. `index` is a [`relative`]
     /// position, unclamped: one outside the array is a `RangeError`, before
     /// anything is copied.
-    pub(crate) fn with(&self, index: Any, value: Any) -> Result<Array, Any> {
+    pub(crate) fn with(&self, index: Any, value: Any) -> Array {
         let len = self.length();
-        let Some(k) = in_range(relative(index, len)?, len) else {
-            return Err(error::invalid_index());
+        let Some(k) = in_range(relative(index, len), len) else {
+            throw(error::invalid_index());
         };
-        Ok((0..len)
+        (0..len)
             .map(|i| if i == k { value.clone() } else { self.item(i) })
-            .to_array())
+            .to_array()
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::Array;
-    use crate::vm::{Any, ToAny, ToArray, error};
+    use crate::vm::{Any, ToAny, ToArray, error, test::assert_throws};
 
-    fn with(index: f64) -> Result<Vec<Any>, Any> {
+    fn with(index: f64) -> Vec<Any> {
         let a: Array = [1.0.to_any(), 2.0.to_any()].to_array();
-        a.with(index.to_any(), 0.0.to_any())
-            .map(|r| r.into_iter().collect())
+        a.with(index.to_any(), 0.0.to_any()).into_iter().collect()
     }
 
     #[test]
     fn replaces_one() {
-        assert_eq!(with(0.0), Ok(vec![0.0.to_any(), 2.0.to_any()]));
-        assert_eq!(with(-1.0), Ok(vec![1.0.to_any(), 0.0.to_any()]));
+        assert_eq!(with(0.0), vec![0.0.to_any(), 2.0.to_any()]);
+        assert_eq!(with(-1.0), vec![1.0.to_any(), 0.0.to_any()]);
     }
 
     #[test]
     fn out_of_range_throws() {
-        let invalid = Err(error::invalid_index());
-        assert_eq!(with(2.0), invalid);
-        assert_eq!(with(-3.0), invalid);
-        assert_eq!(with(f64::INFINITY), invalid);
+        assert_throws(|| with(2.0), error::invalid_index());
+        assert_throws(|| with(-3.0), error::invalid_index());
+        assert_throws(|| with(f64::INFINITY), error::invalid_index());
     }
 }

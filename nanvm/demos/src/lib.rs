@@ -5,11 +5,14 @@
 //! one byte at a time, with [`output_byte`]: the page is FunctionalScript,
 //! which can call a function but cannot construct a view of the module's
 //! memory.
+//!
+//! Catching a VM throw requires panic unwinding. On the demo's aborting
+//! WebAssembly target a throw traps and the page handles the trap.
 
 use nanvm_effects_node::{Native, run};
 use nanvm_lib::common::sized_index::SizedIndex;
 use nanvm_lib::vm::{
-    Any, Function, Module, Nullish, String as VmString, ToAny, ToArray, exports,
+    Any, Function, Module, Nullish, String as VmString, ToAny, ToArray, catch_throw, exports,
     unstable::string_any,
 };
 use std::cell::RefCell;
@@ -22,7 +25,7 @@ pub mod samples;
 /// Loads a sample: initializes its module, which carries its runtime, and answers
 /// its `default` export, or what it threw.
 pub fn load(module: Module) -> Result<Function, Any> {
-    exports(module)?
+    catch_throw(|| exports(module))?
         .own_property(&VmString::from_utf8("default"))
         .and_then(|value| Function::try_from(value).ok())
         .ok_or_else(|| VmString::from_utf8("module has no default function").into())
@@ -32,7 +35,7 @@ pub fn load(module: Module) -> Result<Function, Any> {
 /// effect it answers with an empty standard input. Answers what the sample
 /// wrote to standard output, or what it threw.
 pub fn perform(entry: &Function) -> Result<Vec<u8>, Any> {
-    let effect = entry.call([].to_array())?;
+    let effect = catch_throw(|| entry.call([].to_array()))?;
     let mut host = Native::new(std::io::empty(), Vec::new(), Vec::new());
     let result = run(effect, |command, payload| host.perform(command, payload))?;
     output(result, host.stdout().clone())
@@ -41,8 +44,7 @@ pub fn perform(entry: &Function) -> Result<Vec<u8>, Any> {
 /// Calls a sample's entry with one number, as a page calls a function
 /// sample: what it answered, or what it threw, each as [`spell`] writes it.
 pub fn call(entry: &Function, input: f64) -> Result<std::string::String, std::string::String> {
-    entry
-        .call([input.to_any()].to_array())
+    catch_throw(|| entry.call([input.to_any()].to_array()))
         .map(spell)
         .map_err(spell)
 }
@@ -65,10 +67,10 @@ pub fn spell(value: Any) -> std::string::String {
             format!("{{{}}}", entries.join(","))
         }
         Any::String(_) => quote(value),
-        Any::BigInt(_) => format!("{}n", text(value)),
+        Any::BigInt(n) => format!("{n}n"),
         Any::Function(_) => "(function)".into(),
         Any::Nullish(Nullish::Undefined) => "undefined".into(),
-        _ => text(value),
+        _ => value.to_string().into(),
     }
 }
 
@@ -79,21 +81,15 @@ fn quote(string: Any) -> std::string::String {
         .unwrap_or_else(|error| format!("(not a string: {error})"))
 }
 
-/// A value as `String(value)` spells it, or the text of what that threw.
-fn text(value: Any) -> std::string::String {
-    match value.to_string() {
-        Ok(string) => string.into(),
-        Err(thrown) => format!("String() threw on it: {}", text(thrown)),
-    }
-}
-
 /// Holds a function sample's call to the answer its page lists: returned,
 /// or thrown, as the samples list says JavaScript does. The generated tests
 /// in `gen.samples/mod.rs` make one call of it per listed call.
 #[cfg(test)]
 pub(crate) fn assert_call(entry: &Function, input: f64, expected: Result<&str, &str>) {
-    let expected = expected.map(Into::into).map_err(Into::into);
-    assert_eq!(call(entry, input), expected, "called with {input}");
+    if expected.is_ok() || cfg!(panic = "unwind") {
+        let expected = expected.map(Into::into).map_err(Into::into);
+        assert_eq!(call(entry, input), expected, "called with {input}");
+    }
 }
 
 /// What a program wrote, if it ended `['ok', value]`. One that ended
@@ -205,6 +201,7 @@ mod tests {
     fn comma_answers_or_fails_its_assertion() {
         let entry = load(samples::comma::module).unwrap();
         assert_eq!(call(&entry, 1.0), Ok("3".into()));
+        #[cfg(panic = "unwind")]
         assert_eq!(call(&entry, -1.0), Err("\"negative\"".into()));
     }
 
@@ -225,7 +222,10 @@ mod tests {
         assert_eq!(samples::comma(), 0);
         assert_eq!(call_sample(1.0), 1);
         assert_eq!(output_byte(0), u32::from(b'3'));
-        assert_eq!(call_sample(-1.0), -1 - 10);
-        assert_eq!(output_byte(1), u32::from(b'n'));
+        #[cfg(panic = "unwind")]
+        {
+            assert_eq!(call_sample(-1.0), -1 - 10);
+            assert_eq!(output_byte(1), u32::from(b'n'));
+        }
     }
 }

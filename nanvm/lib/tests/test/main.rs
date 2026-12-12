@@ -24,7 +24,7 @@ use nanvm_lib::{
     sign::Sign,
     vm::{
         Any, Array, BigInt, Function, Nullish, Number, Object, String, ToAny, ToArray, Values,
-        unstable::strict_eq,
+        catch_throw, unstable::strict_eq,
     },
 };
 
@@ -164,7 +164,7 @@ fn static_function_call() {
         |self_, args| {
             let captured = self_.frame().item(0);
             let length = Number::from(f64::from(self_.length())).to_any();
-            (captured + args.item(0))? + length
+            captured + args.item(0) + length
         },
         2,
         frame,
@@ -172,41 +172,40 @@ fn static_function_call() {
     );
     assert_eq!(f.length(), 2);
     let args: Array = [Number::from(1.0).to_any()].to_array();
-    assert_eq!(f.call(args), Ok(Number::from(13.0).to_any()));
+    assert_eq!(f.call(args), Number::from(13.0).to_any());
 }
 
 /// A function is compared by identity: every construction is a new object,
 /// even from the same code and frame, and a clone is the same one.
 #[test]
 fn function_identity() {
-    fn code(_: &Function, _: Values<'_>) -> Result<Any, Any> {
-        Ok(Nullish::Undefined.to_any())
+    fn code(_: &Function, _: Values<'_>) -> Any {
+        Nullish::Undefined.to_any()
     }
     let frame: Array = [].to_array();
     let f = Function::static_function(code, 0, frame.clone(), None);
     let g = Function::static_function(code, 0, frame, None);
     assert_ne!(f, g);
     assert_eq!(f.clone(), f);
-    assert_eq!(
-        strict_eq(f.clone().to_any(), g.to_any()),
-        Ok(false.to_any())
-    );
-    assert_eq!(strict_eq(f.clone().to_any(), f.to_any()), Ok(true.to_any()));
+    assert_eq!(strict_eq(f.clone().to_any(), g.to_any()), false.to_any());
+    assert_eq!(strict_eq(f.clone().to_any(), f.to_any()), true.to_any());
 }
 
 /// The generated `unary_plus` case only asserts *that* `+0n` throws; the
 /// message is `nanvm-lib`'s own, so it is pinned here.
+#[cfg(panic = "unwind")]
 #[test]
 fn unary_plus_bigint_message() {
     let b: Any = BigInt::default().to_any();
     assert_eq!(
-        Any::unary_plus(b),
+        catch_throw(|| Any::unary_plus(b)),
         Err(String::from_utf8("TypeError: Cannot convert a BigInt value to a number").into())
     );
 }
 
 /// The generated mixed-numeric cases assert only that they throw; this pins
 /// the message owned by `nanvm-lib`.
+#[cfg(panic = "unwind")]
 #[test]
 fn mixed_numeric_operands_message() {
     let number: Any = Number::from(1.0).to_any();
@@ -215,21 +214,18 @@ fn mixed_numeric_operands_message() {
         "TypeError: Cannot mix BigInt and other types, use explicit conversions",
     )
     .into());
-    assert_eq!(number.clone() * bigint.clone(), expected);
-    assert_eq!(number - bigint, expected);
+    assert_eq!(catch_throw(|| number.clone() * bigint.clone()), expected);
+    assert_eq!(catch_throw(|| number - bigint), expected);
 }
 
 #[test]
 fn bigint_add() {
     let n0: Any = BigInt::default().to_any();
-    assert_eq!((n0.clone() + n0.clone()).unwrap(), n0);
+    assert_eq!(n0.clone() + n0.clone(), n0);
     let n2: Any = BigInt::from(2u64).to_any();
     let n4: Any = BigInt::from(4u64).to_any();
-    assert_eq!((n0.clone() + n2.clone()).unwrap(), n2);
-    assert_eq!(
-        (n2.clone() + n4.clone()).unwrap(),
-        BigInt::from(6u64).to_any()
-    );
+    assert_eq!(n0.clone() + n2.clone(), n2);
+    assert_eq!(n2.clone() + n4.clone(), BigInt::from(6u64).to_any());
 }
 
 /// Multi-limb subtraction, which the shared data cannot reach: its bigints
@@ -239,10 +235,10 @@ fn bigint_sub() {
     let minuend: Any = BigInt::normalize_new(Sign::Positive, [0, 1, 1]).to_any();
     let subtrahend: Any = BigInt::normalize_new(Sign::Positive, [1, 1]).to_any();
     let expected: Any = BigInt::normalize_new(Sign::Positive, [u64::MAX, u64::MAX, 0]).to_any();
-    assert_eq!((minuend.clone() - subtrahend.clone()).unwrap(), expected);
+    assert_eq!(minuend.clone() - subtrahend.clone(), expected);
     let negative_expected: Any =
         BigInt::normalize_new(Sign::Negative, [u64::MAX, u64::MAX, 0]).to_any();
-    assert_eq!((subtrahend - minuend).unwrap(), negative_expected);
+    assert_eq!(subtrahend - minuend, negative_expected);
 }
 
 /// Multi-limb multiplication, which the shared data cannot reach: its bigints
@@ -251,29 +247,29 @@ fn bigint_sub() {
 fn bigint_mul() {
     let n0: Any = BigInt::default().to_any();
     let n1: Any = BigInt::from(1u64).to_any();
-    assert_eq!((n1.clone() * n0.clone()).unwrap(), n0);
-    assert_eq!((n0.clone() * n1.clone()).unwrap(), n0);
+    assert_eq!(n1.clone() * n0.clone(), n0);
+    assert_eq!(n0.clone() * n1.clone(), n0);
 
     let n_minus1: Any = BigInt::from(-1i64).to_any();
-    assert_eq!((n_minus1.clone() * n0.clone()).unwrap(), n0);
-    assert_eq!((n0.clone() * n_minus1.clone()).unwrap(), n0);
-    assert_eq!((n_minus1.clone() * n_minus1.clone()).unwrap(), n1);
+    assert_eq!(n_minus1.clone() * n0.clone(), n0);
+    assert_eq!(n0.clone() * n_minus1.clone(), n0);
+    assert_eq!(n_minus1.clone() * n_minus1.clone(), n1);
 
     let a: Any = BigInt::normalize_new(Sign::Positive, [1, 2, 3, 4]).to_any();
     let b: Any = BigInt::normalize_new(Sign::Positive, [5, 6, 7]).to_any();
     let expected: Any = BigInt::normalize_new(Sign::Positive, [5, 16, 34, 52, 45, 28]).to_any();
-    assert_eq!((a.clone() * b.clone()).unwrap(), expected);
-    assert_eq!((b.clone() * a.clone()).unwrap(), expected);
+    assert_eq!(a.clone() * b.clone(), expected);
+    assert_eq!(b.clone() * a.clone(), expected);
 
     let a: Any = BigInt::normalize_new(Sign::Negative, [u64::MAX]).to_any();
     let expected: Any = BigInt::normalize_new(Sign::Positive, [1, u64::MAX - 1]).to_any();
-    assert_eq!((a.clone() * a.clone()).unwrap(), expected);
+    assert_eq!(a.clone() * a.clone(), expected);
 
     let b: Any = BigInt::normalize_new(Sign::Negative, [u64::MAX, u64::MAX, u64::MAX]).to_any();
     let expected: Any =
         BigInt::normalize_new(Sign::Positive, [1, u64::MAX, u64::MAX, u64::MAX - 1]).to_any();
-    assert_eq!((a.clone() * b.clone()).unwrap(), expected);
-    assert_eq!((b.clone() * a.clone()).unwrap(), expected);
+    assert_eq!(a.clone() * b.clone(), expected);
+    assert_eq!(b.clone() * a.clone(), expected);
 }
 
 /// A `nanvm-lib` normalization invariant: there is no negative zero bigint.
@@ -300,74 +296,67 @@ fn reference_identity_selection() {
     // `&&`: a reference-typed value is always truthy, so it can only ever be
     // the discarded left or the selected right — never returned via the
     // "falsy self" branch, which no reference type can take.
-    assert_eq!(
-        Any::logical_and(true.to_any(), || Ok(array.clone())).unwrap(),
-        array
-    );
+    assert_eq!(Any::logical_and(true.to_any(), || array.clone()), array);
 
     // `||`: always-truthy on the left selects itself; on the right it is
     // selected whenever the left is falsy.
     assert_eq!(
-        Any::logical_or(object.clone(), || Ok(Number::from(0.0).to_any())).unwrap(),
+        Any::logical_or(object.clone(), || Number::from(0.0).to_any()),
         object
     );
     assert_eq!(
-        Any::logical_or(false.to_any(), || Ok(function.clone())).unwrap(),
+        Any::logical_or(false.to_any(), || function.clone()),
         function
     );
 
     // `??`: never-nullish on the left selects itself; on the right it is
     // selected whenever the left is nullish.
     assert_eq!(
-        Any::nullish_coalescing(array.clone(), || Ok(Number::from(0.0).to_any())).unwrap(),
+        Any::nullish_coalescing(array.clone(), || Number::from(0.0).to_any()),
         array
     );
     assert_eq!(
-        Any::nullish_coalescing(Nullish::Null.to_any(), || Ok(object.clone())).unwrap(),
+        Any::nullish_coalescing(Nullish::Null.to_any(), || object.clone()),
         object
     );
 
     // `?:`: both branches.
     assert_eq!(
-        Any::conditional(true.to_any(), || Ok(function.clone()), || Ok(array.clone())).unwrap(),
+        Any::conditional(true.to_any(), || function.clone(), || array.clone()),
         function
     );
     assert_eq!(
-        Any::conditional(false.to_any(), || Ok(array.clone()), || Ok(object.clone())).unwrap(),
+        Any::conditional(false.to_any(), || array.clone(), || object.clone()),
         object
     );
 }
 
-/// The unselected operand is never established: each thunk below answers
-/// `Err`, which `unwrap` would panic on, and the value that comes back is
-/// the left operand or the selected arm. The corpus proves the same through
-/// its `unreached` operand (`fjs/nanvm/module.f.js`); this is the
-/// hand-written statement of the contract the four signatures carry.
+/// The `boom` thunk throws if the operation selects it. The corpus covers
+/// the same behavior through its `unreached` operand in `fjs/nanvm/module.f.js`.
 #[test]
 fn unselected_operand_not_established() {
-    let boom = || -> Result<Any, Any> { Err(String::from_utf8("not established").into()) };
+    let boom = || Any::throw(String::from_utf8("not established").into());
+    assert_eq!(Any::logical_and(false.to_any(), boom), false.to_any());
+    assert_eq!(Any::logical_or(true.to_any(), boom), true.to_any());
     assert_eq!(
-        Any::logical_and(false.to_any(), boom).unwrap(),
-        false.to_any()
-    );
-    assert_eq!(Any::logical_or(true.to_any(), boom).unwrap(), true.to_any());
-    assert_eq!(
-        Any::nullish_coalescing(false.to_any(), boom).unwrap(),
+        Any::nullish_coalescing(false.to_any(), boom),
         false.to_any()
     );
     assert_eq!(
-        Any::conditional(true.to_any(), || Ok(Number::from(1.0).to_any()), boom).unwrap(),
+        Any::conditional(true.to_any(), || Number::from(1.0).to_any(), boom),
         Number::from(1.0).to_any()
     );
     assert_eq!(
-        Any::conditional(false.to_any(), boom, || Ok(Number::from(2.0).to_any())).unwrap(),
+        Any::conditional(false.to_any(), boom, || Number::from(2.0).to_any()),
         Number::from(2.0).to_any()
     );
-    // And the selected one is: its throw is the operation's.
-    assert_eq!(
-        Any::logical_and(true.to_any(), boom),
-        Err(String::from_utf8("not established").into())
-    );
+    // A selected operand's throw propagates.
+    if cfg!(panic = "unwind") {
+        assert_eq!(
+            catch_throw(|| Any::logical_and(true.to_any(), boom)),
+            Err(String::from_utf8("not established").into())
+        );
+    }
 }
 
 #[test]

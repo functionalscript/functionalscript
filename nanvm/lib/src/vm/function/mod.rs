@@ -7,7 +7,7 @@ pub use values::Values;
 
 use std::rc::Rc;
 
-use crate::vm::{Any, Array, StaticFunction, String, error};
+use crate::vm::{Any, Array, StaticFunction, String, error, throw};
 
 enum Text {
     Utf8(&'static str),
@@ -28,10 +28,10 @@ struct Entry {
 
 /// Rust code for a compiler-generated function or a runtime closure.
 /// The arguments and the function's captured frame are borrowed for the call.
-pub type StaticCode = fn(&Function, Values<'_>) -> Result<Any, Any>;
+pub type StaticCode = fn(&Function, Values<'_>) -> Any;
 
 /// Host code receives the caller's arguments array by value.
-pub type HostCode = fn(&Function, Array) -> Result<Any, Any>;
+pub type HostCode = fn(&Function, Array) -> Any;
 
 /// One member of a function group sharing a captured frame.
 pub struct GroupEntry {
@@ -201,12 +201,12 @@ impl Function {
         }
     }
 
-    pub fn call_slice(&self, args: &[Any]) -> Result<Any, Any> {
+    pub fn call_slice(&self, args: &[Any]) -> Any {
         self.call_args(Values::Slice(args))
     }
 
     /// Forward borrowed slots, retaining an existing arguments array for host code.
-    pub fn call_args(&self, args: Values<'_>) -> Result<Any, Any> {
+    pub fn call_args(&self, args: Values<'_>) -> Any {
         match self.code() {
             Code::Compiled(code) => code(self, args),
             Code::Host(code) => {
@@ -222,7 +222,7 @@ impl Function {
         }
     }
 
-    pub fn call(&self, args: Array) -> Result<Any, Any> {
+    pub fn call(&self, args: Array) -> Any {
         match self.code() {
             Code::Compiled(code) => code(self, Values::Array(&args)),
             Code::Host(code) => code(self, args),
@@ -253,8 +253,9 @@ impl Function {
     }
 
     /// The result of `String(f)` for a function value.
-    pub fn text(&self) -> Result<String, Any> {
-        self.source_text().ok_or_else(error::function_text)
+    pub fn text(&self) -> String {
+        self.source_text()
+            .unwrap_or_else(|| throw(error::function_text()))
     }
 }
 
@@ -270,13 +271,13 @@ mod tests {
                 let Values::Slice(slots) = this.frame() else {
                     panic!("expected inline capture slots")
                 };
-                Ok(slots[0].clone())
+                slots[0].clone()
             },
             0,
             [42.0.to_any()],
             None,
         );
-        assert_eq!(f.call_slice(&[]).unwrap(), 42.0.to_any());
+        assert_eq!(f.call_slice(&[]), 42.0.to_any());
     }
 
     fn pair(value: Any) -> Function {
@@ -284,16 +285,16 @@ mod tests {
             [value],
             [
                 GroupEntry {
-                    code: |self_, _| Ok(Function::group_member(self_, 1).to_any()),
+                    code: |self_, _| Function::group_member(self_, 1).to_any(),
                     length: 0,
                     text: None,
                 },
                 GroupEntry {
                     code: |self_, args| {
                         if Any::argument(args, 0) == Any::undefined() {
-                            Ok(Function::group_member(self_, 0).to_any())
+                            Function::group_member(self_, 0).to_any()
                         } else {
-                            Ok(Function::frame(self_).item(0))
+                            Function::frame(self_).item(0)
                         }
                     },
                     length: 1,
@@ -317,12 +318,12 @@ mod tests {
         assert_eq!(second.length(), 1);
         assert_eq!(
             second.text(),
-            Ok(String::from_utf8("x => x ? captured : first"))
+            String::from_utf8("x => x ? captured : first")
         );
-        assert_eq!(first.call([].to_array()), Ok(second.clone().to_any()));
-        assert_eq!(second.call([].to_array()), Ok(first.clone().to_any()));
+        assert_eq!(first.call([].to_array()), second.clone().to_any());
+        assert_eq!(second.call([].to_array()), first.clone().to_any());
         drop(first);
-        assert_eq!(second.call([true.to_any()].to_array()), Ok(42.0.to_any()));
+        assert_eq!(second.call([true.to_any()].to_array()), 42.0.to_any());
         drop(second);
         assert!(weak.upgrade().is_none());
     }
@@ -330,14 +331,14 @@ mod tests {
     #[test]
     fn member_index_can_exceed_one_byte() {
         let entries: [_; 257] = core::array::from_fn(|_| GroupEntry {
-            code: |self_, _| Ok(Function::group_member(self_, 256).to_any()),
+            code: |self_, _| Function::group_member(self_, 256).to_any(),
             length: 0,
             text: None,
         });
         let first = Function::function_group([], entries);
         let last = first.group_member(256);
         assert_ne!(first, last);
-        assert_eq!(first.call([].to_array()), Ok(last.clone().to_any()));
-        assert_eq!(last.call([].to_array()), Ok(last.clone().to_any()));
+        assert_eq!(first.call([].to_array()), last.clone().to_any());
+        assert_eq!(last.call([].to_array()), last.clone().to_any());
     }
 }

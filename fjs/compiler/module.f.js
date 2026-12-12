@@ -496,7 +496,7 @@ export const compileFile = (load, graph = false, runtime = undefined) => {
  * initialization code; the EDAG output is
  * that graph, including the module's complete export object, as a DataJS
  * document; and the `.rs` output prints it as `let`
- * bindings and a `pub fn module() -> Result<Any, Any>`
+ * bindings and a `pub fn module() -> Any`
  * that builds the runtime value it reads, using NaNVM’s concrete values.
  *
  * The output's directory is created first, so a compile can write into a

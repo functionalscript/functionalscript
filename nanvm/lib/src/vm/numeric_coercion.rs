@@ -1,15 +1,15 @@
-use crate::vm::{Any, numeric::Numeric, primitive::Primitive};
+use crate::vm::{numeric::Numeric, primitive::Primitive};
 
 /// `ToNumeric` of a value already known to be primitive: a `BigInt` stays one,
 /// and everything else is its `ToNumber`.
 /// <https://tc39.es/ecma262/#sec-tonumeric>
-pub fn to_numeric(p: Primitive) -> Result<Numeric, Any> {
+pub fn to_numeric(p: Primitive) -> Numeric {
     // 2. If primValue is a BigInt, return primValue.
     // 3. Return ? ToNumber(primValue).
-    Ok(match p {
+    match p {
         Primitive::BigInt(bi) => Numeric::BigInt(bi),
-        p => Numeric::Number(p.into_number()?),
-    })
+        p => Numeric::Number(p.into_number()),
+    }
 }
 
 #[cfg(test)]
@@ -20,7 +20,7 @@ mod test {
     };
 
     fn number(p: Primitive) -> Number {
-        let Ok(Numeric::Number(n)) = to_numeric(p) else {
+        let Numeric::Number(n) = to_numeric(p) else {
             panic!("not a number");
         };
         n
@@ -59,7 +59,7 @@ mod test {
         let bi: BigInt = 7i64.into();
         assert!(matches!(
             to_numeric(Primitive::BigInt(bi.clone())),
-            Ok(Numeric::BigInt(r)) if r == bi
+            Numeric::BigInt(r) if r == bi
         ));
     }
 }

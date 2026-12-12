@@ -15,33 +15,33 @@ const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
 
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn run() {
-    check("falseAndTrue", scope(|| { Any::logical_and(false.to_any(), || Ok(true.to_any())) }), false.to_any());
-    check("trueAndFalse", scope(|| { Any::logical_and(true.to_any(), || Ok(false.to_any())) }), false.to_any());
-    check("trueAndTrue", scope(|| { Any::logical_and(true.to_any(), || Ok(true.to_any())) }), true.to_any());
-    check("nullAndOne", scope(|| { Any::logical_and(Nullish::Null.to_any(), || Ok(f64_any(0x3ff0000000000000))) }), Nullish::Null.to_any());
-    check("undefinedAndOne", scope(|| { Any::logical_and(Nullish::Undefined.to_any(), || Ok(f64_any(0x3ff0000000000000))) }), Nullish::Undefined.to_any());
-    check("zeroAndOne", scope(|| { Any::logical_and(f64_any(0x0), || Ok(f64_any(0x3ff0000000000000))) }), f64_any(0x0));
-    check("nanAndOne", scope(|| { Any::logical_and(f64_any(0x7ff8000000000000), || Ok(f64_any(0x3ff0000000000000))) }), f64_any(0x7ff8000000000000));
-    check("oneAndZero", scope(|| { Any::logical_and(f64_any(0x3ff0000000000000), || Ok(f64_any(0x0))) }), f64_any(0x0));
-    check("oneAndTwo", scope(|| { Any::logical_and(f64_any(0x3ff0000000000000), || Ok(f64_any(0x4000000000000000))) }), f64_any(0x4000000000000000));
+    check("falseAndTrue", || { Any::logical_and(false.to_any(), || true.to_any()) }, false.to_any());
+    check("trueAndFalse", || { Any::logical_and(true.to_any(), || false.to_any()) }, false.to_any());
+    check("trueAndTrue", || { Any::logical_and(true.to_any(), || true.to_any()) }, true.to_any());
+    check("nullAndOne", || { Any::logical_and(Nullish::Null.to_any(), || f64_any(0x3ff0000000000000)) }, Nullish::Null.to_any());
+    check("undefinedAndOne", || { Any::logical_and(Nullish::Undefined.to_any(), || f64_any(0x3ff0000000000000)) }, Nullish::Undefined.to_any());
+    check("zeroAndOne", || { Any::logical_and(f64_any(0x0), || f64_any(0x3ff0000000000000)) }, f64_any(0x0));
+    check("nanAndOne", || { Any::logical_and(f64_any(0x7ff8000000000000), || f64_any(0x3ff0000000000000)) }, f64_any(0x7ff8000000000000));
+    check("oneAndZero", || { Any::logical_and(f64_any(0x3ff0000000000000), || f64_any(0x0)) }, f64_any(0x0));
+    check("oneAndTwo", || { Any::logical_and(f64_any(0x3ff0000000000000), || f64_any(0x4000000000000000)) }, f64_any(0x4000000000000000));
     use nanvm_lib::vm::known_strings::EMPTY as LITERAL_0;
-    check("emptyStringAndOne", scope(|| { Any::logical_and(String::from_static(&LITERAL_0).to_any(), || Ok(f64_any(0x3ff0000000000000))) }), string_any(""));
+    check("emptyStringAndOne", || { Any::logical_and(String::from_static(&LITERAL_0).to_any(), || f64_any(0x3ff0000000000000)) }, string_any(""));
     static LITERAL_1: StaticString = ascii("a");
-    check("nonEmptyStringAndOne", scope(|| { Any::logical_and(String::from_static(&LITERAL_1).to_any(), || Ok(f64_any(0x3ff0000000000000))) }), f64_any(0x3ff0000000000000));
+    check("nonEmptyStringAndOne", || { Any::logical_and(String::from_static(&LITERAL_1).to_any(), || f64_any(0x3ff0000000000000)) }, f64_any(0x3ff0000000000000));
     static LITERAL_2: StaticBigInt = bigint(Sign::Positive, &[]);
-    check("bigZeroAndOne", scope(|| { Any::logical_and(BigInt::from_static(&LITERAL_2).to_any(), || Ok(f64_any(0x3ff0000000000000))) }), bigint_any(0));
+    check("bigZeroAndOne", || { Any::logical_and(BigInt::from_static(&LITERAL_2).to_any(), || f64_any(0x3ff0000000000000)) }, bigint_any(0));
     static LITERAL_3: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000001]);
-    check("bigOneAndTwo", scope(|| { Any::logical_and(BigInt::from_static(&LITERAL_3).to_any(), || Ok(f64_any(0x4000000000000000))) }), f64_any(0x4000000000000000));
-    check("emptyArrayAndOne", scope(|| { Any::logical_and({ static VALUE: StaticArray = StaticArray(&[]); Array::from_static(&VALUE).to_any() }, || Ok(f64_any(0x3ff0000000000000))) }), f64_any(0x3ff0000000000000));
-    check("emptyObjectAndOne", scope(|| { Any::logical_and({ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() }, || Ok(f64_any(0x3ff0000000000000))) }), f64_any(0x3ff0000000000000));
+    check("bigOneAndTwo", || { Any::logical_and(BigInt::from_static(&LITERAL_3).to_any(), || f64_any(0x4000000000000000)) }, f64_any(0x4000000000000000));
+    check("emptyArrayAndOne", || { Any::logical_and({ static VALUE: StaticArray = StaticArray(&[]); Array::from_static(&VALUE).to_any() }, || f64_any(0x3ff0000000000000)) }, f64_any(0x3ff0000000000000));
+    check("emptyObjectAndOne", || { Any::logical_and({ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() }, || f64_any(0x3ff0000000000000)) }, f64_any(0x3ff0000000000000));
     static LITERAL_4: StaticString = ascii("()=>undefined");
-    check("functionAndOne", scope(|| { Any::logical_and({ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Ok(Nullish::Undefined.to_any()) } fjs_1 }, length: 0, text: Some(&LITERAL_4) }; Function::from_static(&VALUE).to_any() }, || Ok(f64_any(0x3ff0000000000000))) }), f64_any(0x3ff0000000000000));
-    check("falseAndUnreached", scope(|| { Any::logical_and(false.to_any(), || BigInt::from_static(&LITERAL_3).to_any() / BigInt::from_static(&LITERAL_2).to_any()) }), false.to_any());
-    check("nullAndUnreached", scope(|| { Any::logical_and(Nullish::Null.to_any(), || BigInt::from_static(&LITERAL_3).to_any() / BigInt::from_static(&LITERAL_2).to_any()) }), Nullish::Null.to_any());
-    check("undefinedAndUnreached", scope(|| { Any::logical_and(Nullish::Undefined.to_any(), || BigInt::from_static(&LITERAL_3).to_any() / BigInt::from_static(&LITERAL_2).to_any()) }), Nullish::Undefined.to_any());
-    check("zeroAndUnreached", scope(|| { Any::logical_and(f64_any(0x0), || BigInt::from_static(&LITERAL_3).to_any() / BigInt::from_static(&LITERAL_2).to_any()) }), f64_any(0x0));
-    check("nanAndUnreached", scope(|| { Any::logical_and(f64_any(0x7ff8000000000000), || BigInt::from_static(&LITERAL_3).to_any() / BigInt::from_static(&LITERAL_2).to_any()) }), f64_any(0x7ff8000000000000));
-    check("emptyStringAndUnreached", scope(|| { Any::logical_and(String::from_static(&LITERAL_0).to_any(), || BigInt::from_static(&LITERAL_3).to_any() / BigInt::from_static(&LITERAL_2).to_any()) }), string_any(""));
-    check("bigZeroAndUnreached", scope(|| { Any::logical_and(BigInt::from_static(&LITERAL_2).to_any(), || BigInt::from_static(&LITERAL_3).to_any() / BigInt::from_static(&LITERAL_2).to_any()) }), bigint_any(0));
-    check("falseAndNestedUnreached", scope(|| { Any::logical_and(false.to_any(), || Ok([(BigInt::from_static(&LITERAL_3).to_any() / BigInt::from_static(&LITERAL_2).to_any())?].to_array().to_any())) }), false.to_any());
+    check("functionAndOne", || { Any::logical_and({ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Any { Nullish::Undefined.to_any() } fjs_1 }, length: 0, text: Some(&LITERAL_4) }; Function::from_static(&VALUE).to_any() }, || f64_any(0x3ff0000000000000)) }, f64_any(0x3ff0000000000000));
+    check("falseAndUnreached", || { Any::logical_and(false.to_any(), || BigInt::from_static(&LITERAL_3).to_any() / BigInt::from_static(&LITERAL_2).to_any()) }, false.to_any());
+    check("nullAndUnreached", || { Any::logical_and(Nullish::Null.to_any(), || BigInt::from_static(&LITERAL_3).to_any() / BigInt::from_static(&LITERAL_2).to_any()) }, Nullish::Null.to_any());
+    check("undefinedAndUnreached", || { Any::logical_and(Nullish::Undefined.to_any(), || BigInt::from_static(&LITERAL_3).to_any() / BigInt::from_static(&LITERAL_2).to_any()) }, Nullish::Undefined.to_any());
+    check("zeroAndUnreached", || { Any::logical_and(f64_any(0x0), || BigInt::from_static(&LITERAL_3).to_any() / BigInt::from_static(&LITERAL_2).to_any()) }, f64_any(0x0));
+    check("nanAndUnreached", || { Any::logical_and(f64_any(0x7ff8000000000000), || BigInt::from_static(&LITERAL_3).to_any() / BigInt::from_static(&LITERAL_2).to_any()) }, f64_any(0x7ff8000000000000));
+    check("emptyStringAndUnreached", || { Any::logical_and(String::from_static(&LITERAL_0).to_any(), || BigInt::from_static(&LITERAL_3).to_any() / BigInt::from_static(&LITERAL_2).to_any()) }, string_any(""));
+    check("bigZeroAndUnreached", || { Any::logical_and(BigInt::from_static(&LITERAL_2).to_any(), || BigInt::from_static(&LITERAL_3).to_any() / BigInt::from_static(&LITERAL_2).to_any()) }, bigint_any(0));
+    check("falseAndNestedUnreached", || { Any::logical_and(false.to_any(), || [BigInt::from_static(&LITERAL_3).to_any() / BigInt::from_static(&LITERAL_2).to_any()].to_array().to_any()) }, false.to_any());
 }

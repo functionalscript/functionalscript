@@ -56,11 +56,11 @@ impl<'a> Piece<'a> {
 
 impl Replacement {
     /// A function is called; anything else is `ToString`ed to a template.
-    pub(crate) fn new(v: Any) -> Result<Replacement, Any> {
-        Ok(match v {
+    pub(crate) fn new(v: Any) -> Replacement {
+        match v {
             Any::Function(f) => Replacement::Function(f),
-            _ => Replacement::Template(parts(&v.to_string()?)),
-        })
+            _ => Replacement::Template(parts(&v.to_string())),
+        }
     }
 }
 
@@ -110,30 +110,23 @@ fn parts(template: &String) -> Vec<Part> {
 impl String {
     /// The receiver with the matches of `pattern` at `positions` replaced, in
     /// order, the rest kept. A replacement function is called once per match,
-    /// in order, and its first throw is the result. The receiver is read
-    /// once, and the result is counted before it is built, so a result past
-    /// the length limit is refused without building it.
-    fn replace_at(
-        &self,
-        pattern: &String,
-        positions: &[u32],
-        replacement: &Replacement,
-    ) -> Result<String, Any> {
+    /// in order, until it throws or there are no more matches. Read the
+    /// receiver once and check the length limit before building the result.
+    fn replace_at(&self, pattern: &String, positions: &[u32], replacement: &Replacement) -> String {
         let units: Vec<u16> = self.clone().into_iter().collect();
         let (template, answers): (&[Part], Vec<String>) = match replacement {
             Replacement::Template(parts) => (parts, Vec::new()),
             Replacement::Function(f) => {
-                let answer = |p: u32| -> Result<String, Any> {
+                let answer = |p: u32| -> String {
                     let args = [
                         pattern.clone().to_any(),
                         Number::from(f64::from(p)).to_any(),
                         self.clone().to_any(),
                     ];
-                    f.call(args.to_array())?.to_string()
+                    f.call(args.to_array()).to_string()
                 };
-                let answers: Result<Vec<String>, Any> =
-                    positions.iter().map(|&p| answer(p)).collect();
-                (&[Part::Answer], answers?)
+                let answers: Vec<String> = positions.iter().map(|&p| answer(p)).collect();
+                (&[Part::Answer], answers)
             }
         };
         let (units, answers, m) = (&units, &answers, pattern.length() as usize);
@@ -167,9 +160,9 @@ impl String {
     /// (<https://tc39.es/ecma262/#sec-string.prototype.replace>): the first
     /// occurrence of `ToString(pattern)` replaced — an empty pattern matches
     /// at `0` — and the receiver itself when there is none.
-    pub(crate) fn replace(&self, pattern: Any, replacement: Any) -> Result<String, Any> {
-        let pattern = pattern.to_string()?;
-        let replacement = Replacement::new(replacement)?;
+    pub(crate) fn replace(&self, pattern: Any, replacement: Any) -> String {
+        let pattern = pattern.to_string();
+        let replacement = Replacement::new(replacement);
         let positions: Vec<u32> = self.find_from(&pattern, 0).into_iter().collect();
         self.replace_at(&pattern, &positions, &replacement)
     }
@@ -179,9 +172,9 @@ impl String {
     /// non-overlapping occurrence, found left to right before any is
     /// replaced. An empty pattern matches at every position, both ends
     /// included, so `"ab".replaceAll("", "-")` is `"-a-b-"`.
-    pub(crate) fn replace_all(&self, pattern: Any, replacement: Any) -> Result<String, Any> {
-        let pattern = pattern.to_string()?;
-        let replacement = Replacement::new(replacement)?;
+    pub(crate) fn replace_all(&self, pattern: Any, replacement: Any) -> String {
+        let pattern = pattern.to_string();
+        let replacement = Replacement::new(replacement);
         let advance = pattern.length().max(1);
         let positions: Vec<u32> = std::iter::successors(self.find_from(&pattern, 0), |&p| {
             p.checked_add(advance)
@@ -197,11 +190,10 @@ impl String {
     /// `limit` is `ToUint32`, `2³² − 1` when `undefined`, and `0` answers
     /// `[]`; an `undefined` separator answers `[receiver]`; an empty one
     /// splits into code units, so a surrogate pair is two pieces.
-    pub(crate) fn split(&self, separator: Any, limit: Any) -> Result<Array, Any> {
+    pub(crate) fn split(&self, separator: Any, limit: Any) -> Array {
         let limit = limit
             .defined()
             .map(Any::to_number)
-            .transpose()?
             .map_or(u32::MAX, Number::to_uint32);
         // `undefined` converts to `"undefined"` without a throw, so skipping
         // its conversion below changes nothing.
@@ -209,34 +201,34 @@ impl String {
         if limit == 0 {
             // Converted for its throws alone: no piece is ever cut.
             if let Some(separator) = separator {
-                separator.to_string_unused()?;
+                separator.to_string_unused();
             }
-            return Ok([].to_array());
+            return [].to_array();
         }
         let Some(separator) = separator else {
-            return Ok([self.clone().to_any()].to_array());
+            return [self.clone().to_any()].to_array();
         };
-        let separator = separator.to_string()?;
+        let separator = separator.to_string();
         let len = self.length();
         let piece =
             |from: u32, to: u32| -> Any { (from..to).map(|i| self.item(i)).to_string().to_any() };
         if separator.length() == 0 {
-            return Ok((0..len.min(limit)).map(|i| piece(i, i + 1)).to_array());
+            return (0..len.min(limit)).map(|i| piece(i, i + 1)).to_array();
         }
         if len == 0 {
-            return Ok([self.clone().to_any()].to_array());
+            return [self.clone().to_any()].to_array();
         }
         let mut pieces = Vec::new();
         let mut start = 0;
         while let Some(j) = self.find_from(&separator, start) {
             pieces.push(piece(start, j));
             if pieces.len() as u32 == limit {
-                return Ok(pieces.to_array());
+                return pieces.to_array();
             }
             start = j + separator.length();
         }
         pieces.push(piece(start, len));
-        Ok(pieces.to_array())
+        pieces.to_array()
     }
 }
 
@@ -244,7 +236,7 @@ impl String {
 mod tests {
     use crate::vm::Function;
     use crate::vm::test::function::returns;
-    use crate::vm::{Any, Array, String, ToAny, ToArray, error};
+    use crate::vm::{Any, Array, String, ToAny, ToArray, error, test::assert_throws};
 
     fn s(v: &str) -> String {
         String::from_utf8(v)
@@ -252,8 +244,8 @@ mod tests {
     fn a(v: &str) -> Any {
         String::from_utf8(v).into()
     }
-    fn pieces(r: Result<Array, Any>) -> Vec<Any> {
-        r.unwrap().into_iter().collect()
+    fn pieces(r: Array) -> Vec<Any> {
+        r.into_iter().collect()
     }
 
     /// A limit of `0` never cuts a piece, so a function separator's text is
@@ -267,29 +259,32 @@ mod tests {
             pieces(s("a").split([f()].to_array().to_any(), 0.0.to_any())),
             vec![]
         );
-        assert_eq!(
-            s("a").split(f(), Any::undefined()).map(|_| ()),
-            Err(error::function_text())
+        assert_throws(
+            || s("a").split(f(), Any::undefined()),
+            error::function_text(),
         );
     }
 
     #[test]
     fn substitutions() {
         let sub = |t: &str| s("aXb").replace(a("X"), a(t));
-        assert_eq!(sub("[$&]"), Ok(s("a[X]b")));
-        assert_eq!(sub("$$"), Ok(s("a$b")));
-        assert_eq!(sub("$`"), Ok(s("aab")));
-        assert_eq!(sub("$'"), Ok(s("abb")));
-        assert_eq!(sub("$1$<n>$"), Ok(s("a$1$<n>$b")));
-        assert_eq!(sub("$$&"), Ok(s("a$&b")));
+        assert_eq!(sub("[$&]"), s("a[X]b"));
+        assert_eq!(sub("$$"), s("a$b"));
+        assert_eq!(sub("$`"), s("aab"));
+        assert_eq!(sub("$'"), s("abb"));
+        assert_eq!(sub("$1$<n>$"), s("a$1$<n>$b"));
+        assert_eq!(sub("$$&"), s("a$&b"));
     }
 
     /// `"a".repeat(92681).replaceAll("", "$`")` inserts every prefix, just
     /// past `2³² − 1` code units: refused, counted without building it.
     #[test]
     fn too_long_is_refused_before_it_is_built() {
-        let wide: String = s("a").repeat(92_681.0.to_any()).unwrap();
-        assert!(wide.replace_all(a(""), a("$`")).is_err());
+        let wide: String = s("a").repeat(92_681.0.to_any());
+        assert_throws(
+            || wide.replace_all(a(""), a("$`")),
+            error::string_too_long(),
+        );
     }
 
     /// A function answering the receiver itself for each of 2¹⁶ + 1 matches
@@ -297,23 +292,23 @@ mod tests {
     /// length, not copied.
     #[test]
     fn too_long_answers_are_refused_before_they_are_copied() {
-        let wide: String = s("a").repeat(65_536.0.to_any()).unwrap();
+        let wide: String = s("a").repeat(65_536.0.to_any());
         let itself =
-            Function::static_function(|_, args| Ok(args.item(2)), 0, [].to_array(), None).to_any();
-        assert!(wide.replace_all(a(""), itself).is_err());
+            Function::static_function(|_, args| args.item(2), 0, [].to_array(), None).to_any();
+        assert_throws(|| wide.replace_all(a(""), itself), error::string_too_long());
     }
 
     #[test]
     fn replace() {
-        assert_eq!(s("aXbX").replace(a("X"), a("-")), Ok(s("a-bX")));
-        assert_eq!(s("ab").replace(a(""), a("-")), Ok(s("-ab")));
-        assert_eq!(s("ab").replace(a("z"), a("-")), Ok(s("ab")));
-        assert_eq!(s("aXbX").replace_all(a("X"), a("$&$&")), Ok(s("aXXbXX")));
-        assert_eq!(s("ab").replace_all(a(""), a("-")), Ok(s("-a-b-")));
-        assert_eq!(s("aaa").replace_all(a("aa"), a("b")), Ok(s("ba")));
+        assert_eq!(s("aXbX").replace(a("X"), a("-")), s("a-bX"));
+        assert_eq!(s("ab").replace(a(""), a("-")), s("-ab"));
+        assert_eq!(s("ab").replace(a("z"), a("-")), s("ab"));
+        assert_eq!(s("aXbX").replace_all(a("X"), a("$&$&")), s("aXXbXX"));
+        assert_eq!(s("ab").replace_all(a(""), a("-")), s("-a-b-"));
+        assert_eq!(s("aaa").replace_all(a("aa"), a("b")), s("ba"));
         let position =
-            Function::static_function(|_, args| Ok(args.item(1)), 0, [].to_array(), None).to_any();
-        assert_eq!(s("aXbX").replace_all(a("X"), position), Ok(s("a1b3")));
+            Function::static_function(|_, args| args.item(1), 0, [].to_array(), None).to_any();
+        assert_eq!(s("aXbX").replace_all(a("X"), position), s("a1b3"));
     }
 
     #[test]
