@@ -277,4 +277,12 @@ export type IrFunctions = {
     readonly admit: (v: unknown, borrowed?: (v: unknown) => bigint | null) => bigint
     readonly read: (r: bigint) => unknown
     readonly caught: (e: unknown) => unknown
+    /**
+     * The handles of the host's own values that an IR value reaches, one
+     * per reference (no-Rust 7c2b, Codex P1 on #4515), and `pin`, which
+     * raises (`1`) or lowers (`-1`) the count at which the host keeps each,
+     * so a caught throw's recover leaves what a kept function still holds.
+     */
+    readonly reached: (b: bigint) => readonly bigint[]
+    readonly pin: (handles: readonly bigint[], by: 1 | -1) => void
 }
