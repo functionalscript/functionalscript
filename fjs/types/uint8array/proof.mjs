@@ -2,9 +2,7 @@
 
 import { maxLengthBytes, vec } from '../bit_vec/module.f.js'
 import { toVec, fromVec, listToVec, decodeUtf8, encodeUtf8 } from './module.mjs'
-import { strictEqual } from '../function/operator/module.f.js'
-import { equal, fromArrayLike } from '../list/module.f.js'
-import { assert } from '../../asserts/module.f.js'
+import { assert, assertStructurallySame } from '../../asserts/module.f.js'
 
 /**
  * @template T
@@ -17,7 +15,7 @@ const assertEq = (a, b) => {
 
 /** @type {(a: Uint8Array, b: Uint8Array) => void} */
 const assertArrayEq = (a, b) => {
-    assert(equal(strictEqual)(fromArrayLike(a))(fromArrayLike(b)), [a, b])
+    assertStructurallySame([...a], [...b])
 }
 
 export const proof = {

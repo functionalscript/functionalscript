@@ -47,7 +47,7 @@ Every function is curried, and its configuration comes first, so
 |testing     |`some`, `someBy`, `none`, `every`, `isEmpty`, `includes`, `equal`, `sameItems`                              |
 |accumulating|`fold`, `reduce`, `scan`, `foldScan`, `stateScan`, `tryFold`                                                |
 |machines    |`transduce`, `run`, `fromAccumulator`                                                                    |
-|building    |`empty`, `concat`, `fromArrayLike`, `countdown`, `repeat`, `cycle`                                          |
+|building    |`empty`, `concat`, `fromArray`, `countdown`, `repeat`, `cycle`                                              |
 
 Leaving the list is two modules of its own. [`alt`](./alt/module.f.js)'s
 `toArray` collects a list into an array with nothing but array spreads, which
