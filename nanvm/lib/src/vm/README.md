@@ -31,7 +31,10 @@ value, while `with_item(i, f)` lends it to `f` for the duration of the call
 and `lend(i)` for as long as the array is borrowed.
 
 A call borrows its callee: `call`, `call_args`, `call_slice` and `call_refs`
-take `&self`, and the caller keeps the function it called. A compiled
+take `&self`, and the caller keeps the function it called. Member access
+borrows its receiver: `dot`, `option_dot` and `member_present` take `&self`,
+and the chain they open holds the borrow until it ends. A later step of the
+chain owns the value the step before it made. A compiled
 callback receives a `Values<'_>` view of its arguments and reads its captures
 through the same interface. `item(i)` and `Any::argument` return a value to
 keep. `lend(i)` and `Any::lend_argument` lend one to look at, as a

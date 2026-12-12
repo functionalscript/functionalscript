@@ -72,19 +72,19 @@ pub fn module() -> Result<Any, Any> {
         let mut _b13317: Any = [f64_any(0x3ff0000000000000), BigInt::from_static(&LITERAL_11).to_any()].to_array().to_any();
         '_loop25: while Any::to_boolean(&{
             let _b13318: Any = _b13317.clone();
-            (Any::lt((Any::dot(_b13318.clone(), f64_any(0x0)).end())?, ((Any::dot(_b3825.clone(), String::from_static(&LITERAL_12).to_any()).end())? * f64_any(0x4020000000000000))?))?
+            (Any::lt((Any::dot(&_b13318, f64_any(0x0)).end())?, ((Any::dot(&_b3825, String::from_static(&LITERAL_12).to_any()).end())? * f64_any(0x4020000000000000))?))?
         }) {
             let _b3426: Any = _b13317.clone();
             let _b13321: Any = {
-                let _b8: Any = (Any::dot(_b3426.clone(), f64_any(0x0)).end())?;
-                [(_b8.clone() + f64_any(0x3ff0000000000000))?, (((Any::dot(_b3426.clone(), f64_any(0x3ff0000000000000)).end())? * BigInt::from_static(&LITERAL_13).to_any())? + (if Any::to_boolean(&(((Any::known_dot(_b3825.clone(), &member_functions::CHAR_CODE_AT).end_call(|| Ok([(_b8.clone() >> f64_any(0x4008000000000000))?])))? >> (f64_any(0x401c000000000000) - (_b8.clone() % f64_any(0x4020000000000000))?)?)? & f64_any(0x3ff0000000000000))?) { BigInt::from_static(&LITERAL_11).to_any() } else { BigInt::from_static(&LITERAL_14).to_any() }))?].to_array().to_any()
+                let _b8: Any = (Any::dot(&_b3426, f64_any(0x0)).end())?;
+                [(_b8.clone() + f64_any(0x3ff0000000000000))?, (((Any::dot(&_b3426, f64_any(0x3ff0000000000000)).end())? * BigInt::from_static(&LITERAL_13).to_any())? + (if Any::to_boolean(&(((Any::known_dot(_b3825.clone(), &member_functions::CHAR_CODE_AT).end_call(|| Ok([(_b8.clone() >> f64_any(0x4008000000000000))?])))? >> (f64_any(0x401c000000000000) - (_b8.clone() % f64_any(0x4020000000000000))?)?)? & f64_any(0x3ff0000000000000))?) { BigInt::from_static(&LITERAL_11).to_any() } else { BigInt::from_static(&LITERAL_14).to_any() }))?].to_array().to_any()
             };
             _b13317 = _b13321.clone();
         }
         let _b13319: Any = _b13317;
         let _b3445: Any = {
             let _b13320: Any = _b13319.clone();
-            (<Any as core::ops::Neg>::neg((Any::dot(_b13320.clone(), f64_any(0x3ff0000000000000)).end())?))?
+            (<Any as core::ops::Neg>::neg((Any::dot(&_b13320, f64_any(0x3ff0000000000000)).end())?))?
         };
         _b3445
     }].to_array().to_any()), (String::from_static(&LITERAL_15), Function::function_with_text({ fn fjs_97(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Ok(Function::function_with_text({ fn fjs_96(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Ok([String::from_static(&LITERAL_18).to_any(), Nullish::Undefined.to_any()].to_array().to_any()) } fjs_96 }, 0, [], Some(String::from_static(&LITERAL_17))).to_any()) } fjs_97 }, 0, [], Some(String::from_static(&LITERAL_16))).to_any())].to_object().to_any()) } fjs_99 }, length: 0, text: Some(&LITERAL_2) }; StaticObject(&[(&LITERAL_1, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() })

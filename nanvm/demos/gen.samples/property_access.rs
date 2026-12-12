@@ -18,7 +18,7 @@ pub fn module() -> Result<Any, Any> {
         let _b1: Any = Object::from_static(&OBJECT_1).to_any();
         { static VALUE: StaticFunction = StaticFunction { code: { fn fjs_11(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
             let _b524: Any = Any::rest(_args, 0).to_any();
-            Ok([(Any::dot((Any::dot(Object::from_static(&OBJECT_1).to_any(), String::from_static(&LITERAL_1).to_any()).end())?, (Any::number((Any::dot(_b524.clone(), f64_any(0x0)).end())?))?).end())?, (Any::dot((Any::dot(Object::from_static(&OBJECT_1).to_any(), String::from_static(&LITERAL_1).to_any()).end())?, String::from_static(&LITERAL_3).to_any()).end())?].to_array().to_any())
+            Ok([(Any::dot(&(Any::dot(&Object::from_static(&OBJECT_1).to_any(), String::from_static(&LITERAL_1).to_any()).end())?, (Any::number((Any::dot(&_b524, f64_any(0x0)).end())?))?).end())?, (Any::dot(&(Any::dot(&Object::from_static(&OBJECT_1).to_any(), String::from_static(&LITERAL_1).to_any()).end())?, String::from_static(&LITERAL_3).to_any()).end())?].to_array().to_any())
         } fjs_11 }, length: 0, text: Some(&LITERAL_2) }; Function::from_static(&VALUE).to_any() }
     })].to_object().to_any())
 }

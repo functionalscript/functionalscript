@@ -374,13 +374,22 @@ const inspectionOperand = (s, v) => v instanceof Array && v[0] === 'ref' && !s.b
     ? plain(binding(s, originalBinding(s, v[1])))
     : expression(s, v, false)
 
-/** What a call borrows for its callee or for one argument. A slot of the frame or of the arguments is lent:
- * nothing writes one while the function runs. A local is read in place once it is `settled`, that is, once no
- * later operand of the call can write it; before that it is a copy, as is every other value.
+/** An operand that is computed where it stands: what it runs can write a local slot.
+ * @type {(v: unknown) => boolean} */
+const computed = v => v instanceof Array && v[0] !== 'ref'
+
+/** A key is a name, an index, or the conversion of a value, and is computed where that value is.
+ * @type {(k: Key<Value>) => boolean} */
+const computedKey = k => k instanceof Array && computed(k[1])
+
+/** What an operation borrows for an operand it only reads: a call for its callee and each argument, a member
+ * access for its receiver. A slot of the frame or of the arguments is lent: nothing writes one while the
+ * function runs. A local is read in place once it is `settled`, that is, once no later operand of the operation
+ * can write it; before that it is a copy, as is every other value.
  * @type {(s: _Context, v: Value, settled: boolean) => Result<Printed<string>, readonly unknown[]>} */
-const callOperand = (s, v, settled) => {
+const borrowedOperand = (s, v, settled) => {
     const lent = v instanceof Array && v[0] === 'ref' ? s.bindings.find(([id]) => id === v[1])?.[2] : undefined
-    return lent !== undefined ? ok(lent) : settled ? inspectionOperand(s, v) : expression(s, v, false)
+    return map1(text => `&${text}`)(lent !== undefined ? ok(lent) : settled ? inspectionOperand(s, v) : expression(s, v, false))
 }
 
 /** Source text retained by a callable. @type {(s: _Context, text: string) => Printed<string>} */
@@ -772,7 +781,7 @@ const operation = (s, n, result) => {
             // Each helper has its own identity and source text, and captures the shared body.
             return map1(pure(result))(ok(cat([
                 staticFunction(s), '(', nativeCode(s, id, ['Any::call_args(&Function::frame(_self).lend(0), _args)']),
-                ', ', s.tokens.number('2'), `, [(Any::dot(${runtimeExpr(s, false)}, `, stringAny(s, id), ').end())?]',
+                ', ', s.tokens.number('2'), `, [(Any::dot(${runtimeExpr(s, true)}, `, stringAny(s, id), ').end())?]',
                 ', ', represented(s, helperText(_helperText(id)('helper'))), ')', toAny,
             ])))
         }
@@ -789,10 +798,10 @@ const operation = (s, n, result) => {
         case '()': {
             // A later expression can reassign a local slot. Snapshot the callee and earlier
             // arguments before evaluating it so each reference observes the original value.
-            const lastExpression = n[2].findLastIndex(v => v instanceof Array && v[0] !== 'ref')
-            const callee = map1(text => `&${text}`)(callOperand(s, n[1], lastExpression < 0))
+            const lastExpression = n[2].findLastIndex(computed)
+            const callee = borrowedOperand(s, n[1], lastExpression < 0)
             if (!hasSpread(n[2])) {
-                const args = all(n[2].map((v, i) => map1(text => `&${text}`)(callOperand(s, /** @type {Value} */ (v), i >= lastExpression))))
+                const args = all(n[2].map((v, i) => borrowedOperand(s, /** @type {Value} */ (v), i >= lastExpression)))
                 return map1(fallible(result))(map2((fn, items) => `Any::call_refs(${fn}, &[${items.join(', ')}])`)(callee, args))
             }
             return map1(fallible(result))(map2((fn, args) => `Any::call(${fn}, ${args})`)(callee, array(s, n[2])))
@@ -802,7 +811,7 @@ const operation = (s, n, result) => {
                 return map1(fallible(result))(knownReceiver(s, 'known_member_present', n[1], n[2]))
             }
             if (s.runtime === null) { return error(['a member presence query with no runtime in scope; the core may not use what it defines', n]) }
-            return map1(fallible(result))(map2((v, k) => `Any::member_present(${v}, ${k}, ${runtimeExpr(s, true)})`)(expression(s, n[1], false), key(s, n[2])))
+            return map1(fallible(result))(map2((v, k) => `Any::member_present(${v}, ${k}, ${runtimeExpr(s, true)})`)(borrowedOperand(s, n[1], !computedKey(n[2])), key(s, n[2])))
         }
         case '.': case '?.': case '?.()': {
             const step = /** @type {Step<Value> | undefined} */ (n[3])
@@ -810,8 +819,11 @@ const operation = (s, n, result) => {
                 const open = knownReceiver(s, tag === '.' ? 'known_dot' : 'option_known_dot', n[1], /** @type {string} */ (n[2]))
                 return map1(fallible(result))(map2((start, rest) => `${start}${rest}`)(open, knownStep(s, step, tag === '.')))
             }
-            const open = tag === '.' ? map2((v, k) => `Any::dot(${v}, ${k})`)(expression(s, n[1], false), key(s, /** @type {Key<Value>} */ (n[2])))
-                : tag === '?.' ? map2((v, k) => `Any::option_dot(${v}, ${k})`)(expression(s, n[1], false), keyThunk(s, /** @type {Key<Value>} */ (n[2])))
+            // The chain holds its receiver until it ends. A local is read in place where nothing the
+            // chain runs can write it: a key that is at hand, and no step after the read.
+            const receiver = borrowedOperand(s, n[1], step === undefined && tag !== '?.()' && !computedKey(n[2]))
+            const open = tag === '.' ? map2((v, k) => `Any::dot(${v}, ${k})`)(receiver, key(s, /** @type {Key<Value>} */ (n[2])))
+                : tag === '?.' ? map2((v, k) => `Any::option_dot(${v}, ${k})`)(receiver, keyThunk(s, /** @type {Key<Value>} */ (n[2])))
                 : map2((v, args) => `Any::option_call(${v}, ${args})`)(expression(s, n[1], false), argumentThunk(s, /** @type {readonly (Value | readonly ['...', Value])[]} */ (n[2])))
             const args = ownCallArgs(s, n)
             if (args !== undefined) {
@@ -825,21 +837,21 @@ const operation = (s, n, result) => {
             const [, step, complete, source, initial] = n
             return map1(fallible(result))(flat(map1(args => cat([
                 '{ ', s.tokens.keyword('let'), ' (fold_args, fold_body) = (', args,
-                `, (Any::dot(${runtimeExpr(s, false)}, `, stringAny(s, 'tryFold'), ').end())?); ',
+                `, (Any::dot(${runtimeExpr(s, true)}, `, stringAny(s, 'tryFold'), ').end())?); ',
                 'Any::call(&fold_body, fold_args) }',
             ]))(array(s, [step, complete, source, initial]))))
         }
         // The runtime's `in` body receives the key and the value.
         case 'in': {
             if (s.runtime === null) { return error(['an in operator with no runtime in scope; the core may not use what it defines', n]) }
-            return map1(fallible(result))(flat(map1(v => cat([`Any::call(&(Any::dot(${runtimeExpr(s, false)}, `, stringAny(s, 'in'), ').end())?, [', stringAny(s, n[1]), `, ${v}]`, toArray, toAny, ')']))(expression(s, n[2], false))))
+            return map1(fallible(result))(flat(map1(v => cat([`Any::call(&(Any::dot(${runtimeExpr(s, true)}, `, stringAny(s, 'in'), ').end())?, [', stringAny(s, n[1]), `, ${v}]`, toArray, toAny, ')']))(expression(s, n[2], false))))
         }
         // Boolean is the shared `!!value` body. The tuple evaluates its
         // operand before lookup, with both outside the new bindings' scope.
         case 'Boolean': {
             if (s.runtime === null) { return error(['a Boolean operator with no runtime in scope; the core may not use what it defines', n]) }
             return map1(fallible(result))(flat(map1(v => cat(['{ ', s.tokens.keyword('let'), ' (boolean_value, boolean_body) = (', v,
-                `, (Any::dot(${runtimeExpr(s, false)}, `, stringAny(s, 'Boolean'), ').end())?); ',
+                `, (Any::dot(${runtimeExpr(s, true)}, `, stringAny(s, 'Boolean'), ').end())?); ',
                 'Any::call(&boolean_body, [boolean_value]', toArray, toAny, ') }']))(expression(s, n[1], false))))
         }
         case ',': {

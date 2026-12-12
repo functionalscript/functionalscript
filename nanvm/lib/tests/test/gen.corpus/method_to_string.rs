@@ -57,7 +57,7 @@ pub fn run() {
     check("callback", scope(|| {
         Any::known_dot({ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_2(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
             let _b92: Any = Any::rest(_args, 0).to_any();
-            Any::dot(_b92.clone(), f64_any(0x0)).end()
+            Any::dot(&_b92, f64_any(0x0)).end()
         } fjs_2 }, length: 0, text: Some(&LITERAL_9) }; Function::from_static(&VALUE).to_any() }, &member_functions::TO_STRING).end_call(|| Ok([]))
     }), string_any("(...$0)=>$0[0]"));
 }

@@ -16,7 +16,7 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_5: StaticString = ascii("expected");
     static FUNCTION_5: StaticFunction = StaticFunction { code: { fn fjs_5(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
         let _b242: Any = Any::rest(_args, 0).to_any();
-        let _b2: Any = (Any::dot((Any::dot(_b242.clone(), f64_any(0x0)).end())?, String::from_static(&LITERAL_1).to_any()).end())?;
+        let _b2: Any = (Any::dot(&(Any::dot(&_b242, f64_any(0x0)).end())?, String::from_static(&LITERAL_1).to_any()).end())?;
         Ok(Function::function_with_text({ fn fjs_4(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
             let _frame = Function::frame(_self);
             Ok(_frame.item(0))

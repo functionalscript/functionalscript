@@ -16,6 +16,6 @@ pub fn module() -> Result<Any, Any> {
     let _b0: Any = Object::from_static(&OBJECT_0).to_any();
     Ok({ static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_8(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
         let _b362: Any = Any::rest(_args, 0).to_any();
-        Ok([(f64_any(0x3ff0000000000000) + (Any::dot(_b362.clone(), f64_any(0x0)).end())?)?, f64_any(0x4000000000000000), (Any::dot(Object::from_static(&OBJECT_0).to_any(), String::from_static(&LITERAL_0).to_any()).end())?, (Any::dot(Object::from_static(&OBJECT_0).to_any(), String::from_static(&LITERAL_1).to_any()).end())?].to_array().to_any())
+        Ok([(f64_any(0x3ff0000000000000) + (Any::dot(&_b362, f64_any(0x0)).end())?)?, f64_any(0x4000000000000000), (Any::dot(&Object::from_static(&OBJECT_0).to_any(), String::from_static(&LITERAL_0).to_any()).end())?, (Any::dot(&Object::from_static(&OBJECT_0).to_any(), String::from_static(&LITERAL_1).to_any()).end())?].to_array().to_any())
     } fjs_8 }, length: 0, text: Some(&LITERAL_2) }; StaticObject(&[(&LITERAL_1, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() })
 }

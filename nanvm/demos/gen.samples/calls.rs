@@ -26,22 +26,22 @@ pub fn module() -> Result<Any, Any> {
         Ok(Function::function_with_text({ fn fjs_6(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
             let _frame = Function::frame(_self);
             let _b383: Any = Any::rest(_args, 0).to_any();
-            (Any::dot(_frame.item(0), f64_any(0x0)).end())? + (Any::dot(_b383.clone(), f64_any(0x0)).end())?
+            (Any::dot(&_frame.lend(0), f64_any(0x0)).end())? + (Any::dot(&_b383, f64_any(0x0)).end())?
         } fjs_6 }, 0, [_b440.clone()], Some(String::from_static(&LITERAL_1))).to_any())
     } fjs_7 }, length: 0, text: Some(&LITERAL_0) };
     let _b7: Any = Function::from_static(&FUNCTION_7).to_any();
     Ok([(String::from_static(&LITERAL_2), {
         static OBJECT_12: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_11(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
             let _b668: Any = Any::rest(_args, 0).to_any();
-            spread_array([value_item((Any::dot(_b668.clone(), String::from_static(&LITERAL_5).to_any()).end())?), spread_item(_b668.clone())?])
+            spread_array([value_item((Any::dot(&_b668, String::from_static(&LITERAL_5).to_any()).end())?), spread_item(_b668.clone())?])
         } fjs_11 }, length: 0, text: Some(&LITERAL_4) }; StaticObject(&[(&LITERAL_3, StaticAny::Function(&ITEM_0))]) };
         let _b12: Any = Object::from_static(&OBJECT_12).to_any();
         { static VALUE: StaticFunction = StaticFunction { code: { fn fjs_23(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
             let _b1352: Any = Any::rest(_args, 0).to_any();
             Ok([{
-                let _b16: Any = (Any::call_refs(&Function::from_static(&FUNCTION_7).to_any(), &[&(Any::dot(_b1352.clone(), f64_any(0x0)).end())?]))?;
+                let _b16: Any = (Any::call_refs(&Function::from_static(&FUNCTION_7).to_any(), &[&(Any::dot(&_b1352, f64_any(0x0)).end())?]))?;
                 (Any::call_refs(&_b16, &[&f64_any(0x4024000000000000)]))?
-            }, (Any::dot(Object::from_static(&OBJECT_12).to_any(), String::from_static(&LITERAL_3).to_any()).end_call_native(|| spread_array([spread_item([(Any::dot(_b1352.clone(), f64_any(0x0)).end())?, f64_any(0x4010000000000000)].to_array().to_any())?, value_item(f64_any(0x4014000000000000))])))?].to_array().to_any())
+            }, (Any::dot(&Object::from_static(&OBJECT_12).to_any(), String::from_static(&LITERAL_3).to_any()).end_call_native(|| spread_array([spread_item([(Any::dot(&_b1352, f64_any(0x0)).end())?, f64_any(0x4010000000000000)].to_array().to_any())?, value_item(f64_any(0x4014000000000000))])))?].to_array().to_any())
         } fjs_23 }, length: 0, text: Some(&LITERAL_6) }; Function::from_static(&VALUE).to_any() }
     })].to_object().to_any())
 }

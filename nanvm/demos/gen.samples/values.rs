@@ -21,6 +21,6 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_3: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000001]);
     Ok({ static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_8(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
         let _b362: Any = Any::rest(_args, 0).to_any();
-        Ok([(Any::dot(_b362.clone(), f64_any(0x0)).end())?, String::from_static(&LITERAL_2).to_any(), true.to_any(), Nullish::Null.to_any(), [(Any::dot(_b362.clone(), f64_any(0x0)).end())?].to_array().to_any(), (<Any as core::ops::Neg>::neg((Any::dot(_b362.clone(), f64_any(0x0)).end())?))?, (Any::typeof_(&BigInt::from_static(&LITERAL_3).to_any()))?].to_array().to_any())
+        Ok([(Any::dot(&_b362, f64_any(0x0)).end())?, String::from_static(&LITERAL_2).to_any(), true.to_any(), Nullish::Null.to_any(), [(Any::dot(&_b362, f64_any(0x0)).end())?].to_array().to_any(), (<Any as core::ops::Neg>::neg((Any::dot(&_b362, f64_any(0x0)).end())?))?, (Any::typeof_(&BigInt::from_static(&LITERAL_3).to_any()))?].to_array().to_any())
     } fjs_8 }, length: 0, text: Some(&LITERAL_1) }; StaticObject(&[(&LITERAL_0, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() })
 }

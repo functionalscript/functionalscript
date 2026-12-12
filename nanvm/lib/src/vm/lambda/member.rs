@@ -1,3 +1,5 @@
+use std::borrow::Cow;
+
 use super::method::{Method, method, native_method};
 use crate::vm::{
     Any, Array, Function, String, ToArray,
@@ -18,12 +20,17 @@ use crate::vm::{
 /// the arguments of any step, and a live chain is one that got past it.
 /// A call resolves the member before arguments, then resolves it again at
 /// invocation. Resolution is pure; its failure must precede argument control.
-pub(crate) struct Member {
-    receiver: Any,
+///
+/// The receiver a chain opens on is borrowed from the caller, and a read
+/// only looks at it. A later step owns its receiver, the value the step
+/// before it made. A native built-in takes the receiver, so a call of one
+/// on a borrowed receiver is where its copy is made.
+pub(crate) struct Member<'a> {
+    receiver: Cow<'a, Any>,
     key: Any,
 }
 
-impl Member {
+impl<'a> Member<'a> {
     /// Native entries admit their own names. Runtime-only methods come
     /// from the shared interpreter inventory, paired with their receiver
     /// type's prototype by the existing methods generator.
@@ -31,7 +38,7 @@ impl Member {
         if method(&self.receiver, &self.key).is_some() {
             return true;
         }
-        let type_name = match &self.receiver {
+        let type_name = match &*self.receiver {
             Any::Array(_) => "Array",
             Any::String(_) => "String",
             Any::Number(_) => "Number",
@@ -49,7 +56,7 @@ impl Member {
     /// (`member_access::non_nullish_receiver`) — real JS's `[]` runs the
     /// same `ToObject` failure ahead of any key handling — and any other
     /// opens the step.
-    pub(crate) fn new(receiver: Any, key: Any) -> Result<Self, Any> {
+    pub(crate) fn new(receiver: Cow<'a, Any>, key: Any) -> Result<Self, Any> {
         non_nullish_receiver(&receiver)?;
         Ok(Self { receiver, key })
     }
@@ -74,7 +81,7 @@ impl Member {
     /// `"a"[0]()` and `f.length()` are the `TypeError` JavaScript throws,
     /// and `"a"[0]?.()` throws too, since the character is not nullish.
     fn own(&self) -> Option<Any> {
-        match &self.receiver {
+        match &*self.receiver {
             Any::Array(a) => a.member_access(&self.key),
             Any::String(s) => s.member_access(&self.key),
             Any::Object(o) => o.member_access(&self.key),
@@ -116,7 +123,7 @@ impl Member {
         let Ok(dot) = Function::try_from(dot) else {
             return Ok(None);
         };
-        let callee = dot.call([self.receiver.clone(), self.key.clone()].to_array())?;
+        let callee = dot.call([Any::clone(&self.receiver), self.key.clone()].to_array())?;
         Ok(callee.defined())
     }
 
@@ -170,7 +177,7 @@ impl Member {
             None => match body(&self)? {
                 Some(f) => f.call(args),
                 None => match fallback(&self.receiver, &self.key) {
-                    Some(f) => f(self.receiver, Array::try_from(args)?),
+                    Some(f) => f(self.receiver.into_owned(), Array::try_from(args)?),
                     None => Any::undefined().call(args),
                 },
             },

@@ -1,3 +1,5 @@
+use std::borrow::Cow;
+
 use crate::vm::{
     Any, MemberFunction, ToAny,
     lambda::{KnownProperty, Member, OptionPropertyLambda, PropertyLambda, Region},
@@ -7,8 +9,8 @@ impl Any {
     /// The internal member-presence query. Both operands are established
     /// before lookup; this performs the optional member-call guard without
     /// evaluating call arguments or checking that the answer is callable.
-    pub fn member_present(self, key: Self, runtime: &Self) -> Result<Self, Self> {
-        Member::new(self, key)?
+    pub fn member_present(&self, key: Self, runtime: &Self) -> Result<Self, Self> {
+        Member::new(Cow::Borrowed(self), key)?
             .is_nullish(runtime)
             .map(|absent| (!absent).to_any())
     }
@@ -45,16 +47,24 @@ impl Any {
     /// — the throw waits in the lambda until `end` or `end_call` surfaces
     /// it, so `a.b(...c)` on a nullish `a` throws with `c` untouched. What
     /// a live step reads or calls is [`Member`]'s.
-    pub fn dot(self, key: Self) -> PropertyLambda {
-        PropertyLambda(Member::new(self, key))
+    ///
+    /// The chain borrows the receiver: a read only looks at it.
+    pub fn dot(&self, key: Self) -> PropertyLambda<'_> {
+        PropertyLambda(Member::new(Cow::Borrowed(self), key))
     }
 
     /// The EDAG's `?.` node, `['?.', receiver, key, k]`: `a?.b`, opening a
     /// short-circuit region. A nullish receiver skips the key and the rest
     /// of the chain — `u?.[todo()]` never calls `todo` — which is why the
     /// key is a thunk. Any other receiver takes the step `dot` takes.
-    pub fn option_dot(self, key: impl FnOnce() -> Result<Self, Self>) -> OptionPropertyLambda {
-        OptionPropertyLambda(Region::Live(self).option_dot(key))
+    pub fn option_dot(&self, key: impl FnOnce() -> Result<Self, Self>) -> OptionPropertyLambda<'_> {
+        OptionPropertyLambda(if self.is_nullish() {
+            Region::Skipped
+        } else {
+            key()
+                .and_then(|k| Member::new(Cow::Borrowed(self), k))
+                .into()
+        })
     }
 }
 

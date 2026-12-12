@@ -17,7 +17,7 @@ pub fn module() -> Result<Any, Any> {
         let _b289: Any = Any::rest(_args, 0).to_any();
         Ok(Function::function_with_text({ fn fjs_3(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
             let _frame = Function::frame(_self);
-            Any::dot(_frame.item(0), f64_any(0x0)).end()
+            Any::dot(&_frame.lend(0), f64_any(0x0)).end()
         } fjs_3 }, 0, [_b289.clone()], Some(String::from_static(&LITERAL_1))).to_any())
     } fjs_4 }, length: 0, text: Some(&LITERAL_0) };
     let _b4: Any = Function::from_static(&FUNCTION_4).to_any();
@@ -27,12 +27,12 @@ pub fn module() -> Result<Any, Any> {
         let _b716: Any = Any::rest(_args, 0).to_any();
         Ok(Function::function_with_text({ fn fjs_10(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
             let _frame = Function::frame(_self);
-            Any::dot(_frame.item(0), f64_any(0x0)).end()
+            Any::dot(&_frame.lend(0), f64_any(0x0)).end()
         } fjs_10 }, 0, [_b716.clone()], Some(String::from_static(&LITERAL_1))).to_any())
     } fjs_11 }, length: 0, text: Some(&LITERAL_0) };
     let _b11: Any = Function::from_static(&FUNCTION_11).to_any();
     static OBJECT_13: StaticObject = { static ITEM_0: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x3ff0000000000000))]); StaticObject(&[(&LITERAL_2, StaticAny::Array(&ITEM_0))]) };
     let _b13: Any = Object::from_static(&OBJECT_13).to_any();
-    let _b15: Any = (Any::call_refs(&_b11, &[&(Any::dot(_b13.clone(), String::from_static(&LITERAL_2).to_any()).end())?]))?;
-    Ok([(String::from_static(&LITERAL_3), [(Any::call_refs(&_b5, &[]))?, (Any::call_refs(&_b6, &[]))?, (strict_eq(_b5.clone(), _b6.clone()))?, (strict_eq(_b5.clone(), _b5.clone()))?, (strict_eq((Any::call_refs(&_b15, &[]))?, (Any::dot(_b13.clone(), String::from_static(&LITERAL_2).to_any()).end())?))?, (strict_eq((Any::call_refs(&_b15, &[]))?, (Any::call_refs(&_b15, &[]))?))?].to_array().to_any())].to_object().to_any())
+    let _b15: Any = (Any::call_refs(&_b11, &[&(Any::dot(&_b13, String::from_static(&LITERAL_2).to_any()).end())?]))?;
+    Ok([(String::from_static(&LITERAL_3), [(Any::call_refs(&_b5, &[]))?, (Any::call_refs(&_b6, &[]))?, (strict_eq(_b5.clone(), _b6.clone()))?, (strict_eq(_b5.clone(), _b5.clone()))?, (strict_eq((Any::call_refs(&_b15, &[]))?, (Any::dot(&_b13, String::from_static(&LITERAL_2).to_any()).end())?))?, (strict_eq((Any::call_refs(&_b15, &[]))?, (Any::call_refs(&_b15, &[]))?))?].to_array().to_any())].to_object().to_any())
 }

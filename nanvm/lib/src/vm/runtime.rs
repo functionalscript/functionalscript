@@ -88,7 +88,7 @@ mod tests {
 
     /// A property of the runtime value, by its key.
     fn at(value: &Any, key: &str) -> Any {
-        Any::dot(value.clone(), String::from_utf8(key).into())
+        Any::dot(value, String::from_utf8(key).into())
             .end()
             .unwrap()
     }
@@ -162,7 +162,7 @@ mod tests {
             Ok(String::from_utf8("function is() { [native code] }"))
         );
         assert_eq!(
-            Any::dot(is.clone(), String::from_utf8("length").into()).end(),
+            Any::dot(&is, String::from_utf8("length").into()).end(),
             Ok(2.0.to_any())
         );
         let call = |a: Any, b: Any| is.clone().call([a, b].to_array().to_any());
@@ -190,7 +190,7 @@ mod tests {
             Ok(String::from_utf8("function entries() { [native code] }"))
         );
         assert_eq!(
-            Any::dot(entries.clone(), String::from_utf8("length").into()).end(),
+            Any::dot(&entries, String::from_utf8("length").into()).end(),
             Ok(1.0.to_any())
         );
         let pairs = entries
@@ -397,7 +397,7 @@ mod tests {
             Ok(String::from_utf8("function keys() { [native code] }"))
         );
         assert_eq!(
-            Any::dot(keys.clone(), String::from_utf8("length").into()).end(),
+            Any::dot(&keys, String::from_utf8("length").into()).end(),
             Ok(1.0.to_any())
         );
         let input = [
@@ -446,7 +446,7 @@ mod tests {
             Ok(String::from_utf8("function values() { [native code] }"))
         );
         assert_eq!(
-            Any::dot(values.clone(), String::from_utf8("length").into()).end(),
+            Any::dot(&values, String::from_utf8("length").into()).end(),
             Ok(1.0.to_any())
         );
         let child: Any = [(String::from_utf8("held"), 7.0.to_any())]

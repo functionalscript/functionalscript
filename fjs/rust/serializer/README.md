@@ -84,14 +84,17 @@ the graph they came from: a body that preparation wrote into another function
 ([a function used once](../../js/ast/prepare/inline/README.md)) brings its
 built-ins to the function it is written in.
 
-A call borrows its callee and its arguments. A slot of the function's frame
-or of its arguments is lent to the call, `&_frame.lend(k)` and
-`&Any::lend_argument(_args, k)`: nothing writes one while the function runs.
-The runtime is lent the same way to an operation that consults it. A local
-is borrowed in place, `&_b0`, once no later operand of the call is an
-expression. Such an expression can write a loop's slot, so a local read
-before it is a copy. A slot the function keeps, in a container, a frame or
-its result, is read as a value: `_frame.item(k)` and `Any::argument(_args, k)`.
+A call borrows its callee and its arguments, and a member access, `.` or
+`?.`, its receiver. A slot of the function's frame or of its arguments is
+lent to them, `&_frame.lend(k)` and `&Any::lend_argument(_args, k)`: nothing
+writes one while the function runs. The runtime is lent the same way to an
+operation that consults it. A local is borrowed in place, `&_b0`, once
+nothing the operation still has to run is an expression: no later operand
+of a call, and for a member access neither its key nor a step after the
+read, since the chain holds its receiver until it ends. Such an expression
+can write a loop's slot, so a local read before it is a copy. A slot the
+function keeps, in a container, a frame or its result, is read as a value:
+`_frame.item(k)` and `Any::argument(_args, k)`.
 
 A group created at run time shares one capture frame across its members.
 The serializer emits one `Function::function_group` call. Each body uses `Function::group_member`

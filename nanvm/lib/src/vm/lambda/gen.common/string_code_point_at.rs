@@ -22,9 +22,9 @@ pub fn module() -> Result<Any, Any> {
         let _frame = Function::frame(_self);
         let _b16: Any = (Any::argument(_args, 1) - f64_any(0x0))?;
         let _b30: Any = if Any::to_boolean(&(strict_ne(_b16.clone(), _b16.clone()))?) { f64_any(0x0) } else { if Any::to_boolean(&(Any::logical_and((strict_eq((Any::typeof_(&_b16))?, String::from_static(&LITERAL_3).to_any()))?, || strict_eq((_b16.clone() * f64_any(0x0))?, f64_any(0x0))))?) { (_b16.clone() - (_b16.clone() % f64_any(0x3ff0000000000000))?)? } else { _b16.clone() } };
-        if Any::to_boolean(&(Any::logical_or((Any::lt(_b30.clone(), f64_any(0x0)))?, || Any::ge(_b30.clone(), (Any::dot(Any::argument(_args, 0), String::from_static(&LITERAL_4).to_any()).end())?)))?) { Ok(Nullish::Undefined.to_any()) } else {
+        if Any::to_boolean(&(Any::logical_or((Any::lt(_b30.clone(), f64_any(0x0)))?, || Any::ge(_b30.clone(), (Any::dot(&Any::lend_argument(_args, 0), String::from_static(&LITERAL_4).to_any()).end())?)))?) { Ok(Nullish::Undefined.to_any()) } else {
             let _b38: Any = (Any::call_refs(&_frame.lend(0), &[&Any::lend_argument(_args, 0), &_b30]))?;
-            if Any::to_boolean(&(Any::logical_or((Any::logical_or((Any::lt(_b38.clone(), f64_any(0x40eb000000000000)))?, || Any::gt(_b38.clone(), f64_any(0x40eb7fe000000000))))?, || strict_eq((_b30.clone() + f64_any(0x3ff0000000000000))?, (Any::dot(Any::argument(_args, 0), String::from_static(&LITERAL_4).to_any()).end())?)))?) { Ok(_b38.clone()) } else {
+            if Any::to_boolean(&(Any::logical_or((Any::logical_or((Any::lt(_b38.clone(), f64_any(0x40eb000000000000)))?, || Any::gt(_b38.clone(), f64_any(0x40eb7fe000000000))))?, || strict_eq((_b30.clone() + f64_any(0x3ff0000000000000))?, (Any::dot(&Any::lend_argument(_args, 0), String::from_static(&LITERAL_4).to_any()).end())?)))?) { Ok(_b38.clone()) } else {
                 let _b47: Any = (Any::call_refs(&_frame.lend(0), &[&Any::lend_argument(_args, 0), &(_b30.clone() + f64_any(0x3ff0000000000000))?]))?;
                 if Any::to_boolean(&(Any::logical_or((Any::lt(_b47.clone(), f64_any(0x40eb800000000000)))?, || Any::gt(_b47.clone(), f64_any(0x40ebffe000000000))))?) { Ok(_b38.clone()) } else { (((_b38.clone() - f64_any(0x40eb000000000000))? * f64_any(0x4090000000000000))? + (_b47.clone() - f64_any(0x40eb800000000000))?)? + f64_any(0x40f0000000000000) }
             }

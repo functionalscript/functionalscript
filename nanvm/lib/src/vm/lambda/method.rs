@@ -665,7 +665,7 @@ mod tests {
         );
         for native in [false, true] {
             let map = |array: &Any, args: Array| {
-                let member = array.clone().dot(key.clone());
+                let member = array.dot(key.clone());
                 let args = || Ok(args.to_any());
                 if native {
                     member.end_call_native(args)

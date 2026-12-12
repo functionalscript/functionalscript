@@ -13,7 +13,7 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_2: StaticString = ascii("default");
     static FUNCTION_2: StaticFunction = StaticFunction { code: { fn fjs_2(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
         let _b101: Any = Any::rest(_args, 0).to_any();
-        Any::dot(_b101.clone(), String::from_static(&LITERAL_1).to_any()).end()
+        Any::dot(&_b101, String::from_static(&LITERAL_1).to_any()).end()
     } fjs_2 }, length: 0, text: Some(&LITERAL_0) };
     let _b2: Any = Function::from_static(&FUNCTION_2).to_any();
     Ok([(String::from_static(&LITERAL_2), [(Any::call_refs(&_b2, &[]))?, (Any::call_refs(&_b2, &[&f64_any(0x3ff0000000000000), &f64_any(0x4000000000000000)]))?].to_array().to_any())].to_object().to_any())

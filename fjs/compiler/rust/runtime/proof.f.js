@@ -354,7 +354,7 @@ export const proof = {
             '"function is() { [native code] }"',
             'builtin_object_is.clone()',
             `&member_functions::CONCAT).end_call(`,
-            `(Any::dot(runtime.clone(), ${loadedValue(rust, 'Boolean')}).end())?`,
+            `(Any::dot(&runtime, ${loadedValue(rust, 'Boolean')}).end())?`,
         ]) {
             assert(rust.includes(line), line)
         }

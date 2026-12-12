@@ -168,7 +168,7 @@ mod tests {
 
     /// Reads `name` of `value`, as the language's `value.name` does.
     fn member(value: &Any, name: &str) -> Result<Any, Any> {
-        Any::dot(value.clone(), string_any(name)).end()
+        Any::dot(value, string_any(name)).end()
     }
 
     fn number(value: Any) -> Result<f64, Any> {
