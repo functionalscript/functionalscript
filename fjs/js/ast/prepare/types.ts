@@ -31,6 +31,10 @@ export type Function = {
     readonly self: BindingId | null
     readonly captures: readonly Capture[]
     readonly body: Block
+    /** The function whose text this one answers with, prepared alone as
+     * function text is, where its body took in what a function it captured
+     * did. No function in it has one of its own. */
+    readonly text?: Function
 }
 
 /**

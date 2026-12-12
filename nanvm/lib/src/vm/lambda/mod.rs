@@ -86,7 +86,7 @@ impl Live for Any {
         Ok(())
     }
     fn call(self, _runtime: &Any, args: Any) -> Result<Any, Any> {
-        Any::call(self, args)
+        Any::call(&self, args)
     }
 }
 
@@ -204,7 +204,7 @@ impl Region<Any> {
     /// `|()` on a plain value, the state after a call step or a `?.()`
     /// node: `Any::call`, which asks no runtime.
     fn call_value(self, args: impl FnOnce() -> Result<Any, Any>) -> Region<Any> {
-        self.step(|v| args().and_then(|a| Any::call(v, a)))
+        self.step(|v| args().and_then(|a| Any::call(&v, a)))
     }
     /// `?.()` on a plain value, the node's own step and a `|?.()` step on
     /// the state after a call: a nullish callee skips, any other is called.
@@ -330,7 +330,7 @@ impl OptionPropertyLambda {
         args: impl FnOnce() -> Result<Any, Any>,
     ) -> Result<Any, Any> {
         match self.0 {
-            Region::Skipped => args().and_then(|a| Any::undefined().call(a)),
+            Region::Skipped => args().and_then(|a| Any::call(&Any::undefined(), a)),
             region => region.call(runtime, args).end(),
         }
     }

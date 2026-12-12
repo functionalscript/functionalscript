@@ -90,12 +90,14 @@ export const proof = /** @type {const} */ ({
         }
     },
     // A helper that reads nothing of its function is a constant of the
-    // module by the command's route. The function has no definition of it to
-    // take the loop from, and Rust calls it.
+    // module by the command's route, and the function captures it. Used
+    // once, it is that function's loop all the same.
     rustConstant: () => {
         const source = /** @type {const} */ ('export default (n, c) => { if (c) { return 0 } let q = n; while (q > 0) { q = q - 2 } return q }')
-        assert(!graphSource(source)('output.rs').includes('call_refs'))
-        assert(compileSource(source)('output.rs').includes('call_refs'))
+        for (const write of [graphSource, compileSource]) {
+            const rust = write(source)('output.rs')
+            assert(rust.includes("'_loop") && !rust.includes('call_refs'), rust)
+        }
     },
     // The command hoists a function's constants in the order the graph
     // reaches them, a helper before its arguments. The loop's text reads its

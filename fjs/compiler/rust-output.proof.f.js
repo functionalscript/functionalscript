@@ -182,14 +182,15 @@ export const proof = {
     // value referenced once — the array — stays inline.
     // A `const` inside an arm — a call inlined by the lowering — is a
     // shared node the arm alone reaches, bound in the arm's own block
-    // and so established exactly when the arm is taken. Through the
+    // and so established exactly when the arm is taken: the body of
+    // `f`, which is used once and so is no function. Through the
     // whole of `fjs compile`, as the review of the design asked, so
     // that the shape's Rust is pinned by the compiler and not by the
     // corpus.
     inlinedCall: () => {
         assert(graphSource('const f = () => [1]; export default (...a) => a[0] ? (() => { const x = f(); return [x, x]; })() : 4;')('output.rs').includes([
             '        if Any::to_boolean(&(Any::dot(_b362.clone(), f64_any(0x0)).end())?) {',
-            '            let _b5: Any = (Any::call_refs(Function::from_static(&FUNCTION_1).to_any(), &[]))?;',
+            '            let _b5: Any = [f64_any(0x3ff0000000000000)].to_array().to_any();',
             '            Ok([_b5.clone(), _b5.clone()].to_array().to_any())',
             '        } else { Ok(f64_any(0x4010000000000000)) }',
         ].join('\n')))

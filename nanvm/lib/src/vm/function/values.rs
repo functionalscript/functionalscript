@@ -1,9 +1,12 @@
+use std::borrow::Cow;
+
 use crate::{
     common::sized_index::SizedIndex,
     vm::{Any, Array},
 };
 
-/// Borrowed argument or capture slots. Reading one slot returns its value.
+/// Borrowed argument or capture slots. A reader that only looks at a slot
+/// has it lent; one that keeps the value reads it.
 #[derive(Clone, Copy)]
 pub enum Values<'a> {
     Slice(&'a [Any]),
@@ -30,17 +33,24 @@ impl<'a> Values<'a> {
         (index < self.len()).then(|| self.item(index))
     }
 
-    /// Read the selected slot. Panics if the index is out of bounds.
-    pub fn item(self, index: usize) -> Any {
+    /// Lend the selected slot. A static array holds descriptors and no
+    /// value to lend, so it loads the selected one. Panics if the index is
+    /// out of bounds.
+    pub fn lend(self, index: usize) -> Cow<'a, Any> {
         match self {
-            Self::Slice(items) => items[index].clone(),
-            Self::Refs(items) => items[index].clone(),
-            Self::Receiver(receiver, _) if index == 0 => receiver.clone(),
-            Self::Receiver(_, items) => items[index - 1].clone(),
+            Self::Slice(items) => Cow::Borrowed(&items[index]),
+            Self::Refs(items) => Cow::Borrowed(items[index]),
+            Self::Receiver(receiver, _) if index == 0 => Cow::Borrowed(receiver),
+            Self::Receiver(_, items) => Cow::Borrowed(&items[index - 1]),
             Self::Array(array) => {
-                array.item(u32::try_from(index).expect("array index out of bounds"))
+                array.lend(u32::try_from(index).expect("array index out of bounds"))
             }
         }
+    }
+
+    /// Read the selected slot. Panics if the index is out of bounds.
+    pub fn item(self, index: usize) -> Any {
+        self.lend(index).into_owned()
     }
 
     pub fn iter(self) -> impl ExactSizeIterator<Item = Any> + 'a {

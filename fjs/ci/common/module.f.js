@@ -60,13 +60,13 @@ export const stepSchema = /** @type {const} */ ({
     'continue-on-error': or(option, true)
 })
 
-// `needs` is how one job waits for another: the package consumer waits for
-// the node job to upload its tarball. Platform checks and website previews
-// run independently.
+// Cached jobs wait for the lookup job through `needs`. Its `outputs` let
+// GitHub decide which jobs to schedule before assigning their runners.
+// The package consumer waits for the node job to upload its tarball.
 // `parseGitHubAction` reads back the workflow this repository generates, so
 // an unmodelled key would fail that round-trip.
 //
-// `if` is the condition a job runs under, used by merge-queue-only platform jobs.
+// `if` combines any merge-queue restriction with the job's cache condition.
 //
 // `timeout-minutes` is required, so no job can be built without a limit on how
 // long it holds its runner: GitHub's default is six hours. Every generated job
@@ -78,6 +78,7 @@ export const jobSchema = /** @type {const} */ ({
     permissions: or(option, record(string)),
     if: or(option, string),
     needs: or(option, array(string)),
+    outputs: or(option, record(string)),
     'timeout-minutes': number,
     steps: array(stepSchema)
 })

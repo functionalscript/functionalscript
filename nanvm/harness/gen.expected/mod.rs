@@ -38,6 +38,7 @@ pub mod entry;
 pub mod escapes;
 pub mod function_scope;
 pub mod guarded_calls;
+pub mod inline_once;
 pub mod intrinsic;
 pub mod intrinsic_throws;
 pub mod lazy;
@@ -203,6 +204,7 @@ pub const CASES: &[crate::Case] = &[
     crate::Case { name: "escapes", module: escapes::module, json: escapes::JSON, throws: escapes::THROWS },
     crate::Case { name: "function_scope", module: function_scope::module, json: function_scope::JSON, throws: function_scope::THROWS },
     crate::Case { name: "guarded_calls", module: guarded_calls::module, json: guarded_calls::JSON, throws: guarded_calls::THROWS },
+    crate::Case { name: "inline_once", module: inline_once::module, json: inline_once::JSON, throws: inline_once::THROWS },
     crate::Case { name: "intrinsic", module: intrinsic::module, json: intrinsic::JSON, throws: intrinsic::THROWS },
     crate::Case { name: "intrinsic_throws", module: intrinsic_throws::module, json: intrinsic_throws::JSON, throws: intrinsic_throws::THROWS },
     crate::Case { name: "lazy", module: lazy::module, json: lazy::JSON, throws: lazy::THROWS },

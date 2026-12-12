@@ -6,7 +6,7 @@
  * @module
  * @import { Block, Function as PreparedFunction, Memo, Statement, Value, While } from '../../js/ast/prepare/types.ts'
  * @import { BindingId, FunctionTarget, LoopTarget, Entry, Item, Key, Step, Operator } from '../../js/ast/types.ts'
- * @import { Literals, Printed, Printer, Use, Uses } from './types.ts'
+ * @import { Literals, Printed, Printer, StaticLink, Use, Uses } from './types.ts'
  * @import { _Context, _Tokens, _Descriptor, _Definition, _Container, _ContainerItem, _ContainerLiteral, _ContainerVisit, _StaticBindings, _StaticValue, _Frame, _Names, _Output, _Task } from './private.ts'
  * @import { Result } from '../../types/result/types.ts'
  * @import { List } from '../../types/list/types.ts'
@@ -268,10 +268,16 @@ const stringCall = (s, name, v) => {
  * parameter of the closure {@link closure} prints: `nanvm-lib`'s
  * `Any::argument` reads one indexed value and returns `undefined` past
  * the end of a short call, as JavaScript binds a missing argument.
+ * `Any::lend_argument` is the same argument for a reader that only looks
+ * at it: the call lends it, and no reference is counted.
  *
- * @type {(s: _Context, k: number) => Printed<string>}
+ * @type {(s: _Context, k: number, lend?: boolean) => Printed<string>}
  */
-const argRead = (s, k) => cat(['Any::argument(_args, ', s.tokens.number(`${k}`), ')'])
+const argRead = (s, k, lend = false) => cat([`Any::${lend ? 'lend_argument' : 'argument'}(_args, `, s.tokens.number(`${k}`), ')'])
+
+/** Slot `k` of the frame of the function being called: read as a value to keep, or lent to a reader that only looks at it.
+ * @type {(s: _Context, k: number, lend?: boolean) => string} */
+const frameSlot = (s, k, lend = false) => `_frame.${lend ? 'lend' : 'item'}(${s.tokens.number(`${k}`)})`
 
 /**
  * A bigint through an i64 literal where it fits, or its sign and words.
@@ -368,6 +374,15 @@ const inspectionOperand = (s, v) => v instanceof Array && v[0] === 'ref' && !s.b
     ? plain(binding(s, originalBinding(s, v[1])))
     : expression(s, v, false)
 
+/** What a call borrows for its callee or for one argument. A slot of the frame or of the arguments is lent:
+ * nothing writes one while the function runs. A local is read in place once it is `settled`, that is, once no
+ * later operand of the call can write it; before that it is a copy, as is every other value.
+ * @type {(s: _Context, v: Value, settled: boolean) => Result<Printed<string>, readonly unknown[]>} */
+const callOperand = (s, v, settled) => {
+    const lent = v instanceof Array && v[0] === 'ref' ? s.bindings.find(([id]) => id === v[1])?.[2] : undefined
+    return lent !== undefined ? ok(lent) : settled ? inspectionOperand(s, v) : expression(s, v, false)
+}
+
 /** Source text retained by a callable. @type {(s: _Context, text: string) => Printed<string>} */
 const represented = (s, text) => s.native
     ? cat(['Some(', loadLiteral(s, text), ')'])
@@ -407,16 +422,35 @@ const loadStatic = (s, v) => isDescriptor(v)
     ? cat([vm(v.definition.kind), `::from_static(&${descriptorName(s, v)})`, toAny])
     : primitiveExpr(s, v)
 
-/** The module lends its runtime binding. Reading a closure slot produces an owned value.
+/** The module lends its runtime binding, and a closure the slot of its frame that holds it.
  * @type {(s: _Context, borrow: boolean) => string} */
 const runtimeExpr = (s, borrow) => typeof s.runtime === 'number'
-    ? `${borrow ? '&' : ''}_frame.item(${s.tokens.number(`${s.runtime}`)})`
+    ? `${borrow ? '&' : ''}${frameSlot(s, s.runtime, borrow)}`
     : borrow ? `&${s.runtime}` : `${s.runtime}.clone()`
+
+/** The linked built-in a task reads where it runs: the module's local, or a slot of its function's frame.
+ * @type {(task: _Task) => StaticLink | undefined} */
+const carriedLink = task => {
+    const v = task.kind === 'value' ? task.value : null
+    return v instanceof Array && isStatic(v) ? task.context.links?.find(link => link.id === v[0] && !link.direct) : undefined
+}
+
+/** Every function around a read of a linked built-in passes it down in its frame.
+ * @type {(links: _Names['links'], carriers: readonly number[], link: StaticLink) => _Names['links']} */
+const carrying = (links, carriers, link) => carriers.reduce((result, index) => {
+    const items = mapGet(result, index) ?? []
+    return items.includes(link) ? result : mapSet(result, index, [...items, link])
+}, links)
+
+/** The linked built-ins in a function's frame, after its captures and the runtime: those its body reads and
+ * those the functions it makes carry. Found in the code that is written, as every other name is.
+ * @type {(s: _Context, fn: PreparedFunction) => readonly StaticLink[]} */
+const carried = (s, fn) => (s.names === undefined ? undefined : mapGet(s.names.links, fn.target.index)) ?? []
 
 /** @type {(s: _Context, name: string) => string} */
 const linkValue = (s, name) => {
     const slot = s.linkSlots?.find(([key]) => key === name)
-    return slot === undefined ? `${name}.clone()` : `_frame.item(${s.tokens.number(`${slot[1]}`)})`
+    return slot === undefined ? `${name}.clone()` : frameSlot(s, slot[1])
 }
 
 /** One callable's explicit invocation environment. @type {(s: _Context, fn: PreparedFunction) => _Context} */
@@ -425,10 +459,10 @@ const closureContext = (s, fn) => {
     const slots = frameCaptures(fn)
     const held = s.runtime === null || captures !== undefined ? null : slots.length
     const bindings = [
-        ...fn.parameters.map((id, i) => /** @type {const} */ ([id, argRead(s, i)])),
-        ...slots.map((c, i) => /** @type {const} */ ([c.binding, captures === undefined
-            ? code(`_frame.item(${s.tokens.number(`${i}`)})`)
-            : loadStatic(s, mapGet(captures, c.binding))])),
+        ...fn.parameters.map((id, i) => /** @type {const} */ ([id, argRead(s, i), argRead(s, i, true)])),
+        ...slots.map((c, i) => captures === undefined
+            ? /** @type {const} */ ([c.binding, code(frameSlot(s, i)), code(frameSlot(s, i, true))])
+            : /** @type {const} */ ([c.binding, loadStatic(s, mapGet(captures, c.binding))])),
         ...fn.captures.flatMap(c => {
             const i = peerIndex(fn, c.value)
             if (i < 0) { return [] }
@@ -439,9 +473,9 @@ const closureContext = (s, fn) => {
         }),
         ...(fn.self === null ? [] : [/** @type {const} */ ([fn.self, cat([...(captures === undefined ? ['_self.clone()'] : [vm('Function'), '::from_static(_descriptor)']), toAny])])]),
     ]
-    const linkSlots = s.capturedLinks?.(fn.target.index).map(({ local }, i) =>
+    const linkSlots = carried(s, fn).map(({ local }, i) =>
         /** @type {const} */ ([local, slots.length + (held === null ? 0 : 1) + i]))
-    return { ...s, moduleInit: false, runtime: held, bindings, captures, linkSlots }
+    return { ...s, moduleInit: false, runtime: held, bindings, captures, linkSlots, carriers: [...s.carriers ?? [], fn.target.index] }
 }
 
 /** @type {(s: _Context, v: _StaticValue) => Printed<string>} */
@@ -469,7 +503,7 @@ const functionBody = (s, fn, descriptor) => {
     const self = descriptor === undefined || fn.self === null ? [] : [`${s.tokens.keyword('let')} _descriptor = &${descriptor};`]
     const rest = fn.rest === null ? [] : [`${s.tokens.keyword('let')} ${binding(s, fn.rest)}: Any = Any::rest(_args, ${s.tokens.number(`${fn.parameters.length}`)}).to_any();`]
     const [lines, uses] = completedBlock(s, fn, true, true)
-    const dynamicFrame = staticCaptures(s, fn) === undefined && (frameCaptures(fn).length > 0 || s.runtime !== null || (s.capturedLinks?.(fn.target.index).length ?? 0) > 0)
+    const dynamicFrame = staticCaptures(s, fn) === undefined && (frameCaptures(fn).length > 0 || s.runtime !== null || carried(s, fn).length > 0)
     const frame = dynamicFrame ? [`${s.tokens.keyword('let')} _frame = Function::frame(_self);`] : []
     return [braced([...frame, ...self, ...rest, ...lines]), uses]
 }
@@ -501,7 +535,7 @@ const closure = (s, fn) => {
         return ok(cat(['{ ', functionDeclaration(s, fn, 'VALUE'), ' ', vm('Function'), '::from_static(&VALUE)', toAny, ' }']))
     }
     const captured = fn.captures.map(c => expression(s, c.value, false))
-    const values = [...captured, ...(s.runtime === null ? [] : [plain(runtimeExpr(s, false))]), ...(s.capturedLinks?.(fn.target.index) ?? []).map(link => plain(linkValue(s, link.local)))]
+    const values = [...captured, ...(s.runtime === null ? [] : [plain(runtimeExpr(s, false))]), ...carried(s, fn).map(link => plain(linkValue(s, link.local)))]
     return flat(map2((/** @type {readonly string[]} */ captures, /** @type {string} */ body) => cat([
         staticFunction(s), `(${body}, ${s.tokens.number(`${fn.parameters.length}`)}, `,
         `[${captures.join(', ')}]`,
@@ -737,7 +771,7 @@ const operation = (s, n, result) => {
             if (s.runtime === null) { return error(['structEq requires the common runtime', tag]) }
             // Each helper has its own identity and source text, and captures the shared body.
             return map1(pure(result))(ok(cat([
-                staticFunction(s), '(', nativeCode(s, id, ['Any::call_args(Function::frame(_self).item(0), _args)']),
+                staticFunction(s), '(', nativeCode(s, id, ['Any::call_args(&Function::frame(_self).lend(0), _args)']),
                 ', ', s.tokens.number('2'), `, [(Any::dot(${runtimeExpr(s, false)}, `, stringAny(s, id), ').end())?]',
                 ', ', represented(s, helperText(_helperText(id)('helper'))), ')', toAny,
             ])))
@@ -753,17 +787,15 @@ const operation = (s, n, result) => {
         case 'array': { return array(s, n[1], result) }
         case 'object': { return map1(pure(result))(object(s, n[1])) }
         case '()': {
+            // A later expression can reassign a local slot. Snapshot the callee and earlier
+            // arguments before evaluating it so each reference observes the original value.
+            const lastExpression = n[2].findLastIndex(v => v instanceof Array && v[0] !== 'ref')
+            const callee = map1(text => `&${text}`)(callOperand(s, n[1], lastExpression < 0))
             if (!hasSpread(n[2])) {
-                // A later expression can reassign a slot. Snapshot earlier arguments
-                // before evaluating it so each reference observes the original value.
-                const lastExpression = n[2].findLastIndex(v => v instanceof Array && v[0] !== 'ref')
-                const args = all(n[2].map((v, i) => {
-                    const value = /** @type {Value} */ (v)
-                    return map1(text => `&${text}`)(i < lastExpression ? expression(s, value, false) : inspectionOperand(s, value))
-                }))
-                return map1(fallible(result))(map2((fn, items) => `Any::call_refs(${fn}, &[${items.join(', ')}])`)(expression(s, n[1], false), args))
+                const args = all(n[2].map((v, i) => map1(text => `&${text}`)(callOperand(s, /** @type {Value} */ (v), i >= lastExpression))))
+                return map1(fallible(result))(map2((fn, items) => `Any::call_refs(${fn}, &[${items.join(', ')}])`)(callee, args))
             }
-            return map1(fallible(result))(map2((fn, args) => `Any::call(${fn}, ${args})`)(expression(s, n[1], false), array(s, n[2])))
+            return map1(fallible(result))(map2((fn, args) => `Any::call(${fn}, ${args})`)(callee, array(s, n[2])))
         }
         case 'memberPresent': {
             if (isAllowedCall(n[2])) {
@@ -794,13 +826,13 @@ const operation = (s, n, result) => {
             return map1(fallible(result))(flat(map1(args => cat([
                 '{ ', s.tokens.keyword('let'), ' (fold_args, fold_body) = (', args,
                 `, (Any::dot(${runtimeExpr(s, false)}, `, stringAny(s, 'tryFold'), ').end())?); ',
-                'Any::call(fold_body, fold_args) }',
+                'Any::call(&fold_body, fold_args) }',
             ]))(array(s, [step, complete, source, initial]))))
         }
         // The runtime's `in` body receives the key and the value.
         case 'in': {
             if (s.runtime === null) { return error(['an in operator with no runtime in scope; the core may not use what it defines', n]) }
-            return map1(fallible(result))(flat(map1(v => cat([`Any::call((Any::dot(${runtimeExpr(s, false)}, `, stringAny(s, 'in'), ').end())?, [', stringAny(s, n[1]), `, ${v}]`, toArray, toAny, ')']))(expression(s, n[2], false))))
+            return map1(fallible(result))(flat(map1(v => cat([`Any::call(&(Any::dot(${runtimeExpr(s, false)}, `, stringAny(s, 'in'), ').end())?, [', stringAny(s, n[1]), `, ${v}]`, toArray, toAny, ')']))(expression(s, n[2], false))))
         }
         // Boolean is the shared `!!value` body. The tuple evaluates its
         // operand before lookup, with both outside the new bindings' scope.
@@ -808,7 +840,7 @@ const operation = (s, n, result) => {
             if (s.runtime === null) { return error(['a Boolean operator with no runtime in scope; the core may not use what it defines', n]) }
             return map1(fallible(result))(flat(map1(v => cat(['{ ', s.tokens.keyword('let'), ' (boolean_value, boolean_body) = (', v,
                 `, (Any::dot(${runtimeExpr(s, false)}, `, stringAny(s, 'Boolean'), ').end())?); ',
-                'Any::call(boolean_body, [boolean_value]', toArray, toAny, ') }']))(expression(s, n[1], false))))
+                'Any::call(&boolean_body, [boolean_value]', toArray, toAny, ') }']))(expression(s, n[1], false))))
         }
         case ',': {
             const values = n[1]
@@ -907,7 +939,7 @@ const statementTasks = (s, statements) => statements.map((statement, i) => {
  * @type {(s: _Context, groupName: string, members: readonly PreparedFunction[]) => Result<Printed<string>, readonly unknown[]>} */
 const groupDeclaration = (s, groupName, members) => {
     const frame = frameCaptures(members[0]).map(c => expression(s, c.value, false))
-    const held = [...frame, ...(s.runtime === null ? [] : [plain(runtimeExpr(s, false))]), ...(s.capturedLinks?.(members[0].target.index) ?? []).map(link => plain(linkValue(s, link.local)))]
+    const held = [...frame, ...(s.runtime === null ? [] : [plain(runtimeExpr(s, false))]), ...carried(s, members[0]).map(link => plain(linkValue(s, link.local)))]
     const entries = members.map(fn => cat([vm('GroupEntry'), ' { code: ', codePointer(s, codeName(fn), functionBody(s, fn)),
         `, length: ${s.tokens.number(`${fn.parameters.length}`)}, text: Some(${s.tokens.string(unwrap(stringLiteral(s.text(fn))))}) }`]))
     return flat(map1((/** @type {readonly string[]} */ slots) => cat([
@@ -1317,20 +1349,22 @@ const instructionLiterals = task => {
     return tag === 'in' ? [tag, v[1]] : []
 }
 
-/** A nested function may need its enclosing function to pass the runtime on to it.
+/** A function reads the runtime or a linked built-in from its frame, and a nested function may need its
+ * enclosing function to pass either on to it.
  * @type {(s: _Context, fn: PreparedFunction) => boolean} */
 const bodyNeedsRuntime = (s, fn) => {
-    if ((s.capturedLinks?.(fn.target.index).length ?? 0) > 0) { return true }
-    if (s.runtime === null) { return false }
     /** @type {Stack<_Task>} */
     let pending = { top: blockTask(s, fn.body), rest: null }
     while (pending !== null) {
         /** @type {NonNullable<Stack<_Task>>} */
         const { top, rest } = pending
-        if (top.kind === 'steps' && top.member && top.step !== undefined && top.step[0] !== '|.') { return true }
-        if (top.kind === 'value' && top.value instanceof Array) {
-            const v = top.value
-            if ((s.links === undefined && isStatic(v)) || v[0] === 'structEq' || v[0] === 'in' || v[0] === 'Boolean' || v[0] === 'memberPresent' && !isAllowedCall(v[2]) || v[0] === 'tryFold') { return true }
+        if (carriedLink(top) !== undefined) { return true }
+        if (s.runtime !== null) {
+            if (top.kind === 'steps' && top.member && top.step !== undefined && top.step[0] !== '|.') { return true }
+            if (top.kind === 'value' && top.value instanceof Array) {
+                const v = top.value
+                if ((s.links === undefined && isStatic(v)) || v[0] === 'structEq' || v[0] === 'in' || v[0] === 'Boolean' || v[0] === 'memberPresent' && !isAllowedCall(v[2]) || v[0] === 'tryFold') { return true }
+            }
         }
         pending = pushAll(children(top), rest)
     }
@@ -1363,6 +1397,8 @@ const namesOf = root => {
     let staticBindings = empty
     /** @type {_Names['containers']} */
     let containers = empty
+    /** @type {_Names['links']} */
+    let links = empty
     while (pending !== null) {
         /** @type {NonNullable<Stack<_Task | _ContainerVisit>>} */
         const { top, rest } = pending
@@ -1417,12 +1453,14 @@ const namesOf = root => {
         for (const value of instructionLiterals(top)) {
             if (!mapHas(literals, value)) { literals = mapSet(literals, value, size(literals)) }
         }
+        const link = carriedLink(top)
+        if (link !== undefined) { links = carrying(links, top.context.carriers ?? [], link) }
         bindings = { first: instructionBindings(top), tail: bindings }
         loops = { first: instructionLoops(top), tail: loops }
         pending = pushAll(children(top), tail)
     }
     return {
-        literals, staticFunctions, staticBindings, containers,
+        literals, staticFunctions, staticBindings, containers, links,
         bindings: identityNames(setValues(fromValues(listToArray(bindings).toReversed().flat())), '_b', bindingIndex),
         loops: identityNames(setValues(fromValues(listToArray(loops).toReversed().flat())), '_loop', targetIndex),
     }

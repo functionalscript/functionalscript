@@ -1,10 +1,15 @@
 # Host-held roots: reproduction, ownership model and proposed contract
 
-2026-12-10. Steps H0 to H2 of
-[`host-held-roots.md`](../../../fjs/ir/todo/host-held-roots.md): what
-fails, why, the ownership model behind it, and the fix proposed. Nothing
-here is decided and no code changes with it; the implementation (H3)
-waits for the owner's choices in [§7](#7-decisions-for-the-owner).
+2026-12-10. Steps H0 to H2 of the host-held roots task: what fails, why,
+the ownership model behind it, and the fix proposed.
+
+**Status (2026-12-11).** Sasha approved every recommendation of
+[§7](#7-decisions-for-the-owner) (D1 A2, D2, D3, D4 keeping E2, D5 as
+revised). Built: B and C in #4496, A in #4497. The contract E1 to E5 is
+now in [heap.md, The root table](./heap.md#the-root-table), and the task's
+`todo/` is deleted. What stays open moves to L3 (§8): the brackets inside
+the export entries, the result in flight at a pending recount in `leave`,
+and durable roots taken during a call (D4).
 It follows the step 7a inventory of #4462
 ([`host-boundary-inventory.md`](./host-boundary-inventory.md),
 §3.2 and §6), which found the defect.

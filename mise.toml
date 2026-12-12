@@ -14,7 +14,7 @@ rust = [
 ]
 
 [tools."github:denoland/deno"]
-version = "2.9.8"
+version = "2.9.9"
 
 [tools."github:denoland/deno".platforms]
 linux-x64 = { asset_pattern = "deno-x86_64-unknown-linux-gnu.zip" }

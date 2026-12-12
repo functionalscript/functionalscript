@@ -39,8 +39,8 @@ pub fn module() -> Result<Any, Any> {
         { static VALUE: StaticFunction = StaticFunction { code: { fn fjs_23(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
             let _b1352: Any = Any::rest(_args, 0).to_any();
             Ok([{
-                let _b16: Any = (Any::call_refs(Function::from_static(&FUNCTION_7).to_any(), &[&(Any::dot(_b1352.clone(), f64_any(0x0)).end())?]))?;
-                (Any::call_refs(_b16.clone(), &[&f64_any(0x4024000000000000)]))?
+                let _b16: Any = (Any::call_refs(&Function::from_static(&FUNCTION_7).to_any(), &[&(Any::dot(_b1352.clone(), f64_any(0x0)).end())?]))?;
+                (Any::call_refs(&_b16, &[&f64_any(0x4024000000000000)]))?
             }, (Any::dot(Object::from_static(&OBJECT_12).to_any(), String::from_static(&LITERAL_3).to_any()).end_call_native(|| spread_array([spread_item([(Any::dot(_b1352.clone(), f64_any(0x0)).end())?, f64_any(0x4010000000000000)].to_array().to_any())?, value_item(f64_any(0x4014000000000000))])))?].to_array().to_any())
         } fjs_23 }, length: 0, text: Some(&LITERAL_6) }; Function::from_static(&VALUE).to_any() }
     })].to_object().to_any())

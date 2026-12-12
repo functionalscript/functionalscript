@@ -12,5 +12,5 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_1: StaticString = ascii("default");
     static LITERAL_2: StaticString = ascii("ab");
     let _b0: Any = Function::function_with_text({ fn slice(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Any::known_dot(Any::argument(_args, 0), &member_functions::SLICE).end_call(|| Ok([Any::argument(_args, 1), Any::argument(_args, 2)])) } slice }, 3, [], Some(String::from_static(&LITERAL_0))).to_any();
-    Ok([(String::from_static(&LITERAL_1), [(Any::call_refs(_b0.clone(), &[&String::from_static(&LITERAL_2).to_any(), &f64_any(0x0), &f64_any(0x3ff0000000000000)]))?, (Any::call_refs(_b0.clone(), &[&f64_any(0x4014000000000000), &f64_any(0x0), &f64_any(0x3ff0000000000000)]))?].to_array().to_any())].to_object().to_any())
+    Ok([(String::from_static(&LITERAL_1), [(Any::call_refs(&_b0, &[&String::from_static(&LITERAL_2).to_any(), &f64_any(0x0), &f64_any(0x3ff0000000000000)]))?, (Any::call_refs(&_b0, &[&f64_any(0x4014000000000000), &f64_any(0x0), &f64_any(0x3ff0000000000000)]))?].to_array().to_any())].to_object().to_any())
 }

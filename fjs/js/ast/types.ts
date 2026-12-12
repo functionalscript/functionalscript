@@ -129,6 +129,10 @@ export type Function = {
     readonly self: BindingId | null
     readonly captures: readonly Capture[]
     readonly body: Block
+    /** The function this one was before its body took in what another
+     * function's did, where it has: a function's text is its own code's, of
+     * no function it captures. Its captures are slots, and hold no value. */
+    readonly text?: Function
 }
 
 /**

@@ -57,6 +57,8 @@ export type _Context = {
     readonly reads: readonly (readonly [BindingId, BindingId])[]
     /** The slot a `for…of` loop of a round counts a result in: the round's variable it took at entry. */
     readonly slots: readonly (readonly [BindingId, BindingId])[]
+    /** The function is prepared for its text, which asks no function in it for a text of its own. */
+    readonly text: boolean
 }
 
 export type _Prepared<T> = { readonly value: T; readonly next: number }

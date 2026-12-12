@@ -43,6 +43,7 @@ pub mod function;
 pub mod function_scope;
 pub mod function_text;
 pub mod guarded_calls;
+pub mod inline_once;
 pub mod intrinsic;
 pub mod intrinsic_throws;
 pub mod lazy;

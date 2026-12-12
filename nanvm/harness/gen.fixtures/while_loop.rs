@@ -54,5 +54,5 @@ pub fn module() -> Result<Any, Any> {
         Ok(_b3677)
     } fjs_46 }, length: 1, text: Some(&LITERAL_2) };
     let _b46: Any = Function::from_static(&FUNCTION_46).to_any();
-    Ok([(String::from_static(&LITERAL_3), _b10.clone()), (String::from_static(&LITERAL_4), [(Any::call_refs(_b10.clone(), &[&f64_any(0x4059000000000000)]))?, (Any::call_refs(_b28.clone(), &[&f64_any(0x4024000000000000)]))?, (Any::call_refs(_b46.clone(), &[&f64_any(0x4024000000000000)]))?].to_array().to_any()), (String::from_static(&LITERAL_5), _b46.clone()), (String::from_static(&LITERAL_6), _b28.clone())].to_object().to_any())
+    Ok([(String::from_static(&LITERAL_3), _b10.clone()), (String::from_static(&LITERAL_4), [(Any::call_refs(&_b10, &[&f64_any(0x4059000000000000)]))?, (Any::call_refs(&_b28, &[&f64_any(0x4024000000000000)]))?, (Any::call_refs(&_b46, &[&f64_any(0x4024000000000000)]))?].to_array().to_any()), (String::from_static(&LITERAL_5), _b46.clone()), (String::from_static(&LITERAL_6), _b28.clone())].to_object().to_any())
 }

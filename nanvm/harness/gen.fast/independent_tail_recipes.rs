@@ -284,7 +284,7 @@ pub fn module() -> Result<Any, Any> {
                     continue '_loop76;
                 }
             } else {
-                let _b9833: Any = [_b61.clone(), _b61.clone(), _b63.clone(), (Any::call_refs(_b8440.clone(), &[]))?].to_array().to_any();
+                let _b9833: Any = [_b61.clone(), _b61.clone(), _b63.clone(), (Any::call_refs(&_b8440, &[]))?].to_array().to_any();
                 _b9815 = _b9833.clone();
                 break '_loop76;
             }

@@ -12,30 +12,30 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_1: StaticString = ascii("length");
     Ok({ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_20(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
         let _b1097: Any = Any::rest(_args, 1).to_any();
-        let _b1186: Any = (spread_array([spread_item(Any::argument(_args, 0))?]))?;
-        let _b1187: Any = f64_any(0x0);
-        let mut _b1188: Any = _b1186.clone();
-        let mut _b1189: Any = _b1187.clone();
-        let mut _b1190: Any = Nullish::Undefined.to_any();
+        let _b1100: Any = (spread_array([spread_item(Any::argument(_args, 0))?]))?;
+        let _b1101: Any = f64_any(0x0);
+        let mut _b1102: Any = _b1100.clone();
+        let mut _b1103: Any = _b1101.clone();
+        let mut _b1104: Any = Nullish::Undefined.to_any();
         '_loop16: loop {
-            let _b869: Any = _b1188.clone();
-            let _b870: Any = _b1189.clone();
+            let _b869: Any = _b1102.clone();
+            let _b870: Any = _b1103.clone();
             if Any::to_boolean(&(Any::lt(_b870.clone(), (Any::dot(_b1097.clone(), String::from_static(&LITERAL_1).to_any()).end())?))?) {
-                let _b1191: Any = {
+                let _b1105: Any = {
                     let _b7: Any = (Any::dot(_b1097.clone(), (Any::number(_b870.clone()))?).end())?;
                     if Any::to_boolean(&(Any::instanceof_(&_b7, Constructor::Array))?) { (spread_array([spread_item(_b869.clone())?, spread_item(_b7.clone())?]))? } else { (spread_array([spread_item(_b869.clone())?, value_item(_b7.clone())]))? }
                 };
-                let _b1192: Any = (_b870.clone() + f64_any(0x3ff0000000000000))?;
-                _b1188 = _b1191.clone();
-                _b1189 = _b1192.clone();
+                let _b1106: Any = (_b870.clone() + f64_any(0x3ff0000000000000))?;
+                _b1102 = _b1105.clone();
+                _b1103 = _b1106.clone();
                 continue '_loop16;
             } else {
-                let _b1193: Any = _b869.clone();
-                _b1190 = _b1193.clone();
+                let _b1107: Any = _b869.clone();
+                _b1104 = _b1107.clone();
                 break '_loop16;
             }
         }
-        let _b888: Any = _b1190.clone();
+        let _b888: Any = _b1104.clone();
         Ok(_b888)
     } fjs_20 }, length: 1, text: Some(&LITERAL_0) }; Function::from_static(&VALUE).to_any() })
 }

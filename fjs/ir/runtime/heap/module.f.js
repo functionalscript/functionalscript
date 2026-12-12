@@ -972,12 +972,15 @@ const pagedFunctions = [
     // with the run before it and the run after it where they touch
     ['insert_run', fn([['at', address], ['k', int(1n, lastPage)]], unit, (at, k) =>
         stored('cls', field(at, 0xCn), n(none),
-            stored('used', field(at, 8n), n(0n),
-                stored('listed', field(at, 0x1Cn), n(0n),
-                    loop('find', [['prev', address, n(0n)], ['cur', address, memoryOf('load32', [runsAt])]], (prev, cur) =>
-                        if_(if_(eq(cur, n(0n)), false_, lt(cur, at)),
-                            next('find', [['prev', cur], ['cur', memoryOf('load32', [field(cur, 0x14n)])]]),
-                            call('self', 'linked_run', [prev, at, k, cur])))))))],
+            // the pages' own length, kept where they join the run before, so a walk that steps onto them from the
+            // page before, as the recount's sweep may once it freed that page, passes over them
+            stored('own', field(at, 0x18n), k,
+                stored('used', field(at, 8n), n(0n),
+                    stored('listed', field(at, 0x1Cn), n(0n),
+                        loop('find', [['prev', address, n(0n)], ['cur', address, memoryOf('load32', [runsAt])]], (prev, cur) =>
+                            if_(if_(eq(cur, n(0n)), false_, lt(cur, at)),
+                                next('find', [['prev', cur], ['cur', memoryOf('load32', [field(cur, 0x14n)])]]),
+                                call('self', 'linked_run', [prev, at, k, cur]))))))))],
     ['linked_run', fn([['prev', address], ['at', address], ['k', int(1n, lastPage)], ['cur', address]], unit, (prev, at, k, cur) =>
         let_('joins', if_(eq(cur, n(0n)), false_, eq(add(at, mul(k, n(0x1_0000n))), cur)), joins =>
             let_('len', if_(joins, add(k, memoryOf('load32', [field(cur, 0x18n)])), k), len =>
@@ -1395,6 +1398,17 @@ const overridden = (fns, more) => [
 ]
 
 /**
+ * `then` where box `b`, which a paged heap's `root` takes, is a reference
+ * into the IR heap (`isIrRef`), a misuse otherwise: the recount counts each
+ * root at its block's header, so a host's box or a NaNVM handle there would
+ * have it write where no block is
+ * ([host-held-roots.md, defect C](../../../../doc/sasha-gil/ir/host-held-roots.md#1-summary)).
+ *
+ * @type {(b: Term, then: Term) => Term}
+ */
+const rootable = (b, then) => if_(isIrRef(b), then, misuse('not a box'))
+
+/**
  * The paged heap, the production heap of release builds
  * ([heap.md, Paged size classes](../../../../doc/sasha-gil/ir/heap.md#paged-size-classes-the-production-heap),
  * [h4.md](../../../../doc/sasha-gil/ir/h4.md), H4b): memory in pages of
@@ -1442,7 +1456,7 @@ export const paged = {
     functions: [
         ...pagedFunctions,
         ...recountFunctions,
-        ...rootFns(pagedMeta),
+        ...rootFns(pagedMeta, (b, then) => rootable(b, untaggedRoot(b, then))),
         ...enterLeaveRecover(pagedMeta, call('self', 'recount', [])),
     ],
     exports: module.exports,
@@ -1464,7 +1478,7 @@ export const checkedPaged = {
         stored('bump', at, add(at, n(0x3_0000n)), metaStarted(add(at, n(0x1_0000n)), at))) }]],
     functions: [
         ...overridden([...pagedFunctions, ...recountFunctions], taggedFunctions),
-        ...rootFns(pagedMeta, (b, then) => let_('rooted', call('self', 'check', [b]), () => then)),
+        ...rootFns(pagedMeta, (b, then) => rootable(b, let_('rooted', call('self', 'check', [b]), () => then))),
         ...enterLeaveRecover(pagedMeta, call('self', 'recount', [])),
     ],
     exports: counted.exports,
