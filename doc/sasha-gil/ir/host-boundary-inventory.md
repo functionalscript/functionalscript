@@ -47,8 +47,8 @@ is **[src]** only.
    the outer object with `heap.root` before the call removes both. The
    design said the host holds IR references as root-table entries
    ([heap.md, The root table](./heap.md#the-root-table), "The host")
-   **[hist]**; that is not built. Filed as
-   [host-held-roots.md](../../../fjs/ir/todo/host-held-roots.md).
+   **[hist]**; that is not built. Filed as host-held-roots and fixed
+   since ([host-held-roots.md](./host-held-roots.md)).
 4. **Admission is partial [src][run].** At entry only plain objects become
    IR values, recursively through nested plain objects. Host arrays,
    functions, long strings and long bigints stay host cells for the whole
@@ -432,7 +432,11 @@ Missing witnesses, each a proof that 7b–7e should add:
   (finding 7). Witnesses 3, 6.
 - **7b3 (thrown values).** D6. Heap root slot for the pending throw,
   `has_thrown` / `take_thrown`; host wrappers that take and rethrow.
-  Witness 4.
+  Witness 4. Built: the Heap keeps the owner of the pending throw in its
+  meta page (`throw_value`, a `park`-marked store), Any takes over
+  `Functions.throw` where it holds function values, a host reads the
+  throw through `heap.has_thrown`, `heap.take_thrown` and
+  `any.host_value`, and `recover` gives up a throw that no host took.
 - **L3 (heap-only brackets).** D10. `enter`/`leave` in the IR's export
   entries, `recover` once per caught trap in the loader; host
   entries for admitted values (finding 3, the defect, may land earlier as

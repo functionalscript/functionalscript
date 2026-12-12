@@ -67,5 +67,5 @@ pub fn module() -> Result<Any, Any> {
         } fjs_106 }, 3, [_b15824.clone()], Some(String::from_static(&LITERAL_11))).to_any()])))?].to_array().to_any())
     } fjs_109 }, length: 0, text: Some(&LITERAL_0) };
     let _b109: Any = Function::from_static(&FUNCTION_109).to_any();
-    Ok([(String::from_static(&LITERAL_13), (Any::call_refs(_b109.clone(), &[&f64_any(0x4024000000000000)]))?)].to_object().to_any())
+    Ok([(String::from_static(&LITERAL_13), (Any::call_refs(&_b109, &[&f64_any(0x4024000000000000)]))?)].to_object().to_any())
 }

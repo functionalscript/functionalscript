@@ -158,8 +158,8 @@ export const proof = {
     heapShape: () => {
         assertEq(withHeap.imports.map(([k]) => k).join(), 'Ref,Heap')
         assertEq(checkedWithHeap.imports.map(([k]) => k).join(), 'Ref,Heap')
-        assertEq(withHeap.imports[1][1].functions.map(([k]) => k).join(), 'alloc,dup,drop,free,check,root,park,unroot,parked,enter,leave,note_throw,recover')
-        assertEq(checkedWithHeap.imports[1][1].functions.map(([k]) => k).join(), 'alloc,dup,drop,free,check,root,park,unroot,parked,enter,leave,note_throw,recover,live,type_of')
+        assertEq(withHeap.imports[1][1].functions.map(([k]) => k).join(), 'alloc,dup,drop,free,check,root,park,unroot,parked,enter,leave,note_throw,recover,throw_value,has_thrown,take_thrown')
+        assertEq(checkedWithHeap.imports[1][1].functions.map(([k]) => k).join(), 'alloc,dup,drop,free,check,root,park,unroot,parked,enter,leave,note_throw,recover,throw_value,has_thrown,take_thrown,live,type_of')
         assertEq(`${definedBy(withHeap)} ${definedBy(checkedWithHeap)}`, 'Any Any')
         assertEq(withHeap.exports.join(), module.exports.join())
         assertEq(checkedWithHeap.exports.join(), module.exports.join())
@@ -248,7 +248,7 @@ export const proof = {
     },
     // The hooks' WebAssembly: one mask and one compare tell an IR string, whose box goes to the Heap as it is.
     heapDupWat: () => assertEq(watOf(withHeap, 'dup'), [
-        "  (func $dup (;18;) (type 1) (param $b i64) (result i64)",
+        "  (func $dup (;21;) (type 1) (param $b i64) (result i64)",
         "    local.get $b",
         "    call $isRef",
         "    if (result i64) ;; label = @1",
@@ -272,7 +272,7 @@ export const proof = {
         "",
     ].join('\n')),
     heapDropWat: () => assertEq(watOf(withHeap, 'drop'), [
-        "  (func $drop (;19;) (type 2) (param $b i64)",
+        "  (func $drop (;22;) (type 2) (param $b i64)",
         "    local.get $b",
         "    call $isRef",
         "    if ;; label = @1",

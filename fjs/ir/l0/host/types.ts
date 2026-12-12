@@ -186,4 +186,26 @@ export type Counting = {
 export type ArgsReaders = {
     readonly length: (a: bigint) => number
     readonly host_item: (a: bigint, i: number) => bigint
+    /**
+     * The program's pending throw (no-Rust 7b3), where it links the Heap and
+     * Any holds its throws: whether one waits, its owner taken from the
+     * Heap, and that owner crossed as the host reads it.
+     */
+    readonly thrown: {
+        readonly has_thrown: () => number
+        readonly take_thrown: () => bigint
+        readonly host_value: (v: bigint) => bigint
+    } | null
+}
+
+/**
+ * A value that the host admitted at entry and holds past the call: its
+ * box, which the host passes as a borrow, and, for an IR object, the root
+ * entry that owns it, so the recount after a caught throw keeps it
+ * ([host-held-roots.md](../../../../doc/sasha-gil/ir/host-held-roots.md#51-contract-prop), E1).
+ * `null` where the box is the host's own.
+ */
+export type Admitted = {
+    readonly box: bigint
+    readonly handle: number | null
 }

@@ -11,9 +11,11 @@
  */
 
 import { assert, assertEq, assertError, assertNotNullish, assertOk, assertStructurallySame } from '../../asserts/module.f.js'
-import { vecToCBase32 } from '../../basen/cbase32/module.f.js'
+import { cBase32ToVec, vecToCBase32 } from '../../basen/cbase32/module.f.js'
+import { collectRead, toPath } from '../../cas/module.f.js'
+import { snapshot } from '../../cas/git/module.f.js'
 import { write as writeLoose } from '../../git/loose/module.f.js'
-import { history, historyStep, ioError, runPure } from '../../effects/module.f.js'
+import { history, historyStep, ioError, runPure, step } from '../../effects/module.f.js'
 import { partialRun } from '../../effects/mock/module.f.js'
 import { nodeCommands, readUtf8File, writeFiles } from '../../effects/node/module.f.js'
 import { defaultNodeProgramOptions, emptyState, virtual, virtualAt, virtualOperationMap } from '../../effects/node/virtual/module.f.js'
@@ -29,7 +31,7 @@ import { toArray } from '../../types/list/alt/module.f.js'
 import { error, ok } from '../../types/result/module.f.js'
 import { jobs } from '../self/module.f.js'
 import { checks as jobChecks, platform as jobPlatform } from '../smart/module.f.js'
-import { checkManifest, committedFiles, init, inputKeys, inputTrees, keyOf, report } from './module.f.js'
+import { checkManifest, committedFiles, init, inputKeys, inputTrees, keyOf, lookup, report } from './module.f.js'
 
 /** @type {Check} */
 const check = { id: 'suite', rung: 'js', steps: [{ run: 'node --test' }] }
@@ -62,22 +64,33 @@ const commitId = idOf('commit', commit)
 
 const sourceListing = `100644 blob ${hexText(sourceId)}\tpackage.json\u0000`
 
-/** Script Git's captured output while preserving the virtual filesystem. @type {(outcome: IoResult<ExecResult>, target?: Oid) => RunInstance<NodeOp, State>} */
-const withGitResult = (outcome, target = commitId) => {
+const cacheIds = Object.keys(jobs(true))
+
+/** @param {string} job @param {string} tree */
+const jobKey = (job, tree) => assertNotNullish(cBase32ToVec(keyOf({ version: 1, job, tree })))
+
+/** Script Git's captured output while preserving the virtual filesystem. @type {(outcome: IoResult<ExecResult>, target?: Oid, rootId?: string) => RunInstance<NodeOp, State>} */
+const withGitResult = (outcome, target = commitId, rootId = hexText(treeId)) => {
     /** @type {PartialMemOperationMap<NodeOp, State>} */
     const operations = {
         ...virtualOperationMap,
         execFile: (command, args) => state => {
             assertEq(command, 'git')
-            assertStructurallySame(args, ['ls-tree', '-r', '-z', '--full-tree', hexText(target), '--'])
+            if (args[0] === 'rev-parse') {
+                assertStructurallySame(args, ['rev-parse', '--verify', `${hexText(target)}^{tree}`])
+                return [state, ok({ stdout: `${rootId}\n`, stderr: '' })]
+            }
+            const cache = args[4] === 'refs/heads/build-cache'
+            const paths = cache ? cacheIds.map(job => toPath(jobKey(job, rootId))) : []
+            assertStructurallySame(args, ['ls-tree', '-r', '-z', '--full-tree', cache ? 'refs/heads/build-cache' : hexText(target), '--', ...paths])
             return [state, outcome]
         },
     }
     return partialRun(nodeCommands)(operations)
 }
 
-/** @type {(stdout?: string, target?: Oid) => RunInstance<NodeOp, State>} */
-const withGit = (stdout = sourceListing, target = commitId) => withGitResult(ok({ stdout, stderr: '' }), target)
+/** @type {(stdout?: string, target?: Oid, rootId?: string) => RunInstance<NodeOp, State>} */
+const withGit = (stdout = sourceListing, target = commitId, rootId = hexText(treeId)) => withGitResult(ok({ stdout, stderr: '' }), target, rootId)
 
 /** @type {(stdout: string, width?: OidBytes, target?: Oid) => Result<readonly File[], IoChannel>} */
 const enumerated = (stdout, width = 20, target = commitId) => withGit(stdout, target)(emptyState)(committedFiles(width)(target))[1]
@@ -214,7 +227,58 @@ export const proof = /** @type {const} */ ({
             const run = withGitResult(error(failure))
             assertStructurallySame(assertError(run(emptyState)(committedFiles(20)(commitId))[1]), failure)
             assertError(run(seeded())(init(options))[1])
+            assertError(run(seeded())(lookup(options))[1])
         }
+    },
+    jobSuccess: () => {
+        const [state, initialized] = withGit()(seeded())(init(options))
+        assertOk(initialized)
+        const tree = hexText(treeId)
+        assertError(virtual(state)(readUtf8File('tmp/fjs-ci-deno/job.json'))[1])
+        /** @param {string} job */
+        const readJob = job => step(snapshot({ dir: '.git', branch: 'build-cache' }), cas => collectRead(cas.read(jobKey(job, tree))))
+        const [partial, checked] = virtual(state)(report({ ...options, args: ['suite'] }))
+        assertOk(checked)
+        assertError(virtual(partial)(readJob('deno'))[1])
+        // The package and coverage jobs have no per-check initialization.
+        for (const job of ['deno', 'node', 'package', 'cov']) {
+            const env = /** @type {const} */ ({ ...options.env, GITHUB_JOB: job })
+            const before = job === 'deno' ? partial : seeded()
+            const [complete, reported] = withGit()(before)(report({ ...options, env, args: ['job'] }))
+            assertOk(reported)
+            assertEq(assertOk(virtual(complete)(readJob(job))[1]), utf8(stringifySorted({ version: 1, job, tree })))
+        }
+    },
+    lookup: () => {
+        const tree = hexText(treeId)
+        const next = idOf('commit', ascii(`tree ${tree}\n\nrequeued\n`))
+        assert(hexText(next) !== hexText(commitId))
+        const manager = /** @type {const} */ ({ ...options, env: { ...options.env, GITHUB_SHA: hexText(next), GITHUB_JOB: 'lookup' } })
+        const blob = idOf('blob', ascii(stringifySorted({ version: 1, job: 'deno', tree })))
+        const path = toPath(jobKey('deno', tree))
+        const listing = /** @type {const} */ (`100644 blob ${hexText(blob)}\t${path}\u0000`)
+        for (const [rootId, records, hit] of /** @type {const} */ ([
+            [tree, listing, true],
+            [tree, '', false],
+            [hexText(idOf('tree', [])), listing, false],
+            [tree, `100644 blob ${hexText(sourceId)}\t${path}\u0000`, false],
+            [tree, `100755 blob ${hexText(blob)}\t${path}\u0000`, false],
+        ])) {
+            const [state, result] = withGit(records, next, rootId)(seeded())(lookup(manager))
+            assertOk(result)
+            assertEq(textAt(state, 'tmp/output'), cacheIds.map(id => `hit-${id}=${hit && id === 'deno'}\n`).join(''))
+        }
+        const all = cacheIds.map(job => {
+            const oid = idOf('blob', ascii(stringifySorted({ version: 1, job, tree })))
+            return `100644 blob ${hexText(oid)}\t${toPath(jobKey(job, tree))}\u0000`
+        }).join('')
+        const [full, result] = withGit(all, next)(seeded())(lookup(manager))
+        assertOk(result)
+        assertEq(textAt(full, 'tmp/output'), cacheIds.map(id => `hit-${id}=true\n`).join(''))
+        assertError(withGit('', next, 'invalid')(seeded())(lookup(manager))[1])
+        assertError(withGit(listing.slice(0, -1), next)(seeded())(lookup(manager))[1])
+        assertError(withGit()(seeded())(lookup({ ...options, env: {} }))[1])
+        assertError(withGit('')(seeded())(lookup({ ...options, env: { GITHUB_SHA: hexText(commitId) } }))[1])
     },
     roundTrip: () => {
         const before = seeded()
@@ -279,6 +343,10 @@ export const proof = /** @type {const} */ ({
         for (const name of ['GIT_AUTHOR_NAME', 'GIT_AUTHOR_EMAIL', 'GITHUB_JOB']) {
             const env = Object.fromEntries(Object.entries(options.env).filter(([key]) => key !== name))
             assertError(virtual(seeded())(report({ ...options, env, args: ['suite'] }))[1])
+            assertError(withGit()(seeded())(report({ ...options, env, args: ['job'] }))[1])
+        }
+        for (const env of [{ ...options.env, GITHUB_JOB: 'unknown' }, { ...options.env, GITHUB_SHA: '' }]) {
+            assertError(withGit()(seeded())(report({ ...options, env, args: ['job'] }))[1])
         }
     },
     reportWithCheckoutIncludes: () => {

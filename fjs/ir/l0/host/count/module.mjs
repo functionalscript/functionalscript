@@ -104,7 +104,7 @@
  *
  * @module
  *
- * @import { ArgsReaders, Counting, StringEmit } from '../types.ts'
+ * @import { Admitted, ArgsReaders, Counting, StringEmit } from '../types.ts'
  */
 
 import { emitA, emitB, enabledTagsOf, isShort, maxEnabledLen, packEnabled, unpack } from '../../../runtime/string/short.f.js'
@@ -134,9 +134,33 @@ export const isIrArrayBits = b => isRefBits(b) && (BigInt.asUintN(64, b) & KIND)
 export const argsReadersOf = exports => {
     const length = exports['any.length']
     const item = exports['any.host_item']
-    return typeof length === 'function' && typeof item === 'function'
-        ? /** @type {ArgsReaders} */ (/** @type {unknown} */ ({ length, host_item: item }))
+    const has_thrown = exports['heap.has_thrown']
+    const take_thrown = exports['heap.take_thrown']
+    const host_value = exports['any.host_value']
+    const thrown = typeof has_thrown === 'function' && typeof take_thrown === 'function' && typeof host_value === 'function'
+        ? { has_thrown, take_thrown, host_value }
         : null
+    return typeof length === 'function' && typeof item === 'function'
+        ? /** @type {ArgsReaders} */ (/** @type {unknown} */ ({ length, host_item: item, thrown }))
+        : null
+}
+
+/**
+ * The program's pending throw, where one waits in its Heap (no-Rust 7b3,
+ * host-boundary-inventory.md D6): its owner taken from the Heap and
+ * crossed into a box that the caller owns, or `null`.
+ *
+ * @type {(readers: ArgsReaders | null) => bigint | null}
+ */
+export const takeIrThrown = readers => {
+    const t = readers?.thrown ?? null
+    return t === null || t.has_thrown() === 0 ? null : t.host_value(t.take_thrown())
+}
+
+/** Whether the program has a pending throw in its Heap. @type {(readers: ArgsReaders | null) => boolean} */
+export const hasIrThrown = readers => {
+    const t = readers?.thrown ?? null
+    return t !== null && t.has_thrown() !== 0
 }
 
 /**
@@ -163,42 +187,90 @@ export const irArgs = (readers, read, drop, args) => {
 export const isIrObjectBits = b => isRefBits(b) && (BigInt.asUintN(64, b) & KIND) === (IR_OBJECT & KIND)
 
 /**
- * The boxes of `values` for a program that holds objects in the IR heap:
- * each plain object is admitted with `any.ir_object` (or `ir_object` on a
- * standalone Any module), so `find` / `item` stay on the IR path
- * ([containers.md, OQ1](../../../../../doc/sasha-gil/ir/containers.md#open-questions)).
- * Where the export is missing (`containers: false`), each value is only
- * `own`'d as before.
+ * The program's export `name`, as a program that links a module exports it
+ * (`any.name`, `heap.name`) or as the module alone does (`name`), or
+ * `undefined` where it is none or no function.
  *
- * @type {(exports: WebAssembly.Exports, own: (value: unknown) => bigint, values: readonly unknown[]) => readonly bigint[]}
+ * @type {(exports: WebAssembly.Exports, module: string, name: string) => unknown}
  */
-export const admitHostObjects = (exports, own, values) => {
-    const ir = exports['any.ir_object'] ?? exports.ir_object
-    if (typeof ir !== 'function') { return values.map(own) }
-    const admit = /** @type {(b: bigint) => bigint} */ (ir)
-    return values.map(v => {
-        const b = own(v)
-        return plainObject(v) ? admit(b) : b
-    })
+const exportOf = (exports, module, name) => {
+    const f = exports[`${module}.${name}`] ?? exports[name]
+    return typeof f === 'function' ? f : undefined
 }
 
 /**
- * Drop a box the host still owns after a call: an IR object through
- * `any.forget`, and every other through the host's `drop`.
+ * The values `values` admitted for a program that holds objects in the IR
+ * heap: each plain object is copied with `any.ir_object` (or `ir_object` on
+ * a standalone Any module), so `find` / `item` stay on the IR path
+ * ([containers.md, OQ1](../../../../../doc/sasha-gil/ir/containers.md#open-questions)),
+ * and its owner goes into the Heap's root table with `heap.root`, so that
+ * the recount after a caught throw keeps it while the host holds it
+ * ([host-held-roots.md, E1 and E2](../../../../../doc/sasha-gil/ir/host-held-roots.md#51-contract-prop)).
+ * Call it while no call is open: a root taken during one is that call's,
+ * and its abandonment revokes it. Where the program has no `ir_object`
+ * (`containers: false`), each value is only `own`'d, the host's own. A
+ * program that has `ir_object` but no `root` is refused, as is a batch where
+ * a value's `root` traps: that value's owner is forgotten, and the root
+ * entries the batch took before it are given back.
  *
- * @type {(exports: WebAssembly.Exports, drop: (b: bigint) => void, b: bigint) => void}
+ * @type {(exports: WebAssembly.Exports, own: (value: unknown) => bigint, values: readonly unknown[]) => readonly Admitted[]}
  */
-export const dropAdmitted = (exports, drop, b) => {
-    if (!isIrObjectBits(b)) {
-        drop(b)
+export const admitHostObjects = (exports, own, values) => {
+    const ir = exportOf(exports, 'any', 'ir_object')
+    if (ir === undefined) { return values.map(v => ({ box: own(v), handle: null })) }
+    const admit = /** @type {(b: bigint) => bigint} */ (ir)
+    const root = /** @type {((b: bigint) => number) | undefined} */ (exportOf(exports, 'heap', 'root'))
+    if (root === undefined) { throw 'fjs:l0 host: an IR object admitted where no heap.root keeps it' }
+    /** @type {Admitted[]} */
+    const admitted = []
+    for (const v of values) {
+        const b = own(v)
+        if (!plainObject(v)) {
+            admitted.push({ box: b, handle: null })
+            continue
+        }
+        const box = admit(b)
+        try {
+            admitted.push({ box, handle: root(box) })
+        } catch (e) {
+            // a refused batch gives back every root entry it took, so a
+            // full root table does not stay full with handles no one holds
+            const forget = forgetOf(exports)
+            forget(box)
+            for (const a of admitted) {
+                if (a.handle !== null) { dropAdmitted(exports, () => {}, a) }
+            }
+            throw e
+        }
+    }
+    return admitted
+}
+
+/** The program's `any.forget`, which a host that holds IR objects needs. @type {(exports: WebAssembly.Exports) => (b: bigint) => void} */
+const forgetOf = exports => {
+    const forget = exportOf(exports, 'any', 'forget')
+    if (forget === undefined) { throw 'fjs:l0 host: an IR object held where no any.forget releases it' }
+    return /** @type {(b: bigint) => void} */ (forget)
+}
+
+/**
+ * Release a value that `admitHostObjects` admitted, once: an IR object's
+ * root entry is taken back with `heap.unroot`, which answers its owner, and
+ * that owner is dropped with `any.forget`; a box of the host's own goes to
+ * the host's `drop`. A second release of the same entry traps, as its
+ * handle is stale, and so does one that a `recover` revoked.
+ *
+ * @type {(exports: WebAssembly.Exports, drop: (b: bigint) => void, a: Admitted) => void}
+ */
+export const dropAdmitted = (exports, drop, { box, handle }) => {
+    if (handle === null) {
+        if (isIrObjectBits(box)) { throw 'fjs:l0 host: an IR object held with no root entry' }
+        drop(box)
         return
     }
-    const forget = exports['any.forget'] ?? exports.forget
-    if (typeof forget === 'function') {
-        forget(b)
-        return
-    }
-    drop(b)
+    const unroot = exportOf(exports, 'heap', 'unroot')
+    if (unroot === undefined) { throw 'fjs:l0 host: a root entry held where no heap.unroot gives it back' }
+    forgetOf(exports)(/** @type {(h: number) => bigint} */ (unroot)(handle))
 }
 
 /** An i64 as the WebAssembly JavaScript API passes one. @type {(b: bigint) => bigint} */
@@ -564,8 +636,15 @@ export const counting = (values, data = 0, entries = 0, stringEmit = emitA, scra
                         drop(r)
                         return value
                     } catch (e) {
-                        // a throw of the code traps, and the value that it keeps is the function's throw
-                        if (held === null) { throw e }
+                        // a throw of the code traps, and the value that it keeps is the function's throw: the host's, or
+                        // the one that waits in the program's Heap
+                        if (held === null) {
+                            const h = takeIrThrown(readers)
+                            if (h === null) { throw e }
+                            const value = read(h)
+                            drop(h)
+                            throw value
+                        }
                         const { value } = held
                         held = null
                         throw value
@@ -609,9 +688,13 @@ export const counting = (values, data = 0, entries = 0, stringEmit = emitA, scra
             },
         },
         first,
-        has_thrown: () => held === null ? 0 : 1,
+        has_thrown: () => held !== null || hasIrThrown(readers) ? 1 : 0,
         thrown: () => {
-            if (held === null) { throw 'fjs:l0 host: nothing was thrown' }
+            if (held === null) {
+                const h = takeIrThrown(readers)
+                if (h === null) { throw 'fjs:l0 host: nothing was thrown' }
+                return h
+            }
             const { value } = held
             held = null
             return make(value)

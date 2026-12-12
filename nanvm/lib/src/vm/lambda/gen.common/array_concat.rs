@@ -2,46 +2,40 @@
 
 use nanvm_lib::vm::unstable::{f64_any, spread_array, spread_item, value_item};
 use nanvm_lib::vm::{
-    Any, Constructor, Function, Nullish, StaticFunction, StaticString, String, ToAny, ToArray,
-    Values, ascii,
+    Any, Constructor, Function, Nullish, StaticFunction, StaticString, String, ToAny, Values, ascii,
 };
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn module() -> Result<Any, Any> {
-    static LITERAL_0: StaticString = ascii("($0,...$1)=>{const $2=($3,$4)=>{const $5=$3;const $6=$4;let $7=$5;let $8=$6;let $9=undefined;L0:while(true){const $10=$7;const $11=$8;if($11<$1.length){const $12=(()=>{const $13=$1[Number($11)];return $13 instanceof Array?[...$10,...$13]:[...$10,$13];})();const $14=$11+1;$7=$12;$8=$14;continue L0;}else{const $15=[$10,$11];$9=$15;break L0;}}const $16=$9;return $16;};return $2([...$0],0)[0];}");
-    static LITERAL_1: StaticString = ascii("($1,$2)=>{const $3=$1;const $4=$2;let $5=$3;let $6=$4;let $7=undefined;L0:while(true){const $8=$5;const $9=$6;if($9<$0.length){const $10=(()=>{const $11=$0[Number($9)];return $11 instanceof Array?[...$8,...$11]:[...$8,$11];})();const $12=$9+1;$5=$10;$6=$12;continue L0;}else{const $13=[$8,$9];$7=$13;break L0;}}const $14=$7;return $14;}");
-    static LITERAL_2: StaticString = ascii("length");
-    Ok({ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_22(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
-        let _b1249: Any = Any::rest(_args, 1).to_any();
-        let _b17: Any = Function::function_with_text({ fn fjs_17(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
-            let _frame = Function::frame(_self);
-            let _b1345: Any = Any::argument(_args, 0);
-            let _b1346: Any = Any::argument(_args, 1);
-            let mut _b1347: Any = _b1345.clone();
-            let mut _b1348: Any = _b1346.clone();
-            let mut _b1349: Any = Nullish::Undefined.to_any();
-            '_loop17: loop {
-                let _b958: Any = _b1347.clone();
-                let _b959: Any = _b1348.clone();
-                if Any::to_boolean(&(Any::lt(_b959.clone(), (Any::dot(_frame.item(0), String::from_static(&LITERAL_2).to_any()).end())?))?) {
-                    let _b1350: Any = {
-                        let _b7: Any = (Any::dot(_frame.item(0), (Any::number(_b959.clone()))?).end())?;
-                        if Any::to_boolean(&(Any::instanceof_(&_b7, Constructor::Array))?) { (spread_array([spread_item(_b958.clone())?, spread_item(_b7.clone())?]))? } else { (spread_array([spread_item(_b958.clone())?, value_item(_b7.clone())]))? }
-                    };
-                    let _b1351: Any = (_b959.clone() + f64_any(0x3ff0000000000000))?;
-                    _b1347 = _b1350.clone();
-                    _b1348 = _b1351.clone();
-                    continue '_loop17;
-                } else {
-                    let _b1352: Any = [_b958.clone(), _b959.clone()].to_array().to_any();
-                    _b1349 = _b1352.clone();
-                    break '_loop17;
-                }
+    static LITERAL_0: StaticString = ascii("($0,...$1)=>{const $2=[...$0];const $3=0;let $4=$2;let $5=$3;let $6=undefined;L0:while(true){const $7=$4;const $8=$5;if($8<$1.length){const $9=(()=>{const $10=$1[Number($8)];return $10 instanceof Array?[...$7,...$10]:[...$7,$10];})();const $11=$8+1;$4=$9;$5=$11;continue L0;}else{const $12=$7;$6=$12;break L0;}}const $13=$6;return $13;}");
+    static LITERAL_1: StaticString = ascii("length");
+    Ok({ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_20(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
+        let _b1097: Any = Any::rest(_args, 1).to_any();
+        let _b1100: Any = (spread_array([spread_item(Any::argument(_args, 0))?]))?;
+        let _b1101: Any = f64_any(0x0);
+        let mut _b1102: Any = _b1100.clone();
+        let mut _b1103: Any = _b1101.clone();
+        let mut _b1104: Any = Nullish::Undefined.to_any();
+        '_loop16: loop {
+            let _b869: Any = _b1102.clone();
+            let _b870: Any = _b1103.clone();
+            if Any::to_boolean(&(Any::lt(_b870.clone(), (Any::dot(_b1097.clone(), String::from_static(&LITERAL_1).to_any()).end())?))?) {
+                let _b1105: Any = {
+                    let _b7: Any = (Any::dot(_b1097.clone(), (Any::number(_b870.clone()))?).end())?;
+                    if Any::to_boolean(&(Any::instanceof_(&_b7, Constructor::Array))?) { (spread_array([spread_item(_b869.clone())?, spread_item(_b7.clone())?]))? } else { (spread_array([spread_item(_b869.clone())?, value_item(_b7.clone())]))? }
+                };
+                let _b1106: Any = (_b870.clone() + f64_any(0x3ff0000000000000))?;
+                _b1102 = _b1105.clone();
+                _b1103 = _b1106.clone();
+                continue '_loop16;
+            } else {
+                let _b1107: Any = _b869.clone();
+                _b1104 = _b1107.clone();
+                break '_loop16;
             }
-            let _b977: Any = _b1349.clone();
-            Ok(_b977)
-        } fjs_17 }, 2, [_b1249.clone()], Some(String::from_static(&LITERAL_1))).to_any();
-        Any::dot((Any::call_refs(_b17.clone(), &[&(spread_array([spread_item(Any::argument(_args, 0))?]))?, &f64_any(0x0)]))?, f64_any(0x0)).end()
-    } fjs_22 }, length: 1, text: Some(&LITERAL_0) }; Function::from_static(&VALUE).to_any() })
+        }
+        let _b888: Any = _b1104.clone();
+        Ok(_b888)
+    } fjs_20 }, length: 1, text: Some(&LITERAL_0) }; Function::from_static(&VALUE).to_any() })
 }
