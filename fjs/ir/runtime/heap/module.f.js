@@ -177,6 +177,7 @@ export const iface = {
         ['free', signature([['b', box]], unit)],
         ['check', signature([['b', box]], address)],
         ['root', signature([['b', box]], handle)],
+        ['hold', signature([['b', box]], handle)],
         ['park', rootMark('park', signature([['b', box]], handle))],
         ['unroot', rootMark('unroot', signature([['h', handle]], box))],
         ['parked', rootMark('parked', signature([['h', handle]], box))],
@@ -528,8 +529,8 @@ const rootFns = (meta, irBox = untaggedRoot) => {
         let_('slot', and(add(rootsBase(meta), shl(index, n(4n))), n(0xFFFF_FFFFn)), slot =>
             let_('b', memoryOf('load64', [slot]), b => afterBox(slot, index, b, h))),
         misuse('a stale handle'))
-    /** @type {(free: Term, b: Term, flag: bigint) => Term} */
-    const takeSlot = (free, b, flag) =>
+    /** @type {(free: Term, b: Term, flag: bigint, durable?: boolean) => Term} */
+    const takeSlot = (free, b, flag, durable = false) =>
         let_('slot', and(add(rootsBase(meta), shl(free, n(4n))), n(0xFFFF_FFFFn)), slot =>
             let_('gen', and(memoryOf('load32', [or(slot, n(8n))]), n(0xFFFFn)), gen =>
                 let_('rest', memoryOf('load32', [or(slot, n(0xCn))]), rest =>
@@ -538,7 +539,7 @@ const rootFns = (meta, irBox = untaggedRoot) => {
                             let_('next', add(admits, n(1n)), nextAdmit =>
                                 let_('boxed', memoryOf('store64', [slot, b]), () =>
                                     let_('flagged', memoryOf('store32', [or(slot, n(8n)), or(gen, n(flag))]), () =>
-                                    let_('born', memoryOf('store32', [or(slot, n(0xCn)), nextAdmit]), () =>
+                                    let_('born', memoryOf('store32', [or(slot, n(0xCn)), durable ? n(0n) : nextAdmit]), () =>
                                         let_('advanced', memoryOf('store32', [admitsAt(meta), nextAdmit]), () =>
                                             let_('popped', memoryOf('store32', [rootsFreeAt(meta), rest]), () =>
                                                 let_('live', memoryOf('load32', [rootsLiveAt(meta)]), live =>
@@ -546,14 +547,18 @@ const rootFns = (meta, irBox = untaggedRoot) => {
                                                         let_('counted', memoryOf('store32', [rootsLiveAt(meta), add(live, n(1n))]), () =>
                                                             or(shl(gen, n(16n)), free)),
                                                         misuse('a live root count past 32 bits'))))))))))))))
-    /** @type {(free: Term, b: Term, flag: bigint) => Term} */
-    const afterFree = (free, b, flag) => if_(eq(free, n(freeSentinel)), misuse('no free root'),
-        if_(lt(free, n(rootsCapacity)), takeSlot(free, b, flag), misuse('no free root')))
-    /** @type {(b: Term, flag: bigint) => Term} */
-    const admit = (b, flag) => let_('free', memoryOf('load32', [rootsFreeAt(meta)]), free => afterFree(free, b, flag))
+    /** @type {(free: Term, b: Term, flag: bigint, durable?: boolean) => Term} */
+    const afterFree = (free, b, flag, durable = false) => if_(eq(free, n(freeSentinel)), misuse('no free root'),
+        if_(lt(free, n(rootsCapacity)), takeSlot(free, b, flag, durable), misuse('no free root')))
+    /** @type {(b: Term, flag: bigint, durable?: boolean) => Term} */
+    const admit = (b, flag, durable = false) => let_('free', memoryOf('load32', [rootsFreeAt(meta)]), free => afterFree(free, b, flag, durable))
     return [
         ['root', fn([['b', box]], handle, b =>
             if_(eq(b, n(0n)), misuse('not a box'), irBox(b, admit(b, irRoot))))],
+        // a root that no call owns (no-Rust 7c2b, Codex P1 on #4515): its admit id is 0, so the `recover` of a call
+        // that was open when the host took it does not revoke it; the host gives it back with `unroot`
+        ['hold', fn([['b', box]], handle, b =>
+            if_(eq(b, n(0n)), misuse('not a box'), irBox(b, admit(b, irRoot, true))))],
         ['park', rootMark('park', fn([['b', box]], handle, b =>
             if_(eq(b, n(0n)), misuse('not a box'), admit(b, 0n))))],
         ['unroot', rootMark('unroot', fn([['h', handle]], box, h =>
@@ -635,7 +640,7 @@ export const module = {
         ...rootFns(releaseMeta),
         ...enterLeaveRecover(releaseMeta, make([])),
     ],
-    exports: ['alloc', 'dup', 'drop', 'free', 'check', 'root', 'park', 'unroot', 'parked', 'enter', 'leave', 'note_throw', 'recover', 'depth', 'recover_to', 'throw_value', 'has_thrown', 'take_thrown'],
+    exports: ['alloc', 'dup', 'drop', 'free', 'check', 'root', 'hold', 'park', 'unroot', 'parked', 'enter', 'leave', 'note_throw', 'recover', 'depth', 'recover_to', 'throw_value', 'has_thrown', 'take_thrown'],
 }
 
 /** An address that no block of the debug arena has. */
@@ -808,7 +813,7 @@ export const counted = {
         ['type_of', fn([['b', box]], type, b => boxedHeaderOf(b, at =>
             if_(eq(memoryOf('load32', [at]), n(0n)), misuse('count of 0'), memoryOf('load8', [add(at, n(5n))]))))],
     ],
-    exports: ['alloc', 'dup', 'drop', 'free', 'check', 'root', 'park', 'unroot', 'parked', 'enter', 'leave', 'note_throw', 'recover', 'depth', 'recover_to', 'throw_value', 'has_thrown', 'take_thrown', 'live', 'type_of'],
+    exports: ['alloc', 'dup', 'drop', 'free', 'check', 'root', 'hold', 'park', 'unroot', 'parked', 'enter', 'leave', 'note_throw', 'recover', 'depth', 'recover_to', 'throw_value', 'has_thrown', 'take_thrown', 'live', 'type_of'],
 }
 
 /** A size class of the paged heap: 0 to 15 for 8 to 128 bytes in steps of 8, then 4 for each doubling to 8 KiB. */

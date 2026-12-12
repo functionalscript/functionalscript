@@ -228,7 +228,16 @@ export const linkedAnyName = name => `any.${name}`
  *
  * @type {readonly string[]}
  */
-export const linkedAnyHostNames = [linkedAnyName('ir_object'), linkedAnyName('forget'), linkedAnyName('length'), linkedAnyName('host_item'), linkedAnyName('host_value'), ...['host_kind', 'host_units', 'host_units_length', 'host_raw_item', 'host_raw_key', 'host_crossed', 'host_string', 'host_dup', 'array_begin', 'array_push', 'array_seal', 'object_begin', 'object_push', 'object_seal'].map(linkedAnyName)]
+export const linkedAnyHostNames = [linkedAnyName('ir_object'), linkedAnyName('forget'), linkedAnyName('length'), linkedAnyName('host_item'), linkedAnyName('host_value'), ...['host_kind', 'host_units', 'host_units_length', 'host_raw_item', 'host_raw_key', 'host_crossed', 'host_string', 'host_dup', 'array_begin', 'array_push', 'array_seal', 'object_begin', 'object_push', 'object_seal', 'function_length'].map(linkedAnyName)]
+
+/**
+ * Any's linked functions that a host calls as entries of the program
+ * (no-Rust 7c2b), which, unlike {@link linkedAnyHostNames}, `linkBrackets`
+ * brackets: `host_call`, of a function of the IR heap.
+ *
+ * @type {readonly string[]}
+ */
+export const linkedAnyEntryNames = [linkedAnyName('host_call')]
 
 /**
  * A program that links Any's IR module
@@ -299,7 +308,7 @@ export const linkAny = any => program => {
     // `make_function` stays where Any holds function values, so that `linkCrossing` knows it, and `make_crossable` and
     // `nanvm_function`, which its rewrite and its wrappers call.
     /** @type {readonly string[]} */
-    const roots = [...hooks, ...holdsArrays ? ['nanvm_copy', 'nanvm_object', 'nanvm_bigint', 'ir_object', 'length', 'host_item', 'host_value', 'host_kind', 'host_units', 'host_units_length', 'host_raw_item', 'host_raw_key', 'host_crossed', 'host_string', 'host_dup', 'array_begin', 'array_push', 'array_seal', 'object_begin', 'object_push', 'object_seal'] : [], ...holdsFunctions ? ['make_function', 'make_crossable', 'nanvm_function'] : []]
+    const roots = [...hooks, ...holdsArrays ? ['nanvm_copy', 'nanvm_object', 'nanvm_bigint', 'ir_object', 'length', 'host_item', 'host_value', 'host_kind', 'host_units', 'host_units_length', 'host_raw_item', 'host_raw_key', 'host_crossed', 'host_string', 'host_dup', 'array_begin', 'array_push', 'array_seal', 'object_begin', 'object_push', 'object_seal'] : [], ...holdsFunctions ? ['make_function', 'make_crossable', 'nanvm_function', 'host_call', 'function_length'] : []]
     const m = merged({ prefix: linkedAnyName, redirect, rename, roots })(any, program)
     if (m[0] === 'error') { return m }
     /** @type {NonNullable<Module['defines']>} */
@@ -315,7 +324,7 @@ export const linkAny = any => program => {
     // Host admission of a plain object needs WASM exports, as linkHeap exports the brackets:
     // `ir_object` to copy at entry, and `forget` to drop a borrowed IR object the host still owns.
     const hostObjects = holdsArrays
-        ? linkedAnyHostNames.filter(name => m[1].functions.find(([k]) => k === name) !== undefined
+        ? [...linkedAnyHostNames, ...linkedAnyEntryNames].filter(name => m[1].functions.find(([k]) => k === name) !== undefined
             && !program.exports.includes(name))
         : []
     return ok({ imports, defines, ...m[1], exports: [...program.exports, ...hostObjects] })
@@ -448,7 +457,7 @@ export const linkString = stringModule => program => {
 /** The name of a Heap function or constant in a program that links it: `heap.alloc`. @type {(name: string) => string} */
 export const linkedHeapName = name => `heap.${name}`
 
-const heapHostNames = /** @type {const} */ (['enter', 'leave', 'note_throw', 'recover', 'depth', 'recover_to', 'root', 'park', 'unroot', 'has_thrown', 'take_thrown'])
+const heapHostNames = /** @type {const} */ (['enter', 'leave', 'note_throw', 'recover', 'depth', 'recover_to', 'root', 'hold', 'park', 'unroot', 'has_thrown', 'take_thrown'])
 
 /** Heap exports supplied by the linker for host coordination. */
 export const linkedHeapHostNames = heapHostNames.map(linkedHeapName)

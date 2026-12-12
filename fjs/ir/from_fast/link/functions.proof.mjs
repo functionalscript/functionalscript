@@ -22,7 +22,7 @@ import { readFileSync } from 'node:fs'
 import { assert, assertEq, assertOk } from '../../../asserts/module.f.js'
 import { write } from '../../../media/wasm/binary/write/module.f.js'
 import { check } from '../../check/module.f.js'
-import { counting } from '../../l0/host/count/module.mjs'
+import { admitHostObjects, counting, dropAdmitted, isIrFunctionBits, keepFunction } from '../../l0/host/count/module.mjs'
 import { lifetime } from '../../lifetime/module.f.js'
 import { host as nativeHost } from '../../native/host/module.mjs'
 import { irHeapSlot, withIrHeap } from '../../runtime/heap/bracket.mjs'
@@ -61,6 +61,8 @@ const text = [
     '    return [f, f]',
     '}',
     'const inc = (/** @type {any} */ x) => x + 1',
+    '/** @type {() => any} */',
+    'export const incOf = () => inc',
     '/** @type {(x: any) => any} */',
     'export const callInc = x => {',
     '    const fs = [inc]',
@@ -85,6 +87,8 @@ const text = [
     'export const callShared = (f, a) => f(a, a)',
     '/** @type {(f: any) => any} */',
     'export const callSharedIr = f => { const a = [1]; return f(a, [a, { b: a }]) }',
+    '/** @type {(f: any) => any} */',
+    'export const roundTrip = f => { const a = [1]; const o = { a }; const r = f(a, o); return [r[0] === a, r[1] === o, r[2][0] === a] }',
     '/** @type {() => any} */',
     "export const sharedResult = () => { const a = [1]; const o = { a, b: a, ['__proto__']: a }; return [a, a, o, o] }",
     '/** @type {(f: any, a: any) => any} */',
@@ -247,6 +251,9 @@ export const proof = /** @type {const} */ ({
         assertEq(run('callShared', (/** @type {unknown} */ a, /** @type {unknown} */ b) => a === b, o), true)
         // an IR array or object that a call's arguments, or a result, hold twice is one host value
         assertEq(run('callSharedIr', (/** @type {unknown} */ a, /** @type {any} */ b) => a === b[0] && a === b[1].b), true)
+        // an array or object of the IR's that a host callee was given and hands back is the same value again, at the
+        // top of its answer or inside it (Codex P2 on #4509)
+        assertEq(/** @type {unknown[]} */ (run('roundTrip', (/** @type {unknown} */ a, /** @type {unknown} */ o) => [a, o, [a]])).join(), 'true,true,true')
         const shared = /** @type {any[]} */ (run('sharedResult'))
         assertEq([shared[0] === shared[1], shared[2] === shared[3], shared[2].a === shared[0], shared[2].b === shared[0]].join(), 'true,true,true,true')
         // a key `__proto__` is an own property of the host's object, not its prototype
@@ -257,6 +264,59 @@ export const proof = /** @type {const} */ ({
         assertEq(run('callBuilt', (/** @type {unknown[]} */ ...xs) => xs.length, 7n), 3)
         // a host callee that calls back a function of the IR heap, inside the call
         assertEq(run('callNested', (/** @type {(y: number) => number} */ g) => g(1) + g(2), 10), 23)
+        // a function of the IR heap that a host callee takes is borrowed for the call: kept inside it, it outlives it
+        /** @type {unknown[]} */
+        const stashed = []
+        assertEq(run('callNested', (/** @type {(y: number) => number} */ g) => { stashed.push(g, keepFunction(g)); return g(1) }, 10), 11)
+        const [stale, keptInside] = /** @type {[(y: number) => number, ((y: number) => number) & { release: () => void }]} */ (stashed)
+        assertEq((() => { try { return stale(1) } catch (e) { return e } })(), 'fjs:l0 host: a call of an IR function past its borrow: keep it while it is borrowed')
+        assertEq(keptInside(5), 15)
+        keptInside.release()
+        // kept inside a host callee that then throws, a function outlives the recover of the abandoned call: its root
+        // entry is no call's (Codex P1 on #4515)
+        /** @type {(((...xs: unknown[]) => unknown) & { readonly release: () => void })[]} */
+        const keptThrown = []
+        let thrownAfterKeep = false
+        try {
+            run('callNested', (/** @type {(y: number) => number} */ g) => { keptThrown.push(keepFunction(g)); throw 'after keep' }, 10)
+        } catch { thrownAfterKeep = true }
+        assert(thrownAfterKeep)
+        h.imports.drop(h.thrown())
+        h.recover()
+        assertEq(keptThrown[0](5), 15)
+        keptThrown[0].release()
+        // a result that a host callee reads from another export and holds past its own throw outlives the recover of
+        // the abandoned call too: its root entry is no call's (Codex P1 on #4515)
+        /** @type {bigint[]} */
+        const heldOwners = []
+        /** @type {unknown[]} */
+        const heldResults = []
+        let thrownAfterRead = false
+        try {
+            run('callNested', () => {
+                const owner = /** @type {(a: bigint) => bigint} */ (exports.escape)(h.own('ab'))
+                heldOwners.push(owner)
+                heldResults.push(h.read(owner))
+                throw 'after read'
+            }, 10)
+        } catch { thrownAfterRead = true }
+        assert(thrownAfterRead)
+        h.imports.drop(h.thrown())
+        h.recover()
+        const heldEscape = /** @type {readonly ((x: string) => string)[]} */ (heldResults[0])[0]
+        assertEq(heldEscape('c'), 'ababc')
+        h.imports.drop(heldOwners[0])
+        // two results with the same bits, a function constant that two calls answer, are one value: what the host
+        // borrows in them ends with the drop of the last (Codex P2 on #4515)
+        const incOf = /** @type {() => bigint} */ (exports.incOf)
+        const firstOwner = incOf()
+        const secondOwner = incOf()
+        const firstInc = /** @type {(x: number) => number} */ (h.read(firstOwner))
+        const secondInc = /** @type {(x: number) => number} */ (h.read(secondOwner))
+        h.imports.drop(firstOwner)
+        assertEq(secondInc(1), 2)
+        h.imports.drop(secondOwner)
+        assertEq((() => { try { return firstInc(1) } catch (e) { return e } })(), 'fjs:l0 host: a call of an IR function past its borrow: keep it while it is borrowed')
         // a throw of the program waits in its Heap until the host takes it (no-Rust 7b3): one inside a host callback,
         // which the host catches as the value thrown, then another at the top, which the host recovers from, and the
         // instance still runs (witness 4 of host-boundary-inventory.md)
@@ -306,20 +366,41 @@ export const proof = /** @type {const} */ ({
         // a function of the IR heap that crosses into NaNVM is its copy, which the host calls through the entry that
         // crosses its result: a long string that it makes comes back as the host's string
         // and whose frame crosses item by item: here a long string that the program made
-        const escaped = /** @type {readonly ((x: unknown) => unknown)[]} */ (run('escape', 'abcdefgh'))
-        assertEq(escaped.length, 1)
-        assertEq(escaped[0]('ijklmnop'), 'abcdefghabcdefghijklmnop')
-        assertEq(escaped[0].length, 1)
+        // a function of the IR heap in a result is the IR's own, which the host borrows until it gives the result
+        // back, and keeps past that with a root entry (no-Rust 7c2b, host-boundary-inventory.md D4)
+        const escapedOwner = /** @type {(a: bigint) => bigint} */ (exports.escape)(h.own('abcdefgh'))
+        const borrowed = /** @type {readonly ((x: unknown) => unknown)[]} */ (h.read(escapedOwner))
+        assertEq(borrowed.length, 1)
+        assertEq(borrowed[0]('ijklmnop'), 'abcdefghabcdefghijklmnop')
+        assertEq(borrowed[0].length, 1)
+        const escaped = keepFunction(borrowed[0])
+        h.imports.drop(escapedOwner)
+        /** What `f` throws, or `none`. @type {(f: () => unknown) => unknown} */
+        const thrownBy = f => { try { f(); return 'none' } catch (e) { return e } }
+        assertEq(thrownBy(() => borrowed[0]('x')), 'fjs:l0 host: a call of an IR function past its borrow: keep it while it is borrowed')
+        assertEq(thrownBy(() => keepFunction(borrowed[0])), 'fjs:l0 host: keep of an IR function past its borrow')
+        assertEq(escaped('ijklmnop'), 'abcdefghabcdefghijklmnop')
         // a function that the host keeps past the export is still callable after a caught throw's recover, which
-        // revokes only what the abandoned call took (no-Rust 7b2, witness 3 of host-boundary-inventory.md): the host's
-        // is its copy, whose frame the copy holds
+        // revokes only what the abandoned call took (no-Rust 7b2, witness 3 of host-boundary-inventory.md): its root
+        // entry keeps it
         h.keep()
         let later = false
         try { run('fail', undefined) } catch { later = true }
         assert(later)
         h.imports.drop(h.thrown())
         h.recover()
-        assertEq(escaped[0]('qr'), 'abcdefghabcdefghqr')
+        assertEq(escaped('qr'), 'abcdefghabcdefghqr')
+        // admitted again, it is the same function of the IR heap, not a host's function around it; released, it is
+        // refused
+        const [handedBack] = admitHostObjects(exports, h.own, [escaped], { drop: h.imports.drop, memory: h.imports.memory })
+        assert(isIrFunctionBits(handedBack.box))
+        const sameOwner = /** @type {(f: bigint, a: bigint) => bigint} */ (exports.callShared)(handedBack.box, h.own('x'))
+        assertEq(h.read(sameOwner), 'abcdefghabcdefghx')
+        h.imports.drop(sameOwner)
+        dropAdmitted(exports, h.imports.drop, handedBack)
+        escaped.release()
+        assertEq(thrownBy(() => escaped('qr')), 'fjs:l0 host: a call of an IR function after its release')
+        assertEq(thrownBy(() => escaped.release()), 'fjs:l0 host: a release of an IR function after its release')
         // a function crosses as one copy, which it keeps, so it is the same as itself after the crossing
         const both = /** @type {readonly unknown[]} */ (run('same', 1))
         assert(both[0] === both[1])
