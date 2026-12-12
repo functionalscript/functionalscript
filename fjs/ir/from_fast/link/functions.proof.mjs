@@ -106,21 +106,23 @@ const text = [
  * The program, lowered over L1 with the debug paged heap and its function values in the IR heap, or NaNVM's where
  * `functions` is false, and compiled.
  *
- * @type {(functions: boolean) => WebAssembly.Module}
+ * `containers: false` keeps containers NaNVM's too.
+ *
+ * @type {(functions: boolean, containers?: boolean) => WebAssembly.Module}
  */
-const compile = functions => {
+const compile = (functions, containers = true) => {
     const errors = assertOk(errorTable(assertOk(sourceOf(readFileSync(here('../../../wasm/runtime/l1/error/module.f.js'), 'utf8'))).fast))
     const l1Source = assertOk(sourceOf(readFileSync(here('../../../wasm/runtime/l1/module.f.js'), 'utf8')))
     const l1 = assertOk(lower(l1Whole, l1Runtime(errors))(l1Source.fast, l1Source.imports))
     const { fast, imports } = assertOk(sourceOf(text))
-    const program = assertOk(lower({}, { ...l1Runtime(errors), l1, debug: true, functions })(fast, imports))
+    const program = assertOk(lower({}, { ...l1Runtime(errors), l1, debug: true, functions, containers })(fast, imports))
     return new WebAssembly.Module(new Uint8Array(write(emit(assertOk(check(assertOk(lifetime(program))))))))
 }
 
 const compiled = compile(true)
 
-/** An instance of `module` on a counting host with the Heap bracket and the host's readers bound. @type {(module: WebAssembly.Module) => { readonly h: import('../../l0/host/types.ts').Counting, readonly exports: WebAssembly.Exports }} */
-const instance = module => {
+/** An instance of `module` on a counting host with the Heap bracket and the host's readers bound, where the program has them (`readers`). @type {(module: WebAssembly.Module, readers?: boolean) => { readonly h: import('../../l0/host/types.ts').Counting, readonly exports: WebAssembly.Exports }} */
+const instance = (module, readers = true) => {
     const { data, scratch, entries } = layoutOf(module)
     const irHeap = irHeapSlot()
     const h = withIrHeap(counting([], data, entries, emitB, scratch), irHeap.bracket)
@@ -129,7 +131,7 @@ const instance = module => {
         'fjs:l1-native': nativeHost(h.read, h.own, h.fail),
     })
     assert(irHeap.bind(exports, k => `heap.${k}`))
-    assert(h.bind?.(exports) === true)
+    assert(h.bind?.(exports) === readers)
     const init = /** @type {() => void} */ (exports.init)
     init()
     h.keep()
@@ -176,6 +178,28 @@ export const proof = /** @type {const} */ ({
         const init = /** @type {() => void} */ (exports.init)
         init()
         assertEq(called.join(), '')
+    },
+    // With `containers: false` the program has no readers of IR arrays, but its entries still bracket the Heap: a
+    // function of the program that a host function calls and that throws gives back the marks it abandoned, so the
+    // depth is 0 after each caught throw, and many of them do not run out of marks (Codex P2 on #4502).
+    bracketWithoutContainers: () => {
+        const { h, exports } = instance(compile(false, false), false)
+        const depth = /** @type {() => number} */ (exports['heap.depth'])
+        const f = h.own((/** @type {(y: unknown) => unknown} */ g) => {
+            for (let k = 0; k < 300; k += 1) {
+                /** @type {boolean} */
+                let threw = false
+                try { g(undefined) } catch { threw = true }
+                assert(threw)
+                assertEq(depth(), 1)
+            }
+            return 0
+        })
+        const r = /** @type {(f: bigint) => bigint} */ (exports.callCatch)(f)
+        assertEq(h.read(r), 0)
+        h.imports.drop(r)
+        h.imports.drop(f)
+        assertEq(depth(), 0)
     },
     // A function that crosses to the host is called through an entry that brackets the Heap, where function values
     // are the IR heap's and where they are NaNVM's.
