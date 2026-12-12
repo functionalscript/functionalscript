@@ -573,6 +573,13 @@ Missing witnesses, each a proof that 7b–7e should add:
   program does not; an L1 that builds NaNVM's arrays still links, until
   7e. The import list does not shrink yet: the crossing to NaNVM
   (`nanvm_made*`) still calls the same builders.
+  Built (7d4, `bigintLess` of mixed kinds): a bigint against a number
+  orders exactly, by sign and then the magnitude against the number's
+  mantissa and exponent, and against a string reads it as JavaScript's
+  `StringToBigInt` (ECMA-262 white space trimmed, `0x`, `0o` and `0b`
+  in either case, a sign only before decimal digits, a bigint past the
+  limit refused as everywhere), all in the IR. The programs no longer
+  import any row of `fjs:l1-native` (32 imports to 31).
 - **7e (representation and exit).** D7, D8. Witnesses 5, 9.
 
 ## 11. Decisions for the owner
