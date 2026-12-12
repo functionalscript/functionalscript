@@ -1,7 +1,5 @@
 # A Prototype's Name Is Refused
 
-**Status:** refused by design
-
 **`a.toString` is not FunctionalScript.** `a.toString` is valid JavaScript, and
 `fjs compile` refuses it by design: the demo below shows what it prints.
 

@@ -1,7 +1,5 @@
 # An Export That Binds Nothing Is Refused
 
-**Status:** refused by design
-
 **`export const {}` is not FunctionalScript.** `export const {} = {};` is valid JavaScript, and
 `fjs compile` refuses it by design: the demo below shows what it prints.
 

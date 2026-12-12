@@ -1,7 +1,5 @@
 # `export let` Is Refused
 
-**Status:** refused by design
-
 **`export let` is not FunctionalScript.** `export let a = 1;` is valid JavaScript, and
 `fjs compile` refuses it by design: the demo below shows what it prints.
 

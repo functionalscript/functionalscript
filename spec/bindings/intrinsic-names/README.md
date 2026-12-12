@@ -1,7 +1,5 @@
 # Binding a Built-in's Name Is Refused
 
-**Status:** refused by design
-
 **`const String` is not FunctionalScript.** `const String = 1` is valid JavaScript, and
 `fjs compile` refuses it by design: the demo below shows what it prints.
 

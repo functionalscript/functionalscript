@@ -1,7 +1,5 @@
 # Built-in Member Functions
 
-**Status:** implemented
-
 The represented EDAG interpreters and the Rust VM implement the admitted
 member functions. The native completeness table checks every allowed
 receiver-type/name pair against the compiler's list
@@ -61,8 +59,6 @@ The native [array](../../../nanvm/lib/src/vm/array/README.md) and
 method-specific details and implementation-defined cases.
 
 ## Examples
-
-The compiler demo has no programs for this page yet: its accepted and refused examples are a follow-up.
 
 The demo on this page runs [`sample.f.js`](./sample.f.js), this page's
 example as a function of one number — array member functions chained:

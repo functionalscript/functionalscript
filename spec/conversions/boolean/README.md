@@ -1,7 +1,5 @@
 # Boolean Conversion
 
-**Status:** implemented
-
 ```js
 export default [Boolean(0), Boolean("false"), Boolean([]), Boolean()];
 ```

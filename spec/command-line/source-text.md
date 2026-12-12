@@ -1,7 +1,5 @@
 # Source Text
 
-**Status:** implemented
-
 Every file `fjs compile` reads — the input and every module or document it
 imports, directly or not — is UTF-8 text, as a JavaScript host reads a module
 or a JSON import, and every output is written in UTF-8. Any character beyond
@@ -21,10 +19,6 @@ Bytes that are not correct UTF-8 are not text, and a file holding them —
 anywhere, a string or a comment included — is refused, naming the file:
 `a.f.js - error: not UTF-8 text`. Decoding them anyway would give a raw `FF`
 in a string U+00FF where a JavaScript host reads U+FFFD, a different value.
-
-## Examples
-
-No programs yet: this page's accepted and refused examples are a follow-up.
 
 ## Reference
 

@@ -1,7 +1,5 @@
 # Numbers
 
-**Status:** implemented
-
 A number is written with JSON number syntax less its sign: an integer part, an
 optional fraction, an optional exponent. A leading `-` is not part of the
 literal but the [unary minus](../README.md) applied to it, which is
@@ -35,10 +33,6 @@ Missing digits, digits `8` or `9`, misplaced separators and an identifier
 immediately after a literal are errors. Legacy leading-zero spellings such
 as `017` and `08` remain rejected, as in strict JavaScript modules. JSON and
 DataJS retain their own numeric grammars.
-
-The language designer `sergey-shandar` approved explicit octal literals in the
-[working session](https://chatgpt.com/local/01a19f43-23cd-76b0-9836-c24644dc8019),
-under DESIGN.md §12.
 
 A single `_` may separate digits in decimal integer parts, fractions and
 exponents, and in binary, octal or hexadecimal digits: `1_000`, `1.2_5e1_0`,
@@ -152,8 +146,6 @@ cannot represent; DataJS writes it. The EDAG and FunctionalScript outputs
 keep an unfolded negation as code ([output](../../command-line/output.md)).
 
 ## Examples
-
-The compiler demo has no programs for this page yet: its accepted and refused examples are a follow-up.
 
 The demo on this page runs [`sample.f.js`](./sample.f.js), this page's
 example as a function of one number — number literals: an integer, a

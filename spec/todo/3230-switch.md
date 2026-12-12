@@ -257,7 +257,7 @@ values resume after a switch break or no match. This uses the existing FAST
 control and completion encoding without adding graph operations. Its benefits
 are familiar dispatch within ordinary loops and correct nearest-target
 transfers; its cost is a distinct switch break owner and explicit state joins.
-The [loop contract](../control-flow/loops/README.md#design-approval) records
+The [loop contract](../design/language-approvals.md#loops) records
 the approval and source evidence.
 
 - A case without braces, `case 'x': return v;` and `case 'x': throw w;`:

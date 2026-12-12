@@ -1,7 +1,5 @@
 # A `__proto__:` Key Is Refused
 
-**Status:** refused by design
-
 **`__proto__:` is not FunctionalScript.** `{ __proto__: v }` is valid JavaScript, and
 `fjs compile` refuses it by design: the demo below shows what it prints.
 

@@ -1,7 +1,5 @@
 # Switch
 
-**Status:** implemented
-
 ```js
 export default node => {
     switch (node[0]) {

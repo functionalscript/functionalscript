@@ -1,13 +1,5 @@
 # Comma
 
-**Status:** implemented
-
-`sergey-shandar` directed its implementation in
-[the LLM working session](https://claude.ai/code/session_01Hqrk4Np3kC1KXH2GHwRbwC)
-before it began, and approved the design in
-[#3075](https://github.com/functionalscript/functionalscript/pull/3075#issuecomment-6292543966),
-as [DESIGN.md §12](../../../doc/DESIGN.md#new-language-features-start-with-a-todo) requires.
-
 ```js
 const assert = (...a) => a[0] ? undefined : (() => { throw a[1]; })();
 export default (...a) => (assert(a[0] >= 0, "negative"), a[0] + 2);

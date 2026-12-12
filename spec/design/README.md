@@ -17,3 +17,5 @@ README and keep their old section numbers:
 |[function groups](./function-groups.md)|Mutual recursion, shared capture frames and function identity|
 |[function-frame](./3111-function-frame.md)|NaNVM function objects: frames and captured values, VM-internal|
 |[call-like-instructions](./9100-call-like-instructions.md)|VM-internal bytecode for calls|
+|[language-approvals](./language-approvals.md)|where language features were approved, moved from their specification pages|
+|[named-imports](./named-imports.md)|the completed named-import proposal and its authorization record|

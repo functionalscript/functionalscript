@@ -1,7 +1,5 @@
 # Exporting a Value
 
-**Status:** implemented
-
 This is a complete module:
 
 ```js
