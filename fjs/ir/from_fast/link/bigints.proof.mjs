@@ -248,6 +248,8 @@ export const proof = /** @type {const} */ ({
         }
         // a negative amount past the limit is NaNVM's RangeError, but of 0
         assertEq(run('shr', 0n, -(2n ** 60n)), 0n)
+        // and of 0 by a short amount past the limit, too
+        assertEq(run('shr', 0n, -(2n ** 21n)), 0n)
         // an array that holds a short bigint crosses with its NaNVM copy
         const w = /** @type {readonly unknown[]} */ (run('wrap', -3n))
         assertEq(w[0], -3n)
@@ -417,6 +419,10 @@ export const proof = /** @type {const} */ ({
         assertEq(outcome('shlFits', -(2n ** 60n)), `threw ${error.bigintTooLarge}`)
         // a product of 2^14 limbs and one of 2^14 + 1, a bound one limb past the limit, is checked: within it here
         assertEq(outcome('mulFits', -(2n ** 19n - 1n), -(2n ** 19n)), true)
+        // a bound exactly one limb past the limit whose result is past it too: the check of the result throws
+        assertEq(outcome('mulFits', -(2n ** 19n - 1n), -(2n ** 19n + 1n)), `threw ${error.bigintTooLarge}`)
+        // 0 shifted to the left by a short amount past the limit is 0
+        assertEq(outcome('shr', 0n, -(2n ** 21n)), 0n)
         assertEq(outcome('mulFits', -(2n ** 19n), -(2n ** 19n)), `threw ${error.bigintTooLarge}`)
         assertEq(JSON.stringify(h.live()), '[]')
     },

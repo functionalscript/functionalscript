@@ -54,9 +54,10 @@ has the figure measured on 2026-12-04).
   counting host and the NaNVM JS host's `read` already read the box;
   NaNVM's Rust `unbox` has no short-bigint pattern). Import arguments and
   `cross.code.*` results still cross via `nanvm_bigint`. A short bigint
-  pushed into a NaNVM container, or handed to a Native fallback inside the
-  bigint rows, still becomes a NaNVM bigint via Any's `nanvm_item` /
-  `nanvm_arg` (`Words.make_bigint`). A long one's limbs are read in place
+  pushed into a NaNVM container, or handed to `bigintLess` with a value of
+  another kind, still becomes a NaNVM bigint via Any's `nanvm_item`
+  (`Words.make_bigint`); the bigint rows have no Native fallback since
+  no-Rust 7c3. A long one's limbs are read in place
   by `Words.make_bigint`.
 - [x] The import budget: `bigSum` calls nothing (B2a never-cross short
   export). Residual: optional `linkBigInt` (B2d).
