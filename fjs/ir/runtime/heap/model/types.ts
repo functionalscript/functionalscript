@@ -117,4 +117,6 @@ export type Paged = {
     readonly records: OrderedMap<PagedPage>
     readonly blocks: OrderedMap<PagedBlock>
     readonly tagged: boolean
+    /** The debug heap's freed large blocks' first pages, the last freed first. */
+    readonly freedLarge: readonly number[]
 }
