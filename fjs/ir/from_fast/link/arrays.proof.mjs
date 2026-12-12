@@ -122,6 +122,7 @@ export const proof = {
     // The loader admits a program's inputs into its IR heap once (no-Rust 7e, D9): one host value is one IR value,
     // the program reads them with no import, and `release` gives each root entry back, once.
     loadAdmitting: () => {
+        /** @type {{ readonly a: readonly number[] }} */
         const o = { a: [1] }
         const { exports, host: h, first, release } = loadAdmitting((values, l) => counting(values, l.data, l.entries, emitB, l.scratch))(compiled, [o, o, { a: [1] }])
         const sameArgs = /** @type {(x: bigint, y: bigint) => bigint} */ (exports.sameArgs)
