@@ -174,11 +174,19 @@ const staticImports = [
     'fjs:l0.memory', 'fjs:l0.table', 'fjs:l0.data_base', 'fjs:l0.table_base',
 ]
 
+/**
+ * The calls of NaNVM's builders, as the printed IR spells them, that no
+ * body of L1's makes once L1 builds arrays of the IR heap (no-Rust 7d3).
+ *
+ * @type {readonly string[]}
+ */
+const nanvmBuilders = ['Containers.begin_array(', 'Containers.begin_object(', 'Containers.push(', 'Containers.push_property(', 'Containers.seal(', 'Units.make_string(']
+
 export const proof = {
     budget: () => within(compiledWith({}), budgets),
     // L1's bodies build arrays of the IR heap, as the program's do (no-Rust 7d3): none calls NaNVM's builders.
     l1Builders: () => assertEq(loweredWith({}).functions
-        .filter(([k, f]) => k.startsWith('l1.') && /Containers\.(begin_array|begin_object|push|push_property|seal)\(|Units\.make_string\(/.test(print({ imports: [], constants: [], functions: [[k, f]], exports: [] })))
+        .filter(([k, f]) => k.startsWith('l1.') && nanvmBuilders.some(c => print({ imports: [], constants: [], functions: [[k, f]], exports: [] }).includes(c)))
         .map(([k]) => k).join(), ''),
     imports: () => assertEq(WebAssembly.Module.imports(compiledWith({})).map(i => `${i.module}.${i.name}`).join(' '), staticImports.join(' ')),
     // function values in NaNVM, as before the switch
