@@ -21,30 +21,31 @@ and [FunctionalScript and I/O](https://medium.com/@sergeyshandar/functionalscrip
 
 ## What it looks like
 
-```js
-// cart.f.js
-export const total = items => items.reduce((sum, { price, count }) => sum + price * count, 0);
-
-export default total([{ price: 3, count: 2 }, { price: 5, count: 1 }]);
-```
-
-It reads like JavaScript because it is JavaScript. What would change a value
-in place, or reach outside the module, is refused:
+FunctionalScript is the JavaScript you already write: constants, arrow
+functions, objects and arrays.
 
 ```js
-// push.f.js
-const a = [1, 2];
-a.push(3);
-export default a;
+// greet.f.js
+export const greet = name => `Hello, ${name}!`;
+export default greet("World");
 ```
 
-`fjs compile push.f.js push.json` stops at `a.push` with
-`error: prohibited member function`.
+What it leaves out is what makes code unpredictable. The compiler refuses:
+
+- changing a value in place, such as `array.push(x)`;
+- reaching outside the module, such as `console.log` or `Math.random()`.
 
 ## What it's for
 
 - **Pure logic in JavaScript applications.** JavaScript imports a
   FunctionalScript module as it is, with no build step:
+
+  ```js
+  // cart.f.js
+  export const total = items => items.reduce((sum, { price, count }) => sum + price * count, 0);
+
+  export default total([{ price: 3, count: 2 }, { price: 5, count: 1 }]);
+  ```
 
   ```js
   // app.mjs
