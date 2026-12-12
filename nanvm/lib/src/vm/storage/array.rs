@@ -1,4 +1,4 @@
-use std::rc::Rc;
+use std::{borrow::Cow, rc::Rc};
 
 use crate::vm::{Any, IComplex, StaticArray};
 
@@ -33,10 +33,10 @@ impl Array {
         }
     }
 
-    pub(in crate::vm) fn with_item<R>(&self, index: u32, f: impl FnOnce(&Any) -> R) -> R {
+    pub(in crate::vm) fn lend(&self, index: u32) -> Cow<'_, Any> {
         match self {
-            Self::Owned(items) => f(&items[index as usize]),
-            Self::Static(descriptor) => f(&descriptor.0[index as usize].load()),
+            Self::Owned(items) => Cow::Borrowed(&items[index as usize]),
+            Self::Static(descriptor) => Cow::Owned(descriptor.0[index as usize].load()),
         }
     }
 }

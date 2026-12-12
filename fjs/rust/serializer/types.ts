@@ -35,7 +35,6 @@ export type Options = {
     /** Return the module linker's values as a Rust tuple. */
     readonly tuple?: boolean | undefined
     readonly links?: readonly StaticLink[] | undefined
-    readonly capturedLinks?: ((owner: number) => readonly StaticLink[]) | undefined
     readonly runtime: string | null
     readonly text: (fn: Function) => string
     /**

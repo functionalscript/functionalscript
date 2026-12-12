@@ -25,6 +25,7 @@ export const knownStrings = /** @type {const} */ ({
     'NaN': 'NAN',
     'Infinity': 'INFINITY',
     '-Infinity': 'NEG_INFINITY',
+    'in: not an object': 'IN_NOT_OBJECT',
     'TypeError: unexpected type': 'UNEXPECTED_TYPE',
     'TypeError: Reduce of empty array with no initial value': 'EMPTY_REDUCTION',
     'Array.prototype.map: not a function': 'MAP_NOT_FUNCTION',
