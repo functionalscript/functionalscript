@@ -1,12 +1,20 @@
 # FunctionalScript
 
-Programs often behave unpredictably: they work today and fail tomorrow, or
-work on one computer and not on another. A common cause is that code quietly
-depends on something outside it: the time, files, data someone else changed.
+Programs often behave unpredictably, because code quietly depends on something
+other than the data it was given. For example:
+
+- a report shows a different total today than yesterday, from the same data,
+  because it uses the current date;
+- a test passes on the developer's computer and fails on the server, because
+  the server's time zone or settings differ;
+- one part of a program sorts a list in place, and another part that uses the
+  same list suddenly sees it in a different order;
+- an error happens only sometimes, because the program uses random numbers.
+
 FunctionalScript (FJS) is a programming language built on JavaScript that
-rules this out: a program's result depends only on the data it is given, so
-the same data always gives the same answer, as long as the computation
-finishes.
+rules all of this out: the compiler refuses the current time, the computer's
+settings, changing data in place and random numbers. So the same data always
+gives the same answer, as long as the computation finishes.
 
 Technically, FunctionalScript is a safe, purely functional language and a
 strict subset of JavaScript: every FunctionalScript program is a JavaScript
