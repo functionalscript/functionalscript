@@ -48,26 +48,15 @@
  *   decimal text of 15 digits at most into a short bigint, and a longer
  *   one nine digits at a time into limbs, so literals are bigints of the
  *   IR.
- * - **A host / NaNVM bigint is admitted into the IR** on each use
- *   (`bigint_admit`, B2c): `Words.sign` and `Words.read_words` copy its
- *   words into a short box or a long block when the limb count fits
- *   NaNVM's bound. `read_words` writes one word at a time into the
- *   loader-reserved region at `Words.scratch()` (past the data segment),
- *   then Memory loads it — not into an IR heap block (NaNVM's `.wasm`
- *   refuses that). An oversize host bigint (more than `2^14` words) stays
- *   as itself; rows fall back to Native
- *   ([bigint.md](../../../../doc/sasha-gil/ir/bigint.md) choice 5).
- *   `bigint_length` of a host / NaNVM bigint keeps the direct L0
- *   `BigInt.length` call; admit still uses `BigInt.length` once for its
- *   word count.
- * - **Anything else falls back to NaNVM's row**: a text that
- *   `stringToBigInt` does not take, and a result that may pass NaNVM's
- *   limit of `2^14` words (`2^15` limbs, choice 5), so that NaNVM answers
- *   or throws its `RangeError` as it does. Each bigint of the IR crosses
- *   into NaNVM first, as Any's `nanvm_item` crosses one, by
- *   `Words.make_bigint` of its words: a short one's word written in a
- *   scratch block of the IR heap, a long one's limbs read in place.
- *   NaNVM's result comes back through `bigint_admit`.
+ * - **Every bigint that a row reads is the IR's** (no-Rust 7e5, D9): a
+ *   host admits its own at entry, writing a long one's limbs into a block
+ *   of the IR heap, and refuses one past NaNVM's limit of `2^14` words
+ *   (`2^15` limbs, choice 5) there, so a row misuses any other. A result
+ *   past that limit throws NaNVM's `RangeError` by the module's
+ *   `bigint_throw`. A bigint of the IR crosses into NaNVM only where Any's
+ *   `nanvm_item` crosses one, by `Words.make_bigint` of its words: a short
+ *   one's word written in a scratch block of the IR heap, a long one's
+ *   limbs read in place.
  *
  * @module
  *
@@ -121,14 +110,11 @@ const limbAt = (p, i) => and(add(p, add(n(8n), shl(i, n(2n)))), n(0xFFFF_FFFFn))
 /** The largest magnitude of a factor of a short product: `2^26 - 1`, so that two make no more than 52 bits. */
 const FACTOR_MOST = /** @type {const} */ (0x3FF_FFFFn)
 
-/** L0's BigInt, whose `length` counts a NaNVM bigint's words. */
-const bigintImport = /** @type {readonly [string, Interface]} */ (l0.find(([k]) => k === 'BigInt'))
-
 /** L0's Functions, whose `throw` is the IR zero-divisor channel. */
 const functionsImport = /** @type {readonly [string, Interface]} */ (l0.find(([k]) => k === 'Functions'))
 
-/** The interfaces that the rows import besides Any's own: L0's BigInt, Words and Functions, and L1's native rows. @type {readonly (readonly [string, Interface])[]} */
-export const imports = [bigintImport, words, functionsImport, ['Native', native]]
+/** The interfaces that the rows import besides Any's own: L0's Words and Functions, and L1's native rows. @type {readonly (readonly [string, Interface])[]} */
+export const imports = [words, functionsImport, ['Native', native]]
 
 /**
  * The rows that this module answers in place of NaNVM's, by their names in
@@ -204,16 +190,14 @@ const lessShort = (a, b) => parts('c', a, b, (sa, ma, sb, mb) => if_(eq(sa, sb),
 const own2 = (name, a, b) => call('self', name, [a, b])
 
 /**
- * `body` of a borrowed bigint `v` that is already of the IR, or of an
- * owned admit of a host / NaNVM one (admit borrows the source): names
- * start with `k`.
+ * `body` of a borrowed bigint `v` of the IR: every bigint that a program
+ * holds is the IR's, as the host admits its own at entry (no-Rust 7e5,
+ * D9), so one that is not is a misuse. Names start with `k`.
  *
  * @type {(k: string, v: Term, body: (v: Term, bits: Term) => Term) => Term}
  */
 const ensureIr = (k, v, body) => let_(`${k}bits`, unseal(v), bits =>
-    if_(isIrBigTerm(bits), body(v, bits),
-        let_(`${k}adm`, call('self', 'bigint_admit', [v]), a =>
-            body(a, unseal(a)))))
+    if_(isIrBigTerm(bits), body(v, bits), misuse('not a value')))
 
 /**
  * A zero-divisor throw: the same `RangeError: Division by zero` text
@@ -417,41 +401,6 @@ export const functions = (block, thrown) => [
                 limbAt(p, n(0n)),
                 shr(add(c, n(1n)), n(1n)),
             ])))))],
-    // Host / NaNVM → owned IR (borrows the source): `BigInt.length` once for the word count, then `Words.sign` /
-    // `read_words` into a short box or long block (B2c). One word at a time at `Words.scratch()` (past the data
-    // segment), then Memory copies it into the IR — never an IR-heap address for `read_words`.
-    ['bigint_admit', fn([['r', bigint]], bigint, r => {
-        /** @type {(ir: Term, q: Term) => Term} */
-        const oneWord = (ir, q) => let_('arw', call('Words', 'read_words', [r, n(0n), n(1n), q]), () =>
-            let_('awd', call('Memory', 'load64', [q]), word =>
-                if_(le(word, n(SHORT_MOST)), shortOf('adm', ir, word),
-                    let_('ac1', if_(eq(shr(word, n(32n)), n(0n)), n(1n), n(2n)), c =>
-                        let_('ar1', call('self', 'big_alloc', [c]), out =>
-                            let_('ap1', addressOf(block)(out), p =>
-                                let_('as0', setLimb(p, n(0n), and(word, n(LIMB))), () =>
-                                    let_('as1', if_(eq(c, n(1n)), make([]), setLimb(p, n(1n), shr(word, n(32n)))), () =>
-                                        call('self', 'big_finish', [out, ir, c])))))))))
-        /** @type {(ir: Term, q: Term, w: Term) => Term} */
-        const manyWords = (ir, q, w) => let_('ac', shl(w, n(1n)), c =>
-            let_('ar2', call('self', 'big_alloc', [c]), out =>
-                let_('ap2', addressOf(block)(out), p =>
-                    let_('acp', loop('aw', [['ai', u(32), n(0n)]], i => if_(lt(i, w),
-                        let_('arr', call('Words', 'read_words', [r, i, n(1n), q]), () =>
-                            let_('aww', call('Memory', 'load64', [q]), word =>
-                                let_('alo', setLimb(p, shl(i, n(1n)), and(word, n(LIMB))), () =>
-                                    let_('ahi', setLimb(p, or(shl(i, n(1n)), n(1n)), shr(word, n(32n))), () =>
-                                        next('aw', [['ai', add(i, n(1n))]]))))),
-                        make([]))), () => call('self', 'big_finish', [out, ir, c])))))
-        // Caller ensures `r` is a host / NaNVM bigint (not IR); see `ensureIr`.
-        // Past NaNVM's word bound it is refused, as NaNVM refuses a result past
-        // it (no-Rust 7c3, host-boundary-inventory.md D5): no row falls back to
-        // Native for its size.
-        return let_('aw', call('BigInt', 'length', [r]), w => if_(eq(w, n(0n)), zero,
-            if_(lt(n(LIMBS_MOST), shl(w, n(1n))), tooLarge(),
-                let_('asg', call('Words', 'sign', [r]), s => let_('air', if_(eq(s, n(-1n)), n(1n), n(0n)), ir =>
-                    let_('aq', call('Words', 'scratch', []), q =>
-                        if_(eq(w, n(1n)), oneWord(ir, q), manyWords(ir, q, w))))))))
-    })],
     // The address of a bigint of the IR's block, or 0 of a short one.
     ['big_at', fn([['b', u(64)]], u(32), b => if_(isShortBigintTerm(b), n(0n), call('Heap', 'check', [block(b)])))],
     // The limb count of a bigint of the IR, of its bits and its address: of a short one, from its magnitude; of a
@@ -1015,12 +964,12 @@ export const functions = (block, thrown) => [
         ensureIr('st', b, (b1, bits) => if_(isShortBigintTerm(bits), call('self', 'short_string', [bits]),
             if_(isIrBigintTerm(bits), call('self', 'long_string', [bits]), misuse('not a value')))))],
     // L0's `length` of a bigint, in 64-bit words: a short one's is 0 or 1, a long one's its limb count halved and
-    // rounded up; a host / NaNVM one keeps the direct L0 `BigInt.length` call (no admit-only-to-count).
+    // rounded up; one that is not the IR's is a misuse (no-Rust 7e5).
     ['bigint_length', fn([['b', bigint]], u(31), b => let_('gb', unseal(b), bits => if_(isShortBigintTerm(bits),
         if_(eq(magnitudeOf(bits), n(0n)), n(0n), n(1n)),
         if_(isIrBigintTerm(bits),
             let_('gp', call('self', 'big_at', [bits]), p => shr(add(call('self', 'big_count', [bits, p]), n(1n)), n(1n))),
-            call('BigInt', 'length', [b])))))],
+            misuse('not a value')))))],
     // The host's own reads and writes of a long bigint of the IR (no-Rust 7e5, D9): the limb count, the sign (1 where
     // it is negative) and the address of the first 32-bit limb of a finished one, which the host reads in place; and,
     // of a block that `big_alloc` made, the address that the host writes its limbs at before `big_finish`.
