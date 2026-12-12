@@ -3,8 +3,6 @@
  * the JavaScript host with the same report text as JavaScript — the effect
  * is WebAssembly instantiation. The programs need no NaNVM L0 (no-Rust 7e),
  * so this runs with the other host proofs.
- *
- * @module
  */
 
 import { assert, assertEq } from '../../../asserts/module.f.js'
@@ -29,6 +27,7 @@ const checkProgram = (name, js) => {
     assertEq(invoke().value, js())
 }
 
+/** @type {{ readonly collatz: () => void, readonly sort: () => void }} */
 export const proof = {
     collatz: () => { checkProgram('collatz', collatzJs) },
     sort: () => { checkProgram('sort', sortJs) },
