@@ -150,7 +150,7 @@ const fromL1Arith = () => assertOk(lifetime(fromText(new URL('../../wasm/runtime
 const fromL1Whole = () => assertOk(lifetime(fromText(new URL('../../wasm/runtime/l1/module.f.js', import.meta.url), l1Whole, l1Runtime(errors))))
 
 /** The plain stage of every export of L1, which a program links. @type {() => Module} */
-const plainL1 = () => fromText(new URL('../../wasm/runtime/l1/module.f.js', import.meta.url), l1Whole, l1Runtime(errors))
+const plainL1 = () => fromText(new URL('../../wasm/runtime/l1/module.f.js', import.meta.url), l1Whole, { ...l1Runtime(errors), containers: true })
 
 /** The owned stage of the programs, which no table types, with the bodies of L1 that they reach linked in. @type {(debug?: boolean) => Module} */
 const fromPrograms = (debug = false) => assertOk(lifetime(fromText(new URL('./programs.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
