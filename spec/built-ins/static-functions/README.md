@@ -28,13 +28,6 @@ the namespace, `Number?.MAX_SAFE_INTEGER`, a dynamic key, and other
 unadmitted members remain refused. Calls and later property accesses are
 operations on the resulting number, with their ordinary semantics.
 
-**Language-design approval:** **sergey-shandar** explicitly requested this
-constant lowering in [the working session](https://chatgpt.com/local/01a19f98-0942-73e9-86cb-c7b41536801e).
-The separate [MAX_VALUE approval](../../todo/2360-built-in.md#numbermax_value-proposal-and-approval)
-extends that lowering to the largest finite value, and the
-[MIN_SAFE_INTEGER and MIN_VALUE approval](../../todo/2360-built-in.md#numbermin_safe_integer-and-numbermin_value-proposal-and-approval)
-to the two lower limits.
-
 ## URI component encoding
 
 `encodeURIComponent` is a first-class global function, implemented once in
@@ -55,8 +48,7 @@ export default ['a/b', '雪'].map(encode);
 ```
 
 The global name cannot be rebound, but remains an ordinary property name.
-The [proposal and approval](../../todo/2360-built-in.md#encodeuricomponent-proposal-and-approval)
-record the admission. No native URI encoder is required.
+No native URI encoder is required.
 
 ## Static functions
 
@@ -126,8 +118,7 @@ conversion throw; argument expressions are evaluated before invocation.
 Negative zero beats positive zero in either order; either zero alone is
 preserved. The function has `length` 2 and native function text, and is native
 in Rust and core WASM. Rust corrects its native `min`'s `NaN` and zero-tie
-behavior in the variadic binding shared with `max`
-([admission](../../todo/2360-built-in.md#mathmin-proposal-and-approval)).
+behavior in the variadic binding shared with `max`.
 
 `Math.max(...values)` converts every argument with `ToNumber`, from left to
 right, then returns the greatest value. No arguments produce negative infinity.
@@ -138,8 +129,7 @@ conversion throw; argument expressions are evaluated before invocation.
 Positive zero beats negative zero in either order; negative zero alone is
 preserved. The function has `length` 2 and native function text, and is native
 in Rust and core WASM. Rust corrects its native `max`'s `NaN` and zero-tie
-behavior before folding it over the arguments
-([admission](../../todo/2360-built-in.md#mathmax-proposal-and-approval)).
+behavior before folding it over the arguments.
 
 `Math.sqrt(x)` converts its first argument with `ToNumber`, then returns its
 non-negative square root: `Math.sqrt("9")` is `3`. Both zeros are preserved,
@@ -160,32 +150,28 @@ zeros, infinities and `NaN` become zero. Missing operands become zero through
 or converted bigints and failed conversion throw, with the first conversion
 completed before the second begins. Extra arguments are evaluated but not
 converted. `imul` has `length` 2; `sqrt` and `ceil` have `length` 1. All three
-use compatible native operations in Rust and core WASM, without dependencies
-([admission](../../todo/2360-built-in.md#mathsqrt-mathceil-and-mathimul-proposal-and-approval)).
+use compatible native operations in Rust and core WASM, without dependencies.
 
 `Math.abs(x)` converts its first argument with `ToNumber`, then returns its
 absolute value: `Math.abs("-1.9")` is `1.9`, `Math.abs(-0)` is positive zero,
 and `Math.abs(-Infinity)` is positive infinity. `NaN` remains `NaN`.
 Missing arguments produce `NaN`; primitive or converted bigints and failed
 conversion throw. Extra arguments are evaluated but not converted.
-The numeric operation is native in Rust and core WASM
-([admission](../../todo/2360-built-in.md#mathabs-proposal-and-approval)).
+The numeric operation is native in Rust and core WASM.
 
 `Math.floor(x)` converts its first argument with `ToNumber`, then rounds
 toward negative infinity: `Math.floor("1.9")` is `1`, and
 `Math.floor(-0.5)` is `-1`. Both zeros and infinities remain unchanged,
 and `NaN` stays `NaN`. Missing arguments, bigint rejection, conversion
 failures and extra arguments follow the same rules as `Math.trunc` below.
-The numeric operation is native in Rust and core WASM
-([admission](../../todo/2360-built-in.md#mathfloor-proposal-and-approval)).
+The numeric operation is native in Rust and core WASM.
 
 `Math.trunc(x)` converts its first argument with `ToNumber`, then rounds
 toward zero: `Math.trunc("-1.9")` is `-1`, and `Math.trunc(-0.5)` is `-0`.
 Both zeros and infinities remain unchanged, and `NaN` stays `NaN`.
 Omitting the argument produces `NaN`; a bigint or a failed conversion throws.
 Extra arguments are evaluated but not converted. The function is native in
-every executor because Rust and core WASM both supply compatible truncation
-([admission](../../todo/2360-built-in.md#mathtrunc-proposal-and-approval)).
+every executor because Rust and core WASM both supply compatible truncation.
 
 `Math.log2(x)` returns the base-2 logarithm after JavaScript's `ToNumber`
 conversion: `Math.log2("8")` is `3`, while a BigInt argument throws.
@@ -207,8 +193,7 @@ An omitted argument produces NaN, bigint inputs and failed conversions throw,
 and extra arguments are evaluated but not converted. Its `length` is 1 and
 its text is `function fround() { [native code] }`. One FJS common-runtime body
 supplies the conversion and numeric operation for every backend; no native
-fround binding is added
-([admission](../../todo/2360-built-in.md#mathfround-proposal-and-approval)).
+fround binding is added.
 
 `Math.clz32(x)` converts its first argument with `ToNumber`, then with
 `ToUint32`, and returns the number of leading zero bits of that 32-bit
@@ -233,8 +218,7 @@ conversions throw, and extra arguments are evaluated but not converted. Its
 `length` is 1 and its text is `function round() { [native code] }`. One FJS
 common-runtime body supplies it for every backend, over the native floor:
 neither Rust's `f64::round`, which rounds a tie away from zero, nor core
-WASM's `f64.nearest`, which rounds it to even, is JavaScript's rule
-([admission](../../todo/2360-built-in.md#mathclz32-and-mathround-proposal-and-approval)).
+WASM's `f64.nearest`, which rounds it to even, is JavaScript's rule.
 
 Each is a value, as in JavaScript — passed,
 compared, read as `Object.is.length` — and one function however often it is
@@ -250,9 +234,7 @@ itself, `Object?.is` or `Object?.["is"]`, is refused at the word
 is no value, so the expression asks nothing. JavaScript, whose `Object` is
 never nullish, reads it as `Object.is`, and a missing global would throw
 before the guard was asked, so no module needs it.
-**sergey-shandar** decided the refusal in
-[the LLM working session](https://claude.ai/code/session_01Hqrk4Np3kC1KXH2GHwRbwC): "`Object?.is` doesn't make any
-sense." Destructuring is sugar
+Destructuring is sugar
 ([destructuring](../../bindings/destructuring/README.md)): `const { is } = Object;` is
 `const is = Object.is;`, and an object pattern over a namespace reads each
 of its keys as that access does, a nested pattern reading through the
@@ -329,6 +311,33 @@ const { is } = Object;
 const { isInteger } = Number;
 export default (...a) => [is(a[0], -0), isInteger(a[0]), Number.isFinite(1 / a[0]), Object.entries({ b: a[0], "0": 2 }), Math.fround(a[0]), encodeURIComponent(`n=${a[0]} /😀`), Number.MAX_VALUE];
 ```
+
+## Approval
+
+**Language-design approval:** **sergey-shandar** explicitly requested the
+`Number` constant lowering in [the working session](https://chatgpt.com/local/01a19f98-0942-73e9-86cb-c7b41536801e).
+The separate [MAX_VALUE approval](../../todo/2360-built-in.md#numbermax_value-proposal-and-approval)
+extends that lowering to the largest finite value, and the
+[MIN_SAFE_INTEGER and MIN_VALUE approval](../../todo/2360-built-in.md#numbermin_safe_integer-and-numbermin_value-proposal-and-approval)
+to the two lower limits.
+
+The [proposal and approval](../../todo/2360-built-in.md#encodeuricomponent-proposal-and-approval)
+record the admission of `encodeURIComponent`.
+
+Each `Math` function's admission is recorded in
+[`spec/todo/2360-built-in.md`](../../todo/2360-built-in.md):
+[`Math.min`](../../todo/2360-built-in.md#mathmin-proposal-and-approval),
+[`Math.max`](../../todo/2360-built-in.md#mathmax-proposal-and-approval),
+[`Math.sqrt`, `Math.ceil` and `Math.imul`](../../todo/2360-built-in.md#mathsqrt-mathceil-and-mathimul-proposal-and-approval),
+[`Math.abs`](../../todo/2360-built-in.md#mathabs-proposal-and-approval),
+[`Math.floor`](../../todo/2360-built-in.md#mathfloor-proposal-and-approval),
+[`Math.trunc`](../../todo/2360-built-in.md#mathtrunc-proposal-and-approval),
+[`Math.fround`](../../todo/2360-built-in.md#mathfround-proposal-and-approval),
+[`Math.clz32` and `Math.round`](../../todo/2360-built-in.md#mathclz32-and-mathround-proposal-and-approval).
+
+**sergey-shandar** decided the refusal of `Object?.is` in
+[the LLM working session](https://claude.ai/code/session_01Hqrk4Np3kC1KXH2GHwRbwC): "`Object?.is` doesn't make any
+sense."
 
 ## Reference
 

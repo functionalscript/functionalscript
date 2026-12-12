@@ -204,16 +204,19 @@ functions where it reads the members the language admits
 value, neither has a nullishness to guard: `Number?.(x)` and `Object?.is`
 ask nothing, and are refused by design (`reserved word`).
 
-**Adopted:** the language designer, **sergey-shandar**, stated the principle in
+## Examples
+
+The compiler demo offers the programs `overview`, `failure` in [`module.f.js`](./module.f.js), each with its real output.
+
+## Approval
+
+**Adopted:** the language designer, **sergey-shandar**, stated the principle that
+`Number` and `String` are operators, not functions, in
 [the LLM working session](https://claude.ai/code/session_01Hqrk4Np3kC1KXH2GHwRbwC),
 the fixed set of operands included: "If we introduce a command as an
 operator, like a language construction (e.g. `Number`, `+`, `*`) then we
 require a specific set of arguments at compiler level. … So `Number` and
 other complex objects, like `String` are operators, not functions."
-
-## Examples
-
-The compiler demo offers the programs `overview`, `failure` in [`module.f.js`](./module.f.js), each with its real output.
 
 ## Reference
 

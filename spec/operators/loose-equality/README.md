@@ -4,9 +4,7 @@
 
 `a == b` and `a != b` are retained in syntax and resolved source AST as
 `['==', a, b]` and `['!=', a, b]`, respectively,
-with JavaScript equality precedence and left associativity. The language designer
-approved AST admission and deferred FJS support in the
-[working session](https://chatgpt.com/local/01a19f43-23cd-76b0-9836-c24644dc8019).
+with JavaScript equality precedence and left associativity.
 AST-to-FAST conversion explicitly fails, even for unreachable occurrences.
 The [TODO](../../todo/loose-equality.md) tracks semantics and lowering.
 Neither operator is rewritten to its strict counterpart.
@@ -47,6 +45,11 @@ for the module. The demo proposes additional guidance: the reason for the module
 JavaScript does there, and the allowed spelling, the line
 `alternative.f.js` writes, as `help`. The page compiles the alternative
 too, so the suggestion is one the compiler accepts.
+
+## Approval
+
+The language designer approved AST admission and deferred FJS support in the
+[working session](https://chatgpt.com/local/01a19f43-23cd-76b0-9836-c24644dc8019).
 
 ## Reference
 

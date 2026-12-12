@@ -39,10 +39,6 @@ UTF-16 code units, as in JavaScript. Empty braces, malformed digits, missing
 braces and values above the limit are rejected. The spelling is also admitted
 in templates. JSON and DataJS retain their own string grammars.
 
-The language designer `sergey-shandar` approved this increment in the
-[working session](https://chatgpt.com/local/01a19f43-23cd-76b0-9836-c24644dc8019),
-under DESIGN.md §12.
-
 The NUL shorthand `\0` is intentionally prohibited. Use `\u0000` in
 any delimiter, or `\x00` in single quotes and templates. Both are fixed-width and remain
 unambiguous when a digit follows. Literal backslash-zero text is still ordinary
@@ -68,6 +64,13 @@ threw.
 ```js
 export default (...a) => ["tab\there", 'it\'s', "\u0041"][Number(a[0])].length;
 ```
+
+## Approval
+
+Braced Unicode escapes: the language designer `sergey-shandar` approved this
+increment in the
+[working session](https://chatgpt.com/local/01a19f43-23cd-76b0-9836-c24644dc8019),
+under DESIGN.md §12.
 
 ## Reference
 
