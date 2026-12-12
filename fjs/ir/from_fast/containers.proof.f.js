@@ -72,6 +72,7 @@ export const proof = {
             .filter(t => t.includes('F0.pushed'))
         assert(filtered.length > 0 && filtered.every(t => t.includes('let F0.kp = any.array_push(') && !t.includes('Containers.push(')))
         // a module that is no program, L1 itself, builds IR arrays only with `containers: true` (no-Rust 7d3)
+        /** @type {string} */
         const plainText = 'export const f = v => [v]'
         const plain = assertOk(over({ f: signature([['v', any]], any) }, plainText, runtime))
         assert(print(plain).includes('Containers.begin_array('))
