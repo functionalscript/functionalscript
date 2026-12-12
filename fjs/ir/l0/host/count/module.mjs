@@ -140,9 +140,7 @@ export const argsReadersOf = exports => {
     const thrown = typeof has_thrown === 'function' && typeof take_thrown === 'function' && typeof host_value === 'function'
         ? { has_thrown, take_thrown, host_value }
         : null
-    const depth = exports['heap.depth']
-    const recover_to = exports['heap.recover_to']
-    const bracket = typeof depth === 'function' && typeof recover_to === 'function' ? { depth, recover_to } : null
+    const bracket = bracketOf(exports)
     const valueNames = ['host_kind', 'host_units', 'host_units_length', 'host_raw_item', 'host_raw_key', 'host_crossed', 'forget']
     const values = valueNames.every(k => typeof exports[`any.${k}`] === 'function')
         ? Object.fromEntries(valueNames.map(k => [k, exports[`any.${k}`]]))
@@ -191,6 +189,7 @@ export const isIrFunctionBits = b => isRefBits(b) && ((BigInt.asUintN(64, b) & K
  * @typedef {{
  *   readonly exports: WebAssembly.Exports,
  *   readonly readers: ArgsReaders,
+ *   readonly bracket: ArgsReaders['bracket'],
  *   readonly call: (f: bigint, args: bigint) => bigint,
  *   readonly root: (b: bigint) => number,
  *   readonly unroot: (h: number) => bigint,
@@ -233,7 +232,7 @@ const irFunction = (fns, bits, scope, handle) => {
         // a recount at the call's `enter` keeps what the root table holds: the function, while it is borrowed
         const held = s.handle === null ? fns.root(fns.dup(bits)) : null
         try {
-            return entered(fns.readers, () => {
+            return entered(fns.bracket, () => {
                 const r = fns.call(bits, args.box)
                 try { return fns.read(r) } finally { fns.forget(r) }
             }, fns.caught)
@@ -342,6 +341,7 @@ export const irFunctionsOf = (exports, readers, own, drop, memory, read, caught)
     fns = {
         exports,
         readers,
+        bracket: bracketOf(exports),
         call: /** @type {(f: bigint, args: bigint) => bigint} */ (call),
         root: rooted,
         unroot: /** @type {(h: number) => bigint} */ (unroot),
@@ -448,16 +448,31 @@ export const irReader = (readers, memory, read, drop, fns = null) => (b0, memo =
 }
 
 /**
+ * The program's Heap `depth` and `recover_to`, which a host needs to give
+ * up what a trapped entry abandoned (no-Rust L3), or `null` where it
+ * exports either not. Found apart from the readers of IR arrays, since a
+ * program with `containers: false` brackets its Heap too.
+ *
+ * @type {(exports: WebAssembly.Exports) => NonNullable<ArgsReaders['bracket']> | null}
+ */
+export const bracketOf = exports => {
+    const depth = exports['heap.depth']
+    const recover_to = exports['heap.recover_to']
+    return typeof depth === 'function' && typeof recover_to === 'function'
+        ? /** @type {NonNullable<ArgsReaders['bracket']>} */ (/** @type {unknown} */ ({ depth, recover_to }))
+        : null
+}
+
+/**
  * Calls `f`, an entry of the program that brackets itself with the Heap's
  * `enter` and `leave` (no-Rust L3, host-boundary-inventory.md D10 c), and
  * where `f` throws past an entry that it opened, gives up what the call
  * abandoned with the Heap's `recover_to` of the depth before it, after
  * `caught` reads what was thrown, and throws what `caught` answers.
  *
- * @type {<T>(readers: ArgsReaders | null, f: () => T, caught: (e: unknown) => unknown) => T}
+ * @type {<T>(bracket: ArgsReaders['bracket'], f: () => T, caught: (e: unknown) => unknown) => T}
  */
-export const entered = (readers, f, caught) => {
-    const bracket = readers?.bracket ?? null
+export const entered = (bracket, f, caught) => {
     const d = bracket === null ? 0 : bracket.depth()
     try {
         return f()
@@ -917,6 +932,8 @@ export const counting = (values, data = 0, entries = 0, stringEmit = emitA, scra
         }
         return out
     }
+    /** The program's Heap bracket, once `bind` finds it. @type {ArgsReaders['bracket']} */
+    let bracket = null
     /** The instance's readers of an IR array, once `bind` finds them. @type {ArgsReaders | null} */
     let readers = null
     /** The first boxes, one per value. */
@@ -1121,7 +1138,7 @@ export const counting = (values, data = 0, entries = 0, stringEmit = emitA, scra
                     const a = make(args)
                     try {
                         // the code's entry brackets itself (no-Rust L3); a trap that it abandons is recovered here
-                        return entered(readers, () => {
+                        return entered(bracket, () => {
                             const r = c(self, a)
                             const value = read(r)
                             drop(r)
@@ -1236,6 +1253,7 @@ export const counting = (values, data = 0, entries = 0, stringEmit = emitA, scra
             readers = argsReadersOf(exports)
             fns = readers === null ? null : irFunctionsOf(exports, readers, value => make(value, true), drop, memory,
                 b => irReader(readers, () => memory.buffer, read, drop)(b), caught)
+            bracket = bracketOf(exports)
             return readers !== null
         },
     }
