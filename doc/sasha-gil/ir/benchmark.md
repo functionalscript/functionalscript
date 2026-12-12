@@ -669,15 +669,16 @@ benchmark program, and a user, would meet:
 
 ## Running it
 
-From the repository's root, after building NaNVM's `.wasm`:
+From the repository's root. Since no-Rust 7e the runner times the
+counting host alone; NaNVM's `.wasm` is no host any more, and the tables
+above keep its earlier times.
 
 ```sh
-cargo build -p nanvm-l0-wasm --release --target wasm32-unknown-unknown
 node doc/sasha-gil/ir/benchmark.run.mjs          # the table of times (emit A)
 node doc/sasha-gil/ir/benchmark.run.mjs table B  # times with short emit (variant B)
 node doc/sasha-gil/ir/benchmark.run.mjs calls B  # L0 calls with short emit
 node doc/sasha-gil/ir/benchmark.run.mjs l0       # the cost of one L0 call
-node --cpu-prof doc/sasha-gil/ir/benchmark.run.mjs nanvm shortOps B   # a profile of one program
+node --cpu-prof doc/sasha-gil/ir/benchmark.run.mjs one shortOps B   # a profile of one program
 ```
 
 The files are prototypes, not part of the build, and each `.mjs` starts

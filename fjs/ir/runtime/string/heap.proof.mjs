@@ -12,8 +12,7 @@
  * where the model answers the operand, and the model's failures; each block
  * holds its length and its units, and in debug its type and its count; and
  * when every string is dropped the host has no cell over and the debug
- * arena no block. [NaNVM's test](../../l0/host/nanvm/nanvm.test.mjs) runs
- * these again with NaNVM's `.wasm` as the host. A run on the engine is an
+ * arena no block. A run on the engine is an
  * effect by the owner's ruling, until such runs move into files of their
  * own ([host proofs for effects only](../../../../todo/host-proofs-for-effects-only.md#engine-runs)).
  *
