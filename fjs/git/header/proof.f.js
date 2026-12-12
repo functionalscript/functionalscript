@@ -5,7 +5,7 @@
 
 import { assert, assertEq, assertStructurallySame } from '../../asserts/module.f.js'
 import { codePointListToString } from '../../text/utf16/module.f.js'
-import { fromArrayLike } from '../../types/list/module.f.js'
+import { fromArray } from '../../types/list/module.f.js'
 import { toArray } from '../../types/list/alt/module.f.js'
 import { commitPayload, headerOnlyTagPayload, latin1, undefinedByte } from '../testlib.f.js'
 import { field, hasNulHeader, keyIs, optionalField, tryRead, tryReadAtLeast, valueAt, valuesOf, write } from './module.f.js'
@@ -225,8 +225,8 @@ export const proof = {
         lazy: () => {
             const lazy = latin1('x\ny').map(b => b)
             const out = write({
-                headers: [[latin1('k'), fromArrayLike(lazy)]],
-                message: fromArrayLike(latin1('m')),
+                headers: [[latin1('k'), fromArray(lazy)]],
+                message: fromArray(latin1('m')),
             })
             assert(!(out instanceof Array))
             assertStructurallySame(toArray(out), latin1('k x\n y\n\nm'))

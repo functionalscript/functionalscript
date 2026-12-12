@@ -176,123 +176,123 @@ url_api = "https://api.github.com/repos/bytecodealliance/wasmtime/releases/asset
 provenance = "github-attestations"
 
 [[tools."github:denoland/deno"]]
-version = "2.9.8"
+version = "2.9.9"
 backend = "github:denoland/deno"
-specifiers = ["2.9.8"]
+specifiers = ["2.9.9"]
 
 [tools."github:denoland/deno".options]
 asset_pattern = "deno-aarch64-unknown-linux-gnu.zip"
 
 [tools."github:denoland/deno"."platforms.linux-arm64"]
-checksum = "sha256:d49596c20b9788cf8f5d8ddf644103d4bde56ed239753f0bdb92ba9361d51905"
-url = "https://github.com/denoland/deno/releases/download/v2.9.8/deno-aarch64-unknown-linux-gnu.zip"
-url_api = "https://api.github.com/repos/denoland/deno/releases/assets/662558092"
+checksum = "sha256:038787cef2029b4c8260abfea17bbfd7b7af2d62e023d4d629d0006848c36df1"
+url = "https://github.com/denoland/deno/releases/download/v2.9.9/deno-aarch64-unknown-linux-gnu.zip"
+url_api = "https://api.github.com/repos/denoland/deno/releases/assets/850809562"
 provenance = "github-attestations"
 
 [tools."github:denoland/deno"."platforms.linux-arm64-musl"]
-checksum = "sha256:d49596c20b9788cf8f5d8ddf644103d4bde56ed239753f0bdb92ba9361d51905"
-url = "https://github.com/denoland/deno/releases/download/v2.9.8/deno-aarch64-unknown-linux-gnu.zip"
-url_api = "https://api.github.com/repos/denoland/deno/releases/assets/662558092"
+checksum = "sha256:038787cef2029b4c8260abfea17bbfd7b7af2d62e023d4d629d0006848c36df1"
+url = "https://github.com/denoland/deno/releases/download/v2.9.9/deno-aarch64-unknown-linux-gnu.zip"
+url_api = "https://api.github.com/repos/denoland/deno/releases/assets/850809562"
 provenance = "github-attestations"
 
 [[tools."github:denoland/deno"]]
-version = "2.9.8"
+version = "2.9.9"
 backend = "github:denoland/deno"
-specifiers = ["2.9.8"]
+specifiers = ["2.9.9"]
 
 [tools."github:denoland/deno".options]
 asset_pattern = "deno-x86_64-unknown-linux-gnu.zip"
 
 [tools."github:denoland/deno"."platforms.linux-x64"]
-checksum = "sha256:e890975bc2549807bbcc0b584ffafda72cc7c93349dd99c80483dd784f6c4609"
-url = "https://github.com/denoland/deno/releases/download/v2.9.8/deno-x86_64-unknown-linux-gnu.zip"
-url_api = "https://api.github.com/repos/denoland/deno/releases/assets/662551650"
+checksum = "sha256:96d071a7efe3104f3aab665ea4cfd7be8268a9b0e1ecdb4648b0108da91dd909"
+url = "https://github.com/denoland/deno/releases/download/v2.9.9/deno-x86_64-unknown-linux-gnu.zip"
+url_api = "https://api.github.com/repos/denoland/deno/releases/assets/850807121"
 provenance = "github-attestations"
 
 [tools."github:denoland/deno"."platforms.linux-x64-baseline"]
-checksum = "sha256:e890975bc2549807bbcc0b584ffafda72cc7c93349dd99c80483dd784f6c4609"
-url = "https://github.com/denoland/deno/releases/download/v2.9.8/deno-x86_64-unknown-linux-gnu.zip"
-url_api = "https://api.github.com/repos/denoland/deno/releases/assets/662551650"
+checksum = "sha256:96d071a7efe3104f3aab665ea4cfd7be8268a9b0e1ecdb4648b0108da91dd909"
+url = "https://github.com/denoland/deno/releases/download/v2.9.9/deno-x86_64-unknown-linux-gnu.zip"
+url_api = "https://api.github.com/repos/denoland/deno/releases/assets/850807121"
 provenance = "github-attestations"
 
 [tools."github:denoland/deno"."platforms.linux-x64-musl"]
-checksum = "sha256:e890975bc2549807bbcc0b584ffafda72cc7c93349dd99c80483dd784f6c4609"
-url = "https://github.com/denoland/deno/releases/download/v2.9.8/deno-x86_64-unknown-linux-gnu.zip"
-url_api = "https://api.github.com/repos/denoland/deno/releases/assets/662551650"
+checksum = "sha256:96d071a7efe3104f3aab665ea4cfd7be8268a9b0e1ecdb4648b0108da91dd909"
+url = "https://github.com/denoland/deno/releases/download/v2.9.9/deno-x86_64-unknown-linux-gnu.zip"
+url_api = "https://api.github.com/repos/denoland/deno/releases/assets/850807121"
 provenance = "github-attestations"
 
 [tools."github:denoland/deno"."platforms.linux-x64-musl-baseline"]
-checksum = "sha256:e890975bc2549807bbcc0b584ffafda72cc7c93349dd99c80483dd784f6c4609"
-url = "https://github.com/denoland/deno/releases/download/v2.9.8/deno-x86_64-unknown-linux-gnu.zip"
-url_api = "https://api.github.com/repos/denoland/deno/releases/assets/662551650"
+checksum = "sha256:96d071a7efe3104f3aab665ea4cfd7be8268a9b0e1ecdb4648b0108da91dd909"
+url = "https://github.com/denoland/deno/releases/download/v2.9.9/deno-x86_64-unknown-linux-gnu.zip"
+url_api = "https://api.github.com/repos/denoland/deno/releases/assets/850807121"
 provenance = "github-attestations"
 
 [[tools."github:denoland/deno"]]
-version = "2.9.8"
+version = "2.9.9"
 backend = "github:denoland/deno"
-specifiers = ["2.9.8"]
+specifiers = ["2.9.9"]
 
 [tools."github:denoland/deno".options]
 asset_pattern = "deno-aarch64-apple-darwin.zip"
 
 [tools."github:denoland/deno"."platforms.macos-arm64"]
-checksum = "sha256:9f0bf660393da2eaff044cdc7444cb08c73f235849b61d224d825a194ce7c98e"
-url = "https://github.com/denoland/deno/releases/download/v2.9.8/deno-aarch64-apple-darwin.zip"
-url_api = "https://api.github.com/repos/denoland/deno/releases/assets/662875176"
+checksum = "sha256:09a92f9c78ae8f6215631156dd5585f038aa81f9e20d185d6f8a7dcfe925e17f"
+url = "https://github.com/denoland/deno/releases/download/v2.9.9/deno-aarch64-apple-darwin.zip"
+url_api = "https://api.github.com/repos/denoland/deno/releases/assets/853445907"
 provenance = "github-attestations"
 
 [[tools."github:denoland/deno"]]
-version = "2.9.8"
+version = "2.9.9"
 backend = "github:denoland/deno"
-specifiers = ["2.9.8"]
+specifiers = ["2.9.9"]
 
 [tools."github:denoland/deno".options]
 asset_pattern = "deno-x86_64-apple-darwin.zip"
 
 [tools."github:denoland/deno"."platforms.macos-x64"]
-checksum = "sha256:4b2f5edd2639b7470f034238b321d7002d8dfb4726d8558f52c17afac370eb2c"
-url = "https://github.com/denoland/deno/releases/download/v2.9.8/deno-x86_64-apple-darwin.zip"
-url_api = "https://api.github.com/repos/denoland/deno/releases/assets/662788950"
+checksum = "sha256:a9b39ef1fb1839eb3a5c37573f3967ce43be4ea0cc0592cacec7a924b2f9e6cb"
+url = "https://github.com/denoland/deno/releases/download/v2.9.9/deno-x86_64-apple-darwin.zip"
+url_api = "https://api.github.com/repos/denoland/deno/releases/assets/853247632"
 provenance = "github-attestations"
 
 [tools."github:denoland/deno"."platforms.macos-x64-baseline"]
-checksum = "sha256:4b2f5edd2639b7470f034238b321d7002d8dfb4726d8558f52c17afac370eb2c"
-url = "https://github.com/denoland/deno/releases/download/v2.9.8/deno-x86_64-apple-darwin.zip"
-url_api = "https://api.github.com/repos/denoland/deno/releases/assets/662788950"
+checksum = "sha256:a9b39ef1fb1839eb3a5c37573f3967ce43be4ea0cc0592cacec7a924b2f9e6cb"
+url = "https://github.com/denoland/deno/releases/download/v2.9.9/deno-x86_64-apple-darwin.zip"
+url_api = "https://api.github.com/repos/denoland/deno/releases/assets/853247632"
 provenance = "github-attestations"
 
 [[tools."github:denoland/deno"]]
-version = "2.9.8"
+version = "2.9.9"
 backend = "github:denoland/deno"
-specifiers = ["2.9.8"]
+specifiers = ["2.9.9"]
 
 [tools."github:denoland/deno".options]
 asset_pattern = "deno-aarch64-pc-windows-msvc.zip"
 
 [tools."github:denoland/deno"."platforms.windows-arm64"]
-checksum = "sha256:b413b92b735b50c198e8fe3b85af1aa50e29d5f72e229aab701d132286e14cef"
-url = "https://github.com/denoland/deno/releases/download/v2.9.8/deno-aarch64-pc-windows-msvc.zip"
-url_api = "https://api.github.com/repos/denoland/deno/releases/assets/662580249"
+checksum = "sha256:ff26a561821d20dde72a982a69d5db2dfc70cec75abdfdf620666f4f076d9d41"
+url = "https://github.com/denoland/deno/releases/download/v2.9.9/deno-aarch64-pc-windows-msvc.zip"
+url_api = "https://api.github.com/repos/denoland/deno/releases/assets/854846123"
 provenance = "github-attestations"
 
 [[tools."github:denoland/deno"]]
-version = "2.9.8"
+version = "2.9.9"
 backend = "github:denoland/deno"
-specifiers = ["2.9.8"]
+specifiers = ["2.9.9"]
 
 [tools."github:denoland/deno".options]
 asset_pattern = "deno-x86_64-pc-windows-msvc.zip"
 
 [tools."github:denoland/deno"."platforms.windows-x64"]
-checksum = "sha256:cba84b26e0df5ae7f74fc66b86a95b866872a86292ebd84fa1e959927edd93bf"
-url = "https://github.com/denoland/deno/releases/download/v2.9.8/deno-x86_64-pc-windows-msvc.zip"
-url_api = "https://api.github.com/repos/denoland/deno/releases/assets/662526167"
+checksum = "sha256:efdeb5d780faba02b4af2dddaaae6b360c188f97f0e43774df56e0240b7aeade"
+url = "https://github.com/denoland/deno/releases/download/v2.9.9/deno-x86_64-pc-windows-msvc.zip"
+url_api = "https://api.github.com/repos/denoland/deno/releases/assets/850836204"
 provenance = "github-attestations"
 
 [tools."github:denoland/deno"."platforms.windows-x64-baseline"]
-checksum = "sha256:cba84b26e0df5ae7f74fc66b86a95b866872a86292ebd84fa1e959927edd93bf"
-url = "https://github.com/denoland/deno/releases/download/v2.9.8/deno-x86_64-pc-windows-msvc.zip"
-url_api = "https://api.github.com/repos/denoland/deno/releases/assets/662526167"
+checksum = "sha256:efdeb5d780faba02b4af2dddaaae6b360c188f97f0e43774df56e0240b7aeade"
+url = "https://github.com/denoland/deno/releases/download/v2.9.9/deno-x86_64-pc-windows-msvc.zip"
+url_api = "https://api.github.com/repos/denoland/deno/releases/assets/850836204"
 provenance = "github-attestations"
 
 [[tools."github:wasmerio/wasmer"]]
