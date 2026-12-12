@@ -208,8 +208,8 @@ const each = (items, visit) => {
 }
 
 /**
- * A block rebuilt from its leaves up, an ordinary function's body with it.
- * Each value is handed to `value` once its operands, regions, captures and
+ * A block rebuilt from its leaves up, an ordinary function's body with it
+ * unless the hooks keep the walk to the block's `own` regions. Each value is handed to `value` once its operands, regions, captures and
  * body are rebuilt, and each statement and block to its own hook the same
  * way; a node nothing changed is handed on, and answered, as the node it
  * was. A hook's refusal ends the walk and is the answer. The walk is a
@@ -229,7 +229,7 @@ export const rebuild = hooks => {
         if (source[0] === 'function') {
             const fn = source[1]
             return then(each(fn.captures, capture => then(valueTask(capture.value), value => rebuilt(Object.is(value, capture.value) ? capture : { ...capture, value }))), captures =>
-                then(blockTask(fn.body), body => hooks.value(captures === fn.captures && body === fn.body ? source : ['function', { ...fn, captures, body }])))
+                then(hooks.own === true ? rebuilt(fn.body) : blockTask(fn.body), body => hooks.value(captures === fn.captures && body === fn.body ? source : ['function', { ...fn, captures, body }])))
         }
         const values = operatorOperands(source)
         return then(each(values, valueTask), operands => hooks.value(operands === values ? source : mapOperator((_, index) => operands[Number(index)])(source)))
@@ -282,3 +282,20 @@ export const mapValues = f => block => unwrap(run(rebuild({ value: value => rebu
  * @type {(f: (block: Block) => Block) => (block: Block) => Block}
  */
 export const mapBlocks = f => block => unwrap(run(rebuild({ value: rebuilt, statement: rebuilt, block: block => rebuilt(f(block)) })(block)))
+
+/**
+ * {@link mapValues} over a block's own regions: a function's captures are
+ * values of the block and its body, which runs in another invocation, is the
+ * body it was.
+ *
+ * @type {(f: (value: Value) => Value) => (block: Block) => Block}
+ */
+export const mapOwnValues = f => block => unwrap(run(rebuild({ value: value => rebuilt(f(value)), statement: rebuilt, block: rebuilt, own: true })(block)))
+
+/**
+ * {@link mapBlocks} over a block's own regions, no function's body among
+ * them.
+ *
+ * @type {(f: (block: Block) => Block) => (block: Block) => Block}
+ */
+export const mapOwnBlocks = f => block => unwrap(run(rebuild({ value: rebuilt, statement: rebuilt, block: block => rebuilt(f(block)), own: true })(block)))

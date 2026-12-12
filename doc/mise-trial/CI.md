@@ -1,20 +1,21 @@
 # mise CI
 
-Twelve of the thirteen jobs use mise across the six native OS/architecture
-combinations and the canonical jobs, the self-compile job among them. The `package` consumer job uses pinned `setup-node` and
-npm-installed TypeScript, without a checkout or mise.
+The Ubuntu ARM64 lookup job uses the same locked mise environment as the
+twelve source and coverage jobs. It runs `mise exec -- npm start ci lookup`
+to look up successes for all thirteen test jobs on the same root tree.
+The `package` consumer uses pinned `setup-node` and npm-installed TypeScript.
+Only after validation succeeds can the job check out the source to publish
+its cache record.
 The default `fjs ci` generator now requires the caller's committed mise manifest
 and lock. `Setup.environment` and generated shell outputs have been removed.
 
 The mise environment is installed before smart-cache initialization, which runs
 with mise-provided Node. Cache hits skip checks and their remaining prerequisites.
-The separate `cov` job uses the same locked environment and always runs coverage
-without smart-cache initialization.
-There is no separate bootstrap Node installation. `node` always packs and
-uploads the `package-tarball` artifact; `package` waits for `node`, downloads
-it into a clean temporary consumer and runs the existing package checks.
-Packing, its dependency/compiler prerequisites and consumer validation run
-without whole-check caching.
+On a job miss, `cov` uses its own batch of per-module coverage results.
+There is no separate bootstrap Node installation. If either `node` or `package`
+misses, `node` packs and uploads the `package-tarball` artifact. On a `package`
+miss, the consumer waits for `node` to succeed and validates the fresh tarball
+in a clean temporary directory.
 Publishing also uses its own `setup-node`. Native compiler/SDK prerequisites,
 i686 Linux multilib and optional runtime limitations are documented in
 [the setup guide](./README.md).

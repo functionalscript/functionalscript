@@ -131,7 +131,7 @@ export const proof = {
         const run = (name, ...args) => {
             const f = /** @type {(...xs: readonly bigint[]) => bigint} */ (exports[name])
             const owned = admitHostObjects(exports, h.own, args)
-            const r = f(...owned)
+            const r = f(...owned.map(a => a.box))
             owned.forEach(b => dropAdmitted(exports, h.imports.drop, b))
             const got = h.read(r)
             h.imports.drop(r)

@@ -24,7 +24,6 @@ import { isIntrinsic, isStatic } from '../module.f.js'
 import { operandsOf, visit, withBodies } from '../sharing/module.f.js'
 import { error, mapOk, ok, okThen } from '../../types/result/module.f.js'
 import { plainPrinter, taggedPrinter } from '../../rust/serializer/module.f.js'
-import { empty, mapGet, mapSet } from '../../types/map/module.f.js'
 import { generate } from '../../types/array/generate/module.f.js'
 
 /**
@@ -147,28 +146,8 @@ const converted = (mark, root, shared, text, runtime, known, links) => {
         { binding: self, text: 'self_.clone().to_any()', uses: [['vm', 'ToAny']] },
     ]
     const block = prepare(fromAnalysis(a, supplied.map(e => [e.index, e.binding]), { parameters, captures, args, rest, self }))
-    // A group shares one frame. Propagate each referenced linked closure to
-    // every enclosing owner that must carry it to the reader.
-    /** @type {import('../../types/map/types.ts').PersistentMap<number, readonly StaticLink[]>} */
-    let held = empty
-    if (links !== undefined) {
-        for (let index = 0; index < a.nodes.length; index += 1) {
-            const node = a.nodes[Number(index)]
-            if (!isStatic(node)) { continue }
-            const link = links.find(link => link.id === node[0])
-            if (link === undefined || link.direct) { continue }
-            let owner = a.scope[Number(index)]
-            while (owner !== -1) {
-                const items = /** @type {readonly StaticLink[]} */ (mapGet(held, owner) ?? [])
-                if (items.includes(link)) { break }
-                held = mapSet(held, owner, [...items, link])
-                owner = a.scope[Number(owner)]
-            }
-        }
-    }
-    const capturesByOwner = held
     /** @type {Options} */
-    const options = { links, capturedLinks: owner => mapGet(capturesByOwner, owner) ?? [], known, runtime: runtime !== null && needsRuntime(root, links !== undefined) ? runtime : null, text: text === undefined ? functionStringify : fn => {
+    const options = { links, known, runtime: runtime !== null && needsRuntime(root, links !== undefined) ? runtime : null, text: text === undefined ? functionStringify : fn => {
         const owner = a.exps[Number(fn.target.index)]
         const member = fn.target.member
         const source = member === undefined ? owner : a.exps.find(n => n[0] === 'fn' && n[1] === owner && n[2] === member)

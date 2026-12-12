@@ -23,5 +23,5 @@ pub fn module() -> Result<Any, Any> {
     let _b0: Any = builtin_math_clz32.clone();
     static FUNCTION_5: StaticFunction = StaticFunction { code: { fn fjs_5(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Err(String::from_static(&LITERAL_2).to_any()) } fjs_5 }, length: 0, text: Some(&LITERAL_1) };
     let _b5: Any = Function::from_static(&FUNCTION_5).to_any();
-    Ok([(String::from_static(&LITERAL_3), (Any::call_refs(_b0.clone(), &[&{ static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_2(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Err(String::from_static(&LITERAL_6).to_any()) } fjs_2 }, length: 0, text: Some(&LITERAL_5) }; StaticObject(&[(&LITERAL_4, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }, &(Any::call_refs(_b5.clone(), &[]))?]))?)].to_object().to_any())
+    Ok([(String::from_static(&LITERAL_3), (Any::call_refs(&_b0.clone(), &[&{ static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_2(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Err(String::from_static(&LITERAL_6).to_any()) } fjs_2 }, length: 0, text: Some(&LITERAL_5) }; StaticObject(&[(&LITERAL_4, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }, &(Any::call_refs(&_b5, &[]))?]))?)].to_object().to_any())
 }

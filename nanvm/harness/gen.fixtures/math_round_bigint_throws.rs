@@ -3,8 +3,8 @@
 use nanvm_lib::sign::Sign;
 use nanvm_lib::vm::unstable::{f64_any, strict_eq};
 use nanvm_lib::vm::{
-    Any, BigInt, Function, Object, StaticBigInt, StaticFunction, StaticObject, StaticString,
-    String, ToAny, ToObject, Values, ascii,
+    Any, BigInt, Function, Object, StaticBigInt, StaticObject, StaticString, String, ToAny,
+    ToObject, Values, ascii,
 };
 
 const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
@@ -16,24 +16,21 @@ const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 #[allow(unused_variables)]
 pub fn module() -> Result<Any, Any> {
-    static LITERAL_0: StaticString = ascii("($0)=>$0-0");
-    static LITERAL_1: StaticString = ascii("function floor() { [native code] }");
-    static LITERAL_2: StaticString = ascii("function round() { [native code] }");
+    static LITERAL_0: StaticString = ascii("function floor() { [native code] }");
+    static LITERAL_1: StaticString = ascii("function round() { [native code] }");
     let linked_values: Result<_, Any> = {
-        static FUNCTION_3: StaticFunction = StaticFunction { code: { fn fjs_3(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Any::argument(_args, 0) - f64_any(0x0) } fjs_3 }, length: 1, text: Some(&LITERAL_0) };
-        let _b3: Any = Function::from_static(&FUNCTION_3).to_any();
-        let _b4: Any = Function::function_with_text({ fn math_floor(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Any::argument(_args, 0).to_number().map(|v| v.floor().to_any()) } math_floor }, 1, [], Some(String::from_static(&LITERAL_1))).to_any();
+        let _b4: Any = Function::function_with_text({ fn math_floor(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Any::argument(_args, 0).to_number().map(|v| v.floor().to_any()) } math_floor }, 1, [], Some(String::from_static(&LITERAL_0))).to_any();
         Ok(({ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() }, Function::function_with_text({ fn fjs_18(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
             let _frame = Function::frame(_self);
-            let _b7: Any = (Any::call_refs(_frame.item(0), &[&Any::argument(_args, 0)]))?;
-            let _b9: Any = (Any::call_refs(_frame.item(1), &[&_b7]))?;
+            let _b7: Any = (Any::argument(_args, 0) - f64_any(0x0))?;
+            let _b9: Any = (Any::call_refs(&_frame.lend(0), &[&_b7]))?;
             let _b13: Any = if Any::to_boolean(&(Any::ge((_b7.clone() - _b9.clone())?, f64_any(0x3fe0000000000000)))?) { (_b9.clone() + f64_any(0x3ff0000000000000))? } else { _b9.clone() };
             if Any::to_boolean(&(Any::logical_and((strict_eq(_b13.clone(), f64_any(0x0)))?, || Any::lt(_b7.clone(), f64_any(0x0))))?) { Ok(f64_any(0x8000000000000000)) } else { Ok(_b13.clone()) }
-        } fjs_18 }, 1, [_b3.clone(), _b4.clone()], Some(String::from_static(&LITERAL_2))).to_any(),))
+        } fjs_18 }, 1, [_b4.clone()], Some(String::from_static(&LITERAL_1))).to_any(),))
     };
     let (runtime, builtin_math_round) = linked_values?;
-    static LITERAL_3: StaticString = ascii("default");
-    static LITERAL_4: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000001]);
+    static LITERAL_2: StaticString = ascii("default");
+    static LITERAL_3: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000001]);
     let _b0: Any = builtin_math_round.clone();
-    Ok([(String::from_static(&LITERAL_3), (Any::call_refs(_b0.clone(), &[&BigInt::from_static(&LITERAL_4).to_any()]))?)].to_object().to_any())
+    Ok([(String::from_static(&LITERAL_2), (Any::call_refs(&_b0, &[&BigInt::from_static(&LITERAL_3).to_any()]))?)].to_object().to_any())
 }
