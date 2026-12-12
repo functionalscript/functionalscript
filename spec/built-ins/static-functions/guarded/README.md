@@ -1,5 +1,7 @@
 # A Guarded Namespace Is Refused
 
+**Status:** refused by design
+
 **`Object?.is` is not FunctionalScript.** `Object?.is` is valid JavaScript, and
 `fjs compile` refuses it by design: the demo below shows what it prints.
 

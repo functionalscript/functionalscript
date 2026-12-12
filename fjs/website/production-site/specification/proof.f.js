@@ -1,5 +1,6 @@
 /**
  * @import { Element } from '../../../media/html/types.ts'
+ * @import { Block, Blocks } from '../../../media/markdown/types.ts'
  * @import { Walked } from '../../page/types.ts'
  * @import { SpecPage } from './types.ts'
  */
@@ -10,7 +11,7 @@ import { concat } from '../../../types/string/module.f.js'
 import { ok } from '../../../types/result/module.f.js'
 import { devOrigin } from '../../origin/module.f.js'
 import { repository } from '../../page/module.f.js'
-import { chaptersLabel, cliRoute, excluded, listLinks, outputFormats, panel, panelSections, referenceLabel, renderSource, routeOf, sectionsOf, siteHref, sourceFile, specDir, specPages, specRoute, specSources } from './module.f.js'
+import { chaptersLabel, cliRoute, excluded, internalHeadings, listLinks, outputFormats, panel, panelSections, publicBlocks, referenceLabel, renderSource, routeOf, sectionsOf, siteHref, sourceFile, specDir, specPages, specRoute, specSources } from './module.f.js'
 
 /** A commit, as a build names it. @type {string} */
 const commit = '0123456789abcdef0123456789abcdef01234567'
@@ -108,6 +109,50 @@ export const proof = {
         },
         refused: () => assertEq(href('spec')('../../x')[0], 'error'),
     },
+    publicBlocks: {
+        names: () => assertStructurallySame(internalHeadings, ['Approval', 'Design approval', 'Implementation evidence']),
+        // A bold word that is not "Status:", and a list that opens with one, stay.
+        status: () => {
+            /** @type {Blocks} */
+            const kept = [
+                ['paragraph', [['strong', [['text', 'Note:']]], ['text', ' kept']]],
+                ['paragraph', [['text', 'Status: plain']]],
+                ['paragraph', []],
+                ['code', 'js', '**Status:**'],
+            ]
+            assertStructurallySame(publicBlocks([['paragraph', [['strong', [['text', 'Status:']]], ['text', ' wip']]], ...kept]), kept)
+            // Only a span's text counts: a link in the bold word, or code in a heading.
+            assertStructurallySame(publicBlocks([
+                ['paragraph', [['strong', [['text', 'Status:'], ['link', [['text', 'x']], 'u']]]]],
+                ['heading', 2, [['code', 'Approval'], ['em', [['text', '!']]]]],
+                ['paragraph', [['text', 'gone']]],
+            ]), [])
+        },
+        // A section ends at the next heading of its level or above.
+        sections: () => {
+            /** @type {(level: number) => (text: string) => Block} */
+            const h = level => text => ['heading', level, [['text', text]]]
+            /** @type {Blocks} */
+            const input = [
+                h(1)('T'),
+                h(2)('Approval'),
+                ['paragraph', [['text', 'gone']]],
+                h(3)('Deeper'),
+                ['paragraph', [['text', 'gone']]],
+                h(2)('Next'),
+                ['paragraph', [['text', 'kept']]],
+                h(3)('Design approval'),
+                ['paragraph', [['text', 'gone']]],
+                h(3)('Sibling'),
+            ]
+            assertStructurallySame(publicBlocks(input), [
+                h(1)('T'),
+                h(2)('Next'),
+                ['paragraph', [['text', 'kept']]],
+                h(3)('Sibling'),
+            ])
+        },
+    },
     renderSource: {
         // The title wherever the renderer put it, and the lists' links in order.
         page: () => {
@@ -123,6 +168,43 @@ export const proof = {
             assertStructurallySame(doc.links, ['/specification/a/index.html'])
             // No `#` title: its name.
             assertEq(doc.title, 'named.md')
+        },
+        // A page leaves out its status line and its internal sections, and
+        // the links in them; its other sections and its own links stay.
+        internal: () => {
+            const doc = page('spec/a')([
+                '# A',
+                '',
+                '**Status:** implemented',
+                '',
+                'Text with a **bold** word.',
+                '',
+                '## Rules',
+                '',
+                '- [X](./x/README.md)',
+                '',
+                '## Design approval',
+                '',
+                '- [B](../b/README.md)',
+                '',
+                '### The record',
+                '',
+                'Approved.',
+                '',
+                '## Implementation evidence',
+                '',
+                'Proofs.',
+                '',
+                '## Reference',
+                '',
+                '- ECMA-262: none.',
+                '',
+            ].join('\n'))
+            assertStructurallySame(doc.links, ['/specification/a/x/index.html'])
+            const text = html(doc.article)
+            assert(!text.includes('implemented'), 'status')
+            assert(!text.includes('approval') && !text.includes('Approved') && !text.includes('Proofs'), 'sections')
+            assert(text.includes('Rules') && text.includes('Reference') && text.includes('bold'), 'kept')
         },
         unparsed: () => assertStructurallySame(renderSource(href)('spec/a')('```\n'), ['error', 'spec/a/README.md: line 1: a code fence that is never closed']),
         unrendered: () => assertEq(renderSource(href)('spec/a')('[out](../../../x)\n')[0], 'error'),

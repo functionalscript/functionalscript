@@ -1,5 +1,7 @@
 # Arrays
 
+**Status:** implemented
+
 ```js
 export default [
     "hello",
@@ -55,6 +57,8 @@ nothing. An object literal takes a spread too, with a different reading
 ([objects](../objects/README.md)).
 
 ## Examples
+
+The compiler demo has no programs for this page yet: its accepted and refused examples are a follow-up.
 
 The demo on this page runs [`sample.f.js`](./sample.f.js), this page's
 example as a function of one number — an array literal, a spread into

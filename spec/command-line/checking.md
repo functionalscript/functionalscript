@@ -1,5 +1,7 @@
 # Checking Every `.f.js`
 
+**Status:** implemented
+
 ```sh
 fjs compile
 ```
@@ -24,6 +26,10 @@ on `stderr` with exit `1`, or `.f.js: 3 checked` on `stdout` with exit `0`.
 A tree holding no `.f.js` passes as `.f.js: 0 checked` — the count is there
 so that a walk from the wrong directory is visible. A tree that cannot be
 listed fails in the host's words.
+
+## Examples
+
+No programs yet: this page's accepted and refused examples are a follow-up.
 
 ## Reference
 

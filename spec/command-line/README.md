@@ -1,5 +1,7 @@
 # Command Line
 
+**Status:** implemented
+
 ```sh
 fjs compile <input> <output>
 fjs compile
@@ -97,6 +99,10 @@ counted from 0 — `/project/e.json - error: unexpected symbol at 19` — or
 - [File Types](./file-types.md)
 - [JSON Input](./json-input.md)
 - [Output](./output.md)
+
+## Examples
+
+No programs yet: this page's accepted and refused examples are a follow-up.
 
 ## Reference
 

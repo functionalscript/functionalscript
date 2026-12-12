@@ -5,12 +5,12 @@ on top of [#2245](https://github.com/functionalscript/functionalscript/pull/2245
 
 This completed proposal was originally `spec/todo/named-imports.md`. It is
 retained here with its authorization record; the supported language contract
-lives in [Importing Other Modules](../modules/imports.md).
+lives in [Importing Other Modules](modules/imports.md).
 
 ## Language-design authorization
 
 **Approving designer:** Sergey Shandar (`sergey-shandar`), the language designer
-named in [DESIGN.md](../../doc/DESIGN.md#new-language-features-start-with-a-todo).
+named in [DESIGN.md](../doc/DESIGN.md#new-language-features-start-with-a-todo).
 
 Before implementation, Sergey requested:
 
@@ -34,7 +34,7 @@ Before this implementation, `export const`, named-only modules and the complete
 module export object already worked, but the parser accepted only default
 imports. FunctionalScript source could not consume a dependency's named exports using its
 ordinary JavaScript imports. This blocked the
-[named-module MVP example](../../todo/fjs-nanvm-integration.md#named-module-acceptance).
+[named-module MVP example](../todo/fjs-nanvm-integration.md#named-module-acceptance).
 
 ## Design
 
@@ -64,7 +64,7 @@ For `import {missing} from "./dep"; export default 1;` with
 rule to default imports; valid unused bindings and empty lists still require
 dependency evaluation. The current value and EDAG paths disagree on this
 case. Its reproduction, required proofs and deferred implementation live in
-[import-error-before-evaluation](../../fjs/compiler/todo/import-error-before-evaluation.md);
+[import-error-before-evaluation](../fjs/compiler/todo/import-error-before-evaluation.md);
 this proposal states the intended order, not a claim that it already works.
 
 Benefit: existing named-export modules compose using familiar JavaScript
@@ -90,10 +90,10 @@ linking. No new EDAG operation or function-parameter representation is needed.
 
 ## Related
 
-- [Exports](../modules/exports/README.md) — existing export-object contract.
-- [Module compilation](../../fjs/compiler/todo/compile-modules-to-edag.md) — module
+- [Exports](modules/exports/README.md) — existing export-object contract.
+- [Module compilation](../fjs/compiler/todo/compile-modules-to-edag.md) — module
   parameters are dependency export objects.
-- [Module resolution](../../fjs/compiler/todo/module-resolution-compatibility.md)
+- [Module resolution](../fjs/compiler/todo/module-resolution-compatibility.md)
   — reuse the declared host identity and loading contract.
-- [Namespace imports](../todo/2220-namespace-import.md) and
-  [export lists](../todo/export-lists.md) — separate syntax work.
+- [Namespace imports](./todo/2220-namespace-import.md) and
+  [export lists](./todo/export-lists.md) — separate syntax work.

@@ -1,5 +1,7 @@
 # Binding a Literal Word Is Refused
 
+**Status:** refused by design
+
 **`const undefined` is not FunctionalScript.** `const undefined = 1` is valid JavaScript, and
 `fjs compile` refuses it by design: the demo below shows what it prints.
 

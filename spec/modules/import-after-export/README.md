@@ -1,5 +1,7 @@
 # An Import After an Export Is Refused
 
+**Status:** refused by design
+
 **`export const a = 1; import b from` is not FunctionalScript.** An import
 after an export is valid JavaScript, and `fjs compile` refuses it by design:
 the demo below shows what it prints.

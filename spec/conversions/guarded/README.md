@@ -1,5 +1,7 @@
 # A Guarded Conversion Is Refused
 
+**Status:** refused by design
+
 **`Number?.(x)` is not FunctionalScript.** `Number?.(x)` is valid JavaScript, and
 `fjs compile` refuses it by design: the demo below shows what it prints.
 

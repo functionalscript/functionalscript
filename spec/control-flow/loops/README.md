@@ -1,5 +1,7 @@
 # Loops
 
+**Status:** implemented — nested `while`, `do…while`, classic `for` and declaration `for…of` bodies with conditionals and explicit exits
+
 ```js
 export default n => {
     let value = 1;
@@ -43,7 +45,8 @@ The trailing semicolon is optional, including before a following statement on
 the same line, as JavaScript permits. Syntax AST retains the `do` statement,
 its condition, written semicolon and unreachable body statements. Resolved
 source uses the shared loop record with `postTest: true`; it does not move the
-condition or analyze the body's control flow.
+condition or analyze the body's control flow. The language designer approved
+this lowering in the [working session](https://chatgpt.com/local/01a19f43-23cd-76b0-9836-c24644dc8019).
 
 AST-to-FAST conversion uses the existing unconditional loop, body, conditional
 break and targeted transfers. The existing resolved-step mechanism places the
@@ -134,7 +137,7 @@ completion transport, then emits an internal EDAG `tryFold` operation. The
 iteration callback receives the item and the current aggregate state. The
 exhaustion callback supplies the final state. EDAG interpretation and the
 Rust backend call the common runtime implementation. JavaScript emits a native
-`for…of`.
+`for…of`. See the [fold proposal](../../../doc/sergey-shandar/for-of.md).
 
 ## Loop bodies and exits
 
@@ -374,6 +377,56 @@ output retains its graph and bounded-stack spelling, including loops that read
 an unchanged outer mutable value. The
 [output contract](../../../fjs/edag/to_fast/source/loops/README.md)
 records the eligible helper shape and recursive fallback for other graphs.
+
+## Implementation evidence
+
+The parser's `loops.generalStateAdmission` proof in
+[`parser/proof.f.js`](../../../fjs/compiler/parser/proof.f.js) covers zero and
+multiple state bindings, sequential and selected loops, snapshots and 18 state
+bindings. Shared sugar proofs in
+[`sugar/proof.f.js`](../../../fjs/js/ast/sugar/proof.f.js) cover binding order,
+fresh locals, nested return ownership, explicit transfer targets, required
+failures and state beyond the function-arity limit.
+
+The source-output proofs in
+[`source/loops/proof.f.js`](../../../fjs/edag/to_fast/source/loops/proof.f.js)
+cover conditional and nested bodies, switch exits, initially skipped and
+failing conditions, continue re-tests, multiple exits and following code.
+They compare execution and the graph/text fixed point from the first source
+parse, including the 18-state transfer and owning-return cases.
+
+The [classic-for proofs](../../../fjs/compiler/parser/for.proof.f.js) cover
+header scope and shadowing, optional clauses, update timing, nested transfers,
+switch continues, owning function exits, required failures and unreachable
+source checks through parsing, normalization and EDAG execution.
+
+The [for-of proofs](../../../fjs/compiler/parser/for_of.proof.f.js) cover
+array/string input, Unicode and lone surrogates, patterns and defaults, fresh
+captures, source writes, zero and many state values, nested transfers and
+required failures. Sugar proofs cover the callback bindings, required spread
+entry and aggregate-state normalization; the
+[function-text proofs](../../../fjs/compiler/serializer/function_text/proof.mjs)
+compare generated source execution and stable graph/text round trips.
+
+## Design approval
+
+The general loop and binding extension was approved by `sergey-shandar` in
+[PR #3167](https://github.com/functionalscript/functionalscript/pull/3167#issuecomment-6350745131).
+The [variables approval record](../../bindings/variables/README.md#design-approval)
+also preserves the approval of the earlier single-variable loop subset.
+
+Classic `for` desugaring was explicitly requested by `sergey-shandar` in the
+[implementation session](https://chatgpt.com/local/01a1890d-59f3-7124-b8e8-a763dc98c003).
+The [authorization and scope record](../../todo/3270-for.md#classic-for-authorization-and-scope)
+quotes that request and lists the implemented header variants. No separate
+formal approval comment is recorded beyond that request. The general-loop
+approval above covers `while` and bindings, not classic `for`.
+
+`sergey-shandar` explicitly requested the spread-based `for…of` implementation
+in the [working session](https://chatgpt.com/local/01a19e8c-c68a-733e-86e5-9dde72899035).
+The [authorization record](../../todo/3270-for.md#forof-implementation-authorization)
+quotes the request. This admits the braced `const`/`let` declaration forms
+above; the earlier syntax-only request did not admit iteration semantics.
 
 ## Examples
 

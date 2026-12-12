@@ -1,5 +1,7 @@
 # Operators
 
+**Status:** implemented
+
 ```js
 export default 1 + 2 * 3;
 ```

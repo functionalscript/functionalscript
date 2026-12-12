@@ -1,5 +1,7 @@
 # A Key Computed at Run Time Is Refused
 
+**Status:** refused by design
+
 **`a[i]` is not FunctionalScript.** `a[i]` is valid JavaScript, and
 `fjs compile` refuses it by design: the demo below shows what it prints.
 

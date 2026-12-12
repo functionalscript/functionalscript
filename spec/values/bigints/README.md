@@ -1,5 +1,7 @@
 # Bigints
 
+**Status:** implemented
+
 A `bigint` is written as a number's integer part — `0`, or digits not
 starting with `0` — followed directly by a lowercase `n`: `0n`, `34n`,
 `123456789012345678901234567890n`. Like a number it is unsigned: `-34n` is
@@ -32,6 +34,8 @@ errors in both languages. JSON has no spelling for a `bigint`, so a `.json`
 output refuses one ([output](../../command-line/output.md)).
 
 ## Examples
+
+The compiler demo has no programs for this page yet: its accepted and refused examples are a follow-up.
 
 The demo on this page runs [`sample.f.js`](./sample.f.js), this page's
 example as a function of one number — `bigint` literals, arithmetic on one,

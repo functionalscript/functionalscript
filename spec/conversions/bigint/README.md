@@ -1,5 +1,7 @@
 # BigInt Conversion
 
+**Status:** implemented
+
 ```js
 export default (...a) => [BigInt(a[0]), BigInt("9007199254740993"), BigInt(true)];
 ```

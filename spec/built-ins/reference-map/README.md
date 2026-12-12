@@ -1,5 +1,7 @@
 # Finding a Reference
 
+**Status:** implemented
+
 ```js
 const empty = (key, value) => {
     const ids = new WeakMap()

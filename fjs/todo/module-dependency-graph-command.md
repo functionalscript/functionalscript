@@ -162,7 +162,7 @@ without definite-assignment analysis or a new FAST/EDAG operation. `const`
 and destructuring declarations still require initializers. `for…of` remains
 syntax-only and is refused by FunctionalScript admission.
 The approval and rationale are part of the
-[variables specification](../../spec/design/language-approvals.md#variables).
+[variables specification](../../spec/bindings/variables/README.md#design-approval).
 
 ### Tasks
 

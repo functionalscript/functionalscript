@@ -1,5 +1,11 @@
 # Template Literals
 
+**Status:** implemented
+
+`sergey-shandar` approved the untagged-template design in
+[#2822](https://github.com/functionalscript/functionalscript/pull/2822#issuecomment-6106236760),
+as [DESIGN.md §12](../../../doc/DESIGN.md#new-language-features-start-with-a-todo) requires.
+
 An untagged template is a backtick-delimited primary expression, with cooked
 text chunks separated by `${expression}` substitutions:
 
@@ -33,6 +39,9 @@ is ordinary text: `\x414` denotes `A4`. Missing or non-hexadecimal digits
 are errors, including `\x8?`. This uses the existing shared lexer and
 cooked-value decoder, without a new AST or FAST node.
 
+The language designer `sergey-shandar` approved the hexadecimal and vertical-tab
+increments in the
+[working session](https://chatgpt.com/local/01a19f43-23cd-76b0-9836-c24644dc8019).
 Hexadecimal and vertical-tab escapes are also admitted in single-quoted strings;
 double-quoted strings keep their existing escape subset. `\v` denotes U+000B,
 exactly as `\u000b` does, in every template chunk. Identity escapes, raw C0
@@ -47,8 +56,12 @@ The codebase rule also applies to proofs, helpers and host adapters.
 | `` `\0${"key"}\0` `` | `` `\u0000${"key"}\u0000` `` |
 
 For a refused line continuation, join the lines without the continuation
-sequence to preserve the value. Template support alone does not admit every
-JavaScript template spelling.
+sequence to preserve the value. Before marking a module compiler-compatible
+with the `.f.js` extension, normalize any deferred spellings it uses. For
+example, [`serializer/names`'s `_name`](../../../fjs/compiler/serializer/names/module.f.mjs)
+uses `` `\0${key}\0` ``; its supported equivalent is
+`` `\u0000${key}\u0000` ``. Template support alone does not admit every existing
+template spelling.
 
 Every substitution is converted with [String](../../conversions/string/README.md), and its
 result is concatenated with the cooked chunks using left-associated binary

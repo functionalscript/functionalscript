@@ -149,8 +149,8 @@ describes:
 | `mod.export-list` | `const a = 1; export { a };` | open (investigated in [export lists](./export-lists.md)) |
 | `mod.export-let` | `export let a = 1;` | design (an export is a `const`, [variables](../bindings/variables/README.md) being a body's; page: [`export let` Is Refused](../modules/export-let/README.md)) |
 | `mod.reexport` | `export { a } from "m"`, `export * from "m"` | open (whether it belongs is a question in [export lists](./export-lists.md)) |
-| `mod.side-effect-import` | `import "./d";` | open ([named imports](../design/named-imports.md) leaves it unsupported; no record plans it) |
-| `mod.string-import-name` | `import { "x" as y } from "./d";` | open ([named imports](../design/named-imports.md) leaves it unsupported; no record plans it) |
+| `mod.side-effect-import` | `import "./d";` | open ([named imports](../named-imports.md) leaves it unsupported; no record plans it) |
+| `mod.string-import-name` | `import { "x" as y } from "./d";` | open ([named imports](../named-imports.md) leaves it unsupported; no record plans it) |
 | `mod.import-attribute-spelling` | `with { "type": "json" }`, `with { type: "json", }`, `with {}` | planned ([roadmap](./README.md), import attribute spellings) |
 | `mod.namespace-import` | `import * as ns from "m"` | planned ([namespace import](./2220-namespace-import.md)) |
 | `mod.top-level-await` | `await 1;` | open (related: [promise](./3380-promise.md)) |

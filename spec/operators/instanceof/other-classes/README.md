@@ -1,5 +1,7 @@
 # `instanceof` Other Than `Array` Is Refused
 
+**Status:** refused by design
+
 **`instanceof` is not FunctionalScript.** `[] instanceof Map` is valid JavaScript, and
 `fjs compile` refuses it by design: the demo below shows what it prints.
 

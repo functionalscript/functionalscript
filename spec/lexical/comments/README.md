@@ -1,5 +1,7 @@
 # Comments
 
+**Status:** implemented
+
 Comments are [trivia](../whitespace/README.md). Their text does not
 become an AST value, but the parser preserves line-terminator information
 needed by JavaScript's grammar. A line break inside a block comment counts at

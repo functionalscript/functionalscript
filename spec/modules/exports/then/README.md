@@ -1,5 +1,7 @@
 # Exporting `then` Is Refused
 
+**Status:** refused by design
+
 **`export const then` is not FunctionalScript.** `export const then = …;` is valid JavaScript, and
 `fjs compile` refuses it by design: the demo below shows what it prints.
 
