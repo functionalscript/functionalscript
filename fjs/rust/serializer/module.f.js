@@ -27,6 +27,7 @@ import { _resolve } from '../../js/ast/serializer/names/module.f.js'
 import { pushAll, walk } from '../../types/stack_walk/module.f.js'
 import { toArray as listToArray } from '../../types/list/alt/module.f.js'
 import { generate } from '../../types/array/generate/module.f.js'
+import { isUintUpTo } from '../../types/number/module.f.js'
 import { entry } from '../../types/object/entry/module.f.js'
 import { assert } from '../../asserts/module.f.js'
 import { empty, fromEntries, mapEntries, mapGet, mapHas, mapSet, size } from '../../types/map/module.f.js'
@@ -657,8 +658,19 @@ const object = (s, entries) => {
         : cat([`[${items.join(', ')}]`, toObject, toAny]))(all(members)))
 }
 
-/** @type {(s: _Context, k: Key<Value>) => Result<Printed<string>, readonly unknown[]>} */
-const key = (s, k) => expression(s, k, false)
+/** A scope can name its string descriptors. A standalone expression still takes an Any key.
+ * @type {(s: _Context, method: string) => string} */
+const propertyMethod = (s, method) => s.literals === undefined ? method : `${method}_index`
+
+/** @type {(s: _Context, name: string) => Printed<string>} */
+const propertyName = (s, name) => s.literals === undefined
+    ? stringAny(s, name)
+    : cat([vm('Index'), `::String(&LITERAL_${literalId(s, name)})`])
+
+/** @type {(s: _Context, name: string) => Printed<string>} */
+const runtimeProperty = (s, name) => cat([
+    `(Any::${propertyMethod(s, 'dot')}(${runtimeExpr(s, true)}, `, propertyName(s, name), ').end())?',
+])
 
 /** Peel value-only regions without consuming the host stack. @type {(v: Value) => Value} */
 const thunkValue = v => {
@@ -667,6 +679,29 @@ const thunkValue = v => {
         current = current[1].exit[1][0]
     }
     return current
+}
+
+const isElement = isUintUpTo(0xffff_ffff)
+
+/** Canonicalize only a precomputed property key. Both numeric zeros name
+ * element zero. Other numbers outside the element range name a static string.
+ * @type {(key: Key<Value>) => Key<Value>} */
+const compiledKey = key => {
+    const n = key instanceof Array ? thunkValue(key[1]) : key
+    if (typeof n !== 'number') { return key }
+    if (n === 0) { return 0 }
+    return isElement(n) ? n : String(n)
+}
+
+/** A computed key runs Number in its own evaluation region, including when
+ * an optional step delays that conversion.
+ * @type {(s: _Context, operand: Key<Value>) => Result<Printed<string>, readonly unknown[]>} */
+const key = (s, operand) => {
+    if (s.literals === undefined) { return expression(s, operand, false) }
+    const k = compiledKey(operand)
+    if (typeof k === 'string') { return ok(propertyName(s, k)) }
+    if (typeof k === 'number') { return ok(cat([vm('Index'), `::Element(${s.tokens.number(`${k}`)})`])) }
+    return flat(map1(v => cat([vm('Index'), `::Number(Any::number_value(${v})?)`]))(expression(s, k[1], false)))
 }
 
 /** A lazy demand reuses its callable; other operands return a Result. @type {(s: _Context, v: Value) => Result<Printed<string>, readonly unknown[]>} */
@@ -781,7 +816,7 @@ const operation = (s, n, result) => {
             // Each helper has its own identity and source text, and captures the shared body.
             return map1(pure(result))(ok(cat([
                 staticFunction(s), '(', nativeCode(s, id, ['Any::call_args(&Function::frame(_self).lend(0), _args)']),
-                ', ', s.tokens.number('2'), `, [(Any::dot(${runtimeExpr(s, true)}, `, stringAny(s, id), ').end())?]',
+                ', ', s.tokens.number('2'), ', [', runtimeProperty(s, id), ']',
                 ', ', represented(s, helperText(_helperText(id)('helper'))), ')', toAny,
             ])))
         }
@@ -811,7 +846,7 @@ const operation = (s, n, result) => {
                 return map1(fallible(result))(knownReceiver(s, 'known_member_present', n[1], n[2]))
             }
             if (s.runtime === null) { return error(['a member presence query with no runtime in scope; the core may not use what it defines', n]) }
-            return map1(fallible(result))(map2((v, k) => `Any::member_present(${v}, ${k}, ${runtimeExpr(s, true)})`)(borrowedOperand(s, n[1], !computedKey(n[2])), key(s, n[2])))
+            return map1(fallible(result))(map2((v, k) => `Any::${propertyMethod(s, 'member_present')}(${v}, ${k}, ${runtimeExpr(s, true)})`)(borrowedOperand(s, n[1], !computedKey(n[2])), key(s, n[2])))
         }
         case '.': case '?.': case '?.()': {
             const step = /** @type {Step<Value> | undefined} */ (n[3])
@@ -822,8 +857,8 @@ const operation = (s, n, result) => {
             // The chain holds its receiver until it ends. A local is read in place where nothing the
             // chain runs can write it: a key that is at hand, and no step after the read.
             const receiver = borrowedOperand(s, n[1], step === undefined && tag !== '?.()' && !computedKey(n[2]))
-            const open = tag === '.' ? map2((v, k) => `Any::dot(${v}, ${k})`)(receiver, key(s, /** @type {Key<Value>} */ (n[2])))
-                : tag === '?.' ? map2((v, k) => `Any::option_dot(${v}, ${k})`)(receiver, keyThunk(s, /** @type {Key<Value>} */ (n[2])))
+            const open = tag === '.' ? map2((v, k) => `Any::${propertyMethod(s, 'dot')}(${v}, ${k})`)(receiver, key(s, /** @type {Key<Value>} */ (n[2])))
+                : tag === '?.' ? map2((v, k) => `Any::${propertyMethod(s, 'option_dot')}(${v}, ${k})`)(receiver, keyThunk(s, /** @type {Key<Value>} */ (n[2])))
                 : map2((v, args) => `Any::option_call(${v}, ${args})`)(expression(s, n[1], false), argumentThunk(s, /** @type {readonly (Value | readonly ['...', Value])[]} */ (n[2])))
             const args = ownCallArgs(s, n)
             if (args !== undefined) {
@@ -837,7 +872,7 @@ const operation = (s, n, result) => {
             const [, step, complete, source, initial] = n
             return map1(fallible(result))(flat(map1(args => cat([
                 '{ ', s.tokens.keyword('let'), ' (fold_args, fold_body) = (', args,
-                `, (Any::dot(${runtimeExpr(s, true)}, `, stringAny(s, 'tryFold'), ').end())?); ',
+                ', ', runtimeProperty(s, 'tryFold'), '); ',
                 'Any::call(&fold_body, fold_args) }',
             ]))(array(s, [step, complete, source, initial]))))
         }
@@ -849,7 +884,7 @@ const operation = (s, n, result) => {
         case 'Boolean': {
             if (s.runtime === null) { return error(['a Boolean operator with no runtime in scope; the core may not use what it defines', n]) }
             return map1(fallible(result))(flat(map1(v => cat(['{ ', s.tokens.keyword('let'), ' (boolean_value, boolean_body) = (', v,
-                `, (Any::dot(${runtimeExpr(s, true)}, `, stringAny(s, 'Boolean'), ').end())?); ',
+                ', ', runtimeProperty(s, 'Boolean'), '); ',
                 'Any::call(&boolean_body, [boolean_value]', toArray, toAny, ') }']))(expression(s, n[1], false))))
         }
         case ',': {
@@ -911,7 +946,7 @@ const stepsReady = (s, step, property, member) => {
         if (knownCall(step[1], step[2])) {
             return flat(map1(rest => cat(['.known_dot(', descriptor(/** @type {string} */ (step[1])), ')', rest]))(knownStep(s, step[2], false)))
         }
-        return map2((k, rest) => `.dot(${k})${rest}`)(keyThunk(s, step[1]), steps(s, step[2], false, true))
+        return map2((k, rest) => `.${propertyMethod(s, 'dot')}(${k})${rest}`)(keyThunk(s, step[1]), steps(s, step[2], false, true))
     }
     if (member && s.runtime === null) { return error(['a member call with no runtime in scope; the core may not use what it defines', step]) }
     const terminal = step[0] === '|!()' || (step[0] === '|()' && property)
@@ -1096,6 +1131,15 @@ const blockReady = (s, b, result, functionBody, valueBlock) => {
 /** One value spelling request in a selected invocation context. @type {(context: _Context, value: Value, result?: boolean) => _Task} */
 const valueTask = (context, value, result = false) => ({ kind: 'value', context, value, result })
 
+/** Name collection visits every key. Once a scope has its literal table, only
+ * the operand of a computed key needs a value expression.
+ * @type {(s: _Context, k: Key<Value>) => readonly _Task[]} */
+const keyTasks = (s, operand) => {
+    const k = s.native ? compiledKey(operand) : operand
+    if (s.literals === undefined) { return [valueTask(s, k)] }
+    return k instanceof Array ? [valueTask(s, k[1])] : []
+}
+
 /** One region spelling request, retaining its transfer context. @type {(context: _Context, b: Block, result?: boolean, functionBody?: boolean, valueBlock?: boolean) => _Task} */
 const blockTask = (context, b, result = false, functionBody = false, valueBlock = false) => ({ kind: 'block', context, block: b, result, functionBody, valueBlock })
 
@@ -1126,12 +1170,12 @@ const operationTasks = (context, n, result) => {
         case 'array': { return itemTasks(context, n[1]) }
         case 'object': { return n[1].flatMap(e => e[0] === '...' ? [valueTask(context, e[1])] : [valueTask(context, e[1]), valueTask(context, e[2])]) }
         case '()': { return [valueTask(context, n[1]), ...itemTasks(context, n[2])] }
-        case 'memberPresent': { return [valueTask(context, n[1]), ...(isAllowedCall(n[2]) ? [] : [valueTask(context, n[2])])] }
+        case 'memberPresent': { return [valueTask(context, n[1]), ...(isAllowedCall(n[2]) ? [] : keyTasks(context, n[2]))] }
         case '.': case '?.': {
             const step = /** @type {Step<Value> | undefined} */ (n[3])
             if (step !== undefined && knownCall(n[2], step)) { return [valueTask(context, n[1]), ...knownTasks(context, step, n[0] === '.')] }
             const args = ownCallArgs(context, n)
-            return [valueTask(context, n[1]), valueTask(context, n[2]), ...(args === undefined
+            return [valueTask(context, n[1]), ...keyTasks(context, n[2]), ...(args === undefined
                 ? [stepTask(context, /** @type {Step<Value> | undefined} */ (n[3]), n[0] === '.', true)] : itemTasks(context, args))]
         }
         case '?.()': { return [valueTask(context, n[1]), ...itemTasks(context, n[2]), stepTask(context, /** @type {Step<Value> | undefined} */ (n[3]), false, false)] }
@@ -1236,7 +1280,7 @@ const children = task => {
             const step = task.step
             if (step === undefined) { return [] }
             if (step[0] === '|.') {
-                return step[2] !== undefined && knownCall(step[1], step[2]) ? knownTasks(s, step[2], false) : [valueTask(s, step[1]), stepTask(s, step[2], false, true)]
+                return step[2] !== undefined && knownCall(step[1], step[2]) ? knownTasks(s, step[2], false) : [...keyTasks(s, step[1]), stepTask(s, step[2], false, true)]
             }
             if (task.member && s.runtime === null) { return [] }
             const terminal = step[0] === '|!()' || (step[0] === '|()' && task.property)

@@ -123,11 +123,16 @@ impl Any {
     /// the bigint alone: `+1n` throws, `Number(1n)` is `1`.
     /// <https://tc39.es/ecma262/#sec-number-constructor-number-value>
     pub fn number(self) -> Result<Any, Any> {
+        self.number_value().map(ToAny::to_any)
+    }
+
+    /// The result of `Number(value)` for a computed property key. Unlike
+    /// `ToNumber`, the explicit cast also accepts a BigInt.
+    pub fn number_value(self) -> Result<Number, Any> {
         Ok(match self.to_numeric()? {
             Numeric::Number(n) => n,
             Numeric::BigInt(b) => b.to_number(),
-        }
-        .to_any())
+        })
     }
 
     /// `BigInt(value)`: ordinary primitive conversion with the number hint,

@@ -2,8 +2,8 @@
 
 use nanvm_lib::vm::unstable::f64_any;
 use nanvm_lib::vm::{
-    Any, Function, Nullish, Object, StaticAny, StaticFunction, StaticObject, StaticString, String,
-    ToAny, Values, ascii,
+    Any, Function, Index, Nullish, Object, StaticAny, StaticFunction, StaticObject, StaticString,
+    String, ToAny, Values, ascii,
 };
 
 #[rustfmt::skip]
@@ -15,12 +15,12 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_3: StaticString = ascii("negative");
     static FUNCTION_6: StaticFunction = StaticFunction { code: { fn fjs_6(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
         let _b327: Any = Any::rest(_args, 0).to_any();
-        if Any::to_boolean(&(Any::dot(&_b327, f64_any(0x0)).end())?) { Ok(Nullish::Undefined.to_any()) } else { Err((Any::dot(&_b327, f64_any(0x3ff0000000000000)).end())?) }
+        if Any::to_boolean(&(Any::dot_index(&_b327, Index::Element(0)).end())?) { Ok(Nullish::Undefined.to_any()) } else { Err((Any::dot_index(&_b327, Index::Element(1)).end())?) }
     } fjs_6 }, length: 0, text: Some(&LITERAL_0) };
     let _b6: Any = Function::from_static(&FUNCTION_6).to_any();
     Ok({ static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_15(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
         let _b768: Any = Any::rest(_args, 0).to_any();
-        let _b878: Any = (Any::call_refs(&Function::from_static(&FUNCTION_6).to_any(), &[&(Any::ge((Any::dot(&_b768, f64_any(0x0)).end())?, f64_any(0x0)))?, &String::from_static(&LITERAL_3).to_any()]))?;
-        (Any::dot(&_b768, f64_any(0x0)).end())? + f64_any(0x4000000000000000)
+        let _b878: Any = (Any::call_refs(&Function::from_static(&FUNCTION_6).to_any(), &[&(Any::ge((Any::dot_index(&_b768, Index::Element(0)).end())?, f64_any(0x0)))?, &String::from_static(&LITERAL_3).to_any()]))?;
+        (Any::dot_index(&_b768, Index::Element(0)).end())? + f64_any(0x4000000000000000)
     } fjs_15 }, length: 0, text: Some(&LITERAL_2) }; StaticObject(&[(&LITERAL_1, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() })
 }

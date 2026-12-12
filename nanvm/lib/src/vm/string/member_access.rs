@@ -1,8 +1,8 @@
 use super::String;
 use crate::common::sized_index::SizedIndex;
 use crate::vm::{
-    Any, ToAny,
-    member_access::{indexed_entry, indexed_member_access},
+    Any, Index, ToAny,
+    member_access::{indexed_entry, indexed_member_access, indexed_read},
 };
 
 impl String {
@@ -14,6 +14,10 @@ impl String {
     /// method), and `"length"` reads the UTF-16 length.
     pub(crate) fn member_access(&self, key: &Any) -> Option<Any> {
         indexed_member_access(self, key, unit)
+    }
+
+    pub(crate) fn member_index(&self, key: Index) -> Option<Any> {
+        indexed_read(self, key, unit)
     }
 
     /// The code unit a canonical index string names, as a one-unit

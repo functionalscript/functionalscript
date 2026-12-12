@@ -2,8 +2,8 @@
 
 use nanvm_lib::vm::unstable::{f64_any, spread_array, spread_item};
 use nanvm_lib::vm::{
-    Any, Constructor, Function, Object, StaticAny, StaticFunction, StaticObject, StaticString,
-    ToAny, ToArray, Values, ascii,
+    Any, Constructor, Function, Index, Object, StaticAny, StaticFunction, StaticObject,
+    StaticString, ToAny, ToArray, Values, ascii,
 };
 
 #[rustfmt::skip]
@@ -15,9 +15,9 @@ pub fn module() -> Result<Any, Any> {
         let _b902: Any = Any::rest(_args, 0).to_any();
         let _b0: Any = [f64_any(0x0), f64_any(0x0)].to_array().to_any();
         let _b3: Any = if Any::to_boolean(&(Any::instanceof_(&_b0, Constructor::Array))?) { _b0.clone() } else { (spread_array([spread_item(_b0.clone())?]))? };
-        let _b4: Any = (Any::dot(&_b3, f64_any(0x3ff0000000000000)).end())?;
-        let _b5: Any = (Any::dot(&_b3, f64_any(0x0)).end())?;
-        let _b7: Any = (Any::dot(&_b902, f64_any(0x0)).end())?;
+        let _b4: Any = (Any::dot_index(&_b3, Index::Element(1)).end())?;
+        let _b5: Any = (Any::dot_index(&_b3, Index::Element(0)).end())?;
+        let _b7: Any = (Any::dot_index(&_b902, Index::Element(0)).end())?;
         let _b8: Any = (_b5.clone() + _b7.clone())?;
         let _b9: Any = (_b4.clone() + f64_any(0x3ff0000000000000))?;
         if Any::to_boolean(&(Any::lt(_b7.clone(), f64_any(0x0)))?) { Ok([(<Any as core::ops::Neg>::neg(_b8.clone()))?, _b9.clone()].to_array().to_any()) } else { Ok([_b8.clone(), _b9.clone(), (_b7.clone() * f64_any(0x4000000000000000))?].to_array().to_any()) }

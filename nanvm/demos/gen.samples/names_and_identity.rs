@@ -2,8 +2,8 @@
 
 use nanvm_lib::vm::unstable::{f64_any, strict_eq};
 use nanvm_lib::vm::{
-    Any, Function, Object, StaticAny, StaticFunction, StaticObject, StaticString, String, ToAny,
-    ToArray, ToObject, Values, ascii,
+    Any, Function, Index, Object, StaticAny, StaticFunction, StaticObject, StaticString, String,
+    ToAny, ToArray, ToObject, Values, ascii,
 };
 
 #[rustfmt::skip]
@@ -20,7 +20,7 @@ pub fn module() -> Result<Any, Any> {
         let _b2: Any = Object::from_static(&OBJECT_2).to_any();
         { static VALUE: StaticFunction = StaticFunction { code: { fn fjs_16(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
             let _b834: Any = Any::rest(_args, 0).to_any();
-            Ok([(strict_eq(Function::from_static(&FUNCTION_0).to_any(), Function::from_static(&FUNCTION_0).to_any()))?, (strict_eq(Function::from_static(&FUNCTION_0).to_any(), (Any::dot(&Object::from_static(&OBJECT_2).to_any(), String::from_static(&LITERAL_2).to_any()).end())?))?, (strict_eq((Any::dot(&[Function::from_static(&FUNCTION_0).to_any(), (Any::dot(&Object::from_static(&OBJECT_2).to_any(), String::from_static(&LITERAL_2).to_any()).end())?].to_array().to_any(), (Any::number((Any::dot(&_b834, f64_any(0x0)).end())?))?).end())?, Function::from_static(&FUNCTION_0).to_any()))?].to_array().to_any())
+            Ok([(strict_eq(Function::from_static(&FUNCTION_0).to_any(), Function::from_static(&FUNCTION_0).to_any()))?, (strict_eq(Function::from_static(&FUNCTION_0).to_any(), (Any::dot_index(&Object::from_static(&OBJECT_2).to_any(), Index::String(&LITERAL_2)).end())?))?, (strict_eq((Any::dot_index(&[Function::from_static(&FUNCTION_0).to_any(), (Any::dot_index(&Object::from_static(&OBJECT_2).to_any(), Index::String(&LITERAL_2)).end())?].to_array().to_any(), Index::Number(Any::number_value((Any::dot_index(&_b834, Index::Element(0)).end())?)?)).end())?, Function::from_static(&FUNCTION_0).to_any()))?].to_array().to_any())
         } fjs_16 }, length: 0, text: Some(&LITERAL_3) }; Function::from_static(&VALUE).to_any() }
     })].to_object().to_any())
 }

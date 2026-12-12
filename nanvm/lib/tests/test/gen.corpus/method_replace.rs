@@ -3,7 +3,8 @@
 use crate::harness::*;
 use nanvm_lib::vm::unstable::{f64_any, string_any};
 use nanvm_lib::vm::{
-    Function, Nullish, StaticFunction, StaticString, String, ToAny, Values, ascii, member_functions,
+    Function, Index, Nullish, StaticFunction, StaticString, String, ToAny, Values, ascii,
+    member_functions,
 };
 
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
@@ -39,7 +40,7 @@ pub fn run() {
     check("functionMatch", scope(|| {
         Any::known_dot(String::from_static(&LITERAL_6).to_any(), &member_functions::REPLACE).end_call(|| Ok([String::from_static(&LITERAL_1).to_any(), { static VALUE: StaticFunction = StaticFunction { code: { fn fjs_2(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
             let _b92: Any = Any::rest(_args, 0).to_any();
-            Any::dot(&_b92, f64_any(0x0)).end()
+            Any::dot_index(&_b92, Index::Element(0)).end()
         } fjs_2 }, length: 0, text: Some(&LITERAL_13) }; Function::from_static(&VALUE).to_any() }]))
     }), string_any("aXb"));
     static LITERAL_14: StaticString = ascii("aundefinedb");
@@ -52,7 +53,7 @@ pub fn run() {
     check("undefinedAnswer", scope(|| {
         Any::known_dot(String::from_static(&LITERAL_6).to_any(), &member_functions::REPLACE).end_call(|| Ok([String::from_static(&LITERAL_1).to_any(), { static VALUE: StaticFunction = StaticFunction { code: { fn fjs_3(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
             let _b132: Any = Any::rest(_args, 0).to_any();
-            Any::dot(&(Any::dot(&_b132, f64_any(0x0)).end())?, String::from_static(&LITERAL_17).to_any()).end()
+            Any::dot_index(&(Any::dot_index(&_b132, Index::Element(0)).end())?, Index::String(&LITERAL_17)).end()
         } fjs_3 }, length: 0, text: Some(&LITERAL_16) }; Function::from_static(&VALUE).to_any() }]))
     }), string_any("aundefinedb"));
 }

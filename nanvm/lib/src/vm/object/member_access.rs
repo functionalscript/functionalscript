@@ -1,5 +1,5 @@
 use super::Object;
-use crate::vm::{Any, string_coercion::number_to_string};
+use crate::vm::{Any, Index, String, string_coercion::number_to_string};
 
 impl Object {
     /// `self[key]`: a `String` key is looked up as `own_property` already
@@ -20,10 +20,20 @@ impl Object {
     /// `Object.getOwnPropertyDescriptor` does.
     pub(crate) fn member_access(&self, key: &Any) -> Option<Any> {
         match key {
-            Any::Number(n) => self.own_property(&number_to_string(*n)),
+            Any::Number(n) => self.member_index(Index::Number(*n)),
             Any::String(s) => self.own_property(s),
             _ => None,
         }
+    }
+
+    /// Object keys retain their decimal spelling even for a known element.
+    pub(crate) fn member_index(&self, key: Index) -> Option<Any> {
+        let name = match key {
+            Index::String(s) => String::from_static(s),
+            Index::Number(n) => number_to_string(n),
+            Index::Element(i) => number_to_string(i.into()),
+        };
+        self.own_property(&name)
     }
 }
 

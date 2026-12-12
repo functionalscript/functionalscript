@@ -3,7 +3,7 @@
 use nanvm_lib::sign::Sign;
 use nanvm_lib::vm::unstable::{f64_any, spread_array, spread_item, strict_eq, value_item};
 use nanvm_lib::vm::{
-    Any, Array, BigInt, Function, Nullish, Object, StaticAny, StaticArray, StaticBigInt,
+    Any, Array, BigInt, Function, Index, Nullish, Object, StaticAny, StaticArray, StaticBigInt,
     StaticFunction, StaticObject, StaticString, String, ToAny, ToArray, ToObject, Values, ascii,
     member_functions,
 };
@@ -43,13 +43,13 @@ pub fn module() -> Result<Any, Any> {
         let _descriptor = &FUNCTION_31;
         Ok(Function::function_with_text({ fn fjs_30(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
             let _frame = Function::frame(_self);
-            if Any::to_boolean(&(strict_eq((Any::dot(&_frame.lend(0), String::from_static(&LITERAL_2).to_any()).end())?, f64_any(0x0)))?) { Ok(Function::function_with_text({ fn fjs_8(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
+            if Any::to_boolean(&(strict_eq((Any::dot_index(&_frame.lend(0), Index::String(&LITERAL_2)).end())?, f64_any(0x0)))?) { Ok(Function::function_with_text({ fn fjs_8(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
                 let _frame = Function::frame(_self);
                 Ok([String::from_static(&LITERAL_4).to_any(), _frame.item(0)].to_array().to_any())
-            } fjs_8 }, 0, [Any::argument(_args, 0)], Some(String::from_static(&LITERAL_3))).to_any()) } else { Ok([(String::from_static(&LITERAL_5), (Any::dot(&(Any::dot(&_frame.lend(0), f64_any(0x0)).end())?, f64_any(0x0)).end())?), (String::from_static(&LITERAL_6), (Any::dot(&(Any::dot(&_frame.lend(0), f64_any(0x0)).end())?, f64_any(0x3ff0000000000000)).end())?), (String::from_static(&LITERAL_7), Function::function_with_text({ fn fjs_27(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
+            } fjs_8 }, 0, [Any::argument(_args, 0)], Some(String::from_static(&LITERAL_3))).to_any()) } else { Ok([(String::from_static(&LITERAL_5), (Any::dot_index(&(Any::dot_index(&_frame.lend(0), Index::Element(0)).end())?, Index::Element(0)).end())?), (String::from_static(&LITERAL_6), (Any::dot_index(&(Any::dot_index(&_frame.lend(0), Index::Element(0)).end())?, Index::Element(1)).end())?), (String::from_static(&LITERAL_7), Function::function_with_text({ fn fjs_27(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
                 let _frame = Function::frame(_self);
                 let _b17: Any = (Any::call_refs(&_frame.lend(0), &[&(Any::known_dot(_frame.item(1), &member_functions::SLICE).end_call(|| Ok([f64_any(0x3ff0000000000000)])))?]))?;
-                Any::call_refs(&_b17.clone(), &[&(spread_array([spread_item(_frame.item(2))?, value_item(if Any::to_boolean(&(strict_eq((Any::dot(&Any::lend_argument(_args, 0), f64_any(0x3ff0000000000000)).end())?, Nullish::Undefined.to_any()))?) { [String::from_static(&LITERAL_4).to_any(), Nullish::Null.to_any()].to_array().to_any() } else { Any::argument(_args, 0) })]))?])
+                Any::call_refs(&_b17.clone(), &[&(spread_array([spread_item(_frame.item(2))?, value_item(if Any::to_boolean(&(strict_eq((Any::dot_index(&Any::lend_argument(_args, 0), Index::Element(1)).end())?, Nullish::Undefined.to_any()))?) { [String::from_static(&LITERAL_4).to_any(), Nullish::Null.to_any()].to_array().to_any() } else { Any::argument(_args, 0) })]))?])
             } fjs_27 }, 1, [_frame.item(1), _frame.item(0), Any::argument(_args, 0)], Some(String::from_static(&LITERAL_8))).to_any())].to_object().to_any()) }
         } fjs_30 }, 1, [Any::argument(_args, 0), Function::from_static(_descriptor).to_any()], Some(String::from_static(&LITERAL_1))).to_any())
     } fjs_31 }, length: 1, text: Some(&LITERAL_0) };

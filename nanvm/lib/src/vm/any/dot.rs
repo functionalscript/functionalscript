@@ -1,8 +1,10 @@
 use std::borrow::Cow;
 
 use crate::vm::{
-    Any, MemberFunction, ToAny,
-    lambda::{KnownProperty, Member, OptionPropertyLambda, PropertyLambda, Region},
+    Any, Index, MemberFunction, ToAny,
+    lambda::{
+        KnownProperty, Member, OptionPropertyLambda, PropertyLambda, Region, member::PropertyKey,
+    },
 };
 
 impl Any {
@@ -10,6 +12,13 @@ impl Any {
     /// before lookup; this performs the optional member-call guard without
     /// evaluating call arguments or checking that the answer is callable.
     pub fn member_present(&self, key: Self, runtime: &Self) -> Result<Self, Self> {
+        Member::new(Cow::Borrowed(self), key)?
+            .is_nullish(runtime)
+            .map(|absent| (!absent).to_any())
+    }
+
+    /// Test an optional member call without evaluating its arguments.
+    pub fn member_present_index(&self, key: Index, runtime: &Self) -> Result<Self, Self> {
         Member::new(Cow::Borrowed(self), key)?
             .is_nullish(runtime)
             .map(|absent| (!absent).to_any())
@@ -37,11 +46,12 @@ impl Any {
     /// `['.', receiver, key, k]`: the property step, as a chain a
     /// continuation may follow (`fjs/edag/README.md`, Chains).
     /// `dot(a, key).end()` is `a.b`, the one spelling of the node whether
-    /// or not a continuation follows, and the one property read `nanvm-lib`
-    /// has; `dot(a, key).end_call(&runtime, args)` is the method call
+    /// or not a continuation follows. `dot(a, key).end_call(&runtime, args)`
+    /// is the method call
     /// `a.b(...args)`, the property called on its receiver, the runtime
-    /// value asked for the body of a name the receiver does not own. The
-    /// key is a value: `a[k]` evaluates both operands whatever they are.
+    /// value asked for the body of a name the receiver does not own.
+    /// Hosts can supply a value key here. Compiled scopes supply an
+    /// [`Index`] to [`Self::dot_index`] for the same step.
     ///
     /// A nullish receiver throws here, before any continuation's arguments
     /// — the throw waits in the lambda until `end` or `end_call` surfaces
@@ -53,11 +63,31 @@ impl Any {
         PropertyLambda(Member::new(Cow::Borrowed(self), key))
     }
 
+    /// A compiled property step keeps its typed index until the read.
+    pub fn dot_index(&self, key: Index) -> PropertyLambda<'_, Index> {
+        PropertyLambda(Member::new(Cow::Borrowed(self), key))
+    }
+
     /// The EDAG's `?.` node, `['?.', receiver, key, k]`: `a?.b`, opening a
     /// short-circuit region. A nullish receiver skips the key and the rest
     /// of the chain — `u?.[todo()]` never calls `todo` — which is why the
     /// key is a thunk. Any other receiver takes the step `dot` takes.
     pub fn option_dot(&self, key: impl FnOnce() -> Result<Self, Self>) -> OptionPropertyLambda<'_> {
+        self.optional_property(key)
+    }
+
+    /// As with `option_dot`, a skipped chain never computes the key.
+    pub fn option_dot_index(
+        &self,
+        key: impl FnOnce() -> Result<Index, Self>,
+    ) -> OptionPropertyLambda<'_, Index> {
+        self.optional_property(key)
+    }
+
+    fn optional_property<K: PropertyKey>(
+        &self,
+        key: impl FnOnce() -> Result<K, Self>,
+    ) -> OptionPropertyLambda<'_, K> {
         OptionPropertyLambda(if self.is_nullish() {
             Region::Skipped
         } else {
@@ -70,8 +100,78 @@ impl Any {
 
 #[cfg(test)]
 mod tests {
-    use crate::vm::Function;
-    use crate::vm::{Any, Nullish, String, ToAny, ToArray, ToObject, error};
+    use crate::vm::{
+        Any, BigInt, Function, Index, Nullish, String, ToAny, ToArray, ToObject, error,
+        known_strings,
+        test::function::{no_args, returns},
+    };
+
+    #[test]
+    fn compiled_index_preserves_optional_evaluation_order() {
+        let nested = [[true.to_any()].to_array().to_any()].to_array().to_any();
+        assert_eq!(
+            Any::undefined()
+                .option_dot_index(|| panic!("skipped key"))
+                .dot_index(|| panic!("skipped continuation"))
+                .end(),
+            Ok(Any::undefined())
+        );
+        assert_eq!(
+            nested
+                .option_dot_index(|| Ok(Index::Element(0)))
+                .dot_index(|| Ok(Index::Number(BigInt::from(0u64).to_any().number_value()?)))
+                .end(),
+            Ok(true.to_any())
+        );
+        assert_eq!(
+            nested
+                .option_dot_index(|| Err(false.to_any()))
+                .dot_index(|| panic!("thrown key"))
+                .end(),
+            Err(false.to_any())
+        );
+        assert_eq!(
+            Any::undefined()
+                .dot_index(Index::Element(0))
+                .end_call(&Any::undefined(), || panic!("unreached arguments")),
+            Err(error::nullish_to_object())
+        );
+    }
+
+    #[test]
+    fn compiled_index_resolves_own_properties_before_methods() {
+        let name = Index::String(&known_strings::TO_STRING);
+        let rt = Any::undefined();
+        let object = [(
+            String::from_static(&known_strings::TO_STRING),
+            Any::undefined(),
+        )]
+        .to_object()
+        .to_any();
+        assert_eq!(object.member_present_index(name, &rt), Ok(false.to_any()));
+        assert_eq!(
+            object
+                .dot_index(name)
+                .option_call(&rt, || panic!("absent method"))
+                .end(),
+            Ok(Any::undefined())
+        );
+        assert_eq!(
+            true.to_any().dot_index(name).end_call(&rt, no_args),
+            Ok(String::from_static(&known_strings::TRUE).into())
+        );
+        let array = [returns([true.to_any()].to_array().to_any())]
+            .to_array()
+            .to_any();
+        assert_eq!(
+            array
+                .dot_index(Index::Element(0))
+                .option_call(&rt, no_args)
+                .dot_index(|| Ok(Index::Element(0)))
+                .end(),
+            Ok(true.to_any())
+        );
+    }
 
     #[test]
     fn known_string_call_respects_chain_guards_and_own_properties() {
@@ -100,7 +200,7 @@ mod tests {
 
     #[test]
     fn descriptor_resolves_an_own_property_before_the_object_slot() {
-        use crate::vm::{String, known_strings, member_functions};
+        use crate::vm::member_functions;
         let key = String::from_static(&known_strings::TO_STRING);
         let method = &member_functions::TO_STRING;
         let own = |v| [(key.clone(), v)].to_object().to_any();
@@ -137,7 +237,7 @@ mod tests {
 
     #[test]
     fn compiled_reduction_preserves_argument_presence_and_error_identity() {
-        use crate::vm::{String, known_strings, member_functions};
+        use crate::vm::member_functions;
         let reduce = || [].to_array().to_any().known_dot(&member_functions::REDUCE);
         let callback = crate::vm::test::function::identity();
         assert_eq!(

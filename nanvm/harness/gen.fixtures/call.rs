@@ -2,7 +2,7 @@
 
 use nanvm_lib::vm::unstable::f64_any;
 use nanvm_lib::vm::{
-    Any, Function, StaticFunction, StaticString, String, ToAny, ToObject, Values, ascii,
+    Any, Function, Index, StaticFunction, StaticString, String, ToAny, ToObject, Values, ascii,
 };
 
 #[rustfmt::skip]
@@ -12,7 +12,7 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_1: StaticString = ascii("default");
     static FUNCTION_2: StaticFunction = StaticFunction { code: { fn fjs_2(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
         let _b95: Any = Any::rest(_args, 0).to_any();
-        Any::dot(&_b95, f64_any(0x0)).end()
+        Any::dot_index(&_b95, Index::Element(0)).end()
     } fjs_2 }, length: 0, text: Some(&LITERAL_0) };
     let _b2: Any = Function::from_static(&FUNCTION_2).to_any();
     Ok([(String::from_static(&LITERAL_1), (Any::call_refs(&_b2, &[&f64_any(0x4044800000000000)]))?)].to_object().to_any())
