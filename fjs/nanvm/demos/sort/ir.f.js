@@ -3,8 +3,8 @@
  * 100,000 integers as [`sample.f.js`](./sample.f.js), as a pure program
  * `from_fast` can lower in program mode — recursion, inlined `filter` /
  * `every`, spreads — with no `write` effect. The page's IR column runs the
- * exported entry and shows the string it answers. Containers stay on
- * NaNVM L0 imports.
+ * exported entry and shows the string it answers. Its arrays live in the
+ * IR heap.
  *
  * @module
  */
