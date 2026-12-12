@@ -153,8 +153,10 @@ const calls = () => {
     console.log('| --- | --- | --- |')
     for (const [name, args] of cases) {
         const tally = new Map()
-        onHost(tallied(count, tally), name, args)()
-        tally.delete('make_string') // the module's literals, made once
+        const call = onHost(tallied(count, tally), name, args)
+        // only the program's own calls: not the literals that init makes, nor the admission of its arguments
+        tally.clear()
+        call()
         const total = [...tally.values()].reduce((a, b) => a + b, 0)
         const top = [...tally].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k, v]) => `${k} ${v}`).join(', ')
         console.log(`| ${name} | ${total} | ${top} |`)

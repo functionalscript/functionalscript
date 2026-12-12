@@ -1,7 +1,7 @@
 ## One loader for an emitted module
 
 **Priority:** P3
-**Status:** done (L1a, L1b, L2)
+**Status:** implemented — L1a, L1b and L2, in no-Rust 7e
 
 ### Problem
 

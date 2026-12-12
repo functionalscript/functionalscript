@@ -42,17 +42,17 @@ const fields = (b, i, read) => {
     if (read.length === 3) {
         return i === b.length ? ok(read) : error(`${name}: bytes after the third field at byte ${i}`)
     }
-    const r = readU32(b, i)
-    if (r[0] === 'error') { return error(`${name}: ${r[1]}`) }
-    const [v, j] = r[1]
+    const [tag, value] = readU32(b, i)
+    if (tag === 'error') { return error(`${name}: ${value}`) }
+    const [v, j] = value
     return fields(b, j, [...read, v])
 }
 
 /** What one section's bytes ask for. @type {(b: Bytes) => Result<Fields, string>} */
 export const decode = b => {
-    const r = fields(b, 0, [])
-    if (r[0] === 'error') { return r }
-    const [data, scratch, entries] = r[1]
+    const [tag, value] = fields(b, 0, [])
+    if (tag === 'error') { return error(value) }
+    const [data, scratch, entries] = value
     return ok([data, scratch, entries])
 }
 
