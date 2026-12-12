@@ -108,7 +108,7 @@ You may read these freely and write notes that cite them. If your work needs a
 change there, message Sasha instead of editing.
 
 Other tasks held elsewhere right now (task ownership, not subsystems):
-`nanvm/lib/` (Rust VM, Sergey's Rust codegen track; e.g. #4540, #4546);
+`nanvm/lib/` (Rust VM, Sergey's Rust codegen track; e.g. #4540, #4546), except `nanvm/lib/src/l0`, which S7 deletes;
 website/docs PRs by Trinidadec; ChatGPT's representation stack (#4481-#4485
 inside #4548, #4501 → #4506); Codex's V1 experiment #4488 (stacked on the
 `chatgpt/ir-representation-review` branch) and #4494 (long-string proof, ready
