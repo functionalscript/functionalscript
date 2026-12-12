@@ -136,7 +136,7 @@ as a differential host ended with #4533, unless Sasha says otherwise).
 Record the S4 performance baseline in the same pass, before S2 changes code.
 Blocks S2's planning; one task owner at a time.
 
-### S2. Remove the temporary forks [after 7e5, decision on order] (largest; serial)
+### S2. Remove the temporary forks [after 7e5; first, decision 1] (largest; serial)
 After 7e5c no default program needs NaNVM values, so the dual paths can go:
 1. Opt-out flags `containers: false` and `functions: false` (~26 sites in
    fjs/ir): their stand-in goldens and the unlinked lowering that still uses
@@ -151,20 +151,20 @@ Strictly serial, one writer at a time (it rewrites the same link/runtime files
 and goldens). Each step keeps `benchmark/proof.mjs` green and reports timings
 against the S1 baseline: simplification is no excuse for a regression.
 
-### S3. A host contract of its own [after S2 step 1, decision]
+### S3. A host contract of its own [after S2 step 1]
 The JS host is still the "counting host" with NaNVM-named imports. Define the
 minimal platform host: memory, table, `data_base`/`table_base`, trap text,
 plus host-function handles (Ref dup/drop, Functions call/length/text) only.
 The contract states resource identity, ownership transfer, borrowing,
 duplication, release, callback lifetime and recovery. A smaller import list
 alone is not a complete contract. Contract and renaming are separate PRs:
-rename (interfaces, `count` → a JS host) only once the contract is stable,
-if Sasha agrees. Independently [now]: fjs/ir/l0/host/count/todo/
+rename (interfaces, `count` → a JS host) only once the contract is stable
+(decision 4). Independently [now]: fjs/ir/l0/host/count/todo/
 counting-state-in-fjs.md (move the host's rules into FJS, AGENTS §3 "thin
 .mjs"); coordinate with the step-7 thread since it edits the same file.
 S3 shares files with S2, so the S2 task owner is the natural owner of S3.
 
-### S4. Performance [measure now; code per lever after the pick] [decision]
+### S4. Performance [measure now; each lever needs Sasha's pick] (decisions 1, 5)
 Sasha weighs this heavily. Measure first, one PR per lever. Report source
 operation counts, generated WAT/WASM instructions and size, and real timings
 separately; none replaces another. Provisional order (measurements decide):
@@ -179,19 +179,18 @@ separately; none replaces another. Provisional order (measurements decide):
    decode share first), one-byte-strings.md, line-heap.md.
 Target: the gap to plain JS on readFields/shortOps/repeat/sort. A lever whose
 code touches a file S2 has not finished with waits for that S2 step; a lever
-on a file S2 does not touch may go ahead once Sasha picks it.
+on a file S2 does not touch may go ahead once Sasha picks it. Do not
+optimize code that S2 is about to delete.
 
 ### S5. Collatz and demos without Rust [now] (small)
 fjs/nanvm/demos/collatz/todo/runtime-in-ir.md (Sergey/Cursor) asks for
 Collatz with only platform services and a browser route without NaNVM. After
-#4532 the demo page runs on the JS host; verify the emitted imports, then
-either close that todo or extend it with an import-budget check for
-Collatz and sort (no-rust.md "Later"; sort now takes ~305 ms on the JS host,
-check that a proof stays fast enough).
+#4532 the demo page runs on the JS host: verify the emitted imports and
+close the todo. No import-budget extension for the demos (decision 6).
 
 ### S6. Representation ownership (roadmap 7e6) [now, design docs only]
-Broader than naming the NaN-box constants. ChatGPT proposes to own the S6
-design task. The aim is that the generic IR does not trade NaNVM coupling for
+Broader than naming the NaN-box constants. ChatGPT owns the S6 design task;
+Sasha picks the implementation direction (decision 9). The aim is that the generic IR does not trade NaNVM coupling for
 FunctionalScript-specific coupling.
 - **S6a. Authoritative definitions and their consumers:** runtime
   constructors and projections, compiler checking and lowering, logical
@@ -234,15 +233,15 @@ FunctionalScript-specific coupling.
   emitted code is a perf change, see S4), and evidence. Sasha picks the
   direction before any production change.
 
-PR housekeeping for S6 (proposed, Sasha decides): merge #4548 once normal
-requirements are met (F3-F8, the critical review, N1; Codex found nothing
-on its head); then close #4481-#4485 as superseded after checking their
-content is on main; retarget #4501 to main and review what is left; keep
-#4506 (N3). Do not delete branches that a PR still stacks on (#4488 is on
-`chatgpt/ir-representation-review`; retarget it with Codex). These stay
-design proposals and research evidence, not approved contracts.
+PR housekeeping for S6 (decision 7, subject to normal merge requirements):
+merge #4548; #4481 closes as merged by it; close #4482-#4485 and #4500 with
+a link to #4548; retarget #4501 to main, with ChatGPT adding its check
+script as a companion file (`<note>.<role>.<ext>`); #4506 stays stacked on
+#4501; leave #4488 untouched until Codex brings its code. Keep both
+`chatgpt/` branches. These stay design proposals and research evidence,
+not approved contracts.
 
-### S6x. Representation experiments V1-V5 [V1 now; each later gate needs Sasha]
+### S6x. Representation experiments V1-V5 [V1 now, decision 10; V2-V5 each need Sasha]
 Codex's #4488 (head b89fb3c6) so far holds docs and the todo claim; the
 executable V1 and its validation report are not published yet. V1 is a
 compiler-side experiment independent of 7e5 and S2, so it may run now,
@@ -254,15 +253,17 @@ ownership (linear and counted); V5 typed storage, initialization, relocation
 and recovery. Gates, not a commitment: stop at the smaller design if the
 evidence says it is enough.
 
-### S7. Rust crate retirement [decision]
-Whether to delete `nanvm/l0-wasm` and `nanvm/lib/src/l0` (ABI used only by
-it), with `Cargo.toml` workspace entry, `fjs/ci/cache/inputs/module.f.js`,
-`nanvm/lib/todo/l0-interface.md`. Touches Sergey's Rust tree: needs Sasha's
-and Sergey's agreement. Nothing else should wait on it.
+### S7. Delete the Rust L0 crate [now, decision 2] (small)
+Delete `nanvm/l0-wasm` and `nanvm/lib/src/l0` (its ABI, used only by it),
+with the `Cargo.toml` workspace entry, `fjs/ci/cache/inputs/module.f.js`
+and `nanvm/lib/todo/l0-interface.md`. Sasha decided: Sergey works on other
+things, and everything WASM is ours. Run `cargo test`, `cargo clippy -- -D
+warnings`, `cargo fmt -- --check` and `npm run gen`. Wait until #4533 has
+merged, since it still names the crate in docs.
 
 ### S8. Debt and hygiene [now, any order, low conflict]
-- Two import-budget proofs still record calls with `.add` (Codex P1 on #4504
-  was answered as host-boundary precedent; open for Sasha, see decision 8).
+- Two import-budget proofs still record calls with `.add`: rewrite them in a
+  PR of their own (decision 8). No AGENTS.md exception by precedent.
 - bigint-in-ir.md: split bigint rows out of Any into their own module
   (Sasha's 2026-12-06 ask); share decimal digit loops.
 - engine-runs.md, todo/host-proofs-for-effects-only.md,
@@ -274,10 +275,10 @@ Avoid files listed in §3 while 7e5 is open.
 ### Dependency summary
 S1 (with the S4 baseline) → S2 (serial) → S3 contract → S3 rename. S4
 measurement, S5, S6 docs, V1 and S8 can run in parallel now. S4 code waits
-per file for S2. S7 is independent and gated on a decision.
+per file for S2. S7 can go once #4533 has merged.
 
-### Suggested first allocation (not permanent; Sasha reassigns freely)
-- Claude: finish 7e5, then S1, S2 and S3.
+### First allocation (tasks, not subsystems; Sasha reassigns freely)
+- Claude: finish 7e5, then S1, S2, S3 and S7.
 - ChatGPT: S6 design and PR consolidation, independent architecture review,
   review of V1 once published, the post-7e5 ownership/recovery review.
 - Codex: publish V1 with its evidence, finish its runtime-composition proof,
@@ -319,20 +320,24 @@ per file for S2. S7 is independent and gated on a decision.
 - `gh api -F body=@file` with an empty file blanks a PR body.
 - Never switch branches in a tree while a background suite runs in it.
 
-## 6. Open decisions for Sasha (ask, do not assume)
+## 6. Decisions (Sasha, 2026-12-12)
 
-Each row gives both recommendations where they differ. Nothing here is
-decided until Sasha answers.
+Sasha answered each one on 2026-12-12. A later change is recorded here with
+its date.
 
-| # | Decision | Claude | ChatGPT |
-| --- | --- | --- | --- |
-| 1 | S2 (remove forks) vs S4 (perf) after 7e5 | S2 first; S4 measures now, and a lever on a file S2 doesn't touch may land once picked | S2 first; S4 measurements only, in parallel |
-| 2 | Delete `nanvm/l0-wasm` + `nanvm/lib/src/l0` | Later, with Sergey; nothing waits on it | Defer until agreed with Sergey |
-| 3 | NaNVM as a differential test host | Closed (ended by #4533) | Retired as a required host; keep independent semantic tests |
-| 4 | Rename the NaNVM-named imports and the counting host | After the minimal contract (S3), separate PR | Same |
-| 5 | Perf lever order | Host calls, admission, scalars/ownership, strings; measure first | Same |
-| 6 | Collatz milestone | Verify imports, then close or extend if a proof stays fast | Extend to an explicit import-budget check |
-| 7 | Representation PRs | Merge #4548, close #4481-#4485, retarget #4501, keep #4506, one 7e6 note | Same |
-| 8 | `.add` in import-budget proofs | Rewrite if cheap, so no exception is implied | Follow AGENTS.md; no exceptions by precedent |
-| 9 | Who owns S6 design | ChatGPT, fine | ChatGPT |
-| 10 | V1 now, independent of 7e5/S2 | Yes, if it stays out of §3 files and runtime goldens | Yes |
+| # | Decision | Outcome |
+| --- | --- | --- |
+| 1 | S2 vs S4 after 7e5 | S2 first: no optimizing of code that is about to be deleted. S4 measures now; a picked lever on files S2 does not touch may land |
+| 2 | `nanvm/l0-wasm` + `nanvm/lib/src/l0` | Delete them (S7). Sergey works on other things; everything WASM is ours |
+| 3 | NaNVM as a differential test host | Closed; independent semantic tests stay, on the JS host |
+| 4 | Rename the NaNVM-named imports and the counting host | After the S3 minimal contract, as a separate PR |
+| 5 | Perf lever order | Host calls, admission, scalars and ownership, then strings; measure first |
+| 6 | Collatz milestone | Verify the imports and close the todo; no import-budget extension |
+| 7 | Representation PRs | The S6 housekeeping above |
+| 8 | `.add` in import-budget proofs | Rewrite them in a separate PR |
+| 9 | S6 | ChatGPT owns the design; Sasha picks the implementation direction |
+| 10 | V1 | Now, outside the §3 files and the runtime goldens; V2-V5 each need approval |
+
+**Not covered by these:** V2-V5, production changes to the representation,
+any individual perf lever. Anything with alternatives still goes to Sasha
+first.
