@@ -177,6 +177,7 @@ export const iface = {
         ['free', signature([['b', box]], unit)],
         ['check', signature([['b', box]], address)],
         ['root', signature([['b', box]], handle)],
+        ['hold', signature([['b', box]], handle)],
         ['park', rootMark('park', signature([['b', box]], handle))],
         ['unroot', rootMark('unroot', signature([['h', handle]], box))],
         ['parked', rootMark('parked', signature([['h', handle]], box))],
