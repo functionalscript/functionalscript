@@ -5,7 +5,7 @@ use std::cell::Cell;
 
 use crate::{
     l0,
-    vm::{Any, BigInt, Constructor, Function, Nullish, ToAny, ToArray, ToObject},
+    vm::{Any, BigInt, Constructor, Function, Nullish, ToAny, ToArray, ToObject, Values},
 };
 
 thread_local! {
@@ -164,9 +164,117 @@ fn inspect_debug() {
     assert_eq!(borrowed(|| format!("{obj:?}")), "{(\"key\", 7.0)}");
 }
 
+/// A call leaves its callee with the caller, and the function it runs looks
+/// at a slot of its frame and at its arguments where they are.
+#[test]
+fn a_call_borrows_its_callee_and_lends_its_slots() {
+    let passed: Any = String::from_utf8("passed").into();
+    let f = Function::static_function(
+        |this, args| {
+            let seen = this.frame().lend(0).is_str("captured")
+                && Any::lend_argument(args, 0).is_str("passed")
+                && Any::lend_argument(args, 1).is_nullish();
+            Ok(seen.to_any())
+        },
+        1,
+        [String::from_utf8("captured").into()],
+        None,
+    )
+    .to_any();
+    let receiver = n(0.0);
+    let array = [passed.clone()].to_array().to_any();
+    for _ in 0..2 {
+        assert_eq!(borrowed(|| f.call_refs(&[&passed])), Ok(true.to_any()));
+        assert_eq!(
+            borrowed(|| f.call_slice(core::slice::from_ref(&passed))),
+            Ok(true.to_any())
+        );
+        assert_eq!(
+            borrowed(|| f.call_args(Values::Receiver(&receiver, &[]))),
+            Ok(false.to_any())
+        );
+    }
+    assert_eq!(borrowed(|| f.call(array)), Ok(true.to_any()));
+    assert_eq!(
+        borrowed(|| passed.call_refs(&[])),
+        Err(crate::vm::error::unexpected_type())
+    );
+}
+
+/// A member access looks at its receiver where it is. A read that finds a
+/// property copies that value and nothing else.
+#[test]
+fn member_access_borrows_its_receiver() {
+    let object = [(String::from_utf8("a"), [].to_array().to_any())]
+        .to_object()
+        .to_any();
+    let key = |name| -> Any { String::from_utf8(name).into() };
+    let runtime = Any::undefined();
+    let absent = Ok(Any::undefined());
+    assert_eq!(borrowed(|| object.dot(key("b")).end()), absent);
+    assert_eq!(
+        borrowed(|| object.option_dot(|| Ok(key("b"))).end()),
+        absent
+    );
+    assert_eq!(
+        borrowed(|| object.member_present(key("b"), &runtime)),
+        Ok(false.to_any())
+    );
+    let before = CLONES.get();
+    let found = object.dot(key("a")).end().unwrap();
+    // The value, and the array it holds.
+    assert_eq!(CLONES.get() - before, 2);
+    assert!(found.to_boolean());
+}
+
 #[test]
 fn l0_kind_borrows_an_owned_string() {
     let text: Any = String::from_utf8("hello").into();
     assert_eq!(borrowed(|| l0::kind(&text)), l0::Kind::String);
     assert!(text.is_str("hello"));
+}
+
+#[test]
+fn in_borrows_the_receiver_and_never_reads_a_value() {
+    use crate::vm::{Object, StaticAny, StaticObject, descriptor_loads, known_strings};
+
+    static OBJECT: StaticObject =
+        StaticObject(&[(&known_strings::ZERO, StaticAny::Nullish(Nullish::Undefined))]);
+    let array = [[].to_object().to_any()].to_array().to_any();
+    let object = [(String::from_utf8("0"), [].to_array().to_any())]
+        .to_object()
+        .to_any();
+    let literal = Object::from_static(&OBJECT).to_any();
+    let check = |value: &Any, name: &str, expected: bool| {
+        let key = String::from_utf8(name);
+        let before = descriptor_loads();
+        assert_eq!(borrowed(|| value.in_(&key)), Ok(expected.to_any()));
+        assert_eq!(descriptor_loads(), before);
+    };
+    for value in [&array, &object, &literal] {
+        check(value, "0", true);
+        check(value, "1", false);
+        check(value, "toString", false);
+    }
+    for key in ["00", "01", "-0", "+0", "0.0", "4294967296"] {
+        check(&array, key, false);
+    }
+    check(&array, "length", true);
+    check(&object, "length", false);
+    check(&function(), "length", true);
+    check(&function(), "0", false);
+    let length = String::from_utf8("length");
+    for value in [
+        Any::undefined(),
+        Nullish::Null.to_any(),
+        String::from_utf8("abc").into(),
+        n(1.0),
+        true.to_any(),
+        BigInt::from(1u64).to_any(),
+    ] {
+        assert_eq!(
+            borrowed(|| value.in_(&length)),
+            Err(String::from_utf8("in: not an object").into())
+        );
+    }
 }

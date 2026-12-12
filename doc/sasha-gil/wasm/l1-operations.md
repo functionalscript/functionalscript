@@ -37,7 +37,7 @@ Sources: [`nanvm/lib/src/vm`](../../../nanvm/lib/src/vm/mod.rs),
 
 **Proposed:** C. The repository already works this way in one place:
 `runtime.in` is a body in FJS that an executor may replace natively
-([in-native-substitution.md](../../../nanvm/lib/todo/in-native-substitution.md)).
+([`Any::in_` in NaNVM](../../../nanvm/lib/src/vm/any/in_.rs)).
 C applies that to all of L1.
 
 ## Consequences

@@ -66,7 +66,7 @@ export const proof = {
     linkedScope: () => {
         const captured = /** @type {const} */ ({ id: 'Object.is', local: 'builtin_object_is', direct: false })
         /** @type {Options} */
-        const linked = { ...options, tuple: true, links: [captured, { id: 'Number.isNaN', local: 'builtin_number_is_nan', direct: true }], capturedLinks: () => [captured] }
+        const linked = { ...options, tuple: true, links: [captured, { id: 'Number.isNaN', local: 'builtin_number_is_nan', direct: true }] }
         /** @type {Value} */
         const closure = ['function', { ...fn, body: yielding([['Object.is']]) }]
         const body = yielding([['array', [closure, ['Number.isNaN']]]])
@@ -76,6 +76,12 @@ export const proof = {
         assert(source.includes('Ok(('), source)
         const onlyLinked = unwrap(scope(body, { ...linked, runtime: null })).lines.join('\n')
         assert(onlyLinked.includes('let _frame = Function::frame(_self);') && onlyLinked.includes('_frame.item(0)'), onlyLinked)
+        // A function carries, once, what it reads and what the functions it makes read; the module reads its own local.
+        /** @type {Value} */
+        const outer = ['function', { ...fn, target: { kind: 'function', index: 1 }, body: yielding([['array', [closure, ['Object.is']]]]) }]
+        const nested = unwrap(scope(yielding([['array', [outer, ['Object.is']]]]), { ...linked, runtime: null })).lines.join('\n')
+        assert(nested.includes('fjs_0 }, 1, [_frame.item(0)], ') && nested.includes('.to_any(), _frame.item(0)].to_array()'), nested)
+        assert(nested.includes('fjs_1 }, 1, [builtin_object_is.clone()], ') && nested.endsWith('.to_any(), builtin_object_is.clone(),))'), nested)
     },
     knownStringDescriptors: () => {
         const rust = print([], ['array', [...Object.keys(knownStrings), 'constructor']])
@@ -117,10 +123,10 @@ export const proof = {
     },
     groupedClosures: () => {
         const group = [x, y]
-        /** @type {(peer: BindingId) => Value} */
-        const member = peer => ['function', { ...fn, target: { ...fn.target, member: peer === y ? 0 : 1 }, group, parameters: [], rest: null, self: null,
+        /** @type {(peer: BindingId, read?: readonly Value[]) => Value} */
+        const member = (peer, read = []) => ['function', { ...fn, target: { ...fn.target, member: peer === y ? 0 : 1 }, group, parameters: [], rest: null, self: null,
             captures: [{ binding: rest, value: ['ref', rest] }, { binding: peer, value: ['ref', peer] }],
-            body: yielding([['array', [['ref', peer], ['ref', rest]]]]),
+            body: yielding([['array', [['ref', peer], ['ref', rest], ...read]]]),
         }]
         /** @type {(slot: Value) => Block['statements']} */
         const declarations = slot => [['define', rest, slot], ['define', x, member(y)], ['define', y, member(x)]]
@@ -136,9 +142,11 @@ export const proof = {
             { ...options, runtime: null }, [], true))
         assert(untagged(bare).includes('Function::function_group([_b2.clone()]'))
         assert(usesOf(bareUses).vm.includes('GroupEntry'))
-        const linked = unwrap(scope({ statements: declarations(42), exit: ['yield', [['ref', x]]] },
-            { ...options, runtime: null, capturedLinks: () => [{ id: 'Object.is', local: 'builtin_object_is', direct: false }] }))
+        // one member reads a linked built-in: the frame the group shares carries it
+        const linked = unwrap(scope({ statements: [['define', rest, 42], ['define', x, member(y, [['Object.is']])], ['define', y, member(x)]], exit: ['yield', [['ref', x]]] },
+            { ...options, runtime: null, links: [{ id: 'Object.is', local: 'builtin_object_is', direct: false }] }))
         assert(linked.lines.join('\n').includes('builtin_object_is.clone()], [GroupEntry'))
+        assert(linked.lines.join('\n').includes('_frame.item(0), _frame.item(1)].to_array()'))
         const dynamic = print(declarations(['+', 1]), ['ref', y])
         assertEq(dynamic.split('Function::function_group(').length, 2)
         assert(dynamic.includes('runtime.clone()], [GroupEntry'))
@@ -169,13 +177,60 @@ export const proof = {
         const memo = print([['define', x, ['+', 1]], ['memo', { binding: y, valueSlot: 3, doneSlot: 4, initializer: yielding([['ref', x]]) }], ['define', rest, ['array', [['ref', x]]]]], ['demand', y])
         assert(memo.includes('[_b0.clone()]'))
         const call = print([...aliases, ['define', rest, ['()', ['ref', y], []]]], ['ref', rest])
-        assert(call.includes('Any::call_refs(_b0,'))
+        assert(call.includes('Any::call_refs(&_b0,'))
         const borrowed = print(aliases, ['()', ['ref', x], [['ref', y], ['ref', x]]])
-        assert(borrowed.includes('&[&_b0, &_b0]'), borrowed)
+        assert(borrowed.includes('Any::call_refs(&_b0, &[&_b0, &_b0])'), borrowed)
         const updated = print([['slot', x, 1, true]], ['()', ['ref', x], [
             ['ref', x], ['block', { statements: [['write', x, 2]], exit: ['yield', [['ref', x]]] }],
         ]])
-        assert(updated.includes('&[&_b0.clone(), &{'), updated)
+        assert(updated.includes('Any::call_refs(&_b0.clone(), &[&_b0.clone(), &{'), updated)
+    },
+    /**
+     * A call only reads its callee and its arguments. A slot of the frame or
+     * of the arguments is lent to it, whatever a later operand does, and what
+     * the function keeps is still read as a value. A binding that is no slot
+     * has nothing to lend.
+     */
+    aCallBorrowsTheSlotsItReads: () => {
+        const captured = 9
+        /** @type {(body: Value) => string} */
+        const called = body => print([['define', y, ['+', 1]]], ['function', {
+            ...fn, self: null, rest: null, captures: [{ binding: captured, value: ['ref', y] }], body: yielding([body]),
+        }])
+        const fixed = called(['()', ['ref', captured], [['ref', x], ['+', ['ref', x]], ['ref', captured]]])
+        assert(fixed.includes('Any::call_refs(&_frame.lend(0), &[&Any::lend_argument(_args, 0), &('), fixed)
+        assert(fixed.includes('Any::argument(_args, 0)') && fixed.includes(', &_frame.lend(0)])'), fixed)
+        const spread = called(['()', ['ref', captured], [['...', ['ref', x]]]])
+        assert(spread.includes('Any::call(&_frame.lend(0), '), spread)
+        const kept = called(['array', [['ref', captured], ['ref', x]]])
+        assert(kept.includes('[_frame.item(0), Any::argument(_args, 0)]'), kept)
+        const itself = print([], ['function', { ...fn, rest: null, body: yielding([['()', ['ref', y], [1]]]) }])
+        assert(itself.includes('Any::call_refs(&Function::from_static(_descriptor).to_any(), &[&f64_any('), itself)
+        assert(text(['()', 1, []]).startsWith('(Any::call_refs(&f64_any('))
+    },
+    /**
+     * A member access only reads its receiver, and its chain holds the
+     * receiver until it ends. A slot is lent to it. A local is read in place
+     * where nothing the chain runs can write it: the key is at hand and no
+     * step follows the read. Anywhere else a local is a copy.
+     */
+    aMemberAccessBorrowsItsReceiver: () => {
+        /** @type {Value} */
+        const local = ['ref', x]
+        assertEq(text(['.', local, 'a']), '(Any::dot(&_b0, string_any("a")).end())?')
+        assertEq(text(['.', local, ['Number', ['ref', y]]]), '(Any::dot(&_b0, (Any::number(_b1.clone()))?).end())?')
+        assertEq(text(['?.', local, 'a']), '(Any::option_dot(&_b0, || Ok(string_any("a"))).end())?')
+        assertEq(text(['memberPresent', local, 'a']), '(Any::member_present(&_b0, string_any("a"), &runtime))?')
+        /** @type {Value} */
+        const made = ['+', 1]
+        assert(text(['.', local, ['Number', made]]).startsWith('(Any::dot(&_b0.clone(), ('))
+        assert(text(['memberPresent', local, ['Number', made]]).startsWith('(Any::member_present(&_b0.clone(), ('))
+        assert(text(['.', local, 'a', ['|()', []]]).startsWith('(Any::dot(&_b0.clone(), string_any("a")).end_call(&runtime, '))
+        const slots = print([['define', y, ['+', 1]]], ['function', {
+            ...fn, self: null, rest: null, captures: [{ binding: 9, value: ['ref', y] }],
+            body: yielding([['array', [['.', ['ref', 9], 'a', ['|()', []]], ['.', ['ref', x], ['Number', made]]]]]),
+        }])
+        assert(slots.includes('Any::dot_index(&_frame.lend(0), ') && slots.includes('Any::dot_index(&Any::lend_argument(_args, 0), Index::Number(Any::number_value('), slots)
     },
     nativeStrings: () => {
         const body = yielding([['array', ['hi', 'hi', ['function', fn]]]])
@@ -264,7 +319,7 @@ export const proof = {
         const arrow = v => ['function', { ...fn, body: yielding([v]) }]
         /** @type {readonly Value[]} */
         const reads = [
-            ['Object.is'], ['structEq'], ['Boolean', 1], ['in', 'x', 1], ['memberPresent', 1, 'x'], ['tryFold', 0, 1, 2, 3],
+            ['Object.is'], ['structEq'], ['Boolean', 1], ['memberPresent', 1, 'x'], ['tryFold', 0, 1, 2, 3],
             ['.', 1, 'a', ['|.', 'b', ['|()', []]]],
         ]
         for (const value of reads) {
@@ -273,6 +328,10 @@ export const proof = {
             assert(rust.includes('[runtime.clone()]'))
             assert(rust.includes('[_frame.item(0)]'))
         }
+        const membership = print([], arrow(['in', 'x', ['ref', x]]))
+        assert(membership.includes('StaticFunction'))
+        assert(membership.includes('Any::in_(&Any::lend_argument(_args, 0), &String::from_static('))
+        assert(!membership.includes('runtime') && !membership.includes('ascii("in")'))
         const simple = arrow(['.', 1, 'x'])
         const nested = print([], arrow(simple))
         assertEq(nested.split('Function::from_static(&VALUE)').length, 2)
@@ -324,7 +383,7 @@ export const proof = {
         /** @type {(value: Value) => Value} */
         const wrapper = value => ['function', { ...fn, captures: [{ binding: rest, value: ['ref', y] }], body: yielding([value]) }]
         const own = print(defs, wrapper(['.', ['ref', rest], 'f', ['|()', []]]))
-        assert(own.includes('Any::dot(Object::from_static(&OBJECT_0).to_any(),'))
+        assert(own.includes('Any::dot_index(&Object::from_static(&OBJECT_0).to_any(),'))
         assert(own.includes('.end_call_native('))
         const terminal = print(defs, wrapper(['.', ['ref', rest], 'f', ['|!()', []]]))
         assert(terminal.includes('.end_call_native('))
@@ -334,7 +393,7 @@ export const proof = {
         assert(runtimeArg.includes('Function::function_with_text'))
         const missing = print(defs, wrapper(['.', ['ref', rest], 'missing', ['|()', []]]))
         assert(missing.includes('Function::function_with_text'))
-        assert(missing.includes('.end_call(&_frame.item(1)'))
+        assert(missing.includes('.end_call(&_frame.lend(1)'))
     },
     nativeKeys: () => {
         const output = unwrap(scopeTagged(yielding([['object', [[':', 'default', 'default']]]]), options))
@@ -349,14 +408,39 @@ export const proof = {
         ]
         const printed = unwrap(scopeTagged(yielding([['array', values]]), options))
         assert(printed.uses.unstable.includes('static_read_keys'))
+        assert(printed.uses.vm.includes('Index'))
         const rust = printed.lines.map(untagged).join('\n')
         assert(!rust.includes('string_any') && !rust.includes('LITERAL_undefined'))
         assert(rust.includes('static LITERAL_2: StaticString = utf16(&[55296]);'))
+        assert(rust.includes('Index::String(&LITERAL_0)).dot_index(|| Ok(Index::String(&LITERAL_1)))'))
+        assert(rust.includes('|| Ok(Index::String(&LITERAL_2))'))
+        assert(rust.includes('Any::member_present_index('))
         const core = unwrap(scopeTagged(yielding([['Math.abs']]), { ...options, runtime: null }))
         assert(core.lines.join('').includes('StaticString'))
         // A string literal is spelled only in a descriptor, never built when the module runs.
         assert(rust.includes('StaticString = ascii("a");'))
         assert(!quoted(printed.lines.map(untagged)) && !quoted(core.lines.map(untagged)))
+    },
+    numericIndices: () => {
+        const read = (/** @type {number | string} */ key) => print([], ['.', null, key])
+        assertEq(read(0), 'Any::dot_index(&Nullish::Null.to_any(), Index::Element(0)).end()')
+        assertEq(read(-0), read(0))
+        assertEq(print([], ['.', null, ['Number', -0]]), read(0))
+        assert(read('-0').includes('ascii("-0")'))
+        assert(print([], -0).includes('f64_any(0x8000000000000000)'))
+        assert(read(0xffff_ffff).includes('Index::Element(4294967295)'))
+        for (const n of [0x1_0000_0000, -7.8, -1, 1.5, 1e-7, NaN, Infinity, -Infinity]) {
+            assertEq(read(n), read(String(n)))
+        }
+        const shared = print([], ['array', [['.', null, ['Number', -7.8]], ['.', null, '-7.8'], '-7.8']])
+        assertEq(shared.split('ascii("-7.8")').length, 2)
+        assertEq(shared.split('Index::String(&LITERAL_0)').length, 3)
+        assert(shared.includes('String::from_static(&LITERAL_0).to_any()'))
+        const computed = /** @type {const} */ (['Number', 1n])
+        const key = 'Index::Number(Any::number_value(BigInt::from_static(&LITERAL_0).to_any())?)'
+        const optional = print([], ['?.', null, computed, ['|.', computed]])
+        assert(optional.includes(`Any::option_dot_index(&Nullish::Null.to_any(), || Ok(${key})).dot_index(|| Ok(${key})).end()`), optional)
+        assert(print([], ['memberPresent', null, computed]).includes(`Any::member_present_index(&Nullish::Null.to_any(), ${key}, &runtime)`))
     },
     nativePrimitiveObjects: () => {
         /** @type {Value} */
@@ -475,11 +559,8 @@ export const proof = {
             assert(text(value).endsWith('?'))
             assert(text(value, true).length > 0)
         }
-        // the entry check is the runtime's `in` body called with the key
-        // and the value, the naive spelling a VM may substitute; with no
-        // runtime in scope it is refused, as a member call is
-        assert(text(['in', 'x', 1], true).startsWith('Any::call((Any::dot(runtime.clone(), string_any("in")).end())?, [string_any("x"), '))
-        assertEq(valueTagged(['in', 'x', 1], { ...options, runtime: null }, [], false)[0], 'error')
+        assertEq(text(['in', 'x', 1], true), 'Any::in_(&f64_any(0x3ff0000000000000), &string_key("x"))')
+        assertEq(valueTagged(['in', 'x', 1], { ...options, runtime: null }, [], false)[0], 'ok')
         // a logical operator is its VM method, the right operand a thunk
         assertEq(text(['||', 0, 1], true), 'Any::logical_or(f64_any(0x0), || Ok(f64_any(0x3ff0000000000000)))')
         assert(text(['&&', 0, 1], true).startsWith('Any::logical_and('))
@@ -494,7 +575,7 @@ export const proof = {
         const marked = unwrap(fromTagged(tagged))
         assert(marked.some(([word, kind]) => word === 'let' && kind === 'keyword'))
         assertEq(toText(marked),
-            '{ let (fold_args, fold_body) = ([_b0.clone(), _b1.clone(), _b2.clone(), f64_any(0x0)].to_array().to_any(), (Any::dot(runtime.clone(), string_any("tryFold")).end())?); Any::call(fold_body, fold_args) }')
+            '{ let (fold_args, fold_body) = ([_b0.clone(), _b1.clone(), _b2.clone(), f64_any(0x0)].to_array().to_any(), (Any::dot(&runtime, string_any("tryFold")).end())?); Any::call(&fold_body, fold_args) }')
         assertStructurallySame(unwrap(plainPrinter.value(fold, options, [], true)), [toText(marked), uses])
         assertStructurallySame(valueTagged(fold, { ...options, runtime: null }),
             ['error', ['a tryFold operator with no runtime in scope', fold]])
@@ -502,9 +583,9 @@ export const proof = {
     /** Boolean dispatches through the shared body and retains its operand once. */
     booleanRuntime: () => {
         assertEq(text(['Boolean', 0], true),
-            '{ let (boolean_value, boolean_body) = (f64_any(0x0), (Any::dot(runtime.clone(), string_any("Boolean")).end())?); Any::call(boolean_body, [boolean_value].to_array().to_any()) }')
+            '{ let (boolean_value, boolean_body) = (f64_any(0x0), (Any::dot(&runtime, string_any("Boolean")).end())?); Any::call(&boolean_body, [boolean_value].to_array().to_any()) }')
         assertEq(text(['Boolean', ['()', ['ref', x], []]], true),
-            '{ let (boolean_value, boolean_body) = ((Any::call_refs(_b0.clone(), &[]))?, (Any::dot(runtime.clone(), string_any("Boolean")).end())?); Any::call(boolean_body, [boolean_value].to_array().to_any()) }')
+            '{ let (boolean_value, boolean_body) = ((Any::call_refs(&_b0, &[]))?, (Any::dot(&runtime, string_any("Boolean")).end())?); Any::call(&boolean_body, [boolean_value].to_array().to_any()) }')
         assertStructurallySame(valueTagged(['Boolean', 0], { ...options, runtime: null }),
             ['error', ['a Boolean operator with no runtime in scope; the core may not use what it defines', ['Boolean', 0]]])
     },
@@ -544,7 +625,7 @@ export const proof = {
         /** @type {Value} */
         const object = ['object', [[':', key, value]]]
         /** @type {string} */
-        const converted = 'property_item(((Any::call_refs(_b0.clone(), &[]))?).to_string()?, (Any::call_refs(_b1.clone(), &[]))?)'
+        const converted = 'property_item(((Any::call_refs(&_b0, &[]))?).to_string()?, (Any::call_refs(&_b1, &[]))?)'
         assertEq(text(object, true), `Ok(spread_object([${converted}]))`)
         assertEq(text(object), `spread_object([${converted}])`)
         assertStructurallySame(unwrap(scope(yielding([object]), options)).uses, {
@@ -589,12 +670,12 @@ export const proof = {
         const later = ['()', ['ref', x], []]
         const values = /** @type {const} */ ([['...', null], later])
         /** @type {string} */
-        const expanded = 'spread_array([spread_item(Nullish::Null.to_any())?, value_item((Any::call_refs(_b0.clone(), &[]))?)])'
+        const expanded = 'spread_array([spread_item(Nullish::Null.to_any())?, value_item((Any::call_refs(&_b0, &[]))?)])'
         assertEq(text(['array', values], true), expanded)
         assertEq(text(['array', values]), `(${expanded})?`)
         // The callee is the first Rust call argument; expansion belongs to
         // the following argument array, before its later operand call.
-        assertEq(text(['()', later, values], true), `Any::call((Any::call_refs(_b0.clone(), &[]))?, (${expanded})?)`)
+        assertEq(text(['()', later, values], true), `Any::call(&(Any::call_refs(&_b0, &[]))?, (${expanded})?)`)
         // Failure of the spread operand itself propagates before iterator
         // admission, which has its own question mark at the item boundary.
         assertEq(text(['array', [['...', ['Number', null]], 1]], true),
@@ -610,9 +691,9 @@ export const proof = {
     selectedSpreadRegions: () => {
         const args = /** @type {const} */ ([['...', null], ['()', ['ref', x], []]])
         /** @type {string} */
-        const items = 'spread_array([spread_item(Nullish::Null.to_any())?, value_item((Any::call_refs(_b0.clone(), &[]))?)])'
+        const items = 'spread_array([spread_item(Nullish::Null.to_any())?, value_item((Any::call_refs(&_b0, &[]))?)])'
         assertEq(text(['.', ['()', ['ref', y], []], 'slice', ['|()', args]], true),
-            `Any::known_dot((Any::call_refs(_b1.clone(), &[]))?, &member_functions::SLICE).end_call(|| ${items})`)
+            `Any::known_dot((Any::call_refs(&_b1, &[]))?, &member_functions::SLICE).end_call(|| ${items})`)
         assertEq(text(['.', 'abc', 'slice', ['|?.()', args]], true),
             `Any::known_dot(string_any("abc"), &member_functions::SLICE).option_call(|| ${items}).end()`)
         assertEq(text(['?.', null, 'slice', ['|()', args]], true),
@@ -624,8 +705,8 @@ export const proof = {
     },
     memberPresence: () => {
         assertEq(text(['memberPresent', ['array', []], 'at'], true), 'Any::known_member_present(Array::default().to_any(), &member_functions::AT)')
-        assertEq(text(['memberPresent', ['array', []], 0]), '(Any::member_present(Array::default().to_any(), f64_any(0x0), &runtime))?')
-        assertEq(text(['memberPresent', ['array', [1]], ['Number', '0']], true), 'Any::member_present([f64_any(0x3ff0000000000000)].to_array().to_any(), (Any::number(string_any("0")))?, &runtime)')
+        assertEq(text(['memberPresent', ['array', []], 0]), '(Any::member_present(&Array::default().to_any(), f64_any(0x0), &runtime))?')
+        assertEq(text(['memberPresent', ['array', [1]], ['Number', '0']], true), 'Any::member_present(&[f64_any(0x3ff0000000000000)].to_array().to_any(), (Any::number(string_any("0")))?, &runtime)')
         const chained = text(['?.', null, 'nested', ['|.', 'charCodeAt', ['|()', []]]], true)
         assert(chained.includes('.known_dot(&member_functions::CHAR_CODE_AT).call(|| Ok([])).end()'), chained)
         const captured = text(['function', { ...fn, rest: null, self: null, body: yielding([['memberPresent', ['array', []], 'at']]) }])
@@ -665,7 +746,7 @@ export const proof = {
         assertEq(absent.includes(' else '), false)
         // Omitting the empty spelling must retain one fallible test evaluation.
         assertEq(absent.split('Any::call_refs(').length - 1, 1)
-        assert(absent.includes('Any::to_boolean(&(Any::call_refs(_b0.clone(), &[]))?)'))
+        assert(absent.includes('Any::to_boolean(&(Any::call_refs(&_b0, &[]))?)'))
         assert(absent.includes('return Ok(f64_any(0x401c000000000000));'))
         const required = unwrap(scope({ statements: [['if', condition, yes, { statements: [], exit: ['throw', 3] }]], exit: ['yield', [0]] }, options)).lines.join('\n')
         assert(required.includes(' else '))
@@ -846,7 +927,7 @@ export const proof = {
         for (const value of values) { assert(text(value).includes('Any::')) }
     },
     structuralEquality: () => {
-        assert(text(['structEq']).includes('Any::call_args(Function::frame(_self).item(0), _args)'))
+        assert(text(['structEq']).includes('Any::call_args(&Function::frame(_self).lend(0), _args)'))
         assertEq(valueTagged(['structEq'], { ...options, runtime: null })[0], 'error')
     },
     // The empty reference map is NaNVM's own: a new native map wherever
