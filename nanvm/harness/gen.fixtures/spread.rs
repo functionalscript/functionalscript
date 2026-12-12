@@ -2,8 +2,8 @@
 
 use nanvm_lib::vm::unstable::{f64_any, spread_array, spread_item, value_item};
 use nanvm_lib::vm::{
-    Any, Array, Function, StaticAny, StaticArray, StaticFunction, StaticString, String, ToAny,
-    ToArray, ToObject, Values, ascii, member_functions,
+    Any, Array, Function, Index, StaticAny, StaticArray, StaticFunction, StaticString, String,
+    ToAny, ToArray, ToObject, Values, ascii, member_functions,
 };
 
 const fn utf16(units: &'static [u16]) -> StaticString {
@@ -26,6 +26,6 @@ pub fn module() -> Result<Any, Any> {
     Ok([(String::from_static(&LITERAL_1), {
         static ARRAY_0: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x3ff0000000000000)), StaticAny::Number(f64::from_bits(0x4000000000000000))]);
         let _b0: Any = Array::from_static(&ARRAY_0).to_any();
-        [(spread_array([value_item(f64_any(0x0)), spread_item(_b0.clone())?, value_item(f64_any(0x4008000000000000))]))?, (spread_array([spread_item(String::from_static(&LITERAL_2).to_any())?]))?, (Any::call(&_b4.clone(), (spread_array([spread_item(_b0.clone())?, value_item(f64_any(0x4010000000000000))]))?))?, (Any::dot(&(spread_array([spread_item(_b0.clone())?, spread_item(_b0.clone())?]))?, String::from_static(&LITERAL_3).to_any()).end())?, (Any::known_dot(_b0.clone(), &member_functions::AT).end_call(|| spread_array([spread_item({ static VALUE: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x3ff0000000000000))]); Array::from_static(&VALUE).to_any() })?])))?].to_array().to_any()
+        [(spread_array([value_item(f64_any(0x0)), spread_item(_b0.clone())?, value_item(f64_any(0x4008000000000000))]))?, (spread_array([spread_item(String::from_static(&LITERAL_2).to_any())?]))?, (Any::call(&_b4.clone(), (spread_array([spread_item(_b0.clone())?, value_item(f64_any(0x4010000000000000))]))?))?, (Any::dot_index(&(spread_array([spread_item(_b0.clone())?, spread_item(_b0.clone())?]))?, Index::String(&LITERAL_3)).end())?, (Any::known_dot(_b0.clone(), &member_functions::AT).end_call(|| spread_array([spread_item({ static VALUE: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x3ff0000000000000))]); Array::from_static(&VALUE).to_any() })?])))?].to_array().to_any()
     })].to_object().to_any())
 }

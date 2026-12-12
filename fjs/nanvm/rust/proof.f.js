@@ -364,7 +364,7 @@ export const proof = {
                 { name: 'primitive', args: [null], expected: throws },
             ] }],
         }))
-        for (const call of ['Any::in_(', 'assert_eq!(actual, scope(', 'Any::dot(&rt, ']) {
+        for (const call of ['Any::in_(', 'assert_eq!(actual, scope(', 'Any::dot_index(&rt, ']) {
             assertEq(rust.split(call).length, 3, call)
         }
     },

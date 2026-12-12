@@ -2,8 +2,8 @@
 
 use nanvm_lib::vm::unstable::f64_any;
 use nanvm_lib::vm::{
-    Any, Function, Object, StaticAny, StaticFunction, StaticObject, StaticString, String, ToAny,
-    ToArray, ToObject, Values, ascii,
+    Any, Function, Index, Object, StaticAny, StaticFunction, StaticObject, StaticString, String,
+    ToAny, ToArray, ToObject, Values, ascii,
 };
 
 #[rustfmt::skip]
@@ -14,6 +14,6 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_2: StaticString = ascii("x");
     Ok({ static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_8(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
         let _b362: Any = Any::rest(_args, 0).to_any();
-        Any::in_(&(Any::dot(&[[(String::from_static(&LITERAL_2), f64_any(0x3ff0000000000000))].to_object().to_any(), Object::default().to_any()].to_array().to_any(), (Any::number((Any::dot(&_b362, f64_any(0x0)).end())?))?).end())?, &String::from_static(&LITERAL_2))
+        Any::in_(&(Any::dot_index(&[[(String::from_static(&LITERAL_2), f64_any(0x3ff0000000000000))].to_object().to_any(), Object::default().to_any()].to_array().to_any(), Index::Number(Any::number_value((Any::dot_index(&_b362, Index::Element(0)).end())?)?)).end())?, &String::from_static(&LITERAL_2))
     } fjs_8 }, length: 0, text: Some(&LITERAL_1) }; StaticObject(&[(&LITERAL_0, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() })
 }

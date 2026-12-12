@@ -53,15 +53,8 @@ const literal = (rust, text) => {
     return before.slice(before.lastIndexOf('LITERAL_'))
 }
 
-/**
- * The load of the string literal `text`, read where the string is used.
- * @type {(rust: string, text: string) => string}
- */
-const loaded = (rust, text) => `String::from_static(&${literal(rust, text)})`
-
-/** The string literal `text` loaded as a value. @type {(rust: string, text: string) => string} */
-const loadedValue = (rust, text) => `${loaded(rust, text)}.to_any()`
-
+/** The string literal `text` as a property index. @type {(rust: string, text: string) => string} */
+const propertyIndex = (rust, text) => `Index::String(&${literal(rust, text)})`
 
 /** The string literal `text` as the key of a static object's entry. @type {(rust: string, text: string) => string} */
 const staticKey = (rust, text) => `(&${literal(rust, text)}, `
@@ -110,7 +103,7 @@ export const proof = {
         /** @type {Exp} */
         const statics = [',', [['.', null, 'outer'], [',', [['.', null, 'inner'], object([['Object.f', entry]])]]]]
         const rust = assertOk(generateRuntime(module(statics, object([]))))
-        inOrder(rust, [loadedValue(rust, 'outer'), loadedValue(rust, 'inner'), loadedValue(rust, 'entry'), loadedValue(rust, 'imported'), '\n    Ok('])
+        inOrder(rust, [propertyIndex(rust, 'outer'), propertyIndex(rust, 'inner'), propertyIndex(rust, 'entry'), propertyIndex(rust, 'imported'), '\n    Ok('])
         assert(rust.includes('ascii("function f() { [native code] }")'))
     },
     exportInitializationKeepsRawOrder: () => {
@@ -121,7 +114,7 @@ export const proof = {
         /** @type {Exp} */
         const source = [',', [['.', null, 'module'], object([['runtime', runtimeFirst], ['statics', staticsSecond]])]]
         const rust = assertOk(generateRuntime(source))
-        inOrder(rust, [loadedValue(rust, 'module'), 'Err::<Any, Any>(f64_any(0x401c000000000000))', 'Err::<Any, Any>(f64_any(0x405ec00000000000))', '\n    Ok('])
+        inOrder(rust, [propertyIndex(rust, 'module'), 'Err::<Any, Any>(f64_any(0x401c000000000000))', 'Err::<Any, Any>(f64_any(0x405ec00000000000))', '\n    Ok('])
     },
     duplicateExportsKeepEarlierInitializationAndLastMetadata: () => {
         /** @type {Exp} */
@@ -141,7 +134,7 @@ export const proof = {
         /** @type {Exp} */
         const value = ['[]', [statics, body, body]]
         const rust = assertOk(generateRuntime(module(statics, value)))
-        assertEq(occurrences(loadedValue(rust, 'once'))(rust), 1)
+        assertEq(occurrences(propertyIndex(rust, 'once'))(rust), 1)
         assertEq(occurrences('ascii("function f() { [native code] }")')(rust), 1)
         assertEq(occurrences(staticKey(rust, 'Object.f'))(rust), 1)
         assert(!rust.includes('ascii("()=>7")'))
@@ -151,8 +144,8 @@ export const proof = {
         const second = /** @type {Exp} */ (['.', null, 'second'])
         const source = /** @type {Exp} */ ([',', [first, [',', [second, module(object([]), object([]))]]]])
         const rust = assertOk(generateRuntime(source))
-        const firstAt = rust.indexOf(loadedValue(rust, 'first'))
-        const secondAt = rust.indexOf(loadedValue(rust, 'second'))
+        const firstAt = rust.indexOf(propertyIndex(rust, 'first'))
+        const secondAt = rust.indexOf(propertyIndex(rust, 'second'))
         const resultAt = rust.indexOf('\n    Ok(')
         assert(firstAt >= 0 && secondAt > firstAt && resultAt > secondAt)
         assert(refusal([',', []]).startsWith('the runtime module is no object of exports: '))
@@ -163,13 +156,13 @@ export const proof = {
         const statics = /** @type {Exp} */ ([',', [['.', null, 'table'], object([['Object.f', ['.', imported, 'f']]])]])
         const rust = assertOk(generateRuntime(module(statics)))
         assert(rust.includes('ascii("function f() { [native code] }")'))
-        assert(rust.includes(loadedValue(rust, 'imported')) && rust.includes(loadedValue(rust, 'table')))
+        assert(rust.includes(propertyIndex(rust, 'imported')) && rust.includes(propertyIndex(rust, 'table')))
         const direct = /** @type {Exp} */ ([',', [['.', null, 'direct'], body]])
         const directRust = assertOk(generateRuntime(module(object([['Object.f', direct]]))))
-        assert(directRust.includes('ascii("function f() { [native code] }")') && directRust.includes(loadedValue(directRust, 'direct')))
+        assert(directRust.includes('ascii("function f() { [native code] }")') && directRust.includes(propertyIndex(directRust, 'direct')))
         const native = /** @type {Exp} */ ([',', [['.', null, 'native'], ['Object.entries']]])
         const nativeRust = assertOk(generateRuntime(module(object([['Object.entries', native]]))))
-        assert(nativeRust.includes('Any::entries(') && nativeRust.includes(loadedValue(nativeRust, 'native')))
+        assert(nativeRust.includes('Any::entries(') && nativeRust.includes(propertyIndex(nativeRust, 'native')))
         assertEq(refusal(module(object([['Object.f', [',', []]]]))), 'a built-in that is no function: Object.f')
     },
     nativeRuntime: () => {
@@ -354,7 +347,7 @@ export const proof = {
             '"function is() { [native code] }"',
             'builtin_object_is.clone()',
             `&member_functions::CONCAT).end_call(`,
-            `(Any::dot(&runtime, ${loadedValue(rust, 'Boolean')}).end())?`,
+            `(Any::dot_index(&runtime, ${propertyIndex(rust, 'Boolean')}).end())?`,
         ]) {
             assert(rust.includes(line), line)
         }

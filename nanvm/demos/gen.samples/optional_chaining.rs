@@ -2,8 +2,8 @@
 
 use nanvm_lib::vm::unstable::f64_any;
 use nanvm_lib::vm::{
-    Any, Function, Nullish, Object, StaticAny, StaticFunction, StaticObject, StaticString, String,
-    ToAny, ToArray, ToObject, Values, ascii,
+    Any, Function, Index, Nullish, Object, StaticAny, StaticFunction, StaticObject, StaticString,
+    String, ToAny, ToArray, ToObject, Values, ascii,
 };
 
 #[rustfmt::skip]
@@ -29,8 +29,8 @@ pub fn module() -> Result<Any, Any> {
         Function::function_with_text({ fn fjs_14(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
             let _frame = Function::frame(_self);
             let _b704: Any = Any::rest(_args, 0).to_any();
-            let _b9: Any = (Any::dot(&[_frame.item(0), Nullish::Null.to_any()].to_array().to_any(), (Any::number((Any::dot(&_b704, f64_any(0x0)).end())?))?).end())?;
-            Ok([(Any::option_dot(&_b9.clone(), || Ok(String::from_static(&LITERAL_1).to_any())).dot(|| Ok(String::from_static(&LITERAL_2).to_any())).end())?, (Any::option_dot(&_b9.clone(), || Ok(String::from_static(&LITERAL_3).to_any())).call(&_frame.lend(1), || Ok([f64_any(0x4000000000000000)].to_array().to_any())).end())?, (Any::option_dot(&_b9.clone(), || Ok(String::from_static(&LITERAL_3).to_any())).option_call(&_frame.lend(1), || Ok([f64_any(0x4008000000000000)].to_array().to_any())).end())?].to_array().to_any())
+            let _b9: Any = (Any::dot_index(&[_frame.item(0), Nullish::Null.to_any()].to_array().to_any(), Index::Number(Any::number_value((Any::dot_index(&_b704, Index::Element(0)).end())?)?)).end())?;
+            Ok([(Any::option_dot_index(&_b9.clone(), || Ok(Index::String(&LITERAL_1))).dot_index(|| Ok(Index::String(&LITERAL_2))).end())?, (Any::option_dot_index(&_b9.clone(), || Ok(Index::String(&LITERAL_3))).call(&_frame.lend(1), || Ok([f64_any(0x4000000000000000)].to_array().to_any())).end())?, (Any::option_dot_index(&_b9.clone(), || Ok(Index::String(&LITERAL_3))).option_call(&_frame.lend(1), || Ok([f64_any(0x4008000000000000)].to_array().to_any())).end())?].to_array().to_any())
         } fjs_14 }, 0, [_b3.clone(), runtime.clone()], Some(String::from_static(&LITERAL_5))).to_any()
     })].to_object().to_any())
 }

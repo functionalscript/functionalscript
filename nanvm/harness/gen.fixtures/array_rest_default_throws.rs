@@ -2,8 +2,8 @@
 
 use nanvm_lib::vm::unstable::{f64_any, spread_array, spread_item, strict_eq};
 use nanvm_lib::vm::{
-    Any, Array, Constructor, Function, Nullish, Object, StaticAny, StaticArray, StaticFunction,
-    StaticObject, StaticString, String, ToAny, Values, ascii, member_functions,
+    Any, Array, Constructor, Function, Index, Nullish, Object, StaticAny, StaticArray,
+    StaticFunction, StaticObject, StaticString, String, ToAny, Values, ascii, member_functions,
 };
 
 #[rustfmt::skip]
@@ -17,7 +17,7 @@ pub fn module() -> Result<Any, Any> {
     static ARRAY_3: StaticArray = StaticArray(&[StaticAny::Nullish(Nullish::Undefined), StaticAny::Number(f64::from_bits(0x3ff0000000000000))]);
     let _b3: Any = Array::from_static(&ARRAY_3).to_any();
     let _b6: Any = if Any::to_boolean(&(Any::instanceof_(&_b3, Constructor::Array))?) { _b3.clone() } else { (spread_array([spread_item(_b3.clone())?]))? };
-    let _b7: Any = (Any::dot(&_b6, f64_any(0x0)).end())?;
+    let _b7: Any = (Any::dot_index(&_b6, Index::Element(0)).end())?;
     let _b777: Any = if Any::to_boolean(&(strict_eq(_b7.clone(), Nullish::Undefined.to_any()))?) { (Any::call_refs(&_b1, &[]))? } else { _b7.clone() };
     let _b778: Any = (Any::known_dot(_b6.clone(), &member_functions::SLICE).end_call(|| Ok([f64_any(0x3ff0000000000000)])))?;
     Ok({ static VALUE: StaticObject = StaticObject(&[(&LITERAL_2, StaticAny::Number(f64::from_bits(0x401c000000000000)))]); Object::from_static(&VALUE).to_any() })

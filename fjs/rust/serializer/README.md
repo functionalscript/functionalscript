@@ -45,8 +45,19 @@ import uses; the target does not rediscover those bindings.
 A scope declares each distinct string and bigint literal once, as a
 `LITERAL_n` static, and loads it wherever the literal is a value, a property
 key or a runtime lookup key. The concrete `String::from_static` and `BigInt::from_static`
-constructors load those descriptors. A value or a binding printed alone has
-nowhere to declare a static and builds its literals by `vm::unstable` call.
+constructors load those descriptors as values.
+
+A property chain in a scope receives an `Index`. A string key uses the
+descriptor directly as `Index::String(&LITERAL_n)`. A precomputed integer
+key in the `u32` range uses `Index::Element`, including both numeric zeros.
+Other precomputed numbers use their JavaScript property names, so
+`Number(-7.8)` and the string `"-7.8"` share a descriptor. The string
+`"-0"` remains distinct from the numeric key `-0`, and a numeric value
+outside a key retains its sign bit. For a dynamic key, the chain evaluates
+`Number(value)` once in the step that needs the key. An optional step that skips the key
+also skips its conversion. A value or a binding printed alone has nowhere
+to declare a static and uses the `Any` property API with literals built
+by `vm::unstable` calls.
 
 The statics come back apart from the scope's lines, for the caller to place,
 with every literal in reach of the scope. A later scope of the same function

@@ -230,7 +230,7 @@ export const proof = {
             ...fn, self: null, rest: null, captures: [{ binding: 9, value: ['ref', y] }],
             body: yielding([['array', [['.', ['ref', 9], 'a', ['|()', []]], ['.', ['ref', x], ['Number', made]]]]]),
         }])
-        assert(slots.includes('Any::dot(&_frame.lend(0), ') && slots.includes('Any::dot(&Any::lend_argument(_args, 0), ('), slots)
+        assert(slots.includes('Any::dot_index(&_frame.lend(0), ') && slots.includes('Any::dot_index(&Any::lend_argument(_args, 0), Index::Number(Any::number_value('), slots)
     },
     nativeStrings: () => {
         const body = yielding([['array', ['hi', 'hi', ['function', fn]]]])
@@ -383,7 +383,7 @@ export const proof = {
         /** @type {(value: Value) => Value} */
         const wrapper = value => ['function', { ...fn, captures: [{ binding: rest, value: ['ref', y] }], body: yielding([value]) }]
         const own = print(defs, wrapper(['.', ['ref', rest], 'f', ['|()', []]]))
-        assert(own.includes('Any::dot(&Object::from_static(&OBJECT_0).to_any(),'))
+        assert(own.includes('Any::dot_index(&Object::from_static(&OBJECT_0).to_any(),'))
         assert(own.includes('.end_call_native('))
         const terminal = print(defs, wrapper(['.', ['ref', rest], 'f', ['|!()', []]]))
         assert(terminal.includes('.end_call_native('))
@@ -408,14 +408,39 @@ export const proof = {
         ]
         const printed = unwrap(scopeTagged(yielding([['array', values]]), options))
         assert(printed.uses.unstable.includes('static_read_keys'))
+        assert(printed.uses.vm.includes('Index'))
         const rust = printed.lines.map(untagged).join('\n')
         assert(!rust.includes('string_any') && !rust.includes('LITERAL_undefined'))
         assert(rust.includes('static LITERAL_2: StaticString = utf16(&[55296]);'))
+        assert(rust.includes('Index::String(&LITERAL_0)).dot_index(|| Ok(Index::String(&LITERAL_1)))'))
+        assert(rust.includes('|| Ok(Index::String(&LITERAL_2))'))
+        assert(rust.includes('Any::member_present_index('))
         const core = unwrap(scopeTagged(yielding([['Math.abs']]), { ...options, runtime: null }))
         assert(core.lines.join('').includes('StaticString'))
         // A string literal is spelled only in a descriptor, never built when the module runs.
         assert(rust.includes('StaticString = ascii("a");'))
         assert(!quoted(printed.lines.map(untagged)) && !quoted(core.lines.map(untagged)))
+    },
+    numericIndices: () => {
+        const read = (/** @type {number | string} */ key) => print([], ['.', null, key])
+        assertEq(read(0), 'Any::dot_index(&Nullish::Null.to_any(), Index::Element(0)).end()')
+        assertEq(read(-0), read(0))
+        assertEq(print([], ['.', null, ['Number', -0]]), read(0))
+        assert(read('-0').includes('ascii("-0")'))
+        assert(print([], -0).includes('f64_any(0x8000000000000000)'))
+        assert(read(0xffff_ffff).includes('Index::Element(4294967295)'))
+        for (const n of [0x1_0000_0000, -7.8, -1, 1.5, 1e-7, NaN, Infinity, -Infinity]) {
+            assertEq(read(n), read(String(n)))
+        }
+        const shared = print([], ['array', [['.', null, ['Number', -7.8]], ['.', null, '-7.8'], '-7.8']])
+        assertEq(shared.split('ascii("-7.8")').length, 2)
+        assertEq(shared.split('Index::String(&LITERAL_0)').length, 3)
+        assert(shared.includes('String::from_static(&LITERAL_0).to_any()'))
+        const computed = /** @type {const} */ (['Number', 1n])
+        const key = 'Index::Number(Any::number_value(BigInt::from_static(&LITERAL_0).to_any())?)'
+        const optional = print([], ['?.', null, computed, ['|.', computed]])
+        assert(optional.includes(`Any::option_dot_index(&Nullish::Null.to_any(), || Ok(${key})).dot_index(|| Ok(${key})).end()`), optional)
+        assert(print([], ['memberPresent', null, computed]).includes(`Any::member_present_index(&Nullish::Null.to_any(), ${key}, &runtime)`))
     },
     nativePrimitiveObjects: () => {
         /** @type {Value} */
