@@ -110,7 +110,7 @@ const load = module => {
         }
     }
     /** Admits one value, outside any call. @type {(v: unknown) => import('../../l0/host/types.ts').Admitted} */
-    const admit = v => admitHostObjects(exports, h.own, [v])[0]
+    const admit = v => admitHostObjects(exports, h.own, [v], { drop: h.imports.drop, memory: h.imports.memory })[0]
     /** Releases one admitted value. @type {(a: import('../../l0/host/types.ts').Admitted) => void} */
     const release = a => dropAdmitted(exports, h.imports.drop, a)
     /** A call that throws, abandoning what it made. */

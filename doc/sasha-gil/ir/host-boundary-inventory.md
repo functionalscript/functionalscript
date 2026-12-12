@@ -491,6 +491,16 @@ Missing witnesses, each a proof that 7b–7e should add:
   `enter`, so the host reads a result after its export returns: a result
   is the host's to read and give back before its next call, and anything
   it keeps past that it holds by a root entry.
+  Built (7c2a, admission by the host): where the program exports Any's
+  builders, the host admits its values into the IR heap itself, with no
+  NaNVM copy: a string that is not short is a new IR string
+  (`host_string`), whose units the host writes at `host_units`; an array
+  and a plain object are built with `array_*` and `object_*`, each item
+  admitted the same way; a function or a long bigint stays the host's own
+  until 7c2b and 7c3. One pass keeps a memo of the arrays and objects that
+  it admitted (D3), so `f(o, o)` sees `o === o` and `[o, o]` holds one IR
+  object twice (`host_dup`), and a value that holds itself is refused.
+  Every admitted IR value, a string too, is rooted until `dropAdmitted`.
 - **7e (representation and exit).** D7, D8. Witnesses 5, 9.
 
 ## 11. Decisions for the owner

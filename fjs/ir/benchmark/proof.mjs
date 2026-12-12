@@ -126,7 +126,7 @@ const calls = (compiled, name, args) => {
     if (typeof exports.init === 'function') { exports.init() }
     // Host objects at entry: admit before the export, outside the program's run budget.
     phase = null
-    const first = admitHostObjects(exports, h.own, args)
+    const first = admitHostObjects(exports, h.own, args, { drop: h.imports.drop, memory: h.imports.memory })
     h.keep()
     phase = run
     const r = /** @type {(...xs: readonly bigint[]) => bigint} */ (exports[name])(...first.map(a => a.box))

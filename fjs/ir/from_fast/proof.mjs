@@ -1916,7 +1916,7 @@ export const proof = {
         const text = name => {
             const body = m.functions.find(([k]) => k === `cross.body.${name}` || k === `bracket.body.${name}`)
             const src = body !== undefined ? body : m.functions.find(([k]) => k === name)
-            return print({ ...m, imports: [], functions: src !== undefined ? [src] : [] })
+            return print({ ...m, imports: [], functions: src !== undefined ? [src] : [], exports: [] })
         }
         // an object of the IR heap, which programs build by default, begins with `object_begin`
         for (const name of ['pair', 'counted', 'both', 'nested', 'chosen']) { assert(!text(name).includes('object_begin'), name) }

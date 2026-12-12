@@ -196,8 +196,8 @@ export const irReader = (readers, memory, read, drop) => (b0, memo = new Map()) 
         if ((kind === 2 || kind === 3) && memo.has(key)) { return memo.get(key) }
         switch (kind) {
             case 1: {
-                const ptr = r.host_units(b)
-                const len = r.host_units_length(b)
+                const ptr = r.host_units(b) >>> 0
+                const len = r.host_units_length(b) >>> 0
                 const bytes = new DataView(memory())
                 if (ptr < 0 || ptr + 2 * len > bytes.byteLength) { throw 'fjs:l0 host: units past the memory' }
                 let out = ''
@@ -334,47 +334,145 @@ const exportOf = (exports, module, name) => {
 }
 
 /**
+ * The host's deep copy of its values into the IR heap (no-Rust 7c2,
+ * host-boundary-inventory.md D3 and D9), where the program exports Any's
+ * builders: a string that is not short is a new string of the IR heap,
+ * whose units the host writes into `memory`; an array and a plain object
+ * are built with Any's `array_*` and `object_*`, each item admitted the
+ * same way; any other value, such as a function or a long bigint, is the
+ * host's own, as `own` makes it. One pass, one call of the answer, keeps a
+ * memo of the arrays and objects it admitted, so the same host value is the
+ * same IR value (`f(o, o)` sees `o === o`), each place a new owner; a value
+ * that holds itself is refused, and a refused pass gives back every owner
+ * that it made before it throws. `null` where the program exports no
+ * builders.
+ *
+ * @type {(exports: WebAssembly.Exports, own: (value: unknown) => bigint, drop: (b: bigint) => void, memory: WebAssembly.Memory | undefined) => ((values: readonly unknown[]) => readonly bigint[]) | null}
+ */
+export const deepAdmitOf = (exports, own, drop, memory) => {
+    const names = ['host_string', 'host_units', 'host_dup', 'array_begin', 'array_push', 'array_seal', 'object_begin', 'object_push', 'object_seal', 'forget']
+    const fs = names.map(k => exportOf(exports, 'any', k))
+    if (memory === undefined || fs.some(f => f === undefined)) { return null }
+    const [string, units, dup, arrayBegin, arrayPush, arraySeal, objectBegin, objectPush, objectSeal, forget] =
+        /** @type {((...xs: readonly (bigint | number)[]) => bigint)[]} */ (fs)
+    /** @type {(v: string) => bigint} */
+    const text = v => {
+        const b = own(v)
+        if (!isRefBits(b)) { return b }
+        drop(b)
+        const s = string(v.length)
+        const ptr = Number(units(s)) >>> 0
+        const bytes = new DataView(memory.buffer)
+        for (let k = 0; k < v.length; k += 1) { bytes.setUint16(ptr + 2 * k, v.charCodeAt(k), true) }
+        return s
+    }
+    return values => {
+        /** The arrays and objects of this pass: each one's IR value, or `null` while it is built. @type {Map<object, bigint | null>} */
+        const memo = new Map()
+        /** @type {(v: unknown) => bigint} */
+        const value = v => {
+            if (typeof v === 'string') { return text(v) }
+            if (!Array.isArray(v) && !plainObject(v)) { return own(v) }
+            const o = /** @type {object} */ (v)
+            const seen = memo.get(o)
+            if (seen === null) { throw 'fjs:l0 host: admission of a value that holds itself' }
+            if (seen !== undefined) { return dup(seen) }
+            memo.set(o, null)
+            /** @type {bigint} */
+            let box
+            if (Array.isArray(v)) {
+                let b = arrayBegin(v.length)
+                try {
+                    for (const x of v) { b = arrayPush(b, value(x)) }
+                } catch (e) {
+                    // a refused item: what the builder holds is given back with it
+                    forget(b)
+                    throw e
+                }
+                box = arraySeal(b)
+            } else {
+                const entries = Object.entries(/** @type {object} */ (v))
+                let b = objectBegin(entries.length)
+                try {
+                    for (const [k, x] of entries) {
+                        const key = text(k)
+                        /** @type {bigint} */
+                        let item
+                        try {
+                            item = value(x)
+                        } catch (e) {
+                            forget(key)
+                            throw e
+                        }
+                        b = objectPush(b, key, item)
+                    }
+                } catch (e) {
+                    forget(b)
+                    throw e
+                }
+                box = objectSeal(b)
+            }
+            memo.set(o, box)
+            return box
+        }
+        /** The values of this pass admitted so far, each given back where a later one is refused. @type {bigint[]} */
+        const done = []
+        try {
+            for (const v of values) { done.push(value(v)) }
+        } catch (e) {
+            for (const b of done) { forget(b) }
+            throw e
+        }
+        return done
+    }
+}
+
+/**
  * The values `values` admitted for a program that holds objects in the IR
- * heap: each plain object is copied with `any.ir_object` (or `ir_object` on
- * a standalone Any module), so `find` / `item` stay on the IR path
- * ([containers.md, OQ1](../../../../../doc/sasha-gil/ir/containers.md#open-questions)),
- * and its owner goes into the Heap's root table with `heap.root`, so that
- * the recount after a caught throw keeps it while the host holds it
+ * heap, in one pass of `deepAdmitOf` where the program exports Any's
+ * builders and the host passes its memory, or else each plain object copied
+ * with `any.ir_object` (or `ir_object` on a standalone Any module), so
+ * `find` / `item` stay on the IR path
+ * ([containers.md, OQ1](../../../../../doc/sasha-gil/ir/containers.md#open-questions)).
+ * Each value of the IR's goes into the Heap's root table with `heap.root`,
+ * so that the recount after a caught throw keeps it while the host holds it
  * ([host-held-roots.md, E1 and E2](../../../../../doc/sasha-gil/ir/host-held-roots.md#51-contract-prop)).
  * Call it while no call is open: a root taken during one is that call's,
  * and its abandonment revokes it. Where the program has no `ir_object`
  * (`containers: false`), each value is only `own`'d, the host's own. A
  * program that has `ir_object` but no `root` is refused, as is a batch where
- * a value's `root` traps: that value's owner is forgotten, and the root
- * entries the batch took before it are given back.
+ * a value's `root` traps: every box the batch made is given back, the root
+ * entries it took with `heap.unroot`, the IR owners it has not rooted with
+ * `any.forget`, and the host's own boxes (functions, long bigints) with the
+ * host's `drop`.
  *
- * @type {(exports: WebAssembly.Exports, own: (value: unknown) => bigint, values: readonly unknown[]) => readonly Admitted[]}
+ * @type {(exports: WebAssembly.Exports, own: (value: unknown) => bigint, values: readonly unknown[], host: { readonly drop: (b: bigint) => void, readonly memory: WebAssembly.Memory | undefined }) => readonly Admitted[]}
  */
-export const admitHostObjects = (exports, own, values) => {
+export const admitHostObjects = (exports, own, values, host) => {
     const ir = exportOf(exports, 'any', 'ir_object')
     if (ir === undefined) { return values.map(v => ({ box: own(v), handle: null })) }
     const admit = /** @type {(b: bigint) => bigint} */ (ir)
     const root = /** @type {((b: bigint) => number) | undefined} */ (exportOf(exports, 'heap', 'root'))
     if (root === undefined) { throw 'fjs:l0 host: an IR object admitted where no heap.root keeps it' }
+    const deep = deepAdmitOf(exports, own, host.drop, host.memory)
+    const boxes = deep !== null ? deep(values) : values.map(v => plainObject(v) ? admit(own(v)) : own(v))
     /** @type {Admitted[]} */
     const admitted = []
-    for (const v of values) {
-        const b = own(v)
-        if (!plainObject(v)) {
-            admitted.push({ box: b, handle: null })
+    for (const [k, box] of boxes.entries()) {
+        if (!isIrValueBits(box)) {
+            admitted.push({ box, handle: null })
             continue
         }
-        const box = admit(b)
         try {
             admitted.push({ box, handle: root(box) })
         } catch (e) {
-            // a refused batch gives back every root entry it took, so a
-            // full root table does not stay full with handles no one holds
+            // a refused batch gives back every box it made: the root entries it took, the IR owners it has not
+            // rooted yet, and the host's own boxes, so neither a full root table nor the host keeps what no one holds
             const forget = forgetOf(exports)
-            forget(box)
-            for (const a of admitted) {
-                if (a.handle !== null) { dropAdmitted(exports, () => {}, a) }
+            for (const later of boxes.slice(k)) {
+                if (isIrValueBits(later)) { forget(later) } else { host.drop(later) }
             }
+            for (const a of admitted) { dropAdmitted(exports, host.drop, a) }
             throw e
         }
     }
@@ -399,7 +497,7 @@ const forgetOf = exports => {
  */
 export const dropAdmitted = (exports, drop, { box, handle }) => {
     if (handle === null) {
-        if (isIrObjectBits(box)) { throw 'fjs:l0 host: an IR object held with no root entry' }
+        if (isIrValueBits(box)) { throw 'fjs:l0 host: an IR value held with no root entry' }
         drop(box)
         return
     }
