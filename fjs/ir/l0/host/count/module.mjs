@@ -140,9 +140,7 @@ export const argsReadersOf = exports => {
     const thrown = typeof has_thrown === 'function' && typeof take_thrown === 'function' && typeof host_value === 'function'
         ? { has_thrown, take_thrown, host_value }
         : null
-    const depth = exports['heap.depth']
-    const recover_to = exports['heap.recover_to']
-    const bracket = typeof depth === 'function' && typeof recover_to === 'function' ? { depth, recover_to } : null
+    const bracket = bracketOf(exports)
     const valueNames = ['host_kind', 'host_units', 'host_units_length', 'host_raw_item', 'host_raw_key', 'host_crossed', 'forget']
     const values = valueNames.every(k => typeof exports[`any.${k}`] === 'function')
         ? Object.fromEntries(valueNames.map(k => [k, exports[`any.${k}`]]))
@@ -238,16 +236,31 @@ export const irReader = (readers, memory, read, drop) => (b0, memo = new Map()) 
 }
 
 /**
+ * The program's Heap `depth` and `recover_to`, which a host needs to give
+ * up what a trapped entry abandoned (no-Rust L3), or `null` where it
+ * exports either not. Found apart from the readers of IR arrays, since a
+ * program with `containers: false` brackets its Heap too.
+ *
+ * @type {(exports: WebAssembly.Exports) => NonNullable<ArgsReaders['bracket']> | null}
+ */
+export const bracketOf = exports => {
+    const depth = exports['heap.depth']
+    const recover_to = exports['heap.recover_to']
+    return typeof depth === 'function' && typeof recover_to === 'function'
+        ? /** @type {NonNullable<ArgsReaders['bracket']>} */ (/** @type {unknown} */ ({ depth, recover_to }))
+        : null
+}
+
+/**
  * Calls `f`, an entry of the program that brackets itself with the Heap's
  * `enter` and `leave` (no-Rust L3, host-boundary-inventory.md D10 c), and
  * where `f` throws past an entry that it opened, gives up what the call
  * abandoned with the Heap's `recover_to` of the depth before it, after
  * `caught` reads what was thrown, and throws what `caught` answers.
  *
- * @type {<T>(readers: ArgsReaders | null, f: () => T, caught: (e: unknown) => unknown) => T}
+ * @type {<T>(bracket: ArgsReaders['bracket'], f: () => T, caught: (e: unknown) => unknown) => T}
  */
-export const entered = (readers, f, caught) => {
-    const bracket = readers?.bracket ?? null
+export const entered = (bracket, f, caught) => {
     const d = bracket === null ? 0 : bracket.depth()
     try {
         return f()
@@ -604,6 +617,8 @@ export const counting = (values, data = 0, entries = 0, stringEmit = emitA, scra
         }
         return out
     }
+    /** The program's Heap bracket, once `bind` finds it. @type {ArgsReaders['bracket']} */
+    let bracket = null
     /** The instance's readers of an IR array, once `bind` finds them. @type {ArgsReaders | null} */
     let readers = null
     /** The first boxes, one per value. */
@@ -762,7 +777,7 @@ export const counting = (values, data = 0, entries = 0, stringEmit = emitA, scra
                     const a = make(args)
                     try {
                         // the code's entry brackets itself (no-Rust L3); a trap that it abandons is recovered here
-                        return entered(readers, () => {
+                        return entered(bracket, () => {
                             const r = c(self, a)
                             const value = read(r)
                             drop(r)
@@ -866,6 +881,7 @@ export const counting = (values, data = 0, entries = 0, stringEmit = emitA, scra
         builders: () => [...builders.keys()],
         bind: exports => {
             readers = argsReadersOf(exports)
+            bracket = bracketOf(exports)
             return readers !== null
         },
     }
