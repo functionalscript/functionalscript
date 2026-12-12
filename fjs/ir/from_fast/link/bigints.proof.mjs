@@ -223,6 +223,20 @@ export const proof = /** @type {const} */ ({
         assertEq(run('less', long, 1), false)
         assertEq(run('less', 1n, 'x'), false)
         assertEq(run('num', long), Number(long))
+        // a bigint against a number, exactly, and against a string that `StringToBigInt` reads, in the IR with no
+        // Native row (no-Rust 7d4): each order of each pair is JavaScript's
+        assertEq(WebAssembly.Module.imports(compiled).filter(i => i.name === 'bigintLess').length, 0)
+        /** @type {readonly bigint[]} */
+        const orderBigints = [0n, 1n, -1n, most, most + 1n, -most - 1n, 2n ** 52n + 1n, 2n ** 53n, 2n ** 64n, 2n ** 64n + 1n, -(2n ** 64n), 3n * 2n ** 1023n, long, -long]
+        /** @type {readonly number[]} */
+        const orderNumbers = [0, -0, 1, 1.5, -1.5, 2 ** 51, 2 ** 51 + 0.5, -(2 ** 51) - 0.5, 2 ** 52, 2 ** 53, 2 ** 64, -(2 ** 64), 2 ** 70, Number.MAX_VALUE, Infinity, -Infinity, NaN, 5e-324, -5e-324]
+        /** @type {readonly string[]} */
+        const orderTexts = ['', ' ', '12', ' 3 ', '\u3000-7\uFEFF', '\t+5\n', '0x10', '0X1f', '0o17', '0b101', '-0x10', '-', '+', '1.5', 'x', '1e3', '0x', '0b2', '00012', '18446744073709551616', '-18446744073709551617', '0xFFFFFFFFFFFFFFFFFFFF', '\u0085 1']
+        for (const b of orderBigints) {
+            for (const v of [...orderNumbers, ...orderTexts]) {
+                assertEq(`${b} ${JSON.stringify(v)} ${run('less', b, v)} ${run('less', v, b)}`, `${b} ${JSON.stringify(v)} ${b < /** @type {any} */ (v)} ${/** @type {any} */ (v) < b}`)
+            }
+        }
         // a NaNVM result that fits comes back short: of no word, of one word, and of two
         assertEq(run('sub', long, long), 0n)
         assertEq(run('sub', long + 5n, long), 5n)
