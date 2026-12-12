@@ -726,6 +726,13 @@ export const proof = {
         calls.length = 0
         assert(throws(() => admitHostObjects({ ...exports, root: () => { throw 'full' } }, h.own, [{}])))
         assertEq(calls.join(', '), 'ir_object bigint, forget true')
+        // A batch whose second root traps gives back the entry its first took.
+        calls.length = 0
+        let left = 1
+        const full = { ...exports, root: (/** @type {bigint} */ b) => { if (left === 0) { throw 'full' } left -= 1; return exports.root(b) } }
+        assert(throws(() => admitHostObjects(full, h.own, [{}, 2, {}])))
+        // (a batch admits every value first, then roots each)
+        assertEq(calls.join(', '), 'ir_object bigint, ir_object bigint, root true, forget true, unroot 7, forget true')
     },
 }
 
