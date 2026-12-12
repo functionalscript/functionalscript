@@ -1,7 +1,7 @@
 ## One loader for an emitted module
 
 **Priority:** P3
-**Status:** done (L1a, L1b, L2); delete with the NaNVM host in no-Rust 7e
+**Status:** done (L1a, L1b, L2)
 
 ### Problem
 
@@ -67,8 +67,9 @@ Every host proof already runs on it. No-Rust 7e moved the rest onto it:
   arguments that way
   ([benchmark.md](../../../../../doc/sasha-gil/ir/benchmark.md#after-admission-at-entry-no-rust-7e)).
 
-Left for 7e's removal of NaNVM: the NaNVM host, its differential test and
-the CI step that builds `nanvm-l0-wasm` for it.
+No-Rust 7e then removed the NaNVM host, its differential test and the CI
+step that built `nanvm-l0-wasm` for it; the demos' run of sort and
+Collatz is a host proof (nanvm/demos/ir/proof.mjs).
 
 ### Tasks
 

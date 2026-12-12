@@ -375,20 +375,20 @@ Owner chose option A on each of four choices.
     builds NaNVM's L0 ABI as a `.wasm` that exports `fjs:l0` by its
     names, its memory, and `reserve(size)`, which gives the loader a
     region for a module's data segments. The
-    [NaNVM host](../l0/host/nanvm/module.mjs) has the counting host's
+    NaNVM host has the counting host's
     shape: it passes NaNVM's exports to the module as they are, makes
     Any's constants and `data_base`, and runs a code index through an
     adapter module, a `call_indirect` into a table that the loader
     filled from the module's `table` until 12d. Every module of the emitter's, the
     lifetime pass's, FAST's and the random host proofs runs on it too, in
-    [`nanvm.test.mjs`](../l0/host/nanvm/nanvm.test.mjs), which CI runs
+    `nanvm.test.mjs`, which CI runs
     after it builds the `.wasm`; L1's native rows are still JavaScript's.
   - [x] **12b. A misuse's text** (#4041). NaNVM's `.wasm` traps bare under
     `panic=abort`, so a panic hook keeps what the panic said, and
     `trap_text_length` and `trap_text_into` give its units through
     memory. The hook also ends the change of NaNVM's state that the panic
     stopped, so the host goes on to `has_thrown` and `recover`.
-    The [NaNVM host](../l0/host/nanvm/module.mjs)'s `trap` reads them: the judge
+    The NaNVM host's `trap` reads them: the judge
     then compares a misuse's reason on NaNVM, `l0.unit: not an index` say,
     as it does on the counting host. `enter` forgets an earlier text.
   - [x] **12c. Native rows in Rust** (#4038). The eleven `fjs:l1-native`
@@ -397,7 +397,7 @@ Owner chose option A on each of four choices.
     `nanvm/l0-wasm` exports them by their names, so the NaNVM host passes
     them to a module in place of JavaScript's. A broken precondition traps
     with L1's text; a bigint division by zero throws NaNVM's `RangeError`.
-    [`nanvm.test.mjs`](../l0/host/nanvm/nanvm.test.mjs) compares them with
+    `nanvm.test.mjs` compares them with
     JavaScript on random floats, texts and bigints.
   - [x] **12d. The imported table** (#4043). As
     [L0 design §5](../../../doc/sasha-gil/wasm/l0-design.md#5-memory-and-table-made-by-the-loader-imported-by-both-modules)

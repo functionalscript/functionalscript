@@ -58,7 +58,6 @@ programs faster, and a program's module functions may call themselves.
 |[`l0`](./l0/module.f.js)                 |the interfaces of L0 as data, and `any`, the type that they seal       |
 |[`l0/host`](./l0/host/module.f.js)        |the `fjs:l0` imports as the L0 view's functions, over handles          |
 |[`l0/host/count`](./l0/host/count/module.mjs)|a host of the `fjs:l0` imports that counts every value, for host proofs|
-|[`l0/host/nanvm`](./l0/host/nanvm/module.mjs)|NaNVM's `.wasm` as the host of the `fjs:l0` imports, for host proofs|
 |[`benchmark`](./benchmark/proof.mjs)     |the benchmark's programs, and the budget of NaNVM's imports that each calls|
 |[`native`](./native/module.f.js)         |the interface of L1's native rows as data, `Native`                    |
 |[`native/host`](./native/host/module.mjs)|a JavaScript host for the `fjs:l1-native` imports, over L1's rows      |
@@ -530,7 +529,7 @@ const bytes = write(emit(unwrap(check({ imports: [], functions: [['max', max]], 
 - **NaNVM as the host**: [`nanvm/l0-wasm`](../../nanvm/l0-wasm/src/lib.rs)
   is NaNVM's L0 ABI built as a `.wasm`, whose exports are a module's
   `fjs:l0` imports, so a module calls NaNVM with no JavaScript between.
-  The [NaNVM host](./l0/host/nanvm/module.mjs) makes what NaNVM cannot
+  The NaNVM host makes what NaNVM cannot
   export: Any's constants and `data_base`, a region that NaNVM's
   `reserve` gives. NaNVM runs a function's code index through an adapter
   module, a `call_indirect` into a table that the loader filled from the
@@ -538,7 +537,7 @@ const bytes = write(emit(unwrap(check({ imports: [], functions: [['max', max]], 
   index past it.
 - **Every host proof on NaNVM**: [`wasm/testlib.mjs`](./wasm/testlib.mjs)'s
   `onHost` swaps the host that `run` makes, and
-  [`nanvm.test.mjs`](./l0/host/nanvm/nanvm.test.mjs) runs the emitter's,
+  `nanvm.test.mjs` runs the emitter's,
   the lifetime pass's, FAST's and the random proofs on NaNVM. NaNVM counts
   handles, not references, so the judge there tells how many handles a call
   left over, not which. CI runs it after it builds the `.wasm`.
@@ -547,7 +546,7 @@ const bytes = write(emit(unwrap(check({ imports: [], functions: [['max', max]], 
 
 - **A misuse's text on NaNVM**: NaNVM's `.wasm` keeps what a panic said,
   which its `trap_text_length` and `trap_text_into` give, and the
-  [NaNVM host](./l0/host/nanvm/module.mjs)'s `trap` reads it, so the judge
+  NaNVM host's `trap` reads it, so the judge
   compares a misuse's reason there, `l0.unit: not an index` say, as it
   does on the counting host.
 
@@ -558,7 +557,7 @@ const bytes = write(emit(unwrap(check({ imports: [], functions: [['max', max]], 
   operators over its handles, and exported by
   [`nanvm/l0-wasm`](../../nanvm/l0-wasm/src/lib.rs), so on the NaNVM host
   a module calls them with no JavaScript between.
-  [`nanvm.test.mjs`](./l0/host/nanvm/nanvm.test.mjs) compares them with
+  `nanvm.test.mjs` compares them with
   JavaScript on random floats, texts and bigints.
 
 ## What 12d adds
@@ -999,7 +998,7 @@ them yet: H3d links the heap.
   no more owners. The checked variant refuses a freed block, a block of
   another type and a box with stray bits, which the plain one reads as a
   string. On both, the host's own references count as before and leave
-  no cell over, and [NaNVM's test](./l0/host/nanvm/nanvm.test.mjs) runs
+  no cell over, and NaNVM's test runs
   the same with NaNVM as the host.
 
 ## What long strings in the IR add

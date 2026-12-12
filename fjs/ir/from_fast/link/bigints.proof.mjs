@@ -344,7 +344,7 @@ export const proof = /** @type {const} */ ({
     },
     // Host / NaNVM long bigints admit into the IR on each use (B2c): add uses no Native; L0 `length`
     // runs inside admit (word count). `read_words` targets `Words.scratch()` (past the data segment),
-    // which the counting host enforces as a reserved region; `hostAdmitOn` repeats add on NaNVM.
+    // which the counting host enforces as a reserved region.
     hostAdmit: () => {
         const { data, scratch, entries } = layoutOf(compiled)
         const irHeap = irHeapSlot()
@@ -506,46 +506,3 @@ export const proof = /** @type {const} */ ({
         assertEq(JSON.stringify(h.live()), '[]')
     },
 })
-
-/**
- * The admit path of {@link proof}'s `hostAdmit` on NaNVM's `.wasm`, which
- * refuses `read_words` outside a reserved region: an add of a host long
- * and a host short admits both and calls no Native row. `makeHost` makes
- * NaNVM's hosts; the [dual-host test](../../l0/host/nanvm/nanvm.test.mjs)
- * runs this once cargo has built the `.wasm`, so the host proofs here need
- * no Rust.
- *
- * @type {(makeHost: ReturnType<typeof import('../../l0/host/nanvm/module.mjs').nanvmHost>) => void}
- */
-export const hostAdmitOn = makeHost => {
-    const { data, scratch, entries } = layoutOf(compiled)
-    const irHeap = irHeapSlot()
-    const h = makeHost([], data, entries, emitB, irHeap.bracket, scratch)
-    /** @type {Set<string>} */
-    const nativeCalls = new Set()
-    /** @type {(imports: object) => WebAssembly.ModuleImports} */
-    const recorded = imports => Object.fromEntries(Object.entries(imports).map(([k, f]) => [k,
-        typeof f !== 'function' ? f : (/** @type {readonly unknown[]} */ ...xs) => {
-            nativeCalls.add(k)
-            return /** @type {(...ys: readonly unknown[]) => unknown} */ (f)(...xs)
-        }]))
-    const { exports } = new WebAssembly.Instance(compiled, {
-        'fjs:l0': h.imports,
-        'fjs:l1-native': recorded(nativeHost(h.read, h.made ?? h.own, h.fail)),
-    })
-    assert(irHeap.bind(exports, k => `heap.${k}`))
-    h.bind?.(exports)
-    const init = /** @type {() => void} */ (exports.init)
-    init()
-    h.keep()
-    const add = /** @type {(...xs: readonly bigint[]) => bigint} */ (exports.add)
-    const [x, y] = [h.own(long), h.own(1n)]
-    nativeCalls.clear()
-    const r = add(x, y)
-    h.imports.drop(x)
-    h.imports.drop(y)
-    assertEq(h.read(r), long + 1n)
-    h.imports.drop(r)
-    assert(!nativeCalls.has('bigintAdd'))
-    assertEq(JSON.stringify(h.live()), '[]')
-}

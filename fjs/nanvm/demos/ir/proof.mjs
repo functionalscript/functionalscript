@@ -1,14 +1,12 @@
 /**
  * Host proof that the sort and Collatz IR programs lower, emit, and run on
  * the JavaScript host with the same report text as JavaScript — the effect
- * is WebAssembly instantiation. The programs need no NaNVM L0 (no-Rust 7e).
+ * is WebAssembly instantiation. The programs need no NaNVM L0 (no-Rust 7e),
+ * so this runs with the other host proofs.
  *
- * ```sh
- * node --test ./fjs/nanvm/demos/ir/ir.test.mjs
- * ```
+ * @module
  */
 
-import { test } from 'node:test'
 import { assert, assertEq } from '../../../asserts/module.f.js'
 import { layoutOf } from '../../../ir/wasm/layout.mjs'
 import { run as collatzJs } from '../collatz/ir.f.js'
@@ -31,10 +29,7 @@ const checkProgram = (name, js) => {
     assertEq(invoke().value, js())
 }
 
-test('collatz', () => {
-    checkProgram('collatz', collatzJs)
-})
-
-test('sort', () => {
-    checkProgram('sort', sortJs)
-})
+export const proof = {
+    collatz: () => { checkProgram('collatz', collatzJs) },
+    sort: () => { checkProgram('sort', sortJs) },
+}

@@ -4,8 +4,7 @@
  * copies a long IR string into NaNVM and leaves the IR reference for the
  * lifetime pass to drop, on the counting host with the debug arena so a
  * missed drop shows as a leak. Values of nibble 9 that are no IR string
- * pass through. [NaNVM's test](../../l0/host/nanvm/nanvm.test.mjs) runs
- * these again with NaNVM's `.wasm` as the host. Prefer the js-only entry /
+ * pass through. Prefer the js-only entry /
  * `node --test` for this file.
  *
  * @import { Module } from '../../types.ts'
