@@ -1117,9 +1117,10 @@ export const proof = {
             assertStructurallySame(names, [['vm', 'Array'], ['vm', 'ToAny']])
         },
         runtimeUses: () => {
+            assertStructurallySame(runtimeUses(['tryFold', ['=>', 2, [], ['arg', 0]], ['=>', 1, [], ['arg', 0]], ['[]', []], 0]).operators, ['tryFold'])
             assertStructurallySame(runtimeUses(['[]', [1, 'a']]), { statics: [], members: [], operators: [] })
             assertStructurallySame(runtimeUses(['[]', [['Object.is'], ['Math.trunc'], ['=>', 0, [], ['Object.is']]]]), { statics: ['Object.is', 'Math.trunc'], members: [], operators: [] })
-            assertStructurallySame(runtimeUses(['[]', [['in', 'x', ['{}', []]], ['Boolean', 0], ['structEq'], ['Boolean', 1]]]).operators, ['in', 'Boolean', 'structEq'])
+            assertStructurallySame(runtimeUses(['[]', [['in', 'x', ['{}', []]], ['Boolean', 0], ['structEq'], ['Boolean', 1]]]).operators, ['Boolean', 'structEq'])
             /** @type {Exp} */
             const object = ['{}', []]
             assertStructurallySame(runtimeUses(['[]', [
@@ -1136,11 +1137,12 @@ export const proof = {
             assertEq(needsRuntime(['.', object, 0, ['|()', []]]), true)
         },
         needsRuntime: () => {
+            assertEq(needsRuntime(['tryFold', ['=>', 2, [], ['arg', 0]], ['=>', 1, [], ['arg', 0]], ['[]', []], 0]), true)
             assertEq(needsRuntime(['memberPresent', ['[]', []], 'at']), false)
             assertEq(needsRuntime(['=>', 0, [], ['memberPresent', ['[]', []], 'at']]), false)
             assertEq(needsRuntime(['Object.is']), true)
-            // the entry check calls the runtime's `in` body
-            assertEq(needsRuntime(['in', 'x', ['{}', []]]), true)
+            assertEq(needsRuntime(['in', 'x', ['{}', []]]), false)
+            assertEq(needsRuntime(['in', 'x', ['Object.is']]), true)
             assertEq(needsRuntime(['Boolean', 0]), true)
             assertEq(needsRuntime(['=>', 1, [], ['Boolean', ['arg', 0]]]), true)
             assertEq(needsRuntime(['[]', [1, ['Number.isNaN']]]), true)

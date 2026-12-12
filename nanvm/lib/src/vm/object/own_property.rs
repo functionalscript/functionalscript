@@ -2,6 +2,11 @@ use super::Object;
 use crate::vm::{Any, String};
 
 impl Object {
+    /// Test the key without cloning or loading the property's value.
+    pub(crate) fn has_own_property(&self, key: &String) -> bool {
+        self.0.has_own_property(key)
+    }
+
     /// `Object.getOwnPropertyDescriptor(self, key)?.value` — a flat lookup
     /// by key, with no getter invocation and no prototype chain to walk.
     /// `nanvm-lib` objects have no `__proto__`/prototype chain at all, so

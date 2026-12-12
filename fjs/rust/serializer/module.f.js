@@ -841,10 +841,8 @@ const operation = (s, n, result) => {
                 'Any::call(&fold_body, fold_args) }',
             ]))(array(s, [step, complete, source, initial]))))
         }
-        // The runtime's `in` body receives the key and the value.
         case 'in': {
-            if (s.runtime === null) { return error(['an in operator with no runtime in scope; the core may not use what it defines', n]) }
-            return map1(fallible(result))(flat(map1(v => cat([`Any::call(&(Any::dot(${runtimeExpr(s, true)}, `, stringAny(s, 'in'), ').end())?, [', stringAny(s, n[1]), `, ${v}]`, toArray, toAny, ')']))(expression(s, n[2], false))))
+            return map1(fallible(result))(flat(map1(v => cat([`Any::in_(${v}, &`, stringKey(s, n[1]), ')']))(borrowedOperand(s, n[2], true))))
         }
         // Boolean is the shared `!!value` body. The tuple evaluates its
         // operand before lookup, with both outside the new bindings' scope.
@@ -1358,7 +1356,7 @@ const instructionLiterals = task => {
         return tag === 'structEq' ? [tag, ...represented] : represented
     }
     if (tag === 'Boolean' || tag === 'tryFold') { return [tag] }
-    return tag === 'in' ? [tag, v[1]] : []
+    return tag === 'in' ? [v[1]] : []
 }
 
 /** A function reads the runtime or a linked built-in from its frame, and a nested function may need its
@@ -1375,7 +1373,7 @@ const bodyNeedsRuntime = (s, fn) => {
             if (top.kind === 'steps' && top.member && top.step !== undefined && top.step[0] !== '|.') { return true }
             if (top.kind === 'value' && top.value instanceof Array) {
                 const v = top.value
-                if ((s.links === undefined && isStatic(v)) || v[0] === 'structEq' || v[0] === 'in' || v[0] === 'Boolean' || v[0] === 'memberPresent' && !isAllowedCall(v[2]) || v[0] === 'tryFold') { return true }
+                if ((s.links === undefined && isStatic(v)) || v[0] === 'structEq' || v[0] === 'Boolean' || v[0] === 'memberPresent' && !isAllowedCall(v[2]) || v[0] === 'tryFold') { return true }
             }
         }
         pending = pushAll(children(top), rest)

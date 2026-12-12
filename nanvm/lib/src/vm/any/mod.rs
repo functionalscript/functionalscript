@@ -8,6 +8,7 @@ mod conditional;
 mod div;
 mod dot;
 mod get_iterator;
+mod in_;
 #[cfg(test)]
 pub(super) mod inspection_test;
 mod instanceof_;

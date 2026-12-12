@@ -356,6 +356,18 @@ export const proof = {
         assert(rust.includes('string_any("a")'), rust)
         assert(rust.includes('use nanvm_lib::vm::unstable::{'), rust)
     },
+    nativeIn: () => {
+        const rust = file('in_x.rs')(generated({
+            shared: {},
+            groups: [{ op: 'in', key: 'x', cases: [
+                { name: 'present', args: [{ x: undefined }], expected: true },
+                { name: 'primitive', args: [null], expected: throws },
+            ] }],
+        }))
+        for (const call of ['Any::in_(', 'assert_eq!(actual, scope(', 'Any::dot(&rt, ']) {
+            assertEq(rust.split(call).length, 3, call)
+        }
+    },
     generateData: () => {
         // The real corpus, which is what `gen` writes. Only its shape is
         // asserted here: its contents are checked by `cargo test`.
