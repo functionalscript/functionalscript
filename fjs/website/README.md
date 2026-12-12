@@ -264,9 +264,11 @@ fails the build.
 [`production-site/home.md`](./production-site/home.md), whole, as the dev
 site renders a README: an introduction for a developer new to
 FunctionalScript, not the root README, which is written for GitHub, npm and
-contributors and stays as it is. It says what the language is, how to try
-it, what `fjs compile` writes, and what the command line offers, and links
-the pages that say the rest. Its links follow the site's one rule, below.
+contributors and stays as it is. It says what the language is and why,
+shows what it looks like and what it refuses, what it is for, how to try it
+and write a first module, what `fjs compile` writes, and what the command
+line offers, and links the pages that say the rest. Every example on it is
+one the compiler or Node runs as shown. Its links follow the site's one rule, below.
 After it, the page links Specification, Tools and Demos. A source the page
 cannot render fails the build, rather than publishing a note as the home
 page.

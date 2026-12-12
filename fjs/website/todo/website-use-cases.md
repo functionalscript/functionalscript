@@ -14,7 +14,10 @@ lists four intended directions:
 - a query language;
 - smart contracts in DeFi.
 
-These are directions, not verified examples. The repository also has
+These are directions, not verified examples. Two of them are on the home
+page, each with a runnable example checked against the compiler and Node:
+pure logic imported by a JavaScript application, and JSON with computations.
+The query language and smart contracts have neither. The repository also has
 examples of its own tooling — CI workflow generation, RTTI schema
 validation, CAS and Evo over MCP — which show the project's tools rather
 than applications of the language.
@@ -33,14 +36,15 @@ Research before publishing:
   production adoption, smart-contract deployment or distributed execution
   without evidence.
 
-Then add a compact Use Cases section to the homepage: one or two sentences
-per entry, each linked to its example. No section is published empty or with
-speculative entries.
+Then add each verified use to the home page's "What it's for" section: one
+or two sentences, with its example. No speculative entry is published.
 
 ### Tasks
 
 - [ ] Research and verify the candidates.
-- [ ] Add the Use Cases section to the homepage.
+- [x] Pure logic in JavaScript applications, and JSON with computations, on
+      the home page.
+- [ ] Add the rest as they are verified.
 
 ### Related
 
