@@ -534,12 +534,13 @@ const functionsOf = (block, holder, held) => [
     ['host_value', fn([own('v', any)], any, v => call('self', 'nanvm_item', [v]))],
     // The readers of a value that the host reads as it is (no-Rust 7c1, host-boundary-inventory.md D1 B): what kind
     // of the IR's it is, 0 for none, which the host reads itself (a scalar, a short string, a host's reference), 1 for
-    // a string of the IR's units (static or of the IR heap), 2 for an array and 3 for an object of the IR heap, and 4
-    // for any other, such as a function or a bigint, which the host reads as `host_crossed` crosses it.
-    ['host_kind', fn([['v', any]], int(0n, 4n), v => let_('kb', unseal(v), b => if_(isShortBigintTerm(b), n(4n),
+    // a string of the IR's units (static or of the IR heap), 2 for an array and 3 for an object of the IR heap, 5 for
+    // a long bigint of the IR heap, whose limbs the host reads in place (no-Rust 7e5), and 4 for any other, such as a
+    // function, which the host reads as `host_crossed` crosses it.
+    ['host_kind', fn([['v', any]], int(0n, 5n), v => let_('kb', unseal(v), b => if_(isShortBigintTerm(b), n(4n),
         if_(isStaticStringTerm(b), n(1n),
             if_(call('self', 'isRef', [b]),
-                if_(isIrStringTerm(b), n(1n), if_(isIrArrayTerm(b), n(2n), if_(isIrObjectTerm(b), n(3n), n(4n)))),
+                if_(isIrStringTerm(b), n(1n), if_(isIrArrayTerm(b), n(2n), if_(isIrObjectTerm(b), n(3n), if_(isIrBigintTerm(b), n(5n), n(4n))))),
                 n(0n))))))],
     // The address of the first unit of a string of the IR's units, which the host reads from the memory, and their
     // count: a length past the most units is forged.
@@ -603,6 +604,7 @@ export const holdsOf = (holder, more, held, thrown = nanvmThrow) => ({
     exports: [
         'root_constant', 'nanvm_copy', 'nanvm_object', 'ir_object', 'array_begin', 'array_push', 'array_append', 'array_seal',
         'object_begin', 'object_push', 'object_seal', 'length', 'item', 'host_item', 'host_value', 'host_kind', 'host_units', 'host_units_length', 'host_raw_item', 'host_raw_key', 'host_crossed', 'host_string', 'host_dup', 'push_all', 'find', 'key', 'join', ...bigintRows, 'bigint_length',
+        'big_alloc', 'big_finish', 'host_big_count', 'host_big_sign', 'host_big_limbs',
         ...numberRows,
         ...more.exports,
     ],

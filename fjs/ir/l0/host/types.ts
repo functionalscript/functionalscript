@@ -218,6 +218,9 @@ export type ArgsReaders = {
         readonly host_raw_item: (c: bigint, i: number) => bigint
         readonly host_raw_key: (o: bigint, i: number) => bigint
         readonly host_crossed: (v: bigint) => bigint
+        readonly host_big_count: (b: bigint) => number
+        readonly host_big_sign: (b: bigint) => number
+        readonly host_big_limbs: (b: bigint) => number
         readonly forget: (v: bigint) => unknown
     } | null
 }

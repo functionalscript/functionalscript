@@ -20,6 +20,7 @@ import { write } from '../../../media/wasm/binary/write/module.f.js'
 import { error } from '../../../wasm/runtime/l1/error/module.f.js'
 import { check } from '../../check/module.f.js'
 import { counting } from '../../l0/host/count/module.mjs'
+import { loadAdmitting } from '../../l0/host/load.mjs'
 import { lifetime } from '../../lifetime/module.f.js'
 import { host as nativeHost } from '../../native/host/module.mjs'
 import { isShortBigintBits } from '../../runtime/box/module.f.js'
@@ -341,6 +342,42 @@ export const proof = /** @type {const} */ ({
         assertEq(JSON.stringify(run('litOps'), (_, v) => typeof v === 'bigint' ? `${v}n` : v),
             JSON.stringify([lits[8] * lits[9] - lits[10], lits[7] / lits[3], String(lits[9]), Number(lits[8])], (_, v) => typeof v === 'bigint' ? `${v}n` : v))
         assertEq(JSON.stringify(h.live()), '[]')
+    },
+    // A program's long bigints admitted at entry (no-Rust 7e5, D9): the host writes their limbs into the IR heap
+    // and reads a long result's limbs in place, so no `Words` or `BigInt` import is called; one past NaNVM's limit
+    // is refused at admission (D5), and one at it is admitted and read back.
+    admittedAtEntry: () => {
+        // the host's imports that read or make a host's bigint refuse every call, so nothing is kept apart from the
+        // instance (fjs/AGENTS.md §3.1)
+        /** @type {readonly string[]} */
+        const bigintImports = ['make_bigint', 'sign', 'read_words', 'scratch', 'length']
+        /** @type {(values: readonly unknown[], l: import('../../wasm/layout/types.ts').Layout) => import('../../l0/host/types.ts').Counting} */
+        const recording = (values, l) => {
+            const h = counting(values, l.data, l.entries, emitB, l.scratch)
+            const imports = Object.fromEntries(Object.entries(h.imports).map(([k, f]) => [k,
+                bigintImports.includes(k) ? () => { throw `called ${k}` } : f]))
+            return { ...h, imports: /** @type {typeof h.imports} */ (/** @type {unknown} */ (imports)) }
+        }
+        /** @type {readonly bigint[]} */
+        const longs = [2n ** 100n + 5n, -(2n ** 70n), 2n ** 64n]
+        const { exports, host: h, first, release } = loadAdmitting(recording)(compiled, longs)
+        const answer = (/** @type {bigint} */ r) => { const v = h.read(r); h.imports.drop(r); return v }
+        const add = /** @type {(a: bigint, b: bigint) => bigint} */ (exports.add)
+        const neg = /** @type {(a: bigint) => bigint} */ (exports.neg)
+        assertEq(answer(add(first[0], first[1])), longs[0] + longs[1])
+        assertEq(answer(neg(first[2])), -longs[2])
+        release()
+        // NaNVM's limit is `2^14` words, `0x8000` limbs: the largest magnitude is admitted, one more bit is refused
+        const most = 2n ** (32n * 0x8000n) - 1n
+        const atMost = loadAdmitting(recording)(compiled, [most])
+        const negMost = /** @type {(a: bigint) => bigint} */ (atMost.exports.neg)(atMost.first[0])
+        assertEq(atMost.host.read(negMost), -most)
+        atMost.host.imports.drop(negMost)
+        atMost.release()
+        /** @type {unknown} */
+        let refused = null
+        try { loadAdmitting(recording)(compiled, [most + 1n]) } catch (e) { refused = e }
+        assertEq(refused, error.bigintTooLarge)
     },
     // Host / NaNVM long bigints admit into the IR on each use (B2c): add uses no Native; L0 `length`
     // runs inside admit (word count). `read_words` targets `Words.scratch()` (past the data segment),

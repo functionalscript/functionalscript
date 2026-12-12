@@ -600,6 +600,16 @@ Missing witnesses, each a proof that 7b–7e should add:
   every value that enters admitted, the rows that read a value of the
   host's (String's, Containers' and `Words`' fallbacks, `Units`) and the
   crossings can go next.
+  Built (7e5b): a long bigint is admitted as a new one of the IR heap,
+  whose 32-bit limbs the host writes between Any's `big_alloc` and
+  `big_finish`, and a long result's limbs are read in place
+  (`host_big_count`, `host_big_sign`, `host_big_limbs`; `host_kind` 5),
+  so no `Words` or `BigInt` import is called for them; one past NaNVM's
+  limit is refused at admission with `bigintTooLarge` (D5), the limit
+  read from the bigint module (`limbsMost`, D7). The test harness admits
+  a program's inputs as the loader does, so an admitted array or object
+  that a result answers is equal to the input, and only a function of the
+  host's must be the very value.
 
 ## 11. Decisions for the owner
 
