@@ -919,10 +919,12 @@ export const counting = (values, data = 0, entries = 0, stringEmit = emitA, scra
      * The scopes of the results that the host read and has not given back,
      * by their bits: a function of the IR's that one holds is borrowed until
      * the host drops it (no-Rust 7c2b). The host reads each result that it
-     * owns once: a read moves the host's count of it into a root entry (D2),
-     * so that the recount that follows a throw, at the next outermost
-     * `enter`, keeps what the host may still call, and a drop gives one entry
-     * back. Results with the same bits, a constant that two calls answer,
+     * owns once: a read moves the host's count of it into a root entry (D2)
+     * that no call owns (`heap.hold`), so that neither the recount that
+     * follows a throw, at the next outermost `enter`, nor the `recover` of
+     * a call that a host callback abandons after it read the result, takes
+     * what the host may still call (Codex P1 on #4515), and a drop gives one
+     * entry back. Results with the same bits, a constant that two calls answer,
      * are one value: what the host borrows in them ends with the drop of
      * the last (Codex P2 on #4515).
      *
@@ -935,7 +937,7 @@ export const counting = (values, data = 0, entries = 0, stringEmit = emitA, scra
         /** @type {Scope} */
         const scope = { live: true }
         const key = BigInt.asUintN(64, b)
-        const handle = fns === null || !isRefBits(b) ? null : fns.root(b)
+        const handle = fns === null || !isRefBits(b) ? null : fns.hold(b)
         const seen = resultScopes.get(key)
         if (seen !== undefined) {
             seen.scopes.push(scope)
