@@ -18,7 +18,7 @@ const id = index => index
 const compile = fn => Function(`"use strict";return (${functionStringify(prepareFunction(fn))});`)()
 
 /** @type {(source: FastFunction) => (...args: readonly unknown[]) => any} */
-const standalone = source => Function(`"use strict";return (${functionStringify({ ...source, captures: [], body: prepare(source.body) })});`)()
+const standalone = source => Function(`"use strict";return (${functionStringify({ target: source.target, parameters: source.parameters, rest: source.rest, self: source.self, captures: [], body: prepare(source.body) })});`)()
 
 export const proof = {
     plainLoopConditionAndFinalCaptureLifetimes: () => {

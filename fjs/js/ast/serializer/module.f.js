@@ -681,8 +681,14 @@ export const renderModule = writeModule(markedSpelling)
  * @type {(block: Block) => string} */
 export const stringifyModule = writeModule(plainSpelling)
 
-/** Code-only text. Captures are external names in declared capture order. @type {(fn: PreparedFunction) => string} */
-export const functionStringify = fn => {
+/**
+ * Code-only text. Captures are external names in declared capture order. A
+ * function that took in what one it captured did answers with the text of
+ * the function it was.
+ * @type {(fn: PreparedFunction) => string}
+ */
+export const functionStringify = prepared => {
+    const fn = prepared.text ?? prepared
     const context = contextFor(plainSpelling, scan([['value', ['function', fn]]]), true, true)
     const text = functionText(expression, blockText, context, fn)
     const external = fn.captures.map(capture => name(context, capture.binding))

@@ -9,6 +9,7 @@ mod ecma_whitespace;
 mod error;
 mod function;
 mod impls;
+mod index;
 mod internal;
 mod iterator_record;
 #[path = "gen.known_strings.rs"]
@@ -38,6 +39,7 @@ pub use crate::vm::{
     array::{Array, to_array::ToArray},
     bigint::BigInt,
     function::{CaptureFrame, Function, GroupEntry, HostCode, StaticCode, Values},
+    index::Index,
     internal::{IComplex, IContainer},
     iterator_record::IteratorRecord,
     lambda::{
