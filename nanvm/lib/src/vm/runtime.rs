@@ -11,10 +11,9 @@
 //! in functions that use `Object.is`. A member call asks `dot` for
 //! the function its body answers for
 //! the receiver, after the receiver's own property and before the native
-//! table ([`Member::call`](crate::vm::lambda::Member)), and an `in` node
-//! calls its `in` with the key and the value, the naive spelling a
-//! native answer may one day substitute
-//! (`todo/in-native-substitution.md`). A `Boolean` node calls its `Boolean`
+//! table ([`Member::call`](crate::vm::lambda::Member)). An `in` node uses
+//! [`Any::in_`]. The corpus compares it with the runtime's `in` function
+//! for each key and receiver. A `Boolean` node calls its `Boolean`
 //! body with the operand, using the existing logical-not operations rather
 //! than a separate native conversion. Every static body
 //! is a closure carrying the NativeFunction text of its id, and
