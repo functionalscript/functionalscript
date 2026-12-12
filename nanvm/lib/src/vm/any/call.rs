@@ -1,23 +1,37 @@
+use std::borrow::Cow;
+
 use crate::vm::{Any, Array, Function, ToArray, Values};
 
+/// A call reads its callee and leaves it with the caller.
 impl Any {
     /// Call a function with argument slots borrowed from the caller.
-    pub fn call_slice(self, args: &[Self]) -> Result<Self, Self> {
-        Function::try_from(self)?.call_slice(args)
+    pub fn call_slice(&self, args: &[Self]) -> Result<Self, Self> {
+        self.call_args(Values::Slice(args))
     }
 
     /// Call with references to individual caller values.
-    pub fn call_refs(self, args: &[&Self]) -> Result<Self, Self> {
+    pub fn call_refs(&self, args: &[&Self]) -> Result<Self, Self> {
         self.call_args(Values::Refs(args))
     }
 
     /// Forward the argument slots of a compiled call.
-    pub fn call_args(self, args: Values<'_>) -> Result<Self, Self> {
-        Function::try_from(self)?.call_args(args)
+    pub fn call_args(&self, args: Values<'_>) -> Result<Self, Self> {
+        <&Function>::try_from(self)?.call_args(args)
     }
 
+    /// A fixed argument the function keeps: stored, captured or returned.
     pub fn argument(args: Values<'_>, index: usize) -> Self {
-        args.get(index).unwrap_or_else(Self::undefined)
+        Self::lend_argument(args, index).into_owned()
+    }
+
+    /// A fixed argument the function only reads, lent by the call, or
+    /// `undefined` past the end of a short call.
+    pub fn lend_argument(args: Values<'_>, index: usize) -> Cow<'_, Self> {
+        if index < args.len() {
+            args.lend(index)
+        } else {
+            Cow::Owned(Self::undefined())
+        }
     }
 
     /// A rest binding owns a fresh array, including when the tail is empty.
@@ -32,8 +46,8 @@ impl Any {
     /// for calling what is not a function, or for spreading what is not
     /// iterable — through the conversions `TryFrom<Any>` already makes.
     /// Returns the value that [`Function::call`] produces or throws.
-    pub fn call(self, args: Any) -> Result<Any, Any> {
-        Function::try_from(self)?.call(Array::try_from(args)?)
+    pub fn call(&self, args: Any) -> Result<Any, Any> {
+        <&Function>::try_from(self)?.call(Array::try_from(args)?)
     }
 }
 
@@ -58,6 +72,31 @@ mod tests {
             rest.into_iter().collect::<Vec<_>>(),
             [1.0.to_any(), 2.0.to_any()]
         );
+    }
+
+    /// Each kind of slots lends the value it reads, and a static array the
+    /// one descriptor it loads.
+    #[test]
+    fn slots_lend_what_they_read() {
+        static ITEMS: StaticArray = StaticArray(&[StaticAny::Number(1.0), StaticAny::Number(2.0)]);
+        let [a, b] = [1.0.to_any(), 2.0.to_any()];
+        let owned = [a.clone(), b.clone()].to_array();
+        let fixed = Array::from_static(&ITEMS);
+        let before = descriptor_loads();
+        for slots in [
+            Values::Slice(&[a.clone(), b.clone()]),
+            Values::Refs(&[&a, &b]),
+            Values::Receiver(&a, core::slice::from_ref(&b)),
+            Values::Array(&owned),
+            Values::Array(&fixed),
+        ] {
+            assert_eq!(*slots.lend(0), a);
+            assert_eq!(*Any::lend_argument(slots, 1), b);
+            assert_eq!(*Any::lend_argument(slots, 2), Any::undefined());
+            assert_eq!(slots.item(1), b);
+        }
+        assert_eq!(descriptor_loads() - before, 3);
+        assert_eq!(*owned.lend(1), b);
     }
 
     #[test]
@@ -90,7 +129,7 @@ mod tests {
     fn forwarding_to_host_preserves_the_arguments_array() {
         static ITEMS: StaticArray = StaticArray(&[StaticAny::Boolean(true)]);
         let forward = Function::static_function(
-            |this, args| Any::call_args(this.frame().item(0), args),
+            |this, args| Any::call_args(&this.frame().lend(0), args),
             0,
             [identity()].to_array(),
             None,

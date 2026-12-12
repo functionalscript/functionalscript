@@ -92,7 +92,7 @@ fn run_exports<R: Read, O: Write, E: Write>(
     let main = exports
         .own_property(&VmString::from_utf8("main"))
         .unwrap_or_else(|| Nullish::Undefined.to_any());
-    let effect = Any::call(main, [options.to_any()].to_array().to_any())?;
+    let effect = Any::call(&main, [options.to_any()].to_array().to_any())?;
     let end = nanvm_effects_node::run(effect, |command, payload| host.perform(command, payload))?;
     let code = Array::try_from(end)?
         .into_iter()
@@ -168,7 +168,7 @@ mod tests {
 
     /// Reads `name` of `value`, as the language's `value.name` does.
     fn member(value: &Any, name: &str) -> Result<Any, Any> {
-        Any::dot(value.clone(), string_any(name)).end()
+        Any::dot(value, string_any(name)).end()
     }
 
     fn number(value: Any) -> Result<f64, Any> {
