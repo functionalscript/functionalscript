@@ -89,6 +89,8 @@ const text = [
     'export const callSharedIr = f => { const a = [1]; return f(a, [a, { b: a }]) }',
     '/** @type {(f: any) => any} */',
     'export const roundTrip = f => { const a = [1]; const o = { a }; const r = f(a, o); return [r[0] === a, r[1] === o, r[2][0] === a] }',
+    '/** @type {(a: any) => any} */',
+    'export const capture = a => [() => [a(), [a]]]',
     '/** @type {() => any} */',
     "export const sharedResult = () => { const a = [1]; const o = { a, b: a, ['__proto__']: a }; return [a, a, o, o] }",
     '/** @type {(f: any, a: any) => any} */',
@@ -388,6 +390,21 @@ export const proof = /** @type {const} */ ({
         h.imports.drop(h.thrown())
         h.recover()
         assertEq(escaped('qr'), 'abcdefghabcdefghqr')
+        // a kept function keeps the host's values that its frame reaches, at any depth, so a caught throw's recover
+        // leaves them, and its release gives them back (Codex P1 on #4515)
+        const captured = h.own(() => 42)
+        const captureOwner = /** @type {(a: bigint) => bigint} */ (exports.capture)(captured)
+        const keptCapture = keepFunction(/** @type {readonly unknown[]} */ (h.read(captureOwner))[0])
+        h.imports.drop(captured)
+        h.imports.drop(captureOwner)
+        assertEq(JSON.stringify(keptCapture()), '[42,[null]]')
+        let threwAgain = false
+        try { run('fail', undefined) } catch { threwAgain = true }
+        assert(threwAgain)
+        h.imports.drop(h.thrown())
+        h.recover()
+        assertEq(JSON.stringify(keptCapture()), '[42,[null]]')
+        keptCapture.release()
         // admitted again, it is the same function of the IR heap, not a host's function around it; released, it is
         // refused
         const [handedBack] = admitHostObjects(exports, h.own, [escaped], { drop: h.imports.drop, memory: h.imports.memory })
