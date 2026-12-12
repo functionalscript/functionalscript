@@ -656,6 +656,10 @@ export const proof = {
         assertEq(functionStringify(plain), '($0)=>$0')
         assertEq(functionStringify({ ...plain, parameters: [], rest, body: { statements: [], exit: ['return', target, ['ref', rest]] } }), '(...$0)=>$0')
         assertEq(functionStringify({ ...plain, parameters: [], captures: [{ binding: captured, value: 1 }], body: { statements: [], exit: ['return', target, ['ref', captured]] } }), '()=>$0')
+        // a function that took in what one it captured did answers with the
+        // text of the function it was
+        assertEq(functionStringify({ ...plain, body: { statements: [], exit: ['return', target, ['+', ['ref', a], 1]] },
+            text: { ...plain, captures: [{ binding: captured, value: undefined }], body: { statements: [], exit: ['return', target, ['()', ['ref', captured], [['ref', a]]]] } } }), '($1)=>$0($1)')
         assert(functionStringify({ ...plain, self, body: { statements: [], exit: ['return', target, ['ref', self]] } }).includes('function '))
         assert(functionStringify({ ...plain, body: { statements: [], exit: ['return', target, ['object', []]] } }).includes('return {}'))
         assert(functionStringify({ ...plain, body: { statements: [['define', captured, 1]], exit: ['return', target, ['ref', captured]] } }).includes('const '))

@@ -263,6 +263,19 @@ export const fjsRoundTrip = source => {
 export const fjsSettles = source => fjsRoundTrip(graphSource(source)('output.f.js'))
 
 /**
+ * What the command writes for a module, once compiling that gives it again:
+ * {@link compileSource}'s output is written from the module's value, with
+ * its constants precomputed, and is its own output.
+ *
+ * @type {(source: string) => string}
+ */
+export const fjsCompiled = source => {
+    const output = compileSource(source)('output.f.js')
+    assertEq(compileSource(output)('output.f.js'), output)
+    return output
+}
+
+/**
  * Modules the FunctionalScript writer accepts, one per thing it has a
  * spelling for that a value output has none of or writes differently: a
  * function in every position, an anchor, an access left unevaluated, and the
@@ -1005,7 +1018,7 @@ export const proof = {
             // output establishes that order, and reads back as itself
             assertEq(
                 fjsSettles('export default (b, f) => { let w = 0; while (w < 3) { const u0 = f(b); const u1 = b + u0; const u2 = f?.(u1); w = w + 1; } return 0; };'),
-                'export default ($0,$1)=>{const $2=($3)=>{const $4=$3;let $5=$4;while(true){const $6=$5;if($6<3){const $7=$0+$1($0);const $8=$1?.($7);const $9=$6+1;$5=$9;continue;}else{return $6;}}};const $10=$2(0);return 0;};')
+                'export default ($0,$1)=>{const $2=0;let $3=$2;while(true){const $4=$3;if($4<3){const $5=$0+$1($0);const $6=$1?.($5);const $7=$4+1;$3=$7;continue;}else{return 0;}}};')
             // An inlined alias leaves one value use. Removing its redundant
             // anchor also removes the temporary in both function and module
             // output, while preserving the computation at that value use.

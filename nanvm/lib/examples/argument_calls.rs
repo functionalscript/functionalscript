@@ -45,11 +45,10 @@ fn main() {
         let f = black_box(Function::from_static(desc).to_any());
         let run = || {
             if case == "large" {
-                black_box(Any::call(f.clone(), large.clone().to_any()).unwrap());
+                black_box(Any::call(&f, large.clone().to_any()).unwrap());
             } else {
                 black_box(
-                    Any::call_slice(f.clone(), &[1.0.to_any(), 2.0.to_any(), 3.0.to_any()])
-                        .unwrap(),
+                    Any::call_slice(&f, &[1.0.to_any(), 2.0.to_any(), 3.0.to_any()]).unwrap(),
                 );
             }
         };
