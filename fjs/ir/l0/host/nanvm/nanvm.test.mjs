@@ -422,7 +422,7 @@ test('IR short bigint still crosses into a host function argument', () => {
     init()
     h.keep()
     const toHost = /** @type {(f: bigint, a: bigint) => bigint} */ (exports.toHost)
-    // Host `own` makes a NaNVM bigint; `a+a` comes back short via `bigint_short`,
+    // Host `own` makes a NaNVM bigint; `a+a` comes back short (admitted by `bigint_admit`),
     // then `f(...)` pushes that short through `cross.Containers.push`.
     const f = h.own((/** @type {bigint} */ x) => x + 1n)
     const a = h.own(2n)
