@@ -53,7 +53,7 @@ const anyTwo = /** @type {const} */ ([['a', any], ['b', any]])
 
 /**
  * A linked program as the program goldens read it: without Any's defines
- * and `any.*` / `string.*` / `heap.*` / `cross.*` bodies, and with each
+ * and `any.*` / `string.*` / `heap.*` / `cross.*` / `bracket.*` bodies, and with each
  * linked `any.X` / `string.length` / `string.unit` / `cross.Containers.push` written as
  * `Any.X` / `String.*` / `Containers.push` again so the golden still shows
  * the import form. Heap linking, short-path / heap String, and the crossing
@@ -284,10 +284,12 @@ const withoutLinkedAny = (m, keepCrossing = false) => {
                 return ['call', u[1], u[2], u[3].map(rewrite)]
             }
             case 'code': {
-                // A code redirected to cross.code.f reads as the function's own name in goldens.
-                return u[1].startsWith('cross.code.') ? ['code', u[1].slice(11)]
-                    : u[1].startsWith('cross.body.') ? ['code', u[1].slice(11)]
-                    : u
+                // A code redirected to cross.code.f, or to the entry that brackets it (L3), bracket.code.f, reads as
+                // the function's own name in goldens.
+                const name = u[1].startsWith('bracket.code.') ? u[1].slice(13) : u[1]
+                return name.startsWith('cross.code.') ? ['code', name.slice(11)]
+                    : name.startsWith('cross.body.') ? ['code', name.slice(11)]
+                    : ['code', name]
             }
             case 'call_ref': { return ['call_ref', rewrite(u[1]), u[2].map(rewrite)] }
             case 'make': { return ['make', u[1].map(([k, x]) => /** @type {const} */ ([k, rewrite(x)]))] }
@@ -306,7 +308,7 @@ const withoutLinkedAny = (m, keepCrossing = false) => {
     }
     /** @type {(name: string) => boolean} */
     const linkedName = name => linked(name) !== null || name.startsWith('cross.') || name.startsWith('heap.')
-        || name.startsWith('any.')
+        || name.startsWith('any.') || name.startsWith('bracket.')
     return {
         imports: [],
         constants: (m.constants ?? [])

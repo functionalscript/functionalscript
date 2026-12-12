@@ -186,6 +186,26 @@ export type Counting = {
 export type ArgsReaders = {
     readonly length: (a: bigint) => number
     readonly host_item: (a: bigint, i: number) => bigint
+    /**
+     * The program's pending throw (no-Rust 7b3), where it links the Heap and
+     * Any holds its throws: whether one waits, its owner taken from the
+     * Heap, and that owner crossed as the host reads it.
+     */
+    readonly thrown: {
+        readonly has_thrown: () => number
+        readonly take_thrown: () => bigint
+        readonly host_value: (v: bigint) => bigint
+    } | null
+    /**
+     * The Heap's bracket, where the program links one (no-Rust L3): the
+     * program's entries enter and leave it themselves, so a host that calls
+     * one reads `depth` first, and after a trap that it catches gives up
+     * what the call abandoned with `recover_to` of that depth.
+     */
+    readonly bracket: {
+        readonly depth: () => number
+        readonly recover_to: (d: number) => unknown
+    } | null
 }
 
 /**

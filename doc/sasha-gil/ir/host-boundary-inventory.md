@@ -432,11 +432,37 @@ Missing witnesses, each a proof that 7b–7e should add:
   (finding 7). Witnesses 3, 6.
 - **7b3 (thrown values).** D6. Heap root slot for the pending throw,
   `has_thrown` / `take_thrown`; host wrappers that take and rethrow.
-  Witness 4.
+  Witness 4. Built: the Heap keeps the owner of the pending throw in its
+  meta page (`throw_value`, a `park`-marked store), Any takes over
+  `Functions.throw` where it holds function values, a host reads the
+  throw through `heap.has_thrown`, `heap.take_thrown` and
+  `any.host_value`, and `recover` gives up a throw that no host took.
 - **L3 (heap-only brackets).** D10. `enter`/`leave` in the IR's export
   entries, `recover` once per caught trap in the loader; host
   entries for admitted values (finding 3, the defect, may land earlier as
   its own fix). Witnesses 1, 8.
+  Built: `linkBrackets`, after `linkCrossing`, makes each export but the
+  host-only ones of Any and the Heap an entry that calls `heap.enter`, its
+  body (moved to `bracket.body.*`, which every call inside the program
+  names), then `heap.leave`. Each code that the program hands the host as
+  a function's entry (`make_crossable`'s entry, `make_function`'s code,
+  L0's `Functions.make_function`'s code) gets a bracketed
+  `bracket.code.*`, and `make_function` becomes `make_crossable` of the
+  code and that entry, so the program's own calls enter nothing. A
+  program can still re-enter itself with no host between, through NaNVM's
+  `call` of a function that the host gave back, so a trap can abandon
+  several marks: the Heap exports `depth` and `recover_to(d)`, which gives
+  up the marks above `d + 1` and recovers the one at `d + 1`, so its
+  revocation covers theirs. A host reads `depth` before it calls an entry
+  from a function's wrapper and calls `recover_to` of it when it catches;
+  at the top it calls `recover_to(0)`; `keep` enters nothing. The admitted
+  values' entries are host-held-roots.md's A (#4497), which this stacks
+  on. Results are not rooted before `leave`: every result that can hold a
+  reference crosses to the host's form in `linkCrossing` first. Not done
+  here: witness 8 (phase budgets), which waits for the shared loader; and
+  NaNVM's own births still have no per-call bracket, so a host that keeps
+  a NaNVM copy that a returned call left must `keep` after that call, as
+  `arrays.proof.mjs` now does.
 - **7c–7d (retire compatibility paths).** §8's evidence per row; D3 and
   D9 for admission; D5 before the bigint fallback goes. Witnesses 2, 7.
 - **7e (representation and exit).** D7, D8. Witnesses 5, 9.

@@ -122,6 +122,8 @@ export const proof = {
             'fjs:l1-native': nativeHost(h.read, h.made ?? h.own, h.fail),
         })
         assert(irHeap.bind(exports, k => `heap.${k}`))
+        // a throw of the program waits in its Heap, which the host reads through its exports (no-Rust 7b3)
+        assert(h.bind?.(exports) === true)
         const init = /** @type {() => void} */ (exports.init)
         init()
         h.keep()
@@ -133,6 +135,9 @@ export const proof = {
             owned.forEach(b => dropAdmitted(exports, h.imports.drop, b))
             const got = h.read(r)
             h.imports.drop(r)
+            // a call that returned keeps what it left, as the Heap keeps the roots that it took: its entry closed
+            // its own bracket (no-Rust L3), so a later recover revokes nothing of it, and the host's cells of it stay
+            h.keep()
             return got
         }
         assertEq(run('second'), 2)
@@ -150,8 +155,6 @@ export const proof = {
         h.imports.drop(h.thrown())
         h.recover()
         assertEq(run('readKept'), 3)
-        // the host's next call: what NaNVM holds now is kept, and the Heap's mark is where its roots are now
-        h.keep()
         // an array that crosses into NaNVM, as a result, a property or an argument, is its NaNVM copy, which it keeps:
         // the same as it, so a crossing of the constant twice answers one copy
         assertEq(JSON.stringify(run('list')), '[1,"abcdefgh",[2,[3]],"x"]')
@@ -185,7 +188,8 @@ export const proof = {
         assertEq(run('joined', 'x'), 'ab, x, abcdefgh')
         assertEq(run('joinedShort', 'ab'), 'ab')
         assertEq(run('joinedHost', ['a', 'b']), 'a-b')
-        // a caught throw's recover revokes the root that parks a copy, and the next crossing makes a new one
+        // a caught throw's recover revokes only the roots that the abandoned call took: the root that parks a copy,
+        // which a call that returned took, stays, and so does the host's copy
         let again = false
         try { /** @type {(x: bigint) => bigint} */ (exports.fail)(h.own(undefined)) } catch { again = true }
         assert(again)

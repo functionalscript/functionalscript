@@ -26,7 +26,7 @@ import { print } from '../../print/module.f.js'
 import { sourceOf } from '../testlib.f.js'
 import { holding, ledger } from '../../testlib.f.js'
 import {
-    crossImports, errorTable, link, linkAny, linkCrossing, linkHeap, linkString, linkedAnyHostNames, linkedAnyName, linkedCrossingName, linkedHeapHostNames, linkedHeapName, linkedName, linkedStringName, rootConstants, uses,
+    bracketBodyName, bracketCodeName, crossImports, errorTable, link, linkAny, linkBrackets, linkCrossing, linkHeap, linkString, linkedAnyHostNames, linkedAnyName, linkedCrossingName, linkedHeapHostNames, linkedHeapName, linkedName, linkedStringName, rootConstants, uses,
 } from './module.f.js'
 
 /**
@@ -49,7 +49,7 @@ const fast = text => assertOk(sourceOf(text)).fast
 export const proof = {
     linkedName: () => assertEq(linkedName('add'), 'l1.add'),
     linkedAnyName: () => assertEq(linkedAnyName('kind'), 'any.kind'),
-    linkedAnyHostNames: () => assertEq(linkedAnyHostNames.join(' '), 'any.ir_object any.forget any.length any.host_item'),
+    linkedAnyHostNames: () => assertEq(linkedAnyHostNames.join(' '), 'any.ir_object any.forget any.length any.host_item any.host_value'),
     // A call of the module's own, a code of it and a read of its constant, at any depth; nothing of an interface.
     uses: () => assertEq(uses(everyKind(k => k)).join(), 'add,add,#c0'),
     link: () => {
@@ -557,6 +557,65 @@ export const proof = {
         })(withHeapAny))
         assertStructurallySame(withStringMetrics.imports.find(([k]) => k === 'Metrics'), stringMetrics)
         assertOk(checkPlain(withStringMetrics))
+    },
+    // L3 (host-boundary-inventory.md D10 c): each export but the host-only ones brackets its body with the Heap's
+    // `enter` and `leave`, and a call inside the program names the body, which enters nothing.
+    linkBrackets: () => {
+        const program = assertOk(linkAny(anyWithHeap)({
+            imports: [['Heap', heapIface], memory, ...l0],
+            functions: [
+                ['one', fn([], f64, lit(f64c, 1))],
+                ['two', fn([], f64, () => call('self', 'one', []))],
+            ],
+            exports: ['one', 'two'],
+        }))
+        // no Heap linked: nothing to bracket
+        assertStructurallySame(assertOk(linkBrackets(program)), program)
+        const linked = assertOk(linkCrossing(assertOk(linkHeap(releaseHeap)(program))))
+        const bracketed = assertOk(linkBrackets(linked))
+        assertStructurallySame(bracketed.exports, linked.exports)
+        /** The function `name` of the bracketed program. @type {(name: string) => import('../../types.ts').Fn} */
+        const at = name => assertNotNullish(bracketed.functions.find(([k]) => k === name))[1]
+        assertEq(uses(at('one').body).join(), `${linkedHeapName('enter')},${bracketBodyName('one')},${linkedHeapName('leave')}`)
+        assertEq(uses(at(bracketBodyName('two')).body).join(), bracketBodyName('one'))
+        // the host's own exports of the Heap and of Any enter nothing
+        for (const k of [...linkedHeapHostNames, ...linkedAnyHostNames].filter(k => bracketed.exports.includes(k))) {
+            assert(bracketed.functions.find(([j]) => j === bracketBodyName(k)) === undefined)
+        }
+        assertOk(checkPlain(bracketed))
+        assertEq(assertError(linkBrackets({ ...linked, functions: [...linked.functions, [bracketBodyName('one'), fn([], f64, lit(f64c, 2))]] })),
+            `${bracketBodyName('one')} is already a function or constant of the program`)
+        // each code that the program hands the host as a function's entry gets a bracketed entry: Any's
+        // `make_crossable` takes it as its entry, Any's `make_function` becomes `make_crossable` of the code and of it,
+        // and L0's `Functions.make_function` takes it in the code's place
+        const c = fn([['x', f64]], f64, x => x)
+        const frame = lit(f64c, 0)
+        const makers = /** @type {const} */ ([
+            ['c', c],
+            ['any.make_crossable', fn([], f64, lit(f64c, 0))],
+            ['m1', fn([], f64, () => call('self', 'any.make_crossable', [codeOf('c'), codeOf('c'), frame]))],
+            ['m2', fn([], f64, () => call('self', 'any.make_function', [codeOf('c'), frame]))],
+            ['m3', fn([], f64, () => call('Functions', 'make_function', [codeOf('c'), frame]))],
+        ])
+        const made = assertOk(linkBrackets({ ...linked, functions: [...linked.functions, ...makers],
+            constants: [...linked.constants ?? [], ['#made', { type: f64, value: call('Functions', 'make_function', [codeOf('c'), frame]) }]] }))
+        assertStructurallySame(assertNotNullish(made.constants?.find(([k]) => k === '#made'))[1].value,
+            call('Functions', 'make_function', [codeOf(bracketCodeName('c')), frame]))
+        // a program of no constants stays one
+        const { constants: _, ...noConstants } = linked
+        assertEq(assertOk(linkBrackets(noConstants)).constants?.length, 0)
+        /** The body of the function `name` of `made`. @type {(name: string) => import('../../types.ts').Term} */
+        const bodyOf = name => assertNotNullish(made.functions.find(([k]) => k === name))[1].body
+        assertStructurallySame(bodyOf('m1'), call('self', 'any.make_crossable', [codeOf('c'), codeOf(bracketCodeName('c')), frame]))
+        assertStructurallySame(bodyOf('m2'), call('self', 'any.make_crossable', [codeOf('c'), codeOf(bracketCodeName('c')), frame]))
+        assertStructurallySame(bodyOf('m3'), call('Functions', 'make_function', [codeOf(bracketCodeName('c')), frame]))
+        assertEq(uses(bodyOf(bracketCodeName('c'))).join(), `${linkedHeapName('enter')},c,${linkedHeapName('leave')}`)
+        assertEq(made.functions.filter(([k]) => k.startsWith('bracket.code.')).map(([k]) => k).join(), bracketCodeName('c'))
+        // Any's `make_function` of a code where no `make_crossable` is linked, and a code that is no function, are refused
+        assertEq(assertError(linkBrackets({ ...linked, functions: [...linked.functions, makers[0], makers[3]] })),
+            'any.make_function is linked, but no any.make_crossable')
+        assertEq(assertError(linkBrackets({ ...linked, functions: [...linked.functions, ['m3', fn([], f64, () => call('Functions', 'make_function', [codeOf('nope'), frame]))]] })),
+            'nope: a code that the host calls is no function of the program')
     },
     linkHeap: () => {
         assertEq(linkedHeapName('alloc'), 'heap.alloc')

@@ -87,6 +87,10 @@ const text = [
     'export const callBuilt = (f, a) => f([a, 1], { x: a }, a + a)',
     '/** @type {(f: any, x: any) => any} */',
     'export const callNested = (f, x) => f((/** @type {any} */ y) => y + x)',
+    '/** @type {(f: any) => any} */',
+    'export const callCatch = f => f((/** @type {any} */ y) => y.z)',
+    '/** @type {(f: any, d: any) => any} */',
+    'export const callDepth = (f, d) => f(() => d())',
     '/** @type {(f: any, a: any) => any} */',
     'export const callGrow = (f, a) => f([a, a + a], (/** @type {any} */ n) => {',
     '    const zero = n - n',
@@ -98,17 +102,91 @@ const text = [
     '})',
 ].join('\n')
 
-/** The program, lowered over L1 with the debug paged heap and its function values in the IR heap, and compiled. */
-const compiled = (() => {
+/**
+ * The program, lowered over L1 with the debug paged heap and its function values in the IR heap, or NaNVM's where
+ * `functions` is false, and compiled.
+ *
+ * `containers: false` keeps containers NaNVM's too.
+ *
+ * @type {(functions: boolean, containers?: boolean) => WebAssembly.Module}
+ */
+const compile = (functions, containers = true) => {
     const errors = assertOk(errorTable(assertOk(sourceOf(readFileSync(here('../../../wasm/runtime/l1/error/module.f.js'), 'utf8'))).fast))
     const l1Source = assertOk(sourceOf(readFileSync(here('../../../wasm/runtime/l1/module.f.js'), 'utf8')))
     const l1 = assertOk(lower(l1Whole, l1Runtime(errors))(l1Source.fast, l1Source.imports))
     const { fast, imports } = assertOk(sourceOf(text))
-    const program = assertOk(lower({}, { ...l1Runtime(errors), l1, debug: true, functions: true })(fast, imports))
+    const program = assertOk(lower({}, { ...l1Runtime(errors), l1, debug: true, functions, containers })(fast, imports))
     return new WebAssembly.Module(new Uint8Array(write(emit(assertOk(check(assertOk(lifetime(program))))))))
-})()
+}
+
+const compiled = compile(true)
+
+/** An instance of `module` on a counting host with the Heap bracket and the host's readers bound, where the program has them (`readers`). @type {(module: WebAssembly.Module, readers?: boolean) => { readonly h: import('../../l0/host/types.ts').Counting, readonly exports: WebAssembly.Exports }} */
+const instance = (module, readers = true) => {
+    const { data, scratch, entries } = layoutOf(module)
+    const irHeap = irHeapSlot()
+    const h = withIrHeap(counting([], data, entries, emitB, scratch), irHeap.bracket)
+    const { exports } = new WebAssembly.Instance(module, {
+        'fjs:l0': h.imports,
+        'fjs:l1-native': nativeHost(h.read, h.own, h.fail),
+    })
+    assert(irHeap.bind(exports, k => `heap.${k}`))
+    assert(h.bind?.(exports) === readers)
+    const init = /** @type {() => void} */ (exports.init)
+    init()
+    h.keep()
+    return { h, exports }
+}
+
+/**
+ * The depth of the Heap that a host function reads inside a function of the program that a host function calls,
+ * inside the export `callDepth`: 2, the export's entry and the function's (no-Rust L3), where function values are
+ * the IR heap's and where they are NaNVM's, whose code the crossing wrapper of `Functions.make_function` takes.
+ *
+ * @type {(module: WebAssembly.Module) => void}
+ */
+const depthInside = module => {
+    const { h, exports } = instance(module)
+    const depth = /** @type {() => number} */ (exports['heap.depth'])
+    const f = h.own((/** @type {() => unknown} */ g) => g())
+    const d = h.own(() => depth())
+    const r = /** @type {(f: bigint, d: bigint) => bigint} */ (exports.callDepth)(f, d)
+    assertEq(h.read(r), 2)
+    h.imports.drop(r)
+    h.imports.drop(f)
+    h.imports.drop(d)
+    assertEq(depth(), 0)
+}
 
 export const proof = /** @type {const} */ ({
+    // With `containers: false` the program has no readers of IR arrays, but its entries still bracket the Heap: a
+    // function of the program that a host function calls and that throws gives back the marks it abandoned, so the
+    // depth is 0 after each caught throw, and many of them do not run out of marks (Codex P2 on #4502).
+    bracketWithoutContainers: () => {
+        const { h, exports } = instance(compile(false, false), false)
+        const depth = /** @type {() => number} */ (exports['heap.depth'])
+        const f = h.own((/** @type {(y: unknown) => unknown} */ g) => {
+            for (let k = 0; k < 300; k += 1) {
+                /** @type {boolean} */
+                let threw = false
+                try { g(undefined) } catch { threw = true }
+                assert(threw)
+                assertEq(depth(), 1)
+            }
+            return 0
+        })
+        const r = /** @type {(f: bigint) => bigint} */ (exports.callCatch)(f)
+        assertEq(h.read(r), 0)
+        h.imports.drop(r)
+        h.imports.drop(f)
+        assertEq(depth(), 0)
+    },
+    // A function that crosses to the host is called through an entry that brackets the Heap, where function values
+    // are the IR heap's and where they are NaNVM's.
+    depthInside: () => {
+        depthInside(compiled)
+        depthInside(compile(false))
+    },
     // Each export answers what JavaScript answers and leaves nothing behind, and a function that escapes is callable.
     run: () => {
         const { data, scratch, entries } = layoutOf(compiled)
@@ -149,6 +227,27 @@ export const proof = /** @type {const} */ ({
         assertEq(run('callBuilt', (/** @type {unknown[]} */ ...xs) => xs.length, 7n), 3)
         // a host callee that calls back a function of the IR heap, inside the call
         assertEq(run('callNested', (/** @type {(y: number) => number} */ g) => g(1) + g(2), 10), 23)
+        // a throw of the program waits in its Heap until the host takes it (no-Rust 7b3): one inside a host callback,
+        // which the host catches as the value thrown, then another at the top, which the host recovers from, and the
+        // instance still runs (witness 4 of host-boundary-inventory.md)
+        const caught = run('callCatch', (/** @type {(y: unknown) => unknown} */ g) => {
+            try { return g(undefined) } catch (e) { return `caught:${e}` }
+        })
+        assertEq(caught, 'caught:TypeError: Cannot convert undefined or null to object')
+        // each entry brackets the Heap itself (no-Rust L3): the callback's entry, which the trap abandoned, is recovered
+        // by the host's wrapper that caught it, and the export's own `leave` closes the call, so no call stays open
+        const depth = /** @type {() => number} */ (exports['heap.depth'])
+        assertEq(depth(), 0)
+        let again = false
+        try { run('fail', undefined) } catch { again = true }
+        assert(again)
+        assert(h.has_thrown() !== 0)
+        h.imports.drop(h.thrown())
+        assert(h.has_thrown() === 0)
+        h.recover()
+        assertEq(depth(), 0)
+        assertEq(run('callInc', 5), 6)
+        assertEq(depth(), 0)
         // the memory grows during a host callback that calls back into the program, after the host read its
         // arguments: they are the host's values by then, so a growth that detaches the old buffer cannot touch them
         // (witness 10 of host-boundary-inventory.md)

@@ -209,8 +209,13 @@ export const link = l1 => program => {
  */
 const containerReads = ['length', 'item', 'push_all', 'find', 'key', 'join']
 
-/** Functions' functions that Any takes over where it holds function values: all but `throw`. @type {readonly string[]} */
-const functionReads = ['make_function', 'call', 'frame', 'text', 'length']
+/**
+ * Functions' functions that Any takes over where it holds function values: all of them, `throw` too, whose
+ * thrown value waits in the Heap until the host takes it (no-Rust 7b3, host-boundary-inventory.md D6).
+ *
+ * @type {readonly string[]}
+ */
+const functionReads = ['make_function', 'call', 'frame', 'text', 'length', 'throw']
 
 /** The name of a function or a constant of Any in a program that links it: `any.kind`, `any.undefined`. @type {(name: string) => string} */
 export const linkedAnyName = name => `any.${name}`
@@ -223,7 +228,7 @@ export const linkedAnyName = name => `any.${name}`
  *
  * @type {readonly string[]}
  */
-export const linkedAnyHostNames = [linkedAnyName('ir_object'), linkedAnyName('forget'), linkedAnyName('length'), linkedAnyName('host_item')]
+export const linkedAnyHostNames = [linkedAnyName('ir_object'), linkedAnyName('forget'), linkedAnyName('length'), linkedAnyName('host_item'), linkedAnyName('host_value')]
 
 /**
  * A program that links Any's IR module
@@ -269,7 +274,7 @@ export const linkAny = any => program => {
     const imports = [...needed, ...withoutAny]
     /** The hooks that a module which defines `any` must hold. */
     const hooks = any.defines.types.flatMap(([, d]) => [d.kind, d.dup, d.drop].flatMap(x => x === undefined ? [] : [x]))
-    // Where Any holds function values, Functions' functions but `throw` are Any's too, and take a function of either heap.
+    // Where Any holds function values, Functions' functions are Any's too, and take a function of either heap.
     const holdsFunctions = any.exports.includes('make_function')
     // Where Any holds arrays, Containers' functions that take an array of either heap are Any's too.
     /** @type {(module: string, name: string) => boolean} */
@@ -294,7 +299,7 @@ export const linkAny = any => program => {
     // `make_function` stays where Any holds function values, so that `linkCrossing` knows it, and `make_crossable` and
     // `nanvm_function`, which its rewrite and its wrappers call.
     /** @type {readonly string[]} */
-    const roots = [...hooks, ...holdsArrays ? ['nanvm_copy', 'nanvm_object', 'nanvm_bigint', 'ir_object', 'length', 'host_item'] : [], ...holdsFunctions ? ['make_function', 'make_crossable', 'nanvm_function'] : []]
+    const roots = [...hooks, ...holdsArrays ? ['nanvm_copy', 'nanvm_object', 'nanvm_bigint', 'ir_object', 'length', 'host_item', 'host_value'] : [], ...holdsFunctions ? ['make_function', 'make_crossable', 'nanvm_function'] : []]
     const m = merged({ prefix: linkedAnyName, redirect, rename, roots })(any, program)
     if (m[0] === 'error') { return m }
     /** @type {NonNullable<Module['defines']>} */
@@ -443,7 +448,7 @@ export const linkString = stringModule => program => {
 /** The name of a Heap function or constant in a program that links it: `heap.alloc`. @type {(name: string) => string} */
 export const linkedHeapName = name => `heap.${name}`
 
-const heapHostNames = /** @type {const} */ (['enter', 'leave', 'note_throw', 'recover', 'root', 'park', 'unroot'])
+const heapHostNames = /** @type {const} */ (['enter', 'leave', 'note_throw', 'recover', 'depth', 'recover_to', 'root', 'park', 'unroot', 'has_thrown', 'take_thrown'])
 
 /** Heap exports supplied by the linker for host coordination. */
 export const linkedHeapHostNames = heapHostNames.map(linkedHeapName)
@@ -548,6 +553,126 @@ export const linkHeap = heapModule => program => {
  * @type {(iface: string, op: string) => string}
  */
 export const linkedCrossingName = (iface, op) => `cross.${iface}.${op}`
+
+/**
+ * Whether `module.name` makes a NaNVM function, where function values are
+ * NaNVM's: L0's `Functions.make_function`, or its crossing wrapper, which
+ * `linkCrossing` calls in its place.
+ *
+ * @type {(module: string, name: string) => boolean}
+ */
+const isNanvmMake = (module, name) => module === 'Functions' && name === 'make_function'
+    || module === 'self' && name === linkedCrossingName('Functions', 'make_function')
+
+/**
+ * The codes that a term hands the host as the entry of a function: the
+ * entry of Any's `make_crossable`, the code of Any's `make_function`, and
+ * the code of L0's `Functions.make_function` or of its crossing wrapper
+ * where function values are NaNVM's.
+ *
+ * @type {(t: Term) => readonly string[]}
+ */
+const hostCodes = collect(t => {
+    if (t[0] !== 'call') { return [] }
+    const [, module, name, args] = t
+    const entry = module === 'self' && name === linkedAnyName('make_crossable') ? args[1]
+        : module === 'self' && name === linkedAnyName('make_function') || isNanvmMake(module, name) ? args[0]
+        : undefined
+    return entry?.[0] === 'code' ? [entry[1]] : []
+})
+
+/** The name of the bracketed entry of a code that the host calls. @type {(c: string) => string} */
+export const bracketCodeName = c => `bracket.code.${c}`
+
+/** The name that an export's body moves to, under its bracketed entry. @type {(k: string) => string} */
+export const bracketBodyName = k => `bracket.body.${k}`
+
+/**
+ * A function of `params` and `result` that enters the Heap, calls
+ * `target` on its parameters, leaves, and answers what `target` answered.
+ *
+ * @type {(params: readonly Param[], result: Type, target: string) => Fn}
+ */
+const bracketed = (params, result, target) =>
+    fn(params, result, () => let_('bracket.entered', call('self', linkedHeapName('enter'), []), () =>
+        let_('bracket.result', call('self', target, params.map(([param]) => get(param))), r =>
+            let_('bracket.left', call('self', linkedHeapName('leave'), []), () => r))))
+
+/**
+ * A program whose entries bracket themselves with the Heap's `enter` and
+ * `leave` (no-Rust L3, host-boundary-inventory.md D10 c), after
+ * `linkCrossing`: each export but the host-only ones of Any and the Heap
+ * keeps its name as an entry that brackets a call of its body, which moves
+ * to `bracket.body.*`, and every call and code of it in the program names
+ * the body, so a call inside the program enters nothing. Each code that
+ * the program hands the host as a function's entry is
+ * `bracket.code.*`, which brackets a call of the code, and where Any's
+ * `make_function` took one code for both, `make_crossable` takes the code
+ * for the program's own calls and the bracketed entry for the host's. A
+ * host then calls only `recover` (`recover_to`) after a trap. A program
+ * that links no Heap is as it was; one whose names would collide with a
+ * bracket's is refused.
+ *
+ * A pending recount runs in the outermost `leave`, while the entry's result
+ * is only in a local: every result that can hold a reference crosses to
+ * the host's form in `linkCrossing`, so no block of the IR heap is in it.
+ *
+ * @type {(program: Module) => Result<Module, string>}
+ */
+export const linkBrackets = program => {
+    const has = (/** @type {string} */ name) => program.functions.some(([k]) => k === name)
+    if (!has(linkedHeapName('enter')) || !has(linkedHeapName('leave'))) { return ok(program) }
+    const hostOnly = [...linkedAnyHostNames, ...linkedHeapHostNames]
+    const entries = program.exports.filter(k => !hostOnly.includes(k) && has(k))
+    const constantsOf = program.constants ?? []
+    const toBody = renamed((module, name, use) =>
+        module === 'self' && (use === 'call' || use === 'code') && entries.includes(name) ? bracketBodyName(name) : null)
+    const functions = program.functions.map(([k, f]) => /** @type {const} */ ([k, { ...f, body: toBody(f.body) }]))
+    const constants = constantsOf.map(([k, c]) => /** @type {const} */ ([k, { ...c, value: toBody(c.value) }]))
+    const handed = [...functions.flatMap(([, f]) => hostCodes(f.body)), ...constants.flatMap(([, c]) => hostCodes(c.value))]
+    const codes = handed.filter((c, i) => handed.indexOf(c) === i)
+    const names = [...entries.map(bracketBodyName), ...codes.map(bracketCodeName)]
+    const collide = [...program.functions, ...constantsOf].find(([k]) => names.includes(k))
+    if (collide !== undefined) { return error(`${collide[0]} is already a function or constant of the program`) }
+    /** @type {(t: Term) => Term} */
+    const toEntry = walked(t => {
+        if (t[0] !== 'call') { return t }
+        const [, module, name, args] = t
+        if (module === 'self' && name === linkedAnyName('make_crossable') && args[1]?.[0] === 'code') {
+            return call('self', name, [args[0], ['code', bracketCodeName(args[1][1])], ...args.slice(2)])
+        }
+        if (module === 'self' && name === linkedAnyName('make_function') && args[0]?.[0] === 'code') {
+            return call('self', linkedAnyName('make_crossable'), [args[0], ['code', bracketCodeName(args[0][1])], ...args.slice(1)])
+        }
+        if (isNanvmMake(module, name) && args[0]?.[0] === 'code') {
+            return call(module, name, [['code', bracketCodeName(args[0][1])], ...args.slice(1)])
+        }
+        return t
+    })
+    /** @type {(t: Term) => readonly number[]} */
+    const madeOne = collect(t => t[0] === 'call' && t[1] === 'self' && t[2] === linkedAnyName('make_function') && t[3][0]?.[0] === 'code' ? [0] : [])
+    if (!has(linkedAnyName('make_crossable')) && functions.some(([, f]) => madeOne(f.body).length > 0)) {
+        return error(`${linkedAnyName('make_function')} is linked, but no ${linkedAnyName('make_crossable')}`)
+    }
+    const absent = codes.find(c => !has(c))
+    if (absent !== undefined) { return error(`${absent}: a code that the host calls is no function of the program`) }
+    const moved = functions.flatMap(([k, f]) => {
+        const body = { ...f, body: toEntry(f.body) }
+        return entries.includes(k)
+            ? [/** @type {const} */ ([bracketBodyName(k), body]), /** @type {const} */ ([k, bracketed(f.params, f.result, bracketBodyName(k))])]
+            : [/** @type {const} */ ([k, body])]
+    })
+    const codeEntries = codes.map(c => {
+        const f = /** @type {NonNullable<ReturnType<typeof program.functions.find>>} */ (program.functions.find(([k]) => k === c))
+        return /** @type {const} */ ([bracketCodeName(c), bracketed(f[1].params, f[1].result, c)])
+    })
+    return ok({
+        ...program,
+        constants: constants.map(([k, c]) => /** @type {const} */ ([k, { ...c, value: toEntry(c.value) }])),
+        functions: [...moved, ...codeEntries],
+    })
+}
+
 
 /** Whether `t` is Any's `any`, of every kind or of `kind` among others. @type {(t: Type, kind: string) => boolean} */
 const admits = (t, kind) => t[0] === 'sealed' && t[1] === 'Any' && t[2] === 'any' && (t[3] === null || t[3].includes(kind))
