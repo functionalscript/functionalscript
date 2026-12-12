@@ -374,14 +374,15 @@ export const nanvmHost = nanvm => (values, data = 0, entries = 0, stringEmit = e
     let readers = null
     /** `read`, where bits are the IR's too, once `bind` finds Any's readers (no-Rust 7c1). @type {(b: bigint) => unknown} */
     const readValue = b => irReader(readers, () => n.memory.buffer, read, drop)(b)
-    /** The program's `heap.root` and `heap.unroot`, once `bind` finds them. @type {{ root: (b: bigint) => number, unroot: (h: number) => bigint } | null} */
+    /** The program's `heap.hold` and `heap.unroot`, once `bind` finds them. @type {{ hold: (b: bigint) => number, unroot: (h: number) => bigint } | null} */
     let roots = null
     /**
      * The root entries of the results of the IR's that the host read and has
      * not given back, by their bits: as on the counting host, the host reads
      * each result that it owns once, and a read moves the host's count into
-     * one (no-Rust 7c2b, D2), so that the recount that follows a caught throw
-     * keeps the result; a drop gives one back.
+     * one that no call owns (`heap.hold`; no-Rust 7c2b, D2), so that neither
+     * the recount that follows a caught throw nor the `recover` of an
+     * enclosing call takes the result; a drop gives one back.
      *
      * @type {Map<bigint, number[]>}
      */
@@ -389,7 +390,7 @@ export const nanvmHost = nanvm => (values, data = 0, entries = 0, stringEmit = e
     /** `read`, where bits are the IR's too. @type {(b: bigint) => unknown} */
     const readAny = b => {
         const key = BigInt.asUintN(64, b)
-        if (roots !== null && isIrValueBits(b) && isRefBits(b)) { rooted.set(key, [...rooted.get(key) ?? [], roots.root(b)]) }
+        if (roots !== null && isIrValueBits(b) && isRefBits(b)) { rooted.set(key, [...rooted.get(key) ?? [], roots.hold(b)]) }
         return readValue(b)
     }
     /** `drop`, where bits are the IR's too: the IR forgets them. @type {(b: bigint) => void} */
@@ -483,10 +484,10 @@ export const nanvmHost = nanvm => (values, data = 0, entries = 0, stringEmit = e
         builders: () => Array.from({ length: n.open_builders() }, (_, k) => k),
         bind: exports => {
             readers = argsReadersOf(exports)
-            const root = exportOf(exports, 'heap', 'root')
+            const hold = exportOf(exports, 'heap', 'hold')
             const unroot = exportOf(exports, 'heap', 'unroot')
-            roots = root === undefined || unroot === undefined ? null : {
-                root: /** @type {(b: bigint) => number} */ (root),
+            roots = hold === undefined || unroot === undefined ? null : {
+                hold: /** @type {(b: bigint) => number} */ (hold),
                 unroot: /** @type {(h: number) => bigint} */ (unroot),
             }
             bracket = bracketOf(exports)

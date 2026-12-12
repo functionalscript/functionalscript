@@ -285,6 +285,27 @@ export const proof = /** @type {const} */ ({
         h.recover()
         assertEq(keptThrown[0](5), 15)
         keptThrown[0].release()
+        // a result that a host callee reads from another export and holds past its own throw outlives the recover of
+        // the abandoned call too: its root entry is no call's (Codex P1 on #4515)
+        /** @type {bigint[]} */
+        const heldOwners = []
+        /** @type {unknown[]} */
+        const heldResults = []
+        let thrownAfterRead = false
+        try {
+            run('callNested', () => {
+                const owner = /** @type {(a: bigint) => bigint} */ (exports.escape)(h.own('ab'))
+                heldOwners.push(owner)
+                heldResults.push(h.read(owner))
+                throw 'after read'
+            }, 10)
+        } catch { thrownAfterRead = true }
+        assert(thrownAfterRead)
+        h.imports.drop(h.thrown())
+        h.recover()
+        const heldEscape = /** @type {readonly ((x: string) => string)[]} */ (heldResults[0])[0]
+        assertEq(heldEscape('c'), 'ababc')
+        h.imports.drop(heldOwners[0])
         // two results with the same bits, a function constant that two calls answer, are one value: what the host
         // borrows in them ends with the drop of the last (Codex P2 on #4515)
         const incOf = /** @type {() => bigint} */ (exports.incOf)

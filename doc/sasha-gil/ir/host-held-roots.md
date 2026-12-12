@@ -262,8 +262,12 @@ mirrors NaNVM's `free_born(mark+1..=at)`; once no NaNVM handle is parked
 - **E1.** Each owned reference to an IR block that the host holds across
   a point where a recount can run is exactly one root-table entry.
 - **E2.** An entry survives a `recover` when it was taken while no call
-  was open; one taken during a call is that call's, and its abandonment
-  revokes it.
+  was open; one that `root` takes during a call is that call's, and its
+  abandonment revokes it. One that `heap.hold` takes is no call's at any
+  depth and outlives every `recover`, until the host unroots it: the host
+  takes it for what it keeps past a call that may be abandoned, a kept IR
+  function or a result it read (no-Rust 7c2b, D4, on
+  [#4515](https://github.com/functionalscript/functionalscript/pull/4515)).
 - **E3.** The host passes the box of a live entry as a borrow; it stays
   valid until that entry is unrooted.
 - **E4.** `root` takes only a box that names an IR block, on both heaps.

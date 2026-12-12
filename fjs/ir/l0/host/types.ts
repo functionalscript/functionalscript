@@ -239,7 +239,17 @@ export type Admitted = {
  * that value back, the result that held it or the arguments of the host's
  * call.
  */
-export type Scope = { live: boolean }
+export type Scope = {
+    /**
+     * Mutable on purpose (AGENTS.md "Types are readonly" exception, for
+     * reviewer sign-off on #4515): a borrow ends when the host gives back
+     * the value it came in, after every wrapper made in it was handed out,
+     * so the end has to reach wrappers the host already holds. Each wrapper
+     * keeps the scope object and checks this field at each call; the host
+     * that made the scope is the only writer, and turns it `false` once.
+     */
+    live: boolean
+}
 
 /**
  * A host's calls of functions of the IR heap (no-Rust 7c2b,

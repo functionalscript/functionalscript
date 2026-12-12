@@ -128,6 +128,7 @@ each variant does:
 | `live()` | not exported | the blocks whose count has not reached 0 | the same, in debug builds |
 | `root(box)`: keep an owned **IR** boxed reference where the heap finds it, and answer its entry | puts it in the root table **after** the same tag / live-block check as `dup` / `check` | the same | the same |
 | `park(box)`: keep an owned **opaque** box (short / NaNVM string bits, and later non-IR forms) in that same table without IR address validation | puts the bits in the root table; no tag / live-block check | the same | the same |
+| `hold(box)`: `root`, but for an entry that no call owns: `recover` never revokes it ([host-held-roots.md, E2](./host-held-roots.md#51-contract-prop)) | the same check as `root`; the entry is taken with admit id 0 | the same | the same |
 | `unroot(i)`: hand back the boxed reference of entry `i` | frees the entry; answers that same box | the same | the same |
 | `enter()` / `leave()` | count host call depth | the same | the same; outermost `leave` recounts only if pending |
 | `note_throw()` | snapshot admit counter as throw-time `at` | the same | the same |
@@ -145,9 +146,10 @@ both of which the data lowering knows
 derived `release` then drops each counted field and calls `free`. `enter`
 and `leave` count the program calls in progress, so that `recover` knows
 when no program frame is live
-([A caught throw](#a-caught-throw)). `root`, `park`, and `unroot` keep the
-references that constants and the host hold, which the heap cannot see
-where they are ([The root table](#the-root-table)). The allocating client
+([A caught throw](#a-caught-throw)). `root`, `park`, `hold`, and `unroot`
+keep the references that constants and the host hold, which the heap cannot
+see where they are ([The root table](#the-root-table)); `hold` is the host's,
+for what it keeps past a call that may be abandoned. The allocating client
 (today String's `block`) seals `tag` into the box; every heap dereference
 validates it ([h4.md, choice 4](./h4.md#4-how-the-debug-tag-reaches-the-box)).
 
