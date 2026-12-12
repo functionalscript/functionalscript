@@ -34,7 +34,9 @@
 //! receiver is consumed by the built-in and handed to nothing. Which
 //! built-ins the table answers is `nanvm/lib/todo/member-functions.md`.
 
-use crate::vm::Any;
+use std::borrow::Cow;
+
+use crate::vm::{Any, Index};
 
 pub(crate) mod member;
 mod method;
@@ -54,6 +56,7 @@ mod methods_table;
 pub use methods_table::member_functions;
 
 pub(crate) use member::Member;
+use member::PropertyKey;
 
 /// What a chain's live state can do, whatever it holds: a bare value, the
 /// state after a call step or a `?.()` node, or a [`Member`], the receiver
@@ -86,11 +89,11 @@ impl Live for Any {
         Ok(())
     }
     fn call(self, _runtime: &Any, args: Any) -> Result<Any, Any> {
-        Any::call(self, args)
+        Any::call(&self, args)
     }
 }
 
-impl Live for Member {
+impl<K: PropertyKey> Live for Member<'_, K> {
     fn value(self) -> Any {
         self.read()
     }
@@ -155,8 +158,11 @@ impl<T: Live> Region<T> {
     }
     /// `|.`: the key forced, then the step over the current value as the
     /// receiver, whose nullish throw therefore comes second.
-    pub(crate) fn dot(self, key: impl FnOnce() -> Result<Any, Any>) -> Region<Member> {
-        self.step(|v| key().and_then(|k| Member::new(v.value(), k)))
+    pub(crate) fn dot<K: PropertyKey>(
+        self,
+        key: impl FnOnce() -> Result<K, Any>,
+    ) -> Region<Member<'static, K>> {
+        self.step(|v| key().and_then(|k| Member::new(Cow::Owned(v.value()), k)))
     }
     fn known_dot(self, descriptor: &'static MemberFunction) -> Region<Bound> {
         self.step(|value| descriptor.bind(value.value()))
@@ -195,16 +201,10 @@ impl Region<Any> {
     /// the key and the rest of the chain; any other takes the step `|.`
     /// takes. The guard is the value's own nullishness, which asks no
     /// runtime.
-    pub(crate) fn option_dot(self, key: impl FnOnce() -> Result<Any, Any>) -> Region<Member> {
-        match self {
-            Region::Live(v) if Any::is_nullish(&v) => Region::Skipped,
-            live => live.dot(key),
-        }
-    }
     /// `|()` on a plain value, the state after a call step or a `?.()`
     /// node: `Any::call`, which asks no runtime.
     fn call_value(self, args: impl FnOnce() -> Result<Any, Any>) -> Region<Any> {
-        self.step(|v| args().and_then(|a| Any::call(v, a)))
+        self.step(|v| args().and_then(|a| Any::call(&v, a)))
     }
     /// `?.()` on a plain value, the node's own step and a `|?.()` step on
     /// the state after a call: a nullish callee skips, any other is called.
@@ -218,17 +218,17 @@ impl Region<Any> {
 
 /// A receiver is live and no region is open: the state after a `.` node,
 /// `a.b`. Its steps are `|()` (`end_call`) and `|?.()` (`option_call`);
-/// `end` is the bare node, the read with its receiver dropped — the one
-/// property read `nanvm-lib` has, `dot(a, key).end()`.
+/// `end` is the bare node, the read with its receiver dropped. A compiled
+/// scope uses an [`Index`] key and a host may pass an [`Any`].
 ///
 /// No region, so no skipped state: the interior is the step's own
 /// `Result`, its nullish-receiver throw waiting for a terminal to surface
 /// it — `a.b(...c)` on a nullish `a` throws at the access with `c`
 /// untouched, which is why `end_call` takes its arguments as a thunk.
 #[must_use]
-pub struct PropertyLambda(pub(crate) Result<Member, Any>);
+pub struct PropertyLambda<'a, K = Any>(pub(crate) Result<Member<'a, K>, Any>);
 
-impl PropertyLambda {
+impl<K: PropertyKey> PropertyLambda<'_, K> {
     /// No continuation: `a.b`.
     pub fn end(self) -> Result<Any, Any> {
         self.0.map(Member::read)
@@ -283,7 +283,14 @@ impl OptionLambda {
     pub fn known_dot(self, descriptor: &'static MemberFunction) -> KnownProperty {
         KnownProperty(self.0.known_dot(descriptor))
     }
-    pub fn dot(self, key: impl FnOnce() -> Result<Any, Any>) -> OptionPropertyLambda {
+    pub fn dot(self, key: impl FnOnce() -> Result<Any, Any>) -> OptionPropertyLambda<'static> {
+        OptionPropertyLambda(self.0.dot(key))
+    }
+    /// The same live step with a typed key from a compiled scope.
+    pub fn dot_index(
+        self,
+        key: impl FnOnce() -> Result<Index, Any>,
+    ) -> OptionPropertyLambda<'static, Index> {
         OptionPropertyLambda(self.0.dot(key))
     }
 }
@@ -292,9 +299,9 @@ impl OptionLambda {
 /// inside a region. Every step is legal here: `|()` (`call`), `|.` (`dot`),
 /// `|?.()` (`option_call`) and `|!()` (`end_call`).
 #[must_use]
-pub struct OptionPropertyLambda(pub(crate) Region<Member>);
+pub struct OptionPropertyLambda<'a, K = Any>(pub(crate) Region<Member<'a, K>>);
 
-impl OptionPropertyLambda {
+impl<K: PropertyKey> OptionPropertyLambda<'_, K> {
     /// No continuation: `(a?.b)`, the region closed with nothing after it.
     pub fn end(self) -> Result<Any, Any> {
         self.0.end()
@@ -308,7 +315,14 @@ impl OptionPropertyLambda {
     pub fn known_dot(self, descriptor: &'static MemberFunction) -> KnownProperty {
         KnownProperty(self.0.known_dot(descriptor))
     }
-    pub fn dot(self, key: impl FnOnce() -> Result<Any, Any>) -> OptionPropertyLambda {
+    pub fn dot(self, key: impl FnOnce() -> Result<Any, Any>) -> OptionPropertyLambda<'static> {
+        OptionPropertyLambda(self.0.dot(key))
+    }
+    /// The same live step with a typed key from a compiled scope.
+    pub fn dot_index(
+        self,
+        key: impl FnOnce() -> Result<Index, Any>,
+    ) -> OptionPropertyLambda<'static, Index> {
         OptionPropertyLambda(self.0.dot(key))
     }
     /// `|?.()`: `a?.b?.(...args)`, its own guard on the callee.
@@ -330,7 +344,7 @@ impl OptionPropertyLambda {
         args: impl FnOnce() -> Result<Any, Any>,
     ) -> Result<Any, Any> {
         match self.0 {
-            Region::Skipped => args().and_then(|a| Any::undefined().call(a)),
+            Region::Skipped => args().and_then(|a| Any::call(&Any::undefined(), a)),
             region => region.call(runtime, args).end(),
         }
     }

@@ -1,8 +1,8 @@
 use super::Array;
 use crate::common::sized_index::SizedIndex;
 use crate::vm::{
-    Any, String,
-    member_access::{indexed_entry, indexed_member_access},
+    Any, Index, String,
+    member_access::{indexed_entry, indexed_member_access, indexed_read},
 };
 
 impl Array {
@@ -11,6 +11,10 @@ impl Array {
     /// the element.
     pub(crate) fn member_access(&self, key: &Any) -> Option<Any> {
         indexed_member_access(self, key, Self::item)
+    }
+
+    pub(crate) fn member_index(&self, key: Index) -> Option<Any> {
+        indexed_read(self, key, Self::item)
     }
 
     /// The element a canonical index string names

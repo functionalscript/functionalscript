@@ -11,10 +11,9 @@
 //! in functions that use `Object.is`. A member call asks `dot` for
 //! the function its body answers for
 //! the receiver, after the receiver's own property and before the native
-//! table ([`Member::call`](crate::vm::lambda::Member)), and an `in` node
-//! calls its `in` with the key and the value, the naive spelling a
-//! native answer may one day substitute
-//! (`todo/in-native-substitution.md`). A `Boolean` node calls its `Boolean`
+//! table ([`Member::call`](crate::vm::lambda::Member)). An `in` node uses
+//! [`Any::in_`]. The corpus compares it with the runtime's `in` function
+//! for each key and receiver. A `Boolean` node calls its `Boolean`
 //! body with the operand, using the existing logical-not operations rather
 //! than a separate native conversion. Every static body
 //! is a closure carrying the NativeFunction text of its id, and
@@ -88,7 +87,7 @@ mod tests {
 
     /// A property of the runtime value, by its key.
     fn at(value: &Any, key: &str) -> Any {
-        Any::dot(value.clone(), String::from_utf8(key).into())
+        Any::dot(value, String::from_utf8(key).into())
             .end()
             .unwrap()
     }
@@ -162,7 +161,7 @@ mod tests {
             Ok(String::from_utf8("function is() { [native code] }"))
         );
         assert_eq!(
-            Any::dot(is.clone(), String::from_utf8("length").into()).end(),
+            Any::dot(&is, String::from_utf8("length").into()).end(),
             Ok(2.0.to_any())
         );
         let call = |a: Any, b: Any| is.clone().call([a, b].to_array().to_any());
@@ -190,7 +189,7 @@ mod tests {
             Ok(String::from_utf8("function entries() { [native code] }"))
         );
         assert_eq!(
-            Any::dot(entries.clone(), String::from_utf8("length").into()).end(),
+            Any::dot(&entries, String::from_utf8("length").into()).end(),
             Ok(1.0.to_any())
         );
         let pairs = entries
@@ -397,7 +396,7 @@ mod tests {
             Ok(String::from_utf8("function keys() { [native code] }"))
         );
         assert_eq!(
-            Any::dot(keys.clone(), String::from_utf8("length").into()).end(),
+            Any::dot(&keys, String::from_utf8("length").into()).end(),
             Ok(1.0.to_any())
         );
         let input = [
@@ -446,7 +445,7 @@ mod tests {
             Ok(String::from_utf8("function values() { [native code] }"))
         );
         assert_eq!(
-            Any::dot(values.clone(), String::from_utf8("length").into()).end(),
+            Any::dot(&values, String::from_utf8("length").into()).end(),
             Ok(1.0.to_any())
         );
         let child: Any = [(String::from_utf8("held"), 7.0.to_any())]
