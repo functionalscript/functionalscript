@@ -168,20 +168,18 @@ export const proof = /** @type {const} */ ({
     initBudget: () => {
         const { data, scratch, entries } = layoutOf(compiled)
         const h = counting([], data, entries, emitB, scratch)
-        /** @type {string[]} */
-        const called = []
-        const imports = Object.fromEntries(Object.entries(h.imports).map(([k, f]) => [k, typeof f !== 'function' ? f
-            : (/** @type {unknown[]} */ ...xs) => {
-                called.push(k)
-                return /** @type {(...xs: unknown[]) => unknown} */ (f)(...xs)
-            }]))
+        // every function import refuses its call, so `init` runs only where it calls none; the budget is observed
+        // with no state kept apart from the instance (Codex P1 on #4504, fjs/AGENTS.md §3.1)
+        /** @type {(name: string) => () => never} */
+        const refused = name => () => { throw `called ${name}` }
+        /** @type {(imports: object) => WebAssembly.ModuleImports} */
+        const refusing = imports => Object.fromEntries(Object.entries(imports).map(([k, f]) => [k, typeof f === 'function' ? refused(k) : f]))
         const { exports } = new WebAssembly.Instance(compiled, {
-            'fjs:l0': imports,
-            'fjs:l1-native': nativeHost(h.read, h.own, h.fail),
+            'fjs:l0': refusing(h.imports),
+            'fjs:l1-native': refusing(nativeHost(h.read, h.own, h.fail)),
         })
         const init = /** @type {() => void} */ (exports.init)
         init()
-        assertEq(called.join(), '')
     },
     // With `containers: false` the program has no readers of IR arrays, but its entries still bracket the Heap: a
     // function of the program that a host function calls and that throws gives back the marks it abandoned, so the
