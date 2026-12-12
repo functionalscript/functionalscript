@@ -1,5 +1,7 @@
 # `eval` Is Refused
 
+**Status:** refused by design
+
 **`eval` is not FunctionalScript.** `eval("1")` is valid JavaScript, and
 `fjs compile` refuses it by design: the demo below shows what it prints.
 

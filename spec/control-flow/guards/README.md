@@ -1,5 +1,7 @@
 # Bodies and Guards
 
+**Status:** implemented
+
 - A body `const` is the body's, and binds as a module's does, a module
   being a function too ([a module is a function](../../modules/README.md#a-module-is-a-function)):
   it names a value the `return` and the statements after it may use, it may
@@ -52,7 +54,10 @@
   An `if` whose arms both terminate and an unconditional loop with no reachable
   owning break are terminal and need no fallback return.
 
-  Source-shaped AST blocks and FAST completion preserve JavaScript fallthrough and unreachable
+  The language designer `sergey-shandar` explicitly approved source-shaped
+  AST blocks and FAST completion in the
+  [working session](https://chatgpt.com/local/01a19f43-23cd-76b0-9836-c24644dc8019),
+  under DESIGN.md §12. This preserves JavaScript fallthrough and unreachable
   source syntax while keeping control-flow decisions in FAST.
 - A parameterless function **called where it is written**, with no
   arguments, denotes its body where the call stands:

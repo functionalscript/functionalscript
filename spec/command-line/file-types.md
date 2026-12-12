@@ -1,5 +1,7 @@
 # File Types
 
+**Status:** implemented
+
 |File type|Extension|Denotes|
 |---------|---------|-------|
 |JSON|`.json`|A tree of values.|
@@ -19,6 +21,10 @@ subset it keeps to.
 This table is about the *language* — what `fjs compile` reads and writes. A
 `.f.js` file promises that the compiler of the same revision accepts it
 ([checking](checking.md)).
+
+## Examples
+
+No programs yet: this page's accepted and refused examples are a follow-up.
 
 ## Reference
 

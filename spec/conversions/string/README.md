@@ -1,5 +1,7 @@
 # String Conversion
 
+**Status:** implemented
+
 ```js
 export default (...a) => [String(a[0]), String(42n), String([1, 2])];
 ```
@@ -49,6 +51,8 @@ A property key computed at run time still requires `Number(...)`
 other unrecognized computed key is.
 
 ## Examples
+
+The compiler demo has no programs for this page yet: its accepted and refused examples are a follow-up.
 
 The demo on this page runs [`sample.f.js`](./sample.f.js), this page's
 example as a function of one number — `String(exp)` of a number, a `bigint`,

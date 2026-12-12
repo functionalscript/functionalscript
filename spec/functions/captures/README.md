@@ -1,5 +1,7 @@
 # Captures and Self Recursion
 
+**Status:** implemented
+
 - A name the body reads from a scope around it — a `const`, an import, an
   enclosing function's parameter or an enclosing body's `const` — is a
   **capture**, as a JavaScript closure's is. The function's frame is the
@@ -13,7 +15,9 @@
   wherever it is read, since it has nothing to share.
 
   Captures are JavaScript's closures, not a feature of this language's
-  own.
+  own: a capture was an error only while a function had no frame to
+  capture with, a restriction whose reason is gone
+  ([DESIGN.md §12](../../../doc/DESIGN.md#12-preserve-harmless-javascript-conventions)).
   The frame is the one [function-frame](../../design/3111-function-frame.md) and
   the EDAG's closed-scope model
   ([`["frame", N]`](../../../todo/edag-stage1-discussion.md)) describe.

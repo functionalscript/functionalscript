@@ -1,5 +1,7 @@
 # Module Structure
 
+**Status:** implemented
+
 A module is a sequence of statements. Most end with a semicolon —
 `export default 5;` — or omit it where JavaScript's automatic semicolon
 insertion supplies one: at the end of the input, before a `}`, and before a
@@ -153,6 +155,10 @@ Refused by design, each page showing what `fjs compile` prints and what to write
 - [An Import After an Export Is Refused](./import-after-export/README.md)
 - [A Module With No Export Is Refused](./no-export/README.md)
 - [A `throw` Beside an Export Is Refused](./throw-position/README.md)
+
+## Examples
+
+No programs yet: this page's accepted and refused examples are a follow-up.
 
 ## Reference
 

@@ -1,5 +1,7 @@
 # Destructuring
 
+**Status:** implemented
+
 ```js
 const { a, "%": [c, d], length } = { a: null, "%": [true, false] };
 export const { x, y } = { x: 1, y: [2] };
@@ -214,6 +216,23 @@ export default (...a) => {
 
 For `1` this returns `[1, 2, { label: 'value' }, [3], [3, 4]]`; for `5` it
 returns `[5, 10, { label: 'value' }, [15], [3, 4]]`.
+
+## Approval
+
+`sergey-shandar` approved the original binding-pattern syntax and lowering
+in [#2861](https://github.com/functionalscript/functionalscript/pull/2861#issuecomment-6152917345).
+He explicitly approved array rest in the
+[working session](https://chatgpt.com/c/6af4b740-b0c0-8191-8471-4aa5a50fa03a):
+"implement rest destructing by lowering and use `slice`". This increment
+covers existing binding-pattern positions.
+
+He explicitly approved object rest after the entry-enumeration, filtering,
+and reconstruction proposal in this
+[working session](https://chatgpt.com/local/6af76317-5c08-8191-b451-685c94478033):
+"update 3840 and then implement the rest object spread."
+This covers object-rest bindings in the existing pattern positions. Computed
+binding keys beyond literals and patterns under rest parameters remain the
+separate follow-ups above.
 
 ## Reference
 

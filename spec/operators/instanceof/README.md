@@ -1,5 +1,7 @@
 # `instanceof`
 
+**Status:** implemented
+
 ```js
 export default (...a) => a[0] instanceof Array;
 ```

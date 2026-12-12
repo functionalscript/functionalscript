@@ -1,9 +1,11 @@
 # More Than 16 Fixed Parameters Are Refused
 
+**Status:** refused by design
+
 **`17 parameters` is not FunctionalScript.** `(a, b, …, q) => q` is valid JavaScript, and
 `fjs compile` refuses it by design: the demo below shows what it prints.
 
-A function has at most 16 fixed parameters, a language limit set so that every valid function can be written, with the right `length`, by every backend. A 17th fixed name is refused; a rest parameter takes any number of arguments ([parameters](../README.md)).
+A function has at most 16 fixed parameters, a language limit approved so that every valid function can be written, with the right `length`, by every backend. A 17th fixed name is refused; a rest parameter takes any number of arguments ([parameters](../README.md)).
 
 The row `decl.parameter-limit` of [refused constructs](../../../todo/refused-constructs.md)
 registers the refusal, and [parameters](../../../todo/3120-parameters.md) gives its reason.

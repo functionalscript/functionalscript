@@ -1,5 +1,7 @@
 # A `default` Before a `case` Is Refused
 
+**Status:** refused by design
+
 **`default` is not FunctionalScript.** `switch (n) { default: … case 1: … }` is valid JavaScript, and
 `fjs compile` refuses it by design: the demo below shows what it prints.
 

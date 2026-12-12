@@ -11,10 +11,10 @@ compiles to a supported output. Source admission, program evaluation and output
 serialization are separate steps: the parser may accept a program whose
 evaluation fails, or whose result a particular output cannot represent.
 
-Features the compiler does not support yet, and the design documents for the
-VM, I/O, serialization, and the rest of the roadmap, live in
-[`spec/todo/`](./todo/README.md). Loose equality (`== !=`) is refused
-([operators](./operators/README.md)).
+Features the parser does not recognize yet — among them type annotations in comments — and the
+design documents for the VM, I/O, serialization, and the rest of the roadmap
+live in [`spec/todo/`](./todo/README.md). Loose equality (`== !=`) is not
+waiting: it stays refused ([operators](./operators/README.md)).
 
 The compiler accepts values ([supported value types](./values/README.md)),
 the [constants](./bindings/constants/README.md) and
@@ -44,7 +44,9 @@ or JSON ([output](./command-line/output.md)).
 
 The specification is a tree of small pages, one per feature. Each page says
 what is accepted and what is refused and cites the ECMAScript section it
-narrows. Pages that have example programs show them with the compiler's real output.
+narrows. Pages that have example programs show them with the compiler's real
+output; the others say under *Examples* that theirs are still to come
+([the plan](./todo/spec-tree.md)).
 
 - [Principles](./principles/README.md): compatibility, purity, failure
 - [Lexical grammar](./lexical/README.md): [whitespace](./lexical/whitespace/README.md),
@@ -96,9 +98,11 @@ narrows. Pages that have example programs show them with the compiler's real out
 | Compiler | JSON, DataJS, FunctionalScript and Rust outputs of the evaluated module; the EDAG output of the program as written; import linking and the `.f.js` check |
 
 The sections below give the restrictions and executor-specific limits for
-each feature. This overview records compiler support. TypeScript-only syntax,
-mutation of a value's contents, classes and general forward references remain
-outside the implemented language.
+each feature. This overview records compiler support; optional chaining's
+required [language-design approval record](./todo/2335-optional-chaining.md#authorization-and-approval)
+remains open. TypeScript-only syntax, mutation of a value's contents,
+classes and general forward references remain outside the implemented
+language.
 
 ## Roadmap
 
@@ -106,7 +110,8 @@ Unimplemented language features and remaining design work — ECMAScript
 proposals and the like — are tracked in [`spec/todo/`](./todo/README.md). The
 designs for I/O effects, the content-addressable VM, object identity,
 mutability and serialization are in [`spec/design/`](./design/README.md).
-Implemented behavior belongs in this document.
+Implemented behavior belongs in this document; a design record may remain
+open for approval, proofs or follow-up work after its syntax has landed.
 
 For the implementation, see [`fjs/compiler/README.md`](../fjs/compiler/README.md), the
 compiler.

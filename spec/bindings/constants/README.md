@@ -1,5 +1,7 @@
 # Shared Values, Constants
 
+**Status:** implemented
+
 ```js
 const port = 8080;
 const server = { "port": port, "host": "localhost" };
@@ -26,7 +28,10 @@ There is no trailing comma. This increment covers statements; `let` lists and
 classic `for` header lists remain separate work.
 
 The syntax AST retains the written declaration group. Source resolution
-expands it into individual declarations before FAST normalization.
+expands it into individual declarations before FAST normalization. The
+language designer `sergey-shandar` approved this desugaring in the
+[working session](https://chatgpt.com/local/01a19f43-23cd-76b0-9836-c24644dc8019),
+under DESIGN.md §12.
 
 JSON can only represent a tree, so a value used twice is written twice. Two
 copies are not one shared value: they take twice the space, they drift apart
@@ -163,6 +168,9 @@ the same function as reading that sibling's binding. For example, with
 `const a = () => b; const b = () => a;`, both `a() === b` and `b() === a`
 are true. Functions of separately written identical definitions may compare
 equal or distinct.
+
+The language designer approved function groups in the
+[implementation request](https://chatgpt.com/local/6b09bd1d-d70c-83e8-ac35-915adb53201e).
 
 ## Reference
 

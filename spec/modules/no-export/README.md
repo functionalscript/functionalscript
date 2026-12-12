@@ -1,5 +1,7 @@
 # A Module With No Export Is Refused
 
+**Status:** refused by design
+
 **`const a = 1;` is not FunctionalScript.** `const a = 1;` is valid JavaScript, and
 `fjs compile` refuses it by design: the demo below shows what it prints.
 

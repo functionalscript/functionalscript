@@ -1,5 +1,7 @@
 # String Escapes and Quotes
 
+**Status:** implemented, including braced Unicode escapes
+
 Quoted strings admit JSON escapes and `\u{…}`. Single quotes add the escapes
 described below:
 
@@ -36,6 +38,10 @@ denote the same string. Surrogate values such as `\u{d800}` remain lone
 UTF-16 code units, as in JavaScript. Empty braces, malformed digits, missing
 braces and values above the limit are rejected. The spelling is also admitted
 in templates. JSON and DataJS retain their own string grammars.
+
+The language designer `sergey-shandar` approved this increment in the
+[working session](https://chatgpt.com/local/01a19f43-23cd-76b0-9836-c24644dc8019),
+under DESIGN.md §12.
 
 The NUL shorthand `\0` is intentionally prohibited. Use `\u0000` in
 any delimiter, or `\x00` in single quotes and templates. Both are fixed-width and remain

@@ -1,5 +1,7 @@
 # Calls
 
+**Status:** implemented
+
 - A function is **called** as JavaScript calls one: `f(a, b)` with no
   receiver, and `o.m(a)` with `o` as the receiver. A call is a step after a
   value, as a property access is, and what a step applies to is everything
@@ -35,6 +37,8 @@
   provided the selected data contains no function ([output](../../command-line/output.md)).
 
 ## Examples
+
+The compiler demo has no programs for this page yet: its accepted and refused examples are a follow-up.
 
 The demo on this page runs [`sample.f.js`](./sample.f.js), this page's
 example as a function of one number — a call of a call, and a method call

@@ -1,5 +1,7 @@
 # A `throw` Beside an Export Is Refused
 
+**Status:** refused by design
+
 **`throw 1; export default 2;` is not FunctionalScript.** A `throw` before
 or after a module's exports is valid JavaScript, and `fjs compile` refuses
 it by design: the demo below shows what it prints.

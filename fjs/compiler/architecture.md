@@ -138,7 +138,7 @@ Neither statement promises raw graph equality for every supplied graph.
 
 The original [design session](https://chatgpt.com/c/6ad8c457-d2cc-83e8-a37f-ab7f4e603e0e)
 records the separation of responsibilities and foundation-first order. The
-[language approval record](../../spec/design/language-approvals.md#variables)
+[language approval record](../../spec/bindings/variables/README.md#design-approval)
 preserves the designer's separate approval of general bindings and loops.
 
 ### Remaining boundaries

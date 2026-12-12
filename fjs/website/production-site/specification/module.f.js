@@ -13,6 +13,12 @@
  * (DataJS, which has its own specification and a later task) stay on the dev
  * site; a link to them opens there.
  *
+ * **What a page leaves out.** A source is written for the repository's
+ * readers too, so it may carry what the site does not show: a leading
+ * `**Status:**` line, and the sections {@link internalHeadings} names, such
+ * as a design approval. {@link publicBlocks} drops them before the page is
+ * rendered; the source, and so the dev site and GitHub, keeps them.
+ *
  * **One link rule for the site** ({@link siteHref}): a link to a page of
  * this section opens it here, and any other link into the repository opens
  * on the dev site, which is the repository served.
@@ -20,6 +26,7 @@
  * @module
  *
  * @import { Element, Node } from '../../../media/html/types.ts'
+ * @import { Block, Blocks, Inline } from '../../../media/markdown/types.ts'
  * @import { Result } from '../../../types/result/types.ts'
  * @import { Walked } from '../../page/types.ts'
  * @import { StringMap } from '../../../types/object/types.ts'
@@ -33,6 +40,58 @@ import { error, ok } from '../../../types/result/module.f.js'
 import { devOrigin } from '../../origin/module.f.js'
 import { catalogueSection, fileHref, pageHref } from '../../page/module.f.js'
 import { readmeName, readmeNodes, readmeSection, resolveTarget } from '../../readme/module.f.js'
+
+/**
+ * The headings of the sections a page leaves out, each with what follows it
+ * up to the next heading of its level or above: records of how a feature was
+ * approved and the proofs that back it, for those who maintain the language.
+ *
+ * @type {readonly string[]}
+ */
+export const internalHeadings = ['Approval', 'Design approval', 'Implementation evidence']
+
+/**
+ * The text of a heading or a label: its text and code spans, in order.
+ *
+ * @type {(spans: readonly Inline[] | readonly (readonly [string, ...unknown[]])[]) => string}
+ */
+const spansText = spans => spans
+    .map(span => span[0] === 'text' || span[0] === 'code' ? String(span[1]) : '')
+    .join('')
+
+/**
+ * Whether `block` is a `**Status:**` line: a paragraph that opens with the
+ * word in bold.
+ *
+ * @type {(block: Block) => boolean}
+ */
+const isStatus = block => {
+    if (block[0] !== 'paragraph') { return false }
+    const first = block[1][0]
+    return first !== undefined && first[0] === 'strong' && spansText(first[1]) === 'Status:'
+}
+
+/**
+ * `blocks` without the `**Status:**` line and the sections
+ * {@link internalHeadings} names. A section ends at the next heading of its
+ * own level or above, so its subsections go with it.
+ *
+ * @type {(blocks: Blocks) => Blocks}
+ */
+export const publicBlocks = blocks => {
+    /** @type {readonly [Blocks, number | null]} */
+    const start = [[], null]
+    /** @type {(state: readonly [Blocks, number | null], block: Block) => readonly [Blocks, number | null]} */
+    const step = ([kept, skipped], block) => {
+        if (block[0] === 'heading') {
+            const [, level, spans] = block
+            if (skipped !== null && level > skipped) { return [kept, skipped] }
+            return internalHeadings.includes(spansText(spans)) ? [kept, level] : [[...kept, block], null]
+        }
+        return skipped !== null || isStatus(block) ? [kept, skipped] : [[...kept, block], null]
+    }
+    return blocks.reduce(step, start)[0]
+}
 
 /** Where the specification is in the repository. @type {string} */
 export const specDir = 'spec'
@@ -179,7 +238,7 @@ const titleOf = nodes => {
 export const renderSource = href => path => text => {
     const blocks = tryParseBlocks(text)
     if (blocks[0] === 'error') { return error(`${sourceFile(path)}: ${blocks[1]}`) }
-    const nodes = readmeNodes(href(isDocument(path) ? parent(path) : path))(blocks[1])
+    const nodes = readmeNodes(href(isDocument(path) ? parent(path) : path))(publicBlocks(blocks[1]))
     if (nodes[0] === 'error') { return error(`${sourceFile(path)}: ${nodes[1]}`) }
     const article = readmeSection(readmeName)(nodes)
     return ok({

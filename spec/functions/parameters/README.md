@@ -1,5 +1,7 @@
 # Parameters
 
+**Status:** implemented
+
 - Fixed names bind positional arguments; missing arguments are `undefined`.
   Extra arguments are permitted. The rest parameter is the array of arguments
   after the fixed prefix. Each invocation has its own rest array, and repeated

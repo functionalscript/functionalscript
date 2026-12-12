@@ -1,5 +1,7 @@
 # `\'` in a Double-Quoted String Is Refused
 
+**Status:** refused by design
+
 **`"\'"` is not FunctionalScript.** `"\'"` is valid JavaScript, and
 `fjs compile` refuses it by design: the demo below shows what it prints.
 

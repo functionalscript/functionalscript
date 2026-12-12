@@ -1,5 +1,7 @@
 # `in`
 
+**Status:** implemented
+
 ```js
 export default "x" in { x: 1 };
 ```
@@ -44,7 +46,8 @@ non-enumerable string key outside it, and the chain adds only inventory
 names, so JavaScript finds such a key exactly where the own entry is, and
 the two languages agree on every value the language can build. A computed
 key is refused for the same reason, since a name the compiler cannot see it
-cannot refuse.
+cannot refuse. The decision, the alternatives rejected and the approval are
+[the `in` record](../../todo/2346-in-operator.md).
 
 `in` is a relational operator, one level with `<` and `instanceof` and
 left-associative as they are: `"a" in o === true` is `("a" in o) === true`,
