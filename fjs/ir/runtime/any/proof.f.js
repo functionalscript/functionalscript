@@ -134,7 +134,9 @@ export const proof = {
         assert(text.includes('(func $drop ') && text.includes('(param $b i64)'))
         assert(text.includes('(import "fjs:l0" "dup_ref"'))
         assert(text.includes('(import "fjs:l0" "drop_ref"'))
-        assert(text.includes('(import "fjs:l0" "kind_ref"'))
+        // a module imports the functions of an interface that it reaches: only the checked variant asks `kind_ref`
+        assert(!text.includes('(import "fjs:l0" "kind_ref"'))
+        assert(emittedWat(checked).includes('(import "fjs:l0" "kind_ref"'))
         assert(text.includes('(import "fjs:l0" "same_ref"'))
     },
     // `kind` reads a reference's kind from its `tttt` bits; the checked
@@ -248,7 +250,7 @@ export const proof = {
     },
     // The hooks' WebAssembly: one mask and one compare tell an IR string, whose box goes to the Heap as it is.
     heapDupWat: () => assertEq(watOf(withHeap, 'dup'), [
-        "  (func $dup (;23;) (type 1) (param $b i64) (result i64)",
+        "  (func $dup (;8;) (type 0) (param $b i64) (result i64)",
         "    local.get $b",
         "    call $isRef",
         "    if (result i64) ;; label = @1",
@@ -272,7 +274,7 @@ export const proof = {
         "",
     ].join('\n')),
     heapDropWat: () => assertEq(watOf(withHeap, 'drop'), [
-        "  (func $drop (;24;) (type 2) (param $b i64)",
+        "  (func $drop (;9;) (type 1) (param $b i64)",
         "    local.get $b",
         "    call $isRef",
         "    if ;; label = @1",

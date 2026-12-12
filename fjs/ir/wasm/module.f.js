@@ -38,7 +38,10 @@
  *   names: `any` is an `i64`, a builder an `i32`. A function of an
  *   interface is an import of the interface's `abi` by the function's name,
  *   so the functions that share a name, as the four `length`s do, share the
- *   host's function too. Imports come first, an interface at a time.
+ *   host's function too. Imports come first, an interface at a time, and
+ *   only the functions that the module reaches: one that it calls, or the
+ *   kind of a sealed type that a `match` reads (no-Rust 7d1). A function
+ *   that no body reaches is no import, so a host need not give it.
  * - **A `code` value is an `i32` table index.** `code(f)` is the index of
  *   `f` in the module's one `funcref` table, filled by an active element
  *   segment of the functions that any `code` term names. `call_ref` is
@@ -761,6 +764,21 @@ const literalsOf = ([type, t]) => t[0] === 'lit' && type[0] === 'sealed' && type
 /** The names of the module's functions that a typed term takes as `code` values. @type {(x: Typed) => readonly string[]} */
 const codesOf = ([, t]) => t[0] === 'code' ? [t[1]] : inside(t).flatMap(codesOf)
 
+/**
+ * The functions of interfaces that a typed term reaches, as module and
+ * name: each that it calls, and the kind of each sealed type that a
+ * `match` of it reads.
+ *
+ * @type {(interfaces: OrderedMap<Interface>, x: Typed) => readonly (readonly [string, string])[]}
+ */
+const importsOf = (interfaces, [, t]) => [
+    ...(t[0] === 'call' && t[1] !== 'self' ? [/** @type {const} */ ([t[1], t[2]])] : []),
+    ...(t[0] === 'match' && t[1][0][0] === 'sealed'
+        ? [/** @type {const} */ ([t[1][0][1], assertNotNullish(definition(interfaces, /** @type {Sealed} */ (t[1][0])).kind)])]
+        : []),
+    ...inside(t).flatMap(x => importsOf(interfaces, x)),
+]
+
 /** Whether a typed term has a `call_ref`. @type {(x: Typed) => boolean} */
 const hasCallRef = ([, t]) => t[0] === 'call_ref' || inside(t).some(hasCallRef)
 
@@ -813,7 +831,10 @@ export const emit = checked => {
     // An interface that says instructions is the target's, so it imports no function and no constant.
     const hosted = m.imports.filter(([, { instructions }]) => instructions !== true)
     const targets = m.imports.filter(([, { instructions }]) => instructions === true)
-    const imported = hosted.flatMap(([module, { abi, functions }]) => functions.map(([member, s]) => ({ module, abi, member, s })))
+    // A function of an interface is imported where the module reaches it: a call, or the kind of a sealed type that a match reads.
+    const reached = [...m.functions.flatMap(([, f]) => importsOf(interfaces, f.body)), ...m.constants.flatMap(([, c]) => importsOf(interfaces, c.value))]
+    const imported = hosted.flatMap(([module, { abi, functions }]) => functions.flatMap(([member, s]) =>
+        reached.some(([x, y]) => x === module && y === member) ? [{ module, abi, member, s }] : []))
     const importedConstants = hosted.flatMap(([module, { abi, constants = [] }]) => constants.map(([member, t]) => ({ module, abi, member, t })))
     const { constants } = m
     const written = [...m.functions.flatMap(([, f]) => literalsOf(f.body)), ...constants.flatMap(([, c]) => literalsOf(c.value))]
