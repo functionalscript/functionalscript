@@ -1,7 +1,5 @@
 # Property Access
 
-**Status:** implemented
-
 ```js
 const cfg = { ports: [80, 443] };
 export default [cfg.ports[0], cfg["ports"].length];

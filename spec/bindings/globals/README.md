@@ -1,7 +1,5 @@
 # A Global Is Refused
 
-**Status:** refused by design
-
 **`globalThis` is not FunctionalScript.** `globalThis` is valid JavaScript, and
 `fjs compile` refuses it by design: the demo below shows what it prints.
 

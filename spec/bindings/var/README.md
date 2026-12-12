@@ -1,7 +1,5 @@
 # `var` Is Refused
 
-**Status:** refused by design
-
 **`var` is not FunctionalScript.** `var a = 1` is valid JavaScript, and
 `fjs compile` refuses it by design: the demo below shows what it prints.
 

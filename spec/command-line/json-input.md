@@ -1,7 +1,5 @@
 # JSON Input
 
-**Status:** implemented
-
 A `.json` input is a JSON document, read by the JSON reader. Anything else is
 a FunctionalScript module, read by the module parser. An imported `.json`
 file is a JSON document too, and its import says so with `with { type: "json" }`
@@ -45,10 +43,6 @@ other name that resolves to a file named `.json` is refused, the way an import
 of that file without `with { type: "json" }` is (`a JSON module needs the
 import attribute with { type: "json" }`), since the command line has no
 attribute to state that type with.
-
-## Examples
-
-No programs yet: this page's accepted and refused examples are a follow-up.
 
 ## Reference
 

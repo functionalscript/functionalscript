@@ -1,7 +1,5 @@
 # An Export After `export default` Is Refused
 
-**Status:** refused by design
-
 **`export default 1; export const` is not FunctionalScript.** `export default 1; export const a = 2;` is valid JavaScript, and
 `fjs compile` refuses it by design: the demo below shows what it prints.
 

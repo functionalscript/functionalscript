@@ -1,7 +1,5 @@
 # A Conversion With Other Than One Operand Is Refused
 
-**Status:** refused by design
-
 **`Number(1, 2)` is not FunctionalScript.** `Number(x, y)` is valid JavaScript, and
 `fjs compile` refuses it by design: the demo below shows what it prints.
 

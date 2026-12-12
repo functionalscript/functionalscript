@@ -1,7 +1,5 @@
 # Standalone Lexical Blocks
 
-**Status:** implemented
-
 A standalone `{ ... }` statement introduces a lexical scope at module,
 function-body and loop-body positions. Blocks may nest. A declaration belongs
 to its block: it may shadow an enclosing name, and sibling blocks may reuse a
@@ -38,8 +36,6 @@ Imports and exports belong at module level. This feature does not add labels,
 `var` or empty `;` statements. [Bare returns](../guards/README.md) desugar to
 `return undefined`.
 
-The language designer `sergey-shandar` explicitly approved standalone AST blocks,
-flattening to FAST and distinct names for shadowed bindings in the
-[working session](https://chatgpt.com/local/01a19f43-23cd-76b0-9836-c24644dc8019),
-as required by DESIGN.md §12. This preserves existing cross-scope shadowing;
+Standalone AST blocks flatten to FAST with distinct names for shadowed
+bindings. This preserves existing cross-scope shadowing;
 the separate [no-shadowing proposal](../../todo/3150-shadowing.md) remains open.

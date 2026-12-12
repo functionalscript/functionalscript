@@ -1,7 +1,5 @@
 # Identifiers
 
-**Status:** ASCII names implemented; non-ASCII names and Unicode escapes are not implemented yet and are refused
-
 An identifier is ASCII: a letter `A`–`Z` or `a`–`z`, `_` or `$`, then any
 number of those or the digits `0`–`9`. `a`, `_x`, `$0` and `a_$1` are
 identifiers, and `1a` is not. Every word is spelled this way — a `const`,

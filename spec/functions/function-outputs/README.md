@@ -1,7 +1,5 @@
 # Function Outputs
 
-**Status:** implemented
-
 - A function is written by the graph outputs, the FunctionalScript, EDAG
   and Rust ones ([output](../../command-line/output.md)). JSON and DataJS have no function value,
   so they refuse a function in the selected result, even inside an array or
@@ -10,8 +8,6 @@
   `const f = (a, b) => 1; export default [f.length];` writes `[2]` as JSON.
 
 ## Examples
-
-The compiler demo has no programs for this page yet: its accepted and refused examples are a follow-up.
 
 The demo on this page runs [`sample.f.js`](./sample.f.js), this page's
 example as a function of one number — a function as a value: its `length`,

@@ -1,7 +1,5 @@
 # Functions
 
-**Status:** implemented
-
 ```js
 export default (...args) => [args, args[0]];
 ```

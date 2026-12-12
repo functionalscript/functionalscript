@@ -1,7 +1,5 @@
 # An Expression Statement That Is No Call Is Refused
 
-**Status:** refused by design
-
 **`o.x;` is not FunctionalScript.** `o.x;` is valid JavaScript, and
 `fjs compile` refuses it by design: the demo below shows what it prints.
 

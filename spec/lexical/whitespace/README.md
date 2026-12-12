@@ -1,7 +1,5 @@
 # Whitespace and Line Terminators
 
-**Status:** implemented; JavaScript's other whitespace is refused, see the page
-
 Whitespace is a space (U+0020) or a tab (U+0009). A newline is a line feed
 (LF, U+000A), a carriage return (CR, U+000D), or CR followed by LF, which is
 one line break. Those are JSON's four whitespace characters, the same four

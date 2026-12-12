@@ -1,7 +1,5 @@
 # `in` With a Computed Key Is Refused
 
-**Status:** refused by design
-
 **`k in o` is not FunctionalScript.** `k in o`, with a key computed at run time, is valid JavaScript, and
 `fjs compile` refuses it by design: the demo below shows what it prints.
 

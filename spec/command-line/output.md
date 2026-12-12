@@ -1,7 +1,5 @@
 # Output
 
-**Status:** implemented
-
 An output is the language its extension declares, matched by the longest
 suffix first and case-sensitively. A `.json` output is a **tree**; a
 `.data.js` or `.data.mjs` output is a [DataJS](../datajs/README.md) document,
@@ -239,10 +237,6 @@ module boundary, from which a default import selects the document.
 - `NaN`, `Infinity` and `-Infinity` — a literal, or a number that overflowed
   to infinity — are emitted as those words in a DataJS or FunctionalScript
   document, and `-0` as `-0` in every format.
-
-## Examples
-
-No programs yet: this page's accepted and refused examples are a follow-up.
 
 ## Reference
 

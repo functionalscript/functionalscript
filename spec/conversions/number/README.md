@@ -1,7 +1,5 @@
 # Number Conversion
 
-**Status:** implemented
-
 ```js
 export default (...a) => [Number(a[0]), Number("0x10"), Number(1n)];
 ```
