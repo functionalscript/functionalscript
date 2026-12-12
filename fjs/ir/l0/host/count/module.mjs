@@ -426,8 +426,9 @@ export const deepAdmitOf = (exports, own, drop, memory) => {
  * Call it while no call is open: a root taken during one is that call's,
  * and its abandonment revokes it. Where the program has no `ir_object`
  * (`containers: false`), each value is only `own`'d, the host's own. A
- * program that has `ir_object` but no `root` is refused, as is a value whose
- * `root` traps, after its owner is forgotten.
+ * program that has `ir_object` but no `root` is refused, as is a batch where
+ * a value's `root` traps: the owners it has not rooted are forgotten, and
+ * the root entries the batch took before it are given back.
  *
  * @type {(exports: WebAssembly.Exports, own: (value: unknown) => bigint, values: readonly unknown[], host?: { readonly drop: (b: bigint) => void, readonly memory: WebAssembly.Memory | undefined }) => readonly Admitted[]}
  */
@@ -439,15 +440,29 @@ export const admitHostObjects = (exports, own, values, host) => {
     if (root === undefined) { throw 'fjs:l0 host: an IR object admitted where no heap.root keeps it' }
     const deep = host === undefined ? null : deepAdmitOf(exports, own, host.drop, host.memory)
     const boxes = deep !== null ? deep(values) : values.map(v => plainObject(v) ? admit(own(v)) : own(v))
-    return boxes.map(box => {
-        if (!isIrValueBits(box)) { return { box, handle: null } }
+    /** @type {Admitted[]} */
+    const admitted = []
+    for (const [k, box] of boxes.entries()) {
+        if (!isIrValueBits(box)) {
+            admitted.push({ box, handle: null })
+            continue
+        }
         try {
-            return { box, handle: root(box) }
+            admitted.push({ box, handle: root(box) })
         } catch (e) {
-            forgetOf(exports)(box)
+            // a refused batch gives back every root entry it took, and the owners it has not rooted yet, so a
+            // full root table does not stay full with handles no one holds
+            const forget = forgetOf(exports)
+            for (const later of boxes.slice(k)) {
+                if (isIrValueBits(later)) { forget(later) }
+            }
+            for (const a of admitted) {
+                if (a.handle !== null) { dropAdmitted(exports, () => {}, a) }
+            }
             throw e
         }
-    })
+    }
+    return admitted
 }
 
 /** The program's `any.forget`, which a host that holds IR objects needs. @type {(exports: WebAssembly.Exports) => (b: bigint) => void} */
