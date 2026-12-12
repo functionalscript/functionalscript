@@ -26,7 +26,7 @@ export const fetchOk = async path => {
 /**
  * The shared browser handlers. `instantiateIr` is supplied by the demo
  * runtime ([`nanvm/demos/ir`](../../nanvm/demos/ir/host.mjs)), which knows
- * NaNVM L0; this map keeps fetch, empty-import instantiate, and the heap.
+ * the IR's host; this map keeps fetch, empty-import instantiate, and the heap.
  *
  * @type {ToAsyncOperationMap<Exclude<BrowserOp, import('./types.ts').InstantiateIr>>}
  */

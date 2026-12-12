@@ -44,8 +44,8 @@ are on the [Undecided](../../../spec/undecided/README.md) page.
 - `nanvm/demos/gen.build.sh`, which `npm run gen` writes, builds the
   `nanvm-demos` crate for `wasm32` into `nanvm/demos/wasm/`, writes
   each sample's WAT and its Rust, both marked for colouring, beside it,
-  then builds `nanvm-l0-wasm` and emits the IR programs for sort and
-  Collatz (`*.ir.wasm` plus `nanvm_l0_wasm.wasm`). All are ignored build
+  then emits the IR programs for sort and Collatz (`*.ir.wasm`, run on a
+  JavaScript host with no NaNVM L0). All are ignored build
   artifacts. Cloudflare builds them before generating the website.
   For a local website build, first run
   `./dev.sh sh ./nanvm/demos/gen.build.sh`, then `npm run website`.

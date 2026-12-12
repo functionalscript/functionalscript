@@ -1,7 +1,7 @@
 ## One loader for an emitted module
 
 **Priority:** P3
-**Status:** open
+**Status:** done — L1a, L1b and L2, in no-Rust 7e
 
 ### Problem
 
@@ -50,23 +50,31 @@ host, whose first values are alive and not kept, and benchmark/proof.mjs
 records each phase apart. The demo runner (nanvm/demos/ir/host.mjs) binds
 the IR heap's bracket into the NaNVM host; it moves with L2.
 
-### L2: target resources without Rust
+### L2: target resources without Rust (done)
 
-See [programming steps](../../../../../doc/sasha-gil/ir/no-rust-programming.md).
-Keep resource allocation distinct from value representation and recovery.
-The counting host currently chooses data_base=0x100, table_base=0,
-memory pages ceil((data_base+data+scratch)/65536), and scratch at
-data_base+data. Preserve alignment and non-overlap with heap reservation.
-Verify memory growth, static UTF-16, table entries, trap text and
-initialization on a JS-only host. Inventory reserve/trap services in
-their actual adapters before choosing a contract. No general target API
-or IR core redesign in this slice.
+The [counting host](../count/module.mjs) is the JavaScript-only target: it
+makes the memory (data_base=0x100, pages for data and scratch, scratch at
+data_base+data), the table (table_base=0) and the trap text, with no Rust.
+Every host proof already runs on it. No-Rust 7e moved the rest onto it:
+
+- [the demo runner](../../../../nanvm/demos/ir/host.mjs) loads a program
+  through [load.mjs](../load.mjs) on the counting host with emit B, and the
+  page fetches only the program (no `nanvm_l0_wasm.wasm`, no L0 build in
+  `gen.build.sh`). Sort and Collatz run as fast as on NaNVM's `.wasm`
+  (sort 305 ms against 309 ms, Collatz 29 ms against 27 ms, in Node);
+- `loadAdmitting` admits a program's inputs into its IR heap (D9), so a
+  program reads them with no import; the benchmark runner passes its
+  arguments that way
+  ([benchmark.md](../../../../../doc/sasha-gil/ir/benchmark.md#after-admission-at-entry-no-rust-7e)).
+
+Left for 7e's removal of NaNVM: the NaNVM host, its differential test and
+the CI step that builds `nanvm-l0-wasm` for it.
 
 ### Tasks
 
 - [x] L1a: share the layout codec.
 - [x] L1b: consolidate ordinary loading.
-- [ ] L2: provide JS-only target resources.
+- [x] L2: provide JS-only target resources.
 
 Roadmap L3 is heap-only brackets, tracked with step 7 in the programming
 plan, not another loader implementation slice.

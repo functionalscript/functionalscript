@@ -15,7 +15,7 @@
 import { host as nativeHost } from '../../native/host/module.mjs'
 import { emitA } from '../../runtime/string/short.f.js'
 import { layoutOf } from '../../wasm/layout.mjs'
-import { counting } from './count/module.mjs'
+import { admitHostObjects, counting, dropAdmitted } from './count/module.mjs'
 
 /**
  * Loads `compiled` on a host that `factory` makes of `values`, the host's
@@ -44,3 +44,27 @@ export const load = factory => (compiled, values = []) => {
  * @type {(compiled: WebAssembly.Module, values?: readonly unknown[]) => { readonly exports: WebAssembly.Exports, readonly host: import('./types.ts').Counting }}
  */
 export const loadCounting = load((values, { data, scratch, entries }) => counting(values, data, entries, emitA, scratch))
+
+/**
+ * Loads `compiled` with no first values, then admits `values` into the
+ * module's IR heap and keeps them
+ * ([D9](../../../../doc/sasha-gil/ir/host-boundary-inventory.md): a deep
+ * copy at entry), so that the program reads them with no import: the
+ * boxes to pass, in order, and `release`, which gives each back once.
+ * Where the module has no IR objects (`containers: false`), a value stays
+ * the host's own, as `admitHostObjects` says.
+ *
+ * @type {<H extends import('./types.ts').Counting>(factory: (values: readonly unknown[], layout: import('../../wasm/layout/types.ts').Layout) => H) => (compiled: WebAssembly.Module, values: readonly unknown[]) => { readonly exports: WebAssembly.Exports, readonly host: H, readonly first: readonly bigint[], readonly release: () => void }}
+ */
+export const loadAdmitting = factory => (compiled, values) => {
+    const { exports, host } = load(factory)(compiled, [])
+    const drop = host.imports.drop
+    const admitted = admitHostObjects(exports, host.own, values, { drop, memory: host.imports.memory })
+    host.keep()
+    return {
+        exports,
+        host,
+        first: admitted.map(a => a.box),
+        release: () => { for (const a of admitted) { dropAdmitted(exports, drop, a) } },
+    }
+}
