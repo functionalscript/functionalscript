@@ -258,8 +258,17 @@ Delete `nanvm/l0-wasm` and `nanvm/lib/src/l0` (its ABI, used only by it),
 with the `Cargo.toml` workspace entry, `fjs/ci/cache/inputs/module.f.js`
 and `nanvm/lib/todo/l0-interface.md`. Sasha decided: Sergey works on other
 things, and everything WASM is ours. Run `cargo test`, `cargo clippy -- -D
-warnings`, `cargo fmt -- --check` and `npm run gen`. Wait until #4533 has
-merged, since it still names the crate in docs.
+warnings`, `cargo fmt -- --check` and `npm run gen`.
+
+Order: wait until #4533 and Sergey's #4540 have merged. #4540 still edits
+`nanvm/l0-wasm/src/lib.rs`, every file of `nanvm/lib/src/l0/` and
+`vm/any/inspection_test.rs`, so an earlier deletion would leave his branch
+with modify/delete conflicts. The FAST → Rust → NaNVM path does not use
+either. Then two PRs: first the crate `nanvm/l0-wasm` (workspace entry, CI
+cache input, demo/CI references); then `nanvm/lib/src/l0` with `pub mod
+l0` and its one test in `inspection_test.rs`, with Sergey asked to review.
+If #4540 stays open long, tell Sergey he no longer needs to maintain these
+files.
 
 ### S8. Debt and hygiene [now, any order, low conflict]
 - Two import-budget proofs still record calls with `.add`: rewrite them in a
@@ -275,7 +284,7 @@ Avoid files listed in §3 while 7e5 is open.
 ### Dependency summary
 S1 (with the S4 baseline) → S2 (serial) → S3 contract → S3 rename. S4
 measurement, S5, S6 docs, V1 and S8 can run in parallel now. S4 code waits
-per file for S2. S7 can go once #4533 has merged.
+per file for S2. S7 waits for #4533 and #4540 to merge.
 
 ### First allocation (tasks, not subsystems; Sasha reassigns freely)
 - Claude: finish 7e5, then S1, S2, S3 and S7.
