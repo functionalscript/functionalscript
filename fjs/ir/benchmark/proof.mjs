@@ -157,6 +157,8 @@ const within = (compiled, list) => {
  * and name: a module imports only the functions of an interface that it
  * reaches (no-Rust 7d1), so this is what step 7 has left to retire. The
  * memory, the table and their bases are the loader's, which stay.
+ *
+ * @type {readonly string[]}
  */
 const staticImports = [
     'fjs:l0.make_string', 'fjs:l0.dup_ref', 'fjs:l0.drop_ref',
