@@ -236,6 +236,14 @@ export const proof = {
             add(call('self', 'any.make_function', [codeOf('plain'), get('frame')]),
                 add(call('self', 'any.make_function', [get('c')]), call('self', 'any.make_function', [])))))
         assertEq(crossable.functions.filter(([k]) => k.startsWith('cross.code.')).map(([k]) => k).join(), 'cross.code.crossing')
+        // a code whose result is a function of the IR heap hands NaNVM its copy, which Any's `nanvm_function` answers
+        const fnResult = assertOk(linkCrossing({ ...linkedFns, functions: [
+            ...linkedFns.functions,
+            ['makesFn', fn([], f64, call('self', 'any.make_function', [codeOf('fnResult'), get('frame')]))],
+            ['fnResult', fn([['self', func]], func, f => f)],
+        ] }))
+        const fnResultCode = assertNotNullish(fnResult.functions.find(([k]) => k === 'cross.code.fnResult'))
+        assert(print({ imports: [], functions: [fnResultCode], exports: [] }).includes('any.nanvm_function('))
         // where the code is an export too, its IR entry is the export itself: where Any holds arrays, an export's
         // result stays the IR's (no-Rust 7c1), so no export moves its body
         const exported = assertOk(linkCrossing({ ...linkedFns, functions: [
