@@ -2,12 +2,6 @@
 
 **Status:** implemented; the [language-design approval record](../../todo/2335-optional-chaining.md#authorization-and-approval) is still open
 
-The behavior below was added to the compiler and specification in
-[#2660](https://github.com/functionalscript/functionalscript/pull/2660).
-Its required explicit language-design approval is not recorded; the
-[approval-process follow-up](../../todo/2335-optional-chaining.md#authorization-and-approval)
-remains open.
-
 ```js
 const o = { a: { b: 1 }, f: (...x) => x };
 const n = null;
@@ -71,6 +65,14 @@ export default (...a) => {
     return [v?.a.b, v?.f(2), v?.f?.(3)];
 };
 ```
+
+## Approval
+
+The behavior below was added to the compiler and specification in
+[#2660](https://github.com/functionalscript/functionalscript/pull/2660).
+Its required explicit language-design approval is not recorded; the
+[approval-process follow-up](../../todo/2335-optional-chaining.md#authorization-and-approval)
+remains open.
 
 ## Reference
 

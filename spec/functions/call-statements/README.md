@@ -16,10 +16,6 @@ value discarded, as in JavaScript. In a pure language the one thing a
 discarded call can do is fail, which makes the statement the assertion
 form: `assert(i < a.length, "out of range");` is nothing where the
 assertion holds, and the assertion's failure where it does not.
-**sergey-shandar** approved the design in
-[#3095](https://github.com/functionalscript/functionalscript/pull/3095#issuecomment-6296293233),
-as [DESIGN.md §12](../../../doc/DESIGN.md#new-language-features-start-with-a-todo)
-requires.
 
 It stands wherever a `const` does: at the module level, before the exports
 and among the exported `const`s, in a function's body, in a guard's block,
@@ -106,6 +102,16 @@ const at = (a, i) => {
 export default (...a) => at([1, 2, 3], a[0]);
 ```
 
+## Approval
+
+**sergey-shandar** approved the design in
+[#3095](https://github.com/functionalscript/functionalscript/pull/3095#issuecomment-6296293233),
+as [DESIGN.md §12](../../../doc/DESIGN.md#new-language-features-start-with-a-todo)
+requires.
+
+Array-led call statements: the language designer `sergey-shandar` approved this
+increment in the [working session](https://chatgpt.com/local/01a19f43-23cd-76b0-9836-c24644dc8019).
+
 ## Reference
 
 - ECMA-262: [Expression statement](https://tc39.es/ecma262/#sec-expression-statement)
@@ -114,8 +120,7 @@ export default (...a) => at([1, 2, 3], a[0]);
 Array-led expressions are admitted into syntax AST at the same statement
 positions, for example `[1, 2].forEach(f);` or `[f][0](x);`. The syntax reader
 uses the same discard record, preserving the opening bracket, trailing steps,
-precedence and semicolon. The language designer `sergey-shandar` approved this
-increment in the [working session](https://chatgpt.com/local/01a19f43-23cd-76b0-9836-c24644dc8019).
+precedence and semicolon.
 Source admission still requires a call for a discarded value, and accepted
 calls use the existing required-evaluation lowering. Bare arrays and operator
 results are retained in syntax AST but remain refused by source admission.

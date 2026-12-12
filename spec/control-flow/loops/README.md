@@ -45,8 +45,7 @@ The trailing semicolon is optional, including before a following statement on
 the same line, as JavaScript permits. Syntax AST retains the `do` statement,
 its condition, written semicolon and unreachable body statements. Resolved
 source uses the shared loop record with `postTest: true`; it does not move the
-condition or analyze the body's control flow. The language designer approved
-this lowering in the [working session](https://chatgpt.com/local/01a19f43-23cd-76b0-9836-c24644dc8019).
+condition or analyze the body's control flow.
 
 AST-to-FAST conversion uses the existing unconditional loop, body, conditional
 break and targeted transfers. The existing resolved-step mechanism places the
@@ -409,6 +408,9 @@ entry and aggregate-state normalization; the
 compare generated source execution and stable graph/text round trips.
 
 ## Design approval
+
+Post-test `do…while`: the language designer approved this lowering in the
+[working session](https://chatgpt.com/local/01a19f43-23cd-76b0-9836-c24644dc8019).
 
 The general loop and binding extension was approved by `sergey-shandar` in
 [PR #3167](https://github.com/functionalscript/functionalscript/pull/3167#issuecomment-6350745131).

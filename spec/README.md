@@ -98,11 +98,18 @@ output; the others say under *Examples* that theirs are still to come
 | Compiler | JSON, DataJS, FunctionalScript and Rust outputs of the evaluated module; the EDAG output of the program as written; import linking and the `.f.js` check |
 
 The sections below give the restrictions and executor-specific limits for
-each feature. This overview records compiler support; optional chaining's
-required [language-design approval record](./todo/2335-optional-chaining.md#authorization-and-approval)
-remains open. TypeScript-only syntax, mutation of a value's contents,
+each feature. This overview records compiler support. TypeScript-only syntax, mutation of a value's contents,
 classes and general forward references remain outside the implemented
 language.
+
+## Approval
+
+Optional chaining's required
+[language-design approval record](./todo/2335-optional-chaining.md#authorization-and-approval)
+remains open.
+
+A design record may remain open for approval, proofs or follow-up work after
+its syntax has landed.
 
 ## Roadmap
 
@@ -110,8 +117,7 @@ Unimplemented language features and remaining design work — ECMAScript
 proposals and the like — are tracked in [`spec/todo/`](./todo/README.md). The
 designs for I/O effects, the content-addressable VM, object identity,
 mutability and serialization are in [`spec/design/`](./design/README.md).
-Implemented behavior belongs in this document; a design record may remain
-open for approval, proofs or follow-up work after its syntax has landed.
+Implemented behavior belongs in this document.
 
 For the implementation, see [`fjs/compiler/README.md`](../fjs/compiler/README.md), the
 compiler.

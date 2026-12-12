@@ -2,10 +2,6 @@
 
 **Status:** implemented
 
-`sergey-shandar` approved the untagged-template design in
-[#2822](https://github.com/functionalscript/functionalscript/pull/2822#issuecomment-6106236760),
-as [DESIGN.md §12](../../../doc/DESIGN.md#new-language-features-start-with-a-todo) requires.
-
 An untagged template is a backtick-delimited primary expression, with cooked
 text chunks separated by `${expression}` substitutions:
 
@@ -39,9 +35,6 @@ is ordinary text: `\x414` denotes `A4`. Missing or non-hexadecimal digits
 are errors, including `\x8?`. This uses the existing shared lexer and
 cooked-value decoder, without a new AST or FAST node.
 
-The language designer `sergey-shandar` approved the hexadecimal and vertical-tab
-increments in the
-[working session](https://chatgpt.com/local/01a19f43-23cd-76b0-9836-c24644dc8019).
 Hexadecimal and vertical-tab escapes are also admitted in single-quoted strings;
 double-quoted strings keep their existing escape subset. `\v` denotes U+000B,
 exactly as `\u000b` does, in every template chunk. Identity escapes, raw C0
@@ -131,6 +124,16 @@ WebAssembly, and shows what each call returned or threw.
 ```js
 export default (...a) => `Hello, ${a[0]} world${a[0] > 1 ? "s" : ""}!`;
 ```
+
+## Approval
+
+`sergey-shandar` approved the untagged-template design in
+[#2822](https://github.com/functionalscript/functionalscript/pull/2822#issuecomment-6106236760),
+as [DESIGN.md §12](../../../doc/DESIGN.md#new-language-features-start-with-a-todo) requires.
+
+The language designer `sergey-shandar` approved the hexadecimal and vertical-tab
+increments in the
+[working session](https://chatgpt.com/local/01a19f43-23cd-76b0-9836-c24644dc8019).
 
 ## Reference
 
