@@ -864,6 +864,29 @@ const newRegion = (at, stop, end, current) =>
                             memoryOf('store32', [regionEndAt, stop])))))))))
 
 /**
+ * A block above the largest class, of type `t` and `s` bytes: whole pages,
+ * the last of the first run of pages that hold no block that has as many,
+ * or pages that no class has had, in a run whose first page's record says
+ * how many.
+ *
+ * @type {Fn}
+ */
+const largeBlock = fn([['t', type], ['s', int(largest + 1n, 0xFFFF_FFF8n)]], address, (t, s) =>
+    let_('k', shr(add(s, n(pageHeader + 8n + 0xFFFFn)), n(16n)), k =>
+        if_(le(k, n(lastPage)),
+            let_('run', call('self', 'take_run', [k]), run =>
+            let_('page', if_(eq(run, n(0n)), call('self', 'pages', [k]), run), page =>
+                stored('free', page, n(0n),
+                    stored('bump', field(page, 4n), n(0n),
+                        stored('used', field(page, 8n), n(1n),
+                            stored('cls', field(page, 0xCn), n(largeClass),
+                                stored('length', field(page, 0x18n), k,
+                                    stored('listed', field(page, 0x1Cn), n(0n),
+                                        let_('headed', memoryOf('store64', [field(page, pageHeader), or(n((largeClass << 32n) | 1n), shl(t, n(40n)))]), () =>
+                                            field(page, pageHeader + 8n)))))))))),
+            outOfMemory)))
+
+/**
  * The paged heap's functions besides the root table and the call brackets:
  * `place` and `alloc`, the size classes, the pages and their growth, and
  * the counts.
@@ -919,20 +942,7 @@ const pagedFunctions = [
                                     let_('headed', memoryOf('store64', [at, or(n(1n), or(shl(c, n(32n)), shl(t, n(40n))))]), () =>
                                         word(add(at, n(8n))))))))))))],
     // a block above the largest class: whole pages, a run whose first page's record says how many
-    ['large', fn([['t', type], ['s', int(largest + 1n, 0xFFFF_FFF8n)]], address, (t, s) =>
-        let_('k', shr(add(s, n(pageHeader + 8n + 0xFFFFn)), n(16n)), k =>
-            if_(le(k, n(lastPage)),
-                let_('run', call('self', 'take_run', [k]), run =>
-                let_('page', if_(eq(run, n(0n)), call('self', 'pages', [k]), run), page =>
-                    stored('free', page, n(0n),
-                        stored('bump', field(page, 4n), n(0n),
-                            stored('used', field(page, 8n), n(1n),
-                                stored('cls', field(page, 0xCn), n(largeClass),
-                                    stored('length', field(page, 0x18n), k,
-                                        stored('listed', field(page, 0x1Cn), n(0n),
-                                            let_('headed', memoryOf('store64', [field(page, pageHeader), or(n((largeClass << 32n) | 1n), shl(t, n(40n)))]), () =>
-                                                field(page, pageHeader + 8n)))))))))),
-                outOfMemory)))],
+    ['large', largeBlock],
     // `k` pages that no class has had, in a row
     ['pages', fn([['k', int(1n, lastPage)]], address, k =>
         let_('bump', memoryOf('load32', [bumpAt]), bump =>
@@ -1248,6 +1258,13 @@ const recountFunctions = [
 const pagedLiveAt = field(state, 0x18n)
 
 /**
+ * Where the debug paged heap's state keeps the first run of its list of
+ * freed large blocks, linked through each run's first page's `+0x14`
+ * word, which a large run's record does not use otherwise.
+ */
+const freedLargeAt = field(state, 0x1Cn)
+
+/**
  * The byte of the debug paged heap's page map for the page at `page`: the
  * third page from the state, one byte for each of the memory's 65,536
  * pages, 1 where a block has started its page (a class's page, or a large
@@ -1303,8 +1320,8 @@ const lived = (more, then) => let_('live', memoryOf('load32', [pagedLiveAt]), li
  * 65,536 values is retired and never reused. Storage keeps its shape
  * ([heap.md](../../../../doc/sasha-gil/ir/heap.md#what-every-counting-variant-shares)):
  * a page that empties stays with its class, and a freed large block's
- * pages are never reused, so a header never moves and its tag only moves
- * on. It counts its live blocks for `live`, and `type_of` answers a
+ * run is reused whole, in place, by the next large block that fits in it,
+ * so a header never moves and its tag only moves on. It counts its live blocks for `live`, and `type_of` answers a
  * block's type.
  *
  * @type {readonly (readonly [string, Fn])[]}
@@ -1344,7 +1361,7 @@ const taggedFunctions = [
     ['check', fn([['b', box]], address, b => taggedBlock(b, (p, at) =>
         if_(eq(memoryOf('load32', [at]), n(0n)), misuse('count of 0'), p)))],
     // a released block's tag moves on, or the block retires at the last tag; a small one goes back to its page's free
-    // list, and a large one's pages are never reused
+    // list, and a large one's run goes to the list of freed large blocks
     ['free', fn([['b', box]], unit, b => taggedBlock(b, (p, at) =>
         if_(eq(memoryOf('load32', [at]), n(0n)),
             let_('c', memoryOf('load8', [add(at, n(4n))]), c =>
@@ -1353,8 +1370,48 @@ const taggedFunctions = [
                         let_('tag', memoryOf('load16', [or(at, n(6n))]), tag =>
                             if_(eq(tag, n(0xFFFFn)), make([]),
                                 let_('moved', memoryOf('store16', [or(at, n(6n)), add(tag, n(1n))]), () =>
-                                    if_(lt(c, n(40n)), call('self', 'free_small', [c, and(p, n(0xFFFF_0000n)), at, p]), make([])))))))),
+                                    if_(lt(c, n(40n)), call('self', 'free_small', [c, and(p, n(0xFFFF_0000n)), at, p]),
+                                        call('self', 'free_large', [and(p, n(0xFFFF_0000n))])))))))),
             misuse('free of a live block'))))],
+    // a freed large block's run first in the list of freed large blocks, its header where it was, with its tag
+    ['free_large', fn([['page', address]], unit, page =>
+        stored('link', field(page, 0x14n), memoryOf('load32', [freedLargeAt]),
+            memoryOf('store32', [freedLargeAt, page])))],
+    // a large block in the run of a freed large block, the smallest that has as many pages, or the release heap's
+    // large block where none has: the run keeps its length and its header its place, and the header's tag stays, as
+    // its free moved it on
+    ['large', fn([['t', type], ['s', int(largest + 1n, 0xFFFF_FFF8n)]], address, (t, s) =>
+        let_('k', shr(add(s, n(pageHeader + 8n + 0xFFFFn)), n(16n)), k =>
+            if_(le(k, n(lastPage)),
+                let_('page', call('self', 'take_freed', [k]), page =>
+                    if_(eq(page, n(0n)), call('self', 'new_large', [t, s]),
+                        let_('used', memoryOf('store32', [field(page, 8n), n(1n)]), () =>
+                            let_('headed', memoryOf('store64', [field(page, pageHeader),
+                                or(n((largeClass << 32n) | 1n), or(shl(t, n(40n)), shl(memoryOf('load16', [field(page, pageHeader + 6n)]), n(48n))))]), () =>
+                                field(page, pageHeader + 8n))))),
+                outOfMemory)))],
+    ['new_large', largeBlock],
+    // the run of the freed large block with the fewest pages that are `k` or more, out of the list, or 0 where none
+    // has as many: a run of exactly `k` pages ends the search
+    ['take_freed', fn([['k', int(1n, lastPage)]], address, k =>
+        loop('find', [
+            ['prev', address, n(0n)],
+            ['cur', address, memoryOf('load32', [freedLargeAt])],
+            ['bestPrev', address, n(0n)],
+            ['best', address, n(0n)],
+            ['bestLen', address, n(0xFFFF_FFFFn)],
+        ], (prev, cur, bestPrev, best, bestLen) =>
+            let_('len', if_(eq(cur, n(0n)), n(0n), memoryOf('load32', [field(cur, 0x18n)])), len =>
+                if_(if_(eq(cur, n(0n)), false_, if_(lt(len, k), false_, lt(len, bestLen))),
+                    if_(eq(len, k),
+                        call('self', 'unfreed', [prev, cur]),
+                        next('find', [['prev', cur], ['cur', memoryOf('load32', [field(cur, 0x14n)])], ['bestPrev', prev], ['best', cur], ['bestLen', len]])),
+                    if_(eq(cur, n(0n)),
+                        if_(eq(best, n(0n)), n(0n), call('self', 'unfreed', [bestPrev, best])),
+                        next('find', [['prev', cur], ['cur', memoryOf('load32', [field(cur, 0x14n)])], ['bestPrev', bestPrev], ['best', best], ['bestLen', bestLen]]))))))],
+    // the run at `cur`, after `prev` or first, out of the list of freed large blocks
+    ['unfreed', fn([['prev', address], ['cur', address]], address, (prev, cur) =>
+        let_('unlinked', memoryOf('store32', [if_(eq(prev, n(0n)), freedLargeAt, field(prev, 0x14n)), memoryOf('load32', [field(cur, 0x14n)])]), () => cur))],
     // a page that holds no block stays with its class, in its list
     ['free_small', fn([['c', sizeClass], ['page', address], ['at', address], ['p', address]], unit, (c, page, at, p) =>
         stored('link', p, memoryOf('load32', [page]),

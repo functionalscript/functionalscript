@@ -201,9 +201,80 @@ fn a_call_borrows_its_callee_and_lends_its_slots() {
     );
 }
 
+/// A member access looks at its receiver where it is. A read that finds a
+/// property copies that value and nothing else.
+#[test]
+fn member_access_borrows_its_receiver() {
+    let object = [(String::from_utf8("a"), [].to_array().to_any())]
+        .to_object()
+        .to_any();
+    let key = |name| -> Any { String::from_utf8(name).into() };
+    let runtime = Any::undefined();
+    let absent = Ok(Any::undefined());
+    assert_eq!(borrowed(|| object.dot(key("b")).end()), absent);
+    assert_eq!(
+        borrowed(|| object.option_dot(|| Ok(key("b"))).end()),
+        absent
+    );
+    assert_eq!(
+        borrowed(|| object.member_present(key("b"), &runtime)),
+        Ok(false.to_any())
+    );
+    let before = CLONES.get();
+    let found = object.dot(key("a")).end().unwrap();
+    // The value, and the array it holds.
+    assert_eq!(CLONES.get() - before, 2);
+    assert!(found.to_boolean());
+}
+
 #[test]
 fn l0_kind_borrows_an_owned_string() {
     let text: Any = String::from_utf8("hello").into();
     assert_eq!(borrowed(|| l0::kind(&text)), l0::Kind::String);
     assert!(text.is_str("hello"));
+}
+
+#[test]
+fn in_borrows_the_receiver_and_never_reads_a_value() {
+    use crate::vm::{Object, StaticAny, StaticObject, descriptor_loads, known_strings};
+
+    static OBJECT: StaticObject =
+        StaticObject(&[(&known_strings::ZERO, StaticAny::Nullish(Nullish::Undefined))]);
+    let array = [[].to_object().to_any()].to_array().to_any();
+    let object = [(String::from_utf8("0"), [].to_array().to_any())]
+        .to_object()
+        .to_any();
+    let literal = Object::from_static(&OBJECT).to_any();
+    let check = |value: &Any, name: &str, expected: bool| {
+        let key = String::from_utf8(name);
+        let before = descriptor_loads();
+        assert_eq!(borrowed(|| value.in_(&key)), Ok(expected.to_any()));
+        assert_eq!(descriptor_loads(), before);
+    };
+    for value in [&array, &object, &literal] {
+        check(value, "0", true);
+        check(value, "1", false);
+        check(value, "toString", false);
+    }
+    for key in ["00", "01", "-0", "+0", "0.0", "4294967296"] {
+        check(&array, key, false);
+    }
+    check(&array, "length", true);
+    check(&object, "length", false);
+    check(&function(), "length", true);
+    check(&function(), "0", false);
+    let length = String::from_utf8("length");
+    for value in [
+        Any::undefined(),
+        Nullish::Null.to_any(),
+        String::from_utf8("abc").into(),
+        n(1.0),
+        true.to_any(),
+        BigInt::from(1u64).to_any(),
+    ] {
+        assert_eq!(
+            borrowed(|| value.in_(&length)),
+            Err(String::from_utf8("in: not an object").into())
+        );
+    }
 }

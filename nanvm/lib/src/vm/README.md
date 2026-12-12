@@ -30,8 +30,21 @@ local values for inspection. Array access through `item(i)` returns an owned
 value, while `with_item(i, f)` lends it to `f` for the duration of the call
 and `lend(i)` for as long as the array is borrowed.
 
+Compiled property steps use [`Index`](./index.rs). Literal names refer to
+the module's canonical string descriptors. A precomputed numeric key
+that fits in `u32` becomes an `Element`, with either numeric zero selecting
+element zero. Other precomputed numbers use static property names.
+Array and string reads of an `Element` need only a bounds check. An object still looks up its decimal property name.
+A computed key keeps the result of `Number(value)` until the receiver is
+known. `option_dot_index` takes that conversion as a thunk so a skipped
+chain cannot evaluate it. Host code and standalone expressions without a
+literal table can pass an owned key to `dot` and `option_dot`.
+
 A call borrows its callee: `call`, `call_args`, `call_slice` and `call_refs`
-take `&self`, and the caller keeps the function it called. A compiled
+take `&self`, and the caller keeps the function it called. Member access
+borrows its receiver: `dot`, `option_dot` and `member_present` take `&self`,
+and the chain they open holds the borrow until it ends. A later step of the
+chain owns the value the step before it made. A compiled
 callback receives a `Values<'_>` view of its arguments and reads its captures
 through the same interface. `item(i)` and `Any::argument` return a value to
 keep. `lend(i)` and `Any::lend_argument` lend one to look at, as a

@@ -13,6 +13,9 @@ import { alloc, block, classOf, classSize, drop, dup, free, largeClass, none, ot
 /** The heap and the address of a block that fits. @type {(h: Paged, n: number) => readonly [Paged, number]} */
 const allocated = (h, n) => assertNotNullish(alloc(h, 1, n))
 
+/** The heap with a block of each of `ns` bytes, in order, and their addresses. @type {(h: Paged, ns: readonly number[]) => readonly [Paged, readonly number[]]} */
+const all = (h, ns) => ns.reduce(([g, ps], n) => { const [g1, x] = allocated(g, n); return [g1, [...ps, x]] }, /** @type {readonly [Paged, readonly number[]]} */ ([h, []]))
+
 /** The heap after a `drop` that releases `p` and the `free` of it. @type {(h: Paged, p: number) => Paged} */
 const released = (h, p) => {
     const [d, last] = assertNotNullish(drop(h, p))
@@ -159,7 +162,7 @@ export const proof = {
         assertEq(`${y} ${assertNotNullish(block(g2, y)).count} ${assertNotNullish(recount(g2, [])).runs.join(' ')}`, '1245240 1 196608,17')
     },
     // the debug paged heap moves a freed block's tag on, keeps an empty page with its class and a freed large block's
-    // pages as they are, and retires a block at its last tag
+    // run whole, out of the runs, and retires a block at its last tag
     tagged: () => {
         const h = assertNotNullish(start(1, 0x1_0000, true))
         const [h1, p] = allocated(h, 10)
@@ -168,6 +171,9 @@ export const proof = {
         assertEq(`${assertNotNullish(block(h3, p)).tag} ${assertNotNullish(block(h3, q)).tag} ${h3.runs.length} ${h3.lists[1].join()}`, '1 1 0 262144')
         const [h4, r] = allocated(h3, 10)
         assertEq(`${r} ${assertNotNullish(block(h4, r)).tag}`, `${p} 1`)
+        // a freed large block's run is reused in place, with its tag, by the next large block that fits in it
+        const [h5, q1] = allocated(h3, 0x2001)
+        assertEq(`${q1} ${assertNotNullish(block(h5, q1)).tag} ${h5.freedLarge.length} ${h5.pages}`, `${q} 1 0 ${h3.pages}`)
         let g = h4
         for (let i = 1; i < 0xFFFF; i += 1) {
             const [g1] = allocated(released(g, p), 10)
@@ -187,6 +193,20 @@ export const proof = {
         }
         const [f, xs] = fill(assertNotNullish(start(1, 0x1_0000, true)), 7, [])
         assertEq(`${f.lists[39].length} ${released(f, xs[0]).lists[39].join()}`, '0 262144')
+    },
+    // the debug paged heap reuses the freed large run with the fewest pages that fit, the first freed among them
+    // where they tie, and keeps its length; one that has too few pages stays in the list
+    taggedLarge: () => {
+        const [h, [a, b, c, d]] = all(assertNotNullish(start(1, 0x1_0000, true)), [0x3_0000, 0x1_0000, 0x2_0000, 0x1_0000])
+        const h1 = [d, a, c, b].reduce(released, h)
+        const [h2, x] = allocated(h1, 0x8000)
+        const [h3, y] = allocated(h2, 0x1_8000)
+        const [h4, z] = allocated(h3, 0x2_8000)
+        // 4, 2, 3 and 2 pages, freed as d, a, c, b, so the list is b, c, a, d: b is the first of the two runs of 2
+        assertEq(`${x === b} ${y === d} ${z === c} ${h4.freedLarge.join() === `${a - 0x38}`} ${assertNotNullish(record(h4, a - 0x38)).run} ${h4.pages === h.pages}`, 'true true true true 4 true')
+        // 5 pages: a's 4 are too few, so it stays in the list and the block takes new pages
+        const [h5, w] = allocated(h4, 0x4_0000)
+        assertEq(`${h5.freedLarge.join() === `${a - 0x38}`} ${w > a}`, 'true true')
     },
     counts: () => {
         const [h, p] = allocated(started(0x1_0000), 8)
