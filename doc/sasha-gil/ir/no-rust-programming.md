@@ -140,8 +140,8 @@ needed for this exit.
 
 ## Delivery and handoff
 
-B0, L1a, L1b, L2 and 7a can be separate small PRs; L1a uses the existing
-layout-pure-uleb TODO, not a duplicate task. L2 must coordinate shared
+B0, L1a, L1b, L2 and 7a can be separate small PRs; L1a is done (the
+[layout codec](../../../fjs/ir/wasm/layout/module.f.js)). L2 must coordinate shared
 host globals with counting-state-in-fjs; do not bundle that state-machine
 refactor into L2. For the independent branches, coordinate shared files
 before parallel work. 7b1–7e (including roadmap L3 after 7b) are ordered by demonstrated dependencies,
