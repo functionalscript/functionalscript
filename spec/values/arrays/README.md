@@ -58,6 +58,8 @@ nothing. An object literal takes a spread too, with a different reading
 
 ## Examples
 
+The compiler demo has no programs for this page yet: its accepted and refused examples are a follow-up.
+
 The demo on this page runs [`sample.f.js`](./sample.f.js), this page's
 example as a function of one number — an array literal, a spread into
 another, and an element read — with every output `fjs compile` makes of it:

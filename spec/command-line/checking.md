@@ -27,6 +27,10 @@ A tree holding no `.f.js` passes as `.f.js: 0 checked` — the count is there
 so that a walk from the wrong directory is visible. A tree that cannot be
 listed fails in the host's words.
 
+## Examples
+
+No programs yet: this page's accepted and refused examples are a follow-up.
+
 ## Reference
 
 - ECMA-262: none; this is FunctionalScript's own tool, not a feature of the language.

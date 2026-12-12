@@ -100,6 +100,10 @@ counted from 0 — `/project/e.json - error: unexpected symbol at 19` — or
 - [JSON Input](./json-input.md)
 - [Output](./output.md)
 
+## Examples
+
+No programs yet: this page's accepted and refused examples are a follow-up.
+
 ## Reference
 
 - ECMA-262: none; this is FunctionalScript's own tool, not a feature of the language.

@@ -240,6 +240,10 @@ module boundary, from which a default import selects the document.
   to infinity — are emitted as those words in a DataJS or FunctionalScript
   document, and `-0` as `-0` in every format.
 
+## Examples
+
+No programs yet: this page's accepted and refused examples are a follow-up.
+
 ## Reference
 
 - ECMA-262: none; this is FunctionalScript's own tool, not a feature of the language.

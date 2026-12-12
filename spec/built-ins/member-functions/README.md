@@ -62,6 +62,8 @@ method-specific details and implementation-defined cases.
 
 ## Examples
 
+The compiler demo has no programs for this page yet: its accepted and refused examples are a follow-up.
+
 The demo on this page runs [`sample.f.js`](./sample.f.js), this page's
 example as a function of one number — array member functions chained:
 `filter`, `map` and `join` — with every output `fjs compile` makes of it:

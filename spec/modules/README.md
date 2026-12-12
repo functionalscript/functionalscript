@@ -156,6 +156,10 @@ Refused by design, each page showing what `fjs compile` prints and what to write
 - [A Module With No Export Is Refused](./no-export/README.md)
 - [A `throw` Beside an Export Is Refused](./throw-position/README.md)
 
+## Examples
+
+No programs yet: this page's accepted and refused examples are a follow-up.
+
 ## Reference
 
 - ECMA-262: [Modules](https://tc39.es/ecma262/#sec-modules)
