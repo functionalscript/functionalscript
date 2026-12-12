@@ -168,6 +168,7 @@
  * @import { AstImport } from '../../compiler/ast/types.ts'
  * @import { BindingId, Block, Entry, Exit, Function as FastFunction, Item, Key, Loop, Statement, Step, Value } from '../../js/ast/types.ts'
  * @import { Primitive } from '../../media/datajs/types.ts'
+ * @import { Providers } from './composition/types.ts'
  * @import { ConstantOf, Fn, LoopParamOf, Module, OpName, Param, Signature, Term, Type } from '../types.ts'
  * @import { ArrayBuilder } from './spread/module.f.js'
  * @import { _Closure, _Context, _Errors, _FirstCast, _Global, _Import, _Lowered, _LowerBlock, _LowerStatement, _LowerValue, _Meaning, _Part, _Scope, _Tail } from './private.ts'
@@ -191,7 +192,7 @@ import { lengthRead } from './reads/module.f.js'
 import { everyLoop, filterLoops, locals as callbackLocals, names as callbackNames } from './callbacks/module.f.js'
 import { arrayBuilderOf, arrayBuilt, nanvmArrays, objectBuilderOf, objectBuilt } from './spread/module.f.js'
 import { bindTerm, castCall, casts, getOf, isPure, isSpread, l1Of, linking, pure, refuse, settled, settledParts, standIn, standsFor, values } from './scope/module.f.js'
-import { providers } from './composition/module.f.js'
+import { components, compose } from './composition/module.f.js'
 import { iface as arraysIface } from '../runtime/containers/module.f.js'
 import { link, linkAny, linkCrossing, linkHeap, linkString, linkedName, rootConstants, uses } from './link/module.f.js'
 import { show } from '../print/module.f.js'
@@ -2203,8 +2204,9 @@ export const lower = (signatures, runtime = null) => ({ statements, exit }, impo
     // `debug` links every debug variant; `checkedKind` is the Any part's name and also
     // selects the debug heap (checkedPaged, or the counted arena under `paged: false`),
     // since checkedWithHeap asks Heap.type_of.
-    const selected = providers(runtime, irArrays, irFunctions)
-    const linked = okThen(inlineHinted)(okThen(linkCrossing)(okThen(linkHeap(selected.heap))(okThen(linkString(selected.string))(okThen(linkAny(selected.any))(okThen(p => rootConstants(p, irFunctions))(mapOk(x => literals(records('l1.get')(x)))(link(l1)(m))))))))
+    /** @type {(selected: Providers) => Result<Module, string>} */
+    const linkProgram = selected => okThen(inlineHinted)(okThen(linkCrossing)(okThen(linkHeap(selected.heap))(okThen(linkString(selected.string))(okThen(linkAny(selected.any))(okThen(p => rootConstants(p, irFunctions))(mapOk(x => literals(records('l1.get')(x)))(link(l1)(m))))))))
+    const linked = okThen(linkProgram)(compose(components(runtime, irArrays, irFunctions)))
     // linkCrossing moves export bodies to `cross.body.*`; refuse under the export's own name.
     return linked[0] === 'error' ? error(withoutCrossBody(linked[1])) : linked
 }
