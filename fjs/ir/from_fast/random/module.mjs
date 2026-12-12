@@ -808,7 +808,7 @@ const linkedL1 = (() => {
     return () => {
         if (made === null) {
             const { fast, imports } = assertOk(sourceOf(readFileSync(new URL('../../../wasm/runtime/l1/module.f.js', import.meta.url), 'utf8')))
-            made = assertOk(lower(l1Whole, l1Runtime(Object.entries(error)))(fast, imports))
+            made = assertOk(lower(l1Whole, { ...l1Runtime(Object.entries(error)), containers: true })(fast, imports))
         }
         return made
     }

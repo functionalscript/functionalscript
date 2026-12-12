@@ -71,9 +71,12 @@ export const proof = {
             .map(f => print({ imports: [], functions: [f], exports: [] }))
             .filter(t => t.includes('F0.pushed'))
         assert(filtered.length > 0 && filtered.every(t => t.includes('let F0.kp = any.array_push(') && !t.includes('Containers.push(')))
-        // a module that is no program builds no IR arrays, whatever the flag
-        const plain = assertOk(over({ f: signature([['v', any]], any) }, 'export const f = v => [v]', { ...runtime, containers: true }))
+        // a module that is no program, L1 itself, builds IR arrays only with `containers: true` (no-Rust 7d3)
+        const plainText = 'export const f = v => [v]'
+        const plain = assertOk(over({ f: signature([['v', any]], any) }, plainText, runtime))
         assert(print(plain).includes('Containers.begin_array('))
+        const plainOn = print(assertOk(over({ f: signature([['v', any]], any) }, plainText, { ...runtime, containers: true })))
+        assert(plainOn.includes('Arrays.array_begin(') && !plainOn.includes('Containers.begin_array('))
     },
     // A program makes its function values in the IR heap by default, through Any's module that holds them: a
     // closure's frame is the IR heap's array, which its code reads through Any's `frame`. A function that crosses into

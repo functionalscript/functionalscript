@@ -28,6 +28,7 @@ import { lifetime } from '../lifetime/module.f.js'
 import { emitB } from '../runtime/string/short.f.js'
 import { host as nativeHost } from '../native/host/module.mjs'
 import { emit } from '../wasm/module.f.js'
+import { print } from '../print/module.f.js'
 import { layoutOf } from '../wasm/testlib.mjs'
 import * as programs from './programs.f.js'
 
@@ -87,12 +88,15 @@ const fromText = (url, table, runtime) => {
 
 const here = (/** @type {string} */ path) => new URL(path, import.meta.url)
 
-/** The programs, lowered with the runtime's options `more`, linked with the bodies of L1 that they reach, and compiled. @type {(more: { readonly functions?: boolean }) => WebAssembly.Module} */
-const compiledWith = more => {
+/** The programs, lowered with the runtime's options `more` over L1 that builds arrays of the IR heap, and linked with the bodies of L1 that they reach. @type {(more: { readonly functions?: boolean }) => Module} */
+const loweredWith = more => {
     const errors = assertOk(errorTable(assertOk(sourceOf(readFileSync(here('../../wasm/runtime/l1/error/module.f.js'), 'utf8'))).fast))
-    const runtime = /** @type {const} */ ({ ...l1Runtime(errors), l1: fromText(here('../../wasm/runtime/l1/module.f.js'), l1Whole, l1Runtime(errors)), ...more })
-    return new WebAssembly.Module(new Uint8Array(write(emit(assertOk(check(assertOk(lifetime(fromText(here('./programs.f.js'), {}, runtime)))))))))
+    const runtime = /** @type {const} */ ({ ...l1Runtime(errors), l1: fromText(here('../../wasm/runtime/l1/module.f.js'), l1Whole, { ...l1Runtime(errors), containers: true }), ...more })
+    return assertOk(lifetime(fromText(here('./programs.f.js'), {}, runtime)))
 }
+
+/** {@link loweredWith}, checked and compiled. @type {(more: { readonly functions?: boolean }) => WebAssembly.Module} */
+const compiledWith = more => new WebAssembly.Module(new Uint8Array(write(emit(assertOk(check(loweredWith(more)))))))
 
 /** Each function of `imports` wrapped to add its name, under `prefix`, to the set that `into` gives at the time of the call, or left alone while `into` is null (host admission). @type {(prefix: string, imports: object, into: () => Set<string> | null) => WebAssembly.ModuleImports} */
 const recorded = (prefix, imports, into) => Object.fromEntries(Object.entries(imports).map(([k, f]) => [k,
@@ -173,6 +177,10 @@ const staticImports = [
 
 export const proof = {
     budget: () => within(compiledWith({}), budgets),
+    // L1's bodies build arrays of the IR heap, as the program's do (no-Rust 7d3): none calls NaNVM's builders.
+    l1Builders: () => assertEq(loweredWith({}).functions
+        .filter(([k, f]) => k.startsWith('l1.') && /Containers\.(begin_array|begin_object|push|push_property|seal)\(|Units\.make_string\(/.test(print({ imports: [], constants: [], functions: [[k, f]], exports: [] })))
+        .map(([k]) => k).join(), ''),
     imports: () => assertEq(WebAssembly.Module.imports(compiledWith({})).map(i => `${i.module}.${i.name}`).join(' '), staticImports.join(' ')),
     // function values in NaNVM, as before the switch
     functions: () => within(compiledWith({ functions: false }), functionBudgets),

@@ -2128,8 +2128,9 @@ export const lower = (signatures, runtime = null) => ({ statements, exit }, impo
             : exported !== undefined ? error(`${exported[0]} has no signature`)
             : ok(['module', g[1]])
     }
-    // A program builds its own arrays and objects in the IR heap, through `Arrays`, unless `containers: false`.
-    const irArrays = l1 !== null && runtime !== null && runtime.containers !== false
+    // A program builds its own arrays and objects in the IR heap, through `Arrays`, unless `containers: false`; a
+    // module that links no L1, L1 itself, only with `containers: true` (no-Rust 7d3).
+    const irArrays = runtime !== null && (l1 !== null ? runtime.containers !== false : runtime.containers === true)
     // A program makes its function values in the IR heap, which needs the IR heap's arrays, unless `functions: false`.
     const irFunctions = irArrays && runtime?.functions !== false
     const interfaces = runtime === null ? [] : [...l0, /** @type {const} */ (['Native', native]), ...(irArrays ? [/** @type {const} */ (['Arrays', arraysIface])] : [])]
