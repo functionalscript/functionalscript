@@ -46,6 +46,8 @@ Decide one of:
 
 ### Related
 
+- [Production site links to the dev site](production-site-dev-links.md):
+  the same question for every page of the site.
 - [Production site MVP](production-site-mvp.md): the parent issue.
 - [The production site](../README.md#the-production-site): the Tools page
   renders the CLI's README, with the same links.
