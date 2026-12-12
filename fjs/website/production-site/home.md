@@ -15,7 +15,7 @@ other than the data it was given. For example:
 FunctionalScript (FJS) is a programming language built on JavaScript that
 rules all of this out: the compiler refuses the current time, the computer's
 settings, changing data in place and random numbers. So the same data always
-gives the same answer, as long as the computation finishes. When a program does
+gives the same answer. When a program does
 need the current time or a random number, it does not take it itself: it asks
 for it with an effect, a plain value that describes the request, and the code
 that runs the program answers. The dependency stays visible, and a test can
