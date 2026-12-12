@@ -1,10 +1,17 @@
 # FunctionalScript
 
-FunctionalScript (FJS) is a safe, purely functional programming language and
-a strict subset of JavaScript. It uses familiar JavaScript syntax while
-restricting side effects, making computations predictable and easier to
-analyze and transform. A pure computation produces the same result for the
-same inputs whenever it terminates.
+Programs often behave unpredictably: they work today and fail tomorrow, or
+work on one computer and not on another. A common cause is that code quietly
+depends on something outside it: the time, files, data someone else changed.
+FunctionalScript (FJS) is a programming language built on JavaScript that
+rules this out: a program's result depends only on the data it is given, so
+the same data always gives the same answer, as long as the computation
+finishes.
+
+Technically, FunctionalScript is a safe, purely functional language and a
+strict subset of JavaScript: every FunctionalScript program is a JavaScript
+program, but not every JavaScript program is a FunctionalScript program.
+Restricting side effects also makes code easier to analyze and transform.
 
 There are thousands of programming languages, and FunctionalScript is not
 another one to learn. It takes the opposite approach: it removes from
