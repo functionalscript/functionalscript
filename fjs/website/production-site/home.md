@@ -67,7 +67,7 @@ FunctionalScript is built with FunctionalScript:
 - **The compiler.** The compiler and the `fjs` command line are written in
   FunctionalScript. CI compiles the command line with itself, runs the
   result to compile the same source again, and checks that the two outputs
-  are identical.
+  are identical. [The online compiler](/demos/) runs it in your browser.
 
 ## Getting Started
 
