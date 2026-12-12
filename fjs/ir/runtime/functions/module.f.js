@@ -188,11 +188,11 @@ const functionsOf = block => [
  */
 const holds = holdsOf(isHolder, {
     pairs: [[13n, 8n]],
-    // Functions is already imported for bigint's zero-divisor throw; do not add it twice.
+    // Functions is already imported for bigint's throws where Any holds no throws; do not add it twice.
     imports: [],
     functions: functionsOf,
     exports: ['make_crossable', 'make_function', 'nanvm_function', 'frame', 'text', 'function_length', 'call', 'throw', 'host_call'],
-}, b => call('self', 'nanvm_function', [b]))
+}, b => call('self', 'nanvm_function', [b]), v => call('self', 'throw', [v]))
 
 /** Any's modules where the IR heap holds function values: release and debug. */
 const modules = heapModules(holds)
