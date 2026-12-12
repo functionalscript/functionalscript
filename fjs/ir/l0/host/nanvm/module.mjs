@@ -71,7 +71,7 @@
  */
 
 import { isShortBigintBits, shortBigintOf } from '../../../runtime/box/module.f.js'
-import { argsReadersOf, hasIrThrown, isIrArrayBits, takeIrThrown } from '../count/module.mjs'
+import { argsReadersOf, bracketOf, hasIrThrown, isIrArrayBits, takeIrThrown } from '../count/module.mjs'
 import { allTags, emitA, emitB, enabledTagsOf } from '../../../runtime/string/short.f.js'
 import { write } from '../../../../media/wasm/binary/write/module.f.js'
 
@@ -298,7 +298,6 @@ export const nanvmHost = nanvm => (values, data = 0, entries = 0, stringEmit = e
             n.enter()
             // the entry of a function of the program brackets the Heap itself (no-Rust L3): read the depth first,
             // so that a trap gives up the marks that it abandoned above it
-            const bracket = readers?.bracket ?? null
             const d = bracket === null ? 0 : bracket.depth()
             /** @type {() => void} */
             const recoverHeap = () => { if (bracket !== null && bracket.depth() > d) { bracket.recover_to(d) } }
@@ -369,6 +368,8 @@ export const nanvmHost = nanvm => (values, data = 0, entries = 0, stringEmit = e
     const kind = /** @type {(h: bigint) => number} */ (h => isShortBigintBits(h) ? 5 : n.kind(h))
     const dup = /** @type {(h: bigint) => bigint} */ (h => isShortBigintBits(h) ? h : n.dup(h))
     const drop = /** @type {(h: bigint) => void} */ (h => { if (!isShortBigintBits(h)) { n.drop(h) } })
+    /** The program's Heap bracket, once `bind` finds it, apart from the readers (`containers: false`). @type {import('../types.ts').ArgsReaders['bracket']} */
+    let bracket = null
     /** The instance's readers of an IR array, once `bind` finds them. @type {ArgsReaders | null} */
     let readers = null
     /**
@@ -451,6 +452,7 @@ export const nanvmHost = nanvm => (values, data = 0, entries = 0, stringEmit = e
         builders: () => Array.from({ length: n.open_builders() }, (_, k) => k),
         bind: exports => {
             readers = argsReadersOf(exports)
+            bracket = bracketOf(exports)
             return readers !== null
         },
     }
