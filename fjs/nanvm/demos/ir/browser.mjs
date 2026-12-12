@@ -1,6 +1,6 @@
 /**
- * The browser handler for `instantiateIr`: fetches NaNVM L0 and an
- * IR-emitted program, compiles both, and binds an `invoke` for the page.
+ * The browser handler for `instantiateIr`: fetches an IR-emitted program,
+ * compiles it, and binds an `invoke` for the page.
  *
  * @module
  *
@@ -14,14 +14,11 @@ import { compileIr } from './host.mjs'
 
 /** @type {ToAsyncOperationMap<InstantiateIr>} */
 export const instantiateIrOperationMap = {
-    instantiateIr: (l0Path, programPath, exportName) => io(async () => {
+    instantiateIr: (programPath, exportName) => io(async () => {
         const before = performance.now()
-        const [l0Bytes, programBytes] = await Promise.all([
-            (await fetchOk(l0Path)).arrayBuffer(),
-            (await fetchOk(programPath)).arrayBuffer(),
-        ])
+        const programBytes = await (await fetchOk(programPath)).arrayBuffer()
         const fetchMs = performance.now() - before
-        const compiled = compileIr(l0Bytes, programBytes, exportName)
+        const compiled = compileIr(programBytes, exportName)
         return { invoke: compiled.invoke, startup: fetchMs + compiled.startup }
     }),
 }
