@@ -7,7 +7,8 @@ other than the data it was given. For example:
   the server's settings differ;
 - one part of a program sorts a list in place, and another part that uses the
   same list suddenly sees it in a different order;
-- an error happens only sometimes, because the program uses random numbers;
+- a prize draw sometimes shows no winner, and nobody can repeat it to see why,
+  because the program picks its own random number;
 - a report shows a different total today than yesterday, from the same data,
   because it uses the current date.
 
