@@ -20,6 +20,6 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_4: StaticString = ascii("default");
     static FUNCTION_1: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Err(String::from_static(&LITERAL_3).to_any()) } fjs_1 }, length: 0, text: Some(&LITERAL_2) };
     let _b1: Any = Function::from_static(&FUNCTION_1).to_any();
-    let _b244: Any = ({ let (boolean_value, boolean_body) = ((Any::call_refs(_b1.clone(), &[]))?, (Any::dot(runtime.clone(), String::from_static(&LITERAL_0).to_any()).end())?); Any::call(boolean_body, [boolean_value].to_array().to_any()) })?;
+    let _b244: Any = ({ let (boolean_value, boolean_body) = ((Any::call_refs(&_b1, &[]))?, (Any::dot(runtime.clone(), String::from_static(&LITERAL_0).to_any()).end())?); Any::call(&boolean_body, [boolean_value].to_array().to_any()) })?;
     Ok({ static VALUE: StaticObject = StaticObject(&[(&LITERAL_4, StaticAny::Number(f64::from_bits(0x3ff0000000000000)))]); Object::from_static(&VALUE).to_any() })
 }

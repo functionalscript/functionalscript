@@ -15,13 +15,15 @@ targets, SpiderMonkey compilation/tests, TypeScript, compilation, coverage and
 packed-package checks remain separate steps. Host compiler/SDK prerequisites
 still apply.
 
-`node` always builds the tarball with `npm pack` and uploads the
-`package-tarball` artifact. The `package` job waits for `node`, downloads that
+When either `node` or `package` needs to run, `node` builds the tarball with
+`npm pack` and uploads the `package-tarball` artifact. A `package` cache miss
+requires a fresh tarball even when `node` has passed on this tree.
+The `package` job waits for `node` to succeed, downloads that
 artifact into `runner.temp/consumer`, installs pinned Node with `setup-node`
 and pinned TypeScript through npm, then runs the declaration, runtime-import
-and negative type checks. It has no checkout or mise setup. The producer and
-consumer run without whole-check caching: a cached success cannot supply a
-tarball, and a successful pack alone cannot certify consumer validation.
+and negative type checks. Consumer validation has no checkout or mise setup.
+Only after it passes can the job check out the repository to publish its own
+success. A `package` hit skips the consumer even if `node` needs to run.
 `node` also keeps `npm ci` and the compiler version check uncached because
 `npm pack` invokes the declaration-producing `prepack` hook.
 
@@ -45,8 +47,9 @@ The canonical Node job runs `npm start deps` after type checking and before
 compilation and the full test suite. It checks generic AST formation for every
 authored `.f.js` and `.f.mjs` file, including proofs, demos and helpers. While generic AST
 coverage is incomplete, this step temporarily uses `continue-on-error: true`: it
-reports parsing failures without failing the job. It runs uncached even when
-other checks hit build-cache. Restore failure gating once all authored files parse
+reports parsing failures without failing the job. It runs whenever `node`
+runs, even when all individual checks hit. Restore failure gating once all
+authored files parse
 ([dependency graph follow-up](../todo/module-dependency-graph-command.md)).
 Intel platform jobs retain native Rust checks but do not run fjs tests.
 Host-JS proofs run without suite-wide coverage across all three ARM platforms; Deno
@@ -55,10 +58,9 @@ and Bun host-JS runs remain part of the later six-job allocation.
 Suite cache keys retain the conservative `js` input rung. The selected command
 and `package.json` participate in the key, so old coverage results cannot certify
 the `npm start t` run. Narrowing the inputs requires a separate dependency audit.
-The dedicated isolated coverage
-job uses the command's
-[per-target dependency manifests](../emergent_testing/README.md#testing-and-covering-one-module), not
-these whole-check gates. Unsupported dependency analysis remains uncached.
+On a `cov` miss, the coverage command checks its own
+[per-target dependency manifests](../emergent_testing/README.md#testing-and-covering-one-module).
+Unsupported dependency analysis remains uncached.
 
 ## Files
 
@@ -70,7 +72,12 @@ these whole-check gates. Unsupported dependency analysis remains uncached.
 - `smart`: successful-check caching; `cache`: input classification and keys.
 - `self`: this repository's consumer and additional job; `self_compile`: that job.
 
-The test workflow runs thirteen jobs on pull requests and merge-group entries.
+On pull requests and merge-group entries, a read-only `lookup` job on
+Ubuntu ARM64 checks [the cache](./cache/README.md) for all thirteen test
+jobs. GitHub can skip jobs that passed on the same root tree before
+assigning runners. Each job publishes its own success at the end of its run
+when permitted. A failed lookup leaves all jobs enabled.
+
 The built-in `fjs ci` writes twelve: the thirteenth, `self-compile`, is this
 repository's own (`Setup.sourceJobs`). The stable CLI compiles its own entry point,
 then the Node host runs that generated program to compile the same source again.
@@ -79,11 +86,9 @@ job of its own because the two writes take longer than every other check of
 `node` together; its limit is `selfCompileTimeout`. `ubuntu-arm`, the platform
 job that also runs the WebAssembly checks, has `wasmPlatformTimeout`; every
 other job has `jobTimeout`.
-Source checks retain their successful-check caching.
-The `cov` command always starts, then checks its own per-target manifests.
-The new job supplies cache-publication identity and contents-write permission;
-its `--sync` flag is restricted to permitted runs. Existing job permissions
-remain unchanged.
+On a job miss, source jobs still reuse individual checks. The coverage batch
+can include successful modules from a failed run. Only a passing run records
+the `cov` job as successful.
 There are no website jobs, push triggers, or deployment gates in `gen.ci.yml`.
 
 Add `cov`, `package` and `self-compile` to GitHub's required status checks when
@@ -131,7 +136,7 @@ it again, so retired generated assets become deletions.
 `FJS_CI_RUN` to `bash -e -c` inside the selected environment. The packed consumer
 runs in its own job, under `runner.temp`, with its own `setup-node`.
 
-Successful-check caching (`smart: true`) is supported only for FunctionalScript's
+Job and check caching (`smart: true`) is supported only for FunctionalScript's
 own repository. `fjs ci init` selects `GITHUB_JOB` from the configuration in
 `fjs/ci/self`; it does not receive the caller's `Setup`. Other projects should
 leave `smart` unset so their checks run normally. An unknown job ID makes cache
@@ -141,9 +146,8 @@ initialization fail, and the generated workflow falls back to running the checks
 writes CI and npm publishing files. The repository-owned `self` module also
 writes the independent website workflow. The generic `fjs ci` command keeps
 its pull-request and merge-group triggers. Both generic and repository
-workflows include the `cov` job, assembled after the check-cache
-transformation. Generic workflows use local coverage caching; this repository
-also enables end-of-run batch synchronization on permitted CI runs.
+workflows include the `cov` job. Generic workflows use local coverage caching.
+This repository also enables end-of-run batch synchronization on permitted CI runs.
 
 Optional `extraJobs` adds fully assembled project jobs after the platform setup
 and check-cache transformations. Callers provide their environment setup and

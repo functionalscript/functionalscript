@@ -71,7 +71,7 @@
  */
 
 import { isShortBigintBits, shortBigintOf } from '../../../runtime/box/module.f.js'
-import { argsReadersOf, isIrArrayBits } from '../count/module.mjs'
+import { argsReadersOf, hasIrThrown, isIrArrayBits, takeIrThrown } from '../count/module.mjs'
 import { allTags, emitA, emitB, enabledTagsOf } from '../../../runtime/string/short.f.js'
 import { write } from '../../../../media/wasm/binary/write/module.f.js'
 
@@ -304,6 +304,8 @@ export const nanvmHost = nanvm => (values, data = 0, entries = 0, stringEmit = e
                 irHeap?.leave()
                 return v
             } catch (e) {
+                // a throw of the program waits in its Heap (no-Rust 7b3) until it moves into NaNVM's thrown slot
+                nanvmThrown()
                 if (n.has_thrown() === 0) {
                     // Misuse: skip note_throw; recover uses admits-now.
                     n.recover()
@@ -325,6 +327,21 @@ export const nanvmHost = nanvm => (values, data = 0, entries = 0, stringEmit = e
         Object.defineProperty(fn, 'length', { value: len })
         made.push([f, fn])
         return fn
+    }
+    /**
+     * Moves the program's pending throw (no-Rust 7b3) into NaNVM's thrown
+     * slot: its owner taken from the Heap, crossed into NaNVM, and thrown
+     * there, which traps. NaNVM then snapshots its births at this throw, as
+     * at one of its own, so `recover` keeps every handle that reading the
+     * value makes after it. Answers whether a throw was pending.
+     *
+     * @type {() => boolean}
+     */
+    const nanvmThrown = () => {
+        const c = takeIrThrown(readers)
+        if (c === null) { return false }
+        try { n.throw(c) } catch { /* NaNVM's throw traps, as the program's did */ }
+        return true
     }
     /** Gives NaNVM a value to throw: NaNVM keeps it and traps. @type {(value: unknown) => never} */
     const fail = value => {
@@ -387,10 +404,12 @@ export const nanvmHost = nanvm => (values, data = 0, entries = 0, stringEmit = e
         }),
         first,
         native: /** @type {NativeHost} */ (/** @type {unknown} */ (instance.exports)),
-        has_thrown: () => n.has_thrown() === 0 ? 0 : 1,
+        has_thrown: () => hasIrThrown(readers) || n.has_thrown() !== 0 ? 1 : 0,
         thrown: () => {
             // Top-level testlib materializes before recover; snapshot first.
             irHeap?.note_throw()
+            // a throw of the program waits in its Heap (no-Rust 7b3) until it moves into NaNVM's thrown slot
+            nanvmThrown()
             return n.thrown()
         },
         trap: e => {

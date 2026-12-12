@@ -384,6 +384,44 @@ Blocks without a crossing deferred binding retain their identity and previous
 graph construction. Memo normalization runs before completion lowering and
 root matching at each owning block boundary.
 
+## Code after a top-level loop
+
+A loop at the top level of a function body, with one break, takes what
+follows it into that break: the statements after the loop and the body's exit
+stand where the loop ends, behind a definition of each result they read. The
+loop is then the terminal exit of the statements before it and has no normal
+result, so its helper builds no result array and its caller projects none. A
+return inside the loop and the code after it are both the helper's own
+result, with no completion packet between them. A result the break computes
+is evaluated there, read or not. The loops of one body are taken from the
+last to the first, so a later loop ends the break of an earlier one. An input
+the loop forwards unchanged is not its state
+([`loop/invariant`](../../js/ast/loop/invariant/module.f.js)): the loop and
+the moved code read it where it stands.
+
+[`exitLoops`](./loop/module.f.js) runs after memo and owning-tail-call
+normalization and before completion lowering. A loop stays a statement, with
+the helper and the results described above, where
+
+- it is a fold, which keeps its own iteration protocol;
+- it has no break, or more than one, which would each repeat the following
+  code;
+- its break stands in a value or in a nested loop;
+- the body returns its one changing result as it is, which is the helper's
+  result already;
+- its break alone reads a name, other than a parameter of the loop, for a
+  result the following code does not read: the name would lose its reader,
+  and a helper captures nothing its body does not read;
+- the body defers an initializer, a lazy definition of a computed value: a
+  break establishes each value it names, and a definition of a name does not;
+- a self tail call follows it, or the function is its invocation loop
+  already. The call is the function's own while it follows the loop, and
+  shared tail-loop recovery makes a `while` of it; moved into the break it
+  would be the helper's, relayed to the invocation as a completion packet.
+
+A loop in a conditional region or in another loop is not at the top level
+and is unchanged ([terminal loops](../../compiler/todo/terminal-loops.md)).
+
 ## Enclosing-function returns
 
 [`loop/completions`](./loop/completions/module.f.js) carries statement-level

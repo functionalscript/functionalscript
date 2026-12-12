@@ -138,7 +138,7 @@ export const proof = /** @type {const} */ ({
             'export default ($0,$1)=>{const $2=0;if($1){let $3=0;for(const $4 of $0){$3=$3+$4;}return $3;}return 0;};')
         const under = 'export default (xs,n)=>{let t=0;let i=0;while(i<n){for(const x of xs){t=t+x;}i=i+1;}return t;};'
         const text = written(under)
-        assert(text.includes('let $11=$9;for(const $12 of $0){$11=$11+$12;}') && text.includes('while('), text)
+        assert(text.includes('let $8=$6;for(const $9 of $0){$8=$8+$9;}') && text.includes('while('), text)
         assertEq(written(text), text)
         answers(under.slice('export default '.length, -1), 'f([1,2],3)', 9)
     },
@@ -235,7 +235,7 @@ export const proof = /** @type {const} */ ({
         writes('export default xs=>{let t=0;for(const x of xs){for(const y of x){if(y<0){continue;}if(y>9){continue;}t=t+y;}if(t>99){continue;}t=t+1;}return t;};',
             'export default ($0)=>{let $1=0;for(const $2 of $0){let $3=$1;for(const $4 of $2){if($4<0){continue;}if($4>9){continue;}$3=$3+$4;continue;}if($3>99){$1=$3;continue;}$1=$3+1;continue;}return $1;};')
         const under = written('export default (xs,n)=>{let t=0;let i=0;while(i<n){for(const x of xs){if(x<0){continue;}t=t+x;}i=i+1;}return t;};')
-        assert(under.includes('let $11=$9;for(const $12 of $0){if($12<0){continue;}$11=$11+$12;continue;}') && under.includes('while('), under)
+        assert(under.includes('let $8=$6;for(const $9 of $0){if($9<0){continue;}$8=$8+$9;continue;}') && under.includes('while('), under)
         assertEq(written(under), under)
     },
     // A skipped round can leave more work after its decision. A break

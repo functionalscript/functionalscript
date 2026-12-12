@@ -9,7 +9,7 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_0: StaticString = ascii("actual");
     static LITERAL_1: StaticString = ascii("default");
     static LITERAL_2: StaticString = ascii("expected");
-    Ok([(String::from_static(&LITERAL_0), [(String::from_static(&LITERAL_1), (Any::call_refs(f64_any(0x3ff0000000000000), &[]))?)].to_object().to_any()), (String::from_static(&LITERAL_2), Nullish::Undefined.to_any())].to_object().to_any())
+    Ok([(String::from_static(&LITERAL_0), [(String::from_static(&LITERAL_1), (Any::call_refs(&f64_any(0x3ff0000000000000), &[]))?)].to_object().to_any()), (String::from_static(&LITERAL_2), Nullish::Undefined.to_any())].to_object().to_any())
 }
 
 #[rustfmt::skip]

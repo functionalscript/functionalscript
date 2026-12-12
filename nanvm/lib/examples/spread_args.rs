@@ -36,7 +36,7 @@ fn main() {
         let f = black_box(Function::from_static(callee).to_any());
         let run = || {
             let args = spread_array([spread_item(large.clone().to_any()).unwrap()]).unwrap();
-            black_box(Any::call(f.clone(), args).unwrap());
+            black_box(Any::call(&f, args).unwrap());
         };
         for _ in 0..100 {
             run();
