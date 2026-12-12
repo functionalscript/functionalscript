@@ -233,3 +233,38 @@ export type Admitted = {
     readonly box: bigint
     readonly handle: number | null
 }
+
+/**
+ * What the host borrows a value of the IR's in: live until the host gives
+ * that value back, the result that held it or the arguments of the host's
+ * call.
+ */
+export type Scope = { live: boolean }
+
+/**
+ * A host's calls of functions of the IR heap (no-Rust 7c2b,
+ * host-boundary-inventory.md D2, D4, D9): the program's `any.host_call`,
+ * `heap.root`, `heap.hold` (a root that no call owns, for a kept
+ * function), `heap.unroot`, `any.host_dup` and `any.forget`; `args`,
+ * which admits the arguments of a call as one rooted IR array; `admit`,
+ * which copies a container that a host's function answers into the IR
+ * heap, as an owned box (D9); `read`,
+ * which reads a call's result; and `caught`, which answers the value that a
+ * trapped call threw.
+ */
+export type IrFunctions = {
+    readonly exports: WebAssembly.Exports
+    readonly readers: ArgsReaders
+    readonly bracket: ArgsReaders['bracket']
+    readonly call: (f: bigint, args: bigint) => bigint
+    readonly root: (b: bigint) => number
+    readonly hold: (b: bigint) => number
+    readonly unroot: (h: number) => bigint
+    readonly dup: (b: bigint) => bigint
+    readonly forget: (b: bigint) => unknown
+    readonly length: (f: bigint) => number
+    readonly args: (xs: readonly unknown[]) => Admitted
+    readonly admit: (v: unknown, borrowed?: (v: unknown) => bigint | null) => bigint
+    readonly read: (r: bigint) => unknown
+    readonly caught: (e: unknown) => unknown
+}

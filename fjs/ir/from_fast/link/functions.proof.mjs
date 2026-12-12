@@ -61,6 +61,8 @@ const text = [
     '    return [f, f]',
     '}',
     'const inc = (/** @type {any} */ x) => x + 1',
+    '/** @type {() => any} */',
+    'export const incOf = () => inc',
     '/** @type {(x: any) => any} */',
     'export const callInc = x => {',
     '    const fs = [inc]',
@@ -85,6 +87,8 @@ const text = [
     'export const callShared = (f, a) => f(a, a)',
     '/** @type {(f: any) => any} */',
     'export const callSharedIr = f => { const a = [1]; return f(a, [a, { b: a }]) }',
+    '/** @type {(f: any) => any} */',
+    'export const roundTrip = f => { const a = [1]; const o = { a }; const r = f(a, o); return [r[0] === a, r[1] === o, r[2][0] === a] }',
     '/** @type {() => any} */',
     "export const sharedResult = () => { const a = [1]; const o = { a, b: a, ['__proto__']: a }; return [a, a, o, o] }",
     '/** @type {(f: any, a: any) => any} */',
@@ -247,6 +251,9 @@ export const proof = /** @type {const} */ ({
         assertEq(run('callShared', (/** @type {unknown} */ a, /** @type {unknown} */ b) => a === b, o), true)
         // an IR array or object that a call's arguments, or a result, hold twice is one host value
         assertEq(run('callSharedIr', (/** @type {unknown} */ a, /** @type {any} */ b) => a === b[0] && a === b[1].b), true)
+        // an array or object of the IR's that a host callee was given and hands back is the same value again, at the
+        // top of its answer or inside it (Codex P2 on #4509)
+        assertEq(/** @type {unknown[]} */ (run('roundTrip', (/** @type {unknown} */ a, /** @type {unknown} */ o) => [a, o, [a]])).join(), 'true,true,true')
         const shared = /** @type {any[]} */ (run('sharedResult'))
         assertEq([shared[0] === shared[1], shared[2] === shared[3], shared[2].a === shared[0], shared[2].b === shared[0]].join(), 'true,true,true,true')
         // a key `__proto__` is an own property of the host's object, not its prototype
@@ -265,6 +272,30 @@ export const proof = /** @type {const} */ ({
         assertEq((() => { try { return stale(1) } catch (e) { return e } })(), 'fjs:l0 host: a call of an IR function past its borrow: keep it while it is borrowed')
         assertEq(keptInside(5), 15)
         keptInside.release()
+        // kept inside a host callee that then throws, a function outlives the recover of the abandoned call: its root
+        // entry is no call's (Codex P1 on #4515)
+        /** @type {(((...xs: unknown[]) => unknown) & { readonly release: () => void })[]} */
+        const keptThrown = []
+        let thrownAfterKeep = false
+        try {
+            run('callNested', (/** @type {(y: number) => number} */ g) => { keptThrown.push(keepFunction(g)); throw 'after keep' }, 10)
+        } catch { thrownAfterKeep = true }
+        assert(thrownAfterKeep)
+        h.imports.drop(h.thrown())
+        h.recover()
+        assertEq(keptThrown[0](5), 15)
+        keptThrown[0].release()
+        // two results with the same bits, a function constant that two calls answer, are one value: what the host
+        // borrows in them ends with the drop of the last (Codex P2 on #4515)
+        const incOf = /** @type {() => bigint} */ (exports.incOf)
+        const firstOwner = incOf()
+        const secondOwner = incOf()
+        const firstInc = /** @type {(x: number) => number} */ (h.read(firstOwner))
+        const secondInc = /** @type {(x: number) => number} */ (h.read(secondOwner))
+        h.imports.drop(firstOwner)
+        assertEq(secondInc(1), 2)
+        h.imports.drop(secondOwner)
+        assertEq((() => { try { return firstInc(1) } catch (e) { return e } })(), 'fjs:l0 host: a call of an IR function past its borrow: keep it while it is borrowed')
         // a throw of the program waits in its Heap until the host takes it (no-Rust 7b3): one inside a host callback,
         // which the host catches as the value thrown, then another at the top, which the host recovers from, and the
         // instance still runs (witness 4 of host-boundary-inventory.md)
