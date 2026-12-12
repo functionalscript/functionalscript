@@ -3,13 +3,13 @@
 Programs often behave unpredictably, because code quietly depends on something
 other than the data it was given. For example:
 
-- a report shows a different total today than yesterday, from the same data,
-  because it uses the current date;
 - a test passes on the developer's computer and fails on the server, because
   the server's settings differ;
 - one part of a program sorts a list in place, and another part that uses the
   same list suddenly sees it in a different order;
-- an error happens only sometimes, because the program uses random numbers.
+- an error happens only sometimes, because the program uses random numbers;
+- a report shows a different total today than yesterday, from the same data,
+  because it uses the current date.
 
 FunctionalScript (FJS) is a programming language built on JavaScript that
 rules all of this out: the compiler refuses the current time, the computer's
