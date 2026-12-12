@@ -2,38 +2,25 @@
  * Reads a module's `fjs.layout` custom section: how many bytes of data
  * segments and how many table entries the host must make. Shared by the
  * emitter's host proofs and by the demo IR runner — not a test helper.
+ * Only the engine's `customSections` lives here; [the codec](./layout/module.f.js)
+ * reads the bytes.
  *
  * @module
  */
 
-/** The unsigned LEB128 numbers that `bytes` hold, one after another. @type {(bytes: Uint8Array) => readonly number[]} */
-const ulebs = bytes => {
-    /** @type {number[]} */
-    const out = []
-    let n = 0
-    let unit = 1
-    for (const b of bytes) {
-        n += (b % 0x80) * unit
-        if (b < 0x80) {
-            out.push(n)
-            n = 0
-            unit = 1
-        } else {
-            unit *= 0x80
-        }
-    }
-    return out
-}
+import { fromSections, name } from './layout/module.f.js'
 
 /**
  * What a module's `fjs.layout` asks for: the bytes of its data segments,
  * the scratch space after them (for `Words.read_words` / `Words.scratch`),
- * and the entries of its table, `0` each where it has none.
+ * and the entries of its table, `0` each where it has none. A malformed
+ * section, or more than one, throws.
  *
- * @type {(m: WebAssembly.Module) => { readonly data: number, readonly scratch: number, readonly entries: number }}
+ * @type {(m: WebAssembly.Module) => import('./layout/types.ts').Layout}
  */
 export const layoutOf = m => {
-    const [section] = WebAssembly.Module.customSections(m, 'fjs.layout')
-    const [data = 0, scratch = 0, entries = 0] = section === undefined ? [] : ulebs(new Uint8Array(section))
+    const r = fromSections(WebAssembly.Module.customSections(m, name).map(s => [...new Uint8Array(s)]))
+    if (r[0] === 'error') { throw new Error(r[1]) }
+    const [data, scratch, entries] = r[1]
     return { data, scratch, entries }
 }

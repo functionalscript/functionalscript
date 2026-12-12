@@ -94,6 +94,14 @@ const leb = (bits, signed) => (b, i) => {
 /** @type {_Read<number>} */
 const u32 = map(leb(32, false), v => Number(v))
 
+/**
+ * An unsigned 32-bit LEB128 integer at offset `i` of `b`, with the offset
+ * after it: in at most five bytes, below 2^32.
+ *
+ * @type {(b: Bytes, i: number) => Result<readonly [number, number], string>}
+ */
+export const readU32 = u32
+
 /** @type {_Read<number>} */
 const s32 = map(leb(32, true), v => Number(v))
 

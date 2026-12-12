@@ -40,8 +40,8 @@ const leb = signed => value => {
     return last ? [Number(x)] : [Number(x | 0x80n), ...leb(signed)(rest)]
 }
 
-/** @type {(value: number) => Bytes} */
-const u32 = value => leb(false)(BigInt(value))
+/** An unsigned 32-bit integer in its shortest LEB128. @type {(value: number) => Bytes} */
+export const u32 = value => leb(false)(BigInt(value))
 
 /** @type {(value: number) => Bytes} */
 const s32 = value => leb(true)(BigInt(value))
