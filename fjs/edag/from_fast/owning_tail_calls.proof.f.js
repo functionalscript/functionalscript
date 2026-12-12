@@ -84,7 +84,32 @@ const alwaysTail = restOnly => {
     }]) }
 }
 
+/** A loop of one break, then the function's own tail call on its result.
+ * @type {() => FastFunction}
+ */
+const counted = () => {
+    const fn = owner(), loop = target(), self = id(11), n = id(12), acc = id(13), i = id(14), count = id(15)
+    return { target: fn, parameters: [n, acc], rest: null, self, captures: [], body: block(
+        ['return', fn, ['if', ['===', ref(count), 0], block(['yield', [ref(acc)]]),
+            block(['yield', [['()', ref(self), [['-', ref(n), 1], ['+', ref(acc), ref(count)]]]]])]],
+        [['loop', { target: loop, parameters: [i], initial: [0], results: [count], body: block(['yield', []], [
+            ['if', [], ['<', ref(i), ref(n)], block(['continue', loop, [['+', ref(i), 1]]]), block(['break', loop, [ref(i)]])],
+        ]) }]]) }
+}
+
 export const proof = /** @type {const} */ ({
+    // What follows a loop moves into its break, but not a self tail call:
+    // there it would be the helper's call back into the function, and here
+    // it is the function's own, which the shared tail-loop recovery reads.
+    aSelfTailCallAfterALoopStaysTheFunctions: () => {
+        const fn = counted()
+        /** @type {Exp} */
+        const count = ['()', ['=>', 1, [['arg', 0]], ['?:', ['<', ['arg', 0], ['frame', 0]], ['()', ['self'], [['+', ['arg', 0], 1]]], ['arg', 0]]], [0]]
+        assertStructurallySame(functionGraph(fn), ['=>', 2, [], ['?:', ['===', count, 0], ['arg', 1],
+            ['()', ['self'], [['-', ['arg', 0], 1], ['+', ['arg', 1], count]]]]])
+        assertEq(evaluated(fn, [0, 1]), 1)
+        assertEq(evaluated(fn, [4, 1]), 11)
+    },
     fixedReturnsCrossNormalAndTerminalLoopHelpers: () => {
         for (const terminal of [false, true]) {
             for (const spread of [false, true]) {

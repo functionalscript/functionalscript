@@ -1,7 +1,7 @@
 /**
- * Successful checks over committed inputs. Init reads Git trees, looks up each
- * check's manifest on build-cache and leaves that exact manifest outside the
- * checkout. Report adds it after the check passes; GitHub's steps own the push.
+ * Lookup checks the root tree and each job ID before runners start. Init
+ * looks up the individual checks of a job that runs and saves its manifests
+ * outside the checkout. Report adds each success to the local cache branch.
  *
  * @module
  *
@@ -19,15 +19,16 @@
 import { assertNotNullish } from '../../asserts/module.f.js'
 import { entry } from '../../types/object/entry/module.f.js'
 import { vecToCBase32 } from '../../basen/cbase32/module.f.js'
-import { collectRead, casAddFile } from '../../cas/module.f.js'
+import { collectRead, casAddFile, toPath } from '../../cas/module.f.js'
 import { branchCas, snapshot } from '../../cas/git/module.f.js'
 import { exactArgs } from '../../cli/module.f.js'
 import { computeSync, sha256 } from '../../crypto/sha2/module.f.js'
 import { catchStep, foldStep, history, historyStep, mapStep, orElse, pureOk, refuse, resultStep, step } from '../../effects/module.f.js'
+import { fromList } from '../../effects/list/module.f.js'
 import { access, execFile, exitStep, isNotFound, mkdir, writeUtf8File } from '../../effects/node/module.f.js'
 import { ascii } from '../../ebnf/byte/module.f.js'
 import { oidBytes } from '../../git/format/module.f.js'
-import { hexText, tryFromHexOf } from '../../git/oid/module.f.js'
+import { hexText, of, tryFromHexOf } from '../../git/oid/module.f.js'
 import { tryCommonDir } from '../../git/repo/module.f.js'
 import { stringifySorted } from '../../media/json/module.f.js'
 import { join } from '../../path/module.f.js'
@@ -44,8 +45,11 @@ const digest = computeSync(sha256)
 /** All version pins contribute to the cache contract. @type {typeof import('../config/module.f.js')} */
 const pins = { actions, bun, deno, images, jobTimeout, node, rust, selfCompileTimeout, spidermonkey, typescript, wasmer, wasmPlatformTimeout, wasmtime }
 
+/** @param {Unknown} value */
+const content = value => u8ListToMaxVecChunksMsb(stringToU8List(stringifySorted(value)))
+
 /** @type {(value: Unknown) => Vec} */
-const contentHash = value => digest(u8ListToMaxVecChunksMsb(stringToU8List(stringifySorted(value))))
+const contentHash = value => digest(content(value))
 
 /** Canonical JSON's existing SHA-256 CAS identity, with no publication. @type {(value: Unknown) => string} */
 export const keyOf = value => vecToCBase32(contentHash(value))
@@ -105,17 +109,16 @@ const treeFile = (width, record) => {
         : pureOk([name, vecToCBase32(id)])
 }
 
+/** Git's literal, NUL-delimited tree records. @type {(ref: string, paths: readonly string[]) => Effect<ExecFile, readonly string[], IoChannel>} */
+const listTree = (ref, paths) => step(execFile('git', ['ls-tree', '-r', '-z', '--full-tree', ref, '--', ...paths]),
+    ({ stdout }) => stdout !== '' && !stdout.endsWith('\u0000')
+        ? refuse('ERR_CI_TREE')('unterminated git ls-tree output')
+        : pureOk(stdout.split('\u0000').slice(0, -1)))
+
 /** Enumerates committed blob ids in one Git process, without reading source blobs or working-tree files. @type {(width: OidBytes) => (commit: Oid) => Effect<ExecFile, readonly File[], IoChannel>} */
-export const committedFiles = width => commit => {
-    const listed = execFile('git', ['ls-tree', '-r', '-z', '--full-tree', hexText(commit), '--'])
-    return step(listed, ({ stdout }) => {
-        if (stdout !== '' && !stdout.endsWith('\u0000')) {
-            return refuse('ERR_CI_TREE')('unterminated git ls-tree output')
-        }
-        return foldStep(pureOk(stdout.split('\u0000').slice(0, -1)), /** @type {readonly File[]} */ ([]), record => files =>
-            mapStep(treeFile(width, record), file => [...files, file]))
-    })
-}
+export const committedFiles = width => commit =>
+    foldStep(listTree(hexText(commit), []), /** @type {readonly File[]} */ ([]), record => files =>
+        mapStep(treeFile(width, record), file => [...files, file]))
 
 /** The action's temporary directory is outside the source checkout. @type {(env: Env) => string} */
 const manifestDirectory = env => join(env.RUNNER_TEMP ?? '', `fjs-ci-${env.GITHUB_JOB ?? ''}`)
@@ -125,30 +128,80 @@ const repository = () => step(tryCommonDir('.'), dir => dir === null
     ? refuse('ERR_CI_REPOSITORY')('run from the Git checkout root')
     : pureOk({ dir, branch: 'build-cache' }))
 
+/** @param {Env} env */
+const source = env => {
+    const format = historyStep(history(repository()), repo => oidBytes(repo.dir))
+    return step(format, ([width, repo]) => {
+        const commit = width === null ? null : tryFromHexOf(width)(ascii(env.GITHUB_SHA ?? ''))
+        return commit === null || width === null
+            ? refuse('ERR_CI_COMMIT')('GITHUB_SHA must name the checked-out commit')
+            : pureOk({ repo, width, commit })
+    })
+}
+
+/** Use the event's committed tree, including the merge result, even if the working tree changes. @param {Env} env */
+const sourceTree = env => {
+    const resolved = historyStep(history(source(env)), ({ commit }) =>
+        execFile('git', ['rev-parse', '--verify', `${hexText(commit)}^{tree}`]))
+    return step(resolved, ([{ stdout }, { repo, width }]) => {
+        const tree = tryFromHexOf(width)(ascii(stdout.trim()))
+        return tree === null ? refuse('ERR_CI_TREE')('expected the root tree id')
+            : pureOk({ repo, width, tree: hexText(tree) })
+    })
+}
+
+const configuredJobs = () => resultStep(access('Cargo.toml'), result => pureOk(jobs(result[0] === 'ok')))
+
+/** @param {string} id */
+const configuredJob = id => step(configuredJobs(), configured => {
+    const job = entry(configured, id)
+    return job === undefined
+        ? refuse('ERR_CI_JOB')('GITHUB_JOB must name a configured CI job')
+        : pureOk(job)
+})
+
+/** @param {string} tree @param {string} job */
+const jobManifest = (tree, job) => ({ version: 1, tree, job })
+
+/**
+ * One Git lookup covers all job records. Match the regular file at the CAS
+ * path and its expected Git blob ID, so other bytes cannot certify a job.
+ * Write the flags together only after a complete read.
+ * @type {(options: NodeProgramOptions) => Effect<NodeOp, 0, number>}
+ */
+export const lookup = ({ env }) => {
+    const prepared = historyStep(history(sourceTree(env)), configuredJobs)
+    const expected = mapStep(prepared, ([configured, { repo, width, tree }]) => {
+        const records = Object.keys(configured).map(job => {
+            const manifest = jobManifest(tree, job)
+            const path = toPath(contentHash(manifest))
+            const blob = of(width)('blob', stringToU8List(stringifySorted(manifest)))
+            return { job, path, record: `100644 blob ${hexText(blob)}\t${path}` }
+        })
+        return { repo, records }
+    })
+    const listed = historyStep(history(expected), ({ repo, records }) =>
+        listTree(`refs/heads/${repo.branch}`, records.map(record => record.path)))
+    const hits = mapStep(listed, ([lines, { records }]) => records.map(({ job, record }) =>
+        `hit-${job}=${lines.includes(record)}\n`).join(''))
+    const written = step(hits, output => writeUtf8File(env.GITHUB_OUTPUT ?? '', output))
+    return exitStep(written)
+}
+
 /** @type {(options: NodeProgramOptions) => Effect<NodeOp, 0, number>} */
 export const init = ({ env }) => {
-    const checks = history(resultStep(access('Cargo.toml'), result => {
-        const id = env.GITHUB_JOB ?? ''
-        const job = entry(jobs(result[0] === 'ok'), id)
-        return job === undefined
-            ? refuse('ERR_CI_JOB')('GITHUB_JOB must name a configured CI job')
-            : pureOk({ checks: jobChecks(id, job), platform: jobPlatform(job['runs-on']) })
-    }))
-    const platform = historyStep(checks, value => pureOk(value.platform))
-    const repo = historyStep(platform, repository)
-    const width = historyStep(repo, b => oidBytes(b.dir))
-    const files = historyStep(width, w => {
-        const commit = w === null ? null : tryFromHexOf(w)(ascii(env.GITHUB_SHA ?? ''))
-        return commit === null || w === null
-            ? refuse('ERR_CI_COMMIT')('GITHUB_SHA must name the checked-out commit')
-            : committedFiles(w)(commit)
-    })
+    const id = env.GITHUB_JOB ?? ''
+    const checks = history(mapStep(configuredJob(id), job => ({
+        checks: jobChecks(id, job), platform: jobPlatform(job['runs-on']),
+    })))
+    const checkout = historyStep(checks, () => source(env))
+    const files = historyStep(checkout, ({ width, commit }) => committedFiles(width)(commit))
     const trees = historyStep(files, inputTrees)
-    const cache = historyStep(trees, (_t, _f, _w, b) => snapshot(b))
+    const cache = historyStep(trees, (_t, _f, { repo }) => snapshot(repo))
     const created = historyStep(cache, () => mkdir(manifestDirectory(env), { recursive: true }))
-    const prepared = mapStep(created, ([, cas, t, , , , host, cs]) => {
+    const prepared = mapStep(created, ([, cas, t, , , cs]) => {
         const inputs = inputKeys(t)
-        return cs.checks.map(check => ({ check, manifest: checkManifest(check, host, inputs, t), cas }))
+        return cs.checks.map(check => ({ check, manifest: checkManifest(check, cs.platform, inputs, t), cas }))
     })
     const outputs = foldStep(prepared, '', ({ check, manifest, cas }) => output => {
         const key = contentHash(manifest)
@@ -160,9 +213,18 @@ export const init = ({ env }) => {
     return exitStep(written)
 }
 
-/** @type {(options: NodeProgramOptions) => Effect<NodeOp, 0, number>} */
+/** A job success needs no per-check initialization. Only the event's tree and job ID identify it.
+ * @type {(options: NodeProgramOptions) => Effect<NodeOp, 0, number>}
+ */
 export const report = ({ env, args: [check] }) => {
     const author = /** @type {const} */ ({ name: env.GIT_AUTHOR_NAME ?? '', email: env.GIT_AUTHOR_EMAIL ?? '' })
+    if (check === 'job') {
+        const id = env.GITHUB_JOB ?? ''
+        const prepared = step(configuredJob(id), () => sourceTree(env))
+        const cache = historyStep(history(prepared), ({ repo }) => branchCas(sha256, repo, author))
+        const added = step(cache, ([cas, { tree }]) => cas.write(fromList(content(jobManifest(tree, id)))))
+        return exitStep(added)
+    }
     const cache = step(repository(), b => branchCas(sha256, b, author))
     const added = step(cache, cas => casAddFile(cas)(join(manifestDirectory(env), `${check}.json`)))
     return exitStep(added)
@@ -171,15 +233,21 @@ export const report = ({ env, args: [check] }) => {
 /** Cache subcommands, alongside the existing argument-free CI generator. @type {DocumentedCommands<NodeOp>} */
 export const commands = [
     {
+        names: ['lookup'], description: 'Look up successful CI jobs for the committed root tree',
+        usage: 'fjs-preview ci lookup', examples: ['npm start ci lookup'],
+        note: 'Write a hit flag for each configured job to GITHUB_OUTPUT.', docs: 'fjs/ci/cache/README.md',
+        handler: exactArgs('ci lookup', 0)(lookup),
+    },
+    {
         names: ['init'], description: 'Look up successful checks for this CI job',
         usage: 'fjs-preview ci init', examples: ['npm start ci init'],
         note: 'GITHUB_JOB selects the checks directly from the repository CI configuration.', docs: 'fjs/ci/cache/README.md',
         handler: exactArgs('ci init', 0)(init),
     },
     {
-        names: ['report'], description: 'Record one successful check in build-cache',
-        usage: 'fjs-preview ci report <check>', examples: ['npm start ci report tsc'],
-        note: 'Run after the check succeeds; publish the local branch with git push.', docs: 'fjs/ci/cache/README.md',
+        names: ['report'], description: 'Record a successful check or job in build-cache',
+        usage: 'fjs-preview ci report <check|job>', examples: ['npm start ci report tsc', 'npm start ci report job'],
+        note: 'Report job only after all required checks pass. Use ci publish to push the records.', docs: 'fjs/ci/cache/README.md',
         handler: exactArgs('ci report', 1)(report),
     },
     {

@@ -26,5 +26,5 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_4: StaticString = ascii("()=>{throw \"must not convert right\";}");
     static LITERAL_5: StaticString = ascii("must not convert right");
     let _b0: Any = builtin_math_imul.clone();
-    Ok([(String::from_static(&LITERAL_1), (Any::call_refs(_b0.clone(), &[&BigInt::from_static(&LITERAL_2).to_any(), &{ static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_2(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Err(String::from_static(&LITERAL_5).to_any()) } fjs_2 }, length: 0, text: Some(&LITERAL_4) }; StaticObject(&[(&LITERAL_3, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }]))?)].to_object().to_any())
+    Ok([(String::from_static(&LITERAL_1), (Any::call_refs(&_b0.clone(), &[&BigInt::from_static(&LITERAL_2).to_any(), &{ static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_2(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Err(String::from_static(&LITERAL_5).to_any()) } fjs_2 }, length: 0, text: Some(&LITERAL_4) }; StaticObject(&[(&LITERAL_3, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }]))?)].to_object().to_any())
 }

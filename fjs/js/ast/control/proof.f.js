@@ -7,7 +7,7 @@
  */
 
 import { assertEq, assertError, assertOk, assertStructurallySame } from '../../../asserts/module.f.js'
-import { children, countNodes, exitValues, foldNodes, freeBindings, freeLoopBindings, hasLoopTransfer, mapValues, reads as readsOf, rebuild, someBlock } from './module.f.js'
+import { children, countNodes, exitValues, foldNodes, freeBindings, freeLoopBindings, hasLoopTransfer, mapBlocks, mapOwnBlocks, mapOwnValues, mapValues, reads as readsOf, rebuild, someBlock } from './module.f.js'
 import { done, run } from '../task/module.f.js'
 import { error, ok } from '../../../types/result/module.f.js'
 import { generate } from '../../../types/array/module.f.js'
@@ -84,6 +84,40 @@ export const proof = {
         assertEq(assertOk(run(rebuild({ value: kept, statement: kept, block: kept })(block))), block)
         assertEq(mapValues(value => value)(block), block)
         assertStructurallySame(mapValues(value => value instanceof Array && value[0] === 'ref' && value[1] === a ? ['ref', b] : value)(block), everyKind(b))
+    },
+    // Every block is handed over once what it holds is rebuilt, a nested
+    // function's body and a terminal loop's among them, the root last.
+    mapBlocks: () => {
+        const block = everyKind(a)
+        assertEq(mapBlocks(block => block)(block), block)
+        /** @type {(block: Block) => Block} */
+        const ended = block => block.exit[0] === 'return' ? { ...block, exit: ['throw', block.exit[2]] } : block
+        const { statements, exit } = mapBlocks(ended)(block)
+        const made = statements[1]
+        assertEq(made[0] === 'define' && made[2] instanceof Array && made[2][0] === 'function' && made[2][1].body.exit[0], 'throw')
+        assertEq(exit[0] === 'loop' && exit[1].body.exit[0], 'throw')
+        assertEq(mapBlocks(() => block)({ statements, exit }), block)
+    },
+    // A walk over a block's own regions rebuilds a function's captures and
+    // leaves its body, which runs in another invocation, the body it was.
+    ownRegions: () => {
+        const block = everyKind(a)
+        assertEq(mapOwnValues(value => value)(block), block)
+        assertEq(mapOwnBlocks(block => block)(block), block)
+        /** The functions a block makes. */
+        const made = foldNodes(/** @type {(found: readonly FastFunction[], node: Value | Block) => readonly FastFunction[]} */ ((found, node) =>
+            node instanceof Array && node[0] === 'function' ? [...found, node[1]] : found), [])
+        const [before] = made(block)
+        const renamed = mapOwnValues(value => value instanceof Array && value[0] === 'ref' && value[1] === a ? ['ref', b] : value)(block)
+        const [after] = made(renamed)
+        assertStructurallySame(after.captures, [{ binding: state, value: ['ref', b] }])
+        assertEq(after.body, before.body)
+        assertEq(readsOf(a)(renamed), 0)
+        /** @type {(block: Block) => Block} */
+        const ended = block => block.exit[0] === 'return' ? { ...block, exit: ['throw', block.exit[2]] } : block
+        const thrown = mapOwnBlocks(ended)(block)
+        assertEq(made(thrown)[0], before)
+        assertEq(thrown.exit[0] === 'loop' && thrown.exit[1].body.exit[0], 'throw')
     },
     // Each rebuilt statement and block reaches its hook, and the first
     // refusal is the answer.

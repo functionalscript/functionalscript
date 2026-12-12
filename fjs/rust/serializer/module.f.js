@@ -6,7 +6,7 @@
  * @module
  * @import { Block, Function as PreparedFunction, Memo, Statement, Value, While } from '../../js/ast/prepare/types.ts'
  * @import { BindingId, FunctionTarget, LoopTarget, Entry, Item, Key, Step, Operator } from '../../js/ast/types.ts'
- * @import { Literals, Printed, Printer, Use, Uses } from './types.ts'
+ * @import { Literals, Printed, Printer, StaticLink, Use, Uses } from './types.ts'
  * @import { _Context, _Tokens, _Descriptor, _Definition, _Container, _ContainerItem, _ContainerLiteral, _ContainerVisit, _StaticBindings, _StaticValue, _Frame, _Names, _Output, _Task } from './private.ts'
  * @import { Result } from '../../types/result/types.ts'
  * @import { List } from '../../types/list/types.ts'
@@ -27,6 +27,7 @@ import { _resolve } from '../../js/ast/serializer/names/module.f.js'
 import { pushAll, walk } from '../../types/stack_walk/module.f.js'
 import { toArray as listToArray } from '../../types/list/alt/module.f.js'
 import { generate } from '../../types/array/generate/module.f.js'
+import { isUintUpTo } from '../../types/number/module.f.js'
 import { entry } from '../../types/object/entry/module.f.js'
 import { assert } from '../../asserts/module.f.js'
 import { empty, fromEntries, mapEntries, mapGet, mapHas, mapSet, size } from '../../types/map/module.f.js'
@@ -268,10 +269,16 @@ const stringCall = (s, name, v) => {
  * parameter of the closure {@link closure} prints: `nanvm-lib`'s
  * `Any::argument` reads one indexed value and returns `undefined` past
  * the end of a short call, as JavaScript binds a missing argument.
+ * `Any::lend_argument` is the same argument for a reader that only looks
+ * at it: the call lends it, and no reference is counted.
  *
- * @type {(s: _Context, k: number) => Printed<string>}
+ * @type {(s: _Context, k: number, lend?: boolean) => Printed<string>}
  */
-const argRead = (s, k) => cat(['Any::argument(_args, ', s.tokens.number(`${k}`), ')'])
+const argRead = (s, k, lend = false) => cat([`Any::${lend ? 'lend_argument' : 'argument'}(_args, `, s.tokens.number(`${k}`), ')'])
+
+/** Slot `k` of the frame of the function being called: read as a value to keep, or lent to a reader that only looks at it.
+ * @type {(s: _Context, k: number, lend?: boolean) => string} */
+const frameSlot = (s, k, lend = false) => `_frame.${lend ? 'lend' : 'item'}(${s.tokens.number(`${k}`)})`
 
 /**
  * A bigint through an i64 literal where it fits, or its sign and words.
@@ -368,6 +375,24 @@ const inspectionOperand = (s, v) => v instanceof Array && v[0] === 'ref' && !s.b
     ? plain(binding(s, originalBinding(s, v[1])))
     : expression(s, v, false)
 
+/** An operand that is computed where it stands: what it runs can write a local slot.
+ * @type {(v: unknown) => boolean} */
+const computed = v => v instanceof Array && v[0] !== 'ref'
+
+/** A key is a name, an index, or the conversion of a value, and is computed where that value is.
+ * @type {(k: Key<Value>) => boolean} */
+const computedKey = k => k instanceof Array && computed(k[1])
+
+/** What an operation borrows for an operand it only reads: a call for its callee and each argument, a member
+ * access for its receiver. A slot of the frame or of the arguments is lent: nothing writes one while the
+ * function runs. A local is read in place once it is `settled`, that is, once no later operand of the operation
+ * can write it; before that it is a copy, as is every other value.
+ * @type {(s: _Context, v: Value, settled: boolean) => Result<Printed<string>, readonly unknown[]>} */
+const borrowedOperand = (s, v, settled) => {
+    const lent = v instanceof Array && v[0] === 'ref' ? s.bindings.find(([id]) => id === v[1])?.[2] : undefined
+    return map1(text => `&${text}`)(lent !== undefined ? ok(lent) : settled ? inspectionOperand(s, v) : expression(s, v, false))
+}
+
 /** Source text retained by a callable. @type {(s: _Context, text: string) => Printed<string>} */
 const represented = (s, text) => s.native
     ? cat(['Some(', loadLiteral(s, text), ')'])
@@ -407,16 +432,35 @@ const loadStatic = (s, v) => isDescriptor(v)
     ? cat([vm(v.definition.kind), `::from_static(&${descriptorName(s, v)})`, toAny])
     : primitiveExpr(s, v)
 
-/** The module lends its runtime binding. Reading a closure slot produces an owned value.
+/** The module lends its runtime binding, and a closure the slot of its frame that holds it.
  * @type {(s: _Context, borrow: boolean) => string} */
 const runtimeExpr = (s, borrow) => typeof s.runtime === 'number'
-    ? `${borrow ? '&' : ''}_frame.item(${s.tokens.number(`${s.runtime}`)})`
+    ? `${borrow ? '&' : ''}${frameSlot(s, s.runtime, borrow)}`
     : borrow ? `&${s.runtime}` : `${s.runtime}.clone()`
+
+/** The linked built-in a task reads where it runs: the module's local, or a slot of its function's frame.
+ * @type {(task: _Task) => StaticLink | undefined} */
+const carriedLink = task => {
+    const v = task.kind === 'value' ? task.value : null
+    return v instanceof Array && isStatic(v) ? task.context.links?.find(link => link.id === v[0] && !link.direct) : undefined
+}
+
+/** Every function around a read of a linked built-in passes it down in its frame.
+ * @type {(links: _Names['links'], carriers: readonly number[], link: StaticLink) => _Names['links']} */
+const carrying = (links, carriers, link) => carriers.reduce((result, index) => {
+    const items = mapGet(result, index) ?? []
+    return items.includes(link) ? result : mapSet(result, index, [...items, link])
+}, links)
+
+/** The linked built-ins in a function's frame, after its captures and the runtime: those its body reads and
+ * those the functions it makes carry. Found in the code that is written, as every other name is.
+ * @type {(s: _Context, fn: PreparedFunction) => readonly StaticLink[]} */
+const carried = (s, fn) => (s.names === undefined ? undefined : mapGet(s.names.links, fn.target.index)) ?? []
 
 /** @type {(s: _Context, name: string) => string} */
 const linkValue = (s, name) => {
     const slot = s.linkSlots?.find(([key]) => key === name)
-    return slot === undefined ? `${name}.clone()` : `_frame.item(${s.tokens.number(`${slot[1]}`)})`
+    return slot === undefined ? `${name}.clone()` : frameSlot(s, slot[1])
 }
 
 /** One callable's explicit invocation environment. @type {(s: _Context, fn: PreparedFunction) => _Context} */
@@ -425,10 +469,10 @@ const closureContext = (s, fn) => {
     const slots = frameCaptures(fn)
     const held = s.runtime === null || captures !== undefined ? null : slots.length
     const bindings = [
-        ...fn.parameters.map((id, i) => /** @type {const} */ ([id, argRead(s, i)])),
-        ...slots.map((c, i) => /** @type {const} */ ([c.binding, captures === undefined
-            ? code(`_frame.item(${s.tokens.number(`${i}`)})`)
-            : loadStatic(s, mapGet(captures, c.binding))])),
+        ...fn.parameters.map((id, i) => /** @type {const} */ ([id, argRead(s, i), argRead(s, i, true)])),
+        ...slots.map((c, i) => captures === undefined
+            ? /** @type {const} */ ([c.binding, code(frameSlot(s, i)), code(frameSlot(s, i, true))])
+            : /** @type {const} */ ([c.binding, loadStatic(s, mapGet(captures, c.binding))])),
         ...fn.captures.flatMap(c => {
             const i = peerIndex(fn, c.value)
             if (i < 0) { return [] }
@@ -439,9 +483,9 @@ const closureContext = (s, fn) => {
         }),
         ...(fn.self === null ? [] : [/** @type {const} */ ([fn.self, cat([...(captures === undefined ? ['_self.clone()'] : [vm('Function'), '::from_static(_descriptor)']), toAny])])]),
     ]
-    const linkSlots = s.capturedLinks?.(fn.target.index).map(({ local }, i) =>
+    const linkSlots = carried(s, fn).map(({ local }, i) =>
         /** @type {const} */ ([local, slots.length + (held === null ? 0 : 1) + i]))
-    return { ...s, moduleInit: false, runtime: held, bindings, captures, linkSlots }
+    return { ...s, moduleInit: false, runtime: held, bindings, captures, linkSlots, carriers: [...s.carriers ?? [], fn.target.index] }
 }
 
 /** @type {(s: _Context, v: _StaticValue) => Printed<string>} */
@@ -469,7 +513,7 @@ const functionBody = (s, fn, descriptor) => {
     const self = descriptor === undefined || fn.self === null ? [] : [`${s.tokens.keyword('let')} _descriptor = &${descriptor};`]
     const rest = fn.rest === null ? [] : [`${s.tokens.keyword('let')} ${binding(s, fn.rest)}: Any = Any::rest(_args, ${s.tokens.number(`${fn.parameters.length}`)}).to_any();`]
     const [lines, uses] = completedBlock(s, fn, true, true)
-    const dynamicFrame = staticCaptures(s, fn) === undefined && (frameCaptures(fn).length > 0 || s.runtime !== null || (s.capturedLinks?.(fn.target.index).length ?? 0) > 0)
+    const dynamicFrame = staticCaptures(s, fn) === undefined && (frameCaptures(fn).length > 0 || s.runtime !== null || carried(s, fn).length > 0)
     const frame = dynamicFrame ? [`${s.tokens.keyword('let')} _frame = Function::frame(_self);`] : []
     return [braced([...frame, ...self, ...rest, ...lines]), uses]
 }
@@ -501,7 +545,7 @@ const closure = (s, fn) => {
         return ok(cat(['{ ', functionDeclaration(s, fn, 'VALUE'), ' ', vm('Function'), '::from_static(&VALUE)', toAny, ' }']))
     }
     const captured = fn.captures.map(c => expression(s, c.value, false))
-    const values = [...captured, ...(s.runtime === null ? [] : [plain(runtimeExpr(s, false))]), ...(s.capturedLinks?.(fn.target.index) ?? []).map(link => plain(linkValue(s, link.local)))]
+    const values = [...captured, ...(s.runtime === null ? [] : [plain(runtimeExpr(s, false))]), ...carried(s, fn).map(link => plain(linkValue(s, link.local)))]
     return flat(map2((/** @type {readonly string[]} */ captures, /** @type {string} */ body) => cat([
         staticFunction(s), `(${body}, ${s.tokens.number(`${fn.parameters.length}`)}, `,
         `[${captures.join(', ')}]`,
@@ -614,8 +658,19 @@ const object = (s, entries) => {
         : cat([`[${items.join(', ')}]`, toObject, toAny]))(all(members)))
 }
 
-/** @type {(s: _Context, k: Key<Value>) => Result<Printed<string>, readonly unknown[]>} */
-const key = (s, k) => expression(s, k, false)
+/** A scope can name its string descriptors. A standalone expression still takes an Any key.
+ * @type {(s: _Context, method: string) => string} */
+const propertyMethod = (s, method) => s.literals === undefined ? method : `${method}_index`
+
+/** @type {(s: _Context, name: string) => Printed<string>} */
+const propertyName = (s, name) => s.literals === undefined
+    ? stringAny(s, name)
+    : cat([vm('Index'), `::String(&LITERAL_${literalId(s, name)})`])
+
+/** @type {(s: _Context, name: string) => Printed<string>} */
+const runtimeProperty = (s, name) => cat([
+    `(Any::${propertyMethod(s, 'dot')}(${runtimeExpr(s, true)}, `, propertyName(s, name), ').end())?',
+])
 
 /** Peel value-only regions without consuming the host stack. @type {(v: Value) => Value} */
 const thunkValue = v => {
@@ -624,6 +679,29 @@ const thunkValue = v => {
         current = current[1].exit[1][0]
     }
     return current
+}
+
+const isElement = isUintUpTo(0xffff_ffff)
+
+/** Canonicalize only a precomputed property key. Both numeric zeros name
+ * element zero. Other numbers outside the element range name a static string.
+ * @type {(key: Key<Value>) => Key<Value>} */
+const compiledKey = key => {
+    const n = key instanceof Array ? thunkValue(key[1]) : key
+    if (typeof n !== 'number') { return key }
+    if (n === 0) { return 0 }
+    return isElement(n) ? n : String(n)
+}
+
+/** A computed key runs Number in its own evaluation region, including when
+ * an optional step delays that conversion.
+ * @type {(s: _Context, operand: Key<Value>) => Result<Printed<string>, readonly unknown[]>} */
+const key = (s, operand) => {
+    if (s.literals === undefined) { return expression(s, operand, false) }
+    const k = compiledKey(operand)
+    if (typeof k === 'string') { return ok(propertyName(s, k)) }
+    if (typeof k === 'number') { return ok(cat([vm('Index'), `::Element(${s.tokens.number(`${k}`)})`])) }
+    return flat(map1(v => cat([vm('Index'), `::Number(Any::number_value(${v})?)`]))(expression(s, k[1], false)))
 }
 
 /** A lazy demand reuses its callable; other operands return a Result. @type {(s: _Context, v: Value) => Result<Printed<string>, readonly unknown[]>} */
@@ -737,8 +815,8 @@ const operation = (s, n, result) => {
             if (s.runtime === null) { return error(['structEq requires the common runtime', tag]) }
             // Each helper has its own identity and source text, and captures the shared body.
             return map1(pure(result))(ok(cat([
-                staticFunction(s), '(', nativeCode(s, id, ['Any::call_args(Function::frame(_self).item(0), _args)']),
-                ', ', s.tokens.number('2'), `, [(Any::dot(${runtimeExpr(s, false)}, `, stringAny(s, id), ').end())?]',
+                staticFunction(s), '(', nativeCode(s, id, ['Any::call_args(&Function::frame(_self).lend(0), _args)']),
+                ', ', s.tokens.number('2'), ', [', runtimeProperty(s, id), ']',
                 ', ', represented(s, helperText(_helperText(id)('helper'))), ')', toAny,
             ])))
         }
@@ -753,24 +831,22 @@ const operation = (s, n, result) => {
         case 'array': { return array(s, n[1], result) }
         case 'object': { return map1(pure(result))(object(s, n[1])) }
         case '()': {
+            // A later expression can reassign a local slot. Snapshot the callee and earlier
+            // arguments before evaluating it so each reference observes the original value.
+            const lastExpression = n[2].findLastIndex(computed)
+            const callee = borrowedOperand(s, n[1], lastExpression < 0)
             if (!hasSpread(n[2])) {
-                // A later expression can reassign a slot. Snapshot earlier arguments
-                // before evaluating it so each reference observes the original value.
-                const lastExpression = n[2].findLastIndex(v => v instanceof Array && v[0] !== 'ref')
-                const args = all(n[2].map((v, i) => {
-                    const value = /** @type {Value} */ (v)
-                    return map1(text => `&${text}`)(i < lastExpression ? expression(s, value, false) : inspectionOperand(s, value))
-                }))
-                return map1(fallible(result))(map2((fn, items) => `Any::call_refs(${fn}, &[${items.join(', ')}])`)(expression(s, n[1], false), args))
+                const args = all(n[2].map((v, i) => borrowedOperand(s, /** @type {Value} */ (v), i >= lastExpression)))
+                return map1(fallible(result))(map2((fn, items) => `Any::call_refs(${fn}, &[${items.join(', ')}])`)(callee, args))
             }
-            return map1(fallible(result))(map2((fn, args) => `Any::call(${fn}, ${args})`)(expression(s, n[1], false), array(s, n[2])))
+            return map1(fallible(result))(map2((fn, args) => `Any::call(${fn}, ${args})`)(callee, array(s, n[2])))
         }
         case 'memberPresent': {
             if (isAllowedCall(n[2])) {
                 return map1(fallible(result))(knownReceiver(s, 'known_member_present', n[1], n[2]))
             }
             if (s.runtime === null) { return error(['a member presence query with no runtime in scope; the core may not use what it defines', n]) }
-            return map1(fallible(result))(map2((v, k) => `Any::member_present(${v}, ${k}, ${runtimeExpr(s, true)})`)(expression(s, n[1], false), key(s, n[2])))
+            return map1(fallible(result))(map2((v, k) => `Any::${propertyMethod(s, 'member_present')}(${v}, ${k}, ${runtimeExpr(s, true)})`)(borrowedOperand(s, n[1], !computedKey(n[2])), key(s, n[2])))
         }
         case '.': case '?.': case '?.()': {
             const step = /** @type {Step<Value> | undefined} */ (n[3])
@@ -778,8 +854,11 @@ const operation = (s, n, result) => {
                 const open = knownReceiver(s, tag === '.' ? 'known_dot' : 'option_known_dot', n[1], /** @type {string} */ (n[2]))
                 return map1(fallible(result))(map2((start, rest) => `${start}${rest}`)(open, knownStep(s, step, tag === '.')))
             }
-            const open = tag === '.' ? map2((v, k) => `Any::dot(${v}, ${k})`)(expression(s, n[1], false), key(s, /** @type {Key<Value>} */ (n[2])))
-                : tag === '?.' ? map2((v, k) => `Any::option_dot(${v}, ${k})`)(expression(s, n[1], false), keyThunk(s, /** @type {Key<Value>} */ (n[2])))
+            // The chain holds its receiver until it ends. A local is read in place where nothing the
+            // chain runs can write it: a key that is at hand, and no step after the read.
+            const receiver = borrowedOperand(s, n[1], step === undefined && tag !== '?.()' && !computedKey(n[2]))
+            const open = tag === '.' ? map2((v, k) => `Any::${propertyMethod(s, 'dot')}(${v}, ${k})`)(receiver, key(s, /** @type {Key<Value>} */ (n[2])))
+                : tag === '?.' ? map2((v, k) => `Any::${propertyMethod(s, 'option_dot')}(${v}, ${k})`)(receiver, keyThunk(s, /** @type {Key<Value>} */ (n[2])))
                 : map2((v, args) => `Any::option_call(${v}, ${args})`)(expression(s, n[1], false), argumentThunk(s, /** @type {readonly (Value | readonly ['...', Value])[]} */ (n[2])))
             const args = ownCallArgs(s, n)
             if (args !== undefined) {
@@ -793,22 +872,20 @@ const operation = (s, n, result) => {
             const [, step, complete, source, initial] = n
             return map1(fallible(result))(flat(map1(args => cat([
                 '{ ', s.tokens.keyword('let'), ' (fold_args, fold_body) = (', args,
-                `, (Any::dot(${runtimeExpr(s, false)}, `, stringAny(s, 'tryFold'), ').end())?); ',
-                'Any::call(fold_body, fold_args) }',
+                ', ', runtimeProperty(s, 'tryFold'), '); ',
+                'Any::call(&fold_body, fold_args) }',
             ]))(array(s, [step, complete, source, initial]))))
         }
-        // The runtime's `in` body receives the key and the value.
         case 'in': {
-            if (s.runtime === null) { return error(['an in operator with no runtime in scope; the core may not use what it defines', n]) }
-            return map1(fallible(result))(flat(map1(v => cat([`Any::call((Any::dot(${runtimeExpr(s, false)}, `, stringAny(s, 'in'), ').end())?, [', stringAny(s, n[1]), `, ${v}]`, toArray, toAny, ')']))(expression(s, n[2], false))))
+            return map1(fallible(result))(flat(map1(v => cat([`Any::in_(${v}, &`, stringKey(s, n[1]), ')']))(borrowedOperand(s, n[2], true))))
         }
         // Boolean is the shared `!!value` body. The tuple evaluates its
         // operand before lookup, with both outside the new bindings' scope.
         case 'Boolean': {
             if (s.runtime === null) { return error(['a Boolean operator with no runtime in scope; the core may not use what it defines', n]) }
             return map1(fallible(result))(flat(map1(v => cat(['{ ', s.tokens.keyword('let'), ' (boolean_value, boolean_body) = (', v,
-                `, (Any::dot(${runtimeExpr(s, false)}, `, stringAny(s, 'Boolean'), ').end())?); ',
-                'Any::call(boolean_body, [boolean_value]', toArray, toAny, ') }']))(expression(s, n[1], false))))
+                ', ', runtimeProperty(s, 'Boolean'), '); ',
+                'Any::call(&boolean_body, [boolean_value]', toArray, toAny, ') }']))(expression(s, n[1], false))))
         }
         case ',': {
             const values = n[1]
@@ -869,7 +946,7 @@ const stepsReady = (s, step, property, member) => {
         if (knownCall(step[1], step[2])) {
             return flat(map1(rest => cat(['.known_dot(', descriptor(/** @type {string} */ (step[1])), ')', rest]))(knownStep(s, step[2], false)))
         }
-        return map2((k, rest) => `.dot(${k})${rest}`)(keyThunk(s, step[1]), steps(s, step[2], false, true))
+        return map2((k, rest) => `.${propertyMethod(s, 'dot')}(${k})${rest}`)(keyThunk(s, step[1]), steps(s, step[2], false, true))
     }
     if (member && s.runtime === null) { return error(['a member call with no runtime in scope; the core may not use what it defines', step]) }
     const terminal = step[0] === '|!()' || (step[0] === '|()' && property)
@@ -907,7 +984,7 @@ const statementTasks = (s, statements) => statements.map((statement, i) => {
  * @type {(s: _Context, groupName: string, members: readonly PreparedFunction[]) => Result<Printed<string>, readonly unknown[]>} */
 const groupDeclaration = (s, groupName, members) => {
     const frame = frameCaptures(members[0]).map(c => expression(s, c.value, false))
-    const held = [...frame, ...(s.runtime === null ? [] : [plain(runtimeExpr(s, false))]), ...(s.capturedLinks?.(members[0].target.index) ?? []).map(link => plain(linkValue(s, link.local)))]
+    const held = [...frame, ...(s.runtime === null ? [] : [plain(runtimeExpr(s, false))]), ...carried(s, members[0]).map(link => plain(linkValue(s, link.local)))]
     const entries = members.map(fn => cat([vm('GroupEntry'), ' { code: ', codePointer(s, codeName(fn), functionBody(s, fn)),
         `, length: ${s.tokens.number(`${fn.parameters.length}`)}, text: Some(${s.tokens.string(unwrap(stringLiteral(s.text(fn))))}) }`]))
     return flat(map1((/** @type {readonly string[]} */ slots) => cat([
@@ -1054,6 +1131,15 @@ const blockReady = (s, b, result, functionBody, valueBlock) => {
 /** One value spelling request in a selected invocation context. @type {(context: _Context, value: Value, result?: boolean) => _Task} */
 const valueTask = (context, value, result = false) => ({ kind: 'value', context, value, result })
 
+/** Name collection visits every key. Once a scope has its literal table, only
+ * the operand of a computed key needs a value expression.
+ * @type {(s: _Context, k: Key<Value>) => readonly _Task[]} */
+const keyTasks = (s, operand) => {
+    const k = s.native ? compiledKey(operand) : operand
+    if (s.literals === undefined) { return [valueTask(s, k)] }
+    return k instanceof Array ? [valueTask(s, k[1])] : []
+}
+
 /** One region spelling request, retaining its transfer context. @type {(context: _Context, b: Block, result?: boolean, functionBody?: boolean, valueBlock?: boolean) => _Task} */
 const blockTask = (context, b, result = false, functionBody = false, valueBlock = false) => ({ kind: 'block', context, block: b, result, functionBody, valueBlock })
 
@@ -1084,12 +1170,12 @@ const operationTasks = (context, n, result) => {
         case 'array': { return itemTasks(context, n[1]) }
         case 'object': { return n[1].flatMap(e => e[0] === '...' ? [valueTask(context, e[1])] : [valueTask(context, e[1]), valueTask(context, e[2])]) }
         case '()': { return [valueTask(context, n[1]), ...itemTasks(context, n[2])] }
-        case 'memberPresent': { return [valueTask(context, n[1]), ...(isAllowedCall(n[2]) ? [] : [valueTask(context, n[2])])] }
+        case 'memberPresent': { return [valueTask(context, n[1]), ...(isAllowedCall(n[2]) ? [] : keyTasks(context, n[2]))] }
         case '.': case '?.': {
             const step = /** @type {Step<Value> | undefined} */ (n[3])
             if (step !== undefined && knownCall(n[2], step)) { return [valueTask(context, n[1]), ...knownTasks(context, step, n[0] === '.')] }
             const args = ownCallArgs(context, n)
-            return [valueTask(context, n[1]), valueTask(context, n[2]), ...(args === undefined
+            return [valueTask(context, n[1]), ...keyTasks(context, n[2]), ...(args === undefined
                 ? [stepTask(context, /** @type {Step<Value> | undefined} */ (n[3]), n[0] === '.', true)] : itemTasks(context, args))]
         }
         case '?.()': { return [valueTask(context, n[1]), ...itemTasks(context, n[2]), stepTask(context, /** @type {Step<Value> | undefined} */ (n[3]), false, false)] }
@@ -1194,7 +1280,7 @@ const children = task => {
             const step = task.step
             if (step === undefined) { return [] }
             if (step[0] === '|.') {
-                return step[2] !== undefined && knownCall(step[1], step[2]) ? knownTasks(s, step[2], false) : [valueTask(s, step[1]), stepTask(s, step[2], false, true)]
+                return step[2] !== undefined && knownCall(step[1], step[2]) ? knownTasks(s, step[2], false) : [...keyTasks(s, step[1]), stepTask(s, step[2], false, true)]
             }
             if (task.member && s.runtime === null) { return [] }
             const terminal = step[0] === '|!()' || (step[0] === '|()' && task.property)
@@ -1314,23 +1400,25 @@ const instructionLiterals = task => {
         return tag === 'structEq' ? [tag, ...represented] : represented
     }
     if (tag === 'Boolean' || tag === 'tryFold') { return [tag] }
-    return tag === 'in' ? [tag, v[1]] : []
+    return tag === 'in' ? [v[1]] : []
 }
 
-/** A nested function may need its enclosing function to pass the runtime on to it.
+/** A function reads the runtime or a linked built-in from its frame, and a nested function may need its
+ * enclosing function to pass either on to it.
  * @type {(s: _Context, fn: PreparedFunction) => boolean} */
 const bodyNeedsRuntime = (s, fn) => {
-    if ((s.capturedLinks?.(fn.target.index).length ?? 0) > 0) { return true }
-    if (s.runtime === null) { return false }
     /** @type {Stack<_Task>} */
     let pending = { top: blockTask(s, fn.body), rest: null }
     while (pending !== null) {
         /** @type {NonNullable<Stack<_Task>>} */
         const { top, rest } = pending
-        if (top.kind === 'steps' && top.member && top.step !== undefined && top.step[0] !== '|.') { return true }
-        if (top.kind === 'value' && top.value instanceof Array) {
-            const v = top.value
-            if ((s.links === undefined && isStatic(v)) || v[0] === 'structEq' || v[0] === 'in' || v[0] === 'Boolean' || v[0] === 'memberPresent' && !isAllowedCall(v[2]) || v[0] === 'tryFold') { return true }
+        if (carriedLink(top) !== undefined) { return true }
+        if (s.runtime !== null) {
+            if (top.kind === 'steps' && top.member && top.step !== undefined && top.step[0] !== '|.') { return true }
+            if (top.kind === 'value' && top.value instanceof Array) {
+                const v = top.value
+                if ((s.links === undefined && isStatic(v)) || v[0] === 'structEq' || v[0] === 'Boolean' || v[0] === 'memberPresent' && !isAllowedCall(v[2]) || v[0] === 'tryFold') { return true }
+            }
         }
         pending = pushAll(children(top), rest)
     }
@@ -1363,6 +1451,8 @@ const namesOf = root => {
     let staticBindings = empty
     /** @type {_Names['containers']} */
     let containers = empty
+    /** @type {_Names['links']} */
+    let links = empty
     while (pending !== null) {
         /** @type {NonNullable<Stack<_Task | _ContainerVisit>>} */
         const { top, rest } = pending
@@ -1417,12 +1507,14 @@ const namesOf = root => {
         for (const value of instructionLiterals(top)) {
             if (!mapHas(literals, value)) { literals = mapSet(literals, value, size(literals)) }
         }
+        const link = carriedLink(top)
+        if (link !== undefined) { links = carrying(links, top.context.carriers ?? [], link) }
         bindings = { first: instructionBindings(top), tail: bindings }
         loops = { first: instructionLoops(top), tail: loops }
         pending = pushAll(children(top), tail)
     }
     return {
-        literals, staticFunctions, staticBindings, containers,
+        literals, staticFunctions, staticBindings, containers, links,
         bindings: identityNames(setValues(fromValues(listToArray(bindings).toReversed().flat())), '_b', bindingIndex),
         loops: identityNames(setValues(fromValues(listToArray(loops).toReversed().flat())), '_loop', targetIndex),
     }
