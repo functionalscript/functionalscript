@@ -68,14 +68,23 @@ export const proof = {
         const gate = "steps.init.outputs.hit-self-compile != 'true'"
         assert(steps.slice(at - 1, at + 4).every(step => step.if === gate))
         // nothing of the job runs for another check, a platform's Rust pin included
-        assert(steps.every(step => step.if === undefined || step.if === gate || step.if.startsWith('always() ')))
+        assert(steps.slice(0, -2).every(step => step.if === undefined || step.if === gate))
         assertEq(self['timeout-minutes'], selfCompileTimeout)
         assertEq(self['runs-on'], generated.jobs.node?.['runs-on'])
         const node = assertNotNullish(generated.jobs.node)
         assert(!node.steps.some(step => step.run?.includes('first.f.js') === true || step.run?.includes('self-compile') === true))
         assertEq(node['timeout-minutes'], jobTimeout)
-        assertStructurallySame(generated.jobs.package?.needs, ['node'])
-        assertEq(Object.keys(generated.jobs).length, 13)
+        assertEq(Object.keys(generated.jobs).length, 14)
+        const ids = Object.keys(generated.jobs).filter(id => id !== 'lookup')
+        assertStructurallySame(Object.keys(generated.jobs.lookup?.outputs ?? {}), ids.map(id => `hit-${id}`))
+        for (const id of ids) {
+            const job = assertNotNullish(entry(generated.jobs, id))
+            assertStructurallySame(job.needs, id === 'package' ? ['node', 'lookup'] : ['lookup'])
+            assert(job.if?.includes(`needs.lookup.outputs.hit-${id} != 'true'`) === true)
+            const cli = id === 'package' ? 'npm start ci' : 'mise exec -- npm start ci'
+            assertEq(job.steps.at(-2)?.run, `${cli} report job`)
+            assertEq(job.steps.at(-1)?.run, `${cli} publish`)
+        }
         assertStructurallySame(generated.on, { pull_request: {}, merge_group: {} })
         const [state] = virtualAt({})(main())
         const github = state.root['.github']

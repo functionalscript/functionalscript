@@ -9,14 +9,7 @@
  */
 
 import { assert, assertEq } from '../asserts/module.f.js'
-import { compileSource, fjsRoundTrip, fjsSettles, graphSource } from './proof.f.js'
-
-/** What the command writes for a module, once compiling that gives it again. @type {(source: string) => string} */
-const compiled = source => {
-    const output = compileSource(source)('output.f.js')
-    assertEq(compileSource(output)('output.f.js'), output)
-    return output
-}
+import { compileSource, fjsCompiled, fjsRoundTrip, fjsSettles, graphSource } from './proof.f.js'
 
 export const proof = /** @type {const} */ ({
     // Each loop by both routes: the state at entry, hoisted or not, goes
@@ -43,9 +36,9 @@ export const proof = /** @type {const} */ ({
                 'export default ($0)=>{let $1=0;for(const $2 of $0){if($2.length===0){continue;}for(const $3 of $2){if($3<0){continue;}$1=$1+$3;continue;}continue;}return $1;};'],
         ])) {
             assertEq(fjsRoundTrip(source), expected)
-            assertEq(compiled(source), expected)
+            assertEq(fjsCompiled(source), expected)
         }
-        assertEq(compiled('export const sum = xs => { let total = 0; for (const x of xs) { total = total + x } return total }'),
+        assertEq(fjsCompiled('export const sum = xs => { let total = 0; for (const x of xs) { total = total + x } return total }'),
             'export const sum=($0)=>{let $1=0;for(const $2 of $0){$1=$1+$2;}return $1;};')
     },
     // A value at entry that is no primitive stays in the hoisted array,
@@ -53,7 +46,7 @@ export const proof = /** @type {const} */ ({
     heldState: () => {
         const source = 'export default xs => { let fs = []; for (const x of xs) { fs = [...fs, () => x] } return fs }'
         assertEq(fjsRoundTrip(source), 'export default ($0)=>{let $1=[];for(const $2 of $0){$1=[...$1,()=>$2];}return $1;};')
-        assertEq(compiled(source), 'const $0=[[]];export default ($1)=>{let $2=$0[0];for(const $3 of $1){$2=[...$2,()=>$3];}return $2;};')
+        assertEq(fjsCompiled(source), 'const $0=[[]];export default ($1)=>{let $2=$0[0];for(const $3 of $1){$2=[...$2,()=>$3];}return $2;};')
     },
     // What the written module computes is what its source computes.
     results: () => {
@@ -71,13 +64,13 @@ export const proof = /** @type {const} */ ({
     // A loop under a `while` is written inside the `while`'s helper.
     underWhile: () => {
         const source = 'export default (xs, n) => { let t = 0; let i = 0; while (i < n) { for (const x of xs) { t = t + x } i = i + 1 } return t }'
-        for (const output of [fjsSettles(source), compiled(source)]) { assert(output.includes('for(const ') && output.includes('while('), output) }
+        for (const output of [fjsSettles(source), fjsCompiled(source)]) { assert(output.includes('for(const ') && output.includes('while('), output) }
     },
     // A precomputed source and the two early exits still iterate natively.
     constantsAndExits: () => {
         const constant = 'export default k => { let t = 0; for (const x of [1, 2, 3]) { t = t + x * k } return t }'
         assertEq(fjsRoundTrip(constant), 'export default ($0)=>{const $1=[1,2,3];let $2=0;for(const $3 of $1){$2=$2+$3*$0;}return $2;};')
-        const folded = compiled(constant)
+        const folded = fjsCompiled(constant)
         assert(folded.includes('for(const ') && folded.includes('[1,2,3]'), folded)
         for (const exit of ['break', 'return 7']) {
             const source = `export default xs => { let t = 0; for (const x of xs) { if (x < 0) { ${exit} } t = t + x } return t }`
@@ -85,7 +78,7 @@ export const proof = /** @type {const} */ ({
             const value = compileSource(source)('output.f.js')
             assert(graph.includes('for(const '), graph)
             assert(value.includes('for(const '), value)
-            assert(compiled(value).includes('for(const '))
+            assert(fjsCompiled(value).includes('for(const '))
         }
     },
 })

@@ -122,6 +122,8 @@ export const proof = {
             'fjs:l1-native': nativeHost(h.read, h.made ?? h.own, h.fail),
         })
         assert(irHeap.bind(exports, k => `heap.${k}`))
+        // a throw of the program waits in its Heap, which the host reads through its exports (no-Rust 7b3)
+        assert(h.bind?.(exports) === true)
         const init = /** @type {() => void} */ (exports.init)
         init()
         h.keep()
@@ -129,7 +131,7 @@ export const proof = {
         const run = (name, ...args) => {
             const f = /** @type {(...xs: readonly bigint[]) => bigint} */ (exports[name])
             const owned = admitHostObjects(exports, h.own, args)
-            const r = f(...owned)
+            const r = f(...owned.map(a => a.box))
             owned.forEach(b => dropAdmitted(exports, h.imports.drop, b))
             const got = h.read(r)
             h.imports.drop(r)

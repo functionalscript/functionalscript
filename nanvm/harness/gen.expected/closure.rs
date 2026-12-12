@@ -59,17 +59,17 @@ pub fn module() -> Result<Any, Any> {
         } fjs_46 }, length: 0, text: Some(&LITERAL_6) };
         let _b46: Any = Function::from_static(&FUNCTION_46).to_any();
         [(String::from_static(&LITERAL_8), [{
-            let _b8: Any = (Any::call_refs(_b7.clone(), &[&f64_any(0x3ff0000000000000)]))?;
-            (Any::call_refs(_b8.clone(), &[&f64_any(0x4000000000000000)]))?
-        }, (Any::call_refs(_b16.clone(), &[&f64_any(0x4014000000000000)]))?, {
+            let _b8: Any = (Any::call_refs(&_b7, &[&f64_any(0x3ff0000000000000)]))?;
+            (Any::call_refs(&_b8, &[&f64_any(0x4000000000000000)]))?
+        }, (Any::call_refs(&_b16, &[&f64_any(0x4014000000000000)]))?, {
             let _b33: Any = {
-                let _b32: Any = (Any::call_refs(_b31.clone(), &[&f64_any(0x3ff0000000000000)]))?;
-                (Any::call_refs(_b32.clone(), &[&f64_any(0x4000000000000000)]))?
+                let _b32: Any = (Any::call_refs(&_b31, &[&f64_any(0x3ff0000000000000)]))?;
+                (Any::call_refs(&_b32, &[&f64_any(0x4000000000000000)]))?
             };
-            (Any::call_refs(_b33.clone(), &[&f64_any(0x4008000000000000)]))?
+            (Any::call_refs(&_b33, &[&f64_any(0x4008000000000000)]))?
         }, {
-            let _b47: Any = (Any::call_refs(_b46.clone(), &[&f64_any(0x4034000000000000)]))?;
-            (Any::call_refs(_b47.clone(), &[&f64_any(0x4028000000000000)]))?
+            let _b47: Any = (Any::call_refs(&_b46, &[&f64_any(0x4034000000000000)]))?;
+            (Any::call_refs(&_b47, &[&f64_any(0x4028000000000000)]))?
         }].to_array().to_any())].to_object().to_any()
     }), (String::from_static(&LITERAL_9), { static VALUE: StaticArray = { static ITEM_0: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x3ff0000000000000)), StaticAny::Number(f64::from_bits(0x4000000000000000)), StaticAny::Number(f64::from_bits(0x4008000000000000)), StaticAny::Number(f64::from_bits(0x3ff0000000000000))]); StaticArray(&[StaticAny::Number(f64::from_bits(0x4008000000000000)), StaticAny::Number(f64::from_bits(0x402e000000000000)), StaticAny::Array(&ITEM_0), StaticAny::Number(f64::from_bits(0x4045000000000000))]) }; Array::from_static(&VALUE).to_any() })].to_object().to_any())
 }

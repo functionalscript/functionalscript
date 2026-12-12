@@ -21,5 +21,5 @@ pub fn module() -> Result<Any, Any> {
         } fjs_4 }, 0, [_b2.clone()], Some(String::from_static(&LITERAL_2))).to_any())
     } fjs_5 }, length: 0, text: Some(&LITERAL_0) };
     let _b5: Any = Function::from_static(&FUNCTION_5).to_any();
-    Ok([(String::from_static(&LITERAL_3), (Any::call_refs(_b5.clone(), &[&Nullish::Undefined.to_any()]))?)].to_object().to_any())
+    Ok([(String::from_static(&LITERAL_3), (Any::call_refs(&_b5, &[&Nullish::Undefined.to_any()]))?)].to_object().to_any())
 }

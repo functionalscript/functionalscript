@@ -434,6 +434,55 @@ test('IR short bigint still crosses into a host function argument', () => {
     h.recover()
 })
 
+test('a function that the program throws stays callable after the host catches it', () => {
+    // a throw of the program waits in its Heap (no-Rust 7b3); the NaNVM host moves it into NaNVM's thrown
+    // slot before reading it, so `recover` keeps the handles that reading it makes (the closure's own)
+    const here = (/** @type {string} */ p) => new URL(p, import.meta.url)
+    const errors = assertOk(errorTable(assertOk(sourceOf(readFileSync(here('../../../../wasm/runtime/l1/error/module.f.js'), 'utf8'))).fast))
+    const l1Source = assertOk(sourceOf(readFileSync(here('../../../../wasm/runtime/l1/module.f.js'), 'utf8')))
+    const l1 = assertOk(lower(l1Whole, l1Runtime(errors))(l1Source.fast, l1Source.imports))
+    const text = [
+        '/** @type {(f: any, a: any) => any} */',
+        'export const callThrow = (f, a) => f(() => {',
+        '    throw (/** @type {any} */ y) => y + a',
+        '})',
+    ].join('\n')
+    const { fast, imports } = assertOk(sourceOf(text))
+    const program = assertOk(lower({}, { ...l1Runtime(errors), l1, debug: true })(fast, imports))
+    const compiled = new WebAssembly.Module(new Uint8Array(write(emit(assertOk(check(assertOk(lifetimePass(program))))))))
+    const { data, scratch, entries } = layoutOf(compiled)
+    const irHeap = irHeapSlot()
+    const h = withIrHeap(host([], data, entries, undefined, null, scratch), irHeap.bracket)
+    const { exports } = new WebAssembly.Instance(compiled, {
+        'fjs:l0': h.imports,
+        'fjs:l1-native': /** @type {WebAssembly.ModuleImports} */ (/** @type {unknown} */ (h.native)),
+    })
+    assert(irHeap.bind(exports, k => `heap.${k}`))
+    assert(h.bind?.(exports) === true)
+    const init = /** @type {() => void} */ (exports.init)
+    init()
+    h.keep()
+    const callThrow = /** @type {(f: bigint, a: bigint) => bigint} */ (exports.callThrow)
+    /** @type {unknown} */
+    let kept = null
+    const f = h.own((/** @type {() => unknown} */ g) => {
+        try { g() } catch (e) {
+            kept = e
+            return /** @type {(y: unknown) => unknown} */ (e)('ijklmnop')
+        }
+        return 'no throw'
+    })
+    const a = h.own('abcdefgh')
+    const r = callThrow(f, a)
+    h.imports.drop(f)
+    h.imports.drop(a)
+    assertEq(h.read(r), 'ijklmnopabcdefgh')
+    h.imports.drop(r)
+    // and it is still callable after the call that threw it returned
+    assertEq(/** @type {(y: unknown) => unknown} */ (kept)('x'), 'xabcdefgh')
+    h.recover()
+})
+
 test('host bigints admit into the IR on NaNVM', () => {
     hostAdmitOn(host)
 })

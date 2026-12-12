@@ -5,7 +5,7 @@ use std::cell::Cell;
 
 use crate::{
     l0,
-    vm::{Any, BigInt, Constructor, Function, Nullish, ToAny, ToArray, ToObject},
+    vm::{Any, BigInt, Constructor, Function, Nullish, ToAny, ToArray, ToObject, Values},
 };
 
 thread_local! {
@@ -162,6 +162,43 @@ fn inspect_debug() {
     assert!(nested.to_boolean());
     let obj = [(String::from_utf8("key"), n(7.0))].to_object().to_any();
     assert_eq!(borrowed(|| format!("{obj:?}")), "{(\"key\", 7.0)}");
+}
+
+/// A call leaves its callee with the caller, and the function it runs looks
+/// at a slot of its frame and at its arguments where they are.
+#[test]
+fn a_call_borrows_its_callee_and_lends_its_slots() {
+    let passed: Any = String::from_utf8("passed").into();
+    let f = Function::static_function(
+        |this, args| {
+            let seen = this.frame().lend(0).is_str("captured")
+                && Any::lend_argument(args, 0).is_str("passed")
+                && Any::lend_argument(args, 1).is_nullish();
+            Ok(seen.to_any())
+        },
+        1,
+        [String::from_utf8("captured").into()],
+        None,
+    )
+    .to_any();
+    let receiver = n(0.0);
+    let array = [passed.clone()].to_array().to_any();
+    for _ in 0..2 {
+        assert_eq!(borrowed(|| f.call_refs(&[&passed])), Ok(true.to_any()));
+        assert_eq!(
+            borrowed(|| f.call_slice(core::slice::from_ref(&passed))),
+            Ok(true.to_any())
+        );
+        assert_eq!(
+            borrowed(|| f.call_args(Values::Receiver(&receiver, &[]))),
+            Ok(false.to_any())
+        );
+    }
+    assert_eq!(borrowed(|| f.call(array)), Ok(true.to_any()));
+    assert_eq!(
+        borrowed(|| passed.call_refs(&[])),
+        Err(crate::vm::error::unexpected_type())
+    );
 }
 
 #[test]

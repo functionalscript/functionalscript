@@ -9,7 +9,7 @@
  * @import { Exp, ExpOp, Group, GroupMember } from '../types.ts'
  * @import { BindingId, Block, Definition, Exit, Function as FastFunction, Loop, Operator, Statement, Step, Value } from '../../js/ast/types.ts'
  * @import { Environment, Lowered, Transfer } from './types.ts'
- * @import { Binding, Context, ExitOwner, Link, Node, Ordered, OrderScope, Scope, Summaries, Summary, Visit, _BlockTask, _Control, _ControlTask, _ValueTask } from './private.ts'
+ * @import { Binding, Context, ExitOwner, Link, Node, Ordered, OrderScope, Scope, Summaries, Summary, Visit, _BlockTask, _Control, _ControlTask, _Owning, _ValueTask } from './private.ts'
  * @import { Task } from '../../js/ast/task/types.ts'
  * @import { List } from '../../types/list/types.ts'
  * @import { Monoid } from '../../common/monoid/types.ts'
@@ -25,7 +25,7 @@ import { isSpread, mapOperator, operatorOperands } from '../../js/ast/module.f.j
 import { scalarLoopOf } from '../../js/ast/loop/module.f.js'
 import { invariantState } from '../../js/ast/loop/invariant/module.f.js'
 import { exitValues, freeLoopBindings } from '../../js/ast/control/module.f.js'
-import { aggregateHelper, aggregateWidth, argumentHelper, foldStep, rootLoopOf, scalarHelper } from './loop/module.f.js'
+import { aggregateHelper, aggregateWidth, argumentHelper, exitLoops, foldStep, rootLoopOf, scalarHelper } from './loop/module.f.js'
 import { _directOwningInvocationRoot, directInvocationRoot, invocationRootOf } from './loop/root/module.f.js'
 import { _owningTailCallsTask } from './loop/owning/module.f.js'
 import { completeBlockTransfersTask, completeTransfersTask } from './loop/completions/module.f.js'
@@ -458,6 +458,21 @@ const scalarRoot = (blockTask, valueTask, fn, loop, context, self) => call(() =>
 })
 
 /**
+ * {@link exitLoops}, unless a self tail call would then cross a loop. A self
+ * tail call that follows a loop is the function's own, and the shared
+ * tail-loop recovery makes a `while` of it; moved into the loop's break it
+ * would be the helper's, relayed to the invocation as a packet. Such a
+ * function keeps its loops as statements, and so does one that is its
+ * invocation loop already.
+ * @type {(owning: _Owning) => Task<_Owning>}
+ */
+const exitedTask = owning => {
+    if (owning.root !== null) { return done(owning) }
+    const exited = exitLoops(owning.fn)
+    return exited === owning.fn ? done(owning) : bind(_owningTailCallsTask(exited), moved => done(moved.root === null ? moved : owning))
+}
+
+/**
  * A function as graph construction reads it. Each pass it goes through
  * numbers the bindings it makes from the supply of the one run, so no two
  * of them, in this function or another, have one number. Exported, as its
@@ -468,7 +483,7 @@ export const _prepareFunction = source => call(() => {
     if (source.parameters.length > maxLength) { throw 'a function exceeds the fixed-parameter limit' }
     return bind(liftReturnsTask(source.body, source.target), raw =>
         bind(normalizeMemoTask(_forwardReturns(raw, source.target), [], source.target, source.self), memoized =>
-            bind(_owningTailCallsTask(memoized === source.body ? source : { ...source, body: memoized }), owning => {
+            bind(_owningTailCallsTask(memoized === source.body ? source : { ...source, body: memoized }), unmoved => bind(exitedTask(unmoved), owning => {
                 const prepared = owning.fn
                 const originalScalar = rootLoopOf(prepared)
                 const originalRoot = owning.root ?? (originalScalar !== null && scalarLoopOf(originalScalar) !== null ? originalScalar : invocationRootOf(prepared))
@@ -480,7 +495,7 @@ export const _prepareFunction = source => call(() => {
                     return bind(fresh(), self => done(owning.root !== null ? _directOwningInvocationRoot(normalized, owning.root.target, self)
                         : directInvocationRoot(normalized, assertNotNullish(matched), self)))
                 })
-            })))
+            }))))
 })
 
 /** {@link _prepareFunction} of each function in order. @type {(sources: readonly FastFunction[]) => Task<readonly FastFunction[]>} */

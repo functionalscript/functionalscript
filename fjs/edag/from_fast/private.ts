@@ -1,6 +1,6 @@
 /** Implementation details of normalized FAST graph construction. @module */
 
-import type { BindingId, Block, FunctionTarget, Value } from '../../js/ast/types.ts'
+import type { BindingId, Block, Function as FastFunction, FunctionTarget, Loop, Value } from '../../js/ast/types.ts'
 import type { Stack } from '../../common/monoid/types.ts'
 import type { PersistentMap } from '../../types/map/types.ts'
 import type { List } from '../../types/list/types.ts'
@@ -66,6 +66,9 @@ export type Context = {
     /** External graph substitutions need not already have been evaluated. */
     readonly external: readonly BindingId[]
 }
+
+/** A function with the invocation loop its self tail calls made of it, if any. */
+export type _Owning = { readonly fn: FastFunction; readonly root: Loop | null }
 
 export type _ValueTask = (value: Value, context: Context) => Task<Lowered>
 export type _BlockTask = (block: Block, context: Context) => Task<Lowered>

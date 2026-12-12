@@ -60,8 +60,8 @@ export const proof = {
             }
         }
         // `alloc` answers a new owner's token, which only a seal takes, and nothing else counts on bits
-        assertEq(countsOf(iface), 'alloc: new, dup: -, drop: -, free: -, check: -, root: -, park: -, unroot: -, parked: -, enter: -, leave: -, note_throw: -, recover: -')
-        assertEq(countsOf(debugIface), 'alloc: new, dup: -, drop: -, free: -, check: -, root: -, park: -, unroot: -, parked: -, enter: -, leave: -, note_throw: -, recover: -, live: -, type_of: -')
+        assertEq(countsOf(iface), 'alloc: new, dup: -, drop: -, free: -, check: -, root: -, park: -, unroot: -, parked: -, enter: -, leave: -, note_throw: -, recover: -, throw_value: -, has_thrown: -, take_thrown: -')
+        assertEq(countsOf(debugIface), 'alloc: new, dup: -, drop: -, free: -, check: -, root: -, park: -, unroot: -, parked: -, enter: -, leave: -, note_throw: -, recover: -, throw_value: -, has_thrown: -, take_thrown: -, live: -, type_of: -')
         const [, live] = assertNotNullish(debugIface.functions.find(([k]) => k === 'live'))
         assertEq(live.params.length === 0 && equal(live.result, u(32)), true)
         const [, typeOf] = assertNotNullish(debugIface.functions.find(([k]) => k === 'type_of'))
@@ -71,11 +71,11 @@ export const proof = {
     effect: () => {
         /** @type {(m: Module) => string} */
         const fails = m => assertOk(check(m)).functions.map(([k, { fails }]) => `${k}: ${fails}`).join(', ')
-        assertEq(fails(module), 'place: false, alloc: false, grown: false, taken: false, dup: false, drop: false, free: false, check: false, root: false, park: false, unroot: false, parked: false, enter: false, leave: false, note_throw: false, recover: false')
-        assertEq(fails(paged), 'place: false, alloc: false, class_of: false, class_size: false, small: false, fresh: false, take: false, large: false, pages: false, grown: false, region: false, insert_run: false, linked_run: false, take_run: false, dup: false, drop: false, check: false, free: false, free_small: false, free_run: false, recount: false, mark_items: false, release_block: false, release_copy: false, walk: false, walk_pages: false, walk_slots: false, visit: false, mark_roots: false, mark: false, root: false, park: false, unroot: false, parked: false, enter: false, leave: false, note_throw: false, recover: false')
+        assertEq(fails(module), 'place: false, alloc: false, grown: false, taken: false, dup: false, drop: false, free: false, check: false, root: false, park: false, unroot: false, parked: false, enter: false, leave: false, note_throw: false, recover: false, throw_value: false, has_thrown: false, take_thrown: false')
+        assertEq(fails(paged), 'place: false, alloc: false, class_of: false, class_size: false, small: false, fresh: false, take: false, large: false, pages: false, grown: false, region: false, insert_run: false, linked_run: false, take_run: false, dup: false, drop: false, check: false, free: false, free_small: false, free_run: false, recount: false, mark_items: false, release_block: false, release_copy: false, walk: false, walk_pages: false, walk_slots: false, visit: false, mark_roots: false, mark: false, root: false, park: false, unroot: false, parked: false, enter: false, leave: false, note_throw: false, recover: false, throw_value: false, has_thrown: false, take_thrown: false')
         assertEq(fails(checkedPaged).includes('true'), false)
         assertEq(checkedPaged.exports.join(), counted.exports.join())
-        assertEq(fails(counted), 'place: false, alloc: false, grown: false, taken: false, paged: false, dup: false, drop: false, check: false, free: false, root: false, park: false, unroot: false, parked: false, enter: false, leave: false, note_throw: false, recover: false, live: false, type_of: false')
+        assertEq(fails(counted), 'place: false, alloc: false, grown: false, taken: false, paged: false, dup: false, drop: false, check: false, free: false, root: false, park: false, unroot: false, parked: false, enter: false, leave: false, note_throw: false, recover: false, throw_value: false, has_thrown: false, take_thrown: false, live: false, type_of: false')
     },
     // The release fast path lives in `place`: it loads the pointer, moves it past the rounded size where the region
     // holds it, and answers where it was. `alloc` is a thin wrapper that calls `place`.

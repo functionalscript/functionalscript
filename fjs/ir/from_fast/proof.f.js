@@ -489,10 +489,8 @@ export const proof = {
         ].join('\n'))
         assertEq(ir(fa, fast('export const f = a => {\n    let r = { i: 0, s: 0 }\n    while (r.i < a) { r = { i: r.i + 1, s: r.s + r.i } }\n    return r.s\n}')), [
             'fn f(a: f64) -> f64 =',
-            '    (',
-            '        loop L0 (#0: { i: f64, s: f64 } = { i: 0.0, s: 0.0 })',
-            '            if lt(#0.i, a) then br L0 { #0: { i: add(#0.i, 1.0), s: add(#0.s, #0.i) } } else #0',
-            '    ).s',
+            '    loop L0 (#0: { i: f64, s: f64 } = { i: 0.0, s: 0.0 })',
+            '        if lt(#0.i, a) then br L0 { #0: { i: add(#0.i, 1.0), s: add(#0.s, #0.i) } } else #0.s',
             '',
             'export f',
             '',
@@ -788,13 +786,36 @@ export const proof = {
             'export f',
             '',
         ].join('\n'))
-        // Normalized FAST keeps the variables of a loop of more than one in an array, which Containers builds.
-        assertEq(why(fa, fast([
+        // The variables of a loop of more than one are its parameters, and what follows the
+        // loop is where it ends.
+        assertEq(ir(fa, fast([
             'export const f = a => {',
             '    let i = 0',
             '    let s = 0',
             '    while (i < a) { s = s + i; i = i + 1 }',
             '    return s',
+            '}',
+        ].join('\n'))), [
+            'fn f(a: f64) -> f64 =',
+            '    loop L0 (#0: f64 = 0.0, #1: f64 = 0.0)',
+            '        if lt(#0, a)',
+            '        then',
+            '            let #2 = add(#1, #0)',
+            '            br L0 { #0: add(#0, 1.0), #1: #2 }',
+            '        else',
+            '            #1',
+            '',
+            'export f',
+            '',
+        ].join('\n'))
+        // A loop of two breaks answers what follows it, and normalized FAST keeps its variables
+        // in an array for that, which Containers builds.
+        assertEq(why(fa, fast([
+            'export const f = a => {',
+            '    let i = 0',
+            '    let s = 0',
+            '    while (i < a) { if (s > 9) { break } s = s + i; i = i + 1 }',
+            '    return s + i',
             '}',
         ].join('\n'))), `f: ${noArray}`)
         // No bound holds what a later round gives an integer.

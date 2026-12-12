@@ -25,7 +25,7 @@ pub fn module() -> Result<Any, Any> {
                 _b1104 = _b1106.clone();
                 continue '_loop19;
             } else { if Any::to_boolean(&(strict_eq(_b1008.clone(), f64_any(0x3ff0000000000000)))?) {
-                let _b10: Any = (Any::call_refs(Function::from_static(_descriptor).to_any(), &[&f64_any(0x0)]))?;
+                let _b10: Any = (Any::call_refs(&Function::from_static(_descriptor).to_any(), &[&f64_any(0x0)]))?;
                 let _b1107: Any = [_b10.clone(), _b10.clone()].to_array().to_any();
                 _b1105 = _b1107.clone();
                 break '_loop19;

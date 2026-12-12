@@ -46,8 +46,8 @@
 
 import { array, builder, func } from '../../l0/module.f.js'
 import {
-    add, and, call, call_ref, cast, code, code_at, code_bits, eq, fn, if_, le, let_, loop, lt, make, misuse, n, next, only, or, own, seal, shl, shr, slot, sub, true_,
-    u, unseal,
+    add, and, call, call_ref, cast, code, code_at, code_bits, eq, fn, if_, le, let_, loop, lt, make, misuse, n, next, only, or, own, seal, shl, shr, slot, sub, trap, true_,
+    never, u, unseal,
 } from '../../module.f.js'
 import { any, heapModules } from '../any/module.f.js'
 import { blockTerm, KIND } from '../box/module.f.js'
@@ -164,6 +164,10 @@ const functionsOf = block => [
     ['function_length', fn([['f', func]], index, f => if_(isIrFunctionTerm(unseal(f)),
         let_('p', call('Heap', 'check', [block(unseal(f))]), p => codeWord(p, w => and(shr(w, n(32n)), n(mostLength)))),
         call('Functions', 'length', [f])))],
+    // Functions' `throw` of `v`: the Heap keeps its owner as the pending throw until the host takes it with
+    // `heap.take_thrown`, and the code traps (no-Rust 7b3, host-boundary-inventory.md D6).
+    ['throw', slot('store', fn([own('v', any)], never, v =>
+        let_('thrown', call('Heap', 'throw_value', [['op', 'release', [v]]]), () => trap('thrown'))))],
     // A call of `f` on `args`: its code's for a function of the IR heap, and the host's `call` for one of the host's,
     // which borrows `args` of either heap and reads an IR array through `any.length` and `any.host_item` (no-Rust 7b1,
     // host-boundary-inventory.md D1 B, D2): no NaNVM copy of the arguments.
@@ -183,7 +187,7 @@ const holds = holdsOf(isHolder, {
     // Functions is already imported for bigint's zero-divisor throw; do not add it twice.
     imports: [],
     functions: functionsOf,
-    exports: ['make_crossable', 'make_function', 'nanvm_function', 'frame', 'text', 'function_length', 'call'],
+    exports: ['make_crossable', 'make_function', 'nanvm_function', 'frame', 'text', 'function_length', 'call', 'throw'],
 }, b => call('self', 'nanvm_function', [b]))
 
 /** Any's modules where the IR heap holds function values: release and debug. */

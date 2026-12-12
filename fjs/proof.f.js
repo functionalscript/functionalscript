@@ -41,6 +41,9 @@ export const proof = {
         assertEq(exitCode(code), 0)
     },
     ciCacheArguments: () => {
+        const [lookupState, lookupCode] = run({})(['ci', 'lookup', 'extra'])
+        assertEq(exitCode(lookupCode), 1)
+        assert(lookupState.stderr.includes("'ci lookup' expects no parameters"), lookupState.stderr)
         const [initState, initCode] = run({})(['ci', 'init', 'extra'])
         assertEq(exitCode(initCode), 1)
         assert(initState.stderr.includes("'ci init' expects no parameters"), initState.stderr)

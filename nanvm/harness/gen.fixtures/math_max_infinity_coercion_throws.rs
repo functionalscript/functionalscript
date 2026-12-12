@@ -20,5 +20,5 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_3: StaticString = ascii("()=>{throw \"max conversion after infinity\";}");
     static LITERAL_4: StaticString = ascii("max conversion after infinity");
     let _b0: Any = builtin_math_max.clone();
-    Ok([(String::from_static(&LITERAL_1), (Any::call_refs(_b0.clone(), &[&f64_any(0x7ff0000000000000), &f64_any(0x4000000000000000), &{ static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_2(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Err(String::from_static(&LITERAL_4).to_any()) } fjs_2 }, length: 0, text: Some(&LITERAL_3) }; StaticObject(&[(&LITERAL_2, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }]))?)].to_object().to_any())
+    Ok([(String::from_static(&LITERAL_1), (Any::call_refs(&_b0.clone(), &[&f64_any(0x7ff0000000000000), &f64_any(0x4000000000000000), &{ static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_2(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Err(String::from_static(&LITERAL_4).to_any()) } fjs_2 }, length: 0, text: Some(&LITERAL_3) }; StaticObject(&[(&LITERAL_2, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }]))?)].to_object().to_any())
 }

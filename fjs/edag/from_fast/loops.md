@@ -58,6 +58,10 @@ force them eagerly.
 
 ## Enclosing-function returns
 
+A top-level loop of one break is made terminal before completion lowering:
+[what follows it](./README.md#code-after-a-top-level-loop) moves into its
+break, so the loop returns the function's value and transports no completion.
+
 A terminal loop ends its FAST block and has no normal completion. Its helper
 computation supplies the block's EDAG goal. If all completing paths return to
 the same owning function, their values become the helper result directly;

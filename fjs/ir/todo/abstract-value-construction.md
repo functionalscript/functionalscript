@@ -1,7 +1,7 @@
 ## Separate abstract value construction from runtime encodings
 
 **Priority:** P3
-**Status:** open
+**Status:** wip
 
 ### Problem
 
@@ -16,7 +16,8 @@ or its ownership.
 ### Tasks
 
 - [ ] Compare checked constructors, declarative representation rules,
-      and a narrowly scoped trusted implementation boundary. State what
+      a narrowly scoped trusted implementation boundary, and typed physical
+      representations. State what
       each proves and what remains trusted; do not accept arbitrary
       predicates as proof of ownership.
 - [ ] Use existing String and short-BigInt packs as motivating cases.
@@ -28,6 +29,19 @@ or its ownership.
       runtime encoding knowledge in the checker, or record why a
       specialization should remain. Obtain a design decision before
       implementing a new contract.
+
+### Design checkpoints
+
+See [representation algebra](../../../doc/sasha-gil/ir/representation-algebra.md).
+These steps record proposals, not approved implementation contracts.
+
+- [x] F1–F2: finite fields and packed product design, including independent witness.
+- [ ] F3–F4: encoded unions, disjointness and zero-cost conditional narrowing
+      (both branches, nested subsets, unchanged owner or borrow, inlining).
+- [ ] F5: abstraction, layout identity and composition visibility.
+- [ ] F6–F7: resource provenance and ownership in products and unions.
+- [ ] F8: typed storage, partial initialization and traversal.
+- [ ] Validate against existing IR and lowering; obtain owner design decision.
 
 ### Related
 

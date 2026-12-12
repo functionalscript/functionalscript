@@ -41,7 +41,7 @@ pub fn module() -> Result<Any, Any> {
     let _b2439: Any = Object::from_static(&OBJECT_2439).to_any();
     let _b16: Any = Function::function_with_text({ fn fjs_16(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
         let _frame = Function::frame(_self);
-        Any::call_refs(_frame.item(0), &[&f64_any(0x4034000000000000), &f64_any(0x4036000000000000)])
+        Any::call_refs(&_frame.lend(0), &[&f64_any(0x4034000000000000), &f64_any(0x4036000000000000)])
     } fjs_16 }, 0, [_b6], Some(String::from_static(&LITERAL_6))).to_any();
     static FUNCTION_20: StaticFunction = StaticFunction { code: { fn fjs_20(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Ok(Function::function_with_text({ fn fjs_19(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
         let _frame = Function::frame(_self);
@@ -49,8 +49,8 @@ pub fn module() -> Result<Any, Any> {
     } fjs_19 }, 0, [Array::from_static(&ARRAY_8).to_any()], Some(String::from_static(&LITERAL_8))).to_any()) } fjs_20 }, length: 0, text: Some(&LITERAL_7) };
     let _b20: Any = Function::from_static(&FUNCTION_20).to_any();
     let _b30: Any = [(strict_eq(_b10.clone(), _b8.clone()))?, (strict_eq(_b8.clone(), _b8.clone()))?, (strict_eq(_b10.clone(), _b10.clone()))?, (strict_eq(_b8.clone(), _b8.clone()))?, (strict_eq({
-        let _b25: Any = (Any::call_refs(_b20.clone(), &[]))?;
-        (Any::call_refs(_b25.clone(), &[]))?
+        let _b25: Any = (Any::call_refs(&_b20, &[]))?;
+        (Any::call_refs(&_b25, &[]))?
     }, _b8.clone()))?, (strict_eq(_b7.clone(), Nullish::Undefined.to_any()))?].to_array().to_any();
     Ok([(String::from_static(&LITERAL_9), _b20.clone()), (String::from_static(&LITERAL_10), _b30.clone()), (String::from_static(&LITERAL_2), _b30.clone()), (String::from_static(&LITERAL_11), _b16.clone())].to_object().to_any())
 }

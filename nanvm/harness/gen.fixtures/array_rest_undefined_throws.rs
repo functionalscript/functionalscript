@@ -2,19 +2,15 @@
 
 use nanvm_lib::vm::unstable::{f64_any, spread_array, spread_item};
 use nanvm_lib::vm::{
-    Any, Constructor, Function, Nullish, StaticFunction, StaticString, String, ToAny, ToObject,
-    Values, ascii, member_functions,
+    Any, Constructor, Nullish, StaticString, String, ToAny, ToObject, ascii, member_functions,
 };
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn module() -> Result<Any, Any> {
-    static LITERAL_0: StaticString = ascii("($0)=>{const $1=($0 instanceof Array?$0:[...$0]).slice(0);return 7;}");
-    static LITERAL_1: StaticString = ascii("default");
-    static FUNCTION_6: StaticFunction = StaticFunction { code: { fn fjs_6(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
-        let _b440: Any = (Any::known_dot(if Any::to_boolean(&(Any::instanceof_(&Any::argument(_args, 0), Constructor::Array))?) { Any::argument(_args, 0) } else { (spread_array([spread_item(Any::argument(_args, 0))?]))? }, &member_functions::SLICE).end_call(|| Ok([f64_any(0x0)])))?;
-        Ok(f64_any(0x401c000000000000))
-    } fjs_6 }, length: 1, text: Some(&LITERAL_0) };
-    let _b6: Any = Function::from_static(&FUNCTION_6).to_any();
-    Ok([(String::from_static(&LITERAL_1), (Any::call_refs(_b6.clone(), &[&Nullish::Undefined.to_any()]))?)].to_object().to_any())
+    static LITERAL_0: StaticString = ascii("default");
+    Ok([(String::from_static(&LITERAL_0), {
+        let _b440: Any = (Any::known_dot(if Any::to_boolean(&(Any::instanceof_(&Nullish::Undefined.to_any(), Constructor::Array))?) { Nullish::Undefined.to_any() } else { (spread_array([spread_item(Nullish::Undefined.to_any())?]))? }, &member_functions::SLICE).end_call(|| Ok([f64_any(0x0)])))?;
+        f64_any(0x401c000000000000)
+    })].to_object().to_any())
 }

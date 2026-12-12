@@ -21,15 +21,15 @@ pub fn module() -> Result<Any, Any> {
     let _b7: Any = Array::from_static(&ARRAY_7).to_any();
     Ok([(String::from_static(&LITERAL_1), {
         let _b12: Any = (Any::dot({
-            let _b2: Any = (Any::call_refs(_b0.clone(), &[&_b1, &String::from_static(&LITERAL_2).to_any()]))?;
+            let _b2: Any = (Any::call_refs(&_b0, &[&_b1, &String::from_static(&LITERAL_2).to_any()]))?;
             let _b6: Any = (Any::dot(if Any::to_boolean(&(Any::instanceof_(&_b2, Constructor::Array))?) { _b2.clone() } else { (spread_array([spread_item(_b2.clone())?]))? }, f64_any(0x3ff0000000000000)).end())?;
-            let _b8: Any = (Any::call_refs(_b6.clone(), &[&_b7, &String::from_static(&LITERAL_3).to_any()]))?;
+            let _b8: Any = (Any::call_refs(&_b6, &[&_b7, &String::from_static(&LITERAL_3).to_any()]))?;
             if Any::to_boolean(&(Any::instanceof_(&_b8, Constructor::Array))?) { _b8.clone() } else { (spread_array([spread_item(_b8.clone())?]))? }
         }, f64_any(0x3ff0000000000000)).end())?;
         Function::function_with_text({ fn fjs_24(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
             let _frame = Function::frame(_self);
             let _b1434: Any = Any::rest(_args, 0).to_any();
-            Any::dot((Any::call_refs(_frame.item(0), &[&(Any::dot([_frame.item(1), _frame.item(2), Object::default().to_any()].to_array().to_any(), (Any::number((Any::dot(_b1434.clone(), f64_any(0x0)).end())?))?).end())?]))?, f64_any(0x0)).end()
+            Any::dot((Any::call_refs(&_frame.lend(0), &[&(Any::dot([_frame.item(1), _frame.item(2), Object::default().to_any()].to_array().to_any(), (Any::number((Any::dot(_b1434.clone(), f64_any(0x0)).end())?))?).end())?]))?, f64_any(0x0)).end()
         } fjs_24 }, 0, [_b12.clone(), _b1.clone(), _b7.clone()], Some(String::from_static(&LITERAL_4))).to_any()
     })].to_object().to_any())
 }

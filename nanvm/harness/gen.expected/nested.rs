@@ -20,8 +20,8 @@ pub fn module() -> Result<Any, Any> {
     } fjs_1 }, 0, [], Some(String::from_static(&LITERAL_1))).to_any()) } fjs_2 }, length: 0, text: Some(&LITERAL_0) };
     let _b2: Any = Function::from_static(&FUNCTION_2).to_any();
     Ok([(String::from_static(&LITERAL_2), [(String::from_static(&LITERAL_3), {
-        let _b3: Any = (Any::call_refs(_b2.clone(), &[&f64_any(0x3ff0000000000000)]))?;
-        (Any::call_refs(_b3.clone(), &[&f64_any(0x4000000000000000), &f64_any(0x4008000000000000)]))?
+        let _b3: Any = (Any::call_refs(&_b2, &[&f64_any(0x3ff0000000000000)]))?;
+        (Any::call_refs(&_b3, &[&f64_any(0x4000000000000000), &f64_any(0x4008000000000000)]))?
     })].to_object().to_any()), (String::from_static(&LITERAL_4), { static VALUE: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x4000000000000000)), StaticAny::Number(f64::from_bits(0x4008000000000000))]); Array::from_static(&VALUE).to_any() })].to_object().to_any())
 }
 

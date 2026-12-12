@@ -27,9 +27,17 @@ checks the value by reference and returns it when it is defined. Matching
 `Any::Array(items)` against `&Any` borrows the array. Matching the same
 pattern against an owned `Any` moves the array. The Rust serializer borrows
 local values for inspection. Array access through `item(i)` returns an owned
-value, while `with_item(i, f)` lends it to `f` for the duration of the call.
-A compiled callback receives a `Values<'_>` view and reads individual
-arguments and captures through the same interface. [Borrowing and remaining work](../../todo/087-reduce-rc-clone.md)
+value, while `with_item(i, f)` lends it to `f` for the duration of the call
+and `lend(i)` for as long as the array is borrowed.
+
+A call borrows its callee: `call`, `call_args`, `call_slice` and `call_refs`
+take `&self`, and the caller keeps the function it called. A compiled
+callback receives a `Values<'_>` view of its arguments and reads its captures
+through the same interface. `item(i)` and `Any::argument` return a value to
+keep. `lend(i)` and `Any::lend_argument` lend one to look at, as a
+`Cow<'_, Any>`: a slice, a list of references and an owned array lend the
+value they hold, and a static array, which holds descriptors, loads the one
+selected. [Borrowing and remaining work](../../todo/087-reduce-rc-clone.md)
 
 `Number` wraps an `f64` and canonicalizes NaNs at construction, including
 results from arithmetic. Its methods implement ECMAScript operations such as

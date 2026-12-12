@@ -699,16 +699,50 @@ export const proof = {
         const h = counting([])
         const owned = admitHostObjects({}, h.own, [{ a: 1 }, 2, [3]])
         assertEq(owned.length, 3)
-        assertEq(/** @type {{ readonly a: number }} */ (h.read(owned[0])).a, 1)
-        assertEq(h.read(owned[1]), 2)
-        dropAdmitted({}, h.imports.drop, owned[0])
-        dropAdmitted({}, h.imports.drop, owned[1])
-        dropAdmitted({}, h.imports.drop, owned[2])
-        // An IR object with a forget export is forgotten, not host-dropped.
-        let forgotten = 0n
-        dropAdmitted({ forget: (/** @type {bigint} */ b) => { forgotten = b } }, () => { throw 'host drop' }, irObject)
-        assertEq(forgotten, irObject)
+        assertEq(owned.map(a => a.handle).join(), ',,')
+        assertEq(/** @type {{ readonly a: number }} */ (h.read(owned[0].box)).a, 1)
+        assertEq(h.read(owned[1].box), 2)
+        for (const a of owned) { dropAdmitted({}, h.imports.drop, a) }
+        // An IR object is rooted at admission; its release unroots it and forgets what `unroot` answers.
+        /** @type {string[]} */
+        const calls = []
+        const exports = {
+            ir_object: (/** @type {bigint} */ b) => { calls.push(`ir_object ${typeof b}`); return irObject },
+            root: (/** @type {bigint} */ b) => { calls.push(`root ${b === irObject}`); return 7 },
+            unroot: (/** @type {number} */ k) => { calls.push(`unroot ${k}`); return irObject },
+            forget: (/** @type {bigint} */ b) => { calls.push(`forget ${b === irObject}`) },
+        }
+        const [a, n] = admitHostObjects(exports, h.own, [{ a: 1 }, 2])
+        assertEq(`${a.box === irObject} ${a.handle} ${n.handle}`, 'true 7 null')
+        dropAdmitted(exports, () => { throw 'host drop' }, a)
+        dropAdmitted(exports, h.imports.drop, n)
+        assertEq(calls.join(', '), 'ir_object bigint, root true, unroot 7, forget true')
+        // Refused: an IR object with no root to keep it, no unroot or forget to release it, or held with no entry;
+        // and a root that traps forgets the owner before the trap goes on.
+        assert(throws(() => admitHostObjects({ ir_object: exports.ir_object }, h.own, [{}])))
+        assert(throws(() => dropAdmitted({ forget: exports.forget }, h.imports.drop, a)))
+        assert(throws(() => dropAdmitted({ unroot: exports.unroot }, h.imports.drop, a)))
+        assert(throws(() => dropAdmitted(exports, h.imports.drop, { box: irObject, handle: null })))
+        calls.length = 0
+        assert(throws(() => admitHostObjects({ ...exports, root: () => { throw 'full' } }, h.own, [{}])))
+        assertEq(calls.join(', '), 'ir_object bigint, forget true')
+        // A batch whose second root traps gives back the entry its first took.
+        calls.length = 0
+        let left = 1
+        const full = { ...exports, root: (/** @type {bigint} */ b) => { if (left === 0) { throw 'full' } left -= 1; return exports.root(b) } }
+        assert(throws(() => admitHostObjects(full, h.own, [{}, 2, {}])))
+        assertEq(calls.join(', '), 'ir_object bigint, root true, ir_object bigint, forget true, unroot 7, forget true')
     },
+}
+
+/** Whether `f` throws. @type {(f: () => unknown) => boolean} */
+const throws = f => {
+    try {
+        f()
+        return false
+    } catch {
+        return true
+    }
 }
 
 /** The cell index packed in a dyn-ref box. @type {(b: bigint) => bigint} */

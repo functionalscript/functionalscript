@@ -209,8 +209,13 @@ export const link = l1 => program => {
  */
 const containerReads = ['length', 'item', 'push_all', 'find', 'key', 'join']
 
-/** Functions' functions that Any takes over where it holds function values: all but `throw`. @type {readonly string[]} */
-const functionReads = ['make_function', 'call', 'frame', 'text', 'length']
+/**
+ * Functions' functions that Any takes over where it holds function values: all of them, `throw` too, whose
+ * thrown value waits in the Heap until the host takes it (no-Rust 7b3, host-boundary-inventory.md D6).
+ *
+ * @type {readonly string[]}
+ */
+const functionReads = ['make_function', 'call', 'frame', 'text', 'length', 'throw']
 
 /** The name of a function or a constant of Any in a program that links it: `any.kind`, `any.undefined`. @type {(name: string) => string} */
 export const linkedAnyName = name => `any.${name}`
@@ -223,7 +228,7 @@ export const linkedAnyName = name => `any.${name}`
  *
  * @type {readonly string[]}
  */
-export const linkedAnyHostNames = [linkedAnyName('ir_object'), linkedAnyName('forget'), linkedAnyName('length'), linkedAnyName('host_item')]
+export const linkedAnyHostNames = [linkedAnyName('ir_object'), linkedAnyName('forget'), linkedAnyName('length'), linkedAnyName('host_item'), linkedAnyName('host_value')]
 
 /**
  * A program that links Any's IR module
@@ -269,7 +274,7 @@ export const linkAny = any => program => {
     const imports = [...needed, ...withoutAny]
     /** The hooks that a module which defines `any` must hold. */
     const hooks = any.defines.types.flatMap(([, d]) => [d.kind, d.dup, d.drop].flatMap(x => x === undefined ? [] : [x]))
-    // Where Any holds function values, Functions' functions but `throw` are Any's too, and take a function of either heap.
+    // Where Any holds function values, Functions' functions are Any's too, and take a function of either heap.
     const holdsFunctions = any.exports.includes('make_function')
     // Where Any holds arrays, Containers' functions that take an array of either heap are Any's too.
     /** @type {(module: string, name: string) => boolean} */
@@ -294,7 +299,7 @@ export const linkAny = any => program => {
     // `make_function` stays where Any holds function values, so that `linkCrossing` knows it, and `make_crossable` and
     // `nanvm_function`, which its rewrite and its wrappers call.
     /** @type {readonly string[]} */
-    const roots = [...hooks, ...holdsArrays ? ['nanvm_copy', 'nanvm_object', 'nanvm_bigint', 'ir_object', 'length', 'host_item'] : [], ...holdsFunctions ? ['make_function', 'make_crossable', 'nanvm_function'] : []]
+    const roots = [...hooks, ...holdsArrays ? ['nanvm_copy', 'nanvm_object', 'nanvm_bigint', 'ir_object', 'length', 'host_item', 'host_value'] : [], ...holdsFunctions ? ['make_function', 'make_crossable', 'nanvm_function'] : []]
     const m = merged({ prefix: linkedAnyName, redirect, rename, roots })(any, program)
     if (m[0] === 'error') { return m }
     /** @type {NonNullable<Module['defines']>} */
@@ -443,7 +448,7 @@ export const linkString = stringModule => program => {
 /** The name of a Heap function or constant in a program that links it: `heap.alloc`. @type {(name: string) => string} */
 export const linkedHeapName = name => `heap.${name}`
 
-const heapHostNames = /** @type {const} */ (['enter', 'leave', 'note_throw', 'recover', 'root', 'park', 'unroot'])
+const heapHostNames = /** @type {const} */ (['enter', 'leave', 'note_throw', 'recover', 'root', 'park', 'unroot', 'has_thrown', 'take_thrown'])
 
 /** Heap exports supplied by the linker for host coordination. */
 export const linkedHeapHostNames = heapHostNames.map(linkedHeapName)

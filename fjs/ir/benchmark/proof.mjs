@@ -23,7 +23,7 @@ import { check } from '../check/module.f.js'
 import { lower } from '../from_fast/module.f.js'
 import { errorTable } from '../from_fast/link/module.f.js'
 import { l1Runtime, l1Whole, sourceOf } from '../from_fast/testlib.f.js'
-import { admitHostObjects, counting } from '../l0/host/count/module.mjs'
+import { admitHostObjects, counting, dropAdmitted } from '../l0/host/count/module.mjs'
 import { lifetime } from '../lifetime/module.f.js'
 import { emitB } from '../runtime/string/short.f.js'
 import { host as nativeHost } from '../native/host/module.mjs'
@@ -129,9 +129,12 @@ const calls = (compiled, name, args) => {
     const first = admitHostObjects(exports, h.own, args)
     h.keep()
     phase = run
-    const r = /** @type {(...xs: readonly bigint[]) => bigint} */ (exports[name])(...first)
+    const r = /** @type {(...xs: readonly bigint[]) => bigint} */ (exports[name])(...first.map(a => a.box))
     const got = h.read(r)
     h.imports.drop(r)
+    // the admitted arguments, released outside the run budget
+    phase = null
+    for (const a of first) { dropAdmitted(exports, h.imports.drop, a) }
     assertEq(got, /** @type {(...xs: unknown[]) => unknown} */ (programs[name])(...args))
     return { init: [...init].sort(), run: [...run].sort() }
 }

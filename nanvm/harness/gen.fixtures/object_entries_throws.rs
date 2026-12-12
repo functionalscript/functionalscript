@@ -17,5 +17,5 @@ pub fn module() -> Result<Any, Any> {
     let (runtime, builtin_object_entries) = linked_values?;
     static LITERAL_1: StaticString = ascii("default");
     let _b1: Any = builtin_object_entries.clone();
-    Ok([(String::from_static(&LITERAL_1), [spread_object([spread_entries(Nullish::Null.to_any())]), (Any::call_refs(_b1.clone(), &[&Nullish::Null.to_any()]))?].to_array().to_any())].to_object().to_any())
+    Ok([(String::from_static(&LITERAL_1), [spread_object([spread_entries(Nullish::Null.to_any())]), (Any::call_refs(&_b1, &[&Nullish::Null.to_any()]))?].to_array().to_any())].to_object().to_any())
 }

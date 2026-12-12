@@ -59,6 +59,8 @@ export const proof = {
             'fjs:l1-native': nativeHost(h.read, h.made ?? h.own, h.fail),
         })
         assert(irHeap.bind(exports, k => `heap.${k}`))
+        // a throw of the program waits in its Heap, which the host reads through its exports (no-Rust 7b3)
+        assert(h.bind?.(exports) === true)
         const read = /** @type {() => bigint} */ (exports.read)
         const fail = /** @type {(x: bigint) => bigint} */ (exports.fail)
         /** @type {() => unknown} */

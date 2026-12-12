@@ -74,6 +74,25 @@ Functions created at run time read their captures by frame position.
 it, and `Options.text` supplies each prepared function's represented source
 text.
 
+`Options.links` names the static built-ins the module links. A direct one is
+called where it is read. Any other is a local of the module: a function that
+reads one carries it in its frame, after its captures and the runtime, and so
+does every function around that one, which passes it down. Such a function
+has no `StaticFunction` descriptor. The serializer finds these functions in
+the prepared instructions it writes, as it finds every other name, and not in
+the graph they came from: a body that preparation wrote into another function
+([a function used once](../../js/ast/prepare/inline/README.md)) brings its
+built-ins to the function it is written in.
+
+A call borrows its callee and its arguments. A slot of the function's frame
+or of its arguments is lent to the call, `&_frame.lend(k)` and
+`&Any::lend_argument(_args, k)`: nothing writes one while the function runs.
+The runtime is lent the same way to an operation that consults it. A local
+is borrowed in place, `&_b0`, once no later operand of the call is an
+expression. Such an expression can write a loop's slot, so a local read
+before it is a copy. A slot the function keeps, in a container, a frame or
+its result, is read as a value: `_frame.item(k)` and `Any::argument(_args, k)`.
+
 A group created at run time shares one capture frame across its members.
 The serializer emits one `Function::function_group` call. Each body uses `Function::group_member`
 to reach a sibling, including siblings returned as values. When a scope's

@@ -1339,7 +1339,7 @@ export const proof = {
         const counting = loop([['arg', 0]], ['<', ['arg', 0], ['frame', 0]], call(['+', ['arg', 0], 2]))
         const counted = /** @type {const} */ (['()', counting, [0]])
         writes(['=>', 1, [], ['[]', [counted, counted]]], 'export default ($0)=>{const $1=($2)=>{const $3=$2;let $4=$3;while(true){const $5=$4;if($5<$0){const $6=$5+2;$4=$6;continue;}else{return $5;}}};const $7=$1(0);return [$7,$7];};')
-        writes(['=>', 1, [], counted], 'export default ($0)=>{const $1=($2)=>{const $3=$2;let $4=$3;while(true){const $5=$4;if($5<$0){const $6=$5+2;$4=$6;continue;}else{return $5;}}};return $1(0);};')
+        writes(['=>', 1, [], counted], 'export default ($0)=>{const $1=0;let $2=$1;while(true){const $3=$2;if($3<$0){const $4=$3+2;$2=$4;continue;}else{return $3;}}};')
         // a nested function whose frame reads the variable keeps the
         // recursion: written by name, it would hold the variable's last
         // value, where the recursion's holds the value of its round — and
@@ -1350,21 +1350,21 @@ export const proof = {
         writes(['=>', 1, [], ['()', loop([], ['===', ['typeof', ['arg', 0]], 'number'], call(closure)), [['arg', 0]]]],
             'export default ($0)=>{const $1=($2)=>{const $3=$2;let $4=$3;while(true){const $5=$4;if(typeof $5==="number"){const $6=()=>$5;$4=$6;continue;}else{return $5;}}};return $1($0);};')
         writes(['=>', 1, [], ['()', loop([], true, [',', [['()', closure, []], call(1)]]), [0]]],
-            'export default ($0)=>{const $1=($2)=>{const $3=$2;let $4=$3;while(true){const $5=$4;if(true){const $6=()=>$5;const $7=$6();const $8=1;$4=$8;continue;}else{return $5;}}};return $1(0);};')
+            'export default ($0)=>{const $1=0;let $2=$1;while(true){const $3=$2;if(true){const $4=()=>$3;const $5=$4();const $6=1;$2=$6;continue;}else{return $3;}}};')
         writes(['=>', 1, [], ['()', loop([], ['<', ['arg', 0], 3], call(['=>', 0, [['+', ['arg', 0], 1]], ['frame', 0]])), [0]]],
-            'export default ($0)=>{const $1=($2)=>{const $3=$2;let $4=$3;while(true){const $5=$4;if($5<3){const $6=$5+1;const $7=()=>$6;$4=$7;continue;}else{return $5;}}};return $1(0);};')
+            'export default ($0)=>{const $1=0;let $2=$1;while(true){const $3=$2;if($3<3){const $4=$3+1;const $5=()=>$4;$2=$5;continue;}else{return $3;}}};')
         // an assert in the block is a `const` there; a shared value the
         // next value reads takes one too
         const shared = /** @type {const} */ (['[]', [['arg', 0]]])
         writes(['=>', 0, [], ['()', loop([], true, [',', [['[]', [1]], call(['+', ['.', shared, 0], ['.', shared, 'length']])]]), [0]]],
-            'export default ()=>{const $0=($1)=>{const $2=$1;let $3=$2;while(true){const $4=$3;if(true){const $5=[1];const $6=[$4];const $7=$6[0]+$6.length;$3=$7;continue;}else{return $4;}}};return $0(0);};')
+            'export default ()=>{const $0=0;let $1=$0;while(true){const $2=$1;if(true){const $3=[1];const $4=[$2];const $5=$4[0]+$4.length;$1=$5;continue;}else{return $2;}}};')
         // the initial value and the condition are any value; a block that
         // leaves the variable as it is is empty, as one of asserts alone is
         // its asserts
         writes(['=>', 1, [], ['()', loop([['arg', 0]], ['()', ['frame', 0], [['arg', 0]]], call(['arg', 0])), [['[]', [1]]]]],
-            'export default ($0)=>{const $1=($2)=>{const $3=$2;let $4=$3;while(true){const $5=$4;if($0($5)){const $6=$5;$4=$6;continue;}else{return $5;}}};return $1([1]);};')
+            'export default ($0)=>{const $1=[1];let $2=$1;while(true){const $3=$2;if($0($3)){const $4=$3;$2=$4;continue;}else{return $3;}}};')
         writes(['=>', 0, [], ['()', loop([], true, [',', [['[]', [1]], call(['arg', 0])]]), [0]]],
-            'export default ()=>{const $0=($1)=>{const $2=$1;let $3=$2;while(true){const $4=$3;if(true){const $5=[1];const $6=$4;$3=$6;continue;}else{return $4;}}};return $0(0);};')
+            'export default ()=>{const $0=0;let $1=$0;while(true){const $2=$1;if(true){const $3=[1];const $4=$2;$1=$4;continue;}else{return $2;}}};')
         // a loop under a lazy operand is the block's, as any value there
         writes(['=>', 1, [], ['?:', ['arg', 0], counted, 1]],
             'export default ($0)=>$0?(($1)=>{const $2=$1;let $3=$2;while(true){const $4=$3;if($4<$0){const $5=$4+2;$3=$5;continue;}else{return $4;}}})(0):1;')
@@ -1373,21 +1373,21 @@ export const proof = {
         // function's name
         const base = /** @type {const} */ (['[]', [3]])
         writes(['=>', 0, [], ['()', loop([base], ['frame', 0], call(['frame', 0])), [base]]],
-            'export default ()=>{const $0=[3];const $1=($2)=>{const $3=$2;let $4=$3;while(true){const $5=$4;if($0){const $6=$0;$4=$6;continue;}else{return $5;}}};return $1($0);};')
+            'export default ()=>{const $0=[3];const $1=$0;let $2=$1;while(true){const $3=$2;if($0){const $4=$0;$2=$4;continue;}else{return $3;}}};')
         writes(['=>', 0, [], ['()', loop([['self']], true, call(['()', ['frame', 0], []])), [0]]],
-            'const $0=()=>{const $1=($2)=>{const $3=$2;let $4=$3;while(true){const $5=$4;if(true){const $6=$0();$4=$6;continue;}else{return $5;}}};return $1(0);};export default $0;')
+            'const $0=()=>{const $1=0;let $2=$1;while(true){const $3=$2;if(true){const $4=$0();$2=$4;continue;}else{return $3;}}};export default $0;')
         // Named helpers retain their loop spelling at module call sites and
         // when shared. Required condition-only work runs inside each test.
         writes(['()', loop([], ['<', ['arg', 0], 9], call(['+', ['arg', 0], 2])), [0]], 'const $0=($1)=>{const $2=$1;let $3=$2;while(true){const $4=$3;if($4<9){const $5=$4+2;$3=$5;continue;}else{return $4;}}};export default $0(0);')
         writes(['=>', 1, [], ['[]', [['()', counting, [0]], ['()', counting, [1]]]]],
             'export default ($0)=>{const $1=($2)=>{const $3=$2;let $4=$3;while(true){const $5=$4;if($5<$0){const $6=$5+2;$4=$6;continue;}else{return $5;}}};return [$1(0),$1(1)];};')
         writes(['=>', 0, [], ['()', ['=>', 1, [], [',', [['[]', []], ['?:', true, call(0), ['arg', 0]]]]], [0]]],
-            'export default ()=>{const $0=($1)=>{const $2=$1;let $3=$2;while(true){const $4=$3;const $5=[];if(true){const $6=0;$3=$6;continue;}else{return $4;}}};return $0(0);};')
+            'export default ()=>{const $0=0;let $1=$0;while(true){const $2=$1;const $3=[];if(true){const $4=0;$1=$4;continue;}else{return $2;}}};')
         // a next value that throws is assigned as the applied function a
         // throw is spelled as in expression position, never as the `throw`
         // statement a block refuses
         writes(['=>', 0, [], ['()', loop([], true, call(['throw', 1])), [0]]],
-            'export default ()=>{const $0=($1)=>{const $2=$1;let $3=$2;while(true){const $4=$3;if(true){const $5=(()=>{throw 1;})();$3=$5;continue;}else{return $4;}}};return $0(0);};')
+            'export default ()=>{const $0=0;let $1=$0;while(true){const $2=$1;if(true){const $3=(()=>{throw 1;})();$1=$3;continue;}else{return $2;}}};')
         writes(['=>', 0, [], ['()', loop([], true, call(0)), [0, 1]]],
             'export default ()=>{const $0=($1)=>{const $2=$1;let $3=$2;while(true){const $4=$3;if(true){const $5=0;$3=$5;continue;}else{return $4;}}};return $0(0,1);};')
         writes(['=>', 0, [], ['()', loop([], true, call(0)), [['...', ['[]', [0]]]]]],
@@ -1408,9 +1408,9 @@ export const proof = {
         // condition and as a lazy operand of it
         const one = /** @type {const} */ (['[]', [1]])
         writes(['=>', 1, [], ['()', loop([], ['===', one, one], call(['+', ['arg', 0], 1])), [0]]],
-            'export default ($0)=>{const $1=($2)=>{const $3=$2;let $4=$3;while(true){const $5=$4;if((()=>{const $6=[1];return $6===$6;})()){const $7=$5+1;$4=$7;continue;}else{return $5;}}};return $1(0);};')
+            'export default ($0)=>{const $1=0;let $2=$1;while(true){const $3=$2;if((()=>{const $4=[1];return $4===$4;})()){const $5=$3+1;$2=$5;continue;}else{return $3;}}};')
         writes(['=>', 1, [], ['()', loop([], ['&&', ['<', ['arg', 0], 3], ['===', one, one]], call(['+', ['arg', 0], 1])), [0]]],
-            'export default ($0)=>{const $1=($2)=>{const $3=$2;let $4=$3;while(true){const $5=$4;if($5<3&&(()=>{const $6=[1];return $6===$6;})()){const $7=$5+1;$4=$7;continue;}else{return $5;}}};return $1(0);};')
+            'export default ($0)=>{const $1=0;let $2=$1;while(true){const $3=$2;if($3<3&&(()=>{const $4=[1];return $4===$4;})()){const $5=$3+1;$2=$5;continue;}else{return $3;}}};')
         const over = /** @type {const} */ (['[]', [['arg', 0]]])
         // a block reading the variable is a function called where it is
         // written, which the language admits in a loop: the condition's
@@ -1418,46 +1418,46 @@ export const proof = {
         // a lazy operand reading the variable with nothing to hoist is
         // written in place
         writes(['=>', 1, [], ['()', loop([], ['<', ['.', over, 0], ['.', over, 'length']], call(['+', ['arg', 0], 1])), [0]]],
-            'export default ($0)=>{const $1=($2)=>{const $3=$2;let $4=$3;while(true){const $5=$4;if((()=>{const $6=[$5];return $6[0]<$6.length;})()){const $7=$5+1;$4=$7;continue;}else{return $5;}}};return $1(0);};')
+            'export default ($0)=>{const $1=0;let $2=$1;while(true){const $3=$2;if((()=>{const $4=[$3];return $4[0]<$4.length;})()){const $5=$3+1;$2=$5;continue;}else{return $3;}}};')
         writes(['=>', 1, [], ['()', loop([], ['&&', ['<', ['arg', 0], 3], ['===', ['.', over, 0], ['.', over, 0]]], call(['+', ['arg', 0], 1])), [0]]],
-            'export default ($0)=>{const $1=($2)=>{const $3=$2;let $4=$3;while(true){const $5=$4;if($5<3&&(()=>{const $6=[$5];return $6[0]===$6[0];})()){const $7=$5+1;$4=$7;continue;}else{return $5;}}};return $1(0);};')
+            'export default ($0)=>{const $1=0;let $2=$1;while(true){const $3=$2;if($3<3&&(()=>{const $4=[$3];return $4[0]===$4[0];})()){const $5=$3+1;$2=$5;continue;}else{return $3;}}};')
         writes(['=>', 1, [], ['()', loop([], ['<', ['arg', 0], 3], call(['&&', true, ['+', ['.', over, 0], ['.', over, 0]]])), [0]]],
-            'export default ($0)=>{const $1=($2)=>{const $3=$2;let $4=$3;while(true){const $5=$4;if($5<3){const $6=true&&(()=>{const $7=[$5];return $7[0]+$7[0];})();$4=$6;continue;}else{return $5;}}};return $1(0);};')
+            'export default ($0)=>{const $1=0;let $2=$1;while(true){const $3=$2;if($3<3){const $4=true&&(()=>{const $5=[$3];return $5[0]+$5[0];})();$2=$4;continue;}else{return $3;}}};')
         writes(['=>', 1, [], ['()', loop([], ['<', ['arg', 0], 3], call(['&&', true, ['.', over, 0]])), [0]]],
-            'export default ($0)=>{const $1=($2)=>{const $3=$2;let $4=$3;while(true){const $5=$4;if($5<3){const $6=true&&[$5][0];$4=$6;continue;}else{return $5;}}};return $1(0);};')
+            'export default ($0)=>{const $1=0;let $2=$1;while(true){const $3=$2;if($3<3){const $4=true&&[$3][0];$2=$4;continue;}else{return $3;}}};')
         writes(['=>', 1, [], ['()', loop([], ['&&', one, ['===', one, one]], call(['+', ['arg', 0], 1])), [0]]],
-            'export default ($0)=>{const $1=($2)=>{const $3=$2;let $4=$3;while(true){const $5=$4;if((()=>{const $6=[1];return $6&&$6===$6;})()){const $7=$5+1;$4=$7;continue;}else{return $5;}}};return $1(0);};')
+            'export default ($0)=>{const $1=0;let $2=$1;while(true){const $3=$2;if((()=>{const $4=[1];return $4&&$4===$4;})()){const $5=$3+1;$2=$5;continue;}else{return $3;}}};')
         // A named helper keeps each loop in its own function body when called
         // from another loop's block or a lazy operand's function body.
         /** @type {(limit: number) => Exp} */
         const countTo = limit => ['()', loop([], ['<', ['arg', 0], limit], call(['+', ['arg', 0], 1])), [0]]
         writes(['=>', 1, [], ['()', loop([], ['<', ['arg', 0], 3], [',', [countTo(2), call(['+', ['arg', 0], 1])]]), [0]]],
-            'export default ($0)=>{const $1=($2)=>{const $3=$2;let $4=$3;while(true){const $5=$4;if($5<3){const $6=($7)=>{const $8=$7;let $9=$8;while(true){const $10=$9;if($10<2){const $11=$10+1;$9=$11;continue;}else{return $10;}}};const $12=$6(0);const $13=$5+1;$4=$13;continue;}else{return $5;}}};return $1(0);};')
+            'export default ($0)=>{const $1=0;let $2=$1;while(true){const $3=$2;if($3<3){const $4=($5)=>{const $6=$5;let $7=$6;while(true){const $8=$7;if($8<2){const $9=$8+1;$7=$9;continue;}else{return $8;}}};const $10=$4(0);const $11=$3+1;$2=$11;continue;}else{return $3;}}};')
         writes(['=>', 1, [], ['()', loop([], ['<', ['arg', 0], 3], call(countTo(2))), [0]]],
-            'export default ($0)=>{const $1=($2)=>{const $3=$2;let $4=$3;while(true){const $5=$4;if($5<3){const $6=($7)=>{const $8=$7;let $9=$8;while(true){const $10=$9;if($10<2){const $11=$10+1;$9=$11;continue;}else{return $10;}}};const $12=$6(0);$4=$12;continue;}else{return $5;}}};return $1(0);};')
+            'export default ($0)=>{const $1=0;let $2=$1;while(true){const $3=$2;if($3<3){const $4=($5)=>{const $6=$5;let $7=$6;while(true){const $8=$7;if($8<2){const $9=$8+1;$7=$9;continue;}else{return $8;}}};const $10=$4(0);$2=$10;continue;}else{return $3;}}};')
         writes(['=>', 1, [], ['()', loop([], ['<', ['arg', 0], 3], call(['&&', true, ['()', loop([], ['<', ['arg', 0], 2], call(['+', ['arg', 0], 1])), [['[]', [1]]]]])), [0]]],
-            'export default ($0)=>{const $1=($2)=>{const $3=$2;let $4=$3;while(true){const $5=$4;if($5<3){const $6=true&&(($7)=>{const $8=$7;let $9=$8;while(true){const $10=$9;if($10<2){const $11=$10+1;$9=$11;continue;}else{return $10;}}})([1]);$4=$6;continue;}else{return $5;}}};return $1(0);};')
+            'export default ($0)=>{const $1=0;let $2=$1;while(true){const $3=$2;if($3<3){const $4=true&&(($5)=>{const $6=$5;let $7=$6;while(true){const $8=$7;if($8<2){const $9=$8+1;$7=$9;continue;}else{return $8;}}})([1]);$2=$4;continue;}else{return $3;}}};')
         // An unused frame slot is refused even when it holds a primitive.
         refuses(['=>', 1, [], ['()', loop([1], true, call(0)), [0]]], 'a frame slot the body never reads')
         // Source loop exits keep a condition/body allocation inside one round.
         // This bounded spelling retains its immutable iteration snapshot and
         // the exact raw graph and source round trip.
         writes(['=>', 0, [], ['()', loop([], ['.', one, 0], call(['.', one, 1])), [0]]],
-            'export default ()=>{const $0=($1)=>{const $2=$1;let $3=$2;while(true){const $4=$3;const $5=[1];if($5[0]){const $6=$5[1];$3=$6;continue;}else{return $4;}}};return $0(0);};')
+            'export default ()=>{const $0=0;let $1=$0;while(true){const $2=$1;const $3=[1];if($3[0]){const $4=$3[1];$1=$4;continue;}else{return $2;}}};')
         writes(['=>', 0, [], ['()', loop([], ['.', shared, 0], call(['.', shared, 1])), [0]]],
-            'export default ()=>{const $0=($1)=>{const $2=$1;let $3=$2;while(true){const $4=$3;const $5=[$4];if($5[0]){const $6=$5[1];$3=$6;continue;}else{return $4;}}};return $0(0);};')
+            'export default ()=>{const $0=0;let $1=$0;while(true){const $2=$1;const $3=[$2];if($3[0]){const $4=$3[1];$1=$4;continue;}else{return $2;}}};')
         // A condition or transition that reads the captures in another
         // order than the frame's reads them in place; the first parse
         // establishes the order the text reads them in.
         assertEq(rewrites(['=>', 1, [], ['()', loop([['arg', 0], ['[]', []]], true, call(['[]', [['frame', 1], ['frame', 0]]])), [0]]]),
-            'export default ($0)=>{const $1=[];const $2=($3)=>{const $4=$3;let $5=$4;while(true){const $6=$5;if(true){const $7=[$1,$0];$5=$7;continue;}else{return $6;}}};return $2(0);};')
+            'export default ($0)=>{const $1=[];const $2=0;let $3=$2;while(true){const $4=$3;if(true){const $5=[$1,$0];$3=$5;continue;}else{return $4;}}};')
         assertEq(rewrites(['=>', 1, [], ['()', loop([['arg', 0], ['[]', []], ['{}', []]], ['frame', 0], call(['[]', [['frame', 2], ['frame', 1]]])), [0]]]),
-            'export default ($0)=>{const $1=[];const $2={};const $3=($4)=>{const $5=$4;let $6=$5;while(true){const $7=$6;if($0){const $8=[$2,$1];$6=$8;continue;}else{return $7;}}};return $3(0);};')
+            'export default ($0)=>{const $1=[];const $2={};const $3=0;let $4=$3;while(true){const $5=$4;if($0){const $6=[$2,$1];$4=$6;continue;}else{return $5;}}};')
         assertEq(rewrites(['=>', 1, [], ['()', loop([['arg', 0], ['[]', []]], ['frame', 1], call(['frame', 0])), [0]]]),
-            'export default ($0)=>{const $1=[];const $2=($3)=>{const $4=$3;let $5=$4;while(true){const $6=$5;if($1){const $7=$0;$5=$7;continue;}else{return $6;}}};return $2(0);};')
+            'export default ($0)=>{const $1=[];const $2=0;let $3=$2;while(true){const $4=$3;if($1){const $5=$0;$3=$5;continue;}else{return $4;}}};')
         // code-only text spells a loop the same way inside a body, and a
         // loop function on its own as the loop `function_text` spells
-        assertEq(assertOk(tryFunctionText(['=>', 1, [], counted])), '($0)=>{const $1=($2)=>{let $3=$2;while((()=>{const $4=$3;return $4<$0;})()){const $5=$3;const $6=$5+2;$3=$6;}return $3;};return $1(0);}')
+        assertEq(assertOk(tryFunctionText(['=>', 1, [], counted])), '($0)=>{let $1=0;while((()=>{const $2=$1;return $2<$0;})()){const $3=$1;const $4=$3+2;$1=$4;}return $1;}')
         const text = assertOk(tryFunctionText(loop([], ['<', ['arg', 0], 2], call(['+', ['arg', 0], 1]))))
         assertEq(text, '($0)=>{let $1=$0;while((()=>{const $2=$1;return $2<2;})()){const $3=$1;const $4=$3+1;$1=$4;}return $1;}')
         // which is FunctionalScript: the front end reads it
