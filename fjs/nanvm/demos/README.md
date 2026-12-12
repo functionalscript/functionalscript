@@ -6,7 +6,8 @@ pages run the same source both ways, side by side, and show every step in
 between: the source, the Rust, and the WebAssembly text (WAT) of the
 functions compiled from it. [Sorting](./sort/README.md) and
 [Collatz](./collatz/README.md) also run a third route: IR `from_fast` +
-`linkAny` emitted directly to WebAssembly on NaNVM L0. The design is in
+`linkAny` emitted directly to WebAssembly, its runtime in the IR, on a
+JavaScript host. The design is in
 [`todo/wasm-demos.md`](../../../todo/wasm-demos.md).
 
 ## Programs
