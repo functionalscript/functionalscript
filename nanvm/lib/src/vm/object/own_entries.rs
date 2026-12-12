@@ -1,10 +1,8 @@
-use std::collections::{BTreeMap, btree_map::Entry};
+use core::{iter::FusedIterator, ops::Range};
+use std::collections::{BTreeMap, HashSet, btree_map::Entry};
 
 use super::Object;
-use crate::{
-    common::sized_index::SizedIndex,
-    vm::{IVm, Property, String, member_access::string_to_index},
-};
+use crate::vm::{Any, Property, String, member_access::string_to_index, storage};
 
 /// The `u32` value of `k` if ECMAScript's own-property enumeration treats it
 /// as an "array index" — the keys `JSON.stringify` (via
@@ -16,11 +14,154 @@ use crate::{
 /// [`Object::own_entries`] uses this to sort an object's array-index keys ahead
 /// of the rest, by this value rather than by the key's own text — `"10"`
 /// sorts after `"2"` numerically, the opposite of their lexicographic order.
-fn array_index_value<A: IVm>(k: &String<A>) -> Option<u32> {
+fn array_index_value(k: &String) -> Option<u32> {
     string_to_index(k).filter(|&n| n != u32::MAX)
 }
 
-impl<A: IVm> Object<A> {
+/// Check small lists for duplicate names in place. For larger static objects
+/// each distinct string has its own descriptor, so its address identifies it.
+const IN_PLACE: u32 = 16;
+
+struct EntryIndex {
+    first: u32,
+    last: u32,
+    sort_key: u32,
+}
+
+/// Own enumerable properties in ECMAScript order. The iterator retains the
+/// object so a property value can be loaded when its entry is requested.
+pub struct OwnEntries {
+    object: Object,
+    remaining: Range<u32>,
+    reordered: Option<Vec<EntryIndex>>,
+}
+
+impl OwnEntries {
+    fn key_index(&self, position: u32) -> u32 {
+        self.reordered
+            .as_ref()
+            .map_or(position, |order| order[position as usize].first)
+    }
+
+    fn value_index(&self, position: u32) -> u32 {
+        self.reordered
+            .as_ref()
+            .map_or(position, |order| order[position as usize].last)
+    }
+
+    fn position_at(&self, index: u32) -> u32 {
+        self.remaining
+            .clone()
+            .nth(index as usize)
+            .expect("own-entry index out of bounds")
+    }
+
+    /// The key at an offset from the current position. Panics out of bounds.
+    pub fn key_at(&self, index: u32) -> String {
+        self.object.key_at(self.key_index(self.position_at(index)))
+    }
+
+    /// The value at an offset from the current position. Panics out of bounds.
+    pub fn value_at(&self, index: u32) -> Any {
+        self.object
+            .value_at(self.value_index(self.position_at(index)))
+    }
+
+    /// The remaining keys in order, without loading their values.
+    pub fn keys(self) -> impl ExactSizeIterator<Item = String> + FusedIterator {
+        self.remaining
+            .clone()
+            .map(move |position| self.object.key_at(self.key_index(position)))
+    }
+}
+
+impl Iterator for OwnEntries {
+    type Item = Property;
+
+    fn next(&mut self) -> Option<Property> {
+        self.nth(0)
+    }
+
+    fn nth(&mut self, n: usize) -> Option<Property> {
+        let position = self.remaining.nth(n)?;
+        Some((
+            self.object.key_at(self.key_index(position)),
+            self.object.value_at(self.value_index(position)),
+        ))
+    }
+
+    fn last(mut self) -> Option<Self::Item> {
+        let offset = self.len().checked_sub(1)?;
+        self.nth(offset)
+    }
+
+    fn count(self) -> usize {
+        self.remaining.len()
+    }
+
+    fn size_hint(&self) -> (usize, Option<usize>) {
+        self.remaining.size_hint()
+    }
+}
+
+impl ExactSizeIterator for OwnEntries {}
+impl FusedIterator for OwnEntries {}
+
+impl Object {
+    /// Whether the property list, as it was written, already is
+    /// [`Object::own_entries`]: each key once, array-index keys first and
+    /// ascending, so a read by position or by key reads it in place, with
+    /// no reordering. For a large dynamic object the enumeration builds an
+    /// index instead of checking all pairs of property names.
+    ///
+    /// ```
+    /// use nanvm_lib::vm::{Object, String, ToAny, ToObject};
+    /// let of = |keys: &[&str]| -> Object {
+    ///     keys.iter().map(|k| (String::from_utf8(k), true.to_any())).collect::<Vec<_>>().to_object()
+    /// };
+    /// assert!(of(&["1", "2", "b", "a"]).lists_own_entries());
+    /// assert!(!of(&["2", "1"]).lists_own_entries());
+    /// assert!(!of(&["b", "1"]).lists_own_entries());
+    /// assert!(!of(&["b", "a", "b"]).lists_own_entries());
+    /// assert!(!of(&["1", "1"]).lists_own_entries());
+    /// ```
+    pub fn lists_own_entries(&self) -> bool {
+        let n = self.length();
+        let mut large_static = match &self.0 {
+            storage::Object::Static(descriptor) if n > IN_PLACE => {
+                Some((descriptor.0, HashSet::new()))
+            }
+            _ if n > IN_PLACE => return false,
+            _ => None,
+        };
+        let mut last: Option<u32> = None;
+        let mut other = false;
+        for i in 0..n {
+            let k = self.key_at(i);
+            match array_index_value(&k) {
+                Some(v) => {
+                    if other || last.is_some_and(|l| l >= v) {
+                        return false;
+                    }
+                    last = Some(v);
+                }
+                None => {
+                    let duplicate = match &mut large_static {
+                        Some((properties, seen)) => {
+                            !seen.insert(core::ptr::from_ref(properties[i as usize].0))
+                        }
+                        None => (0..i).any(|j| self.key_at(j) == k),
+                    };
+                    if duplicate {
+                        return false;
+                    }
+                    other = true;
+                }
+            }
+        }
+        true
+    }
+
     /// The own enumerable string-keyed entries, as `[[OwnPropertyKeys]]`
     /// lists them: each key once, holding its *last* value at its *first*
     /// position, array-index keys first, ascending by value, then every
@@ -28,63 +169,68 @@ impl<A: IVm> Object<A> {
     /// and an object spread copies (`Any::to_json`, `Any::object_spread`),
     /// so the two cannot disagree on order.
     ///
-    /// An object's property list is never deduplicated on construction
-    /// ([`Object::own_property`]'s doc comment), so one pass over it keeps
-    /// each key's first position and overwrites its value on every later
-    /// write, finding the key's slot through a map ordered by
-    /// [`String`]'s `Ord`: `O(n log n)` in the number of properties, where a
-    /// scan per key would be quadratic.
+    /// An ordered list with unique keys can be read directly. When the
+    /// original list needs normalization, the iterator indexes keys by their
+    /// first position and values by their last write. Both paths load a
+    /// value only when the caller asks for it.
     ///
     /// ```
-    /// use nanvm_lib::{naive::Naive, vm::{Any, IVm, Object, String, ToAny, ToObject}};
-    /// fn own_entries_test<A: IVm>() {
-    ///     let o: Object<A> = [
-    ///         ("b".into(), true.to_any()),
-    ///         ("1".into(), true.to_any()),
-    ///         ("b".into(), false.to_any()),
+    /// use nanvm_lib::vm::{Any, Object, String, ToAny, ToObject};
+    /// fn own_entries_test() {
+    ///     let o: Object = [
+    ///         (String::from_utf8("b"), true.to_any()),
+    ///         (String::from_utf8("1"), true.to_any()),
+    ///         (String::from_utf8("b"), false.to_any()),
     ///     ].to_object();
-    ///     let keys: Vec<String<A>> = o.own_entries().into_iter().map(|(k, _)| k).collect();
-    ///     assert_eq!(keys, [String::from("1"), String::from("b")]);
+    ///     let keys: Vec<String> = o.own_entries().keys().collect();
+    ///     assert_eq!(keys, [String::from_utf8("1"), String::from_utf8("b")]);
     /// }
-    /// own_entries_test::<Naive>();
+    /// own_entries_test();
     /// ```
-    pub fn own_entries(&self) -> Vec<Property<A>> {
-        let mut slots: BTreeMap<String<A>, usize> = BTreeMap::new();
-        let mut entries: Vec<Property<A>> = Vec::new();
+    pub fn own_entries(&self) -> OwnEntries {
+        self.clone().into_own_entries()
+    }
+
+    pub(in crate::vm) fn into_own_entries(self) -> OwnEntries {
+        let reordered = (!self.lists_own_entries()).then(|| self.ordered_indices());
+        let len = reordered
+            .as_ref()
+            .map_or_else(|| self.length(), |order| order.len() as u32);
+        OwnEntries {
+            object: self,
+            remaining: 0..len,
+            reordered,
+        }
+    }
+
+    fn ordered_indices(&self) -> Vec<EntryIndex> {
+        let mut slots: BTreeMap<String, usize> = BTreeMap::new();
+        let mut order: Vec<EntryIndex> = Vec::new();
         for i in 0..self.length() {
-            let (k, v) = &self[i];
-            match slots.entry(k.clone()) {
-                Entry::Occupied(slot) => entries[*slot.get()].1 = v.clone(),
+            match slots.entry(self.key_at(i)) {
+                Entry::Occupied(slot) => order[*slot.get()].last = i,
                 Entry::Vacant(slot) => {
-                    slot.insert(entries.len());
-                    entries.push((k.clone(), v.clone()));
+                    let sort_key = array_index_value(slot.key()).unwrap_or(u32::MAX);
+                    slot.insert(order.len());
+                    order.push(EntryIndex {
+                        first: i,
+                        last: i,
+                        sort_key,
+                    });
                 }
             }
         }
-        let mut index_entries: Vec<(u32, Property<A>)> = Vec::new();
-        let mut other_entries: Vec<Property<A>> = Vec::new();
-        for (k, v) in entries {
-            match array_index_value(&k) {
-                Some(n) => index_entries.push((n, (k, v))),
-                None => other_entries.push((k, v)),
-            }
-        }
-        index_entries.sort_by_key(|(n, _)| *n);
-        index_entries
-            .into_iter()
-            .map(|(_, entry)| entry)
-            .chain(other_entries)
-            .collect()
+        // Array indices stop at u32::MAX - 1. Stable sorting keeps all
+        // non-index keys, whose sort key is u32::MAX, in insertion order.
+        order.sort_by_key(|entry| entry.sort_key);
+        order
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::array_index_value;
-    use crate::{
-        naive::Naive,
-        vm::{Object, String, ToAny, ToObject, member_access::string_to_index},
-    };
+    use crate::vm::{Object, String, ToAny, ToObject, member_access::string_to_index};
 
     /// `array_index_value` is `string_to_index` but for one key,
     /// `"4294967295"`: an element read's index, never an own-key ordering's.
@@ -108,7 +254,7 @@ mod tests {
             (long.as_str(), None),
         ];
         for (key, expected) in cases {
-            let k: String<Naive> = key.into();
+            let k: String = String::from_utf8(key);
             assert_eq!(array_index_value(&k), expected, "{key:?}");
             let scanned = if key == "4294967295" {
                 Some(u32::MAX)
@@ -119,17 +265,129 @@ mod tests {
         }
     }
 
+    #[test]
+    fn large_static_enumeration_loads_only_requested_values() {
+        use crate::vm::{Any, StaticAny, StaticObject, ascii, static_value::descriptor_loads};
+
+        static OBJECT: StaticObject = StaticObject(&[
+            (&ascii("a"), StaticAny::Number(0.0)),
+            (&ascii("b"), StaticAny::Number(1.0)),
+            (&ascii("c"), StaticAny::Number(2.0)),
+            (&ascii("d"), StaticAny::Number(3.0)),
+            (&ascii("e"), StaticAny::Number(4.0)),
+            (&ascii("f"), StaticAny::Number(5.0)),
+            (&ascii("g"), StaticAny::Number(6.0)),
+            (&ascii("h"), StaticAny::Number(7.0)),
+            (&ascii("i"), StaticAny::Number(8.0)),
+            (&ascii("j"), StaticAny::Number(9.0)),
+            (&ascii("k"), StaticAny::Number(10.0)),
+            (&ascii("l"), StaticAny::Number(11.0)),
+            (&ascii("m"), StaticAny::Number(12.0)),
+            (&ascii("n"), StaticAny::Number(13.0)),
+            (&ascii("o"), StaticAny::Number(14.0)),
+            (&ascii("p"), StaticAny::Number(15.0)),
+            (&ascii("q"), StaticAny::Number(16.0)),
+        ]);
+        let object = Object::from_static(&OBJECT);
+        let before = descriptor_loads();
+        let mut entries = object.own_entries();
+        assert_eq!(entries.len(), 17);
+        assert_eq!(entries.key_at(16), String::from_utf8("q"));
+        assert_eq!(object.own_entries().count(), 17);
+        assert_eq!(
+            object.own_entries().keys().last(),
+            Some(String::from_utf8("q"))
+        );
+        assert_eq!(descriptor_loads(), before);
+        assert_eq!(
+            entries.nth(15),
+            Some((String::from_utf8("p"), Any::from(15.0)))
+        );
+        assert_eq!(entries.len(), 1);
+        assert_eq!(entries.value_at(0), Any::from(16.0));
+        assert_eq!(descriptor_loads(), before + 2);
+        assert_eq!(Any::from(object.clone()).object_spread().count(), 17);
+        assert_eq!(
+            Any::from(object).object_spread().nth(16),
+            Some((String::from_utf8("q"), Any::from(16.0)))
+        );
+        assert_eq!(descriptor_loads(), before + 3);
+    }
+
+    #[test]
+    fn last_loads_only_the_last_remaining_property() {
+        use crate::vm::{
+            Any, Property, StaticAny, StaticObject, ascii, static_value::descriptor_loads,
+        };
+
+        static OBJECT: StaticObject = StaticObject(&[
+            (&ascii("a"), StaticAny::Number(1.0)),
+            (&ascii("b"), StaticAny::Number(2.0)),
+            (&ascii("c"), StaticAny::Number(3.0)),
+        ]);
+
+        fn check<I: Iterator<Item = Property>>(entries: impl Fn() -> I) {
+            let mut partial = entries();
+            assert_eq!(
+                partial.next(),
+                Some((String::from_utf8("a"), Any::from(1.0)))
+            );
+            let before = descriptor_loads();
+            assert_eq!(
+                partial.last(),
+                Some((String::from_utf8("c"), Any::from(3.0)))
+            );
+            assert_eq!(descriptor_loads(), before + 1);
+
+            let mut exhausted = entries();
+            assert_eq!(exhausted.nth(3), None);
+            assert_eq!(exhausted.last(), None);
+            assert_eq!(descriptor_loads(), before + 1);
+        }
+
+        let object = Object::from_static(&OBJECT);
+        check(|| object.own_entries());
+        check(|| Any::from(object.clone()).object_spread());
+    }
+
+    #[test]
+    fn noncanonical_static_enumeration_indexes_first_key_and_last_value() {
+        use crate::vm::{
+            Any, StaticAny, StaticObject, StaticString, ascii, static_value::descriptor_loads,
+        };
+
+        static NAME: StaticString = ascii("name");
+        static OBJECT: StaticObject = StaticObject(&[
+            (&NAME, StaticAny::Boolean(false)),
+            (&ascii("10"), StaticAny::Number(10.0)),
+            (&NAME, StaticAny::Boolean(true)),
+            (&ascii("2"), StaticAny::Number(2.0)),
+        ]);
+        static REPEATED: StaticObject =
+            StaticObject(&[const { (&NAME, StaticAny::Boolean(false)) }; 17]);
+        let before = descriptor_loads();
+        let entries = Object::from_static(&OBJECT).own_entries();
+        assert_eq!(Object::from_static(&REPEATED).own_entries().len(), 1);
+        assert_eq!(entries.len(), 3);
+        assert_eq!(entries.key_at(0), String::from_utf8("2"));
+        assert_eq!(entries.key_at(1), String::from_utf8("10"));
+        assert_eq!(entries.key_at(2), String::from_utf8("name"));
+        assert_eq!(descriptor_loads(), before);
+        assert_eq!(entries.value_at(2), Any::from(true));
+        assert_eq!(descriptor_loads(), before + 1);
+    }
+
     const SIZE: u32 = 100_000;
 
-    fn key(i: u32) -> String<Naive> {
-        format!("k{i}").as_str().into()
+    fn key(i: u32) -> String {
+        String::from_utf8(format!("k{i}").as_str())
     }
 
     /// A size where a scan per key, quadratic, ran for seconds: one pass
     /// keeps every key, in insertion order.
     #[test]
     fn many_distinct_keys() {
-        let o: Object<Naive> = (0..SIZE)
+        let o: Object = (0..SIZE)
             .map(|i| (key(i), f64::from(i).to_any()))
             .to_object();
         let entries = o.own_entries();
@@ -144,7 +402,7 @@ mod tests {
     /// at its first position, holding the second write.
     #[test]
     fn many_repeated_keys() {
-        let o: Object<Naive> = (0..2 * SIZE)
+        let o: Object = (0..2 * SIZE)
             .map(|i| (key(i % SIZE), f64::from(i).to_any()))
             .to_object();
         let entries = o.own_entries();

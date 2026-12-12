@@ -103,7 +103,7 @@ Admitted-source fixed points and established scalar source spelling retain
 their existing contracts.
 
 The source consumer is the admitted-source adapter in
-[`js/ast/sugar`](../../js/ast/sugar/module.f.mjs). Source admission finishes
+[`js/ast/sugar`](../../js/ast/sugar/module.f.js). Source admission finishes
 before graph construction. Physical prepared FAST is never an input to this API.
 
 ## Helper construction
@@ -115,12 +115,20 @@ source pipeline. Entry values and captures are established at the original
 loop statement, including inside conditional regions. Unused loop results do
 not discard the loop's required evaluation.
 
-Other normal-exit loops use one recursive helper with an ordered state array.
-The array slots follow the explicit loop parameter order, so state signatures
-are not limited by the function fixed-parameter limit. Each continue packages
-all next values before the recursive call. Each break returns an ordered result
-array, including zero or one result; the caller projects the declared results
-and resumes after the loop. Input and result signatures are independent.
+Other normal-exit loops use one recursive helper whose parameters are the
+loop's state values in declared order, up to the shared function-length limit:
+each continue is a recursive call with the next values, and the caller enters
+it with the initial ones. One declared result is returned as it is. Any other
+count is returned by each break as an ordered result array, including zero
+results; the caller projects the declared results and resumes after the loop.
+Input and result signatures are independent.
+
+Loops with more state values than a function has parameters use one recursive
+helper with an ordered state array. The array slots follow the explicit loop
+parameter order, so state signatures are not limited by the function
+fixed-parameter limit. Each continue packages all next values before the
+recursive call, and each break returns an ordered result array for every count
+([terminal loops](../../compiler/todo/terminal-loops.md)).
 Sequential loops, loops in either conditional region and nested normal-exit
 loops retain their original entry point. A skipped region establishes neither
 entry values nor captures. An inner loop gets a new helper entry each reached
@@ -129,11 +137,10 @@ own following work and transitions.
 Already-established free values cross the helper boundary as ordinary captures.
 Caller-owned lazy values use the normal-exit memo transport described below.
 
-[`loop`](./loop/module.f.mjs) builds these helpers as normalized single-input
+[`loop`](./loop/module.f.js) builds these helpers as normalized single-input
 invocation loops, then the existing root resolver and ordinary function
-constructor produce their graphs. A helper's graph uses one array argument,
-direct self calls with the next state array, and direct result arrays, without
-completion tags. The loop call is shared by all result projections and remains
+constructor produce their graphs. A helper's graph uses one argument, direct
+self calls with the next state, and direct results, without completion tags. The loop call is shared by all result projections and remains
 required even when no result is used. Aggregate state-slot reads are required
 definitions at iteration entry, allowing inner helpers to capture established
 outer values. Otherwise-unused slots retain required read anchors. These reads
@@ -145,7 +152,7 @@ sharing normalization and repeated conversions stabilize.
 
 ## Shared lazy demand state
 
-[`loop/memo`](./loop/memo/module.f.mjs) preserves lazy identity
+[`loop/memo`](./loop/memo/module.f.js) preserves lazy identity
 across normal-exit helpers. Its lexical inventory selects deferred recipes used
 free by loops throughout the owner's eager statement and value regions; direct
 lazy reference aliases share the original cell. Selection also inspects deferred
@@ -266,7 +273,7 @@ inside a lazy value operand.
 
 ## Owning returns in value regions
 
-At source-function entry, the shared FAST [`returns`](../../js/ast/returns/module.f.mjs) pass lifts owning
+At source-function entry, the shared FAST [`returns`](../../js/ast/returns/module.f.js) pass lifts owning
 returns in direct plain value blocks and conditionals used as required
 initializers or return payloads. Within an exposed region, a single yielded
 value can expose another such region. Statement blocks and conditionals bind
@@ -286,8 +293,8 @@ arms.
 `instanceof` evaluates only its value operand and retains the literal `Array`
 constructor metadata. A returning operand skips the check; normal completion
 retains its Boolean result.
-Source logical tags stay outside eager lifting; their producer expands them
-to canonical conditionals before normalized FAST construction.
+A logical operator's right operand stays outside eager lifting, as a
+conditional's arms do; only its left operand lifts.
 
 Eager-call snapshots can retain redundant required anchors through the first
 round trips. The mixed recursive-call fixture stabilizes by its third graph
@@ -377,9 +384,47 @@ Blocks without a crossing deferred binding retain their identity and previous
 graph construction. Memo normalization runs before completion lowering and
 root matching at each owning block boundary.
 
+## Code after a top-level loop
+
+A loop at the top level of a function body, with one break, takes what
+follows it into that break: the statements after the loop and the body's exit
+stand where the loop ends, behind a definition of each result they read. The
+loop is then the terminal exit of the statements before it and has no normal
+result, so its helper builds no result array and its caller projects none. A
+return inside the loop and the code after it are both the helper's own
+result, with no completion packet between them. A result the break computes
+is evaluated there, read or not. The loops of one body are taken from the
+last to the first, so a later loop ends the break of an earlier one. An input
+the loop forwards unchanged is not its state
+([`loop/invariant`](../../js/ast/loop/invariant/module.f.js)): the loop and
+the moved code read it where it stands.
+
+[`exitLoops`](./loop/module.f.js) runs after memo and owning-tail-call
+normalization and before completion lowering. A loop stays a statement, with
+the helper and the results described above, where
+
+- it is a fold, which keeps its own iteration protocol;
+- it has no break, or more than one, which would each repeat the following
+  code;
+- its break stands in a value or in a nested loop;
+- the body returns its one changing result as it is, which is the helper's
+  result already;
+- its break alone reads a name, other than a parameter of the loop, for a
+  result the following code does not read: the name would lose its reader,
+  and a helper captures nothing its body does not read;
+- the body defers an initializer, a lazy definition of a computed value: a
+  break establishes each value it names, and a definition of a name does not;
+- a self tail call follows it, or the function is its invocation loop
+  already. The call is the function's own while it follows the loop, and
+  shared tail-loop recovery makes a `while` of it; moved into the break it
+  would be the helper's, relayed to the invocation as a completion packet.
+
+A loop in a conditional region or in another loop is not at the top level
+and is unchanged ([terminal loops](../../compiler/todo/terminal-loops.md)).
+
 ## Enclosing-function returns
 
-[`loop/completions`](./loop/completions/module.f.mjs) carries statement-level
+[`loop/completions`](./loop/completions/module.f.js) carries statement-level
 returns and outer-loop transfers through helpers. A terminal loop has no normal
 completion: return-only helpers carry the owning function's result directly,
 and several outward exit kinds dispatch exhaustively over their actual cases.
@@ -457,14 +502,14 @@ following result processing retains a separate helper.
 
 The general root domain uses the complete invocation signature:
 zero through sixteen fixed parameters, optional rest, and one opaque public
-result. [`loop/root`](./loop/root/module.f.mjs) checks that each loop entry
+result. [`loop/root`](./loop/root/module.f.js) checks that each loop entry
 aliases the corresponding current argument and the function directly returns
 that loop's one result. The shared invocation-alias inventory also admits
 prefix references to already established captures and self values. Those
 references introduce no computation or identity; they do not qualify as loop
 entry arguments. Computations, allocations and unestablished lazy values
-remain outside the root prefix. Binding and
-target object identities determine correspondence; presentation indices do not.
+remain outside the root prefix. Binding numbers and
+target object identities determine correspondence; target indices do not.
 The existing scalar reconstruction takes priority and retains its exact shape.
 The body reads invocation inputs through loop iteration bindings. A free read of
 an original function parameter or its transitive prefix alias prevents reuse:

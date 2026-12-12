@@ -1,10 +1,7 @@
 use super::Object;
-use crate::{
-    common::sized_index::SizedIndex,
-    vm::{Any, IVm, String},
-};
+use crate::vm::{Any, String};
 
-impl<A: IVm> Object<A> {
+impl Object {
     /// `Object.getOwnPropertyDescriptor(self, key)?.value` — a flat lookup
     /// by key, with no getter invocation and no prototype chain to walk.
     /// `nanvm-lib` objects have no `__proto__`/prototype chain at all, so
@@ -16,41 +13,34 @@ impl<A: IVm> Object<A> {
     /// uses this.
     ///
     /// Searches from the *last* entry backward: an object's property list
-    /// is never deduplicated on construction (`fjs/edag/module.f.mjs`'s own
+    /// is never deduplicated on construction (`fjs/edag/module.f.js`'s own
     /// comment on `'{}'`: "duplicate keys are allowed with the later entry
     /// winning"), so the last-written entry for a repeated key is the one
     /// a lookup must answer with, not the first.
     ///
     /// ```
-    /// use nanvm_lib::{naive::Naive, vm::{Any, IVm, Object, ToObject}};
-    /// fn own_property_test<A: IVm>() {
-    ///     let o: Object<A> = [("a".into(), Any::undefined())].to_object();
-    ///     assert_eq!(o.own_property(&"a".into()), Some(Any::undefined()));
-    ///     assert_eq!(o.own_property(&"b".into()), None);
+    /// use nanvm_lib::vm::{Any, Object, String, ToObject};
+    /// fn own_property_test() {
+    ///     let o: Object = [(String::from_utf8("a"), Any::undefined())].to_object();
+    ///     assert_eq!(o.own_property(&String::from_utf8("a")), Some(Any::undefined()));
+    ///     assert_eq!(o.own_property(&String::from_utf8("b")), None);
     /// }
     ///
-    /// own_property_test::<Naive>();
+    /// own_property_test();
     /// ```
-    pub fn own_property(&self, key: &String<A>) -> Option<Any<A>> {
-        (0..self.length())
-            .rev()
-            .map(|i| &self[i])
-            .find(|(k, _)| k == key)
-            .map(|(_, v)| v.clone())
+    pub fn own_property(&self, key: &String) -> Option<Any> {
+        self.0.own_property(key)
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use crate::{
-        naive::Naive,
-        vm::{Object, String, ToAny, ToObject},
-    };
+    use crate::vm::{Object, String, ToAny, ToObject};
 
-    type T = Object<Naive>;
+    type T = Object;
 
-    fn key(s: &str) -> String<Naive> {
-        s.into()
+    fn key(s: &str) -> String {
+        String::from_utf8(s)
     }
 
     #[test]

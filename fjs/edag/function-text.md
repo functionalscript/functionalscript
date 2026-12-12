@@ -1,13 +1,14 @@
 # A function's text in the EDAG interpreters
 
-Amnesia and memo retain function bodies and evaluated captures as `EdagValue`s.
-Their shared [conversion](./value/convert/module.f.mjs) uses canonical code
+Amnesia and memo retain a function's body and evaluated captures in its
+description, which the host function standing for it answers.
+Their shared [conversion](./host/convert/module.f.js) uses canonical code
 rendered from the EDAG for explicit `String(f)` and indirect conversion through
 arrays, object coercion, keys and built-in methods. Neither interpreter creates
 host callables or overrides a host function's `toString`.
 
 The trusted `functionText(analysis, index): string` entry in the
-[serializer](../compiler/serializer/module.f.mjs) renders every admitted body
+[serializer](../compiler/serializer/module.f.js) renders every admitted body
 through EDAG → normalized FAST → common preparation → JavaScript syntax.
 Source serialization, runtime-value output and Rust output share that
 conversion and preparation; they select their own output form. `tryFunctionText`
@@ -33,7 +34,7 @@ function text describes its code, independently of the chosen execution model.
 This is code-only text, not a serialization of captured values, a FJS source
 round trip or an implementation of callable runtime compilation. Source
 serialization through `tryStringify` remains partial. Callable runtime
-compilation uses [`value/to_unknown`](./value/to_unknown/module.f.mjs) and the
+compilation uses [`value/to_unknown`](./value/to_unknown/module.f.js) and the
 JavaScript value emitter. `compiler/transpiler.transpile` uses that boundary
 for ordinary runtime exports; the
 [value contract](./values.md#runtime-compilation) describes target support.
@@ -50,7 +51,7 @@ in `fjs/types/function/length`. Their text was accepted as the host's in
 [#2469](https://github.com/functionalscript/functionalscript/pull/2469).
 Changing those closures with a `Proxy`, property mutation or a JavaScript import
 was rejected in [#2418](https://github.com/functionalscript/functionalscript/pull/2418).
-Keeping code as represented data removes that need. Both interpreters now
+Keeping code as data removes that need. Both interpreters now
 check canonical text, including the corpus's cases that the independent
 JavaScript reference still skips because its function text is host-defined.
 
@@ -71,26 +72,38 @@ change across this deliberate migration under the
 Function arity, successful evaluation, required failures, captured allocation
 identity and lazy sharing retain their existing contracts. Representative exact
 spellings and host behavior are pinned by the
-[function-text proofs](../compiler/serializer/function_text/proof.f.mjs) and the
+[function-text proofs](../compiler/serializer/function_text/proof.f.js) and the
 [prepared JavaScript proofs](../js/ast/serializer/proof.mjs).
 
-## Conditional representation of short-circuit expressions
+## A function used once
 
-Source `&&`, `||` and `??` now lower to conditionals before canonical EDAG
-construction. The left operand is established once in its original evaluation
-region, and each selected arm returns the original operand value. Code-only
-text therefore uses conditional syntax; for example, a two-parameter `a && b`
-body has the form `($0,$1)=>$0?$1:$0`. Nullish choice uses strict comparisons
-with `null` and primitive `undefined`, preserving ordinary falsy values and
-source name shadowing.
+[Common preparation](../js/ast/prepare/inline/README.md) writes a function
+that is defined and called once in a body where its call stood. That is part
+of the body's code, so its text holds it in every host:
+`($0)=>{const $1=($2)=>$2+$0;return $1(2);}` is `($0)=>2+$0`. This changes
+the text of such functions under the function-source exception, as the loop
+forms below did.
 
-This is a deliberate graph-schema and function-text migration. Former EDAG
-logical tags are rejected at checked graph boundaries; they are not retained
-as an alternate serializer input. Source syntax remains supported. Newly
-canonical graphs have their own structure and hash, and repeated conversions
-stabilize without restoring logical tags or accumulating wrappers. Captured
-identity, required left-operand work, skipped right-operand failures and exact
-returned values retain their existing semantic contracts.
+A function a body captures is a value, of which its text says nothing. Rust
+output also writes a captured function that is called once into the function
+that captures it, and that function answers with the text it had: its
+prepared form carries the function its text is written from. `n => step(n)`
+is `($1)=>$0($1)` in every host, whether or not `step` is a function of its
+own in the output.
+
+## Logical operators
+
+Source `&&`, `||` and `??` are [EDAG nodes](./README.md#logical-operators) of
+their own, and code-only text writes each as itself: a two-parameter `a && b`
+body has the form `($0,$1)=>$0&&$1`. A right operand with statements of its
+own is a function made and called in place, evaluated only where the operator
+selects it. A conditional is written as a conditional, `a ? a : b` included:
+the writer recognizes no conditional as an operator.
+
+Graphs built while the operators were lowered to conditionals hold only
+conditionals, which stay valid, so their text is unchanged. Captured identity,
+required left-operand work, skipped right-operand failures and exact returned
+values retain their existing semantic contracts.
 
 ## A loop
 

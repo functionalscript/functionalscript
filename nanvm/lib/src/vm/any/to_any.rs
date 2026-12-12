@@ -1,13 +1,11 @@
 use super::Any;
-use crate::vm::{IVm, Unpacked};
 
 pub trait ToAny {
-    fn to_any<A: IVm>(self) -> Any<A>
+    fn to_any(self) -> Any
     where
-        Self: Into<Unpacked<A>>,
+        Self: Into<Any>,
     {
-        let unpacked: Unpacked<A> = self.into();
-        Any(unpacked.into())
+        self.into()
     }
 }
 

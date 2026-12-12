@@ -26,9 +26,10 @@ const chunks = list => () => {
     const value = trampoline(list)
     if (value === null) { return null }
     if (value instanceof Array) { return [value] }
+    const tail = chunks(value.tail)
     return 'head' in value
-        ? concat(chunks(value.head))(chunks(value.tail))
-        : { first: [value.first], tail: chunks(value.tail) }
+        ? concat(chunks(value.head))(tail)
+        : { first: [value.first], tail }
 }
 
 /**

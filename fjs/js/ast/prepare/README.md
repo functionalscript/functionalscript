@@ -22,7 +22,17 @@ iterations retain separate first-demand lifetimes. A failed initializer leaves
 the completion flag unset. Serializers implement that declared memo protocol;
 they do not decide where a value is established.
 
-An eligible function-level statement conditional with one result first becomes
+A function used once is first written where its one call stood
+([a function used once in its caller](./inline/README.md)): no closure is
+made and nothing is called. Default preparation takes every such function,
+wherever its call stands, in the function that defines it or in the one that
+captures it; source preparation takes a loop helper the function's exit
+returns, and nothing else. The steps below see the result. A prepared
+function that took in what a function it captured did carries `text`: the
+function it was, prepared alone, which its
+[text](../../../edag/function-text.md) is written from.
+
+An eligible function-level statement conditional with one result then becomes
 an [immutable parameterized continuation](./joins/README.md). Required prefix
 work stays in the function; only the normally reached suffix moves into the
 helper. Arm-local values enter through its parameter, established outer values
@@ -94,6 +104,14 @@ lifetimes. The prepared `while` names its final result directly, avoiding a
 second mutable source variable or an extra result alias on re-entry. Default
 preparation and standalone function text retain the independent-slot plan.
 
+A source function that returns its last loop's one result at once is written
+with that loop as its exit: `while (true)` over one `let` per input, each
+break a `return` of its value, and no result slot or state array. The text
+reads back as a loop over aliases of the function's own parameters, which is
+the function the graph held, so a helper of several arguments is its own fixed
+point. A `for…of` keeps its own spelling, and a function that computes from
+the result, or breaks inside a value, keeps the layouts below.
+
 A loop without a break to its own target cannot complete normally. Shared
 preparation omits its result storage and projections, then stops following work
 in the containing statement region. Result-free conditionals and statement blocks
@@ -125,7 +143,7 @@ the transition. A transition that returns its unchanged parameter needs no
 write and has `mutable: false`. This preserves the existing source loop
 spelling while keeping slot selection common to both targets.
 
-The shared [`plain-loop plan`](../loop/plain/module.f.mjs) also recognizes a
+The shared [`plain-loop plan`](../loop/plain/module.f.js) also recognizes a
 one-state helper with required entry definitions, a terminal condition, a
 define-only continuing arm and one computed normal result. This is the shape
 of aggregate helpers for plain source loops. Entry computations run in the
@@ -305,7 +323,7 @@ fixed point. Shared sequences established as ordinary bindings by common
 placement can reach source output, while remaining genuine lazy definitions
 retain the source admission pass's existing refusal.
 
-The shared FAST [`returns`](../returns/module.f.mjs) pass exposes owning returns
+The shared FAST [`returns`](../returns/module.f.js) pass exposes owning returns
 at member and optional-call boundaries before physical lowering. Preparation
 invokes it with the current function owner and refreshes the summary for the
 new regions and bindings. Lookup remains before arguments, member calls retain
@@ -326,6 +344,55 @@ nested unary operations, binary operations, property accesses and final-value
 blocks containing required definitions. This is evidence for those preparation
 shapes; target parser and runtime limits belong to their respective boundaries.
 
-Logical source spellings reach this pass as required definitions and explicit
-conditionals. Preparation has no separate short-circuit lowering policy: it
-preserves the established left operand and the selected conditional region.
+A logical operator whose right operand transfers outward becomes the
+conditional it selects with ([`logicalChoice`](../module.f.js)): the left
+operand established once in a required definition, and the right operand's
+statements kept in its selected region. Any other right operand prepares to a
+value alone and stays the operator's lazy operand.
+
+## `for…of` statements
+
+Under `sourceLoops`, a block's guard followed by its loop
+([`forOfLoopOf`](../loop/for_of/module.f.js)) is prepared as one
+`['for-of', { target, item, source, body }]` statement after a mutable slot
+for each variable. The statement has no state of its own: a round writes
+the slots, and what follows the loop reads them. A round ends at its end,
+or, where it is a decision of its ends, at a `continue` that closes each
+arm. The guard's operand supplies the iterable expression in the header.
+Source readback lowers this statement to EDAG `tryFold`. Other targets
+consume their usual loop or fold representation.
+
+- **Writes.** A block that ends a round writes the variables it changes.
+  A definition of that block the round reads once, as a variable's next
+  value, becomes that variable's write where it stood. An inner `for…of`
+  of that block that takes the variable itself at entry and answers its
+  next value, and reads it nowhere else, counts in the variable's own
+  slot. Every other write closes the block, in variable order.
+- **Reads.** A variable reads as its slot. Where that would read a write
+  of the same round — anything reads it after its write, or a lazy
+  definition reads it — or a function of the round captures it, the round
+  names it first, `const v = s`: source refuses a captured variable that
+  is reassigned.
+- **Results.** A result is its slot; one a later function captures is
+  named after the loop for the same reason.
+- **`continue`.** A round with ends of its own is a decision, an `if`
+  without results that closes it, each arm an end or a decision in turn.
+  An end hands on references and primitives alone, so each write is an
+  assignment the source made. Each end is written in the exact form: the
+  writes of what that end changes, then `continue;`, the last arm's
+  included. An `if` neither arm
+  of which completes is followed by its second arm, `if(c){…continue;}…`,
+  as source follows an arm that ends in `continue`.
+
+```js
+// source
+for (const x of xs) { if (x < 0) { continue } t = t + x }
+// written
+for(const $2 of $0){if($2<0){continue;}$1=$1+$2;continue;}
+```
+
+On readback, each arm ends the round with its next state. Writing both
+arms to fall through would change the graph.
+
+The [proofs](./for_of.proof.f.js) pin each rule's text. Bodies with a
+`break` or a `return` are [open](./todo/for-of-exits.md).

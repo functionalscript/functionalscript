@@ -1,11 +1,11 @@
 use crate::{
     common::sized_index::SizedIndex,
     sign::Sign,
-    vm::{BigInt, IContainer, IVm},
+    vm::{BigInt, IContainer},
 };
 use core::fmt::{Debug, Formatter, Result, Write};
 
-impl<A: IVm> Debug for BigInt<A> {
+impl Debug for BigInt {
     fn fmt(&self, f: &mut Formatter<'_>) -> Result {
         if self.is_zero() {
             return f.write_str("0n");
@@ -21,9 +21,9 @@ impl<A: IVm> Debug for BigInt<A> {
         // helper's first-item test to choose the padding. The loop's twin is
         // `Display`'s decimal group join, which has no separator.
         let last = items.length() - 1;
-        write!(f, "{:X}", items[last])?;
+        write!(f, "{:X}", items.item(last))?;
         for i in (0..last).rev() {
-            write!(f, "_{:016X}", items[i])?;
+            write!(f, "_{:016X}", items.item(i))?;
         }
         f.write_char('n')
     }

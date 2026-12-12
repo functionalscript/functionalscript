@@ -1,10 +1,10 @@
 use super::{Array, create::create};
 use crate::{
     common::sized_index::SizedIndex,
-    vm::{Any, Function, IVm, Unpacked},
+    vm::{Any, Function},
 };
 
-impl<A: IVm> Array<A> {
+impl Array {
     /// `Array.prototype.flat(depth)`
     /// (<https://tc39.es/ecma262/#sec-array.prototype.flat>) over a depth
     /// already converted: a new array with every element that is an array
@@ -13,10 +13,9 @@ impl<A: IVm> Array<A> {
     /// limit is the `RangeError` [`create`] throws, counted before anything
     /// is built.
     ///
-    /// Nesting is walked on a heap stack. Destruction still depends on the VM:
-    /// a consuming wrapper can overflow when it releases a sole-owned deep
-    /// `Naive` receiver. See `nanvm/lib/todo/array-deep-nesting.md`.
-    pub(crate) fn flat(&self, depth: f64) -> Array<A> {
+    /// Nesting is walked on a heap stack. A consuming wrapper can overflow when it releases a sole-owned deep
+    /// receiver. See `nanvm/lib/todo/array-deep-nesting.md`.
+    pub(crate) fn flat(&self, depth: f64) -> Array {
         let len = flat_length(self.clone().into_iter(), depth);
         create(len, built(|| flatten(self.clone().into_iter(), depth)))
     }
@@ -25,8 +24,8 @@ impl<A: IVm> Array<A> {
     /// (<https://tc39.es/ecma262/#sec-array.prototype.flatmap>): `map` and
     /// then one level of `flat` — an answer that is an array is spliced in,
     /// its own elements as they are, and any other answer appended.
-    pub(crate) fn flat_map(&self, f: &Function<A>) -> Array<A> {
-        let answers: Vec<Any<A>> = (0..self.length()).map(|i| self.visit(f, i)).collect();
+    pub(crate) fn flat_map(&self, f: &Function) -> Array {
+        let answers: Vec<Any> = (0..self.length()).map(|i| self.visit(f, i)).collect();
         let len = flat_length(answers.iter().cloned(), 1.0);
         create(len, built(|| flatten(answers.into_iter(), 1.0)))
     }
@@ -34,13 +33,13 @@ impl<A: IVm> Array<A> {
 
 /// The elements `build` answers, built on the first `next`, so none are
 /// built when [`create`] refuses the length without iterating.
-fn built<A: IVm>(build: impl FnOnce() -> Vec<Any<A>>) -> impl Iterator<Item = Any<A>> {
+fn built(build: impl FnOnce() -> Vec<Any>) -> impl Iterator<Item = Any> {
     std::iter::once(build).flat_map(|build| build())
 }
 
 /// One array being walked: what is left of it and the `depth` it is
 /// flattened to.
-type Walk<'a, A> = (Box<dyn Iterator<Item = Any<A>> + 'a>, f64);
+type Walk<'a> = (Box<dyn Iterator<Item = Any> + 'a>, f64);
 
 /// The length [`flatten`] would answer, counted without building it. An
 /// array whose own elements are not flattened further counts as its
@@ -49,9 +48,9 @@ type Walk<'a, A> = (Box<dyn Iterator<Item = Any<A>> + 'a>, f64);
 ///
 /// The arrays being walked are a stack on the heap, so a nesting of any depth
 /// is counted in constant stack.
-fn flat_length<'a, A: IVm + 'a>(items: impl Iterator<Item = Any<A>> + 'a, depth: f64) -> u64 {
+fn flat_length<'a>(items: impl Iterator<Item = Any> + 'a, depth: f64) -> u64 {
     const PAST: u64 = u32::MAX as u64 + 1;
-    let mut stack: Vec<Walk<'a, A>> = vec![(Box::new(items), depth)];
+    let mut stack: Vec<Walk<'a>> = vec![(Box::new(items), depth)];
     let mut n: u64 = 0;
     while let Some((items, depth)) = stack.last_mut() {
         let depth = *depth;
@@ -59,11 +58,9 @@ fn flat_length<'a, A: IVm + 'a>(items: impl Iterator<Item = Any<A>> + 'a, depth:
             None => {
                 stack.pop();
             }
-            Some(item) => match Unpacked::from(item) {
-                Unpacked::Array(a) if depth > 1.0 => {
-                    stack.push((Box::new(a.into_iter()), depth - 1.0))
-                }
-                Unpacked::Array(a) if depth > 0.0 => n += u64::from(a.length()),
+            Some(item) => match item {
+                Any::Array(a) if depth > 1.0 => stack.push((Box::new(a.into_iter()), depth - 1.0)),
+                Any::Array(a) if depth > 0.0 => n += u64::from(a.length()),
                 _ => n += 1,
             },
         }
@@ -77,8 +74,8 @@ fn flat_length<'a, A: IVm + 'a>(items: impl Iterator<Item = Any<A>> + 'a, depth:
 /// `FlattenIntoArray`: each item, or, for an item that is an array while
 /// `depth` is above zero, its own elements flattened one level less, on a
 /// heap stack like [`flat_length`].
-fn flatten<'a, A: IVm + 'a>(items: impl Iterator<Item = Any<A>> + 'a, depth: f64) -> Vec<Any<A>> {
-    let mut stack: Vec<Walk<'a, A>> = vec![(Box::new(items), depth)];
+fn flatten<'a>(items: impl Iterator<Item = Any> + 'a, depth: f64) -> Vec<Any> {
+    let mut stack: Vec<Walk<'a>> = vec![(Box::new(items), depth)];
     let mut out = Vec::new();
     while let Some((items, depth)) = stack.last_mut() {
         let depth = *depth;
@@ -86,10 +83,8 @@ fn flatten<'a, A: IVm + 'a>(items: impl Iterator<Item = Any<A>> + 'a, depth: f64
             None => {
                 stack.pop();
             }
-            Some(item) => match Unpacked::from(item.clone()) {
-                Unpacked::Array(a) if depth > 0.0 => {
-                    stack.push((Box::new(a.into_iter()), depth - 1.0))
-                }
+            Some(item) => match item {
+                Any::Array(a) if depth > 0.0 => stack.push((Box::new(a.into_iter()), depth - 1.0)),
                 _ => out.push(item),
             },
         }
@@ -100,20 +95,15 @@ fn flatten<'a, A: IVm + 'a>(items: impl Iterator<Item = Any<A>> + 'a, depth: f64
 #[cfg(test)]
 mod tests {
     use super::Array;
-    use crate::{
-        naive::Naive,
-        vm::{Any, ToAny, ToArray, error, test::assert_throws},
-    };
-
-    type A = Naive;
+    use crate::vm::{Any, ToAny, ToArray, error, test::assert_throws};
 
     /// `[1, [2, [3]]]`.
-    fn nested() -> Array<A> {
-        let three: Any<A> = [3.0.to_any()].to_array().to_any();
-        let two: Any<A> = [2.0.to_any(), three].to_array().to_any();
+    fn nested() -> Array {
+        let three: Any = [3.0.to_any()].to_array().to_any();
+        let two: Any = [2.0.to_any(), three].to_array().to_any();
         [1.0.to_any(), two].to_array()
     }
-    fn length(a: Array<A>) -> usize {
+    fn length(a: Array) -> usize {
         a.into_iter().count()
     }
 
@@ -123,7 +113,7 @@ mod tests {
         assert_eq!(length(nested().flat(-1.0)), 2);
         assert_eq!(length(nested().flat(1.0)), 3);
         assert_eq!(length(nested().flat(f64::INFINITY)), 3);
-        let flat: Vec<Any<A>> = nested().flat(f64::INFINITY).into_iter().collect();
+        let flat: Vec<Any> = nested().flat(f64::INFINITY).into_iter().collect();
         assert_eq!(flat, vec![1.0.to_any(), 2.0.to_any(), 3.0.to_any()]);
     }
 
@@ -131,8 +121,8 @@ mod tests {
     /// past the limit: refused, and counted without building a thing.
     #[test]
     fn too_long_is_refused_before_it_is_built() {
-        let wide: Any<A> = (0..1u32 << 16).map(|_| 0.0.to_any()).to_array().to_any();
-        let shared: Array<A> = (0..1u32 << 16).map(|_| wide.clone()).to_array();
+        let wide: Any = (0..1u32 << 16).map(|_| 0.0.to_any()).to_array().to_any();
+        let shared: Array = (0..1u32 << 16).map(|_| wide.clone()).to_array();
         assert_throws(|| shared.flat(1.0), error::array_too_long());
         assert_eq!(length(shared.flat(0.0)), 1 << 16);
     }
@@ -155,14 +145,12 @@ mod tests {
             let two = Array::try_from(chain.clone()).unwrap().flat(2.0);
             assert_eq!(length(two), 1);
 
-            let every = (0..DEPTH)
-                .rev()
-                .fold(Nullish::Null.to_any::<A>(), |inner, i| {
-                    [(i as f64).to_any(), inner].to_array().to_any()
-                });
+            let every = (0..DEPTH).rev().fold(Nullish::Null.to_any(), |inner, i| {
+                [(i as f64).to_any(), inner].to_array().to_any()
+            });
             leak(every.clone());
             let flat = Array::try_from(every.clone()).unwrap().flat(f64::INFINITY);
-            let items: Vec<Any<A>> = flat.into_iter().collect();
+            let items: Vec<Any> = flat.into_iter().collect();
             assert_eq!(items.len(), DEPTH + 1);
             assert_eq!(items[0], 0.0.to_any());
             assert_eq!(items[DEPTH - 1], ((DEPTH - 1) as f64).to_any());

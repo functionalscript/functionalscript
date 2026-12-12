@@ -73,12 +73,12 @@ a caught trap. Stable Rust cannot write that global itself, which is why
 the host does it and `recover()` does not. A runtime that keeps no stack
 in linear memory exports no such global, and the host skips the step.
 
-**Recovery requires an intact runtime.** A native NaNVM build with panic
-unwinding runs the abandoned frames' destructors before the ABI translates
-the VM throw to an L0 trap. With `panic = "abort"`, an explicit L0 `throw`
-still records its value, but an internal Rust panic traps immediately.
-The host must discard the instance after such a panic. It has no L0
-throw record or guarantee that all borrows have ended.
+**A VM throw crosses the ABI as an L0 throw.** On native builds with
+unwinding, the ABI catches the original value after the VM frames unwind.
+The dedicated L0 Wasm instance installs a handler that records the value
+and traps immediately. Its operators run outside the handle table's mutable
+borrow. The host can read the value and recover handles, but a trap skips
+Rust destructors. Standalone Wasm demos have no L0 handler.
 
 ## Checked
 

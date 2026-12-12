@@ -1,11 +1,8 @@
 use super::radix::chunk;
-use crate::{
-    sign::Sign,
-    vm::{BigInt, IVm},
-};
+use crate::{sign::Sign, vm::BigInt};
 use core::fmt::{Display, Formatter, Result, Write};
 
-impl<A: IVm> Display for BigInt<A> {
+impl Display for BigInt {
     fn fmt(&self, f: &mut Formatter<'_>) -> Result {
         if self.is_zero() {
             return f.write_char('0');

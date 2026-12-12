@@ -1,10 +1,10 @@
 use super::{Array, create::create};
-use crate::vm::{Any, Function, IVm, Nullish, String, ToArray, Unpacked};
+use crate::vm::{Any, Function, String, ToArray};
 
 /// An element beside its `ToString`, the key the default order sorts by.
-type Keyed<A> = (String<A>, Any<A>);
+type Keyed = (String, Any);
 
-impl<A: IVm> Array<A> {
+impl Array {
     /// `Array.prototype.toSorted(compare)`
     /// (<https://tc39.es/ecma262/#sec-array.prototype.tosorted>) over a
     /// comparator already checked: a new array of the elements in a stable
@@ -29,18 +29,13 @@ impl<A: IVm> Array<A> {
     ///
     /// A comparator's first throw stops the stable merge sort. If the
     /// comparator is inconsistent, ECMAScript leaves the order to the engine.
-    pub(crate) fn to_sorted(&self, compare: Option<Function<A>>) -> Array<A> {
-        let (defined, undefined): (Vec<Any<A>>, Vec<Any<A>>) =
-            self.clone().into_iter().partition(|v| {
-                !matches!(
-                    Unpacked::from(v.clone()),
-                    Unpacked::Nullish(Nullish::Undefined)
-                )
-            });
+    pub(crate) fn to_sorted(&self, compare: Option<Function>) -> Array {
+        let (defined, undefined): (Vec<Any>, Vec<Any>) =
+            self.clone().into_iter().partition(|v| !v.is_undefined());
         let sorted = match compare {
             None if defined.len() < 2 => defined,
             None => {
-                let keyed: Vec<Keyed<A>> = defined
+                let keyed: Vec<Keyed> = defined
                     .into_iter()
                     .map(|v| (v.clone().to_string(), v))
                     .collect();
@@ -87,26 +82,28 @@ fn merge_sort<T: Clone>(mut items: Vec<T>, after: &impl Fn(&T, &T) -> bool) -> V
 #[cfg(test)]
 mod tests {
     use super::merge_sort;
+    use crate::vm::String;
     use crate::vm::test::function::throws;
     use crate::{
         common::sized_index::SizedIndex,
-        naive::Naive,
         vm::{Any, Array, ToAny, ToArray, ToObject, test::assert_throws, throw},
     };
-
-    type A = Naive;
 
     /// Fewer than two defined elements are never compared, so never
     /// converted: `[x, undefined].toSorted()` answers even where `x`'s own
     /// `toString` throws, and `[x, x].toSorted()` throws it.
     #[test]
     fn a_lone_element_is_not_converted() {
-        let f: Any<A> = throws("boom".into());
-        let x = || [("toString".into(), f.clone())].to_object().to_any();
-        let lone: Array<A> = [x(), Any::undefined()].to_array();
+        let f: Any = throws(String::from_utf8("boom").into());
+        let x = || {
+            [(String::from_utf8("toString"), f.clone())]
+                .to_object()
+                .to_any()
+        };
+        let lone: Array = [x(), Any::undefined()].to_array();
         assert_eq!(lone.to_sorted(None).length(), 2);
-        let pair: Array<A> = [x(), x()].to_array();
-        assert_throws(|| pair.to_sorted(None), "boom".into());
+        let pair: Array = [x(), x()].to_array();
+        assert_throws(|| pair.to_sorted(None), String::from_utf8("boom").into());
     }
 
     #[test]
@@ -122,7 +119,7 @@ mod tests {
             || {
                 merge_sort([2, 1, 3].to_vec(), &|a, b| {
                     if *a == 3 || *b == 3 {
-                        throw(3.0.to_any::<A>())
+                        throw(3.0.to_any())
                     }
                     a > b
                 })

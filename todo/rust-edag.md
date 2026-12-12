@@ -39,7 +39,7 @@ or evaluation rules differ need explicit builders:
 | `===`, `<` | Explicit expression builders; `PartialEq`/`PartialOrd` cannot return expressions |
 | `&&`, `\|\|`, `??`, `?:` | Explicit builders preserving lazy operand evaluation |
 
-A closure alone, such as `Fn() -> Any<A>`, is not inspectable code. Source
+A closure alone, such as `Fn() -> Any`, is not inspectable code. Source
 reconstruction needs retained semantic graph data and function association;
 keep that metadata concern separate from the executor. The same distinction
 applies to direct AOT functions, which can retain metadata without depending

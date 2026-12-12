@@ -1,9 +1,9 @@
 use core::ops::Shr;
 
-use crate::vm::{Any, IVm, numeric::Numeric};
+use crate::vm::{Any, numeric::Numeric};
 
-impl<A: IVm> Shr for Any<A> {
-    type Output = Self;
+impl Shr for Any {
+    type Output = Any;
 
     fn shr(self, rhs: Self) -> Self::Output {
         self.numeric_op(rhs, Numeric::shr)

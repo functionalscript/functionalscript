@@ -13,7 +13,7 @@ natives, this note changes.
 [`fjs/js/runtime/module.f.js`](../../../fjs/js/runtime/module.f.js) holds
 the `statics` and `member` tables and exports `runtime`: `static`, `dot` and
 `in`. It is compiled by the ordinary Rust backend into
-[`gen.runtime.rs`](../../../nanvm/lib/src/vm/gen.runtime.rs), which calls the
+[`gen.runtime.rs`](../../../nanvm/lib/tests/test/gen.runtime.rs), which calls the
 same `Any` operations as user programs. Below it are a few Rust natives:
 `Object.entries`, `String.fromCharCode`, and the native member table, which
 answers `charCodeAt` and `slice`

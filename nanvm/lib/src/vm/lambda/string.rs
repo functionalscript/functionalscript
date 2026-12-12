@@ -2,154 +2,127 @@
 //! `method` consults for a string receiver, and one adapter per built-in
 //! reading the call's arguments into the typed method it calls, under
 //! `vm/string/`. The contracts are `vm/string/README.md`'s. A name the
-//! runtime defines — `startsWith`, `codePointAt` — has no entry here: the
+//! runtime defines — `startsWith`, `codePointAt`, `concat` — has no entry here: the
 //! call step finds its body through the runtime value (`vm/runtime.rs`).
 
-use super::method::{Method, index_or_minus_one};
-use crate::vm::{Any, Array, IVm, String, ToAny};
+use super::descriptor::argument;
+use super::method::{Method, call_typed, index_or_minus_one};
+use crate::vm::{Any, String, ToAny};
 
 /// `String.prototype`'s.
-pub(super) fn string<A: IVm>() -> [(&'static str, Method<A>); 23] {
+pub(super) fn string() -> [(&'static str, Method); 22] {
     [
-        ("at", at),
-        ("charAt", char_at),
-        ("charCodeAt", char_code_at),
-        ("concat", concat),
-        ("endsWith", ends_with),
-        ("includes", includes),
-        ("indexOf", index_of),
-        ("isWellFormed", is_well_formed),
-        ("lastIndexOf", last_index_of),
-        ("padEnd", pad_end),
-        ("padStart", pad_start),
-        ("repeat", repeat),
-        ("replace", replace),
-        ("replaceAll", replace_all),
-        ("slice", slice),
-        ("split", split),
-        ("substring", substring),
-        ("toLowerCase", to_lower_case),
-        ("toUpperCase", to_upper_case),
-        ("toWellFormed", to_well_formed),
-        ("trim", trim),
-        ("trimEnd", trim_end),
-        ("trimStart", trim_start),
+        ("at", |r, a| call_typed(r, a, at)),
+        ("charAt", |r, a| call_typed(r, a, char_at)),
+        ("charCodeAt", |r, a| call_typed(r, a, char_code_at)),
+        ("endsWith", |r, a| call_typed(r, a, ends_with)),
+        ("includes", |r, a| call_typed(r, a, includes)),
+        ("indexOf", |r, a| call_typed(r, a, index_of)),
+        ("isWellFormed", |r, a| call_typed(r, a, is_well_formed)),
+        ("lastIndexOf", |r, a| call_typed(r, a, last_index_of)),
+        ("padEnd", |r, a| call_typed(r, a, pad_end)),
+        ("padStart", |r, a| call_typed(r, a, pad_start)),
+        ("repeat", |r, a| call_typed(r, a, repeat)),
+        ("replace", |r, a| call_typed(r, a, replace)),
+        ("replaceAll", |r, a| call_typed(r, a, replace_all)),
+        ("slice", |r, a| call_typed(r, a, slice)),
+        ("split", |r, a| call_typed(r, a, split)),
+        ("substring", |r, a| call_typed(r, a, substring)),
+        ("toLowerCase", |r, a| call_typed(r, a, to_lower_case)),
+        ("toUpperCase", |r, a| call_typed(r, a, to_upper_case)),
+        ("toWellFormed", |r, a| call_typed(r, a, to_well_formed)),
+        ("trim", |r, a| call_typed(r, a, trim)),
+        ("trimEnd", |r, a| call_typed(r, a, trim_end)),
+        ("trimStart", |r, a| call_typed(r, a, trim_start)),
     ]
 }
 
-fn receiver<A: IVm>(s: Any<A>) -> String<A> {
-    String::try_from(s).expect("string method receiver")
+pub(super) fn at(s: String, args: &[Any]) -> Any {
+    s.at(argument(args, 0))
 }
 
-fn at<A: IVm>(s: Any<A>, args: Array<A>) -> Any<A> {
-    receiver(s).at(args.argument(0))
+pub(super) fn char_at(s: String, args: &[Any]) -> Any {
+    s.char_at(argument(args, 0)).to_any()
 }
 
-fn char_at<A: IVm>(s: Any<A>, args: Array<A>) -> Any<A> {
-    receiver(s).char_at(args.argument(0)).to_any()
+pub(super) fn char_code_at(s: String, args: &[Any]) -> Any {
+    s.char_code_at(argument(args, 0)).to_any()
 }
 
-fn char_code_at<A: IVm>(s: Any<A>, args: Array<A>) -> Any<A> {
-    receiver(s).char_code_at(args.argument(0)).to_any()
+pub(super) fn is_well_formed(s: String, _: &[Any]) -> Any {
+    s.is_well_formed().to_any()
 }
 
-fn is_well_formed<A: IVm>(s: Any<A>, _: Array<A>) -> Any<A> {
-    receiver(s).is_well_formed().to_any()
+pub(super) fn to_well_formed(s: String, _: &[Any]) -> Any {
+    s.to_well_formed().to_any()
 }
 
-fn to_well_formed<A: IVm>(s: Any<A>, _: Array<A>) -> Any<A> {
-    receiver(s).to_well_formed().to_any()
+pub(super) fn to_lower_case(s: String, _: &[Any]) -> Any {
+    s.to_lower_case().to_any()
 }
 
-fn to_lower_case<A: IVm>(s: Any<A>, _: Array<A>) -> Any<A> {
-    receiver(s).to_lower_case().to_any()
+pub(super) fn to_upper_case(s: String, _: &[Any]) -> Any {
+    s.to_upper_case().to_any()
 }
 
-fn to_upper_case<A: IVm>(s: Any<A>, _: Array<A>) -> Any<A> {
-    receiver(s).to_upper_case().to_any()
+pub(super) fn includes(s: String, args: &[Any]) -> Any {
+    s.includes(argument(args, 0), argument(args, 1)).to_any()
 }
 
-fn includes<A: IVm>(s: Any<A>, args: Array<A>) -> Any<A> {
-    receiver(s)
-        .includes(args.argument(0), args.argument(1))
-        .to_any()
-}
-
-fn index_of<A: IVm>(s: Any<A>, args: Array<A>) -> Any<A> {
-    let found = receiver(s).index_of(args.argument(0), args.argument(1));
+pub(super) fn index_of(s: String, args: &[Any]) -> Any {
+    let found = s.index_of(argument(args, 0), argument(args, 1));
     index_or_minus_one(found)
 }
 
-fn last_index_of<A: IVm>(s: Any<A>, args: Array<A>) -> Any<A> {
-    let found = receiver(s).last_index_of(args.argument(0), args.argument(1));
+pub(super) fn last_index_of(s: String, args: &[Any]) -> Any {
+    let found = s.last_index_of(argument(args, 0), argument(args, 1));
     index_or_minus_one(found)
 }
 
-fn ends_with<A: IVm>(s: Any<A>, args: Array<A>) -> Any<A> {
-    receiver(s)
-        .ends_with(args.argument(0), args.argument(1))
-        .to_any()
+pub(super) fn ends_with(s: String, args: &[Any]) -> Any {
+    s.ends_with(argument(args, 0), argument(args, 1)).to_any()
 }
 
-fn slice<A: IVm>(s: Any<A>, args: Array<A>) -> Any<A> {
-    receiver(s)
-        .slice(args.argument(0), args.argument(1))
-        .to_any()
+pub(super) fn slice(s: String, args: &[Any]) -> Any {
+    s.slice(argument(args, 0), argument(args, 1)).to_any()
 }
 
-fn substring<A: IVm>(s: Any<A>, args: Array<A>) -> Any<A> {
-    receiver(s)
-        .substring(args.argument(0), args.argument(1))
-        .to_any()
+pub(super) fn substring(s: String, args: &[Any]) -> Any {
+    s.substring(argument(args, 0), argument(args, 1)).to_any()
 }
 
-/// Every argument a part.
-fn concat<A: IVm>(s: Any<A>, args: Array<A>) -> Any<A> {
-    receiver(s).concat(args.rest(0)).to_any()
+pub(super) fn repeat(s: String, args: &[Any]) -> Any {
+    s.repeat(argument(args, 0)).to_any()
 }
 
-fn repeat<A: IVm>(s: Any<A>, args: Array<A>) -> Any<A> {
-    receiver(s).repeat(args.argument(0)).to_any()
+pub(super) fn pad_start(s: String, args: &[Any]) -> Any {
+    s.pad(argument(args, 0), argument(args, 1), true).to_any()
 }
 
-fn pad_start<A: IVm>(s: Any<A>, args: Array<A>) -> Any<A> {
-    receiver(s)
-        .pad(args.argument(0), args.argument(1), true)
-        .to_any()
+pub(super) fn pad_end(s: String, args: &[Any]) -> Any {
+    s.pad(argument(args, 0), argument(args, 1), false).to_any()
 }
 
-fn pad_end<A: IVm>(s: Any<A>, args: Array<A>) -> Any<A> {
-    receiver(s)
-        .pad(args.argument(0), args.argument(1), false)
-        .to_any()
+pub(super) fn trim(s: String, _: &[Any]) -> Any {
+    s.trim(true, true).to_any()
 }
 
-fn trim<A: IVm>(s: Any<A>, _: Array<A>) -> Any<A> {
-    receiver(s).trim(true, true).to_any()
+pub(super) fn trim_start(s: String, _: &[Any]) -> Any {
+    s.trim(true, false).to_any()
 }
 
-fn trim_start<A: IVm>(s: Any<A>, _: Array<A>) -> Any<A> {
-    receiver(s).trim(true, false).to_any()
+pub(super) fn trim_end(s: String, _: &[Any]) -> Any {
+    s.trim(false, true).to_any()
 }
 
-fn trim_end<A: IVm>(s: Any<A>, _: Array<A>) -> Any<A> {
-    receiver(s).trim(false, true).to_any()
+pub(super) fn replace(s: String, args: &[Any]) -> Any {
+    s.replace(argument(args, 0), argument(args, 1)).to_any()
 }
 
-fn replace<A: IVm>(s: Any<A>, args: Array<A>) -> Any<A> {
-    receiver(s)
-        .replace(args.argument(0), args.argument(1))
-        .to_any()
+pub(super) fn replace_all(s: String, args: &[Any]) -> Any {
+    s.replace_all(argument(args, 0), argument(args, 1)).to_any()
 }
 
-fn replace_all<A: IVm>(s: Any<A>, args: Array<A>) -> Any<A> {
-    receiver(s)
-        .replace_all(args.argument(0), args.argument(1))
-        .to_any()
-}
-
-fn split<A: IVm>(s: Any<A>, args: Array<A>) -> Any<A> {
-    receiver(s)
-        .split(args.argument(0), args.argument(1))
-        .to_any()
+pub(super) fn split(s: String, args: &[Any]) -> Any {
+    s.split(argument(args, 0), argument(args, 1)).to_any()
 }

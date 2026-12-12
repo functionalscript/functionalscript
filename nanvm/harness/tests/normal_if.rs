@@ -2,10 +2,7 @@
 //! Their shallow default also participates in the shared Node/interpreter corpus.
 
 use nanvm_harness::{Action, RunError, fixtures::normal_if, run};
-use nanvm_lib::{
-    naive::Naive,
-    vm::{ToAny, ToArray},
-};
+use nanvm_lib::vm::{ToAny, ToArray};
 
 #[test]
 fn normal_branches_join_before_following_work() {
@@ -16,7 +13,7 @@ fn normal_branches_join_before_following_work() {
         ("alternate", false, "50"),
     ] {
         assert_eq!(
-            run::<Naive>(
+            run(
                 normal_if::module,
                 name,
                 Action::Call([condition.to_any()].to_array())
@@ -33,7 +30,7 @@ fn branch_locals_keep_shared_and_fresh_invocation_snapshots() {
         (false, "[true,true,true,true,3]"),
     ] {
         assert_eq!(
-            run::<Naive>(
+            run(
                 normal_if::module,
                 "snapshotObservation",
                 Action::Call([condition.to_any()].to_array())
@@ -46,7 +43,7 @@ fn branch_locals_keep_shared_and_fresh_invocation_snapshots() {
 #[test]
 fn a_reached_unused_initializer_still_fails() {
     assert_eq!(
-        run::<Naive>(
+        run(
             normal_if::module,
             "selectedFailure",
             Action::Call([false.to_any()].to_array())
@@ -55,7 +52,7 @@ fn a_reached_unused_initializer_still_fails() {
     );
     if cfg!(panic = "unwind") {
         assert!(matches!(
-            run::<Naive>(
+            run(
                 normal_if::module,
                 "selectedFailure",
                 Action::Call([true.to_any()].to_array())
@@ -68,7 +65,7 @@ fn a_reached_unused_initializer_still_fails() {
 #[test]
 fn a_normal_join_before_a_self_tail_call_stays_bounded() {
     assert_eq!(
-        run::<Naive>(
+        run(
             normal_if::module,
             "tail",
             Action::Call([100_001.0.to_any(), 7.0.to_any()].to_array())

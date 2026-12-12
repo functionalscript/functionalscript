@@ -2,50 +2,98 @@
 
 `fjs ci` writes `.github/workflows/gen.ci.yml` and
 `.github/workflows/gen.npm-publish.yml`. Jobs use the checkout's committed
-mise manifest and lock; callers must provide those files. This replaces the
+mise manifest and lock for source checks; callers must provide those files. The
+package consumer uses direct Node and TypeScript installation. This replaces the
 previous generated environment API. `Setup.environment` is removed because
 this branch has one environment manager.
 
-The nine test jobs cover Linux, macOS and Windows on x64 and ARM64, plus canonical
-Node, Deno and Bun suites. Native Rust debug/release tests and Clippy, i686
-Linux/Windows checks, Linux ARM formatting and four WASM targets, SpiderMonkey
-compilation/tests, TypeScript, compilation, coverage and packed-package checks
-remain separate steps. Host compiler/SDK prerequisites still apply.
+The thirteen test jobs cover Linux, macOS and Windows on x64 and ARM64, canonical
+Node, Deno, Bun and SpiderMonkey checks, the compiler compiled with itself,
+dedicated Node coverage and the npm package consumer. Native Rust debug/release
+tests and Clippy, i686 Linux/Windows checks, Linux ARM formatting and four WASM
+targets, SpiderMonkey compilation/tests, TypeScript, compilation, coverage and
+packed-package checks remain separate steps. Host compiler/SDK prerequisites
+still apply.
 
-The six platform jobs run Node's JS-only entry
+When either `node` or `package` needs to run, `node` builds the tarball with
+`npm pack` and uploads the `package-tarball` artifact. A `package` cache miss
+requires a fresh tarball even when `node` has passed on this tree.
+The `package` job waits for `node` to succeed, downloads that
+artifact into `runner.temp/consumer`, installs pinned Node with `setup-node`
+and pinned TypeScript through npm, then runs the declaration, runtime-import
+and negative type checks. Consumer validation has no checkout or mise setup.
+Only after it passes can the job check out the repository to publish its own
+success. A `package` hit skips the consumer even if `node` needs to run.
+`node` also keeps `npm ci` and the compiler version check uncached because
+`npm pack` invokes the declaration-producing `prepack` hook.
+
+The three ARM platform jobs run Node's JS-only entry
 (`node --test ./fjs/emergent_testing/js-only.mjs`). The Deno and Bun jobs run
 `fjs-only.mjs` through their native runners without coverage. Bun allows 30 seconds per
-test because parser stress proofs can exceed its default five seconds. `node26` runs
-FJS-only Node coverage via `npm run cov`, retaining the 100% thresholds;
-SpiderMonkey compilation and FJS tests remain on `ubuntu-arm`.
+test because parser stress proofs can exceed its default five seconds. `node`
+runs the full authored FJS suite via `npm start t`, using the built-in reporter
+without coverage and the successful-check cache's `suite` entry. The dedicated
+`cov` job runs `npm start cov node`, checking each module directory's own proofs
+in a fresh Node coverage process with 100% line, branch
+and function thresholds. The command reuses exact successful dependency
+manifests from the local `build-cache` branch. Same-repository runs outside
+Dependabot pass `--sync`, saving successful manifests and publishing one batch
+after all modules finish; forks and Dependabot keep local batch recording only.
+The full test suite retains proofs outside measured module directories.
+Each measured file in the isolated run prints `...Ok`, `...Cached`,
+or `...Failed`; native output streams live through the quiet reporter. SpiderMonkey
+compilation and FJS tests run in the dedicated `spidermonkey` job on ARM Linux.
 The canonical Node job runs `npm start deps` after type checking and before
-compilation and coverage. It checks generic AST formation for every authored
-`.f.js` and `.f.mjs` file, including proofs, demos and helpers. While generic AST
+compilation and the full test suite. It checks generic AST formation for every
+authored `.f.js` and `.f.mjs` file, including proofs, demos and helpers. While generic AST
 coverage is incomplete, this step temporarily uses `continue-on-error: true`: it
-reports parsing failures without failing the job. It runs uncached even when
-other checks hit build-cache. Restore failure gating once all authored files parse
+reports parsing failures without failing the job. It runs whenever `node`
+runs, even when all individual checks hit. Restore failure gating once all
+authored files parse
 ([dependency graph follow-up](../todo/module-dependency-graph-command.md)).
-Host-JS proofs currently have Node coverage across all six platforms; Deno
+Intel platform jobs retain native Rust checks but do not run fjs tests.
+Host-JS proofs run without suite-wide coverage across all three ARM platforms; Deno
 and Bun host-JS runs remain part of the later six-job allocation.
 
-Suite and coverage cache keys retain the conservative `js` input rung.
-The selected command and `package.json` participate in the key, so old
-combined-suite results cannot certify the new selective runs. Narrowing the
-inputs requires a separate dependency audit.
+Suite cache keys retain the conservative `js` input rung. The selected command
+and `package.json` participate in the key, so old coverage results cannot certify
+the `npm start t` run. Narrowing the inputs requires a separate dependency audit.
+On a `cov` miss, the coverage command checks its own
+[per-target dependency manifests](../emergent_testing/README.md#testing-and-covering-one-module).
+Unsupported dependency analysis remains uncached.
 
 ## Files
 
 - `config/module.f.js`: exact accepted tool versions and runner/action pins.
-- `environment/module.f.mjs`: manager-independent command assembly.
-- `mise/module.f.mjs`: locked setup and command execution, including supplements.
+- `environment/module.f.js`: manager-independent command assembly.
+- `mise/module.f.js`: locked setup and command execution, including supplements.
 - `rust`, `node`, `bun`, `deno`, `spidermonkey`: check builders.
-- `package`: isolated packed-package declaration and runtime consumer.
+- `package`: isolated declaration and runtime consumer steps.
 - `smart`: successful-check caching; `cache`: input classification and keys.
-- `self`: this repository's consumer and additional steps.
+- `self`: this repository's consumer and additional job; `self_compile`: that job.
 
-The repository keeps its original test workflow: nine jobs on pull requests
-and merge-group entries, with the existing successful-check cache. There are
-no website jobs, push triggers, or deployment gates in `gen.ci.yml`.
+On pull requests and merge-group entries, a read-only `lookup` job on
+Ubuntu ARM64 checks [the cache](./cache/README.md) for all thirteen test
+jobs. GitHub can skip jobs that passed on the same root tree before
+assigning runners. Each job publishes its own success at the end of its run
+when permitted. A failed lookup leaves all jobs enabled.
+
+The built-in `fjs ci` writes twelve: the thirteenth, `self-compile`, is this
+repository's own (`Setup.sourceJobs`). The stable CLI compiles its own entry point,
+then the Node host runs that generated program to compile the same source again.
+The cached check compares the two outputs byte for byte. It is a
+job of its own because the two writes take longer than every other check of
+`node` together; its limit is `selfCompileTimeout`. `ubuntu-arm`, the platform
+job that also runs the WebAssembly checks, has `wasmPlatformTimeout`; every
+other job has `jobTimeout`.
+On a job miss, source jobs still reuse individual checks. The coverage batch
+can include successful modules from a failed run. Only a passing run records
+the `cov` job as successful.
+There are no website jobs, push triggers, or deployment gates in `gen.ci.yml`.
+
+Add `cov`, `package` and `self-compile` to GitHub's required status checks when
+they are ready to gate merging.
+The workflow does not update the repository's branch rules.
 
 The separate generated `gen.website.yml` workflow contains the `website` job.
 It runs on pull requests, including drafts and forks, and pushes to `main`.
@@ -86,9 +134,9 @@ it again, so retired generated assets become deletions.
 `ci(setup)` accepts `nodeExtra(os, architecture)`, optional `packageConsumer`,
 `smart`, and `mergeQueueOnly`. Injected shell scripts pass unchanged through
 `FJS_CI_RUN` to `bash -e -c` inside the selected environment. The packed consumer
-runs outside that environment, under `runner.temp`, with its own `setup-node`.
+runs in its own job, under `runner.temp`, with its own `setup-node`.
 
-Successful-check caching (`smart: true`) is supported only for FunctionalScript's
+Job and check caching (`smart: true`) is supported only for FunctionalScript's
 own repository. `fjs ci init` selects `GITHUB_JOB` from the configuration in
 `fjs/ci/self`; it does not receive the caller's `Setup`. Other projects should
 leave `smart` unset so their checks run normally. An unknown job ID makes cache
@@ -97,7 +145,9 @@ initialization fail, and the generated workflow falls back to running the checks
 `ciWorkflow(setup)(rust)` builds the test workflow and `writeCi(workflow)`
 writes CI and npm publishing files. The repository-owned `self` module also
 writes the independent website workflow. The generic `fjs ci` command keeps
-its pull-request and merge-group triggers.
+its pull-request and merge-group triggers. Both generic and repository
+workflows include the `cov` job. Generic workflows use local coverage caching.
+This repository also enables end-of-run batch synchronization on permitted CI runs.
 
 Optional `extraJobs` adds fully assembled project jobs after the platform setup
 and check-cache transformations. Callers provide their environment setup and

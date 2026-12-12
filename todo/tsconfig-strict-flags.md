@@ -44,7 +44,7 @@ sites were switches whose exhaustiveness TypeScript could not see, so the end of
 the enclosing `case` was reachable and control would have fallen into the next
 one:
 
-- `fjs/js/tokenizer/module.f.mjs` — `stringDecodeScan`'s `escape` state
+- `fjs/js/tokenizer/module.f.js` — `stringDecodeScan`'s `escape` state
   switches on a code point against the ASCII constants of `fjs/text/ascii`,
   which are `number`, not literal types. No such switch can ever be exhaustive
   to TypeScript, so the last clause became a `default`.
@@ -53,6 +53,9 @@ one:
   ([typescript-go#4613](https://github.com/microsoft/typescript-go/issues/4613)).
   Fixed the way the same function already worked around that regression: bind
   the length, `assert` the two possible values, switch on the binding.
+  The workaround is gone since: the pinned TypeScript 7.0.2 narrows the tuple
+  by `x.length`, so both arms switch on it directly, a `default` last, as the
+  function's other arms do.
 
 The two fixes are the argument for the flag: in both places a fallthrough would
 have silently continued into an unrelated state rather than failing.
@@ -71,7 +74,7 @@ have silently continued into an unrelated state rather than failing.
 The `TS6133` population is not static, which is the part worth weighing.
 [#1808](https://github.com/functionalscript/functionalscript/pull/1808) left
 three fresh unused imports behind — `architecture` and `os` in
-`fjs/ci/proof.f.mjs`, `major` in `fjs/ci/nix/proof.f.mjs` — all of them value
+`fjs/ci/proof.f.js`, `major` in `fjs/ci/nix/proof.f.mjs` — all of them value
 imports orphaned by rewriting the proofs around them, and none visible to
 `tsc`. A review bot caught two; the third was found only by going looking. So
 the 81 are a backlog *and* a leak, and the deliberate constants above are the

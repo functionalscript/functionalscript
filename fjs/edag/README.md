@@ -11,7 +11,7 @@ call starts fresh, per the per-invocation memo scope in
 [interpret-edag.md](../compiler/todo/interpret-edag.md). There is no normal form: a function's hash is the
 structural identity of its graph as written, the name-erased source.
 Lowering rules make agreed-on spellings coincide; hash equality does not
-decide semantic equivalence. The schema in [module.f.mjs](module.f.mjs) owns
+decide semantic equivalence. The schema in [module.f.js](module.f.js) owns
 node kinds and operand shapes independently of its producers and executors.
 The [FunctionalScript](../compiler/) compiler lowers parsed modules to EDAG
 ([compile-modules-to-edag.md](../compiler/todo/compile-modules-to-edag.md));
@@ -22,13 +22,11 @@ the compiler serializer's function-text renderer.
 
 |Module                                |Holds                                                                    |
 |--------------------------------------|-------------------------------------------------------------------------|
-|[`.`](module.f.mjs)                   |the schema: every node kind and its operands                              |
-|[`value`](value/README.md)            |what a graph evaluates to, and every operation on it                     |
+|[`.`](module.f.js)                   |the schema: every node kind and its operands                              |
+|[`value`](value/README.md)            |the form a value is written out in, and the checks of supplied data      |
+|[`host`](host/README.md)              |what a graph evaluates to, every operation on it, and the interpreters   |
 |[`analysis`](analysis/README.md)      |one table of a graph's nodes, scopes and shared entries                  |
 |[`sharing`](sharing/README.md)        |which nodes are reached from more than one place                         |
-|[`operations`](operations/README.md)  |the dispatcher both interpreters share                                   |
-|[`memo`](memo/README.md)              |the interpreter that evaluates a shared node once per call               |
-|[`amnesia`](amnesia/README.md)        |the interpreter that evaluates a node again at every edge                |
 |[`loop`](loop/README.md)              |recognizing a self-call that every writer spells as a loop               |
 |[`from_fast`](from_fast/README.md), [`to_fast`](to_fast/README.md)|converting from and to the Foundation AST    |
 |[`rust`](rust/README.md)              |admitting a graph into the Rust writer                                   |
@@ -39,124 +37,123 @@ they differ, a shared object's identity, can be seen.
 
 ## Values and evaluation
 
-[`value`](value/module.f.mjs) defines the evaluated-value subset's type and
+[`value`](value/module.f.js) defines the evaluated-value subset's type and
 shape schema: data and functions with evaluated captures and unevaluated
-bodies. Both FJS interpreters and compiler module initialization use this
-representation; [EDAG values](values.md) records its construction, identity,
-failure and runtime-compilation contracts.
-[`validateMetadata`](value/metadata/module.f.mjs) checks unique, correctly
+bodies. It is the form a value is written out in, which the linker and
+every output read; [EDAG values](values.md) records the construction,
+identity, failure and runtime-compilation contracts.
+[`validateMetadata`](value/metadata/module.f.js) checks unique, correctly
 ordered object keys in evaluated data and captures,
 preserving value identity.
-[`validateClosure`](value/closure/module.f.mjs) checks closure bindings,
+[`validateClosure`](value/closure/module.f.js) checks closure bindings,
 function-body scopes and function lengths, including nested function creation,
 and also preserves value identity. These checks require shape-checked FJS data
-and serve explicit boundaries accepting EDAG supplied as data. VM constructors
-must maintain the value invariants directly, without revalidating every result.
+and serve explicit boundaries accepting EDAG supplied as data. What `toEdag`
+writes keeps the value invariants by construction, without revalidating every result.
 FJS data is acyclic by construction, so it needs no cycle preflight.
 
-Both FJS interpreters return language results as
-`Result<EdagValue, EdagValue>`. An operation's own implicit failure, such as
-calling a non-function or dividing a bigint by zero, returns
-`error(['undefined'])`. An explicit `throw` returns its evaluated operand as
+Both FJS interpreters evaluate to [host values](host/README.md) and return
+language results as `Result<Value, Value>`: a primitive, an array and an
+object are the host's own, `undefined` included, and a function is a host
+function answering its description. An operation's own implicit failure,
+such as calling a non-function or dividing a bigint by zero, returns
+`error(undefined)`. An explicit `throw` returns its evaluated operand as
 the error payload. Failures from operands and invoked callbacks propagate
 unchanged, retaining container and callable identities. Module initialization
 preserves that payload alongside its source path; admission and loading
 diagnostics keep their separate channels. The [joint interpreter
-proofs](memo/proof.f.mjs) exercise actual throwing callbacks through array
-methods and an enclosing operand; [compiler proofs](../compiler/transpiler/proof.f.mjs)
+proofs](host/memo/proof.f.js) exercise actual throwing callbacks through array
+methods and an enclosing operand; [compiler proofs](../compiler/transpiler/proof.f.js)
 cover direct and imported module initialization.
 
-[`value/semantics`](value/semantics/module.f.mjs) provides truthiness, `typeof`
-and strict equality for represented values. Distinct
-`['undefined']` tuples denote the same primitive; arrays, objects and functions
-compare by their value-node identity. These infallible helpers are shared
-building blocks for the VM operation layer. Its `unary` table supplies `!`
-and `typeof`; its `binary` table supplies `===` and `!==`. Both tables
-accept evaluated values and return `Result` successes. Callers own operand
-evaluation and failure propagation.
+Much needs no module, because the host answers as the language does:
+truthiness and `typeof`, building an array or an object, an object's key
+order, a read of own data, and `at` and `slice`.
 
-[`value/control`](value/control/module.f.mjs) adds Result-based `throw` and
-`?:`, taking an evaluated first operand and deferring conditional arms
-with thunks. Its `sequence` helper runs deferred operands in order and returns
-the first failure or last success unchanged; an empty sequence yields tagged
-undefined. Earlier values may be discarded, but their failures still stop the
-sequence. The helpers provide stateless control flow; executor state belongs
-to the invocation/cache layer.
+[`host/semantics`](host/semantics/module.f.js) compares values. Identity is
+the host's, with one exception: a member of a function group is its group
+and its index, since two host functions may stand for one member. So `===`,
+SameValue and ordered equality are `same`, `is` and `structEq`, which ask
+the host first and compare two functions' descriptions only where it says
+they differ. Its `unary` table supplies `!` and `typeof`; its `binary`
+table supplies `===` and `!==`. Both tables accept evaluated values and
+return `Result` successes. Callers own operand evaluation and failure
+propagation.
 
-[`value/array`](value/array/module.f.mjs) constructs evaluated arrays from
-deferred items, resolving array and string spreads in order. Construction
-stops at the first failure, preserves element identity and creates a fresh
-array value. A non-iterable spread returns `error(['undefined'])`.
+Sequencing, `throw` and the choice of a conditional's arm belong to
+[`host/operations`](host/operations/module.f.js), with operand evaluation:
+evaluating operands in order and stopping at the first failure. Executor
+state belongs to the invocation/cache layer.
 
-[`value/object`](value/object/module.f.mjs) constructs evaluated objects from
-deferred string-key properties and object, array and string spreads. It
-preserves property value identity, stops at the first failure and creates a
-fresh object with unique keys in JavaScript enumeration order. Property
-thunks perform key resolution before value evaluation; key coercion belongs
-to the operation/invocation layer.
+[`host/spread`](host/spread/module.f.js) says what a spread contributes. An
+array literal and an argument list take the elements of an array, as they
+are, and of a string, by code point; a non-iterable spread returns
+`error(undefined)`. An object literal takes the own enumerable properties
+of an object, an array and a string, and nothing from any other value.
+Construction is the host's: a fresh array of the elements, and
+`Object.fromEntries` of the properties, which keeps a key's first place and
+takes its last value. Key coercion belongs to the operation layer.
 
-[`value/function`](value/function/module.f.mjs) constructs function values
-from deferred captures and valid body templates. Captures evaluate in order,
-retaining their identities and propagating the first failure unchanged.
-Each function gets a fresh copy of its body graph, including nested function
-templates, while sharing within that graph is preserved. Body code stays
-unevaluated; captured values stay outside the copy. Memo's `invoke` interprets
-the retained body with a fresh invocation cache.
+A function value is made over the body graph it was given, so two made by
+one arrow share it, and it retains its captures' identities. Body code
+stays unevaluated. Written out,
+[`value/function`](value/function/module.f.js)'s `ownBodies` gives each
+function of a value a fresh copy of its body, including nested function
+templates, while sharing within that graph is preserved; a value goes
+through it before it is analysed or written. Captured values stay outside
+the copy. Memo's `invoke` interprets the retained body with a fresh
+invocation cache.
 
-[`value/call`](value/call/module.f.mjs) prepares bare calls over represented
-values. It resolves deferred arguments and spreads, pads missing fixed
-arguments with tagged undefined and creates a fresh rest array per call.
-Callee and argument failures propagate unchanged; arguments resolve before
-a non-function fails. An executor callback receives the original function
-and its fixed/rest bindings and owns body evaluation and invocation state.
-A call in tail position of a body is prepared and left for the executor,
-which makes it in the invocation's place
+[`host/call`](host/call/module.f.js) prepares bare calls. It takes an
+evaluated callee and arguments, spreads resolved, binds missing fixed
+arguments to `undefined` and creates a fresh rest array per call. A
+non-function fails with `undefined`. An executor callback receives the
+original function and its fixed/rest bindings and owns body evaluation and
+invocation state. A call in tail position of a body is prepared and left
+for the executor, which makes it in the invocation's place
 ([values.md](values.md#operations-and-failures)); `invoker` builds that
 callback, the loop over the calls a body leaves, from a body evaluator.
 The memo interpreter threads its immutable cache around these stateless helpers.
 
-[`value/property`](value/property/module.f.mjs) reads resolved string keys
-from represented values, preserving stored field and element identities.
-Arrays, strings and functions expose their lengths; string indices read
-UTF-16 code units. Missing properties return tagged undefined and nullish
-receivers fail. Its `entry` is what a call of the `entry` helper reads,
-over a key already converted: the value of the enumerable own property,
-or `undefined`, so an array's or a string's elements and never a
-`length`, and nothing of a function; its `hasEntry` is the presence a
-call of the `hasEntry` helper answers.
+[`host/property`](host/property/module.f.js) reads resolved string keys,
+preserving stored field and element identities. An object answers its own
+enumerable properties, an array its elements and `length`, a string its
+UTF-16 code units and `length`, and a function its declared `length`.
+Missing properties read `undefined` and nullish receivers fail; nothing is
+read through a prototype. A call of the `entry` helper reads the value of
+the enumerable own property, or `undefined`, so an array's or a string's
+elements and never a `length`, and nothing of a function; a call of the
+`hasEntry` helper answers its presence.
 Callers own operand evaluation order, key resolution and source-name
 admission. Memo connects these reads to chains and to the helper's calls;
-[`value/method`](value/method/module.f.mjs) dispatches admitted built-ins, with
-represented array callbacks in [`value/array_method`](value/array_method/module.f.mjs).
-The internal `memberPresent` query shares the call resolver: it reads the
+[`host/method`](host/method/module.f.js) dispatches admitted built-ins, with
+array callbacks in [`host/array_method`](host/array_method/module.f.js).
+Its `hasMethod` query shares the call resolver: it reads the
 property first, retains own-field shadowing and then asks whether the resolved
 member is present. Presence does not imply callable: an own `0` is present,
 while own null or undefined is absent. For an admitted built-in name with no
 own field, the runtime's answer is present unless it is undefined, with native
 fallback where the executor supplies one. Resolution failures propagate before
 any subsequent argument work. The query itself invokes no argument-stage body.
-[`value/convert`](value/convert/module.f.mjs) supplies primitive conversion for
-objects, arrays and functions, using the shared function-text renderer in both
-interpreters; a static function, the built-in and not its body, answers the
-NativeFunction text of its name.
-[`compiler/transpiler.interpret`](../compiler/transpiler/module.f.mjs) uses memo
-to evaluate each module with represented dependency exports. The AST value
-evaluator is retired; both FJS EDAG VMs and compiler initialization use this
-representation. [Runtime compilation](values.md#runtime-compilation) converts
-these values, including evaluated closures, through the target backend.
 
-[`value/coercion`](value/coercion/module.f.mjs) converts ordinary objects to
-primitives by trying `valueOf` and `toString` in the hint's order. Own methods
-shadow stock behavior, including noncallable values. Represented functions
-run through the call helper; their first primitive result or failure returns
-unchanged. Its primitive helpers convert the represented `Primitive` subset
-to strings and numeric values, decoding tagged undefined through the shared
-semantics helper. Abstract ToNumber rejects bigint; ToNumeric preserves it.
-[`value/convert`](value/convert/module.f.mjs) composes these helpers with array
-and function conversion; memo owns operation dispatch.
+[`host/convert`](host/convert/module.f.js) supplies primitive conversion.
+A primitive is itself. An ordinary object tries `valueOf` and `toString` in
+the hint's order; own methods shadow stock behavior, including noncallable
+values, and the first primitive result or failure returns unchanged. An
+array joins its elements with a resolved separator, a nullish one as empty
+text, preserving the first failure. A function has the text of the shared
+function-text renderer in both interpreters; a static function, the
+built-in and not its body, answers the NativeFunction text of its name.
+Abstract ToNumber rejects bigint; ToNumeric preserves it.
 
-[`value/numeric`](value/numeric/module.f.mjs) supplies a `unary` operation
-table over evaluated primitives. Unary `+` fails on bigint, `-` and `~`
+[`compiler/transpiler.interpret`](../compiler/transpiler/module.f.js) uses memo
+to evaluate each module with its dependencies' export objects, and writes
+the result out with [`toEdag`](host/module.f.js).
+[Runtime compilation](values.md#runtime-compilation) converts what is
+written, including evaluated closures, through the target backend.
+
+[`host/primitive`](host/primitive/module.f.js) supplies the operator tables
+over primitives. In `unary`, `+` fails on bigint, `-` and `~`
 preserve bigint, and explicit `Number` converts it. Its `binary` table supplies
 `+`, `-`, `*`, `/`, `%`, `**`, `&`, `|`, `^`, `<<`, `>>` and `>>>`.
 Addition concatenates when either primitive is a string; otherwise arithmetic
@@ -164,43 +161,20 @@ preserves the numeric type. Bitwise operations use signed 32-bit numbers or
 exact bigints, except `>>>`, which returns an unsigned 32-bit number and fails
 on bigint. Number shift counts wrap modulo 32; negative bigint counts reverse
 the shift direction. Mixed number/bigint operands, bigint zero divisors and
-negative bigint exponents fail with tagged undefined. Both tables return
-`Result` values. Callers own operand evaluation and conversion to primitives.
-For ordinary objects, pass `'number'` to `objectToPrimitive` for all these
-operations, including addition's default conversion.
+negative bigint exponents fail with `undefined`. Its `relational` table
+supplies `<`, `<=`, `>` and `>=`: two strings compare by UTF-16 code unit,
+mixed number/bigint comparisons preserve numeric value, and bigint/string
+comparisons parse the string as an integer. NaN, `undefined` and invalid
+bigint/string comparisons succeed with false. Every table returns `Result`
+values. Callers own operand evaluation and conversion of containers and
+functions to primitives, using the number hint for ordinary objects,
+addition's default conversion included.
 
-[`value/relational`](value/relational/module.f.mjs) supplies a `binary` table
-for `<`, `<=`, `>` and `>=` over evaluated primitives. Two strings compare
-by UTF-16 code unit; mixed number/bigint comparisons preserve numeric value,
-and bigint/string comparisons parse the string as an integer. NaN, tagged
-undefined and invalid bigint/string comparisons succeed with false. Every
-result uses `Result`; operand evaluation and conversion of containers or
-functions remain with the caller, using the number hint for ordinary objects.
+The array and string method dispatchers convert an index with `toNumber`
+before the host's `at` or `slice` sees it, so a bigint index fails there,
+once.
 
-The [`value/array`](value/array/module.f.mjs) join helper consumes an evaluated
-array and a resolved string separator. Nullish elements contribute empty text;
-other elements use the supplied string converter in order, preserving the
-first failure unchanged. The converter also owns nested-array and function
-text. Separator conversion/defaulting and full value conversion remain with
-operation dispatch.
-
-[`value/at`](value/at/module.f.mjs) supplies relative indexing for evaluated
-arrays and strings with primitive indices. It applies abstract ToNumber,
-truncates fractions toward zero, and counts negative indices from the end.
-Array elements retain their identities; strings yield UTF-16 code units.
-Out-of-range reads succeed with tagged undefined; bigint indices fail even
-for empty receivers. Callers own method dispatch, operand evaluation and
-conversion of nonprimitive indices, using the number hint for ordinary objects.
-
-[`value/slice`](value/slice/module.f.mjs) slices evaluated arrays and strings
-with primitive start/end bounds. Tagged undefined means an omitted bound:
-start defaults to zero and end to the receiver's length. Other bounds use
-abstract ToNumber, with bigint failing even for empty receivers or ranges.
-Array results are fresh values sharing the selected elements; strings retain
-UTF-16 substring semantics. Callers own method dispatch, operand evaluation
-and conversion of nonprimitive bounds, using the number hint for ordinary objects.
-
-The shared [serializer](../compiler/serializer/module.f.mjs) exposes
+The shared [serializer](../compiler/serializer/module.f.js) exposes
 `functionText(analysis, index): string` for a function whose analysis and body
 bindings are already established. It renders every admitted body without
 repeating admission; `tryFunctionText` remains the checked raw-expression entry
@@ -216,7 +190,7 @@ conversion. It does not save captured values or implement callable runtime
 compilation. Source serialization with `tryStringify` remains partial and
 requires every slot to survive its structural round trip.
 
-[`value/to_unknown`](value/to_unknown/module.f.mjs) exposes
+[`value/to_unknown`](value/to_unknown/module.f.js) exposes
 `toUnknown(value): Effect<CompileValue, unknown, IoChannel>`. Data-only graphs
 materialize without a host operation. Callable graphs request `compileValue`
 with a generated construction module, and a runner can provide the
@@ -233,7 +207,7 @@ wrapper also prevents asynchronous loading from interpreting a value's own
 callable `then` property. `toData` is the synchronous data-only converter; it
 continues to refuse functions for consumers that require data.
 
-[`compiler/serializer/value`](../compiler/serializer/value/module.f.mjs) emits
+[`compiler/serializer/value`](../compiler/serializer/value/module.f.js) emits
 closed value graphs as JavaScript modules, including executable functions with
 their evaluated captures. Its `stringify` API preserves shared data and function
 references under the JavaScript/memo profile; calls have fresh body allocations
@@ -252,39 +226,40 @@ uniqueness is structural — the wrong shapes are unspellable rather than
 rejected by a validation pass a producer has to remember to run.
 
 The shape is defined once, as an [RTTI](../rtti/) schema in
-[module.f.mjs](module.f.mjs) — the specification of record, checkable at
+[module.f.js](module.f.js) — the specification of record, checkable at
 runtime with `validate(exp)` (shape only — see Caveats). [types.ts](types.ts) carries the same shape at
 the type level, pinned against the schema with `Assert<Check<...>>` so the
 two cannot drift. Every tuple in the schema is closed — none of them says
 `open`, which is what an rtti tuple needs to admit more than it declares — so
 the static tuples and the runtime ones agree exactly, an exact-length
 [TupleTs](../rtti/ts/types.ts) rendering over an exact-length set.
-[proof.f.mjs](proof.f.mjs) pins what the schema accepts and rejects, node
+[proof.f.js](proof.f.js) pins what the schema accepts and rejects, node
 kind by node kind — validation behavior, not execution semantics — with
 `comma` pinned by the compiler that emits it, `fjs/compiler/edag`. Its `ownJs` and
 `chainsJs` sections are the exception that proves the rule: they run the JS
 whose behavior the nodes are built around, which is how those semantics were
-pinned before anything executed an EDAG. [amnesia](amnesia/README.md) now
+pinned before anything executed an EDAG. [amnesia](host/amnesia/README.md) now
 does — a tree-walking evaluator for testing the semantics, and deliberately
-not a VM to run FunctionalScript on — over represented
-[operations](operations/module.f.mjs), parameterized by how an
+not a VM to run FunctionalScript on — over the shared
+[operations](host/operations/module.f.js), parameterized by how an
 operand is evaluated, how one in tail position is, and which interpreter
 invokes a function. Both Amnesia
-and memo return `Result<EdagValue, EdagValue>`, each making the calls a body
+and memo return `Result<Value, Value>` of host values, each making the calls a body
 leaves in tail position in the invocation's place; their different reuse
 policies are preserved. [Module initialization](values.md#module-initialization) uses
-memo with represented dependency exports.
-[analysis](analysis/module.f.mjs) reads
+memo with its dependencies' export objects.
+[analysis](analysis/module.f.js) reads
 a graph into one table — every operation node once, in walk order, its
 operands by index, its scope, and which entries are shared — so that a
 writer can hoist what is shared and an executor can cache it without a
 structure keyed by node identity. `analysis` merges two equal nodes of one
 scope into one entry; `identityAnalysis` keeps every node its own, its
-shared entries the ones [`sharing`](sharing/module.f.mjs) counts by node
+shared entries the ones [`sharing`](sharing/module.f.js) counts by node
 identity, which is the table the FunctionalScript writer writes from and
 the compiler evaluates by. It returns `Result<Analysis, string>`:
-structural failures, such as a node shared across function scopes or a
-noncanonical function length, return a diagnostic. Complete executable
+a structural failure, a noncanonical function length, returns a
+diagnostic. A node reached from two function scopes is a node of each,
+with an entry in each. Complete executable
 graphs compose the result with `checked` to check their invocation bindings.
 It returns the same analysis on success or an invocation-binding diagnostic;
 an optional function index limits the check to that function and its nested bodies.
@@ -294,10 +269,11 @@ function's captures followed by its body. The serializer uses the same helper,
 keeping only captures when walking a function in its enclosing scope.
 `itemOperand(item)` unwraps a spread or returns a plain operand unchanged;
 analysis and the serializer share it for array items and call arguments.
-[memo](memo/module.f.mjs) is that
-interpreter: it returns `Result<EdagValue, EdagValue>`, evaluating every shared
+[memo](host/memo/module.f.js) is that
+interpreter: it returns `Result<Value, Value>`, evaluating every shared
 entry once per invocation with an immutable cache. Functions retain their
-bodies and evaluated captures; invocation does not construct host callables.
+bodies and evaluated captures; calling a function value's host function
+answers its description and never runs it.
 Conversion of value graphs to ordinary FJS/JS values is **runtime compilation**,
 separate from **EDAG interpretation**. The broader identity and memoization
 choices, including JS-compatible executors, global memoization, and the CAVM,
@@ -305,14 +281,14 @@ are compared in [execution-models.md](execution-models.md).
 
 ## Literal descriptions
 
-`fromValue(other)(value)` in [module.f.mjs](module.f.mjs) encodes a typed
+`fromValue(other)(value)` in [module.f.js](module.f.js) encodes a typed
 `Plain<F>` description as an EDAG expression. Primitive leaves stay primitive;
 `undefined`, arrays and objects become literal nodes. Object members follow
 enumeration order and retain explicitly present `undefined` values. Every
 occurrence gets fresh nodes, including repeated input containers.
 
 The `other` hook translates function leaves into expressions and can supply
-shared nodes. The [NaNVM corpus](../nanvm/module.f.mjs) uses it for its function
+shared nodes. The [NaNVM corpus](../nanvm/module.f.js) uses it for its function
 markers and explicit shared references. JSON imports use the same encoder
 with no function leaves. This conversion describes literals; it does not
 recover the code or identity of runtime values after reflection is erased.
@@ -324,12 +300,15 @@ and the type-level API, operation nodes are grouped by their `exp`-operand
 count — `op0` (`undefined`, `args`, `rest`), `op1` (unary), `op2` (binary),
 `op3` (the conditional), and `op12` for the two tags legal at both of the
 first two counts (`+`, `-`)
-— not by semantic category. The four chain nodes follow a different rule and
+— not by semantic category. The one exception is `logical`, the lazy binary
+operators `&&`, `||` and `??`: a node type of its own rather than members of
+`op2`, so that a consumer dispatching on the eager binary operators has to
+decide about their laziness rather than remember a list. The four chain nodes follow a different rule and
 are their own kinds, because what distinguishes them is the hidden control
 flow they own rather than how many operands they take; see
 [Chains](#chains). This table is an overview; the contract of
-record for each node is the JSDoc in [module.f.mjs](module.f.mjs) — on the
-node's export and, for the operations, on the `op0Id`/`op1Id`/`op2Id`/`op12Id`/`op3Id`
+record for each node is the JSDoc in [module.f.js](module.f.js) — on the
+node's export and, for the operations, on the `op0Id`/`op1Id`/`op2Id`/`op12Id`/`op3Id`/`logicalId`
 vocabularies.
 
 | form | meaning |
@@ -346,7 +325,10 @@ vocabularies.
 | `['entry']` | the language's `entry` helper, as a value: a function of `length` `2` capturing nothing, fresh where it is established as every `=>` is, whose call `['()', ['entry'], [a, b]]` reads the enumerable own property `b` names of `a`: its value, or `undefined` where there is none |
 | `['hasEntry']` | the `hasEntry` helper beside it, the same function but for its answer: `['()', ['hasEntry'], [a, b]]` is whether the enumerable own property is there, `true` for one holding `undefined` ([spec: entry](../../spec/property-access/entries/README.md)) |
 | `['slice']`, `['charCodeAt']` | an intrinsic, as a value: the helper calling a member function no body defines, `(s, a, b) => s.slice(a, b)` recognized whole, a function of its helper's `length`, `3` for `slice`, capturing nothing, fresh where it is established as `entry` is, whose call `['()', ['slice'], [s, a, b]]` is the member call `s.slice(a, b)` as an executor answers it with no runtime — the receiver's own property, else the native, else the `TypeError` — so the runtime's bodies reach a native without naming what the runtime defines (`intrinsics`; [`fjs/js/intrinsic`](../js/intrinsic/module.f.js)) |
-| `['Object.is']`, `['Object.entries']`, `['Object.fromEntries']`, `['Number.isInteger']`, `['Number.isSafeInteger']`, `['Number.isNaN']`, `['Number.isFinite']` | a static function, as a value, its tag its path's keys joined by `.` (`staticIds`): the built-in, identified by its name, so the node is its own value, `===` compares the tags, and `String` spells its name's NativeFunction text (`staticText`); capturing nothing, called as any function is, `['()', ['Object.is'], [a, b]]`, its call and its `length` answered by the body the runtime's `static` function answers for the id, `runtime.static('Object.is')`, the id a path [`fjs/js/static`](../js/static/module.f.js) admits joined by `.` — but `Object.entries`, which no body defines and every executor binds natively ([`./value/entries`](./value/entries/module.f.mjs)). One function, as in JavaScript, not fresh where it is established: two occurrences merge, and every read is the same function. An executor with no binding for it fails rather than answer |
+| `['Object.is']`, `['Object.entries']`, `['Object.keys']`, `['Object.values']`, `['Object.fromEntries']`, `['Number.isInteger']`, `['Number.isSafeInteger']`, `['Number.isNaN']`, `['Number.isFinite']` | a static function, as a value, its tag its path's keys joined by `.` (`staticIds`): the built-in, identified by its name, so the node is its own value, `===` compares the tags, and `String` spells its name's NativeFunction text (`staticText`); capturing nothing, called as any function is, `['()', ['Object.is'], [a, b]]`, its call and its `length` answered by the body the runtime's `static` function answers for the id, `runtime.static('Object.is')`, the id a path [`fjs/js/static`](../js/static/module.f.js) admits joined by `.` — but `Object.entries`, which no body defines and every executor binds natively ([`./value/entries`](./host/property/module.f.js)). One function, as in JavaScript, not fresh where it is established: two occurrences merge, and every read is the same function. An executor with no binding for it fails rather than answer |
+| `['group', slots[], functions[]]` | one shared capture frame and the members' `[length, body]` pairs in declaration order. Each body has its own invocation scope. A group has at least two members and only a function projection may consume it |
+| `['fn', group, index]` | the function at the zero-based index of the group. Its identity is the group and index |
+| `['self', index]` | the member at that index of the current body's group |
 | `['=>', length, slots[], body]` | function; integer length metadata, the slots of its frame — each an `exp` evaluated in the enclosing scope, `[]` for no captures — and the invocation-scope body |
 | `['frame', N]` | slot `N` of the owning function's captured frame |
 | `['()', exp, items[]]` | call with no receiver, `exp(…)` over the argument list `items[]` — see [Chains](#chains) |
@@ -356,12 +338,14 @@ vocabularies.
 | `['?.()', exp, items[]]`, `['?.()', exp, items[], optionLambda]` | optional call `exp?.(…)`, likewise |
 | `['\|()', items[], k?]`, `['\|.', index, k?]`, `['\|?.()', items[], k?]`, `['\|!()', items[]]` | a chain step and, where the chain continues, its continuation — only valid in the continuation operand of a node above, or of another step |
 | `[',', exps]` | comma: establish all operands, take the value of the last |
-| `[id, exp]` | unary operation, `id` one of `String` `Number` `!` `~` `typeof` `throw` — `throw` establishes its operand and fails with it as the thrown value, so it is the one node that never has a value |
+| `[id, exp]` | unary operation, `id` one of `String` `Number` `Boolean` `BigInt` `!` `~` `typeof` `throw`. `Boolean` establishes its operand and invokes the [common runtime](../js/runtime/README.md)'s `Boolean` body, `value => !!value`. `throw` establishes its operand and fails with it as the thrown value, so it is the one node that never has a value |
 | `[id, exp, exp]` | binary operation, `id` one of `===` `!==` `>` `>=` `<` `<=` `*` `/` `%` `**` `&` `\|` `^` `<<` `>>` `>>>` |
 | `[id, exp]`, `[id, exp, exp]` | `id` one of `+` `-`: unary plus or negation, addition or subtraction — one tag at two arities, the node's length deciding, as a chain step's does; unary `+` is JS's and throws on a bigint where `Number` converts |
+| `['&&', exp, exp]`, `['\|\|', exp, exp]`, `['??', exp, exp]` | logical operation: the left operand, then the right only where the left does not decide — `&&` where `ToBoolean` of the left is `true`, `\|\|` where it is `false`, `??` where the left is `null` or `undefined`; otherwise the result is the left value itself, identity included, and the right operand is never established |
 | `['?:', exp, exp, exp]` | conditional: the condition, then exactly one arm — the one `ToBoolean` selects; the other is never established |
 | `['instanceof', exp, constructor]` | instance check, `x instanceof Array`: `true` of an array, `false` of every other value, never throws; `constructor` is a *name* from a closed list — `'Array'` alone today, not an operand — since no global is a value here. A reader walking operands generically needs an arm for it, or walks the name as a string literal |
 | `['in', key, exp]` | entry check, `"key" in x`: whether an object, an array or a function owns an enumerable entry under `key`, one holding `undefined` included, or the `length` an array and a function own; a throw for `null`, `undefined` and every primitive. `key` is a *spelling*, a string literal the compiler admitted — one naming no property a built-in prototype gives a value, `length` aside, so the own-property answer is JavaScript's — never evaluated, so a generic reader needs an arm for it as for `instanceof`. The answer is the runtime's body, `runtime.in(key, x)` ([spec: the `in` record](../../spec/todo/2346-in-operator.md)), which an executor calls, or substitutes natively |
+| `['tryFold', step, complete, source, initial]` | Evaluates `step`, `complete`, `source`, and `initial` in that order, then calls `runtime.tryFold` with those values. A missing runtime binding fails at that point. Starting from `initial`, each `step(item, state)` returns either `[false, nextState]` to continue or `[true, result]` to return immediately. Exhaustion returns `complete(state)`. |
 
 Where a form is listed twice above, the two are the node's arities: the
 shorter one ends the chain and the longer one hands it on, and the schema is
@@ -444,7 +428,7 @@ general lossless migration to this format.
 
 A function's `length` is at most 16, the language's limit: `checked`
 refuses a larger one. Both Amnesia and memo read length and fixed/rest
-bindings from represented functions, without an arrow factory. Their function
+bindings from a function's description, without an arrow factory. Their function
 text uses the total shared renderer described above. Callable runtime
 compilation uses the [explicit conversion boundary](values.md#runtime-compilation); the broader
 default-text contract is recorded in
@@ -501,6 +485,15 @@ values do not: a property access hands its receiver to a following call as
 optional link skips the rest of its chain (`undefined?.a.b` is `undefined`,
 but `(undefined?.a).b` throws). Parentheses move both boundaries, so both are
 part of what a graph means.
+
+The receiver is why `?.` cannot lower to a conditional. The naive desugaring
+of `a?.at`, `a === null || a === undefined ? undefined : a.at`, answers the
+very function `a.at` denotes, and a call of that answer has lost `a`: the
+conditional made a value of it. So `(a?.b)(c)` keeps its receiver through a
+`|!()` step inside the `?.` node instead. FunctionalScript reads no method as
+a value, so no proof runs that desugaring on the host; the node-level half is
+`failures.detachedReceiver` in [amnesia/proof.f.js](host/amnesia/proof.f.js), where
+calling what `['.', a, 'at']` reads fails.
 
 Neither is ever the result of an `exp`. Evaluating an `exp` produces an
 ordinary value and nothing else, which is what keeps a node
@@ -612,15 +605,15 @@ its item list: `f(a, b)` has `c = [a, b]`, and `f(...xs)` has
 | `a?.(...c).d` | `['?.()', a, c, ['\|.', 'd']]` |
 | `(a?.(...c))(...d)` | `['()', ['?.()', a, c], d]` |
 
-The `chains` section of [proof.f.mjs](proof.f.mjs) pins the shape of every
+The `chains` section of [proof.f.js](proof.f.js) pins the shape of every
 spelling above, `chainsJs` next to it runs them as JS on the host engine, and
-[amnesia/proof.f.mjs](amnesia/proof.f.mjs) evaluates them as nodes.
+[amnesia/proof.f.js](host/amnesia/proof.f.js) evaluates them as nodes.
 
 ### What cannot be written
 
 The uniqueness is structural: the duplicate families a flat array of steps
 admitted are not forbidden, they are unspellable, and the `unspellable`
-section of [proof.f.mjs](proof.f.mjs) is one case per family.
+section of [proof.f.js](proof.f.js) is one case per family.
 
 | family | why |
 |---|---|
@@ -659,9 +652,9 @@ chain, so `undefined` is called. V8 does throw; JavaScriptCore (hence
 oracle can establish it on every supported runner. The EDAG follows the
 specification — `['?.', u, 'b', ['|!()', d]]` denotes the throwing
 reading, and an executor must produce it whatever its host does — as
-[amnesia](amnesia/module.f.mjs) does, where
+[amnesia](host/amnesia/module.f.js) does, where
 `optionRegion.throw.closeStepOnUndefined` in
-[amnesia/proof.f.mjs](amnesia/proof.f.mjs) evaluates the node and pins the
+[amnesia/proof.f.js](host/amnesia/proof.f.js) evaluates the node and pins the
 throw on every runner. `(u?.b).c`, the property counterpart, throws everywhere
 and is what `chainsJs` pins for this boundary.
 
@@ -674,9 +667,9 @@ one step further in. JavaScript cannot pin them, because they are `|!()`
 terms; and neither can the node, because *both* readings throw, this language
 has no mutation for a skipped operand to record itself with, and a `throw`
 case is pass/fail rather than payload-inspecting (`fjs/AGENTS.md` §1.5). What
-`amnesia/proof.f.mjs` pins is that each side throws where it should. The order
+`amnesia/proof.f.js` pins is that each side throws where it should. The order
 itself is carried by the shape of `callProperty` in
-[amnesia/module.f.mjs](amnesia/module.f.mjs) — it takes the argument *node*
+[amnesia/module.f.js](host/amnesia/module.f.js) — it takes the argument *node*
 and evaluates it inside the call expression, so JavaScript's own order applies
 — and by that function's JSDoc, which says so. Take an evaluated array there
 instead and every test still passes.
@@ -712,48 +705,44 @@ shared, substituted, or hashed. That is the price of expressing control flow
 that no value can carry, and it is confined to exactly the positions that
 need it.
 
-## Source logical operators
+## Logical operators
 
-Source `&&`, `||` and `??` are lowered once by
-[`js/ast/sugar/logical`](../js/ast/sugar/logical/module.f.js) to conditional
-FAST. Establish the left operand in an immutable binding `t` in its original
-execution region, or reuse its existing reference:
+Source `&&`, `||` and `??` are EDAG nodes of their own, `['&&', a, b]`,
+`['||', a, b]` and `['??', a, b]`, the spelling the source and the
+[operator spec](../../spec/operators/README.md) use. The right operand is a
+lazy position, as a conditional's arms are: every pass that handles lazy
+regions — evaluation, analysis, demand, sharing, placement and the
+serializers — treats it as one, and the right operand of each is a tail
+position, so `a || f(x)` with `f` the function itself is a loop transition.
 
-| Source | Core value |
+A pass that needs the right operand as a region of its own, where the
+operator has only an operand, uses the conditional each operator selects
+with ([`logicalChoice`](../js/ast/module.f.js)). With the left value named
+`t`:
+
+| Source | Conditional |
 | --- | --- |
 | `a && b` | `t ? b : t` |
 | `a \|\| b` | `t ? t : b` |
 | `a ?? b` | `(t === null ? true : t === undefined) ? b : t` |
 
-Every use of `t` denotes the same established value; calls, allocations and
-functions retain their identity. Only the selected right operand executes.
-The `undefined` is the primitive value even when source code shadows its name.
-Source precedence and unparenthesized mixing restrictions remain unchanged.
-Normalized FAST and canonical EDAG contain no logical tags, so evaluators,
-placement and renderers use the common conditional mechanism.
+Sugar uses that form only where the right operand writes a source binding,
+whose versions the conditional joins, or does not complete normally;
+preparation, where the right operand transfers outward; memo planning,
+where the right operand's demands change the loop's memo cells; the
+tail-call conversion, where the right operand calls the function itself, so
+`a || f(x)` is a loop; and the [IR lowering](../ir/from_fast/README.md),
+which has no logical operator of its own. A conditional written in source,
+such as `a ? a : b`, stays a conditional: no pass recognizes one as an
+operator.
 
-Canonical EDAG rejects the former logical tags, including in separately
-supplied graphs. Repository producers use the conditional schema. This changes
-graph structure, content hashes and affected function text; it does not map an
-old CAS hash to a replacement graph. Existing blobs retain their original bytes.
-Graph documents have no legacy import adapter. The declared round-trip domain
-for unaffected graphs is unchanged, and supported conditional conversions
-stabilize without accumulating bindings or wrappers.
-
-The migration deliberately adds nodes for nullish selection. Representative
-two-parameter functions, measured before and after the schema change, have:
-
-| Source body | Unique graph nodes, before → after | Source output bytes, before → after |
-| --- | --- | --- |
-| `a && b` | 4 → 4 | 31 → 33 |
-| `a \|\| b` | 4 → 4 | 31 → 33 |
-| `a ?? b` | 4 → 8 | 31 → 62 |
-| `f() ?? g()` | 6 → 10 | 35 → 88 |
-
-Counts include the function node and invocation-binding reads. Output counts
-include `export default` and the trailing semicolon. The final example binds
-`f()` once and reuses that value in both nullish tests and the selected result.
-No new optimizer is required by this lowering.
+Between
+[functionalscript/functionalscript#3145](https://github.com/functionalscript/functionalscript/pull/3145)
+and the restoration, source logical operators were lowered to conditionals
+and canonical EDAG refused the three tags. Graphs built in that period hold
+only conditionals, which stay valid EDAG, so nothing is refused and no
+adapter is needed. Content hashes of source that uses the operators change
+back; a stored blob keeps its bytes.
 
 ## Caveats
 
@@ -762,12 +751,10 @@ No new optimizer is required by this lowering.
   shared subgraph once per incoming edge (exponential in depth); `parse`
   rebuilds every container, so sharing is lost —
   [identity-aware-parse.md](../rtti/todo/identity-aware-parse.md).
-  So `validate` is shape validation, not complete EDAG validation:
-  identity-dependent canonicality — the rule that an operation-node
-  identity may be shared only within one function's scope,
-  never across a `=>` boundary — goes unchecked. The Stage 2 validator for
-  that boundary is tracked in
-  [compile-modules-to-edag.md](../compiler/todo/compile-modules-to-edag.md).
+  So `validate` is shape validation, not complete EDAG validation. No
+  rule of an EDAG depends on which of its nodes are one object across a
+  `=>` boundary: a node reached from two function scopes is a computation
+  of each ([`analysis`](analysis/module.f.js)).
   In particular `parse` is not a way to canonicalize a graph: it constructs a
   fresh container at every position it visits, so two edges reaching the same
   input reference come back as two distinct outputs, flattening the one

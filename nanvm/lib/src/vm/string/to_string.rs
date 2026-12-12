@@ -1,12 +1,12 @@
 use super::String;
-use crate::vm::{IVm, internal::IContainer};
+use crate::vm::internal::IContainer;
 
 pub trait ToString {
-    fn to_string<A: IVm>(self) -> String<A>
+    fn to_string(self) -> String
     where
         Self: Sized + IntoIterator<Item = u16>,
     {
-        String(A::InternalString::new_ok((), self))
+        String(crate::vm::storage::String::new_ok((), self))
     }
 }
 

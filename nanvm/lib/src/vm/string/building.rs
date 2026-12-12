@@ -2,7 +2,7 @@ use super::{String, create::create};
 use crate::{
     common::sized_index::SizedIndex,
     vm::{
-        Any, Array, IVm, ToString,
+        Any, ToString,
         ecma_whitespace::is_ecma_whitespace,
         error,
         position::{clamped, relative_range},
@@ -16,16 +16,16 @@ fn is_space(u: u16) -> bool {
     char::from_u32(u32::from(u)).is_some_and(is_ecma_whitespace)
 }
 
-impl<A: IVm> String<A> {
+impl String {
     /// The code units from `from` up to, not including, `to`.
-    fn units(&self, from: u32, to: u32) -> String<A> {
-        (from..to.max(from)).map(|i| self[i]).to_string()
+    fn units(&self, from: u32, to: u32) -> String {
+        (from..to.max(from)).map(|i| self.item(i)).to_string()
     }
 
     /// `String.prototype.slice(start, end)`
     /// (<https://tc39.es/ecma262/#sec-string.prototype.slice>): the code units
     /// in the [`relative_range`] `start` and `end` name.
-    pub(crate) fn slice(&self, start: Any<A>, end: Any<A>) -> String<A> {
+    pub(crate) fn slice(&self, start: Any, end: Any) -> String {
         let range = relative_range(start, end, self.length());
         self.units(range.start, range.end)
     }
@@ -35,7 +35,7 @@ impl<A: IVm> String<A> {
     /// units between two positions never counted from the end, each clamped
     /// into the string and swapped if `start` is past `end`; the end is the
     /// length when `undefined`.
-    pub(crate) fn substring(&self, start: Any<A>, end: Any<A>) -> String<A> {
+    pub(crate) fn substring(&self, start: Any, end: Any) -> String {
         let len = self.length();
         let start = clamped(start.to_integer_or_infinity(), len);
         let end = end
@@ -45,29 +45,17 @@ impl<A: IVm> String<A> {
         self.units(start.min(end), start.max(end))
     }
 
-    /// `String.prototype.concat(...args)`
-    /// (<https://tc39.es/ecma262/#sec-string.prototype.concat>): the receiver,
-    /// then each argument's `ToString`, in order.
-    pub(crate) fn concat(&self, args: Array<A>) -> String<A> {
-        let parts: Vec<String<A>> = [self.clone()]
-            .into_iter()
-            .chain(args.into_iter().map(|v| v.to_string()))
-            .collect();
-        let len = parts.iter().map(|p| u64::from(p.length())).sum();
-        create(len, parts.into_iter().flatten())
-    }
-
     /// `String.prototype.repeat(count)`
     /// (<https://tc39.es/ecma262/#sec-string.prototype.repeat>): the receiver
     /// `count` times. A negative or infinite count is a `RangeError`, even on
     /// `""`, as it is in JavaScript.
-    pub(crate) fn repeat(&self, count: Any<A>) -> String<A> {
+    pub(crate) fn repeat(&self, count: Any) -> String {
         let n = count.to_integer_or_infinity();
         if n < 0.0 || n.is_infinite() {
-            throw(error::invalid_count::<A>());
+            throw(error::invalid_count());
         }
         if n == 0.0 || self.length() == 0 {
-            return "".into();
+            return String::from_static(&crate::vm::known_strings::EMPTY);
         }
         let len = u64::from(self.length()).saturating_mul(n as u64);
         create(len, (0..n as u64).flat_map(|_| self.clone()))
@@ -80,7 +68,7 @@ impl<A: IVm> String<A> {
     /// not above the length, and then `fill` is not even converted. `fill` is
     /// `" "` when `undefined`, else its `ToString` — `null` pads with
     /// `"null"` — and an empty `fill` pads nothing.
-    pub(crate) fn pad(&self, target: Any<A>, fill: Any<A>, at_start: bool) -> String<A> {
+    pub(crate) fn pad(&self, target: Any, fill: Any, at_start: bool) -> String {
         let len = self.length();
         let target = target
             .to_integer_or_infinity()
@@ -88,16 +76,16 @@ impl<A: IVm> String<A> {
         if target <= f64::from(len) {
             return self.clone();
         }
-        let fill: String<A> = fill
+        let fill: String = fill
             .defined()
             .map(Any::to_string)
-            .unwrap_or_else(|| " ".into());
+            .unwrap_or_else(|| String::from_static(&crate::vm::known_strings::SPACE));
         if fill.length() == 0 {
             return self.clone();
         }
         let target = target as u64;
         let padding =
-            (0..target - u64::from(len)).map(|i| fill[(i % u64::from(fill.length())) as u32]);
+            (0..target - u64::from(len)).map(|i| fill.item((i % u64::from(fill.length())) as u32));
         if at_start {
             create(target, padding.chain(self.clone()))
         } else {
@@ -109,17 +97,17 @@ impl<A: IVm> String<A> {
     /// (<https://tc39.es/ecma262/#sec-trimstring>): the receiver without the
     /// ECMAScript `WhiteSpace` and `LineTerminator` at the chosen ends — the
     /// set `Number("…")` trims, `is_ecma_whitespace`.
-    pub(crate) fn trim(&self, start: bool, end: bool) -> String<A> {
+    pub(crate) fn trim(&self, start: bool, end: bool) -> String {
         let len = self.length();
         let from = if start {
-            (0..len).find(|&i| !is_space(self[i])).unwrap_or(len)
+            (0..len).find(|&i| !is_space(self.item(i))).unwrap_or(len)
         } else {
             0
         };
         let to = if end {
             (from..len)
                 .rev()
-                .find(|&i| !is_space(self[i]))
+                .find(|&i| !is_space(self.item(i)))
                 .map_or(from, |i| i + 1)
         } else {
             len
@@ -130,18 +118,13 @@ impl<A: IVm> String<A> {
 
 #[cfg(test)]
 mod tests {
-    use crate::{
-        naive::Naive,
-        vm::{Any, Nullish, String, ToAny, ToArray, error, test::assert_throws},
-    };
+    use crate::vm::{Any, Nullish, String, ToAny, error, test::assert_throws};
 
-    type A = Naive;
-
-    fn n(v: f64) -> Any<A> {
+    fn n(v: f64) -> Any {
         v.to_any()
     }
-    fn s(v: &str) -> String<A> {
-        v.into()
+    fn s(v: &str) -> String {
+        String::from_utf8(v)
     }
 
     #[test]
@@ -155,18 +138,11 @@ mod tests {
     }
 
     #[test]
-    fn concat() {
-        let args = [1.0.to_any(), Nullish::Null.to_any()].to_array();
-        assert_eq!(s("a").concat(args), s("a1null"));
-    }
-
-    #[test]
     fn repeat() {
         assert_eq!(s("ab").repeat(n(2.9)), s("abab"));
         assert_eq!(s("ab").repeat(n(0.0)), s(""));
-        let invalid = error::invalid_count();
-        assert_throws(|| s("a").repeat(n(-1.0)), invalid.clone());
-        assert_throws(|| s("").repeat(n(f64::INFINITY)), invalid);
+        assert_throws(|| s("a").repeat(n(-1.0)), error::invalid_count());
+        assert_throws(|| s("").repeat(n(f64::INFINITY)), error::invalid_count());
         assert_eq!(s("").repeat(n(1e300)), s(""));
         assert_throws(
             || s("ab").repeat(n(4_294_967_295.0)),
@@ -176,11 +152,23 @@ mod tests {
 
     #[test]
     fn pad() {
-        assert_eq!(s("5").pad(n(3.0), "0".into(), true), s("005"));
-        assert_eq!(s("abc").pad(n(8.0), "xy".into(), true), s("xyxyxabc"));
+        assert_eq!(
+            s("5").pad(n(3.0), String::from_utf8("0").into(), true),
+            s("005")
+        );
+        assert_eq!(
+            s("abc").pad(n(8.0), String::from_utf8("xy").into(), true),
+            s("xyxyxabc")
+        );
         assert_eq!(s("a").pad(n(3.0), Any::undefined(), false), s("a  "));
-        assert_eq!(s("a").pad(n(5.0), "".into(), false), s("a"));
-        assert_eq!(s("abc").pad(n(-1.0), "x".into(), true), s("abc"));
+        assert_eq!(
+            s("a").pad(n(5.0), String::from_utf8("").into(), false),
+            s("a")
+        );
+        assert_eq!(
+            s("abc").pad(n(-1.0), String::from_utf8("x").into(), true),
+            s("abc")
+        );
         assert_eq!(s("a").pad(n(3.0), Nullish::Null.to_any(), true), s("nua"));
     }
 

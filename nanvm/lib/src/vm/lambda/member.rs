@@ -1,6 +1,8 @@
-use super::method::method;
+use std::borrow::Cow;
+
+use super::method::{Method, method, native_method};
 use crate::vm::{
-    Any, Array, Function, IVm, ToArray, Unpacked,
+    Any, Array, Function, String, ToArray,
     member_access::{non_nullish_receiver, undefined_if_absent},
     throw,
 };
@@ -19,12 +21,17 @@ use crate::vm::{
 /// the arguments of any step, and a live chain is one that got past it.
 /// A call resolves the member before arguments, then resolves it again at
 /// invocation. Resolution is pure; its failure must precede argument control.
-pub(crate) struct Member<A: IVm> {
-    receiver: Any<A>,
-    key: Any<A>,
+///
+/// The receiver a chain opens on is borrowed from the caller, and a read
+/// only looks at it. A later step owns its receiver, the value the step
+/// before it made. A native built-in takes the receiver, so a call of one
+/// on a borrowed receiver is where its copy is made.
+pub(crate) struct Member<'a> {
+    receiver: Cow<'a, Any>,
+    key: Any,
 }
 
-impl<A: IVm> Member<A> {
+impl<'a> Member<'a> {
     /// Native entries admit their own names. Runtime-only methods come
     /// from the shared interpreter inventory, paired with their receiver
     /// type's prototype by the existing methods generator.
@@ -32,13 +39,13 @@ impl<A: IVm> Member<A> {
         if method(&self.receiver, &self.key).is_some() {
             return true;
         }
-        let type_name = match Unpacked::from(self.receiver.clone()) {
-            Unpacked::Array(_) => "Array",
-            Unpacked::String(_) => "String",
-            Unpacked::Number(_) => "Number",
-            Unpacked::Boolean(_) => "Boolean",
-            Unpacked::BigInt(_) => "BigInt",
-            Unpacked::Function(_) => "Function",
+        let type_name = match &*self.receiver {
+            Any::Array(_) => "Array",
+            Any::String(_) => "String",
+            Any::Number(_) => "Number",
+            Any::Boolean(_) => "Boolean",
+            Any::BigInt(_) => "BigInt",
+            Any::Function(_) => "Function",
             _ => "Object",
         };
         super::methods_table::RUNTIME_ONLY
@@ -50,9 +57,9 @@ impl<A: IVm> Member<A> {
     /// (`member_access::non_nullish_receiver`) — real JS's `[]` runs the
     /// same `ToObject` failure ahead of any key handling — and any other
     /// opens the step.
-    pub(crate) fn new(receiver: Any<A>, key: Any<A>) -> Self {
-        non_nullish_receiver(receiver.clone());
-        Member { receiver, key }
+    pub(crate) fn new(receiver: Cow<'a, Any>, key: Any) -> Self {
+        non_nullish_receiver(&receiver);
+        Self { receiver, key }
     }
 
     /// The property the receiver owns under the key, or `None`. An
@@ -74,19 +81,19 @@ impl<A: IVm> Member<A> {
     /// function is called and thrown for, never passed over for a built-in:
     /// `"a"[0]()` and `f.length()` are the `TypeError` JavaScript throws,
     /// and `"a"[0]?.()` throws too, since the character is not nullish.
-    fn own(&self) -> Option<Any<A>> {
-        match Unpacked::from(self.receiver.clone()) {
-            Unpacked::Array(a) => a.member_access(self.key.clone()),
-            Unpacked::String(s) => s.member_access(self.key.clone()),
-            Unpacked::Object(o) => o.member_access(self.key.clone()),
-            Unpacked::Function(f) => f.member_access(self.key.clone()),
+    fn own(&self) -> Option<Any> {
+        match &*self.receiver {
+            Any::Array(a) => a.member_access(&self.key),
+            Any::String(s) => s.member_access(&self.key),
+            Any::Object(o) => o.member_access(&self.key),
+            Any::Function(f) => f.member_access(&self.key),
             _ => None,
         }
     }
 
     /// The property read, `a.b`: the own property, or `undefined`
     /// (`member_access::undefined_if_absent`).
-    pub(crate) fn read(self) -> Any<A> {
+    pub(crate) fn read(self) -> Any {
         undefined_if_absent(self.own())
     }
 
@@ -101,16 +108,18 @@ impl<A: IVm> Member<A> {
     /// native beside a body is unreachable: substituting a native for a
     /// body, which DESIGN.md §13 allows a VM, is a measured change to this
     /// order, not an entry in the table.
-    fn body(&self, runtime: &Any<A>) -> Option<Any<A>> {
+    fn body(&self, runtime: &Any) -> Option<Any> {
         // Runtime overrides do not add names to a receiver's prototype.
         if !self.admits() {
             return None;
         }
-        let Unpacked::Object(object) = Unpacked::from(runtime.clone()) else {
+        let Any::Object(object) = runtime else {
             return None;
         };
-        let dot = Function::try_from(object.member_access("dot".into())?).ok()?;
-        dot.call([self.receiver.clone(), self.key.clone()].to_array())
+        let dot =
+            object.member_access(&String::from_static(&crate::vm::known_strings::DOT).into())?;
+        let dot = Function::try_from(dot).ok()?;
+        dot.call([Any::clone(&self.receiver), self.key.clone()].to_array())
             .defined()
     }
 
@@ -119,7 +128,7 @@ impl<A: IVm> Member<A> {
     /// property and no built-in of the name, native or the runtime's, which
     /// the runtime's body decides for the receiver, and may throw deciding.
     /// `({}).at?.()` skips; `({}).toString?.()` calls.
-    pub(crate) fn is_nullish(&self, runtime: &Any<A>) -> bool {
+    pub(crate) fn is_nullish(&self, runtime: &Any) -> bool {
         match self.own() {
             Some(v) => v.is_nullish(),
             None => self.body(runtime).is_none() && method(&self.receiver, &self.key).is_none(),
@@ -136,31 +145,33 @@ impl<A: IVm> Member<A> {
     /// the array a call spreads, and a value that is no array throws on
     /// every path, through `Array::try_from` as `Any::call` throws,
     /// before a built-in sees them.
-    pub(crate) fn call(self, runtime: &Any<A>, args: Any<A>) -> Any<A> {
-        match self.own().or_else(|| self.body(runtime)) {
-            Some(callee) => callee.call(args),
-            None => self.built_in(args),
-        }
+    pub(crate) fn call(self, runtime: &Any, args: Any) -> Any {
+        self.call_with(|m| m.body(runtime), method, args)
     }
 
-    /// The call that asks no runtime: the own property or element, else the
-    /// native built-in, else the `TypeError` — what an intrinsic's helper
-    /// answers, `slice(s, a, b)`, a member function no body defines, so
-    /// the runtime has nothing to add and need not be in scope
-    /// (`fjs/js/intrinsic`).
-    pub(crate) fn call_native(self, args: Any<A>) -> Any<A> {
-        match self.own() {
-            Some(callee) => callee.call(args),
-            None => self.built_in(args),
-        }
+    /// An explicit native call checks the own property or element first,
+    /// then the native implementations, including the array reductions.
+    /// Intrinsic helpers such as `slice(s, a, b)` use this entry point.
+    pub(crate) fn call_native(self, args: Any) -> Any {
+        self.call_with(|_| None, native_method, args)
     }
 
-    /// Only a native method needs its arguments unpacked here. A missing
-    /// method behaves like any other call of `undefined`.
-    fn built_in(self, args: Any<A>) -> Any<A> {
-        match method(&self.receiver, &self.key) {
+    /// The ladder [`Member::call`] documents, the body lookup deferred:
+    /// `body` is asked only where the receiver owns nothing under the key,
+    /// so an own property is answered before the runtime is, and a runtime
+    /// whose `dot` throws never reaches a receiver that shadows the name.
+    fn call_with(
+        self,
+        body: impl FnOnce(&Self) -> Option<Any>,
+        fallback: impl FnOnce(&Any, &Any) -> Option<Method>,
+        args: Any,
+    ) -> Any {
+        if let Some(callee) = self.own().or_else(|| body(&self)) {
+            return callee.call(args);
+        }
+        match fallback(&self.receiver, &self.key) {
             Some(f) => f(
-                self.receiver,
+                self.receiver.into_owned(),
                 Array::try_from(args).unwrap_or_else(|e| throw(e)),
             ),
             None => Any::undefined().call(args),
@@ -170,25 +181,23 @@ impl<A: IVm> Member<A> {
 
 #[cfg(test)]
 mod tests {
+    use crate::vm::Function;
     use crate::vm::test::function::{no_args, returns, rt, throws};
-    use crate::{
-        naive::Naive,
-        vm::{Any, IVm, Nullish, ToAny, ToArray, ToObject, error, test::assert_throws},
+    use crate::vm::{
+        Any, Nullish, String, ToAny, ToArray, ToObject, error, test::assert_throws, throw,
     };
 
-    type A = Naive;
-
     /// A function answering `7`, whatever it is called with.
-    fn seven() -> Any<A> {
+    fn seven() -> Any {
         returns(7.0.to_any())
     }
 
     /// A lookup provider that returns a captured value without calling it.
-    fn answering(value: Any<A>) -> Any<A> {
+    fn answering(value: Any) -> Any {
         [(
-            "dot".into(),
-            A::static_function(
-                |self_, _| A::frame(self_)[0].clone(),
+            String::from_utf8("dot"),
+            Function::static_function(
+                |self_, _| self_.frame().item(0),
                 2,
                 [value].to_array(),
                 None,
@@ -199,11 +208,11 @@ mod tests {
         .to_any()
     }
 
-    fn throwing() -> Any<A> {
+    fn throwing() -> Any {
         [(
-            "dot".into(),
-            A::static_function(
-                |_, _| Any::<A>::throw("lookup".into()),
+            String::from_utf8("dot"),
+            Function::static_function(
+                |_, _| throw(String::from_utf8("lookup").into()),
                 2,
                 [].to_array(),
                 None,
@@ -219,10 +228,11 @@ mod tests {
     /// callable check. Native methods need not exist as readable properties.
     #[test]
     fn member_presence() {
-        let one: Any<A> = [1.0.to_any()].to_array().to_any();
+        let one: Any = [1.0.to_any()].to_array().to_any();
         for runtime in [Any::undefined(), [].to_object().to_any(), rt()] {
             assert_eq!(
-                one.clone().member_present("at".into(), &runtime),
+                one.clone()
+                    .member_present(String::from_utf8("at").into(), &runtime),
                 true.to_any()
             );
             assert_eq!(
@@ -230,11 +240,13 @@ mod tests {
                 true.to_any()
             );
             assert_eq!(
-                one.clone().member_present("length".into(), &runtime),
+                one.clone()
+                    .member_present(String::from_utf8("length").into(), &runtime),
                 true.to_any()
             );
             assert_eq!(
-                one.clone().member_present("missing".into(), &runtime),
+                one.clone()
+                    .member_present(String::from_utf8("missing").into(), &runtime),
                 false.to_any()
             );
         }
@@ -243,29 +255,31 @@ mod tests {
             Nullish::Null.to_any(),
             0.0.to_any(),
             false.to_any(),
-            "".into(),
+            String::from_utf8("").into(),
             seven(),
         ] {
             let expected = !value.is_nullish();
-            let object = [("toString".into(), value)].to_object().to_any();
+            let object = [(String::from_utf8("toString"), value)]
+                .to_object()
+                .to_any();
             assert_eq!(
-                object.member_present("toString".into(), &throwing()),
+                object.member_present(String::from_utf8("toString").into(), &throwing()),
                 expected.to_any()
             );
         }
         assert_eq!(
-            seven().member_present("length".into(), &throwing()),
+            seven().member_present(String::from_utf8("length").into(), &throwing()),
             true.to_any()
         );
         assert_throws(
-            || Any::undefined().member_present("a".into(), &rt()),
+            || Any::undefined().member_present(String::from_utf8("a").into(), &rt()),
             error::nullish_to_object(),
         );
         assert_throws(
             || {
                 Nullish::Null
-                    .to_any::<A>()
-                    .member_present("a".into(), &rt())
+                    .to_any()
+                    .member_present(String::from_utf8("a").into(), &rt())
             },
             error::nullish_to_object(),
         );
@@ -275,72 +289,91 @@ mod tests {
     /// nullishness. No argument-stage callable is invoked by the query.
     #[test]
     fn runtime_presence_and_admission() {
-        let one: Any<A> = [1.0.to_any()].to_array().to_any();
-        let failing = throws("callee".into());
+        let one: Any = [1.0.to_any()].to_array().to_any();
+        let failing = throws(String::from_utf8("callee").into());
         for value in [
             Nullish::Null.to_any(),
             0.0.to_any(),
             false.to_any(),
-            "".into(),
+            String::from_utf8("").into(),
             [].to_object().to_any(),
             failing,
         ] {
             let runtime = answering(value);
             assert_eq!(
-                one.clone().member_present("at".into(), &runtime),
+                one.clone()
+                    .member_present(String::from_utf8("at").into(), &runtime),
                 true.to_any()
             );
         }
-        let noncallable = [("dot".into(), Nullish::Null.to_any())]
+        let noncallable = [(String::from_utf8("dot"), Nullish::Null.to_any())]
             .to_object()
             .to_any();
         assert_eq!(
-            one.clone().member_present("at".into(), &noncallable),
+            one.clone()
+                .member_present(String::from_utf8("at").into(), &noncallable),
             true.to_any()
         );
         assert_eq!(
             one.clone()
-                .member_present("at".into(), &answering(Any::undefined())),
+                .member_present(String::from_utf8("at").into(), &answering(Any::undefined())),
             true.to_any()
         );
         assert_throws(
-            || one.clone().member_present("at".into(), &throwing()),
-            "lookup".into(),
+            || {
+                one.clone()
+                    .member_present(String::from_utf8("at").into(), &throwing())
+            },
+            String::from_utf8("lookup").into(),
         );
         // The provider cannot invent an unadmitted name or add a native
         // method to a type whose prototype has no such member.
         assert_eq!(
-            one.member_present("unknown".into(), &throwing()),
+            one.member_present(String::from_utf8("unknown").into(), &throwing()),
             false.to_any()
         );
-        let object = [].to_object().to_any::<A>();
+        let object = [].to_object().to_any();
         assert_eq!(
-            object.member_present("at".into(), &answering(seven())),
+            object.member_present(String::from_utf8("at").into(), &answering(seven())),
             false.to_any()
         );
-        for (_, name) in super::super::methods_table::RUNTIME_ONLY {
-            let text: Any<A> = "abc".into();
+        for (type_, name) in super::super::methods_table::RUNTIME_ONLY {
+            let receiver: Any = match *type_ {
+                "String" => String::from_utf8("abc").into(),
+                "Array" => [1.0.to_any()].to_array().to_any(),
+                _ => panic!("no runtime-only test receiver for {type_}"),
+            };
             assert_eq!(
-                text.clone()
-                    .member_present((*name).into(), &Any::undefined()),
+                receiver
+                    .clone()
+                    .member_present(String::from_utf8(name).into(), &Any::undefined()),
                 false.to_any()
             );
             assert_eq!(
-                text.clone().member_present((*name).into(), &rt()),
+                receiver
+                    .clone()
+                    .member_present(String::from_utf8(name).into(), &rt()),
                 true.to_any()
             );
             assert_eq!(
-                text.clone()
-                    .member_present((*name).into(), &answering(Nullish::Null.to_any())),
+                receiver.clone().member_present(
+                    String::from_utf8(name).into(),
+                    &answering(Nullish::Null.to_any())
+                ),
                 true.to_any()
             );
             assert_throws(
-                || text.clone().member_present((*name).into(), &throwing()),
-                "lookup".into(),
+                || {
+                    receiver
+                        .clone()
+                        .member_present(String::from_utf8(name).into(), &throwing())
+                },
+                String::from_utf8("lookup").into(),
             );
             assert_eq!(
-                text.clone()
-                    .dot((*name).into())
+                receiver
+                    .clone()
+                    .dot(String::from_utf8(name).into())
                     .option_call(&Any::undefined(), || panic!(
                         "missing runtime skips arguments"
                     ))
@@ -348,13 +381,14 @@ mod tests {
                 Any::undefined()
             );
             assert_eq!(
-                text.dot((*name).into())
+                receiver
+                    .dot(String::from_utf8(name).into())
                     .end_call(&answering(seven()), no_args),
                 7.0.to_any()
             );
             assert_eq!(
-                1.0.to_any::<A>()
-                    .member_present((*name).into(), &throwing()),
+                1.0.to_any()
+                    .member_present(String::from_utf8(name).into(), &throwing()),
                 false.to_any()
             );
         }
@@ -365,30 +399,30 @@ mod tests {
     /// choose between two FunctionalScript failure diagnostics.
     #[test]
     fn ordinary_lookup_precedes_arguments() {
-        let one: Any<A> = [1.0.to_any()].to_array().to_any();
+        let one: Any = [1.0.to_any()].to_array().to_any();
         assert_throws(
             || {
                 one.clone()
-                    .dot("at".into())
+                    .dot(String::from_utf8("at").into())
                     .end_call(&throwing(), || panic!("lookup must fail first"))
             },
-            "lookup".into(),
+            String::from_utf8("lookup").into(),
         );
         assert_throws(
             || {
                 one.clone()
-                    .option_dot(|| "at".into())
+                    .option_dot(|| String::from_utf8("at").into())
                     .call(&throwing(), || panic!("lookup must fail first"))
                     .end()
             },
-            "lookup".into(),
+            String::from_utf8("lookup").into(),
         );
         assert_throws(
             || {
-                one.option_dot(|| "at".into())
+                one.option_dot(|| String::from_utf8("at").into())
                     .end_call(&throwing(), || panic!("lookup must fail first"))
             },
-            "lookup".into(),
+            String::from_utf8("lookup").into(),
         );
     }
 
@@ -397,14 +431,33 @@ mod tests {
     /// never the built-in behind it.
     #[test]
     fn own_property_first() {
-        let shadowed: Any<A> = [("toString".into(), seven())].to_object().to_any();
+        let shadowed: Any = [(String::from_utf8("toString"), seven())]
+            .to_object()
+            .to_any();
         assert_eq!(
-            shadowed.dot("toString".into()).end_call(&rt(), no_args),
+            shadowed
+                .clone()
+                .dot(String::from_utf8("toString").into())
+                .end_call(&rt(), no_args),
             7.0.to_any()
         );
-        let not_callable: Any<A> = [("toString".into(), 1.0.to_any())].to_object().to_any();
+        // The own function is answered before the runtime is asked, so a
+        // `dot` that throws is never reached.
+        assert_eq!(
+            shadowed
+                .dot(String::from_utf8("toString").into())
+                .end_call(&throwing(), no_args),
+            7.0.to_any()
+        );
+        let not_callable: Any = [(String::from_utf8("toString"), 1.0.to_any())]
+            .to_object()
+            .to_any();
         assert_throws(
-            || not_callable.dot("toString".into()).end_call(&rt(), no_args),
+            || {
+                not_callable
+                    .dot(String::from_utf8("toString").into())
+                    .end_call(&rt(), no_args)
+            },
             error::unexpected_type(),
         );
     }
@@ -415,10 +468,10 @@ mod tests {
     /// no body in the runtime, is the native's through it.
     #[test]
     fn body_before_native() {
-        let answering: Any<A> = [(
-            "dot".into(),
-            A::static_function(
-                |self_, _| A::frame(self_)[0].clone(),
+        let answering: Any = [(
+            String::from_utf8("dot"),
+            Function::static_function(
+                |self_, _| self_.frame().item(0),
                 2,
                 [seven()].to_array(),
                 None,
@@ -427,13 +480,19 @@ mod tests {
         )]
         .to_object()
         .to_any();
-        let one: Any<A> = [1.0.to_any()].to_array().to_any();
+        let one: Any = [1.0.to_any()].to_array().to_any();
         let zero = || [0.0.to_any()].to_array().to_any();
         assert_eq!(
-            one.clone().dot("at".into()).end_call(&answering, zero),
+            one.clone()
+                .dot(String::from_utf8("at").into())
+                .end_call(&answering, zero),
             7.0.to_any()
         );
-        assert_eq!(one.dot("at".into()).end_call(&rt(), zero), 1.0.to_any());
+        assert_eq!(
+            one.dot(String::from_utf8("at").into())
+                .end_call(&rt(), zero),
+            1.0.to_any()
+        );
     }
 
     /// The guard of `?.()` asks `dot` before the native table too, and
@@ -443,10 +502,10 @@ mod tests {
     /// the same order.
     #[test]
     fn guard_asks_body_first() {
-        let throwing: Any<A> = [(
-            "dot".into(),
-            A::static_function(
-                |_, _| Any::<A>::throw("boom".into()),
+        let throwing: Any = [(
+            String::from_utf8("dot"),
+            Function::static_function(
+                |_, _| throw(String::from_utf8("boom").into()),
                 2,
                 [].to_array(),
                 None,
@@ -455,33 +514,39 @@ mod tests {
         )]
         .to_object()
         .to_any();
-        let one: Any<A> = [1.0.to_any()].to_array().to_any();
+        let one: Any = [1.0.to_any()].to_array().to_any();
         assert_throws(
             || {
                 one.clone()
-                    .dot("at".into())
+                    .dot(String::from_utf8("at").into())
                     .option_call(&throwing, || panic!("the argument is not evaluated"))
                     .end()
             },
-            "boom".into(),
+            String::from_utf8("boom").into(),
         );
         let zero = || [0.0.to_any()].to_array().to_any();
         assert_eq!(
-            one.clone().dot("at".into()).option_call(&rt(), zero).end(),
+            one.clone()
+                .dot(String::from_utf8("at").into())
+                .option_call(&rt(), zero)
+                .end(),
             1.0.to_any()
         );
         assert_throws(
-            || one.dot("at".into()).end_call(&throwing, zero),
-            "boom".into(),
+            || {
+                one.dot(String::from_utf8("at").into())
+                    .end_call(&throwing, zero)
+            },
+            String::from_utf8("boom").into(),
         );
     }
 
     /// `[f][0](...)` calls the element; `[1][0](...)` throws for it.
     #[test]
     fn array_element_first() {
-        let fs: Any<A> = [seven()].to_array().to_any();
+        let fs: Any = [seven()].to_array().to_any();
         assert_eq!(fs.dot(0.0.to_any()).end_call(&rt(), no_args), 7.0.to_any());
-        let ns: Any<A> = [1.0.to_any()].to_array().to_any();
+        let ns: Any = [1.0.to_any()].to_array().to_any();
         assert_throws(
             || ns.dot(0.0.to_any()).end_call(&rt(), no_args),
             error::unexpected_type(),
@@ -494,22 +559,34 @@ mod tests {
     /// calling it. JavaScript throws for all four.
     #[test]
     fn no_method_throws() {
-        let object: Any<A> = [].to_object().to_any();
+        let object: Any = [].to_object().to_any();
         assert_throws(
-            || object.dot("at".into()).end_call(&rt(), no_args),
+            || {
+                object
+                    .dot(String::from_utf8("at").into())
+                    .end_call(&rt(), no_args)
+            },
             error::unexpected_type(),
         );
-        let s: Any<A> = "ab".into();
+        let s: Any = String::from_utf8("ab").into();
         assert_throws(
             || s.dot(0.0.to_any()).end_call(&rt(), no_args),
             error::unexpected_type(),
         );
         assert_throws(
-            || seven().dot("length".into()).end_call(&rt(), no_args),
+            || {
+                seven()
+                    .dot(String::from_utf8("length").into())
+                    .end_call(&rt(), no_args)
+            },
             error::unexpected_type(),
         );
         assert_throws(
-            || 1.0.to_any::<A>().dot("at".into()).end_call(&rt(), no_args),
+            || {
+                1.0.to_any()
+                    .dot(String::from_utf8("at").into())
+                    .end_call(&rt(), no_args)
+            },
             error::unexpected_type(),
         );
     }
@@ -520,16 +597,18 @@ mod tests {
     /// no function, as JavaScript does for `"a"[0]?.()` and `f.length?.()`.
     #[test]
     fn option_call_guard_sees_built_ins() {
-        let object: Any<A> = [("u".into(), Nullish::Null.to_any())].to_object().to_any();
+        let object: Any = [(String::from_utf8("u"), Nullish::Null.to_any())]
+            .to_object()
+            .to_any();
         assert_eq!(
             object
                 .clone()
-                .dot("at".into())
+                .dot(String::from_utf8("at").into())
                 .option_call(&rt(), no_args)
                 .end(),
             Any::undefined()
         );
-        let s: Any<A> = "a".into();
+        let s: Any = String::from_utf8("a").into();
         assert_throws(
             || s.dot(0.0.to_any()).option_call(&rt(), no_args).end(),
             error::unexpected_type(),
@@ -537,7 +616,7 @@ mod tests {
         assert_throws(
             || {
                 seven()
-                    .dot("length".into())
+                    .dot(String::from_utf8("length").into())
                     .option_call(&rt(), no_args)
                     .end()
             },
@@ -546,17 +625,17 @@ mod tests {
         assert_eq!(
             object
                 .clone()
-                .dot("u".into())
+                .dot(String::from_utf8("u").into())
                 .option_call(&rt(), no_args)
                 .end(),
             Any::undefined()
         );
         assert_eq!(
             object
-                .dot("toString".into())
+                .dot(String::from_utf8("toString").into())
                 .option_call(&rt(), no_args)
                 .end(),
-            "[object Object]".into()
+            String::from_utf8("[object Object]").into()
         );
     }
 
@@ -567,8 +646,8 @@ mod tests {
     fn built_in_arguments_must_be_an_array() {
         assert_throws(
             || {
-                1.0.to_any::<A>()
-                    .dot("toString".into())
+                1.0.to_any()
+                    .dot(String::from_utf8("toString").into())
                     .end_call(&rt(), || Nullish::Null.to_any())
             },
             error::unexpected_type(),
@@ -580,13 +659,18 @@ mod tests {
     /// arguments.
     #[test]
     fn deferred_read() {
-        let object: Any<A> = [("a".into(), 1.0.to_any())].to_object().to_any();
-        assert_eq!(object.dot("a".into()).end(), 1.0.to_any());
+        let object: Any = [(String::from_utf8("a"), 1.0.to_any())]
+            .to_object()
+            .to_any();
+        assert_eq!(
+            object.dot(String::from_utf8("a").into()).end(),
+            1.0.to_any()
+        );
         assert_throws(
             || {
-                Any::<A>::undefined()
-                    .dot("toString".into())
-                    .end_call(&rt(), || Any::<A>::throw("boom".into()))
+                Any::undefined()
+                    .dot(String::from_utf8("toString").into())
+                    .end_call(&rt(), || throw(String::from_utf8("boom").into()))
             },
             error::nullish_to_object(),
         );

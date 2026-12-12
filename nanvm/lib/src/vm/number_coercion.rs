@@ -1,55 +1,29 @@
 use crate::{
     sign::Sign,
     vm::{
-        BigInt, Function, IVm, Number, String, error,
+        Number, error,
         nullish::Nullish,
-        primitive_coercion::ToPrimitivePreferredType,
-        primitive_dispatch::PrimitiveDispatch,
+        primitive::Primitive,
         string_numeric_literal::{StringNumericLiteral, scan},
         throw,
     },
 };
 
-/// Coerces the value to a `Number`, throwing on a `BigInt`.
-/// <https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Number#number_coercion>
-/// <https://tc39.es/ecma262/#sec-tonumber>
-///
-/// Equivalent to `+self` in JavaScript.
-pub struct NumberCoercion;
-
-impl<A: IVm> PrimitiveDispatch<A> for NumberCoercion {
-    type Output = Number;
-    // https://tc39.es/ecma262/#sec-tonumber step 8: `ToPrimitive(argument, number)`.
-    const PREFERRED: ToPrimitivePreferredType = ToPrimitivePreferredType::Number;
-
-    fn nullish(self, v: Nullish) -> Number {
-        match v {
-            Nullish::Null => 0.into(),
-            Nullish::Undefined => Number::NAN,
+impl Primitive {
+    /// <https://tc39.es/ecma262/#sec-tonumber>
+    #[inline]
+    pub(crate) fn into_number(self) -> Number {
+        match self {
+            Self::Nullish(Nullish::Null) => 0.into(),
+            Self::Nullish(Nullish::Undefined) => Number::NAN,
+            Self::Boolean(value) => value.into(),
+            Self::Number(value) => value,
+            Self::String(value) => {
+                let text: std::string::String = value.into();
+                string_to_number(&text).into()
+            }
+            Self::BigInt(_) => throw(error::bigint_to_number()),
         }
-    }
-
-    fn bool(self, v: bool) -> Number {
-        v.into()
-    }
-
-    fn number(self, v: Number) -> Number {
-        v
-    }
-
-    fn string(self, v: String<A>) -> Number {
-        let s: std::string::String = v.into();
-        string_to_number(&s).into()
-    }
-
-    fn bigint(self, _: BigInt<A>) -> Number {
-        throw::<A>(error::bigint_to_number())
-    }
-
-    fn function(self, _: Function<A>) -> Number {
-        // Function source always converts to NaN. Even a host function
-        // without source text can answer this conversion directly.
-        Number::NAN
     }
 }
 

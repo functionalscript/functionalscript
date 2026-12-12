@@ -5,20 +5,21 @@
 
 ### Problem
 
-Five implementation modules export a `proof` object of their own, although
-each already has a `proof.f.mjs` beside it:
+Five implementation modules exported a `proof` object of their own, although
+each already has a `proof.f.mjs` beside it; only `fjs/types/btree/remove`
+still does:
 
-- [`fjs/dev`](../dev/module.f.mjs) — a whole suite (`allFilesSkipsNodeModules`,
+- [`fjs/dev`](../dev/module.f.js) — a whole suite (`allFilesSkipsNodeModules`,
   `allFilesFindsFunctionalScript`, the `loadModuleMap…` cases). The module
   imports `fjs/asserts` and `fjs/effects/node/virtual` at runtime for it and
   for nothing else.
-- [`fjs/mcp`](../mcp/module.f.mjs) — calls `casMcpServer('/')` "to cover its
+- [`fjs/mcp`](../mcp/module.f.js) — calls `casMcpServer('/')` "to cover its
   effect-building body". `casMcpServer` is exported, so nothing about the
   case needs the module's scope.
-- [`fjs/compiler/transpiler`](../compiler/transpiler/module.f.mjs) —
+- [`fjs/compiler/transpiler`](../compiler/transpiler/module.f.js) —
   `mapDjsUnresolvedImport`, a guard its comment calls "unreachable through
   `transpile`'s public API".
-- [`fjs/types/bigfloat`](../types/bigfloat/module.f.mjs) —
+- [`fjs/types/bigfloat`](../types/bigfloat/module.f.js) —
   `normalizeMantissaZero`, a path "unreachable through decToBin".
 - [`fjs/types/btree/remove`](../types/btree/remove/module.f.js) — two
   `…DefaultBranch` cases for `default` arms that "can't be hit through the
@@ -44,12 +45,17 @@ PR. A breaking notice is optional before 1.0.
 
 ### Tasks
 
-- [ ] `fjs/dev`: move the suite into `proof.f.mjs`; drop the `asserts` and
+- [x] `fjs/dev`: move the suite into `proof.f.mjs`; drop the `asserts` and
       `effects/node/virtual` imports from the module.
-- [ ] `fjs/mcp`: move the `casMcpServer` case into `proof.f.mjs`.
-- [ ] `fjs/compiler/transpiler`, `fjs/types/bigfloat`, `fjs/types/btree/remove`:
-      remove the unreachable branches, then the `proof` exports.
-- [ ] Explain the API change; `tsc`, `fjs test`, `npm run cov` at 100%.
+- [x] `fjs/mcp`: move the `casMcpServer` case into `proof.f.mjs`.
+- [x] `fjs/compiler/transpiler`: its `proof` export and the
+      `mapDjsUnresolvedImport` guard are gone.
+- [x] `fjs/types/bigfloat`: `increaseMantissa` reads its shift off the bit
+      lengths, so no zero guard and no loop is left to cover; the `proof`
+      export is gone.
+- [ ] `fjs/types/btree/remove`: remove the unreachable branches, then the
+      `proof` export.
+- [ ] Explain the API change; `tsc`, `fjs test`, `npm start cov node` at 100%.
 
 ### Related
 

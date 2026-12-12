@@ -1,8 +1,8 @@
 use core::ops::Div;
 
-use crate::vm::{BigInt, IVm};
+use crate::vm::BigInt;
 
-impl<A: IVm> Div for BigInt<A> {
+impl Div for BigInt {
     type Output = Self;
 
     /// The quotient of [`BigInt::div_mod`].

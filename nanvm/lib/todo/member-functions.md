@@ -2,7 +2,7 @@
 
 **Priority:** P2
 **Status:** done — kept as the record; cited by `nanvm/lib/src/vm/lambda/mod.rs`
-and `method.rs` (the dispatch algorithm), `fjs/nanvm/methods/module.f.mjs`,
+and `method.rs` (the dispatch algorithm), `fjs/nanvm/methods/module.f.js`,
 `nanvm/lib/README.md`, `spec/built-ins/member-functions/README.md`,
 `spec/todo/cavm-function-to-string.md`, `spec/design/serialization.md`,
 `spread-operations.md` and `fjs/nanvm/todo/corpus-improvements.md`
@@ -47,7 +47,7 @@ with its arguments untouched ([`vm/lambda`](../src/vm/lambda/mod.rs)):
    the name, which
    [`fjs/js/runtime`](../../../fjs/js/runtime/README.md) writes once in
    FunctionalScript and `npm run gen` compiles to
-   [`vm/gen.runtime.rs`](../src/vm/gen.runtime.rs) as a value every
+   [`tests/test/gen.runtime.rs`](../tests/test/gen.runtime.rs) as a value every
    compiled module takes. The call step asks the value's `dot` for the
    receiver and the key — the function of the arguments, or `undefined`
    for a receiver the name is no member of — and calls that function with
@@ -93,7 +93,7 @@ EDAG-rendering contract, not authored JavaScript or factory-wrapper source.
 **Function `toString`: semantic rendering.** A compiled function carries
 its text, the FunctionalScript writer's rendering of its EDAG
 (`tryFunctionText` in `fjs/compiler/serializer`), handed to
-`IStaticFunction::static_function` by the Rust printer; `ToPrimitive` of a
+`Function::static_function` by the Rust printer; `ToPrimitive` of a
 function answers it, so `f.toString()`, `String(f)`, `+`, an array joined
 and a string method's argument all reach the one text. A function without
 text — a host or hand-written one — is refused (`error::function_text`), never
@@ -174,7 +174,8 @@ presence decides an answer, are
 - [x] `indexOf` — `vm/array/index_of.rs`
 - [x] `join` — `vm/array/join.rs`
 - [x] `lastIndexOf` — `vm/array/last_index_of.rs`
-- [x] `map` — `vm/array/map.rs`
+- [x] `map` — `vm/array/map.rs`, called by the generated Rust runtime
+      through the shared member wrapper
 - [x] `reduce` — `vm/array/reduce.rs`
 - [x] `reduceRight` — `vm/array/reduce.rs`
 - [x] `slice` — `vm/array/slice.rs`
@@ -262,7 +263,7 @@ are [`vm/string/README.md`](../src/vm/string/README.md):
 - [`fjs/edag/README.md`](../../../fjs/edag/README.md), Chains — the two bits
   and the four steps the lambda types transcribe; the printer's
   per-position laziness is in
-  [`fjs/edag/rust/module.f.mjs`](../../../fjs/edag/rust/module.f.mjs).
+  [`fjs/edag/rust/module.f.js`](../../../fjs/edag/rust/module.f.js).
 - [`callable-function-objects.md`](./callable-function-objects.md) — Stage
   4, the method call: the mechanism a built-in here is reached through,
   landed. Which built-ins it reaches is this file's own checklist, not

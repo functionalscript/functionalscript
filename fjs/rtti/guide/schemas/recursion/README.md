@@ -41,8 +41,12 @@ builds a fresh copy for each use.
 The demo on this page runs the *Recursion* lesson, an arrow back to `tree`'s
 definition where it uses itself, and the *Shared parts* lesson, where `address` is used
 twice and drawn once; the drop-down switches between them. The lessons are
-defined in [`sample.f.mjs`](./sample.f.mjs), and the
+defined in [`sample.f.js`](./sample.f.js), and the
 [module page's demo](../../../README.md) lists them among all the others.
+
+The demo supplies `names: [[tree, 'tree']]` as display metadata. Labels do
+not depend on JavaScript function names: an unnamed thunk keeps its structural
+label, and two thunks with the same display name remain distinct definitions.
 
 ## Reference
 
@@ -53,5 +57,5 @@ defined in [`sample.f.mjs`](./sample.f.mjs), and the
 ## Where it is implemented
 
 `Thunk` and `Info` in [`types.ts`](../../../types.ts); `toData`'s named
-rules in [`data`](../../../data/module.f.mjs); `WithOut` in
+rules in [`data`](../../../data/module.f.js); `WithOut` in
 [`ts/types.ts`](../../../ts/types.ts).

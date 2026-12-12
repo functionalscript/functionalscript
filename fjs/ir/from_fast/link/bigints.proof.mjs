@@ -1,0 +1,509 @@
+/**
+ * Host proof of a program whose bigints are short where they fit
+ * ([bigint.md](../../../../doc/sasha-gil/ir/bigint.md), PR 2): a program
+ * lowered over L1 with the debug paged heap, whose Any answers L1's bigint
+ * rows, on the counting host, which makes a bigint that fits short where it
+ * enters. Each row computes on two short operands and falls back to
+ * NaNVM's row on a NaNVM operand or a result past NaNVM's limit, and a
+ * NaNVM result that fits comes back short. Long bigints of the IR heap,
+ * which a program makes of short ones, divide, shift and `&` over limbs
+ * (PR 4). An array of the IR heap that holds a bigint crosses with it. The effect is the
+ * run on the host's WebAssembly engine, through its imports.
+ *
+ * Prefer `node --test` for this file
+ * ([fjs/AGENTS.md §1.6](../../../AGENTS.md#16-a-host-proof-is-for-an-effect-and-for-nothing-else)).
+ */
+
+import { readFileSync } from 'node:fs'
+import { assert, assertEq, assertOk } from '../../../asserts/module.f.js'
+import { write } from '../../../media/wasm/binary/write/module.f.js'
+import { error } from '../../../wasm/runtime/l1/error/module.f.js'
+import { check } from '../../check/module.f.js'
+import { counting } from '../../l0/host/count/module.mjs'
+import { lifetime } from '../../lifetime/module.f.js'
+import { host as nativeHost } from '../../native/host/module.mjs'
+import { isShortBigintBits } from '../../runtime/box/module.f.js'
+import { irHeapSlot, withIrHeap } from '../../runtime/heap/bracket.mjs'
+import { emitB } from '../../runtime/string/short.f.js'
+import { emit } from '../../wasm/module.f.js'
+import { layoutOf } from '../../wasm/testlib.mjs'
+import { lower } from '../module.f.js'
+import { l1Runtime, l1Whole, sourceOf } from '../testlib.f.js'
+import { errorTable } from './module.f.js'
+
+const here = (/** @type {string} */ path) => new URL(path, import.meta.url)
+
+/** A program of each bigint operator that Any answers, one that it does not, and an array that holds a bigint. @type {string} */
+const text = [
+    '/** @type {(a: any, b: any) => any} */',
+    'export const add = (a, b) => a + b',
+    '/** @type {(a: any, b: any) => any} */',
+    'export const sub = (a, b) => a - b',
+    '/** @type {(a: any, b: any) => any} */',
+    'export const mul = (a, b) => a * b',
+    '/** @type {(a: any) => any} */',
+    'export const neg = a => -a',
+    '/** @type {(a: any, b: any) => any} */',
+    'export const eq = (a, b) => a === b',
+    '/** @type {(a: any, b: any) => any} */',
+    'export const less = (a, b) => a < b',
+    '/** @type {(a: any, b: any) => any} */',
+    'export const lessText = (a, b) => [a < b + b, b + b < a]',
+    '/** @type {(a: any) => any} */',
+    'export const num = a => Number(a)',
+    '/** @type {(a: any, b: any) => any} */',
+    'export const div = (a, b) => a / b',
+    '/** @type {(a: any) => any} */',
+    'export const wrap = a => [a, a + a]',
+    '/** @type {(a: any) => any} */',
+    'export const zero = a => a - a',
+    '/** @type {(a: any, b: any, c: any) => any} */',
+    'export const mul3 = (a, b, c) => a * b * c',
+    '/** @type {(a: any, b: any) => any} */',
+    'export const squares = (a, b) => { const x = a * a; const y = b * b; return [x === y, x < y, y < x, -x, x - y, y - x, x + -y, x * y, x / y, x ? 1 : 0] }',
+    '/** @type {(a: any, k: any) => any} */',
+    'export const power = (a, k) => k === 0 ? 1n : a * power(a, k - 1)',
+    '/** @type {(a: any, b: any) => any} */',
+    'export const rem = (a, b) => a % b',
+    // Long IR ÷0 / %0 inside one export: the product must not cross first
+    // (an exported long becomes NaNVM via make_bigint, which is Native's path).
+    '/** @type {(a: any) => any} */',
+    'export const longDiv0 = a => (a * a) / 0n',
+    '/** @type {(a: any) => any} */',
+    'export const longRem0 = a => (a * a) % 0n',
+    '/** @type {(a: any, b: any) => any} */',
+    'export const shr = (a, b) => a >> b',
+    '/** @type {(a: any, b: any) => any} */',
+    'export const band = (a, b) => a & b',
+    '/** @type {(u: any, a: any, b: any, c: any, d: any) => any} */',
+    'export const mk = (u, a, b, c, d) => ((a * u + b) * u + c) * u + d',
+    '/** A power of `u` of the IR: `1n` is a literal, which is NaNVM\'s. @type {(u: any, k: any) => any} */',
+    'export const lift = (u, k) => k === 0 ? u / u : u * lift(u, k - 1)',
+    '/** Literals of each size, each made in the IR of its decimal text. @type {() => any} */',
+    'export const lits = () => [0n, 7n, -12n, 999999999999999n, -1000000000000000n, 2251799813685247n, -2251799813685248n, 18446744073709551616n, 123456789012345678901234567890n, -1000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001n, 340282366920938463463374607431768211455n]',
+    '/** @type {() => any} */',
+    'export const litOps = () => { const x = lits(); return [x[8] * x[9] - x[10], x[7] / x[3], String(x[9]), Number(x[8])] }',
+    '/** @type {(u: any, a: any, b: any, c: any, d: any, k: any) => any} */',
+    'export const strs = (u, a, b, c, d, k) => { const x = mk(u, a, b, c, d) * lift(u, k); return [String(x), String(-x), `${x}`] }',
+    '/** @type {(a: any) => any} */',
+    'export const str = a => [String(a), String(a + a - a)]',
+    '/** @type {(u: any, a: any, b: any, c: any, d: any, k: any) => any} */',
+    'export const nums = (u, a, b, c, d, k) => { const x = mk(u, a, b, c, d) * lift(u, k); return [Number(x), Number(-x)] }',
+    '/** @type {(u: any, a: any, b: any, c: any, d: any, e: any, f: any, g: any, h: any, s: any) => any} */',
+    'export const ops = (u, a, b, c, d, e, f, g, h, s) => { const x = mk(u, a, b, c, d); const y = mk(u, e, f, g, h); return [x / y, x % y, -x / y, x % -y, -x % y, y / x, y % x, x >> s, -x >> s, x >> -s, -x >> -s, x & y, -x & y, x & -y, -x & -y] }',
+].join('\n')
+
+/** The program, lowered over L1 with the debug paged heap and its containers in the IR heap, and compiled. */
+const compiled = (() => {
+    const errors = assertOk(errorTable(assertOk(sourceOf(readFileSync(here('../../../wasm/runtime/l1/error/module.f.js'), 'utf8'))).fast))
+    const l1Source = assertOk(sourceOf(readFileSync(here('../../../wasm/runtime/l1/module.f.js'), 'utf8')))
+    const l1 = assertOk(lower(l1Whole, l1Runtime(errors))(l1Source.fast, l1Source.imports))
+    const { fast, imports } = assertOk(sourceOf(text))
+    const program = assertOk(lower({}, { ...l1Runtime(errors), l1, debug: true })(fast, imports))
+    return new WebAssembly.Module(new Uint8Array(write(emit(assertOk(check(assertOk(lifetime(program))))))))
+})()
+
+/** The largest magnitude of a short bigint. @type {bigint} */
+const most = 2n ** 51n - 1n
+
+/** A bigint past the short range. @type {bigint} */
+const long = 2n ** 60n
+
+/** A long bigint of four 32-bit limbs, the most significant first. @type {(a: bigint, b: bigint, c: bigint, d: bigint) => bigint} */
+const mk = (a, b, c, d) => ((a * 2n ** 32n + b) * 2n ** 32n + c) * 2n ** 32n + d
+
+/** Limbs where a division or a shift turns: zero, one, the halves' edges and all ones. */
+const edge = /** @type {const} */ ([0n, 1n, 3n, 0x7FFF_FFFFn, 0x8000_0000n, 0x8000_0001n, 0xFFFF_FFFEn, 0xFFFF_FFFFn])
+
+/**
+ * `count` limbs of a fixed sequence after `seed`, a linear congruence modulo
+ * 2^31 in exact integers, each an edge limb where a middle bit of its state is
+ * clear; the low bits of such a state repeat in a short cycle, so they choose nothing.
+ *
+ * @type {(seed: bigint, count: number) => readonly bigint[]}
+ */
+const limbs = (seed, count) => {
+    const next = (seed * 1_103_515_245n + 12_345n) % 0x8000_0000n
+    const mid = next >> 16n
+    const limb = mid % 2n === 0n ? edge[Number((mid >> 1n) % 8n)] : next * 2n + (mid >> 1n) % 2n
+    return count === 0 ? [] : [limb, ...limbs(next, count - 1)]
+}
+
+/** The limbs of the random cases of `ops`, eight a case. */
+const random = limbs(12_345n, 960)
+
+/** The limbs of the random cases of the conversions, four a case. */
+const converted = limbs(54_321n, 280)
+
+/** What `ops` answers in JavaScript. @type {(xs: readonly bigint[]) => readonly bigint[]} */
+const ops = ([a, b, c, d, e, f, g, h, s]) => {
+    const x = mk(a, b, c, d)
+    const y = mk(e, f, g, h)
+    return [x / y, x % y, -x / y, x % -y, -x % y, y / x, y % x, x >> s, -x >> s, x >> -s, -x >> -s, x & y, -x & y, x & -y, -x & -y]
+}
+
+export const proof = /** @type {const} */ ({
+    // Each export answers what JavaScript answers, of short and of long operands, and leaves nothing behind.
+    run: () => {
+        const { data, scratch, entries } = layoutOf(compiled)
+        const irHeap = irHeapSlot()
+        const h = withIrHeap(counting([], data, entries, emitB, scratch), irHeap.bracket)
+        const { exports } = new WebAssembly.Instance(compiled, {
+            'fjs:l0': h.imports,
+            'fjs:l1-native': nativeHost(h.read, h.made ?? h.own, h.fail),
+        })
+        assert(irHeap.bind(exports, k => `heap.${k}`))
+        const init = /** @type {() => void} */ (exports.init)
+        init()
+        h.keep()
+        /** The value that the export `name` answers for `args`, read by the host, its owner dropped. @type {(name: string, ...args: readonly unknown[]) => unknown} */
+        const run = (name, ...args) => {
+            const f = /** @type {(...xs: readonly bigint[]) => bigint} */ (exports[name])
+            const owned = args.map(h.own)
+            const r = f(...owned)
+            owned.forEach(h.imports.drop)
+            const got = h.read(r)
+            h.imports.drop(r)
+            return got
+        }
+        // the host makes a bigint that fits short, and one past the range in a cell
+        const [s, l] = [h.own(5n), h.own(long)]
+        assert(isShortBigintBits(s) && !isShortBigintBits(l))
+        assertEq(h.read(s), 5n)
+        h.imports.drop(l)
+        // a short export stays the IR short box (never-cross): no `make_bigint` at the result
+        {
+            const f = /** @type {(...xs: readonly bigint[]) => bigint} */ (exports.add)
+            const [a, b] = [h.own(2n), h.own(3n)]
+            const r = f(a, b)
+            h.imports.drop(a)
+            h.imports.drop(b)
+            assert(isShortBigintBits(r))
+            assertEq(h.read(r), 5n)
+            h.imports.drop(r)
+        }
+        // short operands, and a sum of opposite signs, either larger, and zero, which is positive
+        assertEq(run('add', 2n, 3n), 5n)
+        assertEq(run('add', -2n, 3n), 1n)
+        assertEq(run('add', 2n, -3n), -1n)
+        assertEq(run('add', -3n, 3n), 0n)
+        assertEq(run('sub', 2n, 3n), -1n)
+        assertEq(run('sub', -2n, -3n), 1n)
+        assertEq(run('mul', -3n, 4n), -12n)
+        assertEq(run('mul', 0n, -4n), 0n)
+        assertEq(run('neg', 7n), -7n)
+        assertEq(run('neg', 0n), 0n)
+        assertEq(run('eq', 7n, 7n), true)
+        assertEq(run('eq', 7n, -7n), false)
+        assertEq(run('less', -2n, 1n), true)
+        assertEq(run('less', 1n, -2n), false)
+        assertEq(run('less', 1n, 2n), true)
+        // a string operand of the IR heap, made by a concatenation, crosses into NaNVM's row
+        assertEq(JSON.stringify(run('lessText', 1n, '12')), '[true,false]')
+        assertEq(JSON.stringify(run('lessText', 2000n, '12')), '[false,true]')
+        assertEq(run('less', -1n, -2n), false)
+        assertEq(run('less', -2n, -1n), true)
+        assertEq(run('num', -9n), -9)
+        assertEq(run('num', most), Number(most))
+        // past the short range: a sum, a product of a factor past 2^26 and one that overflows, and long operands
+        assertEq(run('add', most, 1n), most + 1n)
+        assertEq(run('sub', -most, 1n), -most - 1n)
+        assertEq(run('mul', 2n ** 30n, 2n ** 30n), 2n ** 60n)
+        assertEq(run('mul', 2n ** 26n - 1n, 2n ** 26n - 1n), (2n ** 26n - 1n) ** 2n)
+        assertEq(run('add', long, 1n), long + 1n)
+        assertEq(run('neg', long), -long)
+        assertEq(run('eq', long, long), true)
+        assertEq(run('eq', long, 1n), false)
+        assertEq(run('less', 1n, long), true)
+        assertEq(run('less', long, 1), false)
+        assertEq(run('less', 1n, 'x'), false)
+        assertEq(run('num', long), Number(long))
+        // a NaNVM result that fits comes back short: of no word, of one word, and of two
+        assertEq(run('sub', long, long), 0n)
+        assertEq(run('sub', long + 5n, long), 5n)
+        assertEq(run('sub', -long - 5n, -long), -5n)
+        assertEq(run('sub', 2n ** 64n + 1n, 2n ** 64n), 1n)
+        assertEq(run('add', long, 0n), long)
+        // division, remainder, shifts and `&` of short operands, each sign, and of a host's long one through NaNVM
+        for (const [a, b] of /** @type {readonly (readonly [bigint, bigint])[]} */ ([[7n, 2n], [-7n, 2n], [7n, -2n], [-7n, -2n], [0n, 5n], [most, 3n], [-most, most], [1n, most]])) {
+            assertEq(run('div', a, b), a / b)
+            assertEq(run('rem', a, b), a % b)
+        }
+        assertEq(run('div', long, 2n), long / 2n)
+        assertEq(run('rem', long + 5n, 3n), (long + 5n) % 3n)
+        for (const a of [0n, 1n, -1n, 5n, -5n, most, -most, 6n, -6n]) {
+            for (const k of [0n, 1n, 2n, 31n, 51n, 52n, 60n, -1n, -3n, -50n, -51n, -60n, -100n, 2n ** 60n]) {
+                assertEq(run('shr', a, k), a >> k)
+            }
+        }
+        for (const a of [0n, 1n, -1n, 6n, -6n, most, -most, 2n ** 50n, -(2n ** 50n)]) {
+            for (const b of [0n, 1n, -1n, 3n, -3n, most, -most, -(2n ** 50n)]) {
+                assertEq(run('band', a, b), a & b)
+            }
+        }
+        // a negative amount past the limit is NaNVM's RangeError, but of 0
+        assertEq(run('shr', 0n, -(2n ** 60n)), 0n)
+        // an array that holds a short bigint crosses with its NaNVM copy
+        const w = /** @type {readonly unknown[]} */ (run('wrap', -3n))
+        assertEq(w[0], -3n)
+        assertEq(w[1], -6n)
+        assertEq(run('zero', -most), 0n)
+        // long bigints of the IR heap: a product of short ones past the range, then of a long one and a short one
+        assertEq(run('mul3', most, most, -most), -(most ** 3n))
+        assertEq(run('mul3', 2n ** 40n, 2n ** 40n, 2n ** 40n), 2n ** 120n)
+        assertEq(run('mul3', 2n ** 40n, 2n ** 40n, 0n), 0n)
+        /** What `squares` answers in JavaScript. @type {(a: bigint, b: bigint) => readonly unknown[]} */
+        const squares = (a, b) => { const x = a * a; const y = b * b; return [x === y, x < y, y < x, -x, x - y, y - x, x + -y, x * y, x / y, x ? 1 : 0] }
+        for (const [a, b] of [[most, most], [most, -most + 1n], [2n ** 40n, 2n ** 41n], [-(2n ** 50n), 2n ** 33n], [2n ** 32n - 1n, 2n ** 32n], [0n, 2n ** 33n]]) {
+            assertEq(JSON.stringify(run('squares', a, b), (_, v) => typeof v === 'bigint' ? `${v}n` : v), JSON.stringify(squares(a, b), (_, v) => typeof v === 'bigint' ? `${v}n` : v))
+        }
+        // many limbs, each with a carry: a power of a number of all ones in each limb
+        for (const [a, k] of /** @type {readonly (readonly [bigint, number])[]} */ ([[2n ** 32n - 1n, 20], [-(2n ** 51n - 1n), 13], [3n, 200]])) {
+            assertEq(run('power', a, k), a ** BigInt(k))
+        }
+        // long bigints of the IR heap of up to four limbs, made of short ones (a literal is still NaNVM's, and so is
+        // a product of one): edge limbs, an estimate that the next limb corrects, one that it
+        // corrects twice, one that the multiply and subtract adds back (2^64 by 2^64 + 1), and pseudo-random limbs
+        /** @type {readonly (readonly bigint[])[]} */
+        const cases = [
+            [0n, 1n, 0n, 0n, 0n, 1n, 0n, 1n, 5n],
+            [0xFFFF_FFFFn, 0xFFFF_FFFFn, 0xFFFF_FFFFn, 0xFFFF_FFFFn, 0n, 0xFFFF_FFFFn, 0xFFFF_FFFFn, 0xFFFF_FFFFn, 64n],
+            [0x8000_0000n, 0n, 0n, 0n, 0n, 0x8000_0000n, 0n, 1n, 33n],
+            [0n, 0n, 1n, 0n, 0n, 0n, 0n, 7n, 31n],
+            [0n, 0n, 0n, 2n, 0n, 0n, 0n, 3n, 0n],
+            // a long dividend by one limb, and an estimate that the next limb corrects twice
+            [1n, 0n, 0n, 0n, 0n, 0n, 0n, 7n, 3n],
+            [0x863D_D200n, 0x313E_1A00n, 0xE377_0000n, 0x719A_D600n, 0n, 0n, 0x4BAC_B400n, 0x73C3_1B00n, 40n],
+            ...Array.from({ length: 120 }, (_, k) => {
+                const xs = random.slice(k * 8, k * 8 + 8).map((x, i) => i === 4 && k % 3 === 0 ? 0n : x)
+                // each of no limb is replaced by 1, since each divides the other: a zero divisor throws NaNVM's RangeError
+                const x = xs[0] + xs[1] + xs[2] + xs[3] === 0n ? [0n, 0n, 0n, 1n] : xs.slice(0, 4)
+                const y = xs[4] + xs[5] + xs[6] + xs[7] === 0n ? [0n, 0n, 0n, 1n] : xs.slice(4)
+                return [...x, ...y, BigInt(k % 70)]
+            }),
+        ]
+        for (const xs of cases) {
+            assertEq(JSON.stringify(run('ops', 2n ** 32n, ...xs), (_, v) => typeof v === 'bigint' ? `${v}n` : v), JSON.stringify(ops(xs), (_, v) => typeof v === 'bigint' ? `${v}n` : v))
+        }
+        // the nearest number to a long bigint: a tie to even each way, one that a lower bit or limb breaks, a carry into
+        // one more bit, the largest number and the rounding past it, a number past it, and pseudo-random limbs
+        /** @type {(xs: readonly bigint[], k: number) => readonly number[]} */
+        const nums = ([a, b, c, d], k) => { const x = mk(a, b, c, d) * 2n ** (32n * BigInt(k)); return [Number(x), Number(-x)] }
+        /** The limbs of `x`, highest first. @type {(x: bigint) => readonly bigint[]} */
+        const limbsOf = x => [x >> 96n, (x >> 64n) & 0xFFFF_FFFFn, (x >> 32n) & 0xFFFF_FFFFn, x & 0xFFFF_FFFFn]
+        const numCases = /** @type {readonly (readonly [bigint, number])[]} */ ([
+            [2n ** 51n, 0], [2n ** 53n + 1n, 0], [2n ** 53n + 3n, 0], [(2n ** 53n + 1n) * 2n ** 32n + 1n, 0], [(2n ** 53n + 1n) * 2n ** 32n, 0],
+            [2n ** 54n - 1n, 0], [2n ** 64n - 1n, 0], [2n ** 64n + 2n ** 11n, 0], [2n ** 64n + 2n ** 11n + 1n, 0], [2n ** 96n + 1n, 1],
+            [(2n ** 53n - 1n) * 2n ** 11n, 30], [(2n ** 53n - 1n) * 2n ** 11n + 2n ** 10n - 1n, 30], [(2n ** 53n - 1n) * 2n ** 11n + 2n ** 10n, 30],
+            [(2n ** 54n - 1n) * 2n ** 10n, 30], [(2n ** 53n - 1n) * 2n ** 12n, 30], [1n, 32], [3n, 3],
+            [2n ** 63n + 2n ** 10n + 1n, 0], [(2n ** 53n + 1n) * 2n ** 74n + 1n, 0], [(2n ** 53n + 1n) * 2n ** 74n, 0],
+            ...Array.from({ length: 40 }, (_, k) => /** @type {const} */ ([mk(converted[k * 4] | 1n, converted[k * 4 + 1], converted[k * 4 + 2], converted[k * 4 + 3]), k % 5])),
+        ])
+        for (const [x, k] of numCases) {
+            const xs = limbsOf(x)
+            assertEq(String(run('nums', 2n ** 32n, ...xs, k)), String(nums(xs, k)))
+        }
+        // the text of a bigint: of short ones of each length, and long ones of each count of chunks, with zero chunks
+        for (const x of [0n, 7n, -7n, 42n, -42n, 100n, -999n, 123_456_789n, 1_000_000_000n, -1_234_567_890_123n, 2n ** 51n - 1n, -(2n ** 51n - 1n)]) {
+            assertEq(JSON.stringify(run('str', x)), JSON.stringify([String(x), String(x)]))
+        }
+        for (const [x, k] of /** @type {readonly (readonly [bigint, number])[]} */ ([[2n ** 51n, 0], [10n ** 18n, 0], [10n ** 27n + 1n, 0], [2n ** 128n - 1n, 0], [1n, 40], [10n ** 30n, 3],
+            ...Array.from({ length: 30 }, (_, k) => /** @type {const} */ ([mk(converted[160 + k * 4], converted[161 + k * 4], converted[162 + k * 4], converted[163 + k * 4]) | 1n, k % 7]))])) {
+            const xs = limbsOf(x)
+            const y = x * 2n ** (32n * BigInt(k))
+            assertEq(JSON.stringify(run('strs', 2n ** 32n, ...xs, k)), JSON.stringify([String(y), String(-y), String(y)]))
+        }
+        // literals, made of their text: short ones, the edges of the short range, and long ones
+        /** @type {readonly bigint[]} */
+        const lits = [0n, 7n, -12n, 999999999999999n, -1000000000000000n, 2251799813685247n, -2251799813685248n, 18446744073709551616n, 123456789012345678901234567890n, -1000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001n, 340282366920938463463374607431768211455n]
+        assertEq(JSON.stringify(run('lits'), (_, v) => typeof v === 'bigint' ? `${v}n` : v), JSON.stringify(lits, (_, v) => typeof v === 'bigint' ? `${v}n` : v))
+        assertEq(JSON.stringify(run('litOps'), (_, v) => typeof v === 'bigint' ? `${v}n` : v),
+            JSON.stringify([lits[8] * lits[9] - lits[10], lits[7] / lits[3], String(lits[9]), Number(lits[8])], (_, v) => typeof v === 'bigint' ? `${v}n` : v))
+        assertEq(JSON.stringify(h.live()), '[]')
+    },
+    // Host / NaNVM long bigints admit into the IR on each use (B2c): add uses no Native; L0 `length`
+    // runs inside admit (word count). `read_words` targets `Words.scratch()` (past the data segment),
+    // which the counting host enforces as a reserved region; `hostAdmitOn` repeats add on NaNVM.
+    hostAdmit: () => {
+        const { data, scratch, entries } = layoutOf(compiled)
+        const irHeap = irHeapSlot()
+        const h = withIrHeap(counting([], data, entries, emitB, scratch), irHeap.bracket)
+        /** @type {Set<string>} */
+        const nativeCalls = new Set()
+        /** @type {number} */
+        let lengthCalls = 0
+        const baseLength = h.imports.length
+        /** @type {(imports: object) => WebAssembly.ModuleImports} */
+        const recorded = imports => Object.fromEntries(Object.entries(imports).map(([k, f]) => [k,
+            typeof f !== 'function' ? f : (/** @type {readonly unknown[]} */ ...xs) => {
+                nativeCalls.add(k)
+                return /** @type {(...ys: readonly unknown[]) => unknown} */ (f)(...xs)
+            }]))
+        const { exports } = new WebAssembly.Instance(compiled, {
+            'fjs:l0': {
+                ...h.imports,
+                length: (/** @type {bigint} */ b) => {
+                    lengthCalls += 1
+                    return baseLength(b)
+                },
+            },
+            'fjs:l1-native': recorded(nativeHost(h.read, h.made ?? h.own, h.fail)),
+        })
+        assert(irHeap.bind(exports, k => `heap.${k}`))
+        const init = /** @type {() => void} */ (exports.init)
+        init()
+        h.keep()
+        const add = /** @type {(...xs: readonly bigint[]) => bigint} */ (exports.add)
+        const [x, y] = [h.own(long), h.own(1n)]
+        nativeCalls.clear()
+        lengthCalls = 0
+        const r = add(x, y)
+        h.imports.drop(x)
+        h.imports.drop(y)
+        assertEq(h.read(r), long + 1n)
+        h.imports.drop(r)
+        assert(!nativeCalls.has('bigintAdd'))
+        assert(lengthCalls >= 1)
+        // A second add of two host longs: each admits (length), still no Native.
+        const [a, b] = [h.own(long), h.own(long)]
+        nativeCalls.clear()
+        lengthCalls = 0
+        const s = add(a, b)
+        h.imports.drop(a)
+        h.imports.drop(b)
+        assertEq(h.read(s), long + long)
+        h.imports.drop(s)
+        assert(!nativeCalls.has('bigintAdd'))
+        assert(lengthCalls >= 2)
+        // Oversize host bigint (>2^14 words): admit keeps it; unbounded rows
+        // stay on Native (choice 5), and do not trap in big_alloc.
+        const huge = 1n << (0x4000n * 64n)
+        const neg = /** @type {(a: bigint) => bigint} */ (exports.neg)
+        const eq = /** @type {(a: bigint, b: bigint) => bigint} */ (exports.eq)
+        nativeCalls.clear()
+        lengthCalls = 0
+        const hx = h.own(huge)
+        const hn = neg(hx)
+        assertEq(h.read(hn), -huge)
+        h.imports.drop(hx)
+        h.imports.drop(hn)
+        assert(nativeCalls.has('bigintNegate'))
+        assert(lengthCalls >= 1)
+        nativeCalls.clear()
+        const ha = h.own(huge)
+        const hb = h.own(huge)
+        const he = eq(ha, hb)
+        assertEq(h.read(he), true)
+        h.imports.drop(ha)
+        h.imports.drop(hb)
+        h.imports.drop(he)
+        assert(nativeCalls.has('bigintEquals'))
+        assertEq(JSON.stringify(h.live()), '[]')
+    },
+    // Zero divisor: IR short and IR-long÷0 throw RangeError without Native.
+    div0: () => {
+        const { data, scratch, entries } = layoutOf(compiled)
+        const irHeap = irHeapSlot()
+        const h = withIrHeap(counting([], data, entries, emitB, scratch), irHeap.bracket)
+        /** @type {Set<string>} */
+        const nativeCalls = new Set()
+        /** Each native import wrapped to record its name. @type {(imports: object) => WebAssembly.ModuleImports} */
+        const recorded = imports => Object.fromEntries(Object.entries(imports).map(([k, f]) => [k,
+            typeof f !== 'function' ? f : (/** @type {readonly unknown[]} */ ...xs) => {
+                nativeCalls.add(k)
+                return /** @type {(...ys: readonly unknown[]) => unknown} */ (f)(...xs)
+            }]))
+        const { exports } = new WebAssembly.Instance(compiled, {
+            'fjs:l0': h.imports,
+            'fjs:l1-native': recorded(nativeHost(h.read, h.made ?? h.own, h.fail)),
+        })
+        assert(irHeap.bind(exports, k => `heap.${k}`))
+        const init = /** @type {() => void} */ (exports.init)
+        init()
+        h.keep()
+        /** @type {(name: string, a: bigint, b: bigint) => void} */
+        const expectDiv0 = (name, a, b) => {
+            nativeCalls.clear()
+            const f = /** @type {(...xs: readonly bigint[]) => bigint} */ (exports[name])
+            const [x, y] = [h.own(a), h.own(b)]
+            let threw = false
+            try { f(x, y) } catch { threw = true }
+            h.imports.drop(x)
+            h.imports.drop(y)
+            assert(threw)
+            assert(h.has_thrown() !== 0)
+            const t = h.thrown()
+            assertEq(h.read(t), error.divisionByZero)
+            h.imports.drop(t)
+            h.recover()
+            h.keep()
+            assert(!nativeCalls.has('bigintDivide') && !nativeCalls.has('bigintRemainder'))
+        }
+        expectDiv0('div', 1n, 0n)
+        expectDiv0('rem', -7n, 0n)
+        // Long IR dividend ÷0 / %0: keep the product inside one export so it
+        // stays an IR bigint (exporting it would cross via make_bigint).
+        /** @type {(name: string) => void} */
+        const expectLongDiv0 = name => {
+            nativeCalls.clear()
+            const f = /** @type {(a: bigint) => bigint} */ (exports[name])
+            const x = h.own(most)
+            let threw = false
+            try { f(x) } catch { threw = true }
+            h.imports.drop(x)
+            assert(threw)
+            assert(h.has_thrown() !== 0)
+            const t = h.thrown()
+            assertEq(h.read(t), error.divisionByZero)
+            h.imports.drop(t)
+            h.recover()
+            h.keep()
+            assert(!nativeCalls.has('bigintDivide') && !nativeCalls.has('bigintRemainder'))
+        }
+        expectLongDiv0('longDiv0')
+        expectLongDiv0('longRem0')
+        assertEq(JSON.stringify(h.live()), '[]')
+    },
+})
+
+/**
+ * The admit path of {@link proof}'s `hostAdmit` on NaNVM's `.wasm`, which
+ * refuses `read_words` outside a reserved region: an add of a host long
+ * and a host short admits both and calls no Native row. `makeHost` makes
+ * NaNVM's hosts; the [dual-host test](../../l0/host/nanvm/nanvm.test.mjs)
+ * runs this once cargo has built the `.wasm`, so the host proofs here need
+ * no Rust.
+ *
+ * @type {(makeHost: ReturnType<typeof import('../../l0/host/nanvm/module.mjs').nanvmHost>) => void}
+ */
+export const hostAdmitOn = makeHost => {
+    const { data, scratch, entries } = layoutOf(compiled)
+    const irHeap = irHeapSlot()
+    const h = makeHost([], data, entries, emitB, irHeap.bracket, scratch)
+    /** @type {Set<string>} */
+    const nativeCalls = new Set()
+    /** @type {(imports: object) => WebAssembly.ModuleImports} */
+    const recorded = imports => Object.fromEntries(Object.entries(imports).map(([k, f]) => [k,
+        typeof f !== 'function' ? f : (/** @type {readonly unknown[]} */ ...xs) => {
+            nativeCalls.add(k)
+            return /** @type {(...ys: readonly unknown[]) => unknown} */ (f)(...xs)
+        }]))
+    const { exports } = new WebAssembly.Instance(compiled, {
+        'fjs:l0': h.imports,
+        'fjs:l1-native': recorded(nativeHost(h.read, h.made ?? h.own, h.fail)),
+    })
+    assert(irHeap.bind(exports, k => `heap.${k}`))
+    const init = /** @type {() => void} */ (exports.init)
+    init()
+    h.keep()
+    const add = /** @type {(...xs: readonly bigint[]) => bigint} */ (exports.add)
+    const [x, y] = [h.own(long), h.own(1n)]
+    nativeCalls.clear()
+    const r = add(x, y)
+    h.imports.drop(x)
+    h.imports.drop(y)
+    assertEq(h.read(r), long + 1n)
+    h.imports.drop(r)
+    assert(!nativeCalls.has('bigintAdd'))
+    assertEq(JSON.stringify(h.live()), '[]')
+}

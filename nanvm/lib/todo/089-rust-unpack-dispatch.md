@@ -3,28 +3,27 @@
 **Priority:** P3
 **Status:** open
 
-### Status (re-verified 2026-08-14)
+### Current dispatch
 
 A real dispatch mechanism has since landed: `nanvm/lib/src/vm/dispatch.rs`
-defines a `Dispatch<A>` trait with one method per `Any` variant
+defines a `Dispatch` trait with one method per `Any` variant
 (`nullish`/`bool`/`number`/`string`/`bigint`/`object`/`array`/`function`),
-and it's used by the coercion visitors (`number_coercion.rs`,
-`string_coercion.rs`, `primitive_coercion.rs`) to unpack an `Any<A>` and
-route to variant-specific logic. That satisfies the "match once on the
-`Unpacked` variant, call out to a trait impl" half of this sketch.
+and the coercion visitors (`number_coercion.rs`, `string_coercion.rs`,
+`primitive_coercion.rs`) implement it. `Any::dispatch` matches the value
+once and passes its payload to the visitor method for that variant.
 
 What it does *not* do is what the sketch below actually proposed: a
 compile-time `Unary<Operation>` tag (`UnaryPlus`, `UnaryMinus`, etc.)
 where the *operation* is a generic parameter and each numeric type
 implements `Unary<Tag>` per operation, letting `Unpack` dispatch on both
-axes (value variant × operation tag) through the type system. `Dispatch<A>`
+axes (value variant × operation tag) through the type system. `Dispatch`
 only dispatches on the value variant at runtime — there's no tag type,
 and no generic `do::<Operation>()`. For example, `nanvm/lib/src/vm/any/neg.rs`
-still hand-implements `Neg for Any<A>` with a direct `match self.to_numeric()`
+still hand-implements `Neg for Any` with a direct `match self.to_numeric()`
 over `Numeric::Number`/`Numeric::BigInt`, not through `Dispatch` or any
 `Unary<Operation>`-style trait.
 
-So: the runtime-dispatch-over-variants idea is done via `Dispatch<A>`.
+So: the runtime-dispatch-over-variants idea is done via `Dispatch`.
 The compile-time operation-tag idea below is still an open proposal,
 not implemented anywhere.
 

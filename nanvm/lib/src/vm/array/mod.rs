@@ -1,7 +1,6 @@
 mod argument;
 mod at;
 pub(crate) mod callback;
-mod concat;
 pub(crate) mod create;
 mod every;
 mod filter;
@@ -28,31 +27,56 @@ mod with;
 
 pub mod to_array;
 
-use crate::vm::IVm;
-
+/// An immutable array of VM values.
+///
 /// ```
 /// use nanvm_lib::{
-///     vm::{ToArray, IVm, Array, Any, Number, ToAny},
-///     common::{sized_index::SizedIndex, default::default},
-///     naive::Naive
+///     common::sized_index::SizedIndex,
+///     vm::{Any, Array, ToAny, ToArray},
 /// };
-/// fn array_test<A: IVm>() {
-///     let b: Array<A> = [Number::from(1.0).to_any(), true.to_any()].to_array();
-///     assert_eq!(b.length(), 2);
-///     assert_eq!(b[0], Number::from(1.0).to_any());
-///     assert_eq!(b[1], true.to_any());
-///     let b1: Array<A> = [Number::from(1.0).to_any(), true.to_any()].to_array();
-///     assert_eq!(b, b);
-///     assert_ne!(b, b1);
-///     let ac: Any<A> = b.clone().to_any();
-///     let d: Array<A> = ac.try_into().unwrap();
-///     assert_eq!(d, b);
-///     let e0: Array<A> = default();
-///     let e1: Array<A> = [].to_array();
-///     assert_ne!(e0, e1);
-/// }
 ///
-/// array_test::<Naive>();
+/// let a: Array = [1.0.to_any(), true.to_any()].to_array();
+/// assert_eq!(a.length(), 2);
+/// assert_eq!(a.item(0), 1.0.to_any());
+/// assert_eq!(a.item(1), true.to_any());
+/// let value: Any = a.clone().to_any();
+/// assert_eq!(Array::try_from(value).unwrap(), a);
+/// let another: Array = [1.0.to_any(), true.to_any()].to_array();
+/// assert_ne!(a, another);
+/// let empty: Array = Array::default();
+/// assert_ne!(empty, [].to_array());
 /// ```
 #[derive(Clone)]
-pub struct Array<A: IVm>(A::InternalArray);
+pub struct Array(crate::vm::storage::Array);
+
+impl Array {
+    pub(crate) fn with_slice<R>(&self, f: impl FnOnce(&[crate::vm::Any]) -> R) -> R {
+        match &self.0 {
+            crate::vm::storage::Array::Owned(items) => f(items),
+            crate::vm::storage::Array::Static(items) => {
+                f(&items.0.iter().map(|v| v.load()).collect::<Vec<_>>())
+            }
+        }
+    }
+
+    pub fn from_slice(items: &[crate::vm::Any]) -> Self {
+        Self(crate::vm::storage::Array::Owned(items.into()))
+    }
+
+    /// Inspect one element. An owned array lends its value, and a static array
+    /// loads only the selected descriptor. Panics if the index is out of bounds.
+    pub fn with_item<R>(&self, index: u32, f: impl FnOnce(&crate::vm::Any) -> R) -> R {
+        f(&self.lend(index))
+    }
+
+    /// Lend one element for as long as the array is borrowed. An owned array
+    /// lends its value, and a static array loads only the selected
+    /// descriptor. Panics if the index is out of bounds.
+    pub fn lend(&self, index: u32) -> std::borrow::Cow<'_, crate::vm::Any> {
+        self.0.lend(index)
+    }
+
+    pub fn from_static(value: &'static crate::vm::StaticArray) -> Self {
+        Self(crate::vm::storage::Array::Static(value))
+    }
+}

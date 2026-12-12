@@ -4,7 +4,8 @@ The core describes the FunctionalScript data model, not JavaScript. Values
 are immutable and come in a few kinds: numbers, booleans, `undefined` and
 `null`, strings, bigints, arrays, ordered objects and functions. L0 is how a
 module makes, reads, shares, frees and calls them. The sections below name
-24 functions, and the design names 31. L0 should stay near that size: a new
+24 functions; the [L0 design's summary](./l0-design.md#summary) lists the
+full set. L0 should stay near that size: a new
 function needs a reason that L1 cannot serve.
 
 Every section below is a **proposal**, with the options considered.
@@ -18,15 +19,16 @@ not as a pointer and a length.
 
 | Concept | Rust today |
 | --- | --- |
-| Value | `Any<A>`, unpacked into `Unpacked<A>` |
-| Containers | `IContainer`: a header and items. A string is `u16` units, a bigint a `Sign` and `u64` words, an object `Property` items, an array `Any` items |
-| Function | `IFunction`: `call`, `length`, `text`. Made by `IVm::static_function` from a `StaticCode` and a frame |
-| Frame | `IVm::frame`, read as `A::frame(_self)[i]` |
-| Identity | `IComplex::ptr_eq` |
-| Errors | VM throws panic. A native host can recover the thrown value with [`catch_throw`](../../../nanvm/lib/src/vm/throw.rs) when unwinding is enabled. |
+| Value | `Any` is an enum with a variant for each Rust value representation |
+| Containers | `IContainer` supplies a header and items. A string has `u16` units, a bigint a `Sign` and `u64` words, an object `Property` items, an array `Any` items |
+| Function | `Function::static_function` constructs a closure from `StaticCode`, a length, a frame and optional source text |
+| Frame | Compiled code borrows its captures through `Function::frame(&self)` |
+| Identity | Arrays and objects compare storage identity. Functions compare the address of their descriptor or group entry |
+| Errors | VM throws unwind to a native host or trap at the Wasm boundary |
 
-Sources: [`vm/internal`](../../../nanvm/lib/src/vm/internal/mod.rs),
-[`istatic_function.rs`](../../../nanvm/lib/src/vm/internal/istatic_function.rs).
+[Values](../../../nanvm/lib/src/vm/any/mod.rs) ·
+[Containers](../../../nanvm/lib/src/vm/internal/icontainer.rs) ·
+[Functions](../../../nanvm/lib/src/vm/function/mod.rs).
 
 ## Values
 
@@ -104,15 +106,14 @@ into L1.
 
 ## Lifetime
 
-The heap is acyclic today. A function names itself through its `self_`,
-never through its frame, and mutual recursion between `const` declarations
-is refused
-([3140-forward-references.md](../../../spec/todo/3140-forward-references.md)).
-Reference counting is therefore sound without a cycle collector.
+A function names itself through its `self_`. Mutually recursive functions
+share a group of code entries and reach each other by index. This leaves
+the heap acyclic and allows reference counting without a cycle collector.
+[Function groups](../../../spec/design/function-groups.md).
 
 | Option | Runtime | Program |
 | --- | --- | --- |
-| Reference counting: `dup` and `drop`, arguments borrowed, results owned | Frees memory, as NaNVM's `Rc` does today | Emits `drop` at last use. That needs an ownership and last-use analysis over the EDAG, which no pass does today: preparation does not choose value owners |
+| Reference counting: `dup` and `drop`, arguments borrowed, results owned | Frees memory, as NaNVM's `Rc` does today | Emits `drop` at last use. That needs an ownership and last-use analysis over the EDAG, which preparation does not do: it does not choose value owners. The [IR design, choice 9](../ir/ir-design.md#9-lifetimes-are-one-pass-over-the-ir) plans that pass |
 | An arena per run, where `drop` does nothing | Trivial | Same code as the row above |
 | WasmGC | Nothing to do | No `dup` or `drop`; needs `any` to be a reference type |
 
@@ -129,19 +130,20 @@ proposal is accepted, this choice is revisited.
 A function is code plus a frame, a `length`, and optionally its text. The
 code is an entry in a function table that program and runtime share.
 
-- **Make:** `make_function(code_index, frame, length, text_ptr, text_len)`.
+- **Make:** `make_function(code_index, frame, length, text)`, with the text
+  as a string value ([L0 design §12](./l0-design.md#12-functions-a-code-index-a-frame-a-length-and-a-text)).
 - **Call:** `call(f, args)` returns the value, and a throw traps
   ([Errors](#errors)). The runtime calls
   the code through `call_indirect` on the shared table, passing `self` and
   `args`. A program and a runtime call each other the same way, which
   callbacks need.
-- **Arguments:** a sealed array, as `StaticCode` takes today. Simple, and
-  rest parameters come free, at the cost of one allocation per call. A
-  fixed-arity fast path can be added later without breaking this one.
-- **Frame:** `frame(self, i)`.
+- **Arguments:** a sealed array in the L0 call. Rust `Function::call` passes
+  compiled `StaticCode` a borrowed `Values<'_>` view over the array. A host
+  callback receives the original `Array`.
+- **Frame:** `frame(self, i)` reads slot `i` from the original capture array.
 - **Text:** `text(f)` answers the text `make_function` took, as a string, or
   `undefined` when it took none, so `String(f)` can refuse it as
-  `IFunction::text` does today.
+  `Function::text` does today.
 
 **Open:** a function's text, what `String(f)` answers, is the most
 JavaScript-flavoured item in L0. It could move to L1 as metadata looked up

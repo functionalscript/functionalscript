@@ -260,8 +260,8 @@ wrong-in-the-unsafe-direction estimate reintroduces the exact crash the check wa
 meant to prevent — while the real operation is always exactly right.
 
 Express the fallible operation as a `try*` function returning `Nullable<T>` (see
-`tryUtf8`, `tryListToVec`, `tryU8ListToVec`, `base64Decode` in `fjs/text`,
-`fjs/types/bit_vec`, `fjs/base64`), add a new `try*` variant if one doesn't exist
+`tryUtf8`, `tryListToVec`, `tryU8ListToVec` in `fjs/text` and
+`fjs/types/bit_vec`, and `decode` in `fjs/basen/base64`), add a new `try*` variant if one doesn't exist
 yet for the operation you need (including effect primitives like `write`), and
 have the caller check the `null` result rather than a precomputed bound.
 
@@ -488,6 +488,20 @@ When proposing a restriction, explain which guarantee it protects or which
 mistake it prevents. A simpler internal representation does not, by itself,
 justify a less familiar source language.
 
+### Leave unsettled language behavior open
+
+**Only promise behavior the language is prepared to keep.** When designing a
+feature, leave an unresolved question open. A later specification can add a
+guarantee without breaking programs that relied only on existing guarantees.
+Withdrawing a guarantee can break programs that correctly relied on it.
+
+When an admitted operation deliberately permits several outcomes, describe
+that choice as *unspecified* and state its bounds. Developers can rely on
+those bounds. Conformance tests should allow every permitted outcome.
+JavaScript agreement still applies outside a specified exception, and an
+executor refuses inputs it cannot handle under the contract. [Language
+principles](../spec/principles/README.md) · [Refusal](#10-refuse-what-you-cannot-handle)
+
 ### New language features start with a TODO
 
 **Every new language feature starts with a `todo/` proposal, not implementation.**
@@ -521,6 +535,15 @@ what a built-in answers — is one body of FunctionalScript in the runtime,
 proved on the host, interpreted by the interpreter, and compiled by every
 backend. Correctness is argued there and nowhere else: a backend that
 disagrees with it is wrong by definition, and the corpus is what says so.
+
+For `Math` admissions, the approved
+[target rule](../spec/todo/2360-built-in.md#mathlog2-proposal-and-approval)
+defines the native surface: use compatible native operations when both Rust
+and core WASM provide them; otherwise write the common body and use it in Rust
+too. `Math.fround` is an explicitly approved exception: its
+[admission](../spec/todo/2360-built-in.md#mathfround-proposal-and-approval)
+uses one FJS body on every backend, with native substitutions left for a
+separate change. WASM adds no third-party dependencies.
 
 1. **The source is complete and naive.** It expresses the semantics in the
    simplest correct form, allocating a closure or an object wherever the

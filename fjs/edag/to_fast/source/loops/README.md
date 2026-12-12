@@ -193,6 +193,65 @@ The [bounded snapshot contract](todo/general-source-profiles.md#immutable-invoca
 requires semantic source readback and reserialization, without a raw graph/hash
 fixed point. Module-root lazy placement retains its existing contract.
 
+## `for…of` loops
+
+Source loops lower to an EDAG `tryFold` with an item step, completion
+function, source and initial state. JavaScript can write a reconstructed
+body directly in a native `for…of`. A fold with arbitrary callbacks
+uses the same native traversal and invokes the supplied functions.
+
+### Reading older loop graphs
+
+Earlier graphs used a guard, `source instanceof Array ? source : [...source]`,
+and a recursive helper with one state array, `[count, ...variables]`.
+The helper traverses the guarded array and returns the final variables.
+
+[`for_of`](../for_of/module.f.js) runs after this coordinator and dissolves
+such a helper back into the guard and an inline loop of one parameter for
+the count and one for each variable, core FAST to core FAST. It does so
+only where every reading holds, and answers the tree as it was given
+otherwise:
+
+- the helper is one loop over its one parameter, which a round reads by
+  position alone, each position once;
+- the test is the count below the guard's array's length, and the array
+  and the count are read nowhere else but as the item;
+- a round ends by continuing with the next count and each variable's next
+  value: at its end, or, where the round is a decision, an `if` without
+  results that closes it, at the end of each arm, arm by arm, each handed
+  references and primitives alone. Nothing else leaves it: no owning
+  return, no transfer out, no `continue` anywhere else;
+- the helper is read once, as the callee of a call its block makes whenever
+  it gets there, after the guard, with definitions alone between them;
+- the call is handed the state at entry: an array written at the call, or
+  held by what the call names through definitions and captures, as it is
+  once a module's constants are precomputed;
+- the answer is read by position alone.
+
+A binding that held nothing but the state at entry goes with the helper. A
+variable no end of a round changes leaves the state and is read as its
+value at entry: the reader drops a `let` that is never written, so an
+unwritten `let` would not read back as itself.
+
+[`forOfLoopOf`](../../../../js/ast/loop/for_of/module.f.js) is the one
+reading of the inline pair, asked here before a helper dissolves and by
+[preparation](../../../../js/ast/prepare/README.md#forof-statements) before
+it writes the statement, so what one makes the other takes. The reader
+makes the guard again at the loop's entry: one evaluation of the source, a
+string by its code points and the failure at entry for what cannot be
+iterated are the loop's own.
+
+A body with `continue` is such a decision: each `continue` and the end of
+the body are the ends of its arms, one tail call of the helper each, and
+the loop is written with a `continue` closing every arm.
+
+What keeps its helper: a body with `break` or `return`, one whose
+`continue` closes no arm, the round going on after the decision that holds
+it, and one whose `continue` is handed a value made in place, which no
+assignment named ([for-of exits](../../../../js/ast/prepare/todo/for-of-exits.md)), and,
+in a module's value, a loop over a constant array, whose length is
+precomputed out of the test.
+
 ## Eligibility and fallback
 
 The source coordinator first attempts the shared plans above. Before inverse
@@ -228,14 +287,14 @@ duplicate calls written in source do not establish the same graph-sharing case.
 
 ## Evidence
 
-The [fallback boundary proofs](fallback.proof.f.mjs) share
+The [fallback boundary proofs](fallback.proof.f.js) share
 [fixture constructors](fixtures.f.js) with native public-source readback. They
 cover explicit backedge refusal and retained one-pass self behavior.
 
-The [source-loop proofs](proof.f.mjs) retain exact first-parse graph/text checks,
+The [source-loop proofs](proof.f.js) retain exact first-parse graph/text checks,
 source exits, nested and 18-state loops, required failures, rest and capture
 lifetimes. `lazyTerminalPrefixesRetainTheirInvocationLoops` and the
-[shared-continuation proofs](./shared_continuations.proof.f.mjs), including
+[shared-continuation proofs](./shared_continuations.proof.f.js), including
 `factoredInvocationProfilesKeepSelectedWorkAndSharedResults`, cover newly retained
 profiles and their first source readback; they do not claim general fixed points.
 `sourceLoopRetentionChecksLexicalTransferRegions` pins the remaining lexical
@@ -247,10 +306,10 @@ and mixed completion paths.
 The [native serializer proofs](../../../../compiler/serializer/value/proof.mjs)
 observe deep transfers, required evaluation order, held creating-iteration
 captures, rest identity and public arity. Complete initial source spellings are
-pinned by [compiler output proofs](../../../../compiler/proof.f.mjs).
+pinned by [compiler output proofs](../../../../compiler/proof.f.js).
 The [control-flow host corpus](../../../../compiler/serializer/value/control_flow.proof.mjs)
 executes supplied nested joins, parameterized continuations, selected prefixes,
 rest and named exports through both source and code-only output, with deep
 self-tail transfers.
-Common preparation's [proofs](../../../../js/ast/prepare/proof.f.mjs) pin
+Common preparation's [proofs](../../../../js/ast/prepare/proof.f.js) pin
 physical state/result writes separately from logical graph conversion.

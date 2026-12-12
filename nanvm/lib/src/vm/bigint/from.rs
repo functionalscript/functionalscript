@@ -1,11 +1,7 @@
 use super::BigInt;
-use crate::{
-    common::default::default,
-    sign::Sign,
-    vm::{IVm, Number},
-};
+use crate::{common::default::default, sign::Sign, vm::Number};
 
-impl<A: IVm> From<u64> for BigInt<A> {
+impl From<u64> for BigInt {
     fn from(value: u64) -> Self {
         if value == 0 {
             return default();
@@ -18,7 +14,7 @@ fn neg(i: i64) -> u64 {
     i.overflowing_neg().0 as u64
 }
 
-impl<A: IVm> From<i64> for BigInt<A> {
+impl From<i64> for BigInt {
     fn from(value: i64) -> Self {
         if value >= 0 {
             return (value as u64).into();
@@ -27,7 +23,7 @@ impl<A: IVm> From<i64> for BigInt<A> {
     }
 }
 
-impl<A: IVm> BigInt<A> {
+impl BigInt {
     /// The exact `BigInt` of an integral, finite `n`, read from its binary64
     /// layout rather than any decimal round-trip: past `2^53` a `Number` is
     /// still an exact integer, one with known trailing zero bits. `-0` is
@@ -67,12 +63,11 @@ impl<A: IVm> BigInt<A> {
 #[cfg(test)]
 mod test {
     use crate::{
-        naive::Naive,
         sign::Sign,
         vm::{BigInt, Number, bigint::from::neg},
     };
 
-    fn integral(v: f64) -> BigInt<Naive> {
+    fn integral(v: f64) -> BigInt {
         BigInt::from_integral(Number::from(v)).expect("an integral, finite Number")
     }
 
@@ -102,16 +97,16 @@ mod test {
     #[test]
     fn from_integral_refuses() {
         for v in [0.5, -1.5, f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
-            assert_eq!(BigInt::<Naive>::from_integral(Number::from(v)), None);
+            assert_eq!(BigInt::from_integral(Number::from(v)), None);
         }
     }
 
     #[test]
     fn pow2() {
-        assert_eq!(BigInt::<Naive>::pow2(0), BigInt::from(1u64));
-        assert_eq!(BigInt::<Naive>::pow2(63), BigInt::from(1u64 << 63));
+        assert_eq!(BigInt::pow2(0), BigInt::from(1u64));
+        assert_eq!(BigInt::pow2(63), BigInt::from(1u64 << 63));
         assert_eq!(
-            BigInt::<Naive>::pow2(64),
+            BigInt::pow2(64),
             BigInt::normalize_new(Sign::Positive, [0, 1])
         );
     }

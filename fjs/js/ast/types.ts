@@ -6,18 +6,24 @@
  */
 
 import type { BinaryTag, UnaryTag } from '../../compiler/ast/types.ts'
-import type { ConstructorId, IntrinsicId, StaticId } from '../../edag/types.ts'
+import type { ConstructorId, IntrinsicId, LogicalId, StaticId } from '../../edag/types.ts'
 import type { Primitive } from '../../media/datajs/types.ts'
 import type { Assert } from '../../asserts/types.ts'
 import type { Equal } from '../../types/ts/types.ts'
 
-/** Logical and nullish syntax is expanded before normalized FAST. */
-export type CoreBinaryTag = Exclude<BinaryTag, '&&' | '||' | '??'>
-type _CoreExcludesLogical = Assert<Equal<Extract<CoreBinaryTag, '&&' | '||' | '??'>, never>>
+/** The binary tags whose operands are both eager; the lazy ones are {@link _Logical}. */
+export type CoreBinaryTag = Exclude<BinaryTag, LogicalId>
+type _CoreExcludesLogical = Assert<Equal<Extract<CoreBinaryTag, LogicalId>, never>>
+type _LogicalIsBinary = Assert<Equal<Extract<BinaryTag, LogicalId>, LogicalId>>
 
-/** Identity is object identity; the index only supplies deterministic presentation. */
-export type BindingId = { readonly index: number }
-export type FunctionTarget = { readonly kind: 'function'; readonly index: number }
+/** Unique among the bindings of one FAST tree, nested functions included. */
+export type BindingId = number
+export type FunctionTarget = {
+    readonly kind: 'function'
+    readonly index: number
+    /** When index names an EDAG group, the member whose body this target owns. */
+    readonly member?: number
+}
 export type LoopTarget = { readonly kind: 'loop'; readonly index: number }
 
 /** A spread has no independent value or evaluation region. */
@@ -34,10 +40,9 @@ export type Step<V> =
 /**
  * Existing value operations, parameterized by their operands. Lazy operands
  * stay values in their original region; a block value makes their steps explicit.
- * Logical source syntax is absent: conditionals express every core choice.
  */
 export type Operator<V> =
-    | _Unary<V> | _Binary<V> | _InstanceOf<V> | _In<V> | _MemberPresent<V> | _Array<V> | _Object<V>
+    | _Unary<V> | _Binary<V> | _Logical<V> | _InstanceOf<V> | _In<V> | _TryFold<V> | _MemberPresent<V> | _Array<V> | _Object<V>
     | _Access<V> | _ContinuedAccess<V> | _GuardedCall<V> | _ContinuedGuardedCall<V>
     | _Call<V> | _Conditional<V> | _Comma<V> | _Leaf
 
@@ -45,9 +50,12 @@ export type Operator<V> =
 // names them directly because TypeScript rejects recursive generic union aliases.
 export interface _Unary<V> extends Readonly<[UnaryTag | '+', V]> {}
 export interface _Binary<V> extends Readonly<[CoreBinaryTag, V, V]> {}
+/** `&&`, `||` and `??`: the right operand is lazy, as a conditional's arms are. */
+export interface _Logical<V> extends Readonly<[LogicalId, V, V]> {}
 export interface _InstanceOf<V> extends Readonly<['instanceof', V, ConstructorId]> {}
 /** The entry check, `"key" in x`: the key a spelling, never an operand. */
 export interface _In<V> extends Readonly<['in', string, V]> {}
+export interface _TryFold<V> extends Readonly<['tryFold', V, V, V, V]> {}
 /** Full member-call presence resolution, without evaluating call arguments. */
 export interface _MemberPresent<V> extends Readonly<['memberPresent', V, Key<V>]> {}
 export interface _Array<V> extends Readonly<['array', readonly Item<V>[]]> {}
@@ -59,13 +67,13 @@ export interface _ContinuedGuardedCall<V> extends Readonly<['?.()', V, readonly 
 export interface _Call<V> extends Readonly<['()', V, readonly Item<V>[]]> {}
 export interface _Conditional<V> extends Readonly<['?:', V, V, V]> {}
 export interface _Comma<V> extends Readonly<[',', readonly V[]]> {}
-export interface _Leaf extends Readonly<['entry' | 'hasEntry' | IntrinsicId | StaticId]> {}
+export interface _Leaf extends Readonly<['entry' | 'hasEntry' | 'structEq' | 'refMap' | IntrinsicId | StaticId]> {}
 
 /** All references name established immutable values, never source variables. */
 export type Value =
     | Primitive
     | readonly ['ref', BindingId]
-    | _Unary<Value> | _Binary<Value> | _InstanceOf<Value> | _In<Value> | _MemberPresent<Value> | _Array<Value> | _Object<Value>
+    | _Unary<Value> | _Binary<Value> | _Logical<Value> | _InstanceOf<Value> | _In<Value> | _TryFold<Value> | _MemberPresent<Value> | _Array<Value> | _Object<Value>
     | _Access<Value> | _ContinuedAccess<Value> | _GuardedCall<Value> | _ContinuedGuardedCall<Value>
     | _Call<Value> | _Conditional<Value> | _Comma<Value> | _Leaf
     | readonly ['function', Function]
@@ -78,6 +86,8 @@ export type Definition = readonly ['define', BindingId, Value, 'required' | 'laz
 
 /** Inputs and results have independent ordered signatures. */
 export type Loop = {
+    /** Source and callback bindings for a fold over a prepared iterable. */
+    readonly fold?: { readonly source: BindingId; readonly active: BindingId; readonly item: BindingId }
     readonly target: LoopTarget
     readonly parameters: readonly BindingId[]
     readonly initial: readonly Value[]
@@ -110,12 +120,19 @@ export type Capture = { readonly binding: BindingId; readonly value: Value }
 
 /** Parameters, rest, self and captures are immutable bindings like local values. */
 export type Function = {
+    /** Consecutive declarations in member order. Group captures refer to
+     * sibling declarations or to frame bindings established before the group. */
+    readonly group?: readonly BindingId[]
     readonly target: FunctionTarget
     readonly parameters: readonly BindingId[]
     readonly rest: BindingId | null
     readonly self: BindingId | null
     readonly captures: readonly Capture[]
     readonly body: Block
+    /** The function this one was before its body took in what another
+     * function's did, where it has: a function's text is its own code's, of
+     * no function it captures. Its captures are slots, and hold no value. */
+    readonly text?: Function
 }
 
 /**

@@ -1,5 +1,5 @@
 /**
- * Type-level API for `fjs/website/demo/graph/module.f.mjs`: a node-and-edge
+ * Type-level API for `fjs/website/demo/graph/module.f.js`: a node-and-edge
  * diagram any demo can hand a value to, once it can say what {@link Shape}
  * each of its values has.
  *
@@ -53,7 +53,7 @@ export type Node = {
  */
 export type Group = readonly [label: string, rows: number]
 
-/** A {@link Node} once `ranked` (`./module.f.mjs`) has placed it. */
+/** A {@link Node} once `ranked` (`./module.f.js`) has placed it. */
 export type Ranked = Node & { readonly rank: number }
 
 /**
@@ -91,6 +91,10 @@ export type Ranked = Node & { readonly rank: number }
  * not add Tab stops; keyboard navigation still visits original connections.
  * Recursion draws dotted, independently of
  * `kind`; a lazy recursive branch uses a dot-and-dash pattern.
+ *
+ * **`span` is how many rows an edge's port takes**, one when it is absent:
+ * a {@link Graph} drawn as a `table` gives the port of an edge to a node as
+ * many rows as that node is tall, so the node sits level with it.
  */
 export type Edge = {
     readonly from: number
@@ -99,6 +103,7 @@ export type Edge = {
     readonly kind?: string | undefined
     readonly corner?: Corner | undefined
     readonly back?: boolean | undefined
+    readonly span?: number | undefined
 }
 
 /**
@@ -158,7 +163,7 @@ export type Entry = {
 }
 
 /**
- * A graph `graphSvg` (`./module.f.mjs`) can draw: every node ranked, every
+ * A graph `graphSvg` (`./module.f.js`) can draw: every node ranked, every
  * edge named, and the {@link Entry} arrows into it, if it has any.
  */
 export type Graph = {
@@ -174,10 +179,20 @@ export type Graph = {
      * component bands instead of centering across unrelated components.
      */
     readonly centerColumns?: boolean | undefined
+    /**
+     * Draw a tree as a table: each child level with the port its edge
+     * leaves from, so every edge runs straight across, and a row of one
+     * column is the same row in every other. A node's port to a child is
+     * as tall as the child — see {@link Edge}'s `span` — and the rest of
+     * its rows are values, so a parent is as tall as its whole subtree,
+     * with a blank cell beside each child. A graph with a node two edges
+     * reach, a back edge, or a child not as tall as its port is refused.
+     */
+    readonly table?: boolean | undefined
 }
 
 /**
- * How `graphOf` (`./module.f.mjs`) reads one value: a node, with the
+ * How `graphOf` (`./module.f.js`) reads one value: a node, with the
  * values its edges lead to, a spelling drawn inline in its parent's port,
  * or a {@link Back} reference to a node the walk is inside.
  *
@@ -206,4 +221,6 @@ export type NodeShape<V> = {
  */
 export type Back<V> = {
     readonly owner: (value: V, port: string) => boolean
+    /** How the incoming port names a reference to a particular part of the owner. */
+    readonly portLabel?: (port: string) => string
 }

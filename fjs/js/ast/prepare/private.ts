@@ -3,8 +3,7 @@
 import type { BindingId, Block as NormalBlock, Exit as NormalExit, Function as NormalFunction, FunctionTarget, Loop, LoopTarget, Statement as NormalStatement, Value as NormalValue } from '../types.ts'
 import type { Block, Statement, Value } from './types.ts'
 import type { Task } from '../task/types.ts'
-
-export type _Link<T> = { readonly first: T; readonly tail: _Link<T> | null }
+import type { PersistentMap } from '../../../types/map/types.ts'
 
 /** Suspended immutable computations keep syntax depth off the host stack. */
 export type _Task<T> = Task<T>
@@ -29,7 +28,7 @@ export type _Facts = {
     readonly loops: readonly LoopTarget[]
 }
 export type _Visit = readonly ['enter', _Node] | readonly ['finish', _Node, _Facts]
-export type _Flows = ReadonlyMap<_Node[1], _Flow>
+export type _Flows = PersistentMap<_Node[1], _Flow>
 
 export type _Loop = {
     readonly target: LoopTarget
@@ -37,6 +36,12 @@ export type _Loop = {
     readonly results: readonly BindingId[]
     /** A source-only packed continuation establishes one complete input vector. */
     readonly packed: boolean
+    /**
+     * The variables of a `for…of` round, whose slots the parameters are: a
+     * `continue` writes each one it changes, and an `if` no arm of which
+     * completes is followed by its second arm.
+     */
+    readonly round?: readonly BindingId[]
 }
 
 export type _Context = {
@@ -50,6 +55,10 @@ export type _Context = {
     readonly loops: readonly _Loop[]
     readonly yields: readonly BindingId[] | null
     readonly reads: readonly (readonly [BindingId, BindingId])[]
+    /** The slot a `for…of` loop of a round counts a result in: the round's variable it took at entry. */
+    readonly slots: readonly (readonly [BindingId, BindingId])[]
+    /** The function is prepared for its text, which asks no function in it for a text of its own. */
+    readonly text: boolean
 }
 
 export type _Prepared<T> = { readonly value: T; readonly next: number }
@@ -62,3 +71,7 @@ export type _Value = {
     readonly statements: readonly Statement[]
     readonly next: number
 }
+
+/** Recursive preparation callbacks passed at the block/value boundary. */
+export type _BlockTask = (block: NormalBlock, context: _Context) => _Task<_Block>
+export type _ValueTask = (value: NormalValue, context: _Context) => _Task<_Value>

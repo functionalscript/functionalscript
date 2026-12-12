@@ -1,4 +1,5 @@
 mod add;
+mod and;
 mod bitand;
 mod bitor;
 mod bitxor;
@@ -6,14 +7,17 @@ mod call;
 mod conditional;
 mod div;
 mod dot;
-mod from;
 mod get_iterator;
+#[cfg(test)]
+pub(super) mod inspection_test;
 mod instanceof_;
 mod mul;
 mod neg;
 mod not;
+mod nullish_coalescing;
 mod object_spread;
 mod option_call;
+mod or;
 mod partial_eq;
 mod relational;
 mod rem;
@@ -29,61 +33,82 @@ pub use instanceof_::Constructor;
 pub use to_json::JsonError;
 
 use crate::vm::{
-    IVm, Number, String, ToAny, Unpacked, bigint_coercion::BigIntCoercion,
-    boolean_coercion::BooleanCoercion, dispatch::Dispatch, member_access::non_nullish_receiver,
-    nullish::Nullish, number_coercion::NumberCoercion, numeric::Numeric, numeric_coercion,
-    primitive_coercion::ToPrimitivePreferredType, primitive_dispatch::ViaPrimitive,
-    string_coercion::StringCoercion,
+    Array, BigInt, Function, Number, Object, String, ToAny, dispatch::Dispatch, error,
+    member_access::non_nullish_receiver, nullish::Nullish, numeric::Numeric, numeric_coercion,
+    primitive::Primitive, primitive_coercion::ToPrimitivePreferredType,
 };
 
+/// A NaNVM value. Its `PartialEq` implements JavaScript strict equality (`===`).
+///
 /// ```
-/// use nanvm_lib::{
-///     vm::{Any, IVm, ToAny, String, Array, ToArray, ToObject, Object, Nullish, Number, BigInt},
-///     naive::Naive
-/// };
-/// fn any_test<A: IVm>() {
-///     let b: Any<A> = true.to_any();
-///     let n: Any<A> = Nullish::Null.to_any();
-///     let n: Any<A> = Number::from(42.0).to_any();
-///     let c: String<A> = "Hello".into();
-///     let m: Any<A> = c.to_any();
-///     let a: Array<A> = [].to_array();
-///     let o: Any<A> = a.to_any();
-///     let x: Object<A> = [].to_object();
-///     let p: Any<A> = x.to_any();
-///     let u: BigInt<A> = 123u64.into();
-///     let q: Any<A> = u.to_any();
+/// use nanvm_lib::vm::{Any, Array, Module, String, ToAny, ToArray, ToObject, exports};
+///
+/// fn module() -> Any {
+///     let items: Array = [true.to_any(), String::from_utf8("hello").into()].to_array();
+///     [(String::from_utf8("items"), items.to_any())].to_object().to_any()
 /// }
 ///
-/// any_test::<Naive>();
+/// let entry: Module = module;
+/// let items = exports(entry).own_property(&String::from_utf8("items")).unwrap();
+/// assert!(matches!(&items, Any::Array(_)));
+/// assert_eq!(items.to_json().unwrap(), r#"[true,"hello"]"#);
 /// ```
-#[derive(Clone)]
-pub struct Any<A: IVm>(A);
+#[derive(PartialEq)]
+pub enum Any {
+    Nullish(Nullish),
+    Boolean(bool),
+    Number(Number),
+    String(String),
+    BigInt(BigInt),
+    Object(Object),
+    Array(Array),
+    Function(Function),
+}
 
-impl<A: IVm> Any<A> {
+impl Clone for Any {
+    fn clone(&self) -> Self {
+        #[cfg(test)]
+        inspection_test::record_clone();
+        match self {
+            Self::Nullish(v) => Self::Nullish(*v),
+            Self::Boolean(v) => Self::Boolean(*v),
+            Self::Number(v) => Self::Number(*v),
+            Self::String(v) => Self::String(v.clone()),
+            Self::BigInt(v) => Self::BigInt(v.clone()),
+            Self::Object(v) => Self::Object(v.clone()),
+            Self::Array(v) => Self::Array(v.clone()),
+            Self::Function(v) => Self::Function(v.clone()),
+        }
+    }
+}
+
+impl Any {
     /// `undefined`.
     pub fn undefined() -> Self {
-        Nullish::Undefined.to_any()
+        Self::Nullish(Nullish::Undefined)
     }
 
-    /// Whether `self` is `undefined` or `null`: `Unpacked::is_nullish` over
-    /// one unpack of a clone. A caller that already holds the `Unpacked` asks
-    /// it instead and keeps its single conversion.
+    /// Whether the value is `undefined` or `null`.
     pub fn is_nullish(&self) -> bool {
-        Unpacked::from(self.clone()).is_nullish()
+        matches!(self, Self::Nullish(_))
+    }
+
+    /// Whether the value is `undefined`.
+    pub fn is_undefined(&self) -> bool {
+        matches!(self, Self::Nullish(Nullish::Undefined))
     }
 
     /// `None` for `undefined`, `Some(self)` for every other value, `null`
     /// included: the argument an optional parameter was passed, if it was
-    /// passed one. `Unpacked::is_undefined` over one unpack of a clone.
+    /// passed one. Borrows to inspect, then returns the owned value.
     pub fn defined(self) -> Option<Self> {
-        (!Unpacked::from(self.clone()).is_undefined()).then_some(self)
+        (!self.is_undefined()).then_some(self)
     }
 
     /// Unary plus is nothing but coercion to number.
     /// <https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/Unary_plus>
     /// <https://tc39.es/ecma262/#sec-unary-plus-operator>
-    pub fn unary_plus(self) -> Any<A> {
+    pub fn unary_plus(self) -> Any {
         self.to_number().to_any()
     }
 
@@ -91,7 +116,7 @@ impl<A: IVm> Any<A> {
     /// nearest number and anything else as `unary_plus` has it. They differ in
     /// the bigint alone: `+1n` throws, `Number(1n)` is `1`.
     /// <https://tc39.es/ecma262/#sec-number-constructor-number-value>
-    pub fn number(self) -> Any<A> {
+    pub fn number(self) -> Any {
         match self.to_numeric() {
             Numeric::Number(n) => n,
             Numeric::BigInt(b) => b.to_number(),
@@ -102,8 +127,13 @@ impl<A: IVm> Any<A> {
     /// `BigInt(value)`: ordinary primitive conversion with the number hint,
     /// then an exact integer conversion. This is an operator, not a value.
     /// <https://tc39.es/ecma262/#sec-bigint-constructor>
-    pub fn bigint(self) -> Any<A> {
-        self.dispatch(ViaPrimitive(BigIntCoercion)).to_any()
+    pub fn bigint(self) -> Any {
+        if matches!(self, Self::Function(_)) {
+            // Function source cannot be a StringIntegerLiteral.
+            crate::vm::throw(error::string_to_bigint());
+        }
+        self.coerce(ToPrimitivePreferredType::Number, Primitive::into_bigint)
+            .to_any()
     }
 
     /// `**`. Not a `core::ops` trait — Rust has no operator for
@@ -117,7 +147,7 @@ impl<A: IVm> Any<A> {
     /// the same as `unary_plus`/`pow`.
     /// <https://tc39.es/ecma262/#sec-bitwise-not-operator>
     pub fn bitwise_not(self) -> Self {
-        Unpacked::from(self.to_numeric().bitwise_not()).into()
+        self.to_numeric().bitwise_not().into()
     }
 
     /// `>>>`. Not a `core::ops` trait — Rust has no unsigned-right-shift
@@ -131,8 +161,8 @@ impl<A: IVm> Any<A> {
     /// left operand, then of the right, then `op` on the two (`+` once it
     /// has ruled out a string concatenation).
     /// <https://tc39.es/ecma262/#sec-applystringornumericbinaryoperator>
-    fn numeric_op(self, rhs: Self, op: impl FnOnce(Numeric<A>, Numeric<A>) -> Numeric<A>) -> Self {
-        Unpacked::from(op(self.to_numeric(), rhs.to_numeric())).into()
+    fn numeric_op(self, rhs: Self, op: impl FnOnce(Numeric, Numeric) -> Numeric) -> Self {
+        op(self.to_numeric(), rhs.to_numeric()).into()
     }
 
     /// The `entry` helper, `(a, b) => { const x =
@@ -174,27 +204,23 @@ impl<A: IVm> Any<A> {
     /// The enumerable own property `key` names, or `None`: what `entry` and
     /// `has_entry` share, the receiver checked before the key is converted.
     fn own_entry(self, key: Self) -> Option<Self> {
-        let unpacked = non_nullish_receiver(self);
+        non_nullish_receiver(&self);
         let key = key.to_string();
-        match unpacked {
-            Unpacked::Object(o) => o.own_property(&key),
-            Unpacked::Array(a) => a.entry(&key),
-            Unpacked::String(s) => s.entry(&key),
+        match self {
+            Self::Object(o) => o.own_property(&key),
+            Self::Array(a) => a.entry(&key),
+            Self::String(s) => s.entry(&key),
             _ => None,
         }
     }
 
     /// Same as `Number.isNaN` in ECMAScript.
-    /// TODO: check and test.
-    pub fn is_nan(self) -> bool {
-        let Ok(n): Result<Number, _> = self.try_into() else {
-            return false;
-        };
-        n.is_nan()
+    pub fn is_nan(&self) -> bool {
+        matches!(self, Self::Number(n) if n.is_nan())
     }
 
-    pub fn to_string(self) -> String<A> {
-        self.dispatch(ViaPrimitive(StringCoercion))
+    pub fn to_string(self) -> String {
+        self.coerce(ToPrimitivePreferredType::String, Primitive::into_string)
     }
 
     /// `ToString` where the algorithm discards the result: its throws still
@@ -205,9 +231,9 @@ impl<A: IVm> Any<A> {
     /// through its elements alone, since it owns no `toString`, so a
     /// function inside one is skipped too: `[].join([f])` is `""`.
     pub fn to_string_unused(self) {
-        match self.clone().into() {
-            Unpacked::Function(_) => (),
-            Unpacked::Array(a) => a.into_iter().for_each(Self::to_string_unused),
+        match self {
+            Self::Function(_) => (),
+            Self::Array(a) => a.into_iter().for_each(Self::to_string_unused),
             _ => {
                 self.to_string();
             }
@@ -215,38 +241,55 @@ impl<A: IVm> Any<A> {
     }
 
     pub fn to_number(self) -> Number {
-        self.dispatch(ViaPrimitive(NumberCoercion))
+        if matches!(self, Self::Function(_)) {
+            // Function source produces NaN even when its text is unavailable.
+            return Number::NAN;
+        }
+        self.coerce(ToPrimitivePreferredType::Number, Primitive::into_number)
     }
 
-    /// Never fails, unlike `to_number`/`to_string`/`to_numeric` — `ToBoolean`
-    /// inspects the operand's type directly and never calls `ToPrimitive`.
-    pub fn to_boolean(self) -> bool {
-        self.dispatch(BooleanCoercion)
-    }
-
-    pub fn to_numeric(self) -> Numeric<A> {
+    pub fn to_numeric(self) -> Numeric {
         // https://tc39.es/ecma262/#sec-tonumeric
         // A function's primitive, its text, is a string and not a bigint, so
         // its `ToNumber` answers without converting it.
-        if let Unpacked::Function(_) = self.clone().into() {
-            return Numeric::Number(self.to_number());
+        if matches!(self, Self::Function(_)) {
+            return Numeric::Number(Number::NAN);
         }
-        numeric_coercion::to_numeric(self.to_primitive(Some(ToPrimitivePreferredType::Number)))
+        self.coerce(
+            ToPrimitivePreferredType::Number,
+            numeric_coercion::to_numeric,
+        )
     }
 
-    fn dispatch<T: Dispatch<A>>(self, o: T) -> T::Result {
-        self.0.to_unpacked().dispatch(o)
+    /// Convert primitive variants directly and consult ToPrimitive for containers.
+    fn coerce<T>(self, hint: ToPrimitivePreferredType, convert: impl FnOnce(Primitive) -> T) -> T {
+        match self {
+            Self::Nullish(value) => convert(Primitive::Nullish(value)),
+            Self::Boolean(value) => convert(Primitive::Boolean(value)),
+            Self::Number(value) => convert(Primitive::Number(value)),
+            Self::String(value) => convert(Primitive::String(value)),
+            Self::BigInt(value) => convert(Primitive::BigInt(value)),
+            value => convert(value.to_primitive(Some(hint))),
+        }
+    }
+
+    pub(crate) fn dispatch<T: Dispatch>(self, o: T) -> T::Result {
+        match self {
+            Self::Nullish(v) => o.nullish(v),
+            Self::Boolean(v) => o.bool(v),
+            Self::Number(v) => o.number(v),
+            Self::String(v) => o.string(v),
+            Self::BigInt(v) => o.bigint(v),
+            Self::Object(v) => o.object(v),
+            Self::Array(v) => o.array(v),
+            Self::Function(v) => o.function(v),
+        }
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use crate::{
-        naive::Naive,
-        vm::{Any, Nullish, ToAny, ToArray, ToObject, Unpacked, error, test::assert_throws},
-    };
-
-    type A = Naive;
+    use crate::vm::{Any, Nullish, String, ToAny, ToArray, ToObject, error};
 
     /// The receiver is checked before the key is converted (see `entry`'s
     /// own doc comment), so a nullish receiver throws the nullish
@@ -254,23 +297,30 @@ mod tests {
     /// could not tell the two orders apart, so this compares the error.
     #[test]
     fn entry_nullish_receiver_outranks_the_key() {
-        let key = (1f64).to_any::<A>();
-        assert_throws(
-            || Nullish::Null.to_any::<A>().entry(key.clone()),
+        let key = (1f64).to_any();
+        crate::vm::test::assert_throws(
+            || Nullish::Null.to_any().entry(key.clone()),
             error::nullish_to_object(),
         );
-        assert_throws(|| Any::undefined().entry(key), error::nullish_to_object());
+        crate::vm::test::assert_throws(|| Any::undefined().entry(key), error::nullish_to_object());
     }
 
     /// The key converts as `ToPropertyKey` converts it: a number names the
     /// entry its decimal spelling names, `-0` the entry `"0"` does.
     #[test]
     fn entry_converts_the_key() {
-        let o = [("1".into(), 42.0.to_any())].to_object().to_any::<A>();
-        assert_eq!(o.clone().entry("1".into()), 42.0.to_any());
+        let o = [(String::from_utf8("1"), 42.0.to_any())]
+            .to_object()
+            .to_any();
+        assert_eq!(
+            o.clone().entry(String::from_utf8("1").into()),
+            42.0.to_any()
+        );
         assert_eq!(o.clone().entry(1.0.to_any()), 42.0.to_any());
-        assert_eq!(o.entry("01".into()), Any::undefined());
-        let z = [("0".into(), 7.0.to_any())].to_object().to_any::<A>();
+        assert_eq!(o.entry(String::from_utf8("01").into()), Any::undefined());
+        let z = [(String::from_utf8("0"), 7.0.to_any())]
+            .to_object()
+            .to_any();
         assert_eq!(z.entry((-0.0f64).to_any()), 7.0.to_any());
     }
 
@@ -280,22 +330,29 @@ mod tests {
     /// conversion throws.
     #[test]
     fn has_entry_is_the_presence() {
-        let o = [("u".into(), Any::undefined()), ("1".into(), 42.0.to_any())]
-            .to_object()
-            .to_any::<A>();
-        assert!(o.clone().has_entry("u".into()));
-        assert!(!o.clone().has_entry("v".into()));
+        let o = [
+            (String::from_utf8("u"), Any::undefined()),
+            (String::from_utf8("1"), 42.0.to_any()),
+        ]
+        .to_object()
+        .to_any();
+        assert!(o.clone().has_entry(String::from_utf8("u").into()));
+        assert!(!o.clone().has_entry(String::from_utf8("v").into()));
         assert!(o.clone().has_entry(1.0.to_any()));
-        assert!(!o.has_entry("toString".into()));
-        let a = [7.0.to_any()].to_array().to_any::<A>();
-        assert!(a.clone().has_entry("0".into()));
-        assert!(!a.has_entry("length".into()));
-        let s: Any<A> = "ab".into();
+        assert!(!o.has_entry(String::from_utf8("toString").into()));
+        let a = [7.0.to_any()].to_array().to_any();
+        assert!(a.clone().has_entry(String::from_utf8("0").into()));
+        assert!(!a.has_entry(String::from_utf8("length").into()));
+        let s: Any = String::from_utf8("ab").into();
         assert!(s.clone().has_entry(1.0.to_any()));
-        assert!(!s.has_entry("length".into()));
-        assert!(!5.0.to_any::<A>().has_entry("0".into()));
-        assert_throws(
-            || Nullish::Null.to_any::<A>().has_entry("x".into()),
+        assert!(!s.has_entry(String::from_utf8("length").into()));
+        assert!(!5.0.to_any().has_entry(String::from_utf8("0").into()));
+        crate::vm::test::assert_throws(
+            || {
+                Nullish::Null
+                    .to_any()
+                    .has_entry(String::from_utf8("x").into())
+            },
             error::nullish_to_object(),
         );
     }
@@ -304,41 +361,64 @@ mod tests {
     /// `has_entry` is what tells the two apart.
     #[test]
     fn entry_holds_undefined() {
-        let o = [("u".into(), Any::undefined())].to_object().to_any::<A>();
-        assert_eq!(o.clone().entry("u".into()), Any::undefined());
-        assert_eq!(o.clone().entry("v".into()), Any::undefined());
-        assert!(o.clone().has_entry("u".into()));
-        assert!(!o.has_entry("v".into()));
+        let o = [(String::from_utf8("u"), Any::undefined())]
+            .to_object()
+            .to_any();
+        assert_eq!(
+            o.clone().entry(String::from_utf8("u").into()),
+            Any::undefined()
+        );
+        assert_eq!(
+            o.clone().entry(String::from_utf8("v").into()),
+            Any::undefined()
+        );
+        assert!(o.clone().has_entry(String::from_utf8("u").into()));
+        assert!(!o.has_entry(String::from_utf8("v").into()));
     }
 
     /// An array's and a string's elements are entries and their `length`
     /// is not; a function has none, and neither has any other primitive.
     #[test]
     fn entry_reads_elements_and_no_length() {
-        let a = [7.0.to_any(), 8.0.to_any()].to_array().to_any::<A>();
+        let a = [7.0.to_any(), 8.0.to_any()].to_array().to_any();
         assert_eq!(a.clone().entry(1.0.to_any()), 8.0.to_any());
-        assert_eq!(a.clone().entry("1".into()), 8.0.to_any());
-        assert_eq!(a.clone().entry("2".into()), Any::undefined());
-        assert_eq!(a.entry("length".into()), Any::undefined());
-        let s: Any<A> = "ab".into();
-        assert_eq!(s.clone().entry(1.0.to_any()), "b".into());
-        assert_eq!(s.entry("length".into()), Any::undefined());
-        assert_eq!(true.to_any::<A>().entry("0".into()), Any::undefined());
-        assert_eq!(5.0.to_any::<A>().entry("0".into()), Any::undefined());
+        assert_eq!(a.clone().entry(String::from_utf8("1").into()), 8.0.to_any());
+        assert_eq!(
+            a.clone().entry(String::from_utf8("2").into()),
+            Any::undefined()
+        );
+        assert_eq!(
+            a.entry(String::from_utf8("length").into()),
+            Any::undefined()
+        );
+        let s: Any = String::from_utf8("ab").into();
+        assert_eq!(s.clone().entry(1.0.to_any()), String::from_utf8("b").into());
+        assert_eq!(
+            s.entry(String::from_utf8("length").into()),
+            Any::undefined()
+        );
+        assert_eq!(
+            true.to_any().entry(String::from_utf8("0").into()),
+            Any::undefined()
+        );
+        assert_eq!(
+            5.0.to_any().entry(String::from_utf8("0").into()),
+            Any::undefined()
+        );
     }
 
     /// `undefined` and `null` are nullish, and nothing else is: not the
     /// falsy values, which `??` returns unchanged, nor an empty container.
     #[test]
     fn is_nullish() {
-        assert_eq!(Any::<A>::undefined(), Nullish::Undefined.to_any());
-        assert!(Any::<A>::undefined().is_nullish());
-        assert!(Nullish::Null.to_any::<A>().is_nullish());
+        assert_eq!(Any::undefined(), Nullish::Undefined.to_any());
+        assert!(Any::undefined().is_nullish());
+        assert!(Nullish::Null.to_any().is_nullish());
         for v in [
-            false.to_any::<A>(),
+            false.to_any(),
             0.0.to_any(),
             f64::NAN.to_any(),
-            "".into(),
+            String::from_utf8("").into(),
             [].to_array().to_any(),
             [].to_object().to_any(),
         ] {
@@ -350,18 +430,18 @@ mod tests {
     /// arguments that were passed, and come back unchanged.
     #[test]
     fn defined() {
-        assert!(Unpacked::from(Any::<A>::undefined()).is_undefined());
-        assert!(!Unpacked::from(Nullish::Null.to_any::<A>()).is_undefined());
-        assert_eq!(Any::<A>::undefined().defined(), None);
+        assert!(Any::undefined().is_undefined());
+        assert!(!Nullish::Null.to_any().is_undefined());
+        assert_eq!(Any::undefined().defined(), None);
         for v in [
-            Nullish::Null.to_any::<A>(),
+            Nullish::Null.to_any(),
             false.to_any(),
             0.0.to_any(),
-            "".into(),
+            String::from_utf8("").into(),
             [].to_array().to_any(),
             [].to_object().to_any(),
         ] {
-            assert!(!Unpacked::from(v.clone()).is_undefined());
+            assert!(!v.is_undefined());
             assert_eq!(v.clone().defined(), Some(v));
         }
     }

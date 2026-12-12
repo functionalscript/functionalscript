@@ -6,19 +6,24 @@ boundaries and shared FAST migration contracts. The
 and transfer owners to the existing representations and conformance proofs.
 
 The front end: a grammar-based tokenizer over
-[`fjs/ebnf/lib/js`](../ebnf/lib/js/module.f.mjs), the
+[`fjs/ebnf/lib/js`](../ebnf/lib/js/module.f.js), the
 [parser](./parser/README.md), shared [FAST](../js/ast/README.md), and the
-[transpiler](./transpiler/module.f.mjs) behind `fjs compile`. It moved here
+[transpiler](./transpiler/module.f.js) behind `fjs compile`. It moved here
 from `fjs/djs` when the parsers and serializers were restructured, and its
 issues followed into [`todo/`](./todo/) when the old serializer was retired
 and `fjs/djs` emptied. Module interpretation uses
 [EDAG values](../edag/value/types.ts); data outputs convert explicitly to
 ordinary runtime data before serialization. `fjs compile` writes
 the language its output name declares: a `.data.js` document through
-[`fjs/media/datajs/serializer`](../media/datajs/serializer/module.f.mjs) in
-normalized form, a `.js` module through [`serializer`](./serializer/module.f.mjs)
+[`fjs/media/datajs/serializer`](../media/datajs/serializer/module.f.js) in
+normalized form, a `.js` module through [`serializer`](./serializer/module.f.js)
 from the linked graph, and a `.json` output that refuses what JSON cannot
-spell rather than approximating it — see [`module.f.mjs`](./module.f.mjs).
+spell rather than approximating it — see [`module.f.js`](./module.f.js).
+Where the writer has no source spelling for a module that was accepted, the
+refusal names the file whose module made the node it has none for, an
+imported file where the node is an import's: `…, in m.f.js`. The linked graph
+holds no position, so the file is all it can name
+([source maps](./todo/investigate-edag-source-maps.md)).
 
 File-module resolution uses the host's module identity and loading path. In the
 Node profile, resolved files are read and diagnosed by their absolute canonical
@@ -60,15 +65,29 @@ held were deleted rather than kept: nothing imported them, no proof covered
 them, and their FunctionalScript half separated statements by newline where
 the language requires `;`. Do not restore them; git history has them.
 
+## Rust output
+
+Compile `program.f.js` to `program.rs` with `fjs compile program.f.js program.rs`.
+A sibling Rust module can then load its exports.
+
+```rust
+mod program;
+```
+
+Call `nanvm_lib::vm::exports(program::module)` to evaluate the generated module and read its exports.
+A module shares one UTF-16 descriptor, a `static`, across uses of the same string
+as a value, an export or property key, a member name, a runtime lookup key or function
+source text. Each distinct BigInt literal has a static sign and
+little-endian magnitude, shared across reads.
+
 ## Marked output
 
 Every output `fjs compile` writes — `.json`, `.data.js`, `.js`,
 `.edag.data.js` and `.rs` — is also available as **marked text**: the same
 text with the kind of each keyword, literal, string and number its writer
-spelled, which the demo pages colour from. `_compileMarked` is `compile`
-without creating the directory and writing the file, and `compileFile` writes
-`toText` of its result, so the file never holds markup. There is no command
-line option for it. See [`../text/marked/README.md`](../text/marked/README.md).
+spelled. The demo uses `_outputMarked` for those token kinds. For Rust and JavaScript files,
+the CLI selects the plain token formatter when constructing the corresponding
+printer. Flattening its highlighted output produces identical source. See [`../text/marked/README.md`](../text/marked/README.md).
 
 ## AST
 
@@ -85,17 +104,17 @@ analysis ([variables](../../spec/bindings/variables/README.md#declarations-witho
 Classic `for (init; condition; step)` statements retain a loop-local header
 scope and lower to `while`, running the step on normal body completion and
 owning continues. Empty clauses are allowed, with an omitted condition meaning
-`true`. Braced `for…of` declarations over arrays and strings materialize the
-source through spread and use the same aggregate loop state and completion
-machinery. `for…in`, assignment-target iteration and update operators remain
+`true`. Braced `for…of` declarations lower to the EDAG `tryFold` operation.
+They traverse arrays directly and spread strings into Unicode code points.
+The step carries aggregate loop state and communicates early exits. `for…in`, assignment-target iteration and update operators remain
 separate features.
 
-[`js/ast/sugar`](../js/ast/sugar/module.f.mjs) owns pattern/default expansion and
+[`js/ast/sugar`](../js/ast/sugar/module.f.js) owns pattern/default expansion and
 normalization into immutable FAST values. It keeps one required initializer,
 creates fresh versions for assignments, and supplies explicit loop inputs and
 results. A const snapshot retains its own source identity even when its current
-value is another declaration's value. FAST references name binding objects,
-whose numeric indices are presentation metadata; separate equal operations stay
+value is another declaration's value. FAST references name bindings by number,
+unique within a tree; separate equal operations stay
 separate unless they refer to one established binding.
 
 Object literals retain their ordered member and spread entries, so repeated
@@ -106,7 +125,7 @@ same loaded module receive that module's same export object. Empty import lists
 still require module initialization. The graph-construction convenience API
 composes normalization with [`edag/from_fast`](../edag/from_fast/README.md).
 
-`interpret(load)(path)` in [`transpiler`](./transpiler/module.f.mjs) loads
+`interpret(load)(path)` in [`transpiler`](./transpiler/module.f.js) loads
 imports, then evaluates each module's unresolved EDAG with their complete
 represented export objects as arguments. `load` is the runtime the
 initializations run under, a `RuntimeLoad` run once the root is known to be
@@ -120,6 +139,12 @@ values keep their identity. An initialization failure retains its
 represented `thrown` payload and source path. The CLI reports `module
 initialization failed` at that path; parse and resolution errors keep their
 existing diagnostics.
+
+The CLI and the in-memory compiler use the `runtime` export from the
+embedded [common runtime EDAG](../js/runtime/gen.edag.js). A native
+compiler needs only the input module and its imports at run time.
+The generator links the common runtime from its authored source, so a
+clean build can recreate the embedded graph.
 
 `transpile(load)(path)` composes `interpret` with `toUnknown` and returns the
 complete ordinary runtime value, including callable exports, with EDAG
@@ -141,11 +166,11 @@ default and applying synchronous `toData`. Every required dependency and initial
 refusal from a source failure. This allows
 `export const f = x => x; export default 1;` to produce JSON `1`, while a callable
 in the selected data is refused at the output path. Both APIs keep direct JSON
-documents unwrapped. The [transpiler proofs](./transpiler/proof.f.mjs) cover
+documents unwrapped. The [transpiler proofs](./transpiler/proof.f.js) cover
 calls/operators, projection and unused initialization. The obsolete `Denotation`
 wrapper is removed.
 
-[`serializer/value`](./serializer/value/module.f.mjs) provides the code-generation
+[`serializer/value`](./serializer/value/module.f.js) provides the code-generation
 step for callable runtime compilation: `stringify(value)` emits a JavaScript
 module whose default export constructs a closed `EdagValue` as ordinary runtime
 data and functions. Evaluated captures may be primitive, repeated or unused;
@@ -154,7 +179,7 @@ memo semantics with fresh invocation-local allocations. The emitter trusts
 constructed values and reuses the function-body renderer. Its output promises
 runtime behavior, not a structural FJS source round trip. `factoryStringify`
 emits the same construction inside a default-exported factory, which the
-effectful [`toUnknown`](../edag/value/to_unknown/module.f.mjs) uses for runtime
+effectful [`toUnknown`](../edag/value/to_unknown/module.f.js) uses for runtime
 loading. Supply its [`javascriptOperationMap`](../edag/value/to_unknown/module.mjs)
 alongside read/resolve handlers to run `transpile` with callable exports.
 
@@ -176,7 +201,7 @@ See [examples/input.f.js](./examples/input.f.js).
 ## EDAG
 
 A parsed module also compiles to an [EDAG](../edag/README.md) —
-[edag/module.f.mjs](./edag/module.f.mjs), Stage 1 of
+[edag/module.f.js](./edag/module.f.js), Stage 1 of
 [compile-modules-to-edag](./todo/compile-modules-to-edag.md). `unresolved`
 compiles it over its imports, before any import is read: import `i` is the
 parameter selection `['.', ['.', ['args'], i], 'default']`, a `const` is one node however many references
@@ -188,7 +213,7 @@ binding happens where a reference is lowered, so the graph is built once with
 the imported module's node where its parameter would be — and a module met
 twice in one link is one node, so a diamond of imports joins where it should.
 `resolve` and `interpret` load a program by one walk, `_walk` in
-[`source`](./source/module.f.mjs), and differ only in what a module becomes.
+[`source`](./source/module.f.js), and differ only in what a module becomes.
 A property access, `a.b` or `a[0]`, is the EDAG's `['.', base, key]`, its
 key a constant the parser admitted — `__proto__` and `constructor` refused at
 the key.
@@ -200,7 +225,7 @@ it.
 `.edag.data.js` or `.edag.data.mjs`, as a DataJS document with its shared
 nodes hoisted as the DataJS output's are, and writes it back as source under
 any other `.js` or `.mjs` name, through
-[`serializer`](serializer/module.f.mjs), retaining function code. What
+[`serializer`](serializer/module.f.js), retaining function code. What
 the export does not reach is anchored by the comma operation rather than
 dropped, `[',', [...roots, exported]]`: interpretation reads every dependency and
 establishes every required initializer, so a failure behind an unused one fails
@@ -221,7 +246,7 @@ parameter or an enclosing body's `const` is a capture: the slots are
 scope's own node for a captured value, one per node — a `const` and its
 alias, or a parameter read twice, being one, and two nodes spelled alike,
 `o[0]` read by two `const`s, two, since sharing is node identity
-([`fjs/edag/sharing`](../edag/sharing/module.f.mjs)) — in the order the
+([`fjs/edag/sharing`](../edag/sharing/module.f.js)) — in the order the
 body first names them, and the body reads slot `i` as `['frame', i]` — so
 no outside node is ever shared into a body, only read through its frame. A
 captured primitive is written into the body rather than captured, and a
@@ -248,11 +273,11 @@ A `-` before a value is the unary minus, `['-', exp]` — `op12` of one operand
 — and was once the language's only operator. It is no part of the literal
 after it, so `-1` is the negation of `1` in the parser's tree, and the
 lowering folds that one case back into the leaf: negating a numeric literal
-is exact arithmetic, so the graph holds the number and [`rust`](rust/module.f.mjs)
+is exact arithmetic, so the graph holds the number and [`rust`](rust/module.f.js)
 prints it. A negation of anything else stays a node — folding one would mean
 saying what a container converts to. Code outputs retain that operation; value
 outputs interpret it, including container conversion and represented failures
-(`negation` in the [language proofs](./language.proof.f.mjs)). It binds looser than a
+(`negation` in the [language proofs](./language.proof.f.js)). It binds looser than a
 step, as it does in JavaScript, so `-1 .x` is `-(1 .x)` and `-1()` is `-(1())`
 — which is what retired the two refusals the old fold needed, an access and a
 call on a numeric literal alike. What it takes is JavaScript's
@@ -279,7 +304,7 @@ wrapping a shared primary the ladder above negation once tried and
 retired, since `func`'s body is unbounded and a wrapped primary would leak
 the ladder's own follow set into it — `unary`, negation's own narrow
 operand, is every layer's operand instead, `./parser/README.md` has the
-argument. [`rust`](rust/module.f.mjs) already spelled every one of these
+argument. [`rust`](rust/module.f.js) already spelled every one of these
 EDAG nodes but `!==`, which this front end had no path to produce before —
 the front end is what was missing, not the code generator.
 
@@ -289,9 +314,10 @@ from unparenthesized `&&`/`||` as JavaScript does. Required definition placement
 belongs to [`edag/from_fast`](../edag/from_fast/README.md): an initializer read
 only in a lazy arm still executes when its declaration executes, so
 `const c = null.x; export default [a && c, b && c];` fails during initialization.
-The shared [logical lowering](../edag/README.md#source-logical-operators)
-establishes the left value once and constructs conditionals; canonical EDAG
-rejects the former logical tags. Source operators retain their grammar.
+Each operator is an EDAG node of its own, whose right operand is a lazy
+region ([logical operators](../edag/README.md#logical-operators)); a pass that
+needs that operand as a region of its own uses the conditional the operator
+selects.
 
 `!` and `typeof` came after both stages, the third and fourth prefixes
 beside `-` and `~`: the grammar gives each `unaryOperand` as the other two
@@ -305,7 +331,7 @@ tokenizer refused; `typeof` is a keyword the tokenizer hands over as an
 `id`, so the grammar gives it a symbol of its own, as it gives `return` and
 `throw`, and since it opens a value it is the one such keyword `identifier`
 leaves out — a reference cannot be a reserved word anyway, and a key or a
-property name may still be one. [`rust`](rust/module.f.mjs) and both
+property name may still be one. [`rust`](rust/module.f.js) and both
 interpreters already answered both nodes; the front end was what was
 missing, as for `!==` above.
 
@@ -324,12 +350,12 @@ two nodes and a `const` naming one is one — which is what a body's `const`
 keeps. One call lowers to no call at all: a parameterless function written
 at the call and called with no arguments, `(() => { const x = f(); return
 [x, x]; })()`, becomes a normalized value block in
-[`js/ast/sugar`](../js/ast/sugar/module.f.mjs), with the enclosing binding
+[`js/ast/sugar`](../js/ast/sugar/module.f.js), with the enclosing binding
 values and required evaluations retained at that point. No invocation boundary
 is added by this block; [spec: functions](../../spec/functions/README.md)
 states the source rule. The writer
 spells the same idiom back where a lazy operand shares a value nothing else
-reaches. [`serializer`](serializer/module.f.mjs) writes both ordinary and method
+reaches. [`serializer`](serializer/module.f.js) writes both ordinary and method
 calls, including chained calls, spreads and calls shared through a `const`.
 Common graph placement establishes computed callees before the call, as in
 `const f=x+1;export default f();`. A function callee takes a binding so reading
@@ -337,7 +363,7 @@ the output does not inline away the original call node. A negative callee
 needs the same care as an access base: `-1()` is `-(1())`, so a negative numeric
 leaf is grouped, `export default (-1)();`, while a computed negation is
 established by a temporary. The `calls`, `neg` and `operators` groups in the
-[serializer proofs](./serializer/proof.f.mjs) pin these spellings and their
+[serializer proofs](./serializer/proof.f.js) pin these spellings and their
 structural round trips. Calls and arithmetic can therefore reach source, EDAG
 and Rust output, and can compute data for JSON/DataJS output.
 
@@ -376,8 +402,8 @@ value output, which reads the value the constructor built, never sees it.
 
 ## Both grammars use predictive parsing
 
-The tokenizer's grammar, [`fjs/ebnf/lib/js`](../ebnf/lib/js/module.f.mjs),
-and the parser's, [`parser/grammar`](./parser/grammar/module.f.mjs), are read
+The tokenizer's grammar, [`fjs/ebnf/lib/js`](../ebnf/lib/js/module.f.js),
+and the parser's, [`parser/grammar`](./parser/grammar/module.f.js), are read
 by [`fjs/ebnf/ll1`](../ebnf/ll1/README.md), which checks one-symbol choices before any input. Its default policy refuses
 conflicts; the source parser explicitly prefers indexing continuations on `[`
 over a new array-led statement. The classical grammars
@@ -408,57 +434,15 @@ item's first set, once the punctuators are a prefix tree built from the
 list. An earlier count through the classical `dispatchMap`, which had no
 first/follow check, found three of the eight.
 
-## Next steps
+## What the compiler reads
 
-- [x] use JS tokenizer
-- [x] identifiers `{a:5}`
-- [x] computed keys `{["a"]:5}`, the only keyed spelling of a `__proto__` key;
-  the short form `{ __proto__ }` below is the other
-  ([spec: the `__proto__` key](../../spec/values/objects/README.md#the-__proto__-key)) —
-  and `{[k]:5}`, a key computed from any value
-  ([spec: property keys](../../spec/values/objects/README.md#property-keys))
-- [x] big int
-- [x] `export default ...`
-- [x] constants
-  ```js
-  const a = [3]
-  export default = { a: a, b: a }
-  ```
-  Serialization
-  ```js
-  const _0=[3];
-  export default {a:_0,b:_0};
-  ```
-- [x] import
-  ```js
-  import a from 'c.f.js'
-  export default { a: a, b: a}
-  ```
-- [x] short form
-  ```js
-  const a = 5;
-  export default { a }
-  ```
-
-Optional, for fun, syntax sugar:
-
-- [x] comments. Ignore them. Not an error.
-- [x] double/single quote strings: double quotes keep JSON's escapes; single
-      quotes also accept `\'`, `\xHH` and `\v`, as specified in
-      [string escapes](../../spec/lexical/string-escapes/README.md).
-
-## Decidable Language
-
-- [ ] using operator and functions
-  ```js
-  const a = 2+2+Math.abs(5)
-  export default { a: a }
-  ```
-- [ ] decidable functions?
-  ```js
-  const f = a => b => a + b
-  export default f(1)(2)
-  ```
+The language the compiler accepts is the one the
+[language specification](../../spec/README.md) describes, and what it does
+not accept yet is tracked in [`spec/todo`](../../spec/todo/README.md), with
+the valid JavaScript it refuses listed in
+[refused constructs](../../spec/todo/refused-constructs.md). A call to a
+global such as `Math.abs` is [global names](../../spec/todo/2365-global-names.md)
+and [built-in objects](../../spec/todo/2360-built-in.md).
 
 ## Source files and repository migration
 
@@ -469,9 +453,9 @@ FunctionalScript compiler.
 | Extension | Meaning |
 |---|---|
 | `.f.ts` | Authored FunctionalScript-intent TypeScript implementation/proof source. **No longer used**: stage 1 removed the last one, and new source must not use this extension. It appears below only to describe that completed migration. |
-| `.f.mjs` | Authored FunctionalScript-intent ESM JavaScript with JSDoc types. It may use FunctionalScript features the current parser/compiler does not support yet. |
-| `.f.js` | Authored FunctionalScript that the parser/compiler in the same revision accepts: the stage-2 compatibility marker ([below](#stage-2-mark-compiler-compatible-functionalscript)). Its proof stays `proof.f.mjs`, because a proof's functions end without an explicit `return`, which the compiler refuses — its assertion calls are call statements it does ([spec: call statements](../../spec/functions/call-statements/README.md)); [`fjs/asserts`](../asserts/module.f.js) itself is one. Every repository module the compiler accepts whole is one, [`fjs/js/prototype`](../js/prototype/module.f.js) and [`fjs/types/range`](../types/range/module.f.js) among them, and none of them imports an `.f.mjs`; the packed-package check closing the `node26` CI job imports one from a clean consumer of the packed package ([`fjs/ci/package`](../ci/package/module.f.mjs)). No build or packaging step produces one: stage 1's TypeScript runtime emission did, and that pass is gone ([#1520](https://github.com/functionalscript/functionalscript/pull/1520)). `fjs compile <input> <output>.f.js` does still write one, to a path the caller names — that is the compiler's output for a user, not repository source. `fjs compile` with no arguments checks every authored one against this compiler, and CI runs it ([spec: checking every `.f.js`](../../spec/command-line/checking.md)). |
-| `types.ts` | Authored TypeScript source for a type-level API. It may coexist with `.f.mjs` or later `.f.js` and holds no runtime implementation. |
+| `.f.mjs` | Authored FunctionalScript-intent ESM JavaScript the compiler did not yet accept. **Banned**: stage 2 renamed or removed the last one, and no source may use this extension ([AGENTS.md §3](../../AGENTS.md#3-functionalscript-and-typescript-fjs)). It appears below only to describe that completed migration. |
+| `.f.js` | Authored FunctionalScript that the parser/compiler in the same revision accepts: the stage-2 compatibility marker ([below](#stage-2-mark-compiler-compatible-functionalscript)). A proof is one too, `proof.f.js`, which the compiler accepts whole — its assertion calls are call statements the compiler reads ([spec: call statements](../../spec/functions/call-statements/README.md)); [`fjs/asserts`](../asserts/module.f.js) itself is one. Every authored FunctionalScript module and proof in the repository is one, [`fjs/js/prototype`](../js/prototype/module.f.js) and [`fjs/types/range`](../types/range/module.f.js) among them; the packed-package check in the `package` CI job imports one from a clean consumer of the packed package ([`fjs/ci/package`](../ci/package/module.f.js)). No build or packaging step produces one: stage 1's TypeScript runtime emission did, and that pass is gone ([#1520](https://github.com/functionalscript/functionalscript/pull/1520)). `fjs compile <input> <output>.f.js` does still write one, to a path the caller names — that is the compiler's output for a user, not repository source. `fjs compile` with no arguments checks every authored one against this compiler, and CI runs it ([spec: checking every `.f.js`](../../spec/command-line/checking.md)). |
+| `types.ts` | Authored TypeScript source for a type-level API. It may coexist with `.f.js` and holds no runtime implementation. |
 | `.d.ts`, `.d.mts` | Generated TypeScript declarations. |
 
 The migration is deliberately split into two implementation stages, both
@@ -484,7 +468,7 @@ and its issue deleted. The package conventions are documented in
 **Stage 1 source conversion is complete** — no authored implementation or proof
 `.f.ts` remains, so every rename described in this section has already happened.
 It is kept as the record of what the extensions mean and why; write new source as
-`.f.mjs` plus, where a type-level API is separately useful, `types.ts`.
+`.f.js` plus, where a type-level API is separately useful, `types.ts`.
 
 Two prerequisites were written to gate the first real conversion. Neither was
 met as written; both were de-scoped, and what replaced them is the record:
@@ -571,7 +555,7 @@ A declaration-only file is `types.ts` rather than `.f.mjs`, and an existing
 phantomKey: unique symbol`, is the worked example: `module.f.ts` became
 [`types.ts`](../types/phantom/types.ts) with no runtime `Symbol()` value
 invented for it. The repository has no runtime-empty `.mjs` left — the files
-with no `export` are executables (`fjs/module.mjs`,
+with no `export` are executables (`fjs/fjs-preview.mjs`,
 `fjs/emergent_testing/all.test.mjs`), not declaration modules — so the rule now
 applies to new source only.
 
@@ -690,15 +674,15 @@ The repository compiler-compatibility migration is
 [`todo/fjs-nanvm-integration.md`](../../todo/fjs-nanvm-integration.md). Stage 1
 was its first blocker and is complete; a standalone `.f.js` is directly
 type-checked, receives a `.d.ts`, is packed in the clean CI package build and
-is covered, and the packed-package check closing the `node26` CI job imports
+is covered, and the packed-package check in the `package` CI job imports
 a published one from a clean consumer, runs it and type-checks a use of its
 declaration with a negative control
-([`fjs/ci/package`](../ci/package/module.f.mjs)); and the first
+([`fjs/ci/package`](../ci/package/module.f.js)); and the first
 renames followed — every module the compiler accepted whole,
 `fjs/js/prototype` and `fjs/types/range` among them. What keeps them honest is
 `fjs compile` with no arguments, which CI runs.
 
-Compiler-supported dependency-closed groups migrate incrementally:
+Compiler-supported dependency-closed groups migrated incrementally:
 
 ```text
 module.f.mjs -> module.f.js
@@ -708,9 +692,13 @@ An authored `.f.js` is a compatibility commitment: the FunctionalScript parser
 and compiler in the same repository revision must accept the complete module,
 and its runtime and declaration dependencies must satisfy the compiler migration
 rules. `fjs compile` with no arguments is what holds every `.f.js` to it, and CI
-runs that check once per revision. Unsupported modules remain `.f.mjs` until
-the required compiler features land. A sibling authored `types.ts` remains
-unchanged across this rename. The rewrites that bring a module to what the
+runs that check once per revision. **Stage 2 is complete as well**: every
+module and proof has made this rename or been removed, no `.f.mjs` is left,
+and the extension is banned
+([AGENTS.md §3](../../AGENTS.md#3-functionalscript-and-typescript-fjs)). Code
+the compiler refuses does not wait under that name for a feature to land: it
+is rewritten, or the feature is proposed. A sibling authored `types.ts` remained
+unchanged across the rename. The rewrites that bring a module to what the
 compiler accepts, one per construct, are
 [`doc/CONVERTING.md`](../../doc/CONVERTING.md).
 
@@ -721,9 +709,9 @@ it does not change the extension contract for repository source.
 
 Decided with the retirement of the hand-written scanner, and not to reopen
 without a reason. The grammar's tokens,
-[`fjs/ebnf/lib/js`](../ebnf/lib/js/module.f.mjs) read by
-[`fjs/js/tokenizer`](../js/tokenizer/module.f.mjs), grow toward the whole
-JavaScript lexical surface, because everything that reads a `.f.mjs` — this
+[`fjs/ebnf/lib/js`](../ebnf/lib/js/module.f.js) read by
+[`fjs/js/tokenizer`](../js/tokenizer/module.f.js), grow toward the whole
+JavaScript lexical surface, because everything that reads a `.f.js` — this
 compiler, the website's highlighter, a linter — needs the same tokens, and a
 token that is recognised is not thereby accepted: the compiler's fold and
 grammar refuse what the language does not admit, at the token, as they refuse

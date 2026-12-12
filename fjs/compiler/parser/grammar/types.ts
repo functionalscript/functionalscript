@@ -24,13 +24,13 @@ import type {
     identifier,
     identifierName,
     primitive,
-} from './module.f.mjs'
+} from './module.f.js'
 
 // The alphabet the grammar is written over is described twice — as the lists
-// `./module.f.mjs` registers and as the unions below — and the four pins that
+// `./module.f.js` registers and as the unions below — and the four pins that
 // keep the two agreeing sit beside those unions.
 //
-// They were `./proof.f.mjs`'s `consistency` entry, a body of nothing but
+// They were `./proof.f.js`'s `consistency` entry, a body of nothing but
 // typedefs, so none of them bound to a statement and all four were green
 // whatever they claimed (`../../../AGENTS.md` §1.4). That entry's own comment
 // said the function body existed only to give the typedefs a scope, which is
@@ -116,8 +116,11 @@ export type Items<Item extends Rule> = () => readonly ['const', readonly [
     Option<readonly [number, Option<Rule>]>,
 ]]
 
+/** A call's comma-separated arguments. */
+export type CallArguments = Items<Item>
+
 /** An opening symbol, an optional list, and the closing symbol. */
-export type Container<Item extends Rule> = readonly [number, Option<Items<Item>>, number]
+export type Container<Item extends Rule> = () => readonly ['const', readonly [number, Option<Items<Item>>, number]]
 
 /**
  * The elements of an array: an elision, a comma where an item would begin,
@@ -131,7 +134,7 @@ export type Elements = () => readonly ['const', {
 }]
 
 /** An array's brackets and its optional {@link Elements}. */
-export type ArrayLiteral = readonly [number, Option<Elements>, number]
+export type ArrayLiteral = () => readonly ['const', readonly [number, Option<Elements>, number]]
 
 /** A cooked template chunk alone, or a head, full-expression substitutions and chunks, and a tail. */
 export type Template = () => readonly ['const', {
@@ -140,7 +143,7 @@ export type Template = () => readonly ['const', {
 }]
 
 /** An object member by key spelling, retaining shorthand or nested-target defaults for binding patterns. */
-export type Member = {
+export type Member = () => readonly ['const', {
     readonly plain: readonly [typeof identifierName, Option<{
         readonly valued: readonly [number, Value, Option<readonly [number, Value]>]
         readonly default: readonly [number, Value]
@@ -148,19 +151,19 @@ export type Member = {
     readonly string: readonly [number, number, Value, Option<readonly [number, Value]>]
     readonly number: readonly [number, number, Value, Option<readonly [number, Value]>]
     readonly computed: readonly [number, Value, number, number, Value, Option<readonly [number, Value]>]
-}
+}]
 
 /** An entry of an object: `...` and a value, or a member. */
-export type Entry = {
+export type Entry = () => readonly ['const', {
     readonly spread: readonly [number, Value]
     readonly member: Member
-}
+}]
 
 /** A value with an optional binding default, or a spread with no default. */
-export type Item = {
+export type Item = () => readonly ['const', {
     readonly spread: readonly [number, Value]
     readonly value: readonly [Value, Option<readonly [number, Value]>]
-}
+}]
 
 /**
  * One step after a value: `.name`, `[key]`, or a call and its arguments.
@@ -169,15 +172,15 @@ export type Item = {
  * reason: a call holds values, a value takes steps, so the two name each
  * other and neither can be read off its own initializer.
  */
-export type Access = {
+export type Access = () => readonly ['const', {
     readonly property: readonly [number, typeof identifierName]
     readonly index: readonly [number, Value, number]
-    readonly call: readonly [number, Option<Items<Item>>, number]
+    readonly call: readonly [number, Option<CallArguments>, number]
     readonly optional: readonly [number, OptionalStep]
-}
+}]
 
 /** Member-only continuation before a constructor's required argument list. */
-export type MemberAccess = Pick<Access, 'property' | 'index'>
+export type MemberAccess = () => readonly ['const', Pick<ReturnType<Access>[1], 'property' | 'index'>]
 
 /** A name, group or nested construction, with only member steps after it. */
 export type ConstructorCallee = () => readonly ['const', {
@@ -187,24 +190,24 @@ export type ConstructorCallee = () => readonly ['const', {
 }]
 
 /** Generic construction syntax with an explicit, possibly empty, argument list. */
-export type NewExpression = () => readonly ['const', readonly [number, ConstructorCallee, number, Option<Items<Item>>, number]]
+export type NewExpression = () => readonly ['const', readonly [number, ConstructorCallee, number, Option<CallArguments>, number]]
 
 /** A constructor expression statement preserves its ordinary trailing steps. */
-export type NewExpressionStatement = readonly [NewExpression, RepeatFrom<0, Access>, End]
+export type NewExpressionStatement = () => readonly ['const', readonly [NewExpression, RepeatFrom<0, Access>, End]]
 
 export type ArrayStatementValue = () => readonly ['const', { readonly array: ValueBranches['array'] }]
-export type ArrayExpressionStatement = readonly [ArrayStatementValue, End]
+export type ArrayExpressionStatement = () => readonly ['const', readonly [ArrayStatementValue, End]]
 
 /**
  * What follows `?.`: {@link Access}'s three steps less the `.` a property's
  * spelling begins with, which the `?.` has — a property by its name alone,
  * an index and a call as they are.
  */
-export type OptionalStep = {
+export type OptionalStep = () => readonly ['const', {
     readonly property: typeof identifierName
     readonly index: readonly [number, Value, number]
-    readonly call: readonly [number, Option<Items<Item>>, number]
-}
+    readonly call: readonly [number, Option<CallArguments>, number]
+}]
 
 /**
  * `**`'s right operand, when a primary, a group, or a prefix is raised to
@@ -273,7 +276,7 @@ export type UnaryOperand = () => readonly ['const', PrefixBranches<readonly []> 
  * single generic `Below` this alias once took — would leak the ladder's
  * own follow set down into the function's body and manufacture an LL(1)
  * conflict `fjs/ebnf/ll1` has no way to resolve. See `unary`'s own comment
- * in `./module.f.mjs`.
+ * in `./module.f.js`.
  */
 type _OpRound<Prev extends readonly Rule[]> = readonly [Rule, Unary, ...Prev]
 
@@ -302,7 +305,7 @@ export type EagerTail = readonly [
     _EqualityTail, _BitwiseAndTail, _BitwiseXorTail, _BitwiseOrTail,
 ]
 
-/** One tail per layer of `eagerLayers`: the fold in `./module.f.mjs` builds exactly this many. */
+/** One tail per layer of `eagerLayers`: the fold in `./module.f.js` builds exactly this many. */
 type _EagerTailIsEveryLayer = Assert<Equal<EagerTail['length'], (typeof eagerLayers)['length']>>
 
 /** One round of the `&&` layer: its operand every eager layer's, `a && b | c` being `a && (b | c)`. */
@@ -329,7 +332,7 @@ type _NullishTail = RepeatFrom<0, _NullishRound>
  * and then the repeat lists that may continue it, a `&&` chain continuing
  * into `||` rounds and a `??` chain into `??` rounds alone, so that
  * `a ?? b || c` and `a && b ?? c` have no parse, as JavaScript has none.
- * The shape's own comment is on `circuitTail` in `./module.f.mjs`.
+ * The shape's own comment is on `circuitTail` in `./module.f.js`.
  */
 export type CircuitTail = Option<{
     readonly logicalAnd: readonly [_LogicalAndRound, _LogicalAndTail, _LogicalOrTail]
@@ -377,9 +380,8 @@ export type ValueBranches = PrefixBranches<Tail> & {
 }
 
 /**
- * A value: {@link ValueBranches} and an object of members. A `const`
- * thunk whose payload names the thunk, which is what lets a type alias
- * name itself.
+ * A value: {@link ValueBranches} and an object of members. The reference
+ * carries its payload type while its definition supplies the recursive body.
  */
 export type Value = () => readonly ['const', ValueBranches & {
     readonly object: readonly [readonly [Container<Entry>, RepeatFrom<0, Access>], PowTail, ...Tail]
@@ -396,7 +398,7 @@ export type Body = () => readonly ['const', ValueBranches & {
 }]
 
 /** `(` and what it opens: the one alternative a `(` starts. */
-export type Paren = readonly [number, Parenthesized]
+export type Paren = () => readonly ['const', readonly [number, Parenthesized]]
 
 /**
  * What a `(` opens: the rest of a function whose list is the rest
@@ -404,10 +406,10 @@ export type Paren = readonly [number, Parenthesized]
  * Spelled here, as {@link Value} is: the branches reach the value rule,
  * which names itself.
  */
-export type Parenthesized = {
+export type Parenthesized = () => readonly ['const', {
     readonly func: Func
     readonly value: readonly [Value, AfterValue]
-}
+}]
 
 /**
  * What follows the value a `(` opened: `,`, the names after the first,
@@ -416,11 +418,11 @@ export type Parenthesized = {
  * rest of a named list: the names after a `,`, if any, `)`, `=>` and the
  * body.
  */
-export type AfterValue = {
+export type AfterValue = () => readonly ['const', {
     readonly list: readonly [number, Option<ParenItems>, number, ArrowOrRest]
     readonly closed: readonly [number, ArrowOrRest]
     readonly default: readonly [number, Value, Option<readonly [number, Option<ParameterNames>]>, number, number, Body]
-}
+}]
 
 /**
  * What follows a name, or a `( value )`: `=>` and the body, the name or
@@ -428,10 +430,10 @@ export type AfterValue = {
  * steps, the power and the binary layers, exactly as {@link Value}'s
  * other branches carry them.
  */
-export type ArrowOrRest = {
+export type ArrowOrRest = () => readonly ['const', {
     readonly func: readonly [number, Body]
     readonly rest: readonly [RepeatFrom<0, Access>, PowTail, ...Tail]
-}
+}]
 
 /**
  * The parameters after the first: each fixed one a binding target,
@@ -467,7 +469,7 @@ export type CommaOperands = RepeatFrom<0, readonly [number, Value]>
  * raised to, {@link PowTail}. A value's own `(` reads its group through
  * {@link AfterValue} instead, where `=>` may follow the `)`.
  */
-export type Group = readonly [Value, CommaOperands, number, RepeatFrom<0, Access>, PowTail]
+export type Group = () => readonly ['const', readonly [Value, CommaOperands, number, RepeatFrom<0, Access>, PowTail]]
 
 /**
  * `(` and a group: what a `-` may take in parentheses. It is not
@@ -475,7 +477,7 @@ export type Group = readonly [Value, CommaOperands, number, RepeatFrom<0, Access
  * in JavaScript, and `-((...a) => 1)` is not, the group being the
  * `UnaryExpression` the function is not.
  */
-export type ParenGroup = readonly [number, Group]
+export type ParenGroup = () => readonly ['const', readonly [number, Group]]
 
 /**
  * A group after its `(`, without the power {@link Group} itself may carry:
@@ -483,19 +485,19 @@ export type ParenGroup = readonly [number, Group]
  * a syntax error in JavaScript, so {@link UnaryOperand}'s restricted `(`
  * stands on this type rather than {@link Group}'s.
  */
-export type GroupOperand = readonly [Value, CommaOperands, number, RepeatFrom<0, Access>]
+export type GroupOperand = () => readonly ['const', readonly [Value, CommaOperands, number, RepeatFrom<0, Access>]]
 
 /**
  * `(` and {@link GroupOperand}: what a prefix may take in
  * parentheses, {@link UnaryOperand}'s own `(` branch.
  */
-export type ParenGroupOperand = readonly [number, GroupOperand]
+export type ParenGroupOperand = () => readonly ['const', readonly [number, GroupOperand]]
 
 /** A statement's terminator: `;`, or nothing. */
 export type End = Option<readonly [number]>
 
 /** Braces around an ordered written statement list. */
-export type Block = readonly [number, BlockContents, number]
+export type Block = () => readonly ['const', readonly [number, BlockContents, number]]
 
 /** A written statement in any lexical block. */
 export type SimpleStatement = LoopStatement
@@ -503,14 +505,14 @@ export type SimpleStatement = LoopStatement
 /** Empty or nonempty statement lists preserve source order. */
 export type BlockContents = RepeatFrom<0, LoopStatement>
 
-/** A block's statement before its terminator: a declaration, a braced conditional, a loop, or a named assignment or call. A thunk, as {@link Value} is, since it names itself through the block. */
+/** A block's statement before its terminator: a declaration, a braced conditional, a loop, or a named assignment or call. Its reference recurs through the block. */
 export type Statement = LoopStatement
 
 /** An ordinary conditional retains normal arms and the existing terminating guards. */
-export type IfStatement = readonly [number, number, Value, number, BranchBlock, Option<readonly [number, BranchElse]>]
+export type IfStatement = () => readonly ['const', readonly [number, number, Value, number, BranchBlock, Option<readonly [number, BranchElse]>]]
 
 /** Conditional arms share the function-body statement grammar. */
-export type BranchBlock = readonly [number, BranchContents, number]
+export type BranchBlock = () => readonly ['const', readonly [number, BranchContents, number]]
 
 /** The same statements and endings as a function block, with an optional ending for a normal arm. */
 export type BranchContents = BlockContents
@@ -524,9 +526,9 @@ export type BranchElse = () => readonly ['const', {
 /** Plain and compound assignment spellings read as one token. */
 export type AssignmentOperator = { readonly [K in keyof typeof import('../../ast/module.f.js').assignmentOperators]: number }
 /** The named assignment or call shared by statements and `for` clauses. */
-export type NameExpression = readonly [typeof assignable, ArrowOrRest & { readonly assign: readonly [AssignmentOperator, Value] }]
+export type NameExpression = () => readonly ['const', readonly [typeof assignable, ReturnType<ArrowOrRest>[1] & { readonly assign: readonly [AssignmentOperator, Value] }]]
 /** A body's named expression followed by its optional statement terminator. */
-export type BodyNameStatement = readonly [...NameExpression, End]
+export type BodyNameStatement = () => readonly ['const', readonly [...ReturnType<NameExpression>[1], End]]
 
 /** A module's statement before its exports: a `const`, a `let`, a plain loop, or what begins with a name, an assignment or a call statement. */
 export type ModuleStatement = {
@@ -542,45 +544,45 @@ export type ModuleStatement = {
 }
 
 /** The plain loop form shared by module and function statements. */
-export type WhileStatement = readonly [number, number, Value, number, LoopBlock]
+export type WhileStatement = () => readonly ['const', readonly [number, number, Value, number, LoopBlock]]
 /** The do body precedes its trailing condition and optional semicolon. */
-export type DoWhileStatement = readonly [number, LoopBlock, number, number, Value, number, End]
+export type DoWhileStatement = () => readonly ['const', readonly [number, LoopBlock, number, number, Value, number, End]]
 
 /** A classic loop's condition and step, separated by an explicit semicolon. */
-export type ForClassicTail = readonly [Option<Value>, number, Option<NameExpression>]
+export type ForClassicTail = () => readonly ['const', readonly [Option<Value>, number, Option<NameExpression>]]
 
 /** A declaration's binding target is shared before `=` or the contextual `of`. */
-export type ForDeclarationTail = {
+export type ForDeclarationTail = () => readonly ['const', {
     readonly classic: readonly [number, Value, number, ForClassicTail]
     readonly of: readonly [number, Value]
-}
+}]
 
 /** Only a named `let` can omit its classic initializer; its semicolon remains explicit. */
-export type ForNamedLetTail = ForDeclarationTail & {
+export type ForNamedLetTail = ReturnType<ForDeclarationTail>[1] & {
     readonly uninitialized: readonly [number, ForClassicTail]
 }
 
 /** Named and pattern declarations share `of`, while a pattern's classic initializer is required. */
 export type ForLetBinding = {
     readonly name: readonly [typeof identifierName, ForNamedLetTail]
-    readonly pattern: readonly [Pick<BindingTarget, 'array' | 'object'>, ForDeclarationTail]
+    readonly pattern: readonly [Pick<ReturnType<BindingTarget>[1], 'array' | 'object'>, ForDeclarationTail]
 }
 
 /** Distinct first tokens select a declaration, named classic initializer or empty classic initializer. */
-export type ForHeader = {
+export type ForHeader = () => readonly ['const', {
     readonly const: readonly [number, BindingTarget, ForDeclarationTail]
     readonly let: readonly [number, ForLetBinding]
     readonly name: readonly [NameExpression, number, ForClassicTail]
     readonly empty: readonly [number, ForClassicTail]
-}
+}]
 
 /** A single `for` prefix keeps classic and declaration-based `for...of` headers LL(1). */
-export type ForStatement = readonly [number, number, ForHeader, number, LoopBlock]
+export type ForStatement = () => readonly ['const', readonly [number, number, ForHeader, number, LoopBlock]]
 
 /** `{`, a loop's statements, and `}`: no terminator, since the `}` continues the loop. */
-export type LoopBlock = readonly [number, RepeatFrom<0, LoopStatement>, number]
+export type LoopBlock = () => readonly ['const', readonly [number, RepeatFrom<0, LoopStatement>, number]]
 
-/** A loop block's statement: a declaration, conditional, nested loop, switch, loop or function exit, or what begins with a name. A thunk, since its branches name themselves through {@link LoopBlock}. */
+/** A loop block's statement: a declaration, conditional, nested loop, switch, loop or function exit, or what begins with a name. Its reference recurs through {@link LoopBlock}. */
 export type LoopStatement = () => readonly ['const', {
     readonly block: LoopBlock
     readonly break: readonly [number, End]
@@ -601,13 +603,13 @@ export type LoopStatement = () => readonly ['const', {
 }]
 
 /** A normal loop-body switch: at least one case and an optional last default. */
-export type LoopSwitch = readonly [number, number, Value, number, number, RepeatFrom<1, LoopCase>, Option<readonly [number, number, LoopBlock]>, number]
+export type LoopSwitch = () => readonly ['const', readonly [number, number, Value, number, number, RepeatFrom<1, LoopCase>, Option<readonly [number, number, LoopBlock]>, number]]
 
 /** Stacked labels share one braced case block; source admission checks its exits. */
-export type LoopCase = readonly [RepeatFrom<1, readonly [number, Value, number]>, LoopBlock]
+export type LoopCase = () => readonly ['const', readonly [RepeatFrom<1, readonly [number, Value, number]>, LoopBlock]]
 
 /** A loop's normal conditional, with an optional alternate block or conditional. */
-export type LoopIfStatement = readonly [number, number, Value, number, LoopBlock, Option<readonly [number, LoopElse]>]
+export type LoopIfStatement = () => readonly ['const', readonly [number, number, Value, number, LoopBlock, Option<readonly [number, LoopElse]>]]
 
 /** A braced alternate or another conditional, after `else`. */
 export type LoopElse = () => readonly ['const', {
@@ -625,15 +627,15 @@ export type LoopElse = () => readonly ['const', {
  * reason: a pattern holds values, a value's block holds statements, and a
  * statement holds this, so none can be read off its own initializer.
  */
-export type BindingTarget = {
+export type BindingTarget = () => readonly ['const', {
     readonly name: typeof identifierName
     readonly array: ArrayLiteral
     readonly object: Container<Entry>
-}
+}]
 
 /** A `const` statement: `const`, what it binds, `=`, the value, and {@link End}. */
 /** One or more initialized declarators, with no trailing comma. */
-export type ConstStatement = readonly [number, BindingTarget, number, Value, RepeatFrom<0, readonly [number, BindingTarget, number, Value]>, End]
+export type ConstStatement = () => readonly ['const', readonly [number, BindingTarget, number, Value, RepeatFrom<0, readonly [number, BindingTarget, number, Value]>, End]]
 
 /** A declaration initializer, with its explicit equals token. */
 export type DeclarationInitializer = readonly [number, Value]
@@ -641,11 +643,11 @@ export type DeclarationInitializer = readonly [number, Value]
 /** Only a named `let` may omit its initializer; array and object patterns require one. */
 export type LetBinding = {
     readonly name: readonly [typeof identifierName, Option<DeclarationInitializer>]
-    readonly pattern: readonly [Pick<BindingTarget, 'array' | 'object'>, DeclarationInitializer]
+    readonly pattern: readonly [Pick<ReturnType<BindingTarget>[1], 'array' | 'object'>, DeclarationInitializer]
 }
 
 /** A `let` statement retains an optional named initializer and its statement ending. */
-export type LetStatement = readonly [number, LetBinding, End]
+export type LetStatement = () => readonly ['const', readonly [number, LetBinding, End]]
 
 /**
  * The statement a block ends with: `return` or `throw`, its value, and
@@ -654,16 +656,16 @@ export type LetStatement = readonly [number, LetBinding, End]
  * {@link CaseTail}.
  */
 export type Terminator = {
-    readonly return: readonly [number, Value, End]
+    readonly return: () => readonly ['const', readonly [number, Value, End]]
     readonly bareReturn: readonly [number, End]
-    readonly throw: readonly [number, Value, End]
+    readonly throw: () => readonly ['const', readonly [number, Value, End]]
     readonly switch: readonly [number, number, Value, number, number, number, Value, number, CaseTail]
 }
 
 /**
  * What follows a case's label: another label, `case`, a value, `:` and
  * this rule again, or the case's {@link Block} and what follows the case,
- * {@link AfterCase}. A thunk, and a variant: the block names the
+ * {@link AfterCase}. A reference to a variant: the block names the
  * terminator, the terminator this rule, and this rule the block, and a
  * cycle keeps a finite `Ast` only through a variant — `_Branch` in
  * `fjs/ebnf/ast` defers a branch where a tuple's element is built with
@@ -678,7 +680,7 @@ export type CaseTail = () => readonly ['const', {
  * What follows a case's block: the next case, `case`, its first label,
  * `:` and its {@link CaseTail}; `default`, `:`, a {@link Block} and the
  * `}` of the block the switch stands in; or that `}` and the rest of that
- * block, its statements and its terminator. A thunk and a variant, as
+ * block, its statements and its terminator. A reference to a variant, as
  * {@link CaseTail} is.
  */
 export type AfterCase = () => readonly ['const', {
@@ -706,12 +708,12 @@ export type Parameters = Option<Parameter>
  * A function after its `(`, which is {@link Paren}'s, where the list is
  * the rest parameter or empty: that list, `)`, `=>`, and the body.
  */
-export type Func = readonly [Parameters, number, number, Body]
+export type Func = () => readonly ['const', readonly [Parameters, number, number, Body]]
 
 // Which of the two rules the parameter is, pinned — one guard per
 // direction, since neither covers both:
 //
-// - narrow the *rule* in `./module.f.mjs` and the annotation catches it,
+// - narrow the *rule* in `./module.f.js` and the annotation catches it,
 //   `TS2740`, the literal being short the six properties `identifierName`
 //   demands;
 // - narrow *this alias* and nothing does. The rule stays assignable to the

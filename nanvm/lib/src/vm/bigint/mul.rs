@@ -1,15 +1,14 @@
 use super::MAX_WORDS;
 use crate::{
     common::sized_index::SizedIndex,
-    vm::{BigInt, IVm, error, throw},
+    vm::{BigInt, error, throw},
 };
 
 use std::ops::Mul;
 
 // BigInt's Mul is implemented here, not under impls, because it needs private BigInt's stuff.
-/// `*`, or the `RangeError` of a product longer than `MAX_WORDS` words, as
-/// `<<` throws for a shift that long.
-impl<A: IVm> Mul for BigInt<A> {
+/// Throws a `RangeError` if the product exceeds `MAX_WORDS` words.
+impl Mul for BigInt {
     type Output = Self;
 
     fn mul(self, rhs: Self) -> Self::Output {
@@ -26,7 +25,7 @@ impl<A: IVm> Mul for BigInt<A> {
         // KiB). The product of that many words is checked again once it is
         // normalized.
         if u64::from(lhs_max) + u64::from(rhs_max) + 1 > MAX_WORDS {
-            throw::<A>(error::bigint_too_large());
+            throw(error::bigint_too_large());
         }
 
         // TODO: 1. Implement Karatsuba multiplication for large numbers.
@@ -35,7 +34,7 @@ impl<A: IVm> Mul for BigInt<A> {
         let total_max = lhs_max + rhs_max + 1;
         let mut value: Vec<u64> = Vec::new();
         if value.try_reserve_exact((total_max + 1) as usize).is_err() {
-            throw::<A>(error::bigint_too_large());
+            throw(error::bigint_too_large());
         }
         value.resize((total_max + 1) as usize, 0);
         let mut i: u32 = 0;
@@ -43,7 +42,7 @@ impl<A: IVm> Mul for BigInt<A> {
             let mut j = i.saturating_sub(rhs_max);
             let max = if i < lhs_max { i } else { lhs_max };
             while j <= max {
-                value = Self::add_to_vec(value, i, self[j] as u128 * rhs[i - j] as u128);
+                value = Self::add_to_vec(value, i, self.item(j) as u128 * rhs.item(i - j) as u128);
                 j += 1;
             }
             i += 1;
@@ -53,11 +52,10 @@ impl<A: IVm> Mul for BigInt<A> {
     }
 }
 
-impl<A: IVm> BigInt<A> {
-    /// `self * base + digit`, or the `RangeError` of a result longer than
-    /// `MAX_WORDS` words: the step a digit string is read by. A product just
-    /// under the limit plus a digit carries one word past, so the sum is
-    /// checked as well as the product.
+impl BigInt {
+    /// Reads one more digit as `self * base + digit`. Both operations
+    /// check the size limit because adding the digit can carry into
+    /// another word even if the product fits.
     pub(crate) fn mul_add(self, base: Self, digit: u64) -> Self {
         self * base + Self::from(digit)
     }
@@ -111,9 +109,8 @@ mod tests {
     /// before anything is allocated.
     #[test]
     fn product_past_the_limit() {
-        let refused = error::bigint_too_large();
-        assert_throws(|| pow2(63) * pow2(1_048_513), refused.clone());
-        assert_throws(|| -pow2(63) * pow2(1_048_513), refused.clone());
-        assert_throws(|| pow2(64) * pow2(1_048_575), refused);
+        assert_throws(|| pow2(63) * pow2(1_048_513), error::bigint_too_large());
+        assert_throws(|| -pow2(63) * pow2(1_048_513), error::bigint_too_large());
+        assert_throws(|| pow2(64) * pow2(1_048_575), error::bigint_too_large());
     }
 }

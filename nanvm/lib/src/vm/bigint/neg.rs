@@ -1,11 +1,8 @@
 use std::ops::Neg;
 
-use crate::{
-    common::sized_index::SizedIndex,
-    vm::{BigInt, IVm},
-};
+use crate::{common::sized_index::SizedIndex, vm::BigInt};
 
-impl<A: IVm> Neg for BigInt<A> {
+impl Neg for BigInt {
     type Output = Self;
     fn neg(self) -> Self::Output {
         if self.is_zero() {

@@ -1,0 +1,69 @@
+/** Source `&&`, `||` and `??` are written as themselves and read back as the graph they were written from. */
+
+import { assertEq } from '../asserts/module.f.js'
+import { fjsRoundTrip } from './proof.f.js'
+
+/** @type {(cases: readonly (readonly [string, string])[]) => void} */
+const roundTrips = cases => {
+    for (const [source, text] of cases) { assertEq(fjsRoundTrip(source), `export default ${text};`, source) }
+}
+
+export const proof = /** @type {const} */ ({
+    // A left value only its own choice reads is written as the
+    // operator's operand, in the grouping the source had, and a left
+    // value that is a name is one as it stands.
+    roundTrip: () => {
+        roundTrips([
+            ['export default (...a) => a[0]() || a[1]() && a[2]();', '(...$0)=>$0[0]()||$0[1]()&&$0[2]()'],
+            ['export default (...a) => (a[0]() || a[1]()) && a[2]();', '(...$0)=>($0[0]()||$0[1]())&&$0[2]()'],
+            ['export default (...a) => a[0]() || (a[1]() || a[2]());', '(...$0)=>$0[0]()||($0[1]()||$0[2]())'],
+            ['export default (...a) => (a[0]() || a[1]() ? 1 : 2) + (a[2]() && 3);', '(...$0)=>($0[0]()||$0[1]()?1:2)+($0[2]()&&3)'],
+            ['export default (...a) => [a[0]() || a[1](), ...(a[2]() && [])];', '(...$0)=>[$0[0]()||$0[1](),...$0[2]()&&[]]'],
+            ['export default (...a) => { let i = 0; while (i < 3 && a[0](i)) { i = i + 1 } return i; };',
+                '(...$0)=>{const $1=0;let $2=$1;while(true){const $3=$2;if($3<3&&$0[0]($3)){const $4=$3+1;$2=$4;continue;}else{return $3;}}}'],
+            ['export default (x, y) => x || y;', '($0,$1)=>$0||$1'],
+            ['export default (x, y) => x && y;', '($0,$1)=>$0&&$1'],
+            ['export default (x, y) => x ?? y;', '($0,$1)=>$0??$1'],
+        ])
+        assertEq(fjsRoundTrip('const k = [1]; const v = k[0] || k[1]; export default [v, v];'), 'const $0=[1];const $1=$0[0]||$0[1];export default [$1,$1];')
+    },
+    // `??` stands bare beside neither `||` nor `&&`, on either side; its
+    // own chain needs no grouping, and a conditional takes it as it is.
+    coalescing: () => roundTrips([
+        ['export default (...a) => a[0]() ?? a[1]();', '(...$0)=>$0[0]()??$0[1]()'],
+        ['export default (...a) => a[0]() ?? a[1]() ?? a[2]();', '(...$0)=>$0[0]()??$0[1]()??$0[2]()'],
+        ['export default (...a) => a[0]() ?? (a[1]() ?? a[2]());', '(...$0)=>$0[0]()??($0[1]()??$0[2]())'],
+        ['export default (...a) => (a[0]() ?? a[1]()) || a[2]();', '(...$0)=>($0[0]()??$0[1]())||$0[2]()'],
+        ['export default (...a) => (a[0]() ?? a[1]()) && a[2]();', '(...$0)=>($0[0]()??$0[1]())&&$0[2]()'],
+        ['export default (...a) => a[0]() || (a[1]() ?? a[2]());', '(...$0)=>$0[0]()||($0[1]()??$0[2]())'],
+        ['export default (...a) => a[0]() && (a[1]() ?? a[2]());', '(...$0)=>$0[0]()&&($0[1]()??$0[2]())'],
+        ['export default (...a) => (a[0]() || a[1]()) ?? a[2]();', '(...$0)=>($0[0]()||$0[1]())??$0[2]()'],
+        ['export default (...a) => (a[0]() && a[1]()) ?? a[2]();', '(...$0)=>($0[0]()&&$0[1]())??$0[2]()'],
+        ['export default (...a) => a[0]() ?? (a[1]() || a[2]());', '(...$0)=>$0[0]()??($0[1]()||$0[2]())'],
+        ['export default (...a) => a[0]() ?? (a[1]() && a[2]());', '(...$0)=>$0[0]()??($0[1]()&&$0[2]())'],
+        ['export default (...a) => a[0]() ?? a[1]() ? 1 : 2;', '(...$0)=>$0[0]()??$0[1]()?1:2'],
+        ['export default (...a) => a[0]() ? a[1]() ?? 1 : a[2]() ?? 2;', '(...$0)=>$0[0]()?$0[1]()??1:$0[2]()??2'],
+        ['export default (...a) => a[0]() ?? a[1]() | a[2]();', '(...$0)=>$0[0]()??$0[1]()|$0[2]()'],
+        ['export default (...a) => (a[0]() ?? a[1]()) | a[2]();', '(...$0)=>($0[0]()??$0[1]())|$0[2]()'],
+    ]),
+    // A conditional is written as itself, even one that selects as an
+    // operator would: no pass recognizes one as an operator.
+    conditionalsStayConditionals: () => roundTrips([
+        ['export default (x, y) => x ? x : y;', '($0,$1)=>$0?$0:$1'],
+        ['export default (x, y) => x ? y : x;', '($0,$1)=>$0?$1:$0'],
+        ['export default (x, y) => (x === null ? true : x === undefined) ? y : x;', '($0,$1)=>($0===null?true:$0===undefined)?$1:$0'],
+        ['export default (...a) => a[0]() ? a[0]() : a[1]();', '(...$0)=>$0[0]()?$0[0]():$0[1]()'],
+    ]),
+    // A left value keeps its name where it is read again; an operator
+    // stands where the source wrote it, a right operand with statements
+    // of its own included.
+    evaluationOrder: () => roundTrips([
+        ['export default (...a) => { const t = a[0](); return [t || a[1](), t]; };', '(...$0)=>{const $1=$0[0]();return [$1||$0[1](),$1];}'],
+        ['export default (...a) => a[0]() || (() => { const s = [a[1]()]; return [s, s]; })();', '(...$0)=>$0[0]()||(()=>{const $1=[$0[1]()];return [$1,$1];})()'],
+        ['export default (...a) => { const t = a[0](); return [a[1](), t || 2]; };', '(...$0)=>{const $1=$0[0]();return [$0[1](),$1||2];}'],
+        ['export default (...a) => { const t = a[0](); return a[1].x + (t || 2); };', '(...$0)=>{const $1=$0[0]();return $0[1].x+($1||2);}'],
+        ['export default (...a) => [a[0]() || a[1](), a[2]() ?? 1];', '(...$0)=>[$0[0]()||$0[1](),$0[2]()??1]'],
+        ['export default (...a) => { throw a[0]() || a[1](); };', '(...$0)=>{throw $0[0]()||$0[1]();}'],
+        ['export default (...a) => ({ k: a[0]() || a[1]() }).k;', '(...$0)=>{return {"k":$0[0]()||$0[1]()}.k;}'],
+    ]),
+})

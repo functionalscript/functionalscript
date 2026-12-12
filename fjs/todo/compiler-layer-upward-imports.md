@@ -20,12 +20,12 @@ layers import upward. At `c162c3a`:
   `js/ast/serializer/intrinsic`; `rust/serializer` imports them through it,
   so the path runs rust → compiler → js. Its `renderFunction` is used by its
   proof alone and is the last line of `compiler/serializer`'s `functionText`.
-- [`compiler/parser`](../compiler/parser/module.f.mjs)'s `_prohibitedAccess`
+- [`compiler/parser`](../compiler/parser/module.f.js)'s `_prohibitedAccess`
   is a membership test over [`fjs/js/prototype`](../js/prototype/module.f.js)'s
   `prototypeNames` and `prohibitedCalls`, inside the parser, consumed by
   `edag/to_fast/source`. Its JSDoc still says "Exported for the writer in
   ../serializer".
-- `edag/value/convert` imports `functionText` from `compiler/serializer`, and
+- `edag/host/convert` imports `functionText` from `compiler/serializer`, and
   `edag/value/to_unknown` imports `factoryStringify` from
   `compiler/serializer/value`.
 
@@ -43,9 +43,9 @@ graph function's text is owned, which the epic should record.
 
 ### Tasks
 
-- [ ] `prohibitedAccess` to `js/prototype`; JSDoc corrected.
-- [ ] `names` moved; dead exports gone.
-- [ ] `function_text` removed; `rust/serializer` imports directly.
+- [x] `prohibitedAccess` to `js/prototype`; JSDoc corrected.
+- [x] `names` moved; dead exports gone.
+- [x] `function_text` removed; `rust/serializer` imports directly.
 - [ ] Decide the owner of `functionText` and `factoryStringify` for
       `edag/value`; record it in the epic's module map.
 

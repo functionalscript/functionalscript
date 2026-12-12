@@ -1,10 +1,11 @@
 /**
- * Types private to the runtime's printer, `module.f.mjs`.
+ * Types private to the runtime's printer, `module.f.js`.
  *
  * @module
  */
 
 import type { Exp } from '../../../edag/types.ts'
+import type { SuppliedValue } from '../types.ts'
 
 /** Required module initialization followed by its namespace/value. */
 export type _Sequenced = {
@@ -29,8 +30,16 @@ export type _BuiltIn = {
     readonly node: readonly unknown[]
 }
 
-/** The runtime module: its built-ins, and the `runtime` export object itself, the value the ordinary backend prints. */
+/**
+ * The runtime module: its built-ins, the value the ordinary backend prints,
+ * and the exports a pruning selects from, the `runtime` object, the
+ * `statics` table and the `member` table, if the module has one.
+ */
 export type _Table = {
     readonly builtIns: readonly _BuiltIn[]
     readonly value: Exp
+    readonly supplied: readonly SuppliedValue[]
+    readonly runtime: Exp
+    readonly statics: Exp
+    readonly member: Exp | undefined
 }

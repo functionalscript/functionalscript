@@ -7,9 +7,9 @@ rescanning the store on every query.
 A `Cas<O>` stores `vnd.fjs.revision` blobs like any other content: immutable
 bytes under a hash. Resolving "what are the current heads of subject X"
 means walking every stored revision and reversing the `parents` links — too
-expensive to redo per request. `fjs/cas/evo/module.f.mjs` scans the whole store
+expensive to redo per request. `fjs/cas/evo/module.f.js` scans the whole store
 once into an in-memory `Cache` (keyed with
-[`fjs/effects/memory`](../../effects/memory/module.f.mjs)) mapping subject →
+[`fjs/effects/memory`](../../effects/memory/module.f.js)) mapping subject →
 head hashes, then keeps that cache current as new revisions are `add`ed
 through it.
 
@@ -262,7 +262,7 @@ any other reason, a blob that is not a revision — comes back as
 - [`fjs/mcp/evo`](../../mcp/evo/) — MCP tool definitions (`evo_list` / `evo_head` /
   `evo_revision` / `evo_add`) for agents, served by the same process as
   [`fjs/mcp`](../../mcp/)'s `cas_add`/`cas_get`/`cas_list` — one
-  `~/.cas/` store, one Evo cache, one server (`npx functionalscript mcp`).
+  `~/.cas/` store, one Evo cache, one server (`npx --package=functionalscript fjs-preview mcp`).
 
 ## In-memory cache is per process
 

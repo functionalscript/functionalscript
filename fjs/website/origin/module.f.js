@@ -1,10 +1,14 @@
 /**
- * Where a build of the site is published: production, a branch's preview,
- * or nowhere a link can reach.
+ * Where a build of the site is published: the dev site, a branch's
+ * preview, or nowhere a link can reach.
+ *
+ * This is the dev site — issues, project structure, the repository served —
+ * not the project's production site. That one is `functionalscript.com`,
+ * published from `production-site/` and not ready yet.
  *
  * **One home for the preview alias**, because two readers need it to agree:
  * the upload names the preview by it (`--preview-alias` in
- * [`../cloudflare`](../cloudflare/module.f.mjs)), and a page gives its own
+ * [`../cloudflare`](../cloudflare/module.f.js)), and a page gives its own
  * URL by it. A second spelling of the rule would let a page point at a
  * preview the upload never made.
  *
@@ -27,12 +31,12 @@ const aliasCharacters = /** @type {const} */ ('abcdefghijklmnopqrstuvwxyz0123456
 const trimHyphens = (/** @type {string} */ s) => s.split('-').filter(part => part !== '').join('-')
 
 /**
- * Where production is published: the origin of every absolute URL a build
+ * Where the dev site is published: the origin of every absolute URL a build
  * of `main` gives of itself.
  *
  * @type {string}
  */
-export const productionOrigin = 'https://functionalscript.com'
+export const devOrigin = 'https://fjs.dev'
 
 /**
  * A branch's preview alias, as the upload names it: lowercased, every run of
@@ -56,8 +60,8 @@ export const previewAlias = branch => {
  * The origin a build of `branch` is published at, or `null` where nothing a
  * link can reach is.
  *
- * - `main` is production: the website workflow deploys production from a
- *   push to `main` alone.
+ * - `main` is the dev site: the website workflow deploys it, as the Worker's
+ *   Cloudflare production deployment, from a push to `main` alone.
  * - Any other branch is its preview, at its {@link previewAlias}. A fork's
  *   pull request uploads none, so its URL names a preview that does not
  *   exist; that is harmless, since nothing links it.
@@ -68,7 +72,7 @@ export const previewAlias = branch => {
  */
 export const origin = branch => {
     if (branch === null) { return null }
-    if (branch === 'main') { return productionOrigin }
+    if (branch === 'main') { return devOrigin }
     const alias = previewAlias(branch)
     return alias === null ? null : `https://${alias}-${workerName}.${workersSubdomain}`
 }

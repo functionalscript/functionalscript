@@ -19,6 +19,7 @@
  * @import { List } from '../list/types.ts'
  * @import { Sign } from '../function/compare/types.ts'
  * @import { Reduce } from '../function/operator/types.ts'
+ * @import { Monoid } from '../../common/monoid/types.ts'
  */
 
 import { reduce as listReduce, repeat as listRepeat } from '../list/module.f.js'
@@ -28,8 +29,8 @@ import { addition as additionOp, join as joinOp } from '../function/operator/mod
 import { fold } from '../../common/monoid/module.f.js'
 import { assert } from '../../asserts/module.f.js'
 
-/** @type {Reduce<string>} */
-const _stringAddition = additionOp
+/** String concatenation weighted by UTF-16 length. @type {Monoid<string>} */
+export const concatMonoid = { identity: '', operation: additionOp, weight: s => s.length }
 
 /**
  * `join`'s per-separator reduction is seeded at `''` but is *not* a monoid fold:
@@ -51,7 +52,7 @@ export const join = compose(joinOp)(reduce)
  *
  * @type {(input: List<string>) => string}
  */
-export const concat = fold({ identity: '', operation: _stringAddition, weight: s => s.length })
+export const concat = fold(concatMonoid)
 
 /** @type {(n: string) => (v: number) => string} */
 export const repeat = v => compose(listRepeat(v))(concat)

@@ -12,7 +12,7 @@ use crate::{
         decode_literal, decode_nullable, decode_number, decode_object, decode_optional,
         decode_string, decode_true, encode_array, encode_bool, encode_bytes, encode_error,
         encode_nothing, encode_nullable, encode_number, encode_object, encode_ok, encode_result,
-        encode_string, encode_tuple, member, optional_argument, required,
+        encode_string, encode_tuple, member, required,
     },
     common,
     files::{self, Dirent, IoError, Stat},
@@ -20,7 +20,7 @@ use crate::{
     resolve::{FileModule, resolve_file_module},
 };
 use nanvm_lib::vm::{
-    Any, Array, IVm,
+    Any, Array,
     unstable::{number_text, string_any},
 };
 use std::{
@@ -30,7 +30,7 @@ use std::{
 };
 
 /// `NodeOp`'s commands, printed from `nodeCommands` in
-/// `fjs/effects/node/module.f.mjs`: a command outside them is a malformed
+/// `fjs/effects/node/module.f.js`: a command outside them is a malformed
 /// request, not a missing capability.
 #[path = "gen.commands.rs"]
 mod commands;
@@ -91,7 +91,7 @@ impl<R, O, E> Native<R, O, E> {
 /// What a host answers a command it has no operation for: `['error',
 /// ['notImplemented', command]]`, through the ordinary continuation, so the
 /// program decides what that means.
-fn not_implemented<A: IVm>(command: &str) -> Any<A> {
+fn not_implemented(command: &str) -> Any {
     encode_error(encode_tuple(
         "notImplemented",
         encode_string(command.to_string()),
@@ -104,12 +104,12 @@ fn malformed_command<T>(command: &str) -> Result<T, Malformed> {
 
 /// An operation's answer as the language reads a `Result`: a failure is
 /// `['error', ['ioError', {code?, message}]]`.
-fn answer<A: IVm, T>(result: Result<T, IoError>, ok: impl FnOnce(T) -> Any<A>) -> Any<A> {
+fn answer<T>(result: Result<T, IoError>, ok: impl FnOnce(T) -> Any) -> Any {
     encode_result(result.map(ok).map_err(encode_io_error))
 }
 
 /// `['ioError', {code?, message}]`.
-fn encode_io_error<A: IVm>(IoError { code, message }: IoError) -> Any<A> {
+fn encode_io_error(IoError { code, message }: IoError) -> Any {
     encode_tuple(
         "ioError",
         encode_object([
@@ -119,14 +119,14 @@ fn encode_io_error<A: IVm>(IoError { code, message }: IoError) -> Any<A> {
     )
 }
 
-fn encode_file_module<A: IVm>(module: FileModule) -> Any<A> {
+fn encode_file_module(module: FileModule) -> Any {
     encode_object([
         Some(("id", encode_string(module.id))),
         Some(("path", encode_string(module.path))),
     ])
 }
 
-fn encode_stat<A: IVm>(stat: Stat) -> Any<A> {
+fn encode_stat(stat: Stat) -> Any {
     encode_object([
         Some(("size", encode_number(stat.size as f64))),
         Some(("isFile", encode_bool(stat.is_file))),
@@ -134,7 +134,7 @@ fn encode_stat<A: IVm>(stat: Stat) -> Any<A> {
     ])
 }
 
-fn encode_dirent<A: IVm>(dirent: Dirent) -> Any<A> {
+fn encode_dirent(dirent: Dirent) -> Any {
     encode_object([
         Some(("name", encode_string(dirent.name))),
         Some(("parentPath", encode_string(dirent.parent_path))),
@@ -147,12 +147,12 @@ impl<R: Read, O: Write, E: Write> Native<R, O, E> {
     /// Performs `command` with `payload`: the answer is a `Result` for the
     /// continuation. A request that is not one the operation takes is thrown
     /// in the language, as the JavaScript runners' `assert` ends their loop.
-    pub fn perform<A: IVm>(&mut self, command: Any<A>, payload: Any<A>) -> Result<Any<A>, Any<A>> {
+    pub fn perform(&mut self, command: Any, payload: Any) -> Result<Any, Any> {
         self.dispatch(command, payload)
             .map_err(|Malformed(what)| string_any(&what))
     }
 
-    fn dispatch<A: IVm>(&mut self, command: Any<A>, payload: Any<A>) -> Result<Any<A>, Malformed> {
+    fn dispatch(&mut self, command: Any, payload: Any) -> Result<Any, Malformed> {
         let command = decode_string(command)?;
         let Ok(payload) = Array::try_from(payload) else {
             return Err(Malformed("a payload that is not an array".to_string()));
@@ -174,7 +174,7 @@ impl<R: Read, O: Write, E: Write> Native<R, O, E> {
             "mkdir" => {
                 arity(payload, 2)?;
                 let path = decode_string(argument(payload, 0, "path")?)?;
-                let recursive = decode_optional(optional_argument(payload, 1), |options| {
+                let recursive = decode_optional(payload.present(1), |options| {
                     let options = decode_object(options, &["recursive"])?;
                     decode_true(required(&options, "recursive")?)
                 })?
@@ -224,7 +224,7 @@ impl<R: Read, O: Write, E: Write> Native<R, O, E> {
                 let parent = decode_nullable(argument(payload, 1, "parent")?, decode_string)?;
                 Ok(answer(
                     resolve_file_module(&name, parent.as_deref()),
-                    |module| encode_file_module(module),
+                    encode_file_module,
                 ))
             }
             "stat" => {
@@ -321,6 +321,14 @@ impl<R: Read, O: Write, E: Write> Native<R, O, E> {
                 arity(payload, 1)?;
                 Ok(common::sandbox(argument(payload, 0, "f")?))
             }
+            "homedir" => {
+                arity(payload, 0)?;
+                let home = std::env::home_dir()
+                    .ok_or_else(|| IoError::message("home directory unavailable"));
+                Ok(answer(home, |path| {
+                    string_any(&path.to_string_lossy().replace('\\', "/"))
+                }))
+            }
             "now" if common::CLOCK => {
                 arity(payload, 0)?;
                 Ok(common::now())
@@ -341,7 +349,7 @@ impl<R: Read, O: Write, E: Write> Native<R, O, E> {
 
     /// The number a handle is. A value that is no handle this host gave is
     /// thrown, as the Node runner's `asFileHandle` does.
-    fn slot<A: IVm>(&self, handle: Any<A>) -> Result<u64, Malformed> {
+    fn slot(&self, handle: Any) -> Result<u64, Malformed> {
         let number = decode_number(handle)?;
         if number.fract() == 0.0 && number >= 0.0 && number < self.opened as f64 {
             Ok(number as u64)
@@ -354,7 +362,7 @@ impl<R: Read, O: Write, E: Write> Native<R, O, E> {
     }
 
     /// The open file a handle names, or `EBADF` for one that was closed.
-    fn handle<A: IVm>(&self, handle: Any<A>) -> Result<Result<&File, IoError>, Malformed> {
+    fn handle(&self, handle: Any) -> Result<Result<&File, IoError>, Malformed> {
         let slot = self.slot(handle)?;
         Ok(self.files.get(&slot).ok_or_else(files::bad_descriptor))
     }
@@ -396,33 +404,29 @@ mod test {
     use crate::codec::decode_result;
     #[cfg(not(target_family = "wasm"))]
     use crate::scratch::Scratch;
-    use nanvm_lib::{
-        naive::Naive,
-        vm::{
-            Nullish, Number, ToAny, ToArray, ToObject,
-            unstable::{bigint_any, bigint_any_words, string_key},
-        },
+    use nanvm_lib::vm::{
+        Nullish, Number, ToAny, ToArray,
+        unstable::{bigint_any, bigint_any_words},
     };
 
-    type V = Any<Naive>;
     type Host = Native<Cursor<Vec<u8>>, Vec<u8>, Vec<u8>>;
 
-    fn array<const N: usize>(items: [V; N]) -> V {
+    fn array<const N: usize>(items: [Any; N]) -> Any {
         items.to_array().to_any()
     }
 
     /// The value of an `['ok', value]` answer.
-    fn ok(result: Result<V, V>) -> V {
+    fn ok(result: Result<Any, Any>) -> Any {
         decode_result(result.unwrap()).unwrap().unwrap()
     }
 
     /// `"hi"` as the language spells bytes: the bits with a stop bit in front,
     /// negated where the first bit was `0`.
-    fn hi() -> V {
+    fn hi() -> Any {
         bigint_any(-59_497)
     }
 
-    fn write(host: &mut Host, stream: &str) -> Result<V, V> {
+    fn write(host: &mut Host, stream: &str) -> Result<Any, Any> {
         host.perform(string_any("write"), array([string_any(stream), hi()]))
     }
 
@@ -472,7 +476,7 @@ mod test {
     #[test]
     fn many_words() {
         let mut h = Native::buffered(b"");
-        let mut put = |v: V| ok(h.perform(string_any("write"), array([string_any("stdout"), v])));
+        let mut put = |v: Any| ok(h.perform(string_any("write"), array([string_any("stdout"), v])));
         // nine bytes `01 02 .. 09`: the first bit is `0`, so the value is negative
         put(bigint_any_words(true, &[0x0203_0405_0607_0809, 0x81]));
         // 65 one bits: the last byte is padded to `80`
@@ -488,12 +492,12 @@ mod test {
     /// bytes is thrown.
     #[test]
     fn inflate() {
-        let stored = encode_bytes::<Naive>(vec![
+        let stored = encode_bytes(vec![
             0x78, 0x01, 0x01, 0x03, 0x00, 0xfc, 0xff, 0x61, 0x62, 0x63, 0x02, 0x4d, 0x01, 0x27,
         ]);
         let answer = Native::buffered(b"").perform(string_any("inflate"), array([stored]));
         assert_eq!(decode_bytes(ok(answer)).unwrap(), b"abc");
-        let bad = encode_bytes::<Naive>(vec![0x78, 0x9d]);
+        let bad = encode_bytes(vec![0x78, 0x9d]);
         assert_eq!(
             Native::buffered(b"").perform(string_any("inflate"), array([bad])).unwrap().to_json(),
             Ok("[\"error\",[\"ioError\",{\"code\":\"Z_DATA_ERROR\",\"message\":\"incorrect header check\"}]]".into())
@@ -518,7 +522,7 @@ mod test {
     /// A request that is not one the operation takes is thrown, naming why.
     #[test]
     fn malformed_requests_throw() {
-        let throws = |command: V, payload: V| {
+        let throws = |command: Any, payload: Any| {
             let thrown = Native::buffered(b"").perform(command, payload).unwrap_err();
             decode_string(thrown).unwrap()
         };
@@ -599,24 +603,19 @@ mod test {
         Native::new(Broken, Vec::new(), Vec::new()).read();
     }
 
-    fn object(members: impl IntoIterator<Item = (&'static str, V)>) -> V {
-        members
-            .into_iter()
-            .map(|(key, value)| (string_key::<Naive>(key), value))
-            .collect::<Vec<_>>()
-            .to_object()
-            .to_any()
+    fn empty_object() -> Any {
+        encode_object::<0>([])
     }
 
-    fn recursive(value: bool) -> V {
-        object([("recursive", value.to_any())])
+    fn recursive(value: bool) -> Any {
+        encode_object([Some(("recursive", value.to_any()))])
     }
 
-    fn perform<const N: usize>(command: &str, payload: [V; N]) -> Result<V, V> {
+    fn perform<const N: usize>(command: &str, payload: [Any; N]) -> Result<Any, Any> {
         Native::buffered(b"").perform(string_any(command), array(payload))
     }
 
-    fn thrown<const N: usize>(command: &str, payload: [V; N]) -> String {
+    fn thrown<const N: usize>(command: &str, payload: [Any; N]) -> String {
         decode_string(perform(command, payload).unwrap_err()).unwrap()
     }
 
@@ -627,11 +626,11 @@ mod test {
         assert_eq!(thrown("mkdir", [path(), recursive(false)]), "not `true`");
         assert_eq!(thrown("mkdir", [path(), string_any("x")]), "not an object");
         assert_eq!(
-            thrown("mkdir", [path(), object([("x", hi())])]),
+            thrown("mkdir", [path(), encode_object([Some(("x", hi()))])]),
             "unexpected member `x`"
         );
         assert_eq!(
-            thrown("mkdir", [path(), object([])]),
+            thrown("mkdir", [path(), empty_object()]),
             "missing member `recursive`"
         );
         assert_eq!(thrown("readdir", [path()]), "missing argument 1, `options`");
@@ -662,7 +661,7 @@ mod test {
         );
         assert_eq!(ok(perform("writeFile", [at("f"), hi()])), undefined());
         assert_eq!(ok(perform("readFile", [at("f")])), hi());
-        let windows: Vec<V> = Array::try_from(ok(perform("readWhole", [at("f")])))
+        let windows: Vec<Any> = Array::try_from(ok(perform("readWhole", [at("f")])))
             .unwrap()
             .into_iter()
             .collect();
@@ -674,7 +673,7 @@ mod test {
             )),
             undefined()
         );
-        let names = |entries: V| -> Vec<String> {
+        let names = |entries: Any| -> Vec<String> {
             Array::try_from(entries)
                 .unwrap()
                 .into_iter()
@@ -683,7 +682,7 @@ mod test {
         };
         let root = string_any(&dir.path().to_string_lossy());
         assert_eq!(
-            names(ok(perform("readdir", [root.clone(), object([])]))),
+            names(ok(perform("readdir", [root.clone(), empty_object()]))),
             ["a", "b", "f"]
         );
         assert_eq!(
@@ -745,17 +744,17 @@ mod test {
 
     /// The `{code?, message}` of an `['error', ['ioError', info]]` answer.
     #[cfg(not(target_family = "wasm"))]
-    fn error_info(answer: V) -> V {
-        let [tag, error]: [V; 2] = Array::try_from(answer).unwrap().try_into().unwrap();
+    fn error_info(answer: Any) -> Any {
+        let [tag, error]: [Any; 2] = Array::try_from(answer).unwrap().try_into().unwrap();
         assert_eq!(tag, string_any("error"));
-        let [kind, info]: [V; 2] = Array::try_from(error).unwrap().try_into().unwrap();
+        let [kind, info]: [Any; 2] = Array::try_from(error).unwrap().try_into().unwrap();
         assert_eq!(kind, string_any("ioError"));
         info
     }
 
     /// The code of an `['error', ['ioError', {code}]]` answer.
     #[cfg(not(target_family = "wasm"))]
-    fn error_code(answer: V) -> V {
+    fn error_code(answer: Any) -> Any {
         member_of(error_info(answer), "code")
     }
 
@@ -770,7 +769,7 @@ mod test {
         let number = |n: f64| Number::from(n).to_any();
         ok(perform("writeFile", [at("a"), hi()]));
         let mut h = Native::buffered(b"");
-        let mut run = |command: &str, payload: Vec<V>| {
+        let mut run = |command: &str, payload: Vec<Any>| {
             h.perform(string_any(command), payload.to_array().to_any())
         };
 
@@ -780,7 +779,7 @@ mod test {
         assert_eq!(member_of(stat.clone(), "size"), number(2.0));
         assert_eq!(member_of(stat, "isFile"), true.to_any());
         let window = |at: f64, size: f64| vec![number(0.0), number(at), number(size)];
-        let bytes = |answer: Result<V, V>| decode_bytes(ok(answer)).unwrap();
+        let bytes = |answer: Result<Any, Any>| decode_bytes(ok(answer)).unwrap();
         assert_eq!(bytes(run("pread", window(0.0, 2.0))), b"hi");
         assert_eq!(bytes(run("pread", window(1.0, 10.0))), b"i");
         assert_eq!(bytes(run("pread", window(5.0, 1.0))), b"");
@@ -819,7 +818,7 @@ mod test {
             string_any("Offset -1 is negative")
         );
 
-        let thrown = |result: Result<V, V>| decode_string(result.unwrap_err()).unwrap();
+        let thrown = |result: Result<Any, Any>| decode_string(result.unwrap_err()).unwrap();
         assert_eq!(
             thrown(run("fstat", vec![number(99.0)])),
             "99 is not a file handle"
@@ -842,14 +841,13 @@ mod test {
         assert_eq!(h.files.len(), 0);
     }
 
-    fn thunk(code: nanvm_lib::vm::StaticCode<Naive>) -> V {
-        use nanvm_lib::vm::IVm;
-        Naive::static_function(code, 0, [].to_array(), None).to_any()
+    fn thunk(code: nanvm_lib::vm::StaticCode) -> Any {
+        nanvm_lib::vm::Function::static_function(code, 0, [].to_array(), None).to_any()
     }
 
     /// The member `name` of an object that has it.
     #[cfg(not(all(target_family = "wasm", target_os = "unknown")))]
-    fn member_of(value: V, name: &str) -> V {
+    fn member_of(value: Any, name: &str) -> Any {
         member(&nanvm_lib::vm::Object::try_from(value).unwrap(), name).unwrap()
     }
 
@@ -863,12 +861,12 @@ mod test {
         {
             let threw = ok(perform(
                 "catch",
-                [thunk(|_, _| V::throw(string_any("boom")))],
+                [thunk(|_, _| Any::throw(string_any("boom")))],
             ));
             assert_eq!(threw.to_json(), Ok("[\"error\",\"boom\"]".into()));
             // A value that is no function throws when it is called, which `catch` catches.
             let not_callable = ok(perform("catch", [string_any("x")]));
-            let [tag, _]: [V; 2] = Array::try_from(not_callable).unwrap().try_into().unwrap();
+            let [tag, _]: [Any; 2] = Array::try_from(not_callable).unwrap().try_into().unwrap();
             assert_eq!(tag, string_any("error"));
         }
     }
@@ -882,11 +880,14 @@ mod test {
     fn sandbox_answers_the_result_and_a_duration() {
         for (code, expected) in [
             (
-                (|_, _| string_any("fine")) as nanvm_lib::vm::StaticCode<Naive>,
+                (|_, _| string_any("fine")) as nanvm_lib::vm::StaticCode,
                 "[\"ok\",\"fine\"]",
             ),
             #[cfg(panic = "unwind")]
-            (|_, _| V::throw(string_any("boom")), "[\"error\",\"boom\"]"),
+            (
+                |_, _| Any::throw(string_any("boom")),
+                "[\"error\",\"boom\"]",
+            ),
         ] {
             let answer = ok(perform("sandbox", [thunk(code)]));
             let [result, duration] =

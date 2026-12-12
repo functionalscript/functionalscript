@@ -5,14 +5,14 @@
  * @module
  */
 
-import type { BindingId, FunctionTarget, LoopTarget, _Unary, _Binary, _InstanceOf, _In, _MemberPresent, _Array, _Object, _Access, _ContinuedAccess, _GuardedCall, _ContinuedGuardedCall, _Call, _Conditional, _Comma, _Leaf } from '../types.ts'
+import type { BindingId, FunctionTarget, LoopTarget, _Unary, _Binary, _Logical, _InstanceOf, _In, _TryFold, _MemberPresent, _Array, _Object, _Access, _ContinuedAccess, _GuardedCall, _ContinuedGuardedCall, _Call, _Conditional, _Comma, _Leaf } from '../types.ts'
 import type { Primitive } from '../../../media/datajs/types.ts'
 
 /** A reference to a memo demands its initializer once in the owning invocation. */
 export type Value =
     | Primitive
     | readonly ['ref' | 'demand', BindingId]
-    | _Unary<Value> | _Binary<Value> | _InstanceOf<Value> | _In<Value> | _MemberPresent<Value> | _Array<Value> | _Object<Value>
+    | _Unary<Value> | _Binary<Value> | _Logical<Value> | _InstanceOf<Value> | _In<Value> | _TryFold<Value> | _MemberPresent<Value> | _Array<Value> | _Object<Value>
     | _Access<Value> | _ContinuedAccess<Value> | _GuardedCall<Value> | _ContinuedGuardedCall<Value>
     | _Call<Value> | _Conditional<Value> | _Comma<Value> | _Leaf
     | readonly ['function', Function]
@@ -22,12 +22,19 @@ export type Value =
 export type Capture = { readonly binding: BindingId; readonly value: Value }
 
 export type Function = {
+    /** Consecutive declarations in member order. Group captures refer to
+     * sibling declarations or to frame bindings established before the group. */
+    readonly group?: readonly BindingId[]
     readonly target: FunctionTarget
     readonly parameters: readonly BindingId[]
     readonly rest: BindingId | null
     readonly self: BindingId | null
     readonly captures: readonly Capture[]
     readonly body: Block
+    /** The function whose text this one answers with, prepared alone as
+     * function text is, where its body took in what a function it captured
+     * did. No function in it has one of its own. */
+    readonly text?: Function
 }
 
 /**
@@ -57,6 +64,21 @@ export type While = {
     readonly mutable: boolean
 }
 
+/**
+ * The source spelling of a loop over the items of what `source` is: an
+ * array as it is, anything else by what iterating it gives, which fails at
+ * entry for what cannot be iterated. `item` is one round's own immutable
+ * binding. The loop has no state of its own: a round writes the slots
+ * declared before the statement, and what follows reads them. A round
+ * ends at its end, or at a `continue` of `target`.
+ */
+export type ForOf = {
+    readonly target: LoopTarget
+    readonly item: BindingId
+    readonly source: Value
+    readonly body: Block
+}
+
 export type Statement =
     | readonly ['define', BindingId, Value]
     /** A mutable local slot, initialized before any read. */
@@ -67,6 +89,8 @@ export type Statement =
     | readonly ['if', Value, Block, Block]
     | readonly ['loop', LoopTarget, Block]
     | readonly ['while', While]
+    /** Made for source output alone; no other target is handed one. */
+    | readonly ['for-of', ForOf]
 
 /** A prepared block normally finishes with no further values to distribute. */
 export type Exit =

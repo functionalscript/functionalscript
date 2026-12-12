@@ -1,4 +1,6 @@
-use crate::vm::{Any, Array, Function, IVm, Object, Unpacked, error, primitive::Primitive, throw};
+use crate::vm::{
+    Any, Array, Object, StaticString, String, error, known_strings, primitive::Primitive, throw,
+};
 
 /// Preferred type for coercion to primitive, as per ECMAScript specification.
 /// <https://tc39.es/ecma262/#sec-toprimitive>
@@ -11,18 +13,20 @@ pub enum ToPrimitivePreferredType {
     String,
 }
 
-fn value_of<A: IVm>(_: &Array<A>) -> Option<Primitive<A>> {
+fn value_of(_: &Array) -> Option<Primitive> {
     // https://tc39.es/ecma262/#sec-object.prototype.valueof
     // The stock method answers the array itself, which is not a primitive.
     None
 }
 
-fn arr_to_string<A: IVm>(a: &Array<A>) -> Option<Primitive<A>> {
+fn arr_to_string(a: &Array) -> Option<Primitive> {
     // https://tc39.es/ecma262/#sec-array.prototype.tostring
     // https://tc39.es/ecma262/#sec-array.prototype.join
     // The stock method: an array owns only its elements and `length`, never a "toString" or a
     // "join", so this is the built-in `join` with its default separator.
-    Some(Primitive::String(a.join(",".into())))
+    Some(Primitive::String(
+        a.join(String::from_static(&known_strings::COMMA)),
+    ))
 }
 
 /// A method `OrdinaryToPrimitive` tries: its name, and what the stock
@@ -30,21 +34,21 @@ fn arr_to_string<A: IVm>(a: &Array<A>) -> Option<Primitive<A>> {
 /// <https://tc39.es/ecma262/#sec-object.prototype.valueof>, which answers
 /// the object itself, not a primitive, and `"[object Object]"` for
 /// <https://tc39.es/ecma262/#sec-object.prototype.tostring>.
-type ConversionMethod = (&'static str, Option<&'static str>);
+type ConversionMethod = (&'static StaticString, Option<&'static StaticString>);
 
-const VALUE_OF: ConversionMethod = ("valueOf", None);
+const VALUE_OF: ConversionMethod = (&known_strings::VALUE_OF, None);
 
-const TO_STRING: ConversionMethod = ("toString", Some("[object Object]"));
+const TO_STRING: ConversionMethod = (&known_strings::TO_STRING, Some(&known_strings::OBJECT_TEXT));
 
 /// <https://tc39.es/ecma262/#sec-ordinarytoprimitive>: the hint picks the
 /// order of the two methods, `[value_of, to_string]`, and the first to
 /// answer a primitive is the result. `call` runs one method on the operand,
 /// so an object and an array share the one ordering rule.
-fn ordinary_to_primitive<A: IVm, M>(
+fn ordinary_to_primitive<M>(
     preferred_type: ToPrimitivePreferredType,
     [value_of, to_string]: [M; 2],
-    call: impl FnMut(M) -> Option<Primitive<A>>,
-) -> Primitive<A> {
+    call: impl FnMut(M) -> Option<Primitive>,
+) -> Primitive {
     let order = match preferred_type {
         ToPrimitivePreferredType::Number => [value_of, to_string],
         ToPrimitivePreferredType::String => [to_string, value_of],
@@ -52,7 +56,7 @@ fn ordinary_to_primitive<A: IVm, M>(
     order
         .into_iter()
         .find_map(call)
-        .unwrap_or_else(|| throw::<A>(error::cannot_convert_to_primitive()))
+        .unwrap_or_else(|| throw(error::cannot_convert_to_primitive()))
 }
 
 /// One method of `OrdinaryToPrimitive` on an object.
@@ -63,36 +67,32 @@ fn ordinary_to_primitive<A: IVm, M>(
 /// no FunctionalScript function reads `this`. Its throw propagates, and a
 /// result that is not a primitive moves on, unconverted, so the conversion
 /// never recurses through a result.
-fn obj_method<A: IVm>(o: &Object<A>, (name, stock): ConversionMethod) -> Option<Primitive<A>> {
-    match o.own_property(&name.into()) {
-        Some(m) => to_primitive_value(Function::try_from(m).ok()?.call(Array::default())),
-        None => stock.map(|s| Primitive::String(s.into())),
+fn obj_method(o: &Object, (name, stock): ConversionMethod) -> Option<Primitive> {
+    match o.own_property(&String::from_static(name)) {
+        Some(Any::Function(f)) => Primitive::try_from(f.call(Array::default())).ok(),
+        Some(_) => None,
+        None => stock.map(|s| Primitive::String(String::from_static(s))),
     }
 }
 
-/// The value as a primitive, or `None` for an object, an array or a function.
-fn to_primitive_value<A: IVm>(v: Any<A>) -> Option<Primitive<A>> {
-    Primitive::try_from(Unpacked::from(v)).ok()
-}
-
-impl<A: IVm> Any<A> {
-    /// Coerces the value to a primitive, throwing if both methods fail to produce one.
+impl Any {
+    /// Coerces the value to a primitive, propagating any throw from its conversion methods.
     /// <https://tc39.es/ecma262/#sec-toprimitive>
-    pub fn to_primitive(self, preferred_type: Option<ToPrimitivePreferredType>) -> Primitive<A> {
+    pub fn to_primitive(self, preferred_type: Option<ToPrimitivePreferredType>) -> Primitive {
         // https://tc39.es/ecma262/#sec-ordinarytoprimitive - point 2 defaults to number preference
         let preferred_type = preferred_type.unwrap_or(ToPrimitivePreferredType::Number);
-        match Primitive::try_from(Unpacked::from(self)) {
+        match Primitive::try_from(self) {
             Ok(p) => p,
-            Err(Unpacked::Object(o)) => {
+            Err(Any::Object(o)) => {
                 ordinary_to_primitive(preferred_type, [VALUE_OF, TO_STRING], |m| obj_method(&o, m))
             }
-            Err(Unpacked::Array(a)) => {
+            Err(Any::Array(a)) => {
                 ordinary_to_primitive(preferred_type, [value_of, arr_to_string], |m| m(&a))
             }
             // https://tc39.es/ecma262/#sec-function.prototype.tostring: the
             // stock `valueOf` answers the function itself, so every hint ends at
             // the function's text, and one without a text is refused.
-            Err(Unpacked::Function(f)) => Primitive::String(f.text()),
+            Err(Any::Function(f)) => Primitive::String(f.text()),
             Err(_) => {
                 unreachable!("`Primitive::try_from` refuses only an object, an array or a function")
             }
@@ -107,30 +107,25 @@ impl<A: IVm> Any<A> {
 #[cfg(test)]
 mod tests {
     use super::ToPrimitivePreferredType;
-    use crate::common::sized_index::SizedIndex;
+    use crate::vm::Function;
+    use crate::vm::test::assert_throws;
     use crate::vm::test::function::{returns, throws};
-    use crate::{
-        naive::Naive,
-        vm::{
-            Any, BigInt, IVm, Nullish, Number, ToAny, ToArray, ToObject, error,
-            primitive::Primitive, test::assert_throws,
-        },
+    use crate::vm::{
+        Any, BigInt, Nullish, Number, String, ToAny, ToArray, ToObject, error, primitive::Primitive,
     };
 
-    type A = Naive;
-
-    fn s(v: &str) -> Any<A> {
-        v.into()
+    fn s(v: &str) -> Any {
+        String::from_utf8(v).into()
     }
 
-    fn function() -> Any<A> {
+    fn function() -> Any {
         returns(1.0.to_any())
     }
 
-    fn with(props: &[(&str, Any<A>)]) -> Any<A> {
+    fn with(props: &[(&str, Any)]) -> Any {
         props
             .iter()
-            .map(|(k, v)| ((*k).into(), v.clone()))
+            .map(|(k, v)| (String::from_utf8(k), v.clone()))
             .collect::<Vec<_>>()
             .to_object()
             .to_any()
@@ -140,14 +135,14 @@ mod tests {
     #[test]
     fn own_method_is_called() {
         let o = || with(&[("toString", returns(s("b")))]);
-        assert_eq!(o().to_string(), "b".into());
+        assert_eq!(o().to_string(), String::from_utf8("b"));
         assert_eq!(s("a") + o(), s("ab"));
         let o = || with(&[("valueOf", returns(1.0.to_any()))]);
         assert_eq!(o().to_number(), Number::from(1.0));
         assert_eq!(o() + 1.0.to_any(), 2.0.to_any());
         assert_eq!(o().lt(2.0.to_any()), true.to_any());
-        let big = with(&[("valueOf", returns(BigInt::<A>::from(5i64).to_any()))]);
-        assert_eq!(-big, BigInt::<A>::from(-5i64).to_any());
+        let big = with(&[("valueOf", returns(BigInt::from(5i64).to_any()))]);
+        assert_eq!(-big, BigInt::from(-5i64).to_any());
     }
 
     /// `valueOf` first for the `number` hint and for none, `toString` first
@@ -160,7 +155,7 @@ mod tests {
                 ("toString", returns(s("t"))),
             ])
         };
-        assert_eq!(o().to_string(), "t".into());
+        assert_eq!(o().to_string(), String::from_utf8("t"));
         assert_eq!(o().to_number(), Number::from(1.0));
         assert_eq!(o() + s("!"), s("1!"));
     }
@@ -172,7 +167,7 @@ mod tests {
     fn non_function_is_skipped() {
         for value in [s("x"), 1.0.to_any()] {
             let o = || with(&[("valueOf", value.clone())]);
-            assert_eq!(o().to_string(), "[object Object]".into());
+            assert_eq!(o().to_string(), String::from_utf8("[object Object]"));
             assert!(o().to_number().is_nan());
             assert_eq!(o() + s("!"), s("[object Object]!"));
             let o = || with(&[("toString", value.clone())]);
@@ -190,8 +185,8 @@ mod tests {
                 ("toString", returns(s("t"))),
             ])
         };
-        assert_throws(|| o().to_number(), "boom".into());
-        assert_eq!(o().to_string(), "t".into());
+        assert_throws(|| o().to_number(), s("boom"));
+        assert_eq!(o().to_string(), String::from_utf8("t"));
     }
 
     /// A binary operator converts its left operand first, so with both
@@ -199,7 +194,7 @@ mod tests {
     /// of the swapped operands and still convert the left one first.
     #[test]
     fn left_operand_first() {
-        type Op = fn(Any<A>, Any<A>) -> Any<A>;
+        type Op = fn(Any, Any) -> Any;
         let ops: [Op; 16] = [
             |x, y| x + y,
             |x, y| x - y,
@@ -220,7 +215,7 @@ mod tests {
         ];
         let o = |v| with(&[("valueOf", throws(s(v)))]);
         for op in ops {
-            assert_throws(|| op(o("left"), o("right")), "left".into());
+            assert_throws(|| op(o("left"), o("right")), s("left"));
         }
     }
 
@@ -250,7 +245,7 @@ mod tests {
     #[test]
     fn string_hint_never_reaches_value_of() {
         let o = || with(&[("valueOf", function())]);
-        assert_eq!(o().to_string(), "[object Object]".into());
+        assert_eq!(o().to_string(), String::from_utf8("[object Object]"));
         assert_eq!(o().to_number(), Number::from(1.0));
     }
 
@@ -258,32 +253,29 @@ mod tests {
     #[test]
     fn plain_object_is_unchanged() {
         let o = || with(&[("a", function())]);
-        assert_eq!(o().to_string(), "[object Object]".into());
+        assert_eq!(o().to_string(), String::from_utf8("[object Object]"));
         assert!(o().to_number().is_nan());
-        assert_eq!(o() + s("!"), s("[object Object]!"));
+        assert_eq!((o() + s("!")), s("[object Object]!"));
     }
 
     /// `() => 1` with the text the compiler renders for it.
-    fn texted() -> Any<A> {
-        A::static_function(|_, _| 1.0.to_any(), 0, [].to_array(), Some("()=>1")).to_any()
+    fn texted() -> Any {
+        Function::static_function(|_, _| 1.0.to_any(), 0, [].to_array(), Some("()=>1")).to_any()
     }
 
     /// `String(f)`, `f + x`, `f < "z"` and an array holding `f` read the
     /// function's text.
     #[test]
     fn function_text() {
-        assert_eq!(texted().to_string(), "()=>1".into());
+        assert_eq!(texted().to_string(), String::from_utf8("()=>1"));
         assert_eq!(texted() + s("!"), s("()=>1!"));
         assert_eq!(1.0.to_any() + texted(), s("1()=>1"));
         assert_eq!(texted() + texted(), s("()=>1()=>1"));
         assert_eq!(texted().lt(s("z")), true.to_any());
         assert_eq!(s("(").lt(texted()), true.to_any());
         assert_eq!(
-            [texted(), 2.0.to_any()]
-                .to_array()
-                .to_any::<A>()
-                .to_string(),
-            "()=>1,2".into()
+            [texted(), 2.0.to_any()].to_array().to_any().to_string(),
+            String::from_utf8("()=>1,2")
         );
         assert!([texted()].to_array().to_any().to_number().is_nan());
         // and `NaN` wherever the number does not depend on it
@@ -320,7 +312,7 @@ mod tests {
         assert_throws(|| function().lt(function()), error::function_text());
         assert_throws(|| function().ge(s("z")), error::function_text());
         let five = || 5.0.to_any();
-        let big = || BigInt::<A>::from(5i64).to_any();
+        let big = || BigInt::from(5i64).to_any();
         // An array's primitive is a string too.
         assert_throws(
             || function().lt([].to_array().to_any()),
@@ -335,7 +327,7 @@ mod tests {
     }
 
     /// `x`, an object whose every conversion method throws `"boom"`.
-    fn boom() -> Any<A> {
+    fn boom() -> Any {
         with(&[
             ("valueOf", throws(s("boom"))),
             ("toString", throws(s("boom"))),
@@ -354,7 +346,7 @@ mod tests {
         let str = || s("abc");
         let (zero, one) = (|| 0.0.to_any(), || 1.0.to_any());
         let x = boom;
-        type Case = (&'static str, Any<A>, &'static str, Vec<Any<A>>);
+        type Case = (&'static str, Any, &'static str, Vec<Any>);
         let cases: Vec<Case> = vec![
             ("array.at", arr(), "at", vec![x()]),
             ("array.slice start", arr(), "slice", vec![x()]),
@@ -463,7 +455,7 @@ mod tests {
             ("number.toString radix", 1.5.to_any(), "toString", vec![x()]),
             (
                 "bigint.toString radix",
-                BigInt::<A>::from(5i64).to_any(),
+                BigInt::from(5i64).to_any(),
                 "toString",
                 vec![x()],
             ),
@@ -471,37 +463,37 @@ mod tests {
         for (name, recv, method, args) in cases {
             if cfg!(panic = "unwind") {
                 assert_eq!(
-                    crate::vm::catch_throw::<A, _>(|| call(recv, method, args)),
-                    Err("boom".into()),
+                    crate::vm::catch_throw(|| call(recv, method, args)),
+                    Err(s("boom")),
                     "{name}"
                 );
             }
         }
     }
 
-    fn big(n: i64) -> Any<A> {
-        BigInt::<A>::from(n).to_any()
+    fn big(n: i64) -> Any {
+        BigInt::from(n).to_any()
     }
 
-    fn value_of(v: Any<A>) -> Any<A> {
+    fn value_of(v: Any) -> Any {
         with(&[("valueOf", returns(v))])
     }
 
-    fn to_string_of(v: Any<A>) -> Any<A> {
+    fn to_string_of(v: Any) -> Any {
         with(&[("toString", returns(v))])
     }
 
     /// The members the call reads: `("slice", [1])` is `a.slice(1)`.
-    fn call(recv: Any<A>, name: &str, args: Vec<Any<A>>) -> Any<A> {
-        recv.dot(name.into())
-            .end_call(&crate::vm::runtime::<A>(), || args.to_array().to_any())
+    fn call(recv: Any, name: &str, args: Vec<Any>) -> Any {
+        recv.dot(s(name))
+            .end_call(&crate::vm::runtime(), || args.to_array().to_any())
     }
 
     /// `ToNumeric` keeps a `BigInt` answer of `valueOf`, so the operators
     /// answer a `BigInt` with a `BigInt` and refuse to mix it with a number.
     #[test]
     fn big_int_value_of_is_numeric() {
-        type Op = fn(Any<A>, Any<A>) -> Any<A>;
+        type Op = fn(Any, Any) -> Any;
         let ops: [(&str, Op, i64); 11] = [
             ("+", |x, y| x + y, 8),
             ("-", |x, y| x - y, 4),
@@ -520,14 +512,12 @@ mod tests {
             assert_eq!(op(big(6), value_of(big(2))), big(expected), "{name}");
             if cfg!(panic = "unwind") {
                 assert_eq!(
-                    crate::vm::catch_throw::<A, _>(|| op(value_of(big(6)), 2.0.to_any())),
+                    crate::vm::catch_throw(|| op(value_of(big(6)), 2.0.to_any())),
                     Err(error::mixed_numeric_operands()),
                     "{name} mixes"
                 );
-            }
-            if cfg!(panic = "unwind") {
                 assert_eq!(
-                    crate::vm::catch_throw::<A, _>(|| op(2.0.to_any(), value_of(big(6)))),
+                    crate::vm::catch_throw(|| op(2.0.to_any(), value_of(big(6)))),
                     Err(error::mixed_numeric_operands()),
                     "{name} mixes"
                 );
@@ -582,15 +572,15 @@ mod tests {
         );
         // Both operands convert before either answer is used.
         let t = |v| with(&[("toString", throws(s(v)))]);
-        assert_throws(|| t("a") + t("b"), "a".into());
-        assert_throws(|| 1.0.to_any() + t("b"), "b".into());
+        assert_throws(|| t("a") + t("b"), s("a"));
+        assert_throws(|| 1.0.to_any() + t("b"), s("b"));
     }
 
     /// Every primitive an own method may answer, through `ToString` and
     /// `ToNumber`.
     #[test]
     fn every_primitive_result() {
-        let cases: [(Any<A>, &str, Option<f64>); 7] = [
+        let cases: [(Any, &str, Option<f64>); 7] = [
             (Nullish::Null.to_any(), "null", Some(0.0)),
             (Any::undefined(), "undefined", None),
             (true.to_any(), "true", Some(1.0)),
@@ -600,8 +590,11 @@ mod tests {
             ((-0.0).to_any(), "0", Some(-0.0)),
         ];
         for (v, text, number) in cases {
-            assert_eq!(to_string_of(v.clone()).to_string(), text.into());
-            assert_eq!(value_of(v.clone()).to_string(), "[object Object]".into());
+            assert_eq!(to_string_of(v.clone()).to_string(), String::from_utf8(text));
+            assert_eq!(
+                value_of(v.clone()).to_string(),
+                String::from_utf8("[object Object]")
+            );
             let n = value_of(v.clone()).to_number();
             match number {
                 Some(x) => assert_eq!(f64::from(n).to_bits(), x.to_bits(), "{text}"),
@@ -611,7 +604,7 @@ mod tests {
             let n = f64::from(to_string_of(v).to_number());
             assert_eq!(n.to_bits(), number.unwrap_or(f64::NAN).to_bits(), "{text}");
         }
-        assert_eq!(to_string_of(big(5)).to_string(), "5".into());
+        assert_eq!(to_string_of(big(5)).to_string(), String::from_utf8("5"));
         assert_eq!(to_string_of(s("-3")).to_number(), Number::from(-3.0));
         assert_eq!(-value_of(s("3")), (-3.0).to_any());
         assert!(value_of(s("5n")).to_number().is_nan());
@@ -637,7 +630,7 @@ mod tests {
         // none, which is `number` as well.
         assert_eq!(o() + 0.0.to_any(), 5.0.to_any());
         // `string`: `ToString`, so a string method's argument and a joined element.
-        assert_eq!(o().to_string(), "1".into());
+        assert_eq!(o().to_string(), String::from_utf8("1"));
         assert_eq!(call(s("a1b"), "indexOf", vec![o()]), 1.0.to_any());
         assert_eq!(
             call([o(), o()].to_array().to_any(), "join", vec![]),
@@ -697,9 +690,9 @@ mod tests {
         assert_eq!(value_of(s("x")).ge(big(1)), false.to_any());
         // A throw is the operator's, from either side.
         let t = |v| with(&[("valueOf", throws(s(v)))]);
-        assert_throws(|| t("l").lt(1.0.to_any()), "l".into());
-        assert_throws(|| 1.0.to_any().lt(t("r")), "r".into());
-        assert_throws(|| 1.0.to_any().ge(t("r")), "r".into());
+        assert_throws(|| t("l").lt(1.0.to_any()), s("l"));
+        assert_throws(|| 1.0.to_any().lt(t("r")), s("r"));
+        assert_throws(|| 1.0.to_any().ge(t("r")), s("r"));
     }
 
     /// An array converts through its elements with the `string` hint, so an
@@ -707,14 +700,14 @@ mod tests {
     /// reaches every operator.
     #[test]
     fn array_elements_are_converted() {
-        let arr = |items: Vec<Any<A>>| items.to_array().to_any::<A>();
+        let arr = |items: Vec<Any>| items.to_array().to_any();
         assert_eq!(
             arr(vec![to_string_of(s("x")), 1.0.to_any()]).to_string(),
-            "x,1".into()
+            String::from_utf8("x,1")
         );
         assert_eq!(
             arr(vec![value_of(1.0.to_any())]).to_string(),
-            "[object Object]".into()
+            String::from_utf8("[object Object]")
         );
         assert_eq!(arr(vec![to_string_of(s("x"))]) + 1.0.to_any(), s("x1"));
         assert_eq!(-arr(vec![to_string_of(s("5"))]), (-5.0).to_any());
@@ -731,16 +724,13 @@ mod tests {
             to_string_of(s("n")),
             Nullish::Null.to_any(),
         ])]);
-        assert_eq!(nested.to_string(), "n,".into());
-        assert_throws(
-            || arr(vec![1.0.to_any(), boom()]).to_string(),
-            "boom".into(),
-        );
-        assert_throws(|| arr(vec![arr(vec![boom()])]).to_number(), "boom".into());
-        assert_throws(|| arr(vec![boom()]) + 1.0.to_any(), "boom".into());
-        assert_throws(|| 1.0.to_any() - arr(vec![boom()]), "boom".into());
-        assert_throws(|| -arr(vec![boom()]), "boom".into());
-        assert_throws(|| arr(vec![boom()]).lt(1.0.to_any()), "boom".into());
+        assert_eq!(nested.to_string(), String::from_utf8("n,"));
+        assert_throws(|| arr(vec![1.0.to_any(), boom()]).to_string(), s("boom"));
+        assert_throws(|| arr(vec![arr(vec![boom()])]).to_number(), s("boom"));
+        assert_throws(|| arr(vec![boom()]) + 1.0.to_any(), s("boom"));
+        assert_throws(|| 1.0.to_any() - arr(vec![boom()]), s("boom"));
+        assert_throws(|| -arr(vec![boom()]), s("boom"));
+        assert_throws(|| arr(vec![boom()]).lt(1.0.to_any()), s("boom"));
         // An element's result that is no primitive is refused.
         assert_throws(
             || arr(vec![to_string_of(arr(vec![]))]).to_string(),
@@ -756,20 +746,9 @@ mod tests {
         assert!(o().to_boolean());
         assert_eq!(!o(), false.to_any());
         assert_eq!(o().typeof_(), s("object"));
-        let and_condition = o();
-        assert_eq!(
-            Any::conditional(and_condition.clone(), || 1.0.to_any(), || and_condition),
-            1.0.to_any()
-        );
-        let or_condition = o();
-        assert_eq!(
-            Any::conditional(
-                or_condition.clone(),
-                || or_condition.clone(),
-                || 1.0.to_any()
-            ),
-            or_condition
-        );
+        assert_eq!(o().logical_and(|| 1.0.to_any()), 1.0.to_any());
+        let value = o();
+        assert_eq!(value.clone().logical_or(|| 1.0.to_any()), value);
         // an absent entry reads as `undefined`
         assert_eq!(o().entry(s("a")), Any::undefined());
         // `===` compares by identity.
@@ -779,15 +758,15 @@ mod tests {
         // An own method is read, never called, by a member access.
         let method = throws(s("boom"));
         let m = with(&[("toString", method.clone())]);
-        assert_eq!(m.dot("toString".into()).end(), method);
+        assert_eq!(m.dot(s("toString")).end(), method);
     }
 
     /// An own method gets no arguments, and the conversion calls it once per
     /// method it reaches.
     #[test]
     fn method_gets_no_arguments() {
-        let arity = A::static_function(
-            |_, args| Number::from(args.length() as f64).to_any(),
+        let arity = Function::static_function(
+            |_, args| Number::from(args.len() as f64).to_any(),
             0,
             [].to_array(),
             None,
@@ -797,7 +776,10 @@ mod tests {
             with(&[("valueOf", arity.clone())]).to_number(),
             Number::from(0.0)
         );
-        assert_eq!(with(&[("toString", arity)]).to_string(), "0".into());
+        assert_eq!(
+            with(&[("toString", arity)]).to_string(),
+            String::from_utf8("0")
+        );
     }
 
     /// Whatever else an own `toString` or `valueOf` holds is skipped, an
@@ -814,7 +796,7 @@ mod tests {
         ];
         for v in others {
             let o = || with(&[("valueOf", v.clone())]);
-            assert_eq!(o().to_string(), "[object Object]".into());
+            assert_eq!(o().to_string(), String::from_utf8("[object Object]"));
             assert!(o().to_number().is_nan());
             let o = || with(&[("toString", v.clone())]);
             assert_throws(|| o().to_string(), error::cannot_convert_to_primitive());
@@ -823,7 +805,7 @@ mod tests {
             let o = || with(&[("toString", v.clone()), ("valueOf", returns(4.0.to_any()))]);
             assert_eq!(o().to_number(), Number::from(4.0));
             // The `string` hint skips it too, and `valueOf` answers.
-            assert_eq!(o().to_string(), "4".into());
+            assert_eq!(o().to_string(), String::from_utf8("4"));
         }
     }
 
@@ -841,8 +823,8 @@ mod tests {
                     ("toString", throws(s("t"))),
                 ])
             };
-            assert_throws(|| o().to_number(), "t".into());
-            assert_throws(|| o().to_string(), "t".into());
+            assert_throws(|| o().to_number(), s("t"));
+            assert_throws(|| o().to_string(), s("t"));
         }
         let o = with(&[
             ("valueOf", returns(with(&[]))),
@@ -859,30 +841,30 @@ mod tests {
     /// their throws, and their non-primitive results, are the call's.
     #[test]
     fn discarded_conversion_still_throws() {
-        let empty = || [].to_array().to_any::<A>();
-        assert_throws(|| call(empty(), "join", vec![boom()]), "boom".into());
+        let empty = || [].to_array().to_any();
+        assert_throws(|| call(empty(), "join", vec![boom()]), s("boom"));
         assert_throws(
             || call(empty(), "join", vec![to_string_of(with(&[]))]),
             error::cannot_convert_to_primitive(),
         );
         assert_throws(
             || call(empty(), "join", vec![[boom()].to_array().to_any()]),
-            "boom".into(),
+            s("boom"),
         );
         assert_eq!(call(empty(), "join", vec![function()]), s(""));
         assert_eq!(
             call(s("a"), "split", vec![to_string_of(s("a")), 0.0.to_any()]).to_string(),
-            "".into()
+            String::from_utf8("")
         );
         assert_throws(
             || call(s("a"), "split", vec![boom(), 0.0.to_any()]),
-            "boom".into(),
+            s("boom"),
         );
         // The limit converts before the separator, as `split` does.
         let t = |v| with(&[("valueOf", throws(s(v)))]);
         assert_throws(
             || call(s("a"), "split", vec![t("sep"), t("limit")]),
-            "limit".into(),
+            s("limit"),
         );
     }
 
@@ -895,13 +877,19 @@ mod tests {
         let arr = || {
             [1.0.to_any(), 2.0.to_any(), 3.0.to_any()]
                 .to_array()
-                .to_any::<A>()
+                .to_any()
         };
-        assert_eq!(text(call(abc(), "charAt", vec![one()])), "b".into());
-        assert_eq!(text(call(abc(), "slice", vec![one()])), "bc".into());
+        assert_eq!(
+            text(call(abc(), "charAt", vec![one()])),
+            String::from_utf8("b")
+        );
+        assert_eq!(
+            text(call(abc(), "slice", vec![one()])),
+            String::from_utf8("bc")
+        );
         assert_eq!(
             text(call(abc(), "repeat", vec![value_of(2.0.to_any())])),
-            "abcabc".into()
+            String::from_utf8("abcabc")
         );
         assert_eq!(
             text(call(
@@ -909,11 +897,11 @@ mod tests {
                 "padStart",
                 vec![value_of(5.0.to_any()), to_string_of(s("-"))]
             )),
-            "--abc".into()
+            String::from_utf8("--abc")
         );
         assert_eq!(
             text(call(abc(), "concat", vec![to_string_of(s("d"))])),
-            "abcd".into()
+            String::from_utf8("abcd")
         );
         assert_eq!(
             call(abc(), "indexOf", vec![to_string_of(s("c"))]),
@@ -933,11 +921,11 @@ mod tests {
         );
         assert_eq!(
             text(call(arr(), "join", vec![to_string_of(s("+"))])),
-            "1+2+3".into()
+            String::from_utf8("1+2+3")
         );
         assert_eq!(
             text(call(1.5.to_any(), "toFixed", vec![one()])),
-            "1.5".into()
+            String::from_utf8("1.5")
         );
         assert_eq!(
             text(call(
@@ -945,7 +933,7 @@ mod tests {
                 "toString",
                 vec![value_of(16.0.to_any())]
             )),
-            "ff".into()
+            String::from_utf8("ff")
         );
     }
 }

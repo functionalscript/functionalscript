@@ -1,8 +1,8 @@
 use core::ops::Rem;
 
-use crate::vm::{BigInt, IVm};
+use crate::vm::BigInt;
 
-impl<A: IVm> Rem for BigInt<A> {
+impl Rem for BigInt {
     type Output = Self;
 
     /// The remainder of [`BigInt::div_mod`].

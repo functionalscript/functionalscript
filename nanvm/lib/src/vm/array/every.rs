@@ -1,15 +1,12 @@
 use super::Array;
-use crate::{
-    common::sized_index::SizedIndex,
-    vm::{Function, IVm},
-};
+use crate::{common::sized_index::SizedIndex, vm::Function};
 
-impl<A: IVm> Array<A> {
+impl Array {
     /// `Array.prototype.every(f)`
     /// (<https://tc39.es/ecma262/#sec-array.prototype.every>): whether the callback
     /// answers truthy for every element, stopping at the first that is not;
     /// `true` for an empty array.
-    pub(crate) fn every(&self, f: &Function<A>) -> bool {
+    pub(crate) fn every(&self, f: &Function) -> bool {
         self.position(f, 0..self.length(), false).is_none()
     }
 }

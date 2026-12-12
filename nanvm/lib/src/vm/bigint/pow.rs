@@ -1,10 +1,10 @@
 use crate::{
     common::sized_index::SizedIndex,
     sign::Sign,
-    vm::{BigInt, IVm, error, throw},
+    vm::{BigInt, error, throw},
 };
 
-impl<A: IVm> BigInt<A> {
+impl BigInt {
     /// `**`. Not a `core::ops` trait — Rust has no operator for
     /// exponentiation, so this is a plain method, the same as `Any::pow`
     /// one level up.
@@ -14,11 +14,12 @@ impl<A: IVm> BigInt<A> {
     /// `u64` still works.
     ///
     /// # Panics
-    /// Throws a VM `RangeError` for a negative exponent or a power
-    /// longer than `MAX_WORDS` words.
+    ///
+    /// Throws a `RangeError` for a negative exponent or a power longer
+    /// than `MAX_WORDS` words.
     pub fn pow(self, rhs: Self) -> Self {
         if rhs.sign() == Sign::Negative {
-            throw::<A>(error::negative_exponent());
+            throw(error::negative_exponent());
         }
         let exponent: Vec<u64> = rhs.index_iter().collect();
         // The word count times 64 overcounts: only bits up to the top word's

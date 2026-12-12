@@ -1,0 +1,205 @@
+/**
+ * Host proof of a program whose function values are the IR heap's
+ * ([functions.md](../../../../doc/sasha-gil/ir/functions.md), choices 1
+ * to 3): a program lowered over L1 with the debug paged heap behind
+ * `functions: true`, on the counting host. A function that the program
+ * makes is a block of the IR heap, which its code reads its captures from;
+ * a call of one is a `call_ref` of its code, whether the program calls it
+ * or L1's `call` does; a function that the host passes stays the host's,
+ * and a call of it borrows the IR array of its arguments, which the host
+ * reads through `any.length` and `any.host_item` (no-Rust 7b1); and a
+ * function of the IR heap
+ * that crosses into NaNVM is its copy, which the host calls through the
+ * entry that crosses its result, and which it keeps, so it stays the same
+ * at each crossing (choice 3). The effect is the run on the host's WebAssembly engine, through its
+ * imports.
+ *
+ * Prefer `node --test` for this file
+ * ([fjs/AGENTS.md §1.6](../../../AGENTS.md#16-a-host-proof-is-for-an-effect-and-for-nothing-else)).
+ */
+
+import { readFileSync } from 'node:fs'
+import { assert, assertEq, assertOk } from '../../../asserts/module.f.js'
+import { write } from '../../../media/wasm/binary/write/module.f.js'
+import { check } from '../../check/module.f.js'
+import { counting } from '../../l0/host/count/module.mjs'
+import { lifetime } from '../../lifetime/module.f.js'
+import { host as nativeHost } from '../../native/host/module.mjs'
+import { irHeapSlot, withIrHeap } from '../../runtime/heap/bracket.mjs'
+import { emitB } from '../../runtime/string/short.f.js'
+import { emit } from '../../wasm/module.f.js'
+import { layoutOf } from '../../wasm/testlib.mjs'
+import { lower } from '../module.f.js'
+import { l1Runtime, l1Whole, sourceOf } from '../testlib.f.js'
+import { errorTable } from './module.f.js'
+
+const here = (/** @type {string} */ path) => new URL(path, import.meta.url)
+
+/** A program that makes function values, calls them and a function constant, reads their length, throws, and lets one escape, twice. @type {string} */
+const text = [
+    '/** @type {(a: any, b: any) => any} */',
+    'export const local = (a, b) => {',
+    '    const fs = [(/** @type {any} */ x) => a + x]',
+    '    const f = fs[0]',
+    '    return f(b)',
+    '}',
+    '/** @type {(f: any, x: any) => any} */',
+    'export const twice = (f, x) => f(f(x))',
+    '/** @type {(a: any) => any} */',
+    'export const lengthOf = a => {',
+    '    const fs = [(/** @type {any} */ x, /** @type {any} */ y) => a + x + y]',
+    '    return fs[0].length',
+    '}',
+    '/** @type {(a: any) => any} */',
+    'export const escape = a => {',
+    '    const s = a + a',
+    '    return [(/** @type {any} */ x) => s + x]',
+    '}',
+    '/** @type {(a: any) => any} */',
+    'export const same = a => {',
+    '    const f = [(/** @type {any} */ x) => a + x][0]',
+    '    return [f, f]',
+    '}',
+    'const inc = (/** @type {any} */ x) => x + 1',
+    '/** @type {(x: any) => any} */',
+    'export const callInc = x => {',
+    '    const fs = [inc]',
+    '    return fs[0](x)',
+    '}',
+    '/** @type {(x: any) => any} */',
+    'export const fail = x => x.y',
+    '/** @type {(n: any) => any} */',
+    'export const callLocal = n => {',
+    '    const zero = n - n',
+    '    const fs = [(/** @type {any} */ a, /** @type {any} */ b) => a + b]',
+    '    const f = fs[0]',
+    '    let s = { i: zero, acc: zero }',
+    '    while (s.i < n) {',
+    '        s = { i: s.i + 1, acc: f(s.acc, s.i) }',
+    '    }',
+    '    return s.acc',
+    '}',
+    '/** @type {(f: any) => any} */',
+    'export const callNone = f => f()',
+    '/** @type {(f: any, a: any) => any} */',
+    'export const callShared = (f, a) => f(a, a)',
+    '/** @type {(f: any, a: any) => any} */',
+    'export const callBuilt = (f, a) => f([a, 1], { x: a }, a + a)',
+    '/** @type {(f: any, x: any) => any} */',
+    'export const callNested = (f, x) => f((/** @type {any} */ y) => y + x)',
+    '/** @type {(f: any) => any} */',
+    'export const callCatch = f => f((/** @type {any} */ y) => y.z)',
+    '/** @type {(f: any, a: any) => any} */',
+    'export const callGrow = (f, a) => f([a, a + a], (/** @type {any} */ n) => {',
+    '    const zero = n - n',
+    '    let s = { i: zero, acc: [a] }',
+    '    while (s.i < n) {',
+    '        s = { i: s.i + 1, acc: [...s.acc, ...s.acc] }',
+    '    }',
+    '    return s.acc.length',
+    '})',
+].join('\n')
+
+/** The program, lowered over L1 with the debug paged heap and its function values in the IR heap, and compiled. */
+const compiled = (() => {
+    const errors = assertOk(errorTable(assertOk(sourceOf(readFileSync(here('../../../wasm/runtime/l1/error/module.f.js'), 'utf8'))).fast))
+    const l1Source = assertOk(sourceOf(readFileSync(here('../../../wasm/runtime/l1/module.f.js'), 'utf8')))
+    const l1 = assertOk(lower(l1Whole, l1Runtime(errors))(l1Source.fast, l1Source.imports))
+    const { fast, imports } = assertOk(sourceOf(text))
+    const program = assertOk(lower({}, { ...l1Runtime(errors), l1, debug: true, functions: true })(fast, imports))
+    return new WebAssembly.Module(new Uint8Array(write(emit(assertOk(check(assertOk(lifetime(program))))))))
+})()
+
+export const proof = /** @type {const} */ ({
+    // Each export answers what JavaScript answers and leaves nothing behind, and a function that escapes is callable.
+    run: () => {
+        const { data, scratch, entries } = layoutOf(compiled)
+        const irHeap = irHeapSlot()
+        const h = withIrHeap(counting([], data, entries, emitB, scratch), irHeap.bracket)
+        const { exports } = new WebAssembly.Instance(compiled, {
+            'fjs:l0': h.imports,
+            'fjs:l1-native': nativeHost(h.read, h.own, h.fail),
+        })
+        assert(irHeap.bind(exports, k => `heap.${k}`))
+        // a host callee reads the IR array of its arguments through the program's exports (no-Rust 7b1)
+        assert(h.bind?.(exports) === true)
+        const init = /** @type {() => void} */ (exports.init)
+        init()
+        h.keep()
+        /** The value that the export `name` answers for `args`, read by the host, its owner dropped. @type {(name: string, ...args: readonly unknown[]) => unknown} */
+        const run = (name, ...args) => {
+            const f = /** @type {(...xs: readonly bigint[]) => bigint} */ (exports[name])
+            const owned = args.map(h.own)
+            const r = f(...owned)
+            owned.forEach(h.imports.drop)
+            const got = h.read(r)
+            h.imports.drop(r)
+            return got
+        }
+        // a function of the IR heap, called through L1's `call`, reads its capture from its frame
+        assertEq(run('local', 2, 3), 5)
+        assertEq(run('local', 'a', 'b'), 'ab')
+        // a function of the host's borrows the IR array of its arguments and reads it item by item (no-Rust 7b1)
+        assertEq(run('twice', (/** @type {number} */ x) => x * 2, 3), 12)
+        assertEq(run('callNone', (/** @type {unknown[]} */ ...xs) => xs.length), 0)
+        // a host value given twice is one value inside the call
+        const o = { y: 1 }
+        assertEq(run('callShared', (/** @type {unknown} */ a, /** @type {unknown} */ b) => a === b, o), true)
+        // arrays, objects and long strings that the program builds cross as the host's values
+        assertEq(JSON.stringify(run('callBuilt', (/** @type {unknown[]} */ ...xs) => xs, 'abcdefgh')),
+            JSON.stringify([['abcdefgh', 1], { x: 'abcdefgh' }, 'abcdefghabcdefgh']))
+        assertEq(run('callBuilt', (/** @type {unknown[]} */ ...xs) => xs.length, 7n), 3)
+        // a host callee that calls back a function of the IR heap, inside the call
+        assertEq(run('callNested', (/** @type {(y: number) => number} */ g) => g(1) + g(2), 10), 23)
+        // a throw of the program waits in its Heap until the host takes it (no-Rust 7b3): one inside a host callback,
+        // which the host catches as the value thrown, then another at the top, which the host recovers from, and the
+        // instance still runs (witness 4 of host-boundary-inventory.md)
+        const caught = run('callCatch', (/** @type {(y: unknown) => unknown} */ g) => {
+            try { return g(undefined) } catch (e) { return `caught:${e}` }
+        })
+        assertEq(caught, 'caught:TypeError: Cannot convert undefined or null to object')
+        let again = false
+        try { run('fail', undefined) } catch { again = true }
+        assert(again)
+        assert(h.has_thrown() !== 0)
+        h.imports.drop(h.thrown())
+        assert(h.has_thrown() === 0)
+        h.recover()
+        assertEq(run('callInc', 5), 6)
+        // the memory grows during a host callback that calls back into the program, after the host read its
+        // arguments: they are the host's values by then, so a growth that detaches the old buffer cannot touch them
+        // (witness 10 of host-boundary-inventory.md)
+        const before = h.imports.memory.buffer.byteLength
+        const grown = run('callGrow', (/** @type {unknown[]} */ xs, /** @type {(n: number) => number} */ grow) => {
+            const n = grow(17)
+            return [n, ...xs]
+        }, 'abcdefgh')
+        assert(h.imports.memory.buffer.byteLength > before)
+        assertEq(JSON.stringify(grown), JSON.stringify([2 ** 17, 'abcdefgh', 'abcdefghabcdefgh']))
+        assertEq(JSON.stringify(h.live()), '[]')
+        // a function's length is its count of parameters
+        assertEq(run('lengthOf', 1), 2)
+        // a loop that calls a function of the IR heap
+        assertEq(run('callLocal', 100), 4950)
+        assertEq(JSON.stringify(h.live()), '[]')
+        // a function constant, made at init, survives the recount that the host's recover runs after a caught throw
+        assertEq(run('callInc', 1), 2)
+        let threw = false
+        try { run('fail', undefined) } catch { threw = true }
+        assert(threw)
+        assert(h.has_thrown() !== 0)
+        h.imports.drop(h.thrown())
+        h.recover()
+        assertEq(run('callInc', 2), 3)
+        // a function of the IR heap that crosses into NaNVM is its copy, which the host calls through the entry that
+        // crosses its result: a long string that it makes comes back as the host's string
+        // and whose frame crosses item by item: here a long string that the program made
+        const escaped = /** @type {readonly ((x: unknown) => unknown)[]} */ (run('escape', 'abcdefgh'))
+        assertEq(escaped.length, 1)
+        assertEq(escaped[0]('ijklmnop'), 'abcdefghabcdefghijklmnop')
+        assertEq(escaped[0].length, 1)
+        // a function crosses as one copy, which it keeps, so it is the same as itself after the crossing
+        const both = /** @type {readonly unknown[]} */ (run('same', 1))
+        assert(both[0] === both[1])
+    },
+})

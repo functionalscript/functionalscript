@@ -11,12 +11,12 @@ Two consumers of an EDAG have to know which nodes are shared without
 running it, and neither can ask the graph directly.
 
 - The FunctionalScript writer
-  ([`fjs/compiler/serializer`](../../compiler/serializer/module.f.mjs))
+  ([`fjs/compiler/serializer`](../../compiler/serializer/module.f.js))
   hoists a shared node into a `const $n`.
 - A JavaScript-compatible executor
   ([`../execution-models.md`](../execution-models.md) §2) evaluates a shared
   node once per scope and reuses the value, so that `[s, s]` holds one array
-  as JavaScript's does; [`amnesia`](../amnesia/README.md) deliberately does
+  as JavaScript's does; [`amnesia`](../host/amnesia/README.md) deliberately does
   not, and evaluates it once per edge.
 
 Sharing in an EDAG is node identity, which a walk can only see with a memo
@@ -119,7 +119,7 @@ type Analysis = {
   answers as one that computes it twice does. It is what lets the
   EDAG-backed outputs retire the AST's route sweep, and it is the equality
   the writer's round trip is stated over
-  ([`fjs/compiler/serializer`](../../compiler/serializer/module.f.mjs)):
+  ([`fjs/compiler/serializer`](../../compiler/serializer/module.f.js)):
   two graphs are the same to the analysis when they differ only where the
   merge says they are one.
 - **Sharing decides how many times, never when.** A shared node has a cache
@@ -144,7 +144,7 @@ type Analysis = {
   writes the JavaScript meaning, so an EDAG the CAVM has optimized is not
   necessarily expressible in `.f.js` and is not promised to survive the
   round trip; that promise is made for the JavaScript-compatible model
-  ([`fjs/compiler/serializer`](../../compiler/serializer/module.f.mjs)).
+  ([`fjs/compiler/serializer`](../../compiler/serializer/module.f.js)).
 - **Numbered, not keyed.** The table is built as the DataJS serializer builds
   its graph, a finished list numbered once, and the one `Map` by object
   lives inside that build; no consumer holds one, since each reads indices:
@@ -153,7 +153,7 @@ type Analysis = {
 
 Two consumers then follow, and share amnesia's operations:
 
-- **`fjs/edag/memo`**, a JavaScript-compatible executor: the table in, a
+- **`fjs/edag/host/memo`**, a JavaScript-compatible executor: the table in, a
   value out, each shared node evaluated once per scope and its value reused.
   It runs the table, not the EDAG. Amnesia's per-tag operations become a table both executors
   read, parameterized by how a child is evaluated — amnesia recurses, the
@@ -170,7 +170,7 @@ Two consumers then follow, and share amnesia's operations:
   occurrences merge again. It now writes from `identityAnalysis`, which
   merges nothing: every node the graph shares is one `const`, whatever its
   kind, and two equal nodes are two, as
-  [`../sharing`](../sharing/module.f.mjs) counts them.
+  [`../sharing`](../sharing/module.f.js) counts them.
 - **The value outputs**, `.data.js` and `.json`, read no table. The memo
   executor returns an `EdagValue`; `toData` preserves its sharing as ordinary
   JavaScript identity, `[s, s]` one array. The DataJS serializer hoists by
@@ -196,14 +196,14 @@ the compiler's evaluation, no longer take (`identityAnalysis`).
       against sharing outside and a body inside a body, and a lazy operand.
 - [x] Amnesia's operations factored into a table parameterized by the child
       evaluation, amnesia unchanged in behavior and its proofs green.
-- [x] `fjs/edag/memo`: the executor over the table, with proofs that `[s, s]`
+- [x] `fjs/edag/host/memo`: the executor over the table, with proofs that `[s, s]`
       holds one array, that a body's node is fresh per call, and that a lazy
       operand is evaluated only when demanded — each beside amnesia's answer
       where sharing does not decide it, and `['===', s, s]` pinned as `true`
       here and `false` in amnesia.
 - [x] The FunctionalScript writer reads the table for its hoisting: `analysis`
-      in [`fjs/compiler/serializer`](../../compiler/serializer/module.f.mjs), which hoists
-      from `shared` — now the identity table, `identityAnalysis`. The value outputs running the EDAG through `fjs/edag/memo`
+      in [`fjs/compiler/serializer`](../../compiler/serializer/module.f.js), which hoists
+      from `shared` — now the identity table, `identityAnalysis`. The value outputs running the EDAG through `fjs/edag/host/memo`
       is the integration task of
       [`interpret-edag.md`](../../compiler/todo/interpret-edag.md), which carries the
       `[cfg.x, cfg.x]` pin.
@@ -213,11 +213,11 @@ the compiler's evaluation, no longer take (`identityAnalysis`).
 
 - [`../execution-models.md`](../execution-models.md) — §2.2 is this analysis,
   §2.3 the writer over it.
-- [`../amnesia/README.md`](../amnesia/README.md) — the operations both
+- [`../amnesia/README.md`](../host/amnesia/README.md) — the operations both
   executors share, and why amnesia itself stays an oracle.
 - [`fjs/compiler/todo/interpret-edag.md`](../../compiler/todo/interpret-edag.md) — the
   interpreter plan, whose per-invocation memoization this table serves.
-- [`fjs/compiler/serializer`](../../compiler/serializer/module.f.mjs) — the writer
+- [`fjs/compiler/serializer`](../../compiler/serializer/module.f.js) — the writer
   that hoists `shared`.
-- [`fjs/media/datajs/serializer`](../../media/datajs/serializer/module.f.mjs) —
+- [`fjs/media/datajs/serializer`](../../media/datajs/serializer/module.f.js) —
   the numbering technique, a finished list and one `Map`, reused here.

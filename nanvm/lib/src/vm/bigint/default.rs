@@ -1,11 +1,8 @@
 use core::iter::empty;
 
-use crate::{
-    sign::Sign,
-    vm::{BigInt, IVm},
-};
+use crate::{sign::Sign, vm::BigInt};
 
-impl<A: IVm> Default for BigInt<A> {
+impl Default for BigInt {
     fn default() -> Self {
         Self::unchecked_new(Sign::Positive, empty())
     }

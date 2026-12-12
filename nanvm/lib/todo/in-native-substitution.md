@@ -9,8 +9,8 @@ A compiled `"k" in o` calls the runtime's `in` body through the runtime
 value: `Any::call` of the function `dot(rt, "in")` reads, with the key and
 the value. That is the naive spelling DESIGN.md §13 keeps, correct by
 construction since the body is the definition, and it costs a property
-read, a call and a frame where `instanceof` costs one `Dispatch` over
-`Unpacked`. Nothing has measured that the cost matters.
+read, a call and a frame. For comparison, `instanceof Array` matches the
+`Any::Array` variant directly. The cost of the `in` call is unmeasured.
 
 The shortcut of one implementation for the operator and the helper is
 closed: `hasEntry` lists what `Object.entries` lists, enumerable entries
@@ -21,7 +21,7 @@ differently by design and the node keeps a body of its own
 ### Proposal
 
 A substitution rule keyed on the EDAG's `in` node, as `vm/lambda` is for
-the chain nodes: `Any::in_(key, value)` over `Unpacked`, `has_entry` of an
+the chain nodes: `Any::in_(key, value)` matching on `Any`, `has_entry` of an
 object, an array or a function and the `TypeError` of a primitive, and the
 Rust writer (`fjs/rust/serializer`) printing it in place of the call. The
 naive emission stays, and the harness runs the corpus's `in_x` and `in_0`

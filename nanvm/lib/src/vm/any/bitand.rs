@@ -1,9 +1,9 @@
 use core::ops::BitAnd;
 
-use crate::vm::{Any, IVm, numeric::Numeric};
+use crate::vm::{Any, numeric::Numeric};
 
-impl<A: IVm> BitAnd for Any<A> {
-    type Output = Self;
+impl BitAnd for Any {
+    type Output = Any;
 
     fn bitand(self, rhs: Self) -> Self::Output {
         self.numeric_op(rhs, Numeric::bitand)

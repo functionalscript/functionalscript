@@ -1,32 +1,34 @@
 use super::String;
 use crate::{
     common::sized_index::SizedIndex,
-    vm::{Any, IVm, Number, ToAny, ToString, position::relative},
+    vm::{Any, Number, ToAny, ToString, position::relative},
 };
 
-impl<A: IVm> String<A> {
+impl String {
     /// `String.prototype.at(index)`
     /// (<https://tc39.es/ecma262/#sec-string.prototype.at>): the code unit at
     /// a [`relative`] position, counted from the end when negative, as a
     /// one-unit string, or `undefined` out of range.
-    pub(crate) fn at(&self, index: Any<A>) -> Any<A> {
+    pub(crate) fn at(&self, index: Any) -> Any {
         let k = relative(index, self.length());
         self.unit_at(k)
-            .map_or_else(|| Any::undefined(), |u| String::of_unit(u).to_any())
+            .map_or_else(Any::undefined, |u| String::of_unit(u).to_any())
     }
 
     /// `String.prototype.charAt(pos)`
     /// (<https://tc39.es/ecma262/#sec-string.prototype.charat>): the code unit
     /// at a position never counted from the end, as a string, or `""`.
-    pub(crate) fn char_at(&self, pos: Any<A>) -> String<A> {
-        self.unit_at(pos.to_integer_or_infinity())
-            .map_or_else(|| "".into(), String::of_unit)
+    pub(crate) fn char_at(&self, pos: Any) -> String {
+        self.unit_at(pos.to_integer_or_infinity()).map_or_else(
+            || String::from_static(&crate::vm::known_strings::EMPTY),
+            String::of_unit,
+        )
     }
 
     /// `String.prototype.charCodeAt(pos)`
     /// (<https://tc39.es/ecma262/#sec-string.prototype.charcodeat>): the code
     /// unit at that position as a number, or `NaN`.
-    pub(crate) fn char_code_at(&self, pos: Any<A>) -> Number {
+    pub(crate) fn char_code_at(&self, pos: Any) -> Number {
         let unit = self.unit_at(pos.to_integer_or_infinity());
         Number::from(unit.map_or(f64::NAN, f64::from))
     }
@@ -42,7 +44,7 @@ impl<A: IVm> String<A> {
     /// (<https://tc39.es/ecma262/#sec-string.prototype.towellformed>): each
     /// unpaired surrogate replaced by U+FFFD, every other unit kept. The
     /// result has the receiver's length, so it cannot pass the limit.
-    pub(crate) fn to_well_formed(&self) -> String<A> {
+    pub(crate) fn to_well_formed(&self) -> String {
         char::decode_utf16(self.clone())
             .flat_map(|c| {
                 let mut buffer = [0u16; 2];
@@ -58,33 +60,28 @@ impl<A: IVm> String<A> {
 
 #[cfg(test)]
 mod tests {
-    use crate::{
-        naive::Naive,
-        vm::{Any, String, ToAny, ToString},
-    };
+    use crate::vm::{Any, String, ToAny, ToString};
 
-    type A = Naive;
-
-    fn s(units: &[u16]) -> String<A> {
+    fn s(units: &[u16]) -> String {
         units.iter().copied().to_string()
     }
-    fn n(v: f64) -> Any<A> {
+    fn n(v: f64) -> Any {
         v.to_any()
     }
 
     #[test]
     fn at_and_char_at() {
-        let abc: String<A> = "abc".into();
-        assert_eq!(abc.at(n(-1.0)), "c".into());
+        let abc: String = String::from_utf8("abc");
+        assert_eq!(abc.at(n(-1.0)), String::from_utf8("c").into());
         assert_eq!(abc.at(n(3.0)), Any::undefined());
-        assert_eq!(abc.char_at(n(1.0)), "b".into());
-        assert_eq!(abc.char_at(n(-1.0)), "".into());
-        assert_eq!(abc.char_at(Any::undefined()), "a".into());
+        assert_eq!(abc.char_at(n(1.0)), String::from_utf8("b"));
+        assert_eq!(abc.char_at(n(-1.0)), String::from_utf8(""));
+        assert_eq!(abc.char_at(Any::undefined()), String::from_utf8("a"));
     }
 
     #[test]
     fn char_code_at() {
-        let abc: String<A> = "abc".into();
+        let abc: String = String::from_utf8("abc");
         assert_eq!(f64::from(abc.char_code_at(n(0.0))), 97.0);
         assert!(f64::from(abc.char_code_at(n(3.0))).is_nan());
     }

@@ -11,20 +11,23 @@ import type { StaticId } from '../../../edag/types.ts'
 import type { AstImport, BinaryTag } from '../../../compiler/ast/types.ts'
 import type {
     BindingEvent, BindingId, FunctionTarget, LoopTarget, Operator,
-    _Unary, _InstanceOf, _In, _Array, _Object, _Access, _ContinuedAccess,
+    _Unary, _InstanceOf, _In, _TryFold, _Array, _Object, _Access, _ContinuedAccess,
     _GuardedCall, _ContinuedGuardedCall, _Call, _Conditional, _Comma, _Leaf,
 } from '../types.ts'
 
-export type LogicalTag = Extract<BinaryTag, '&&' | '||' | '??'>
-/** Source syntax retains its full binary vocabulary until sugar expansion. */
+/** A binary operator of any tag, eager or logical, as the parser builds it. */
 export interface _SourceBinary<V> extends Readonly<[BinaryTag, V, V]> {}
 export type SourceOperator<V> = Operator<V> | _SourceBinary<V>
 
 /** Checked pattern reads retain their source identities until expansion. */
 export type ExpansionPlan<V = SourceValue> = {
     readonly reads: readonly {
-        /** The initializer, an earlier pattern read, or a namespace function/number. */
-        readonly source: null | number | readonly [number, string | number] | readonly [StaticId]
+        /**
+         * The initializer, an earlier property read, or a namespace function/number.
+         * `['slice', parent, start]` selects a suffix of an earlier array copy.
+         * `['object-rest', parent, keys]` copies the parent's other own entries.
+         */
+        readonly source: null | number | readonly [number, string | number] | readonly ['slice', number, number] | readonly ['object-rest', number, readonly string[]] | readonly [StaticId]
         /** Array patterns copy the iterable before reading its elements. */
         readonly spread: boolean
         /** Test the established read before any iterable copy or nested reads. */
@@ -53,7 +56,7 @@ export type SourceFunction = {
 export type SourceValue =
     | Primitive
     | readonly ['ref', BindingId]
-    | _Unary<SourceValue> | _SourceBinary<SourceValue> | _InstanceOf<SourceValue> | _In<SourceValue>
+    | _Unary<SourceValue> | _SourceBinary<SourceValue> | _InstanceOf<SourceValue> | _In<SourceValue> | _TryFold<SourceValue>
     | _Array<SourceValue> | _Object<SourceValue> | _Access<SourceValue> | _ContinuedAccess<SourceValue>
     | _GuardedCall<SourceValue> | _ContinuedGuardedCall<SourceValue> | _Call<SourceValue>
     | _Conditional<SourceValue> | _Comma<SourceValue> | _Leaf

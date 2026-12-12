@@ -1,20 +1,15 @@
 //! Owning self tail calls remain bounded across generated source-loop helpers.
 //! The shallow default also participates in the shared fixture corpus.
 
-use nanvm_harness::{Action, fixtures::owning_self_tail_calls, run, runtime};
-use nanvm_lib::{
-    naive::Naive,
-    vm::{Function, Object, ToAny, ToArray},
-};
+use nanvm_harness::{Action, fixtures::owning_self_tail_calls, run};
+use nanvm_lib::vm::{Function, Object, String, ToAny, ToArray};
 
-fn exports() -> Object<Naive> {
-    owning_self_tail_calls::module::<Naive>(runtime())
-        .try_into()
-        .unwrap()
+fn exports() -> Object {
+    nanvm_lib::vm::exports(owning_self_tail_calls::module)
 }
 
-fn function(exports: &Object<Naive>, name: &str) -> Function<Naive> {
-    Function::try_from(exports.own_property(&name.into()).unwrap()).unwrap()
+fn function(exports: &Object, name: &str) -> Function {
+    Function::try_from(exports.own_property(&String::from_utf8(name)).unwrap()).unwrap()
 }
 
 #[test]
@@ -34,7 +29,7 @@ fn source_tail_loops_keep_their_public_arity() {
 fn terminal_self_tail_call_uses_a_loop() {
     let args = [100_001.0.to_any()].to_array();
     assert_eq!(
-        run::<Naive>(
+        run(
             owning_self_tail_calls::module,
             "terminal",
             Action::Call(args)
@@ -47,7 +42,7 @@ fn terminal_self_tail_call_uses_a_loop() {
 fn terminal_loop_locals_restart_for_each_invocation() {
     let args = [100_001.0.to_any(), 0.0.to_any()].to_array();
     assert_eq!(
-        run::<Naive>(
+        run(
             owning_self_tail_calls::module,
             "terminalLocals",
             Action::Call(args)
@@ -60,7 +55,7 @@ fn terminal_loop_locals_restart_for_each_invocation() {
 fn ordinary_loop_locals_restart_for_each_invocation() {
     let args = [100_001.0.to_any(), 0.0.to_any()].to_array();
     assert_eq!(
-        run::<Naive>(
+        run(
             owning_self_tail_calls::module,
             "ordinaryLocals",
             Action::Call(args)
@@ -73,7 +68,7 @@ fn ordinary_loop_locals_restart_for_each_invocation() {
 fn swapped_arguments_read_one_invocation_snapshot() {
     let args = [100_001.0.to_any(), 1.0.to_any(), 2.0.to_any()].to_array();
     assert_eq!(
-        run::<Naive>(
+        run(
             owning_self_tail_calls::module,
             "swapped",
             Action::Call(args)

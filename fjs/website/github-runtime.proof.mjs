@@ -7,8 +7,8 @@
 
 import { assert, assertEq, assertStructurallySame } from '../asserts/module.f.js'
 import { startGitHubLogin } from './github-runtime.mjs'
-import { encode } from '../basen/base64url/module.f.mjs'
-import { toVec } from '../types/uint8array/module.f.mjs'
+import { encode } from '../basen/base64url/module.f.js'
+import { toVec } from '../types/uint8array/module.mjs'
 
 const origin = /** @type {const} */ ('https://functionalscript.test')
 const callback = /** @type {const} */ (`${origin}/prs/`)
@@ -226,7 +226,7 @@ export const proof = /** @type {const} */ ({
     loginReturnsToProductionAndPreviewSites: async () => {
         const sites = /** @type {const} */ ([
             'https://functionalscript.functionalscript.workers.dev',
-            'https://functionalscript.com',
+            'https://fjs.dev',
             'https://codex-github-login-previews-functionalscript.functionalscript.workers.dev',
             'https://codex-github-login-functionalscript.functionalscript.workers.dev',
         ])

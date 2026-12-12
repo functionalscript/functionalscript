@@ -1,6 +1,5 @@
 //! The scaffolding the `BigInt` unit tests in this directory share.
 //!
-//! TODO: unit tests should not use `naive` or any other VM implementation.
 //! A test that uses only `BigInt`'s public API, as `int` and `pow2` do, can
 //! move out of the crate: to the operator corpus in `fjs/nanvm` when
 //! JavaScript has the same case, otherwise to `nanvm/lib/tests/` (see its
@@ -8,12 +7,12 @@
 //! or calls a private function, stays here: `unchecked_new` is private
 //! because it can build a value that is not normalized.
 
-use crate::{naive::Naive, sign::Sign};
+use crate::sign::Sign;
 
 use super::BigInt;
 
 /// The `BigInt` the tests compute with.
-pub type T = BigInt<Naive>;
+pub type T = BigInt;
 
 /// `value` as a `BigInt`.
 pub fn int(value: i64) -> T {

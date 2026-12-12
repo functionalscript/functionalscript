@@ -12,17 +12,17 @@ import { Buffer } from 'node:buffer'
 import { throws } from 'node:assert/strict'
 
 import { assert, assertEq, assertError, assertOk, assertStructurallySame } from '../../../asserts/module.f.js'
-import { identityAnalysis } from '../../../edag/analysis/module.f.mjs'
-import { _controlFlowFunctions } from '../../../edag/from_fast/control_flow.proof.f.mjs'
-import { fromFast } from '../../../edag/from_fast/module.f.mjs'
-import { fromAnalysis } from '../../../edag/to_fast/module.f.mjs'
+import { identityAnalysis } from '../../../edag/analysis/module.f.js'
+import { _controlFlowFunctions } from '../../../edag/from_fast/control_flow/module.f.js'
+import { fromFast } from '../../../edag/from_fast/module.f.js'
+import { fromAnalysis } from '../../../edag/to_fast/module.f.js'
 import { _fallbackFunction } from '../../../edag/to_fast/source/loops/fixtures.f.js'
-import { prepare } from '../../../js/ast/prepare/module.f.mjs'
-import { stringify as javascript } from '../../../js/ast/serializer/module.f.mjs'
-import { toText } from '../../../text/marked/module.f.mjs'
-import { _defaultExport, unresolved } from '../../edag/module.f.mjs'
-import { parse } from '../../source/module.f.mjs'
-import { tryMarked, tryModuleStringify, tryStringify } from '../module.f.mjs'
+import { prepare } from '../../../js/ast/prepare/module.f.js'
+import { stringify as javascript } from '../../../js/ast/serializer/module.f.js'
+import { toText } from '../../../text/marked/module.f.js'
+import { _defaultExport, unresolved } from '../../edag/module.f.js'
+import { parse } from '../../source/module.f.js'
+import { tryMarked, tryModuleStringify, tryStringify } from '../module.f.js'
 
 /** @type {(source: string) => Exp} */
 const sourceGraph = source => _defaultExport(unresolved(assertOk(parse('/control-flow.f.mjs')(source))).edag)
@@ -432,12 +432,14 @@ export const proof = /** @type {const} */ ({
             }
         }
     },
-    genuineLazySharedCommaKeepsPublicRefusal: async () => {
+    // The shared comma is read on every path that completes, in the selected
+    // operand or after it, so it is required where it stands and written.
+    sharedCommaReadOnEveryPathIsWritten: async () => {
         /** @type {Exp} */
         const shared = [',', [['()', ['arg', 1], []], ['[]', []]]]
         /** @type {Exp} */
         const graph = ['=>', 2, [], ['[]', [['?:', ['arg', 0], shared, 0], shared]]]
-        assertEq(assertError(tryStringify(graph)), 'a shared node reached from outside the lazy operand that establishes it')
+        assertEq(assertOk(tryStringify(graph)), 'export default ($0,$1)=>{const $2=(()=>{const $3=$1();return [];})();return [$0?$2:0,$2];};')
         const apply = await load(codeOnly(graph))
         for (const selected of [false, true]) {
             const result = apply(selected, complete)

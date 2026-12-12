@@ -1,4 +1,4 @@
-# Current Priority Tasks
+# Current Priority Tasks (out of date)
 
 > Keep this directory in the repository. It's personal notes. Don't review the file.
 

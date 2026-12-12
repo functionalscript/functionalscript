@@ -4,25 +4,19 @@
  * represented route `fjs compile` takes for a data output.
  */
 
-import { readdirSync, readFileSync } from 'node:fs'
+import { readdirSync } from 'node:fs'
 
-import { assert, assertEq, assertOk, assertStructurallySame } from '../../asserts/module.f.js'
-import { _transpileDefault } from '../../compiler/transpiler/module.f.mjs'
-import { pureOk } from '../../effects/module.f.mjs'
-import { vm } from '../../edag/amnesia/module.f.mjs'
-import { read } from '../../edag/value/property/module.f.mjs'
-import { virtualAt } from '../../effects/node/virtual/module.f.mjs'
-import runtimeEdag from '../../js/runtime/gen.edag.data.js'
-import { utf8 } from '../../text/module.f.mjs'
-import { corpus, exceptions, fixturesDirectory, undefinedDefault, withAliasing } from './module.f.mjs'
+import { assert, assertEq, assertStructurallySame } from '../../asserts/module.f.js'
+import { _transpileDefault } from '../../compiler/transpiler/module.f.js'
+import { virtualAt } from '../../effects/node/virtual/module.f.js'
+import { runNodeEffect } from '../../effects/node/module.mjs'
+import { runtime as embeddedRuntime } from '../../compiler/embedded_runtime/module.f.js'
+import { utf8 } from '../../text/module.f.js'
+import { corpus, exceptions, fixturesDirectory, undefinedDefault, withAliasing } from './module.f.js'
 
 const names = readdirSync(fixturesDirectory, { withFileTypes: true })
     .filter(entry => entry.isFile())
     .map(entry => entry.name)
-
-const root = Object.fromEntries(names
-    .filter(name => name.endsWith('.mjs'))
-    .map(name => [name, [utf8(readFileSync(`${fixturesDirectory}/${name}`, 'utf8'))]]))
 
 /** What Node makes of a fixture: its default export, or that it throws. @type {(name: string) => Promise<readonly [string, unknown?]>} */
 const reference = async name => {
@@ -34,26 +28,17 @@ const reference = async name => {
 }
 
 /**
- * The runtime the interpreter answers `startsWith` from: `fjs/js/runtime`'s
- * EDAG, which `npm run gen` writes beside its source, evaluated to its
- * export object and read for `runtime`, as `../proof.f.mjs` does.
- *
- * @type {import('../../edag/value/types.ts').Runtime}
- */
-const runtime = /** @type {import('../../edag/value/types.ts').Runtime} */ (assertOk(read(
-    vm({ frame: [], args: [] })(/** @type {import('../../edag/types.ts').Exp} */ (/** @type {unknown} */ (runtimeEdag))),
-    'runtime')))
-
-/**
  * What the interpreter makes of it, in the same shapes, under the runtime.
  * Only the error a module's own initialization raises is a throw; a parser
  * or loader error carries no `thrown` and stays a failure, so a fixture the
  * interpreter never ran cannot pass as one that throws.
  *
- * @type {(name: string) => readonly [string, unknown?]}
+ * Read through the Node effect runner so fixture imports can reach ordinary
+ * repository modules as well as sibling fixture helpers.
+ * @type {(name: string) => Promise<readonly [string, unknown?]>}
  */
-const interpreted = name => {
-    const [, result] = virtualAt(root)(_transpileDefault(pureOk(runtime))(name))
+const interpreted = async name => {
+    const result = await runNodeEffect(_transpileDefault(embeddedRuntime)(`${fixturesDirectory}/${name}`))
     if (result[0] === 'error') {
         return 'thrown' in result[1] ? ['throws'] : ['failed', result[1]]
     }
@@ -71,7 +56,7 @@ export const proof = {
     // running the compiled body as `vm/runtime.rs` pins it on NaNVM.
     searchBeforePosition: () => {
         const order = { 'order.f.js': [utf8("export default 'abc'.startsWith({ toString: () => { throw 'A' } }, 0n);")] }
-        const [, result] = virtualAt(order)(_transpileDefault(pureOk(runtime))('order.f.js'))
+        const [, result] = virtualAt(order)(_transpileDefault(embeddedRuntime)('order.f.js'))
         assertEq(result[0], 'error')
         assertStructurallySame(/** @type {{ thrown: unknown }} */ (result[1]).thrown, 'A')
     },
@@ -92,6 +77,6 @@ export const proof = {
     },
     /** The interpreter answers what Node answers, or both throw. */
     compared: Object.fromEntries(corpus(names).map(name => [name, async () => {
-        assertStructurallySame(aliased(interpreted(name)), aliased(await reference(name)))
+        assertStructurallySame(aliased(await interpreted(name)), aliased(await reference(name)))
     }])),
 }

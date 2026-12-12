@@ -1,14 +1,11 @@
 use super::Array;
-use crate::{
-    common::sized_index::SizedIndex,
-    vm::{Function, IVm},
-};
+use crate::{common::sized_index::SizedIndex, vm::Function};
 
-impl<A: IVm> Array<A> {
+impl Array {
     /// `Array.prototype.findIndex(f)`
     /// (<https://tc39.es/ecma262/#sec-array.prototype.findindex>): the index of the
     /// first element whose callback answers truthy, or `None`.
-    pub(crate) fn find_index(&self, f: &Function<A>) -> Option<u32> {
+    pub(crate) fn find_index(&self, f: &Function) -> Option<u32> {
         self.position(f, 0..self.length(), true)
     }
 }

@@ -2,10 +2,10 @@
 //! ([`l0-design.md`](../../../../doc/sasha-gil/wasm/l0-design.md)), as typed
 //! Rust over [`Any`].
 //!
-//! One function per L0 function, under its L0 name, generic over [`IVm`].
+//! Each function operates on NaNVM values under its L0 name.
 //! The types are Rust's, not the ABI's: an index is a `u32`, the bytes of
 //! a string or a bigint are a slice, a container is built through a
-//! [`Builder`], and [`call`] returns the value directly. `dup` and `drop` are
+//! [`Builder`], and [`call`] returns a value or panics. `dup` and `drop` are
 //! `Clone` and `Drop`, and an argument is borrowed unless the design says
 //! the function takes it.
 //!
@@ -16,7 +16,8 @@
 //! An object answers its properties as [`Object::own_entries`] lists them:
 //! each key once, array-index keys first, as a JavaScript host and the
 //! FunctionalScript view do. NaNVM keeps an object's properties as they
-//! were written, so a read computes that view each time.
+//! were written. The own-entries view reads canonical properties in place
+//! and otherwise maps their enumeration order to the original slots.
 
 pub mod abi;
 
@@ -27,8 +28,8 @@ use crate::{
     common::sized_index::SizedIndex,
     sign::Sign,
     vm::{
-        Any, Array, BigInt, Function, IFunction, IVm, Nullish, Number, Object, Property,
-        StaticCode, String, ToAny, ToArray, ToObject, ToString, Unpacked,
+        Any, Array, BigInt, Function, HostCode, Nullish, Number, Object, Property, String, ToAny,
+        ToArray, ToObject, ToString,
     },
 };
 
@@ -53,55 +54,56 @@ fn trap(name: &str, reason: &str) -> ! {
     panic!("l0.{name}: {reason}")
 }
 
-fn unpack<A: IVm>(v: &Any<A>) -> Unpacked<A> {
-    v.clone().into()
-}
-
 /// L0 `kind`.
-pub fn kind<A: IVm>(v: &Any<A>) -> Kind {
-    match unpack(v) {
-        Unpacked::Nullish(Nullish::Undefined) => Kind::Undefined,
-        Unpacked::Nullish(Nullish::Null) => Kind::Null,
-        Unpacked::Boolean(_) => Kind::Boolean,
-        Unpacked::Number(_) => Kind::Number,
-        Unpacked::String(_) => Kind::String,
-        Unpacked::BigInt(_) => Kind::BigInt,
-        Unpacked::Array(_) => Kind::Array,
-        Unpacked::Object(_) => Kind::Object,
-        Unpacked::Function(_) => Kind::Function,
+pub fn kind(v: &Any) -> Kind {
+    match v {
+        Any::Nullish(Nullish::Undefined) => Kind::Undefined,
+        Any::Nullish(Nullish::Null) => Kind::Null,
+        Any::Boolean(_) => Kind::Boolean,
+        Any::Number(_) => Kind::Number,
+        Any::String(_) => Kind::String,
+        Any::BigInt(_) => Kind::BigInt,
+        Any::Array(_) => Kind::Array,
+        Any::Object(_) => Kind::Object,
+        Any::Function(_) => Kind::Function,
     }
 }
 
 // Casts: the typed value inside an `any` of a known kind, or the trap.
 
-fn as_string<A: IVm>(name: &str, v: &Any<A>) -> String<A> {
-    v.clone()
-        .try_into()
-        .unwrap_or_else(|_| trap(name, "not a string"))
+fn as_string<'a>(name: &str, v: &'a Any) -> &'a String {
+    match v {
+        Any::String(value) => value,
+        _ => trap(name, "not a string"),
+    }
 }
 
-fn as_bigint<A: IVm>(name: &str, v: &Any<A>) -> BigInt<A> {
-    v.clone()
-        .try_into()
-        .unwrap_or_else(|_| trap(name, "not a bigint"))
+fn as_bigint<'a>(name: &str, v: &'a Any) -> &'a BigInt {
+    match v {
+        Any::BigInt(value) => value,
+        _ => trap(name, "not a bigint"),
+    }
 }
 
-fn as_array<A: IVm>(name: &str, v: &Any<A>) -> Array<A> {
-    v.clone()
-        .try_into()
-        .unwrap_or_else(|_| trap(name, "not an array"))
+fn as_array<'a>(name: &str, v: &'a Any) -> &'a Array {
+    match v {
+        Any::Array(value) => value,
+        _ => trap(name, "not an array"),
+    }
 }
 
-fn as_object<A: IVm>(name: &str, v: &Any<A>) -> Object<A> {
-    v.clone()
-        .try_into()
-        .unwrap_or_else(|_| trap(name, "not an object"))
+fn as_object<'a>(name: &str, v: &'a Any) -> &'a Object {
+    match v {
+        Any::Object(value) => value,
+        _ => trap(name, "not an object"),
+    }
 }
 
-fn as_function<A: IVm>(name: &str, v: &Any<A>) -> Function<A> {
-    v.clone()
-        .try_into()
-        .unwrap_or_else(|_| trap(name, "not a function"))
+fn as_function<'a>(name: &str, v: &'a Any) -> &'a Function {
+    match v {
+        Any::Function(value) => value,
+        _ => trap(name, "not a function"),
+    }
 }
 
 /// `i` when it indexes `n` positions.
@@ -115,55 +117,55 @@ fn index(name: &str, i: u32, n: u32) -> u32 {
 // Scalars.
 
 /// L0 `undefined`.
-pub fn undefined<A: IVm>() -> Any<A> {
+pub fn undefined() -> Any {
     Any::undefined()
 }
 
 /// L0 `null`.
-pub fn null<A: IVm>() -> Any<A> {
+pub fn null() -> Any {
     Nullish::Null.to_any()
 }
 
 /// L0 `to_f64`.
-pub fn to_f64<A: IVm>(v: &Any<A>) -> f64 {
-    let n: Number = v
-        .clone()
-        .try_into()
-        .unwrap_or_else(|_| trap("to_f64", "not a number"));
-    n.into()
+pub fn to_f64(v: &Any) -> f64 {
+    match v {
+        Any::Number(n) => f64::from(*n),
+        _ => trap("to_f64", "not a number"),
+    }
 }
 
 /// L0 `from_f64`. A `NaN` loses its payload.
-pub fn from_f64<A: IVm>(x: f64) -> Any<A> {
+pub fn from_f64(x: f64) -> Any {
     Number::from(x).to_any()
 }
 
 /// L0 `to_bool`.
-pub fn to_bool<A: IVm>(v: &Any<A>) -> bool {
-    v.clone()
-        .try_into()
-        .unwrap_or_else(|_| trap("to_bool", "not a boolean"))
+pub fn to_bool(v: &Any) -> bool {
+    match v {
+        Any::Boolean(b) => *b,
+        _ => trap("to_bool", "not a boolean"),
+    }
 }
 
 /// L0 `from_bool`, which also makes the constants `true` and `false`.
-pub fn from_bool<A: IVm>(b: bool) -> Any<A> {
+pub fn from_bool(b: bool) -> Any {
     b.to_any()
 }
 
 // Bytes.
 
 /// L0 `make_string`: a string of UTF-16 units.
-pub fn make_string<A: IVm>(units: &[u16]) -> Any<A> {
+pub fn make_string(units: &[u16]) -> Any {
     fits("make_string", units.len() as u64);
     units.iter().copied().to_string().to_any()
 }
 
 /// L0 `read_units`: the units of `s` from `start`, as many as `out` holds.
-pub fn read_units<A: IVm>(s: &Any<A>, start: u32, out: &mut [u16]) {
+pub fn read_units(s: &Any, start: u32, out: &mut [u16]) {
     let s = as_string("read_units", s);
     let range = range("read_units", start, out.len(), s.length());
     for (o, i) in out.iter_mut().zip(range) {
-        *o = s[i];
+        *o = s.item(i);
     }
 }
 
@@ -171,19 +173,19 @@ pub fn read_units<A: IVm>(s: &Any<A>, start: u32, out: &mut [u16]) {
 /// words, least significant first, in its canonical form only: no leading
 /// zero word, and the sign `0` for zero alone
 /// ([`l0-design.md` §19](../../../../doc/sasha-gil/wasm/l0-design.md#19-bigints-are-canonical)).
-pub fn make_bigint<A: IVm>(sign: i32, words: &[u64]) -> Any<A> {
+pub fn make_bigint(sign: i32, words: &[u64]) -> Any {
     let sign = match (sign, words.last()) {
         (0, None) => Sign::Positive,
         (1, Some(&w)) if w != 0 => Sign::Positive,
         (-1, Some(&w)) if w != 0 => Sign::Negative,
         _ => trap("make_bigint", "not canonical"),
     };
-    BigInt::<A>::normalize_new(sign, words.iter().copied()).to_any()
+    BigInt::normalize_new(sign, words.iter().copied()).to_any()
 }
 
 /// L0 `sign`: `0` for zero, `1` for a positive bigint and `-1` for a
 /// negative one.
-pub fn sign<A: IVm>(b: &Any<A>) -> i32 {
+pub fn sign(b: &Any) -> i32 {
     let b = as_bigint("sign", b);
     if b.length() == 0 {
         return 0;
@@ -196,11 +198,11 @@ pub fn sign<A: IVm>(b: &Any<A>) -> i32 {
 
 /// L0 `read_words`: the words of `b`'s magnitude from `start`, as many as
 /// `out` holds.
-pub fn read_words<A: IVm>(b: &Any<A>, start: u32, out: &mut [u64]) {
+pub fn read_words(b: &Any, start: u32, out: &mut [u64]) {
     let b = as_bigint("read_words", b);
     let range = range("read_words", start, out.len(), b.length());
     for (o, i) in out.iter_mut().zip(range) {
-        *o = b[i];
+        *o = b.item(i);
     }
 }
 
@@ -226,49 +228,58 @@ fn fits(name: &str, len: u64) {
 }
 
 /// L0 `unit`: the UTF-16 unit `i` of a string.
-pub fn unit<A: IVm>(s: &Any<A>, i: u32) -> u16 {
+pub fn unit(s: &Any, i: u32) -> u16 {
     let s = as_string("unit", s);
-    s[index("unit", i, s.length())]
+    s.item(index("unit", i, s.length()))
 }
 
 /// L0 `from_unit`: the string of one UTF-16 unit.
-pub fn from_unit<A: IVm>(u: u16) -> Any<A> {
+pub fn from_unit(u: u16) -> Any {
     [u].to_string().to_any()
 }
 
 /// L0 `concat`: two strings joined.
-pub fn concat<A: IVm>(a: &Any<A>, b: &Any<A>) -> Any<A> {
+pub fn concat(a: &Any, b: &Any) -> Any {
     let a = as_string("concat", a);
     let b = as_string("concat", b);
     fits("concat", u64::from(a.length()) + u64::from(b.length()));
-    a.index_iter().chain(b.index_iter()).to_string().to_any()
+    a.concat(b).to_any()
 }
 
 /// L0 `substring`: the units of `s` from `start` up to `end`, where
 /// `start <= end <= length`. It neither clamps nor counts from the end.
-pub fn substring<A: IVm>(s: &Any<A>, start: u32, end: u32) -> Any<A> {
+pub fn substring(s: &Any, start: u32, end: u32) -> Any {
     let s = as_string("substring", s);
     let end = index("substring", end, s.length() + 1);
     let start = index("substring", start, end + 1);
-    (start..end).map(|i| s[i]).to_string().to_any()
+    (start..end).map(|i| s.item(i)).to_string().to_any()
+}
+
+fn string_units(s: &String) -> impl Iterator<Item = u16> + '_ {
+    (0..s.length()).map(|i| s.item(i))
 }
 
 /// L0 `join`: the strings of an array joined, with `separator` between two
 /// of them ([`l0-design.md` §22](../../../../doc/sasha-gil/wasm/l0-design.md#22-building-in-one-pass)).
 /// Each item and the separator must be strings.
-pub fn join<A: IVm>(parts: &Any<A>, separator: &Any<A>) -> Any<A> {
+pub fn join(parts: &Any, separator: &Any) -> Any {
     let parts = as_array("join", parts);
     let separator = as_string("join", separator);
-    let parts: Vec<String<A>> = parts.index_iter().map(|p| as_string("join", &p)).collect();
-    let len = parts.iter().map(|p| u64::from(p.length())).sum::<u64>()
-        + u64::from(separator.length()) * parts.len().saturating_sub(1) as u64;
+    let count = parts.length();
+    let part_units = (0..count)
+        .map(|i| parts.with_item(i, |part| u64::from(as_string("join", part).length())))
+        .sum::<u64>();
+    let separator_units = u64::from(separator.length()) * u64::from(count.saturating_sub(1));
+    let len = part_units.saturating_add(separator_units);
     fits("join", len);
-    let mut units: Vec<u16> = Vec::with_capacity(len as usize);
-    for (i, p) in parts.into_iter().enumerate() {
+    let mut units = Vec::with_capacity(len as usize);
+    for i in 0..count {
         if i > 0 {
-            units.extend(separator.clone().index_iter());
+            units.extend(string_units(separator));
         }
-        units.extend(p.index_iter());
+        parts.with_item(i, |part| {
+            units.extend(string_units(as_string("join", part)))
+        });
     }
     units.to_string().to_any()
 }
@@ -276,19 +287,19 @@ pub fn join<A: IVm>(parts: &Any<A>, separator: &Any<A>) -> Any<A> {
 // Containers.
 
 /// An open container: what L0's `begin_array` and `begin_object` answer,
-/// filled by `push` or `push_property` with exactly the number of items it
+/// filled by `push`, `push_all` or `push_property` with exactly the number of items it
 /// was begun with, then sealed.
-pub struct Builder<A: IVm> {
+pub struct Builder {
     len: u32,
-    items: Items<A>,
+    items: Items,
 }
 
-enum Items<A: IVm> {
-    Array(Vec<Any<A>>),
-    Object(Vec<Property<A>>),
+enum Items {
+    Array(Vec<Any>),
+    Object(Vec<Property>),
 }
 
-impl<A: IVm> Builder<A> {
+impl Builder {
     fn count(&self) -> usize {
         match &self.items {
             Items::Array(items) => items.len(),
@@ -303,7 +314,7 @@ impl<A: IVm> Builder<A> {
     }
 
     /// L0 `push`: the next item of an array. It takes `v`.
-    pub fn push(&mut self, v: Any<A>) {
+    pub fn push(&mut self, v: Any) {
         self.has_room("push");
         match &mut self.items {
             Items::Array(items) => items.push(v),
@@ -311,11 +322,28 @@ impl<A: IVm> Builder<A> {
         }
     }
 
+    /// L0 `push_all`: each item of the array `a`, in its order, as the next
+    /// items of an array. It borrows `a`.
+    pub fn push_all(&mut self, a: &Any) {
+        let a = as_array("push_all", a);
+        let len = a.length();
+        let room = self.len as usize - self.count();
+        match &mut self.items {
+            Items::Array(items) if len as usize <= room => {
+                items.extend((0..len).map(|i| a.item(i)))
+            }
+            Items::Array(_) => trap("push_all", "full"),
+            Items::Object(_) => trap("push_all", "not an array builder"),
+        }
+    }
+
     /// L0 `push_property`: the next property of an object. It takes `key`,
     /// which must be a string, and `v`.
-    pub fn push_property(&mut self, key: Any<A>, v: Any<A>) {
+    pub fn push_property(&mut self, key: Any, v: Any) {
         self.has_room("push_property");
-        let key = as_string("push_property", &key);
+        let Any::String(key) = key else {
+            trap("push_property", "not a string")
+        };
         match &mut self.items {
             Items::Object(properties) => properties.push((key, v)),
             Items::Array(_) => trap("push_property", "not an object builder"),
@@ -325,14 +353,14 @@ impl<A: IVm> Builder<A> {
     /// L0 `seal`: the container. An object keeps each key once, at its
     /// first position with its last value, as the literal `{ a: 1, a: 2 }`
     /// does.
-    pub fn seal(self) -> Any<A> {
+    pub fn seal(self) -> Any {
         if self.count() != self.len as usize {
             trap("seal", "not full")
         }
         match self.items {
             Items::Array(items) => items.to_array().to_any(),
             Items::Object(properties) => {
-                let o: Object<A> = properties.to_object();
+                let o: Object = properties.to_object();
                 o.own_entries().to_object().to_any()
             }
         }
@@ -340,7 +368,7 @@ impl<A: IVm> Builder<A> {
 }
 
 /// L0 `begin_array`: a builder of an array of `len` items.
-pub fn begin_array<A: IVm>(len: u32) -> Builder<A> {
+pub fn begin_array(len: u32) -> Builder {
     Builder {
         len,
         items: Items::Array(Vec::with_capacity(len as usize)),
@@ -349,7 +377,7 @@ pub fn begin_array<A: IVm>(len: u32) -> Builder<A> {
 
 /// L0 `begin_object`: a builder of an object of `len` properties, before
 /// repeated keys merge.
-pub fn begin_object<A: IVm>(len: u32) -> Builder<A> {
+pub fn begin_object(len: u32) -> Builder {
     Builder {
         len,
         items: Items::Object(Vec::with_capacity(len as usize)),
@@ -360,13 +388,13 @@ pub fn begin_object<A: IVm>(len: u32) -> Builder<A> {
 /// ([`l0-design.md` §18](../../../../doc/sasha-gil/wasm/l0-design.md#18-what-length-item-and-key-mean-for-each-kind)):
 /// a string's UTF-16 units, a bigint's `u64` words, an array's items, an
 /// object's properties, and a function's declared parameters.
-pub fn length<A: IVm>(v: &Any<A>) -> u32 {
-    match unpack(v) {
-        Unpacked::String(s) => s.length(),
-        Unpacked::BigInt(b) => b.length(),
-        Unpacked::Array(a) => a.length(),
-        Unpacked::Object(o) => o.own_entries().len() as u32,
-        Unpacked::Function(f) => f.length(),
+pub fn length(v: &Any) -> u32 {
+    match v {
+        Any::String(s) => s.length(),
+        Any::BigInt(b) => b.length(),
+        Any::Array(a) => a.length(),
+        Any::Object(o) => o.own_entries().len() as u32,
+        Any::Function(f) => f.length(),
         _ => trap(
             "length",
             "not a string, a bigint, an array, an object or a function",
@@ -376,33 +404,33 @@ pub fn length<A: IVm>(v: &Any<A>) -> u32 {
 
 /// L0 `item`: the item `i` of an array, or the value of the property `i`
 /// of an object.
-pub fn item<A: IVm>(v: &Any<A>, i: u32) -> Any<A> {
-    match unpack(v) {
-        Unpacked::Array(a) => a[index("item", i, a.length())].clone(),
-        Unpacked::Object(o) => property("item", &o, i).1,
+pub fn item(v: &Any, i: u32) -> Any {
+    match v {
+        Any::Array(a) => a.item(index("item", i, a.length())),
+        Any::Object(o) => {
+            let entries = o.own_entries();
+            entries.value_at(index("item", i, entries.len() as u32))
+        }
         _ => trap("item", "not an array or an object"),
     }
 }
 
 /// L0 `key`: the key of the property `i` of an object.
-pub fn key<A: IVm>(o: &Any<A>, i: u32) -> Any<A> {
-    property("key", &as_object("key", o), i).0.to_any()
-}
-
-fn property<A: IVm>(name: &str, o: &Object<A>, i: u32) -> Property<A> {
-    let mut entries = o.own_entries();
-    let i = index(name, i, entries.len() as u32);
-    entries.swap_remove(i as usize)
+pub fn key(o: &Any, i: u32) -> Any {
+    let entries = as_object("key", o).own_entries();
+    entries
+        .key_at(index("key", i, entries.len() as u32))
+        .to_any()
 }
 
 /// L0 `find`: the index of the property `key` of an object, or `-1`. The
 /// key must be a string.
-pub fn find<A: IVm>(o: &Any<A>, key: &Any<A>) -> i32 {
+pub fn find(o: &Any, key: &Any) -> i32 {
     let o = as_object("find", o);
     let key = as_string("find", key);
     o.own_entries()
-        .iter()
-        .position(|(k, _)| *k == key)
+        .keys()
+        .position(|k| k == *key)
         .map_or(-1, |i| i as i32)
 }
 
@@ -411,50 +439,46 @@ pub fn find<A: IVm>(o: &Any<A>, key: &Any<A>) -> i32 {
 /// L0 `make_function`: a function of `code` over `frame`, a sealed array,
 /// declaring `length` parameters. NaNVM keeps a function's text as a
 /// `&'static str`, where L0 passes a string value.
-pub fn make_function<A: IVm>(
-    code: StaticCode<A>,
-    frame: Any<A>,
-    length: u32,
-    text: Option<&'static str>,
-) -> Any<A> {
-    let frame = as_array("make_function", &frame);
-    A::static_function(code, length, frame, text).to_any()
+pub fn make_function(code: HostCode, frame: Any, length: u32, text: Option<&'static str>) -> Any {
+    let Any::Array(frame) = frame else {
+        trap("make_function", "not an array")
+    };
+    Function::host_function(code, length, frame, text).to_any()
 }
 
-/// L0 `call`: `f` called with `args`, a sealed array. A VM throw unwinds.
-pub fn call<A: IVm>(f: &Any<A>, args: &Any<A>) -> Any<A> {
+/// L0 `call` calls `f` with `args`, a sealed array. A throw propagates to the host.
+pub fn call(f: &Any, args: &Any) -> Any {
     let f = as_function("call", f);
-    f.call(as_array("call", args))
+    f.call(as_array("call", args).clone())
 }
 
 /// L0 `frame`: the item `i` of the frame of the function whose code is
 /// running, read through the code's `self_`.
-pub fn frame<A: IVm>(self_: &A::InternalFunction, i: u32) -> Any<A> {
-    let frame = A::frame(self_);
-    frame[index("frame", i, frame.length())].clone()
+pub fn frame(self_: &Function, i: u32) -> Any {
+    let frame = self_.frame();
+    frame.item(index("frame", i, frame.len() as u32) as usize)
 }
 
 /// L0 `text`: a function's text, or `undefined` for a function that has
 /// none.
-pub fn text<A: IVm>(f: &Any<A>) -> Any<A> {
+pub fn text(f: &Any) -> Any {
     as_function("text", f)
-        .internal()
-        .text()
-        .map_or_else(Any::undefined, Any::from)
+        .source_text()
+        .map_or_else(Any::undefined, |s| s.to_any())
 }
 
 // Identity.
 
 /// L0 `same`: whether two arrays, objects or functions are the same value.
 /// A primitive traps: L1 compares those by content.
-pub fn same<A: IVm>(a: &Any<A>, b: &Any<A>) -> bool {
-    match (unpack(a), unpack(b)) {
-        (Unpacked::Array(a), Unpacked::Array(b)) => a == b,
-        (Unpacked::Object(a), Unpacked::Object(b)) => a == b,
-        (Unpacked::Function(a), Unpacked::Function(b)) => a == b,
+pub fn same(a: &Any, b: &Any) -> bool {
+    match (a, b) {
+        (Any::Array(a), Any::Array(b)) => a == b,
+        (Any::Object(a), Any::Object(b)) => a == b,
+        (Any::Function(a), Any::Function(b)) => a == b,
         (
-            Unpacked::Array(_) | Unpacked::Object(_) | Unpacked::Function(_),
-            Unpacked::Array(_) | Unpacked::Object(_) | Unpacked::Function(_),
+            Any::Array(_) | Any::Object(_) | Any::Function(_),
+            Any::Array(_) | Any::Object(_) | Any::Function(_),
         ) => false,
         _ => trap("same", "not an array, an object or a function"),
     }

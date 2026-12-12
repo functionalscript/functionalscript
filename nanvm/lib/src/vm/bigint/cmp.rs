@@ -1,21 +1,21 @@
-use crate::vm::{IVm, bigint::BigInt};
+use crate::vm::bigint::BigInt;
 use std::cmp::Ordering;
 
-impl<A: IVm> PartialOrd for BigInt<A> {
+impl PartialOrd for BigInt {
     fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
         Some(self.cmp(other))
     }
 }
 
-/// The single owner of how two `BigInt`s relate: [`PartialEq`] (in
-/// `partial_eq.rs`) and [`PartialOrd`] both delegate here.
+/// Numeric ordering, also used for equality unless both operands are static
+/// literals.
 ///
 /// Invariant: both operands are normalized — no leading (most-significant)
 /// zero words, and zero is always `Sign::Positive` with no words (no negative
 /// zero). That is what makes the sign order sound (a negative value is always
 /// below a positive one) and what `abs_cmp_vec` asserts; a non-normalized
 /// operand panics.
-impl<A: IVm> Ord for BigInt<A> {
+impl Ord for BigInt {
     fn cmp(&self, rhs: &Self) -> Ordering {
         use crate::sign::Sign;
 

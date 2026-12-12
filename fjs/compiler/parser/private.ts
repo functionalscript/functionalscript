@@ -26,6 +26,7 @@ export type ValueSpread = readonly ['...', SourceValue]
 export type ValueStatic = readonly [StaticId]
 export type ValueEntryFunction = readonly ['entry']
 export type ValueHasEntryFunction = readonly ['hasEntry']
+export type ValueRefMap = readonly ['refMap']
 export type ValueIntrinsic = readonly [IntrinsicId]
 export type ValueAccess = _Access<SourceValue>
 export type ValueCall = _Call<SourceValue>
@@ -40,7 +41,7 @@ export type ValueObject = _Object<SourceValue>
 
 export type _Counted<T> = { readonly index: number; readonly done: List<T> }
 export type _ContainerFrame = _Counted<ValueItem | ValueMember> & { readonly container: Container; readonly key: readonly [SourceValue] | null }
-export type _CallFrame = _Counted<ValueItem> & { readonly call: readonly ['()', Node, readonly SyntaxItem[]] }
+export type _CallFrame = _Counted<ValueItem> & { readonly tryFold?: boolean; readonly call: readonly ['()', Node, readonly SyntaxItem[]] }
 export type _AccessFrame = { readonly key: SyntaxKey; readonly method: boolean }
 export type _IndexFrame = { readonly indexed: SourceValue }
 export type _ChainPart = { readonly value: Node } | { readonly key: SyntaxKey, readonly method: boolean }
@@ -113,6 +114,7 @@ export type _Frame = _ScopedFrame | _ContainerFrame | _CallFrame | _AccessFrame 
 export type _Stack = { readonly top: _Frame; readonly rest: _Stack } | null
 /** A named declaration's value entered under its name: the word, its binding, and whether the declaration is a variable's. */
 export type _Self = readonly [string, BindingId, boolean]
-export type _Step = readonly ['region', _LoopBodyFrame] | readonly ['enter', Node] | readonly ['define', Node, _Self] | Result<SourceValue, ParseError>
+/** Rounds schedule their continuation here, so defaults and regions never recurse through helpers. */
+export type _Step = readonly ['pattern', _PatternFrame] | readonly ['parameter', _LateFrame] | readonly ['region', _LoopBodyFrame] | readonly ['enter', Node] | readonly ['define', Node, _Self] | Result<SourceValue, ParseError>
 export type _State = readonly [stack: _Stack, scope: _Scope, step: _Step]
 export type _Evaluated = { readonly value: SourceValue; readonly scope: _Scope }

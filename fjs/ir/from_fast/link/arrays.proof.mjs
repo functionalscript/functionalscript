@@ -1,0 +1,200 @@
+/**
+ * Host proof of a program that builds its arrays and objects in the IR heap
+ * ([containers.md](../../../../doc/sasha-gil/ir/containers.md), the
+ * lowering with `containers: true`, the default): a program lowered over L1 with the
+ * debug paged heap, whose arrays are blocks of the IR heap, reads their
+ * length and items through L1, which takes an array of either heap, spreads
+ * an array of NaNVM's, which the host hands it, into one of its own,
+ * compares an array with itself, and keeps a constant array through the
+ * recount that the host's `recover` runs after a caught throw. An array that
+ * crosses into NaNVM, as a result, a property of an object of NaNVM's or
+ * the argument of a function read as a value, is its NaNVM copy, which it
+ * keeps, so it is the same as the copy, and a constant array crosses as
+ * one copy until a `recover` revokes it. Its objects are the IR heap's too:
+ * a property read, a key that a spread repeats, which keeps its first place
+ * and takes its last value, a spread of an object of NaNVM's, a long key, a
+ * missing key, identity, and a constant object through the recount. The
+ * effect is the run on the host's WebAssembly engine, through its imports.
+ *
+ * Prefer `node --test` for this file
+ * ([fjs/AGENTS.md §1.6](../../../AGENTS.md#16-a-host-proof-is-for-an-effect-and-for-nothing-else)).
+ */
+
+import { readFileSync } from 'node:fs'
+import { assert, assertEq, assertOk } from '../../../asserts/module.f.js'
+import { write } from '../../../media/wasm/binary/write/module.f.js'
+import { check } from '../../check/module.f.js'
+import { admitHostObjects, counting, dropAdmitted } from '../../l0/host/count/module.mjs'
+import { lifetime } from '../../lifetime/module.f.js'
+import { host as nativeHost } from '../../native/host/module.mjs'
+import { isRefBits } from '../../runtime/box/module.f.js'
+import { irHeapSlot, withIrHeap } from '../../runtime/heap/bracket.mjs'
+import { emitB } from '../../runtime/string/short.f.js'
+import { emit } from '../../wasm/module.f.js'
+import { layoutOf } from '../../wasm/testlib.mjs'
+import { lower } from '../module.f.js'
+import { l1Runtime, l1Whole, sourceOf } from '../testlib.f.js'
+import { errorTable } from './module.f.js'
+
+const here = (/** @type {string} */ path) => new URL(path, import.meta.url)
+
+/** A program of arrays of its own: literals, nested, spread, compared, and a constant one, and a call that throws. */
+const text = [
+    "import { join } from '../l0/module.f.js'",
+    "const kept = [1, 'ab' + 'cdefgh', [2, 3]]",
+    "const keptObject = { s: 'ab' + 'cdefgh', list: [1, 2] }",
+    '/** @type {() => any} */',
+    'export const second = () => [1, 2, 3][1]',
+    '/** @type {() => any} */',
+    "export const count = () => [1, 'ab' + 'cdefgh', [3], 4].length",
+    '/** @type {() => any} */',
+    'export const nested = () => [[1, 2], [3]][0][1]',
+    '/** @type {(x: any) => any} */',
+    'export const spread = x => [...[1, 2], ...x, 5].length',
+    '/** @type {(x: any) => any} */',
+    'export const spreadItem = x => [...x, 5][1]',
+    '/** @type {() => any} */',
+    'export const same = () => { const a = [1]; return a === a }',
+    '/** @type {() => any} */',
+    'export const other = () => [1] === [1]',
+    '/** @type {() => any} */',
+    'export const readKept = () => kept[2][1]',
+    '/** @type {(x: any) => any} */',
+    'export const fail = x => x.y',
+    '/** @type {() => any} */',
+    "export const list = () => [1, 'ab' + 'cdefgh', [2, [3]], 'x']",
+    '/** @type {() => any} */',
+    'export const keptList = () => kept',
+    '/** @type {() => any} */',
+    'export const inObject = () => { const a = [1, [2]]; const o = { a, b: a }; return [o.a === a, o.b === o.a, o.a === [1, [2]]] }',
+    '/** @type {() => any} */',
+    'export const inObjectRead = () => ({ a: [1, 2] })',
+    '/** @type {(y: any) => any} */',
+    "export const viaValue = y => { const f = x => x.length + y; return [f][0]([1, 'ab' + 'cdefgh']) }",
+    '/** @type {(x: any) => any} */',
+    'export const field = x => ({ a: x, b: { c: x } }).b.c',
+    '/** @type {(x: any) => any} */',
+    'export const lastValue = x => ({ ...x, a: 3 })',
+    '/** @type {(x: any) => any} */',
+    'export const spreadHost = x => ({ ...x, c: 3 })',
+    '/** @type {(x: any) => any} */',
+    'export const readHost = x => x.a + x.b',
+    '/** @type {(x: any) => any} */',
+    'export const longKey = x => ({ a: [x], abcdefghijklmnop: x }).abcdefghijklmnop',
+    '/** @type {(x: any) => any} */',
+    'export const missing = x => ({ a: x }).b',
+    '/** @type {() => any} */',
+    'export const readKeptObject = () => keptObject.s.length + keptObject.list[1]',
+    '/** @type {(x: any) => any} */',
+    'export const sameObject = x => { const o = { a: x }; return [o === o, o === { a: x }] }',
+    '/** @type {(x: any) => any} */',
+    "export const text = x => '' + [1, 'ab' + 'cdefgh', [2, x], null]",
+    '/** @type {(x: any) => any} */',
+    "export const shortText = x => '' + [x]",
+    '/** @type {(x: any) => any} */',
+    "export const hostText = x => '' + x",
+    '/** @type {(x: any) => any} */',
+    "export const joined = x => join(['ab', x, 'ab' + 'cdefgh'], ', ')",
+    '/** @type {(x: any) => any} */',
+    "export const joinedShort = x => join([x, ''], '')",
+    '/** @type {(x: any) => any} */',
+    "export const joinedHost = x => join(x, '-')",
+].join('\n')
+
+/** The program, lowered over L1 with the debug paged heap and its arrays in the IR heap, and compiled. */
+const compiled = (() => {
+    const errors = assertOk(errorTable(assertOk(sourceOf(readFileSync(here('../../../wasm/runtime/l1/error/module.f.js'), 'utf8'))).fast))
+    const l1Source = assertOk(sourceOf(readFileSync(here('../../../wasm/runtime/l1/module.f.js'), 'utf8')))
+    const l1 = assertOk(lower(l1Whole, l1Runtime(errors))(l1Source.fast, l1Source.imports))
+    const { fast, imports } = assertOk(sourceOf(text))
+    const program = assertOk(lower({}, { ...l1Runtime(errors), l1, debug: true, containers: true })(fast, imports))
+    return new WebAssembly.Module(new Uint8Array(write(emit(assertOk(check(assertOk(lifetime(program))))))))
+})()
+
+export const proof = {
+    // Each export reads its arrays where it made them, and the constant survives a caught throw's recount.
+    run: () => {
+        const { data, scratch, entries } = layoutOf(compiled)
+        const irHeap = irHeapSlot()
+        const h = withIrHeap(counting([], data, entries, emitB, scratch), irHeap.bracket)
+        const { exports } = new WebAssembly.Instance(compiled, {
+            'fjs:l0': h.imports,
+            'fjs:l1-native': nativeHost(h.read, h.made ?? h.own, h.fail),
+        })
+        assert(irHeap.bind(exports, k => `heap.${k}`))
+        // a throw of the program waits in its Heap, which the host reads through its exports (no-Rust 7b3)
+        assert(h.bind?.(exports) === true)
+        const init = /** @type {() => void} */ (exports.init)
+        init()
+        h.keep()
+        /** The value that the export `name` answers for `args`, read by the host, its owner dropped. @type {(name: string, ...args: readonly unknown[]) => unknown} */
+        const run = (name, ...args) => {
+            const f = /** @type {(...xs: readonly bigint[]) => bigint} */ (exports[name])
+            const owned = admitHostObjects(exports, h.own, args)
+            const r = f(...owned.map(a => a.box))
+            owned.forEach(b => dropAdmitted(exports, h.imports.drop, b))
+            const got = h.read(r)
+            h.imports.drop(r)
+            return got
+        }
+        assertEq(run('second'), 2)
+        assertEq(run('count'), 4)
+        assertEq(run('nested'), 2)
+        assertEq(run('spread', [3, 4]), 5)
+        assertEq(run('spreadItem', ['a', 'b']), 'b')
+        assertEq(run('same'), true)
+        assertEq(run('other'), false)
+        assertEq(run('readKept'), 3)
+        let threw = false
+        try { /** @type {(x: bigint) => bigint} */ (exports.fail)(h.own(undefined)) } catch { threw = true }
+        assert(threw)
+        assert(h.has_thrown() !== 0)
+        h.imports.drop(h.thrown())
+        h.recover()
+        assertEq(run('readKept'), 3)
+        // the host's next call: what NaNVM holds now is kept, and the Heap's mark is where its roots are now
+        h.keep()
+        // an array that crosses into NaNVM, as a result, a property or an argument, is its NaNVM copy, which it keeps:
+        // the same as it, so a crossing of the constant twice answers one copy
+        assertEq(JSON.stringify(run('list')), '[1,"abcdefgh",[2,[3]],"x"]')
+        const keptList = /** @type {() => bigint} */ (exports.keptList)
+        const [k1, k2] = [keptList(), keptList()]
+        assertEq(k1, k2)
+        // NaNVM's, not the IR heap's, whose arrays are of kind nibble 11
+        assert(isRefBits(k1) && ((k1 >> 48n) & 0xFn) !== 11n)
+        assertEq(JSON.stringify(h.read(k1)), '[1,"abcdefgh",[2,3]]')
+        h.imports.drop(k1)
+        h.imports.drop(k2)
+        assertEq(JSON.stringify(run('inObject')), '[true,true,false]')
+        assertEq(JSON.stringify(run('inObjectRead')), '{"a":[1,2]}')
+        assertEq(run('viaValue', 1), 3)
+        // objects of the IR heap: a property read, a repeated key's first place and last value, a spread of NaNVM's
+        // object into one of the IR heap, a long key, a missing key, identity, and a constant
+        // object that a caught throw's recount keeps
+        assertEq(run('field', 7), 7)
+        assertEq(JSON.stringify(run('lastValue', { a: 1, b: 2 })), '{"a":3,"b":2}')
+        assertEq(JSON.stringify(run('spreadHost', { a: 1 })), '{"a":1,"c":3}')
+        assertEq(run('readHost', { a: 1, b: 2 }), 3)
+        assertEq(run('longKey', 5), 5)
+        assertEq(run('missing', 1), undefined)
+        assertEq(JSON.stringify(run('sameObject', 1)), '[true,false]')
+        assertEq(run('readKeptObject'), 10)
+        // an array's string, which L1 joins in NaNVM, and L0's `join` of an array of the IR heap, which joins there,
+        // and of a host array, which NaNVM joins
+        assertEq(run('text', 'xyz'), '1,abcdefgh,2,xyz,')
+        assertEq(run('shortText', 'a'), 'a')
+        assertEq(run('hostText', [1, 'abcdefgh']), '1,abcdefgh')
+        assertEq(run('joined', 'x'), 'ab, x, abcdefgh')
+        assertEq(run('joinedShort', 'ab'), 'ab')
+        assertEq(run('joinedHost', ['a', 'b']), 'a-b')
+        // a caught throw's recover revokes the root that parks a copy, and the next crossing makes a new one
+        let again = false
+        try { /** @type {(x: bigint) => bigint} */ (exports.fail)(h.own(undefined)) } catch { again = true }
+        assert(again)
+        h.imports.drop(h.thrown())
+        h.recover()
+        assertEq(JSON.stringify(run('keptList')), '[1,"abcdefgh",[2,3]]')
+        assertEq(run('readKept'), 3)
+        assertEq(run('readKeptObject'), 10)
+    },
+}

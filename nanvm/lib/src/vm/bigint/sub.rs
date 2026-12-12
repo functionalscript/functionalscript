@@ -1,10 +1,9 @@
 use core::ops::Sub;
 
-use crate::vm::{BigInt, IVm};
+use crate::vm::BigInt;
 
-/// `-`, or the `RangeError` of a difference longer than `MAX_WORDS` words, as
-/// `+`, `*` and `<<` throw for a result that long.
-impl<A: IVm> Sub for BigInt<A> {
+/// Throws a `RangeError` if the difference exceeds `MAX_WORDS` words.
+impl Sub for BigInt {
     type Output = Self;
     fn sub(self, rhs: Self) -> Self::Output {
         let rhs_sign = rhs.sign().flip();

@@ -2,12 +2,12 @@ use super::{Array, create::create};
 use crate::{
     common::sized_index::SizedIndex,
     vm::{
-        Any, IVm,
+        Any,
         position::{clamped, relative},
     },
 };
 
-impl<A: IVm> Array<A> {
+impl Array {
     /// `Array.prototype.toSpliced(start, skip, ...items)`
     /// (<https://tc39.es/ecma262/#sec-array.prototype.tospliced>): a copy with
     /// `skip` elements from `start` removed and `items` put in their place.
@@ -19,14 +19,9 @@ impl<A: IVm> Array<A> {
     /// clamped to what remains — so `toSpliced(0)` empties the array where
     /// `toSpliced(0, undefined)` removes nothing. A result past the length
     /// limit is the `RangeError` [`create`] throws.
-    pub(crate) fn to_spliced(
-        &self,
-        start: Option<Any<A>>,
-        skip: Option<Any<A>>,
-        items: Array<A>,
-    ) -> Array<A> {
+    pub(crate) fn to_spliced(&self, start: Option<Any>, skip: Option<Any>, items: Array) -> Array {
         let len = self.length();
-        let undefined = || Any::undefined();
+        let undefined = Any::undefined;
         let from = clamped(relative(start.clone().unwrap_or_else(undefined), len), len);
         let remaining = len - from;
         let skip = match (start, skip) {
@@ -38,9 +33,9 @@ impl<A: IVm> Array<A> {
         create(
             new_len,
             (0..from)
-                .map(|i| self[i].clone())
+                .map(|i| self.item(i))
                 .chain(items)
-                .chain((from + skip..len).map(|i| self[i].clone())),
+                .chain((from + skip..len).map(|i| self.item(i))),
         )
     }
 }
@@ -48,22 +43,17 @@ impl<A: IVm> Array<A> {
 #[cfg(test)]
 mod tests {
     use super::Array;
-    use crate::{
-        naive::Naive,
-        vm::{Any, ToAny, ToArray},
-    };
+    use crate::vm::{Any, ToAny, ToArray};
 
-    type A = Naive;
-
-    fn spliced(start: Option<Any<A>>, skip: Option<Any<A>>, items: &[f64]) -> Vec<Any<A>> {
-        let a: Array<A> = [1.0.to_any(), 2.0.to_any(), 3.0.to_any()].to_array();
-        let items: Array<A> = items.iter().map(|v| (*v).to_any()).to_array();
+    fn spliced(start: Option<Any>, skip: Option<Any>, items: &[f64]) -> Vec<Any> {
+        let a: Array = [1.0.to_any(), 2.0.to_any(), 3.0.to_any()].to_array();
+        let items: Array = items.iter().map(|v| (*v).to_any()).to_array();
         a.to_spliced(start, skip, items).into_iter().collect()
     }
-    fn n(v: f64) -> Option<Any<A>> {
+    fn n(v: f64) -> Option<Any> {
         Some(v.to_any())
     }
-    fn ns(v: &[f64]) -> Vec<Any<A>> {
+    fn ns(v: &[f64]) -> Vec<Any> {
         v.iter().map(|v| (*v).to_any()).collect()
     }
 

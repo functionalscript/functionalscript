@@ -20,11 +20,13 @@
  * operators `+ - * /` and unary `-`, the relations `< <= > >=`, the
  * member read `a[k]`, a call of an unknown value, and the iterations:
  * array spread, `for...of` and array destructuring of an unknown value
- * through `toIterable`, and object spread through `objectSpread`.
+ * through `toIterable`, and object spread through `objectSpread`; and the
+ * method calls `charCodeAt`, `at`, `every` and `filter`, which a program
+ * calls with the receiver, since NaNVM reads no prototype member.
  *
- * A thrown value copies the text NaNVM throws for the same case
- * ([`error.rs`](../../../../nanvm/lib/src/vm/error.rs)), so a native
- * substitution and its body throw the same value.
+ * A thrown value is one of [`error`](./error/module.f.js), each the text
+ * NaNVM throws for the same case, so a native substitution and its body
+ * throw the same value.
  *
  * @module
  */
@@ -35,9 +37,11 @@ import {
     fromUnit, item, join, kind, length, same, substring, text, unit,
 } from '../l0/module.f.js'
 import {
-    bigintAdd, bigintDivide, bigintEquals, bigintLess, bigintMultiply, bigintNegate, bigintSubtract,
-    bigintToString, numberToString, stringToNumber,
+    bigintAdd, bigintAnd, bigintDivide, bigintEquals, bigintLess, bigintMultiply, bigintNegate, bigintRemainder,
+    bigintShiftRight, bigintSubtract, bigintToNumber, bigintToString, numberAnd, numberRemainder, numberShiftRight, numberToString,
+    stringToNumber,
 } from './native/module.f.js'
+import { error } from './error/module.f.js'
 
 /** The answer of `typeof` for each kind tag, in tag order. */
 const typeNames = /** @type {const} */ (['undefined', 'object', 'boolean', 'number', 'string', 'bigint', 'object', 'object', 'function'])
@@ -143,7 +147,7 @@ const isPrimitive = v => kind(v) < ARRAY
  * @type {(t: unknown) => string}
  */
 export const functionText = t => {
-    if (kind(t) !== STRING) { throw 'TypeError: Cannot convert a function to its text' }
+    if (kind(t) !== STRING) { throw error.functionText }
     return /** @type {string} */ (t)
 }
 
@@ -180,7 +184,7 @@ const objectToPrimitive = (o, preferString) => {
     const first = preferString ? toString() : valueOf()
     if (length(first) !== 0) { return item(first, 0) }
     const second = preferString ? valueOf() : toString()
-    if (length(second) === 0) { throw 'TypeError: Cannot convert to primitive value' }
+    if (length(second) === 0) { throw error.cannotConvertToPrimitive }
     return item(second, 0)
 }
 
@@ -201,7 +205,7 @@ export const toString = v => {
     if (k === UNDEFINED) { return 'undefined' }
     if (k === NULL) { return 'null' }
     if (k === BOOLEAN) { return asBoolean(v) ? 'true' : 'false' }
-    if (k === NUMBER) { return numberToString(v) }
+    if (k === NUMBER) { return numberToString(asNumber(v)) }
     if (k === STRING) { return /** @type {string} */ (v) }
     if (k === BIGINT) { return bigintToString(v) }
     if (k === FUNCTION) { return functionText(text(v)) }
@@ -243,7 +247,7 @@ export const toNumber = v => {
     if (k === BOOLEAN) { return asBoolean(v) ? 1 : 0 }
     if (k === NUMBER) { return asNumber(v) }
     if (k === STRING) { return stringToNumber(v) }
-    if (k === BIGINT) { throw 'TypeError: Cannot convert a BigInt value to a number' }
+    if (k === BIGINT) { throw error.bigintToNumber }
     return toNumber(toPrimitive(v, false))
 }
 
@@ -259,6 +263,19 @@ export const toNumeric = v => {
     if (kind(v) === FUNCTION) { return NaN }
     const p = toPrimitive(v, false)
     return kind(p) === BIGINT ? p : toNumber(p)
+}
+
+/**
+ * [`Number(value)`](https://tc39.es/ecma262/#sec-number-constructor-number-value),
+ * the conversion `Number(...)`: {@link toNumeric}, and a bigint's nearest
+ * number, where {@link toNumber}, unary `+`, throws on a bigint.
+ *
+ * @type {(v: unknown) => number}
+ */
+export const number = v => {
+    if (kind(v) === NUMBER) { return asNumber(v) }
+    const x = toNumeric(v)
+    return kind(x) === BIGINT ? bigintToNumber(x) : asNumber(x)
 }
 
 /**
@@ -279,9 +296,19 @@ export const toPropertyKey = v => toString(v)
  */
 const bigintPair = (x, y) => {
     const kx = kind(x)
-    if (kx !== kind(y)) { throw 'TypeError: Cannot mix BigInt and other types, use explicit conversions' }
+    if (kx !== kind(y)) { throw error.mixedNumericOperands }
     return kx === BIGINT
 }
+
+/**
+ * Whether both operands are numbers: the fast path of each arithmetic and
+ * relational operator, which then answers what its general path would,
+ * since a number is its own primitive and its own numeric, with two
+ * `kind` reads in place of the conversions.
+ *
+ * @type {(a: unknown, b: unknown) => boolean}
+ */
+const numbers = (a, b) => kind(a) === NUMBER && kind(b) === NUMBER
 
 /**
  * The `+` operator: a string when either primitive is a string, else a
@@ -291,6 +318,7 @@ const bigintPair = (x, y) => {
  * @type {(a: unknown, b: unknown) => unknown}
  */
 export const add = (a, b) => {
+    if (numbers(a, b)) { return asNumber(a) + asNumber(b) }
     const pa = toPrimitive(a, false)
     const pb = toPrimitive(b, false)
     if (kind(pa) === STRING || kind(pb) === STRING) { return concat(toString(pa), toString(pb)) }
@@ -305,6 +333,7 @@ export const add = (a, b) => {
  * @type {(a: unknown, b: unknown) => unknown}
  */
 export const subtract = (a, b) => {
+    if (numbers(a, b)) { return asNumber(a) - asNumber(b) }
     const x = toNumeric(a)
     const y = toNumeric(b)
     return bigintPair(x, y) ? bigintSubtract(x, y) : asNumber(x) - asNumber(y)
@@ -316,6 +345,7 @@ export const subtract = (a, b) => {
  * @type {(a: unknown, b: unknown) => unknown}
  */
 export const multiply = (a, b) => {
+    if (numbers(a, b)) { return asNumber(a) * asNumber(b) }
     const x = toNumeric(a)
     const y = toNumeric(b)
     return bigintPair(x, y) ? bigintMultiply(x, y) : asNumber(x) * asNumber(y)
@@ -328,9 +358,49 @@ export const multiply = (a, b) => {
  * @type {(a: unknown, b: unknown) => unknown}
  */
 export const divide = (a, b) => {
+    if (numbers(a, b)) { return asNumber(a) / asNumber(b) }
     const x = toNumeric(a)
     const y = toNumeric(b)
     return bigintPair(x, y) ? bigintDivide(x, y) : asNumber(x) / asNumber(y)
+}
+
+/**
+ * The `%` operator on values of unknown type: the dividend's sign. A
+ * bigint divided by `0n` throws in the native row.
+ *
+ * @type {(a: unknown, b: unknown) => unknown}
+ */
+export const remainder = (a, b) => {
+    if (numbers(a, b)) { return numberRemainder(asNumber(a), asNumber(b)) }
+    const x = toNumeric(a)
+    const y = toNumeric(b)
+    return bigintPair(x, y) ? bigintRemainder(x, y) : numberRemainder(asNumber(x), asNumber(y))
+}
+
+/**
+ * The `>>` operator on values of unknown type: two numbers as 32-bit
+ * integers, or two bigints.
+ *
+ * @type {(a: unknown, b: unknown) => unknown}
+ */
+export const shiftRight = (a, b) => {
+    if (numbers(a, b)) { return numberShiftRight(asNumber(a), asNumber(b)) }
+    const x = toNumeric(a)
+    const y = toNumeric(b)
+    return bigintPair(x, y) ? bigintShiftRight(x, y) : numberShiftRight(asNumber(x), asNumber(y))
+}
+
+/**
+ * The `&` operator on values of unknown type: two numbers as 32-bit
+ * integers, or two bigints.
+ *
+ * @type {(a: unknown, b: unknown) => unknown}
+ */
+export const bitwiseAnd = (a, b) => {
+    if (numbers(a, b)) { return numberAnd(asNumber(a), asNumber(b)) }
+    const x = toNumeric(a)
+    const y = toNumeric(b)
+    return bigintPair(x, y) ? bigintAnd(x, y) : numberAnd(asNumber(x), asNumber(y))
 }
 
 /**
@@ -339,6 +409,7 @@ export const divide = (a, b) => {
  * @type {(a: unknown) => unknown}
  */
 export const negate = a => {
+    if (kind(a) === NUMBER) { return -asNumber(a) }
     const x = toNumeric(a)
     return kind(x) === BIGINT ? bigintNegate(x) : -asNumber(x)
 }
@@ -372,6 +443,7 @@ const less = (a, b) => {
  * @type {(a: unknown, b: unknown) => boolean}
  */
 export const lessThan = (a, b) => {
+    if (numbers(a, b)) { return asNumber(a) < asNumber(b) }
     const pa = toPrimitive(a, false)
     return less(pa, toPrimitive(b, false)) === 1
 }
@@ -382,6 +454,7 @@ export const lessThan = (a, b) => {
  * @type {(a: unknown, b: unknown) => boolean}
  */
 export const greaterThan = (a, b) => {
+    if (numbers(a, b)) { return asNumber(a) > asNumber(b) }
     const pa = toPrimitive(a, false)
     return less(toPrimitive(b, false), pa) === 1
 }
@@ -392,6 +465,7 @@ export const greaterThan = (a, b) => {
  * @type {(a: unknown, b: unknown) => boolean}
  */
 export const lessThanOrEqual = (a, b) => {
+    if (numbers(a, b)) { return asNumber(a) <= asNumber(b) }
     const pa = toPrimitive(a, false)
     return less(toPrimitive(b, false), pa) === 0
 }
@@ -402,6 +476,7 @@ export const lessThanOrEqual = (a, b) => {
  * @type {(a: unknown, b: unknown) => boolean}
  */
 export const greaterThanOrEqual = (a, b) => {
+    if (numbers(a, b)) { return asNumber(a) >= asNumber(b) }
     const pa = toPrimitive(a, false)
     return less(pa, toPrimitive(b, false)) === 0
 }
@@ -428,7 +503,7 @@ const digit = u => u >= 0x30 && u <= 0x39 ? u - 0x30 : -1
  *
  * @type {(s: unknown) => number}
  */
-const stringIndex = s => {
+export const stringIndex = s => {
     const n = length(s)
     if (n === 0 || n > 1 && unit(s, 0) === 0x30) { return -1 }
     let r = { i: 0, value: 0 }
@@ -454,11 +529,11 @@ const stringIndex = s => {
  */
 export const get = (a, k) => {
     const ka = kind(a)
-    if (ka === UNDEFINED || ka === NULL) { throw 'TypeError: Cannot convert undefined or null to object' }
+    if (ka === UNDEFINED || ka === NULL) { throw error.nullishToObject }
     const kk = kind(k)
     if (kk !== NUMBER && kk !== STRING) { return undefined }
     if (ka === OBJECT) {
-        const i = find(a, kk === NUMBER ? numberToString(k) : k)
+        const i = find(a, kk === NUMBER ? numberToString(asNumber(k)) : k)
         return i < 0 ? undefined : item(a, i)
     }
     const isLength = kk === STRING && stringEquals(k, 'length')
@@ -477,8 +552,143 @@ export const get = (a, k) => {
  * @type {(f: unknown, args: unknown) => unknown}
  */
 export const call = (f, args) => {
-    if (kind(f) !== FUNCTION) { throw 'TypeError: unexpected type' }
+    if (kind(f) !== FUNCTION) { throw error.unexpectedType }
     return asFunction(f)(...asArray(args))
+}
+
+// methods
+
+/**
+ * [`ToIntegerOrInfinity`](https://tc39.es/ecma262/#sec-tointegerorinfinity)
+ * of a number: `0` for `NaN`, an infinity as it is, anything else
+ * truncated toward zero.
+ *
+ * @type {(x: number) => number}
+ */
+export const toIntegerOrInfinity = x => x !== x ? 0 : x === Infinity || x === -Infinity ? x : x - x % 1
+
+/**
+ * [`RequireObjectCoercible`](https://tc39.es/ecma262/#sec-requireobjectcoercible):
+ * the value itself, or NaNVM's `TypeError` for `undefined` and `null`. A
+ * method call `o.name(x)` whose argument may throw checks its receiver with
+ * it first, since JavaScript reads `o.name`, which throws for those two,
+ * before it evaluates `x`.
+ *
+ * @type {(v: unknown) => unknown}
+ */
+export const requireObjectCoercible = v => {
+    const k = kind(v)
+    if (k === UNDEFINED || k === NULL) { throw error.nullishToObject }
+    return v
+}
+
+/**
+ * The member `name` of a receiver that has no method body here, as a
+ * function: NaNVM's `TypeError` where it is none, before any argument
+ * array is made for it.
+ *
+ * @type {(o: unknown, name: string) => (x: unknown) => unknown}
+ */
+const memberFunction = (o, name) => {
+    const m = get(o, name)
+    if (kind(m) !== FUNCTION) { throw error.unexpectedType }
+    return asFunction(m)
+}
+
+/**
+ * The method call `o.charCodeAt(pos)`: for a string, the UTF-16 unit at the
+ * position `pos` converts to, or `NaN` outside the string, as
+ * [`String.prototype.charCodeAt`](https://tc39.es/ecma262/#sec-string.prototype.charcodeat)
+ * answers; for any other kind, the call of its member `charCodeAt`.
+ *
+ * @type {(o: unknown, pos: unknown) => unknown}
+ */
+export const charCodeAt = (o, pos) => {
+    if (kind(o) !== STRING) { return memberFunction(o, 'charCodeAt')(pos) }
+    const p = toIntegerOrInfinity(toNumber(pos))
+    return p >= 0 && p < length(o) ? unit(o, p) : NaN
+}
+
+/**
+ * The method call `o.at(i)`: for an array or a string, the item or the
+ * one-unit string at the position `i` converts to, a negative one counting
+ * from the end, or `undefined` outside it, as
+ * [`Array.prototype.at`](https://tc39.es/ecma262/#sec-array.prototype.at)
+ * and `String.prototype.at` answer; for any other kind, the call of its
+ * member `at`.
+ *
+ * @type {(o: unknown, i: unknown) => unknown}
+ */
+export const at = (o, i) => {
+    const k = kind(o)
+    if (k !== ARRAY && k !== STRING) { return memberFunction(o, 'at')(i) }
+    const n = length(o)
+    const p = toIntegerOrInfinity(toNumber(i))
+    const j = p < 0 ? n + p : p
+    if (j < 0 || j >= n) { return undefined }
+    return k === ARRAY ? item(o, j) : fromUnit(unit(o, j))
+}
+
+/**
+ * The method call `o.every(f)`: for an array, whether `f` of each item, its
+ * index and the array is truthy, calling `f` in order up to the first that
+ * is not, as [`Array.prototype.every`](https://tc39.es/ecma262/#sec-array.prototype.every)
+ * does; for any other kind, the call of its member `every`. A callback that
+ * is no function throws NaNVM's `TypeError`, even for an empty array.
+ *
+ * @type {(o: unknown, f: unknown) => unknown}
+ */
+export const every = (o, f) => {
+    if (kind(o) !== ARRAY) { return memberFunction(o, 'every')(f) }
+    if (kind(f) !== FUNCTION) { throw error.unexpectedType }
+    const g = asFunction(f)
+    const n = length(o)
+    let r = { i: 0, all: true }
+    while (r.all && r.i < n) {
+        r = { i: r.i + 1, all: toBoolean(g(item(o, r.i), r.i, o)) }
+    }
+    return r.all
+}
+
+/**
+ * The first index from `i` whose item of `kept` is `true`: there is one,
+ * since {@link filter} asks only for as many as it counted, and asks for
+ * the first only where it counted one.
+ *
+ * @type {(kept: unknown, i: number) => number}
+ */
+const nextKept = (kept, i) => {
+    let r = { i }
+    while (!asBoolean(item(kept, r.i))) {
+        r = { i: r.i + 1 }
+    }
+    return r.i
+}
+
+/**
+ * The method call `o.filter(f)`: for an array, the items for which `f` of
+ * the item, its index and the array is truthy, in order, as
+ * [`Array.prototype.filter`](https://tc39.es/ecma262/#sec-array.prototype.filter)
+ * answers; for any other kind, the call of its member `filter`. `f` is
+ * called once for each item, in order, and what it answers is kept in an
+ * array of booleans; a count of those, then one pass that builds the
+ * answer from them, follow. A callback that is no function throws NaNVM's
+ * `TypeError`, even for an empty array.
+ *
+ * @type {(o: unknown, f: unknown) => unknown}
+ */
+export const filter = (o, f) => {
+    if (kind(o) !== ARRAY) { return memberFunction(o, 'filter')(f) }
+    if (kind(f) !== FUNCTION) { throw error.unexpectedType }
+    const g = asFunction(f)
+    const n = length(o)
+    const kept = buildArray(n, 0, i => i + 1, i => toBoolean(g(item(o, i), i, o)))
+    let r = { i: 0, count: 0 }
+    while (r.i < n) {
+        r = { i: r.i + 1, count: asBoolean(item(kept, r.i)) ? r.count + 1 : r.count }
+    }
+    // The first state is found before any item is asked for, so none kept builds none.
+    return r.count === 0 ? [] : buildArray(r.count, nextKept(kept, 0), i => nextKept(kept, i + 1), i => item(o, i))
 }
 
 /**
@@ -510,7 +720,7 @@ const pointEnd = (s, n, o) =>
 export const toIterable = v => {
     const k = kind(v)
     if (k === ARRAY) { return asArray(v) }
-    if (k !== STRING) { throw 'TypeError: value is not iterable' }
+    if (k !== STRING) { throw error.notIterable }
     const n = length(v)
     let r = { o: 0, count: 0 }
     while (r.o < n) {

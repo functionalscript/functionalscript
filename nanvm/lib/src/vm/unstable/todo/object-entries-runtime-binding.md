@@ -6,9 +6,9 @@
 ### Problem
 
 The represented executor answers `Object.entries` natively without a runtime.
-Generated Rust reads it through `static_read`, which unconditionally asks
-`runtime.static`. A missing provider therefore fails before the native function
-can be called. The canonical runtime works in both executors.
+Generated Rust links the accessor during module initialization. The canonical
+runtime graph supplies the native function as `builtin_object_entries`.
+Functions that read `Object.entries` capture that binding.
 
 The minimal EDAG is:
 
@@ -16,12 +16,10 @@ The minimal EDAG is:
 ['()', ['Object.entries'], [['{}', [[':', 'a', 1]]]]]
 ```
 
-The represented result without a runtime is `[['a', 1]]`; generated Rust given
-`Any::undefined()` as its runtime fails. This predates object-spread return
-lifting: its generated Rust and the static-read implementation are unchanged
-from the earlier base. Object-spread validation compares ordered own properties
-directly across runtime profiles and uses the canonical runtime for explicit
-`Object.entries` calls.
+The represented result without a runtime is `[['a', 1]]`. The remaining
+contract question is whether the Rust compiler should also accept this graph
+without a provider for the linked static. Object-spread validation uses the
+canonical runtime for explicit `Object.entries` calls.
 
 ### Tasks
 

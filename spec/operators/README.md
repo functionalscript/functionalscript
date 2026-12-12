@@ -17,11 +17,12 @@ logical not and the type tag, the prefixes neither stage had — and
 the comma operator, written in parentheses ([below](comma/README.md)).
 `==` and `!=` are admitted into syntax and resolved source AST, with explicit refusal at
 AST-to-FAST conversion pending [loose-equality lowering](../todo/loose-equality.md).
-Unary `+` is admitted into the syntax and resolved source AST, including
-numeric-index syntax such as `a[+x]`. Its AST-to-FAST conversion is explicitly
-refused pending [unary-plus lowering](../todo/unary-plus.md). It must not be
-silently replaced with `Number(x)`: unary `+` rejects BigInts, whereas `Number`
-accepts them. The existing `Number(x)` conversion remains available.
+Unary `+` is JavaScript's: the conversion of its operand to a number, a
+string read as one, an object through its `valueOf` and `toString`, with a
+throw on a BigInt, also one an object converts to. It is not `Number(x)`,
+which accepts a BigInt, and is never replaced with it. Since `+x` is a number
+or a throw, it is a numeric index as `Number(x)` is: `a[+x]` and `a?.[+x]`
+([property access](../property-access/README.md)).
 
 Precedence and associativity follow JavaScript's own. From the tightest, the
 levels are the prefixes `+`, `-`, `~`, `!` and `typeof`; `**`; `* / %`; `+ -`;
@@ -76,8 +77,8 @@ reserved word, so it names no `const` and no parameter, while `{ typeof: 1 }`
 and `a.typeof` are a key and a property name as in JavaScript; the
 FunctionalScript writer spells it with a space after the word, `typeof 1`
 and `typeof (1+2)`.
-[`fjs/edag/operations`](../../fjs/edag/operations/module.f.mjs) owns each
-node's meaning, and the [`fjs/nanvm`](../../fjs/nanvm/module.f.mjs) corpus
+[`fjs/edag/operations`](../../fjs/edag/host/operations/module.f.js) owns each
+node's meaning, and the [`fjs/nanvm`](../../fjs/nanvm/module.f.js) corpus
 checks its cases against a JavaScript engine.
 
 A `bigint` stays exact. Over two of them the arithmetic and bitwise
@@ -125,7 +126,7 @@ operand reaches only lazily is not deleted for it —
 `const d = null.x; const c = a && d; export default b && c;` keeps both `d`
 and `c`, since evaluating `a && d` as a root establishes `d` no more than
 `b && c` established `c`. Required FAST definitions are preserved by
-[`fjs/edag/from_fast`](../../fjs/edag/from_fast/module.f.mjs) under this rule.
+[`fjs/edag/from_fast`](../../fjs/edag/from_fast/module.f.js) under this rule.
 
 Unparenthesized, a function is no operand of these operators, the
 conditional's condition included: `(...a) => body` reads everything to its
@@ -140,15 +141,16 @@ stands in either bare, its body ending where `:` cannot continue it —
 `0 ? 2 : () => 3 ? 4 : 5` is `0 ? 2 : () => (3 ? 4 : 5)`.
 
 Unary `-` folds over an operand that lowers to a number or a `bigint`, exact
-and total arithmetic ([numbers](../values/numbers/README.md)). AST-to-FAST lowering
-establishes the left operand of `&&`, `||` and `??` once in its original
-region, then uses conditionals. For a binding `t` of that value, `t && b`
-becomes `t ? b : t`, `t || b` becomes `t ? t : b`, and `t ?? b` becomes
+and total arithmetic ([numbers](../values/numbers/README.md)). `&&`, `||` and
+`??` reach EDAG as nodes of their own, their right operand lazy
+([logical operators](../../fjs/edag/README.md#logical-operators)). Where a
+pass needs that operand as a region of its own, it establishes the left
+operand once in a binding `t` and uses the conditional the operator selects
+with: `t && b` is `t ? b : t`, `t || b` is `t ? t : b`, and `t ?? b` is
 `(t === null ? true : t === undefined) ? b : t`. The `undefined` is the
 primitive value even when source code shadows its name. Every occurrence of
-`t` shares the same established value; the selected arm alone runs.
-Canonical EDAG has no logical-operator tags. Other operators reach EDAG as
-nodes, over numbers too (`1 + 2`, `~1`). `+` would need `ToPrimitive` to
+`t` shares the same established value; the selected arm alone runs. Other
+operators reach EDAG as nodes, over numbers too (`1 + 2`, `~1`). `+` would need `ToPrimitive` to
 decide number or string, and folding the rest while leaving `+` a node would
 draw an inconsistent line: fold what is exact, and leave what needs an
 assumption to the readers that want a value. Of the other outputs
@@ -160,7 +162,8 @@ check whether the selected result belongs to their data format. The
 FunctionalScript writer, the `.js` output, spells canonical operators, with
 the parentheses its precedence and associativity ask for and no more —
 `1 + 2 * 3` and `(1 + 2) * 3` come back as written, less the spaces, and
-`(1 + 2) + 3` as `1+2+3`; logical source operators return as conditionals; a prefix
+`(1 + 2) + 3` as `1+2+3`; logical source operators return as themselves and
+a conditional as a conditional, `a ? a : b` included; a prefix
 or a negative number on the left of `**` is grouped, `(-2)**2`; a `-`
 before a text opening with `-` takes a space, `1- -2`; a function under an
 operator, and an operator's text under an access, stand in a group,

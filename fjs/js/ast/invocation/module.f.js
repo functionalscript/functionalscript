@@ -1,6 +1,8 @@
 /**
  * Fresh rest-invocation transitions and their exact inverse recipe. The private
  * argument vector is established before any simultaneous invocation update.
+ * Its binding is the caller's to give: this module makes none, so a
+ * transition's binding is as unique in the tree as its caller makes it.
  *
  * @module
  * @import { BindingId, Block, Item, LoopTarget, Value } from '../types.ts'
@@ -34,14 +36,13 @@ const fixedValues = (args, length) => length === 0 ? []
  * Missing fixed arguments are undefined. Extra arguments and spreads retain
  * their required evaluation even when no fixed parameter receives their value.
  * A rest invocation establishes a fresh rest array on every transition.
- * @type {(length: number, args: readonly Item<Value>[], target: LoopTarget, rest?: boolean) => Block}
+ * `binding` names the argument vector where one is needed.
+ * @type {(length: number, args: readonly Item<Value>[], target: LoopTarget, binding: BindingId, rest?: boolean) => Block}
  */
-export const _invocationTransition = (length, args, target, rest = false) => {
+export const _invocationTransition = (length, args, target, binding, rest = false) => {
     if (!rest && args.length <= length && fixedArguments(args)) {
         return { statements: [], exit: ['continue', target, fixedValues(args, length)] }
     }
-    /** @type {BindingId} */
-    const binding = { index: target.index }
     const fixed = projections(binding, length)
     /** @type {readonly Value[]} */
     const values = rest ? [...fixed, ['()', ['slice'], [['ref', binding], length]]] : fixed
@@ -51,8 +52,8 @@ export const _invocationTransition = (length, args, target, rest = false) => {
     }
 }
 
-/** @type {(length: number, args: readonly Item<Value>[], target: LoopTarget) => Block} */
-export const _restTransition = (length, args, target) => _invocationTransition(length, args, target, true)
+/** @type {(length: number, args: readonly Item<Value>[], target: LoopTarget, binding: BindingId) => Block} */
+export const _restTransition = (length, args, target, binding) => _invocationTransition(length, args, target, binding, true)
 
 /**
  * Only the final required array and its fixed projections/fresh slice form an

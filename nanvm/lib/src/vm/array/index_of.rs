@@ -2,39 +2,34 @@ use super::Array;
 use crate::{
     common::sized_index::SizedIndex,
     vm::{
-        Any, IVm,
+        Any,
         position::{clamped, relative},
     },
 };
 
-impl<A: IVm> Array<A> {
+impl Array {
     /// `Array.prototype.indexOf(x, from)`
     /// (<https://tc39.es/ecma262/#sec-array.prototype.indexof>): the first
     /// index at or after `from` whose element is `===` `x`, so `NaN` is never
     /// found and `0` finds `-0`, or `None`. `from` is a [`relative`] position
     /// clamped into the array, `0` for `undefined`. An empty array answers
     /// before `from` is converted.
-    pub(crate) fn index_of(&self, x: &Any<A>, from: Any<A>) -> Option<u32> {
+    pub(crate) fn index_of(&self, x: &Any, from: Any) -> Option<u32> {
         let len = self.length();
         if len == 0 {
             return None;
         }
         let k = clamped(relative(from, len), len);
-        (k..len).find(|&i| self[i] == *x)
+        (k..len).find(|&i| self.with_item(i, |v| v == x))
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::Array;
-    use crate::{
-        naive::Naive,
-        vm::{Any, ToAny, ToArray, error, test::assert_throws, unstable::bigint_any},
-    };
+    use crate::vm::{Any, ToAny, ToArray, error, test::assert_throws, unstable::bigint_any};
 
-    type A = Naive;
-
-    fn array() -> Array<A> {
+    fn array() -> Array {
         [1.0.to_any(), f64::NAN.to_any(), 1.0.to_any(), 0.0.to_any()].to_array()
     }
     #[test]
@@ -56,11 +51,8 @@ mod tests {
 
     #[test]
     fn empty_answers_before_converting() {
-        let one: Any<A> = bigint_any(1);
-        assert_eq!(
-            Array::<A>::default().index_of(&1.0.to_any(), one.clone()),
-            None
-        );
+        let one: Any = bigint_any(1);
+        assert_eq!(Array::default().index_of(&1.0.to_any(), one.clone()), None);
         assert_throws(
             || array().index_of(&1.0.to_any(), one),
             error::bigint_to_number(),

@@ -8,14 +8,14 @@ stored — without shelling out to the `cas` CLI — and it exposes Evo's
 subject/head API (`evo_list`/`evo_head`/`evo_revision`/`evo_add`,
 [`fjs/mcp/evo`](evo/)) from the same process.
 
-The store (`fjs/cas/module.f.mjs`) stays transport-agnostic; this adapter is an
+The store (`fjs/cas/module.f.js`) stays transport-agnostic; this adapter is an
 additional front end alongside the CLI `main`.
 
 `casMcpServer(home)` builds one store under `home`, which both tool registries
 share, and scans it once at startup to build the Evo subject/head cache (`initEvo`, [`fjs/cas/evo`](../cas/evo/)), allocates the
 session-state slot, builds the `mcpStep` for the combined `cas_*`/`evo_*`
 tool registry, and drives the stdio read → parse → dispatch → write loop
-([`fjs/protocol/mcp/stdio`](../protocol/mcp/stdio/module.f.mjs)) until stdin EOF. `evo_add` is
+([`fjs/protocol/mcp/stdio`](../protocol/mcp/stdio/module.f.js)) until stdin EOF. `evo_add` is
 the only tool that writes: it updates both the store and the cache in one
 step, so `evo_list`/`evo_head` never rescan.
 
@@ -24,7 +24,7 @@ step, so `evo_list`/`evo_head` never rescan.
 Register the CAS MCP server command with your LLM client:
 
 ```sh
-npx functionalscript mcp
+npx --package=functionalscript fjs-preview mcp
 ```
 
 Follow your LLM client's instructions to register that command as an MCP server.
@@ -32,9 +32,9 @@ For example:
 
 ```sh
 # register the MCP for Claude
-claude mcp add cas -- npx functionalscript mcp
+claude mcp add cas -- npx --package=functionalscript fjs-preview mcp
 # register the MCP for Codex
-codex mcp add cas -- npx functionalscript mcp
+codex mcp add cas -- npx --package=functionalscript fjs-preview mcp
 ```
 
 This command uses `npx` to run the latest version of [FunctionalScript](https://www.npmjs.com/package/functionalscript), downloading it on startup if needed.
@@ -66,8 +66,8 @@ with your CAS instance, and the `evo_list`, `evo_head`, `evo_revision`, and
 covers `cas_add`/`cas_get`/`cas_list`.
 
 Each tool's argument schema is an rtti struct declared once and used twice:
-[`toJsonSchema`](../media/json/schema/module.f.mjs) derives the `inputSchema`
-advertised in `tools/list`, and [`parse`](../rtti/parse/module.f.mjs)
+[`toJsonSchema`](../media/json/schema/module.f.js) derives the `inputSchema`
+advertised in `tools/list`, and [`parse`](../rtti/parse/module.f.js)
 decodes the `arguments` object in `tools/call`. There is no drift between what we
 advertise and what we accept.
 
@@ -87,7 +87,7 @@ for pre-encoded binary payloads.
 Inline content (`text`/`base64`) resolves into a single `Vec`, which caps at
 `maxLength` bits — **128 KiB**. Content that is malformed or exceeds this limit
 returns `isError` with a descriptive message pointing at the CLI. There is no
-MCP route to store a larger blob — run `npx functionalscript cas add <path>`
+MCP route to store a larger blob — run `npx --package=functionalscript fjs-preview cas add <path>`
 instead, either yourself (if you're an agent with shell access) or by giving
 the user that exact command to run; it stores the file directly and prints the
 resulting hash. Like `cas get`, it must run where the server runs — the same
@@ -128,7 +128,7 @@ themselves. The typical decision protocol:
    and `type`.
 2. If `type: 'text'` and `length` is small → call again with `content: true`.
 3. If `length` is past the inline limit, or the bytes are wanted in a file →
-   run `npx functionalscript cas get <hash> <path>`, or give the user that
+   run `npx --package=functionalscript fjs-preview cas get <hash> <path>`, or give the user that
    exact command: it writes the blob of any size to `<path>`. It must run
    where the server runs — the same host, container and account, so over the
    same `ssh host` if the server was launched that way. The CLI reads the store
@@ -145,7 +145,7 @@ below).
 ### Metadata is size-independent (the default `content: false`)
 
 The metadata-only call **never buffers the blob**. It folds the CAS read stream
-through [`fjs/media/type`](../media/type/module.f.mjs) `detectStream` — a byte-accepting
+through [`fjs/media/type`](../media/type/module.f.js) `detectStream` — a byte-accepting
 state machine (running byte count × magic-byte signature eliminator × UTF-8
 validity DFA) that derives `{ length, mimeType, type }` in O(1) space. The
 detector stops decoding once the verdict is fixed — a magic match settles it
@@ -164,7 +164,7 @@ valid UTF-8 until a trailing invalid byte is correctly classified as `base64`
 ### Content encoding (when `content: true`)
 
 Only the `content: true` path materializes the bytes (bounded by `maxLength`). It
-classifies them with the **same** detector — [`fjs/media/type`](../media/type/module.f.mjs)
+classifies them with the **same** detector — [`fjs/media/type`](../media/type/module.f.js)
 `detectVec`, the single-`Vec` form of the `detectStream` machine above — so the
 three-way verdict is computed in exactly one place, never re-derived from a
 parallel `detect` + UTF-8 check. The `type` then selects whether the inline
@@ -173,7 +173,7 @@ payload lands in `text` or `blob`:
 1. **Magic-byte hit** (PNG/JPEG/GIF/WebP/PDF/ZIP) → `type: 'base64'`, `blob` is
    RFC 4648 base64.
 2. **Whole-blob-valid UTF-8** → `type: 'text'`, `mimeType: 'text/plain'`, and
-   `text` is the decoded string ([`fjs/text/utf8`](../text/utf8/module.f.mjs)
+   `text` is the decoded string ([`fjs/text/utf8`](../text/utf8/module.f.js)
    `fromVec`, used here purely as the decoder).
 3. **Fallback** → `type: 'base64'`, `mimeType: 'application/octet-stream'`,
    `blob` is base64.
@@ -188,7 +188,7 @@ Because the size and type are derived first with the size-independent
 the byte size and pointing at the alternatives, e.g.
 
 ```
-blob too large to fetch inline (262144 bytes, limit 131072 bytes); run `npx functionalscript cas get <hash> <path>` where this server runs — the same host, container and account, so over the same `ssh host` if it was launched that way — yourself if you have shell access, or give the user that exact command to run, or omit content for metadata
+blob too large to fetch inline (262144 bytes, limit 131072 bytes); run `npx --package=functionalscript fjs-preview cas get <hash> <path>` where this server runs — the same host, container and account, so over the same `ssh host` if it was launched that way — yourself if you have shell access, or give the user that exact command to run, or omit content for metadata
 ```
 
 So `no such hash` means the hash genuinely is not in the store, while the message
@@ -207,7 +207,7 @@ Examples:
 ## Encoding split: hashes (cBase32) vs. content
 
 `Cas<O>` deals in `Vec` (bit vectors); MCP models only `textContent` today.
-Hashes travel as **cBase32** ([`fjs/basen/cbase32`](../basen/cbase32/module.f.mjs)) — the
+Hashes travel as **cBase32** ([`fjs/basen/cbase32`](../basen/cbase32/module.f.js)) — the
 canonical CAS hash format shared with the CLI and the on-disk store layout.
 Content encoding is determined at read time as described above.
 
@@ -216,7 +216,7 @@ Content encoding is determined at read time as described above.
 MCP draws a line the dispatcher already respects:
 
 - **Protocol failures** — unknown method, malformed JSON-RPC params — are
-  JSON-RPC errors. [`mcpStep`](../protocol/mcp/module.f.mjs) handles those.
+  JSON-RPC errors. [`mcpStep`](../protocol/mcp/module.f.js) handles those.
 - **Tool failures** come back as a normal `tools/call` result with
   `isError: true` and a text explanation. This adapter returns `isError` for:
   - invalid arguments to any tool (`validate` rejects the argument object);
@@ -234,7 +234,7 @@ MCP draws a line the dispatcher already respects:
 The store lives under the home directory of the account the server runs as,
 and its absolute path names that account. Over stdio the client is a local
 *process*, but not always one that could learn the path for itself — `ssh host
-npx functionalscript mcp`, a container, or a wrapper running the server under
+npx --package=functionalscript fjs-preview mcp`, a container, or a wrapper running the server under
 another user are all ordinary stdio launches. So what a client learns about a
 blob is what it already knows, its hash: `cas_get`'s `uri` is `cas:<hash>`,
 and a blob too large for inline content is pointed at the `cas get` CLI
@@ -266,7 +266,7 @@ attacker who controls the MCP client could plant a symlink in
 `O_NOFOLLOW`, `realpath` containment, or both together — closes every race
 and directory-symlink variant; the only airtight fix (per-component
 `openat()` pinning) isn't reachable without a native addon. Large files now
-go through the `cas` CLI instead (`npx functionalscript cas add <path>`),
+go through the `cas` CLI instead (`npx --package=functionalscript fjs-preview cas add <path>`),
 where the person running it *is* the user, not a sandboxed model, so
 following a symlink they planted themselves is ordinary `cat`/`cp` behavior,
 not a sandbox escape.
@@ -294,6 +294,6 @@ remaining characters of the cBase32 hash. No response carries this path:
 ### Testing without a live process
 
 Because the adapter is generic in `O`, the same handlers run over an
-in-memory `Cas<MemOp>` in `proof.f.mjs`, driven through a full
+in-memory `Cas<MemOp>` in `proof.f.js`, driven through a full
 `initialize` → `notifications/initialized` → `tools/call` sequence with no live
 process.

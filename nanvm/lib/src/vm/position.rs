@@ -4,9 +4,9 @@
 
 use core::ops::Range;
 
-use crate::vm::{Any, IVm};
+use crate::vm::Any;
 
-impl<A: IVm> Any<A> {
+impl Any {
     /// `ToIntegerOrInfinity(ToNumber(self))`, the reading every index, count
     /// and position argument starts from. The one throw is `ToNumber`'s, a
     /// bigint's `TypeError` among them.
@@ -21,7 +21,7 @@ impl<A: IVm> Any<A> {
 /// `lastIndexOf`, `toSpliced` and `with` all read one. The answer is
 /// unclamped, an infinity included, so each built-in clamps or range-checks
 /// it its own way; the arithmetic is on `f64`, which holds a length exactly.
-pub(crate) fn relative<A: IVm>(index: Any<A>, len: u32) -> f64 {
+pub(crate) fn relative(index: Any, len: u32) -> f64 {
     let relative = index.to_integer_or_infinity();
     if relative >= 0.0 {
         relative
@@ -45,35 +45,31 @@ pub(crate) fn in_range(k: f64, len: u32) -> Option<u32> {
 /// `start..end` as `slice` reads them: two [`relative`] positions clamped
 /// into the collection, `start` converted first, and `end` the length when
 /// `undefined`. An `end` before `start` is the empty range at `start`.
-pub(crate) fn relative_range<A: IVm>(start: Any<A>, end: Any<A>, len: u32) -> Range<u32> {
+pub(crate) fn relative_range(start: Any, end: Any, len: u32) -> Range<u32> {
     let from = clamped(relative(start, len), len);
     let to = end
         .defined()
-        .map(|e| relative(e, len))
-        .map_or(len, |k| clamped(k, len));
+        .map_or(len, |e| clamped(relative(e, len), len));
     from..to.max(from)
 }
 
 #[cfg(test)]
 mod tests {
     use super::{clamped, in_range, relative, relative_range};
-    use crate::{
-        naive::Naive,
-        vm::{Any, Nullish, ToAny, error, test::assert_throws, unstable::bigint_any},
+    use crate::vm::{
+        Any, Nullish, String, ToAny, error, test::assert_throws, unstable::bigint_any,
     };
 
-    type A = Naive;
-
-    fn r(v: Any<A>) -> f64 {
+    fn r(v: Any) -> f64 {
         relative(v, 3)
     }
 
     #[test]
     fn to_integer_or_infinity() {
-        assert_eq!(1.7.to_any::<A>().to_integer_or_infinity(), 1.0);
-        assert_eq!((-1.0f64).to_any::<A>().to_integer_or_infinity(), -1.0);
-        assert_eq!(Any::<A>::undefined().to_integer_or_infinity(), 0.0);
-        let one: Any<A> = bigint_any(1);
+        assert_eq!(1.7.to_any().to_integer_or_infinity(), 1.0);
+        assert_eq!((-1.0f64).to_any().to_integer_or_infinity(), -1.0);
+        assert_eq!(Any::undefined().to_integer_or_infinity(), 0.0);
+        let one: Any = bigint_any(1);
         assert_throws(|| one.to_integer_or_infinity(), error::bigint_to_number());
     }
 
@@ -83,7 +79,7 @@ mod tests {
         assert_eq!(r((-1.0f64).to_any()), 2.0);
         assert_eq!(r((-4.0f64).to_any()), -1.0);
         assert_eq!(r(1.7.to_any()), 1.0);
-        assert_eq!(r("2".into()), 2.0);
+        assert_eq!(r(String::from_utf8("2").into()), 2.0);
         assert_eq!(r(Any::undefined()), 0.0);
         assert_eq!(r(f64::INFINITY.to_any()), f64::INFINITY);
         assert_eq!(r(f64::NEG_INFINITY.to_any()), f64::NEG_INFINITY);
@@ -116,7 +112,7 @@ mod tests {
 
     #[test]
     fn ranges() {
-        let range = |start: f64, end: Any<A>| relative_range(start.to_any(), end, 3);
+        let range = |start: f64, end: Any| relative_range(start.to_any(), end, 3);
         assert_eq!(range(1.0, Any::undefined()), 1..3);
         assert_eq!(range(-2.0, (-1.0f64).to_any()), 1..2);
         assert_eq!(range(-9.0, 9.0.to_any()), 0..3);

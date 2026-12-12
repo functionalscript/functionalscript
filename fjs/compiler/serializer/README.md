@@ -4,15 +4,17 @@ Source modules, evaluated runtime values and code-only function text now use
 one output pipeline: admitted EDAG → normalized FAST → common preparation →
 JavaScript syntax. Rust uses the same conversion and preparation with its own
 prepared serializer. The public source wrappers retain their existing result,
-chunk and marked-text APIs. They run source-spelling admission once after common
-placement; runtime value output accepts its wider evaluated-value domain.
+chunk and marked-text APIs. `tryStringify` and `tryModuleStringify` request
+plain source directly from the prepared serializer. `tryModuleStringifyLocated`
+retains a refused graph node so the CLI can report its original file. Marked
+and chunk APIs use the same spelling with token kinds. Source-spelling
+admission follows common placement; runtime value output accepts its wider
+evaluated-value domain.
 
-Source logical operators are normalized to single-evaluation conditionals by
-AST-to-FAST sugar. Normalized/prepared FAST and canonical EDAG contain no
-`&&`, `||` or `??` operation. Checked graph inputs reject those former tags;
-the serializers spell the conditional form and provide no legacy graph adapter.
-This intentionally changes graph structure, hashes and function text while
-preserving source semantics and stable canonical round trips.
+Source logical operators `&&`, `||` and `??` stay operators through
+normalized and prepared FAST and canonical EDAG, each with a lazy right
+operand ([logical operators](../../edag/README.md#logical-operators)). The
+serializers write each as itself, and a conditional as a conditional.
 
 The common stages own evaluation regions, established captures, shared identity,
 lazy memo storage and loop reconstruction. These wrappers select an output form;
@@ -43,6 +45,13 @@ coordinator. It performs no second graph-placement or tail-eligibility analysis.
 The detailed [source loop contract](../../edag/to_fast/source/loops/README.md)
 owns their exact admission, evaluation regions, fallback and graph normalization.
 
+The JavaScript spelling of EDAG `tryFold` uses a native `for…of`.
+Source output can recover the loop body and state updates as statements.
+The general spelling calls the step for each item and the completion
+function on exhaustion. Earlier graphs represented `for…of` with a
+recursive cursor helper. The source writer can still recover those loops.
+See the [source loop contract](../../edag/to_fast/source/loops/README.md#forof-loops).
+
 Canonical one-pass invocation joins also use common preparation's
 [immutable continuation](../../js/ast/prepare/one_pass/README.md). Empty
 alternatives render as guards accepted by the existing FJS parser. The supplied
@@ -61,6 +70,10 @@ its selected payload once and leaves without a state or normal-result write.
 Public fixed arity and earlier scalar and zero-input divergent spellings retain
 their contracts.
 
+A function that returns its loop's result at once is written with the loop as
+its exit, one `let` per input and a `return` at each break
+([source loop preparation](../../js/ast/prepare/README.md#source-loop-preparation));
+the packed layout remains for the others.
 Physical source packing does not change logical loop signatures or default
 JavaScript/function-text/Rust layouts. Parsing the first broader source output
 can introduce the canonical scalar-helper/result boundary, changing graph

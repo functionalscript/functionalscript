@@ -1,10 +1,10 @@
 use super::Array;
 use crate::{
     common::sized_index::SizedIndex,
-    vm::{Any, IVm, position::relative},
+    vm::{Any, position::relative},
 };
 
-impl<A: IVm> Array<A> {
+impl Array {
     /// `Array.prototype.lastIndexOf(x, from)`
     /// (<https://tc39.es/ecma262/#sec-array.prototype.lastindexof>): the last
     /// index at or before `from` whose element is `===` `x`, or `None`.
@@ -15,7 +15,7 @@ impl<A: IVm> Array<A> {
     /// `[1, 1].lastIndexOf(1)` is `1`. A [`relative`] `from` past the end
     /// starts at the end, and one before the start finds nothing. An empty
     /// array answers before `from` is converted.
-    pub(crate) fn last_index_of(&self, x: &Any<A>, from: Option<Any<A>>) -> Option<u32> {
+    pub(crate) fn last_index_of(&self, x: &Any, from: Option<Any>) -> Option<u32> {
         let len = self.length();
         if len == 0 {
             return None;
@@ -28,21 +28,18 @@ impl<A: IVm> Array<A> {
         if k < 0.0 {
             return None;
         }
-        (0..=k as u32).rev().find(|&i| self[i] == *x)
+        (0..=k as u32)
+            .rev()
+            .find(|&i| self.with_item(i, |v| v == x))
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::Array;
-    use crate::{
-        naive::Naive,
-        vm::{Any, ToAny, ToArray, error, test::assert_throws, unstable::bigint_any},
-    };
+    use crate::vm::{Any, ToAny, ToArray, error, test::assert_throws, unstable::bigint_any};
 
-    type A = Naive;
-
-    fn array() -> Array<A> {
+    fn array() -> Array {
         [1.0.to_any(), 2.0.to_any(), 1.0.to_any()].to_array()
     }
 
@@ -52,7 +49,7 @@ mod tests {
         assert_eq!(array().last_index_of(&3.0.to_any(), None), None);
         assert_eq!(
             [f64::NAN.to_any()]
-                .to_array::<A>()
+                .to_array()
                 .last_index_of(&f64::NAN.to_any(), None),
             None
         );
@@ -61,7 +58,7 @@ mod tests {
     /// A passed `undefined` is `0`, not the end.
     #[test]
     fn passed_undefined_is_zero() {
-        let undefined: Any<A> = Any::undefined();
+        let undefined: Any = Any::undefined();
         assert_eq!(
             array().last_index_of(&1.0.to_any(), Some(undefined)),
             Some(0)
@@ -81,9 +78,9 @@ mod tests {
 
     #[test]
     fn empty_answers_before_converting() {
-        let one: Any<A> = bigint_any(1);
+        let one: Any = bigint_any(1);
         assert_eq!(
-            Array::<A>::default().last_index_of(&1.0.to_any(), Some(one.clone())),
+            Array::default().last_index_of(&1.0.to_any(), Some(one.clone())),
             None
         );
         assert_throws(

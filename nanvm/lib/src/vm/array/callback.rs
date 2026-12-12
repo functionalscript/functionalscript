@@ -1,23 +1,24 @@
 use super::Array;
-use crate::vm::{Any, Function, IVm, Number, ToAny, ToArray, error, throw};
+use crate::common::sized_index::SizedIndex;
+use crate::vm::{Any, Function, Number, ToAny, ToArray, error, throw};
 
 /// The callback of an iteration or a fold: the argument converted to a
-/// function before any element is visited, so `[].map(1)` throws as
+/// function before any element is visited, so `[].reduce(1)` throws as
 /// JavaScript's `IsCallable` check does, even on an empty array. The throw
 /// is the one `Any::call` throws for calling what is not a function.
-pub(crate) fn callback<A: IVm>(f: Any<A>) -> Function<A> {
+pub(crate) fn callback(f: Any) -> Function {
     Function::try_from(f).unwrap_or_else(|e| throw(e))
 }
 
-impl<A: IVm> Array<A> {
+impl Array {
     /// The callback called on element `i` as an iteration calls it: with the
     /// element, its index and the array itself — the same value, so
     /// `a === arr` holds in it. A second argument of the built-in, the
     /// `thisArg` JavaScript binds as `this`, has nowhere to go: no function
     /// here reads `this`, so it is accepted and has no effect, as it has
     /// none on a JavaScript arrow function.
-    pub(crate) fn visit(&self, f: &Function<A>, i: u32) -> Any<A> {
-        f.call([self[i].clone(), index(i), self.clone().to_any()].to_array())
+    pub(crate) fn visit(&self, f: &Function, i: u32) -> Any {
+        f.call([self.item(i), index(i), self.clone().to_any()].to_array())
     }
 
     /// The first of `indices` whose callback result is, as `ToBoolean` reads
@@ -27,7 +28,7 @@ impl<A: IVm> Array<A> {
     /// would have thrown later, since nothing else has an effect.
     pub(crate) fn position(
         &self,
-        f: &Function<A>,
+        f: &Function,
         mut indices: impl Iterator<Item = u32>,
         wanted: bool,
     ) -> Option<u32> {
@@ -43,25 +44,25 @@ impl<A: IVm> Array<A> {
     /// and the array.
     pub(crate) fn fold(
         &self,
-        f: &Function<A>,
-        initial: Option<Any<A>>,
+        f: &Function,
+        initial: Option<Any>,
         mut indices: impl Iterator<Item = u32>,
-    ) -> Any<A> {
+    ) -> Any {
         let first = match initial {
             Some(v) => v,
             None => match indices.next() {
-                Some(i) => self[i].clone(),
-                None => throw(error::reduce_of_empty_array::<A>()),
+                Some(i) => self.item(i),
+                None => throw(error::reduce_of_empty_array()),
             },
         };
         indices.fold(first, |acc, i| {
-            f.call([acc, self[i].clone(), index(i), self.clone().to_any()].to_array())
+            f.call([acc, self.item(i), index(i), self.clone().to_any()].to_array())
         })
     }
 }
 
 /// An index as a callback receives it, a `Number`.
-fn index<A: IVm>(i: u32) -> Any<A> {
+fn index(i: u32) -> Any {
     Number::from(f64::from(i)).to_any()
 }
 
@@ -69,34 +70,29 @@ fn index<A: IVm>(i: u32) -> Any<A> {
 mod tests {
     use super::callback;
     use crate::vm::test::function::identity;
-    use crate::{
-        naive::Naive,
-        vm::{Any, Array, Function, ToAny, ToArray, error, test::assert_throws},
-    };
-
-    type A = Naive;
+    use crate::vm::{Any, Array, Function, ToAny, ToArray, error, test::assert_throws};
 
     /// `(...a) => a`: the arguments a callback was given, as an array.
-    fn args() -> Function<A> {
+    fn args() -> Function {
         callback(identity())
     }
 
-    fn array() -> Array<A> {
+    fn array() -> Array {
         [10.0.to_any(), 20.0.to_any()].to_array()
     }
 
     #[test]
     fn not_a_function_throws() {
-        assert_throws(|| callback::<A>(1.0.to_any()), error::unexpected_type());
-        assert_throws(|| callback::<A>(Any::undefined()), error::unexpected_type());
+        assert_throws(|| callback(1.0.to_any()), error::unexpected_type());
+        assert_throws(|| callback(Any::undefined()), error::unexpected_type());
     }
 
     /// The element, its index, and the array itself.
     #[test]
     fn visit_arguments() {
         let a = array();
-        let got: Array<A> = a.visit(&args(), 1).try_into().unwrap();
-        let got: Vec<Any<A>> = got.into_iter().collect();
+        let got: Array = a.visit(&args(), 1).try_into().unwrap();
+        let got: Vec<Any> = got.into_iter().collect();
         assert_eq!(got.len(), 3);
         assert_eq!(got[0], 20.0.to_any());
         assert_eq!(got[1], 1.0.to_any());
@@ -105,7 +101,7 @@ mod tests {
 
     #[test]
     fn fold_without_initial_value() {
-        let empty = Array::<A>::default();
+        let empty = Array::default();
         assert_throws(
             || empty.fold(&args(), None, 0..0),
             error::reduce_of_empty_array(),

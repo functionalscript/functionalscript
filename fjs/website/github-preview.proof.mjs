@@ -11,7 +11,7 @@ import { dirname, isAbsolute } from 'node:path'
 
 import { assert, assertEq, assertStructurallySame } from '../asserts/module.f.js'
 import { uploadGitHubPreview, uploadGitHubVersion } from './github-preview.mjs'
-import { uploadArgs } from './cloudflare/module.f.mjs'
+import { uploadArgs } from './cloudflare/module.f.js'
 
 const env = /** @type {const} */ ({
     GITHUB_CLIENT_ID: 'public-client-id',
@@ -40,7 +40,7 @@ export const proof = /** @type {const} */ ({
     previewHostnameFitsConfiguredWorker: async () => {
         const config = JSON.parse(await readFile(new URL('../../wrangler.jsonc', import.meta.url), 'utf8'))
         for (const branch of ['feature/' + 'a'.repeat(60), 'b'.repeat(80)]) {
-            const alias = uploadArgs('preview', branch).at(-1)
+            const alias = uploadArgs('developer', 'preview', branch).at(-1)
             assert(alias !== undefined)
             assertEq(`${alias}-${config.name}`.length, 63)
             assert(!alias.endsWith('-'))
@@ -49,7 +49,7 @@ export const proof = /** @type {const} */ ({
     pinnedProductionAndPreviewUploads: async () => {
         for (const mode of ['production', 'preview']) {
             let path = ''
-            const command = uploadArgs(mode, 'feature/example')
+            const command = uploadArgs('developer', mode, 'feature/example')
             const result = await uploadGitHubVersion(env, command, {
                 run: async args => {
                     path = secretPath(args)

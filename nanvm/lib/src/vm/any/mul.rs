@@ -1,9 +1,9 @@
 use std::ops::Mul;
 
-use crate::vm::{Any, IVm, numeric::Numeric};
+use crate::vm::{Any, numeric::Numeric};
 
-impl<A: IVm> Mul for Any<A> {
-    type Output = Self;
+impl Mul for Any {
+    type Output = Any;
 
     fn mul(self, rhs: Self) -> Self::Output {
         self.numeric_op(rhs, Numeric::mul)

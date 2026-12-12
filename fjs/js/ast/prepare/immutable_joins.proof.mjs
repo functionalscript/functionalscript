@@ -9,13 +9,13 @@
 import { throws } from 'node:assert/strict'
 
 import { assert, assertEq, assertOk, assertStructurallySame } from '../../../asserts/module.f.js'
-import { _controlFlowFunctions } from '../../../edag/from_fast/control_flow.proof.f.mjs'
-import { fromFast } from '../../../edag/from_fast/module.f.mjs'
-import { identityAnalysis } from '../../../edag/analysis/module.f.mjs'
-import { fromAnalysis } from '../../../edag/to_fast/module.f.mjs'
-import { prepare, prepareFunction } from './module.f.mjs'
-import { functionStringify, stringify } from '../serializer/module.f.mjs'
-import { tokenize } from '../../tokenizer/module.f.mjs'
+import { _controlFlowFunctions } from '../../../edag/from_fast/control_flow/module.f.js'
+import { fromFast } from '../../../edag/from_fast/module.f.js'
+import { identityAnalysis } from '../../../edag/analysis/module.f.js'
+import { fromAnalysis } from '../../../edag/to_fast/module.f.js'
+import { prepare, prepareFunction } from './module.f.js'
+import { functionStringify, stringify } from '../serializer/module.f.js'
+import { tokenize } from '../../tokenizer/module.f.js'
 import { stringToCodePointList } from '../../../text/utf16/module.f.js'
 import { toArray } from '../../../types/list/alt/module.f.js'
 
@@ -152,7 +152,7 @@ export const proof = /** @type {const} */ ({
         assertEq(calls, 2)
 
         const source = _controlFlowFunctions.parameterizedJoin
-        const allocation = /** @type {const} */ ({ index: 10 })
+        const allocation = 14
         /** @type {FastFunction} */
         const suffix = { ...source, body: block(['return', source.target, ['array', [ref(allocation), ref(allocation)]]], [
             ...source.body.statements, ['define', allocation, ['array', [ref(joined(source))]], 'required'],
@@ -170,8 +170,8 @@ export const proof = /** @type {const} */ ({
     },
     requiredPrefixRunsBeforeTheOwningEarlyReturn: () => {
         const source = _controlFlowFunctions.parameterizedJoin
-        const initializer = /** @type {const} */ ({ index: 10 })
-        const established = /** @type {const} */ ({ index: 11 })
+        const initializer = 15
+        const established = 16
         /** @type {FastFunction} */
         const fn = { ...source, parameters: [...source.parameters, initializer], body: block(['return', source.target,
             ['()', ref(source.parameters[2]), [['array', [ref(established), ref(joined(source)), ref(established)]]]],
@@ -199,8 +199,8 @@ export const proof = /** @type {const} */ ({
     },
     restAndCaptureBindingsKeepTheirInvocationLifetimes: () => {
         const source = _controlFlowFunctions.parameterizedJoin
-        const rest = /** @type {const} */ ({ index: 10 })
-        const captured = /** @type {const} */ ({ index: 11 })
+        const rest = 17
+        const captured = 18
         /** @type {FastFunction} */
         const fn = { ...source, rest, captures: [{ binding: captured, value: ['array', [4]] }],
             body: block(['return', source.target, ['array', [
@@ -226,7 +226,7 @@ export const proof = /** @type {const} */ ({
     nestedOrdinaryFunctionsKeepTheirOwnReturnTarget: () => {
         const source = _controlFlowFunctions.parameterizedJoin
         const childTarget = /** @type {const} */ ({ kind: 'function', index: 10 })
-        const captured = /** @type {const} */ ({ index: 10 })
+        const captured = 19
         /** @type {FastFunction} */
         const child = { target: childTarget, parameters: [], rest: null, self: null,
             captures: [{ binding: captured, value: ref(joined(source)) }],
@@ -251,9 +251,9 @@ export const proof = /** @type {const} */ ({
         assertEq(graph.apply(true, true, failed), 42)
 
         const target = /** @type {const} */ ({ kind: 'function', index: 10 })
-        const count = /** @type {const} */ ({ index: 10 })
-        const self = /** @type {const} */ ({ index: 11 })
-        const next = /** @type {const} */ ({ index: 12 })
+        const count = 20
+        const self = 21
+        const next = 22
         /** @type {FastFunction} */
         const recursive = { target, parameters: [count], rest: null, self, captures: [], body: block(['return', target,
             ['if', ['>', ref(count), 0], block(['yield', [['()', ref(self), [ref(next)]]]]), block(['yield', [0]])],

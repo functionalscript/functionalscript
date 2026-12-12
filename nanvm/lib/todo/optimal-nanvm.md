@@ -54,7 +54,7 @@ Integer range: `[-2^53; +2^53]`.
 - 0-9: 10
 - A-Z: 26
 - a-z: 26
-- $_: 2
+- `$`, `_`: 2
 
 48/6 = 8
 
@@ -198,25 +198,11 @@ See https://262.ecma-international.org/6.0/#sec-ordinary-object-internal-methods
 
 An integer index for Node.js, Deno and Bun means a value from `0` to `4294967294` including. 4_294_967_294 = 0xFFFF_FFFE. But an integer index in the ES6 standard is +0..2^53-1.
 
-### VM Interface
+### Integration
 
-Two design options:
-- using instances
-- using types (required if multiple VMs must coexist in the same process)
-
-```rust
-trait Any {
-}
-
-trait String {
-}
-
-trait Bigint {
-}
-
-trait Object {
-}
-
-trait Array {
-}
-```
+These are candidate layouts for the concrete Rust VM. Measure their effect
+on value size, allocations and reference-count traffic before changing
+storage. The generated operator corpus, static descriptor tests and L0 ABI
+tests cover behavior that a new layout must preserve. Content addressing is
+a further evolution of this VM. [Storage](../src/vm/storage/README.md) ·
+[Value identity](../../../spec/todo/value-identity.md)

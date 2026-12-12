@@ -6,16 +6,13 @@
 
 mod common;
 
-use common::{V, member, names, perform_case};
+use common::{member, names, perform_case};
 use nanvm_effects_node::Native;
-use nanvm_harness::{fixtures::console, runtime};
-use nanvm_lib::{
-    naive::Naive,
-    vm::{Array, Number, Object, ToArray},
-};
+use nanvm_harness::fixtures::console;
+use nanvm_lib::vm::{Any, Array, Number, Object, ToArray};
 
 /// An array of byte values.
-fn bytes(any: V) -> Vec<u8> {
+fn bytes(any: Any) -> Vec<u8> {
     Array::try_from(any)
         .unwrap()
         .into_iter()
@@ -31,7 +28,7 @@ fn json(bytes: &[u8]) -> String {
 
 #[test]
 fn the_native_host_answers_what_the_cases_expect() {
-    let exports = Object::try_from(console::module::<Naive>(runtime())).unwrap();
+    let exports = nanvm_lib::vm::exports(console::module);
     let cases = names(&exports);
     assert!(!cases.is_empty());
     for case in cases {

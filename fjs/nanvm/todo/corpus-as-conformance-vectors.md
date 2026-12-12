@@ -6,46 +6,37 @@
 ### Problem
 
 Every case in [`fjs/nanvm/`](../README.md) now denotes an EDAG expression:
-`caseExp` in [`module.f.mjs`](../module.f.mjs) derives it, the proof
+`caseExp` in [`module.f.js`](../module.f.js) derives it, the proof
 validates it against the [`fjs/edag`](../../edag/README.md) schema and runs it
 through `amnesia` with the corpus's shared nodes supplied as memoized values.
-[`rust/module.f.mjs`](../rust/module.f.mjs) prints direct operator calls.
-Authoring is shared, but the corpus still needs to exercise `fjs/edag/memo`
+[`rust/module.f.js`](../rust/module.f.js) prints direct operator calls.
+Authoring is shared, but the corpus still needs to exercise `fjs/edag/host/memo`
 and compare direct Rust execution with interpretation of the same EDAG as data.
 
 The [roadmap](../../../nanvm/lib/todo/mvp-roadmap.md) supplies that native path
 by AOT-compiling the FJS interpreter and its runner to Rust. It does not add
 an interpreter to `nanvm-lib`. The native conformance run depends on the
-[immutable-cache rewrite](../../edag/memo/todo/immutable-cache.md),
+[immutable-cache rewrite](../../edag/host/memo/todo/immutable-cache.md),
 [host-container migration](../../compiler/todo/load-modules-without-import-effect.md#native-prerequisites),
 public interpreter integration and compiler coverage of the required FJS dependency
 closure. Host-side corpus integration can proceed independently.
 
-### A nested operation prints as a scope
+### A case runs inside a closure
 
-Every `nanvm-lib` operator answers `Result<Any<A>, Any<A>>`, and `check`
-consumes that `Result` at the top of a statement, which is why a flat case
-is one expression: an operation nested in an eager position would hand the
-outer one a `Result` where it takes an `Any`. Such a case — `['+',
-unreached, 1]`, its left operand the operation `1n / 0n` — prints as a
-scope instead, the shape a thunk's body and a compiled module already have:
+Every `nanvm-lib` operator returns its value directly. The generated
+case passes a closure to `check` or `check_throws`. The harness can then
+catch a throw anywhere in the case, including in an eager operand such
+as the division in `['+', unreached, 1]`.
 
 ```rust
-check_throws::<A>("unreachedPlusOne", scope(|| {
-    let c0: Any<A> = (bigint_any(1) / bigint_any(0))?;
-    c0 + f64_any(0x3ff0000000000000)
-}));
+check_throws("unreachedPlusOne", || {
+    (BigInt::from_static(&LITERAL_0).to_any() / BigInt::from_static(&LITERAL_1).to_any())
+        + f64_any(0x3ff0000000000000)
+});
 ```
 
-Its temporaries are bound inside the closure with their `?`, the root's
-own `Result` is the closure's answer, and `check` receives it whole;
-`scope` is the harness's, a name for the call rather than `(|| …)()`,
-which clippy calls redundant. `caseText` in
-[`../rust/module.f.mjs`](../rust/module.f.mjs) decides, by
-`fjs/edag/rust`'s `nestsOperation`, and a flat case keeps its shape in the
-generated `gen.corpus/` files. `unreachedPlusOne` and
-`unreachedCondition` are the corpus's own instances: an eager position
-establishes its operand, and the throw is the case's.
+The two statics hold `1n` and `0n`. The division panics before the addition
+runs. `unreachedCondition` exercises the same behavior in a condition.
 
 ### Proposal
 
@@ -54,8 +45,8 @@ groups, and the `unreached` operand proves non-establishment through the
 value — it lowers to an operation that throws when established, and the
 case answers a value only because the operator left it alone — with no
 throw node in the schema. The second proof, a thunk that panics as a set of
-tests that must fail, is
-[should-panic-per-vm](./should-panic-per-vm.md)'s.
+tests with explicit panic expectations, is tracked separately.
+[Lazy operand panic probes](./lazy-operand-panics.md)
 
 **The transport.** Keep the direct-operator output. Add generated Rust that
 *constructs* each derivable case's EDAG as `Any` data and passes it to the
@@ -67,10 +58,10 @@ expressions may later travel through `Any`/CBOR serialization, but that is
 not a prerequisite.
 
 On JavaScript hosts, run the corpus through
-[`fjs/edag/memo`](../../edag/memo/module.f.mjs) as well. Its observable results,
+[`fjs/edag/host/memo`](../../edag/host/memo/module.f.js) as well. Its observable results,
 including sharing and throws, must agree with direct Rust and with the same
 FJS interpreter compiled to Rust. `amnesia` stays
-the oracle ([`../../edag/amnesia/README.md`](../../edag/amnesia/README.md)),
+the oracle ([`../../edag/amnesia/README.md`](../../edag/host/amnesia/README.md)),
 so memo runs beside it rather than replacing it, the two answers pinned where
 sharing decides them. The proof's own inline evaluator is already gone:
 `amnesia` takes the corpus's shared nodes as `Context`'s `memo`.
@@ -82,15 +73,14 @@ plan or native self-hosting.
 
 ### Tasks
 
-- [x] Decide and implement how a nested operation propagates its `Result` in
-      the printed Rust, keeping the flat statements as they are: a scope,
-      `scope(|| { … })`.
+- [x] Run each case in a closure so the harness can catch throws
+      from both nested and root operations.
 - [x] Add a `rustName` and an `op2Rust` entry for each of `&&`, `||`, and
       `??`, spelling the `nanvm-lib` API as it is implemented.
 - [x] Add `&&`, `||`, and `??` groups with their value results.
 - [x] Add non-establishment cases: the `unreached` operand, no throw node
       needed.
-- [ ] Run the corpus through `fjs/edag/memo` beside `amnesia`, pinning both
+- [ ] Run the corpus through `fjs/edag/host/memo` beside `amnesia`, pinning both
       answers where sharing decides them, and register the corpus as its test
       suite.
 - [ ] Extend the printer to construct each case's expression as an `Any` and
@@ -116,6 +106,6 @@ plan or native self-hosting.
   FunctionalScript executor run beside the `amnesia` oracle here.
 - [`../../../todo/edag-stage1-discussion.md`](../../../todo/edag-stage1-discussion.md)
   — positional laziness.
-- `comparisonCases` in [`../module.f.mjs`](../module.f.mjs) (shipped) — the
+- `comparisonCases` in [`../module.f.js`](../module.f.js) (shipped) — the
   four relational groups derived from one table, so an argument pair reaches
   all of them or none.

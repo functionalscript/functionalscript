@@ -17,9 +17,10 @@ a helper here and print a call to it, rather than printing the same
 expression again. Each is a plain function on purpose: `Any` stays simple,
 and a generated module needs no sugar.
 
-Literal helpers pin the VM type `A` where a bare `into()` would leave it
-ambiguous. The equality helpers `strict_eq` and `strict_ne` use Rust's
-`PartialEq` and convert its `bool` to the `Any<A>` that generated code uses.
+Literal helpers return the `Any` that generated code uses. Modules and
+corpus scopes load string and bigint literals from statics. The equality
+helpers `strict_eq` and `strict_ne` use Rust's `PartialEq` and convert its
+`bool` to an `Any`.
 
 For an array spread, `[a, ...b]` becomes
 `spread_array([value_item(a), spread_item(b)])`. `spread_item` takes the
@@ -34,3 +35,11 @@ For an object spread, `{k: v, ...o}` becomes
 property uses `property_item((key).to_string(), value)`. The VM converts the
 key before evaluating the value, so a throw during conversion skips the
 value entirely.
+
+`ref_map` is the reference map of `fjs/types/ref_map`
+([reference map](../../../../../spec/built-ins/reference-map/README.md)): a new empty map, a
+function, which a compiled module spells where it establishes the map. A map
+keeps its entries in its frame, in a trie over each key's address, so a call
+takes a number of steps bounded by the address's width where the runtime's
+map searches a list. The address is the VM's, `IComplex::address`, and never
+reaches a program.

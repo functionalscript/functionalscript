@@ -1,11 +1,11 @@
 use core::fmt::Debug;
 
-use crate::{common::sized_index::SizedIndex, vm::IVm};
+use crate::common::sized_index::SizedIndex;
 
 use super::IComplex;
 
-/// A sequence with a header: a string, a bigint, an array, an object.
-pub trait IContainer<A: IVm>: IComplex<A> {
+/// Storage for the code units of a string or the magnitude words of a bigint.
+pub trait IContainer: IComplex {
     // types
     type Header: PartialEq + Clone;
     type Item: Debug + Clone;
@@ -19,10 +19,42 @@ pub trait IContainer<A: IVm>: IComplex<A> {
     fn header(&self) -> &Self::Header;
     fn items(&self) -> &Self::Items;
 
+    /// Whether this is a literal of the program: a string or bigint constant
+    /// whose descriptor the VM kept. A program declares each literal once,
+    /// and the values of separately generated programs never meet, so for
+    /// two literals `ptr_eq` agrees with value equality. Separately constructed
+    /// descriptors for the same literal compare as different.
+    fn is_literal(&self) -> bool {
+        false
+    }
+
+    /// Pointer identity decides value equality between two literals.
+    fn literal_eq(&self, other: &Self) -> Option<bool> {
+        (self.is_literal() && other.is_literal()).then(|| self.ptr_eq(other))
+    }
+
     // extensions
 
     fn new_ok(header: Self::Header, i: impl IntoIterator<Item = Self::Item>) -> Self {
         Self::new::<()>(header, i.into_iter().map(Ok)).unwrap()
+    }
+
+    /// A container of the items in `items`, which a VM may take over with
+    /// no copy of each item, where [`new`](Self::new) collects an iterator.
+    fn from_vec(header: Self::Header, items: Vec<Self::Item>) -> Self {
+        Self::new_ok(header, items)
+    }
+
+    /// The items of `self` and then of `other`, in a new container of this
+    /// header: each read once from its container's items, into a buffer of
+    /// their total length.
+    fn concat(&self, other: &Self) -> Self {
+        let a = self.items();
+        let b = other.items();
+        let mut items = Vec::with_capacity(a.length() + b.length());
+        items.extend((0..a.length()).map(|i| a.item(i)));
+        items.extend((0..b.length()).map(|i| b.item(i)));
+        Self::from_vec(self.header().clone(), items)
     }
 
     fn items_eq(&self, b: &Self) -> bool
@@ -40,7 +72,7 @@ pub trait IContainer<A: IVm>: IComplex<A> {
             return false;
         }
         for i in 0..len {
-            if a[i] != b[i] {
+            if a.item(i) != b.item(i) {
                 return false;
             }
         }

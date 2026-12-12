@@ -4,7 +4,7 @@ This repository is a monorepo with two code bases:
 
 | Directory    | Language                                | Notes                                       |
 | ------------ | --------------------------------------- | ------------------------------------------- |
-| `fjs/`       | FunctionalScript (`.f.mjs`, `.f.js`) / TypeScript (`types.ts`) | The language, its standard modules, and the `fjs` CLI |
+| `fjs/`       | FunctionalScript (`.f.js`) / TypeScript (`types.ts`) | The language, its standard modules, and the `fjs` CLI |
 | `nanvm/lib/` | Rust                                    | NaNVM, the native FunctionalScript VM       |
 
 Issues live in `todo/` directories, **not** on GitHub. Check them for existing
@@ -46,7 +46,7 @@ for and why every pull request waits for it. The pull request waits; the
 session does not: push, and go on with the next step or hand the dialog back
 to the owner, rather than sitting on a run that can take tens of minutes. A
 red result comes back as an event, or the owner brings it, and is handled
-then. A full local run — `node --test`, `npm run cov` — is a choice, never a
+then. A full local run — `node --test`, `npm start cov node` — is a choice, never a
 requirement: take it when an answer CI would give later is worth having now.
 Each check must complete with exit code 0
 and an observed final summary; a partial or interrupted run is not a result. If
@@ -197,27 +197,37 @@ keep untrusted review code sandboxed.
 
 ## 3. FunctionalScript and TypeScript (`fjs/`)
 
-Business logic under `fjs/` belongs in FunctionalScript: write it in `.f.mjs`,
-or `.f.js` once the current compiler accepts it. Use plain `.mjs` only where code
-must perform effects or depend on host JavaScript behavior; effect
-implementations, platform adapters, runners, test harnesses, and host-specific
-proofs are examples, not a closed list of exceptions. Keep such `.mjs` files
-thin: isolate the impure or host-specific boundary there and move business logic
-into FunctionalScript. Existing `.mjs` files that violate this rule are
-migration debt, not precedent: find or file a co-located `todo/` to extract the
-business logic as soon as possible.
+Business logic under `fjs/` belongs in FunctionalScript: write it in `.f.js`.
+Use plain `.mjs` only where code must perform effects or depend on host
+JavaScript behavior; effect implementations, platform adapters, runners and
+test harnesses are examples, not a closed list of exceptions. Keep such `.mjs`
+files thin: isolate the impure or host-specific boundary there and move
+business logic into FunctionalScript. Existing `.mjs` files that violate this
+rule are migration debt, not precedent: find or file a co-located `todo/` to
+extract the business logic as soon as possible.
 
-**Name a module by what the compiler accepts.** A module the current
-FunctionalScript compiler accepts whole is `.f.js`, never `.f.mjs`: write it as
-`.f.js` from the start when it compiles, and `git mv` an existing `.f.mjs` to
-`.f.js` in the same pull request that makes it compile — the change that removes
-the last construct the compiler refused, or the compiler change that starts
-accepting it. Update its importers, runtime and type references in that pull
-request, and run `npm start compile` from the repository root to confirm. Its
-`proof.f.mjs` keeps its name ([fjs/AGENTS.md §1.2](./fjs/AGENTS.md#12-proof-coverage-is-mandatory)).
-Do not leave a compilable module as `.f.mjs` for a later pull request.
+**`.f.mjs` is banned.** Authored FunctionalScript is `.f.js`: a module, a
+proof or a demo that the compiler of the same revision accepts whole. No
+`.f.mjs` file exists in the repository and none may be added, as a new file
+or by renaming one back. `npm start compile` from the repository root holds
+every `.f.js` to that. Where the compiler refuses what you wrote, rewrite it
+until it is accepted ([CONVERTING.md](./doc/CONVERTING.md)); where the
+language lacks what the task needs, that is a `todo/` proposal for the
+language ([DESIGN.md §12](./doc/DESIGN.md#12-preserve-harmless-javascript-conventions)),
+never a file under another name.
 
-Every new `.f.mjs` or `.f.js` module ships a co-located `proof.f.mjs` with
+**A host proof is for an effect, and for nothing else.** A `proof.mjs` proves
+code that performs effects: its sibling `module.mjs`, or an effect program
+observed through real files, sockets or a DOM. It is not where a case goes
+because the compiler refused it in `proof.f.js`. A host built-in used as the
+reference, a method read as a value, a counter a closure mutates, a value no
+FunctionalScript expression builds: none of these is an effect, and a case
+that needs one is rewritten in FunctionalScript or removed
+([fjs/AGENTS.md §1.6](./fjs/AGENTS.md#16-a-host-proof-is-for-an-effect-and-for-nothing-else)).
+Existing `proof.mjs` files that prove no effect are migration debt, not
+precedent ([host proofs for effects only](./todo/host-proofs-for-effects-only.md)).
+
+Every new `.f.js` module ships a co-located `proof.f.js`, with
 **100% proof coverage** — every export called, every line executed, every branch
 taken.
 Values are immutable (no in-place mutation, no `.push`/`Map#set`/index
@@ -237,11 +247,10 @@ Compiler representations and pass ownership:
 `macro_rules!` — declarative macros hide types from tooling and contradict this
 repository's preference for explicit, locally-readable code.
 
-On a type generic over `A: IVm`, in any crate of the workspace, derive nothing
-`IVm` does not itself require (`Clone` is the one it does): a derive bounds `A`
-itself, and no VM is `Debug` or `PartialEq`. Write the impl by hand over fields
-that have it for every VM, `Any<A>` and its wrappers; a subset of `Unpacked<A>`
-converts into it and uses `Unpacked`'s.
+Generated Rust and handwritten callers use NaNVM’s concrete value types.
+Use `nanvm_lib::vm::Any` for a value and `Result<Any, Any>` for an operation
+that can throw. The [VM API](./nanvm/lib/src/vm/README.md) describes value
+identity and the operations that borrow their operands.
 
 Commands and Rust coding style: [nanvm/lib/AGENTS.md](./nanvm/lib/AGENTS.md).
 
@@ -312,10 +321,21 @@ is not. Instances predating this rule are not precedent for new ones.
 ## 7. Continuous integration
 
 The generator in `fjs/ci` owns the committed workflows; run `./dev.sh npm run gen`
-after changing its sources or inputs. All nine jobs use mise, across Linux,
-macOS and Windows on x64 and ARM64. Each native or runtime check remains a
-separate workflow step. The packed-package consumer uses a clean temporary
-directory and `setup-node` outside the repository environment.
+after changing its sources or inputs. Twelve of the thirteen test jobs use mise, across
+Linux, macOS and Windows on x64 and ARM64. Each native or runtime check remains a
+separate workflow step. The additional `cov` job caches isolated Node coverage
+by dependency manifest and synchronizes successful manifests in one batch at
+the end of a run when permitted; `node` runs the full source test suite with
+its own successful-check cache. The Ubuntu ARM64 lookup job checks all thirteen
+test jobs by root tree and job ID. `node` builds and uploads a fresh tarball
+when either `node` or `package` misses.
+The `self-compile` job compiles the compiler with itself and compares the two
+writes; it is a job of its own, with a longer limit than the others, and one
+cached check.
+The separate `package` job downloads that artifact and tests it in a clean
+temporary directory, using `setup-node` and npm-installed TypeScript without a
+checkout or mise. Only after validation passes can the job check out the
+repository to publish its own success.
 
 `fjs ci` requires the caller's committed mise manifest and lock. It writes only
 the CI and publishing workflows. See [the generator](./fjs/ci/README.md).

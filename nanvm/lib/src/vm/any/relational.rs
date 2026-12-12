@@ -1,12 +1,11 @@
 use core::cmp::Ordering;
 
 use crate::vm::{
-    Any, IFunction, IVm, ToAny, Unpacked, error, numeric_coercion::to_numeric,
-    primitive::Primitive, primitive_coercion::ToPrimitivePreferredType,
-    string_numeric_literal::string_to_bigint,
+    Any, ToAny, error, numeric_coercion::to_numeric, primitive::Primitive,
+    primitive_coercion::ToPrimitivePreferredType, string_numeric_literal::string_to_bigint,
 };
 
-impl<A: IVm> Any<A> {
+impl Any {
     /// `<`. Throws where `ToPrimitive` does, and where the text of a function
     /// without text would be compared (`error::function_text`).
     pub fn lt(self, rhs: Self) -> Self {
@@ -42,12 +41,12 @@ impl<A: IVm> Any<A> {
 /// Both operands' `ToPrimitive` run left first, the spec's `LeftFirst` flag.
 /// The order is observable, since an object's own `valueOf` or `toString` may
 /// throw: `a > b` with both throwing throws `a`'s.
-fn compare<A: IVm>(x: Any<A>, y: Any<A>) -> Option<Ordering> {
+fn compare(x: Any, y: Any) -> Option<Ordering> {
     let px = to_primitive_or_text(x);
     match (px, to_primitive_or_text(y)) {
         // A function's text against a string compares the texts.
         (None, None) | (None, Some(Primitive::String(_))) | (Some(Primitive::String(_)), None) => {
-            crate::vm::throw::<A>(error::function_text())
+            crate::vm::throw(error::function_text())
         }
         // Against anything else, the text is numeric: `NaN` for a number
         // and no `StringToBigInt` for a bigint, so `undefined` either way.
@@ -61,17 +60,14 @@ fn compare<A: IVm>(x: Any<A>, y: Any<A>) -> Option<Ordering> {
 /// `StringToNumber` nor `StringToBigInt` accepts, so `compare` answers a
 /// function without text against a number or a bigint, and refuses it only
 /// against a string.
-fn to_primitive_or_text<A: IVm>(v: Any<A>) -> Option<Primitive<A>> {
-    match v.clone().into() {
-        Unpacked::Function(f) => f
-            .internal()
-            .text()
-            .map(|text| Primitive::String(text.into())),
+fn to_primitive_or_text(v: Any) -> Option<Primitive> {
+    match v {
+        Any::Function(f) => f.source_text().map(Primitive::String),
         _ => Some(v.to_primitive(Some(ToPrimitivePreferredType::Number))),
     }
 }
 
-fn compare_primitives<A: IVm>(px: Primitive<A>, py: Primitive<A>) -> Option<Ordering> {
+fn compare_primitives(px: Primitive, py: Primitive) -> Option<Ordering> {
     match (px, py) {
         (Primitive::String(sx), Primitive::String(sy)) => Some(sx.cmp(&sy)),
         (Primitive::BigInt(bx), Primitive::String(sy)) => {
@@ -88,22 +84,17 @@ fn compare_primitives<A: IVm>(px: Primitive<A>, py: Primitive<A>) -> Option<Orde
 
 #[cfg(test)]
 mod tests {
-    use crate::{
-        naive::Naive,
-        vm::{Any, BigInt, ToAny},
-    };
+    use crate::vm::{Any, BigInt, String, ToAny};
 
-    type A = Naive;
-
-    fn n(v: f64) -> Any<A> {
+    fn n(v: f64) -> Any {
         v.to_any()
     }
 
-    fn big(v: i64) -> Any<A> {
-        Into::<BigInt<A>>::into(v).to_any()
+    fn big(v: i64) -> Any {
+        Into::<BigInt>::into(v).to_any()
     }
 
-    fn bool_of(r: Any<A>) -> bool {
+    fn bool_of(r: Any) -> bool {
         bool::try_from(r).unwrap()
     }
 
@@ -143,7 +134,7 @@ mod tests {
 
     #[test]
     fn string_lexicographic() {
-        let s = |v: &str| -> Any<A> { v.into() };
+        let s = |v: &str| -> Any { String::from_utf8(v).into() };
         assert!(bool_of(s("10").lt(s("9"))));
         assert!(!bool_of(s("9").lt(s("10"))));
     }
@@ -169,7 +160,7 @@ mod tests {
 
     #[test]
     fn string_to_bigint_comparison() {
-        let s = |v: &str| -> Any<A> { v.into() };
+        let s = |v: &str| -> Any { String::from_utf8(v).into() };
         assert!(bool_of(s("10").lt(big(20))));
         assert!(bool_of(big(20).lt(s("30"))));
         assert!(!bool_of(s("abc").lt(big(20))));

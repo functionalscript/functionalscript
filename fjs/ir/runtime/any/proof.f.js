@@ -1,0 +1,311 @@
+/**
+ * Proofs of Any's IR module: the plain stage, the lifetime pass's owned
+ * stage, the printed hooks, and that each L0 Any export shares its WASM
+ * type with this module's export of that name
+ * ([defined-hooks.md](../../../../doc/sasha-gil/ir/defined-hooks.md)).
+ * The variants that know the IR heap import the Heap interface beside
+ * `Ref`, and their hooks count a long string in it through the Heap; the
+ * [host proof](./proof.mjs) runs them on both arenas.
+ */
+
+import { assert, assertEq, assertOk } from '../../../asserts/module.f.js'
+import { functions, wat } from '../../../media/wasm/wat/module.f.js'
+import { check, checkPlain } from '../../check/module.f.js'
+import { l0, string } from '../../l0/module.f.js'
+import { lifetime } from '../../lifetime/module.f.js'
+import { call, definedBy, fn, let_, lit, make, u, unit } from '../../module.f.js'
+import { print } from '../../print/module.f.js'
+import { emit } from '../../wasm/module.f.js'
+import { checked, checkedWithHeap, heapModules, iface, irRefOf, module, withHeap } from './module.f.js'
+
+/** @type {(m: import('../../types.ts').Module) => string} */
+const emittedWat = m => wat(emit(assertOk(check(assertOk(lifetime(m))))))
+
+/** The WAT of a module's function `name`, after the lifetime pass. @type {(m: import('../../types.ts').Module, name: string) => string} */
+const watOf = (m, name) => {
+    const owned = assertOk(check(assertOk(lifetime(m))))
+    const k = owned.functions.findIndex(([f]) => f === name)
+    return functions(emit(owned))[Number(k)]
+}
+
+/** The functions of each variant, in their order. */
+const names = 'isRef,dup,drop,kind,to_f64,from_f64,to_bool,from_bool,same,keep,take,forget,undefinedOf,nullOf,falseOf,trueOf'
+
+/**
+ * The names of a module's functions that may fail, joined by commas.
+ * @type {(m: import('../../types.ts').Module) => string}
+ */
+const failing = m => assertOk(checkPlain(m)).functions.flatMap(([k, { fails }]) => fails ? [k] : []).join()
+
+export const proof = {
+    // A variant whose IR heap holds more than strings: its nibbles tested by one mask where they agree on their other
+    // bits, or one by one; its blocks' last drop gives up what they hold; identity by bits; its own functions, of the
+    // box check that it takes; and both stages type it, release and debug.
+    heapHolds: () => {
+        assertEq(print({ imports: [], functions: [['f', fn([['b', u(64)]], u(64), b => irRefOf([[9n, 4n], [11n, 6n]])(b))]], exports: [] }).includes('eq(and(b, 3659174697238528), 2533274790395904)'), true)
+        assertEq(print({ imports: [], functions: [['f', fn([['b', u(64)]], u(64), b => irRefOf([[9n, 4n], [10n, 5n], [12n, 7n]])(b))]], exports: [] }).split('eq(and(b, 4222124650659840)').length, 4)
+        const { plain, checked: debug } = heapModules({
+            pairs: [[9n, 4n], [11n, 6n]],
+            released: (_, p) => call('self', 'gone', [p]),
+            same: b => b,
+            imports: [],
+            functions: block => [['gone', fn([['p', u(64)]], unit, p => let_('checked', block(p), () => make([])))]],
+            exports: ['gone'],
+        })
+        for (const m of [plain, debug]) {
+            const owned = assertOk(lifetime(m))
+            assertOk(check(owned))
+            const text = print(owned)
+            assert(text.includes('let released = gone('))
+            assert(text.includes('eq(x, y)'))
+            // a kept NaNVM copy meets the other reference through `same_ref`, not by its bits
+            assert(text.includes('Ref.same_ref(kept, y)'))
+            assert(text.includes('Ref.same_ref(kept, x)'))
+            assertEq(m.exports.at(-1), 'gone')
+        }
+    },
+    // The module defines Any with number among the copy variants, and imports only Ref.
+    shape: () => {
+        assertEq(module.imports.map(([k]) => k).join(), 'Ref')
+        assertEq(definedBy(module), 'Any')
+        const defines = module.defines
+        assert(defines !== undefined)
+        const [[name, def]] = defines.types
+        assertEq(name, 'any')
+        assertEq(def.copy?.join(), 'undefined,null,boolean,number')
+        assertEq(`${def.kind} ${def.carrier} ${def.dup} ${def.drop}`, 'kind i64 dup drop')
+        assertEq(`${def.literal?.module}.${def.literal?.member}`, 'String.make_string')
+    },
+    // The importer interface is L0's Any with number in copy, and the same string-literal maker.
+    iface: () => {
+        const [, def] = iface.types[0]
+        assertEq(def.copy?.join(), 'undefined,null,boolean,number')
+        assertEq(`${def.literal?.module}.${def.literal?.member}`, 'String.make_string')
+        assertEq(iface.functions.map(([k]) => k).join(), 'kind,to_f64,from_f64,to_bool,from_bool,same,dup,drop')
+        const [, l0Iface] = l0[0]
+        assertEq(l0Iface.functions.map(([k]) => k).join(), iface.functions.map(([k]) => k).join())
+        assertEq(l0Iface.constants?.map(([k]) => k).join(), iface.constants?.map(([k]) => k).join())
+        assertEq(l0Iface.types[0][1].literal?.member, def.literal?.member)
+        // a module that imports iface in place of L0 Any still accepts a string literal
+        const stringEntry = l0.find(([k]) => k === 'String')
+        assert(stringEntry !== undefined)
+        const [, stringIface] = stringEntry
+        assertOk(checkPlain({
+            imports: [['Any', iface], ['String', stringIface]],
+            functions: [['hello', fn([], string, () => lit(string, 'hi'))]],
+            exports: ['hello'],
+        }))
+    },
+    // The plain stage types every function; the owned stage after the lifetime pass does too.
+    checked: () => {
+        assertEq(assertOk(checkPlain(module)).functions.map(([k]) => k).join(),
+            'isRef,dup,drop,kind,to_f64,from_f64,to_bool,from_bool,same,keep,take,forget,undefinedOf,nullOf,falseOf,trueOf')
+        assertEq(assertOk(check(assertOk(lifetime(module)))).functions.map(([k]) => k).join(),
+            'isRef,dup,drop,kind,to_f64,from_f64,to_bool,from_bool,same,keep,take,forget,undefinedOf,nullOf,falseOf,trueOf')
+    },
+    // The lifetime pass copies and drops through the hooks on bits.
+    lifetime: () => {
+        const text = print(assertOk(lifetime(module)))
+        assert(text.includes('fn keep(v: any) -> any =\n    seal(any, dup(unseal(v)))'))
+        assert(text.includes('let $1 = drop(release(v))'))
+        assert(text.includes('fn dup(b: u(64)) -> u(64) =\n    if isRef(b) then Ref.dup_ref(b) else b'))
+        assert(text.includes('fn drop(b: u(64)) -> unit =\n    if isRef(b) then Ref.drop_ref(b) else {}'))
+        assert(text.includes('copy: undefined | null | boolean | number'))
+    },
+    // Each named export that L0's Any has shares that export's WASM type here.
+    wasmTypes: () => {
+        const text = emittedWat(module)
+        assert(text.includes('(export "kind" (func $kind))'))
+        assert(text.includes('(export "to_f64" (func $to_f64))'))
+        assert(text.includes('(export "from_f64" (func $from_f64))'))
+        assert(text.includes('(export "to_bool" (func $to_bool))'))
+        assert(text.includes('(export "from_bool" (func $from_bool))'))
+        assert(text.includes('(export "same" (func $same))'))
+        assert(text.includes('(export "dup" (func $dup))'))
+        assert(text.includes('(export "drop" (func $drop))'))
+        // kind / to_bool / same / isRef: (i64) -> i32; to_f64: (i64) -> f64; from_f64: (f64) -> i64; from_bool: (i32) -> i64; dup: (i64) -> i64; drop: (i64) -> ()
+        assert(text.includes('(func $kind ') && text.includes('(param $v i64) (result i32)'))
+        assert(text.includes('(func $to_f64 ') && text.includes('(param $v i64) (result f64)'))
+        assert(text.includes('(func $from_f64 ') && text.includes('(param $x f64) (result i64)'))
+        assert(text.includes('(func $to_bool ') && text.includes('(param $v i64) (result i32)'))
+        assert(text.includes('(func $from_bool ') && text.includes('(param $b i32) (result i64)'))
+        assert(text.includes('(func $same ') && text.includes('(param $a i64) (param $b i64) (result i32)'))
+        assert(text.includes('(func $dup ') && text.includes('(param $b i64) (result i64)'))
+        assert(text.includes('(func $drop ') && text.includes('(param $b i64)'))
+        assert(text.includes('(import "fjs:l0" "dup_ref"'))
+        assert(text.includes('(import "fjs:l0" "drop_ref"'))
+        assert(text.includes('(import "fjs:l0" "kind_ref"'))
+        assert(text.includes('(import "fjs:l0" "same_ref"'))
+    },
+    // `kind` reads a reference's kind from its `tttt` bits; the checked
+    // variant asks L0's `kind_ref`, which also refuses a dead reference.
+    kindOfRef: () => {
+        assert(!emittedWat(module).includes('call $Ref.kind_ref'))
+        assert(emittedWat(checked).includes('call $Ref.kind_ref'))
+        assertEq(assertOk(checkPlain(checked)).functions.map(([k]) => k).join(),
+            assertOk(checkPlain(module)).functions.map(([k]) => k).join())
+    },
+    // Forged bits trap as a misuse in every variant, so no function of any may fail, as the interface says of each.
+    effect: () => {
+        assertEq(failing(module), '')
+        assertEq(failing(checked), '')
+        assertEq(failing(withHeap), '')
+        assertEq(failing(checkedWithHeap), '')
+        assert(iface.functions.every(([, { fails }]) => fails !== true))
+    },
+    // The variants that know the IR heap import the Heap interface beside Ref, the checked one the debug arena's,
+    // and define and export what the others do; the others import no Heap.
+    heapShape: () => {
+        assertEq(withHeap.imports.map(([k]) => k).join(), 'Ref,Heap')
+        assertEq(checkedWithHeap.imports.map(([k]) => k).join(), 'Ref,Heap')
+        assertEq(withHeap.imports[1][1].functions.map(([k]) => k).join(), 'alloc,dup,drop,free,check,root,park,unroot,parked,enter,leave,note_throw,recover,throw_value,has_thrown,take_thrown')
+        assertEq(checkedWithHeap.imports[1][1].functions.map(([k]) => k).join(), 'alloc,dup,drop,free,check,root,park,unroot,parked,enter,leave,note_throw,recover,throw_value,has_thrown,take_thrown,live,type_of')
+        assertEq(`${definedBy(withHeap)} ${definedBy(checkedWithHeap)}`, 'Any Any')
+        assertEq(withHeap.exports.join(), module.exports.join())
+        assertEq(checkedWithHeap.exports.join(), module.exports.join())
+        assert(!emittedWat(module).includes('fjs:ir/heap'))
+        assert(!emittedWat(checked).includes('fjs:ir/heap'))
+    },
+    // The plain stage and the owned stage type every function of the variants that know the IR heap too.
+    heapChecked: () => {
+        for (const m of [withHeap, checkedWithHeap]) {
+            assertEq(assertOk(checkPlain(m)).functions.map(([k]) => k).join(), `${names},root_constant`)
+            assertEq(assertOk(check(assertOk(lifetime(m)))).functions.map(([k]) => k).join(), `${names},root_constant`)
+        }
+    },
+    // The hooks send a reference whose kind nibble is 9 to the Heap, with its box, which names its block, and free its block
+    // where the drop of its last owner answers that it may; every other reference counts through Ref as before.
+    heapHooks: () => {
+        const text = print(assertOk(lifetime(withHeap)))
+        assert(text.includes([
+            'fn dup(b: u(64)) -> u(64) =',
+            '    if isRef(b)',
+            '    then',
+            '        if eq(and(b, 4222124650659840), 2533274790395904)',
+            '        then',
+            '            let counted = Heap.dup(b)',
+            '            b',
+            '        else',
+            '            Ref.dup_ref(b)',
+            '    else',
+            '        b',
+        ].join('\n')))
+        assert(text.includes([
+            'fn drop(b: u(64)) -> unit =',
+            '    if isRef(b)',
+            '    then',
+            '        if eq(and(b, 4222124650659840), 2533274790395904)',
+            '        then',
+            '            if Heap.drop(b) then Heap.free(b) else {}',
+            '        else',
+            '            Ref.drop_ref(b)',
+            '    else',
+            '        {}',
+        ].join('\n')))
+        // the checked variant's hooks take the block only where its box and its type are a string's, as its `kind`
+        // does, so a forged box traps before a count changes
+        const checkedText = print(assertOk(lifetime(checkedWithHeap)))
+        assert(checkedText.includes([
+            'fn dup(b: u(64)) -> u(64) =',
+            '    if isRef(b)',
+            '    then',
+            '        if eq(and(b, 4222124650659840), 2533274790395904)',
+            '        then',
+            '            let counted =',
+            '                Heap.dup(',
+            '                    if eq(and(b, 18446462603027808255), or(9221401712017801218, and(b, 4294967288)))',
+            '                    then',
+            '                        let type = Heap.type_of(b)',
+            "                        if eq(shr(type, 4), 4) then b else misuse('not a value')",
+            '                    else',
+            "                        misuse('not a value')",
+            '                )',
+            '            b',
+            '        else',
+            '            Ref.dup_ref(b)',
+            '    else',
+            '        b',
+        ].join('\n')))
+        assert(checkedText.includes([
+            'fn drop(b: u(64)) -> unit =',
+            '    if isRef(b)',
+            '    then',
+            '        if eq(and(b, 4222124650659840), 2533274790395904)',
+            '        then',
+            '            let p =',
+            '                if eq(and(b, 18446462603027808255), or(9221401712017801218, and(b, 4294967288)))',
+            '                then',
+            '                    let type = Heap.type_of(b)',
+            "                    if eq(shr(type, 4), 4) then b else misuse('not a value')",
+            '                else',
+            "                    misuse('not a value')",
+            '            if Heap.drop(p) then Heap.free(p) else {}',
+            '        else',
+            '            Ref.drop_ref(b)',
+            '    else',
+            '        {}',
+        ].join('\n')))
+    },
+    // The hooks' WebAssembly: one mask and one compare tell an IR string, whose box goes to the Heap as it is.
+    heapDupWat: () => assertEq(watOf(withHeap, 'dup'), [
+        "  (func $dup (;21;) (type 1) (param $b i64) (result i64)",
+        "    local.get $b",
+        "    call $isRef",
+        "    if (result i64) ;; label = @1",
+        "      local.get $b",
+        "      i64.const 4222124650659840",
+        "      i64.and",
+        "      i64.const 2533274790395904",
+        "      i64.eq",
+        "      if (result i64) ;; label = @2",
+        "        local.get $b",
+        "        call $Heap.dup",
+        "        local.get $b",
+        "      else",
+        "        local.get $b",
+        "        call $Ref.dup_ref",
+        "      end",
+        "    else",
+        "      local.get $b",
+        "    end",
+        "  )",
+        "",
+    ].join('\n')),
+    heapDropWat: () => assertEq(watOf(withHeap, 'drop'), [
+        "  (func $drop (;22;) (type 2) (param $b i64)",
+        "    local.get $b",
+        "    call $isRef",
+        "    if ;; label = @1",
+        "      local.get $b",
+        "      i64.const 4222124650659840",
+        "      i64.and",
+        "      i64.const 2533274790395904",
+        "      i64.eq",
+        "      if ;; label = @2",
+        "        local.get $b",
+        "        call $Heap.drop",
+        "        if ;; label = @3",
+        "          local.get $b",
+        "          call $Heap.free",
+        "        else",
+        "        end",
+        "      else",
+        "        local.get $b",
+        "        call $Ref.drop_ref",
+        "      end",
+        "    else",
+        "    end",
+        "  )",
+        "",
+    ].join('\n')),
+    // The plain variant reads nibble 9 as a string's, with no call; the checked one asks the debug arena's
+    // `type_of` for it, and NaNVM's `kind_ref` for every other reference.
+    heapKind: () => {
+        const plain = emittedWat(withHeap)
+        const debug = emittedWat(checkedWithHeap)
+        assert(!plain.includes('call $Ref.kind_ref') && !plain.includes('call $Heap.type_of'))
+        assert(debug.includes('call $Ref.kind_ref') && debug.includes('call $Heap.type_of'))
+        assert(print(assertOk(lifetime(withHeap))).includes("if eq(t, 8) then 8 else if eq(t, 9) then 4 else misuse('not a value')"))
+        assert(print(assertOk(lifetime(module))).includes("if eq(t, 8) then 8 else misuse('not a value')"))
+    },
+}

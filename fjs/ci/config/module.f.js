@@ -20,32 +20,48 @@ export const images = /** @type {const} */({
     }
 })
 
-export const bun = '1.4.4'
+export const bun = '1.4.5'
 
-export const deno = '2.9.8'
+export const deno = '2.9.9'
 
-export const node = /** @type {const} */ ('26.13.0')
+export const node = /** @type {const} */ ('26.15.0')
 
 export const typescript = /** @type {const} */({
     version: '7.0.2',
 })
 
-export const rust = '1.99.1'
+export const rust = '1.100.1'
 
 export const jobTimeout = /** @type {const} */ (30)
 
-export const wasmtime = '50.0.1'
+/**
+ * The limit of the platform job that also runs the WebAssembly checks,
+ * `ubuntu-arm`. With the native ones it takes about twenty-five minutes on a
+ * good runner, which leaves a slower one no room under {@link jobTimeout}.
+ */
+export const wasmPlatformTimeout = /** @type {const} */ (45)
 
-export const wasmer = '7.5.0'
+/**
+ * The limit of the job that compiles the compiler with itself. It is the
+ * longest job: writing a module evaluates it, so
+ * each of the two writes of the whole compiler takes tens of minutes.
+ */
+export const selfCompileTimeout = /** @type {const} */ (90)
+
+export const wasmtime = '51.0.1'
+
+export const wasmer = '7.6.0'
 
 export const spidermonkey = /** @type {const} */ ({
-    version: '153.6.0',
+    version: '153.9.0',
 })
 
 export const actions = /** @type {const} */({
     'jdx/mise-action': 'v5',
     'actions/checkout': 'v7.0.1',
-    'actions/setup-node': 'v7.1.0',
+    'actions/setup-node': 'v7.2.0',
+    'actions/upload-artifact': 'v7.0.2',
+    'actions/download-artifact': 'v8.0.2',
     'actions/cache': 'v6.1.0',
     'dtolnay/rust-toolchain': rust,
 })

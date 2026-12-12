@@ -3,13 +3,13 @@ use core::ops::Shl;
 use crate::{
     common::sized_index::SizedIndex,
     sign::Sign,
-    vm::{BigInt, IVm, error, throw},
+    vm::{BigInt, error, throw},
 };
 
 use super::{MAX_WORDS, ShiftAmount, assert_slice_normalized};
 
 /// `<<`. <https://tc39.es/ecma262/#sec-numeric-types-bigint-leftShift>
-impl<A: IVm> Shl for BigInt<A> {
+impl Shl for BigInt {
     type Output = Self;
 
     fn shl(self, rhs: Self) -> Self::Output {
@@ -20,7 +20,7 @@ impl<A: IVm> Shl for BigInt<A> {
 
         let (word_shift, bit_shift) = match self.shift_amount(&rhs) {
             ShiftAmount::Noop => return self,
-            ShiftAmount::TooWide => throw::<A>(error::bigint_too_large()),
+            ShiftAmount::TooWide => throw(error::bigint_too_large()),
             ShiftAmount::Words(word_shift, bit_shift) => (word_shift, bit_shift),
         };
         let n_len = self.length();
@@ -32,11 +32,11 @@ impl<A: IVm> Shl for BigInt<A> {
         // and must succeed. That boundary is `nanvm-lib`'s own `MAX_WORDS`
         // policy limit (see its doc comment), not V8's own — V8 alone would
         // still accept a shift far past it.
-        let top_word = self[n_len - 1];
+        let top_word = self.item(n_len - 1);
         let carries_new_word = bit_shift > 0 && top_word >> (64 - bit_shift) != 0;
         let result_len = word_shift + n_len as u64 + if carries_new_word { 1 } else { 0 };
         if result_len > MAX_WORDS {
-            throw::<A>(error::bigint_too_large());
+            throw(error::bigint_too_large());
         }
         let word_shift = word_shift as usize;
 
@@ -47,10 +47,10 @@ impl<A: IVm> Shl for BigInt<A> {
         // whose failure aborts the process instead of returning an `Err`.
         let mut value: Vec<u64> = Vec::new();
         if value.try_reserve_exact(result_len as usize).is_err() {
-            throw::<A>(error::bigint_too_large());
+            throw(error::bigint_too_large());
         }
         value.extend(core::iter::repeat_n(0u64, word_shift));
-        value.extend((0..n_len).map(|i| self[i]));
+        value.extend((0..n_len).map(|i| self.item(i)));
 
         if bit_shift > 0 {
             let mut carry = 0u64;
@@ -68,13 +68,12 @@ impl<A: IVm> Shl for BigInt<A> {
         assert_slice_normalized(value.as_slice());
 
         // TODO: `value`'s own allocation above is fallible, but
-        // `unchecked_new` -> `IContainer::new_ok` -> (for `Naive`)
+        // `unchecked_new` -> `IContainer::new_ok` ->
         // `Container::new` collects it into an `Rc<[u64]>`, a second
         // allocation that is not: an allocator that fails only that step
         // still aborts the process before the VM can throw a `RangeError`.
         // Making container construction reuse this buffer, or exposing a
-        // fallible construction path, needs a change to `IContainer`/the
-        // `Naive` backend rather than to this function.
+        // fallible construction path, needs a change to container construction.
         Self::unchecked_new(self.sign(), value)
     }
 }
@@ -349,7 +348,7 @@ mod tests {
     #[test]
     fn shl_just_over_max_words_throws_without_allocating() {
         // Shifting by exactly `MAX_WORDS * 64` bits (2^20, matching
-        // `fjs/types/bigint/module.f.mjs`'s `maxLength`) needs MAX_WORDS + 1
+        // `fjs/types/bigint/module.f.js`'s `maxLength`) needs MAX_WORDS + 1
         // words (word_shift = MAX_WORDS, plus the existing word of `1`, no
         // carry since bit_shift is 0) — one word past `nanvm-lib`'s own
         // policy limit. That is not a boundary V8 itself enforces (V8 alone

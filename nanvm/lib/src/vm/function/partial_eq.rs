@@ -1,23 +1,18 @@
-use crate::vm::{Function, IComplex, IVm};
+use crate::vm::Function;
 
 /// Identity: a function is its own value, by reference.
-impl<A: IVm> PartialEq for Function<A> {
+impl PartialEq for Function {
     fn eq(&self, other: &Self) -> bool {
-        self.internal().ptr_eq(other.internal())
+        self.address() == other.address()
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use crate::{
-        naive::Naive,
-        vm::{Any, Function, IVm, ToArray},
-    };
+    use crate::vm::{Any, Function, ToArray};
 
-    type A = Naive;
-
-    fn closure() -> Function<A> {
-        A::static_function(|_, _| Any::undefined(), 0, [].to_array(), None)
+    fn closure() -> Function {
+        Function::static_function(|_, _| Any::undefined(), 0, [].to_array(), None)
     }
 
     /// Two closures from one code are two functions, and a clone is the

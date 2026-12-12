@@ -1,30 +1,25 @@
-use crate::vm::{Any, IVm, numeric::Numeric, primitive::Primitive};
+use crate::vm::{numeric::Numeric, primitive::Primitive};
 
 /// `ToNumeric` of a value already known to be primitive: a `BigInt` stays one,
 /// and everything else is its `ToNumber`.
 /// <https://tc39.es/ecma262/#sec-tonumeric>
-pub fn to_numeric<A: IVm>(p: Primitive<A>) -> Numeric<A> {
+pub fn to_numeric(p: Primitive) -> Numeric {
     // 2. If primValue is a BigInt, return primValue.
     // 3. Return ? ToNumber(primValue).
     match p {
         Primitive::BigInt(bi) => Numeric::BigInt(bi),
-        p => Numeric::Number(Any::from(p).to_number()),
+        p => Numeric::Number(p.into_number()),
     }
 }
 
 #[cfg(test)]
 mod test {
-    use crate::{
-        naive::Naive,
-        vm::{
-            BigInt, Number, nullish::Nullish, numeric::Numeric, numeric_coercion::to_numeric,
-            primitive::Primitive,
-        },
+    use crate::vm::{
+        BigInt, Number, String, nullish::Nullish, numeric::Numeric, numeric_coercion::to_numeric,
+        primitive::Primitive,
     };
 
-    type A = Naive;
-
-    fn number(p: Primitive<A>) -> Number {
+    fn number(p: Primitive) -> Number {
         let Numeric::Number(n) = to_numeric(p) else {
             panic!("not a number");
         };
@@ -50,15 +45,18 @@ mod test {
 
     #[test]
     fn string() {
-        assert_eq!(number(Primitive::String(" 0x10 ".into())), 16.into());
-        assert!(number(Primitive::String("1n".into())).is_nan());
+        assert_eq!(
+            number(Primitive::String(String::from_utf8(" 0x10 "))),
+            16.into()
+        );
+        assert!(number(Primitive::String(String::from_utf8("1n"))).is_nan());
     }
 
     /// A `BigInt` is not converted, so it never throws the `TypeError`
     /// `ToNumber` of a `BigInt` would.
     #[test]
     fn bigint_stays_bigint() {
-        let bi: BigInt<A> = 7i64.into();
+        let bi: BigInt = 7i64.into();
         assert!(matches!(
             to_numeric(Primitive::BigInt(bi.clone())),
             Numeric::BigInt(r) if r == bi

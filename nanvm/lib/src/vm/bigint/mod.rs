@@ -27,12 +27,12 @@ use core::{cmp::Ordering, iter::once};
 use crate::{
     common::{div_mod::DivMod, iter::Iter, sized_index::SizedIndex, uint::Uint},
     sign::Sign,
-    vm::{IContainer, IVm, error, throw},
+    vm::{IContainer, error, throw},
 };
 
 /// The largest word count a `<<` or a `*` may grow a `BigInt` to — `2^14`
 /// words (`2^20` bits, 128 KiB) — matching
-/// [`fjs/types/bigint/module.f.mjs`](../../../../../fjs/types/bigint/module.f.mjs)'s
+/// [`fjs/types/bigint/module.f.js`](../../../../../fjs/types/bigint/module.f.js)'s
 /// own `maxLength` (`0x10_0000n` bits) exactly, divided down from bits to
 /// 64-bit words. `maxLength` is itself the *smallest* `BigInt` size limit
 /// across the engines FunctionalScript targets — V8's own limit is `2^30`
@@ -87,7 +87,10 @@ fn trim(words: &mut Vec<u64>) {
 fn cmp_words<T: SizedIndex<usize, Output = u64> + ?Sized>(a: &T, b: &T) -> Ordering {
     a.length().cmp(&b.length()).then_with(|| {
         let words = (0..a.length()).rev();
-        words.clone().map(|i| a[i]).cmp(words.map(|i| b[i]))
+        words
+            .clone()
+            .map(|i| a.item(i))
+            .cmp(words.map(|i| b.item(i)))
     })
 }
 
@@ -161,28 +164,34 @@ fn magnitude_from_twos_complement(mut words: Vec<u64>) -> Vec<u64> {
 }
 
 /// ```
-/// use nanvm_lib::{vm::{BigInt, IVm}, naive::Naive};
-/// fn bigint_test<A: IVm>() {
-///     let a: BigInt<A> = 12345678901234567890u64.into();
-///     let b: BigInt<A> = (-1234567890123456789i64).into();
+/// use nanvm_lib::vm::BigInt;
+/// fn bigint_test() {
+///     let a: BigInt = 12345678901234567890u64.into();
+///     let b: BigInt = (-1234567890123456789i64).into();
 /// }
 ///
-/// bigint_test::<Naive>();
+/// bigint_test();
 /// ```
 #[derive(Clone)]
-pub struct BigInt<A: IVm>(A::InternalBigInt);
+pub struct BigInt(crate::vm::storage::BigInt);
 
-impl<A: IVm> BigInt<A> {
-    /// Check the result of `+`, `-` or `*` and throw a `RangeError` above
-    /// `MAX_WORDS`. A shift checks its width before allocating.
-    fn within_limit(self) -> Self {
+impl BigInt {
+    pub fn from_static(value: &'static crate::vm::StaticBigInt) -> Self {
+        Self(crate::vm::storage::BigInt::literal(value))
+    }
+}
+
+impl BigInt {
+    /// Throws a `RangeError` when the result of `+`, `-` or `*` exceeds
+    /// `MAX_WORDS`. A left shift checks its width before allocating.
+    pub(crate) fn within_limit(self) -> Self {
         if u64::from(self.length()) > MAX_WORDS {
-            throw::<A>(error::bigint_too_large());
+            throw(error::bigint_too_large());
         }
         self
     }
 
-    /// `pub(crate)`, not private: `BooleanCoercion` (`vm/boolean_coercion.rs`)
+    /// `pub(crate)`, not private: `Any::to_boolean` (`vm/boolean_coercion.rs`)
     /// uses this to test `0n` without constructing and comparing against a
     /// throwaway `BigInt::default()`.
     pub(crate) fn is_zero(&self) -> bool {
@@ -195,7 +204,7 @@ impl<A: IVm> BigInt<A> {
 
     /// The function doesn't normalize the bigint.
     fn unchecked_new(sign: Sign, items: impl IntoIterator<Item = u64>) -> Self {
-        Self(A::InternalBigInt::new_ok(sign, items))
+        Self(crate::vm::storage::BigInt::new_ok(sign, items))
     }
 
     /// Note: this function accepts an iterator in least-significant-word-first order,
@@ -219,7 +228,7 @@ impl<A: IVm> BigInt<A> {
         match rhs.length() {
             0 => ShiftAmount::Noop,
             1 => {
-                let (word_shift, bit_shift) = rhs[0].div_mod(64);
+                let (word_shift, bit_shift) = rhs.item(0).div_mod(64);
                 ShiftAmount::Words(word_shift, bit_shift)
             }
             _ => ShiftAmount::TooWide,
@@ -260,10 +269,11 @@ impl<A: IVm> BigInt<A> {
     /// Rust's own integer `/` and `%`.
     ///
     /// # Panics
-    /// Throws a VM `RangeError` when `rhs` is zero.
+    ///
+    /// Throws a `RangeError` when `rhs` is zero.
     pub fn div_mod(self, rhs: Self) -> (Self, Self) {
         if rhs.is_zero() {
-            throw::<A>(error::division_by_zero());
+            throw(error::division_by_zero());
         }
         let lhs_sign = self.sign();
         let quotient_sign = lhs_sign * rhs.sign();
@@ -442,7 +452,7 @@ impl<A: IVm> BigInt<A> {
 /// Panics if the slice is not normalized, i.e. if it has leading
 /// (most-significant) zero words.
 fn assert_slice_normalized<I: Uint, T: SizedIndex<I, Output = u64> + ?Sized>(v: &T) {
-    if let Some(&last) = v.last()
+    if let Some(last) = v.last()
         && last == 0
     {
         panic!("BigInt is not normalized (has leading zero words)");

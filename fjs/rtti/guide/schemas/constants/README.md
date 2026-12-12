@@ -8,7 +8,7 @@ primitive. The comparison is `Object.is`, so the constant `NaN` admits `NaN`,
 and `0` and `-0` are two schemas with one value each.
 
 ```js
-import { parse } from 'functionalscript/fjs/rtti/parse/module.f.mjs'
+import { parse } from 'functionalscript/fjs/rtti/parse/module.f.js'
 
 parse('circle')('circle')  // ['ok', 'circle']
 parse('circle')('square')  // ['error', …]
@@ -37,7 +37,7 @@ value `-0` is refused by the schema `0` and accepted by the schema `-0`; type
 `or({ kind: 'circle', r: number }, { kind: 'square', side: number })` against
 `{"kind":"circle","r":1}`; change the kind to `"triangle"`, or give the
 circle a `side`, to see both readers refuse it. The lessons are defined in
-[`sample.f.mjs`](./sample.f.mjs), and the
+[`sample.f.js`](./sample.f.js), and the
 [module page's demo](../../../README.md) lists them among all the others.
 
 ## Reference
@@ -52,4 +52,4 @@ circle a `side`, to see both readers refuse it. The lessons are defined in
 ## Where it is implemented
 
 `Const` in [`types.ts`](../../../types.ts); the `Object.is` check in
-[`common`](../../../common/module.f.mjs).
+[`common`](../../../common/module.f.js).

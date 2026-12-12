@@ -3,13 +3,12 @@
 //! language pins.
 
 use super::{String, create::create};
-use crate::vm::IVm;
 
 /// The Unicode version the language speaks — the one the pinned Rust
 /// standard library carries (`fjs/ci/config`), named in `spec/README.md` and
 /// in `fjs/js/prototype/README.md`. A module must mean one thing everywhere,
 /// so a build whose standard library carries another version does not build.
-pub const UNICODE_VERSION: (u8, u8, u8) = (17, 0, 0);
+pub const UNICODE_VERSION: (u8, u8, u8) = (18, 0, 0);
 
 const _: () = assert!(
     char::UNICODE_VERSION.0 == UNICODE_VERSION.0
@@ -18,14 +17,14 @@ const _: () = assert!(
     "the standard library's Unicode version is not the one the language pins"
 );
 
-impl<A: IVm> String<A> {
+impl String {
     /// Each well-formed run converted, a lone surrogate copied unchanged: it
     /// has no case and no `char`, and the lossy conversion to a Rust string
     /// would make it U+FFFD. A lone surrogate is neither cased nor
     /// case-ignorable, so a run ending at one leaves the final-sigma context
     /// as JavaScript reads it. A full mapping can lengthen the result, so it
     /// is counted and may be refused as too long.
-    fn convert_case(&self, convert: fn(&str) -> std::string::String) -> String<A> {
+    fn convert_case(&self, convert: fn(&str) -> std::string::String) -> String {
         let mut units: Vec<u16> = Vec::new();
         let mut run = std::string::String::new();
         for c in char::decode_utf16(self.clone()) {
@@ -44,46 +43,41 @@ impl<A: IVm> String<A> {
 
     /// `String.prototype.toLowerCase()`
     /// (<https://tc39.es/ecma262/#sec-string.prototype.tolowercase>).
-    pub(crate) fn to_lower_case(&self) -> String<A> {
+    pub(crate) fn to_lower_case(&self) -> String {
         self.convert_case(str::to_lowercase)
     }
 
     /// `String.prototype.toUpperCase()`
     /// (<https://tc39.es/ecma262/#sec-string.prototype.touppercase>).
-    pub(crate) fn to_upper_case(&self) -> String<A> {
+    pub(crate) fn to_upper_case(&self) -> String {
         self.convert_case(str::to_uppercase)
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use crate::{
-        naive::Naive,
-        vm::{String, ToString},
-    };
+    use crate::vm::{String, ToString};
 
-    type A = Naive;
-
-    fn s(units: &[u16]) -> String<A> {
+    fn s(units: &[u16]) -> String {
         units.iter().copied().to_string()
     }
 
     #[test]
     fn ascii() {
-        let abc: String<A> = "aBc".into();
-        assert_eq!(abc.to_lower_case(), "abc".into());
-        assert_eq!(abc.to_upper_case(), "ABC".into());
+        let abc: String = String::from_utf8("aBc");
+        assert_eq!(abc.to_lower_case(), String::from_utf8("abc"));
+        assert_eq!(abc.to_upper_case(), String::from_utf8("ABC"));
     }
 
     /// A full mapping lengthens the result; a final sigma reads its context.
     #[test]
     fn full_mappings() {
-        let sharp_s: String<A> = "ß".into();
-        assert_eq!(sharp_s.to_upper_case(), "SS".into());
-        let odos: String<A> = "ΟΔΟΣ".into();
-        assert_eq!(odos.to_lower_case(), "οδος".into());
-        let kelvin: String<A> = "\u{212a}".into();
-        assert_eq!(kelvin.to_lower_case(), "k".into());
+        let sharp_s: String = String::from_utf8("ß");
+        assert_eq!(sharp_s.to_upper_case(), String::from_utf8("SS"));
+        let odos: String = String::from_utf8("ΟΔΟΣ");
+        assert_eq!(odos.to_lower_case(), String::from_utf8("οδος"));
+        let kelvin: String = String::from_utf8("\u{212a}");
+        assert_eq!(kelvin.to_lower_case(), String::from_utf8("k"));
     }
 
     /// A pair is one character; a lone surrogate is kept, and ends a run.

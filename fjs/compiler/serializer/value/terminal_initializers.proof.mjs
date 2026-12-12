@@ -7,28 +7,29 @@
 import { Buffer } from 'node:buffer'
 
 import { assertEq, assertOk, assertStructurallySame } from '../../../asserts/module.f.js'
-import { identityAnalysis } from '../../../edag/analysis/module.f.mjs'
-import { fromFast } from '../../../edag/from_fast/module.f.mjs'
-import { memo } from '../../../edag/memo/module.f.mjs'
-import { stringify } from './module.f.mjs'
+import { identityAnalysis } from '../../../edag/analysis/module.f.js'
+import { fromFast } from '../../../edag/from_fast/module.f.js'
+import { memo } from '../../../edag/host/memo/module.f.js'
+import { toEdag } from '../../../edag/host/module.f.js'
+import { stringify } from './module.f.js'
 
 /** @type {(length: number) => Promise<any>} */
 const load = async length => {
     const owner = /** @type {const} */ ({ kind: 'function', index: 0 })
     const target = /** @type {const} */ ({ kind: 'loop', index: 0 })
     /** @type {readonly BindingId[]} */
-    const parameters = Array.from({ length }, (_, index) => ({ index }))
+    const parameters = Array.from({ length }, (_, index) => index)
     /** @type {readonly Value[]} */
     const initial = parameters.map(parameter => ['()', ['ref', parameter], []])
     /** @type {FastFunction} */
     const fn = { target: owner, parameters, rest: null, self: null, captures: [], body: {
-        statements: [], exit: ['loop', { target, parameters: parameters.map(parameter => ({ index: parameter.index + length })),
+        statements: [], exit: ['loop', { target, parameters: parameters.map(parameter => parameter + length),
             initial, results: [], body: { statements: [], exit: ['return', owner,
                 ['block', { statements: [], exit: ['return', owner, 7] }],
             ] } }],
     } }
     const graph = fromFast({ statements: [], exit: ['yield', [['function', fn]]] })
-    const value = assertOk(memo(assertOk(identityAnalysis(graph)))({ args: [] }))
+    const value = toEdag(assertOk(memo(assertOk(identityAnalysis(graph)))({ args: [] })))
     const text = stringify(value)
     return (await import(`data:text/javascript;base64,${Buffer.from(text).toString('base64')}`)).default
 }

@@ -1,7 +1,9 @@
 ## parser-meta-accessors. One owner for the tagged-symbol accessors
 
 **Priority:** P4
-**Status:** wip
+**Status:** done — kept as the record; cited by
+[escapes-through-mappings](../../js/tokenizer/todo/escapes-through-mappings.md)
+for why `tagged` lives in `json/parser` until mapping-precheck lands.
 
 ### Problem
 
@@ -10,7 +12,7 @@ reuse the datajs todos call out — but the accessor that reads what those
 shared mappings produce is copied byte-for-byte:
 
 ```js
-// fjs/media/json/parser/module.f.mjs            // fjs/media/datajs/parser/module.f.mjs
+// fjs/media/json/parser/module.f.js            // fjs/media/datajs/parser/module.f.js
 const textAt = node => {                          const textAt = node => {
     const { meta } = symbolAt(node)                   const { meta } = symbolAt(node)
     assert(meta.id === 'text')                        assert(meta.id === 'text')
@@ -24,44 +26,22 @@ two. The same wrap/read pair repeats with only the `id` changed —
 `jsonSymbol`/`jsonAt` in `json/parser/module.f.mjs`,
 `valueSymbol`/`nodeAt` in `datajs/parser/module.f.mjs` — and
 `valueSymbol` is written a third time in
-`fjs/media/datajs/parser/proof.f.mjs`. "Wrap a payload as a symbol under
+`fjs/media/datajs/parser/proof.f.js`. "Wrap a payload as a symbol under
 an `id`, and read it back asserting that `id`" is one idea with several
 hand-written instances across two sibling readers; the `id` tag exists
 only to make the assert possible, so nothing stops another copy with a
 mismatched tag.
 
-The largest copy site is outside `fjs/media`: `fjs/compiler/parser/syntax`
-reads its output alphabet, `Out`, through `outAt` and a one-per-id reader
-for each member — `parametersAt`, `itemAt`, `valuesAt`, `memberAt`,
-`entryAt`, `entriesAt`, `importBindingAt`, `importBindingsAt`, `importAt`,
-`constAt`, `statementAt`, `moduleAt` — each the same three statements with
-the `id` and the field changed:
-
-```js
-// fjs/compiler/parser/syntax/module.f.mjs, itemAt and valuesAt
-const itemAt = node => { const out = outAt(node); assert(out.id === 'item'); return out.item }
-const valuesAt = node => { const out = outAt(node); assert(out.id === 'values'); return out.items }
-```
-
-Each of those members carries exactly one field besides `id`, which is the
-constraint `tagged` below requires, so the twelve `id`-and-field steps are
-instances of it. The three members that carry more stay with their own
-readers: `value` and `paren`, read by `nodeAt` under either id, and `last`,
-read by `lastAt`. `outAt` is a different step and stays: a parser leaf's
-`meta` is `ModuleTokenWithMetadata | Out`, and a token deliberately has no
-`id`, so `outAt`'s `assert('id' in meta)` is the narrowing from the
-grammar's input alphabet to its output one, which `Tagged.at` — typed over
-`{ readonly id: string }` — cannot perform. `Tagged.at` takes the *node*
-and reads it through `symbolAt`, so the narrowing has to hand the node on,
-not its metadata: `outAt` becomes `(node: _Leaf) => Meta<Out> | readonly unknown[]`,
-asserting `'id' in meta` as it does now and returning the node it was
-given under the narrower type. Each reader is then one line,
-`node => value.at(outAt(node))`, with the narrowing kept once and the
-twelve tag checks gone.
+`fjs/compiler/parser/syntax` reads its output alphabet, `Out`, the same
+way, but `tagged` does not fit it: most of its members carry a binding
+target beside their payload (`item`, `member`, `entry`, `elements`,
+`entries`), so they have two fields besides `id`, and the readers take
+either. The syntax reader has its own one accessor, `outOf(id, node)`,
+which narrows to the whole member and leaves the field to the caller.
 
 ### Proposal
 
-Export `textAt` from `fjs/media/json/parser/module.f.mjs` beside
+Export `textAt` from `fjs/media/json/parser/module.f.js` beside
 `stringMappings` — it is the reader for a producer that module already
 publishes — and delete `datajs/parser`'s copy. For the tagged pair, one
 small helper **in the same module**, exported beside `textAt`:
@@ -238,14 +218,13 @@ one-line follow-up rather than a design decision.
       wrap/read functions as typed `const` instances; the proof imports
       `_valueSymbol` instead of restating it. What `Tagged` takes and
       refuses is pinned at module scope in `json/parser/types.ts`.
-- [ ] `fjs/compiler/parser/syntax`: the twelve readers become typed `tagged`
-      instances composed after `outAt`, which stays as the narrowing from
-      input to output metadata.
-- [ ] `tsc`, `fjs test`.
+- [x] `fjs/compiler/parser/syntax`: not `tagged` instances, since its
+      members carry two fields; its readers are one-liners over `outOf`.
+- [x] `tsc`, `fjs test`.
 
 ### Related
 
-- [`fjs/media/datajs/parser/module.f.mjs`](../datajs/parser/module.f.mjs)
+- [`fjs/media/datajs/parser/module.f.js`](../datajs/parser/module.f.js)
   — imports `stringMappings` from `json/parser`: the rule/mapping reuse
   this issue extends to the accessors, shipped (its issue file,
   `parser-serializer`, is deleted).
