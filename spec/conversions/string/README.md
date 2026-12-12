@@ -52,8 +52,6 @@ other unrecognized computed key is.
 
 ## Examples
 
-The compiler demo has no programs for this page yet: its accepted and refused examples are a follow-up.
-
 The demo on this page runs [`sample.f.js`](./sample.f.js), this page's
 example as a function of one number — `String(exp)` of a number, a `bigint`,
 an array and a boolean — with every output `fjs compile` makes of it: the

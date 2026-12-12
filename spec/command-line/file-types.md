@@ -22,10 +22,6 @@ This table is about the *language* — what `fjs compile` reads and writes. A
 `.f.js` file promises that the compiler of the same revision accepts it
 ([checking](checking.md)).
 
-## Examples
-
-No programs yet: this page's accepted and refused examples are a follow-up.
-
 ## Reference
 
 - ECMA-262: none; this is FunctionalScript's own tool, not a feature of the language.

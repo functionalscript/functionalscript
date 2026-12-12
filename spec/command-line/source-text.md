@@ -22,10 +22,6 @@ anywhere, a string or a comment included — is refused, naming the file:
 `a.f.js - error: not UTF-8 text`. Decoding them anyway would give a raw `FF`
 in a string U+00FF where a JavaScript host reads U+FFFD, a different value.
 
-## Examples
-
-No programs yet: this page's accepted and refused examples are a follow-up.
-
 ## Reference
 
 - ECMA-262: [Source text](https://tc39.es/ecma262/#sec-source-text)

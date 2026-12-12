@@ -15,8 +15,6 @@ The escapes, the quotes and where a string may stand are specified in
 
 ## Examples
 
-The compiler demo has no programs for this page yet: its accepted and refused examples are a follow-up.
-
 The demo on this page runs [`sample.f.js`](./sample.f.js), this page's
 example as a function of one number — strings in double quotes and in single
 quotes — with every output `fjs compile` makes of it: the expression graph

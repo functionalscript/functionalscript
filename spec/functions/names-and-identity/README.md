@@ -29,8 +29,6 @@
 
 ## Examples
 
-The compiler demo has no programs for this page yet: its accepted and refused examples are a follow-up.
-
 The demo on this page runs [`sample.f.js`](./sample.f.js), this page's
 example as a function of one number. It compares one function with itself
 and with a separately written function of the same content, using every output
