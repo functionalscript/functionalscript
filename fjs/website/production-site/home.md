@@ -181,7 +181,8 @@ what it writes, and what it refuses.
   identifier derived from its content rather than a file name, so identical
   content is stored once and reused.
 - **MCP** connects AI clients to tools. The `mcp` server exposes the CAS and
-  **Evo**, which tracks subjects and their revisions on top of it.
+  **Evo**, a version history on top of the CAS: like git, it keeps each
+  object's revisions and knows which one is the latest.
 
 Run `fjs-preview help` to print the available commands, or see the
 [CLI reference](/specification/cli/) for every command. Commands also accept
