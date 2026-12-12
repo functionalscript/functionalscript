@@ -24,9 +24,9 @@ program, but not every JavaScript program is a FunctionalScript program.
 Restricting side effects also makes code easier to analyze and transform.
 
 There are thousands of programming languages, and FunctionalScript is not
-another one to learn. It takes the opposite approach: it removes from
-JavaScript, the most popular and cross-platform language, everything that
-makes it unsafe, insecure or less portable. Every FunctionalScript module is
+another one to learn. It takes the opposite approach: it restricts the
+features of JavaScript, the most popular and cross-platform language, that can
+make programs unpredictable, difficult to analyze or less portable. Every FunctionalScript module is
 already a JavaScript module, so it runs as JavaScript with no build step, and
 every JSON value is a FunctionalScript value.
 [The specification](../../../spec/README.md) describes the language the
@@ -123,10 +123,9 @@ Two of these formats are FunctionalScript's own:
 - **DataJS** is a JavaScript-based data format that preserves shared
   references and supports values JSON cannot represent, such as `undefined`
   and `bigint`.
-- **EDAG**, an expression DAG, is the compiler's representation of a
-  program: each expression is a node, and a subexpression used in several
-  places is one shared node, which makes programs easy to inspect and
-  transform.
+- **EDAG** (Expression Directed Acyclic Graph) represents a program as a
+  graph of expressions. Shared subexpressions can reuse the same node, making
+  programs easier to analyze and transform.
 
 ```js
 // m.f.js
