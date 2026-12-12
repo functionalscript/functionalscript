@@ -13,23 +13,26 @@
  *
  * @import { BindingId, Block, Exit, Function as FastFunction, Loop, Statement, Value } from '../../../js/ast/types.ts'
  * @import { List } from '../../../types/list/types.ts'
+ * @import { _Transfer } from './private.ts'
  */
 
 import { assertNotNullish } from '../../../asserts/module.f.js'
 import { toArray } from '../../../types/list/alt/module.f.js'
 import { fromValues, has } from '../../../types/set/module.f.js'
-import { freeLoopBindings, hasLoopTransfer } from '../../../js/ast/control/module.f.js'
+import { foldNodes, freeLoopBindings, hasLoopTransfer, reads, someBlock } from '../../../js/ast/control/module.f.js'
+import { invariantState } from '../../../js/ast/loop/invariant/module.f.js'
 import { after } from '../../../js/ast/unique/module.f.js'
 
 /**
- * Pack owning statement transfers without crossing value operands or ordinary
- * function boundaries or into nested loops, which have their own helper owner.
- * Escaping transfers still require completion lowering. An explicit postorder
- * worklist keeps deeply nested statement regions off the host stack.
- * `transfer` maps each of the loop's own breaks and continues to its exit.
- * @type {(loop: Loop, transfer: (exit: Extract<Exit, readonly ['break' | 'continue', ...unknown[]]>) => Exit) => Block}
+ * Rewrite owning statement transfers without crossing value operands or
+ * ordinary function boundaries or into nested loops, which have their own
+ * helper owner. Escaping transfers still require completion lowering. An
+ * explicit postorder worklist keeps deeply nested statement regions off the
+ * host stack. `tail` maps each of the loop's own breaks and continues to the
+ * statements that end its block and the exit after them.
+ * @type {(loop: Loop, tail: (exit: _Transfer) => Block) => Block}
  */
-const transferBody = (loop, transfer) => {
+const tailBody = (loop, tail) => {
     /** @typedef {{ readonly block: Block; readonly finish: boolean; readonly rest: Work | null }} Work */
     /** @typedef {{ readonly first: Block; readonly tail: Result | null }} Result */
     /** @type {Work | null} */
@@ -64,11 +67,19 @@ const transferBody = (loop, transfer) => {
             }
         }
         const exit = block.exit
-        blocks = { first: { statements: toArray(statements), exit: (exit[0] === 'break' || exit[0] === 'continue') && exit[1] === loop.target
-            ? transfer(exit) : exit }, tail: blocks }
+        /** @type {Block} */
+        const end = (exit[0] === 'break' || exit[0] === 'continue') && exit[1] === loop.target ? tail(exit) : { statements: [], exit }
+        blocks = { first: { statements: [...toArray(statements), ...end.statements], exit: end.exit }, tail: blocks }
     }
     return assertNotNullish(blocks).first
 }
+
+/**
+ * {@link tailBody} where each of the loop's own breaks and continues keeps
+ * its block and changes its exit alone.
+ * @type {(loop: Loop, transfer: (exit: _Transfer) => Exit) => Block}
+ */
+const transferBody = (loop, transfer) => tailBody(loop, exit => ({ statements: [], exit: transfer(exit) }))
 
 /**
  * Whether a value is a read of `binding` itself: a `ref` to it, and not a
@@ -252,6 +263,81 @@ export const returningRoot = fn => {
     const returned = transferBody(loop, transfer => transfer[0] === 'break' ? ['return', fn.target, transfer[2][0]] : transfer)
     if (hasLoopTransfer(returned, loop.target, 'break')) { return null }
     return { ...fn, body: { statements: body.statements.slice(0, -1), exit: ['loop', { ...loop, results: [], body: returned }] } }
+}
+
+/** @type {(value: Value) => boolean} */
+const computed = value => value instanceof Array && value[0] !== 'ref'
+
+/**
+ * The definitions `reader` needs of the values a break or an entry supplies:
+ * a name for one that is a name or a primitive, where `reader` reads it, and
+ * a required evaluation of any other, read or not.
+ * @type {(bindings: readonly BindingId[], values: readonly Value[], reader: Block) => readonly Statement[]}
+ */
+const supplied = (bindings, values, reader) => bindings.flatMap((binding, i) => {
+    const value = values[Number(i)]
+    return computed(value) ? [/** @type {Statement} */ (['define', binding, value, 'required'])]
+        : reads(binding)(reader) !== 0 ? [/** @type {Statement} */ (['define', binding, value, 'lazy'])] : []
+})
+
+/**
+ * Whether a block defers an initializer: a lazy definition of a computed
+ * value, which is established where it is first read.
+ * @type {(root: Block) => boolean}
+ */
+const defers = someBlock(({ statements }) => statements.some(statement => statement[0] === 'define' && statement[3] === 'lazy' && computed(statement[2])))
+
+/** Every break of a loop, wherever it stands. @type {(loop: Loop) => readonly _Transfer[]} */
+const breaksOf = loop => foldNodes(/** @type {(found: readonly _Transfer[], node: Value | Block) => readonly _Transfer[]} */ ((found, node) =>
+    node !== null && typeof node === 'object' && !(node instanceof Array) && node.exit[0] === 'break' && node.exit[1] === loop.target ? [...found, node.exit] : found), [])(loop.body)
+
+/**
+ * A function where each top-level loop of one break is the exit of what
+ * precedes it: the statements after the loop and the body's exit move into
+ * that break, behind the definitions of the loop's results, and the loop has
+ * no normal result, so its helper builds no result array and its caller
+ * tests no tag. The loops are taken from the last to the first, so a later
+ * loop ends the break of an earlier one. An input the loop forwards as it is
+ * stays outside it, as {@link invariantState} has it.
+ *
+ * A loop stays a statement where it is a fold; where it has another count of
+ * breaks, which would repeat what follows it; where its break stands in a
+ * value or a nested loop, which a statement walk does not reach; where the
+ * body returns its one changing result at once, which is a helper result as
+ * it is; and where the break alone reads a name, other than a parameter of
+ * the loop, for a result nothing reads, which would leave that name without
+ * a reader. A body that defers an initializer is left as it is: a break
+ * establishes each value it names, and a name does not.
+ * @type {(fn: FastFunction) => FastFunction}
+ */
+export const exitLoops = fn => {
+    const { body } = fn
+    if (defers(body)) { return fn }
+    /** @type {Block} */
+    let rest = { statements: [], exit: body.exit }
+    let changed = false
+    for (const statement of body.statements.toReversed()) {
+        const following = rest
+        rest = { statements: [statement, ...following.statements], exit: following.exit }
+        if (statement[0] !== 'loop' || statement[1].fold !== undefined) { continue }
+        const { loop, aliases } = invariantState(statement[1])
+        const breaks = breaksOf(loop)
+        const direct = loop.results.length === 1 && following.statements.length === 0 && following.exit[0] === 'return' && namesBinding(following.exit[2], loop.results[0])
+        if (breaks.length !== 1 || direct) { continue }
+        const values = breaks[0][2]
+        const forwarded = aliases.map(alias => alias.value)
+        const exited = tailBody(loop, exit => exit[0] === 'continue' ? { statements: [], exit } : {
+            statements: [...supplied(loop.results, values, following), ...supplied(aliases.map(alias => alias.result), forwarded, following), ...following.statements],
+            exit: following.exit,
+        })
+        // each name the break read needs a reader left: its result's
+        // definition, or another read
+        const unread = values.flatMap(value => value instanceof Array && value[0] === 'ref' && !loop.parameters.includes(value[1]) ? [value[1]] : [])
+        if (hasLoopTransfer(exited, loop.target, 'break') || unread.some(binding => reads(binding)(exited) === 0)) { continue }
+        rest = { statements: supplied(aliases.map(alias => alias.parameter), forwarded, exited), exit: ['loop', { ...loop, results: [], body: exited }] }
+        changed = true
+    }
+    return changed ? { ...fn, body: rest } : fn
 }
 
 /**

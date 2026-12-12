@@ -36,6 +36,7 @@ import { assert, assertNotNullish } from '../../../asserts/module.f.js'
 import { toArray } from '../../../types/list/alt/module.f.js'
 import { pushAll } from '../../../types/stack_walk/module.f.js'
 import { _freshSelfFrom, normalizeLazyReturnsFrom } from '../memo/module.f.js'
+import { _inlineLoop, _inlineLoops } from './inline/module.f.js'
 import { _immutableJoin } from './joins/module.f.js'
 import { _recoverOnePassJoin } from './one_pass/module.f.js'
 import { returningRoot } from '../../../edag/from_fast/loop/module.f.js'
@@ -332,7 +333,9 @@ const values = (prepareValue, input, context, snapshots = []) => {
 }
 
 /** @type {(prepareBlock: _BlockTask, prepareValue: _ValueTask, input: NormalFunction, context: _Context) => _Task<_Prepared<PreparedFunction> & { readonly statements: readonly Statement[] }>} */
-const functionValue = (prepareBlock, prepareValue, input, context) => call(() => {
+const functionValue = (prepareBlock, prepareValue, source, context) => call(() => {
+    // A loop helper the function calls once, at its exit, is its own loop.
+    const input = context.sourceLoops ? _inlineLoop(source) : _inlineLoops(source)
     // One count runs through a preparation: the fresh self, the memo cells
     // and the two joins' continuations are numbered from this region's
     // count, and its slots after them.
@@ -350,7 +353,7 @@ const functionValue = (prepareBlock, prepareValue, input, context) => call(() =>
     const root = normalized.statements.at(-1)
     const sourceBranchTarget = context.sourceLoops && value.parameters.length === 0 && value.rest !== null
         && root !== undefined && root[0] === 'loop' ? root[1].target : null
-    const summary = normalized === input.body ? context.flows : flows(['block', normalized], context.flows)
+    const summary = normalized === source.body ? context.flows : flows(['block', normalized], context.flows)
     /** @type {_Context} */
     const local = { ...context, flows: summary, next: Math.max(afterLazy + 2, assertNotNullish(mapGet(summary, normalized)).next) }
     return bind(values(prepareValue, value.captures.map(capture => capture.value), local), prepared => {
