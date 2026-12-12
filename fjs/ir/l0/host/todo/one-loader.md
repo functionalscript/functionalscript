@@ -30,29 +30,25 @@ must hold exactly three u32 numbers: a truncated or overlong number, one
 past 2^32, a missing field, trailing bytes or a second section is refused.
 The emitter always wrote the three fields, so its bytes are unchanged.
 
-### L1b: consolidate ordinary host instantiation
+### L1b: consolidate ordinary host instantiation (done)
 
-Use a host factory adapter taking (values, layout), so each host can
-preserve its own emit policy and argument ordering. Proposed interface,
-not a new public contract: load(factory)(compiled, values) returns
-{ exports, host }. Read layout, create host, select native rows,
-instantiate, call optional init, then keep at the same point as before.
-Preserve h.native and the existing nativeHost fallback arguments at
-each caller (including made versus own where applicable).
+[load.mjs](../load.mjs) takes a host factory of `(values, layout)`, so each
+host keeps its own emit policy and argument order:
+`load(factory)(compiled, values)` reads the layout, makes the host,
+instantiates with its `fjs:l0` imports and its native rows (or the
+JavaScript rows over `made ?? own`), binds it, runs `init` where there is
+one, and keeps, and answers `{ exports, host }`. `loadCounting` is the
+counting host's factory. wasm/testlib.mjs `run`,
+doc/sasha-gil/ir/benchmark.run.mjs `onHost` and lifetime/proof.mjs
+`leftAfter` load through it; benchmark.run's fallback rows now read
+`made ?? own` like the others (its programs import no `fjs:l1-native`
+row since no-Rust 7d4). Two loads of one compiled module are apart
+(count/proof.mjs `loadTwice`).
 
-Migrate wasm/testlib.mjs run, doc/sasha-gil/ir/benchmark.run.mjs onHost,
-count/proof.mjs load and lifetime/proof.mjs leftAfter one at a time.
-Check the actual current call sites before editing. Do not force the
-instrumented benchmark/proof.mjs into a loader that hides phase boundaries:
-it creates a host with no initial values, initializes, admits objects,
-then keeps. Preserve this order. A lower-level instantiation helper may
-be shared if it avoids policy flags. Do not route independent WASM proofs
-through a Counting host.
-
-Acceptance: unchanged twins, init, literals, indirect calls, bigint
-scratch, leak checks, trap behavior and benchmark results. Test two
-instances of one compiled module with independent state. No budget
-reduction is claimed by this refactor.
+Left direct on purpose: count/proof.mjs `load` proves the bare counting
+host, whose first values are alive and not kept, and benchmark/proof.mjs
+records each phase apart. The demo runner (nanvm/demos/ir/host.mjs) binds
+the IR heap's bracket into the NaNVM host; it moves with L2.
 
 ### L2: target resources without Rust
 
@@ -69,7 +65,7 @@ or IR core redesign in this slice.
 ### Tasks
 
 - [x] L1a: share the layout codec.
-- [ ] L1b: consolidate ordinary loading.
+- [x] L1b: consolidate ordinary loading.
 - [ ] L2: provide JS-only target resources.
 
 Roadmap L3 is heap-only brackets, tracked with step 7 in the programming

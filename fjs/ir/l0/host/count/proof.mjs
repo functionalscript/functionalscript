@@ -22,6 +22,7 @@ import { emit } from '../../../wasm/module.f.js'
 import { layoutOf } from '../../../wasm/testlib.mjs'
 import { any, array, func, l0 } from '../../module.f.js'
 import { admitHostObjects, counting, dropAdmitted, isIrObjectBits, plainObject } from './module.mjs'
+import { loadCounting } from '../load.mjs'
 
 const string = only(any, 'string')
 
@@ -645,6 +646,24 @@ export const proof = {
         assertEq(`${h.read(r)} ${cells(h)}`, `abab 0:1,${handleOf(r)}:1`)
         h.imports.drop(r)
         assertEq(cells(h), '0:1')
+    },
+    // One compiled module loaded twice: two instances, each on its own host, whose cells are apart (one-loader L1b).
+    // The loader keeps the first values, so a host shows only the result it has not dropped yet.
+    loadTwice: () => {
+        const checked = assertOk(check({ imports: l0, functions: [['f', fn([['a', string]], string, concat(a, a))]], exports: ['f'] }))
+        const compiled = new WebAssembly.Module(new Uint8Array(write(emit(checked))))
+        const one = loadCounting(compiled, ['ab'])
+        const two = loadCounting(compiled, ['cd', 'e'])
+        const f1 = one.exports.f
+        const f2 = two.exports.f
+        assert(typeof f1 === 'function' && typeof f2 === 'function')
+        const r1 = f1(one.host.first[0])
+        const r2 = f2(two.host.first[0])
+        assertEq(`${one.host.read(r1)} ${two.host.read(r2)}`, 'abab cdcd')
+        one.host.imports.drop(r1)
+        assertEq(`${cells(one.host)}|${two.host.live().length}`, '|1')
+        two.host.imports.drop(r2)
+        assertEq(two.host.live().length, 0)
     },
     // A function that makes a string and drops it leaves no cell.
     fromUnit: () => {

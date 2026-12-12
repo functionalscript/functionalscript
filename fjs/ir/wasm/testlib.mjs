@@ -47,8 +47,8 @@ import { write } from '../../media/wasm/binary/write/module.f.js'
 import { check } from '../check/module.f.js'
 import { linkedAnyEntryNames, linkedAnyHostNames, linkedHeapHostNames } from '../from_fast/link/module.f.js'
 import { counting, isIrFunction } from '../l0/host/count/module.mjs'
+import { load } from '../l0/host/load.mjs'
 import { fits, isOwn } from '../module.f.js'
-import { host as nativeHost } from '../native/host/module.mjs'
 import { emitA } from '../runtime/string/short.f.js'
 import { emit } from './module.f.js'
 import { layoutOf } from './layout.mjs'
@@ -401,7 +401,7 @@ export const run = (m, twins, inputs, abandons = []) => {
     const bytes = new Uint8Array(write(emit(checked)))
     assert(WebAssembly.validate(bytes))
     const compiled = new WebAssembly.Module(bytes)
-    const { data, scratch, entries } = layoutOf(compiled)
+    const loaded = load((values, { data, scratch, entries }) => host(values, data, entries, scratch))
     for (const name of checked.exports) {
         const candidate = twins[name]
         if (candidate === undefined
@@ -410,12 +410,8 @@ export const run = (m, twins, inputs, abandons = []) => {
         const twin = assertNotNullish(candidate, name)
         for (const xs of inputs[name] ?? product(params.map(([, t]) => edges(t)))) {
             const values = xs.flatMap(v => isAny(v) ? [v.any] : [])
-            const h = host(values, data, entries, scratch)
-            const { exports } = new WebAssembly.Instance(compiled, { 'fjs:l0': h.imports, 'fjs:l1-native': h.native ?? nativeHost(h.read, h.made ?? h.own, h.fail) })
-            h.bind?.(exports)
+            const { exports, host: h } = loaded(compiled, values)
             const { init } = exports
-            if (typeof init === 'function') { init() }
-            h.keep()
             const f = exports[name]
             assert(typeof f === 'function', name)
             /** @type {(v: _Value, k: number) => unknown} */
