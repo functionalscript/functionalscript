@@ -13,6 +13,9 @@ import { alloc, block, classOf, classSize, drop, dup, free, largeClass, none, ot
 /** The heap and the address of a block that fits. @type {(h: Paged, n: number) => readonly [Paged, number]} */
 const allocated = (h, n) => assertNotNullish(alloc(h, 1, n))
 
+/** The heap with a block of each of `ns` bytes, in order, and their addresses. @type {(h: Paged, ns: readonly number[]) => readonly [Paged, readonly number[]]} */
+const all = (h, ns) => ns.reduce(([g, ps], n) => { const [g1, x] = allocated(g, n); return [g1, [...ps, x]] }, /** @type {readonly [Paged, readonly number[]]} */ ([h, []]))
+
 /** The heap after a `drop` that releases `p` and the `free` of it. @type {(h: Paged, p: number) => Paged} */
 const released = (h, p) => {
     const [d, last] = assertNotNullish(drop(h, p))
@@ -194,8 +197,6 @@ export const proof = {
     // the debug paged heap reuses the freed large run with the fewest pages that fit, the first freed among them
     // where they tie, and keeps its length; one that has too few pages stays in the list
     taggedLarge: () => {
-        /** @type {(h: Paged, ns: readonly number[]) => readonly [Paged, readonly number[]]} */
-        const all = (h, ns) => ns.reduce(([g, ps], n) => { const [g1, x] = allocated(g, n); return [g1, [...ps, x]] }, /** @type {readonly [Paged, readonly number[]]} */ ([h, []]))
         const [h, [a, b, c, d]] = all(assertNotNullish(start(1, 0x1_0000, true)), [0x3_0000, 0x1_0000, 0x2_0000, 0x1_0000])
         const h1 = [d, a, c, b].reduce(released, h)
         const [h2, x] = allocated(h1, 0x8000)

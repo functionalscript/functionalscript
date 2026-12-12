@@ -252,6 +252,9 @@ const run = (seed, steps, most, throws, tagged = false) => {
     return [steps, reused, recounted]
 }
 
+/** The sizes of `boundedLarge`'s round `r`: one to five pages, in an order that moves with `r`. @type {(r: number) => readonly number[]} */
+const largeSizes = r => Array.from({ length: 12 }, (_, i) => 0x2001 + ((i * 7 + r) % 5) * 0x1_0000)
+
 export const proof = {
     // Every size, large runs among them, answers the model's address, and frees make room that the next blocks reuse.
     sequences: () => {
@@ -357,17 +360,15 @@ export const proof = {
     boundedLarge: () => {
         for (const tagged of [false, true]) {
             const { raw: heap, memory } = load(0x1_0000, tagged)
-            /** The sizes of round `r`: one to five pages, in an order that moves with `r`. @type {(r: number) => readonly number[]} */
-            const sizes = r => Array.from({ length: 12 }, (_, i) => 0x2001 + ((i * 7 + r) % 5) * 0x1_0000)
             /** @type {(r: number) => void} */
             const round = r => {
-                const bs = sizes(r).map(n => heap.alloc(1, n))
+                const bs = largeSizes(r).map(n => heap.alloc(1, n))
                 for (const b of bs) {
                     assertEq(heap.drop(b), 1)
                     heap.free(b)
                 }
                 heap.enter()
-                for (const n of sizes(r + 1)) { heap.alloc(1, n) }
+                for (const n of largeSizes(r + 1)) { heap.alloc(1, n) }
                 heap.note_throw()
                 heap.recover()
             }
