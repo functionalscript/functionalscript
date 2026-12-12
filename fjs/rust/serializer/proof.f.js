@@ -319,7 +319,7 @@ export const proof = {
         const arrow = v => ['function', { ...fn, body: yielding([v]) }]
         /** @type {readonly Value[]} */
         const reads = [
-            ['Object.is'], ['structEq'], ['Boolean', 1], ['in', 'x', 1], ['memberPresent', 1, 'x'], ['tryFold', 0, 1, 2, 3],
+            ['Object.is'], ['structEq'], ['Boolean', 1], ['memberPresent', 1, 'x'], ['tryFold', 0, 1, 2, 3],
             ['.', 1, 'a', ['|.', 'b', ['|()', []]]],
         ]
         for (const value of reads) {
@@ -328,6 +328,10 @@ export const proof = {
             assert(rust.includes('[runtime.clone()]'))
             assert(rust.includes('[_frame.item(0)]'))
         }
+        const membership = print([], arrow(['in', 'x', ['ref', x]]))
+        assert(membership.includes('StaticFunction'))
+        assert(membership.includes('Any::in_(&Any::lend_argument(_args, 0), &String::from_static('))
+        assert(!membership.includes('runtime') && !membership.includes('ascii("in")'))
         const simple = arrow(['.', 1, 'x'])
         const nested = print([], arrow(simple))
         assertEq(nested.split('Function::from_static(&VALUE)').length, 2)
@@ -530,11 +534,8 @@ export const proof = {
             assert(text(value).endsWith('?'))
             assert(text(value, true).length > 0)
         }
-        // the entry check is the runtime's `in` body called with the key
-        // and the value, the naive spelling a VM may substitute; with no
-        // runtime in scope it is refused, as a member call is
-        assert(text(['in', 'x', 1], true).startsWith('Any::call(&(Any::dot(&runtime, string_any("in")).end())?, [string_any("x"), '))
-        assertEq(valueTagged(['in', 'x', 1], { ...options, runtime: null }, [], false)[0], 'error')
+        assertEq(text(['in', 'x', 1], true), 'Any::in_(&f64_any(0x3ff0000000000000), &string_key("x"))')
+        assertEq(valueTagged(['in', 'x', 1], { ...options, runtime: null }, [], false)[0], 'ok')
         // a logical operator is its VM method, the right operand a thunk
         assertEq(text(['||', 0, 1], true), 'Any::logical_or(f64_any(0x0), || Ok(f64_any(0x3ff0000000000000)))')
         assert(text(['&&', 0, 1], true).startsWith('Any::logical_and('))

@@ -34,5 +34,3 @@ open issue below asks of it anyway.
 
 - [`unstable/todo/object-entries-runtime-binding`](../src/vm/unstable/todo/object-entries-runtime-binding.md)
   — the missing-provider contract of `static_read`.
-- [in-native-substitution](./in-native-substitution.md) — the `in` reader
-  to come, a third consumer.

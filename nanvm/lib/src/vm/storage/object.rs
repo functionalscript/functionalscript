@@ -72,6 +72,12 @@ impl Object {
             Self::Static(object) => String::from_static(object.0[index as usize].0),
         }
     }
+    pub(in crate::vm) fn has_own_property(&self, key: &String) -> bool {
+        match self {
+            Self::Owned(items) => items.iter().rev().any(|(k, _)| k == key),
+            Self::Static(object) => object.0.iter().any(|(k, _)| String::from_static(k) == *key),
+        }
+    }
     pub(in crate::vm) fn own_property(&self, key: &String) -> Option<Any> {
         match self {
             Self::Owned(items) => items

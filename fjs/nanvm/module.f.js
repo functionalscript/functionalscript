@@ -1196,10 +1196,8 @@ const instanceofArrayCases = [
  * `"x" in o`, a key no prototype supplies: the enumerable own entry of an
  * object, an array or a function — one holding `undefined` included — and
  * a throw on `null`, `undefined` and every primitive, as JavaScript's
- * `TypeError`. The answer is the runtime's body, `runtime.in`, which the
- * Rust spelling calls through the runtime value (`fjs/js/runtime`,
- * DESIGN.md §13), so these cases prove that path on both sides. A fresh
- * boolean, so no identity concern, as `instanceof`.
+ * `TypeError`. The Rust corpus compares the native `Any::in_` result,
+ * including a thrown value, with the shared `runtime.in` body.
  *
  * @type {readonly Case<1>[]}
  */
