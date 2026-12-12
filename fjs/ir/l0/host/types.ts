@@ -252,6 +252,15 @@ export type Scope = {
      * that made the scope is the only writer, and turns it `false` once.
      */
     live: boolean
+    /**
+     * The root entries (`heap.hold`) of results of calls of IR functions
+     * borrowed in this scope that hold IR functions (no-Rust 7e5): a
+     * function in such a result is borrowed as long as the function that
+     * answered it, so its result stays held until the scope ends, and the
+     * host that ends the scope gives each entry back. Mutable for the
+     * reason `live` is; only the host's calls push to it.
+     */
+    readonly holds?: number[]
 }
 
 /**
@@ -278,6 +287,6 @@ export type IrFunctions = {
     readonly length: (f: bigint) => number
     readonly args: (xs: readonly unknown[]) => Admitted
     readonly admit: (v: unknown, borrowed?: (v: unknown) => bigint | null) => bigint
-    readonly read: (r: bigint) => unknown
+    readonly read: (r: bigint, memo?: Map<bigint, unknown>, scope?: Scope) => unknown
     readonly caught: (e: unknown) => unknown
 }
