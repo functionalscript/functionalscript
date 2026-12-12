@@ -2,8 +2,8 @@
 
 use nanvm_lib::vm::unstable::{f64_any, strict_eq};
 use nanvm_lib::vm::{
-    Any, Array, Function, StaticAny, StaticArray, StaticFunction, StaticString, String, ToAny,
-    ToArray, ToObject, Values, ascii,
+    Any, Array, Function, Index, StaticAny, StaticArray, StaticFunction, StaticString, String,
+    ToAny, ToArray, ToObject, Values, ascii,
 };
 
 #[rustfmt::skip]
@@ -32,11 +32,11 @@ pub fn module() -> Result<Any, Any> {
         let mut _b3971: Any = [f64_any(0x0), f64_any(0x0)].to_array().to_any();
         '_loop25: while Any::to_boolean(&{
             let _b3972: Any = _b3971.clone();
-            (Any::lt((Any::dot(&_b3972, f64_any(0x0)).end())?, Any::argument(_args, 0)))?
+            (Any::lt((Any::dot_index(&_b3972, Index::Element(0)).end())?, Any::argument(_args, 0)))?
         }) {
             let _b2196: Any = _b3971.clone();
-            let _b19: Any = ((Any::dot(&_b2196, f64_any(0x0)).end())? + f64_any(0x3ff0000000000000))?;
-            let _b3973: Any = [_b19.clone(), ((Any::dot(&_b2196, f64_any(0x3ff0000000000000)).end())? + _b19.clone())?].to_array().to_any();
+            let _b19: Any = ((Any::dot_index(&_b2196, Index::Element(0)).end())? + f64_any(0x3ff0000000000000))?;
+            let _b3973: Any = [_b19.clone(), ((Any::dot_index(&_b2196, Index::Element(1)).end())? + _b19.clone())?].to_array().to_any();
             _b3971 = _b3973.clone();
         }
         let _b2197: Any = _b3971;

@@ -2,7 +2,7 @@
 
 use nanvm_lib::vm::unstable::f64_any;
 use nanvm_lib::vm::{
-    Any, Function, Nullish, StaticFunction, StaticString, String, ToAny, Values, ascii,
+    Any, Function, Index, Nullish, StaticFunction, StaticString, ToAny, Values, ascii,
 };
 
 #[rustfmt::skip]
@@ -20,8 +20,8 @@ pub fn module() -> Result<Any, Any> {
         '_loop14: loop {
             let _b718: Any = _b889.clone();
             let _b719: Any = _b890.clone();
-            if Any::to_boolean(&(Any::lt(_b719.clone(), (Any::dot(&_b884, String::from_static(&LITERAL_1).to_any()).end())?))?) {
-                let _b892: Any = (_b718.clone() + ((Any::dot(&_b884, (Any::number(_b719.clone()))?).end())?.to_string().map(|v| v.to_any()))?)?;
+            if Any::to_boolean(&(Any::lt(_b719.clone(), (Any::dot_index(&_b884, Index::String(&LITERAL_1)).end())?))?) {
+                let _b892: Any = (_b718.clone() + ((Any::dot_index(&_b884, Index::Number(Any::number_value(_b719.clone())?)).end())?.to_string().map(|v| v.to_any()))?)?;
                 let _b893: Any = (_b719.clone() + f64_any(0x3ff0000000000000))?;
                 _b889 = _b892.clone();
                 _b890 = _b893.clone();

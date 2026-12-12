@@ -2,9 +2,53 @@ use std::borrow::Cow;
 
 use super::method::{Method, method, native_method};
 use crate::vm::{
-    Any, Array, Function, String, ToArray,
+    Any, Array, Function, Index, Number, String, ToArray,
     member_access::{non_nullish_receiver, undefined_if_absent},
 };
+
+/// Generated scopes carry an `Index`. Hosts and expressions without a
+/// literal table may supply an owned string in an `Any`. Only a method
+/// fallback needs the key as a VM value.
+pub trait PropertyKey {
+    fn own(&self, receiver: &Any) -> Option<Any>;
+    fn value(&self) -> Cow<'_, Any>;
+}
+
+impl PropertyKey for Index {
+    fn own(&self, receiver: &Any) -> Option<Any> {
+        match receiver {
+            Any::Array(a) => a.member_index(*self),
+            Any::String(s) => s.member_index(*self),
+            Any::Object(o) => o.member_index(*self),
+            Any::Function(f) => f.member_index(*self),
+            _ => None,
+        }
+    }
+
+    fn value(&self) -> Cow<'_, Any> {
+        Cow::Owned(match *self {
+            Index::String(s) => String::from_static(s).into(),
+            Index::Number(n) => n.into(),
+            Index::Element(i) => Number::from(i).into(),
+        })
+    }
+}
+
+impl PropertyKey for Any {
+    fn own(&self, receiver: &Any) -> Option<Any> {
+        match receiver {
+            Any::Array(a) => a.member_access(self),
+            Any::String(s) => s.member_access(self),
+            Any::Object(o) => o.member_access(self),
+            Any::Function(f) => f.member_access(self),
+            _ => None,
+        }
+    }
+
+    fn value(&self) -> Cow<'_, Any> {
+        Cow::Borrowed(self)
+    }
+}
 
 /// A property step's live state: the receiver and the key, the read
 /// deferred to the exit that needs it. `end` reads the property; a call
@@ -25,17 +69,17 @@ use crate::vm::{
 /// only looks at it. A later step owns its receiver, the value the step
 /// before it made. A native built-in takes the receiver, so a call of one
 /// on a borrowed receiver is where its copy is made.
-pub(crate) struct Member<'a> {
+pub(crate) struct Member<'a, K> {
     receiver: Cow<'a, Any>,
-    key: Any,
+    key: K,
 }
 
-impl<'a> Member<'a> {
+impl<'a, K: PropertyKey> Member<'a, K> {
     /// Native entries admit their own names. Runtime-only methods come
     /// from the shared interpreter inventory, paired with their receiver
     /// type's prototype by the existing methods generator.
-    fn admits(&self) -> bool {
-        if method(&self.receiver, &self.key).is_some() {
+    fn admits(&self, key: &Any) -> bool {
+        if method(&self.receiver, key).is_some() {
             return true;
         }
         let type_name = match &*self.receiver {
@@ -49,14 +93,14 @@ impl<'a> Member<'a> {
         };
         super::methods_table::RUNTIME_ONLY
             .iter()
-            .any(|(type_, name)| *type_ == type_name && self.key.is_str(name))
+            .any(|(type_, name)| *type_ == type_name && key.is_str(name))
     }
 
     /// The `.` node's own step: a nullish receiver throws
     /// (`member_access::non_nullish_receiver`) — real JS's `[]` runs the
     /// same `ToObject` failure ahead of any key handling — and any other
     /// opens the step.
-    pub(crate) fn new(receiver: Cow<'a, Any>, key: Any) -> Result<Self, Any> {
+    pub(crate) fn new(receiver: Cow<'a, Any>, key: K) -> Result<Self, Any> {
         non_nullish_receiver(&receiver)?;
         Ok(Self { receiver, key })
     }
@@ -81,13 +125,7 @@ impl<'a> Member<'a> {
     /// `"a"[0]()` and `f.length()` are the `TypeError` JavaScript throws,
     /// and `"a"[0]?.()` throws too, since the character is not nullish.
     fn own(&self) -> Option<Any> {
-        match &*self.receiver {
-            Any::Array(a) => a.member_access(&self.key),
-            Any::String(s) => s.member_access(&self.key),
-            Any::Object(o) => o.member_access(&self.key),
-            Any::Function(f) => f.member_access(&self.key),
-            _ => None,
-        }
+        self.key.own(&self.receiver)
     }
 
     /// The property read, `a.b`: the own property, or `undefined`
@@ -107,9 +145,9 @@ impl<'a> Member<'a> {
     /// native beside a body is unreachable: substituting a native for a
     /// body, which DESIGN.md §13 allows a VM, is a measured change to this
     /// order, not an entry in the table.
-    fn body(&self, runtime: &Any) -> Result<Option<Any>, Any> {
+    fn body(&self, runtime: &Any, key: &Any) -> Result<Option<Any>, Any> {
         // Runtime overrides do not add names to a receiver's prototype.
-        if !self.admits() {
+        if !self.admits(key) {
             return Ok(None);
         }
         let Any::Object(object) = runtime else {
@@ -123,7 +161,7 @@ impl<'a> Member<'a> {
         let Ok(dot) = Function::try_from(dot) else {
             return Ok(None);
         };
-        let callee = dot.call([Any::clone(&self.receiver), self.key.clone()].to_array())?;
+        let callee = dot.call([Any::clone(&self.receiver), key.clone()].to_array())?;
         Ok(callee.defined())
     }
 
@@ -136,7 +174,8 @@ impl<'a> Member<'a> {
         match self.own() {
             Some(v) => Ok(v.is_nullish()),
             None => {
-                Ok(self.body(runtime)?.is_none() && method(&self.receiver, &self.key).is_none())
+                let key = self.key.value();
+                Ok(self.body(runtime, &key)?.is_none() && method(&self.receiver, &key).is_none())
             }
         }
     }
@@ -152,14 +191,14 @@ impl<'a> Member<'a> {
     /// every path, through `Array::try_from` as `Any::call` throws,
     /// before a built-in sees them.
     pub(crate) fn call(self, runtime: &Any, args: Any) -> Result<Any, Any> {
-        self.call_with(|m| m.body(runtime), method, args)
+        self.call_with(|m, key| m.body(runtime, key), method, args)
     }
 
     /// An explicit native call checks the own property or element first,
     /// then the native implementations, including the array reductions.
     /// Intrinsic helpers such as `slice(s, a, b)` use this entry point.
     pub(crate) fn call_native(self, args: Any) -> Result<Any, Any> {
-        self.call_with(|_| Ok(None), native_method, args)
+        self.call_with(|_, _| Ok(None), native_method, args)
     }
 
     /// The ladder [`Member::call`] documents, the body lookup deferred:
@@ -168,19 +207,20 @@ impl<'a> Member<'a> {
     /// whose `dot` throws never reaches a receiver that shadows the name.
     fn call_with(
         self,
-        body: impl FnOnce(&Self) -> Result<Option<Any>, Any>,
+        body: impl FnOnce(&Self, &Any) -> Result<Option<Any>, Any>,
         fallback: impl FnOnce(&Any, &Any) -> Option<Method>,
         args: Any,
     ) -> Result<Any, Any> {
-        match self.own() {
-            Some(callee) => callee.call(args),
-            None => match body(&self)? {
-                Some(f) => f.call(args),
-                None => match fallback(&self.receiver, &self.key) {
-                    Some(f) => f(self.receiver.into_owned(), Array::try_from(args)?),
-                    None => Any::undefined().call(args),
-                },
-            },
+        if let Some(callee) = self.own() {
+            return callee.call(args);
+        }
+        let key = self.key.value();
+        if let Some(f) = body(&self, &key)? {
+            return f.call(args);
+        }
+        match fallback(&self.receiver, &key) {
+            Some(f) => f(self.receiver.into_owned(), Array::try_from(args)?),
+            None => Any::undefined().call(args),
         }
     }
 }

@@ -2,8 +2,8 @@
 
 use nanvm_lib::vm::unstable::{f64_any, strict_eq};
 use nanvm_lib::vm::{
-    Any, Array, Function, Nullish, Object, StaticAny, StaticArray, StaticFunction, StaticObject,
-    StaticString, String, ToAny, ToArray, ToObject, Values, ascii,
+    Any, Array, Function, Index, Nullish, Object, StaticAny, StaticArray, StaticFunction,
+    StaticObject, StaticString, String, ToAny, ToArray, ToObject, Values, ascii,
 };
 
 #[rustfmt::skip]
@@ -26,7 +26,7 @@ pub fn module() -> Result<Any, Any> {
     Ok([(String::from_static(&LITERAL_0), {
         static FUNCTION_5: StaticFunction = StaticFunction { code: { fn fjs_5(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
             let _b386: Any = Any::rest(_args, 0).to_any();
-            (Any::dot(&_b386, f64_any(0x0)).end())? + (Any::dot(&_b386, f64_any(0x3ff0000000000000)).end())?
+            (Any::dot_index(&_b386, Index::Element(0)).end())? + (Any::dot_index(&_b386, Index::Element(1)).end())?
         } fjs_5 }, length: 0, text: Some(&LITERAL_1) };
         let _b5: Any = Function::from_static(&FUNCTION_5).to_any();
         let _b6: Any = {
@@ -39,7 +39,7 @@ pub fn module() -> Result<Any, Any> {
         };
         static ARRAY_8: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x4014000000000000))]);
         let _b8: Any = Array::from_static(&ARRAY_8).to_any();
-        let _b10: Any = (Any::dot(&{ static VALUE: StaticObject = StaticObject(&[(&LITERAL_2, StaticAny::Array(&ARRAY_8)), (&LITERAL_3, StaticAny::Array(&ARRAY_8)), (&LITERAL_4, StaticAny::Array(&ARRAY_8))]); Object::from_static(&VALUE).to_any() }, String::from_static(&LITERAL_3).to_any()).end())?;
+        let _b10: Any = (Any::dot_index(&{ static VALUE: StaticObject = StaticObject(&[(&LITERAL_2, StaticAny::Array(&ARRAY_8)), (&LITERAL_3, StaticAny::Array(&ARRAY_8)), (&LITERAL_4, StaticAny::Array(&ARRAY_8))]); Object::from_static(&VALUE).to_any() }, Index::String(&LITERAL_3)).end())?;
         let _b11: Any = _b8.clone();
         let _b12: Any = _b8.clone();
         static OBJECT_2641: StaticObject = StaticObject(&[(&LITERAL_5, StaticAny::Nullish(Nullish::Undefined)), (&LITERAL_6, StaticAny::Function(&FUNCTION_5))]);
