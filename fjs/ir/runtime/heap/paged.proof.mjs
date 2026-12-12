@@ -10,8 +10,8 @@
  * pages of a freed large block, so the memory stops growing once a program
  * frees what it allocates. A caught throw, among the steps, keeps only
  * the blocks that the root table names, with a count of its entries, as
- * the model's recount does (H4c); a nested `recover` waits for the outer
- * `leave`, and a clean `leave` frees nothing. Misuse of a count traps,
+ * the model's recount does (H4c); a nested `recover` waits for the next
+ * outermost `enter`, and a clean `leave` frees nothing. Misuse of a count traps,
  * and the root table and the call brackets are the arenas'. The effect is
  * the run on the engine.
  *
@@ -319,7 +319,8 @@ export const proof = {
         assertEq(heap.alloc(1, 16) >>> 0, b)
         assertEq(heap.unroot(ha), ir(BigInt(a)))
     },
-    // A clean `leave` frees nothing; a nested `recover` frees nothing either, and the outer `leave` recounts.
+    // A clean `leave` frees nothing; a nested `recover` frees nothing either, nor does the outer `leave`, whose
+    // entry's result is the host's to read (no-Rust 7c1): the next outermost `enter` recounts.
     nested: () => {
         const { heap, memory } = load(0x1_0000)
         heap.enter()
@@ -332,6 +333,9 @@ export const proof = {
         heap.note_throw()
         heap.recover()
         assertEq(new DataView(memory.buffer).getUint32(y - 8, true), 1)
+        heap.leave()
+        assertEq(new DataView(memory.buffer).getUint32(y - 8, true), 1)
+        heap.enter()
         heap.leave()
         // both freed, the page holds no block, and the next blocks take it from its start again
         assertEq(heap.alloc(1, 16) >>> 0, x)

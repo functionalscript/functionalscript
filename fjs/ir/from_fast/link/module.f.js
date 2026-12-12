@@ -228,7 +228,7 @@ export const linkedAnyName = name => `any.${name}`
  *
  * @type {readonly string[]}
  */
-export const linkedAnyHostNames = [linkedAnyName('ir_object'), linkedAnyName('forget'), linkedAnyName('length'), linkedAnyName('host_item'), linkedAnyName('host_value')]
+export const linkedAnyHostNames = [linkedAnyName('ir_object'), linkedAnyName('forget'), linkedAnyName('length'), linkedAnyName('host_item'), linkedAnyName('host_value'), ...['host_kind', 'host_units', 'host_units_length', 'host_raw_item', 'host_raw_key', 'host_crossed'].map(linkedAnyName)]
 
 /**
  * A program that links Any's IR module
@@ -299,7 +299,7 @@ export const linkAny = any => program => {
     // `make_function` stays where Any holds function values, so that `linkCrossing` knows it, and `make_crossable` and
     // `nanvm_function`, which its rewrite and its wrappers call.
     /** @type {readonly string[]} */
-    const roots = [...hooks, ...holdsArrays ? ['nanvm_copy', 'nanvm_object', 'nanvm_bigint', 'ir_object', 'length', 'host_item', 'host_value'] : [], ...holdsFunctions ? ['make_function', 'make_crossable', 'nanvm_function'] : []]
+    const roots = [...hooks, ...holdsArrays ? ['nanvm_copy', 'nanvm_object', 'nanvm_bigint', 'ir_object', 'length', 'host_item', 'host_value', 'host_kind', 'host_units', 'host_units_length', 'host_raw_item', 'host_raw_key', 'host_crossed'] : [], ...holdsFunctions ? ['make_function', 'make_crossable', 'nanvm_function'] : []]
     const m = merged({ prefix: linkedAnyName, redirect, rename, roots })(any, program)
     if (m[0] === 'error') { return m }
     /** @type {NonNullable<Module['defines']>} */
@@ -705,11 +705,9 @@ const isIrFunctionBox = b => eq(and(b, n(REF_TAG | KIND)), n(IR_FUNCTION))
  * How a wrapper crosses: `checked`, whether a linked Heap's `check` reads a
  * block, `arrays`, whether the IR heap holds arrays, whose NaNVM copy
  * Any's `nanvm_copy` answers, `functions`, whether it holds function
- * values, whose NaNVM copy its `nanvm_function` answers, and
- * `neverCrossShort`, whether a short bigint stays IR-only (exported
- * results only; import arguments and `cross.code.*` results still cross).
+ * values, whose NaNVM copy its `nanvm_function` answers.
  *
- * @typedef {{ readonly checked: boolean, readonly arrays: boolean, readonly functions?: boolean, readonly neverCrossShort?: boolean }} How
+ * @typedef {{ readonly checked: boolean, readonly arrays: boolean, readonly functions?: boolean }} How
  */
 
 /**
@@ -747,10 +745,11 @@ const copyIr = (bits, taken, checked) => {
  * heap holds containers an array's, which Any's `nanvm_copy` answers, or
  * an object's, which its `nanvm_object` answers, or an IR bigint's, which
  * its `nanvm_bigint` answers, and `other` where they are any other value.
- * A short bigint stays IR-only only where `how.neverCrossShort` (exported
- * results); import arguments and `cross.code.*` results still cross, so
- * NaNVM's `unbox` never sees the IR-only tag on a value it must consume
- * ([bigint-in-ir.md](../../todo/bigint-in-ir.md)). Each copy is of the
+ * A short bigint crosses too: these are import arguments and
+ * `cross.code.*` results, which NaNVM consumes, and its `unbox` must never
+ * see the IR-only tag ([bigint-in-ir.md](../../todo/bigint-in-ir.md)); an
+ * export's result, which keeps it, crosses no more where Any holds arrays
+ * (no-Rust 7c1). Each copy is of the
  * kind that it copies, so `t` admits it. A short bigint inside a
  * container still crosses through Any's `nanvm_item`, which is not this
  * wrapper.
@@ -761,13 +760,10 @@ const crossed = (bits, taken, how, t, copied, other) => {
     const strings = admits(t, 'string') ? if_(isIrStringBox(bits), copied(copyIr(bits, taken, how.checked)), other) : other
     const arrays = how.arrays && admits(t, 'array') ? if_(isIrArrayBox(bits), copied(call('self', linkedAnyName('nanvm_copy'), [bits])), strings) : strings
     const objects = how.arrays && admits(t, 'object') ? if_(isIrObjectBox(bits), copied(call('self', linkedAnyName('nanvm_object'), [bits])), arrays) : arrays
-    // Export results: never-cross short (keep IR box). Import args /
-    // cross.code.*: still cross short via `nanvm_bigint`, as NaNVM needs.
+    // a short bigint crosses via `nanvm_bigint` too, as NaNVM needs
     const bigints = how.arrays && admits(t, 'bigint')
-        ? (how.neverCrossShort
-            ? if_(isIrBigintTerm(bits), copied(call('self', linkedAnyName('nanvm_bigint'), [bits])), objects)
-            : if_(isShortBigintTerm(bits), copied(call('self', linkedAnyName('nanvm_bigint'), [bits])),
-                if_(isIrBigintTerm(bits), copied(call('self', linkedAnyName('nanvm_bigint'), [bits])), objects)))
+        ? if_(isShortBigintTerm(bits), copied(call('self', linkedAnyName('nanvm_bigint'), [bits])),
+            if_(isIrBigintTerm(bits), copied(call('self', linkedAnyName('nanvm_bigint'), [bits])), objects))
         : objects
     // A function of the IR heap crosses as its NaNVM copy (functions.md, choice 3), which Any's `nanvm_function` answers.
     return how.functions === true && admits(t, 'function') ? if_(isIrFunctionBox(bits), copied(call('self', linkedAnyName('nanvm_function'), [bits])), bigints) : bigints
@@ -777,8 +773,7 @@ const crossed = (bits, taken, how, t, copied, other) => {
  * An owned value of type `t` after a crossing: a long IR string becomes a
  * NaNVM string (`make_string`'s `string`), an array of the IR heap its
  * NaNVM copy, which it keeps, and an IR bigint a NaNVM bigint, where `t`
- * admits each; a short bigint passes through only where
- * `how.neverCrossShort`. The IR value is left unused so the lifetime pass
+ * admits each. The IR value is left unused so the lifetime pass
  * drops it through Any, at the end of its scope, after the copy. Every
  * other value passes through. Locals are fresh vs `taken`.
  *
@@ -825,7 +820,7 @@ const wrappedCall = (mod, op, params, args, owned, borrowed, taken0, how) => {
 /**
  * A flat result that can cross after the body runs: a long IR string becomes
  * a NaNVM string, an IR array its NaNVM copy, and an IR bigint a NaNVM
- * bigint; a short bigint stays IR-only where `how.neverCrossShort`. Locals
+ * bigint. Locals
  * are fresh vs the function's parameters.
  *
  * @type {(params: readonly Param[], result: Type, target: string, args: readonly Term[], how: How) => Term}
@@ -987,9 +982,11 @@ export const linkCrossing = program => {
     const neededImports = crossImports(program.imports, arrays, functions).filter(x => usedCalls.includes(`${x.iface}.${x.op}`))
     /** @type {readonly (readonly [string, string])[]} */
     const importNames = neededImports.map(x => /** @type {const} */ ([`${x.iface}.${x.op}`, linkedCrossingName(x.iface, x.op)]))
-    /** Export names whose result can hold a string, other than host-only Any exports. */
-    const exportWrap = program.exports.filter(exportName => {
-        if (linkedAnyHostNames.includes(exportName)) { return false }
+    /**
+     * Export names whose result can hold a string, other than host-only Any exports. Where Any holds arrays, an
+     * export's result stays the IR's, which the host reads through Any's host readers (no-Rust 7c1), so none.
+     */
+    const exportWrap = arrays ? [] : program.exports.filter(exportName => {
         const f = program.functions.find(([k]) => k === exportName)
         return f !== undefined && crosses(f[1].result)
     })
@@ -1058,9 +1055,6 @@ export const linkCrossing = program => {
         return /** @type {const} */ ([`cross.code.${codeName}`, fn(f[1].params, f[1].result, body)])
     })
     // Keep each function's place: a wrapped export becomes cross.body.f then f.
-    // Export results never-cross short bigints (empty `bigSum` budget); import args keep crossing.
-    /** @type {How} */
-    const exportHow = { ...how, neverCrossShort: true }
     const rewritten = program.functions.flatMap(([k, f]) => {
         const bodyName = at(bodyNames, k)
         if (bodyName === null) {
@@ -1068,7 +1062,7 @@ export const linkCrossing = program => {
         }
         const { inline: _ignored, ...rest } = f
         const args = f.params.map(([param]) => get(param))
-        const wrap = wrapResult(f.params, f.result, bodyName, args, exportHow)
+        const wrap = wrapResult(f.params, f.result, bodyName, args, how)
         return [
             /** @type {const} */ ([bodyName, { ...rest, body: rewrite(f.body) }]),
             /** @type {const} */ ([k, hint({ inline: 'always' }, fn(f.params, f.result, wrap))]),

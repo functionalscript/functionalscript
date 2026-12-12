@@ -71,7 +71,7 @@
  */
 
 import { isShortBigintBits, shortBigintOf } from '../../../runtime/box/module.f.js'
-import { argsReadersOf, bracketOf, hasIrThrown, isIrArrayBits, takeIrThrown } from '../count/module.mjs'
+import { argsReadersOf, bracketOf, hasIrThrown, irReader, isIrArrayBits, isIrValueBits, takeIrThrown } from '../count/module.mjs'
 import { allTags, emitA, emitB, enabledTagsOf } from '../../../runtime/string/short.f.js'
 import { write } from '../../../../media/wasm/binary/write/module.f.js'
 
@@ -372,6 +372,15 @@ export const nanvmHost = nanvm => (values, data = 0, entries = 0, stringEmit = e
     let bracket = null
     /** The instance's readers of an IR array, once `bind` finds them. @type {ArgsReaders | null} */
     let readers = null
+    /** `read`, where bits are the IR's too, once `bind` finds Any's readers (no-Rust 7c1). @type {(b: bigint) => unknown} */
+    const readAny = b => irReader(readers, () => n.memory.buffer, read, drop)(b)
+    /** `drop`, where bits are the IR's too: the IR forgets them. @type {(b: bigint) => void} */
+    const dropAny = b => {
+        if (!isIrValueBits(b)) { return drop(b) }
+        const r = readers?.values ?? null
+        if (r === null) { throw 'fjs:l0 nanvm: drop of a value of the IR before bind' }
+        r.forget(b)
+    }
     /**
      * NaNVM's `call`, where `args` may be an IR array that the program
      * borrows (no-Rust 7b1): its items, each crossed by `any.host_item`, go
@@ -398,7 +407,7 @@ export const nanvmHost = nanvm => (values, data = 0, entries = 0, stringEmit = e
             ...instance.exports,
             kind,
             dup,
-            drop,
+            drop: dropAny,
             call,
             data_base: new WebAssembly.Global({ value: 'i32', mutable: false }, dataBase),
             // Words.scratch: past the data segment (B2c admit).
@@ -438,7 +447,7 @@ export const nanvmHost = nanvm => (values, data = 0, entries = 0, stringEmit = e
             prune()
             return entry(before - others())
         },
-        read,
+        read: readAny,
         own,
         fail: value => {
             irHeap?.note_throw()
