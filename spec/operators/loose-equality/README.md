@@ -1,4 +1,4 @@
-# Loose equality: AST admission, deferred FJS support
+# Loose Equality Is Refused
 
 **Status:** syntax AST implemented; FAST lowering deferred
 

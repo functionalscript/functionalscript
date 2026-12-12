@@ -15,8 +15,7 @@ logical not and the type tag, the prefixes neither stage had — and
 `instanceof Array`, the one instance check ([below](instanceof/README.md)) — and
 `"k" in o`, the entry check with a literal key ([below](in/README.md)) — and
 the comma operator, written in parentheses ([below](comma/README.md)).
-`==` and `!=` are admitted into syntax and resolved source AST, with explicit refusal at
-AST-to-FAST conversion pending [loose-equality lowering](../todo/loose-equality.md).
+`==` and `!=` are refused ([loose equality](./loose-equality/README.md)).
 Unary `+` is JavaScript's: the conversion of its operand to a number, a
 string read as one, an object through its `valueOf` and `toString`, with a
 throw on a BigInt, also one an object converts to. It is not `Number(x)`,
@@ -187,7 +186,7 @@ Refused by design, each page showing what `fjs compile` prints and what to write
 
 - [`in` With a Computed Key Is Refused](./in/computed-key/README.md)
 - [`instanceof` Other Than `Array` Is Refused](./instanceof/other-classes/README.md)
-- [Loose equality: AST admission, deferred lowering](./loose-equality/README.md)
+- [Loose equality is refused](./loose-equality/README.md)
 - [`this` Is Refused](./this/README.md)
 
 ## Examples

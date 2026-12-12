@@ -3,7 +3,7 @@
 **Status:** implemented
 
 An expression is a data expression, a property access, a function, a call, an
-operator ([operators](../operators/README.md)) — a prefix `-` (negation), `~` (bitwise
+operator ([operators](../operators/README.md)) — a prefix `+`, `-` (negation), `~` (bitwise
 not), `!` (logical not) or `typeof`, a binary operator, `instanceof Array`
 or the conditional `?:` — the conversions `Number(exp)`
 ([number conversion](../conversions/number/README.md)) and `String(exp)`
