@@ -80,6 +80,17 @@ impl TryFrom<Any> for Function {
     }
 }
 
+/// The function a value is, borrowed: what a call needs of its callee.
+impl<'a> TryFrom<&'a Any> for &'a Function {
+    type Error = Any;
+    fn try_from(value: &'a Any) -> Result<Self, Self::Error> {
+        let Any::Function(result) = value else {
+            return Err(error::unexpected_type());
+        };
+        Ok(result)
+    }
+}
+
 impl TryFrom<Any> for Object {
     type Error = Any;
     fn try_from(value: Any) -> Result<Self, Self::Error> {

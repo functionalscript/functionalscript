@@ -286,7 +286,7 @@ export const proof = {
             // after a loop, the switch reads the variable's last binding
             const [tag4, value4] = parseFromTokens(tokenizeString('export default n => { let r = 0; while (r < n) { r = r + 1; } switch (r) { case 1: { return r; } } return 0; };'))
             assert(tag4 === 'ok')
-            assertEq(stringifyModule(value4), "[\"{}\",[[\":\",\"default\",[\"=>\",1,[],[\"?:\",[\"===\",[\"()\",[\"=>\",1,[[\"arg\",0]],[\"?:\",[\"<\",[\"arg\",0],[\"frame\",0]],[\"()\",[\"self\"],[[\"+\",[\"arg\",0],1]]],[\"arg\",0]]],[0]],1],[\"()\",[\"=>\",1,[[\"arg\",0]],[\"?:\",[\"<\",[\"arg\",0],[\"frame\",0]],[\"()\",[\"self\"],[[\"+\",[\"arg\",0],1]]],[\"arg\",0]]],[0]],0]]]]]")
+            assertEq(stringifyModule(value4), "[\"{}\",[[\":\",\"default\",[\"=>\",1,[],[\"()\",[\"=>\",1,[[\"arg\",0]],[\"?:\",[\"<\",[\"arg\",0],[\"frame\",0]],[\"()\",[\"self\"],[[\"+\",[\"arg\",0],1]]],[\"?:\",[\"===\",[\"arg\",0],1],[\"arg\",0],0]]],[0]]]]]]")
         },
         // a switch of thousands of cases, or of labels, is that many levels
         // of the grammar's tree, read as a list's are: each mapping puts one
@@ -436,7 +436,7 @@ export const proof = {
         shape: () => {
             const [tag, value] = parseFromTokens(tokenizeString('export default n => { let r = 0; while (r < n) { const d = [2]; r = r + d[0]; } return [r, r]; };'))
             assert(tag === 'ok')
-            assertEq(stringifyModule(value), "[\"{}\",[[\":\",\"default\",[\"=>\",1,[],[\"[]\",[[\"()\",[\"=>\",1,[[\"arg\",0]],[\"?:\",[\"<\",[\"arg\",0],[\"frame\",0]],[\"()\",[\"self\"],[[\"+\",[\"arg\",0],[\".\",[\"[]\",[2]],0]]]],[\"arg\",0]]],[0]],[\"()\",[\"=>\",1,[[\"arg\",0]],[\"?:\",[\"<\",[\"arg\",0],[\"frame\",0]],[\"()\",[\"self\"],[[\"+\",[\"arg\",0],[\".\",[\"[]\",[2]],0]]]],[\"arg\",0]]],[0]]]]]]]]")
+            assertEq(stringifyModule(value), "[\"{}\",[[\":\",\"default\",[\"=>\",1,[],[\"()\",[\"=>\",1,[[\"arg\",0]],[\"?:\",[\"<\",[\"arg\",0],[\"frame\",0]],[\"()\",[\"self\"],[[\"+\",[\"arg\",0],[\".\",[\"[]\",[2]],0]]]],[\"[]\",[[\"arg\",0],[\"arg\",0]]]]],[0]]]]]]")
             // an assignment overwritten before any read is an anchor of
             // the block, established for what it does, as an unused
             // `const` is
@@ -467,13 +467,13 @@ export const proof = {
             // does; the loop steps the one its block assigns
             const [tag7, value7] = parseFromTokens(tokenizeString('export default n => { let [a, b] = [1, n]; while (a < b) { a = a + 1; } return [a, b]; };'))
             assert(tag7 === 'ok')
-            assertEq(stringifyModule(value7), "[\"{}\",[[\":\",\"default\",[\"=>\",1,[],[\"[]\",[[\"()\",[\"=>\",1,[[\".\",[\"?:\",[\"instanceof\",[\"[]\",[1,[\"arg\",0]]],\"Array\"],[\"[]\",[1,[\"arg\",0]]],[\"[]\",[[\"...\",[\"[]\",[1,[\"arg\",0]]]]]]],1]],[\"?:\",[\"<\",[\"arg\",0],[\"frame\",0]],[\"()\",[\"self\"],[[\"+\",[\"arg\",0],1]]],[\"arg\",0]]],[[\".\",[\"?:\",[\"instanceof\",[\"[]\",[1,[\"arg\",0]]],\"Array\"],[\"[]\",[1,[\"arg\",0]]],[\"[]\",[[\"...\",[\"[]\",[1,[\"arg\",0]]]]]]],0]]],[\".\",[\"?:\",[\"instanceof\",[\"[]\",[1,[\"arg\",0]]],\"Array\"],[\"[]\",[1,[\"arg\",0]]],[\"[]\",[[\"...\",[\"[]\",[1,[\"arg\",0]]]]]]],1]]]]]]]")
+            assertEq(stringifyModule(value7), "[\"{}\",[[\":\",\"default\",[\"=>\",1,[],[\"()\",[\"=>\",1,[[\".\",[\"?:\",[\"instanceof\",[\"[]\",[1,[\"arg\",0]]],\"Array\"],[\"[]\",[1,[\"arg\",0]]],[\"[]\",[[\"...\",[\"[]\",[1,[\"arg\",0]]]]]]],1]],[\"?:\",[\"<\",[\"arg\",0],[\"frame\",0]],[\"()\",[\"self\"],[[\"+\",[\"arg\",0],1]]],[\"[]\",[[\"arg\",0],[\"frame\",0]]]]],[[\".\",[\"?:\",[\"instanceof\",[\"[]\",[1,[\"arg\",0]]],\"Array\"],[\"[]\",[1,[\"arg\",0]]],[\"[]\",[[\"...\",[\"[]\",[1,[\"arg\",0]]]]]]],0]]]]]]]")
             // a `const` after the loop holds the value the last round left,
             // a snapshot, which a later function captures as any `const`;
             // the variable itself it may not
             const [tag3, value3] = parseFromTokens(tokenizeString('export default () => { let r = 0; while (r) { r = 1; } const s = [r]; return () => s; };'))
             assert(tag3 === 'ok')
-            assertEq(stringifyModule(value3), "[\"{}\",[[\":\",\"default\",[\"=>\",0,[],[\"=>\",0,[[\"[]\",[[\"()\",[\"=>\",1,[],[\"?:\",[\"arg\",0],[\"()\",[\"self\"],[1]],[\"arg\",0]]],[0]]]]],[\"frame\",0]]]]]]")
+            assertEq(stringifyModule(value3), "[\"{}\",[[\":\",\"default\",[\"=>\",0,[],[\"()\",[\"=>\",1,[],[\"?:\",[\"arg\",0],[\"()\",[\"self\"],[1]],[\"=>\",0,[[\"[]\",[[\"arg\",0]]]],[\"frame\",0]]]],[0]]]]]]")
             // a nested function's own parameter shadows the variable, as in
             // JavaScript, and reads as itself
             assertEq(parseFromTokens(tokenizeString('export default n => { let r = 0; while (r < n) { const f = (r) => r; r = f(r); } return r; };'))[0], 'ok')

@@ -2,8 +2,8 @@
 
 use nanvm_lib::vm::unstable::{f64_any, strict_eq};
 use nanvm_lib::vm::{
-    Any, Array, Function, Nullish, Object, StaticAny, StaticArray, StaticFunction, StaticObject,
-    StaticString, String, ToAny, ToArray, ToObject, Values, ascii,
+    Any, Array, Function, Index, Nullish, Object, StaticAny, StaticArray, StaticFunction,
+    StaticObject, StaticString, String, ToAny, ToArray, ToObject, Values, ascii,
 };
 
 #[rustfmt::skip]
@@ -23,7 +23,7 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_11: StaticString = ascii("main");
     static FUNCTION_5: StaticFunction = StaticFunction { code: { fn fjs_5(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
         let _b374: Any = Any::rest(_args, 0).to_any();
-        (Any::dot(_b374.clone(), f64_any(0x0)).end())? + (Any::dot(_b374.clone(), f64_any(0x3ff0000000000000)).end())?
+        (Any::dot_index(&_b374, Index::Element(0)).end())? + (Any::dot_index(&_b374, Index::Element(1)).end())?
     } fjs_5 }, length: 0, text: Some(&LITERAL_0) };
     let _b5: Any = Function::from_static(&FUNCTION_5).to_any();
     let _b6: Any = {
@@ -36,12 +36,12 @@ pub fn module() -> Result<Any, Any> {
     };
     static ARRAY_8: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x4014000000000000))]);
     let _b8: Any = Array::from_static(&ARRAY_8).to_any();
-    let _b10: Any = (Any::dot({ static VALUE: StaticObject = StaticObject(&[(&LITERAL_1, StaticAny::Array(&ARRAY_8)), (&LITERAL_2, StaticAny::Array(&ARRAY_8)), (&LITERAL_3, StaticAny::Array(&ARRAY_8))]); Object::from_static(&VALUE).to_any() }, String::from_static(&LITERAL_2).to_any()).end())?;
+    let _b10: Any = (Any::dot_index(&{ static VALUE: StaticObject = StaticObject(&[(&LITERAL_1, StaticAny::Array(&ARRAY_8)), (&LITERAL_2, StaticAny::Array(&ARRAY_8)), (&LITERAL_3, StaticAny::Array(&ARRAY_8))]); Object::from_static(&VALUE).to_any() }, Index::String(&LITERAL_2)).end())?;
     static OBJECT_2439: StaticObject = StaticObject(&[(&LITERAL_4, StaticAny::Nullish(Nullish::Undefined)), (&LITERAL_5, StaticAny::Function(&FUNCTION_5))]);
     let _b2439: Any = Object::from_static(&OBJECT_2439).to_any();
     let _b16: Any = Function::function_with_text({ fn fjs_16(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
         let _frame = Function::frame(_self);
-        Any::call_refs(_frame.item(0), &[&f64_any(0x4034000000000000), &f64_any(0x4036000000000000)])
+        Any::call_refs(&_frame.lend(0), &[&f64_any(0x4034000000000000), &f64_any(0x4036000000000000)])
     } fjs_16 }, 0, [_b6], Some(String::from_static(&LITERAL_6))).to_any();
     static FUNCTION_20: StaticFunction = StaticFunction { code: { fn fjs_20(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Ok(Function::function_with_text({ fn fjs_19(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
         let _frame = Function::frame(_self);
@@ -49,8 +49,8 @@ pub fn module() -> Result<Any, Any> {
     } fjs_19 }, 0, [Array::from_static(&ARRAY_8).to_any()], Some(String::from_static(&LITERAL_8))).to_any()) } fjs_20 }, length: 0, text: Some(&LITERAL_7) };
     let _b20: Any = Function::from_static(&FUNCTION_20).to_any();
     let _b30: Any = [(strict_eq(_b10.clone(), _b8.clone()))?, (strict_eq(_b8.clone(), _b8.clone()))?, (strict_eq(_b10.clone(), _b10.clone()))?, (strict_eq(_b8.clone(), _b8.clone()))?, (strict_eq({
-        let _b25: Any = (Any::call_refs(_b20.clone(), &[]))?;
-        (Any::call_refs(_b25.clone(), &[]))?
+        let _b25: Any = (Any::call_refs(&_b20, &[]))?;
+        (Any::call_refs(&_b25, &[]))?
     }, _b8.clone()))?, (strict_eq(_b7.clone(), Nullish::Undefined.to_any()))?].to_array().to_any();
     Ok([(String::from_static(&LITERAL_9), _b20.clone()), (String::from_static(&LITERAL_10), _b30.clone()), (String::from_static(&LITERAL_2), _b30.clone()), (String::from_static(&LITERAL_11), _b16.clone())].to_object().to_any())
 }
