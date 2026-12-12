@@ -19,6 +19,11 @@
  *   holds no block then becomes a run, and a page that was full goes first
  *   in its class's list. A large block's pages become a run. Runs are in
  *   address order, and a run joins its neighbours where they touch.
+ * - **The debug heap** (`tagged`) moves a freed block's tag on, keeps a
+ *   page that empties with its class, and puts a freed large block's run
+ *   first in a list of its own, whole: a larger block takes the run with
+ *   the fewest pages that fit, the first in the list among those, before
+ *   it looks at the runs, and its header keeps its place and its tag.
  * - **The memory grows** as the arenas' does: by 16 pages, or by the
  *   request where it is more or a chunk would end past the last page, or
  *   by the request alone where the host refuses a chunk. Pages that follow
@@ -112,6 +117,7 @@ export const start = (pages, most, tagged = false) => {
         records: empty,
         blocks: empty,
         tagged,
+        freedLarge: [],
     }
 }
 
@@ -224,6 +230,23 @@ const fresh = (h, c) => {
 }
 
 /**
+ * The debug heap without the run of the freed large block with the fewest
+ * pages that are `k` or more, the first in the list among those, and its
+ * first page, or `null` where none has as many. A run of `k` pages is the
+ * first of the fewest.
+ *
+ * @type {(h: Paged, k: number) => readonly [Paged, number] | null}
+ */
+const takeFreed = (h, k) => {
+    /** @type {(at: number) => number} */
+    const length = at => /** @type {PagedPage} */ (record(h, at)).run
+    /** @type {(best: number | null, at: number) => number | null} */
+    const better = (best, at) => length(at) < k || (best !== null && length(best) <= length(at)) ? best : at
+    const best = h.freedLarge.reduce(better, /** @type {number | null} */ (null))
+    return best === null ? null : [{ ...h, freedLarge: h.freedLarge.filter(x => x !== best) }, best]
+}
+
+/**
  * The heap with a new block of `n` bytes for an object of type `t`, with a
  * count of 1, and the block's address, or `null` where the memory runs
  * out.
@@ -236,6 +259,14 @@ export const alloc = (h, t, n) => {
         const bytes = s + pageHeader + 8 + page - 1
         const k = (bytes - bytes % page) / page
         if (k > lastPage) { return null }
+        const reused = h.tagged ? takeFreed(h, k) : null
+        if (reused !== null) {
+            const [h0, at] = reused
+            const p = at + pageHeader + 8
+            const r = /** @type {PagedPage} */ (record(h0, at))
+            const b = /** @type {PagedBlock} */ (block(h0, p))
+            return [withBlock(withRecord(h0, at, { ...r, used: 1 }), p, { t, count: 1, freed: false, tag: b.tag }), p]
+        }
         const r = takeRun(h, k) ?? pages(h, k)
         if (r === null) { return null }
         const [h1, at] = r
@@ -302,10 +333,11 @@ export const free = (h, p) => {
     const at = p - p % page
     const r = /** @type {PagedPage} */ (record(h, at))
     if (h.tagged) {
-        // the tag moves on, or the block retires at the last; a large block's pages and an empty page stay as they are
+        // the tag moves on, or the block retires at the last; a large block's run goes first in the list of freed large
+        // blocks, where its header stays, and an empty page stays with its class
         if (b.tag === 0xFFFF) { return withBlock(h, p, { ...b, freed: true, retired: true }) }
         const h0 = withBlock(h, p, { ...b, freed: true, tag: b.tag + 1 })
-        if (r.cls === largeClass) { return h0 }
+        if (r.cls === largeClass) { return { ...h0, freedLarge: [at, ...h0.freedLarge] } }
         const r1 = { ...r, free: [p - 8, ...r.free], used: r.used - 1 }
         const listed = h0.lists[Number(r.cls)].includes(at)
         const h1 = withRecord(h0, at, r1)

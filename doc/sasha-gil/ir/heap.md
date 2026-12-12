@@ -272,8 +272,10 @@ release arena counts nothing and keeps no header.
   only in the builds that check, and only once it has been allocated 65,536
   times. For the same reason, storage keeps its shape in those builds: a
   page that empties stays with its class instead of going back to the pool,
-  and the pages of a freed large object are not reused, so a header never
-  moves and its tag only moves on. A tag costs a compare on every access
+  and a freed large object's run keeps its pages and its header: the next
+  large object that fits in it takes the whole run, the run with the
+  fewest pages that fit, so a header never moves and its tag only moves
+  on, and a program that frees its large objects stops growing the memory. A tag costs a compare on every access
   through a reference, the one check with a steady cost, so release builds
   leave it out; count-0 traps and the debug arena catch stale references in
   tests.
