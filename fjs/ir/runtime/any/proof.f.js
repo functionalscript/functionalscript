@@ -160,8 +160,8 @@ export const proof = {
     heapShape: () => {
         assertEq(withHeap.imports.map(([k]) => k).join(), 'Ref,Heap')
         assertEq(checkedWithHeap.imports.map(([k]) => k).join(), 'Ref,Heap')
-        assertEq(withHeap.imports[1][1].functions.map(([k]) => k).join(), 'alloc,dup,drop,free,check,root,park,unroot,parked,enter,leave,note_throw,recover,depth,recover_to,throw_value,has_thrown,take_thrown')
-        assertEq(checkedWithHeap.imports[1][1].functions.map(([k]) => k).join(), 'alloc,dup,drop,free,check,root,park,unroot,parked,enter,leave,note_throw,recover,depth,recover_to,throw_value,has_thrown,take_thrown,live,type_of')
+        assertEq(withHeap.imports[1][1].functions.map(([k]) => k).join(), 'alloc,dup,drop,free,check,root,hold,park,unroot,parked,enter,leave,note_throw,recover,depth,recover_to,throw_value,has_thrown,take_thrown')
+        assertEq(checkedWithHeap.imports[1][1].functions.map(([k]) => k).join(), 'alloc,dup,drop,free,check,root,hold,park,unroot,parked,enter,leave,note_throw,recover,depth,recover_to,throw_value,has_thrown,take_thrown,live,type_of')
         assertEq(`${definedBy(withHeap)} ${definedBy(checkedWithHeap)}`, 'Any Any')
         assertEq(withHeap.exports.join(), module.exports.join())
         assertEq(checkedWithHeap.exports.join(), module.exports.join())
