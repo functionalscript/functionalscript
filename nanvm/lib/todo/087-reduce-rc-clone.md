@@ -153,6 +153,79 @@ Of the 36,100 slot reads that still return a value, about a third put it in
 an array or a frame, which keeps it. 8,849 hand it to member access as the
 receiver, which only reads it: the largest group left that needs no copy.
 
+### A receiver that is borrowed
+
+With the receiver of a member access borrowed, the compiler as Rust borrows
+16,637 receivers it copied before: 8,559 locals in place, 5,299 arguments
+and 2,779 frame slots. 36 locals are still copied, each ahead of a computed
+key or a later step. Its `.clone()` count fell from 35,475 to 26,887, and
+its slot reads that return a value from 36,140 to 28,048. Seconds to compile
+one module, the best of three runs, and of two for the last:
+
+| Module | Before | After | Gain | Node |
+| ------ | -----: | ----: | ---: | ---: |
+| `fjs/types/btree/find` | 4.00 | 3.97 | 1.01× | 1.46 |
+| `fjs/types/list` | 17.09 | 17.39 | 0.98× | 2.81 |
+| `fjs/text/utf16` | 24.37 | 22.49 | 1.08× | 3.15 |
+| `fjs/ebnf` | 55.55 | 54.06 | 1.03× | 5.74 |
+| `fjs/crypto/sha2` | 60.27 | 58.13 | 1.04× | 5.47 |
+| `fjs/compiler/tokenizer` | 327.3 | 322.8 | 1.01× | 19.76 |
+
+The differences are inside the spread of the runs: three runs of one
+executable on `fjs/types/btree/find` took 4.00, 4.01 and 5.38 seconds. Nine
+more runs of each executable on the three shorter modules, interleaved, as
+median CPU seconds:
+
+| Module | Before | After | Gain |
+| ------ | -----: | ----: | ---: |
+| `fjs/types/btree/find` | 3.89 | 3.91 | 1.00× |
+| `fjs/types/list` | 15.24 | 15.06 | 1.01× |
+| `fjs/text/utf16` | 24.13 | 23.67 | 1.02× |
+
+A borrowed receiver is worth between nothing and two percent. The output is
+the same as Node's for all six, apart from generated numbers. The executable
+grew from 69.8 to 72.2 MB.
+
+### Where the time is now
+
+Node spends about a second loading the compiler before it compiles a module,
+and the executable 0.03 seconds. On the work after that, the executable is 8
+to 17 times slower than Node across the six modules.
+
+A profile of the executable compiling `fjs/compiler/tokenizer` after both
+changes, 323 seconds and 32,870 samples, by what the generated code called:
+
+| Where the time goes | Share |
+| ------------------- | ----: |
+| the generated code itself | 20.0% |
+| a property or an element read | 19.4% |
+| a call, outside its callee | 13.0% |
+| a clone or a drop called directly | 11.5% |
+| operators and coercions | 8.8% |
+| an array or an object built or spread | 7.1% |
+| an argument or a capture read | 5.4% |
+| a closure made or dropped | 2.7% |
+
+`Any::clone` is 10.6% of that run and the drop of an `Any` 7.2%. On the same
+module before either change they were 11.1% and 6.0%, so the copies that
+cost are still there. A clone is now made by
+
+| | Share of the time in `Any::clone` |
+| --- | ---: |
+| generated code, `.clone()` | 33% |
+| an element read out of an array, `Array::item` | 31% |
+| a parameter read to keep, `Any::argument` | 17% |
+| a capture read to keep, `Values::item` | 13% |
+
+A clone or a drop is the leaf of 21% of the samples. With every one of them
+gone the executable would be 1.27 times faster: reference counts are not
+what separates it from Node.
+
+The largest single operation is the plain read of a property or an element,
+`(Any::dot(&a, key).end())?`: about a sixth of the run. It opens a chain
+step, which holds a receiver and a key for the call or the later step that
+may follow, and a plain read has neither.
+
 ### Related
 
 - [Rust Unpack dispatch](./089-rust-unpack-dispatch.md) — the existing dispatch
