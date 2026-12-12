@@ -12,11 +12,11 @@ other than the data it was given. For example:
 FunctionalScript (FJS) is a programming language built on JavaScript that
 rules all of this out: the compiler refuses the current time, the computer's
 settings, changing data in place and random numbers. So the same data always
-gives the same answer. When a program does
-need the current time or a random number, it does not take it itself: it asks
-for it with an effect, a plain value that describes the request, and the code
-that runs the program answers. The dependency stays visible, and a test can
-answer with any fixed date.
+gives the same answer. When a program needs
+the current time or a random number, it does not take it itself. It only says
+what it needs (for example, "give me the current time"), and the code that
+runs the program supplies the answer. So the dependency stays visible, and a
+test can answer such a request with any fixed date.
 
 Technically, FunctionalScript is a safe, purely functional language and a
 strict subset of JavaScript: every FunctionalScript program is a JavaScript
