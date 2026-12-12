@@ -141,6 +141,7 @@ export const argsReadersOf = exports => {
         ? { has_thrown, take_thrown, host_value }
         : null
     const bracket = bracketOf(exports)
+    /** @type {readonly string[]} */
     const valueNames = ['host_kind', 'host_units', 'host_units_length', 'host_raw_item', 'host_raw_key', 'host_crossed', 'forget']
     const values = valueNames.every(k => typeof exports[`any.${k}`] === 'function')
         ? Object.fromEntries(valueNames.map(k => [k, exports[`any.${k}`]]))
