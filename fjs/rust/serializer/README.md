@@ -45,8 +45,19 @@ import uses; the target does not rediscover those bindings.
 A scope declares each distinct string and bigint literal once, as a
 `LITERAL_n` static, and loads it wherever the literal is a value, a property
 key or a runtime lookup key. The concrete `String::from_static` and `BigInt::from_static`
-constructors load those descriptors. A value or a binding printed alone has
-nowhere to declare a static and builds its literals by `vm::unstable` call.
+constructors load those descriptors as values.
+
+A property chain in a scope receives an `Index`. A string key uses the
+descriptor directly as `Index::String(&LITERAL_n)`. A precomputed integer
+key in the `u32` range uses `Index::Element`, including both numeric zeros.
+Other precomputed numbers use their JavaScript property names, so
+`Number(-7.8)` and the string `"-7.8"` share a descriptor. The string
+`"-0"` remains distinct from the numeric key `-0`, and a numeric value
+outside a key retains its sign bit. For a dynamic key, the chain evaluates
+`Number(value)` once in the step that needs the key. An optional step that skips the key
+also skips its conversion. A value or a binding printed alone has nowhere
+to declare a static and uses the `Any` property API with literals built
+by `vm::unstable` calls.
 
 The statics come back apart from the scope's lines, for the caller to place,
 with every literal in reach of the scope. A later scope of the same function
@@ -73,6 +84,28 @@ Functions created at run time read their captures by frame position.
 `Options.runtime` supplies the runtime expression for operations that need
 it, and `Options.text` supplies each prepared function's represented source
 text.
+
+`Options.links` names the static built-ins the module links. A direct one is
+called where it is read. Any other is a local of the module: a function that
+reads one carries it in its frame, after its captures and the runtime, and so
+does every function around that one, which passes it down. Such a function
+has no `StaticFunction` descriptor. The serializer finds these functions in
+the prepared instructions it writes, as it finds every other name, and not in
+the graph they came from: a body that preparation wrote into another function
+([a function used once](../../js/ast/prepare/inline/README.md)) brings its
+built-ins to the function it is written in.
+
+A call borrows its callee and its arguments, and a member access, `.` or
+`?.`, its receiver. A slot of the function's frame or of its arguments is
+lent to them, `&_frame.lend(k)` and `&Any::lend_argument(_args, k)`: nothing
+writes one while the function runs. The runtime is lent the same way to an
+operation that consults it. A local is borrowed in place, `&_b0`, once
+nothing the operation still has to run is an expression: no later operand
+of a call, and for a member access neither its key nor a step after the
+read, since the chain holds its receiver until it ends. Such an expression
+can write a loop's slot, so a local read before it is a copy. A slot the
+function keeps, in a container, a frame or its result, is read as a value:
+`_frame.item(k)` and `Any::argument(_args, k)`.
 
 A group created at run time shares one capture frame across its members.
 The serializer emits one `Function::function_group` call. Each body uses `Function::group_member`

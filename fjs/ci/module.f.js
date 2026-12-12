@@ -182,12 +182,17 @@ const canonicalJobs = (sourceExtra = []) => ({
 /** Jobs shared by workflow generation and successful-check initialization.
  * @type {(setup: Setup) => (rust: boolean) => Jobs}
  */
-export const ciJobs = ({ nodeExtra, sourceExtra, sourceJobs, mergeQueueOnly = [] }) => rust => miseJobs({
-    ...Object.fromEntries(os.flatMap(o =>
-        architecture.map(a => platformJob(rust, nodeExtra(o, a), mergeQueueOnly.includes(o))(o)(a)))),
-    ...canonicalJobs(sourceExtra),
-    ...sourceJobs,
-}, rust)
+export const ciJobs = ({ nodeExtra, sourceExtra, sourceJobs, mergeQueueOnly = [], smart, packageConsumer }) => rust => ({
+    ...miseJobs({
+        ...Object.fromEntries(os.flatMap(o =>
+            architecture.map(a => platformJob(rust, nodeExtra(o, a), mergeQueueOnly.includes(o))(o)(a)))),
+        ...canonicalJobs(sourceExtra),
+        ...sourceJobs,
+        cov: coverageJob(smart === true),
+    }, rust),
+    // Test the tarball outside the checkout and the producer's toolchain.
+    [packageJobId]: packageJob(packageConsumer),
+})
 
 /**
  * The CI workflow for `setup`, given whether the project has Rust.
@@ -217,12 +222,8 @@ export const ciWorkflow = setup => rust => {
         permissions: {
             contents: 'read',
         },
-        // Coverage owns its per-module cache, outside whole-check gates.
         jobs: {
             ...(setup.smart ? smartJobs(selectedJobs) : selectedJobs),
-            ...miseJobs({ cov: coverageJob(setup.smart === true) }, false),
-            // The consumer has neither the source checkout nor its toolchain.
-            [packageJobId]: packageJob(setup.packageConsumer),
             ...setup.extraJobs,
         },
     }

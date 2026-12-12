@@ -408,7 +408,7 @@ mod tests {
             "123456789012345678901234567890",
         ];
         for (i, text) in expected.into_iter().enumerate() {
-            let item = Any::dot(list.clone(), Number::from(i as f64).to_any())
+            let item = Any::dot(&list, Number::from(i as f64).to_any())
                 .end()
                 .unwrap();
             assert_eq!(item.to_string().unwrap(), String::from_utf8(text));
@@ -421,7 +421,7 @@ mod tests {
     #[test]
     fn special_numbers() {
         let list = default_export(special_numbers::module);
-        let number = |i: usize| match Any::dot(list.clone(), Number::from(i as f64).to_any())
+        let number = |i: usize| match Any::dot(&list, Number::from(i as f64).to_any())
             .end()
             .unwrap()
         {

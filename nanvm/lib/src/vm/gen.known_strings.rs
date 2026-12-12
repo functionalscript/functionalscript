@@ -69,6 +69,7 @@ pub static OBJECT_TEXT: StaticString = ascii("[object Object]");
 pub static NAN: StaticString = ascii("NaN");
 pub static INFINITY: StaticString = ascii("Infinity");
 pub static NEG_INFINITY: StaticString = ascii("-Infinity");
+pub static IN_NOT_OBJECT: StaticString = ascii("in: not an object");
 pub static UNEXPECTED_TYPE: StaticString = ascii("TypeError: unexpected type");
 pub static EMPTY_REDUCTION: StaticString =
     ascii("TypeError: Reduce of empty array with no initial value");
