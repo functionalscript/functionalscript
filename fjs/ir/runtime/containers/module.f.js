@@ -89,7 +89,7 @@ import {
 } from '../../module.f.js'
 import { any, heapModules, stringNibbles } from '../any/module.f.js'
 import { EMPTY, IR_STRING, blockTerm, isIrStringTerm, isStaticStringTerm, isShortBigintTerm } from '../box/module.f.js'
-import { functions as bigintFunctions, imports as bigintImports, isIrBigintTerm, rows as bigintRows } from '../bigint/module.f.js'
+import { functions as bigintFunctions, imports as bigintImports, isIrBigintTerm, nanvmThrow, rows as bigintRows } from '../bigint/module.f.js'
 import { functions as numberFunctions, rows as numberRows } from '../number/module.f.js'
 import { most as unitsMost } from '../string/heap.f.js'
 import { isShortBits, stringImport } from '../string/ir.f.js'
@@ -587,17 +587,19 @@ const functionsOf = (block, holder, held) => [
  * `more`'s nibbles, interfaces, functions and exports. `holder` tests the
  * bits of a reference whose block holds slots, as an array's does, and
  * `held` crosses one of those that is neither an array nor an object.
+ * `thrown` throws a bigint row's error text: NaNVM's `Functions.throw` by
+ * default, and Any's own `throw` where Any holds throws (no-Rust 7d2).
  *
- * @type {(holder: (b: Term) => Term, more: Omit<import('../any/module.f.js').HeapHolds, 'released' | 'same'>, held: (b: Term) => Term) => import('../any/module.f.js').HeapHolds}
+ * @type {(holder: (b: Term) => Term, more: Omit<import('../any/module.f.js').HeapHolds, 'released' | 'same'>, held: (b: Term) => Term, thrown?: (v: Term) => Term) => import('../any/module.f.js').HeapHolds}
  */
-export const holdsOf = (holder, more, held) => ({
+export const holdsOf = (holder, more, held, thrown = nanvmThrow) => ({
     pairs: [...stringNibbles, [10n, 5n], [11n, 6n], [12n, 7n], ...more.pairs],
     released: (b, p) => if_(holder(b),
         let_('copied', call('self', 'release_copy', [blockTerm(p)]), () => call('self', 'release_slots', [blockTerm(p)])),
         make([])),
     same: b => call('self', 'kept_bits', [b]),
     imports: [memory, units, stringImport, nanvm, ...bigintImports, ...more.imports],
-    functions: block => [...functionsOf(block, holder, held), ...bigintFunctions(block), ...numberFunctions(block), ...more.functions(block)],
+    functions: block => [...functionsOf(block, holder, held), ...bigintFunctions(block, thrown), ...numberFunctions(block), ...more.functions(block)],
     exports: [
         'root_constant', 'nanvm_copy', 'nanvm_object', 'ir_object', 'array_begin', 'array_push', 'array_append', 'array_seal',
         'object_begin', 'object_push', 'object_seal', 'length', 'item', 'host_item', 'host_value', 'host_kind', 'host_units', 'host_units_length', 'host_raw_item', 'host_raw_key', 'host_crossed', 'host_string', 'host_dup', 'push_all', 'find', 'key', 'join', ...bigintRows, 'bigint_length',
