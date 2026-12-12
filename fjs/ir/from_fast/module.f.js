@@ -2151,6 +2151,9 @@ export const lower = (signatures, runtime = null) => ({ statements, exit }, impo
         closureOf,
         irFunctions,
     }
+    // The empty frame of each such value below is the IR heap's where function values are (no-Rust 7b2,
+    // host-boundary-inventory.md finding 7), so `init` asks NaNVM for nothing.
+    const frames = irFunctions === true ? arrayBuilderOf(interfaces) : nanvmArrays
     /** The constants that the lowering made, and the next, which reads those. @type {(done: readonly _Lowered[], definition: readonly [BindingId, Value], k: number) => readonly _Lowered[]} */
     // Each function of the module that it does not export has one value, a constant that `init` makes, where a term reads it.
     /** @type {readonly (readonly [string, ConstantOf<Term>])[]} */
@@ -2158,7 +2161,7 @@ export const lower = (signatures, runtime = null) => ({ statements, exit }, impo
         type: func,
         value: call('Functions', 'make_function', [
             codeOf(code),
-            cast(array, call('Containers', 'seal', [call('Containers', 'begin_array', [n(0n)])]), 'array', a => a),
+            frames.seal(frames.begin(n(0n)), 'array'),
             n(BigInt(f.parameters.length)),
             constant('Any', 'undefined'),
         ]),

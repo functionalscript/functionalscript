@@ -159,6 +159,26 @@ const depthInside = module => {
 }
 
 export const proof = /** @type {const} */ ({
+    // `init` makes the value of each module function used as one, `inc` here, with its empty frame in the IR heap, so it
+    // calls no import of the host (no-Rust 7b2, witness 6 of host-boundary-inventory.md)
+    initBudget: () => {
+        const { data, scratch, entries } = layoutOf(compiled)
+        const h = counting([], data, entries, emitB, scratch)
+        /** @type {string[]} */
+        const called = []
+        const imports = Object.fromEntries(Object.entries(h.imports).map(([k, f]) => [k, typeof f !== 'function' ? f
+            : (/** @type {unknown[]} */ ...xs) => {
+                called.push(k)
+                return /** @type {(...xs: unknown[]) => unknown} */ (f)(...xs)
+            }]))
+        const { exports } = new WebAssembly.Instance(compiled, {
+            'fjs:l0': imports,
+            'fjs:l1-native': nativeHost(h.read, h.own, h.fail),
+        })
+        const init = /** @type {() => void} */ (exports.init)
+        init()
+        assertEq(called.join(), '')
+    },
     // With `containers: false` the program has no readers of IR arrays, but its entries still bracket the Heap: a
     // function of the program that a host function calls and that throws gives back the marks it abandoned, so the
     // depth is 0 after each caught throw, and many of them do not run out of marks (Codex P2 on #4502).
@@ -280,6 +300,16 @@ export const proof = /** @type {const} */ ({
         assertEq(escaped.length, 1)
         assertEq(escaped[0]('ijklmnop'), 'abcdefghabcdefghijklmnop')
         assertEq(escaped[0].length, 1)
+        // a function that the host keeps past the export is still callable after a caught throw's recover, which
+        // revokes only what the abandoned call took (no-Rust 7b2, witness 3 of host-boundary-inventory.md): the host's
+        // is its copy, whose frame the copy holds
+        h.keep()
+        let later = false
+        try { run('fail', undefined) } catch { later = true }
+        assert(later)
+        h.imports.drop(h.thrown())
+        h.recover()
+        assertEq(escaped[0]('qr'), 'abcdefghabcdefghqr')
         // a function crosses as one copy, which it keeps, so it is the same as itself after the crossing
         const both = /** @type {readonly unknown[]} */ (run('same', 1))
         assert(both[0] === both[1])
