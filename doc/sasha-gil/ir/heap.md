@@ -274,8 +274,10 @@ release arena counts nothing and keeps no header.
   only in the builds that check, and only once it has been allocated 65,536
   times. For the same reason, storage keeps its shape in those builds: a
   page that empties stays with its class instead of going back to the pool,
-  and the pages of a freed large object are not reused, so a header never
-  moves and its tag only moves on. A tag costs a compare on every access
+  and a freed large object's run keeps its pages and its header: the next
+  large object that fits in it takes the whole run, the run with the
+  fewest pages that fit, so a header never moves and its tag only moves
+  on, and a program that frees its large objects stops growing the memory. A tag costs a compare on every access
   through a reference, the one check with a steady cost, so release builds
   leave it out; count-0 traps and the debug arena catch stale references in
   tests.
@@ -405,7 +407,30 @@ on unroot.
   is the host's handle, and the host's drop of a handle unroots its
   reference and drops it. Entries are reused as NaNVM's slots are, with a
   generation in the handle, so a stale handle traps
-  ([abi.rs](../../../nanvm/lib/src/l0/abi.rs)).
+  ([abi.rs](../../../nanvm/lib/src/l0/abi.rs)). Built for objects the
+  host admits at entry: `admitHostObjects` roots each and answers
+  `{ box, handle }`, and `dropAdmitted` unroots and forgets
+  ([count host](../../../fjs/ir/l0/host/count/module.mjs),
+  [held.proof.mjs](../../../fjs/ir/from_fast/link/held.proof.mjs)).
+
+**The external-ownership contract**
+([host-held-roots.md](./host-held-roots.md#51-contract-prop), decided
+2026-12-11):
+
+- **E1.** Each owned reference to an IR block that the host holds across
+  a point where a recount can run (a depth-0 `recover`, or the outermost
+  `leave` with a recount pending) is exactly one entry. One entry is one
+  owned reference: two entries of one block count 2.
+- **E2.** An entry survives a `recover` when it was taken while no call
+  was open; one taken during a call is that call's, and its abandonment
+  revokes it, so its handle goes stale.
+- **E3.** The host passes the box of a live entry as a borrow; the box
+  stays valid until the entry is unrooted.
+- **E4.** `root` takes only a box that names an IR block (kind nibble 9
+  to 13), on both paged heaps; anything else is a misuse. A host's own
+  value needs no entry; an opaque box goes through `park`.
+- **E5.** A `dup` is never retention across a recount: the recount
+  rebuilds every count from entries and edges.
 
 So the table is the one that references need anyway, since they cross the
 host boundary only as handles

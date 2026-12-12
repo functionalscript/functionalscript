@@ -1,5 +1,5 @@
 use super::Function;
-use crate::vm::{Any, Number, ToAny, member_access::LENGTH};
+use crate::vm::{Any, Index, Number, String, ToAny, member_access::LENGTH};
 
 impl Function {
     /// `self[key]`: the string key `"length"` reads the declared arity —
@@ -8,9 +8,21 @@ impl Function {
     /// `undefined`, the same contract `Array::member_access` has.
     pub(crate) fn member_access(&self, key: &Any) -> Option<Any> {
         match key {
-            Any::String(s) if s.is_str(LENGTH) => Some(Number::from(self.length()).to_any()),
+            Any::String(s) => self.named_property(s),
             _ => None,
         }
+    }
+
+    pub(crate) fn member_index(&self, key: Index) -> Option<Any> {
+        match key {
+            Index::String(s) => self.named_property(&String::from_static(s)),
+            Index::Number(_) | Index::Element(_) => None,
+        }
+    }
+
+    fn named_property(&self, key: &String) -> Option<Any> {
+        key.is_str(LENGTH)
+            .then(|| Number::from(self.length()).to_any())
     }
 }
 

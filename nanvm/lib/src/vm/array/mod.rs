@@ -66,7 +66,14 @@ impl Array {
     /// Inspect one element. An owned array lends its value, and a static array
     /// loads only the selected descriptor. Panics if the index is out of bounds.
     pub fn with_item<R>(&self, index: u32, f: impl FnOnce(&crate::vm::Any) -> R) -> R {
-        self.0.with_item(index, f)
+        f(&self.lend(index))
+    }
+
+    /// Lend one element for as long as the array is borrowed. An owned array
+    /// lends its value, and a static array loads only the selected
+    /// descriptor. Panics if the index is out of bounds.
+    pub fn lend(&self, index: u32) -> std::borrow::Cow<'_, crate::vm::Any> {
+        self.0.lend(index)
     }
 
     pub fn from_static(value: &'static crate::vm::StaticArray) -> Self {
