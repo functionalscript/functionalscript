@@ -4,7 +4,7 @@
  */
 
 import { assert, assertEq, assertStructurallySame } from '../../asserts/module.f.js'
-import { fromArrayLike } from '../../types/list/module.f.js'
+import { fromArray } from '../../types/list/module.f.js'
 import { toArray } from '../../types/list/alt/module.f.js'
 import { commitPayload, latin1, undefinedByte } from '../testlib.f.js'
 import { objectTypes, tryLength, tryRead, tryType, write } from './module.f.js'
@@ -62,7 +62,7 @@ export const proof = {
     // and the payload handed back is a list over it, read again as often
     // as a consumer reads it.
     lazy: () => {
-        const e = read(fromArrayLike(latin1('tree 2\u0000ab')))
+        const e = read(fromArray(latin1('tree 2\u0000ab')))
         assert(!(e.payload instanceof Array))
         assertStructurallySame(toArray(e.payload), latin1('ab'))
         assertStructurallySame(toArray(e.payload), latin1('ab'))

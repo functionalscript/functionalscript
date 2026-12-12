@@ -6,7 +6,7 @@
  */
 
 import { assert, assertEq, assertStructurallySame } from '../../../asserts/module.f.js'
-import { aggregateHelper, aggregateWidth, argumentHelper, foldStep, invocationAliases, namesBinding, readsEntryParameters, returningRoot, rootLoopOf, scalarHelper } from './module.f.js'
+import { aggregateHelper, aggregateWidth, argumentHelper, exitLoops, foldStep, invocationAliases, namesBinding, readsEntryParameters, returningRoot, rootLoopOf, scalarHelper } from './module.f.js'
 import { after, collisions } from '../../../js/ast/unique/module.f.js'
 import { dedup } from '../../../types/array/module.f.js'
 
@@ -114,6 +114,92 @@ export const proof = {
             { statements: [['loop', inValue]], exit: ['return', target, ['ref', result]] },
         ])) {
             assertEq(returningRoot(fn(body)), null)
+        }
+    },
+    exitLoops: () => {
+        const next = /** @type {Block['exit']} */ (['continue', loopTarget, [['+', ['ref', state], 1]]])
+        const stop = /** @type {Block['exit']} */ (['break', loopTarget, [['ref', state]]])
+        /** @type {(stop: Block['exit'], before?: Block['statements']) => Block} */
+        const stepping = (stop, before = []) => ({
+            statements: [['if', [], ['ref', other], { statements: [], exit: next }, { statements: before, exit: stop }]], exit: ['yield', []],
+        })
+        const source = /** @type {Loop} */ ({ ...loop, body: stepping(stop) })
+        const prefix = /** @type {Block['statements'][number]} */ (['define', alias, ['ref', parameter], 'required'])
+        const after = /** @type {Block['statements'][number]} */ (['define', 5, ['+', ['ref', result], 1], 'required'])
+        const pair = /** @type {Block['exit']} */ (['return', target, ['array', [['ref', result], ['ref', 5]]]])
+        // What follows the loop ends its break, behind a name for the
+        // result it reads; what precedes the loop stays, and the loop is
+        // the exit.
+        const moved = exitLoops(fn({ statements: [prefix, ['loop', source], after], exit: pair }))
+        assertStructurallySame(moved.body, { statements: [prefix], exit: ['loop', { ...source, results: [], body: stepping(pair, [['define', result, ['ref', state], 'lazy'], after]) }] })
+        // A break supplies a computed value as a required evaluation, read
+        // or not; a primitive or a parameter no one reads gets no name; and
+        // a name of the loop's body stays where the tail reads its result.
+        const local = /** @type {Block['statements'][number]} */ (['define', 9, ['ref', other], 'lazy'])
+        const several = /** @type {Loop} */ ({ ...loop, results: [result, 6, 7, 8, 10],
+            body: stepping(['break', loopTarget, [['ref', state], ['.', ['ref', other], 'x'], 0, ['ref', state], ['ref', 9]]], [local]) })
+        const sum = /** @type {Block['exit']} */ (['throw', ['+', ['ref', result], ['ref', 10]]])
+        assertStructurallySame(exitLoops(fn({ statements: [['loop', several]], exit: sum })).body, { statements: [], exit: ['loop', { ...several, results: [], body: stepping(sum, [
+            local, ['define', result, ['ref', state], 'lazy'], ['define', 6, ['.', ['ref', other], 'x'], 'required'], ['define', 10, ['ref', 9], 'lazy'],
+        ]) }] })
+        // The loops are taken from the last to the first: the later loop
+        // ends the break of the earlier one. One result returned in an
+        // array, and not as it is, moves too.
+        const inner = /** @type {const} */ ({ kind: 'loop', index: 1 })
+        const wrapped = /** @type {Block['exit']} */ (['return', target, ['array', [['ref', 12]]]])
+        const second = /** @type {Loop} */ ({ target: inner, parameters: [11], initial: [['ref', result]], results: [12],
+            body: { statements: [], exit: ['break', inner, [['ref', 11]]] } })
+        assertStructurallySame(exitLoops(fn({ statements: [['loop', source], ['loop', second]], exit: wrapped })).body, { statements: [], exit: ['loop', { ...source, results: [], body: stepping(
+            ['loop', { ...second, results: [], body: { statements: [['define', 12, ['ref', 11], 'lazy']], exit: wrapped } }], [['define', result, ['ref', state], 'lazy']]) }] })
+        // An input the loop forwards as it is stays outside it: a name
+        // before the loop where the loop reads it, and a name in the break
+        // where the tail reads its result.
+        const forwarded = /** @type {Block['exit']} */ (['return', target, ['array', [['ref', result], ['ref', 14]]]])
+        /** @type {(condition: Value, results: readonly Value[]) => Loop} */
+        const forwarding = (condition, results) => ({ ...loop, parameters: [state, 13], initial: [['ref', parameter], ['ref', other]], results: [result, 14], body: {
+            statements: [['if', [], condition, { statements: [], exit: ['continue', loopTarget, [['+', ['ref', state], 1], ['ref', 13]]] },
+                { statements: [], exit: ['break', loopTarget, results] }]],
+            exit: ['yield', []],
+        } })
+        /** @type {(condition: Value, exit: Block['exit'], names: Block['statements']) => Block['exit']} */
+        const kept = (condition, exit, names) => ['loop', { ...loop, results: [], body: {
+            statements: [['if', [], condition, { statements: [], exit: ['continue', loopTarget, [['+', ['ref', state], 1]]] }, { statements: names, exit }]], exit: ['yield', []],
+        } }]
+        const bounded = /** @type {Value} */ (['<', ['ref', state], ['ref', 13]])
+        const both = /** @type {readonly Value[]} */ ([['ref', state], ['ref', 13]])
+        assertStructurallySame(exitLoops(fn({ statements: [['loop', forwarding(bounded, both)]], exit: forwarded })).body, {
+            statements: [['define', 13, ['ref', other], 'lazy']],
+            exit: kept(bounded, forwarded, [['define', result, ['ref', state], 'lazy'], ['define', 14, ['ref', other], 'lazy']]),
+        })
+        const single = /** @type {Block['exit']} */ (['return', target, ['array', [['ref', result]]]])
+        assertStructurallySame(exitLoops(fn({ statements: [['loop', forwarding(['ref', alias], both)]], exit: single })).body, {
+            statements: [], exit: kept(['ref', alias], single, [['define', result, ['ref', state], 'lazy']]),
+        })
+        // Every other function is the one it was: no loop, a fold, no break
+        // or two, a break a statement walk does not reach, in a value or in
+        // a nested loop, the one changing result returned as it is, a name
+        // the break alone reads, and an initializer the body defers.
+        const inValue = /** @type {Loop} */ ({ ...loop, body: {
+            statements: [['define', alias, ['block', { statements: [], exit: stop }], 'required']], exit: next,
+        } })
+        const nested = /** @type {Loop} */ ({ ...loop, body: { statements: [['loop', { target: inner, parameters: [], initial: [], results: [], body: {
+            statements: [['if', [], ['ref', other], { statements: [], exit: stop }, { statements: [], exit: ['break', inner, []] }]], exit: ['yield', []],
+        } }]], exit: next } })
+        const unread = /** @type {Loop} */ ({ ...loop, results: [result, 6], body: stepping(['break', loopTarget, [['ref', state], ['ref', 9]]], [local]) })
+        for (const body of /** @type {readonly Block[]} */ ([
+            { statements: [prefix], exit: pair },
+            { statements: [['loop', { ...source, fold: { source: parameter, active: alias, item: other } }], after], exit: pair },
+            { statements: [['loop', { ...loop, body: { statements: [], exit: next } }], after], exit: pair },
+            { statements: [['loop', { ...loop, body: { statements: [['if', [], ['ref', other], { statements: [], exit: stop }, { statements: [], exit: stop }]], exit: ['yield', []] } }], after], exit: pair },
+            { statements: [['loop', inValue], after], exit: pair },
+            { statements: [['loop', nested], after], exit: pair },
+            { statements: [['loop', source]], exit: ['return', target, ['ref', result]] },
+            { statements: [['loop', forwarding(bounded, both)]], exit: ['return', target, ['ref', result]] },
+            { statements: [['loop', unread]], exit: single },
+            { statements: [['define', alias, ['+', ['ref', parameter], 1], 'lazy'], ['loop', source], after], exit: pair },
+        ])) {
+            const unchanged = fn(body)
+            assertEq(exitLoops(unchanged), unchanged)
         }
     },
     argumentHelper: () => {
