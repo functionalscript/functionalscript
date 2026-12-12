@@ -51,9 +51,9 @@ impl<A: IVm> Any<A> {
     /// Named `typeof_`, not `type_of`: `typeof` is itself a reserved word, and
     /// a trailing underscore — the convention FJS and JS both use for this —
     /// resolves the collision while keeping the name recognizable. Never
-    /// throws, but stays a `Result` to match every other operator's shape.
+    /// throws.
     /// <https://tc39.es/ecma262/#sec-typeof-operator>
-    pub fn typeof_(self) -> Result<Any<A>, Any<A>> {
-        Ok(self.dispatch(TypeOf).into())
+    pub fn typeof_(self) -> Any<A> {
+        self.dispatch(TypeOf).into()
     }
 }

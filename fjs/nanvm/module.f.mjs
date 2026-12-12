@@ -255,7 +255,7 @@ export const callbackExp = name => functionExp(callbacks[name]())
 
 /**
  * The expression an `unreached` denotes: `1n / 0n`, which throws when
- * established — a `RangeError` in JavaScript, an `Err` in `nanvm-lib`, the
+ * established — a `RangeError` in JavaScript, a panic in `nanvm-lib`, the
  * corpus's own `bigTenDividedByZero` on both. An operation rather than a
  * explicit throw: what an unselected operand must not do is be established,
  * and an ordinary failing operation observes that. Canonical conditional
@@ -1092,9 +1092,8 @@ const nullishCases = [
 ]
 
 /**
- * `throw` establishes its operand and fails with it, whatever the value:
- * the language's `throw` statement, which the VM answers as its `Err`. An
- * `unreached` operand throws first, as any eager operand does.
+ * `throw` establishes its operand and panics in the VM with that value.
+ * An `unreached` operand throws first, as any eager operand does.
  *
  * @type {readonly Case<1>[]}
  */

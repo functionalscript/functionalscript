@@ -1,7 +1,4 @@
-use crate::vm::{
-    Any, IVm,
-    lambda::{OptionLambda, Region},
-};
+use crate::vm::{Any, IVm, lambda::OptionLambda};
 
 impl<A: IVm> Any<A> {
     /// The EDAG's `?.()` node, `['?.()', callee, args, k]`: `a?.(...args)`,
@@ -10,8 +7,8 @@ impl<A: IVm> Any<A> {
     /// callee has them evaluated first and is then called as `Any::call`
     /// calls it — `1?.(...args)` is the `TypeError` `1(...args)` is, after
     /// the arguments.
-    pub fn option_call(self, args: impl FnOnce() -> Result<Self, Self>) -> OptionLambda<A> {
-        OptionLambda(Region::Live(self).option_call_value(args))
+    pub fn option_call(self, args: impl FnOnce() -> Self) -> OptionLambda<A> {
+        OptionLambda((!self.is_nullish()).then(|| self.call(args())))
     }
 }
 
@@ -19,21 +16,21 @@ impl<A: IVm> Any<A> {
 mod tests {
     use crate::{
         naive::Naive,
-        vm::{Any, IVm, Nullish, ToAny, ToArray, error},
+        vm::{Any, IVm, Nullish, ToAny, ToArray, error, test::assert_throws},
     };
 
     type A = Naive;
 
-    fn args() -> Result<Any<A>, Any<A>> {
-        Ok([7.0.to_any()].to_array().to_any())
+    fn args() -> Any<A> {
+        [7.0.to_any()].to_array().to_any()
     }
 
     #[test]
     fn calls_a_function() {
         let identity: Any<A> =
-            A::static_function(|_, args| Ok(args.to_any()), 0, [].to_array(), None).to_any();
-        let a = args().unwrap();
-        assert_eq!(identity.option_call(|| Ok(a.clone())).end(), Ok(a));
+            A::static_function(|_, args| args.to_any(), 0, [].to_array(), None).to_any();
+        let a = args();
+        assert_eq!(identity.option_call(|| a.clone()).end(), a);
     }
 
     /// A nullish callee skips the arguments and answers `undefined`.
@@ -42,9 +39,9 @@ mod tests {
         assert_eq!(
             Nullish::Null
                 .to_any::<A>()
-                .option_call(|| Err("boom".into()))
+                .option_call(|| Any::<A>::throw("boom".into()))
                 .end(),
-            Ok(Any::undefined())
+            Any::undefined()
         );
     }
 
@@ -52,13 +49,17 @@ mod tests {
     /// passes it, the arguments run, and then the call throws.
     #[test]
     fn non_callable_callee_throws_after_the_arguments() {
-        assert_eq!(
-            1.0.to_any::<A>().option_call(|| Err("boom".into())).end(),
-            Err("boom".into())
+        assert_throws(
+            || {
+                1.0.to_any::<A>()
+                    .option_call(|| Any::<A>::throw("boom".into()))
+                    .end()
+            },
+            "boom".into(),
         );
-        assert_eq!(
-            1.0.to_any::<A>().option_call(args).end(),
-            Err(error::unexpected_type())
+        assert_throws(
+            || 1.0.to_any::<A>().option_call(args).end(),
+            error::unexpected_type(),
         );
     }
 }

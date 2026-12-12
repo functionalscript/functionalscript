@@ -8,16 +8,19 @@ operation calls and token marks.
 
 `scopeTagged(block, options, external)` returns marked statement lines and
 import-use metadata in a `Result`. `scope` removes the marks from those same
-lines. `valueTagged` renders one value; its `result` flag selects a
-`Result<Any<A>, Any<A>>` expression instead of an `Any<A>` expression. Nested
-fallible operations propagate with `?`, so callers provide a Result-returning
-Rust context. Lazy operands use Result-returning callables. A prepared memo
-stores its first successful value and leaves a failed initialization uncached.
+lines. The serializer reports compilation errors through this `Result`.
+`valueTagged` renders one Rust expression of type `Any<A>`. Operations,
+functions and lazy operands return their values directly. A failed VM
+operation panics, and an explicit throw calls `Any::<A>::throw(value)`.
+Nested infix expressions keep their parentheses to preserve the operand tree.
+
+A prepared memo stores its first successful value and leaves a failed
+initialization uncached.
 Its demand callable uses a borrowed `dyn Fn` reference, keeping memo dependency
 diamonds out of nested anonymous closure types while retaining lexical capture
 lifetimes and stack allocation.
 
-Array and call spreads emit `spread_item(operand)?` at each item's position.
+Array and call spreads emit `spread_item(operand)` at each item's position.
 This establishes the iterator before any later operand can run, so a reached
 invalid spread fails before a later throw or divergent call. Receiver lookup
 still precedes arguments, and optional calls keep their argument list in the
@@ -26,7 +29,7 @@ iteration cannot throw or run represented code. `spread_array` can therefore
 consume established iterators after evaluating the items while retaining its
 length and allocation checks. This does not change allocation-failure timing.
 
-Computed object keys emit `property_item((key).to_string()?, value)`. Rust
+Computed object keys emit `property_item((key).to_string(), value)`. Rust
 finishes the first argument before evaluating the second, so each key is
 evaluated and converted once before its value starts. A failed conversion
 propagates immediately. The key expression is grouped to retain block and

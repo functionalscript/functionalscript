@@ -3,8 +3,8 @@
 use nanvm_lib::vm::{Any, IVm, Nullish, ToAny};
 
 #[rustfmt::skip]
-pub fn module<A: IVm>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
-    Err(Nullish::Undefined.to_any())
+pub fn module<A: IVm>(_runtime: Any<A>) -> Any<A> {
+    Any::<A>::throw(Nullish::Undefined.to_any())
 }
 
 #[rustfmt::skip]

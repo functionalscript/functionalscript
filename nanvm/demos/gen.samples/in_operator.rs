@@ -5,9 +5,9 @@ use nanvm_lib::vm::{Any, IStaticFunction, Object, ToAny, ToArray, ToObject};
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else)]
-pub fn module<A: IStaticFunction>(runtime: Any<A>) -> Result<Any<A>, Any<A>> {
-    Ok([(string_key("default"), A::static_function(|_self, _args| {
+pub fn module<A: IStaticFunction>(runtime: Any<A>) -> Any<A> {
+    [(string_key("default"), A::static_function(|_self, _args| {
         let _b362: Any<A> = _args.rest(0).to_any();
-        Any::call((Any::dot(A::frame(_self)[0].clone(), string_any("in")).end())?, [string_any("x"), (Any::dot([[(string_key("x"), f64_any(0x3ff0000000000000))].to_object().to_any(), Object::default().to_any()].to_array().to_any(), (Any::number((Any::dot(_b362.clone(), f64_any(0x0000000000000000)).end())?))?).end())?].to_array().to_any())
-    }, 0, [runtime.clone()].to_array(), Some("(...$0)=>\"x\" in [{\"x\":1},{}][Number($0[0])]")).to_any())].to_object().to_any())
+        Any::call(Any::dot(A::frame(_self)[0].clone(), string_any("in")).end(), [string_any("x"), Any::dot([[(string_key("x"), f64_any(0x3ff0000000000000))].to_object().to_any(), Object::default().to_any()].to_array().to_any(), Any::number(Any::dot(_b362.clone(), f64_any(0x0000000000000000)).end())).end()].to_array().to_any())
+    }, 0, [runtime.clone()].to_array(), Some("(...$0)=>\"x\" in [{\"x\":1},{}][Number($0[0])]")).to_any())].to_object().to_any()
 }

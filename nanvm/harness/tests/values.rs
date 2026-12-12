@@ -8,15 +8,12 @@ mod captures;
 use nanvm_harness::runtime;
 use nanvm_lib::{
     naive::Naive,
-    vm::{Array, Function, Object, ToAny, ToArray},
+    vm::{Array, Function, Object, ToAny, ToArray, catch_throw},
 };
 
 #[test]
 fn evaluated_captures_keep_their_values_and_identity() {
-    let exports: Object<Naive> = captures::module::<Naive>(runtime())
-        .unwrap()
-        .try_into()
-        .unwrap();
+    let exports: Object<Naive> = captures::module::<Naive>(runtime()).try_into().unwrap();
     let shared = exports.own_property(&"shared".into()).unwrap();
     assert_eq!(shared.clone().to_json(), Ok("[3]".into()));
     assert_eq!(shared, exports.own_property(&"alias".into()).unwrap());
@@ -31,12 +28,10 @@ fn evaluated_captures_keep_their_values_and_identity() {
         assert_eq!(function.length(), 1);
         let first: Array<Naive> = function
             .call([argument.to_any()].to_array())
-            .unwrap()
             .try_into()
             .unwrap();
         let second: Array<Naive> = function
             .call([argument.to_any()].to_array())
-            .unwrap()
             .try_into()
             .unwrap();
         assert_eq!(first[0], (argument + 2.0).to_any());
@@ -51,18 +46,14 @@ fn evaluated_captures_keep_their_values_and_identity() {
 
 #[test]
 fn nested_closures_preserve_captures_through_lazy_results_and_throws() {
-    let exports: Object<Naive> = captures::module::<Naive>(runtime())
-        .unwrap()
-        .try_into()
-        .unwrap();
+    let exports: Object<Naive> = captures::module::<Naive>(runtime()).try_into().unwrap();
     let shared = exports.own_property(&"shared".into()).unwrap();
     let make = Function::try_from(exports.own_property(&"make".into()).unwrap()).unwrap();
     assert_eq!(make.length(), 1);
-    let create = || Function::try_from(make.call([7.0.to_any()].to_array()).unwrap()).unwrap();
+    let create = || Function::try_from(make.call([7.0.to_any()].to_array())).unwrap();
     let read = |function: &Function<Naive>| -> Array<Naive> {
         function
             .call([true.to_any()].to_array())
-            .unwrap()
             .try_into()
             .unwrap()
     };
@@ -80,10 +71,12 @@ fn nested_closures_preserve_captures_through_lazy_results_and_throws() {
         assert_eq!(local.clone().to_json(), Ok("[7]".into()));
         assert_eq!(before[0], shared);
         assert_eq!(before[2], local);
-        assert_eq!(
-            function.call([false.to_any()].to_array()),
-            Err(local.clone())
-        );
+        if cfg!(panic = "unwind") {
+            assert_eq!(
+                catch_throw(|| function.call([false.to_any()].to_array())),
+                Err(local.clone())
+            );
+        }
 
         let after = read(&function);
         assert_ne!(before, after);
@@ -95,14 +88,8 @@ fn nested_closures_preserve_captures_through_lazy_results_and_throws() {
 
 #[test]
 fn each_module_construction_makes_fresh_values() {
-    let first: Object<Naive> = captures::module::<Naive>(runtime())
-        .unwrap()
-        .try_into()
-        .unwrap();
-    let second: Object<Naive> = captures::module::<Naive>(runtime())
-        .unwrap()
-        .try_into()
-        .unwrap();
+    let first: Object<Naive> = captures::module::<Naive>(runtime()).try_into().unwrap();
+    let second: Object<Naive> = captures::module::<Naive>(runtime()).try_into().unwrap();
     assert_ne!(first, second);
     for name in ["shared", "call", "other", "make"] {
         assert_ne!(

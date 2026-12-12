@@ -16,10 +16,13 @@ export type _Names = {
     readonly loops: ReadonlyMap<LoopTarget, string>
 }
 
+/** Statement blocks need explicit transfers. Function bodies can return a trailing expression. */
+export type _BlockMode = 'statement' | 'value' | 'function'
+
 /** A suspended spelling operation; each child is completed before its parent. */
 export type _Task =
-    | { readonly kind: 'value'; readonly context: _Context; readonly value: Value; readonly result: boolean }
-    | { readonly kind: 'block'; readonly context: _Context; readonly block: Block; readonly result: boolean; readonly functionBody: boolean; readonly valueBlock: boolean }
+    | { readonly kind: 'value'; readonly context: _Context; readonly value: Value }
+    | { readonly kind: 'block'; readonly context: _Context; readonly block: Block; readonly mode: _BlockMode }
     | { readonly kind: 'statement'; readonly context: _Context; readonly statement: Statement }
     | { readonly kind: 'steps'; readonly context: _Context; readonly step: Step<Value> | undefined; readonly property: boolean; readonly member: boolean }
 

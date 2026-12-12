@@ -36,13 +36,12 @@ impl<A: IVm> Any<A> {
     /// enumerating keys being what the language has no other way to do:
     /// `Object.entries` in the runtime value is a closure over it
     /// (`fjs/js/runtime/README.md`, "How NaNVM finds it").
-    pub fn entries(self) -> Result<Self, Self> {
-        non_nullish_receiver(self.clone())?;
-        Ok(self
-            .object_spread()
+    pub fn entries(self) -> Self {
+        non_nullish_receiver(self.clone());
+        self.object_spread()
             .map(|(key, value)| [key.to_any(), value].to_array().to_any())
             .to_array()
-            .to_any())
+            .to_any()
     }
 }
 
@@ -51,7 +50,8 @@ mod tests {
     use crate::{
         naive::Naive,
         vm::{
-            Any, IVm, Nullish, String, ToAny, ToArray, ToObject, ToString,
+            Any, IVm, Nullish, String, ToAny, ToArray, ToObject, ToString, error,
+            test::assert_throws,
             unstable::{bigint_any, f64_any},
         },
     };
@@ -121,7 +121,7 @@ mod tests {
             f64_any(0x3ff0_0000_0000_0000),
             bigint_any(1),
             [].to_object().to_any(),
-            A::static_function(|_, _| Ok(Any::undefined()), 0, [].to_array(), None).to_any(),
+            A::static_function(|_, _| Any::undefined(), 0, [].to_array(), None).to_any(),
         ];
         for v in values {
             assert!(spread(v).is_empty());
@@ -129,7 +129,7 @@ mod tests {
     }
 
     fn entries(v: Any<A>) -> std::string::String {
-        v.entries().unwrap().to_json().unwrap()
+        v.entries().to_json().unwrap()
     }
 
     /// `Object.entries` lists what the spread copies, in its order, each
@@ -144,7 +144,7 @@ mod tests {
         assert_eq!(entries([s("x")].to_array().to_any()), r#"[["0","x"]]"#);
         assert_eq!(entries(s("ab")), r#"[["0","a"],["1","b"]]"#);
         let f: Any<A> =
-            A::static_function(|_, _| Ok(Any::undefined()), 0, [].to_array(), None).to_any();
+            A::static_function(|_, _| Any::undefined(), 0, [].to_array(), None).to_any();
         for v in [true.to_any(), bigint_any(1), [].to_object().to_any(), f] {
             assert_eq!(entries(v), "[]");
         }
@@ -156,8 +156,14 @@ mod tests {
     fn entries_fresh_and_nullish() {
         let a: Any<A> = [s("x")].to_array().to_any();
         assert_ne!(a.clone().entries(), a.entries());
-        assert!(Nullish::Null.to_any::<A>().entries().is_err());
-        assert!(Any::<A>::undefined().entries().is_err());
+        assert_throws(
+            || Nullish::Null.to_any::<A>().entries(),
+            error::nullish_to_object(),
+        );
+        assert_throws(
+            || Any::<A>::undefined().entries(),
+            error::nullish_to_object(),
+        );
     }
 
     #[test]

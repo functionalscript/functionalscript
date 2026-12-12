@@ -11,7 +11,7 @@ use nanvm_lib::{
 
 /// An export of the compiled module, which is an effect.
 fn export(name: &str) -> Any<Naive> {
-    Object::try_from(effect::module::<Naive>(runtime()).unwrap())
+    Object::try_from(effect::module::<Naive>(runtime()))
         .unwrap()
         .own_property(&name.into())
         .unwrap()
@@ -35,6 +35,7 @@ fn a_chain_of_commands() {
 
 /// A continuation that throws ends the run with what it threw.
 #[test]
+#[cfg(panic = "unwind")]
 fn a_language_throw_ends_the_run() {
     assert!(run(export("thrown"), |_, payload| Ok(payload)).is_err());
 }

@@ -1,4 +1,4 @@
-use crate::vm::{Any, BigInt, IVm, ecma_whitespace::is_ecma_whitespace};
+use crate::vm::{BigInt, IVm, ecma_whitespace::is_ecma_whitespace};
 
 /// The shape of a `StringNumericLiteral` — the part of the grammar
 /// `StringToNumber` and `StringToBigInt` share — before either reads its
@@ -47,12 +47,12 @@ pub(crate) fn scan(s: &str) -> StringNumericLiteral<'_> {
 /// not one is `None`; one longer than `BigInt`'s size limit is the
 /// `RangeError` the limit throws everywhere.
 /// <https://tc39.es/ecma262/#sec-stringtobigint>
-pub(crate) fn string_to_bigint<A: IVm>(s: &str) -> Result<Option<BigInt<A>>, Any<A>> {
+pub(crate) fn string_to_bigint<A: IVm>(s: &str) -> Option<BigInt<A>> {
     match scan(s) {
-        StringNumericLiteral::Zero => Ok(Some(BigInt::default())),
+        StringNumericLiteral::Zero => Some(BigInt::default()),
         StringNumericLiteral::NonDecimal { radix, digits } => parse_digits(digits, radix),
         StringNumericLiteral::Decimal { negative, rest } => {
-            Ok(parse_digits(rest, 10)?.map(|m| if negative { -m } else { m }))
+            parse_digits(rest, 10).map(|m| if negative { -m } else { m })
         }
     }
 }
@@ -64,17 +64,17 @@ pub(crate) fn string_to_bigint<A: IVm>(s: &str) -> Result<Option<BigInt<A>>, Any
 /// first pass, before any is multiplied in in the second, so a literal that
 /// is both invalid and too long is invalid, not a throw, and nothing the
 /// size of the input is held besides the input.
-fn parse_digits<A: IVm>(digits: &str, radix: u32) -> Result<Option<BigInt<A>>, Any<A>> {
+fn parse_digits<A: IVm>(digits: &str, radix: u32) -> Option<BigInt<A>> {
     let digit = |byte: u8| (byte as char).to_digit(radix);
     if digits.is_empty() || !digits.bytes().all(|byte| digit(byte).is_some()) {
-        return Ok(None);
+        return None;
     }
     let base: BigInt<A> = (radix as u64).into();
     let mut magnitude = BigInt::default();
     for value in digits.bytes().filter_map(digit) {
-        magnitude = magnitude.mul_add(base.clone(), u64::from(value))?;
+        magnitude = magnitude.mul_add(base.clone(), u64::from(value));
     }
-    Ok(Some(magnitude))
+    Some(magnitude)
 }
 
 #[cfg(test)]
@@ -94,7 +94,7 @@ mod tests {
     }
 
     fn bigint(s: &str) -> Option<BigInt<Naive>> {
-        string_to_bigint(s).unwrap()
+        string_to_bigint(s)
     }
 
     fn int(v: i64) -> Option<BigInt<Naive>> {
@@ -168,7 +168,7 @@ mod tests {
         // Wider than one `u64` word.
         assert_eq!(
             bigint("0x10000000000000000"),
-            Some((BigInt::from(1u64) << BigInt::from(64u64)).unwrap())
+            Some(BigInt::from(1u64) << BigInt::from(64u64))
         );
     }
 

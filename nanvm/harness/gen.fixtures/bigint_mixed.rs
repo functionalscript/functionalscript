@@ -5,6 +5,6 @@ use nanvm_lib::vm::{Any, IVm, ToAny, ToObject};
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else)]
-pub fn module<A: IVm>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
-    Ok([(string_key("default"), ((bigint_any(2) * bigint_any(3))? + (f64_any(0x4000000000000000) * f64_any(0x4008000000000000))?)?)].to_object().to_any())
+pub fn module<A: IVm>(_runtime: Any<A>) -> Any<A> {
+    [(string_key("default"), (bigint_any(2) * bigint_any(3)) + (f64_any(0x4000000000000000) * f64_any(0x4008000000000000)))].to_object().to_any()
 }

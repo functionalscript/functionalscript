@@ -172,7 +172,7 @@ native implementation for a name without one, the `TypeError`.
 ## How NaNVM finds it
 
 A compiled module takes the runtime as its parameter,
-`pub fn module<A: IVm>(runtime: Any<A>) -> Result<Any<A>, Any<A>>`: the
+`pub fn module<A: IVm>(runtime: Any<A>) -> Any<A>`: the
 value `runtime::<A>()` in `nanvm-lib` answers, this module's `runtime`
 export printed by the ordinary backend as any module is, which whoever
 runs compiled modules — the harness, a program embedding a VM — builds
@@ -194,7 +194,7 @@ sequenceDiagram
     L->>T: method(receiver, "map"), for undefined
     T-->>L: the native, while map has no body
     L->>L: f.call(args), or the TypeError
-    L-->>M: the answer, or Err(thrown)
+    L-->>M: the answer (a throw panics)
 ```
 
 `Member::call` in `vm/lambda/member.rs` resolves in that order — the
@@ -212,7 +212,7 @@ defines; its step stays while the table holds a name.
 **A static function is a value with no receiver.** The EDAG spells
 `Object.is` as the value `['Object.is']`, and `Number.isInteger` as
 `['Number.isInteger']`, and the Rust backend prints the read as
-`static_read(&runtime, "Object.is")?`, the value's `static` function
+`static_read(&runtime, "Object.is")`, the value's `static` function
 called with the id: the one closure the runtime holds for it, so every
 read is the same function and `===` compares identities, as JavaScript's does,
 which `nanvm/harness/fixtures/object-is.mjs` checks on NaNVM against the
@@ -239,7 +239,7 @@ parameter as `_runtime`, so every module has the one signature.
 **The runtime module itself is printed with no runtime in scope.** The
 runtime printer, [`fjs/compiler/rust/runtime`](../../compiler/rust/runtime/module.f.mjs),
 hands this module's `runtime` export to the same backend, into
-`pub fn runtime<A: IStaticFunction>() -> Result<Any<A>, Any<A>>`, with
+`pub fn runtime<A: IStaticFunction>() -> Any<A>`, with
 two differences. Every static body the `statics` table names carries the
 NativeFunction text of its id, `function is() { [native code] }`, in
 place of its body's, since a static function is the built-in, not its

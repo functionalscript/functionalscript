@@ -6,7 +6,7 @@
  * The module's `runtime` export is printed by the ordinary backend as any
  * module is ([`../module.f.mjs`](../module.f.mjs)'s `itemTagged`), a scope
  * that evaluates, into `pub fn runtime<A: IStaticFunction>() ->
- * Result<Any<A>, Any<A>>`: the object of three functions, `static`,
+ * Any<A>`: the object of three functions, `static`,
  * `dot` and `in`, which whoever runs compiled modules builds once and hands
  * each as its parameter. Two things are this printer's own. Every static body —
  * the function the module's `statics` export holds at an id, `Object.is`

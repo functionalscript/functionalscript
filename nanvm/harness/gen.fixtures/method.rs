@@ -5,9 +5,9 @@ use nanvm_lib::vm::{Any, IStaticFunction, ToAny, ToArray, ToObject};
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else)]
-pub fn module<A: IStaticFunction>(runtime: Any<A>) -> Result<Any<A>, Any<A>> {
-    Ok([(string_key("default"), (Any::dot([(string_key("f"), A::static_function(|_self, _args| {
+pub fn module<A: IStaticFunction>(runtime: Any<A>) -> Any<A> {
+    [(string_key("default"), Any::dot([(string_key("f"), A::static_function(|_self, _args| {
         let _b98: Any<A> = _args.rest(0).to_any();
         Any::dot(_b98.clone(), f64_any(0x0000000000000000)).end()
-    }, 0, [runtime.clone()].to_array(), Some("(...$0)=>$0[0]")).to_any())].to_object().to_any(), string_any("f")).end_call(&runtime, || Ok([f64_any(0x4045000000000000)].to_array().to_any())))?)].to_object().to_any())
+    }, 0, [runtime.clone()].to_array(), Some("(...$0)=>$0[0]")).to_any())].to_object().to_any(), string_any("f")).end_call(&runtime, || [f64_any(0x4045000000000000)].to_array().to_any()))].to_object().to_any()
 }

@@ -53,14 +53,16 @@ fn a_reached_unused_initializer_still_fails() {
         ),
         Ok("0".into())
     );
-    assert!(matches!(
-        run::<Naive>(
-            normal_if::module,
-            "selectedFailure",
-            Action::Call([true.to_any()].to_array())
-        ),
-        Err(RunError::Thrown(_))
-    ));
+    if cfg!(panic = "unwind") {
+        assert!(matches!(
+            run::<Naive>(
+                normal_if::module,
+                "selectedFailure",
+                Action::Call([true.to_any()].to_array())
+            ),
+            Err(RunError::Thrown(_))
+        ));
+    }
 }
 
 #[test]

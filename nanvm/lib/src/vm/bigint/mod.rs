@@ -27,7 +27,7 @@ use core::{cmp::Ordering, iter::once};
 use crate::{
     common::{div_mod::DivMod, iter::Iter, sized_index::SizedIndex, uint::Uint},
     sign::Sign,
-    vm::{Any, IContainer, IVm, error},
+    vm::{IContainer, IVm, error, throw},
 };
 
 /// The largest word count a `<<` or a `*` may grow a `BigInt` to — `2^14`
@@ -173,28 +173,13 @@ fn magnitude_from_twos_complement(mut words: Vec<u64>) -> Vec<u64> {
 pub struct BigInt<A: IVm>(A::InternalBigInt);
 
 impl<A: IVm> BigInt<A> {
-    /// `self`, or the `RangeError` of a `BigInt` longer than `MAX_WORDS`
-    /// words: the check `+`, `-` and `*` make of their results (`<<` checks
-    /// its width before it allocates).
-    pub(crate) fn within_limit(self) -> Result<Self, Any<A>> {
+    /// Check the result of `+`, `-` or `*` and throw a `RangeError` above
+    /// `MAX_WORDS`. A shift checks its width before allocating.
+    fn within_limit(self) -> Self {
         if u64::from(self.length()) > MAX_WORDS {
-            return Err(error::bigint_too_large());
+            throw::<A>(error::bigint_too_large());
         }
-        Ok(self)
-    }
-
-    /// `self * rhs` where the caller's operands are bounded by construction
-    /// to a product far under `MAX_WORDS`, as the exact arithmetic of a
-    /// `binary64` is (a 53-bit mantissa, a power of two, a power of ten of at
-    /// most a few hundred digits): the product cannot throw.
-    pub(crate) fn mul_bounded(self, rhs: Self) -> Self {
-        (self * rhs).expect("a binary64's exact arithmetic is far under BigInt's size limit")
-    }
-
-    /// `self + rhs` where the caller's operands are bounded by construction,
-    /// as for `mul_bounded`: the sum cannot throw.
-    pub(crate) fn add_bounded(self, rhs: Self) -> Self {
-        (self + rhs).expect("a binary64's exact arithmetic is far under BigInt's size limit")
+        self
     }
 
     /// `pub(crate)`, not private: `BooleanCoercion` (`vm/boolean_coercion.rs`)
@@ -272,19 +257,21 @@ impl<A: IVm> BigInt<A> {
     /// zero-divisor guard, the magnitude division, and both sign rules. The
     /// quotient truncates toward zero, so it is negative iff exactly one
     /// operand is; the remainder's sign follows the dividend. Both match
-    /// Rust's own integer `/` and `%`. Only the zero divisor is special: JS
-    /// throws instead of the `NaN` a `Number` operation would give.
-    pub fn div_mod(self, rhs: Self) -> Result<(Self, Self), Any<A>> {
+    /// Rust's own integer `/` and `%`.
+    ///
+    /// # Panics
+    /// Throws a VM `RangeError` when `rhs` is zero.
+    pub fn div_mod(self, rhs: Self) -> (Self, Self) {
         if rhs.is_zero() {
-            return Err(error::division_by_zero());
+            throw::<A>(error::division_by_zero());
         }
         let lhs_sign = self.sign();
         let quotient_sign = lhs_sign * rhs.sign();
         let (quotient, remainder) = self.abs_divmod_vec(rhs);
-        Ok((
+        (
             Self::normalize_new(quotient_sign, quotient),
             Self::normalize_new(lhs_sign, remainder),
-        ))
+        )
     }
 
     fn add_to_vec(mut vec: Vec<u64>, index: u32, add: u128) -> Vec<u64> {
@@ -469,6 +456,7 @@ mod tests {
         test_util::{T, int, pos},
         trim,
     };
+    use crate::vm::{error, test::assert_throws};
     use core::cmp::Ordering;
 
     // Tests for the word layer
@@ -680,7 +668,7 @@ mod tests {
             (-4, 2, -2, 0),
             (4, -2, -2, 0),
         ] {
-            let (quotient, remainder) = int(a).div_mod(int(b)).unwrap();
+            let (quotient, remainder) = int(a).div_mod(int(b));
             // `==` ignores the sign of a zero, so the sign is pinned apart.
             assert_eq!(quotient.sign(), int(q).sign());
             assert_eq!(remainder.sign(), int(r).sign());
@@ -692,7 +680,7 @@ mod tests {
     #[test]
     fn test_div_mod_zero_divisor_throws() {
         let a: T = 5u64.into();
-        assert!(a.div_mod(T::default()).is_err());
+        assert_throws(|| a.div_mod(T::default()), error::division_by_zero());
     }
 
     // Tests for abs_add_vec

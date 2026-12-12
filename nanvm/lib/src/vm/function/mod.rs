@@ -28,7 +28,7 @@ impl<A: IVm> Function<A> {
     }
     /// Call the function with an arguments array. No user function reads
     /// `this`, so there is no receiver to pass.
-    pub fn call(&self, args: Array<A>) -> Result<Any<A>, Any<A>> {
+    pub fn call(&self, args: Array<A>) -> Any<A> {
         self.0.call(args)
     }
     /// `f.length`.
@@ -37,11 +37,11 @@ impl<A: IVm> Function<A> {
     }
     /// `String(f)`: the text the function was given, or the refusal of a
     /// function without one (`error::function_text`).
-    pub fn text(&self) -> Result<String<A>, Any<A>> {
+    pub fn text(&self) -> String<A> {
         self.0
             .text()
             .map(Into::into)
-            .ok_or_else(error::function_text)
+            .unwrap_or_else(|| crate::vm::throw::<A>(error::function_text()))
     }
     /// The VM's own value.
     pub(crate) fn internal(&self) -> &A::InternalFunction {

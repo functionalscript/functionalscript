@@ -15,24 +15,20 @@ impl<A: IVm> Array<A> {
     /// `[1, 1].lastIndexOf(1)` is `1`. A [`relative`] `from` past the end
     /// starts at the end, and one before the start finds nothing. An empty
     /// array answers before `from` is converted.
-    pub(crate) fn last_index_of(
-        &self,
-        x: &Any<A>,
-        from: Option<Any<A>>,
-    ) -> Result<Option<u32>, Any<A>> {
+    pub(crate) fn last_index_of(&self, x: &Any<A>, from: Option<Any<A>>) -> Option<u32> {
         let len = self.length();
         if len == 0 {
-            return Ok(None);
+            return None;
         }
         let last = f64::from(len - 1);
         let k = match from {
-            Some(from) => relative(from, len)?.min(last),
+            Some(from) => relative(from, len).min(last),
             None => last,
         };
         if k < 0.0 {
-            return Ok(None);
+            return None;
         }
-        Ok((0..=k as u32).rev().find(|&i| self[i] == *x))
+        (0..=k as u32).rev().find(|&i| self[i] == *x)
     }
 }
 
@@ -41,7 +37,7 @@ mod tests {
     use super::Array;
     use crate::{
         naive::Naive,
-        vm::{Any, ToAny, ToArray, unstable::bigint_any},
+        vm::{Any, ToAny, ToArray, error, test::assert_throws, unstable::bigint_any},
     };
 
     type A = Naive;
@@ -52,13 +48,13 @@ mod tests {
 
     #[test]
     fn from_the_end() {
-        assert_eq!(array().last_index_of(&1.0.to_any(), None), Ok(Some(2)));
-        assert_eq!(array().last_index_of(&3.0.to_any(), None), Ok(None));
+        assert_eq!(array().last_index_of(&1.0.to_any(), None), Some(2));
+        assert_eq!(array().last_index_of(&3.0.to_any(), None), None);
         assert_eq!(
             [f64::NAN.to_any()]
                 .to_array::<A>()
                 .last_index_of(&f64::NAN.to_any(), None),
-            Ok(None)
+            None
         );
     }
 
@@ -68,19 +64,19 @@ mod tests {
         let undefined: Any<A> = Any::undefined();
         assert_eq!(
             array().last_index_of(&1.0.to_any(), Some(undefined)),
-            Ok(Some(0))
+            Some(0)
         );
     }
 
     #[test]
     fn from_a_position() {
         let at = |from: f64| array().last_index_of(&1.0.to_any(), Some(from.to_any()));
-        assert_eq!(at(1.0), Ok(Some(0)));
-        assert_eq!(at(9.0), Ok(Some(2)));
-        assert_eq!(at(-2.0), Ok(Some(0)));
-        assert_eq!(at(-4.0), Ok(None));
-        assert_eq!(at(f64::NEG_INFINITY), Ok(None));
-        assert_eq!(at(f64::INFINITY), Ok(Some(2)));
+        assert_eq!(at(1.0), Some(0));
+        assert_eq!(at(9.0), Some(2));
+        assert_eq!(at(-2.0), Some(0));
+        assert_eq!(at(-4.0), None);
+        assert_eq!(at(f64::NEG_INFINITY), None);
+        assert_eq!(at(f64::INFINITY), Some(2));
     }
 
     #[test]
@@ -88,8 +84,11 @@ mod tests {
         let one: Any<A> = bigint_any(1);
         assert_eq!(
             Array::<A>::default().last_index_of(&1.0.to_any(), Some(one.clone())),
-            Ok(None)
+            None
         );
-        assert!(array().last_index_of(&1.0.to_any(), Some(one)).is_err());
+        assert_throws(
+            || array().last_index_of(&1.0.to_any(), Some(one)),
+            error::bigint_to_number(),
+        );
     }
 }

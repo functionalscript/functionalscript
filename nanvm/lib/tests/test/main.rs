@@ -25,7 +25,7 @@ use nanvm_lib::{
     sign::Sign,
     vm::{
         Any, Array, BigInt, Function, IFunction, IStaticFunction, IVm, Nullish, Number, Object,
-        String, ToAny, ToArray, unstable::strict_eq,
+        String, ToAny, ToArray, catch_throw, unstable::strict_eq,
     },
 };
 
@@ -165,7 +165,7 @@ fn static_function_call<A: IStaticFunction>() {
         |self_, args| {
             let captured = A::frame(self_)[0].clone();
             let length = Number::from(f64::from(self_.length())).to_any();
-            (captured + args[0].clone())? + length
+            captured + args[0].clone() + length
         },
         2,
         frame,
@@ -173,14 +173,14 @@ fn static_function_call<A: IStaticFunction>() {
     );
     assert_eq!(f.length(), 2);
     let args: Array<A> = [Number::from(1.0).to_any()].to_array();
-    assert_eq!(f.call(args), Ok(Number::from(13.0).to_any()));
+    assert_eq!(f.call(args), Number::from(13.0).to_any());
 }
 
 /// A function is compared by identity: every construction is a new object,
 /// even from the same code and frame, and a clone is the same one.
 fn function_identity<A: IStaticFunction>() {
-    fn code<A: IVm>(_: &A::InternalFunction, _: Array<A>) -> Result<Any<A>, Any<A>> {
-        Ok(Nullish::Undefined.to_any())
+    fn code<A: IVm>(_: &A::InternalFunction, _: Array<A>) -> Any<A> {
+        Nullish::Undefined.to_any()
     }
     let frame: Array<A> = [].to_array();
     let f = A::static_function(code, 0, frame.clone(), None);
@@ -189,11 +189,11 @@ fn function_identity<A: IStaticFunction>() {
     assert_eq!(f.clone(), f);
     assert_eq!(
         strict_eq::<A>(f.clone().to_any(), g.to_any()),
-        Ok(false.to_any())
+        false.to_any()
     );
     assert_eq!(
         strict_eq::<A>(f.clone().to_any(), f.to_any()),
-        Ok(true.to_any())
+        true.to_any()
     );
 }
 
@@ -202,7 +202,7 @@ fn function_identity<A: IStaticFunction>() {
 fn unary_plus_bigint_message<A: IVm>() {
     let b: Any<A> = BigInt::default().to_any();
     assert_eq!(
-        Any::unary_plus(b),
+        catch_throw::<A, _>(|| Any::unary_plus(b)),
         Err("TypeError: Cannot convert a BigInt value to a number".into())
     );
 }
@@ -214,20 +214,20 @@ fn mixed_numeric_operands_message<A: IVm>() {
     let bigint: Any<A> = BigInt::from(1u64).to_any();
     let expected =
         Err("TypeError: Cannot mix BigInt and other types, use explicit conversions".into());
-    assert_eq!(number.clone() * bigint.clone(), expected);
-    assert_eq!(number - bigint, expected);
+    assert_eq!(
+        catch_throw::<A, _>(|| number.clone() * bigint.clone()),
+        expected
+    );
+    assert_eq!(catch_throw::<A, _>(|| number - bigint), expected);
 }
 
 fn bigint_add<A: IVm>() {
     let n0: Any<A> = BigInt::default().to_any();
-    assert_eq!((n0.clone() + n0.clone()).unwrap(), n0);
+    assert_eq!(n0.clone() + n0.clone(), n0);
     let n2: Any<A> = BigInt::from(2u64).to_any();
     let n4: Any<A> = BigInt::from(4u64).to_any();
-    assert_eq!((n0.clone() + n2.clone()).unwrap(), n2);
-    assert_eq!(
-        (n2.clone() + n4.clone()).unwrap(),
-        BigInt::from(6u64).to_any()
-    );
+    assert_eq!(n0.clone() + n2.clone(), n2);
+    assert_eq!(n2.clone() + n4.clone(), BigInt::from(6u64).to_any());
 }
 
 /// Multi-limb subtraction, which the shared data cannot reach: its bigints
@@ -236,10 +236,10 @@ fn bigint_sub<A: IVm>() {
     let minuend: Any<A> = BigInt::normalize_new(Sign::Positive, [0, 1, 1]).to_any();
     let subtrahend: Any<A> = BigInt::normalize_new(Sign::Positive, [1, 1]).to_any();
     let expected: Any<A> = BigInt::normalize_new(Sign::Positive, [u64::MAX, u64::MAX, 0]).to_any();
-    assert_eq!((minuend.clone() - subtrahend.clone()).unwrap(), expected);
+    assert_eq!(minuend.clone() - subtrahend.clone(), expected);
     let negative_expected: Any<A> =
         BigInt::normalize_new(Sign::Negative, [u64::MAX, u64::MAX, 0]).to_any();
-    assert_eq!((subtrahend - minuend).unwrap(), negative_expected);
+    assert_eq!(subtrahend - minuend, negative_expected);
 }
 
 /// Multi-limb multiplication, which the shared data cannot reach: its bigints
@@ -247,29 +247,29 @@ fn bigint_sub<A: IVm>() {
 fn bigint_mul<A: IVm>() {
     let n0: Any<A> = BigInt::default().to_any();
     let n1: Any<A> = BigInt::from(1u64).to_any();
-    assert_eq!((n1.clone() * n0.clone()).unwrap(), n0);
-    assert_eq!((n0.clone() * n1.clone()).unwrap(), n0);
+    assert_eq!(n1.clone() * n0.clone(), n0);
+    assert_eq!(n0.clone() * n1.clone(), n0);
 
     let n_minus1: Any<A> = BigInt::from(-1i64).to_any();
-    assert_eq!((n_minus1.clone() * n0.clone()).unwrap(), n0);
-    assert_eq!((n0.clone() * n_minus1.clone()).unwrap(), n0);
-    assert_eq!((n_minus1.clone() * n_minus1.clone()).unwrap(), n1);
+    assert_eq!(n_minus1.clone() * n0.clone(), n0);
+    assert_eq!(n0.clone() * n_minus1.clone(), n0);
+    assert_eq!(n_minus1.clone() * n_minus1.clone(), n1);
 
     let a: Any<A> = BigInt::normalize_new(Sign::Positive, [1, 2, 3, 4]).to_any();
     let b: Any<A> = BigInt::normalize_new(Sign::Positive, [5, 6, 7]).to_any();
     let expected: Any<A> = BigInt::normalize_new(Sign::Positive, [5, 16, 34, 52, 45, 28]).to_any();
-    assert_eq!((a.clone() * b.clone()).unwrap(), expected);
-    assert_eq!((b.clone() * a.clone()).unwrap(), expected);
+    assert_eq!(a.clone() * b.clone(), expected);
+    assert_eq!(b.clone() * a.clone(), expected);
 
     let a: Any<A> = BigInt::normalize_new(Sign::Negative, [u64::MAX]).to_any();
     let expected: Any<A> = BigInt::normalize_new(Sign::Positive, [1, u64::MAX - 1]).to_any();
-    assert_eq!((a.clone() * a.clone()).unwrap(), expected);
+    assert_eq!(a.clone() * a.clone(), expected);
 
     let b: Any<A> = BigInt::normalize_new(Sign::Negative, [u64::MAX, u64::MAX, u64::MAX]).to_any();
     let expected: Any<A> =
         BigInt::normalize_new(Sign::Positive, [1, u64::MAX, u64::MAX, u64::MAX - 1]).to_any();
-    assert_eq!((a.clone() * b.clone()).unwrap(), expected);
-    assert_eq!((b.clone() * a.clone()).unwrap(), expected);
+    assert_eq!(a.clone() * b.clone(), expected);
+    assert_eq!(b.clone() * a.clone(), expected);
 }
 
 /// A `nanvm-lib` normalization invariant: there is no negative zero bigint.
@@ -295,7 +295,7 @@ fn reference_identity_selection<A: IStaticFunction>() {
     // the discarded left or the selected right — never returned via the
     // "falsy self" branch, which no reference type can take.
     assert_eq!(
-        Any::conditional(true.to_any(), || Ok(array.clone()), || Ok(false.to_any())).unwrap(),
+        Any::conditional(true.to_any(), || array.clone(), || false.to_any()),
         array
     );
 
@@ -304,19 +304,13 @@ fn reference_identity_selection<A: IStaticFunction>() {
     assert_eq!(
         Any::conditional(
             object.clone(),
-            || Ok(object.clone()),
-            || Ok(Number::from(0.0).to_any())
-        )
-        .unwrap(),
+            || object.clone(),
+            || Number::from(0.0).to_any()
+        ),
         object
     );
     assert_eq!(
-        Any::conditional(
-            false.to_any(),
-            || Ok(false.to_any()),
-            || Ok(function.clone())
-        )
-        .unwrap(),
+        Any::conditional(false.to_any(), || false.to_any(), || function.clone()),
         function
     );
 
@@ -325,68 +319,66 @@ fn reference_identity_selection<A: IStaticFunction>() {
     assert_eq!(
         Any::conditional(
             array.clone().is_nullish().to_any(),
-            || Ok(Number::from(0.0).to_any()),
-            || Ok(array.clone())
-        )
-        .unwrap(),
+            || Number::from(0.0).to_any(),
+            || array.clone()
+        ),
         array
     );
     assert_eq!(
         Any::conditional(
             Nullish::Null.to_any::<A>().is_nullish().to_any(),
-            || Ok(object.clone()),
-            || Ok(Nullish::Null.to_any())
-        )
-        .unwrap(),
+            || object.clone(),
+            || Nullish::Null.to_any()
+        ),
         object
     );
 
     // `?:`: both branches.
     assert_eq!(
-        Any::conditional(true.to_any(), || Ok(function.clone()), || Ok(array.clone())).unwrap(),
+        Any::conditional(true.to_any(), || function.clone(), || array.clone()),
         function
     );
     assert_eq!(
-        Any::conditional(false.to_any(), || Ok(array.clone()), || Ok(object.clone())).unwrap(),
+        Any::conditional(false.to_any(), || array.clone(), || object.clone()),
         object
     );
 }
 
-/// The unselected operand is never established: each thunk below answers
-/// `Err`, which `unwrap` would panic on, and the value that comes back is
+/// The unselected operand is never established. The `boom` thunk panics
+/// if called, and the value that comes back is
 /// the left operand or the selected arm. The corpus proves the same through
 /// its `unreached` operand (`fjs/nanvm/module.f.mjs`); this is the
 /// hand-written statement of the canonical conditional API's selection contract.
 fn unselected_operand_not_established<A: IVm>() {
-    let boom = || -> Result<Any<A>, Any<A>> { Err("not established".into()) };
+    let boom = || Any::<A>::throw("not established".into());
     assert_eq!(
-        Any::conditional(false.to_any(), boom, || Ok(false.to_any())).unwrap(),
+        Any::conditional(false.to_any(), boom, || false.to_any()),
         false.to_any()
     );
     assert_eq!(
-        Any::conditional(true.to_any(), || Ok(true.to_any()), boom).unwrap(),
+        Any::conditional(true.to_any(), || true.to_any(), boom),
         true.to_any()
     );
     assert_eq!(
-        Any::conditional(false.to_any::<A>().is_nullish().to_any(), boom, || Ok(
-            false.to_any()
-        ))
-        .unwrap(),
+        Any::conditional(false.to_any::<A>().is_nullish().to_any(), boom, || false
+            .to_any()),
         false.to_any()
     );
     assert_eq!(
-        Any::conditional(true.to_any(), || Ok(Number::from(1.0).to_any()), boom).unwrap(),
+        Any::conditional(true.to_any(), || Number::from(1.0).to_any(), boom),
         Number::from(1.0).to_any()
     );
     assert_eq!(
-        Any::conditional(false.to_any(), boom, || Ok(Number::from(2.0).to_any())).unwrap(),
+        Any::conditional(false.to_any(), boom, || Number::from(2.0).to_any()),
         Number::from(2.0).to_any()
     );
-    // And the selected one is: its throw is the operation's.
-    assert_eq!(
-        Any::conditional(true.to_any(), boom, || Ok(false.to_any())),
-        Err("not established".into())
-    );
+    // The selected arm's throw propagates on targets that can catch it.
+    if cfg!(panic = "unwind") {
+        assert_eq!(
+            catch_throw::<A, _>(|| Any::conditional(true.to_any(), boom, || false.to_any())),
+            Err("not established".into())
+        );
+    }
 }
 
 fn gen_test<A: IStaticFunction>() {
@@ -396,8 +388,10 @@ fn gen_test<A: IStaticFunction>() {
     debug_format::<A>();
     bigint_debug_format::<A>();
     bigint_display_format::<A>();
-    unary_plus_bigint_message::<A>();
-    mixed_numeric_operands_message::<A>();
+    if cfg!(panic = "unwind") {
+        unary_plus_bigint_message::<A>();
+        mixed_numeric_operands_message::<A>();
+    }
     bigint_add::<A>();
     bigint_sub::<A>();
     bigint_mul::<A>();

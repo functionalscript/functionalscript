@@ -90,17 +90,11 @@ const converted = (root, shared, text, runtime) => {
     return ok({ block, external, options })
 }
 
-/** The primitive/constructor cases expose values; operations expose Results. @type {(root: Exp) => boolean} */
-const resultRoot = root => root instanceof Array && !isStatic(root) && !isIntrinsic(root)
-    && !['undefined', 'args', 'arg', 'rest', 'frame', 'self', 'entry', 'hasEntry', '=>', '{}'].includes(root[0])
-    && (root[0] !== '[]' || root[1].some(v => v instanceof Array && v[0] === '...'))
-
 /**
  * One corpus expression, with named shared operands preserved by identity.
- * Eager nested operations use the corpus's Result-returning scope wrapper.
  * @type {(shared: readonly (readonly [Exp, string])[], runtime?: string | null) => (root: Exp) => Result<string, readonly unknown[]>}
  */
-export const expExprTagged = (shared, runtime = null) => root => okThen(({ block, external, options }) => mapOk(([text]) => text)(valueTagged(['block', block], options, external, resultRoot(root))))(converted(root, shared, noText, runtime))
+export const expExprTagged = (shared, runtime = null) => root => okThen(({ block, external, options }) => mapOk(([text]) => text)(valueTagged(['block', block], options, external)))(converted(root, shared, noText, runtime))
 
 /** The same expression with presentation tags removed. @type {(shared: readonly (readonly [Exp, string])[], runtime?: string | null) => (root: Exp) => Result<string, readonly unknown[]>} */
 export const expExpr = (shared, runtime = null) => root => mapOk(untagged)(expExprTagged(shared, runtime)(root))
@@ -109,7 +103,7 @@ export const expExpr = (shared, runtime = null) => root => mapOk(untagged)(expEx
 export const nodeExpr = expExpr([])
 
 /** Helper expression with its import-use metadata. @type {(root: Exp) => Result<Printed<string>, readonly unknown[]>} */
-export const helperExpr = root => okThen(({ block, options, external }) => valueTagged(['block', block], options, external, resultRoot(root)))(converted(root, [], noText, null))
+export const helperExpr = root => okThen(({ block, options, external }) => valueTagged(['block', block], options, external))(converted(root, [], noText, null))
 
 /** A graph scope through the common conversion and preparation passes. @type {(root: Exp, text?: (e: Exp) => string | undefined, runtime?: string | null) => Result<Scope, readonly unknown[]>} */
 export const scopeTagged = (root, text = noText, runtime = null) => okThen(({ block, external, options }) => preparedScope(block, options, external))(converted(root, [], text, runtime))

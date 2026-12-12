@@ -1,7 +1,7 @@
 use core::cmp::Ordering;
 use std::ops::{Add, BitAnd, BitOr, BitXor, Div, Mul, Neg, Rem, Shl, Shr, Sub};
 
-use crate::vm::{Any, BigInt, IVm, Number, Unpacked, error};
+use crate::vm::{BigInt, IVm, Number, Unpacked, error, throw};
 
 /// `ToUint32(rhs) & 0x1F`: the shift-count operand of `<<`/`>>`/`>>>`
 /// between two `Number`s is reduced modulo 32 — a `u32` shift always in
@@ -45,7 +45,7 @@ impl<A: IVm> Neg for Numeric<A> {
 }
 
 impl<A: IVm> Add for Numeric<A> {
-    type Output = Result<Self, Any<A>>;
+    type Output = Self;
 
     fn add(self, rhs: Self) -> Self::Output {
         self.zip(rhs, |a, b| a + b, |a, b| a + b)
@@ -53,7 +53,7 @@ impl<A: IVm> Add for Numeric<A> {
 }
 
 impl<A: IVm> Mul for Numeric<A> {
-    type Output = Result<Self, Any<A>>;
+    type Output = Self;
 
     fn mul(self, rhs: Self) -> Self::Output {
         self.zip(rhs, |a, b| a * b, |a, b| a * b)
@@ -61,7 +61,7 @@ impl<A: IVm> Mul for Numeric<A> {
 }
 
 impl<A: IVm> Sub for Numeric<A> {
-    type Output = Result<Self, Any<A>>;
+    type Output = Self;
 
     fn sub(self, rhs: Self) -> Self::Output {
         self.zip(rhs, |a, b| a - b, |a, b| a - b)
@@ -69,7 +69,7 @@ impl<A: IVm> Sub for Numeric<A> {
 }
 
 impl<A: IVm> Rem for Numeric<A> {
-    type Output = Result<Self, Any<A>>;
+    type Output = Self;
 
     fn rem(self, rhs: Self) -> Self::Output {
         self.zip(rhs, |a, b| a % b, |a, b| a % b)
@@ -77,7 +77,7 @@ impl<A: IVm> Rem for Numeric<A> {
 }
 
 impl<A: IVm> Div for Numeric<A> {
-    type Output = Result<Self, Any<A>>;
+    type Output = Self;
 
     fn div(self, rhs: Self) -> Self::Output {
         self.zip(rhs, |a, b| a / b, |a, b| a / b)
@@ -85,43 +85,43 @@ impl<A: IVm> Div for Numeric<A> {
 }
 
 impl<A: IVm> BitAnd for Numeric<A> {
-    type Output = Result<Self, Any<A>>;
+    type Output = Self;
 
     fn bitand(self, rhs: Self) -> Self::Output {
         self.zip(
             rhs,
             |a, b| (a.to_int32() & b.to_int32()).into(),
-            |a, b| Ok(a & b),
+            |a, b| a & b,
         )
     }
 }
 
 impl<A: IVm> BitOr for Numeric<A> {
-    type Output = Result<Self, Any<A>>;
+    type Output = Self;
 
     fn bitor(self, rhs: Self) -> Self::Output {
         self.zip(
             rhs,
             |a, b| (a.to_int32() | b.to_int32()).into(),
-            |a, b| Ok(a | b),
+            |a, b| a | b,
         )
     }
 }
 
 impl<A: IVm> BitXor for Numeric<A> {
-    type Output = Result<Self, Any<A>>;
+    type Output = Self;
 
     fn bitxor(self, rhs: Self) -> Self::Output {
         self.zip(
             rhs,
             |a, b| (a.to_int32() ^ b.to_int32()).into(),
-            |a, b| Ok(a ^ b),
+            |a, b| a ^ b,
         )
     }
 }
 
 impl<A: IVm> Shl for Numeric<A> {
-    type Output = Result<Self, Any<A>>;
+    type Output = Self;
 
     fn shl(self, rhs: Self) -> Self::Output {
         self.zip(
@@ -133,7 +133,7 @@ impl<A: IVm> Shl for Numeric<A> {
 }
 
 impl<A: IVm> Shr for Numeric<A> {
-    type Output = Result<Self, Any<A>>;
+    type Output = Self;
 
     fn shr(self, rhs: Self) -> Self::Output {
         self.zip(
@@ -157,19 +157,19 @@ impl<A: IVm> Numeric<A> {
         self,
         rhs: Self,
         number: impl FnOnce(Number, Number) -> Number,
-        bigint: impl FnOnce(BigInt<A>, BigInt<A>) -> Result<BigInt<A>, Any<A>>,
-    ) -> Result<Self, Any<A>> {
+        bigint: impl FnOnce(BigInt<A>, BigInt<A>) -> BigInt<A>,
+    ) -> Self {
         match (self, rhs) {
-            (Numeric::Number(a), Numeric::Number(b)) => Ok(Numeric::Number(number(a, b))),
-            (Numeric::BigInt(a), Numeric::BigInt(b)) => Ok(Numeric::BigInt(bigint(a, b)?)),
-            _ => Err(error::mixed_numeric_operands()),
+            (Numeric::Number(a), Numeric::Number(b)) => Numeric::Number(number(a, b)),
+            (Numeric::BigInt(a), Numeric::BigInt(b)) => Numeric::BigInt(bigint(a, b)),
+            _ => throw::<A>(error::mixed_numeric_operands()),
         }
     }
 
     /// `**`. Not a `core::ops` trait — Rust has no operator for
     /// exponentiation, so this is a plain method, the same as `Any::pow`
     /// one level up.
-    pub fn pow(self, rhs: Self) -> Result<Self, Any<A>> {
+    pub fn pow(self, rhs: Self) -> Self {
         self.zip(rhs, |a, b| a.pow(b), |a, b| a.pow(b))
     }
 
@@ -179,11 +179,11 @@ impl<A: IVm> Numeric<A> {
     /// exact spec identity (`BigInt::unaryMinus`/`Number::subtract` on the
     /// existing `Neg`/`Sub` impls), reusing them instead of a new
     /// two's-complement algorithm.
-    pub fn bitwise_not(self) -> Result<Self, Any<A>> {
-        Ok(match self {
+    pub fn bitwise_not(self) -> Self {
+        match self {
             Numeric::Number(v) => Numeric::Number((!v.to_int32()).into()),
-            Numeric::BigInt(v) => Numeric::BigInt((-v - BigInt::from(1u64))?),
-        })
+            Numeric::BigInt(v) => Numeric::BigInt(-v - BigInt::from(1u64)),
+        }
     }
 
     /// `>>>`. Not a `core::ops` trait — Rust has no unsigned-right-shift
@@ -193,11 +193,11 @@ impl<A: IVm> Numeric<A> {
     /// preserved), then a logical (zero-filling) shift. BigInt: always
     /// throws — arbitrary-precision integers have no fixed width for an
     /// "unsigned" shift to be relative to.
-    pub fn unsigned_right_shift(self, rhs: Self) -> Result<Self, Any<A>> {
+    pub fn unsigned_right_shift(self, rhs: Self) -> Self {
         self.zip(
             rhs,
             |a, b| (a.to_uint32() >> shift_count(b)).into(),
-            |_, _| Err(error::bigint_unsigned_right_shift()),
+            |_, _| throw::<A>(error::bigint_unsigned_right_shift()),
         )
     }
 

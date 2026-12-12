@@ -17,7 +17,7 @@ mod tests {
     type A = Naive;
 
     fn closure() -> Function<A> {
-        A::static_function(|_, _| Ok(Any::undefined()), 0, [].to_array(), None)
+        A::static_function(|_, _| Any::undefined(), 0, [].to_array(), None)
     }
 
     /// Two closures from one code are two functions, and a clone is the

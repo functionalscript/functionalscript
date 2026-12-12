@@ -40,8 +40,7 @@ impl<A: IVm> BigInt<A> {
         }
         let (sign, significand, exponent) = n.decompose()?;
         let magnitude = if exponent >= 0 {
-            (Self::from(significand) << Self::from(exponent as u64))
-                .expect("a binary64's exponent is far under BigInt's size limit")
+            Self::from(significand) << Self::from(exponent as u64)
         } else {
             // The bits under the point are zeros, so dropping them is exact.
             // The shift reaches 64 or past it only for a zero.
@@ -61,8 +60,7 @@ impl<A: IVm> BigInt<A> {
     /// `2^e`, for an `e` a binary64's exact arithmetic reaches: a few
     /// thousand at most, far under `BigInt`'s size limit.
     pub(crate) fn pow2(e: u32) -> Self {
-        (Self::from(1u64) << Self::from(u64::from(e)))
-            .expect("a binary64's exponent is far under BigInt's size limit")
+        Self::from(1u64) << Self::from(u64::from(e))
     }
 }
 
@@ -97,7 +95,7 @@ mod test {
         // The largest finite value: 53 ones, then 971 zeros.
         assert_eq!(
             integral(f64::MAX),
-            BigInt::from((1u64 << 53) - 1).mul_bounded(BigInt::pow2(971))
+            BigInt::from((1u64 << 53) - 1) * BigInt::pow2(971)
         );
     }
 

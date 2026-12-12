@@ -77,14 +77,16 @@ fn a_required_read_precedes_normal_or_early_completion() {
             Ok(expected.into())
         );
     }
-    assert!(matches!(
-        run::<Naive>(
-            mixed_if::module,
-            "requiredRead",
-            Action::Call([true.to_any(), false.to_any(), true.to_any()].to_array())
-        ),
-        Err(RunError::Thrown(_))
-    ));
+    if cfg!(panic = "unwind") {
+        assert!(matches!(
+            run::<Naive>(
+                mixed_if::module,
+                "requiredRead",
+                Action::Call([true.to_any(), false.to_any(), true.to_any()].to_array())
+            ),
+            Err(RunError::Thrown(_))
+        ));
+    }
 }
 
 #[test]

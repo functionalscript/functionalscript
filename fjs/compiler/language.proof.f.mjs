@@ -46,7 +46,7 @@ export const proof = {
         assertEq(compileSource('export default (a) => { if (a) { throw 1; } const z = [2]; return 1; };')('output.js'), 'export default ($0)=>$0?(()=>{throw 1;})():(()=>{const $1=[2];return 1;})();')
         assertEq(compileSource('export default (v, msg) => { if (v) { return undefined; } throw msg ?? "assertion failed"; };')('output.js'), "export default ($0,$1)=>$0?undefined:(()=>{throw ($1===null?true:$1===undefined)?\"assertion failed\":$1;})();")
         assertEq(compileSource('export default (a) => { if (a) { throw 1; } const z = [2]; return 1; };')('output.edag.data.js'), 'export default ["{}",[[":","default",["=>",1,[],["?:",["arg",0],["throw",1],[",",[["[]",[2]],1]]]]]]];')
-        assert(compileSource('export default (a) => { if (a) { const x = [1]; return [x, x]; } return 0; };')('output.rs').includes("if Any::<A>::to_boolean(_args.argument(0)) {\n        let _b1: Any<A> = [f64_any(0x3ff0000000000000)].to_array().to_any();\n        Ok([_b1.clone(), _b1.clone()].to_array().to_any())\n    } else { Ok(f64_any(0x0000000000000000)) }"))
+        assert(compileSource('export default (a) => { if (a) { const x = [1]; return [x, x]; } return 0; };')('output.rs').includes("if Any::<A>::to_boolean(_args.argument(0)) {\n        let _b1: Any<A> = [f64_any(0x3ff0000000000000)].to_array().to_any();\n        [_b1.clone(), _b1.clone()].to_array().to_any()\n    } else { f64_any(0x0000000000000000) }"))
         assertEq(jsonRefused('export default (a) => { if (a) { return 1; } return 2; };'), 'output.json - error: callable materialization requires a target compile/load boundary')
     },
     // A switch is written back as what it lowers to, as a guard is: the
@@ -59,7 +59,7 @@ export const proof = {
         assertEq(compileSource('export default (n) => { switch (n[0]) { case 1: case 2: { return 1; } case 3: { throw 3; } default: { return 0; } } };')('output.js'), "export default ($0)=>{const $1=$0[0];return (()=>{const $2=$1===1;return $2?$2:$1===2;})()?1:$1===3?(()=>{throw 3;})():0;};")
         assertEq(compileSource('export default (n) => { switch (n[0]) { case 1: { const x = [1]; return [x, x]; } } const y = [2]; return y; };')('output.js'), 'export default ($0)=>$0[0]===1?(()=>{const $1=[1];return [$1,$1];})():[2];')
         assertEq(compileSource('export default (n) => { switch (n[0]) { case 1: case 2: { return 1; } case 3: { throw 3; } default: { return 0; } } };')('output.edag.data.js'), "const $0=[\".\",[\"arg\",0],0];const $1=[\"===\",$0,1];export default [\"{}\",[[\":\",\"default\",[\"=>\",1,[],[\"?:\",[\"?:\",$1,$1,[\"===\",$0,2]],1,[\"?:\",[\"===\",$0,3],[\"throw\",3],0]]]]]];")
-        assert(compileSource('export default (n) => { switch (n[0]) { case 1: case 2: { return 1; } case 3: { throw 3; } default: { return 0; } } };')('output.rs').includes("        let _b1: Any<A> = (Any::dot(_args.argument(0), f64_any(0x0000000000000000)).end())?;\n        if Any::<A>::to_boolean({\n            let _b2: Any<A> = (strict_eq(_b1.clone(), f64_any(0x3ff0000000000000)))?;\n            if Any::<A>::to_boolean(_b2.clone()) { _b2.clone() } else { (strict_eq(_b1.clone(), f64_any(0x4000000000000000)))? }\n        }) { Ok(f64_any(0x3ff0000000000000)) } else { if Any::<A>::to_boolean((strict_eq(_b1.clone(), f64_any(0x4008000000000000)))?) { Err(f64_any(0x4008000000000000)) } else { Ok(f64_any(0x0000000000000000)) } }"))
+        assert(compileSource('export default (n) => { switch (n[0]) { case 1: case 2: { return 1; } case 3: { throw 3; } default: { return 0; } } };')('output.rs').includes("        let _b1: Any<A> = Any::dot(_args.argument(0), f64_any(0x0000000000000000)).end();\n        if Any::<A>::to_boolean({\n            let _b2: Any<A> = strict_eq(_b1.clone(), f64_any(0x3ff0000000000000));\n            if Any::<A>::to_boolean(_b2.clone()) { _b2.clone() } else { strict_eq(_b1.clone(), f64_any(0x4000000000000000)) }\n        }) { f64_any(0x3ff0000000000000) } else { if Any::<A>::to_boolean(strict_eq(_b1.clone(), f64_any(0x4008000000000000))) { Any::<A>::throw(f64_any(0x4008000000000000)) } else { f64_any(0x0000000000000000) } }"))
         assertEq(jsonRefused('export default (n) => { switch (n) { case 1: { return 1; } } return 2; };'), 'output.json - error: callable materialization requires a target compile/load boundary')
     },
     // JSON denotes a tree, so a node the export reaches twice is written
@@ -443,7 +443,7 @@ export const proof = {
             assertEq(compileSource('export default String();')('output.js'), 'export default "";')
             assertEq(compileSource('export default String(1);')('output.js'), 'export default String(1);')
             assertEq(compileSource('export default String(1);')('output.edag.data.js'), 'export default ["{}",[[":","default",["String",1]]]];')
-            assert(compileSource('export default String(1);')('output.rs').includes('f64_any(0x3ff0000000000000).to_string().map(|v| v.to_any())'))
+            assert(compileSource('export default String(1);')('output.rs').includes('f64_any(0x3ff0000000000000).to_string().to_any()'))
         },
         sourceRoundTrip: () => {
             fjsRoundTrip('export default String(Number("2") + 1).length;')
@@ -561,7 +561,7 @@ export const proof = {
             assertEq(fjsRoundTrip('export default `hello ${1}!`;'), 'export default "hello "+String(1)+"!";')
             fjsRoundTrip('const s = {}; export default x => () => `head${x ? s : "no"}tail`;')
             const rust = compileSource('export default `hello ${1}!`;')('output.rs')
-            assert(rust.includes('f64_any(0x3ff0000000000000).to_string().map(|v| v.to_any())'))
+            assert(rust.includes('f64_any(0x3ff0000000000000).to_string().to_any()'))
         },
         // Cooking into a string leaf does not admit template syntax to the
         // DataJS or JSON readers. Only its normalized output is data syntax.
@@ -796,7 +796,7 @@ export const proof = {
         outputs: () => {
             assertEq(compileSource('const a = [1]; export default [...a];')('output.edag.data.js'), 'export default ["{}",[[":","default",["[]",[["...",["[]",[1]]]]]]]];')
             assertEq(compileSource('const f = (...r) => r; export default (...r) => f(...r, 1);')('output.js'), 'const $0=(...$1)=>$1;export default (...$2)=>$0(...$2,1);')
-            assert(compileSource('export default [...null, 1];')('output.rs').includes("spread_array([spread_item(Nullish::Null.to_any())?, value_item(f64_any(0x3ff0000000000000))]))?"))
+            assert(compileSource('export default [...null, 1];')('output.rs').includes("spread_array([spread_item(Nullish::Null.to_any()), value_item(f64_any(0x3ff0000000000000))])"))
         },
         // a call whose function reads its rest array through a spread stays
         // a call, as one reading it any other way does
@@ -946,7 +946,7 @@ export const proof = {
             // Fixed argument reads share their established invocation value.
             assertEq(compileSource(source)('output.edag.data.js'),
                 'const $0=["arg",0];const $1=["rest"];const $2=[".",$1,0];export default ["{}",[[":","default",["=>",1,[],["[]",[$0,["?:",["===",$2,["undefined"]],$0,$2],[".",$1,"slice",["|()",[1]]]]]]]]];')
-            assert(compileSource(source)('output.rs').includes('if Any::<A>::to_boolean((strict_eq(_b2.clone(), Nullish::Undefined.to_any()))?) { _args.argument(0) } else { _b2.clone() }'))
+            assert(compileSource(source)('output.rs').includes('if Any::<A>::to_boolean(strict_eq(_b2.clone(), Nullish::Undefined.to_any())) { _args.argument(0) } else { _b2.clone() }'))
             assertEq(compileSource('export default (a = 1) => { const b = [a]; return [b, b]; };')('output.js'), 'export default (...$0)=>{const $1=$0[0];const $2=[$1===undefined?1:$1];return [$2,$2];};')
             assertEq(fjsRoundTrip('const x = {}; export default (a, b = x, ...r) => [a, b, r];'), 'const $0={};export default ($1,...$2)=>[$1,(()=>{const $3=$2[0];return $3===undefined?$0:$3;})(),$2.slice(1)];')
         },
@@ -962,8 +962,8 @@ export const proof = {
         assertEq(compileSource('throw "boom";')('output.edag.data.js'), 'export default ["throw","boom"];')
         assertEq(moduleRefused('throw "boom";'), 'input.f.js - error: module initialization failed')
         assertEq(jsonRefused('export const a = [1]; throw a;'), 'input.f.js - error: module initialization failed')
-        assert(compileSource('throw "boom";')('output.rs').includes('    Err(string_any("boom"))\n'))
-        assert(compileSource('export default () => { throw 1; };')('output.rs').includes('{ Err(f64_any(0x3ff0000000000000)) }'))
+        assert(compileSource('throw "boom";')('output.rs').includes('    Any::<A>::throw(string_any("boom"))\n'))
+        assert(compileSource('export default () => { throw 1; };')('output.rs').includes('{ Any::<A>::throw(f64_any(0x3ff0000000000000)) }'))
         assertEq(stderrOf({ 'input.f.js': [utf8('import d from "./dep.f.js"; export default d;')], 'dep.f.js': [utf8('throw 1;')] }), 'dep.f.js - error: module initialization failed')
     },
     /**

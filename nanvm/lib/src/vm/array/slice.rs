@@ -9,9 +9,9 @@ impl<A: IVm> Array<A> {
     /// (<https://tc39.es/ecma262/#sec-array.prototype.slice>): a new array of
     /// the elements from `start` up to, not including, `end`, the
     /// [`relative_range`] they name. An empty range is `[]`.
-    pub(crate) fn slice(&self, start: Any<A>, end: Any<A>) -> Result<Array<A>, Any<A>> {
-        let range = relative_range(start, end, self.length())?;
-        Ok(range.map(|i| self[i].clone()).to_array())
+    pub(crate) fn slice(&self, start: Any<A>, end: Any<A>) -> Array<A> {
+        let range = relative_range(start, end, self.length());
+        range.map(|i| self[i].clone()).to_array()
     }
 }
 
@@ -29,11 +29,7 @@ mod tests {
         [1.0.to_any(), 2.0.to_any(), 3.0.to_any()].to_array()
     }
     fn slice(start: f64, end: Any<A>) -> Vec<Any<A>> {
-        array()
-            .slice(start.to_any(), end)
-            .unwrap()
-            .into_iter()
-            .collect()
+        array().slice(start.to_any(), end).into_iter().collect()
     }
 
     #[test]

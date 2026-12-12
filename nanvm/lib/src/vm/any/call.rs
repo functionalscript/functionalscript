@@ -9,8 +9,9 @@ impl<A: IVm> Any<A> {
     /// iterable — through the conversions `TryFrom<Any<A>>` already makes.
     /// The result, answered or thrown, is the function's own
     /// ([`IFunction::call`](crate::vm::IFunction::call)).
-    pub fn call(self, args: Any<A>) -> Result<Any<A>, Any<A>> {
-        Function::try_from(self)?.call(Array::try_from(args)?)
+    pub fn call(self, args: Any<A>) -> Any<A> {
+        let f = Function::try_from(self).unwrap_or_else(|e| crate::vm::throw(e));
+        f.call(Array::try_from(args).unwrap_or_else(|e| crate::vm::throw(e)))
     }
 }
 
@@ -19,7 +20,10 @@ mod tests {
     use crate::vm::test::function::identity;
     use crate::{
         naive::Naive,
-        vm::{Any, Function, IVm, Nullish, ToAny, ToArray, error, unstable::f64_any},
+        vm::{
+            Any, Function, IVm, Nullish, ToAny, ToArray, error, test::assert_throws,
+            unstable::f64_any,
+        },
     };
 
     type A = Naive;
@@ -32,7 +36,7 @@ mod tests {
         ]
         .to_array()
         .to_any();
-        assert_eq!(identity().call(args.clone()), Ok(args));
+        assert_eq!(identity().call(args.clone()), args);
     }
 
     /// The code receives the function value it is the code of: answered as
@@ -40,29 +44,29 @@ mod tests {
     #[test]
     fn code_receives_itself() {
         let f: Any<A> = A::static_function(
-            |self_, _| Ok(Function::new(self_.clone()).to_any()),
+            |self_, _| Function::new(self_.clone()).to_any(),
             0,
             [].to_array(),
             None,
         )
         .to_any();
-        assert_eq!(f.clone().call([].to_array().to_any()), Ok(f));
+        assert_eq!(f.clone().call([].to_array().to_any()), f);
     }
 
     #[test]
     fn a_non_function_callee_throws() {
         let callee: Any<A> = f64_any(0x3ff0_0000_0000_0000);
-        assert_eq!(
-            callee.call([].to_array().to_any()),
-            Err(error::unexpected_type())
+        assert_throws(
+            || callee.call([].to_array().to_any()),
+            error::unexpected_type(),
         );
     }
 
     #[test]
     fn non_array_arguments_throw() {
-        assert_eq!(
-            identity().call(Nullish::Null.to_any()),
-            Err(error::unexpected_type())
+        assert_throws(
+            || identity().call(Nullish::Null.to_any()),
+            error::unexpected_type(),
         );
     }
 }

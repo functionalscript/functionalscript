@@ -31,7 +31,7 @@ fn json(bytes: &[u8]) -> String {
 
 #[test]
 fn the_native_host_answers_what_the_cases_expect() {
-    let exports = Object::try_from(console::module::<Naive>(runtime()).unwrap()).unwrap();
+    let exports = Object::try_from(console::module::<Naive>(runtime())).unwrap();
     let cases = names(&exports);
     assert!(!cases.is_empty());
     for case in cases {

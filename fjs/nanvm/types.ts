@@ -135,7 +135,7 @@ export type Throws = Special<readonly ['throw']>
  * An operand the operation must not establish: `false && unreached` is
  * `false` only if `&&` leaves its right operand alone. It lowers to an
  * operation that throws when established — `1n / 0n`, a `RangeError` in
- * JavaScript and an `Err` in `nanvm-lib` — so on both sides the case's own
+ * JavaScript and a panic in `nanvm-lib` — so on both sides the case's own
  * value is the proof: a lazy operand established by mistake throws, and the
  * case fails where it expected a value. Legal anywhere a {@link Value} is,
  * since it is one; in an eager position it is established, and the case

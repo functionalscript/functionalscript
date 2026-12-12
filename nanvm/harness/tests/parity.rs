@@ -41,7 +41,7 @@ mod host {
     /// directory to give a test.
     #[test]
     fn the_native_host_answers_what_the_cases_expect() {
-        let exports = Object::try_from(parity::module::<Naive>(runtime()).unwrap()).unwrap();
+        let exports = Object::try_from(parity::module::<Naive>(runtime())).unwrap();
         let cases = names(&exports);
         assert!(!cases.is_empty());
         for case in cases {

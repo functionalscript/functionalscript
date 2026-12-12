@@ -68,14 +68,13 @@ const runtimeName = 'rt'
 export const nodeExpr = e => unwrap(sharedExpExpr([], runtimeName)(e))
 
 /**
- * Every case uses the common prepared Result scope. The corpus selects no
- * graph-specific placement policy: preparation supplies its declarations and
- * expression regions, and `scope` provides the failure-propagation boundary
- * whose result `check` consumes.
+ * Run the whole prepared case inside the assertion's closure. This lets
+ * the harness catch a VM throw from any operand, including the initializer
+ * of a temporary, and report the case name.
  *
  * @type {(shared: readonly (readonly[Exp, string])[]) => (e: Exp) => string}
  */
-const caseText = shared => e => `scope(|| ${braced(unwrap(statementsOf(shared, runtimeName)(e)))})`
+const caseText = shared => e => `|| ${braced(unwrap(statementsOf(shared, runtimeName)(e)))}`
 
 /**
  * Where this printer's output goes, relative to the repository root: a
@@ -257,7 +256,7 @@ const groupFile = shared => g => {
         // program rather than adding a corpus-specific simplification pass.
         '#[allow(clippy::if_same_then_else)]',
         'pub fn run<A: IStaticFunction>() {',
-        ...(reaches ? [`${indent}let ${runtimeName}: Any<A> = runtime::<A>().unwrap();`] : []),
+        ...(reaches ? [`${indent}let ${runtimeName}: Any<A> = runtime::<A>();`] : []),
         // An initializer is printed against the bindings established before
         // it, so a `ref` to an earlier shared value clones that binding
         // rather than constructing a second object. Printed without them the

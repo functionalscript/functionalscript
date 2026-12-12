@@ -28,7 +28,8 @@ pub use compare::{Case, check, same_graph};
 
 use core::fmt::{self, Debug, Display, Formatter};
 
-use nanvm_lib::vm::{Any, Array, Function, IVm, JsonError, Object};
+pub use nanvm_lib::vm::runtime;
+use nanvm_lib::vm::{Any, Array, Function, IVm, JsonError, Object, catch_throw};
 
 /// What the harness does with the selected export.
 pub enum Action<A: IVm> {
@@ -42,11 +43,11 @@ pub enum Action<A: IVm> {
 
 /// Why a run produced no JSON.
 ///
-/// A throw is the language's own failure — `1n / 0n`, a property read on a
-/// nullish base the compiler could not see — and the thrown value is an
-/// ordinary `Any<A>`, reported as the value it is rather than turned into a
-/// panic. `NoExport` and `NotCallable` are the caller's mistakes, not the
-/// program's, so neither is reported as a throw.
+/// With panic unwinding enabled, the harness catches VM throws at the
+/// boundary of a run and reports the original value, including its identity.
+/// Other Rust panics propagate. In abort builds a throw terminates the run
+/// before the harness can report an error.
+/// `NoExport` and `NotCallable` describe mistakes by the caller.
 ///
 /// `Debug` and `PartialEq` are written out rather than derived: a derive
 /// would ask them of `A` itself, which no VM promises, where `Any<A>` has
@@ -98,28 +99,16 @@ impl<A: IVm> PartialEq for RunError<A> {
     }
 }
 
-/// A compiled module's `module`: a function of the runtime value it is
-/// given, answering its export object or the throw its initialization
-/// ended in.
-pub type Module<A> = fn(Any<A>) -> Result<Any<A>, Any<A>>;
-
-/// The runtime value every compiled module takes as its parameter, built
-/// once per run: `nanvm_lib::vm::runtime`, which cannot fail for the
-/// runtime the repository compiles.
-pub fn runtime<A: IVm>() -> Any<A> {
-    nanvm_lib::vm::runtime::<A>().expect("the runtime value")
-}
+/// A compiled module takes the runtime value and returns its export object.
+pub type Module<A> = fn(Any<A>) -> Any<A>;
 
 /// Evaluates a module once, selects one of its exports, reads or calls it,
 /// and renders that one value as JSON. Nothing else in the export object is
 /// called or serialized.
 ///
-/// `module` is the shape generated modules expose, [`Module<A>`]:
-/// `pub fn module<A: IVm>(runtime: Any<A>) -> Result<Any<A>, Any<A>>`,
-/// taking the runtime value and returning the object of all exports, or
-/// the value the module threw. Any other result is a generator bug, not an
-/// input, and panics. A module holding a function bounds `A` on
-/// `IStaticFunction`, which `naive` implements.
+/// A module that returns anything other than an export object exposes a
+/// generator bug and panics. A module or export that throws is reported
+/// through [`RunError::Thrown`].
 ///
 /// `export` is looked up among the object's own properties by presence,
 /// not by value: an export holding `undefined` is found, and reading it
@@ -138,22 +127,23 @@ pub fn run<A: IVm>(
     export: &str,
     action: Action<A>,
 ) -> Result<std::string::String, RunError<A>> {
-    let exports: Object<A> = module(runtime::<A>())
-        .map_err(RunError::Thrown)?
-        .try_into()
-        .expect("a compiled module returns its export object");
-    let value = exports
-        .own_property(&export.into())
-        .ok_or_else(|| RunError::NoExport(export.into()))?;
-    match action {
-        Action::Read => value,
-        Action::Call(args) => Function::try_from(value.clone())
-            .map_err(|_| RunError::NotCallable(value))?
-            .call(args)
-            .map_err(RunError::Thrown)?,
-    }
-    .to_json()
-    .map_err(RunError::Json)
+    catch_throw(|| {
+        let exports: Object<A> = module(runtime::<A>())
+            .try_into()
+            .expect("a compiled module returns its export object");
+        let value = exports
+            .own_property(&export.into())
+            .ok_or_else(|| RunError::NoExport(export.into()))?;
+        match action {
+            Action::Read => value,
+            Action::Call(args) => Function::try_from(value.clone())
+                .map_err(|_| RunError::NotCallable(value))?
+                .call(args),
+        }
+        .to_json()
+        .map_err(RunError::Json)
+    })
+    .map_err(RunError::Thrown)?
 }
 
 #[cfg(test)]
@@ -189,11 +179,7 @@ mod tests {
     /// The fixture's default export as a value, for a test that checks what
     /// JSON cannot hold.
     fn default_export(module: Module) -> Any<Naive> {
-        module(runtime())
-            .unwrap()
-            .dot("default".into())
-            .end()
-            .unwrap()
+        module(runtime()).dot("default".into()).end()
     }
 
     /// The whole export object, not only `default`: the corpus compares the
@@ -202,11 +188,11 @@ mod tests {
     #[test]
     fn module_result_contains_exports() {
         assert_eq!(
-            number::module::<Naive>(runtime()).unwrap().to_json(),
+            number::module::<Naive>(runtime()).to_json(),
             Ok(r#"{"default":42}"#.into())
         );
         assert_eq!(
-            object::module::<Naive>(runtime()).unwrap().to_json(),
+            object::module::<Naive>(runtime()).to_json(),
             Ok(r#"{"default":{"a":1,"b":"two"}}"#.into())
         );
     }
@@ -219,6 +205,8 @@ mod tests {
     fn corpus_matches_expectations() {
         let failures: Vec<_> = crate::expected::CASES
             .iter()
+            // A throw cannot be caught on panic-abort targets.
+            .filter(|case| cfg!(panic = "unwind") || !case.throws)
             .filter_map(|case| {
                 crate::check(case)
                     .err()
@@ -228,23 +216,18 @@ mod tests {
         assert!(failures.is_empty(), "{}", failures.join("\n"));
     }
 
-    /// A module written by hand in the shape the generator prints, throwing
-    /// a value of the test's choosing.
-    fn throwing<A: IVm>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
-        Err("boom".into())
-    }
-
     #[test]
-    fn thrown_value_is_reported_not_panicked() {
-        let error = read_default(throwing).unwrap_err();
+    #[cfg(panic = "unwind")]
+    fn module_throw_is_reported_at_the_run_boundary() {
+        let error = read_default(|_| Any::throw("boom".into())).unwrap_err();
         assert!(matches!(&error, RunError::Thrown(v) if *v == "boom".into()));
         assert_eq!(error.to_string(), "uncaught \"boom\"");
     }
 
     /// A module written by hand answering what no compiled module does: a
     /// value that is not the export object.
-    fn not_an_object<A: IVm>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
-        Ok(Number::from(42.0).to_any())
+    fn not_an_object<A: IVm>(_runtime: Any<A>) -> Any<A> {
+        Number::from(42.0).to_any()
     }
 
     /// A broken module is refused, not reported as a value with no JSON.
@@ -254,10 +237,16 @@ mod tests {
         let _ = read_default(not_an_object);
     }
 
-    /// The language's own `throw`: a function whose block body ends in the
-    /// statement fails with the value when called, and the module, calling
-    /// it at load, answers that value — `7`, the argument it threw.
+    /// A caller outside the harness observes a panic during module initialization.
     #[test]
+    #[should_panic(expected = "uncaught 7.0")]
+    fn compiled_throw_unwinds() {
+        throw::module::<Naive>(runtime());
+    }
+
+    /// The harness recovers the exact argument thrown by the same module.
+    #[test]
+    #[cfg(panic = "unwind")]
     fn compiled_throw_statement_is_reported() {
         assert_eq!(
             read_default(throw::module),
@@ -284,25 +273,19 @@ mod tests {
     /// identity and source text, including when constructed inside a call.
     #[test]
     fn undefined_function_exports() {
-        let exports: Object<Naive> = function::module::<Naive>(runtime())
-            .unwrap()
-            .try_into()
-            .unwrap();
+        let exports: Object<Naive> = function::module::<Naive>(runtime()).try_into().unwrap();
         let noop = exports.own_property(&"noop".into()).unwrap();
         assert_eq!(noop, exports.own_property(&"repeated".into()).unwrap());
         assert_ne!(noop, exports.own_property(&"other".into()).unwrap());
         let make = Function::try_from(exports.own_property(&"make".into()).unwrap()).unwrap();
-        let first = make.call(Array::default()).unwrap();
-        let second = make.call(Array::default()).unwrap();
+        let first = make.call(Array::default());
+        let second = make.call(Array::default());
         assert_ne!(first, second);
         for value in [noop, first, second] {
-            assert_eq!(value.clone().to_string(), Ok("()=>undefined".into()));
+            assert_eq!(value.clone().to_string(), "()=>undefined".into());
             let callable = Function::try_from(value).unwrap();
             assert_eq!(callable.length(), 0);
-            assert_eq!(
-                callable.call(Array::default()),
-                Ok(Nullish::Undefined.to_any())
-            );
+            assert_eq!(callable.call(Array::default()), Nullish::Undefined.to_any());
         }
     }
 
@@ -319,11 +302,10 @@ mod tests {
             Ok(r#"["()=>1","()=>1!","()=>1|2","(...$1)=>$0[0]+$1[0]","(...$0)=>(...$1)=>$0[0]+$1[0]",true,false,7,8,false,false]"#.into())
         );
         let exports: Object<Naive> = function_text::module::<Naive>(runtime())
-            .unwrap()
             .try_into()
             .unwrap();
         let inc = exports.own_property(&"inc".into()).unwrap();
-        assert_eq!(inc.to_string(), Ok("(...$1)=>$0[0]+$1[0]".into()));
+        assert_eq!(inc.to_string(), "(...$1)=>$0[0]+$1[0]".into());
     }
 
     /// A read past the arguments supplied answers `undefined`, which has no
@@ -336,7 +318,7 @@ mod tests {
     #[test]
     fn named_exports() {
         assert_eq!(
-            named::module::<Naive>(runtime()).unwrap().to_json(),
+            named::module::<Naive>(runtime()).to_json(),
             Ok(r#"{"a":[5],"default":[5],"z":[5]}"#.into())
         );
         assert_eq!(read_default(named::module), Ok("[5]".into()));
@@ -385,6 +367,7 @@ mod tests {
             run("answer", Action::Call(Array::default())),
             Err(RunError::NotCallable(v)) if v.clone().to_json() == Ok("[42]".into())
         ));
+        #[cfg(panic = "unwind")]
         assert!(matches!(
             run("fails", Action::Call(Array::default())),
             Err(RunError::Thrown(_))
@@ -457,10 +440,8 @@ mod tests {
             "123456789012345678901234567890",
         ];
         for (i, text) in expected.into_iter().enumerate() {
-            let item = Any::dot(list.clone(), Number::from(i as f64).to_any())
-                .end()
-                .unwrap();
-            assert_eq!(item.to_string().unwrap(), text.into());
+            let item = Any::dot(list.clone(), Number::from(i as f64).to_any()).end();
+            assert_eq!(item.to_string(), text.into());
         }
     }
 
@@ -472,7 +453,6 @@ mod tests {
         let list = default_export(special_numbers::module);
         let number = |i: usize| match Any::dot(list.clone(), Number::from(i as f64).to_any())
             .end()
-            .unwrap()
             .into()
         {
             Unpacked::Number(n) => f64::from(n),

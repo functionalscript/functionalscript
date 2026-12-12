@@ -5,11 +5,18 @@
 //! one byte at a time, with [`output_byte`]: the page is FunctionalScript,
 //! which can call a function but cannot construct a view of the module's
 //! memory.
+//!
+//! Reporting thrown values requires Rust panic unwinding. On targets built
+//! with `panic = "abort"`, including the default `wasm32-unknown-unknown`
+//! toolchain, a VM throw traps before an export can return an error code.
 
 use nanvm_effects_node::{Native, run};
 use nanvm_lib::{
     naive::Naive,
-    vm::{Any, Array, Function, Nullish, Object, ToAny, ToArray, Unpacked, unstable::string_any},
+    vm::{
+        Any, Array, Function, Nullish, Object, ToAny, ToArray, Unpacked, catch_throw, runtime,
+        unstable::string_any,
+    },
 };
 use std::cell::RefCell;
 
@@ -20,12 +27,12 @@ pub mod samples;
 
 /// A compiled module: what `fjs compile` writes as `module`, a function of
 /// the runtime value, on the VM the samples run on.
-pub type Module = fn(Any<Naive>) -> Result<Any<Naive>, Any<Naive>>;
+pub type Module = fn(Any<Naive>) -> Any<Naive>;
 
 /// Loads a sample: initializes its module with the runtime value, and answers
 /// its `default` export, or what it threw.
 pub fn load(module: Module) -> Result<Function<Naive>, Any<Naive>> {
-    let exports = Object::try_from(module(nanvm_lib::vm::runtime::<Naive>()?)?)
+    let exports = Object::try_from(catch_throw(|| module(runtime()))?)
         .map_err(|_| Any::from("module is not an object"))?;
     exports
         .own_property(&"default".into())
@@ -37,7 +44,7 @@ pub fn load(module: Module) -> Result<Function<Naive>, Any<Naive>> {
 /// effect it answers with an empty standard input. Answers what the sample
 /// wrote to standard output, or what it threw.
 pub fn perform(entry: &Function<Naive>) -> Result<Vec<u8>, Any<Naive>> {
-    let effect = entry.call([].to_array())?;
+    let effect = catch_throw(|| entry.call([].to_array()))?;
     let mut host = Native::new(std::io::empty(), Vec::new(), Vec::new());
     let result = run(effect, |command, payload| host.perform(command, payload))?;
     output(result, host.stdout().clone())
@@ -49,8 +56,7 @@ pub fn call(
     entry: &Function<Naive>,
     input: f64,
 ) -> Result<std::string::String, std::string::String> {
-    entry
-        .call([input.to_any()].to_array())
+    catch_throw(|| entry.call([input.to_any()].to_array()))
         .map(spell)
         .map_err(spell)
 }
@@ -74,10 +80,10 @@ pub fn spell(value: Any<Naive>) -> std::string::String {
             format!("{{{}}}", entries.join(","))
         }
         Unpacked::String(_) => quote(value),
-        Unpacked::BigInt(_) => format!("{}n", text(value)),
+        Unpacked::BigInt(n) => format!("{n}n"),
         Unpacked::Function(_) => "(function)".into(),
         Unpacked::Nullish(Nullish::Undefined) => "undefined".into(),
-        _ => text(value),
+        _ => value.to_string().into(),
     }
 }
 
@@ -88,21 +94,15 @@ fn quote(string: Any<Naive>) -> std::string::String {
         .unwrap_or_else(|error| format!("(not a string: {error})"))
 }
 
-/// A value as `String(value)` spells it, or the text of what that threw.
-fn text(value: Any<Naive>) -> std::string::String {
-    match value.to_string() {
-        Ok(string) => string.into(),
-        Err(thrown) => format!("String() threw on it: {}", text(thrown)),
-    }
-}
-
 /// Holds a function sample's call to the answer its page lists: returned,
 /// or thrown, as the samples list says JavaScript does. The generated tests
 /// in `gen.samples/mod.rs` make one call of it per listed call.
 #[cfg(test)]
 pub(crate) fn assert_call(entry: &Function<Naive>, input: f64, expected: Result<&str, &str>) {
-    let expected = expected.map(Into::into).map_err(Into::into);
-    assert_eq!(call(entry, input), expected, "called with {input}");
+    if expected.is_ok() || cfg!(panic = "unwind") {
+        let expected = expected.map(Into::into).map_err(Into::into);
+        assert_eq!(call(entry, input), expected, "called with {input}");
+    }
 }
 
 /// What a program wrote, if it ended `['ok', value]`. One that ended
@@ -214,6 +214,7 @@ mod tests {
     fn comma_answers_or_fails_its_assertion() {
         let entry = load(samples::comma::module::<Naive>).unwrap();
         assert_eq!(call(&entry, 1.0), Ok("3".into()));
+        #[cfg(panic = "unwind")]
         assert_eq!(call(&entry, -1.0), Err("\"negative\"".into()));
     }
 
@@ -234,7 +235,10 @@ mod tests {
         assert_eq!(samples::comma(), 0);
         assert_eq!(call_sample(1.0), 1);
         assert_eq!(output_byte(0), u32::from(b'3'));
-        assert_eq!(call_sample(-1.0), -1 - 10);
-        assert_eq!(output_byte(1), u32::from(b'n'));
+        #[cfg(panic = "unwind")]
+        {
+            assert_eq!(call_sample(-1.0), -1 - 10);
+            assert_eq!(output_byte(1), u32::from(b'n'));
+        }
     }
 }

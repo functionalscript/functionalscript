@@ -13,7 +13,7 @@ use super::IComplex;
 /// no constructor here for the same reason: construction is each VM's own
 /// capability, [`IStaticFunction`](super::IStaticFunction) for one.
 pub trait IFunction<A: IVm>: IComplex<A> {
-    fn call(&self, args: Array<A>) -> Result<Any<A>, Any<A>>;
+    fn call(&self, args: Array<A>) -> Any<A>;
     fn length(&self) -> u32;
     /// The function's text, `String(f)`, or `None` for a function that has
     /// none: see [`IStaticFunction`](super::IStaticFunction).

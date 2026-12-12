@@ -22,7 +22,7 @@
 use nanvm_lib::{
     common::sized_index::SizedIndex,
     naive::Naive,
-    vm::{Any, IVm, Nullish, Object, ToAny, Unpacked},
+    vm::{Any, IVm, Nullish, Object, ToAny, Unpacked, catch_throw},
 };
 
 /// A corpus fixture and what it is expected to be, one row of the generated
@@ -148,13 +148,14 @@ fn default_of<A: IVm>(exports: Any<A>) -> Result<Any<A>, String> {
 /// is not compared.
 pub fn check(case: &Case) -> Result<(), String> {
     let runtime = crate::runtime::<Naive>();
-    match ((case.fixture)(runtime.clone()), case.throws) {
+    let actual = catch_throw::<Naive, _>(|| (case.fixture)(runtime.clone()));
+    match (actual, case.throws) {
         (Err(_), true) => Ok(()),
         (Err(thrown), false) => Err(format!("threw {thrown:?}, expected a value")),
         (Ok(value), true) => Err(format!("expected a throw, got {value:?}")),
         (Ok(actual), false) => {
-            let expected =
-                (case.expected)(runtime).map_err(|e| format!("the expectation threw {e:?}"))?;
+            let expected = catch_throw::<Naive, _>(|| (case.expected)(runtime))
+                .map_err(|e| format!("the expectation threw {e:?}"))?;
             let (actual, expected) = (default_of(actual)?, default_of(expected)?);
             check_json(case.json, &actual)?;
             same_graph(&actual, &expected)
@@ -184,7 +185,7 @@ mod tests {
         vm::{Any, ToAny, ToArray, ToObject},
     };
 
-    use super::{Case, check, same_graph};
+    use super::same_graph;
 
     type V = Any<Naive>;
 
@@ -201,12 +202,15 @@ mod tests {
     }
 
     #[test]
+    #[cfg(panic = "unwind")]
     fn outcomes_follow_the_independent_throw_marker() {
-        fn throws(_runtime: V) -> Result<V, V> {
-            Err(Any::undefined())
+        use super::{Case, check};
+
+        fn throws(_runtime: V) -> V {
+            V::throw(Any::undefined())
         }
-        fn value(_runtime: V) -> Result<V, V> {
-            Ok(object([("default", Any::undefined())]))
+        fn value(_runtime: V) -> V {
+            object([("default", Any::undefined())])
         }
         for json in [Some(&b"1"[..]), None] {
             let case = Case {

@@ -16,12 +16,12 @@ use crate::{
 /// The receiver unpacked, or the `TypeError` a nullish receiver throws —
 /// before any key handling, as `ToObject` runs before `ToPropertyKey`
 /// (<https://tc39.es/ecma262/#sec-object.getownpropertydescriptor>).
-pub(crate) fn non_nullish_receiver<A: IVm>(v: Any<A>) -> Result<Unpacked<A>, Any<A>> {
+pub(crate) fn non_nullish_receiver<A: IVm>(v: Any<A>) -> Unpacked<A> {
     let unpacked = Unpacked::from(v);
     if unpacked.is_nullish() {
-        return Err(error::nullish_to_object());
+        crate::vm::throw::<A>(error::nullish_to_object());
     }
-    Ok(unpacked)
+    unpacked
 }
 
 /// The property read, `undefined` where the receiver has no such member.

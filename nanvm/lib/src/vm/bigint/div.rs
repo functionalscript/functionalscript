@@ -1,46 +1,50 @@
 use core::ops::Div;
 
-use crate::vm::{Any, BigInt, IVm};
+use crate::vm::{BigInt, IVm};
 
 impl<A: IVm> Div for BigInt<A> {
-    type Output = Result<Self, Any<A>>;
+    type Output = Self;
 
     /// The quotient of [`BigInt::div_mod`].
     fn div(self, rhs: Self) -> Self::Output {
-        self.div_mod(rhs).map(|(quotient, _)| quotient)
+        self.div_mod(rhs).0
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use crate::vm::bigint::test_util::{T, int, pos};
+    use crate::vm::{
+        bigint::test_util::{T, int, pos},
+        error,
+        test::assert_throws,
+    };
 
     #[test]
     fn truncates_toward_zero() {
-        assert_eq!((int(10) / int(3)).unwrap(), int(3));
-        assert_eq!((int(-10) / int(3)).unwrap(), int(-3));
-        assert_eq!((int(10) / int(-3)).unwrap(), int(-3));
-        assert_eq!((int(-10) / int(-3)).unwrap(), int(3));
+        assert_eq!(int(10) / int(3), int(3));
+        assert_eq!(int(-10) / int(3), int(-3));
+        assert_eq!(int(10) / int(-3), int(-3));
+        assert_eq!(int(-10) / int(-3), int(3));
     }
 
     #[test]
     fn exact_division() {
-        assert_eq!((int(12) / int(4)).unwrap(), int(3));
+        assert_eq!(int(12) / int(4), int(3));
     }
 
     #[test]
     fn zero_dividend() {
-        assert_eq!((int(0) / int(5)).unwrap(), T::default());
+        assert_eq!(int(0) / int(5), T::default());
     }
 
     #[test]
     fn dividend_smaller_than_divisor_truncates_to_zero() {
-        assert_eq!((int(3) / int(10)).unwrap(), T::default());
+        assert_eq!(int(3) / int(10), T::default());
     }
 
     #[test]
     fn zero_divisor_throws() {
-        assert!((int(5) / int(0)).is_err());
+        assert_throws(|| int(5) / int(0), error::division_by_zero());
     }
 
     #[test]
@@ -48,7 +52,7 @@ mod tests {
         // 2^64 / 2 = 2^63
         let a = pos([0, 1]);
         let b: T = 2u64.into();
-        assert_eq!((a / b).unwrap(), (1u64 << 63).into());
+        assert_eq!(a / b, (1u64 << 63).into());
     }
 
     #[test]
@@ -56,6 +60,6 @@ mod tests {
         // (3 * 2^64) / 3 = 2^64
         let a = pos([0, 3]);
         let b: T = 3u64.into();
-        assert_eq!((a / b).unwrap(), pos([0, 1]));
+        assert_eq!(a / b, pos([0, 1]));
     }
 }

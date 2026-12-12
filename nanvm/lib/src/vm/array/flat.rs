@@ -16,7 +16,7 @@ impl<A: IVm> Array<A> {
     /// Nesting is walked on a heap stack. Destruction still depends on the VM:
     /// a consuming wrapper can overflow when it releases a sole-owned deep
     /// `Naive` receiver. See `nanvm/lib/todo/array-deep-nesting.md`.
-    pub(crate) fn flat(&self, depth: f64) -> Result<Array<A>, Any<A>> {
+    pub(crate) fn flat(&self, depth: f64) -> Array<A> {
         let len = flat_length(self.clone().into_iter(), depth);
         create(len, built(|| flatten(self.clone().into_iter(), depth)))
     }
@@ -25,10 +25,8 @@ impl<A: IVm> Array<A> {
     /// (<https://tc39.es/ecma262/#sec-array.prototype.flatmap>): `map` and
     /// then one level of `flat` — an answer that is an array is spliced in,
     /// its own elements as they are, and any other answer appended.
-    pub(crate) fn flat_map(&self, f: &Function<A>) -> Result<Array<A>, Any<A>> {
-        let answers: Result<Vec<Any<A>>, Any<A>> =
-            (0..self.length()).map(|i| self.visit(f, i)).collect();
-        let answers = answers?;
+    pub(crate) fn flat_map(&self, f: &Function<A>) -> Array<A> {
+        let answers: Vec<Any<A>> = (0..self.length()).map(|i| self.visit(f, i)).collect();
         let len = flat_length(answers.iter().cloned(), 1.0);
         create(len, built(|| flatten(answers.into_iter(), 1.0)))
     }
@@ -104,7 +102,7 @@ mod tests {
     use super::Array;
     use crate::{
         naive::Naive,
-        vm::{Any, ToAny, ToArray},
+        vm::{Any, ToAny, ToArray, error, test::assert_throws},
     };
 
     type A = Naive;
@@ -121,11 +119,11 @@ mod tests {
 
     #[test]
     fn to_a_depth() {
-        assert_eq!(length(nested().flat(0.0).unwrap()), 2);
-        assert_eq!(length(nested().flat(-1.0).unwrap()), 2);
-        assert_eq!(length(nested().flat(1.0).unwrap()), 3);
-        assert_eq!(length(nested().flat(f64::INFINITY).unwrap()), 3);
-        let flat: Vec<Any<A>> = nested().flat(f64::INFINITY).unwrap().into_iter().collect();
+        assert_eq!(length(nested().flat(0.0)), 2);
+        assert_eq!(length(nested().flat(-1.0)), 2);
+        assert_eq!(length(nested().flat(1.0)), 3);
+        assert_eq!(length(nested().flat(f64::INFINITY)), 3);
+        let flat: Vec<Any<A>> = nested().flat(f64::INFINITY).into_iter().collect();
         assert_eq!(flat, vec![1.0.to_any(), 2.0.to_any(), 3.0.to_any()]);
     }
 
@@ -135,8 +133,8 @@ mod tests {
     fn too_long_is_refused_before_it_is_built() {
         let wide: Any<A> = (0..1u32 << 16).map(|_| 0.0.to_any()).to_array().to_any();
         let shared: Array<A> = (0..1u32 << 16).map(|_| wide.clone()).to_array();
-        assert!(shared.flat(1.0).is_err());
-        assert_eq!(length(shared.flat(0.0).unwrap()), 1 << 16);
+        assert_throws(|| shared.flat(1.0), error::array_too_long());
+        assert_eq!(length(shared.flat(0.0)), 1 << 16);
     }
 
     /// An array nested far past the stack flattens: a chain of single-element
@@ -152,12 +150,9 @@ mod tests {
             let chain = nested_arrays(DEPTH, 7.0.to_any());
             leak(chain.clone());
             let flat = Array::try_from(chain.clone()).unwrap().flat(f64::INFINITY);
-            assert_eq!(
-                flat.unwrap().into_iter().collect::<Vec<_>>(),
-                [7.0.to_any()]
-            );
+            assert_eq!(flat.into_iter().collect::<Vec<_>>(), [7.0.to_any()]);
             // To a depth the walk stops at the chain's `depth`th array.
-            let two = Array::try_from(chain.clone()).unwrap().flat(2.0).unwrap();
+            let two = Array::try_from(chain.clone()).unwrap().flat(2.0);
             assert_eq!(length(two), 1);
 
             let every = (0..DEPTH)
@@ -166,10 +161,7 @@ mod tests {
                     [(i as f64).to_any(), inner].to_array().to_any()
                 });
             leak(every.clone());
-            let flat = Array::try_from(every.clone())
-                .unwrap()
-                .flat(f64::INFINITY)
-                .unwrap();
+            let flat = Array::try_from(every.clone()).unwrap().flat(f64::INFINITY);
             let items: Vec<Any<A>> = flat.into_iter().collect();
             assert_eq!(items.len(), DEPTH + 1);
             assert_eq!(items[0], 0.0.to_any());

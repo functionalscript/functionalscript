@@ -5,10 +5,10 @@ use nanvm_lib::vm::{Any, Array, IStaticFunction, ToAny, ToArray, ToObject};
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else)]
-pub fn module<A: IStaticFunction>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
+pub fn module<A: IStaticFunction>(_runtime: Any<A>) -> Any<A> {
     let _b2: Any<A> = A::static_function(|_self, _args| {
         let _b101: Any<A> = _args.rest(0).to_any();
         Any::dot(_b101.clone(), f64_any(0x0000000000000000)).end()
     }, 0, Array::default(), Some("(...$0)=>$0[0]")).to_any();
-    Ok([(string_key("default"), [(Any::call(_b2.clone(), [f64_any(0x3ff0000000000000)].to_array().to_any()))?, (Any::call(_b2.clone(), [f64_any(0x4000000000000000)].to_array().to_any()))?].to_array().to_any())].to_object().to_any())
+    [(string_key("default"), [Any::call(_b2.clone(), [f64_any(0x3ff0000000000000)].to_array().to_any()), Any::call(_b2.clone(), [f64_any(0x4000000000000000)].to_array().to_any())].to_array().to_any())].to_object().to_any()
 }

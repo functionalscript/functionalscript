@@ -1,34 +1,35 @@
 use core::cmp::Ordering;
 
 use crate::vm::{
-    Any, IVm, ToAny, Unpacked, error, numeric_coercion::to_numeric, primitive::Primitive,
-    primitive_coercion::ToPrimitivePreferredType, string_numeric_literal::string_to_bigint,
+    Any, IFunction, IVm, ToAny, Unpacked, error, numeric_coercion::to_numeric,
+    primitive::Primitive, primitive_coercion::ToPrimitivePreferredType,
+    string_numeric_literal::string_to_bigint,
 };
 
 impl<A: IVm> Any<A> {
     /// `<`. Throws where `ToPrimitive` does, and where the text of a function
     /// without text would be compared (`error::function_text`).
-    pub fn lt(self, rhs: Self) -> Result<Self, Self> {
-        Ok(matches!(compare(self, rhs)?, Some(Ordering::Less)).to_any())
+    pub fn lt(self, rhs: Self) -> Self {
+        matches!(compare(self, rhs), Some(Ordering::Less)).to_any()
     }
 
     /// `>`.
-    pub fn gt(self, rhs: Self) -> Result<Self, Self> {
-        Ok(matches!(compare(self, rhs)?, Some(Ordering::Greater)).to_any())
+    pub fn gt(self, rhs: Self) -> Self {
+        matches!(compare(self, rhs), Some(Ordering::Greater)).to_any()
     }
 
     /// `<=`. Not `!(x > y)`: a `NaN` anywhere gives `false`.
-    pub fn le(self, rhs: Self) -> Result<Self, Self> {
-        Ok(matches!(compare(self, rhs)?, Some(Ordering::Less | Ordering::Equal)).to_any())
+    pub fn le(self, rhs: Self) -> Self {
+        matches!(compare(self, rhs), Some(Ordering::Less | Ordering::Equal)).to_any()
     }
 
     /// `>=`. Not `!(x < y)`: a `NaN` anywhere gives `false`.
-    pub fn ge(self, rhs: Self) -> Result<Self, Self> {
-        Ok(matches!(
-            compare(self, rhs)?,
+    pub fn ge(self, rhs: Self) -> Self {
+        matches!(
+            compare(self, rhs),
             Some(Ordering::Greater | Ordering::Equal)
         )
-        .to_any())
+        .to_any()
     }
 }
 
@@ -41,16 +42,16 @@ impl<A: IVm> Any<A> {
 /// Both operands' `ToPrimitive` run left first, the spec's `LeftFirst` flag.
 /// The order is observable, since an object's own `valueOf` or `toString` may
 /// throw: `a > b` with both throwing throws `a`'s.
-fn compare<A: IVm>(x: Any<A>, y: Any<A>) -> Result<Option<Ordering>, Any<A>> {
-    let px = to_primitive_or_text(x)?;
-    match (px, to_primitive_or_text(y)?) {
+fn compare<A: IVm>(x: Any<A>, y: Any<A>) -> Option<Ordering> {
+    let px = to_primitive_or_text(x);
+    match (px, to_primitive_or_text(y)) {
         // A function's text against a string compares the texts.
         (None, None) | (None, Some(Primitive::String(_))) | (Some(Primitive::String(_)), None) => {
-            Err(error::function_text())
+            crate::vm::throw::<A>(error::function_text())
         }
         // Against anything else, the text is numeric: `NaN` for a number
         // and no `StringToBigInt` for a bigint, so `undefined` either way.
-        (None, Some(_)) | (Some(_), None) => Ok(None),
+        (None, Some(_)) | (Some(_), None) => None,
         (Some(px), Some(py)) => compare_primitives(px, py),
     }
 }
@@ -60,30 +61,28 @@ fn compare<A: IVm>(x: Any<A>, y: Any<A>) -> Result<Option<Ordering>, Any<A>> {
 /// `StringToNumber` nor `StringToBigInt` accepts, so `compare` answers a
 /// function without text against a number or a bigint, and refuses it only
 /// against a string.
-fn to_primitive_or_text<A: IVm>(v: Any<A>) -> Result<Option<Primitive<A>>, Any<A>> {
+fn to_primitive_or_text<A: IVm>(v: Any<A>) -> Option<Primitive<A>> {
     match v.clone().into() {
-        Unpacked::Function(f) => Ok(f.text().ok().map(Primitive::String)),
-        _ => v
-            .to_primitive(Some(ToPrimitivePreferredType::Number))
-            .map(Some),
+        Unpacked::Function(f) => f
+            .internal()
+            .text()
+            .map(|text| Primitive::String(text.into())),
+        _ => Some(v.to_primitive(Some(ToPrimitivePreferredType::Number))),
     }
 }
 
-fn compare_primitives<A: IVm>(
-    px: Primitive<A>,
-    py: Primitive<A>,
-) -> Result<Option<Ordering>, Any<A>> {
+fn compare_primitives<A: IVm>(px: Primitive<A>, py: Primitive<A>) -> Option<Ordering> {
     match (px, py) {
-        (Primitive::String(sx), Primitive::String(sy)) => Ok(Some(sx.cmp(&sy))),
+        (Primitive::String(sx), Primitive::String(sy)) => Some(sx.cmp(&sy)),
         (Primitive::BigInt(bx), Primitive::String(sy)) => {
             let s: std::string::String = sy.into();
-            Ok(string_to_bigint(&s)?.map(|by| bx.cmp(&by)))
+            string_to_bigint(&s).map(|by| bx.cmp(&by))
         }
         (Primitive::String(sx), Primitive::BigInt(by)) => {
             let s: std::string::String = sx.into();
-            Ok(string_to_bigint(&s)?.map(|bx| bx.cmp(&by)))
+            string_to_bigint(&s).map(|bx| bx.cmp(&by))
         }
-        (px, py) => Ok(to_numeric(px)?.compare(&to_numeric(py)?)),
+        (px, py) => to_numeric(px).compare(&to_numeric(py)),
     }
 }
 
@@ -104,8 +103,8 @@ mod tests {
         Into::<BigInt<A>>::into(v).to_any()
     }
 
-    fn bool_of(r: Result<Any<A>, Any<A>>) -> bool {
-        bool::try_from(r.unwrap()).unwrap()
+    fn bool_of(r: Any<A>) -> bool {
+        bool::try_from(r).unwrap()
     }
 
     #[test]

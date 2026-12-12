@@ -9,7 +9,6 @@ use nanvm_lib::{
 
 fn exports() -> Object<Naive> {
     owning_self_tail_calls::module::<Naive>(runtime())
-        .unwrap()
         .try_into()
         .unwrap()
 }

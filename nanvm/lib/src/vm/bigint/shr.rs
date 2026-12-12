@@ -3,7 +3,7 @@ use core::ops::Shr;
 use crate::{
     common::sized_index::SizedIndex,
     sign::Sign,
-    vm::{Any, BigInt, IVm},
+    vm::{BigInt, IVm},
 };
 
 use super::{ShiftAmount, add_one};
@@ -33,7 +33,7 @@ fn shifted_to_extreme<A: IVm>(sign: Sign) -> BigInt<A> {
 /// bits are `1`, so shifting right forever still reads all `1`s), not `0n`
 /// the way carrying the sign over a plain magnitude shift would give.
 impl<A: IVm> Shr for BigInt<A> {
-    type Output = Result<Self, Any<A>>;
+    type Output = Self;
 
     fn shr(self, rhs: Self) -> Self::Output {
         // A negative shift amount is a left shift by its magnitude.
@@ -43,15 +43,15 @@ impl<A: IVm> Shr for BigInt<A> {
 
         let sign = self.sign();
         let (word_shift, bit_shift) = match self.shift_amount(&rhs) {
-            ShiftAmount::Noop => return Ok(self),
+            ShiftAmount::Noop => return self,
             // `rhs` alone (>= 2^64) already exceeds any representable
             // `self`'s bit length.
-            ShiftAmount::TooWide => return Ok(shifted_to_extreme(sign)),
+            ShiftAmount::TooWide => return shifted_to_extreme(sign),
             ShiftAmount::Words(word_shift, bit_shift) => (word_shift, bit_shift),
         };
         let n_len = self.length();
         if word_shift >= n_len as u64 {
-            return Ok(shifted_to_extreme(sign));
+            return shifted_to_extreme(sign);
         }
         let word_shift = word_shift as u32;
 
@@ -76,40 +76,44 @@ impl<A: IVm> Shr for BigInt<A> {
             add_one(&mut value);
         }
 
-        Ok(Self::normalize_new(sign, value))
+        Self::normalize_new(sign, value)
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use crate::vm::bigint::test_util::{T, neg, pos};
+    use crate::vm::{
+        bigint::test_util::{T, neg, pos},
+        error,
+        test::assert_throws,
+    };
 
     #[test]
     fn zero_shr_zero() {
         let a: T = 0u64.into();
         let b: T = 0u64.into();
-        assert_eq!((a >> b).unwrap(), T::default());
+        assert_eq!(a >> b, T::default());
     }
 
     #[test]
     fn value_shr_zero() {
         let a: T = 42u64.into();
         let b: T = 0u64.into();
-        assert_eq!((a >> b).unwrap(), 42u64.into());
+        assert_eq!(a >> b, 42u64.into());
     }
 
     #[test]
     fn zero_shr_value() {
         let a: T = 0u64.into();
         let b: T = 5u64.into();
-        assert_eq!((a >> b).unwrap(), T::default());
+        assert_eq!(a >> b, T::default());
     }
 
     #[test]
     fn shr_by_one() {
         let a: T = 100u64.into();
         let b: T = 1u64.into();
-        assert_eq!((a >> b).unwrap(), 50u64.into());
+        assert_eq!(a >> b, 50u64.into());
     }
 
     #[test]
@@ -118,7 +122,7 @@ mod tests {
         // plain magnitude shift — the lost bit is simply dropped.
         let a: T = 101u64.into();
         let b: T = 1u64.into();
-        assert_eq!((a >> b).unwrap(), 50u64.into());
+        assert_eq!(a >> b, 50u64.into());
     }
 
     #[test]
@@ -126,7 +130,7 @@ mod tests {
         // [0, 1] represents 2^64; shifting right by 64 gives 1
         let a = pos(vec![0, 1]);
         let b: T = 64u64.into();
-        assert_eq!((a >> b).unwrap(), 1u64.into());
+        assert_eq!(a >> b, 1u64.into());
     }
 
     #[test]
@@ -134,21 +138,21 @@ mod tests {
         // [0, 4] represents 4 * 2^64; shifting right by 65 gives 2
         let a = pos(vec![0, 4]);
         let b: T = 65u64.into();
-        assert_eq!((a >> b).unwrap(), 2u64.into());
+        assert_eq!(a >> b, 2u64.into());
     }
 
     #[test]
     fn shr_shift_exceeds_length() {
         let a: T = 1u64.into();
         let b: T = 64u64.into();
-        assert_eq!((a >> b).unwrap(), T::default());
+        assert_eq!(a >> b, T::default());
     }
 
     #[test]
     fn shr_shift_exceeds_length_large() {
         let a: T = 1u64.into();
         let b: T = 128u64.into();
-        assert_eq!((a >> b).unwrap(), T::default());
+        assert_eq!(a >> b, T::default());
     }
 
     #[test]
@@ -157,7 +161,7 @@ mod tests {
         // away; for a positive `self` that floors to zero.
         let a: T = u64::MAX.into();
         let b = pos(vec![0, 1]);
-        assert_eq!((a >> b).unwrap(), T::default());
+        assert_eq!(a >> b, T::default());
     }
 
     #[test]
@@ -166,14 +170,14 @@ mod tests {
         // -1, not 0 — flooring a negative quotient never reaches zero.
         let a: T = (-1i64).into();
         let b = pos(vec![0, 1]);
-        assert_eq!((a >> b).unwrap(), neg(vec![1]));
+        assert_eq!(a >> b, neg(vec![1]));
     }
 
     #[test]
     fn shr_preserves_positive_sign() {
         let a = pos(vec![200]);
         let b: T = 1u64.into();
-        let result = (a >> b).unwrap();
+        let result = a >> b;
         assert_eq!(result, 100u64.into());
     }
 
@@ -182,7 +186,7 @@ mod tests {
         // Evenly divisible: flooring and truncating agree, no rounding needed.
         let a = neg(vec![200]);
         let b: T = 1u64.into();
-        assert_eq!((a >> b).unwrap(), neg(vec![100]));
+        assert_eq!(a >> b, neg(vec![100]));
     }
 
     #[test]
@@ -192,7 +196,7 @@ mod tests {
         // word 1: 1 >> 1 = 0 (normalized away)
         let a = pos(vec![3, 1]);
         let b: T = 1u64.into();
-        assert_eq!((a >> b).unwrap(), pos(vec![0x8000_0000_0000_0001]));
+        assert_eq!(a >> b, pos(vec![0x8000_0000_0000_0001]));
     }
 
     #[test]
@@ -200,7 +204,7 @@ mod tests {
         // [0, 1] >> 64 = 1 (should not have trailing zero words)
         let a = pos(vec![0, 1]);
         let b: T = 64u64.into();
-        let result = (a >> b).unwrap();
+        let result = a >> b;
         assert_eq!(result, 1u64.into());
     }
 
@@ -209,14 +213,14 @@ mod tests {
         // 0xFF >> 4 = 0xF
         let a: T = 0xFFu64.into();
         let b: T = 4u64.into();
-        assert_eq!((a >> b).unwrap(), 0xFu64.into());
+        assert_eq!(a >> b, 0xFu64.into());
     }
 
     #[test]
     fn shr_63_bits() {
         let a: T = (1u64 << 63).into();
         let b: T = 63u64.into();
-        assert_eq!((a >> b).unwrap(), 1u64.into());
+        assert_eq!(a >> b, 1u64.into());
     }
 
     #[test]
@@ -224,7 +228,7 @@ mod tests {
         // [0, 0, 7] represents 7 * 2^128; >> 128 gives 7
         let a = pos(vec![0, 0, 7]);
         let b: T = 128u64.into();
-        assert_eq!((a >> b).unwrap(), 7u64.into());
+        assert_eq!(a >> b, 7u64.into());
     }
 
     #[test]
@@ -232,14 +236,14 @@ mod tests {
         // [0, 0, 0x80] >> 65 = [0, 0x40]
         let a = pos(vec![0, 0, 0x80]);
         let b: T = 65u64.into();
-        assert_eq!((a >> b).unwrap(), pos(vec![0, 0x40]));
+        assert_eq!(a >> b, pos(vec![0, 0x40]));
     }
 
     #[test]
     fn shr_by_u64_max() {
         let a = pos(vec![u64::MAX, u64::MAX, u64::MAX]);
         let b: T = u64::MAX.into();
-        assert_eq!((a >> b).unwrap(), T::default());
+        assert_eq!(a >> b, T::default());
     }
 
     #[test]
@@ -247,7 +251,7 @@ mod tests {
         // [0, 0, 0, 5] >> 192 = 5
         let a = pos(vec![0, 0, 0, 5]);
         let b: T = 192u64.into();
-        assert_eq!((a >> b).unwrap(), 5u64.into());
+        assert_eq!(a >> b, 5u64.into());
     }
 
     #[test]
@@ -257,7 +261,7 @@ mod tests {
         // by any amount still reads all `1`s.
         let a = neg(vec![1]);
         let b: T = 64u64.into();
-        assert_eq!((a >> b).unwrap(), neg(vec![1]));
+        assert_eq!(a >> b, neg(vec![1]));
     }
 
     #[test]
@@ -270,7 +274,7 @@ mod tests {
         let a = pos(vec![0, 0, 3]);
         let b: T = 1u64.into();
         let expected = pos(vec![0, 0x8000_0000_0000_0000, 1]);
-        assert_eq!((a >> b).unwrap(), expected);
+        assert_eq!(a >> b, expected);
     }
 
     #[test]
@@ -278,7 +282,7 @@ mod tests {
         // [42, 99] >> 64 = 99
         let a = pos(vec![42, 99]);
         let b: T = 64u64.into();
-        assert_eq!((a >> b).unwrap(), 99u64.into());
+        assert_eq!(a >> b, 99u64.into());
     }
 
     #[test]
@@ -287,7 +291,7 @@ mod tests {
         // word_shift = 2^32 which exceeds any u32 n_len; result must be zero.
         let a = pos(vec![u64::MAX, u64::MAX]);
         let b: T = 274_877_906_944u64.into();
-        assert_eq!((a >> b).unwrap(), T::default());
+        assert_eq!(a >> b, T::default());
     }
 
     #[test]
@@ -297,7 +301,7 @@ mod tests {
         // -1, not -0 (which BigInt doesn't have) or 0.
         let a = neg(vec![1]);
         let b: T = 1u64.into();
-        assert_eq!((a >> b).unwrap(), neg(vec![1]));
+        assert_eq!(a >> b, neg(vec![1]));
     }
 
     #[test]
@@ -307,7 +311,7 @@ mod tests {
         // floor(-(7 * 2^64 + 5) / 2^64) = floor(-7.000...) = -8.
         let a = neg(vec![5, 7]);
         let b: T = 64u64.into();
-        assert_eq!((a >> b).unwrap(), neg(vec![8]));
+        assert_eq!(a >> b, neg(vec![8]));
     }
 
     #[test]
@@ -315,7 +319,7 @@ mod tests {
         // x >> -y is x << y.
         let a = neg(vec![5]);
         let b: T = (-3i64).into();
-        assert_eq!((a >> b).unwrap(), neg(vec![40]));
+        assert_eq!(a >> b, neg(vec![40]));
     }
 
     #[test]
@@ -325,6 +329,6 @@ mod tests {
         // has, reached here through `>>`'s negative-shift delegation.
         let a: T = 1u64.into();
         let b = neg(vec![0, 1]);
-        assert!((a >> b).is_err());
+        assert_throws(|| a >> b, error::bigint_too_large());
     }
 }

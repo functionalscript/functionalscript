@@ -126,7 +126,7 @@ mod tests {
             unpacked_bits(Primitive::<Naive>::Number(nan.into()).into()),
             bits(Number::NAN)
         );
-        let negated: Any<Naive> = (-f64::NAN.to_any::<Naive>()).unwrap();
+        let negated: Any<Naive> = -f64::NAN.to_any();
         assert_eq!(unpacked_bits(negated.into()), bits(Number::NAN));
     }
 }

@@ -3,14 +3,14 @@ use core::ops::Shl;
 use crate::{
     common::sized_index::SizedIndex,
     sign::Sign,
-    vm::{Any, BigInt, IVm, error},
+    vm::{BigInt, IVm, error, throw},
 };
 
 use super::{MAX_WORDS, ShiftAmount, assert_slice_normalized};
 
 /// `<<`. <https://tc39.es/ecma262/#sec-numeric-types-bigint-leftShift>
 impl<A: IVm> Shl for BigInt<A> {
-    type Output = Result<Self, Any<A>>;
+    type Output = Self;
 
     fn shl(self, rhs: Self) -> Self::Output {
         // A negative shift amount is a right shift by its magnitude.
@@ -19,8 +19,8 @@ impl<A: IVm> Shl for BigInt<A> {
         }
 
         let (word_shift, bit_shift) = match self.shift_amount(&rhs) {
-            ShiftAmount::Noop => return Ok(self),
-            ShiftAmount::TooWide => return Err(error::bigint_too_large()),
+            ShiftAmount::Noop => return self,
+            ShiftAmount::TooWide => throw::<A>(error::bigint_too_large()),
             ShiftAmount::Words(word_shift, bit_shift) => (word_shift, bit_shift),
         };
         let n_len = self.length();
@@ -36,7 +36,7 @@ impl<A: IVm> Shl for BigInt<A> {
         let carries_new_word = bit_shift > 0 && top_word >> (64 - bit_shift) != 0;
         let result_len = word_shift + n_len as u64 + if carries_new_word { 1 } else { 0 };
         if result_len > MAX_WORDS {
-            return Err(error::bigint_too_large());
+            throw::<A>(error::bigint_too_large());
         }
         let word_shift = word_shift as usize;
 
@@ -47,7 +47,7 @@ impl<A: IVm> Shl for BigInt<A> {
         // whose failure aborts the process instead of returning an `Err`.
         let mut value: Vec<u64> = Vec::new();
         if value.try_reserve_exact(result_len as usize).is_err() {
-            return Err(error::bigint_too_large());
+            throw::<A>(error::bigint_too_large());
         }
         value.extend(core::iter::repeat_n(0u64, word_shift));
         value.extend((0..n_len).map(|i| self[i]));
@@ -71,11 +71,11 @@ impl<A: IVm> Shl for BigInt<A> {
         // `unchecked_new` -> `IContainer::new_ok` -> (for `Naive`)
         // `Container::new` collects it into an `Rc<[u64]>`, a second
         // allocation that is not: an allocator that fails only that step
-        // still aborts the process instead of returning `RangeError` here.
+        // still aborts the process before the VM can throw a `RangeError`.
         // Making container construction reuse this buffer, or exposing a
         // fallible construction path, needs a change to `IContainer`/the
         // `Naive` backend rather than to this function.
-        Ok(Self::unchecked_new(self.sign(), value))
+        Self::unchecked_new(self.sign(), value)
     }
 }
 
@@ -84,34 +84,35 @@ mod tests {
     use crate::vm::{
         bigint::test_util::{T, neg, pos},
         error,
+        test::assert_throws,
     };
 
     #[test]
     fn zero_shl_zero() {
         let a: T = 0u64.into();
         let b: T = 0u64.into();
-        assert_eq!((a << b).unwrap(), T::default());
+        assert_eq!(a << b, T::default());
     }
 
     #[test]
     fn value_shl_zero() {
         let a: T = 42u64.into();
         let b: T = 0u64.into();
-        assert_eq!((a << b).unwrap(), 42u64.into());
+        assert_eq!(a << b, 42u64.into());
     }
 
     #[test]
     fn zero_shl_value() {
         let a: T = 0u64.into();
         let b: T = 5u64.into();
-        assert_eq!((a << b).unwrap(), T::default());
+        assert_eq!(a << b, T::default());
     }
 
     #[test]
     fn shl_by_one() {
         let a: T = 50u64.into();
         let b: T = 1u64.into();
-        assert_eq!((a << b).unwrap(), 100u64.into());
+        assert_eq!(a << b, 100u64.into());
     }
 
     #[test]
@@ -119,7 +120,7 @@ mod tests {
         // 1 << 64 = [0, 1]
         let a: T = 1u64.into();
         let b: T = 64u64.into();
-        assert_eq!((a << b).unwrap(), pos(vec![0, 1]));
+        assert_eq!(a << b, pos(vec![0, 1]));
     }
 
     #[test]
@@ -127,28 +128,28 @@ mod tests {
         // 2 << 65 = 4 * 2^64 = [0, 4]
         let a: T = 2u64.into();
         let b: T = 65u64.into();
-        assert_eq!((a << b).unwrap(), pos(vec![0, 4]));
+        assert_eq!(a << b, pos(vec![0, 4]));
     }
 
     #[test]
     fn shl_preserves_positive_sign() {
         let a = pos(vec![100]);
         let b: T = 1u64.into();
-        assert_eq!((a << b).unwrap(), 200u64.into());
+        assert_eq!(a << b, 200u64.into());
     }
 
     #[test]
     fn shl_preserves_negative_sign() {
         let a = neg(vec![100]);
         let b: T = 1u64.into();
-        assert_eq!((a << b).unwrap(), neg(vec![200]));
+        assert_eq!(a << b, neg(vec![200]));
     }
 
     #[test]
     fn shl_63_bits() {
         let a: T = 1u64.into();
         let b: T = 63u64.into();
-        assert_eq!((a << b).unwrap(), (1u64 << 63).into());
+        assert_eq!(a << b, (1u64 << 63).into());
     }
 
     #[test]
@@ -156,7 +157,7 @@ mod tests {
         // 0x8000_0000_0000_0000 << 1 = 2^64 = [0, 1]
         let a: T = (1u64 << 63).into();
         let b: T = 1u64.into();
-        assert_eq!((a << b).unwrap(), pos(vec![0, 1]));
+        assert_eq!(a << b, pos(vec![0, 1]));
     }
 
     #[test]
@@ -164,7 +165,7 @@ mod tests {
         // 0xF << 4 = 0xF0
         let a: T = 0xFu64.into();
         let b: T = 4u64.into();
-        assert_eq!((a << b).unwrap(), 0xF0u64.into());
+        assert_eq!(a << b, 0xF0u64.into());
     }
 
     #[test]
@@ -172,7 +173,7 @@ mod tests {
         // [1, 2, 3] << 64 = [0, 1, 2, 3]
         let a = pos(vec![1, 2, 3]);
         let b: T = 64u64.into();
-        assert_eq!((a << b).unwrap(), pos(vec![0, 1, 2, 3]));
+        assert_eq!(a << b, pos(vec![0, 1, 2, 3]));
     }
 
     #[test]
@@ -180,7 +181,7 @@ mod tests {
         // [1, 2, 3] << 128 = [0, 0, 1, 2, 3]
         let a = pos(vec![1, 2, 3]);
         let b: T = 128u64.into();
-        assert_eq!((a << b).unwrap(), pos(vec![0, 0, 1, 2, 3]));
+        assert_eq!(a << b, pos(vec![0, 0, 1, 2, 3]));
     }
 
     #[test]
@@ -189,7 +190,7 @@ mod tests {
         // = [0, 0x100]
         let a = pos(vec![0x80]);
         let b: T = 65u64.into();
-        assert_eq!((a << b).unwrap(), pos(vec![0, 0x100]));
+        assert_eq!(a << b, pos(vec![0, 0x100]));
     }
 
     #[test]
@@ -201,7 +202,7 @@ mod tests {
         let a = pos(vec![u64::MAX, u64::MAX]);
         let b: T = 1u64.into();
         let expected = pos(vec![u64::MAX - 1, u64::MAX, 1]);
-        assert_eq!((a << b).unwrap(), expected);
+        assert_eq!(a << b, expected);
     }
 
     #[test]
@@ -209,15 +210,15 @@ mod tests {
         // (42 << 10) >> 10 = 42
         let a: T = 42u64.into();
         let shift: T = 10u64.into();
-        let shifted = (a.clone() << shift.clone()).unwrap();
-        assert_eq!((shifted >> shift).unwrap(), 42u64.into());
+        let shifted = a.clone() << shift.clone();
+        assert_eq!(shifted >> shift, 42u64.into());
     }
 
     #[test]
     fn shl_negative_to_multi_word() {
         let a = neg(vec![1]);
         let b: T = 64u64.into();
-        assert_eq!((a << b).unwrap(), neg(vec![0, 1]));
+        assert_eq!(a << b, neg(vec![0, 1]));
     }
 
     #[test]
@@ -225,7 +226,7 @@ mod tests {
         // 5 << 192 = [0, 0, 0, 5]
         let a: T = 5u64.into();
         let b: T = 192u64.into();
-        assert_eq!((a << b).unwrap(), pos(vec![0, 0, 0, 5]));
+        assert_eq!(a << b, pos(vec![0, 0, 0, 5]));
     }
 
     #[test]
@@ -236,7 +237,7 @@ mod tests {
         let a = pos(vec![1, 1]);
         let b: T = 63u64.into();
         assert_eq!(
-            (a << b).unwrap(),
+            a << b,
             pos(vec![0x8000_0000_0000_0000, 0x8000_0000_0000_0000])
         );
     }
@@ -248,7 +249,7 @@ mod tests {
         let a: T = u64::MAX.into();
         let b: T = 63u64.into();
         assert_eq!(
-            (a << b).unwrap(),
+            a << b,
             pos(vec![0x8000_0000_0000_0000, 0x7FFF_FFFF_FFFF_FFFF])
         );
     }
@@ -258,7 +259,7 @@ mod tests {
         // [7, 11, 13] << 128: only word shift, no bit shift
         let a = pos(vec![7, 11, 13]);
         let b: T = 128u64.into();
-        assert_eq!((a << b).unwrap(), pos(vec![0, 0, 7, 11, 13]));
+        assert_eq!(a << b, pos(vec![0, 0, 7, 11, 13]));
     }
 
     #[test]
@@ -266,7 +267,7 @@ mod tests {
         // u64::MAX << 1 = [u64::MAX - 1, 1]
         let a: T = u64::MAX.into();
         let b: T = 1u64.into();
-        assert_eq!((a << b).unwrap(), pos(vec![u64::MAX - 1, 1]));
+        assert_eq!(a << b, pos(vec![u64::MAX - 1, 1]));
     }
 
     #[test]
@@ -274,8 +275,8 @@ mod tests {
         // ([0, 42] >> 10) << 10 should equal [0, 42] (no bits lost in low word)
         let a = pos(vec![0, 42]);
         let shift: T = 10u64.into();
-        let shifted = (a.clone() >> shift.clone()).unwrap();
-        assert_eq!((shifted << shift).unwrap(), pos(vec![0, 42]));
+        let shifted = a.clone() >> shift.clone();
+        assert_eq!(shifted << shift, pos(vec![0, 42]));
     }
 
     #[test]
@@ -283,7 +284,7 @@ mod tests {
         // neg([u64::MAX, u64::MAX]) << 1: carry propagates and overflows
         let a = neg(vec![u64::MAX, u64::MAX]);
         let b: T = 1u64.into();
-        assert_eq!((a << b).unwrap(), neg(vec![u64::MAX - 1, u64::MAX, 1]));
+        assert_eq!(a << b, neg(vec![u64::MAX - 1, u64::MAX, 1]));
     }
 
     #[test]
@@ -293,7 +294,7 @@ mod tests {
         // bit shift: word1: (1<<1)|0 = 2, carry=0; word2: (2<<1)|0 = 4, carry=0
         let a = neg(vec![1, 2]);
         let b: T = 65u64.into();
-        assert_eq!((a << b).unwrap(), neg(vec![0, 2, 4]));
+        assert_eq!(a << b, neg(vec![0, 2, 4]));
     }
 
     #[test]
@@ -303,7 +304,7 @@ mod tests {
         // bit shift: word1: (3<<1)|0 = 6, carry=0; word2: (5<<1)|0 = 10, carry=0
         let a = pos(vec![3, 5]);
         let b: T = 65u64.into();
-        assert_eq!((a << b).unwrap(), pos(vec![0, 6, 10]));
+        assert_eq!(a << b, pos(vec![0, 6, 10]));
     }
 
     #[test]
@@ -313,7 +314,7 @@ mod tests {
         // bit shift: (0x8000.. << 1) | 0 = 0, carry = 1 → pushed as new word
         let a = pos(vec![0x8000_0000_0000_0000]);
         let b: T = 65u64.into();
-        assert_eq!((a << b).unwrap(), pos(vec![0, 0, 1]));
+        assert_eq!(a << b, pos(vec![0, 0, 1]));
     }
 
     #[test]
@@ -325,28 +326,28 @@ mod tests {
         let a = pos(vec![u64::MAX, u64::MAX]);
         let b: T = 63u64.into();
         assert_eq!(
-            (a << b).unwrap(),
+            a << b,
             pos(vec![0x8000_0000_0000_0000, u64::MAX, 0x7FFF_FFFF_FFFF_FFFF])
         );
     }
 
     #[test]
-    fn shl_multi_word_rhs_returns_err() {
+    fn shl_multi_word_rhs_throws() {
         let a: T = 1u64.into();
         let b = pos(vec![0, 1]); // shift = 2^64
-        assert_eq!(a << b, Err(error::bigint_too_large()));
+        assert_throws(|| a << b, error::bigint_too_large());
     }
 
     #[test]
-    fn shl_large_single_word_shift_returns_err() {
+    fn shl_large_single_word_shift_throws() {
         // u64::MAX would require ~2^58 words; exceeds the MAX_WORDS limit
         let a: T = 1u64.into();
         let b: T = u64::MAX.into();
-        assert_eq!(a << b, Err(error::bigint_too_large()));
+        assert_throws(|| a << b, error::bigint_too_large());
     }
 
     #[test]
-    fn shl_just_over_max_words_returns_err_without_allocating() {
+    fn shl_just_over_max_words_throws_without_allocating() {
         // Shifting by exactly `MAX_WORDS * 64` bits (2^20, matching
         // `fjs/types/bigint/module.f.mjs`'s `maxLength`) needs MAX_WORDS + 1
         // words (word_shift = MAX_WORDS, plus the existing word of `1`, no
@@ -358,7 +359,7 @@ mod tests {
         // stays cheap even though the *value* it describes would not.
         let a: T = 1u64.into();
         let b: T = (super::MAX_WORDS * 64).into();
-        assert_eq!(a << b, Err(error::bigint_too_large()));
+        assert_throws(|| a << b, error::bigint_too_large());
     }
 
     #[test]
@@ -376,7 +377,7 @@ mod tests {
         let b: T = (super::MAX_WORDS * 64 - 1).into();
         let mut expected = vec![0u64; super::MAX_WORDS as usize - 1];
         expected.push(1u64 << 63);
-        assert_eq!((a << b).unwrap(), pos(expected));
+        assert_eq!(a << b, pos(expected));
     }
 
     #[test]
@@ -391,7 +392,7 @@ mod tests {
         // the real 128 KiB limit to prove it.
         let a: T = 1u64.into();
         let b: T = 191u64.into(); // word_shift = 2, bit_shift = 63
-        assert_eq!((a << b).unwrap(), pos(vec![0, 0, 1u64 << 63]));
+        assert_eq!(a << b, pos(vec![0, 0, 1u64 << 63]));
     }
 
     #[test]
@@ -399,13 +400,13 @@ mod tests {
         // x << -y is x >> y.
         let a: T = 40u64.into();
         let b: T = (-3i64).into();
-        assert_eq!((a << b).unwrap(), 5u64.into());
+        assert_eq!(a << b, 5u64.into());
     }
 
     #[test]
     fn shl_negative_by_negative_is_right_shift() {
         let a = neg(vec![40]);
         let b: T = (-3i64).into();
-        assert_eq!((a << b).unwrap(), neg(vec![5]));
+        assert_eq!(a << b, neg(vec![5]));
     }
 }

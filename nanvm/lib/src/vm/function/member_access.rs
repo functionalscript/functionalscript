@@ -24,7 +24,7 @@ mod tests {
     type A = Naive;
 
     fn function(length: u32) -> Function<A> {
-        A::static_function(|_, _| Ok(Any::undefined()), length, [].to_array(), None)
+        A::static_function(|_, _| Any::undefined(), length, [].to_array(), None)
     }
 
     #[test]

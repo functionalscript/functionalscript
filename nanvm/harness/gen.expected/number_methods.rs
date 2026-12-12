@@ -5,8 +5,8 @@ use nanvm_lib::vm::{Any, IVm, ToAny, ToArray, ToObject};
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else)]
-pub fn module<A: IVm>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
-    Ok([(string_key("default"), [string_any("1234.57"), string_any("1235"), string_any("1234.57"), string_any("1.235e+3"), string_any("1.2345678e+3"), string_any("ff"), string_any("-11111111"), string_any("101")].to_array().to_any())].to_object().to_any())
+pub fn module<A: IVm>(_runtime: Any<A>) -> Any<A> {
+    [(string_key("default"), [string_any("1234.57"), string_any("1235"), string_any("1234.57"), string_any("1.235e+3"), string_any("1.2345678e+3"), string_any("ff"), string_any("-11111111"), string_any("101")].to_array().to_any())].to_object().to_any()
 }
 
 #[rustfmt::skip]

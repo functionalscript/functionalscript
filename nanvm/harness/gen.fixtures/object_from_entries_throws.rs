@@ -5,7 +5,7 @@ use nanvm_lib::vm::{Any, IVm, ToAny, ToArray, ToObject};
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else)]
-pub fn module<A: IVm>(runtime: Any<A>) -> Result<Any<A>, Any<A>> {
-    let _b0: Any<A> = (static_read(&runtime, "Object.fromEntries"))?;
-    Ok([(string_key("default"), (Any::call(_b0.clone(), [[[string_any("a"), f64_any(0x3ff0000000000000)].to_array().to_any(), f64_any(0x4000000000000000)].to_array().to_any()].to_array().to_any()))?)].to_object().to_any())
+pub fn module<A: IVm>(runtime: Any<A>) -> Any<A> {
+    let _b0: Any<A> = static_read(&runtime, "Object.fromEntries");
+    [(string_key("default"), Any::call(_b0.clone(), [[[string_any("a"), f64_any(0x3ff0000000000000)].to_array().to_any(), f64_any(0x4000000000000000)].to_array().to_any()].to_array().to_any()))].to_object().to_any()
 }

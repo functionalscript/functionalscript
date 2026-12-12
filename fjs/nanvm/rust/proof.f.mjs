@@ -20,7 +20,7 @@ const valueExpr = v => nodeExpr(valueExp(v))
  * One case of every shape the printer can emit: a shared value and a
  * reference to it, a skipped case, a throwing case, an `Op12` group at unary
  * arity, a ternary operation with a skipped nested operation, and a
- * commutative binary operator. Every case has a Result-returning scope.
+ * commutative binary operator. Each case runs inside its own closure.
  *
  * @type {Data}
  */
@@ -90,43 +90,43 @@ pub fn all<A: IStaticFunction>() {
 #[allow(clippy::if_same_then_else)]
 pub fn run<A: IStaticFunction>() {
     let empty_array: Any<A> = Array::default().to_any();
-    check::<A>("itself", scope(|| { strict_eq(empty_array.clone(), empty_array.clone()) }), true.to_any());
-    check::<A>("itselfSwapped", scope(|| { strict_eq(empty_array.clone(), empty_array.clone()) }), true.to_any());
-    // TODO: not yet: check::<A>("skipped", scope(|| { strict_eq(Nullish::Null.to_any(), Nullish::Null.to_any()) }), true.to_any());
-    // TODO: not yet: check::<A>("skippedSwapped", scope(|| { strict_eq(Nullish::Null.to_any(), Nullish::Null.to_any()) }), true.to_any());
+    check::<A>("itself", || { strict_eq(empty_array.clone(), empty_array.clone()) }, true.to_any());
+    check::<A>("itselfSwapped", || { strict_eq(empty_array.clone(), empty_array.clone()) }, true.to_any());
+    // TODO: not yet: check::<A>("skipped", || { strict_eq(Nullish::Null.to_any(), Nullish::Null.to_any()) }, true.to_any());
+    // TODO: not yet: check::<A>("skippedSwapped", || { strict_eq(Nullish::Null.to_any(), Nullish::Null.to_any()) }, true.to_any());
 }
 `],
     ['unary_plus.rs', `${header}use crate::harness::*;
 
 #[allow(clippy::if_same_then_else)]
 pub fn run<A: IStaticFunction>() {
-    check_throws::<A>("bigint", scope(|| { Any::unary_plus(bigint_any(0)) }));
+    check_throws::<A>("bigint", || { Any::unary_plus(bigint_any(0)) });
 }
 `],
     ['conditional.rs', `${header}use crate::harness::*;
 
 #[allow(clippy::if_same_then_else)]
 pub fn run<A: IStaticFunction>() {
-    check::<A>("pick", scope(|| { if Any::<A>::to_boolean(true.to_any()) { Ok(f64_any(0x3ff0000000000000)) } else { Ok(f64_any(0x4000000000000000)) } }), f64_any(0x3ff0000000000000));
-    check::<A>("skip", scope(|| { if Any::<A>::to_boolean(false.to_any()) { bigint_any(1) / bigint_any(0) } else { Ok(f64_any(0x4000000000000000)) } }), f64_any(0x4000000000000000));
-    // TODO: not yet: check::<A>("skipNested", scope(|| { if Any::<A>::to_boolean(false.to_any()) { Ok([(bigint_any(1) / bigint_any(0))?].to_array().to_any()) } else { Ok(f64_any(0x4000000000000000)) } }), f64_any(0x4000000000000000));
+    check::<A>("pick", || { if Any::<A>::to_boolean(true.to_any()) { f64_any(0x3ff0000000000000) } else { f64_any(0x4000000000000000) } }, f64_any(0x3ff0000000000000));
+    check::<A>("skip", || { if Any::<A>::to_boolean(false.to_any()) { bigint_any(1) / bigint_any(0) } else { f64_any(0x4000000000000000) } }, f64_any(0x4000000000000000));
+    // TODO: not yet: check::<A>("skipNested", || { if Any::<A>::to_boolean(false.to_any()) { [bigint_any(1) / bigint_any(0)].to_array().to_any() } else { f64_any(0x4000000000000000) } }, f64_any(0x4000000000000000));
 }
 `],
     ['mul.rs', `${header}use crate::harness::*;
 
 #[allow(clippy::if_same_then_else)]
 pub fn run<A: IStaticFunction>() {
-    check::<A>("oneByTwo", scope(|| { f64_any(0x3ff0000000000000) * f64_any(0x4000000000000000) }), f64_any(0x4000000000000000));
-    check::<A>("oneByTwoSwapped", scope(|| { f64_any(0x4000000000000000) * f64_any(0x3ff0000000000000) }), f64_any(0x4000000000000000));
+    check::<A>("oneByTwo", || { f64_any(0x3ff0000000000000) * f64_any(0x4000000000000000) }, f64_any(0x4000000000000000));
+    check::<A>("oneByTwoSwapped", || { f64_any(0x4000000000000000) * f64_any(0x3ff0000000000000) }, f64_any(0x4000000000000000));
 }
 `],
     ['method_at.rs', `${header}use crate::harness::*;
 
 #[allow(clippy::if_same_then_else)]
 pub fn run<A: IStaticFunction>() {
-    let rt: Any<A> = runtime::<A>().unwrap();
-    check::<A>("last", scope(|| { Any::dot([f64_any(0x3ff0000000000000), f64_any(0x4000000000000000)].to_array().to_any(), string_any("at")).end_call(&rt, || Ok([f64_any(0xbff0000000000000)].to_array().to_any())) }), f64_any(0x4000000000000000));
-    check::<A>("noArgument", scope(|| { Any::dot(Array::default().to_any(), string_any("at")).end_call(&rt, || Ok(Array::default().to_any())) }), Nullish::Undefined.to_any());
+    let rt: Any<A> = runtime::<A>();
+    check::<A>("last", || { Any::dot([f64_any(0x3ff0000000000000), f64_any(0x4000000000000000)].to_array().to_any(), string_any("at")).end_call(&rt, || [f64_any(0xbff0000000000000)].to_array().to_any()) }, f64_any(0x4000000000000000));
+    check::<A>("noArgument", || { Any::dot(Array::default().to_any(), string_any("at")).end_call(&rt, || Array::default().to_any()) }, Nullish::Undefined.to_any());
 }
 `],
 ]
@@ -161,18 +161,18 @@ export const proof = {
         assertEq(
             valueExpr({ k: null }),
             '[(string_key("k"), Nullish::Null.to_any())].to_object().to_any()')
-        assertEq(valueExpr(functionValue), "A::static_function(|_self, _args| { Ok(Nullish::Undefined.to_any()) }, 0, Array::default(), Some(\"()=>undefined\")).to_any()")
+        assertEq(valueExpr(functionValue), "A::static_function(|_self, _args| { Nullish::Undefined.to_any() }, 0, Array::default(), Some(\"()=>undefined\")).to_any()")
         // Nested, a function is the same node inside its container's.
-        assertEq(valueExpr([functionValue]), "[A::static_function(|_self, _args| { Ok(Nullish::Undefined.to_any()) }, 0, Array::default(), Some(\"()=>undefined\")).to_any()].to_array().to_any()")
+        assertEq(valueExpr([functionValue]), "[A::static_function(|_self, _args| { Nullish::Undefined.to_any() }, 0, Array::default(), Some(\"()=>undefined\")).to_any()].to_array().to_any()")
         // A function answering a value is a closure that ignores its
         // arguments.
-        assertEq(valueExpr(returns('a')), 'A::static_function(|_self, _args| { Ok(string_any("a")) }, 0, Array::default(), Some("()=>\\"a\\"")).to_any()')
+        assertEq(valueExpr(returns('a')), 'A::static_function(|_self, _args| { string_any("a") }, 0, Array::default(), Some("()=>\\"a\\"")).to_any()')
         // An `unreached` is the throwing operation it lowers to: where it
-        // belongs, a lazy position, this is the thunk's own answer — see
+        // belongs, an unselected arm, it never runs — see
         // `generate`'s `skip` case.
         assertEq(valueExpr(unreached), 'bigint_any(1) / bigint_any(0)')
         // A callback is a closure with its body, one `static_function`.
-        assertEq(valueExpr(callback('args')), "A::static_function(|_self, _args| {\n    let _b52: Any<A> = _args.rest(0).to_any();\n    Ok(_b52.clone())\n}, 0, Array::default(), Some(\"(...$0)=>$0\")).to_any()")
+        assertEq(valueExpr(callback('args')), "A::static_function(|_self, _args| {\n    let _b52: Any<A> = _args.rest(0).to_any();\n    _b52.clone()\n}, 0, Array::default(), Some(\"(...$0)=>$0\")).to_any()")
     },
     /**
      * The operation nodes, printed straight from the EDAG rather than through
@@ -185,14 +185,14 @@ export const proof = {
         assertEq(nodeExpr(['typeof', 1]), 'Any::typeof_(f64_any(0x3ff0000000000000))')
         assertEq(
             nodeExpr(['?:', true, 1, 2]),
-            "if Any::<A>::to_boolean(true.to_any()) { Ok(f64_any(0x3ff0000000000000)) } else { Ok(f64_any(0x4000000000000000)) }")
+            "if Any::<A>::to_boolean(true.to_any()) { f64_any(0x3ff0000000000000) } else { f64_any(0x4000000000000000) }")
         // The corpus's function value is an ordinary prepared function,
         // including when an operator consumes it.
-        assertEq(nodeExpr(lambdaExp()), "A::static_function(|_self, _args| { Ok(Nullish::Undefined.to_any()) }, 0, Array::default(), Some(\"()=>undefined\")).to_any()")
-        assertEq(nodeExpr(['-', lambdaExp()]), "<Any<A> as core::ops::Neg>::neg(A::static_function(|_self, _args| { Ok(Nullish::Undefined.to_any()) }, 0, Array::default(), Some(\"()=>undefined\")).to_any())")
+        assertEq(nodeExpr(lambdaExp()), "A::static_function(|_self, _args| { Nullish::Undefined.to_any() }, 0, Array::default(), Some(\"()=>undefined\")).to_any()")
+        assertEq(nodeExpr(['-', lambdaExp()]), "<Any<A> as core::ops::Neg>::neg(A::static_function(|_self, _args| { Nullish::Undefined.to_any() }, 0, Array::default(), Some(\"()=>undefined\")).to_any())")
         assertEq(
             nodeExpr(['String', 'a']),
-            'string_any("a").to_string().map(|v| v.to_any())')
+            'string_any("a").to_string().to_any()')
         assertEq(nodeExpr(['*', 1, 2]), 'f64_any(0x3ff0000000000000) * f64_any(0x4000000000000000)')
         assertEq(nodeExpr(['-', 1, 2]), 'f64_any(0x3ff0000000000000) - f64_any(0x4000000000000000)')
         assertEq(nodeExpr(['+', 1, 2]), 'f64_any(0x3ff0000000000000) + f64_any(0x4000000000000000)')
@@ -205,21 +205,17 @@ export const proof = {
      * than `*`, so without them the printed statement would be a different
      * program from the node — `1e308 * (1e-308 * 1e-308)` underflows to zero
      * where the flattened reading does not.
-     *
-     * Each nested operation also propagates failure with `?`. The enclosing
-     * case's scope supplies that boundary; direct fragments are intended for
-     * an equivalent Result-returning context.
      */
     nestedOperation: () => {
         assertEq(
             nodeExpr(['*', 1, ['*', 2, 3]]),
-            "f64_any(0x3ff0000000000000) * (f64_any(0x4000000000000000) * f64_any(0x4008000000000000))?")
+            "f64_any(0x3ff0000000000000) * (f64_any(0x4000000000000000) * f64_any(0x4008000000000000))")
         assertEq(
             nodeExpr(['String', ['*', 1, 2]]),
-            "(f64_any(0x3ff0000000000000) * f64_any(0x4000000000000000))?.to_string().map(|v| v.to_any())")
+            "(f64_any(0x3ff0000000000000) * f64_any(0x4000000000000000)).to_string().to_any()")
         assertEq(
             nodeExpr(['-', ['*', 1, 2]]),
-            "<Any<A> as core::ops::Neg>::neg((f64_any(0x3ff0000000000000) * f64_any(0x4000000000000000))?)")
+            "<Any<A> as core::ops::Neg>::neg(f64_any(0x3ff0000000000000) * f64_any(0x4000000000000000))")
         // An array, an object and `['undefined']` are atomic renderings, so
         // they are operands as written.
         assertEq(nodeExpr(['-', ['undefined']]), "<Any<A> as core::ops::Neg>::neg(Nullish::Undefined.to_any())")
@@ -227,7 +223,7 @@ export const proof = {
         assertEq(nodeExpr(['-', ['{}', []]]), "<Any<A> as core::ops::Neg>::neg(Object::default().to_any())")
     },
     computedKey: () => {
-        assert(nodeExpr(['{}', [[':', ['undefined'], 1]]]).includes('property_item((Nullish::Undefined.to_any()).to_string()?, '))
+        assert(nodeExpr(['{}', [[':', ['undefined'], 1]]]).includes('property_item((Nullish::Undefined.to_any()).to_string(), '))
     },
     /**
      * A Rust name is this printer's, and never derived from a punctuation id.
@@ -260,7 +256,7 @@ export const proof = {
                 rust: 'intentionally commented fixture',
             }] }],
         }))
-        assert(rust.includes('// TODO: intentionally commented fixture: check::<A>("commentedBlock", scope(|| {'), rust)
+        assert(rust.includes('// TODO: intentionally commented fixture: check::<A>("commentedBlock", || {'), rust)
         assert(rust.includes('\n    //         let _b'), rust)
         assert(!rust.includes('\n        let _b'), rust)
     },
@@ -288,10 +284,8 @@ export const proof = {
             rust)
     },
     /**
-     * A case that nests an operation in an eager position — the corpus's
-     * `unreached`, an operation, as an eager operand — propagates its failure
-     * inside the common Result scope. The flat case beside it uses the same
-     * scope and returns the root operation's Result.
+     * Even an eager operand that throws stays inside the closure passed
+     * to `check_throws`. A successful case returns its value to `check`.
      */
     nestedOperationCase: () => {
         const rust = file('add.rs')(generate({
@@ -305,8 +299,8 @@ export const proof = {
                 ],
             }],
         }))
-        assert(rust.includes('check_throws::<A>("nested", scope(|| { (bigint_any(1) / bigint_any(0))? + f64_any(0x3ff0000000000000) }));'), rust)
-        assert(rust.includes('check::<A>("flat", scope(|| { f64_any(0x3ff0000000000000) + f64_any(0x4000000000000000) }), f64_any(0x4008000000000000));'), rust)
+        assert(rust.includes('check_throws::<A>("nested", || { (bigint_any(1) / bigint_any(0)) + f64_any(0x3ff0000000000000) });'), rust)
+        assert(rust.includes('check::<A>("flat", || { f64_any(0x3ff0000000000000) + f64_any(0x4000000000000000) }, f64_any(0x4008000000000000));'), rust)
     },
     generateData: () => {
         // The real corpus, which is what `gen` writes. Only its shape is

@@ -14,11 +14,11 @@ impl<A: IVm> Any<A> {
     /// destructuring. Not `Array::concat`, which keeps a non-array item
     /// whole: `[...'ab']` is `['a', 'b']`, not `['ab']`, and `[...{}]`
     /// throws.
-    pub fn get_iterator(self) -> Result<IteratorRecord<A>, Any<A>> {
+    pub fn get_iterator(self) -> IteratorRecord<A> {
         match self.into() {
-            Unpacked::Array(array) => Ok(IteratorRecord::Array(array.into_iter())),
-            Unpacked::String(string) => Ok(IteratorRecord::String { string, next: 0 }),
-            _ => Err(error::not_iterable()),
+            Unpacked::Array(array) => IteratorRecord::Array(array.into_iter()),
+            Unpacked::String(string) => IteratorRecord::String { string, next: 0 },
+            _ => crate::vm::throw::<A>(error::not_iterable()),
         }
     }
 }
@@ -29,6 +29,7 @@ mod tests {
         naive::Naive,
         vm::{
             Any, IVm, Nullish, ToAny, ToArray, ToObject, error,
+            test::assert_throws,
             unstable::{bigint_any, f64_any},
         },
     };
@@ -47,18 +48,18 @@ mod tests {
             bigint_any(1),
             [].to_object().to_any(),
             [("0".into(), 1.0.to_any())].to_object().to_any(),
-            A::static_function(|_, _| Ok(Any::undefined()), 0, [].to_array(), None).to_any(),
+            A::static_function(|_, _| Any::undefined(), 0, [].to_array(), None).to_any(),
         ];
         for v in values {
-            assert_eq!(v.get_iterator().err(), Some(error::not_iterable()));
+            assert_throws(|| v.get_iterator(), error::not_iterable());
         }
     }
 
     #[test]
     fn iterable() {
         let empty: Any<A> = "".into();
-        assert!(empty.get_iterator().is_ok());
+        assert_eq!(empty.get_iterator().count(), 0);
         let array: Any<A> = [].to_array().to_any();
-        assert!(array.get_iterator().is_ok());
+        assert_eq!(array.get_iterator().count(), 0);
     }
 }

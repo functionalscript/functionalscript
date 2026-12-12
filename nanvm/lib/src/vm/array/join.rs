@@ -8,8 +8,8 @@ impl<A: IVm> Array<A> {
     /// (<https://tc39.es/ecma262/#sec-array.prototype.join>) over a
     /// separator already converted: the elements converted to strings and
     /// joined by it, `undefined` and `null` as the empty string and every
-    /// other element by `ToString`, whose throw is the result. A nested
-    /// array converts through its own `toString`, that is this with `","`.
+    /// other element by `ToString`. A throw stops the conversion immediately.
+    /// A nested array converts through its own `toString`, which joins with `","`.
     /// `Array.prototype.toString` is this with `","` too, and the `String(a)`
     /// conversion of an array (`vm/primitive_coercion.rs`) calls it, so the
     /// two cannot disagree.
@@ -23,7 +23,7 @@ impl<A: IVm> Array<A> {
     /// Destruction still depends on the VM: a consuming wrapper, including
     /// `String(a)`, can overflow when it releases a sole-owned deep `Naive`
     /// receiver. See `nanvm/lib/todo/array-deep-nesting.md`.
-    pub(crate) fn join(&self, separator: String<A>) -> Result<String<A>, Any<A>> {
+    pub(crate) fn join(&self, separator: String<A>) -> String<A> {
         let comma: String<A> = ",".into();
         let mut out: Vec<u16> = Vec::new();
         let mut stack = vec![Frame::new(self.clone(), separator)];
@@ -36,7 +36,7 @@ impl<A: IVm> Array<A> {
                     match Unpacked::from(v) {
                         Unpacked::Array(a) => stack.push(Frame::new(a, comma.clone())),
                         Unpacked::Nullish(_) => {}
-                        other => out.extend(Any::from(other).to_string()?),
+                        other => out.extend(Any::from(other).to_string()),
                     }
                 }
                 None => {
@@ -44,7 +44,7 @@ impl<A: IVm> Array<A> {
                 }
             }
         }
-        Ok(out.into_iter().to_string())
+        out.into_iter().to_string()
     }
 }
 
@@ -75,7 +75,7 @@ mod tests {
 
     type A = Naive;
 
-    fn join(items: Vec<Any<A>>, separator: &str) -> Result<String<A>, Any<A>> {
+    fn join(items: Vec<Any<A>>, separator: &str) -> String<A> {
         items.to_array().join(separator.into())
     }
 
@@ -93,10 +93,10 @@ mod tests {
                 ],
                 ";"
             ),
-            Ok("1;;;2,3;a".into())
+            "1;;;2,3;a".into()
         );
-        assert_eq!(join(vec![], ";"), Ok("".into()));
-        assert_eq!(join(vec![1.0.to_any(), 2.0.to_any()], ""), Ok("12".into()));
+        assert_eq!(join(vec![], ";"), "".into());
+        assert_eq!(join(vec![1.0.to_any(), 2.0.to_any()], ""), "12".into());
     }
 
     /// An array nested far past the stack joins: a chain of single-element
@@ -108,8 +108,8 @@ mod tests {
             let a = nested_arrays(DEPTH, "x".into());
             leak(a.clone());
             let array = Array::try_from(a.clone()).unwrap();
-            assert_eq!(array.join(",".into()), Ok("x".into()));
-            assert_eq!(a.clone().to_string(), Ok("x".into()));
+            assert_eq!(array.join(",".into()), "x".into());
+            assert_eq!(a.clone().to_string(), "x".into());
         });
     }
 
@@ -127,7 +127,7 @@ mod tests {
                 });
             leak(a.clone());
             let array = Array::try_from(a.clone()).unwrap();
-            let joined: String<A> = array.join(";".into()).unwrap();
+            let joined: String<A> = array.join(";".into());
             let text: std::string::String =
                 char::decode_utf16(joined).map(|c| c.unwrap()).collect();
             // The outer separator joins only the top array's own two

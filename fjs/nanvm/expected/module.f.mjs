@@ -17,8 +17,8 @@
  *   numbers so that not even a string literal's escaping is shared.
  *
  * A fixture whose initialization throws is expected to throw: its `module`
- * returns an `Err`, whose value no one compares (an engine's thrown value is
- * its own), its `JSON` is `None`, and its `THROWS` is `true`. Every
+ * panics with a placeholder value (an engine's thrown value is its own),
+ * its `JSON` is `None`, and its `THROWS` is `true`. Every
  * expectation says `THROWS`, so that a compiled fixture which throws where a
  * value is expected, or the reverse, fails by that record and not by whatever
  * the two sides happen to share.
@@ -90,8 +90,8 @@ const throwing = [
     'use nanvm_lib::vm::{Any, IVm, Nullish, ToAny};',
     '',
     '#[rustfmt::skip]',
-    'pub fn module<A: IVm>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {',
-    '    Err(Nullish::Undefined.to_any())',
+    'pub fn module<A: IVm>(_runtime: Any<A>) -> Any<A> {',
+    '    Any::<A>::throw(Nullish::Undefined.to_any())',
     '}',
 ].join('\n')
 

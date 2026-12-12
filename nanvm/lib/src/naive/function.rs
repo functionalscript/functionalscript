@@ -47,7 +47,7 @@ impl IComplex<Naive> for Function {
 }
 
 impl IFunction<Naive> for Function {
-    fn call(&self, args: Array<Naive>) -> Result<Any<Naive>, Any<Naive>> {
+    fn call(&self, args: Array<Naive>) -> Any<Naive> {
         (self.0.code)(self, args)
     }
 

@@ -161,7 +161,7 @@ export const proof = {
         const [state, result] = virtualAt(throwing)(generateExpected())
         assertOk(result)
         const [, tRs] = virtual(state)(readUtf8File(`${expectedDirectory}/t.rs`))
-        assert(assertOk(tRs).includes('Err(Nullish::Undefined.to_any())'))
+        assert(assertOk(tRs).includes('Any::<A>::throw(Nullish::Undefined.to_any())'))
     },
     // A fixture the interpreter cannot load stops the sequence before `mod.rs`
     // is written, as for the compiled fixtures.

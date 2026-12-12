@@ -244,16 +244,15 @@ fn throw_undefined_is_a_throw() {
     assert_eq!(catch(|| call(t, args)), Err(UNDEFINED));
 }
 
-/// A NaNVM function whose Rust code answers `Err`, as the runtime's own
-/// throws do.
+/// A NaNVM function that throws from Rust code.
 #[cfg(panic = "unwind")]
-fn native(_: &<A as IVm>::InternalFunction, _: Array<A>) -> Result<V, V> {
-    Err("TypeError: no".into())
+fn native(_: &<A as IVm>::InternalFunction, _: Array<A>) -> V {
+    crate::vm::throw::<A>("TypeError: no".into())
 }
 
 #[test]
 #[cfg(panic = "unwind")]
-fn a_rust_err_becomes_a_throw() {
+fn a_vm_throw_reaches_the_abi() {
     fresh();
     let f = put(super::super::make_function(
         native,

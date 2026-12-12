@@ -14,13 +14,13 @@ impl<A: IVm> Array<A> {
     /// found and `0` finds `-0`, or `None`. `from` is a [`relative`] position
     /// clamped into the array, `0` for `undefined`. An empty array answers
     /// before `from` is converted.
-    pub(crate) fn index_of(&self, x: &Any<A>, from: Any<A>) -> Result<Option<u32>, Any<A>> {
+    pub(crate) fn index_of(&self, x: &Any<A>, from: Any<A>) -> Option<u32> {
         let len = self.length();
         if len == 0 {
-            return Ok(None);
+            return None;
         }
-        let k = clamped(relative(from, len)?, len);
-        Ok((k..len).find(|&i| self[i] == *x))
+        let k = clamped(relative(from, len), len);
+        (k..len).find(|&i| self[i] == *x)
     }
 }
 
@@ -29,7 +29,7 @@ mod tests {
     use super::Array;
     use crate::{
         naive::Naive,
-        vm::{Any, ToAny, ToArray, unstable::bigint_any},
+        vm::{Any, ToAny, ToArray, error, test::assert_throws, unstable::bigint_any},
     };
 
     type A = Naive;
@@ -39,28 +39,19 @@ mod tests {
     }
     #[test]
     fn finds_by_strict_equality() {
-        assert_eq!(
-            array().index_of(&1.0.to_any(), Any::undefined()),
-            Ok(Some(0))
-        );
-        assert_eq!(
-            array().index_of(&f64::NAN.to_any(), Any::undefined()),
-            Ok(None)
-        );
+        assert_eq!(array().index_of(&1.0.to_any(), Any::undefined()), Some(0));
+        assert_eq!(array().index_of(&f64::NAN.to_any(), Any::undefined()), None);
         assert_eq!(
             array().index_of(&(-0.0f64).to_any(), Any::undefined()),
-            Ok(Some(3))
+            Some(3)
         );
     }
 
     #[test]
     fn from_a_position() {
-        assert_eq!(array().index_of(&1.0.to_any(), 1.0.to_any()), Ok(Some(2)));
-        assert_eq!(
-            array().index_of(&1.0.to_any(), (-2.0f64).to_any()),
-            Ok(Some(2))
-        );
-        assert_eq!(array().index_of(&1.0.to_any(), 4.0.to_any()), Ok(None));
+        assert_eq!(array().index_of(&1.0.to_any(), 1.0.to_any()), Some(2));
+        assert_eq!(array().index_of(&1.0.to_any(), (-2.0f64).to_any()), Some(2));
+        assert_eq!(array().index_of(&1.0.to_any(), 4.0.to_any()), None);
     }
 
     #[test]
@@ -68,8 +59,11 @@ mod tests {
         let one: Any<A> = bigint_any(1);
         assert_eq!(
             Array::<A>::default().index_of(&1.0.to_any(), one.clone()),
-            Ok(None)
+            None
         );
-        assert!(array().index_of(&1.0.to_any(), one).is_err());
+        assert_throws(
+            || array().index_of(&1.0.to_any(), one),
+            error::bigint_to_number(),
+        );
     }
 }

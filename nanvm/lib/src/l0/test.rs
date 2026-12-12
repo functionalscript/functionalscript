@@ -39,8 +39,8 @@ fn object<'a>(properties: impl IntoIterator<Item = (&'a str, V)>) -> V {
 }
 
 /// `(a, b) => [a, b]`.
-fn pair(_: &<A as IVm>::InternalFunction, args: Array<A>) -> Result<V, V> {
-    Ok(args.to_any())
+fn pair(_: &<A as IVm>::InternalFunction, args: Array<A>) -> V {
+    args.to_any()
 }
 
 fn f2() -> V {
@@ -182,17 +182,17 @@ fn functions() {
     assert_eq!(text(&f), s("(a, b) => [a, b]"));
     assert_eq!(text(&make_function(pair, array([]), 0, None)), undefined());
     let args = array([n(1.0), n(2.0)]);
-    let r = call(&f, &args).unwrap();
+    let r = call(&f, &args);
     assert!(same(&r, &args));
 }
 
 #[test]
 fn frames() {
-    fn first(self_: &<A as IVm>::InternalFunction, _: Array<A>) -> Result<V, V> {
-        Ok(frame(self_, 0))
+    fn first(self_: &<A as IVm>::InternalFunction, _: Array<A>) -> V {
+        frame(self_, 0)
     }
     let f = make_function(first, array([s("x")]), 0, None);
-    assert_eq!(call(&f, &array([])).unwrap(), s("x"));
+    assert_eq!(call(&f, &array([])), s("x"));
 }
 
 #[test]
@@ -369,8 +369,8 @@ mod traps {
     #[test]
     #[should_panic(expected = "l0.frame: not an index")]
     fn frame_past() {
-        fn second(self_: &<A as IVm>::InternalFunction, _: Array<A>) -> Result<V, V> {
-            Ok(frame(self_, 1))
+        fn second(self_: &<A as IVm>::InternalFunction, _: Array<A>) -> V {
+            frame(self_, 1)
         }
         let _ = call(&make_function(second, array([n(1.0)]), 0, None), &array([]));
     }

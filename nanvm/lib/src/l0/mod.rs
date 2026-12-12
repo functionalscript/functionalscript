@@ -5,7 +5,7 @@
 //! One function per L0 function, under its L0 name, generic over [`IVm`].
 //! The types are Rust's, not the ABI's: an index is a `u32`, the bytes of
 //! a string or a bigint are a slice, a container is built through a
-//! [`Builder`], and [`call`] answers a `Result`. `dup` and `drop` are
+//! [`Builder`], and [`call`] returns the value directly. `dup` and `drop` are
 //! `Clone` and `Drop`, and an argument is borrowed unless the design says
 //! the function takes it.
 //!
@@ -421,9 +421,8 @@ pub fn make_function<A: IVm>(
     A::static_function(code, length, frame, text).to_any()
 }
 
-/// L0 `call`: `f` called with `args`, a sealed array. `Err` is a thrown
-/// value, status 1 in the ABI.
-pub fn call<A: IVm>(f: &Any<A>, args: &Any<A>) -> Result<Any<A>, Any<A>> {
+/// L0 `call`: `f` called with `args`, a sealed array. A VM throw unwinds.
+pub fn call<A: IVm>(f: &Any<A>, args: &Any<A>) -> Any<A> {
     let f = as_function("call", f);
     f.call(as_array("call", args))
 }

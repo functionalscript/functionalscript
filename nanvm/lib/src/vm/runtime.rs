@@ -6,7 +6,7 @@
 //! the body of the `in` operator — built
 //! once by whoever runs compiled modules and handed to each as its
 //! parameter: a compiled module reads a static function from it,
-//! `static_read(&runtime, "Object.is")?`, which calls `static` with the id
+//! `static_read(&runtime, "Object.is")`, which calls `static` with the id
 //! ([`unstable::static_read`](crate::vm::unstable::static_read)), a
 //! call step asks its `dot` for the function a member's body answers for
 //! the receiver, after the receiver's own property and before the native
@@ -31,21 +31,22 @@ mod tests {
     use crate::vm::test::function::{returns, throws};
     use crate::{
         naive::Naive,
-        vm::{Any, BigInt, ToAny, ToArray, ToObject, error, unstable::static_read},
+        vm::{
+            Any, BigInt, ToAny, ToArray, ToObject, error, test::assert_throws,
+            unstable::static_read,
+        },
     };
 
     type A = Naive;
 
     /// A property of the runtime value, by its key: `static`, `dot`.
     fn at(value: &Any<A>, key: &str) -> Any<A> {
-        Any::dot(value.clone(), key.into()).end().unwrap()
+        Any::dot(value.clone(), key.into()).end()
     }
 
     /// The function the runtime's `static` answers for an id.
     fn static_at(rt: &Any<A>, id: &str) -> Any<A> {
-        at(rt, "static")
-            .call([id.into()].to_array().to_any())
-            .unwrap()
+        at(rt, "static").call([id.into()].to_array().to_any())
     }
 
     /// The runtime as a value: the export object with its two functions.
@@ -59,55 +60,47 @@ mod tests {
     /// member as a value — or `undefined`.
     #[test]
     fn value() {
-        let rt: Any<A> = runtime::<A>().unwrap();
+        let rt: Any<A> = runtime::<A>();
         let is = static_at(&rt, "Object.is");
         assert_eq!(
             is.clone().to_string(),
-            Ok("function is() { [native code] }".into())
+            "function is() { [native code] }".into()
         );
-        assert_eq!(
-            Any::dot(is.clone(), "length".into()).end(),
-            Ok(2.0.to_any())
-        );
+        assert_eq!(Any::dot(is.clone(), "length".into()).end(), 2.0.to_any());
         let call = |a: Any<A>, b: Any<A>| is.clone().call([a, b].to_array().to_any());
-        assert_eq!(call((-0.0).to_any(), 0.0.to_any()), Ok(false.to_any()));
-        assert_eq!(
-            call(f64::NAN.to_any(), f64::NAN.to_any()),
-            Ok(true.to_any())
-        );
-        assert_eq!(call("a".into(), "a".into()), Ok(true.to_any()));
+        assert_eq!(call((-0.0).to_any(), 0.0.to_any()), false.to_any());
+        assert_eq!(call(f64::NAN.to_any(), f64::NAN.to_any()), true.to_any());
+        assert_eq!(call("a".into(), "a".into()), true.to_any());
         let again = static_at(&rt, "Object.is");
         assert_eq!(is, again);
         assert!(is.same_value(&again));
         let is_nan = static_at(&rt, "Number.isNaN");
         assert_eq!(
             is_nan.clone().to_string(),
-            Ok("function isNaN() { [native code] }".into())
+            "function isNaN() { [native code] }".into()
         );
         assert_ne!(is, is_nan);
         let entries = static_at(&rt, "Object.entries");
         assert_eq!(
             entries.clone().to_string(),
-            Ok("function entries() { [native code] }".into())
+            "function entries() { [native code] }".into()
         );
         assert_eq!(
             Any::dot(entries.clone(), "length".into()).end(),
-            Ok(1.0.to_any())
+            1.0.to_any()
         );
-        let pairs = entries
-            .clone()
-            .call(["ab".into()].to_array().to_any())
-            .unwrap();
+        let pairs = entries.clone().call(["ab".into()].to_array().to_any());
         assert_eq!(pairs.to_json(), Ok(r#"[["0","a"],["1","b"]]"#.into()));
-        assert!(entries.call([].to_array().to_any()).is_err());
+        assert_throws(
+            || entries.call([].to_array().to_any()),
+            error::nullish_to_object(),
+        );
         for id in ["Object.keys", "Math.max", "Object", "is", "toString", ""] {
             assert!(static_at(&rt, id).is_nullish(), "{id}");
         }
         let dot = at(&rt, "dot");
         let dispatch = |receiver: Any<A>, key: &str| {
-            dot.clone()
-                .call([receiver, key.into()].to_array().to_any())
-                .unwrap()
+            dot.clone().call([receiver, key.into()].to_array().to_any())
         };
         assert!(dispatch(1.0.to_any(), "startsWith").is_nullish());
         assert!(dispatch("abc".into(), "slice").is_nullish());
@@ -117,11 +110,11 @@ mod tests {
         let on_abc = dispatch("abc".into(), "startsWith");
         assert_ne!(
             on_abc.clone().to_string(),
-            Ok("function startsWith() { [native code] }".into())
+            "function startsWith() { [native code] }".into()
         );
         assert_eq!(
             on_abc.call(["bc".into(), 1.0.to_any()].to_array().to_any()),
-            Ok(true.to_any())
+            true.to_any()
         );
     }
 
@@ -131,16 +124,16 @@ mod tests {
     /// answer `undefined` — the one refusal whatever the id names.
     #[test]
     fn static_read_by_path() {
-        let rt: Any<A> = runtime::<A>().unwrap();
-        let is = static_read(&rt, "Object.is").unwrap();
+        let rt: Any<A> = runtime::<A>();
+        let is = static_read(&rt, "Object.is");
         assert_eq!(is, static_at(&rt, "Object.is"));
-        assert_eq!(static_read(&rt, "Object.is").unwrap(), is);
+        assert_eq!(static_read(&rt, "Object.is"), is);
         assert_eq!(
-            static_read(&rt, "Object.entries").unwrap(),
+            static_read(&rt, "Object.entries"),
             static_at(&rt, "Object.entries")
         );
         for path in ["Object.keys", "Math.max", "Object", "Math"] {
-            assert_eq!(static_read(&rt, path), Err(error::no_static_function(path)));
+            assert_throws(|| static_read(&rt, path), error::no_static_function(path));
         }
     }
 
@@ -152,47 +145,52 @@ mod tests {
     /// wins over the bigint position's `TypeError`.
     #[test]
     fn member_call_through_the_value() {
-        let rt: Any<A> = runtime::<A>().unwrap();
+        let rt: Any<A> = runtime::<A>();
         let key: Any<A> = "startsWith".into();
         assert_eq!(
             1.0.to_any::<A>()
                 .dot(key.clone())
                 .option_call(&rt, || panic!("the arguments of a skipped call"))
                 .end(),
-            Ok(Any::undefined())
+            Any::undefined()
         );
         let abc: Any<A> = "abc".into();
-        let args = || Ok(["ab".into()].to_array().to_any());
+        let args = || ["ab".into()].to_array().to_any();
         assert_eq!(
             abc.clone().dot(key.clone()).end_call(&rt, args),
-            Ok(true.to_any())
+            true.to_any()
         );
         assert_eq!(
             abc.clone().dot(key.clone()).option_call(&rt, args).end(),
-            Ok(true.to_any())
+            true.to_any()
         );
         assert_eq!(
             abc.clone()
                 .dot(key.clone())
-                .end_call(&rt, || Ok(["bc".into(), 1.0.to_any()].to_array().to_any())),
-            Ok(true.to_any())
+                .end_call(&rt, || ["bc".into(), 1.0.to_any()].to_array().to_any()),
+            true.to_any()
         );
-        assert!(
-            abc.clone()
-                .dot(key.clone())
-                .end_call(&rt, || Ok(["a".into(), BigInt::<A>::from(0i64).to_any()]
-                    .to_array()
-                    .to_any()))
-                .is_err()
+        assert_throws(
+            || {
+                abc.clone().dot(key.clone()).end_call(&rt, || {
+                    ["a".into(), BigInt::<A>::from(0i64).to_any()]
+                        .to_array()
+                        .to_any()
+                })
+            },
+            error::mixed_numeric_operands(),
         );
         let boom = throws("A".into());
         let search: Any<A> = [("toString".into(), boom)].to_object().to_any();
-        assert_eq!(
-            abc.dot(key)
-                .end_call(&rt, || Ok([search, BigInt::<A>::from(0i64).to_any()]
-                    .to_array()
-                    .to_any())),
-            Err("A".into())
+        assert_throws(
+            || {
+                abc.dot(key).end_call(&rt, || {
+                    [search, BigInt::<A>::from(0i64).to_any()]
+                        .to_array()
+                        .to_any()
+                })
+            },
+            "A".into(),
         );
     }
 }

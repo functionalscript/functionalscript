@@ -7,14 +7,11 @@ mod independent;
 use nanvm_harness::runtime;
 use nanvm_lib::{
     naive::Naive,
-    vm::{Array, Function, Nullish, Object, ToAny, ToArray},
+    vm::{Array, Function, Nullish, Object, ToAny, ToArray, catch_throw},
 };
 
 fn exports() -> Object<Naive> {
-    independent::module::<Naive>(runtime())
-        .unwrap()
-        .try_into()
-        .unwrap()
+    independent::module::<Naive>(runtime()).try_into().unwrap()
 }
 
 fn function(exports: &Object<Naive>, name: &str) -> Function<Naive> {
@@ -29,7 +26,6 @@ fn independent_shared_calls_run_deeply_for_both_selections() {
         for selected in [false, true] {
             assert_eq!(
                 call.call([n.to_any(), selected.to_any()].to_array())
-                    .unwrap()
                     .to_json(),
                 Ok("0".into()),
                 "({n}, {selected})"
@@ -49,16 +45,14 @@ fn independent_recipes_keep_distinct_argument_vectors() {
         (true, right.clone(), left.clone()),
     ] {
         let result = Array::try_from(
-            call.call([2.0.to_any(), selected.to_any(), left.clone(), right.clone()].to_array())
-                .unwrap(),
+            call.call([2.0.to_any(), selected.to_any(), left.clone(), right.clone()].to_array()),
         )
         .unwrap();
         assert_eq!(result[0], expected_left);
         assert_eq!(result[1], expected_right);
     }
     let shared = Array::try_from(
-        call.call([2.0.to_any(), true.to_any(), left.clone(), left.clone()].to_array())
-            .unwrap(),
+        call.call([2.0.to_any(), true.to_any(), left.clone(), left.clone()].to_array()),
     )
     .unwrap();
     assert_eq!(shared[0], left);
@@ -73,8 +67,7 @@ fn independent_recipes_keep_distinct_argument_vectors() {
                 right.clone(),
             ]
             .to_array(),
-        )
-        .unwrap(),
+        ),
     )
     .unwrap();
     assert_eq!(deep[0], right);
@@ -94,21 +87,23 @@ fn only_the_selected_recipe_evaluates_its_failing_extra_argument() {
     ] {
         assert_eq!(
             call.call([n.to_any(), selected.to_any(), fail.to_any()].to_array())
-                .unwrap()
                 .to_json(),
             Ok("0".into())
         );
     }
-    assert!(
-        call.call([1.0.to_any(), true.to_any(), true.to_any()].to_array())
+    if cfg!(panic = "unwind") {
+        assert!(
+            catch_throw::<Naive, _>(
+                || call.call([1.0.to_any(), true.to_any(), true.to_any()].to_array())
+            )
             .is_err()
-    );
+        );
+    }
 }
 
 fn snapshot(call: &Function<Naive>, n: f64, selected: bool) -> Array<Naive> {
     let result = Array::try_from(
-        call.call([n.to_any(), selected.to_any(), Nullish::Null.to_any()].to_array())
-            .unwrap(),
+        call.call([n.to_any(), selected.to_any(), Nullish::Null.to_any()].to_array()),
     )
     .unwrap();
     assert_eq!(result[0], result[1]);
@@ -117,7 +112,7 @@ fn snapshot(call: &Function<Naive>, n: f64, selected: bool) -> Array<Naive> {
     assert_ne!(result[0], result[3]);
     let read = Function::try_from(result[2].clone()).unwrap();
     assert_eq!(read.length(), 0);
-    assert_eq!(read.call([].to_array()).unwrap(), result[0]);
+    assert_eq!(read.call([].to_array()), result[0]);
     result
 }
 
@@ -131,6 +126,6 @@ fn allocations_and_captured_readers_keep_their_invocation() {
         let next = snapshot(&call, 2.0, selected);
         assert_ne!(first[0], next[0]);
         assert_ne!(first[3], next[3]);
-        assert_eq!(held.call([].to_array()).unwrap(), first[0]);
+        assert_eq!(held.call([].to_array()), first[0]);
     }
 }

@@ -8,8 +8,7 @@ use crate::vm::{Any, Array, IVm};
 /// `Function::new(self_.clone())`, an `Rc`-cheap clone of the same value.
 /// The arguments come by value, as every operator on `Any` takes its
 /// operands.
-pub type StaticCode<A> =
-    fn(self_: &<A as IVm>::InternalFunction, args: Array<A>) -> Result<Any<A>, Any<A>>;
+pub type StaticCode<A> = fn(self_: &<A as IVm>::InternalFunction, args: Array<A>) -> Any<A>;
 
 /// A VM that makes a function out of a Rust static function: every VM,
 /// since [`IVm::static_function`] is the capability itself. The name is

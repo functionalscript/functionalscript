@@ -4,50 +4,50 @@ use crate::harness::*;
 
 #[allow(clippy::if_same_then_else)]
 pub fn run<A: IStaticFunction>() {
-    let rt: Any<A> = runtime::<A>().unwrap();
-    check::<A>("all", scope(|| {
-        Any::dot([f64_any(0x3ff0000000000000), f64_any(0x4000000000000000)].to_array().to_any(), string_any("every")).end_call(&rt, || Ok([A::static_function(|_self, _args| {
+    let rt: Any<A> = runtime::<A>();
+    check::<A>("all", || {
+        Any::dot([f64_any(0x3ff0000000000000), f64_any(0x4000000000000000)].to_array().to_any(), string_any("every")).end_call(&rt, || [A::static_function(|_self, _args| {
             let _b132: Any<A> = _args.rest(0).to_any();
             Any::dot(_b132.clone(), f64_any(0x0000000000000000)).end()
-        }, 0, [rt.clone()].to_array(), Some("(...$0)=>$0[0]")).to_any()].to_array().to_any()))
-    }), true.to_any());
-    check::<A>("one", scope(|| {
-        Any::dot([f64_any(0x3ff0000000000000), f64_any(0x0000000000000000), f64_any(0x4000000000000000)].to_array().to_any(), string_any("every")).end_call(&rt, || Ok([A::static_function(|_self, _args| {
+        }, 0, [rt.clone()].to_array(), Some("(...$0)=>$0[0]")).to_any()].to_array().to_any())
+    }, true.to_any());
+    check::<A>("one", || {
+        Any::dot([f64_any(0x3ff0000000000000), f64_any(0x0000000000000000), f64_any(0x4000000000000000)].to_array().to_any(), string_any("every")).end_call(&rt, || [A::static_function(|_self, _args| {
             let _b132: Any<A> = _args.rest(0).to_any();
             Any::dot(_b132.clone(), f64_any(0x0000000000000000)).end()
-        }, 0, [rt.clone()].to_array(), Some("(...$0)=>$0[0]")).to_any()].to_array().to_any()))
-    }), false.to_any());
-    check::<A>("empty", scope(|| {
-        Any::dot(Array::default().to_any(), string_any("every")).end_call(&rt, || Ok([A::static_function(|_self, _args| {
+        }, 0, [rt.clone()].to_array(), Some("(...$0)=>$0[0]")).to_any()].to_array().to_any())
+    }, false.to_any());
+    check::<A>("empty", || {
+        Any::dot(Array::default().to_any(), string_any("every")).end_call(&rt, || [A::static_function(|_self, _args| {
             let _b132: Any<A> = _args.rest(0).to_any();
             Any::dot(_b132.clone(), f64_any(0x0000000000000000)).end()
-        }, 0, [rt.clone()].to_array(), Some("(...$0)=>$0[0]")).to_any()].to_array().to_any()))
-    }), true.to_any());
-    check::<A>("stops", scope(|| {
-        Any::dot([Object::default().to_any(), Nullish::Null.to_any()].to_array().to_any(), string_any("every")).end_call(&rt, || Ok([A::static_function(|_self, _args| {
+        }, 0, [rt.clone()].to_array(), Some("(...$0)=>$0[0]")).to_any()].to_array().to_any())
+    }, true.to_any());
+    check::<A>("stops", || {
+        Any::dot([Object::default().to_any(), Nullish::Null.to_any()].to_array().to_any(), string_any("every")).end_call(&rt, || [A::static_function(|_self, _args| {
             let _b218: Any<A> = _args.rest(0).to_any();
-            Any::dot((Any::dot(_b218.clone(), f64_any(0x0000000000000000)).end())?, string_any("x")).end()
-        }, 0, [rt.clone()].to_array(), Some("(...$0)=>$0[0].x")).to_any()].to_array().to_any()))
-    }), false.to_any());
-    check_throws::<A>("reachesThrow", scope(|| {
-        Any::dot([[(string_key("x"), f64_any(0x3ff0000000000000))].to_object().to_any(), Nullish::Null.to_any()].to_array().to_any(), string_any("every")).end_call(&rt, || Ok([A::static_function(|_self, _args| {
+            Any::dot(Any::dot(_b218.clone(), f64_any(0x0000000000000000)).end(), string_any("x")).end()
+        }, 0, [rt.clone()].to_array(), Some("(...$0)=>$0[0].x")).to_any()].to_array().to_any())
+    }, false.to_any());
+    check_throws::<A>("reachesThrow", || {
+        Any::dot([[(string_key("x"), f64_any(0x3ff0000000000000))].to_object().to_any(), Nullish::Null.to_any()].to_array().to_any(), string_any("every")).end_call(&rt, || [A::static_function(|_self, _args| {
             let _b218: Any<A> = _args.rest(0).to_any();
-            Any::dot((Any::dot(_b218.clone(), f64_any(0x0000000000000000)).end())?, string_any("x")).end()
-        }, 0, [rt.clone()].to_array(), Some("(...$0)=>$0[0].x")).to_any()].to_array().to_any()))
-    }));
-    check_throws::<A>("everyNotAFunction", scope(|| { Any::dot([f64_any(0x3ff0000000000000)].to_array().to_any(), string_any("every")).end_call(&rt, || Ok([f64_any(0x3ff0000000000000)].to_array().to_any())) }));
-    check_throws::<A>("everyEmptyNotAFunction", scope(|| { Any::dot(Array::default().to_any(), string_any("every")).end_call(&rt, || Ok([Nullish::Null.to_any()].to_array().to_any())) }));
-    check_throws::<A>("everyNoCallback", scope(|| { Any::dot(Array::default().to_any(), string_any("every")).end_call(&rt, || Ok(Array::default().to_any())) }));
-    check::<A>("everyThisArg", scope(|| {
-        Any::dot([[(string_key("x"), f64_any(0x3ff0000000000000))].to_object().to_any()].to_array().to_any(), string_any("every")).end_call(&rt, || Ok([A::static_function(|_self, _args| {
+            Any::dot(Any::dot(_b218.clone(), f64_any(0x0000000000000000)).end(), string_any("x")).end()
+        }, 0, [rt.clone()].to_array(), Some("(...$0)=>$0[0].x")).to_any()].to_array().to_any())
+    });
+    check_throws::<A>("everyNotAFunction", || { Any::dot([f64_any(0x3ff0000000000000)].to_array().to_any(), string_any("every")).end_call(&rt, || [f64_any(0x3ff0000000000000)].to_array().to_any()) });
+    check_throws::<A>("everyEmptyNotAFunction", || { Any::dot(Array::default().to_any(), string_any("every")).end_call(&rt, || [Nullish::Null.to_any()].to_array().to_any()) });
+    check_throws::<A>("everyNoCallback", || { Any::dot(Array::default().to_any(), string_any("every")).end_call(&rt, || Array::default().to_any()) });
+    check::<A>("everyThisArg", || {
+        Any::dot([[(string_key("x"), f64_any(0x3ff0000000000000))].to_object().to_any()].to_array().to_any(), string_any("every")).end_call(&rt, || [A::static_function(|_self, _args| {
             let _b224: Any<A> = _args.rest(0).to_any();
-            Any::dot((Any::dot(_b224.clone(), f64_any(0x0000000000000000)).end())?, string_any("x")).end()
-        }, 0, [rt.clone()].to_array(), Some("(...$0)=>$0[0].x")).to_any(), [(string_key("x"), f64_any(0x0000000000000000))].to_object().to_any()].to_array().to_any()))
-    }), true.to_any());
-    check_throws::<A>("everyObject", scope(|| {
-        Any::dot(Object::default().to_any(), string_any("every")).end_call(&rt, || Ok([A::static_function(|_self, _args| {
+            Any::dot(Any::dot(_b224.clone(), f64_any(0x0000000000000000)).end(), string_any("x")).end()
+        }, 0, [rt.clone()].to_array(), Some("(...$0)=>$0[0].x")).to_any(), [(string_key("x"), f64_any(0x0000000000000000))].to_object().to_any()].to_array().to_any())
+    }, true.to_any());
+    check_throws::<A>("everyObject", || {
+        Any::dot(Object::default().to_any(), string_any("every")).end_call(&rt, || [A::static_function(|_self, _args| {
             let _b174: Any<A> = _args.rest(0).to_any();
-            Any::dot((Any::dot(_b174.clone(), f64_any(0x0000000000000000)).end())?, string_any("x")).end()
-        }, 0, [rt.clone()].to_array(), Some("(...$0)=>$0[0].x")).to_any()].to_array().to_any()))
-    }));
+            Any::dot(Any::dot(_b174.clone(), f64_any(0x0000000000000000)).end(), string_any("x")).end()
+        }, 0, [rt.clone()].to_array(), Some("(...$0)=>$0[0].x")).to_any()].to_array().to_any())
+    });
 }

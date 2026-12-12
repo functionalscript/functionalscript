@@ -20,7 +20,7 @@ pub use nanvm_lib::vm::{
 
 use nanvm_lib::{
     common::sized_index::SizedIndex,
-    vm::{Property, Unpacked},
+    vm::{Property, Unpacked, catch_throw},
 };
 
 /// An `Any` holding the corpus's `() => undefined`, with the text the
@@ -29,7 +29,7 @@ use nanvm_lib::{
 /// corpus bounds on `IStaticFunction`, the capability `naive` has.
 pub fn function_any<A: IStaticFunction>() -> Any<A> {
     A::static_function(
-        |_, _| Ok(Nullish::Undefined.to_any()),
+        |_, _| Nullish::Undefined.to_any(),
         0,
         [].to_array(),
         Some("()=>undefined"),
@@ -66,17 +66,9 @@ fn same<A: IVm>(a: &Any<A>, b: &Any<A>) -> bool {
     }
 }
 
-/// The scope of a case that nests an operation in an eager position: its
-/// temporaries bound inside the closure with their `?`, and the root's own
-/// `Result` the closure's answer, handed to `check` whole. A name for the
-/// call rather than `(|| …)()`, which clippy calls redundant.
-pub fn scope<A: IVm>(f: impl FnOnce() -> Result<Any<A>, Any<A>>) -> Result<Any<A>, Any<A>> {
-    f()
-}
-
 /// Checks that an operator returned `expected`.
-pub fn check<A: IVm>(case: &str, result: Result<Any<A>, Any<A>>, expected: Any<A>) {
-    match result {
+pub fn check<A: IVm>(case: &str, evaluate: impl FnOnce() -> Any<A>, expected: Any<A>) {
+    match catch_throw::<A, _>(evaluate) {
         Ok(v) => assert!(same(&v, &expected), "{case}: {v:?} is not {expected:?}"),
         Err(e) => panic!("{case}: unexpected throw: {e:?}"),
     }
@@ -85,9 +77,12 @@ pub fn check<A: IVm>(case: &str, result: Result<Any<A>, Any<A>>, expected: Any<A
 /// Checks that an operator threw.
 ///
 /// The thrown value is engine-specific, so the shared data does not describe
-/// it and nothing here asserts on it.
-pub fn check_throws<A: IVm>(case: &str, result: Result<Any<A>, Any<A>>) {
-    if let Ok(v) = result {
+/// it and nothing here asserts on it. Run these cases only when panics
+/// unwind. On aborting targets a throw would terminate the whole suite.
+pub fn check_throws<A: IVm>(case: &str, evaluate: impl FnOnce() -> Any<A>) {
+    if cfg!(panic = "unwind")
+        && let Ok(v) = catch_throw::<A, _>(evaluate)
+    {
         panic!("{case}: expected a throw, got {v:?}");
     }
 }

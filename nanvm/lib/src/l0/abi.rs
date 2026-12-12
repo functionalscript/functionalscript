@@ -23,8 +23,8 @@
 //! - **A throw traps**
 //!   ([`l0-throw-trap.md`](../../../../doc/sasha-gil/wasm/l0-throw-trap.md)).
 //!   [`throw`] keeps the value and traps: in WASM it reaches `unreachable`,
-//!   and here it panics with [`Thrown`]. A throw from NaNVM's own Rust code
-//!   is an `Err`, turned into a [`throw`] only at the export, in [`call`],
+//!   and here it panics with [`Thrown`]. [`call`] translates a VM throw
+//!   from native Rust code to the same ABI trap at the boundary,
 //!   so nothing is borrowed or half made when it traps. The host reads it
 //!   through [`has_thrown`], [`thrown`] and [`recover`], with [`enter`]
 //!   and [`leave`] around each call, which are not L0
@@ -504,14 +504,14 @@ pub fn add_code(code: Code) -> i32 {
 
 /// The one Rust code of every function L0 makes: it reads the code index
 /// from the frame and runs that code on two handles it frees after.
-fn run(self_: &<A as IVm>::InternalFunction, args: Array<A>) -> Result<V, V> {
+fn run(self_: &<A as IVm>::InternalFunction, args: Array<A>) -> V {
     let index = super::to_f64(&A::frame(self_)[0]) as usize;
     let code = with(|s| s.table[index]);
     let handles = Handles([
         put(Function::<A>::new(self_.clone()).to_any()),
         put(args.to_any()),
     ]);
-    Ok(take("call", code(handles.0[0], handles.0[1])))
+    take("call", code(handles.0[0], handles.0[1]))
 }
 
 /// Frees borrowed handles, also when a throw unwinds past them natively.
@@ -564,7 +564,7 @@ pub fn make_function(code: i32, frame: i64, length: i32, text: i64) -> i64 {
 pub fn call(f: i64, args: i64) -> i64 {
     let f = get("call", f);
     let args = get("call", args);
-    match super::call(&f, &args) {
+    match crate::vm::catch_throw::<A, _>(|| super::call(&f, &args)) {
         Ok(v) => put(v),
         Err(e) => throw(put(e)),
     }

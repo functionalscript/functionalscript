@@ -954,7 +954,7 @@ export const proof = {
             assertEq(fjsRoundTrip('export default typeof (1 + 2) === typeof typeof [];'), 'export default typeof (1+2)===typeof typeof [];')
             assertEq(fjsRoundTrip('export default Number(" 4 ") + Number(1n) * -Number([7]);'), 'export default Number(" 4 ")+Number(1n)*-Number([7]);')
             assertEq(compileSource('export default Number("0x10");')('output.json'), '16')
-            assert(compileSource('export default Number("0x10");')('output.rs').includes('(Any::number(string_any("0x10")))?'))
+            assert(compileSource('export default Number("0x10");')('output.rs').includes('Any::number(string_any("0x10"))'))
             assertEq(fjsRoundTrip('export default (1 + 2).x;'), 'export default (1+2).x;')
             assertEq(fjsRoundTrip('export default (-[1])[0];'), 'export default (-[1])[0];')
             assertEq(fjsRoundTrip('export default -((...a) => 1);'), 'export default -(()=>1);')
@@ -1177,8 +1177,8 @@ use nanvm_lib::vm::{Any, IVm, ToAny, ToObject};
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else)]
-pub fn module<A: IVm>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
-    Ok([(string_key("default"), (Any::dot([(string_key("b"), f64_any(0x3ff0000000000000))].to_object().to_any(), string_any("b")).end())?)].to_object().to_any())
+pub fn module<A: IVm>(_runtime: Any<A>) -> Any<A> {
+    [(string_key("default"), Any::dot([(string_key("b"), f64_any(0x3ff0000000000000))].to_object().to_any(), string_any("b")).end())].to_object().to_any()
 }
 `)
         },
@@ -1194,8 +1194,8 @@ use nanvm_lib::vm::{Any, IVm, ToAny, ToArray, ToObject};
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else)]
-pub fn module<A: IVm>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
-    Ok([(string_key("default"), (Any::dot([f64_any(0x3ff0000000000000)].to_array().to_any(), f64_any(0x0000000000000000)).end())?)].to_object().to_any())
+pub fn module<A: IVm>(_runtime: Any<A>) -> Any<A> {
+    [(string_key("default"), Any::dot([f64_any(0x3ff0000000000000)].to_array().to_any(), f64_any(0x0000000000000000)).end())].to_object().to_any()
 }
 `)
         },
@@ -1219,7 +1219,7 @@ pub fn module<A: IVm>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
         // data outputs evaluate the module and report the throw as theirs.
         nullishBase: () => {
             assert(compileSource('const a = null; export default a.x;')('output.rs')
-                .includes('(Any::dot(Nullish::Null.to_any(), string_any("x")).end())?'))
+                .includes('Any::dot(Nullish::Null.to_any(), string_any("x")).end()'))
         },
         // A bigint outside `i64` is written as its sign and `u64` words,
         // which a literal's own text cannot be.
@@ -1227,45 +1227,45 @@ pub fn module<A: IVm>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
             assert(compileSource('export default 9223372036854775808n;')('output.rs')
                 .includes('bigint_any_words(false, &[0x8000000000000000])'))
         },
-        // Single-use operators stay inline, with `?` propagating each failure
-        // through the module's Result. Common placement gives shared values
-        // their own binding. Negated literals remain folded number leaves.
+        // Single-use operators stay inline and produce their values directly.
+        // Common placement gives shared values their own binding.
+        // Negated literals remain folded number leaves.
         operators: () => {
             /** The lines of the module's body. @type {(source: string) => readonly string[]} */
             const body = source => compileSource(source)('output.rs').split('\n').filter(line => line.startsWith('    '))
             /** @type {(source: string, value: string) => void} */
             const expect = (source, value) => assertStructurallySame(body(source), [
-                `    Ok([(string_key("default"), ${value})].to_object().to_any())`,
+                `    [(string_key("default"), ${value})].to_object().to_any()`,
             ])
             const one = 'f64_any(0x3ff0000000000000)'
             const two = 'f64_any(0x4000000000000000)'
-            expect('export default 1 + 2;', `(${one} + ${two})?`)
-            expect('export default 1 - 2;', `(${one} - ${two})?`)
-            expect('export default 1 * 2;', `(${one} * ${two})?`)
-            expect('export default 1 / 2;', `(${one} / ${two})?`)
-            expect('export default 1 % 2;', `(${one} % ${two})?`)
-            expect('export default 1 ** 2;', `(Any::pow(${one}, ${two}))?`)
-            expect('export default 1 === 2;', `(strict_eq(${one}, ${two}))?`)
-            expect('export default 1 !== 2;', `(strict_ne(${one}, ${two}))?`)
-            expect('export default 1 < 2;', `(Any::lt(${one}, ${two}))?`)
-            expect('export default 1 <= 2;', `(Any::le(${one}, ${two}))?`)
-            expect('export default 1 > 2;', `(Any::gt(${one}, ${two}))?`)
-            expect('export default 1 >= 2;', `(Any::ge(${one}, ${two}))?`)
-            expect('export default 1 & 2;', `(${one} & ${two})?`)
-            expect('export default 1 | 2;', `(${one} | ${two})?`)
-            expect('export default 1 ^ 2;', `(${one} ^ ${two})?`)
-            expect('export default 1 << 2;', `(${one} << ${two})?`)
-            expect('export default 1 >> 2;', `(${one} >> ${two})?`)
-            expect('export default 1 >>> 2;', `(Any::unsigned_right_shift(${one}, ${two}))?`)
-            expect('export default ~1;', `(Any::bitwise_not(${one}))?`)
-            expect('export default -"a";', '(<Any<A> as core::ops::Neg>::neg(string_any("a")))?')
+            expect('export default 1 + 2;', `${one} + ${two}`)
+            expect('export default 1 - 2;', `${one} - ${two}`)
+            expect('export default 1 * 2;', `${one} * ${two}`)
+            expect('export default 1 / 2;', `${one} / ${two}`)
+            expect('export default 1 % 2;', `${one} % ${two}`)
+            expect('export default 1 ** 2;', `Any::pow(${one}, ${two})`)
+            expect('export default 1 === 2;', `strict_eq(${one}, ${two})`)
+            expect('export default 1 !== 2;', `strict_ne(${one}, ${two})`)
+            expect('export default 1 < 2;', `Any::lt(${one}, ${two})`)
+            expect('export default 1 <= 2;', `Any::le(${one}, ${two})`)
+            expect('export default 1 > 2;', `Any::gt(${one}, ${two})`)
+            expect('export default 1 >= 2;', `Any::ge(${one}, ${two})`)
+            expect('export default 1 & 2;', `${one} & ${two}`)
+            expect('export default 1 | 2;', `${one} | ${two}`)
+            expect('export default 1 ^ 2;', `${one} ^ ${two}`)
+            expect('export default 1 << 2;', `${one} << ${two}`)
+            expect('export default 1 >> 2;', `${one} >> ${two}`)
+            expect('export default 1 >>> 2;', `Any::unsigned_right_shift(${one}, ${two})`)
+            expect('export default ~1;', `Any::bitwise_not(${one})`)
+            expect('export default -"a";', '<Any<A> as core::ops::Neg>::neg(string_any("a"))')
             // Nested single-use operands stay inline too; inner failures
             // still propagate before their enclosing operation finishes.
             assertStructurallySame(body('export default -[1];'), [
-                `    Ok([(string_key("default"), (<Any<A> as core::ops::Neg>::neg([${one}].to_array().to_any()))?)].to_object().to_any())`,
+                `    [(string_key("default"), <Any<A> as core::ops::Neg>::neg([${one}].to_array().to_any()))].to_object().to_any()`,
             ])
             assertStructurallySame(body('export default 1 + 2 * 1;'), [
-                `    Ok([(string_key("default"), (${one} + (${two} * ${one})?)?)].to_object().to_any())`,
+                `    [(string_key("default"), ${one} + (${two} * ${one}))].to_object().to_any()`,
             ])
             // `===` and `!==` import their helpers, as every literal does its own
             assertEq(
@@ -1283,17 +1283,17 @@ pub fn module<A: IVm>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
             /** The lines of the module's body. @type {(source: string) => readonly string[]} */
             const body = source => compileSource(source)('output.rs').split('\n').filter(line => line.startsWith('    '))
             assertStructurallySame(body('export default 1 && 2;'), [
-                '    Ok([(string_key("default"), if Any::<A>::to_boolean(f64_any(0x3ff0000000000000)) { f64_any(0x4000000000000000) } else { f64_any(0x3ff0000000000000) })].to_object().to_any())',
+                '    [(string_key("default"), if Any::<A>::to_boolean(f64_any(0x3ff0000000000000)) { f64_any(0x4000000000000000) } else { f64_any(0x3ff0000000000000) })].to_object().to_any()',
             ])
             assertStructurallySame(body('export default false || 1n / 0n;'), [
-                '    Ok([(string_key("default"), if Any::<A>::to_boolean(false.to_any()) { false.to_any() } else { (bigint_any(1) / bigint_any(0))? })].to_object().to_any())',
+                '    [(string_key("default"), if Any::<A>::to_boolean(false.to_any()) { false.to_any() } else { bigint_any(1) / bigint_any(0) })].to_object().to_any()',
             ])
             assertStructurallySame(body('export default null ?? 1;'), [
-                '    Ok([(string_key("default"), if Any::<A>::to_boolean(if Any::<A>::to_boolean((strict_eq(Nullish::Null.to_any(), Nullish::Null.to_any()))?) { true.to_any() } else { (strict_eq(Nullish::Null.to_any(), Nullish::Undefined.to_any()))? }) { f64_any(0x3ff0000000000000) } else { Nullish::Null.to_any() })].to_object().to_any())',
+                '    [(string_key("default"), if Any::<A>::to_boolean(if Any::<A>::to_boolean(strict_eq(Nullish::Null.to_any(), Nullish::Null.to_any())) { true.to_any() } else { strict_eq(Nullish::Null.to_any(), Nullish::Undefined.to_any()) }) { f64_any(0x3ff0000000000000) } else { Nullish::Null.to_any() })].to_object().to_any()',
             ])
             assertStructurallySame(body('const c = [1]; export default [false && c, true && c];'), [
                 '    let _b0: Any<A> = [f64_any(0x3ff0000000000000)].to_array().to_any();',
-                '    Ok([(string_key("default"), [if Any::<A>::to_boolean(false.to_any()) { _b0.clone() } else { false.to_any() }, if Any::<A>::to_boolean(true.to_any()) { _b0.clone() } else { true.to_any() }].to_array().to_any())].to_object().to_any())',
+                '    [(string_key("default"), [if Any::<A>::to_boolean(false.to_any()) { _b0.clone() } else { false.to_any() }, if Any::<A>::to_boolean(true.to_any()) { _b0.clone() } else { true.to_any() }].to_array().to_any())].to_object().to_any()',
             ])
         },
         // Conditional source arms remain selected Rust branches; rest reads
@@ -1305,27 +1305,27 @@ pub fn module<A: IVm>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
             const one = 'f64_any(0x3ff0000000000000)'
             const two = 'f64_any(0x4000000000000000)'
             assertStructurallySame(body('export default true ? 1 : 2;'), [
-                `    Ok([(string_key("default"), if Any::<A>::to_boolean(true.to_any()) { ${one} } else { ${two} })].to_object().to_any())`,
+                `    [(string_key("default"), if Any::<A>::to_boolean(true.to_any()) { ${one} } else { ${two} })].to_object().to_any()`,
             ])
             // a function's arguments reached only lazily are no `const`
             // to anchor and need none: the parameter is bound already, so
             // the body binds it once and each selected arm clones it
             assertStructurallySame(body('export default (...a) => true ? a : a;'), [
-                '    Ok([(string_key("default"), A::static_function(|_self, _args| {',
+                '    [(string_key("default"), A::static_function(|_self, _args| {',
                 '        let _b92: Any<A> = _args.rest(0).to_any();',
-                '        if Any::<A>::to_boolean(true.to_any()) { Ok(_b92.clone()) } else { Ok(_b92.clone()) }',
-                '    }, 0, Array::default(), Some("(...$0)=>true?$0:$0")).to_any())].to_object().to_any())',
+                '        if Any::<A>::to_boolean(true.to_any()) { _b92.clone() } else { _b92.clone() }',
+                '    }, 0, Array::default(), Some("(...$0)=>true?$0:$0")).to_any())].to_object().to_any()',
             ])
             assertStructurallySame(body('export default (...a) => true ? [a] : [a, a];'), [
-                '    Ok([(string_key("default"), A::static_function(|_self, _args| {',
+                '    [(string_key("default"), A::static_function(|_self, _args| {',
                 '        let _b174: Any<A> = _args.rest(0).to_any();',
-                '        if Any::<A>::to_boolean(true.to_any()) { Ok([_b174.clone()].to_array().to_any()) } else { Ok([_b174.clone(), _b174.clone()].to_array().to_any()) }',
-                '    }, 0, Array::default(), Some("(...$0)=>true?[$0]:[$0,$0]")).to_any())].to_object().to_any())',
+                '        if Any::<A>::to_boolean(true.to_any()) { [_b174.clone()].to_array().to_any() } else { [_b174.clone(), _b174.clone()].to_array().to_any() }',
+                '    }, 0, Array::default(), Some("(...$0)=>true?[$0]:[$0,$0]")).to_any())].to_object().to_any()',
             ])
         },
-        // A shared operation is established once, in its `let`, with the
-        // same `?`; each reference clones the value it produced, while a
-        // value referenced once — the array — stays inline.
+        // A shared operation is established once in its `let`. Each reference
+        // clones the value it produced, while a value referenced once — the
+        // array — stays inline.
         // A `const` inside an arm — a call inlined by the lowering — is a
         // shared node the arm alone reaches, bound in the arm's own block
         // and so established exactly when the arm is taken. Through the
@@ -1334,16 +1334,16 @@ pub fn module<A: IVm>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
         // corpus.
         inlinedCall: () => {
             assert(compileSource('const f = () => [1]; export default (...a) => a[0] ? (() => { const x = f(); return [x, x]; })() : 4;')('output.rs').includes([
-                '        if Any::<A>::to_boolean((Any::dot(_b362.clone(), f64_any(0x0000000000000000)).end())?) {',
-                '            let _b5: Any<A> = (Any::call(A::frame(_self)[0].clone(), Array::default().to_any()))?;',
-                '            Ok([_b5.clone(), _b5.clone()].to_array().to_any())',
-                '        } else { Ok(f64_any(0x4010000000000000)) }',
+                '        if Any::<A>::to_boolean(Any::dot(_b362.clone(), f64_any(0x0000000000000000)).end()) {',
+                '            let _b5: Any<A> = Any::call(A::frame(_self)[0].clone(), Array::default().to_any());',
+                '            [_b5.clone(), _b5.clone()].to_array().to_any()',
+                '        } else { f64_any(0x4010000000000000) }',
             ].join('\n')))
             // and one at an eager position, its anchor floated to the
             // scope's root, prints as an anchored `const` does
             assert(compileSource('export default [(() => { const x = null.x; return 1; })()];')('output.rs').includes([
-                '    let _b148: Any<A> = (Any::dot(Nullish::Null.to_any(), string_any("x")).end())?;',
-                '    Ok([(string_key("default"), [f64_any(0x3ff0000000000000)].to_array().to_any())].to_object().to_any())',
+                '    let _b148: Any<A> = Any::dot(Nullish::Null.to_any(), string_any("x")).end();',
+                '    [(string_key("default"), [f64_any(0x3ff0000000000000)].to_array().to_any())].to_object().to_any()',
             ].join('\n')))
         },
         sharedOperation: () => {
@@ -1351,10 +1351,10 @@ pub fn module<A: IVm>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
             assertStructurallySame(
                 compileSource('const a = 1 + 2; export default [a, a];')('output.rs').split('\n').filter(line => line.startsWith('    ')),
                 [
-                    '    Ok([(string_key("default"), {',
-                    '        let _b0: Any<A> = (f64_any(0x3ff0000000000000) + f64_any(0x4000000000000000))?;',
+                    '    [(string_key("default"), {',
+                    '        let _b0: Any<A> = f64_any(0x3ff0000000000000) + f64_any(0x4000000000000000);',
                     '        [_b0.clone(), _b0.clone()].to_array().to_any()',
-                    '    })].to_object().to_any())',
+                    '    })].to_object().to_any()',
                 ])
         },
     },

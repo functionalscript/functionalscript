@@ -9,28 +9,26 @@ impl<A: IVm> String<A> {
     /// (<https://tc39.es/ecma262/#sec-string.prototype.at>): the code unit at
     /// a [`relative`] position, counted from the end when negative, as a
     /// one-unit string, or `undefined` out of range.
-    pub(crate) fn at(&self, index: Any<A>) -> Result<Any<A>, Any<A>> {
-        let k = relative(index, self.length())?;
-        Ok(self
-            .unit_at(k)
-            .map_or_else(|| Any::undefined(), |u| String::of_unit(u).to_any()))
+    pub(crate) fn at(&self, index: Any<A>) -> Any<A> {
+        let k = relative(index, self.length());
+        self.unit_at(k)
+            .map_or_else(|| Any::undefined(), |u| String::of_unit(u).to_any())
     }
 
     /// `String.prototype.charAt(pos)`
     /// (<https://tc39.es/ecma262/#sec-string.prototype.charat>): the code unit
     /// at a position never counted from the end, as a string, or `""`.
-    pub(crate) fn char_at(&self, pos: Any<A>) -> Result<String<A>, Any<A>> {
-        Ok(self
-            .unit_at(pos.to_integer_or_infinity()?)
-            .map_or_else(|| "".into(), String::of_unit))
+    pub(crate) fn char_at(&self, pos: Any<A>) -> String<A> {
+        self.unit_at(pos.to_integer_or_infinity())
+            .map_or_else(|| "".into(), String::of_unit)
     }
 
     /// `String.prototype.charCodeAt(pos)`
     /// (<https://tc39.es/ecma262/#sec-string.prototype.charcodeat>): the code
     /// unit at that position as a number, or `NaN`.
-    pub(crate) fn char_code_at(&self, pos: Any<A>) -> Result<Number, Any<A>> {
-        let unit = self.unit_at(pos.to_integer_or_infinity()?);
-        Ok(Number::from(unit.map_or(f64::NAN, f64::from)))
+    pub(crate) fn char_code_at(&self, pos: Any<A>) -> Number {
+        let unit = self.unit_at(pos.to_integer_or_infinity());
+        Number::from(unit.map_or(f64::NAN, f64::from))
     }
 
     /// `String.prototype.isWellFormed()`
@@ -77,18 +75,18 @@ mod tests {
     #[test]
     fn at_and_char_at() {
         let abc: String<A> = "abc".into();
-        assert_eq!(abc.at(n(-1.0)), Ok("c".into()));
-        assert_eq!(abc.at(n(3.0)), Ok(Any::undefined()));
-        assert_eq!(abc.char_at(n(1.0)), Ok("b".into()));
-        assert_eq!(abc.char_at(n(-1.0)), Ok("".into()));
-        assert_eq!(abc.char_at(Any::undefined()), Ok("a".into()));
+        assert_eq!(abc.at(n(-1.0)), "c".into());
+        assert_eq!(abc.at(n(3.0)), Any::undefined());
+        assert_eq!(abc.char_at(n(1.0)), "b".into());
+        assert_eq!(abc.char_at(n(-1.0)), "".into());
+        assert_eq!(abc.char_at(Any::undefined()), "a".into());
     }
 
     #[test]
     fn char_code_at() {
         let abc: String<A> = "abc".into();
-        assert_eq!(f64::from(abc.char_code_at(n(0.0)).unwrap()), 97.0);
-        assert!(f64::from(abc.char_code_at(n(3.0)).unwrap()).is_nan());
+        assert_eq!(f64::from(abc.char_code_at(n(0.0))), 97.0);
+        assert!(f64::from(abc.char_code_at(n(3.0))).is_nan());
     }
 
     #[test]

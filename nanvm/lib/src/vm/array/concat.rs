@@ -12,7 +12,7 @@ impl<A: IVm> Array<A> {
     /// object included. A module cannot spell `Symbol.isConcatSpreadable`,
     /// so being an array is the whole of what spreads. A result past the
     /// length limit is the `RangeError` [`create`] throws.
-    pub(crate) fn concat(&self, items: Array<A>) -> Result<Array<A>, Any<A>> {
+    pub(crate) fn concat(&self, items: Array<A>) -> Array<A> {
         let spread = |item: Any<A>| match Unpacked::from(item.clone()) {
             Unpacked::Array(a) => a,
             _ => [item].to_array(),
@@ -41,7 +41,7 @@ mod tests {
         let one: Array<A> = [1.0.to_any()].to_array();
         let nested: Any<A> = [[3.0.to_any()].to_array().to_any()].to_array().to_any();
         let items: Array<A> = [2.0.to_any(), nested.clone()].to_array();
-        let result: Vec<Any<A>> = one.concat(items).unwrap().into_iter().collect();
+        let result: Vec<Any<A>> = one.concat(items).into_iter().collect();
         assert_eq!(result.len(), 3);
         assert_eq!(result[0], 1.0.to_any());
         assert_eq!(result[1], 2.0.to_any());
@@ -55,11 +55,7 @@ mod tests {
     fn appends_an_object_whole() {
         let object: Any<A> = [].to_object().to_any();
         let items: Array<A> = [object.clone()].to_array();
-        let result: Vec<Any<A>> = Array::<A>::default()
-            .concat(items)
-            .unwrap()
-            .into_iter()
-            .collect();
+        let result: Vec<Any<A>> = Array::<A>::default().concat(items).into_iter().collect();
         assert_eq!(result, vec![object]);
     }
 }

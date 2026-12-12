@@ -5,8 +5,8 @@ use nanvm_lib::vm::{Any, IVm, ToAny, ToArray, ToObject};
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else)]
-pub fn module<A: IVm>(_runtime: Any<A>) -> Result<Any<A>, Any<A>> {
-    Ok([(string_key("default"), [string_any("ell"), string_any("rld"), string_any("ell"), string_any("**hello, wörld"), string_any("hello, wörldab"), string_any("hello, wörldhello, wörld"), [string_any("hello"), string_any("wörld")].to_array().to_any(), string_any("heLlo, wörld"), string_any("heLLo, wörLd"), f64_any(0x4010000000000000), f64_any(0x4010000000000000), true.to_any(), true.to_any(), true.to_any(), string_any("e"), string_any("d"), string_any("e"), f64_any(0x4059400000000000), f64_any(0x406ec00000000000), string_any("x"), string_any("x "), string_any("  x"), string_any("hello, wörld!1"), false.to_any(), string_any("a�")].to_array().to_any())].to_object().to_any())
+pub fn module<A: IVm>(_runtime: Any<A>) -> Any<A> {
+    [(string_key("default"), [string_any("ell"), string_any("rld"), string_any("ell"), string_any("**hello, wörld"), string_any("hello, wörldab"), string_any("hello, wörldhello, wörld"), [string_any("hello"), string_any("wörld")].to_array().to_any(), string_any("heLlo, wörld"), string_any("heLLo, wörLd"), f64_any(0x4010000000000000), f64_any(0x4010000000000000), true.to_any(), true.to_any(), true.to_any(), string_any("e"), string_any("d"), string_any("e"), f64_any(0x4059400000000000), f64_any(0x406ec00000000000), string_any("x"), string_any("x "), string_any("  x"), string_any("hello, wörld!1"), false.to_any(), string_any("a�")].to_array().to_any())].to_object().to_any()
 }
 
 #[rustfmt::skip]

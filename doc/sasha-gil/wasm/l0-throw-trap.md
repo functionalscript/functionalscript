@@ -73,10 +73,12 @@ a caught trap. Stable Rust cannot write that global itself, which is why
 the host does it and `recover()` does not. A runtime that keeps no stack
 in linear memory exports no such global, and the host skips the step.
 
-**NaNVM throws only where its own state is whole.** Its Rust code keeps
-returning `Result` inside, and calls `throw` only at an export, where it
-holds no borrow and no half-built value. So a trap never leaves a
-`RefCell` borrowed or an object half made.
+**Recovery requires an intact runtime.** A native NaNVM build with panic
+unwinding runs the abandoned frames' destructors before the ABI translates
+the VM throw to an L0 trap. With `panic = "abort"`, an explicit L0 `throw`
+still records its value, but an internal Rust panic traps immediately.
+The host must discard the instance after such a panic. It has no L0
+throw record or guarantee that all borrows have ended.
 
 ## Checked
 

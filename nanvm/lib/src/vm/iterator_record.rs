@@ -25,11 +25,13 @@ use crate::{
 /// use nanvm_lib::{vm::{Any, IVm, Number, ToAny, ToArray}, naive::Naive};
 /// fn spread<A: IVm>() {
 ///     let a: Any<A> = [Any::from("x"), Any::from("y")].to_array().to_any();
-///     assert_eq!(a.get_iterator().unwrap().count(), 2);
+///     assert_eq!(a.get_iterator().count(), 2);
 ///     let s: Any<A> = "a😀".into();
-///     assert_eq!(s.get_iterator().unwrap().count(), 2);
-///     let n: Any<A> = Number::from(1.0).to_any();
-///     assert!(n.get_iterator().is_err());
+///     assert_eq!(s.get_iterator().count(), 2);
+///     if cfg!(panic = "unwind") {
+///         let n: Any<A> = Number::from(1.0).to_any();
+///         assert!(nanvm_lib::vm::catch_throw::<A, _>(|| n.get_iterator()).is_err());
+///     }
 /// }
 /// spread::<Naive>();
 /// ```
@@ -114,7 +116,7 @@ mod tests {
 
     /// Every value an iterator yields, after `get_iterator` of `v`.
     fn spread(v: Any<A>) -> Vec<Any<A>> {
-        v.get_iterator().unwrap().collect()
+        v.get_iterator().collect()
     }
 
     #[test]
@@ -146,11 +148,11 @@ mod tests {
 
     #[test]
     fn size_hints() {
-        let mut a = array(&[n(1.0), n(2.0)]).get_iterator().unwrap();
+        let mut a = array(&[n(1.0), n(2.0)]).get_iterator();
         assert_eq!(a.size_hint(), (2, Some(2)));
         a.next();
         assert_eq!(a.size_hint(), (1, Some(1)));
-        let mut t = s("a😀").get_iterator().unwrap();
+        let mut t = s("a😀").get_iterator();
         assert_eq!(t.size_hint(), (2, Some(3)));
         t.next();
         assert_eq!(t.size_hint(), (1, Some(2)));
@@ -162,7 +164,7 @@ mod tests {
     #[test]
     fn fused() {
         for v in [s("a"), array(&[n(1.0)])] {
-            let mut i = v.get_iterator().unwrap();
+            let mut i = v.get_iterator();
             assert!(i.next().is_some());
             assert!(i.next().is_none());
             assert!(i.next().is_none());

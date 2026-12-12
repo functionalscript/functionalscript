@@ -1,11 +1,9 @@
 /**
  * Compiled by `fjs compile` into `../gen.fixtures/operators.rs`, committed and
  * drift-checked by `npm run gen` (see `../../../fjs/ci/README.md`). Consumed by
- * `../src/lib.rs`. Pins every eager operator the grammar admits, each
- * printed as `(…)?` against `nanvm-lib`. `n` is itself an operation, not a
- * literal — a literal would be substituted at every use — so its result is
- * established once, in a `let` binding with the same `?`, and cloned at
- * each of the uses below.
+ * `../src/lib.rs`. Pins every eager operator the grammar admits. Each
+ * yields a value directly. The compiler binds the result of computing
+ * `n` once and clones it at each use.
  */
 const n = 2 * 3;
 export default [

@@ -92,11 +92,11 @@ mod tests {
         assert_eq!(b(-255).to_radix_string(36), "-73");
         assert_eq!(b(0).to_radix_string(2), "0");
         assert_eq!(b(35).to_radix_string(36), "z");
-        let big = (b(1) << b(100)).unwrap();
+        let big = b(1) << b(100);
         assert_eq!(big.to_radix_string(16), format!("1{}", "0".repeat(25)));
         assert_eq!(big.to_radix_string(10), big.to_string());
         // Zeros inside a chunk, and chunks of zeros, are digits too.
-        let wide = (b(1) << b(1_000)).unwrap();
+        let wide = b(1) << b(1_000);
         assert_eq!(wide.to_radix_string(2), format!("1{}", "0".repeat(1_000)));
         assert_eq!(wide.to_radix_string(10), wide.to_string());
         assert_eq!(b(36 * 36 * 36).to_radix_string(36), "1000");

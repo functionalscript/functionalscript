@@ -34,8 +34,7 @@ pub fn perform_case<R: Read, O: Write, E: Write>(
 ) {
     let effect = Function::try_from(member(case, "run"))
         .unwrap()
-        .call(arguments)
-        .unwrap();
+        .call(arguments);
     let result = run(effect, |command, payload| host.perform(command, payload))
         .unwrap_or_else(|thrown| panic!("{name} threw {thrown:?}"));
     let [tag, answers]: [V; 2] = Array::try_from(result).unwrap().try_into().unwrap();

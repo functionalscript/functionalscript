@@ -4,12 +4,12 @@ use crate::harness::*;
 
 #[allow(clippy::if_same_then_else)]
 pub fn run<A: IStaticFunction>() {
-    let rt: Any<A> = runtime::<A>().unwrap();
-    check::<A>("element", scope(|| { Any::call((Any::dot(rt.clone(), string_any("in")).end())?, [string_any("0"), [f64_any(0x401c000000000000)].to_array().to_any()].to_array().to_any()) }), true.to_any());
-    check::<A>("elementUndefined", scope(|| { Any::call((Any::dot(rt.clone(), string_any("in")).end())?, [string_any("0"), [Nullish::Undefined.to_any()].to_array().to_any()].to_array().to_any()) }), true.to_any());
-    check::<A>("emptyArray", scope(|| { Any::call((Any::dot(rt.clone(), string_any("in")).end())?, [string_any("0"), Array::default().to_any()].to_array().to_any()) }), false.to_any());
-    check::<A>("entry", scope(|| { Any::call((Any::dot(rt.clone(), string_any("in")).end())?, [string_any("0"), [(string_key("0"), string_any("a"))].to_object().to_any()].to_array().to_any()) }), true.to_any());
-    check::<A>("emptyObject", scope(|| { Any::call((Any::dot(rt.clone(), string_any("in")).end())?, [string_any("0"), Object::default().to_any()].to_array().to_any()) }), false.to_any());
-    check_throws::<A>("string", scope(|| { Any::call((Any::dot(rt.clone(), string_any("in")).end())?, [string_any("0"), string_any("abc")].to_array().to_any()) }));
-    check_throws::<A>("emptyString", scope(|| { Any::call((Any::dot(rt.clone(), string_any("in")).end())?, [string_any("0"), string_any("")].to_array().to_any()) }));
+    let rt: Any<A> = runtime::<A>();
+    check::<A>("element", || { Any::call(Any::dot(rt.clone(), string_any("in")).end(), [string_any("0"), [f64_any(0x401c000000000000)].to_array().to_any()].to_array().to_any()) }, true.to_any());
+    check::<A>("elementUndefined", || { Any::call(Any::dot(rt.clone(), string_any("in")).end(), [string_any("0"), [Nullish::Undefined.to_any()].to_array().to_any()].to_array().to_any()) }, true.to_any());
+    check::<A>("emptyArray", || { Any::call(Any::dot(rt.clone(), string_any("in")).end(), [string_any("0"), Array::default().to_any()].to_array().to_any()) }, false.to_any());
+    check::<A>("entry", || { Any::call(Any::dot(rt.clone(), string_any("in")).end(), [string_any("0"), [(string_key("0"), string_any("a"))].to_object().to_any()].to_array().to_any()) }, true.to_any());
+    check::<A>("emptyObject", || { Any::call(Any::dot(rt.clone(), string_any("in")).end(), [string_any("0"), Object::default().to_any()].to_array().to_any()) }, false.to_any());
+    check_throws::<A>("string", || { Any::call(Any::dot(rt.clone(), string_any("in")).end(), [string_any("0"), string_any("abc")].to_array().to_any()) });
+    check_throws::<A>("emptyString", || { Any::call(Any::dot(rt.clone(), string_any("in")).end(), [string_any("0"), string_any("")].to_array().to_any()) });
 }

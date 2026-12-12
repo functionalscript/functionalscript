@@ -13,8 +13,8 @@ import { bindingTagged, braced, op1Rust, scope, scopeTagged, useLines, useLinesT
 
 /** @type {Options} */
 const options = { runtime: 'runtime', text: fn => `function${fn.target.index}` }
-/** @type {(v: Value, result?: boolean) => string} */
-const text = (v, result = false) => untagged(unwrap(valueTagged(v, options, [], result))[0])
+/** @type {(v: Value) => string} */
+const text = v => untagged(unwrap(valueTagged(v, options))[0])
 /** @type {(values: readonly Value[]) => Block} */
 const yielding = values => ({ statements: [], exit: ['yield', values] })
 /** @type {BindingId} */
@@ -30,7 +30,6 @@ export const proof = {
     primitives: () => {
         for (const value of [undefined, null, true, false, 0, -0, 1, NaN, Infinity, -Infinity, '', 'a\ud800b', '\u{1f600}', 0n, -(2n ** 63n), 2n ** 64n]) {
             assert(text(value).length > 0)
-            assert(text(value, true).startsWith('Ok('))
         }
     },
     operators: () => {
@@ -45,18 +44,33 @@ export const proof = {
             ['in', 'x', ['object', []]],
         ]
         for (const value of values) {
-            assert(text(value).endsWith('?'))
-            assert(text(value, true).length > 0)
+            const rust = text(value)
+            assert(rust.length > 0)
+            assertEq(rust.includes('?'), false)
         }
         // the entry check is the runtime's `in` body called with the key
         // and the value, the naive spelling a VM may substitute; with no
         // runtime in scope it is refused, as a member call is
-        assert(text(['in', 'x', 1], true).startsWith('Any::call((Any::dot(runtime.clone(), string_any("in")).end())?, [string_any("x"), '))
-        assertEq(valueTagged(['in', 'x', 1], { ...options, runtime: null }, [], false)[0], 'error')
+        assert(text(['in', 'x', 1]).startsWith('Any::call(Any::dot(runtime.clone(), string_any("in")).end(), [string_any("x"), '))
+        assertEq(valueTagged(['in', 'x', 1], { ...options, runtime: null })[0], 'error')
         assertEq(op1Rust['+']?.('v'), 'Any::unary_plus(v)')
-        assertEq(op1Rust.throw?.('v'), 'Err(v)')
+        assertEq(op1Rust.throw?.('v'), 'Any::<A>::throw(v)')
+    },
+    /** Preserve both precedence and right association. A method call needs the whole receiver. */
+    nestedOperators: () => {
+        const a = /** @type {const} */ (['ref', x])
+        const b = /** @type {const} */ (['ref', y])
+        assertEq(text(['*', ['+', a, b], ['-', a, b]]),
+            '(_b0.clone() + _b1.clone()) * (_b0.clone() - _b1.clone())')
+        assertEq(text(['-', a, ['-', b, a]]), '_b0.clone() - (_b1.clone() - _b0.clone())')
+        assertEq(text(['String', ['block', yielding([['+', a, b]])]]),
+            '(_b0.clone() + _b1.clone()).to_string().to_any()')
+        assertEq(text(['-', ['*', a, b]]), '<Any<A> as core::ops::Neg>::neg(_b0.clone() * _b1.clone())')
     },
     containers: () => {
+        // A discarded expression still needs its VM type for Rust to
+        // resolve the conversion even when the value is never read.
+        assertEq(text([',', [true, false]]), '{ let _: Any<A> = true.to_any(); false.to_any() }')
         assertEq(text(['array', [0, -0]]), '[f64_any(0x0000000000000000), f64_any(0x8000000000000000)].to_array().to_any()')
         /** @type {readonly Value[]} */
         const values = [
@@ -68,7 +82,6 @@ export const proof = {
         ]
         for (const value of values) {
             assert(text(value).length > 0)
-            assert(text(value, true).length > 0)
         }
     },
     /** Key evaluation and conversion finish before the property value starts. */
@@ -80,8 +93,7 @@ export const proof = {
         /** @type {Value} */
         const object = ['object', [[':', key, value]]]
         /** @type {string} */
-        const converted = 'property_item(((Any::call(_b0.clone(), Array::default().to_any()))?).to_string()?, (Any::call(_b1.clone(), Array::default().to_any()))?)'
-        assertEq(text(object, true), `Ok(spread_object([${converted}]))`)
+        const converted = 'property_item((Any::call(_b0.clone(), Array::default().to_any())).to_string(), Any::call(_b1.clone(), Array::default().to_any()))'
         assertEq(text(object), `spread_object([${converted}])`)
         assertStructurallySame(unwrap(scope(yielding([object]), options)).uses, {
             vm: ['Array', 'ToAny'], unstable: ['property_item', 'spread_object'],
@@ -98,7 +110,7 @@ export const proof = {
         ]
         for (const key of keys) {
             assertEq(text(['object', [[':', key, ['ref', y]]]]),
-                `spread_object([property_item((${text(key)}).to_string()?, _b1.clone())])`)
+                `spread_object([property_item((${text(key)}).to_string(), _b1.clone())])`)
         }
     },
     /** Entry order, selected regions and established value references stay intact. */
@@ -108,7 +120,7 @@ export const proof = {
             [':', ['ref', x], ['ref', y]], ['...', ['object', []]], [':', 1, ['ref', y]],
         ]]
         /** @type {string} */
-        const expected = 'spread_object([property_item((_b0.clone()).to_string()?, _b1.clone()), spread_entries(Object::default().to_any()), property_item((f64_any(0x3ff0000000000000)).to_string()?, _b1.clone())])'
+        const expected = 'spread_object([property_item((_b0.clone()).to_string(), _b1.clone()), spread_entries(Object::default().to_any()), property_item((f64_any(0x3ff0000000000000)).to_string(), _b1.clone())])'
         assertEq(text(object), expected)
         assertEq(text(['if', true, yielding([object]), yielding([['object', []]])]),
             `if Any::<A>::to_boolean(true.to_any()) { ${expected} } else { Object::default().to_any() }`)
@@ -125,20 +137,19 @@ export const proof = {
         const later = ['()', ['ref', x], []]
         const values = /** @type {const} */ ([['...', null], later])
         /** @type {string} */
-        const expanded = 'spread_array([spread_item(Nullish::Null.to_any())?, value_item((Any::call(_b0.clone(), Array::default().to_any()))?)])'
-        assertEq(text(['array', values], true), expanded)
-        assertEq(text(['array', values]), `(${expanded})?`)
+        const expanded = 'spread_array([spread_item(Nullish::Null.to_any()), value_item(Any::call(_b0.clone(), Array::default().to_any()))])'
+        assertEq(text(['array', values]), expanded)
         // The callee is the first Rust call argument; expansion belongs to
         // the following argument array, before its later operand call.
-        assertEq(text(['()', later, values], true), `Any::call((Any::call(_b0.clone(), Array::default().to_any()))?, (${expanded})?)`)
+        assertEq(text(['()', later, values]), `Any::call(Any::call(_b0.clone(), Array::default().to_any()), ${expanded})`)
         // Failure of the spread operand itself propagates before iterator
-        // admission, which has its own question mark at the item boundary.
-        assertEq(text(['array', [['...', ['Number', null]], 1]], true),
-            'spread_array([spread_item((Any::number(Nullish::Null.to_any()))?)?, value_item(f64_any(0x3ff0000000000000))])')
+        // admission, which checks the operand at the item boundary.
+        assertEq(text(['array', [['...', ['Number', null]], 1]]),
+            'spread_array([spread_item(Any::number(Nullish::Null.to_any())), value_item(f64_any(0x3ff0000000000000))])')
         // Repeated references retain the established element identity; every
         // spread is established independently at its original list position.
-        assertEq(text(['array', [['ref', x], ['...', ['ref', y]], ['ref', x], ['...', ['array', []]]]], true),
-            'spread_array([value_item(_b0.clone()), spread_item(_b1.clone())?, value_item(_b0.clone()), spread_item(Array::default().to_any())?])')
+        assertEq(text(['array', [['ref', x], ['...', ['ref', y]], ['ref', x], ['...', ['array', []]]]]),
+            'spread_array([value_item(_b0.clone()), spread_item(_b1.clone()), value_item(_b0.clone()), spread_item(Array::default().to_any())])')
         const used = unwrap(valueTagged(['array', values], options))[1]
         assertStructurallySame(used.filter(([module, name]) => module === 'unstable' && name === 'spread_item'), [['unstable', 'spread_item']])
     },
@@ -146,22 +157,22 @@ export const proof = {
     selectedSpreadRegions: () => {
         const args = /** @type {const} */ ([['...', null], ['()', ['ref', x], []]])
         /** @type {string} */
-        const items = 'spread_array([spread_item(Nullish::Null.to_any())?, value_item((Any::call(_b0.clone(), Array::default().to_any()))?)])'
-        assertEq(text(['.', ['()', ['ref', y], []], 'slice', ['|()', args]], true),
-            `Any::dot((Any::call(_b1.clone(), Array::default().to_any()))?, string_any("slice")).end_call(&runtime, || ${items})`)
-        assertEq(text(['.', 'abc', 'slice', ['|?.()', args]], true),
+        const items = 'spread_array([spread_item(Nullish::Null.to_any()), value_item(Any::call(_b0.clone(), Array::default().to_any()))])'
+        assertEq(text(['.', ['()', ['ref', y], []], 'slice', ['|()', args]]),
+            `Any::dot(Any::call(_b1.clone(), Array::default().to_any()), string_any("slice")).end_call(&runtime, || ${items})`)
+        assertEq(text(['.', 'abc', 'slice', ['|?.()', args]]),
             `Any::dot(string_any("abc"), string_any("slice")).option_call(&runtime, || ${items}).end()`)
-        assertEq(text(['?.', null, 'slice', ['|()', args]], true),
-            `Any::option_dot(Nullish::Null.to_any(), || Ok(string_any("slice"))).call(&runtime, || ${items}).end()`)
-        assertEq(text(['?.()', undefined, args], true),
+        assertEq(text(['?.', null, 'slice', ['|()', args]]),
+            `Any::option_dot(Nullish::Null.to_any(), || string_any("slice")).call(&runtime, || ${items}).end()`)
+        assertEq(text(['?.()', undefined, args]),
             `Any::option_call(Nullish::Undefined.to_any(), || ${items}).end()`)
-        assertEq(text(['?.', null, 'slice', ['|!()', args]], true),
-            `Any::option_dot(Nullish::Null.to_any(), || Ok(string_any("slice"))).end_call(&runtime, || ${items})`)
+        assertEq(text(['?.', null, 'slice', ['|!()', args]]),
+            `Any::option_dot(Nullish::Null.to_any(), || string_any("slice")).end_call(&runtime, || ${items})`)
     },
     memberPresence: () => {
-        assertEq(text(['memberPresent', ['array', []], 'at'], true), 'Any::member_present(Array::default().to_any(), string_any("at"), &runtime)')
-        assertEq(text(['memberPresent', ['array', []], 0]), '(Any::member_present(Array::default().to_any(), f64_any(0x0000000000000000), &runtime))?')
-        assertEq(text(['memberPresent', ['array', [1]], ['Number', '0']], true), 'Any::member_present([f64_any(0x3ff0000000000000)].to_array().to_any(), (Any::number(string_any("0")))?, &runtime)')
+        assertEq(text(['memberPresent', ['array', []], 'at']), 'Any::member_present(Array::default().to_any(), string_any("at"), &runtime)')
+        assertEq(text(['memberPresent', ['array', []], 0]), 'Any::member_present(Array::default().to_any(), f64_any(0x0000000000000000), &runtime)')
+        assertEq(text(['memberPresent', ['array', [1]], ['Number', '0']]), 'Any::member_present([f64_any(0x3ff0000000000000)].to_array().to_any(), Any::number(string_any("0")), &runtime)')
         const captured = text(['function', { ...fn, rest: null, self: null, body: yielding([['memberPresent', ['array', []], 'at']]) }])
         assert(captured.includes('runtime.clone()'))
         assert(captured.includes('&A::frame(_self)[0]'))
@@ -170,19 +181,19 @@ export const proof = {
     regions: () => {
         assertEq(text(['block', yielding([1])]), text(1))
         assert(text(['if', true, yielding([1]), yielding([2])]).includes('else'))
-        assert(text(['block', { statements: [], exit: ['throw', 1] }]).includes('Err::<'))
-        assert(unwrap(scope({ statements: [], exit: ['throw', 1] }, options)).lines[0].startsWith('Err('))
+        assertEq(text(['block', { statements: [], exit: ['throw', 1] }]), 'Any::<A>::throw(f64_any(0x3ff0000000000000))')
+        assert(unwrap(scope({ statements: [], exit: ['throw', 1] }, options)).lines[0].startsWith('Any::<A>::throw('))
         const failing = /** @type {Block} */ ({ statements: [['define', x, 1]], exit: ['throw', 2] })
-        assert(text(['block', failing]).includes('Err::<'))
-        assert(unwrap(scope({ statements: [['if', true, failing, yielding([])]], exit: ['yield', [0]] }, options)).lines.join('\n').includes('return Err'))
-        assert(text(['block', { statements: [], exit: ['return', fn.target, 1] }]).includes('return Ok'))
+        assert(text(['block', failing]).includes('Any::<A>::throw('))
+        assert(unwrap(scope({ statements: [['if', true, failing, yielding([])]], exit: ['yield', [0]] }, options)).lines.join('\n').includes('return Any::<A>::throw('))
+        assert(text(['block', { statements: [], exit: ['return', fn.target, 1] }]).includes('return f64_any('))
         const conditional = /** @type {Value} */ (['if', true, yielding([1]), yielding([2])])
-        assert(text(['+', conditional, 3], true).startsWith('(if '))
-        assert(text(['String', conditional], true).startsWith('(if '))
-        assert(text(['+', ['block', { statements: [['define', x, 1]], exit: ['yield', [['ref', x]]] }], 3], true).startsWith('({'))
-        assert(text(['+', [',', [1, 2]], 3], true).startsWith('({'))
-        assertEq(unwrap(scope({ statements: [], exit: ['return', fn.target, ['block', yielding([1])]] }, options)).lines[0], 'return Ok(f64_any(0x3ff0000000000000));')
-        assertEq(unwrap(scope({ statements: [], exit: ['return', fn.target, ['block', { statements: [], exit: ['throw', 2] }]] }, options)).lines[0], 'Err(f64_any(0x4000000000000000))')
+        assert(text(['+', conditional, 3]).startsWith('(if '))
+        assert(text(['String', conditional]).startsWith('(if '))
+        assert(text(['+', ['block', { statements: [['define', x, 1]], exit: ['yield', [['ref', x]]] }], 3]).startsWith('({'))
+        assert(text(['+', [',', [1, 2]], 3]).startsWith('({'))
+        assertEq(unwrap(scope({ statements: [], exit: ['return', fn.target, ['block', yielding([1])]] }, options)).lines[0], 'return f64_any(0x3ff0000000000000);')
+        assertEq(unwrap(scope({ statements: [], exit: ['return', fn.target, ['block', { statements: [], exit: ['throw', 2] }]] }, options)).lines[0], 'Any::<A>::throw(f64_any(0x4000000000000000))')
         const body = { statements: /** @type {const} */ ([['define', x, 1], ['block', yielding([])], ['if', true, yielding([]), yielding([])]]), exit: /** @type {const} */ (['yield', [['ref', x]]]) }
         const plain = unwrap(scope(body, options))
         const marked = unwrap(scopeTagged(body, options))
@@ -199,11 +210,11 @@ export const proof = {
         assertEq(absent.includes(' else '), false)
         // Omitting the empty spelling must retain one fallible test evaluation.
         assertEq(absent.split('Any::call(').length - 1, 1)
-        assert(absent.includes('Any::<A>::to_boolean((Any::call(_b0.clone(), Array::default().to_any()))?)'))
-        assert(absent.includes('return Ok(f64_any(0x401c000000000000));'))
+        assert(absent.includes('Any::<A>::to_boolean(Any::call(_b0.clone(), Array::default().to_any()))'))
+        assert(absent.includes('return f64_any(0x401c000000000000);'))
         const required = unwrap(scope({ statements: [['if', condition, yes, { statements: [], exit: ['throw', 3] }]], exit: ['yield', [0]] }, options)).lines.join('\n')
         assert(required.includes(' else '))
-        assert(required.includes('return Err(f64_any(0x4008000000000000));'))
+        assert(required.includes('return Any::<A>::throw(f64_any(0x4008000000000000));'))
         // A value conditional always keeps its alternate, including undefined.
         assert(text(['if', condition, yielding([1]), yielding([undefined])]).includes(' else '))
     },
@@ -211,8 +222,7 @@ export const proof = {
         assertEq(text(['ref', x]), '_b0.clone()')
         assertEq(untagged(unwrap(valueTagged(['ref', x], options, [{ binding: x, text: 'external.clone()' }]))[0]), 'external.clone()')
         assertEq(unwrap(valueTagged(['ref', x], options, [{ binding: x, text: 'external.clone()', uses: [['vm', 'ToAny']] }]))[1].length, 1)
-        assertEq(text(['demand', x]), '(_b0())?')
-        assertEq(text(['demand', x], true), '_b0()')
+        assertEq(text(['demand', x]), '_b0()')
         assert(text(['function', fn]).includes('A::static_function'))
         assert(text(['function', { ...fn, rest: null, self: null }]).includes('runtime.clone()'))
         const capture = { binding: { index: 9 }, value: /** @type {Value} */ (['array', []]) }
@@ -269,10 +279,8 @@ export const proof = {
         ])
         assertStructurallySame(plain.lines, unwrap(scopeTagged(body, options)).lines.map(untagged))
         assertStructurallySame(plain.uses, { vm: [], unstable: ['f64_any'] })
-        for (const result of [false, true]) {
-            assertEq(text(['block', { statements: [], exit: body.exit }], result),
-                "{ '_loop3: loop { continue '_loop3; } }")
-        }
+        assertEq(text(['block', { statements: [], exit: body.exit }]),
+            "{ '_loop3: loop { continue '_loop3; } }")
     },
     terminalLoopsRetainLexicalTransfers: () => {
         /** @type {LoopTarget} */
@@ -301,9 +309,9 @@ export const proof = {
         assert(code.includes("'_loop0_1: loop {"))
         assert(code.includes("continue '_loop0;"))
         assert(code.includes("break '_loop0_1;"))
-        assert(code.includes('return Ok(_b0.clone());'))
+        assert(code.includes('return _b0.clone();'))
         const throws = unwrap(scope({ statements: [], exit: ['loop', outer, { statements: [], exit: ['throw', 2] }] }, options))
-        assertEq(throws.lines.join('\n'), "'_loop0: loop { return Err(f64_any(0x4000000000000000)); }")
+        assertEq(throws.lines.join('\n'), "'_loop0: loop { return Any::<A>::throw(f64_any(0x4000000000000000)); }")
     },
     memoAndSlots: () => {
         const loop = /** @type {const} */ ({ kind: 'loop', index: 0 })
@@ -321,7 +329,7 @@ export const proof = {
         }
         const rendered = unwrap(scope(body, options)).lines.join('\n')
         assert(rendered.includes('RefCell::new'))
-        assert(rendered.includes(': &dyn Fn() -> Result<Any<A>, Any<A>> = &|| -> Result<Any<A>, Any<A>>'))
+        assert(rendered.includes(': &dyn Fn() -> Any<A> = &|| -> Any<A>'))
         assert(rendered.includes('continue'))
         assert(rendered.includes('break'))
     },
@@ -355,8 +363,8 @@ export const proof = {
         assert(untagged(chars[0]).includes('String::from_char_code(_args)'))
     },
     layout: () => {
-        assertEq(braced(['Ok(v)']), '{ Ok(v) }')
-        assert(braced(['let v = 1;', 'Ok(v)']).includes('\n'))
+        assertEq(braced(['v']), '{ v }')
+        assert(braced(['let v = 1;', 'v']).includes('\n'))
         const uses = { vm: ['ToAny', 'Array'], unstable: ['f64_any'] }
         assertStructurallySame(useLines(uses, 'IVm'), useLinesTagged(uses, 'IVm').map(untagged))
         assert(useLines({ vm: [], unstable: [] }, 'IVm').length > 0)

@@ -23,7 +23,7 @@ not as a pointer and a length.
 | Function | `IFunction`: `call`, `length`, `text`. Made by `IVm::static_function` from a `StaticCode` and a frame |
 | Frame | `IVm::frame`, read as `A::frame(_self)[i]` |
 | Identity | `IComplex::ptr_eq` |
-| Errors | `Result<Any<A>, Any<A>>` |
+| Errors | VM throws panic. A native host can recover the thrown value with [`catch_throw`](../../../nanvm/lib/src/vm/throw.rs) when unwinding is enabled. |
 
 Sources: [`vm/internal`](../../../nanvm/lib/src/vm/internal/mod.rs),
 [`istatic_function.rs`](../../../nanvm/lib/src/vm/internal/istatic_function.rs).

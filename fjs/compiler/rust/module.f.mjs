@@ -12,7 +12,7 @@
  * [`fjs/nanvm/rust`](../../nanvm/rust/module.f.mjs) for the operator corpus.
  * What is specific to this module:
  * laying a module's scope out as the body of the
- * `pub fn module<A: IVm>(runtime: Any<A>) -> Result<Any<A>, Any<A>>` a
+ * `pub fn module<A: IVm>(runtime: Any<A>) -> Any<A>` a
  * harness can call with the runtime value it built once
  * (`fjs/js/runtime/README.md`, "How NaNVM finds it") —
  * `A: IStaticFunction` once the module holds a function, the capability its
@@ -20,6 +20,10 @@
  * printer reports its text spells (`scope`'s `uses`, `useLines`) — the
  * crate is the output's one dependency, so the functions a literal becomes
  * are `vm::unstable`'s, never copied here.
+ *
+ * Evaluation returns the export value directly. A throw panics in the VM,
+ * including when evaluating an operand or invoking a compiled closure.
+ * The compiler itself still reports unsupported output as a diagnostic.
  *
  * **The module says what it wrote.** The printer tags what it spells — a
  * keyword, `true` and `false`, a string or number literal, the generated
@@ -86,7 +90,7 @@ const body = (root, text, runtime) => {
  * A module's scope as one Rust function item, tagged, with the names it
  * spells and the bound on its VM parameter, under `#[rustfmt::skip]`:
  * {@link generateTagged}'s `module`,
- * `pub fn module<A: bound>(runtime: Any<A>) -> Result<Any<A>, Any<A>>`,
+ * `pub fn module<A: bound>(runtime: Any<A>) -> Any<A>`,
  * of the runtime value every compiled module takes — named `_runtime`
  * where the module reaches no built-in, so the parameter is the same and
  * `-D warnings` is kept — and the runtime module's own `runtime`
@@ -106,7 +110,7 @@ export const itemTagged = (name, text, runtime) => root => mapOk((/** @type {Sco
             // Preparation preserves the condition even when both results agree.
             // Folding those arms here would introduce a target-specific pass.
             '#[allow(clippy::if_same_then_else)]',
-            `${tagged('keyword')('pub')} ${tagged('keyword')('fn')} ${name}<A: ${bound}>(${parameter}) -> Result<Any<A>, Any<A>> {`,
+            `${tagged('keyword')('pub')} ${tagged('keyword')('fn')} ${name}<A: ${bound}>(${parameter}) -> Any<A> {`,
             ...lines,
             '}',
         ],

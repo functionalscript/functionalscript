@@ -1,7 +1,7 @@
 use crate::{
     common::sized_index::SizedIndex,
     sign::Sign,
-    vm::{Any, BigInt, IVm, error},
+    vm::{BigInt, IVm, error, throw},
 };
 
 impl<A: IVm> BigInt<A> {
@@ -11,13 +11,14 @@ impl<A: IVm> BigInt<A> {
     ///
     /// Exponentiation by squaring, walking the exponent's own bits rather
     /// than converting it to a Rust integer, so an exponent wider than
-    /// `u64` still works. A negative exponent throws instead of coercing to
-    /// a fraction, unlike `Number ** Number`, since `BigInt` has none. A
-    /// power longer than `MAX_WORDS` words throws the `RangeError` that `*`
-    /// throws for the multiplication that crosses it.
-    pub fn pow(self, rhs: Self) -> Result<Self, Any<A>> {
+    /// `u64` still works.
+    ///
+    /// # Panics
+    /// Throws a VM `RangeError` for a negative exponent or a power
+    /// longer than `MAX_WORDS` words.
+    pub fn pow(self, rhs: Self) -> Self {
         if rhs.sign() == Sign::Negative {
-            return Err(error::negative_exponent());
+            throw::<A>(error::negative_exponent());
         }
         let exponent: Vec<u64> = rhs.index_iter().collect();
         // The word count times 64 overcounts: only bits up to the top word's
@@ -35,13 +36,13 @@ impl<A: IVm> BigInt<A> {
         let mut base = self;
         for bit in 0..bit_len {
             if (exponent[(bit / 64) as usize] >> (bit % 64)) & 1 != 0 {
-                result = (result * base.clone())?;
+                result = result * base.clone();
             }
             if bit + 1 < bit_len {
-                base = (base.clone() * base)?;
+                base = base.clone() * base;
             }
         }
-        Ok(result)
+        result
     }
 }
 
@@ -50,39 +51,40 @@ mod tests {
     use crate::vm::{
         bigint::test_util::{T, int},
         error,
+        test::assert_throws,
     };
 
     /// A power past the size limit is the `RangeError` `*` throws, not a
     /// result grown without bound: `2^(2^20)` has 16385 words.
     #[test]
     fn power_past_the_limit() {
-        assert_eq!(int(2).pow(int(1 << 20)), Err(error::bigint_too_large()));
+        assert_throws(|| int(2).pow(int(1 << 20)), error::bigint_too_large());
     }
 
     #[test]
     fn zero_exponent_gives_one() {
-        assert_eq!(int(5).pow(int(0)).unwrap(), int(1));
-        assert_eq!(int(0).pow(int(0)).unwrap(), int(1));
+        assert_eq!(int(5).pow(int(0)), int(1));
+        assert_eq!(int(0).pow(int(0)), int(1));
     }
 
     #[test]
     fn positive_exponent() {
-        assert_eq!(int(2).pow(int(10)).unwrap(), int(1_024));
+        assert_eq!(int(2).pow(int(10)), int(1_024));
     }
 
     #[test]
     fn negative_base_odd_and_even_exponent() {
-        assert_eq!(int(-2).pow(int(3)).unwrap(), int(-8));
-        assert_eq!(int(-2).pow(int(2)).unwrap(), int(4));
+        assert_eq!(int(-2).pow(int(3)), int(-8));
+        assert_eq!(int(-2).pow(int(2)), int(4));
     }
 
     #[test]
     fn negative_exponent_throws() {
-        assert!(int(2).pow(int(-1)).is_err());
+        assert_throws(|| int(2).pow(int(-1)), error::negative_exponent());
     }
 
     #[test]
     fn zero_base_positive_exponent() {
-        assert_eq!(int(0).pow(int(5)).unwrap(), T::default());
+        assert_eq!(int(0).pow(int(5)), T::default());
     }
 }

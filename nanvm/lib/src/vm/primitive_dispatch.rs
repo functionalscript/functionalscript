@@ -13,25 +13,25 @@ use crate::vm::{
 /// `primValue = ? ToPrimitive(argument, PREFERRED)`, then the conversion of
 /// `primValue`.
 pub trait PrimitiveDispatch<A: IVm>: Sized {
-    type Ok;
+    type Output;
     const PREFERRED: ToPrimitivePreferredType;
-    fn nullish(self, v: Nullish) -> Result<Self::Ok, Any<A>>;
-    fn bool(self, v: bool) -> Result<Self::Ok, Any<A>>;
-    fn number(self, v: Number) -> Result<Self::Ok, Any<A>>;
-    fn string(self, v: String<A>) -> Result<Self::Ok, Any<A>>;
-    fn bigint(self, v: BigInt<A>) -> Result<Self::Ok, Any<A>>;
+    fn nullish(self, v: Nullish) -> Self::Output;
+    fn bool(self, v: bool) -> Self::Output;
+    fn number(self, v: Number) -> Self::Output;
+    fn string(self, v: String<A>) -> Self::Output;
+    fn bigint(self, v: BigInt<A>) -> Self::Output;
 
     /// Through `ToPrimitive`, as an object is; a coercion that answers
     /// without the function's text overrides it.
-    fn function(self, v: Function<A>) -> Result<Self::Ok, Any<A>> {
+    fn function(self, v: Function<A>) -> Self::Output {
         via_primitive(self, v.to_any())
     }
 }
 
 /// `ToPrimitive(a, PREFERRED)`, never an object (the spec asserts as much),
 /// then the conversion of that primitive.
-fn via_primitive<A: IVm, P: PrimitiveDispatch<A>>(p: P, a: Any<A>) -> Result<P::Ok, Any<A>> {
-    Unpacked::from(a.to_primitive(Some(P::PREFERRED))?).dispatch(ViaPrimitive(p))
+fn via_primitive<A: IVm, P: PrimitiveDispatch<A>>(p: P, a: Any<A>) -> P::Output {
+    Unpacked::from(a.to_primitive(Some(P::PREFERRED))).dispatch(ViaPrimitive(p))
 }
 
 /// The [`Dispatch`] of a [`PrimitiveDispatch`]. A wrapper rather than a
@@ -41,7 +41,7 @@ fn via_primitive<A: IVm, P: PrimitiveDispatch<A>>(p: P, a: Any<A>) -> Result<P::
 pub struct ViaPrimitive<P>(pub P);
 
 impl<A: IVm, P: PrimitiveDispatch<A>> Dispatch<A> for ViaPrimitive<P> {
-    type Result = Result<P::Ok, Any<A>>;
+    type Result = P::Output;
 
     fn nullish(self, v: Nullish) -> Self::Result {
         self.0.nullish(v)

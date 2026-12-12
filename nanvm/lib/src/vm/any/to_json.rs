@@ -462,8 +462,7 @@ mod tests {
 
     #[test]
     fn function_errors() {
-        let f: Function<A> =
-            A::static_function(|_, _| Ok(Any::undefined()), 0, [].to_array(), None);
+        let f: Function<A> = A::static_function(|_, _| Any::undefined(), 0, [].to_array(), None);
         assert_eq!(f.to_any::<A>().to_json(), Err(super::JsonError::Function));
     }
 

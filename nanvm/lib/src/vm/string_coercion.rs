@@ -1,59 +1,48 @@
-use core::cmp::Ordering;
-
 use crate::vm::{
-    BigInt, IVm, Number, String, any::Any, nullish::Nullish,
-    primitive_coercion::ToPrimitivePreferredType, primitive_dispatch::PrimitiveDispatch,
+    BigInt, IVm, Number, String, nullish::Nullish, primitive_coercion::ToPrimitivePreferredType,
+    primitive_dispatch::PrimitiveDispatch,
 };
 
-/// Coerces the value to a `String16<A>`, possibly producing an error result.
+/// Coerces a value to a VM string. Object conversion may throw.
 /// <https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/String#string_coercion>
 /// <https://tc39.es/ecma262/#sec-tostring>
-///
-/// It equals to `self + ''` in JavaScript.
-///
-/// Notes:
-/// 1. It can throw an error. For example: `{ toString: () => { throw 0 } } + ''`
 pub struct StringCoercion;
 
 impl<A: IVm> PrimitiveDispatch<A> for StringCoercion {
-    type Ok = String<A>;
+    type Output = String<A>;
     // https://tc39.es/ecma262/#sec-tostring step 10: `ToPrimitive(argument, string)`.
     const PREFERRED: ToPrimitivePreferredType = ToPrimitivePreferredType::String;
 
-    fn nullish(self, v: Nullish) -> Result<String<A>, Any<A>> {
-        to_result(match v {
+    fn nullish(self, v: Nullish) -> String<A> {
+        match v {
             Nullish::Null => "null",
             Nullish::Undefined => "undefined",
-        })
+        }
+        .into()
     }
 
-    fn bool(self, v: bool) -> Result<String<A>, Any<A>> {
-        to_result(match v {
+    fn bool(self, v: bool) -> String<A> {
+        match v {
             true => "true",
             false => "false",
-        })
+        }
+        .into()
     }
 
-    fn number(self, v: Number) -> Result<String<A>, Any<A>> {
-        Ok(number_to_string(v))
+    fn number(self, v: Number) -> String<A> {
+        number_to_string(v)
     }
 
-    fn string(self, v: String<A>) -> Result<String<A>, Any<A>> {
-        Ok(v)
+    fn string(self, v: String<A>) -> String<A> {
+        v
     }
 
-    fn bigint(self, v: BigInt<A>) -> Result<String<A>, Any<A>> {
-        to_result(&v.to_string())
+    fn bigint(self, v: BigInt<A>) -> String<A> {
+        v.to_string().as_str().into()
     }
 }
 
-fn to_result<A: IVm>(s: &str) -> Result<String<A>, Any<A>> {
-    Ok(s.into())
-}
-
-/// `ToString` restricted to `Number`, infallible unlike the full coercion
-/// (`StringCoercion::number` above is the one throwable-`Result` wrapper
-/// around it) — also reused directly by `Object::member_access`
+/// `ToString` restricted to `Number`. Reused by `Object::member_access`
 /// (`vm/object/member_access.rs`) to stringify a numeric key before a
 /// plain-object lookup, the same way real JS's `ToPropertyKey` runs ahead
 /// of `[[Get]]`.
@@ -220,11 +209,7 @@ fn round_tie_to_even<A: IVm>(v: f64, mantissa: u64, exp2: i32, s: u64, m: i64) -
     // cannot tell apart (an earlier attempt at exactly that approximation
     // broke `Number.MAX_VALUE` and `Number.MIN_VALUE`).
     let one = || BigInt::<A>::from(1u64);
-    let pow10 = |e: i64| -> BigInt<A> {
-        BigInt::<A>::from(10u64)
-            .pow(BigInt::from(e as u64))
-            .expect("`e` is non-negative by construction below")
-    };
+    let pow10 = |e: i64| BigInt::<A>::from(10u64).pow(BigInt::from(e as u64));
     // v == mantissa * 2^exp2 == (mantissa * v_extra) / v_den.
     let (v_extra, v_den) = if exp2 >= 0 {
         (BigInt::pow2(exp2.unsigned_abs()), one())
@@ -241,12 +226,9 @@ fn round_tie_to_even<A: IVm>(v: f64, mantissa: u64, exp2: i32, s: u64, m: i64) -
     // `target / 2` away from zero at this scale — the shared shape of both
     // tie checks below, cross-multiplied so no side is ever divided.
     let equidistant = |target: u64| -> bool {
-        let v_num = BigInt::<A>::from(2 * mantissa).mul_bounded(v_extra.clone());
-        let s_num = BigInt::<A>::from(target).mul_bounded(s_extra.clone());
-        v_num
-            .mul_bounded(s_den.clone())
-            .cmp(&s_num.mul_bounded(v_den.clone()))
-            == Ordering::Equal
+        let v_num = BigInt::<A>::from(2 * mantissa) * v_extra.clone();
+        let s_num = BigInt::<A>::from(target) * s_extra.clone();
+        v_num * s_den.clone() == s_num * v_den.clone()
     };
     if lo_roundtrips && equidistant(2 * s - 1) {
         return s - 1;

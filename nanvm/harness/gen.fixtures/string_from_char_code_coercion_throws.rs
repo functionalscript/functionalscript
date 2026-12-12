@@ -5,7 +5,7 @@ use nanvm_lib::vm::{Any, IStaticFunction, ToAny, ToArray, ToObject};
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else)]
-pub fn module<A: IStaticFunction>(runtime: Any<A>) -> Result<Any<A>, Any<A>> {
-    let _b0: Any<A> = (static_read(&runtime, "String.fromCharCode"))?;
-    Ok([(string_key("default"), (Any::call(_b0.clone(), [f64_any(0x4050400000000000), [(string_key("valueOf"), A::static_function(|_self, _args| { Err(string_any("first")) }, 0, [runtime.clone()].to_array(), Some("()=>{throw \"first\";}")).to_any())].to_object().to_any(), [(string_key("valueOf"), A::static_function(|_self, _args| { Err(string_any("second")) }, 0, [runtime.clone()].to_array(), Some("()=>{throw \"second\";}")).to_any())].to_object().to_any()].to_array().to_any()))?)].to_object().to_any())
+pub fn module<A: IStaticFunction>(runtime: Any<A>) -> Any<A> {
+    let _b0: Any<A> = static_read(&runtime, "String.fromCharCode");
+    [(string_key("default"), Any::call(_b0.clone(), [f64_any(0x4050400000000000), [(string_key("valueOf"), A::static_function(|_self, _args| { Any::<A>::throw(string_any("first")) }, 0, [runtime.clone()].to_array(), Some("()=>{throw \"first\";}")).to_any())].to_object().to_any(), [(string_key("valueOf"), A::static_function(|_self, _args| { Any::<A>::throw(string_any("second")) }, 0, [runtime.clone()].to_array(), Some("()=>{throw \"second\";}")).to_any())].to_object().to_any()].to_array().to_any()))].to_object().to_any()
 }

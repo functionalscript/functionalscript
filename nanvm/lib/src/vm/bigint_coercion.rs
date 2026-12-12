@@ -1,7 +1,7 @@
 use crate::vm::{
-    Any, BigInt, Function, IVm, Number, String, error, nullish::Nullish,
+    BigInt, Function, IVm, Number, String, error, nullish::Nullish,
     primitive_coercion::ToPrimitivePreferredType, primitive_dispatch::PrimitiveDispatch,
-    string_numeric_literal::string_to_bigint,
+    string_numeric_literal::string_to_bigint, throw,
 };
 
 /// The explicit BigInt operator accepts integral numbers as well as the
@@ -9,33 +9,33 @@ use crate::vm::{
 pub(crate) struct BigIntCoercion;
 
 impl<A: IVm> PrimitiveDispatch<A> for BigIntCoercion {
-    type Ok = BigInt<A>;
+    type Output = BigInt<A>;
     const PREFERRED: ToPrimitivePreferredType = ToPrimitivePreferredType::Number;
 
-    fn nullish(self, _: Nullish) -> Result<BigInt<A>, Any<A>> {
-        Err(error::unexpected_type())
+    fn nullish(self, _: Nullish) -> BigInt<A> {
+        throw::<A>(error::unexpected_type())
     }
 
-    fn bool(self, v: bool) -> Result<BigInt<A>, Any<A>> {
-        Ok(u64::from(v).into())
+    fn bool(self, v: bool) -> BigInt<A> {
+        u64::from(v).into()
     }
 
-    fn number(self, v: Number) -> Result<BigInt<A>, Any<A>> {
-        BigInt::from_integral(v).ok_or_else(error::number_to_bigint)
+    fn number(self, v: Number) -> BigInt<A> {
+        BigInt::from_integral(v).unwrap_or_else(|| throw::<A>(error::number_to_bigint()))
     }
 
-    fn string(self, v: String<A>) -> Result<BigInt<A>, Any<A>> {
+    fn string(self, v: String<A>) -> BigInt<A> {
         let text: std::string::String = v.into();
-        string_to_bigint(&text)?.ok_or_else(error::string_to_bigint)
+        string_to_bigint(&text).unwrap_or_else(|| throw::<A>(error::string_to_bigint()))
     }
 
-    fn bigint(self, v: BigInt<A>) -> Result<BigInt<A>, Any<A>> {
-        Ok(v)
+    fn bigint(self, v: BigInt<A>) -> BigInt<A> {
+        v
     }
 
-    fn function(self, _: Function<A>) -> Result<BigInt<A>, Any<A>> {
+    fn function(self, _: Function<A>) -> BigInt<A> {
         // Function source cannot be a StringIntegerLiteral.
-        Err(error::string_to_bigint())
+        throw::<A>(error::string_to_bigint())
     }
 }
 
@@ -43,11 +43,11 @@ impl<A: IVm> PrimitiveDispatch<A> for BigIntCoercion {
 mod tests {
     use crate::{
         naive::Naive,
-        vm::{Any, BigInt, Nullish, ToAny, ToArray, ToObject},
+        vm::{Any, BigInt, Nullish, ToAny, ToArray, ToObject, error, test::assert_throws},
     };
 
     fn converted(value: Any<Naive>, expected: i64) {
-        assert_eq!(value.bigint().unwrap(), BigInt::from(expected).to_any());
+        assert_eq!(value.bigint(), BigInt::from(expected).to_any());
     }
 
     #[test]
@@ -70,25 +70,30 @@ mod tests {
         }
         let n = 2f64.powi(100);
         assert_eq!(
-            n.to_any().bigint().unwrap(),
+            n.to_any().bigint(),
             BigInt::<Naive>::from_integral(n.into()).unwrap().to_any()
         );
     }
 
     #[test]
     fn invalid_primitives() {
-        for value in [
-            Nullish::Null.to_any(),
-            Nullish::Undefined.to_any(),
-            1.5.to_any(),
-            f64::NAN.to_any(),
-            f64::INFINITY.to_any(),
-            f64::NEG_INFINITY.to_any(),
-        ] {
-            assert!(Any::<Naive>::bigint(value).is_err());
+        for value in [Nullish::Null, Nullish::Undefined] {
+            assert_throws(
+                || value.to_any::<Naive>().bigint(),
+                error::unexpected_type(),
+            );
+        }
+        for value in [1.5, f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+            assert_throws(
+                || value.to_any::<Naive>().bigint(),
+                error::number_to_bigint(),
+            );
         }
         for text in ["1.0", "1e3", "1n", "0x", "-0x1", "1_000", "+", "x"] {
-            assert!(Any::<Naive>::from(text).bigint().is_err());
+            assert_throws(
+                || Any::<Naive>::from(text).bigint(),
+                error::string_to_bigint(),
+            );
         }
     }
 
@@ -96,13 +101,11 @@ mod tests {
     fn containers() {
         converted([].to_array().to_any(), 0);
         converted([7.0.to_any()].to_array().to_any(), 7);
-        assert!(
-            [1.0.to_any::<Naive>(), 2.0.to_any()]
-                .to_array()
-                .to_any()
-                .bigint()
-                .is_err()
+        let pair = [1.0.to_any::<Naive>(), 2.0.to_any()].to_array().to_any();
+        assert_throws(|| pair.bigint(), error::string_to_bigint());
+        assert_throws(
+            || Any::<Naive>::bigint([].to_object().to_any()),
+            error::string_to_bigint(),
         );
-        assert!(Any::<Naive>::bigint([].to_object().to_any()).is_err());
     }
 }

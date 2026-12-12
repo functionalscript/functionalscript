@@ -3,9 +3,8 @@
 //!
 //! `sandbox` and `catch` take a thunk, a function of the program's own, which
 //! is called with no arguments like a `Pure`: what it answers is its value, and
-//! what it throws is the `Err` the VM's `Result` carries. A thunk is pure, so
-//! there is nothing to await: the Node runner's `Promise` case has no native
-//! twin.
+//! VM throws are caught at the thunk boundary, preserving the thrown value.
+//! A thunk is pure, so there is nothing to await.
 //!
 //! `sandbox` and `now` read a clock, and `randomInt` a seed. `wasm32-unknown-unknown`
 //! has neither: `std` panics on the clock there, and seeds `RandomState` with a
@@ -15,7 +14,7 @@
 //! random: see [`CLOCK`] and [`RANDOM`].
 
 use crate::codec::{encode_number, encode_object, encode_ok, encode_result};
-use nanvm_lib::vm::{Any, IVm, ToAny, ToArray};
+use nanvm_lib::vm::{Any, IVm, ToAny, ToArray, catch_throw};
 use std::{
     hash::RandomState,
     hash::{BuildHasher, Hasher},
@@ -32,7 +31,7 @@ pub const RANDOM: bool = CLOCK;
 
 /// A thunk called with no arguments.
 fn call<A: IVm>(thunk: Any<A>) -> Result<Any<A>, Any<A>> {
-    thunk.call([].to_array().to_any())
+    catch_throw(|| thunk.call([].to_array().to_any()))
 }
 
 /// `catch`: what the thunk did, as the answer's `Result`.

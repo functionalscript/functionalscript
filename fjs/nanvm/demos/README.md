@@ -30,6 +30,10 @@ was the first. The constructs FunctionalScript refuses have pages of their
 own, listed in each area of the specification, and the ones not yet decided
 are on the [Undecided](../../../spec/undecided/README.md) page.
 
+The Rust tests can inspect the original thrown value when panics unwind.
+The default `wasm32-unknown-unknown` build aborts on panic, so a throwing
+call traps and the page cannot recover its original value.
+
 ## How the Pages Are Built
 
 - [`samples`](./samples/module.f.js) lists every sample, with the calls a

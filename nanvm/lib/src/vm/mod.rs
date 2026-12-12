@@ -28,6 +28,7 @@ mod runtime;
 mod string;
 mod string_coercion;
 mod string_numeric_literal;
+mod throw;
 mod unpacked;
 pub mod unstable;
 
@@ -44,6 +45,7 @@ pub use crate::vm::{
     object::{Object, property::Property, to_object::ToObject},
     object_spread::ObjectSpread,
     string::{String, to_string::ToString},
+    throw::catch_throw,
     unpacked::Unpacked,
 };
 
@@ -52,7 +54,7 @@ pub use crate::vm::{
 /// (`fjs/js/runtime/README.md`, "How NaNVM finds it").
 pub use crate::vm::runtime::compiled::runtime;
 
-pub(crate) use crate::vm::impls::ContainerWrapper;
+pub(crate) use crate::vm::{impls::ContainerWrapper, throw::throw};
 
 #[cfg(test)]
 mod test {
@@ -62,6 +64,18 @@ mod test {
     use crate::vm::ToAny;
 
     use super::*;
+
+    /// Check both the throw and its payload. On aborting targets there is
+    /// no unwind boundary, so run only the successful cases there.
+    #[track_caller]
+    pub(super) fn assert_throws<T>(f: impl FnOnce() -> T, expected: Any<crate::naive::Naive>) {
+        if cfg!(panic = "unwind") {
+            match catch_throw(f) {
+                Err(e) => assert_eq!(e, expected),
+                Ok(_) => panic!("expected a VM throw: {expected:?}"),
+            }
+        }
+    }
 
     /// Compiles only: `Any<A>` is `PartialEq` for a generic VM. The two
     /// sides differ, a value and its clone, so clippy's `eq_op` does not

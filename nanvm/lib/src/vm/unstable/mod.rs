@@ -4,7 +4,7 @@ use crate::{
     sign::Sign,
     vm::{
         Any, BigInt, Function, IVm, IteratorRecord, Number, String, ToAny, ToArray, ToObject,
-        ToString, error,
+        ToString, error, throw,
     },
 };
 
@@ -64,33 +64,31 @@ pub fn f64_any<A: IVm>(v: u64) -> Any<A> {
 
 /// A static function read from the runtime value by its id, `Object.is`:
 /// what a compiled module's read of a static spells,
-/// `static_read(&runtime, "Object.is")?` — the value's `static` function,
+/// `static_read(&runtime, "Object.is")` — the value's `static` function,
 /// called with the id — the one closure the runtime holds for it, so two
 /// reads are one function, as `Object.is === Object.is` is in JavaScript.
 /// An id the runtime answers no function for is refused
 /// ([`error::no_static_function`]): the parser admitted the id, so the
 /// runtime's table is incomplete, and `undefined` would be a plausible
 /// wrong answer. A throw of `static` itself is the read's.
-pub fn static_read<A: IVm>(runtime: &Any<A>, path: &str) -> Result<Any<A>, Any<A>> {
-    let read = runtime.clone().dot(string_any("static")).end()?;
-    let value = read.call([string_any(path)].to_array().to_any())?;
+pub fn static_read<A: IVm>(runtime: &Any<A>, path: &str) -> Any<A> {
+    let read = runtime.clone().dot(string_any("static")).end();
+    let value = read.call([string_any(path)].to_array().to_any());
     match Function::try_from(value) {
-        Ok(f) => Ok(f.to_any()),
-        Err(_) => Err(error::no_static_function(path)),
+        Ok(f) => f.to_any(),
+        Err(_) => throw(error::no_static_function::<A>(path)),
     }
 }
 
-/// `===` as an operator result. `==` on `Any` is exactly JavaScript's `===`,
-/// but it yields a `bool` and so pins neither operand's `A`; this gives both
-/// the same one and lifts the answer into the `Result` every other operator
-/// returns, so a printed `===` is a statement like any other operator's.
-pub fn strict_eq<A: IVm>(a: Any<A>, b: Any<A>) -> Result<Any<A>, Any<A>> {
-    Ok((a == b).to_any())
+/// JavaScript's `===` uses `==` on `Any`. Give both operands the same VM
+/// type and convert the Rust `bool` to the `Any` generated code needs.
+pub fn strict_eq<A: IVm>(a: Any<A>, b: Any<A>) -> Any<A> {
+    (a == b).to_any()
 }
 
 /// `!==`, the negation of [`strict_eq`], for the same reason.
-pub fn strict_ne<A: IVm>(a: Any<A>, b: Any<A>) -> Result<Any<A>, Any<A>> {
-    Ok((a != b).to_any())
+pub fn strict_ne<A: IVm>(a: Any<A>, b: Any<A>) -> Any<A> {
+    (a != b).to_any()
 }
 
 /// One item of an array literal or a call's argument list, as
@@ -106,44 +104,36 @@ pub fn value_item<A: IVm>(v: Any<A>) -> ArrayItem<A> {
     ArrayItem::Value(v)
 }
 
-/// A spread item, `...b` in `[a, ...b]`. Take its iterator before the next
-/// operand is evaluated: generated item lists propagate this `Result` with
-/// `?` at the item's position. Iteration itself cannot throw or run represented
-/// code for the VM's immutable arrays and strings ([`IteratorRecord`]).
-pub fn spread_item<A: IVm>(v: Any<A>) -> Result<ArrayItem<A>, Any<A>> {
-    v.get_iterator().map(ArrayItem::Spread)
+/// A spread item, `...b` in `[a, ...b]`. Take its iterator here so a
+/// non-iterable operand throws before the next operand is evaluated.
+/// Iteration itself cannot throw or run represented code for the VM's
+/// immutable arrays and strings ([`IteratorRecord`]).
+pub fn spread_item<A: IVm>(v: Any<A>) -> ArrayItem<A> {
+    ArrayItem::Spread(v.get_iterator())
 }
 
-/// Room for `additional` more elements, or the `RangeError` an array that
-/// cannot be backed is: an allocation the machine refuses is a failure the
-/// program can observe, not an abort of the process.
-fn reserve<A: IVm>(values: &mut Vec<Any<A>>, additional: usize) -> Result<(), Any<A>> {
-    values
-        .try_reserve(additional)
-        .map_err(|_| error::array_too_long())
+/// Reserve space for `additional` elements, throwing a VM `RangeError`
+/// if the allocation fails.
+fn reserve<A: IVm>(values: &mut Vec<Any<A>>, additional: usize) {
+    if values.try_reserve(additional).is_err() {
+        throw(error::array_too_long::<A>());
+    }
 }
 
 /// The array an item list holds, a spread among them: each value an
-/// element, and each spread every value its operand iterates, in order. A
-/// spread of a value that is not iterable throws, so the array is an
-/// operation's `Result` where an array without a spread is a value.
+/// element, and each spread every value its operand iterates, in order.
 ///
-/// Every spread's iterator is already established by [`spread_item`], and the
-/// array's length is bounded before anything is built: past JavaScript's limit,
-/// `2³² − 1` elements and `Array<A>`'s `u32` length, the result is the `RangeError`
-/// `ArrayCreate` throws, refused on the iterators' lower bounds — exact for
-/// an array — and, since a string's code points are only known by walking
-/// it, checked again as each element is added, so the build never passes
-/// the limit. Delaying the iteration is unobservable: neither an array nor a
-/// string runs code or throws while iterated. The elements' room is reserved up
-/// front and before every growth, so a length under the limit whose elements
-/// the machine cannot hold is the same `RangeError`, not an abort. The array
-/// built from them is the container constructor's own allocation, which is
-/// not fallible yet (`todo/131-non-panicking-allocator.md`): a machine that
-/// can hold the elements but not a second copy of them still aborts.
-pub fn spread_array<A: IVm>(
-    items: impl IntoIterator<Item = ArrayItem<A>>,
-) -> Result<Any<A>, Any<A>> {
+/// [`spread_item`] already obtained each iterator. Check the length against
+/// JavaScript's limit of `2³² − 1` before allocating. An array iterator knows its
+/// exact length, but a string iterator can only give a lower bound without
+/// walking the code points. Check again as each element is added. Delaying
+/// iteration is unobservable because stepping these iterators cannot throw
+/// or run user code.
+///
+/// Exceeding the limit or failing to reserve space for the elements throws
+/// a `RangeError`. The container constructor still allocates a second copy
+/// and can abort if that allocation fails (`todo/131-non-panicking-allocator.md`).
+pub fn spread_array<A: IVm>(items: impl IntoIterator<Item = ArrayItem<A>>) -> Any<A> {
     let parts: Vec<_> = items.into_iter().collect();
     let at_least: u64 = parts
         .iter()
@@ -154,35 +144,31 @@ pub fn spread_array<A: IVm>(
         .sum();
     let limit = u64::from(u32::MAX);
     if at_least > limit {
-        return Err(error::array_too_long());
+        throw(error::array_too_long::<A>());
     }
     let mut values = Vec::new();
-    reserve(&mut values, at_least as usize)?;
-    let mut push = |v: Any<A>| -> Result<(), Any<A>> {
+    reserve(&mut values, at_least as usize);
+    let mut push = |v: Any<A>| {
         if values.len() as u64 == limit {
-            return Err(error::array_too_long());
+            throw(error::array_too_long::<A>());
         }
-        reserve(&mut values, 1)?;
+        reserve(&mut values, 1);
         values.push(v);
-        Ok(())
     };
     for part in parts {
         match part {
-            ArrayItem::Value(v) => push(v)?,
-            ArrayItem::Spread(i) => i.into_iter().try_for_each(&mut push)?,
+            ArrayItem::Value(v) => push(v),
+            ArrayItem::Spread(i) => i.for_each(&mut push),
         }
     }
-    Ok(values.to_array().to_any())
+    values.to_array().to_any()
 }
 
 /// `f(...)` over an argument list holding a spread: the arguments
 /// [`spread_array`] builds, then the call, so a spread's throw comes first,
 /// as JavaScript evaluates the arguments before it calls.
-pub fn spread_call<A: IVm>(
-    f: Any<A>,
-    items: impl IntoIterator<Item = ArrayItem<A>>,
-) -> Result<Any<A>, Any<A>> {
-    f.call(spread_array(items)?)
+pub fn spread_call<A: IVm>(f: Any<A>, items: impl IntoIterator<Item = ArrayItem<A>>) -> Any<A> {
+    f.call(spread_array(items))
 }
 
 /// One entry of an object literal, as [`spread_object`] reads it: a
@@ -194,7 +180,7 @@ pub enum ObjectItem<A: IVm> {
 }
 
 /// A property entry, `k: v` in `{k: v, ...o}`. A computed key uses
-/// `property_item(key.to_string()?, value)`, establishing its string conversion
+/// `property_item(key.to_string(), value)`, establishing its string conversion
 /// before the value argument is evaluated. The VM has no symbols, so
 /// [`Any::to_string`] supplies `ToPropertyKey` for its values.
 /// A plain object becomes `"[object Object]"`; an own callable `toString`
@@ -213,8 +199,7 @@ pub fn spread_entries<A: IVm>(v: Any<A>) -> ObjectItem<A> {
 /// each spread's entries appended in order to the raw property list, so a
 /// later key overwrites an earlier one's value and keeps its position, as
 /// JavaScript's does, through the view every reader takes
-/// ([`Object::own_entries`](crate::vm::Object::own_entries)). An object
-/// spread never throws, so this is a value, not a `Result`.
+/// ([`Object::own_entries`](crate::vm::Object::own_entries)).
 pub fn spread_object<A: IVm>(items: impl IntoIterator<Item = ObjectItem<A>>) -> Any<A> {
     let mut entries = Vec::new();
     for item in items {
@@ -232,7 +217,7 @@ mod test {
     use crate::{
         common::sized_index::SizedIndex,
         naive::Naive,
-        vm::{Array, IVm, Object, Unpacked},
+        vm::{Array, IVm, Object, Unpacked, test::assert_throws},
     };
 
     #[test]
@@ -263,15 +248,12 @@ mod test {
         assert_eq!(word(true, &[0, 0]), bigint_any(0));
         // A word boundary: `2n ** 64n`, and its negation.
         let two_64 = word(false, &[0, 1]);
-        assert_eq!(two_64, (bigint_any::<Naive>(1) << bigint_any(64)).unwrap());
-        assert_eq!(word(true, &[0, 1, 0]), (-two_64.clone()).unwrap());
+        assert_eq!(two_64, bigint_any::<Naive>(1) << bigint_any(64));
+        assert_eq!(word(true, &[0, 1, 0]), -two_64.clone());
         assert_ne!(two_64, word(false, &[1, 1]));
         // Several words, as the decimal `123456789012345678901234567890n`.
         let big = word(false, &[0xC373_E0EE_4E3F_0AD2, 0x1_8EE9_0FF6]);
-        assert_eq!(
-            big.to_string().unwrap(),
-            "123456789012345678901234567890".into()
-        );
+        assert_eq!(big.to_string(), "123456789012345678901234567890".into());
     }
 
     #[test]
@@ -305,17 +287,17 @@ mod test {
     fn strict_equality() {
         let one = || f64_any::<Naive>(0x3ff0_0000_0000_0000);
         let nan = || f64_any::<Naive>(0x7ff8_0000_0000_0000);
-        assert_eq!(strict_eq(one(), one()), Ok(true.to_any()));
-        assert_eq!(strict_ne(one(), one()), Ok(false.to_any()));
-        assert_eq!(strict_eq(nan(), nan()), Ok(false.to_any()));
-        assert_eq!(strict_ne(nan(), nan()), Ok(true.to_any()));
-        assert_eq!(strict_eq(one(), string_any("1")), Ok(false.to_any()));
+        assert_eq!(strict_eq(one(), one()), true.to_any());
+        assert_eq!(strict_ne(one(), one()), false.to_any());
+        assert_eq!(strict_eq(nan(), nan()), false.to_any());
+        assert_eq!(strict_ne(nan(), nan()), true.to_any());
+        assert_eq!(strict_eq(one(), string_any("1")), false.to_any());
     }
 
     /// The elements of an array result, compared by value: `==` on two
     /// arrays is `===`, identity.
-    fn elements(r: Result<Any<Naive>, Any<Naive>>) -> Vec<Any<Naive>> {
-        Array::try_from(r.unwrap()).unwrap().into_iter().collect()
+    fn elements(r: Any<Naive>) -> Vec<Any<Naive>> {
+        Array::try_from(r).unwrap().into_iter().collect()
     }
 
     /// `[1, ...'ab', ...[2]]` is `[1, 'a', 'b', 2]`, an empty spread adds
@@ -328,20 +310,20 @@ mod test {
         assert_eq!(
             elements(spread_array([
                 value_item(one()),
-                spread_item(string_any("ab")).unwrap(),
-                spread_item(inner).unwrap(),
+                spread_item(string_any("ab")),
+                spread_item(inner),
             ])),
             [one(), string_any("a"), string_any("b"), two()]
         );
         let empty: Any<Naive> = [].to_array().to_any();
         assert!(
             elements(spread_array([
-                spread_item(string_any("")).unwrap(),
-                spread_item(empty).unwrap()
+                spread_item(string_any("")),
+                spread_item(empty)
             ]))
             .is_empty()
         );
-        assert!(spread_item(one()).is_err());
+        assert_throws(|| spread_item(one()), error::not_iterable());
     }
 
     /// Generated lists propagate each spread's admission before evaluating
@@ -352,19 +334,20 @@ mod test {
         use core::cell::Cell;
 
         let reached = Cell::new(false);
-        let later = || -> Result<Any<Naive>, Any<Naive>> {
+        let later = || -> Any<Naive> {
             reached.set(true);
-            Err(string_any("later"))
+            throw(string_any::<Naive>("later"))
         };
-        let result: Result<Any<Naive>, Any<Naive>> =
-            (|| spread_array([spread_item(Nullish::Null.to_any())?, value_item(later()?)]))();
-        assert_eq!(result.err(), Some(error::not_iterable()));
+        assert_throws(
+            || spread_array([spread_item(Nullish::Null.to_any()), value_item(later())]),
+            error::not_iterable(),
+        );
         assert!(!reached.get());
     }
 
-    /// Past `2³² − 1` elements the result is the `RangeError`, refused on
-    /// the iterators' exact lengths before anything is allocated: 65,537
-    /// spreads of one 65,536-element array would be 2³² + 2¹⁶ elements.
+    /// 65,537 spreads of one 65,536-element array would produce 2³² + 2¹⁶
+    /// elements. The exact iterator lengths let us throw a `RangeError`
+    /// before allocating space for them.
     #[test]
     fn spread_array_too_long() {
         let one = || f64_any::<Naive>(0x3ff0_0000_0000_0000);
@@ -373,16 +356,16 @@ mod test {
             .collect::<Vec<_>>()
             .to_array()
             .to_any();
-        let too_many = (0..65_537).map(|_| spread_item(block.clone()).unwrap());
-        assert_eq!(spread_array(too_many).err(), Some(error::array_too_long()));
-        let within = (0..2).map(|_| spread_item(block.clone()).unwrap());
+        let too_many = (0..65_537).map(|_| spread_item(block.clone()));
+        assert_throws(|| spread_array(too_many), error::array_too_long());
+        let within = (0..2).map(|_| spread_item(block.clone()));
         assert_eq!(elements(spread_array(within)).len(), 131_072);
     }
 
-    /// A length under the limit whose elements the machine cannot hold is
-    /// the `RangeError` too, not an abort: 65,535 spreads of one 65,537-element
-    /// array are exactly `2³² − 1` elements. Skipped where the machine can
-    /// reserve that room, as building it would take the machine's memory.
+    /// A failed reservation under the limit also throws a `RangeError`.
+    /// 65,535 spreads of one 65,537-element array are exactly `2³² − 1`
+    /// elements. Skip the test when that reservation succeeds to avoid
+    /// consuming the machine's memory.
     #[test]
     fn spread_array_unbacked() {
         let one = || f64_any::<Naive>(0x3ff0_0000_0000_0000);
@@ -395,8 +378,8 @@ mod test {
         if Vec::<Any<Naive>>::new().try_reserve(all).is_ok() {
             return;
         }
-        let spreads = (0..65_535).map(|_| spread_item(block.clone()).unwrap());
-        assert_eq!(spread_array(spreads).err(), Some(error::array_too_long()));
+        let spreads = (0..65_535).map(|_| spread_item(block.clone()));
+        assert_throws(|| spread_array(spreads), error::array_too_long());
     }
 
     /// `reserve` is the one place a refused reservation becomes the
@@ -407,34 +390,32 @@ mod test {
     #[test]
     fn reserve_refuses_what_no_vec_can_hold() {
         let mut values: Vec<Any<Naive>> = Vec::new();
-        assert_eq!(
-            reserve(&mut values, usize::MAX),
-            Err(error::array_too_long())
-        );
+        assert_throws(|| reserve(&mut values, usize::MAX), error::array_too_long());
         assert!(values.is_empty());
-        assert_eq!(reserve(&mut values, 3), Ok(()));
+        reserve(&mut values, 3);
         assert!(values.capacity() >= 3);
     }
 
-    /// The callee receives the spread values as its arguments, and a spread
-    /// that throws throws before the call, a callee that is not a function
-    /// included.
+    /// The callee receives the spread values as its arguments. A spread's
+    /// throw takes precedence over a call to a non-function.
     #[test]
     fn spread_calls() {
         use crate::vm::IVm;
         let identity: Any<Naive> =
-            Naive::static_function(|_, args| Ok(args.to_any()), 0, [].to_array(), None).to_any();
+            Naive::static_function(|_, args| args.to_any(), 0, [].to_array(), None).to_any();
         assert_eq!(
-            elements(spread_call(
-                identity,
-                [spread_item(string_any("ab")).unwrap()]
-            )),
+            elements(spread_call(identity, [spread_item(string_any("ab"))])),
             [string_any("a"), string_any("b")]
         );
         let one = || f64_any::<Naive>(0x3ff0_0000_0000_0000);
-        let bad_spread = (|| spread_call(one(), [spread_item(one())?]))();
-        assert_eq!(bad_spread.err(), Some(error::not_iterable()));
-        assert!(spread_call(one(), [spread_item(string_any("ab")).unwrap()]).is_err());
+        assert_throws(
+            || spread_call(one(), [spread_item(one())]),
+            error::not_iterable(),
+        );
+        assert_throws(
+            || spread_call(one(), [spread_item(string_any("ab"))]),
+            error::unexpected_type(),
+        );
     }
 
     /// `{a: 1, ...{b: 2, a: 3}, ...'x'}` is `{0: 'x', a: 3, b: 2}`: the
@@ -474,10 +455,10 @@ mod test {
         let one = || f64_any::<Naive>(0x3ff0_0000_0000_0000);
         let negative_zero = || f64_any::<Naive>(0x8000_0000_0000_0000);
         let object = spread_object([
-            property_item(one().to_string().unwrap(), string_any("a")),
-            property_item(negative_zero().to_string().unwrap(), string_any("b")),
-            property_item(Any::undefined().to_string().unwrap(), string_any("c")),
-            property_item(string_any("1").to_string().unwrap(), string_any("d")),
+            property_item(one().to_string(), string_any("a")),
+            property_item(negative_zero().to_string(), string_any("b")),
+            property_item(Any::undefined().to_string(), string_any("c")),
+            property_item(string_any("1").to_string(), string_any("d")),
         ]);
         let entries = Object::try_from(object).unwrap().own_entries();
         assert_eq!(
@@ -489,7 +470,7 @@ mod test {
             ]
         );
         let plain = Object::<Naive>::default().to_any();
-        let item = property_item(plain.to_string().unwrap(), one());
+        let item = property_item(plain.to_string(), one());
         let ObjectItem::Property(key, _) = item else {
             panic!()
         };
@@ -499,17 +480,12 @@ mod test {
     /// An own conversion method supplies the key, and its errors propagate.
     #[test]
     fn computed_key_conversion() {
-        use core::cell::Cell;
-
         let with_to_string = |method: Any<Naive>| -> Any<Naive> {
             [(string_key("toString"), method)].to_object().to_any()
         };
         let method =
-            Naive::static_function(|_, _| Ok(string_any("own")), 0, [].to_array(), None).to_any();
-        let item = property_item(
-            with_to_string(method).to_string().unwrap(),
-            string_any("value"),
-        );
+            Naive::static_function(|_, _| string_any("own"), 0, [].to_array(), None).to_any();
+        let item = property_item(with_to_string(method).to_string(), string_any("value"));
         let object = Object::try_from(spread_object([item])).unwrap();
         assert_eq!(
             object.own_entries(),
@@ -517,32 +493,27 @@ mod test {
         );
 
         let method = Naive::static_function(
-            |_, _| Err(string_any("key conversion failed")),
+            |_, _| throw(string_any::<Naive>("key conversion failed")),
             0,
             [].to_array(),
             None,
         )
         .to_any();
-        let reached = Cell::new(false);
-        let later = || -> Result<Any<Naive>, Any<Naive>> {
-            reached.set(true);
-            Err(string_any("value failed"))
-        };
-        let item = (|| -> Result<ObjectItem<Naive>, Any<Naive>> {
-            Ok(property_item(with_to_string(method).to_string()?, later()?))
-        })();
-        assert!(matches!(
-            item,
-            Err(error) if error == string_any("key conversion failed")
-        ));
-        assert!(!reached.get());
-        assert!(with_to_string(f64_any(0)).to_string().is_err());
+        // Distinct throws show which operand was evaluated first.
+        let later = || -> Any<Naive> { throw(string_any::<Naive>("value failed")) };
+        assert_throws(
+            || property_item(with_to_string(method).to_string(), later()),
+            string_any("key conversion failed"),
+        );
+        assert_throws(
+            || with_to_string(f64_any(0)).to_string(),
+            error::cannot_convert_to_primitive(),
+        );
 
-        let item = (|| -> Result<ObjectItem<Naive>, Any<Naive>> {
-            Ok(property_item(string_any("own").to_string()?, later()?))
-        })();
-        assert!(matches!(item, Err(error) if error == string_any("value failed")));
-        assert!(reached.get());
+        assert_throws(
+            || property_item(string_any("own").to_string(), later()),
+            string_any("value failed"),
+        );
     }
 
     /// A string of code units holds what no `&str` can, a lone surrogate,
