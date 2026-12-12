@@ -184,6 +184,13 @@ Chosen: A.
 
 Chosen: B until step 7, then A.
 
+Since no-Rust step 7b3 (host-boundary-inventory.md, D6), A: where Any
+holds function values, the Heap keeps the thrown value as its pending
+throw, and a host takes it through `heap.has_thrown`,
+`heap.take_thrown` and `any.host_value` before it calls `recover`. A
+host takes it before NaNVM's `recover`, so no NaNVM handle that the
+value holds outlives the call.
+
 | Option | For | Against |
 | --- | --- | --- |
 | A. The Heap keeps it: `throw(own v)` roots `v` in a slot of the root table that the Heap reserves for it, sets a pending flag beside it, and traps; the host asks `heap.has_thrown()`, since any value, `undefined` too, may be thrown and a misuse trap throws none, then takes the value with `heap.take_thrown()`, which answers it (crossed, as an export's result is) and clears both | the recount sees the thrown value as a root, so a caught throw keeps it and frees the rest; NaNVM's `throw`, `has_thrown` and `thrown` leave the budget | unsafe while NaNVM objects live: NaNVM's `recover` frees every handle born since `enter` (`abi.rs`, `recover`), so a thrown IR container or function that holds one would keep it dangling, and a crossing taken before `recover` makes handles that it frees too; both hosts change how they read a throw |

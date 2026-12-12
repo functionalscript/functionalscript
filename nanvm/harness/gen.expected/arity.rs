@@ -19,7 +19,7 @@ pub fn module() -> Result<Any, Any> {
         Any::dot(_b107.clone(), String::from_static(&LITERAL_1).to_any()).end()
     } fjs_2 }, length: 0, text: Some(&LITERAL_0) };
     let _b2: Any = Function::from_static(&FUNCTION_2).to_any();
-    Ok([(String::from_static(&LITERAL_2), [(String::from_static(&LITERAL_3), [(Any::call_refs(_b2.clone(), &[]))?, (Any::call_refs(_b2.clone(), &[&f64_any(0x3ff0000000000000), &f64_any(0x4000000000000000)]))?].to_array().to_any())].to_object().to_any()), (String::from_static(&LITERAL_4), { static VALUE: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x0)), StaticAny::Number(f64::from_bits(0x4000000000000000))]); Array::from_static(&VALUE).to_any() })].to_object().to_any())
+    Ok([(String::from_static(&LITERAL_2), [(String::from_static(&LITERAL_3), [(Any::call_refs(&_b2, &[]))?, (Any::call_refs(&_b2, &[&f64_any(0x3ff0000000000000), &f64_any(0x4000000000000000)]))?].to_array().to_any())].to_object().to_any()), (String::from_static(&LITERAL_4), { static VALUE: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x0)), StaticAny::Number(f64::from_bits(0x4000000000000000))]); Array::from_static(&VALUE).to_any() })].to_object().to_any())
 }
 
 #[rustfmt::skip]

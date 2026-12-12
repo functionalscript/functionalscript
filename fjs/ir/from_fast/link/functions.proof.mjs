@@ -87,6 +87,8 @@ const text = [
     'export const callBuilt = (f, a) => f([a, 1], { x: a }, a + a)',
     '/** @type {(f: any, x: any) => any} */',
     'export const callNested = (f, x) => f((/** @type {any} */ y) => y + x)',
+    '/** @type {(f: any) => any} */',
+    'export const callCatch = f => f((/** @type {any} */ y) => y.z)',
     '/** @type {(f: any, a: any) => any} */',
     'export const callGrow = (f, a) => f([a, a + a], (/** @type {any} */ n) => {',
     '    const zero = n - n',
@@ -149,6 +151,21 @@ export const proof = /** @type {const} */ ({
         assertEq(run('callBuilt', (/** @type {unknown[]} */ ...xs) => xs.length, 7n), 3)
         // a host callee that calls back a function of the IR heap, inside the call
         assertEq(run('callNested', (/** @type {(y: number) => number} */ g) => g(1) + g(2), 10), 23)
+        // a throw of the program waits in its Heap until the host takes it (no-Rust 7b3): one inside a host callback,
+        // which the host catches as the value thrown, then another at the top, which the host recovers from, and the
+        // instance still runs (witness 4 of host-boundary-inventory.md)
+        const caught = run('callCatch', (/** @type {(y: unknown) => unknown} */ g) => {
+            try { return g(undefined) } catch (e) { return `caught:${e}` }
+        })
+        assertEq(caught, 'caught:TypeError: Cannot convert undefined or null to object')
+        let again = false
+        try { run('fail', undefined) } catch { again = true }
+        assert(again)
+        assert(h.has_thrown() !== 0)
+        h.imports.drop(h.thrown())
+        assert(h.has_thrown() === 0)
+        h.recover()
+        assertEq(run('callInc', 5), 6)
         // the memory grows during a host callback that calls back into the program, after the host read its
         // arguments: they are the host's values by then, so a growth that detaches the old buffer cannot touch them
         // (witness 10 of host-boundary-inventory.md)

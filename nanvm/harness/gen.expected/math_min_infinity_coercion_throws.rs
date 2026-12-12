@@ -22,7 +22,7 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_5: StaticString = ascii("min conversion after infinity");
     static LITERAL_6: StaticString = ascii("expected");
     let _b0: Any = builtin_math_min.clone();
-    Ok([(String::from_static(&LITERAL_1), [(String::from_static(&LITERAL_2), (Any::call_refs(_b0.clone(), &[&f64_any(0xfff0000000000000), &f64_any(0x4000000000000000), &{ static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_2(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Err(String::from_static(&LITERAL_5).to_any()) } fjs_2 }, length: 0, text: Some(&LITERAL_4) }; StaticObject(&[(&LITERAL_3, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }]))?)].to_object().to_any()), (String::from_static(&LITERAL_6), Nullish::Undefined.to_any())].to_object().to_any())
+    Ok([(String::from_static(&LITERAL_1), [(String::from_static(&LITERAL_2), (Any::call_refs(&_b0.clone(), &[&f64_any(0xfff0000000000000), &f64_any(0x4000000000000000), &{ static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_2(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Err(String::from_static(&LITERAL_5).to_any()) } fjs_2 }, length: 0, text: Some(&LITERAL_4) }; StaticObject(&[(&LITERAL_3, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }]))?)].to_object().to_any()), (String::from_static(&LITERAL_6), Nullish::Undefined.to_any())].to_object().to_any())
 }
 
 #[rustfmt::skip]
