@@ -22,21 +22,24 @@ import {
 } from '../function/operator/module.f.js'
 import { assert, assertNotNullish } from '../../asserts/module.f.js'
 
-export const fromArrayLike =
+export const fromArray =
     /**
+     * Leave the remaining items lazy and end the last cell with a null tail.
+     *
      * @template T
-     * @param {ArrayLike<T>} array
-     * @result {Result<T>}
+     * @param {readonly T[]} array
+     * @returns {Result<T>}
      */
     array => {
         const { length } = array
+        if (length === 0) { return null }
         const lastIndex = length - 1
         /** @type {(i: number) => NonEmpty<T>} */
         const at = i => ({
             first: array[Number(i)],
-            tail: i >= lastIndex ? null : () => at(i + 1),
+            tail: i === lastIndex ? null : () => at(i + 1),
         })
-        return 0 < length ? at(0) : null
+        return at(0)
     }
 
 /** @type {<T>(head: List<T>) => (tail: List<T>) => List<T>} */
@@ -57,7 +60,7 @@ export const next = head => {
         head = trampoline(head)
 
         if (head instanceof Array) {
-            head = fromArrayLike(head)
+            head = fromArray(head)
         } else if (head !== null && 'head' in head) {
             tail = concat(head.tail)(tail)
             head = head.head

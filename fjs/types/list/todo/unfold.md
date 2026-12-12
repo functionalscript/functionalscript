@@ -7,7 +7,7 @@
 
 The thunk that produces a lazy list from a seed, `() => done ? null : {
 first, tail: next(state) }`, is written wherever a module builds one:
-`countdown` and `fromArrayLike` in [`module.f.js`](../module.f.js),
+`countdown` and `fromArray` in [`module.f.js`](../module.f.js),
 `stringToList` in [`fjs/text/utf16`](../../../text/utf16/module.f.js),
 `chunks` inside `u8ListToVecChunksMsb` in
 [`fjs/types/bit_vec`](../../bit_vec/module.f.js), and `decodeList` in
