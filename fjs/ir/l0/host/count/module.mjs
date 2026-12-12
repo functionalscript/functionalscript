@@ -104,7 +104,7 @@
  *
  * @module
  *
- * @import { Admitted, ArgsReaders, Counting, StringEmit } from '../types.ts'
+ * @import { Admitted, ArgsReaders, Counting, IrFunctions, Scope, StringEmit } from '../types.ts'
  */
 
 import { emitA, emitB, enabledTagsOf, isShort, maxEnabledLen, packEnabled, unpack } from '../../../runtime/string/short.f.js'
@@ -169,41 +169,6 @@ export const isIrValueBits = b => {
 export const isIrFunctionBits = b => isRefBits(b) && ((BigInt.asUintN(64, b) & KIND) >> 48n) === 13n
 
 /**
- * What the host borrows a value of the IR's in: live until the host gives
- * that value back, the result that held it or the arguments of the host's
- * call.
- *
- * @typedef {{ live: boolean }} Scope
- */
-
-/**
- * A host's calls of functions of the IR heap (no-Rust 7c2b,
- * host-boundary-inventory.md D2, D4, D9): the program's `any.host_call`,
- * `heap.root`, `heap.unroot`, `any.host_dup` and `any.forget`; `args`,
- * which admits the arguments of a call as one rooted IR array; `admit`,
- * which copies a container that a host's function answers into the IR
- * heap, as an owned box (D9); `read`,
- * which reads a call's result; and `caught`, which answers the value that a
- * trapped call threw.
- *
- * @typedef {{
- *   readonly exports: WebAssembly.Exports,
- *   readonly readers: ArgsReaders,
- *   readonly bracket: ArgsReaders['bracket'],
- *   readonly call: (f: bigint, args: bigint) => bigint,
- *   readonly root: (b: bigint) => number,
- *   readonly unroot: (h: number) => bigint,
- *   readonly dup: (b: bigint) => bigint,
- *   readonly forget: (b: bigint) => unknown,
- *   readonly length: (f: bigint) => number,
- *   readonly args: (xs: readonly unknown[]) => Admitted,
- *   readonly admit: (v: unknown) => bigint,
- *   readonly read: (r: bigint) => unknown,
- *   readonly caught: (e: unknown) => unknown,
- * }} IrFunctions
- */
-
-/**
  * The state of each JavaScript function that stands for a function of the
  * IR heap: its bits, the scope that it borrows it in or the root entry that
  * keeps it, and the calls it makes.
@@ -254,17 +219,19 @@ export const isIrFunction = f => typeof f === 'function' && irFunctions.has(/** 
 
 /**
  * Whether a host's array or plain object holds, at any depth, a function
- * of the IR's that the host reads (no-Rust 7c2b). A cycle is walked once.
+ * of the IR's that the host reads (no-Rust 7c2b), or a container of
+ * `borrowed`. A cycle is walked once.
  *
- * @type {(v: unknown, seen?: Set<object>) => boolean}
+ * @type {(v: unknown, borrowed?: ReadonlySet<object>, seen?: Set<object>) => boolean}
  */
-const holdsIrFunction = (v, seen = new Set()) => {
+const holdsIrFunction = (v, borrowed = new Set(), seen = new Set()) => {
     if (isIrFunction(v)) { return true }
     if (!Array.isArray(v) && !plainObject(v)) { return false }
     const o = /** @type {object} */ (v)
+    if (borrowed.has(o)) { return true }
     if (seen.has(o)) { return false }
     seen.add(o)
-    return Object.values(o).some(x => holdsIrFunction(x, seen))
+    return Object.values(o).some(x => holdsIrFunction(x, borrowed, seen))
 }
 
 /**
@@ -280,7 +247,8 @@ export const keepFunction = f => {
     const s = typeof f === 'function' ? irFunctions.get(f) : undefined
     if (s === undefined) { throw 'fjs:l0 host: keep of a value that is no function of the IR' }
     if (s.scope !== null ? !s.scope.live : s.handle === null) { throw 'fjs:l0 host: keep of an IR function past its borrow' }
-    const handle = s.fns.root(s.fns.dup(s.bits))
+    // a root that no open call owns: kept inside a host callee that then throws, it outlives that call's recover
+    const handle = s.fns.hold(s.fns.dup(s.bits))
     const kept = irFunction(s.fns, s.bits, null, handle)
     /** @type {() => void} */
     const release = () => {
@@ -329,13 +297,16 @@ export const irFunctionsOf = (exports, readers, own, drop, memory, read, caught)
     const call = exportOf(exports, 'any', 'host_call')
     const root = exportOf(exports, 'heap', 'root')
     const unroot = exportOf(exports, 'heap', 'unroot')
+    const hold = exportOf(exports, 'heap', 'hold')
     const dup = exportOf(exports, 'any', 'host_dup')
     const forget = exportOf(exports, 'any', 'forget')
     const length = exportOf(exports, 'any', 'function_length')
-    if (call === undefined || root === undefined || unroot === undefined || dup === undefined || forget === undefined || length === undefined) { return null }
+    if (call === undefined || root === undefined || hold === undefined || unroot === undefined || dup === undefined || forget === undefined || length === undefined) { return null }
     /** @type {IrFunctions | null} */
     let fns = null
-    const admit = deepAdmitOf(exports, own, drop, memory, v => irFunctionOwner(fns, v))
+    /** @type {(v: unknown) => bigint | null} */
+    let borrowedNow = () => null
+    const admit = deepAdmitOf(exports, own, drop, memory, v => irFunctionOwner(fns, v) ?? borrowedNow(v))
     if (admit === null) { return null }
     const rooted = /** @type {(b: bigint) => number} */ (root)
     fns = {
@@ -344,6 +315,7 @@ export const irFunctionsOf = (exports, readers, own, drop, memory, read, caught)
         bracket: bracketOf(exports),
         call: /** @type {(f: bigint, args: bigint) => bigint} */ (call),
         root: rooted,
+        hold: /** @type {(b: bigint) => number} */ (hold),
         unroot: /** @type {(h: number) => bigint} */ (unroot),
         dup: /** @type {(b: bigint) => bigint} */ (dup),
         forget: /** @type {(b: bigint) => unknown} */ (forget),
@@ -358,7 +330,11 @@ export const irFunctionsOf = (exports, readers, own, drop, memory, read, caught)
                 throw e
             }
         },
-        admit: v => admit([v])[0],
+        // `borrowed` answers a new owner of a container of the IR's that the host read and still borrows
+        admit: (v, borrowed = () => null) => {
+            borrowedNow = borrowed
+            try { return admit([v])[0] } finally { borrowedNow = () => null }
+        },
         read,
         caught,
     }
@@ -506,15 +482,13 @@ export const hasIrThrown = readers => {
  * (host-boundary-inventory.md D1 B, D2): each item crossed by
  * `any.host_item` into a box that the host owns, read, and dropped.
  *
- * @type {(readers: ArgsReaders | null, read: (h: bigint, memo?: Map<bigint, unknown>, scope?: Scope) => unknown, drop: (h: bigint) => void, args: bigint, scope?: Scope) => unknown[]}
+ * @type {(readers: ArgsReaders | null, read: (h: bigint, memo?: Map<bigint, unknown>, scope?: Scope) => unknown, drop: (h: bigint) => void, args: bigint, scope?: Scope, memo?: Map<bigint, unknown>) => unknown[]}
  */
-export const irArgs = (readers, read, drop, args, scope = { live: true }) => {
+export const irArgs = (readers, read, drop, args, scope = { live: true }, memo = new Map()) => {
     if (readers === null) { throw 'fjs:l0 host: call of an IR arguments array before bind' }
     const len = readers.length(args)
     /** @type {unknown[]} */
     const items = []
-    /** One memo for every argument: a value that two of them hold is one host value. @type {Map<bigint, unknown>} */
-    const memo = new Map()
     for (let i = 0; i < len; i += 1) {
         const r = readers.values
         if (r === null) {
@@ -943,12 +917,15 @@ export const counting = (values, data = 0, entries = 0, stringEmit = emitA, scra
     /**
      * The scopes of the results that the host read and has not given back,
      * by their bits: a function of the IR's that one holds is borrowed until
-     * the host drops it (no-Rust 7c2b). Its first read moves the host's
-     * count of it into a root entry (D2), so that the recount that follows
-     * a throw, at the next outermost `enter`, keeps what the host may still
-     * call, and its drop gives that entry back.
+     * the host drops it (no-Rust 7c2b). The host reads each result that it
+     * owns once: a read moves the host's count of it into a root entry (D2),
+     * so that the recount that follows a throw, at the next outermost
+     * `enter`, keeps what the host may still call, and a drop gives one entry
+     * back. Results with the same bits, a constant that two calls answer,
+     * are one value: what the host borrows in them ends with the drop of
+     * the last (Codex P2 on #4515).
      *
-     * @type {Map<bigint, { scopes: Scope[], handle: number | null }>}
+     * @type {Map<bigint, { scopes: Scope[], handles: (number | null)[] }>}
      */
     const resultScopes = new Map()
     /** The exported `read`: a result of the IR's in a scope of its own. @type {(b: bigint) => unknown} */
@@ -957,9 +934,13 @@ export const counting = (values, data = 0, entries = 0, stringEmit = emitA, scra
         /** @type {Scope} */
         const scope = { live: true }
         const key = BigInt.asUintN(64, b)
+        const handle = fns === null || !isRefBits(b) ? null : fns.root(b)
         const seen = resultScopes.get(key)
-        if (seen !== undefined) { seen.scopes.push(scope) } else {
-            resultScopes.set(key, { scopes: [scope], handle: fns === null || !isRefBits(b) ? null : fns.root(b) })
+        if (seen !== undefined) {
+            seen.scopes.push(scope)
+            seen.handles.push(handle)
+        } else {
+            resultScopes.set(key, { scopes: [scope], handles: [handle] })
         }
         return readAny(b, undefined, scope)
     }
@@ -974,9 +955,12 @@ export const counting = (values, data = 0, entries = 0, stringEmit = emitA, scra
             r.forget(b)
             return
         }
-        resultScopes.delete(key)
-        for (const scope of reads.scopes) { scope.live = false }
-        if (fns !== null && reads.handle !== null) { fns.forget(fns.unroot(reads.handle)) } else { r.forget(b) }
+        const handle = reads.handles.pop() ?? null
+        if (reads.handles.length === 0) {
+            resultScopes.delete(key)
+            for (const scope of reads.scopes) { scope.live = false }
+        }
+        if (fns !== null && handle !== null) { fns.forget(fns.unroot(handle)) } else { r.forget(b) }
     }
     /** The value that a trapped call of the program threw: the host's, or the one that waits in its Heap. @type {(e: unknown) => unknown} */
     const caught = e => {
@@ -1171,15 +1155,27 @@ export const counting = (values, data = 0, entries = 0, stringEmit = emitA, scra
                 // what the callee borrows of its arguments ends with its call (no-Rust 7c2b)
                 /** @type {Scope} */
                 const scope = { live: true }
-                const a = isIrArrayBits(args) ? irArgs(readers, readAny, drop, args, scope) : read(args)
+                /** One memo for every argument: a value that two of them hold is one host value. @type {Map<bigint, unknown>} */
+                const memo = new Map()
+                const a = isIrArrayBits(args) ? irArgs(readers, readAny, drop, args, scope, memo) : read(args)
                 if (typeof fn !== 'function') { throw 'fjs:l0 host: call of a non-function' }
                 if (!Array.isArray(a)) { throw 'fjs:l0 host: call args is not an array' }
                 try {
                     const out = fn(...a)
-                    // a container that the callee answers and that holds a function of the IR's is copied in at
-                    // its entry (D9), so that the function comes back as itself, and is no borrow of the host's
-                    // past the call; any other stays the host's, the very value that the callee answered
-                    return irFunctionOwner(fns, out) ?? (fns !== null && holdsIrFunction(out) ? fns.admit(out) : make(out))
+                    // an array or object of the IR's that the callee was given and answers is that value again
+                    // (Codex P2 on #4509), so `f(a) === a` holds across the call
+                    /** The IR's bits of each container that the callee borrows, by the host value it read. @type {Map<unknown, bigint>} */
+                    const given = new Map([...memo].flatMap(([b, v]) => typeof v === 'object' && v !== null ? [/** @type {const} */ ([v, b])] : []))
+                    /** @type {(v: unknown) => bigint | null} */
+                    const borrowed = v => {
+                        const b = given.get(v)
+                        return b === undefined || fns === null ? null : fns.dup(b)
+                    }
+                    // a container that the callee answers and that holds a function of the IR's, or one that it
+                    // borrows, is copied in at its entry (D9), so that those come back as themselves, and are no
+                    // borrow of the host's past the call; any other stays the host's, the very value it answered
+                    return irFunctionOwner(fns, out) ?? borrowed(out)
+                        ?? (fns !== null && holdsIrFunction(out, new Set(/** @type {object[]} */ ([...given.keys()]))) ? fns.admit(out, borrowed) : make(out))
                 } catch (e) {
                     if (held !== null) { throw 'fjs:l0 host: a throw after a throw' }
                     held = { value: e }

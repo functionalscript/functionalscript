@@ -378,17 +378,18 @@ export const nanvmHost = nanvm => (values, data = 0, entries = 0, stringEmit = e
     let roots = null
     /**
      * The root entries of the results of the IR's that the host read and has
-     * not given back, by their bits: as on the counting host, a first read
-     * moves the host's count into one (no-Rust 7c2b, D2), so that the
-     * recount that follows a caught throw keeps the result.
+     * not given back, by their bits: as on the counting host, the host reads
+     * each result that it owns once, and a read moves the host's count into
+     * one (no-Rust 7c2b, D2), so that the recount that follows a caught throw
+     * keeps the result; a drop gives one back.
      *
-     * @type {Map<bigint, number>}
+     * @type {Map<bigint, number[]>}
      */
     const rooted = new Map()
     /** `read`, where bits are the IR's too. @type {(b: bigint) => unknown} */
     const readAny = b => {
         const key = BigInt.asUintN(64, b)
-        if (roots !== null && isIrValueBits(b) && isRefBits(b) && !rooted.has(key)) { rooted.set(key, roots.root(b)) }
+        if (roots !== null && isIrValueBits(b) && isRefBits(b)) { rooted.set(key, [...rooted.get(key) ?? [], roots.root(b)]) }
         return readValue(b)
     }
     /** `drop`, where bits are the IR's too: the IR forgets them. @type {(b: bigint) => void} */
@@ -397,8 +398,9 @@ export const nanvmHost = nanvm => (values, data = 0, entries = 0, stringEmit = e
         const r = readers?.values ?? null
         if (r === null) { throw 'fjs:l0 nanvm: drop of a value of the IR before bind' }
         const key = BigInt.asUintN(64, b)
-        const handle = rooted.get(key)
-        rooted.delete(key)
+        const handles = rooted.get(key) ?? []
+        const handle = handles.pop()
+        if (handles.length === 0) { rooted.delete(key) }
         r.forget(handle === undefined || roots === null ? b : roots.unroot(handle))
     }
     /**
