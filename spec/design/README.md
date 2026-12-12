@@ -17,3 +17,21 @@ README and keep their old section numbers:
 |[function groups](./function-groups.md)|Mutual recursion, shared capture frames and function identity|
 |[function-frame](./3111-function-frame.md)|NaNVM function objects: frames and captured values, VM-internal|
 |[call-like-instructions](./9100-call-like-instructions.md)|VM-internal bytecode for calls|
+
+## What the public site shows
+
+The production site renders `spec/` as its Specification section, so a page there
+states what the language does. The dev site and GitHub render the sources whole. A
+page may therefore carry what the public site leaves out, and the site skips it:
+
+- the directories `todo/`, `design/`, `undecided/` and `datajs/`, with this page;
+- a paragraph that opens with a bold `**Status:**`;
+- a section whose heading is exactly `Approval`, `Design approval` or
+  `Implementation evidence`, with its subsections, up to the next heading of its
+  own level or above.
+
+Put the record of who approved a feature, and where, in an `## Approval` section
+before the page's `## Reference`, not in its prose. A heading with another name,
+such as `Approvals`, is published. The names are `internalHeadings` in
+[`specification/module.f.js`](../../fjs/website/production-site/specification/module.f.js),
+which also holds the filter.
