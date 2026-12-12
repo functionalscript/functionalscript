@@ -19,8 +19,8 @@ import { fromSections, name } from './layout/module.f.js'
  * @type {(m: WebAssembly.Module) => import('./layout/types.ts').Layout}
  */
 export const layoutOf = m => {
-    const r = fromSections(WebAssembly.Module.customSections(m, name).map(s => [...new Uint8Array(s)]))
-    if (r[0] === 'error') { throw new Error(r[1]) }
-    const [data, scratch, entries] = r[1]
+    const [tag, value] = fromSections(WebAssembly.Module.customSections(m, name).map(s => [...new Uint8Array(s)]))
+    if (tag === 'error') { throw new Error(value) }
+    const [data, scratch, entries] = value
     return { data, scratch, entries }
 }
