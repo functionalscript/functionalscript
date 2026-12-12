@@ -16,13 +16,12 @@ impl Any {
     /// method, named as `typeof_` is: a trailing underscore keeps the
     /// reserved-word spelling recognizable. Never throws: the right side is
     /// a constructor by construction, so JavaScript's `TypeError` for a
-    /// non-callable right operand has no case here; stays a `Result` to
-    /// match every other operator's shape.
+    /// non-callable right operand has no case here.
     /// <https://tc39.es/ecma262/#sec-instanceofoperator>
-    pub fn instanceof_(&self, constructor: Constructor) -> Result<Any, Any> {
-        Ok(match constructor {
+    pub fn instanceof_(&self, constructor: Constructor) -> Any {
+        match constructor {
             Constructor::Array => matches!(self, Self::Array(_)),
         }
-        .to_any())
+        .to_any()
     }
 }

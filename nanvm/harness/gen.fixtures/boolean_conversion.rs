@@ -15,13 +15,12 @@ const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 #[allow(unused_variables)]
-pub fn module() -> Result<Any, Any> {
+pub fn module() -> Any {
     static LITERAL_0: StaticString = ascii("Boolean");
     static LITERAL_1: StaticString = ascii("($0)=>!!$0");
-    let runtime: Result<Any, Any> = {
-        Ok({ static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_3(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { <&Any as core::ops::Not>::not(&(<&Any as core::ops::Not>::not(&Any::argument(_args, 0)))?) } fjs_3 }, length: 1, text: Some(&LITERAL_1) }; StaticObject(&[(&LITERAL_0, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() })
+    let runtime: Any = {
+        { static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_3(_self: &Function, _args: Values<'_>) -> Any { <&Any as core::ops::Not>::not(&<&Any as core::ops::Not>::not(&Any::argument(_args, 0))) } fjs_3 }, length: 1, text: Some(&LITERAL_1) }; StaticObject(&[(&LITERAL_0, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }
     };
-    let runtime: Any = runtime?;
     static LITERAL_2: StaticString = ascii("default");
     static LITERAL_3: StaticBigInt = bigint(Sign::Positive, &[]);
     use nanvm_lib::vm::known_strings::EMPTY as LITERAL_4;
@@ -30,8 +29,8 @@ pub fn module() -> Result<Any, Any> {
     use nanvm_lib::vm::known_strings::FALSE as LITERAL_7;
     static LITERAL_8: StaticString = ascii("()=>0");
     static LITERAL_9: StaticString = ascii("($0)=>Boolean($0)");
-    Ok([(String::from_static(&LITERAL_2), [({ let (boolean_value, boolean_body) = (Nullish::Undefined.to_any(), (Any::dot(&runtime, String::from_static(&LITERAL_0).to_any()).end())?); Any::call(&boolean_body, [boolean_value].to_array().to_any()) })?, (Any::known_dot({ static VALUE: StaticArray = { static ITEM_0: StaticArray = StaticArray(&[]); static ITEM_1: StaticObject = StaticObject(&[]); static ITEM_2: StaticFunction = StaticFunction { code: { fn fjs_5(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Ok(f64_any(0x0)) } fjs_5 }, length: 0, text: Some(&LITERAL_8) }; StaticArray(&[StaticAny::Nullish(Nullish::Undefined), StaticAny::Nullish(Nullish::Null), StaticAny::Boolean(false), StaticAny::Number(f64::from_bits(0x0)), StaticAny::Number(f64::from_bits(0x8000000000000000)), StaticAny::Number(f64::from_bits(0x7ff8000000000000)), StaticAny::BigInt(&LITERAL_3), StaticAny::String(&LITERAL_4), StaticAny::Boolean(true), StaticAny::Number(f64::from_bits(0x3ff0000000000000)), StaticAny::Number(f64::from_bits(0xbff0000000000000)), StaticAny::Number(f64::from_bits(0x7ff0000000000000)), StaticAny::Number(f64::from_bits(0xfff0000000000000)), StaticAny::BigInt(&LITERAL_5), StaticAny::String(&LITERAL_6), StaticAny::String(&LITERAL_7), StaticAny::Array(&ITEM_0), StaticAny::Object(&ITEM_1), StaticAny::Function(&ITEM_2)]) }; Array::from_static(&VALUE).to_any() }, &member_functions::MAP).end_call(|| Ok([Function::function_with_text({ fn fjs_9(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
+    [(String::from_static(&LITERAL_2), [{ let (boolean_value, boolean_body) = (Nullish::Undefined.to_any(), Any::dot(&runtime, String::from_static(&LITERAL_0).to_any()).end()); Any::call(&boolean_body, [boolean_value].to_array().to_any()) }, Any::known_dot({ static VALUE: StaticArray = { static ITEM_0: StaticArray = StaticArray(&[]); static ITEM_1: StaticObject = StaticObject(&[]); static ITEM_2: StaticFunction = StaticFunction { code: { fn fjs_5(_self: &Function, _args: Values<'_>) -> Any { f64_any(0x0) } fjs_5 }, length: 0, text: Some(&LITERAL_8) }; StaticArray(&[StaticAny::Nullish(Nullish::Undefined), StaticAny::Nullish(Nullish::Null), StaticAny::Boolean(false), StaticAny::Number(f64::from_bits(0x0)), StaticAny::Number(f64::from_bits(0x8000000000000000)), StaticAny::Number(f64::from_bits(0x7ff8000000000000)), StaticAny::BigInt(&LITERAL_3), StaticAny::String(&LITERAL_4), StaticAny::Boolean(true), StaticAny::Number(f64::from_bits(0x3ff0000000000000)), StaticAny::Number(f64::from_bits(0xbff0000000000000)), StaticAny::Number(f64::from_bits(0x7ff0000000000000)), StaticAny::Number(f64::from_bits(0xfff0000000000000)), StaticAny::BigInt(&LITERAL_5), StaticAny::String(&LITERAL_6), StaticAny::String(&LITERAL_7), StaticAny::Array(&ITEM_0), StaticAny::Object(&ITEM_1), StaticAny::Function(&ITEM_2)]) }; Array::from_static(&VALUE).to_any() }, &member_functions::MAP).end_call(|| [Function::function_with_text({ fn fjs_9(_self: &Function, _args: Values<'_>) -> Any {
         let _frame = Function::frame(_self);
-        { let (boolean_value, boolean_body) = (Any::argument(_args, 0), (Any::dot(&_frame.lend(0), String::from_static(&LITERAL_0).to_any()).end())?); Any::call(&boolean_body, [boolean_value].to_array().to_any()) }
-    } fjs_9 }, 1, [runtime.clone()], Some(String::from_static(&LITERAL_9))).to_any()])))?].to_array().to_any())].to_object().to_any())
+        { let (boolean_value, boolean_body) = (Any::argument(_args, 0), Any::dot(&_frame.lend(0), String::from_static(&LITERAL_0).to_any()).end()); Any::call(&boolean_body, [boolean_value].to_array().to_any()) }
+    } fjs_9 }, 1, [runtime.clone()], Some(String::from_static(&LITERAL_9))).to_any()])].to_array().to_any())].to_object().to_any()
 }

@@ -9,23 +9,23 @@ use nanvm_lib::vm::{
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
-pub fn module() -> Result<Any, Any> {
+pub fn module() -> Any {
     static LITERAL_0: StaticString = ascii("(function $3($4){const $5=$4;let $6=$5;let $7=undefined;L0:while(true){const $8=$6;if($8>1){const $9=$8-1;$6=$9;continue L0;}else{if($8===1){const $10=$3(0);const $11=[$10,$10];$7=$11;break L0;}else{const $12=[$2,$0,$1,$3];$7=$12;break L0;}}}const $13=$7;return $13;})");
     static ARRAY_0: StaticArray = StaticArray(&[]);
     let _b0: Any = Array::from_static(&ARRAY_0).to_any();
-    static FUNCTION_19: StaticFunction = StaticFunction { code: { fn fjs_19(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
+    static FUNCTION_19: StaticFunction = StaticFunction { code: { fn fjs_19(_self: &Function, _args: Values<'_>) -> Any {
         let _descriptor = &FUNCTION_19;
         let _b1103: Any = Any::argument(_args, 0);
         let mut _b1104: Any = _b1103.clone();
         let mut _b1105: Any = Nullish::Undefined.to_any();
         '_loop19: loop {
             let _b1008: Any = _b1104.clone();
-            if Any::to_boolean(&(Any::gt(_b1008.clone(), f64_any(0x3ff0000000000000)))?) {
-                let _b1106: Any = (_b1008.clone() - f64_any(0x3ff0000000000000))?;
+            if Any::to_boolean(&Any::gt(_b1008.clone(), f64_any(0x3ff0000000000000))) {
+                let _b1106: Any = _b1008.clone() - f64_any(0x3ff0000000000000);
                 _b1104 = _b1106.clone();
                 continue '_loop19;
-            } else { if Any::to_boolean(&(strict_eq(_b1008.clone(), f64_any(0x3ff0000000000000)))?) {
-                let _b10: Any = (Any::call_refs(&Function::from_static(_descriptor).to_any(), &[&f64_any(0x0)]))?;
+            } else { if Any::to_boolean(&strict_eq(_b1008.clone(), f64_any(0x3ff0000000000000))) {
+                let _b10: Any = Any::call_refs(&Function::from_static(_descriptor).to_any(), &[&f64_any(0x0)]);
                 let _b1107: Any = [_b10.clone(), _b10.clone()].to_array().to_any();
                 _b1105 = _b1107.clone();
                 break '_loop19;
@@ -36,8 +36,8 @@ pub fn module() -> Result<Any, Any> {
             } }
         }
         let _b1027: Any = _b1105.clone();
-        Ok(_b1027)
+        _b1027
     } fjs_19 }, length: 1, text: Some(&LITERAL_0) };
     let _b19: Any = Function::from_static(&FUNCTION_19).to_any();
-    Ok(_b19)
+    _b19
 }

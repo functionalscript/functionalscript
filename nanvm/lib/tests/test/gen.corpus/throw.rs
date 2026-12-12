@@ -12,11 +12,11 @@ const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
 
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn run() {
-    check_throws("number", scope(|| { Err(f64_any(0x3ff0000000000000)) }));
+    check_throws("number", || { Any::throw(f64_any(0x3ff0000000000000)) });
     static LITERAL_0: StaticString = ascii("a");
-    check_throws("string", scope(|| { Err(String::from_static(&LITERAL_0).to_any()) }));
-    check_throws("null", scope(|| { Err(Nullish::Null.to_any()) }));
+    check_throws("string", || { Any::throw(String::from_static(&LITERAL_0).to_any()) });
+    check_throws("null", || { Any::throw(Nullish::Null.to_any()) });
     static LITERAL_1: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000001]);
     static LITERAL_2: StaticBigInt = bigint(Sign::Positive, &[]);
-    check_throws("unreachedOperand", scope(|| { Err((BigInt::from_static(&LITERAL_1).to_any() / BigInt::from_static(&LITERAL_2).to_any())?) }));
+    check_throws("unreachedOperand", || { Any::throw(BigInt::from_static(&LITERAL_1).to_any() / BigInt::from_static(&LITERAL_2).to_any()) });
 }

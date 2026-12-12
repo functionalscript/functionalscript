@@ -19,20 +19,15 @@ impl Array {
     /// clamped to what remains — so `toSpliced(0)` empties the array where
     /// `toSpliced(0, undefined)` removes nothing. A result past the length
     /// limit is the `RangeError` [`create`] throws.
-    pub(crate) fn to_spliced(
-        &self,
-        start: Option<Any>,
-        skip: Option<Any>,
-        items: Array,
-    ) -> Result<Array, Any> {
+    pub(crate) fn to_spliced(&self, start: Option<Any>, skip: Option<Any>, items: Array) -> Array {
         let len = self.length();
         let undefined = Any::undefined;
-        let from = clamped(relative(start.clone().unwrap_or_else(undefined), len)?, len);
+        let from = clamped(relative(start.clone().unwrap_or_else(undefined), len), len);
         let remaining = len - from;
         let skip = match (start, skip) {
             (None, _) => 0,
             (Some(_), None) => remaining,
-            (Some(_), Some(skip)) => clamped(skip.to_integer_or_infinity()?, remaining),
+            (Some(_), Some(skip)) => clamped(skip.to_integer_or_infinity(), remaining),
         };
         let new_len = u64::from(len - skip) + u64::from(items.length());
         create(
@@ -53,10 +48,7 @@ mod tests {
     fn spliced(start: Option<Any>, skip: Option<Any>, items: &[f64]) -> Vec<Any> {
         let a: Array = [1.0.to_any(), 2.0.to_any(), 3.0.to_any()].to_array();
         let items: Array = items.iter().map(|v| (*v).to_any()).to_array();
-        a.to_spliced(start, skip, items)
-            .unwrap()
-            .into_iter()
-            .collect()
+        a.to_spliced(start, skip, items).into_iter().collect()
     }
     fn n(v: f64) -> Option<Any> {
         Some(v.to_any())

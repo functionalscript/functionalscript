@@ -51,7 +51,7 @@ export type External = { readonly binding: BindingId; readonly text: string; rea
 export type Printer = {
     readonly mark: (kind: TokenKind) => (text: string) => string
     readonly scope: (b: Block, options: Options, external?: readonly External[]) => Result<Scope, readonly unknown[]>
-    readonly value: (v: Value, options: Options, external?: readonly External[], result?: boolean) => Result<Printed<string>, readonly unknown[]>
+    readonly value: (v: Value, options: Options, external?: readonly External[]) => Result<Printed<string>, readonly unknown[]>
     readonly binding: (name: string, value: Value, options: Options, external?: readonly External[]) => Result<Printed<string>, readonly unknown[]>
     readonly useLines: (uses: Uses) => readonly string[]
     /** The import lines of exactly the names given, with the descriptor functions among them. */

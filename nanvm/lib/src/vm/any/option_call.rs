@@ -1,7 +1,4 @@
-use crate::vm::{
-    Any,
-    lambda::{OptionLambda, Region},
-};
+use crate::vm::{Any, OptionLambda};
 
 impl Any {
     /// The EDAG's `?.()` node, `['?.()', callee, args, k]`: `a?.(...args)`,
@@ -10,8 +7,12 @@ impl Any {
     /// callee has them evaluated first and is then called as `Any::call`
     /// calls it — `1?.(...args)` is the `TypeError` `1(...args)` is, after
     /// the arguments.
-    pub fn option_call(self, args: impl FnOnce() -> Result<Self, Self>) -> OptionLambda {
-        OptionLambda(Region::Live(self).option_call_value(args))
+    pub fn option_call(self, args: impl FnOnce() -> Self) -> OptionLambda {
+        OptionLambda(if self.is_nullish() {
+            None
+        } else {
+            Some(self.call(args()))
+        })
     }
 }
 
@@ -20,16 +21,16 @@ mod tests {
     use crate::vm::Function;
     use crate::vm::{Any, Nullish, String, ToAny, ToArray, error};
 
-    fn args() -> Result<Any, Any> {
-        Ok([7.0.to_any()].to_array().to_any())
+    fn args() -> Any {
+        [7.0.to_any()].to_array().to_any()
     }
 
     #[test]
     fn calls_a_function() {
         let identity: Any =
-            Function::host_function(|_, args| Ok(args.to_any()), 0, [].to_array(), None).to_any();
-        let a = args().unwrap();
-        assert_eq!(identity.option_call(|| Ok(a.clone())).end(), Ok(a));
+            Function::host_function(|_, args| args.to_any(), 0, [].to_array(), None).to_any();
+        let a = args();
+        assert_eq!(identity.option_call(|| a.clone()).end(), a);
     }
 
     /// A nullish callee skips the arguments and answers `undefined`.
@@ -38,9 +39,9 @@ mod tests {
         assert_eq!(
             Nullish::Null
                 .to_any()
-                .option_call(|| Err(String::from_utf8("boom").into()))
+                .option_call(|| crate::vm::throw(String::from_utf8("boom").into()))
                 .end(),
-            Ok(Any::undefined())
+            Any::undefined()
         );
     }
 
@@ -48,15 +49,17 @@ mod tests {
     /// passes it, the arguments run, and then the call throws.
     #[test]
     fn non_callable_callee_throws_after_the_arguments() {
-        assert_eq!(
-            1.0.to_any()
-                .option_call(|| Err(String::from_utf8("boom").into()))
-                .end(),
-            Err(String::from_utf8("boom").into())
+        crate::vm::test::assert_throws(
+            || {
+                1.0.to_any()
+                    .option_call(|| crate::vm::throw(String::from_utf8("boom").into()))
+                    .end()
+            },
+            String::from_utf8("boom").into(),
         );
-        assert_eq!(
-            1.0.to_any().option_call(args).end(),
-            Err(error::unexpected_type())
+        crate::vm::test::assert_throws(
+            || 1.0.to_any().option_call(args).end(),
+            error::unexpected_type(),
         );
     }
 }

@@ -8,7 +8,7 @@ use nanvm_lib::vm::{
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
-pub fn module() -> Result<Any, Any> {
+pub fn module() -> Any {
     static LITERAL_0: StaticString = ascii("($0,$1)=>{const $2=Object.getOwnPropertyDescriptor($0,$1);return $2?.enumerable?$2.value:undefined;}");
     static LITERAL_1: StaticString = ascii("n");
     static LITERAL_2: StaticString = ascii("newline");
@@ -17,12 +17,12 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_5: StaticString = ascii("default");
     static LITERAL_6: StaticString = ascii("(...$2)=>$0($1,[\"n\",\"x\"][Number($2[0])])");
     static LITERAL_7: StaticString = ascii("x");
-    let _b0: Any = Function::function_with_text({ fn entry(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Any::entry(Any::argument(_args, 0), Any::argument(_args, 1)) } entry }, 2, [], Some(String::from_static(&LITERAL_0))).to_any();
+    let _b0: Any = Function::function_with_text({ fn entry(_self: &Function, _args: Values<'_>) -> Any { Any::entry(Any::argument(_args, 0), Any::argument(_args, 1)) } entry }, 2, [], Some(String::from_static(&LITERAL_0))).to_any();
     static OBJECT_1: StaticObject = StaticObject(&[(&LITERAL_1, StaticAny::String(&LITERAL_2)), (&LITERAL_3, StaticAny::String(&LITERAL_4))]);
     let _b1: Any = Object::from_static(&OBJECT_1).to_any();
-    Ok([(String::from_static(&LITERAL_5), Function::function_with_text({ fn fjs_10(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
+    [(String::from_static(&LITERAL_5), Function::function_with_text({ fn fjs_10(_self: &Function, _args: Values<'_>) -> Any {
         let _frame = Function::frame(_self);
         let _b468: Any = Any::rest(_args, 0).to_any();
-        Any::call_refs(&_frame.lend(0), &[&_frame.lend(1), &(Any::dot(&[String::from_static(&LITERAL_1).to_any(), String::from_static(&LITERAL_7).to_any()].to_array().to_any(), (Any::number((Any::dot(&_b468, f64_any(0x0)).end())?))?).end())?])
-    } fjs_10 }, 0, [_b0.clone(), _b1.clone()], Some(String::from_static(&LITERAL_6))).to_any())].to_object().to_any())
+        Any::call_refs(&_frame.lend(0), &[&_frame.lend(1), &Any::dot(&[String::from_static(&LITERAL_1).to_any(), String::from_static(&LITERAL_7).to_any()].to_array().to_any(), Any::number(Any::dot(&_b468, f64_any(0x0)).end())).end()])
+    } fjs_10 }, 0, [_b0.clone(), _b1.clone()], Some(String::from_static(&LITERAL_6))).to_any())].to_object().to_any()
 }

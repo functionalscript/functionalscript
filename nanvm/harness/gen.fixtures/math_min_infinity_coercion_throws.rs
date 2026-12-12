@@ -9,16 +9,15 @@ use nanvm_lib::vm::{
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 #[allow(unused_variables)]
-pub fn module() -> Result<Any, Any> {
+pub fn module() -> Any {
     static LITERAL_0: StaticString = ascii("function min() { [native code] }");
-    let linked_values: Result<_, Any> = {
-        Ok(({ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() }, Function::function_with_text({ fn math_min(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { _args.iter().try_fold(Number::from(f64::INFINITY), |current, value| value.to_number().map(|value| current.min(value))).map(|value| value.to_any()) } math_min }, 2, [], Some(String::from_static(&LITERAL_0))).to_any(),))
+    let (runtime, builtin_math_min) = {
+        ({ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() }, Function::function_with_text({ fn math_min(_self: &Function, _args: Values<'_>) -> Any { _args.iter().fold(Number::from(f64::INFINITY), |current, value| current.min(value.to_number())).to_any() } math_min }, 2, [], Some(String::from_static(&LITERAL_0))).to_any(),)
     };
-    let (runtime, builtin_math_min) = linked_values?;
     static LITERAL_1: StaticString = ascii("default");
     use nanvm_lib::vm::known_strings::VALUE_OF as LITERAL_2;
     static LITERAL_3: StaticString = ascii("()=>{throw \"min conversion after infinity\";}");
     static LITERAL_4: StaticString = ascii("min conversion after infinity");
     let _b0: Any = builtin_math_min.clone();
-    Ok([(String::from_static(&LITERAL_1), (Any::call_refs(&_b0.clone(), &[&f64_any(0xfff0000000000000), &f64_any(0x4000000000000000), &{ static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_2(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Err(String::from_static(&LITERAL_4).to_any()) } fjs_2 }, length: 0, text: Some(&LITERAL_3) }; StaticObject(&[(&LITERAL_2, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }]))?)].to_object().to_any())
+    [(String::from_static(&LITERAL_1), Any::call_refs(&_b0.clone(), &[&f64_any(0xfff0000000000000), &f64_any(0x4000000000000000), &{ static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_2(_self: &Function, _args: Values<'_>) -> Any { Any::throw(String::from_static(&LITERAL_4).to_any()) } fjs_2 }, length: 0, text: Some(&LITERAL_3) }; StaticObject(&[(&LITERAL_2, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }]))].to_object().to_any()
 }

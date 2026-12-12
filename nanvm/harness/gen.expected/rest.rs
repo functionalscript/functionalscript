@@ -8,17 +8,17 @@ use nanvm_lib::vm::{
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
-pub fn module() -> Result<Any, Any> {
+pub fn module() -> Any {
     static LITERAL_0: StaticString = ascii("(...$0)=>$0");
     static LITERAL_1: StaticString = ascii("actual");
     static LITERAL_2: StaticString = ascii("default");
     static LITERAL_3: StaticString = ascii("expected");
-    static FUNCTION_1: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
+    static FUNCTION_1: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Any {
         let _b60: Any = Any::rest(_args, 0).to_any();
-        Ok(_b60.clone())
+        _b60.clone()
     } fjs_1 }, length: 0, text: Some(&LITERAL_0) };
     let _b1: Any = Function::from_static(&FUNCTION_1).to_any();
-    Ok([(String::from_static(&LITERAL_1), [(String::from_static(&LITERAL_2), (Any::call_refs(&_b1, &[&f64_any(0x3ff0000000000000), &f64_any(0x4000000000000000), &f64_any(0x4008000000000000)]))?)].to_object().to_any()), (String::from_static(&LITERAL_3), { static VALUE: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x3ff0000000000000)), StaticAny::Number(f64::from_bits(0x4000000000000000)), StaticAny::Number(f64::from_bits(0x4008000000000000))]); Array::from_static(&VALUE).to_any() })].to_object().to_any())
+    [(String::from_static(&LITERAL_1), [(String::from_static(&LITERAL_2), Any::call_refs(&_b1, &[&f64_any(0x3ff0000000000000), &f64_any(0x4000000000000000), &f64_any(0x4008000000000000)]))].to_object().to_any()), (String::from_static(&LITERAL_3), { static VALUE: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x3ff0000000000000)), StaticAny::Number(f64::from_bits(0x4000000000000000)), StaticAny::Number(f64::from_bits(0x4008000000000000))]); Array::from_static(&VALUE).to_any() })].to_object().to_any()
 }
 
 #[rustfmt::skip]

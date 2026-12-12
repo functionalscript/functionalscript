@@ -7,12 +7,12 @@ use nanvm_lib::vm::{
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
-pub fn module() -> Result<Any, Any> {
+pub fn module() -> Any {
     static LITERAL_0: StaticString = ascii("actual");
     static LITERAL_1: StaticString = ascii("default");
     static LITERAL_2: StaticString = ascii("a");
     static LITERAL_3: StaticString = ascii("expected");
-    Ok([(String::from_static(&LITERAL_0), [(String::from_static(&LITERAL_1), (Any::dot(&{ static VALUE: StaticObject = StaticObject(&[(&LITERAL_2, StaticAny::Number(f64::from_bits(0x4045000000000000)))]); Object::from_static(&VALUE).to_any() }, String::from_static(&LITERAL_2).to_any()).end())?)].to_object().to_any()), (String::from_static(&LITERAL_3), f64_any(0x4045000000000000))].to_object().to_any())
+    [(String::from_static(&LITERAL_0), [(String::from_static(&LITERAL_1), Any::dot(&{ static VALUE: StaticObject = StaticObject(&[(&LITERAL_2, StaticAny::Number(f64::from_bits(0x4045000000000000)))]); Object::from_static(&VALUE).to_any() }, String::from_static(&LITERAL_2).to_any()).end())].to_object().to_any()), (String::from_static(&LITERAL_3), f64_any(0x4045000000000000))].to_object().to_any()
 }
 
 #[rustfmt::skip]

@@ -8,16 +8,16 @@ use nanvm_lib::vm::{
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
-pub fn module() -> Result<Any, Any> {
+pub fn module() -> Any {
     static LITERAL_0: StaticString = ascii("default");
     static LITERAL_1: StaticString = ascii("($0)=>$0");
     static LITERAL_2: StaticString = ascii("s");
     static LITERAL_3: StaticString = ascii("x");
     static LITERAL_4: StaticString = ascii("abc");
     static LITERAL_5: StaticString = ascii("a");
-    Ok([(String::from_static(&LITERAL_0), {
+    [(String::from_static(&LITERAL_0), {
         static ARRAY_0: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x4024000000000000)), StaticAny::Number(f64::from_bits(0x4034000000000000))]);
         let _b0: Any = Array::from_static(&ARRAY_0).to_any();
-        [(Any::option_known_dot(_b0.clone(), &member_functions::AT).call(|| Ok([f64_any(0x0)])).end())?, (Any::known_dot(_b0.clone(), &member_functions::AT).option_call(|| Ok([f64_any(0x3ff0000000000000)])).end())?, (Any::nullish_coalescing((Any::option_known_dot(Nullish::Undefined.to_any(), &member_functions::AT).call(|| Ok([f64_any(0x0)])).end())?, || Ok(f64_any(0x0))))?, (Any::nullish_coalescing((Any::option_known_dot((Any::option_known_dot(Nullish::Undefined.to_any(), &member_functions::MAP).call(|| Ok([{ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_7(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Ok(Any::argument(_args, 0)) } fjs_7 }, length: 1, text: Some(&LITERAL_1) }; Function::from_static(&VALUE).to_any() }])).end())?, &member_functions::AT).call(|| Ok([f64_any(0x0)])).end())?, || Ok(f64_any(0x0))))?, (Any::nullish_coalescing((Any::option_known_dot((Any::dot(&{ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() }, String::from_static(&LITERAL_2).to_any()).end())?, &member_functions::ENDS_WITH).call(|| Ok([String::from_static(&LITERAL_3).to_any()])).end())?, || Ok(f64_any(0x0))))?, (Any::option_known_dot(String::from_static(&LITERAL_4).to_any(), &member_functions::STARTS_WITH).call(|| Ok([String::from_static(&LITERAL_5).to_any()])).end())?].to_array().to_any()
-    })].to_object().to_any())
+        [Any::option_known_dot(_b0.clone(), &member_functions::AT).call(|| [f64_any(0x0)]).end(), Any::known_dot(_b0.clone(), &member_functions::AT).option_call(|| [f64_any(0x3ff0000000000000)]).end(), Any::nullish_coalescing(Any::option_known_dot(Nullish::Undefined.to_any(), &member_functions::AT).call(|| [f64_any(0x0)]).end(), || f64_any(0x0)), Any::nullish_coalescing(Any::option_known_dot(Any::option_known_dot(Nullish::Undefined.to_any(), &member_functions::MAP).call(|| [{ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_7(_self: &Function, _args: Values<'_>) -> Any { Any::argument(_args, 0) } fjs_7 }, length: 1, text: Some(&LITERAL_1) }; Function::from_static(&VALUE).to_any() }]).end(), &member_functions::AT).call(|| [f64_any(0x0)]).end(), || f64_any(0x0)), Any::nullish_coalescing(Any::option_known_dot(Any::dot(&{ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() }, String::from_static(&LITERAL_2).to_any()).end(), &member_functions::ENDS_WITH).call(|| [String::from_static(&LITERAL_3).to_any()]).end(), || f64_any(0x0)), Any::option_known_dot(String::from_static(&LITERAL_4).to_any(), &member_functions::STARTS_WITH).call(|| [String::from_static(&LITERAL_5).to_any()]).end()].to_array().to_any()
+    })].to_object().to_any()
 }

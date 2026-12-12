@@ -1,5 +1,3 @@
-use core::cmp::Ordering;
-
 use crate::vm::{BigInt, Number, String, nullish::Nullish, primitive::Primitive};
 
 impl Primitive {
@@ -193,11 +191,7 @@ fn round_tie_to_even(v: f64, mantissa: u64, exp2: i32, s: u64, m: i64) -> u64 {
     // cannot tell apart (an earlier attempt at exactly that approximation
     // broke `Number.MAX_VALUE` and `Number.MIN_VALUE`).
     let one = || BigInt::from(1u64);
-    let pow10 = |e: i64| -> BigInt {
-        BigInt::from(10u64)
-            .pow(BigInt::from(e as u64))
-            .expect("`e` is non-negative by construction below")
-    };
+    let pow10 = |e: i64| BigInt::from(10u64).pow(BigInt::from(e as u64));
     // v == mantissa * 2^exp2 == (mantissa * v_extra) / v_den.
     let (v_extra, v_den) = if exp2 >= 0 {
         (BigInt::pow2(exp2.unsigned_abs()), one())
@@ -214,12 +208,9 @@ fn round_tie_to_even(v: f64, mantissa: u64, exp2: i32, s: u64, m: i64) -> u64 {
     // `target / 2` away from zero at this scale — the shared shape of both
     // tie checks below, cross-multiplied so no side is ever divided.
     let equidistant = |target: u64| -> bool {
-        let v_num = BigInt::from(2 * mantissa).mul_bounded(v_extra.clone());
-        let s_num = BigInt::from(target).mul_bounded(s_extra.clone());
-        v_num
-            .mul_bounded(s_den.clone())
-            .cmp(&s_num.mul_bounded(v_den.clone()))
-            == Ordering::Equal
+        let v_num = BigInt::from(2 * mantissa) * v_extra.clone();
+        let s_num = BigInt::from(target) * s_extra.clone();
+        v_num * s_den.clone() == s_num * v_den.clone()
     };
     if lo_roundtrips && equidistant(2 * s - 1) {
         return s - 1;

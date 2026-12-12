@@ -13,7 +13,7 @@
 
 use nanvm_effects_node::Native;
 use nanvm_lib::vm::{
-    Any, Array, Module, Nullish, Number, Object, String as VmString, ToAny, ToArray, ToObject,
+    Any, Array, Module, Nullish, Number, String as VmString, ToAny, ToArray, ToObject, catch_throw,
     exports,
 };
 use std::io::{Read, Write};
@@ -76,23 +76,19 @@ impl Options {
 /// `TypeError` the language answers the same mistake with: calling what is
 /// no function, and reading a number where there is none. A number that is
 /// no exit status is refused the same way, by `exit_code`.
+/// Catching a VM throw requires panic unwinding. With aborting panics a
+/// throw terminates the process.
 pub fn run<R: Read, O: Write, E: Write>(
     module: Module,
     options: &Options,
     host: &mut Native<R, O, E>,
 ) -> Result<u8, Any> {
-    run_exports(exports(module)?, options, host)
-}
-
-fn run_exports<R: Read, O: Write, E: Write>(
-    exports: Object,
-    options: &Options,
-    host: &mut Native<R, O, E>,
-) -> Result<u8, Any> {
-    let main = exports
-        .own_property(&VmString::from_utf8("main"))
-        .unwrap_or_else(|| Nullish::Undefined.to_any());
-    let effect = Any::call(&main, [options.to_any()].to_array().to_any())?;
+    let effect = catch_throw(|| {
+        let main = exports(module)
+            .own_property(&VmString::from_utf8("main"))
+            .unwrap_or_else(|| Nullish::Undefined.to_any());
+        Any::call(&main, [options.to_any()].to_array().to_any())
+    })?;
     let end = nanvm_effects_node::run(effect, |command, payload| host.perform(command, payload))?;
     let code = Array::try_from(end)?
         .into_iter()
@@ -167,40 +163,37 @@ mod tests {
     }
 
     /// Reads `name` of `value`, as the language's `value.name` does.
-    fn member(value: &Any, name: &str) -> Result<Any, Any> {
+    fn member(value: &Any, name: &str) -> Any {
         Any::dot(value, string_any(name)).end()
-    }
-
-    fn number(value: Any) -> Result<f64, Any> {
-        Ok(f64::from(Number::try_from(value)?))
     }
 
     /// A program whose exit code says what it was started with: the count
     /// of its arguments plus ten for the environment variable the test sets.
-    fn counting() -> Result<Any, Any> {
+    fn counting() -> Any {
         let main = Function::static_function(
             |_self, args| {
                 let options = Any::argument(args, 0);
-                let named = member(&member(&options, "env")?, "NAME")?
-                    == VmString::from_utf8("value").into();
-                let code = number(member(&member(&options, "args")?, "length")?)?
-                    + if named { 10.0 } else { 0.0 };
+                let named =
+                    member(&member(&options, "env"), "NAME") == VmString::from_utf8("value").into();
+                let length = member(&member(&options, "args"), "length");
+                let code =
+                    f64::from(Number::try_from(length).unwrap()) + if named { 10.0 } else { 0.0 };
                 let end = [VmString::from_utf8("error").into(), code.to_any()].to_array();
-                Ok(Function::static_function(
-                    |this, _| Ok(this.frame().item(0)),
+                Function::static_function(
+                    |this, _| this.frame().item(0),
                     0,
                     [end.to_any()].to_array(),
                     None,
                 )
-                .to_any())
+                .to_any()
             },
             1,
             Array::default(),
             None,
         );
-        Ok([(VmString::from_utf8("main"), main.to_any())]
+        [(VmString::from_utf8("main"), main.to_any())]
             .to_object()
-            .to_any())
+            .to_any()
     }
 
     /// The options are the process's: two arguments and the variable make `2 + 10`.
@@ -229,45 +222,48 @@ mod tests {
     }
 
     /// A program whose `main` answers an effect that ends in no `Result`.
-    fn ending_in_text() -> Result<Any, Any> {
+    fn ending_in_text() -> Any {
         let end = Function::static_function(
-            |_, _| Ok(VmString::from_utf8("done").into()),
+            |_, _| VmString::from_utf8("done").into(),
             0,
             Array::default(),
             None,
         );
         let main = Function::static_function(
-            |this, _| Ok(this.frame().item(0)),
+            |this, _| this.frame().item(0),
             1,
             [end.to_any()].to_array(),
             None,
         );
-        Ok([(VmString::from_utf8("main"), main.to_any())]
+        [(VmString::from_utf8("main"), main.to_any())]
             .to_object()
-            .to_any())
+            .to_any()
     }
 
     /// A module that throws, one with no `main`, one whose `main` is no
     /// function and one whose end is no exit code are all throws.
     #[test]
     fn what_is_no_program_throws() {
-        fn throwing() -> Result<Any, Any> {
-            Err(VmString::from_utf8("boom").into())
+        #[cfg(panic = "unwind")]
+        {
+            fn throwing() -> Any {
+                Any::throw(VmString::from_utf8("boom").into())
+            }
+            fn empty() -> Any {
+                [].to_object().to_any()
+            }
+            fn number() -> Any {
+                [(VmString::from_utf8("main"), 1.0.to_any())]
+                    .to_object()
+                    .to_any()
+            }
+            assert_eq!(
+                started(throwing, &[]).0,
+                Err(VmString::from_utf8("boom").into())
+            );
+            assert!(started(empty, &[]).0.is_err());
+            assert!(started(number, &[]).0.is_err());
         }
-        fn empty() -> Result<Any, Any> {
-            Ok([].to_object().to_any())
-        }
-        fn number() -> Result<Any, Any> {
-            Ok([(VmString::from_utf8("main"), 1.0.to_any())]
-                .to_object()
-                .to_any())
-        }
-        assert_eq!(
-            started(throwing, &[]).0,
-            Err(VmString::from_utf8("boom").into())
-        );
-        assert!(started(empty, &[]).0.is_err());
-        assert!(started(number, &[]).0.is_err());
         assert!(started(ending_in_text, &[]).0.is_err());
     }
 }

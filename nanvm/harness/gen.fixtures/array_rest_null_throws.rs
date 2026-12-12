@@ -8,8 +8,8 @@ use nanvm_lib::vm::{
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
-pub fn module() -> Result<Any, Any> {
+pub fn module() -> Any {
     static LITERAL_0: StaticString = ascii("default");
-    let _b244: Any = (Any::known_dot(if Any::to_boolean(&(Any::instanceof_(&Nullish::Null.to_any(), Constructor::Array))?) { Nullish::Null.to_any() } else { (spread_array([spread_item(Nullish::Null.to_any())?]))? }, &member_functions::SLICE).end_call(|| Ok([f64_any(0x0)])))?;
-    Ok({ static VALUE: StaticObject = StaticObject(&[(&LITERAL_0, StaticAny::Number(f64::from_bits(0x401c000000000000)))]); Object::from_static(&VALUE).to_any() })
+    let _b244: Any = Any::known_dot(if Any::to_boolean(&Any::instanceof_(&Nullish::Null.to_any(), Constructor::Array)) { Nullish::Null.to_any() } else { spread_array([spread_item(Nullish::Null.to_any())]) }, &member_functions::SLICE).end_call(|| [f64_any(0x0)]);
+    { static VALUE: StaticObject = StaticObject(&[(&LITERAL_0, StaticAny::Number(f64::from_bits(0x401c000000000000)))]); Object::from_static(&VALUE).to_any() }
 }

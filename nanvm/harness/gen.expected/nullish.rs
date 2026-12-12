@@ -6,13 +6,13 @@ use nanvm_lib::vm::{
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
-pub fn module() -> Result<Any, Any> {
+pub fn module() -> Any {
     static LITERAL_0: StaticString = ascii("actual");
     static LITERAL_1: StaticString = ascii("default");
     static LITERAL_2: StaticString = ascii("a");
     static LITERAL_3: StaticString = ascii("x");
     static LITERAL_4: StaticString = ascii("expected");
-    Ok([(String::from_static(&LITERAL_0), [(String::from_static(&LITERAL_1), (Any::dot(&(Any::dot(&{ static VALUE: StaticObject = StaticObject(&[(&LITERAL_2, StaticAny::Nullish(Nullish::Null))]); Object::from_static(&VALUE).to_any() }, String::from_static(&LITERAL_2).to_any()).end())?, String::from_static(&LITERAL_3).to_any()).end())?)].to_object().to_any()), (String::from_static(&LITERAL_4), Nullish::Undefined.to_any())].to_object().to_any())
+    [(String::from_static(&LITERAL_0), [(String::from_static(&LITERAL_1), Any::dot(&Any::dot(&{ static VALUE: StaticObject = StaticObject(&[(&LITERAL_2, StaticAny::Nullish(Nullish::Null))]); Object::from_static(&VALUE).to_any() }, String::from_static(&LITERAL_2).to_any()).end(), String::from_static(&LITERAL_3).to_any()).end())].to_object().to_any()), (String::from_static(&LITERAL_4), Nullish::Undefined.to_any())].to_object().to_any()
 }
 
 #[rustfmt::skip]

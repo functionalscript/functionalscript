@@ -8,12 +8,12 @@ use nanvm_lib::vm::{
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
-pub fn module() -> Result<Any, Any> {
+pub fn module() -> Any {
     static LITERAL_0: StaticString = ascii("absent");
     static LITERAL_1: StaticString = ascii("add");
     static LITERAL_2: StaticString = ascii("(...$0)=>$0[0]+$0[1]");
-    Ok({ static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_5(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
+    { static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_5(_self: &Function, _args: Values<'_>) -> Any {
         let _b218: Any = Any::rest(_args, 0).to_any();
-        (Any::dot(&_b218, f64_any(0x0)).end())? + (Any::dot(&_b218, f64_any(0x3ff0000000000000)).end())?
-    } fjs_5 }, length: 0, text: Some(&LITERAL_2) }; StaticObject(&[(&LITERAL_0, StaticAny::Nullish(Nullish::Undefined)), (&LITERAL_1, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() })
+        Any::dot(&_b218, f64_any(0x0)).end() + Any::dot(&_b218, f64_any(0x3ff0000000000000)).end()
+    } fjs_5 }, length: 0, text: Some(&LITERAL_2) }; StaticObject(&[(&LITERAL_0, StaticAny::Nullish(Nullish::Undefined)), (&LITERAL_1, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }
 }

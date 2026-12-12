@@ -15,24 +15,24 @@ const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
 
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn run() {
-    check("undefined", scope(|| { Any::typeof_(&Nullish::Undefined.to_any()) }), string_any("undefined"));
-    check("null", scope(|| { Any::typeof_(&Nullish::Null.to_any()) }), string_any("object"));
-    check("booleanTrue", scope(|| { Any::typeof_(&true.to_any()) }), string_any("boolean"));
-    check("booleanFalse", scope(|| { Any::typeof_(&false.to_any()) }), string_any("boolean"));
-    check("number", scope(|| { Any::typeof_(&f64_any(0x4002666666666666)) }), string_any("number"));
-    check("numberNan", scope(|| { Any::typeof_(&f64_any(0x7ff8000000000000)) }), string_any("number"));
+    check("undefined", || { Any::typeof_(&Nullish::Undefined.to_any()) }, string_any("undefined"));
+    check("null", || { Any::typeof_(&Nullish::Null.to_any()) }, string_any("object"));
+    check("booleanTrue", || { Any::typeof_(&true.to_any()) }, string_any("boolean"));
+    check("booleanFalse", || { Any::typeof_(&false.to_any()) }, string_any("boolean"));
+    check("number", || { Any::typeof_(&f64_any(0x4002666666666666)) }, string_any("number"));
+    check("numberNan", || { Any::typeof_(&f64_any(0x7ff8000000000000)) }, string_any("number"));
     static LITERAL_0: StaticString = ascii("a");
-    check("string", scope(|| { Any::typeof_(&String::from_static(&LITERAL_0).to_any()) }), string_any("string"));
+    check("string", || { Any::typeof_(&String::from_static(&LITERAL_0).to_any()) }, string_any("string"));
     use nanvm_lib::vm::known_strings::EMPTY as LITERAL_1;
-    check("stringEmpty", scope(|| { Any::typeof_(&String::from_static(&LITERAL_1).to_any()) }), string_any("string"));
+    check("stringEmpty", || { Any::typeof_(&String::from_static(&LITERAL_1).to_any()) }, string_any("string"));
     static LITERAL_2: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000005]);
-    check("bigint", scope(|| { Any::typeof_(&BigInt::from_static(&LITERAL_2).to_any()) }), string_any("bigint"));
+    check("bigint", || { Any::typeof_(&BigInt::from_static(&LITERAL_2).to_any()) }, string_any("bigint"));
     static LITERAL_3: StaticBigInt = bigint(Sign::Positive, &[]);
-    check("bigintZero", scope(|| { Any::typeof_(&BigInt::from_static(&LITERAL_3).to_any()) }), string_any("bigint"));
-    check("emptyArray", scope(|| { Any::typeof_(&{ static VALUE: StaticArray = StaticArray(&[]); Array::from_static(&VALUE).to_any() }) }), string_any("object"));
-    check("array", scope(|| { Any::typeof_(&{ static VALUE: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x3ff0000000000000)), StaticAny::Number(f64::from_bits(0x4000000000000000))]); Array::from_static(&VALUE).to_any() }) }), string_any("object"));
-    check("emptyObject", scope(|| { Any::typeof_(&{ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() }) }), string_any("object"));
-    check("object", scope(|| { Any::typeof_(&{ static VALUE: StaticObject = StaticObject(&[(&LITERAL_0, StaticAny::Number(f64::from_bits(0x3ff0000000000000)))]); Object::from_static(&VALUE).to_any() }) }), string_any("object"));
+    check("bigintZero", || { Any::typeof_(&BigInt::from_static(&LITERAL_3).to_any()) }, string_any("bigint"));
+    check("emptyArray", || { Any::typeof_(&{ static VALUE: StaticArray = StaticArray(&[]); Array::from_static(&VALUE).to_any() }) }, string_any("object"));
+    check("array", || { Any::typeof_(&{ static VALUE: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x3ff0000000000000)), StaticAny::Number(f64::from_bits(0x4000000000000000))]); Array::from_static(&VALUE).to_any() }) }, string_any("object"));
+    check("emptyObject", || { Any::typeof_(&{ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() }) }, string_any("object"));
+    check("object", || { Any::typeof_(&{ static VALUE: StaticObject = StaticObject(&[(&LITERAL_0, StaticAny::Number(f64::from_bits(0x3ff0000000000000)))]); Object::from_static(&VALUE).to_any() }) }, string_any("object"));
     static LITERAL_4: StaticString = ascii("()=>undefined");
-    check("function", scope(|| { Any::typeof_(&{ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Ok(Nullish::Undefined.to_any()) } fjs_1 }, length: 0, text: Some(&LITERAL_4) }; Function::from_static(&VALUE).to_any() }) }), string_any("function"));
+    check("function", || { Any::typeof_(&{ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Any { Nullish::Undefined.to_any() } fjs_1 }, length: 0, text: Some(&LITERAL_4) }; Function::from_static(&VALUE).to_any() }) }, string_any("function"));
 }

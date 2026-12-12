@@ -10,8 +10,9 @@
 
 use super::Number;
 use crate::vm::{
-    Any, BigInt, String, error,
+    BigInt, String, error,
     string_coercion::{number_to_string, shortest_digits},
+    throw,
 };
 
 fn big(v: u64) -> BigInt {
@@ -19,9 +20,7 @@ fn big(v: u64) -> BigInt {
 }
 
 fn pow10(e: u32) -> BigInt {
-    big(10)
-        .pow(big(u64::from(e)))
-        .expect("a non-negative exponent, and a power of ten of a few hundred digits is far under BigInt's size limit")
+    big(10).pow(big(u64::from(e)))
 }
 
 /// `n`, the integer closest to `x × 10^s` for a finite `x ≥ 0`, the larger on
@@ -40,14 +39,10 @@ fn scaled(x: f64, s: i64) -> BigInt {
     } else {
         (big(1), pow10(s.unsigned_abs() as u32))
     };
-    let num = big(mantissa).mul_bounded(num2).mul_bounded(num10);
-    let den = den2.mul_bounded(den10);
-    let (q, r) = num.div_mod(den.clone()).expect("a power is not zero");
-    if r.mul_bounded(big(2)) >= den {
-        q.add_bounded(big(1))
-    } else {
-        q
-    }
+    let num = big(mantissa) * num2 * num10;
+    let den = den2 * den10;
+    let (q, r) = num.div_mod(den.clone());
+    if r * big(2) >= den { q + big(1) } else { q }
 }
 
 /// `e` and the `digits`-digit `n` with `n × 10^(e − digits + 1)` closest to
@@ -107,16 +102,16 @@ impl Number {
     /// throws. A non-finite number, and one of magnitude at least `10²¹`, is
     /// its `ToString`. The sign is the number's own, so `-0` is `"0.00"` and
     /// `-1e-7` is `"-0.00"`.
-    pub(crate) fn to_fixed(self, f: f64) -> Result<String, Any> {
+    pub(crate) fn to_fixed(self, f: f64) -> String {
         if !(0.0..=100.0).contains(&f) {
-            return Err(error::argument_out_of_range("toFixed", 0, 100));
+            throw(error::argument_out_of_range("toFixed", 0, 100));
         }
         let x = f64::from(self);
         if !x.is_finite() || x.abs() >= 1e21 {
-            return Ok(number_to_string(self));
+            return number_to_string(self);
         }
         let f = f as u32;
-        Ok(signed(x, |x| {
+        signed(x, |x| {
             let m = scaled(x, i64::from(f)).to_string();
             if f == 0 {
                 return m;
@@ -127,7 +122,7 @@ impl Number {
             );
             let (a, b) = m.split_at(m.len() - f as usize);
             format!("{a}.{b}")
-        }))
+        })
     }
 
     /// `Number.prototype.toExponential(f)`
@@ -136,15 +131,15 @@ impl Number {
     /// `undefined` one. A non-finite number is its `ToString`, checked
     /// before the range, so `Infinity.toExponential(101)` is `"Infinity"`.
     /// `None` means as many digits as the shortest round-tripping form has.
-    pub(crate) fn to_exponential(self, f: Option<f64>) -> Result<String, Any> {
+    pub(crate) fn to_exponential(self, f: Option<f64>) -> String {
         let x = f64::from(self);
         if !x.is_finite() {
-            return Ok(number_to_string(self));
+            return number_to_string(self);
         }
         if f.is_some_and(|f| !(0.0..=100.0).contains(&f)) {
-            return Err(error::argument_out_of_range("toExponential", 0, 100));
+            throw(error::argument_out_of_range("toExponential", 0, 100));
         }
-        Ok(signed(x, |x| {
+        signed(x, |x| {
             let (digits, e) = match f {
                 _ if x == 0.0 => ("0".repeat(f.map_or(1, |f| f as usize + 1)), 0),
                 None => {
@@ -154,7 +149,7 @@ impl Number {
                 Some(f) => significand(x, f as u32 + 1),
             };
             format!("{}{}", point_after_first(&digits), exponent(e))
-        }))
+        })
     }
 
     /// `Number.prototype.toPrecision(p)`
@@ -163,16 +158,16 @@ impl Number {
     /// the caller's `ToString`. A non-finite number is its `ToString`, then
     /// `p` must be `1` to `100`. The digits are written with an exponent when
     /// it is below `-6` or at least `p`, and plainly otherwise.
-    pub(crate) fn to_precision(self, p: f64) -> Result<String, Any> {
+    pub(crate) fn to_precision(self, p: f64) -> String {
         let x = f64::from(self);
         if !x.is_finite() {
-            return Ok(number_to_string(self));
+            return number_to_string(self);
         }
         if !(1.0..=100.0).contains(&p) {
-            return Err(error::argument_out_of_range("toPrecision", 1, 100));
+            throw(error::argument_out_of_range("toPrecision", 1, 100));
         }
         let p = p as u32;
-        Ok(signed(x, |x| {
+        signed(x, |x| {
             let (m, e) = if x == 0.0 {
                 ("0".repeat(p as usize), 0)
             } else {
@@ -188,7 +183,7 @@ impl Number {
             } else {
                 format!("0.{}{m}", "0".repeat((-(e + 1)) as usize))
             }
-        }))
+        })
     }
 
     /// `Number::toString(x, radix)` for a radix other than ten, already
@@ -197,37 +192,37 @@ impl Number {
     /// [`BigInt::from_integral`]. A number with a fraction is refused:
     /// ECMAScript leaves its digits in another radix to the engine
     /// (`vm/string/README.md`).
-    pub(crate) fn to_radix_string(self, radix: u32) -> Result<String, Any> {
+    pub(crate) fn to_radix_string(self, radix: u32) -> String {
         let x = f64::from(self);
         if !x.is_finite() {
-            return Ok(number_to_string(self));
+            return number_to_string(self);
         }
         if x == 0.0 {
-            return Ok(String::from_static(&crate::vm::known_strings::ZERO));
+            return String::from_static(&crate::vm::known_strings::ZERO);
         }
         if x.fract() != 0.0 {
-            return Err(error::fraction_radix());
+            throw(error::fraction_radix());
         }
-        Ok(signed(x, |x| {
+        signed(x, |x| {
             BigInt::from_integral(x.into())
                 .expect("a finite Number without a fraction is integral")
                 .to_radix_string(radix)
-        }))
+        })
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use crate::vm::{Number, String};
+    use crate::vm::{Number, String, error, test::assert_throws};
 
     fn fixed(x: f64, f: f64) -> String {
-        Number::from(x).to_fixed(f).unwrap()
+        Number::from(x).to_fixed(f)
     }
     fn exponential(x: f64, f: Option<f64>) -> String {
-        Number::from(x).to_exponential(f).unwrap()
+        Number::from(x).to_exponential(f)
     }
     fn precision(x: f64, p: f64) -> String {
-        Number::from(x).to_precision(p).unwrap()
+        Number::from(x).to_precision(p)
     }
 
     #[test]
@@ -244,8 +239,14 @@ mod tests {
             fixed(0.1, 25.0),
             String::from_utf8("0.1000000000000000055511151")
         );
-        assert!(Number::from(f64::INFINITY).to_fixed(101.0).is_err());
-        assert!(Number::from(1.0).to_fixed(-1.0).is_err());
+        assert_throws(
+            || fixed(f64::INFINITY, 101.0),
+            error::argument_out_of_range("toFixed", 0, 100),
+        );
+        assert_throws(
+            || fixed(1.0, -1.0),
+            error::argument_out_of_range("toFixed", 0, 100),
+        );
     }
 
     #[test]
@@ -278,7 +279,10 @@ mod tests {
             exponential(f64::INFINITY, Some(101.0)),
             String::from_utf8("Infinity")
         );
-        assert!(Number::from(1.0).to_exponential(Some(101.0)).is_err());
+        assert_throws(
+            || exponential(1.0, Some(101.0)),
+            error::argument_out_of_range("toExponential", 0, 100),
+        );
     }
 
     #[test]
@@ -291,22 +295,22 @@ mod tests {
         assert_eq!(precision(-0.0, 2.0), String::from_utf8("0.0"));
         assert_eq!(precision(-123.456, 4.0), String::from_utf8("-123.5"));
         assert_eq!(precision(99.99, 3.0), String::from_utf8("100"));
-        assert!(Number::from(1.0).to_precision(0.0).is_err());
+        assert_throws(
+            || precision(1.0, 0.0),
+            error::argument_out_of_range("toPrecision", 1, 100),
+        );
         assert_eq!(precision(f64::NAN, 0.0), String::from_utf8("NaN"));
     }
 
     #[test]
     fn radix() {
         let r = |x: f64, radix: u32| Number::from(x).to_radix_string(radix);
-        assert_eq!(r(255.0, 16), Ok(String::from_utf8("ff")));
-        assert_eq!(r(-255.0, 2), Ok(String::from_utf8("-11111111")));
-        assert_eq!(r(1e21, 16), Ok(String::from_utf8("3635c9adc5dea00000")));
-        assert_eq!(
-            r(2f64.powi(60), 16),
-            Ok(String::from_utf8("1000000000000000"))
-        );
-        assert_eq!(r(-0.0, 2), Ok(String::from_utf8("0")));
-        assert_eq!(r(f64::NAN, 2), Ok(String::from_utf8("NaN")));
-        assert!(r(0.5, 2).is_err());
+        assert_eq!(r(255.0, 16), String::from_utf8("ff"));
+        assert_eq!(r(-255.0, 2), String::from_utf8("-11111111"));
+        assert_eq!(r(1e21, 16), String::from_utf8("3635c9adc5dea00000"));
+        assert_eq!(r(2f64.powi(60), 16), String::from_utf8("1000000000000000"));
+        assert_eq!(r(-0.0, 2), String::from_utf8("0"));
+        assert_eq!(r(f64::NAN, 2), String::from_utf8("NaN"));
+        assert_throws(|| r(0.5, 2), error::fraction_radix());
     }
 }

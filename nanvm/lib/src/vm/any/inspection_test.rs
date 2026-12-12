@@ -89,9 +89,9 @@ fn inspect_each_variant() {
             assert_eq!(value.is_nullish(), nullish);
             assert_eq!(value.is_nan(), nan);
             assert_eq!(value.to_boolean(), truthy);
-            assert_eq!(value.typeof_(), Ok(String::from_utf8(tag).into()));
-            assert_eq!(value.instanceof_(Constructor::Array), Ok(array.to_any()));
-            assert_eq!(!&value, Ok((!truthy).to_any()));
+            assert_eq!(value.typeof_(), String::from_utf8(tag).into());
+            assert_eq!(value.instanceof_(Constructor::Array), array.to_any());
+            assert_eq!(!&value, (!truthy).to_any());
             assert_eq!(value.to_boolean(), truthy);
         });
     }
@@ -174,7 +174,7 @@ fn a_call_borrows_its_callee_and_lends_its_slots() {
             let seen = this.frame().lend(0).is_str("captured")
                 && Any::lend_argument(args, 0).is_str("passed")
                 && Any::lend_argument(args, 1).is_nullish();
-            Ok(seen.to_any())
+            seen.to_any()
         },
         1,
         [String::from_utf8("captured").into()],
@@ -184,21 +184,23 @@ fn a_call_borrows_its_callee_and_lends_its_slots() {
     let receiver = n(0.0);
     let array = [passed.clone()].to_array().to_any();
     for _ in 0..2 {
-        assert_eq!(borrowed(|| f.call_refs(&[&passed])), Ok(true.to_any()));
+        assert_eq!(borrowed(|| f.call_refs(&[&passed])), true.to_any());
         assert_eq!(
             borrowed(|| f.call_slice(core::slice::from_ref(&passed))),
-            Ok(true.to_any())
+            true.to_any()
         );
         assert_eq!(
             borrowed(|| f.call_args(Values::Receiver(&receiver, &[]))),
-            Ok(false.to_any())
+            false.to_any()
         );
     }
-    assert_eq!(borrowed(|| f.call(array)), Ok(true.to_any()));
-    assert_eq!(
-        borrowed(|| passed.call_refs(&[])),
-        Err(crate::vm::error::unexpected_type())
-    );
+    assert_eq!(borrowed(|| f.call(array)), true.to_any());
+    borrowed(|| {
+        crate::vm::test::assert_throws(
+            || passed.call_refs(&[]),
+            crate::vm::error::unexpected_type(),
+        )
+    });
 }
 
 /// A member access looks at its receiver where it is. A read that finds a
@@ -210,18 +212,15 @@ fn member_access_borrows_its_receiver() {
         .to_any();
     let key = |name| -> Any { String::from_utf8(name).into() };
     let runtime = Any::undefined();
-    let absent = Ok(Any::undefined());
+    let absent = Any::undefined();
     assert_eq!(borrowed(|| object.dot(key("b")).end()), absent);
-    assert_eq!(
-        borrowed(|| object.option_dot(|| Ok(key("b"))).end()),
-        absent
-    );
+    assert_eq!(borrowed(|| object.option_dot(|| key("b")).end()), absent);
     assert_eq!(
         borrowed(|| object.member_present(key("b"), &runtime)),
-        Ok(false.to_any())
+        false.to_any()
     );
     let before = CLONES.get();
-    let found = object.dot(key("a")).end().unwrap();
+    let found = object.dot(key("a")).end();
     // The value, and the array it holds.
     assert_eq!(CLONES.get() - before, 2);
     assert!(found.to_boolean());

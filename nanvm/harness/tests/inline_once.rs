@@ -57,14 +57,16 @@ fn a_body_stands_where_its_call_stood() {
 fn arguments_come_first_and_in_their_order() {
     let pair = |a: bool, b: bool| [a.to_any(), b.to_any()].to_array();
     assert_eq!(call("order", pair(true, true)), Ok("2".into()));
-    assert_eq!(thrown("order", pair(false, false)), r#""first""#);
-    assert_eq!(thrown("order", pair(true, false)), r#""second""#);
     assert_eq!(call("eager", pair(true, true)), Ok("[2]".into()));
     assert_eq!(call("eager", pair(false, true)), Ok("[0]".into()));
-    assert_eq!(thrown("eager", pair(false, false)), r#""argument""#);
     assert_eq!(call("arm", pair(false, false)), Ok("[0]".into()));
     assert_eq!(call("arm", pair(true, true)), Ok("[1]".into()));
-    assert_eq!(thrown("arm", pair(true, false)), r#""body""#);
+    if cfg!(panic = "unwind") {
+        assert_eq!(thrown("order", pair(false, false)), r#""first""#);
+        assert_eq!(thrown("order", pair(true, false)), r#""second""#);
+        assert_eq!(thrown("eager", pair(false, false)), r#""argument""#);
+        assert_eq!(thrown("arm", pair(true, false)), r#""body""#);
+    }
 }
 
 #[test]

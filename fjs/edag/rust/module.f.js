@@ -20,7 +20,7 @@ import { fromAnalysis } from '../to_fast/module.f.js'
 import { isAllowedCall } from '../../js/prototype/module.f.js'
 import { prepare } from '../../js/ast/prepare/module.f.js'
 import { functionStringify } from '../../js/ast/serializer/module.f.js'
-import { isIntrinsic, isStatic } from '../module.f.js'
+import { isStatic } from '../module.f.js'
 import { operandsOf, visit, withBodies } from '../sharing/module.f.js'
 import { error, mapOk, ok, okThen } from '../../types/result/module.f.js'
 import { plainPrinter, taggedPrinter } from '../../rust/serializer/module.f.js'
@@ -156,20 +156,14 @@ const converted = (mark, root, shared, text, runtime, known, links) => {
     return ok({ block, external, options })
 }
 
-/** The primitive/constructor cases expose values; operations expose Results. @type {(root: Exp) => boolean} */
-const resultRoot = root => root instanceof Array && !isStatic(root) && !isIntrinsic(root)
-    && !['undefined', 'args', 'arg', 'rest', 'frame', 'self', 'entry', 'hasEntry', 'structEq', 'refMap', '=>', 'fn', '{}'].includes(root[0])
-    && (root[0] !== '[]' || root[1].some(v => v instanceof Array && v[0] === '...'))
-
 /**
  * One corpus expression with the names it spells, named shared operands
- * preserved by identity. Eager nested operations use the corpus's
- * Result-returning scope wrapper. Its literals are built by calls, copies:
- * an expression is no scope and declares no static.
+ * preserved by identity. Literals are built by calls and copies because
+ * an expression declares no static.
  * @type {(printer: Printer) => (shared: readonly (readonly [Exp, string])[], runtime?: string | null) => (root: Exp) => Result<Printed<string>, readonly unknown[]>}
  */
 export const printedExpWith = ({ mark, value }) => (shared, runtime = null) => root => okThen(({ block, external, options }) =>
-    value(['block', block], options, external, resultRoot(root)))(converted(mark, root, shared, undefined, runtime, undefined))
+    value(['block', block], options, external))(converted(mark, root, shared, undefined, runtime, undefined))
 
 /**
  * {@link printedExpWith}'s text alone.

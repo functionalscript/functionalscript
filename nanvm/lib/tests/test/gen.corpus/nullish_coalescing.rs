@@ -15,24 +15,24 @@ const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
 
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn run() {
-    check("nullCoalesceOne", scope(|| { Any::nullish_coalescing(Nullish::Null.to_any(), || Ok(f64_any(0x3ff0000000000000))) }), f64_any(0x3ff0000000000000));
-    check("undefinedCoalesceOne", scope(|| { Any::nullish_coalescing(Nullish::Undefined.to_any(), || Ok(f64_any(0x3ff0000000000000))) }), f64_any(0x3ff0000000000000));
-    check("zeroCoalesceOne", scope(|| { Any::nullish_coalescing(f64_any(0x0), || Ok(f64_any(0x3ff0000000000000))) }), f64_any(0x0));
-    check("falseCoalesceOne", scope(|| { Any::nullish_coalescing(false.to_any(), || Ok(f64_any(0x3ff0000000000000))) }), false.to_any());
-    check("nanCoalesceOne", scope(|| { Any::nullish_coalescing(f64_any(0x7ff8000000000000), || Ok(f64_any(0x3ff0000000000000))) }), f64_any(0x7ff8000000000000));
+    check("nullCoalesceOne", || { Any::nullish_coalescing(Nullish::Null.to_any(), || f64_any(0x3ff0000000000000)) }, f64_any(0x3ff0000000000000));
+    check("undefinedCoalesceOne", || { Any::nullish_coalescing(Nullish::Undefined.to_any(), || f64_any(0x3ff0000000000000)) }, f64_any(0x3ff0000000000000));
+    check("zeroCoalesceOne", || { Any::nullish_coalescing(f64_any(0x0), || f64_any(0x3ff0000000000000)) }, f64_any(0x0));
+    check("falseCoalesceOne", || { Any::nullish_coalescing(false.to_any(), || f64_any(0x3ff0000000000000)) }, false.to_any());
+    check("nanCoalesceOne", || { Any::nullish_coalescing(f64_any(0x7ff8000000000000), || f64_any(0x3ff0000000000000)) }, f64_any(0x7ff8000000000000));
     use nanvm_lib::vm::known_strings::EMPTY as LITERAL_0;
-    check("emptyStringCoalesceOne", scope(|| { Any::nullish_coalescing(String::from_static(&LITERAL_0).to_any(), || Ok(f64_any(0x3ff0000000000000))) }), string_any(""));
+    check("emptyStringCoalesceOne", || { Any::nullish_coalescing(String::from_static(&LITERAL_0).to_any(), || f64_any(0x3ff0000000000000)) }, string_any(""));
     static LITERAL_1: StaticBigInt = bigint(Sign::Positive, &[]);
-    check("bigZeroCoalesceOne", scope(|| { Any::nullish_coalescing(BigInt::from_static(&LITERAL_1).to_any(), || Ok(f64_any(0x3ff0000000000000))) }), bigint_any(0));
-    check("oneCoalesceTwo", scope(|| { Any::nullish_coalescing(f64_any(0x3ff0000000000000), || Ok(f64_any(0x4000000000000000))) }), f64_any(0x3ff0000000000000));
-    check("oneCoalesceNull", scope(|| { Any::nullish_coalescing(f64_any(0x3ff0000000000000), || Ok(Nullish::Null.to_any())) }), f64_any(0x3ff0000000000000));
-    check("oneCoalesceEmptyArray", scope(|| { Any::nullish_coalescing(f64_any(0x3ff0000000000000), || Ok({ static VALUE: StaticArray = StaticArray(&[]); Array::from_static(&VALUE).to_any() })) }), f64_any(0x3ff0000000000000));
-    check("oneCoalesceEmptyObject", scope(|| { Any::nullish_coalescing(f64_any(0x3ff0000000000000), || Ok({ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() })) }), f64_any(0x3ff0000000000000));
+    check("bigZeroCoalesceOne", || { Any::nullish_coalescing(BigInt::from_static(&LITERAL_1).to_any(), || f64_any(0x3ff0000000000000)) }, bigint_any(0));
+    check("oneCoalesceTwo", || { Any::nullish_coalescing(f64_any(0x3ff0000000000000), || f64_any(0x4000000000000000)) }, f64_any(0x3ff0000000000000));
+    check("oneCoalesceNull", || { Any::nullish_coalescing(f64_any(0x3ff0000000000000), || Nullish::Null.to_any()) }, f64_any(0x3ff0000000000000));
+    check("oneCoalesceEmptyArray", || { Any::nullish_coalescing(f64_any(0x3ff0000000000000), || { static VALUE: StaticArray = StaticArray(&[]); Array::from_static(&VALUE).to_any() }) }, f64_any(0x3ff0000000000000));
+    check("oneCoalesceEmptyObject", || { Any::nullish_coalescing(f64_any(0x3ff0000000000000), || { static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() }) }, f64_any(0x3ff0000000000000));
     static LITERAL_2: StaticString = ascii("()=>undefined");
-    check("oneCoalesceFunction", scope(|| { Any::nullish_coalescing(f64_any(0x3ff0000000000000), || Ok({ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Ok(Nullish::Undefined.to_any()) } fjs_1 }, length: 0, text: Some(&LITERAL_2) }; Function::from_static(&VALUE).to_any() })) }), f64_any(0x3ff0000000000000));
+    check("oneCoalesceFunction", || { Any::nullish_coalescing(f64_any(0x3ff0000000000000), || { static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Any { Nullish::Undefined.to_any() } fjs_1 }, length: 0, text: Some(&LITERAL_2) }; Function::from_static(&VALUE).to_any() }) }, f64_any(0x3ff0000000000000));
     static LITERAL_3: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000001]);
-    check("oneCoalesceUnreached", scope(|| { Any::nullish_coalescing(f64_any(0x3ff0000000000000), || BigInt::from_static(&LITERAL_3).to_any() / BigInt::from_static(&LITERAL_1).to_any()) }), f64_any(0x3ff0000000000000));
-    check("zeroCoalesceUnreached", scope(|| { Any::nullish_coalescing(f64_any(0x0), || BigInt::from_static(&LITERAL_3).to_any() / BigInt::from_static(&LITERAL_1).to_any()) }), f64_any(0x0));
-    check("falseCoalesceUnreached", scope(|| { Any::nullish_coalescing(false.to_any(), || BigInt::from_static(&LITERAL_3).to_any() / BigInt::from_static(&LITERAL_1).to_any()) }), false.to_any());
-    check("emptyStringCoalesceUnreached", scope(|| { Any::nullish_coalescing(String::from_static(&LITERAL_0).to_any(), || BigInt::from_static(&LITERAL_3).to_any() / BigInt::from_static(&LITERAL_1).to_any()) }), string_any(""));
+    check("oneCoalesceUnreached", || { Any::nullish_coalescing(f64_any(0x3ff0000000000000), || BigInt::from_static(&LITERAL_3).to_any() / BigInt::from_static(&LITERAL_1).to_any()) }, f64_any(0x3ff0000000000000));
+    check("zeroCoalesceUnreached", || { Any::nullish_coalescing(f64_any(0x0), || BigInt::from_static(&LITERAL_3).to_any() / BigInt::from_static(&LITERAL_1).to_any()) }, f64_any(0x0));
+    check("falseCoalesceUnreached", || { Any::nullish_coalescing(false.to_any(), || BigInt::from_static(&LITERAL_3).to_any() / BigInt::from_static(&LITERAL_1).to_any()) }, false.to_any());
+    check("emptyStringCoalesceUnreached", || { Any::nullish_coalescing(String::from_static(&LITERAL_0).to_any(), || BigInt::from_static(&LITERAL_3).to_any() / BigInt::from_static(&LITERAL_1).to_any()) }, string_any(""));
 }

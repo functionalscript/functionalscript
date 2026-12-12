@@ -277,7 +277,7 @@ const groupFile = (shared, bundle) => g => {
     let statements = []
     for (const [c, name, e] of cases) {
         const scope = unwrap(scopeOf(e, undefined, runtimeName, bindings, known, links))
-        const [check, expected] = assertion(c.expected)(name)(`scope(|| ${braced(scope.lines)})`)
+        const [check, expected] = assertion(c.expected)(name)(`|| ${braced(scope.lines)}`)
         statements = [...statements, ...emit(c.rust)([...scope.statics, check].join('\n'))]
         if (c.rust === undefined) {
             known = scope.literals
@@ -293,7 +293,7 @@ const groupFile = (shared, bundle) => g => {
         // program rather than adding a corpus-specific simplification pass.
         '#[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]',
         'pub fn run() {',
-        ...(runtime === undefined ? [] : bundleBindings(plainPrinter, runtimeName, runtime, false)),
+        ...(runtime === undefined ? [] : bundleBindings(plainPrinter, runtimeName, runtime)),
         ...lets.flatMap(([text]) => text.split('\n').map(line => `${indent}${line}`)),
         ...statements,
         '}',

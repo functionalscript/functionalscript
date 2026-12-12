@@ -1,23 +1,23 @@
 use super::descriptor::argument;
 use crate::{
     common::sized_index::SizedIndex,
-    vm::{Any, Array, Function, Number, String, ToAny, array::callback::callback, error},
+    vm::{Any, Array, Function, Number, String, ToAny, array::callback::callback, error, throw},
 };
 
 /// A built-in member function: the receiver and the arguments, already the
 /// `Array` a call spreads — `Member::call` converts them before any
 /// built-in runs, throwing for a non-array as `Any::call` does — answering
-/// the value or the throw. The receiver is of the type whose table
-/// [`method`] found the function in, so an adapter's `T::try_from(receiver)?`
-/// cannot throw.
-pub(crate) type Method = fn(Any, Array) -> Result<Any, Any>;
+/// the value. Each adapter knows the type of its receiver because
+/// [`method`] selected its table by that type.
+pub(crate) type Method = fn(Any, Array) -> Any;
 
 pub(super) fn call_typed<T: TryFrom<Any, Error = Any>>(
     receiver: Any,
     args: Array,
-    method: fn(T, &[Any]) -> Result<Any, Any>,
-) -> Result<Any, Any> {
-    args.with_slice(|items| method(T::try_from(receiver)?, items))
+    method: fn(T, &[Any]) -> Any,
+) -> Any {
+    let receiver = T::try_from(receiver).unwrap_or_else(|e| throw(e));
+    args.with_slice(|items| method(receiver, items))
 }
 
 /// The built-in member function a key names on the receiver's type, for
@@ -97,21 +97,6 @@ pub(super) fn index_or_minus_one(found: Option<u32>) -> Any {
     Number::from(found.map_or(-1.0, f64::from)).to_any()
 }
 
-/// `Ok(x?.to_any())`, the last step of an adapter whose typed method
-/// returns a value convertible to `Any`, as in `s.slice(…).to_any_result()`.
-pub(super) trait ToAnyResult {
-    fn to_any_result(self) -> Result<Any, Any>;
-}
-
-impl<T> ToAnyResult for Result<T, Any>
-where
-    Any: From<T>,
-{
-    fn to_any_result(self) -> Result<Any, Any> {
-        self.map(Any::from)
-    }
-}
-
 /// `toString()`: a dispatch to `Any::to_string`, the `String(x)` conversion,
 /// which answers what the method answers for a number, a boolean, a
 /// bigint, a string, an object and an array — except that a number and a
@@ -119,21 +104,21 @@ where
 /// function answers its text, and one without text is refused, as the
 /// conversion refuses it. Every other type's `toString` ignores its
 /// arguments, as JavaScript's does.
-pub(super) fn to_string(receiver: Any, args: Array) -> Result<Any, Any> {
+pub(super) fn to_string(receiver: Any, args: Array) -> Any {
     to_string_radix(receiver, args.argument(0))
 }
 
-pub(super) fn to_string_radix(receiver: Any, arg: Any) -> Result<Any, Any> {
+pub(super) fn to_string_radix(receiver: Any, arg: Any) -> Any {
     let radix = match receiver {
-        Any::Number(_) | Any::BigInt(_) => radix(arg)?,
+        Any::Number(_) | Any::BigInt(_) => radix(arg),
         _ => 10,
     };
     if radix == 10 {
-        return receiver.to_string().map(|s| s.to_any());
+        return receiver.to_string().to_any();
     }
     match receiver {
-        Any::Number(n) => Ok(n.to_radix_string(radix)?.to_any()),
-        Any::BigInt(b) => Ok(String::from_utf8(b.to_radix_string(radix).as_str()).to_any()),
+        Any::Number(n) => n.to_radix_string(radix).to_any(),
+        Any::BigInt(b) => String::from_utf8(b.to_radix_string(radix).as_str()).to_any(),
         _ => unreachable!("only a number or a bigint reads a radix"),
     }
 }
@@ -142,192 +127,187 @@ pub(super) fn to_string_radix(receiver: Any, arg: Any) -> Result<Any, Any> {
 /// of it, which must be `2` to `36` or is the `RangeError` JavaScript
 /// throws — checked before the number is looked at, so `NaN.toString(1)`
 /// throws too.
-fn radix(radix: Any) -> Result<u32, Any> {
+fn radix(radix: Any) -> u32 {
     let Some(radix) = radix.defined() else {
-        return Ok(10);
+        return 10;
     };
-    let r = radix.to_integer_or_infinity()?;
+    let r = radix.to_integer_or_infinity();
     if !(2.0..=36.0).contains(&r) {
-        return Err(error::argument_out_of_range("toString", 2, 36));
+        throw(error::argument_out_of_range("toString", 2, 36));
     }
-    Ok(r as u32)
+    r as u32
 }
 
 /// `Array.prototype.at`, `vm/array/at.rs`.
-pub(super) fn array_at(receiver: Array, args: &[Any]) -> Result<Any, Any> {
+pub(super) fn array_at(receiver: Array, args: &[Any]) -> Any {
     receiver.at(argument(args, 0))
 }
 
 /// `Array.prototype.includes`, `vm/array/includes.rs`.
-pub(super) fn array_includes(receiver: Array, args: &[Any]) -> Result<Any, Any> {
+pub(super) fn array_includes(receiver: Array, args: &[Any]) -> Any {
     receiver
         .includes(&argument(args, 0), argument(args, 1))
-        .to_any_result()
+        .to_any()
 }
 
 /// `Array.prototype.indexOf`, `vm/array/index_of.rs`.
-pub(super) fn array_index_of(receiver: Array, args: &[Any]) -> Result<Any, Any> {
-    let found = receiver.index_of(&argument(args, 0), argument(args, 1))?;
-    Ok(index_or_minus_one(found))
+pub(super) fn array_index_of(receiver: Array, args: &[Any]) -> Any {
+    let found = receiver.index_of(&argument(args, 0), argument(args, 1));
+    index_or_minus_one(found)
 }
 
 /// `Array.prototype.slice`, `vm/array/slice.rs`.
-pub(super) fn array_slice(receiver: Array, args: &[Any]) -> Result<Any, Any> {
+pub(super) fn array_slice(receiver: Array, args: &[Any]) -> Any {
     receiver
         .slice(argument(args, 0), argument(args, 1))
-        .to_any_result()
+        .to_any()
 }
 
 /// `Array.prototype.toReversed`, `vm/array/to_reversed.rs`.
-pub(super) fn array_to_reversed(receiver: Array, _: &[Any]) -> Result<Any, Any> {
-    Ok(receiver.to_reversed().to_any())
+pub(super) fn array_to_reversed(receiver: Array, _: &[Any]) -> Any {
+    receiver.to_reversed().to_any()
 }
 
 /// `Array.prototype.toSpliced`, `vm/array/to_spliced.rs`: whether `start`
 /// and `skip` were passed decides how many elements go, so both are read
 /// as present or not.
-pub(super) fn array_to_spliced(receiver: Array, args: &[Any]) -> Result<Any, Any> {
+pub(super) fn array_to_spliced(receiver: Array, args: &[Any]) -> Any {
     receiver
         .to_spliced(
             args.first().cloned(),
             args.get(1).cloned(),
             Array::from_slice(args.get(2..).unwrap_or_default()),
         )
-        .to_any_result()
+        .to_any()
 }
 
 /// `Array.prototype.with`, `vm/array/with.rs`.
-pub(super) fn array_with(receiver: Array, args: &[Any]) -> Result<Any, Any> {
-    receiver
-        .with(argument(args, 0), argument(args, 1))
-        .to_any_result()
+pub(super) fn array_with(receiver: Array, args: &[Any]) -> Any {
+    receiver.with(argument(args, 0), argument(args, 1)).to_any()
 }
 
 /// The receiver and the callback of an iteration or a fold, the callback
 /// checked before anything is visited (`vm/array/callback.rs`). A second
 /// argument, `thisArg`, is never read: no function here reads `this`.
-fn with_callback(receiver: Array, args: &[Any]) -> Result<(Array, Function), Any> {
-    Ok((receiver, callback(argument(args, 0))?))
+fn with_callback(receiver: Array, args: &[Any]) -> (Array, Function) {
+    (receiver, callback(argument(args, 0)))
 }
 
 /// `Array.prototype.every`, `vm/array/every.rs`.
-pub(super) fn array_every(receiver: Array, args: &[Any]) -> Result<Any, Any> {
-    let (a, f) = with_callback(receiver, args)?;
-    a.every(&f).to_any_result()
+pub(super) fn array_every(receiver: Array, args: &[Any]) -> Any {
+    let (a, f) = with_callback(receiver, args);
+    a.every(&f).to_any()
 }
 
 /// `Array.prototype.some`, `vm/array/some.rs`.
-pub(super) fn array_some(receiver: Array, args: &[Any]) -> Result<Any, Any> {
-    let (a, f) = with_callback(receiver, args)?;
-    a.some(&f).to_any_result()
+pub(super) fn array_some(receiver: Array, args: &[Any]) -> Any {
+    let (a, f) = with_callback(receiver, args);
+    a.some(&f).to_any()
 }
 
 /// `Array.prototype.find`, `vm/array/find.rs`.
-pub(super) fn array_find(receiver: Array, args: &[Any]) -> Result<Any, Any> {
-    let (a, f) = with_callback(receiver, args)?;
+pub(super) fn array_find(receiver: Array, args: &[Any]) -> Any {
+    let (a, f) = with_callback(receiver, args);
     a.find(&f)
 }
 
 /// `Array.prototype.findLast`, `vm/array/find.rs`.
-pub(super) fn array_find_last(receiver: Array, args: &[Any]) -> Result<Any, Any> {
-    let (a, f) = with_callback(receiver, args)?;
+pub(super) fn array_find_last(receiver: Array, args: &[Any]) -> Any {
+    let (a, f) = with_callback(receiver, args);
     a.find_last(&f)
 }
 
 /// `Array.prototype.findIndex`, `vm/array/find_index.rs`.
-pub(super) fn array_find_index(receiver: Array, args: &[Any]) -> Result<Any, Any> {
-    let (a, f) = with_callback(receiver, args)?;
-    Ok(index_or_minus_one(a.find_index(&f)?))
+pub(super) fn array_find_index(receiver: Array, args: &[Any]) -> Any {
+    let (a, f) = with_callback(receiver, args);
+    index_or_minus_one(a.find_index(&f))
 }
 
 /// `Array.prototype.findLastIndex`, `vm/array/find_last_index.rs`.
-pub(super) fn array_find_last_index(receiver: Array, args: &[Any]) -> Result<Any, Any> {
-    let (a, f) = with_callback(receiver, args)?;
-    Ok(index_or_minus_one(a.find_last_index(&f)?))
+pub(super) fn array_find_last_index(receiver: Array, args: &[Any]) -> Any {
+    let (a, f) = with_callback(receiver, args);
+    index_or_minus_one(a.find_last_index(&f))
 }
 
 /// `Array.prototype.filter`, `vm/array/filter.rs`.
-pub(super) fn array_filter(receiver: Array, args: &[Any]) -> Result<Any, Any> {
-    let (a, f) = with_callback(receiver, args)?;
-    a.filter(&f).to_any_result()
+pub(super) fn array_filter(receiver: Array, args: &[Any]) -> Any {
+    let (a, f) = with_callback(receiver, args);
+    a.filter(&f).to_any()
 }
 
 /// The callback check uses the diagnostic of the shared `map` body,
 /// including when the receiver is empty.
-pub(super) fn array_map(receiver: Array, args: &[Any]) -> Result<Any, Any> {
-    receiver.map(argument(args, 0)).to_any_result()
+pub(super) fn array_map(receiver: Array, args: &[Any]) -> Any {
+    receiver.map(argument(args, 0)).to_any()
 }
 
 /// `Array.prototype.reduce`, `vm/array/reduce.rs`: the initial value read
 /// only when passed, since `[].reduce(f)` throws where
 /// `[].reduce(f, undefined)` answers `undefined`.
-pub(super) fn array_reduce(receiver: Array, args: &[Any]) -> Result<Any, Any> {
-    let (a, f) = with_callback(receiver, args)?;
+pub(super) fn array_reduce(receiver: Array, args: &[Any]) -> Any {
+    let (a, f) = with_callback(receiver, args);
     a.reduce(&f, args.get(1).cloned())
 }
 
 /// `Array.prototype.reduceRight`, `vm/array/reduce.rs`.
-pub(super) fn array_reduce_right(receiver: Array, args: &[Any]) -> Result<Any, Any> {
-    let (a, f) = with_callback(receiver, args)?;
+pub(super) fn array_reduce_right(receiver: Array, args: &[Any]) -> Any {
+    let (a, f) = with_callback(receiver, args);
     a.reduce_right(&f, args.get(1).cloned())
 }
 
 /// `Array.prototype.flat`, `vm/array/flat.rs`: the depth `1` when absent or
 /// `undefined`, and otherwise `ToIntegerOrInfinity` of it, a bigint's throw
 /// included.
-pub(super) fn array_flat(receiver: Array, args: &[Any]) -> Result<Any, Any> {
+pub(super) fn array_flat(receiver: Array, args: &[Any]) -> Any {
     let a = receiver;
     let depth = argument(args, 0)
         .defined()
-        .map_or(Ok(1.0), Any::to_integer_or_infinity)?;
-    a.flat(depth).to_any_result()
+        .map_or(1.0, Any::to_integer_or_infinity);
+    a.flat(depth).to_any()
 }
 
 /// `Array.prototype.flatMap`, `vm/array/flat.rs`.
-pub(super) fn array_flat_map(receiver: Array, args: &[Any]) -> Result<Any, Any> {
-    let (a, f) = with_callback(receiver, args)?;
-    a.flat_map(&f).to_any_result()
+pub(super) fn array_flat_map(receiver: Array, args: &[Any]) -> Any {
+    let (a, f) = with_callback(receiver, args);
+    a.flat_map(&f).to_any()
 }
 
 /// `Array.prototype.toSorted`, `vm/array/to_sorted.rs`: the comparator
 /// `undefined`, passed or not, or a function, and anything else — `null`
 /// included — the `TypeError` JavaScript throws before any element is read.
-pub(super) fn array_to_sorted(receiver: Array, args: &[Any]) -> Result<Any, Any> {
-    let compare = argument(args, 0)
-        .defined()
-        .map(|c| match c {
-            Any::Function(f) => Ok(f),
-            _ => Err(error::invalid_comparison_function()),
-        })
-        .transpose()?;
-    receiver.to_sorted(compare).to_any_result()
+pub(super) fn array_to_sorted(receiver: Array, args: &[Any]) -> Any {
+    let compare = argument(args, 0).defined().map(|c| match c {
+        Any::Function(f) => f,
+        _ => throw(error::invalid_comparison_function()),
+    });
+    receiver.to_sorted(compare).to_any()
 }
 
 /// `Array.prototype.join`, `vm/array/join.rs`: the separator `","` when
 /// absent or `undefined`, and otherwise `ToString` of it, so `null` joins
 /// with `"null"`.
-pub(super) fn array_join(receiver: Array, args: &[Any]) -> Result<Any, Any> {
+pub(super) fn array_join(receiver: Array, args: &[Any]) -> Any {
     let a = receiver;
     let separator = match argument(args, 0).defined() {
         None => crate::vm::String::from_static(&crate::vm::known_strings::COMMA),
         // Fewer than two elements never place the separator, so it is
         // converted for its throws alone.
         Some(separator) if a.length() < 2 => {
-            separator.to_string_unused()?;
+            separator.to_string_unused();
             String::from_static(&crate::vm::known_strings::EMPTY)
         }
         // The shared conversion calls an object's own `toString`, answers
         // a function's text, and refuses a function without one.
-        Some(separator) => separator.to_string()?,
+        Some(separator) => separator.to_string(),
     };
-    a.join(separator).to_any_result()
+    a.join(separator).to_any()
 }
 
 /// `Array.prototype.lastIndexOf`, `vm/array/last_index_of.rs`: the one of
 /// the three whose position is read only when passed.
-pub(super) fn array_last_index_of(receiver: Array, args: &[Any]) -> Result<Any, Any> {
-    let found = receiver.last_index_of(&argument(args, 0), args.get(1).cloned())?;
-    Ok(index_or_minus_one(found))
+pub(super) fn array_last_index_of(receiver: Array, args: &[Any]) -> Any {
+    let found = receiver.last_index_of(&argument(args, 0), args.get(1).cloned());
+    index_or_minus_one(found)
 }
 
 #[cfg(test)]
@@ -336,66 +316,74 @@ mod tests {
     use crate::vm::test::function::{identity, no_args, returns, rt, throws};
     use crate::{
         common::sized_index::SizedIndex,
-        vm::{Any, Array, BigInt, Function, Nullish, ToAny, ToArray, ToObject, error},
+        vm::{
+            Any, Array, BigInt, Function, Nullish, ToAny, ToArray, ToObject, error,
+            test::assert_throws, throw,
+        },
     };
 
-    fn to_string_with(receiver: Any, radix: Any) -> Result<Any, Any> {
+    fn to_string_with(receiver: Any, radix: Any) -> Any {
         receiver
             .dot(String::from_utf8("toString").into())
-            .end_call(&rt(), || Ok([radix].to_array().to_any()))
+            .end_call(&rt(), || [radix].to_array().to_any())
     }
 
-    /// A radix on a number or a bigint: the default reads as radix ten, any
-    /// other throws until radixes land, rather than answer in radix ten
-    /// (`member-functions.md`). Other types ignore the argument.
+    /// Numbers and bigints read the radix, defaulting to ten. Other
+    /// types ignore the argument.
     #[test]
     fn to_string_radix() {
         let n = |v: f64| v.to_any();
         let b = || BigInt::from(-255i64).to_any();
-        let out_of_range = Err(error::argument_out_of_range("toString", 2, 36));
+        let out_of_range = error::argument_out_of_range("toString", 2, 36);
         assert_eq!(
             to_string_with(n(255.0), 10.0.to_any()),
-            Ok(String::from_utf8("255").into())
+            String::from_utf8("255").into()
         );
         assert_eq!(
             to_string_with(n(255.0), Any::undefined()),
-            Ok(String::from_utf8("255").into())
+            String::from_utf8("255").into()
         );
         assert_eq!(
             to_string_with(n(255.0), 16.0.to_any()),
-            Ok(String::from_utf8("ff").into())
+            String::from_utf8("ff").into()
         );
         assert_eq!(
             to_string_with(n(255.0), 16.9.to_any()),
-            Ok(String::from_utf8("ff").into())
+            String::from_utf8("ff").into()
         );
         assert_eq!(
             to_string_with(n(255.0), String::from_utf8("2").into()),
-            Ok(String::from_utf8("11111111").into())
+            String::from_utf8("11111111").into()
         );
-        assert_eq!(to_string_with(n(255.0), 1.0.to_any()), out_of_range);
-        assert_eq!(to_string_with(n(f64::NAN), 37.0.to_any()), out_of_range);
-        assert!(to_string_with(n(0.5), 2.0.to_any()).is_err());
+        assert_throws(
+            || to_string_with(n(255.0), 1.0.to_any()),
+            out_of_range.clone(),
+        );
+        assert_throws(|| to_string_with(n(f64::NAN), 37.0.to_any()), out_of_range);
+        assert_throws(
+            || to_string_with(n(0.5), 2.0.to_any()),
+            error::fraction_radix(),
+        );
         assert_eq!(
             to_string_with(b(), 36.0.to_any()),
-            Ok(String::from_utf8("-73").into())
+            String::from_utf8("-73").into()
         );
         assert_eq!(
             to_string_with(b(), 10.0.to_any()),
-            Ok(String::from_utf8("-255").into())
+            String::from_utf8("-255").into()
         );
-        assert_eq!(to_string(b()), Ok(String::from_utf8("-255").into()));
+        assert_eq!(to_string(b()), String::from_utf8("-255").into());
         assert_eq!(
             to_string_with([1.0.to_any()].to_array().to_any(), 1.0.to_any()),
-            Ok(String::from_utf8("1").into())
+            String::from_utf8("1").into()
         );
         assert_eq!(
             to_string_with(true.to_any(), 16.0.to_any()),
-            Ok(String::from_utf8("true").into())
+            String::from_utf8("true").into()
         );
     }
 
-    fn to_string(receiver: Any) -> Result<Any, Any> {
+    fn to_string(receiver: Any) -> Any {
         receiver
             .dot(String::from_utf8("toString").into())
             .end_call(&rt(), no_args)
@@ -404,18 +392,15 @@ mod tests {
     /// `toString()` on every type answers what `String(x)` answers.
     #[test]
     fn to_string_on_every_type() {
-        assert_eq!(to_string(1.5.to_any()), Ok(String::from_utf8("1.5").into()));
-        assert_eq!(
-            to_string(true.to_any()),
-            Ok(String::from_utf8("true").into())
-        );
+        assert_eq!(to_string(1.5.to_any()), String::from_utf8("1.5").into());
+        assert_eq!(to_string(true.to_any()), String::from_utf8("true").into());
         assert_eq!(
             to_string(String::from_utf8("ab").into()),
-            Ok(String::from_utf8("ab").into())
+            String::from_utf8("ab").into()
         );
         assert_eq!(
             to_string([].to_object().to_any()),
-            Ok(String::from_utf8("[object Object]").into())
+            String::from_utf8("[object Object]").into()
         );
         assert_eq!(
             to_string(
@@ -423,11 +408,11 @@ mod tests {
                     .to_array()
                     .to_any()
             ),
-            Ok(String::from_utf8("1,b").into())
+            String::from_utf8("1,b").into()
         );
         let f: Any = returns(1.0.to_any());
         // refused: a function without text
-        assert_eq!(to_string(f), Err(error::function_text()));
+        assert_throws(|| to_string(f), error::function_text());
     }
 
     /// `join` converts its separator and its elements through the shared
@@ -441,15 +426,12 @@ mod tests {
         let g = || returns(1.0.to_any());
         let joined = |a: Any| {
             a.dot(String::from_utf8("join").into())
-                .end_call(&rt(), || Ok([g()].to_array().to_any()))
+                .end_call(&rt(), || [g()].to_array().to_any())
         };
-        assert_eq!(
-            joined([].to_array().to_any()),
-            Ok(String::from_utf8("").into())
-        );
+        assert_eq!(joined([].to_array().to_any()), String::from_utf8("").into());
         assert_eq!(
             joined([1.0.to_any()].to_array().to_any()),
-            Ok(String::from_utf8("1").into())
+            String::from_utf8("1").into()
         );
         // An array separator converts through its elements, so a function
         // inside it, however deep, is skipped too.
@@ -457,48 +439,48 @@ mod tests {
             let empty: Any = [].to_array().to_any();
             empty
                 .dot(String::from_utf8("join").into())
-                .end_call(&rt(), move || Ok([separator.clone()].to_array().to_any()))
+                .end_call(&rt(), move || [separator.clone()].to_array().to_any())
         };
         assert_eq!(
             join_with([g()].to_array().to_any()),
-            Ok(String::from_utf8("").into())
+            String::from_utf8("").into()
         );
         assert_eq!(
             join_with([[g()].to_array().to_any()].to_array().to_any()),
-            Ok(String::from_utf8("").into())
+            String::from_utf8("").into()
         );
         let own_inside: Any = [[(String::from_utf8("toString"), g())].to_object().to_any()]
             .to_array()
             .to_any();
         // An element's own `toString` is still called, for its throws.
-        assert_eq!(join_with(own_inside), Ok(String::from_utf8("").into()));
+        assert_eq!(join_with(own_inside), String::from_utf8("").into());
         let boom = throws(String::from_utf8("boom").into());
         let throwing_inside: Any = [[(String::from_utf8("toString"), boom)].to_object().to_any()]
             .to_array()
             .to_any();
-        assert_eq!(
-            join_with(throwing_inside),
-            Err(String::from_utf8("boom").into())
+        assert_throws(
+            || join_with(throwing_inside),
+            String::from_utf8("boom").into(),
         );
         let own: Any = [(String::from_utf8("toString"), g())].to_object().to_any();
         let empty: Any = [].to_array().to_any();
         assert_eq!(
             empty
                 .dot(String::from_utf8("join").into())
-                .end_call(&rt(), || Ok([own].to_array().to_any())),
-            Ok(String::from_utf8("").into())
+                .end_call(&rt(), || [own].to_array().to_any()),
+            String::from_utf8("").into()
         );
         let f = || returns(1.0.to_any());
         let join = |a: Any, separator: Any| {
             a.dot(String::from_utf8("join").into())
-                .end_call(&rt(), || Ok([separator].to_array().to_any()))
+                .end_call(&rt(), || [separator].to_array().to_any())
         };
         let separator: Any = [(String::from_utf8("toString"), f())].to_object().to_any();
         let pair = || [0.0.to_any(), 2.0.to_any()].to_array().to_any();
-        assert_eq!(join(pair(), separator), Ok(String::from_utf8("012").into()));
-        assert_eq!(
-            join([f()].to_array().to_any(), String::from_utf8(",").into()),
-            Err(error::function_text())
+        assert_eq!(join(pair(), separator), String::from_utf8("012").into());
+        assert_throws(
+            || join([f()].to_array().to_any(), String::from_utf8(",").into()),
+            error::function_text(),
         );
     }
 
@@ -511,11 +493,8 @@ mod tests {
         let a: Any = [0.0.to_any(), 1.0.to_any()].to_array().to_any();
         let sliced = a
             .dot(String::from_utf8("slice").into())
-            .end_call(&rt(), || Ok([start].to_array().to_any()));
-        assert_eq!(
-            sliced.and_then(to_string),
-            Ok(String::from_utf8("1").into())
-        );
+            .end_call(&rt(), || [start].to_array().to_any());
+        assert_eq!(to_string(sliced), String::from_utf8("1").into());
     }
 
     /// Through a region as well: `a?.toString()`, `(a?.toString)()`, and
@@ -525,24 +504,24 @@ mod tests {
         let arr: Any = [1.0.to_any(), 2.0.to_any()].to_array().to_any();
         assert_eq!(
             arr.clone()
-                .option_dot(|| Ok(String::from_utf8("toString").into()))
+                .option_dot(|| String::from_utf8("toString").into())
                 .call(&rt(), no_args)
                 .end(),
-            Ok(String::from_utf8("1,2").into())
+            String::from_utf8("1,2").into()
         );
         assert_eq!(
             arr.clone()
-                .option_dot(|| Ok(String::from_utf8("toString").into()))
+                .option_dot(|| String::from_utf8("toString").into())
                 .end_call(&rt(), no_args),
-            Ok(String::from_utf8("1,2").into())
+            String::from_utf8("1,2").into()
         );
         let o: Any = [(String::from_utf8("b"), arr)].to_object().to_any();
         assert_eq!(
-            o.option_dot(|| Ok(String::from_utf8("b").into()))
-                .dot(|| Ok(String::from_utf8("toString").into()))
+            o.option_dot(|| String::from_utf8("b").into())
+                .dot(|| String::from_utf8("toString").into())
                 .call(&rt(), no_args)
                 .end(),
-            Ok(String::from_utf8("1,2").into())
+            String::from_utf8("1,2").into()
         );
     }
 
@@ -557,16 +536,16 @@ mod tests {
         let at = |index: Any| {
             arr.clone()
                 .dot(String::from_utf8("at").into())
-                .end_call(&rt(), || Ok([index].to_array().to_any()))
+                .end_call(&rt(), || [index].to_array().to_any())
         };
-        assert_eq!(at(0.0.to_any()), Ok(1.0.to_any()));
-        assert_eq!(at((-1.0f64).to_any()), Ok(3.0.to_any()));
-        assert_eq!(at(String::from_utf8("1").into()), Ok(2.0.to_any()));
-        assert_eq!(at(3.0.to_any()), Ok(Any::undefined()));
+        assert_eq!(at(0.0.to_any()), 1.0.to_any());
+        assert_eq!(at((-1.0f64).to_any()), 3.0.to_any());
+        assert_eq!(at(String::from_utf8("1").into()), 2.0.to_any());
+        assert_eq!(at(3.0.to_any()), Any::undefined());
         assert_eq!(
             arr.dot(String::from_utf8("at").into())
                 .end_call(&rt(), no_args),
-            Ok(1.0.to_any())
+            1.0.to_any()
         );
     }
 
@@ -585,64 +564,59 @@ mod tests {
         )
         .to_any();
         for (name, unseeded, first_index) in [("reduce", -4.0, 0), ("reduceRight", 0.0, 2)] {
-            let check = |receiver: &Any, args: Array, expected: Result<Any, Any>| {
-                assert_eq!(
-                    receiver
-                        .clone()
-                        .dot(String::from_utf8(name).into())
-                        .end_call(&runtime, || Ok(args.clone().to_any())),
-                    expected
-                );
-                assert_eq!(
-                    receiver
-                        .clone()
-                        .dot(String::from_utf8(name).into())
-                        .end_call_native(|| Ok(args.to_any())),
-                    expected
-                );
-            };
-            check(&three, [subtract.clone()].to_array(), Ok(unseeded.to_any()));
-            check(
-                &three,
-                [subtract.clone(), 10.0.to_any()].to_array(),
-                Ok(4.0.to_any()),
-            );
-            check(
-                &empty,
-                [subtract.clone(), Any::undefined()].to_array(),
-                Ok(Any::undefined()),
-            );
-            check(
-                &empty,
-                [subtract.clone()].to_array(),
-                Err(error::reduce_of_empty_array()),
-            );
-            check(
-                &empty,
-                [Any::undefined()].to_array(),
-                Err(error::unexpected_type()),
-            );
-            let seed = [].to_object().to_any();
-            let first_arguments = [
-                seed.clone(),
-                f64::from(first_index + 1).to_any(),
-                f64::from(first_index).to_any(),
-                three.clone(),
-            ]
-            .to_array();
-            let fail = Function::static_function(
-                |this, args| {
-                    assert_eq!(args.len(), 4);
-                    for (actual, expected) in args.iter().zip(this.frame().iter()) {
-                        assert_eq!(actual, expected);
+            for native in [false, true] {
+                let reduce = |receiver: &Any, args: Array| {
+                    let member = receiver.dot(String::from_utf8(name).into());
+                    let args = || args.to_any();
+                    if native {
+                        member.end_call_native(args)
+                    } else {
+                        member.end_call(&runtime, args)
                     }
-                    Err(Any::argument(args, 0))
-                },
-                4,
-                first_arguments,
-                None,
-            );
-            check(&three, [fail.to_any(), seed.clone()].to_array(), Err(seed));
+                };
+                assert_eq!(
+                    reduce(&three, [subtract.clone()].to_array()),
+                    unseeded.to_any()
+                );
+                assert_eq!(
+                    reduce(&three, [subtract.clone(), 10.0.to_any()].to_array()),
+                    4.0.to_any()
+                );
+                assert_eq!(
+                    reduce(&empty, [subtract.clone(), Any::undefined()].to_array()),
+                    Any::undefined()
+                );
+                assert_throws(
+                    || reduce(&empty, [subtract.clone()].to_array()),
+                    error::reduce_of_empty_array(),
+                );
+                assert_throws(
+                    || reduce(&empty, [Any::undefined()].to_array()),
+                    error::unexpected_type(),
+                );
+                let seed = [].to_object().to_any();
+                let first_arguments = [
+                    seed.clone(),
+                    f64::from(first_index + 1).to_any(),
+                    f64::from(first_index).to_any(),
+                    three.clone(),
+                ]
+                .to_array();
+                let fail = Function::static_function(
+                    |this, args| {
+                        assert_eq!(args.len(), 4);
+                        for (actual, expected) in args.iter().zip(this.frame().iter()) {
+                            assert_eq!(actual, expected);
+                        }
+                        throw(Any::argument(args, 0))
+                    },
+                    4,
+                    first_arguments,
+                    None,
+                );
+                let args = [fail.to_any(), seed.clone()].to_array();
+                assert_throws(|| reduce(&three, args), seed);
+            }
         }
     }
 
@@ -656,17 +630,18 @@ mod tests {
         let empty = [].to_array().to_any();
         let key: Any = String::from_utf8("map").into();
         assert!(super::method(&receiver, &key).is_none());
-        assert!(
-            receiver
-                .clone()
-                .dot(key.clone())
-                .end_call(&Any::undefined(), || Ok([identity()].to_array().to_any()))
-                .is_err()
+        assert_throws(
+            || {
+                receiver
+                    .dot(key.clone())
+                    .end_call(&Any::undefined(), || [identity()].to_array().to_any())
+            },
+            error::unexpected_type(),
         );
         for native in [false, true] {
             let map = |array: &Any, args: Array| {
                 let member = array.dot(key.clone());
-                let args = || Ok(args.to_any());
+                let args = || args.to_any();
                 if native {
                     member.end_call_native(args)
                 } else {
@@ -676,8 +651,7 @@ mod tests {
             let mapped = map(
                 &receiver,
                 [identity(), String::from_utf8("thisArg").into()].to_array(),
-            )
-            .unwrap();
+            );
             assert_ne!(mapped, receiver);
             let mapped = Array::try_from(mapped).unwrap();
             assert_eq!(mapped.length(), 2);
@@ -688,22 +662,22 @@ mod tests {
                 assert_eq!(args.item(1), f64::from(index).to_any());
                 assert_eq!(args.item(2), receiver);
             }
-            let mapped_empty = map(&empty, [identity()].to_array()).unwrap();
+            let mapped_empty = map(&empty, [identity()].to_array());
             assert_ne!(mapped_empty, empty);
             assert_eq!(Array::try_from(mapped_empty).unwrap().length(), 0);
-            assert_eq!(
-                map(&empty, [].to_array()),
-                Err(String::from_utf8("Array.prototype.map: not a function").into())
+            assert_throws(
+                || map(&empty, [].to_array()),
+                String::from_utf8("Array.prototype.map: not a function").into(),
             );
             let throw_element = Function::static_function(
-                |_, args| Err(Any::argument(args, 0)),
+                |_, args| throw(Any::argument(args, 0)),
                 1,
                 [].to_array(),
                 None,
             );
-            assert_eq!(
-                map(&receiver, [throw_element.to_any()].to_array()),
-                Err(values.item(0))
+            assert_throws(
+                || map(&receiver, [throw_element.to_any()].to_array()),
+                values.item(0),
             );
         }
     }
@@ -726,13 +700,13 @@ mod tests {
                     .clone()
                     .dot(String::from_utf8(name).into())
                     .end_call(&throwing_runtime, no_args),
-                Ok(marker.clone())
+                marker.clone()
             );
             assert_eq!(
                 object
                     .dot(String::from_utf8(name).into())
                     .end_call_native(no_args),
-                Ok(marker.clone())
+                marker.clone()
             );
         }
     }
@@ -748,33 +722,24 @@ mod tests {
         let key: Any = String::from_utf8("concat").into();
         for value in [receiver.clone(), String::from_utf8("x").into()] {
             assert!(super::method(&value, &key).is_none());
-            assert!(
-                value
-                    .dot(key.clone())
-                    .end_call(&Any::undefined(), no_args)
-                    .is_err()
+            assert_throws(
+                || value.dot(key.clone()).end_call(&Any::undefined(), no_args),
+                error::unexpected_type(),
             );
         }
-        let copied = receiver
-            .clone()
-            .dot(key.clone())
-            .end_call(&rt(), no_args)
-            .unwrap();
+        let copied = receiver.clone().dot(key.clone()).end_call(&rt(), no_args);
         assert_ne!(copied, receiver);
         assert_eq!(Array::try_from(copied).unwrap().item(0), child);
         let nested = [3.0.to_any()].to_array().to_any();
-        let joined = receiver
-            .dot(key.clone())
-            .end_call(&rt(), || {
-                Ok([
-                    [2.0.to_any(), nested.clone()].to_array().to_any(),
-                    child.clone(),
-                    Any::undefined(),
-                ]
-                .to_array()
-                .to_any())
-            })
-            .unwrap();
+        let joined = receiver.dot(key.clone()).end_call(&rt(), || {
+            [
+                [2.0.to_any(), nested.clone()].to_array().to_any(),
+                child.clone(),
+                Any::undefined(),
+            ]
+            .to_array()
+            .to_any()
+        });
         let joined = Array::try_from(joined).unwrap();
         assert_eq!(joined.length(), 6);
         assert_eq!(joined.item(0), child);
@@ -786,15 +751,15 @@ mod tests {
         let text: Any = String::from_utf8("x").into();
         assert_eq!(
             text.clone().dot(key.clone()).end_call(&rt(), no_args),
-            Ok(text.clone())
+            text.clone()
         );
         assert_eq!(
             text.dot(key).end_call(&rt(), || {
-                Ok([1.0.to_any(), Nullish::Null.to_any(), Any::undefined()]
+                [1.0.to_any(), Nullish::Null.to_any(), Any::undefined()]
                     .to_array()
-                    .to_any())
+                    .to_any()
             }),
-            Ok(String::from_utf8("x1nullundefined").into())
+            String::from_utf8("x1nullundefined").into()
         );
     }
 
@@ -836,16 +801,12 @@ mod tests {
         bound("Array", &super::array());
         bound("String", &super::super::string::string());
         bound("Number", &super::super::number::number());
-        let dot = rt().dot(String::from_utf8("dot").into()).end().unwrap();
+        let dot = rt().dot(String::from_utf8("dot").into()).end();
         let has = |(type_, name): &(&str, &str)| {
             let r = receiver(type_);
             let key: Any = String::from_utf8(name).into();
             super::method(&r, &key).is_some()
-                || !dot
-                    .clone()
-                    .call([r, key].to_array().to_any())
-                    .unwrap()
-                    .is_nullish()
+                || !dot.clone().call([r, key].to_array().to_any()).is_nullish()
         };
         for pair in ANSWERED {
             assert!(has(pair), "{pair:?} is answered but has no entry");
@@ -874,12 +835,9 @@ mod tests {
     #[test]
     fn static_completeness() {
         use super::super::methods_table::STATICS;
-        let rt = crate::vm::runtime().unwrap();
+        let rt = crate::vm::runtime();
         for path in STATICS {
-            let value =
-                crate::vm::unstable::static_read(&rt, &path.join(".")).unwrap_or_else(|_| {
-                    panic!("{path:?} is admitted but the runtime holds nothing at it")
-                });
+            let value = crate::vm::unstable::static_read(&rt, &path.join("."));
             assert!(
                 Function::try_from(value).is_ok(),
                 "{path:?} is admitted but no function in the runtime"

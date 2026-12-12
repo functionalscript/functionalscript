@@ -9,17 +9,16 @@ use nanvm_lib::vm::{
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 #[allow(unused_variables)]
-pub fn module() -> Result<Any, Any> {
+pub fn module() -> Any {
     static LITERAL_0: StaticString = ascii("function floor() { [native code] }");
-    let linked_values: Result<_, Any> = {
-        Ok(({ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() }, Function::function_with_text({ fn math_floor(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Any::argument(_args, 0).to_number().map(|v| v.floor().to_any()) } math_floor }, 1, [], Some(String::from_static(&LITERAL_0))).to_any(),))
+    let (runtime, builtin_math_floor) = {
+        ({ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() }, Function::function_with_text({ fn math_floor(_self: &Function, _args: Values<'_>) -> Any { Any::argument(_args, 0).to_number().floor().to_any() } math_floor }, 1, [], Some(String::from_static(&LITERAL_0))).to_any(),)
     };
-    let (runtime, builtin_math_floor) = linked_values?;
     static LITERAL_1: StaticString = ascii("()=>{throw \"floor extra argument\";}");
     static LITERAL_2: StaticString = ascii("floor extra argument");
     static LITERAL_3: StaticString = ascii("default");
     let _b0: Any = builtin_math_floor.clone();
-    static FUNCTION_2: StaticFunction = StaticFunction { code: { fn fjs_2(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Err(String::from_static(&LITERAL_2).to_any()) } fjs_2 }, length: 0, text: Some(&LITERAL_1) };
+    static FUNCTION_2: StaticFunction = StaticFunction { code: { fn fjs_2(_self: &Function, _args: Values<'_>) -> Any { Any::throw(String::from_static(&LITERAL_2).to_any()) } fjs_2 }, length: 0, text: Some(&LITERAL_1) };
     let _b2: Any = Function::from_static(&FUNCTION_2).to_any();
-    Ok([(String::from_static(&LITERAL_3), (Any::call_refs(&_b0.clone(), &[&f64_any(0x3ffe666666666666), &(Any::call_refs(&_b2, &[]))?]))?)].to_object().to_any())
+    [(String::from_static(&LITERAL_3), Any::call_refs(&_b0.clone(), &[&f64_any(0x3ffe666666666666), &Any::call_refs(&_b2, &[])]))].to_object().to_any()
 }

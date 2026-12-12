@@ -1,20 +1,19 @@
 use super::MAX_WORDS;
 use crate::{
     common::sized_index::SizedIndex,
-    vm::{Any, BigInt, error},
+    vm::{BigInt, error, throw},
 };
 
 use std::ops::Mul;
 
 // BigInt's Mul is implemented here, not under impls, because it needs private BigInt's stuff.
-/// `*`, or the `RangeError` of a product longer than `MAX_WORDS` words, as
-/// `<<` throws for a shift that long.
+/// Throws a `RangeError` if the product exceeds `MAX_WORDS` words.
 impl Mul for BigInt {
-    type Output = Result<Self, Any>;
+    type Output = Self;
 
     fn mul(self, rhs: Self) -> Self::Output {
         if self.is_zero() || rhs.is_zero() {
-            return Ok(Self::default());
+            return Self::default();
         }
 
         let lhs_max = self.length() - 1;
@@ -26,7 +25,7 @@ impl Mul for BigInt {
         // KiB). The product of that many words is checked again once it is
         // normalized.
         if u64::from(lhs_max) + u64::from(rhs_max) + 1 > MAX_WORDS {
-            return Err(error::bigint_too_large());
+            throw(error::bigint_too_large());
         }
 
         // TODO: 1. Implement Karatsuba multiplication for large numbers.
@@ -35,7 +34,7 @@ impl Mul for BigInt {
         let total_max = lhs_max + rhs_max + 1;
         let mut value: Vec<u64> = Vec::new();
         if value.try_reserve_exact((total_max + 1) as usize).is_err() {
-            return Err(error::bigint_too_large());
+            throw(error::bigint_too_large());
         }
         value.resize((total_max + 1) as usize, 0);
         let mut i: u32 = 0;
@@ -54,12 +53,11 @@ impl Mul for BigInt {
 }
 
 impl BigInt {
-    /// `self * base + digit`, or the `RangeError` of a result longer than
-    /// `MAX_WORDS` words: the step a digit string is read by. A product just
-    /// under the limit plus a digit carries one word past, so the sum is
-    /// checked as well as the product.
-    pub(crate) fn mul_add(self, base: Self, digit: u64) -> Result<Self, Any> {
-        (self * base)? + Self::from(digit)
+    /// Reads one more digit as `self * base + digit`. Both operations
+    /// check the size limit because adding the digit can carry into
+    /// another word even if the product fits.
+    pub(crate) fn mul_add(self, base: Self, digit: u64) -> Self {
+        self * base + Self::from(digit)
     }
 }
 
@@ -68,14 +66,15 @@ mod tests {
     use crate::vm::{
         bigint::test_util::{T, int, pow2},
         error,
+        test::assert_throws,
     };
 
     #[test]
     fn sign_combinations() {
-        assert_eq!(int(3) * int(5), Ok(int(15)));
-        assert_eq!(int(-3) * int(5), Ok(int(-15)));
-        assert_eq!(int(3) * int(-5), Ok(int(-15)));
-        assert_eq!(int(-3) * int(-5), Ok(int(15)));
+        assert_eq!(int(3) * int(5), int(15));
+        assert_eq!(int(-3) * int(5), int(-15));
+        assert_eq!(int(3) * int(-5), int(-15));
+        assert_eq!(int(-3) * int(-5), int(15));
     }
 
     /// The carry `mul_add` exists for: `2^1048576 − 1` is 16384 words, so
@@ -83,15 +82,15 @@ mod tests {
     /// with the digit zero it is the same number and passes.
     #[test]
     fn mul_add_checks_its_sum() {
-        let ones = (pow2(1_048_575) + (pow2(1_048_575) - int(1)).unwrap()).unwrap();
-        assert_eq!(ones.clone().mul_add(int(1), 0), Ok(ones.clone()));
-        assert_eq!(ones.mul_add(int(1), 1), Err(error::bigint_too_large()));
+        let ones = pow2(1_048_575) + (pow2(1_048_575) - int(1));
+        assert_eq!(ones.clone().mul_add(int(1), 0), ones);
+        assert_throws(|| ones.mul_add(int(1), 1), error::bigint_too_large());
     }
 
     #[test]
     fn zero_operand() {
-        assert_eq!(int(3) * int(0), Ok(T::default()));
-        assert_eq!(int(0) * int(-3), Ok(T::default()));
+        assert_eq!(int(3) * int(0), T::default());
+        assert_eq!(int(0) * int(-3), T::default());
     }
 
     /// A product of exactly `MAX_WORDS` words, 16384, is a product: `2^62`
@@ -99,8 +98,8 @@ mod tests {
     /// `2^1048575`. The operands are lopsided to keep the work small.
     #[test]
     fn product_at_the_limit() {
-        assert_eq!(pow2(62) * pow2(1_048_513), Ok(pow2(1_048_575)));
-        assert_eq!(-pow2(62) * pow2(1_048_513), Ok(-pow2(1_048_575)));
+        assert_eq!(pow2(62) * pow2(1_048_513), pow2(1_048_575));
+        assert_eq!(-pow2(62) * pow2(1_048_513), -pow2(1_048_575));
     }
 
     /// One word more is `RangeError`, whichever of the two checks sees it.
@@ -110,9 +109,8 @@ mod tests {
     /// before anything is allocated.
     #[test]
     fn product_past_the_limit() {
-        let refused = Err(error::bigint_too_large());
-        assert_eq!(pow2(63) * pow2(1_048_513), refused);
-        assert_eq!(-pow2(63) * pow2(1_048_513), refused);
-        assert_eq!(pow2(64) * pow2(1_048_575), refused);
+        assert_throws(|| pow2(63) * pow2(1_048_513), error::bigint_too_large());
+        assert_throws(|| -pow2(63) * pow2(1_048_513), error::bigint_too_large());
+        assert_throws(|| pow2(64) * pow2(1_048_575), error::bigint_too_large());
     }
 }

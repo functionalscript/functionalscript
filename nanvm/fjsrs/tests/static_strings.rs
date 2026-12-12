@@ -13,16 +13,13 @@ mod native_runtime {
 
 #[test]
 fn closures_and_common_runtime_share_the_native_vm() {
-    let module = exports(fixture::module).unwrap();
+    let module = exports(fixture::module);
     let exported =
         Function::try_from(module.own_property(&String::from_utf8("default")).unwrap()).unwrap();
-    assert_eq!(exported.text().unwrap(), String::from_utf8("()=>$0()"));
+    assert_eq!(exported.text(), String::from_utf8("()=>$0()"));
     let call = |name: &str| {
         let value = module.own_property(&String::from_utf8(name)).unwrap();
-        Function::try_from(value)
-            .unwrap()
-            .call([].to_array())
-            .unwrap()
+        Function::try_from(value).unwrap().call([].to_array())
     };
     assert_eq!(
         call("default"),
@@ -46,15 +43,12 @@ fn closures_and_common_runtime_share_the_native_vm() {
 
 #[test]
 fn primitive_arrays_preserve_identity_and_contents() {
-    let module = exports(fixture::module).unwrap();
+    let module = exports(fixture::module);
     let get = |name: &str| module.own_property(&String::from_utf8(name)).unwrap();
     assert_eq!(get("first"), get("alias"));
     assert_ne!(get("first"), get("second"));
     let fresh = Function::try_from(get("fresh")).unwrap();
-    assert_ne!(
-        fresh.call([].to_array()).unwrap(),
-        fresh.call([].to_array()).unwrap()
-    );
+    assert_ne!(fresh.call([].to_array()), fresh.call([].to_array()));
     let mixed = Array::try_from(get("mixed")).unwrap();
     assert_eq!(mixed.item(0), 1.0.to_any());
     assert_eq!(mixed.item(1), String::from_utf8("very long string").into());
@@ -66,7 +60,7 @@ fn primitive_arrays_preserve_identity_and_contents() {
 
 #[test]
 fn primitive_objects_preserve_properties_and_identity() {
-    let module = exports(fixture::module).unwrap();
+    let module = exports(fixture::module);
     let get = |name: &str| module.own_property(&String::from_utf8(name)).unwrap();
     assert_eq!(get("record"), get("recordAlias"));
     assert_ne!(get("left"), get("right"));
@@ -82,16 +76,13 @@ fn primitive_objects_preserve_properties_and_identity() {
         "18446744073709551618"
     );
     let fresh = Function::try_from(get("emptyObject")).unwrap();
-    assert_ne!(
-        fresh.call([].to_array()).unwrap(),
-        fresh.call([].to_array()).unwrap()
-    );
+    assert_ne!(fresh.call([].to_array()), fresh.call([].to_array()));
 }
 
 #[test]
 fn static_functions_preserve_identity_metadata_and_nested_calls() {
-    let module = exports(fixture::module).unwrap();
-    let reload = exports(fixture::module).unwrap();
+    let module = exports(fixture::module);
+    let reload = exports(fixture::module);
     let get = |name: &str| module.own_property(&String::from_utf8(name)).unwrap();
     assert_eq!(get("id"), get("idAlias"));
     assert_eq!(
@@ -100,28 +91,22 @@ fn static_functions_preserve_identity_metadata_and_nested_calls() {
     );
     let id = Function::try_from(get("id")).unwrap();
     assert_eq!(id.length(), 1);
-    assert_eq!(id.text().unwrap(), String::from_utf8("($0)=>$0"));
-    assert_eq!(id.call([42.0.to_any()].to_array()).unwrap(), 42.0.to_any());
+    assert_eq!(id.text(), String::from_utf8("($0)=>$0"));
+    assert_eq!(id.call([42.0.to_any()].to_array()), 42.0.to_any());
 
     let make = Function::try_from(get("make")).unwrap();
-    assert_ne!(
-        make.call([].to_array()).unwrap(),
-        make.call([].to_array()).unwrap()
-    );
+    assert_ne!(make.call([].to_array()), make.call([].to_array()));
     let make_boolean = Function::try_from(get("makeBoolean")).unwrap();
-    let boolean = Function::try_from(make_boolean.call([].to_array()).unwrap()).unwrap();
+    let boolean = Function::try_from(make_boolean.call([].to_array())).unwrap();
     for (value, expected) in [(0.0, false), (1.0, true)] {
-        assert_eq!(
-            boolean.call([value.to_any()].to_array()).unwrap(),
-            expected.to_any()
-        );
+        assert_eq!(boolean.call([value.to_any()].to_array()), expected.to_any());
     }
 }
 
 #[test]
 fn static_functions_read_captured_functions_and_self_by_identity() {
-    let module = exports(fixture::module).unwrap();
-    let reload = exports(fixture::module).unwrap();
+    let module = exports(fixture::module);
+    let reload = exports(fixture::module);
     let get = |name: &str| module.own_property(&String::from_utf8(name)).unwrap();
     for name in ["default", "capturedId", "capturedWrapper", "readSelf"] {
         assert_eq!(
@@ -129,12 +114,7 @@ fn static_functions_read_captured_functions_and_self_by_identity() {
             reload.own_property(&String::from_utf8(name)).unwrap()
         );
     }
-    let call = |name| {
-        Function::try_from(get(name))
-            .unwrap()
-            .call([].to_array())
-            .unwrap()
-    };
+    let call = |name| Function::try_from(get(name)).unwrap().call([].to_array());
     assert_eq!(call("capturedWrapper"), get("capturedId"));
     assert_eq!(call("capturedId"), get("id"));
     assert_eq!(call("readSelf"), get("readSelf"));
@@ -146,25 +126,24 @@ fn static_functions_read_captured_functions_and_self_by_identity() {
 
 #[test]
 fn native_runtime_shares_its_object_is_builtin() {
-    let runtime = native_runtime::runtime().unwrap();
-    let lookup = || nanvm_lib::vm::unstable::static_read(&runtime, "Object.is").unwrap();
+    let runtime = native_runtime::runtime();
+    let lookup = || nanvm_lib::vm::unstable::static_read(&runtime, "Object.is");
     let is = Function::try_from(lookup()).unwrap();
     assert_eq!(is.clone().to_any(), lookup());
     assert_eq!(
-        is.text().unwrap(),
+        is.text(),
         String::from_utf8("function is() { [native code] }")
     );
     assert_eq!(
-        is.call([0.0.to_any(), (-0.0).to_any()].to_array()).unwrap(),
+        is.call([0.0.to_any(), (-0.0).to_any()].to_array()),
         false.to_any()
     );
 }
 
 #[test]
 fn native_dot_creates_fresh_functions_bound_to_the_receiver() {
-    let runtime = native_runtime::runtime().unwrap();
-    let dot =
-        Function::try_from(runtime.dot(String::from_utf8("dot").into()).end().unwrap()).unwrap();
+    let runtime = native_runtime::runtime();
+    let dot = Function::try_from(runtime.dot(String::from_utf8("dot").into()).end()).unwrap();
     let bind = |receiver: &str| {
         dot.call(
             [
@@ -173,7 +152,6 @@ fn native_dot_creates_fresh_functions_bound_to_the_receiver() {
             ]
             .to_array(),
         )
-        .unwrap()
     };
     let first = bind("abc");
     assert_ne!(first, bind("abc"));
@@ -181,7 +159,6 @@ fn native_dot_creates_fresh_functions_bound_to_the_receiver() {
         Function::try_from(bound)
             .unwrap()
             .call([String::from_utf8("a").into()].to_array())
-            .unwrap()
     };
     assert_eq!(starts_with_a(first), true.to_any());
     assert_eq!(starts_with_a(bind("bcd")), false.to_any());
@@ -189,7 +166,7 @@ fn native_dot_creates_fresh_functions_bound_to_the_receiver() {
 
 #[test]
 fn static_object_members_share_the_exported_function() {
-    let load = || exports(fixture::module).unwrap();
+    let load = || exports(fixture::module);
     let module = load();
     let table = module
         .own_property(&String::from_utf8("functionTable"))
@@ -208,10 +185,7 @@ fn static_object_members_share_the_exported_function() {
             reload.own_property(&String::from_utf8(key)).unwrap()
         );
         assert_eq!(
-            Function::try_from(wrapper)
-                .unwrap()
-                .call([].to_array())
-                .unwrap(),
+            Function::try_from(wrapper).unwrap().call([].to_array()),
             expected
         );
     }
@@ -223,8 +197,7 @@ fn static_object_members_share_the_exported_function() {
         assert_eq!(
             Function::try_from(value)
                 .unwrap()
-                .call([42.0.to_any()].to_array())
-                .unwrap(),
+                .call([42.0.to_any()].to_array()),
             42.0.to_any()
         );
     }
@@ -234,15 +207,12 @@ fn static_object_members_share_the_exported_function() {
             .unwrap(),
     )
     .unwrap();
-    assert_ne!(
-        fresh.call([].to_array()).unwrap(),
-        fresh.call([].to_array()).unwrap()
-    );
+    assert_ne!(fresh.call([].to_array()), fresh.call([].to_array()));
 }
 
 #[test]
 fn nested_static_objects_preserve_identity_across_module_loads() {
-    let load = || exports(fixture::module).unwrap();
+    let load = || exports(fixture::module);
     let module = load();
     let table = module
         .own_property(&String::from_utf8("functionTable"))
@@ -269,7 +239,7 @@ fn nested_static_objects_preserve_identity_across_module_loads() {
             .unwrap(),
     )
     .unwrap();
-    let fresh = || factory.call([].to_array()).unwrap();
+    let fresh = || factory.call([].to_array());
     let first = fresh();
     assert_ne!(first, fresh());
     let first = nanvm_lib::vm::Object::try_from(first).unwrap();
@@ -281,7 +251,7 @@ fn nested_static_objects_preserve_identity_across_module_loads() {
 
 #[test]
 fn static_array_entries_share_the_exported_function_and_object() {
-    let load = || exports(fixture::module).unwrap();
+    let load = || exports(fixture::module);
     let module = load();
     let items = module.own_property(&String::from_utf8("items")).unwrap();
     assert_eq!(
@@ -304,7 +274,7 @@ fn static_array_entries_share_the_exported_function_and_object() {
             .unwrap(),
     )
     .unwrap();
-    let fresh = || factory.call([].to_array()).unwrap();
+    let fresh = || factory.call([].to_array());
     let first = fresh();
     assert_ne!(first, fresh());
     assert_eq!(Array::try_from(first).unwrap().item(0), table);
@@ -312,7 +282,7 @@ fn static_array_entries_share_the_exported_function_and_object() {
 
 #[test]
 fn containers_and_static_functions_share_the_named_array() {
-    let load = || exports(fixture::module).unwrap();
+    let load = || exports(fixture::module);
     let first = load();
     let items = first.own_property(&String::from_utf8("items")).unwrap();
     for module in [first.clone(), load()] {
@@ -331,12 +301,7 @@ fn containers_and_static_functions_share_the_named_array() {
             record.own_property(&String::from_utf8("items")).unwrap(),
             items
         );
-        let call = |name| {
-            Function::try_from(get(name))
-                .unwrap()
-                .call([].to_array())
-                .unwrap()
-        };
+        let call = |name| Function::try_from(get(name)).unwrap().call([].to_array());
         assert_eq!(call("readItems"), items);
         let fresh = call("freshNestedItems");
         assert_ne!(fresh, call("freshNestedItems"));
@@ -346,7 +311,7 @@ fn containers_and_static_functions_share_the_named_array() {
 
 #[test]
 fn inline_containers_preserve_literal_identity() {
-    let load = || exports(fixture::module).unwrap();
+    let load = || exports(fixture::module);
     let module = load();
     let parts = |value| {
         let grid = nanvm_lib::vm::Object::try_from(value).unwrap();
@@ -377,7 +342,7 @@ fn inline_containers_preserve_literal_identity() {
             .unwrap(),
     )
     .unwrap();
-    let fresh = || parts(factory.call([].to_array()).unwrap());
+    let fresh = || parts(factory.call([].to_array()));
     for (first, second) in fresh().iter().zip(fresh()) {
         assert_ne!(first, &second);
     }
@@ -385,7 +350,7 @@ fn inline_containers_preserve_literal_identity() {
 
 #[test]
 fn inline_function_sites_preserve_identity_and_captures() {
-    let load = || exports(fixture::module).unwrap();
+    let load = || exports(fixture::module);
     let module = load();
     let handlers = module.own_property(&String::from_utf8("handlers")).unwrap();
     assert_eq!(
@@ -393,12 +358,7 @@ fn inline_function_sites_preserve_identity_and_captures() {
         handlers
     );
     let handlers = nanvm_lib::vm::Object::try_from(handlers).unwrap();
-    let call = |value| {
-        Function::try_from(value)
-            .unwrap()
-            .call([].to_array())
-            .unwrap()
-    };
+    let call = |value| Function::try_from(value).unwrap().call([].to_array());
     assert_eq!(
         call(handlers.own_property(&String::from_utf8("read")).unwrap()),
         module

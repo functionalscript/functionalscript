@@ -1,6 +1,6 @@
 # VM
 
-A compiled module returns `Result<Any, Any>`. Its caller can pass the module
+A compiled module returns `Any` and panics on a throw. A caller can pass the module
 function to `exports` to evaluate it and obtain its export object. Generated
 Rust imports the same value types as handwritten code. Each compiled module
 builds the runtime its code uses. [Runtime](../../../../fjs/js/runtime/README.md)

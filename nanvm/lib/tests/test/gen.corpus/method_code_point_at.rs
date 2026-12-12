@@ -20,15 +20,15 @@ const fn utf16(units: &'static [u16]) -> StaticString {
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn run() {
     static LITERAL_0: StaticString = ascii("abc");
-    check("ascii", scope(|| { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::CODE_POINT_AT).end_call(|| Ok([f64_any(0x3ff0000000000000)])) }), f64_any(0x4058800000000000));
+    check("ascii", || { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::CODE_POINT_AT).end_call(|| [f64_any(0x3ff0000000000000)]) }, f64_any(0x4058800000000000));
     static LITERAL_1: StaticString = utf16(&[55357, 56832]);
-    check("pair", scope(|| { Any::known_dot(String::from_static(&LITERAL_1).to_any(), &member_functions::CODE_POINT_AT).end_call(|| Ok([f64_any(0x0)])) }), f64_any(0x40ff600000000000));
-    check("lowHalf", scope(|| { Any::known_dot(String::from_static(&LITERAL_1).to_any(), &member_functions::CODE_POINT_AT).end_call(|| Ok([f64_any(0x3ff0000000000000)])) }), f64_any(0x40ebc00000000000));
+    check("pair", || { Any::known_dot(String::from_static(&LITERAL_1).to_any(), &member_functions::CODE_POINT_AT).end_call(|| [f64_any(0x0)]) }, f64_any(0x40ff600000000000));
+    check("lowHalf", || { Any::known_dot(String::from_static(&LITERAL_1).to_any(), &member_functions::CODE_POINT_AT).end_call(|| [f64_any(0x3ff0000000000000)]) }, f64_any(0x40ebc00000000000));
     static LITERAL_2: StaticString = utf16(&[55357, 97]);
-    check("loneHigh", scope(|| { Any::known_dot(String::from_static(&LITERAL_2).to_any(), &member_functions::CODE_POINT_AT).end_call(|| Ok([f64_any(0x0)])) }), f64_any(0x40eb07a000000000));
-    check("pastTheEnd", scope(|| { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::CODE_POINT_AT).end_call(|| Ok([f64_any(0x4008000000000000)])) }), Nullish::Undefined.to_any());
-    check("negative", scope(|| { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::CODE_POINT_AT).end_call(|| Ok([f64_any(0xbff0000000000000)])) }), Nullish::Undefined.to_any());
-    check("noArgument", scope(|| { Any::known_dot(String::from_static(&LITERAL_1).to_any(), &member_functions::CODE_POINT_AT).end_call(|| Ok([])) }), f64_any(0x40ff600000000000));
+    check("loneHigh", || { Any::known_dot(String::from_static(&LITERAL_2).to_any(), &member_functions::CODE_POINT_AT).end_call(|| [f64_any(0x0)]) }, f64_any(0x40eb07a000000000));
+    check("pastTheEnd", || { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::CODE_POINT_AT).end_call(|| [f64_any(0x4008000000000000)]) }, Nullish::Undefined.to_any());
+    check("negative", || { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::CODE_POINT_AT).end_call(|| [f64_any(0xbff0000000000000)]) }, Nullish::Undefined.to_any());
+    check("noArgument", || { Any::known_dot(String::from_static(&LITERAL_1).to_any(), &member_functions::CODE_POINT_AT).end_call(|| []) }, f64_any(0x40ff600000000000));
     static LITERAL_3: StaticBigInt = bigint(Sign::Positive, &[]);
-    check_throws("bigint", scope(|| { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::CODE_POINT_AT).end_call(|| Ok([BigInt::from_static(&LITERAL_3).to_any()])) }));
+    check_throws("bigint", || { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::CODE_POINT_AT).end_call(|| [BigInt::from_static(&LITERAL_3).to_any()]) });
 }

@@ -25,7 +25,7 @@ const valueExpr = v => nodeExpr(valueExp(v))
  * One case of every shape the printer can emit: a shared value and a
  * reference to it, a skipped case, a throwing case, an `Op12` group at unary
  * arity, a ternary operation with a skipped nested operation, and a
- * commutative binary operator. Every case has a Result-returning scope.
+ * commutative binary operator. Each case evaluates inside a closure.
  *
  * @type {Data}
  */
@@ -95,10 +95,10 @@ use nanvm_lib::vm::{Array, ToAny};
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn run() {
     let empty_array: Any = Array::default().to_any();
-    check("itself", scope(|| { strict_eq(empty_array.clone(), empty_array.clone()) }), true.to_any());
-    check("itselfSwapped", scope(|| { strict_eq(empty_array.clone(), empty_array.clone()) }), true.to_any());
-    // TODO: not yet: check("skipped", scope(|| { strict_eq(Nullish::Null.to_any(), Nullish::Null.to_any()) }), true.to_any());
-    // TODO: not yet: check("skippedSwapped", scope(|| { strict_eq(Nullish::Null.to_any(), Nullish::Null.to_any()) }), true.to_any());
+    check("itself", || { strict_eq(empty_array.clone(), empty_array.clone()) }, true.to_any());
+    check("itselfSwapped", || { strict_eq(empty_array.clone(), empty_array.clone()) }, true.to_any());
+    // TODO: not yet: check("skipped", || { strict_eq(Nullish::Null.to_any(), Nullish::Null.to_any()) }, true.to_any());
+    // TODO: not yet: check("skippedSwapped", || { strict_eq(Nullish::Null.to_any(), Nullish::Null.to_any()) }, true.to_any());
 }
 `],
     ['unary_plus.rs', `${header}use crate::harness::*;
@@ -113,7 +113,7 @@ const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn run() {
     static LITERAL_0: StaticBigInt = bigint(Sign::Positive, &[]);
-    check_throws("bigint", scope(|| { Any::unary_plus(BigInt::from_static(&LITERAL_0).to_any()) }));
+    check_throws("bigint", || { Any::unary_plus(BigInt::from_static(&LITERAL_0).to_any()) });
 }
 `],
     ['conditional.rs', `${header}use crate::harness::*;
@@ -128,11 +128,11 @@ const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
 
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn run() {
-    check("pick", scope(|| { if Any::to_boolean(&true.to_any()) { Ok(f64_any(0x3ff0000000000000)) } else { Ok(f64_any(0x4000000000000000)) } }), f64_any(0x3ff0000000000000));
+    check("pick", || { if Any::to_boolean(&true.to_any()) { f64_any(0x3ff0000000000000) } else { f64_any(0x4000000000000000) } }, f64_any(0x3ff0000000000000));
     static LITERAL_0: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000001]);
     static LITERAL_1: StaticBigInt = bigint(Sign::Positive, &[]);
-    check("skip", scope(|| { if Any::to_boolean(&false.to_any()) { BigInt::from_static(&LITERAL_0).to_any() / BigInt::from_static(&LITERAL_1).to_any() } else { Ok(f64_any(0x4000000000000000)) } }), f64_any(0x4000000000000000));
-    // TODO: not yet: check("skipNested", scope(|| { if Any::to_boolean(&false.to_any()) { Ok([(BigInt::from_static(&LITERAL_0).to_any() / BigInt::from_static(&LITERAL_1).to_any())?].to_array().to_any()) } else { Ok(f64_any(0x4000000000000000)) } }), f64_any(0x4000000000000000));
+    check("skip", || { if Any::to_boolean(&false.to_any()) { BigInt::from_static(&LITERAL_0).to_any() / BigInt::from_static(&LITERAL_1).to_any() } else { f64_any(0x4000000000000000) } }, f64_any(0x4000000000000000));
+    // TODO: not yet: check("skipNested", || { if Any::to_boolean(&false.to_any()) { [BigInt::from_static(&LITERAL_0).to_any() / BigInt::from_static(&LITERAL_1).to_any()].to_array().to_any() } else { f64_any(0x4000000000000000) } }, f64_any(0x4000000000000000));
 }
 `],
     ['mul.rs', `${header}use crate::harness::*;
@@ -140,8 +140,8 @@ use nanvm_lib::vm::unstable::f64_any;
 
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn run() {
-    check("oneByTwo", scope(|| { f64_any(0x3ff0000000000000) * f64_any(0x4000000000000000) }), f64_any(0x4000000000000000));
-    check("oneByTwoSwapped", scope(|| { f64_any(0x4000000000000000) * f64_any(0x3ff0000000000000) }), f64_any(0x4000000000000000));
+    check("oneByTwo", || { f64_any(0x3ff0000000000000) * f64_any(0x4000000000000000) }, f64_any(0x4000000000000000));
+    check("oneByTwoSwapped", || { f64_any(0x4000000000000000) * f64_any(0x3ff0000000000000) }, f64_any(0x4000000000000000));
 }
 `],
     ['method_at.rs', `${header}use crate::harness::*;
@@ -150,8 +150,8 @@ use nanvm_lib::vm::{Array, Nullish, StaticAny, StaticArray, ToAny, member_functi
 
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn run() {
-    check("last", scope(|| { Any::known_dot({ static VALUE: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x3ff0000000000000)), StaticAny::Number(f64::from_bits(0x4000000000000000))]); Array::from_static(&VALUE).to_any() }, &member_functions::AT).end_call(|| Ok([f64_any(0xbff0000000000000)])) }), f64_any(0x4000000000000000));
-    check("noArgument", scope(|| { Any::known_dot({ static VALUE: StaticArray = StaticArray(&[]); Array::from_static(&VALUE).to_any() }, &member_functions::AT).end_call(|| Ok([])) }), Nullish::Undefined.to_any());
+    check("last", || { Any::known_dot({ static VALUE: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x3ff0000000000000)), StaticAny::Number(f64::from_bits(0x4000000000000000))]); Array::from_static(&VALUE).to_any() }, &member_functions::AT).end_call(|| [f64_any(0xbff0000000000000)]) }, f64_any(0x4000000000000000));
+    check("noArgument", || { Any::known_dot({ static VALUE: StaticArray = StaticArray(&[]); Array::from_static(&VALUE).to_any() }, &member_functions::AT).end_call(|| []) }, Nullish::Undefined.to_any());
 }
 `],
 ]
@@ -186,18 +186,18 @@ export const proof = {
         assertEq(
             valueExpr({ k: null }),
             '[(string_key("k"), Nullish::Null.to_any())].to_object().to_any()')
-        assertEq(valueExpr(functionValue), "Function::static_function({ fn fjs_1(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Ok(Nullish::Undefined.to_any()) } fjs_1 }, 0, [], Some(\"()=>undefined\")).to_any()")
+        assertEq(valueExpr(functionValue), "Function::static_function({ fn fjs_1(_self: &Function, _args: Values<'_>) -> Any { Nullish::Undefined.to_any() } fjs_1 }, 0, [], Some(\"()=>undefined\")).to_any()")
         // Nested, a function is the same node inside its container's.
-        assertEq(valueExpr([functionValue]), "[Function::static_function({ fn fjs_1(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Ok(Nullish::Undefined.to_any()) } fjs_1 }, 0, [], Some(\"()=>undefined\")).to_any()].to_array().to_any()")
+        assertEq(valueExpr([functionValue]), "[Function::static_function({ fn fjs_1(_self: &Function, _args: Values<'_>) -> Any { Nullish::Undefined.to_any() } fjs_1 }, 0, [], Some(\"()=>undefined\")).to_any()].to_array().to_any()")
         // A function answering a value is a closure that ignores its
         // arguments.
-        assertEq(valueExpr(returns('a')), "Function::static_function({ fn fjs_0(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Ok(string_any(\"a\")) } fjs_0 }, 0, [], Some(\"()=>\\\"a\\\"\")).to_any()")
+        assertEq(valueExpr(returns('a')), "Function::static_function({ fn fjs_0(_self: &Function, _args: Values<'_>) -> Any { string_any(\"a\") } fjs_0 }, 0, [], Some(\"()=>\\\"a\\\"\")).to_any()")
         // An `unreached` is the throwing operation it lowers to: where it
         // belongs, a lazy position, this is the thunk's own answer — see
         // `generate`'s `skip` case.
         assertEq(valueExpr(unreached), 'bigint_any(1) / bigint_any(0)')
         // A callback is a closure with its body, one `static_function`.
-        assertEq(valueExpr(callback('args')), "Function::static_function({ fn fjs_1(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {\n    let _b52: Any = Any::rest(_args, 0).to_any();\n    Ok(_b52.clone())\n} fjs_1 }, 0, [], Some(\"(...$0)=>$0\")).to_any()")
+        assertEq(valueExpr(callback('args')), "Function::static_function({ fn fjs_1(_self: &Function, _args: Values<'_>) -> Any {\n    let _b52: Any = Any::rest(_args, 0).to_any();\n    _b52.clone()\n} fjs_1 }, 0, [], Some(\"(...$0)=>$0\")).to_any()")
     },
     /**
      * The operation nodes, printed straight from the EDAG rather than through
@@ -210,14 +210,14 @@ export const proof = {
         assertEq(nodeExpr(['typeof', 1]), 'Any::typeof_(&f64_any(0x3ff0000000000000))')
         assertEq(
             nodeExpr(['?:', true, 1, 2]),
-            "if Any::to_boolean(&true.to_any()) { Ok(f64_any(0x3ff0000000000000)) } else { Ok(f64_any(0x4000000000000000)) }")
+            "if Any::to_boolean(&true.to_any()) { f64_any(0x3ff0000000000000) } else { f64_any(0x4000000000000000) }")
         // The corpus's function value is an ordinary prepared function,
         // including when an operator consumes it.
-        assertEq(nodeExpr(lambdaExp()), "Function::static_function({ fn fjs_1(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Ok(Nullish::Undefined.to_any()) } fjs_1 }, 0, [], Some(\"()=>undefined\")).to_any()")
-        assertEq(nodeExpr(['-', lambdaExp()]), "<Any as core::ops::Neg>::neg(Function::static_function({ fn fjs_1(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Ok(Nullish::Undefined.to_any()) } fjs_1 }, 0, [], Some(\"()=>undefined\")).to_any())")
+        assertEq(nodeExpr(lambdaExp()), "Function::static_function({ fn fjs_1(_self: &Function, _args: Values<'_>) -> Any { Nullish::Undefined.to_any() } fjs_1 }, 0, [], Some(\"()=>undefined\")).to_any()")
+        assertEq(nodeExpr(['-', lambdaExp()]), "<Any as core::ops::Neg>::neg(Function::static_function({ fn fjs_1(_self: &Function, _args: Values<'_>) -> Any { Nullish::Undefined.to_any() } fjs_1 }, 0, [], Some(\"()=>undefined\")).to_any())")
         assertEq(
             nodeExpr(['String', 'a']),
-            'string_any("a").to_string().map(|v| v.to_any())')
+            'string_any("a").to_string().to_any()')
         assertEq(nodeExpr(['*', 1, 2]), 'f64_any(0x3ff0000000000000) * f64_any(0x4000000000000000)')
         assertEq(nodeExpr(['-', 1, 2]), 'f64_any(0x3ff0000000000000) - f64_any(0x4000000000000000)')
         assertEq(nodeExpr(['+', 1, 2]), 'f64_any(0x3ff0000000000000) + f64_any(0x4000000000000000)')
@@ -230,21 +230,17 @@ export const proof = {
      * than `*`, so without them the printed statement would be a different
      * program from the node — `1e308 * (1e-308 * 1e-308)` underflows to zero
      * where the flattened reading does not.
-     *
-     * Each nested operation also propagates failure with `?`. The enclosing
-     * case's scope supplies that boundary; direct fragments are intended for
-     * an equivalent Result-returning context.
      */
     nestedOperation: () => {
         assertEq(
             nodeExpr(['*', 1, ['*', 2, 3]]),
-            "f64_any(0x3ff0000000000000) * (f64_any(0x4000000000000000) * f64_any(0x4008000000000000))?")
+            "f64_any(0x3ff0000000000000) * (f64_any(0x4000000000000000) * f64_any(0x4008000000000000))")
         assertEq(
             nodeExpr(['String', ['*', 1, 2]]),
-            "(f64_any(0x3ff0000000000000) * f64_any(0x4000000000000000))?.to_string().map(|v| v.to_any())")
+            "(f64_any(0x3ff0000000000000) * f64_any(0x4000000000000000)).to_string().to_any()")
         assertEq(
             nodeExpr(['-', ['*', 1, 2]]),
-            "<Any as core::ops::Neg>::neg((f64_any(0x3ff0000000000000) * f64_any(0x4000000000000000))?)")
+            "<Any as core::ops::Neg>::neg(f64_any(0x3ff0000000000000) * f64_any(0x4000000000000000))")
         // An array, an object and `['undefined']` are atomic renderings, so
         // they are operands as written.
         assertEq(nodeExpr(['-', ['undefined']]), "<Any as core::ops::Neg>::neg(Nullish::Undefined.to_any())")
@@ -252,7 +248,7 @@ export const proof = {
         assertEq(nodeExpr(['-', ['{}', []]]), "<Any as core::ops::Neg>::neg(Object::default().to_any())")
     },
     computedKey: () => {
-        assert(nodeExpr(['{}', [[':', ['undefined'], 1]]]).includes('property_item((Nullish::Undefined.to_any()).to_string()?, '))
+        assert(nodeExpr(['{}', [[':', ['undefined'], 1]]]).includes('property_item((Nullish::Undefined.to_any()).to_string(), '))
     },
     /**
      * A Rust name is this printer's, and never derived from a punctuation id.
@@ -286,7 +282,7 @@ export const proof = {
             }] }],
         }))
         // The statics the case would declare are commented out with it.
-        assert(rust.includes('    // TODO: intentionally commented fixture: static LITERAL_0: StaticString = ascii("(...$0)=>$0");\n    // check("commentedBlock", scope(|| {\n'), rust)
+        assert(rust.includes('    // TODO: intentionally commented fixture: static LITERAL_0: StaticString = ascii("(...$0)=>$0");\n    // check("commentedBlock", || {\n'), rust)
         assert(rust.includes('\n    //         let _b'), rust)
         assert(!rust.includes('\n        let _b'), rust)
     },
@@ -314,10 +310,8 @@ export const proof = {
             rust)
     },
     /**
-     * A case that nests an operation in an eager position — the corpus's
-     * `unreached`, an operation, as an eager operand — propagates its failure
-     * inside the common Result scope. The flat case beside it uses the same
-     * scope and returns the root operation's Result.
+     * The harness catches a throw from the nested eager operand `unreached`.
+     * The flat case beside it uses the same closure and returns the sum.
      */
     nestedOperationCase: () => {
         const rust = file('add.rs')(generated({
@@ -331,8 +325,8 @@ export const proof = {
                 ],
             }],
         }))
-        assert(rust.includes('check_throws("nested", scope(|| { (BigInt::from_static(&LITERAL_0).to_any() / BigInt::from_static(&LITERAL_1).to_any())? + f64_any(0x3ff0000000000000) }));'), rust)
-        assert(rust.includes('check("flat", scope(|| { f64_any(0x3ff0000000000000) + f64_any(0x4000000000000000) }), f64_any(0x4008000000000000));'), rust)
+        assert(rust.includes('check_throws("nested", || { (BigInt::from_static(&LITERAL_0).to_any() / BigInt::from_static(&LITERAL_1).to_any()) + f64_any(0x3ff0000000000000) });'), rust)
+        assert(rust.includes('check("flat", || { f64_any(0x3ff0000000000000) + f64_any(0x4000000000000000) }, f64_any(0x4008000000000000));'), rust)
     },
     /**
      * A file is one program: a group whose cases call a member the runtime

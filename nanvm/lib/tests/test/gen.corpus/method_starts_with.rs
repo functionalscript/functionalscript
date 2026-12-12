@@ -17,23 +17,23 @@ const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
 pub fn run() {
     static LITERAL_0: StaticString = ascii("abc");
     static LITERAL_1: StaticString = ascii("ab");
-    check("prefix", scope(|| { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::STARTS_WITH).end_call(|| Ok([String::from_static(&LITERAL_1).to_any()])) }), true.to_any());
+    check("prefix", || { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::STARTS_WITH).end_call(|| [String::from_static(&LITERAL_1).to_any()]) }, true.to_any());
     static LITERAL_2: StaticString = ascii("bc");
-    check("notPrefix", scope(|| { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::STARTS_WITH).end_call(|| Ok([String::from_static(&LITERAL_2).to_any()])) }), false.to_any());
-    check("at", scope(|| { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::STARTS_WITH).end_call(|| Ok([String::from_static(&LITERAL_2).to_any(), f64_any(0x3ff0000000000000)])) }), true.to_any());
+    check("notPrefix", || { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::STARTS_WITH).end_call(|| [String::from_static(&LITERAL_2).to_any()]) }, false.to_any());
+    check("at", || { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::STARTS_WITH).end_call(|| [String::from_static(&LITERAL_2).to_any(), f64_any(0x3ff0000000000000)]) }, true.to_any());
     use nanvm_lib::vm::known_strings::EMPTY as LITERAL_3;
-    check("empty", scope(|| { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::STARTS_WITH).end_call(|| Ok([String::from_static(&LITERAL_3).to_any()])) }), true.to_any());
-    check("longer", scope(|| { Any::known_dot(String::from_static(&LITERAL_1).to_any(), &member_functions::STARTS_WITH).end_call(|| Ok([String::from_static(&LITERAL_0).to_any()])) }), false.to_any());
+    check("empty", || { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::STARTS_WITH).end_call(|| [String::from_static(&LITERAL_3).to_any()]) }, true.to_any());
+    check("longer", || { Any::known_dot(String::from_static(&LITERAL_1).to_any(), &member_functions::STARTS_WITH).end_call(|| [String::from_static(&LITERAL_0).to_any()]) }, false.to_any());
     static LITERAL_4: StaticString = ascii("a");
-    check("negative", scope(|| { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::STARTS_WITH).end_call(|| Ok([String::from_static(&LITERAL_4).to_any(), f64_any(0xbff0000000000000)])) }), true.to_any());
-    check("pastTheEnd", scope(|| { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::STARTS_WITH).end_call(|| Ok([String::from_static(&LITERAL_3).to_any(), f64_any(0x4022000000000000)])) }), true.to_any());
+    check("negative", || { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::STARTS_WITH).end_call(|| [String::from_static(&LITERAL_4).to_any(), f64_any(0xbff0000000000000)]) }, true.to_any());
+    check("pastTheEnd", || { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::STARTS_WITH).end_call(|| [String::from_static(&LITERAL_3).to_any(), f64_any(0x4022000000000000)]) }, true.to_any());
     static LITERAL_5: StaticString = ascii("undefinedx");
-    check("noArgument", scope(|| { Any::known_dot(String::from_static(&LITERAL_5).to_any(), &member_functions::STARTS_WITH).end_call(|| Ok([])) }), true.to_any());
+    check("noArgument", || { Any::known_dot(String::from_static(&LITERAL_5).to_any(), &member_functions::STARTS_WITH).end_call(|| []) }, true.to_any());
     static LITERAL_6: StaticString = ascii("12");
-    check("number", scope(|| { Any::known_dot(String::from_static(&LITERAL_6).to_any(), &member_functions::STARTS_WITH).end_call(|| Ok([f64_any(0x3ff0000000000000)])) }), true.to_any());
+    check("number", || { Any::known_dot(String::from_static(&LITERAL_6).to_any(), &member_functions::STARTS_WITH).end_call(|| [f64_any(0x3ff0000000000000)]) }, true.to_any());
     static LITERAL_7: StaticBigInt = bigint(Sign::Positive, &[]);
-    check_throws("bigintPosition", scope(|| { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::STARTS_WITH).end_call(|| Ok([String::from_static(&LITERAL_4).to_any(), BigInt::from_static(&LITERAL_7).to_any()])) }));
+    check_throws("bigintPosition", || { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::STARTS_WITH).end_call(|| [String::from_static(&LITERAL_4).to_any(), BigInt::from_static(&LITERAL_7).to_any()]) });
     static LITERAL_8: StaticString = ascii("()=>undefined!");
     static LITERAL_9: StaticString = ascii("()=>undefined");
-    check("function", scope(|| { Any::known_dot(String::from_static(&LITERAL_8).to_any(), &member_functions::STARTS_WITH).end_call(|| Ok([{ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Ok(Nullish::Undefined.to_any()) } fjs_1 }, length: 0, text: Some(&LITERAL_9) }; Function::from_static(&VALUE).to_any() }])) }), true.to_any());
+    check("function", || { Any::known_dot(String::from_static(&LITERAL_8).to_any(), &member_functions::STARTS_WITH).end_call(|| [{ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Any { Nullish::Undefined.to_any() } fjs_1 }, length: 0, text: Some(&LITERAL_9) }; Function::from_static(&VALUE).to_any() }]) }, true.to_any());
 }

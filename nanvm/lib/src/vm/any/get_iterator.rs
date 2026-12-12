@@ -14,11 +14,11 @@ impl Any {
     /// destructuring. Not `Array::concat`, which keeps a non-array item
     /// whole: `[...'ab']` is `['a', 'b']`, not `['ab']`, and `[...{}]`
     /// throws.
-    pub fn get_iterator(self) -> Result<IteratorRecord, Any> {
+    pub fn get_iterator(self) -> IteratorRecord {
         match self {
-            Any::Array(array) => Ok(IteratorRecord::Array(array.into_iter())),
-            Any::String(string) => Ok(IteratorRecord::String { string, next: 0 }),
-            _ => Err(error::not_iterable()),
+            Any::Array(array) => IteratorRecord::Array(array.into_iter()),
+            Any::String(string) => IteratorRecord::String { string, next: 0 },
+            _ => crate::vm::throw(error::not_iterable()),
         }
     }
 }
@@ -45,18 +45,18 @@ mod tests {
             [(String::from_utf8("0"), 1.0.to_any())]
                 .to_object()
                 .to_any(),
-            Function::static_function(|_, _| Ok(Any::undefined()), 0, [].to_array(), None).to_any(),
+            Function::static_function(|_, _| Any::undefined(), 0, [].to_array(), None).to_any(),
         ];
         for v in values {
-            assert_eq!(v.get_iterator().err(), Some(error::not_iterable()));
+            crate::vm::test::assert_throws(|| v.get_iterator(), error::not_iterable());
         }
     }
 
     #[test]
     fn iterable() {
         let empty: Any = String::from_utf8("").into();
-        assert!(empty.get_iterator().is_ok());
+        assert_eq!(empty.get_iterator().count(), 0);
         let array: Any = [].to_array().to_any();
-        assert!(array.get_iterator().is_ok());
+        assert_eq!(array.get_iterator().count(), 0);
     }
 }

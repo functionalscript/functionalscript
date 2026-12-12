@@ -28,7 +28,7 @@ fn json(bytes: &[u8]) -> String {
 
 #[test]
 fn the_native_host_answers_what_the_cases_expect() {
-    let exports = nanvm_lib::vm::exports(console::module).unwrap();
+    let exports = nanvm_lib::vm::exports(console::module);
     let cases = names(&exports);
     assert!(!cases.is_empty());
     for case in cases {

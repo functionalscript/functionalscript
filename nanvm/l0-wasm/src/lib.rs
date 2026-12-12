@@ -75,6 +75,8 @@ thread_local! {
 fn hook() {
     static ONCE: std::sync::Once = std::sync::Once::new();
     ONCE.call_once(|| {
+        #[cfg(panic = "abort")]
+        abi::install_throw_handler();
         std::panic::set_hook(Box::new(|info| {
             let text = info
                 .payload_as_str()

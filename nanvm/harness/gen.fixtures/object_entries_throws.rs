@@ -9,13 +9,12 @@ use nanvm_lib::vm::{
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 #[allow(unused_variables)]
-pub fn module() -> Result<Any, Any> {
+pub fn module() -> Any {
     static LITERAL_0: StaticString = ascii("function entries() { [native code] }");
-    let linked_values: Result<_, Any> = {
-        Ok(({ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() }, Function::function_with_text({ fn object_entries(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Any::entries(Any::argument(_args, 0)) } object_entries }, 1, [], Some(String::from_static(&LITERAL_0))).to_any(),))
+    let (runtime, builtin_object_entries) = {
+        ({ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() }, Function::function_with_text({ fn object_entries(_self: &Function, _args: Values<'_>) -> Any { Any::entries(Any::argument(_args, 0)) } object_entries }, 1, [], Some(String::from_static(&LITERAL_0))).to_any(),)
     };
-    let (runtime, builtin_object_entries) = linked_values?;
     static LITERAL_1: StaticString = ascii("default");
     let _b1: Any = builtin_object_entries.clone();
-    Ok([(String::from_static(&LITERAL_1), [spread_object([spread_entries(Nullish::Null.to_any())]), (Any::call_refs(&_b1, &[&Nullish::Null.to_any()]))?].to_array().to_any())].to_object().to_any())
+    [(String::from_static(&LITERAL_1), [spread_object([spread_entries(Nullish::Null.to_any())]), Any::call_refs(&_b1, &[&Nullish::Null.to_any()])].to_array().to_any())].to_object().to_any()
 }

@@ -15,33 +15,33 @@ const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
 
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn run() {
-    check("nullUshrThree", scope(|| { Any::unsigned_right_shift(Nullish::Null.to_any(), f64_any(0x4008000000000000)) }), f64_any(0x0));
-    check("undefinedUshrThree", scope(|| { Any::unsigned_right_shift(Nullish::Undefined.to_any(), f64_any(0x4008000000000000)) }), f64_any(0x0));
-    check("trueUshrThree", scope(|| { Any::unsigned_right_shift(true.to_any(), f64_any(0x4008000000000000)) }), f64_any(0x0));
-    check("falseUshrThree", scope(|| { Any::unsigned_right_shift(false.to_any(), f64_any(0x4008000000000000)) }), f64_any(0x0));
+    check("nullUshrThree", || { Any::unsigned_right_shift(Nullish::Null.to_any(), f64_any(0x4008000000000000)) }, f64_any(0x0));
+    check("undefinedUshrThree", || { Any::unsigned_right_shift(Nullish::Undefined.to_any(), f64_any(0x4008000000000000)) }, f64_any(0x0));
+    check("trueUshrThree", || { Any::unsigned_right_shift(true.to_any(), f64_any(0x4008000000000000)) }, f64_any(0x0));
+    check("falseUshrThree", || { Any::unsigned_right_shift(false.to_any(), f64_any(0x4008000000000000)) }, f64_any(0x0));
     static LITERAL_0: StaticString = ascii("10");
-    check("stringTenUshrThree", scope(|| { Any::unsigned_right_shift(String::from_static(&LITERAL_0).to_any(), f64_any(0x4008000000000000)) }), f64_any(0x3ff0000000000000));
+    check("stringTenUshrThree", || { Any::unsigned_right_shift(String::from_static(&LITERAL_0).to_any(), f64_any(0x4008000000000000)) }, f64_any(0x3ff0000000000000));
     static LITERAL_1: StaticString = ascii("a");
-    check("stringLetterUshrThree", scope(|| { Any::unsigned_right_shift(String::from_static(&LITERAL_1).to_any(), f64_any(0x4008000000000000)) }), f64_any(0x0));
-    check("emptyArrayUshrThree", scope(|| { Any::unsigned_right_shift({ static VALUE: StaticArray = StaticArray(&[]); Array::from_static(&VALUE).to_any() }, f64_any(0x4008000000000000)) }), f64_any(0x0));
-    check("arrayTenUshrThree", scope(|| { Any::unsigned_right_shift({ static VALUE: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x4024000000000000))]); Array::from_static(&VALUE).to_any() }, f64_any(0x4008000000000000)) }), f64_any(0x3ff0000000000000));
-    check("arrayStringTenUshrThree", scope(|| { Any::unsigned_right_shift({ static VALUE: StaticArray = StaticArray(&[StaticAny::String(&LITERAL_0)]); Array::from_static(&VALUE).to_any() }, f64_any(0x4008000000000000)) }), f64_any(0x3ff0000000000000));
-    check("arrayPairUshrThree", scope(|| { Any::unsigned_right_shift({ static VALUE: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x0)), StaticAny::Number(f64::from_bits(0x0))]); Array::from_static(&VALUE).to_any() }, f64_any(0x4008000000000000)) }), f64_any(0x0));
-    check("emptyObjectUshrThree", scope(|| { Any::unsigned_right_shift({ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() }, f64_any(0x4008000000000000)) }), f64_any(0x0));
+    check("stringLetterUshrThree", || { Any::unsigned_right_shift(String::from_static(&LITERAL_1).to_any(), f64_any(0x4008000000000000)) }, f64_any(0x0));
+    check("emptyArrayUshrThree", || { Any::unsigned_right_shift({ static VALUE: StaticArray = StaticArray(&[]); Array::from_static(&VALUE).to_any() }, f64_any(0x4008000000000000)) }, f64_any(0x0));
+    check("arrayTenUshrThree", || { Any::unsigned_right_shift({ static VALUE: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x4024000000000000))]); Array::from_static(&VALUE).to_any() }, f64_any(0x4008000000000000)) }, f64_any(0x3ff0000000000000));
+    check("arrayStringTenUshrThree", || { Any::unsigned_right_shift({ static VALUE: StaticArray = StaticArray(&[StaticAny::String(&LITERAL_0)]); Array::from_static(&VALUE).to_any() }, f64_any(0x4008000000000000)) }, f64_any(0x3ff0000000000000));
+    check("arrayPairUshrThree", || { Any::unsigned_right_shift({ static VALUE: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x0)), StaticAny::Number(f64::from_bits(0x0))]); Array::from_static(&VALUE).to_any() }, f64_any(0x4008000000000000)) }, f64_any(0x0));
+    check("emptyObjectUshrThree", || { Any::unsigned_right_shift({ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() }, f64_any(0x4008000000000000)) }, f64_any(0x0));
     static LITERAL_2: StaticString = ascii("()=>undefined");
-    check("functionUshrThree", scope(|| { Any::unsigned_right_shift({ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Ok(Nullish::Undefined.to_any()) } fjs_1 }, length: 0, text: Some(&LITERAL_2) }; Function::from_static(&VALUE).to_any() }, f64_any(0x4008000000000000)) }), f64_any(0x0));
-    check("truncatesTowardZero", scope(|| { Any::unsigned_right_shift(f64_any(0x400f333333333333), f64_any(0x4008000000000000)) }), f64_any(0x0));
-    check("negativeTruncatesTowardZero", scope(|| { Any::unsigned_right_shift(f64_any(0xc00f333333333333), f64_any(0x4008000000000000)) }), f64_any(0x41bfffffff000000));
-    check("nanUshrThree", scope(|| { Any::unsigned_right_shift(f64_any(0x7ff8000000000000), f64_any(0x4008000000000000)) }), f64_any(0x0));
-    check("infinityUshrThree", scope(|| { Any::unsigned_right_shift(f64_any(0x7ff0000000000000), f64_any(0x4008000000000000)) }), f64_any(0x0));
-    check("negativeInfinityUshrThree", scope(|| { Any::unsigned_right_shift(f64_any(0xfff0000000000000), f64_any(0x4008000000000000)) }), f64_any(0x0));
-    check("shiftCountWrapsAt32", scope(|| { Any::unsigned_right_shift(f64_any(0x4030000000000000), f64_any(0x4041000000000000)) }), f64_any(0x4010000000000000));
-    check("shiftCountNegative", scope(|| { Any::unsigned_right_shift(f64_any(0x4030000000000000), f64_any(0xbff0000000000000)) }), f64_any(0x0));
-    check("valueWrapsAt32Bits", scope(|| { Any::unsigned_right_shift(f64_any(0x41f0000000500000), f64_any(0x3ff0000000000000)) }), f64_any(0x4000000000000000));
-    check("negativeBecomesLargePositive", scope(|| { Any::unsigned_right_shift(f64_any(0xbff0000000000000), f64_any(0x0)) }), f64_any(0x41efffffffe00000));
+    check("functionUshrThree", || { Any::unsigned_right_shift({ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Any { Nullish::Undefined.to_any() } fjs_1 }, length: 0, text: Some(&LITERAL_2) }; Function::from_static(&VALUE).to_any() }, f64_any(0x4008000000000000)) }, f64_any(0x0));
+    check("truncatesTowardZero", || { Any::unsigned_right_shift(f64_any(0x400f333333333333), f64_any(0x4008000000000000)) }, f64_any(0x0));
+    check("negativeTruncatesTowardZero", || { Any::unsigned_right_shift(f64_any(0xc00f333333333333), f64_any(0x4008000000000000)) }, f64_any(0x41bfffffff000000));
+    check("nanUshrThree", || { Any::unsigned_right_shift(f64_any(0x7ff8000000000000), f64_any(0x4008000000000000)) }, f64_any(0x0));
+    check("infinityUshrThree", || { Any::unsigned_right_shift(f64_any(0x7ff0000000000000), f64_any(0x4008000000000000)) }, f64_any(0x0));
+    check("negativeInfinityUshrThree", || { Any::unsigned_right_shift(f64_any(0xfff0000000000000), f64_any(0x4008000000000000)) }, f64_any(0x0));
+    check("shiftCountWrapsAt32", || { Any::unsigned_right_shift(f64_any(0x4030000000000000), f64_any(0x4041000000000000)) }, f64_any(0x4010000000000000));
+    check("shiftCountNegative", || { Any::unsigned_right_shift(f64_any(0x4030000000000000), f64_any(0xbff0000000000000)) }, f64_any(0x0));
+    check("valueWrapsAt32Bits", || { Any::unsigned_right_shift(f64_any(0x41f0000000500000), f64_any(0x3ff0000000000000)) }, f64_any(0x4000000000000000));
+    check("negativeBecomesLargePositive", || { Any::unsigned_right_shift(f64_any(0xbff0000000000000), f64_any(0x0)) }, f64_any(0x41efffffffe00000));
     static LITERAL_3: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000005]);
     static LITERAL_4: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000001]);
-    check_throws("bigintUnsignedRightShift", scope(|| { Any::unsigned_right_shift(BigInt::from_static(&LITERAL_3).to_any(), BigInt::from_static(&LITERAL_4).to_any()) }));
-    check_throws("numberUshrBigint", scope(|| { Any::unsigned_right_shift(f64_any(0x3ff0000000000000), BigInt::from_static(&LITERAL_4).to_any()) }));
-    check_throws("bigintUshrNumber", scope(|| { Any::unsigned_right_shift(BigInt::from_static(&LITERAL_4).to_any(), f64_any(0x3ff0000000000000)) }));
+    check_throws("bigintUnsignedRightShift", || { Any::unsigned_right_shift(BigInt::from_static(&LITERAL_3).to_any(), BigInt::from_static(&LITERAL_4).to_any()) });
+    check_throws("numberUshrBigint", || { Any::unsigned_right_shift(f64_any(0x3ff0000000000000), BigInt::from_static(&LITERAL_4).to_any()) });
+    check_throws("bigintUshrNumber", || { Any::unsigned_right_shift(BigInt::from_static(&LITERAL_4).to_any(), f64_any(0x3ff0000000000000)) });
 }

@@ -10,60 +10,60 @@ use nanvm_lib::vm::{
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn run() {
     static LITERAL_0: StaticString = ascii("(...$0)=>[$0[0],[$0[0]]]");
-    check("oneLevelOnly", scope(|| {
-        Any::known_dot({ static VALUE: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x3ff0000000000000)), StaticAny::Number(f64::from_bits(0x4000000000000000))]); Array::from_static(&VALUE).to_any() }, &member_functions::FLAT_MAP).end_call(|| Ok([{ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_7(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
+    check("oneLevelOnly", || {
+        Any::known_dot({ static VALUE: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x3ff0000000000000)), StaticAny::Number(f64::from_bits(0x4000000000000000))]); Array::from_static(&VALUE).to_any() }, &member_functions::FLAT_MAP).end_call(|| [{ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_7(_self: &Function, _args: Values<'_>) -> Any {
             let _b312: Any = Any::rest(_args, 0).to_any();
-            Ok([(Any::dot(&_b312, f64_any(0x0)).end())?, [(Any::dot(&_b312, f64_any(0x0)).end())?].to_array().to_any()].to_array().to_any())
-        } fjs_7 }, length: 0, text: Some(&LITERAL_0) }; Function::from_static(&VALUE).to_any() }]))
-    }), [f64_any(0x3ff0000000000000), [f64_any(0x3ff0000000000000)].to_array().to_any(), f64_any(0x4000000000000000), [f64_any(0x4000000000000000)].to_array().to_any()].to_array().to_any());
+            [Any::dot(&_b312, f64_any(0x0)).end(), [Any::dot(&_b312, f64_any(0x0)).end()].to_array().to_any()].to_array().to_any()
+        } fjs_7 }, length: 0, text: Some(&LITERAL_0) }; Function::from_static(&VALUE).to_any() }])
+    }, [f64_any(0x3ff0000000000000), [f64_any(0x3ff0000000000000)].to_array().to_any(), f64_any(0x4000000000000000), [f64_any(0x4000000000000000)].to_array().to_any()].to_array().to_any());
     static LITERAL_1: StaticString = ascii("(...$0)=>$0[0]*2");
-    check("notArrays", scope(|| {
-        Any::known_dot({ static VALUE: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x3ff0000000000000)), StaticAny::Number(f64::from_bits(0x4000000000000000))]); Array::from_static(&VALUE).to_any() }, &member_functions::FLAT_MAP).end_call(|| Ok([{ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_4(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
+    check("notArrays", || {
+        Any::known_dot({ static VALUE: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x3ff0000000000000)), StaticAny::Number(f64::from_bits(0x4000000000000000))]); Array::from_static(&VALUE).to_any() }, &member_functions::FLAT_MAP).end_call(|| [{ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_4(_self: &Function, _args: Values<'_>) -> Any {
             let _b174: Any = Any::rest(_args, 0).to_any();
-            (Any::dot(&_b174, f64_any(0x0)).end())? * f64_any(0x4000000000000000)
-        } fjs_4 }, length: 0, text: Some(&LITERAL_1) }; Function::from_static(&VALUE).to_any() }]))
-    }), [f64_any(0x4000000000000000), f64_any(0x4010000000000000)].to_array().to_any());
+            Any::dot(&_b174, f64_any(0x0)).end() * f64_any(0x4000000000000000)
+        } fjs_4 }, length: 0, text: Some(&LITERAL_1) }; Function::from_static(&VALUE).to_any() }])
+    }, [f64_any(0x4000000000000000), f64_any(0x4010000000000000)].to_array().to_any());
     static LITERAL_2: StaticString = ascii("(...$0)=>$0");
-    check("arguments", scope(|| {
-        Any::known_dot({ static VALUE: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x4024000000000000))]); Array::from_static(&VALUE).to_any() }, &member_functions::FLAT_MAP).end_call(|| Ok([{ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_2(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
+    check("arguments", || {
+        Any::known_dot({ static VALUE: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x4024000000000000))]); Array::from_static(&VALUE).to_any() }, &member_functions::FLAT_MAP).end_call(|| [{ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_2(_self: &Function, _args: Values<'_>) -> Any {
             let _b92: Any = Any::rest(_args, 0).to_any();
-            Ok(_b92.clone())
-        } fjs_2 }, length: 0, text: Some(&LITERAL_2) }; Function::from_static(&VALUE).to_any() }]))
-    }), [f64_any(0x4024000000000000), f64_any(0x0), [f64_any(0x4024000000000000)].to_array().to_any()].to_array().to_any());
+            _b92.clone()
+        } fjs_2 }, length: 0, text: Some(&LITERAL_2) }; Function::from_static(&VALUE).to_any() }])
+    }, [f64_any(0x4024000000000000), f64_any(0x0), [f64_any(0x4024000000000000)].to_array().to_any()].to_array().to_any());
     static LITERAL_3: StaticString = ascii("(...$0)=>$0[0]");
-    check("emptyAnswer", scope(|| {
-        Any::known_dot({ static VALUE: StaticArray = { static ITEM_0: StaticArray = StaticArray(&[]); static ITEM_1: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x3ff0000000000000))]); StaticArray(&[StaticAny::Array(&ITEM_0), StaticAny::Array(&ITEM_1)]) }; Array::from_static(&VALUE).to_any() }, &member_functions::FLAT_MAP).end_call(|| Ok([{ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_5(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
+    check("emptyAnswer", || {
+        Any::known_dot({ static VALUE: StaticArray = { static ITEM_0: StaticArray = StaticArray(&[]); static ITEM_1: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x3ff0000000000000))]); StaticArray(&[StaticAny::Array(&ITEM_0), StaticAny::Array(&ITEM_1)]) }; Array::from_static(&VALUE).to_any() }, &member_functions::FLAT_MAP).end_call(|| [{ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_5(_self: &Function, _args: Values<'_>) -> Any {
             let _b218: Any = Any::rest(_args, 0).to_any();
             Any::dot(&_b218, f64_any(0x0)).end()
-        } fjs_5 }, length: 0, text: Some(&LITERAL_3) }; Function::from_static(&VALUE).to_any() }]))
-    }), [f64_any(0x3ff0000000000000)].to_array().to_any());
-    check("empty", scope(|| {
-        Any::known_dot({ static VALUE: StaticArray = StaticArray(&[]); Array::from_static(&VALUE).to_any() }, &member_functions::FLAT_MAP).end_call(|| Ok([{ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_7(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
+        } fjs_5 }, length: 0, text: Some(&LITERAL_3) }; Function::from_static(&VALUE).to_any() }])
+    }, [f64_any(0x3ff0000000000000)].to_array().to_any());
+    check("empty", || {
+        Any::known_dot({ static VALUE: StaticArray = StaticArray(&[]); Array::from_static(&VALUE).to_any() }, &member_functions::FLAT_MAP).end_call(|| [{ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_7(_self: &Function, _args: Values<'_>) -> Any {
             let _b312: Any = Any::rest(_args, 0).to_any();
-            Ok([(Any::dot(&_b312, f64_any(0x0)).end())?, [(Any::dot(&_b312, f64_any(0x0)).end())?].to_array().to_any()].to_array().to_any())
-        } fjs_7 }, length: 0, text: Some(&LITERAL_0) }; Function::from_static(&VALUE).to_any() }]))
-    }), Array::default().to_any());
+            [Any::dot(&_b312, f64_any(0x0)).end(), [Any::dot(&_b312, f64_any(0x0)).end()].to_array().to_any()].to_array().to_any()
+        } fjs_7 }, length: 0, text: Some(&LITERAL_0) }; Function::from_static(&VALUE).to_any() }])
+    }, Array::default().to_any());
     static LITERAL_4: StaticString = ascii("(...$0)=>$0[0].x");
     static LITERAL_5: StaticString = ascii("x");
-    check_throws("throw", scope(|| {
-        Any::known_dot({ static VALUE: StaticArray = { static ITEM_0: StaticObject = StaticObject(&[]); StaticArray(&[StaticAny::Object(&ITEM_0), StaticAny::Nullish(Nullish::Null)]) }; Array::from_static(&VALUE).to_any() }, &member_functions::FLAT_MAP).end_call(|| Ok([{ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_5(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
+    check_throws("throw", || {
+        Any::known_dot({ static VALUE: StaticArray = { static ITEM_0: StaticObject = StaticObject(&[]); StaticArray(&[StaticAny::Object(&ITEM_0), StaticAny::Nullish(Nullish::Null)]) }; Array::from_static(&VALUE).to_any() }, &member_functions::FLAT_MAP).end_call(|| [{ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_5(_self: &Function, _args: Values<'_>) -> Any {
             let _b218: Any = Any::rest(_args, 0).to_any();
-            Any::dot(&(Any::dot(&_b218, f64_any(0x0)).end())?, String::from_static(&LITERAL_5).to_any()).end()
-        } fjs_5 }, length: 0, text: Some(&LITERAL_4) }; Function::from_static(&VALUE).to_any() }]))
-    }));
-    check_throws("flatMapNotAFunction", scope(|| { Any::known_dot({ static VALUE: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x3ff0000000000000))]); Array::from_static(&VALUE).to_any() }, &member_functions::FLAT_MAP).end_call(|| Ok([f64_any(0x3ff0000000000000)])) }));
-    check_throws("flatMapEmptyNotAFunction", scope(|| { Any::known_dot({ static VALUE: StaticArray = StaticArray(&[]); Array::from_static(&VALUE).to_any() }, &member_functions::FLAT_MAP).end_call(|| Ok([Nullish::Null.to_any()])) }));
-    check_throws("flatMapNoCallback", scope(|| { Any::known_dot({ static VALUE: StaticArray = StaticArray(&[]); Array::from_static(&VALUE).to_any() }, &member_functions::FLAT_MAP).end_call(|| Ok([])) }));
-    check("flatMapThisArg", scope(|| {
-        Any::known_dot({ static VALUE: StaticArray = { static ITEM_0: StaticObject = StaticObject(&[(&LITERAL_5, StaticAny::Number(f64::from_bits(0x3ff0000000000000)))]); StaticArray(&[StaticAny::Object(&ITEM_0)]) }; Array::from_static(&VALUE).to_any() }, &member_functions::FLAT_MAP).end_call(|| Ok([{ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_5(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
+            Any::dot(&Any::dot(&_b218, f64_any(0x0)).end(), String::from_static(&LITERAL_5).to_any()).end()
+        } fjs_5 }, length: 0, text: Some(&LITERAL_4) }; Function::from_static(&VALUE).to_any() }])
+    });
+    check_throws("flatMapNotAFunction", || { Any::known_dot({ static VALUE: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x3ff0000000000000))]); Array::from_static(&VALUE).to_any() }, &member_functions::FLAT_MAP).end_call(|| [f64_any(0x3ff0000000000000)]) });
+    check_throws("flatMapEmptyNotAFunction", || { Any::known_dot({ static VALUE: StaticArray = StaticArray(&[]); Array::from_static(&VALUE).to_any() }, &member_functions::FLAT_MAP).end_call(|| [Nullish::Null.to_any()]) });
+    check_throws("flatMapNoCallback", || { Any::known_dot({ static VALUE: StaticArray = StaticArray(&[]); Array::from_static(&VALUE).to_any() }, &member_functions::FLAT_MAP).end_call(|| []) });
+    check("flatMapThisArg", || {
+        Any::known_dot({ static VALUE: StaticArray = { static ITEM_0: StaticObject = StaticObject(&[(&LITERAL_5, StaticAny::Number(f64::from_bits(0x3ff0000000000000)))]); StaticArray(&[StaticAny::Object(&ITEM_0)]) }; Array::from_static(&VALUE).to_any() }, &member_functions::FLAT_MAP).end_call(|| [{ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_5(_self: &Function, _args: Values<'_>) -> Any {
             let _b224: Any = Any::rest(_args, 0).to_any();
-            Any::dot(&(Any::dot(&_b224, f64_any(0x0)).end())?, String::from_static(&LITERAL_5).to_any()).end()
-        } fjs_5 }, length: 0, text: Some(&LITERAL_4) }; Function::from_static(&VALUE).to_any() }, { static VALUE: StaticObject = StaticObject(&[(&LITERAL_5, StaticAny::Number(f64::from_bits(0x0)))]); Object::from_static(&VALUE).to_any() }]))
-    }), [f64_any(0x3ff0000000000000)].to_array().to_any());
-    check_throws("flatMapObject", scope(|| {
-        Any::known_dot({ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() }, &member_functions::FLAT_MAP).end_call(|| Ok([{ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_4(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
+            Any::dot(&Any::dot(&_b224, f64_any(0x0)).end(), String::from_static(&LITERAL_5).to_any()).end()
+        } fjs_5 }, length: 0, text: Some(&LITERAL_4) }; Function::from_static(&VALUE).to_any() }, { static VALUE: StaticObject = StaticObject(&[(&LITERAL_5, StaticAny::Number(f64::from_bits(0x0)))]); Object::from_static(&VALUE).to_any() }])
+    }, [f64_any(0x3ff0000000000000)].to_array().to_any());
+    check_throws("flatMapObject", || {
+        Any::known_dot({ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() }, &member_functions::FLAT_MAP).end_call(|| [{ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_4(_self: &Function, _args: Values<'_>) -> Any {
             let _b174: Any = Any::rest(_args, 0).to_any();
-            Any::dot(&(Any::dot(&_b174, f64_any(0x0)).end())?, String::from_static(&LITERAL_5).to_any()).end()
-        } fjs_4 }, length: 0, text: Some(&LITERAL_4) }; Function::from_static(&VALUE).to_any() }]))
-    }));
+            Any::dot(&Any::dot(&_b174, f64_any(0x0)).end(), String::from_static(&LITERAL_5).to_any()).end()
+        } fjs_4 }, length: 0, text: Some(&LITERAL_4) }; Function::from_static(&VALUE).to_any() }])
+    });
 }

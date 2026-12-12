@@ -12,7 +12,7 @@ const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
-pub fn module() -> Result<Any, Any> {
+pub fn module() -> Any {
     static LITERAL_0: StaticString = ascii("actual");
     static LITERAL_1: StaticString = ascii("default");
     static LITERAL_2: StaticBigInt = bigint(Sign::Positive, &[0x7fffffffffffffff]);
@@ -22,7 +22,7 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_6: StaticBigInt = bigint(Sign::Positive, &[0xffffffffffffffff, 0x000000000000000f]);
     static LITERAL_7: StaticBigInt = bigint(Sign::Positive, &[0xc373e0ee4e3f0ad2, 0x000000018ee90ff6]);
     static LITERAL_8: StaticString = ascii("expected");
-    Ok({ static VALUE: StaticObject = { static ITEM_2: StaticArray = StaticArray(&[StaticAny::BigInt(&LITERAL_2), StaticAny::BigInt(&LITERAL_3), StaticAny::BigInt(&LITERAL_4), StaticAny::BigInt(&LITERAL_5), StaticAny::BigInt(&LITERAL_6), StaticAny::BigInt(&LITERAL_7)]); static ITEM_0: StaticObject = StaticObject(&[(&LITERAL_1, StaticAny::Array(&ITEM_2))]); static ITEM_1: StaticArray = StaticArray(&[StaticAny::BigInt(&LITERAL_2), StaticAny::BigInt(&LITERAL_3), StaticAny::BigInt(&LITERAL_4), StaticAny::BigInt(&LITERAL_5), StaticAny::BigInt(&LITERAL_6), StaticAny::BigInt(&LITERAL_7)]); StaticObject(&[(&LITERAL_0, StaticAny::Object(&ITEM_0)), (&LITERAL_8, StaticAny::Array(&ITEM_1))]) }; Object::from_static(&VALUE).to_any() })
+    { static VALUE: StaticObject = { static ITEM_2: StaticArray = StaticArray(&[StaticAny::BigInt(&LITERAL_2), StaticAny::BigInt(&LITERAL_3), StaticAny::BigInt(&LITERAL_4), StaticAny::BigInt(&LITERAL_5), StaticAny::BigInt(&LITERAL_6), StaticAny::BigInt(&LITERAL_7)]); static ITEM_0: StaticObject = StaticObject(&[(&LITERAL_1, StaticAny::Array(&ITEM_2))]); static ITEM_1: StaticArray = StaticArray(&[StaticAny::BigInt(&LITERAL_2), StaticAny::BigInt(&LITERAL_3), StaticAny::BigInt(&LITERAL_4), StaticAny::BigInt(&LITERAL_5), StaticAny::BigInt(&LITERAL_6), StaticAny::BigInt(&LITERAL_7)]); StaticObject(&[(&LITERAL_0, StaticAny::Object(&ITEM_0)), (&LITERAL_8, StaticAny::Array(&ITEM_1))]) }; Object::from_static(&VALUE).to_any() }
 }
 
 #[rustfmt::skip]

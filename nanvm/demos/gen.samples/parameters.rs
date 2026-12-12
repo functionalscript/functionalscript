@@ -8,21 +8,21 @@ use nanvm_lib::vm::{
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
-pub fn module() -> Result<Any, Any> {
+pub fn module() -> Any {
     static LITERAL_0: StaticString = ascii("($0,...$1)=>[$0,(()=>{const $2=$1[0];return $2===undefined?10:$2;})(),$1.slice(1).length]");
     static LITERAL_1: StaticString = ascii("length");
     static LITERAL_2: StaticString = ascii("default");
     static LITERAL_3: StaticString = ascii("(...$1)=>[$0($1[0]),$0($1[0],$1[0]*2,7,8)]");
-    static FUNCTION_9: StaticFunction = StaticFunction { code: { fn fjs_9(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
+    static FUNCTION_9: StaticFunction = StaticFunction { code: { fn fjs_9(_self: &Function, _args: Values<'_>) -> Any {
         let _b514: Any = Any::rest(_args, 1).to_any();
-        Ok([Any::argument(_args, 0), {
-            let _b2: Any = (Any::dot(&_b514, f64_any(0x0)).end())?;
-            if Any::to_boolean(&(strict_eq(_b2.clone(), Nullish::Undefined.to_any()))?) { f64_any(0x4024000000000000) } else { _b2.clone() }
-        }, (Any::dot(&(Any::known_dot(_b514.clone(), &member_functions::SLICE).end_call(|| Ok([f64_any(0x3ff0000000000000)])))?, String::from_static(&LITERAL_1).to_any()).end())?].to_array().to_any())
+        [Any::argument(_args, 0), {
+            let _b2: Any = Any::dot(&_b514, f64_any(0x0)).end();
+            if Any::to_boolean(&strict_eq(_b2.clone(), Nullish::Undefined.to_any())) { f64_any(0x4024000000000000) } else { _b2.clone() }
+        }, Any::dot(&Any::known_dot(_b514.clone(), &member_functions::SLICE).end_call(|| [f64_any(0x3ff0000000000000)]), String::from_static(&LITERAL_1).to_any()).end()].to_array().to_any()
     } fjs_9 }, length: 1, text: Some(&LITERAL_0) };
     let _b9: Any = Function::from_static(&FUNCTION_9).to_any();
-    Ok({ static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_19(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
+    { static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_19(_self: &Function, _args: Values<'_>) -> Any {
         let _b1044: Any = Any::rest(_args, 0).to_any();
-        Ok([(Any::call_refs(&Function::from_static(&FUNCTION_9).to_any(), &[&(Any::dot(&_b1044, f64_any(0x0)).end())?]))?, (Any::call_refs(&Function::from_static(&FUNCTION_9).to_any(), &[&(Any::dot(&_b1044, f64_any(0x0)).end())?, &((Any::dot(&_b1044, f64_any(0x0)).end())? * f64_any(0x4000000000000000))?, &f64_any(0x401c000000000000), &f64_any(0x4020000000000000)]))?].to_array().to_any())
-    } fjs_19 }, length: 0, text: Some(&LITERAL_3) }; StaticObject(&[(&LITERAL_2, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() })
+        [Any::call_refs(&Function::from_static(&FUNCTION_9).to_any(), &[&Any::dot(&_b1044, f64_any(0x0)).end()]), Any::call_refs(&Function::from_static(&FUNCTION_9).to_any(), &[&Any::dot(&_b1044, f64_any(0x0)).end(), &(Any::dot(&_b1044, f64_any(0x0)).end() * f64_any(0x4000000000000000)), &f64_any(0x401c000000000000), &f64_any(0x4020000000000000)])].to_array().to_any()
+    } fjs_19 }, length: 0, text: Some(&LITERAL_3) }; StaticObject(&[(&LITERAL_2, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }
 }

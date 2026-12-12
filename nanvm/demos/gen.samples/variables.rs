@@ -8,18 +8,18 @@ use nanvm_lib::vm::{
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
-pub fn module() -> Result<Any, Any> {
+pub fn module() -> Any {
     static LITERAL_0: StaticString = ascii("default");
     static LITERAL_1: StaticString = ascii("(...$0)=>{const $1=[0,0];const $2=$1 instanceof Array?$1:[...$1];const $3=$2[1];const $4=$2[0];const $5=$0[0];const $6=$4+$5;const $7=$3+1;return $5<0?[-$6,$7]:[$6,$7,$5*2];}");
-    Ok({ static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_17(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
+    { static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_17(_self: &Function, _args: Values<'_>) -> Any {
         let _b902: Any = Any::rest(_args, 0).to_any();
         let _b0: Any = [f64_any(0x0), f64_any(0x0)].to_array().to_any();
-        let _b3: Any = if Any::to_boolean(&(Any::instanceof_(&_b0, Constructor::Array))?) { _b0.clone() } else { (spread_array([spread_item(_b0.clone())?]))? };
-        let _b4: Any = (Any::dot(&_b3, f64_any(0x3ff0000000000000)).end())?;
-        let _b5: Any = (Any::dot(&_b3, f64_any(0x0)).end())?;
-        let _b7: Any = (Any::dot(&_b902, f64_any(0x0)).end())?;
-        let _b8: Any = (_b5.clone() + _b7.clone())?;
-        let _b9: Any = (_b4.clone() + f64_any(0x3ff0000000000000))?;
-        if Any::to_boolean(&(Any::lt(_b7.clone(), f64_any(0x0)))?) { Ok([(<Any as core::ops::Neg>::neg(_b8.clone()))?, _b9.clone()].to_array().to_any()) } else { Ok([_b8.clone(), _b9.clone(), (_b7.clone() * f64_any(0x4000000000000000))?].to_array().to_any()) }
-    } fjs_17 }, length: 0, text: Some(&LITERAL_1) }; StaticObject(&[(&LITERAL_0, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() })
+        let _b3: Any = if Any::to_boolean(&Any::instanceof_(&_b0, Constructor::Array)) { _b0.clone() } else { spread_array([spread_item(_b0.clone())]) };
+        let _b4: Any = Any::dot(&_b3, f64_any(0x3ff0000000000000)).end();
+        let _b5: Any = Any::dot(&_b3, f64_any(0x0)).end();
+        let _b7: Any = Any::dot(&_b902, f64_any(0x0)).end();
+        let _b8: Any = _b5.clone() + _b7.clone();
+        let _b9: Any = _b4.clone() + f64_any(0x3ff0000000000000);
+        if Any::to_boolean(&Any::lt(_b7.clone(), f64_any(0x0))) { [<Any as core::ops::Neg>::neg(_b8.clone()), _b9.clone()].to_array().to_any() } else { [_b8.clone(), _b9.clone(), _b7.clone() * f64_any(0x4000000000000000)].to_array().to_any() }
+    } fjs_17 }, length: 0, text: Some(&LITERAL_1) }; StaticObject(&[(&LITERAL_0, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }
 }

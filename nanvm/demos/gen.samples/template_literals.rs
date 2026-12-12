@@ -8,7 +8,7 @@ use nanvm_lib::vm::{
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
-pub fn module() -> Result<Any, Any> {
+pub fn module() -> Any {
     static LITERAL_0: StaticString = ascii("default");
     static LITERAL_1: StaticString = ascii("(...$0)=>\"Hello, \"+String($0[0])+\" world\"+String($0[0]>1?\"s\":\"\")+\"!\"");
     static LITERAL_2: StaticString = ascii("Hello, ");
@@ -16,8 +16,8 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_4: StaticString = ascii("s");
     use nanvm_lib::vm::known_strings::EMPTY as LITERAL_5;
     static LITERAL_6: StaticString = ascii("!");
-    Ok({ static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_11(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
+    { static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_11(_self: &Function, _args: Values<'_>) -> Any {
         let _b524: Any = Any::rest(_args, 0).to_any();
-        (((String::from_static(&LITERAL_2).to_any() + ((Any::dot(&_b524, f64_any(0x0)).end())?.to_string().map(|v| v.to_any()))?)? + String::from_static(&LITERAL_3).to_any())? + ((if Any::to_boolean(&(Any::gt((Any::dot(&_b524, f64_any(0x0)).end())?, f64_any(0x3ff0000000000000)))?) { String::from_static(&LITERAL_4).to_any() } else { String::from_static(&LITERAL_5).to_any() }).to_string().map(|v| v.to_any()))?)? + String::from_static(&LITERAL_6).to_any()
-    } fjs_11 }, length: 0, text: Some(&LITERAL_1) }; StaticObject(&[(&LITERAL_0, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() })
+        (((String::from_static(&LITERAL_2).to_any() + Any::dot(&_b524, f64_any(0x0)).end().to_string().to_any()) + String::from_static(&LITERAL_3).to_any()) + (if Any::to_boolean(&Any::gt(Any::dot(&_b524, f64_any(0x0)).end(), f64_any(0x3ff0000000000000))) { String::from_static(&LITERAL_4).to_any() } else { String::from_static(&LITERAL_5).to_any() }).to_string().to_any()) + String::from_static(&LITERAL_6).to_any()
+    } fjs_11 }, length: 0, text: Some(&LITERAL_1) }; StaticObject(&[(&LITERAL_0, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }
 }

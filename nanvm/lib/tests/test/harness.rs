@@ -13,14 +13,17 @@
 
 pub use nanvm_lib::vm::{Any, Nullish, ToAny, ToArray};
 
-use nanvm_lib::{common::sized_index::SizedIndex, vm::Function};
+use nanvm_lib::{
+    common::sized_index::SizedIndex,
+    vm::{Function, catch_throw},
+};
 
 /// An `Any` holding the corpus's `() => undefined`, with the text the
 /// compiler renders for it: an operator that converts a function reads its
 /// text and never its body.
 pub fn function_any() -> Any {
     Function::static_function(
-        |_, _| Ok(Nullish::Undefined.to_any()),
+        |_, _| Nullish::Undefined.to_any(),
         0,
         [].to_array(),
         Some("()=>undefined"),
@@ -53,17 +56,9 @@ fn same(a: &Any, b: &Any) -> bool {
     }
 }
 
-/// The scope of a case that nests an operation in an eager position: its
-/// temporaries bound inside the closure with their `?`, and the root's own
-/// `Result` the closure's answer, handed to `check` whole. A name for the
-/// call rather than `(|| …)()`, which clippy calls redundant.
-pub fn scope(f: impl FnOnce() -> Result<Any, Any>) -> Result<Any, Any> {
-    f()
-}
-
 /// Checks that an operator returned `expected`.
-pub fn check(case: &str, result: Result<Any, Any>, expected: Any) {
-    match result {
+pub fn check(case: &str, evaluate: impl FnOnce() -> Any, expected: Any) {
+    match catch_throw(evaluate) {
         Ok(v) => assert!(same(&v, &expected), "{case}: {v:?} is not {expected:?}"),
         Err(e) => panic!("{case}: unexpected throw: {e:?}"),
     }
@@ -72,9 +67,12 @@ pub fn check(case: &str, result: Result<Any, Any>, expected: Any) {
 /// Checks that an operator threw.
 ///
 /// The thrown value is engine-specific, so the shared data does not describe
-/// it and nothing here asserts on it.
-pub fn check_throws(case: &str, result: Result<Any, Any>) {
-    if let Ok(v) = result {
+/// it and nothing here asserts on it. Run these cases only when panics
+/// unwind. On aborting targets a throw would terminate the whole suite.
+pub fn check_throws(case: &str, evaluate: impl FnOnce() -> Any) {
+    if cfg!(panic = "unwind")
+        && let Ok(v) = catch_throw(evaluate)
+    {
         panic!("{case}: expected a throw, got {v:?}");
     }
 }

@@ -9,12 +9,12 @@
 //! functions do. Where its JavaScript body throws `l1.<name>: <reason>`, a
 //! precondition, it traps with that text. A throw of the language, the
 //! `RangeError` of a bigint division by zero or of a bigint past NaNVM's
-//! size limit, is a [`throw`] of NaNVM's value of it, which is L1's.
+//! size limit, is a [`throw`](super::throw) of NaNVM's value of it, which is L1's.
 
 #[cfg(test)]
 mod test;
 
-use super::{get, length, put, read_units_into, throw};
+use super::{get, invoke, length, put, read_units_into};
 use crate::vm::{Any, BigInt, Number, ToAny};
 
 /// The panic of a broken precondition of row `name`.
@@ -33,14 +33,6 @@ fn string(name: &str, h: i64) -> Any {
     match get(name, h) {
         v @ Any::String(_) => v,
         _ => trap(name, "not a string"),
-    }
-}
-
-/// An owned handle of a row's value, or a [`throw`] of what it threw.
-fn answer(r: Result<Any, Any>) -> i64 {
-    match r {
-        Ok(v) => put(v),
-        Err(e) => throw(put(e)),
     }
 }
 
@@ -69,16 +61,13 @@ pub fn number_and(a: f64, b: f64) -> f64 {
 
 /// `String(n)`: `Number::toString` in radix 10.
 pub fn number_to_string(n: f64) -> i64 {
-    answer(Number::from(n).to_any().to_string().map(|s| s.to_any()))
+    put(Number::from(n).to_any().to_string().to_any())
 }
 
 /// `Number(s)` of a string: `StringToNumber`.
 pub fn string_to_number(s: i64) -> f64 {
     let v = string("stringToNumber", s);
-    f64::from(
-        v.to_number()
-            .unwrap_or_else(|_| trap("stringToNumber", "not a string")),
-    )
+    f64::from(v.to_number())
 }
 
 /// The bigint of a decimal integer's text, an optional `-` and one digit
@@ -97,23 +86,18 @@ pub fn string_to_bigint(s: i64) -> i64 {
     if !decimal {
         trap(name, "no bigint")
     }
-    answer(text.bigint())
+    put(invoke(|| text.bigint()))
 }
 
 /// `String(b)` of a bigint.
 pub fn bigint_to_string(b: i64) -> i64 {
     let b = bigint("bigintToString", b);
-    answer(b.to_any().to_string().map(|s| s.to_any()))
+    put(invoke(|| b.to_any().to_string().to_any()))
 }
 
-fn arithmetic(
-    name: &str,
-    a: i64,
-    b: i64,
-    f: impl FnOnce(BigInt, BigInt) -> Result<BigInt, Any>,
-) -> i64 {
+fn arithmetic(name: &str, a: i64, b: i64, f: impl FnOnce(BigInt, BigInt) -> BigInt) -> i64 {
     let (x, y) = (bigint(name, a), bigint(name, b));
-    answer(f(x, y).map(|r| r.to_any()))
+    put(invoke(|| f(x, y)).to_any())
 }
 
 /// `+` of two bigints.
@@ -146,7 +130,7 @@ pub fn bigint_remainder(a: i64, b: i64) -> i64 {
 /// zero, which every shift leaves zero, as JavaScript's does.
 pub fn bigint_shift_right(a: i64, b: i64) -> i64 {
     arithmetic("bigintShiftRight", a, b, |x, y| {
-        if x.is_zero() { Ok(x) } else { x >> y }
+        if x.is_zero() { x } else { x >> y }
     })
 }
 
@@ -183,12 +167,13 @@ pub fn bigint_less(a: i64, b: i64) -> f64 {
         trap(name, "not a numeric")
     }
     // a string past NaNVM's size limit of a bigint throws its `RangeError`
-    let is = |r: Result<Any, Any>| r.unwrap_or_else(|e| throw(put(e))).to_boolean();
-    if is(x.clone().lt(y.clone())) {
-        1.0
-    } else if is(x.ge(y)) {
-        0.0
-    } else {
-        -1.0
-    }
+    invoke(|| {
+        if x.clone().lt(y.clone()).to_boolean() {
+            1.0
+        } else if x.ge(y).to_boolean() {
+            0.0
+        } else {
+            -1.0
+        }
+    })
 }

@@ -7,12 +7,12 @@ use nanvm_lib::vm::{
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
-pub fn module() -> Result<Any, Any> {
+pub fn module() -> Any {
     static LITERAL_0: StaticString = ascii("default");
     static LITERAL_1: StaticString = ascii("x");
-    Ok([(String::from_static(&LITERAL_0), {
+    [(String::from_static(&LITERAL_0), {
         static OBJECT_0: StaticObject = StaticObject(&[(&LITERAL_1, StaticAny::Number(f64::from_bits(0x3ff0000000000000)))]);
         let _b0: Any = Object::from_static(&OBJECT_0).to_any();
         { static VALUE: StaticArray = StaticArray(&[StaticAny::Object(&OBJECT_0), StaticAny::Object(&OBJECT_0)]); Array::from_static(&VALUE).to_any() }
-    })].to_object().to_any())
+    })].to_object().to_any()
 }

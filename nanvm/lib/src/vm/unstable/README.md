@@ -17,27 +17,24 @@ a helper here and print a call to it, rather than printing the same
 expression again. Each is a plain function on purpose: `Any` stays simple,
 and a generated module needs no sugar.
 
-Today's helpers are the values a literal becomes, each returning a concrete `Any` — a number everywhere, and a
-string or bigint where an expression is printed alone, since a module or a
-corpus scope loads those from statics it declares — and the two equality
-operators, `===` and `!==`: their `nanvm-lib` form is `PartialEq`, which
-answers a `bool`, and generated code wants the `Result<Any, Any>`
-every other operator returns. An array spread has four: `spread_array` builds the
-array an item list holds, `[a, ...b]`, as `spread_array([value_item(a),
-spread_item(b)?])`, and `spread_call` calls with such a list. `spread_item`
-establishes its iterator immediately and returns a `Result`, so generated code
-propagates a non-iterable operand's failure before evaluating the next item.
-`spread_array` and `spread_call` also return a `Result`. Arrays and strings are
-the only iterables, and stepping their established iterators cannot fail or run
-represented code. Array construction retains its length and allocation checks
-after item evaluation. An object's, `{k: v, ...o}`, is
-`spread_object([property_item(k, v), spread_entries(o)])`, a value, since an
-object spread never throws (`Any::object_spread`).
+Literal helpers return the `Any` that generated code uses. Modules and
+corpus scopes load string and bigint literals from statics. The equality
+helpers `strict_eq` and `strict_ne` use Rust's `PartialEq` and convert its
+`bool` to an `Any`.
 
-A computed property uses `property_item((key).to_string()?, value)`.
-`Any::to_string` converts the key before Rust starts the value argument and
-propagates conversion failure at that position. `property_item` takes the
-established VM string directly, for both literal and computed keys.
+For an array spread, `[a, ...b]` becomes
+`spread_array([value_item(a), spread_item(b)])`. `spread_item` takes the
+iterator immediately. A non-iterable operand raises a VM panic before the
+next item runs. Arrays and strings are the only iterables, and stepping
+their iterators cannot throw or run represented code. `spread_array` checks
+the length and reserves storage after evaluating the items. `spread_call`
+uses the same builder before calling a function.
+
+For an object spread, `{k: v, ...o}` becomes
+`spread_object([property_item(k, v), spread_entries(o)])`. A computed
+property uses `property_item((key).to_string(), value)`. The VM converts the
+key before evaluating the value, so a throw during conversion skips the
+value entirely.
 
 `ref_map` is the reference map of `fjs/types/ref_map`
 ([reference map](../../../../../spec/built-ins/reference-map/README.md)): a new empty map, a

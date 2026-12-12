@@ -7,10 +7,10 @@ use nanvm_lib::vm::{
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
-pub fn module() -> Result<Any, Any> {
+pub fn module() -> Any {
     static LITERAL_0: StaticString = ascii("($0,...$1)=>{const $2=$0;const $3=0;let $4=$2;let $5=$3;let $6=undefined;L0:while(true){const $7=$4;const $8=$5;if($8<$1.length){const $9=$7+String($1[Number($8)]);const $10=$8+1;$4=$9;$5=$10;continue L0;}else{const $11=$7;$6=$11;break L0;}}const $12=$6;return $12;}");
     static LITERAL_1: StaticString = ascii("length");
-    Ok({ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_17(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
+    { static VALUE: StaticFunction = StaticFunction { code: { fn fjs_17(_self: &Function, _args: Values<'_>) -> Any {
         let _b884: Any = Any::rest(_args, 1).to_any();
         let _b887: Any = Any::argument(_args, 0);
         let _b888: Any = f64_any(0x0);
@@ -20,9 +20,9 @@ pub fn module() -> Result<Any, Any> {
         '_loop14: loop {
             let _b718: Any = _b889.clone();
             let _b719: Any = _b890.clone();
-            if Any::to_boolean(&(Any::lt(_b719.clone(), (Any::dot(&_b884, String::from_static(&LITERAL_1).to_any()).end())?))?) {
-                let _b892: Any = (_b718.clone() + ((Any::dot(&_b884, (Any::number(_b719.clone()))?).end())?.to_string().map(|v| v.to_any()))?)?;
-                let _b893: Any = (_b719.clone() + f64_any(0x3ff0000000000000))?;
+            if Any::to_boolean(&Any::lt(_b719.clone(), Any::dot(&_b884, String::from_static(&LITERAL_1).to_any()).end())) {
+                let _b892: Any = _b718.clone() + Any::dot(&_b884, Any::number(_b719.clone())).end().to_string().to_any();
+                let _b893: Any = _b719.clone() + f64_any(0x3ff0000000000000);
                 _b889 = _b892.clone();
                 _b890 = _b893.clone();
                 continue '_loop14;
@@ -33,6 +33,6 @@ pub fn module() -> Result<Any, Any> {
             }
         }
         let _b737: Any = _b891.clone();
-        Ok(_b737)
-    } fjs_17 }, length: 1, text: Some(&LITERAL_0) }; Function::from_static(&VALUE).to_any() })
+        _b737
+    } fjs_17 }, length: 1, text: Some(&LITERAL_0) }; Function::from_static(&VALUE).to_any() }
 }

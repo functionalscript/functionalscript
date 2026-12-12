@@ -8,15 +8,15 @@ use nanvm_lib::vm::{
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
-pub fn module() -> Result<Any, Any> {
+pub fn module() -> Any {
     static LITERAL_0: StaticString = ascii("default");
     static LITERAL_1: StaticString = ascii("(...$0)=>[\"tab\\there\",\"it's\",\"A\"][Number($0[0])].length");
     static LITERAL_2: StaticString = ascii("tab\there");
     static LITERAL_3: StaticString = ascii("it's");
     static LITERAL_4: StaticString = ascii("A");
     static LITERAL_5: StaticString = ascii("length");
-    Ok({ static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_6(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
+    { static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_6(_self: &Function, _args: Values<'_>) -> Any {
         let _b264: Any = Any::rest(_args, 0).to_any();
-        Any::dot(&(Any::dot(&[String::from_static(&LITERAL_2).to_any(), String::from_static(&LITERAL_3).to_any(), String::from_static(&LITERAL_4).to_any()].to_array().to_any(), (Any::number((Any::dot(&_b264, f64_any(0x0)).end())?))?).end())?, String::from_static(&LITERAL_5).to_any()).end()
-    } fjs_6 }, length: 0, text: Some(&LITERAL_1) }; StaticObject(&[(&LITERAL_0, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() })
+        Any::dot(&Any::dot(&[String::from_static(&LITERAL_2).to_any(), String::from_static(&LITERAL_3).to_any(), String::from_static(&LITERAL_4).to_any()].to_array().to_any(), Any::number(Any::dot(&_b264, f64_any(0x0)).end())).end(), String::from_static(&LITERAL_5).to_any()).end()
+    } fjs_6 }, length: 0, text: Some(&LITERAL_1) }; StaticObject(&[(&LITERAL_0, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }
 }

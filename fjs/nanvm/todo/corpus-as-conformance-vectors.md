@@ -21,31 +21,22 @@ an interpreter to `nanvm-lib`. The native conformance run depends on the
 public interpreter integration and compiler coverage of the required FJS dependency
 closure. Host-side corpus integration can proceed independently.
 
-### A nested operation prints as a scope
+### A case runs inside a closure
 
-Every `nanvm-lib` operator answers `Result<Any, Any>`, and `check`
-consumes that `Result` at the top of a statement, which is why a flat case
-is one expression: an operation nested in an eager position would hand the
-outer one a `Result` where it takes an `Any`. Such a case — `['+',
-unreached, 1]`, its left operand the operation `1n / 0n` — prints as a
-scope instead, the shape a thunk's body and a compiled module already have:
+Every `nanvm-lib` operator returns its value directly. The generated
+case passes a closure to `check` or `check_throws`. The harness can then
+catch a throw anywhere in the case, including in an eager operand such
+as the division in `['+', unreached, 1]`.
 
 ```rust
-check_throws("unreachedPlusOne", scope(|| {
-    let c0: Any = (bigint_any(1) / bigint_any(0))?;
-    c0 + f64_any(0x3ff0000000000000)
-}));
+check_throws("unreachedPlusOne", || {
+    (BigInt::from_static(&LITERAL_0).to_any() / BigInt::from_static(&LITERAL_1).to_any())
+        + f64_any(0x3ff0000000000000)
+});
 ```
 
-Its temporaries are bound inside the closure with their `?`, the root's
-own `Result` is the closure's answer, and `check` receives it whole;
-`scope` is the harness's, a name for the call rather than `(|| …)()`,
-which clippy calls redundant. `caseText` in
-[`../rust/module.f.js`](../rust/module.f.js) decides, by
-`fjs/edag/rust`'s `nestsOperation`, and a flat case keeps its shape in the
-generated `gen.corpus/` files. `unreachedPlusOne` and
-`unreachedCondition` are the corpus's own instances: an eager position
-establishes its operand, and the throw is the case's.
+The two statics hold `1n` and `0n`. The division panics before the addition
+runs. `unreachedCondition` exercises the same behavior in a condition.
 
 ### Proposal
 
@@ -82,9 +73,8 @@ plan or native self-hosting.
 
 ### Tasks
 
-- [x] Decide and implement how a nested operation propagates its `Result` in
-      the printed Rust, keeping the flat statements as they are: a scope,
-      `scope(|| { … })`.
+- [x] Run each case in a closure so the harness can catch throws
+      from both nested and root operations.
 - [x] Add a `rustName` and an `op2Rust` entry for each of `&&`, `||`, and
       `??`, spelling the `nanvm-lib` API as it is implemented.
 - [x] Add `&&`, `||`, and `??` groups with their value results.

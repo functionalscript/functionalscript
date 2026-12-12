@@ -8,10 +8,10 @@ use nanvm_lib::vm::{
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
-pub fn module() -> Result<Any, Any> {
+pub fn module() -> Any {
     static LITERAL_0: StaticString = ascii("length");
     static LITERAL_1: StaticString = ascii("default");
-    let _b0: Any = spread_object([property_item((f64_any(0x0)).to_string()?, f64_any(0x3ff0000000000000)), property_item(String::from_static(&LITERAL_0), f64_any(0x3ff0000000000000))]);
-    let _b292: Any = (Any::known_dot(if Any::to_boolean(&(Any::instanceof_(&_b0, Constructor::Array))?) { _b0.clone() } else { (spread_array([spread_item(_b0.clone())?]))? }, &member_functions::SLICE).end_call(|| Ok([f64_any(0x3ff0000000000000)])))?;
-    Ok({ static VALUE: StaticObject = StaticObject(&[(&LITERAL_1, StaticAny::Number(f64::from_bits(0x401c000000000000)))]); Object::from_static(&VALUE).to_any() })
+    let _b0: Any = spread_object([property_item((f64_any(0x0)).to_string(), f64_any(0x3ff0000000000000)), property_item(String::from_static(&LITERAL_0), f64_any(0x3ff0000000000000))]);
+    let _b292: Any = Any::known_dot(if Any::to_boolean(&Any::instanceof_(&_b0, Constructor::Array)) { _b0.clone() } else { spread_array([spread_item(_b0.clone())]) }, &member_functions::SLICE).end_call(|| [f64_any(0x3ff0000000000000)]);
+    { static VALUE: StaticObject = StaticObject(&[(&LITERAL_1, StaticAny::Number(f64::from_bits(0x401c000000000000)))]); Object::from_static(&VALUE).to_any() }
 }

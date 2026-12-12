@@ -28,7 +28,7 @@ pub use compare::{Case, check, same_content};
 use core::fmt::{self, Display, Formatter};
 use nanvm_lib::vm::String;
 
-use nanvm_lib::vm::{Any, Array, JsonError, Module, exports};
+use nanvm_lib::vm::{Any, Array, JsonError, Module, catch_throw, exports};
 
 /// What the harness does with the selected export.
 pub enum Action {
@@ -85,43 +85,46 @@ impl Display for RunError {
 ///
 /// A call on a non-function returns [`RunError::NotCallable`] with the
 /// selected value. An exception from a function returns [`RunError::Thrown`].
+/// Recovering a thrown value requires panic unwinding. A throw aborts on
+/// targets that cannot unwind.
 pub fn run(module: Module, export: &str, action: Action) -> Result<std::string::String, RunError> {
-    let value = exports(module)
-        .map_err(RunError::Thrown)?
-        .own_property(&String::from_utf8(export))
-        .ok_or_else(|| RunError::NoExport(export.into()))?;
-    match action {
-        Action::Read => value,
-        Action::Call(args) => {
-            let Any::Function(function) = value else {
-                return Err(RunError::NotCallable(value));
-            };
-            function.call(args).map_err(RunError::Thrown)?
+    catch_throw(|| {
+        let value = exports(module)
+            .own_property(&String::from_utf8(export))
+            .ok_or_else(|| RunError::NoExport(export.into()))?;
+        match action {
+            Action::Read => value,
+            Action::Call(args) => {
+                let Any::Function(function) = value else {
+                    return Err(RunError::NotCallable(value));
+                };
+                function.call(args)
+            }
         }
-    }
-    .to_json()
-    .map_err(RunError::Json)
+        .to_json()
+        .map_err(RunError::Json)
+    })
+    .map_err(RunError::Thrown)?
 }
 
 #[cfg(test)]
 mod tests {
     use nanvm_lib::vm::{
-        Any, Array, Function, JsonError, Module, Nullish, Number, Object, String, ToAny, ToArray,
+        Any, Array, Function, JsonError, Module, Nullish, Number, String, ToAny, ToArray,
+        exports as exports_of,
     };
 
     use crate::{
         Action, RunError,
         fixtures::{
             bigint, exports, function, function_text, missing, named, named_imports, number,
-            object, rest_function, special_numbers, throw,
+            object, rest_function, special_numbers,
         },
         run,
     };
 
-    /// A fixture's export object.
-    fn exports_of(module: Module) -> Object {
-        nanvm_lib::vm::exports(module).unwrap()
-    }
+    #[cfg(panic = "unwind")]
+    use crate::fixtures::throw;
 
     /// The fixture's default export as JSON text, the way most tests read it.
     ///
@@ -139,7 +142,6 @@ mod tests {
             .to_any()
             .dot(String::from_utf8("default").into())
             .end()
-            .unwrap()
     }
 
     /// The whole export object, not only `default`: the corpus compares the
@@ -165,6 +167,8 @@ mod tests {
     fn corpus_matches_expectations() {
         let failures: Vec<_> = crate::expected::CASES
             .iter()
+            // On aborting targets a throw would terminate the entire suite.
+            .filter(|case| cfg!(panic = "unwind") || !case.throws)
             .filter_map(|case| {
                 crate::check(case)
                     .err()
@@ -174,39 +178,36 @@ mod tests {
         assert!(failures.is_empty(), "{}", failures.join("\n"));
     }
 
-    /// A module written by hand in the shape the generator prints, throwing
-    /// a value of the test's choosing.
-    fn throwing() -> Result<Any, Any> {
-        Err(String::from_utf8("boom").into())
-    }
-
     #[test]
-    fn thrown_value_is_reported_not_panicked() {
-        let error = read_default(throwing).unwrap_err();
+    #[cfg(panic = "unwind")]
+    fn thrown_value_is_reported() {
+        let error = read_default(|| Any::throw(String::from_utf8("boom").into())).unwrap_err();
         assert!(matches!(&error, RunError::Thrown(v) if *v == String::from_utf8("boom").into()));
         assert_eq!(error.to_string(), "uncaught \"boom\"");
     }
 
-    /// A module written by hand answering what no compiled module does: a
-    /// value that is not the export object.
-    fn not_an_object() -> Result<Any, Any> {
-        Ok(Number::from(42.0).to_any())
-    }
-
-    /// A broken module is refused, not reported as a value with no JSON.
+    /// A module answering a value other than the export object raises a type error.
     #[test]
+    #[cfg(panic = "unwind")]
     fn non_object_module_is_refused() {
-        let error = read_default(not_an_object).unwrap_err();
+        let error = read_default(|| Number::from(42.0).to_any()).unwrap_err();
         assert!(matches!(
             &error,
             RunError::Thrown(v) if *v == String::from_utf8("TypeError: a compiled module answers its export object").into()
         ));
     }
 
-    /// The language's own `throw`: a function whose block body ends in the
-    /// statement fails with the value when called, and the module, calling
-    /// it at load, answers that value — `7`, the argument it threw.
+    /// A caller outside the harness observes a panic during module initialization.
     #[test]
+    #[cfg(panic = "unwind")]
+    #[should_panic(expected = "uncaught 7.0")]
+    fn compiled_throw_unwinds() {
+        throw::module();
+    }
+
+    /// The harness recovers the exact argument thrown by the same module.
+    #[test]
+    #[cfg(panic = "unwind")]
     fn compiled_throw_statement_is_reported() {
         assert_eq!(
             read_default(throw::module),
@@ -247,20 +248,17 @@ mod tests {
         );
         let make =
             Function::try_from(exports.own_property(&String::from_utf8("make")).unwrap()).unwrap();
-        let first = make.call(Array::default()).unwrap();
-        let second = make.call(Array::default()).unwrap();
+        let first = make.call(Array::default());
+        let second = make.call(Array::default());
         assert_ne!(first, second);
         for value in [noop, first, second] {
             assert_eq!(
                 value.clone().to_string(),
-                Ok(String::from_utf8("()=>undefined"))
+                String::from_utf8("()=>undefined")
             );
             let callable = Function::try_from(value).unwrap();
             assert_eq!(callable.length(), 0);
-            assert_eq!(
-                callable.call(Array::default()),
-                Ok(Nullish::Undefined.to_any())
-            );
+            assert_eq!(callable.call(Array::default()), Nullish::Undefined.to_any());
         }
     }
 
@@ -278,10 +276,7 @@ mod tests {
         );
         let exports = exports_of(function_text::module);
         let inc = exports.own_property(&String::from_utf8("inc")).unwrap();
-        assert_eq!(
-            inc.to_string(),
-            Ok(String::from_utf8("(...$1)=>$0[0]+$1[0]"))
-        );
+        assert_eq!(inc.to_string(), String::from_utf8("(...$1)=>$0[0]+$1[0]"));
     }
 
     /// A read past the arguments supplied answers `undefined`, which has no
@@ -343,6 +338,7 @@ mod tests {
             run("answer", Action::Call(Array::default())),
             Err(RunError::NotCallable(v)) if v.clone().to_json() == Ok("[42]".into())
         ));
+        #[cfg(panic = "unwind")]
         assert!(matches!(
             run("fails", Action::Call(Array::default())),
             Err(RunError::Thrown(_))
@@ -408,10 +404,8 @@ mod tests {
             "123456789012345678901234567890",
         ];
         for (i, text) in expected.into_iter().enumerate() {
-            let item = Any::dot(&list, Number::from(i as f64).to_any())
-                .end()
-                .unwrap();
-            assert_eq!(item.to_string().unwrap(), String::from_utf8(text));
+            let item = Any::dot(&list, Number::from(i as f64).to_any()).end();
+            assert_eq!(item.to_string(), String::from_utf8(text));
         }
     }
 
@@ -421,10 +415,7 @@ mod tests {
     #[test]
     fn special_numbers() {
         let list = default_export(special_numbers::module);
-        let number = |i: usize| match Any::dot(&list, Number::from(i as f64).to_any())
-            .end()
-            .unwrap()
-        {
+        let number = |i: usize| match Any::dot(&list, Number::from(i as f64).to_any()).end() {
             Any::Number(n) => f64::from(n),
             _ => panic!("item {i} is not a number"),
         };

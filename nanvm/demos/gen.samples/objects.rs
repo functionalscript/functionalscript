@@ -9,12 +9,11 @@ use nanvm_lib::vm::{
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 #[allow(unused_variables)]
-pub fn module() -> Result<Any, Any> {
+pub fn module() -> Any {
     static LITERAL_0: StaticString = ascii("function entries() { [native code] }");
-    let linked_values: Result<_, Any> = {
-        Ok(({ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() }, Function::function_with_text({ fn object_entries(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Any::entries(Any::argument(_args, 0)) } object_entries }, 1, [], Some(String::from_static(&LITERAL_0))).to_any(),))
+    let (runtime, builtin_object_entries) = {
+        ({ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() }, Function::function_with_text({ fn object_entries(_self: &Function, _args: Values<'_>) -> Any { Any::entries(Any::argument(_args, 0)) } object_entries }, 1, [], Some(String::from_static(&LITERAL_0))).to_any(),)
     };
-    let (runtime, builtin_object_entries) = linked_values?;
     static LITERAL_1: StaticString = ascii("default");
     static LITERAL_2: StaticString = ascii("(...$0)=>{const $1=Object.entries;const $2={\"a\":\"hello\",\"b\":$0[0],\"c\":[1,2]};return $1($2).length+$2.b;}");
     static LITERAL_3: StaticString = ascii("a");
@@ -22,11 +21,11 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_5: StaticString = ascii("b");
     static LITERAL_6: StaticString = ascii("c");
     static LITERAL_7: StaticString = ascii("length");
-    Ok([(String::from_static(&LITERAL_1), Function::function_with_text({ fn fjs_9(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
+    [(String::from_static(&LITERAL_1), Function::function_with_text({ fn fjs_9(_self: &Function, _args: Values<'_>) -> Any {
         let _frame = Function::frame(_self);
         let _b414: Any = Any::rest(_args, 0).to_any();
         let _b0: Any = _frame.item(0);
-        let _b4: Any = [(String::from_static(&LITERAL_3), String::from_static(&LITERAL_4).to_any()), (String::from_static(&LITERAL_5), (Any::dot(&_b414, f64_any(0x0)).end())?), (String::from_static(&LITERAL_6), [f64_any(0x3ff0000000000000), f64_any(0x4000000000000000)].to_array().to_any())].to_object().to_any();
-        (Any::dot(&(Any::call_refs(&_b0, &[&_b4]))?, String::from_static(&LITERAL_7).to_any()).end())? + (Any::dot(&_b4, String::from_static(&LITERAL_5).to_any()).end())?
-    } fjs_9 }, 0, [builtin_object_entries.clone()], Some(String::from_static(&LITERAL_2))).to_any())].to_object().to_any())
+        let _b4: Any = [(String::from_static(&LITERAL_3), String::from_static(&LITERAL_4).to_any()), (String::from_static(&LITERAL_5), Any::dot(&_b414, f64_any(0x0)).end()), (String::from_static(&LITERAL_6), [f64_any(0x3ff0000000000000), f64_any(0x4000000000000000)].to_array().to_any())].to_object().to_any();
+        Any::dot(&Any::call_refs(&_b0, &[&_b4]), String::from_static(&LITERAL_7).to_any()).end() + Any::dot(&_b4, String::from_static(&LITERAL_5).to_any()).end()
+    } fjs_9 }, 0, [builtin_object_entries.clone()], Some(String::from_static(&LITERAL_2))).to_any())].to_object().to_any()
 }

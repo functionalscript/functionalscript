@@ -15,27 +15,27 @@ const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
 
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn run() {
-    check("null", scope(|| { <&Any as core::ops::Not>::not(&Nullish::Null.to_any()) }), true.to_any());
-    check("undefined", scope(|| { <&Any as core::ops::Not>::not(&Nullish::Undefined.to_any()) }), true.to_any());
-    check("booleanFalse", scope(|| { <&Any as core::ops::Not>::not(&false.to_any()) }), true.to_any());
-    check("booleanTrue", scope(|| { <&Any as core::ops::Not>::not(&true.to_any()) }), false.to_any());
-    check("numberZero", scope(|| { <&Any as core::ops::Not>::not(&f64_any(0x0)) }), true.to_any());
-    check("numberNegativeZero", scope(|| { <&Any as core::ops::Not>::not(&f64_any(0x8000000000000000)) }), true.to_any());
-    check("numberNan", scope(|| { <&Any as core::ops::Not>::not(&f64_any(0x7ff8000000000000)) }), true.to_any());
-    check("numberPositive", scope(|| { <&Any as core::ops::Not>::not(&f64_any(0x4002666666666666)) }), false.to_any());
-    check("numberNegative", scope(|| { <&Any as core::ops::Not>::not(&f64_any(0xc002666666666666)) }), false.to_any());
+    check("null", || { <&Any as core::ops::Not>::not(&Nullish::Null.to_any()) }, true.to_any());
+    check("undefined", || { <&Any as core::ops::Not>::not(&Nullish::Undefined.to_any()) }, true.to_any());
+    check("booleanFalse", || { <&Any as core::ops::Not>::not(&false.to_any()) }, true.to_any());
+    check("booleanTrue", || { <&Any as core::ops::Not>::not(&true.to_any()) }, false.to_any());
+    check("numberZero", || { <&Any as core::ops::Not>::not(&f64_any(0x0)) }, true.to_any());
+    check("numberNegativeZero", || { <&Any as core::ops::Not>::not(&f64_any(0x8000000000000000)) }, true.to_any());
+    check("numberNan", || { <&Any as core::ops::Not>::not(&f64_any(0x7ff8000000000000)) }, true.to_any());
+    check("numberPositive", || { <&Any as core::ops::Not>::not(&f64_any(0x4002666666666666)) }, false.to_any());
+    check("numberNegative", || { <&Any as core::ops::Not>::not(&f64_any(0xc002666666666666)) }, false.to_any());
     use nanvm_lib::vm::known_strings::EMPTY as LITERAL_0;
-    check("stringEmpty", scope(|| { <&Any as core::ops::Not>::not(&String::from_static(&LITERAL_0).to_any()) }), true.to_any());
+    check("stringEmpty", || { <&Any as core::ops::Not>::not(&String::from_static(&LITERAL_0).to_any()) }, true.to_any());
     static LITERAL_1: StaticString = ascii("a");
-    check("stringNonEmpty", scope(|| { <&Any as core::ops::Not>::not(&String::from_static(&LITERAL_1).to_any()) }), false.to_any());
+    check("stringNonEmpty", || { <&Any as core::ops::Not>::not(&String::from_static(&LITERAL_1).to_any()) }, false.to_any());
     static LITERAL_2: StaticBigInt = bigint(Sign::Positive, &[]);
-    check("bigintZero", scope(|| { <&Any as core::ops::Not>::not(&BigInt::from_static(&LITERAL_2).to_any()) }), true.to_any());
+    check("bigintZero", || { <&Any as core::ops::Not>::not(&BigInt::from_static(&LITERAL_2).to_any()) }, true.to_any());
     static LITERAL_3: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000005]);
-    check("bigintPositive", scope(|| { <&Any as core::ops::Not>::not(&BigInt::from_static(&LITERAL_3).to_any()) }), false.to_any());
+    check("bigintPositive", || { <&Any as core::ops::Not>::not(&BigInt::from_static(&LITERAL_3).to_any()) }, false.to_any());
     static LITERAL_4: StaticBigInt = bigint(Sign::Negative, &[0x0000000000000005]);
-    check("bigintNegative", scope(|| { <&Any as core::ops::Not>::not(&BigInt::from_static(&LITERAL_4).to_any()) }), false.to_any());
-    check("emptyArray", scope(|| { <&Any as core::ops::Not>::not(&{ static VALUE: StaticArray = StaticArray(&[]); Array::from_static(&VALUE).to_any() }) }), false.to_any());
-    check("emptyObject", scope(|| { <&Any as core::ops::Not>::not(&{ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() }) }), false.to_any());
+    check("bigintNegative", || { <&Any as core::ops::Not>::not(&BigInt::from_static(&LITERAL_4).to_any()) }, false.to_any());
+    check("emptyArray", || { <&Any as core::ops::Not>::not(&{ static VALUE: StaticArray = StaticArray(&[]); Array::from_static(&VALUE).to_any() }) }, false.to_any());
+    check("emptyObject", || { <&Any as core::ops::Not>::not(&{ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() }) }, false.to_any());
     static LITERAL_5: StaticString = ascii("()=>undefined");
-    check("function", scope(|| { <&Any as core::ops::Not>::not(&{ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Ok(Nullish::Undefined.to_any()) } fjs_1 }, length: 0, text: Some(&LITERAL_5) }; Function::from_static(&VALUE).to_any() }) }), false.to_any());
+    check("function", || { <&Any as core::ops::Not>::not(&{ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Any { Nullish::Undefined.to_any() } fjs_1 }, length: 0, text: Some(&LITERAL_5) }; Function::from_static(&VALUE).to_any() }) }, false.to_any());
 }

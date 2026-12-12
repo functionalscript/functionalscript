@@ -7,11 +7,11 @@ mod captures {
 }
 
 use nanvm_lib::common::sized_index::SizedIndex;
-use nanvm_lib::vm::{Array, Function, Object, String, ToAny, ToArray};
+use nanvm_lib::vm::{Array, Function, Object, String, ToAny, ToArray, catch_throw};
 
 #[test]
 fn evaluated_captures_keep_their_values_and_identity() {
-    let exports: Object = nanvm_lib::vm::exports(captures::module).unwrap();
+    let exports: Object = nanvm_lib::vm::exports(captures::module);
     let shared = exports.own_property(&String::from_utf8("shared")).unwrap();
     assert_eq!(shared.clone().to_json(), Ok("[3]".into()));
     assert_eq!(
@@ -32,12 +32,10 @@ fn evaluated_captures_keep_their_values_and_identity() {
         assert_eq!(function.length(), 1);
         let first: Array = function
             .call([argument.to_any()].to_array())
-            .unwrap()
             .try_into()
             .unwrap();
         let second: Array = function
             .call([argument.to_any()].to_array())
-            .unwrap()
             .try_into()
             .unwrap();
         assert_eq!(first.item(0), (argument + 2.0).to_any());
@@ -52,16 +50,15 @@ fn evaluated_captures_keep_their_values_and_identity() {
 
 #[test]
 fn nested_closures_preserve_captures_through_lazy_results_and_throws() {
-    let exports: Object = nanvm_lib::vm::exports(captures::module).unwrap();
+    let exports: Object = nanvm_lib::vm::exports(captures::module);
     let shared = exports.own_property(&String::from_utf8("shared")).unwrap();
     let make =
         Function::try_from(exports.own_property(&String::from_utf8("make")).unwrap()).unwrap();
     assert_eq!(make.length(), 1);
-    let create = || Function::try_from(make.call([7.0.to_any()].to_array()).unwrap()).unwrap();
+    let create = || Function::try_from(make.call([7.0.to_any()].to_array())).unwrap();
     let read = |function: &Function| -> Array {
         function
             .call([true.to_any()].to_array())
-            .unwrap()
             .try_into()
             .unwrap()
     };
@@ -79,10 +76,12 @@ fn nested_closures_preserve_captures_through_lazy_results_and_throws() {
         assert_eq!(local.clone().to_json(), Ok("[7]".into()));
         assert_eq!(before.item(0), shared);
         assert_eq!(before.item(2), local);
-        assert_eq!(
-            function.call([false.to_any()].to_array()),
-            Err(local.clone())
-        );
+        if cfg!(panic = "unwind") {
+            assert_eq!(
+                catch_throw(|| function.call([false.to_any()].to_array())),
+                Err(local.clone())
+            );
+        }
 
         let after = read(&function);
         assert_ne!(before, after);
@@ -96,8 +95,8 @@ fn nested_closures_preserve_captures_through_lazy_results_and_throws() {
 /// statics: a second construction answers the same ones.
 #[test]
 fn each_module_construction_answers_the_same_constants() {
-    let first: Object = nanvm_lib::vm::exports(captures::module).unwrap();
-    let second: Object = nanvm_lib::vm::exports(captures::module).unwrap();
+    let first: Object = nanvm_lib::vm::exports(captures::module);
+    let second: Object = nanvm_lib::vm::exports(captures::module);
     assert_eq!(first, second);
     for name in ["shared", "call", "other", "make"] {
         assert_eq!(

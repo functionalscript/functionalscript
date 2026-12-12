@@ -5,18 +5,20 @@ use crate::vm::{Any, Array, Function, ToArray, Values};
 /// A call reads its callee and leaves it with the caller.
 impl Any {
     /// Call a function with argument slots borrowed from the caller.
-    pub fn call_slice(&self, args: &[Self]) -> Result<Self, Self> {
+    pub fn call_slice(&self, args: &[Self]) -> Self {
         self.call_args(Values::Slice(args))
     }
 
     /// Call with references to individual caller values.
-    pub fn call_refs(&self, args: &[&Self]) -> Result<Self, Self> {
+    pub fn call_refs(&self, args: &[&Self]) -> Self {
         self.call_args(Values::Refs(args))
     }
 
     /// Forward the argument slots of a compiled call.
-    pub fn call_args(&self, args: Values<'_>) -> Result<Self, Self> {
-        <&Function>::try_from(self)?.call_args(args)
+    pub fn call_args(&self, args: Values<'_>) -> Self {
+        <&Function>::try_from(self)
+            .unwrap_or_else(|e| crate::vm::throw(e))
+            .call_args(args)
     }
 
     /// A fixed argument the function keeps: stored, captured or returned.
@@ -46,8 +48,10 @@ impl Any {
     /// for calling what is not a function, or for spreading what is not
     /// iterable — through the conversions `TryFrom<Any>` already makes.
     /// Returns the value that [`Function::call`] produces or throws.
-    pub fn call(&self, args: Any) -> Result<Any, Any> {
-        <&Function>::try_from(self)?.call(Array::try_from(args)?)
+    pub fn call(&self, args: Any) -> Any {
+        <&Function>::try_from(self)
+            .unwrap_or_else(|e| crate::vm::throw(e))
+            .call(Array::try_from(args).unwrap_or_else(|e| crate::vm::throw(e)))
     }
 }
 
@@ -113,14 +117,14 @@ mod tests {
                 assert!(!this.frame().is_empty());
                 assert!(args.get(usize::MAX).is_none());
                 assert_eq!(this.frame().item(0), 1.0.to_any());
-                Ok(Any::rest(args, 2).to_any())
+                Any::rest(args, 2).to_any()
             },
             0,
             source.clone(),
             None,
         );
         let before = descriptor_loads();
-        let rest = Array::try_from(f.call(source).unwrap()).unwrap();
+        let rest = Array::try_from(f.call(source)).unwrap();
         assert_eq!(descriptor_loads() - before, 2);
         assert_eq!(rest.into_iter().collect::<Vec<_>>(), [3.0.to_any()]);
     }
@@ -136,7 +140,7 @@ mod tests {
         );
         for source in [Array::from_static(&ITEMS), [true.to_any()].to_array()] {
             let before = descriptor_loads();
-            assert_eq!(forward.call(source.clone()), Ok(source.to_any()));
+            assert_eq!(forward.call(source.clone()), source.to_any());
             assert_eq!(descriptor_loads(), before);
         }
     }
@@ -145,7 +149,7 @@ mod tests {
     fn host_can_keep_arguments_passed_by_reference() {
         let result = {
             let value = 7.0.to_any();
-            identity().call_refs(&[&value, &value]).unwrap()
+            identity().call_refs(&[&value, &value])
         };
         let items: Vec<_> = Array::try_from(result).unwrap().into_iter().collect();
         assert_eq!(items, [7.0.to_any(), 7.0.to_any()]);
@@ -159,37 +163,33 @@ mod tests {
         ]
         .to_array()
         .to_any();
-        assert_eq!(identity().call(args.clone()), Ok(args));
+        assert_eq!(identity().call(args.clone()), args);
     }
 
     /// The code receives the function value it is the code of: answered as
     /// a value, it is the very function that was called.
     #[test]
     fn code_receives_itself() {
-        let f: Any = Function::static_function(
-            |self_, _| Ok(self_.clone().to_any()),
-            0,
-            [].to_array(),
-            None,
-        )
-        .to_any();
-        assert_eq!(f.clone().call([].to_array().to_any()), Ok(f));
+        let f: Any =
+            Function::static_function(|self_, _| self_.clone().to_any(), 0, [].to_array(), None)
+                .to_any();
+        assert_eq!(f.clone().call([].to_array().to_any()), f);
     }
 
     #[test]
     fn a_non_function_callee_throws() {
         let callee: Any = f64_any(0x3ff0_0000_0000_0000);
-        assert_eq!(
-            callee.call([].to_array().to_any()),
-            Err(error::unexpected_type())
+        crate::vm::test::assert_throws(
+            || callee.call([].to_array().to_any()),
+            error::unexpected_type(),
         );
     }
 
     #[test]
     fn non_array_arguments_throw() {
-        assert_eq!(
-            identity().call(Nullish::Null.to_any()),
-            Err(error::unexpected_type())
+        crate::vm::test::assert_throws(
+            || identity().call(Nullish::Null.to_any()),
+            error::unexpected_type(),
         );
     }
 }

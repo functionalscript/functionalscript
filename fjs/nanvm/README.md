@@ -75,12 +75,15 @@ lowers to an expression that both consumers read. That includes what
 unestablished — through the `unreached` operand: it lowers to `1n / 0n`,
 an operation that throws when established, so `false && unreached` answers
 `false` on either side only because neither side touched it. `amnesia`
-establishes a lazy operand only when the operator selects it, and the Rust
-printer prints one as the thunk `nanvm-lib`'s four methods take — an `impl
-FnOnce() -> Result<Any, Any>` they call at most once, here `||
-bigint_any(1) / bigint_any(0)` over `1n` and `0n`, the operation's own
-`Result`
-([`fjs/edag/rust`](../edag/rust/module.f.js), `lazy`).
+establishes a lazy operand only when the operator selects it. The Rust
+printer emits a closure of type `impl FnOnce() -> Any` for the right operand
+of `&&`, `||` and `??`, and an `if` expression for `?:`. Evaluating the
+unselected division would panic.
+
+The harness runs each generated Rust case in a closure under
+`vm::catch_throw`. A VM throw fails `check` and satisfies `check_throws`.
+Catching a throw needs panic unwinding, so builds with `panic = "abort"`
+skip expected throws.
 
 A **method group** is the one kind that is not an operator: `{ method: 'at',
 cases }` holds the cases of a built-in member function, and each case's `args`

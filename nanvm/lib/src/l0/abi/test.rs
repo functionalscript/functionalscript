@@ -2,6 +2,7 @@
 //! ownership of every handle, and a throw that traps, caught by the host.
 
 use super::*;
+#[cfg(panic = "unwind")]
 use crate::vm::String;
 
 /// A new runtime for each test. Natively each test has a thread, and so a
@@ -413,16 +414,15 @@ fn throw_undefined_is_a_throw() {
     assert_eq!(catch(|| call(t, args)), Err(UNDEFINED));
 }
 
-/// A NaNVM function whose Rust code answers `Err`, as the runtime's own
-/// throws do.
+/// A NaNVM function that throws a language value from native code.
 #[cfg(panic = "unwind")]
-fn native(_: &Function, _: Array) -> Result<Any, Any> {
-    Err(String::from_utf8("TypeError: no").into())
+fn native(_: &Function, _: Array) -> Any {
+    crate::vm::throw(String::from_utf8("TypeError: no").into())
 }
 
 #[test]
 #[cfg(panic = "unwind")]
-fn a_rust_err_becomes_a_throw() {
+fn the_abi_preserves_a_vm_throw() {
     fresh();
     let f = put(super::super::make_function(
         native,
@@ -551,7 +551,7 @@ fn a_static_function_has_no_abi_frame() {
     use crate::vm::StaticFunction;
 
     static FUNCTION: StaticFunction = StaticFunction {
-        code: |_, _| Ok(Any::undefined()),
+        code: |_, _| Any::undefined(),
         length: 0,
         text: None,
     };

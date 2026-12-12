@@ -8,7 +8,7 @@
 use crate::vm::String;
 use crate::{
     common::sized_index::SizedIndex,
-    vm::{Any, Array, Function, ToAny, ToArray, Values, error},
+    vm::{Any, Array, Function, ToAny, ToArray, Values, error, throw},
 };
 
 /// The number of a key's identity: an object's, an array's or a function's.
@@ -87,21 +87,19 @@ fn set(root: &Any, path: u64, key: &Any, value: &Any) -> Any {
 /// A map's call: the value `key` has, and the same map for a read, or a
 /// new map with the key set. A `value` of `undefined` is a read. A
 /// primitive key reads as `undefined`, and setting one fails.
-fn call(self_: &Function, args: Values<'_>) -> Result<Any, Any> {
+fn call(self_: &Function, args: Values<'_>) -> Any {
     let root = &self_.frame().item(0);
     let key = Any::argument(args, 0);
     let value = Any::argument(args, 1);
     let path = address(&key).map(path);
     let old = path.map_or_else(Any::undefined, |path| find(root, path, &key));
     if value.is_undefined() {
-        return Ok([old, self_.clone().to_any()].to_array().to_any());
+        return [old, self_.clone().to_any()].to_array().to_any();
     }
-    let path = path.ok_or_else(error::reference_map_key)?;
-    Ok(
-        [old, map(set(root, path, &key, &value), self_.source_text())]
-            .to_array()
-            .to_any(),
-    )
+    let path = path.unwrap_or_else(|| throw(error::reference_map_key()));
+    [old, map(set(root, path, &key, &value), self_.source_text())]
+        .to_array()
+        .to_any()
 }
 
 /// The map whose trie is `root`.
@@ -125,7 +123,7 @@ pub fn ref_map_with_text(text: Option<crate::vm::String>) -> Any {
 #[cfg(test)]
 mod test {
     use super::ref_map;
-    use crate::vm::{Any, Array, String, ToAny, ToArray, ToObject};
+    use crate::vm::{Any, Array, String, ToAny, ToArray, ToObject, error, test::assert_throws};
 
     fn object() -> Any {
         [(String::from_utf8("x"), 1.0.to_any())]
@@ -136,9 +134,7 @@ mod test {
     /// `m(key)` or `m(key, value)`, as its pair.
     fn call(m: &Any, args: impl IntoIterator<Item = Any>) -> [Any; 2] {
         let pair: Array = m
-            .clone()
             .call(args.into_iter().collect::<Vec<_>>().to_array().to_any())
-            .unwrap()
             .try_into()
             .unwrap();
         pair.try_into().ok().unwrap()
@@ -216,7 +212,7 @@ mod test {
         ] {
             assert!(get(&m, &key) == Any::undefined());
             let args = [key, 1.0.to_any()].to_array().to_any();
-            assert!(m.clone().call(args).is_err());
+            assert_throws(|| m.call(args), error::reference_map_key());
         }
     }
 
@@ -250,9 +246,9 @@ mod test {
         for m in [empty, next] {
             let f: crate::vm::Function = m.try_into().unwrap();
             assert_eq!(f.length(), 2);
-            assert!(f.text().unwrap() == String::from_utf8("map"));
+            assert_eq!(f.text(), String::from_utf8("map"));
         }
         let bare: crate::vm::Function = ref_map(None).try_into().unwrap();
-        assert!(bare.text().is_err());
+        assert_throws(|| bare.text(), error::function_text());
     }
 }

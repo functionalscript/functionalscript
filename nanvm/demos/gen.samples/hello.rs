@@ -13,7 +13,7 @@ const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
-pub fn module() -> Result<Any, Any> {
+pub fn module() -> Any {
     static LITERAL_0: StaticString = ascii("default");
     static LITERAL_1: StaticString = ascii("()=>{return {\"command\":\"write\",\"payload\":[\"stdout\",-18412322765356148968355179291658n],\"continuation\":()=>()=>[\"ok\",undefined]};}");
     static LITERAL_2: StaticString = ascii("command");
@@ -25,5 +25,5 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_8: StaticString = ascii("()=>()=>[\"ok\",undefined]");
     static LITERAL_9: StaticString = ascii("()=>[\"ok\",undefined]");
     static LITERAL_10: StaticString = ascii("ok");
-    Ok({ static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_6(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Ok([(String::from_static(&LITERAL_2), String::from_static(&LITERAL_3).to_any()), (String::from_static(&LITERAL_4), [String::from_static(&LITERAL_5).to_any(), BigInt::from_static(&LITERAL_6).to_any()].to_array().to_any()), (String::from_static(&LITERAL_7), Function::function_with_text({ fn fjs_4(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Ok(Function::function_with_text({ fn fjs_3(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Ok([String::from_static(&LITERAL_10).to_any(), Nullish::Undefined.to_any()].to_array().to_any()) } fjs_3 }, 0, [], Some(String::from_static(&LITERAL_9))).to_any()) } fjs_4 }, 0, [], Some(String::from_static(&LITERAL_8))).to_any())].to_object().to_any()) } fjs_6 }, length: 0, text: Some(&LITERAL_1) }; StaticObject(&[(&LITERAL_0, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() })
+    { static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_6(_self: &Function, _args: Values<'_>) -> Any { [(String::from_static(&LITERAL_2), String::from_static(&LITERAL_3).to_any()), (String::from_static(&LITERAL_4), [String::from_static(&LITERAL_5).to_any(), BigInt::from_static(&LITERAL_6).to_any()].to_array().to_any()), (String::from_static(&LITERAL_7), Function::function_with_text({ fn fjs_4(_self: &Function, _args: Values<'_>) -> Any { Function::function_with_text({ fn fjs_3(_self: &Function, _args: Values<'_>) -> Any { [String::from_static(&LITERAL_10).to_any(), Nullish::Undefined.to_any()].to_array().to_any() } fjs_3 }, 0, [], Some(String::from_static(&LITERAL_9))).to_any() } fjs_4 }, 0, [], Some(String::from_static(&LITERAL_8))).to_any())].to_object().to_any() } fjs_6 }, length: 0, text: Some(&LITERAL_1) }; StaticObject(&[(&LITERAL_0, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }
 }

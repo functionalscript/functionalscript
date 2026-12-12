@@ -5,7 +5,7 @@
 //! Each function operates on NaNVM values under its L0 name.
 //! The types are Rust's, not the ABI's: an index is a `u32`, the bytes of
 //! a string or a bigint are a slice, a container is built through a
-//! [`Builder`], and [`call`] answers a `Result`. `dup` and `drop` are
+//! [`Builder`], and [`call`] returns a value or panics. `dup` and `drop` are
 //! `Clone` and `Drop`, and an argument is borrowed unless the design says
 //! the function takes it.
 //!
@@ -446,9 +446,8 @@ pub fn make_function(code: HostCode, frame: Any, length: u32, text: Option<&'sta
     Function::host_function(code, length, frame, text).to_any()
 }
 
-/// L0 `call`: `f` called with `args`, a sealed array. `Err` is a thrown
-/// value, status 1 in the ABI.
-pub fn call(f: &Any, args: &Any) -> Result<Any, Any> {
+/// L0 `call` calls `f` with `args`, a sealed array. A throw propagates to the host.
+pub fn call(f: &Any, args: &Any) -> Any {
     let f = as_function("call", f);
     f.call(as_array("call", args).clone())
 }

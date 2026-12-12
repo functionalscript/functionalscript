@@ -12,13 +12,13 @@ const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
-pub fn module() -> Result<Any, Any> {
+pub fn module() -> Any {
     static LITERAL_0: StaticString = ascii("actual");
     static LITERAL_1: StaticString = ascii("default");
     static LITERAL_2: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000001]);
     static LITERAL_3: StaticBigInt = bigint(Sign::Positive, &[]);
     static LITERAL_4: StaticString = ascii("expected");
-    Ok([(String::from_static(&LITERAL_0), [(String::from_static(&LITERAL_1), (BigInt::from_static(&LITERAL_2).to_any() / BigInt::from_static(&LITERAL_3).to_any())?)].to_object().to_any()), (String::from_static(&LITERAL_4), Nullish::Undefined.to_any())].to_object().to_any())
+    [(String::from_static(&LITERAL_0), [(String::from_static(&LITERAL_1), BigInt::from_static(&LITERAL_2).to_any() / BigInt::from_static(&LITERAL_3).to_any())].to_object().to_any()), (String::from_static(&LITERAL_4), Nullish::Undefined.to_any())].to_object().to_any()
 }
 
 #[rustfmt::skip]

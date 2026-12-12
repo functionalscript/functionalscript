@@ -11,48 +11,48 @@ pub fn run() {
     static LITERAL_0: StaticString = ascii("aXbX");
     static LITERAL_1: StaticString = ascii("X");
     static LITERAL_2: StaticString = ascii("-");
-    check("first", scope(|| { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::REPLACE).end_call(|| Ok([String::from_static(&LITERAL_1).to_any(), String::from_static(&LITERAL_2).to_any()])) }), string_any("a-bX"));
+    check("first", || { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::REPLACE).end_call(|| [String::from_static(&LITERAL_1).to_any(), String::from_static(&LITERAL_2).to_any()]) }, string_any("a-bX"));
     static LITERAL_3: StaticString = ascii("ab");
     static LITERAL_4: StaticString = ascii("z");
-    check("none", scope(|| { Any::known_dot(String::from_static(&LITERAL_3).to_any(), &member_functions::REPLACE).end_call(|| Ok([String::from_static(&LITERAL_4).to_any(), String::from_static(&LITERAL_2).to_any()])) }), string_any("ab"));
+    check("none", || { Any::known_dot(String::from_static(&LITERAL_3).to_any(), &member_functions::REPLACE).end_call(|| [String::from_static(&LITERAL_4).to_any(), String::from_static(&LITERAL_2).to_any()]) }, string_any("ab"));
     use nanvm_lib::vm::known_strings::EMPTY as LITERAL_5;
-    check("emptyPattern", scope(|| { Any::known_dot(String::from_static(&LITERAL_3).to_any(), &member_functions::REPLACE).end_call(|| Ok([String::from_static(&LITERAL_5).to_any(), String::from_static(&LITERAL_2).to_any()])) }), string_any("-ab"));
+    check("emptyPattern", || { Any::known_dot(String::from_static(&LITERAL_3).to_any(), &member_functions::REPLACE).end_call(|| [String::from_static(&LITERAL_5).to_any(), String::from_static(&LITERAL_2).to_any()]) }, string_any("-ab"));
     static LITERAL_6: StaticString = ascii("aXb");
     static LITERAL_7: StaticString = ascii("[$&]");
-    check("match", scope(|| { Any::known_dot(String::from_static(&LITERAL_6).to_any(), &member_functions::REPLACE).end_call(|| Ok([String::from_static(&LITERAL_1).to_any(), String::from_static(&LITERAL_7).to_any()])) }), string_any("a[X]b"));
+    check("match", || { Any::known_dot(String::from_static(&LITERAL_6).to_any(), &member_functions::REPLACE).end_call(|| [String::from_static(&LITERAL_1).to_any(), String::from_static(&LITERAL_7).to_any()]) }, string_any("a[X]b"));
     static LITERAL_8: StaticString = ascii("$$");
-    check("dollar", scope(|| { Any::known_dot(String::from_static(&LITERAL_6).to_any(), &member_functions::REPLACE).end_call(|| Ok([String::from_static(&LITERAL_1).to_any(), String::from_static(&LITERAL_8).to_any()])) }), string_any("a$b"));
+    check("dollar", || { Any::known_dot(String::from_static(&LITERAL_6).to_any(), &member_functions::REPLACE).end_call(|| [String::from_static(&LITERAL_1).to_any(), String::from_static(&LITERAL_8).to_any()]) }, string_any("a$b"));
     static LITERAL_9: StaticString = ascii("$`");
-    check("before", scope(|| { Any::known_dot(String::from_static(&LITERAL_6).to_any(), &member_functions::REPLACE).end_call(|| Ok([String::from_static(&LITERAL_1).to_any(), String::from_static(&LITERAL_9).to_any()])) }), string_any("aab"));
+    check("before", || { Any::known_dot(String::from_static(&LITERAL_6).to_any(), &member_functions::REPLACE).end_call(|| [String::from_static(&LITERAL_1).to_any(), String::from_static(&LITERAL_9).to_any()]) }, string_any("aab"));
     static LITERAL_10: StaticString = ascii("$'");
-    check("after", scope(|| { Any::known_dot(String::from_static(&LITERAL_6).to_any(), &member_functions::REPLACE).end_call(|| Ok([String::from_static(&LITERAL_1).to_any(), String::from_static(&LITERAL_10).to_any()])) }), string_any("abb"));
+    check("after", || { Any::known_dot(String::from_static(&LITERAL_6).to_any(), &member_functions::REPLACE).end_call(|| [String::from_static(&LITERAL_1).to_any(), String::from_static(&LITERAL_10).to_any()]) }, string_any("abb"));
     static LITERAL_11: StaticString = ascii("$1$<n>$");
-    check("noCaptures", scope(|| { Any::known_dot(String::from_static(&LITERAL_6).to_any(), &member_functions::REPLACE).end_call(|| Ok([String::from_static(&LITERAL_1).to_any(), String::from_static(&LITERAL_11).to_any()])) }), string_any("a$1$<n>$b"));
+    check("noCaptures", || { Any::known_dot(String::from_static(&LITERAL_6).to_any(), &member_functions::REPLACE).end_call(|| [String::from_static(&LITERAL_1).to_any(), String::from_static(&LITERAL_11).to_any()]) }, string_any("a$1$<n>$b"));
     static LITERAL_12: StaticString = ascii("(...$0)=>$0");
-    check("function", scope(|| {
-        Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::REPLACE).end_call(|| Ok([String::from_static(&LITERAL_1).to_any(), { static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
+    check("function", || {
+        Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::REPLACE).end_call(|| [String::from_static(&LITERAL_1).to_any(), { static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Any {
             let _b54: Any = Any::rest(_args, 0).to_any();
-            Ok(_b54.clone())
-        } fjs_1 }, length: 0, text: Some(&LITERAL_12) }; Function::from_static(&VALUE).to_any() }]))
-    }), string_any("aX,1,aXbXbX"));
+            _b54.clone()
+        } fjs_1 }, length: 0, text: Some(&LITERAL_12) }; Function::from_static(&VALUE).to_any() }])
+    }, string_any("aX,1,aXbXbX"));
     static LITERAL_13: StaticString = ascii("(...$0)=>$0[0]");
-    check("functionMatch", scope(|| {
-        Any::known_dot(String::from_static(&LITERAL_6).to_any(), &member_functions::REPLACE).end_call(|| Ok([String::from_static(&LITERAL_1).to_any(), { static VALUE: StaticFunction = StaticFunction { code: { fn fjs_2(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
+    check("functionMatch", || {
+        Any::known_dot(String::from_static(&LITERAL_6).to_any(), &member_functions::REPLACE).end_call(|| [String::from_static(&LITERAL_1).to_any(), { static VALUE: StaticFunction = StaticFunction { code: { fn fjs_2(_self: &Function, _args: Values<'_>) -> Any {
             let _b92: Any = Any::rest(_args, 0).to_any();
             Any::dot(&_b92, f64_any(0x0)).end()
-        } fjs_2 }, length: 0, text: Some(&LITERAL_13) }; Function::from_static(&VALUE).to_any() }]))
-    }), string_any("aXb"));
+        } fjs_2 }, length: 0, text: Some(&LITERAL_13) }; Function::from_static(&VALUE).to_any() }])
+    }, string_any("aXb"));
     static LITERAL_14: StaticString = ascii("aundefinedb");
-    check("undefinedPattern", scope(|| { Any::known_dot(String::from_static(&LITERAL_14).to_any(), &member_functions::REPLACE).end_call(|| Ok([Nullish::Undefined.to_any(), String::from_static(&LITERAL_2).to_any()])) }), string_any("a-b"));
+    check("undefinedPattern", || { Any::known_dot(String::from_static(&LITERAL_14).to_any(), &member_functions::REPLACE).end_call(|| [Nullish::Undefined.to_any(), String::from_static(&LITERAL_2).to_any()]) }, string_any("a-b"));
     static LITERAL_15: StaticString = ascii("a1b");
-    check("numberPattern", scope(|| { Any::known_dot(String::from_static(&LITERAL_15).to_any(), &member_functions::REPLACE).end_call(|| Ok([f64_any(0x3ff0000000000000), f64_any(0x4000000000000000)])) }), string_any("a2b"));
-    check("noReplacement", scope(|| { Any::known_dot(String::from_static(&LITERAL_6).to_any(), &member_functions::REPLACE).end_call(|| Ok([String::from_static(&LITERAL_1).to_any()])) }), string_any("aundefinedb"));
+    check("numberPattern", || { Any::known_dot(String::from_static(&LITERAL_15).to_any(), &member_functions::REPLACE).end_call(|| [f64_any(0x3ff0000000000000), f64_any(0x4000000000000000)]) }, string_any("a2b"));
+    check("noReplacement", || { Any::known_dot(String::from_static(&LITERAL_6).to_any(), &member_functions::REPLACE).end_call(|| [String::from_static(&LITERAL_1).to_any()]) }, string_any("aundefinedb"));
     static LITERAL_16: StaticString = ascii("(...$0)=>$0[0].x");
     static LITERAL_17: StaticString = ascii("x");
-    check("undefinedAnswer", scope(|| {
-        Any::known_dot(String::from_static(&LITERAL_6).to_any(), &member_functions::REPLACE).end_call(|| Ok([String::from_static(&LITERAL_1).to_any(), { static VALUE: StaticFunction = StaticFunction { code: { fn fjs_3(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
+    check("undefinedAnswer", || {
+        Any::known_dot(String::from_static(&LITERAL_6).to_any(), &member_functions::REPLACE).end_call(|| [String::from_static(&LITERAL_1).to_any(), { static VALUE: StaticFunction = StaticFunction { code: { fn fjs_3(_self: &Function, _args: Values<'_>) -> Any {
             let _b132: Any = Any::rest(_args, 0).to_any();
-            Any::dot(&(Any::dot(&_b132, f64_any(0x0)).end())?, String::from_static(&LITERAL_17).to_any()).end()
-        } fjs_3 }, length: 0, text: Some(&LITERAL_16) }; Function::from_static(&VALUE).to_any() }]))
-    }), string_any("aundefinedb"));
+            Any::dot(&Any::dot(&_b132, f64_any(0x0)).end(), String::from_static(&LITERAL_17).to_any()).end()
+        } fjs_3 }, length: 0, text: Some(&LITERAL_16) }; Function::from_static(&VALUE).to_any() }])
+    }, string_any("aundefinedb"));
 }

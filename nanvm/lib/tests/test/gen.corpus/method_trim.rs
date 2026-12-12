@@ -12,15 +12,15 @@ const fn utf16(units: &'static [u16]) -> StaticString {
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn run() {
     static LITERAL_0: StaticString = utf16(&[32, 9, 10, 65279, 97, 32, 98, 12288, 13, 10]);
-    check("padded", scope(|| { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::TRIM).end_call(|| Ok([])) }), string_any("a b"));
+    check("padded", || { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::TRIM).end_call(|| []) }, string_any("a b"));
     static LITERAL_1: StaticString = ascii("a  b");
-    check("inner", scope(|| { Any::known_dot(String::from_static(&LITERAL_1).to_any(), &member_functions::TRIM).end_call(|| Ok([])) }), string_any("a  b"));
+    check("inner", || { Any::known_dot(String::from_static(&LITERAL_1).to_any(), &member_functions::TRIM).end_call(|| []) }, string_any("a  b"));
     static LITERAL_2: StaticString = ascii(" \t ");
-    check("blank", scope(|| { Any::known_dot(String::from_static(&LITERAL_2).to_any(), &member_functions::TRIM).end_call(|| Ok([])) }), string_any(""));
+    check("blank", || { Any::known_dot(String::from_static(&LITERAL_2).to_any(), &member_functions::TRIM).end_call(|| []) }, string_any(""));
     use nanvm_lib::vm::known_strings::EMPTY as LITERAL_3;
-    check("empty", scope(|| { Any::known_dot(String::from_static(&LITERAL_3).to_any(), &member_functions::TRIM).end_call(|| Ok([])) }), string_any(""));
+    check("empty", || { Any::known_dot(String::from_static(&LITERAL_3).to_any(), &member_functions::TRIM).end_call(|| []) }, string_any(""));
     static LITERAL_4: StaticString = utf16(&[133, 97, 133]);
-    check("nextLineIsNotSpace", scope(|| { Any::known_dot(String::from_static(&LITERAL_4).to_any(), &member_functions::TRIM).end_call(|| Ok([])) }), string_any("a"));
+    check("nextLineIsNotSpace", || { Any::known_dot(String::from_static(&LITERAL_4).to_any(), &member_functions::TRIM).end_call(|| []) }, string_any("a"));
     static LITERAL_5: StaticString = ascii(" a ");
-    check("argumentIgnored", scope(|| { Any::known_dot(String::from_static(&LITERAL_5).to_any(), &member_functions::TRIM).end_call(|| Ok([f64_any(0x3ff0000000000000)])) }), string_any("a"));
+    check("argumentIgnored", || { Any::known_dot(String::from_static(&LITERAL_5).to_any(), &member_functions::TRIM).end_call(|| [f64_any(0x3ff0000000000000)]) }, string_any("a"));
 }

@@ -9,7 +9,6 @@ use nanvm_lib::vm::{Any, Nullish, String, ToAny};
 /// An export of the compiled module, which is an effect.
 fn export(name: &str) -> Any {
     nanvm_lib::vm::exports(effect::module)
-        .unwrap()
         .own_property(&String::from_utf8(name))
         .unwrap()
 }
@@ -32,6 +31,7 @@ fn a_chain_of_commands() {
 
 /// A continuation that throws ends the run with what it threw.
 #[test]
+#[cfg(panic = "unwind")]
 fn a_language_throw_ends_the_run() {
     assert!(run(export("thrown"), |_, payload| Ok(payload)).is_err());
 }

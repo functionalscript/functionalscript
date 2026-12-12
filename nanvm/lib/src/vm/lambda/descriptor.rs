@@ -2,9 +2,9 @@
 //! An object's own property takes precedence, even when its value is undefined.
 //! A live optional chain binds the member before evaluating the call arguments.
 
-use crate::vm::{Any, Array, BigInt, Function, Number, Object, StaticString, String, error};
+use crate::vm::{Any, Array, BigInt, Function, Number, Object, StaticString, String, error, throw};
 
-type MemberFn<T> = fn(T, &[Any]) -> Result<Any, Any>;
+type MemberFn<T> = fn(T, &[Any]) -> Any;
 
 pub(super) fn argument(args: &[Any], index: usize) -> Any {
     args.get(index).cloned().unwrap_or_else(Any::undefined)
@@ -46,14 +46,14 @@ impl MemberFunction {
         }
     }
 
-    pub(crate) fn bind(&self, receiver: Any) -> Result<Bound, Any> {
+    pub(crate) fn bind(&self, receiver: Any) -> Bound {
         if let Any::Object(object) = &receiver
             && let Some(value) = object.own_property(&String::from_static(self.key))
         {
-            return Ok(Bound::Property(value));
+            return Bound::Property(value);
         }
         let bound = match receiver {
-            Any::Nullish(_) => return Err(error::nullish_to_object()),
+            Any::Nullish(_) => throw(error::nullish_to_object()),
             Any::String(value) => self.string.map(|f| Bound::String(value, f)),
             Any::Array(value) => self.array.map(|f| Bound::Array(value, f)),
             Any::Number(value) => self.number.map(|f| Bound::Number(value, f)),
@@ -62,12 +62,12 @@ impl MemberFunction {
             Any::Function(value) => self.function.map(|f| Bound::Function(value, f)),
             Any::Object(value) => self.object.map(|f| Bound::Object(value, f)),
         };
-        Ok(bound.unwrap_or_else(|| Bound::Property(Any::undefined())))
+        bound.unwrap_or_else(|| Bound::Property(Any::undefined()))
     }
 }
 
 impl Bound {
-    pub(super) fn call(self, args: &[Any]) -> Result<Any, Any> {
+    pub(super) fn call(self, args: &[Any]) -> Any {
         match self {
             Self::Property(callee) => callee.call_slice(args),
             Self::String(value, f) => f(value, args),
@@ -85,23 +85,25 @@ impl Bound {
     }
 }
 
-pub(super) fn to_string<T: Into<Any>>(receiver: T, args: &[Any]) -> Result<Any, Any> {
+pub(super) fn to_string<T: Into<Any>>(receiver: T, args: &[Any]) -> Any {
     super::method::to_string_radix(receiver.into(), argument(args, 0))
 }
 
 /// Fixed argument lists borrow a stack array; spread lists lend their VM storage.
 pub trait MemberArguments {
-    fn with_arguments<R>(self, call: impl FnOnce(&[Any]) -> Result<R, Any>) -> Result<R, Any>;
+    fn with_arguments<R>(self, call: impl FnOnce(&[Any]) -> R) -> R;
 }
 
 impl<const N: usize> MemberArguments for [Any; N] {
-    fn with_arguments<R>(self, call: impl FnOnce(&[Any]) -> Result<R, Any>) -> Result<R, Any> {
+    fn with_arguments<R>(self, call: impl FnOnce(&[Any]) -> R) -> R {
         call(&self)
     }
 }
 
 impl MemberArguments for Any {
-    fn with_arguments<R>(self, call: impl FnOnce(&[Any]) -> Result<R, Any>) -> Result<R, Any> {
-        Array::try_from(self)?.with_slice(call)
+    fn with_arguments<R>(self, call: impl FnOnce(&[Any]) -> R) -> R {
+        Array::try_from(self)
+            .unwrap_or_else(|e| throw(e))
+            .with_slice(call)
     }
 }

@@ -8,12 +8,12 @@ use nanvm_lib::vm::{
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
-pub fn module() -> Result<Any, Any> {
+pub fn module() -> Any {
     static LITERAL_0: StaticString = ascii("default");
     static LITERAL_1: StaticString = ascii("1");
-    Ok([(String::from_static(&LITERAL_0), {
+    [(String::from_static(&LITERAL_0), {
         static ARRAY_0: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x4024000000000000)), StaticAny::Number(f64::from_bits(0x4034000000000000)), StaticAny::Number(f64::from_bits(0x403e000000000000))]);
         let _b0: Any = Array::from_static(&ARRAY_0).to_any();
-        [(Any::known_dot(_b0.clone(), &member_functions::AT).end_call(|| Ok([f64_any(0x0)])))?, (Any::known_dot(_b0.clone(), &member_functions::AT).end_call(|| Ok([f64_any(0xbff0000000000000)])))?, (strict_eq((Any::known_dot(_b0.clone(), &member_functions::AT).end_call(|| Ok([f64_any(0x4008000000000000)])))?, Nullish::Undefined.to_any()))?, (strict_eq((Any::known_dot(_b0.clone(), &member_functions::AT).end_call(|| Ok([f64_any(0xc010000000000000)])))?, Nullish::Undefined.to_any()))?, (Any::known_dot(_b0.clone(), &member_functions::AT).end_call(|| Ok([f64_any(0x3ffb333333333333)])))?, (Any::known_dot(_b0.clone(), &member_functions::AT).end_call(|| Ok([String::from_static(&LITERAL_1).to_any()])))?, (Any::known_dot(_b0.clone(), &member_functions::AT).end_call(|| Ok([])))?].to_array().to_any()
-    })].to_object().to_any())
+        [Any::known_dot(_b0.clone(), &member_functions::AT).end_call(|| [f64_any(0x0)]), Any::known_dot(_b0.clone(), &member_functions::AT).end_call(|| [f64_any(0xbff0000000000000)]), strict_eq(Any::known_dot(_b0.clone(), &member_functions::AT).end_call(|| [f64_any(0x4008000000000000)]), Nullish::Undefined.to_any()), strict_eq(Any::known_dot(_b0.clone(), &member_functions::AT).end_call(|| [f64_any(0xc010000000000000)]), Nullish::Undefined.to_any()), Any::known_dot(_b0.clone(), &member_functions::AT).end_call(|| [f64_any(0x3ffb333333333333)]), Any::known_dot(_b0.clone(), &member_functions::AT).end_call(|| [String::from_static(&LITERAL_1).to_any()]), Any::known_dot(_b0.clone(), &member_functions::AT).end_call(|| [])].to_array().to_any()
+    })].to_object().to_any()
 }

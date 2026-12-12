@@ -19,7 +19,7 @@ mod tests {
     use crate::vm::{Any, Function, String, ToAny, ToArray};
 
     fn function(length: u32) -> Function {
-        Function::static_function(|_, _| Ok(Any::undefined()), length, [].to_array(), None)
+        Function::static_function(|_, _| Any::undefined(), length, [].to_array(), None)
     }
 
     #[test]

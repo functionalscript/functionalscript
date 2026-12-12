@@ -8,23 +8,23 @@ use nanvm_lib::vm::{
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
-pub fn module() -> Result<Any, Any> {
+pub fn module() -> Any {
     static LITERAL_0: StaticString = ascii("(...$0)=>{const $1=$0[0];const $2=[$1,$1];return [$2,$2];}");
     static LITERAL_1: StaticString = ascii("actual");
     static LITERAL_2: StaticString = ascii("default");
     static LITERAL_3: StaticString = ascii("expected");
-    static FUNCTION_4: StaticFunction = StaticFunction { code: { fn fjs_4(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
+    static FUNCTION_4: StaticFunction = StaticFunction { code: { fn fjs_4(_self: &Function, _args: Values<'_>) -> Any {
         let _b194: Any = Any::rest(_args, 0).to_any();
-        let _b1: Any = (Any::dot(&_b194, f64_any(0x0)).end())?;
+        let _b1: Any = Any::dot(&_b194, f64_any(0x0)).end();
         let _b2: Any = [_b1.clone(), _b1.clone()].to_array().to_any();
-        Ok([_b2.clone(), _b2.clone()].to_array().to_any())
+        [_b2.clone(), _b2.clone()].to_array().to_any()
     } fjs_4 }, length: 0, text: Some(&LITERAL_0) };
     let _b4: Any = Function::from_static(&FUNCTION_4).to_any();
-    Ok([(String::from_static(&LITERAL_1), [(String::from_static(&LITERAL_2), (Any::call_refs(&_b4, &[&f64_any(0x3ff0000000000000)]))?)].to_object().to_any()), (String::from_static(&LITERAL_3), {
+    [(String::from_static(&LITERAL_1), [(String::from_static(&LITERAL_2), Any::call_refs(&_b4, &[&f64_any(0x3ff0000000000000)]))].to_object().to_any()), (String::from_static(&LITERAL_3), {
         static ARRAY_7: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x3ff0000000000000)), StaticAny::Number(f64::from_bits(0x3ff0000000000000))]);
         let _b7: Any = Array::from_static(&ARRAY_7).to_any();
         { static VALUE: StaticArray = StaticArray(&[StaticAny::Array(&ARRAY_7), StaticAny::Array(&ARRAY_7)]); Array::from_static(&VALUE).to_any() }
-    })].to_object().to_any())
+    })].to_object().to_any()
 }
 
 #[rustfmt::skip]

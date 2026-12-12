@@ -18,100 +18,100 @@ pub fn run() {
     let empty_array: Any = Array::default().to_any();
     let string_array: Any = [string_any("0")].to_array().to_any();
     let object: Any = [(string_key("0"), string_any("0"))].to_object().to_any();
-    let first: Any = Function::static_function({ fn fjs_2(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
+    let first: Any = Function::static_function({ fn fjs_2(_self: &Function, _args: Values<'_>) -> Any {
         let _b89: Any = Any::rest(_args, 0).to_any();
         Any::dot(&_b89, f64_any(0x0)).end()
     } fjs_2 }, 0, [], Some("(...$0)=>$0[0]")).to_any();
     static LITERAL_0: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000000, 0x0000000000000001]);
-    check("wideBigintByItself", scope(|| { strict_ne(BigInt::from_static(&LITERAL_0).to_any(), BigInt::from_static(&LITERAL_0).to_any()) }), false.to_any());
-    check("wideBigintByItselfSwapped", scope(|| { strict_ne(BigInt::from_static(&LITERAL_0).to_any(), BigInt::from_static(&LITERAL_0).to_any()) }), false.to_any());
+    check("wideBigintByItself", || { strict_ne(BigInt::from_static(&LITERAL_0).to_any(), BigInt::from_static(&LITERAL_0).to_any()) }, false.to_any());
+    check("wideBigintByItselfSwapped", || { strict_ne(BigInt::from_static(&LITERAL_0).to_any(), BigInt::from_static(&LITERAL_0).to_any()) }, false.to_any());
     static LITERAL_1: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000001, 0x0000000000000001]);
-    check("wideBigintByNext", scope(|| { strict_ne(BigInt::from_static(&LITERAL_0).to_any(), BigInt::from_static(&LITERAL_1).to_any()) }), true.to_any());
-    check("wideBigintByNextSwapped", scope(|| { strict_ne(BigInt::from_static(&LITERAL_1).to_any(), BigInt::from_static(&LITERAL_0).to_any()) }), true.to_any());
-    check("nullByNull", scope(|| { strict_ne(Nullish::Null.to_any(), Nullish::Null.to_any()) }), false.to_any());
-    check("nullByNullSwapped", scope(|| { strict_ne(Nullish::Null.to_any(), Nullish::Null.to_any()) }), false.to_any());
-    check("undefinedByUndefined", scope(|| { strict_ne(Nullish::Undefined.to_any(), Nullish::Undefined.to_any()) }), false.to_any());
-    check("undefinedByUndefinedSwapped", scope(|| { strict_ne(Nullish::Undefined.to_any(), Nullish::Undefined.to_any()) }), false.to_any());
-    check("nullByUndefined", scope(|| { strict_ne(Nullish::Null.to_any(), Nullish::Undefined.to_any()) }), true.to_any());
-    check("nullByUndefinedSwapped", scope(|| { strict_ne(Nullish::Undefined.to_any(), Nullish::Null.to_any()) }), true.to_any());
-    check("trueByTrue", scope(|| { strict_ne(true.to_any(), true.to_any()) }), false.to_any());
-    check("trueByTrueSwapped", scope(|| { strict_ne(true.to_any(), true.to_any()) }), false.to_any());
-    check("falseByFalse", scope(|| { strict_ne(false.to_any(), false.to_any()) }), false.to_any());
-    check("falseByFalseSwapped", scope(|| { strict_ne(false.to_any(), false.to_any()) }), false.to_any());
-    check("trueByFalse", scope(|| { strict_ne(true.to_any(), false.to_any()) }), true.to_any());
-    check("trueByFalseSwapped", scope(|| { strict_ne(false.to_any(), true.to_any()) }), true.to_any());
-    check("falseByUndefined", scope(|| { strict_ne(false.to_any(), Nullish::Undefined.to_any()) }), true.to_any());
-    check("falseByUndefinedSwapped", scope(|| { strict_ne(Nullish::Undefined.to_any(), false.to_any()) }), true.to_any());
-    check("falseByNull", scope(|| { strict_ne(false.to_any(), Nullish::Null.to_any()) }), true.to_any());
-    check("falseByNullSwapped", scope(|| { strict_ne(Nullish::Null.to_any(), false.to_any()) }), true.to_any());
-    check("numberBySameNumber", scope(|| { strict_ne(f64_any(0x4002666666666666), f64_any(0x4002666666666666)) }), false.to_any());
-    check("numberBySameNumberSwapped", scope(|| { strict_ne(f64_any(0x4002666666666666), f64_any(0x4002666666666666)) }), false.to_any());
-    check("numberByOtherNumber", scope(|| { strict_ne(f64_any(0x4002666666666666), f64_any(0xc01599999999999a)) }), true.to_any());
-    check("numberByOtherNumberSwapped", scope(|| { strict_ne(f64_any(0xc01599999999999a), f64_any(0x4002666666666666)) }), true.to_any());
-    check("nanByNan", scope(|| { strict_ne(f64_any(0x7ff8000000000000), f64_any(0x7ff8000000000000)) }), true.to_any());
-    check("nanByNanSwapped", scope(|| { strict_ne(f64_any(0x7ff8000000000000), f64_any(0x7ff8000000000000)) }), true.to_any());
-    check("zeroByNegativeZero", scope(|| { strict_ne(f64_any(0x0), f64_any(0x8000000000000000)) }), false.to_any());
-    check("zeroByNegativeZeroSwapped", scope(|| { strict_ne(f64_any(0x8000000000000000), f64_any(0x0)) }), false.to_any());
-    check("infinityByInfinity", scope(|| { strict_ne(f64_any(0x7ff0000000000000), f64_any(0x7ff0000000000000)) }), false.to_any());
-    check("infinityByInfinitySwapped", scope(|| { strict_ne(f64_any(0x7ff0000000000000), f64_any(0x7ff0000000000000)) }), false.to_any());
-    check("negativeInfinityByNegativeInfinity", scope(|| { strict_ne(f64_any(0xfff0000000000000), f64_any(0xfff0000000000000)) }), false.to_any());
-    check("negativeInfinityByNegativeInfinitySwapped", scope(|| { strict_ne(f64_any(0xfff0000000000000), f64_any(0xfff0000000000000)) }), false.to_any());
-    check("infinityByNegativeInfinity", scope(|| { strict_ne(f64_any(0x7ff0000000000000), f64_any(0xfff0000000000000)) }), true.to_any());
-    check("infinityByNegativeInfinitySwapped", scope(|| { strict_ne(f64_any(0xfff0000000000000), f64_any(0x7ff0000000000000)) }), true.to_any());
-    check("undefinedByNan", scope(|| { strict_ne(Nullish::Undefined.to_any(), f64_any(0x7ff8000000000000)) }), true.to_any());
-    check("undefinedByNanSwapped", scope(|| { strict_ne(f64_any(0x7ff8000000000000), Nullish::Undefined.to_any()) }), true.to_any());
-    check("undefinedByZero", scope(|| { strict_ne(Nullish::Undefined.to_any(), f64_any(0x0)) }), true.to_any());
-    check("undefinedByZeroSwapped", scope(|| { strict_ne(f64_any(0x0), Nullish::Undefined.to_any()) }), true.to_any());
+    check("wideBigintByNext", || { strict_ne(BigInt::from_static(&LITERAL_0).to_any(), BigInt::from_static(&LITERAL_1).to_any()) }, true.to_any());
+    check("wideBigintByNextSwapped", || { strict_ne(BigInt::from_static(&LITERAL_1).to_any(), BigInt::from_static(&LITERAL_0).to_any()) }, true.to_any());
+    check("nullByNull", || { strict_ne(Nullish::Null.to_any(), Nullish::Null.to_any()) }, false.to_any());
+    check("nullByNullSwapped", || { strict_ne(Nullish::Null.to_any(), Nullish::Null.to_any()) }, false.to_any());
+    check("undefinedByUndefined", || { strict_ne(Nullish::Undefined.to_any(), Nullish::Undefined.to_any()) }, false.to_any());
+    check("undefinedByUndefinedSwapped", || { strict_ne(Nullish::Undefined.to_any(), Nullish::Undefined.to_any()) }, false.to_any());
+    check("nullByUndefined", || { strict_ne(Nullish::Null.to_any(), Nullish::Undefined.to_any()) }, true.to_any());
+    check("nullByUndefinedSwapped", || { strict_ne(Nullish::Undefined.to_any(), Nullish::Null.to_any()) }, true.to_any());
+    check("trueByTrue", || { strict_ne(true.to_any(), true.to_any()) }, false.to_any());
+    check("trueByTrueSwapped", || { strict_ne(true.to_any(), true.to_any()) }, false.to_any());
+    check("falseByFalse", || { strict_ne(false.to_any(), false.to_any()) }, false.to_any());
+    check("falseByFalseSwapped", || { strict_ne(false.to_any(), false.to_any()) }, false.to_any());
+    check("trueByFalse", || { strict_ne(true.to_any(), false.to_any()) }, true.to_any());
+    check("trueByFalseSwapped", || { strict_ne(false.to_any(), true.to_any()) }, true.to_any());
+    check("falseByUndefined", || { strict_ne(false.to_any(), Nullish::Undefined.to_any()) }, true.to_any());
+    check("falseByUndefinedSwapped", || { strict_ne(Nullish::Undefined.to_any(), false.to_any()) }, true.to_any());
+    check("falseByNull", || { strict_ne(false.to_any(), Nullish::Null.to_any()) }, true.to_any());
+    check("falseByNullSwapped", || { strict_ne(Nullish::Null.to_any(), false.to_any()) }, true.to_any());
+    check("numberBySameNumber", || { strict_ne(f64_any(0x4002666666666666), f64_any(0x4002666666666666)) }, false.to_any());
+    check("numberBySameNumberSwapped", || { strict_ne(f64_any(0x4002666666666666), f64_any(0x4002666666666666)) }, false.to_any());
+    check("numberByOtherNumber", || { strict_ne(f64_any(0x4002666666666666), f64_any(0xc01599999999999a)) }, true.to_any());
+    check("numberByOtherNumberSwapped", || { strict_ne(f64_any(0xc01599999999999a), f64_any(0x4002666666666666)) }, true.to_any());
+    check("nanByNan", || { strict_ne(f64_any(0x7ff8000000000000), f64_any(0x7ff8000000000000)) }, true.to_any());
+    check("nanByNanSwapped", || { strict_ne(f64_any(0x7ff8000000000000), f64_any(0x7ff8000000000000)) }, true.to_any());
+    check("zeroByNegativeZero", || { strict_ne(f64_any(0x0), f64_any(0x8000000000000000)) }, false.to_any());
+    check("zeroByNegativeZeroSwapped", || { strict_ne(f64_any(0x8000000000000000), f64_any(0x0)) }, false.to_any());
+    check("infinityByInfinity", || { strict_ne(f64_any(0x7ff0000000000000), f64_any(0x7ff0000000000000)) }, false.to_any());
+    check("infinityByInfinitySwapped", || { strict_ne(f64_any(0x7ff0000000000000), f64_any(0x7ff0000000000000)) }, false.to_any());
+    check("negativeInfinityByNegativeInfinity", || { strict_ne(f64_any(0xfff0000000000000), f64_any(0xfff0000000000000)) }, false.to_any());
+    check("negativeInfinityByNegativeInfinitySwapped", || { strict_ne(f64_any(0xfff0000000000000), f64_any(0xfff0000000000000)) }, false.to_any());
+    check("infinityByNegativeInfinity", || { strict_ne(f64_any(0x7ff0000000000000), f64_any(0xfff0000000000000)) }, true.to_any());
+    check("infinityByNegativeInfinitySwapped", || { strict_ne(f64_any(0xfff0000000000000), f64_any(0x7ff0000000000000)) }, true.to_any());
+    check("undefinedByNan", || { strict_ne(Nullish::Undefined.to_any(), f64_any(0x7ff8000000000000)) }, true.to_any());
+    check("undefinedByNanSwapped", || { strict_ne(f64_any(0x7ff8000000000000), Nullish::Undefined.to_any()) }, true.to_any());
+    check("undefinedByZero", || { strict_ne(Nullish::Undefined.to_any(), f64_any(0x0)) }, true.to_any());
+    check("undefinedByZeroSwapped", || { strict_ne(f64_any(0x0), Nullish::Undefined.to_any()) }, true.to_any());
     static LITERAL_2: StaticString = ascii("hello");
-    check("stringBySameString", scope(|| { strict_ne(String::from_static(&LITERAL_2).to_any(), String::from_static(&LITERAL_2).to_any()) }), false.to_any());
-    check("stringBySameStringSwapped", scope(|| { strict_ne(String::from_static(&LITERAL_2).to_any(), String::from_static(&LITERAL_2).to_any()) }), false.to_any());
+    check("stringBySameString", || { strict_ne(String::from_static(&LITERAL_2).to_any(), String::from_static(&LITERAL_2).to_any()) }, false.to_any());
+    check("stringBySameStringSwapped", || { strict_ne(String::from_static(&LITERAL_2).to_any(), String::from_static(&LITERAL_2).to_any()) }, false.to_any());
     static LITERAL_3: StaticString = ascii("world");
-    check("stringByOtherString", scope(|| { strict_ne(String::from_static(&LITERAL_2).to_any(), String::from_static(&LITERAL_3).to_any()) }), true.to_any());
-    check("stringByOtherStringSwapped", scope(|| { strict_ne(String::from_static(&LITERAL_3).to_any(), String::from_static(&LITERAL_2).to_any()) }), true.to_any());
+    check("stringByOtherString", || { strict_ne(String::from_static(&LITERAL_2).to_any(), String::from_static(&LITERAL_3).to_any()) }, true.to_any());
+    check("stringByOtherStringSwapped", || { strict_ne(String::from_static(&LITERAL_3).to_any(), String::from_static(&LITERAL_2).to_any()) }, true.to_any());
     use nanvm_lib::vm::known_strings::ZERO as LITERAL_4;
-    check("zeroByStringZero", scope(|| { strict_ne(f64_any(0x0), String::from_static(&LITERAL_4).to_any()) }), true.to_any());
-    check("zeroByStringZeroSwapped", scope(|| { strict_ne(String::from_static(&LITERAL_4).to_any(), f64_any(0x0)) }), true.to_any());
+    check("zeroByStringZero", || { strict_ne(f64_any(0x0), String::from_static(&LITERAL_4).to_any()) }, true.to_any());
+    check("zeroByStringZeroSwapped", || { strict_ne(String::from_static(&LITERAL_4).to_any(), f64_any(0x0)) }, true.to_any());
     static LITERAL_5: StaticBigInt = bigint(Sign::Positive, &[0x000000000000000c]);
-    check("bigintBySameBigint", scope(|| { strict_ne(BigInt::from_static(&LITERAL_5).to_any(), BigInt::from_static(&LITERAL_5).to_any()) }), false.to_any());
-    check("bigintBySameBigintSwapped", scope(|| { strict_ne(BigInt::from_static(&LITERAL_5).to_any(), BigInt::from_static(&LITERAL_5).to_any()) }), false.to_any());
+    check("bigintBySameBigint", || { strict_ne(BigInt::from_static(&LITERAL_5).to_any(), BigInt::from_static(&LITERAL_5).to_any()) }, false.to_any());
+    check("bigintBySameBigintSwapped", || { strict_ne(BigInt::from_static(&LITERAL_5).to_any(), BigInt::from_static(&LITERAL_5).to_any()) }, false.to_any());
     static LITERAL_6: StaticBigInt = bigint(Sign::Negative, &[0x000000000000000c]);
-    check("bigintByNegatedBigint", scope(|| { strict_ne(BigInt::from_static(&LITERAL_5).to_any(), BigInt::from_static(&LITERAL_6).to_any()) }), true.to_any());
-    check("bigintByNegatedBigintSwapped", scope(|| { strict_ne(BigInt::from_static(&LITERAL_6).to_any(), BigInt::from_static(&LITERAL_5).to_any()) }), true.to_any());
+    check("bigintByNegatedBigint", || { strict_ne(BigInt::from_static(&LITERAL_5).to_any(), BigInt::from_static(&LITERAL_6).to_any()) }, true.to_any());
+    check("bigintByNegatedBigintSwapped", || { strict_ne(BigInt::from_static(&LITERAL_6).to_any(), BigInt::from_static(&LITERAL_5).to_any()) }, true.to_any());
     static LITERAL_7: StaticBigInt = bigint(Sign::Positive, &[0x000000000000000d]);
-    check("bigintByOtherBigint", scope(|| { strict_ne(BigInt::from_static(&LITERAL_5).to_any(), BigInt::from_static(&LITERAL_7).to_any()) }), true.to_any());
-    check("bigintByOtherBigintSwapped", scope(|| { strict_ne(BigInt::from_static(&LITERAL_7).to_any(), BigInt::from_static(&LITERAL_5).to_any()) }), true.to_any());
+    check("bigintByOtherBigint", || { strict_ne(BigInt::from_static(&LITERAL_5).to_any(), BigInt::from_static(&LITERAL_7).to_any()) }, true.to_any());
+    check("bigintByOtherBigintSwapped", || { strict_ne(BigInt::from_static(&LITERAL_7).to_any(), BigInt::from_static(&LITERAL_5).to_any()) }, true.to_any());
     static LITERAL_8: StaticString = ascii("12");
-    check("twelveByStringTwelve", scope(|| { strict_ne(BigInt::from_static(&LITERAL_5).to_any(), String::from_static(&LITERAL_8).to_any()) }), true.to_any());
-    check("twelveByStringTwelveSwapped", scope(|| { strict_ne(String::from_static(&LITERAL_8).to_any(), BigInt::from_static(&LITERAL_5).to_any()) }), true.to_any());
-    check("arrayByItself", scope(|| { strict_ne(empty_array.clone(), empty_array.clone()) }), false.to_any());
-    check("arrayByItselfSwapped", scope(|| { strict_ne(empty_array.clone(), empty_array.clone()) }), false.to_any());
-    check("arrayByEqualArray", scope(|| { strict_ne({ static VALUE: StaticArray = StaticArray(&[]); Array::from_static(&VALUE).to_any() }, { static VALUE: StaticArray = StaticArray(&[]); Array::from_static(&VALUE).to_any() }) }), true.to_any());
-    check("arrayByEqualArraySwapped", scope(|| { strict_ne({ static VALUE: StaticArray = StaticArray(&[]); Array::from_static(&VALUE).to_any() }, { static VALUE: StaticArray = StaticArray(&[]); Array::from_static(&VALUE).to_any() }) }), true.to_any());
-    check("stringArrayByItself", scope(|| { strict_ne(string_array.clone(), string_array.clone()) }), false.to_any());
-    check("stringArrayByItselfSwapped", scope(|| { strict_ne(string_array.clone(), string_array.clone()) }), false.to_any());
-    check("objectByItself", scope(|| { strict_ne(object.clone(), object.clone()) }), false.to_any());
-    check("objectByItselfSwapped", scope(|| { strict_ne(object.clone(), object.clone()) }), false.to_any());
-    check("objectByEqualObject", scope(|| { strict_ne(object.clone(), { static VALUE: StaticObject = StaticObject(&[(&LITERAL_4, StaticAny::String(&LITERAL_4))]); Object::from_static(&VALUE).to_any() }) }), true.to_any());
-    check("objectByEqualObjectSwapped", scope(|| { strict_ne({ static VALUE: StaticObject = StaticObject(&[(&LITERAL_4, StaticAny::String(&LITERAL_4))]); Object::from_static(&VALUE).to_any() }, object.clone()) }), true.to_any());
-    check("functionByItself", scope(|| { strict_ne(first.clone(), first.clone()) }), false.to_any());
-    check("functionByItselfSwapped", scope(|| { strict_ne(first.clone(), first.clone()) }), false.to_any());
+    check("twelveByStringTwelve", || { strict_ne(BigInt::from_static(&LITERAL_5).to_any(), String::from_static(&LITERAL_8).to_any()) }, true.to_any());
+    check("twelveByStringTwelveSwapped", || { strict_ne(String::from_static(&LITERAL_8).to_any(), BigInt::from_static(&LITERAL_5).to_any()) }, true.to_any());
+    check("arrayByItself", || { strict_ne(empty_array.clone(), empty_array.clone()) }, false.to_any());
+    check("arrayByItselfSwapped", || { strict_ne(empty_array.clone(), empty_array.clone()) }, false.to_any());
+    check("arrayByEqualArray", || { strict_ne({ static VALUE: StaticArray = StaticArray(&[]); Array::from_static(&VALUE).to_any() }, { static VALUE: StaticArray = StaticArray(&[]); Array::from_static(&VALUE).to_any() }) }, true.to_any());
+    check("arrayByEqualArraySwapped", || { strict_ne({ static VALUE: StaticArray = StaticArray(&[]); Array::from_static(&VALUE).to_any() }, { static VALUE: StaticArray = StaticArray(&[]); Array::from_static(&VALUE).to_any() }) }, true.to_any());
+    check("stringArrayByItself", || { strict_ne(string_array.clone(), string_array.clone()) }, false.to_any());
+    check("stringArrayByItselfSwapped", || { strict_ne(string_array.clone(), string_array.clone()) }, false.to_any());
+    check("objectByItself", || { strict_ne(object.clone(), object.clone()) }, false.to_any());
+    check("objectByItselfSwapped", || { strict_ne(object.clone(), object.clone()) }, false.to_any());
+    check("objectByEqualObject", || { strict_ne(object.clone(), { static VALUE: StaticObject = StaticObject(&[(&LITERAL_4, StaticAny::String(&LITERAL_4))]); Object::from_static(&VALUE).to_any() }) }, true.to_any());
+    check("objectByEqualObjectSwapped", || { strict_ne({ static VALUE: StaticObject = StaticObject(&[(&LITERAL_4, StaticAny::String(&LITERAL_4))]); Object::from_static(&VALUE).to_any() }, object.clone()) }, true.to_any());
+    check("functionByItself", || { strict_ne(first.clone(), first.clone()) }, false.to_any());
+    check("functionByItselfSwapped", || { strict_ne(first.clone(), first.clone()) }, false.to_any());
     static LITERAL_9: StaticString = ascii("(...$0)=>$0[0]");
-    check("functionBySameText", scope(|| {
-        strict_ne({ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_2(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
+    check("functionBySameText", || {
+        strict_ne({ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_2(_self: &Function, _args: Values<'_>) -> Any {
             let _b101: Any = Any::rest(_args, 0).to_any();
             Any::dot(&_b101, f64_any(0x0)).end()
-        } fjs_2 }, length: 0, text: Some(&LITERAL_9) }; Function::from_static(&VALUE).to_any() }, { static VALUE: StaticFunction = StaticFunction { code: { fn fjs_5(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
+        } fjs_2 }, length: 0, text: Some(&LITERAL_9) }; Function::from_static(&VALUE).to_any() }, { static VALUE: StaticFunction = StaticFunction { code: { fn fjs_5(_self: &Function, _args: Values<'_>) -> Any {
             let _b218: Any = Any::rest(_args, 0).to_any();
             Any::dot(&_b218, f64_any(0x0)).end()
         } fjs_5 }, length: 0, text: Some(&LITERAL_9) }; Function::from_static(&VALUE).to_any() })
-    }), true.to_any());
-    check("functionBySameTextSwapped", scope(|| {
-        strict_ne({ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_2(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
+    }, true.to_any());
+    check("functionBySameTextSwapped", || {
+        strict_ne({ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_2(_self: &Function, _args: Values<'_>) -> Any {
             let _b101: Any = Any::rest(_args, 0).to_any();
             Any::dot(&_b101, f64_any(0x0)).end()
-        } fjs_2 }, length: 0, text: Some(&LITERAL_9) }; Function::from_static(&VALUE).to_any() }, { static VALUE: StaticFunction = StaticFunction { code: { fn fjs_5(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
+        } fjs_2 }, length: 0, text: Some(&LITERAL_9) }; Function::from_static(&VALUE).to_any() }, { static VALUE: StaticFunction = StaticFunction { code: { fn fjs_5(_self: &Function, _args: Values<'_>) -> Any {
             let _b218: Any = Any::rest(_args, 0).to_any();
             Any::dot(&_b218, f64_any(0x0)).end()
         } fjs_5 }, length: 0, text: Some(&LITERAL_9) }; Function::from_static(&VALUE).to_any() })
-    }), true.to_any());
+    }, true.to_any());
 }

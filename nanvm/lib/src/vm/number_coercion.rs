@@ -1,20 +1,19 @@
 use crate::{
     sign::Sign,
     vm::{
-        Number,
-        any::Any,
-        error,
+        Number, error,
         nullish::Nullish,
         primitive::Primitive,
         string_numeric_literal::{StringNumericLiteral, scan},
+        throw,
     },
 };
 
 impl Primitive {
     /// <https://tc39.es/ecma262/#sec-tonumber>
     #[inline]
-    pub(crate) fn into_number(self) -> Result<Number, Any> {
-        Ok(match self {
+    pub(crate) fn into_number(self) -> Number {
+        match self {
             Self::Nullish(Nullish::Null) => 0.into(),
             Self::Nullish(Nullish::Undefined) => Number::NAN,
             Self::Boolean(value) => value.into(),
@@ -23,8 +22,8 @@ impl Primitive {
                 let text: std::string::String = value.into();
                 string_to_number(&text).into()
             }
-            Self::BigInt(_) => return Err(error::bigint_to_number()),
-        })
+            Self::BigInt(_) => throw(error::bigint_to_number()),
+        }
     }
 }
 

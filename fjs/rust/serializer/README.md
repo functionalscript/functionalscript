@@ -10,16 +10,18 @@ operation calls and token marks.
 a `Result`. `scopeTagged` uses the same emitter with token kinds attached to
 keywords and literals. File output uses `plainPrinter` and display output uses
 `taggedPrinter`. Each supplies token spelling for the body and its enclosing
-Rust item. `valueTagged` renders one value. Its `result` flag selects a
-`Result<Any, Any>` expression instead of an `Any` expression. Nested
-fallible operations propagate with `?`, so callers provide a Result-returning
-Rust context. Lazy operands use Result-returning callables. A prepared memo
-stores its first successful value and leaves a failed initialization uncached.
+Rust item. `valueTagged` renders one value. The serializer reports compilation
+errors in its `Result`. Generated Rust expressions and lazy callables produce
+`Any` directly. VM failures panic, and a source throw invokes `Any::throw`
+with the thrown value. Parentheses preserve the grouping of nested operators
+and ensure a borrow or method call applies to the entire operand.
+
+A prepared memo stores its first successful value and leaves a failed initialization uncached.
 Its demand callable uses a borrowed `dyn Fn` reference, keeping memo dependency
 diamonds out of nested anonymous closure types while retaining lexical capture
 lifetimes and stack allocation.
 
-Array and call spreads emit `spread_item(operand)?` at each item's position.
+Array and call spreads emit `spread_item(operand)` at each item's position.
 This establishes the iterator before any later operand can run, so a reached
 invalid spread fails before a later throw or divergent call. Receiver lookup
 still precedes arguments, and optional calls keep their argument list in the
@@ -28,11 +30,11 @@ iteration cannot throw or run represented code. `spread_array` can therefore
 consume established iterators after evaluating the items while retaining its
 length and allocation checks. This does not change allocation-failure timing.
 
-Computed object keys emit `property_item((key).to_string()?, value)`. Rust
+Computed object keys emit `property_item((key).to_string(), value)`. Rust
 finishes the first argument before evaluating the second, so each key is
 evaluated and converted once before its value starts. A failed conversion
-propagates immediately. The key expression is grouped to retain block and
-conditional receivers; static string keys retain their typed literal spelling.
+panics immediately. Grouping preserves block and conditional receivers.
+Static string keys retain their typed literal spelling.
 
 `bindingTagged` spells a declaration under a caller-supplied name through the
 same declaration path as ordinary prepared bindings. The corpus supplies its

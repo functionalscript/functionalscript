@@ -6,9 +6,9 @@ impl Any {
     /// Named `typeof_`, not `type_of`: `typeof` is itself a reserved word, and
     /// a trailing underscore — the convention FJS and JS both use for this —
     /// resolves the collision while keeping the name recognizable. Never
-    /// throws, but stays a `Result` to match every other operator's shape.
+    /// throws.
     /// <https://tc39.es/ecma262/#sec-typeof-operator>
-    pub fn typeof_(&self) -> Result<Any, Any> {
+    pub fn typeof_(&self) -> Any {
         let tag = match self {
             Any::Nullish(Nullish::Undefined) => &known_strings::UNDEFINED,
             Any::Boolean(_) => &known_strings::BOOLEAN,
@@ -19,6 +19,6 @@ impl Any {
             Any::Nullish(Nullish::Null) | Any::Object(_) | Any::Array(_) => &known_strings::OBJECT,
             Any::Function(_) => &known_strings::FUNCTION,
         };
-        Ok(String::from_static(tag).to_any())
+        String::from_static(tag).to_any()
     }
 }

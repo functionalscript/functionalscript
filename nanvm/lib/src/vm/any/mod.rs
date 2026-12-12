@@ -43,16 +43,15 @@ use crate::vm::{
 /// ```
 /// use nanvm_lib::vm::{Any, Array, Module, String, ToAny, ToArray, ToObject, exports};
 ///
-/// fn module() -> Result<Any, Any> {
+/// fn module() -> Any {
 ///     let items: Array = [true.to_any(), String::from_utf8("hello").into()].to_array();
-///     Ok([(String::from_utf8("items"), items.to_any())].to_object().to_any())
+///     [(String::from_utf8("items"), items.to_any())].to_object().to_any()
 /// }
 ///
 /// let entry: Module = module;
-/// let items = exports(entry)?.own_property(&String::from_utf8("items")).unwrap();
+/// let items = exports(entry).own_property(&String::from_utf8("items")).unwrap();
 /// assert!(matches!(&items, Any::Array(_)));
 /// assert_eq!(items.to_json().unwrap(), r#"[true,"hello"]"#);
-/// # Ok::<(), Any>(())
 /// ```
 #[derive(PartialEq)]
 pub enum Any {
@@ -107,43 +106,39 @@ impl Any {
     }
 
     /// Unary plus is nothing but coercion to number.
-    /// We use unary_plus as ECMAScript unary plus operator, and we use coerce_to_number for
-    /// internals in places where ECMAScript's abstract function ToNumber is needed, and also when
-    /// we need Result<Number, Any> result type; here unary_plus returns Result<Any, Any> to
-    /// match public API type of unary plus operator.
     /// <https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/Unary_plus>
     /// <https://tc39.es/ecma262/#sec-unary-plus-operator>
-    pub fn unary_plus(self) -> Result<Any, Any> {
-        self.to_number().map(ToAny::to_any)
+    pub fn unary_plus(self) -> Any {
+        self.to_number().to_any()
     }
 
     /// `Number(value)`: `ToNumeric` of the value, a bigint converted to the
     /// nearest number and anything else as `unary_plus` has it. They differ in
     /// the bigint alone: `+1n` throws, `Number(1n)` is `1`.
     /// <https://tc39.es/ecma262/#sec-number-constructor-number-value>
-    pub fn number(self) -> Result<Any, Any> {
-        Ok(match self.to_numeric()? {
+    pub fn number(self) -> Any {
+        match self.to_numeric() {
             Numeric::Number(n) => n,
             Numeric::BigInt(b) => b.to_number(),
         }
-        .to_any())
+        .to_any()
     }
 
     /// `BigInt(value)`: ordinary primitive conversion with the number hint,
     /// then an exact integer conversion. This is an operator, not a value.
     /// <https://tc39.es/ecma262/#sec-bigint-constructor>
-    pub fn bigint(self) -> Result<Any, Any> {
+    pub fn bigint(self) -> Any {
         if matches!(self, Self::Function(_)) {
             // Function source cannot be a StringIntegerLiteral.
-            return Err(error::string_to_bigint());
+            crate::vm::throw(error::string_to_bigint());
         }
         self.coerce(ToPrimitivePreferredType::Number, Primitive::into_bigint)
-            .map(ToAny::to_any)
+            .to_any()
     }
 
     /// `**`. Not a `core::ops` trait — Rust has no operator for
     /// exponentiation, so this is a plain method, the same as `unary_plus`.
-    pub fn pow(self, rhs: Self) -> Result<Self, Self> {
+    pub fn pow(self, rhs: Self) -> Self {
         self.numeric_op(rhs, Numeric::pow)
     }
 
@@ -151,14 +146,14 @@ impl Any {
     /// type's own logical `!` (`any/not.rs`) — so this is a plain method,
     /// the same as `unary_plus`/`pow`.
     /// <https://tc39.es/ecma262/#sec-bitwise-not-operator>
-    pub fn bitwise_not(self) -> Result<Self, Self> {
-        Ok(self.to_numeric()?.bitwise_not()?.into())
+    pub fn bitwise_not(self) -> Self {
+        self.to_numeric().bitwise_not().into()
     }
 
     /// `>>>`. Not a `core::ops` trait — Rust has no unsigned-right-shift
     /// operator — so this is a plain method, the same as `pow`/`bitwise_not`.
     /// <https://tc39.es/ecma262/#sec-unsigned-right-shift-operator>
-    pub fn unsigned_right_shift(self, rhs: Self) -> Result<Self, Self> {
+    pub fn unsigned_right_shift(self, rhs: Self) -> Self {
         self.numeric_op(rhs, Numeric::unsigned_right_shift)
     }
 
@@ -166,12 +161,8 @@ impl Any {
     /// left operand, then of the right, then `op` on the two (`+` once it
     /// has ruled out a string concatenation).
     /// <https://tc39.es/ecma262/#sec-applystringornumericbinaryoperator>
-    fn numeric_op(
-        self,
-        rhs: Self,
-        op: impl FnOnce(Numeric, Numeric) -> Result<Numeric, Self>,
-    ) -> Result<Self, Self> {
-        Ok(op(self.to_numeric()?, rhs.to_numeric()?)?.into())
+    fn numeric_op(self, rhs: Self, op: impl FnOnce(Numeric, Numeric) -> Numeric) -> Self {
+        op(self.to_numeric(), rhs.to_numeric()).into()
     }
 
     /// The `entry` helper, `(a, b) => { const x =
@@ -197,8 +188,8 @@ impl Any {
     /// converts through its own `toString`. A `Number`, `Boolean` or
     /// `BigInt` receiver owns no entry and answers `undefined`, as every
     /// absent key does.
-    pub fn entry(self, key: Self) -> Result<Self, Self> {
-        Ok(self.own_entry(key)?.unwrap_or_else(Any::undefined))
+    pub fn entry(self, key: Self) -> Self {
+        self.own_entry(key).unwrap_or_else(Any::undefined)
     }
 
     /// The `hasEntry` helper: whether the enumerable own property `key`
@@ -206,21 +197,21 @@ impl Any {
     /// [`Any::entry`] reads as none, the receiver and the key treated as
     /// `entry` treats them, so a nullish receiver throws and a key converts
     /// first (`spec/property-access/entries/README.md`).
-    pub fn has_entry(self, key: Self) -> Result<bool, Self> {
-        Ok(self.own_entry(key)?.is_some())
+    pub fn has_entry(self, key: Self) -> bool {
+        self.own_entry(key).is_some()
     }
 
     /// The enumerable own property `key` names, or `None`: what `entry` and
     /// `has_entry` share, the receiver checked before the key is converted.
-    fn own_entry(self, key: Self) -> Result<Option<Self>, Self> {
-        non_nullish_receiver(&self)?;
-        let key = key.to_string()?;
-        Ok(match self {
+    fn own_entry(self, key: Self) -> Option<Self> {
+        non_nullish_receiver(&self);
+        let key = key.to_string();
+        match self {
             Self::Object(o) => o.own_property(&key),
             Self::Array(a) => a.entry(&key),
             Self::String(s) => s.entry(&key),
             _ => None,
-        })
+        }
     }
 
     /// Same as `Number.isNaN` in ECMAScript.
@@ -228,10 +219,8 @@ impl Any {
         matches!(self, Self::Number(n) if n.is_nan())
     }
 
-    pub fn to_string(self) -> Result<String, Any> {
-        self.coerce(ToPrimitivePreferredType::String, |value| {
-            Ok(value.into_string())
-        })
+    pub fn to_string(self) -> String {
+        self.coerce(ToPrimitivePreferredType::String, Primitive::into_string)
     }
 
     /// `ToString` where the algorithm discards the result: its throws still
@@ -241,28 +230,30 @@ impl Any {
     /// (`nanvm/lib/todo/to-primitive.md`, Stage 1). An array converts
     /// through its elements alone, since it owns no `toString`, so a
     /// function inside one is skipped too: `[].join([f])` is `""`.
-    pub fn to_string_unused(self) -> Result<(), Any> {
+    pub fn to_string_unused(self) {
         match self {
-            Self::Function(_) => Ok(()),
-            Self::Array(a) => a.into_iter().try_for_each(Self::to_string_unused),
-            _ => self.to_string().map(|_| ()),
+            Self::Function(_) => (),
+            Self::Array(a) => a.into_iter().for_each(Self::to_string_unused),
+            _ => {
+                self.to_string();
+            }
         }
     }
 
-    pub fn to_number(self) -> Result<Number, Any> {
+    pub fn to_number(self) -> Number {
         if matches!(self, Self::Function(_)) {
             // Function source produces NaN even when its text is unavailable.
-            return Ok(Number::NAN);
+            return Number::NAN;
         }
         self.coerce(ToPrimitivePreferredType::Number, Primitive::into_number)
     }
 
-    pub fn to_numeric(self) -> Result<Numeric, Any> {
+    pub fn to_numeric(self) -> Numeric {
         // https://tc39.es/ecma262/#sec-tonumeric
         // A function's primitive, its text, is a string and not a bigint, so
         // its `ToNumber` answers without converting it.
         if matches!(self, Self::Function(_)) {
-            return Ok(Numeric::Number(Number::NAN));
+            return Numeric::Number(Number::NAN);
         }
         self.coerce(
             ToPrimitivePreferredType::Number,
@@ -271,18 +262,14 @@ impl Any {
     }
 
     /// Convert primitive variants directly and consult ToPrimitive for containers.
-    fn coerce<T>(
-        self,
-        hint: ToPrimitivePreferredType,
-        convert: impl FnOnce(Primitive) -> Result<T, Any>,
-    ) -> Result<T, Any> {
+    fn coerce<T>(self, hint: ToPrimitivePreferredType, convert: impl FnOnce(Primitive) -> T) -> T {
         match self {
             Self::Nullish(value) => convert(Primitive::Nullish(value)),
             Self::Boolean(value) => convert(Primitive::Boolean(value)),
             Self::Number(value) => convert(Primitive::Number(value)),
             Self::String(value) => convert(Primitive::String(value)),
             Self::BigInt(value) => convert(Primitive::BigInt(value)),
-            value => convert(value.to_primitive(Some(hint))?),
+            value => convert(value.to_primitive(Some(hint))),
         }
     }
 
@@ -311,11 +298,11 @@ mod tests {
     #[test]
     fn entry_nullish_receiver_outranks_the_key() {
         let key = (1f64).to_any();
-        assert_eq!(
-            Nullish::Null.to_any().entry(key.clone()),
-            Err(error::nullish_to_object())
+        crate::vm::test::assert_throws(
+            || Nullish::Null.to_any().entry(key.clone()),
+            error::nullish_to_object(),
         );
-        assert_eq!(Any::undefined().entry(key), Err(error::nullish_to_object()));
+        crate::vm::test::assert_throws(|| Any::undefined().entry(key), error::nullish_to_object());
     }
 
     /// The key converts as `ToPropertyKey` converts it: a number names the
@@ -327,17 +314,14 @@ mod tests {
             .to_any();
         assert_eq!(
             o.clone().entry(String::from_utf8("1").into()),
-            Ok(42.0.to_any())
+            42.0.to_any()
         );
-        assert_eq!(o.clone().entry(1.0.to_any()), Ok(42.0.to_any()));
-        assert_eq!(
-            o.entry(String::from_utf8("01").into()),
-            Ok(Any::undefined())
-        );
+        assert_eq!(o.clone().entry(1.0.to_any()), 42.0.to_any());
+        assert_eq!(o.entry(String::from_utf8("01").into()), Any::undefined());
         let z = [(String::from_utf8("0"), 7.0.to_any())]
             .to_object()
             .to_any();
-        assert_eq!(z.entry((-0.0f64).to_any()), Ok(7.0.to_any()));
+        assert_eq!(z.entry((-0.0f64).to_any()), 7.0.to_any());
     }
 
     /// `has_entry` is the presence beside the value: `true` for an entry holding
@@ -352,28 +336,24 @@ mod tests {
         ]
         .to_object()
         .to_any();
-        assert_eq!(o.clone().has_entry(String::from_utf8("u").into()), Ok(true));
-        assert_eq!(
-            o.clone().has_entry(String::from_utf8("v").into()),
-            Ok(false)
-        );
-        assert_eq!(o.clone().has_entry(1.0.to_any()), Ok(true));
-        assert_eq!(o.has_entry(String::from_utf8("toString").into()), Ok(false));
+        assert!(o.clone().has_entry(String::from_utf8("u").into()));
+        assert!(!o.clone().has_entry(String::from_utf8("v").into()));
+        assert!(o.clone().has_entry(1.0.to_any()));
+        assert!(!o.has_entry(String::from_utf8("toString").into()));
         let a = [7.0.to_any()].to_array().to_any();
-        assert_eq!(a.clone().has_entry(String::from_utf8("0").into()), Ok(true));
-        assert_eq!(a.has_entry(String::from_utf8("length").into()), Ok(false));
+        assert!(a.clone().has_entry(String::from_utf8("0").into()));
+        assert!(!a.has_entry(String::from_utf8("length").into()));
         let s: Any = String::from_utf8("ab").into();
-        assert_eq!(s.clone().has_entry(1.0.to_any()), Ok(true));
-        assert_eq!(s.has_entry(String::from_utf8("length").into()), Ok(false));
-        assert_eq!(
-            5.0.to_any().has_entry(String::from_utf8("0").into()),
-            Ok(false)
-        );
-        assert_eq!(
-            Nullish::Null
-                .to_any()
-                .has_entry(String::from_utf8("x").into()),
-            Err(error::nullish_to_object())
+        assert!(s.clone().has_entry(1.0.to_any()));
+        assert!(!s.has_entry(String::from_utf8("length").into()));
+        assert!(!5.0.to_any().has_entry(String::from_utf8("0").into()));
+        crate::vm::test::assert_throws(
+            || {
+                Nullish::Null
+                    .to_any()
+                    .has_entry(String::from_utf8("x").into())
+            },
+            error::nullish_to_object(),
         );
     }
 
@@ -386,14 +366,14 @@ mod tests {
             .to_any();
         assert_eq!(
             o.clone().entry(String::from_utf8("u").into()),
-            Ok(Any::undefined())
+            Any::undefined()
         );
         assert_eq!(
             o.clone().entry(String::from_utf8("v").into()),
-            Ok(Any::undefined())
+            Any::undefined()
         );
-        assert_eq!(o.clone().has_entry(String::from_utf8("u").into()), Ok(true));
-        assert_eq!(o.has_entry(String::from_utf8("v").into()), Ok(false));
+        assert!(o.clone().has_entry(String::from_utf8("u").into()));
+        assert!(!o.has_entry(String::from_utf8("v").into()));
     }
 
     /// An array's and a string's elements are entries and their `length`
@@ -401,35 +381,29 @@ mod tests {
     #[test]
     fn entry_reads_elements_and_no_length() {
         let a = [7.0.to_any(), 8.0.to_any()].to_array().to_any();
-        assert_eq!(a.clone().entry(1.0.to_any()), Ok(8.0.to_any()));
-        assert_eq!(
-            a.clone().entry(String::from_utf8("1").into()),
-            Ok(8.0.to_any())
-        );
+        assert_eq!(a.clone().entry(1.0.to_any()), 8.0.to_any());
+        assert_eq!(a.clone().entry(String::from_utf8("1").into()), 8.0.to_any());
         assert_eq!(
             a.clone().entry(String::from_utf8("2").into()),
-            Ok(Any::undefined())
+            Any::undefined()
         );
         assert_eq!(
             a.entry(String::from_utf8("length").into()),
-            Ok(Any::undefined())
+            Any::undefined()
         );
         let s: Any = String::from_utf8("ab").into();
-        assert_eq!(
-            s.clone().entry(1.0.to_any()),
-            Ok(String::from_utf8("b").into())
-        );
+        assert_eq!(s.clone().entry(1.0.to_any()), String::from_utf8("b").into());
         assert_eq!(
             s.entry(String::from_utf8("length").into()),
-            Ok(Any::undefined())
+            Any::undefined()
         );
         assert_eq!(
             true.to_any().entry(String::from_utf8("0").into()),
-            Ok(Any::undefined())
+            Any::undefined()
         );
         assert_eq!(
             5.0.to_any().entry(String::from_utf8("0").into()),
-            Ok(Any::undefined())
+            Any::undefined()
         );
     }
 

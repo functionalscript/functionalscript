@@ -332,6 +332,33 @@ test("Any's IR module agrees with L0 on NaNVM and leaks no reference", () => {
     if (cells.length !== 0) { throw ['leaked', cells] }
 })
 
+test('a VM throw records its value and the L0 host can run again', () => {
+    const h = host([])
+    const { native } = h
+    if (native === undefined) { throw 'missing native operations' }
+    const one = h.own(1n)
+    const zero = h.own(0n)
+    for (let i = 0; i < 2; i++) {
+        h.keep()
+        try {
+            native.bigintDivide(one, zero)
+            throw 'expected a trap'
+        } catch (e) {
+            if (!(e instanceof WebAssembly.RuntimeError)) { throw e }
+        }
+        assertEq(h.has_thrown(), 1)
+        const thrown = h.thrown()
+        h.recover()
+        assertEq(h.read(thrown), 'RangeError: Division by zero')
+        h.imports.drop(thrown)
+        assertEq(h.has_thrown(), 0)
+        assertEq(h.live().length, 0)
+    }
+    const answer = native.bigintDivide(one, one)
+    assertEq(h.read(answer), 1n)
+    for (const value of [one, zero, answer]) { h.imports.drop(value) }
+})
+
 test('a trap keeps its text until enter', () => {
     const h = host([])
     const s = h.own('ab')

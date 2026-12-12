@@ -8,12 +8,12 @@ use nanvm_lib::vm::{
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
-pub fn module() -> Result<Any, Any> {
+pub fn module() -> Any {
     static LITERAL_0: StaticString = ascii("default");
     static LITERAL_1: StaticString = ascii("(...$0)=>[($0[0]+2)*3,$0[0]+2*3,[80,443].length]");
     static LITERAL_2: StaticString = ascii("length");
-    Ok({ static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_10(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
+    { static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_10(_self: &Function, _args: Values<'_>) -> Any {
         let _b468: Any = Any::rest(_args, 0).to_any();
-        Ok([(((Any::dot(&_b468, f64_any(0x0)).end())? + f64_any(0x4000000000000000))? * f64_any(0x4008000000000000))?, ((Any::dot(&_b468, f64_any(0x0)).end())? + (f64_any(0x4000000000000000) * f64_any(0x4008000000000000))?)?, (Any::dot(&[f64_any(0x4054000000000000), f64_any(0x407bb00000000000)].to_array().to_any(), String::from_static(&LITERAL_2).to_any()).end())?].to_array().to_any())
-    } fjs_10 }, length: 0, text: Some(&LITERAL_1) }; StaticObject(&[(&LITERAL_0, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() })
+        [(Any::dot(&_b468, f64_any(0x0)).end() + f64_any(0x4000000000000000)) * f64_any(0x4008000000000000), Any::dot(&_b468, f64_any(0x0)).end() + (f64_any(0x4000000000000000) * f64_any(0x4008000000000000)), Any::dot(&[f64_any(0x4054000000000000), f64_any(0x407bb00000000000)].to_array().to_any(), String::from_static(&LITERAL_2).to_any()).end()].to_array().to_any()
+    } fjs_10 }, length: 0, text: Some(&LITERAL_1) }; StaticObject(&[(&LITERAL_0, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }
 }

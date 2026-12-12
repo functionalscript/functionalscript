@@ -41,6 +41,8 @@ this one. The name a published crate's binary takes is an
 decide.
 
 The generated application imports concrete NaNVM types and exposes
-`pub fn module() -> Result<Any, Any>`. The executable runs that function.
+`pub fn module() -> Any`. The executable catches VM throws during
+initialization, the call to main and effect processing. This requires Rust
+panic unwinding. With aborting panics a throw terminates the process.
 Each module builds its pruned runtime. Generated string literals borrow
 named descriptors, one per distinct literal. [Rust output](../../fjs/compiler/README.md#rust-output)

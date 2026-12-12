@@ -9,20 +9,19 @@ use nanvm_lib::vm::{
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 #[allow(unused_variables)]
-pub fn module() -> Result<Any, Any> {
-    let runtime: Result<Any, Any> = {
-        Ok({ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() })
+pub fn module() -> Any {
+    let runtime: Any = {
+        { static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() }
     };
-    let runtime: Any = runtime?;
     static LITERAL_0: StaticString = ascii("actual");
     static LITERAL_1: StaticString = ascii("default");
     static LITERAL_2: StaticString = ascii("f");
     static LITERAL_3: StaticString = ascii("(...$0)=>$0[0]");
     static LITERAL_4: StaticString = ascii("expected");
-    Ok([(String::from_static(&LITERAL_0), [(String::from_static(&LITERAL_1), (Any::dot(&{ static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_2(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
+    [(String::from_static(&LITERAL_0), [(String::from_static(&LITERAL_1), Any::dot(&{ static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_2(_self: &Function, _args: Values<'_>) -> Any {
         let _b101: Any = Any::rest(_args, 0).to_any();
         Any::dot(&_b101, f64_any(0x0)).end()
-    } fjs_2 }, length: 0, text: Some(&LITERAL_3) }; StaticObject(&[(&LITERAL_2, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }, String::from_static(&LITERAL_2).to_any()).end_call(&runtime, || Ok([f64_any(0x4045000000000000)].to_array().to_any())))?)].to_object().to_any()), (String::from_static(&LITERAL_4), f64_any(0x4045000000000000))].to_object().to_any())
+    } fjs_2 }, length: 0, text: Some(&LITERAL_3) }; StaticObject(&[(&LITERAL_2, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }, String::from_static(&LITERAL_2).to_any()).end_call(&runtime, || [f64_any(0x4045000000000000)].to_array().to_any()))].to_object().to_any()), (String::from_static(&LITERAL_4), f64_any(0x4045000000000000))].to_object().to_any()
 }
 
 #[rustfmt::skip]

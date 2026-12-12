@@ -48,7 +48,7 @@ export const proof = {
                 const text = toText(runs)
                 assert(runs.some(([, kind]) => kind === 'keyword'))
                 assertEq(text.includes(' + '), graph)
-                assert(text.includes('pub fn module() -> Result<Any, Any>'))
+                assert(text.includes('pub fn module() -> Any'))
                 const [written, result] = run(file)
                 assertOk(result)
                 assertStructurallySame(entry(written.root, path), [utf8(text)])
@@ -81,7 +81,7 @@ export const proof = {
         // a failed initialization is as much computed: the output throws
         // what the module failed with, and holds nothing else of it
         assertEq(compileSource('export default null.x;')('output.js'), 'throw undefined;')
-        assert(compileSource('export default null.x;')('output.rs').includes('    Err(Nullish::Undefined.to_any())\n'))
+        assert(compileSource('export default null.x;')('output.rs').includes('    Any::throw(Nullish::Undefined.to_any())\n'))
         const source = 'const f = (a, b) => x => [a, b, x]; const s = [1]; throw { g: f(s, s), m: "boom" };'
         assertEq(compileSource(source)('output.js'), 'const $0=[1];throw {"g":($1)=>[$0,$0,$1],"m":"boom"};')
     },

@@ -7,19 +7,19 @@ use nanvm_lib::vm::{
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
-pub fn module() -> Result<Any, Any> {
+pub fn module() -> Any {
     static LITERAL_0: StaticString = ascii("(...$0)=>{const $1=$0[0].x;return ()=>$1;}");
     static LITERAL_1: StaticString = ascii("x");
     static LITERAL_2: StaticString = ascii("()=>$0");
     static LITERAL_3: StaticString = ascii("default");
-    static FUNCTION_5: StaticFunction = StaticFunction { code: { fn fjs_5(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
+    static FUNCTION_5: StaticFunction = StaticFunction { code: { fn fjs_5(_self: &Function, _args: Values<'_>) -> Any {
         let _b230: Any = Any::rest(_args, 0).to_any();
-        let _b2: Any = (Any::dot(&(Any::dot(&_b230, f64_any(0x0)).end())?, String::from_static(&LITERAL_1).to_any()).end())?;
-        Ok(Function::function_with_text({ fn fjs_4(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
+        let _b2: Any = Any::dot(&Any::dot(&_b230, f64_any(0x0)).end(), String::from_static(&LITERAL_1).to_any()).end();
+        Function::function_with_text({ fn fjs_4(_self: &Function, _args: Values<'_>) -> Any {
             let _frame = Function::frame(_self);
-            Ok(_frame.item(0))
-        } fjs_4 }, 0, [_b2.clone()], Some(String::from_static(&LITERAL_2))).to_any())
+            _frame.item(0)
+        } fjs_4 }, 0, [_b2.clone()], Some(String::from_static(&LITERAL_2))).to_any()
     } fjs_5 }, length: 0, text: Some(&LITERAL_0) };
     let _b5: Any = Function::from_static(&FUNCTION_5).to_any();
-    Ok([(String::from_static(&LITERAL_3), (Any::call_refs(&_b5, &[&Nullish::Undefined.to_any()]))?)].to_object().to_any())
+    [(String::from_static(&LITERAL_3), Any::call_refs(&_b5, &[&Nullish::Undefined.to_any()]))].to_object().to_any()
 }

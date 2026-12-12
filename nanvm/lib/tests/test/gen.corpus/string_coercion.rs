@@ -15,68 +15,68 @@ const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
 
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn run() {
-    check("number", scope(|| { f64_any(0x405ec00000000000).to_string().map(|v| v.to_any()) }), string_any("123"));
-    check("negativeNumber", scope(|| { f64_any(0xc07c800000000000).to_string().map(|v| v.to_any()) }), string_any("-456"));
-    check("zero", scope(|| { f64_any(0x0).to_string().map(|v| v.to_any()) }), string_any("0"));
-    check("negativeZero", scope(|| { f64_any(0x8000000000000000).to_string().map(|v| v.to_any()) }), string_any("0"));
-    check("infinity", scope(|| { f64_any(0x7ff0000000000000).to_string().map(|v| v.to_any()) }), string_any("Infinity"));
-    check("negativeInfinity", scope(|| { f64_any(0xfff0000000000000).to_string().map(|v| v.to_any()) }), string_any("-Infinity"));
-    check("nan", scope(|| { f64_any(0x7ff8000000000000).to_string().map(|v| v.to_any()) }), string_any("NaN"));
-    check("booleanTrue", scope(|| { true.to_any().to_string().map(|v| v.to_any()) }), string_any("true"));
-    check("booleanFalse", scope(|| { false.to_any().to_string().map(|v| v.to_any()) }), string_any("false"));
-    check("null", scope(|| { Nullish::Null.to_any().to_string().map(|v| v.to_any()) }), string_any("null"));
-    check("undefined", scope(|| { Nullish::Undefined.to_any().to_string().map(|v| v.to_any()) }), string_any("undefined"));
+    check("number", || { f64_any(0x405ec00000000000).to_string().to_any() }, string_any("123"));
+    check("negativeNumber", || { f64_any(0xc07c800000000000).to_string().to_any() }, string_any("-456"));
+    check("zero", || { f64_any(0x0).to_string().to_any() }, string_any("0"));
+    check("negativeZero", || { f64_any(0x8000000000000000).to_string().to_any() }, string_any("0"));
+    check("infinity", || { f64_any(0x7ff0000000000000).to_string().to_any() }, string_any("Infinity"));
+    check("negativeInfinity", || { f64_any(0xfff0000000000000).to_string().to_any() }, string_any("-Infinity"));
+    check("nan", || { f64_any(0x7ff8000000000000).to_string().to_any() }, string_any("NaN"));
+    check("booleanTrue", || { true.to_any().to_string().to_any() }, string_any("true"));
+    check("booleanFalse", || { false.to_any().to_string().to_any() }, string_any("false"));
+    check("null", || { Nullish::Null.to_any().to_string().to_any() }, string_any("null"));
+    check("undefined", || { Nullish::Undefined.to_any().to_string().to_any() }, string_any("undefined"));
     static LITERAL_0: StaticString = ascii("already");
-    check("string", scope(|| { String::from_static(&LITERAL_0).to_any().to_string().map(|v| v.to_any()) }), string_any("already"));
+    check("string", || { String::from_static(&LITERAL_0).to_any().to_string().to_any() }, string_any("already"));
     static LITERAL_1: StaticBigInt = bigint(Sign::Positive, &[0x000000000000007b]);
-    check("bigint", scope(|| { BigInt::from_static(&LITERAL_1).to_any().to_string().map(|v| v.to_any()) }), string_any("123"));
+    check("bigint", || { BigInt::from_static(&LITERAL_1).to_any().to_string().to_any() }, string_any("123"));
     static LITERAL_2: StaticBigInt = bigint(Sign::Negative, &[0x00000000000001c8]);
-    check("negativeBigint", scope(|| { BigInt::from_static(&LITERAL_2).to_any().to_string().map(|v| v.to_any()) }), string_any("-456"));
+    check("negativeBigint", || { BigInt::from_static(&LITERAL_2).to_any().to_string().to_any() }, string_any("-456"));
     static LITERAL_3: StaticBigInt = bigint(Sign::Positive, &[0xc373e0ee4e3f0ad2, 0x000000018ee90ff6]);
-    check("wideBigint", scope(|| { BigInt::from_static(&LITERAL_3).to_any().to_string().map(|v| v.to_any()) }), string_any("123456789012345678901234567890"));
+    check("wideBigint", || { BigInt::from_static(&LITERAL_3).to_any().to_string().to_any() }, string_any("123456789012345678901234567890"));
     static LITERAL_4: StaticBigInt = bigint(Sign::Negative, &[0x0000000000000000, 0x0000000000000001]);
-    check("wideNegativeBigint", scope(|| { BigInt::from_static(&LITERAL_4).to_any().to_string().map(|v| v.to_any()) }), string_any("-18446744073709551616"));
-    check("emptyArray", scope(|| { ({ static VALUE: StaticArray = StaticArray(&[]); Array::from_static(&VALUE).to_any() }).to_string().map(|v| v.to_any()) }), string_any(""));
-    check("singletonArray", scope(|| { ({ static VALUE: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x3ff0000000000000))]); Array::from_static(&VALUE).to_any() }).to_string().map(|v| v.to_any()) }), string_any("1"));
-    check("array", scope(|| { ({ static VALUE: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x3ff0000000000000)), StaticAny::Number(f64::from_bits(0x4000000000000000)), StaticAny::Number(f64::from_bits(0x4008000000000000))]); Array::from_static(&VALUE).to_any() }).to_string().map(|v| v.to_any()) }), string_any("1,2,3"));
-    check("nestedArray", scope(|| { ({ static VALUE: StaticArray = { static ITEM_0: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x4000000000000000)), StaticAny::Number(f64::from_bits(0x4008000000000000))]); StaticArray(&[StaticAny::Number(f64::from_bits(0x3ff0000000000000)), StaticAny::Array(&ITEM_0), StaticAny::Number(f64::from_bits(0x4010000000000000))]) }; Array::from_static(&VALUE).to_any() }).to_string().map(|v| v.to_any()) }), string_any("1,2,3,4"));
-    check("arrayWithNullish", scope(|| { ({ static VALUE: StaticArray = StaticArray(&[StaticAny::Nullish(Nullish::Null), StaticAny::Nullish(Nullish::Undefined), StaticAny::Number(f64::from_bits(0x3ff0000000000000))]); Array::from_static(&VALUE).to_any() }).to_string().map(|v| v.to_any()) }), string_any(",,1"));
+    check("wideNegativeBigint", || { BigInt::from_static(&LITERAL_4).to_any().to_string().to_any() }, string_any("-18446744073709551616"));
+    check("emptyArray", || { ({ static VALUE: StaticArray = StaticArray(&[]); Array::from_static(&VALUE).to_any() }).to_string().to_any() }, string_any(""));
+    check("singletonArray", || { ({ static VALUE: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x3ff0000000000000))]); Array::from_static(&VALUE).to_any() }).to_string().to_any() }, string_any("1"));
+    check("array", || { ({ static VALUE: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x3ff0000000000000)), StaticAny::Number(f64::from_bits(0x4000000000000000)), StaticAny::Number(f64::from_bits(0x4008000000000000))]); Array::from_static(&VALUE).to_any() }).to_string().to_any() }, string_any("1,2,3"));
+    check("nestedArray", || { ({ static VALUE: StaticArray = { static ITEM_0: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x4000000000000000)), StaticAny::Number(f64::from_bits(0x4008000000000000))]); StaticArray(&[StaticAny::Number(f64::from_bits(0x3ff0000000000000)), StaticAny::Array(&ITEM_0), StaticAny::Number(f64::from_bits(0x4010000000000000))]) }; Array::from_static(&VALUE).to_any() }).to_string().to_any() }, string_any("1,2,3,4"));
+    check("arrayWithNullish", || { ({ static VALUE: StaticArray = StaticArray(&[StaticAny::Nullish(Nullish::Null), StaticAny::Nullish(Nullish::Undefined), StaticAny::Number(f64::from_bits(0x3ff0000000000000))]); Array::from_static(&VALUE).to_any() }).to_string().to_any() }, string_any(",,1"));
     use nanvm_lib::vm::known_strings::TO_STRING as LITERAL_5;
     static LITERAL_6: StaticString = ascii("()=>\"x\"");
     static LITERAL_7: StaticString = ascii("x");
-    check("arrayWithOwnToString", scope(|| { ({ static VALUE: StaticArray = { static ITEM_0: StaticObject = StaticObject(&[(&LITERAL_5, StaticAny::Function(&ITEM_1))]); static ITEM_1: StaticFunction = StaticFunction { code: { fn fjs_0(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Ok(String::from_static(&LITERAL_7).to_any()) } fjs_0 }, length: 0, text: Some(&LITERAL_6) }; StaticArray(&[StaticAny::Object(&ITEM_0), StaticAny::Number(f64::from_bits(0x3ff0000000000000))]) }; Array::from_static(&VALUE).to_any() }).to_string().map(|v| v.to_any()) }), string_any("x,1"));
-    check("emptyObject", scope(|| { ({ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() }).to_string().map(|v| v.to_any()) }), string_any("[object Object]"));
+    check("arrayWithOwnToString", || { ({ static VALUE: StaticArray = { static ITEM_0: StaticObject = StaticObject(&[(&LITERAL_5, StaticAny::Function(&ITEM_1))]); static ITEM_1: StaticFunction = StaticFunction { code: { fn fjs_0(_self: &Function, _args: Values<'_>) -> Any { String::from_static(&LITERAL_7).to_any() } fjs_0 }, length: 0, text: Some(&LITERAL_6) }; StaticArray(&[StaticAny::Object(&ITEM_0), StaticAny::Number(f64::from_bits(0x3ff0000000000000))]) }; Array::from_static(&VALUE).to_any() }).to_string().to_any() }, string_any("x,1"));
+    check("emptyObject", || { ({ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() }).to_string().to_any() }, string_any("[object Object]"));
     static LITERAL_8: StaticString = ascii("a");
-    check("object", scope(|| { ({ static VALUE: StaticObject = StaticObject(&[(&LITERAL_8, StaticAny::Number(f64::from_bits(0x3ff0000000000000)))]); Object::from_static(&VALUE).to_any() }).to_string().map(|v| v.to_any()) }), string_any("[object Object]"));
+    check("object", || { ({ static VALUE: StaticObject = StaticObject(&[(&LITERAL_8, StaticAny::Number(f64::from_bits(0x3ff0000000000000)))]); Object::from_static(&VALUE).to_any() }).to_string().to_any() }, string_any("[object Object]"));
     static LITERAL_9: StaticString = ascii("()=>undefined");
-    check("objectOwnToString", scope(|| { ({ static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Ok(Nullish::Undefined.to_any()) } fjs_1 }, length: 0, text: Some(&LITERAL_9) }; StaticObject(&[(&LITERAL_5, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }).to_string().map(|v| v.to_any()) }), string_any("undefined"));
+    check("objectOwnToString", || { ({ static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Any { Nullish::Undefined.to_any() } fjs_1 }, length: 0, text: Some(&LITERAL_9) }; StaticObject(&[(&LITERAL_5, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }).to_string().to_any() }, string_any("undefined"));
     static LITERAL_10: StaticString = ascii("()=>\"custom string\"");
     static LITERAL_11: StaticString = ascii("custom string");
-    check("objectOwnToStringMethod", scope(|| { ({ static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_0(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Ok(String::from_static(&LITERAL_11).to_any()) } fjs_0 }, length: 0, text: Some(&LITERAL_10) }; StaticObject(&[(&LITERAL_5, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }).to_string().map(|v| v.to_any()) }), string_any("custom string"));
+    check("objectOwnToStringMethod", || { ({ static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_0(_self: &Function, _args: Values<'_>) -> Any { String::from_static(&LITERAL_11).to_any() } fjs_0 }, length: 0, text: Some(&LITERAL_10) }; StaticObject(&[(&LITERAL_5, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }).to_string().to_any() }, string_any("custom string"));
     use nanvm_lib::vm::known_strings::VALUE_OF as LITERAL_12;
     static LITERAL_13: StaticString = ascii("()=>1");
-    check("objectOwnValueOf", scope(|| { ({ static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_0(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Ok(f64_any(0x3ff0000000000000)) } fjs_0 }, length: 0, text: Some(&LITERAL_13) }; StaticObject(&[(&LITERAL_12, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }).to_string().map(|v| v.to_any()) }), string_any("[object Object]"));
+    check("objectOwnValueOf", || { ({ static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_0(_self: &Function, _args: Values<'_>) -> Any { f64_any(0x3ff0000000000000) } fjs_0 }, length: 0, text: Some(&LITERAL_13) }; StaticObject(&[(&LITERAL_12, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }).to_string().to_any() }, string_any("[object Object]"));
     static LITERAL_14: StaticString = ascii("()=>\"t\"");
     static LITERAL_15: StaticString = ascii("t");
-    check("objectOwnBoth", scope(|| { ({ static VALUE: StaticObject = { static ITEM_1: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Ok(String::from_static(&LITERAL_15).to_any()) } fjs_1 }, length: 0, text: Some(&LITERAL_14) }; static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_0(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Ok(f64_any(0x3ff0000000000000)) } fjs_0 }, length: 0, text: Some(&LITERAL_13) }; StaticObject(&[(&LITERAL_12, StaticAny::Function(&ITEM_0)), (&LITERAL_5, StaticAny::Function(&ITEM_1))]) }; Object::from_static(&VALUE).to_any() }).to_string().map(|v| v.to_any()) }), string_any("t"));
+    check("objectOwnBoth", || { ({ static VALUE: StaticObject = { static ITEM_1: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Any { String::from_static(&LITERAL_15).to_any() } fjs_1 }, length: 0, text: Some(&LITERAL_14) }; static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_0(_self: &Function, _args: Values<'_>) -> Any { f64_any(0x3ff0000000000000) } fjs_0 }, length: 0, text: Some(&LITERAL_13) }; StaticObject(&[(&LITERAL_12, StaticAny::Function(&ITEM_0)), (&LITERAL_5, StaticAny::Function(&ITEM_1))]) }; Object::from_static(&VALUE).to_any() }).to_string().to_any() }, string_any("t"));
     static LITERAL_16: StaticString = ascii("h");
-    check_throws("objectOwnToStringNotAFunction", scope(|| { ({ static VALUE: StaticObject = StaticObject(&[(&LITERAL_5, StaticAny::String(&LITERAL_16))]); Object::from_static(&VALUE).to_any() }).to_string().map(|v| v.to_any()) }));
-    check("objectOwnValueOfNotAFunction", scope(|| { ({ static VALUE: StaticObject = StaticObject(&[(&LITERAL_12, StaticAny::String(&LITERAL_7))]); Object::from_static(&VALUE).to_any() }).to_string().map(|v| v.to_any()) }), string_any("[object Object]"));
+    check_throws("objectOwnToStringNotAFunction", || { ({ static VALUE: StaticObject = StaticObject(&[(&LITERAL_5, StaticAny::String(&LITERAL_16))]); Object::from_static(&VALUE).to_any() }).to_string().to_any() });
+    check("objectOwnValueOfNotAFunction", || { ({ static VALUE: StaticObject = StaticObject(&[(&LITERAL_12, StaticAny::String(&LITERAL_7))]); Object::from_static(&VALUE).to_any() }).to_string().to_any() }, string_any("[object Object]"));
     static LITERAL_17: StaticString = ascii("()=>{return {};}");
-    check("objectOwnToStringNotPrimitive", scope(|| { ({ static VALUE: StaticObject = { static ITEM_1: StaticFunction = StaticFunction { code: { fn fjs_2(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Ok(f64_any(0x3ff0000000000000)) } fjs_2 }, length: 0, text: Some(&LITERAL_13) }; static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Ok(Object::default().to_any()) } fjs_1 }, length: 0, text: Some(&LITERAL_17) }; StaticObject(&[(&LITERAL_5, StaticAny::Function(&ITEM_0)), (&LITERAL_12, StaticAny::Function(&ITEM_1))]) }; Object::from_static(&VALUE).to_any() }).to_string().map(|v| v.to_any()) }), string_any("1"));
+    check("objectOwnToStringNotPrimitive", || { ({ static VALUE: StaticObject = { static ITEM_1: StaticFunction = StaticFunction { code: { fn fjs_2(_self: &Function, _args: Values<'_>) -> Any { f64_any(0x3ff0000000000000) } fjs_2 }, length: 0, text: Some(&LITERAL_13) }; static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Any { Object::default().to_any() } fjs_1 }, length: 0, text: Some(&LITERAL_17) }; StaticObject(&[(&LITERAL_5, StaticAny::Function(&ITEM_0)), (&LITERAL_12, StaticAny::Function(&ITEM_1))]) }; Object::from_static(&VALUE).to_any() }).to_string().to_any() }, string_any("1"));
     static LITERAL_18: StaticString = ascii("()=>[]");
-    check_throws("objectOwnNoPrimitive", scope(|| { ({ static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Ok(Array::default().to_any()) } fjs_1 }, length: 0, text: Some(&LITERAL_18) }; StaticObject(&[(&LITERAL_5, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }).to_string().map(|v| v.to_any()) }));
+    check_throws("objectOwnNoPrimitive", || { ({ static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Any { Array::default().to_any() } fjs_1 }, length: 0, text: Some(&LITERAL_18) }; StaticObject(&[(&LITERAL_5, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }).to_string().to_any() });
     static LITERAL_19: StaticString = ascii("()=>1n/0n");
     static LITERAL_20: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000001]);
     static LITERAL_21: StaticBigInt = bigint(Sign::Positive, &[]);
-    check_throws("objectOwnToStringThrows", scope(|| { ({ static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { BigInt::from_static(&LITERAL_20).to_any() / BigInt::from_static(&LITERAL_21).to_any() } fjs_1 }, length: 0, text: Some(&LITERAL_19) }; StaticObject(&[(&LITERAL_5, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }).to_string().map(|v| v.to_any()) }));
-    check("function", scope(|| { ({ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Ok(Nullish::Undefined.to_any()) } fjs_1 }, length: 0, text: Some(&LITERAL_9) }; Function::from_static(&VALUE).to_any() }).to_string().map(|v| v.to_any()) }), string_any("()=>undefined"));
+    check_throws("objectOwnToStringThrows", || { ({ static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Any { BigInt::from_static(&LITERAL_20).to_any() / BigInt::from_static(&LITERAL_21).to_any() } fjs_1 }, length: 0, text: Some(&LITERAL_19) }; StaticObject(&[(&LITERAL_5, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }).to_string().to_any() });
+    check("function", || { ({ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Any { Nullish::Undefined.to_any() } fjs_1 }, length: 0, text: Some(&LITERAL_9) }; Function::from_static(&VALUE).to_any() }).to_string().to_any() }, string_any("()=>undefined"));
     static LITERAL_22: StaticString = ascii("(...$0)=>$0[0]*2");
-    check("callback", scope(|| {
-        ({ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_3(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
+    check("callback", || {
+        ({ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_3(_self: &Function, _args: Values<'_>) -> Any {
             let _b132: Any = Any::rest(_args, 0).to_any();
-            (Any::dot(&_b132, f64_any(0x0)).end())? * f64_any(0x4000000000000000)
-        } fjs_3 }, length: 0, text: Some(&LITERAL_22) }; Function::from_static(&VALUE).to_any() }).to_string().map(|v| v.to_any())
-    }), string_any("(...$0)=>$0[0]*2"));
-    check("arrayOfFunction", scope(|| { ({ static VALUE: StaticArray = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Ok(Nullish::Undefined.to_any()) } fjs_1 }, length: 0, text: Some(&LITERAL_9) }; StaticArray(&[StaticAny::Function(&ITEM_0), StaticAny::Number(f64::from_bits(0x3ff0000000000000))]) }; Array::from_static(&VALUE).to_any() }).to_string().map(|v| v.to_any()) }), string_any("()=>undefined,1"));
+            Any::dot(&_b132, f64_any(0x0)).end() * f64_any(0x4000000000000000)
+        } fjs_3 }, length: 0, text: Some(&LITERAL_22) }; Function::from_static(&VALUE).to_any() }).to_string().to_any()
+    }, string_any("(...$0)=>$0[0]*2"));
+    check("arrayOfFunction", || { ({ static VALUE: StaticArray = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Any { Nullish::Undefined.to_any() } fjs_1 }, length: 0, text: Some(&LITERAL_9) }; StaticArray(&[StaticAny::Function(&ITEM_0), StaticAny::Number(f64::from_bits(0x3ff0000000000000))]) }; Array::from_static(&VALUE).to_any() }).to_string().to_any() }, string_any("()=>undefined,1"));
 }

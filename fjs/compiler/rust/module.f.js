@@ -12,8 +12,7 @@
  * [`fjs/nanvm/rust`](../../nanvm/rust/module.f.js) for the operator corpus.
  * What is specific to this module:
  * laying a module's scope out as the body of the
- * `pub fn module() -> Result<Any, Any>` a
- * harness can call, building
+ * `pub fn module() -> Any` a harness can call, building
  * the runtime value it needs itself
  * (`fjs/js/runtime/README.md`, "How NaNVM finds it") — and importing exactly the `nanvm_lib` names the
  * printer reports its text spells (`scope`'s `uses`, `useLines`) — the
@@ -98,22 +97,18 @@ export const bothUses = (a, b) => ({ vm: names(a.vm, b.vm), unstable: names(a.un
 const noBundle = { scope: { statics: [], lines: [], uses: { vm: [], unstable: [] }, literals: noLiterals }, supplied: [] }
 
 /** Initialize the member runtime and any captured built-ins in one scope.
- * @type {(printer: Printer, name: string, bundle: Bundle, fallible: boolean) => readonly string[]}
+ * @type {(printer: Printer, name: string, bundle: Bundle) => readonly string[]}
  */
-export const bundleBindings = (printer, name, bundle, fallible) => {
+export const bundleBindings = (printer, name, bundle) => {
     const keyword = printer.mark('keyword')
     const locals = bundle.links?.filter(link => !link.direct).map(link => link.local) ?? []
-    const scoped = !fallible && locals.length === 0
-    const result = locals.length === 0 ? name : 'linked_values'
     const value = locals.length === 0 ? `${name}: Any` : `(${[name, ...locals].join(', ')})`
     return [
         ...bundle.supplied.map(([, local, init]) => `${indent}${keyword('let')} ${local}: Any = ${init};`),
         ...bundle.scope.statics,
-        scoped ? `${indent}${keyword('let')} ${name}: Any = scope(|| {`
-            : `${indent}${keyword('let')} ${result}: Result<${locals.length === 0 ? 'Any' : '_'}, Any> = {`,
+        `${indent}${keyword('let')} ${value} = {`,
         ...bundle.scope.lines.map(line => `${indent}${line}`),
-        ...(scoped ? [`${indent}}).unwrap();`] : [`${indent}};`,
-            `${indent}${keyword('let')} ${value} = ${result}${fallible ? '?' : '.unwrap()'};`]),
+        `${indent}};`,
     ]
 }
 
@@ -121,7 +116,7 @@ export const bundleBindings = (printer, name, bundle, fallible) => {
  * A module's scope as one Rust function item with the names it
  * spells, under `#[rustfmt::skip]`:
  * a compiled `module`,
- * `pub fn module() -> Result<Any, Any>`, and the runtime
+ * `pub fn module() -> Any`, and the runtime
  * module's own `runtime` ([`./runtime`](./runtime/module.f.js)),
  * `pub fn runtime()`, with the texts `text` gives its
  * built-ins. Neither takes a parameter. `runtime` is the name the scope
@@ -133,8 +128,8 @@ export const bundleBindings = (printer, name, bundle, fallible) => {
  * function builds the runtime value first, under that name, and the
  * module's scope reads it. The two scopes are one function and share one
  * set of literal statics: the bundle's are declared first, and the
- * module's scope declares only what the bundle did not. A throw of the
- * runtime's is the module's. With no bundle such a module is refused: it
+ * module's scope declares only what the bundle did not. A throw in either
+ * scope panics with the thrown value. With no bundle such a module is refused: it
  * has no runtime to read.
  *
  * @type {(printer: Printer) => (name: string, text: ((e: ExpOp) => string | undefined) | undefined, runtime: string | null, supplied?: readonly SuppliedValue[], bundle?: Bundle) => (root: Exp) => Result<FunctionItem, readonly unknown[]>}
@@ -158,10 +153,10 @@ export const itemWith = printer => {
                 '#[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]',
                 // A body reaches a member of its own static object without the runtime.
                 ...(bundle !== undefined ? ['#[allow(unused_variables)]'] : []),
-                `${keyword('pub')} ${keyword('fn')} ${name}() -> Result<Any, Any> {`,
+                `${keyword('pub')} ${keyword('fn')} ${name}() -> Any {`,
                 ...supplied.map(([, local, initializer]) => bind(local, initializer)),
                 ...(bundle === undefined ? [] : directOnly
-                    ? bundle.scope.statics : bundleBindings(printer, `${runtime}`, bundle, true)),
+                    ? bundle.scope.statics : bundleBindings(printer, `${runtime}`, bundle)),
                 ...statics,
                 ...lines,
                 '}',

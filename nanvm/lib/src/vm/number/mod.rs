@@ -129,7 +129,7 @@ mod tests {
             number_bits(Primitive::Number(nan.into()).into()),
             bits(Number::NAN)
         );
-        let negated: Any = (-f64::NAN.to_any()).unwrap();
+        let negated: Any = -f64::NAN.to_any();
         assert_eq!(number_bits(negated), bits(Number::NAN));
     }
 }
