@@ -545,6 +545,25 @@ Missing witnesses, each a proof that 7b–7e should add:
   Functions' (`length`, `make_function`, `call`, `text`, `throw`);
   Native's `bigintLess`; and the loader's memory, table and bases. Each
   is a row that 7d retires, or `call`, which stays for host callees.
+  Where each is reached: L1's `toIterable`, `toPrimitive` and `toString`
+  build NaNVM arrays (`begin_array`, `push`, `seal`, `make_string`),
+  since L1 is lowered without IR containers; the bigint rows throw
+  through `Functions.throw`; `bigintLess` of a bigint and another kind
+  calls Native; and every other row is a fallback of Any's for a value
+  of NaNVM's (its strings, arrays, objects, functions, bigints) or the
+  crossing to NaNVM (`nanvm_made*`, `nanvm_item`, `nanvm_bigint`), which
+  only the NaNVM differential host and `containers: false` or
+  `functions: false` still give a program. Plan: 7d2 the bigint throws,
+  7d3 L1 with IR containers, 7d4 `bigintLess` of mixed kinds; the NaNVM
+  fallbacks and crossing go with the differential host in 7e (D8), and
+  `Ref`'s `dup_ref` and `drop_ref` and `Functions.call` stay as the
+  host's own handles and calls (D9).
+  Built (7d2, bigint throws in the Heap): where Any holds function
+  values, a bigint row's error (a zero divisor, a result past the limit)
+  is Any's own `throw` of the IR string, through a `bigint_throw` row,
+  so the program no longer imports `Functions.throw`; with
+  `functions: false` it is NaNVM's throw of the crossed string, as
+  before.
 - **7e (representation and exit).** D7, D8. Witnesses 5, 9.
 
 ## 11. Decisions for the owner
