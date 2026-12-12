@@ -244,8 +244,8 @@ const within = (k, r) => let_(`${k}within`, r, v => let_(`${k}wb`, unseal(v), b 
 /**
  * A row of two bigints: admit each host / NaNVM operand into the IR, then
  * `short` of their bits where both are short, which answers `long` past
- * the short range, `long` over limbs where both are of the IR, and
- * NaNVM's row `name` only past NaNVM's limit.
+ * the short range, and `long` over limbs where both are of the IR, which
+ * throws past NaNVM's limit (no-Rust 7c3, D5).
  *
  * @type {(name: string, long: string, short: (a: Term, b: Term, long: Term) => Term) => readonly [string, Fn]}
  */
@@ -259,13 +259,13 @@ const row2 = (name, long, short) => [name, fn([['a', bigint], ['b', bigint]], bi
 /**
  * A function of two bigints of the IR, `a` and `b`, which it borrows: `body`
  * of the bits, the address (0 of a short one), the limb count and the sign
- * of each, where `limit` of the two counts may not pass NaNVM's limit, and
- * NaNVM's row `name` otherwise, which answers or throws as NaNVM does.
- * `body` takes the two bigints too, to answer one or NaNVM's row itself.
+ * of each, where `limit` of the two counts may not pass NaNVM's limit; one
+ * limb past it, the result is checked, and past that the row throws, as
+ * NaNVM does. `body` takes the two bigints too, to answer one itself.
  *
- * @type {(name: string, limit: (ca: Term, cb: Term) => Term, body: (x: readonly [Term, Term, Term, Term], y: readonly [Term, Term, Term, Term], a: Term, b: Term) => Term) => Fn}
+ * @type {(limit: (ca: Term, cb: Term) => Term, body: (x: readonly [Term, Term, Term, Term], y: readonly [Term, Term, Term, Term], a: Term, b: Term) => Term) => Fn}
  */
-const overLimbs = (name, limit, body) => fn([['a', bigint], ['b', bigint]], bigint, (a, b) =>
+const overLimbs = (limit, body) => fn([['a', bigint], ['b', bigint]], bigint, (a, b) =>
     let_('xb', unseal(a), xb => let_('yb', unseal(b), yb =>
         let_('xp', call('self', 'big_at', [xb]), xp => let_('yp', call('self', 'big_at', [yb]), yp =>
             let_('xc', call('self', 'big_count', [xb, xp]), xc => let_('yc', call('self', 'big_count', [yb, yp]), yc =>
@@ -371,12 +371,8 @@ export const functions = block => [
                 limbAt(p, n(0n)),
                 shr(add(c, n(1n)), n(1n)),
             ])))))],
-    // A bigint as NaNVM's row takes it, owned: one of the IR as a NaNVM bigint, and a NaNVM one as itself.
-    ['nanvm_arg', fn([['v', bigint]], bigint, v => let_('ab', unseal(v), b => if_(isIrBigTerm(b), call('self', 'nanvm_bigint', [b]), v)))],
     // The same of a value of any kind, as `bigintLess` takes one, crossed as Any's `nanvm_item` crosses it.
     ['nanvm_any', fn([['v', any]], any, v => call('self', 'nanvm_item', [v]))],
-    // Owned Native result → IR via admit; lifetime drops the NaNVM cell.
-    ['bigint_short', fn([own('r', bigint)], bigint, r => call('self', 'bigint_admit', [r]))],
     // Host / NaNVM → owned IR (borrows the source): `BigInt.length` once for the word count, then `Words.sign` /
     // `read_words` into a short box or long block (B2c). One word at a time at `Words.scratch()` (past the data
     // segment), then Memory copies it into the IR — never an IR-heap address for `read_words`.
@@ -478,13 +474,13 @@ export const functions = block => [
         (a, pa, ca, sa, b, pb, cb, sb) => if_(eq(sa, sb), call('self', 'big_add_magnitudes', [a, pa, ca, b, pb, cb, sa]),
             let_('order', call('self', 'big_compare', [a, pa, ca, b, pb, cb]), o => if_(eq(o, n(0n)), seal(bigint, n(SHORT_BIGINT)),
                 if_(lt(n(0n), o), call('self', 'big_sub_magnitudes', [a, pa, ca, b, pb, cb, sa]), call('self', 'big_sub_magnitudes', [b, pb, cb, a, pa, ca, sb]))))))],
-    ['bigint_add_ir', overLimbs('bigintAdd', sumLimbs, ([a, pa, ca, sa], [b, pb, cb, sb]) =>
+    ['bigint_add_ir', overLimbs(sumLimbs, ([a, pa, ca, sa], [b, pb, cb, sb]) =>
         call('self', 'big_add_signed', [a, pa, ca, sa, b, pb, cb, sb]))],
-    ['bigint_subtract_ir', overLimbs('bigintSubtract', sumLimbs, ([a, pa, ca, sa], [b, pb, cb, sb]) =>
+    ['bigint_subtract_ir', overLimbs(sumLimbs, ([a, pa, ca, sa], [b, pb, cb, sb]) =>
         call('self', 'big_add_signed', [a, pa, ca, sa, b, pb, cb, xor(sb, n(1n))]))],
     // The product of two bigints of the IR, limb by limb into a block of as many limbs as both, each partial sum a
     // 64-bit word: a limb plus a product of two limbs plus a carry is `2^64 - 1` at most.
-    ['bigint_multiply_ir', overLimbs('bigintMultiply', (ca, cb) => add(ca, cb), ([a, pa, ca, sa], [b, pb, cb, sb]) =>
+    ['bigint_multiply_ir', overLimbs((ca, cb) => add(ca, cb), ([a, pa, ca, sa], [b, pb, cb, sb]) =>
         if_(eq(ca, n(0n)), seal(bigint, n(SHORT_BIGINT)), if_(eq(cb, n(0n)), seal(bigint, n(SHORT_BIGINT)),
             let_('mc', add(ca, cb), c => let_('mr', call('self', 'big_alloc', [c]), r =>
                 let_('mp', call('Heap', 'check', [block(unseal(r))]), p =>
@@ -597,13 +593,13 @@ export const functions = block => [
                                                                         let_('grw', setLimb(pr, i, or(shr(limbOf(pu, i), sh), and(shl(limbOf(pu, index(add(i, n(1n)))), rs), n(LIMB)))), () =>
                                                                             next('rfill', [['ri', add(i, n(1n))]])),
                                                                         make([]))), () => call('self', 'big_finish', [rr, s_, cb]))))))))))))))))))))))))],
-    ['bigint_divide_ir', overLimbs('bigintDivide', (ca, cb) => add(ca, n(1n)), ([a, pa, ca, sa], [b, pb, cb, sb], _x, _y) =>
+    ['bigint_divide_ir', overLimbs((ca, cb) => add(ca, n(1n)), ([a, pa, ca, sa], [b, pb, cb, sb], _x, _y) =>
         if_(eq(cb, n(0n)), div0(),
             if_(lt(ca, cb), zero,
                 if_(eq(cb, n(1n)), call('self', 'big_div_limb', [a, pa, ca, call('self', 'big_limb', [b, pb, n(0n)]), xor(sa, sb)]),
                     call('self', 'big_divmod', [a, pa, ca, b, pb, cb, xor(sa, sb), n(0n)])))))],
     // A remainder has the dividend's sign; a dividend of fewer limbs than the divisor is its own remainder.
-    ['bigint_remainder_ir', overLimbs('bigintRemainder', (ca, cb) => add(ca, n(1n)), ([a, pa, ca, sa], [b, pb, cb], x, _y) =>
+    ['bigint_remainder_ir', overLimbs((ca, cb) => add(ca, n(1n)), ([a, pa, ca, sa], [b, pb, cb], x, _y) =>
         if_(eq(cb, n(0n)), div0(),
             if_(lt(ca, cb), x,
                 if_(eq(cb, n(1n)), call('self', 'big_rem_limb', [a, pa, ca, call('self', 'big_limb', [b, pb, n(0n)]), sa]),
@@ -643,7 +639,7 @@ export const functions = block => [
                     make([]))), () => call('self', 'big_finish', [r, s_, c])))))))],
     // `a & b` of two bigints of the IR as two's complement of endless width: a negative one's limbs as their complement
     // plus one, carried up, and a negative result made a magnitude the same way.
-    ['bigint_and_ir', overLimbs('bigintAnd', sumLimbs, ([a, pa, ca, sa], [b, pb, cb, sb]) =>
+    ['bigint_and_ir', overLimbs(sumLimbs, ([a, pa, ca, sa], [b, pb, cb, sb]) =>
         let_('nc2', sumLimbs(ca, cb), c => let_('nr2', call('self', 'big_alloc', [c]), r => let_('np2', addressOf(block)(r), p =>
             let_('nw', loop('tc', [['ti', u(32), n(0n)], ['tx', int(0n, 1n), n(1n)], ['ty', int(0n, 1n), n(1n)]], (i, cx, cy) => if_(lt(i, c),
                 let_('nlx', call('self', 'big_limb', [a, pa, i]), lx => let_('nly', call('self', 'big_limb', [b, pb, i]), ly =>
@@ -684,7 +680,8 @@ export const functions = block => [
                                             if_(eq(sa, n(0n)), zero, minusOne('hmo'))))),
                                     let_('hp2', call('self', 'big_at', [ab]), pa =>
                                         call('self', 'big_shr', [ab, pa, call('self', 'big_count', [ab, pa]), call('self', 'big_sign', [ab, pa]), mb]))),
-                                let_('hfit', if_(isShortBigintTerm(ab), if_(lt(mb, n(52n)), le(magnitudeOf(ab), shr(n(SHORT_MOST), mb)), false_), false_), fits =>
+                                // 0 shifted to the left is 0, by any amount (Codex P2 and review on #4511)
+                                if_(eq(ab, n(SHORT_BIGINT)), zero, let_('hfit', if_(isShortBigintTerm(ab), if_(lt(mb, n(52n)), le(magnitudeOf(ab), shr(n(SHORT_MOST), mb)), false_), false_), fits =>
                                     if_(fits, shortOf('hl', signOf(ab), shiftedLeft('hsl', magnitudeOf(ab), if_(lt(mb, n(52n)), mb, n(0n)))),
                                         let_('hlp', call('self', 'big_at', [ab]), pa => let_('hlc', call('self', 'big_count', [ab, pa]), ca =>
                                             let_('hw', shr(mb, n(5n)), w => {
@@ -692,7 +689,7 @@ export const functions = block => [
                                                 const shifted = () => call('self', 'big_shl', [ab, pa, ca, call('self', 'big_sign', [ab, pa]), and(w, n(0xFFFFn)), and(mb, n(31n))])
                                                 return if_(le(add(add(ca, w), n(1n)), n(LIMBS_MOST)), shifted(),
                                                     if_(le(add(add(ca, w), n(1n)), n(LIMBS_MOST + 1n)), within('hx', shifted()), tooLarge()))
-                                            })))))))),
+                                            }))))))))),
                         if_(eq(call('self', 'big_sign', [bb, call('self', 'big_at', [bb])]), n(0n)),
                             if_(eq(call('self', 'big_sign', [ab, call('self', 'big_at', [ab])]), n(0n)), zero, minusOne('hm1')),
                             // to the left by a long amount: 0 stays 0, and any other is past the limit
