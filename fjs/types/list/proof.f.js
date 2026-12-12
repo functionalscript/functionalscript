@@ -5,7 +5,7 @@
  * @import { Transducer } from '../function/operator/types.ts'
  */
 
-import { length, concat, countdown, cycle, drop, dropWhile, entries, every, filter, find, flat, flatMap, map, next, reduce, reverse, scan, some, someBy, none, includes, take, takeWhile, zip, first, filterMap, findMap, isEmpty, sameItems, intersperse, mergeAdjacent, tryFold, repeat, transduce, run, fromAccumulator } from './module.f.js'
+import { length, concat, countdown, cycle, drop, dropWhile, entries, every, filter, find, flat, flatMap, fromArrayLike, map, next, reduce, reverse, scan, some, someBy, none, includes, take, takeWhile, zip, first, filterMap, findMap, isEmpty, sameItems, intersperse, mergeAdjacent, tryFold, repeat, transduce, run, fromAccumulator } from './module.f.js'
 import { toArray } from './alt/module.f.js'
 import { stringifySorted } from '../../media/json/module.f.js'
 import { addition, reduceToScan, nextStep, doneStep } from '../function/operator/module.f.js'
@@ -416,6 +416,13 @@ const stress = () => ({
 })
 
 export const proof = {
+    fromArrayLike: () => {
+        assertEq(fromArrayLike([]), null)
+        assertStructurallySame(fromArrayLike([1]), { first: 1, tail: null })
+        const { tail } = assertNotNullish(fromArrayLike([1, 2]))
+        assertEq(typeof tail, 'function')
+        assertStructurallySame(next(tail), { first: 2, tail: null })
+    },
     stringifyTest,
     cycle: cycleTest,
     countdown: countdownTest,

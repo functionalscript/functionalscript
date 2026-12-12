@@ -29,10 +29,14 @@ export const fromArrayLike =
      * @result {Result<T>}
      */
     array => {
-        /** @type {(i: number) => Result<T>} */
-        const at = i =>
-            i < array.length ? { first: array[Number(i)], tail: () => at(i + 1) } : null
-        return at(0)
+        const { length } = array
+        const lastIndex = length - 1
+        /** @type {(i: number) => NonEmpty<T>} */
+        const at = i => ({
+            first: array[Number(i)],
+            tail: i >= lastIndex ? null : () => at(i + 1),
+        })
+        return 0 < length ? at(0) : null
     }
 
 /** @type {<T>(head: List<T>) => (tail: List<T>) => List<T>} */
