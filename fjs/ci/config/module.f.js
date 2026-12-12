@@ -22,7 +22,7 @@ export const images = /** @type {const} */({
 
 export const bun = '1.4.5'
 
-export const deno = '2.9.8'
+export const deno = '2.9.9'
 
 export const node = /** @type {const} */ ('26.15.0')
 

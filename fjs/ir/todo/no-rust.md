@@ -35,5 +35,6 @@ steps.
       through host calls, throws, heap recovery and removal of crossings.
       Step 7a's inventory and the decisions it asks for:
       [host-boundary-inventory.md](../../../doc/sasha-gil/ir/host-boundary-inventory.md);
-      its defect is [host-held-roots.md](./host-held-roots.md).
+      its defect, now fixed, is
+      [host-held-roots.md](../../../doc/sasha-gil/ir/host-held-roots.md).
 - [ ] Demonstrate standalone execution and settle the optional test host.
