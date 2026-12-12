@@ -6,6 +6,14 @@ This prompt says where the no-Rust IR runtime stands on 2026-12-12, which work
 is already taken, which work streams come next, and how to avoid colliding
 with each other. Read it fully before you pick anything.
 
+**Last updated: 2026-12-12.** Two kinds of content live here. §2 is a dated
+snapshot: PR states and timings in it are true as of its date, not now, so
+check GitHub before relying on them. The rest (rules, boundary, streams,
+decisions) is the living plan. Whoever lands a milestone (a stream step, a
+merged stack, a decision of Sasha's) or hands a task off updates §2's
+snapshot and date, the task owners in §4, and this line, in the same PR as
+the milestone or in a docs-only PR right after it.
+
 ## 1. Ground rules for coordination
 
 - **Claim before you work.** Work is tracked in `todo/` files next to the code,
@@ -41,7 +49,7 @@ with each other. Read it fully before you pick anything.
   and `doc/sasha-gil/wasm/` (L0/L1/L2, modular runtime). Code may sit next to a
   note only as `<note>.<role>.<ext>`, cross-referenced from the note.
 
-## 2. Current state (2026-12-12, ~23:00 UTC)
+## 2. Current state (snapshot of 2026-12-12, ~23:00 UTC)
 
 Goal (Sasha, 2026-11-21): a runtime written in the IR itself (NaN-boxing in
 f64 per doc/sergey-shandar/nanvm/README.md and doc/sasha-gil/wasm/modular*.md),
