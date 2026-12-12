@@ -25,6 +25,7 @@ import { assert, assertEq, assertOk } from '../../../asserts/module.f.js'
 import { write } from '../../../media/wasm/binary/write/module.f.js'
 import { check } from '../../check/module.f.js'
 import { admitHostObjects, counting, dropAdmitted } from '../../l0/host/count/module.mjs'
+import { loadAdmitting } from '../../l0/host/load.mjs'
 import { lifetime } from '../../lifetime/module.f.js'
 import { host as nativeHost } from '../../native/host/module.mjs'
 import { isRefBits } from '../../runtime/box/module.f.js'
@@ -118,6 +119,20 @@ const compiled = (() => {
 })()
 
 export const proof = {
+    // The loader admits a program's inputs into its IR heap once (no-Rust 7e, D9): one host value is one IR value,
+    // the program reads them with no import, and `release` gives each root entry back, once.
+    loadAdmitting: () => {
+        const o = { a: [1] }
+        const { exports, host: h, first, release } = loadAdmitting((values, l) => counting(values, l.data, l.entries, emitB, l.scratch))(compiled, [o, o, { a: [1] }])
+        const sameArgs = /** @type {(x: bigint, y: bigint) => bigint} */ (exports.sameArgs)
+        const answer = (/** @type {bigint} */ r) => { const v = h.read(r); h.imports.drop(r); return v }
+        assertEq(`${answer(sameArgs(first[0], first[1]))} ${answer(sameArgs(first[0], first[2]))}`, 'true false')
+        release()
+        // each root entry was given back: a second release finds it stale
+        let stale = false
+        try { release() } catch { stale = true }
+        assert(stale)
+    },
     // Each export reads its arrays where it made them, and the constant survives a caught throw's recount.
     run: () => {
         const { data, scratch, entries } = layoutOf(compiled)
