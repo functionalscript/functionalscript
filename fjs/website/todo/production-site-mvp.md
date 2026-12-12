@@ -57,7 +57,9 @@ what to take, and need not take every module or demo it names.
 - [x] The foundation: the layout, navigation and a placeholder page per
       section ([`../production-site/`](../production-site/module.f.js),
       [The production site](../README.md#the-production-site)).
-- [x] The home page: the root README's introduction and Getting Started
+- [x] The home page: the root README's introduction and Getting Started,
+      since replaced by an introduction written for the site,
+      [`../production-site/home.md`](../production-site/home.md)
       ([The production site](../README.md#the-production-site)).
 - [ ] [Production site specification page](production-site-specification-page.md):
       the specification, the CLI reference and the output formats are
@@ -77,3 +79,5 @@ the CLI's documentation links belong on the site
   separated the two domains, with `fjs.dev` as the dev site and
   `functionalscript.com` as the production site.
 - [Generate website](generate-website.md): the dev site's own roadmap.
+- [Website use cases](website-use-cases.md): a Use Cases section for the
+  home page, once its examples are verified.

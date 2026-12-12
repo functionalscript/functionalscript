@@ -252,21 +252,24 @@ parser and the rest — stay on the dev site, so the page is one tool, not a
 tour of the compiler's insides.
 
 **Tools is the CLI's README.** The Tools page renders `fjs/README.md` as
-the home page renders the root README, all of it but its Architecture
+the dev site renders a README, all of it but its Architecture
 section, which is for contributors, with its links resolved from `fjs/`.
 After it, a Reference list links the CLI reference and the output formats
-on the Specification section rather than repeating them. Both README pages
-pick their sections the same way (`selectSections`), and a CLI README the
-page cannot render fails the build.
+on the Specification section rather than repeating them. It picks its
+sections by their anchors (`selectSections`), so rewording the README never
+moves text on or off the page, and a CLI README the page cannot render
+fails the build.
 
-**Home is the root README, not a copy of it.** The home page renders the
-README's introduction and its Getting Started section, with its
-subsections, as the dev site renders a README; Vision, Applications, Design
-Principles, Sponsors and License stay on the README. Sections are chosen by
-their anchors, so rewording the README never moves text on or off the page,
-and the README holds nothing aimed at contributors before its first
-section. Its links follow the site's one rule, below. After Getting
-Started, the page links Specification, Tools and Demos. A README the page
+**Home is written for the site.** The home page renders
+[`production-site/home.md`](./production-site/home.md), whole, as the dev
+site renders a README: an introduction for a developer new to
+FunctionalScript, not the root README, which is written for GitHub, npm and
+contributors and stays as it is. It says what the language is and why,
+shows what it looks like and what it refuses, what it is for, how to try it
+and write a first module, what `fjs compile` writes, and what the command
+line offers, and links the pages that say the rest. Every example on it is
+one the compiler or Node runs as shown. Its links follow the site's one rule, below.
+After it, the page links Specification, Tools and Demos. A source the page
 cannot render fails the build, rather than publishing a note as the home
 page.
 
@@ -312,8 +315,11 @@ output-formats document fails the build.
 dev site reads it (`resolveTarget` in [`readme/`](./readme/module.f.js)),
 and the site gives that its URL: a page of the Specification section opens
 there; any other directory opens its page on `fjs.dev`; any other file
-opens on GitHub at the build's commit. The home page and the specification
-share it, so the home page's link to the specification opens it here.
+opens on GitHub at the build's commit. A link to a section or the CLI
+reference by its route — `/demos/`, `/specification/cli/` — opens that page
+(`routeHref`), since no repository path holds it. The home page and the
+specification share the rule, so the home page's link to the specification
+opens it here.
 
 **A script's modules are served from the same paths.** A page's script
 imports its modules root-relative, so the site copies each script and every
