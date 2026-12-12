@@ -141,6 +141,7 @@ export const argsReadersOf = exports => {
         ? { has_thrown, take_thrown, host_value }
         : null
     const bracket = bracketOf(exports)
+    /** @type {readonly string[]} */
     const valueNames = ['host_kind', 'host_units', 'host_units_length', 'host_raw_item', 'host_raw_key', 'host_crossed', 'forget']
     const values = valueNames.every(k => typeof exports[`any.${k}`] === 'function')
         ? Object.fromEntries(valueNames.map(k => [k, exports[`any.${k}`]]))
@@ -631,10 +632,12 @@ export const deepAdmitOf = (exports, own, drop, memory, ownIr = () => null) => {
  * and its abandonment revokes it. Where the program has no `ir_object`
  * (`containers: false`), each value is only `own`'d, the host's own. A
  * program that has `ir_object` but no `root` is refused, as is a batch where
- * a value's `root` traps: the owners it has not rooted are forgotten, and
- * the root entries the batch took before it are given back.
+ * a value's `root` traps: every box the batch made is given back, the root
+ * entries it took with `heap.unroot`, the IR owners it has not rooted with
+ * `any.forget`, and the host's own boxes (functions, long bigints) with the
+ * host's `drop`.
  *
- * @type {(exports: WebAssembly.Exports, own: (value: unknown) => bigint, values: readonly unknown[], host?: { readonly drop: (b: bigint) => void, readonly memory: WebAssembly.Memory | undefined }) => readonly Admitted[]}
+ * @type {(exports: WebAssembly.Exports, own: (value: unknown) => bigint, values: readonly unknown[], host: { readonly drop: (b: bigint) => void, readonly memory: WebAssembly.Memory | undefined }) => readonly Admitted[]}
  */
 export const admitHostObjects = (exports, own, values, host) => {
     const ir = exportOf(exports, 'any', 'ir_object')
@@ -642,7 +645,7 @@ export const admitHostObjects = (exports, own, values, host) => {
     const admit = /** @type {(b: bigint) => bigint} */ (ir)
     const root = /** @type {((b: bigint) => number) | undefined} */ (exportOf(exports, 'heap', 'root'))
     if (root === undefined) { throw 'fjs:l0 host: an IR object admitted where no heap.root keeps it' }
-    const deep = host === undefined ? null : deepAdmitOf(exports, own, host.drop, host.memory, v => irFunctionOwnerIn(exports, v))
+    const deep = deepAdmitOf(exports, own, host.drop, host.memory, v => irFunctionOwnerIn(exports, v))
     const boxes = deep !== null ? deep(values) : values.map(v => plainObject(v) ? admit(own(v)) : own(v))
     /** @type {Admitted[]} */
     const admitted = []
@@ -654,15 +657,13 @@ export const admitHostObjects = (exports, own, values, host) => {
         try {
             admitted.push({ box, handle: root(box) })
         } catch (e) {
-            // a refused batch gives back every root entry it took, and the owners it has not rooted yet, so a
-            // full root table does not stay full with handles no one holds
+            // a refused batch gives back every box it made: the root entries it took, the IR owners it has not
+            // rooted yet, and the host's own boxes, so neither a full root table nor the host keeps what no one holds
             const forget = forgetOf(exports)
             for (const later of boxes.slice(k)) {
-                if (isIrValueBits(later)) { forget(later) }
+                if (isIrValueBits(later)) { forget(later) } else { host.drop(later) }
             }
-            for (const a of admitted) {
-                if (a.handle !== null) { dropAdmitted(exports, () => {}, a) }
-            }
+            for (const a of admitted) { dropAdmitted(exports, host.drop, a) }
             throw e
         }
     }
