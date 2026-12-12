@@ -831,7 +831,11 @@ export const emit = checked => {
     // An interface that says instructions is the target's, so it imports no function and no constant.
     const hosted = m.imports.filter(([, { instructions }]) => instructions !== true)
     const targets = m.imports.filter(([, { instructions }]) => instructions === true)
-    // A function of an interface is imported where the module reaches it: a call, or the kind of a sealed type that a match reads.
+    /**
+     * A function of an interface is imported where the module reaches it: a call, or the kind of a sealed type that a match reads.
+     *
+     * @type {readonly (readonly [string, string])[]}
+     */
     const reached = [...m.functions.flatMap(([, f]) => importsOf(interfaces, f.body)), ...m.constants.flatMap(([, c]) => importsOf(interfaces, c.value))]
     const imported = hosted.flatMap(([module, { abi, functions }]) => functions.flatMap(([member, s]) =>
         reached.some(([x, y]) => x === module && y === member) ? [{ module, abi, member, s }] : []))
