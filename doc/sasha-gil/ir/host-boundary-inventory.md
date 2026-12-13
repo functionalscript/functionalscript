@@ -501,6 +501,16 @@ Missing witnesses, each a proof that 7b–7e should add:
   it admitted (D3), so `f(o, o)` sees `o === o` and `[o, o]` holds one IR
   object twice (`host_dup`), and a value that holds itself is refused.
   Every admitted IR value, a string too, is rooted until `dropAdmitted`.
+  Built (7c3, one bigint limit, D5): a host's or NaNVM's bigint past
+  NaNVM's limit of `2^14` words is refused where the IR admits it, with
+  NaNVM's `RangeError: Maximum BigInt size exceeded`, and no bigint row
+  falls back to Native for size. A row whose bound of its result is one
+  limb past the limit computes it and checks the result, as NaNVM's
+  `within_limit` checks the result and not a bound; past that, every
+  result is past the limit and the row throws. A shift left by a long
+  amount answers 0 of 0 and throws otherwise. What still calls Native is
+  not size: `bigintLess` of a bigint and a value of another kind, and
+  the conversions of a NaNVM string.
 - **7e (representation and exit).** D7, D8. Witnesses 5, 9.
 
 ## 11. Decisions for the owner

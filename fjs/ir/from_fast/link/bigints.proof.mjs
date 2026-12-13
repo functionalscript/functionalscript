@@ -73,6 +73,10 @@ const text = [
     'export const longRem0 = a => (a * a) % 0n',
     '/** @type {(a: any, b: any) => any} */',
     'export const shr = (a, b) => a >> b',
+    '/** @type {(k: bigint) => boolean} */',
+    'export const shlFits = k => (1n >> k) > 0n',
+    '/** @type {(j: bigint, k: bigint) => boolean} */',
+    'export const mulFits = (j, k) => ((1n >> j) * (1n >> k)) > 0n',
     '/** @type {(a: any, b: any) => any} */',
     'export const band = (a, b) => a & b',
     '/** @type {(u: any, a: any, b: any, c: any, d: any) => any} */',
@@ -244,6 +248,8 @@ export const proof = /** @type {const} */ ({
         }
         // a negative amount past the limit is NaNVM's RangeError, but of 0
         assertEq(run('shr', 0n, -(2n ** 60n)), 0n)
+        // and of 0 by a short amount past the limit, too
+        assertEq(run('shr', 0n, -(2n ** 21n)), 0n)
         // an array that holds a short bigint crosses with its NaNVM copy
         const w = /** @type {readonly unknown[]} */ (run('wrap', -3n))
         assertEq(w[0], -3n)
@@ -377,29 +383,47 @@ export const proof = /** @type {const} */ ({
         h.imports.drop(s)
         assert(!nativeCalls.has('bigintAdd'))
         assert(lengthCalls >= 2)
-        // Oversize host bigint (>2^14 words): admit keeps it; unbounded rows
-        // stay on Native (choice 5), and do not trap in big_alloc.
+        // Past NaNVM's limit of 2^14 words, a bigint is refused as NaNVM refuses one (no-Rust 7c3, D5): a host's at
+        // its admission, and a result where it is past the limit, not where a bound of it is; no row calls Native
+        /** @type {(name: string, ...xs: readonly bigint[]) => unknown} */
+        const outcome = (name, ...xs) => {
+            nativeCalls.clear()
+            const f = /** @type {(...ys: readonly bigint[]) => bigint} */ (exports[name])
+            const owned = xs.map(h.own)
+            /** @type {unknown} */
+            let got
+            try {
+                const r = f(...owned)
+                owned.forEach(h.imports.drop)
+                got = h.read(r)
+                h.imports.drop(r)
+            } catch {
+                // the host's own cells go before the recover gives up what the call made
+                owned.forEach(h.imports.drop)
+                assert(h.has_thrown() !== 0)
+                const t = h.thrown()
+                got = `threw ${h.read(t)}`
+                h.imports.drop(t)
+                h.recover()
+            }
+            h.keep()
+            assertEq([...nativeCalls].filter(k => k.startsWith('bigint')).join(), '')
+            return got
+        }
         const huge = 1n << (0x4000n * 64n)
-        const neg = /** @type {(a: bigint) => bigint} */ (exports.neg)
-        const eq = /** @type {(a: bigint, b: bigint) => bigint} */ (exports.eq)
-        nativeCalls.clear()
-        lengthCalls = 0
-        const hx = h.own(huge)
-        const hn = neg(hx)
-        assertEq(h.read(hn), -huge)
-        h.imports.drop(hx)
-        h.imports.drop(hn)
-        assert(nativeCalls.has('bigintNegate'))
-        assert(lengthCalls >= 1)
-        nativeCalls.clear()
-        const ha = h.own(huge)
-        const hb = h.own(huge)
-        const he = eq(ha, hb)
-        assertEq(h.read(he), true)
-        h.imports.drop(ha)
-        h.imports.drop(hb)
-        h.imports.drop(he)
-        assert(nativeCalls.has('bigintEquals'))
+        assertEq(outcome('neg', huge), `threw ${error.bigintTooLarge}`)
+        assertEq(outcome('eq', huge, 1n), `threw ${error.bigintTooLarge}`)
+        // 2^(2^20 - 1) is 2^14 words, and 2^(2^20) one bit more
+        assertEq(outcome('shlFits', -(2n ** 20n - 1n)), true)
+        assertEq(outcome('shlFits', -(2n ** 20n)), `threw ${error.bigintTooLarge}`)
+        assertEq(outcome('shlFits', -(2n ** 60n)), `threw ${error.bigintTooLarge}`)
+        // a product of 2^14 limbs and one of 2^14 + 1, a bound one limb past the limit, is checked: within it here
+        assertEq(outcome('mulFits', -(2n ** 19n - 1n), -(2n ** 19n)), true)
+        // a bound exactly one limb past the limit whose result is past it too: the check of the result throws
+        assertEq(outcome('mulFits', -(2n ** 19n - 1n), -(2n ** 19n + 1n)), `threw ${error.bigintTooLarge}`)
+        // 0 shifted to the left by a short amount past the limit is 0
+        assertEq(outcome('shr', 0n, -(2n ** 21n)), 0n)
+        assertEq(outcome('mulFits', -(2n ** 19n), -(2n ** 19n)), `threw ${error.bigintTooLarge}`)
         assertEq(JSON.stringify(h.live()), '[]')
     },
     // Zero divisor: IR short and IR-long÷0 throw RangeError without Native.
