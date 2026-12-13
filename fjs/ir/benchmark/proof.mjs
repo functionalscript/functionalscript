@@ -166,7 +166,7 @@ const staticImports = [
     'fjs:l0.length', 'fjs:l0.unit', 'fjs:l0.from_unit', 'fjs:l0.concat', 'fjs:l0.substring',
     'fjs:l0.length', 'fjs:l0.length', 'fjs:l0.item', 'fjs:l0.find',
     'fjs:l0.begin_array', 'fjs:l0.begin_object', 'fjs:l0.push', 'fjs:l0.push_property', 'fjs:l0.seal', 'fjs:l0.join', 'fjs:l0.key',
-    'fjs:l0.length', 'fjs:l0.make_function', 'fjs:l0.call', 'fjs:l0.text', 'fjs:l0.throw',
+    'fjs:l0.length', 'fjs:l0.make_function', 'fjs:l0.call', 'fjs:l0.text',
     'fjs:l1-native.bigintLess',
     'fjs:l0.memory', 'fjs:l0.table', 'fjs:l0.data_base', 'fjs:l0.table_base',
 ]

@@ -74,7 +74,7 @@
 import { l0, string, words } from '../../l0/module.f.js'
 import { native } from '../../native/module.f.js'
 import {
-    abs, add, and, bool, call, codeUnit, code_unit_of, div, eq, extractsCodeUnits, f64, false_, float, fn, from_bits, if_, int, let_, lit, loop, lt, le, make, misuse, mul, n, ne, neg, next, only, or, own, rem, seal, shl, shr, sub, throw_, true_, trunc_sat, u, unseal, xor,
+    abs, add, and, bool, call, codeUnit, code_unit_of, div, eq, extractsCodeUnits, f64, false_, float, fn, from_bits, if_, int, let_, lit, loop, lt, le, make, misuse, mul, n, ne, neg, never, next, only, or, own, rem, seal, shl, shr, sub, throw_, true_, trunc_sat, u, unseal, xor,
 } from '../../module.f.js'
 import { any } from '../any/module.f.js'
 import { IR_STRING, KIND, REF_TAG, SHORT_BIGINT, SHORT_MOST, blockTerm, isShortBigintTerm } from '../box/module.f.js'
@@ -211,25 +211,23 @@ const ensureIr = (k, v, body) => let_(`${k}bits`, unseal(v), bits =>
 
 /**
  * A zero-divisor throw: the same `RangeError: Division by zero` text
- * Native records via `fail`, as an IR `Functions.throw` of that string
- * after `nanvm_key` crosses the IR literal into a NaNVM string (bigint
- * rows live under `any.*`, so `linkCrossing` does not rewrite their
- * `Functions.throw` calls) — no Native call, no `make_bigint` for the
+ * Native records via `fail`, thrown by the module's `bigint_throw`
+ * ({@link functions}), with no Native call and no `make_bigint` for the
  * operands.
  *
  * @type {() => Term}
  */
-const div0 = () => throw_(call('self', 'nanvm_key', [lit(string, error.divisionByZero)]))
+const div0 = () => call('self', 'bigint_throw', [lit(string, error.divisionByZero)])
 
 /**
  * A result past NaNVM's limit of `2^14` words, one limb past
  * {@link LIMBS_MOST}: the same `RangeError: Maximum BigInt size exceeded`
- * that NaNVM's `within_limit` throws, as an IR `Functions.throw`, with no
- * Native call (no-Rust 7c3, host-boundary-inventory.md D5).
+ * that NaNVM's `within_limit` throws, by the module's `bigint_throw`, with
+ * no Native call (no-Rust 7c3, host-boundary-inventory.md D5).
  *
  * @type {() => Term}
  */
-const tooLarge = () => throw_(call('self', 'nanvm_key', [lit(string, error.bigintTooLarge)]))
+const tooLarge = () => call('self', 'bigint_throw', [lit(string, error.bigintTooLarge)])
 
 /**
  * The bigint `r`, a row's result of {@link LIMBS_MOST} limbs and one more
@@ -344,12 +342,26 @@ const twos = (s, m) => if_(eq(s, n(0n)), m, if_(lt(m, n(1n)), n(0n), xor(sub(m, 
 const sumLimbs = (a, b) => add(if_(lt(a, b), b, a), n(1n))
 
 /**
- * The functions that Any's module defines for bigints, of the box check
- * `block`: the scratch and limb helpers and the {@link rows}.
+ * A bigint row's throw of the error text `v` where Any does not hold
+ * throws: `nanvm_key` crosses the IR string into a NaNVM string, which
+ * NaNVM's `Functions.throw` throws (bigint rows live under `any.*`, so
+ * `linkCrossing` does not rewrite their calls).
  *
- * @type {(block: (b: Term) => Term) => readonly (readonly [string, Fn])[]}
+ * @type {(v: Term) => Term}
  */
-export const functions = block => [
+export const nanvmThrow = v => throw_(call('self', 'nanvm_key', [v]))
+
+/**
+ * The functions that Any's module defines for bigints, of the box check
+ * `block`: the scratch and limb helpers and the {@link rows}, whose
+ * errors `thrown` throws: {@link nanvmThrow}, or Any's own `throw` where
+ * Any holds throws in the Heap (no-Rust 7d2).
+ *
+ * @type {(block: (b: Term) => Term, thrown: (v: Term) => Term) => readonly (readonly [string, Fn])[]}
+ */
+export const functions = (block, thrown) => [
+    // A row's throw of the error text `v`, a string of the IR.
+    ['bigint_throw', fn([own('v', string)], never, thrown)],
     // A scratch block of the IR heap, a long string of 4 units, whose 8 bytes at `+4` a word is written in or read
     // from; the lifetime pass drops it once its use is done.
     ['bigint_scratch', fn([], string, () => let_('scratch', seal(string, or(n(IR_STRING), call('Heap', 'alloc', [n(stringType), n(12n)]))), s =>
