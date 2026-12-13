@@ -64,6 +64,31 @@ are historical for numeric loops once Any is linked — see
   faster than on the arena and no program is slower. See
   [After H4d](#after-h4d-paged-heap-opt-in).
 
+## After admission at entry (no-Rust 7e)
+
+Measured 2026-12-12 on this container, on the branch of no-Rust 7e's
+loader. The runner now loads each program through
+[the loader](../../../fjs/ir/l0/host/load.mjs) and admits its arguments
+into the IR heap first (`loadAdmitting`, D9), as a program's inputs are
+admitted, instead of passing the host's own boxes. The program then
+reads them with no import: of the L0 calls, only `call` (`callMany`'s
+host callee) and `bigSum`'s long bigints (`Words`, `Ref`) are left. The
+counting host, which is plain JavaScript, now runs as fast as NaNVM's
+`.wasm` except where the host is called. One run of the table, `paged`,
+emit B; the noise between runs is about 20%.
+
+| Program | JavaScript | IR on NaNVM's `.wasm` | IR on the counting host | Before (NaNVM, host boxes) | Before (counting) |
+| --- | --- | --- | --- | --- | --- |
+| `readFields` | 31.7 µs | 1.61 ms | 1.66 ms | 4.95 ms | 40.84 ms |
+| `callMany` | 3.2 µs | 1.09 ms | 3.82 ms | 1.16 ms | 3.49 ms |
+| `shortOps` | 34.1 µs | 781 µs | 1.02 ms | 4.56 ms | 30.99 ms |
+| `repeat` | 5.0 µs | 74 µs | 95 µs | 862 µs | 1.63 ms |
+| `longArray` | 4.7 µs | 56 µs | 63 µs | 240 µs | 1.54 ms |
+| `bigSum` | 6.6 µs | 437 µs | 173 µs | 561 µs | 182 µs |
+
+`sumTo`, `sumToAny`, `fib` and `callLocal` take no argument that needs
+admission and did not change.
+
 ## After H4d (paged heap, opt-in)
 
 2026-12-04, Node 26.14.0, emit B, on this container, at `df56fba` (H4d
