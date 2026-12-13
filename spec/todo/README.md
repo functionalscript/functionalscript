@@ -266,6 +266,8 @@ Wish list:
 
 1. [ ] [spec-tree](./spec-tree.md) — split the specification into a tree of small
    per-feature pages, each owning the examples the compiler demos offer.
+2. [ ] [spec-dev-files](./spec-dev-files.md) — split each page into a public
+   `README.md` and a `README.dev.md` for the dev site.
 
 ## Design documents
 
