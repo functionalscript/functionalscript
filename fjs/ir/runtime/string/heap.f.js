@@ -210,7 +210,8 @@ const hooks = anyWithHeap.functions.filter(([k]) => k === 'isRef' || k === 'dup'
 
 /**
  * String where the IR heap holds long strings, which `linkHeap` links from
- * H3d on: it exports String's `length`, `unit`, `concat` and `substring`.
+ * H3d on: it exports String's `length`, `unit`, `from_unit`, `concat` and
+ * `substring`.
  *
  * @type {Module}
  */
