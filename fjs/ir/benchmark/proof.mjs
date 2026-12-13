@@ -98,61 +98,72 @@ const loweredWith = more => {
 /** {@link loweredWith}, checked and compiled. @type {(more: { readonly functions?: boolean }) => WebAssembly.Module} */
 const compiledWith = more => new WebAssembly.Module(new Uint8Array(write(emit(assertOk(check(loweredWith(more)))))))
 
-/** Each function of `imports` wrapped to add its name, under `prefix`, to the set that `into` gives at the time of the call, or left alone while `into` is null (host admission). @type {(prefix: string, imports: object, into: () => Set<string> | null) => WebAssembly.ModuleImports} */
-const recorded = (prefix, imports, into) => Object.fromEntries(Object.entries(imports).map(([k, f]) => [k,
-    typeof f !== 'function' ? f : (/** @type {unknown[]} */ ...xs) => {
-        const set = into()
-        if (set !== null) { set.add(`${prefix}.${k}`) }
-        return f(...xs)
-    }]))
+/**
+ * `imports` where each function whose name, under `prefix`, `refused`
+ * holds throws `called <prefix>.<name>` in place of its answer: a budget
+ * is observed by what a run refuses, with no record kept apart from the
+ * instance (fjs/AGENTS.md §3.1).
+ *
+ * @type {(prefix: string, imports: object, refused: (name: string) => boolean) => WebAssembly.ModuleImports}
+ */
+const refusing = (prefix, imports, refused) => Object.fromEntries(Object.entries(imports).map(([k, f]) => [k,
+    typeof f !== 'function' || !refused(`${prefix}.${k}`) ? f : () => { throw `called ${prefix}.${k}` }]))
 
 /**
- * The imports that `compiled` calls before the program `name` runs, and
- * those that a call of it on `args` makes up to its result, each sorted by name,
- * after it answers what JavaScript answers.
+ * A run of the program `name` on `args`, on an instance of `compiled`
+ * whose imports refuse what `refused` holds: what JavaScript answers is
+ * checked, and the run answers `ok`, or the text of what it threw.
+ * Admission of the arguments before the call, and their release after,
+ * run on the same instance.
  *
- * @type {(compiled: WebAssembly.Module, name: keyof typeof programs, args: readonly unknown[]) => { readonly init: readonly string[], readonly run: readonly string[] }}
+ * @type {(compiled: WebAssembly.Module, name: keyof typeof programs, args: readonly unknown[], refused: (name: string) => boolean) => string}
  */
-const calls = (compiled, name, args) => {
+const runRefusing = (compiled, name, args, refused) => {
     const { data, scratch, entries } = layoutOf(compiled)
-    // Values are owned after init, so a host object can be admitted into the IR heap.
     const h = counting([], data, entries, emitB, scratch)
-    const init = new Set()
-    const run = new Set()
-    /** @type {Set<string> | null} */
-    let phase = init
-    const into = () => phase
     const { exports } = new WebAssembly.Instance(compiled, {
-        'fjs:l0': recorded('l0', h.imports, into),
-        'fjs:l1-native': recorded('native', nativeHost(h.read, h.made ?? h.own, h.fail), into),
+        'fjs:l0': refusing('l0', h.imports, refused),
+        'fjs:l1-native': refusing('native', nativeHost(h.read, h.made ?? h.own, h.fail), refused),
     })
     h.bind?.(exports)
-    if (typeof exports.init === 'function') { exports.init() }
-    // Host objects at entry: admit before the export, outside the program's run budget.
-    phase = null
-    const first = admitHostObjects(exports, h.own, args, { drop: h.imports.drop, memory: h.imports.memory })
-    h.keep()
-    phase = run
-    const r = /** @type {(...xs: readonly bigint[]) => bigint} */ (exports[name])(...first.map(a => a.box))
-    const got = h.read(r)
-    h.imports.drop(r)
-    // the admitted arguments, released outside the run budget
-    phase = null
-    for (const a of first) { dropAdmitted(exports, h.imports.drop, a) }
-    assertEq(got, /** @type {(...xs: unknown[]) => unknown} */ (programs[name])(...args))
-    return { init: [...init].sort(), run: [...run].sort() }
+    try {
+        if (typeof exports.init === 'function') { exports.init() }
+        const first = admitHostObjects(exports, h.own, args, { drop: h.imports.drop, memory: h.imports.memory })
+        h.keep()
+        const r = /** @type {(...xs: readonly bigint[]) => bigint} */ (exports[name])(...first.map(a => a.box))
+        const got = h.read(r)
+        h.imports.drop(r)
+        for (const a of first) { dropAdmitted(exports, h.imports.drop, a) }
+        assertEq(got, /** @type {(...xs: unknown[]) => unknown} */ (programs[name])(...args))
+        return 'ok'
+    } catch (e) {
+        return String(e)
+    }
 }
 
-/** What `got` calls outside `budget`, and what `budget` lists that `got` no longer calls, as one line. @type {(what: string, got: readonly string[], budget: readonly string[]) => string} */
-const against = (what, got, budget) =>
-    `${what}: calls outside its budget [${got.filter(k => !budget.includes(k))}], no longer calls [${budget.filter(k => !got.includes(k))}]`
-
-/** Each program of `list`, run on `compiled`, calls what its budget lists and nothing more. @type {(compiled: WebAssembly.Module, list: typeof budgets) => void} */
+/**
+ * Each program of `list`, run on `compiled`, calls what its budget lists
+ * and nothing more: `init` runs with every import refused (its budget,
+ * {@link initBudget}, is empty), a run with every import outside the
+ * budget refused answers what JavaScript answers, and a run with any one
+ * import of the budget refused throws that the import was called.
+ *
+ * @type {(compiled: WebAssembly.Module, list: typeof budgets) => void}
+ */
 const within = (compiled, list) => {
+    assertEq(initBudget.length, 0)
+    const { data, scratch, entries } = layoutOf(compiled)
+    const h = counting([], data, entries, emitB, scratch)
+    const { exports } = new WebAssembly.Instance(compiled, {
+        'fjs:l0': refusing('l0', h.imports, () => true),
+        'fjs:l1-native': refusing('native', nativeHost(h.read, h.made ?? h.own, h.fail), () => true),
+    })
+    if (typeof exports.init === 'function') { exports.init() }
     for (const [name, args, budget] of list) {
-        const { init, run } = calls(compiled, name, args)
-        assertEq(against('init', init, initBudget), against('init', initBudget, initBudget))
-        assertEq(against(name, run, budget), against(name, budget, budget))
+        assertEq(`${name}: ${runRefusing(compiled, name, args, k => !budget.includes(k))}`, `${name}: ok`)
+        for (const k of budget) {
+            assertEq(`${name}: ${runRefusing(compiled, name, args, j => j === k)}`, `${name}: called ${k}`)
+        }
     }
 }
 
