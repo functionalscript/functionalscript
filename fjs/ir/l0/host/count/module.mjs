@@ -1149,16 +1149,18 @@ export const counting = (values, data = 0, entries = 0, stringEmit = emitA, scra
         }
     }
     /**
-     * A new owner of `value`, where a string that no short box holds is
-     * admitted into the IR heap once the program is bound, as the loader
-     * admits its inputs (no-Rust 7e5): no row of the program reads a string
-     * of the host's.
+     * A new owner of `value`, where a string that no short box holds, or a
+     * bigint that no short box holds, is admitted into the IR heap once the
+     * program is bound, as the loader admits its inputs (no-Rust 7e5): no
+     * row of the program reads a string or a long bigint of the host's. The
+     * host's rows that read a host container or a host function's frame
+     * answer an item this way too (Codex P2 on #4554, third round).
      *
      * @type {(value: unknown) => bigint}
      */
     const ownAdmitted = value => {
         const b = make(value, true)
-        if (typeof value !== 'string' || isIrValueBits(b) || !isRefBits(b)) { return b }
+        if (typeof value !== 'string' && typeof value !== 'bigint' || isIrValueBits(b) || !isRefBits(b)) { return b }
         if (fns !== null) {
             drop(b)
             return fns.admit(value)
@@ -1186,6 +1188,8 @@ export const counting = (values, data = 0, entries = 0, stringEmit = emitA, scra
     let fns = null
     /** The admission of the host's strings into the IR heap, once `bind` finds Any's builders, for a program without `fns`. @type {((values: readonly unknown[]) => readonly bigint[]) | null} */
     let strings = null
+    /** The program's exports, once `bind` finds them. @type {WebAssembly.Exports | null} */
+    let bound = null
     return {
         imports: {
             memory,
@@ -1267,7 +1271,7 @@ export const counting = (values, data = 0, entries = 0, stringEmit = emitA, scra
             from_unit: c => make(v.from_unit(c)),
             concat: (a, b) => make(v.concat(a, b)),
             substring: (s, start, end) => make(v.substring(s, start, end)),
-            item: (c, i) => make(v.item(c, i)),
+            item: (c, i) => ownAdmitted(v.item(c, i)),
             find: v.find,
             begin_array: n => begin('array', n),
             begin_object: n => begin('object', n),
@@ -1315,7 +1319,7 @@ export const counting = (values, data = 0, entries = 0, stringEmit = emitA, scra
                 return make(Object.fromEntries(order.map(key => [key, last.get(key)])))
             },
             join: (parts, separator) => make(v.join(parts, separator)),
-            key: (o, i) => make(v.key(o, i)),
+            key: (o, i) => ownAdmitted(v.key(o, i)),
             make_function: (code, frame, length, text) => {
                 const items = read(frame)
                 const t = read(text)
@@ -1412,7 +1416,7 @@ export const counting = (values, data = 0, entries = 0, stringEmit = emitA, scra
                 const m = made.get(/** @type {object} */ (read(self)))
                 if (m === undefined) { throw 'fjs:l0 host: frame of a function that make_function did not make' }
                 if (i < 0 || i >= m.items.length) { throw 'fjs:l0 host: frame past its length' }
-                return make(m.items[i])
+                return ownAdmitted(m.items[i])
             },
         },
         first,
@@ -1460,21 +1464,26 @@ export const counting = (values, data = 0, entries = 0, stringEmit = emitA, scra
         ],
         builders: () => [...builders.keys()],
         admitFirst: () => {
-            // a first box of a long string is the host's until the bound program's `init` ran (Codex P2 on #4554,
-            // second round)
+            // a first box of a long string or a long bigint is the host's until the bound program's `init` ran, then
+            // the IR's, rooted while the host keeps it as `admitHostObjects` roots an input, so that no recover takes
+            // it (Codex P2 on #4554, second and third rounds)
             for (let i = 0; i < first.length; i += 1) {
                 const v = values[i]
-                if (typeof v !== 'string' || isIrValueBits(first[i]) || !isRefBits(first[i])) { continue }
+                if (typeof v !== 'string' && typeof v !== 'bigint' || isIrValueBits(first[i]) || !isRefBits(first[i])) { continue }
                 const b = ownAdmitted(v)
-                if (isIrValueBits(b)) {
-                    drop(first[i])
-                    first[i] = b
-                } else {
+                if (!isIrValueBits(b)) {
                     drop(b)
+                    continue
                 }
+                const root = bound === null ? undefined : exportOf(bound, 'heap', 'root')
+                if (root === undefined) { throw 'fjs:l0 host: an IR value admitted where no heap.root keeps it' }
+                /** @type {(b: bigint) => number} */ (root)(b)
+                drop(first[i])
+                first[i] = b
             }
         },
         bind: exports => {
+            bound = exports
             readers = argsReadersOf(exports)
             fns = readers === null ? null : irFunctionsOf(exports, readers, value => make(value, true), drop, memory,
                 (b, memo, scope) => irReader(readers, () => memory.buffer, read, drop, fns)(b, memo, scope), caught,
