@@ -14,7 +14,7 @@ import { checkPlain } from '../../check/module.f.js'
 import {
     add, as, block, bool, br, call, call_ref, codeOf, codeUnit, constant, f64, f64c, field, fn, get, i, let_, lit, loop, make, match, never, only, own, trap, true_, trunc_sat, u, variant,
 } from '../../module.f.js'
-import { any, func, l0, memory, object, ref, string, units } from '../../l0/module.f.js'
+import { any, func, l0, memory, ref, string, units } from '../../l0/module.f.js'
 import { checkedWithHeap, withHeap as anyWithHeap } from '../../runtime/any/module.f.js'
 import { iface as arraysIface } from '../../runtime/containers/module.f.js'
 import { withFunctions } from '../../runtime/functions/module.f.js'
