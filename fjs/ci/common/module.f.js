@@ -62,7 +62,7 @@ export const stepSchema = /** @type {const} */ ({
 
 // Cached jobs wait for the lookup job through `needs`. Its `outputs` let
 // GitHub decide which jobs to schedule before assigning their runners.
-// The package consumer waits for the node job to upload its tarball.
+// The package consumer waits for the pack job to upload its tarball.
 // `parseGitHubAction` reads back the workflow this repository generates, so
 // an unmodelled key would fail that round-trip.
 //
