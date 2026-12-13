@@ -474,17 +474,16 @@ export const proof = /** @type {const} */ ({
         const { data, scratch, entries } = layoutOf(compiled)
         const irHeap = irHeapSlot()
         const h = withIrHeap(counting([], data, entries, emitB, scratch), irHeap.bracket)
-        /** @type {Set<string>} */
-        const nativeCalls = new Set()
-        /** Each native import wrapped to record its name. @type {(imports: object) => WebAssembly.ModuleImports} */
-        const recorded = imports => Object.fromEntries(Object.entries(imports).map(([k, f]) => [k,
-            typeof f !== 'function' ? f : (/** @type {readonly unknown[]} */ ...xs) => {
-                nativeCalls.add(k)
-                return /** @type {(...ys: readonly unknown[]) => unknown} */ (f)(...xs)
-            }]))
+        // NaNVM's division rows refuse their call, so a throw that the IR reads as its own `divisionByZero` came from
+        // no native call; nothing is recorded apart from the instance (fjs/AGENTS.md §3.1)
+        /** @type {readonly string[]} */
+        const nativeDivision = ['bigintDivide', 'bigintRemainder']
+        /** The native imports, with NaNVM's division rows refusing their call. @type {(imports: object) => WebAssembly.ModuleImports} */
+        const refusingDivision = imports => Object.fromEntries(Object.entries(imports).map(([k, f]) => [k,
+            typeof f !== 'function' || !nativeDivision.includes(k) ? f : () => { throw `called ${k}` }]))
         const { exports } = new WebAssembly.Instance(compiled, {
             'fjs:l0': h.imports,
-            'fjs:l1-native': recorded(nativeHost(h.read, h.made ?? h.own, h.fail)),
+            'fjs:l1-native': refusingDivision(nativeHost(h.read, h.made ?? h.own, h.fail)),
         })
         assert(irHeap.bind(exports, k => `heap.${k}`))
         h.bind?.(exports)
@@ -493,7 +492,6 @@ export const proof = /** @type {const} */ ({
         h.keep()
         /** @type {(name: string, a: bigint, b: bigint) => void} */
         const expectDiv0 = (name, a, b) => {
-            nativeCalls.clear()
             const f = /** @type {(...xs: readonly bigint[]) => bigint} */ (exports[name])
             const [x, y] = [h.own(a), h.own(b)]
             let threw = false
@@ -507,7 +505,6 @@ export const proof = /** @type {const} */ ({
             h.imports.drop(t)
             h.recover()
             h.keep()
-            assert(!nativeCalls.has('bigintDivide') && !nativeCalls.has('bigintRemainder'))
         }
         expectDiv0('div', 1n, 0n)
         expectDiv0('rem', -7n, 0n)
@@ -515,7 +512,6 @@ export const proof = /** @type {const} */ ({
         // stays an IR bigint (exporting it would cross via make_bigint).
         /** @type {(name: string) => void} */
         const expectLongDiv0 = name => {
-            nativeCalls.clear()
             const f = /** @type {(a: bigint) => bigint} */ (exports[name])
             const x = h.own(most)
             let threw = false
@@ -528,7 +524,6 @@ export const proof = /** @type {const} */ ({
             h.imports.drop(t)
             h.recover()
             h.keep()
-            assert(!nativeCalls.has('bigintDivide') && !nativeCalls.has('bigintRemainder'))
         }
         expectLongDiv0('longDiv0')
         expectLongDiv0('longRem0')
