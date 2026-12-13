@@ -68,8 +68,11 @@ the same revision are the
   Ref counts for host functions; `make_string`, which no default program
   reaches and S3's host contract leaves out. The opt-out flags (S2 step
   1), `linkCrossing` and the `nanvm_*` paths (step 2) and the strings-only
-  Any (step 3) are gone; step 4 of S2 in
-  [after-step-7.md](./after-step-7.md) takes NaNVM's kind nibbles 4-8.
+  Any (step 3) are gone, and since step 4 a program's Any reads only
+  nibble 8 (a function of the host's) among the host's references: one of
+  nibbles 4-7 is misuse. The host still makes cells of those nibbles for a
+  module with no IR heap (L0's own proofs, the literal path of
+  `make_string`), which S3's host contract settles.
 - **The import budget makes the distance measurable.** A host proof runs
   the benchmark programs on the counting host, records which functions of
   NaNVM each one calls, and refuses both a new call and a budget entry
