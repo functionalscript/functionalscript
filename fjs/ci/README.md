@@ -16,8 +16,8 @@ packed-package checks remain separate steps. Host compiler/SDK prerequisites
 still apply.
 
 The `pack` job builds the tarball with `npm pack` and uploads the
-`package-tarball` artifact. It is a producer, not a test job: it has no cache
-record and no required status of its own. Its `npm ci` and compiler version
+`package-tarball` artifact. It is a producer, not a test job, and has no cache
+record. Its `npm ci` and compiler version
 check are there because `npm pack` invokes the declaration-producing `prepack`
 hook. The `package` job waits for `pack` to succeed, downloads that
 artifact into `runner.temp/consumer`, installs pinned Node with `setup-node`
@@ -92,8 +92,10 @@ can include successful modules from a failed run. Only a passing run records
 the `cov` job as successful.
 There are no website jobs, push triggers, or deployment gates in `gen.ci.yml`.
 
-Add `cov`, `package` and `self-compile` to GitHub's required status checks when
-they are ready to gate merging.
+Add `cov`, `package`, `pack` and `self-compile` to GitHub's required status
+checks when they are ready to gate merging. `pack` has to be required with
+`package`: a failed `pack` skips the consumer, and GitHub reads a skipped
+required check as passed.
 The workflow does not update the repository's branch rules.
 
 The separate generated `gen.website.yml` workflow contains the `website` job.
