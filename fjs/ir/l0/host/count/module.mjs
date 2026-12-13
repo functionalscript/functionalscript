@@ -1084,9 +1084,13 @@ export const counting = (values, data = 0, entries = 0, stringEmit = emitA, scra
      * what the host may still call (Codex P1 on #4515), and a drop gives one
      * entry back. Results with the same bits, a constant that two calls answer,
      * are one value: what the host borrows in them ends with the drop of
-     * the last (Codex P2 on #4515).
+     * the last (Codex P2 on #4515). The host's own values that a held
+     * result reaches, through IR arrays, objects and the frames of its
+     * functions, are pinned with its entry, as `keepFunction` pins them, so
+     * that the host's `recover` leaves them while the host may still call
+     * or drop the result (Codex P1 on #4515, second round).
      *
-     * @type {Map<bigint, { scopes: Scope[], handles: (number | null)[] }>}
+     * @type {Map<bigint, { scopes: Scope[], handles: (number | null)[], pins: (readonly bigint[])[] }>}
      */
     const resultScopes = new Map()
     /** The exported `read`: a result of the IR's in a scope of its own. @type {(b: bigint) => unknown} */
@@ -1096,12 +1100,16 @@ export const counting = (values, data = 0, entries = 0, stringEmit = emitA, scra
         const scope = { live: true, holds: [] }
         const key = BigInt.asUintN(64, b)
         const handle = fns === null || !isRefBits(b) ? null : fns.hold(b)
+        /** @type {readonly bigint[]} */
+        const pinned = fns === null || handle === null ? [] : fns.reached(b)
+        if (fns !== null) { fns.pin(pinned, 1) }
         const seen = resultScopes.get(key)
         if (seen !== undefined) {
             seen.scopes.push(scope)
             seen.handles.push(handle)
+            seen.pins.push(pinned)
         } else {
-            resultScopes.set(key, { scopes: [scope], handles: [handle] })
+            resultScopes.set(key, { scopes: [scope], handles: [handle], pins: [pinned] })
         }
         return readAny(b, undefined, scope)
     }
@@ -1117,11 +1125,18 @@ export const counting = (values, data = 0, entries = 0, stringEmit = emitA, scra
             return
         }
         const handle = reads.handles.pop() ?? null
+        const pinned = reads.pins.pop() ?? []
         if (reads.handles.length === 0) {
             resultScopes.delete(key)
             for (const scope of reads.scopes) { endScope(fns, scope) }
         }
-        if (fns !== null && handle !== null) { fns.forget(fns.unroot(handle)) } else { r.forget(b) }
+        if (fns !== null && handle !== null) {
+            // the IR forgets the result first, so that a host value it holds is given back while still pinned
+            fns.forget(fns.unroot(handle))
+            fns.pin(pinned, -1)
+        } else {
+            r.forget(b)
+        }
     }
     /** The value that a trapped call of the program threw: the host's, or the one that waits in its Heap. @type {(e: unknown) => unknown} */
     const caught = e => {
