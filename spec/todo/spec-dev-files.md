@@ -123,6 +123,7 @@ no longer need all of it):
 - [ ] [`spec/modules/empty-pattern-export/README.md`](../modules/empty-pattern-export/README.md) — status, repository links
 - [ ] [`spec/modules/empty-statements/README.md`](../modules/empty-statements/README.md) — status, repository links
 - [ ] [`spec/modules/export-after-default/README.md`](../modules/export-after-default/README.md) — status, repository links
+- [x] [`spec/modules/export-let/README.md`](../modules/export-let/README.md) — split in the pull request that filed this issue
 - [ ] [`spec/modules/exports/README.md`](../modules/exports/README.md) — status, repository links
 - [ ] [`spec/modules/exports/then/README.md`](../modules/exports/then/README.md) — status, repository links
 - [ ] [`spec/modules/import-after-export/README.md`](../modules/import-after-export/README.md) — status, repository links
