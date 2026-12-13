@@ -104,7 +104,7 @@
  *
  * @module
  *
- * @import { Admitted, ArgsReaders, Counting, IrFunctions, Scope, StringEmit } from '../types.ts'
+ * @import { Admitted, ArgsReaders, Counting, HostReference, IrFunctions, Scope, StringEmit } from '../types.ts'
  */
 
 import { emitA, emitB, enabledTagsOf, isShort, maxEnabledLen, packEnabled, unpack } from '../../../runtime/string/short.f.js'
@@ -338,29 +338,30 @@ export const irFunctionsOf = (exports, readers, own, drop, memory, read, caught,
 }
 
 /**
- * The handles of the host's own values that the IR value `b0` reaches,
- * one per reference: through the items of its arrays, the values of its
- * objects and the frames of its functions, each block of the IR heap
- * walked once (no-Rust 7c2b, Codex P1 on #4515).
+ * The references to the host's own values that the IR value `b0` reaches:
+ * through the items of its arrays, the values of its objects and the
+ * frames of its functions, each block of the IR heap walked once, each
+ * reference named by the block that holds it and its slot (no-Rust 7c2b,
+ * Codex P1 and P2 on #4515).
  *
- * @type {(readers: ArgsReaders, frameLength: (f: bigint) => number, frameItem: (f: bigint, i: number) => bigint) => (b0: bigint) => readonly bigint[]}
+ * @type {(readers: ArgsReaders, frameLength: (f: bigint) => number, frameItem: (f: bigint, i: number) => bigint) => (b0: bigint) => readonly HostReference[]}
  */
 const reachedOf = (readers, frameLength, frameItem) => b0 => {
     const r = readers.values
     if (r === null) { return [] }
-    /** @type {bigint[]} */
+    /** @type {HostReference[]} */
     const out = []
     /** @type {Set<bigint>} */
     const seen = new Set()
-    /** Walks a new owner `h` of an item, then forgets it. @type {(h: bigint) => void} */
-    const item = h => {
-        try { walk(h) } finally { r.forget(h) }
+    /** Walks a new owner `h` of the item `at` of `holder`, then forgets it. @type {(h: bigint, holder: bigint, at: number) => void} */
+    const item = (h, holder, at) => {
+        try { walk(h, holder, at) } finally { r.forget(h) }
     }
-    /** @type {(b: bigint) => void} */
-    const walk = b => {
+    /** @type {(b: bigint, holder: bigint, at: number) => void} */
+    const walk = (b, holder, at) => {
         if (!isRefBits(b)) { return }
         if (!isIrValueBits(b)) {
-            out.push(b)
+            out.push({ holder, at, cell: b })
             return
         }
         const key = BigInt.asUintN(64, b)
@@ -368,16 +369,16 @@ const reachedOf = (readers, frameLength, frameItem) => b0 => {
         seen.add(key)
         if (isIrFunctionBits(b)) {
             const len = frameLength(b)
-            for (let i = 0; i < len; i += 1) { item(frameItem(b, i)) }
+            for (let i = 0; i < len; i += 1) { item(frameItem(b, i), key, i) }
             return
         }
         const kind = r.host_kind(b)
         if (kind === 2 || kind === 3) {
             const len = readers.length(b)
-            for (let i = 0; i < len; i += 1) { item(r.host_raw_item(b, i)) }
+            for (let i = 0; i < len; i += 1) { item(r.host_raw_item(b, i), key, i) }
         }
     }
-    walk(b0)
+    walk(b0, -1n, 0)
     return out
 }
 
@@ -853,6 +854,14 @@ export const counting = (values, data = 0, entries = 0, stringEmit = emitA, scra
     const cells = new Map()
     /** The count at which each kept cell was kept. @type {Map<bigint, number>} */
     const kept = new Map()
+    /**
+     * How many pinned values reach each reference to a host's value, by its
+     * holder and slot: the first raises its value's kept count, the last
+     * lowers it (Codex P2 on #4515).
+     *
+     * @type {Map<string, number>}
+     */
+    const pins = new Map()
     let next = 0n
     /** @type {(h: bigint) => { readonly value: unknown, readonly count: number }} */
     const cell = h => {
@@ -1003,7 +1012,7 @@ export const counting = (values, data = 0, entries = 0, stringEmit = emitA, scra
      * that the host's `recover` leaves them while the host may still call
      * or drop the result (Codex P1 on #4515, second round).
      *
-     * @type {Map<bigint, { scopes: Scope[], handles: (number | null)[], pins: (readonly bigint[])[] }>}
+     * @type {Map<bigint, { scopes: Scope[], handles: (number | null)[], pins: (readonly HostReference[])[] }>}
      */
     const resultScopes = new Map()
     /** The exported `read`: a result of the IR's in a scope of its own. @type {(b: bigint) => unknown} */
@@ -1013,7 +1022,7 @@ export const counting = (values, data = 0, entries = 0, stringEmit = emitA, scra
         const scope = { live: true }
         const key = BigInt.asUintN(64, b)
         const handle = fns === null || !isRefBits(b) ? null : fns.hold(b)
-        /** @type {readonly bigint[]} */
+        /** @type {readonly HostReference[]} */
         const pinned = fns === null || handle === null ? [] : fns.reached(b)
         if (fns !== null) { fns.pin(pinned, 1) }
         const seen = resultScopes.get(key)
@@ -1342,9 +1351,14 @@ export const counting = (values, data = 0, entries = 0, stringEmit = emitA, scra
             readers = argsReadersOf(exports)
             fns = readers === null ? null : irFunctionsOf(exports, readers, value => make(value, true), drop, memory,
                 b => irReader(readers, () => memory.buffer, read, drop)(b), caught,
-                (handles, by) => {
-                    for (const b of handles) {
-                        const h = handleOf(b)
+                (references, by) => {
+                    for (const { holder, at, cell } of references) {
+                        // a reference that another pinned value reaches already raised its value's count
+                        const key = `${holder}:${at}`
+                        const n = (pins.get(key) ?? 0) + by
+                        if (n > 0) { pins.set(key, n) } else { pins.delete(key) }
+                        if (by === 1 ? n !== 1 : n !== 0) { continue }
+                        const h = handleOf(cell)
                         const k = (kept.get(h) ?? 0) + by
                         if (k > 0) { kept.set(h, k) } else { kept.delete(h) }
                     }
