@@ -50,22 +50,10 @@ export const proof = {
         assert(assertOk(over({}, text, on)).imports.every(([k]) => k !== 'Arrays'))
         // the debug build's Any that holds arrays checks each IR block's type
         assert(names({ ...on, debug: true }).includes('heap.type_of'))
-        assert(names({ ...on, functions: false, debug: true }).includes('heap.type_of'))
-        // with NaNVM's function values (`functions: false`), a call's arguments, which Functions.call takes, stay NaNVM's
-        const nanvmFunctions = /** @type {const} */ ({ ...on, functions: false })
-        const spreadCall = assertOk(over({}, 'export const f = (g, a) => g(...a, 2)', nanvmFunctions))
+        // a call's arguments, which Functions.call takes, are an array of the IR heap
+        const spreadCall = assertOk(over({}, 'export const f = (g, a) => g(...a, 2)', on))
         const body = spreadCall.functions.find(([k]) => k === 'cross.body.f' || k === 'bracket.body.f')
-        assert(body !== undefined && print({ imports: [], functions: [body], exports: [] }).includes('Containers.begin_array('))
-        // and a closure's frame, which Functions.make_function takes, stays NaNVM's, while a lifted rest parameter is
-        // built as the program's other arrays are
-        const lifted = assertOk(over({}, 'export const f = y => (...xs) => [y, xs]', nanvmFunctions))
-        /** The text of each function of `lifted` that includes `part`. @type {(part: string) => readonly string[]} */
-        const fnsWith = part => lifted.functions
-            .map(f => print({ imports: [], functions: [f], exports: [] }))
-            .filter(t => t.includes(part))
-        const makers = fnsWith('Functions.make_function(code(')
-        assert(makers.length > 0 && makers.every(t => t.includes('Containers.begin_array(') && !t.includes('array_begin(')))
-        assert(fnsWith('item(#args, R.k)').some(t => t.includes('let R.pushed = any.array_push(')))
+        assert(body !== undefined && !print({ imports: [], functions: [body], exports: [] }).includes('Containers.begin_array('))
         // an inlined filter builds its mask and its answer as the program's other arrays are
         const filtered = assertOk(over({}, 'export const f = a => a.filter(x => x === 1)', on)).functions
             .map(f => print({ imports: [], functions: [f], exports: [] }))
@@ -81,8 +69,7 @@ export const proof = {
     },
     // A program makes its function values in the IR heap by default, through Any's module that holds them: a
     // closure's frame is the IR heap's array, which its code reads through Any's `frame`. A function that crosses into
-    // NaNVM is its copy, whose entry is the wrapper of its code. Without `containers`, or with `functions: false`, they
-    // stay NaNVM's.
+    // NaNVM is its copy, whose entry is the wrapper of its code. Without `containers` they stay NaNVM's.
     functions: () => {
         const on = /** @type {const} */ ({ ...programRuntime, containers: true })
         /** @type {string} */
@@ -101,7 +88,5 @@ export const proof = {
         assert(assertOk(over({}, text, { ...on, debug: true })).functions.some(([k]) => k === 'heap.type_of'))
         const off = assertOk(over({}, text, { ...programRuntime, containers: false }))
         assert(!off.functions.some(([k]) => k === 'any.make_function'))
-        const nanvm = assertOk(over({}, text, { ...on, functions: false }))
-        assert(!nanvm.functions.some(([k]) => k === 'any.make_function'))
     },
 }
