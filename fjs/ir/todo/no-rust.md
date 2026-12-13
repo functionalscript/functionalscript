@@ -42,6 +42,6 @@ steps.
       [host-held-roots.md](../../../doc/sasha-gil/ir/host-held-roots.md).
 - [x] Demonstrate standalone execution and settle the optional test host
       (the exit test; the NaNVM differential host ended with #4533).
-- [ ] Remove the temporary forks: `containers: false` / `functions: false`,
-      `linkCrossing` and the crossing makers, `withHeap`
+- [ ] Remove the temporary forks: `linkCrossing` and the crossing makers,
+      `withHeap` (the `containers: false` / `functions: false` opt-outs went in S2 step 1)
       (S2 of [after-step-7.md](../../../doc/sasha-gil/ir/after-step-7.md)).
