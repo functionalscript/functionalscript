@@ -401,7 +401,7 @@ test('IR short bigint still crosses into a host function argument', () => {
     const here = (/** @type {string} */ p) => new URL(p, import.meta.url)
     const errors = assertOk(errorTable(assertOk(sourceOf(readFileSync(here('../../../../wasm/runtime/l1/error/module.f.js'), 'utf8'))).fast))
     const l1Source = assertOk(sourceOf(readFileSync(here('../../../../wasm/runtime/l1/module.f.js'), 'utf8')))
-    const l1 = assertOk(lower(l1Whole, l1Runtime(errors))(l1Source.fast, l1Source.imports))
+    const l1 = assertOk(lower(l1Whole, { ...l1Runtime(errors), containers: true })(l1Source.fast, l1Source.imports))
     const text = [
         '/** @type {(f: any, a: any) => any} */',
         'export const toHost = (f, a) => f(a + a)',
@@ -440,7 +440,7 @@ test('a function that the program throws stays callable after the host catches i
     const here = (/** @type {string} */ p) => new URL(p, import.meta.url)
     const errors = assertOk(errorTable(assertOk(sourceOf(readFileSync(here('../../../../wasm/runtime/l1/error/module.f.js'), 'utf8'))).fast))
     const l1Source = assertOk(sourceOf(readFileSync(here('../../../../wasm/runtime/l1/module.f.js'), 'utf8')))
-    const l1 = assertOk(lower(l1Whole, l1Runtime(errors))(l1Source.fast, l1Source.imports))
+    const l1 = assertOk(lower(l1Whole, { ...l1Runtime(errors), containers: true })(l1Source.fast, l1Source.imports))
     const text = [
         '/** @type {(f: any, a: any) => any} */',
         'export const callThrow = (f, a) => f(() => {',

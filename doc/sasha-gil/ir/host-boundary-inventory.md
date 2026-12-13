@@ -564,6 +564,15 @@ Missing witnesses, each a proof that 7b–7e should add:
   so the program no longer imports `Functions.throw`; with
   `functions: false` it is NaNVM's throw of the crossed string, as
   before.
+  Built (7d3, L1 with IR arrays): a module that links no L1, L1 itself,
+  builds its arrays in the IR heap where it is lowered with
+  `containers: true`, and every site that lowers L1 for a program passes
+  it, so L1's `toIterable`, `toPrimitive` and `toString` call no NaNVM
+  builder (`benchmark/proof.mjs` `l1Builders`). `link` takes an L1 that
+  imports `Arrays` where the program does, and refuses it where the
+  program does not; an L1 that builds NaNVM's arrays still links, until
+  7e. The import list does not shrink yet: the crossing to NaNVM
+  (`nanvm_made*`) still calls the same builders.
 - **7e (representation and exit).** D7, D8. Witnesses 5, 9.
 
 ## 11. Decisions for the owner

@@ -186,16 +186,21 @@ export const linkedName = name => `l1.${name}`
  * constant of the program may call L1. The program already names L1's by
  * their linked names, so nothing of its own is redirected. The program
  * exports what it exports, and L1 nothing. Both import the runtime's
- * interfaces, beside the program's `Arrays` where it builds arrays of the
- * IR heap, and a program that imports others than L1 does, or that has
- * its own function or constant of a reached linked name, is refused.
+ * interfaces, and the program `Arrays` where it builds arrays of the IR
+ * heap, as L1 does where it was lowered with `containers: true` (no-Rust
+ * 7d3); a program that imports others than L1 does, or that has its own
+ * function or constant of a reached linked name, is refused.
  *
  * @type {(l1: Module) => (program: Module) => Result<Module, string>}
  */
 export const link = l1 => program => {
-    // `Arrays` is a program's own, with `containers: true`, the default; L1 builds NaNVM's arrays.
+    // `Arrays` is a program's with `containers: true`, the default, and L1's where it was lowered with it too (no-Rust
+    // 7d3); an L1 lowered without it builds NaNVM's arrays, which Any still reads until 7e. L1 with `Arrays` and a
+    // program without is refused.
+    const all = program.imports.map(([k]) => k).join(' ')
     const names = program.imports.flatMap(([k]) => k === 'Arrays' ? [] : [k]).join(' ')
-    if (l1.imports.map(([k]) => k).join(' ') !== names) { return error(`L1 imports ${l1.imports.map(([k]) => k).join(' ')}, and the program ${names}`) }
+    const l1Names = l1.imports.map(([k]) => k).join(' ')
+    if (l1Names !== all && l1Names !== names) { return error(`L1 imports ${l1Names}, and the program ${all}`) }
     const m = merged({ prefix: linkedName, redirect: () => false, roots: [] })(l1, program)
     return m[0] === 'error' ? m : ok({ imports: program.imports, ...m[1], exports: program.exports })
 }
