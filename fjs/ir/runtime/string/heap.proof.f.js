@@ -14,8 +14,8 @@ import { withHeap as anyWithHeap } from '../any/module.f.js'
 import { most, withHeap } from './heap.f.js'
 
 export const proof = {
-    // It imports NaNVM's references, the Heap, the memory, L0's String and its maker, defines Any, and exports
-    // String's four functions.
+    // It imports NaNVM's references, the Heap, the memory and L0's String, defines Any, and exports String's five
+    // functions.
     surface: () => {
         assertEq(withHeap.imports.map(([k]) => k).join(), 'Ref,Heap,Memory,String')
         assertEq(definedBy(withHeap), 'Any')
