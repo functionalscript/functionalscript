@@ -2,7 +2,7 @@
  * Host proof of a program whose function values are the IR heap's
  * ([functions.md](../../../../doc/sasha-gil/ir/functions.md), choices 1
  * to 3): a program lowered over L1 with the debug paged heap behind
- * `functions: true`, on the counting host. A function that the program
+ * containers, on the counting host. A function that the program
  * makes is a block of the IR heap, which its code reads its captures from;
  * a call of one is a `call_ref` of its code, whether the program calls it
  * or L1's `call` does; a function that the host passes stays the host's,
@@ -131,23 +131,21 @@ const text = [
 ].join('\n')
 
 /**
- * The program, lowered over L1 with the debug paged heap and its function values in the IR heap, or NaNVM's where
- * `functions` is false, and compiled.
+ * The program, lowered over L1 with the debug paged heap and its function values in the IR heap, and compiled.
+ * `containers: false` keeps containers and function values NaNVM's.
  *
- * `containers: false` keeps containers NaNVM's too.
- *
- * @type {(functions: boolean, containers?: boolean) => WebAssembly.Module}
+ * @type {(containers?: boolean) => WebAssembly.Module}
  */
-const compile = (functions, containers = true) => {
+const compile = (containers = true) => {
     const errors = assertOk(errorTable(assertOk(sourceOf(readFileSync(here('../../../wasm/runtime/l1/error/module.f.js'), 'utf8'))).fast))
     const l1Source = assertOk(sourceOf(readFileSync(here('../../../wasm/runtime/l1/module.f.js'), 'utf8')))
     const l1 = assertOk(lower(l1Whole, { ...l1Runtime(errors), containers })(l1Source.fast, l1Source.imports))
     const { fast, imports } = assertOk(sourceOf(text))
-    const program = assertOk(lower({}, { ...l1Runtime(errors), l1, debug: true, functions, containers })(fast, imports))
+    const program = assertOk(lower({}, { ...l1Runtime(errors), l1, debug: true, containers })(fast, imports))
     return new WebAssembly.Module(new Uint8Array(write(emit(assertOk(check(assertOk(lifetime(program))))))))
 }
 
-const compiled = compile(true)
+const compiled = compile()
 
 /** An instance of `module` on a counting host with the Heap bracket and the host's readers bound, where the program has them (`readers`). @type {(module: WebAssembly.Module, readers?: boolean) => { readonly h: import('../../l0/host/types.ts').Counting, readonly exports: WebAssembly.Exports }} */
 const instance = (module, readers = true) => {
@@ -171,10 +169,10 @@ const instance = (module, readers = true) => {
  * inside the export `callDepth`: 2, the export's entry and the function's (no-Rust L3), where function values are
  * the IR heap's and where they are NaNVM's, whose code the crossing wrapper of `Functions.make_function` takes.
  *
- * @type {(module: WebAssembly.Module) => void}
+ * @type {(module: WebAssembly.Module, readers?: boolean) => void}
  */
-const depthInside = module => {
-    const { h, exports } = instance(module)
+const depthInside = (module, readers = true) => {
+    const { h, exports } = instance(module, readers)
     const depth = /** @type {() => number} */ (exports['heap.depth'])
     const f = h.own((/** @type {() => unknown} */ g) => g())
     const d = h.own(() => depth())
@@ -205,10 +203,9 @@ export const proof = /** @type {const} */ ({
         const init = /** @type {() => void} */ (exports.init)
         init()
     },
-    // A program without function values of the IR (`functions: false`) still admits the host's strings, an input
-    // and a host callee's answer, where Any holds containers, as String's heap module reads only strings of the IR
-    // (Codex P2 on #4554). With `containers: false` the program exports no admission, so a long host string is
-    // refused there, until S2 removes that flag.
+    // A program admits the host's strings, an input and a host callee's answer, as String's heap module reads only
+    // strings of the IR (Codex P2 on #4554). With `containers: false` the program exports no admission, so a long
+    // host string is refused there, until S2 removes that flag.
     legacyStrings: () => {
         const long = 'a host string too long to be short'
         /** The answers of `bang` and `bangOf` on the counting host, or what each threw. @type {(module: WebAssembly.Module, readers: boolean) => readonly unknown[]} */
@@ -230,15 +227,15 @@ export const proof = /** @type {const} */ ({
             }
             return [one('bang', long), one('bangOf', () => long)]
         }
-        assertEq(answers(compile(false), true).join('|'), `${long}!|${long}!`)
-        assertEq(answers(compile(false, false), false).join('|'), 'threw RuntimeError: unreachable|threw RuntimeError: unreachable')
+        assertEq(answers(compiled, true).join('|'), `${long}!|${long}!`)
+        assertEq(answers(compile(false), false).join('|'), 'threw RuntimeError: unreachable|threw RuntimeError: unreachable')
     },
-    // A first value of the loader that is a long string becomes a string of the IR once the program is bound, with or
-    // without function values of the IR, as `own` makes one (Codex P2 on #4554, second round).
+    // A first value of the loader that is a long string becomes a string of the IR once the program is bound, as `own`
+    // makes one (Codex P2 on #4554, second round).
     firstStrings: () => {
         const long = 'a host string too long to be short'
         const big = 1n << 100n
-        for (const module of [compiled, compile(false)]) {
+        for (const module of [compiled]) {
             const { exports, host } = loadCounting(module, [long, { y: long }, { y: big }])
             /** The value that the export `name` answers for `x`, read by the host, its owner dropped. @type {(name: string, x: bigint) => unknown} */
             const answer = (name, x) => {
@@ -267,7 +264,7 @@ export const proof = /** @type {const} */ ({
     // function of the program that a host function calls and that throws gives back the marks it abandoned, so the
     // depth is 0 after each caught throw, and many of them do not run out of marks (Codex P2 on #4502).
     bracketWithoutContainers: () => {
-        const { h, exports } = instance(compile(false, false), false)
+        const { h, exports } = instance(compile(false), false)
         const depth = /** @type {() => number} */ (exports['heap.depth'])
         const f = h.own((/** @type {(y: unknown) => unknown} */ g) => {
             for (let k = 0; k < 300; k += 1) {
@@ -286,10 +283,10 @@ export const proof = /** @type {const} */ ({
         assertEq(depth(), 0)
     },
     // A function that crosses to the host is called through an entry that brackets the Heap, where function values
-    // are the IR heap's and where they are NaNVM's.
+    // are the IR heap's and where they are NaNVM's (`containers: false`).
     depthInside: () => {
         depthInside(compiled)
-        depthInside(compile(false))
+        depthInside(compile(false), false)
     },
     // Each export answers what JavaScript answers and leaves nothing behind, and a function that escapes is callable.
     run: () => {
