@@ -362,8 +362,7 @@ const lessOf = (o, swapped) => let_('lo', o, x => if_(eq(x, n(2n)), lit(f64, -1)
 /**
  * A bigint row's throw of the error text `v` where Any does not hold
  * throws: `nanvm_key` crosses the IR string into a NaNVM string, which
- * NaNVM's `Functions.throw` throws (bigint rows live under `any.*`, so
- * `linkCrossing` does not rewrite their calls).
+ * NaNVM's `Functions.throw` throws.
  *
  * @type {(v: Term) => Term}
  */

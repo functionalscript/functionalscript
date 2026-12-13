@@ -29,9 +29,10 @@
  *   `frame`, `text` and Functions' `length` read a function of either heap
  *   the same way.
  * - **Two entries** (functions.md, choice 3): `make_crossable` takes the
- *   code that `call` calls and the entry that NaNVM calls, which
- *   `linkCrossing` wraps so that it crosses its result; `make_function`,
- *   whose code's result needs no crossing, takes one code for both.
+ *   code that `call` calls and the entry that a host's copy calls, which
+ *   `linkBrackets` brackets with the Heap's `enter` and `leave`;
+ *   `make_function` takes one code for both, and `linkBrackets` makes it
+ *   `make_crossable` of the code and its bracketed entry.
  * - **A function crosses into NaNVM as its copy** (choice 3, option A):
  *   `nanvm_function` makes NaNVM's `make_function` of the entry that NaNVM
  *   calls, the frame crossed item by item, the same `length` and the text

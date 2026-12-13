@@ -1740,9 +1740,9 @@ export const proof = {
         assertEq(heapExports.join(' '),
             linkedHeapHostNames.toSorted().join(' '))
         assertEq(hostAnyExports.join(' '), [...linkedAnyHostNames, ...linkedAnyEntryNames].toSorted().join(' '))
-        // linkHeap drops Heap; linkCrossing adds Memory and Units where a wrapper copies an IR string; Any adds Words,
-        // which crosses a short bigint into NaNVM and reads one back.
-        assertEq(m.imports.map(([k]) => k).join(' '), 'Memory Units Ref Words String BigInt Containers Functions Native')
+        // linkHeap drops Heap and adds its Memory; Any adds Units and Words, which its host readers still cross with
+        // (S2 step 2b).
+        assertEq(m.imports.map(([k]) => k).join(' '), 'Ref Memory Units Words String BigInt Containers Functions Native')
         assert(m.defines !== undefined && m.defines.name === 'Any')
         const names = m.functions.map(([k]) => k)
         assert(names.includes('l1.add') && names.includes('l1.toPrimitive'))
@@ -1781,10 +1781,10 @@ export const proof = {
     // it, and every other object stays one.
     records: () => {
         const m = fromRecords()
-        // An export whose body moved to cross.body.f, or to bracket.body.f, is printed from that body.
+        // An export whose body moved to bracket.body.f is printed from that body.
         /** @type {(name: string) => string} */
         const text = name => {
-            const body = m.functions.find(([k]) => k === `cross.body.${name}` || k === `bracket.body.${name}`)
+            const body = m.functions.find(([k]) => k === `bracket.body.${name}`)
             const src = body !== undefined ? body : m.functions.find(([k]) => k === name)
             return print({ ...m, imports: [], functions: src !== undefined ? [src] : [], exports: [] })
         }
