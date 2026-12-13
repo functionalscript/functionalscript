@@ -257,10 +257,12 @@ export type Scope = {
      * borrowed in this scope that hold IR functions (no-Rust 7e5): a
      * function in such a result is borrowed as long as the function that
      * answered it, so its result stays held until the scope ends, and the
-     * host that ends the scope gives each entry back. Mutable for the
-     * reason `live` is; only the host's calls push to it.
+     * host that ends the scope gives each entry back. With each entry,
+     * the host's own values that the result reaches, which the host pins
+     * until then, as a kept function's (Codex P1 on #4552). Mutable for
+     * the reason `live` is; only the host's calls push to it.
      */
-    readonly holds?: number[]
+    readonly holds: { readonly handle: number, readonly pinned: readonly bigint[] }[]
 }
 
 /**

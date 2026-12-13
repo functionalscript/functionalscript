@@ -98,15 +98,46 @@ const text = [
     'export const ops = (u, a, b, c, d, e, f, g, h, s) => { const x = mk(u, a, b, c, d); const y = mk(u, e, f, g, h); return [x / y, x % y, -x / y, x % -y, -x % y, y / x, y % x, x >> s, -x >> s, x >> -s, -x >> -s, x & y, -x & y, x & -y, -x & -y] }',
 ].join('\n')
 
-/** The program, lowered over L1 with the debug paged heap and its containers in the IR heap, and compiled. */
-const compiled = (() => {
+/** A program's text, lowered over L1 with the debug paged heap and its containers in the IR heap, and compiled. @type {(text: string) => WebAssembly.Module} */
+const compiledOf = text => {
     const errors = assertOk(errorTable(assertOk(sourceOf(readFileSync(here('../../../wasm/runtime/l1/error/module.f.js'), 'utf8'))).fast))
     const l1Source = assertOk(sourceOf(readFileSync(here('../../../wasm/runtime/l1/module.f.js'), 'utf8')))
     const l1 = assertOk(lower(l1Whole, { ...l1Runtime(errors), containers: true })(l1Source.fast, l1Source.imports))
     const { fast, imports } = assertOk(sourceOf(text))
     const program = assertOk(lower({}, { ...l1Runtime(errors), l1, debug: true })(fast, imports))
     return new WebAssembly.Module(new Uint8Array(write(emit(assertOk(check(assertOk(lifetime(program))))))))
-})()
+}
+
+/** The program. */
+const compiled = compiledOf(text)
+
+/**
+ * The instance of `module` on a counting host, its `init` run: the host,
+ * its exports, and what `init` threw, if it threw.
+ *
+ * @type {(module: WebAssembly.Module) => { h: import('../../l0/host/types.ts').Counting, exports: WebAssembly.Exports, threw: unknown }}
+ */
+const started = module => {
+    const { data, scratch, entries } = layoutOf(module)
+    const irHeap = irHeapSlot()
+    const h = withIrHeap(counting([], data, entries, emitB, scratch), irHeap.bracket)
+    const { exports } = new WebAssembly.Instance(module, {
+        'fjs:l0': h.imports,
+        'fjs:l1-native': nativeHost(h.read, h.made ?? h.own, h.fail),
+    })
+    assert(irHeap.bind(exports, k => `heap.${k}`))
+    h.bind?.(exports)
+    try {
+        /** @type {() => void} */ (exports.init)()
+        return { h, exports, threw: undefined }
+    } catch {
+        assert(h.has_thrown() !== 0)
+        const t = h.thrown()
+        const threw = h.read(t)
+        h.imports.drop(t)
+        return { h, exports, threw }
+    }
+}
 
 /** The largest magnitude of a short bigint. @type {bigint} */
 const most = 2n ** 51n - 1n
@@ -160,6 +191,31 @@ const admitted = (exports, h, values) => {
 }
 
 export const proof = /** @type {const} */ ({
+    // A literal whose bound of limbs passes NaNVM's limit is read in the IR too, into one limb more than the limit at
+    // most (Codex P2 on #4553): one whose value fits is a bigint of the IR that the rows take, and one past the limit
+    // throws NaNVM's `RangeError`, as NaNVM checks the result.
+    longLiteral: () => {
+        const ones = '1'.repeat(314_000)
+        const fits = started(compiledOf(`export const f = () => [Number(${ones}n), ${ones}n % 1000n, ${ones}n > 0n]`))
+        assertEq(fits.threw, undefined)
+        const r = /** @type {() => bigint} */ (fits.exports.f)()
+        const got = /** @type {readonly unknown[]} */ (fits.h.read(r))
+        assertEq(got[0], Infinity)
+        assertEq(got[1], 111n)
+        assertEq(got[2], true)
+        fits.h.imports.drop(r)
+        const past = started(compiledOf(`export const f = () => 1${'0'.repeat(315_700)}n > 0n`))
+        assertEq(past.threw, undefined)
+        /** @type {unknown} */
+        let threw
+        try { /** @type {() => bigint} */ (past.exports.f)() } catch {
+            assert(past.h.has_thrown() !== 0)
+            const t = past.h.thrown()
+            threw = past.h.read(t)
+            past.h.imports.drop(t)
+        }
+        assertEq(threw, error.bigintTooLarge)
+    },
     // Each export answers what JavaScript answers, of short and of long operands, and leaves nothing behind.
     run: () => {
         const { data, scratch, entries } = layoutOf(compiled)

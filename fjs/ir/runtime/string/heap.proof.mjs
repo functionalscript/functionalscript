@@ -23,7 +23,7 @@
  * @import { Form, Str } from './model/types.ts'
  */
 
-import { assert, assertEq, assertOk } from '../../../asserts/module.f.js'
+import { assert, assertEq, assertNotNullish, assertOk } from '../../../asserts/module.f.js'
 import { write } from '../../../media/wasm/binary/write/module.f.js'
 import { check } from '../../check/module.f.js'
 import { lifetime } from '../../lifetime/module.f.js'
@@ -182,9 +182,9 @@ const first = loaded => {
     }
     const shorts = shortTexts.map(short)
     const [ab, c] = [short('ab'), short('a')]
-    const made = { bits: s.concat(ab.bits, c.bits), str: /** @type {Str} */ (concat(ab.str, c.str)) }
+    const made = { bits: s.concat(ab.bits, c.bits), str: assertNotNullish(concat(ab.str, c.str)) }
     holds(loaded, made.bits, made.str)
-    const twice = { bits: s.concat(made.bits, made.bits), str: /** @type {Str} */ (concat(made.str, made.str)) }
+    const twice = { bits: s.concat(made.bits, made.bits), str: assertNotNullish(concat(made.str, made.str)) }
     return [...shorts, ...hostTexts.map(host), made, twice]
 }
 
@@ -317,7 +317,8 @@ export const proof = {
         for (const arena of [releaseArena, debugArena, pagedHeap, taggedHeap]) {
             const loaded = load(arena)
             const { s, any, h } = loaded
-            const j = /** @type {(a: Str, b: Str) => Str} */ (concat)
+            /** @type {(a: Str, b: Str) => Str} */
+            const j = (a, b) => assertNotNullish(concat(a, b))
             /** @type {(text: string) => Held} */
             const short = text => ({ bits: BigInt.asIntN(64, assertOk(pack(unitsOf(text)))), str: { form: 'short', units: unitsOf(text) } })
             const [ab, c, x, y, empty] = [short('ab'), short('c'), short('x'), short('y'), short('')]

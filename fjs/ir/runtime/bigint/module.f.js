@@ -919,9 +919,9 @@ export const functions = (block, thrown) => [
                                                 let_('gneg', if_(eq(s, n(1n)), call('Memory', 'store16', [unitAt(q, n(0n)), n(0x2Dn)]), make([])), () => r)))))))))))))))))))],
     // L1's bigint of a decimal integer's text, an optional `-` and one digit or more, as NaNVM's row takes it: of 15
     // digits at most, short, read into one word, and of more, read nine digits at a time into limbs, each chunk a
-    // multiply and add over the limbs so far. Other text, and text whose limbs may pass NaNVM's limit, is NaNVM's
-    // row's, which traps or throws as it does, or answers where leading zeros make the value fit; such text crosses
-    // first, as NaNVM reads no string of the IR heap.
+    // multiply and add over the limbs so far; a value past NaNVM's limit throws its `RangeError`, and one that leading
+    // zeros make fit is read. Other text is NaNVM's row's, which traps as it does; such text crosses first, as NaNVM
+    // reads no string of the IR heap.
     ['stringToBigInt', fn([['s', string]], bigint, s => let_('pl', call('String', 'length', [s]), len =>
         let_('pneg', if_(lt(n(0n), len), eq(call('String', 'unit', [s, n(0n)]), n(0x2Dn)), false_), minus =>
             let_('pst', if_(minus, n(1n), n(0n)), st =>
@@ -938,7 +938,10 @@ export const functions = (block, thrown) => [
                                     misuse('not a value')),
                                 v)), v => shortOf('ps', st, v)),
                             // 107 / 1024 bits more than log2(10) / 32 limbs to a digit, and two limbs more
-                            let_('pc', add(shr(mul(len, n(107n)), n(10n)), n(2n)), c => if_(le(c, n(LIMBS_MOST)),
+                            // text whose bound passes NaNVM's limit is read into one limb more than the limit at
+                            // most, and its value then checked, as NaNVM checks the result (Codex P2 on #4553)
+                            let_('pb', add(shr(mul(len, n(107n)), n(10n)), n(2n)), bound =>
+                            let_('pc', if_(le(bound, n(LIMBS_MOST + 1n)), bound, n(LIMBS_MOST + 1n)), c =>
                                 let_('pr', call('self', 'big_alloc', [c]), r => let_('pp', addressOf(block)(r), p =>
                                     let_('ptop', loop('plong', [['li', u(32), st], ['lv', int(0n, TEN9 - 1n), n(0n)], ['lm', int(1n, TEN9), n(1n)], ['lt', limbs, n(0n)]], (i, v, m, t) =>
                                         if_(lt(i, len),
@@ -954,10 +957,10 @@ export const functions = (block, thrown) => [
                                                             if_(eq(carry, n(0n)), next('plong', [['li', add(i, n(1n))], ['lv', n(0n)], ['lm', n(1n)], ['lt', t]]),
                                                                 if_(lt(t, c), let_('pmc', setLimb(p, t, carry), () =>
                                                                     next('plong', [['li', add(i, n(1n))], ['lv', n(0n)], ['lm', n(1n)], ['lt', add(t, n(1n))]])),
-                                                                    misuse('not a value'))))))),
+                                                                    if_(lt(c, bound), tooLarge(), misuse('not a value')))))))),
                                                 misuse('not a value')), misuse('not a value')), misuse('not a value')), misuse('not a value'))),
-                                            t)), t => call('self', 'big_finish', [r, st, t])))),
-                                let_('crossedLong', call('self', 'nanvm_key', [s]), x => call('Native', 'stringToBigInt', [x]))))),
+                                            t)), t => if_(lt(c, bound), within('pw', call('self', 'big_finish', [r, st, t])),
+                                                call('self', 'big_finish', [r, st, t])))))))),
                         let_('crossedText', call('self', 'nanvm_key', [s]), x => call('Native', 'stringToBigInt', [x]))))))))],
     // L1's `String(b)` of a bigint: of a bigint of the IR, a string of the IR; a host / NaNVM one admits first.
     ['bigintToString', fn([['b', bigint]], string, b =>
