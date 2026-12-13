@@ -360,9 +360,11 @@ const freeSlot = (meta, slot, gen, index) => if_(eq(gen, n(0xFFFFn)),
  * counters (NaNVM `free_born` shape). Depth 0 clears pending;
  * `note_throw` stores throw-time `at`, and `recover`
  * revokes live slots whose admit id is in `mark+1..=at`. When no call is
- * left, `recount` runs after every `recover`, and after a `leave` where the
- * mark is pending; the arenas pass a term that does nothing, and the paged
- * heap its recount (H4c).
+ * left, `recount` runs after every `recover`, and at the next outermost
+ * `enter` where a nested `recover` left it pending, not at the `leave`
+ * (no-Rust 7c1): an entry's result is the host's to read after it; the
+ * arenas pass a term that does nothing, and the paged heap its recount
+ * (H4c).
  *
  * @type {(meta: Term, recount: Term) => readonly (readonly [string, Fn])[]}
  */
@@ -403,14 +405,14 @@ const enterLeaveRecover = (meta, recount) => {
     /** Depth 0 and no mark, then the recount; `tag` keeps each binding's name its own. @type {(tag: string) => Term} */
     const outermost = tag => let_(`outermost.${tag}`, memoryOf('store32', [depthAt, n(0n)]), () => recount)
     /** @type {(d: Term, after: Term) => Term} */
-    const storeDepth = (d, after) => if_(eq(after, n(0n)),
-        if_(eq(and(d, n(0x8000_0000n)), n(0n)), memoryOf('store32', [depthAt, n(0n)]), outermost('leave')),
-        memoryOf('store32', [depthAt, or(and(d, n(0x8000_0000n)), after)]))
+    // the outermost `leave` keeps a pending recount for the next outermost `enter` (no-Rust 7c1): an entry's result
+    // is then the host's to read, in a local of no frame the recount sees, until the host gives it back
+    const storeDepth = (d, after) => memoryOf('store32', [depthAt, or(and(d, n(0x8000_0000n)), after)])
     /** @type {(after: Term) => Term} */
     const storeRecoverDepth = after => if_(eq(after, n(0n)), outermost('nested'),
         memoryOf('store32', [depthAt, or(n(0x8000_0000n), after)]))
     /** @type {(d: Term) => Term} */
-    const enterBody = d => let_('depth', and(d, n(0x7FFF_FFFFn)), depth =>
+    const pushBody = d => let_('depth', and(d, n(0x7FFF_FFFFn)), depth =>
         if_(eq(depth, n(0x7FFF_FFFFn)), misuse('a depth past 31 bits'),
             let_('len', memoryOf('load32', [marksLenAt]), len =>
                 if_(eq(len, n(marksCapacity)), misuse('a mark stack past capacity'),
@@ -422,6 +424,15 @@ const enterLeaveRecover = (meta, recount) => {
                             marksLenAt,
                             and(add(len, n(1n)), n(0xFFFF_FFFFn)),
                         ]), () => bumpDepth(d, depth)))))))
+    /**
+     * The outermost `enter` runs the recount that a `recover` left pending (no-Rust 7c1), before it marks: no frame
+     * is live, and what the host holds past a call it holds by a root entry.
+     *
+     * @type {(d: Term) => Term}
+     */
+    const enterBody = d => if_(eq(d, n(0x8000_0000n)),
+        let_('enter.recounted', outermost('enter'), () => pushBody(n(0n))),
+        pushBody(d))
     /** @type {(d: Term) => Term} */
     const leaveBody = d => let_('depth', and(d, n(0x7FFF_FFFFn)), depth =>
         if_(eq(depth, n(0n)), misuse('leave at depth 0'),

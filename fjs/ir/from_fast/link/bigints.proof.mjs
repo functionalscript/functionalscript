@@ -153,6 +153,7 @@ export const proof = /** @type {const} */ ({
             'fjs:l1-native': nativeHost(h.read, h.made ?? h.own, h.fail),
         })
         assert(irHeap.bind(exports, k => `heap.${k}`))
+        h.bind?.(exports)
         const init = /** @type {() => void} */ (exports.init)
         init()
         h.keep()
@@ -350,6 +351,7 @@ export const proof = /** @type {const} */ ({
             'fjs:l1-native': recorded(nativeHost(h.read, h.made ?? h.own, h.fail)),
         })
         assert(irHeap.bind(exports, k => `heap.${k}`))
+        h.bind?.(exports)
         const init = /** @type {() => void} */ (exports.init)
         init()
         h.keep()
@@ -418,6 +420,7 @@ export const proof = /** @type {const} */ ({
             'fjs:l1-native': recorded(nativeHost(h.read, h.made ?? h.own, h.fail)),
         })
         assert(irHeap.bind(exports, k => `heap.${k}`))
+        h.bind?.(exports)
         const init = /** @type {() => void} */ (exports.init)
         init()
         h.keep()
@@ -493,6 +496,7 @@ export const hostAdmitOn = makeHost => {
         'fjs:l1-native': recorded(nativeHost(h.read, h.made ?? h.own, h.fail)),
     })
     assert(irHeap.bind(exports, k => `heap.${k}`))
+    h.bind?.(exports)
     const init = /** @type {() => void} */ (exports.init)
     init()
     h.keep()

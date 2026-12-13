@@ -161,8 +161,8 @@ export const proof = {
         const keptList = /** @type {() => bigint} */ (exports.keptList)
         const [k1, k2] = [keptList(), keptList()]
         assertEq(k1, k2)
-        // NaNVM's, not the IR heap's, whose arrays are of kind nibble 11
-        assert(isRefBits(k1) && ((k1 >> 48n) & 0xFn) !== 11n)
+        // the IR heap's own array, of kind nibble 11: an export's result stays the IR's (no-Rust 7c1)
+        assert(isRefBits(k1) && ((k1 >> 48n) & 0xFn) === 11n)
         assertEq(JSON.stringify(h.read(k1)), '[1,"abcdefgh",[2,3]]')
         h.imports.drop(k1)
         h.imports.drop(k2)

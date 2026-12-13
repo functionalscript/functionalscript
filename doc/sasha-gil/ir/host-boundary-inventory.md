@@ -476,6 +476,21 @@ Missing witnesses, each a proof that 7b–7e should add:
   `arrays.proof.mjs` now does.
 - **7c–7d (retire compatibility paths).** §8's evidence per row; D3 and
   D9 for admission; D5 before the bigint fallback goes. Witnesses 2, 7.
+  Built (7c1, results through readers): where Any holds arrays,
+  `linkCrossing` no longer wraps an export's result, which stays the IR's
+  (D2: IR-owned). Any exports host-only readers: `host_kind` (0 for a
+  value that the host reads itself, 1 for a string of the IR's units,
+  2 an array, 3 an object, 4 any other), `host_units` and
+  `host_units_length` (the host reads a string's units from the memory),
+  `host_raw_item` and `host_raw_key` (a new owner of an item or a key as
+  it is, which the host reads and forgets), and `host_crossed` (a value of
+  kind 4, a function or a bigint, crossed as before until 7c2 and 7c3).
+  Both hosts' `read` and `drop` take the IR's values too once bound, and a
+  host function's arguments are read the same way. The paged heap's
+  pending recount moves from the outermost `leave` to the next outermost
+  `enter`, so the host reads a result after its export returns: a result
+  is the host's to read and give back before its next call, and anything
+  it keeps past that it holds by a root entry.
 - **7e (representation and exit).** D7, D8. Witnesses 5, 9.
 
 ## 11. Decisions for the owner
