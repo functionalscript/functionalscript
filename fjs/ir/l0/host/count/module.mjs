@@ -111,6 +111,7 @@ import { emitA, emitB, enabledTagsOf, isShort, maxEnabledLen, packEnabled, unpac
 import { kind as valueKind } from '../../../../wasm/runtime/l0/module.f.js'
 import { view } from '../module.f.js'
 import { limbsMost } from '../../../runtime/bigint/module.f.js'
+import { error } from '../../../../wasm/runtime/l1/error/module.f.js'
 import { DYN_REF, FALSE, KIND, NAN, NULL, STATIC_STRING, TRUE, UNDEFINED, isNumberBits, isRefBits, isShortBigintBits, shortBigintBits, shortBigintOf } from '../../../runtime/box/module.f.js'
 import { IR_ARRAY, IR_OBJECT } from '../../../runtime/containers/module.f.js'
 
@@ -417,6 +418,23 @@ const reachedOf = (readers, frameLength, frameItem) => b0 => {
 }
 
 /**
+ * Records in `cells`, with `null`, each array, object or function that the
+ * host's own container `v` holds at any depth and that `cells` does not
+ * know yet: they live in no cell of their own, and stay the host's values.
+ *
+ * @type {(v: object, cells: Map<unknown, bigint | null>) => void}
+ */
+const hostWithin = (v, cells) => {
+    if (typeof v === 'function') { return }
+    for (const x of Object.values(v)) {
+        if ((typeof x === 'object' || typeof x === 'function') && x !== null && !cells.has(x)) {
+            cells.set(x, null)
+            hostWithin(x, cells)
+        }
+    }
+}
+
+/**
  * The value of the IR's `b`, which the host borrows (no-Rust 7c1,
  * host-boundary-inventory.md D1 B and D2): read through the program's
  * readers, a string's units from `memory`, an array's items and an object's
@@ -434,16 +452,22 @@ const reachedOf = (readers, frameLength, frameItem) => b0 => {
  * host keeps it past that with {@link keepFunction}. `cells` learns, for
  * each array, object or function of the host's own that the value holds at
  * any depth, its bits (no-Rust 7e5, Codex P2 on #4549), so a callee that
- * answers one answers that same value.
+ * answers one answers that same value. A container or function that a
+ * host's own container holds has no bits of its own: `cells` learns it
+ * with `null`, and a callee that answers it gets a new owner of that same
+ * value (Codex P2 on #4549, second round).
  *
- * @type {(readers: ArgsReaders | null, memory: () => ArrayBuffer, read: (h: bigint) => unknown, drop: (h: bigint) => void, fns?: IrFunctions | null) => (b: bigint, memo?: Map<bigint, unknown>, scope?: Scope, cells?: Map<unknown, bigint>) => unknown}
+ * @type {(readers: ArgsReaders | null, memory: () => ArrayBuffer, read: (h: bigint) => unknown, drop: (h: bigint) => void, fns?: IrFunctions | null) => (b: bigint, memo?: Map<bigint, unknown>, scope?: Scope, cells?: Map<unknown, bigint | null>) => unknown}
  */
 export const irReader = (readers, memory, read, drop, fns = null) => (b0, memo = new Map(), scope = { live: true, holds: [] }, cells = new Map()) => {
     /** @type {(b: bigint) => unknown} */
     const value = b => {
         if (!isIrValueBits(b)) {
             const v = read(b)
-            if (isRefBits(b) && (typeof v === 'object' || typeof v === 'function') && v !== null) { cells.set(v, b) }
+            if (isRefBits(b) && (typeof v === 'object' || typeof v === 'function') && v !== null) {
+                cells.set(v, b)
+                hostWithin(v, cells)
+            }
             return v
         }
         const r = readers?.values ?? null
@@ -578,7 +602,7 @@ export const hasIrThrown = readers => {
  * `cells` learns, for each array, object or function of the host's own
  * that an item holds at any depth, its bits (no-Rust 7e5).
  *
- * @type {(readers: ArgsReaders | null, read: (h: bigint, memo?: Map<bigint, unknown>, scope?: Scope, cells?: Map<unknown, bigint>) => unknown, drop: (h: bigint) => void, args: bigint, scope?: Scope, memo?: Map<bigint, unknown>, cells?: Map<unknown, bigint>) => unknown[]}
+ * @type {(readers: ArgsReaders | null, read: (h: bigint, memo?: Map<bigint, unknown>, scope?: Scope, cells?: Map<unknown, bigint | null>) => unknown, drop: (h: bigint) => void, args: bigint, scope?: Scope, memo?: Map<bigint, unknown>, cells?: Map<unknown, bigint | null>) => unknown[]}
  */
 export const irArgs = (readers, read, drop, args, scope = { live: true, holds: [] }, memo = new Map(), cells = new Map()) => {
     if (readers === null) { throw 'fjs:l0 host: call of an IR arguments array before bind' }
@@ -660,7 +684,7 @@ export const deepAdmitOf = (exports, own, drop, memory, ownIr = () => null) => {
         const m = v < 0n ? -v : v
         const hex = m.toString(16)
         const count = Math.ceil(hex.length / 8)
-        if (count > limbsMost) { throw 'RangeError: Maximum BigInt size exceeded' }
+        if (count > limbsMost) { throw error.bigintTooLarge }
         const out = bigAlloc(count)
         const ptr = Number(bigLimbs(out)) >>> 0
         const bytes = new DataView(/** @type {WebAssembly.Memory} */ (memory).buffer)
@@ -1040,7 +1064,7 @@ export const counting = (values, data = 0, entries = 0, stringEmit = emitA, scra
     let readers = null
     /** The first boxes, one per value. */
     const first = values.map(v => make(v, true))
-    /** `read`, where bits are the IR's too, once `bind` finds Any's readers (no-Rust 7c1). @type {(b: bigint, memo?: Map<bigint, unknown>, scope?: Scope, cells?: Map<unknown, bigint>) => unknown} */
+    /** `read`, where bits are the IR's too, once `bind` finds Any's readers (no-Rust 7c1). @type {(b: bigint, memo?: Map<bigint, unknown>, scope?: Scope, cells?: Map<unknown, bigint | null>) => unknown} */
     const readAny = (b, memo, scope, cells) => irReader(readers, () => memory.buffer, read, drop, fns)(b, memo, scope, cells)
     /**
      * The scopes of the results that the host read and has not given back,
@@ -1287,7 +1311,7 @@ export const counting = (values, data = 0, entries = 0, stringEmit = emitA, scra
                 const scope = { live: true, holds: [] }
                 /** One memo for every argument: a value that two of them hold is one host value. @type {Map<bigint, unknown>} */
                 const memo = new Map()
-                /** The bits of each host's own container or function that an argument holds. @type {Map<unknown, bigint>} */
+                /** The bits of each host's own container or function that an argument holds. @type {Map<unknown, bigint | null>} */
                 const cells = new Map()
                 const a = isIrArrayBits(args) ? irArgs(readers, readAny, drop, args, scope, memo, cells) : read(args)
                 if (typeof fn !== 'function') { throw 'fjs:l0 host: call of a non-function' }
@@ -1303,7 +1327,7 @@ export const counting = (values, data = 0, entries = 0, stringEmit = emitA, scra
                         const b = given.get(v)
                         if (b !== undefined) { return fns === null ? null : fns.dup(b) }
                         const c = cells.get(v)
-                        return c === undefined ? null : dup(c)
+                        return c === undefined ? null : c === null ? make(v) : dup(c)
                     }
                     // what the callee answers is copied into the IR at its entry, as a program's inputs are (D9,
                     // no-Rust 7e5): a container of the IR's that it was given, or a function of the IR's, comes back

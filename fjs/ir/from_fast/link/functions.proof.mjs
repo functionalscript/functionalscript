@@ -93,6 +93,7 @@ const text = [
     'export const curry = a => [(/** @type {any} */ b) => [(/** @type {any} */ c) => a + b + c]]',
     '/** @type {(f: any, x: any) => any} */',
     'export const nestedHost = (f, x) => f([x]) === x',
+    'export const hostChild = (f, x) => f(x) === x[0]',
     '/** @type {(a: any) => any} */',
     'export const capture = a => [() => [a(), [a]]]',
     '/** @type {() => any} */',
@@ -261,6 +262,8 @@ export const proof = /** @type {const} */ ({
         // a value of the host's, inside an IR array that a host callee was given, is that same value when the callee
         // answers it (Codex P2 on #4549)
         assertEq(run('nestedHost', (/** @type {unknown[]} */ a) => a[0], [1]), true)
+        // and so does a host's container that a host's container holds (Codex P2 on #4549, second round)
+        assertEq(run('hostChild', (/** @type {unknown[]} */ a) => a[0], [[1]]), true)
         const shared = /** @type {any[]} */ (run('sharedResult'))
         assertEq([shared[0] === shared[1], shared[2] === shared[3], shared[2].a === shared[0], shared[2].b === shared[0]].join(), 'true,true,true,true')
         // a key `__proto__` is an own property of the host's object, not its prototype
