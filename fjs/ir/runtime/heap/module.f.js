@@ -184,6 +184,10 @@ export const iface = {
         ['leave', signature([], unit)],
         ['note_throw', signature([], unit)],
         ['recover', signature([], unit)],
+        // L3 (host-boundary-inventory.md D10 c): the program's own entries bracket themselves, so a host reads the
+        // depth before it calls one, and after a trap gives up every mark the trap abandoned above it
+        ['depth', signature([], handle)],
+        ['recover_to', signature([['to', handle]], unit)],
         // the pending throw (no-Rust 7b3, host-boundary-inventory.md D6): `throw_value` keeps the owner of a thrown
         // box, `has_thrown` tells whether one waits, and `take_thrown` gives its owner to the caller
         ['throw_value', rootMark('park', signature([['b', box]], unit))],
@@ -451,6 +455,23 @@ const enterLeaveRecover = (meta, recount) => {
         ['note_throw', fn([], unit, () =>
             memoryOf('store32', [throwAt, memoryOf('load32', [admitsAt(meta)])]))],
         ['recover', fn([], unit, () => let_('d', memoryOf('load32', [depthAt]), recoverBody))],
+        ['depth', fn([], handle, () => and(memoryOf('load32', [depthAt]), n(0x7FFF_FFFFn)))],
+        // `recover` of the call that the host made at depth `to`: the marks of the entries that the trap abandoned
+        // inside it, which no host recovered, are given up first, so the revocation runs from the mark of the
+        // host's own call, the oldest of them, and covers theirs. A host that recovers at a depth past its call's
+        // is misuse; at depth 0 with no call open it is `recover`'s own unmarked recount.
+        ['recover_to', fn([['to', handle]], unit, to => loop('unwind', [], () =>
+            let_('unwind.d', memoryOf('load32', [depthAt]), d =>
+                let_('unwind.depth', and(d, n(0x7FFF_FFFFn)), depth =>
+                    if_(le(depth, to),
+                        if_(eq(depth, n(0n)), recoverBody(d), misuse('recover past its call')),
+                        if_(eq(depth, add(to, n(1n))), recoverBody(d),
+                            let_('unwind.len', memoryOf('load32', [marksLenAt]), len =>
+                                if_(eq(len, n(0n)), misuse('leave at depth 0'),
+                                    let_('unwind.popped', memoryOf('store32', [marksLenAt, sub(len, n(1n))]), () =>
+                                        let_('unwind.stored', memoryOf('store32', [depthAt,
+                                            or(and(d, n(0x8000_0000n)), sub(depth, n(1n)))]), () =>
+                                            next('unwind', [])))))))))))],
         ['throw_value', rootMark('park', fn([['b', box]], unit, b => if_(eq(memoryOf('load32', [thrownFlagAt]), n(0n)),
             let_('thrown.kept', memoryOf('store64', [thrownAt, b]), () => memoryOf('store32', [thrownFlagAt, n(1n)])),
             misuse('a throw after a throw'))))],
@@ -603,7 +624,7 @@ export const module = {
         ...rootFns(releaseMeta),
         ...enterLeaveRecover(releaseMeta, make([])),
     ],
-    exports: ['alloc', 'dup', 'drop', 'free', 'check', 'root', 'park', 'unroot', 'parked', 'enter', 'leave', 'note_throw', 'recover', 'throw_value', 'has_thrown', 'take_thrown'],
+    exports: ['alloc', 'dup', 'drop', 'free', 'check', 'root', 'park', 'unroot', 'parked', 'enter', 'leave', 'note_throw', 'recover', 'depth', 'recover_to', 'throw_value', 'has_thrown', 'take_thrown'],
 }
 
 /** An address that no block of the debug arena has. */
@@ -776,7 +797,7 @@ export const counted = {
         ['type_of', fn([['b', box]], type, b => boxedHeaderOf(b, at =>
             if_(eq(memoryOf('load32', [at]), n(0n)), misuse('count of 0'), memoryOf('load8', [add(at, n(5n))]))))],
     ],
-    exports: ['alloc', 'dup', 'drop', 'free', 'check', 'root', 'park', 'unroot', 'parked', 'enter', 'leave', 'note_throw', 'recover', 'throw_value', 'has_thrown', 'take_thrown', 'live', 'type_of'],
+    exports: ['alloc', 'dup', 'drop', 'free', 'check', 'root', 'park', 'unroot', 'parked', 'enter', 'leave', 'note_throw', 'recover', 'depth', 'recover_to', 'throw_value', 'has_thrown', 'take_thrown', 'live', 'type_of'],
 }
 
 /** A size class of the paged heap: 0 to 15 for 8 to 128 bytes in steps of 8, then 4 for each doubling to 8 KiB. */

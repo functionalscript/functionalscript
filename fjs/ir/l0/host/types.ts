@@ -196,6 +196,16 @@ export type ArgsReaders = {
         readonly take_thrown: () => bigint
         readonly host_value: (v: bigint) => bigint
     } | null
+    /**
+     * The Heap's bracket, where the program links one (no-Rust L3): the
+     * program's entries enter and leave it themselves, so a host that calls
+     * one reads `depth` first, and after a trap that it catches gives up
+     * what the call abandoned with `recover_to` of that depth.
+     */
+    readonly bracket: {
+        readonly depth: () => number
+        readonly recover_to: (d: number) => unknown
+    } | null
 }
 
 /**

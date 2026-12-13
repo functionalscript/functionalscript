@@ -71,7 +71,7 @@
  */
 
 import { isShortBigintBits, shortBigintOf } from '../../../runtime/box/module.f.js'
-import { argsReadersOf, hasIrThrown, isIrArrayBits, takeIrThrown } from '../count/module.mjs'
+import { argsReadersOf, bracketOf, hasIrThrown, isIrArrayBits, takeIrThrown } from '../count/module.mjs'
 import { allTags, emitA, emitB, enabledTagsOf } from '../../../runtime/string/short.f.js'
 import { write } from '../../../../media/wasm/binary/write/module.f.js'
 
@@ -151,9 +151,12 @@ const isCopy = value => value === undefined || value === null || typeof value ==
  * or always a dyn-ref (A). Default is {@link emitB} (S4 decision gate);
  * pass {@link emitA} for the control.
  *
- * Optional `irHeap` is the IR Heap instance's `enter` / `leave` /
- * `note_throw` / `recover` (H4a): `note_throw` snapshots admit `at` before
- * `thrown()` may root; `recover` revokes `mark+1..=at` beside NaNVM.
+ * Optional `irHeap` is the IR Heap instance's bracket (H4a): `note_throw`
+ * snapshots admit `at` before `thrown()` may root; `recover` gives up every
+ * mark that a trap abandoned (`recover_to(0)`) beside NaNVM. The program's
+ * entries enter and leave the Heap themselves (no-Rust L3), so the host
+ * enters nothing, and a function's wrapper recovers what its call abandoned
+ * through the bound program's `heap.depth` and `heap.recover_to`.
  *
  * @type {(nanvm: WebAssembly.Module) => (values: readonly unknown[], data?: number, entries?: number, stringEmit?: StringEmit, irHeap?: IrHeapBracket | null, scratch?: number) => Counting}
  */
@@ -293,7 +296,11 @@ export const nanvmHost = nanvm => (values, data = 0, entries = 0, stringEmit = e
         /** @type {(...xs: unknown[]) => unknown} */
         const fn = (...xs) => {
             n.enter()
-            irHeap?.enter()
+            // the entry of a function of the program brackets the Heap itself (no-Rust L3): read the depth first,
+            // so that a trap gives up the marks that it abandoned above it
+            const d = bracket === null ? 0 : bracket.depth()
+            /** @type {() => void} */
+            const recoverHeap = () => { if (bracket !== null && bracket.depth() > d) { bracket.recover_to(d) } }
             const args = own(xs)
             try {
                 const r = n.call(f, args)
@@ -301,7 +308,6 @@ export const nanvmHost = nanvm => (values, data = 0, entries = 0, stringEmit = e
                 n.drop(r)
                 n.drop(args)
                 n.leave()
-                irHeap?.leave()
                 return v
             } catch (e) {
                 // a throw of the program waits in its Heap (no-Rust 7b3) until it moves into NaNVM's thrown slot
@@ -309,7 +315,7 @@ export const nanvmHost = nanvm => (values, data = 0, entries = 0, stringEmit = e
                 if (n.has_thrown() === 0) {
                     // Misuse: skip note_throw; recover uses admits-now.
                     n.recover()
-                    irHeap?.recover()
+                    recoverHeap()
                     prune()
                     throw e
                 }
@@ -319,7 +325,7 @@ export const nanvmHost = nanvm => (values, data = 0, entries = 0, stringEmit = e
                 const v = read(t)
                 n.drop(t)
                 n.recover()
-                irHeap?.recover()
+                recoverHeap()
                 prune()
                 throw v
             }
@@ -362,6 +368,8 @@ export const nanvmHost = nanvm => (values, data = 0, entries = 0, stringEmit = e
     const kind = /** @type {(h: bigint) => number} */ (h => isShortBigintBits(h) ? 5 : n.kind(h))
     const dup = /** @type {(h: bigint) => bigint} */ (h => isShortBigintBits(h) ? h : n.dup(h))
     const drop = /** @type {(h: bigint) => void} */ (h => { if (!isShortBigintBits(h)) { n.drop(h) } })
+    /** The program's Heap bracket, once `bind` finds it, apart from the readers (`containers: false`). @type {import('../types.ts').ArgsReaders['bracket']} */
+    let bracket = null
     /** The instance's readers of an IR array, once `bind` finds them. @type {ArgsReaders | null} */
     let readers = null
     /**
@@ -425,7 +433,8 @@ export const nanvmHost = nanvm => (values, data = 0, entries = 0, stringEmit = e
             // No note_throw: thrown() already noted, or misuse uses admits-now.
             const before = others()
             n.recover()
-            irHeap?.recover()
+            // the program's entries entered the Heap themselves (no-Rust L3): give up every mark the trap abandoned
+            irHeap?.recover_to(0)
             prune()
             return entry(before - others())
         },
@@ -438,12 +447,12 @@ export const nanvmHost = nanvm => (values, data = 0, entries = 0, stringEmit = e
         keep: () => {
             kept = others()
             n.enter()
-            irHeap?.enter()
         },
         live: () => entry(others() - kept),
         builders: () => Array.from({ length: n.open_builders() }, (_, k) => k),
         bind: exports => {
             readers = argsReadersOf(exports)
+            bracket = bracketOf(exports)
             return readers !== null
         },
     }
