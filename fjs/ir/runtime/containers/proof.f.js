@@ -13,7 +13,7 @@ import { arrayType, checkedWithArrays, IR_ARRAY, IR_OBJECT, iface, most, objectT
 
 export const proof = {
     // Any's module that holds arrays and objects imports NaNVM's references, the Heap, the memory, L0's String, whose
-    // `length` and `unit` compare a long key's units, L0's Containers, and L0's BigInt and L1's native rows, which its bigint rows fall back to, defines Any, and exports Any's functions,
+    // `length` and `unit` compare a long key's units, L0's Containers, L0's Words and Functions, and L1's native rows, defines Any, and exports Any's functions,
     // `root_constant`, the crossings, the builders' and those that take a container of either heap, and the bigint rows.
     surface: () => {
         assertEq(withArrays.imports.map(([k]) => k).join(), 'Ref,Heap,Memory,Units,String,Containers,Words,Functions,Native')
