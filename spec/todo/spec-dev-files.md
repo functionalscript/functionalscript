@@ -37,8 +37,10 @@ original goes to the dev file.
       page the site names as the output formats, so it goes last.
 - [ ] Split the pages below, one chapter at a time, and review each public file as it is
       written.
-- [ ] Move `spec/named-imports.md`, a completed proposal with its authorization record, to
-      `spec/design/`, and take the link to it out of the imports page.
+- [x] Move `spec/named-imports.md`, a completed proposal with its authorization record, to
+      `spec/design/`, and take the link to it out of the imports page. Done in the pull
+      request that split the overview; when the imports page gets its dev file, point it at
+      [`spec/design/named-imports.md`](../design/named-imports.md) there.
 - [ ] When every page is split, make the production site refuse a public page that links into
       the repository, so a link cannot come back unnoticed.
 - [ ] Say in [`spec-tree.md`](./spec-tree.md) that the page shape it describes is the
@@ -49,8 +51,8 @@ no longer need all of it):
 
 **Overview**
 
-- [ ] [`spec/README.md`](../README.md) — approval section, wording, repository links
-- [ ] [`spec/named-imports.md`](../named-imports.md) — status, wording, repository links, dev-site links — a completed proposal and its authorization record: move it to `spec/design/`, not a split
+- [x] [`spec/README.md`](../README.md) — split: the roadmap, the plan, the approval record and the DataJS and design links are in its dev file
+- [x] [`spec/design/named-imports.md`](../design/named-imports.md) — moved, not split: a completed proposal and its authorization record
 
 **bindings**
 
@@ -127,7 +129,7 @@ no longer need all of it):
 - [ ] [`spec/modules/exports/README.md`](../modules/exports/README.md) — status, repository links
 - [ ] [`spec/modules/exports/then/README.md`](../modules/exports/then/README.md) — status, repository links
 - [ ] [`spec/modules/import-after-export/README.md`](../modules/import-after-export/README.md) — status, repository links
-- [ ] [`spec/modules/imports.md`](../modules/imports.md) — status, wording, repository links — a document: make it a directory first
+- [ ] [`spec/modules/imports.md`](../modules/imports.md) — status, wording, repository links — a document: make it a directory first, and give its dev file the pointer to `spec/design/named-imports.md`
 - [ ] [`spec/modules/no-export/README.md`](../modules/no-export/README.md) — status, repository links
 - [ ] [`spec/modules/throw-position/README.md`](../modules/throw-position/README.md) — status, repository links
 
