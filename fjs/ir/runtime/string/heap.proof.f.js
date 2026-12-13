@@ -17,9 +17,9 @@ export const proof = {
     // It imports NaNVM's references, the Heap, the memory, L0's String and its maker, defines Any, and exports
     // String's four functions.
     surface: () => {
-        assertEq(withHeap.imports.map(([k]) => k).join(), 'Ref,Heap,Memory,String,Units')
+        assertEq(withHeap.imports.map(([k]) => k).join(), 'Ref,Heap,Memory,String')
         assertEq(definedBy(withHeap), 'Any')
-        assertEq(withHeap.exports.join(), 'length,unit,concat,substring')
+        assertEq(withHeap.exports.join(), 'length,unit,concat,substring,from_unit')
         // Shared most is V8's max JS string length, so every IR string can cross on both hosts.
         assertEq(most, 0x1FFF_FFE8n)
         // Any's definition and hooks are those of Any that know the IR heap, so a long string counts through the Heap.
@@ -34,14 +34,14 @@ export const proof = {
         const owned = assertOk(check(assertOk(lifetime(withHeap))))
         assertEq(owned.functions.map(([k]) => k).join(), plain.join())
         const fails = owned.functions.filter(([k]) => withHeap.exports.includes(k)).map(([k, { fails }]) => `${k}: ${fails}`)
-        assertEq(fails.join(', '), 'length: false, unit: true, concat: false, substring: true')
+        assertEq(fails.join(', '), 'from_unit: false, length: false, unit: true, concat: false, substring: true')
     },
     // A3/A4: marked CodeUnit extractors; pack helpers retired; concat/substring unmarked.
     extractors: () => {
         const plain = assertOk(checkPlain(withHeap))
         const marked = plain.functions.filter(([, f]) => f.extractsCodeUnits === true).map(([k]) => k)
         assertEq(marked.join(),
-            'unit_s2x16,unit_s3x16,unit_s4x7,unit_s5x7,unit_s6x7,unit_s7x7,unit_s8x6,short_unit,first_unit,unit_at,unit')
+            'unit_s2x16,unit_s3x16,unit_s4x7,unit_s5x7,unit_s6x7,unit_s7x7,unit_s8x6,short_unit,first_unit,unit_at,unit_of,unit')
         assertStructurallySame(assertNotNullish(plain.functions.find(([k]) => k === 'unit'))[1].result, codeUnit)
         assertStructurallySame(assertNotNullish(plain.functions.find(([k]) => k === 'first_unit'))[1].result, codeUnit)
         assertStructurallySame(assertNotNullish(plain.functions.find(([k]) => k === 'unit_at'))[1].result, codeUnit)

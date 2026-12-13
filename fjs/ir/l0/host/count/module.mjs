@@ -1092,6 +1092,20 @@ export const counting = (values, data = 0, entries = 0, stringEmit = emitA, scra
         }
         if (fns !== null && handle !== null) { fns.forget(fns.unroot(handle)) } else { r.forget(b) }
     }
+    /**
+     * A new owner of `value`, where a string that no short box holds is
+     * admitted into the IR heap once the program is bound, as the loader
+     * admits its inputs (no-Rust 7e5): no row of the program reads a string
+     * of the host's.
+     *
+     * @type {(value: unknown) => bigint}
+     */
+    const ownAdmitted = value => {
+        const b = make(value, true)
+        if (fns === null || typeof value !== 'string' || isIrValueBits(b) || !isRefBits(b)) { return b }
+        drop(b)
+        return fns.admit(value)
+    }
     /** The value that a trapped call of the program threw: the host's, or the one that waits in its Heap. @type {(e: unknown) => unknown} */
     const caught = e => {
         if (held === null) {
@@ -1320,7 +1334,8 @@ export const counting = (values, data = 0, entries = 0, stringEmit = emitA, scra
             },
             text: f => {
                 const m = made.get(/** @type {object} */ (read(f)))
-                return make(m === undefined ? v.text(f) : m.text)
+                const t = m === undefined ? v.text(f) : m.text
+                return typeof t === 'string' ? ownAdmitted(t) : make(t)
             },
             throw: h => {
                 if (held !== null) { throw 'fjs:l0 host: a throw after a throw' }
@@ -1365,7 +1380,7 @@ export const counting = (values, data = 0, entries = 0, stringEmit = emitA, scra
             return freed
         },
         read: readResult,
-        own: value => make(value, true),
+        own: ownAdmitted,
         made: make,
         fail: value => {
             if (held !== null) { throw 'fjs:l0 host: a throw after a throw' }

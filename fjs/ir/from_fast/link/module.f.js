@@ -392,7 +392,7 @@ export const linkedStringName = name => `string.${name}`
  *
  * @type {readonly string[]}
  */
-const stringOps = ['length', 'unit', 'concat', 'substring']
+const stringOps = ['length', 'unit', 'concat', 'substring', 'from_unit']
 
 /**
  * A program that links a String IR module

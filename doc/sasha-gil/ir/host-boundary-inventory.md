@@ -617,6 +617,14 @@ Missing witnesses, each a proof that 7b–7e should add:
   or, for a kept one, until its `release`. The result stays held by a
   root entry that no call owns (`heap.hold`) until then, so a caught
   throw's recover keeps it too.
+  Built (7e5c2): with every bigint admitted, the bigint rows read only
+  bigints of the IR's; `bigint_admit` and the `BigInt.length` fallback
+  are gone, and a bigint of the host's is misuse.
+  Built (7e5c3): the String rows read only strings of the IR's, and a
+  string of the host's is misuse. The counting host admits each string
+  it owns once the program is bound, and the text of a host function.
+  `String.from_unit` is the IR's (a short box), so the programs import no
+  row of L0's String.
 
 ## 11. Decisions for the owner
 

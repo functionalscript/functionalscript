@@ -1,13 +1,13 @@
 /**
  * String IR module where the IR heap holds long strings
  * ([long-strings.md](../../../../doc/sasha-gil/ir/long-strings.md), H3b):
- * `length`, `unit`, `concat` and `substring` over the three forms that a
- * string takes under the note's choice 2: a short box, a long string in the
- * IR heap, whose box is `0x7FF9_0000_0000_0002 | p`, and NaNVM's own. It
- * defines Any, with the hooks of Any's `withHeap`, so that its bodies may
- * `unseal` under check, and imports the Heap interface, L0's `Memory` and
- * `Units`, and L0's String for NaNVM's strings. No program links it before
- * H3d.
+ * `length`, `unit`, `concat`, `substring` and `from_unit` over the two
+ * forms that a string of the IR takes under the note's choice 2: a short
+ * box, and a long string in the IR heap, whose box is
+ * `0x7FF9_0000_0000_0002 | p`. It defines Any, with the hooks of Any's
+ * `withHeap`, so that its bodies may `unseal` under check, and imports the
+ * Heap interface, L0's `Memory`, and L0's String, whose rows it
+ * answers.
  *
  * - **A long string's block** is a `u32` length, then the UTF-16 units, of
  *   type `0x40` (choice 4). A block holds at most `0x1FFF_FFE8` units, the
@@ -21,13 +21,10 @@
  *   `Memory`'s `copy` writes, or the stores of a short box's units. An empty
  *   operand of `concat` answers the other, and a `substring` of every unit
  *   the string itself.
- * - **NaNVM's strings stay NaNVM's.** Where an operand of `concat` is
- *   NaNVM's, one in the IR heap is copied into a NaNVM string by `Units`'s
- *   `make_string`, as at a crossing (choice 1), and L0's `concat` joins
- *   them, so that the result is NaNVM's; a short box needs no copy. NaNVM's
- *   `length`, `unit` and `substring` answer for its strings, and B's
- *   short path for a short box, through
- *   [`ir.f.js`](./ir.f.js)'s functions.
+ * - **A string of the host's is misuse** (no-Rust 7e5): every string that
+ *   a program holds is the IR's, since a host admits its own at entry, so
+ *   no row falls back to L0's String. `from_unit` makes the short box of
+ *   one unit.
  * - **Misuse traps, and L0's failures fail.** A sum of lengths past what a
  *   block holds is out of memory, and a short box of no tag in `concat` or
  *   `substring` is no value, both misuses. `unit` past the end and
@@ -41,7 +38,7 @@
  */
 
 import { assertOk } from '../../../asserts/module.f.js'
-import { memory, ref, string, units } from '../../l0/module.f.js'
+import { memory, ref, string } from '../../l0/module.f.js'
 import {
     add, and, call, codeUnit, code_unit_of, eq, extractsCodeUnits, false_, fn, hint, if_, int, le, let_, loop, lt, make, misuse, n, next, or, seal, shl, shr, sub,
     trap, true_, u, unit, unseal,
@@ -131,10 +128,6 @@ const firstUnit = (b, f) => call('self', 'first_unit', [b, f])
 /** @type {(b: Term, f: 0n | 1n, i: Term) => Term} */
 const unitFrom = (b, f, i) => call('self', 'unit_at', [b, n(f), i])
 
-/** The NaNVM string of the units of a long string in the IR heap, by its bits, which the caller owns. @type {(b: Term) => Term} */
-const copied = b => let_('p', checked(b), p =>
-    call('Units', 'make_string', [unitsOf(p), call('self', 'block_length', [p])]))
-
 /**
  * The string of a new block of `k` units, of 3 to {@link most}, which
  * `write` writes from where the block's units start, after the length. The
@@ -181,17 +174,6 @@ const joined = (a, b, x, y, fa, fb) => let_('la', lengthOf(x, fa), la => let_('l
                         misuse('out of memory'))))))))
 
 /**
- * `concat` where a string is NaNVM's: one in the IR heap is copied into a
- * NaNVM string first, and L0's `concat` joins them.
- *
- * @type {(a: Term, b: Term, x: Term, y: Term, fa: Term, fb: Term) => Term}
- */
-const hosted = (a, b, x, y, fa, fb) =>
-    if_(eq(fa, n(1n)), let_('copy', copied(x), c => call('String', 'concat', [c, b])),
-        if_(eq(fb, n(1n)), let_('copy', copied(y), c => call('String', 'concat', [a, c])),
-            call('String', 'concat', [a, b])))
-
-/**
  * `substring` of a string of form `f`, 0 or 1, of length `len`, whose bits
  * are `x`: every unit is the string itself, 2 units at most a short box,
  * and more a new block, which `copy` writes from a block and the stores of
@@ -233,7 +215,7 @@ const hooks = anyWithHeap.functions.filter(([k]) => k === 'isRef' || k === 'dup'
  * @type {Module}
  */
 export const withHeap = {
-    imports: [ref, ['Heap', heap], memory, stringImport, units],
+    imports: [ref, ['Heap', heap], memory, stringImport],
     defines: heapDefines,
     functions: [
         ...hooks,
@@ -261,24 +243,29 @@ export const withHeap = {
         // The units of a string of form 0 or 1 at `to`: a block's by one `copy`, a short box's by their stores.
         ['put', fn([['to', address], ['b', u(64)], ['f', form], ['len', blockLength]], unit, (to, b, f, len) =>
             if_(eq(f, n(1n)), memoryOf('copy', [to, unitsOf(checked(b)), shl(len, n(1n))]), call('self', 'short_store', [to, b])))],
+        // A unit as it is a code unit: every 16-bit unit is one (no-Rust 7e5).
+        ['unit_of', extractsCodeUnits(fn([['c', u(16)]], codeUnit, c => code_unit_of(c)))],
+        // The string of one unit, a short box: L0's `from_unit` in the IR, so no string of the host's is made
+        // (no-Rust 7e5).
+        ['from_unit', fn([['c', u(16)]], string, c => short(call('self', 'unit_of', [c])))],
         ['length', fn([['s', string]], index, s => let_('b', unseal(s), b =>
-            if_(isShortBits(b), byTag(b, tag => n(BigInt(allTags.indexOf(tag))), call('String', 'length', [s])),
-                if_(isIrStringTerm(b), call('self', 'block_length', [checked(b)]), call('String', 'length', [s])))))],
+            if_(isShortBits(b), byTag(b, tag => n(BigInt(allTags.indexOf(tag))), misuse('not a value')),
+                if_(isIrStringTerm(b), call('self', 'block_length', [checked(b)]), misuse('not a value')))))],
         // Marked extractor: short / load16 / L0 arms all brand; export is CodeUnit.
         ['unit', extractsCodeUnits(fn([['s', string], ['i', index]], codeUnit, (s, i) => let_('b', unseal(s), b =>
-            if_(isShortBits(b), byTag(b, tag => unitOfTag(tag, b, i), code_unit_of(call('String', 'unit', [s, i]))),
+            if_(isShortBits(b), byTag(b, tag => unitOfTag(tag, b, i), misuse('not a value')),
                 if_(isIrStringTerm(b),
                     let_('p', checked(b), p => if_(lt(i, call('self', 'block_length', [p])),
                         code_unit_of(memoryOf('load16', [past(unitsOf(p), shl(i, n(1n)))])),
                         call('self', 'oob', []))),
-                    code_unit_of(call('String', 'unit', [s, i])))))))],
+                    misuse('not a value'))))))],
         ['concat', fn([['a', string], ['b', string]], string, (a, b) => let_('x', unseal(a), x => let_('y', unseal(b), y =>
             let_('fa', formOf(x), fa => let_('fb', formOf(y), fb =>
-                if_(if_(eq(fa, n(2n)), true_, eq(fb, n(2n))), hosted(a, b, x, y, fa, fb), joined(a, b, x, y, fa, fb)))))))],
+                if_(if_(eq(fa, n(2n)), true_, eq(fb, n(2n))), misuse('not a value'), joined(a, b, x, y, fa, fb)))))))],
         ['substring', fn([['s', string], ['start', index], ['end', index]], string, (s, start, end) => let_('x', unseal(s), x =>
             if_(isShortBits(x), let_('len', call('self', 'short_length', [x]), len => sliced(s, x, 0n, len, start, end)),
                 if_(isIrStringTerm(x), let_('len', call('self', 'block_length', [checked(x)]), len => sliced(s, x, 1n, len, start, end)),
-                    call('String', 'substring', [s, start, end])))))],
+                    misuse('not a value')))))],
     ],
-    exports: ['length', 'unit', 'concat', 'substring'],
+    exports: ['length', 'unit', 'concat', 'substring', 'from_unit'],
 }
