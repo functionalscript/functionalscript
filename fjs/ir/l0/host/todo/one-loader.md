@@ -20,18 +20,15 @@ Scratch is used by Words.read_words and must not be lost in consolidation.
 The counting factory takes (values, data, entries, stringEmit, scratch).
 Do not pass scratch as its fourth argument.
 
-### L1a: shared layout codec
+### L1a: shared layout codec (done)
 
-Use [layout-pure-uleb](../../../wasm/todo/layout-pure-uleb.md) as the
-canonical L1a implementation task; do not open a competing codec PR.
-Inspect the existing unsigned LEB helpers in media/wasm/binary/parse and
-write before adding any new implementation. Share the section name and
-field order in pure FunctionalScript; keep customSections in .mjs.
-Preserve absent-section zero defaults. Decide malformed/truncated,
-overflow, duplicate section and trailing-field behavior explicitly;
-do not silently change compatibility. Test zero, 127/128, multi-byte,
-nonzero scratch and entries, and malformed cases under the chosen rule.
-Compare emitted bytes before/after. Run compiler and scoped coverage.
+[The codec](../../../wasm/layout/module.f.js) shares the section name and
+field order in FunctionalScript, on the binary format's own unsigned LEB128
+writer and reader; [layout.mjs](../../../wasm/layout.mjs) keeps only
+`customSections`. An absent section still reads as zeros. A present one
+must hold exactly three u32 numbers: a truncated or overlong number, one
+past 2^32, a missing field, trailing bytes or a second section is refused.
+The emitter always wrote the three fields, so its bytes are unchanged.
 
 ### L1b: consolidate ordinary host instantiation
 
@@ -71,7 +68,7 @@ or IR core redesign in this slice.
 
 ### Tasks
 
-- [ ] L1a: share the layout codec.
+- [x] L1a: share the layout codec.
 - [ ] L1b: consolidate ordinary loading.
 - [ ] L2: provide JS-only target resources.
 

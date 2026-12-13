@@ -139,6 +139,7 @@ import { stringToList } from '../../text/utf16/module.f.js'
 import { toArray } from '../../types/list/alt/module.f.js'
 import { at, empty, fromEntries, setReplace } from '../../types/ordered_map/module.f.js'
 import { inlineHooks } from '../inline/module.f.js'
+import { encode as encodeLayout, name as layoutName } from './layout/module.f.js'
 import { asInt, brandWidth, compareIn, definedBy, equal, fits, i, inside, interfacesOf, never, u } from '../module.f.js'
 
 // values
@@ -790,19 +791,16 @@ const callRefTypes = (interfaces, [, t]) => t[0] === 'call_ref' && t[1][0][0] ==
 /** A string's UTF-16 units as memory holds them, two bytes each, the low byte first. @type {(s: string) => Bytes} */
 const unitsOf = s => toArray(stringToList(s)).flatMap(u => [u % 0x100, Math.floor(u / 0x100)])
 
-/** An unsigned LEB128 number. @type {(n: number) => Bytes} */
-const uleb = n => n < 0x80 ? [n] : [n % 0x80 + 0x80, ...uleb(Math.floor(n / 0x80))]
-
 /**
  * The `fjs.layout` section: the sizes that the loader reserves before it
  * makes the module
  * ([L0 design §5](../../../doc/sasha-gil/wasm/l0-design.md#5-memory-and-table-made-by-the-loader-imported-by-both-modules)),
  * the data segments' bytes, the scratch space's, which no literal needs,
- * and the table's entries, each an unsigned LEB128 number.
+ * and the table's entries, as [the codec](./layout/module.f.js) writes them.
  *
  * @type {(data: number, scratch: number, entries: number) => Custom}
  */
-const layout = (data, scratch, entries) => ({ after: 'data', content: ['raw', 'fjs.layout', [...uleb(data), ...uleb(scratch), ...uleb(entries)]] })
+const layout = (data, scratch, entries) => ({ after: 'data', content: ['raw', layoutName, encodeLayout([data, scratch, entries])] })
 
 /** The value that a global of a constant holds until `init` sets it. @type {(t: ValType) => Instruction} */
 const zero = t => t === 'f64' ? ['f64.const', 0n] : t === 'i64' ? ['i64.const', 0n] : ['i32.const', 0]
