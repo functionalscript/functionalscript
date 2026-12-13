@@ -233,34 +233,32 @@ export const proof = /** @type {const} */ ({
     firstStrings: () => {
         const long = 'a host string too long to be short'
         const big = 1n << 100n
-        for (const module of [compiled]) {
-            const { exports, host } = loadCounting(module, [long, big])
-            /** The value that the export `name` answers for `x`, read by the host, its owner dropped. @type {(name: string, x: bigint) => unknown} */
-            const answer = (name, x) => {
-                const r = /** @type {(x: bigint) => bigint} */ (exports[name])(x)
-                const got = host.read(r)
-                host.imports.drop(r)
-                return got
-            }
-            assertEq(answer('bang', host.first[0]), `${long}!`)
-            assertEq(answer('bang', host.first[1]), `${big}!`)
-            // a container of the host's reaches no program: the loader copies one into the IR at the entry
-            // (`loadAdmitting`), and a program reads none of the host's (S2)
-            let refused = false
-            try { answer('prop', host.own({ y: long })) } catch { refused = true }
-            assert(refused)
-            host.recover()
-            // the admitted first string stays the loader's across a caught throw's recover (Codex P2 on #4554, third
-            // round)
-            let threw = false
-            try { answer('fail', host.own(undefined)) } catch { threw = true }
-            assert(threw)
-            if (host.has_thrown() !== 0) { host.imports.drop(host.thrown()) }
-            host.recover()
-            const recoverTo = /** @type {(d: number) => void} */ (exports['heap.recover_to'])
-            recoverTo(0)
-            assertEq(answer('bang', host.first[0]), `${long}!`)
+        const { exports, host } = loadCounting(compiled, [long, big])
+        /** The value that the export `name` answers for `x`, read by the host, its owner dropped. @type {(name: string, x: bigint) => unknown} */
+        const answer = (name, x) => {
+            const r = /** @type {(x: bigint) => bigint} */ (exports[name])(x)
+            const got = host.read(r)
+            host.imports.drop(r)
+            return got
         }
+        assertEq(answer('bang', host.first[0]), `${long}!`)
+        assertEq(answer('bang', host.first[1]), `${big}!`)
+        // a container of the host's reaches no program: the loader copies one into the IR at the entry
+        // (`loadAdmitting`), and a program reads none of the host's (S2)
+        let refused = false
+        try { answer('prop', host.own({ y: long })) } catch { refused = true }
+        assert(refused)
+        host.recover()
+        // the admitted first string stays the loader's across a caught throw's recover (Codex P2 on #4554, third
+        // round)
+        let threw = false
+        try { answer('fail', host.own(undefined)) } catch { threw = true }
+        assert(threw)
+        if (host.has_thrown() !== 0) { host.imports.drop(host.thrown()) }
+        host.recover()
+        const recoverTo = /** @type {(d: number) => void} */ (exports['heap.recover_to'])
+        recoverTo(0)
+        assertEq(answer('bang', host.first[0]), `${long}!`)
     },
     // A function that crosses to the host is called through an entry that brackets the Heap.
     depthInside: () => depthInside(compiled),
