@@ -46,8 +46,8 @@ import { assert, assertNotNullish } from '../../asserts/module.f.js'
 import { write } from '../../media/wasm/binary/write/module.f.js'
 import { check } from '../check/module.f.js'
 import { linkedAnyEntryNames, linkedAnyHostNames, linkedHeapHostNames } from '../from_fast/link/module.f.js'
-import { counting, isIrFunction } from '../l0/host/count/module.mjs'
-import { load } from '../l0/host/load.mjs'
+import { counting, exportOf, isIrFunction, isIrValueBits } from '../l0/host/count/module.mjs'
+import { loadAdmitting } from '../l0/host/load.mjs'
 import { fits, isOwn } from '../module.f.js'
 import { emitA } from '../runtime/string/short.f.js'
 import { emit } from './module.f.js'
@@ -188,6 +188,20 @@ const givenIn = values => new Set(values.flatMap(v => Array.isArray(v) ? [v, ...
     : plainObject(v) ? [v, ...givenIn(Object.values(/** @type {object} */ (v)))]
     : typeof v === 'function' ? [v]
     : []))
+
+/**
+ * What of `values` a module must answer as the very value it was given,
+ * once the loader admitted them as `boxes`: all of a value that stays the
+ * host's own (a module with no IR objects), and of one admitted into the
+ * IR heap only its functions, which stay the host's; an admitted array or
+ * object is a copy, equal but not the same.
+ *
+ * @type {(values: readonly unknown[], boxes: readonly bigint[]) => ReadonlySet<unknown>}
+ */
+const admittedGiven = (values, boxes) => new Set(values.flatMap((v, k) => {
+    const all = [...givenIn([v])]
+    return isIrValueBits(boxes[k]) ? all.filter(x => typeof x === 'function') : all
+}))
 
 /**
  * The pairs of functions that `sameHeld` met since `run` last probed them:
@@ -365,7 +379,7 @@ export const run = (m, twins, inputs, abandons = []) => {
     const bytes = new Uint8Array(write(emit(checked)))
     assert(WebAssembly.validate(bytes))
     const compiled = new WebAssembly.Module(bytes)
-    const loaded = load((values, { data, scratch, entries }) => hostOf(values, data, entries, scratch))
+    const loaded = loadAdmitting((values, { data, scratch, entries }) => hostOf(values, data, entries, scratch))
     for (const name of checked.exports) {
         const candidate = twins[name]
         if (candidate === undefined
@@ -374,16 +388,21 @@ export const run = (m, twins, inputs, abandons = []) => {
         const twin = assertNotNullish(candidate, name)
         for (const xs of inputs[name] ?? product(params.map(([, t]) => edges(t)))) {
             const values = xs.flatMap(v => isAny(v) ? [v.any] : [])
-            const { exports, host: h } = loaded(compiled, values)
+            // the inputs are admitted into the program's IR heap, as the loader admits a program's (D9, no-Rust
+            // 7e5): a copy, so a result that answers one is equal to it, not the same host value; a function of
+            // the host's stays its own
+            const { exports, host: h, first: boxes } = loaded(compiled, values)
+            const irDup = /** @type {((b: bigint) => bigint) | undefined} */ (exportOf(exports, 'any', 'host_dup'))
             const { init } = exports
             const f = exports[name]
             assert(typeof f === 'function', name)
             /** @type {(v: _Value, k: number) => unknown} */
             const arg = (v, k) => {
                 if (!isAny(v)) { return toHost(params[k][1], v) }
-                const handle = h.first[xs.slice(0, k).filter(isAny).length]
+                const handle = boxes[xs.slice(0, k).filter(isAny).length]
                 // a parameter that owns its argument takes a count of its own, and the caller keeps the one it holds
-                return isOwn(params[k]) ? h.imports.dup(handle) : handle
+                if (!isOwn(params[k])) { return handle }
+                return isIrValueBits(handle) ? assertNotNullish(irDup, 'any.host_dup')(handle) : h.imports.dup(handle)
             }
             /** @type {() => string} */
             const once = () => {
@@ -392,7 +411,7 @@ export const run = (m, twins, inputs, abandons = []) => {
                 const held = []
                 const got = outcome(() => fromHost(result, f(...args), h, v => { held.push(v) }), h)
                 const expected = expect(() => twin(xs))
-                assert(agrees(givenIn(values))(got, expected), [name, xs, got, expected])
+                assert(agrees(admittedGiven(values, boxes))(got, expected), [name, xs, got, expected])
                 // the functions that the result holds are called while the host still holds it
                 const probeThrew = probe([name, xs])
                 for (const v of held) { h.imports.drop(v) }

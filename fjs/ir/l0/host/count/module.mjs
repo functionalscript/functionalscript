@@ -111,6 +111,8 @@
 import { emitA, emitB, enabledTagsOf, isShort, maxEnabledLen, packEnabled, unpack } from '../../../runtime/string/short.f.js'
 import { kind as valueKind } from '../../../../wasm/runtime/l0/module.f.js'
 import { view } from '../module.f.js'
+import { limbsMost } from '../../../runtime/bigint/module.f.js'
+import { error } from '../../../../wasm/runtime/l1/error/module.f.js'
 import { DYN_REF, FALSE, KIND, NAN, NULL, STATIC_STRING, TRUE, UNDEFINED, isNumberBits, isRefBits, isShortBigintBits, shortBigintBits, shortBigintOf } from '../../../runtime/box/module.f.js'
 import { IR_ARRAY, IR_OBJECT } from '../../../runtime/containers/module.f.js'
 
@@ -143,7 +145,7 @@ export const argsReadersOf = exports => {
         : null
     const bracket = bracketOf(exports)
     /** @type {readonly string[]} */
-    const valueNames = ['host_kind', 'host_units', 'host_units_length', 'host_raw_item', 'host_raw_key', 'host_crossed', 'forget']
+    const valueNames = ['host_kind', 'host_units', 'host_units_length', 'host_raw_item', 'host_raw_key', 'host_crossed', 'host_big_count', 'host_big_sign', 'host_big_limbs', 'forget']
     const values = valueNames.every(k => typeof exports[`any.${k}`] === 'function')
         ? Object.fromEntries(valueNames.map(k => [k, exports[`any.${k}`]]))
         : null
@@ -489,6 +491,18 @@ export const irReader = (readers, memory, read, drop, fns = null) => (b0, memo =
                 const h = r.host_crossed(b)
                 try { return read(h) } finally { drop(h) }
             }
+            case 5: {
+                // a long bigint of the IR heap: its 32-bit limbs, low first, read in place (no-Rust 7e5)
+                const count = r.host_big_count(b) >>> 0
+                const ptr = r.host_big_limbs(b) >>> 0
+                const bytes = new DataView(memory())
+                if (ptr + 4 * count > bytes.byteLength) { throw 'fjs:l0 host: limbs past the memory' }
+                // hexadecimal digits, high limb first, so the host makes the magnitude in one step
+                let hex = '0x0'
+                for (let k = count - 1; k >= 0; k -= 1) { hex += bytes.getUint32(ptr + 4 * k, true).toString(16).padStart(8, '0') }
+                const m = BigInt(hex)
+                return r.host_big_sign(b) === 1 ? -m : m
+            }
             default: return read(b)
         }
     }
@@ -598,8 +612,9 @@ export const exportOf = (exports, module, name) => {
  * builders: a string that is not short is a new string of the IR heap,
  * whose units the host writes into `memory`; an array and a plain object
  * are built with Any's `array_*` and `object_*`, each item admitted the
- * same way; any other value, such as a function or a long bigint, is the
- * host's own, as `own` makes it. One pass, one call of the answer, keeps a
+ * same way; a long bigint is a new one of the IR heap whose limbs the host
+ * writes (no-Rust 7e5); any other value, such as a function, is the host's
+ * own, as `own` makes it. One pass, one call of the answer, keeps a
  * memo of the arrays and objects it admitted, so the same host value is the
  * same IR value (`f(o, o)` sees `o === o`), each place a new owner; a value
  * that holds itself is refused, and a refused pass gives back every owner
@@ -617,6 +632,36 @@ export const deepAdmitOf = (exports, own, drop, memory, ownIr = () => null) => {
     if (memory === undefined || fs.some(f => f === undefined)) { return null }
     const [string, units, dup, arrayBegin, arrayPush, arraySeal, objectBegin, objectPush, objectSeal, forget] =
         /** @type {((...xs: readonly (bigint | number)[]) => bigint)[]} */ (fs)
+    /** @type {readonly string[]} */
+    const bigNames = ['big_alloc', 'host_big_limbs', 'big_finish']
+    const bs = bigNames.map(k => exportOf(exports, 'any', k))
+    const [bigAlloc, bigLimbs, bigFinish] = /** @type {((...xs: readonly (bigint | number)[]) => bigint)[]} */ (bs)
+    /**
+     * A long bigint as a new one of the IR heap (no-Rust 7e5): a block of its
+     * 32-bit limbs, which the host writes low first, made a value by Any's
+     * `big_finish`. Past NaNVM's limit of `2^14` words it is refused, as the
+     * IR refuses a result past it (D5). Where the program exports none of
+     * these, it is the host's own.
+     *
+     * @type {(v: bigint) => bigint}
+     */
+    const big = v => {
+        const b = own(v)
+        if (!isRefBits(b) || bs.some(f => f === undefined)) { return b }
+        drop(b)
+        const m = v < 0n ? -v : v
+        const hex = m.toString(16)
+        const count = Math.ceil(hex.length / 8)
+        if (count > limbsMost) { throw error.bigintTooLarge }
+        const out = bigAlloc(count)
+        const ptr = Number(bigLimbs(out)) >>> 0
+        const bytes = new DataView(/** @type {WebAssembly.Memory} */ (memory).buffer)
+        for (let k = 0; k < count; k += 1) {
+            const end = hex.length - 8 * k
+            bytes.setUint32(ptr + 4 * k, parseInt(hex.slice(Math.max(0, end - 8), end), 16), true)
+        }
+        return bigFinish(out, v < 0n ? 1 : 0, count)
+    }
     /** @type {(v: string) => bigint} */
     const text = v => {
         const b = own(v)
@@ -634,6 +679,7 @@ export const deepAdmitOf = (exports, own, drop, memory, ownIr = () => null) => {
         /** @type {(v: unknown) => bigint} */
         const value = v => {
             if (typeof v === 'string') { return text(v) }
+            if (typeof v === 'bigint') { return big(v) }
             const ir = ownIr(v)
             if (ir !== null) { return ir }
             if (!Array.isArray(v) && !plainObject(v)) { return own(v) }
@@ -707,8 +753,8 @@ export const deepAdmitOf = (exports, own, drop, memory, ownIr = () => null) => {
  * program that has `ir_object` but no `root` is refused, as is a batch where
  * a value's `root` traps: every box the batch made is given back, the root
  * entries it took with `heap.unroot`, the IR owners it has not rooted with
- * `any.forget`, and the host's own boxes (functions, long bigints) with the
- * host's `drop`.
+ * `any.forget`, and the host's own boxes (functions) with the host's
+ * `drop`.
  *
  * @type {(exports: WebAssembly.Exports, own: (value: unknown) => bigint, values: readonly unknown[], host: { readonly drop: (b: bigint) => void, readonly memory: WebAssembly.Memory | undefined }) => readonly Admitted[]}
  */

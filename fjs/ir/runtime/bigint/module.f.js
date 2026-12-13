@@ -103,6 +103,9 @@ const bigintType = /** @type {const} */ (0x50n)
 /** NaNVM's limit, `2^14` words of 64 bits, in limbs of 32 (choice 5). */
 const LIMBS_MOST = /** @type {const} */ (0x8000n)
 
+/** The most limbs of a bigint that a host admits: {@link LIMBS_MOST}, which the host reads here (no-Rust 7e5, D7). */
+export const limbsMost = Number(LIMBS_MOST)
+
 /** A limb count, of a short bigint or a long one, which is NaNVM's limit and one more limb at most. */
 const limbs = int(0n, LIMBS_MOST + 1n)
 
@@ -1018,4 +1021,13 @@ export const functions = (block, thrown) => [
         if_(isIrBigintTerm(bits),
             let_('gp', call('self', 'big_at', [bits]), p => shr(add(call('self', 'big_count', [bits, p]), n(1n)), n(1n))),
             call('BigInt', 'length', [b])))))],
+    // The host's own reads and writes of a long bigint of the IR (no-Rust 7e5, D9): the limb count, the sign (1 where
+    // it is negative) and the address of the first 32-bit limb of a finished one, which the host reads in place; and,
+    // of a block that `big_alloc` made, the address that the host writes its limbs at before `big_finish`.
+    ['host_big_count', fn([['b', bigint]], limbs, b => let_('hcb', unseal(b), bits =>
+        call('self', 'big_count', [bits, call('self', 'big_at', [bits])])))],
+    ['host_big_sign', fn([['b', bigint]], int(0n, 1n), b => let_('hsb', unseal(b), bits =>
+        call('self', 'big_sign', [bits, call('self', 'big_at', [bits])])))],
+    ['host_big_limbs', fn([['b', bigint]], u(32), b => let_('hlb', unseal(b), bits =>
+        if_(isIrBigintTerm(bits), limbAt(call('self', 'big_at', [bits]), n(0n)), misuse('not a value'))))],
 ]
