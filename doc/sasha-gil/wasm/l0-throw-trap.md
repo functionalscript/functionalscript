@@ -78,7 +78,9 @@ unwinding, the ABI catches the original value after the VM frames unwind.
 The dedicated L0 Wasm instance installs a handler that records the value
 and traps immediately. Its operators run outside the handle table's mutable
 borrow. The host can read the value and recover handles, but a trap skips
-Rust destructors. Standalone Wasm demos have no L0 handler.
+Rust destructors. The [standalone Wasm demos](../../../nanvm/demos/src/lib.rs)
+use their own handler to save the text of a thrown value. A function page
+reads the saved status once through `take_throw_status` after the trap.
 
 ## Checked
 

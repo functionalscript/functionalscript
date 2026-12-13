@@ -35,9 +35,13 @@ own, listed in each area of the specification, and the ones not yet decided
 are on the [Undecided](../../../spec/undecided/README.md) page.
 
 Native Rust tests can inspect the original thrown value when panics unwind.
-The standalone Wasm demo build aborts on panic. A throwing input such as
-`comma(-1)` traps and the page cannot read its original value. Clicking
-Run again reloads the sample on the same Wasm instance.
+The [Wasm demo](../../../nanvm/demos/src/lib.rs) saves the text of a VM
+throw before trapping. The page reads the signed length once through
+`take_throw_status` and the text through `output_byte`. For example,
+`comma(-1)` shows `Threw "negative"` in both columns. Each load or call
+clears the previous status, so an unrelated trap remains a runtime error.
+After a trap, Run starts a fresh instance of the compiled module so the
+next call gets a clean stack without another download.
 
 ## How the Pages Are Built
 

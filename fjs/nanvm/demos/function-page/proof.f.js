@@ -46,6 +46,7 @@ const instance = (answer = '3', threw = false, loads = 0) => ({
         call_sample: () => threw ? -1 - answer.length : answer.length,
         output_byte: (/** @type {number} */ i) => codePoints(answer)[Number(i)],
     },
+    freshExports: () => instance(answer, threw, loads).exports,
     startup: 2,
 })
 
@@ -94,6 +95,9 @@ const text = e => toJson(e)
  */
 const made = outcome => ok({ outcome, time: outcome[0] === 'threw' ? 1000 : 1000 / repetitions })
 
+/** @type {(js: Result<Call, string>, wasm: Result<Call, string>) => Calls} */
+const calls = (js, wasm) => ({ input: 1, js, wasm })
+
 export const proof = {
     load: () => {
         assertStructurallySame(ready.source, ok(source))
@@ -140,6 +144,32 @@ export const proof = {
             perform(page({}, null))(wasmCaller('other')(instance())),
             error('the module does not export other, call_sample and output_byte'))
     },
+    wasmTrap: () => {
+        const answer = '"negative"'
+        const sample = instance(answer)
+        // Load normally, then let the sandbox report a trap during the call.
+        /** @type {(extra: StringMap<unknown>) => Result<Call, string>} */
+        const trapped = extra => {
+            const caller = perform(page({}, null))(wasmCaller('plus2')({ ...sample, exports: { ...sample.exports, ...extra } }))
+            assert(caller[0] === 'ok')
+            return perform(page({}, null, 'thrown'))(caller[1](-1))
+        }
+        const wasm = trapped({ take_throw_status: () => -1 - answer.length })
+        const js = perform(page({}, null))(callJs(plus2.entry)(-1))
+        assertStructurallySame(wasm, made(['threw', answer]))
+        assertEq(agreement({ input: -1, js, wasm }), 'Yes')
+        // Stale output bytes alone cannot turn a module trap into a sample throw.
+        assertStructurallySame(trapped({ take_throw_status: () => 0 }), error('the module trapped: boom'))
+        assertStructurallySame(trapped({}), error('the module trapped: boom'))
+    },
+    runAfterTrap: () => {
+        const stale = { ...instance('stale'), freshExports: () => instance('3').exports }
+        const previous = { ...ready, wasm: ok(stale), calls: [calls(made(['threw', '"negative"']), made(['threw', '"negative"']))] }
+        const again = perform(page({}, null))(runCalls(plus2)(previous))
+        assertStructurallySame(again.calls?.[0].wasm, made(['returned', '3']))
+        const refused = { ...previous, calls: [calls(error('no js'), error('trap'))] }
+        assertStructurallySame(perform(page({}, null))(runCalls(plus2)(refused)).calls?.[0].wasm, made(['returned', '3']))
+    },
     runCalls: () => {
         const called = perform(page({}, null))(runCalls(plus2)(ready))
         assert(called.calls !== null)
@@ -165,8 +195,6 @@ export const proof = {
         assertEq(outcomeText(['threw', 'negative']), 'Threw negative')
     },
     agreement: () => {
-        /** @type {(js: Result<Call, string>, wasm: Result<Call, string>) => Calls} */
-        const calls = (js, wasm) => ({ input: 1, js, wasm })
         assertEq(agreement(calls(made(['returned', '3']), made(['returned', '3']))), 'Yes')
         assertEq(agreement(calls(made(['threw', '3']), made(['returned', '3']))), 'No')
         assertEq(agreement(calls(made(['returned', '3']), made(['returned', '4']))), 'No')

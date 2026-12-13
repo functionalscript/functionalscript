@@ -69,7 +69,7 @@ pub use crate::vm::runtime::compiled::runtime;
 pub use crate::vm::runtime::{Module, exports};
 
 #[cfg(all(target_arch = "wasm32", panic = "abort"))]
-pub(crate) use crate::vm::throw::install_throw_handler;
+pub use crate::vm::throw::install_throw_handler;
 pub(crate) use crate::vm::{impls::ContainerWrapper, throw::throw};
 
 #[cfg(test)]

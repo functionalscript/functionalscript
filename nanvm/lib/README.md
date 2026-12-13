@@ -14,8 +14,10 @@ diagnostics, I/O and JSON serialization retain their own error types.
 
 With `panic = "abort"`, Rust cannot recover from a panic. Calling `enter()`
 or `reserve()` on the [L0 Wasm module](../l0-wasm/src/lib.rs) installs a
-handler that records VM throws for its caller before trapping. Standalone
-Wasm demos have no such handler.
+handler that records VM throws for its caller before trapping. The
+[Wasm demos](../demos/src/lib.rs) install a separate handler that saves
+the text of the thrown value for the page. Other Rust panics bypass these
+handlers. Traps skip Rust destructors.
 
 See [`todo/fjs-nanvm-integration.md`](../../todo/fjs-nanvm-integration.md) and [`nanvm/lib/todo/`](./todo/) for design notes.
 

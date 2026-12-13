@@ -38,9 +38,13 @@ export const browserOperationMap = {
     instantiate: path => io(async () => {
         const before = performance.now()
         const bytes = await (await fetchOk(path)).arrayBuffer()
-        const { instance } = await WebAssembly.instantiate(bytes, {})
+        const { instance, module } = await WebAssembly.instantiate(bytes, {})
         const after = performance.now()
-        return { exports: instance.exports, startup: after - before }
+        return {
+            exports: instance.exports,
+            freshExports: () => new WebAssembly.Instance(module, {}).exports,
+            startup: after - before,
+        }
     }),
     jsHeapSize: async () => {
         const { memory } = /** @type {{ readonly memory?: { readonly usedJSHeapSize: number } }} */ (performance)

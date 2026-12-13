@@ -6,8 +6,8 @@
 //! which can call a function but cannot construct a view of the module's
 //! memory.
 //!
-//! Catching a VM throw requires panic unwinding. On the demo's aborting
-//! WebAssembly target a throw traps and the page handles the trap.
+//! On aborting WebAssembly builds a VM throw saves its text before
+//! trapping. The page takes its signed status and reads the usual output.
 
 use nanvm_effects_node::{Native, run};
 use nanvm_lib::common::sized_index::SizedIndex;
@@ -117,6 +117,8 @@ thread_local! {
 /// the module threw. Apart from the run, so that a page times the entry call
 /// alone, as it does the JavaScript one, whose module the page imported.
 fn export(module: Module) -> i32 {
+    #[cfg(all(target_arch = "wasm32", panic = "abort"))]
+    trap::install();
     let entry = load(module);
     let status = if entry.is_ok() { 0 } else { -1 };
     ENTRY.set(entry.ok());
@@ -126,6 +128,8 @@ fn export(module: Module) -> i32 {
 /// Release the borrow before running VM code. A Wasm trap skips destructors,
 /// so a borrow held across the call would prevent the next sample from loading.
 fn loaded_entry() -> Option<Function> {
+    #[cfg(all(target_arch = "wasm32", panic = "abort"))]
+    trap::clear();
     ENTRY.with_borrow(Clone::clone)
 }
 
@@ -146,19 +150,52 @@ pub extern "C" fn run_sample() -> i32 {
 /// Calls the sample loaded last with `input` and keeps the text of its
 /// answer for [`output_byte`]. Answers the text's length in bytes where the
 /// call returned, `-1 - length` where it threw, and `i32::MIN` if no sample
-/// is loaded.
+/// is loaded. On aborting Wasm builds the page reads the throw status
+/// through `take_throw_status` after the trap.
 #[unsafe(no_mangle)]
 pub extern "C" fn call_sample(input: f64) -> i32 {
     let Some(entry) = loaded_entry() else {
         return i32::MIN;
     };
-    let (bytes, threw) = match call(&entry, input) {
+    store_call(call(&entry, input))
+}
+
+fn store_call(result: Result<std::string::String, std::string::String>) -> i32 {
+    let (bytes, threw) = match result {
         Ok(answer) => (answer.into_bytes(), false),
         Err(thrown) => (thrown.into_bytes(), true),
     };
     let length = bytes.len() as i32;
     OUTPUT.with(|output| *output.borrow_mut() = bytes);
     if threw { -1 - length } else { length }
+}
+
+#[cfg(all(target_arch = "wasm32", panic = "abort"))]
+mod trap {
+    use std::cell::Cell;
+
+    thread_local! {
+        static STATUS: Cell<i32> = const { Cell::new(0) };
+    }
+
+    pub(super) fn install() {
+        clear();
+        nanvm_lib::vm::install_throw_handler(|value| {
+            let status = super::store_call(Err(super::spell(value)));
+            STATUS.set(status);
+            core::arch::wasm32::unreachable()
+        });
+    }
+
+    pub(super) fn clear() {
+        STATUS.set(0);
+    }
+
+    /// Consume the negative status once. An unrelated trap has no VM answer.
+    #[unsafe(no_mangle)]
+    pub extern "C" fn take_throw_status() -> i32 {
+        STATUS.take()
+    }
 }
 
 /// The `index`th byte the last sample run wrote.

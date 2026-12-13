@@ -53,6 +53,7 @@ const instance = (bytes, loads = true) => ({
         output_byte: (/** @type {number} */ i) => bytes === null ? 0 : bytes[Number(i)],
         memory: { buffer: { byteLength: 0x1_0000 } },
     },
+    freshExports: () => instance(bytes, loads).exports,
     startup: 2,
 })
 

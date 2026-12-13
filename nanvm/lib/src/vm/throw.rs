@@ -23,8 +23,10 @@ thread_local! {
     static HANDLER: Cell<Handler> = const { Cell::new(Handler::Uncaught) };
 }
 
+/// Let an aborting Wasm module record language throws before trapping.
+/// This replaces the handler on this thread. Rust panics bypass it.
 #[cfg(all(target_arch = "wasm32", panic = "abort"))]
-pub(crate) fn install_throw_handler(handler: fn(Any) -> !) {
+pub fn install_throw_handler(handler: fn(Any) -> !) {
     HANDLER.set(Handler::Trap(handler));
 }
 
