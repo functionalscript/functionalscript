@@ -105,6 +105,7 @@
  * @module
  *
  * @import { Admitted, ArgsReaders, Counting, StringEmit } from '../types.ts'
+ * @import { StringMap } from '../../../../types/object/types.ts'
  */
 
 import { emitA, emitB, enabledTagsOf, isShort, maxEnabledLen, packEnabled, unpack } from '../../../runtime/string/short.f.js'
@@ -216,7 +217,7 @@ export const irReader = (readers, memory, read, drop) => (b0, memo = new Map()) 
             }
             case 3: {
                 const len = /** @type {ArgsReaders} */ (readers).length(b)
-                /** @type {Record<string, unknown>} */
+                /** @type {StringMap<unknown>} */
                 const o = {}
                 memo.set(key, o)
                 for (let i = 0; i < len; i += 1) {
