@@ -10,8 +10,6 @@ import { assertNotNullish } from '../../../asserts/module.f.js'
 import { error, ok } from '../../../types/result/module.f.js'
 import { sameShape } from '../../check/module.f.js'
 import { equal } from '../../module.f.js'
-import { checkedWithHeap, withHeap as anyWithHeap } from '../../runtime/any/module.f.js'
-import { checkedWithArrays, withArrays } from '../../runtime/containers/module.f.js'
 import { checkedWithFunctions, withFunctions } from '../../runtime/functions/module.f.js'
 import { debugIface, checkedPaged, counted as countedHeap, module as releaseHeap, paged } from '../../runtime/heap/module.f.js'
 import { withHeap as stringWithHeap } from '../../runtime/string/heap.f.js'
@@ -48,20 +46,18 @@ export const compose = ({ any, heap }) => {
 }
 
 /**
- * Checked Any needs Heap.type_of. Function values extend the array holder.
+ * Checked Any needs Heap.type_of. Every program links Any's module that holds
+ * arrays, objects and function values in the IR heap: the strings-only Any
+ * that `containers: false` linked went with it (S2 step 3).
  *
  * @param {{ readonly debug?: boolean, readonly checkedKind?: boolean, readonly paged?: boolean }} options
- * @param {boolean} irArrays
- * @param {boolean} irFunctions
  * @returns {Components}
  */
-export const components = (options, irArrays, irFunctions) => {
+export const components = options => {
     const checked = options.debug === true || options.checkedKind === true
     const heap = options.paged === false
         ? (checked ? countedArena : releaseArena)
         : (checked ? checkedPagedHeap : pagedHeap)
-    const any = irFunctions ? (checked ? checkedWithFunctions : withFunctions)
-        : irArrays ? (checked ? checkedWithArrays : withArrays)
-        : checked ? checkedWithHeap : anyWithHeap
+    const any = checked ? checkedWithFunctions : withFunctions
     return { any: { component: { label: checked ? 'checked Any' : 'Any', module: any }, requiresTypeOf: checked ? typeOf : null }, heap }
 }

@@ -65,10 +65,11 @@ the same revision are the
   and host callee answers are copied into the IR, and NaNVM's `.wasm`
   host is gone. See [the exit test](#december-13-the-exit-test).
 - **What is left is host capability or a temporary fork:** `call` and
-  Ref counts for host functions; the last crossing maker, `make_string`
-  (`linkCrossing` and the `nanvm_*` paths went in S2 step 2); `withHeap`; the opt-out
-  flags are gone (S2 step 1). S2 of
-  [after-step-7.md](./after-step-7.md) removes the forks.
+  Ref counts for host functions; `make_string`, which no default program
+  reaches and S3's host contract leaves out. The opt-out flags (S2 step
+  1), `linkCrossing` and the `nanvm_*` paths (step 2) and the strings-only
+  Any (step 3) are gone; step 4 of S2 in
+  [after-step-7.md](./after-step-7.md) takes NaNVM's kind nibbles 4-8.
 - **The import budget makes the distance measurable.** A host proof runs
   the benchmark programs on the counting host, records which functions of
   NaNVM each one calls, and refuses both a new call and a budget entry
@@ -115,13 +116,13 @@ kept so the links from older notes still land.
 | Host call + arg array | `call`, `dup_ref`, `drop_ref` | Host capability | `callMany`'s callee is the host's; since 7b1 (#4472) it reads the IR's argument array through exported runtime functions, so no NaNVM array is built | Stays: a host function is the host's |
 | Host / NaNVM function reads | `frame`, `text`, `length`, `make_function` | Done (step 7) | IR functions are read by the host as borrowed wrappers and kept with a root (7c2b, #4515); host callee answers holding an IR function are tied to the function that answered (7e5c1, #4552) | — |
 | Throw + brackets | `throw`, `has_thrown` / `thrown`, `enter` / `leave` / `recover` | Done (step 7) | Thrown values live in the IR heap (7b3, #4480); brackets are inside the exports (L3, #4502). The host takes a thrown value as the IR's and reads it (S2 step 1) | — |
-| Crossing makers | `Units.make_string` | Temporary fork | Every value a program meets is the IR's since 7e5; `linkCrossing` went in S2 step 2a, and the `nanvm_*` park / copy paths, the kept copy at `+8`, Functions' second entry and the host's crossing readers (`host_item`, `host_value`, `host_crossed`) in S2 step 2b: the host reads every value of the IR in place | the last of it goes with the mixed String surface (S2 step 3) |
+| Crossing makers | `Units.make_string` | Temporary fork | Every value a program meets is the IR's since 7e5; `linkCrossing` went in S2 step 2a, and the `nanvm_*` park / copy paths, the kept copy at `+8`, Functions' second entry and the host's crossing readers (`host_item`, `host_value`, `host_crossed`) in S2 step 2b: the host reads every value of the IR in place. No default program reaches `make_string` (string literals are static strings since step 4) | S3: the host contract leaves it out, with the emitter's literal path for modules with no Any |
 | BigInt residual | `Words.make_bigint` | Done (S2 step 2b) | No row calls it since `nanvm_bigint` went in S2 step 2b. Every bigint result stays the IR's: an export answers it as it is, and the host reads a short or long one in place (`bigSum` empty); IR÷0 / rem-0 throw in the IR through `Functions.throw`, with no Native call; host bigints are admitted once at entry (no-Rust 7e5) and every row reads only bigints of the IR, so `bigint_admit` and L0 `BigInt.length` are gone ([bigint/module.f.js](../../../fjs/ir/runtime/bigint/module.f.js)) | — |
 | Number rows | `numberRemainder`, `numberShiftRight`, `numberAnd`, `numberToString`, `stringToNumber` | Done (step 5) | In the IR since #4386, #4396, #4405, #4406, #4413, #4416; no `fjs:l1-native` import is left (7d4, #4525) | — |
 | Ref | `dup_ref`, `drop_ref`, `same_ref`, `kind_ref` | Host capability | Counts of host functions only (no NaNVM handle is left); IR refs (9–13) go to Heap | Stays while host functions are host cells |
 | Memory / loader | `memory`, `data_base`, `table`, `table_base` | Done (step 7) | The JavaScript loader supplies them ([load.mjs](../../../fjs/ir/l0/host/load.mjs), 7e); trap text is the host's | — |
 | Shared NaN-box layout | NaN-box nibbles, short strings, short bigints | Done (step 7, D7) | The IR modules are authoritative; hosts read their exported constants | S3 (contract and names) |
-| `withHeap` + String | Any / String `withHeap`, `linkString` after `linkAny`; L0 String's `make_string` is under Crossing | Temporary fork | Since no-Rust 7e5c3 every string a program holds is the IR's: the IR heap String module exports `length` / `unit` / `from_unit` / `concat` / `substring`, `linkString` redirects each of them (`from_unit` too), and no row falls back to L0's String; a string of the host's is misuse ([string/heap.f.js](../../../fjs/ir/runtime/string/heap.f.js)) | The crossings go with S2 of the post-step-7 plan |
+| `withHeap` + String | `linkString` after `linkAny`; L0 String's `make_string` is under Crossing | Done (S2 step 3) | Since no-Rust 7e5c3 every string a program holds is the IR's: the IR heap String module exports `length` / `unit` / `from_unit` / `concat` / `substring`, `linkString` redirects each of them (`from_unit` too), and no row falls back to L0's String; a string of the host's, or of NaNVM's form, is misuse ([string/heap.f.js](../../../fjs/ir/runtime/string/heap.f.js)). S2 step 3 removed the strings-only Any (`withHeap`) from the program composition: every program links the Any of `functions`; String's heap module still takes its own hooks from it | — |
 | `linkCrossing` | pipeline after `linkHeap` | Gone | S2 step 2a deleted it: nothing a default program calls takes or answers a value of NaNVM's | Done |
 | Opt-out flags | `containers: false`, `functions: false` | Done (S2 step 1) | Both removed: every module lowered over a runtime builds its containers and function values in the IR heap; a module with no L1 runs after `linkAlone` | — |
 | Budget proofs | `benchmark/proof.mjs` (budget, `exit`, `exitBoundary`), crossing / containers / functions / bigint host proofs | Test / demo | The counting host is the only host; the NaNVM differential run ended with #4533 | Stay as regression checks |
