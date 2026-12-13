@@ -497,8 +497,9 @@ without `nanvm-functions`:
 | `bigSum` | 1.37 ms | 1.57 ms | 140.7 µs | 153.4 µs |
 
 Programs that make no function value moved only by noise, so function
-values are the IR heap's by default; `nanvm-functions` lowers with
-`functions: false`.
+values are the IR heap's by default; `nanvm-functions` lowered with
+`functions: false` (both removed in S2 of the post-step-7 plan,
+2026-12-13).
 
 ## Where the time goes (historical: before linkAny)
 

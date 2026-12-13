@@ -16,7 +16,7 @@ import { utf8ToString } from '../../text/utf8/module.f.js'
 import { entry } from '../../types/object/entry/module.f.js'
 import { demoRuntime, devLinks, repository } from '../page/module.f.js'
 import { stylesheet } from '../style/module.f.js'
-import { assets, demosIntro, demosRoute, demosSite, drawerRuntime, homeBlocks, homeContent, homeSections, links, main, next, onlineCompiler, outputDirectory, pages, productionSite, scripts, sections, selectSections, specSite, toolsBlocks, toolsContent, toolsHidden, toolsReadme, toolsReference, toolsRoute, treeHref } from './module.f.js'
+import { assets, demosIntro, demosRoute, demosSite, drawerRuntime, homeContent, homeSource, links, main, next, onlineCompiler, outputDirectory, pages, productionSite, routeHref, scripts, sections, selectSections, siteRoutes, specSite, toolsBlocks, toolsContent, toolsHidden, toolsReadme, toolsReference, toolsRoute, treeHref } from './module.f.js'
 import { renderSource, siteHref } from './specification/module.f.js'
 import { tryParseBlocks } from '../../media/markdown/module.f.js'
 import { element } from '../../media/html/module.f.js'
@@ -34,12 +34,20 @@ const textOf = (entity, name) => {
 }
 
 /**
- * A root README in the shape of the repository's: an introduction, a
- * section the home page shows with a subsection, and one it leaves out.
+ * A README in the shape of the repository's root one: an introduction, a
+ * section with a subsection, and another section.
  *
  * @type {string}
  */
 const readme = '# FunctionalScript\n\nSee [the spec](./spec/README.md).\n\n## Getting Started\n\nInstall it.\n\n### Compiling a module\n\nRun [it](spec/command-line/output.md).\n\n## License\n\nMIT.\n'
+
+/**
+ * The home page's source, linking the specification from its own directory
+ * and the Demos section by its route.
+ *
+ * @type {string}
+ */
+const homeText = '# FunctionalScript\n\nSee [the spec](../../../spec/README.md).\n\n## Getting Started\n\n[Try it](/demos/).\n'
 
 /**
  * A CLI README in the shape of the repository's: an introduction, a section
@@ -67,6 +75,7 @@ const tree = {
             'directory-runtime.mjs': file('export const startDirectoryDrawer = () => {}\n'),
             'cli-runtime.mjs': file("import { matches } from './cli/search/module.f.js'\n"),
             cli: { search: { 'module.f.js': file('export const matches = 0\n') } },
+            'production-site': { 'home.md': file(homeText) },
         },
     },
     spec: {
@@ -243,18 +252,25 @@ export const proof = {
         assert(text.includes('href="/specification/command-line/output/index.html"'), text)
         assert(!text.includes('Architecture'), text)
     },
-    // The introduction and Getting Started, by anchor: a subsection stays
-    // with its section, and the next section is left out.
-    homeBlocks: () => {
-        assertStructurallySame(homeSections, ['getting-started'])
-        const blocks = tryParseBlocks(readme)
-        assert(blocks[0] === 'ok', 'parsed')
-        assertStructurallySame(homeBlocks(blocks[1]), blocks[1].slice(0, 6))
-        assertEq(blocks[1].length, 8)
+    // The site's own introduction, not the root README.
+    homeSource: () => assertEq(homeSource, 'fjs/website/production-site/home.md'),
+    // A section or the CLI reference, by its route, opens its page.
+    routeHref: () => {
+        assertStructurallySame(siteRoutes, ['specification', 'tools', 'demos', 'specification/cli'])
+        assertEq(routeHref('/demos/'), '/demos/index.html')
+        assertEq(routeHref('/specification/cli/#usage'), '/specification/cli/index.html#usage')
+        // Only a whole route, root-relative and ending with a slash.
+        assertEq(routeHref('/tools'), null)
+        assertEq(routeHref('tools/'), null)
+        assertEq(routeHref('/fjs/'), null)
+        assertEq(routeHref('/'), null)
+        assertEq(routeHref('#demos'), null)
     },
-    // A link into the specification opens it here; any other, on the dev site.
+    // A route opens its page, a link into the specification opens it here;
+    // any other, on the dev site.
     treeHref: () => {
         const href = treeHref(null)(walked)('.')
+        assertStructurallySame(href('/tools/'), ok('/tools/index.html'))
         assertStructurallySame(href('./spec/README.md'), ok('/specification/index.html'))
         assertStructurallySame(href('spec/command-line/output.md'), ok('/specification/command-line/output/index.html'))
         assertStructurallySame(href('fjs/'), ok(`${devOrigin}/fjs/index.html`))
@@ -272,26 +288,31 @@ export const proof = {
     homeContent: {
         // Rendered as the dev site renders a README, inside its article.
         rendered: () => {
-            const content = homeContent(null)(walked)(readme)
+            const content = homeContent(null)(walked)(homeText)
             assert(content[0] === 'ok', 'rendered')
             const text = content[1].map(e => concat(element(e))).join('')
             assert(text.startsWith('<article data-readme="">'), text)
+            // Its links resolve from its own directory, and a route opens
+            // its page.
             assert(text.includes('href="/specification/index.html"'), text)
-            assert(text.includes('Compiling a module'), text)
-            assert(!text.includes('License'), text)
+            assert(text.includes('href="/demos/index.html"'), text)
+            // The whole source: every section.
+            assert(text.includes('Getting Started'), text)
         },
-        // A README the parser refuses, and one whose link the page cannot place.
+        // A source the parser refuses, and one whose link the page cannot place.
         refusedText: () => assertEq(homeContent(null)([])('```\n')[0], 'error'),
-        refusedLink: () => assertEq(homeContent(null)([])('[out](../x)\n')[0], 'error'),
+        refusedLink: () => assertEq(homeContent(null)([])('[out](../../../../x)\n')[0], 'error'),
     },
-    // The README on the home page, then where to go next.
+    // The site's introduction on the home page, not the root README, then
+    // where to go next.
     writesHome: () => {
         const [site, code] = run({})
         assertEq(code, 0)
         const homePage = pageAt(site, [])
         assert(homePage.includes('<article data-readme="">'), homePage)
         assert(homePage.includes('href="/specification/index.html"'), homePage)
-        assert(!homePage.includes('MIT.'), homePage)
+        assert(homePage.includes('href="/demos/index.html">Try it'), homePage)
+        assert(!homePage.includes('Install it.'), homePage)
         assertEq(next.length, 2)
         assert(homePage.includes('<h2>Where next</h2>'), homePage)
     },
@@ -331,9 +352,12 @@ export const proof = {
         assert(exitCode(result) !== 0, 'expected a failure')
         assertEq(entry(state.root, outputDirectory), undefined)
     },
-    // A README the home page cannot render fails the build.
-    refusedReadme: () => {
-        const [state, result] = virtualAt({ ...tree, 'README.md': file('[out](../x)\n') })(main({ ...defaultNodeProgramOptions, env: {} }))
+    // A home page source that cannot be rendered fails the build.
+    refusedHome: () => {
+        const fjs = /** @type {Dir} */ (tree.fjs)
+        const website = /** @type {Dir} */ (fjs.website)
+        const broken = { ...website, 'production-site': { 'home.md': file('[out](../../../../x)\n') } }
+        const [state, result] = virtualAt({ ...tree, fjs: { ...fjs, website: broken } })(main({ ...defaultNodeProgramOptions, env: {} }))
         assert(exitCode(result) !== 0, 'expected a failure')
         assertEq(entry(state.root, outputDirectory), undefined)
     },

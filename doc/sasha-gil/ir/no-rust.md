@@ -65,7 +65,7 @@ the same revision are the
 - **What is left is host capability or a temporary fork:** `call` and
   Ref counts for host functions; the crossing makers (`make_string` and
   the `nanvm_*` paths) behind `linkCrossing`; `withHeap`; the opt-out
-  flags `containers: false` / `functions: false`. S2 of
+  flag `containers: false` (`functions: false` went first). S2 of
   [after-step-7.md](./after-step-7.md) removes the forks.
 - **The import budget makes the distance measurable.** A host proof runs
   the benchmark programs on the counting host, records which functions of
@@ -121,7 +121,7 @@ kept so the links from older notes still land.
 | Shared NaN-box layout | NaN-box nibbles, short strings, short bigints | Done (step 7, D7) | The IR modules are authoritative; hosts read their exported constants | S3 (contract and names) |
 | `withHeap` + String | Any / String `withHeap`, `linkString` after `linkAny`; L0 String's `make_string` is under Crossing | Temporary fork | Since no-Rust 7e5c3 every string a program holds is the IR's: the IR heap String module exports `length` / `unit` / `from_unit` / `concat` / `substring`, `linkString` redirects each of them (`from_unit` too), and no row falls back to L0's String; a string of the host's is misuse ([string/heap.f.js](../../../fjs/ir/runtime/string/heap.f.js)) | The crossings go with S2 of the post-step-7 plan |
 | `linkCrossing` | pipeline after `linkHeap` | Temporary fork | Wraps every owned / borrowed value that enters L0 / L1 | S2 step 2 |
-| Opt-out flags | `containers: false`, `functions: false` | Temporary fork | Kept for proofs. Under `functions: false` the counting host still admits long host strings through Any's builders. Under `containers: false` the program exports no admission, so String's rows refuse a long host string (no-Rust 7e5c3; [load.mjs](../../../fjs/ir/l0/host/load.mjs)) | S2 step 1 of the post-step-7 plan removes both |
+| Opt-out flags | `containers: false` | Temporary fork | Kept for proofs and the stand-in goldens. Under `containers: false` the program exports no admission, so String's rows refuse a long host string (no-Rust 7e5c3; [load.mjs](../../../fjs/ir/l0/host/load.mjs)). `functions: false` was removed first (S2 step 1) | S2 step 1 of the post-step-7 plan |
 | Budget proofs | `benchmark/proof.mjs` (budget, `exit`, `exitBoundary`), crossing / containers / functions / bigint host proofs | Test / demo | The counting host is the only host; the NaNVM differential run ended with #4533 | Stay as regression checks |
 | Trackers | this note, [`fjs/ir/todo/no-rust.md`](../../../fjs/ir/todo/no-rust.md), step todos | Doc / todo | Roadmap and checklists | Updated as steps land |
 
