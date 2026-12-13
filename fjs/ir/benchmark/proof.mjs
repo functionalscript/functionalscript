@@ -293,5 +293,4 @@ export const proof = {
         .filter(([k, f]) => k.startsWith('l1.') && nanvmBuilders.some(c => print({ imports: [], constants: [], functions: [[k, f]], exports: [] }).includes(c)))
         .map(([k]) => k).join(), ''),
     imports: () => assertEq(WebAssembly.Module.imports(compiledWith({})).map(i => `${i.module}.${i.name}`).join(' '), staticImports.join(' ')),
-    // function values in NaNVM, as before the switch
 }
