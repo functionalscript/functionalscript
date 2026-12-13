@@ -82,7 +82,6 @@ output; the others say under *Examples* that theirs are still to come
 - [Command line](./command-line/README.md): [checking](./command-line/checking.md),
   [source text](./command-line/source-text.md), [file types](./command-line/file-types.md),
   [JSON input](./command-line/json-input.md), [output](./command-line/output.md)
-- [Roadmap](#roadmap)
 
 ## Implemented Features
 

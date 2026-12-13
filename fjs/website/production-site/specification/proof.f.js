@@ -110,7 +110,7 @@ export const proof = {
         refused: () => assertEq(href('spec')('../../x')[0], 'error'),
     },
     publicBlocks: {
-        names: () => assertStructurallySame(internalHeadings, ['Approval', 'Design approval', 'Implementation evidence']),
+        names: () => assertStructurallySame(internalHeadings, ['Approval', 'Design approval', 'Implementation evidence', 'Roadmap']),
         // A bold word that is not "Status:", and a list that opens with one, stay.
         status: () => {
             /** @type {Blocks} */

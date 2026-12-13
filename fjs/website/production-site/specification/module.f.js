@@ -44,11 +44,12 @@ import { readmeName, readmeNodes, readmeSection, resolveTarget } from '../../rea
 /**
  * The headings of the sections a page leaves out, each with what follows it
  * up to the next heading of its level or above: records of how a feature was
- * approved and the proofs that back it, for those who maintain the language.
+ * approved and the proofs that back it, for those who maintain the language,
+ * and the Overview's roadmap, which points at `todo/` and `design/`.
  *
  * @type {readonly string[]}
  */
-export const internalHeadings = ['Approval', 'Design approval', 'Implementation evidence']
+export const internalHeadings = ['Approval', 'Design approval', 'Implementation evidence', 'Roadmap']
 
 /**
  * The text of a heading or a label: its text and code spans, in order.

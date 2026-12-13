@@ -26,8 +26,8 @@ page may therefore carry what the public site leaves out, and the site skips it:
 
 - the directories `todo/`, `design/`, `undecided/` and `datajs/`, with this page;
 - a paragraph that opens with a bold `**Status:**`;
-- a section whose heading is exactly `Approval`, `Design approval` or
-  `Implementation evidence`, with its subsections, up to the next heading of its
+- a section whose heading is exactly `Approval`, `Design approval`,
+  `Implementation evidence` or `Roadmap`, with its subsections, up to the next heading of its
   own level or above.
 
 Put the record of who approved a feature, and where, in an `## Approval` section
