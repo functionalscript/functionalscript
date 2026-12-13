@@ -592,6 +592,14 @@ Missing witnesses, each a proof that 7b–7e should add:
   (`nanvm.test.mjs`) and CI's `nanvm-l0-wasm` build are removed; the
   demos' sort and Collatz run is a host proof. The Rust crate
   `nanvm/l0-wasm` itself stays until the owner retires it.
+  Built (7e5a, the owner's pick of 2026-12-12, "copy every answer into
+  the IR"): whatever a host callee answers is admitted into the IR heap
+  at its entry, as a program's inputs are; a container or function of
+  the IR's that it was given, and a host value that it was given, come
+  back as themselves, and only a host function stays the host's. With
+  every value that enters admitted, the rows that read a value of the
+  host's (String's, Containers' and `Words`' fallbacks, `Units`) and the
+  crossings can go next.
 
 ## 11. Decisions for the owner
 

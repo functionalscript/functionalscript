@@ -89,6 +89,9 @@ const text = [
     'export const callSharedIr = f => { const a = [1]; return f(a, [a, { b: a }]) }',
     '/** @type {(f: any) => any} */',
     'export const roundTrip = f => { const a = [1]; const o = { a }; const r = f(a, o); return [r[0] === a, r[1] === o, r[2][0] === a] }',
+    '/** @type {(f: any, x: any) => any} */',
+    'export const nestedHost = (f, x) => f([x]) === x',
+    'export const hostChild = (f, x) => f(x) === x[0]',
     '/** @type {(a: any) => any} */',
     'export const capture = a => [() => [a(), [a]]]',
     '/** @type {() => any} */',
@@ -254,6 +257,11 @@ export const proof = /** @type {const} */ ({
         // an array or object of the IR's that a host callee was given and hands back is the same value again, at the
         // top of its answer or inside it (Codex P2 on #4509)
         assertEq(/** @type {unknown[]} */ (run('roundTrip', (/** @type {unknown} */ a, /** @type {unknown} */ o) => [a, o, [a]])).join(), 'true,true,true')
+        // a value of the host's, inside an IR array that a host callee was given, is that same value when the callee
+        // answers it (Codex P2 on #4549)
+        assertEq(run('nestedHost', (/** @type {unknown[]} */ a) => a[0], [1]), true)
+        // and so does a host's container that a host's container holds (Codex P2 on #4549, second round)
+        assertEq(run('hostChild', (/** @type {unknown[]} */ a) => a[0], [[1]]), true)
         const shared = /** @type {any[]} */ (run('sharedResult'))
         assertEq([shared[0] === shared[1], shared[2] === shared[3], shared[2].a === shared[0], shared[2].b === shared[0]].join(), 'true,true,true,true')
         // a key `__proto__` is an own property of the host's object, not its prototype
