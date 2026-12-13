@@ -1079,7 +1079,7 @@ export const counting = (values, data = 0, entries = 0, stringEmit = emitA, scra
     let bracket = null
     /** The instance's readers of an IR array, once `bind` finds them. @type {ArgsReaders | null} */
     let readers = null
-    /** The first boxes, one per value. */
+    /** The first boxes, one per value: `admitFirst` admits a long string into the IR heap. */
     const first = values.map(v => make(v, true))
     /** `read`, where bits are the IR's too, once `bind` finds Any's readers (no-Rust 7c1). @type {(b: bigint, memo?: Map<bigint, unknown>, scope?: Scope, cells?: Map<unknown, bigint | null>) => unknown} */
     const readAny = (b, memo, scope, cells) => irReader(readers, () => memory.buffer, read, drop, fns)(b, memo, scope, cells)
@@ -1148,6 +1148,29 @@ export const counting = (values, data = 0, entries = 0, stringEmit = emitA, scra
             r.forget(b)
         }
     }
+    /**
+     * A new owner of `value`, where a string that no short box holds, or a
+     * bigint that no short box holds, is admitted into the IR heap once the
+     * program is bound, as the loader admits its inputs (no-Rust 7e5): no
+     * row of the program reads a string or a long bigint of the host's. The
+     * host's rows that read a host container or a host function's frame
+     * answer an item this way too (Codex P2 on #4554, third round).
+     *
+     * @type {(value: unknown) => bigint}
+     */
+    const ownAdmitted = value => {
+        const b = make(value, true)
+        if (typeof value !== 'string' && typeof value !== 'bigint' || isIrValueBits(b) || !isRefBits(b)) { return b }
+        if (fns !== null) {
+            drop(b)
+            return fns.admit(value)
+        }
+        // a program without function values of the IR (`functions: false`) still admits strings where Any holds
+        // containers (Codex P2 on #4554)
+        if (strings === null) { return b }
+        drop(b)
+        return strings([value])[0]
+    }
     /** The value that a trapped call of the program threw: the host's, or the one that waits in its Heap. @type {(e: unknown) => unknown} */
     const caught = e => {
         if (held === null) {
@@ -1163,6 +1186,10 @@ export const counting = (values, data = 0, entries = 0, stringEmit = emitA, scra
     }
     /** The host's calls of functions of the IR heap, once `bind` finds what they need (no-Rust 7c2b). @type {IrFunctions | null} */
     let fns = null
+    /** The admission of the host's strings into the IR heap, once `bind` finds Any's builders, for a program without `fns`. @type {((values: readonly unknown[]) => readonly bigint[]) | null} */
+    let strings = null
+    /** The program's exports, once `bind` finds them. @type {WebAssembly.Exports | null} */
+    let bound = null
     return {
         imports: {
             memory,
@@ -1244,7 +1271,7 @@ export const counting = (values, data = 0, entries = 0, stringEmit = emitA, scra
             from_unit: c => make(v.from_unit(c)),
             concat: (a, b) => make(v.concat(a, b)),
             substring: (s, start, end) => make(v.substring(s, start, end)),
-            item: (c, i) => make(v.item(c, i)),
+            item: (c, i) => ownAdmitted(v.item(c, i)),
             find: v.find,
             begin_array: n => begin('array', n),
             begin_object: n => begin('object', n),
@@ -1292,7 +1319,7 @@ export const counting = (values, data = 0, entries = 0, stringEmit = emitA, scra
                 return make(Object.fromEntries(order.map(key => [key, last.get(key)])))
             },
             join: (parts, separator) => make(v.join(parts, separator)),
-            key: (o, i) => make(v.key(o, i)),
+            key: (o, i) => ownAdmitted(v.key(o, i)),
             make_function: (code, frame, length, text) => {
                 const items = read(frame)
                 const t = read(text)
@@ -1365,7 +1392,7 @@ export const counting = (values, data = 0, entries = 0, stringEmit = emitA, scra
                     // no-Rust 7e5): a container of the IR's that it was given, or a function of the IR's, comes back
                     // as itself, a value of the host's that it was given comes back as that same value, and only a
                     // host function stays the host's
-                    return irFunctionOwner(fns, out) ?? borrowed(out) ?? (fns !== null ? fns.admit(out, borrowed) : make(out))
+                    return irFunctionOwner(fns, out) ?? borrowed(out) ?? (fns !== null ? fns.admit(out, borrowed) : typeof out === 'string' ? ownAdmitted(out) : make(out))
                 } catch (e) {
                     if (held !== null) { throw 'fjs:l0 host: a throw after a throw' }
                     held = { value: e }
@@ -1376,7 +1403,8 @@ export const counting = (values, data = 0, entries = 0, stringEmit = emitA, scra
             },
             text: f => {
                 const m = made.get(/** @type {object} */ (read(f)))
-                return make(m === undefined ? v.text(f) : m.text)
+                const t = m === undefined ? v.text(f) : m.text
+                return typeof t === 'string' ? ownAdmitted(t) : make(t)
             },
             throw: h => {
                 if (held !== null) { throw 'fjs:l0 host: a throw after a throw' }
@@ -1388,7 +1416,7 @@ export const counting = (values, data = 0, entries = 0, stringEmit = emitA, scra
                 const m = made.get(/** @type {object} */ (read(self)))
                 if (m === undefined) { throw 'fjs:l0 host: frame of a function that make_function did not make' }
                 if (i < 0 || i >= m.items.length) { throw 'fjs:l0 host: frame past its length' }
-                return make(m.items[i])
+                return ownAdmitted(m.items[i])
             },
         },
         first,
@@ -1421,7 +1449,7 @@ export const counting = (values, data = 0, entries = 0, stringEmit = emitA, scra
             return freed
         },
         read: readResult,
-        own: value => make(value, true),
+        own: ownAdmitted,
         made: make,
         fail: value => {
             if (held !== null) { throw 'fjs:l0 host: a throw after a throw' }
@@ -1435,7 +1463,27 @@ export const counting = (values, data = 0, entries = 0, stringEmit = emitA, scra
             ...[...kept.keys()].flatMap(h => cells.has(h) ? [] : [/** @type {const} */ ([h, 0])]),
         ],
         builders: () => [...builders.keys()],
+        admitFirst: () => {
+            // a first box of a long string or a long bigint is the host's until the bound program's `init` ran, then
+            // the IR's, rooted while the host keeps it as `admitHostObjects` roots an input, so that no recover takes
+            // it (Codex P2 on #4554, second and third rounds)
+            for (let i = 0; i < first.length; i += 1) {
+                const v = values[i]
+                if (typeof v !== 'string' && typeof v !== 'bigint' || isIrValueBits(first[i]) || !isRefBits(first[i])) { continue }
+                const b = ownAdmitted(v)
+                if (!isIrValueBits(b)) {
+                    drop(b)
+                    continue
+                }
+                const root = bound === null ? undefined : exportOf(bound, 'heap', 'root')
+                if (root === undefined) { throw 'fjs:l0 host: an IR value admitted where no heap.root keeps it' }
+                /** @type {(b: bigint) => number} */ (root)(b)
+                drop(first[i])
+                first[i] = b
+            }
+        },
         bind: exports => {
+            bound = exports
             readers = argsReadersOf(exports)
             fns = readers === null ? null : irFunctionsOf(exports, readers, value => make(value, true), drop, memory,
                 (b, memo, scope) => irReader(readers, () => memory.buffer, read, drop, fns)(b, memo, scope), caught,
@@ -1452,6 +1500,7 @@ export const counting = (values, data = 0, entries = 0, stringEmit = emitA, scra
                     }
                 })
             bracket = bracketOf(exports)
+            strings = fns !== null ? null : deepAdmitOf(exports, value => make(value, true), drop, memory)
             return readers !== null
         },
     }

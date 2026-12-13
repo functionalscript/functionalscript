@@ -515,7 +515,7 @@ export const proof = {
                 ['string.unit', { type: f64, value: lit(f64c, 0) }],
             ],
         })), 'string.unit is already a function or constant of the program')
-        // Heap String also redirects concat/substring and adds Memory/Units.
+        // Heap String also redirects concat/substring and adds Memory.
         // Plain Any (no Heap) with a heap String is refused: bodies would call
         // Heap.alloc with no import. Hook shape is not inspected — callers
         // pass linkAny(withHeap) by construction.
@@ -536,12 +536,9 @@ export const proof = {
             call('self', 'string.substring', [get('s'), get('i'), get('j')]))
         assert(heapLinked.functions.find(([k]) => k === 'string.concat') !== undefined)
         assert(heapLinked.imports.find(([k]) => k === 'Memory') !== undefined)
-        assert(heapLinked.imports.find(([k]) => k === 'Units') !== undefined)
-        // Memory/Units come from the String module, not a different canonical entry.
+        // Memory comes from the String module, not a different canonical entry.
         assertStructurallySame(heapLinked.imports.find(([k]) => k === 'Memory'),
             stringWithHeap.imports.find(([k]) => k === 'Memory'))
-        assertStructurallySame(heapLinked.imports.find(([k]) => k === 'Units'),
-            stringWithHeap.imports.find(([k]) => k === 'Units'))
         // An alternate String Memory ABI is kept when the program has none.
         const altMemory = /** @type {const} */ (['Memory', { ...memory[1], abi: 'test:alt-memory' }])
         const altLinked = assertOk(linkString({

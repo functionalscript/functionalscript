@@ -23,6 +23,7 @@ import { assert, assertEq, assertOk } from '../../../asserts/module.f.js'
 import { write } from '../../../media/wasm/binary/write/module.f.js'
 import { check } from '../../check/module.f.js'
 import { admitHostObjects, counting, dropAdmitted, isIrFunction, isIrFunctionBits, keepFunction } from '../../l0/host/count/module.mjs'
+import { loadCounting } from '../../l0/host/load.mjs'
 import { lifetime } from '../../lifetime/module.f.js'
 import { host as nativeHost } from '../../native/host/module.mjs'
 import { irHeapSlot, withIrHeap } from '../../runtime/heap/bracket.mjs'
@@ -121,6 +122,12 @@ const text = [
     '    }',
     '    return s.acc.length',
     '})',
+    '/** @type {(x: any) => any} */',
+    'export const bang = x => x + "!"',
+    '/** @type {(x: any) => any} */',
+    'export const prop = x => x.y + "!"',
+    '/** @type {(f: any) => any} */',
+    'export const bangOf = f => f() + "!"',
 ].join('\n')
 
 /**
@@ -197,6 +204,64 @@ export const proof = /** @type {const} */ ({
         })
         const init = /** @type {() => void} */ (exports.init)
         init()
+    },
+    // A program without function values of the IR (`functions: false`) still admits the host's strings, an input
+    // and a host callee's answer, where Any holds containers, as String's heap module reads only strings of the IR
+    // (Codex P2 on #4554). With `containers: false` the program exports no admission, so a long host string is
+    // refused there, until S2 removes that flag.
+    legacyStrings: () => {
+        const long = 'a host string too long to be short'
+        /** The answers of `bang` and `bangOf` on the counting host, or what each threw. @type {(module: WebAssembly.Module, readers: boolean) => readonly unknown[]} */
+        const answers = (module, readers) => {
+            const { h, exports } = instance(module, readers)
+            /** @type {(name: string, v: unknown) => unknown} */
+            const one = (name, v) => {
+                const x = h.own(v)
+                try {
+                    const r = /** @type {(x: bigint) => bigint} */ (exports[name])(x)
+                    const got = h.read(r)
+                    h.imports.drop(r)
+                    return got
+                } catch (e) {
+                    return `threw ${e}`
+                } finally {
+                    h.imports.drop(x)
+                }
+            }
+            return [one('bang', long), one('bangOf', () => long)]
+        }
+        assertEq(answers(compile(false), true).join('|'), `${long}!|${long}!`)
+        assertEq(answers(compile(false, false), false).join('|'), 'threw RuntimeError: unreachable|threw RuntimeError: unreachable')
+    },
+    // A first value of the loader that is a long string becomes a string of the IR once the program is bound, with or
+    // without function values of the IR, as `own` makes one (Codex P2 on #4554, second round).
+    firstStrings: () => {
+        const long = 'a host string too long to be short'
+        const big = 1n << 100n
+        for (const module of [compiled, compile(false)]) {
+            const { exports, host } = loadCounting(module, [long, { y: long }, { y: big }])
+            /** The value that the export `name` answers for `x`, read by the host, its owner dropped. @type {(name: string, x: bigint) => unknown} */
+            const answer = (name, x) => {
+                const r = /** @type {(x: bigint) => bigint} */ (exports[name])(x)
+                const got = host.read(r)
+                host.imports.drop(r)
+                return got
+            }
+            assertEq(answer('bang', host.first[0]), `${long}!`)
+            // a string or a long bigint read from a host container becomes the IR's too (Codex P2 on #4554, third round)
+            assertEq(answer('prop', host.first[1]), `${long}!`)
+            assertEq(answer('prop', host.first[2]), `${big}!`)
+            // the admitted first string stays the loader's across a caught throw's recover (Codex P2 on #4554, third
+            // round)
+            let threw = false
+            try { answer('fail', host.own(undefined)) } catch { threw = true }
+            assert(threw)
+            if (host.has_thrown() !== 0) { host.imports.drop(host.thrown()) }
+            host.recover()
+            const recoverTo = /** @type {(d: number) => void} */ (exports['heap.recover_to'])
+            recoverTo(0)
+            assertEq(answer('bang', host.first[0]), `${long}!`)
+        }
     },
     // With `containers: false` the program has no readers of IR arrays, but its entries still bracket the Heap: a
     // function of the program that a host function calls and that throws gives back the marks it abandoned, so the
