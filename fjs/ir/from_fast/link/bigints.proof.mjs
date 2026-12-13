@@ -474,7 +474,9 @@ export const proof = /** @type {const} */ ({
             assertEq(h.read(r), p + q)
             h.imports.drop(r)
         }
-        const cell = h.own(long)
+        // a long bigint that the host keeps as its own cell (`made`; `own` admits one since Codex's P2 on #4554) is
+        // refused: no row reads a bigint of the host's
+        const cell = /** @type {(v: unknown) => bigint} */ (h.made)(long)
         /** @type {unknown} */
         let trapped = null
         try { add(cell, cell) } catch (e) { trapped = e }
