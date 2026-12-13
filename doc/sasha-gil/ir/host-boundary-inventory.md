@@ -501,6 +501,29 @@ Missing witnesses, each a proof that 7b–7e should add:
   it admitted (D3), so `f(o, o)` sees `o === o` and `[o, o]` holds one IR
   object twice (`host_dup`), and a value that holds itself is refused.
   Every admitted IR value, a string too, is rooted until `dropAdmitted`.
+  Built (7c2b, IR functions borrowed until kept, D4 and D9; Sasha picked
+  "borrowed until kept" on 2026-12-11): on the counting host, a function
+  of the IR heap that the host reads is a JavaScript function that borrows
+  it until the host gives back what it came in, the result that held it
+  (`drop`) or the arguments of a host callee (the callee's return).
+  Calling it admits the arguments as one rooted IR array, roots a
+  borrowed function for the call, and calls `any.host_call`, an entry
+  that brackets the Heap; past its borrow a call is refused.
+  `keepFunction(f)` takes a root entry while `f` is borrowed and answers a
+  function that stays callable, through a caught throw's recover too,
+  until its `release()`, once; after that a call is refused. A function of
+  the IR's that the host hands back, admitted or returned from a host
+  callee, is the same IR function, not a host function around it; so is
+  one in an array or object that a host callee answers, which is copied
+  into the IR heap for it (D9), while a container that holds none stays
+  the host's own value. A result of the IR's that the host reads moves
+  the host's count into a root entry until its `drop` (D2), so the
+  recount that follows a caught throw keeps what the host may still call.
+  Host
+  functions stay host references (D9's handles) until `Ref` goes in 7d. A
+  function in the result of a call of an IR function is the host's copy
+  as before, and the NaNVM host keeps crossing functions as copies, as the
+  differential host until 7e.
   Built (7c3, one bigint limit, D5): a host's or NaNVM's bigint past
   NaNVM's limit of `2^14` words is refused where the IR admits it, with
   NaNVM's `RangeError: Maximum BigInt size exceeded`, and no bigint row

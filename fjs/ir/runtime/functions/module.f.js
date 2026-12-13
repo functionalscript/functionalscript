@@ -160,6 +160,16 @@ const functionsOf = block => [
     ['text', fn([['f', func]], text, f => if_(isIrFunctionTerm(unseal(f)),
         let_('p', call('Heap', 'check', [block(unseal(f))]), p => call('self', 'load_text', [slotOf(p, n(0n))])),
         call('Functions', 'text', [f])))],
+    // The host's readers of the frame of a function of the IR heap, which the host walks for the values of its own
+    // that a function it keeps reaches (no-Rust 7c2b, Codex P1 on #4515): the count of the frame's items, and a new
+    // owner of item `i`, as it is. A function of the host's is misuse.
+    ['host_frame_length', fn([['f', func]], index, f => if_(isIrFunctionTerm(unseal(f)),
+        let_('hp', call('Heap', 'check', [block(unseal(f))]), p => sizes(p, count => if_(lt(count, n(before)), misuse('not a value'), sub(count, n(before))))),
+        misuse('not a value')))],
+    ['host_frame_item', fn([['f', func], ['i', index]], any, (f, i_) => if_(isIrFunctionTerm(unseal(f)),
+        let_('hq', call('Heap', 'check', [block(unseal(f))]), p => sizes(p, count =>
+            let_('hat', add(i_, n(before)), at => if_(lt(at, count), call('self', 'load_dup', [slotOf(p, at)]), trap('not an index'))))),
+        misuse('not a value')))],
     // Functions' `length`, the count of a function's parameters.
     ['function_length', fn([['f', func]], index, f => if_(isIrFunctionTerm(unseal(f)),
         let_('p', call('Heap', 'check', [block(unseal(f))]), p => codeWord(p, w => and(shr(w, n(32n)), n(mostLength)))),
@@ -175,6 +185,10 @@ const functionsOf = block => [
         let_('p', call('Heap', 'check', [block(unseal(f))]), p => codeWord(p, w =>
             call_ref(code_at(functionCode, and(w, n(0x7FFF_FFFFn))), [f, args]))),
         call('Functions', 'call', [f, args])))],
+    // The host's call of a function of the IR heap that it borrows or keeps (no-Rust 7c2b, host-boundary-inventory.md
+    // D4): an entry of the program, which `linkBrackets` brackets, on an IR array of the arguments that the host
+    // admitted; its result is the IR's, which the host reads and gives back.
+    ['host_call', fn([['f', func], ['args', array]], any, (f, args) => call('self', 'call', [f, args]))],
 ]
 
 /**
@@ -187,7 +201,7 @@ const holds = holdsOf(isHolder, {
     // Functions is already imported for bigint's zero-divisor throw; do not add it twice.
     imports: [],
     functions: functionsOf,
-    exports: ['make_crossable', 'make_function', 'nanvm_function', 'frame', 'text', 'function_length', 'call', 'throw'],
+    exports: ['make_crossable', 'make_function', 'nanvm_function', 'frame', 'text', 'function_length', 'call', 'throw', 'host_call', 'host_frame_length', 'host_frame_item'],
 }, b => call('self', 'nanvm_function', [b]))
 
 /** Any's modules where the IR heap holds function values: release and debug. */

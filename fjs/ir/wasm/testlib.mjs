@@ -45,8 +45,8 @@
 import { assert, assertNotNullish } from '../../asserts/module.f.js'
 import { write } from '../../media/wasm/binary/write/module.f.js'
 import { check } from '../check/module.f.js'
-import { linkedAnyHostNames, linkedHeapHostNames } from '../from_fast/link/module.f.js'
-import { counting } from '../l0/host/count/module.mjs'
+import { linkedAnyEntryNames, linkedAnyHostNames, linkedHeapHostNames } from '../from_fast/link/module.f.js'
+import { counting, isIrFunction } from '../l0/host/count/module.mjs'
 import { fits, isOwn } from '../module.f.js'
 import { host as nativeHost } from '../native/host/module.mjs'
 import { emitA } from '../runtime/string/short.f.js'
@@ -118,11 +118,14 @@ const toHost = (t, v) =>
 /**
  * A result of `t`, as the JavaScript API gives it, read back. A value of
  * `any` is a handle that the caller owns: the host reads its value, and the
- * caller drops it. `unit` is no value, so the API gives `undefined`.
+ * caller drops it, once `give` says so: a function of the IR's that the
+ * value holds is the host's while the caller holds the handle (no-Rust
+ * 7c2b), so a caller that calls one gives the handle back after it.
+ * `unit` is no value, so the API gives `undefined`.
  *
- * @type {(t: Type, v: unknown, h: Counting) => _Value}
+ * @type {(t: Type, v: unknown, h: Counting, give?: (handle: bigint) => void) => _Value}
  */
-const fromHost = (t, v, h) => {
+const fromHost = (t, v, h, give = h.imports.drop) => {
     if (t[0] === 'sum') { return v === 1 }
     if (t[0] === 'product') {
         assert(t[1].length === 0, t)
@@ -132,7 +135,7 @@ const fromHost = (t, v, h) => {
     if (t[0] === 'sealed') {
         assert(typeof v === 'bigint', v)
         const any = h.read(v)
-        h.imports.drop(v)
+        give(v)
         return { any }
     }
     if (t[0] !== 'int') {
@@ -238,12 +241,15 @@ const probes = [[], [1], ['a', 2], [[3], { b: 4 }]]
  * Calls each pair of functions that `pending` holds on each of the probes,
  * and asserts that both answer the same value, or both throw the same
  * value or error, to the depth of three functions that answer functions.
+ * It answers whether a call threw: a throw leaves the counts that the host
+ * holds to the host's `recover`, as a throw of the call that `run` makes does.
  *
- * @type {(context: unknown, depth?: number) => void}
+ * @type {(context: unknown, depth?: number) => boolean}
  */
 const probe = (context, depth = 0) => {
     const pairs = pending
     pending = []
+    let threw = false
     for (const [a, b] of pairs) {
         for (const xs of probes) {
             /** @type {(f: Function) => readonly ['ok' | 'threw', unknown]} */
@@ -256,14 +262,17 @@ const probe = (context, depth = 0) => {
             }
             const got = outcomeOf(a)
             const expected = outcomeOf(b)
-            const given = givenIn(xs)
+            threw = threw || got[0] === 'threw'
+            // a function of the IR's copies what it is given (D9), so only a host's function answers the very values
+            const given = isIrFunction(a) ? new Set() : givenIn(xs)
             assert(got[0] === expected[0] && (got[0] === 'ok'
                 ? sameHeld(given)(got[1], expected[1])
                 : throwsAs(given)({ any: got[1] }, { any: expected[1] })), [context, 'a function that the call answers', xs, got, expected])
         }
         assert(depth < 3 || pending.length === 0, [context, 'functions that answer functions too deep'])
-        probe(context, depth + 1)
+        threw = probe(context, depth + 1) || threw
     }
+    return threw
 }
 
 /**
@@ -396,7 +405,7 @@ export const run = (m, twins, inputs, abandons = []) => {
     for (const name of checked.exports) {
         const candidate = twins[name]
         if (candidate === undefined
-            && (linkedHeapHostNames.includes(name) || linkedAnyHostNames.includes(name))) { continue }
+            && (linkedHeapHostNames.includes(name) || linkedAnyHostNames.includes(name) || linkedAnyEntryNames.includes(name))) { continue }
         const [, { params, result, fails }] = assertNotNullish(checked.functions.find(([k]) => k === name))
         const twin = assertNotNullish(candidate, name)
         for (const xs of inputs[name] ?? product(params.map(([, t]) => edges(t)))) {
@@ -419,9 +428,15 @@ export const run = (m, twins, inputs, abandons = []) => {
             /** @type {() => string} */
             const once = () => {
                 const args = xs.map(arg)
-                const got = outcome(() => fromHost(result, f(...args), h), h)
+                /** The handles of the results, given back once their values are compared. @type {bigint[]} */
+                const held = []
+                const got = outcome(() => fromHost(result, f(...args), h, v => { held.push(v) }), h)
                 const expected = expect(() => twin(xs))
                 assert(agrees(givenIn(values))(got, expected), [name, xs, got, expected])
+                // the functions that the result holds are called while the host still holds it
+                const probeThrew = probe([name, xs])
+                for (const v of held) { h.imports.drop(v) }
+                if (probeThrew && got[0] === 'ok') { h.recover() }
                 assert(got[0] === 'ok' || fails, [name, xs, 'cannot fail, and it did'])
                 const open = h.builders().map(b => `builder ${b}`)
                 const abandoned = got[0] === 'ok' ? [] : [...h.recover().map(([k, count]) => `${k}:+${count}`), ...open]

@@ -233,3 +233,72 @@ export type Admitted = {
     readonly box: bigint
     readonly handle: number | null
 }
+
+/**
+ * What the host borrows a value of the IR's in: live until the host gives
+ * that value back, the result that held it or the arguments of the host's
+ * call.
+ */
+export type Scope = {
+    /**
+     * Mutable on purpose (AGENTS.md "Types are readonly" exception, for
+     * reviewer sign-off on #4515): a borrow ends when the host gives back
+     * the value it came in, after every wrapper made in it was handed out,
+     * so the end has to reach wrappers the host already holds. Each wrapper
+     * keeps the scope object and checks this field at each call; the host
+     * that made the scope is the only writer, and turns it `false` once.
+     */
+    live: boolean
+}
+
+/**
+ * A reference to a host's own value that the IR heap holds: the bits of
+ * the value (`cell`), and the block of the IR heap that holds it
+ * (`holder`, its bits as unsigned, or `-1n` for a value that is itself the
+ * host's) with its slot there (`at`).
+ */
+export type HostReference = {
+    readonly holder: bigint
+    readonly at: number
+    readonly cell: bigint
+}
+
+/**
+ * A host's calls of functions of the IR heap (no-Rust 7c2b,
+ * host-boundary-inventory.md D2, D4, D9): the program's `any.host_call`,
+ * `heap.root`, `heap.hold` (a root that no call owns, for a kept
+ * function), `heap.unroot`, `any.host_dup` and `any.forget`; `args`,
+ * which admits the arguments of a call as one rooted IR array; `admit`,
+ * which copies a container that a host's function answers into the IR
+ * heap, as an owned box (D9); `read`,
+ * which reads a call's result; and `caught`, which answers the value that a
+ * trapped call threw.
+ */
+export type IrFunctions = {
+    readonly exports: WebAssembly.Exports
+    readonly readers: ArgsReaders
+    readonly bracket: ArgsReaders['bracket']
+    readonly call: (f: bigint, args: bigint) => bigint
+    readonly root: (b: bigint) => number
+    readonly hold: (b: bigint) => number
+    readonly unroot: (h: number) => bigint
+    readonly dup: (b: bigint) => bigint
+    readonly forget: (b: bigint) => unknown
+    readonly length: (f: bigint) => number
+    readonly args: (xs: readonly unknown[]) => Admitted
+    readonly admit: (v: unknown, borrowed?: (v: unknown) => bigint | null) => bigint
+    readonly read: (r: bigint) => unknown
+    readonly caught: (e: unknown) => unknown
+    /**
+     * The references to the host's own values that an IR value reaches
+     * (no-Rust 7c2b, Codex P1 on #4515), each named by the IR block that
+     * holds it and its slot there, and `pin`, which raises (`1`) or lowers
+     * (`-1`) the pins of each, so a caught throw's recover leaves what a
+     * kept function or a held result still holds. A reference that two
+     * pinned values reach, through one shared block, raises the count at
+     * which the host keeps its value once, as the block holds it once
+     * (Codex P2 on #4515).
+     */
+    readonly reached: (b: bigint) => readonly HostReference[]
+    readonly pin: (references: readonly HostReference[], by: 1 | -1) => void
+}
