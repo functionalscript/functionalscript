@@ -355,9 +355,7 @@ const programCrossing = text => print(withoutLinkedAny(assertOk(over({}, text, p
  */
 const refusedProgram = text => {
     const m = over({}, text, programRuntime)
-    // the entry that brackets the Heap (L3) moves an export's body to `bracket.body.f`: refusals name the export
-    const e = m[0] === 'error' ? m[1] : assertError(lifetime(m[1]))
-    return e.split('bracket.body.').join('')
+    return m[0] === 'error' ? m[1] : assertError(lifetime(m[1]))
 }
 
 /**
@@ -1241,7 +1239,7 @@ export const proof = {
             'export f',
             '',
         ].join('\n'))
-        // linkCrossing moves the export body to cross.body.f; refusals still name the export.
+        // linkBrackets moves the export body to bracket.body.f; refusals still name the export.
         assertEq(refusedProgram('export const f = () => (1n + 2n)'), 'f: the body is int(3, 3), not any')
         // Two equal bigint arms merge as one integer type, and each arm is boxed where it answers.
         assertEq(program('export const f = a => a ? 1n : 1n').split('Any.stringToBigInt("1")').length, 3)
