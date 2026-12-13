@@ -128,6 +128,8 @@ const text = [
     'export const prop = x => x.y + "!"',
     '/** @type {(f: any) => any} */',
     'export const bangOf = f => f() + "!"',
+    '/** @type {(x: any) => any} */',
+    'export const thrower = x => [() => { throw [(/** @type {any} */ y) => x + y] }]',
 ].join('\n')
 
 /**
@@ -258,6 +260,19 @@ export const proof = /** @type {const} */ ({
     },
     // A function that crosses to the host is called through an entry that brackets the Heap.
     depthInside: () => depthInside(compiled),
+    // A function of the IR that a function of the IR throws, inside an array, stays callable once the host caught it:
+    // the thrown value stays held while it holds a function (Codex P2 on #4563).
+    thrownFunction: () => {
+        const { h, exports } = instance(compiled)
+        const r = /** @type {(x: bigint) => bigint} */ (exports.thrower)(h.own(10))
+        const [f] = /** @type {readonly [() => unknown]} */ (h.read(r))
+        /** @type {unknown} */
+        let caught = null
+        try { f() } catch (e) { caught = e }
+        const [g] = /** @type {readonly [(y: number) => number]} */ (caught)
+        assertEq(g(2), 12)
+        h.imports.drop(r)
+    },
     // Each export answers what JavaScript answers and leaves nothing behind, and a function that escapes is callable.
     run: () => {
         const { data, scratch, entries } = layoutOf(compiled)

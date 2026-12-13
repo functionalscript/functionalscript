@@ -587,6 +587,18 @@ export const entered = (bracket, f, caught) => {
 }
 
 /**
+ * Whether `v`, a value that the host read, holds a function at any depth.
+ *
+ * @type {(v: unknown, seen?: Set<object>) => boolean}
+ */
+const reachesFunction = (v, seen = new Set()) => {
+    if (typeof v === 'function') { return true }
+    if (typeof v !== 'object' || v === null || seen.has(v)) { return false }
+    seen.add(v)
+    return Object.values(v).some(x => reachesFunction(x, seen))
+}
+
+/**
  * The program's pending throw, where one waits in its Heap (no-Rust 7b3,
  * host-boundary-inventory.md D6): its owner taken from the Heap, the IR's
  * value as it is, which the caller owns (S2: no crossing), or `null`.
@@ -1149,6 +1161,19 @@ export const counting = (values, data = 0, entries = 0, stringEmit = emitA, scra
         }
     }
     /**
+     * What a value thrown in the program, taken from its Heap as the IR's (S2: no crossing), reads as for the host.
+     * One that holds a function of the IR stays held as a read result does, a root that a recover keeps, so that the
+     * function stays callable for as long as the host may hold it (Codex P2 on #4563); one that holds none is given
+     * back at once.
+     *
+     * @type {(h: bigint) => unknown}
+     */
+    const readThrown = h => {
+        const value = readResult(h)
+        if (!reachesFunction(value)) { dropAny(h) }
+        return value
+    }
+    /**
      * A new owner of `value`, where a string that no short box holds, or a
      * bigint that no short box holds, is admitted into the IR heap once the
      * program is bound, as the loader admits its inputs (no-Rust 7e5): no
@@ -1176,9 +1201,7 @@ export const counting = (values, data = 0, entries = 0, stringEmit = emitA, scra
         if (held === null) {
             const h = takeIrThrown(readers)
             if (h === null) { return e }
-            const value = readAny(h)
-            dropAny(h)
-            return value
+            return readThrown(h)
         }
         const { value } = held
         held = null
@@ -1346,9 +1369,7 @@ export const counting = (values, data = 0, entries = 0, stringEmit = emitA, scra
                             if (held === null) {
                                 const h = takeIrThrown(readers)
                                 if (h === null) { return e }
-                                const value = readAny(h)
-                                dropAny(h)
-                                return value
+                                return readThrown(h)
                             }
                             const { value } = held
                             held = null
