@@ -116,6 +116,10 @@ const text = [
     '    }',
     '    return s.acc.length',
     '})',
+    '/** @type {(x: any) => any} */',
+    'export const bang = x => x + "!"',
+    '/** @type {(f: any) => any} */',
+    'export const bangOf = f => f() + "!"',
 ].join('\n')
 
 /**
@@ -192,6 +196,34 @@ export const proof = /** @type {const} */ ({
         })
         const init = /** @type {() => void} */ (exports.init)
         init()
+    },
+    // A program without function values of the IR (`functions: false`) still admits the host's strings, an input
+    // and a host callee's answer, where Any holds containers, as String's heap module reads only strings of the IR
+    // (Codex P2 on #4554). With `containers: false` the program exports no admission, so a long host string is
+    // refused there, until S2 removes that flag.
+    legacyStrings: () => {
+        const long = 'a host string too long to be short'
+        /** The answers of `bang` and `bangOf` on the counting host, or what each threw. @type {(module: WebAssembly.Module, readers: boolean) => readonly unknown[]} */
+        const answers = (module, readers) => {
+            const { h, exports } = instance(module, readers)
+            /** @type {(name: string, v: unknown) => unknown} */
+            const one = (name, v) => {
+                const x = h.own(v)
+                try {
+                    const r = /** @type {(x: bigint) => bigint} */ (exports[name])(x)
+                    const got = h.read(r)
+                    h.imports.drop(r)
+                    return got
+                } catch (e) {
+                    return `threw ${e}`
+                } finally {
+                    h.imports.drop(x)
+                }
+            }
+            return [one('bang', long), one('bangOf', () => long)]
+        }
+        assertEq(answers(compile(false), true).join('|'), `${long}!|${long}!`)
+        assertEq(answers(compile(false, false), false).join('|'), 'threw RuntimeError: unreachable|threw RuntimeError: unreachable')
     },
     // With `containers: false` the program has no readers of IR arrays, but its entries still bracket the Heap: a
     // function of the program that a host function calls and that throws gives back the marks it abandoned, so the

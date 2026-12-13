@@ -1157,9 +1157,16 @@ export const counting = (values, data = 0, entries = 0, stringEmit = emitA, scra
      */
     const ownAdmitted = value => {
         const b = make(value, true)
-        if (fns === null || typeof value !== 'string' || isIrValueBits(b) || !isRefBits(b)) { return b }
+        if (typeof value !== 'string' || isIrValueBits(b) || !isRefBits(b)) { return b }
+        if (fns !== null) {
+            drop(b)
+            return fns.admit(value)
+        }
+        // a program without function values of the IR (`functions: false`) still admits strings where Any holds
+        // containers (Codex P2 on #4554)
+        if (strings === null) { return b }
         drop(b)
-        return fns.admit(value)
+        return strings([value])[0]
     }
     /** The value that a trapped call of the program threw: the host's, or the one that waits in its Heap. @type {(e: unknown) => unknown} */
     const caught = e => {
@@ -1176,6 +1183,8 @@ export const counting = (values, data = 0, entries = 0, stringEmit = emitA, scra
     }
     /** The host's calls of functions of the IR heap, once `bind` finds what they need (no-Rust 7c2b). @type {IrFunctions | null} */
     let fns = null
+    /** The admission of the host's strings into the IR heap, once `bind` finds Any's builders, for a program without `fns`. @type {((values: readonly unknown[]) => readonly bigint[]) | null} */
+    let strings = null
     return {
         imports: {
             memory,
@@ -1378,7 +1387,7 @@ export const counting = (values, data = 0, entries = 0, stringEmit = emitA, scra
                     // no-Rust 7e5): a container of the IR's that it was given, or a function of the IR's, comes back
                     // as itself, a value of the host's that it was given comes back as that same value, and only a
                     // host function stays the host's
-                    return irFunctionOwner(fns, out) ?? borrowed(out) ?? (fns !== null ? fns.admit(out, borrowed) : make(out))
+                    return irFunctionOwner(fns, out) ?? borrowed(out) ?? (fns !== null ? fns.admit(out, borrowed) : typeof out === 'string' ? ownAdmitted(out) : make(out))
                 } catch (e) {
                     if (held !== null) { throw 'fjs:l0 host: a throw after a throw' }
                     held = { value: e }
@@ -1466,6 +1475,7 @@ export const counting = (values, data = 0, entries = 0, stringEmit = emitA, scra
                     }
                 })
             bracket = bracketOf(exports)
+            strings = fns !== null ? null : deepAdmitOf(exports, value => make(value, true), drop, memory)
             return readers !== null
         },
     }
