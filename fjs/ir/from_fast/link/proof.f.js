@@ -56,7 +56,7 @@ export const proof = {
         assertEq(assertError(link({ imports: l0, functions: [], exports: [] })({ imports: l0.slice(0, 1), functions: [], exports: [] })), 'L1 imports Any String BigInt Containers Functions, and the program Any')
         // a program's own `Arrays` need be no import of L1's (an L1 that builds NaNVM's arrays, until 7e)
         assertEq(assertOk(link({ imports: l0, functions: [], exports: [] })({ imports: [...l0, ['Arrays', arraysIface]], functions: [], exports: [] })).imports.length, l0.length + 1)
-        // an L1 lowered with `containers: true` builds arrays of the IR heap, as the program does (no-Rust 7d3)
+        // an L1 lowered over a runtime builds arrays of the IR heap, as the program does (no-Rust 7d3)
         const withArraysL1 = /** @type {Module} */ ({ imports: [...l0, ['Arrays', arraysIface]], functions: [], exports: [] })
         assertEq(assertOk(link(withArraysL1)({ imports: [...l0, ['Arrays', arraysIface]], functions: [], exports: [] })).imports.length, l0.length + 1)
         // and a program that builds no arrays of the IR heap refuses it

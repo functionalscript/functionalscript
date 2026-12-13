@@ -187,16 +187,15 @@ export const linkedName = name => `l1.${name}`
  * their linked names, so nothing of its own is redirected. The program
  * exports what it exports, and L1 nothing. Both import the runtime's
  * interfaces, and the program `Arrays` where it builds arrays of the IR
- * heap, as L1 does where it was lowered with `containers: true` (no-Rust
- * 7d3); a program that imports others than L1 does, or that has its own
+ * heap, as L1 does (no-Rust
+ * 7d3; always since S2); a program that imports others than L1 does, or that has its own
  * function or constant of a reached linked name, is refused.
  *
  * @type {(l1: Module) => (program: Module) => Result<Module, string>}
  */
 export const link = l1 => program => {
-    // `Arrays` is a program's with `containers: true`, the default, and L1's where it was lowered with it too (no-Rust
-    // 7d3); an L1 lowered without it builds NaNVM's arrays, which Any still reads until 7e. L1 with `Arrays` and a
-    // program without is refused.
+    // `Arrays` is a program's and L1's (no-Rust 7d3; always since S2); an L1 lowered without it, built by hand,
+    // builds NaNVM's arrays. L1 with `Arrays` and a program without is refused.
     const all = program.imports.map(([k]) => k).join(' ')
     const names = program.imports.flatMap(([k]) => k === 'Arrays' ? [] : [k]).join(' ')
     const l1Names = l1.imports.map(([k]) => k).join(' ')

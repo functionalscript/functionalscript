@@ -554,7 +554,7 @@ export const irReader = (readers, memory, read, drop, fns = null) => (b0, memo =
  * The program's Heap `depth` and `recover_to`, which a host needs to give
  * up what a trapped entry abandoned (no-Rust L3), or `null` where it
  * exports either not. Found apart from the readers of IR arrays, since a
- * program with `containers: false` brackets its Heap too.
+ * program that holds no containers brackets its Heap too.
  *
  * @type {(exports: WebAssembly.Exports) => NonNullable<ArgsReaders['bracket']> | null}
  */
@@ -588,14 +588,14 @@ export const entered = (bracket, f, caught) => {
 
 /**
  * The program's pending throw, where one waits in its Heap (no-Rust 7b3,
- * host-boundary-inventory.md D6): its owner taken from the Heap and
- * crossed into a box that the caller owns, or `null`.
+ * host-boundary-inventory.md D6): its owner taken from the Heap, the IR's
+ * value as it is, which the caller owns (S2: no crossing), or `null`.
  *
  * @type {(readers: ArgsReaders | null) => bigint | null}
  */
 export const takeIrThrown = readers => {
     const t = readers?.thrown ?? null
-    return t === null || t.has_thrown() === 0 ? null : t.host_value(t.take_thrown())
+    return t === null || t.has_thrown() === 0 ? null : t.take_thrown()
 }
 
 /** Whether the program has a pending throw in its Heap. @type {(readers: ArgsReaders | null) => boolean} */
@@ -790,7 +790,7 @@ export const deepAdmitOf = (exports, own, drop, memory, ownIr = () => null) => {
  * ([host-held-roots.md, E1 and E2](../../../../../doc/sasha-gil/ir/host-held-roots.md#51-contract-prop)).
  * Call it while no call is open: a root taken during one is that call's,
  * and its abandonment revokes it. Where the program has no `ir_object`
- * (`containers: false`), each value is only `own`'d, the host's own. A
+ * (a module that holds no containers), each value is only `own`'d, the host's own. A
  * program that has `ir_object` but no `root` is refused, as is a batch where
  * a value's `root` traps: every box the batch made is given back, the root
  * entries it took with `heap.unroot`, the IR owners it has not rooted with
@@ -1165,8 +1165,8 @@ export const counting = (values, data = 0, entries = 0, stringEmit = emitA, scra
             drop(b)
             return fns.admit(value)
         }
-        // before `bind`, a value stays the host's; a program without function values of the IR (`containers: false`,
-        // until S2 removes it) admits through Any's builders where it has them
+        // before `bind`, a value stays the host's; a module without Any's readers (one that holds no
+        // containers) admits through Any's builders where it has them
         if (strings === null) { return b }
         drop(b)
         return strings([value])[0]
@@ -1176,8 +1176,8 @@ export const counting = (values, data = 0, entries = 0, stringEmit = emitA, scra
         if (held === null) {
             const h = takeIrThrown(readers)
             if (h === null) { return e }
-            const value = read(h)
-            drop(h)
+            const value = readAny(h)
+            dropAny(h)
             return value
         }
         const { value } = held
@@ -1346,8 +1346,8 @@ export const counting = (values, data = 0, entries = 0, stringEmit = emitA, scra
                             if (held === null) {
                                 const h = takeIrThrown(readers)
                                 if (h === null) { return e }
-                                const value = read(h)
-                                drop(h)
+                                const value = readAny(h)
+                                dropAny(h)
                                 return value
                             }
                             const { value } = held

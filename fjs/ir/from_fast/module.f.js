@@ -92,7 +92,7 @@
  *   array or in the arguments of a call is L1's `toIterable` of its value,
  *   and Containers' `push_all` pushes its items, as `spreadArray` builds it
  *   ([slice 11c](../todo/slices.md#decisions-for-slice-11-2026-11-20)).
- *   A program, by default (`containers: false` turns it off), builds its
+ *   A module lowered over a runtime builds its
  *   arrays in the IR heap instead, through `Arrays`: `array_begin`, `array_push`,
  *   `array_append` and `array_seal`, whose builder is the array's own
  *   owned box, threaded through each push
@@ -115,7 +115,7 @@
  *   `buildObject` inline as `buildArray`'s do; `asObject` is a cast.
  *   Float records stay products. A `{ ...v }` literal of a program copies
  *   what `objectSpread` makes, key by key, with Containers' `key`. By
- *   default (`containers: false` turns it off) they build an object of the IR heap through
+ *   they build an object of the IR heap through
  *   `Arrays`' `object_begin`, `object_push` and `object_seal`, as arrays
  *   are built there.
  * - **A read of an array at a number key is L1's `get` for that case**:
@@ -2034,12 +2034,12 @@ const withoutCrossBody = s => {
  * `debug` links every debug variant (Any's `checkedWithHeap` and the
  * Heap's); `checkedKind` remains the name of the Any part and `debug` sets
  * it; `paged: false` links the arenas in its place, the release arena or
- * the debug `counted`, as before H4e. A program, by default, builds its
+ * the debug `counted`, as before H4e. A program builds its
  * own arrays and objects in the IR heap and links Any's module
  * that holds them, `withArrays` or `checkedWithArrays`, in place of
  * `withHeap`; an array or an object of the IR heap that crosses into
- * NaNVM crosses as the NaNVM copy that it keeps; `containers: false` keeps
- * them in NaNVM, as before. With containers, a program makes its
+ * NaNVM crosses as the NaNVM copy that it keeps (the `containers: false`
+ * opt-out went in S2 of the post-step-7 plan). A program makes its
  * function values in the IR heap too, through Any's
  * module that holds them, `withFunctions` or `checkedWithFunctions`, and
  * builds a closure's frame and a call's arguments as its other arrays;
@@ -2051,7 +2051,7 @@ const withoutCrossBody = s => {
  * those that the functions read, themselves or through the constants that
  * they read, in their order.
  *
- * @type {(signatures: Readonly<Record<string, Signature>>, runtime?: { readonly l0: string, readonly native: string, readonly errors?: { readonly specifier: string, readonly table: readonly (readonly [string, string])[] }, readonly l1?: Module, readonly checkedKind?: boolean, readonly debug?: boolean, readonly paged?: boolean, readonly containers?: boolean } | null) => (fast: Block, imports?: readonly AstImport[]) => Result<Module, string>}
+ * @type {(signatures: Readonly<Record<string, Signature>>, runtime?: { readonly l0: string, readonly native: string, readonly errors?: { readonly specifier: string, readonly table: readonly (readonly [string, string])[] }, readonly l1?: Module, readonly checkedKind?: boolean, readonly debug?: boolean, readonly paged?: boolean } | null) => (fast: Block, imports?: readonly AstImport[]) => Result<Module, string>}
  */
 export const lower = (signatures, runtime = null) => ({ statements, exit }, imports = []) => {
     const table = Object.entries(signatures)
@@ -2129,9 +2129,9 @@ export const lower = (signatures, runtime = null) => ({ statements, exit }, impo
             : exported !== undefined ? error(`${exported[0]} has no signature`)
             : ok(['module', g[1]])
     }
-    // A program builds its own arrays and objects in the IR heap, through `Arrays`, unless `containers: false`; a
-    // module that links no L1, L1 itself, only with `containers: true` (no-Rust 7d3).
-    const irArrays = runtime !== null && (l1 !== null ? runtime.containers !== false : runtime.containers === true)
+    // A module lowered over a runtime, a program or L1 itself, builds its own arrays and objects in the IR heap,
+    // through `Arrays` (no-Rust 7d3; the opt-out went in S2).
+    const irArrays = runtime !== null
     // A program makes its function values in the IR heap, which needs the IR heap's arrays.
     const irFunctions = irArrays
     const interfaces = runtime === null ? [] : [...l0, /** @type {const} */ (['Native', native]), ...(irArrays ? [/** @type {const} */ (['Arrays', arraysIface])] : [])]
@@ -2212,5 +2212,20 @@ export const lower = (signatures, runtime = null) => ({ statements, exit }, impo
     const linkProgram = selected => okThen(inlineHinted)(okThen(linkBrackets)(okThen(linkCrossing)(okThen(linkHeap(selected.heap))(okThen(linkString(selected.string))(okThen(linkAny(selected.any))(okThen(p => rootConstants(p, irFunctions))(mapOk(x => literals(records('l1.get')(x)))(link(l1)(m)))))))))
     const linked = okThen(linkProgram)(compose(components(runtime, irArrays, irFunctions)))
     // linkCrossing moves export bodies to `cross.body.*`; refuse under the export's own name.
+    return linked[0] === 'error' ? error(withoutCrossBody(linked[1])) : linked
+}
+
+/**
+ * A module lowered over a runtime with no L1, linked to run on its own: Any's module that holds arrays and
+ * function values, String's heap path, the Heap, the crossing and the brackets of its entries, as a program is
+ * linked (S2 of the post-step-7 plan: a module with no L1 builds its containers in the IR heap too, so it needs
+ * them to run). `options` picks the debug variants and the heap, as `lower`'s runtime does.
+ *
+ * @type {(options?: { readonly checkedKind?: boolean, readonly debug?: boolean, readonly paged?: boolean }) => (m: Module) => Result<Module, string>}
+ */
+export const linkAlone = (options = {}) => m => {
+    /** @type {(selected: Providers) => Result<Module, string>} */
+    const linkModule = selected => okThen(inlineHinted)(okThen(linkBrackets)(okThen(linkCrossing)(okThen(linkHeap(selected.heap))(okThen(linkString(selected.string))(okThen(linkAny(selected.any))(rootConstants(m, true)))))))
+    const linked = okThen(linkModule)(compose(components(options, true, true)))
     return linked[0] === 'error' ? error(withoutCrossBody(linked[1])) : linked
 }
