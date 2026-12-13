@@ -5,7 +5,7 @@ use nanvm_lib::vm::{Any, StaticString, String, ToAny, ToArray, ToObject, ascii};
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
-pub fn module() -> Result<Any, Any> {
+pub fn module() -> Any {
     static LITERAL_0: StaticString = ascii("default");
-    Ok([(String::from_static(&LITERAL_0), [f64_any(0x1), f64_any(0x7fefffffffffffff), f64_any(0x444b1ae4d6e2ef50), f64_any(0x3e7ad7f29abcaf48), f64_any(0x433fffffffffffff), f64_any(0x4340000000000000), f64_any(0xc33fffffffffffff), f64_any(0x7fefffffffffffff), f64_any(0x7fefffffffffffff), (strict_eq(f64_any(0x7fefffffffffffff), f64_any(0x7fefffffffffffff)))?, (strict_eq((f64_any(0x7fefffffffffffff) * f64_any(0x4000000000000000))?, f64_any(0x7ff0000000000000)))?, f64_any(0x1), f64_any(0x1), (strict_eq(f64_any(0x1), f64_any(0x1)))?, (strict_eq((f64_any(0x1) / f64_any(0x4000000000000000))?, f64_any(0x0)))?, f64_any(0xc33fffffffffffff), (strict_eq(f64_any(0xc33fffffffffffff), f64_any(0xc33fffffffffffff)))?].to_array().to_any())].to_object().to_any())
+    [(String::from_static(&LITERAL_0), [f64_any(0x1), f64_any(0x7fefffffffffffff), f64_any(0x444b1ae4d6e2ef50), f64_any(0x3e7ad7f29abcaf48), f64_any(0x433fffffffffffff), f64_any(0x4340000000000000), f64_any(0xc33fffffffffffff), f64_any(0x7fefffffffffffff), f64_any(0x7fefffffffffffff), strict_eq(f64_any(0x7fefffffffffffff), f64_any(0x7fefffffffffffff)), strict_eq(f64_any(0x7fefffffffffffff) * f64_any(0x4000000000000000), f64_any(0x7ff0000000000000)), f64_any(0x1), f64_any(0x1), strict_eq(f64_any(0x1), f64_any(0x1)), strict_eq(f64_any(0x1) / f64_any(0x4000000000000000), f64_any(0x0)), f64_any(0xc33fffffffffffff), strict_eq(f64_any(0xc33fffffffffffff), f64_any(0xc33fffffffffffff))].to_array().to_any())].to_object().to_any()
 }

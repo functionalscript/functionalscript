@@ -10,17 +10,16 @@
 
 use crate::{
     common::sized_index::SizedIndex,
-    vm::{Any, Index, Number, String, ToAny, error},
+    vm::{Any, Index, Number, String, ToAny, error, throw},
 };
 
 /// Check the receiver for the `TypeError` a nullish value throws —
 /// before any key handling, as `ToObject` runs before `ToPropertyKey`
 /// (<https://tc39.es/ecma262/#sec-object.getownpropertydescriptor>).
-pub(crate) fn non_nullish_receiver(v: &Any) -> Result<(), Any> {
+pub(crate) fn non_nullish_receiver(v: &Any) {
     if v.is_nullish() {
-        return Err(error::nullish_to_object());
+        throw(error::nullish_to_object());
     }
-    Ok(())
 }
 
 /// The property read, `undefined` where the receiver has no such member.
@@ -175,8 +174,7 @@ mod tests {
         static LEADING_ZERO: StaticString = ascii("01");
         let array = [true.to_any(), false.to_any()].to_array();
         let text = String::from_utf8("😀");
-        let function =
-            Function::static_function(|_, _| Ok(Any::undefined()), 1, [].to_array(), None);
+        let function = Function::static_function(|_, _| Any::undefined(), 1, [].to_array(), None);
         let object = ["0", "01", "length", "4294967295", "0.5", "NaN"]
             .map(|name| (String::from_utf8(name), true.to_any()))
             .to_object();

@@ -3,10 +3,10 @@ use core::ops::Neg;
 use crate::vm::Any;
 
 impl Neg for Any {
-    type Output = Result<Any, Any>;
+    type Output = Any;
     fn neg(self) -> Self::Output {
         // https://tc39.es/ecma262/#sec-unary-minus-operator
-        Ok((-self.to_numeric()?).into())
+        (-self.to_numeric()).into()
     }
 }
 

@@ -15,15 +15,15 @@ const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn run() {
     static LITERAL_0: StaticString = ascii("abcdef");
-    check("range", scope(|| { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::SUBSTRING).end_call(|| Ok([f64_any(0x3ff0000000000000), f64_any(0x4010000000000000)])) }), string_any("bcd"));
-    check("swapped", scope(|| { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::SUBSTRING).end_call(|| Ok([f64_any(0x4010000000000000), f64_any(0x3ff0000000000000)])) }), string_any("bcd"));
+    check("range", || { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::SUBSTRING).end_call(|| [f64_any(0x3ff0000000000000), f64_any(0x4010000000000000)]) }, string_any("bcd"));
+    check("swapped", || { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::SUBSTRING).end_call(|| [f64_any(0x4010000000000000), f64_any(0x3ff0000000000000)]) }, string_any("bcd"));
     static LITERAL_1: StaticString = ascii("abc");
-    check("negativeIsZero", scope(|| { Any::known_dot(String::from_static(&LITERAL_1).to_any(), &member_functions::SUBSTRING).end_call(|| Ok([f64_any(0xbff0000000000000), f64_any(0x4000000000000000)])) }), string_any("ab"));
-    check("nanIsZero", scope(|| { Any::known_dot(String::from_static(&LITERAL_1).to_any(), &member_functions::SUBSTRING).end_call(|| Ok([f64_any(0x7ff8000000000000), f64_any(0x4000000000000000)])) }), string_any("ab"));
-    check("undefinedEnd", scope(|| { Any::known_dot(String::from_static(&LITERAL_1).to_any(), &member_functions::SUBSTRING).end_call(|| Ok([f64_any(0x3ff0000000000000), Nullish::Undefined.to_any()])) }), string_any("bc"));
-    check("nullEnd", scope(|| { Any::known_dot(String::from_static(&LITERAL_1).to_any(), &member_functions::SUBSTRING).end_call(|| Ok([f64_any(0x4000000000000000), Nullish::Null.to_any()])) }), string_any("ab"));
-    check("pastTheEnd", scope(|| { Any::known_dot(String::from_static(&LITERAL_1).to_any(), &member_functions::SUBSTRING).end_call(|| Ok([f64_any(0x3ff0000000000000), f64_any(0x4022000000000000)])) }), string_any("bc"));
-    check("noArgument", scope(|| { Any::known_dot(String::from_static(&LITERAL_1).to_any(), &member_functions::SUBSTRING).end_call(|| Ok([])) }), string_any("abc"));
+    check("negativeIsZero", || { Any::known_dot(String::from_static(&LITERAL_1).to_any(), &member_functions::SUBSTRING).end_call(|| [f64_any(0xbff0000000000000), f64_any(0x4000000000000000)]) }, string_any("ab"));
+    check("nanIsZero", || { Any::known_dot(String::from_static(&LITERAL_1).to_any(), &member_functions::SUBSTRING).end_call(|| [f64_any(0x7ff8000000000000), f64_any(0x4000000000000000)]) }, string_any("ab"));
+    check("undefinedEnd", || { Any::known_dot(String::from_static(&LITERAL_1).to_any(), &member_functions::SUBSTRING).end_call(|| [f64_any(0x3ff0000000000000), Nullish::Undefined.to_any()]) }, string_any("bc"));
+    check("nullEnd", || { Any::known_dot(String::from_static(&LITERAL_1).to_any(), &member_functions::SUBSTRING).end_call(|| [f64_any(0x4000000000000000), Nullish::Null.to_any()]) }, string_any("ab"));
+    check("pastTheEnd", || { Any::known_dot(String::from_static(&LITERAL_1).to_any(), &member_functions::SUBSTRING).end_call(|| [f64_any(0x3ff0000000000000), f64_any(0x4022000000000000)]) }, string_any("bc"));
+    check("noArgument", || { Any::known_dot(String::from_static(&LITERAL_1).to_any(), &member_functions::SUBSTRING).end_call(|| []) }, string_any("abc"));
     static LITERAL_2: StaticBigInt = bigint(Sign::Positive, &[]);
-    check_throws("bigint", scope(|| { Any::known_dot(String::from_static(&LITERAL_1).to_any(), &member_functions::SUBSTRING).end_call(|| Ok([BigInt::from_static(&LITERAL_2).to_any()])) }));
+    check_throws("bigint", || { Any::known_dot(String::from_static(&LITERAL_1).to_any(), &member_functions::SUBSTRING).end_call(|| [BigInt::from_static(&LITERAL_2).to_any()]) });
 }

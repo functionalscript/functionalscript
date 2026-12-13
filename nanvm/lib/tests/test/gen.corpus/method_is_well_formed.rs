@@ -11,15 +11,15 @@ const fn utf16(units: &'static [u16]) -> StaticString {
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn run() {
     static LITERAL_0: StaticString = ascii("abc");
-    check("ascii", scope(|| { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::IS_WELL_FORMED).end_call(|| Ok([])) }), true.to_any());
+    check("ascii", || { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::IS_WELL_FORMED).end_call(|| []) }, true.to_any());
     static LITERAL_1: StaticString = utf16(&[97, 55357, 56832, 98]);
-    check("pair", scope(|| { Any::known_dot(String::from_static(&LITERAL_1).to_any(), &member_functions::IS_WELL_FORMED).end_call(|| Ok([])) }), true.to_any());
+    check("pair", || { Any::known_dot(String::from_static(&LITERAL_1).to_any(), &member_functions::IS_WELL_FORMED).end_call(|| []) }, true.to_any());
     static LITERAL_2: StaticString = utf16(&[97, 55357]);
-    check("loneHigh", scope(|| { Any::known_dot(String::from_static(&LITERAL_2).to_any(), &member_functions::IS_WELL_FORMED).end_call(|| Ok([])) }), false.to_any());
+    check("loneHigh", || { Any::known_dot(String::from_static(&LITERAL_2).to_any(), &member_functions::IS_WELL_FORMED).end_call(|| []) }, false.to_any());
     static LITERAL_3: StaticString = utf16(&[56832, 97]);
-    check("loneLow", scope(|| { Any::known_dot(String::from_static(&LITERAL_3).to_any(), &member_functions::IS_WELL_FORMED).end_call(|| Ok([])) }), false.to_any());
+    check("loneLow", || { Any::known_dot(String::from_static(&LITERAL_3).to_any(), &member_functions::IS_WELL_FORMED).end_call(|| []) }, false.to_any());
     static LITERAL_4: StaticString = utf16(&[56832, 55357]);
-    check("reversedPair", scope(|| { Any::known_dot(String::from_static(&LITERAL_4).to_any(), &member_functions::IS_WELL_FORMED).end_call(|| Ok([])) }), false.to_any());
+    check("reversedPair", || { Any::known_dot(String::from_static(&LITERAL_4).to_any(), &member_functions::IS_WELL_FORMED).end_call(|| []) }, false.to_any());
     use nanvm_lib::vm::known_strings::EMPTY as LITERAL_5;
-    check("empty", scope(|| { Any::known_dot(String::from_static(&LITERAL_5).to_any(), &member_functions::IS_WELL_FORMED).end_call(|| Ok([])) }), true.to_any());
+    check("empty", || { Any::known_dot(String::from_static(&LITERAL_5).to_any(), &member_functions::IS_WELL_FORMED).end_call(|| []) }, true.to_any());
 }

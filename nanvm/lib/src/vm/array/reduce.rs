@@ -9,14 +9,14 @@ impl Array {
     /// (<https://tc39.es/ecma262/#sec-array.prototype.reduce>): the
     /// callback folded over the elements from the start; see
     /// [`fold`](Array::fold) for what `initial`'s absence means.
-    pub(crate) fn reduce(&self, f: &Function, initial: Option<Any>) -> Result<Any, Any> {
+    pub(crate) fn reduce(&self, f: &Function, initial: Option<Any>) -> Any {
         self.fold(f, initial, 0..self.length())
     }
 
     /// `Array.prototype.reduceRight(f, initial)`
     /// (<https://tc39.es/ecma262/#sec-array.prototype.reduceright>): the same,
     /// from the end.
-    pub(crate) fn reduce_right(&self, f: &Function, initial: Option<Any>) -> Result<Any, Any> {
+    pub(crate) fn reduce_right(&self, f: &Function, initial: Option<Any>) -> Any {
         self.fold(f, initial, (0..self.length()).rev())
     }
 }

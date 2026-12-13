@@ -24,7 +24,7 @@ not as a pointer and a length.
 | Function | `Function::static_function` constructs a closure from `StaticCode`, a length, a frame and optional source text |
 | Frame | Compiled code borrows its captures through `Function::frame(&self)` |
 | Identity | Arrays and objects compare storage identity. Functions compare the address of their descriptor or group entry |
-| Errors | `Result<Any, Any>` |
+| Errors | VM throws unwind to a native host or trap at the Wasm boundary |
 
 [Values](../../../nanvm/lib/src/vm/any/mod.rs) ·
 [Containers](../../../nanvm/lib/src/vm/internal/icontainer.rs) ·

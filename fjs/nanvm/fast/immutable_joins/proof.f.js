@@ -6,7 +6,7 @@ export const proof = /** @type {const} */ ({
         assertEq(path, 'nanvm/harness/gen.fast/immutable_joins.rs')
         const rust = generate()
         assert(rust.startsWith('// Fixture source: `fjs/nanvm/fast/immutable_joins/module.f.js`; regenerate with `npm run gen`.'))
-        assert(rust.includes('pub fn module() -> Result<Any, Any> {'))
+        assert(rust.includes('pub fn module() -> Any {'))
         assert(!_joinBody().includes('let mut '))
     },
 })

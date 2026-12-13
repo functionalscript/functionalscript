@@ -855,14 +855,20 @@ mod test {
     /// throw as `['ok', ['error', thrown]]`, neither ending the run.
     #[test]
     fn catch_answers_what_the_thunk_did() {
-        let returned = ok(perform("catch", [thunk(|_, _| Ok(string_any("fine")))]));
+        let returned = ok(perform("catch", [thunk(|_, _| string_any("fine"))]));
         assert_eq!(returned.to_json(), Ok("[\"ok\",\"fine\"]".into()));
-        let threw = ok(perform("catch", [thunk(|_, _| Err(string_any("boom")))]));
-        assert_eq!(threw.to_json(), Ok("[\"error\",\"boom\"]".into()));
-        // A value that is no function throws when it is called, which `catch` catches.
-        let not_callable = ok(perform("catch", [string_any("x")]));
-        let [tag, _]: [Any; 2] = Array::try_from(not_callable).unwrap().try_into().unwrap();
-        assert_eq!(tag, string_any("error"));
+        #[cfg(panic = "unwind")]
+        {
+            let threw = ok(perform(
+                "catch",
+                [thunk(|_, _| Any::throw(string_any("boom")))],
+            ));
+            assert_eq!(threw.to_json(), Ok("[\"error\",\"boom\"]".into()));
+            // A value that is no function throws when it is called, which `catch` catches.
+            let not_callable = ok(perform("catch", [string_any("x")]));
+            let [tag, _]: [Any; 2] = Array::try_from(not_callable).unwrap().try_into().unwrap();
+            assert_eq!(tag, string_any("error"));
+        }
     }
 
     /// `sandbox` answers `{result, duration}`, the duration a number of
@@ -874,10 +880,14 @@ mod test {
     fn sandbox_answers_the_result_and_a_duration() {
         for (code, expected) in [
             (
-                (|_, _| Ok(string_any("fine"))) as nanvm_lib::vm::StaticCode,
+                (|_, _| string_any("fine")) as nanvm_lib::vm::StaticCode,
                 "[\"ok\",\"fine\"]",
             ),
-            (|_, _| Err(string_any("boom")), "[\"error\",\"boom\"]"),
+            #[cfg(panic = "unwind")]
+            (
+                |_, _| Any::throw(string_any("boom")),
+                "[\"error\",\"boom\"]",
+            ),
         ] {
             let answer = ok(perform("sandbox", [thunk(code)]));
             let [result, duration] =

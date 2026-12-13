@@ -18,20 +18,20 @@ const fn utf16(units: &'static [u16]) -> StaticString {
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn run() {
     static LITERAL_0: StaticString = ascii("abc");
-    check("first", scope(|| { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::CHAR_AT).end_call(|| Ok([f64_any(0x0)])) }), string_any("a"));
-    check("last", scope(|| { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::CHAR_AT).end_call(|| Ok([f64_any(0x4000000000000000)])) }), string_any("c"));
-    check("negative", scope(|| { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::CHAR_AT).end_call(|| Ok([f64_any(0xbff0000000000000)])) }), string_any(""));
-    check("pastTheEnd", scope(|| { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::CHAR_AT).end_call(|| Ok([f64_any(0x4008000000000000)])) }), string_any(""));
-    check("noArgument", scope(|| { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::CHAR_AT).end_call(|| Ok([])) }), string_any("a"));
-    check("truncated", scope(|| { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::CHAR_AT).end_call(|| Ok([f64_any(0x3ffe666666666666)])) }), string_any("b"));
+    check("first", || { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::CHAR_AT).end_call(|| [f64_any(0x0)]) }, string_any("a"));
+    check("last", || { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::CHAR_AT).end_call(|| [f64_any(0x4000000000000000)]) }, string_any("c"));
+    check("negative", || { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::CHAR_AT).end_call(|| [f64_any(0xbff0000000000000)]) }, string_any(""));
+    check("pastTheEnd", || { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::CHAR_AT).end_call(|| [f64_any(0x4008000000000000)]) }, string_any(""));
+    check("noArgument", || { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::CHAR_AT).end_call(|| []) }, string_any("a"));
+    check("truncated", || { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::CHAR_AT).end_call(|| [f64_any(0x3ffe666666666666)]) }, string_any("b"));
     static LITERAL_1: StaticString = ascii("2");
-    check("string", scope(|| { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::CHAR_AT).end_call(|| Ok([String::from_static(&LITERAL_1).to_any()])) }), string_any("c"));
-    check("nan", scope(|| { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::CHAR_AT).end_call(|| Ok([f64_any(0x7ff8000000000000)])) }), string_any("a"));
-    check("infinity", scope(|| { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::CHAR_AT).end_call(|| Ok([f64_any(0x7ff0000000000000)])) }), string_any(""));
+    check("string", || { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::CHAR_AT).end_call(|| [String::from_static(&LITERAL_1).to_any()]) }, string_any("c"));
+    check("nan", || { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::CHAR_AT).end_call(|| [f64_any(0x7ff8000000000000)]) }, string_any("a"));
+    check("infinity", || { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::CHAR_AT).end_call(|| [f64_any(0x7ff0000000000000)]) }, string_any(""));
     static LITERAL_2: StaticString = utf16(&[55357, 56832]);
-    check("codeUnit", scope(|| { Any::known_dot(String::from_static(&LITERAL_2).to_any(), &member_functions::CHAR_AT).end_call(|| Ok([f64_any(0x3ff0000000000000)])) }), string_any_utf16(&[56832]));
+    check("codeUnit", || { Any::known_dot(String::from_static(&LITERAL_2).to_any(), &member_functions::CHAR_AT).end_call(|| [f64_any(0x3ff0000000000000)]) }, string_any_utf16(&[56832]));
     use nanvm_lib::vm::known_strings::EMPTY as LITERAL_3;
-    check("empty", scope(|| { Any::known_dot(String::from_static(&LITERAL_3).to_any(), &member_functions::CHAR_AT).end_call(|| Ok([f64_any(0x0)])) }), string_any(""));
+    check("empty", || { Any::known_dot(String::from_static(&LITERAL_3).to_any(), &member_functions::CHAR_AT).end_call(|| [f64_any(0x0)]) }, string_any(""));
     static LITERAL_4: StaticBigInt = bigint(Sign::Positive, &[]);
-    check_throws("bigint", scope(|| { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::CHAR_AT).end_call(|| Ok([BigInt::from_static(&LITERAL_4).to_any()])) }));
+    check_throws("bigint", || { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::CHAR_AT).end_call(|| [BigInt::from_static(&LITERAL_4).to_any()]) });
 }

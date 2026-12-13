@@ -27,7 +27,7 @@
 use nanvm_lib::vm::String as VmString;
 use nanvm_lib::{
     common::sized_index::SizedIndex,
-    vm::{Any, Nullish, Object, ToAny, exports},
+    vm::{Any, Nullish, Object, ToAny, catch_throw, exports},
 };
 
 /// A corpus fixture and what it is expected to be, one row of the generated
@@ -114,9 +114,9 @@ fn property(object: &Object, name: &str) -> Any {
 /// Whether the fixture throws is the expectation's recorded `THROWS`, not
 /// whether its module happens to throw too: a regression in the emitter both
 /// share could make both throw. The thrown value, which is engine-specific,
-/// is not compared.
+/// is not compared. Observing a throw requires panic unwinding.
 pub fn check(case: &Case) -> Result<(), String> {
-    match (exports(case.module), case.throws) {
+    match (catch_throw(|| exports(case.module)), case.throws) {
         (Err(_), true) => Ok(()),
         (Err(thrown), false) => Err(format!("threw {thrown:?}, expected a value")),
         (Ok(value), true) => Err(format!("expected a throw, got {value:?}")),
@@ -168,32 +168,34 @@ mod tests {
 
     #[test]
     fn outcomes_follow_the_independent_throw_marker() {
-        fn throws() -> Result<Any, Any> {
-            Err(Any::undefined())
+        fn throws() -> Any {
+            Any::throw(Any::undefined())
         }
-        fn value() -> Result<Any, Any> {
-            Ok(object([
+        fn value() -> Any {
+            object([
                 ("actual", object([("default", Any::undefined())])),
                 ("expected", Any::undefined()),
-            ]))
+            ])
         }
-        fn differs() -> Result<Any, Any> {
-            Ok(object([
+        fn differs() -> Any {
+            object([
                 ("actual", object([("default", num(1.0))])),
                 ("expected", num(2.0)),
-            ]))
+            ])
         }
-        fn no_exports() -> Result<Any, Any> {
-            Ok(object([("actual", num(1.0))]))
+        fn no_exports() -> Any {
+            object([("actual", num(1.0))])
         }
-        for json in [Some(&b"1"[..]), None] {
-            let case = Case {
-                name: "regression",
-                module: throws,
-                throws: false,
-                json,
-            };
-            assert!(check(&case).is_err());
+        if cfg!(panic = "unwind") {
+            for json in [Some(&b"1"[..]), None] {
+                let case = Case {
+                    name: "regression",
+                    module: throws,
+                    throws: false,
+                    json,
+                };
+                assert!(check(&case).is_err());
+            }
         }
         let case = Case {
             name: "throw",
@@ -209,6 +211,7 @@ mod tests {
             }),
             Ok(())
         );
+        #[cfg(panic = "unwind")]
         assert_eq!(
             check(&Case {
                 module: throws,

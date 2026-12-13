@@ -52,7 +52,7 @@
  */
 
 import { sandbox } from '../../../effects/common/module.f.js'
-import { errorMessage, mapStep, pureOk, resultStep, step } from '../../../effects/module.f.js'
+import { errorMessage, mapStep, pureError, pureOk, resultMapStep, resultStep, step } from '../../../effects/module.f.js'
 import { error, ok } from '../../../types/result/module.f.js'
 import { generate } from '../../../types/array/module.f.js'
 import { entry as objectEntry } from '../../../types/object/entry/module.f.js'
@@ -126,12 +126,12 @@ export const notLoaded = -0x8000_0000
  * page could not perform. A run that returned made {@link repetitions}
  * calls, and one that threw made one.
  *
- * @type {<T>(r: Result<SandboxResult<T>, IoChannel>, outcome: (value: T) => Result<Outcome, string>) => Result<Call, string>}
+ * @type {<T>(r: Result<SandboxResult<T>, IoChannel>, outcome: (value: T) => Result<Outcome, string>, thrown: (cause: unknown) => Result<Outcome, string>) => Result<Call, string>}
  */
-const timedCall = (r, outcome) => {
+const timedCall = (r, outcome, thrown) => {
     if (r[0] === 'error') { return error(errorMessage(r[1])) }
     const { result, duration } = r[1]
-    const o = result[0] === 'ok' ? outcome(result[1]) : ok(/** @type {Outcome} */ (['threw', spell(result[1])]))
+    const o = result[0] === 'ok' ? outcome(result[1]) : thrown(result[1])
     return o[0] === 'error' ? o : ok({ outcome: o[1], time: duration * 1000 / (o[1][0] === 'threw' ? 1 : repetitions) })
 }
 
@@ -144,7 +144,8 @@ const timedCall = (r, outcome) => {
  */
 export const callJs = entry => input => resultStep(sandbox(() => repeat(repetitions, () => spell(entry(input)))), r => pureOk(timedCall(
     /** @type {Result<SandboxResult<string>, IoChannel>} */ (r),
-    value => ok(['returned', value]))))
+    value => ok(['returned', value]),
+    cause => ok(['threw', spell(cause)]))))
 
 /**
  * The text `call_sample` kept, read back one byte at a time by
@@ -177,9 +178,17 @@ export const wasmCaller = name => ({ exports }) => {
         return pureOk(error(`the module does not export ${name}, call_sample and output_byte`))
     }
     const outcome = wasmOutcome(/** @type {(i: number) => number} */ (outputByte))
+    // On aborting builds a VM throw leaves its signed status before the trap.
+    // An unrelated trap has no saved answer, even if a previous call threw.
+    const takeThrow = exports['take_throw_status']
+    /** @type {(cause: unknown) => Result<Outcome, string>} */
+    const trapped = cause => {
+        const status = typeof takeThrow === 'function' ? /** @type {() => number} */ (takeThrow)() : 0
+        return status < 0 ? outcome(status) : error(`the module trapped: ${String(cause)}`)
+    }
     /** @type {(input: number) => Effect<Sandbox, Result<Call, string>, never>} */
     const call = input => resultStep(sandbox(() => repeat(repetitions, () => /** @type {(input: number) => number} */ (callSample)(input), status => status < 0)), r =>
-        pureOk(timedCall(/** @type {Result<SandboxResult<number>, IoChannel>} */ (r), outcome)))
+        pureOk(timedCall(/** @type {Result<SandboxResult<number>, IoChannel>} */ (r), outcome, trapped)))
     return resultStep(sandbox(() => /** @type {() => number} */ (loadSample)()), r => {
         const loaded = /** @type {Result<SandboxResult<number>, IoChannel>} */ (r)
         return pureOk(loaded[0] === 'error' ? error(errorMessage(loaded[1]))
@@ -199,22 +208,39 @@ const each = (inputs, f) => inputs.length === 0
     : step(f(inputs[0]), first => mapStep(each(inputs.slice(1), f), rest => [first, ...rest]))
 
 /**
+ * A trap skips Rust's stack cleanup. Start the next run with a clean
+ * instance of the compiled module, outside the timed calls.
+ *
+ * @type {(state: State) => Effect<Sandbox, WasmInstance, string>}
+ */
+const instanceForRun = ({ wasm, calls }) => {
+    if (wasm[0] !== 'ok') { return pureError(wasm[0] === 'loading' ? 'the module has not loaded yet' : wasm[1]) }
+    const instance = wasm[1]
+    if (!calls?.some(({ wasm }) => wasm[0] === 'error' || wasm[1].outcome[0] === 'threw')) { return pureOk(instance) }
+    return resultMapStep(sandbox(instance.freshExports), r => {
+        if (r[0] === 'error') { return error(errorMessage(r[1])) }
+        const { result } = /** @type {SandboxResult<WasmInstance['exports']>} */ (r[1])
+        return result[0] === 'error'
+            ? error(`could not instantiate the module: ${String(result[1])}`)
+            : ok({ ...instance, exports: result[1] })
+    })
+}
+
+/**
  * Calls the sample with each input, as JavaScript and then as WebAssembly;
  * the WebAssembly calls only once the module has loaded the sample.
  *
  * @type {(sample: FunctionSample) => (state: State) => Effect<Sandbox, State, never>}
  */
-export const runCalls = ({ place, entry }) => state => {
-    const { wasm } = state
-    const caller = wasm[0] === 'ok'
-        ? wasmCaller(placeName(place))(wasm[1])
-        : pureOk(error(wasm[0] === 'loading' ? 'the module has not loaded yet' : wasm[1]))
+export const runCalls = ({ place, entry }) => state => resultStep(instanceForRun(state), wasm => {
+    const caller = wasm[0] === 'ok' ? wasmCaller(placeName(place))(wasm[1]) : pureOk(wasm)
     return step(caller, c => mapStep(
         each(place.calls.map(([input]) => input), input => step(callJs(entry)(input), js => mapStep(
             c[0] === 'ok' ? c[1](input) : pureOk(c),
             /** @type {(wasm: Result<Call, string>) => Calls} */ (w => ({ input, js, wasm: w }))))),
-        calls => ({ ...state, calls })))
-}
+        // Keep the compiled module available for a retry if instantiation failed.
+        calls => ({ ...state, wasm: wasm[0] === 'ok' ? wasm : state.wasm, calls })))
+})
 
 /** What a call did, as a sentence. @type {(outcome: Outcome) => string} */
 export const outcomeText = ([kind, text]) => `${kind === 'returned' ? 'Returned' : 'Threw'} ${text}`

@@ -36,8 +36,8 @@ fn object<'a>(properties: impl IntoIterator<Item = (&'a str, Any)>) -> Any {
 }
 
 /// `(a, b) => [a, b]`.
-fn pair(_: &Function, args: Array) -> Result<Any, Any> {
-    Ok(args.to_any())
+fn pair(_: &Function, args: Array) -> Any {
+    args.to_any()
 }
 
 fn f2() -> Any {
@@ -233,9 +233,9 @@ fn indexed_static_containers() {
     let mut copy = begin_array(1);
     copy.push_all(&rows);
     assert!(same(&item(&copy.seal(), 0), &record));
-    assert!(same(&call(&f2(), &rows).unwrap(), &rows));
-    let captured = make_function(|f, _| Ok(frame(f, 0)), rows, 0, None);
-    assert!(same(&call(&captured, &array([])).unwrap(), &record));
+    assert!(same(&call(&f2(), &rows), &rows));
+    let captured = make_function(|f, _| frame(f, 0), rows, 0, None);
+    assert!(same(&call(&captured, &array([])), &record));
 }
 
 #[test]
@@ -258,17 +258,17 @@ fn functions() {
     assert_eq!(text(&f), s("(a, b) => [a, b]"));
     assert_eq!(text(&make_function(pair, array([]), 0, None)), undefined());
     let args = array([n(1.0), n(2.0)]);
-    let r = call(&f, &args).unwrap();
+    let r = call(&f, &args);
     assert!(same(&r, &args));
 }
 
 #[test]
 fn frames() {
-    fn first(self_: &Function, _: Array) -> Result<Any, Any> {
-        Ok(frame(self_, 0))
+    fn first(self_: &Function, _: Array) -> Any {
+        frame(self_, 0)
     }
     let f = make_function(first, array([s("x")]), 0, None);
-    assert_eq!(call(&f, &array([])).unwrap(), s("x"));
+    assert_eq!(call(&f, &array([])), s("x"));
 }
 
 #[test]
@@ -455,8 +455,8 @@ mod traps {
     #[test]
     #[should_panic(expected = "l0.frame: not an index")]
     fn frame_past() {
-        fn second(self_: &Function, _: Array) -> Result<Any, Any> {
-            Ok(frame(self_, 1))
+        fn second(self_: &Function, _: Array) -> Any {
+            frame(self_, 1)
         }
         let _ = call(&make_function(second, array([n(1.0)]), 0, None), &array([]));
     }

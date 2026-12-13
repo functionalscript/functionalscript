@@ -17,51 +17,51 @@ pub fn run() {
     use nanvm_lib::vm::known_strings::FUNCTION as LITERAL_5;
     use nanvm_lib::vm::known_strings::IN_NOT_OBJECT as LITERAL_6;
     static LITERAL_7: StaticString = ascii("length");
-    let rt: Any = scope(|| {
-        Ok([(String::from_static(&LITERAL_0), {
+    let rt: Any = {
+        [(String::from_static(&LITERAL_0), {
             let _b2: Any = {
-                let _b1456: Any = Function::function_with_text({ fn entry(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Any::entry(Any::argument(_args, 0), Any::argument(_args, 1)) } entry }, 2, [], Some(String::from_static(&LITERAL_1))).to_any();
-                Function::function_with_text({ fn has_entry(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Any::has_entry(Any::argument(_args, 0), Any::argument(_args, 1)).map(|v| v.to_any()) } has_entry }, 2, [], Some(String::from_static(&LITERAL_2))).to_any()
+                let _b1456: Any = Function::function_with_text({ fn entry(_self: &Function, _args: Values<'_>) -> Any { Any::entry(Any::argument(_args, 0), Any::argument(_args, 1)) } entry }, 2, [], Some(String::from_static(&LITERAL_1))).to_any();
+                Function::function_with_text({ fn has_entry(_self: &Function, _args: Values<'_>) -> Any { Any::has_entry(Any::argument(_args, 0), Any::argument(_args, 1)).to_any() } has_entry }, 2, [], Some(String::from_static(&LITERAL_2))).to_any()
             };
-            Function::function_with_text({ fn fjs_23(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
+            Function::function_with_text({ fn fjs_23(_self: &Function, _args: Values<'_>) -> Any {
                 let _frame = Function::frame(_self);
-                if Any::to_boolean(&(Any::logical_or((strict_eq(Any::argument(_args, 1), Nullish::Null.to_any()))?, || Any::logical_and((strict_ne((Any::typeof_(&Any::argument(_args, 1)))?, String::from_static(&LITERAL_4).to_any()))?, || strict_ne((Any::typeof_(&Any::argument(_args, 1)))?, String::from_static(&LITERAL_5).to_any()))))?) { Err(String::from_static(&LITERAL_6).to_any()) } else { Any::logical_or((Any::call_refs(&_frame.lend(0), &[&Any::lend_argument(_args, 1), &Any::lend_argument(_args, 0)]))?, || Any::logical_and((strict_eq(Any::argument(_args, 0), String::from_static(&LITERAL_7).to_any()))?, || Any::logical_or((Any::instanceof_(&Any::argument(_args, 1), Constructor::Array))?, || strict_eq((Any::typeof_(&Any::argument(_args, 1)))?, String::from_static(&LITERAL_5).to_any())))) }
+                if Any::to_boolean(&Any::logical_or(strict_eq(Any::argument(_args, 1), Nullish::Null.to_any()), || Any::logical_and(strict_ne(Any::typeof_(&Any::argument(_args, 1)), String::from_static(&LITERAL_4).to_any()), || strict_ne(Any::typeof_(&Any::argument(_args, 1)), String::from_static(&LITERAL_5).to_any())))) { Any::throw(String::from_static(&LITERAL_6).to_any()) } else { Any::logical_or(Any::call_refs(&_frame.lend(0), &[&Any::lend_argument(_args, 1), &Any::lend_argument(_args, 0)]), || Any::logical_and(strict_eq(Any::argument(_args, 0), String::from_static(&LITERAL_7).to_any()), || Any::logical_or(Any::instanceof_(&Any::argument(_args, 1), Constructor::Array), || strict_eq(Any::typeof_(&Any::argument(_args, 1)), String::from_static(&LITERAL_5).to_any())))) }
             } fjs_23 }, 2, [_b2.clone()], Some(String::from_static(&LITERAL_3))).to_any()
-        })].to_object().to_any())
-    }).unwrap();
-    check("emptyArray", { let actual = scope(|| { Any::in_(&{ static VALUE: StaticArray = StaticArray(&[]); Array::from_static(&VALUE).to_any() }, &String::from_static(&LITERAL_7)) }); assert_eq!(actual, scope(|| {
-        let _b1: Any = (Any::dot_index(&rt, Index::String(&LITERAL_0)).end())?;
+        })].to_object().to_any()
+    };
+    check("emptyArray", compare_in(|| { Any::in_(&{ static VALUE: StaticArray = StaticArray(&[]); Array::from_static(&VALUE).to_any() }, &String::from_static(&LITERAL_7)) }, || {
+        let _b1: Any = Any::dot_index(&rt, Index::String(&LITERAL_0)).end();
         Any::call_refs(&_b1.clone(), &[&String::from_static(&LITERAL_7).to_any(), &{ static VALUE: StaticArray = StaticArray(&[]); Array::from_static(&VALUE).to_any() }])
-    })); actual }, true.to_any());
-    check("array", { let actual = scope(|| { Any::in_(&{ static VALUE: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x3ff0000000000000)), StaticAny::Number(f64::from_bits(0x4000000000000000))]); Array::from_static(&VALUE).to_any() }, &String::from_static(&LITERAL_7)) }); assert_eq!(actual, scope(|| {
-        let _b1: Any = (Any::dot_index(&rt, Index::String(&LITERAL_0)).end())?;
+    }), true.to_any());
+    check("array", compare_in(|| { Any::in_(&{ static VALUE: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x3ff0000000000000)), StaticAny::Number(f64::from_bits(0x4000000000000000))]); Array::from_static(&VALUE).to_any() }, &String::from_static(&LITERAL_7)) }, || {
+        let _b1: Any = Any::dot_index(&rt, Index::String(&LITERAL_0)).end();
         Any::call_refs(&_b1.clone(), &[&String::from_static(&LITERAL_7).to_any(), &{ static VALUE: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x3ff0000000000000)), StaticAny::Number(f64::from_bits(0x4000000000000000))]); Array::from_static(&VALUE).to_any() }])
-    })); actual }, true.to_any());
+    }), true.to_any());
     static LITERAL_8: StaticString = ascii("()=>undefined");
-    check("function", { let actual = scope(|| { Any::in_(&{ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Ok(Nullish::Undefined.to_any()) } fjs_1 }, length: 0, text: Some(&LITERAL_8) }; Function::from_static(&VALUE).to_any() }, &String::from_static(&LITERAL_7)) }); assert_eq!(actual, scope(|| {
-        let _b1: Any = (Any::dot_index(&rt, Index::String(&LITERAL_0)).end())?;
-        Any::call_refs(&_b1.clone(), &[&String::from_static(&LITERAL_7).to_any(), &{ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_3(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Ok(Nullish::Undefined.to_any()) } fjs_3 }, length: 0, text: Some(&LITERAL_8) }; Function::from_static(&VALUE).to_any() }])
-    })); actual }, true.to_any());
-    check("emptyObject", { let actual = scope(|| { Any::in_(&{ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() }, &String::from_static(&LITERAL_7)) }); assert_eq!(actual, scope(|| {
-        let _b1: Any = (Any::dot_index(&rt, Index::String(&LITERAL_0)).end())?;
+    check("function", compare_in(|| { Any::in_(&{ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Any { Nullish::Undefined.to_any() } fjs_1 }, length: 0, text: Some(&LITERAL_8) }; Function::from_static(&VALUE).to_any() }, &String::from_static(&LITERAL_7)) }, || {
+        let _b1: Any = Any::dot_index(&rt, Index::String(&LITERAL_0)).end();
+        Any::call_refs(&_b1.clone(), &[&String::from_static(&LITERAL_7).to_any(), &{ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_3(_self: &Function, _args: Values<'_>) -> Any { Nullish::Undefined.to_any() } fjs_3 }, length: 0, text: Some(&LITERAL_8) }; Function::from_static(&VALUE).to_any() }])
+    }), true.to_any());
+    check("emptyObject", compare_in(|| { Any::in_(&{ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() }, &String::from_static(&LITERAL_7)) }, || {
+        let _b1: Any = Any::dot_index(&rt, Index::String(&LITERAL_0)).end();
         Any::call_refs(&_b1.clone(), &[&String::from_static(&LITERAL_7).to_any(), &{ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() }])
-    })); actual }, false.to_any());
+    }), false.to_any());
     static LITERAL_9: StaticString = ascii("a");
-    check("object", { let actual = scope(|| { Any::in_(&{ static VALUE: StaticObject = StaticObject(&[(&LITERAL_9, StaticAny::Number(f64::from_bits(0x3ff0000000000000)))]); Object::from_static(&VALUE).to_any() }, &String::from_static(&LITERAL_7)) }); assert_eq!(actual, scope(|| {
-        let _b1: Any = (Any::dot_index(&rt, Index::String(&LITERAL_0)).end())?;
+    check("object", compare_in(|| { Any::in_(&{ static VALUE: StaticObject = StaticObject(&[(&LITERAL_9, StaticAny::Number(f64::from_bits(0x3ff0000000000000)))]); Object::from_static(&VALUE).to_any() }, &String::from_static(&LITERAL_7)) }, || {
+        let _b1: Any = Any::dot_index(&rt, Index::String(&LITERAL_0)).end();
         Any::call_refs(&_b1.clone(), &[&String::from_static(&LITERAL_7).to_any(), &{ static VALUE: StaticObject = StaticObject(&[(&LITERAL_9, StaticAny::Number(f64::from_bits(0x3ff0000000000000)))]); Object::from_static(&VALUE).to_any() }])
-    })); actual }, false.to_any());
-    check("arrayLikeObject", { let actual = scope(|| { Any::in_(&{ static VALUE: StaticObject = StaticObject(&[(&LITERAL_7, StaticAny::Number(f64::from_bits(0x0)))]); Object::from_static(&VALUE).to_any() }, &String::from_static(&LITERAL_7)) }); assert_eq!(actual, scope(|| {
-        let _b1: Any = (Any::dot_index(&rt, Index::String(&LITERAL_0)).end())?;
+    }), false.to_any());
+    check("arrayLikeObject", compare_in(|| { Any::in_(&{ static VALUE: StaticObject = StaticObject(&[(&LITERAL_7, StaticAny::Number(f64::from_bits(0x0)))]); Object::from_static(&VALUE).to_any() }, &String::from_static(&LITERAL_7)) }, || {
+        let _b1: Any = Any::dot_index(&rt, Index::String(&LITERAL_0)).end();
         Any::call_refs(&_b1.clone(), &[&String::from_static(&LITERAL_7).to_any(), &{ static VALUE: StaticObject = StaticObject(&[(&LITERAL_7, StaticAny::Number(f64::from_bits(0x0)))]); Object::from_static(&VALUE).to_any() }])
-    })); actual }, true.to_any());
+    }), true.to_any());
     static LITERAL_10: StaticString = ascii("abc");
-    check_throws("string", { let actual = scope(|| { Any::in_(&String::from_static(&LITERAL_10).to_any(), &String::from_static(&LITERAL_7)) }); assert_eq!(actual, scope(|| {
-        let _b1: Any = (Any::dot_index(&rt, Index::String(&LITERAL_0)).end())?;
+    check_throws("string", compare_in(|| { Any::in_(&String::from_static(&LITERAL_10).to_any(), &String::from_static(&LITERAL_7)) }, || {
+        let _b1: Any = Any::dot_index(&rt, Index::String(&LITERAL_0)).end();
         Any::call_refs(&_b1, &[&String::from_static(&LITERAL_7).to_any(), &String::from_static(&LITERAL_10).to_any()])
-    })); actual });
-    check_throws("undefined", { let actual = scope(|| { Any::in_(&Nullish::Undefined.to_any(), &String::from_static(&LITERAL_7)) }); assert_eq!(actual, scope(|| {
-        let _b1: Any = (Any::dot_index(&rt, Index::String(&LITERAL_0)).end())?;
+    }));
+    check_throws("undefined", compare_in(|| { Any::in_(&Nullish::Undefined.to_any(), &String::from_static(&LITERAL_7)) }, || {
+        let _b1: Any = Any::dot_index(&rt, Index::String(&LITERAL_0)).end();
         Any::call_refs(&_b1, &[&String::from_static(&LITERAL_7).to_any(), &Nullish::Undefined.to_any()])
-    })); actual });
+    }));
 }
