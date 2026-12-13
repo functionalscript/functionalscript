@@ -180,6 +180,12 @@ export type Counting = {
      * a call.
      */
     readonly bind?: (exports: WebAssembly.Exports) => boolean
+    /**
+     * Admits each first box of a long string into the IR heap, as `own`
+     * makes one, once the bound program's `init` ran (no-Rust 7e5): no row
+     * of the program reads a string of the host's.
+     */
+    readonly admitFirst?: () => void
 }
 
 /** The readers of an IR array's items that a host calls, as {@link Counting.bind} finds them. */

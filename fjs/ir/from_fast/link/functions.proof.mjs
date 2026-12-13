@@ -23,6 +23,7 @@ import { assert, assertEq, assertOk } from '../../../asserts/module.f.js'
 import { write } from '../../../media/wasm/binary/write/module.f.js'
 import { check } from '../../check/module.f.js'
 import { admitHostObjects, counting, dropAdmitted, isIrFunction, isIrFunctionBits, keepFunction } from '../../l0/host/count/module.mjs'
+import { loadCounting } from '../../l0/host/load.mjs'
 import { lifetime } from '../../lifetime/module.f.js'
 import { host as nativeHost } from '../../native/host/module.mjs'
 import { irHeapSlot, withIrHeap } from '../../runtime/heap/bracket.mjs'
@@ -224,6 +225,17 @@ export const proof = /** @type {const} */ ({
         }
         assertEq(answers(compile(false), true).join('|'), `${long}!|${long}!`)
         assertEq(answers(compile(false, false), false).join('|'), 'threw RuntimeError: unreachable|threw RuntimeError: unreachable')
+    },
+    // A first value of the loader that is a long string becomes a string of the IR once the program is bound, with or
+    // without function values of the IR, as `own` makes one (Codex P2 on #4554, second round).
+    firstStrings: () => {
+        const long = 'a host string too long to be short'
+        for (const module of [compiled, compile(false)]) {
+            const { exports, host } = loadCounting(module, [long])
+            const r = /** @type {(x: bigint) => bigint} */ (exports.bang)(host.first[0])
+            assertEq(host.read(r), `${long}!`)
+            host.imports.drop(r)
+        }
     },
     // With `containers: false` the program has no readers of IR arrays, but its entries still bracket the Heap: a
     // function of the program that a host function calls and that throws gives back the marks it abandoned, so the

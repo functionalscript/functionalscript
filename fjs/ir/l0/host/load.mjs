@@ -33,6 +33,8 @@ export const load = factory => (compiled, values = []) => {
     host.bind?.(exports)
     const { init } = exports
     if (typeof init === 'function') { init() }
+    // a long string of the first values becomes the IR's, now that its heap is set up (Codex P2 on #4554)
+    host.admitFirst?.()
     host.keep()
     return { exports, host }
 }
