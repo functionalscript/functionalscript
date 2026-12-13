@@ -1,0 +1,177 @@
+## Split the Specification pages into public and dev files
+
+**Priority:** P3
+**Status:** open
+
+### Problem
+
+A page of the [specification](../README.md) is read by two kinds of reader. The
+production site shows it to someone who uses the language; the dev site and GitHub
+show it to someone who maintains the language and the compiler. Most pages are
+written for both at once: they carry a `**Status:**` label, links into the
+repository (the demo's sources, issues in `todo/`, the implementation, the register
+of refused constructs, `fjs.dev`, GitHub), stubs that say a page has no examples
+yet, and sometimes a record of who approved a feature. At `73ddfa84`, 83 of the 88
+sources the production site publishes carried at least one of them.
+
+Hiding it by heading name, by marker or by removing links works on some of it and
+fails silently on the rest: a prose sentence about an approval, a link inside a
+paragraph and a "follow-up" are what a filter cannot see.
+
+### Proposal
+
+Split each page into two files, as [writing a page](../design/spec-pages.md)
+describes: `README.md` for the public site, and `README.dev.md` beside it for
+everything else. The dev site shows both on one page; the production site reads only
+the first. `spec/modules/export-let/` is the first page split this way.
+
+The public file is rewritten to stand alone, not cut: where a sentence said
+"follow-up" or linked an issue, it says what the compiler does today, and the
+original goes to the dev file.
+
+### Tasks
+
+- [ ] Convert the documents that are not READMEs into directories, so each can have a
+      dev file and appear in the menu: `spec/command-line/` (`checking`, `file-types`,
+      `json-input`, `output`, `source-text`) and `spec/modules/imports.md`. `output.md` is the
+      page the site names as the output formats, so it goes last.
+- [ ] Split the pages below, one chapter at a time, and review each public file as it is
+      written.
+- [ ] Move `spec/named-imports.md`, a completed proposal with its authorization record, to
+      `spec/design/`, and take the link to it out of the imports page.
+- [ ] When every page is split, make the production site refuse a public page that links into
+      the repository, so a link cannot come back unnoticed.
+- [ ] Say in [`spec-tree.md`](./spec-tree.md) that the page shape it describes is the
+      public file's, with the rest in the dev file.
+
+What each page needs, from the scan at `73ddfa84` (a page the work has since changed may
+no longer need all of it):
+
+**Overview**
+
+- [ ] [`spec/README.md`](../README.md) — approval section, wording, repository links
+- [ ] [`spec/named-imports.md`](../named-imports.md) — status, wording, repository links, dev-site links — a completed proposal and its authorization record: move it to `spec/design/`, not a split
+
+**bindings**
+
+- [ ] [`spec/bindings/constants/README.md`](../bindings/constants/README.md) — status, wording, repository links
+- [ ] [`spec/bindings/destructuring/README.md`](../bindings/destructuring/README.md) — status, approval section, wording, repository links, dev-site links
+- [ ] [`spec/bindings/globals/README.md`](../bindings/globals/README.md) — status, repository links
+- [ ] [`spec/bindings/intrinsic-names/README.md`](../bindings/intrinsic-names/README.md) — status, repository links
+- [ ] [`spec/bindings/literal-words/README.md`](../bindings/literal-words/README.md) — status, repository links
+- [ ] [`spec/bindings/var/README.md`](../bindings/var/README.md) — status, repository links
+- [ ] [`spec/bindings/variables/README.md`](../bindings/variables/README.md) — status, approval section, wording, repository links, dev-site links
+
+**built-ins**
+
+- [ ] [`spec/built-ins/eval/README.md`](../built-ins/eval/README.md) — status, repository links
+- [ ] [`spec/built-ins/member-functions/README.md`](../built-ins/member-functions/README.md) — status, stub, wording, repository links
+- [ ] [`spec/built-ins/reference-map/README.md`](../built-ins/reference-map/README.md) — status, repository links
+- [ ] [`spec/built-ins/static-functions/README.md`](../built-ins/static-functions/README.md) — status, wording, repository links
+- [ ] [`spec/built-ins/static-functions/guarded/README.md`](../built-ins/static-functions/guarded/README.md) — status, repository links
+
+**command-line**
+
+- [ ] [`spec/command-line/README.md`](../command-line/README.md) — status, stub, wording, repository links
+- [ ] [`spec/command-line/checking.md`](../command-line/checking.md) — status, stub, wording — a document: make it a directory first
+- [ ] [`spec/command-line/file-types.md`](../command-line/file-types.md) — status, stub, wording, repository links — a document: make it a directory first
+- [ ] [`spec/command-line/json-input.md`](../command-line/json-input.md) — status, stub, wording — a document: make it a directory first
+- [ ] [`spec/command-line/output.md`](../command-line/output.md) — status, stub, wording, repository links — a document: make it a directory first
+- [ ] [`spec/command-line/source-text.md`](../command-line/source-text.md) — status, stub, wording, repository links — a document: make it a directory first
+
+**control-flow**
+
+- [ ] [`spec/control-flow/blocks/README.md`](../control-flow/blocks/README.md) — status, wording, repository links
+- [ ] [`spec/control-flow/guards/README.md`](../control-flow/guards/README.md) — status, wording, repository links
+- [ ] [`spec/control-flow/loops/README.md`](../control-flow/loops/README.md) — status, approval section, wording, repository links, dev-site links
+- [ ] [`spec/control-flow/switch/README.md`](../control-flow/switch/README.md) — status, wording, repository links
+- [ ] [`spec/control-flow/switch/default-position/README.md`](../control-flow/switch/default-position/README.md) — status, repository links
+
+**conversions**
+
+- [ ] [`spec/conversions/bigint/README.md`](../conversions/bigint/README.md) — status
+- [ ] [`spec/conversions/boolean/README.md`](../conversions/boolean/README.md) — status, repository links
+- [ ] [`spec/conversions/guarded/README.md`](../conversions/guarded/README.md) — status, repository links
+- [ ] [`spec/conversions/number/README.md`](../conversions/number/README.md) — status, repository links
+- [ ] [`spec/conversions/operands/README.md`](../conversions/operands/README.md) — status, repository links
+- [ ] [`spec/conversions/string/README.md`](../conversions/string/README.md) — status, stub, wording, repository links
+
+**functions**
+
+- [ ] [`spec/functions/README.md`](../functions/README.md) — status, repository links
+- [ ] [`spec/functions/body-end/README.md`](../functions/body-end/README.md) — status, wording
+- [ ] [`spec/functions/call-statements/README.md`](../functions/call-statements/README.md) — status, wording, repository links, dev-site links
+- [ ] [`spec/functions/call-statements/expression-statements/README.md`](../functions/call-statements/expression-statements/README.md) — status, repository links
+- [ ] [`spec/functions/calls/README.md`](../functions/calls/README.md) — status, stub, wording, repository links
+- [ ] [`spec/functions/captures/README.md`](../functions/captures/README.md) — status, repository links
+- [ ] [`spec/functions/function-outputs/README.md`](../functions/function-outputs/README.md) — status, stub, wording, repository links
+- [ ] [`spec/functions/names-and-identity/README.md`](../functions/names-and-identity/README.md) — status, stub, wording, repository links
+- [ ] [`spec/functions/parameters/README.md`](../functions/parameters/README.md) — status, repository links
+- [ ] [`spec/functions/parameters/limit/README.md`](../functions/parameters/limit/README.md) — status, wording, repository links
+- [ ] [`spec/functions/unreachable/README.md`](../functions/unreachable/README.md) — status, wording
+
+**lexical**
+
+- [ ] [`spec/lexical/comments/README.md`](../lexical/comments/README.md) — status, repository links
+- [ ] [`spec/lexical/identifiers/README.md`](../lexical/identifiers/README.md) — status, repository links
+- [ ] [`spec/lexical/string-escapes/README.md`](../lexical/string-escapes/README.md) — status, wording, repository links
+- [ ] [`spec/lexical/whitespace/README.md`](../lexical/whitespace/README.md) — status, repository links
+
+**modules**
+
+- [ ] [`spec/modules/README.md`](../modules/README.md) — status, stub, wording, repository links
+- [ ] [`spec/modules/empty-pattern-export/README.md`](../modules/empty-pattern-export/README.md) — status, repository links
+- [ ] [`spec/modules/empty-statements/README.md`](../modules/empty-statements/README.md) — status, repository links
+- [ ] [`spec/modules/export-after-default/README.md`](../modules/export-after-default/README.md) — status, repository links
+- [ ] [`spec/modules/exports/README.md`](../modules/exports/README.md) — status, repository links
+- [ ] [`spec/modules/exports/then/README.md`](../modules/exports/then/README.md) — status, repository links
+- [ ] [`spec/modules/import-after-export/README.md`](../modules/import-after-export/README.md) — status, repository links
+- [ ] [`spec/modules/imports.md`](../modules/imports.md) — status, wording, repository links — a document: make it a directory first
+- [ ] [`spec/modules/no-export/README.md`](../modules/no-export/README.md) — status, repository links
+- [ ] [`spec/modules/throw-position/README.md`](../modules/throw-position/README.md) — status, repository links
+
+**operators**
+
+- [ ] [`spec/operators/README.md`](../operators/README.md) — status, repository links
+- [ ] [`spec/operators/comma/README.md`](../operators/comma/README.md) — status, wording, repository links, dev-site links
+- [ ] [`spec/operators/grouping/README.md`](../operators/grouping/README.md) — status, repository links
+- [ ] [`spec/operators/in/README.md`](../operators/in/README.md) — status, wording, repository links
+- [ ] [`spec/operators/in/computed-key/README.md`](../operators/in/computed-key/README.md) — status, repository links
+- [ ] [`spec/operators/instanceof/README.md`](../operators/instanceof/README.md) — status, repository links
+- [ ] [`spec/operators/instanceof/other-classes/README.md`](../operators/instanceof/other-classes/README.md) — status, repository links
+- [ ] [`spec/operators/loose-equality/README.md`](../operators/loose-equality/README.md) — status, wording, repository links
+- [ ] [`spec/operators/this/README.md`](../operators/this/README.md) — status, repository links
+
+**principles**
+
+- [ ] [`spec/principles/README.md`](../principles/README.md) — status, wording, repository links
+
+**property-access**
+
+- [ ] [`spec/property-access/README.md`](../property-access/README.md) — status, repository links
+- [ ] [`spec/property-access/entries/README.md`](../property-access/entries/README.md) — status, wording, repository links
+- [ ] [`spec/property-access/optional-chaining/README.md`](../property-access/optional-chaining/README.md) — status, wording, repository links, dev-site links
+- [ ] [`spec/property-access/prototype-calls/README.md`](../property-access/prototype-calls/README.md) — status, repository links
+- [ ] [`spec/property-access/prototype-names/README.md`](../property-access/prototype-names/README.md) — status, repository links
+- [ ] [`spec/property-access/runtime-keys/README.md`](../property-access/runtime-keys/README.md) — status, repository links
+
+**values**
+
+- [ ] [`spec/values/README.md`](../values/README.md) — status, repository links
+- [ ] [`spec/values/arrays/README.md`](../values/arrays/README.md) — status, stub, wording, repository links
+- [ ] [`spec/values/arrays/holes/README.md`](../values/arrays/holes/README.md) — status, repository links
+- [ ] [`spec/values/bigints/README.md`](../values/bigints/README.md) — status, stub, wording, repository links
+- [ ] [`spec/values/numbers/README.md`](../values/numbers/README.md) — status, stub, wording, repository links
+- [ ] [`spec/values/objects/README.md`](../values/objects/README.md) — status, wording, repository links, dev-site links
+- [ ] [`spec/values/objects/proto-key/README.md`](../values/objects/proto-key/README.md) — status, repository links
+- [ ] [`spec/values/strings/README.md`](../values/strings/README.md) — status, stub, wording, repository links
+- [ ] [`spec/values/strings/apostrophe-escape/README.md`](../values/strings/apostrophe-escape/README.md) — status, repository links
+- [ ] [`spec/values/template-literals/README.md`](../values/template-literals/README.md) — status, wording, repository links, dev-site links
+
+### Related
+
+- [Writing a page](../design/spec-pages.md): what goes in each file.
+- [Specification tree](./spec-tree.md): the shape of a page.
+- [The Specification section of the production site](../../fjs/website/todo/production-site-specification-page.md).
+- [Links to the CLI documentation](../../fjs/website/todo/production-cli-documentation-links.md),
+  the same question for the CLI reference.
