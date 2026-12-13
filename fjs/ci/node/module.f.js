@@ -1,6 +1,6 @@
 /**
- * CI step builders for Node.js: installation, source checks, coverage and
- * the separate packed-package consumer.
+ * CI step builders for Node.js: installation, source checks, coverage, and
+ * the packed package's producer and separate consumer.
  *
  * @module
  *
@@ -13,10 +13,11 @@ import { install, test, ubuntuArm, uses } from '../common/module.f.js'
 import { environmentCommand, environmentSteps, environmentVersionStep } from '../environment/module.f.js'
 import { consumerDirectory, packageCheckSteps } from '../package/module.f.js'
 
-/**
- * The isolated consumer job, after the source job uploads its tarball.
- */
+/** The isolated consumer job, after {@link packJobId} uploads its tarball. */
 export const packageJobId = /** @type {const} */ ('package')
+
+/** The producer job: it packs the tarball {@link packageJobId} tests. */
+export const packJobId = /** @type {const} */ ('pack')
 
 /** One artifact shared by the producer and the consumer in the same run. */
 const packageArtifact = /** @type {const} */ ('package-tarball')
@@ -87,20 +88,35 @@ const nodeSteps = extra => [
     test({ run: environmentCommand('npm start deps'), 'continue-on-error': true }),
     ...environmentSteps(['npm start compile', 'npm start t']),
     ...extra,
-    test({ run: `mkdir ${consumerDirectory}` }),
-    ...environmentSteps([`npm pack --pack-destination ${consumerDirectory}`, 'npm run gen']),
+    ...environmentSteps(['npm run gen']),
     test({ run: 'git add -A && git diff --cached --exit-code' }),
-    test(uses('actions/upload-artifact', {
-        name: packageArtifact,
-        path: '${{ runner.temp }}/consumer/*.tgz',
-        'if-no-files-found': 'error',
-    })),
 ]
 
 /** @type {(extra?: readonly MetaStep[]) => Jobs} */
 export const nodeVersionJobs = (extra = []) => ({
     node: ubuntuArm(nodeSteps(extra)),
 })
+
+/**
+ * Packs the tarball and uploads it for {@link packageJob}. `npm pack` runs the
+ * declaration-producing `prepack` hook, hence the dependencies and the
+ * compiler. The job tests nothing and has no success to cache: it exists so
+ * the consumer waits for a tarball rather than for the source checks.
+ *
+ * @type {Job}
+ */
+export const packJob = ubuntuArm([
+    nodeVersionStep(),
+    tscVersionStep,
+    ...environmentSteps(['npm ci']),
+    test({ run: `mkdir ${consumerDirectory}` }),
+    ...environmentSteps([`npm pack --pack-destination ${consumerDirectory}`]),
+    test(uses('actions/upload-artifact', {
+        name: packageArtifact,
+        path: '${{ runner.temp }}/consumer/*.tgz',
+        'if-no-files-found': 'error',
+    })),
+])
 
 /**
  * Tests the producer's exact tarball with consumer tooling on a fresh runner.
@@ -110,7 +126,7 @@ export const nodeVersionJobs = (extra = []) => ({
 export const packageJob = consumer => ({
     'runs-on': images.ubuntu.arm,
     'timeout-minutes': jobTimeout,
-    needs: ['node'],
+    needs: [packJobId],
     steps: [
         installNode({ 'package-manager-cache': 'false' }),
         uses('actions/download-artifact', {
