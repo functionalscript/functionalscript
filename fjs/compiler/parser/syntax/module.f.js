@@ -324,11 +324,13 @@ const chunkOf = node => {
 /** @type {(out: Out) => Meta<Out>} */
 const symbol = out => ({ symbol: 0, meta: out })
 
+/** @type {(value: Node, text: string) => Node} */
+const appendChunk = (value, text) => text === '' ? value : ['+', value, ['primitive', text]]
+
 /**
- * A template lowered to concatenations and explicit string conversions in
- * source order, retaining every chunk, including an empty head or tail.
- * Conversion has a syntax node of its own so no reference or source binding
- * can replace it. The AST and EDAG already represent the same operation.
+ * Join the nonempty text and converted substitutions in source order.
+ * Each substitution has its own String node, so even a lone substitution
+ * produces a string and no source binding can replace the conversion.
  *
  * @type {(node: Children<Template, ModuleTokenWithMetadata, Out>) => Meta<Out>}
  */
@@ -338,16 +340,19 @@ const toTemplate = ([tag, branch]) => {
         return symbol({ id: 'value', node: ['template', chunkOf(branch)], first: start, target: invalid(start) })
     }
     const [head, firstValue, rounds, tail] = unmapped(branch)
+    const prefix = chunkOf(head)
     /** @type {Node} */
-    const first = ['+', ['primitive', chunkOf(head)], ['String', nodeAt(firstValue)]]
+    const converted = ['String', nodeAt(firstValue)]
+    /** @type {Node} */
+    const first = prefix === '' ? converted : ['+', ['primitive', prefix], converted]
     const beforeTail = unmapped(rounds).reduce(
         /** @type {(acc: Node, round: Ast<readonly [number, Value], ModuleTokenWithMetadata, Out>) => Node} */
         ((acc, round) => {
             const [chunk, v] = unmapped(round)
-            return ['+', ['+', acc, ['primitive', chunkOf(chunk)]], ['String', nodeAt(v)]]
+            return ['+', appendChunk(acc, chunkOf(chunk)), ['String', nodeAt(v)]]
         }), first)
     const start = tokenAt(head)
-    return symbol({ id: 'value', node: ['+', beforeTail, ['primitive', chunkOf(tail)]], first: start, target: invalid(start) })
+    return symbol({ id: 'value', node: appendChunk(beforeTail, chunkOf(tail)), first: start, target: invalid(start) })
 }
 
 /**
