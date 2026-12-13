@@ -1078,7 +1078,7 @@ export const counting = (values, data = 0, entries = 0, stringEmit = emitA, scra
     let bracket = null
     /** The instance's readers of an IR array, once `bind` finds them. @type {ArgsReaders | null} */
     let readers = null
-    /** The first boxes, one per value. */
+    /** The first boxes, one per value: `admitFirst` admits a long string into the IR heap. */
     const first = values.map(v => make(v, true))
     /** `read`, where bits are the IR's too, once `bind` finds Any's readers (no-Rust 7c1). @type {(b: bigint, memo?: Map<bigint, unknown>, scope?: Scope, cells?: Map<unknown, bigint | null>) => unknown} */
     const readAny = (b, memo, scope, cells) => irReader(readers, () => memory.buffer, read, drop, fns)(b, memo, scope, cells)
@@ -1458,6 +1458,21 @@ export const counting = (values, data = 0, entries = 0, stringEmit = emitA, scra
             ...[...kept.keys()].flatMap(h => cells.has(h) ? [] : [/** @type {const} */ ([h, 0])]),
         ],
         builders: () => [...builders.keys()],
+        admitFirst: () => {
+            // a first box of a long string is the host's until the bound program's `init` ran (Codex P2 on #4554,
+            // second round)
+            for (let i = 0; i < first.length; i += 1) {
+                const v = values[i]
+                if (typeof v !== 'string' || isIrValueBits(first[i]) || !isRefBits(first[i])) { continue }
+                const b = ownAdmitted(v)
+                if (isIrValueBits(b)) {
+                    drop(first[i])
+                    first[i] = b
+                } else {
+                    drop(b)
+                }
+            }
+        },
         bind: exports => {
             readers = argsReadersOf(exports)
             fns = readers === null ? null : irFunctionsOf(exports, readers, value => make(value, true), drop, memory,
