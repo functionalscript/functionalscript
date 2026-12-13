@@ -244,9 +244,12 @@ may follow, and a plain read has neither.
 
 ### What makes a copy, and what reads it
 
-A profile of the executable with throws as panics, compiling
-`fjs/compiler/tokenizer`: 218 seconds and 21,578 samples. `Any::clone` is
-the leaf of 11.1% of them and the drop of an `Any` of 9.5%. A copy is made by
+The numbers of this section were taken at `b4802649`, a commit of the
+branch that made throws panics and merged as `ada1610f`.
+
+A profile of the executable compiling `fjs/compiler/tokenizer`: 218 seconds
+and 21,578 samples. `Any::clone` is the leaf of 11.1% of them and the drop of
+an `Any` of 9.5%. A copy is made by
 
 | | Share of the time in `Any::clone` |
 | --- | ---: |
