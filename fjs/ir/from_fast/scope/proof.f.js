@@ -27,7 +27,7 @@ const scopeOf = (locals, functions) => ({
     inlining: [],
     building: [],
     module: () => error('no module'),
-    closureOf: () => null, irFunctions: false,
+    closureOf: () => null,
 })
 
 /** A term that does something: a builder of no items. */
