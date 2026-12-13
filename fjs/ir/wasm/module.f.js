@@ -38,7 +38,10 @@
  *   names: `any` is an `i64`, a builder an `i32`. A function of an
  *   interface is an import of the interface's `abi` by the function's name,
  *   so the functions that share a name, as the four `length`s do, share the
- *   host's function too. Imports come first, an interface at a time.
+ *   host's function too. Imports come first, an interface at a time, and
+ *   only the functions that the module reaches: one that it calls, or the
+ *   kind of a sealed type that a `match` reads (no-Rust 7d1). A function
+ *   that no body reaches is no import, so a host need not give it.
  * - **A `code` value is an `i32` table index.** `code(f)` is the index of
  *   `f` in the module's one `funcref` table, filled by an active element
  *   segment of the functions that any `code` term names. `call_ref` is
@@ -136,6 +139,7 @@ import { stringToList } from '../../text/utf16/module.f.js'
 import { toArray } from '../../types/list/alt/module.f.js'
 import { at, empty, fromEntries, setReplace } from '../../types/ordered_map/module.f.js'
 import { inlineHooks } from '../inline/module.f.js'
+import { encode as encodeLayout, name as layoutName } from './layout/module.f.js'
 import { asInt, brandWidth, compareIn, definedBy, equal, fits, i, inside, interfacesOf, never, u } from '../module.f.js'
 
 // values
@@ -761,6 +765,21 @@ const literalsOf = ([type, t]) => t[0] === 'lit' && type[0] === 'sealed' && type
 /** The names of the module's functions that a typed term takes as `code` values. @type {(x: Typed) => readonly string[]} */
 const codesOf = ([, t]) => t[0] === 'code' ? [t[1]] : inside(t).flatMap(codesOf)
 
+/**
+ * The functions of interfaces that a typed term reaches, as module and
+ * name: each that it calls, and the kind of each sealed type that a
+ * `match` of it reads.
+ *
+ * @type {(interfaces: OrderedMap<Interface>, x: Typed) => readonly (readonly [string, string])[]}
+ */
+const importsOf = (interfaces, [, t]) => [
+    ...(t[0] === 'call' && t[1] !== 'self' ? [/** @type {const} */ ([t[1], t[2]])] : []),
+    ...(t[0] === 'match' && t[1][0][0] === 'sealed'
+        ? [/** @type {const} */ ([t[1][0][1], assertNotNullish(definition(interfaces, /** @type {Sealed} */ (t[1][0])).kind)])]
+        : []),
+    ...inside(t).flatMap(x => importsOf(interfaces, x)),
+]
+
 /** Whether a typed term has a `call_ref`. @type {(x: Typed) => boolean} */
 const hasCallRef = ([, t]) => t[0] === 'call_ref' || inside(t).some(hasCallRef)
 
@@ -772,19 +791,16 @@ const callRefTypes = (interfaces, [, t]) => t[0] === 'call_ref' && t[1][0][0] ==
 /** A string's UTF-16 units as memory holds them, two bytes each, the low byte first. @type {(s: string) => Bytes} */
 const unitsOf = s => toArray(stringToList(s)).flatMap(u => [u % 0x100, Math.floor(u / 0x100)])
 
-/** An unsigned LEB128 number. @type {(n: number) => Bytes} */
-const uleb = n => n < 0x80 ? [n] : [n % 0x80 + 0x80, ...uleb(Math.floor(n / 0x80))]
-
 /**
  * The `fjs.layout` section: the sizes that the loader reserves before it
  * makes the module
  * ([L0 design §5](../../../doc/sasha-gil/wasm/l0-design.md#5-memory-and-table-made-by-the-loader-imported-by-both-modules)),
  * the data segments' bytes, the scratch space's, which no literal needs,
- * and the table's entries, each an unsigned LEB128 number.
+ * and the table's entries, as [the codec](./layout/module.f.js) writes them.
  *
  * @type {(data: number, scratch: number, entries: number) => Custom}
  */
-const layout = (data, scratch, entries) => ({ after: 'data', content: ['raw', 'fjs.layout', [...uleb(data), ...uleb(scratch), ...uleb(entries)]] })
+const layout = (data, scratch, entries) => ({ after: 'data', content: ['raw', layoutName, encodeLayout([data, scratch, entries])] })
 
 /** The value that a global of a constant holds until `init` sets it. @type {(t: ValType) => Instruction} */
 const zero = t => t === 'f64' ? ['f64.const', 0n] : t === 'i64' ? ['i64.const', 0n] : ['i32.const', 0]
@@ -813,7 +829,14 @@ export const emit = checked => {
     // An interface that says instructions is the target's, so it imports no function and no constant.
     const hosted = m.imports.filter(([, { instructions }]) => instructions !== true)
     const targets = m.imports.filter(([, { instructions }]) => instructions === true)
-    const imported = hosted.flatMap(([module, { abi, functions }]) => functions.map(([member, s]) => ({ module, abi, member, s })))
+    /**
+     * A function of an interface is imported where the module reaches it: a call, or the kind of a sealed type that a match reads.
+     *
+     * @type {readonly (readonly [string, string])[]}
+     */
+    const reached = [...m.functions.flatMap(([, f]) => importsOf(interfaces, f.body)), ...m.constants.flatMap(([, c]) => importsOf(interfaces, c.value))]
+    const imported = hosted.flatMap(([module, { abi, functions }]) => functions.flatMap(([member, s]) =>
+        reached.some(([x, y]) => x === module && y === member) ? [{ module, abi, member, s }] : []))
     const importedConstants = hosted.flatMap(([module, { abi, constants = [] }]) => constants.map(([member, t]) => ({ module, abi, member, t })))
     const { constants } = m
     const written = [...m.functions.flatMap(([, f]) => literalsOf(f.body)), ...constants.flatMap(([, c]) => literalsOf(c.value))]

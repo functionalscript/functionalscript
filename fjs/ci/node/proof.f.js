@@ -1,7 +1,7 @@
-import { coverageJob, coverageSyncFlag, installNode, nodeVersionJobs, packageJob, packageJobId, platformNodeSteps } from './module.f.js'
+import { coverageJob, coverageSyncFlag, installNode, nodeVersionJobs, packageJob, packageJobId, packJob, packJobId, platformNodeSteps } from './module.f.js'
 import { toSteps } from '../common/module.f.js'
 import { environmentCommand } from '../environment/module.f.js'
-import { actions, node } from '../config/module.f.js'
+import { actions, node, typescript } from '../config/module.f.js'
 import { assert, assertEq, assertNotNullish, assertStructurallySame } from '../../asserts/module.f.js'
 import { entry } from '../../types/object/entry/module.f.js'
 
@@ -38,12 +38,30 @@ export const proof = {
     packedConsumer: () => {
         const consumer = packageJob(undefined)
         assertEq(packageJobId, 'package')
-        assertStructurallySame(consumer.needs, ['node'])
+        assertStructurallySame(consumer.needs, [packJobId])
         assertEq(entry(assertNotNullish(consumer.steps[0]), 'with')?.['node-version'], node)
         assertEq(entry(assertNotNullish(consumer.steps[0]), 'with')?.['package-manager-cache'], 'false')
         assertEq(consumer.steps[1]?.uses, `actions/download-artifact@${actions['actions/download-artifact']}`)
         assert(consumer.steps.every(step => !step.uses?.startsWith('actions/checkout@') && !step.uses?.startsWith('jdx/mise-action@')))
         assert(consumer.steps.some(step => step.run === 'npx tsc'))
+    },
+    producer: () => {
+        assertEq(packJobId, 'pack')
+        assertStructurallySame(packJob.steps.map(step => step.uses ?? step.run), [
+            `actions/checkout@${actions['actions/checkout']}`,
+            `test "$(env node --version)" = "v${node}"`,
+            `test "$(env tsc --version)" = "Version ${typescript.version}"`,
+            environmentCommand('npm ci'),
+            'mkdir "$RUNNER_TEMP/consumer"',
+            environmentCommand('npm pack --pack-destination "$RUNNER_TEMP/consumer"'),
+            `actions/upload-artifact@${actions['actions/upload-artifact']}`,
+        ])
+        assertStructurallySame(entry(assertNotNullish(packJob.steps.at(-1)), 'with'), {
+            name: entry(assertNotNullish(entry(assertNotNullish(packageJob(undefined).steps[1]), 'with')), 'name'),
+            path: '${{ runner.temp }}/consumer/*.tgz',
+            'if-no-files-found': 'error',
+        })
+        assert(!nodeVersionJobs().node?.steps.some(step => step.run?.includes('npm pack') === true || step.uses?.startsWith('actions/upload-artifact@') === true))
     },
     coverage: () => {
         assertStructurallySame(coverageJob().steps.flatMap(step => step.run === undefined ? [] : [step.run]), [

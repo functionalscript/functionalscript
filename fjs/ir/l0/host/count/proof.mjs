@@ -22,6 +22,7 @@ import { emit } from '../../../wasm/module.f.js'
 import { layoutOf } from '../../../wasm/testlib.mjs'
 import { any, array, func, l0 } from '../../module.f.js'
 import { admitHostObjects, counting, dropAdmitted, isIrObjectBits, plainObject } from './module.mjs'
+import { loadCounting } from '../load.mjs'
 
 const string = only(any, 'string')
 
@@ -646,6 +647,24 @@ export const proof = {
         h.imports.drop(r)
         assertEq(cells(h), '0:1')
     },
+    // One compiled module loaded twice: two instances, each on its own host, whose cells are apart (one-loader L1b).
+    // The loader keeps the first values, so a host shows only the result it has not dropped yet.
+    loadTwice: () => {
+        const checked = assertOk(check({ imports: l0, functions: [['f', fn([['a', string]], string, concat(a, a))]], exports: ['f'] }))
+        const compiled = new WebAssembly.Module(new Uint8Array(write(emit(checked))))
+        const one = loadCounting(compiled, ['ab'])
+        const two = loadCounting(compiled, ['cd', 'e'])
+        const f1 = one.exports.f
+        const f2 = two.exports.f
+        assert(typeof f1 === 'function' && typeof f2 === 'function')
+        const r1 = f1(one.host.first[0])
+        const r2 = f2(two.host.first[0])
+        assertEq(`${one.host.read(r1)} ${two.host.read(r2)}`, 'abab cdcd')
+        one.host.imports.drop(r1)
+        assertEq(`${cells(one.host)}|${two.host.live().length}`, '|1')
+        two.host.imports.drop(r2)
+        assertEq(two.host.live().length, 0)
+    },
     // A function that makes a string and drops it leaves no cell.
     fromUnit: () => {
         const { f, h } = load([['c', u(16)]], unit, let_('s', call('String', 'from_unit', [get('c')]), s => drop(s)), [])
@@ -697,7 +716,8 @@ export const proof = {
         const irObject = i64(0x7FFC_0000_0000_0002n | (0x10n << 3n))
         assert(isIrObjectBits(irObject))
         const h = counting([])
-        const owned = admitHostObjects({}, h.own, [{ a: 1 }, 2, [3]])
+        const host = { drop: h.imports.drop, memory: undefined }
+        const owned = admitHostObjects({}, h.own, [{ a: 1 }, 2, [3]], host)
         assertEq(owned.length, 3)
         assertEq(owned.map(a => a.handle).join(), ',,')
         assertEq(/** @type {{ readonly a: number }} */ (h.read(owned[0].box)).a, 1)
@@ -712,26 +732,35 @@ export const proof = {
             unroot: (/** @type {number} */ k) => { calls.push(`unroot ${k}`); return irObject },
             forget: (/** @type {bigint} */ b) => { calls.push(`forget ${b === irObject}`) },
         }
-        const [a, n] = admitHostObjects(exports, h.own, [{ a: 1 }, 2])
+        const [a, n] = admitHostObjects(exports, h.own, [{ a: 1 }, 2], host)
         assertEq(`${a.box === irObject} ${a.handle} ${n.handle}`, 'true 7 null')
         dropAdmitted(exports, () => { throw 'host drop' }, a)
         dropAdmitted(exports, h.imports.drop, n)
         assertEq(calls.join(', '), 'ir_object bigint, root true, unroot 7, forget true')
         // Refused: an IR object with no root to keep it, no unroot or forget to release it, or held with no entry;
         // and a root that traps forgets the owner before the trap goes on.
-        assert(throws(() => admitHostObjects({ ir_object: exports.ir_object }, h.own, [{}])))
+        assert(throws(() => admitHostObjects({ ir_object: exports.ir_object }, h.own, [{}], host)))
         assert(throws(() => dropAdmitted({ forget: exports.forget }, h.imports.drop, a)))
         assert(throws(() => dropAdmitted({ unroot: exports.unroot }, h.imports.drop, a)))
         assert(throws(() => dropAdmitted(exports, h.imports.drop, { box: irObject, handle: null })))
         calls.length = 0
-        assert(throws(() => admitHostObjects({ ...exports, root: () => { throw 'full' } }, h.own, [{}])))
+        assert(throws(() => admitHostObjects({ ...exports, root: () => { throw 'full' } }, h.own, [{}], host)))
         assertEq(calls.join(', '), 'ir_object bigint, forget true')
         // A batch whose second root traps gives back the entry its first took.
         calls.length = 0
         let left = 1
         const full = { ...exports, root: (/** @type {bigint} */ b) => { if (left === 0) { throw 'full' } left -= 1; return exports.root(b) } }
-        assert(throws(() => admitHostObjects(full, h.own, [{}, 2, {}])))
-        assertEq(calls.join(', '), 'ir_object bigint, root true, ir_object bigint, forget true, unroot 7, forget true')
+        assert(throws(() => admitHostObjects(full, h.own, [{}, 2, {}], host)))
+        // (a batch admits every value first, then roots each)
+        assertEq(calls.join(', '), 'ir_object bigint, ir_object bigint, root true, forget true, unroot 7, forget true')
+        // The host's own boxes of a refused batch go back to the host too: a function made before the root that traps,
+        // and one after it. (This `ir_object` gives back the host box it copies, as Any's does.)
+        calls.length = 0
+        left = 1
+        const before = cells(h)
+        const copies = { ...full, ir_object: (/** @type {bigint} */ b) => { h.imports.drop(b); return exports.ir_object(b) } }
+        assert(throws(() => admitHostObjects(copies, h.own, [() => 1, {}, {}, () => 2], host)))
+        assertEq(`${cells(h) === before} ${calls.join(', ')}`, 'true ir_object bigint, ir_object bigint, root true, forget true, unroot 7, forget true')
     },
 }
 
