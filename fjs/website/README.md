@@ -304,8 +304,9 @@ leaves out `todo/`, `design/`, `undecided/` and, until its own task,
 layout, holding a panel of two sections: Specification — the Overview, then
 the chapters, with the chapter the page is in open to its sections — and
 Reference, the CLI reference and the output formats. The panel lists a
-directory's sections in the order its README's lists link them, then the
-rest by name, so the specification's reading order is the panel's, and a
+directory's sections, a subdirectory's page or another Markdown document of
+the directory, in the order its README's lists link them, then the rest by
+name, so the specification's reading order is the panel's, and a
 chapter's title is its README's `#` title. On a narrow screen the dev
 site's drawer holds the panel, opened by one button per section. A source
 the reader refuses, two sources that would share a route, or a missing

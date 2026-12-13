@@ -189,8 +189,9 @@ export const renderSource = href => path => text => {
 }
 
 /**
- * The sections of the directory `page` is, in the order `page` lists them,
- * then any it does not list, in the order of `pages`: the walk's, by name.
+ * The sections of the directory `page` is: its subdirectories' pages and
+ * its other Markdown documents, in the order `page` lists them, then any it
+ * does not list, in the order of `pages`: the walk's, by name.
  *
  * @type {(pages: readonly SpecPage[]) => (page: SpecPage) => readonly SpecPage[]}
  */
@@ -201,7 +202,7 @@ export const sectionsOf = pages => page => {
         return at === -1 ? page.links.length : at
     }
     return pages
-        .filter(child => !isDocument(child.path) && child.path !== page.path && parent(child.path) === page.path)
+        .filter(child => child.path !== page.path && parent(child.path) === page.path)
         .toSorted((a, b) => rank(a) - rank(b))
 }
 
