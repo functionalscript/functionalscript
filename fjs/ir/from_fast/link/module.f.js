@@ -386,9 +386,10 @@ export const rootConstants = (program, functions = false) => {
 export const linkedStringName = name => `string.${name}`
 
 /**
- * String ops that an IR String module may take over. Allocators stay L0
- * imports; a short-only module exports length/unit, and the heap module
- * also exports concat/substring ([crossing.md](../../../../doc/sasha-gil/ir/crossing.md) H3d).
+ * String ops that an IR String module may take over. A short-only module
+ * exports length/unit; the heap module also exports concat/substring
+ * ([crossing.md](../../../../doc/sasha-gil/ir/crossing.md) H3d) and
+ * `from_unit`, the short string of one unit (no-Rust 7e5).
  *
  * @type {readonly string[]}
  */
@@ -401,8 +402,9 @@ const stringOps = ['length', 'unit', 'concat', 'substring', 'from_unit']
  * keeps the `String` import for the long miss and for allocators, rewrites
  * every call of an op that the String module exports to a linked name
  * `string.length`, and merges the bodies of String that the program
- * reaches. String's own bodies keep their `String.*` imports, which are the
- * long miss (or, for the heap module, NaNVM's path). The program must
+ * reaches. A short-only module's bodies keep their `String.*` imports for
+ * the long miss; the heap module's bodies read only strings of the IR, and
+ * misuse any other (no-Rust 7e5). The program must
  * already define Any (after `linkAny`); String's standalone module defines
  * Any only so its bodies may `unseal` under check. Imports the String
  * module needs that the program lacks (Memory, Units, and any helper its
