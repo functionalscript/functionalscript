@@ -262,7 +262,19 @@ export type Scope = {
      * until then, as a kept function's (Codex P1 on #4552). Mutable for
      * the reason `live` is; only the host's calls push to it.
      */
-    readonly holds: { readonly handle: number, readonly pinned: readonly bigint[] }[]
+    readonly holds: { readonly handle: number, readonly pinned: readonly HostReference[] }[]
+}
+
+/**
+ * A reference to a host's own value that the IR heap holds: the bits of
+ * the value (`cell`), and the block of the IR heap that holds it
+ * (`holder`, its bits as unsigned, or `-1n` for a value that is itself the
+ * host's) with its slot there (`at`).
+ */
+export type HostReference = {
+    readonly holder: bigint
+    readonly at: number
+    readonly cell: bigint
 }
 
 /**
@@ -292,11 +304,15 @@ export type IrFunctions = {
     readonly read: (r: bigint, memo?: Map<bigint, unknown>, scope?: Scope) => unknown
     readonly caught: (e: unknown) => unknown
     /**
-     * The handles of the host's own values that an IR value reaches, one
-     * per reference (no-Rust 7c2b, Codex P1 on #4515), and `pin`, which
-     * raises (`1`) or lowers (`-1`) the count at which the host keeps each,
-     * so a caught throw's recover leaves what a kept function still holds.
+     * The references to the host's own values that an IR value reaches
+     * (no-Rust 7c2b, Codex P1 on #4515), each named by the IR block that
+     * holds it and its slot there, and `pin`, which raises (`1`) or lowers
+     * (`-1`) the pins of each, so a caught throw's recover leaves what a
+     * kept function or a held result still holds. A reference that two
+     * pinned values reach, through one shared block, raises the count at
+     * which the host keeps its value once, as the block holds it once
+     * (Codex P2 on #4515).
      */
-    readonly reached: (b: bigint) => readonly bigint[]
-    readonly pin: (handles: readonly bigint[], by: 1 | -1) => void
+    readonly reached: (b: bigint) => readonly HostReference[]
+    readonly pin: (references: readonly HostReference[], by: 1 | -1) => void
 }
