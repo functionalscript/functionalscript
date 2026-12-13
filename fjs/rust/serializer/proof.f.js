@@ -881,6 +881,52 @@ export const proof = {
         assertEq(text(['block', { statements: [], exit: body.exit }]),
             "{ '_loop3: loop { continue '_loop3; } }")
     },
+    /**
+     * A statement that stores a local whole takes it where nothing else reads
+     * it and the statements before it, in the same list, declare it: the
+     * temporary a loop's slot starts from or is written from, and the slot a
+     * result is read out of. A local read twice, and one declared outside the
+     * list, are copied, and so is a module local.
+     */
+    aStatementTakesTheLocalOnlyItReads: () => {
+        const loop = /** @type {const} */ ({ kind: 'loop', index: 1 })
+        const counting = /** @type {const} */ ({ kind: 'loop', index: 2 })
+        const [made, state, result, snapshot, next, twice, out, start, counter, last] = [3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+        /** @type {Block} */
+        const body = {
+            statements: [
+                ['define', made, ['+', 1]],
+                ['slot', state, ['ref', made], true],
+                ['slot', result, undefined, true],
+                ['loop', loop, {
+                    statements: [
+                        ['define', snapshot, ['ref', state]],
+                        ['define', next, ['+', ['ref', snapshot], 1]],
+                        ['define', twice, ['-', ['ref', snapshot]]],
+                        ['if', ['===', ['ref', snapshot], 1],
+                            { statements: [['write', result, ['ref', snapshot]]], exit: ['break', loop] }, yielding([])],
+                        ['write', state, ['ref', next]],
+                        ['write', result, ['ref', twice]],
+                        ['write', state, ['ref', twice]],
+                    ],
+                    exit: ['continue', loop],
+                }],
+                ['define', out, ['ref', result]],
+                ['define', start, ['+', 1]],
+                ['while', { target: counting, slot: counter, initial: ['ref', start], condition: false, body: yielding([]), result: last, mutable: false }],
+            ],
+            exit: ['return', fn.target, ['array', [['ref', out], ['ref', last]]]],
+        }
+        const code = print([], ['function', { ...fn, parameters: [], rest: null, self: null, body }])
+        for (const taken of ['let mut _b4: Any = _b3;', '_b4 = _b7;', 'let _b9: Any = _b5;', 'let _b11: Any = _b10;']) {
+            assert(code.includes(taken), code)
+        }
+        for (const copied of ['let _b6: Any = _b4.clone();', '_b5 = _b6.clone();', '_b5 = _b8.clone();', '_b4 = _b8.clone();']) {
+            assert(code.includes(copied), code)
+        }
+        const module = print([['define', made, ['+', 1]], ['slot', state, ['ref', made], false]], ['ref', state])
+        assert(module.includes('let _b4: Any = _b3.clone();'), module)
+    },
     terminalLoopsRetainLexicalTransfers: () => {
         /** @type {LoopTarget} */
         const outer = { kind: 'loop', index: 0 }

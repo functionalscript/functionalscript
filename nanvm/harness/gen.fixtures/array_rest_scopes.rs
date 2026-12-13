@@ -21,8 +21,8 @@ pub fn module() -> Any {
             let _b3: Any = if Any::to_boolean(&Any::instanceof_(&Any::lend_argument(_args, 2), Constructor::Array)) { Any::argument(_args, 2) } else { spread_array([spread_item(Any::argument(_args, 2))]) };
             let _b1772: Any = Any::argument(_args, 3);
             let _b1773: Any = f64_any(0x0);
-            let mut _b1774: Any = _b1772.clone();
-            let mut _b1775: Any = _b1773.clone();
+            let mut _b1774: Any = _b1772;
+            let mut _b1775: Any = _b1773;
             let mut _b1776: Any = Nullish::Undefined.to_any();
             '_loop25: loop {
                 let _b1580: Any = _b1774.clone();
@@ -31,22 +31,22 @@ pub fn module() -> Any {
                     let _b14: Any = Any::call_refs(&Any::lend_argument(_args, 0), &[&Any::dot_index(&_b3, Index::Number(Any::number_value(_b1581.clone()))).end(), &_b1580]);
                     if Any::to_boolean(&Any::dot_index(&_b14, Index::Element(0)).end()) {
                         let _b1777: Any = Any::dot_index(&_b14, Index::Element(1)).end();
-                        _b1776 = _b1777.clone();
+                        _b1776 = _b1777;
                         break '_loop25;
                     } else {
                         let _b1778: Any = Any::dot_index(&_b14, Index::Element(1)).end();
                         let _b1779: Any = _b1581.clone() + f64_any(0x3ff0000000000000);
-                        _b1774 = _b1778.clone();
-                        _b1775 = _b1779.clone();
+                        _b1774 = _b1778;
+                        _b1775 = _b1779;
                         continue '_loop25;
                     }
                 } else {
                     let _b1780: Any = Any::call_refs(&Any::lend_argument(_args, 1), &[&_b1580]);
-                    _b1776 = _b1780.clone();
+                    _b1776 = _b1780;
                     break '_loop25;
                 }
             }
-            let _b1599: Any = _b1776.clone();
+            let _b1599: Any = _b1776;
             _b1599
         } fjs_28 }, length: 4, text: Some(&LITERAL_1) }; StaticObject(&[(&LITERAL_0, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }
     };

@@ -68,8 +68,10 @@ performance claims.
       ([a comparison that borrows](#a-comparison-that-borrows)).
 - [ ] A comparison under `||` or `&&`, and the guard of a `while`, are a
       Rust `bool` where a condition reads them. Each still makes an `Any`.
-- [ ] A write of a loop's slot moves the local it stores, and so does the
-      slot's initial value. No write stores a local that is read again.
+- [x] A statement takes the local it stores where nothing else reads that
+      local: a write of a loop's slot, a slot's initial value, and the
+      result read out of a slot
+      ([a local that is taken](#a-local-that-is-taken)).
 - [ ] A relational operator and a number key borrow their operands.
 - [ ] A read of an element or of a property lends the value it finds to a
       reader that only looks at it.
@@ -318,6 +320,39 @@ if Any::to_boolean(&Any::argument(_args, 0)) {
 if Any::eq(&_b2, &Nullish::Undefined.to_any()) {
 if Any::to_boolean(&Any::lend_argument(_args, 0)) {
 ```
+
+### A local that is taken
+
+A transfer into the slots of a loop makes every next value before it writes
+the first slot, so each value has a local of its own, and the write is the
+only reader of it. A slot's initial value is made the same way, and the
+result of a loop or of a branch is read once, out of the slot it was written
+to. Each of those reads copied the local and left the original to be dropped
+at the end of the block.
+
+The Rust serializer counts the reads of every binding while it names them. A
+`define`, a `slot`, a `write` or the initial value of a `while` that stores
+a local whole takes it where that count is one and the statements before it,
+in the same list, declare the local. The two are then in one Rust block, so
+no loop repeats the read without the declaration:
+
+```rust
+// before
+let mut _b889: Any = _b887.clone();
+_b889 = _b892.clone();
+let _b737: Any = _b891.clone();
+// after
+let mut _b889: Any = _b887;
+_b889 = _b892;
+let _b737: Any = _b891;
+```
+
+The count is of the values that read a binding, whatever each is spelled as,
+so a read that borrows in place counts with the rest and a move is never
+made ahead of one. A wrong move would not compile. Module locals keep
+`moduleOwnership`. A local that a statement in another list stores, such as
+a slot's snapshot written to a result from inside a branch, is still a copy:
+it waits for a move at the last read of a local.
 
 ### Related
 

@@ -93,8 +93,8 @@ pub fn module() -> Any {
         static FUNCTION_31: StaticFunction = StaticFunction { code: { fn fjs_31(_self: &Function, _args: Values<'_>) -> Any {
             let _b2422: Any = Any::argument(_args, 0);
             let _b2423: Any = Any::argument(_args, 1);
-            let mut _b2424: Any = _b2422.clone();
-            let mut _b2425: Any = _b2423.clone();
+            let mut _b2424: Any = _b2422;
+            let mut _b2425: Any = _b2423;
             let mut _b2426: Any = Nullish::Undefined.to_any();
             '_loop31: loop {
                 let _b2048: Any = _b2424.clone();
@@ -102,16 +102,16 @@ pub fn module() -> Any {
                 if Any::to_boolean(&Any::gt(_b2048.clone(), f64_any(0x0))) {
                     let _b2427: Any = _b2048.clone() - f64_any(0x3ff0000000000000);
                     let _b2428: Any = _b2049.clone() + f64_any(0x3ff0000000000000);
-                    _b2424 = _b2427.clone();
-                    _b2425 = _b2428.clone();
+                    _b2424 = _b2427;
+                    _b2425 = _b2428;
                     continue '_loop31;
                 } else {
                     let _b2429: Any = _b2049.clone();
-                    _b2426 = _b2429.clone();
+                    _b2426 = _b2429;
                     break '_loop31;
                 }
             }
-            let _b2067: Any = _b2426.clone();
+            let _b2067: Any = _b2426;
             _b2067
         } fjs_31 }, length: 2, text: Some(&LITERAL_12) };
         let _b31: Any = Function::from_static(&FUNCTION_31).to_any();
