@@ -52,7 +52,9 @@ export const loadCounting = load((values, { data, scratch, entries }) => countin
  * copy at entry), so that the program reads them with no import: the
  * boxes to pass, in order, and `release`, which gives each back once.
  * Where the module has no IR objects (`containers: false`), a value stays
- * the host's own, as `admitHostObjects` says.
+ * the host's own, as `admitHostObjects` says; String's heap module reads
+ * only strings of the IR since no-Rust 7e5, so such a program refuses a
+ * long string of the host's (until S2 removes that flag).
  *
  * @type {<H extends import('./types.ts').Counting>(factory: (values: readonly unknown[], layout: import('../../wasm/layout/types.ts').Layout) => H) => (compiled: WebAssembly.Module, values: readonly unknown[]) => { readonly exports: WebAssembly.Exports, readonly host: H, readonly first: readonly bigint[], readonly release: () => void }}
  */
