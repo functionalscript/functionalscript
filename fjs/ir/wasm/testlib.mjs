@@ -56,49 +56,13 @@ import { layoutOf } from './layout.mjs'
 export { layoutOf }
 
 /**
- * The host that `run` makes for each call: the counting host, unless
- * `onHost` gives another for a while. `scratch` is the bytes past the
- * data segment that `fjs.layout` reserves for `Words.scratch`.
+ * The host that `run` makes for each call, and that a proof that makes its
+ * modules itself asks for: the counting host. `scratch` is the bytes past
+ * the data segment that `fjs.layout` reserves for `Words.scratch`.
  *
  * @type {(values: readonly unknown[], data?: number, entries?: number, scratch?: number) => Counting}
  */
-let host = (values, data = 0, entries = 0, scratch = 0) => counting(values, data, entries, emitA, scratch)
-
-/** How many hosts `run` has made since `onHost` began. */
-let made = 0
-
-/**
- * Runs `f` with `run` making its hosts with `h`, as the [NaNVM
- * host](../l0/host/nanvm/module.mjs) does, and answers how many it made.
- * `h` is a nanvmHost factory: `stringEmit` and `irHeap` before `scratch`.
- *
- * @type {(h: (values: readonly unknown[], data?: number, entries?: number, stringEmit?: import('../l0/host/types.ts').StringEmit, irHeap?: import('../runtime/heap/types.ts').IrHeapBracket | null, scratch?: number) => Counting, f: () => void) => number}
- */
-export const onHost = (h, f) => {
-    const before = host
-    // `h` is a nanvmHost factory: (values, data, entries, stringEmit?, irHeap?, scratch?).
-    // Scratch is last so an IR module's `Words.scratch` lands past its data segment.
-    host = (values, data, entries, scratch = 0) => {
-        made += 1
-        return h(values, data, entries, undefined, null, scratch)
-    }
-    made = 0
-    try {
-        f()
-        return made
-    } finally {
-        host = before
-    }
-}
-
-/**
- * A host that `run` would make now, for a proof that makes its modules
- * itself: the counting host, or the one that `onHost` gives, which counts
- * it among those that `run` made.
- *
- * @type {(values: readonly unknown[], data?: number, entries?: number, scratch?: number) => Counting}
- */
-export const hostOf = (values, data, entries, scratch = 0) => host(values, data, entries, scratch)
+export const hostOf = (values, data = 0, entries = 0, scratch = 0) => counting(values, data, entries, emitA, scratch)
 
 /** @type {(v: _Value) => v is _Any} */
 const isAny = v => typeof v === 'object'
@@ -401,7 +365,7 @@ export const run = (m, twins, inputs, abandons = []) => {
     const bytes = new Uint8Array(write(emit(checked)))
     assert(WebAssembly.validate(bytes))
     const compiled = new WebAssembly.Module(bytes)
-    const loaded = load((values, { data, scratch, entries }) => host(values, data, entries, scratch))
+    const loaded = load((values, { data, scratch, entries }) => hostOf(values, data, entries, scratch))
     for (const name of checked.exports) {
         const candidate = twins[name]
         if (candidate === undefined

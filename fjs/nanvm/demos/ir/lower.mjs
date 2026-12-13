@@ -1,7 +1,7 @@
 /**
  * The one lowering of a demo's IR program to WebAssembly bytes, shared by
  * [`emit.mjs`](./emit.mjs), which writes the bytes the pages load, and
- * [`ir.test.mjs`](./ir.test.mjs), which runs them: L1's text and error
+ * [`proof.mjs`](./proof.mjs), which runs them: L1's text and error
  * table lowered as the runtime, then the program's `ir.f.js` lowered,
  * linked, given lifetimes, checked and emitted.
  *

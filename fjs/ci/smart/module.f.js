@@ -16,7 +16,6 @@ import { stepSchema, uses } from '../common/module.f.js'
 import { images, jobTimeout } from '../config/module.f.js'
 import { miseDevelop, miseInstall } from '../mise/module.f.js'
 import { packageJobId } from '../node/module.f.js'
-import { nanvmWasmCommands } from '../rust/module.f.js'
 import { fromValues, values } from '../../types/set/module.f.js'
 import { compare as selfCompare, prepare as selfPrepare, writes as selfWrites } from '../self_compile/module.f.js'
 
@@ -119,7 +118,6 @@ const isEnvironmentSetup = step => isAction(step, 'jdx/mise-action')
 const checkId = (jobId, step) => {
     const run = command(step)
     return jobId === 'deno' || jobId === 'bun' ? 'suite'
-        : nanvmWasmCommands.some(c => c === run) ? undefined
         : run.startsWith('cargo ') ? 'rust'
         : run === 'node --test ./fjs/emergent_testing/js-only.mjs' || run === 'npm start t' ? 'suite'
         : run === 'tsc' ? 'tsc'

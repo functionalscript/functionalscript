@@ -24,7 +24,7 @@ at that revision.
 
 No run in this note used NaNVM's `.wasm`: the Rust target was not built
 in this environment, so every statement about the NaNVM host
-([`fjs/ir/l0/host/nanvm/module.mjs`](../../../fjs/ir/l0/host/nanvm/module.mjs))
+(`fjs/ir/l0/host/nanvm/module.mjs`)
 is **[src]** only.
 
 ## 1. Summary
@@ -581,6 +581,17 @@ Missing witnesses, each a proof that 7b–7e should add:
   limit refused as everywhere), all in the IR. The programs no longer
   import any row of `fjs:l1-native` (32 imports to 31).
 - **7e (representation and exit).** D7, D8. Witnesses 5, 9.
+  Built (7e1–7e3, a JavaScript loader first, the owner's pick of
+  2026-12-12): the `fjs.layout` codec in FunctionalScript, one loader
+  (`l0/host/load.mjs`) for every ordinary instantiation, the program's
+  inputs admitted into its IR heap at entry (`loadAdmitting`, D9), and
+  the demo page's IR route on the counting host with no NaNVM L0. With
+  inputs admitted the counting host runs the benchmark about as fast as
+  NaNVM's `.wasm` did, but for host calls (`callMany`, 3×).
+  Built (7e4, D8): the NaNVM host, its differential test
+  (`nanvm.test.mjs`) and CI's `nanvm-l0-wasm` build are removed; the
+  demos' sort and Collatz run is a host proof. The Rust crate
+  `nanvm/l0-wasm` itself stays until the owner retires it.
 
 ## 11. Decisions for the owner
 
