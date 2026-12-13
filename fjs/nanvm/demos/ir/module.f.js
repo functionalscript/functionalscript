@@ -5,9 +5,6 @@
  * @module
  */
 
-/** NaNVM L0 beside the IR modules. */
-export const l0FileName = 'nanvm_l0_wasm.wasm'
-
 /** @type {(name: string) => string} */
 export const irFileName = name => `${name}.ir.wasm`
 

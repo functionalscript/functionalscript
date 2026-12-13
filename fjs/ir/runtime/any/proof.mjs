@@ -9,9 +9,7 @@
  * host's own references keep their counts as before and nothing leaks.
  * The checked variant refuses a block whose count is 0, a block of another
  * type, an address inside a block and a box with stray bits, in its kind and
- * in its hooks before they count. [NaNVM's
- * test](../../l0/host/nanvm/nanvm.test.mjs) runs these again with NaNVM's
- * `.wasm` as the host. A run on the engine is an effect by the owner's
+ * in its hooks before they count. A run on the engine is an effect by the owner's
  * ruling, until such runs move into files of their own
  * ([host proofs for effects only](../../../../todo/host-proofs-for-effects-only.md#engine-runs)).
  *

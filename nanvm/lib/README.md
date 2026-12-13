@@ -12,9 +12,10 @@ A language `throw` or a VM error panics. A host can wrap a computation in
 value when Rust unwinds. Other Rust panics continue unwinding. Compiler
 diagnostics, I/O and JSON serialization retain their own error types.
 
-With `panic = "abort"`, Rust cannot recover from a panic. The dedicated
-[L0 Wasm host](../l0-wasm/src/lib.rs) records VM throws for its caller
-before trapping. A standalone compiled Wasm module has no such handler.
+With `panic = "abort"`, Rust cannot recover from a panic. Calling `enter()`
+or `reserve()` on the [L0 Wasm module](../l0-wasm/src/lib.rs) installs a
+handler that records VM throws for its caller before trapping. Standalone
+Wasm demos have no such handler.
 
 See [`todo/fjs-nanvm-integration.md`](../../todo/fjs-nanvm-integration.md) and [`nanvm/lib/todo/`](./todo/) for design notes.
 

@@ -54,23 +54,23 @@ has the figure measured on 2026-12-04).
   counting host and the NaNVM JS host's `read` already read the box;
   NaNVM's Rust `unbox` has no short-bigint pattern). Import arguments and
   `cross.code.*` results still cross via `nanvm_bigint`. A short bigint
-  pushed into a NaNVM container, or handed to a Native fallback inside the
-  bigint rows, still becomes a NaNVM bigint via Any's `nanvm_item` /
-  `nanvm_arg` (`Words.make_bigint`). A long one's limbs are read in place
+  pushed into a NaNVM container, or handed to `bigintLess` with a value of
+  another kind, still becomes a NaNVM bigint via Any's `nanvm_item`
+  (`Words.make_bigint`); the bigint rows have no Native fallback since
+  no-Rust 7c3. A long one's limbs are read in place
   by `Words.make_bigint`.
 - [x] The import budget: `bigSum` calls nothing (B2a never-cross short
   export). Residual: optional `linkBigInt` (B2d).
 - [x] IR-owned zero-divisor throw for divide / remainder: `Functions.throw`
   of `RangeError: Division by zero` (same text Native's `fail` records),
   no Native call on IR short or IR-long÷0 paths (B2b).
-- [x] Admit host / NaNVM bigints into the IR on each use (B2c):
-  `Words.sign` / `Words.read_words` / `Words.scratch` plus `bigint_admit`;
-  oversize hosts stay host (Native residual). `bigint_length` of a host /
-  NaNVM value keeps direct L0 `BigInt.length`; admit still uses length once
-  for its word count.
-- [ ] Later / open questions: admit once at entry (cache the IR copy) instead
-  of on each use — `ensureIr` currently re-admits every row call; design
-  still says "at entry" in places.
+- [x] Admit host bigints once, at entry (no-Rust 7e5, D9): the host writes
+  a long one's limbs into a block of the IR heap (`host_big_count` /
+  `host_big_sign` / `host_big_limbs`, `big_alloc` / `big_finish`) and
+  refuses one past NaNVM's limit there. Every row reads only bigints of
+  the IR (`ensureIr` and `bigint_length` misuse any other); `bigint_admit`
+  and the L0 `BigInt.length` import are gone. Long decimal literals are
+  read in the IR too, past the limb bound included.
 - [ ] Later cleanup (Sasha, 2026-12-06): move the bigint rows out of
   Any's IR module into a sibling module that `linkBigInt` links, as
   `linkString` links String's, redirecting the same `Native.bigint*`
