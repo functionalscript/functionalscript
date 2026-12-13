@@ -11,7 +11,7 @@ import { concat } from '../../../types/string/module.f.js'
 import { ok } from '../../../types/result/module.f.js'
 import { devOrigin } from '../../origin/module.f.js'
 import { repository } from '../../page/module.f.js'
-import { chaptersLabel, cliRoute, excluded, internalHeadings, listLinks, outputFormats, panel, panelSections, publicBlocks, referenceLabel, renderSource, routeOf, sectionsOf, siteHref, sourceFile, specDir, specPages, specRoute, specSources } from './module.f.js'
+import { chaptersLabel, cliRoute, excluded, internalHeadings, listLinks, outputFormats, panel, panelSections, publicBlocks, referenceLabel, renderSource, routeOf, sectionsOf, siteHref, sourceFile, specDir, specPages, specRoute, specSources, unlinked } from './module.f.js'
 
 /** A commit, as a build names it. @type {string} */
 const commit = '0123456789abcdef0123456789abcdef01234567'
@@ -206,8 +206,41 @@ export const proof = {
             assert(!text.includes('approval') && !text.includes('Approved') && !text.includes('Proofs'), 'sections')
             assert(text.includes('Rules') && text.includes('Reference') && text.includes('bold'), 'kept')
         },
+        // A link into the repository, on the dev site or on GitHub, is its
+        // text; a link to a page here and to any other site stays a link.
+        repository: () => {
+            const doc = page('spec/a')([
+                '# A',
+                '',
+                'Here [x](./x/README.md), the [compiler](../../fjs/README.md), the [todo `plan`](../todo/README.md),',
+                'the [file](../../fjs/stable.f.js), [a PR](https://github.com/o/r/pull/1),',
+                '[the site](https://fjs.dev/spec/design/index.html) and [MDN](https://developer.mozilla.org/).',
+                '',
+                '- [A `listed` page](./x/README.md)',
+                '- [a ![logo](https://example.com/logo.svg) listed repository page](../../fjs/README.md)',
+                '',
+            ].join('\n'))
+            const text = html(doc.article)
+            assert(text.includes('<a href="/specification/a/x/index.html">x</a>'), 'page')
+            assert(text.includes('<a href="https://developer.mozilla.org/">MDN</a>'), 'other site')
+            assert(text.includes('the compiler,'), 'directory')
+            assert(text.includes('the todo <code>plan</code>,'), 'formatted')
+            assert(text.includes('the file, a PR,'), 'file')
+            assert(text.includes('the site and'), 'dev site')
+            assert(text.includes('<li>a <img') && text.includes(' listed repository page</li>'), 'image')
+            assert(!text.includes('fjs.dev') && !text.includes('github.com'), 'no repository link')
+            assertStructurallySame(doc.links, ['/specification/a/x/index.html'])
+        },
         unparsed: () => assertStructurallySame(renderSource(href)('spec/a')('```\n'), ['error', 'spec/a/README.md: line 1: a code fence that is never closed']),
         unrendered: () => assertEq(renderSource(href)('spec/a')('[out](../../../x)\n')[0], 'error'),
+    },
+    unlinked: {
+        // A link is its children; other elements keep their tag and attributes.
+        elements: () => assertStructurallySame(
+            unlinked([['p', { id: 'a' }, 'x ', ['a', { href: 'https://fjs.dev/x' }, ['em', 'y']], ' ', ['a', { href: '/z' }, 'z'], ['br']]]),
+            [['p', { id: 'a' }, 'x ', ['em', {}, 'y'], ' ', ['a', { href: '/z' }, 'z'], ['br', {}]]]),
+        // An anchor without an address, a name, stays as it is.
+        named: () => assertStructurallySame(unlinked([['a', { id: 'n' }, 't']]), [['a', { id: 'n' }, 't']]),
     },
     // Only a link with an address, in a list item, counts.
     listLinks: () => assertStructurallySame(listLinks([['div',

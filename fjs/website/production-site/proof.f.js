@@ -302,7 +302,8 @@ export const proof = {
         assertEq(code, 0)
         assert(pageAt(site, ['specification']).includes('<h1 id="spec">Spec</h1>'), pageAt(site, ['specification']))
         const commandLine = pageAt(site, ['specification', 'command-line'])
-        assert(commandLine.includes(`href="${devOrigin}/fjs/cli.f.js"`), commandLine)
+        // The link into the repository is its text.
+        assert(commandLine.includes('See the CLI.') && !commandLine.includes(devOrigin), commandLine)
         assert(pageAt(site, ['specification', 'command-line', 'output']).includes('Output'), 'output')
         assert(pageAt(site, ['specification', 'cli']).includes('data-cli'), 'cli')
         const website = /** @type {Dir} */ (/** @type {Dir} */ (site.fjs).website)

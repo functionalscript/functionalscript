@@ -313,7 +313,12 @@ dev site reads it (`resolveTarget` in [`readme/`](./readme/module.f.js)),
 and the site gives that its URL: a page of the Specification section opens
 there; any other directory opens its page on `fjs.dev`; any other file
 opens on GitHub at the build's commit. The home page and the specification
-share it, so the home page's link to the specification opens it here.
+share it, so the home page's link to the specification opens it here. A
+Specification page then drops what the rule sends off the site: a link that
+would open on `fjs.dev` or on GitHub is shown as its text, since the site
+links only what it publishes (`unlinked` in
+[`specification/`](./production-site/specification/module.f.js)). The source
+keeps the link, so the dev site and GitHub follow it.
 
 **A script's modules are served from the same paths.** A page's script
 imports its modules root-relative, so the site copies each script and every

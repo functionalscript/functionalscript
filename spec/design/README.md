@@ -28,7 +28,9 @@ page may therefore carry what the public site leaves out, and the site skips it:
 - a paragraph that opens with a bold `**Status:**`;
 - a section whose heading is exactly `Approval`, `Design approval`,
   `Implementation evidence` or `Roadmap`, with its subsections, up to the next heading of its
-  own level or above.
+  own level or above;
+- the link of a link into the repository, whether it opens on the dev site (`fjs.dev`) or
+  on GitHub: the page shows the link's text, and the source keeps the link.
 
 Put the record of who approved a feature, and where, in an `## Approval` section
 before the page's `## Reference`, not in its prose. A heading with another name,

@@ -20,8 +20,10 @@
  * rendered; the source, and so the dev site and GitHub, keeps them.
  *
  * **One link rule for the site** ({@link siteHref}): a link to a page of
- * this section opens it here, and any other link into the repository opens
- * on the dev site, which is the repository served.
+ * this section opens it here. A link into the repository, which would open
+ * on the dev site or on GitHub, is shown as its text: the site links what
+ * it publishes, and {@link unlinked} takes the rest out of the page. The
+ * source keeps those links, so the dev site and GitHub follow them.
  *
  * @module
  *
@@ -232,6 +234,41 @@ const titleOf = nodes => {
 }
 
 /**
+ * Whether a link opens on the dev site or on GitHub, the two places the
+ * repository is served.
+ *
+ * @type {(href: string | undefined) => boolean}
+ */
+const isRepositoryLink = href => href !== undefined
+    && (href.startsWith(`${devOrigin}/`) || href.startsWith('https://github.com/'))
+
+/**
+ * `e` with each link into the repository, anywhere inside it, replaced by
+ * what it labels, so the page shows the text and does not link an
+ * unpublished page or file.
+ *
+ * @type {(e: Element) => Element}
+ */
+const unlinkElement = e => {
+    const [tag, attributes, children] = parseElement(e)
+    return [tag, attributes, ...children.flatMap(unlink)]
+}
+
+/** @type {(node: Node) => readonly Node[]} */
+const unlink = node => {
+    if (typeof node === 'string') { return [node] }
+    const [tag, attributes, children] = parseElement(node)
+    return tag === 'a' && isRepositoryLink(attributes.href) ? children.flatMap(unlink) : [unlinkElement(node)]
+}
+
+/**
+ * `nodes` without their links into the repository, each kept as its text.
+ *
+ * @type {(nodes: readonly Element[]) => readonly Element[]}
+ */
+export const unlinked = nodes => nodes.map(unlinkElement)
+
+/**
  * A source rendered with its links resolved by `href`, or why it cannot be.
  *
  * @type {(href: (dir: string) => (href: string) => Result<string, string>) => (path: string) => (text: string) => Result<SpecPage, string>}
@@ -241,7 +278,7 @@ export const renderSource = href => path => text => {
     if (blocks[0] === 'error') { return error(`${sourceFile(path)}: ${blocks[1]}`) }
     const nodes = readmeNodes(href(isDocument(path) ? parent(path) : path))(publicBlocks(blocks[1]))
     if (nodes[0] === 'error') { return error(`${sourceFile(path)}: ${nodes[1]}`) }
-    const article = readmeSection(readmeName)(nodes)
+    const article = readmeSection(readmeName)(ok(unlinked(nodes[1])))
     return ok({
         path,
         route: routeOf(path),
