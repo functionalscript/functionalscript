@@ -621,7 +621,14 @@ export const linkBrackets = program => {
         module === 'self' && (use === 'call' || use === 'code') && entries.includes(name) ? bracketBodyName(name) : null)
     const functions = program.functions.map(([k, f]) => /** @type {const} */ ([k, { ...f, body: toBody(f.body) }]))
     const constants = constantsOf.map(([k, c]) => /** @type {const} */ ([k, { ...c, value: toBody(c.value) }]))
+    // the code of an export is already its body's (`toBody`), and its bracketed entry is the export itself (Codex P2
+    // on #4564)
+    /** The export whose body `c` is, or `null`. @type {(c: string) => string | null} */
+    const exportOf = c => entries.find(k => bracketBodyName(k) === c) ?? null
+    /** The entry that the host calls for the code `c`. @type {(c: string) => string} */
+    const hostEntry = c => exportOf(c) ?? bracketCodeName(c)
     const handed = [...functions.flatMap(([, f]) => hostCodes(f.body)), ...constants.flatMap(([, c]) => hostCodes(c.value))]
+        .filter(c => exportOf(c) === null)
     const codes = handed.filter((c, i) => handed.indexOf(c) === i)
     const names = [...entries.map(bracketBodyName), ...codes.map(bracketCodeName)]
     const collide = [...program.functions, ...constantsOf].find(([k]) => names.includes(k))
@@ -631,7 +638,7 @@ export const linkBrackets = program => {
         if (t[0] !== 'call') { return t }
         const [, module, name, args] = t
         if (isHostMake(module, name) && args[0]?.[0] === 'code') {
-            return call(module, name, [['code', bracketCodeName(args[0][1])], ...args.slice(1)])
+            return call(module, name, [['code', hostEntry(args[0][1])], ...args.slice(1)])
         }
         return t
     })

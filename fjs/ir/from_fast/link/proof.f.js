@@ -578,6 +578,14 @@ export const proof = {
         // a code that is no function is refused
         assertEq(assertError(linkBrackets({ ...linked, functions: [...linked.functions, ['m3', fn([], f64, () => call('Functions', 'make_function', [codeOf('nope'), frame]))]] })),
             'nope: a code that the host calls is no function of the program')
+        // the code of an export is its body's, and the host calls the export itself, which brackets it: no
+        // `bracket.code.*` of it (Codex P2 on #4564)
+        const exported = assertOk(linkBrackets({ ...linked, functions: [...linked.functions, ...makers], exports: [...linked.exports, 'c'] }))
+        /** The body of the function `name` of `exported`. @type {(name: string) => import('../../types.ts').Term} */
+        const exportedBody = name => assertNotNullish(exported.functions.find(([k]) => k === name))[1].body
+        assertStructurallySame(exportedBody('m2'), call('self', 'any.make_function', [codeOf(bracketBodyName('c')), frame]))
+        assertStructurallySame(exportedBody('m3'), call('Functions', 'make_function', [codeOf('c'), frame]))
+        assertEq(exported.functions.filter(([k]) => k.startsWith('bracket.code.')).length, 0)
     },
     linkHeap: () => {
         assertEq(linkedHeapName('alloc'), 'heap.alloc')
