@@ -10,7 +10,8 @@ import { concat } from '../../../types/string/module.f.js'
 import { ok } from '../../../types/result/module.f.js'
 import { devOrigin } from '../../origin/module.f.js'
 import { repository } from '../../page/module.f.js'
-import { chaptersLabel, cliRoute, excluded, listLinks, outputFormats, panel, panelSections, referenceLabel, renderSource, routeOf, sectionsOf, siteHref, sourceFile, specDir, specPages, specRoute, specSources } from './module.f.js'
+import { specDir } from '../../readme/module.f.js'
+import { chaptersLabel, cliRoute, excluded, listLinks, outputFormats, panel, panelSections, referenceLabel, renderSource, routeOf, sectionsOf, siteHref, sourceFile, specPages, specRoute, specSources } from './module.f.js'
 
 /** A commit, as a build names it. @type {string} */
 const commit = '0123456789abcdef0123456789abcdef01234567'
@@ -25,7 +26,7 @@ const commit = '0123456789abcdef0123456789abcdef01234567'
 const tree = [
     { path: '.', files: ['README.md'], dirs: ['spec'] },
     { path: 'spec', files: ['README.md', 'named.md'], dirs: ['a', 'b', 'empty', 'todo', 'datajs'] },
-    { path: 'spec/a', files: ['README.md'], dirs: ['x'] },
+    { path: 'spec/a', files: ['README.md', 'README.dev.md'], dirs: ['x'] },
     { path: 'spec/a/x', files: ['README.md'], dirs: [] },
     { path: 'spec/b', files: ['README.md', 'gen.table.md', 'demo.f.js'], dirs: [] },
     { path: 'spec/empty', files: ['notes.txt'], dirs: [] },
@@ -75,6 +76,7 @@ export const proof = {
     },
     // Each directory with a README and each authored document; nothing left
     // out, generated, or without a README.
+    // A `README.dev.md` is the dev site's, not a page.
     specSources: () => assertStructurallySame(specSources(tree), ['spec', 'spec/named.md', 'spec/a', 'spec/a/x', 'spec/b']),
     sourceFile: () => {
         assertEq(sourceFile('spec/a'), 'spec/a/README.md')

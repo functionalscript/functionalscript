@@ -32,10 +32,7 @@ import { basename, concat as pathConcat, parent } from '../../../path/module.f.j
 import { error, ok } from '../../../types/result/module.f.js'
 import { devOrigin } from '../../origin/module.f.js'
 import { catalogueSection, fileHref, pageHref } from '../../page/module.f.js'
-import { readmeName, readmeNodes, readmeSection, resolveTarget } from '../../readme/module.f.js'
-
-/** Where the specification is in the repository. @type {string} */
-export const specDir = 'spec'
+import { devReadmeName, readmeName, readmeNodes, readmeSection, resolveTarget, specDir } from '../../readme/module.f.js'
 
 /** The section's route on the site, which the header links. @type {string} */
 export const specRoute = 'specification'
@@ -85,7 +82,7 @@ export const specSources = tree => tree
     .flatMap(walked => [
         ...(walked.files.includes(readmeName) ? [walked.path] : []),
         ...walked.files
-            .filter(name => isDocument(name) && name !== readmeName && !name.startsWith('gen.'))
+            .filter(name => isDocument(name) && name !== readmeName && name !== devReadmeName && !name.startsWith('gen.'))
             .map(name => pathConcat(walked.path)(name)),
     ])
 
