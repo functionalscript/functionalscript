@@ -327,8 +327,8 @@ separate workflow step. The additional `cov` job caches isolated Node coverage
 by dependency manifest and synchronizes successful manifests in one batch at
 the end of a run when permitted; `node` runs the full source test suite with
 its own successful-check cache. The Ubuntu ARM64 lookup job checks all thirteen
-test jobs by root tree and job ID. `node` builds and uploads a fresh tarball
-when either `node` or `package` misses.
+test jobs by root tree and job ID. The uncached `pack` job builds and uploads
+a fresh tarball when `package` misses, and is no test job itself.
 The `self-compile` job compiles the compiler with itself and compares the two
 writes; it is a job of its own, with a longer limit than the others, and one
 cached check.
