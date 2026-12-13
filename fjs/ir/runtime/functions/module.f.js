@@ -144,9 +144,9 @@ const functionsOf = block => [
     // `heap.take_thrown`, and the code traps (no-Rust 7b3, host-boundary-inventory.md D6).
     ['throw', slot('store', fn([own('v', any)], never, v =>
         let_('thrown', call('Heap', 'throw_value', [['op', 'release', [v]]]), () => trap('thrown'))))],
-    // A call of `f` on `args`: its code's for a function of the IR heap, and the host's `call` for one of the host's,
-    // which borrows `args` of either heap and reads an IR array through `any.length` and `any.host_raw_item` (no-Rust 7b1,
-    // host-boundary-inventory.md D1 B, D2): no NaNVM copy of the arguments.
+    // A call of `f` on `args`, an array of the IR heap: its code's for a function of the IR heap, and the host's `call`
+    // for one of the host's, which borrows `args` and reads it through `any.length` and `any.host_raw_item` (no-Rust
+    // 7b1, host-boundary-inventory.md D1 B, D2): no NaNVM copy of the arguments.
     ['call', fn([['f', func], ['args', array]], any, (f, args) => if_(isIrFunctionTerm(unseal(f)),
         let_('p', call('Heap', 'check', [block(unseal(f))]), p => codeWord(p, w =>
             call_ref(code_at(functionCode, and(w, n(0x7FFF_FFFFn))), [f, args]))),
