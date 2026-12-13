@@ -601,9 +601,10 @@ An untagged template is a primary expression. The shared tokenizer supplies
 cooked head, middle and tail tokens, preserving object and function braces
 inside full-expression substitutions. The compiler tokenizer checks the source
 escape policy before these chunks reach the syntax reader. The reader lowers
-each substitution to an internal unary `String` node and joins it and every
-chunk with left-associated binary `+`, including empty chunks. The fold maps
-that conversion to the existing AST operation, independently of source names.
+each substitution to an internal unary `String` node. It joins these nodes
+and nonempty cooked chunks in source order with left-associated binary `+`.
+A lone substitution keeps its `String` node. The fold maps that conversion
+to the existing AST operation, independently of source names.
 A template without substitutions is its cooked string. Tagged templates have
 no suffix production, so the grammar refuses them where their template starts.
 
