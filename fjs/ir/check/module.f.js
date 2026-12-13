@@ -1385,7 +1385,7 @@ const unsigned = (env, { params, result }) => {
 const shown = ({ params, result }) => `(${params.map(p => `${isOwn(p) ? 'own ' : ''}${p[0]}: ${show(p[1])}`).join(', ')}) -> ${show(result)}`
 
 /** Whether two signatures take the same parameters, each owned or borrowed alike, and answer the same result. @type {(a: Signature, b: Signature) => boolean} */
-const sameShape = (a, b) => a.params.length === b.params.length
+export const sameShape = (a, b) => a.params.length === b.params.length
     && a.params.every((p, k) => equal(p[1], b.params[Number(k)][1]) && isOwn(p) === isOwn(b.params[Number(k)]))
     && equal(a.result, b.result)
 

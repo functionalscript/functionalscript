@@ -264,7 +264,14 @@ const groupFile = (shared, bundle) => g => {
     const cases = casesOf(g).flatMap(c => orders(g)(c).map(([name, args]) => /** @type {const} */ ([c, name, caseExp(shared)(g)(args)])))
     /** @type {readonly Exp[]} */
     const roots = [...used.map(([, node]) => node), ...cases.map(([, , e]) => e)]
-    const runtime = roots.some(root => needsRuntime(root)) ? bundle(runtimeUsesOf(roots)) : undefined
+    // Compare every native `in` result with the shared FJS body, including the thrown value.
+    const membership = hasEntry(g, 'key')
+    const requested = runtimeUsesOf(roots)
+    /** @type {RuntimeUses['operators']} */
+    const operators = membership ? [...requested.operators, 'in'] : requested.operators
+    const runtime = membership || roots.some(root => needsRuntime(root))
+        ? bundle({ ...requested, operators }) : undefined
+    const rt = /** @type {const} */ (['{}', []])
     // An initializer is printed against the bindings established before
     // it, so a `ref` to an earlier shared value clones that binding
     // rather than constructing a second object. Printed without them the
@@ -277,11 +284,18 @@ const groupFile = (shared, bundle) => g => {
     let statements = []
     for (const [c, name, e] of cases) {
         const scope = unwrap(scopeOf(e, undefined, runtimeName, bindings, known, links))
-        const [check, expected] = assertion(c.expected)(name)(`scope(|| ${braced(scope.lines)})`)
-        statements = [...statements, ...emit(c.rust)([...scope.statics, check].join('\n'))]
+        const result = `scope(|| ${braced(scope.lines)})`
+        // Bind the reference graph's runtime object to the one this group built.
+        const reference = e instanceof Array && e[0] === 'in'
+            ? unwrap(scopeOf(['()', ['.', rt, 'in'], [e[1], e[2]]], undefined, runtimeName, [...bindings, [rt, runtimeName]], scope.literals, links))
+            : undefined
+        const [check, expected] = assertion(c.expected)(name)(reference === undefined ? result
+            : `{ let actual = ${result}; assert_eq!(actual, scope(|| ${braced(reference.lines)})); actual }`)
+        statements = [...statements, ...emit(c.rust)([...scope.statics, ...(reference?.statics ?? []), check].join('\n'))]
         if (c.rust === undefined) {
-            known = scope.literals
+            known = reference?.literals ?? scope.literals
             uses = bothUses(bothUses(uses, scope.uses), usesOf(expected))
+            if (reference !== undefined) { uses = bothUses(uses, reference.uses) }
         }
     }
     return [

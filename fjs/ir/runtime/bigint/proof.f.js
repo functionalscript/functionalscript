@@ -9,14 +9,14 @@
 
 import { assertEq } from '../../../asserts/module.f.js'
 import { native } from '../../native/module.f.js'
-import { functions, imports, rows } from './module.f.js'
+import { functions, imports, nanvmThrow, rows } from './module.f.js'
 
 export const proof = /** @type {const} */ ({
     // Every row is defined, and is a row of L1's natives.
     rows: () => {
-        const names = functions(b => b).map(([k]) => k)
+        const names = functions(b => b, nanvmThrow).map(([k]) => k)
         assertEq(rows.filter(k => !names.includes(k)).join(), '')
         assertEq(rows.filter(k => native.functions.find(([j]) => j === k) === undefined).join(), '')
     },
-    imports: () => assertEq(imports.map(([k]) => k).join(), 'BigInt,Words,Functions,Native'),
+    imports: () => assertEq(imports.map(([k]) => k).join(), 'Words,Functions,Native'),
 })

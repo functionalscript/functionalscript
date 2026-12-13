@@ -14,7 +14,7 @@ At `a9b9893` there were five algorithms in about ten places:
   `pick` and `below` over it.
 - **xorshift32** — `words`, the same closure with the same comment, in
   [`fjs/ir/runtime/string`'s `heap.proof.mjs`](../../ir/runtime/string/heap.proof.mjs)
-  and in [`fjs/ir/l0/host/nanvm`'s `nanvm.test.mjs`](../../ir/l0/host/nanvm/nanvm.test.mjs).
+  (and NaNVM's `nanvm.test.mjs` until no-Rust 7e removed it).
 - **A linear congruential step** with the Numerical Recipes constants —
   `random`, verbatim, in [`fjs/ir/runtime/heap`'s `proof.mjs`](../../ir/runtime/heap/proof.mjs)
   and its [`paged.proof.mjs`](../../ir/runtime/heap/paged.proof.mjs), while

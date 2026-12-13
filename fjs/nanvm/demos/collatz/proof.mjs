@@ -23,6 +23,8 @@ export const proof = {
                 numberRemainder: () => { throw new Error('Collatz called the host remainder') },
             },
         })
+        // the host reads the IR's result through the program's readers (no-Rust 7c1)
+        h.bind?.(exports)
         if (typeof exports.init === 'function') { exports.init() }
         h.keep()
         const invoke = exports[irExportName]

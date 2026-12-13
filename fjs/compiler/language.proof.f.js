@@ -49,7 +49,7 @@ export const proof = {
         assertEq(compileSource('export default (n) => { switch (n[0]) { case 1: case 2: { return 1; } case 3: { throw 3; } default: { return 0; } } };')('output.js'), "export default ($0)=>{const $1=$0[0];if($1===1||$1===2){return 1;}if($1===3){throw 3;}return 0;};")
         assertEq(compileSource('export default (n) => { switch (n[0]) { case 1: { const x = [1]; return [x, x]; } } const y = [2]; return y; };')('output.js'), 'const $0=(()=>{const $1=[1];return [$1,$1];})();const $2=[2];export default ($3)=>$3[0]===1?$0:$2;')
         assertEq(compileSource('export default (n) => { switch (n[0]) { case 1: case 2: { return 1; } case 3: { throw 3; } default: { return 0; } } };')('output.edag.data.js'), "const $0=[\".\",[\"arg\",0],0];export default [\"{}\",[[\":\",\"default\",[\"=>\",1,[],[\"?:\",[\"||\",[\"===\",$0,1],[\"===\",$0,2]],1,[\"?:\",[\"===\",$0,3],[\"throw\",3],0]]]]]];")
-        assert(graphSource('export default (n) => { switch (n[0]) { case 1: case 2: { return 1; } case 3: { throw 3; } default: { return 0; } } };')('output.rs').includes("        let _b1: Any = (Any::dot(Any::argument(_args, 0), f64_any(0x0)).end())?;\n        if Any::to_boolean(&(Any::logical_or((strict_eq(_b1.clone(), f64_any(0x3ff0000000000000)))?, || strict_eq(_b1.clone(), f64_any(0x4000000000000000))))?) { Ok(f64_any(0x3ff0000000000000)) } else { if Any::to_boolean(&(strict_eq(_b1.clone(), f64_any(0x4008000000000000)))?) { Err(f64_any(0x4008000000000000)) } else { Ok(f64_any(0x0)) } }"))
+        assert(graphSource('export default (n) => { switch (n[0]) { case 1: case 2: { return 1; } case 3: { throw 3; } default: { return 0; } } };')('output.rs').includes("        let _b1: Any = (Any::dot_index(&Any::lend_argument(_args, 0), Index::Element(0)).end())?;\n        if Any::to_boolean(&(Any::logical_or((strict_eq(_b1.clone(), f64_any(0x3ff0000000000000)))?, || strict_eq(_b1.clone(), f64_any(0x4000000000000000))))?) { Ok(f64_any(0x3ff0000000000000)) } else { if Any::to_boolean(&(strict_eq(_b1.clone(), f64_any(0x4008000000000000)))?) { Err(f64_any(0x4008000000000000)) } else { Ok(f64_any(0x0)) } }"))
         assertEq(jsonRefused('export default (n) => { switch (n) { case 1: { return 1; } } return 2; };'), 'output.json - error: callable materialization requires a target compile/load boundary')
     },
     // JSON denotes a tree, so a node the export reaches twice is written
@@ -502,7 +502,7 @@ export const proof = {
             /** @type {string} */
             const declarations = 'const make = x => () => x; '
             const source = declarations + 'export default [`${() => 1}`, `${[() => 1, 2]}`, `${make(1)}:${make(2)}`];'
-            const expansion = declarations + 'export default ["" + String(() => 1) + "", "" + String([() => 1, 2]) + "", "" + String(make(1)) + ":" + String(make(2)) + ""];'
+            const expansion = declarations + 'export default [String(() => 1), String([() => 1, 2]), String(make(1)) + ":" + String(make(2))];'
             assertEq(compileSource(source)('output.json'), compileSource(expansion)('output.json'))
             assertEq(compileSource(source)('output.edag.data.js'), compileSource(expansion)('output.edag.data.js'))
             fjsRoundTrip(source)
@@ -529,16 +529,17 @@ export const proof = {
             assertEq(compileSource(source)('output.json'), '[false,true,1,"yes","7","true"]')
             fjsRoundTrip(source)
         },
-        // Empty chunks stay in the initial lowering, including both ends of
-        // a single substitution and the middle of adjacent substitutions.
+        // Skip empty text at either end and between adjacent substitutions.
+        // Even an empty string used as a substitution keeps its conversion.
         graphAndOutputs: () => {
             for (const [expression, expansion] of /** @type {const} */ ([
                 ['``', '""'],
                 ['`abc`', '"abc"'],
-                ['`${1}`', '"" + String(1) + ""'],
-                ['`${1}${2}`', '"" + String(1) + "" + String(2) + ""'],
+                ['`${1}`', 'String(1)'],
+                ['`${1}${2}`', 'String(1) + String(2)'],
+                ['`${1}:${2}`', 'String(1) + ":" + String(2)'],
                 ['`a${""}b`', '"a" + String("") + "b"'],
-                ['`${`${1}`}!`', '"" + String("" + String(1) + "") + "!"'],
+                ['`${`${1}`}!`', 'String(String(1)) + "!"'],
             ])) {
                 const source = `export default ${expression};`
                 const explicit = `export default ${expansion};`
@@ -547,7 +548,7 @@ export const proof = {
                 }
                 fjsRoundTrip(source)
             }
-            assertEq(compileSource('export default `${1}${2}`;')('output.edag.data.js'), 'export default ["{}",[[":","default",["+",["+",["+",["+","",["String",1]],""],["String",2]],""]]]];')
+            assertEq(compileSource('export default `${1}${2}`;')('output.edag.data.js'), 'export default ["{}",[[":","default",["+",["String",1],["String",2]]]]];')
             assertEq(fjsRoundTrip('export default `hello ${1}!`;'), 'export default "hello "+String(1)+"!";')
             fjsRoundTrip('const s = {}; export default x => () => `head${x ? s : "no"}tail`;')
             const rust = graphSource('export default `hello ${1}!`;')('output.rs')

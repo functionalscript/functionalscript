@@ -94,8 +94,8 @@ base. A module needing a table only for itself can define its own.
 The host reads three unsigned LEB128 values from `fjs.layout`, in order:
 data bytes, scratch bytes and table entries. Scratch is separate from
 static string payloads and supports word operations such as
-`Words.read_words`. The [layout reader](../wasm/layout.mjs) supplies zero
-for absent fields. The loader must provide the required resources before
+`Words.read_words`. The [layout codec](../wasm/layout/module.f.js) reads
+an absent section as zeros and refuses a malformed one. The loader must provide the required resources before
 instantiation; `data_base` must preserve the alignment of static blocks.
 
 ## Locate a mismatch
