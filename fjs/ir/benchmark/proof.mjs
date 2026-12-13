@@ -231,7 +231,8 @@ const gated = compiled => {
             const h = counting(values, data, entries, emitB, scratch)
             /** @type {(k: string, f: unknown) => unknown} */
             const gate = (k, f) => typeof f !== 'function' || !taken.includes(`l0.${k}`) ? f : (/** @type {readonly unknown[]} */ ...xs) => {
-                if (!allowed.includes(`l0.${k}`)) { throw `called l0.${k}` }
+                // a call outside the open budget is refused
+                assertEq(`called l0.${k}: ${allowed.includes(`l0.${k}`)}`, `called l0.${k}: true`)
                 return f(...xs)
             }
             return { ...h, imports: /** @type {typeof h.imports} */ (Object.fromEntries(Object.entries(h.imports).map(([k, f]) => [k, gate(k, f)]))) }
