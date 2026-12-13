@@ -226,6 +226,19 @@ fn member_access_borrows_its_receiver() {
     assert!(found.to_boolean());
 }
 
+/// `||` and `&&` decide on the operand they hold, then return it or drop it.
+#[test]
+fn logical_operators_decide_on_the_operand_they_hold() {
+    let text = || -> Any { String::from_utf8("hello").into() };
+    let zero = || BigInt::from(0u64).to_any();
+    let (kept, dropped) = (text(), zero());
+    assert_eq!(borrowed(|| kept.logical_or(|| n(1.0))), text());
+    assert_eq!(borrowed(|| dropped.logical_or(|| n(1.0))), n(1.0));
+    let (kept, dropped) = (zero(), text());
+    assert_eq!(borrowed(|| kept.logical_and(|| n(1.0))), zero());
+    assert_eq!(borrowed(|| dropped.logical_and(|| n(1.0))), n(1.0));
+}
+
 #[test]
 fn l0_kind_borrows_an_owned_string() {
     let text: Any = String::from_utf8("hello").into();
