@@ -64,6 +64,40 @@ are historical for numeric loops once Any is linked — see
   faster than on the arena and no program is slower. See
   [After H4d](#after-h4d-paged-heap-opt-in).
 
+## Baseline after no-Rust 7e5 (S1, `main` at `cff4619f27`)
+
+Measured 2026-12-13 on `main` at commit `cff4619f27`, after the whole
+no-Rust step 7 stack (#4509 to #4555) merged. This is the baseline for
+the post-step-7 performance work (S4 in
+[after-step-7.md](./after-step-7.md)); later runs compare to it.
+
+Method, so the numbers can be redone on another machine:
+
+- `node doc/sasha-gil/ir/benchmark.run.mjs table B` from the repository
+  root: emit B, the paged heap, every program loaded through
+  `loadAdmitting` (its arguments admitted into the IR heap), the
+  counting host only (NaNVM's `.wasm` host is gone since #4533).
+- Node 26.15.0 on Linux x64, 4 CPUs (a cloud container). One run; the
+  noise between runs is about 20%, so compare ratios, not single values.
+
+| Program | JavaScript | Typed IR as WASM | IR on the counting host | Counting / JavaScript |
+| --- | --- | --- | --- | --- |
+| `sumTo` | 25.4 µs | 5.2 µs | 21.2 µs | 1× |
+| `sumToAny` | 31.2 µs | | 138.1 µs | 4× |
+| `fib` | 400 ns | 45 ns | 595 ns | 1× |
+| `readFields` | 28.0 µs | | 769.5 µs | 28× |
+| `callMany` | 2.7 µs | | 2.82 ms | 1030× |
+| `callLocal` | 2.6 µs | | 88.2 µs | 34× |
+| `shortOps` | 20.3 µs | | 720.2 µs | 35× |
+| `repeat` | 3.7 µs | | 82.5 µs | 22× |
+| `longArray` | 3.2 µs | | 38.0 µs | 12× |
+| `bigSum` | 7.4 µs | | 146.8 µs | 20× |
+
+`callMany` is the outlier: each call of its host callee goes through
+`l0.call`, the only L0 import a benchmark program still makes while it
+runs (see the `exit` proof in
+[`fjs/ir/benchmark/proof.mjs`](../../../fjs/ir/benchmark/proof.mjs)).
+
 ## After admission at entry (no-Rust 7e)
 
 Measured 2026-12-12 on this container, on the branch of no-Rust 7e's

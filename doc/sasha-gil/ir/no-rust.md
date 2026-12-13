@@ -1,14 +1,49 @@
 # A runtime with no Rust: what is left, and in what order
 
-2026-12-07. The inventory and budget below describe the declarations on
-[main at fc311d9d1e](https://github.com/functionalscript/functionalscript/tree/fc311d9d1e).
-The [remaining work](#remaining-preference-order) distinguishes expected
-changes from verified results. Track progress in
-[the runtime issue](../../../fjs/ir/todo/no-rust.md).
+2026-12-13. The [exit test](#december-13-the-exit-test) and the budget
+below were run on
+[main at cff4619f27](https://github.com/functionalscript/functionalscript/tree/cff4619f27),
+after no-Rust step 7 (#4509 to #4555) merged. Sections from the 2026-12-07
+plan that are now history say so. Track progress in
+[the runtime issue](../../../fjs/ir/todo/no-rust.md); the work after step 7
+is planned in [after-step-7.md](./after-step-7.md).
 
-## December 9 checkpoint
+## December 13: the exit test
 
-The combined source revision [0d4aecea3515](https://github.com/functionalscript/functionalscript/tree/0d4aecea3515f6e73332606a6059b004802879f9) includes #4383, #4384, #4385, #4386, #4395, #4396, #4405, #4406, #4407, #4413 and #4416. Number formatting and parsing are implemented on the default IR path; their host proofs reject Native conversion calls. The declared benchmark budget still lists only `callMany` with six NaNVM call names, excluding admission and result conversion. This is a source audit, not a fresh execution of the combined proofs. Keep the measured baseline below until the combined proof runs are recorded.
+Run on `main` at `cff4619f27` by the `exit` and `exitBoundary` entries of
+[`fjs/ir/benchmark/proof.mjs`](../../../fjs/ir/benchmark/proof.mjs), as a
+host proof (`node --test fjs/emergent_testing/js-only.mjs`). No Rust
+module exists in the run: NaNVM's `.wasm` host was deleted in #4533, and
+every program loads through the JavaScript
+[loader](../../../fjs/ir/l0/host/load.mjs) on the counting host.
+
+- **Every import is the documented host's.** Each benchmark program's
+  module imports only `fjs:l0` names, and each is one the counting host
+  provides (`memory`, `table`, `data_base`, `table_base` and the 18 L0
+  functions a program can reach). No `fjs:l1-native` import is left.
+- **Each phase calls only what its budget lists.** The proof refuses
+  every L0 import of the module, then lets one phase's names through:
+
+  | Phase | L0 calls |
+  | --- | --- |
+  | Start-up (`init`, first strings) | none |
+  | Admission of the arguments | none |
+  | Export call | none, except `callMany`: `call` (its host callee) |
+  | Result read and release | none |
+  | A thrown value taken by the host | `make_string` (the error's text crosses; S2 step 2 removes it) |
+
+- **Host values both ways, callbacks, throws and recovery.** A host
+  function passed into the IR is called back (`apply`, through `call`);
+  an IR closure read by the host is kept and called from JavaScript; a
+  throw in the IR reaches the host as a trap with `has_thrown()`, the
+  host reads the thrown `TypeError`, recovers, and the kept closure still
+  answers. The host then releases it.
+
+The two calls left are host capabilities, not Rust: `call` runs a
+function of the host's, and `make_string` is the last crossing maker,
+which [S2](./after-step-7.md) deletes with `linkCrossing`. The timings of
+the same revision are the
+[S4 baseline in benchmark.md](./benchmark.md#baseline-after-no-rust-7e5-s1-main-at-cff4619f27).
 
 ## Summary
 
@@ -22,26 +57,22 @@ The combined source revision [0d4aecea3515](https://github.com/functionalscript/
   #4315), and short / long IR bigint arithmetic plus conversions (step 6 so
   far; #4355). Numeric loops, string-only loops, IR container loops and local
   function calls call nothing of NaNVM's while they run.
-- **Still Hard (product runtime):** Ref counts of every remaining NaNVM
-  handle; `Units.make_string` / `Words.make_bigint` for values that still
-  cross (long IR / container / Native-fallback paths — not short export
-  results: `bigSum` is empty via never-cross); host `call` / function
-  reads / `throw` / brackets; `memory` / `data_base` / trap text; Native
-  number rows; bigint fallbacks and L0 `BigInt.length` on host / NaNVM bigints
-  (admit's word count and host `bigint_length`).
-  Host objects at entry still use NaNVM containers (`readFields`).
-- **Temporary forks (do not over-clean):** `withHeap`, the mixed short /
-  IR / NaNVM string surfaces, and `linkCrossing`. They retire with step 7
-  when the last NaNVM consumer goes, not as a string-path cleanup ahead of
-  seal / checker work.
+- **No Rust is left in a run (step 7, 2026-12-13).** Host calls pass
+  the IR's argument array, throws and brackets are the IR heap's, the
+  JavaScript loader supplies memory, table and trap text, host inputs
+  and host callee answers are copied into the IR, and NaNVM's `.wasm`
+  host is gone. See [the exit test](#december-13-the-exit-test).
+- **What is left is host capability or a temporary fork:** `call` and
+  Ref counts for host functions; the crossing makers (`make_string` and
+  the `nanvm_*` paths) behind `linkCrossing`; `withHeap`; the opt-out
+  flags `containers: false` / `functions: false`. S2 of
+  [after-step-7.md](./after-step-7.md) removes the forks.
 - **The import budget makes the distance measurable.** A host proof runs
   the benchmark programs on the counting host, records which functions of
   NaNVM each one calls, and refuses both a new call and a budget entry
   that is no longer called, so the budget only shrinks.
-- **Next.** Verify the combined object, bigint and number changes. Verify the completed
-  numerical conversions and share the loader independently. The remaining
-  host calls, throws and ownership obligations determine when step 7 can
-  remove the dual runtime.
+- **Next.** S2 (remove the temporary forks), then S3 (settle the names
+  and the contract), per [after-step-7.md](./after-step-7.md).
 
 ## The goal
 
@@ -51,9 +82,9 @@ brackets of a call and a trap's text), and no `.wasm` built from Rust. The
 import budget of every benchmark program is empty, and so is the budget
 of the module's start-up.
 
-NaNVM itself is not removed by this goal. It stays a VM of its own, and it
-may stay a second host in tests, where a difference from it is a bug in
-one of the two.
+NaNVM itself is not removed by this goal. It stays a VM of its own. It
+no longer runs as a second host in the IR's tests: that differential run
+ended with #4533 ([open question 1](#open-questions)).
 
 ## Classes
 
@@ -73,24 +104,25 @@ revision under test.
 Each row is a group of NaNVM's imports that a linked program may still
 need, as [`fjs/ir/l0`](../../../fjs/ir/l0/module.f.js) and
 [`fjs/ir/native`](../../../fjs/ir/native/module.f.js) declare them, with
-its class and the work that removes it.
+its class and the work that removes it. Rows marked done (step 7) are
+kept so the links from older notes still land.
 
 | Group | Imports / surface | Class | Why it remains | Removes it |
 | --- | --- | --- | --- | --- |
-| Host objects | `find`, `item` (and related container reads on a host value) | Hard → done for `readFields` | Host plain objects are admitted with `any.ir_object` at entry | Host→IR copy at entry ([heap-containers.md](../../../fjs/ir/todo/heap-containers.md) follow-up); host arrays still NaNVM |
-| Host call + arg array | `begin_array`, `push`, `seal`, `call`, `dup_ref`, `drop_ref` | Hard | `callMany`'s callee is the host's; IR args are copied into a NaNVM array for that call | Step 7 (host call without NaNVM objects) |
-| Host / NaNVM function reads | `frame`, `text`, `length`, `make_function` (plus the adapter's `invoke`) | Hard | A NaNVM / host function still answers `frame` / `text` / `length` through L0; an IR function that crosses becomes NaNVM's `make_function` of its wrapped entry ([functions/module.f.js](../../../fjs/ir/runtime/functions/module.f.js)) | Step 7 ([functions-in-ir.md](../../../fjs/ir/todo/functions-in-ir.md); [functions.md](./functions.md)) |
-| Throw + brackets | `throw`, host `has_thrown` / `thrown`, `enter` / `leave` / `recover` | Hard | Thrown value and recovery stay NaNVM's while any NaNVM handle lives | Step 7 ([functions.md, choice 5](./functions.md#5-the-thrown-value); [functions-in-ir.md](../../../fjs/ir/todo/functions-in-ir.md)) |
-| Crossing makers | `Units.make_string`, `Words.make_bigint`; container makers used by `nanvm_made` / `nanvm_made_object` (`begin_array`, `push`, `begin_object`, `push_property`, `seal`); and the `nanvm_*` park / copy paths | Hard (also a temporary fork) | Required wherever an IR value still meets a NaNVM consumer (e.g. an IR object as a host-function argument → `nanvm_object`); hosts trap an IR box with `not a value` ([containers/module.f.js](../../../fjs/ir/runtime/containers/module.f.js)) | Step 7 deletes `linkCrossing` / park once no consumer remains ([crossing.md](./crossing.md); [deep-crossing.md](../../../fjs/ir/todo/deep-crossing.md)) |
-| BigInt residual | `Words.make_bigint` (long IR / container crossing paths); Native `stringToBigInt` for text that is not decimal digits | Hard | Short results stay IR-only on the `linkCrossing` export path (**never-cross**; `bigSum` empty); IR÷0 / rem-0 throw in the IR through `Functions.throw`, with no Native call; host bigints are admitted once at entry (no-Rust 7e5) and every row reads only bigints of the IR, so `bigint_admit` and L0 `BigInt.length` are gone ([bigint/module.f.js](../../../fjs/ir/runtime/bigint/module.f.js)) | The crossings go with S2 of the post-step-7 plan |
-| Number rows | `numberRemainder`, `numberShiftRight`, `numberAnd`, `numberToString`, `stringToNumber` | Hard | General cases still Rust; not in today's benchmark budgets (Collatz still cares about `numberToString`) | Step 5 ([number-rows-in-ir.md](../../../fjs/ir/todo/number-rows-in-ir.md)) |
-| Ref | `dup_ref`, `drop_ref`, `same_ref`, `kind_ref` | Hard | Counts of every remaining NaNVM reference (kinds 4–8); IR refs (9–13) go to Heap | Step 7 |
-| Memory / loader | `memory`, `data_base`, `reserve`, `trap_text_*` | Hard | NaNVM's `.wasm` (or a NaNVM-shaped counting host) still owns memory and misuse text; static UTF-16 needs 8-aligned `data_base` | Step 7 + [one-loader.md](../../../fjs/ir/l0/host/todo/one-loader.md) |
-| Shared NaN-box layout | short string and NaNVM kind nibbles 4–8 shared with Rust `abi.rs`; IR kinds 9–13 and the short-bigint box (tag bit 0) are IR-only (Rust `unbox` has no short bigint) | Hard (layout) | Dual ownership of the shared scalar / short-string / dyn-ref layout until only an IR host remains | Step 7 (IR owns the ABI; Rust copy becomes test-host-only) |
+| Host objects | `find`, `item` on a host value | Done (step 7) | Host arrays and objects are deep-copied into the IR at entry (7c2a, #4510; `loadAdmitting`), so no container read reaches the host | — |
+| Host call + arg array | `call`, `dup_ref`, `drop_ref` | Host capability | `callMany`'s callee is the host's; since 7b1 (#4472) it reads the IR's argument array through exported runtime functions, so no NaNVM array is built | Stays: a host function is the host's |
+| Host / NaNVM function reads | `frame`, `text`, `length`, `make_function` | Done (step 7) | IR functions are read by the host as borrowed wrappers and kept with a root (7c2b, #4515); host callee answers holding an IR function are tied to the function that answered (7e5c1, #4552) | — |
+| Throw + brackets | `throw`, `has_thrown` / `thrown`, `enter` / `leave` / `recover` | Done (step 7) | Thrown values live in the IR heap (7b3, #4480); brackets are inside the exports (L3, #4502). Taking a thrown value still crosses its text (`make_string`) | S2 step 2 (the crossing) |
+| Crossing makers | `Units.make_string`; the `nanvm_*` park / copy paths | Temporary fork | Every value a program meets is the IR's since 7e5, but `linkCrossing` still wraps L0 / L1 entries, and a thrown value read by the host crosses | S2 step 2 deletes `linkCrossing` / park ([crossing.md](./crossing.md)) |
+| BigInt residual | `Words.make_bigint` (long IR / container crossing paths) | Temporary fork | Short results stay IR-only on the `linkCrossing` export path (**never-cross**; `bigSum` empty); IR÷0 / rem-0 throw in the IR through `Functions.throw`, with no Native call; host bigints are admitted once at entry (no-Rust 7e5) and every row reads only bigints of the IR, so `bigint_admit` and L0 `BigInt.length` are gone ([bigint/module.f.js](../../../fjs/ir/runtime/bigint/module.f.js)) | The crossings go with S2 of the post-step-7 plan |
+| Number rows | `numberRemainder`, `numberShiftRight`, `numberAnd`, `numberToString`, `stringToNumber` | Done (step 5) | In the IR since #4386, #4396, #4405, #4406, #4413, #4416; no `fjs:l1-native` import is left (7d4, #4525) | — |
+| Ref | `dup_ref`, `drop_ref`, `same_ref`, `kind_ref` | Host capability | Counts of host functions only (no NaNVM handle is left); IR refs (9–13) go to Heap | Stays while host functions are host cells |
+| Memory / loader | `memory`, `data_base`, `table`, `table_base` | Done (step 7) | The JavaScript loader supplies them ([load.mjs](../../../fjs/ir/l0/host/load.mjs), 7e); trap text is the host's | — |
+| Shared NaN-box layout | NaN-box nibbles, short strings, short bigints | Done (step 7, D7) | The IR modules are authoritative; hosts read their exported constants | S3 (contract and names) |
 | `withHeap` + String | Any / String `withHeap`, `linkString` after `linkAny`; L0 String's `make_string` is under Crossing | Temporary fork | Since no-Rust 7e5c3 every string a program holds is the IR's: the IR heap String module exports `length` / `unit` / `from_unit` / `concat` / `substring`, `linkString` redirects each of them (`from_unit` too), and no row falls back to L0's String; a string of the host's is misuse ([string/heap.f.js](../../../fjs/ir/runtime/string/heap.f.js)) | The crossings go with S2 of the post-step-7 plan |
-| `linkCrossing` | pipeline after `linkHeap` | Temporary fork | Wraps every owned / borrowed value that enters L0 / L1 | Step 7 |
+| `linkCrossing` | pipeline after `linkHeap` | Temporary fork | Wraps every owned / borrowed value that enters L0 / L1 | S2 step 2 |
 | Opt-out flags | `containers: false`, `functions: false` | Temporary fork | Kept for proofs. Under `functions: false` the counting host still admits long host strings through Any's builders. Under `containers: false` the program exports no admission, so String's rows refuse a long host string (no-Rust 7e5c3; [load.mjs](../../../fjs/ir/l0/host/load.mjs)) | S2 step 1 of the post-step-7 plan removes both |
-| Dual-host proofs / budget | `benchmark/proof.mjs`, `nanvm.test.mjs`, crossing / containers / functions / bigint host proofs | Test / demo | Encode the dual-host contract (IR box must never reach NaNVM unboxed) | May remain as a differential second host after step 7 (open question) |
+| Budget proofs | `benchmark/proof.mjs` (budget, `exit`, `exitBoundary`), crossing / containers / functions / bigint host proofs | Test / demo | The counting host is the only host; the NaNVM differential run ended with #4533 | Stay as regression checks |
 | Trackers | this note, [`fjs/ir/todo/no-rust.md`](../../../fjs/ir/todo/no-rust.md), step todos | Doc / todo | Roadmap and checklists | Updated as steps land |
 
 Already off NaNVM for default programs (keep the todos; do not re-open as
@@ -112,22 +144,19 @@ compares both with a budget written in the proof. A call outside the
 budget fails, and so does a budget entry that the program no longer calls,
 so the change that removes a call also removes it from the budget.
 
-The budget declared at the baseline revision:
+The budget at `main` `cff4619f27` (the exit test above splits it by
+phase):
 
-| Program | Calls of NaNVM |
+| Program | L0 calls |
 | --- | --- |
 | (start-up) | none |
-| `sumTo`, `sumToAny`, `fib`, `shortOps`, `repeat`, `callLocal`, `longArray` | none |
-| `readFields` | none (host object admitted at entry) |
-| `callMany` | `begin_array`, `call`, `dup_ref`, `drop_ref`, `push`, `seal` |
-| `bigSum` | none |
+| `sumTo`, `sumToAny`, `fib`, `shortOps`, `repeat`, `callLocal`, `longArray`, `readFields`, `bigSum` | none |
+| `callMany` | `call` |
 
 It records names, not counts: a count changes with every lowering lever,
-and the timings in benchmark.md already show the cost. It records what a
-program calls, not what it imports: the emitter imports every function of
-each interface today, whether a program reaches it or not, so a static
-check waits for the emitter to import only what is reached (a candidate in
-[Later](#later)).
+and the timings in benchmark.md already show the cost. Since 7d1 (#4521)
+the emitter imports only the functions a program reaches, and the
+`imports` entry of the proof pins the import section as well.
 
 ## The order
 
@@ -166,9 +195,10 @@ The original step numbers are stable so the implementation notes can link here. 
 
 ### Remaining (preference order)
 
-#### What changes when the pending work lands
+#### What changes when the pending work lands (2026-12-07, history)
 
-The baseline above is pinned to `fc311d9d1e`. These projections assume
+Landed with step 7; kept as the plan of record. The baseline it speaks of
+was pinned to `fc311d9d1e`. These projections assume
 the listed PRs land together. Re-run the [budget proof](../../../fjs/ir/benchmark/proof.mjs)
 on the combined revision before replacing the baseline. Check its default
 and optional configurations separately. Record admission, initialization,
@@ -261,7 +291,8 @@ runtime layers called L0 and L1 keep their existing meaning.
    NaN-box definitions and decide whether to keep NaNVM as an optional
    differential host. If retained, test agreement at the adapter boundary.
 
-**Exit test.** Load and run the default programs with no Rust module
+**Exit test** (run 2026-12-13, [result](#december-13-the-exit-test)).
+Load and run the default programs with no Rust module
 available. Check initialization, host values in both directions, callbacks,
 exceptions and recovery. Verify that every remaining import is provided
 by the documented loader or host contract. Keep the budget proof as a
@@ -277,9 +308,7 @@ touches none of the programs that are slow today.
 
 ## Later
 
-- **Import only what is reached.** The emitter would import a function of
-  an interface only where the program calls it, so the budget can be read
-  from the module's import section as well as from a run.
+- **Import only what is reached.** Done in 7d1 (#4521).
 - **Programs outside the benchmark.** The perf demos (Collatz and sort) and
   the L1 parity programs could join the budget once a run of each on the
   counting host is fast enough for a proof; sort is not today.
@@ -291,9 +320,9 @@ touches none of the programs that are slow today.
 
 ## Open questions
 
-1. **NaNVM as a second host.** Should the proofs keep running on NaNVM's
-   `.wasm` after step 7, as a differential check, or should that run end
-   with the step?
+1. **NaNVM as a second host.** Answered: the differential run ended with
+   the step. #4533 deleted the NaNVM host, and Sasha closed it in the
+   post-step-7 decisions (2026-12-12, [after-step-7.md](./after-step-7.md)).
 2. **Bigint admission.** #4384 chooses never-cross for short exports.
    Should repeated uses of a long host bigint share one admission?
    Decide after measuring the cost and specifying who releases the copy.
