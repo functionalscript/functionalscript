@@ -133,8 +133,20 @@ export const heapDefines = {
 export const nibbleKind = pairs => b => let_('t', and(shr(b, n(48n)), n(0xFn)), t =>
     pairs.reduceRight((rest, [nibble, k]) => if_(eq(t, n(nibble)), n(k), rest), misuse('not a value')))
 
-/** NaNVM's nibbles, each L0's own kind, 4 string to 8 function. */
+/**
+ * NaNVM's nibbles, each L0's own kind, 4 string to 8 function: the host's
+ * cells, which Any that knows no IR heap ({@link module}, {@link checked})
+ * reads, for a module with no IR heap.
+ */
 export const nanvmKinds = /** @type {const} */ ([[4n, 4n], [5n, 5n], [6n, 6n], [7n, 7n], [8n, 8n]])
+
+/**
+ * The nibble of the only reference of the host's that a program linked with
+ * the IR heap meets, a function of the host's, with L0's kind (S2 step 4):
+ * the host admits its strings, bigints, arrays and objects into the IR heap
+ * at entry, so no reference of the host's holds one.
+ */
+export const hostKinds = /** @type {const} */ ([[8n, 8n]])
 
 /**
  * The kind of a reference's bits read from its `tttt` nibble, which holds
@@ -164,6 +176,15 @@ export const stringNibbles = [[9n, 4n]]
  * @type {(b: Term) => Term}
  */
 const checkedKind = b => call('Ref', 'kind_ref', [b])
+
+/**
+ * {@link checkedKind} of a reference of the host's where the IR heap holds
+ * the rest: only a function of the host's, of {@link hostKinds}, and any
+ * other is misuse, as the plain variant's bits say (S2 step 4).
+ *
+ * @type {(b: Term) => Term}
+ */
+const hostKind = b => let_('host', checkedKind(b), k => hostKinds.reduceRight((rest, [, kind]) => if_(eq(k, n(kind)), n(kind), rest), misuse('not a value')))
 
 /**
  * Whether the bits `b` of a reference name a block of the IR heap, by
@@ -425,8 +446,8 @@ export const heapModules = holds => {
     const irRef = irRefOf(holds.pairs)
     const checkedBlock = checkedBlockOf(holds.pairs)
     return {
-        plain: moduleOf(nibbleKind([...nanvmKinds, ...holds.pairs]), heap, plainBlock, holds),
-        checked: moduleOf(b => if_(irRef(b), let_('block', checkedBlock(b), () => nibbleKind(holds.pairs)(b)), checkedKind(b)), debugHeap, checkedBlock, holds, checkedBlock),
+        plain: moduleOf(nibbleKind([...hostKinds, ...holds.pairs]), heap, plainBlock, holds),
+        checked: moduleOf(b => if_(irRef(b), let_('block', checkedBlock(b), () => nibbleKind(holds.pairs)(b)), hostKind(b)), debugHeap, checkedBlock, holds, checkedBlock),
     }
 }
 

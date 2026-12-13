@@ -1,7 +1,7 @@
 ## A runtime with no Rust
 
 **Priority:** P2
-**Status:** wip — 2026-12-13 exit test run on main `cff4619f27`; the temporary forks are left (S2 of the post-step-7 plan)
+**Status:** wip — 2026-12-13 exit test run on main `cff4619f27`; the temporary forks are gone (S2 of the post-step-7 plan); the host's own contract is left (S3)
 
 ### Problem
 
@@ -42,9 +42,17 @@ steps.
       [host-held-roots.md](../../../doc/sasha-gil/ir/host-held-roots.md).
 - [x] Demonstrate standalone execution and settle the optional test host
       (the exit test; the NaNVM differential host ended with #4533).
-- [ ] Remove the temporary forks: NaNVM's kind nibbles 4-8 (the
+- [x] Remove the temporary forks (S2 of
+      [after-step-7.md](../../../doc/sasha-gil/ir/after-step-7.md)): the
       `containers: false` / `functions: false` opt-outs went in S2 step 1,
       `linkCrossing` in step 2a, the `nanvm_*` paths in step 2b, the
-      strings-only Any of the program composition in step 3; `make_string`
-      goes with S3's host contract)
-      (S2 of [after-step-7.md](../../../doc/sasha-gil/ir/after-step-7.md)).
+      strings-only Any of the program composition in step 3, and the host
+      kind nibbles 4-7 of a program's Any in step 4 (nibble 8 stays for the
+      host's functions). `make_string` and the host's cells of nibbles 4-7
+      for modules with no IR heap go with S3's host contract.
+- [ ] Give the JavaScript host a contract of its own (S3 of
+      [after-step-7.md](../../../doc/sasha-gil/ir/after-step-7.md)): the
+      minimal platform host (memory, table, `data_base` / `table_base`,
+      trap text, and handles of the host's functions only), with
+      `make_string` and the host's cells of nibbles 4-7 for modules with
+      no IR heap settled there. The file is deleted when this box closes.

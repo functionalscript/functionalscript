@@ -395,13 +395,17 @@ const steps = (heapModule, arrayModule) => {
         a.forget(same)
     })
     // `join` of an array of the IR heap: a long result is one new block of the IR heap, of the units of each part and
-    // separator, short boxes, long strings of the IR heap and NaNVM's strings alike
+    // separator, short boxes and long strings of the IR heap alike; a string of the host's in it is misuse (S2 step 4)
     clean(() => {
-        const parts = arrayOf(1, [long(), short('x'), h.own('hello'), short('')])
+        const parts = arrayOf(1, [long(), short('x'), short('')])
         const joined = a.join(parts, short(', '))
         assert(isIrStringBits(joined))
-        assertEq(textOf(joined), 'abcdefg, x, hello, ')
+        assertEq(textOf(joined), 'abcdefg, x, ')
         a.forget(joined)
+        // the host's string comes first, so the misuse traps before a block's count is raised
+        const hosts = arrayOf(1, [h.own('hello'), long()])
+        assert(fails(() => a.join(hosts, short(', '))))
+        a.forget(hosts)
         const sep = long()
         const ab = arrayOf(1, [short('a'), short('b')])
         const two = a.join(ab, sep)
