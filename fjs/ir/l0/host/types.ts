@@ -181,9 +181,10 @@ export type Counting = {
      */
     readonly bind?: (exports: WebAssembly.Exports) => boolean
     /**
-     * Admits each first box of a long string into the IR heap, as `own`
-     * makes one, once the bound program's `init` ran (no-Rust 7e5): no row
-     * of the program reads a string of the host's.
+     * Admits each first box of a long string or a long bigint into the IR
+     * heap, as `own` makes one, once the bound program's `init` ran, and
+     * roots it while the host keeps it (no-Rust 7e5): no row of the program
+     * reads a string or a long bigint of the host's.
      */
     readonly admitFirst?: () => void
 }
