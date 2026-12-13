@@ -190,6 +190,18 @@ const admitted = (exports, h, values) => {
     return [a.map(x => x.box), () => { for (const x of a) { dropAdmitted(exports, h.imports.drop, x) } }]
 }
 
+/** NaNVM's division rows. @type {readonly string[]} */
+const nativeDivision = ['bigintDivide', 'bigintRemainder']
+
+/**
+ * The native imports `imports`, with NaNVM's division rows refusing their
+ * call: nothing is recorded apart from the instance (fjs/AGENTS.md §3.1).
+ *
+ * @type {(imports: object) => WebAssembly.ModuleImports}
+ */
+const refusingDivision = imports => Object.fromEntries(Object.entries(imports).map(([k, f]) => [k,
+    typeof f !== 'function' || !nativeDivision.includes(k) ? f : () => { throw `called ${k}` }]))
+
 export const proof = /** @type {const} */ ({
     // A literal whose bound of limbs passes NaNVM's limit is read in the IR too, into one limb more than the limit at
     // most (Codex P2 on #4553): one whose value fits is a bigint of the IR that the rows take, and one past the limit
@@ -530,13 +542,8 @@ export const proof = /** @type {const} */ ({
         const { data, scratch, entries } = layoutOf(compiled)
         const irHeap = irHeapSlot()
         const h = withIrHeap(counting([], data, entries, emitB, scratch), irHeap.bracket)
-        // NaNVM's division rows refuse their call, so a throw that the IR reads as its own `divisionByZero` came from
-        // no native call; nothing is recorded apart from the instance (fjs/AGENTS.md §3.1)
-        /** @type {readonly string[]} */
-        const nativeDivision = ['bigintDivide', 'bigintRemainder']
-        /** The native imports, with NaNVM's division rows refusing their call. @type {(imports: object) => WebAssembly.ModuleImports} */
-        const refusingDivision = imports => Object.fromEntries(Object.entries(imports).map(([k, f]) => [k,
-            typeof f !== 'function' || !nativeDivision.includes(k) ? f : () => { throw `called ${k}` }]))
+        // NaNVM's division rows refuse their call ({@link refusingDivision}), so a throw that the IR reads as its own
+        // `divisionByZero` came from no native call
         const { exports } = new WebAssembly.Instance(compiled, {
             'fjs:l0': h.imports,
             'fjs:l1-native': refusingDivision(nativeHost(h.read, h.made ?? h.own, h.fail)),
