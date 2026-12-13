@@ -7,11 +7,11 @@
  * that a file of the website may have.
  */
 
-import { assert, assertOk } from '../../asserts/module.f.js'
+import { assert, assertEq, assertError, assertOk } from '../../asserts/module.f.js'
 import { any } from '../l0/module.f.js'
 import { signature } from '../module.f.js'
 import { print } from '../print/module.f.js'
-import { lower } from './module.f.js'
+import { linkAlone, lower } from './module.f.js'
 import { programRuntime } from './stand_in.f.js'
 import { runtime, sourceOf } from './testlib.f.js'
 
@@ -82,5 +82,19 @@ export const proof = {
         assert(all.includes('any.nanvm_function('))
         // the debug build's Any that holds function values checks each IR block's type
         assert(assertOk(over({}, text, { ...on, debug: true })).functions.some(([k]) => k === 'heap.type_of'))
+    },
+    // A module with no L1, which builds its containers in the IR heap too, links Any's module that holds them, the Heap
+    // and String's heap path on its own to run (S2): it imports `Arrays` no longer, and defines `any.array_begin`.
+    linkAlone: () => {
+        const m = assertOk(over({ f: signature([['v', any]], any) }, 'export const f = v => [v]', runtime))
+        assert(m.imports.some(([k]) => k === 'Arrays'))
+        for (const options of [undefined, { debug: true }]) {
+            const linked = assertOk(linkAlone(options)(m))
+            assert(!linked.imports.some(([k]) => k === 'Arrays'))
+            assert(linked.functions.some(([k]) => k === 'any.array_begin'))
+        }
+        // a module whose own function takes a linked name is refused, as a program is
+        assertEq(assertError(linkAlone()({ ...m, functions: [...m.functions, ['heap.enter', m.functions[0][1]]] })),
+            'heap.enter is already a function or constant of the program')
     },
 }
