@@ -22,7 +22,7 @@ import { readFileSync } from 'node:fs'
 import { assert, assertEq, assertOk } from '../../../asserts/module.f.js'
 import { write } from '../../../media/wasm/binary/write/module.f.js'
 import { check } from '../../check/module.f.js'
-import { admitHostObjects, counting, dropAdmitted, isIrFunctionBits, keepFunction } from '../../l0/host/count/module.mjs'
+import { admitHostObjects, counting, dropAdmitted, isIrFunction, isIrFunctionBits, keepFunction } from '../../l0/host/count/module.mjs'
 import { lifetime } from '../../lifetime/module.f.js'
 import { host as nativeHost } from '../../native/host/module.mjs'
 import { irHeapSlot, withIrHeap } from '../../runtime/heap/bracket.mjs'
@@ -89,11 +89,19 @@ const text = [
     'export const callSharedIr = f => { const a = [1]; return f(a, [a, { b: a }]) }',
     '/** @type {(f: any) => any} */',
     'export const roundTrip = f => { const a = [1]; const o = { a }; const r = f(a, o); return [r[0] === a, r[1] === o, r[2][0] === a] }',
+    '/** @type {(a: any) => any} */',
+    'export const curry = a => [(/** @type {any} */ b) => [(/** @type {any} */ c) => a + b + c]]',
+    'export const wrap = () => [(/** @type {any} */ f) => [(/** @type {any} */ x) => f(x)]]',
     '/** @type {(f: any, x: any) => any} */',
     'export const nestedHost = (f, x) => f([x]) === x',
     'export const hostChild = (f, x) => f(x) === x[0]',
     '/** @type {(a: any) => any} */',
     'export const capture = a => [() => [a(), [a]]]',
+    '/** @type {(a: any) => any} */',
+    'export const nest = a => {',
+    '    const f = () => a',
+    '    return [() => f]',
+    '}',
     '/** @type {() => any} */',
     "export const sharedResult = () => { const a = [1]; const o = { a, b: a, ['__proto__']: a }; return [a, a, o, o] }",
     '/** @type {(f: any, a: any) => any} */',
@@ -439,6 +447,20 @@ export const proof = /** @type {const} */ ({
         h.imports.drop(sharedOwner)
         keptShared.release()
         assertEq(h.live().map(([k, c]) => `${k}:${c}`).join(), liveBefore)
+        // a function of the IR heap in the answer of a kept function is the IR's own, tied to the function that
+        // answered, not a host copy that the call made: a caught throw's recover after the call leaves it (Codex P2 on
+        // #4515, second round)
+        const nestOwner = /** @type {(a: bigint) => bigint} */ (exports.nest)(h.own(42))
+        const keptNest = keepFunction(/** @type {readonly (() => () => unknown)[]} */ (h.read(nestOwner))[0])
+        h.imports.drop(nestOwner)
+        assertEq(/** @type {() => unknown} */ (keptNest())(), 42)
+        let nestThrew = false
+        try { run('fail', undefined) } catch { nestThrew = true }
+        assert(nestThrew)
+        h.imports.drop(h.thrown())
+        h.recover()
+        assertEq(/** @type {() => unknown} */ (keptNest())(), 42)
+        keptNest.release()
         // admitted again, it is the same function of the IR heap, not a host's function around it; released, it is
         // refused
         const [handedBack] = admitHostObjects(exports, h.own, [escaped], { drop: h.imports.drop, memory: h.imports.memory })
@@ -450,6 +472,45 @@ export const proof = /** @type {const} */ ({
         escaped.release()
         assertEq(thrownBy(() => escaped('qr')), 'fjs:l0 host: a call of an IR function after its release')
         assertEq(thrownBy(() => escaped.release()), 'fjs:l0 host: a release of an IR function after its release')
+        // a function of the IR's in what a function of the IR's answers is the IR's own, borrowed as long as the
+        // function that answered it: until the host gives back the result that it came in, or releases the kept
+        // function (no-Rust 7e5)
+        const curryArg = h.own('a')
+        const curryOwner = /** @type {(a: bigint) => bigint} */ (exports.curry)(curryArg)
+        h.imports.drop(curryArg)
+        const curried = /** @type {readonly ((x: unknown) => readonly ((x: unknown) => unknown)[])[]} */ (h.read(curryOwner))
+        const answered = curried[0]('b')
+        assert(isIrFunction(answered[0]))
+        assertEq(answered[0]('c'), 'abc')
+        const keptCurried = keepFunction(curried[0])
+        h.imports.drop(curryOwner)
+        assertEq(thrownBy(() => answered[0]('c')), 'fjs:l0 host: a call of an IR function past its borrow: keep it while it is borrowed')
+        const answeredKept = /** @type {readonly ((x: unknown) => unknown)[]} */ (keptCurried('d'))
+        assert(isIrFunction(answeredKept[0]))
+        // the result that it came in is held by a root entry that no call owns, so a caught throw's recover keeps it
+        h.keep()
+        let thrownLater = false
+        try { run('fail', undefined) } catch { thrownLater = true }
+        assert(thrownLater)
+        h.imports.drop(h.thrown())
+        h.recover()
+        assertEq(answeredKept[0]('e'), 'ade')
+        keptCurried.release()
+        assertEq(thrownBy(() => answeredKept[0]('e')), 'fjs:l0 host: a call of an IR function past its borrow: keep it while it is borrowed')
+        // the host's own values that a held answer reaches are pinned with it until its scope ends, so a caught
+        // throw's recover leaves a host function that the answered function captured (Codex P1 on #4552)
+        const wrapOwner = /** @type {() => bigint} */ (exports.wrap)()
+        const keptWrap = keepFunction(/** @type {readonly unknown[]} */ (h.read(wrapOwner))[0])
+        h.imports.drop(wrapOwner)
+        const wrapped = /** @type {readonly ((x: unknown) => unknown)[]} */ (keptWrap((/** @type {number} */ x) => x + 1))
+        assertEq(wrapped[0](1), 2)
+        let thrownWrap = false
+        try { run('fail', undefined) } catch { thrownWrap = true }
+        assert(thrownWrap)
+        h.imports.drop(h.thrown())
+        h.recover()
+        assertEq(wrapped[0](2), 3)
+        keptWrap.release()
         // a function crosses as one copy, which it keeps, so it is the same as itself after the crossing
         const both = /** @type {readonly unknown[]} */ (run('same', 1))
         assert(both[0] === both[1])

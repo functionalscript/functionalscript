@@ -610,6 +610,13 @@ Missing witnesses, each a proof that 7b–7e should add:
   a program's inputs as the loader does, so an admitted array or object
   that a result answers is equal to the input, and only a function of the
   host's must be the very value.
+  Built (7e5c1, the owner's pick of 2026-12-12, "tie it to the function
+  that answered"): a function of the IR's in what a call of a function
+  of the IR's answers is the IR's own, not a host copy. It is borrowed
+  as long as the function that answered it: in that function's scope,
+  or, for a kept one, until its `release`. The result stays held by a
+  root entry that no call owns (`heap.hold`) until then, so a caught
+  throw's recover keeps it too.
 
 ## 11. Decisions for the owner
 
