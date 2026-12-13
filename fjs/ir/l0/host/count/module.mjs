@@ -1165,8 +1165,8 @@ export const counting = (values, data = 0, entries = 0, stringEmit = emitA, scra
             drop(b)
             return fns.admit(value)
         }
-        // a program without function values of the IR (`functions: false`) still admits strings where Any holds
-        // containers (Codex P2 on #4554)
+        // before `bind`, a value stays the host's; a program without function values of the IR (`containers: false`,
+        // until S2 removes it) admits through Any's builders where it has them
         if (strings === null) { return b }
         drop(b)
         return strings([value])[0]

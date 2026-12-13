@@ -67,20 +67,6 @@ const budgets = [
     ['bigSum', [1_000n, 1n], []],
 ]
 
-/**
- * The budgets behind `functions: false`
- * ([functions.md](../../../doc/sasha-gil/ir/functions.md)), where a
- * function that the program makes stays NaNVM's, as before the switch:
- * `callLocal` makes, calls and reads it through NaNVM, and `callMany` is
- * the same either way.
- *
- * @type {readonly (readonly [keyof typeof programs, readonly unknown[], readonly string[]])[]}
- */
-const functionBudgets = [
-    ['callLocal', [1_000], ['l0.begin_array', 'l0.call', 'l0.drop_ref', 'l0.dup_ref', 'l0.item', 'l0.length', 'l0.make_function', 'l0.push', 'l0.seal']],
-    ['callMany', [(/** @type {number} */ a, /** @type {number} */ b) => a + b, 1_000], ['l0.begin_array', 'l0.call', 'l0.drop_ref', 'l0.dup_ref', 'l0.push', 'l0.seal']],
-]
-
 /** The module that the lowering makes of a file's text, with the types of `table`. @type {(url: URL, table: Parameters<typeof lower>[0], runtime: Parameters<typeof lower>[1]) => Module} */
 const fromText = (url, table, runtime) => {
     const { fast, imports } = assertOk(sourceOf(readFileSync(url, 'utf8')))
@@ -312,5 +298,4 @@ export const proof = {
         .map(([k]) => k).join(), ''),
     imports: () => assertEq(WebAssembly.Module.imports(compiledWith({})).map(i => `${i.module}.${i.name}`).join(' '), staticImports.join(' ')),
     // function values in NaNVM, as before the switch
-    functions: () => within(compiledWith({ functions: false }), functionBudgets),
 }

@@ -209,8 +209,8 @@ const modules = heapModules(holds)
 
 /**
  * Any's IR module where the IR heap holds long strings, arrays, objects
- * and function values, which a program links by default (`functions: false`
- * keeps its function values NaNVM's).
+ * and function values, which a program links whenever it holds containers in
+ * the IR heap.
  */
 export const withFunctions = modules.plain
 
