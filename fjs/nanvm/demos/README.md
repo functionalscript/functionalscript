@@ -36,7 +36,8 @@ are on the [Undecided](../../../spec/undecided/README.md) page.
 
 Native Rust tests can inspect the original thrown value when panics unwind.
 The standalone Wasm demo build aborts on panic. A throwing input such as
-`comma(-1)` traps and the page cannot read its original value.
+`comma(-1)` traps and the page cannot read its original value. Clicking
+Run again reloads the sample on the same Wasm instance.
 
 ## How the Pages Are Built
 

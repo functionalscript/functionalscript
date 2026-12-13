@@ -107,7 +107,7 @@ fn output(result: Any, stdout: Vec<u8>) -> Result<Vec<u8>, Any> {
 }
 
 thread_local! {
-    /// The entry of the sample loaded last, for [`run_sample`] to call.
+    /// The entry of the sample loaded last, for [`run_sample`] and [`call_sample`].
     static ENTRY: RefCell<Option<Function>> = const { RefCell::new(None) };
     /// What the last sample run wrote, for [`output_byte`] to read.
     static OUTPUT: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
@@ -119,16 +119,21 @@ thread_local! {
 fn export(module: Module) -> i32 {
     let entry = load(module);
     let status = if entry.is_ok() { 0 } else { -1 };
-    ENTRY.with(|kept| *kept.borrow_mut() = entry.ok());
+    ENTRY.set(entry.ok());
     status
+}
+
+/// Release the borrow before running VM code. A Wasm trap skips destructors,
+/// so a borrow held across the call would prevent the next sample from loading.
+fn loaded_entry() -> Option<Function> {
+    ENTRY.with_borrow(Clone::clone)
 }
 
 /// Runs the sample loaded last and keeps its output. Answers the output's
 /// length in bytes, or `-1` if no sample is loaded or the sample threw.
 #[unsafe(no_mangle)]
 pub extern "C" fn run_sample() -> i32 {
-    let ran = ENTRY.with(|kept| kept.borrow().as_ref().map(perform));
-    match ran {
+    match loaded_entry().as_ref().map(perform) {
         Some(Ok(bytes)) => {
             let length = bytes.len() as i32;
             OUTPUT.with(|output| *output.borrow_mut() = bytes);
@@ -144,11 +149,10 @@ pub extern "C" fn run_sample() -> i32 {
 /// is loaded.
 #[unsafe(no_mangle)]
 pub extern "C" fn call_sample(input: f64) -> i32 {
-    let Some(called) = ENTRY.with(|kept| kept.borrow().as_ref().map(|entry| call(entry, input)))
-    else {
+    let Some(entry) = loaded_entry() else {
         return i32::MIN;
     };
-    let (bytes, threw) = match called {
+    let (bytes, threw) = match call(&entry, input) {
         Ok(answer) => (answer.into_bytes(), false),
         Err(thrown) => (thrown.into_bytes(), true),
     };
@@ -203,6 +207,31 @@ mod tests {
         assert_eq!(call(&entry, 1.0), Ok("3".into()));
         #[cfg(panic = "unwind")]
         assert_eq!(call(&entry, -1.0), Err("\"negative\"".into()));
+    }
+
+    #[test]
+    fn both_exports_release_the_entry_slot_before_calling_the_sample() {
+        // A Wasm trap skips drops. Check the slot during the call, before
+        // a normal return could release a borrow that a trap would leave behind.
+        let probe = Function::static_function(
+            |_, _| {
+                ENTRY.with(|slot| {
+                    if let Ok(mut entry) = slot.try_borrow_mut() {
+                        *entry = None;
+                    }
+                });
+                load(samples::hello::module).unwrap().call_slice(&[])
+            },
+            0,
+            [].to_array(),
+            None,
+        );
+        ENTRY.set(Some(probe.clone()));
+        call_sample(1.0);
+        assert!(ENTRY.take().is_none());
+        ENTRY.set(Some(probe));
+        assert_eq!(run_sample(), 13);
+        assert!(ENTRY.take().is_none());
     }
 
     #[test]
