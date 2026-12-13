@@ -430,6 +430,18 @@ export const proof = /** @type {const} */ ({
         h.recover()
         assertEq(JSON.stringify(heldCapture()), '[7,[null]]')
         h.imports.drop(heldOwner)
+        // a result and a kept function that reach the same frame pin the host's value that it holds once, as the frame
+        // holds it once, so a recover after a caught throw gives back the count the call abandoned (Codex P2 on #4515)
+        const liveBefore = h.live().map(([k, c]) => `${k}:${c}`).join()
+        const throwing = h.own(() => { throw 'ouch' })
+        const sharedOwner = /** @type {(a: bigint) => bigint} */ (exports.capture)(throwing)
+        const keptShared = keepFunction(/** @type {readonly unknown[]} */ (h.read(sharedOwner))[0])
+        h.imports.drop(throwing)
+        assertEq(thrownBy(() => keptShared()), 'ouch')
+        h.recover()
+        h.imports.drop(sharedOwner)
+        keptShared.release()
+        assertEq(h.live().map(([k, c]) => `${k}:${c}`).join(), liveBefore)
         // admitted again, it is the same function of the IR heap, not a host's function around it; released, it is
         // refused
         const [handedBack] = admitHostObjects(exports, h.own, [escaped], { drop: h.imports.drop, memory: h.imports.memory })
