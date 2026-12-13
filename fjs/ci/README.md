@@ -15,17 +15,17 @@ targets, SpiderMonkey compilation/tests, TypeScript, compilation, coverage and
 packed-package checks remain separate steps. Host compiler/SDK prerequisites
 still apply.
 
-When either `node` or `package` needs to run, `node` builds the tarball with
-`npm pack` and uploads the `package-tarball` artifact. A `package` cache miss
-requires a fresh tarball even when `node` has passed on this tree.
-The `package` job waits for `node` to succeed, downloads that
+The `pack` job builds the tarball with `npm pack` and uploads the
+`package-tarball` artifact. It is a producer, not a test job, and has no cache
+record. Its `npm ci` and compiler version
+check are there because `npm pack` invokes the declaration-producing `prepack`
+hook. The `package` job waits for `pack` to succeed, downloads that
 artifact into `runner.temp/consumer`, installs pinned Node with `setup-node`
 and pinned TypeScript through npm, then runs the declaration, runtime-import
 and negative type checks. Consumer validation has no checkout or mise setup.
 Only after it passes can the job check out the repository to publish its own
-success. A `package` hit skips the consumer even if `node` needs to run.
-`node` also keeps `npm ci` and the compiler version check uncached because
-`npm pack` invokes the declaration-producing `prepack` hook.
+success. A `package` hit skips both `pack` and the consumer; a miss runs both,
+whatever `node` does. The two no longer wait for the source checks.
 
 The three ARM platform jobs run Node's JS-only entry
 (`node --test ./fjs/emergent_testing/js-only.mjs`). The Deno and Bun jobs run
@@ -79,7 +79,8 @@ assigning runners. Each job publishes its own success at the end of its run
 when permitted. A failed lookup leaves all jobs enabled.
 
 The built-in `fjs ci` writes twelve: the thirteenth, `self-compile`, is this
-repository's own (`Setup.sourceJobs`). The stable CLI compiles its own entry point,
+repository's own (`Setup.sourceJobs`). Both also write `pack`, which the
+lookup does not cover. The stable CLI compiles its own entry point,
 then the Node host runs that generated program to compile the same source again.
 The cached check compares the two outputs byte for byte. It is a
 job of its own because the two writes take longer than every other check of
@@ -91,8 +92,10 @@ can include successful modules from a failed run. Only a passing run records
 the `cov` job as successful.
 There are no website jobs, push triggers, or deployment gates in `gen.ci.yml`.
 
-Add `cov`, `package` and `self-compile` to GitHub's required status checks when
-they are ready to gate merging.
+Add `cov`, `package`, `pack` and `self-compile` to GitHub's required status
+checks when they are ready to gate merging. `pack` has to be required with
+`package`: a failed `pack` skips the consumer, and GitHub reads a skipped
+required check as passed.
 The workflow does not update the repository's branch rules.
 
 The separate generated `gen.website.yml` workflow contains the `website` job.

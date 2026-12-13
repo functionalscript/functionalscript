@@ -35,6 +35,8 @@ import {
     nodeVersionStep,
     packageJob,
     packageJobId,
+    packJob,
+    packJobId,
     platformNodeSteps,
 } from './node/module.f.js'
 import { environmentCommand, environmentSteps } from './environment/module.f.js'
@@ -193,12 +195,21 @@ export const ciJobs = ({ nodeExtra, sourceExtra, sourceJobs, mergeQueueOnly = []
 })
 
 /**
+ * The tarball producer. It is no test job, so it stays out of {@link ciJobs},
+ * whose successes the cache records.
+ *
+ * @type {(rust: boolean) => Jobs}
+ */
+const producerJobs = rust => miseJobs({ [packJobId]: packJob }, rust)
+
+/**
  * The CI workflow for `setup`, given whether the project has Rust.
  * Exported so repository-owned policy can extend the same workflow.
  * @type {(setup: Setup) => (rust: boolean) => GitHubAction}
  */
 export const ciWorkflow = setup => rust => {
     const selectedJobs = ciJobs(setup)(rust)
+    const producers = producerJobs(rust)
     /** @type {GitHubAction} */
     const gha = {
         name: 'CI',
@@ -221,7 +232,7 @@ export const ciWorkflow = setup => rust => {
             contents: 'read',
         },
         jobs: {
-            ...(setup.smart ? smartJobs(selectedJobs) : selectedJobs),
+            ...(setup.smart ? smartJobs(selectedJobs, producers) : { ...selectedJobs, ...producers }),
             ...setup.extraJobs,
         },
     }

@@ -246,7 +246,7 @@ export const proof = {
             '',
             'fn f(p0: any, p1: any) -> any =',
             '    let #0 = l1.number(p0)',
-            '    let #1 = l1.add(l1.add("x", l1.toString(p1)), "")',
+            '    let #1 = l1.add("x", l1.toString(p1))',
             '    Any.array_seal(Any.array_push(Any.array_push(Any.array_push(Any.array_push(Any.array_begin(4), seal(any.only(number), to_bits(canon(#0)))), self.#n0), #1), "y"))',
             '',
             'fn l1.add(a: any, b: any) -> any =',

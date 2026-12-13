@@ -9,6 +9,7 @@ import { ciWorkflow, main as builtIn } from '../module.f.js'
 import { compare, prepare, selfCompileJob, selfCompileJobId, writes } from '../self_compile/module.f.js'
 import { jobTimeout, selfCompileTimeout } from '../config/module.f.js'
 import { exitCode } from '../../effects/node/module.f.js'
+import { packJobId } from '../node/module.f.js'
 import { virtualAt } from '../../effects/node/virtual/module.f.js'
 import { utf8ToString } from '../../text/utf8/module.f.js'
 import { assert, assertEq, assertNotNullish, assertStructurallySame } from '../../asserts/module.f.js'
@@ -74,12 +75,13 @@ export const proof = {
         const node = assertNotNullish(generated.jobs.node)
         assert(!node.steps.some(step => step.run?.includes('first.f.js') === true || step.run?.includes('self-compile') === true))
         assertEq(node['timeout-minutes'], jobTimeout)
-        assertEq(Object.keys(generated.jobs).length, 14)
-        const ids = Object.keys(generated.jobs).filter(id => id !== 'lookup')
+        assertEq(Object.keys(generated.jobs).length, 15)
+        // every job but the lookup and the uncached tarball producer
+        const ids = Object.keys(generated.jobs).filter(id => id !== 'lookup' && id !== packJobId)
         assertStructurallySame(Object.keys(generated.jobs.lookup?.outputs ?? {}), ids.map(id => `hit-${id}`))
         for (const id of ids) {
             const job = assertNotNullish(entry(generated.jobs, id))
-            assertStructurallySame(job.needs, id === 'package' ? ['node', 'lookup'] : ['lookup'])
+            assertStructurallySame(job.needs, id === 'package' ? [packJobId, 'lookup'] : ['lookup'])
             assert(job.if?.includes(`needs.lookup.outputs.hit-${id} != 'true'`) === true)
             const cli = id === 'package' ? 'npm start ci' : 'mise exec -- npm start ci'
             assertEq(job.steps.at(-2)?.run, `${cli} report job`)
