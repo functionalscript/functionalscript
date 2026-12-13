@@ -416,6 +416,20 @@ export const proof = /** @type {const} */ ({
         h.recover()
         assertEq(JSON.stringify(keptCapture()), '[42,[null]]')
         keptCapture.release()
+        // a result that the host still owns pins the host's values that it reaches the same way, until its last drop
+        // (Codex P1 on #4515, second round)
+        const capturedOnce = h.own(() => 7)
+        const heldOwner = /** @type {(a: bigint) => bigint} */ (exports.capture)(capturedOnce)
+        const heldCapture = /** @type {() => unknown} */ (/** @type {readonly unknown[]} */ (h.read(heldOwner))[0])
+        h.imports.drop(capturedOnce)
+        assertEq(JSON.stringify(heldCapture()), '[7,[null]]')
+        let threwThird = false
+        try { run('fail', undefined) } catch { threwThird = true }
+        assert(threwThird)
+        h.imports.drop(h.thrown())
+        h.recover()
+        assertEq(JSON.stringify(heldCapture()), '[7,[null]]')
+        h.imports.drop(heldOwner)
         // admitted again, it is the same function of the IR heap, not a host's function around it; released, it is
         // refused
         const [handedBack] = admitHostObjects(exports, h.own, [escaped], { drop: h.imports.drop, memory: h.imports.memory })
