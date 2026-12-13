@@ -354,6 +354,40 @@ made ahead of one. A wrong move would not compile. Module locals keep
 a slot's snapshot written to a result from inside a branch, is still a copy:
 it waits for a move at the last read of a local.
 
+### What the three changes are worth
+
+Seconds for the compiler, compiled to Rust and built in release mode, to
+compile one module: the best of three runs, and of two for the last. The
+start is the executable with throws as panics.
+
+| Module | Start | `\|\|` and `&&` | Gain | A comparison borrows | Gain | Node |
+| ------ | ----: | ----: | ---: | ----: | ---: | ---: |
+| `fjs/types/btree/find` | 2.28 | 2.24 | 1.02× | 2.12 | 1.06× | 1.22 |
+| `fjs/types/list` | 9.00 | 8.82 | 1.02× | 8.36 | 1.06× | 1.84 |
+| `fjs/text/utf16` | 13.58 | 13.52 | 1.00× | 12.92 | 1.05× | 2.06 |
+| `fjs/ebnf` | 33.03 | 32.33 | 1.02× | 30.61 | 1.06× | 4.55 |
+| `fjs/crypto/sha2` | 35.52 | 34.73 | 1.02× | 32.70 | 1.06× | 4.67 |
+| `fjs/compiler/tokenizer` | 204.5 | 197.4 | 1.04× | 183.7 | 1.07× | 14.54 |
+
+A local that is taken, measured in a later session against the executable
+before it:
+
+| Module | Before | After | Gain | Node |
+| ------ | -----: | ----: | ---: | ---: |
+| `fjs/types/btree/find` | 2.11 | 2.01 | 1.05× | 1.10 |
+| `fjs/types/list` | 8.18 | 7.87 | 1.04× | 1.51 |
+| `fjs/text/utf16` | 12.69 | 12.26 | 1.04× | 1.93 |
+| `fjs/ebnf` | 29.71 | 28.36 | 1.05× | 3.19 |
+| `fjs/crypto/sha2` | 31.62 | 31.01 | 1.02× | 3.50 |
+| `fjs/compiler/tokenizer` | 179.8 | 174.0 | 1.03× | 12.06 |
+
+Each gain compares executables run in turn in one session. The machine had
+other work on it, more of it during the first session, so the times of the
+two tables are not one scale. The output is the same as Node's for all six,
+apart from generated numbers. The compiler as Rust went from 26,680
+`.clone()` calls to 24,202 and then 21,641, and the executable from 52.1 MB
+to 51.9, 53.2 and 52.9.
+
 ### Related
 
 - [Rust Unpack dispatch](./089-rust-unpack-dispatch.md) — the existing dispatch
