@@ -30,12 +30,11 @@ import { errorTable } from '../../../fjs/ir/from_fast/link/module.f.js'
 import { l1Runtime, l1Whole, sourceOf } from '../../../fjs/ir/from_fast/testlib.f.js'
 import { lifetime } from '../../../fjs/ir/lifetime/module.f.js'
 import { counting } from '../../../fjs/ir/l0/host/count/module.mjs'
+import { load } from '../../../fjs/ir/l0/host/load.mjs'
 import { nanvmHost } from '../../../fjs/ir/l0/host/nanvm/module.mjs'
 import { f64, signature } from '../../../fjs/ir/module.f.js'
-import { host as nativeHost } from '../../../fjs/ir/native/host/module.mjs'
 import { emitA, emitB, v1EnabledTags } from '../../../fjs/ir/runtime/string/short.f.js'
 import { emit } from '../../../fjs/ir/wasm/module.f.js'
-import { layoutOf } from '../../../fjs/ir/wasm/testlib.mjs'
 import * as programs from '../../../fjs/ir/benchmark/programs.f.js'
 import * as typed from './benchmark.typed.mjs'
 
@@ -61,7 +60,6 @@ const errors = assertOk(errorTable(assertOk(sourceOf(readFileSync(here('../../..
 // Function values are blocks of the IR heap by default; `nanvm-functions` keeps them NaNVM's
 const runtime = /** @type {const} */ ({ ...l1Runtime(errors), l1: fromText(l1Text, l1Whole, l1Runtime(errors)), paged: !process.argv.includes('arena'), containers: !process.argv.includes('nanvm-containers'), functions: !process.argv.includes('nanvm-functions') })
 const untyped = compile(assertOk(lifetime(fromText(here('../../../fjs/ir/benchmark/programs.f.js'), {}, runtime))))
-const { data, scratch, entries } = layoutOf(untyped)
 const plain = compile(fromText(here('./benchmark.typed.mjs'), { sumTo: signature([['n', f64]], f64), fib: signature([['n', f64]], f64) }, null))
 
 const nanvm = nanvmHost(new WebAssembly.Module(readFileSync(here('../../../target/wasm32-unknown-unknown/release/nanvm_l0_wasm.wasm'))))
@@ -121,12 +119,7 @@ const tallied = (make, tally) => (values, d, e, se, irHeap, sc) => {
 
 /** The program `name` on a host that `make` makes, with `args` as its first values: a call of it, which reads and drops its result. */
 const onHost = (make, name, args, se = stringEmit) => {
-    const h = make(args, data, entries, se, null, scratch)
-    const { exports } = new WebAssembly.Instance(untyped, { 'fjs:l0': h.imports, 'fjs:l1-native': h.native ?? nativeHost(h.read, h.own, h.fail) })
-    // a host callee reads the IR array of its arguments through the program's exports (no-Rust 7b1)
-    h.bind?.(exports)
-    if (typeof exports.init === 'function') { exports.init() }
-    h.keep()
+    const { exports, host: h } = load((values, l) => make(values, l.data, l.entries, se, null, l.scratch))(untyped, args)
     const dropResult = h.dropResult ?? h.imports.drop
     return () => {
         const r = exports[name](...h.first)
