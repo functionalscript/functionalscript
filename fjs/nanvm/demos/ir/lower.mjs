@@ -1,7 +1,7 @@
 /**
  * The one lowering of a demo's IR program to WebAssembly bytes, shared by
  * [`emit.mjs`](./emit.mjs), which writes the bytes the pages load, and
- * [`ir.test.mjs`](./ir.test.mjs), which runs them: L1's text and error
+ * [`proof.mjs`](./proof.mjs), which runs them: L1's text and error
  * table lowered as the runtime, then the program's `ir.f.js` lowered,
  * linked, given lifetimes, checked and emitted.
  *
@@ -33,7 +33,7 @@ const fromText = (path, table, runtime) => {
 const errors = assertOk(errorTable(assertOk(sourceOf(readFileSync(here('fjs/wasm/runtime/l1/error/module.f.js'), 'utf8'))).fast))
 
 /** L1 lowered once from its text, with its error table, as every program's runtime. */
-const runtime = { ...l1Runtime(errors), l1: fromText(here('fjs/wasm/runtime/l1/module.f.js'), l1Whole, l1Runtime(errors)) }
+const runtime = { ...l1Runtime(errors), l1: fromText(here('fjs/wasm/runtime/l1/module.f.js'), l1Whole, { ...l1Runtime(errors), containers: true }) }
 
 /**
  * The WebAssembly bytes of the demo `name`'s `ir.f.js`. A module that check

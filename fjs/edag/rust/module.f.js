@@ -55,8 +55,7 @@ export const needsRuntime = (root, linked = false) => visit(withBodies)(root).so
     const operation = /** @type {ExpOp} */ (node)
     switch (operation[0]) {
         case 'memberPresent': { return !isAllowedCall(operation[2]) }
-        // Entry checks and boolean conversion call their shared runtime bodies.
-        case 'in': case 'tryFold': case 'structEq': case 'Boolean': { return true }
+        case 'tryFold': case 'structEq': case 'Boolean': { return true }
         case '.': case '?.': { return calledKeys(operation[3], operation[2]).some(key => !isAllowedCall(key)) }
         case '?.()': { return calledKeys(operation[3], null).some(key => !isAllowedCall(key)) }
         default: { return false }
@@ -91,7 +90,7 @@ export const runtimeUsesOf = roots => {
         const operation = /** @type {ExpOp} */ (node)
         switch (operation[0]) {
             case 'memberPresent': { keys = [...keys, operation[2]]; break }
-            case 'in': case 'tryFold': case 'structEq': case 'Boolean': { operators = [...operators, operation[0]]; break }
+            case 'tryFold': case 'structEq': case 'Boolean': { operators = [...operators, operation[0]]; break }
             case '.': case '?.': { keys = [...keys, ...calledKeys(operation[3], operation[2])]; break }
             case '?.()': { keys = [...keys, ...calledKeys(operation[3], null)]; break }
             default: { break }

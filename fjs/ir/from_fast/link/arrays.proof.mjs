@@ -25,6 +25,7 @@ import { assert, assertEq, assertOk } from '../../../asserts/module.f.js'
 import { write } from '../../../media/wasm/binary/write/module.f.js'
 import { check } from '../../check/module.f.js'
 import { admitHostObjects, counting, dropAdmitted } from '../../l0/host/count/module.mjs'
+import { loadAdmitting } from '../../l0/host/load.mjs'
 import { lifetime } from '../../lifetime/module.f.js'
 import { host as nativeHost } from '../../native/host/module.mjs'
 import { isRefBits } from '../../runtime/box/module.f.js'
@@ -97,6 +98,12 @@ const text = [
     "export const joined = x => join(['ab', x, 'ab' + 'cdefgh'], ', ')",
     '/** @type {(x: any) => any} */',
     "export const joinedShort = x => join([x, ''], '')",
+    '/** @type {(a: any, b: any) => any} */',
+    'export const sameArgs = (a, b) => a === b',
+    '/** @type {(a: any) => any} */',
+    'export const sameItems = a => a[0] === a[1]',
+    '/** @type {(x: any) => any} */',
+    "export const textLength = x => [x.length, x + '!']",
     '/** @type {(x: any) => any} */',
     "export const joinedHost = x => join(x, '-')",
 ].join('\n')
@@ -105,13 +112,28 @@ const text = [
 const compiled = (() => {
     const errors = assertOk(errorTable(assertOk(sourceOf(readFileSync(here('../../../wasm/runtime/l1/error/module.f.js'), 'utf8'))).fast))
     const l1Source = assertOk(sourceOf(readFileSync(here('../../../wasm/runtime/l1/module.f.js'), 'utf8')))
-    const l1 = assertOk(lower(l1Whole, l1Runtime(errors))(l1Source.fast, l1Source.imports))
+    const l1 = assertOk(lower(l1Whole, { ...l1Runtime(errors), containers: true })(l1Source.fast, l1Source.imports))
     const { fast, imports } = assertOk(sourceOf(text))
     const program = assertOk(lower({}, { ...l1Runtime(errors), l1, debug: true, containers: true })(fast, imports))
     return new WebAssembly.Module(new Uint8Array(write(emit(assertOk(check(assertOk(lifetime(program))))))))
 })()
 
 export const proof = {
+    // The loader admits a program's inputs into its IR heap once (no-Rust 7e, D9): one host value is one IR value,
+    // the program reads them with no import, and `release` gives each root entry back, once.
+    loadAdmitting: () => {
+        /** @type {{ readonly a: readonly number[] }} */
+        const o = { a: [1] }
+        const { exports, host: h, first, release } = loadAdmitting((values, l) => counting(values, l.data, l.entries, emitB, l.scratch))(compiled, [o, o, { a: [1] }])
+        const sameArgs = /** @type {(x: bigint, y: bigint) => bigint} */ (exports.sameArgs)
+        const answer = (/** @type {bigint} */ r) => { const v = h.read(r); h.imports.drop(r); return v }
+        assertEq(`${answer(sameArgs(first[0], first[1]))} ${answer(sameArgs(first[0], first[2]))}`, 'true false')
+        release()
+        // each root entry was given back: a second release finds it stale
+        let stale = false
+        try { release() } catch { stale = true }
+        assert(stale)
+    },
     // Each export reads its arrays where it made them, and the constant survives a caught throw's recount.
     run: () => {
         const { data, scratch, entries } = layoutOf(compiled)
@@ -130,13 +152,41 @@ export const proof = {
         /** The value that the export `name` answers for `args`, read by the host, its owner dropped. @type {(name: string, ...args: readonly unknown[]) => unknown} */
         const run = (name, ...args) => {
             const f = /** @type {(...xs: readonly bigint[]) => bigint} */ (exports[name])
-            const owned = admitHostObjects(exports, h.own, args)
+            const owned = admitHostObjects(exports, h.own, args, { drop: h.imports.drop, memory: h.imports.memory })
             const r = f(...owned.map(a => a.box))
             owned.forEach(b => dropAdmitted(exports, h.imports.drop, b))
             const got = h.read(r)
             h.imports.drop(r)
+            // a call that returned keeps what it left, as the Heap keeps the roots that it took: its entry closed
+            // its own bracket (no-Rust L3), so a later recover revokes nothing of it, and the host's cells of it stay
+            h.keep()
             return got
         }
+        // one admission pass keeps one IR value per host value (no-Rust 7c2, D3), and copies a host's long
+        // string, array and object into the IR heap (D9)
+        const o = { a: [1] }
+        assertEq(run('sameArgs', o, o), true)
+        assertEq(run('sameArgs', o, { a: [1] }), false)
+        assertEq(run('sameItems', [o, o]), true)
+        assertEq(run('sameItems', [o.a, o.a]), true)
+        assertEq(run('sameItems', [[1], [1]]), false)
+        assertEq(JSON.stringify(run('textLength', 'abcdefghijklmnop')), '[16,"abcdefghijklmnop!"]')
+        assertEq(JSON.stringify(run('textLength', ['x', 'abcdefghijk', { k: 'abcdefghijk' }])), '[3,"x,abcdefghijk,[object Object]!"]')
+        /** @type {unknown[]} */
+        const cyclic = []
+        cyclic.push(cyclic)
+        assertEq((() => { try { run('sameItems', cyclic); return 'none' } catch (e) { return e } })(), 'fjs:l0 host: admission of a value that holds itself')
+        // a refused pass gives back what it built: refusing the same value again grows no memory (of blocks within
+        // a page: a block past one is the paged heap's own matter)
+        /** @type {unknown[]} */
+        const large = Array.from({ length: 500 }, (_, i) => ({ k: `abcdefghijklmnop${i}`, a: [i] }))
+        large.push(large)
+        /** @type {() => unknown} */
+        const refused = () => { try { run('sameItems', large); return 'none' } catch (e) { return e } }
+        assertEq(refused(), 'fjs:l0 host: admission of a value that holds itself')
+        const grown = h.imports.memory.buffer.byteLength
+        for (let k = 0; k < 60; k += 1) { refused() }
+        assertEq(h.imports.memory.buffer.byteLength, grown)
         assertEq(run('second'), 2)
         assertEq(run('count'), 4)
         assertEq(run('nested'), 2)
@@ -152,16 +202,14 @@ export const proof = {
         h.imports.drop(h.thrown())
         h.recover()
         assertEq(run('readKept'), 3)
-        // the host's next call: what NaNVM holds now is kept, and the Heap's mark is where its roots are now
-        h.keep()
         // an array that crosses into NaNVM, as a result, a property or an argument, is its NaNVM copy, which it keeps:
         // the same as it, so a crossing of the constant twice answers one copy
         assertEq(JSON.stringify(run('list')), '[1,"abcdefgh",[2,[3]],"x"]')
         const keptList = /** @type {() => bigint} */ (exports.keptList)
         const [k1, k2] = [keptList(), keptList()]
         assertEq(k1, k2)
-        // NaNVM's, not the IR heap's, whose arrays are of kind nibble 11
-        assert(isRefBits(k1) && ((k1 >> 48n) & 0xFn) !== 11n)
+        // the IR heap's own array, of kind nibble 11: an export's result stays the IR's (no-Rust 7c1)
+        assert(isRefBits(k1) && ((k1 >> 48n) & 0xFn) === 11n)
         assertEq(JSON.stringify(h.read(k1)), '[1,"abcdefgh",[2,3]]')
         h.imports.drop(k1)
         h.imports.drop(k2)
@@ -187,7 +235,8 @@ export const proof = {
         assertEq(run('joined', 'x'), 'ab, x, abcdefgh')
         assertEq(run('joinedShort', 'ab'), 'ab')
         assertEq(run('joinedHost', ['a', 'b']), 'a-b')
-        // a caught throw's recover revokes the root that parks a copy, and the next crossing makes a new one
+        // a caught throw's recover revokes only the roots that the abandoned call took: the root that parks a copy,
+        // which a call that returned took, stays, and so does the host's copy
         let again = false
         try { /** @type {(x: bigint) => bigint} */ (exports.fail)(h.own(undefined)) } catch { again = true }
         assert(again)

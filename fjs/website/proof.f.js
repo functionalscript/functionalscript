@@ -1051,7 +1051,7 @@ export const proof = {
                 init: 'loading',
                 view: (/** @type {string} */ s) => ['p', s],
                 update: () => () => resultStep(
-                    instantiateIr('/a/l0.wasm', '/a/p.ir.wasm', 'run'),
+                    instantiateIr('/a/p.ir.wasm', 'run'),
                     ir => pureOk(ir[0])),
             }
             const { root } = generateWith(

@@ -186,16 +186,21 @@ export const linkedName = name => `l1.${name}`
  * constant of the program may call L1. The program already names L1's by
  * their linked names, so nothing of its own is redirected. The program
  * exports what it exports, and L1 nothing. Both import the runtime's
- * interfaces, beside the program's `Arrays` where it builds arrays of the
- * IR heap, and a program that imports others than L1 does, or that has
- * its own function or constant of a reached linked name, is refused.
+ * interfaces, and the program `Arrays` where it builds arrays of the IR
+ * heap, as L1 does where it was lowered with `containers: true` (no-Rust
+ * 7d3); a program that imports others than L1 does, or that has its own
+ * function or constant of a reached linked name, is refused.
  *
  * @type {(l1: Module) => (program: Module) => Result<Module, string>}
  */
 export const link = l1 => program => {
-    // `Arrays` is a program's own, with `containers: true`, the default; L1 builds NaNVM's arrays.
+    // `Arrays` is a program's with `containers: true`, the default, and L1's where it was lowered with it too (no-Rust
+    // 7d3); an L1 lowered without it builds NaNVM's arrays, which Any still reads until 7e. L1 with `Arrays` and a
+    // program without is refused.
+    const all = program.imports.map(([k]) => k).join(' ')
     const names = program.imports.flatMap(([k]) => k === 'Arrays' ? [] : [k]).join(' ')
-    if (l1.imports.map(([k]) => k).join(' ') !== names) { return error(`L1 imports ${l1.imports.map(([k]) => k).join(' ')}, and the program ${names}`) }
+    const l1Names = l1.imports.map(([k]) => k).join(' ')
+    if (l1Names !== all && l1Names !== names) { return error(`L1 imports ${l1Names}, and the program ${all}`) }
     const m = merged({ prefix: linkedName, redirect: () => false, roots: [] })(l1, program)
     return m[0] === 'error' ? m : ok({ imports: program.imports, ...m[1], exports: program.exports })
 }
@@ -228,7 +233,16 @@ export const linkedAnyName = name => `any.${name}`
  *
  * @type {readonly string[]}
  */
-export const linkedAnyHostNames = [linkedAnyName('ir_object'), linkedAnyName('forget'), linkedAnyName('length'), linkedAnyName('host_item'), linkedAnyName('host_value')]
+export const linkedAnyHostNames = [linkedAnyName('ir_object'), linkedAnyName('forget'), linkedAnyName('length'), linkedAnyName('host_item'), linkedAnyName('host_value'), ...['host_kind', 'host_units', 'host_units_length', 'host_raw_item', 'host_raw_key', 'host_crossed', 'host_string', 'host_dup', 'array_begin', 'array_push', 'array_seal', 'object_begin', 'object_push', 'object_seal', 'function_length', 'host_frame_length', 'host_frame_item', 'big_alloc', 'big_finish', 'host_big_count', 'host_big_sign', 'host_big_limbs'].map(linkedAnyName)]
+
+/**
+ * Any's linked functions that a host calls as entries of the program
+ * (no-Rust 7c2b), which, unlike {@link linkedAnyHostNames}, `linkBrackets`
+ * brackets: `host_call`, of a function of the IR heap.
+ *
+ * @type {readonly string[]}
+ */
+export const linkedAnyEntryNames = [linkedAnyName('host_call')]
 
 /**
  * A program that links Any's IR module
@@ -299,7 +313,7 @@ export const linkAny = any => program => {
     // `make_function` stays where Any holds function values, so that `linkCrossing` knows it, and `make_crossable` and
     // `nanvm_function`, which its rewrite and its wrappers call.
     /** @type {readonly string[]} */
-    const roots = [...hooks, ...holdsArrays ? ['nanvm_copy', 'nanvm_object', 'nanvm_bigint', 'ir_object', 'length', 'host_item', 'host_value'] : [], ...holdsFunctions ? ['make_function', 'make_crossable', 'nanvm_function'] : []]
+    const roots = [...hooks, ...holdsArrays ? ['nanvm_copy', 'nanvm_object', 'nanvm_bigint', 'ir_object', 'length', 'host_item', 'host_value', 'host_kind', 'host_units', 'host_units_length', 'host_raw_item', 'host_raw_key', 'host_crossed', 'host_string', 'host_dup', 'array_begin', 'array_push', 'array_seal', 'object_begin', 'object_push', 'object_seal', 'big_alloc', 'big_finish', 'host_big_count', 'host_big_sign', 'host_big_limbs'] : [], ...holdsFunctions ? ['make_function', 'make_crossable', 'nanvm_function', 'host_call', 'function_length', 'host_frame_length', 'host_frame_item'] : []]
     const m = merged({ prefix: linkedAnyName, redirect, rename, roots })(any, program)
     if (m[0] === 'error') { return m }
     /** @type {NonNullable<Module['defines']>} */
@@ -315,7 +329,7 @@ export const linkAny = any => program => {
     // Host admission of a plain object needs WASM exports, as linkHeap exports the brackets:
     // `ir_object` to copy at entry, and `forget` to drop a borrowed IR object the host still owns.
     const hostObjects = holdsArrays
-        ? linkedAnyHostNames.filter(name => m[1].functions.find(([k]) => k === name) !== undefined
+        ? [...linkedAnyHostNames, ...linkedAnyEntryNames].filter(name => m[1].functions.find(([k]) => k === name) !== undefined
             && !program.exports.includes(name))
         : []
     return ok({ imports, defines, ...m[1], exports: [...program.exports, ...hostObjects] })
@@ -372,13 +386,14 @@ export const rootConstants = (program, functions = false) => {
 export const linkedStringName = name => `string.${name}`
 
 /**
- * String ops that an IR String module may take over. Allocators stay L0
- * imports; a short-only module exports length/unit, and the heap module
- * also exports concat/substring ([crossing.md](../../../../doc/sasha-gil/ir/crossing.md) H3d).
+ * String ops that an IR String module may take over. A short-only module
+ * exports length/unit; the heap module also exports concat/substring
+ * ([crossing.md](../../../../doc/sasha-gil/ir/crossing.md) H3d) and
+ * `from_unit`, the short string of one unit (no-Rust 7e5).
  *
  * @type {readonly string[]}
  */
-const stringOps = ['length', 'unit', 'concat', 'substring']
+const stringOps = ['length', 'unit', 'concat', 'substring', 'from_unit']
 
 /**
  * A program that links a String IR module
@@ -387,8 +402,9 @@ const stringOps = ['length', 'unit', 'concat', 'substring']
  * keeps the `String` import for the long miss and for allocators, rewrites
  * every call of an op that the String module exports to a linked name
  * `string.length`, and merges the bodies of String that the program
- * reaches. String's own bodies keep their `String.*` imports, which are the
- * long miss (or, for the heap module, NaNVM's path). The program must
+ * reaches. A short-only module's bodies keep their `String.*` imports for
+ * the long miss; the heap module's bodies read only strings of the IR, and
+ * misuse any other (no-Rust 7e5). The program must
  * already define Any (after `linkAny`); String's standalone module defines
  * Any only so its bodies may `unseal` under check. Imports the String
  * module needs that the program lacks (Memory, Units, and any helper its
@@ -448,7 +464,7 @@ export const linkString = stringModule => program => {
 /** The name of a Heap function or constant in a program that links it: `heap.alloc`. @type {(name: string) => string} */
 export const linkedHeapName = name => `heap.${name}`
 
-const heapHostNames = /** @type {const} */ (['enter', 'leave', 'note_throw', 'recover', 'root', 'park', 'unroot', 'has_thrown', 'take_thrown'])
+const heapHostNames = /** @type {const} */ (['enter', 'leave', 'note_throw', 'recover', 'depth', 'recover_to', 'root', 'hold', 'park', 'unroot', 'has_thrown', 'take_thrown'])
 
 /** Heap exports supplied by the linker for host coordination. */
 export const linkedHeapHostNames = heapHostNames.map(linkedHeapName)
@@ -554,6 +570,126 @@ export const linkHeap = heapModule => program => {
  */
 export const linkedCrossingName = (iface, op) => `cross.${iface}.${op}`
 
+/**
+ * Whether `module.name` makes a NaNVM function, where function values are
+ * NaNVM's: L0's `Functions.make_function`, or its crossing wrapper, which
+ * `linkCrossing` calls in its place.
+ *
+ * @type {(module: string, name: string) => boolean}
+ */
+const isNanvmMake = (module, name) => module === 'Functions' && name === 'make_function'
+    || module === 'self' && name === linkedCrossingName('Functions', 'make_function')
+
+/**
+ * The codes that a term hands the host as the entry of a function: the
+ * entry of Any's `make_crossable`, the code of Any's `make_function`, and
+ * the code of L0's `Functions.make_function` or of its crossing wrapper
+ * where function values are NaNVM's.
+ *
+ * @type {(t: Term) => readonly string[]}
+ */
+const hostCodes = collect(t => {
+    if (t[0] !== 'call') { return [] }
+    const [, module, name, args] = t
+    const entry = module === 'self' && name === linkedAnyName('make_crossable') ? args[1]
+        : module === 'self' && name === linkedAnyName('make_function') || isNanvmMake(module, name) ? args[0]
+        : undefined
+    return entry?.[0] === 'code' ? [entry[1]] : []
+})
+
+/** The name of the bracketed entry of a code that the host calls. @type {(c: string) => string} */
+export const bracketCodeName = c => `bracket.code.${c}`
+
+/** The name that an export's body moves to, under its bracketed entry. @type {(k: string) => string} */
+export const bracketBodyName = k => `bracket.body.${k}`
+
+/**
+ * A function of `params` and `result` that enters the Heap, calls
+ * `target` on its parameters, leaves, and answers what `target` answered.
+ *
+ * @type {(params: readonly Param[], result: Type, target: string) => Fn}
+ */
+const bracketed = (params, result, target) =>
+    fn(params, result, () => let_('bracket.entered', call('self', linkedHeapName('enter'), []), () =>
+        let_('bracket.result', call('self', target, params.map(([param]) => get(param))), r =>
+            let_('bracket.left', call('self', linkedHeapName('leave'), []), () => r))))
+
+/**
+ * A program whose entries bracket themselves with the Heap's `enter` and
+ * `leave` (no-Rust L3, host-boundary-inventory.md D10 c), after
+ * `linkCrossing`: each export but the host-only ones of Any and the Heap
+ * keeps its name as an entry that brackets a call of its body, which moves
+ * to `bracket.body.*`, and every call and code of it in the program names
+ * the body, so a call inside the program enters nothing. Each code that
+ * the program hands the host as a function's entry is
+ * `bracket.code.*`, which brackets a call of the code, and where Any's
+ * `make_function` took one code for both, `make_crossable` takes the code
+ * for the program's own calls and the bracketed entry for the host's. A
+ * host then calls only `recover` (`recover_to`) after a trap. A program
+ * that links no Heap is as it was; one whose names would collide with a
+ * bracket's is refused.
+ *
+ * A pending recount runs in the outermost `leave`, while the entry's result
+ * is only in a local: every result that can hold a reference crosses to
+ * the host's form in `linkCrossing`, so no block of the IR heap is in it.
+ *
+ * @type {(program: Module) => Result<Module, string>}
+ */
+export const linkBrackets = program => {
+    const has = (/** @type {string} */ name) => program.functions.some(([k]) => k === name)
+    if (!has(linkedHeapName('enter')) || !has(linkedHeapName('leave'))) { return ok(program) }
+    const hostOnly = [...linkedAnyHostNames, ...linkedHeapHostNames]
+    const entries = program.exports.filter(k => !hostOnly.includes(k) && has(k))
+    const constantsOf = program.constants ?? []
+    const toBody = renamed((module, name, use) =>
+        module === 'self' && (use === 'call' || use === 'code') && entries.includes(name) ? bracketBodyName(name) : null)
+    const functions = program.functions.map(([k, f]) => /** @type {const} */ ([k, { ...f, body: toBody(f.body) }]))
+    const constants = constantsOf.map(([k, c]) => /** @type {const} */ ([k, { ...c, value: toBody(c.value) }]))
+    const handed = [...functions.flatMap(([, f]) => hostCodes(f.body)), ...constants.flatMap(([, c]) => hostCodes(c.value))]
+    const codes = handed.filter((c, i) => handed.indexOf(c) === i)
+    const names = [...entries.map(bracketBodyName), ...codes.map(bracketCodeName)]
+    const collide = [...program.functions, ...constantsOf].find(([k]) => names.includes(k))
+    if (collide !== undefined) { return error(`${collide[0]} is already a function or constant of the program`) }
+    /** @type {(t: Term) => Term} */
+    const toEntry = walked(t => {
+        if (t[0] !== 'call') { return t }
+        const [, module, name, args] = t
+        if (module === 'self' && name === linkedAnyName('make_crossable') && args[1]?.[0] === 'code') {
+            return call('self', name, [args[0], ['code', bracketCodeName(args[1][1])], ...args.slice(2)])
+        }
+        if (module === 'self' && name === linkedAnyName('make_function') && args[0]?.[0] === 'code') {
+            return call('self', linkedAnyName('make_crossable'), [args[0], ['code', bracketCodeName(args[0][1])], ...args.slice(1)])
+        }
+        if (isNanvmMake(module, name) && args[0]?.[0] === 'code') {
+            return call(module, name, [['code', bracketCodeName(args[0][1])], ...args.slice(1)])
+        }
+        return t
+    })
+    /** @type {(t: Term) => readonly number[]} */
+    const madeOne = collect(t => t[0] === 'call' && t[1] === 'self' && t[2] === linkedAnyName('make_function') && t[3][0]?.[0] === 'code' ? [0] : [])
+    if (!has(linkedAnyName('make_crossable')) && functions.some(([, f]) => madeOne(f.body).length > 0)) {
+        return error(`${linkedAnyName('make_function')} is linked, but no ${linkedAnyName('make_crossable')}`)
+    }
+    const absent = codes.find(c => !has(c))
+    if (absent !== undefined) { return error(`${absent}: a code that the host calls is no function of the program`) }
+    const moved = functions.flatMap(([k, f]) => {
+        const body = { ...f, body: toEntry(f.body) }
+        return entries.includes(k)
+            ? [/** @type {const} */ ([bracketBodyName(k), body]), /** @type {const} */ ([k, bracketed(f.params, f.result, bracketBodyName(k))])]
+            : [/** @type {const} */ ([k, body])]
+    })
+    const codeEntries = codes.map(c => {
+        const f = /** @type {NonNullable<ReturnType<typeof program.functions.find>>} */ (program.functions.find(([k]) => k === c))
+        return /** @type {const} */ ([bracketCodeName(c), bracketed(f[1].params, f[1].result, c)])
+    })
+    return ok({
+        ...program,
+        constants: constants.map(([k, c]) => /** @type {const} */ ([k, { ...c, value: toEntry(c.value) }])),
+        functions: [...moved, ...codeEntries],
+    })
+}
+
+
 /** Whether `t` is Any's `any`, of every kind or of `kind` among others. @type {(t: Type, kind: string) => boolean} */
 const admits = (t, kind) => t[0] === 'sealed' && t[1] === 'Any' && t[2] === 'any' && (t[3] === null || t[3].includes(kind))
 
@@ -585,11 +721,9 @@ const isIrFunctionBox = b => eq(and(b, n(REF_TAG | KIND)), n(IR_FUNCTION))
  * How a wrapper crosses: `checked`, whether a linked Heap's `check` reads a
  * block, `arrays`, whether the IR heap holds arrays, whose NaNVM copy
  * Any's `nanvm_copy` answers, `functions`, whether it holds function
- * values, whose NaNVM copy its `nanvm_function` answers, and
- * `neverCrossShort`, whether a short bigint stays IR-only (exported
- * results only; import arguments and `cross.code.*` results still cross).
+ * values, whose NaNVM copy its `nanvm_function` answers.
  *
- * @typedef {{ readonly checked: boolean, readonly arrays: boolean, readonly functions?: boolean, readonly neverCrossShort?: boolean }} How
+ * @typedef {{ readonly checked: boolean, readonly arrays: boolean, readonly functions?: boolean }} How
  */
 
 /**
@@ -627,10 +761,11 @@ const copyIr = (bits, taken, checked) => {
  * heap holds containers an array's, which Any's `nanvm_copy` answers, or
  * an object's, which its `nanvm_object` answers, or an IR bigint's, which
  * its `nanvm_bigint` answers, and `other` where they are any other value.
- * A short bigint stays IR-only only where `how.neverCrossShort` (exported
- * results); import arguments and `cross.code.*` results still cross, so
- * NaNVM's `unbox` never sees the IR-only tag on a value it must consume
- * ([bigint-in-ir.md](../../todo/bigint-in-ir.md)). Each copy is of the
+ * A short bigint crosses too: these are import arguments and
+ * `cross.code.*` results, which NaNVM consumes, and its `unbox` must never
+ * see the IR-only tag ([bigint-in-ir.md](../../todo/bigint-in-ir.md)); an
+ * export's result, which keeps it, crosses no more where Any holds arrays
+ * (no-Rust 7c1). Each copy is of the
  * kind that it copies, so `t` admits it. A short bigint inside a
  * container still crosses through Any's `nanvm_item`, which is not this
  * wrapper.
@@ -641,13 +776,10 @@ const crossed = (bits, taken, how, t, copied, other) => {
     const strings = admits(t, 'string') ? if_(isIrStringBox(bits), copied(copyIr(bits, taken, how.checked)), other) : other
     const arrays = how.arrays && admits(t, 'array') ? if_(isIrArrayBox(bits), copied(call('self', linkedAnyName('nanvm_copy'), [bits])), strings) : strings
     const objects = how.arrays && admits(t, 'object') ? if_(isIrObjectBox(bits), copied(call('self', linkedAnyName('nanvm_object'), [bits])), arrays) : arrays
-    // Export results: never-cross short (keep IR box). Import args /
-    // cross.code.*: still cross short via `nanvm_bigint`, as NaNVM needs.
+    // a short bigint crosses via `nanvm_bigint` too, as NaNVM needs
     const bigints = how.arrays && admits(t, 'bigint')
-        ? (how.neverCrossShort
-            ? if_(isIrBigintTerm(bits), copied(call('self', linkedAnyName('nanvm_bigint'), [bits])), objects)
-            : if_(isShortBigintTerm(bits), copied(call('self', linkedAnyName('nanvm_bigint'), [bits])),
-                if_(isIrBigintTerm(bits), copied(call('self', linkedAnyName('nanvm_bigint'), [bits])), objects)))
+        ? if_(isShortBigintTerm(bits), copied(call('self', linkedAnyName('nanvm_bigint'), [bits])),
+            if_(isIrBigintTerm(bits), copied(call('self', linkedAnyName('nanvm_bigint'), [bits])), objects))
         : objects
     // A function of the IR heap crosses as its NaNVM copy (functions.md, choice 3), which Any's `nanvm_function` answers.
     return how.functions === true && admits(t, 'function') ? if_(isIrFunctionBox(bits), copied(call('self', linkedAnyName('nanvm_function'), [bits])), bigints) : bigints
@@ -657,8 +789,7 @@ const crossed = (bits, taken, how, t, copied, other) => {
  * An owned value of type `t` after a crossing: a long IR string becomes a
  * NaNVM string (`make_string`'s `string`), an array of the IR heap its
  * NaNVM copy, which it keeps, and an IR bigint a NaNVM bigint, where `t`
- * admits each; a short bigint passes through only where
- * `how.neverCrossShort`. The IR value is left unused so the lifetime pass
+ * admits each. The IR value is left unused so the lifetime pass
  * drops it through Any, at the end of its scope, after the copy. Every
  * other value passes through. Locals are fresh vs `taken`.
  *
@@ -705,7 +836,7 @@ const wrappedCall = (mod, op, params, args, owned, borrowed, taken0, how) => {
 /**
  * A flat result that can cross after the body runs: a long IR string becomes
  * a NaNVM string, an IR array its NaNVM copy, and an IR bigint a NaNVM
- * bigint; a short bigint stays IR-only where `how.neverCrossShort`. Locals
+ * bigint. Locals
  * are fresh vs the function's parameters.
  *
  * @type {(params: readonly Param[], result: Type, target: string, args: readonly Term[], how: How) => Term}
@@ -867,9 +998,11 @@ export const linkCrossing = program => {
     const neededImports = crossImports(program.imports, arrays, functions).filter(x => usedCalls.includes(`${x.iface}.${x.op}`))
     /** @type {readonly (readonly [string, string])[]} */
     const importNames = neededImports.map(x => /** @type {const} */ ([`${x.iface}.${x.op}`, linkedCrossingName(x.iface, x.op)]))
-    /** Export names whose result can hold a string, other than host-only Any exports. */
-    const exportWrap = program.exports.filter(exportName => {
-        if (linkedAnyHostNames.includes(exportName)) { return false }
+    /**
+     * Export names whose result can hold a string, other than host-only Any exports. Where Any holds arrays, an
+     * export's result stays the IR's, which the host reads through Any's host readers (no-Rust 7c1), so none.
+     */
+    const exportWrap = arrays ? [] : program.exports.filter(exportName => {
         const f = program.functions.find(([k]) => k === exportName)
         return f !== undefined && crosses(f[1].result)
     })
@@ -938,9 +1071,6 @@ export const linkCrossing = program => {
         return /** @type {const} */ ([`cross.code.${codeName}`, fn(f[1].params, f[1].result, body)])
     })
     // Keep each function's place: a wrapped export becomes cross.body.f then f.
-    // Export results never-cross short bigints (empty `bigSum` budget); import args keep crossing.
-    /** @type {How} */
-    const exportHow = { ...how, neverCrossShort: true }
     const rewritten = program.functions.flatMap(([k, f]) => {
         const bodyName = at(bodyNames, k)
         if (bodyName === null) {
@@ -948,7 +1078,7 @@ export const linkCrossing = program => {
         }
         const { inline: _ignored, ...rest } = f
         const args = f.params.map(([param]) => get(param))
-        const wrap = wrapResult(f.params, f.result, bodyName, args, exportHow)
+        const wrap = wrapResult(f.params, f.result, bodyName, args, how)
         return [
             /** @type {const} */ ([bodyName, { ...rest, body: rewrite(f.body) }]),
             /** @type {const} */ ([k, hint({ inline: 'always' }, fn(f.params, f.result, wrap))]),

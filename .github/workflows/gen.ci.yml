@@ -237,7 +237,8 @@
         },
         {
           "run": "test \"$(mise exec -- node --version)\" = \"v26.15.0\"",
-          "shell": "bash"
+          "shell": "bash",
+          "if": "steps.init.outputs.hit-rust != 'true' || steps.init.outputs.hit-suite != 'true'"
         },
         {
           "run": "test \"$(mise exec -- wasmtime --version | cut -d' ' -f1,2)\" = \"wasmtime 51.0.1\"",
@@ -413,18 +414,6 @@
             "GIT_AUTHOR_EMAIL": "41898282+github-actions[bot]@users.noreply.github.com"
           },
           "continue-on-error": true
-        },
-        {
-          "run": "mise exec -- cargo build -p nanvm-l0-wasm --release --target wasm32-unknown-unknown",
-          "shell": "bash"
-        },
-        {
-          "run": "mise exec -- node --test ./fjs/ir/l0/host/nanvm/nanvm.test.mjs",
-          "shell": "bash"
-        },
-        {
-          "run": "mise exec -- node --test ./fjs/nanvm/demos/ir/ir.test.mjs",
-          "shell": "bash"
         },
         {
           "run": "mise exec -- npm start ci report job",
@@ -1241,11 +1230,13 @@
         },
         {
           "run": "test \"$(mise exec -- tsc --version)\" = \"Version 7.0.2\"",
-          "shell": "bash"
+          "shell": "bash",
+          "if": "steps.init.outputs.hit-tsc != 'true'"
         },
         {
           "run": "mise exec -- npm ci",
-          "shell": "bash"
+          "shell": "bash",
+          "if": "steps.init.outputs.hit-tsc != 'true' || steps.init.outputs.hit-compile != 'true' || steps.init.outputs.hit-suite != 'true'"
         },
         {
           "run": "mise exec -- tsc",
@@ -1298,28 +1289,12 @@
           "continue-on-error": true
         },
         {
-          "run": "mkdir \"$RUNNER_TEMP/consumer\"",
-          "shell": "bash"
-        },
-        {
-          "run": "mise exec -- npm pack --pack-destination \"$RUNNER_TEMP/consumer\"",
-          "shell": "bash"
-        },
-        {
           "run": "mise exec -- npm run gen",
           "shell": "bash"
         },
         {
           "run": "git add -A && git diff --cached --exit-code",
           "shell": "bash"
-        },
-        {
-          "uses": "actions/upload-artifact@v7.0.2",
-          "with": {
-            "name": "package-tarball",
-            "path": "${{ runner.temp }}/consumer/*.tgz",
-            "if-no-files-found": "error"
-          }
         },
         {
           "run": "mise exec -- npm start ci report job",
@@ -1347,7 +1322,7 @@
       "needs": [
         "lookup"
       ],
-      "if": "${{ !cancelled() && (needs.lookup.result != 'success' || needs.lookup.outputs.hit-node != 'true' || needs.lookup.outputs.hit-package != 'true') }}",
+      "if": "${{ !cancelled() && (needs.lookup.result != 'success' || needs.lookup.outputs.hit-node != 'true') }}",
       "permissions": {
         "contents": "write"
       }
@@ -1525,7 +1500,7 @@
       "runs-on": "ubuntu-26.04-arm",
       "timeout-minutes": 30,
       "needs": [
-        "node",
+        "pack",
         "lookup"
       ],
       "steps": [
@@ -1620,10 +1595,62 @@
           "continue-on-error": true
         }
       ],
-      "if": "${{ !cancelled() && needs.node.result == 'success' && (needs.lookup.result != 'success' || needs.lookup.outputs.hit-package != 'true') }}",
+      "if": "${{ !cancelled() && needs.pack.result == 'success' && (needs.lookup.result != 'success' || needs.lookup.outputs.hit-package != 'true') }}",
       "permissions": {
         "contents": "write"
       }
+    },
+    "pack": {
+      "runs-on": "ubuntu-26.04-arm",
+      "timeout-minutes": 30,
+      "steps": [
+        {
+          "uses": "actions/checkout@v7.0.1"
+        },
+        {
+          "uses": "jdx/mise-action@v5",
+          "with": {
+            "version": "2026.10.19",
+            "install_args": "--locked",
+            "cache": "true",
+            "cache_max_age_days": "0",
+            "env": "false",
+            "add_shims_to_path": "false"
+          }
+        },
+        {
+          "run": "test \"$(mise exec -- node --version)\" = \"v26.15.0\"",
+          "shell": "bash"
+        },
+        {
+          "run": "test \"$(mise exec -- tsc --version)\" = \"Version 7.0.2\"",
+          "shell": "bash"
+        },
+        {
+          "run": "mise exec -- npm ci",
+          "shell": "bash"
+        },
+        {
+          "run": "mkdir \"$RUNNER_TEMP/consumer\"",
+          "shell": "bash"
+        },
+        {
+          "run": "mise exec -- npm pack --pack-destination \"$RUNNER_TEMP/consumer\"",
+          "shell": "bash"
+        },
+        {
+          "uses": "actions/upload-artifact@v7.0.2",
+          "with": {
+            "name": "package-tarball",
+            "path": "${{ runner.temp }}/consumer/*.tgz",
+            "if-no-files-found": "error"
+          }
+        }
+      ],
+      "needs": [
+        "lookup"
+      ],
+      "if": "${{ !cancelled() && (needs.lookup.result != 'success' || needs.lookup.outputs.hit-package != 'true') }}"
     }
   }
 }

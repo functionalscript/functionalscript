@@ -10,8 +10,8 @@
  * pages of a freed large block, so the memory stops growing once a program
  * frees what it allocates. A caught throw, among the steps, keeps only
  * the blocks that the root table names, with a count of its entries, as
- * the model's recount does (H4c); a nested `recover` waits for the outer
- * `leave`, and a clean `leave` frees nothing. Misuse of a count traps,
+ * the model's recount does (H4c); a nested `recover` waits for the next
+ * outermost `enter`, and a clean `leave` frees nothing. Misuse of a count traps,
  * and the root table and the call brackets are the arenas'. The effect is
  * the run on the engine.
  *
@@ -252,6 +252,9 @@ const run = (seed, steps, most, throws, tagged = false) => {
     return [steps, reused, recounted]
 }
 
+/** The sizes of `boundedLarge`'s round `r`: one to five pages, in an order that moves with `r`. @type {(r: number) => readonly number[]} */
+const largeSizes = r => Array.from({ length: 12 }, (_, i) => 0x2001 + ((i * 7 + r) % 5) * 0x1_0000)
+
 export const proof = {
     // Every size, large runs among them, answers the model's address, and frees make room that the next blocks reuse.
     sequences: () => {
@@ -319,7 +322,8 @@ export const proof = {
         assertEq(heap.alloc(1, 16) >>> 0, b)
         assertEq(heap.unroot(ha), ir(BigInt(a)))
     },
-    // A clean `leave` frees nothing; a nested `recover` frees nothing either, and the outer `leave` recounts.
+    // A clean `leave` frees nothing; a nested `recover` frees nothing either, nor does the outer `leave`, whose
+    // entry's result is the host's to read (no-Rust 7c1): the next outermost `enter` recounts.
     nested: () => {
         const { heap, memory } = load(0x1_0000)
         heap.enter()
@@ -332,6 +336,9 @@ export const proof = {
         heap.note_throw()
         heap.recover()
         assertEq(new DataView(memory.buffer).getUint32(y - 8, true), 1)
+        heap.leave()
+        assertEq(new DataView(memory.buffer).getUint32(y - 8, true), 1)
+        heap.enter()
         heap.leave()
         // both freed, the page holds no block, and the next blocks take it from its start again
         assertEq(heap.alloc(1, 16) >>> 0, x)
@@ -350,6 +357,41 @@ export const proof = {
         assertEq(heap.drop(q), 1)
         heap.free(q)
         assert(traps(() => heap.recover()))
+    },
+    // Large blocks that a program frees, by `free` or by a caught throw's recount, are reused, so the memory stops
+    // growing after the first rounds, on both paged heaps; the debug one reuses a freed large block's run in place,
+    // with its tag moved on, so the old box traps and the new one reads.
+    boundedLarge: () => {
+        for (const tagged of [false, true]) {
+            const { raw: heap, memory } = load(0x1_0000, tagged)
+            /** @type {(r: number) => void} */
+            const round = r => {
+                const bs = largeSizes(r).map(n => heap.alloc(1, n))
+                for (const b of bs) {
+                    assertEq(heap.drop(b), 1)
+                    heap.free(b)
+                }
+                heap.enter()
+                for (const n of largeSizes(r + 1)) { heap.alloc(1, n) }
+                heap.note_throw()
+                heap.recover()
+            }
+            round(0)
+            round(1)
+            const pages = memory.buffer.byteLength
+            for (let r = 2; r < 40; r += 1) { round(r) }
+            assertEq(memory.buffer.byteLength, pages, tagged)
+            if (tagged) {
+                const old = heap.alloc(1, 0x3_0000)
+                assertEq(heap.drop(old), 1)
+                heap.free(old)
+                const fresh = heap.alloc(2, 0x3_0000)
+                assertEq(fresh & 0xFFFF_FFFFn, old & 0xFFFF_FFFFn)
+                assert(fresh !== old)
+                for (const f of [heap.dup, heap.drop, heap.free, heap.check, heap.type_of]) { assert(traps(() => f(old))) }
+                assertEq(heap.type_of(fresh), 2)
+            }
+        }
     },
     // Calls that throw and leave all they made stop growing the memory after the first.
     boundedThrows: () => {
