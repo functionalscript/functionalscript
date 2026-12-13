@@ -430,6 +430,17 @@ Missing witnesses, each a proof that 7b–7e should add:
   function handles; retained IR functions as root entries with a release;
   the empty frame of shared function constants built in the IR heap
   (finding 7). Witnesses 3, 6.
+  Built (first part): the shared constant of a module function used as a
+  value builds its empty frame through the IR heap's `Arrays` where
+  function values are the IR heap's, so `init` calls no host import
+  (witness 6, `functions.proof.mjs` `initBudget`); a function that the
+  host keeps past the export is still callable after a caught throw's
+  recover (witness 3, its first half). Left for 7c, where results stop
+  crossing as NaNVM copies: today a retained IR function is the host's
+  copy, which holds its own frame, so there is no IR box for a root entry
+  to hold or a release to give back, and host functions are NaNVM or
+  counting-host cells until `Ref` goes. Root entries with an explicit
+  release (D4) and host functions as handles (D9) land with that change.
 - **7b3 (thrown values).** D6. Heap root slot for the pending throw,
   `has_thrown` / `take_thrown`; host wrappers that take and rethrow.
   Witness 4. Built: the Heap keeps the owner of the pending throw in its
