@@ -878,11 +878,13 @@ const readDevNotes = dir => dir.files.includes(devReadmeName) && (dir.path === s
  */
 const readReadme = commit => isPage => dir => {
     if (!dir.files.includes(readmeName)) { return pureOk([]) }
-    return step(readUtf8File(pathConcat(dir.path)(readmeName)), readme => step(readDevNotes(dir), notes => {
-        const blocks = tryParseBlocks(`${readme}${notes}`)
-        return pureOk(readmeSection(fileHref(commit)(dir.path)(readmeName))(
-            blocks[0] === 'error' ? blocks : readmeNodes(resolveHref(commit)(isPage)(dir.path))(blocks[1])))
-    }))
+    const readme = history(readUtf8File(pathConcat(dir.path)(readmeName)))
+    const withNotes = historyStep(readme, () => readDevNotes(dir))
+    return mapStep(withNotes, ([notes, text]) => {
+        const blocks = tryParseBlocks(`${text}${notes}`)
+        return readmeSection(fileHref(commit)(dir.path)(readmeName))(
+            blocks[0] === 'error' ? blocks : readmeNodes(resolveHref(commit)(isPage)(dir.path))(blocks[1]))
+    })
 }
 
 /**
