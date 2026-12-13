@@ -580,16 +580,13 @@ export const entered = (bracket, f, caught) => {
 }
 
 /**
- * Whether `v`, a value that the host read, holds a function at any depth.
+ * Whether `v`, a value that the host read, holds a function at any depth:
+ * a value read from the IR heap is acyclic by construction.
  *
- * @type {(v: unknown, seen?: Set<object>) => boolean}
+ * @type {(v: unknown) => boolean}
  */
-const reachesFunction = (v, seen = new Set()) => {
-    if (typeof v === 'function') { return true }
-    if (typeof v !== 'object' || v === null || seen.has(v)) { return false }
-    seen.add(v)
-    return Object.values(v).some(x => reachesFunction(x, seen))
-}
+const reachesFunction = v => typeof v === 'function'
+    || (typeof v === 'object' && v !== null && Object.values(v).some(reachesFunction))
 
 /**
  * The program's pending throw, where one waits in its Heap (no-Rust 7b3,

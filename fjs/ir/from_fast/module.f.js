@@ -1382,8 +1382,7 @@ const lift = (lowerValue, scope, f) => {
     // of its slots would recursively build the same group.
     if (f.group !== undefined) { return no('a function group as a value is not in this slice') }
     if (f.self !== null) { return no('a function that calls itself is not in this slice') }
-    // `make_function` takes a NaNVM array as its frame, but where a function value is the IR heap's, whose
-    // `make_function` takes an array of either heap.
+    // the frame is an array of the IR heap, as every array that a module over a runtime builds (S2)
     const frame = arrayOf(lowerValue, scope, c.frame.map(({ value: v }) => v))
     if (frame[0] === 'error') { return frame }
     return ok(call('Functions', 'make_function', [codeOf(c.code), frame[1], n(BigInt(f.parameters.length)), constant('Any', 'undefined')]))
@@ -1670,7 +1669,7 @@ const outside = () => null
  *
  * @type {(context: _Context, capture: (b: BindingId) => Result<_Meaning, string>) => (entry: readonly [string, FastFunction, Signature]) => Result<readonly [string, Fn], string>}
  */
-const lowerFn = ({ functions, imports, constants, closureOf, irFunctions }, capture) => ([name, f, { params, result }]) => {
+const lowerFn = ({ functions, imports, constants, closureOf }, capture) => ([name, f, { params, result }]) => {
     /** @type {(message: string) => Result<never, string>} */
     const no = message => error(`${name}: ${message}`)
     if (f.rest !== null) { return no('a rest parameter is not in this slice') }
@@ -1689,7 +1688,7 @@ const lowerFn = ({ functions, imports, constants, closureOf, irFunctions }, capt
         ...(f.self === null ? [] : [/** @type {const} */ ([f.self, ['function', name]])]),
         ...captured[1],
     ]
-    const body = block(value, { ir: { name, locals: params, result, functions, imports, constants }, bindings, outer: outside, imported: outside, depth: 0, loops: [], inlining: [], building: [], module, closureOf, irFunctions: irFunctions === true }, f.body, ['return'])
+    const body = block(value, { ir: { name, locals: params, result, functions, imports, constants }, bindings, outer: outside, imported: outside, depth: 0, loops: [], inlining: [], building: [], module, closureOf }, f.body, ['return'])
     return body[0] === 'error' ? body : ok([name, fn(params, result, body[1])])
 }
 
@@ -1728,7 +1727,7 @@ const restOf = (how, args, p) => {
  *
  * @type {(context: _Context, module: (v: Value) => Result<_Meaning, string>) => (entry: readonly [FastFunction, _Closure]) => Result<readonly [string, Fn], string>}
  */
-const lowerClosure = ({ functions, imports, constants, closureOf, irFunctions }, module) => ([f, c]) => {
+const lowerClosure = ({ functions, imports, constants, closureOf }, module) => ([f, c]) => {
     const self = get('#self')
     const args = get('#args')
     /** @type {readonly Term[]} */
@@ -1758,7 +1757,7 @@ const lowerClosure = ({ functions, imports, constants, closureOf, irFunctions },
     const locals = [...params, ...names.map(k => /** @type {const} */ ([k, any])), ...(f.rest === null ? [] : [/** @type {const} */ ([restName, array])])]
     const ir = { name: c.code, locals, result: any, functions, imports, constants }
     const depth = locals.length - params.length
-    const body = block(value, { ir, bindings, outer: outside, imported: outside, depth, loops: [], inlining: [], building: [], module, closureOf, irFunctions: irFunctions === true }, f.body, ['return'])
+    const body = block(value, { ir, bindings, outer: outside, imported: outside, depth, loops: [], inlining: [], building: [], module, closureOf }, f.body, ['return'])
     if (body[0] === 'error') { return body }
     const inner = f.rest === null ? body[1] : let_(restName, restOf(arrayBuilderOf(imports), args, f.parameters.length), body[1])
     return ok([c.code, fn(params, any, items.reduceRight((x, t, k) => let_(names[Number(k)], t, x), inner))])
@@ -1774,7 +1773,7 @@ const lowerClosure = ({ functions, imports, constants, closureOf, irFunctions },
  *
  * @type {(context: _Context, capture: (b: BindingId) => Result<_Meaning, string>, importOf: (v: Value) => _Import | null) => (name: string, v: Value) => Result<readonly [string, ConstantOf<Term>], string>}
  */
-const lowerConstant = ({ functions, imports, constants, closureOf, irFunctions }, capture, importOf) => (name, v) => {
+const lowerConstant = ({ functions, imports, constants, closureOf }, capture, importOf) => (name, v) => {
     /** @type {_Scope} */
     const scope = {
         ir: { name, locals: [], functions, imports, constants },
@@ -1790,7 +1789,6 @@ const lowerConstant = ({ functions, imports, constants, closureOf, irFunctions }
         building: [],
         module: ofModule(imports, capture),
         closureOf,
-        irFunctions: irFunctions === true,
     }
     const x = value(scope, v)
     if (x[0] === 'error') { return x }
@@ -2018,22 +2016,18 @@ const withoutBracketBody = s => s.split('bracket.body.').join('')
  * reads from its text, and, for a program, L1's plain stage, which
  * [`link`](./link/module.f.js#link) merges into it, and for a program the
  * IR heap path ([crossing.md](../../../doc/sasha-gil/ir/crossing.md) H3d):
- * Any's `withHeap`, String's heap module, and the paged heap by default
- * (H4e), its debug variant `checkedPaged` where `checkedKind` is set.
- * `debug` links every debug variant (Any's `checkedWithHeap` and the
- * Heap's); `checkedKind` remains the name of the Any part and `debug` sets
- * it; `paged: false` links the arenas in its place, the release arena or
- * the debug `counted`, as before H4e. A program builds its
- * own arrays and objects in the IR heap and links Any's module
- * that holds them, `withArrays` or `checkedWithArrays`, in place of
- * `withHeap`; an array or an object of the IR heap that crosses into
- * NaNVM crosses as the NaNVM copy that it keeps (the `containers: false`
- * opt-out went in S2 of the post-step-7 plan). A program makes its
- * function values in the IR heap too, through Any's
- * module that holds them, `withFunctions` or `checkedWithFunctions`, and
- * builds a closure's frame and a call's arguments as its other arrays;
- * such a function crosses into NaNVM as the NaNVM copy that it keeps
- * ([functions.md](../../../doc/sasha-gil/ir/functions.md)). Then the normalized FAST of the module's text and its
+ * Any's module that holds arrays, objects and function values in the IR
+ * heap, `withFunctions` (its debug variant `checkedWithFunctions` where
+ * `checkedKind` is set), String's heap module, and the paged heap by
+ * default (H4e), its debug variant `checkedPaged` where `checkedKind` is
+ * set. `debug` links every debug variant; `checkedKind` remains the name
+ * of the Any part and `debug` sets it; `paged: false` links the arenas in
+ * its place, the release arena or the debug `counted`, as before H4e. A
+ * program builds its own arrays, objects and function values in the IR
+ * heap, a closure's frame and a call's arguments as its other arrays
+ * ([functions.md](../../../doc/sasha-gil/ir/functions.md)), and nothing
+ * that it holds crosses into another form: the host reads each value of
+ * the IR in place (S2 of the post-step-7 plan). Then the normalized FAST of the module's text and its
  * imports. The functions keep the order of the exports. Each other
  * definition of the module is a constant, named for its place among them,
  * `#c0` first, whose term reads the constants before it; the module keeps
@@ -2118,11 +2112,9 @@ export const lower = (signatures, runtime = null) => ({ statements, exit }, impo
             : exported !== undefined ? error(`${exported[0]} has no signature`)
             : ok(['module', g[1]])
     }
-    // A module lowered over a runtime, a program or L1 itself, builds its own arrays and objects in the IR heap,
-    // through `Arrays` (no-Rust 7d3; the opt-out went in S2).
+    // A module lowered over a runtime, a program or L1 itself, builds its own arrays and objects, and a program its
+    // function values, in the IR heap, through `Arrays` (no-Rust 7d3; the opt-outs went in S2).
     const irArrays = runtime !== null
-    // A program makes its function values in the IR heap, which needs the IR heap's arrays.
-    const irFunctions = irArrays
     const interfaces = runtime === null ? [] : [...l0, /** @type {const} */ (['Native', native]), /** @type {const} */ (['Arrays', arraysIface])]
     const unexported = defined.flatMap(([, g]) => g[0] === 'function' ? [g[1]] : [])
     const tops = [...lowered.map(([, f]) => f), ...unexported]
@@ -2140,7 +2132,6 @@ export const lower = (signatures, runtime = null) => ({ statements, exit }, impo
         ],
         imports: interfaces,
         closureOf,
-        irFunctions,
     }
     // The empty frame of each such value below is the IR heap's where function values are (no-Rust 7b2,
     // host-boundary-inventory.md finding 7), so `init` asks NaNVM for nothing.
@@ -2193,12 +2184,12 @@ export const lower = (signatures, runtime = null) => ({ statements, exit }, impo
     /** @type {Module} */
     const m = { imports: interfaces, constants, functions: everything, exports: lowered.map(([key]) => key) }
     if (runtime === null || l1 === null) { return ok(literals(m)) }
-    // a program: L1's bodies linked in, then the objects that it only reads back split, then its boxed numbers made once (still as Any.from_f64), then each constant that may hold a long IR string rooted at init (H4e), then Any's withHeap so scalar ops and IR-heap strings are local, then String's heap path (length/unit/concat/substring), then the Heap (paged, or the arenas under `paged: false`; the debug variant under debug / checkedKind), then each entry that a host calls bracketed with the Heap's enter and leave (L3), then the calls that a hint asks for inlined
+    // a program: L1's bodies linked in, then the objects that it only reads back split, then its boxed numbers made once (still as Any.from_f64), then each constant that may hold a long IR string rooted at init (H4e), then Any's module that holds function values so scalar ops and the IR heap's values are local, then String's heap path (length/unit/concat/substring), then the Heap (paged, or the arenas under `paged: false`; the debug variant under debug / checkedKind), then each entry that a host calls bracketed with the Heap's enter and leave (L3), then the calls that a hint asks for inlined
     // `debug` links every debug variant; `checkedKind` is the Any part's name and also
     // selects the debug heap (checkedPaged, or the counted arena under `paged: false`),
-    // since checkedWithHeap asks Heap.type_of.
+    // since checkedWithFunctions asks Heap.type_of.
     /** @type {(selected: Providers) => Result<Module, string>} */
-    const linkProgram = selected => okThen(inlineHinted)(okThen(linkBrackets)(okThen(linkHeap(selected.heap))(okThen(linkString(selected.string))(okThen(linkAny(selected.any))(okThen(p => rootConstants(p, irFunctions))(mapOk(x => literals(records('l1.get')(x)))(link(l1)(m))))))))
+    const linkProgram = selected => okThen(inlineHinted)(okThen(linkBrackets)(okThen(linkHeap(selected.heap))(okThen(linkString(selected.string))(okThen(linkAny(selected.any))(okThen(p => rootConstants(p, irArrays))(mapOk(x => literals(records('l1.get')(x)))(link(l1)(m))))))))
     const linked = okThen(linkProgram)(compose(components(runtime)))
     // linkBrackets moves export bodies to `bracket.body.*`; refuse under the export's own name.
     return linked[0] === 'error' ? error(withoutBracketBody(linked[1])) : linked
