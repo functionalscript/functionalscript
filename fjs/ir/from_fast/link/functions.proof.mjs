@@ -97,6 +97,11 @@ const text = [
     'export const hostChild = (f, x) => f(x) === x[0]',
     '/** @type {(a: any) => any} */',
     'export const capture = a => [() => [a(), [a]]]',
+    '/** @type {(a: any) => any} */',
+    'export const nest = a => {',
+    '    const f = () => a',
+    '    return [() => f]',
+    '}',
     '/** @type {() => any} */',
     "export const sharedResult = () => { const a = [1]; const o = { a, b: a, ['__proto__']: a }; return [a, a, o, o] }",
     '/** @type {(f: any, a: any) => any} */',
@@ -442,6 +447,20 @@ export const proof = /** @type {const} */ ({
         h.imports.drop(sharedOwner)
         keptShared.release()
         assertEq(h.live().map(([k, c]) => `${k}:${c}`).join(), liveBefore)
+        // a function of the IR heap in the answer of a kept function is the IR's own, tied to the function that
+        // answered, not a host copy that the call made: a caught throw's recover after the call leaves it (Codex P2 on
+        // #4515, second round)
+        const nestOwner = /** @type {(a: bigint) => bigint} */ (exports.nest)(h.own(42))
+        const keptNest = keepFunction(/** @type {readonly (() => () => unknown)[]} */ (h.read(nestOwner))[0])
+        h.imports.drop(nestOwner)
+        assertEq(/** @type {() => unknown} */ (keptNest())(), 42)
+        let nestThrew = false
+        try { run('fail', undefined) } catch { nestThrew = true }
+        assert(nestThrew)
+        h.imports.drop(h.thrown())
+        h.recover()
+        assertEq(/** @type {() => unknown} */ (keptNest())(), 42)
+        keptNest.release()
         // admitted again, it is the same function of the IR heap, not a host's function around it; released, it is
         // refused
         const [handedBack] = admitHostObjects(exports, h.own, [escaped], { drop: h.imports.drop, memory: h.imports.memory })
