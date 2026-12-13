@@ -152,8 +152,28 @@ const within = (compiled, list) => {
     }
 }
 
+/**
+ * The functions that the programs import, all of them, by interface ABI
+ * and name: a module imports only the functions of an interface that it
+ * reaches (no-Rust 7d1), so this is what step 7 has left to retire. The
+ * memory, the table and their bases are the loader's, which stay.
+ *
+ * @type {readonly string[]}
+ */
+const staticImports = [
+    'fjs:l0.make_string', 'fjs:l0.dup_ref', 'fjs:l0.drop_ref',
+    'fjs:l0.make_bigint', 'fjs:l0.sign', 'fjs:l0.read_words', 'fjs:l0.scratch',
+    'fjs:l0.length', 'fjs:l0.unit', 'fjs:l0.from_unit', 'fjs:l0.concat', 'fjs:l0.substring',
+    'fjs:l0.length', 'fjs:l0.length', 'fjs:l0.item', 'fjs:l0.find',
+    'fjs:l0.begin_array', 'fjs:l0.begin_object', 'fjs:l0.push', 'fjs:l0.push_property', 'fjs:l0.seal', 'fjs:l0.join', 'fjs:l0.key',
+    'fjs:l0.length', 'fjs:l0.make_function', 'fjs:l0.call', 'fjs:l0.text', 'fjs:l0.throw',
+    'fjs:l1-native.bigintLess',
+    'fjs:l0.memory', 'fjs:l0.table', 'fjs:l0.data_base', 'fjs:l0.table_base',
+]
+
 export const proof = {
     budget: () => within(compiledWith({}), budgets),
+    imports: () => assertEq(WebAssembly.Module.imports(compiledWith({})).map(i => `${i.module}.${i.name}`).join(' '), staticImports.join(' ')),
     // function values in NaNVM, as before the switch
     functions: () => within(compiledWith({ functions: false }), functionBudgets),
 }

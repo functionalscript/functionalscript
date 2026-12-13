@@ -534,6 +534,17 @@ Missing witnesses, each a proof that 7b–7e should add:
   amount answers 0 of 0 and throws otherwise. What still calls Native is
   not size: `bigintLess` of a bigint and a value of another kind, and
   the conversions of a NaNVM string.
+  Built (7d1, imports reached): a module imports only the functions of
+  an interface that it reaches, a call or the kind of a sealed type that
+  a `match` reads, so a host need not give the rest. The benchmark
+  programs went from 54 imports to 33, which `benchmark/proof.mjs`
+  `imports` pins: `Units.make_string`; `Ref`'s `dup_ref` and `drop_ref`;
+  `Words` (`make_bigint`, `sign`, `read_words`, `scratch`); String's
+  NaNVM rows (`length`, `unit`, `from_unit`, `concat`, `substring`);
+  Containers' (`length`, `item`, `find`, the builders, `join`, `key`);
+  Functions' (`length`, `make_function`, `call`, `text`, `throw`);
+  Native's `bigintLess`; and the loader's memory, table and bases. Each
+  is a row that 7d retires, or `call`, which stays for host callees.
 - **7e (representation and exit).** D7, D8. Witnesses 5, 9.
 
 ## 11. Decisions for the owner
