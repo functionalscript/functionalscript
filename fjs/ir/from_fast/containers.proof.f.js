@@ -29,14 +29,13 @@ export const proof = {
         /** The names of the functions of the program `text` over the runtime `r`. @type {(r: Parameters<typeof lower>[1]) => readonly string[]} */
         const names = r => assertOk(over({}, text, r)).functions.map(([k]) => k)
         /**
-         * Whether `f`'s body, which the crossing moves aside, or else the bracket (an export's result stays the IR's
-         * where Any holds arrays, no-Rust 7c1), calls `module.name`.
+         * Whether `f`'s body, which the bracket of its entry moves aside (no-Rust L3), calls `module.name`.
          *
          * @type {(r: Parameters<typeof lower>[1], module: string, name: string) => boolean}
          */
         const calls = (r, module, name) => {
             const m = assertOk(over({}, text, r))
-            const f = m.functions.find(([k]) => k === 'cross.body.f') ?? m.functions.find(([k]) => k === 'bracket.body.f')
+            const f = m.functions.find(([k]) => k === 'bracket.body.f')
             return f !== undefined && print({ imports: [], functions: [f], exports: [] }).includes(`${module}.${name}(`)
         }
         const on = programRuntime
@@ -50,7 +49,7 @@ export const proof = {
         assert(names({ ...on, debug: true }).includes('heap.type_of'))
         // a call's arguments, which Functions.call takes, are an array of the IR heap
         const spreadCall = assertOk(over({}, 'export const f = (g, a) => g(...a, 2)', on))
-        const body = spreadCall.functions.find(([k]) => k === 'cross.body.f' || k === 'bracket.body.f')
+        const body = spreadCall.functions.find(([k]) => k === 'bracket.body.f')
         assert(body !== undefined && !print({ imports: [], functions: [body], exports: [] }).includes('Containers.begin_array('))
         // an inlined filter builds its mask and its answer as the program's other arrays are
         const filtered = assertOk(over({}, 'export const f = a => a.filter(x => x === 1)', on)).functions
@@ -64,8 +63,8 @@ export const proof = {
         assert(plain.includes('Arrays.array_begin(') && !plain.includes('Containers.begin_array('))
     },
     // A program makes its function values in the IR heap by default, through Any's module that holds them: a
-    // closure's frame is the IR heap's array, which its code reads through Any's `frame`. A function that crosses into
-    // NaNVM is its copy, whose entry is the wrapper of its code.
+    // closure's frame is the IR heap's array, which its code reads through Any's `frame`. No code is wrapped to cross
+    // its result (S2): the host calls a function of the IR heap through `any.host_call` and reads its result as it is.
     functions: () => {
         const on = programRuntime
         /** @type {string} */
@@ -77,8 +76,7 @@ export const proof = {
         const own = print({ imports: [], functions: m.functions.filter(([k]) => !k.startsWith('any.')), exports: [] })
         assert(!own.includes('Functions.make_function(') && all.includes('Functions.make_function('))
         assert(all.includes('any.frame(#self, 0)'))
-        // `h`'s result may cross, so NaNVM calls its wrapper, and the function crosses as Any's copy of it
-        assert(all.includes('any.make_crossable(code(') && m.functions.some(([k]) => k.startsWith('cross.code.')))
+        assert(!m.functions.some(([k]) => k.startsWith('cross.')))
         assert(all.includes('any.nanvm_function('))
         // the debug build's Any that holds function values checks each IR block's type
         assert(assertOk(over({}, text, { ...on, debug: true })).functions.some(([k]) => k === 'heap.type_of'))

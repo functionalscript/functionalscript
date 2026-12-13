@@ -1065,25 +1065,16 @@ may later answer for functions with no hint).
   `always` (#4145, #4147, #4161); the scalars alone took `sumTo` down by
   about 40% on NaNVM.
 
-## What the crossing adds
+## What the crossing added
 
-H3c ([crossing.md](../../doc/sasha-gil/ir/crossing.md)): a long IR string
-never reaches NaNVM, which holds no reference into the IR heap
-([long-strings.md, choice 1](../../doc/sasha-gil/ir/long-strings.md#1-whether-nanvm-holds-references-into-the-ir-heap)).
-`linkCrossing` in [`from_fast/link`](./from_fast/link/module.f.js) runs
-after the Heap is linked and before the inline pass.
-
-- **A wrapper for each import that takes a string.** Each call of such an
-  import becomes a call of a `cross.<interface>.<name>` wrapper, as
-  `cross.Containers.push`, hinted `always`. An owned argument that is an
-  IR string is copied into a NaNVM string by `Units.make_string`, and the
-  IR reference is left for the lifetime pass to drop; a borrowed one is
-  copied for the call alone.
-- **A result that leaves the IR is copied too.** An export whose result
-  can hold a string moves its body to `cross.body.<name>` and becomes a
-  wrapper over it; a function read as a `code` value gets a
-  `cross.code.<name>` wrapper, which stays a function of its own.
-- **A refusal names the export,** not the moved body.
+H3c ([crossing.md](../../doc/sasha-gil/ir/crossing.md)) added
+`linkCrossing`, which wrapped each place a value crossed into NaNVM so
+that NaNVM never held a reference into the IR heap: an import argument
+and an export's or a code's result were copied into NaNVM's form. S2 of
+the post-step-7 plan ([after-step-7.md](../../doc/sasha-gil/ir/after-step-7.md))
+removed it: since no-Rust 7c1 a host reads an IR value in place through
+Any's host readers, and since 7e5 every value a host hands in is copied
+into the IR at the entry, so nothing is left to wrap.
 
 ## What linking the heap adds
 
@@ -1092,8 +1083,8 @@ a program links the IR heap by default.
 
 - **The default is the release paged heap** (since H4e; the release
   arena until then), Any's `withHeap` and String's heap path, in that
-  order: `rootConstants`, `linkAny`, `linkString`, `linkHeap`, then the
-  crossing. `debug` (or `checkedKind`, which `debug` sets) links Any's
+  order: `rootConstants`, `linkAny`, `linkString`, `linkHeap`, then
+  `linkBrackets`. `debug` (or `checkedKind`, which `debug` sets) links Any's
   `checkedWithHeap` and the debug paged heap `checkedPaged`, since the
   checked Any asks the Heap's `type_of`. `paged: false` links the arenas
   instead, release `module` or `counted`.

@@ -424,9 +424,6 @@ export const proof = /** @type {const} */ ({
         h.imports.drop(h.thrown())
         h.recover()
         assertEq(run('callInc', 2), 3)
-        // a function of the IR heap that crosses into NaNVM is its copy, which the host calls through the entry that
-        // crosses its result: a long string that it makes comes back as the host's string
-        // and whose frame crosses item by item: here a long string that the program made
         // a function of the IR heap in a result is the IR's own, which the host borrows until it gives the result
         // back, and keeps past that with a root entry (no-Rust 7c2b, host-boundary-inventory.md D4)
         const escapedOwner = /** @type {(a: bigint) => bigint} */ (exports.escape)(h.own('abcdefgh'))

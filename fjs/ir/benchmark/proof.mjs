@@ -163,7 +163,7 @@ const within = (compiled, list) => {
  * @type {readonly string[]}
  */
 const staticImports = [
-    'fjs:l0.make_string', 'fjs:l0.dup_ref', 'fjs:l0.drop_ref',
+    'fjs:l0.dup_ref', 'fjs:l0.drop_ref', 'fjs:l0.make_string',
     'fjs:l0.make_bigint',
     'fjs:l0.length', 'fjs:l0.item', 'fjs:l0.find',
     'fjs:l0.begin_array', 'fjs:l0.begin_object', 'fjs:l0.push', 'fjs:l0.push_property', 'fjs:l0.seal', 'fjs:l0.join', 'fjs:l0.key',

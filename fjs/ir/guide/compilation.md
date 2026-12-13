@@ -34,8 +34,9 @@ remaining transformations.
    heap blocks. A constant may have to survive many calls to exports.
 3. Link Any, String and the selected heap. The runtime configuration
    determines which heap implementation and checks are included.
-4. Link the host crossing. Export bodies can move under `cross.body.*`.
-   The driver removes that internal prefix from errors reported to users.
+4. Bracket each entry that a host calls with the Heap's `enter` and
+   `leave`. Export bodies move under `bracket.body.*`. The driver
+   removes that internal prefix from errors reported to users.
 5. Run the [inline pass](../inline/module.f.js). For a function marked
    `always`, it binds the arguments and copies the body with fresh local
    names. This happens before lifetime analysis so the new uses count.
