@@ -111,6 +111,7 @@ import { emitA, emitB, enabledTagsOf, isShort, maxEnabledLen, packEnabled, unpac
 import { kind as valueKind } from '../../../../wasm/runtime/l0/module.f.js'
 import { view } from '../module.f.js'
 import { limbsMost } from '../../../runtime/bigint/module.f.js'
+import { error } from '../../../../wasm/runtime/l1/error/module.f.js'
 import { DYN_REF, FALSE, KIND, NAN, NULL, STATIC_STRING, TRUE, UNDEFINED, isNumberBits, isRefBits, isShortBigintBits, shortBigintBits, shortBigintOf } from '../../../runtime/box/module.f.js'
 import { IR_ARRAY, IR_OBJECT } from '../../../runtime/containers/module.f.js'
 
@@ -649,7 +650,7 @@ export const deepAdmitOf = (exports, own, drop, memory, ownIr = () => null) => {
         const m = v < 0n ? -v : v
         const hex = m.toString(16)
         const count = Math.ceil(hex.length / 8)
-        if (count > limbsMost) { throw 'RangeError: Maximum BigInt size exceeded' }
+        if (count > limbsMost) { throw error.bigintTooLarge }
         const out = bigAlloc(count)
         const ptr = Number(bigLimbs(out)) >>> 0
         const bytes = new DataView(/** @type {WebAssembly.Memory} */ (memory).buffer)
