@@ -2,8 +2,8 @@
 
 use nanvm_lib::vm::unstable::f64_any;
 use nanvm_lib::vm::{
-    Any, Function, Object, StaticAny, StaticFunction, StaticObject, StaticString, String, ToAny,
-    ToArray, ToObject, Values, ascii,
+    Any, Function, Index, Object, StaticAny, StaticFunction, StaticObject, StaticString, String,
+    ToAny, ToArray, ToObject, Values, ascii,
 };
 
 #[rustfmt::skip]
@@ -19,10 +19,10 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_2: StaticString = ascii("f");
     static LITERAL_3: StaticString = ascii("(...$0)=>$0[0]");
     static LITERAL_4: StaticString = ascii("expected");
-    Ok([(String::from_static(&LITERAL_0), [(String::from_static(&LITERAL_1), (Any::dot(&{ static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_2(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
+    Ok([(String::from_static(&LITERAL_0), [(String::from_static(&LITERAL_1), (Any::dot_index(&{ static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_2(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
         let _b101: Any = Any::rest(_args, 0).to_any();
-        Any::dot(&_b101, f64_any(0x0)).end()
-    } fjs_2 }, length: 0, text: Some(&LITERAL_3) }; StaticObject(&[(&LITERAL_2, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }, String::from_static(&LITERAL_2).to_any()).end_call(&runtime, || Ok([f64_any(0x4045000000000000)].to_array().to_any())))?)].to_object().to_any()), (String::from_static(&LITERAL_4), f64_any(0x4045000000000000))].to_object().to_any())
+        Any::dot_index(&_b101, Index::Element(0)).end()
+    } fjs_2 }, length: 0, text: Some(&LITERAL_3) }; StaticObject(&[(&LITERAL_2, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }, Index::String(&LITERAL_2)).end_call(&runtime, || Ok([f64_any(0x4045000000000000)].to_array().to_any())))?)].to_object().to_any()), (String::from_static(&LITERAL_4), f64_any(0x4045000000000000))].to_object().to_any())
 }
 
 #[rustfmt::skip]

@@ -66,7 +66,7 @@ import { print } from '../print/module.f.js'
 import { edges, held, product, run, spellings } from '../wasm/testlib.mjs'
 import { keySources, value, withFunction } from '../../wasm/runtime/l1/parity/testlib.mjs'
 import * as helpers from './helpers.f.js'
-import { errorTable, linkedAnyHostNames, linkedHeapHostNames } from './link/module.f.js'
+import { errorTable, linkedAnyEntryNames, linkedAnyHostNames, linkedHeapHostNames } from './link/module.f.js'
 import { lower } from './module.f.js'
 import * as sample from './sample.f.js'
 import * as strings from './strings.f.js'
@@ -150,7 +150,7 @@ const fromL1Arith = () => assertOk(lifetime(fromText(new URL('../../wasm/runtime
 const fromL1Whole = () => assertOk(lifetime(fromText(new URL('../../wasm/runtime/l1/module.f.js', import.meta.url), l1Whole, l1Runtime(errors))))
 
 /** The plain stage of every export of L1, which a program links. @type {() => Module} */
-const plainL1 = () => fromText(new URL('../../wasm/runtime/l1/module.f.js', import.meta.url), l1Whole, l1Runtime(errors))
+const plainL1 = () => fromText(new URL('../../wasm/runtime/l1/module.f.js', import.meta.url), l1Whole, { ...l1Runtime(errors), containers: true })
 
 /** The owned stage of the programs, which no table types, with the bodies of L1 that they reach linked in. @type {(debug?: boolean) => Module} */
 const fromPrograms = (debug = false) => assertOk(lifetime(fromText(new URL('./programs.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
@@ -1865,7 +1865,7 @@ export const proof = {
         assertEq(programExports.join(' '), Object.keys(programs).toSorted().join(' '))
         assertEq(heapExports.join(' '),
             linkedHeapHostNames.toSorted().join(' '))
-        assertEq(hostAnyExports.join(' '), [...linkedAnyHostNames].toSorted().join(' '))
+        assertEq(hostAnyExports.join(' '), [...linkedAnyHostNames, ...linkedAnyEntryNames].toSorted().join(' '))
         // linkHeap drops Heap; linkCrossing adds Memory and Units where a wrapper copies an IR string; Any adds Words,
         // which crosses a short bigint into NaNVM and reads one back.
         assertEq(m.imports.map(([k]) => k).join(' '), 'Memory Units Ref Words String BigInt Containers Functions Native')
@@ -1895,7 +1895,8 @@ export const proof = {
         /** @type {readonly number[]} */
         const edges = [0, -0, 1, 2, 3, 7, 12, 31, 32, 33, -1, -9, 2 ** 31 - 1, 2 ** 31, 2 ** 32 - 1, 2 ** 32, 2 ** 32 + 8, 0.5, 1.5, -0.5, NaN, Infinity, -Infinity, 2 ** 53]
         const m = fromPrograms()
-        run({ ...m, exports: ['bits'] }, { bits: ([a, b]) => ({ any: programs.bits(held(a), held(b)) }) }, {
+        // Any's and the Heap's exports stay, which the host reads a result through (no-Rust 7c1)
+        run({ ...m, exports: ['bits', ...m.exports.filter(k => k.startsWith('any.') || k.startsWith('heap.'))] }, { bits: ([a, b]) => ({ any: programs.bits(held(a), held(b)) }) }, {
             bits: edges.flatMap(a => edges.map(b => [{ any: a }, { any: b }])),
         })
     },
@@ -1906,12 +1907,12 @@ export const proof = {
     // it, and every other object stays one.
     records: () => {
         const m = fromRecords()
-        // An export whose body moved to cross.body.f is printed from that body.
+        // An export whose body moved to cross.body.f, or to bracket.body.f, is printed from that body.
         /** @type {(name: string) => string} */
         const text = name => {
-            const body = m.functions.find(([k]) => k === `cross.body.${name}`)
+            const body = m.functions.find(([k]) => k === `cross.body.${name}` || k === `bracket.body.${name}`)
             const src = body !== undefined ? body : m.functions.find(([k]) => k === name)
-            return print({ ...m, imports: [], functions: src !== undefined ? [src] : [] })
+            return print({ ...m, imports: [], functions: src !== undefined ? [src] : [], exports: [] })
         }
         // an object of the IR heap, which programs build by default, begins with `object_begin`
         for (const name of ['pair', 'counted', 'both', 'nested', 'chosen']) { assert(!text(name).includes('object_begin'), name) }

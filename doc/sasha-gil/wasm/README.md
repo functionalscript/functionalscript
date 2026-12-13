@@ -17,10 +17,9 @@ when Rust compiles the program to WASM.
 [VM API](../../../nanvm/lib/src/vm/README.md) · [Demo build](../../../nanvm/demos/gen.build.sh).
 
 Programs lowered from the code IR to WASM import L0 across a module
-boundary. Both the JavaScript host and the separately compiled NaNVM WASM
-module implement those imports. The same emitted program can exercise
-either host.
-[NaNVM host](../../../fjs/ir/l0/host/nanvm) · [IR proofs](../../../fjs/ir/from_fast/random/README.md).
+boundary. The JavaScript host implements those imports; the separately
+compiled NaNVM WASM module did too, until no-Rust 7e retired it as a host.
+[IR proofs](../../../fjs/ir/from_fast/random/README.md).
 
 ## Layers
 

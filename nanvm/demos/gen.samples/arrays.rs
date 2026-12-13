@@ -2,8 +2,8 @@
 
 use nanvm_lib::vm::unstable::{f64_any, spread_array, spread_item, value_item};
 use nanvm_lib::vm::{
-    Any, Function, Nullish, Object, StaticAny, StaticFunction, StaticObject, StaticString, String,
-    ToAny, ToArray, Values, ascii,
+    Any, Function, Index, Nullish, Object, StaticAny, StaticFunction, StaticObject, StaticString,
+    String, ToAny, ToArray, Values, ascii,
 };
 
 #[rustfmt::skip]
@@ -15,7 +15,7 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_3: StaticString = ascii("length");
     Ok({ static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_11(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
         let _b524: Any = Any::rest(_args, 0).to_any();
-        let _b3: Any = [String::from_static(&LITERAL_2).to_any(), (Any::dot(&_b524, f64_any(0x0)).end())?, [true.to_any(), Nullish::Null.to_any()].to_array().to_any()].to_array().to_any();
-        Ok([(Any::dot(&_b3, String::from_static(&LITERAL_3).to_any()).end())?, (spread_array([spread_item(_b3.clone())?, value_item(((Any::dot(&_b524, f64_any(0x0)).end())? + f64_any(0x3ff0000000000000))?)]))?, (Any::dot(&(Any::dot(&_b3, f64_any(0x4000000000000000)).end())?, f64_any(0x0)).end())?].to_array().to_any())
+        let _b3: Any = [String::from_static(&LITERAL_2).to_any(), (Any::dot_index(&_b524, Index::Element(0)).end())?, [true.to_any(), Nullish::Null.to_any()].to_array().to_any()].to_array().to_any();
+        Ok([(Any::dot_index(&_b3, Index::String(&LITERAL_3)).end())?, (spread_array([spread_item(_b3.clone())?, value_item(((Any::dot_index(&_b524, Index::Element(0)).end())? + f64_any(0x3ff0000000000000))?)]))?, (Any::dot_index(&(Any::dot_index(&_b3, Index::Element(2)).end())?, Index::Element(0)).end())?].to_array().to_any())
     } fjs_11 }, length: 0, text: Some(&LITERAL_1) }; StaticObject(&[(&LITERAL_0, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() })
 }
