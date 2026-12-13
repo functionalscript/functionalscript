@@ -76,8 +76,7 @@ computes what the IR means, and FunctionalScript runs no WebAssembly. New
 engine runs may join them, as the runtime in the IR grows.
 
 They are not to stay there: the owner wants them moved into files of
-their own, outside the host proofs, which CI runs by name, as it runs
-`fjs/ir/l0/host/nanvm/nanvm.test.mjs`
+their own, outside the host proofs, which CI runs by name
 ([engine runs in files of their own](../fjs/ir/todo/engine-runs.md)).
 
 ### Tasks

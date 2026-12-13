@@ -222,7 +222,7 @@ every node its own only from its second.
   `compiler/tokenizer`. Now the helper returns the function's value from
   both.
 - [x] Inline an immediately called helper in common preparation
-  ([a loop helper as a loop of its caller](../../js/ast/prepare/inline/README.md)).
+  ([a function used once in its caller](../../js/ast/prepare/inline/README.md)).
   A function whose loop is its exit reached preparation as a helper it
   defined and called once, in tail position: a closure made and a call for
   each invocation of the function, around a loop that is the function's own.
@@ -230,11 +230,12 @@ every node its own only from its second.
   helper called anywhere else kept its call, which
   [a function used once is inlined](#a-function-used-once-is-inlined) takes
   up.
-- [ ] Inline every function used once
+- [x] Inline every function used once
   ([a function used once is inlined](#a-function-used-once-is-inlined)).
   This replaces "extraction" as a task: the graph keeps a function for a
   loop that is not its function's last operation, FJS output spells it, and
-  Rust output inlines it.
+  Rust output inlines it. The shapes that still keep a function are tasks
+  of that section.
 
 ### A function used once is inlined
 
@@ -265,7 +266,11 @@ neither does a hash.
 
 Counted over 88 probe shapes, with the functions of the Rust output against
 the functions of the source, 23 shapes held a loop's function when the work
-below began and 2 do after its first task.
+below began, 2 did after its first task and none does after its second.
+Over 32 shapes of a function used once that is no loop, the Rust output
+held 68 functions for the 74 of the sources and holds 41. The compiler's own
+generated program, `nanvm/fjsrs/src/gen.program.rs`, went from 168
+functions to 92 and from 255 calls of a value to 179.
 
 | A function used once | Rust |
 |---|---|
@@ -277,37 +282,74 @@ below began and 2 do after its first task.
 | a loop that reads the result of a `for…of` before it | inlined |
 | a loop of more state values than a function has parameters | inlined |
 | a `throw` in one arm of a conditional in a loop body | inlined |
-| a function that reads nothing of its function, where constants are precomputed | open |
-| a loop no path of which continues | open |
+| a function that reads nothing of its function, where constants are precomputed | inlined |
+| a loop no path of which continues | inlined |
+| a function called once at the top level of a module | inlined |
+| a function that is not a loop | inlined |
+| a function with a rest or a default parameter, or called with more arguments than it has parameters or with a spread | open |
+| a function that is one arm of a conditional, or a member of an object | open |
+| a function captured by a function that hands it on to a third | open |
 | the functions of a `for…of` with `break` or `return` in its body | not measured |
-| a function called once at the top level of a module | open |
-| a function that is not a loop | open |
 
 - [x] Inline a function used once that is a loop, wherever its one call
   stands, in Rust and in function text
-  ([a loop helper as a loop of its caller](../../js/ast/prepare/inline/README.md#wherever-the-call-stands-rust-and-function-text)).
+  ([where the body stands](../../js/ast/prepare/inline/README.md#where-the-body-stands)).
   One rule over normalized FAST. The result has no array of results taken
   apart where the loop is all of a definition or of a return; a loop of
   several results still builds the array at its exit, once.
-- [ ] Inline every function used once, a loop or not. The test for a loop
-  goes; what is new is the body of a function that is not one, whose
-  `return`s become the value of the block where the call stood. A loop no
-  path of which continues, which is a function of no state, is one of these.
-- [ ] A function used once that reads nothing of its function. With
-  constants precomputed it is a constant of the module, the function
-  captures it, and its call stays
-  ([direct calls](../../edag/todo/direct-calls.md)). It is the one row Rust
-  output still has for a `while`.
-- [ ] A function called once at the top level of a module.
+- [x] Inline every function used once, a loop or not
+  ([a function used once in its caller](../../js/ast/prepare/inline/README.md)).
+  What was new is the body of a function that is no loop, whose `return`
+  is the value where the call stood, and its parameters, each read as its
+  argument or established before the body. A loop no path of which
+  continues, which is a function of no state, is one of these.
+- [x] A function used once that reads nothing of its function. With
+  constants precomputed it is a constant of the module and the function
+  that calls it captures it. A function read once, by a capture of a
+  function that calls it once, stands in that function
+  ([in the function that captures it](../../js/ast/prepare/inline/README.md#in-the-function-that-captures-it)).
+- [x] A function called once at the top level of a module. The module's
+  block is prepared as a function's body is.
+- [x] A function's text does not change with what was inlined into it from
+  outside. Function text is of a function's own code
+  ([function text](../../edag/function-text.md#a-function-used-once)), so a
+  function that took in the body of one it captured carries the function
+  it was, and answers with that one's text.
+- [ ] A function with a rest parameter, which a default parameter is
+  lowered to, and a call with more arguments than parameters or with a
+  spread. The body needs the argument array the call would have built.
+- [ ] A callee that is no definition of a function: one arm of a
+  conditional, or a member of an object.
+- [ ] A function captured by a function that does not call it but hands it
+  to a function made inside it, two captures deep.
+- [x] A chain of constants, each used once by the next. A constant that
+  needs another is a block of the two, which is its value once the first
+  stands in the second, and the definition of a function from then on
+  ([in the function that captures it](../../js/ast/prepare/inline/README.md#in-the-function-that-captures-it)).
+- [x] The cost of the step. It reads a body once a round for how each of its
+  functions is used and makes every change of the round in one walk of the
+  body's own regions
+  ([a round at a time](../../js/ast/prepare/inline/README.md#innermost-first-a-round-at-a-time)).
+  Written first as one function at a time, with the body read anew after
+  each, it was quadratic and worse in the functions of one body. Compiled to
+  Rust on one machine:
+
+  | A generated module | without the step | one function at a time | a round at a time |
+  |---|---|---|---|
+  | 800 functions, each called once by one of 800 exported ones | 6.6 s | 16.0 s | 6.6 s |
+  | one function of 800 local functions, each called once | 6.6 s | 16.7 s | 5.8 s |
+  | the same two at 400 | 3.5 s, 3.2 s | 5.0 s, 5.5 s | 3.1 s, 2.8 s |
 - [ ] `break` and `return` in a written `for…of`
   ([`for…of` exits](../../js/ast/prepare/todo/for-of-exits.md)): four
   functions and a tagged array per round today. Count which of them have one
   use.
-- [ ] Function text. It leaves a loop with a labelled `break`, and since the
-  first task it spells an inlined loop that is an operand as a function
-  called at once. Proposed, not decided: function text is the FJS spelling
-  of its function, with nothing inlined, so that no JavaScript-shaped output
-  leaves a loop with `break`. The text is never run, but it is an output.
+- [ ] Function text. It leaves a loop with a labelled `break`, and it
+  spells an inlined body that is an operand as a function called at once.
+  Its preparation is the one code has, so a function defined and called
+  once in a body is inlined in that body's text too. Proposed, not decided:
+  function text is the FJS spelling of its function, with nothing inlined,
+  so that no JavaScript-shaped output leaves a loop with `break`. The text
+  is never run, but it is an output.
 - [ ] A `throw` in one arm of a conditional in a loop body is written in FJS
   source output as a function called at once, which the graph does not hold.
 

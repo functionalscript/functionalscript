@@ -24,7 +24,7 @@ at that revision.
 
 No run in this note used NaNVM's `.wasm`: the Rust target was not built
 in this environment, so every statement about the NaNVM host
-([`fjs/ir/l0/host/nanvm/module.mjs`](../../../fjs/ir/l0/host/nanvm/module.mjs))
+(`fjs/ir/l0/host/nanvm/module.mjs`)
 is **[src]** only.
 
 ## 1. Summary
@@ -47,8 +47,8 @@ is **[src]** only.
    the outer object with `heap.root` before the call removes both. The
    design said the host holds IR references as root-table entries
    ([heap.md, The root table](./heap.md#the-root-table), "The host")
-   **[hist]**; that is not built. Filed as
-   [host-held-roots.md](../../../fjs/ir/todo/host-held-roots.md).
+   **[hist]**; that is not built. Filed as host-held-roots and fixed
+   since ([host-held-roots.md](./host-held-roots.md)).
 4. **Admission is partial [src][run].** At entry only plain objects become
    IR values, recursively through nested plain objects. Host arrays,
    functions, long strings and long bigints stay host cells for the whole
@@ -430,6 +430,17 @@ Missing witnesses, each a proof that 7b–7e should add:
   function handles; retained IR functions as root entries with a release;
   the empty frame of shared function constants built in the IR heap
   (finding 7). Witnesses 3, 6.
+  Built (first part): the shared constant of a module function used as a
+  value builds its empty frame through the IR heap's `Arrays` where
+  function values are the IR heap's, so `init` calls no host import
+  (witness 6, `functions.proof.mjs` `initBudget`); a function that the
+  host keeps past the export is still callable after a caught throw's
+  recover (witness 3, its first half). Left for 7c, where results stop
+  crossing as NaNVM copies: today a retained IR function is the host's
+  copy, which holds its own frame, so there is no IR box for a root entry
+  to hold or a release to give back, and host functions are NaNVM or
+  counting-host cells until `Ref` goes. Root entries with an explicit
+  release (D4) and host functions as handles (D9) land with that change.
 - **7b3 (thrown values).** D6. Heap root slot for the pending throw,
   `has_thrown` / `take_thrown`; host wrappers that take and rethrow.
   Witness 4. Built: the Heap keeps the owner of the pending throw in its
@@ -441,9 +452,179 @@ Missing witnesses, each a proof that 7b–7e should add:
   entries, `recover` once per caught trap in the loader; host
   entries for admitted values (finding 3, the defect, may land earlier as
   its own fix). Witnesses 1, 8.
+  Built: `linkBrackets`, after `linkCrossing`, makes each export but the
+  host-only ones of Any and the Heap an entry that calls `heap.enter`, its
+  body (moved to `bracket.body.*`, which every call inside the program
+  names), then `heap.leave`. Each code that the program hands the host as
+  a function's entry (`make_crossable`'s entry, `make_function`'s code,
+  L0's `Functions.make_function`'s code) gets a bracketed
+  `bracket.code.*`, and `make_function` becomes `make_crossable` of the
+  code and that entry, so the program's own calls enter nothing. A
+  program can still re-enter itself with no host between, through NaNVM's
+  `call` of a function that the host gave back, so a trap can abandon
+  several marks: the Heap exports `depth` and `recover_to(d)`, which gives
+  up the marks above `d + 1` and recovers the one at `d + 1`, so its
+  revocation covers theirs. A host reads `depth` before it calls an entry
+  from a function's wrapper and calls `recover_to` of it when it catches;
+  at the top it calls `recover_to(0)`; `keep` enters nothing. The admitted
+  values' entries are host-held-roots.md's A (#4497), which this stacks
+  on. Results are not rooted before `leave`: every result that can hold a
+  reference crosses to the host's form in `linkCrossing` first. Not done
+  here: witness 8 (phase budgets), which waits for the shared loader; and
+  NaNVM's own births still have no per-call bracket, so a host that keeps
+  a NaNVM copy that a returned call left must `keep` after that call, as
+  `arrays.proof.mjs` now does.
 - **7c–7d (retire compatibility paths).** §8's evidence per row; D3 and
   D9 for admission; D5 before the bigint fallback goes. Witnesses 2, 7.
+  Built (7c1, results through readers): where Any holds arrays,
+  `linkCrossing` no longer wraps an export's result, which stays the IR's
+  (D2: IR-owned). Any exports host-only readers: `host_kind` (0 for a
+  value that the host reads itself, 1 for a string of the IR's units,
+  2 an array, 3 an object, 4 any other), `host_units` and
+  `host_units_length` (the host reads a string's units from the memory),
+  `host_raw_item` and `host_raw_key` (a new owner of an item or a key as
+  it is, which the host reads and forgets), and `host_crossed` (a value of
+  kind 4, a function or a bigint, crossed as before until 7c2 and 7c3).
+  Both hosts' `read` and `drop` take the IR's values too once bound, and a
+  host function's arguments are read the same way. The paged heap's
+  pending recount moves from the outermost `leave` to the next outermost
+  `enter`, so the host reads a result after its export returns: a result
+  is the host's to read and give back before its next call, and anything
+  it keeps past that it holds by a root entry.
+  Built (7c2a, admission by the host): where the program exports Any's
+  builders, the host admits its values into the IR heap itself, with no
+  NaNVM copy: a string that is not short is a new IR string
+  (`host_string`), whose units the host writes at `host_units`; an array
+  and a plain object are built with `array_*` and `object_*`, each item
+  admitted the same way; a function or a long bigint stays the host's own
+  until 7c2b and 7c3. One pass keeps a memo of the arrays and objects that
+  it admitted (D3), so `f(o, o)` sees `o === o` and `[o, o]` holds one IR
+  object twice (`host_dup`), and a value that holds itself is refused.
+  Every admitted IR value, a string too, is rooted until `dropAdmitted`.
+  Built (7c2b, IR functions borrowed until kept, D4 and D9; Sasha picked
+  "borrowed until kept" on 2026-12-11): on the counting host, a function
+  of the IR heap that the host reads is a JavaScript function that borrows
+  it until the host gives back what it came in, the result that held it
+  (`drop`) or the arguments of a host callee (the callee's return).
+  Calling it admits the arguments as one rooted IR array, roots a
+  borrowed function for the call, and calls `any.host_call`, an entry
+  that brackets the Heap; past its borrow a call is refused.
+  `keepFunction(f)` takes a root entry while `f` is borrowed and answers a
+  function that stays callable, through a caught throw's recover too,
+  until its `release()`, once; after that a call is refused. A function of
+  the IR's that the host hands back, admitted or returned from a host
+  callee, is the same IR function, not a host function around it; so is
+  one in an array or object that a host callee answers, which is copied
+  into the IR heap for it (D9), while a container that holds none stays
+  the host's own value. A result of the IR's that the host reads moves
+  the host's count into a root entry until its `drop` (D2), so the
+  recount that follows a caught throw keeps what the host may still call.
+  Host
+  functions stay host references (D9's handles) until `Ref` goes in 7d. A
+  function in the result of a call of an IR function is the host's copy
+  as before, and the NaNVM host keeps crossing functions as copies, as the
+  differential host until 7e.
+  Built (7c3, one bigint limit, D5): a host's or NaNVM's bigint past
+  NaNVM's limit of `2^14` words is refused where the IR admits it, with
+  NaNVM's `RangeError: Maximum BigInt size exceeded`, and no bigint row
+  falls back to Native for size. A row whose bound of its result is one
+  limb past the limit computes it and checks the result, as NaNVM's
+  `within_limit` checks the result and not a bound; past that, every
+  result is past the limit and the row throws. A shift left by a long
+  amount answers 0 of 0 and throws otherwise. What still calls Native is
+  not size: `bigintLess` of a bigint and a value of another kind, and
+  the conversions of a NaNVM string.
+  Built (7d1, imports reached): a module imports only the functions of
+  an interface that it reaches, a call or the kind of a sealed type that
+  a `match` reads, so a host need not give the rest. The benchmark
+  programs went from 54 imports to 33, which `benchmark/proof.mjs`
+  `imports` pins: `Units.make_string`; `Ref`'s `dup_ref` and `drop_ref`;
+  `Words` (`make_bigint`, `sign`, `read_words`, `scratch`); String's
+  NaNVM rows (`length`, `unit`, `from_unit`, `concat`, `substring`);
+  Containers' (`length`, `item`, `find`, the builders, `join`, `key`);
+  Functions' (`length`, `make_function`, `call`, `text`, `throw`);
+  Native's `bigintLess`; and the loader's memory, table and bases. Each
+  is a row that 7d retires, or `call`, which stays for host callees.
+  Where each is reached: L1's `toIterable`, `toPrimitive` and `toString`
+  build NaNVM arrays (`begin_array`, `push`, `seal`, `make_string`),
+  since L1 is lowered without IR containers; the bigint rows throw
+  through `Functions.throw`; `bigintLess` of a bigint and another kind
+  calls Native; and every other row is a fallback of Any's for a value
+  of NaNVM's (its strings, arrays, objects, functions, bigints) or the
+  crossing to NaNVM (`nanvm_made*`, `nanvm_item`, `nanvm_bigint`), which
+  only the NaNVM differential host and `containers: false` or
+  `functions: false` still give a program. Plan: 7d2 the bigint throws,
+  7d3 L1 with IR containers, 7d4 `bigintLess` of mixed kinds; the NaNVM
+  fallbacks and crossing go with the differential host in 7e (D8), and
+  `Ref`'s `dup_ref` and `drop_ref` and `Functions.call` stay as the
+  host's own handles and calls (D9).
+  Built (7d2, bigint throws in the Heap): where Any holds function
+  values, a bigint row's error (a zero divisor, a result past the limit)
+  is Any's own `throw` of the IR string, through a `bigint_throw` row,
+  so the program no longer imports `Functions.throw`; with
+  `functions: false` it is NaNVM's throw of the crossed string, as
+  before.
+  Built (7d3, L1 with IR arrays): a module that links no L1, L1 itself,
+  builds its arrays in the IR heap where it is lowered with
+  `containers: true`, and every site that lowers L1 for a program passes
+  it, so L1's `toIterable`, `toPrimitive` and `toString` call no NaNVM
+  builder (`benchmark/proof.mjs` `l1Builders`). `link` takes an L1 that
+  imports `Arrays` where the program does, and refuses it where the
+  program does not; an L1 that builds NaNVM's arrays still links, until
+  7e. The import list does not shrink yet: the crossing to NaNVM
+  (`nanvm_made*`) still calls the same builders.
+  Built (7d4, `bigintLess` of mixed kinds): a bigint against a number
+  orders exactly, by sign and then the magnitude against the number's
+  mantissa and exponent, and against a string reads it as JavaScript's
+  `StringToBigInt` (ECMA-262 white space trimmed, `0x`, `0o` and `0b`
+  in either case, a sign only before decimal digits, a bigint past the
+  limit refused as everywhere), all in the IR. The programs no longer
+  import any row of `fjs:l1-native` (32 imports to 31).
 - **7e (representation and exit).** D7, D8. Witnesses 5, 9.
+  Built (7e1–7e3, a JavaScript loader first, the owner's pick of
+  2026-12-12): the `fjs.layout` codec in FunctionalScript, one loader
+  (`l0/host/load.mjs`) for every ordinary instantiation, the program's
+  inputs admitted into its IR heap at entry (`loadAdmitting`, D9), and
+  the demo page's IR route on the counting host with no NaNVM L0. With
+  inputs admitted the counting host runs the benchmark about as fast as
+  NaNVM's `.wasm` did, but for host calls (`callMany`, 3×).
+  Built (7e4, D8): the NaNVM host, its differential test
+  (`nanvm.test.mjs`) and CI's `nanvm-l0-wasm` build are removed; the
+  demos' sort and Collatz run is a host proof. The Rust crate
+  `nanvm/l0-wasm` itself stays until the owner retires it.
+  Built (7e5a, the owner's pick of 2026-12-12, "copy every answer into
+  the IR"): whatever a host callee answers is admitted into the IR heap
+  at its entry, as a program's inputs are; a container or function of
+  the IR's that it was given, and a host value that it was given, come
+  back as themselves, and only a host function stays the host's. With
+  every value that enters admitted, the rows that read a value of the
+  host's (String's, Containers' and `Words`' fallbacks, `Units`) and the
+  crossings can go next.
+  Built (7e5b): a long bigint is admitted as a new one of the IR heap,
+  whose 32-bit limbs the host writes between Any's `big_alloc` and
+  `big_finish`, and a long result's limbs are read in place
+  (`host_big_count`, `host_big_sign`, `host_big_limbs`; `host_kind` 5),
+  so no `Words` or `BigInt` import is called for them; one past NaNVM's
+  limit is refused at admission with `bigintTooLarge` (D5), the limit
+  read from the bigint module (`limbsMost`, D7). The test harness admits
+  a program's inputs as the loader does, so an admitted array or object
+  that a result answers is equal to the input, and only a function of the
+  host's must be the very value.
+  Built (7e5c1, the owner's pick of 2026-12-12, "tie it to the function
+  that answered"): a function of the IR's in what a call of a function
+  of the IR's answers is the IR's own, not a host copy. It is borrowed
+  as long as the function that answered it: in that function's scope,
+  or, for a kept one, until its `release`. The result stays held by a
+  root entry that no call owns (`heap.hold`) until then, so a caught
+  throw's recover keeps it too.
+  Built (7e5c2): with every bigint admitted, the bigint rows read only
+  bigints of the IR's; `bigint_admit` and the `BigInt.length` fallback
+  are gone, and a bigint of the host's is misuse.
+  Built (7e5c3): the String rows read only strings of the IR's, and a
+  string of the host's is misuse. The counting host admits each string
+  it owns once the program is bound, and the text of a host function.
+  `String.from_unit` is the IR's (a short box), so the programs import no
+  row of L0's String.
 
 ## 11. Decisions for the owner
 

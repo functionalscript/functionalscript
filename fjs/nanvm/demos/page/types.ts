@@ -36,12 +36,11 @@ export type FunctionPlace = Place & {
 }
 
 /**
- * Where an IR / direct-to-WASM program lives on the site: NaNVM L0, the
- * emitted module, and the export the page calls. Absent on pages that keep
+ * Where an IR / direct-to-WASM program lives on the site: the emitted
+ * module, and the export the page calls. Absent on pages that keep
  * only the JavaScript and Rust→WASM routes.
  */
 export type IrPlace = {
-    readonly l0Path: string
     readonly modulePath: string
     readonly exportName: string
 }
@@ -94,7 +93,7 @@ export type WasmRun = {
 
 /**
  * The IR / direct-to-WASM run: same shape as {@link WasmRun} — output and
- * time, plus NaNVM L0 linear memory after the call and growth across it.
+ * time, plus the program's linear memory after the call and growth across it.
  */
 export type IrRun = WasmRun
 

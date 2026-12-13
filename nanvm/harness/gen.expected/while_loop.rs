@@ -2,8 +2,8 @@
 
 use nanvm_lib::vm::unstable::{f64_any, strict_eq};
 use nanvm_lib::vm::{
-    Any, Array, Function, StaticAny, StaticArray, StaticFunction, StaticString, String, ToAny,
-    ToArray, ToObject, Values, ascii,
+    Any, Array, Function, Index, StaticAny, StaticArray, StaticFunction, StaticString, String,
+    ToAny, ToArray, ToObject, Values, ascii,
 };
 
 #[rustfmt::skip]
@@ -32,11 +32,11 @@ pub fn module() -> Result<Any, Any> {
         let mut _b3971: Any = [f64_any(0x0), f64_any(0x0)].to_array().to_any();
         '_loop25: while Any::to_boolean(&{
             let _b3972: Any = _b3971.clone();
-            (Any::lt((Any::dot(_b3972.clone(), f64_any(0x0)).end())?, Any::argument(_args, 0)))?
+            (Any::lt((Any::dot_index(&_b3972, Index::Element(0)).end())?, Any::argument(_args, 0)))?
         }) {
             let _b2196: Any = _b3971.clone();
-            let _b19: Any = ((Any::dot(_b2196.clone(), f64_any(0x0)).end())? + f64_any(0x3ff0000000000000))?;
-            let _b3973: Any = [_b19.clone(), ((Any::dot(_b2196.clone(), f64_any(0x3ff0000000000000)).end())? + _b19.clone())?].to_array().to_any();
+            let _b19: Any = ((Any::dot_index(&_b2196, Index::Element(0)).end())? + f64_any(0x3ff0000000000000))?;
+            let _b3973: Any = [_b19.clone(), ((Any::dot_index(&_b2196, Index::Element(1)).end())? + _b19.clone())?].to_array().to_any();
             _b3971 = _b3973.clone();
         }
         let _b2197: Any = _b3971;
@@ -57,7 +57,7 @@ pub fn module() -> Result<Any, Any> {
         Ok(_b3812)
     } fjs_46 }, length: 1, text: Some(&LITERAL_2) };
     let _b46: Any = Function::from_static(&FUNCTION_46).to_any();
-    Ok([(String::from_static(&LITERAL_3), [(String::from_static(&LITERAL_4), _b10.clone()), (String::from_static(&LITERAL_5), [(Any::call_refs(_b10.clone(), &[&f64_any(0x4059000000000000)]))?, (Any::call_refs(_b28.clone(), &[&f64_any(0x4024000000000000)]))?, (Any::call_refs(_b46.clone(), &[&f64_any(0x4024000000000000)]))?].to_array().to_any()), (String::from_static(&LITERAL_6), _b46.clone()), (String::from_static(&LITERAL_7), _b28.clone())].to_object().to_any()), (String::from_static(&LITERAL_8), { static VALUE: StaticArray = { static ITEM_0: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x4024000000000000)), StaticAny::Number(f64::from_bits(0x404b800000000000))]); StaticArray(&[StaticAny::Number(f64::from_bits(0x4059000000000000)), StaticAny::Array(&ITEM_0), StaticAny::Number(f64::from_bits(0x4028000000000000))]) }; Array::from_static(&VALUE).to_any() })].to_object().to_any())
+    Ok([(String::from_static(&LITERAL_3), [(String::from_static(&LITERAL_4), _b10.clone()), (String::from_static(&LITERAL_5), [(Any::call_refs(&_b10, &[&f64_any(0x4059000000000000)]))?, (Any::call_refs(&_b28, &[&f64_any(0x4024000000000000)]))?, (Any::call_refs(&_b46, &[&f64_any(0x4024000000000000)]))?].to_array().to_any()), (String::from_static(&LITERAL_6), _b46.clone()), (String::from_static(&LITERAL_7), _b28.clone())].to_object().to_any()), (String::from_static(&LITERAL_8), { static VALUE: StaticArray = { static ITEM_0: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x4024000000000000)), StaticAny::Number(f64::from_bits(0x404b800000000000))]); StaticArray(&[StaticAny::Number(f64::from_bits(0x4059000000000000)), StaticAny::Array(&ITEM_0), StaticAny::Number(f64::from_bits(0x4028000000000000))]) }; Array::from_static(&VALUE).to_any() })].to_object().to_any())
 }
 
 #[rustfmt::skip]

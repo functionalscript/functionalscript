@@ -1,6 +1,6 @@
 // Loops that are not their function's last operation, each compiled to a Rust
 // loop where it stands, with no closure made for it
-// ([a loop helper as a loop of its caller](../../../fjs/js/ast/prepare/inline/README.md)).
+// ([a function used once in its caller](../../../fjs/js/ast/prepare/inline/README.md)).
 // `tests/loop_places.rs` calls each with arguments the compiler never saw.
 
 // two loops in a row: the second stands at the exit of the first

@@ -5,7 +5,7 @@ use nanvm_lib::vm::unstable::{
     strict_ne, value_item,
 };
 use nanvm_lib::vm::{
-    Any, Array, Constructor, Function, Nullish, Number, Object, StaticAny, StaticArray,
+    Any, Array, Constructor, Function, Index, Nullish, Number, Object, StaticAny, StaticArray,
     StaticFunction, StaticString, String, ToAny, ToArray, ToObject, Values, ascii,
     member_functions,
 };
@@ -27,671 +27,650 @@ pub fn runtime() -> Result<Any, Any> {
     static LITERAL_2: StaticString = ascii("($0,$1)=>{const $2=Object.getOwnPropertyDescriptor($0,$1);return $2?.enumerable===true;}");
     static LITERAL_3: StaticString = ascii("($0,$1)=>$0.charCodeAt($1)");
     static LITERAL_4: StaticString = ascii("($0,$1,$2)=>$0.slice($1,$2)");
-    static LITERAL_5: StaticString = ascii("($0,$1)=>($2,$3)=>{const $4={\"tag\":\"value\",\"a\":$2,\"b\":$3,\"n\":undefined};let $5=$4;let $6=undefined;L0:while(true){const $7=$5;if($7!==undefined){const $8=$7.n;if($7.tag!==\"value\"){const $9=$7.i;if($9===$7.a.length){const $10=$8;$5=$10;continue L0;}else{const $11=$9+1===$7.a.length?$8:{...$7,\"i\":$9+1};const $12=$7.tag===\"array\";let $13=undefined;if($12){const $14={\"tag\":\"value\",\"a\":$7.a[Number($9)],\"b\":$7.b[Number($9)],\"n\":$11};$13=$14;}else{const $15=$7.a[Number($9)];const $16=$7.b[Number($9)];if($15[0]!==$16[0]){const $17=false;$6=$17;break L0;}const $18={\"tag\":\"value\",\"a\":$7.a[Number($9)][1],\"b\":$7.b[Number($9)][1],\"n\":$11};$13=$18;}const $19=$13;const $20=$19;$5=$20;continue L0;}}else{const $21=$7.a;const $22=$7.b;if($0($21,$22)){const $23=$8;$5=$23;continue L0;}else{if($21===null||typeof $21!==\"object\"||$22===null||typeof $22!==\"object\"){const $24=false;$6=$24;break L0;}else{const $25=$21 instanceof Array;let $26=undefined;if($25){if(!($22 instanceof Array)||$21.length!==$22.length){const $27=false;$6=$27;break L0;}const $28={\"tag\":\"array\",\"a\":$21,\"b\":$22,\"i\":0,\"n\":$8};$26=$28;}else{let $29=undefined;let $30=undefined;if($22 instanceof Array){const $31=false;$6=$31;break L0;}else{const $32=$1($21);const $33=$32;const $34=$1($22);const $35=$34;if($32.length!==$34.length){const $36=false;$6=$36;break L0;}const $37=$34;const $38=$32;$29=$37;$30=$38;}const $34=$29;const $32=$30;const $39={\"tag\":\"object\",\"a\":$32,\"b\":$34,\"i\":0,\"n\":$8};$26=$39;}const $40=$26;const $41=$40;$5=$41;continue L0;}}}}else{const $42=true;$6=$42;break L0;}}const $43=$6;return $43;}");
-    static LITERAL_6: StaticString = ascii("($2,$3)=>{const $4={\"tag\":\"value\",\"a\":$2,\"b\":$3,\"n\":undefined};let $5=$4;let $6=undefined;L0:while(true){const $7=$5;if($7!==undefined){const $8=$7.n;if($7.tag!==\"value\"){const $9=$7.i;if($9===$7.a.length){const $10=$8;$5=$10;continue L0;}else{const $11=$9+1===$7.a.length?$8:{...$7,\"i\":$9+1};const $12=$7.tag===\"array\";let $13=undefined;if($12){const $14={\"tag\":\"value\",\"a\":$7.a[Number($9)],\"b\":$7.b[Number($9)],\"n\":$11};$13=$14;}else{const $15=$7.a[Number($9)];const $16=$7.b[Number($9)];if($15[0]!==$16[0]){const $17=false;$6=$17;break L0;}const $18={\"tag\":\"value\",\"a\":$7.a[Number($9)][1],\"b\":$7.b[Number($9)][1],\"n\":$11};$13=$18;}const $19=$13;const $20=$19;$5=$20;continue L0;}}else{const $21=$7.a;const $22=$7.b;if($0($21,$22)){const $23=$8;$5=$23;continue L0;}else{if($21===null||typeof $21!==\"object\"||$22===null||typeof $22!==\"object\"){const $24=false;$6=$24;break L0;}else{const $25=$21 instanceof Array;let $26=undefined;if($25){if(!($22 instanceof Array)||$21.length!==$22.length){const $27=false;$6=$27;break L0;}const $28={\"tag\":\"array\",\"a\":$21,\"b\":$22,\"i\":0,\"n\":$8};$26=$28;}else{let $29=undefined;let $30=undefined;if($22 instanceof Array){const $31=false;$6=$31;break L0;}else{const $32=$1($21);const $33=$32;const $34=$1($22);const $35=$34;if($32.length!==$34.length){const $36=false;$6=$36;break L0;}const $37=$34;const $38=$32;$29=$37;$30=$38;}const $34=$29;const $32=$30;const $39={\"tag\":\"object\",\"a\":$32,\"b\":$34,\"i\":0,\"n\":$8};$26=$39;}const $40=$26;const $41=$40;$5=$41;continue L0;}}}}else{const $42=true;$6=$42;break L0;}}const $43=$6;return $43;}");
-    static LITERAL_7: StaticString = ascii("tag");
-    static LITERAL_8: StaticString = ascii("value");
-    static LITERAL_9: StaticString = ascii("a");
-    static LITERAL_10: StaticString = ascii("b");
-    static LITERAL_11: StaticString = ascii("n");
-    static LITERAL_12: StaticString = ascii("i");
-    static LITERAL_13: StaticString = ascii("length");
-    static LITERAL_14: StaticString = ascii("array");
-    use nanvm_lib::vm::known_strings::OBJECT as LITERAL_15;
-    static LITERAL_16: StaticString = ascii("($0,...$1)=>{const $2=[...$0];const $3=0;let $4=$2;let $5=$3;let $6=undefined;L0:while(true){const $7=$4;const $8=$5;if($8<$1.length){const $9=(()=>{const $10=$1[Number($8)];return $10 instanceof Array?[...$7,...$10]:[...$7,$10];})();const $11=$8+1;$4=$9;$5=$11;continue L0;}else{const $12=$7;$6=$12;break L0;}}const $13=$6;return $13;}");
-    static LITERAL_17: StaticString = ascii("($0,...$1)=>{const $2=$0;const $3=0;let $4=$2;let $5=$3;let $6=undefined;L0:while(true){const $7=$4;const $8=$5;if($8<$1.length){const $9=$7+String($1[Number($8)]);const $10=$8+1;$4=$9;$5=$10;continue L0;}else{const $11=$7;$6=$11;break L0;}}const $12=$6;return $12;}");
-    static LITERAL_18: StaticString = ascii("($1,$2)=>{const $3=$0($1,$2);if(55296<=$3&&$3<=56319){const $4=$0($1,$2+1);if(!(56320<=$4&&$4<=57343)){throw \"encodeURIComponent: unpaired surrogate\";}return [65536+($3-55296)*1024+$4-56320,2];}if(56320<=$3&&$3<=57343){throw \"encodeURIComponent: unpaired surrogate\";}return [$3,1];}");
-    static LITERAL_19: StaticString = ascii("encodeURIComponent: unpaired surrogate");
-    static LITERAL_20: StaticString = ascii("($0)=>65<=$0&&$0<=90||97<=$0&&$0<=122||48<=$0&&$0<=57||$0===45||$0===95||$0===46||$0===33||$0===126||$0===42||$0===39||$0===40||$0===41");
-    static LITERAL_21: StaticString = ascii("($0)=>\"%\"+String(\"0123456789ABCDEF\"[Number($0>>4)])+\"\"+String(\"0123456789ABCDEF\"[Number($0&15)])+\"\"");
-    static LITERAL_22: StaticString = ascii("%");
-    static LITERAL_23: StaticString = ascii("0123456789ABCDEF");
-    use nanvm_lib::vm::known_strings::EMPTY as LITERAL_24;
-    static LITERAL_25: StaticString = ascii("($1)=>$1<128?$0($1):$1<2048?$0(192|$1>>6)+$0(128|$1&63):$1<65536?$0(224|$1>>12)+$0(128|$1>>6&63)+$0(128|$1&63):$0(240|$1>>18)+$0(128|$1>>12&63)+$0(128|$1>>6&63)+$0(128|$1&63)");
-    static LITERAL_26: StaticString = ascii("function encodeURIComponent() { [native code] }");
-    use nanvm_lib::vm::known_strings::MAP as LITERAL_27;
-    use nanvm_lib::vm::known_strings::REDUCE as LITERAL_28;
-    use nanvm_lib::vm::known_strings::REDUCE_RIGHT as LITERAL_29;
-    static LITERAL_30: StaticString = ascii("function entries() { [native code] }");
-    static LITERAL_31: StaticString = ascii("($0)=>($0 instanceof Array?$0:[...$0])[0]");
-    static LITERAL_32: StaticString = ascii("function keys() { [native code] }");
-    static LITERAL_33: StaticString = ascii("($0)=>($0 instanceof Array?$0:[...$0])[1]");
-    static LITERAL_34: StaticString = ascii("function values() { [native code] }");
-    static LITERAL_35: StaticString = ascii("function isNaN() { [native code] }");
-    static LITERAL_36: StaticString = ascii("function is() { [native code] }");
-    static LITERAL_37: StaticString = ascii("($1,$2,$3)=>{const $4=$3+$2.length;return $4>$1.length?false:$0($1,$3,$4)===$2;}");
-    static LITERAL_38: StaticString = ascii("($0)=>$0-0");
-    static LITERAL_39: StaticString = ascii("function isFinite() { [native code] }");
-    use nanvm_lib::vm::known_strings::NUMBER as LITERAL_40;
-    static LITERAL_41: StaticString = ascii("($3)=>{const $4=$0($3);return $1($4)?0:$2($4)?$4-$4%1:$4;}");
-    static LITERAL_42: StaticString = ascii("($1,$2)=>{const $3=$0($1);return $3<0?0:$3>$2?$2:$3;}");
-    static LITERAL_43: StaticString = ascii("($2,$3,$4)=>$0($2,String($3),$1($4,$2.length))");
-    static LITERAL_44: StaticString = ascii("($2,$3)=>{const $4=$0($3);if($4<0||$4>=$2.length){return undefined;}else{const $5=$1($2,$4);if($5<55296||$5>56319||$4+1===$2.length){return $5;}else{const $6=$1($2,$4+1);return $6<56320||$6>57343?$5:($5-55296)*1024+($6-56320)+65536;}}}");
-    static LITERAL_45: StaticString = ascii("array_concat");
-    static LITERAL_46: StaticString = ascii("string_concat");
-    static LITERAL_47: StaticString = ascii("string_starts_with");
-    static LITERAL_48: StaticString = ascii("string_code_point_at");
-    static LITERAL_49: StaticString = ascii("function isInteger() { [native code] }");
-    static LITERAL_50: StaticString = ascii("($0)=>{if($0*0!==0||$0===0){return $0;}else{const $1=$0<0;const $2=$1?-$0:$0;if($2>=2**128-2**103){return $1?-Infinity:Infinity;}else{const $3=2**((()=>{const $4=-126;const $5=128;let $6=$4;let $7=$5;let $8=undefined;L0:while(true){const $9=$6;const $10=$7;if($10-$9>1){const $11=$9+$10>>1;const $12=2**$11<=$2?[$11,$10]:[$9,$11];const $13=$12[0];const $14=$12[1];$6=$13;$7=$14;continue L0;}else{const $15=[$9,$10];$8=$15;break L0;}}const $16=$8;return $16;})()[0]-23);const $17=$2/$3;const $18=$17|0;const $19=$17-$18;const $20=($18+($19>0.5||$19===0.5&&($18&1)!==0?1:0))*$3;return $1?-$20:$20;}}}");
-    static LITERAL_51: StaticString = ascii("function floor() { [native code] }");
-    static LITERAL_52: StaticString = ascii("encodeURIComponent");
-    static LITERAL_53: StaticString = ascii("Object.is");
-    static LITERAL_54: StaticString = ascii("Object.entries");
-    static LITERAL_55: StaticString = ascii("Object.keys");
-    static LITERAL_56: StaticString = ascii("Object.values");
-    static LITERAL_57: StaticString = ascii("String.fromCharCode");
-    static LITERAL_58: StaticString = ascii("function fromCharCode() { [native code] }");
-    static LITERAL_59: StaticString = ascii("Object.fromEntries");
-    static LITERAL_60: StaticString = ascii("function fromEntries() { [native code] }");
-    static LITERAL_61: StaticString = ascii("Object.fromEntries: not an array");
-    static LITERAL_62: StaticString = ascii("size");
-    static LITERAL_63: StaticString = ascii("rest");
-    use nanvm_lib::vm::known_strings::FUNCTION as LITERAL_64;
-    static LITERAL_65: StaticString = ascii("Object.fromEntries: an entry is not an object");
-    static LITERAL_66: StaticString = ascii("Number.isInteger");
-    static LITERAL_67: StaticString = ascii("Number.isSafeInteger");
-    static LITERAL_68: StaticString = ascii("function isSafeInteger() { [native code] }");
-    static LITERAL_69: StaticString = ascii("Number.isNaN");
-    static LITERAL_70: StaticString = ascii("Number.isFinite");
-    static LITERAL_71: StaticString = ascii("Math.log2");
-    static LITERAL_72: StaticString = ascii("($1)=>{if(!($1>0)){return $1===0?-Infinity:NaN;}if($1===Infinity){return $1;}else{const $2={\"x\":$1,\"k\":0};const $3=(()=>{const $4=$2.x<1?(()=>{const $5={\"x\":$2.x*4.49423283715579e+307,\"k\":-1022};return $5.x<1?{\"x\":$5.x*4503599627370496,\"k\":$5.k-52}:$5;})():$2;const $6=0;let $7=$4;let $8=$6;let $9=undefined;L0:while(true){const $10=$7;const $11=$8;if($11<$0.length){const $12=$0[Number($11)];const $13=$12 instanceof Array?$12:[...$12];const $14=$13[0];const $15=$13[1];const $16=$10.x>=$14?{\"x\":$10.x/$14,\"k\":$10.k+$15}:$10;const $17=$11+1;$7=$16;$8=$17;continue L0;}else{const $18=[$10,$11];$9=$18;break L0;}}const $19=$9;return $19;})()[0];const $20=$3.x>=1.4142135623730951?{\"x\":$3.x*0.5,\"k\":$3.k+1}:$3;const $21=$20.k;const $22=$20.x-1;const $23=$22/(2+$22);const $24=$23*$23;const $25=$24*$24;const $26=$25*(0.3999999999940942+$25*(0.22222198432149784+$25*0.15313837699209373));const $27=$24*(0.6666666666666735+$25*(0.2857142874366239+$25*(0.1818357216161805+$25*0.14798198605116586)))+$26;const $28=0.5*$22*$22;const $29=$22-$28;const $30=4294967297*$29;const $31=$30-($30-$29);const $32=$22-$31-$28+$23*($28+$27);const $33=$31*1.4426950407214463;const $34=($32+$31)*1.6751713164886512e-10+$32*1.4426950407214463;const $35=$21+$33;return $35+($34+($21-$35+$33));}}");
-    static LITERAL_73: StaticString = ascii("x");
-    static LITERAL_74: StaticString = ascii("k");
-    static LITERAL_75: StaticString = ascii("function log2() { [native code] }");
-    static LITERAL_76: StaticString = ascii("Math.fround");
-    static LITERAL_77: StaticString = ascii("function fround() { [native code] }");
-    static LITERAL_78: StaticString = ascii("Math.trunc");
-    static LITERAL_79: StaticString = ascii("function trunc() { [native code] }");
-    static LITERAL_80: StaticString = ascii("Math.floor");
-    static LITERAL_81: StaticString = ascii("Math.abs");
-    static LITERAL_82: StaticString = ascii("function abs() { [native code] }");
-    static LITERAL_83: StaticString = ascii("Math.sqrt");
-    static LITERAL_84: StaticString = ascii("function sqrt() { [native code] }");
-    static LITERAL_85: StaticString = ascii("Math.ceil");
-    static LITERAL_86: StaticString = ascii("function ceil() { [native code] }");
-    static LITERAL_87: StaticString = ascii("Math.imul");
-    static LITERAL_88: StaticString = ascii("function imul() { [native code] }");
-    static LITERAL_89: StaticString = ascii("Math.max");
-    static LITERAL_90: StaticString = ascii("function max() { [native code] }");
-    static LITERAL_91: StaticString = ascii("Math.min");
-    static LITERAL_92: StaticString = ascii("function min() { [native code] }");
-    static LITERAL_93: StaticString = ascii("Math.clz32");
-    static LITERAL_94: StaticString = ascii("function clz32() { [native code] }");
-    static LITERAL_95: StaticString = ascii("Math.round");
-    static LITERAL_96: StaticString = ascii("function round() { [native code] }");
-    static LITERAL_97: StaticString = ascii("Boolean");
-    static LITERAL_98: StaticString = ascii("($0)=>!!$0");
-    use nanvm_lib::vm::known_strings::STATIC as LITERAL_99;
-    static LITERAL_100: StaticString = ascii("($2)=>$0($1,$2)");
-    use nanvm_lib::vm::known_strings::DOT as LITERAL_101;
-    use nanvm_lib::vm::known_strings::CONCAT as LITERAL_102;
-    static LITERAL_103: StaticString = ascii("($2)=>$2 instanceof Array?(...$3)=>$0($2,...$3):typeof $2===\"string\"?(...$4)=>$1($2,...$4):undefined");
-    static LITERAL_104: StaticString = ascii("(...$2)=>$0($1,...$2)");
-    use nanvm_lib::vm::known_strings::STRING as LITERAL_105;
-    static LITERAL_106: StaticString = ascii("($1)=>!($1 instanceof Array)?undefined:($2)=>$0($1,$2)");
-    static LITERAL_107: StaticString = ascii("($1)=>!($1 instanceof Array)?undefined:($2,...$3)=>$0($1,$2,...$3)");
-    static LITERAL_108: StaticString = ascii("($2,...$3)=>$0($1,$2,...$3)");
-    use nanvm_lib::vm::known_strings::STARTS_WITH as LITERAL_109;
-    static LITERAL_110: StaticString = ascii("($1)=>typeof $1!==\"string\"?undefined:($2,$3)=>$0($1,$2,$3)");
-    static LITERAL_111: StaticString = ascii("($2,$3)=>$0($1,$2,$3)");
-    use nanvm_lib::vm::known_strings::CODE_POINT_AT as LITERAL_112;
-    static LITERAL_113: StaticString = ascii("($1)=>typeof $1!==\"string\"?undefined:($2)=>$0($1,$2)");
-    static LITERAL_114: StaticString = ascii("($3,$4)=>{if($0($3,$4)){return $1($3,$4);}else{const $5=$1($2,$4);return $5===undefined?undefined:$5($3);}}");
-    static LITERAL_115: StaticString = ascii("in");
-    static LITERAL_116: StaticString = ascii("($1,$2)=>{if($2===null||typeof $2!==\"object\"&&typeof $2!==\"function\"){throw \"in: not an object\";}return $0($2,$1)||$1===\"length\"&&($2 instanceof Array||typeof $2===\"function\");}");
-    static LITERAL_117: StaticString = ascii("in: not an object");
-    static LITERAL_118: StaticString = ascii("structEq");
-    static LITERAL_119: StaticString = ascii("tryFold");
-    static LITERAL_120: StaticString = ascii("($0,$1,$2,$3)=>{const $4=$2 instanceof Array?$2:[...$2];const $5=$3;const $6=0;let $7=$5;let $8=$6;let $9=undefined;L0:while(true){const $10=$7;const $11=$8;if($11<$4.length){const $12=$0($4[Number($11)],$10);if($12[0]){const $13=$12[1];$9=$13;break L0;}else{const $14=$12[1];const $15=$11+1;$7=$14;$8=$15;continue L0;}}else{const $16=$1($10);$9=$16;break L0;}}const $17=$9;return $17;}");
+    static LITERAL_5: StaticString = ascii("($0,...$1)=>{const $2=[...$0];const $3=0;let $4=$2;let $5=$3;let $6=undefined;L0:while(true){const $7=$4;const $8=$5;if($8<$1.length){const $9=(()=>{const $10=$1[Number($8)];return $10 instanceof Array?[...$7,...$10]:[...$7,$10];})();const $11=$8+1;$4=$9;$5=$11;continue L0;}else{const $12=$7;$6=$12;break L0;}}const $13=$6;return $13;}");
+    static LITERAL_6: StaticString = ascii("length");
+    static LITERAL_7: StaticString = ascii("($0,...$1)=>{const $2=$0;const $3=0;let $4=$2;let $5=$3;let $6=undefined;L0:while(true){const $7=$4;const $8=$5;if($8<$1.length){const $9=$7+String($1[Number($8)]);const $10=$8+1;$4=$9;$5=$10;continue L0;}else{const $11=$7;$6=$11;break L0;}}const $12=$6;return $12;}");
+    static LITERAL_8: StaticString = ascii("($0)=>\"%\"+String(\"0123456789ABCDEF\"[Number($0>>4)])+String(\"0123456789ABCDEF\"[Number($0&15)])");
+    static LITERAL_9: StaticString = ascii("%");
+    static LITERAL_10: StaticString = ascii("0123456789ABCDEF");
+    static LITERAL_11: StaticString = ascii("function encodeURIComponent() { [native code] }");
+    use nanvm_lib::vm::known_strings::EMPTY as LITERAL_12;
+    static LITERAL_13: StaticString = ascii("encodeURIComponent: unpaired surrogate");
+    use nanvm_lib::vm::known_strings::MAP as LITERAL_14;
+    use nanvm_lib::vm::known_strings::REDUCE as LITERAL_15;
+    use nanvm_lib::vm::known_strings::REDUCE_RIGHT as LITERAL_16;
+    static LITERAL_17: StaticString = ascii("function entries() { [native code] }");
+    static LITERAL_18: StaticString = ascii("($0)=>($0 instanceof Array?$0:[...$0])[0]");
+    static LITERAL_19: StaticString = ascii("function keys() { [native code] }");
+    static LITERAL_20: StaticString = ascii("($0)=>($0 instanceof Array?$0:[...$0])[1]");
+    static LITERAL_21: StaticString = ascii("function values() { [native code] }");
+    static LITERAL_22: StaticString = ascii("function isNaN() { [native code] }");
+    static LITERAL_23: StaticString = ascii("function is() { [native code] }");
+    static LITERAL_24: StaticString = ascii("($0)=>$0-0");
+    static LITERAL_25: StaticString = ascii("function isFinite() { [native code] }");
+    use nanvm_lib::vm::known_strings::NUMBER as LITERAL_26;
+    static LITERAL_27: StaticString = ascii("($3)=>{const $4=$0($3);return $1($4)?0:$2($4)?$4-$4%1:$4;}");
+    static LITERAL_28: StaticString = ascii("($2,$3,$4)=>$0($2,String($3),$1($4,$2.length))");
+    static LITERAL_29: StaticString = ascii("($2,$3)=>{const $4=$0($3);if($4<0||$4>=$2.length){return undefined;}else{const $5=$1($2,$4);if($5<55296||$5>56319||$4+1===$2.length){return $5;}else{const $6=$1($2,$4+1);return $6<56320||$6>57343?$5:($5-55296)*1024+($6-56320)+65536;}}}");
+    static LITERAL_30: StaticString = ascii("array_concat");
+    static LITERAL_31: StaticString = ascii("string_concat");
+    static LITERAL_32: StaticString = ascii("string_starts_with");
+    static LITERAL_33: StaticString = ascii("string_code_point_at");
+    static LITERAL_34: StaticString = ascii("function isInteger() { [native code] }");
+    static LITERAL_35: StaticString = ascii("function floor() { [native code] }");
+    static LITERAL_36: StaticString = ascii("encodeURIComponent");
+    static LITERAL_37: StaticString = ascii("Object.is");
+    static LITERAL_38: StaticString = ascii("Object.entries");
+    static LITERAL_39: StaticString = ascii("Object.keys");
+    static LITERAL_40: StaticString = ascii("Object.values");
+    static LITERAL_41: StaticString = ascii("String.fromCharCode");
+    static LITERAL_42: StaticString = ascii("function fromCharCode() { [native code] }");
+    static LITERAL_43: StaticString = ascii("Object.fromEntries");
+    static LITERAL_44: StaticString = ascii("function fromEntries() { [native code] }");
+    static LITERAL_45: StaticString = ascii("Object.fromEntries: not an array");
+    static LITERAL_46: StaticString = ascii("size");
+    static LITERAL_47: StaticString = ascii("value");
+    static LITERAL_48: StaticString = ascii("rest");
+    use nanvm_lib::vm::known_strings::OBJECT as LITERAL_49;
+    use nanvm_lib::vm::known_strings::FUNCTION as LITERAL_50;
+    static LITERAL_51: StaticString = ascii("Object.fromEntries: an entry is not an object");
+    static LITERAL_52: StaticString = ascii("Number.isInteger");
+    static LITERAL_53: StaticString = ascii("Number.isSafeInteger");
+    static LITERAL_54: StaticString = ascii("function isSafeInteger() { [native code] }");
+    static LITERAL_55: StaticString = ascii("Number.isNaN");
+    static LITERAL_56: StaticString = ascii("Number.isFinite");
+    static LITERAL_57: StaticString = ascii("Math.log2");
+    static LITERAL_58: StaticString = ascii("($1)=>{if(!($1>0)){return $1===0?-Infinity:NaN;}if($1===Infinity){return $1;}else{const $2={\"x\":$1,\"k\":0};const $3=(()=>{const $4=$2.x<1?(()=>{const $5={\"x\":$2.x*4.49423283715579e+307,\"k\":-1022};return $5.x<1?{\"x\":$5.x*4503599627370496,\"k\":$5.k-52}:$5;})():$2;const $6=0;let $7=$4;let $8=$6;let $9=undefined;L0:while(true){const $10=$7;const $11=$8;if($11<$0.length){const $12=$0[Number($11)];const $13=$12 instanceof Array?$12:[...$12];const $14=$13[0];const $15=$13[1];const $16=$10.x>=$14?{\"x\":$10.x/$14,\"k\":$10.k+$15}:$10;const $17=$11+1;$7=$16;$8=$17;continue L0;}else{const $18=[$10,$11];$9=$18;break L0;}}const $19=$9;return $19;})()[0];const $20=$3.x>=1.4142135623730951?{\"x\":$3.x*0.5,\"k\":$3.k+1}:$3;const $21=$20.k;const $22=$20.x-1;const $23=$22/(2+$22);const $24=$23*$23;const $25=$24*$24;const $26=$25*(0.3999999999940942+$25*(0.22222198432149784+$25*0.15313837699209373));const $27=$24*(0.6666666666666735+$25*(0.2857142874366239+$25*(0.1818357216161805+$25*0.14798198605116586)))+$26;const $28=0.5*$22*$22;const $29=$22-$28;const $30=4294967297*$29;const $31=$30-($30-$29);const $32=$22-$31-$28+$23*($28+$27);const $33=$31*1.4426950407214463;const $34=($32+$31)*1.6751713164886512e-10+$32*1.4426950407214463;const $35=$21+$33;return $35+($34+($21-$35+$33));}}");
+    static LITERAL_59: StaticString = ascii("x");
+    static LITERAL_60: StaticString = ascii("k");
+    static LITERAL_61: StaticString = ascii("function log2() { [native code] }");
+    static LITERAL_62: StaticString = ascii("Math.fround");
+    static LITERAL_63: StaticString = ascii("function fround() { [native code] }");
+    static LITERAL_64: StaticString = ascii("Math.trunc");
+    static LITERAL_65: StaticString = ascii("function trunc() { [native code] }");
+    static LITERAL_66: StaticString = ascii("Math.floor");
+    static LITERAL_67: StaticString = ascii("Math.abs");
+    static LITERAL_68: StaticString = ascii("function abs() { [native code] }");
+    static LITERAL_69: StaticString = ascii("Math.sqrt");
+    static LITERAL_70: StaticString = ascii("function sqrt() { [native code] }");
+    static LITERAL_71: StaticString = ascii("Math.ceil");
+    static LITERAL_72: StaticString = ascii("function ceil() { [native code] }");
+    static LITERAL_73: StaticString = ascii("Math.imul");
+    static LITERAL_74: StaticString = ascii("function imul() { [native code] }");
+    static LITERAL_75: StaticString = ascii("Math.max");
+    static LITERAL_76: StaticString = ascii("function max() { [native code] }");
+    static LITERAL_77: StaticString = ascii("Math.min");
+    static LITERAL_78: StaticString = ascii("function min() { [native code] }");
+    static LITERAL_79: StaticString = ascii("Math.clz32");
+    static LITERAL_80: StaticString = ascii("function clz32() { [native code] }");
+    static LITERAL_81: StaticString = ascii("Math.round");
+    static LITERAL_82: StaticString = ascii("function round() { [native code] }");
+    static LITERAL_83: StaticString = ascii("Boolean");
+    static LITERAL_84: StaticString = ascii("($0)=>!!$0");
+    use nanvm_lib::vm::known_strings::STATIC as LITERAL_85;
+    static LITERAL_86: StaticString = ascii("($2)=>$0($1,$2)");
+    use nanvm_lib::vm::known_strings::DOT as LITERAL_87;
+    use nanvm_lib::vm::known_strings::CONCAT as LITERAL_88;
+    static LITERAL_89: StaticString = ascii("($2)=>$2 instanceof Array?(...$3)=>$0($2,...$3):typeof $2===\"string\"?(...$4)=>$1($2,...$4):undefined");
+    static LITERAL_90: StaticString = ascii("(...$2)=>$0($1,...$2)");
+    use nanvm_lib::vm::known_strings::STRING as LITERAL_91;
+    static LITERAL_92: StaticString = ascii("($1)=>!($1 instanceof Array)?undefined:($2)=>$0($1,$2)");
+    static LITERAL_93: StaticString = ascii("($1)=>!($1 instanceof Array)?undefined:($2,...$3)=>$0($1,$2,...$3)");
+    static LITERAL_94: StaticString = ascii("($2,...$3)=>$0($1,$2,...$3)");
+    use nanvm_lib::vm::known_strings::STARTS_WITH as LITERAL_95;
+    static LITERAL_96: StaticString = ascii("($1)=>typeof $1!==\"string\"?undefined:($2,$3)=>$0($1,$2,$3)");
+    static LITERAL_97: StaticString = ascii("($2,$3)=>$0($1,$2,$3)");
+    use nanvm_lib::vm::known_strings::CODE_POINT_AT as LITERAL_98;
+    static LITERAL_99: StaticString = ascii("($1)=>typeof $1!==\"string\"?undefined:($2)=>$0($1,$2)");
+    static LITERAL_100: StaticString = ascii("($3,$4)=>{if($0($3,$4)){return $1($3,$4);}else{const $5=$1($2,$4);return $5===undefined?undefined:$5($3);}}");
+    static LITERAL_101: StaticString = ascii("in");
+    static LITERAL_102: StaticString = ascii("($1,$2)=>{if($2===null||typeof $2!==\"object\"&&typeof $2!==\"function\"){throw \"in: not an object\";}return $0($2,$1)||$1===\"length\"&&($2 instanceof Array||typeof $2===\"function\");}");
+    use nanvm_lib::vm::known_strings::IN_NOT_OBJECT as LITERAL_103;
+    static LITERAL_104: StaticString = ascii("structEq");
+    static LITERAL_105: StaticString = ascii("($2,$3)=>{const $4={\"tag\":\"value\",\"a\":$2,\"b\":$3,\"n\":undefined};let $5=$4;let $6=undefined;L0:while(true){const $7=$5;if($7!==undefined){const $8=$7.n;if($7.tag!==\"value\"){const $9=$7.i;if($9===$7.a.length){const $10=$8;$5=$10;continue L0;}else{const $11=$9+1===$7.a.length?$8:{...$7,\"i\":$9+1};const $12=$7.tag===\"array\";let $13=undefined;if($12){const $14={\"tag\":\"value\",\"a\":$7.a[Number($9)],\"b\":$7.b[Number($9)],\"n\":$11};$13=$14;}else{const $15=$7.a[Number($9)];const $16=$7.b[Number($9)];if($15[0]!==$16[0]){const $17=false;$6=$17;break L0;}const $18={\"tag\":\"value\",\"a\":$7.a[Number($9)][1],\"b\":$7.b[Number($9)][1],\"n\":$11};$13=$18;}const $19=$13;const $20=$19;$5=$20;continue L0;}}else{const $21=$7.a;const $22=$7.b;if($0($21,$22)){const $23=$8;$5=$23;continue L0;}else{if($21===null||typeof $21!==\"object\"||$22===null||typeof $22!==\"object\"){const $24=false;$6=$24;break L0;}else{const $25=$21 instanceof Array;let $26=undefined;if($25){if(!($22 instanceof Array)||$21.length!==$22.length){const $27=false;$6=$27;break L0;}const $28={\"tag\":\"array\",\"a\":$21,\"b\":$22,\"i\":0,\"n\":$8};$26=$28;}else{let $29=undefined;let $30=undefined;if($22 instanceof Array){const $31=false;$6=$31;break L0;}else{const $32=$1($21);const $33=$32;const $34=$1($22);const $35=$34;if($32.length!==$34.length){const $36=false;$6=$36;break L0;}const $37=$34;const $38=$32;$29=$37;$30=$38;}const $34=$29;const $32=$30;const $39={\"tag\":\"object\",\"a\":$32,\"b\":$34,\"i\":0,\"n\":$8};$26=$39;}const $40=$26;const $41=$40;$5=$41;continue L0;}}}}else{const $42=true;$6=$42;break L0;}}const $43=$6;return $43;}");
+    static LITERAL_106: StaticString = ascii("tag");
+    static LITERAL_107: StaticString = ascii("a");
+    static LITERAL_108: StaticString = ascii("b");
+    static LITERAL_109: StaticString = ascii("n");
+    static LITERAL_110: StaticString = ascii("i");
+    static LITERAL_111: StaticString = ascii("array");
+    static LITERAL_112: StaticString = ascii("tryFold");
+    static LITERAL_113: StaticString = ascii("($0,$1,$2,$3)=>{const $4=$2 instanceof Array?$2:[...$2];const $5=$3;const $6=0;let $7=$5;let $8=$6;let $9=undefined;L0:while(true){const $10=$7;const $11=$8;if($11<$4.length){const $12=$0($4[Number($11)],$10);if($12[0]){const $13=$12[1];$9=$13;break L0;}else{const $14=$12[1];const $15=$11+1;$7=$14;$8=$15;continue L0;}}else{const $16=$1($10);$9=$16;break L0;}}const $17=$9;return $17;}");
     static FUNCTION_5: StaticFunction = StaticFunction { code: { fn fjs_5(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Any::logical_and((strict_eq(Any::argument(_args, 0), f64_any(0x0)))?, || Any::lt((f64_any(0x3ff0000000000000) / Any::argument(_args, 0))?, f64_any(0x0))) } fjs_5 }, length: 1, text: Some(&LITERAL_0) };
     let _b5: Any = Function::from_static(&FUNCTION_5).to_any();
     let _b6: Any = Function::function_with_text({ fn entry(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Any::entry(Any::argument(_args, 0), Any::argument(_args, 1)) } entry }, 2, [], Some(String::from_static(&LITERAL_1))).to_any();
     let _b7: Any = Function::function_with_text({ fn has_entry(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Any::has_entry(Any::argument(_args, 0), Any::argument(_args, 1)).map(|v| v.to_any()) } has_entry }, 2, [], Some(String::from_static(&LITERAL_2))).to_any();
     let _b10: Any = Function::function_with_text({ fn char_code_at(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Any::known_dot(Any::argument(_args, 0), &member_functions::CHAR_CODE_AT).end_call(|| Ok([Any::argument(_args, 1)])) } char_code_at }, 2, [], Some(String::from_static(&LITERAL_3))).to_any();
     let _b11: Any = Function::function_with_text({ fn slice(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Any::known_dot(Any::argument(_args, 0), &member_functions::SLICE).end_call(|| Ok([Any::argument(_args, 1), Any::argument(_args, 2)])) } slice }, 3, [], Some(String::from_static(&LITERAL_4))).to_any();
-    static FUNCTION_114: StaticFunction = StaticFunction { code: { fn fjs_114(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Ok(Function::function_with_text({ fn fjs_113(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
+    let _b231: Any = array_reduce_body.clone();
+    let _b232: Any = array_reduce_right_body.clone();
+    static FUNCTION_253: StaticFunction = StaticFunction { code: { fn fjs_253(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
+        let _b267446: Any = Any::rest(_args, 1).to_any();
+        let _b1099749: Any = (spread_array([spread_item(Any::argument(_args, 0))?]))?;
+        let _b1099750: Any = f64_any(0x0);
+        let mut _b1099751: Any = _b1099749.clone();
+        let mut _b1099752: Any = _b1099750.clone();
+        let mut _b1099753: Any = Nullish::Undefined.to_any();
+        '_loop249: loop {
+            let _b263218: Any = _b1099751.clone();
+            let _b263219: Any = _b1099752.clone();
+            if Any::to_boolean(&(Any::lt(_b263219.clone(), (Any::dot_index(&_b267446, Index::String(&LITERAL_6)).end())?))?) {
+                let _b1099754: Any = {
+                    let _b240: Any = (Any::dot_index(&_b267446, Index::Number(Any::number_value(_b263219.clone())?)).end())?;
+                    if Any::to_boolean(&(Any::instanceof_(&_b240, Constructor::Array))?) { (spread_array([spread_item(_b263218.clone())?, spread_item(_b240.clone())?]))? } else { (spread_array([spread_item(_b263218.clone())?, value_item(_b240.clone())]))? }
+                };
+                let _b1099755: Any = (_b263219.clone() + f64_any(0x3ff0000000000000))?;
+                _b1099751 = _b1099754.clone();
+                _b1099752 = _b1099755.clone();
+                continue '_loop249;
+            } else {
+                let _b1099756: Any = _b263218.clone();
+                _b1099753 = _b1099756.clone();
+                break '_loop249;
+            }
+        }
+        let _b263237: Any = _b1099753.clone();
+        Ok(_b263237)
+    } fjs_253 }, length: 1, text: Some(&LITERAL_5) };
+    let _b253: Any = Function::from_static(&FUNCTION_253).to_any();
+    static FUNCTION_271: StaticFunction = StaticFunction { code: { fn fjs_271(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
+        let _b286400: Any = Any::rest(_args, 1).to_any();
+        let _b1099759: Any = Any::argument(_args, 0);
+        let _b1099760: Any = f64_any(0x0);
+        let mut _b1099761: Any = _b1099759.clone();
+        let mut _b1099762: Any = _b1099760.clone();
+        let mut _b1099763: Any = Nullish::Undefined.to_any();
+        '_loop268: loop {
+            let _b283225: Any = _b1099761.clone();
+            let _b283226: Any = _b1099762.clone();
+            if Any::to_boolean(&(Any::lt(_b283226.clone(), (Any::dot_index(&_b286400, Index::String(&LITERAL_6)).end())?))?) {
+                let _b1099764: Any = (_b283225.clone() + ((Any::dot_index(&_b286400, Index::Number(Any::number_value(_b283226.clone())?)).end())?.to_string().map(|v| v.to_any()))?)?;
+                let _b1099765: Any = (_b283226.clone() + f64_any(0x3ff0000000000000))?;
+                _b1099761 = _b1099764.clone();
+                _b1099762 = _b1099765.clone();
+                continue '_loop268;
+            } else {
+                let _b1099766: Any = _b283225.clone();
+                _b1099763 = _b1099766.clone();
+                break '_loop268;
+            }
+        }
+        let _b283244: Any = _b1099763.clone();
+        Ok(_b283244)
+    } fjs_271 }, length: 1, text: Some(&LITERAL_7) };
+    let _b271: Any = Function::from_static(&FUNCTION_271).to_any();
+    static FUNCTION_343: StaticFunction = StaticFunction { code: { fn fjs_343(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { (String::from_static(&LITERAL_9).to_any() + ((Any::dot_index(&String::from_static(&LITERAL_10).to_any(), Index::Number(Any::number_value((Any::argument(_args, 0) >> f64_any(0x4010000000000000))?)?)).end())?.to_string().map(|v| v.to_any()))?)? + ((Any::dot_index(&String::from_static(&LITERAL_10).to_any(), Index::Number(Any::number_value((Any::argument(_args, 0) & f64_any(0x402e000000000000))?)?)).end())?.to_string().map(|v| v.to_any()))? } fjs_343 }, length: 1, text: Some(&LITERAL_8) };
+    let _b343: Any = Function::from_static(&FUNCTION_343).to_any();
+    let _b422: Any = Function::function_with_text({ fn fjs_422(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
         let _frame = Function::frame(_self);
-        let _b1103951: Any = [(String::from_static(&LITERAL_7), String::from_static(&LITERAL_8).to_any()), (String::from_static(&LITERAL_9), Any::argument(_args, 0)), (String::from_static(&LITERAL_10), Any::argument(_args, 1)), (String::from_static(&LITERAL_11), Nullish::Undefined.to_any())].to_object().to_any();
-        let mut _b1103952: Any = _b1103951.clone();
-        let mut _b1103953: Any = Nullish::Undefined.to_any();
+        let _b391: Any = (Any::argument(_args, 0).to_string().map(|v| v.to_any()))?;
+        let _b1099771: Any = String::from_static(&LITERAL_12).to_any();
+        let _b1099772: Any = f64_any(0x0);
+        let mut _b1099773: Any = _b1099771.clone();
+        let mut _b1099774: Any = _b1099772.clone();
+        let mut _b1099775: Any = Nullish::Undefined.to_any();
+        '_loop420: loop {
+            let _b443281: Any = _b1099773.clone();
+            let _b443282: Any = _b1099774.clone();
+            if Any::to_boolean(&(Any::lt(_b443282.clone(), (Any::dot_index(&_b391, Index::String(&LITERAL_6)).end())?))?) {
+                let _b275: Any = (Any::call_refs(&_frame.lend(0), &[&_b391, &_b443282]))?;
+                let _b400: Any = if Any::to_boolean(&(Any::logical_and((Any::le(f64_any(0x40eb000000000000), _b275.clone()))?, || Any::le(_b275.clone(), f64_any(0x40eb7fe000000000))))?) {
+                    let _b280: Any = (Any::call_refs(&_frame.lend(0), &[&_b391.clone(), &(_b443282.clone() + f64_any(0x3ff0000000000000))?]))?;
+                    if Any::to_boolean(&(<&Any as core::ops::Not>::not(&(Any::logical_and((Any::le(f64_any(0x40eb800000000000), _b280.clone()))?, || Any::le(_b280.clone(), f64_any(0x40ebffe000000000))))?))?) { (Err::<Any, Any>(String::from_static(&LITERAL_13).to_any()))? } else { [(((f64_any(0x40f0000000000000) + ((_b275.clone() - f64_any(0x40eb000000000000))? * f64_any(0x4090000000000000))?)? + _b280.clone())? - f64_any(0x40eb800000000000))?, f64_any(0x4000000000000000)].to_array().to_any() }
+                } else { if Any::to_boolean(&(Any::logical_and((Any::le(f64_any(0x40eb800000000000), _b275.clone()))?, || Any::le(_b275.clone(), f64_any(0x40ebffe000000000))))?) { (Err::<Any, Any>(String::from_static(&LITERAL_13).to_any()))? } else { [_b275.clone(), f64_any(0x3ff0000000000000)].to_array().to_any() } };
+                let _b403: Any = if Any::to_boolean(&(Any::instanceof_(&_b400, Constructor::Array))?) { _b400.clone() } else { (spread_array([spread_item(_b400.clone())?]))? };
+                let _b404: Any = (Any::dot_index(&_b403, Index::Element(0)).end())?;
+                let _b405: Any = (Any::dot_index(&_b403, Index::Element(1)).end())?;
+                let _b1099776: Any = (_b443281.clone() + (if Any::to_boolean(&(Any::logical_or((Any::logical_or((Any::logical_or((Any::logical_or((Any::logical_or((Any::logical_or((Any::logical_or((Any::logical_or((Any::logical_or((Any::logical_or((Any::logical_or((Any::logical_and((Any::le(f64_any(0x4050400000000000), _b404.clone()))?, || Any::le(_b404.clone(), f64_any(0x4056800000000000))))?, || Any::logical_and((Any::le(f64_any(0x4058400000000000), _b404.clone()))?, || Any::le(_b404.clone(), f64_any(0x405e800000000000)))))?, || Any::logical_and((Any::le(f64_any(0x4048000000000000), _b404.clone()))?, || Any::le(_b404.clone(), f64_any(0x404c800000000000)))))?, || strict_eq(_b404.clone(), f64_any(0x4046800000000000))))?, || strict_eq(_b404.clone(), f64_any(0x4057c00000000000))))?, || strict_eq(_b404.clone(), f64_any(0x4047000000000000))))?, || strict_eq(_b404.clone(), f64_any(0x4040800000000000))))?, || strict_eq(_b404.clone(), f64_any(0x405f800000000000))))?, || strict_eq(_b404.clone(), f64_any(0x4045000000000000))))?, || strict_eq(_b404.clone(), f64_any(0x4043800000000000))))?, || strict_eq(_b404.clone(), f64_any(0x4044000000000000))))?, || strict_eq(_b404.clone(), f64_any(0x4044800000000000))))?) { (Any::dot_index(&_b391, Index::Number(Any::number_value(_b443282.clone())?)).end())? } else { if Any::to_boolean(&(Any::lt(_b404.clone(), f64_any(0x4060000000000000)))?) { (Any::call_refs(&_frame.lend(1), &[&_b404]))? } else { if Any::to_boolean(&(Any::lt(_b404.clone(), f64_any(0x40a0000000000000)))?) { ((Any::call_refs(&_frame.lend(1), &[&(f64_any(0x4068000000000000) | (_b404.clone() >> f64_any(0x4018000000000000))?)?]))? + (Any::call_refs(&_frame.lend(1), &[&(f64_any(0x4060000000000000) | (_b404.clone() & f64_any(0x404f800000000000))?)?]))?)? } else { if Any::to_boolean(&(Any::lt(_b404.clone(), f64_any(0x40f0000000000000)))?) { (((Any::call_refs(&_frame.lend(1), &[&(f64_any(0x406c000000000000) | (_b404.clone() >> f64_any(0x4028000000000000))?)?]))? + (Any::call_refs(&_frame.lend(1), &[&(f64_any(0x4060000000000000) | ((_b404.clone() >> f64_any(0x4018000000000000))? & f64_any(0x404f800000000000))?)?]))?)? + (Any::call_refs(&_frame.lend(1), &[&(f64_any(0x4060000000000000) | (_b404.clone() & f64_any(0x404f800000000000))?)?]))?)? } else { ((((Any::call_refs(&_frame.lend(1), &[&(f64_any(0x406e000000000000) | (_b404.clone() >> f64_any(0x4032000000000000))?)?]))? + (Any::call_refs(&_frame.lend(1), &[&(f64_any(0x4060000000000000) | ((_b404.clone() >> f64_any(0x4028000000000000))? & f64_any(0x404f800000000000))?)?]))?)? + (Any::call_refs(&_frame.lend(1), &[&(f64_any(0x4060000000000000) | ((_b404.clone() >> f64_any(0x4018000000000000))? & f64_any(0x404f800000000000))?)?]))?)? + (Any::call_refs(&_frame.lend(1), &[&(f64_any(0x4060000000000000) | (_b404.clone() & f64_any(0x404f800000000000))?)?]))?)? } } } }))?;
+                let _b1099777: Any = (_b443282.clone() + _b405.clone())?;
+                _b1099773 = _b1099776.clone();
+                _b1099774 = _b1099777.clone();
+                continue '_loop420;
+            } else {
+                let _b1099778: Any = _b443281.clone();
+                _b1099775 = _b1099778.clone();
+                break '_loop420;
+            }
+        }
+        let _b443300: Any = _b1099775.clone();
+        Ok(_b443300)
+    } fjs_422 }, 1, [_b10.clone(), _b343], Some(String::from_static(&LITERAL_11))).to_any();
+    let _b1096545: Any = [(String::from_static(&LITERAL_14), array_map_body.clone()), (String::from_static(&LITERAL_15), _b231.clone()), (String::from_static(&LITERAL_16), _b232.clone())].to_object().to_any();
+    let _b424: Any = Function::function_with_text({ fn object_entries(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Any::entries(Any::argument(_args, 0)) } object_entries }, 1, [], Some(String::from_static(&LITERAL_17))).to_any();
+    static FUNCTION_430: StaticFunction = StaticFunction { code: { fn fjs_430(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Any::dot_index(&if Any::to_boolean(&(Any::instanceof_(&Any::argument(_args, 0), Constructor::Array))?) { Any::argument(_args, 0) } else { (spread_array([spread_item(Any::argument(_args, 0))?]))? }, Index::Element(0)).end() } fjs_430 }, length: 1, text: Some(&LITERAL_18) };
+    let _b430: Any = Function::from_static(&FUNCTION_430).to_any();
+    let _b437: Any = Function::function_with_text({ fn fjs_437(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
+        let _frame = Function::frame(_self);
+        Any::call_refs(&_frame.lend(0), &[&(Any::call_refs(&_frame.lend(1), &[&Any::lend_argument(_args, 0)]))?, &_frame.lend(2)])
+    } fjs_437 }, 1, [array_map_body.clone(), _b424.clone(), _b430], Some(String::from_static(&LITERAL_19))).to_any();
+    static FUNCTION_443: StaticFunction = StaticFunction { code: { fn fjs_443(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Any::dot_index(&if Any::to_boolean(&(Any::instanceof_(&Any::argument(_args, 0), Constructor::Array))?) { Any::argument(_args, 0) } else { (spread_array([spread_item(Any::argument(_args, 0))?]))? }, Index::Element(1)).end() } fjs_443 }, length: 1, text: Some(&LITERAL_20) };
+    let _b443: Any = Function::from_static(&FUNCTION_443).to_any();
+    let _b450: Any = Function::function_with_text({ fn fjs_450(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
+        let _frame = Function::frame(_self);
+        Any::call_refs(&_frame.lend(0), &[&(Any::call_refs(&_frame.lend(1), &[&Any::lend_argument(_args, 0)]))?, &_frame.lend(2)])
+    } fjs_450 }, 1, [array_map_body.clone(), _b424.clone(), _b443], Some(String::from_static(&LITERAL_21))).to_any();
+    static FUNCTION_453: StaticFunction = StaticFunction { code: { fn fjs_453(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { strict_ne(Any::argument(_args, 0), Any::argument(_args, 0)) } fjs_453 }, length: 1, text: Some(&LITERAL_22) };
+    let _b453: Any = Function::from_static(&FUNCTION_453).to_any();
+    static FUNCTION_466: StaticFunction = StaticFunction { code: { fn fjs_466(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { if Any::to_boolean(&(strict_eq(Any::argument(_args, 0), Any::argument(_args, 1)))?) { strict_eq((Any::call_refs(&Function::from_static(&FUNCTION_5).to_any(), &[&Any::lend_argument(_args, 0)]))?, (Any::call_refs(&Function::from_static(&FUNCTION_5).to_any(), &[&Any::lend_argument(_args, 1)]))?) } else { Any::logical_and((Any::call_refs(&Function::from_static(&FUNCTION_453).to_any(), &[&Any::lend_argument(_args, 0)]))?, || Any::call_refs(&Function::from_static(&FUNCTION_453).to_any(), &[&Any::lend_argument(_args, 1)])) } } fjs_466 }, length: 2, text: Some(&LITERAL_23) };
+    let _b466: Any = Function::from_static(&FUNCTION_466).to_any();
+    static FUNCTION_481: StaticFunction = StaticFunction { code: { fn fjs_481(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Any::argument(_args, 0) - f64_any(0x0) } fjs_481 }, length: 1, text: Some(&LITERAL_24) };
+    let _b481: Any = Function::from_static(&FUNCTION_481).to_any();
+    static FUNCTION_488: StaticFunction = StaticFunction { code: { fn fjs_488(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Any::logical_and((strict_eq((Any::typeof_(&Any::argument(_args, 0)))?, String::from_static(&LITERAL_26).to_any()))?, || strict_eq((Any::argument(_args, 0) * f64_any(0x0))?, f64_any(0x0))) } fjs_488 }, length: 1, text: Some(&LITERAL_25) };
+    let _b488: Any = Function::from_static(&FUNCTION_488).to_any();
+    static FUNCTION_500: StaticFunction = StaticFunction { code: { fn fjs_500(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
+        let _b492: Any = (Any::call_refs(&Function::from_static(&FUNCTION_481).to_any(), &[&Any::lend_argument(_args, 0)]))?;
+        if Any::to_boolean(&(Any::call_refs(&Function::from_static(&FUNCTION_453).to_any(), &[&_b492]))?) { Ok(f64_any(0x0)) } else { if Any::to_boolean(&(Any::call_refs(&Function::from_static(&FUNCTION_488).to_any(), &[&_b492]))?) { _b492.clone() - (_b492.clone() % f64_any(0x3ff0000000000000))? } else { Ok(_b492.clone()) } }
+    } fjs_500 }, length: 1, text: Some(&LITERAL_27) };
+    let _b500: Any = Function::from_static(&FUNCTION_500).to_any();
+    let _b519: Any = Function::function_with_text({ fn fjs_519(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
+        let _frame = Function::frame(_self);
+        let _b504356: Any = (Any::argument(_args, 1).to_string().map(|v| v.to_any()))?;
+        let _b536999: Any = (Any::dot_index(&Any::lend_argument(_args, 0), Index::String(&LITERAL_6)).end())?;
+        let _b503: Any = (Any::call_refs(&_frame.lend(1), &[&Any::lend_argument(_args, 2)]))?;
+        let _b504357: Any = if Any::to_boolean(&(Any::lt(_b503.clone(), f64_any(0x0)))?) { f64_any(0x0) } else { if Any::to_boolean(&(Any::gt(_b503.clone(), _b536999.clone()))?) { _b536999.clone() } else { _b503.clone() } };
+        let _b470: Any = (_b504357.clone() + (Any::dot_index(&_b504356, Index::String(&LITERAL_6)).end())?)?;
+        if Any::to_boolean(&(Any::gt(_b470.clone(), (Any::dot_index(&Any::lend_argument(_args, 0), Index::String(&LITERAL_6)).end())?))?) { Ok(false.to_any()) } else { strict_eq((Any::call_refs(&_frame.lend(0), &[&Any::lend_argument(_args, 0), &_b504357, &_b470]))?, _b504356.clone()) }
+    } fjs_519 }, 3, [_b11, _b500.clone()], Some(String::from_static(&LITERAL_28))).to_any();
+    let _b551: Any = Function::function_with_text({ fn fjs_551(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
+        let _frame = Function::frame(_self);
+        let _b522: Any = (Any::call_refs(&_frame.lend(0), &[&Any::lend_argument(_args, 1)]))?;
+        if Any::to_boolean(&(Any::logical_or((Any::lt(_b522.clone(), f64_any(0x0)))?, || Any::ge(_b522.clone(), (Any::dot_index(&Any::lend_argument(_args, 0), Index::String(&LITERAL_6)).end())?)))?) { Ok(Nullish::Undefined.to_any()) } else {
+            let _b530: Any = (Any::call_refs(&_frame.lend(1), &[&Any::lend_argument(_args, 0), &_b522]))?;
+            if Any::to_boolean(&(Any::logical_or((Any::logical_or((Any::lt(_b530.clone(), f64_any(0x40eb000000000000)))?, || Any::gt(_b530.clone(), f64_any(0x40eb7fe000000000))))?, || strict_eq((_b522.clone() + f64_any(0x3ff0000000000000))?, (Any::dot_index(&Any::lend_argument(_args, 0), Index::String(&LITERAL_6)).end())?)))?) { Ok(_b530.clone()) } else {
+                let _b539: Any = (Any::call_refs(&_frame.lend(1), &[&Any::lend_argument(_args, 0), &(_b522.clone() + f64_any(0x3ff0000000000000))?]))?;
+                if Any::to_boolean(&(Any::logical_or((Any::lt(_b539.clone(), f64_any(0x40eb800000000000)))?, || Any::gt(_b539.clone(), f64_any(0x40ebffe000000000))))?) { Ok(_b530.clone()) } else { (((_b530.clone() - f64_any(0x40eb000000000000))? * f64_any(0x4090000000000000))? + (_b539.clone() - f64_any(0x40eb800000000000))?)? + f64_any(0x40f0000000000000) }
+            }
+        }
+    } fjs_551 }, 2, [_b500, _b10], Some(String::from_static(&LITERAL_29))).to_any();
+    let _b1096549: Any = [(String::from_static(&LITERAL_30), _b253.clone()), (String::from_static(&LITERAL_31), _b271.clone()), (String::from_static(&LITERAL_32), _b519.clone()), (String::from_static(&LITERAL_33), _b551.clone())].to_object().to_any();
+    static FUNCTION_647: StaticFunction = StaticFunction { code: { fn fjs_647(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Any::logical_and((strict_eq((Any::typeof_(&Any::argument(_args, 0)))?, String::from_static(&LITERAL_26).to_any()))?, || strict_eq((Any::argument(_args, 0) % f64_any(0x3ff0000000000000))?, f64_any(0x0))) } fjs_647 }, length: 1, text: Some(&LITERAL_34) };
+    let _b647: Any = Function::from_static(&FUNCTION_647).to_any();
+    let _b841: Any = Function::function_with_text({ fn math_floor(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Any::argument(_args, 0).to_number().map(|v| v.floor().to_any()) } math_floor }, 1, [], Some(String::from_static(&LITERAL_35))).to_any();
+    let _b863: Any = [(String::from_static(&LITERAL_36), _b422.clone()), (String::from_static(&LITERAL_37), _b466.clone()), (String::from_static(&LITERAL_38), _b424.clone()), (String::from_static(&LITERAL_39), _b437.clone()), (String::from_static(&LITERAL_40), _b450.clone()), (String::from_static(&LITERAL_41), Function::function_with_text({ fn string_from_char_code(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { String::from_char_code(_args).map(|v| v.to_any()) } string_from_char_code }, 1, [], Some(String::from_static(&LITERAL_42))).to_any()), (String::from_static(&LITERAL_43), { static VALUE: StaticFunction = StaticFunction { code: { fn fjs_640(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { if Any::to_boolean(&(<&Any as core::ops::Not>::not(&(Any::instanceof_(&Any::argument(_args, 0), Constructor::Array))?))?) { Err(String::from_static(&LITERAL_45).to_any()) } else { Any::dot_index(&{
+        let _b1099805: Any = Nullish::Null.to_any();
+        let _b1099806: Any = Object::default().to_any();
+        let _b1099807: Any = f64_any(0x4020000000000000);
+        let _b1099808: Any = f64_any(0x0);
+        let mut _b1099809: Any = _b1099805.clone();
+        let mut _b1099810: Any = _b1099806.clone();
+        let mut _b1099811: Any = _b1099807.clone();
+        let mut _b1099812: Any = _b1099808.clone();
+        let mut _b1099813: Any = Nullish::Undefined.to_any();
+        '_loop632: loop {
+            let _b666517: Any = _b1099809.clone();
+            let _b666518: Any = _b1099810.clone();
+            let _b666519: Any = _b1099811.clone();
+            let _b666520: Any = _b1099812.clone();
+            if Any::to_boolean(&(Any::lt(_b666520.clone(), (Any::dot_index(&Any::lend_argument(_args, 0), Index::String(&LITERAL_6)).end())?))?) {
+                let _b607: Any = if Any::to_boolean(&(strict_eq(_b666520.clone(), _b666519.clone()))?) { [{
+                    let _b1099814: Any = _b666517.clone();
+                    let _b1099815: Any = _b666518.clone();
+                    let _b1099816: Any = f64_any(0x3ff0000000000000);
+                    let mut _b1099817: Any = _b1099814.clone();
+                    let mut _b1099818: Any = _b1099815.clone();
+                    let mut _b1099819: Any = _b1099816.clone();
+                    let mut _b1099820: Any = Nullish::Undefined.to_any();
+                    '_loop595: loop {
+                        let _b627556: Any = _b1099817.clone();
+                        let _b627557: Any = _b1099818.clone();
+                        let _b627558: Any = _b1099819.clone();
+                        if Any::to_boolean(&(Any::logical_and((strict_ne(_b627556.clone(), Nullish::Null.to_any()))?, || strict_eq((Any::dot_index(&_b627556, Index::String(&LITERAL_46)).end())?, _b627558.clone())))?) {
+                            let _b587: Any = spread_object([spread_entries((Any::dot_index(&_b627556, Index::String(&LITERAL_47)).end())?), spread_entries(_b627557.clone())]);
+                            let _b1099821: Any = (Any::dot_index(&_b627556, Index::String(&LITERAL_48)).end())?;
+                            let _b1099822: Any = _b587.clone();
+                            let _b1099823: Any = (_b627558.clone() * f64_any(0x4000000000000000))?;
+                            _b1099817 = _b1099821.clone();
+                            _b1099818 = _b1099822.clone();
+                            _b1099819 = _b1099823.clone();
+                            continue '_loop595;
+                        } else {
+                            let _b1099824: Any = [_b627556.clone(), _b627557.clone(), _b627558.clone()].to_array().to_any();
+                            _b1099820 = _b1099824.clone();
+                            break '_loop595;
+                        }
+                    }
+                    let _b627575: Any = _b1099820.clone();
+                    let _b598: Any = _b627575.clone();
+                    [(String::from_static(&LITERAL_47), (Any::dot_index(&_b598, Index::Element(1)).end())?), (String::from_static(&LITERAL_46), (Any::dot_index(&_b598, Index::Element(2)).end())?), (String::from_static(&LITERAL_48), (Any::dot_index(&_b598, Index::Element(0)).end())?)].to_object().to_any()
+                }, Object::default().to_any(), (_b666519.clone() + f64_any(0x4020000000000000))?].to_array().to_any() } else { [_b666517.clone(), _b666518.clone(), _b666519.clone()].to_array().to_any() };
+                let _b609: Any = (Any::dot_index(&Any::lend_argument(_args, 0), Index::Number(Any::number_value(_b666520.clone())?)).end())?;
+                let _b1088715: Any = if Any::to_boolean(&(Any::logical_or((strict_eq(_b609.clone(), Nullish::Null.to_any()))?, || Any::logical_and((strict_ne((Any::typeof_(&_b609))?, String::from_static(&LITERAL_49).to_any()))?, || strict_ne((Any::typeof_(&_b609))?, String::from_static(&LITERAL_50).to_any()))))?) { (Err::<Any, Any>(String::from_static(&LITERAL_51).to_any()))? } else { Array::default().to_any() };
+                let _b623: Any = spread_object([spread_entries((Any::dot_index(&_b607, Index::Element(1)).end())?), property_item(((Any::dot_index(&_b609, Index::Element(0)).end())?).to_string()?, (Any::dot_index(&_b609, Index::Element(1)).end())?)]);
+                let _b624: Any = (_b666520.clone() + f64_any(0x3ff0000000000000))?;
+                let _b1099825: Any = (Any::dot_index(&_b607, Index::Element(0)).end())?;
+                let _b1099826: Any = _b623.clone();
+                let _b1099827: Any = (Any::dot_index(&_b607, Index::Element(2)).end())?;
+                let _b1099828: Any = _b624.clone();
+                _b1099809 = _b1099825.clone();
+                _b1099810 = _b1099826.clone();
+                _b1099811 = _b1099827.clone();
+                _b1099812 = _b1099828.clone();
+                continue '_loop632;
+            } else {
+                let _b1099829: Any = [_b666517.clone(), _b666518.clone(), _b666519.clone(), _b666520.clone()].to_array().to_any();
+                _b1099813 = _b1099829.clone();
+                break '_loop632;
+            }
+        }
+        let _b666536: Any = _b1099813.clone();
+        let _b634: Any = _b666536.clone();
+        let _b1099830: Any = (Any::dot_index(&_b634, Index::Element(0)).end())?;
+        let _b1099831: Any = (Any::dot_index(&_b634, Index::Element(1)).end())?;
+        let mut _b1099832: Any = _b1099830.clone();
+        let mut _b1099833: Any = _b1099831.clone();
+        let mut _b1099834: Any = Nullish::Undefined.to_any();
+        '_loop572: loop {
+            let _b603337: Any = _b1099832.clone();
+            let _b603338: Any = _b1099833.clone();
+            if Any::to_boolean(&(strict_ne(_b603337.clone(), Nullish::Null.to_any()))?) {
+                let _b1099835: Any = (Any::dot_index(&_b603337, Index::String(&LITERAL_48)).end())?;
+                let _b1099836: Any = spread_object([spread_entries((Any::dot_index(&_b603337, Index::String(&LITERAL_47)).end())?), spread_entries(_b603338.clone())]);
+                _b1099832 = _b1099835.clone();
+                _b1099833 = _b1099836.clone();
+                continue '_loop572;
+            } else {
+                let _b1099837: Any = [_b603337.clone(), _b603338.clone()].to_array().to_any();
+                _b1099834 = _b1099837.clone();
+                break '_loop572;
+            }
+        }
+        let _b603356: Any = _b1099834.clone();
+        _b603356
+    }, Index::Element(1)).end() } } fjs_640 }, length: 1, text: Some(&LITERAL_44) }; Function::from_static(&VALUE).to_any() }), (String::from_static(&LITERAL_52), _b647.clone()), (String::from_static(&LITERAL_53), { static VALUE: StaticFunction = StaticFunction { code: { fn fjs_658(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Any::logical_and((Any::logical_and((Any::logical_and((strict_eq((Any::typeof_(&Any::argument(_args, 0)))?, String::from_static(&LITERAL_26).to_any()))?, || Any::call_refs(&Function::from_static(&FUNCTION_647).to_any(), &[&Any::lend_argument(_args, 0)])))?, || Any::le(f64_any(0xc33fffffffffffff), Any::argument(_args, 0))))?, || Any::le(Any::argument(_args, 0), f64_any(0x433fffffffffffff))) } fjs_658 }, length: 1, text: Some(&LITERAL_54) }; Function::from_static(&VALUE).to_any() }), (String::from_static(&LITERAL_55), _b453.clone()), (String::from_static(&LITERAL_56), _b488.clone()), (String::from_static(&LITERAL_57), {
+        let _b773: Any = {
+            static ARRAY_669: StaticArray = { static ITEM_0: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x5ff0000000000000)), StaticAny::Number(f64::from_bits(0x4080000000000000))]); static ITEM_1: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x4ff0000000000000)), StaticAny::Number(f64::from_bits(0x4070000000000000))]); static ITEM_2: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x47f0000000000000)), StaticAny::Number(f64::from_bits(0x4060000000000000))]); static ITEM_3: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x43f0000000000000)), StaticAny::Number(f64::from_bits(0x4050000000000000))]); static ITEM_4: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x41f0000000000000)), StaticAny::Number(f64::from_bits(0x4040000000000000))]); static ITEM_5: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x40f0000000000000)), StaticAny::Number(f64::from_bits(0x4030000000000000))]); static ITEM_6: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x4070000000000000)), StaticAny::Number(f64::from_bits(0x4020000000000000))]); static ITEM_7: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x4030000000000000)), StaticAny::Number(f64::from_bits(0x4010000000000000))]); static ITEM_8: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x4010000000000000)), StaticAny::Number(f64::from_bits(0x4000000000000000))]); static ITEM_9: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x4000000000000000)), StaticAny::Number(f64::from_bits(0x3ff0000000000000))]); StaticArray(&[StaticAny::Array(&ITEM_0), StaticAny::Array(&ITEM_1), StaticAny::Array(&ITEM_2), StaticAny::Array(&ITEM_3), StaticAny::Array(&ITEM_4), StaticAny::Array(&ITEM_5), StaticAny::Array(&ITEM_6), StaticAny::Array(&ITEM_7), StaticAny::Array(&ITEM_8), StaticAny::Array(&ITEM_9)]) };
+            let _b669: Any = Array::from_static(&ARRAY_669).to_any();
+            { static VALUE: StaticFunction = StaticFunction { code: { fn fjs_773(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { if Any::to_boolean(&(<&Any as core::ops::Not>::not(&(Any::gt(Any::argument(_args, 0), f64_any(0x0)))?))?) { if Any::to_boolean(&(strict_eq(Any::argument(_args, 0), f64_any(0x0)))?) { Ok(f64_any(0xfff0000000000000)) } else { Ok(f64_any(0x7ff8000000000000)) } } else { if Any::to_boolean(&(strict_eq(Any::argument(_args, 0), f64_any(0x7ff0000000000000)))?) { Ok(Any::argument(_args, 0)) } else {
+                let _b704: Any = [(String::from_static(&LITERAL_59), Any::argument(_args, 0)), (String::from_static(&LITERAL_60), f64_any(0x0))].to_object().to_any();
+                let _b720: Any = (Any::dot_index(&{
+                    let _b1099842: Any = if Any::to_boolean(&(Any::lt((Any::dot_index(&_b704, Index::String(&LITERAL_59)).end())?, f64_any(0x3ff0000000000000)))?) {
+                        let _b709: Any = [(String::from_static(&LITERAL_59), ((Any::dot_index(&_b704, Index::String(&LITERAL_59)).end())? * f64_any(0x7fd0000000000000))?), (String::from_static(&LITERAL_60), f64_any(0xc08ff00000000000))].to_object().to_any();
+                        if Any::to_boolean(&(Any::lt((Any::dot_index(&_b709, Index::String(&LITERAL_59)).end())?, f64_any(0x3ff0000000000000)))?) { [(String::from_static(&LITERAL_59), ((Any::dot_index(&_b709, Index::String(&LITERAL_59)).end())? * f64_any(0x4330000000000000))?), (String::from_static(&LITERAL_60), ((Any::dot_index(&_b709, Index::String(&LITERAL_60)).end())? - f64_any(0x404a000000000000))?)].to_object().to_any() } else { _b709.clone() }
+                    } else { _b704.clone() };
+                    let _b1099843: Any = f64_any(0x0);
+                    let mut _b1099844: Any = _b1099842.clone();
+                    let mut _b1099845: Any = _b1099843.clone();
+                    let mut _b1099846: Any = Nullish::Undefined.to_any();
+                    '_loop703: loop {
+                        let _b741280: Any = _b1099844.clone();
+                        let _b741281: Any = _b1099845.clone();
+                        if Any::to_boolean(&(Any::lt(_b741281.clone(), (Any::dot_index(&Array::from_static(&ARRAY_669).to_any(), Index::String(&LITERAL_6)).end())?))?) {
+                            let _b682: Any = (Any::dot_index(&Array::from_static(&ARRAY_669).to_any(), Index::Number(Any::number_value(_b741281.clone())?)).end())?;
+                            let _b685: Any = if Any::to_boolean(&(Any::instanceof_(&_b682, Constructor::Array))?) { _b682.clone() } else { (spread_array([spread_item(_b682.clone())?]))? };
+                            let _b686: Any = (Any::dot_index(&_b685, Index::Element(0)).end())?;
+                            let _b687: Any = (Any::dot_index(&_b685, Index::Element(1)).end())?;
+                            let _b1099847: Any = if Any::to_boolean(&(Any::ge((Any::dot_index(&_b741280, Index::String(&LITERAL_59)).end())?, _b686.clone()))?) { [(String::from_static(&LITERAL_59), ((Any::dot_index(&_b741280, Index::String(&LITERAL_59)).end())? / _b686.clone())?), (String::from_static(&LITERAL_60), ((Any::dot_index(&_b741280, Index::String(&LITERAL_60)).end())? + _b687.clone())?)].to_object().to_any() } else { _b741280.clone() };
+                            let _b1099848: Any = (_b741281.clone() + f64_any(0x3ff0000000000000))?;
+                            _b1099844 = _b1099847.clone();
+                            _b1099845 = _b1099848.clone();
+                            continue '_loop703;
+                        } else {
+                            let _b1099849: Any = [_b741280.clone(), _b741281.clone()].to_array().to_any();
+                            _b1099846 = _b1099849.clone();
+                            break '_loop703;
+                        }
+                    }
+                    let _b741299: Any = _b1099846.clone();
+                    _b741299
+                }, Index::Element(0)).end())?;
+                let _b728: Any = if Any::to_boolean(&(Any::ge((Any::dot_index(&_b720, Index::String(&LITERAL_59)).end())?, f64_any(0x3ff6a09e667f3bcd)))?) { [(String::from_static(&LITERAL_59), ((Any::dot_index(&_b720, Index::String(&LITERAL_59)).end())? * f64_any(0x3fe0000000000000))?), (String::from_static(&LITERAL_60), ((Any::dot_index(&_b720, Index::String(&LITERAL_60)).end())? + f64_any(0x3ff0000000000000))?)].to_object().to_any() } else { _b720.clone() };
+                let _b729: Any = (Any::dot_index(&_b728, Index::String(&LITERAL_60)).end())?;
+                let _b731: Any = ((Any::dot_index(&_b728, Index::String(&LITERAL_59)).end())? - f64_any(0x3ff0000000000000))?;
+                let _b733: Any = (_b731.clone() / (f64_any(0x4000000000000000) + _b731.clone())?)?;
+                let _b734: Any = (_b733.clone() * _b733.clone())?;
+                let _b735: Any = (_b734.clone() * _b734.clone())?;
+                let _b740: Any = (_b735.clone() * (f64_any(0x3fd999999997fa04) + (_b735.clone() * (f64_any(0x3fcc71c51d8e78af) + (_b735.clone() * f64_any(0x3fc39a09d078c69f))?)?)?)?)?;
+                let _b748: Any = ((_b734.clone() * (f64_any(0x3fe5555555555593) + (_b735.clone() * (f64_any(0x3fd2492494229359) + (_b735.clone() * (f64_any(0x3fc7466496cb03de) + (_b735.clone() * f64_any(0x3fc2f112df3e5244))?)?)?)?)?)?)? + _b740.clone())?;
+                let _b750: Any = ((f64_any(0x3fe0000000000000) * _b731.clone())? * _b731.clone())?;
+                let _b751: Any = (_b731.clone() - _b750.clone())?;
+                let _b752: Any = (f64_any(0x41f0000000100000) * _b751.clone())?;
+                let _b754: Any = (_b752.clone() - (_b752.clone() - _b751.clone())?)?;
+                let _b759: Any = (((_b731.clone() - _b754.clone())? - _b750.clone())? + (_b733.clone() * (_b750.clone() + _b748.clone())?)?)?;
+                let _b760: Any = (_b754.clone() * f64_any(0x3ff7154765200000))?;
+                let _b764: Any = (((_b759.clone() + _b754.clone())? * f64_any(0x3de705fc2eefa200))? + (_b759.clone() * f64_any(0x3ff7154765200000))?)?;
+                let _b765: Any = (_b729.clone() + _b760.clone())?;
+                _b765.clone() + (_b764.clone() + ((_b729.clone() - _b765.clone())? + _b760.clone())?)?
+            } } } fjs_773 }, length: 1, text: Some(&LITERAL_58) }; Function::from_static(&VALUE).to_any() }
+        };
+        Function::function_with_text({ fn fjs_779(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
+            let _frame = Function::frame(_self);
+            Any::call_refs(&_frame.lend(0), &[&(Any::call_refs(&_frame.lend(1), &[&Any::lend_argument(_args, 0)]))?])
+        } fjs_779 }, 1, [_b773.clone(), _b481.clone()], Some(String::from_static(&LITERAL_61))).to_any()
+    }), (String::from_static(&LITERAL_62), { static VALUE: StaticFunction = StaticFunction { code: { fn fjs_839(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
+        let _b878170: Any = (Any::call_refs(&Function::from_static(&FUNCTION_481).to_any(), &[&Any::lend_argument(_args, 0)]))?;
+        if Any::to_boolean(&(Any::logical_or((strict_ne((_b878170.clone() * f64_any(0x0))?, f64_any(0x0)))?, || strict_eq(_b878170.clone(), f64_any(0x0))))?) { Ok(_b878170.clone()) } else {
+            let _b785: Any = (Any::lt(_b878170.clone(), f64_any(0x0)))?;
+            let _b787: Any = if Any::to_boolean(&_b785) { (<Any as core::ops::Neg>::neg(_b878170.clone()))? } else { _b878170.clone() };
+            if Any::to_boolean(&(Any::ge(_b787.clone(), ((Any::pow(f64_any(0x4000000000000000), f64_any(0x4060000000000000)))? - (Any::pow(f64_any(0x4000000000000000), f64_any(0x4059c00000000000)))?)?))?) { if Any::to_boolean(&_b785) { Ok(f64_any(0xfff0000000000000)) } else { Ok(f64_any(0x7ff0000000000000)) } } else {
+                let _b815: Any = (Any::pow(f64_any(0x4000000000000000), ((Any::dot_index(&{
+                    let _b1099854: Any = f64_any(0xc05f800000000000);
+                    let _b1099855: Any = f64_any(0x4060000000000000);
+                    let mut _b1099856: Any = _b1099854.clone();
+                    let mut _b1099857: Any = _b1099855.clone();
+                    let mut _b1099858: Any = Nullish::Undefined.to_any();
+                    '_loop811: loop {
+                        let _b855004: Any = _b1099856.clone();
+                        let _b855005: Any = _b1099857.clone();
+                        if Any::to_boolean(&(Any::gt((_b855005.clone() - _b855004.clone())?, f64_any(0x3ff0000000000000)))?) {
+                            let _b799: Any = ((_b855004.clone() + _b855005.clone())? >> f64_any(0x3ff0000000000000))?;
+                            let _b805: Any = if Any::to_boolean(&(Any::le((Any::pow(f64_any(0x4000000000000000), _b799.clone()))?, _b787.clone()))?) { [_b799.clone(), _b855005.clone()].to_array().to_any() } else { [_b855004.clone(), _b799.clone()].to_array().to_any() };
+                            let _b1099859: Any = (Any::dot_index(&_b805, Index::Element(0)).end())?;
+                            let _b1099860: Any = (Any::dot_index(&_b805, Index::Element(1)).end())?;
+                            _b1099856 = _b1099859.clone();
+                            _b1099857 = _b1099860.clone();
+                            continue '_loop811;
+                        } else {
+                            let _b1099861: Any = [_b855004.clone(), _b855005.clone()].to_array().to_any();
+                            _b1099858 = _b1099861.clone();
+                            break '_loop811;
+                        }
+                    }
+                    let _b855023: Any = _b1099858.clone();
+                    _b855023
+                }, Index::Element(0)).end())? - f64_any(0x4037000000000000))?))?;
+                let _b816: Any = (_b787.clone() / _b815.clone())?;
+                let _b817: Any = (_b816.clone() | f64_any(0x0))?;
+                let _b818: Any = (_b816.clone() - _b817.clone())?;
+                let _b827: Any = ((_b817.clone() + (if Any::to_boolean(&(Any::logical_or((Any::gt(_b818.clone(), f64_any(0x3fe0000000000000)))?, || Any::logical_and((strict_eq(_b818.clone(), f64_any(0x3fe0000000000000)))?, || strict_ne((_b817.clone() & f64_any(0x3ff0000000000000))?, f64_any(0x0)))))?) { f64_any(0x3ff0000000000000) } else { f64_any(0x0) }))? * _b815.clone())?;
+                if Any::to_boolean(&_b785) { <Any as core::ops::Neg>::neg(_b827.clone()) } else { Ok(_b827.clone()) }
+            }
+        }
+    } fjs_839 }, length: 1, text: Some(&LITERAL_63) }; Function::from_static(&VALUE).to_any() }), (String::from_static(&LITERAL_64), Function::function_with_text({ fn math_trunc(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Any::argument(_args, 0).to_number().map(|v| v.trunc().to_any()) } math_trunc }, 1, [], Some(String::from_static(&LITERAL_65))).to_any()), (String::from_static(&LITERAL_66), _b841.clone()), (String::from_static(&LITERAL_67), Function::function_with_text({ fn math_abs(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Any::argument(_args, 0).to_number().map(|v| v.abs().to_any()) } math_abs }, 1, [], Some(String::from_static(&LITERAL_68))).to_any()), (String::from_static(&LITERAL_69), Function::function_with_text({ fn math_sqrt(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Any::argument(_args, 0).to_number().map(|v| v.sqrt().to_any()) } math_sqrt }, 1, [], Some(String::from_static(&LITERAL_70))).to_any()), (String::from_static(&LITERAL_71), Function::function_with_text({ fn math_ceil(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Any::argument(_args, 0).to_number().map(|v| v.ceil().to_any()) } math_ceil }, 1, [], Some(String::from_static(&LITERAL_72))).to_any()), (String::from_static(&LITERAL_73), Function::function_with_text({ fn math_imul(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Any::argument(_args, 0).to_number().and_then(|a| Any::argument(_args, 1).to_number().map(|b| a.imul(b).to_any())) } math_imul }, 2, [], Some(String::from_static(&LITERAL_74))).to_any()), (String::from_static(&LITERAL_75), Function::function_with_text({ fn math_max(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { _args.iter().try_fold(Number::from(f64::NEG_INFINITY), |current, value| value.to_number().map(|value| current.max(value))).map(|value| value.to_any()) } math_max }, 2, [], Some(String::from_static(&LITERAL_76))).to_any()), (String::from_static(&LITERAL_77), Function::function_with_text({ fn math_min(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { _args.iter().try_fold(Number::from(f64::INFINITY), |current, value| value.to_number().map(|value| current.min(value))).map(|value| value.to_any()) } math_min }, 2, [], Some(String::from_static(&LITERAL_78))).to_any()), (String::from_static(&LITERAL_79), Function::function_with_text({ fn math_clz32(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Any::argument(_args, 0).to_number().map(|v| v.clz32().to_any()) } math_clz32 }, 1, [], Some(String::from_static(&LITERAL_80))).to_any()), (String::from_static(&LITERAL_81), Function::function_with_text({ fn fjs_862(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
+        let _frame = Function::frame(_self);
+        let _b851: Any = (Any::call_refs(&_frame.lend(0), &[&Any::lend_argument(_args, 0)]))?;
+        let _b853: Any = (Any::call_refs(&_frame.lend(1), &[&_b851]))?;
+        let _b857: Any = if Any::to_boolean(&(Any::ge((_b851.clone() - _b853.clone())?, f64_any(0x3fe0000000000000)))?) { (_b853.clone() + f64_any(0x3ff0000000000000))? } else { _b853.clone() };
+        if Any::to_boolean(&(Any::logical_and((strict_eq(_b857.clone(), f64_any(0x0)))?, || Any::lt(_b851.clone(), f64_any(0x0))))?) { Ok(f64_any(0x8000000000000000)) } else { Ok(_b857.clone()) }
+    } fjs_862 }, 1, [_b481.clone(), _b841.clone()], Some(String::from_static(&LITERAL_82))).to_any())].to_object().to_any();
+    let _b1019: Any = [(String::from_static(&LITERAL_83), { static VALUE: StaticFunction = StaticFunction { code: { fn fjs_556(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { <&Any as core::ops::Not>::not(&(<&Any as core::ops::Not>::not(&Any::argument(_args, 0)))?) } fjs_556 }, length: 1, text: Some(&LITERAL_84) }; Function::from_static(&VALUE).to_any() }), (String::from_static(&LITERAL_85), Function::function_with_text({ fn fjs_868(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
+        let _frame = Function::frame(_self);
+        Any::call_refs(&_frame.lend(0), &[&_frame.lend(1), &Any::lend_argument(_args, 0)])
+    } fjs_868 }, 1, [_b6.clone(), _b863.clone()], Some(String::from_static(&LITERAL_86))).to_any()), (String::from_static(&LITERAL_87), {
+        let _b952: Any = [(String::from_static(&LITERAL_88), { static VALUE: StaticFunction = StaticFunction { code: { fn fjs_888(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { if Any::to_boolean(&(Any::instanceof_(&Any::argument(_args, 0), Constructor::Array))?) { Ok(Function::function_with_text({ fn fjs_876(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
+            let _frame = Function::frame(_self);
+            let _b923465: Any = Any::rest(_args, 0).to_any();
+            Any::call(&_frame.lend(0), (spread_array([value_item(_frame.item(1)), spread_item(_b923465.clone())?]))?)
+        } fjs_876 }, 0, [Function::from_static(&FUNCTION_253).to_any(), Any::argument(_args, 0)], Some(String::from_static(&LITERAL_90))).to_any()) } else { if Any::to_boolean(&(strict_eq((Any::typeof_(&Any::argument(_args, 0)))?, String::from_static(&LITERAL_91).to_any()))?) { Ok(Function::function_with_text({ fn fjs_884(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
+            let _frame = Function::frame(_self);
+            let _b931889: Any = Any::rest(_args, 0).to_any();
+            Any::call(&_frame.lend(0), (spread_array([value_item(_frame.item(1)), spread_item(_b931889.clone())?]))?)
+        } fjs_884 }, 0, [Function::from_static(&FUNCTION_271).to_any(), Any::argument(_args, 0)], Some(String::from_static(&LITERAL_90))).to_any()) } else { Ok(Nullish::Undefined.to_any()) } } } fjs_888 }, length: 1, text: Some(&LITERAL_89) }; Function::from_static(&VALUE).to_any() }), (String::from_static(&LITERAL_14), Function::function_with_text({ fn fjs_900(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
+            let _frame = Function::frame(_self);
+            if Any::to_boolean(&(<&Any as core::ops::Not>::not(&(Any::instanceof_(&Any::argument(_args, 0), Constructor::Array))?))?) { Ok(Nullish::Undefined.to_any()) } else { Ok(Function::function_with_text({ fn fjs_898(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
+                let _frame = Function::frame(_self);
+                Any::call_refs(&_frame.lend(0), &[&_frame.lend(1), &Any::lend_argument(_args, 0)])
+            } fjs_898 }, 1, [_frame.item(0), Any::argument(_args, 0)], Some(String::from_static(&LITERAL_86))).to_any()) }
+        } fjs_900 }, 1, [array_map_body.clone()], Some(String::from_static(&LITERAL_92))).to_any()), (String::from_static(&LITERAL_15), Function::function_with_text({ fn fjs_913(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
+            let _frame = Function::frame(_self);
+            if Any::to_boolean(&(<&Any as core::ops::Not>::not(&(Any::instanceof_(&Any::argument(_args, 0), Constructor::Array))?))?) { Ok(Nullish::Undefined.to_any()) } else { Ok(Function::function_with_text({ fn fjs_911(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
+                let _frame = Function::frame(_self);
+                let _b960320: Any = Any::rest(_args, 1).to_any();
+                Any::call(&_frame.lend(0), (spread_array([value_item(_frame.item(1)), value_item(Any::argument(_args, 0)), spread_item(_b960320.clone())?]))?)
+            } fjs_911 }, 1, [_frame.item(0), Any::argument(_args, 0)], Some(String::from_static(&LITERAL_94))).to_any()) }
+        } fjs_913 }, 1, [_b231.clone()], Some(String::from_static(&LITERAL_93))).to_any()), (String::from_static(&LITERAL_16), Function::function_with_text({ fn fjs_926(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
+            let _frame = Function::frame(_self);
+            if Any::to_boolean(&(<&Any as core::ops::Not>::not(&(Any::instanceof_(&Any::argument(_args, 0), Constructor::Array))?))?) { Ok(Nullish::Undefined.to_any()) } else { Ok(Function::function_with_text({ fn fjs_924(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
+                let _frame = Function::frame(_self);
+                let _b974009: Any = Any::rest(_args, 1).to_any();
+                Any::call(&_frame.lend(0), (spread_array([value_item(_frame.item(1)), value_item(Any::argument(_args, 0)), spread_item(_b974009.clone())?]))?)
+            } fjs_924 }, 1, [_frame.item(0), Any::argument(_args, 0)], Some(String::from_static(&LITERAL_94))).to_any()) }
+        } fjs_926 }, 1, [_b232.clone()], Some(String::from_static(&LITERAL_93))).to_any()), (String::from_static(&LITERAL_95), Function::function_with_text({ fn fjs_939(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
+            let _frame = Function::frame(_self);
+            if Any::to_boolean(&(strict_ne((Any::typeof_(&Any::argument(_args, 0)))?, String::from_static(&LITERAL_91).to_any()))?) { Ok(Nullish::Undefined.to_any()) } else { Ok(Function::function_with_text({ fn fjs_937(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
+                let _frame = Function::frame(_self);
+                Any::call_refs(&_frame.lend(0), &[&_frame.lend(1), &Any::lend_argument(_args, 0), &Any::lend_argument(_args, 1)])
+            } fjs_937 }, 2, [_frame.item(0), Any::argument(_args, 0)], Some(String::from_static(&LITERAL_97))).to_any()) }
+        } fjs_939 }, 1, [_b519.clone()], Some(String::from_static(&LITERAL_96))).to_any()), (String::from_static(&LITERAL_98), Function::function_with_text({ fn fjs_951(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
+            let _frame = Function::frame(_self);
+            if Any::to_boolean(&(strict_ne((Any::typeof_(&Any::argument(_args, 0)))?, String::from_static(&LITERAL_91).to_any()))?) { Ok(Nullish::Undefined.to_any()) } else { Ok(Function::function_with_text({ fn fjs_949(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
+                let _frame = Function::frame(_self);
+                Any::call_refs(&_frame.lend(0), &[&_frame.lend(1), &Any::lend_argument(_args, 0)])
+            } fjs_949 }, 1, [_frame.item(0), Any::argument(_args, 0)], Some(String::from_static(&LITERAL_86))).to_any()) }
+        } fjs_951 }, 1, [_b551.clone()], Some(String::from_static(&LITERAL_99))).to_any())].to_object().to_any();
+        Function::function_with_text({ fn fjs_967(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
+            let _frame = Function::frame(_self);
+            if Any::to_boolean(&(Any::call_refs(&_frame.lend(0), &[&Any::lend_argument(_args, 0), &Any::lend_argument(_args, 1)]))?) { Any::call_refs(&_frame.lend(1), &[&Any::lend_argument(_args, 0), &Any::lend_argument(_args, 1)]) } else {
+                let _b960: Any = (Any::call_refs(&_frame.lend(1), &[&_frame.lend(2), &Any::lend_argument(_args, 1)]))?;
+                if Any::to_boolean(&(strict_eq(_b960.clone(), Nullish::Undefined.to_any()))?) { Ok(Nullish::Undefined.to_any()) } else { Any::call_refs(&_b960, &[&Any::lend_argument(_args, 0)]) }
+            }
+        } fjs_967 }, 2, [_b7.clone(), _b6.clone(), _b952.clone()], Some(String::from_static(&LITERAL_100))).to_any()
+    }), (String::from_static(&LITERAL_101), Function::function_with_text({ fn fjs_988(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
+        let _frame = Function::frame(_self);
+        if Any::to_boolean(&(Any::logical_or((strict_eq(Any::argument(_args, 1), Nullish::Null.to_any()))?, || Any::logical_and((strict_ne((Any::typeof_(&Any::argument(_args, 1)))?, String::from_static(&LITERAL_49).to_any()))?, || strict_ne((Any::typeof_(&Any::argument(_args, 1)))?, String::from_static(&LITERAL_50).to_any()))))?) { Err(String::from_static(&LITERAL_103).to_any()) } else { Any::logical_or((Any::call_refs(&_frame.lend(0), &[&Any::lend_argument(_args, 1), &Any::lend_argument(_args, 0)]))?, || Any::logical_and((strict_eq(Any::argument(_args, 0), String::from_static(&LITERAL_6).to_any()))?, || Any::logical_or((Any::instanceof_(&Any::argument(_args, 1), Constructor::Array))?, || strict_eq((Any::typeof_(&Any::argument(_args, 1)))?, String::from_static(&LITERAL_50).to_any())))) }
+    } fjs_988 }, 2, [_b7.clone()], Some(String::from_static(&LITERAL_102))).to_any()), (String::from_static(&LITERAL_104), Function::function_with_text({ fn fjs_113(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
+        let _frame = Function::frame(_self);
+        let _b1099900: Any = [(String::from_static(&LITERAL_106), String::from_static(&LITERAL_47).to_any()), (String::from_static(&LITERAL_107), Any::argument(_args, 0)), (String::from_static(&LITERAL_108), Any::argument(_args, 1)), (String::from_static(&LITERAL_109), Nullish::Undefined.to_any())].to_object().to_any();
+        let mut _b1099901: Any = _b1099900.clone();
+        let mut _b1099902: Any = Nullish::Undefined.to_any();
         '_loop107: loop {
-            let _b113908: Any = _b1103952.clone();
-            if Any::to_boolean(&(strict_ne(_b113908.clone(), Nullish::Undefined.to_any()))?) {
-                let _b21: Any = (Any::dot(_b113908.clone(), String::from_static(&LITERAL_11).to_any()).end())?;
-                if Any::to_boolean(&(strict_ne((Any::dot(_b113908.clone(), String::from_static(&LITERAL_7).to_any()).end())?, String::from_static(&LITERAL_8).to_any()))?) {
-                    let _b24: Any = (Any::dot(_b113908.clone(), String::from_static(&LITERAL_12).to_any()).end())?;
-                    if Any::to_boolean(&(strict_eq(_b24.clone(), (Any::dot((Any::dot(_b113908.clone(), String::from_static(&LITERAL_9).to_any()).end())?, String::from_static(&LITERAL_13).to_any()).end())?))?) {
-                        let _b1103954: Any = _b21.clone();
-                        _b1103952 = _b1103954.clone();
+            let _b113692: Any = _b1099901.clone();
+            if Any::to_boolean(&(strict_ne(_b113692.clone(), Nullish::Undefined.to_any()))?) {
+                let _b21: Any = (Any::dot_index(&_b113692, Index::String(&LITERAL_109)).end())?;
+                if Any::to_boolean(&(strict_ne((Any::dot_index(&_b113692, Index::String(&LITERAL_106)).end())?, String::from_static(&LITERAL_47).to_any()))?) {
+                    let _b24: Any = (Any::dot_index(&_b113692, Index::String(&LITERAL_110)).end())?;
+                    if Any::to_boolean(&(strict_eq(_b24.clone(), (Any::dot_index(&(Any::dot_index(&_b113692, Index::String(&LITERAL_107)).end())?, Index::String(&LITERAL_6)).end())?))?) {
+                        let _b1099903: Any = _b21.clone();
+                        _b1099901 = _b1099903.clone();
                         continue '_loop107;
                     } else {
-                        let _b36: Any = if Any::to_boolean(&(strict_eq((_b24.clone() + f64_any(0x3ff0000000000000))?, (Any::dot((Any::dot(_b113908.clone(), String::from_static(&LITERAL_9).to_any()).end())?, String::from_static(&LITERAL_13).to_any()).end())?))?) { _b21.clone() } else { spread_object([spread_entries(_b113908.clone()), property_item(String::from_static(&LITERAL_12), (_b24.clone() + f64_any(0x3ff0000000000000))?)]) };
-                        let _b38: Any = (strict_eq((Any::dot(_b113908.clone(), String::from_static(&LITERAL_7).to_any()).end())?, String::from_static(&LITERAL_14).to_any()))?;
-                        let mut _b1103955: Any = Nullish::Undefined.to_any();
+                        let _b36: Any = if Any::to_boolean(&(strict_eq((_b24.clone() + f64_any(0x3ff0000000000000))?, (Any::dot_index(&(Any::dot_index(&_b113692, Index::String(&LITERAL_107)).end())?, Index::String(&LITERAL_6)).end())?))?) { _b21.clone() } else { spread_object([spread_entries(_b113692.clone()), property_item(String::from_static(&LITERAL_110), (_b24.clone() + f64_any(0x3ff0000000000000))?)]) };
+                        let _b38: Any = (strict_eq((Any::dot_index(&_b113692, Index::String(&LITERAL_106)).end())?, String::from_static(&LITERAL_111).to_any()))?;
+                        let mut _b1099904: Any = Nullish::Undefined.to_any();
                         if Any::to_boolean(&_b38) {
-                            let _b1103956: Any = [(String::from_static(&LITERAL_7), String::from_static(&LITERAL_8).to_any()), (String::from_static(&LITERAL_9), (Any::dot((Any::dot(_b113908.clone(), String::from_static(&LITERAL_9).to_any()).end())?, (Any::number(_b24.clone()))?).end())?), (String::from_static(&LITERAL_10), (Any::dot((Any::dot(_b113908.clone(), String::from_static(&LITERAL_10).to_any()).end())?, (Any::number(_b24.clone()))?).end())?), (String::from_static(&LITERAL_11), _b36.clone())].to_object().to_any();
-                            _b1103955 = _b1103956.clone();
+                            let _b1099905: Any = [(String::from_static(&LITERAL_106), String::from_static(&LITERAL_47).to_any()), (String::from_static(&LITERAL_107), (Any::dot_index(&(Any::dot_index(&_b113692, Index::String(&LITERAL_107)).end())?, Index::Number(Any::number_value(_b24.clone())?)).end())?), (String::from_static(&LITERAL_108), (Any::dot_index(&(Any::dot_index(&_b113692, Index::String(&LITERAL_108)).end())?, Index::Number(Any::number_value(_b24.clone())?)).end())?), (String::from_static(&LITERAL_109), _b36.clone())].to_object().to_any();
+                            _b1099904 = _b1099905.clone();
                         } else {
-                            let _b48: Any = (Any::dot((Any::dot(_b113908.clone(), String::from_static(&LITERAL_9).to_any()).end())?, (Any::number(_b24.clone()))?).end())?;
-                            let _b52: Any = (Any::dot((Any::dot(_b113908.clone(), String::from_static(&LITERAL_10).to_any()).end())?, (Any::number(_b24.clone()))?).end())?;
-                            if Any::to_boolean(&(strict_ne((Any::dot(_b48.clone(), f64_any(0x0)).end())?, (Any::dot(_b52.clone(), f64_any(0x0)).end())?))?) {
-                                let _b1103957: Any = false.to_any();
-                                _b1103953 = _b1103957.clone();
+                            let _b48: Any = (Any::dot_index(&(Any::dot_index(&_b113692, Index::String(&LITERAL_107)).end())?, Index::Number(Any::number_value(_b24.clone())?)).end())?;
+                            let _b52: Any = (Any::dot_index(&(Any::dot_index(&_b113692, Index::String(&LITERAL_108)).end())?, Index::Number(Any::number_value(_b24.clone())?)).end())?;
+                            if Any::to_boolean(&(strict_ne((Any::dot_index(&_b48, Index::Element(0)).end())?, (Any::dot_index(&_b52, Index::Element(0)).end())?))?) {
+                                let _b1099906: Any = false.to_any();
+                                _b1099902 = _b1099906.clone();
                                 break '_loop107;
                             }
-                            let _b1103958: Any = [(String::from_static(&LITERAL_7), String::from_static(&LITERAL_8).to_any()), (String::from_static(&LITERAL_9), (Any::dot((Any::dot((Any::dot(_b113908.clone(), String::from_static(&LITERAL_9).to_any()).end())?, (Any::number(_b24.clone()))?).end())?, f64_any(0x3ff0000000000000)).end())?), (String::from_static(&LITERAL_10), (Any::dot((Any::dot((Any::dot(_b113908.clone(), String::from_static(&LITERAL_10).to_any()).end())?, (Any::number(_b24.clone()))?).end())?, f64_any(0x3ff0000000000000)).end())?), (String::from_static(&LITERAL_11), _b36.clone())].to_object().to_any();
-                            _b1103955 = _b1103958.clone();
+                            let _b1099907: Any = [(String::from_static(&LITERAL_106), String::from_static(&LITERAL_47).to_any()), (String::from_static(&LITERAL_107), (Any::dot_index(&(Any::dot_index(&(Any::dot_index(&_b113692, Index::String(&LITERAL_107)).end())?, Index::Number(Any::number_value(_b24.clone())?)).end())?, Index::Element(1)).end())?), (String::from_static(&LITERAL_108), (Any::dot_index(&(Any::dot_index(&(Any::dot_index(&_b113692, Index::String(&LITERAL_108)).end())?, Index::Number(Any::number_value(_b24.clone())?)).end())?, Index::Element(1)).end())?), (String::from_static(&LITERAL_109), _b36.clone())].to_object().to_any();
+                            _b1099904 = _b1099907.clone();
                         }
-                        let _b1101898: Any = _b1103955.clone();
-                        let _b1103959: Any = _b1101898.clone();
-                        _b1103952 = _b1103959.clone();
+                        let _b1097702: Any = _b1099904.clone();
+                        let _b1099908: Any = _b1097702.clone();
+                        _b1099901 = _b1099908.clone();
                         continue '_loop107;
                     }
                 } else {
-                    let _b66: Any = (Any::dot(_b113908.clone(), String::from_static(&LITERAL_9).to_any()).end())?;
-                    let _b67: Any = (Any::dot(_b113908.clone(), String::from_static(&LITERAL_10).to_any()).end())?;
-                    if Any::to_boolean(&(Any::call_refs(_frame.item(0), &[&_b66, &_b67]))?) {
-                        let _b1103960: Any = _b21.clone();
-                        _b1103952 = _b1103960.clone();
+                    let _b66: Any = (Any::dot_index(&_b113692, Index::String(&LITERAL_107)).end())?;
+                    let _b67: Any = (Any::dot_index(&_b113692, Index::String(&LITERAL_108)).end())?;
+                    if Any::to_boolean(&(Any::call_refs(&_frame.lend(0), &[&_b66, &_b67]))?) {
+                        let _b1099909: Any = _b21.clone();
+                        _b1099901 = _b1099909.clone();
                         continue '_loop107;
-                    } else { if Any::to_boolean(&(Any::logical_or((Any::logical_or((Any::logical_or((strict_eq(_b66.clone(), Nullish::Null.to_any()))?, || strict_ne((Any::typeof_(&_b66))?, String::from_static(&LITERAL_15).to_any())))?, || strict_eq(_b67.clone(), Nullish::Null.to_any())))?, || strict_ne((Any::typeof_(&_b67))?, String::from_static(&LITERAL_15).to_any())))?) {
-                        let _b1103961: Any = false.to_any();
-                        _b1103953 = _b1103961.clone();
+                    } else { if Any::to_boolean(&(Any::logical_or((Any::logical_or((Any::logical_or((strict_eq(_b66.clone(), Nullish::Null.to_any()))?, || strict_ne((Any::typeof_(&_b66))?, String::from_static(&LITERAL_49).to_any())))?, || strict_eq(_b67.clone(), Nullish::Null.to_any())))?, || strict_ne((Any::typeof_(&_b67))?, String::from_static(&LITERAL_49).to_any())))?) {
+                        let _b1099910: Any = false.to_any();
+                        _b1099902 = _b1099910.clone();
                         break '_loop107;
                     } else {
                         let _b79: Any = (Any::instanceof_(&_b66, Constructor::Array))?;
-                        let mut _b1103962: Any = Nullish::Undefined.to_any();
+                        let mut _b1099911: Any = Nullish::Undefined.to_any();
                         if Any::to_boolean(&_b79) {
-                            if Any::to_boolean(&(Any::logical_or((<&Any as core::ops::Not>::not(&(Any::instanceof_(&_b67, Constructor::Array))?))?, || strict_ne((Any::dot(_b66.clone(), String::from_static(&LITERAL_13).to_any()).end())?, (Any::dot(_b67.clone(), String::from_static(&LITERAL_13).to_any()).end())?)))?) {
-                                let _b1103963: Any = false.to_any();
-                                _b1103953 = _b1103963.clone();
+                            if Any::to_boolean(&(Any::logical_or((<&Any as core::ops::Not>::not(&(Any::instanceof_(&_b67, Constructor::Array))?))?, || strict_ne((Any::dot_index(&_b66, Index::String(&LITERAL_6)).end())?, (Any::dot_index(&_b67, Index::String(&LITERAL_6)).end())?)))?) {
+                                let _b1099912: Any = false.to_any();
+                                _b1099902 = _b1099912.clone();
                                 break '_loop107;
                             }
-                            let _b1103964: Any = [(String::from_static(&LITERAL_7), String::from_static(&LITERAL_14).to_any()), (String::from_static(&LITERAL_9), _b66.clone()), (String::from_static(&LITERAL_10), _b67.clone()), (String::from_static(&LITERAL_12), f64_any(0x0)), (String::from_static(&LITERAL_11), _b21.clone())].to_object().to_any();
-                            _b1103962 = _b1103964.clone();
+                            let _b1099913: Any = [(String::from_static(&LITERAL_106), String::from_static(&LITERAL_111).to_any()), (String::from_static(&LITERAL_107), _b66.clone()), (String::from_static(&LITERAL_108), _b67.clone()), (String::from_static(&LITERAL_110), f64_any(0x0)), (String::from_static(&LITERAL_109), _b21.clone())].to_object().to_any();
+                            _b1099911 = _b1099913.clone();
                         } else {
-                            let mut _b1103965: Any = Nullish::Undefined.to_any();
-                            let mut _b1103966: Any = Nullish::Undefined.to_any();
+                            let mut _b1099914: Any = Nullish::Undefined.to_any();
+                            let mut _b1099915: Any = Nullish::Undefined.to_any();
                             if Any::to_boolean(&(Any::instanceof_(&_b67, Constructor::Array))?) {
-                                let _b1103967: Any = false.to_any();
-                                _b1103953 = _b1103967.clone();
+                                let _b1099916: Any = false.to_any();
+                                _b1099902 = _b1099916.clone();
                                 break '_loop107;
                             } else {
-                                let _b88: Any = (Any::call_refs(_frame.item(1), &[&_b66]))?;
-                                let _b1082268: Any = _b88.clone();
-                                let _b89: Any = (Any::call_refs(_frame.item(1), &[&_b67]))?;
-                                let _b1082269: Any = _b89.clone();
-                                if Any::to_boolean(&(strict_ne((Any::dot(_b88.clone(), String::from_static(&LITERAL_13).to_any()).end())?, (Any::dot(_b89.clone(), String::from_static(&LITERAL_13).to_any()).end())?))?) {
-                                    let _b1103968: Any = false.to_any();
-                                    _b1103953 = _b1103968.clone();
+                                let _b88: Any = (Any::call_refs(&_frame.lend(1), &[&_b66]))?;
+                                let _b1078114: Any = _b88.clone();
+                                let _b89: Any = (Any::call_refs(&_frame.lend(1), &[&_b67]))?;
+                                let _b1078115: Any = _b89.clone();
+                                if Any::to_boolean(&(strict_ne((Any::dot_index(&_b88, Index::String(&LITERAL_6)).end())?, (Any::dot_index(&_b89, Index::String(&LITERAL_6)).end())?))?) {
+                                    let _b1099917: Any = false.to_any();
+                                    _b1099902 = _b1099917.clone();
                                     break '_loop107;
                                 }
-                                let _b1103969: Any = _b89.clone();
-                                let _b1103970: Any = _b88.clone();
-                                _b1103965 = _b1103969.clone();
-                                _b1103966 = _b1103970.clone();
+                                let _b1099918: Any = _b89.clone();
+                                let _b1099919: Any = _b88.clone();
+                                _b1099914 = _b1099918.clone();
+                                _b1099915 = _b1099919.clone();
                             }
-                            let _b89: Any = _b1103965.clone();
-                            let _b88: Any = _b1103966.clone();
-                            let _b1103971: Any = [(String::from_static(&LITERAL_7), String::from_static(&LITERAL_15).to_any()), (String::from_static(&LITERAL_9), _b88.clone()), (String::from_static(&LITERAL_10), _b89.clone()), (String::from_static(&LITERAL_12), f64_any(0x0)), (String::from_static(&LITERAL_11), _b21.clone())].to_object().to_any();
-                            _b1103962 = _b1103971.clone();
+                            let _b89: Any = _b1099914.clone();
+                            let _b88: Any = _b1099915.clone();
+                            let _b1099920: Any = [(String::from_static(&LITERAL_106), String::from_static(&LITERAL_49).to_any()), (String::from_static(&LITERAL_107), _b88.clone()), (String::from_static(&LITERAL_108), _b89.clone()), (String::from_static(&LITERAL_110), f64_any(0x0)), (String::from_static(&LITERAL_109), _b21.clone())].to_object().to_any();
+                            _b1099911 = _b1099920.clone();
                         }
-                        let _b1103944: Any = _b1103962.clone();
-                        let _b1103972: Any = _b1103944.clone();
-                        _b1103952 = _b1103972.clone();
+                        let _b1099744: Any = _b1099911.clone();
+                        let _b1099921: Any = _b1099744.clone();
+                        _b1099901 = _b1099921.clone();
                         continue '_loop107;
                     } }
                 }
             } else {
-                let _b1103973: Any = true.to_any();
-                _b1103953 = _b1103973.clone();
+                let _b1099922: Any = true.to_any();
+                _b1099902 = _b1099922.clone();
                 break '_loop107;
             }
         }
-        let _b113927: Any = _b1103953.clone();
-        Ok(_b113927)
-    } fjs_113 }, 2, [Any::argument(_args, 0), Any::argument(_args, 1)], Some(String::from_static(&LITERAL_6))).to_any()) } fjs_114 }, length: 2, text: Some(&LITERAL_5) };
-    let _b114: Any = Function::from_static(&FUNCTION_114).to_any();
-    let _b231: Any = array_reduce_body.clone();
-    let _b232: Any = array_reduce_right_body.clone();
-    static FUNCTION_253: StaticFunction = StaticFunction { code: { fn fjs_253(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
-        let _b267954: Any = Any::rest(_args, 1).to_any();
-        let _b1103976: Any = (spread_array([spread_item(Any::argument(_args, 0))?]))?;
-        let _b1103977: Any = f64_any(0x0);
-        let mut _b1103978: Any = _b1103976.clone();
-        let mut _b1103979: Any = _b1103977.clone();
-        let mut _b1103980: Any = Nullish::Undefined.to_any();
-        '_loop249: loop {
-            let _b263718: Any = _b1103978.clone();
-            let _b263719: Any = _b1103979.clone();
-            if Any::to_boolean(&(Any::lt(_b263719.clone(), (Any::dot(_b267954.clone(), String::from_static(&LITERAL_13).to_any()).end())?))?) {
-                let _b1103981: Any = {
-                    let _b240: Any = (Any::dot(_b267954.clone(), (Any::number(_b263719.clone()))?).end())?;
-                    if Any::to_boolean(&(Any::instanceof_(&_b240, Constructor::Array))?) { (spread_array([spread_item(_b263718.clone())?, spread_item(_b240.clone())?]))? } else { (spread_array([spread_item(_b263718.clone())?, value_item(_b240.clone())]))? }
-                };
-                let _b1103982: Any = (_b263719.clone() + f64_any(0x3ff0000000000000))?;
-                _b1103978 = _b1103981.clone();
-                _b1103979 = _b1103982.clone();
-                continue '_loop249;
-            } else {
-                let _b1103983: Any = _b263718.clone();
-                _b1103980 = _b1103983.clone();
-                break '_loop249;
-            }
-        }
-        let _b263737: Any = _b1103980.clone();
-        Ok(_b263737)
-    } fjs_253 }, length: 1, text: Some(&LITERAL_16) };
-    let _b253: Any = Function::from_static(&FUNCTION_253).to_any();
-    static FUNCTION_271: StaticFunction = StaticFunction { code: { fn fjs_271(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
-        let _b286944: Any = Any::rest(_args, 1).to_any();
-        let _b1103986: Any = Any::argument(_args, 0);
-        let _b1103987: Any = f64_any(0x0);
-        let mut _b1103988: Any = _b1103986.clone();
-        let mut _b1103989: Any = _b1103987.clone();
-        let mut _b1103990: Any = Nullish::Undefined.to_any();
-        '_loop268: loop {
-            let _b283763: Any = _b1103988.clone();
-            let _b283764: Any = _b1103989.clone();
-            if Any::to_boolean(&(Any::lt(_b283764.clone(), (Any::dot(_b286944.clone(), String::from_static(&LITERAL_13).to_any()).end())?))?) {
-                let _b1103991: Any = (_b283763.clone() + ((Any::dot(_b286944.clone(), (Any::number(_b283764.clone()))?).end())?.to_string().map(|v| v.to_any()))?)?;
-                let _b1103992: Any = (_b283764.clone() + f64_any(0x3ff0000000000000))?;
-                _b1103988 = _b1103991.clone();
-                _b1103989 = _b1103992.clone();
-                continue '_loop268;
-            } else {
-                let _b1103993: Any = _b283763.clone();
-                _b1103990 = _b1103993.clone();
-                break '_loop268;
-            }
-        }
-        let _b283782: Any = _b1103990.clone();
-        Ok(_b283782)
-    } fjs_271 }, length: 1, text: Some(&LITERAL_17) };
-    let _b271: Any = Function::from_static(&FUNCTION_271).to_any();
-    let _b300: Any = Function::function_with_text({ fn fjs_300(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
-        let _frame = Function::frame(_self);
-        let _b275: Any = (Any::call_refs(_frame.item(0), &[&Any::argument(_args, 0), &Any::argument(_args, 1)]))?;
-        if Any::to_boolean(&(Any::logical_and((Any::le(f64_any(0x40eb000000000000), _b275.clone()))?, || Any::le(_b275.clone(), f64_any(0x40eb7fe000000000))))?) {
-            let _b280: Any = (Any::call_refs(_frame.item(0), &[&Any::argument(_args, 0), &(Any::argument(_args, 1) + f64_any(0x3ff0000000000000))?]))?;
-            if Any::to_boolean(&(<&Any as core::ops::Not>::not(&(Any::logical_and((Any::le(f64_any(0x40eb800000000000), _b280.clone()))?, || Any::le(_b280.clone(), f64_any(0x40ebffe000000000))))?))?) { Err(String::from_static(&LITERAL_19).to_any()) } else { Ok([(((f64_any(0x40f0000000000000) + ((_b275.clone() - f64_any(0x40eb000000000000))? * f64_any(0x4090000000000000))?)? + _b280.clone())? - f64_any(0x40eb800000000000))?, f64_any(0x4000000000000000)].to_array().to_any()) }
-        } else { if Any::to_boolean(&(Any::logical_and((Any::le(f64_any(0x40eb800000000000), _b275.clone()))?, || Any::le(_b275.clone(), f64_any(0x40ebffe000000000))))?) { Err(String::from_static(&LITERAL_19).to_any()) } else { Ok([_b275.clone(), f64_any(0x3ff0000000000000)].to_array().to_any()) } }
-    } fjs_300 }, 2, [_b10.clone()], Some(String::from_static(&LITERAL_18))).to_any();
-    static FUNCTION_331: StaticFunction = StaticFunction { code: { fn fjs_331(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Any::logical_or((Any::logical_or((Any::logical_or((Any::logical_or((Any::logical_or((Any::logical_or((Any::logical_or((Any::logical_or((Any::logical_or((Any::logical_or((Any::logical_or((Any::logical_and((Any::le(f64_any(0x4050400000000000), Any::argument(_args, 0)))?, || Any::le(Any::argument(_args, 0), f64_any(0x4056800000000000))))?, || Any::logical_and((Any::le(f64_any(0x4058400000000000), Any::argument(_args, 0)))?, || Any::le(Any::argument(_args, 0), f64_any(0x405e800000000000)))))?, || Any::logical_and((Any::le(f64_any(0x4048000000000000), Any::argument(_args, 0)))?, || Any::le(Any::argument(_args, 0), f64_any(0x404c800000000000)))))?, || strict_eq(Any::argument(_args, 0), f64_any(0x4046800000000000))))?, || strict_eq(Any::argument(_args, 0), f64_any(0x4057c00000000000))))?, || strict_eq(Any::argument(_args, 0), f64_any(0x4047000000000000))))?, || strict_eq(Any::argument(_args, 0), f64_any(0x4040800000000000))))?, || strict_eq(Any::argument(_args, 0), f64_any(0x405f800000000000))))?, || strict_eq(Any::argument(_args, 0), f64_any(0x4045000000000000))))?, || strict_eq(Any::argument(_args, 0), f64_any(0x4043800000000000))))?, || strict_eq(Any::argument(_args, 0), f64_any(0x4044000000000000))))?, || strict_eq(Any::argument(_args, 0), f64_any(0x4044800000000000))) } fjs_331 }, length: 1, text: Some(&LITERAL_20) };
-    let _b331: Any = Function::from_static(&FUNCTION_331).to_any();
-    static FUNCTION_345: StaticFunction = StaticFunction { code: { fn fjs_345(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { (((String::from_static(&LITERAL_22).to_any() + ((Any::dot(String::from_static(&LITERAL_23).to_any(), (Any::number((Any::argument(_args, 0) >> f64_any(0x4010000000000000))?))?).end())?.to_string().map(|v| v.to_any()))?)? + String::from_static(&LITERAL_24).to_any())? + ((Any::dot(String::from_static(&LITERAL_23).to_any(), (Any::number((Any::argument(_args, 0) & f64_any(0x402e000000000000))?))?).end())?.to_string().map(|v| v.to_any()))?)? + String::from_static(&LITERAL_24).to_any() } fjs_345 }, length: 1, text: Some(&LITERAL_21) };
-    let _b345: Any = Function::from_static(&FUNCTION_345).to_any();
-    static FUNCTION_391: StaticFunction = StaticFunction { code: { fn fjs_391(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { if Any::to_boolean(&(Any::lt(Any::argument(_args, 0), f64_any(0x4060000000000000)))?) { Any::call_refs(Function::from_static(&FUNCTION_345).to_any(), &[&Any::argument(_args, 0)]) } else { if Any::to_boolean(&(Any::lt(Any::argument(_args, 0), f64_any(0x40a0000000000000)))?) { (Any::call_refs(Function::from_static(&FUNCTION_345).to_any(), &[&(f64_any(0x4068000000000000) | (Any::argument(_args, 0) >> f64_any(0x4018000000000000))?)?]))? + (Any::call_refs(Function::from_static(&FUNCTION_345).to_any(), &[&(f64_any(0x4060000000000000) | (Any::argument(_args, 0) & f64_any(0x404f800000000000))?)?]))? } else { if Any::to_boolean(&(Any::lt(Any::argument(_args, 0), f64_any(0x40f0000000000000)))?) { ((Any::call_refs(Function::from_static(&FUNCTION_345).to_any(), &[&(f64_any(0x406c000000000000) | (Any::argument(_args, 0) >> f64_any(0x4028000000000000))?)?]))? + (Any::call_refs(Function::from_static(&FUNCTION_345).to_any(), &[&(f64_any(0x4060000000000000) | ((Any::argument(_args, 0) >> f64_any(0x4018000000000000))? & f64_any(0x404f800000000000))?)?]))?)? + (Any::call_refs(Function::from_static(&FUNCTION_345).to_any(), &[&(f64_any(0x4060000000000000) | (Any::argument(_args, 0) & f64_any(0x404f800000000000))?)?]))? } else { (((Any::call_refs(Function::from_static(&FUNCTION_345).to_any(), &[&(f64_any(0x406e000000000000) | (Any::argument(_args, 0) >> f64_any(0x4032000000000000))?)?]))? + (Any::call_refs(Function::from_static(&FUNCTION_345).to_any(), &[&(f64_any(0x4060000000000000) | ((Any::argument(_args, 0) >> f64_any(0x4028000000000000))? & f64_any(0x404f800000000000))?)?]))?)? + (Any::call_refs(Function::from_static(&FUNCTION_345).to_any(), &[&(f64_any(0x4060000000000000) | ((Any::argument(_args, 0) >> f64_any(0x4018000000000000))? & f64_any(0x404f800000000000))?)?]))?)? + (Any::call_refs(Function::from_static(&FUNCTION_345).to_any(), &[&(f64_any(0x4060000000000000) | (Any::argument(_args, 0) & f64_any(0x404f800000000000))?)?]))? } } } } fjs_391 }, length: 1, text: Some(&LITERAL_25) };
-    let _b391: Any = Function::from_static(&FUNCTION_391).to_any();
-    let _b424: Any = Function::function_with_text({ fn fjs_424(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
-        let _frame = Function::frame(_self);
-        let _b393: Any = (Any::argument(_args, 0).to_string().map(|v| v.to_any()))?;
-        let _b1104004: Any = String::from_static(&LITERAL_24).to_any();
-        let _b1104005: Any = f64_any(0x0);
-        let mut _b1104006: Any = _b1104004.clone();
-        let mut _b1104007: Any = _b1104005.clone();
-        let mut _b1104008: Any = Nullish::Undefined.to_any();
-        '_loop422: loop {
-            let _b446233: Any = _b1104006.clone();
-            let _b446234: Any = _b1104007.clone();
-            if Any::to_boolean(&(Any::lt(_b446234.clone(), (Any::dot(_b393.clone(), String::from_static(&LITERAL_13).to_any()).end())?))?) {
-                let _b402: Any = (Any::call_refs(_frame.item(0), &[&_b393, &_b446234]))?;
-                let _b405: Any = if Any::to_boolean(&(Any::instanceof_(&_b402, Constructor::Array))?) { _b402.clone() } else { (spread_array([spread_item(_b402.clone())?]))? };
-                let _b406: Any = (Any::dot(_b405.clone(), f64_any(0x0)).end())?;
-                let _b407: Any = (Any::dot(_b405.clone(), f64_any(0x3ff0000000000000)).end())?;
-                let _b1104009: Any = (_b446233.clone() + (if Any::to_boolean(&(Any::call_refs(_frame.item(1), &[&_b406]))?) { (Any::dot(_b393.clone(), (Any::number(_b446234.clone()))?).end())? } else { (Any::call_refs(_frame.item(2), &[&_b406]))? }))?;
-                let _b1104010: Any = (_b446234.clone() + _b407.clone())?;
-                _b1104006 = _b1104009.clone();
-                _b1104007 = _b1104010.clone();
-                continue '_loop422;
-            } else {
-                let _b1104011: Any = _b446233.clone();
-                _b1104008 = _b1104011.clone();
-                break '_loop422;
-            }
-        }
-        let _b446252: Any = _b1104008.clone();
-        Ok(_b446252)
-    } fjs_424 }, 1, [_b300, _b331, _b391], Some(String::from_static(&LITERAL_26))).to_any();
-    let _b1100739: Any = [(String::from_static(&LITERAL_27), array_map_body.clone()), (String::from_static(&LITERAL_28), _b231.clone()), (String::from_static(&LITERAL_29), _b232.clone())].to_object().to_any();
-    let _b426: Any = Function::function_with_text({ fn object_entries(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Any::entries(Any::argument(_args, 0)) } object_entries }, 1, [], Some(String::from_static(&LITERAL_30))).to_any();
-    static FUNCTION_432: StaticFunction = StaticFunction { code: { fn fjs_432(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Any::dot(if Any::to_boolean(&(Any::instanceof_(&Any::argument(_args, 0), Constructor::Array))?) { Any::argument(_args, 0) } else { (spread_array([spread_item(Any::argument(_args, 0))?]))? }, f64_any(0x0)).end() } fjs_432 }, length: 1, text: Some(&LITERAL_31) };
-    let _b432: Any = Function::from_static(&FUNCTION_432).to_any();
-    let _b439: Any = Function::function_with_text({ fn fjs_439(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
-        let _frame = Function::frame(_self);
-        Any::call_refs(_frame.item(0), &[&(Any::call_refs(_frame.item(1), &[&Any::argument(_args, 0)]))?, &_frame.item(2)])
-    } fjs_439 }, 1, [array_map_body.clone(), _b426.clone(), _b432], Some(String::from_static(&LITERAL_32))).to_any();
-    static FUNCTION_445: StaticFunction = StaticFunction { code: { fn fjs_445(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Any::dot(if Any::to_boolean(&(Any::instanceof_(&Any::argument(_args, 0), Constructor::Array))?) { Any::argument(_args, 0) } else { (spread_array([spread_item(Any::argument(_args, 0))?]))? }, f64_any(0x3ff0000000000000)).end() } fjs_445 }, length: 1, text: Some(&LITERAL_33) };
-    let _b445: Any = Function::from_static(&FUNCTION_445).to_any();
-    let _b452: Any = Function::function_with_text({ fn fjs_452(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
-        let _frame = Function::frame(_self);
-        Any::call_refs(_frame.item(0), &[&(Any::call_refs(_frame.item(1), &[&Any::argument(_args, 0)]))?, &_frame.item(2)])
-    } fjs_452 }, 1, [array_map_body.clone(), _b426.clone(), _b445], Some(String::from_static(&LITERAL_34))).to_any();
-    static FUNCTION_455: StaticFunction = StaticFunction { code: { fn fjs_455(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { strict_ne(Any::argument(_args, 0), Any::argument(_args, 0)) } fjs_455 }, length: 1, text: Some(&LITERAL_35) };
-    let _b455: Any = Function::from_static(&FUNCTION_455).to_any();
-    static FUNCTION_468: StaticFunction = StaticFunction { code: { fn fjs_468(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { if Any::to_boolean(&(strict_eq(Any::argument(_args, 0), Any::argument(_args, 1)))?) { strict_eq((Any::call_refs(Function::from_static(&FUNCTION_5).to_any(), &[&Any::argument(_args, 0)]))?, (Any::call_refs(Function::from_static(&FUNCTION_5).to_any(), &[&Any::argument(_args, 1)]))?) } else { Any::logical_and((Any::call_refs(Function::from_static(&FUNCTION_455).to_any(), &[&Any::argument(_args, 0)]))?, || Any::call_refs(Function::from_static(&FUNCTION_455).to_any(), &[&Any::argument(_args, 1)])) } } fjs_468 }, length: 2, text: Some(&LITERAL_36) };
-    let _b468: Any = Function::from_static(&FUNCTION_468).to_any();
-    let _b480: Any = Function::function_with_text({ fn fjs_480(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
-        let _frame = Function::frame(_self);
-        let _b472: Any = (Any::argument(_args, 2) + (Any::dot(Any::argument(_args, 1), String::from_static(&LITERAL_13).to_any()).end())?)?;
-        if Any::to_boolean(&(Any::gt(_b472.clone(), (Any::dot(Any::argument(_args, 0), String::from_static(&LITERAL_13).to_any()).end())?))?) { Ok(false.to_any()) } else { strict_eq((Any::call_refs(_frame.item(0), &[&Any::argument(_args, 0), &Any::argument(_args, 2), &_b472]))?, Any::argument(_args, 1)) }
-    } fjs_480 }, 3, [_b11], Some(String::from_static(&LITERAL_37))).to_any();
-    static FUNCTION_483: StaticFunction = StaticFunction { code: { fn fjs_483(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Any::argument(_args, 0) - f64_any(0x0) } fjs_483 }, length: 1, text: Some(&LITERAL_38) };
-    let _b483: Any = Function::from_static(&FUNCTION_483).to_any();
-    static FUNCTION_490: StaticFunction = StaticFunction { code: { fn fjs_490(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Any::logical_and((strict_eq((Any::typeof_(&Any::argument(_args, 0)))?, String::from_static(&LITERAL_40).to_any()))?, || strict_eq((Any::argument(_args, 0) * f64_any(0x0))?, f64_any(0x0))) } fjs_490 }, length: 1, text: Some(&LITERAL_39) };
-    let _b490: Any = Function::from_static(&FUNCTION_490).to_any();
-    static FUNCTION_502: StaticFunction = StaticFunction { code: { fn fjs_502(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
-        let _b494: Any = (Any::call_refs(Function::from_static(&FUNCTION_483).to_any(), &[&Any::argument(_args, 0)]))?;
-        if Any::to_boolean(&(Any::call_refs(Function::from_static(&FUNCTION_455).to_any(), &[&_b494]))?) { Ok(f64_any(0x0)) } else { if Any::to_boolean(&(Any::call_refs(Function::from_static(&FUNCTION_490).to_any(), &[&_b494]))?) { _b494.clone() - (_b494.clone() % f64_any(0x3ff0000000000000))? } else { Ok(_b494.clone()) } }
-    } fjs_502 }, length: 1, text: Some(&LITERAL_41) };
-    let _b502: Any = Function::from_static(&FUNCTION_502).to_any();
-    static FUNCTION_511: StaticFunction = StaticFunction { code: { fn fjs_511(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
-        let _b505: Any = (Any::call_refs(Function::from_static(&FUNCTION_502).to_any(), &[&Any::argument(_args, 0)]))?;
-        if Any::to_boolean(&(Any::lt(_b505.clone(), f64_any(0x0)))?) { Ok(f64_any(0x0)) } else { if Any::to_boolean(&(Any::gt(_b505.clone(), Any::argument(_args, 1)))?) { Ok(Any::argument(_args, 1)) } else { Ok(_b505.clone()) } }
-    } fjs_511 }, length: 2, text: Some(&LITERAL_42) };
-    let _b511: Any = Function::from_static(&FUNCTION_511).to_any();
-    let _b521: Any = Function::function_with_text({ fn fjs_521(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
-        let _frame = Function::frame(_self);
-        Any::call_refs(_frame.item(0), &[&Any::argument(_args, 0), &(Any::argument(_args, 1).to_string().map(|v| v.to_any()))?, &(Any::call_refs(_frame.item(1), &[&Any::argument(_args, 2), &(Any::dot(Any::argument(_args, 0), String::from_static(&LITERAL_13).to_any()).end())?]))?])
-    } fjs_521 }, 3, [_b480, _b511], Some(String::from_static(&LITERAL_43))).to_any();
-    let _b553: Any = Function::function_with_text({ fn fjs_553(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
-        let _frame = Function::frame(_self);
-        let _b524: Any = (Any::call_refs(_frame.item(0), &[&Any::argument(_args, 1)]))?;
-        if Any::to_boolean(&(Any::logical_or((Any::lt(_b524.clone(), f64_any(0x0)))?, || Any::ge(_b524.clone(), (Any::dot(Any::argument(_args, 0), String::from_static(&LITERAL_13).to_any()).end())?)))?) { Ok(Nullish::Undefined.to_any()) } else {
-            let _b532: Any = (Any::call_refs(_frame.item(1), &[&Any::argument(_args, 0), &_b524]))?;
-            if Any::to_boolean(&(Any::logical_or((Any::logical_or((Any::lt(_b532.clone(), f64_any(0x40eb000000000000)))?, || Any::gt(_b532.clone(), f64_any(0x40eb7fe000000000))))?, || strict_eq((_b524.clone() + f64_any(0x3ff0000000000000))?, (Any::dot(Any::argument(_args, 0), String::from_static(&LITERAL_13).to_any()).end())?)))?) { Ok(_b532.clone()) } else {
-                let _b541: Any = (Any::call_refs(_frame.item(1), &[&Any::argument(_args, 0), &(_b524.clone() + f64_any(0x3ff0000000000000))?]))?;
-                if Any::to_boolean(&(Any::logical_or((Any::lt(_b541.clone(), f64_any(0x40eb800000000000)))?, || Any::gt(_b541.clone(), f64_any(0x40ebffe000000000))))?) { Ok(_b532.clone()) } else { (((_b532.clone() - f64_any(0x40eb000000000000))? * f64_any(0x4090000000000000))? + (_b541.clone() - f64_any(0x40eb800000000000))?)? + f64_any(0x40f0000000000000) }
-            }
-        }
-    } fjs_553 }, 2, [_b502, _b10], Some(String::from_static(&LITERAL_44))).to_any();
-    let _b1100743: Any = [(String::from_static(&LITERAL_45), _b253.clone()), (String::from_static(&LITERAL_46), _b271.clone()), (String::from_static(&LITERAL_47), _b521.clone()), (String::from_static(&LITERAL_48), _b553.clone())].to_object().to_any();
-    static FUNCTION_649: StaticFunction = StaticFunction { code: { fn fjs_649(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Any::logical_and((strict_eq((Any::typeof_(&Any::argument(_args, 0)))?, String::from_static(&LITERAL_40).to_any()))?, || strict_eq((Any::argument(_args, 0) % f64_any(0x3ff0000000000000))?, f64_any(0x0))) } fjs_649 }, length: 1, text: Some(&LITERAL_49) };
-    let _b649: Any = Function::from_static(&FUNCTION_649).to_any();
-    static FUNCTION_835: StaticFunction = StaticFunction { code: { fn fjs_835(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { if Any::to_boolean(&(Any::logical_or((strict_ne((Any::argument(_args, 0) * f64_any(0x0))?, f64_any(0x0)))?, || strict_eq(Any::argument(_args, 0), f64_any(0x0))))?) { Ok(Any::argument(_args, 0)) } else {
-        let _b787: Any = (Any::lt(Any::argument(_args, 0), f64_any(0x0)))?;
-        let _b789: Any = if Any::to_boolean(&_b787) { (<Any as core::ops::Neg>::neg(Any::argument(_args, 0)))? } else { Any::argument(_args, 0) };
-        if Any::to_boolean(&(Any::ge(_b789.clone(), ((Any::pow(f64_any(0x4000000000000000), f64_any(0x4060000000000000)))? - (Any::pow(f64_any(0x4000000000000000), f64_any(0x4059c00000000000)))?)?))?) { if Any::to_boolean(&_b787) { Ok(f64_any(0xfff0000000000000)) } else { Ok(f64_any(0x7ff0000000000000)) } } else {
-            let _b817: Any = (Any::pow(f64_any(0x4000000000000000), ((Any::dot({
-                let _b1104042: Any = f64_any(0xc05f800000000000);
-                let _b1104043: Any = f64_any(0x4060000000000000);
-                let mut _b1104044: Any = _b1104042.clone();
-                let mut _b1104045: Any = _b1104043.clone();
-                let mut _b1104046: Any = Nullish::Undefined.to_any();
-                '_loop813: loop {
-                    let _b858738: Any = _b1104044.clone();
-                    let _b858739: Any = _b1104045.clone();
-                    if Any::to_boolean(&(Any::gt((_b858739.clone() - _b858738.clone())?, f64_any(0x3ff0000000000000)))?) {
-                        let _b801: Any = ((_b858738.clone() + _b858739.clone())? >> f64_any(0x3ff0000000000000))?;
-                        let _b807: Any = if Any::to_boolean(&(Any::le((Any::pow(f64_any(0x4000000000000000), _b801.clone()))?, _b789.clone()))?) { [_b801.clone(), _b858739.clone()].to_array().to_any() } else { [_b858738.clone(), _b801.clone()].to_array().to_any() };
-                        let _b1104047: Any = (Any::dot(_b807.clone(), f64_any(0x0)).end())?;
-                        let _b1104048: Any = (Any::dot(_b807.clone(), f64_any(0x3ff0000000000000)).end())?;
-                        _b1104044 = _b1104047.clone();
-                        _b1104045 = _b1104048.clone();
-                        continue '_loop813;
-                    } else {
-                        let _b1104049: Any = [_b858738.clone(), _b858739.clone()].to_array().to_any();
-                        _b1104046 = _b1104049.clone();
-                        break '_loop813;
-                    }
-                }
-                let _b858757: Any = _b1104046.clone();
-                _b858757
-            }, f64_any(0x0)).end())? - f64_any(0x4037000000000000))?))?;
-            let _b818: Any = (_b789.clone() / _b817.clone())?;
-            let _b819: Any = (_b818.clone() | f64_any(0x0))?;
-            let _b820: Any = (_b818.clone() - _b819.clone())?;
-            let _b829: Any = ((_b819.clone() + (if Any::to_boolean(&(Any::logical_or((Any::gt(_b820.clone(), f64_any(0x3fe0000000000000)))?, || Any::logical_and((strict_eq(_b820.clone(), f64_any(0x3fe0000000000000)))?, || strict_ne((_b819.clone() & f64_any(0x3ff0000000000000))?, f64_any(0x0)))))?) { f64_any(0x3ff0000000000000) } else { f64_any(0x0) }))? * _b817.clone())?;
-            if Any::to_boolean(&_b787) { <Any as core::ops::Neg>::neg(_b829.clone()) } else { Ok(_b829.clone()) }
-        }
-    } } fjs_835 }, length: 1, text: Some(&LITERAL_50) };
-    let _b835: Any = Function::from_static(&FUNCTION_835).to_any();
-    let _b843: Any = Function::function_with_text({ fn math_floor(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Any::argument(_args, 0).to_number().map(|v| v.floor().to_any()) } math_floor }, 1, [], Some(String::from_static(&LITERAL_51))).to_any();
-    let _b865: Any = [(String::from_static(&LITERAL_52), _b424.clone()), (String::from_static(&LITERAL_53), _b468.clone()), (String::from_static(&LITERAL_54), _b426.clone()), (String::from_static(&LITERAL_55), _b439.clone()), (String::from_static(&LITERAL_56), _b452.clone()), (String::from_static(&LITERAL_57), Function::function_with_text({ fn string_from_char_code(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { String::from_char_code(_args).map(|v| v.to_any()) } string_from_char_code }, 1, [], Some(String::from_static(&LITERAL_58))).to_any()), (String::from_static(&LITERAL_59), { static VALUE: StaticFunction = StaticFunction { code: { fn fjs_642(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { if Any::to_boolean(&(<&Any as core::ops::Not>::not(&(Any::instanceof_(&Any::argument(_args, 0), Constructor::Array))?))?) { Err(String::from_static(&LITERAL_61).to_any()) } else { Any::dot({
-        let _b1104052: Any = Nullish::Null.to_any();
-        let _b1104053: Any = Object::default().to_any();
-        let _b1104054: Any = f64_any(0x4020000000000000);
-        let _b1104055: Any = f64_any(0x0);
-        let mut _b1104056: Any = _b1104052.clone();
-        let mut _b1104057: Any = _b1104053.clone();
-        let mut _b1104058: Any = _b1104054.clone();
-        let mut _b1104059: Any = _b1104055.clone();
-        let mut _b1104060: Any = Nullish::Undefined.to_any();
-        '_loop634: loop {
-            let _b669893: Any = _b1104056.clone();
-            let _b669894: Any = _b1104057.clone();
-            let _b669895: Any = _b1104058.clone();
-            let _b669896: Any = _b1104059.clone();
-            if Any::to_boolean(&(Any::lt(_b669896.clone(), (Any::dot(Any::argument(_args, 0), String::from_static(&LITERAL_13).to_any()).end())?))?) {
-                let _b609: Any = if Any::to_boolean(&(strict_eq(_b669896.clone(), _b669895.clone()))?) { [{
-                    let _b1104061: Any = _b669893.clone();
-                    let _b1104062: Any = _b669894.clone();
-                    let _b1104063: Any = f64_any(0x3ff0000000000000);
-                    let mut _b1104064: Any = _b1104061.clone();
-                    let mut _b1104065: Any = _b1104062.clone();
-                    let mut _b1104066: Any = _b1104063.clone();
-                    let mut _b1104067: Any = Nullish::Undefined.to_any();
-                    '_loop597: loop {
-                        let _b630858: Any = _b1104064.clone();
-                        let _b630859: Any = _b1104065.clone();
-                        let _b630860: Any = _b1104066.clone();
-                        if Any::to_boolean(&(Any::logical_and((strict_ne(_b630858.clone(), Nullish::Null.to_any()))?, || strict_eq((Any::dot(_b630858.clone(), String::from_static(&LITERAL_62).to_any()).end())?, _b630860.clone())))?) {
-                            let _b589: Any = spread_object([spread_entries((Any::dot(_b630858.clone(), String::from_static(&LITERAL_8).to_any()).end())?), spread_entries(_b630859.clone())]);
-                            let _b1104068: Any = (Any::dot(_b630858.clone(), String::from_static(&LITERAL_63).to_any()).end())?;
-                            let _b1104069: Any = _b589.clone();
-                            let _b1104070: Any = (_b630860.clone() * f64_any(0x4000000000000000))?;
-                            _b1104064 = _b1104068.clone();
-                            _b1104065 = _b1104069.clone();
-                            _b1104066 = _b1104070.clone();
-                            continue '_loop597;
-                        } else {
-                            let _b1104071: Any = [_b630858.clone(), _b630859.clone(), _b630860.clone()].to_array().to_any();
-                            _b1104067 = _b1104071.clone();
-                            break '_loop597;
-                        }
-                    }
-                    let _b630877: Any = _b1104067.clone();
-                    let _b600: Any = _b630877.clone();
-                    [(String::from_static(&LITERAL_8), (Any::dot(_b600.clone(), f64_any(0x3ff0000000000000)).end())?), (String::from_static(&LITERAL_62), (Any::dot(_b600.clone(), f64_any(0x4000000000000000)).end())?), (String::from_static(&LITERAL_63), (Any::dot(_b600.clone(), f64_any(0x0)).end())?)].to_object().to_any()
-                }, Object::default().to_any(), (_b669895.clone() + f64_any(0x4020000000000000))?].to_array().to_any() } else { [_b669893.clone(), _b669894.clone(), _b669895.clone()].to_array().to_any() };
-                let _b611: Any = (Any::dot(Any::argument(_args, 0), (Any::number(_b669896.clone()))?).end())?;
-                let _b1092909: Any = if Any::to_boolean(&(Any::logical_or((strict_eq(_b611.clone(), Nullish::Null.to_any()))?, || Any::logical_and((strict_ne((Any::typeof_(&_b611))?, String::from_static(&LITERAL_15).to_any()))?, || strict_ne((Any::typeof_(&_b611))?, String::from_static(&LITERAL_64).to_any()))))?) { (Err::<Any, Any>(String::from_static(&LITERAL_65).to_any()))? } else { Array::default().to_any() };
-                let _b625: Any = spread_object([spread_entries((Any::dot(_b609.clone(), f64_any(0x3ff0000000000000)).end())?), property_item(((Any::dot(_b611.clone(), f64_any(0x0)).end())?).to_string()?, (Any::dot(_b611.clone(), f64_any(0x3ff0000000000000)).end())?)]);
-                let _b626: Any = (_b669896.clone() + f64_any(0x3ff0000000000000))?;
-                let _b1104072: Any = (Any::dot(_b609.clone(), f64_any(0x0)).end())?;
-                let _b1104073: Any = _b625.clone();
-                let _b1104074: Any = (Any::dot(_b609.clone(), f64_any(0x4000000000000000)).end())?;
-                let _b1104075: Any = _b626.clone();
-                _b1104056 = _b1104072.clone();
-                _b1104057 = _b1104073.clone();
-                _b1104058 = _b1104074.clone();
-                _b1104059 = _b1104075.clone();
-                continue '_loop634;
-            } else {
-                let _b1104076: Any = [_b669893.clone(), _b669894.clone(), _b669895.clone(), _b669896.clone()].to_array().to_any();
-                _b1104060 = _b1104076.clone();
-                break '_loop634;
-            }
-        }
-        let _b669912: Any = _b1104060.clone();
-        let _b636: Any = _b669912.clone();
-        let _b1104077: Any = (Any::dot(_b636.clone(), f64_any(0x0)).end())?;
-        let _b1104078: Any = (Any::dot(_b636.clone(), f64_any(0x3ff0000000000000)).end())?;
-        let mut _b1104079: Any = _b1104077.clone();
-        let mut _b1104080: Any = _b1104078.clone();
-        let mut _b1104081: Any = Nullish::Undefined.to_any();
-        '_loop574: loop {
-            let _b606593: Any = _b1104079.clone();
-            let _b606594: Any = _b1104080.clone();
-            if Any::to_boolean(&(strict_ne(_b606593.clone(), Nullish::Null.to_any()))?) {
-                let _b1104082: Any = (Any::dot(_b606593.clone(), String::from_static(&LITERAL_63).to_any()).end())?;
-                let _b1104083: Any = spread_object([spread_entries((Any::dot(_b606593.clone(), String::from_static(&LITERAL_8).to_any()).end())?), spread_entries(_b606594.clone())]);
-                _b1104079 = _b1104082.clone();
-                _b1104080 = _b1104083.clone();
-                continue '_loop574;
-            } else {
-                let _b1104084: Any = [_b606593.clone(), _b606594.clone()].to_array().to_any();
-                _b1104081 = _b1104084.clone();
-                break '_loop574;
-            }
-        }
-        let _b606612: Any = _b1104081.clone();
-        _b606612
-    }, f64_any(0x3ff0000000000000)).end() } } fjs_642 }, length: 1, text: Some(&LITERAL_60) }; Function::from_static(&VALUE).to_any() }), (String::from_static(&LITERAL_66), _b649.clone()), (String::from_static(&LITERAL_67), { static VALUE: StaticFunction = StaticFunction { code: { fn fjs_660(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Any::logical_and((Any::logical_and((Any::logical_and((strict_eq((Any::typeof_(&Any::argument(_args, 0)))?, String::from_static(&LITERAL_40).to_any()))?, || Any::call_refs(Function::from_static(&FUNCTION_649).to_any(), &[&Any::argument(_args, 0)])))?, || Any::le(f64_any(0xc33fffffffffffff), Any::argument(_args, 0))))?, || Any::le(Any::argument(_args, 0), f64_any(0x433fffffffffffff))) } fjs_660 }, length: 1, text: Some(&LITERAL_68) }; Function::from_static(&VALUE).to_any() }), (String::from_static(&LITERAL_69), _b455.clone()), (String::from_static(&LITERAL_70), _b490.clone()), (String::from_static(&LITERAL_71), {
-        let _b775: Any = {
-            static ARRAY_671: StaticArray = { static ITEM_0: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x5ff0000000000000)), StaticAny::Number(f64::from_bits(0x4080000000000000))]); static ITEM_1: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x4ff0000000000000)), StaticAny::Number(f64::from_bits(0x4070000000000000))]); static ITEM_2: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x47f0000000000000)), StaticAny::Number(f64::from_bits(0x4060000000000000))]); static ITEM_3: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x43f0000000000000)), StaticAny::Number(f64::from_bits(0x4050000000000000))]); static ITEM_4: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x41f0000000000000)), StaticAny::Number(f64::from_bits(0x4040000000000000))]); static ITEM_5: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x40f0000000000000)), StaticAny::Number(f64::from_bits(0x4030000000000000))]); static ITEM_6: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x4070000000000000)), StaticAny::Number(f64::from_bits(0x4020000000000000))]); static ITEM_7: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x4030000000000000)), StaticAny::Number(f64::from_bits(0x4010000000000000))]); static ITEM_8: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x4010000000000000)), StaticAny::Number(f64::from_bits(0x4000000000000000))]); static ITEM_9: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x4000000000000000)), StaticAny::Number(f64::from_bits(0x3ff0000000000000))]); StaticArray(&[StaticAny::Array(&ITEM_0), StaticAny::Array(&ITEM_1), StaticAny::Array(&ITEM_2), StaticAny::Array(&ITEM_3), StaticAny::Array(&ITEM_4), StaticAny::Array(&ITEM_5), StaticAny::Array(&ITEM_6), StaticAny::Array(&ITEM_7), StaticAny::Array(&ITEM_8), StaticAny::Array(&ITEM_9)]) };
-            let _b671: Any = Array::from_static(&ARRAY_671).to_any();
-            { static VALUE: StaticFunction = StaticFunction { code: { fn fjs_775(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { if Any::to_boolean(&(<&Any as core::ops::Not>::not(&(Any::gt(Any::argument(_args, 0), f64_any(0x0)))?))?) { if Any::to_boolean(&(strict_eq(Any::argument(_args, 0), f64_any(0x0)))?) { Ok(f64_any(0xfff0000000000000)) } else { Ok(f64_any(0x7ff8000000000000)) } } else { if Any::to_boolean(&(strict_eq(Any::argument(_args, 0), f64_any(0x7ff0000000000000)))?) { Ok(Any::argument(_args, 0)) } else {
-                let _b706: Any = [(String::from_static(&LITERAL_73), Any::argument(_args, 0)), (String::from_static(&LITERAL_74), f64_any(0x0))].to_object().to_any();
-                let _b722: Any = (Any::dot({
-                    let _b1104089: Any = if Any::to_boolean(&(Any::lt((Any::dot(_b706.clone(), String::from_static(&LITERAL_73).to_any()).end())?, f64_any(0x3ff0000000000000)))?) {
-                        let _b711: Any = [(String::from_static(&LITERAL_73), ((Any::dot(_b706.clone(), String::from_static(&LITERAL_73).to_any()).end())? * f64_any(0x7fd0000000000000))?), (String::from_static(&LITERAL_74), f64_any(0xc08ff00000000000))].to_object().to_any();
-                        if Any::to_boolean(&(Any::lt((Any::dot(_b711.clone(), String::from_static(&LITERAL_73).to_any()).end())?, f64_any(0x3ff0000000000000)))?) { [(String::from_static(&LITERAL_73), ((Any::dot(_b711.clone(), String::from_static(&LITERAL_73).to_any()).end())? * f64_any(0x4330000000000000))?), (String::from_static(&LITERAL_74), ((Any::dot(_b711.clone(), String::from_static(&LITERAL_74).to_any()).end())? - f64_any(0x404a000000000000))?)].to_object().to_any() } else { _b711.clone() }
-                    } else { _b706.clone() };
-                    let _b1104090: Any = f64_any(0x0);
-                    let mut _b1104091: Any = _b1104089.clone();
-                    let mut _b1104092: Any = _b1104090.clone();
-                    let mut _b1104093: Any = Nullish::Undefined.to_any();
-                    '_loop705: loop {
-                        let _b744798: Any = _b1104091.clone();
-                        let _b744799: Any = _b1104092.clone();
-                        if Any::to_boolean(&(Any::lt(_b744799.clone(), (Any::dot(Array::from_static(&ARRAY_671).to_any(), String::from_static(&LITERAL_13).to_any()).end())?))?) {
-                            let _b684: Any = (Any::dot(Array::from_static(&ARRAY_671).to_any(), (Any::number(_b744799.clone()))?).end())?;
-                            let _b687: Any = if Any::to_boolean(&(Any::instanceof_(&_b684, Constructor::Array))?) { _b684.clone() } else { (spread_array([spread_item(_b684.clone())?]))? };
-                            let _b688: Any = (Any::dot(_b687.clone(), f64_any(0x0)).end())?;
-                            let _b689: Any = (Any::dot(_b687.clone(), f64_any(0x3ff0000000000000)).end())?;
-                            let _b1104094: Any = if Any::to_boolean(&(Any::ge((Any::dot(_b744798.clone(), String::from_static(&LITERAL_73).to_any()).end())?, _b688.clone()))?) { [(String::from_static(&LITERAL_73), ((Any::dot(_b744798.clone(), String::from_static(&LITERAL_73).to_any()).end())? / _b688.clone())?), (String::from_static(&LITERAL_74), ((Any::dot(_b744798.clone(), String::from_static(&LITERAL_74).to_any()).end())? + _b689.clone())?)].to_object().to_any() } else { _b744798.clone() };
-                            let _b1104095: Any = (_b744799.clone() + f64_any(0x3ff0000000000000))?;
-                            _b1104091 = _b1104094.clone();
-                            _b1104092 = _b1104095.clone();
-                            continue '_loop705;
-                        } else {
-                            let _b1104096: Any = [_b744798.clone(), _b744799.clone()].to_array().to_any();
-                            _b1104093 = _b1104096.clone();
-                            break '_loop705;
-                        }
-                    }
-                    let _b744817: Any = _b1104093.clone();
-                    _b744817
-                }, f64_any(0x0)).end())?;
-                let _b730: Any = if Any::to_boolean(&(Any::ge((Any::dot(_b722.clone(), String::from_static(&LITERAL_73).to_any()).end())?, f64_any(0x3ff6a09e667f3bcd)))?) { [(String::from_static(&LITERAL_73), ((Any::dot(_b722.clone(), String::from_static(&LITERAL_73).to_any()).end())? * f64_any(0x3fe0000000000000))?), (String::from_static(&LITERAL_74), ((Any::dot(_b722.clone(), String::from_static(&LITERAL_74).to_any()).end())? + f64_any(0x3ff0000000000000))?)].to_object().to_any() } else { _b722.clone() };
-                let _b731: Any = (Any::dot(_b730.clone(), String::from_static(&LITERAL_74).to_any()).end())?;
-                let _b733: Any = ((Any::dot(_b730.clone(), String::from_static(&LITERAL_73).to_any()).end())? - f64_any(0x3ff0000000000000))?;
-                let _b735: Any = (_b733.clone() / (f64_any(0x4000000000000000) + _b733.clone())?)?;
-                let _b736: Any = (_b735.clone() * _b735.clone())?;
-                let _b737: Any = (_b736.clone() * _b736.clone())?;
-                let _b742: Any = (_b737.clone() * (f64_any(0x3fd999999997fa04) + (_b737.clone() * (f64_any(0x3fcc71c51d8e78af) + (_b737.clone() * f64_any(0x3fc39a09d078c69f))?)?)?)?)?;
-                let _b750: Any = ((_b736.clone() * (f64_any(0x3fe5555555555593) + (_b737.clone() * (f64_any(0x3fd2492494229359) + (_b737.clone() * (f64_any(0x3fc7466496cb03de) + (_b737.clone() * f64_any(0x3fc2f112df3e5244))?)?)?)?)?)?)? + _b742.clone())?;
-                let _b752: Any = ((f64_any(0x3fe0000000000000) * _b733.clone())? * _b733.clone())?;
-                let _b753: Any = (_b733.clone() - _b752.clone())?;
-                let _b754: Any = (f64_any(0x41f0000000100000) * _b753.clone())?;
-                let _b756: Any = (_b754.clone() - (_b754.clone() - _b753.clone())?)?;
-                let _b761: Any = (((_b733.clone() - _b756.clone())? - _b752.clone())? + (_b735.clone() * (_b752.clone() + _b750.clone())?)?)?;
-                let _b762: Any = (_b756.clone() * f64_any(0x3ff7154765200000))?;
-                let _b766: Any = (((_b761.clone() + _b756.clone())? * f64_any(0x3de705fc2eefa200))? + (_b761.clone() * f64_any(0x3ff7154765200000))?)?;
-                let _b767: Any = (_b731.clone() + _b762.clone())?;
-                _b767.clone() + (_b766.clone() + ((_b731.clone() - _b767.clone())? + _b762.clone())?)?
-            } } } fjs_775 }, length: 1, text: Some(&LITERAL_72) }; Function::from_static(&VALUE).to_any() }
-        };
-        Function::function_with_text({ fn fjs_781(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
-            let _frame = Function::frame(_self);
-            Any::call_refs(_frame.item(0), &[&(Any::call_refs(_frame.item(1), &[&Any::argument(_args, 0)]))?])
-        } fjs_781 }, 1, [_b775.clone(), _b483.clone()], Some(String::from_static(&LITERAL_75))).to_any()
-    }), (String::from_static(&LITERAL_76), { static VALUE: StaticFunction = StaticFunction { code: { fn fjs_841(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Any::call_refs(Function::from_static(&FUNCTION_835).to_any(), &[&(Any::call_refs(Function::from_static(&FUNCTION_483).to_any(), &[&Any::argument(_args, 0)]))?]) } fjs_841 }, length: 1, text: Some(&LITERAL_77) }; Function::from_static(&VALUE).to_any() }), (String::from_static(&LITERAL_78), Function::function_with_text({ fn math_trunc(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Any::argument(_args, 0).to_number().map(|v| v.trunc().to_any()) } math_trunc }, 1, [], Some(String::from_static(&LITERAL_79))).to_any()), (String::from_static(&LITERAL_80), _b843.clone()), (String::from_static(&LITERAL_81), Function::function_with_text({ fn math_abs(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Any::argument(_args, 0).to_number().map(|v| v.abs().to_any()) } math_abs }, 1, [], Some(String::from_static(&LITERAL_82))).to_any()), (String::from_static(&LITERAL_83), Function::function_with_text({ fn math_sqrt(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Any::argument(_args, 0).to_number().map(|v| v.sqrt().to_any()) } math_sqrt }, 1, [], Some(String::from_static(&LITERAL_84))).to_any()), (String::from_static(&LITERAL_85), Function::function_with_text({ fn math_ceil(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Any::argument(_args, 0).to_number().map(|v| v.ceil().to_any()) } math_ceil }, 1, [], Some(String::from_static(&LITERAL_86))).to_any()), (String::from_static(&LITERAL_87), Function::function_with_text({ fn math_imul(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Any::argument(_args, 0).to_number().and_then(|a| Any::argument(_args, 1).to_number().map(|b| a.imul(b).to_any())) } math_imul }, 2, [], Some(String::from_static(&LITERAL_88))).to_any()), (String::from_static(&LITERAL_89), Function::function_with_text({ fn math_max(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { _args.iter().try_fold(Number::from(f64::NEG_INFINITY), |current, value| value.to_number().map(|value| current.max(value))).map(|value| value.to_any()) } math_max }, 2, [], Some(String::from_static(&LITERAL_90))).to_any()), (String::from_static(&LITERAL_91), Function::function_with_text({ fn math_min(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { _args.iter().try_fold(Number::from(f64::INFINITY), |current, value| value.to_number().map(|value| current.min(value))).map(|value| value.to_any()) } math_min }, 2, [], Some(String::from_static(&LITERAL_92))).to_any()), (String::from_static(&LITERAL_93), Function::function_with_text({ fn math_clz32(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Any::argument(_args, 0).to_number().map(|v| v.clz32().to_any()) } math_clz32 }, 1, [], Some(String::from_static(&LITERAL_94))).to_any()), (String::from_static(&LITERAL_95), Function::function_with_text({ fn fjs_864(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
-        let _frame = Function::frame(_self);
-        let _b853: Any = (Any::call_refs(_frame.item(0), &[&Any::argument(_args, 0)]))?;
-        let _b855: Any = (Any::call_refs(_frame.item(1), &[&_b853]))?;
-        let _b859: Any = if Any::to_boolean(&(Any::ge((_b853.clone() - _b855.clone())?, f64_any(0x3fe0000000000000)))?) { (_b855.clone() + f64_any(0x3ff0000000000000))? } else { _b855.clone() };
-        if Any::to_boolean(&(Any::logical_and((strict_eq(_b859.clone(), f64_any(0x0)))?, || Any::lt(_b853.clone(), f64_any(0x0))))?) { Ok(f64_any(0x8000000000000000)) } else { Ok(_b859.clone()) }
-    } fjs_864 }, 1, [_b483.clone(), _b843.clone()], Some(String::from_static(&LITERAL_96))).to_any())].to_object().to_any();
-    let _b1021: Any = [(String::from_static(&LITERAL_97), { static VALUE: StaticFunction = StaticFunction { code: { fn fjs_558(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { <&Any as core::ops::Not>::not(&(<&Any as core::ops::Not>::not(&Any::argument(_args, 0)))?) } fjs_558 }, length: 1, text: Some(&LITERAL_98) }; Function::from_static(&VALUE).to_any() }), (String::from_static(&LITERAL_99), Function::function_with_text({ fn fjs_870(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
-        let _frame = Function::frame(_self);
-        Any::call_refs(_frame.item(0), &[&_frame.item(1), &Any::argument(_args, 0)])
-    } fjs_870 }, 1, [_b6.clone(), _b865.clone()], Some(String::from_static(&LITERAL_100))).to_any()), (String::from_static(&LITERAL_101), {
-        let _b954: Any = [(String::from_static(&LITERAL_102), { static VALUE: StaticFunction = StaticFunction { code: { fn fjs_890(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { if Any::to_boolean(&(Any::instanceof_(&Any::argument(_args, 0), Constructor::Array))?) { Ok(Function::function_with_text({ fn fjs_878(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
-            let _frame = Function::frame(_self);
-            let _b927329: Any = Any::rest(_args, 0).to_any();
-            Any::call(_frame.item(0), (spread_array([value_item(_frame.item(1)), spread_item(_b927329.clone())?]))?)
-        } fjs_878 }, 0, [Function::from_static(&FUNCTION_253).to_any(), Any::argument(_args, 0)], Some(String::from_static(&LITERAL_104))).to_any()) } else { if Any::to_boolean(&(strict_eq((Any::typeof_(&Any::argument(_args, 0)))?, String::from_static(&LITERAL_105).to_any()))?) { Ok(Function::function_with_text({ fn fjs_886(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
-            let _frame = Function::frame(_self);
-            let _b935769: Any = Any::rest(_args, 0).to_any();
-            Any::call(_frame.item(0), (spread_array([value_item(_frame.item(1)), spread_item(_b935769.clone())?]))?)
-        } fjs_886 }, 0, [Function::from_static(&FUNCTION_271).to_any(), Any::argument(_args, 0)], Some(String::from_static(&LITERAL_104))).to_any()) } else { Ok(Nullish::Undefined.to_any()) } } } fjs_890 }, length: 1, text: Some(&LITERAL_103) }; Function::from_static(&VALUE).to_any() }), (String::from_static(&LITERAL_27), Function::function_with_text({ fn fjs_902(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
-            let _frame = Function::frame(_self);
-            if Any::to_boolean(&(<&Any as core::ops::Not>::not(&(Any::instanceof_(&Any::argument(_args, 0), Constructor::Array))?))?) { Ok(Nullish::Undefined.to_any()) } else { Ok(Function::function_with_text({ fn fjs_900(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
-                let _frame = Function::frame(_self);
-                Any::call_refs(_frame.item(0), &[&_frame.item(1), &Any::argument(_args, 0)])
-            } fjs_900 }, 1, [_frame.item(0), Any::argument(_args, 0)], Some(String::from_static(&LITERAL_100))).to_any()) }
-        } fjs_902 }, 1, [array_map_body.clone()], Some(String::from_static(&LITERAL_106))).to_any()), (String::from_static(&LITERAL_28), Function::function_with_text({ fn fjs_915(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
-            let _frame = Function::frame(_self);
-            if Any::to_boolean(&(<&Any as core::ops::Not>::not(&(Any::instanceof_(&Any::argument(_args, 0), Constructor::Array))?))?) { Ok(Nullish::Undefined.to_any()) } else { Ok(Function::function_with_text({ fn fjs_913(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
-                let _frame = Function::frame(_self);
-                let _b964254: Any = Any::rest(_args, 1).to_any();
-                Any::call(_frame.item(0), (spread_array([value_item(_frame.item(1)), value_item(Any::argument(_args, 0)), spread_item(_b964254.clone())?]))?)
-            } fjs_913 }, 1, [_frame.item(0), Any::argument(_args, 0)], Some(String::from_static(&LITERAL_108))).to_any()) }
-        } fjs_915 }, 1, [_b231.clone()], Some(String::from_static(&LITERAL_107))).to_any()), (String::from_static(&LITERAL_29), Function::function_with_text({ fn fjs_928(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
-            let _frame = Function::frame(_self);
-            if Any::to_boolean(&(<&Any as core::ops::Not>::not(&(Any::instanceof_(&Any::argument(_args, 0), Constructor::Array))?))?) { Ok(Nullish::Undefined.to_any()) } else { Ok(Function::function_with_text({ fn fjs_926(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
-                let _frame = Function::frame(_self);
-                let _b977969: Any = Any::rest(_args, 1).to_any();
-                Any::call(_frame.item(0), (spread_array([value_item(_frame.item(1)), value_item(Any::argument(_args, 0)), spread_item(_b977969.clone())?]))?)
-            } fjs_926 }, 1, [_frame.item(0), Any::argument(_args, 0)], Some(String::from_static(&LITERAL_108))).to_any()) }
-        } fjs_928 }, 1, [_b232.clone()], Some(String::from_static(&LITERAL_107))).to_any()), (String::from_static(&LITERAL_109), Function::function_with_text({ fn fjs_941(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
-            let _frame = Function::frame(_self);
-            if Any::to_boolean(&(strict_ne((Any::typeof_(&Any::argument(_args, 0)))?, String::from_static(&LITERAL_105).to_any()))?) { Ok(Nullish::Undefined.to_any()) } else { Ok(Function::function_with_text({ fn fjs_939(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
-                let _frame = Function::frame(_self);
-                Any::call_refs(_frame.item(0), &[&_frame.item(1), &Any::argument(_args, 0), &Any::argument(_args, 1)])
-            } fjs_939 }, 2, [_frame.item(0), Any::argument(_args, 0)], Some(String::from_static(&LITERAL_111))).to_any()) }
-        } fjs_941 }, 1, [_b521.clone()], Some(String::from_static(&LITERAL_110))).to_any()), (String::from_static(&LITERAL_112), Function::function_with_text({ fn fjs_953(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
-            let _frame = Function::frame(_self);
-            if Any::to_boolean(&(strict_ne((Any::typeof_(&Any::argument(_args, 0)))?, String::from_static(&LITERAL_105).to_any()))?) { Ok(Nullish::Undefined.to_any()) } else { Ok(Function::function_with_text({ fn fjs_951(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
-                let _frame = Function::frame(_self);
-                Any::call_refs(_frame.item(0), &[&_frame.item(1), &Any::argument(_args, 0)])
-            } fjs_951 }, 1, [_frame.item(0), Any::argument(_args, 0)], Some(String::from_static(&LITERAL_100))).to_any()) }
-        } fjs_953 }, 1, [_b553.clone()], Some(String::from_static(&LITERAL_113))).to_any())].to_object().to_any();
-        Function::function_with_text({ fn fjs_969(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
-            let _frame = Function::frame(_self);
-            if Any::to_boolean(&(Any::call_refs(_frame.item(0), &[&Any::argument(_args, 0), &Any::argument(_args, 1)]))?) { Any::call_refs(_frame.item(1), &[&Any::argument(_args, 0), &Any::argument(_args, 1)]) } else {
-                let _b962: Any = (Any::call_refs(_frame.item(1), &[&_frame.item(2), &Any::argument(_args, 1)]))?;
-                if Any::to_boolean(&(strict_eq(_b962.clone(), Nullish::Undefined.to_any()))?) { Ok(Nullish::Undefined.to_any()) } else { Any::call_refs(_b962.clone(), &[&Any::argument(_args, 0)]) }
-            }
-        } fjs_969 }, 2, [_b7.clone(), _b6.clone(), _b954.clone()], Some(String::from_static(&LITERAL_114))).to_any()
-    }), (String::from_static(&LITERAL_115), Function::function_with_text({ fn fjs_990(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
-        let _frame = Function::frame(_self);
-        if Any::to_boolean(&(Any::logical_or((strict_eq(Any::argument(_args, 1), Nullish::Null.to_any()))?, || Any::logical_and((strict_ne((Any::typeof_(&Any::argument(_args, 1)))?, String::from_static(&LITERAL_15).to_any()))?, || strict_ne((Any::typeof_(&Any::argument(_args, 1)))?, String::from_static(&LITERAL_64).to_any()))))?) { Err(String::from_static(&LITERAL_117).to_any()) } else { Any::logical_or((Any::call_refs(_frame.item(0), &[&Any::argument(_args, 1), &Any::argument(_args, 0)]))?, || Any::logical_and((strict_eq(Any::argument(_args, 0), String::from_static(&LITERAL_13).to_any()))?, || Any::logical_or((Any::instanceof_(&Any::argument(_args, 1), Constructor::Array))?, || strict_eq((Any::typeof_(&Any::argument(_args, 1)))?, String::from_static(&LITERAL_64).to_any())))) }
-    } fjs_990 }, 2, [_b7.clone()], Some(String::from_static(&LITERAL_116))).to_any()), (String::from_static(&LITERAL_118), (Any::call_refs(_b114.clone(), &[&_b468, &_b426]))?), (String::from_static(&LITERAL_119), { static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1020(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
-        let _b995: Any = if Any::to_boolean(&(Any::instanceof_(&Any::argument(_args, 2), Constructor::Array))?) { Any::argument(_args, 2) } else { (spread_array([spread_item(Any::argument(_args, 2))?]))? };
-        let _b1104139: Any = Any::argument(_args, 3);
-        let _b1104140: Any = f64_any(0x0);
-        let mut _b1104141: Any = _b1104139.clone();
-        let mut _b1104142: Any = _b1104140.clone();
-        let mut _b1104143: Any = Nullish::Undefined.to_any();
-        '_loop1017: loop {
-            let _b1073958: Any = _b1104141.clone();
-            let _b1073959: Any = _b1104142.clone();
-            if Any::to_boolean(&(Any::lt(_b1073959.clone(), (Any::dot(_b995.clone(), String::from_static(&LITERAL_13).to_any()).end())?))?) {
-                let _b1006: Any = (Any::call_refs(Any::argument(_args, 0), &[&(Any::dot(_b995.clone(), (Any::number(_b1073959.clone()))?).end())?, &_b1073958]))?;
-                if Any::to_boolean(&(Any::dot(_b1006.clone(), f64_any(0x0)).end())?) {
-                    let _b1104144: Any = (Any::dot(_b1006.clone(), f64_any(0x3ff0000000000000)).end())?;
-                    _b1104143 = _b1104144.clone();
-                    break '_loop1017;
+        let _b113711: Any = _b1099902.clone();
+        Ok(_b113711)
+    } fjs_113 }, 2, [_b466.clone(), _b424.clone()], Some(String::from_static(&LITERAL_105))).to_any()), (String::from_static(&LITERAL_112), { static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1018(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
+        let _b993: Any = if Any::to_boolean(&(Any::instanceof_(&Any::argument(_args, 2), Constructor::Array))?) { Any::argument(_args, 2) } else { (spread_array([spread_item(Any::argument(_args, 2))?]))? };
+        let _b1099925: Any = Any::argument(_args, 3);
+        let _b1099926: Any = f64_any(0x0);
+        let mut _b1099927: Any = _b1099925.clone();
+        let mut _b1099928: Any = _b1099926.clone();
+        let mut _b1099929: Any = Nullish::Undefined.to_any();
+        '_loop1015: loop {
+            let _b1069816: Any = _b1099927.clone();
+            let _b1069817: Any = _b1099928.clone();
+            if Any::to_boolean(&(Any::lt(_b1069817.clone(), (Any::dot_index(&_b993, Index::String(&LITERAL_6)).end())?))?) {
+                let _b1004: Any = (Any::call_refs(&Any::lend_argument(_args, 0), &[&(Any::dot_index(&_b993, Index::Number(Any::number_value(_b1069817.clone())?)).end())?, &_b1069816]))?;
+                if Any::to_boolean(&(Any::dot_index(&_b1004, Index::Element(0)).end())?) {
+                    let _b1099930: Any = (Any::dot_index(&_b1004, Index::Element(1)).end())?;
+                    _b1099929 = _b1099930.clone();
+                    break '_loop1015;
                 } else {
-                    let _b1104145: Any = (Any::dot(_b1006.clone(), f64_any(0x3ff0000000000000)).end())?;
-                    let _b1104146: Any = (_b1073959.clone() + f64_any(0x3ff0000000000000))?;
-                    _b1104141 = _b1104145.clone();
-                    _b1104142 = _b1104146.clone();
-                    continue '_loop1017;
+                    let _b1099931: Any = (Any::dot_index(&_b1004, Index::Element(1)).end())?;
+                    let _b1099932: Any = (_b1069817.clone() + f64_any(0x3ff0000000000000))?;
+                    _b1099927 = _b1099931.clone();
+                    _b1099928 = _b1099932.clone();
+                    continue '_loop1015;
                 }
             } else {
-                let _b1104147: Any = (Any::call_refs(Any::argument(_args, 1), &[&_b1073958]))?;
-                _b1104143 = _b1104147.clone();
-                break '_loop1017;
+                let _b1099933: Any = (Any::call_refs(&Any::lend_argument(_args, 1), &[&_b1069816]))?;
+                _b1099929 = _b1099933.clone();
+                break '_loop1015;
             }
         }
-        let _b1073977: Any = _b1104143.clone();
-        Ok(_b1073977)
-    } fjs_1020 }, length: 4, text: Some(&LITERAL_120) }; Function::from_static(&VALUE).to_any() })].to_object().to_any();
-    Ok(_b1021)
+        let _b1069835: Any = _b1099929.clone();
+        Ok(_b1069835)
+    } fjs_1018 }, length: 4, text: Some(&LITERAL_113) }; Function::from_static(&VALUE).to_any() })].to_object().to_any();
+    Ok(_b1019)
 }
 
 /*

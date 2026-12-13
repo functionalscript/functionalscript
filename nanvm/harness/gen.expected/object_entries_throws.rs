@@ -19,7 +19,7 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_2: StaticString = ascii("default");
     static LITERAL_3: StaticString = ascii("expected");
     let _b1: Any = builtin_object_entries.clone();
-    Ok([(String::from_static(&LITERAL_1), [(String::from_static(&LITERAL_2), [spread_object([spread_entries(Nullish::Null.to_any())]), (Any::call_refs(_b1.clone(), &[&Nullish::Null.to_any()]))?].to_array().to_any())].to_object().to_any()), (String::from_static(&LITERAL_3), Nullish::Undefined.to_any())].to_object().to_any())
+    Ok([(String::from_static(&LITERAL_1), [(String::from_static(&LITERAL_2), [spread_object([spread_entries(Nullish::Null.to_any())]), (Any::call_refs(&_b1, &[&Nullish::Null.to_any()]))?].to_array().to_any())].to_object().to_any()), (String::from_static(&LITERAL_3), Nullish::Undefined.to_any())].to_object().to_any())
 }
 
 #[rustfmt::skip]

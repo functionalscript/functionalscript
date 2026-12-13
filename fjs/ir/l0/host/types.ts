@@ -180,6 +180,13 @@ export type Counting = {
      * a call.
      */
     readonly bind?: (exports: WebAssembly.Exports) => boolean
+    /**
+     * Admits each first box of a long string or a long bigint into the IR
+     * heap, as `own` makes one, once the bound program's `init` ran, and
+     * roots it while the host keeps it (no-Rust 7e5): no row of the program
+     * reads a string or a long bigint of the host's.
+     */
+    readonly admitFirst?: () => void
 }
 
 /** The readers of an IR array's items that a host calls, as {@link Counting.bind} finds them. */
@@ -196,4 +203,123 @@ export type ArgsReaders = {
         readonly take_thrown: () => bigint
         readonly host_value: (v: bigint) => bigint
     } | null
+    /**
+     * The Heap's bracket, where the program links one (no-Rust L3): the
+     * program's entries enter and leave it themselves, so a host that calls
+     * one reads `depth` first, and after a trap that it catches gives up
+     * what the call abandoned with `recover_to` of that depth.
+     */
+    readonly bracket: {
+        readonly depth: () => number
+        readonly recover_to: (d: number) => unknown
+    } | null
+    /**
+     * Any's readers of a value of the IR's (no-Rust 7c1), where Any holds
+     * arrays: an export's result, and each item of a call's arguments, stay
+     * the IR's, and the host reads them through these.
+     */
+    readonly values: {
+        readonly host_kind: (v: bigint) => number
+        readonly host_units: (s: bigint) => number
+        readonly host_units_length: (s: bigint) => number
+        readonly host_raw_item: (c: bigint, i: number) => bigint
+        readonly host_raw_key: (o: bigint, i: number) => bigint
+        readonly host_crossed: (v: bigint) => bigint
+        readonly host_big_count: (b: bigint) => number
+        readonly host_big_sign: (b: bigint) => number
+        readonly host_big_limbs: (b: bigint) => number
+        readonly forget: (v: bigint) => unknown
+    } | null
+}
+
+/**
+ * A value that the host admitted at entry and holds past the call: its
+ * box, which the host passes as a borrow, and, for an IR object, the root
+ * entry that owns it, so the recount after a caught throw keeps it
+ * ([host-held-roots.md](../../../../doc/sasha-gil/ir/host-held-roots.md#51-contract-prop), E1).
+ * `null` where the box is the host's own.
+ */
+export type Admitted = {
+    readonly box: bigint
+    readonly handle: number | null
+}
+
+/**
+ * What the host borrows a value of the IR's in: live until the host gives
+ * that value back, the result that held it or the arguments of the host's
+ * call.
+ */
+export type Scope = {
+    /**
+     * Mutable on purpose (AGENTS.md "Types are readonly" exception, for
+     * reviewer sign-off on #4515): a borrow ends when the host gives back
+     * the value it came in, after every wrapper made in it was handed out,
+     * so the end has to reach wrappers the host already holds. Each wrapper
+     * keeps the scope object and checks this field at each call; the host
+     * that made the scope is the only writer, and turns it `false` once.
+     */
+    live: boolean
+    /**
+     * The root entries (`heap.hold`) of results of calls of IR functions
+     * borrowed in this scope that hold IR functions (no-Rust 7e5): a
+     * function in such a result is borrowed as long as the function that
+     * answered it, so its result stays held until the scope ends, and the
+     * host that ends the scope gives each entry back. With each entry,
+     * the host's own values that the result reaches, which the host pins
+     * until then, as a kept function's (Codex P1 on #4552). Mutable for
+     * the reason `live` is; only the host's calls push to it.
+     */
+    readonly holds: { readonly handle: number, readonly pinned: readonly HostReference[] }[]
+}
+
+/**
+ * A reference to a host's own value that the IR heap holds: the bits of
+ * the value (`cell`), and the block of the IR heap that holds it
+ * (`holder`, its bits as unsigned, or `-1n` for a value that is itself the
+ * host's) with its slot there (`at`).
+ */
+export type HostReference = {
+    readonly holder: bigint
+    readonly at: number
+    readonly cell: bigint
+}
+
+/**
+ * A host's calls of functions of the IR heap (no-Rust 7c2b,
+ * host-boundary-inventory.md D2, D4, D9): the program's `any.host_call`,
+ * `heap.root`, `heap.hold` (a root that no call owns, for a kept
+ * function), `heap.unroot`, `any.host_dup` and `any.forget`; `args`,
+ * which admits the arguments of a call as one rooted IR array; `admit`,
+ * which copies a container that a host's function answers into the IR
+ * heap, as an owned box (D9); `read`,
+ * which reads a call's result; and `caught`, which answers the value that a
+ * trapped call threw.
+ */
+export type IrFunctions = {
+    readonly exports: WebAssembly.Exports
+    readonly readers: ArgsReaders
+    readonly bracket: ArgsReaders['bracket']
+    readonly call: (f: bigint, args: bigint) => bigint
+    readonly root: (b: bigint) => number
+    readonly hold: (b: bigint) => number
+    readonly unroot: (h: number) => bigint
+    readonly dup: (b: bigint) => bigint
+    readonly forget: (b: bigint) => unknown
+    readonly length: (f: bigint) => number
+    readonly args: (xs: readonly unknown[]) => Admitted
+    readonly admit: (v: unknown, borrowed?: (v: unknown) => bigint | null) => bigint
+    readonly read: (r: bigint, memo?: Map<bigint, unknown>, scope?: Scope) => unknown
+    readonly caught: (e: unknown) => unknown
+    /**
+     * The references to the host's own values that an IR value reaches
+     * (no-Rust 7c2b, Codex P1 on #4515), each named by the IR block that
+     * holds it and its slot there, and `pin`, which raises (`1`) or lowers
+     * (`-1`) the pins of each, so a caught throw's recover leaves what a
+     * kept function or a held result still holds. A reference that two
+     * pinned values reach, through one shared block, raises the count at
+     * which the host keeps its value once, as the block holds it once
+     * (Codex P2 on #4515).
+     */
+    readonly reached: (b: bigint) => readonly HostReference[]
+    readonly pin: (references: readonly HostReference[], by: 1 | -1) => void
 }

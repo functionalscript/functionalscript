@@ -2,7 +2,8 @@
 
 use nanvm_lib::vm::unstable::{f64_any, strict_eq};
 use nanvm_lib::vm::{
-    Any, Function, StaticFunction, StaticString, String, ToAny, ToArray, ToObject, Values, ascii,
+    Any, Function, Index, StaticFunction, StaticString, String, ToAny, ToArray, ToObject, Values,
+    ascii,
 };
 
 #[rustfmt::skip]
@@ -29,11 +30,11 @@ pub fn module() -> Result<Any, Any> {
         let mut _b3830: Any = [f64_any(0x0), f64_any(0x0)].to_array().to_any();
         '_loop25: while Any::to_boolean(&{
             let _b3831: Any = _b3830.clone();
-            (Any::lt((Any::dot(_b3831.clone(), f64_any(0x0)).end())?, Any::argument(_args, 0)))?
+            (Any::lt((Any::dot_index(&_b3831, Index::Element(0)).end())?, Any::argument(_args, 0)))?
         }) {
             let _b2118: Any = _b3830.clone();
-            let _b19: Any = ((Any::dot(_b2118.clone(), f64_any(0x0)).end())? + f64_any(0x3ff0000000000000))?;
-            let _b3832: Any = [_b19.clone(), ((Any::dot(_b2118.clone(), f64_any(0x3ff0000000000000)).end())? + _b19.clone())?].to_array().to_any();
+            let _b19: Any = ((Any::dot_index(&_b2118, Index::Element(0)).end())? + f64_any(0x3ff0000000000000))?;
+            let _b3832: Any = [_b19.clone(), ((Any::dot_index(&_b2118, Index::Element(1)).end())? + _b19.clone())?].to_array().to_any();
             _b3830 = _b3832.clone();
         }
         let _b2119: Any = _b3830;
@@ -54,5 +55,5 @@ pub fn module() -> Result<Any, Any> {
         Ok(_b3677)
     } fjs_46 }, length: 1, text: Some(&LITERAL_2) };
     let _b46: Any = Function::from_static(&FUNCTION_46).to_any();
-    Ok([(String::from_static(&LITERAL_3), _b10.clone()), (String::from_static(&LITERAL_4), [(Any::call_refs(_b10.clone(), &[&f64_any(0x4059000000000000)]))?, (Any::call_refs(_b28.clone(), &[&f64_any(0x4024000000000000)]))?, (Any::call_refs(_b46.clone(), &[&f64_any(0x4024000000000000)]))?].to_array().to_any()), (String::from_static(&LITERAL_5), _b46.clone()), (String::from_static(&LITERAL_6), _b28.clone())].to_object().to_any())
+    Ok([(String::from_static(&LITERAL_3), _b10.clone()), (String::from_static(&LITERAL_4), [(Any::call_refs(&_b10, &[&f64_any(0x4059000000000000)]))?, (Any::call_refs(&_b28, &[&f64_any(0x4024000000000000)]))?, (Any::call_refs(&_b46, &[&f64_any(0x4024000000000000)]))?].to_array().to_any()), (String::from_static(&LITERAL_5), _b46.clone()), (String::from_static(&LITERAL_6), _b28.clone())].to_object().to_any())
 }

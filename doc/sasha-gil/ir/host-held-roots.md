@@ -1,10 +1,15 @@
 # Host-held roots: reproduction, ownership model and proposed contract
 
-2026-12-10. Steps H0 to H2 of
-[`host-held-roots.md`](../../../fjs/ir/todo/host-held-roots.md): what
-fails, why, the ownership model behind it, and the fix proposed. Nothing
-here is decided and no code changes with it; the implementation (H3)
-waits for the owner's choices in [§7](#7-decisions-for-the-owner).
+2026-12-10. Steps H0 to H2 of the host-held roots task: what fails, why,
+the ownership model behind it, and the fix proposed.
+
+**Status (2026-12-11).** Sasha approved every recommendation of
+[§7](#7-decisions-for-the-owner) (D1 A2, D2, D3, D4 keeping E2, D5 as
+revised). Built: B and C in #4496, A in #4497. The contract E1 to E5 is
+now in [heap.md, The root table](./heap.md#the-root-table), and the task's
+`todo/` is deleted. What stays open moves to L3 (§8): the brackets inside
+the export entries, the result in flight at a pending recount in `leave`,
+and durable roots taken during a call (D4).
 It follows the step 7a inventory of #4462
 ([`host-boundary-inventory.md`](./host-boundary-inventory.md),
 §3.2 and §6), which found the defect.
@@ -262,8 +267,12 @@ mirrors NaNVM's `free_born(mark+1..=at)`; once no NaNVM handle is parked
 - **E1.** Each owned reference to an IR block that the host holds across
   a point where a recount can run is exactly one root-table entry.
 - **E2.** An entry survives a `recover` when it was taken while no call
-  was open; one taken during a call is that call's, and its abandonment
-  revokes it.
+  was open; one that `root` takes during a call is that call's, and its
+  abandonment revokes it. One that `heap.hold` takes is no call's at any
+  depth and outlives every `recover`, until the host unroots it: the host
+  takes it for what it keeps past a call that may be abandoned, a kept IR
+  function or a result it read (no-Rust 7c2b, D4, on
+  [#4515](https://github.com/functionalscript/functionalscript/pull/4515)).
 - **E3.** The host passes the box of a live entry as a borrow; it stays
   valid until that entry is unrooted.
 - **E4.** `root` takes only a box that names an IR block, on both heaps.

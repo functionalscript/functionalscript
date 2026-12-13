@@ -6,9 +6,9 @@ import { assert, assertEq, assertOk, assertStructurallySame } from '../../assert
 import { parse } from '../../rtti/parse/module.f.js'
 import { checks, checksSchema, platform, platformSchema, smartJobs } from './module.f.js'
 import { uses } from '../common/module.f.js'
+import { miseInstall } from '../mise/module.f.js'
 import { installNode } from '../node/module.f.js'
-import { jobTimeout, rust } from '../config/module.f.js'
-import { nanvmWasmCommands } from '../rust/module.f.js'
+import { images, jobTimeout, rust } from '../config/module.f.js'
 import { entry } from '../../types/object/entry/module.f.js'
 import { compare as selfCompare, prepare as selfPrepare, writes as selfWrites } from '../self_compile/module.f.js'
 
@@ -34,6 +34,7 @@ const stepWith = (source, run) => {
 }
 
 const mise = uses('jdx/mise-action')
+const fetchCache = /** @type {const} */ ('git fetch --depth 1 origin build-cache:build-cache build-cache:refs/remotes/origin/build-cache')
 const nodeVersion = /** @type {const} */ ({ run: 'test "$(mise exec -- node --version)" = "v26.13.0"' })
 const tscVersion = /** @type {const} */ ({ run: 'test "$(mise exec -- tsc --version)" = "Version 7.0.2"' })
 const install = /** @type {const} */ ({ run: 'mise exec -- npm ci' })
@@ -74,9 +75,98 @@ export const proof = /** @type {const} */ ({
         ])
         assertOk(parse(checksSchema)(result))
     },
-    /** mise supplies Node before init; cache hits still skip check prerequisites. */
+    /** Lookup runs once, with read permission, and suppresses partial hits on failure. */
+    lookup: () => {
+        const sources = /** @type {const} */ ({
+            deno: job([mise, suite]),
+            node: job([mise, pack]),
+            'macos-arm': { ...job([mise, suite]), if: "github.event_name == 'merge_group'", needs: ['prepare'] },
+        })
+        const jobs = smartJobs(sources)
+        const lookup = jobs.lookup
+        assert(lookup !== undefined)
+        assertEq(lookup['runs-on'], images.ubuntu.arm)
+        assertStructurallySame(lookup.permissions, { contents: 'read' })
+        assertStructurallySame(lookup.outputs, {
+            'hit-deno': "${{ steps.lookup.outcome == 'success' && steps.lookup.outputs.hit-deno }}",
+            'hit-node': "${{ steps.lookup.outcome == 'success' && steps.lookup.outputs.hit-node }}",
+            'hit-macos-arm': "${{ steps.lookup.outcome == 'success' && steps.lookup.outputs.hit-macos-arm }}",
+        })
+        assertStructurallySame(lookup.steps, [
+            { ...uses('actions/checkout', { 'fetch-depth': '1' }), id: 'checkout', 'continue-on-error': true },
+            { ...miseInstall.step, id: 'mise', 'continue-on-error': true },
+            { run: fetchCache, 'continue-on-error': true, id: 'fetch' },
+            {
+                id: 'lookup',
+                if: "steps.checkout.outcome == 'success' && steps.mise.outcome == 'success' && steps.fetch.outcome == 'success'",
+                run: 'mise exec -- npm start ci lookup',
+                shell: 'bash',
+                'continue-on-error': true,
+            },
+        ])
+        assertStructurallySame(jobs.deno?.needs, ['lookup'])
+        assertEq(jobs.deno?.if, "${{ !cancelled() && (needs.lookup.result != 'success' || needs.lookup.outputs.hit-deno != 'true') }}")
+        assertStructurallySame(jobs['macos-arm']?.needs, ['prepare', 'lookup'])
+        assertEq(jobs['macos-arm']?.if, "${{ !cancelled() && needs.prepare.result == 'success' && (github.event_name == 'merge_group') && (needs.lookup.result != 'success' || needs.lookup.outputs.hit-macos-arm != 'true') }}")
+        assertStructurallySame(jobs.node?.needs, ['lookup'])
+        assertEq(jobs.node?.if, "${{ !cancelled() && (needs.lookup.result != 'success' || needs.lookup.outputs.hit-node != 'true') }}")
+    },
+    /** A producer runs, unchanged and uncached, exactly when a consumer misses. */
+    tarballDependency: () => {
+        const producer = job([mise, install, pack])
+        const jobs = smartJobs({
+            node: job([mise, suite]),
+            package: { ...job([consumer]), needs: ['pack'] },
+        }, { pack: producer })
+        assertStructurallySame(Object.keys(jobs), ['lookup', 'node', 'package', 'pack'])
+        assertStructurallySame(Object.keys(jobs.lookup?.outputs ?? {}), ['hit-node', 'hit-package'])
+        assertEq(jobs.node?.if, "${{ !cancelled() && (needs.lookup.result != 'success' || needs.lookup.outputs.hit-node != 'true') }}")
+        assertStructurallySame(jobs.pack, {
+            ...producer,
+            needs: ['lookup'],
+            if: "${{ !cancelled() && (needs.lookup.result != 'success' || needs.lookup.outputs.hit-package != 'true') }}",
+        })
+        assertStructurallySame(jobs.package?.needs, ['pack', 'lookup'])
+        assertEq(jobs.package?.if, "${{ !cancelled() && needs.pack.result == 'success' && (needs.lookup.result != 'success' || needs.lookup.outputs.hit-package != 'true') }}")
+    },
+    /** Coverage and consumer checks finish before either job touches its success record. */
+    wholeJobReports: () => {
+        const coverage = /** @type {const} */ ([uses('actions/checkout'), mise, install, { run: 'mise exec -- npm start cov node' }])
+        const validation = /** @type {const} */ ([installNode({ 'package-manager-cache': 'false' }), consumer])
+        const jobs = smartJobs({
+            cov: job(coverage),
+            package: { ...job(validation), needs: ['node'] },
+            node: job([mise, pack]),
+        })
+        for (const [id, original, cli] of /** @type {const} */ ([
+            ['cov', coverage, 'mise exec -- npm start ci'],
+            ['package', validation, 'npm start ci'],
+        ])) {
+            const result = entry(jobs, id)
+            assert(result !== undefined)
+            assertStructurallySame(result.permissions, { contents: 'write' })
+            assertStructurallySame(result.steps.slice(0, original.length), original)
+            const tail = result.steps.slice(original.length)
+            assert(tail.every(step => step['continue-on-error'] === true))
+            assert(tail.every(step => step['working-directory'] === undefined))
+            const success = /** @type {const} */ ("success() && github.actor != 'dependabot[bot]' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)")
+            const ready = id === 'package' ? `${success} && steps.checkout.outcome == 'success'` : success
+            assertStructurallySame(tail.slice(0, -2), id === 'package' ? [
+                { ...uses('actions/checkout', { 'fetch-depth': '1' }), id: 'checkout', if: success, 'continue-on-error': true },
+                { run: fetchCache, 'continue-on-error': true, if: ready },
+            ] : [])
+            const recorded = stepWith(result, `${cli} report job`)
+            assertEq(tail.at(-2), recorded)
+            assertEq(tail.at(-1)?.run, `${cli} publish`)
+            assertEq(recorded.if, ready)
+            assertEq(tail.at(-1)?.if, ready)
+            assertEq(recorded.env?.GIT_AUTHOR_NAME, 'github-actions[bot]')
+            assertEq(tail.at(-1)?.env?.GIT_COMMITTER_NAME, 'github-actions[bot]')
+        }
+    },
+    /** mise supplies Node before init and cache hits skip check prerequisites. */
     bootstrap: () => {
-        const source = cached([mise, installNode(), uses('actions/checkout'), nodeVersion, install, suite])
+        const source = cached([mise, installNode(), uses('actions/checkout'), nodeVersion, install, suite], 'ubuntu-intel')
         assertStructurallySame(source.permissions, { contents: 'write' })
         assertStructurallySame(source.steps[0], uses('actions/checkout', { 'fetch-depth': '1' }))
         assertStructurallySame(source.steps[1], mise)
@@ -87,7 +177,7 @@ export const proof = /** @type {const} */ ({
         assertEq(stepWith(source, install.run).if, "steps.init.outputs.hit-suite != 'true'")
         assertEq(stepWith(source, suite.run).if, "steps.init.outputs.hit-suite != 'true'")
         assertEq(stepWith(source, 'mise exec -- npm start ci report suite').if, "steps.init.outputs.hit-suite != 'true'")
-        assertEq(stepWith(source, 'git fetch --depth 1 origin build-cache:build-cache build-cache:refs/remotes/origin/build-cache')['continue-on-error'], true)
+        assertEq(stepWith(source, fetchCache)['continue-on-error'], true)
         const publish = stepWith(source, 'mise exec -- npm start ci publish')
         assertEq(publish['continue-on-error'], true)
         assert(publish.if?.includes('always()') === true)
@@ -100,6 +190,11 @@ export const proof = /** @type {const} */ ({
             GIT_COMMITTER_NAME: 'github-actions[bot]',
             GIT_COMMITTER_EMAIL: '41898282+github-actions[bot]@users.noreply.github.com',
         })
+        const report = stepWith(source, 'mise exec -- npm start ci report job')
+        assertEq(report.if, publish.if?.replaceAll('always()', 'success()'))
+        assertEq(report['continue-on-error'], true)
+        assertStructurallySame(report.env, stepWith(source, 'mise exec -- npm start ci report suite').env)
+        assertEq(source.steps.at(-2), report)
         assertEq(source.steps.at(-1), publish)
     },
     /** A cache failure leaves the remaining checks strict and able to run. */
@@ -132,26 +227,18 @@ export const proof = /** @type {const} */ ({
         assertEq(stepWith(source, tscVersion.run).if, "steps.init.outputs.hit-tsc != 'true'")
         assertEq(source.steps.find(step => step.id === 'init')?.env, undefined)
     },
-    /** Even all source-check hits must build and upload a new tarball. */
-    artifactBuildStaysUncached: () => {
-        const upload = uses('actions/upload-artifact', { name: 'package-tarball', path: '${{ runner.temp }}/consumer/*.tgz' })
-        const source = cached([
-            mise, nodeVersion, tscVersion, install, tsc, compile, fjsSuite,
-            { run: 'mkdir "$RUNNER_TEMP/consumer"' }, pack, upload,
-        ])
-        for (const run of [nodeVersion.run, tscVersion.run, install.run, 'mkdir "$RUNNER_TEMP/consumer"', pack.run]) {
-            assertEq(stepWith(source, run).if, undefined)
+    /** No step of the source job outlives its checks: dependencies and the compiler pin wait for a miss. */
+    prerequisitesFollowTheirChecks: () => {
+        const source = cached([mise, nodeVersion, tscVersion, install, tsc, compile, fjsSuite])
+        const miss = /** @type {(id: string) => string} */ (id => `steps.init.outputs.hit-${id} != 'true'`)
+        const all = ['tsc', 'compile', 'suite'].map(miss).join(' || ')
+        for (const [run, condition] of /** @type {const} */ ([
+            [nodeVersion.run, all], [install.run, all], [tscVersion.run, miss('tsc')],
+            [tsc.run, miss('tsc')], [compile.run, miss('compile')], [fjsSuite.run, miss('suite')],
+        ])) {
+            assertEq(stepWith(source, run).if, condition)
         }
-        const uploaded = source.steps.find(step => step.uses === upload.uses)
-        assert(uploaded !== undefined)
-        assertEq(uploaded.if, undefined)
-        assert(source.steps.indexOf(stepWith(source, pack.run)) < source.steps.indexOf(uploaded))
-        for (const [run, id] of /** @type {const} */ ([[tsc.run, 'tsc'], [compile.run, 'compile'], [fjsSuite.run, 'suite']])) {
-            assertEq(stepWith(source, run).if, `steps.init.outputs.hit-${id} != 'true'`)
-        }
-        assert(!source.steps.some(step => step.run === 'mise exec -- npm start ci report package'))
         assert(!source.steps.some(step => step.if?.includes('hit-package') === true))
-        assertStructurallySame(checks('node', job([pack, upload, consumer])), [])
     },
     dependencyAstCheckStaysUncached: () => {
         const steps = /** @type {const} */ ([mise, nodeVersion, suite, deps])
@@ -165,6 +252,7 @@ export const proof = /** @type {const} */ ({
         assertStructurallySame(checks('node', job(steps)), checks('node', job([mise, nodeVersion, suite])))
         assertStructurallySame(source.steps.filter(step => step.run?.startsWith('mise exec -- npm start ci report ')).map(step => step.run), [
             'mise exec -- npm start ci report suite',
+            'mise exec -- npm start ci report job',
         ])
     },
     /** Uncached generator and injected demo work still gets its mise environment. */
@@ -181,14 +269,9 @@ export const proof = /** @type {const} */ ({
         assertEq(stepWith(source, 'mise exec -- npm run gen').if, undefined)
         assertEq(stepWith(source, 'mise -E spidermonkey exec -- custom-generator').if, undefined)
         assertEq(stepWith(source, 'git add -A && git diff --cached --exit-code').if, undefined)
-        assertEq(source.steps.filter(step => step.run?.startsWith('mise exec -- npm start ci report ')).length, 1)
-    },
-    /** NaNVM's `.wasm` build and its proofs read Rust and JavaScript, so neither is a cached check. */
-    nanvmWasmStaysUncached: () => {
-        const steps = nanvmWasmCommands.map(c => ({ run: `mise exec -- ${c}` }))
-        const source = cached([mise, nodeVersion, suite, ...steps])
-        for (const { run } of steps) { assertEq(stepWith(source, run).if, undefined) }
-        assertStructurallySame(checks('node', job([mise, nodeVersion, suite, ...steps])), checks('node', job([mise, nodeVersion, suite])))
+        assertEq(source.steps.filter(step => step.run?.startsWith('mise exec -- npm start ci report ')).length, 2)
+        assertEq(source.steps.at(-3)?.run, 'git add -A && git diff --cached --exit-code')
+        assertEq(source.steps.at(-2)?.run, 'mise exec -- npm start ci report job')
     },
     /** Rust and SpiderMonkey never inherit the JavaScript suite's success. */
     independentChecks: () => {
@@ -246,11 +329,13 @@ export const proof = /** @type {const} */ ({
             assertEq(source.steps.filter(step => step.run === 'mise exec -- npm start ci report suite').length, 1)
         }
     },
-    /** An unclassified operation runs and certifies nothing. */
+    /** Unclassified work is reusable only through a whole-job hit. */
     unknown: () => {
         const source = cached([{ run: 'custom-command' }, {}])
         assertEq(stepWith(source, 'custom-command').if, undefined)
-        assertEq(source.steps.filter(step => step.run?.startsWith('mise exec -- npm start ci report ')).length, 0)
+        assertStructurallySame(source.steps.filter(step => step.run?.startsWith('mise exec -- npm start ci report ')).map(step => step.run), [
+            'mise exec -- npm start ci report job',
+        ])
         assertStructurallySame(checks('empty', job([])), [])
         assertStructurallySame(smartJobs({}), {})
     },

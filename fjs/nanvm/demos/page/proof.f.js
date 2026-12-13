@@ -19,7 +19,7 @@ import { ioError, notImplemented } from '../../../effects/module.f.js'
 import { run } from '../../../effects/mock/module.f.js'
 import { utf8 } from '../../../text/module.f.js'
 import { error, ok } from '../../../types/result/module.f.js'
-import { buildDirectory, decode, heapChange, init, initWithIr, irL0Path, irModulePath, irPlace, irMemoryRatio, irRatio, loadWithIr, memoryRatio, modulesReady, signedBytes, jsOutput, load, milliseconds, notPrecise, placeName, ratio, rounded, roundedBytes, runBoth, runIr, runJs, runWasm, rustMarkedPath, rustPath, samplePath, update, view, wasmDemo, wasmPath, watPath } from './module.f.js'
+import { buildDirectory, decode, heapChange, init, initWithIr, irModulePath, irPlace, irMemoryRatio, irRatio, loadWithIr, memoryRatio, modulesReady, signedBytes, jsOutput, load, milliseconds, notPrecise, placeName, ratio, rounded, roundedBytes, runBoth, runIr, runJs, runWasm, rustMarkedPath, rustPath, samplePath, update, view, wasmDemo, wasmPath, watPath } from './module.f.js'
 import { entry } from '../../../types/object/entry/module.f.js'
 import { toJson } from '../../../media/json/module.f.js'
 
@@ -76,7 +76,7 @@ const page = (files, wasm, sandbox = 'ok', heap = 1024, ir = null) => ({
         return [s, text === undefined ? error(ioError({ message: `${path}: HTTP 404` })) : ok(text)]
     },
     instantiate: path => s => [s, wasm === null ? error(ioError({ message: `${path}: HTTP 404` })) : ok(wasm)],
-    instantiateIr: (_l0, _program, _name) => s => [s, ir === null ? error(ioError({ message: 'IR: HTTP 404' })) : ok(ir)],
+    instantiateIr: (_program, _name) => s => [s, ir === null ? error(ioError({ message: 'IR: HTTP 404' })) : ok(ir)],
     sandbox: f => s => [s,
         sandbox === 'notImplemented' ? error(notImplemented('sandbox'))
         : sandbox === 'thrown' ? ok({ result: error('boom'), duration: 0 })
@@ -107,9 +107,8 @@ export const proof = {
         assertEq(rustMarkedPath('hello'), 'nanvm/demos/wasm/hello.rs.marked')
         assertEq(wasmPath, `${buildDirectory}/nanvm_demos.wasm`)
         assertEq(watPath('hello'), `${buildDirectory}/hello.wat.marked`)
-        assertEq(irL0Path, `${buildDirectory}/nanvm_l0_wasm.wasm`)
         assertEq(irModulePath('collatz'), `${buildDirectory}/collatz.ir.wasm`)
-        assertStructurallySame(irPlace('sort'), { l0Path: irL0Path, modulePath: irModulePath('sort'), exportName: 'run' })
+        assertStructurallySame(irPlace('sort'), { modulePath: irModulePath('sort'), exportName: 'run' })
         assertEq(init.ir, null)
     },
     load: () => {
@@ -332,8 +331,8 @@ export const proof = {
         const irInst = { invoke: () => ({ value: 'hi', memory: 0x1_0000, growth: 0x1_0000, time: 1 }), startup: 3 }
         const irReady = { ...ready, ir: ok(irInst) }
         const three = text(view('hi')(perform(page(files, instance([0x68, 0x69]), 'ok', 1024, irInst))(runBoth({ ...hi, ir: irPlace('hi') })(irReady))))
-        assert(three.includes('IR→WASM startup (fetch and compile L0 + program): 3.0 ms'))
-        assert(three.includes('WebAssembly (IR → NaNVM, linkAny and linkString)'))
+        assert(three.includes('IR→WASM startup (fetch and compile the program): 3.0 ms'))
+        assert(three.includes('WebAssembly (IR on a JavaScript host, linkAny and linkString)'))
         assert(three.includes('Linear memory of the module so far: 65536 bytes'))
         assert(three.includes('Linear memory added by the run: +65536 bytes'))
         assert(three.includes('IR→WASM running time, as a multiple of the JavaScript one'))

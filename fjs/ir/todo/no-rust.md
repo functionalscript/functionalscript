@@ -29,11 +29,12 @@ steps.
       IR path (#4405, #4406, #4413, #4416), with host proofs.
 - [ ] Verify number-row imports and check [bigint residuals](./bigint-in-ir.md)
       beyond the benchmark inputs.
-- [ ] Consolidate [the loader](../l0/host/todo/one-loader.md) and supply
-      memory, table and trap services independently.
+- [x] Consolidate [the loader](../l0/host/todo/one-loader.md) and supply
+      memory, table and trap services independently (no-Rust 7e).
 - [ ] Follow [step 7](../../../doc/sasha-gil/ir/no-rust.md#the-order)
       through host calls, throws, heap recovery and removal of crossings.
       Step 7a's inventory and the decisions it asks for:
       [host-boundary-inventory.md](../../../doc/sasha-gil/ir/host-boundary-inventory.md);
-      its defect is [host-held-roots.md](./host-held-roots.md).
+      its defect, now fixed, is
+      [host-held-roots.md](../../../doc/sasha-gil/ir/host-held-roots.md).
 - [ ] Demonstrate standalone execution and settle the optional test host.
