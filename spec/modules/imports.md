@@ -14,9 +14,6 @@ An `import` statement selects exports from another module's complete export
 object. The exported name selects the property; an alias changes only its local
 binding. Named-only modules need no default export.
 
-The completed [named-import proposal](../named-imports.md) records the design
-scope and language-designer authorization.
-
 - The selected export must exist, even when its binding is unused. A present
   export whose value is `undefined` is valid; an absent export is an error.
 - A selection reads an own property of the export object, so a built-in
@@ -109,6 +106,11 @@ See
 ## Examples
 
 The compiler demo offers the programs `imports` in [`module.f.js`](./module.f.js), each with its real output.
+
+## Approval
+
+The completed [named-import proposal](../design/named-imports.md) records the design
+scope and language-designer authorization.
 
 ## Reference
 
