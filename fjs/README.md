@@ -25,7 +25,7 @@ for commands, aliases and copyable examples.
 | Command | Description | Documentation |
 |---------|-------------|---------------|
 | `test`   | Run the FunctionalScript test suite | [emergent_testing](emergent_testing/README.md) |
-| `compile`| Compile a FunctionalScript module to JavaScript or JSON; with no arguments, check every `.f.js` | [compiler](compiler/README.md) |
+| `compile`| Compile a FunctionalScript module to JSON, DataJS, FunctionalScript, EDAG or Rust; with no arguments, check every `.f.js` | [compiler](compiler/README.md) |
 | `deps`   | Export syntax-AST module dependencies to `_deps.json` | [deps](deps/README.md) |
 | `cas`    | Content-addressable storage operations (`add`, `get`, `list`) | [cas](cas/README.md) |
 | `mcp`    | Run an MCP server over stdio exposing the CAS and Evo as tools | [mcp](mcp/README.md) |
