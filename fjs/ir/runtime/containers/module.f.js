@@ -561,6 +561,14 @@ const functionsOf = (block, holder, held) => [
             if_(lt(shl(i_, n(1n)), slots), call('self', 'load_key', [slotOf(po, shl(i_, n(1n)))]), trap('not an index')))))],
     // A new owner of `v` crossed as a host reads it, for a kind that the host does not read itself (4).
     ['host_crossed', fn([['v', any]], any, v => call('self', 'nanvm_item', [call('self', 'keep', [v])]))],
+    // The host's admission of its values (no-Rust 7c2, host-boundary-inventory.md D3, D9): a new string of the IR
+    // heap of `len` units, which the host writes at `host_units` before the string is read, and a new owner of `v`,
+    // for a value that the host admits again in the same pass. A length past the most units is out of memory.
+    ['host_string', fn([['len', u(32)]], string, len => if_(le(len, n(unitsMost)),
+        let_('hs', seal(string, or(n(IR_STRING), call('Heap', 'alloc', [n(stringType), add(shl(len, n(1n)), n(4n))]))), r =>
+            let_('hsized', memoryOf('store32', [blockTerm(unseal(r)), len]), () => r)),
+        misuse('out of memory')))],
+    ['host_dup', fn([['v', any]], any, v => call('self', 'keep', [v]))],
     // A builder of NaNVM's, with the items of `a`, of either heap, pushed in their order, each crossed into NaNVM.
     ['push_all', fn([own('b', builder), ['a', array]], builder, (b, a) => if_(isIrArrayTerm(unseal(a)),
         let_('pa', call('Heap', 'check', [block(unseal(a))]), pa => sizes(pa, alen =>
@@ -592,7 +600,7 @@ export const holdsOf = (holder, more, held) => ({
     functions: block => [...functionsOf(block, holder, held), ...bigintFunctions(block), ...numberFunctions(block), ...more.functions(block)],
     exports: [
         'root_constant', 'nanvm_copy', 'nanvm_object', 'ir_object', 'array_begin', 'array_push', 'array_append', 'array_seal',
-        'object_begin', 'object_push', 'object_seal', 'length', 'item', 'host_item', 'host_value', 'host_kind', 'host_units', 'host_units_length', 'host_raw_item', 'host_raw_key', 'host_crossed', 'push_all', 'find', 'key', 'join', ...bigintRows, 'bigint_length',
+        'object_begin', 'object_push', 'object_seal', 'length', 'item', 'host_item', 'host_value', 'host_kind', 'host_units', 'host_units_length', 'host_raw_item', 'host_raw_key', 'host_crossed', 'host_string', 'host_dup', 'push_all', 'find', 'key', 'join', ...bigintRows, 'bigint_length',
         ...numberRows,
         ...more.exports,
     ],
