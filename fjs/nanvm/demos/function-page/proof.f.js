@@ -167,8 +167,18 @@ export const proof = {
         const previous = { ...ready, wasm: ok(stale), calls: [calls(made(['threw', '"negative"']), made(['threw', '"negative"']))] }
         const again = perform(page({}, null))(runCalls(plus2)(previous))
         assertStructurallySame(again.calls?.[0].wasm, made(['returned', '3']))
-        const refused = { ...previous, calls: [calls(error('no js'), error('trap'))] }
-        assertStructurallySame(perform(page({}, null))(runCalls(plus2)(refused)).calls?.[0].wasm, made(['returned', '3']))
+    },
+    failedInstantiation: () => {
+        const stale = { ...instance('stale'), freshExports: () => instance('3').exports }
+        const previous = { ...ready, wasm: ok(stale), calls: [calls(error('no js'), error('trap'))] }
+        const failed = perform(page({}, null, 'thrown'))(runCalls(plus2)(previous))
+        assertStructurallySame(failed.calls?.[0].wasm, error('could not instantiate the module: boom'))
+        assertStructurallySame(failed.calls?.[1].wasm, error('could not instantiate the module: boom'))
+        assertStructurallySame(failed.calls?.[0].js, made(['threw', '"boom"']))
+        const retry = perform(page({}, null))(runCalls(plus2)(failed))
+        assertStructurallySame(retry.calls?.[0].wasm, made(['returned', '3']))
+        const unavailable = perform(page({}, null, 'notImplemented'))(runCalls(plus2)(previous))
+        assertStructurallySame(unavailable.calls?.[0].wasm, error('operation not implemented: sandbox'))
     },
     runCalls: () => {
         const called = perform(page({}, null))(runCalls(plus2)(ready))

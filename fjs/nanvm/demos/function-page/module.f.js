@@ -52,7 +52,7 @@
  */
 
 import { sandbox } from '../../../effects/common/module.f.js'
-import { errorMessage, mapStep, pureOk, resultStep, step } from '../../../effects/module.f.js'
+import { errorMessage, mapStep, pureError, pureOk, resultMapStep, resultStep, step } from '../../../effects/module.f.js'
 import { error, ok } from '../../../types/result/module.f.js'
 import { generate } from '../../../types/array/module.f.js'
 import { entry as objectEntry } from '../../../types/object/entry/module.f.js'
@@ -208,27 +208,39 @@ const each = (inputs, f) => inputs.length === 0
     : step(f(inputs[0]), first => mapStep(each(inputs.slice(1), f), rest => [first, ...rest]))
 
 /**
+ * A trap skips Rust's stack cleanup. Start the next run with a clean
+ * instance of the compiled module, outside the timed calls.
+ *
+ * @type {(state: State) => Effect<Sandbox, WasmInstance, string>}
+ */
+const instanceForRun = ({ wasm, calls }) => {
+    if (wasm[0] !== 'ok') { return pureError(wasm[0] === 'loading' ? 'the module has not loaded yet' : wasm[1]) }
+    const instance = wasm[1]
+    if (!calls?.some(({ wasm }) => wasm[0] === 'error' || wasm[1].outcome[0] === 'threw')) { return pureOk(instance) }
+    return resultMapStep(sandbox(instance.freshExports), r => {
+        if (r[0] === 'error') { return error(errorMessage(r[1])) }
+        const { result } = /** @type {SandboxResult<WasmInstance['exports']>} */ (r[1])
+        return result[0] === 'error'
+            ? error(`could not instantiate the module: ${String(result[1])}`)
+            : ok({ ...instance, exports: result[1] })
+    })
+}
+
+/**
  * Calls the sample with each input, as JavaScript and then as WebAssembly;
  * the WebAssembly calls only once the module has loaded the sample.
  *
  * @type {(sample: FunctionSample) => (state: State) => Effect<Sandbox, State, never>}
  */
-export const runCalls = ({ place, entry }) => state => {
-    // A trap skips Rust's stack cleanup. Start the next run with a clean
-    // instance of the compiled module, outside the timed calls.
-    const previous = state.wasm
-    const wasm = previous[0] === 'ok' && state.calls?.some(({ wasm }) => wasm[0] === 'error' || wasm[1].outcome[0] === 'threw')
-        ? ok({ ...previous[1], exports: previous[1].freshExports() })
-        : previous
-    const caller = wasm[0] === 'ok'
-        ? wasmCaller(placeName(place))(wasm[1])
-        : pureOk(error(wasm[0] === 'loading' ? 'the module has not loaded yet' : wasm[1]))
+export const runCalls = ({ place, entry }) => state => resultStep(instanceForRun(state), wasm => {
+    const caller = wasm[0] === 'ok' ? wasmCaller(placeName(place))(wasm[1]) : pureOk(wasm)
     return step(caller, c => mapStep(
         each(place.calls.map(([input]) => input), input => step(callJs(entry)(input), js => mapStep(
             c[0] === 'ok' ? c[1](input) : pureOk(c),
             /** @type {(wasm: Result<Call, string>) => Calls} */ (w => ({ input, js, wasm: w }))))),
-        calls => ({ ...state, wasm, calls })))
-}
+        // Keep the compiled module available for a retry if instantiation failed.
+        calls => ({ ...state, wasm: wasm[0] === 'ok' ? wasm : state.wasm, calls })))
+})
 
 /** What a call did, as a sentence. @type {(outcome: Outcome) => string} */
 export const outcomeText = ([kind, text]) => `${kind === 'returned' ? 'Returned' : 'Threw'} ${text}`
