@@ -47,7 +47,7 @@ const fast = text => assertOk(sourceOf(text)).fast
 export const proof = {
     linkedName: () => assertEq(linkedName('add'), 'l1.add'),
     linkedAnyName: () => assertEq(linkedAnyName('kind'), 'any.kind'),
-    linkedAnyHostNames: () => assertEq(linkedAnyHostNames.join(' '), 'any.ir_object any.forget any.length any.host_item any.host_value any.host_kind any.host_units any.host_units_length any.host_raw_item any.host_raw_key any.host_crossed any.host_string any.host_dup any.array_begin any.array_push any.array_seal any.object_begin any.object_push any.object_seal any.function_length any.host_frame_length any.host_frame_item any.big_alloc any.big_finish any.host_big_count any.host_big_sign any.host_big_limbs'),
+    linkedAnyHostNames: () => assertEq(linkedAnyHostNames.join(' '), 'any.ir_object any.forget any.length any.host_kind any.host_units any.host_units_length any.host_raw_item any.host_raw_key any.host_string any.host_dup any.array_begin any.array_push any.array_seal any.object_begin any.object_push any.object_seal any.function_length any.host_frame_length any.host_frame_item any.big_alloc any.big_finish any.host_big_count any.host_big_sign any.host_big_limbs'),
     // A call of the module's own, a code of it and a read of its constant, at any depth; nothing of an interface.
     uses: () => assertEq(uses(everyKind(k => k)).join(), 'add,add,#c0'),
     link: () => {
@@ -552,15 +552,13 @@ export const proof = {
         assertOk(checkPlain(bracketed))
         assertEq(assertError(linkBrackets({ ...linked, functions: [...linked.functions, [bracketBodyName('one'), fn([], f64, lit(f64c, 2))]] })),
             `${bracketBodyName('one')} is already a function or constant of the program`)
-        // each code that the program hands the host as a function's entry gets a bracketed entry: Any's
-        // `make_crossable` takes it as its entry, Any's `make_function` becomes `make_crossable` of the code and of it,
-        // and L0's `Functions.make_function` takes it in the code's place
+        // each code that the program hands the host as the entry of a function of the host's gets a bracketed entry:
+        // L0's `Functions.make_function` takes it in the code's place; Any's `make_function` makes a function of the IR
+        // heap, which the host calls through `any.host_call`, so it stays as it is (S2)
         const c = fn([['x', f64]], f64, x => x)
         const frame = lit(f64c, 0)
         const makers = /** @type {const} */ ([
             ['c', c],
-            ['any.make_crossable', fn([], f64, lit(f64c, 0))],
-            ['m1', fn([], f64, () => call('self', 'any.make_crossable', [codeOf('c'), codeOf('c'), frame]))],
             ['m2', fn([], f64, () => call('self', 'any.make_function', [codeOf('c'), frame]))],
             ['m3', fn([], f64, () => call('Functions', 'make_function', [codeOf('c'), frame]))],
         ])
@@ -573,14 +571,11 @@ export const proof = {
         assertEq(assertOk(linkBrackets(noConstants)).constants?.length, 0)
         /** The body of the function `name` of `made`. @type {(name: string) => import('../../types.ts').Term} */
         const bodyOf = name => assertNotNullish(made.functions.find(([k]) => k === name))[1].body
-        assertStructurallySame(bodyOf('m1'), call('self', 'any.make_crossable', [codeOf('c'), codeOf(bracketCodeName('c')), frame]))
-        assertStructurallySame(bodyOf('m2'), call('self', 'any.make_crossable', [codeOf('c'), codeOf(bracketCodeName('c')), frame]))
+        assertStructurallySame(bodyOf('m2'), call('self', 'any.make_function', [codeOf('c'), frame]))
         assertStructurallySame(bodyOf('m3'), call('Functions', 'make_function', [codeOf(bracketCodeName('c')), frame]))
         assertEq(uses(bodyOf(bracketCodeName('c'))).join(), `${linkedHeapName('enter')},c,${linkedHeapName('leave')}`)
         assertEq(made.functions.filter(([k]) => k.startsWith('bracket.code.')).map(([k]) => k).join(), bracketCodeName('c'))
-        // Any's `make_function` of a code where no `make_crossable` is linked, and a code that is no function, are refused
-        assertEq(assertError(linkBrackets({ ...linked, functions: [...linked.functions, makers[0], makers[3]] })),
-            'any.make_function is linked, but no any.make_crossable')
+        // a code that is no function is refused
         assertEq(assertError(linkBrackets({ ...linked, functions: [...linked.functions, ['m3', fn([], f64, () => call('Functions', 'make_function', [codeOf('nope'), frame]))]] })),
             'nope: a code that the host calls is no function of the program')
     },

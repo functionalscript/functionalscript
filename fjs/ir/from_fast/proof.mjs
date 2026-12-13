@@ -1740,9 +1740,8 @@ export const proof = {
         assertEq(heapExports.join(' '),
             linkedHeapHostNames.toSorted().join(' '))
         assertEq(hostAnyExports.join(' '), [...linkedAnyHostNames, ...linkedAnyEntryNames].toSorted().join(' '))
-        // linkHeap drops Heap and adds its Memory; Any adds Units and Words, which its host readers still cross with
-        // (S2 step 2b).
-        assertEq(m.imports.map(([k]) => k).join(' '), 'Ref Memory Units Words String BigInt Containers Functions Native')
+        // linkHeap drops Heap and adds its Memory; Any no longer adds Units or Words: nothing crosses into NaNVM (S2).
+        assertEq(m.imports.map(([k]) => k).join(' '), 'Ref Memory String BigInt Containers Functions Native')
         assert(m.defines !== undefined && m.defines.name === 'Any')
         const names = m.functions.map(([k]) => k)
         assert(names.includes('l1.add') && names.includes('l1.toPrimitive'))
@@ -1805,7 +1804,7 @@ export const proof = {
         const text = print({ ...m, imports: [] })
         assert(text.includes('fn #f1(#self: any.only(function), #args: any.only(array)) -> any ='))
         // function values are blocks of the IR heap by default, made and read through Any's module that holds them
-        assert(text.includes('any.make_function(') || text.includes('any.make_crossable('))
+        assert(text.includes('any.make_function('))
         assert(text.includes('any.frame(#self, 0)'))
     },
     // Each export of the closures answers what JavaScript answers, as the

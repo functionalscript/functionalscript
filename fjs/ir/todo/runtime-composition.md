@@ -116,7 +116,7 @@ for ordinary and abnormal release. A duplicate alone cannot survive recount.
 Investigate a compile-time slot walker for both a unit visitor and an
 iterative worklist. Preserve the differing effects of Any.dropOf,
 Containers.release_items/release_slots and Heap.eachItem/releaseItems,
-recountFunctions and release_copy. Audit Functions.make_crossable publishing
+recountFunctions and Heap's release_copy. Audit Functions.make_function publishing
 the final length before filling captures. Recovery visibility and metadata
 classification there remain questions.
 

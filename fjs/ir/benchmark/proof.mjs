@@ -157,17 +157,16 @@ const within = (compiled, list) => {
 /**
  * The functions that the programs import, all of them, by interface ABI
  * and name: a module imports only the functions of an interface that it
- * reaches (no-Rust 7d1), so this is what step 7 has left to retire. The
+ * reaches (no-Rust 7d1), so this is what step 7 has left to retire: since
+ * S2 step 2b only the host's references (`dup_ref`, `drop_ref`) and its
+ * functions (`length`, `call`, `text`), which are host capabilities. The
  * memory, the table and their bases are the loader's, which stay.
  *
  * @type {readonly string[]}
  */
 const staticImports = [
-    'fjs:l0.dup_ref', 'fjs:l0.drop_ref', 'fjs:l0.make_string',
-    'fjs:l0.make_bigint',
-    'fjs:l0.length', 'fjs:l0.item', 'fjs:l0.find',
-    'fjs:l0.begin_array', 'fjs:l0.begin_object', 'fjs:l0.push', 'fjs:l0.push_property', 'fjs:l0.seal', 'fjs:l0.join', 'fjs:l0.key',
-    'fjs:l0.length', 'fjs:l0.make_function', 'fjs:l0.call', 'fjs:l0.text',
+    'fjs:l0.dup_ref', 'fjs:l0.drop_ref',
+    'fjs:l0.length', 'fjs:l0.call', 'fjs:l0.text',
     'fjs:l0.memory', 'fjs:l0.table', 'fjs:l0.data_base', 'fjs:l0.table_base',
 ]
 

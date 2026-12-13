@@ -58,7 +58,8 @@ has the figure measured on 2026-12-04).
   another kind, still becomes a NaNVM bigint via Any's `nanvm_item`
   (`Words.make_bigint`); the bigint rows have no Native fallback since
   no-Rust 7c3. A long one's limbs are read in place
-  by `Words.make_bigint`.
+  by `Words.make_bigint`. Since S2 step 2b nothing crosses: `nanvm_bigint`
+  and `nanvm_item` are gone, and the host reads a short bigint itself.
 - [x] The import budget: `bigSum` calls nothing (B2a never-cross short
   export). Residual: optional `linkBigInt` (B2d).
 - [x] IR-owned zero-divisor throw for divide / remainder: `Functions.throw`

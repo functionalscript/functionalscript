@@ -63,8 +63,9 @@ export const proof = {
         assert(plain.includes('Arrays.array_begin(') && !plain.includes('Containers.begin_array('))
     },
     // A program makes its function values in the IR heap by default, through Any's module that holds them: a
-    // closure's frame is the IR heap's array, which its code reads through Any's `frame`. No code is wrapped to cross
-    // its result (S2): the host calls a function of the IR heap through `any.host_call` and reads its result as it is.
+    // closure's frame is the IR heap's array, which its code reads through Any's `frame`. No code is wrapped or
+    // bracketed for a copy of the host's (S2): the host calls a function of the IR heap through `any.host_call` and
+    // reads its result as it is.
     functions: () => {
         const on = programRuntime
         /** @type {string} */
@@ -72,12 +73,11 @@ export const proof = {
         const m = assertOk(over({}, text, on))
         const all = print({ imports: [], functions: m.functions, exports: [] })
         assert(m.functions.some(([k]) => k === 'any.make_function'))
-        // only Any's copy for NaNVM calls NaNVM's `make_function`
-        const own = print({ imports: [], functions: m.functions.filter(([k]) => !k.startsWith('any.')), exports: [] })
-        assert(!own.includes('Functions.make_function(') && all.includes('Functions.make_function('))
+        // nothing calls L0's `make_function`: no function of the IR heap has a copy of the host's (S2)
+        assert(!all.includes('Functions.make_function('))
         assert(all.includes('any.frame(#self, 0)'))
-        assert(!m.functions.some(([k]) => k.startsWith('cross.')))
-        assert(all.includes('any.nanvm_function('))
+        assert(!m.functions.some(([k]) => k.startsWith('cross.') || k.startsWith('bracket.code.')))
+        assert(!all.includes('any.nanvm_'))
         // the debug build's Any that holds function values checks each IR block's type
         assert(assertOk(over({}, text, { ...on, debug: true })).functions.some(([k]) => k === 'heap.type_of'))
     },
