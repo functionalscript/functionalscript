@@ -7,9 +7,9 @@
  * each, and releases them with `dropAdmitted`. A call that throws and the
  * host's `recover` run the recount; what the host holds must read back
  * after it, release must free it for reuse, and what an abandoned call made
- * must not grow the memory. The host brackets each call itself, `enter`
- * before and `leave` after a success, until the brackets move into the
- * export entries (no-Rust step 7, L3). The effect is the run on the host's
+ * must not grow the memory. Each export enters and leaves the Heap itself
+ * (no-Rust step 7, L3), so the outermost `leave` of a call after a recover
+ * runs the recount too. The effect is the run on the host's
  * WebAssembly engine, through its imports.
  *
  * Prefer `node --test` for this file
@@ -54,7 +54,7 @@ const text = [
 const compiled = (/** @type {boolean} */ debug) => {
     const errors = assertOk(errorTable(assertOk(sourceOf(readFileSync(here('../../../wasm/runtime/l1/error/module.f.js'), 'utf8'))).fast))
     const l1Source = assertOk(sourceOf(readFileSync(here('../../../wasm/runtime/l1/module.f.js'), 'utf8')))
-    const l1 = assertOk(lower(l1Whole, l1Runtime(errors))(l1Source.fast, l1Source.imports))
+    const l1 = assertOk(lower(l1Whole, { ...l1Runtime(errors), containers: true })(l1Source.fast, l1Source.imports))
     const { fast, imports } = assertOk(sourceOf(text))
     const program = assertOk(lower({}, { ...l1Runtime(errors), l1, debug, containers: true })(fast, imports))
     return new WebAssembly.Module(new Uint8Array(write(emit(assertOk(check(assertOk(lifetime(program))))))))
@@ -74,8 +74,8 @@ const traps = f => {
 
 /**
  * An instance of `module` on a counting host with the Heap bracket bound,
- * and a host that brackets each call: `enter` before, `leave` after a
- * success, the thrown value read and `recover` after a throw.
+ * whose exports bracket themselves (L3), and a host that reads the thrown
+ * value and recovers after a throw.
  *
  * @param {WebAssembly.Module} module
  */
@@ -91,14 +91,12 @@ const load = module => {
     assert(assertNotNullish(h.bind)(exports))
     const init = /** @type {() => void} */ (exports.init)
     init()
-    const leave = /** @type {() => void} */ (exports['heap.leave'])
     const memory = /** @type {WebAssembly.Memory} */ (h.imports.memory)
     /** The export `name` called with `args`: `['ok', value]` or `['threw', value]`. @type {(name: string, ...args: readonly bigint[]) => readonly [string, unknown]} */
     const call = (name, ...args) => {
         h.keep()
         try {
             const r = /** @type {(...xs: readonly bigint[]) => bigint} */ (exports[name])(...args)
-            leave()
             const v = h.read(r)
             h.imports.drop(r)
             return ['ok', v]
@@ -112,7 +110,7 @@ const load = module => {
         }
     }
     /** Admits one value, outside any call. @type {(v: unknown) => import('../../l0/host/types.ts').Admitted} */
-    const admit = v => admitHostObjects(exports, h.own, [v])[0]
+    const admit = v => admitHostObjects(exports, h.own, [v], { drop: h.imports.drop, memory: h.imports.memory })[0]
     /** Releases one admitted value. @type {(a: import('../../l0/host/types.ts').Admitted) => void} */
     const release = a => dropAdmitted(exports, h.imports.drop, a)
     /** A call that throws, abandoning what it made. */

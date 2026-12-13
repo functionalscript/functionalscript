@@ -3,8 +3,8 @@
 use nanvm_lib::sign::Sign;
 use nanvm_lib::vm::unstable::{f64_any, strict_eq, strict_ne};
 use nanvm_lib::vm::{
-    Any, Array, BigInt, Function, Nullish, Object, StaticBigInt, StaticFunction, StaticObject,
-    StaticString, String, ToAny, ToArray, ToObject, Values, ascii,
+    Any, Array, BigInt, Function, Index, Nullish, Object, StaticBigInt, StaticFunction,
+    StaticObject, StaticString, String, ToAny, ToArray, ToObject, Values, ascii,
 };
 
 const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
@@ -63,7 +63,7 @@ pub fn module() -> Result<Any, Any> {
         let _frame = Function::frame(_self);
         let _b35: Any = (Any::call_refs(&_frame.lend(0), &[&Any::lend_argument(_args, 0), &[f64_any(0x4008000000000000)].to_array().to_any(), &[f64_any(0x401c000000000000)].to_array().to_any()]))?;
         let _b38: Any = (Any::call_refs(&_frame.lend(0), &[&Any::lend_argument(_args, 0), &[f64_any(0x4008000000000000)].to_array().to_any(), &[f64_any(0x401c000000000000)].to_array().to_any()]))?;
-        Ok([(strict_eq((Any::dot(&_b35, f64_any(0x0)).end())?, (Any::dot(&_b35, f64_any(0x3ff0000000000000)).end())?))?, (strict_eq((Any::dot(&_b35.clone(), f64_any(0x4000000000000000)).end_call(&_frame.lend(1), || Ok(Array::default().to_any())))?, (Any::dot(&_b35, f64_any(0x0)).end())?))?, (strict_eq((Any::dot(&(Any::dot(&_b35, f64_any(0x0)).end())?, f64_any(0x3ff0000000000000)).end_call(&_frame.lend(1), || Ok(Array::default().to_any())))?, (Any::dot(&(Any::dot(&_b35, f64_any(0x0)).end())?, f64_any(0x0)).end())?))?, (strict_ne((Any::dot(&_b35, f64_any(0x0)).end())?, (Any::dot(&_b38, f64_any(0x0)).end())?))?, (Any::dot(&(Any::dot(&(Any::dot(&_b35, f64_any(0x0)).end())?, f64_any(0x0)).end())?, f64_any(0x0)).end())?].to_array().to_any())
+        Ok([(strict_eq((Any::dot_index(&_b35, Index::Element(0)).end())?, (Any::dot_index(&_b35, Index::Element(1)).end())?))?, (strict_eq((Any::dot_index(&_b35.clone(), Index::Element(2)).end_call(&_frame.lend(1), || Ok(Array::default().to_any())))?, (Any::dot_index(&_b35, Index::Element(0)).end())?))?, (strict_eq((Any::dot_index(&(Any::dot_index(&_b35, Index::Element(0)).end())?, Index::Element(1)).end_call(&_frame.lend(1), || Ok(Array::default().to_any())))?, (Any::dot_index(&(Any::dot_index(&_b35, Index::Element(0)).end())?, Index::Element(0)).end())?))?, (strict_ne((Any::dot_index(&_b35, Index::Element(0)).end())?, (Any::dot_index(&_b38, Index::Element(0)).end())?))?, (Any::dot_index(&(Any::dot_index(&(Any::dot_index(&_b35, Index::Element(0)).end())?, Index::Element(0)).end())?, Index::Element(0)).end())?].to_array().to_any())
     } fjs_58 }, 1, [_b30, runtime.clone()], Some(String::from_static(&LITERAL_4))).to_any();
     static FUNCTION_66: StaticFunction = StaticFunction { code: { fn fjs_66(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
         let _b9888: Any = f64_any(0x0);

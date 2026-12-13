@@ -4,8 +4,8 @@ use crate::harness::*;
 use nanvm_lib::sign::Sign;
 use nanvm_lib::vm::unstable::{f64_any, strict_ne, string_any, string_key};
 use nanvm_lib::vm::{
-    Array, BigInt, Function, Nullish, Object, StaticAny, StaticArray, StaticBigInt, StaticFunction,
-    StaticObject, StaticString, String, ToAny, ToArray, ToObject, Values, ascii,
+    Array, BigInt, Function, Index, Nullish, Object, StaticAny, StaticArray, StaticBigInt,
+    StaticFunction, StaticObject, StaticString, String, ToAny, ToArray, ToObject, Values, ascii,
 };
 
 const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
@@ -99,19 +99,19 @@ pub fn run() {
     check("functionBySameText", scope(|| {
         strict_ne({ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_2(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
             let _b101: Any = Any::rest(_args, 0).to_any();
-            Any::dot(&_b101, f64_any(0x0)).end()
+            Any::dot_index(&_b101, Index::Element(0)).end()
         } fjs_2 }, length: 0, text: Some(&LITERAL_9) }; Function::from_static(&VALUE).to_any() }, { static VALUE: StaticFunction = StaticFunction { code: { fn fjs_5(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
             let _b218: Any = Any::rest(_args, 0).to_any();
-            Any::dot(&_b218, f64_any(0x0)).end()
+            Any::dot_index(&_b218, Index::Element(0)).end()
         } fjs_5 }, length: 0, text: Some(&LITERAL_9) }; Function::from_static(&VALUE).to_any() })
     }), true.to_any());
     check("functionBySameTextSwapped", scope(|| {
         strict_ne({ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_2(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
             let _b101: Any = Any::rest(_args, 0).to_any();
-            Any::dot(&_b101, f64_any(0x0)).end()
+            Any::dot_index(&_b101, Index::Element(0)).end()
         } fjs_2 }, length: 0, text: Some(&LITERAL_9) }; Function::from_static(&VALUE).to_any() }, { static VALUE: StaticFunction = StaticFunction { code: { fn fjs_5(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
             let _b218: Any = Any::rest(_args, 0).to_any();
-            Any::dot(&_b218, f64_any(0x0)).end()
+            Any::dot_index(&_b218, Index::Element(0)).end()
         } fjs_5 }, length: 0, text: Some(&LITERAL_9) }; Function::from_static(&VALUE).to_any() })
     }), true.to_any());
 }

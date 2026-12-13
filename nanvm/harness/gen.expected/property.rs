@@ -2,7 +2,7 @@
 
 use nanvm_lib::vm::unstable::f64_any;
 use nanvm_lib::vm::{
-    Any, Object, StaticAny, StaticObject, StaticString, String, ToAny, ToObject, ascii,
+    Any, Index, Object, StaticAny, StaticObject, StaticString, String, ToAny, ToObject, ascii,
 };
 
 #[rustfmt::skip]
@@ -12,7 +12,7 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_1: StaticString = ascii("default");
     static LITERAL_2: StaticString = ascii("a");
     static LITERAL_3: StaticString = ascii("expected");
-    Ok([(String::from_static(&LITERAL_0), [(String::from_static(&LITERAL_1), (Any::dot(&{ static VALUE: StaticObject = StaticObject(&[(&LITERAL_2, StaticAny::Number(f64::from_bits(0x4045000000000000)))]); Object::from_static(&VALUE).to_any() }, String::from_static(&LITERAL_2).to_any()).end())?)].to_object().to_any()), (String::from_static(&LITERAL_3), f64_any(0x4045000000000000))].to_object().to_any())
+    Ok([(String::from_static(&LITERAL_0), [(String::from_static(&LITERAL_1), (Any::dot_index(&{ static VALUE: StaticObject = StaticObject(&[(&LITERAL_2, StaticAny::Number(f64::from_bits(0x4045000000000000)))]); Object::from_static(&VALUE).to_any() }, Index::String(&LITERAL_2)).end())?)].to_object().to_any()), (String::from_static(&LITERAL_3), f64_any(0x4045000000000000))].to_object().to_any())
 }
 
 #[rustfmt::skip]

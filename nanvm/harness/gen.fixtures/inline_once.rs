@@ -2,8 +2,8 @@
 
 use nanvm_lib::vm::unstable::{f64_any, strict_eq};
 use nanvm_lib::vm::{
-    Any, Function, Nullish, Object, StaticFunction, StaticObject, StaticString, String, ToAny,
-    ToArray, ToObject, Values, ascii,
+    Any, Function, Index, Nullish, Object, StaticFunction, StaticObject, StaticString, String,
+    ToAny, ToArray, ToObject, Values, ascii,
 };
 
 #[rustfmt::skip]
@@ -168,7 +168,7 @@ pub fn module() -> Result<Any, Any> {
         let _b239: Any = Function::function_with_text({ fn fjs_239(_self: &Function, _args: Values<'_>) -> Result<Any, Any> {
             let _b66944: Any = Any::rest(_args, 1).to_any();
             Any::argument(_args, 0) + ({
-                let _b233: Any = (Any::dot(&_b66944, f64_any(0x0)).end())?;
+                let _b233: Any = (Any::dot_index(&_b66944, Index::Element(0)).end())?;
                 if Any::to_boolean(&(strict_eq(_b233.clone(), Nullish::Undefined.to_any()))?) { (Any::argument(_args, 0) * f64_any(0x4000000000000000))? } else { _b233.clone() }
             })
         } fjs_239 }, 1, [], Some(String::from_static(&LITERAL_26))).to_any();

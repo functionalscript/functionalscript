@@ -27,10 +27,10 @@ The manager emits one `hit-<job>` flag per job. Only a successful lookup with
 an explicit `true` can skip work. Missing outputs, a missing branch or a failed
 lookup leave the jobs enabled.
 
-The `node` and `package` jobs have separate records. A `package` miss requires
-a fresh tarball, so `node` runs when either record is missing. The consumer
-runs only on a `package` miss and only after `node` succeeds. If both records
-hit, GitHub skips both jobs. A `cov` hit skips the entire coverage run,
+The `pack` job has no record: a cache of successes restores no tarball. It
+runs on a `package` miss, and the consumer runs only then and only after
+`pack` succeeds. On a `package` hit GitHub skips both. The `node` record
+decides `node` alone. A `cov` hit skips the entire coverage run,
 including planning and batch synchronization.
 
 ## Individual check inputs and keys
@@ -68,9 +68,9 @@ On a job miss, `cov` checks its own
 Generated-file drift checks and the WASM demo rebuild have no individual
 cache entries. They run whenever their containing jobs run.
 
-Whenever `node` runs, it packs and uploads the tarball. It runs `npm ci` and
-checks the TypeScript version so `prepack` can emit declarations even when
-all source checks hit. The `package` job validates this run's artifact in a
+Whenever `pack` runs, it runs `npm ci`, checks the TypeScript version so
+`prepack` can emit declarations, then packs and uploads the tarball; none of
+its steps is gated. The `package` job validates this run's artifact in a
 clean temporary directory. Only after all consumer checks pass can it check
 out the source for cache reporting and publication.
 
@@ -152,9 +152,9 @@ from the same repository configuration used by the CI generator. It takes no
 arguments and needs no custom environment variables or generated settings files.
 Initialization writes one hit flag per check to `$GITHUB_OUTPUT` and saves the
 original check manifests under `$RUNNER_TEMP`.
-A shared install runs when any dependent cached check misses, or when uncached
-packing requires it. Package production and consumer validation use the artifact
-handoff described above rather than a shared successful-check gate.
+A shared install runs when any dependent cached check misses. Package
+production and consumer validation use the artifact handoff described above
+rather than a shared successful-check gate.
 
 `npm start ci report <check>` stores a check's manifest after it succeeds.
 For example, `node` records its `npm start t` result as `suite`. The command

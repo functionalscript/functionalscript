@@ -9,7 +9,6 @@ import { uses } from '../common/module.f.js'
 import { miseInstall } from '../mise/module.f.js'
 import { installNode } from '../node/module.f.js'
 import { images, jobTimeout, rust } from '../config/module.f.js'
-import { nanvmWasmCommands } from '../rust/module.f.js'
 import { entry } from '../../types/object/entry/module.f.js'
 import { compare as selfCompare, prepare as selfPrepare, writes as selfWrites } from '../self_compile/module.f.js'
 
@@ -112,16 +111,23 @@ export const proof = /** @type {const} */ ({
         assertStructurallySame(jobs.node?.needs, ['lookup'])
         assertEq(jobs.node?.if, "${{ !cancelled() && (needs.lookup.result != 'success' || needs.lookup.outputs.hit-node != 'true') }}")
     },
-    /** A consumer miss needs a fresh tarball even when the source job hit. */
+    /** A producer runs, unchanged and uncached, exactly when a consumer misses. */
     tarballDependency: () => {
+        const producer = job([mise, install, pack])
         const jobs = smartJobs({
-            node: job([mise, suite, pack]),
-            package: { ...job([consumer]), needs: ['node'] },
+            node: job([mise, suite]),
+            package: { ...job([consumer]), needs: ['pack'] },
+        }, { pack: producer })
+        assertStructurallySame(Object.keys(jobs), ['lookup', 'node', 'package', 'pack'])
+        assertStructurallySame(Object.keys(jobs.lookup?.outputs ?? {}), ['hit-node', 'hit-package'])
+        assertEq(jobs.node?.if, "${{ !cancelled() && (needs.lookup.result != 'success' || needs.lookup.outputs.hit-node != 'true') }}")
+        assertStructurallySame(jobs.pack, {
+            ...producer,
+            needs: ['lookup'],
+            if: "${{ !cancelled() && (needs.lookup.result != 'success' || needs.lookup.outputs.hit-package != 'true') }}",
         })
-        assertStructurallySame(jobs.node?.needs, ['lookup'])
-        assertEq(jobs.node?.if, "${{ !cancelled() && (needs.lookup.result != 'success' || needs.lookup.outputs.hit-node != 'true' || needs.lookup.outputs.hit-package != 'true') }}")
-        assertStructurallySame(jobs.package?.needs, ['node', 'lookup'])
-        assertEq(jobs.package?.if, "${{ !cancelled() && needs.node.result == 'success' && (needs.lookup.result != 'success' || needs.lookup.outputs.hit-package != 'true') }}")
+        assertStructurallySame(jobs.package?.needs, ['pack', 'lookup'])
+        assertEq(jobs.package?.if, "${{ !cancelled() && needs.pack.result == 'success' && (needs.lookup.result != 'success' || needs.lookup.outputs.hit-package != 'true') }}")
     },
     /** Coverage and consumer checks finish before either job touches its success record. */
     wholeJobReports: () => {
@@ -221,27 +227,18 @@ export const proof = /** @type {const} */ ({
         assertEq(stepWith(source, tscVersion.run).if, "steps.init.outputs.hit-tsc != 'true'")
         assertEq(source.steps.find(step => step.id === 'init')?.env, undefined)
     },
-    /** Once scheduled, the producer builds and uploads even when all its individual checks hit. */
-    artifactBuildStaysUncached: () => {
-        const upload = uses('actions/upload-artifact', { name: 'package-tarball', path: '${{ runner.temp }}/consumer/*.tgz' })
-        const source = cached([
-            mise, nodeVersion, tscVersion, install, tsc, compile, fjsSuite,
-            { run: 'mkdir "$RUNNER_TEMP/consumer"' }, pack, upload,
-        ])
-        for (const run of [nodeVersion.run, tscVersion.run, install.run, 'mkdir "$RUNNER_TEMP/consumer"', pack.run]) {
-            assertEq(stepWith(source, run).if, undefined)
+    /** No step of the source job outlives its checks: dependencies and the compiler pin wait for a miss. */
+    prerequisitesFollowTheirChecks: () => {
+        const source = cached([mise, nodeVersion, tscVersion, install, tsc, compile, fjsSuite])
+        const miss = /** @type {(id: string) => string} */ (id => `steps.init.outputs.hit-${id} != 'true'`)
+        const all = ['tsc', 'compile', 'suite'].map(miss).join(' || ')
+        for (const [run, condition] of /** @type {const} */ ([
+            [nodeVersion.run, all], [install.run, all], [tscVersion.run, miss('tsc')],
+            [tsc.run, miss('tsc')], [compile.run, miss('compile')], [fjsSuite.run, miss('suite')],
+        ])) {
+            assertEq(stepWith(source, run).if, condition)
         }
-        const uploaded = source.steps.find(step => step.uses === upload.uses)
-        assert(uploaded !== undefined)
-        assertEq(uploaded.if, undefined)
-        assert(source.steps.indexOf(stepWith(source, pack.run)) < source.steps.indexOf(uploaded))
-        for (const [run, id] of /** @type {const} */ ([[tsc.run, 'tsc'], [compile.run, 'compile'], [fjsSuite.run, 'suite']])) {
-            assertEq(stepWith(source, run).if, `steps.init.outputs.hit-${id} != 'true'`)
-        }
-        assert(!source.steps.some(step => step.run === 'mise exec -- npm start ci report package'))
         assert(!source.steps.some(step => step.if?.includes('hit-package') === true))
-        assert(source.steps.indexOf(uploaded) < source.steps.indexOf(stepWith(source, 'mise exec -- npm start ci report job')))
-        assertStructurallySame(checks('node', job([pack, upload, consumer])), [])
     },
     dependencyAstCheckStaysUncached: () => {
         const steps = /** @type {const} */ ([mise, nodeVersion, suite, deps])
@@ -275,13 +272,6 @@ export const proof = /** @type {const} */ ({
         assertEq(source.steps.filter(step => step.run?.startsWith('mise exec -- npm start ci report ')).length, 2)
         assertEq(source.steps.at(-3)?.run, 'git add -A && git diff --cached --exit-code')
         assertEq(source.steps.at(-2)?.run, 'mise exec -- npm start ci report job')
-    },
-    /** NaNVM's `.wasm` build and its proofs read Rust and JavaScript, so neither is a cached check. */
-    nanvmWasmStaysUncached: () => {
-        const steps = nanvmWasmCommands.map(c => ({ run: `mise exec -- ${c}` }))
-        const source = cached([mise, nodeVersion, suite, ...steps])
-        for (const { run } of steps) { assertEq(stepWith(source, run).if, undefined) }
-        assertStructurallySame(checks('node', job([mise, nodeVersion, suite, ...steps])), checks('node', job([mise, nodeVersion, suite])))
     },
     /** Rust and SpiderMonkey never inherit the JavaScript suite's success. */
     independentChecks: () => {

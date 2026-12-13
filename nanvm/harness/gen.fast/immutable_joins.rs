@@ -2,8 +2,8 @@
 
 use nanvm_lib::vm::unstable::f64_any;
 use nanvm_lib::vm::{
-    Any, Function, Nullish, Object, StaticAny, StaticFunction, StaticObject, StaticString, String,
-    ToAny, ToArray, ToObject, Values, ascii,
+    Any, Function, Index, Nullish, Object, StaticAny, StaticFunction, StaticObject, StaticString,
+    String, ToAny, ToArray, ToObject, Values, ascii,
 };
 
 #[rustfmt::skip]
@@ -50,8 +50,8 @@ pub fn module() -> Result<Any, Any> {
         } fjs_0 }, 1, [Any::argument(_args, 3)], Some(String::from_static(&LITERAL_5))).to_any();
         if Any::to_boolean(&Any::argument(_args, 0)) {
             let _b4: Any = (Any::call_refs(&Any::lend_argument(_args, 2), &[]))?;
-            let _b5: Any = (Any::dot(&_b4, String::from_static(&LITERAL_6).to_any()).end())?;
-            if Any::to_boolean(&(Any::dot(&_b4, String::from_static(&LITERAL_7).to_any()).end())?) { return Any::dot(&_b4, String::from_static(&LITERAL_8).to_any()).end(); }
+            let _b5: Any = (Any::dot_index(&_b4, Index::String(&LITERAL_6)).end())?;
+            if Any::to_boolean(&(Any::dot_index(&_b4, Index::String(&LITERAL_7)).end())?) { return Any::dot_index(&_b4, Index::String(&LITERAL_8)).end(); }
             return Any::call_refs(&_b2408, &[&_b5]);
         }
         Any::call_refs(&_b2408, &[&Any::lend_argument(_args, 1)])
@@ -82,9 +82,9 @@ pub fn module() -> Result<Any, Any> {
             } fjs_22 }, 1, [_b1466.clone()], Some(String::from_static(&LITERAL_5))).to_any();
             if Any::to_boolean(&_b1463) {
                 let _b11: Any = (Any::call_refs(&_b1465, &[]))?;
-                let _b12: Any = (Any::dot(&_b11, String::from_static(&LITERAL_6).to_any()).end())?;
+                let _b12: Any = (Any::dot_index(&_b11, Index::String(&LITERAL_6)).end())?;
                 let _b2278: Any = _b12.clone();
-                if Any::to_boolean(&(Any::dot(&_b11, String::from_static(&LITERAL_7).to_any()).end())?) { return Any::dot(&_b11, String::from_static(&LITERAL_8).to_any()).end(); }
+                if Any::to_boolean(&(Any::dot_index(&_b11, Index::String(&LITERAL_7)).end())?) { return Any::dot_index(&_b11, Index::String(&LITERAL_8)).end(); }
                 return Any::call_refs(&_b2417, &[&_b12]);
             }
             Any::call_refs(&_b2417, &[&_b1464])

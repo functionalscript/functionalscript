@@ -16,7 +16,6 @@ import { stepSchema, uses } from '../common/module.f.js'
 import { images, jobTimeout } from '../config/module.f.js'
 import { miseDevelop, miseInstall } from '../mise/module.f.js'
 import { packageJobId } from '../node/module.f.js'
-import { nanvmWasmCommands } from '../rust/module.f.js'
 import { fromValues, values } from '../../types/set/module.f.js'
 import { compare as selfCompare, prepare as selfPrepare, writes as selfWrites } from '../self_compile/module.f.js'
 
@@ -119,7 +118,6 @@ const isEnvironmentSetup = step => isAction(step, 'jdx/mise-action')
 const checkId = (jobId, step) => {
     const run = command(step)
     return jobId === 'deno' || jobId === 'bun' ? 'suite'
-        : nanvmWasmCommands.some(c => c === run) ? undefined
         : run.startsWith('cargo ') ? 'rust'
         : run === 'node --test ./fjs/emergent_testing/js-only.mjs' || run === 'npm start t' ? 'suite'
         : run === 'tsc' ? 'tsc'
@@ -194,12 +192,12 @@ export const checks = (jobId, job) => {
  * An explicit status check keeps GitHub from skipping all required jobs
  * when lookup fails. Preserve the original job's prerequisites.
  *
- * A consumer miss requires this run's tarball even on a producer hit.
- * @type {(id: string, source: Job, hasConsumer: boolean) => {readonly needs: readonly string[], readonly if: string}}
+ * `required` names the cached jobs whose miss runs this one: a cached job
+ * itself, or every consumer of a producer.
+ * @type {(required: readonly string[], source: Job) => {readonly needs: readonly string[], readonly if: string}}
  */
-const jobGate = (id, source, hasConsumer) => {
+const jobGate = (required, source) => {
     const needs = source.needs ?? []
-    const required = id === 'node' && hasConsumer ? [id, packageJobId] : [id]
     const missing = required.map(name => `needs.lookup.outputs.hit-${name} != 'true'`).join(' || ')
     const conditions = /** @type {const} */ ([
         '!cancelled()',
@@ -239,14 +237,9 @@ const cachedSteps = (jobId, source) => {
     // version check must still run when all of the cacheable checks hit.
     const uncachedShell = work.some(step =>
         shellPrefixes.some(prefix => step.run?.startsWith(prefix) === true) && dependencies(jobId, ids, step).length === 0)
-    // A successful-check cache restores no tarball. Packing must run on every
-    // producer job, with the dependencies and compiler its prepack hook uses.
-    const packing = work.some(step => command(step).startsWith('npm pack '))
     const gated = work.flatMap((step, index) => {
         const depends = dependencies(jobId, ids, step)
-        const run = command(step)
-        const uncachedPrerequisite = uncachedShell && run.includes('node --version')
-            || packing && (run === 'npm ci' || run.includes('tsc --version'))
+        const uncachedPrerequisite = uncachedShell && command(step).includes('node --version')
         const condition = depends.length === 0 || uncachedPrerequisite
             ? {} : { if: misses(depends) }
         const own = checkId(jobId, step)
@@ -275,17 +268,27 @@ const cachedSteps = (jobId, source) => {
     ]
 }
 
-/** @type {(jobs: Jobs) => Jobs} */
-export const smartJobs = jobs => {
+/**
+ * `producers` are uncached: a successful-check cache restores no artifact, so
+ * a producer runs, with its own steps, whenever a cached job that needs it
+ * misses, and is skipped with them otherwise.
+ *
+ * @type {(jobs: Jobs, producers?: Jobs) => Jobs}
+ */
+export const smartJobs = (jobs, producers = {}) => {
     const entries = definedEntries(jobs)
     const ids = entries.map(([id]) => id)
     return {
         ...(ids.length === 0 ? {} : { lookup: lookupJob(ids) }),
         ...Object.fromEntries(entries.map(([id, job]) => [id, {
             ...job,
-            ...jobGate(id, job, ids.includes(packageJobId)),
+            ...jobGate([id], job),
             permissions: { contents: 'write' },
             steps: cachedSteps(id, job),
+        }])),
+        ...Object.fromEntries(definedEntries(producers).map(([id, job]) => [id, {
+            ...job,
+            ...jobGate(entries.flatMap(([consumer, { needs }]) => needs?.includes(id) === true ? [consumer] : []), job),
         }])),
     }
 }

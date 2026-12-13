@@ -63,21 +63,19 @@ uses `` `\0${key}\0` ``; its supported equivalent is
 `` `\u0000${key}\u0000` ``. Template support alone does not admit every existing
 template spelling.
 
-Every substitution is converted with [String](../../conversions/string/README.md), and its
-result is concatenated with the cooked chunks using left-associated binary
-`+`. For example, `` `hello ${a}!` `` has the same meaning and EDAG as
-`"hello " + String(a) + "!"`:
+The compiler converts each substitution with [String](../../conversions/string/README.md).
+It joins the conversions and nonempty cooked text chunks in source order
+with left-associated binary `+`. For example, `` `hello ${a}!` `` has the same
+meaning and EDAG as `"hello " + String(a) + "!"`.
 
 ```js
 ['+', ['+', 'hello ', ['String', A]], '!']
 ```
 
-Here `A` is the lowered expression for `a`. For chunks `s0` through `sn` and
-substitutions `e1` through `en`, lowering starts with `r = s0`. In source order,
-each substitution adds `r = ['+', r, ['String', lower(ei)]]`, then
-`r = ['+', r, si]`. Every chunk, including an empty one, is retained, and
-conversion is never folded away. Thus `` `${1}${2}` `` expands to
-`"" + String(1) + "" + String(2) + ""`, producing `"12"`.
+Here `A` is the lowered expression for `a`. Skipping empty text chunks
+preserves every conversion. A lone substitution `` `${x}` `` lowers to
+`String(x)`, and `` `${1}${2}` `` lowers to `String(1) + String(2)`, producing
+`"12"`.
 
 The result of a successful template evaluation is always a string. Evaluation
 or conversion failure propagates under [failure is one outcome](../../principles/README.md#failure-is-one-outcome):

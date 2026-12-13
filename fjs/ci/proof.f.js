@@ -15,7 +15,7 @@ import { images, jobTimeout, node, typescript, wasmPlatformTimeout } from './con
 import { rustPlatformCommands, wasmTargets } from './rust/module.f.js'
 import { empty } from '../types/bit_vec/module.f.js'
 import { definedEntries } from '../types/object/module.f.js'
-import { coverageSyncFlag, packageJob, packageJobId } from './node/module.f.js'
+import { coverageSyncFlag, packageJob, packageJobId, packJobId } from './node/module.f.js'
 import { entry } from '../types/object/entry/module.f.js'
 /** @type {(root: Dir, names: readonly string[]) => Dir} */
 const directory = (root, names) => names.reduce((dir, name) => {
@@ -41,7 +41,7 @@ const has = (gha, id, fragment) => entry(gha.jobs, id)?.steps.some(step => (step
 export const proof = {
     matrix: () => {
         const gha = generate(true)
-        assertEq(Object.keys(gha.jobs).length, 12)
+        assertEq(Object.keys(gha.jobs).length, 13)
         assertEq(gha.permissions.contents, 'read')
         assertEq(gha.concurrency?.['cancel-in-progress'], true)
         for (const o of /** @type {const} */ (['ubuntu', 'macos', 'windows'])) {
@@ -69,7 +69,7 @@ export const proof = {
         assert(!has(gha, 'spidermonkey', 'cargo '))
         assert(has(gha, 'spidermonkey', 'npm run sm c'))
         assert(has(gha, 'spidermonkey', 'npm run sm t'))
-        for (const command of ['tsc', 'npm start deps', 'npm start compile', 'npm start t', 'npm pack', 'npm run gen', 'git diff --cached --exit-code']) { assert(has(gha, 'node', command), command) }
+        for (const command of ['tsc', 'npm start deps', 'npm start compile', 'npm start t', 'npm run gen', 'git diff --cached --exit-code']) { assert(has(gha, 'node', command), command) }
         assert(has(gha, 'deno', 'deno test -A ./fjs/emergent_testing/fjs-only.mjs'))
         assert(has(gha, 'bun', 'bun test --timeout 30000 ./fjs/emergent_testing/fjs-only.mjs'))
     },
@@ -117,7 +117,7 @@ export const proof = {
     defaultsAndSmart: () => {
         const [state, result] = virtualAt({})(main())
         assertEq(exitCode(result), 0)
-        assertEq(Object.keys(workflow(state, 'gen.ci.yml').jobs).length, 12)
+        assertEq(Object.keys(workflow(state, 'gen.ci.yml').jobs).length, 13)
         assert(has(generate(true, () => [], true), 'node', 'ci init'))
         const [, queued] = virtualAt({})(ci({ nodeExtra: () => [], mergeQueueOnly: ['macos'] }))
         assertEq(exitCode(queued), 0)
@@ -133,7 +133,7 @@ export const proof = {
         }))
         assertEq(exitCode(added), 0)
         const own = workflow(long, 'gen.ci.yml')
-        assertEq(Object.keys(own.jobs).length, 15)
+        assertEq(Object.keys(own.jobs).length, 16)
         assertStructurallySame(own.jobs.standalone, standalone)
         assertEq(own.jobs.lookup?.outputs?.['hit-standalone'], undefined)
         assertStructurallySame(own.jobs['long-check']?.needs, ['lookup'])
@@ -145,16 +145,23 @@ export const proof = {
     artifactConsumer: () => {
         for (const smart of [false, true]) {
             const gha = generate(true, () => [], smart)
-            const producer = gha.jobs.node
+            const producer = entry(gha.jobs, packJobId)
             const consumer = entry(gha.jobs, packageJobId)
             assert(producer !== undefined && consumer !== undefined)
+            // The producer is gated on its consumer's miss alone, and caches nothing.
             assertStructurallySame(producer.needs, smart ? ['lookup'] : undefined)
-            assertEq(producer.if?.includes("needs.lookup.outputs.hit-package != 'true'"), smart ? true : undefined)
-            assertEq(has(gha, 'node', 'ci report job'), smart)
-            assertStructurallySame(consumer.needs, smart ? ['node', 'lookup'] : ['node'])
+            assertEq(producer.if, smart ? "${{ !cancelled() && (needs.lookup.result != 'success' || needs.lookup.outputs.hit-package != 'true') }}" : undefined)
+            assertEq(producer.permissions, undefined)
+            assertEq(producer['runs-on'], images.ubuntu.arm)
+            assertEq(producer['timeout-minutes'], jobTimeout)
+            assertEq(gha.jobs.lookup?.outputs?.['hit-pack'], undefined)
+            for (const cache of ['ci init', 'ci report', 'ci publish']) { assert(!has(gha, packJobId, cache)) }
+            assertEq(gha.jobs.node?.if?.includes('hit-package'), smart ? false : undefined)
+            assert(!has(gha, 'node', 'npm pack'))
+            assertStructurallySame(consumer.needs, smart ? [packJobId, 'lookup'] : [packJobId])
             assertEq(consumer['runs-on'], images.ubuntu.arm)
             assertEq(consumer['timeout-minutes'], jobTimeout)
-            assertEq(consumer.if?.includes("needs.node.result == 'success'"), smart ? true : undefined)
+            assertEq(consumer.if?.includes("needs.pack.result == 'success'"), smart ? true : undefined)
             assertStructurallySame(consumer.permissions, smart ? { contents: 'write' } : undefined)
             // Only after the clean consumer has passed may cache reporting check out the source.
             const original = packageJob(undefined).steps
@@ -169,21 +176,24 @@ export const proof = {
             assertEq(has(gha, packageJobId, 'ci publish'), smart)
             assert(!has(gha, packageJobId, 'ci init'))
             assert(!has(gha, packageJobId, 'npm pack'))
-            assert(!has(gha, 'node', ' good.mts'))
+            assert(!has(gha, packJobId, ' good.mts'))
             assert(!producer.steps.some(step => step['working-directory'] !== undefined || step.uses?.startsWith('actions/setup-node@')))
-            assert(!has(gha, 'node', 'ci report package'))
 
-            const pack = producer.steps.findIndex(step => step.run?.startsWith('mise exec -- npm pack '))
-            const drift = producer.steps.findIndex(step => step.run === 'git add -A && git diff --cached --exit-code')
-            const upload = producer.steps.findIndex(step => step.uses?.startsWith('actions/upload-artifact@'))
-            assert(pack >= 0 && pack < drift && drift < upload)
-            const productionSteps = producer.steps.filter(step => step.run === 'mise exec -- npm ci' || step.run?.includes('tsc --version') || step.run?.startsWith('mkdir ') || step.run?.startsWith('mise exec -- npm pack ') || step.uses?.startsWith('actions/upload-artifact@'))
-            assertEq(productionSteps.length, 5)
-            for (const step of productionSteps) {
+            assertStructurallySame(producer.steps.map(step => step.uses?.split('@')[0] ?? step.run), [
+                'actions/checkout',
+                'jdx/mise-action',
+                `test "$(mise exec -- node --version)" = "v${node}"`,
+                `test "$(mise exec -- tsc --version)" = "Version ${typescript.version}"`,
+                'mise exec -- npm ci',
+                'mkdir "$RUNNER_TEMP/consumer"',
+                'mise exec -- npm pack --pack-destination "$RUNNER_TEMP/consumer"',
+                'actions/upload-artifact',
+            ])
+            for (const step of producer.steps) {
                 assertEq(step.if, undefined)
                 assertEq(step['continue-on-error'], undefined)
             }
-            const artifact = producer.steps[Number(upload)]
+            const artifact = producer.steps.at(-1)
             assert(artifact !== undefined)
             assertEq(entry(assertNotNullish(entry(artifact, 'with')), 'name'), 'package-tarball')
             assertEq(entry(artifact, 'with')?.path, '${{ runner.temp }}/consumer/*.tgz')

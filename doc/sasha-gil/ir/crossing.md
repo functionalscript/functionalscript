@@ -319,7 +319,6 @@ tsc                                                      # 7.0.2, from the root
 (cd fjs/ir && npm start test)
 (cd fjs/ir && npm start cov node)                        # 100% for changed module.f.js
 (cd fjs/ir && node --test ../emergent_testing/js-only.mjs)
-node --test ./fjs/ir/l0/host/nanvm/nanvm.test.mjs        # needs NaNVM's .wasm
 npm start compile                                        # the FJS compiler, ~4 min
 node --test fjs/emergent_testing/js-only.mjs
 ```
