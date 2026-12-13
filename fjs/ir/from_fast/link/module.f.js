@@ -203,7 +203,7 @@ export const link = l1 => program => {
  *
  * @type {readonly string[]}
  */
-const containerReads = ['length', 'item', 'push_all', 'find', 'key', 'join']
+const containerReads = ['length', 'item', 'find', 'key', 'join']
 
 /**
  * Functions' functions that Any takes over where it holds function values: all of them, `throw` too, whose
@@ -224,7 +224,7 @@ export const linkedAnyName = name => `any.${name}`
  *
  * @type {readonly string[]}
  */
-export const linkedAnyHostNames = [linkedAnyName('ir_object'), linkedAnyName('forget'), linkedAnyName('length'), linkedAnyName('host_item'), linkedAnyName('host_value'), ...['host_kind', 'host_units', 'host_units_length', 'host_raw_item', 'host_raw_key', 'host_crossed', 'host_string', 'host_dup', 'array_begin', 'array_push', 'array_seal', 'object_begin', 'object_push', 'object_seal', 'function_length', 'host_frame_length', 'host_frame_item', 'big_alloc', 'big_finish', 'host_big_count', 'host_big_sign', 'host_big_limbs'].map(linkedAnyName)]
+export const linkedAnyHostNames = [linkedAnyName('ir_object'), linkedAnyName('forget'), linkedAnyName('length'), ...['host_kind', 'host_units', 'host_units_length', 'host_raw_item', 'host_raw_key', 'host_string', 'host_dup', 'array_begin', 'array_push', 'array_seal', 'object_begin', 'object_push', 'object_seal', 'function_length', 'host_frame_length', 'host_frame_item', 'big_alloc', 'big_finish', 'host_big_count', 'host_big_sign', 'host_big_limbs'].map(linkedAnyName)]
 
 /**
  * Any's linked functions that a host calls as entries of the program
@@ -300,12 +300,11 @@ export const linkAny = any => program => {
      * @type {(module: string, name: string) => string}
      */
     const rename = (module, name) => lengths.find(([k]) => k === `${module}.${name}`)?.[1] ?? name
-    // `nanvm_copy`, `nanvm_object` and `nanvm_bigint` stay where Any holds arrays, as the host's readers cross with
-    // them until S2 step 2b removes them. `ir_object` stays so the host can admit a host object at entry (containers.md
-    // OQ1). `make_function` stays where Any holds function values, and `make_crossable` and `nanvm_function`, which
-    // `linkBrackets`' rewrite and the host's readers call.
+    // The host's readers and admission stay where Any holds arrays, with `forget`, and `ir_object`, so the host can admit a host
+    // object at entry (containers.md OQ1); `host_call` and the frame readers where it holds function values, and
+    // `make_function`, whose `code_bits` lets `call`'s `code_at` type its code (ir-functions code_at rule).
     /** @type {readonly string[]} */
-    const roots = [...hooks, ...holdsArrays ? ['nanvm_copy', 'nanvm_object', 'nanvm_bigint', 'ir_object', 'length', 'host_item', 'host_value', 'host_kind', 'host_units', 'host_units_length', 'host_raw_item', 'host_raw_key', 'host_crossed', 'host_string', 'host_dup', 'array_begin', 'array_push', 'array_seal', 'object_begin', 'object_push', 'object_seal', 'big_alloc', 'big_finish', 'host_big_count', 'host_big_sign', 'host_big_limbs'] : [], ...holdsFunctions ? ['make_function', 'make_crossable', 'nanvm_function', 'host_call', 'function_length', 'host_frame_length', 'host_frame_item'] : []]
+    const roots = [...hooks, ...holdsArrays ? ['ir_object', 'forget', 'length', 'host_kind', 'host_units', 'host_units_length', 'host_raw_item', 'host_raw_key', 'host_string', 'host_dup', 'array_begin', 'array_push', 'array_seal', 'object_begin', 'object_push', 'object_seal', 'big_alloc', 'big_finish', 'host_big_count', 'host_big_sign', 'host_big_limbs'] : [], ...holdsFunctions ? ['make_function', 'host_call', 'function_length', 'host_frame_length', 'host_frame_item'] : []]
     const m = merged({ prefix: linkedAnyName, redirect, rename, roots })(any, program)
     if (m[0] === 'error') { return m }
     /** @type {NonNullable<Module['defines']>} */
@@ -555,26 +554,24 @@ export const linkHeap = heapModule => program => {
 
 /**
  * Whether `module.name` makes a function of the host's: L0's
- * `Functions.make_function`.
+ * `Functions.make_function`, whose code the host calls itself. Any's
+ * `make_function` makes a function of the IR heap, which the host calls
+ * through `any.host_call`, an entry of its own (S2 step 2b).
  *
  * @type {(module: string, name: string) => boolean}
  */
-const isNanvmMake = (module, name) => module === 'Functions' && name === 'make_function'
+const isHostMake = (module, name) => module === 'Functions' && name === 'make_function'
 
 /**
  * The codes that a term hands the host as the entry of a function: the
- * entry of Any's `make_crossable`, the code of Any's `make_function`, and
- * the code of L0's `Functions.make_function`.
+ * code of L0's `Functions.make_function`.
  *
  * @type {(t: Term) => readonly string[]}
  */
 const hostCodes = collect(t => {
     if (t[0] !== 'call') { return [] }
     const [, module, name, args] = t
-    const entry = module === 'self' && name === linkedAnyName('make_crossable') ? args[1]
-        : module === 'self' && name === linkedAnyName('make_function') || isNanvmMake(module, name) ? args[0]
-        : undefined
-    return entry?.[0] === 'code' ? [entry[1]] : []
+    return isHostMake(module, name) && args[0]?.[0] === 'code' ? [args[0][1]] : []
 })
 
 /** The name of the bracketed entry of a code that the host calls. @type {(c: string) => string} */
@@ -600,11 +597,11 @@ const bracketed = (params, result, target) =>
  * keeps its name as an entry that brackets a call of its body, which moves
  * to `bracket.body.*`, and every call and code of it in the program names
  * the body, so a call inside the program enters nothing. Each code that
- * the program hands the host as a function's entry is
- * `bracket.code.*`, which brackets a call of the code, and where Any's
- * `make_function` took one code for both, `make_crossable` takes the code
- * for the program's own calls and the bracketed entry for the host's. A
- * host then calls only `recover` (`recover_to`) after a trap. A program
+ * the program hands the host as the entry of a function of the host's,
+ * L0's `Functions.make_function`, is `bracket.code.*`, which brackets a
+ * call of the code; a function of the IR heap the host calls through
+ * `any.host_call`, an export bracketed as the others are. A host then
+ * calls only `recover` (`recover_to`) after a trap. A program
  * that links no Heap is as it was; one whose names would collide with a
  * bracket's is refused.
  *
@@ -640,22 +637,11 @@ export const linkBrackets = program => {
     const toEntry = walked(t => {
         if (t[0] !== 'call') { return t }
         const [, module, name, args] = t
-        if (module === 'self' && name === linkedAnyName('make_crossable') && args[1]?.[0] === 'code') {
-            return call('self', name, [args[0], ['code', hostEntry(args[1][1])], ...args.slice(2)])
-        }
-        if (module === 'self' && name === linkedAnyName('make_function') && args[0]?.[0] === 'code') {
-            return call('self', linkedAnyName('make_crossable'), [args[0], ['code', hostEntry(args[0][1])], ...args.slice(1)])
-        }
-        if (isNanvmMake(module, name) && args[0]?.[0] === 'code') {
+        if (isHostMake(module, name) && args[0]?.[0] === 'code') {
             return call(module, name, [['code', hostEntry(args[0][1])], ...args.slice(1)])
         }
         return t
     })
-    /** @type {(t: Term) => readonly number[]} */
-    const madeOne = collect(t => t[0] === 'call' && t[1] === 'self' && t[2] === linkedAnyName('make_function') && t[3][0]?.[0] === 'code' ? [0] : [])
-    if (!has(linkedAnyName('make_crossable')) && functions.some(([, f]) => madeOne(f.body).length > 0)) {
-        return error(`${linkedAnyName('make_function')} is linked, but no ${linkedAnyName('make_crossable')}`)
-    }
     const absent = codes.find(c => !has(c))
     if (absent !== undefined) { return error(`${absent}: a code that the host calls is no function of the program`) }
     const moved = functions.flatMap(([k, f]) => {

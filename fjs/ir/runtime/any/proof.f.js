@@ -47,7 +47,7 @@ export const proof = {
         const { plain, checked: debug } = heapModules({
             pairs: [[9n, 4n], [11n, 6n]],
             released: (_, p) => call('self', 'gone', [p]),
-            same: b => b,
+            same: true,
             imports: [],
             functions: block => [['gone', fn([['p', u(64)]], unit, p => let_('checked', block(p), () => make([])))]],
             exports: ['gone'],
@@ -58,9 +58,8 @@ export const proof = {
             const text = print(owned)
             assert(text.includes('let released = gone('))
             assert(text.includes('eq(x, y)'))
-            // a kept NaNVM copy meets the other reference through `same_ref`, not by its bits
-            assert(text.includes('Ref.same_ref(kept, y)'))
-            assert(text.includes('Ref.same_ref(kept, x)'))
+            // a reference of the IR heap is never the same as one of the host's; two of the host's meet through `same_ref`
+            assert(text.includes('Ref.same_ref(x, y)'))
             assertEq(m.exports.at(-1), 'gone')
         }
     },

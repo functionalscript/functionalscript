@@ -41,9 +41,9 @@ every program loads through the JavaScript
 
 The two calls left are host capabilities, not Rust: `call` runs a
 function of the host's, and `make_string` is the last crossing maker,
-which [S2](./after-step-7.md) deletes with Any's `nanvm_*` paths (S2 step 1
-took it out of a throw: the host now reads the IR's thrown value; step 2a
-deleted `linkCrossing`). The timings of
+which [S2](./after-step-7.md) deletes with the mixed String surface (S2
+step 1 took it out of a throw: the host now reads the IR's thrown value;
+step 2a deleted `linkCrossing`, step 2b Any's `nanvm_*` paths). The timings of
 the same revision are the
 [S4 baseline in benchmark.md](./benchmark.md#baseline-after-no-rust-7e5-s1-main-at-cff4619f27).
 
@@ -65,8 +65,8 @@ the same revision are the
   and host callee answers are copied into the IR, and NaNVM's `.wasm`
   host is gone. See [the exit test](#december-13-the-exit-test).
 - **What is left is host capability or a temporary fork:** `call` and
-  Ref counts for host functions; the crossing makers (`make_string` and
-  the `nanvm_*` paths) behind `linkCrossing`; `withHeap`; the opt-out
+  Ref counts for host functions; the last crossing maker, `make_string`
+  (`linkCrossing` and the `nanvm_*` paths went in S2 step 2); `withHeap`; the opt-out
   flags are gone (S2 step 1). S2 of
   [after-step-7.md](./after-step-7.md) removes the forks.
 - **The import budget makes the distance measurable.** A host proof runs
@@ -115,8 +115,8 @@ kept so the links from older notes still land.
 | Host call + arg array | `call`, `dup_ref`, `drop_ref` | Host capability | `callMany`'s callee is the host's; since 7b1 (#4472) it reads the IR's argument array through exported runtime functions, so no NaNVM array is built | Stays: a host function is the host's |
 | Host / NaNVM function reads | `frame`, `text`, `length`, `make_function` | Done (step 7) | IR functions are read by the host as borrowed wrappers and kept with a root (7c2b, #4515); host callee answers holding an IR function are tied to the function that answered (7e5c1, #4552) | — |
 | Throw + brackets | `throw`, `has_thrown` / `thrown`, `enter` / `leave` / `recover` | Done (step 7) | Thrown values live in the IR heap (7b3, #4480); brackets are inside the exports (L3, #4502). The host takes a thrown value as the IR's and reads it (S2 step 1) | — |
-| Crossing makers | `Units.make_string`; the `nanvm_*` park / copy paths | Temporary fork | Every value a program meets is the IR's since 7e5; `linkCrossing` went in S2 step 2a, but the host's readers (`host_item`, `host_value`, `host_crossed`) still cross through `nanvm_item` | S2 step 2b deletes the `nanvm_*` paths and park ([crossing.md](./crossing.md)) |
-| BigInt residual | `Words.make_bigint` (long IR / container crossing paths) | Temporary fork | Every bigint result stays the IR's: an export answers it as it is, and the host reads a short or long one in place (`bigSum` empty); IR÷0 / rem-0 throw in the IR through `Functions.throw`, with no Native call; host bigints are admitted once at entry (no-Rust 7e5) and every row reads only bigints of the IR, so `bigint_admit` and L0 `BigInt.length` are gone ([bigint/module.f.js](../../../fjs/ir/runtime/bigint/module.f.js)) | The crossings go with S2 of the post-step-7 plan |
+| Crossing makers | `Units.make_string` | Temporary fork | Every value a program meets is the IR's since 7e5; `linkCrossing` went in S2 step 2a, and the `nanvm_*` park / copy paths, the kept copy at `+8`, Functions' second entry and the host's crossing readers (`host_item`, `host_value`, `host_crossed`) in S2 step 2b: the host reads every value of the IR in place | the last of it goes with the mixed String surface (S2 step 3) |
+| BigInt residual | `Words.make_bigint` | Done (S2 step 2b) | No row calls it since `nanvm_bigint` went in S2 step 2b. Every bigint result stays the IR's: an export answers it as it is, and the host reads a short or long one in place (`bigSum` empty); IR÷0 / rem-0 throw in the IR through `Functions.throw`, with no Native call; host bigints are admitted once at entry (no-Rust 7e5) and every row reads only bigints of the IR, so `bigint_admit` and L0 `BigInt.length` are gone ([bigint/module.f.js](../../../fjs/ir/runtime/bigint/module.f.js)) | — |
 | Number rows | `numberRemainder`, `numberShiftRight`, `numberAnd`, `numberToString`, `stringToNumber` | Done (step 5) | In the IR since #4386, #4396, #4405, #4406, #4413, #4416; no `fjs:l1-native` import is left (7d4, #4525) | — |
 | Ref | `dup_ref`, `drop_ref`, `same_ref`, `kind_ref` | Host capability | Counts of host functions only (no NaNVM handle is left); IR refs (9–13) go to Heap | Stays while host functions are host cells |
 | Memory / loader | `memory`, `data_base`, `table`, `table_base` | Done (step 7) | The JavaScript loader supplies them ([load.mjs](../../../fjs/ir/l0/host/load.mjs), 7e); trap text is the host's | — |

@@ -9,11 +9,10 @@
  * and by `array_append`, a long string of the IR heap held twice, an item
  * past the end, a string that outlives its array, an array in an array, a
  * builder dropped before its `array_seal`, a caught throw, and an array of
- * NaNVM's, read and appended, and the NaNVM copy that an array keeps; an
- * object's repeated key, a long key found by its units, objects nested in
- * arrays and past the host's stack, a caught throw, the NaNVM copy that an
- * object keeps, and an object of NaNVM's found by a long key, each leave
- * no block behind. String's `length` and `unit` of a long string of the IR
+ * the host's, which is misuse (S2); an object's repeated key, a long key
+ * found by its units, objects nested in arrays and past the host's stack,
+ * a caught throw, and an object of the host's, which is misuse too, each
+ * leave no block behind. String's `length` and `unit` of a long string of the IR
  * heap go to String's IR path, as `linkString` sends them.
  *
  * Prefer `node --test` for this file
@@ -29,12 +28,12 @@ import { lifetime } from '../../lifetime/module.f.js'
 import { emit } from '../../wasm/module.f.js'
 import { host as nativeHost } from '../../native/host/module.mjs'
 import { hostOf, layoutOf } from '../../wasm/testlib.mjs'
-import { BLOCK, KIND, STATIC_STRING, isIrStringBits } from '../box/module.f.js'
+import { BLOCK, STATIC_STRING, isIrStringBits } from '../box/module.f.js'
 import { irHeapSlot, withIrHeap } from '../heap/bracket.mjs'
 import { checkedPaged, paged } from '../heap/module.f.js'
 import { withHeap as strings } from '../string/heap.f.js'
 import { pack } from '../string/short.f.js'
-import { IR_ARRAY, IR_OBJECT, checkedWithArrays, withArrays } from './module.f.js'
+import { IR_ARRAY, checkedWithArrays, withArrays } from './module.f.js'
 
 /** A module's WebAssembly module, after the lifetime pass, compiled once. @type {(m: Module) => WebAssembly.Module} */
 const compile = m => new WebAssembly.Module(new Uint8Array(write(emit(assertOk(check(assertOk(lifetime(m))))))))
@@ -112,13 +111,11 @@ const load = (heapModule, arrayModule) => {
         readonly item: (a: bigint, i: number) => bigint
         readonly keep: (v: bigint) => bigint
         readonly forget: (v: bigint) => number
-        readonly nanvm_copy: (b: bigint) => bigint
         readonly object_begin: (n: number) => bigint
         readonly object_push: (b: bigint, k: bigint, v: bigint) => bigint
         readonly object_seal: (b: bigint) => bigint
         readonly find: (o: bigint, k: bigint) => number
         readonly key: (o: bigint, i: number) => bigint
-        readonly nanvm_object: (b: bigint) => bigint
         readonly ir_object: (b: bigint) => bigint
         readonly join: (parts: bigint, separator: bigint) => bigint
     }} */ (/** @type {unknown} */ (new WebAssembly.Instance(arrayModule, imports).exports))
@@ -212,16 +209,15 @@ const steps = (heapModule, arrayModule) => {
         assertEq(length(s), 7)
         a.forget(s)
     })
-    // A static literal inside an array crosses by its UTF-16 units, without a heap header.
+    // A static literal inside an array is held as it is, with no heap header and no count.
     clean(() => {
         const p = memory.grow(1) * 0x1_0000
         const view = new DataView(memory.buffer)
         view.setUint32(p, 3, true)
         for (const [i, u] of [0x61, 0xd83d, 0xde00].entries()) { view.setUint16(p + 4 + 2 * i, u, true) }
-        const array = arrayOf(1, [BigInt.asIntN(64, STATIC_STRING | BigInt(p))])
-        const copy = a.nanvm_copy(array)
-        assertEq(JSON.stringify(h.read(copy)), '["a😀"]')
-        a.forget(copy)
+        const literal = BigInt.asIntN(64, STATIC_STRING | BigInt(p))
+        const array = arrayOf(1, [literal])
+        assertEq(a.item(array, 0), literal)
         a.forget(array)
     })
     // an array in an array goes with it
@@ -277,19 +273,13 @@ const steps = (heapModule, arrayModule) => {
         a.forget(x)
         a.forget(brackets.unroot(handle))
     })
-    // an array of NaNVM's, which the host makes: its length, its items and an append of it go to NaNVM, and an IR
-    // array is the same as itself and as no other array
+    // an array of the host's is misuse (S2: every value that a host hands in is copied into the IR), and an IR array
+    // is the same as itself and as no other array, the host's neither
     clean(() => {
         const host = h.own([1.5, 'ab'])
-        assertEq(a.length(host), 2)
-        assertEq(a.item(host, 0), num(1.5))
-        assert(fails(() => a.item(host, 2)))
-        const mixed = a.array_seal(a.array_append(a.array_append(a.array_begin(1), host), host))
-        assertEq(a.length(mixed), 4)
-        assertEq(a.item(mixed, 2), num(1.5))
-        const t = a.item(mixed, 3)
-        assertEq(h.read(t), 'ab')
-        a.forget(t)
+        assert(fails(() => a.length(host)))
+        assert(fails(() => a.item(host, 0)))
+        const mixed = arrayOf(1, [num(1.5)])
         const other = arrayOf(0, [])
         assertEq(a.same(mixed, mixed), 1)
         assertEq(a.same(mixed, other), 0)
@@ -298,31 +288,6 @@ const steps = (heapModule, arrayModule) => {
         a.forget(other)
         a.forget(mixed)
         a.forget(host)
-    })
-    // the NaNVM copy of an array, each item crossed, which the array keeps: a second crossing answers the same copy,
-    // the array is the same as its copy both ways, and the last drop of the array gives the copy up
-    clean(() => {
-        const inner = arrayOf(1, [long()])
-        const outer = arrayOf(3, [num(2), a.keep(inner), long()])
-        const copy = a.nanvm_copy(outer)
-        assertEq(JSON.stringify(h.read(copy)), '[2,["abcdefg"],"abcdefg"]')
-        const again = a.nanvm_copy(outer)
-        // the same object, under a reference of its own on a host whose duplicate is a new handle, as NaNVM's is
-        assertEq(a.same(again, copy), 1)
-        assertEq(a.same(outer, copy), 1)
-        assertEq(a.same(copy, outer), 1)
-        assertEq(a.same(inner, copy), 0)
-        assertEq(a.same(copy, inner), 0)
-        // the inner array crossed once: its copy is the item of the outer copy
-        const innerCopy = a.nanvm_copy(inner)
-        const item = a.item(copy, 1)
-        assertEq(a.same(item, innerCopy), 1)
-        a.forget(item)
-        a.forget(innerCopy)
-        a.forget(again)
-        a.forget(copy)
-        a.forget(inner)
-        a.forget(outer)
     })
     // on the debug heap, `same` of a dropped array traps, as `kind` of it does, whichever side it is on
     clean(() => {
@@ -410,61 +375,20 @@ const steps = (heapModule, arrayModule) => {
         a.forget(s)
         a.forget(brackets.unroot(handle))
     })
-    // the NaNVM copy of an object, each key and value crossed, which the object keeps: a second crossing answers the
-    // same copy, and the object is the same as its copy
-    clean(() => {
-        const o = objectOf(1, [['n', num(2)], [long(), arrayOf(1, [long()])]])
-        const copy = a.nanvm_object(o)
-        assertEq(JSON.stringify(h.read(copy)), '{"n":2,"abcdefg":["abcdefg"]}')
-        const again = a.nanvm_object(o)
-        // the same object, under a reference of its own on a host whose duplicate is a new handle, as NaNVM's is
-        assertEq(a.same(again, copy), 1)
-        assertEq(a.same(o, copy), 1)
-        assertEq(a.same(copy, o), 1)
-        a.forget(again)
-        a.forget(copy)
-        a.forget(o)
-    })
-    // an object of NaNVM's, which the host makes: `find`, `key`, `length` and `item` go to NaNVM, and a long key of
-    // the IR heap crosses to be found there
+    // an object of the host's is misuse for `find`, `key`, `length` and `item` (S2)
     clean(() => {
         const host = h.own({ x: 1.5, abcdefg: 'y' })
-        assertEq(a.length(host), 2)
-        assertEq(a.find(host, short('x')), 0)
-        const k = long()
-        assertEq(a.find(host, k), 1)
-        a.forget(k)
-        assertEq(a.item(host, 0), num(1.5))
-        const named = a.key(host, 1)
-        assertEq(h.read(named), 'abcdefg')
-        a.forget(named)
+        assert(fails(() => a.length(host)))
+        assert(fails(() => a.find(host, short('x'))))
+        assert(fails(() => a.item(host, 0)))
+        assert(fails(() => a.key(host, 1)))
         a.forget(host)
     })
-    // a host object at entry: `ir_object` copies it into the IR heap, so `find` / `item` stay there; a nested host
-    // object is copied too; the IR object crosses back to NaNVM as the copy it keeps
+    // `ir_object` of an object of the IR heap answers the same owner, and of one of the host's is misuse (S2: the host
+    // copies its objects into the IR itself)
     clean(() => {
-        const host = h.own({ x: 1.5, nested: { y: 2 }, abcdefg: 'z' })
-        const o = a.ir_object(host)
-        // Debug heaps put a tag in bits 32–47; compare the kind nibble alone.
-        assertEq(BigInt.asUintN(64, o) & KIND, IR_OBJECT & KIND)
-        assertEq(a.kind(o), 7)
-        assertEq(a.length(o), 3)
-        assertEq(a.find(o, short('x')), 0)
-        assertEq(a.item(o, 0), num(1.5))
-        const inner = a.item(o, 1)
-        assertEq(BigInt.asUintN(64, inner) & KIND, IR_OBJECT & KIND)
-        assertEq(a.find(inner, short('y')), 0)
-        assertEq(a.item(inner, 0), num(2))
-        a.forget(inner)
-        const k = long()
-        assertEq(a.find(o, k), 2)
-        a.forget(k)
-        const copy = a.nanvm_object(o)
-        assertEq(JSON.stringify(h.read(copy)), '{"x":1.5,"nested":{"y":2},"abcdefg":"z"}')
-        assertEq(a.same(o, copy), 1)
-        a.forget(copy)
-        a.forget(o)
-        // already of the IR heap: `ir_object` answers the same owner
+        const host = h.own({ x: 1.5 })
+        assert(fails(() => a.ir_object(host)))
         const again = objectOf(1, [['a', num(1)]])
         const same = a.ir_object(again)
         assertEq(same, again)
@@ -537,14 +461,10 @@ const steps = (heapModule, arrayModule) => {
         view.setUint32(p, 7, true)
         a.forget(brackets.unroot(handle))
     })
-    // an array of NaNVM's goes to NaNVM's `join`, and a long separator of the IR heap crosses into NaNVM
+    // `join` of an array of the host's is misuse (S2)
     clean(() => {
         const host = h.own(['a', 'b'])
-        const sep = long()
-        const joined = a.join(host, sep)
-        assertEq(h.read(joined), 'aabcdefgb')
-        a.forget(joined)
-        a.forget(sep)
+        assert(fails(() => a.join(host, short(','))))
         a.forget(host)
     })
     // a forged header is a misuse: a length past the capacity

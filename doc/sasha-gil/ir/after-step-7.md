@@ -142,7 +142,7 @@ After 7e5c no default program needs NaNVM values, so the dual paths can go:
    fjs/ir): their stand-in goldens and the unlinked lowering that still uses
    L0 Containers builders. Known to be big; split per flag.
 2. `linkCrossing`, park/copy paths, `nanvm_made*`/`nanvm_item`/`nanvm_bigint`
-   and fjs/ir/todo/deep-crossing.md (likely obsolete: close or delete).
+   and fjs/ir/todo/deep-crossing.md (deleted with them).
 3. `withHeap` and the mixed String surface (form-2 NaNVM strings, L0 String
    rows, `from_unit` never overridden), number rows' `withHeap` wiring task in
    number-rows-in-ir.md.

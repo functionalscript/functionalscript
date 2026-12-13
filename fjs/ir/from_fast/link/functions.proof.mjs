@@ -7,7 +7,7 @@
  * a call of one is a `call_ref` of its code, whether the program calls it
  * or L1's `call` does; a function that the host passes stays the host's,
  * and a call of it borrows the IR array of its arguments, which the host
- * reads through `any.length` and `any.host_item` (no-Rust 7b1); and a
+ * reads through `any.length` and `any.host_raw_item` (no-Rust 7b1); and a
  * function of the IR heap
  * that crosses into NaNVM is its copy, which the host calls through the
  * entry that crosses its result, and which it keeps, so it stays the same
@@ -233,7 +233,7 @@ export const proof = /** @type {const} */ ({
     firstStrings: () => {
         const long = 'a host string too long to be short'
         const big = 1n << 100n
-        const { exports, host } = loadCounting(compiled, [long, { y: long }, { y: big }])
+        const { exports, host } = loadCounting(compiled, [long, big])
         /** The value that the export `name` answers for `x`, read by the host, its owner dropped. @type {(name: string, x: bigint) => unknown} */
         const answer = (name, x) => {
             const r = /** @type {(x: bigint) => bigint} */ (exports[name])(x)
@@ -242,9 +242,13 @@ export const proof = /** @type {const} */ ({
             return got
         }
         assertEq(answer('bang', host.first[0]), `${long}!`)
-        // a string or a long bigint read from a host container becomes the IR's too (Codex P2 on #4554, third round)
-        assertEq(answer('prop', host.first[1]), `${long}!`)
-        assertEq(answer('prop', host.first[2]), `${big}!`)
+        assertEq(answer('bang', host.first[1]), `${big}!`)
+        // a container of the host's reaches no program: the loader copies one into the IR at the entry
+        // (`loadAdmitting`), and a program reads none of the host's (S2)
+        let refused = false
+        try { answer('prop', host.own({ y: long })) } catch { refused = true }
+        assert(refused)
+        host.recover()
         // the admitted first string stays the loader's across a caught throw's recover (Codex P2 on #4554, third
         // round)
         let threw = false
@@ -289,9 +293,11 @@ export const proof = /** @type {const} */ ({
         /** The value that the export `name` answers for `args`, read by the host, its owner dropped. @type {(name: string, ...args: readonly unknown[]) => unknown} */
         const run = (name, ...args) => {
             const f = /** @type {(...xs: readonly bigint[]) => bigint} */ (exports[name])
-            const owned = args.map(h.own)
-            const r = f(...owned)
-            owned.forEach(h.imports.drop)
+            // the inputs are admitted, as the loader admits them (`loadAdmitting`): a program reads no container of
+            // the host's (S2)
+            const owned = admitHostObjects(exports, h.own, args, { drop: h.imports.drop, memory: h.imports.memory })
+            const r = f(...owned.map(a => a.box))
+            owned.forEach(a => dropAdmitted(exports, h.imports.drop, a))
             const got = h.read(r)
             h.imports.drop(r)
             return got
@@ -302,7 +308,7 @@ export const proof = /** @type {const} */ ({
         // a function of the host's borrows the IR array of its arguments and reads it item by item (no-Rust 7b1)
         assertEq(run('twice', (/** @type {number} */ x) => x * 2, 3), 12)
         assertEq(run('callNone', (/** @type {unknown[]} */ ...xs) => xs.length), 0)
-        // a host value given twice is one value inside the call
+        // an input given twice is one value inside the call
         const o = { y: 1 }
         assertEq(run('callShared', (/** @type {unknown} */ a, /** @type {unknown} */ b) => a === b, o), true)
         // an IR array or object that a call's arguments, or a result, hold twice is one host value
@@ -310,10 +316,10 @@ export const proof = /** @type {const} */ ({
         // an array or object of the IR's that a host callee was given and hands back is the same value again, at the
         // top of its answer or inside it (Codex P2 on #4509)
         assertEq(/** @type {unknown[]} */ (run('roundTrip', (/** @type {unknown} */ a, /** @type {unknown} */ o) => [a, o, [a]])).join(), 'true,true,true')
-        // a value of the host's, inside an IR array that a host callee was given, is that same value when the callee
-        // answers it (Codex P2 on #4549)
+        // a value inside an IR array that a host callee was given is that same value when the callee answers it
+        // (Codex P2 on #4549)
         assertEq(run('nestedHost', (/** @type {unknown[]} */ a) => a[0], [1]), true)
-        // and so does a host's container that a host's container holds (Codex P2 on #4549, second round)
+        // and so does a container that an input holds (Codex P2 on #4549, second round)
         assertEq(run('hostChild', (/** @type {unknown[]} */ a) => a[0], [[1]]), true)
         const shared = /** @type {any[]} */ (run('sharedResult'))
         assertEq([shared[0] === shared[1], shared[2] === shared[3], shared[2].a === shared[0], shared[2].b === shared[0]].join(), 'true,true,true,true')
