@@ -91,8 +91,10 @@ const text = [
     'export const roundTrip = f => { const a = [1]; const o = { a }; const r = f(a, o); return [r[0] === a, r[1] === o, r[2][0] === a] }',
     '/** @type {(a: any) => any} */',
     'export const curry = a => [(/** @type {any} */ b) => [(/** @type {any} */ c) => a + b + c]]',
+    'export const wrap = () => [(/** @type {any} */ f) => [(/** @type {any} */ x) => f(x)]]',
     '/** @type {(f: any, x: any) => any} */',
     'export const nestedHost = (f, x) => f([x]) === x',
+    'export const hostChild = (f, x) => f(x) === x[0]',
     '/** @type {(a: any) => any} */',
     'export const capture = a => [() => [a(), [a]]]',
     '/** @type {() => any} */',
@@ -261,6 +263,8 @@ export const proof = /** @type {const} */ ({
         // a value of the host's, inside an IR array that a host callee was given, is that same value when the callee
         // answers it (Codex P2 on #4549)
         assertEq(run('nestedHost', (/** @type {unknown[]} */ a) => a[0], [1]), true)
+        // and so does a host's container that a host's container holds (Codex P2 on #4549, second round)
+        assertEq(run('hostChild', (/** @type {unknown[]} */ a) => a[0], [[1]]), true)
         const shared = /** @type {any[]} */ (run('sharedResult'))
         assertEq([shared[0] === shared[1], shared[2] === shared[3], shared[2].a === shared[0], shared[2].b === shared[0]].join(), 'true,true,true,true')
         // a key `__proto__` is an own property of the host's object, not its prototype
@@ -448,6 +452,20 @@ export const proof = /** @type {const} */ ({
         assertEq(answeredKept[0]('e'), 'ade')
         keptCurried.release()
         assertEq(thrownBy(() => answeredKept[0]('e')), 'fjs:l0 host: a call of an IR function past its borrow: keep it while it is borrowed')
+        // the host's own values that a held answer reaches are pinned with it until its scope ends, so a caught
+        // throw's recover leaves a host function that the answered function captured (Codex P1 on #4552)
+        const wrapOwner = /** @type {() => bigint} */ (exports.wrap)()
+        const keptWrap = keepFunction(/** @type {readonly unknown[]} */ (h.read(wrapOwner))[0])
+        h.imports.drop(wrapOwner)
+        const wrapped = /** @type {readonly ((x: unknown) => unknown)[]} */ (keptWrap((/** @type {number} */ x) => x + 1))
+        assertEq(wrapped[0](1), 2)
+        let thrownWrap = false
+        try { run('fail', undefined) } catch { thrownWrap = true }
+        assert(thrownWrap)
+        h.imports.drop(h.thrown())
+        h.recover()
+        assertEq(wrapped[0](2), 3)
+        keptWrap.release()
         // a function crosses as one copy, which it keeps, so it is the same as itself after the crossing
         const both = /** @type {readonly unknown[]} */ (run('same', 1))
         assert(both[0] === both[1])
