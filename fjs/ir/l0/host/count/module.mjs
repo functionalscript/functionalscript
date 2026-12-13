@@ -214,7 +214,11 @@ const irFunction = (fns, bits, scope, handle, answers = scope) => {
                 try {
                     const got = fns.read(r, memo, s.answers)
                     if (isRefBits(r) && [...memo.values()].some(isIrFunction)) {
-                        /** @type {number[]} */ (s.answers.holds).push(fns.hold(r))
+                        // the host's own values that it reaches are pinned with it, so the host's recover
+                        // leaves them while the function in it may still be called (Codex P1 on #4552)
+                        const pinned = fns.reached(r)
+                        fns.pin(pinned, 1)
+                        s.answers.holds.push({ handle: fns.hold(r), pinned })
                         heldResult = true
                     }
                     return got
@@ -232,17 +236,20 @@ const irFunction = (fns, bits, scope, handle, answers = scope) => {
 
 /**
  * Ends `scope`: what the host borrows in it is refused from now on, and
- * each result that it holds for a function in it is given back (no-Rust
- * 7e5).
+ * each result that it holds for a function in it is given back, with the
+ * pins of the host's values that the result reaches (no-Rust 7e5).
  *
  * @type {(fns: IrFunctions | null, scope: Scope) => void}
  */
 export const endScope = (fns, scope) => {
     scope.live = false
-    const holds = scope.holds ?? []
+    const { holds } = scope
     while (holds.length > 0) {
-        const h = /** @type {number} */ (holds.pop())
-        if (fns !== null) { fns.forget(fns.unroot(h)) }
+        const { handle, pinned } = /** @type {Scope['holds'][number]} */ (holds.pop())
+        if (fns !== null) {
+            fns.forget(fns.unroot(handle))
+            fns.pin(pinned, -1)
+        }
     }
 }
 
