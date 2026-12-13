@@ -96,13 +96,14 @@ pub fn static_read_keys(runtime: &Any, provider: String, path: String) -> Any {
 }
 
 /// JavaScript's `===` uses `==` on `Any`. Convert the Rust `bool` to the
-/// `Any` generated code needs.
-pub fn strict_eq(a: Any, b: Any) -> Any {
+/// `Any` generated code needs. A comparison only looks at its operands, so
+/// it borrows them; a condition needs no `Any` and is `Any::eq` itself.
+pub fn strict_eq(a: &Any, b: &Any) -> Any {
     (a == b).to_any()
 }
 
 /// `!==`, the negation of [`strict_eq`].
-pub fn strict_ne(a: Any, b: Any) -> Any {
+pub fn strict_ne(a: &Any, b: &Any) -> Any {
     (a != b).to_any()
 }
 
@@ -302,11 +303,11 @@ mod test {
     fn strict_equality() {
         let one = || f64_any(0x3ff0_0000_0000_0000);
         let nan = || f64_any(0x7ff8_0000_0000_0000);
-        assert_eq!(strict_eq(one(), one()), true.to_any());
-        assert_eq!(strict_ne(one(), one()), false.to_any());
-        assert_eq!(strict_eq(nan(), nan()), false.to_any());
-        assert_eq!(strict_ne(nan(), nan()), true.to_any());
-        assert_eq!(strict_eq(one(), string_any("1")), false.to_any());
+        assert_eq!(strict_eq(&one(), &one()), true.to_any());
+        assert_eq!(strict_ne(&one(), &one()), false.to_any());
+        assert_eq!(strict_eq(&nan(), &nan()), false.to_any());
+        assert_eq!(strict_ne(&nan(), &nan()), true.to_any());
+        assert_eq!(strict_eq(&one(), &string_any("1")), false.to_any());
     }
 
     /// The elements of an array result, compared by value: `==` on two

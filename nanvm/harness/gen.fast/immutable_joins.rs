@@ -38,8 +38,8 @@ pub fn module() -> Any {
             let _frame = Function::frame(_self);
             Any::call_refs(&_frame.lend(0), &[&(Any::argument(_args, 0) + f64_any(0x4014000000000000))])
         } fjs_0 }, 1, [Any::argument(_args, 2)], Some(String::from_static(&LITERAL_2))).to_any();
-        if Any::to_boolean(&Any::argument(_args, 0)) {
-            if Any::to_boolean(&Any::argument(_args, 1)) { return f64_any(0x4045000000000000); }
+        if Any::to_boolean(&Any::lend_argument(_args, 0)) {
+            if Any::to_boolean(&Any::lend_argument(_args, 1)) { return f64_any(0x4045000000000000); }
             return Any::call_refs(&_b2404, &[&f64_any(0x4008000000000000)]);
         }
         Any::call_refs(&_b2404, &[&f64_any(0x0)])
@@ -48,7 +48,7 @@ pub fn module() -> Any {
             let _frame = Function::frame(_self);
             Any::call_refs(&_frame.lend(0), &[&Any::lend_argument(_args, 0)])
         } fjs_0 }, 1, [Any::argument(_args, 3)], Some(String::from_static(&LITERAL_5))).to_any();
-        if Any::to_boolean(&Any::argument(_args, 0)) {
+        if Any::to_boolean(&Any::lend_argument(_args, 0)) {
             let _b4: Any = Any::call_refs(&Any::lend_argument(_args, 2), &[]);
             let _b5: Any = Any::dot_index(&_b4, Index::String(&LITERAL_6)).end();
             if Any::to_boolean(&Any::dot_index(&_b4, Index::String(&LITERAL_7)).end()) { return Any::dot_index(&_b4, Index::String(&LITERAL_8)).end(); }

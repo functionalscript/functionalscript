@@ -187,8 +187,9 @@ fn function_identity() {
     let g = Function::static_function(code, 0, frame, None);
     assert_ne!(f, g);
     assert_eq!(f.clone(), f);
-    assert_eq!(strict_eq(f.clone().to_any(), g.to_any()), false.to_any());
-    assert_eq!(strict_eq(f.clone().to_any(), f.to_any()), true.to_any());
+    let (f, g) = (f.to_any(), g.to_any());
+    assert_eq!(strict_eq(&f, &g), false.to_any());
+    assert_eq!(strict_eq(&f, &f), true.to_any());
 }
 
 /// The generated `unary_plus` case only asserts *that* `+0n` throws; the

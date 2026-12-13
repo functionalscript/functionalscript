@@ -232,6 +232,54 @@ export const proof = {
         }])
         assert(slots.includes('Any::dot_index(&_frame.lend(0), ') && slots.includes('Any::dot_index(&Any::lend_argument(_args, 0), Index::Number(Any::number_value('), slots)
     },
+    /**
+     * `===` and `!==` only read their operands, so both are borrowed. A slot
+     * is lent, whatever the right operand does. A local is read in place,
+     * unless the right operand is computed after it, and then it is a copy.
+     * As the condition of an `if`, a comparison is `Any`'s own `eq` or `ne`:
+     * a Rust `bool`, with no `Any` made of it.
+     */
+    aComparisonBorrowsItsOperands: () => {
+        /** @type {Value} */
+        const local = ['ref', x]
+        /** @type {Value} */
+        const made = ['+', 1]
+        const one = 'f64_any(0x3ff0000000000000)'
+        assertEq(text(['===', local, 1]), `strict_eq(&_b0, &${one})`)
+        assertEq(text(['!==', local, ['ref', y]]), 'strict_ne(&_b0, &_b1)')
+        assertEq(text(['===', ['+', local, 1], local]), `strict_eq(&(_b0.clone() + ${one}), &_b0)`)
+        assertEq(text(['===', local, made]), `strict_eq(&_b0.clone(), &Any::unary_plus(${one}))`)
+        assertEq(text(['if', ['===', local, null], yielding([1]), yielding([null])]),
+            `if Any::eq(&_b0, &Nullish::Null.to_any()) { ${one} } else { Nullish::Null.to_any() }`)
+        // A value-only region around the comparison makes no `Any` of it either.
+        assertEq(text(['if', ['block', yielding([['!==', local, made]])], yielding([1]), yielding([null])]),
+            `if Any::ne(&_b0.clone(), &Any::unary_plus(${one})) { ${one} } else { Nullish::Null.to_any() }`)
+        const statement = print([['if', ['!==', local, ['ref', y]], { statements: [], exit: ['return', fn.target, 7] }, yielding([])]], 0)
+        assert(statement.includes('if Any::ne(&_b0, &_b1) { return '), statement)
+        const slots = print([['define', y, made]], ['function', {
+            ...fn, self: null, rest: null, captures: [{ binding: 9, value: ['ref', y] }],
+            body: yielding([['if', ['===', ['ref', 9], ['ref', x]], yielding([['!==', ['ref', x], made]]), yielding([null])]]),
+        }])
+        assert(slots.includes('if Any::eq(&_frame.lend(0), &Any::lend_argument(_args, 0)) { strict_ne(&Any::lend_argument(_args, 0), &Any::unary_plus('), slots)
+    },
+    /**
+     * An inspection only reads its operand: a condition, `typeof`, `!` and
+     * `instanceof`. A slot of the frame or of the arguments is lent to it. A
+     * binding that is no slot has nothing to lend.
+     */
+    anInspectionBorrowsTheSlotItReads: () => {
+        const captured = 9
+        /** @type {(body: Value, self?: BindingId | null) => string} */
+        const inspected = (body, self = null) => print([['define', y, ['+', 1]]], ['function', {
+            ...fn, self, rest: null, captures: [{ binding: captured, value: ['ref', y] }], body: yielding([body]),
+        }])
+        const read = inspected(['array', [['typeof', ['ref', x]], ['!', ['ref', captured]], ['instanceof', ['ref', x], 'Array'],
+            ['if', ['ref', captured], yielding([1]), yielding([null])]]])
+        assert(read.includes('[Any::typeof_(&Any::lend_argument(_args, 0)), <&Any as core::ops::Not>::not(&_frame.lend(0)), '
+            + 'Any::instanceof_(&Any::lend_argument(_args, 0), Constructor::Array), if Any::to_boolean(&_frame.lend(0)) { '), read)
+        const itself = inspected(['typeof', ['ref', y]], y)
+        assert(itself.includes('Any::typeof_(&_self.clone().to_any())'), itself)
+    },
     nativeStrings: () => {
         const body = yielding([['array', ['hi', 'hi', ['function', fn]]]])
         const output = unwrap(scopeTagged(body, { ...options, text: () => 'hi' }))

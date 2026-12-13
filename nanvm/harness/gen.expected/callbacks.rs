@@ -48,7 +48,7 @@ pub fn module() -> Any {
             Any::logical_and(Any::lt(Any::argument(_args, 0), Any::dot_index(&_frame.lend(0), Index::Element(0)).end()), || Any::gt(Any::argument(_args, 0), f64_any(0x3ff0000000000000)))
         } fjs_50 }, 1, [_b16594.clone()], Some(String::from_static(&LITERAL_5))).to_any()]), Any::known_dot([f64_any(0x4008000000000000), f64_any(0x3ff0000000000000), f64_any(0x4000000000000000)].to_array().to_any(), &member_functions::FIND_INDEX).end_call(|| [Function::function_with_text({ fn fjs_58(_self: &Function, _args: Values<'_>) -> Any {
             let _frame = Function::frame(_self);
-            strict_eq(Any::argument(_args, 0), Any::dot_index(&_frame.lend(0), Index::Element(0)).end() - f64_any(0x4020000000000000))
+            strict_eq(&Any::lend_argument(_args, 0), &(Any::dot_index(&_frame.lend(0), Index::Element(0)).end() - f64_any(0x4020000000000000)))
         } fjs_58 }, 1, [_b16594.clone()], Some(String::from_static(&LITERAL_6))).to_any()]), Any::known_dot([f64_any(0x4008000000000000), f64_any(0x3ff0000000000000), f64_any(0x4000000000000000)].to_array().to_any(), &member_functions::FIND_LAST).end_call(|| [Function::function_with_text({ fn fjs_66(_self: &Function, _args: Values<'_>) -> Any {
             let _frame = Function::frame(_self);
             Any::gt(Any::argument(_args, 0), Any::dot_index(&_frame.lend(0), Index::Element(0)).end() - f64_any(0x4022000000000000))
@@ -57,7 +57,7 @@ pub fn module() -> Any {
             Any::gt(Any::argument(_args, 0), Any::dot_index(&_frame.lend(0), Index::Element(0)).end())
         } fjs_73 }, 1, [_b16594.clone()], Some(String::from_static(&LITERAL_8))).to_any()]), Any::known_dot([f64_any(0x4008000000000000), f64_any(0x3ff0000000000000), f64_any(0x4000000000000000)].to_array().to_any(), &member_functions::SOME).end_call(|| [Function::function_with_text({ fn fjs_81(_self: &Function, _args: Values<'_>) -> Any {
             let _frame = Function::frame(_self);
-            strict_eq(Any::argument(_args, 0), Any::dot_index(&_frame.lend(0), Index::Element(0)).end() - f64_any(0x4020000000000000))
+            strict_eq(&Any::lend_argument(_args, 0), &(Any::dot_index(&_frame.lend(0), Index::Element(0)).end() - f64_any(0x4020000000000000)))
         } fjs_81 }, 1, [_b16594.clone()], Some(String::from_static(&LITERAL_6))).to_any()]), Any::known_dot([f64_any(0x4008000000000000), f64_any(0x3ff0000000000000), f64_any(0x4000000000000000)].to_array().to_any(), &member_functions::EVERY).end_call(|| [Function::function_with_text({ fn fjs_88(_self: &Function, _args: Values<'_>) -> Any {
             let _frame = Function::frame(_self);
             Any::lt(Any::argument(_args, 0), Any::dot_index(&_frame.lend(0), Index::Element(0)).end())

@@ -20,21 +20,21 @@ pub fn module() -> Any {
     static LITERAL_0: StaticString = ascii("function isInteger() { [native code] }");
     use nanvm_lib::vm::known_strings::NUMBER as LITERAL_1;
     fn builtin_number_is_integer() -> Any {
-        { static VALUE: StaticFunction = StaticFunction { code: { fn fjs_6(_self: &Function, _args: Values<'_>) -> Any { Any::logical_and(strict_eq(Any::typeof_(&Any::argument(_args, 0)), String::from_static(&LITERAL_1).to_any()), || strict_eq(Any::argument(_args, 0) % f64_any(0x3ff0000000000000), f64_any(0x0))) } fjs_6 }, length: 1, text: Some(&LITERAL_0) }; Function::from_static(&VALUE).to_any() }
+        { static VALUE: StaticFunction = StaticFunction { code: { fn fjs_6(_self: &Function, _args: Values<'_>) -> Any { Any::logical_and(strict_eq(&Any::typeof_(&Any::lend_argument(_args, 0)), &String::from_static(&LITERAL_1).to_any()), || strict_eq(&(Any::argument(_args, 0) % f64_any(0x3ff0000000000000)), &f64_any(0x0))) } fjs_6 }, length: 1, text: Some(&LITERAL_0) }; Function::from_static(&VALUE).to_any() }
     }
     static LITERAL_2: StaticString = ascii("function isNaN() { [native code] }");
     fn builtin_number_is_nan() -> Any {
-        { static VALUE: StaticFunction = StaticFunction { code: { fn fjs_2(_self: &Function, _args: Values<'_>) -> Any { strict_ne(Any::argument(_args, 0), Any::argument(_args, 0)) } fjs_2 }, length: 1, text: Some(&LITERAL_2) }; Function::from_static(&VALUE).to_any() }
+        { static VALUE: StaticFunction = StaticFunction { code: { fn fjs_2(_self: &Function, _args: Values<'_>) -> Any { strict_ne(&Any::lend_argument(_args, 0), &Any::lend_argument(_args, 0)) } fjs_2 }, length: 1, text: Some(&LITERAL_2) }; Function::from_static(&VALUE).to_any() }
     }
     static LITERAL_3: StaticString = ascii("function isFinite() { [native code] }");
     fn builtin_number_is_finite() -> Any {
-        { static VALUE: StaticFunction = StaticFunction { code: { fn fjs_6(_self: &Function, _args: Values<'_>) -> Any { Any::logical_and(strict_eq(Any::typeof_(&Any::argument(_args, 0)), String::from_static(&LITERAL_1).to_any()), || strict_eq(Any::argument(_args, 0) * f64_any(0x0), f64_any(0x0))) } fjs_6 }, length: 1, text: Some(&LITERAL_3) }; Function::from_static(&VALUE).to_any() }
+        { static VALUE: StaticFunction = StaticFunction { code: { fn fjs_6(_self: &Function, _args: Values<'_>) -> Any { Any::logical_and(strict_eq(&Any::typeof_(&Any::lend_argument(_args, 0)), &String::from_static(&LITERAL_1).to_any()), || strict_eq(&(Any::argument(_args, 0) * f64_any(0x0)), &f64_any(0x0))) } fjs_6 }, length: 1, text: Some(&LITERAL_3) }; Function::from_static(&VALUE).to_any() }
     }
     static LITERAL_4: StaticString = ascii("function isSafeInteger() { [native code] }");
     let (runtime, builtin_number_is_safe_integer) = {
         ({ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() }, Function::function_with_text({ fn fjs_18(_self: &Function, _args: Values<'_>) -> Any {
             let _frame = Function::frame(_self);
-            Any::logical_and(Any::logical_and(Any::logical_and(strict_eq(Any::typeof_(&Any::argument(_args, 0)), String::from_static(&LITERAL_1).to_any()), || Any::call_refs(&_frame.lend(0), &[&Any::lend_argument(_args, 0)])), || Any::le(f64_any(0xc33fffffffffffff), Any::argument(_args, 0))), || Any::le(Any::argument(_args, 0), f64_any(0x433fffffffffffff)))
+            Any::logical_and(Any::logical_and(Any::logical_and(strict_eq(&Any::typeof_(&Any::lend_argument(_args, 0)), &String::from_static(&LITERAL_1).to_any()), || Any::call_refs(&_frame.lend(0), &[&Any::lend_argument(_args, 0)])), || Any::le(f64_any(0xc33fffffffffffff), Any::argument(_args, 0))), || Any::le(Any::argument(_args, 0), f64_any(0x433fffffffffffff)))
         } fjs_18 }, 1, [builtin_number_is_integer()], Some(String::from_static(&LITERAL_4))).to_any(),)
     };
     static LITERAL_5: StaticString = ascii("()=>Number.isFinite");
@@ -65,6 +65,6 @@ pub fn module() -> Any {
         } fjs_19 }, length: 1, text: Some(&LITERAL_11) }; Function::from_static(&VALUE).to_any() }]), Any::known_dot(_b3.clone(), &member_functions::MAP).end_call(|| [{ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_24(_self: &Function, _args: Values<'_>) -> Any {
             let _b21: Any = builtin_number_is_finite();
             Any::call_refs(&_b21, &[&Any::lend_argument(_args, 0)])
-        } fjs_24 }, length: 1, text: Some(&LITERAL_12) }; Function::from_static(&VALUE).to_any() }]), [strict_eq(_b4.clone(), builtin_number_is_integer()), strict_eq(Any::call_refs(&_b29, &[]), Any::call_refs(&_b29, &[])), Any::typeof_(&builtin_number_is_nan()), Any::dot_index(&builtin_number_is_integer(), Index::String(&LITERAL_13)).end(), builtin_number_is_nan().to_string().to_any(), _b10.clone().to_string().to_any(), Any::call_refs(&_b29, &[]).to_string().to_any()].to_array().to_any()].to_array().to_any()
+        } fjs_24 }, length: 1, text: Some(&LITERAL_12) }; Function::from_static(&VALUE).to_any() }]), [strict_eq(&_b4.clone(), &builtin_number_is_integer()), strict_eq(&Any::call_refs(&_b29, &[]), &Any::call_refs(&_b29, &[])), Any::typeof_(&builtin_number_is_nan()), Any::dot_index(&builtin_number_is_integer(), Index::String(&LITERAL_13)).end(), builtin_number_is_nan().to_string().to_any(), _b10.clone().to_string().to_any(), Any::call_refs(&_b29, &[]).to_string().to_any()].to_array().to_any()].to_array().to_any()
     })].to_object().to_any()
 }

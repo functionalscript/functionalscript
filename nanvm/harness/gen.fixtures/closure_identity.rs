@@ -34,5 +34,5 @@ pub fn module() -> Any {
     static OBJECT_13: StaticObject = { static ITEM_0: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x3ff0000000000000))]); StaticObject(&[(&LITERAL_2, StaticAny::Array(&ITEM_0))]) };
     let _b13: Any = Object::from_static(&OBJECT_13).to_any();
     let _b15: Any = Any::call_refs(&_b11, &[&Any::dot_index(&_b13, Index::String(&LITERAL_2)).end()]);
-    [(String::from_static(&LITERAL_3), [Any::call_refs(&_b5, &[]), Any::call_refs(&_b6, &[]), strict_eq(_b5.clone(), _b6.clone()), strict_eq(_b5.clone(), _b5.clone()), strict_eq(Any::call_refs(&_b15, &[]), Any::dot_index(&_b13, Index::String(&LITERAL_2)).end()), strict_eq(Any::call_refs(&_b15, &[]), Any::call_refs(&_b15, &[]))].to_array().to_any())].to_object().to_any()
+    [(String::from_static(&LITERAL_3), [Any::call_refs(&_b5, &[]), Any::call_refs(&_b6, &[]), strict_eq(&_b5, &_b6), strict_eq(&_b5, &_b5), strict_eq(&Any::call_refs(&_b15, &[]), &Any::dot_index(&_b13, Index::String(&LITERAL_2)).end()), strict_eq(&Any::call_refs(&_b15, &[]), &Any::call_refs(&_b15, &[]))].to_array().to_any())].to_object().to_any()
 }

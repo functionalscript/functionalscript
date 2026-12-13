@@ -22,6 +22,6 @@ pub fn module() -> Any {
     { static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_15(_self: &Function, _args: Values<'_>) -> Any {
         let _b768: Any = Any::rest(_args, 0).to_any();
         let _b5: Any = Any::dot_index(&Array::from_static(&ARRAY_0).to_any(), Index::Number(Any::number_value(Any::dot_index(&_b768, Index::Element(0)).end()))).end();
-        if Any::to_boolean(&Any::logical_or(strict_eq(_b5.clone(), String::from_static(&LITERAL_0).to_any()), || strict_eq(_b5.clone(), String::from_static(&LITERAL_1).to_any()))) { String::from_static(&LITERAL_5).to_any() } else { if Any::to_boolean(&strict_eq(_b5.clone(), String::from_static(&LITERAL_2).to_any())) { String::from_static(&LITERAL_6).to_any() } else { Any::throw([String::from_static(&LITERAL_7).to_any(), Any::dot_index(&_b768, Index::Element(0)).end()].to_array().to_any()) } }
+        if Any::to_boolean(&Any::logical_or(strict_eq(&_b5, &String::from_static(&LITERAL_0).to_any()), || strict_eq(&_b5, &String::from_static(&LITERAL_1).to_any()))) { String::from_static(&LITERAL_5).to_any() } else { if Any::eq(&_b5, &String::from_static(&LITERAL_2).to_any()) { String::from_static(&LITERAL_6).to_any() } else { Any::throw([String::from_static(&LITERAL_7).to_any(), Any::dot_index(&_b768, Index::Element(0)).end()].to_array().to_any()) } }
     } fjs_15 }, length: 0, text: Some(&LITERAL_4) }; StaticObject(&[(&LITERAL_3, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }
 }

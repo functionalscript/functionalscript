@@ -157,7 +157,7 @@ export const op2Rust = {
     '&&': (a, b) => `Any::logical_and(${a}, ${b})`,
     '||': (a, b) => `Any::logical_or(${a}, ${b})`,
     '??': (a, b) => `Any::nullish_coalescing(${a}, ${b})`,
-    // Rust's `==` and `!=` yield a bool. These helpers turn it into an Any.
+    // Rust's `==` and `!=` yield a bool. These helpers turn it into an Any. Both operands arrive borrowed.
     '===': (a, b) => cat([unstable('strict_eq'), `(${a}, ${b})`]),
     '!==': (a, b) => cat([unstable('strict_ne'), `(${a}, ${b})`]),
 }
@@ -382,11 +382,18 @@ const borrowTarget = (s, v) => {
         : expression(s, v)
 }
 
-/** A local can be inspected in place. Supplied bindings may be arbitrary value expressions.
+/** The slot of the frame or of the arguments a reference reads, lent: nothing writes one while the function runs.
+ * @type {(s: _Context, v: Value) => Printed<string> | undefined} */
+const lentSlot = (s, v) => v instanceof Array && v[0] === 'ref' ? s.bindings.find(([id]) => id === v[1])?.[2] : undefined
+
+/** A slot is lent and a local is inspected in place. Other supplied bindings may be arbitrary value expressions.
  * @type {(s: _Context, v: Value) => Result<Printed<string>, readonly unknown[]>} */
-const inspectionOperand = (s, v) => v instanceof Array && v[0] === 'ref' && !s.bindings.some(([id]) => id === v[1])
-    ? plain(binding(s, originalBinding(s, v[1])))
-    : borrowTarget(s, v)
+const inspectionOperand = (s, v) => {
+    const lent = lentSlot(s, v)
+    return lent !== undefined ? ok(lent)
+        : v instanceof Array && v[0] === 'ref' && !s.bindings.some(([id]) => id === v[1]) ? plain(binding(s, originalBinding(s, v[1])))
+            : borrowTarget(s, v)
+}
 
 /** An operand that is computed where it stands: what it runs can write a local slot.
  * @type {(v: unknown) => boolean} */
@@ -397,13 +404,27 @@ const computed = v => v instanceof Array && v[0] !== 'ref'
 const computedKey = k => k instanceof Array && computed(k[1])
 
 /** What an operation borrows for an operand it only reads: a call for its callee and each argument, a member
- * access for its receiver. A slot of the frame or of the arguments is lent: nothing writes one while the
- * function runs. A local is read in place once it is `settled`, that is, once no later operand of the operation
- * can write it; before that it is a copy, as is every other value.
+ * access for its receiver, `===` and `!==` for both operands. A slot of the frame or of the arguments is lent.
+ * A local is read in place once it is `settled`, that is, once no later operand of the operation can write it;
+ * before that it is a copy, as is every other value.
  * @type {(s: _Context, v: Value, settled: boolean) => Result<Printed<string>, readonly unknown[]>} */
-const borrowedOperand = (s, v, settled) => {
-    const lent = v instanceof Array && v[0] === 'ref' ? s.bindings.find(([id]) => id === v[1])?.[2] : undefined
-    return map1(text => `&${text}`)(lent !== undefined ? ok(lent) : settled ? inspectionOperand(s, v) : borrowTarget(s, v))
+const borrowedOperand = (s, v, settled) => map1(text => `&${text}`)(settled || lentSlot(s, v) !== undefined ? inspectionOperand(s, v) : borrowTarget(s, v))
+
+/** A value that is `===` or `!==`. The two only look at their operands, and are `Any`'s own `==` and `!=`.
+ * @type {(v: Value) => readonly [string, Value, Value] | undefined} */
+const comparison = v => v instanceof Array && (v[0] === '===' || v[0] === '!==') ? v : undefined
+
+/** Both operands of a comparison, borrowed. The left one is read before the right one is computed.
+ * @type {(s: _Context, a: Value, b: Value) => readonly [Result<Printed<string>, readonly unknown[]>, Result<Printed<string>, readonly unknown[]>]} */
+const comparedOperands = (s, a, b) => [borrowedOperand(s, a, !computed(b)), borrowedOperand(s, b, true)]
+
+/** The condition of an `if` as a Rust `bool`. A comparison is one already, with no `Any` made of it; any other
+ * value is asked for its truth where it is.
+ * @type {(s: _Context, v: Value) => Result<Printed<string>, readonly unknown[]>} */
+const condition = (s, v) => {
+    const test = comparison(thunkValue(v))
+    return test === undefined ? map1(truth)(inspectionOperand(s, v))
+        : map2((a, b) => `Any::${test[0] === '===' ? 'eq' : 'ne'}(${a}, ${b})`)(...comparedOperands(s, test[1], test[2]))
 }
 
 /** Source text retained by a callable. @type {(s: _Context, text: string) => Printed<string>} */
@@ -908,7 +929,7 @@ const operation = (s, n) => {
             const eager = (/** @type {Value} */ v) => group ? grouped(s, v) : expression(s, v)
             const rest = (/** @type {Value} */ v) => lazy ? thunk(s, v) : eager(v)
             return flat(n.length === 2 ? map2((fn, v) => fn(v))(op1(tag), tag === 'typeof' || tag === '!' ? inspectionOperand(s, n[1]) : eager(n[1]))
-                : n.length === 3 ? map3((fn, a, b) => fn(a, b))(op2(tag), eager(n[1]), rest(n[2]))
+                : n.length === 3 ? map3((fn, a, b) => fn(a, b))(op2(tag), ...(comparison(n) === undefined ? /** @type {const} */ ([eager(n[1]), rest(n[2])]) : comparedOperands(s, n[1], n[2])))
                     : map4((fn, a, b, c) => fn(a, b, c))(op3(tag), expression(s, n[1]), rest(n[2]), rest(n[3])))
         }
     }
@@ -941,9 +962,9 @@ const expressionReady = (s, v) => {
                 : map1(parts => braced(parts))(block(s, b, 'value'))
         }
         case 'if': {
-            return flat(map3((/** @type {string} */ condition, /** @type {readonly string[]} */ yes, /** @type {readonly string[]} */ no) =>
-                `${s.tokens.keyword('if')} ${truth(condition)} ${braced(yes)} ${s.tokens.keyword('else')} ${braced(no)}`)(
-                inspectionOperand(s, v[1]), block(s, v[2], 'value'), block(s, v[3], 'value')))
+            return flat(map3((/** @type {string} */ test, /** @type {readonly string[]} */ yes, /** @type {readonly string[]} */ no) =>
+                `${s.tokens.keyword('if')} ${test} ${braced(yes)} ${s.tokens.keyword('else')} ${braced(no)}`)(
+                condition(s, v[1]), block(s, v[2], 'value'), block(s, v[3], 'value')))
         }
         default: { return operation(s, v) }
     }
@@ -1067,7 +1088,7 @@ const statementReady = (s, st, dependencies, members) => {
         case 'write': { return map1(text => [`${binding(s, st[1])} = ${text};`])(expression(s, st[2])) }
         case 'memo': { return memo(s, st[1]) }
         case 'block': { return map1(parts => [braced(parts)])(block(s, st[1])) }
-        case 'if': { return map3((condition, yes, no) => [`${s.tokens.keyword('if')} ${truth(condition)} ${braced(yes)}${no.length === 0 ? '' : ` ${s.tokens.keyword('else')} ${braced(no)}`}`])(inspectionOperand(s, st[1]), block(s, st[2]), block(s, st[3])) }
+        case 'if': { return map3((test, yes, no) => [`${s.tokens.keyword('if')} ${test} ${braced(yes)}${no.length === 0 ? '' : ` ${s.tokens.keyword('else')} ${braced(no)}`}`])(condition(s, st[1]), block(s, st[2]), block(s, st[3])) }
         case 'loop': { return loopText(s, st) }
         // `'while'`, the one statement left: `children` refuses any other
         default: {
@@ -1140,6 +1161,13 @@ const blockReady = (s, b, mode) => {
 
 /** One value spelling request in a selected invocation context. @type {(context: _Context, value: Value) => _Task} */
 const valueTask = (context, value) => ({ kind: 'value', context, value })
+
+/** What the condition of an `if` reads: the operands of a comparison, or the value it asks for its truth.
+ * @type {(s: _Context, v: Value) => readonly _Task[]} */
+const conditionTasks = (s, v) => {
+    const test = comparison(thunkValue(v))
+    return test === undefined ? [valueTask(s, v)] : [valueTask(s, test[1]), valueTask(s, test[2])]
+}
 
 /** Name collection visits every key. Once a scope has its literal table, only
  * the operand of a computed key needs a value expression.
@@ -1247,7 +1275,7 @@ const children = task => {
                     return b.statements.length === 0 && b.exit[0] === 'yield' && b.exit[1].length === 1
                         ? [valueTask(s, b.exit[1][0])] : [blockTask(s, b, 'value')]
                 }
-                case 'if': { return [valueTask(s, v[1]), blockTask(s, v[2], 'value'), blockTask(s, v[3], 'value')] }
+                case 'if': { return [...conditionTasks(s, v[1]), blockTask(s, v[2], 'value'), blockTask(s, v[3], 'value')] }
                 default: { return operationTasks(s, v) }
             }
         }
@@ -1274,7 +1302,7 @@ const children = task => {
                 case 'define': case 'slot': case 'write': { return [valueTask({ ...s, owner: st }, st[2])] }
                 case 'memo': { return [blockTask({ ...s, moduleInit: false }, st[1].initializer, 'value')] }
                 case 'block': { return [blockTask(s, st[1])] }
-                case 'if': { return [valueTask(s, st[1]), blockTask(s, st[2]), blockTask(s, st[3])] }
+                case 'if': { return [...conditionTasks(s, st[1]), blockTask(s, st[2]), blockTask(s, st[3])] }
                 case 'loop': { return loopTasks(s, st) }
                 case 'while': {
                     const repeated = { ...s, moduleInit: false }
