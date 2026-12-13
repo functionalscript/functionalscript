@@ -19,7 +19,7 @@ import { assert, assertEq, assertOk } from '../../../asserts/module.f.js'
 import { write } from '../../../media/wasm/binary/write/module.f.js'
 import { error } from '../../../wasm/runtime/l1/error/module.f.js'
 import { check } from '../../check/module.f.js'
-import { counting } from '../../l0/host/count/module.mjs'
+import { admitHostObjects, counting, dropAdmitted } from '../../l0/host/count/module.mjs'
 import { loadAdmitting } from '../../l0/host/load.mjs'
 import { lifetime } from '../../lifetime/module.f.js'
 import { host as nativeHost } from '../../native/host/module.mjs'
@@ -98,15 +98,46 @@ const text = [
     'export const ops = (u, a, b, c, d, e, f, g, h, s) => { const x = mk(u, a, b, c, d); const y = mk(u, e, f, g, h); return [x / y, x % y, -x / y, x % -y, -x % y, y / x, y % x, x >> s, -x >> s, x >> -s, -x >> -s, x & y, -x & y, x & -y, -x & -y] }',
 ].join('\n')
 
-/** The program, lowered over L1 with the debug paged heap and its containers in the IR heap, and compiled. */
-const compiled = (() => {
+/** A program's text, lowered over L1 with the debug paged heap and its containers in the IR heap, and compiled. @type {(text: string) => WebAssembly.Module} */
+const compiledOf = text => {
     const errors = assertOk(errorTable(assertOk(sourceOf(readFileSync(here('../../../wasm/runtime/l1/error/module.f.js'), 'utf8'))).fast))
     const l1Source = assertOk(sourceOf(readFileSync(here('../../../wasm/runtime/l1/module.f.js'), 'utf8')))
     const l1 = assertOk(lower(l1Whole, { ...l1Runtime(errors), containers: true })(l1Source.fast, l1Source.imports))
     const { fast, imports } = assertOk(sourceOf(text))
     const program = assertOk(lower({}, { ...l1Runtime(errors), l1, debug: true })(fast, imports))
     return new WebAssembly.Module(new Uint8Array(write(emit(assertOk(check(assertOk(lifetime(program))))))))
-})()
+}
+
+/** The program. */
+const compiled = compiledOf(text)
+
+/**
+ * The instance of `module` on a counting host, its `init` run: the host,
+ * its exports, and what `init` threw, if it threw.
+ *
+ * @type {(module: WebAssembly.Module) => { h: import('../../l0/host/types.ts').Counting, exports: WebAssembly.Exports, threw: unknown }}
+ */
+const started = module => {
+    const { data, scratch, entries } = layoutOf(module)
+    const irHeap = irHeapSlot()
+    const h = withIrHeap(counting([], data, entries, emitB, scratch), irHeap.bracket)
+    const { exports } = new WebAssembly.Instance(module, {
+        'fjs:l0': h.imports,
+        'fjs:l1-native': nativeHost(h.read, h.made ?? h.own, h.fail),
+    })
+    assert(irHeap.bind(exports, k => `heap.${k}`))
+    h.bind?.(exports)
+    try {
+        /** @type {() => void} */ (exports.init)()
+        return { h, exports, threw: undefined }
+    } catch {
+        assert(h.has_thrown() !== 0)
+        const t = h.thrown()
+        const threw = h.read(t)
+        h.imports.drop(t)
+        return { h, exports, threw }
+    }
+}
 
 /** The largest magnitude of a short bigint. @type {bigint} */
 const most = 2n ** 51n - 1n
@@ -147,7 +178,44 @@ const ops = ([a, b, c, d, e, f, g, h, s]) => {
     return [x / y, x % y, -x / y, x % -y, -x % y, y / x, y % x, x >> s, -x >> s, x >> -s, -x >> -s, x & y, -x & y, x & -y, -x & -y]
 }
 
+/**
+ * The host's `values` admitted into the program's IR heap for one call, as
+ * the loader admits a program's (D9, no-Rust 7e5): their boxes, and what
+ * gives each back once.
+ *
+ * @type {(exports: WebAssembly.Exports, h: import('../../l0/host/types.ts').Counting, values: readonly unknown[]) => readonly [readonly bigint[], () => void]}
+ */
+const admitted = (exports, h, values) => {
+    const a = admitHostObjects(exports, h.own, values, { drop: h.imports.drop, memory: h.imports.memory })
+    return [a.map(x => x.box), () => { for (const x of a) { dropAdmitted(exports, h.imports.drop, x) } }]
+}
+
 export const proof = /** @type {const} */ ({
+    // A literal whose bound of limbs passes NaNVM's limit is read in the IR too, into one limb more than the limit at
+    // most (Codex P2 on #4553): one whose value fits is a bigint of the IR that the rows take, and one past the limit
+    // throws NaNVM's `RangeError`, as NaNVM checks the result.
+    longLiteral: () => {
+        const ones = '1'.repeat(314_000)
+        const fits = started(compiledOf(`export const f = () => [Number(${ones}n), ${ones}n % 1000n, ${ones}n > 0n]`))
+        assertEq(fits.threw, undefined)
+        const r = /** @type {() => bigint} */ (fits.exports.f)()
+        const got = /** @type {readonly unknown[]} */ (fits.h.read(r))
+        assertEq(got[0], Infinity)
+        assertEq(got[1], 111n)
+        assertEq(got[2], true)
+        fits.h.imports.drop(r)
+        const past = started(compiledOf(`export const f = () => 1${'0'.repeat(315_700)}n > 0n`))
+        assertEq(past.threw, undefined)
+        /** @type {unknown} */
+        let threw
+        try { /** @type {() => bigint} */ (past.exports.f)() } catch {
+            assert(past.h.has_thrown() !== 0)
+            const t = past.h.thrown()
+            threw = past.h.read(t)
+            past.h.imports.drop(t)
+        }
+        assertEq(threw, error.bigintTooLarge)
+    },
     // Each export answers what JavaScript answers, of short and of long operands, and leaves nothing behind.
     run: () => {
         const { data, scratch, entries } = layoutOf(compiled)
@@ -165,9 +233,9 @@ export const proof = /** @type {const} */ ({
         /** The value that the export `name` answers for `args`, read by the host, its owner dropped. @type {(name: string, ...args: readonly unknown[]) => unknown} */
         const run = (name, ...args) => {
             const f = /** @type {(...xs: readonly bigint[]) => bigint} */ (exports[name])
-            const owned = args.map(h.own)
-            const r = f(...owned)
-            owned.forEach(h.imports.drop)
+            const [boxes, release] = admitted(exports, h, args)
+            const r = f(...boxes)
+            release()
             const got = h.read(r)
             h.imports.drop(r)
             return got
@@ -379,33 +447,19 @@ export const proof = /** @type {const} */ ({
         try { loadAdmitting(recording)(compiled, [most + 1n]) } catch (e) { refused = e }
         assertEq(refused, error.bigintTooLarge)
     },
-    // Host / NaNVM long bigints admit into the IR on each use (B2c): add uses no Native; L0 `length`
-    // runs inside admit (word count). `read_words` targets `Words.scratch()` (past the data segment),
-    // which the counting host enforces as a reserved region.
+    // A host's long bigint is admitted at entry, and every row misuses one that is not the IR's (no-Rust 7e5): an add
+    // of admitted operands calls no Native row, and one of the host's own cell traps.
     hostAdmit: () => {
         const { data, scratch, entries } = layoutOf(compiled)
         const irHeap = irHeapSlot()
         const h = withIrHeap(counting([], data, entries, emitB, scratch), irHeap.bracket)
-        /** @type {Set<string>} */
-        const nativeCalls = new Set()
-        /** @type {number} */
-        let lengthCalls = 0
-        const baseLength = h.imports.length
+        // a bigint row of Native's refuses its call, so a witness that passes made none (fjs/AGENTS.md §3.1)
         /** @type {(imports: object) => WebAssembly.ModuleImports} */
-        const recorded = imports => Object.fromEntries(Object.entries(imports).map(([k, f]) => [k,
-            typeof f !== 'function' ? f : (/** @type {readonly unknown[]} */ ...xs) => {
-                nativeCalls.add(k)
-                return /** @type {(...ys: readonly unknown[]) => unknown} */ (f)(...xs)
-            }]))
+        const refusing = imports => Object.fromEntries(Object.entries(imports).map(([k, f]) => [k,
+            typeof f === 'function' && k.startsWith('bigint') ? () => { throw `called ${k}` } : f]))
         const { exports } = new WebAssembly.Instance(compiled, {
-            'fjs:l0': {
-                ...h.imports,
-                length: (/** @type {bigint} */ b) => {
-                    lengthCalls += 1
-                    return baseLength(b)
-                },
-            },
-            'fjs:l1-native': recorded(nativeHost(h.read, h.made ?? h.own, h.fail)),
+            'fjs:l0': h.imports,
+            'fjs:l1-native': refusing(nativeHost(h.read, h.made ?? h.own, h.fail)),
         })
         assert(irHeap.bind(exports, k => `heap.${k}`))
         h.bind?.(exports)
@@ -413,44 +467,39 @@ export const proof = /** @type {const} */ ({
         init()
         h.keep()
         const add = /** @type {(...xs: readonly bigint[]) => bigint} */ (exports.add)
-        const [x, y] = [h.own(long), h.own(1n)]
-        nativeCalls.clear()
-        lengthCalls = 0
-        const r = add(x, y)
-        h.imports.drop(x)
-        h.imports.drop(y)
-        assertEq(h.read(r), long + 1n)
-        h.imports.drop(r)
-        assert(!nativeCalls.has('bigintAdd'))
-        assert(lengthCalls >= 1)
-        // A second add of two host longs: each admits (length), still no Native.
-        const [a, b] = [h.own(long), h.own(long)]
-        nativeCalls.clear()
-        lengthCalls = 0
-        const s = add(a, b)
-        h.imports.drop(a)
-        h.imports.drop(b)
-        assertEq(h.read(s), long + long)
-        h.imports.drop(s)
-        assert(!nativeCalls.has('bigintAdd'))
-        assert(lengthCalls >= 2)
+        for (const [p, q] of /** @type {readonly (readonly [bigint, bigint])[]} */ ([[long, 1n], [long, long]])) {
+            const [[x, y], release] = admitted(exports, h, [p, q])
+            const r = add(x, y)
+            release()
+            assertEq(h.read(r), p + q)
+            h.imports.drop(r)
+        }
+        const cell = h.own(long)
+        /** @type {unknown} */
+        let trapped = null
+        try { add(cell, cell) } catch (e) { trapped = e }
+        h.imports.drop(cell)
+        assert(trapped instanceof WebAssembly.RuntimeError)
+        h.recover()
+        h.keep()
         // Past NaNVM's limit of 2^14 words, a bigint is refused as NaNVM refuses one (no-Rust 7c3, D5): a host's at
         // its admission, and a result where it is past the limit, not where a bound of it is; no row calls Native
         /** @type {(name: string, ...xs: readonly bigint[]) => unknown} */
         const outcome = (name, ...xs) => {
-            nativeCalls.clear()
             const f = /** @type {(...ys: readonly bigint[]) => bigint} */ (exports[name])
-            const owned = xs.map(h.own)
+            /** @type {readonly [readonly bigint[], () => void]} */
+            let admission
+            try { admission = admitted(exports, h, xs) } catch (e) { return `threw ${e}` }
+            const [boxes, release] = admission
             /** @type {unknown} */
             let got
             try {
-                const r = f(...owned)
-                owned.forEach(h.imports.drop)
+                const r = f(...boxes)
+                release()
                 got = h.read(r)
                 h.imports.drop(r)
             } catch {
-                // the host's own cells go before the recover gives up what the call made
-                owned.forEach(h.imports.drop)
+                release()
                 assert(h.has_thrown() !== 0)
                 const t = h.thrown()
                 got = `threw ${h.read(t)}`
@@ -458,7 +507,6 @@ export const proof = /** @type {const} */ ({
                 h.recover()
             }
             h.keep()
-            assertEq([...nativeCalls].filter(k => k.startsWith('bigint')).join(), '')
             return got
         }
         const huge = 1n << (0x4000n * 64n)

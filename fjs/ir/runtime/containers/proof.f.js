@@ -13,10 +13,10 @@ import { arrayType, checkedWithArrays, IR_ARRAY, IR_OBJECT, iface, most, objectT
 
 export const proof = {
     // Any's module that holds arrays and objects imports NaNVM's references, the Heap, the memory, L0's String, whose
-    // `length` and `unit` compare a long key's units, L0's Containers, and L0's BigInt and L1's native rows, which its bigint rows fall back to, defines Any, and exports Any's functions,
+    // `length` and `unit` compare a long key's units, L0's Containers, L0's Words and Functions, and L1's native rows, defines Any, and exports Any's functions,
     // `root_constant`, the crossings, the builders' and those that take a container of either heap, and the bigint rows.
     surface: () => {
-        assertEq(withArrays.imports.map(([k]) => k).join(), 'Ref,Heap,Memory,Units,String,Containers,BigInt,Words,Functions,Native')
+        assertEq(withArrays.imports.map(([k]) => k).join(), 'Ref,Heap,Memory,Units,String,Containers,Words,Functions,Native')
         assertEq(definedBy(withArrays), 'Any')
         assertEq(withArrays.exports.slice(16).join(),
             'root_constant,nanvm_copy,nanvm_object,ir_object,array_begin,array_push,array_append,array_seal,object_begin,object_push,object_seal,length,item,host_item,host_value,host_kind,host_units,host_units_length,host_raw_item,host_raw_key,host_crossed,host_string,host_dup,push_all,find,key,join,'
@@ -47,10 +47,11 @@ export const proof = {
             return owned.functions.filter(([k]) => m.exports.slice(16).includes(k)).map(([k, { fails }]) => `${k}: ${fails}`).join(', ')
         }
         // `object_push` and `find` compare a long key's units through L0's `unit`, which may fail; `key` fails past
-        // the end; a bigint row fails where it admits a host's bigint past NaNVM's limit (no-Rust 7c3)
+        // the end; a bigint row fails where its result may pass NaNVM's limit or it divides, and a row that only
+        // reads its operands cannot, as every bigint it reads is the IR's (no-Rust 7e5)
         const want = 'root_constant: false, nanvm_copy: true, nanvm_object: true, array_begin: false, array_push: false, array_append: true, array_seal: false, '
             + 'object_begin: false, object_push: true, object_seal: false, ir_object: true, find: true, key: true, join: true, length: false, item: true, host_item: true, host_value: true, host_kind: false, host_units: false, host_units_length: false, host_raw_item: true, host_raw_key: true, host_crossed: true, host_string: false, host_dup: false, push_all: true, big_alloc: false, big_finish: false, '
-            + 'bigintDivide: true, bigintRemainder: true, bigintAnd: true, bigintShiftRight: true, bigintAdd: true, bigintSubtract: true, bigintMultiply: true, bigintNegate: true, bigintEquals: true, bigintLess: true, bigintToNumber: true, stringToBigInt: true, bigintToString: true, bigint_length: false, host_big_count: false, host_big_sign: false, host_big_limbs: false, '
+            + 'bigintDivide: true, bigintRemainder: true, bigintAnd: true, bigintShiftRight: true, bigintAdd: true, bigintSubtract: true, bigintMultiply: true, bigintNegate: false, bigintEquals: false, bigintLess: true, bigintToNumber: false, stringToBigInt: true, bigintToString: false, bigint_length: false, host_big_count: false, host_big_sign: false, host_big_limbs: false, '
             + 'numberRemainder: false, numberShiftRight: false, numberAnd: false, numberToString: false, stringToNumber: true'
         assertEq(failing(withArrays), want)
         assertEq(failing(checkedWithArrays), want)
