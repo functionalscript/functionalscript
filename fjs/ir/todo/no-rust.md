@@ -42,7 +42,9 @@ steps.
       [host-held-roots.md](../../../doc/sasha-gil/ir/host-held-roots.md).
 - [x] Demonstrate standalone execution and settle the optional test host
       (the exit test; the NaNVM differential host ended with #4533).
-- [ ] Remove the temporary forks: `make_string` and `withHeap` (the
+- [ ] Remove the temporary forks: NaNVM's kind nibbles 4-8 (the
       `containers: false` / `functions: false` opt-outs went in S2 step 1,
-      `linkCrossing` in step 2a, the `nanvm_*` paths in step 2b)
+      `linkCrossing` in step 2a, the `nanvm_*` paths in step 2b, the
+      strings-only Any of the program composition in step 3; `make_string`
+      goes with S3's host contract)
       (S2 of [after-step-7.md](../../../doc/sasha-gil/ir/after-step-7.md)).

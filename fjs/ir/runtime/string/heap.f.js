@@ -41,7 +41,7 @@ import { assertOk } from '../../../asserts/module.f.js'
 import { memory, ref, string } from '../../l0/module.f.js'
 import {
     add, and, call, codeUnit, code_unit_of, eq, extractsCodeUnits, false_, fn, hint, if_, int, le, let_, loop, lt, make, misuse, n, next, or, seal, shl, shr, sub,
-    trap, true_, u, unit, unseal,
+    trap, u, unit, unseal,
 } from '../../module.f.js'
 import { heapDefines, withHeap as anyWithHeap } from '../any/module.f.js'
 import { EMPTY, IR_STRING, blockTerm, isStaticStringTerm, isIrStringTerm } from '../box/module.f.js'
@@ -68,8 +68,8 @@ const blockLength = int(0n, most)
 /** The length of a short box's string: a tag holds 8 units at most. */
 const shortLength = int(0n, 8n)
 
-/** Which form a string's box has: 0 a short box, 1 a long string in the IR heap, 2 NaNVM's. */
-const form = int(0n, 2n)
+/** Which form a string's box has: 0 a short box, 1 a long string in the IR heap. */
+const form = int(0n, 1n)
 
 /** The type of a long string's block, which `alloc` takes: L0's kind 4 in the high nibble and form 0 in the low. */
 const stringType = /** @type {const} */ (0x40n)
@@ -101,8 +101,14 @@ const short = (c0, c1) => c1 === undefined
     ? seal(string, or(n(one), shl(c0, n(8n))))
     : seal(string, or(or(n(two), shl(c0, n(8n))), shl(c1, n(24n))))
 
-/** The form of a string's bits: a short box is tested first, since an `s7x7` box may hold any nibble. @type {(b: Term) => Term} */
-const formOf = b => if_(isShortBits(b), n(0n), if_(isIrStringTerm(b), n(1n), n(2n)))
+/**
+ * The form of a string's bits: a short box is tested first, since an `s7x7`
+ * box may hold any nibble. Any other string is misuse: no string of
+ * NaNVM's form is left (S2 step 3).
+ *
+ * @type {(b: Term) => Term}
+ */
+const formOf = b => if_(isShortBits(b), n(0n), if_(isIrStringTerm(b), n(1n), misuse('not a value')))
 
 /**
  * The address of the block that the box `b` of a long string names, for a
@@ -156,7 +162,7 @@ const stores = (to, b, tag) => {
 }
 
 /**
- * `concat` where neither string is NaNVM's: an empty one answers the other,
+ * `concat` of two strings of the IR: an empty one answers the other,
  * two of one unit each a short box, and any other two a new block of both
  * strings' units, where a block holds them.
  *
@@ -261,8 +267,7 @@ export const withHeap = {
                         call('self', 'oob', []))),
                     misuse('not a value'))))))],
         ['concat', fn([['a', string], ['b', string]], string, (a, b) => let_('x', unseal(a), x => let_('y', unseal(b), y =>
-            let_('fa', formOf(x), fa => let_('fb', formOf(y), fb =>
-                if_(if_(eq(fa, n(2n)), true_, eq(fb, n(2n))), misuse('not a value'), joined(a, b, x, y, fa, fb)))))))],
+            let_('fa', formOf(x), fa => let_('fb', formOf(y), fb => joined(a, b, x, y, fa, fb))))))],
         ['substring', fn([['s', string], ['start', index], ['end', index]], string, (s, start, end) => let_('x', unseal(s), x =>
             if_(isShortBits(x), let_('len', call('self', 'short_length', [x]), len => sliced(s, x, 0n, len, start, end)),
                 if_(isIrStringTerm(x), let_('len', call('self', 'block_length', [checked(x)]), len => sliced(s, x, 1n, len, start, end)),

@@ -16,7 +16,10 @@
  * {@link withHeap} imports the Heap interface, and
  * {@link checkedWithHeap}, for a debug build, the debug arena's, whose
  * `type_of` checks the block that a reference names. No program links
- * them before the heap does, at H3d.
+ * them: a program links the Any of
+ * [`functions`](../functions/module.f.js), which holds arrays, objects and
+ * function values too (S2 step 3). String's heap module takes its own
+ * hooks from {@link withHeap}.
  *
  * @module
  *

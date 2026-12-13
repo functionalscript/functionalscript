@@ -2199,7 +2199,7 @@ export const lower = (signatures, runtime = null) => ({ statements, exit }, impo
     // since checkedWithHeap asks Heap.type_of.
     /** @type {(selected: Providers) => Result<Module, string>} */
     const linkProgram = selected => okThen(inlineHinted)(okThen(linkBrackets)(okThen(linkHeap(selected.heap))(okThen(linkString(selected.string))(okThen(linkAny(selected.any))(okThen(p => rootConstants(p, irFunctions))(mapOk(x => literals(records('l1.get')(x)))(link(l1)(m))))))))
-    const linked = okThen(linkProgram)(compose(components(runtime, irArrays, irFunctions)))
+    const linked = okThen(linkProgram)(compose(components(runtime)))
     // linkBrackets moves export bodies to `bracket.body.*`; refuse under the export's own name.
     return linked[0] === 'error' ? error(withoutBracketBody(linked[1])) : linked
 }
@@ -2215,6 +2215,6 @@ export const lower = (signatures, runtime = null) => ({ statements, exit }, impo
 export const linkAlone = (options = {}) => m => {
     /** @type {(selected: Providers) => Result<Module, string>} */
     const linkModule = selected => okThen(inlineHinted)(okThen(linkBrackets)(okThen(linkHeap(selected.heap))(okThen(linkString(selected.string))(okThen(linkAny(selected.any))(rootConstants(m, true))))))
-    const linked = okThen(linkModule)(compose(components(options, true, true)))
+    const linked = okThen(linkModule)(compose(components(options)))
     return linked[0] === 'error' ? error(withoutBracketBody(linked[1])) : linked
 }

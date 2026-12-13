@@ -21,10 +21,10 @@ integers in the IR. The default runtime now covers the arithmetic rows. See the 
   of its own; `a - trunc(a / b) * b` is not exact. Done as B3a: musl /
   fdlibm bit-at-a-time loop in [`runtime/number`](../runtime/number/module.f.js),
   linked through Any like the bigint rows (`holdsOf` / containers on).
-- [ ] Wire number rows into `withHeap` / `checkedWithHeap` so
-  `containers: false` also redirects `Native.numberRemainder` (and later
-  siblings) instead of keeping the host. Same gap as the bigint rows;
-  B3a does not clean up the temporary `withHeap` fork.
+- [x] ~~Wire number rows into `withHeap` / `checkedWithHeap`~~: not
+  needed. `containers: false` went in S2 step 1, and since S2 step 3 no
+  program links the strings-only Any, so every program's Any redirects
+  the number rows.
 - [x] `>>` and `&` of any number, through ToInt32 in the IR. Done as B3b
   in [`runtime/number`](../runtime/number/module.f.js): trunc toward zero,
   rem modulo 2^32, arithmetic `>>` from unsigned `shr`.
@@ -57,6 +57,4 @@ integers in the IR. The default runtime now covers the arithmetic rows. See the 
 
 ### Later / open questions
 
-- Wire number rows into `withHeap` / `checkedWithHeap` (task above);
-  B3e does not clean that up.
 - Measure formatter cost before introducing cached wide products.
