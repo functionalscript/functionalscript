@@ -3,7 +3,7 @@
 **Priority:** P2
 **Status:** open
 
-Sasha, 2026-12-14: C3 of [host-contract.md](../../../doc/sasha-gil/ir/host-contract.md#7-open-decisions)
+Sasha, 2026-12-14: C3 of [host-contract.md](../../../doc/sasha-gil/ir/host-contract.md#7-decisions)
 picked A for the contract now (R8: a trap of the IR has no reason) and
 asked that option B be planned: this task.
 

@@ -3,7 +3,7 @@
 **Priority:** P3
 **Status:** open
 
-Sasha, 2026-12-14: C1 of [host-contract.md](../../../../../../doc/sasha-gil/ir/host-contract.md#7-open-decisions)
+Sasha, 2026-12-14: C1 of [host-contract.md](../../../../../../doc/sasha-gil/ir/host-contract.md#7-decisions)
 picked A with strict refusal; option C is this task, for later.
 
 ### Problem

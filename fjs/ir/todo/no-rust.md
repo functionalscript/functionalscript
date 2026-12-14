@@ -57,4 +57,4 @@ steps.
       `make_string` and the host's cells of nibbles 4-7 for modules with
       no IR heap settled there. Proposed in
       [host-contract.md](../../../doc/sasha-gil/ir/host-contract.md)
-      (decisions C1-C6 open). The file is deleted when this box closes.
+      (C1-C6 decided 2026-12-14; follow-up PRs in its §9). The file is deleted when this box closes.

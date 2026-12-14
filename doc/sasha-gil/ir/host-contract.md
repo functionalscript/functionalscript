@@ -1,9 +1,9 @@
 # The JavaScript host's contract (S3)
 
-**Status:** proposed, 2026-12-13, for independent review. Source baseline:
+**Status:** decided, 2026-12-14 (Sasha picked C1-C6), for independent review. Source baseline:
 `claude/project-thread-o0hh9r-s2nibbles` at `0cd4012b13` (S2 done, #4567).
 Stream S3 of [after-step-7.md](./after-step-7.md#s3-a-host-contract-of-its-own-after-s2-step-1).
-Decisions [C1-C6](#7-open-decisions) are open: nothing here is approved yet.
+Decisions [C1-C6](#7-decisions) were picked by Sasha on 2026-12-14; [§9](#9-follow-up-prs) lists the PRs that carry them out.
 
 This note states what a host and a linked program promise each other, now
 that no Rust is left between them. It names the parties, the values that
@@ -19,7 +19,7 @@ rules are. Renaming (`fjs:l0`, `count`) is a separate PR once this is stable
   with L1 and the runtime (Any with functions, String, Heap, Bigint,
   Number), checked and emitted: the benchmark programs, the demos, and
   every `.f.js` that `testlib` runs as a linked program. The contract is
-  for programs only ([C1](#7-open-decisions)).
+  for programs only ([C1](#7-decisions)).
 - **The host** instantiates a program, provides its imports, calls its
   exports and owns the values of its own world (JavaScript values). Today
   it is the counting host ([count/module.mjs](../../../fjs/ir/l0/host/count/module.mjs))
@@ -83,7 +83,7 @@ The linker exports these under `any.*` / `heap.*` (`linkedAnyHostNames`,
 `linkedAnyEntryNames`, `linkedHeapHostNames`); none is called by the
 program itself through the host. `heap.enter`, `leave`, `note_throw`,
 `recover` and `park` are exported too but are not the host's to call
-([C4](#7-open-decisions)).
+([C4](#7-decisions)).
 
 ## 5. Rules
 
@@ -156,7 +156,7 @@ host recover does not free a cell an IR closure captured.
 `unreachable`: the host gets the engine's error with no reason. A host
 import's refusal throws its own text (`fjs:l0 host: ...`). So a trap
 without a thrown value and without a host text means "the program refused"
-and nothing more ([C3](#7-open-decisions)).
+and nothing more ([C3](#7-decisions)).
 
 ## 6. What the host still has that the contract leaves out
 
@@ -175,13 +175,13 @@ Found while writing this note:
   pin that a kept IR function added (`pin(references, 1)`) is overwritten,
   and the later `pin(references, -1)` lowers below what keep set. A recover
   after a `keep()` that followed a pin can free a pinned cell, or keep an
-  unpinned one ([C5](#7-open-decisions)).
+  unpinned one ([C5](#7-decisions)).
 - `entered` recovers only if depth grew; a callee that throws before any
   nested entry needs no recover, which R7 relies on.
 
-## 7. Open decisions
+## 7. Decisions
 
-Each has a recommendation; nothing here is decided.
+Each had a recommendation; Sasha's pick is marked.
 
 - **C1. Scope of the contract.** A (recommended): programs only; the L0
   view rows stay in a test host that unit proofs of runtime modules use,
@@ -213,7 +213,8 @@ Each has a recommendation; nothing here is decided.
 - **C6. Host throws.** A (recommended): as R7, a host callee's throw stays a
   JavaScript exception (D6). B: copy it into the Heap as an IR throw (a
   program could then see host throws the way it sees its own; no FJS
-  `catch` needs it today).
+  `catch` needs it today). **Picked 2026-12-14: A**; reopen if FJS gets a
+  `catch`.
 
 ## 8. The rename (after this note)
 
@@ -223,3 +224,17 @@ example `fjs:host` with `fn_dup`, `fn_drop`, `fn_length`, `fn_text`,
 `fn_call`), and `count/` to a JavaScript host. That PR changes names only
 and regenerates the goldens that print them. The host's rules move into
 FJS separately (count/todo/counting-state-in-fjs.md).
+
+## 9. Follow-up PRs
+
+Small, one step each, in this order:
+1. C5: witness of `keep()` losing a pin, then a `pins` map apart from the
+   `keep()` snapshot (the threshold of `recover` is both).
+2. C4: the linker stops exporting `heap.enter`, `leave`, `note_throw`,
+   `recover` and `park`; proofs that need the Heap alone build it apart.
+3. C1 and C2: a host refuses every row outside §3 unless it was made in
+   test mode; the loader drops the `fjs:l1-native` fallback.
+4. The rename of §8.
+5. Later: [split-test-host.md](../../../fjs/ir/l0/host/count/todo/split-test-host.md)
+   (C1's option C) and [trap-text.md](../../../fjs/ir/todo/trap-text.md)
+   (C3's option B).
