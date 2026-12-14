@@ -48,12 +48,7 @@ the path of an `import` statement and the value of its attribute —
 
 ## Examples
 
-The demo on this page runs this page's example as a function of one number — a JSON escape, `\\'` in single quotes,
-and a `\\u` escape, each string's length — with every output `fjs compile`
-makes of it: the expression graph (EDAG), the Rust and the WebAssembly that
-Rust builds to. Its Run button calls the default export with `0`, `1` and
-`2`, as JavaScript and as WebAssembly, and shows what each call returned or
-threw.
+This page's example is a function of one number — a JSON escape, `\\'` in single quotes, and a `\\u` escape, each string's length:
 
 ```js
 export default (...a) => ["tab\there", 'it\'s', "\u0041"][Number(a[0])].length;

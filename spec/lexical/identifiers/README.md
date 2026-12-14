@@ -17,14 +17,7 @@ written as one: `{ "é": 1 }`, `o["é"]`.
 
 ## Examples
 
-The demo shows one program accepted and one refused with the compiler's own message.
-
-The demo on this page runs this page's example as a function of one number — ASCII names with `_` and `$`, and
-reserved words as keys — with every output
-`fjs compile` makes of it: the expression graph (EDAG), the Rust and the
-WebAssembly that Rust builds to. Its Run button calls the default export
-with `1` and `2`, as JavaScript and as WebAssembly, and shows what each
-call returned or threw.
+This page's example is a function of one number — ASCII names with `_` and `$`, and reserved words as keys:
 
 ```js
 const _x = 1;
@@ -32,6 +25,8 @@ const $0 = 2;
 const a_$1 = { if: 3, default: 4 };
 export default (...a) => [_x + a[0], $0, a_$1.if, a_$1.default];
 ```
+
+`const é = 1;` is refused with `unexpected token`.
 
 ## Reference
 

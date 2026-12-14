@@ -35,13 +35,7 @@ error, as it is in JavaScript.
 
 ## Examples
 
-The demo shows one program accepted and one refused with the compiler's own message.
-
-The demo on this page runs this page's example as a function of one number — tabs, spaces and line breaks between
-the tokens of one expression — with every output `fjs compile` makes of it:
-the expression graph (EDAG), the Rust and the WebAssembly that Rust builds
-to. Its Run button calls the default export with `1` and `2`, as JavaScript
-and as WebAssembly, and shows what each call returned or threw.
+This page's example is a function of one number — tabs, spaces and line breaks between the tokens of one expression:
 
 ```js
 export default (...a) =>
@@ -49,6 +43,8 @@ export default (...a) =>
     +
 	1;
 ```
+
+A no-break space (U+00A0) where `export default 1;` has its space is refused with `unexpected token`.
 
 ## Reference
 

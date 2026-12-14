@@ -44,11 +44,7 @@ error, because JSON has no comments.
 
 ## Examples
 
-The demo on this page runs this page's example as a function of one number — a line comment, a JSDoc comment and a
-block comment inside an expression — with every output `fjs compile` makes
-of it: the expression graph (EDAG), the Rust and the WebAssembly that Rust
-builds to. Its Run button calls the default export with `1` and `-42.5`, as
-JavaScript and as WebAssembly, and shows what each call returned or threw.
+This page's example is a function of one number — a line comment, a JSDoc comment and a block comment inside an expression:
 
 ```js
 // a line comment runs to the end of the line
