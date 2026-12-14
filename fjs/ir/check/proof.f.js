@@ -719,6 +719,8 @@ export const proof = {
         /** Why the checker refuses `part(['load8'])` with `i` over it, beside L0. @type {(i: Partial<Interface>) => string} */
         const bad = i => why(importing({ ...part(['load8']), ...i }))
         assertEq(bad({ abi: 'test:bad' }), "Bad says instructions, so it is L0's Memory, of fjs:l0, not of test:bad")
+        // A linked program's Memory is the host's, of fjs:host.
+        assertOk(check({ imports: [['Bytes', { ...part(['load8']), abi: 'fjs:host' }]], functions: [['f', fn([['a', u(32)]], u(8), a => call('Bytes', 'load8', [a]))]], exports: [] }))
         const unmade = 'Bad says instructions, so it has no types and no constants, which the target would not make'
         assertEq(bad({ types: [['t', { variants: ['a'], carrier: 'i32' }]] }), unmade)
         assertEq(bad({ constants: [['c', f64]] }), unmade)
@@ -1409,6 +1411,10 @@ export const proof = {
         assertEq(pw(lone('same_ref', signature([['a', u(64)]], bool))), "Alias.same_ref is the import same_ref of fjs:l0, which L0's Ref.same_ref declares as (a: u(64), b: u(64)) -> bool, not (a: u(64)) -> bool")
         assertEq(pw(lone('same_ref', signature([['a', u(64)], ['b', u(32)]], bool))), "Alias.same_ref is the import same_ref of fjs:l0, which L0's Ref.same_ref declares as (a: u(64), b: u(64)) -> bool, not (a: u(64), b: u(32)) -> bool")
         assertEq(pw(lone('kind_ref', signature([['b', u(64)]], int(0n, 9n)))), "Alias.kind_ref is the import kind_ref of fjs:l0, which L0's Ref.kind_ref declares as (b: u(64)) -> int(0, 8), not (b: u(64)) -> int(0, 9)")
+        /** `referencing`, and an interface `Alias` of `fjs:host` that names `name` by `s`. @type {(name: string, s: Signature) => Module} */
+        const hosted = (name, s) => ({ ...referencing, imports: [...referencing.imports, ['Alias', { abi: 'fjs:host', types: [], functions: [[name, s]] }]] })
+        assertEq(pw(hosted('fn_dup', signature([['b', u(32)]], u(32)))), "Alias.fn_dup is the import fn_dup of fjs:host, which L0's Ref.dup_ref declares as (b: u(64)) -> u(64), not (b: u(32)) -> u(32)")
+        assertOk(checkPlain(hosted('fn_dup', countsBits('dup', signature([['b', u(64)]], u(64))))))
         assertEq(pw({ ...referencing, imports: [['Alias', { abi: 'fjs:l0', types: [], constants: [['dup_ref', u(64)]], functions: [] }]] }), "the constant Alias.dup_ref and the function L0's Ref.dup_ref are both the import dup_ref of fjs:l0")
         // other functions of Ref, and its counting ones as the last term of each path, are the hooks' to call
         assertOk(checkPlain(with_([['dup', fn([['b', u(64)]], u(64), () => if_(r('same_ref', b, b), let_('k', r('kind_ref', b), () => if_(true_, r('dup_ref', b), b)), b))]])))
