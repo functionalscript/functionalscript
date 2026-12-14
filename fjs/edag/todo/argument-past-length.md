@@ -5,13 +5,13 @@
 
 ### Problem
 
-`['arg', N]` reaches only the first `length` arguments of a call, and a
+`['arg', N]` reached only the first `length` arguments of a call, and a
 parameter with a default is none of them: `length` stops before the first
 default, as JavaScript's does. So every parameter from the first default on
-is read from `['rest']`, the `k`-th as `rest[k]`
+was read from `['rest']`, the `k`-th as `rest[k]`
 ([default parameters](../../../spec/todo/3125-default-parameters.md)), and
 `['rest']` is a fresh array at each call. A function written with a default
-allocates an array per call to read one argument.
+allocated an array per call to read one argument.
 
 ```js
 export const assert = (v, msg = 'assertion failed') => { … }
@@ -42,18 +42,25 @@ times for the functions around it. Of the 2.7 s, 36% builds the rest array,
    ```
 
    A function whose source has a rest parameter after a default keeps
-   today's lowering: it needs the rest array anyway.
+   the `rest[k]` lowering: it needs the rest array anyway.
+
+   Done. The source output writes such a parameter as `$1=undefined`,
+   which keeps the `length` and reads back as the same argument; the
+   default's own test stays in the body, `$1===undefined?42:$1`.
 2. **`['arg', N, D]`**, the argument, or `D` where it is `undefined`, with
-   `D` a literal: `arg` stays a leaf of every pass, and the source output
-   writes `(a, b = 42)` again. A default that is not a literal stays the
+   `D` a value that needs no evaluation: a literal, or a read — a frame
+   slot `['frame', k]`, an earlier argument `['arg', M]`, `['self']`. `arg`
+   then computes nothing of its own, and the source output writes
+   `(a, b = 42)` again. A default that computes — `{}`, `f(a)`, `a.x` —
+   is evaluated only when the argument is `undefined`, so it stays the
    conditional over `['arg', N]`.
 
 ### Tasks
 
-- [ ] `['arg', N]` past `length`: the analysis, the interpreter, both
+- [x] `['arg', N]` past `length`: the analysis, the interpreter, both
       directions of the FAST conversion, the Rust and source outputs, and
       the lowering of a parameter with a default.
-- [ ] `['arg', N, D]` for a literal default.
+- [ ] `['arg', N, D]` for a default that is a literal or a read.
 - [ ] Measure `assert` again, natively and under Node.
 
 ### Related

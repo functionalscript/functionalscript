@@ -17,7 +17,8 @@ A default initializer, `= value`, on a parameter and on a name inside a
 binding pattern. The semantics are JavaScript's, reached without a new
 EDAG node: a defaulted position reads its value once and lowers to
 `v === undefined ? value : v`, and a parameter from the first default on
-is read from the rest array, which keeps the function's `length`.
+is read as the argument it is, past the function's `length`, which stays
+JavaScript's ([argument past length](../../fjs/edag/todo/argument-past-length.md)).
 
 ### Problem
 
@@ -110,13 +111,17 @@ sentence that says so:
   being `1`, the pattern one fixed parameter whatever its elements default
   to ([destructuring](../bindings/destructuring/README.md)). So the EDAG function's
   `length` is that count, and every parameter from the first default on is
-  read from the one per-call `['rest']` array
+  read past it: parameter `N` is `['arg', N]` whatever the `length`,
+  `undefined` where the caller passed fewer
+  ([argument past length](../../fjs/edag/todo/argument-past-length.md)).
+  Where the source has a rest parameter of its own, they are read from the
+  one per-call `['rest']` array instead
   ([named and rest parameters](./3120-parameters.md)): the `k`-th such
-  parameter reads `rest[k]`, `undefined` where the caller passed fewer, and
-  the source's own rest parameter, if any, binds `rest.slice(n)`, `n` being
-  the number of parameters read from the rest array. A function with a
-  default thus has a rest array in the EDAG it did not have in the source;
-  only `length` could tell, and `length` is JavaScript's.
+  parameter reads `rest[k]`, and the rest parameter binds `rest.slice(n)`,
+  `n` being the number of parameters read from the rest array. The first
+  lowering read every such parameter from the rest array, which gave a
+  function with a default a rest array in the EDAG it did not have in the
+  source, and an array to allocate at each call.
 - **A default sees the scopes around the function and the parameters
   before it — never the body, never a later parameter.** JavaScript
   evaluates defaults in a scope of the parameters' own, between the
@@ -171,7 +176,7 @@ sentence that says so:
   body]` holds them as it holds the body's.
 
 The graph outputs write the lowered form, `(a = 5) => a` as
-`(...$0)=>$0[0]===undefined?5:$0[0]` or with a hidden `const`, with fresh
+`($0=undefined)=>$0===undefined?5:$0` or with a hidden `const`, with fresh
 names where the source's are gone — the precedent `if` and destructuring
 set. The EDAG, the interpreters, the Rust writer and NaNVM see reads,
 comparisons and conditionals they already answer; nothing changes below
@@ -240,8 +245,10 @@ whole, and `assert` loses one of its two refusals; no new node, schema,
 interpreter or VM work; one test shared by parameter and pattern defaults.
 
 **Drawbacks.** The outputs no longer spell what the source spelled, as with
-`if` and destructuring; a function with a default allocates a rest array at
-each call, a cost not optimized before it is measured; and three valid
+`if` and destructuring; a function with a default allocated a rest array at
+each call, a cost not optimized before it was measured and removed since,
+but beside a rest parameter
+([argument past length](../../fjs/edag/todo/argument-past-length.md)); and three valid
 spellings stay refused — a default reading a later parameter or itself,
 inside a function it writes too, and a body `const` shadowing a name a
 default reads — each a refusal rather than another value.

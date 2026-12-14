@@ -30,11 +30,15 @@
   the name, and `capture shadowed` at the parameter where one does, a read
   inside a function the default writes included. A body `const` that
   shadows a name a default read is refused the same way, `capture
-  shadowed`, as one that shadows a name the body read is. The parameters
-  from the first default on, and the rest parameter after them, are read
-  from the rest array, so the graph needs no node of its own: `(a = 5) =>
-  a` is `(...r) => r[0] === undefined ? 5 : r[0]`, the outputs writing that
-  lowered form ([default parameters](../../todo/3125-default-parameters.md)).
+  shadowed`, as one that shadows a name the body read is. A parameter
+  from the first default on is read as the argument it is, past the
+  function's `length`, so the graph needs no node of its own: `(a = 5) =>
+  a` is `(a = undefined) => a === undefined ? 5 : a`, the outputs writing
+  that lowered form, and a default of `undefined` is no test at all. Before
+  a rest parameter, such parameters and the rest are read from the rest
+  array instead, which starts at the `length`: `(a = 5, ...r) => …` reads
+  `a` as its element `0` and `r` as its slice from `1`
+  ([default parameters](../../todo/3125-default-parameters.md)).
 - `f.length` is the number of fixed parameters, including unused ones and
   counting a pattern as one, before the first parameter with a default,
   as JavaScript's is: `((a, b = 1, c) => 0).length` is `1`. A default

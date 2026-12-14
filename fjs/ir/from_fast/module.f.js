@@ -197,7 +197,7 @@ import { iface as arraysIface } from '../runtime/containers/module.f.js'
 import { link, linkAny, linkBrackets, linkHeap, linkString, linkedName, rootConstants, uses } from './link/module.f.js'
 import { show } from '../print/module.f.js'
 import { fromUnitTerm, localOf, paramsOf, tags, viewFunctions, viewTerm } from './view/module.f.js'
-import { logicalChoice } from '../../js/ast/module.f.js'
+import { lengthOf, logicalChoice } from '../../js/ast/module.f.js'
 
 /** A count in a message: `one parameter`, `2 values`. @type {(k: number, noun: string) => string} */
 const count = (k, noun) => k === 1 ? `one ${noun}` : `${k} ${noun}s`
@@ -1368,8 +1368,8 @@ const ofModule = (imports, capture) => v => {
  * ([slice 11b](../todo/slices.md#decisions-for-slice-11-2026-11-20)):
  * `make_function` of its lifted code, the frame of its captures that read
  * values of the function around it, each lowered where it stands and boxed,
- * as the items of an array literal are, its count of parameters as its
- * length, which counts no rest parameter, and no text. Outside a program,
+ * as the items of an array literal are, its length, which counts no rest
+ * parameter and no parameter past it, and no text. Outside a program,
  * and for a function that calls itself, it is refused.
  *
  * @type {(lowerValue: _LowerValue, scope: _Scope, f: FastFunction) => Result<Term, string>}
@@ -1385,7 +1385,7 @@ const lift = (lowerValue, scope, f) => {
     // the frame is an array of the IR heap, as every array that a module over a runtime builds (S2)
     const frame = arrayOf(lowerValue, scope, c.frame.map(({ value: v }) => v))
     if (frame[0] === 'error') { return frame }
-    return ok(call('Functions', 'make_function', [codeOf(c.code), frame[1], n(BigInt(f.parameters.length)), constant('Any', 'undefined')]))
+    return ok(call('Functions', 'make_function', [codeOf(c.code), frame[1], n(BigInt(lengthOf(f))), constant('Any', 'undefined')]))
 }
 
 /**
@@ -2144,7 +2144,7 @@ export const lower = (signatures, runtime = null) => ({ statements, exit }, impo
         value: call('Functions', 'make_function', [
             codeOf(code),
             frames.seal(frames.begin(n(0n)), 'array'),
-            n(BigInt(f.parameters.length)),
+            n(BigInt(lengthOf(f))),
             constant('Any', 'undefined'),
         ]),
     }])])

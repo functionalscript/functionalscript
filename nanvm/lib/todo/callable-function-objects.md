@@ -78,8 +78,8 @@ remaining native callable work must use the same contract.
 - The function node is `['=>', length, slots, body]`, with nonnegative
   integer length metadata. The slots belong to the enclosing scope and
   `body` opens its own invocation scope.
-- `['arg', N]` reads fixed position `N < length`; missing values are
-  `undefined`. `['rest']` reads the supplied tail starting at `length`,
+- `['arg', N]` reads supplied position `N`, past `length` too; missing
+  values are `undefined`. `['rest']` reads the supplied tail starting at `length`,
   materialized once per call. The old function-owned `['args']` is gone;
   module-owned imports retain it. The original supplied count within the
   fixed prefix is intentionally unobservable.
