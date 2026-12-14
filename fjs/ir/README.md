@@ -526,7 +526,7 @@ const bytes = write(emit(unwrap(check({ imports: [], functions: [['max', max]], 
 
 ## What 12a adds
 
-- **NaNVM as the host**: [`nanvm/l0-wasm`](../../nanvm/l0-wasm/src/lib.rs)
+- **NaNVM as the host**: `nanvm/l0-wasm` (retired in S7)
   is NaNVM's L0 ABI built as a `.wasm`, whose exports are a module's
   `fjs:l0` imports, so a module calls NaNVM with no JavaScript between.
   The NaNVM host makes what NaNVM cannot
@@ -552,10 +552,10 @@ const bytes = write(emit(unwrap(check({ imports: [], functions: [['max', max]], 
 
 ## What 12c adds
 
-- **L1's native rows in Rust**: the eleven `fjs:l1-native` functions are
-  [NaNVM's](../../nanvm/lib/src/l0/abi/native.rs), computed by its own
-  operators over its handles, and exported by
-  [`nanvm/l0-wasm`](../../nanvm/l0-wasm/src/lib.rs), so on the NaNVM host
+- **L1's native rows in Rust**: the eleven `fjs:l1-native` functions were
+  NaNVM's (`nanvm/lib/src/l0/abi/native.rs`, retired in S7), computed by its
+  own operators over its handles, and exported by
+  `nanvm/l0-wasm` (retired in S7), so on the NaNVM host
   a module calls them with no JavaScript between.
   `nanvm.test.mjs` compares them with
   JavaScript on random floats, texts and bigints.

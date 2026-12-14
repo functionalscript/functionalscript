@@ -32,7 +32,7 @@ copy directly. Cloning an owned string or bigint shares its reference-counted
 storage, while a static literal borrows its descriptor. Inspecting through a
 borrow leaves the reference counts alone. The L0 WASM exports use these
 same concrete values.
-[Value storage](../../../nanvm/lib/src/vm/storage/README.md) · [L0 ABI](../../../nanvm/lib/src/l0/abi.rs).
+[Value storage](../../../nanvm/lib/src/vm/storage/README.md). The L0 ABI module is retired in S7.
 
 ## Naive, NaN CPU-saving, and NaN memory-saving String runtime modules
 
