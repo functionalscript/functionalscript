@@ -23,6 +23,12 @@ in the repository: no source file, no `todo/` or `design/` document, no link on
 `fjs.dev` or GitHub. A reader of the public site could not follow such a link to
 anything it publishes.
 
+It does not mention the demo. The compiler demo appears beside a page on the dev site
+only, so "the demo below shows what it prints" points a public reader at something that
+is not there. Say what the compiler prints, and what JavaScript answers, in the text:
+"`fjs compile` refuses it by design, with `reserved word` at `String`." The description
+of the demo itself, its Run button and the outputs it lists, goes in the dev file.
+
 ## `README.dev.md`: what the people who maintain the language need
 
 Everything that is about how the page came to be or where it is implemented: the

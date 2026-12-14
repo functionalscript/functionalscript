@@ -252,12 +252,21 @@ shared mutable cell in FAST or EDAG.
 
 ## Examples
 
-The demo on this page runs this page's example as a function of one number — two `let`s, one with a pattern, and
-assignments in the body and in a guard's block, to the `let`s and to a
-parameter — with every output `fjs compile` makes of it: the expression
-graph (EDAG), the Rust and the WebAssembly that Rust builds to. Its Run
-button calls the default export with `3` and `-2`, as JavaScript and as
-WebAssembly, and shows what each call returned or threw.
+This page's example is a function of one number — two `let`s, one with a pattern, and assignments in the body and in a guard's block, to the `let`s and to a parameter:
+
+```js
+export default (...a) => {
+    let n = a[0];
+    let [sum, count] = [0, 0];
+    sum = sum + n;
+    count = count + 1;
+    if (n < 0) { sum = -sum; return [sum, count]; }
+    n = n * 2;
+    return [sum, count, n];
+};
+```
+
+For `3` this returns `[3, 1, 6]`; for `-2` it returns `[2, 1]`.
 
 ## Reference
 

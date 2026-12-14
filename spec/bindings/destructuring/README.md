@@ -192,12 +192,7 @@ See
 
 ## Examples
 
-The demo on this page runs this page's example as a function of one number — nested object and array patterns with
-object and array rest in a fixed parameter, beside a named rest parameter — with every output `fjs
-compile` makes of it: the expression graph (EDAG), the Rust and the
-WebAssembly that Rust builds to. Its Run button calls the default export
-with `1` and `5`, as JavaScript and as WebAssembly, and shows what each call
-returned or threw.
+This page's example is a function of one number — nested object and array patterns with object and array rest in a fixed parameter, beside a named rest parameter.
 
 ```js
 const f = ([first, { second, ...other }, ...tail], ...r) => [first, second, other, tail, r];

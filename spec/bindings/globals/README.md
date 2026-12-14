@@ -1,7 +1,7 @@
 # A Global Is Refused
 
 **`globalThis` is not FunctionalScript.** `globalThis` is valid JavaScript, and
-`fjs compile` refuses it by design: the demo below shows what it prints.
+`fjs compile` refuses it by design, with `const not found` at `globalThis`.
 
 A FunctionalScript module has no free names: everything it reads it binds or imports. Unadmitted JavaScript globals, such as `JSON`, `globalThis` and `Promise`, are no exception, so a name no `const`, parameter or import binds is refused (`const not found`). The built-ins the language admits, such as `Number`, `String`, `Object.is` and `Math.log2`, are recognized by name ([built-ins](../../built-ins/README.md)).
 
@@ -11,9 +11,7 @@ A FunctionalScript module has no free names: everything it reads it binds or imp
 export default globalThis.Math.max(1, 2);
 ```
 
-The demo on this page compiles the module above with this build's `fjs compile`,
-and shows the line it prints and the token it refuses. Below that it shows what
-JavaScript answers for the same module: `2`.
+JavaScript answers `2` for the same module.
 
 ## What to Write Instead
 

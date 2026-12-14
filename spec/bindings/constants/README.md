@@ -122,11 +122,7 @@ See
 
 ## Examples
 
-The demo on this page runs this page's example as a function of one number — one `const` reached by two names:
-`dev` and `prod` are the same object — with every output `fjs compile` makes
-of it: the expression graph (EDAG), the Rust and the WebAssembly that Rust
-builds to. Its Run button calls the default export with `0` and `1`, as
-JavaScript and as WebAssembly, and shows what each call returned or threw.
+This page's example is a function of one number — one `const` reached by two names: `dev` and `prod` are the same object.
 
 ```js
 const port = 8080;

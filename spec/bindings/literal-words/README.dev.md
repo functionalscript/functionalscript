@@ -7,7 +7,8 @@ registers the refusal, and [literal words](../../todo/2445-literal-words-as-refe
 
 The demo on this page compiles [`sample.mjs`](./sample.mjs), the module in the
 first example, and its replacement is [`alternative.f.js`](./alternative.f.js),
-the module in *What to Write Instead*.
+the module in *What to Write Instead*. The demo shows the line `fjs compile`
+prints, the token it refuses, and what JavaScript answers for the same module.
 
 ### A Better Message
 
