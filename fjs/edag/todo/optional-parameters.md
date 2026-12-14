@@ -186,11 +186,12 @@ inliners, and the Rust, IR and source writers. A fifth element is a
 second way to be evaluated at a call, where the body was the only one.
 
 **No speed is expected of it.** With the compiler compiled to Rust and
-run on `fjs/compiler/tokenizer` at `4020f89a`, the functions with a
-default take about 1% of the run, measured for
-[default parameters](../../../spec/todo/3125-default-parameters.md), and
-the test per call stays. The one case that gets cheaper is a default
-beside a rest parameter, which is to be measured rather than assumed.
+run on `fjs/compiler/tokenizer` at `4020f89a`, `assert`, written
+`(v, msg = 'assertion failed')`, takes 0.80 s of a 306 s run
+([default parameters](../../../spec/todo/3125-default-parameters.md)),
+and the test at each call stays. The one case that gets cheaper is a
+default beside a rest parameter, which is to be measured rather than
+assumed.
 
 ### Tasks
 
