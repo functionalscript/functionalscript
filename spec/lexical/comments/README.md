@@ -52,6 +52,8 @@ This page's example is a function of one number — a line comment, a JSDoc comm
 export default (...a) => /* a block comment */ a[0] * 2;
 ```
 
+Called with `1` it returns `2`; called with `-42.5`, `-85`.
+
 ## Reference
 
 - ECMA-262: [Comments](https://tc39.es/ecma262/#sec-comments)

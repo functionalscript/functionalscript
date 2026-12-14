@@ -44,6 +44,8 @@ export default (...a) =>
 	1;
 ```
 
+Called with `1` it returns `2`; called with `2`, `3`.
+
 A no-break space (U+00A0) where `export default 1;` has its space is refused with `unexpected token`.
 
 ## Reference

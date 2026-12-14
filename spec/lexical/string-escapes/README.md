@@ -54,6 +54,8 @@ This page's example is a function of one number — a JSON escape, `\\'` in sing
 export default (...a) => ["tab\there", 'it\'s', "\u0041"][Number(a[0])].length;
 ```
 
+Called with `0` it returns `8`, the length of the first string; called with `1`, `4`; called with `2`, `1`.
+
 ## Reference
 
 - ECMA-262: [String literals](https://tc39.es/ecma262/#sec-literals-string-literals)

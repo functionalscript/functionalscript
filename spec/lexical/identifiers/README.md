@@ -26,6 +26,8 @@ const a_$1 = { if: 3, default: 4 };
 export default (...a) => [_x + a[0], $0, a_$1.if, a_$1.default];
 ```
 
+Called with `1` it returns `[2, 2, 3, 4]`; called with `2`, `[3, 2, 3, 4]`.
+
 `const é = 1;` is refused with `unexpected token`.
 
 ## Reference
