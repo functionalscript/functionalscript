@@ -3,18 +3,19 @@
 **Priority:** P3
 **Status:** open
 
-Sasha, 2026-12-14: C1 of [host-contract.md](../../../../../../doc/sasha-gil/ir/host-contract.md#7-decisions)
+Sasha, 2026-12-14: C1 of [host-contract.md](../../../../../doc/sasha-gil/ir/host-contract.md#7-decisions)
 picked A with strict refusal; option C is this task, for later.
 
 ### Problem
 
 [`module.mjs`](../module.mjs) is two hosts in one file. A linked program
 takes the 10 imports of the host's contract (`memory`, `table`,
-`data_base`, `table_base`, `dup_ref`, `drop_ref`, `length`, `call`,
-`text`, `same_ref`). Every other row (`make_string`, `make_bigint`, Words, the
+`data_base`, `table_base`, `fn_dup`, `fn_drop`, `fn_length`, `fn_call`,
+`fn_text`, `fn_same`). Every other row (`make_string`, `make_bigint`, Words, the
 Containers builders, `kind`, `to_f64`, `same`, `throw`, `make_function`,
 `frame`, and host cells of kinds 4-7) is the L0 view that only modules
-that are not programs reach, in unit proofs. Today the line between them
+that are not programs reach, in unit proofs. Those L0 view rows stay on
+`fjs:l0`. Today the line between them
 is a refusal at run time: the host refuses a row outside the contract
 unless it was made in test mode (C1).
 

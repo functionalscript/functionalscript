@@ -1415,7 +1415,7 @@ const unbound = (name, { abi, types, constants = [], functions }) => {
         return m === undefined || sameShape(s, m) && (s.fails === true) === (m.fails === true) && s.counts === m.counts && s.returns === m.returns ? []
             : [`${name}.${f} is L0's ${own}.${f}, which is ${marked(m)}, not ${marked(s)}`]
     })
-    return abi !== mine ? `${name} says instructions, so it is L0's ${own}, of ${mine}, not of ${abi}`
+    return abi !== mine && abi !== 'fjs:host' ? `${name} says instructions, so it is L0's ${own}, of ${mine}, not of ${abi}`
         : types.length > 0 || constants.length > 0 ? `${name} says instructions, so it has no types and no constants, which the target would not make`
         : stranger !== undefined ? `${name} says instructions, and ${stranger[0]} is no function of L0's ${own}, which the target binds`
         : unlike[0] ?? null
@@ -1626,9 +1626,12 @@ const shared = (env, loaded) => {
         return other === undefined ? [] : [`the functions ${other[0]}, which counts ${other[3]}, and ${name}, which counts ${c}, are both the import ${member} of ${abi}, and its names count on bits alike`]
     })
     // A function that is one of NaNVM's own in L0's Ref has Ref's signature, as NaNVM's host exports it.
-    const unlike = imports.flatMap(([module, { abi, functions }]) => abi !== ref[1].abi ? [] : functions.flatMap(([member, s]) => {
-        const r = ref[1].functions.find(([k]) => k === member)?.[1]
-        return r === undefined || sameShape(s, r) ? [] : [`${module}.${member} is the import ${member} of ${abi}, which L0's ${ref[0]}.${member} declares as ${shown(r)}, not ${shown(s)}`]
+    /** @type {(member: string) => string} */
+    const refName = member => member === 'fn_dup' ? 'dup_ref' : member === 'fn_drop' ? 'drop_ref' : member === 'fn_same' ? 'same_ref' : member
+    const unlike = imports.flatMap(([module, { abi, functions }]) => abi !== ref[1].abi && abi !== 'fjs:host' ? [] : functions.flatMap(([member, s]) => {
+        const named = refName(member)
+        const r = ref[1].functions.find(([k]) => k === named)?.[1]
+        return r === undefined || sameShape(s, r) ? [] : [`${module}.${member} is the import ${member} of ${abi}, which L0's ${ref[0]}.${named} declares as ${shown(r)}, not ${shown(s)}`]
     }))
     const cs = imports.flatMap(([module, { abi, constants = [] }]) => constants.map(([member, t]) => /** @type {const} */ ([`${module}.${member}`, abi, member, globalOf(env, t)])))
     /** What a module does that the loader gives it the import `member` of `abi` for, or `null` where it gives none. @type {(abi: string, member: string) => string | null} */

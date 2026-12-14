@@ -16,6 +16,7 @@
  * ([crossing.md](../../../../doc/sasha-gil/ir/crossing.md) H3d),
  * `linkBrackets`, which brackets each entry that a host calls with the
  * Heap's `enter` and `leave` (no-Rust L3),
+ * `nameHost`, which gives a linked program the host's import names,
  * and `errorTable`, which reads L1's error table from its text, for
  * [the lowering](../module.f.js).
  *
@@ -665,6 +666,43 @@ export const linkBrackets = program => {
     })
 }
 
+/** The import name of a host function of a linked program. @type {(module: string, name: string) => string} */
+const hostRow = (module, name) =>
+    module === 'Ref' && name === 'dup_ref' ? 'fn_dup'
+    : module === 'Ref' && name === 'drop_ref' ? 'fn_drop'
+    : module === 'Ref' && name === 'same_ref' ? 'fn_same'
+    : module === 'Functions' && name === 'length' ? 'fn_length'
+    : module === 'Functions' && name === 'text' ? 'fn_text'
+    : module === 'Functions' && name === 'call' ? 'fn_call'
+    : name
+
+/**
+ * A linked program's imports, named as the host contract names them
+ * ([host-contract.md §8](../../../../doc/sasha-gil/ir/host-contract.md#8-the-rename-after-this-note)):
+ * every `fjs:l0` import moves to `fjs:host`, and the host's function rows
+ * take `fn_dup`, `fn_drop`, `fn_length`, `fn_text`, `fn_call` and `fn_same`.
+ * `kind_ref`, `memory`, `table`, `data_base` and `table_base` keep their names.
+ * Calls and constants of those rows follow the new names. A module that is
+ * not a linked program keeps the L0 names.
+ *
+ * @type {(program: Module) => Module}
+ */
+export const nameHost = program => {
+    /** @type {(t: Term) => Term} */
+    const named = walked(t => t[0] === 'call' ? ['call', t[1], hostRow(t[1], t[2]), t[3]]
+        : t[0] === 'constant' ? ['constant', t[1], hostRow(t[1], t[2])]
+        : t)
+    return {
+        ...program,
+        imports: program.imports.map(([k, i]) => /** @type {const} */ ([k, {
+            ...i,
+            abi: i.abi === 'fjs:l0' ? 'fjs:host' : i.abi,
+            functions: i.functions.map(([name, s]) => /** @type {const} */ ([hostRow(k, name), s])),
+        }])),
+        constants: (program.constants ?? []).map(([k, c]) => /** @type {const} */ ([k, { ...c, value: named(c.value) }])),
+        functions: program.functions.map(([k, f]) => /** @type {const} */ ([k, { ...f, body: named(f.body) }])),
+    }
+}
 
 /**
  * L1's error table, from the normalized FAST of its module's text
