@@ -143,7 +143,9 @@ const functionsOf = block => [
     // Functions' `throw` of `v`: the Heap keeps its owner as the pending throw until the host takes it with
     // `heap.take_thrown`, and the code traps (no-Rust 7b3, host-boundary-inventory.md D6).
     ['throw', slot('store', fn([own('v', any)], never, v =>
-        let_('thrown', call('Heap', 'throw_value', [['op', 'release', [v]]]), () => trap('thrown'))))],
+        // the throw-time admit count, so recovery does not need the host to call note_throw (C4)
+        let_('noted', call('Heap', 'note_throw', []), () =>
+            let_('thrown', call('Heap', 'throw_value', [['op', 'release', [v]]]), () => trap('thrown')))))],
     // A call of `f` on `args`, an array of the IR heap: its code's for a function of the IR heap, and the host's `call`
     // for one of the host's, which borrows `args` and reads it through `any.length` and `any.host_raw_item` (no-Rust
     // 7b1, host-boundary-inventory.md D1 B, D2): no NaNVM copy of the arguments.

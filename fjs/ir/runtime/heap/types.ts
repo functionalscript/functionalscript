@@ -7,7 +7,9 @@
  */
 
 /**
- * Heap exports the host calls for admit-birth marks and recount depth.
+ * Heap calls the host makes for admit-birth marks and recount depth.
+ * A linked program exports `depth` and `recover_to`. A standalone heap
+ * also exports the brackets.
  */
 export type IrHeapBracket = {
     readonly enter: () => unknown
@@ -24,7 +26,8 @@ export type IrHeapBracket = {
  * A bracket that a host makes before the program's instance: `bracket`
  * forwards to no-ops until `bind` points it at the instance's Heap exports,
  * each under the name that `name` gives. `bind` answers whether the instance
- * exports all six; where it does not, the bracket is left as it was.
+ * exports `depth` and `recover_to`; a missing bracket stays a no-op. Where
+ * either required export is absent, the bracket is left as it was.
  */
 export type IrHeapSlot = {
     readonly bracket: IrHeapBracket
