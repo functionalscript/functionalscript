@@ -3,7 +3,7 @@
 **Status:** decided, 2026-12-14 (Sasha picked C1-C6), for independent review. Source baseline:
 `claude/project-thread-o0hh9r-s2nibbles` at `0cd4012b13` (S2 done, #4567).
 Stream S3 of [after-step-7.md](./after-step-7.md#s3-a-host-contract-of-its-own-after-s2-step-1).
-Decisions [C1-C6](#7-decisions) were picked by Sasha on 2026-12-14; [§9](#9-follow-up-prs) lists the PRs that carry them out.
+Decisions [C1-C7](#7-decisions) were picked by Sasha on 2026-12-14; [§9](#9-follow-up-prs) lists the PRs that carry them out.
 
 This note states what a host and a linked program promise each other, now
 that no Rust is left between them. It names the parties, the values that
@@ -54,7 +54,9 @@ Collatz import exactly these nine, pinned by `benchmark/proof.mjs`
 (`programs.f.js`, `closures`, `spreads`, the sort demo; found on #4588
 and #4586): `frame`, which Any's `frame` calls for a function of the
 host's, and `same_ref`, which Any's `same` calls for two host references.
-[C7](#7-decisions) settles them:
+[C7](#7-decisions) settles them: `same_ref` joins the contract, and
+`frame` of a host function becomes misuse, so a program imports at most
+the nine below and `same_ref`:
 
 | Import | Type | Contract |
 |---|---|---|
@@ -67,6 +69,7 @@ host's, and `same_ref`, which Any's `same` calls for two host references.
 | `length(f)` | i64 → index | `f` is a borrowed host function: its `length`. |
 | `text(f)` | i64 → i64 | `f` is a borrowed host function: its text, as a new IR string the caller owns. |
 | `call(f, args)` | i64, i64 → i64 | `f` (host function) and `args` (an IR array) are borrowed. The host calls `f` with the items read in place, and answers a value the caller owns (§5 R2). A throw of `f` is a JavaScript exception that passes the program's frames (R7). |
+| `same_ref(a, b)` | i64, i64 → i32 | `a` and `b` are borrowed host references: 1 where the cells hold the same JavaScript value, else 0 (R1, C7). |
 
 An import given bits of the wrong class (an IR reference to `dup_ref`, a
 freed cell, a non-function to `call`) throws a text that starts with
@@ -226,12 +229,14 @@ Each had a recommendation; Sasha's pick is marked.
   program could then see host throws the way it sees its own; no FJS
   `catch` needs it today). **Picked 2026-12-14: A**; reopen if FJS gets a
   `catch`.
-- **C7. `frame` and `same_ref` (open).** A function of the host's has no
+- **C7. `frame` and `same_ref`.** A function of the host's has no
   frame, so Any's `frame` of one is misuse, not an import, in every case
   (recommended either way). For identity, A (recommended): `same_ref`
   joins §3, 10 imports, and R1 stays as written. B: the host keeps one
   cell per function (a map from function to cell), so bits compare and no
   import is needed; it costs a lookup at every admission of a function.
+  **Picked 2026-12-14: A**: `same_ref` is the 10th import; `frame` of a
+  host function becomes misuse.
 
 ## 8. The rename (after this note)
 
