@@ -48,8 +48,13 @@ entry (D9) or is a scalar.
 
 ## 3. Imports: what a host provides
 
-A program imports exactly these, module `fjs:l0`, pinned by
-`benchmark/proof.mjs` `imports` and `exit`:
+A program imports these, module `fjs:l0`; the benchmark programs and
+Collatz import exactly these nine, pinned by `benchmark/proof.mjs`
+`imports` and `exit`. Two more rows are still reached by other programs
+(`programs.f.js`, `closures`, `spreads`, the sort demo; found on #4588
+and #4586): `frame`, which Any's `frame` calls for a function of the
+host's, and `same_ref`, which Any's `same` calls for two host references.
+[C7](#7-decisions) settles them:
 
 | Import | Type | Contract |
 |---|---|---|
@@ -88,7 +93,10 @@ program itself through the host. `heap.enter`, `leave`, `note_throw`,
 ## 5. Rules
 
 **R1. Identity.** A host function is its cell: the same function handed in
-twice, or handed in and answered back, is the same cell, so the same bits. One
+twice is two cells (`own` makes a new cell each time), and the same
+function is the same value: `same_ref` compares the functions in the
+cells, not the bits ([C7](#7-decisions)). Handed in and answered back, it
+is the same cell, so the same bits. One
 admission pass keeps a memo: a host object reached twice is one IR value
 (`f(o, o)` sees `o === o`). Across passes there is no identity: two calls
 with the same host object make two copies. An IR container that a host
@@ -218,6 +226,12 @@ Each had a recommendation; Sasha's pick is marked.
   program could then see host throws the way it sees its own; no FJS
   `catch` needs it today). **Picked 2026-12-14: A**; reopen if FJS gets a
   `catch`.
+- **C7. `frame` and `same_ref` (open).** A function of the host's has no
+  frame, so Any's `frame` of one is misuse, not an import, in every case
+  (recommended either way). For identity, A (recommended): `same_ref`
+  joins §3, 10 imports, and R1 stays as written. B: the host keeps one
+  cell per function (a map from function to cell), so bits compare and no
+  import is needed; it costs a lookup at every admission of a function.
 
 ## 8. The rename (after this note)
 
@@ -232,10 +246,12 @@ FJS separately (count/todo/counting-state-in-fjs.md).
 
 Small, one step each, in this order:
 1. C4: the linker stops exporting `heap.enter`, `leave`, `note_throw`,
-   `recover` and `park`; proofs that need the Heap alone build it apart.
-2. C1 and C2: a host refuses every row outside §3 unless it was made in
-   test mode; the loader drops the `fjs:l1-native` fallback.
-3. The rename of §8.
+   `recover` and `park`; proofs that need the Heap alone build it apart
+   (#4587, Cursor).
+2. C1, C2 and C7: a host refuses every row outside §3 unless it was made
+   in test mode; the loader drops the `fjs:l1-native` fallback; programs
+   stop importing `frame` (claimed in #4588, Cursor).
+3. The rename of §8, after #4588 (it touches the same files).
 4. Later: [split-test-host.md](../../../fjs/ir/l0/host/count/todo/split-test-host.md)
    (C1's option C) and [trap-text.md](../../../fjs/ir/todo/trap-text.md)
    (C3's option B).
