@@ -1,7 +1,5 @@
 # Finding a Reference
 
-**Status:** implemented
-
 ```js
 const empty = (key, value) => {
     const ids = new WeakMap()
@@ -83,7 +81,7 @@ another type.
 ## Only a mapping
 
 There is no size, no iteration and no order. Those belong to the program's
-own containers, such as a [B-tree](../../../fjs/types/btree/README.md): the
+own containers, such as a B-tree: the
 map gives a reference a key the program chooses, `m(key, next)` answering the
 key it already has or assigning `next`, and the data lives under that key. A
 program that drops many references builds a new map from `empty` with those it
@@ -99,7 +97,7 @@ and the [principles](../../principles/README.md) hold as written.
 [`entry` helper](../../property-access/entries/README.md) is: the function
 the example begins with, as the whole initializer of a `const`, under any
 names and any layout. It is written once in
-[`fjs/types/ref_map`](../../../fjs/types/ref_map/module.f.js) and imported
+`fjs/types/ref_map` and imported
 from there; a module that spells its own gets a map of its own, which is what
 JavaScript gives it too.
 
@@ -107,15 +105,14 @@ The body reads its own name, so that a read of the empty map answers the
 empty map, which is why only a `const` declaration can be it. `WeakMap`, the
 captured `let` and the assignments are admitted in this function alone: a
 function that departs from it by a step is an ordinary one, in which `new` is
-refused as everywhere
-([parser](../../../fjs/compiler/parser/README.md)). `WeakMap` is no reserved
+refused as everywhere. `WeakMap` is no reserved
 word, so where a scope binds it the function is an ordinary one too. The
 mutation is not observable.
 
 Once recognized it is a function like any other: a value of `length` `2`,
 `typeof` `"function"`, a new one wherever the declaration is written, and
 passed, compared and used as a key as any function is. Its EDAG is the node
-`['refMap']` ([`fjs/edag`](../../../fjs/edag/README.md)).
+`['refMap']`.
 
 ## Executors
 
@@ -125,11 +122,11 @@ map's text.
 | Executor | The map | A call |
 | --- | --- | --- |
 | A JavaScript engine running the source | the function above | `O(log n)` |
-| NaNVM | its own, a trie over each key's address ([`ref_map`](../../../nanvm/lib/src/vm/unstable/README.md)) | `O(log n)` |
-| The EDAG interpreters | the host's map, with the write that made it beside it ([`FilledRefMap`](../../../fjs/edag/host/types.ts)) | `O(log n)` |
+| NaNVM | its own, a trie over each key's address | `O(log n)` |
+| The EDAG interpreters | the host's map, with the write that made it beside it | `O(log n)` |
 
 The interpreters hold a value as the host's own, so a map is the host's
-map ([`ref_map`](../../../fjs/types/ref_map/module.f.js)). Written out, a
+map. Written out, a
 map one of them has set a key in is the expression that set it,
 `map(key, value)[1]`, down to the built-in.
 
@@ -142,15 +139,12 @@ whatever executor reads it.
 
 `String(m)` is the canonical body, for every map on every executor.
 
-The design, the alternatives and the measurements are in
-[object identity](../../design/object-identity.md).
-
 ## Examples
 
-The example is [`sample.f.js`](./sample.f.js), with the function written
-out, since a demo is one module; [`demo.f.js`](./demo.f.js) shows its
-outputs and calls it with `0`, `1` and `2`: the object, the array, and an
-object the map never held.
+The program at the top of the page, with the function written out, looks up the
+object `a`, the array `b` and a third object, `{}`. Called with `0` it returns
+`"an object"`; called with `1`, `"an array"`; called with `2`, `undefined`, since the
+map never held the third object.
 
 ## Reference
 

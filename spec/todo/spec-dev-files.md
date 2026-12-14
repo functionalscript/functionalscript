@@ -66,11 +66,11 @@ no longer need all of it):
 
 **built-ins**
 
-- [ ] [`spec/built-ins/eval/README.md`](../built-ins/eval/README.md) — status, repository links
-- [ ] [`spec/built-ins/member-functions/README.md`](../built-ins/member-functions/README.md) — status, stub, wording, repository links
-- [ ] [`spec/built-ins/reference-map/README.md`](../built-ins/reference-map/README.md) — status, repository links
-- [ ] [`spec/built-ins/static-functions/README.md`](../built-ins/static-functions/README.md) — status, wording, repository links
-- [ ] [`spec/built-ins/static-functions/guarded/README.md`](../built-ins/static-functions/guarded/README.md) — status, repository links
+- [x] [`spec/built-ins/eval/README.md`](../built-ins/eval/README.md) — split with the rest of the built-ins chapter
+- [x] [`spec/built-ins/member-functions/README.md`](../built-ins/member-functions/README.md) — split with the rest of the built-ins chapter
+- [x] [`spec/built-ins/reference-map/README.md`](../built-ins/reference-map/README.md) — split with the rest of the built-ins chapter
+- [x] [`spec/built-ins/static-functions/README.md`](../built-ins/static-functions/README.md) — split with the rest of the built-ins chapter
+- [x] [`spec/built-ins/static-functions/guarded/README.md`](../built-ins/static-functions/guarded/README.md) — split with the rest of the built-ins chapter
 
 **command-line**
 
