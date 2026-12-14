@@ -397,9 +397,10 @@ end is a union of its two closed lengths.
 
 Function `length`, `arg` indices and `frame` indices satisfy
 `Number.isInteger(n) && n >= 0 && !Object.is(n, -0)`. An `arg` index also
-requires `N < length`, and a `frame` index `N < slots.length` of the owning
-function — the analysis refuses either, and the executors refuse a read
-past the end rather than answering `undefined`. They are metadata, not
+requires `N < 16`, the limit on a `length`, whatever the owning function's
+own, and a `frame` index `N < slots.length` of the owning function — the
+analysis refuses either. An argument the call did not pass reads
+`undefined`. They are metadata, not
 operand nodes. Missing fixed arguments bind to `undefined`; rest begins at
 `length`, has stable identity within a call, and is fresh between calls.
 `arg`, `rest`, `frame` and `self` require a function scope; `args` is only a
