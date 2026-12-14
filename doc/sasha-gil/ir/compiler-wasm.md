@@ -1,0 +1,266 @@
+# Stable compiler through IR and WASM
+
+The [CLI adapter](#isolate-the-cli-entry) gets past export selection but timed out in lowering. The unmodified stable CLI reaches normalized FAST and fails in the IR export selector.
+The root exports both a command table and a dispatch result. The selector
+requires a function literal or a reference to a known function for each
+program export. A one-line array export reproduces the first refusal.
+See [the selection rule](../../../fjs/ir/from_fast/module.f.js#L2071).
+
+## Workload and host
+
+The latest whole-compiler Node versus native comparison I found was
+[Sergey’s #4537](https://github.com/functionalscript/functionalscript/pull/4537).
+The measured revision was [12e3c15a3e972de278a899ecaedfcdd5746e13ea](https://github.com/functionalscript/functionalscript/commit/12e3c15a3e972de278a899ecaedfcdd5746e13ea).
+[The later #4539](https://github.com/functionalscript/functionalscript/pull/4539)
+measured individual operations. The historical test used Linux x86-64,
+Node 26.15.0, rustc 1.100.1 and a matching Cargo release fjsrs built from
+`fjs/stable.f.js`. The PR gives no CPU model. It rotated four commands
+(two revisions × two modes) through four positions after both builds,
+starting a fresh process and including I/O each time.
+
+```sh
+node fjs/fjs.mjs c fjs/path/module.f.js comparison.rs
+fjsrs c fjs/path/module.f.js comparison.rs
+```
+
+Historical medians were 3.98 s (3.35–4.20), 201.1 MiB peak RSS for Node,
+and 29.92 s (29.01–30.38), 28.4 MiB for Rust. The 104,478-byte outputs
+matched after normalizing generated identifier numbers. These numbers
+belong to the historical machine and revision.
+
+This run uses main `e109a5658f2ba6b0fa324bab22afd9379e7e3623`,
+Windows 11 Pro, Intel N100 (4 cores, 4 logical processors), 16,515,912 KiB
+visible RAM, Node 26.15.0 and rustc 1.100.1 (20ddd0171, x86_64-pc-windows-msvc).
+The benchmark uses the default linked program runtime and plain emission.
+The [probe](./compiler-wasm.mjs) uses the production resolver, EDAG to FAST,
+the same L1 setup as the IR benchmark, lifetime and owned checks, the WASM
+writer and the restricted JavaScript program loader. No Rust module or
+native fallback participates in this path. Run from a clean checkout of
+the benchmark PR using mise. Use a fresh temporary directory for results.
+
+## Reproduce the lowering boundary
+
+```powershell
+$dir = Join-Path $env:TEMP 'fjs-e109a565-benchmark'
+New-Item -ItemType Directory -Path $dir -Force
+$probe = 'doc/sasha-gil/ir/compiler-wasm.mjs'
+.\dev.ps1 node $probe
+Set-Content "$dir/array.f.js" 'export const commands = [1]'
+.\dev.ps1 node $probe "$dir/array.f.js"
+Set-Content "$dir/factory.f.js" 'const dispatch = commands => x => commands[Number(x)]; export const main = dispatch([1])'
+.\dev.ps1 node $probe "$dir/factory.f.js"
+Set-Content "$dir/control.f.js" 'export const main = x => x'
+.\dev.ps1 node $probe "$dir/control.f.js" '[42,42]'
+Set-Content "$dir/wrapped.f.js" 'const dispatch = commands => x => commands[Number(x)]; const stable = dispatch([1]); export const main = x => stable(x)'
+.\dev.ps1 node $probe "$dir/wrapped.f.js" '[0,1]'
+```
+
+The full stable graph took 2.695 s for runtime preparation, 96.777 s to
+resolve and 85.312 s to normalize (3,680 top-level statements). After
+12.4 ms in lowering, exit 1 at **184.797 s**, peak RSS 639,604 KiB.
+The exact diagnostic was `commands: an export that is not a function is not in this slice`.
+The array reproducer gave the same error in 3.145 s total. The factory
+reproducer gave the same diagnostic for main in 3.281 s. That second
+example returns a function at runtime, illustrating the static restriction.
+There is no full-compiler binary, import list, instantiation, execution
+time, linear memory or compiler output to compare for this path.
+
+| Executed control | Through emission | WASM bytes | Module compilation | Load including init | Call and readback | Peak process KiB | Linear bytes |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Identity, 42 → 42 | 6.481 s | 23,776 | 1.02 ms | 5.28 ms | 5.26 ms | 191,900 | 196,608 |
+| Wrapped dispatch, 0 → 1 | 5.654 s | 71,660 | 2.52 ms | 7.38 ms | 3.32 ms | 204,036 | 1,245,184 |
+
+Both exited 0. Both imported only `fjs:l0`. Identity imported
+`dup_ref`, `drop_ref`, `length`, `call`, `memory`, `table`, `table_base`.
+Dispatch additionally imported `text` and `data_base`. Linear sizes are
+observed at load and after the call. WASM memory grows monotonically.
+Stage timings include logging between marks, argument admission and result
+cleanup for calls, and exclude Node startup and static module imports.
+These are single-run feasibility controls under load.
+
+## Smaller linked probes
+
+Create these temporary files at the repository root so relative imports
+resolve. Execute each with `.\dev.ps1 node $probe <filename>`.
+
+```js
+// baseline-entry.f.js
+import { main as stable } from './fjs/stable.f.js'
+export const main = options => stable(options)
+```
+
+```js
+// baseline-token.f.js
+import { tokenize } from './fjs/compiler/tokenizer/module.f.js'
+import { length } from './fjs/types/list/module.f.js'
+export const main = input => length(tokenize(input)(''))
+```
+
+```js
+// baseline-letter.f.js
+import { isLatinLetter } from './fjs/text/ascii/module.f.js'
+export const main = x => isLatinLetter(x)
+```
+
+The tokenizer reached 719 statements and failed lowering after 38.096 s
+total, peak 281,172 KiB, with `main: #c62: a function as a value is not in this slice`.
+The ASCII probe reached nine statements and failed after 6.020 s,
+peak 195,104 KiB, with `#c47: #c75 is read before init evaluates it`.
+Both exited 1. Constant numbering is specific to this graph. These are
+separate reduction probes, so neither establishes the cause of the other.
+
+The single-export wrapper resolved in 81.979 s (84.408 s cumulative).
+I stopped it at 900 s during `toFast`, before the FAST completion mark.
+It accumulated 507.55 CPU seconds and peaked at 725,561,344 working set
+bytes. This was a wall-time limit under contention. It does not establish
+nontermination or memory exhaustion. Remove the three temporary files
+before running repository checks.
+
+## Same-revision CLI measurements
+
+Use a separate copy of the native launcher with the stable CLI as its
+generated module. The checked-in launcher normally embeds a different
+program. Keep this build outside the checkout. From PowerShell 7 run
+
+```powershell
+.\dev.ps1 npm ci
+New-Item -ItemType Directory -Path "$dir/src" -Force
+Copy-Item nanvm/fjsrs/src/main.rs,nanvm/fjsrs/src/lib.rs "$dir/src"
+$nan = (Resolve-Path nanvm).Path.Replace('\','/')
+(Get-Content -Raw nanvm/fjsrs/Cargo.toml).Replace('../lib',"$nan/lib").Replace('../effects-node',"$nan/effects-node") | Set-Content "$dir/Cargo.toml"
+.\dev.ps1 node fjs/fjs.mjs c fjs/stable.f.js "$dir/src/gen.program.rs"
+if ($LASTEXITCODE -eq 0) { .\dev.ps1 cargo build --release --manifest-path "$dir/Cargo.toml" }
+```
+
+Save this helper as `$dir/measure.ps1`. Run from the checkout root with
+no comparison.rs present. Each child gets 180 s. The stopwatch includes
+process launch and file I/O. Peak working set is the highest process
+high-water mark observed at 20 ms intervals and can miss the last interval.
+Hashing and archiving are outside the timed region.
+
+```powershell
+param([string]$Executable, [string]$Mode, [int]$Seconds = 180)
+$ErrorActionPreference = 'Stop'
+$arguments = @('c', 'fjs/path/module.f.js', 'comparison.rs')
+if ($Mode -eq 'node') { $arguments = @('fjs/fjs.mjs') + $arguments }
+if (Test-Path -LiteralPath comparison.rs) { throw 'Use a checkout without comparison.rs' }
+foreach ($round in 1..4) {
+    $clock = [Diagnostics.Stopwatch]::StartNew()
+    $child = Start-Process -FilePath $Executable -ArgumentList $arguments -WindowStyle Hidden -PassThru
+    $peak = 0
+    while (!$child.WaitForExit(20)) {
+        $child.Refresh()
+        if (!$child.HasExited) { $peak = [Math]::Max([long]$peak, [long]$child.PeakWorkingSet64) }
+        if ($clock.Elapsed.TotalSeconds -gt $Seconds) {
+            $child.Kill()
+            throw "Timeout after $Seconds seconds"
+        }
+    }
+    $clock.Stop()
+    if ($child.ExitCode -ne 0) { throw "Exit $($child.ExitCode)" }
+    $file = Get-Item -LiteralPath comparison.rs
+    Write-Output "$Mode $round $($clock.ElapsedMilliseconds) ms $peak peak working set bytes $($file.Length) output bytes $((Get-FileHash $file.FullName).Hash)"
+    Move-Item -LiteralPath $file.FullName -Destination (Join-Path $PSScriptRoot "$Mode-$round.rs")
+}
+```
+
+```powershell
+$nodePath = (.\dev.ps1 node -p 'process.execPath' | Select-Object -Last 1)
+& "$dir/measure.ps1" -Executable $nodePath -Mode node
+& "$dir/measure.ps1" -Executable "$dir/target/release/fjsrs.exe" -Mode rust
+```
+
+The initial Node series ran alongside compiler preparation. Treat these
+as loaded observations only. All four processes succeeded with identical
+98,790-byte output, SHA-256
+`178C9C81EDD70E90CA8B46AC696454AA068679CB55D91249253A9F13C4CC3A14`,
+without normalization.
+
+| Node run | Wall ms | Peak working set bytes |
+| --- | ---: | ---: |
+| 1 | 9,301 | 213,704,704 |
+| 2 | 9,050 | 209,780,736 |
+| 3 | 7,334 | 210,567,168 |
+| 4 | 8,203 | 196,603,904 |
+
+After all other benchmark and check jobs stopped, I repeated the same
+helper in a fresh results directory. Median wall time was **10.759 s**.
+All four outputs matched the first series byte for byte. The spread and
+the slower second series caution against attributing timing differences
+to a single cause.
+
+| Node repeat | Wall ms | Peak working set bytes |
+| --- | ---: | ---: |
+| 1 | 8,444 | 193,552,384 |
+| 2 | 11,255 | 201,379,840 |
+| 3 | 11,637 | 194,125,824 |
+| 4 | 10,263 | 201,682,944 |
+
+I stopped stable-to-Rust source generation at 1,200 s wall time
+(709.27 CPU seconds, 952,369,152 peak working set bytes). No generated
+file or diagnostic appeared. Both timed-out Node children were stopped
+by a PowerShell watchdog using process start time and WaitForExit,
+then Kill (launcher exit 255). Other generation probes ran to completion
+without a deadline. The Cargo and native timing commands above are the
+remaining procedure, untested here. No current-release Rust timing or
+cross-mode output equivalence can be claimed. Compare raw SHA-256 first
+on a retry and inspect any diff before normalizing generated identifiers.
+
+## Follow-up order
+
+1. Profile the adapted lowering run before considering changes to export selection.
+2. Reduce the tokenizer function-value refusal and the ASCII initialization
+   order failure separately. Re-run the linked probes before testing CLI
+   effects. Neither runtime semantics nor host I/O was exercised by a
+   compiler binary. There is no evidence here for widening the host.
+3. Repeat native generation alone with a longer budget. Once binaries
+   exist, verify a tiny source file, then the path workload. Rotate fresh
+   processes on an idle machine and compare outputs before reporting ratios.
+
+The largest successful WASM control was adapted dispatch. No compiler
+workload ran in WASM. The first direct blocker was unsupported lowering,
+independent of the two preparation timeouts.
+
+## Isolate the CLI entry
+
+The program path through `lower` selects every export when L1 is present,
+even with an empty signature table. Removing just the array leaves
+`dispatch(commands)`, whose result is callable only at runtime. Accepting
+arbitrary computed values as functions would lose the static guarantee.
+
+The opt-in `--cli` probe keeps both exports during normalization and
+adds a unary forwarding closure whose frame captures the original main.
+This gives the normalizer two uses of the dispatch result. Before lowering,
+the probe requires shared references for both original exports, keeps
+the module statements and exposes only the forwarding function as main.
+Dispatch still runs at initialization. The adapter targets the exact
+stable export layout and unary NodeProgram convention. It leaves the
+general lowerer, production sources and host unchanged.
+
+```powershell
+Set-Content "$dir/cli.f.js" 'const dispatch = commands => x => commands[Number(x)]; export const commands = [1, 2]; export const main = dispatch(commands)'
+.\dev.ps1 node $probe "$dir/cli.f.js"
+.\dev.ps1 node $probe --cli "$dir/cli.f.js" '[0,1]' '[1,2]'
+.\dev.ps1 node $probe --cli fjs/stable.f.js
+```
+
+The adapted fixture emitted 71,738 bytes in 10.294 s under load and
+returned 1 then 2 on the same instance. It used 1,245,184 linear bytes
+and peaked at 200,312 KiB RSS. Its imports matched wrapped dispatch.
+
+Without the adapter the same fixture refused commands in 8.744 s.
+A separate source-only trial made commands private in a temporary copy
+of stable, initialized a local stable with dispatch and exported
+`options => stable(options)`. It was still in normalization at the 300 s
+cutoff (190.42 CPU seconds, 782,958,592 peak working set bytes).
+
+The full graph has a sequence before its export object. The adapter
+preserves each prefix and changes only the final value. The full run
+spent 5.390 s on preparation, 141.491 s resolving and 134.200 s
+normalizing. At 281.084 s the shared bindings passed the checks and
+3,680 statements entered lowering. I stopped the process at 900 s
+(677.70 CPU seconds, 758,624,256 peak working set bytes, exit 255).
+Type checking overlapped part of this run. Lowering ran for roughly
+619 s without returning a module or a diagnostic. The original selector
+refusal is avoided, but successful lowering remains unverified. A CPU
+profile of this stage is the next discriminating measurement.
