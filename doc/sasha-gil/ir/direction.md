@@ -91,6 +91,21 @@ non-duplicable resources, and typed storage with explicit initialization and
 ownership obligations. This is direction, not approval of a particular type
 system or implementation.
 
+The [V3 independent-provider experiment](./representation-v3.md) shows that
+existing sealed identities, `match` and lifetime checks can compose two
+independent packet providers while preserving typed boundaries. Its external
+`bits` bridge exposes physical representation to ordinary importing clients;
+its disjointness check is an experimental composition helper, not a generic
+IR checker guarantee. Providers and declared representation contracts remain
+trusted: neither their metadata nor the emitted WASM carrier authenticates
+construction. V3 recommends evaluating a *small static representation and
+authority contract* with a composition-private bridge before introducing
+first-class packed/encoded IR types. The exact contract, privacy mechanism,
+verification obligation and implementation remain **open owner decisions**;
+there is no approval here to migrate production `Any` or weaken existing
+String/BigInt checks. Resource ownership and live-reference validation are
+separate from word classification.
+
 See [abstract value construction](../../../fjs/ir/todo/abstract-value-construction.md),
 [runtime composition](../../../fjs/ir/todo/runtime-composition.md) and
 [resource contracts](../../../fjs/ir/todo/resource-contracts.md).
