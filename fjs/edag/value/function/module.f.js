@@ -32,6 +32,7 @@
 
 import { assoc, isArray } from '../../../types/array/module.f.js'
 import { empty as none } from '../../../types/ref_map/module.f.js'
+import { arrow, member } from '../../module.f.js'
 
 /** Copy code arrays once by identity, retaining primitive leaves. @type {(copies: _Copies, part: _Part) => readonly [_Copies, _Part]} */
 const copy = (copies, part) => {
@@ -54,6 +55,16 @@ export const codeLength = fn => fn[0] === '=>' ? fn[1] : fn[1][2][Number(fn[2])]
 /** Build a fresh function with evaluated captures over its body code. @type {(length: number, captures: Values, template: Exp) => Closure} */
 export const func = (length, captures, template) => ['=>', length, captures, template]
 
+/**
+ * A copy of a body's code, or of an entry's of an `option`, which is a
+ * scope of its own and so is copied on its own. The copier retains every
+ * leaf and tuple position, so this is still an Exp. TypeScript cannot
+ * express that correspondence through _Part.
+ *
+ * @type {(root: Exp) => Exp}
+ */
+const code = root => /** @type {Exp} */ (copy([], root)[1])
+
 /** {@link own} of each value in order. @type {(own: _Own) => (seen: RefMap, values: Values) => readonly [RefMap, Values]} */
 const each = own => (seen, values) => {
     /** @type {Values} */
@@ -75,7 +86,7 @@ const ownGroup = (seen, group, own) => {
     if (known !== undefined) { return [seen, /** @type {Group} */ (known)] }
     const [next, slots] = each(own)(seen, group[1])
     /** @type {Group} */
-    const result = ['group', slots, group[2].map(([length, body]) => [length, /** @type {Exp} */ (copy([], body)[1])])]
+    const result = ['group', slots, group[2].map(([length, body, option]) => member(length, code(body), option?.map(code)))]
     return [next(group, result)[1], result]
 }
 
@@ -105,12 +116,8 @@ const own = (seen, value) => {
         }
         case '=>': {
             const [next, slots] = each(own)(seen, value[2])
-            // The copier retains every leaf and tuple position, so this is
-            // still an Exp. TypeScript cannot express that correspondence
-            // through _Part.
-            const [, body] = copy([], value[3])
             /** @type {EdagValue} */
-            const result = ['=>', value[1], slots, /** @type {Exp} */ (body)]
+            const result = arrow(value[1], slots, code(value[3]), value[4]?.map(code))
             return [next(value, result)[1], result]
         }
         // a reference map holding entries: the map it was made from, the

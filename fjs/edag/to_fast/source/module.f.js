@@ -86,7 +86,7 @@ const graphRefusal = (a, module) => {
             const slots = node[0] === '=>' ? node[2] : node[1]
             const why = captureReason(a, index, slots)
             if (why !== null) { return [why, a.exps[Number(index)]] }
-            const bodies = node[0] === '=>' ? [node[3]] : node[2].map(([, body]) => body)
+            const bodies = node[0] === '=>' ? [node[3], ...node[4] ?? []] : node[2].flatMap(([, body, option]) => [body, ...option ?? []])
             pending = [...[...slots, ...bodies].map(value => ({ value, module: false })), ...rest]
             continue
         }

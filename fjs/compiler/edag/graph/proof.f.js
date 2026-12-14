@@ -44,6 +44,22 @@ export const proof = {
             const captures = nodeShapeOf(['=>', 0, [['[]', []], ['args']], ['frame', 1]], 'expected a shape')
             assertStructurallySame(captures.children, [['length', 0], ['frame 0', ['[]', []]], ['frame 1', ['args']], ['body', ['frame', 1], 'lazy']])
         },
+        // the default of each optional parameter is a lazy port after the
+        // body, a group member's after its own, and `self` in one names
+        // the function as it does in the body
+        optional: () => {
+            assertStructurallySame(nodeShapeOf(['=>', 1, [], ['arg', 1], [5, ['self']]], 'expected a shape').children, [
+                ['length', 1], ['body', ['arg', 1], 'lazy'], ['option 0', 5, 'lazy'], ['option 1', ['self'], 'lazy'],
+            ])
+            assertStructurallySame(nodeShapeOf(['group', [], [[0, 1], [1, ['arg', 1], [5]]]], 'group').children, [
+                ['length 0', 0], ['body 0', 1, 'lazy'],
+                ['length 1', 1], ['body 1', ['arg', 1], 'lazy'], ['body 1 option 0', 5, 'lazy'],
+            ])
+            const self = _shapeOf(['self'])
+            assert(hasEntry(self, 'owner'))
+            assert(self.owner(['=>', 1, [], 1, [['self']]], 'option 0'))
+            assert(!self.owner(['=>', 1, [], 1, [['self']]], 'length'))
+        },
         group: () => {
             const group = ['group', [9], [[0, ['self', 1]], [1, ['self', 0]]]]
             const drawing = graphOf(_shapeOf)(['fn', group, 0])
@@ -97,7 +113,7 @@ export const proof = {
             { kind: 'unsupported', label: 'new (not yet drawn)', children: [] }),
     },
     // `self` names its owner: the nearest `=>` entered through its `body`
-    // port, and neither another port of one nor another node.
+    // port or a default's, and neither another port of one nor another node.
     self: () => {
         const shape = _shapeOf(['self'])
         assert(hasEntry(shape, 'owner'))

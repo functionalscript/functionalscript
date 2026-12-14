@@ -106,6 +106,15 @@ export const proof = /** @type {const} */ ({
             assertStructurallySame(data, ['[]', ['group', ['[]', [['{}', [[':', 'a', 1]]]]], ['[]', [['[]', [0, ['[]', ['self', 1]]]], ['[]', [1, ['[]', ['frame', 0]]]]]]]])
         }
     },
+    // a closure with optional parameters keeps their defaults, as its body
+    optional: () => {
+        const body = /** @type {const} */ (['[]', [['frame', 0], ['arg', 1]]])
+        const option = /** @type {const} */ ([['frame', 0]])
+        const written = /** @type {EdagClosure} */ (toEdag(() => ['=>', 1, [[1]], body, option]))
+        assertStructurallySame(written, ['=>', 1, [['[]', [1]]], body, option])
+        assert(written[3] === body && written[4] === option)
+        assertOk(validateClosure(written))
+    },
     // a function with no captures and no body is the node that names it
     named: () => {
         for (const node of /** @type {const} */ ([['entry'], ['hasEntry'], ['structEq'], ['slice'], ['charCodeAt'], ['Object.is']])) {

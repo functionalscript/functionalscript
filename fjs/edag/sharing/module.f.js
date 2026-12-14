@@ -180,11 +180,11 @@ export const eagerOperandsOf = node => {
  * operands follow its tag. A spread and a property are members of a
  * list, not nodes, so a list is read through them, {@link members}.
  *
- * A `=>` node's slots are its operands, its body is not: the body is a
- * scope of its own, established when the function is called and not when
- * it is made, and shares no node with the scope around it — so a walk over
- * one scope stops at the function boundary, and a writer walks the body
- * afresh as its own root.
+ * A `=>` node's slots are its operands, its body is not, nor is an entry
+ * of its `option`: each is a scope of its own, established when the
+ * function is called and not when it is made, and shares no node with the
+ * scope around it — so a walk over one scope stops at the function
+ * boundary, and a writer walks the body afresh as its own root.
  *
  * @type {(node: readonly unknown[]) => readonly unknown[]}
  */
@@ -193,14 +193,14 @@ export const operandsOf = node => isChain(node[0])
     : ordinaryOperandsOf(node)
 
 /**
- * A node's operands with a function's body among them: what a walk of a
- * whole graph descends into, where {@link operandsOf} stops at the function
- * boundary.
+ * A node's operands with a function's body and the entries of its `option`
+ * among them: what a walk of a whole graph descends into, where
+ * {@link operandsOf} stops at the function boundary.
  *
  * @type {(node: readonly unknown[]) => readonly unknown[]}
  */
-export const withBodies = node => node[0] === '=>' ? [...operandsOf(node), node[3]]
-    : node[0] === 'group' ? [...operandsOf(node), .../** @type {readonly import('../types.ts').GroupMember[]} */ (node[2]).map(([, body]) => body)]
+export const withBodies = node => node[0] === '=>' ? [...operandsOf(node), node[3], .../** @type {readonly unknown[]} */ (node[4] ?? [])]
+    : node[0] === 'group' ? [...operandsOf(node), .../** @type {readonly import('../types.ts').GroupMember[]} */ (node[2]).flatMap(([, body, option]) => [body, ...option ?? []])]
     : operandsOf(node)
 
 /**

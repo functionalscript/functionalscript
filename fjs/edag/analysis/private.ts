@@ -11,16 +11,19 @@ import type { PersistentMap } from '../../types/map/types.ts'
 import type { List } from '../../types/list/types.ts'
 
 /**
- * One walk of a function's body, or of a group member's: the node that
- * opens it, the scope that node was reached from, and the member's place,
- * `-1` for a function. A node reached from two scopes is walked in each,
- * so the bodies it opens are scopes of their own. Module entries have none.
+ * One walk of a function's body, or of a group member's, or of one entry
+ * of its `option`: the node that opens it, the scope that node was reached
+ * from, the member's place, `-1` for a function, and the entry's place in
+ * `option`, `-1` for a body. A node reached from two scopes is walked in
+ * each, so the bodies it opens are scopes of their own. Module entries
+ * have none.
  */
 export type _Scope = {
     readonly node: ExpOp
     readonly parent: _Scope
     readonly index: number
-    /** The body the walk starts from. */
+    readonly option: number
+    /** The body or the entry the walk starts from. */
     readonly root: Exp
 } | null
 

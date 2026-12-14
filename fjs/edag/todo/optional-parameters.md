@@ -4,7 +4,8 @@
 **Status:** open — the node's shape and its three rules decided by the task
 owner in the
 [working session](https://claude.ai/code/session_01Q2nX9rfyUnTcza9YdHDY5j);
-nothing implemented
+the node, its analysis and both interpreters are implemented, and nothing
+writes one yet
 
 ### Problem
 
@@ -105,6 +106,14 @@ The details these leave open, proposed here:
   and `['self']` read as they do in the body, and so does a function the
   entry makes, whose slots are evaluated in the entry's scope and are
   under its bound.
+- **An entry is a scope of its own.** A node an entry and the body both
+  reach is a node of each, evaluated once for each, and two entries share
+  none either. JavaScript gives the parameters a scope the body's
+  declarations are not in, FAST and the outputs have no `const` a default
+  and the body could both read, and an interpreter evaluates an entry as
+  an invocation of its own over the parameters before it. The
+  [analysis](../analysis/README.md) says which entry a node belongs to in
+  its `option` column, beside `scope` and `member`.
 - **No empty `option`.** A function with no optional parameter is the four
   elements it is today, and a group member the two; `[]` in the fifth
   place is refused, so one function has one spelling and every graph
@@ -199,15 +208,25 @@ Each a pull request, in this order; a consumer that cannot yet take an
 `option` refuses the function rather than drop the entries
 ([DESIGN.md §10](../../../doc/DESIGN.md#10-refuse-what-you-cannot-handle)).
 
-- [ ] The node: `Function` and `GroupMember` in
+- [x] The node: `Function` and `GroupMember` in
       [`../types.ts`](../types.ts), the schema, the analysis of an entry —
       its scope, the reads it may hold, the limit — `host/call` and both
       interpreters taking the entries at a call, `['rest']` after them,
-      function values and their text.
+      and function values. What cannot take one yet refuses it or leaves
+      it alone: `to_fast` refuses a graph holding an `option`, so such a
+      function has no text and no output; `precompute` leaves the function
+      as it is, its closed nodes unevaluated and two slots of one value
+      two; loop recovery keeps its recursion; and a counted evaluation
+      bounds a call of one without counting its steps, as it does a group
+      member's.
 - [ ] FAST: `defaults` in place of `length`, `from_fast` and `to_fast`
-      between the two forms, and `prepare`, the inliner and loop recovery
-      carrying them or keeping the function as it is.
-- [ ] The writers: source, Rust and IR.
+      between the two forms, the source output, which a function's text
+      is written by, and `prepare`, the inliner and loop recovery carrying
+      them or keeping the function as it is.
+- [ ] Precompute over the entries: a closed entry computed once, and a
+      function with an `option` capturing each value once, which the
+      writers require of every function.
+- [ ] The writers: Rust and IR.
 - [ ] Source lowering in [`../../js/ast/sugar`](../../js/ast/sugar/module.f.js)
       writes `defaults` for every function, beside a rest parameter too;
       the body conditional, the `,` that kept it, `rest[k]` and

@@ -205,7 +205,7 @@ const body = (context, root, invoke) => {
  *
  * @type {(runtime: HostObject | undefined) => Invoke}
  */
-export const invokeWith = runtime => invokerWith((fn, context) => body(context, fn[3], invokeWith(context.runtime)))(runtime)
+export const invokeWith = runtime => invokerWith((root, context) => body(context, root, invokeWith(context.runtime)))(runtime)
 
 /** {@link invokeWith} no runtime: every member function it answers is one the dispatcher implements natively. @type {Invoke} */
 export const invoke = invokeWith(undefined)
@@ -221,7 +221,8 @@ const deep = /** @type {number} */ (64)
  * many invocations may still nest. A call met with neither left fails as a
  * throw does.
  *
- * What is not a closure — a helper, an intrinsic, a static function — is
+ * What is not a closure — a helper, an intrinsic, a static function — and
+ * a closure with optional parameters, whose defaults are taken first, is
  * answered as an ordinary invocation answers it, and a function such a
  * body, or a member function, calls back is given what was left when the
  * invocation around it began: each such call is bounded, their sum is not
@@ -237,22 +238,24 @@ const counted = (runtime, depth) => (outcome, steps) => {
         const allowance = steps
         /** @type {Invoke} */
         const invoke = (f, bound, remaining) => within(['call', f, bound, remaining], allowance)[1]
-        /** @type {(f: Closure, context: Context) => Tail<_Steps>} */
-        const run = (f, context) => {
+        /** @type {(root: Exp, context: Context) => Tail<_Steps>} */
+        const run = (root, context) => {
             const { tail, start } = invocation(context, invoke, within)
-            return tail(f[3], start(allowance))
+            return tail(root, start(allowance))
         }
         // What is not a closure finds its body through the ordinary
         // invoker, which would make each call that body leaves with the
         // allowance again: the call is made here, with what the body left.
-        /** @type {(f: Closure, context: Context) => Outcome} */
-        const member = (f, context) => {
-            const [state, next] = run(f, context)
+        // A closure with optional parameters goes the same way, since the
+        // ordinary invoker is what takes their defaults.
+        /** @type {(root: Exp, context: Context) => Outcome} */
+        const member = (root, context) => {
+            const [state, next] = run(root, context)
             return within(next, state[2])[1]
         }
         const description = fn()
-        if (description[0] !== '=>') { return [steps, invokerWith(member)(runtime)(fn, fixed, rest)] }
-        const [state, next] = run(description, { frame: description[2], args: [], fixed, rest, self: fn, runtime })
+        if (description[0] !== '=>' || description[4] !== undefined) { return [steps, invokerWith(member)(runtime)(fn, fixed, rest)] }
+        const [state, next] = run(description[3], { frame: description[2], args: [], fixed, rest, self: fn, runtime })
         steps = state[2]
         outcome = next
     }

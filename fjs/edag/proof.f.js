@@ -45,9 +45,9 @@ import { demo, run as runDemo } from './demo.f.js'
 import { htmlToString } from '../media/html/module.f.js'
 import { runPure } from '../effects/module.f.js'
 import {
-    exp, fromValue, isStatic, logicalId, mapItems, mapSteps, op0Id, op1Id, op12Id, op2Id, op3Id,
+    arrow, exp, fromValue, isStatic, logicalId, mapItems, mapSteps, member, op0Id, op1Id, op12Id, op2Id, op3Id,
     helperIds, helperLength, helpers, intrinsicIds, intrinsics, isFunctionNode, isHelper, isIntrinsic,
-    noStatic, optionLambda, optionPropertyLambda, propertyLambda, staticIds, staticPath, staticText, stepOperands,
+    noStatic, optionLambda, optionPropertyLambda, propertyLambda, staticIds, staticPath, staticText, stepOperands, width,
 } from './module.f.js'
 
 /**
@@ -200,6 +200,22 @@ export const proof = {
         // `'[]'` and that node — a shape the compiler never built, since
         // its slots are all nodes and a node's first item is a tag
         assertOk(v(['=>', 0, ['[]', ['()', null, []]], 1]))
+        // the defaults of the parameters past the `length`: an array of
+        // `exp` in the fifth place, of a function and of a group member
+        assertOk(v(['=>', 1, [], ['arg', 1], [42]]))
+        assertOk(v(['=>', 1, [], ['arg', 1], [['+', ['arg', 0], 1], ['undefined']]]))
+        assertOk(v(['fn', ['group', [], [[0, ['arg', 0], [5]], [0, 2]]], 0]))
+        assertNoMatch(v(['=>', 1, [], 1, [['...', ['[]', []]]]]))
+        assertNoMatch(v(['=>', 1, [], 1, [1], 2]))
+        assertNoMatch(v(['fn', ['group', [], [[0, 1, 5], [0, 2]]], 0]))
+        // a function has one spelling: the fifth element where it has
+        // optional parameters, and four where it has none
+        assertStructurallySame(arrow(1, [], 2, undefined), ['=>', 1, [], 2])
+        assertStructurallySame(arrow(1, [], 2, [3]), ['=>', 1, [], 2, [3]])
+        assertStructurallySame(member(1, 2, undefined), [1, 2])
+        assertStructurallySame(member(1, 2, [3]), [1, 2, [3]])
+        assertEq(width(1, undefined), 1)
+        assertEq(width(1, [3, 4]), 3)
     },
     // A frame slot read carries its index as `arg` does; the frame as a
     // whole is no node, so the bare `['frame']` of the previous format is

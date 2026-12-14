@@ -395,6 +395,36 @@ export const proof = /** @type {const} */ ({
         // a second invocation keeps nothing of the first
         assert(array(apply(fn))[17] !== items[17])
     },
+    // The defaults of a function's optional parameters, as amnesia takes
+    // them: at the call, in order, where the argument is `undefined`.
+    optional: () => {
+        // `(a, b = a + 1, ...r) => [a, b, r]`
+        /** @type {Exp} */
+        const f = ['=>', 1, [], ['[]', [['arg', 0], ['arg', 1], ['rest']]], [['+', ['arg', 0], 1]]]
+        agrees(['()', f, [1]])
+        agrees(['()', f, [1, ['undefined'], 3]])
+        agrees(['()', f, [1, null]])
+        agrees(['()', f, [1, 2, 3, 4]])
+        agrees(['.', f, 'length'])
+        assertStructurallySame(run(['()', f, [1]]), [1, 2, []])
+        // `(a, b = null.x) => a` fails at the call that leaves `b` out
+        /** @type {Exp} */
+        const t = ['=>', 1, [], ['arg', 0], [boom]]
+        fails(['()', t, [6]])
+        eq(['()', t, [6, 0]], 6)
+        // a node an entry and the body both hold is a node of each scope:
+        // `(a = [1]) => [a, [1]]` over one `[1]` answers two arrays
+        const both = array(run(['()', ['=>', 0, [], ['[]', [['arg', 0], s]], [s]], []]))
+        assert(both[0] !== both[1])
+        // a member of a group, called by its sibling
+        agrees(['()', ['fn', ['group', [], [[0, ['arg', 0], [5]], [0, ['()', ['self', 0], []]]]], 1], []])
+        // counted, as a closed node is evaluated ahead: the default is
+        // taken, and a call the body leaves is made with what is left
+        /** @type {Exp} */
+        const counted = ['=>', 0, [], ['()', ['=>', 0, [], ['arg', 0], [7]], []], [1]]
+        assertEq(assertOk(eachWith(undefined, 1_000)([], [['()', counted, []]])[0]), 7)
+        assertError(eachWith(undefined, 2)([], [['()', counted, []]])[0])
+    },
     agrees: () => {
         agrees(1)
         agrees(['+', ['*', 2, 3], ['-', 1]])

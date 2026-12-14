@@ -13,7 +13,7 @@
  * @import { BindingId, Block, Function as FastFunction, FunctionTarget, Key, LoopTarget, Operator, Statement, Step, Value } from '../../js/ast/types.ts'
  */
 
-import { assertNotNullish } from '../../asserts/module.f.js'
+import { assert, assertNotNullish } from '../../asserts/module.f.js'
 import { argumentsRead, checked, identityAnalysis, itemOperand, mergeable, ownOperandsOf, scopeHolds, stepOperands } from '../analysis/module.f.js'
 import { keepsRecursion, loopOf } from '../loop/module.f.js'
 import { isSpread, mapOperator, operatorOperands } from '../../js/ast/module.f.js'
@@ -154,6 +154,9 @@ const gather = (items, visit, done, index = 0, values = []) => () => index === i
  * @type {(a: Analysis, external?: readonly (readonly [number, BindingId])[], invocation?: Invocation) => Block}
  */
 export const fromAnalysis = (a, external = [], invocation = {}) => {
+    // A function with optional parameters is refused until FAST has a
+    // place for their defaults (`../todo/optional-parameters.md`).
+    assert(a.option === undefined, 'a function with optional parameters is not converted yet')
     const count = a.nodes.length
     const holdsRest = scopeHolds(a, 'rest')
     const holdsSelf = scopeHolds(a, 'self')
@@ -270,7 +273,7 @@ export const fromAnalysis = (a, external = [], invocation = {}) => {
                 case 'frame': { return deliver(done, ['ref', context.captures[Number(node[1])]]) }
                 case 'group': {
                     const group = assertNotNullish(groups[Number(i)])
-                    /** @type {(entry: readonly [number, Operand], k: number, next: Done<Statement>) => Work} */
+                    /** @type {(entry: readonly [number, Operand] | readonly [number, Operand, readonly Operand[]], k: number, next: Done<Statement>) => Work} */
                     const defineMember = ([length, body], k, next) => {
                         const member = group.members[Number(k)]
                         return region({ ...member, functions: context.functions, regions: [], deferred: [] }, empty, [body], raw => {

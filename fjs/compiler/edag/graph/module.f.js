@@ -26,6 +26,9 @@ import { parsed } from '../../stage_demo/module.f.js'
  */
 const framePorts = slots => /** @type {readonly unknown[]} */ (slots).map((slot, i) => [`frame ${i}`, slot])
 
+/** One lazy port for each default of an optional parameter, and none for a function that has none. @type {(name: string, option: unknown) => readonly (readonly [string, unknown, 'lazy'])[]} */
+const optionPorts = (name, option) => /** @type {readonly unknown[]} */ (option ?? []).map((entry, k) => [`${name} ${k}`, entry, 'lazy'])
+
 /**
  * How the walk reads one `Exp`: the operators the EDAG shares with FAST
  * and the source AST through [their shared shape](../../graph/module.f.js),
@@ -55,15 +58,16 @@ export const _shapeOf = operatorShape({ array: '[]', object: '{}' })(exp => {
     if (tag === 'arg') { return { inline: `arg ${exp[1]}`, kind: 'terminal' } }
     if (tag === 'frame') { return { inline: `frame ${exp[1]}`, kind: 'terminal' } }
     if (tag === '=>') {
-        // One port per slot, named as the body's read of it is, and the
-        // body after them: a function that captures nothing has no frame
-        // port at all.
+        // One port per slot, named as the body's read of it is, the body
+        // after them, and one for each default of an optional parameter: a
+        // function that captures nothing has no frame port at all.
         return {
             kind: 'op', label: '=>',
             children: [
                 ['length', exp[1]],
                 ...framePorts(exp[2]),
                 ['body', exp[3], 'lazy'],
+                ...optionPorts('option', exp[4]),
             ],
         }
     }
@@ -73,8 +77,9 @@ export const _shapeOf = operatorShape({ array: '[]', object: '{}' })(exp => {
             kind: 'op', label: 'group',
             children: [
                 ...framePorts(exp[1]),
-                ...functions.flatMap(([length, body], i) => /** @type {const} */ ([
+                ...functions.flatMap(([length, body, option], i) => /** @type {readonly (readonly [string, unknown] | readonly [string, unknown, 'lazy'])[]} */ ([
                     [`length ${i}`, length], [`body ${i}`, body, 'lazy'],
+                    ...optionPorts(`body ${i} option`, option),
                 ])),
             ],
         }
@@ -86,7 +91,7 @@ export const _shapeOf = operatorShape({ array: '[]', object: '{}' })(exp => {
             portLabel: port => `${port} (self ${exp[1]})`,
         }
     }
-    if (tag === 'self') { return { owner: (v, port) => port === 'body' && v instanceof Array && v[0] === '=>' } }
+    if (tag === 'self') { return { owner: (v, port) => (port === 'body' || port.startsWith('option ')) && v instanceof Array && v[0] === '=>' } }
     // `Op0Id` groups by operand count, not by meaning — its own doc in
     // `fjs/edag` says so. `undefined` is a primitive, where `args` and
     // `rest` are places a value enters a scope from outside it. A drawing

@@ -13,7 +13,8 @@
  *
  * @module
  * @import { ExpOp, StepOver, ItemsOver, Over, StaticId, IntrinsicId } from '../../types.ts'
- * @import { Value, Values, Object as HostObject, Closure, Description, EmptyRefMap, FilledRefMap, Function as HostFunction, Group } from '../types.ts'
+ * @import { Exp } from '../../types.ts'
+ * @import { Value, Values, Object as HostObject, Closure, Description, EmptyRefMap, FilledRefMap, Function as HostFunction, Group, GroupFunction } from '../types.ts'
  * @import { Body, Invoke, Outcome, ValueResult } from '../call/types.ts'
  * @import { Context, Evaluation, Evaluator, Tail } from './types.ts'
  * @import { Result } from '../../../types/result/types.ts'
@@ -26,8 +27,8 @@ import { error, ok, okThen } from '../../../types/result/module.f.js'
 import { empty } from '../../../types/ref_map/module.f.js'
 import { entry, hasEntry } from '../../../types/object/entry/module.f.js'
 import { assertNotNullish } from '../../../asserts/module.f.js'
-import { isIntrinsic, noStatic, staticIds } from '../../module.f.js'
-import { bind, call, fixedLength, invoker, prepare, settle } from '../call/module.f.js'
+import { arrow, isIntrinsic, member, noStatic, staticIds } from '../../module.f.js'
+import { bind, boundLength, call, invoker, prepare, settle } from '../call/module.f.js'
 import { functionAt, ownEntries, read, staticBody } from '../property/module.f.js'
 import { isNullish, structEq, instanceOf, unary as semanticUnary, binary as semanticBinary } from '../semantics/module.f.js'
 import { unary as numericUnary, binary as numericBinary, relational } from '../primitive/module.f.js'
@@ -215,14 +216,52 @@ export const staticCall = (runtime, fn, id, values, run, invoke) => {
     const body = staticBody(runtime, id, invoke)
     if (body[0] === 'error') { return body }
     if (body[1] === undefined) { return error(noStatic(id)) }
-    const [fixed, rest] = bind(fixedLength(body[1]()), values)
+    const [fixed, rest] = bind(boundLength(body[1]()), values)
     return run(body[1], fixed, rest, fn)
 }
 
 /**
+ * The code of a closure or of a group member: its `length`, the frame it
+ * reads, its body and its `option`.
+ *
+ * @type {(description: Closure | GroupFunction) => readonly [length: number, frame: Values, body: Exp, option: readonly Exp[] | undefined]}
+ */
+const code = description => {
+    if (description[0] === '=>') {
+        const [, length, frame, body, option] = description
+        return [length, frame, body, option]
+    }
+    const [, [, frame, members], index] = description
+    const [length, body, option] = members[Number(index)]
+    return [length, frame, body, option]
+}
+
+/**
+ * The fixed arguments of a call with the defaults taken: each optional
+ * parameter, in order, is its argument, or the value of its entry of
+ * `option` where the argument is `undefined`, missing or given — the
+ * entry evaluated then by `run`, an invocation of its own over the
+ * parameters before it, and its failure the call's.
+ *
+ * @type {(run: (root: Exp, context: Context) => ValueResult) => (length: number, option: readonly Exp[], context: Context, fixed: Values) => Result<Values, Value>}
+ */
+const defaulted = run => (length, option, context, fixed) => {
+    for (let k = 0; k < option.length; k += 1) {
+        const at = length + k
+        if (fixed[Number(at)] !== undefined) { continue }
+        const taken = run(option[Number(k)], { ...context, fixed })
+        if (taken[0] === 'error') { return taken }
+        const [, value] = taken
+        fixed = fixed.map((given, i) => i === at ? value : given)
+    }
+    return ok(fixed)
+}
+
+/**
  * The invoker of an executor given `runtime`, the executor naming only
- * `run`, how it walks a closure's body under the context of an
- * invocation: a function of the program run with itself as its `self`; a
+ * `run`, how it walks a body under the context of an
+ * invocation: a function of the program run with itself as its `self`,
+ * the defaults of its optional parameters taken first (`defaulted`); a
  * static function's body found in the runtime by `staticCall` and run
  * with the static as its `self`; the `entry`, `hasEntry` and `structEq`
  * helpers, a reference map and an intrinsic, which have no body, answered
@@ -231,18 +270,22 @@ export const staticCall = (runtime, fn, id, values, run, invoke) => {
  * bindings and the runtime, so every invocation under this one sees the
  * same runtime.
  *
- * @type {(run: (fn: Closure, context: Context) => Outcome) => (runtime: HostObject | undefined) => Invoke}
+ * @type {(run: (root: Exp, context: Context) => Outcome) => (runtime: HostObject | undefined) => Invoke}
  */
 export const invokerWith = run => runtime => {
-    /** @type {(fn: HostFunction, fixed: Values, rest: Values, self: HostFunction) => Outcome} */
-    const closure = (fn, fixed, rest, self) => {
-        const description = fn()
-        if (description[0] === '=>') { return run(description, { frame: description[2], args: [], fixed, rest, self, runtime }) }
-        // `staticBody` and the dispatch below admit a closure or a group member only
-        const [, group, index] = /** @type {import('../types.ts').GroupFunction} */ (description)
-        const [, frame, members] = group
-        const [length, body] = members[Number(index)]
-        return run(['=>', length, frame, body], { frame, args: [], fixed, rest, self, runtime })
+    /** @type {(invoke: Invoke) => (fn: HostFunction, fixed: Values, rest: Values, self: HostFunction) => Outcome} */
+    const closure = invoke => {
+        const made = settle(invoke)
+        const taken = defaulted((root, context) => made(run(root, context)))
+        return (fn, fixed, rest, self) => {
+            // `staticBody` and the dispatch below admit a closure or a group member only
+            const [length, frame, body, option] = code(/** @type {Closure | GroupFunction} */ (fn()))
+            /** @type {Context} */
+            const context = { frame, args: [], fixed, rest, self, runtime }
+            if (option === undefined) { return run(body, context) }
+            const bound = taken(length, option, context, fixed)
+            return bound[0] === 'error' ? bound : run(body, { ...context, fixed: bound[1] })
+        }
     }
     /** @type {Invoke} */
     const invoke = (fn, fixed, rest) => {
@@ -250,13 +293,13 @@ export const invokerWith = run => runtime => {
         const body = (callee, bound, remaining) => {
             const description = callee()
             switch (description[0]) {
-                case '=>': case 'fn': { return closure(callee, bound, remaining, callee) }
+                case '=>': case 'fn': { return closure(invoke)(callee, bound, remaining, callee) }
                 case 'entry': { return entryCall(bound, invoke) }
                 case 'hasEntry': { return hasEntryCall(bound, invoke) }
                 case 'structEq': { return ok(structEq(bound[0], bound[1])) }
                 case 'refMap': { return refMapCall(callee, description, bound[0], bound[1]) }
                 default: { return isIntrinsic(description) ? intrinsicCall(description[0], bound, invoke)
-                    : staticCall(runtime, callee, /** @type {StaticId} */ (description[0]), remaining, closure, invoke) }
+                    : staticCall(runtime, callee, /** @type {StaticId} */ (description[0]), remaining, closure(invoke), invoke) }
             }
         }
         return invoker(body)(fn, fixed, rest)
@@ -429,8 +472,9 @@ export const operation = evaluator => {
         switch (node[0]) {
             case 'undefined': { return [state, ok(undefined)] }
             case 'args': { return [state, ok(moduleArgs)] }
-            // the fixed arguments are the function's `length` exactly, and
-            // an argument past them is in the rest array the call made
+            // the fixed arguments are the function's parameters before
+            // its rest exactly, the defaults of the optional ones taken,
+            // and an argument past them is in the rest array the call made
             case 'arg': {
                 const [bound, after] = /** @type {readonly [Values, Values]} */ ([fixed, rest])
                 return [state, ok(node[1] < bound.length ? bound[Number(node[1])] : after[Number(node[1] - bound.length)])]
@@ -482,7 +526,7 @@ export const operation = evaluator => {
                 // one function each, over one group.
                 return then(items(captures, state), (value, next) => {
                     /** @type {Group} */
-                    const group = ['group', /** @type {Values} */ (value), members.map(([length, body]) => [length, expression(body)])]
+                    const group = ['group', /** @type {Values} */ (value), members.map(([length, body, option]) => member(length, expression(body), option?.map(expression)))]
                     return [next, ok(members.map((_, index) => described(['fn', group, index])))]
                 })
             }
@@ -491,9 +535,9 @@ export const operation = evaluator => {
                     [next, ok(/** @type {Values} */ (owner)[Number(node[2])])])
             }
             case '=>': {
-                const [, length, captures, body] = node
+                const [, length, captures, body, option] = node
                 return then(items(captures, state), (value, next) => [next,
-                    ok(described(['=>', length, /** @type {Values} */ (value), expression(body)]))])
+                    ok(described(arrow(length, /** @type {Values} */ (value), expression(body), option?.map(expression))))])
             }
             case '()': { return then(operand(node[1], state), (callee, next) => callValue(callee, node[2], next)) }
             case '?.()': { return then(operand(node[1], state), (callee, next) => isNullish(callee)

@@ -69,6 +69,8 @@ export const proof = {
             // another length
             ['=>', 0, [], ['?:', true, ['()', ['self'], [0]], ['rest']]],
             ['=>', 2, [], ['?:', true, call(0), ['arg', 0]]],
+            // an optional parameter, which a round would leave out
+            ['=>', 1, [], counting[3], [1]],
             // a body that is no `?:`: a value, a primitive, a comma holding
             // nothing, and a shared `?:`
             ['=>', 1, [], ['arg', 0]],

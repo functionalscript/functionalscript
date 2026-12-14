@@ -651,6 +651,13 @@ export const proof = {
             assertStructurallySame(collisions(block), [])
         }
     },
+    // A function with optional parameters is refused until FAST has a
+    // place for their defaults: by the writer, never by a wrong function.
+    optionalParameters: {
+        throw: () => toFast(['=>', 1, [], ['arg', 1], [1]]),
+        primitive: { throw: () => toFast(['[]', [['=>', 0, [], 1, [2]]]]) },
+        member: { throw: () => toFast(['fn', ['group', [], [[0, ['self', 1]], [0, ['arg', 0], [1]]]], 0]) },
+    },
     admission: () => {
         assertEq(assertError(toFast(['arg', 0])), 'invalid argument index or scope')
         const node = /** @type {const} */ (['[]', []])

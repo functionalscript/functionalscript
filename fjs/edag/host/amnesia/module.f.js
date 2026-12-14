@@ -95,7 +95,7 @@ const outcome = (context, invoke, memo) => {
  *
  * @type {(runtime: HostObject | undefined) => Invoke}
  */
-export const invokeWith = runtime => invokerWith((fn, context) => outcome(context, invokeWith(context.runtime), [])(fn[3]))(runtime)
+export const invokeWith = runtime => invokerWith((root, context) => outcome(context, invokeWith(context.runtime), [])(root))(runtime)
 
 /** {@link invokeWith} no runtime: every member function it answers is one the dispatcher implements natively. @type {Invoke} */
 export const invoke = invokeWith(undefined)

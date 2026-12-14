@@ -4,7 +4,9 @@
  *
  * Missing fixed arguments bind to `undefined`; supplied values are passed
  * as they are. Each call receives a rest array of its own after the fixed
- * prefix. The invoker receives the function itself — a closure, a group
+ * prefix, which is every parameter the function has before its rest: the
+ * ones its `length` counts and the optional ones after them, whose
+ * defaults the invoker takes. The invoker receives the function itself — a closure, a group
  * member, a helper, a reference map or a static function, whose arguments
  * reach it unbound, all of them rest, for the invoker to bind to the body
  * it finds — and its result returns unchanged.
@@ -21,10 +23,10 @@
  */
 
 import { error } from '../../../types/result/module.f.js'
-import { helperLength } from '../../module.f.js'
+import { helperLength, width } from '../../module.f.js'
 
 /**
- * The number of fixed parameters a function binds: a closure's and a group
+ * A function's `length`: a closure's and a group
  * member's own, a helper's and a reference map's by its name, and none for
  * a static function, whose arguments are bound where its body is found.
  *
@@ -36,6 +38,24 @@ export const fixedLength = description => {
         case 'fn': { return description[1][2][Number(description[2])][0] }
         case 'refMap': case 'entry': case 'hasEntry': case 'structEq': case 'slice': case 'charCodeAt': { return helperLength(description[0]) }
         default: { return 0 }
+    }
+}
+
+/**
+ * The number of parameters a call of a function binds before its rest: a
+ * closure's and a group member's `length` and its optional parameters, and
+ * every other function's {@link fixedLength}.
+ *
+ * @type {(description: Description) => number}
+ */
+export const boundLength = description => {
+    switch (description[0]) {
+        case '=>': { return width(description[1], description[4]) }
+        case 'fn': {
+            const [length, , option] = description[1][2][Number(description[2])]
+            return width(length, option)
+        }
+        default: { return fixedLength(description) }
     }
 }
 
@@ -66,7 +86,7 @@ export const bind = (length, values) => {
 /** Bind arguments to a bare call without making it. @type {(fn: Value, values: Values) => Outcome} */
 export const prepare = (fn, values) => {
     if (typeof fn !== 'function') { return error(undefined) }
-    const [fixed, rest] = bind(fixedLength(fn()), values)
+    const [fixed, rest] = bind(boundLength(fn()), values)
     return ['call', fn, fixed, rest]
 }
 

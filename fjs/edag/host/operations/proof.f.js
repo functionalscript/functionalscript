@@ -47,7 +47,7 @@ const hostContext = context => {
 }
 
 /** The invoker that walks a closure's body afresh under its invocation's context. @type {(runtime: FixtureObject | HostObject | undefined) => Invoke} */
-const invokeWith = runtime => invokerWith((fn, context) => outcome(context)(fn[3]))(hostRuntime(runtime))
+const invokeWith = runtime => invokerWith((root, context) => outcome(context)(root))(hostRuntime(runtime))
 
 /** An expression in tail position under `context`: its value, or the call it leaves. @type {(context: Context) => (e: Exp) => Outcome} */
 const outcome = context => {
@@ -998,6 +998,15 @@ export const proof = /** @type {const} */ ({
         eq(['()', ['=>', 1, [], read], [1, 2]], ['[]', [1, 2, ['undefined'], ['[]', [2]]]])
         eq(['()', ['=>', 3, [], read], [1]], ['[]', [1, ['undefined'], ['undefined'], ['[]', []]]])
         eq(['.', ['=>', 1, [], read], 'length'], 1)
+        // a function made with optional parameters holds their defaults
+        // as it holds its body, unevaluated, and a member of a group its own
+        eq(['=>', 1, [['frame', 0]], ['arg', 1], [['frame', 0]]], ['=>', 1, ['F'], ['arg', 1], [['frame', 0]]])
+        eq(['fn', ['group', [], [[0, ['arg', 0], [5]], [0, 1]]], 0], ['fn', ['group', [], [[0, ['arg', 0], [5]], [0, 1]]], 0])
+        // and a call takes them: the rest starts after the optional ones
+        const optional = /** @type {const} */ (['=>', 1, [], ['[]', [['arg', 0], ['arg', 1], ['rest']]], [9]])
+        eq(['()', optional, [1]], ['[]', [1, 9, ['[]', []]]])
+        eq(['()', optional, [1, 2, 3]], ['[]', [1, 2, ['[]', [3]]]])
+        eq(['.', optional, 'length'], 1)
         // Sharing policy survives a call and a builtin callback invocation.
         const child = /** @type {const} */ (['[]', []])
         const body = /** @type {const} */ (['===', child, child])
@@ -1021,11 +1030,11 @@ export const proof = /** @type {const} */ ({
     // in place; and a call a body leaves is made in its place.
     invokerWith: () => {
         const left = described(['=>', 1, ['g'], 'echo'])
-        /** The context echoed for `'echo'`, a call left for `'tail'`, every other body walked afresh. @type {(fn: Closure, context: Context) => Outcome} */
-        const echo = (fn, context) =>
-            fn[3] === 'echo' ? ok([context.frame, context.args, entry(context, 'fixed') ?? [], context.rest ?? [], context.self ?? null, context.runtime ?? null])
-            : fn[3] === 'tail' ? ['call', left, [7], [8]]
-            : outcome(context)(fn[3])
+        /** The context echoed for `'echo'`, a call left for `'tail'`, every other body walked afresh. @type {(root: Exp, context: Context) => Outcome} */
+        const echo = (root, context) =>
+            root === 'echo' ? ok([context.frame, context.args, entry(context, 'fixed') ?? [], context.rest ?? [], context.self ?? null, context.runtime ?? null])
+            : root === 'tail' ? ['call', left, [7], [8]]
+            : outcome(context)(root)
         const f = described(['=>', 1, ['captured'], 'echo'])
         const bare = invokerWith(echo)(undefined)
         const first = /** @type {readonly Value[]} */ (assertOk(bare(f, [1], [2])))
@@ -1044,6 +1053,25 @@ export const proof = /** @type {const} */ ({
         const third = /** @type {readonly Value[]} */ (assertOk(bare(member, [1], [])))
         assertStructurallySame(third.slice(0, 4), [['shared'], [], [1], []])
         assertEq(third[4], member)
+        // the defaults of the optional parameters are taken before the
+        // body, in order: an entry is run under the invocation's context
+        // with the parameters before it bound, a call it leaves is made,
+        // and an argument that is given is the parameter as it is
+        const optional = described(['=>', 1, ['c'], 'echo', [['arg', 0], 'tail']])
+        const taken = /** @type {readonly Value[]} */ (assertOk(bare(optional, [1, undefined, undefined], [9])))
+        const bound = /** @type {readonly Value[]} */ (taken[2])
+        assertStructurallySame(bound.slice(0, 2), [1, 1])
+        assertStructurallySame(/** @type {readonly Value[]} */ (bound[2])[0], ['g'])
+        assertStructurallySame(taken[3], [9])
+        assertEq(taken[4], optional)
+        const given = /** @type {readonly Value[]} */ (assertOk(bare(optional, [1, 2, null], [])))
+        assertStructurallySame(given[2], [1, 2, null])
+        // an entry that fails is the call's failure, and the body is not run
+        assertEq(assertError(bare(described(['=>', 0, [], 'echo', [['throw', 'no']]]), [undefined], [])), 'no')
+        // a group member's are its own
+        const optionalMember = described(['fn', ['group', ['shared'], [[0, 'unused'], [1, 'echo', [8]]]], 1])
+        const fifth = /** @type {readonly Value[]} */ (assertOk(bare(optionalMember, [1, undefined], [])))
+        assertStructurallySame(fifth[2], [1, 8])
         // a static's body, found in the runtime's `static`, is run with
         // the arguments bound to its length and the static as `self`
         const runtime = hostRuntime(/** @type {FixtureObject} */ (['{}', [[':', 'static', ['=>', 1, [], ['=>', 2, [], 'echo']]]]]))

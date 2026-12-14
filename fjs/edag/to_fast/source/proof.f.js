@@ -79,6 +79,17 @@ export const proof = {
         assertEq(reason(['=>', 0, [array], ['=>', 0, [['frame', 0]], ['frame', 0]]]), null)
         assertEq(reason(['[]', [['=>', 0, [], 1], ['=>', 0, [], 1]]]), null)
     },
+    // An entry of an `option` is walked as a body is, a member's with its
+    // body. The block is not read where the graph is refused.
+    optionalParameters: () => {
+        /** @type {(value: Exp) => string | undefined} */
+        const refusal = value => sourceRefusal(assertOk(identityAnalysis(value)), { statements: [], exit: ['yield', []] })?.[0]
+        assertEq(refusal(['=>', 0, [], 1, [['args']]]), 'a args node')
+        assertEq(refusal(['=>', 0, [], 1, [2, ['args']]]), 'a args node')
+        assertEq(refusal(['fn', ['group', [], [[0, 1], [0, 1, [['args']]]]], 1]), 'a args node')
+        // a slot only a default reads is read
+        assertEq(refusal(['=>', 0, [7], ['args'], [['frame', 0]]]), 'a args node')
+    },
     groups: () => {
         assertEq(reason(['fn', ['group', [], [[0, ['self', 1]], [0, ['self', 0]]]], 0]), null)
         assertEq(reason(['fn', ['group', [], [

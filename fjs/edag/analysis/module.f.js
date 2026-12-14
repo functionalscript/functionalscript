@@ -71,7 +71,7 @@
  * @import { Arg, Exp, ExpOp, Frame, Index, Items, ItemsOver, Logical, Op0, Op1, Op2, Op3, Op12, Primitive, Properties, StepOver, TagMap } from '../types.ts'
  * @import { OptionLambda, OptionPropertyLambda, PropertyLambda } from '../types.ts'
  * @import { Analysis, IndexOperand, ItemOperand, Node, Operand, PropertyOperand, Ref, Step } from './types.ts'
- * @import { _Entry, _Exps, _Handler, _Handlers, _Scope, _State } from './private.ts'
+ * @import { _Entry, _Exps, _Handler, _Handlers, _Scope, _State, _Walk } from './private.ts'
  * @import { PersistentMap } from '../../types/map/types.ts'
  * @import { Result } from '../../types/result/types.ts'
  */
@@ -85,7 +85,7 @@ import { isNegativeZero } from '../../types/number/is_negative_zero/module.f.js'
 import { fromValues, has } from '../../types/set/module.f.js'
 import { entry as ownEntry } from '../../types/object/entry/module.f.js'
 import { error, ok } from '../../types/result/module.f.js'
-import { isIntrinsic, isStatic, mapItems, mapSteps, stepOperands as edagStepOperands } from '../module.f.js'
+import { arrow, isIntrinsic, isStatic, mapItems, mapSteps, member, stepOperands as edagStepOperands, width } from '../module.f.js'
 import { sharedNodesOf } from '../sharing/module.f.js'
 
 /** A walk that has added nothing, and merges twins where `merges` says. @type {(merges: boolean) => _State} */
@@ -258,6 +258,25 @@ const o3 = walk => scope => (state, [tag, a, b, c]) => {
     return [v, [tag, x, y, z]]
 }
 
+/**
+ * The entries of a function's `option`, or of a member's, each walked in a
+ * scope of its own, and none where the function has none.
+ *
+ * @type {(walk: _Walk<Exp, Operand>) => (parent: _Scope, node: ExpOp, index: number) => (state: _State, option: readonly Exp[] | undefined) => readonly [_State, readonly Operand[] | undefined]}
+ */
+const optional = walk => (parent, node, index) => (state, option) => {
+    if (option === undefined) { return [state, undefined] }
+    /** @type {readonly Operand[]} */
+    let defaults = []
+    for (let k = 0; k < option.length; k += 1) {
+        const root = option[Number(k)]
+        const [next, x] = walk({ node, parent, index, option: k, root })(state, root)
+        state = next
+        defaults = [...defaults, x]
+    }
+    return [state, defaults]
+}
+
 /** @type {_Handlers} */
 const handlers = {
     undefined: o0,
@@ -356,26 +375,31 @@ const handlers = {
     // The slots are walked in the enclosing scope; the body is the scope
     // this node opens, so its entries name this node as their scope and
     // come before it, as operands come before the node that holds them.
+    // Each entry of `option` is a scope of its own, walked before the
+    // body, as it is evaluated before it: the body's root is the entry
+    // before the function's.
     '=>': walk => scope => (state, e) => {
-        const [, length, slots, body] = e
+        const [, length, slots, body, option] = e
         const checked = isIndex(length) ? state : {
             ...state, problem: state.problem ?? 'invalid function length',
         }
         const [t, f] = each(walk(scope))(checked, slots)
-        const [u, b] = walk({ node: e, parent: scope, index: -1, root: body })(t, body)
-        return [u, ['=>', length, f, b]]
+        const [o, defaults] = optional(walk)(scope, e, -1)(t, option)
+        const [u, b] = walk({ node: e, parent: scope, index: -1, option: -1, root: body })(o, body)
+        return [u, arrow(length, f, b, defaults)]
     },
     group: walk => scope => (state, group) => {
         const [, slots, members] = group
         const [captured, frame] = each(walk(scope))(state, slots)
         let current = captured
-        /** @type {readonly (readonly [number, Operand])[]} */
+        /** @type {readonly (readonly [number, Operand] | readonly [number, Operand, readonly Operand[]])[]} */
         let bodies = []
         for (let index = 0; index < members.length; index += 1) {
-            const [length, body] = members[Number(index)]
-            const [next, root] = walk({ node: group, parent: scope, index, root: body })(current, body)
+            const [length, body, option] = members[Number(index)]
+            const [o, defaults] = optional(walk)(scope, group, index)(current, option)
+            const [next, root] = walk({ node: group, parent: scope, index, option: -1, root: body })(o, body)
             current = isIndex(length) ? next : { ...next, problem: next.problem ?? 'invalid function length' }
-            bodies = [...bodies, [length, root]]
+            bodies = [...bodies, member(length, root, defaults)]
         }
         return [current, ['group', frame, bodies]]
     },
@@ -473,8 +497,9 @@ const propertyOperands = p => p[0] === ':' ? [p[1], p[2]] : [p[1]]
  * Every operand in written order, including primitives and lazy positions.
  * Repeated occurrences remain repeated, and references retain their identity.
  * Spreads, properties and chain steps expose their operands; tags and metadata
- * are excluded. A function lists its captures followed by its body; a caller
- * that walks only the enclosing scope asks {@link ownOperandsOf}.
+ * are excluded. A function lists its captures followed by its body and the
+ * entries of its `option`; a caller that walks only the enclosing scope asks
+ * {@link ownOperandsOf}.
  *
  * @type {(node: Node) => readonly Operand[]}
  */
@@ -487,8 +512,8 @@ export const operandsOf = node => {
         case '[]': { return node[1].map(itemOperand) }
         case '{}': { return node[1].flatMap(propertyOperands) }
         case ',': { return node[1] }
-        case '=>': { return [...node[2], node[3]] }
-        case 'group': { return [...node[1], ...node[2].map(([, body]) => body)] }
+        case '=>': { return [...node[2], node[3], ...node[4] ?? []] }
+        case 'group': { return [...node[1], ...node[2].flatMap(([, body, option]) => [body, ...option ?? []])] }
         case 'fn': { return [node[1]] }
         case '.': case '?.': {
             const [, a, b, k] = node
@@ -598,8 +623,8 @@ export const restoreNode = (exps, node) => {
         case '{}': { return ['{}', node[1].map(p => p[0] === '...'
             ? ['...', restore(exps, p[1])]
             : [':', restore(exps, p[1]), restore(exps, p[2])])] }
-        case '=>': { return ['=>', node[1], node[2].map(x => restore(exps, x)), restore(exps, node[3])] }
-        case 'group': { return ['group', node[1].map(x => restore(exps, x)), node[2].map(([length, body]) => [length, restore(exps, body)])] }
+        case '=>': { return arrow(node[1], node[2].map(x => restore(exps, x)), restore(exps, node[3]), node[4]?.map(x => restore(exps, x))) }
+        case 'group': { return ['group', node[1].map(x => restore(exps, x)), node[2].map(([length, body, option]) => member(length, restore(exps, body), option?.map(x => restore(exps, x))))] }
         case ',': { return [',', node[1].map(x => restore(exps, x))] }
         case '()': { return ['()', restore(exps, node[1]), restoreItems(exps, node[2])] }
         case '?.()': {
@@ -650,6 +675,9 @@ const table = merges => e => {
         scope: entries.map(({ scope }) => scope === null ? -1 : assertNotNullish(mapGet(assertNotNullish(mapGet(visited, scope.node)), scope.parent))),
         ...(nodes.some(n => n[0] === 'group') ? {
             member: entries.map(({ scope }) => scope === null ? -1 : scope.index),
+        } : {}),
+        ...(nodes.some(n => n[0] === '=>' ? n[4] !== undefined : n[0] === 'group' && n[2].some(([, , option]) => option !== undefined)) ? {
+            option: entries.map(({ scope }) => scope === null ? -1 : scope.option),
         } : {}),
         shared: merges ? places(root, nodes).flatMap((n, i) => n > 1 ? [i] : []) : sharedByIdentity(e, entries),
         exps: expsOf(merges, entries),
@@ -720,6 +748,36 @@ const withinScope = (scope, root, i) => {
 }
 
 /**
+ * What a function's `length` and `option` fail: a `length` above the
+ * limit, an `option` of no entries, which a function with no optional
+ * parameter does not write, and more parameters before the rest than the
+ * limit, which counts every one of them.
+ *
+ * @type {(length: number, option: readonly Operand[] | undefined) => string | null}
+ */
+const signatureError = (length, option) => length > maxLength ? `a function length above ${maxLength}`
+    : option === undefined ? null
+    : option.length === 0 ? 'an empty option'
+    : width(length, option) > maxLength ? `more than ${maxLength} parameters`
+    : null
+
+/**
+ * The `length` and the `option` of the function a scope is of: the node
+ * that opens it, or the member of the group that does.
+ *
+ * @type {(owner: Node, member: number | undefined) => readonly [length: number, option: readonly Operand[] | undefined]}
+ */
+const signature = (owner, member) => {
+    if (owner[0] === 'group') {
+        const [length, , option] = owner[2][Number(member)]
+        return [length, option]
+    }
+    // a scope is opened by a function or by a group, and by nothing else
+    const [, length, , , option] = /** @type {Extract<Node, readonly ['=>', ...readonly unknown[]]>} */ (owner)
+    return [length, option]
+}
+
+/**
  * Validate invocation bindings after scopes have been assigned, and each
  * function's length against the language's limit. Analysis also serves
  * isolated compiler fragments, so executable consumers use {@link checked}
@@ -732,20 +790,27 @@ const withinScope = (scope, root, i) => {
  * complete graph.
  * @type {(a: Analysis, root?: number) => string | null}
  */
-const bindingError = ({ nodes, scope, member, root: program }, root = -1) => {
+const bindingError = ({ nodes, scope, member, option, root: program }, root = -1) => {
     const selected = nodes[Number(root)]
     const scopeRoot = selected?.[0] === 'fn' ? /** @type {Ref} */ (selected[1])[1] : root
     for (let i = 0; i < nodes.length; i += 1) {
         const node = nodes[Number(i)]
         if (root !== -1 && i !== root && !withinScope(scope, scopeRoot, i)) { continue }
         const owner = scope[Number(i)] === -1 ? null : nodes[Number(scope[Number(i)])]
+        // the entry of an `option` this node is in, `-1` in a body
+        const entry = option?.[Number(i)] ?? -1
         if (node[0] === 'args' && owner !== null) { return 'module args in a function' }
         if (node[0] === 'rest' && owner === null) { return 'the arguments outside a function' }
+        if (node[0] === 'rest' && entry !== -1) { return 'the rest in a default' }
         if (node[0] === 'self' && owner === null) { return 'self outside a function' }
-        if (node[0] === '=>' && node[1] > maxLength) { return `a function length above ${maxLength}` }
+        if (node[0] === '=>') {
+            const problem = signatureError(node[1], node[4])
+            if (problem !== null) { return problem }
+        }
         if (node[0] === 'group') {
             if (node[2].length < 2) { return 'a group needs at least two functions' }
-            if (node[2].some(([length]) => length > maxLength)) { return `a function length above ${maxLength}` }
+            const problem = node[2].reduce((/** @type {string | null} */ found, [length, , defaults]) => found ?? signatureError(length, defaults), null)
+            if (problem !== null) { return problem }
             if (program instanceof Array && program[1] === i) { return 'a group is not a value' }
         }
         if (node[0] === 'fn') {
@@ -762,7 +827,15 @@ const bindingError = ({ nodes, scope, member, root: program }, root = -1) => {
                 if (!isIndex(node[1]) || node[1] >= owner[2].length) { return 'invalid group self index or scope' }
             } else if (node.length !== 1) { return 'invalid group self index or scope' }
         }
-        if (node[0] === 'arg' && (owner === null || !isIndex(node[1]) || node[1] >= maxLength)) { return 'invalid argument index or scope' }
+        if (node[0] === 'arg') {
+            if (owner === null || !isIndex(node[1]) || node[1] >= maxLength) { return 'invalid argument index or scope' }
+            // A function with an `option` has its parameters on its node:
+            // its body reads those, and entry `k` the ones before its own.
+            // One without reads any argument, a parameter with a default
+            // being past its `length` with nothing to say so.
+            const [length, defaults] = signature(owner, member?.[Number(i)])
+            if (defaults !== undefined && node[1] >= length + (entry === -1 ? defaults.length : entry)) { return 'invalid argument index or scope' }
+        }
         if (node[0] === 'frame') {
             const count = owner?.[0] === 'group' ? owner[1].length : owner?.[0] === '=>' ? owner[2].length : 0
             if (!isIndex(node[1]) || node[1] >= count) {

@@ -88,6 +88,12 @@ export const proof = {
         assertStructurallySame(withBodies(fn), [c, ['[]', [c]]])
         assertStructurallySame(operandsOf(fn), [c])
         assertStructurallySame(withBodies(['[]', [c, 1]]), [c, 1])
+        // and the entries of its `option` follow the body, a member's its own
+        /** @type {Exp} */
+        const optional = ['=>', 1, [c], ['arg', 1], [['[]', [c]], 2]]
+        assertStructurallySame(withBodies(optional), [c, ['arg', 1], ['[]', [c]], 2])
+        assertStructurallySame(operandsOf(optional), [c])
+        assertStructurallySame(withBodies(['group', [c], [[0, ['self', 1]], [1, ['arg', 1], [c]]]]), [c, ['self', 1], ['arg', 1], c])
     },
     sharedNodesOf: {
         /** A node reached from only one place is never a binding candidate. */

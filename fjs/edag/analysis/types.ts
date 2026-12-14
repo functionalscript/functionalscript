@@ -53,7 +53,8 @@ export type Node = Over<ExpOp, Operand, IndexOperand>
  * each node listed after its operands and on the first edge that reaches
  * it — a function of the graph alone, so two analyses of one graph are one
  * table. A node whose scope is `-1` is at the module level; any other scope
- * is the index of the function or group whose body holds the node. A group
+ * is the index of the function or group whose body holds the node, or an
+ * entry of whose `option` does, which `option` then names. A group
  * also supplies the member index in `member`. The owner comes after it,
  * as a node comes after its operands. `shared` is every entry written at
  * more than one place, in index order: reached by more than one edge, or
@@ -75,6 +76,12 @@ export type Analysis = {
     readonly scope: readonly number[]
     /** Inside a group body, the executing member. Absent on tables without groups. */
     readonly member?: readonly number[]
+    /**
+     * Inside an entry of a function's `option`, the entry's place in it,
+     * and `-1` in a body and at the module level. Absent on tables without
+     * an `option`.
+     */
+    readonly option?: readonly number[]
     readonly shared: readonly number[]
     readonly exps: readonly ExpOp[]
 }

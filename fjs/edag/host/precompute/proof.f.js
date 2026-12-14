@@ -366,6 +366,32 @@ export const proof = /** @type {const} */ ({
         const [, , [first, second]] = closureOf(result)
         assert(first !== second)
     },
+    optional: () => {
+        // `(x, y = [2]) => [x, y, [1]]`: a function with optional
+        // parameters is left as it is, its closed nodes where they are
+        /** @type {Exp} */
+        const inner = ['=>', 1, [['arg', 0]], ['[]', [['frame', 0], ['arg', 1], ['[]', [1]]]], [['[]', [2]]]]
+        untouched(['=>', 1, [], ['[]', [['arg', 0], ['arg', 1], ['[]', [1]]]], [['[]', [2]]]])
+        // and so is one a body makes, while the body around it is reduced
+        const fixture = /** @type {const} */ (['=>', 1, [], ['[]', [inner, ['[]', [3]]]]])
+        const result = closure(fixture)
+        same(toEdag(result), ['=>', 1, [['[]', [3]]], ['[]', [inner, ['frame', 0]]]])
+        same(apply(items(apply(result, [4]))[0], [5]), [4, [2], [1]])
+        // its two slots of one value stay two, reading the one slot kept
+        const twice = fromEdag(['=>', 0, [['[]', []]], ['frame', 0]])
+        const captured = apply(twice)
+        const doubled = fnOf(run(described(['=>', 1, [captured, captured],
+            ['=>', 0, [['frame', 0], ['frame', 1], ['arg', 0]], ['[]', [['frame', 0], ['frame', 1], ['frame', 2], ['arg', 0]]], [6]]])))
+        same(toEdag(doubled), ['=>', 1, [['[]', []]],
+            ['=>', 0, [['frame', 0], ['frame', 0], ['arg', 0]], ['[]', [['frame', 0], ['frame', 1], ['frame', 2], ['arg', 0]]], [6]]])
+        same(apply(apply(doubled, [5])), [[], [], 5, 6])
+        // its captures are precomputed, and it keeps its defaults over them
+        const over = fnOf(run(described(['=>', 0, [fromEdag(pairFixture)], ['[]', [['frame', 0], ['arg', 0]]], [7]])))
+        same(toEdag(over), ['=>', 0, [pairDone], ['[]', [['frame', 0], ['arg', 0]]], [7]])
+        const [pair, seven] = items(apply(over))
+        same(apply(pair), [1, 2])
+        assertEq(seven, 7)
+    },
     values: () => {
         // a value reached twice is answered once, in an array and an object
         const pair = fromEdag(pairFixture)

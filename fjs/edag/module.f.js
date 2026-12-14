@@ -94,9 +94,15 @@ const schemasFor = expression => {
 
     const exps = rttiArray(exp)
 
-    const func = /** @type {const} */ (['=>', number, exps, exp])
+    const func = or(
+        /** @type {const} */ (['=>', number, exps, exp]),
+        /** @type {const} */ (['=>', number, exps, exp, exps]),
+    )
 
-    const groupMember = /** @type {const} */ ([number, exp])
+    const groupMember = or(
+        /** @type {const} */ ([number, exp]),
+        /** @type {const} */ ([number, exp, exps]),
+    )
     const group = /** @type {const} */ (['group', exps, rttiArray(groupMember)])
     const fn = /** @type {const} */ (['fn', group, number])
     const indexedSelf = /** @type {const} */ (['self', number])
@@ -315,19 +321,57 @@ export const exps = schemas.exps
 // Function
 
 /**
- * A function's fixed parameter count, the slots of its frame, and its
- * invocation body. Length is integer metadata, not an expression operand;
+ * A function's `length`, the slots of its frame, its invocation body and,
+ * where it has parameters past its `length`, `option`, the default of each
+ * in order. Length is integer metadata, not an expression operand;
  * negative zero is invalid. The slots are an array operand, each an `exp`
  * evaluated in the enclosing scope when the function is built — `[]` for a
  * function that captures nothing — and never a spread, so that the count a
  * `frame` read is checked against is the array's length. Analysis and
- * operations check the metadata, while this schema checks tuple shape. Only
- * the body opens a new scope.
+ * operations check the metadata, while this schema checks tuple shape. The
+ * body opens a new scope, and so does each entry of `option`, evaluated at
+ * a call that leaves its argument `undefined`, before the body.
  */
-/** @type {readonly ['=>', typeof number, typeof exps, typeof exp]} */
+/** @type {() => readonly ['or',
+ *  readonly ['=>', typeof number, typeof exps, typeof exp],
+ *  readonly ['=>', typeof number, typeof exps, typeof exp, typeof exps]]} */
 export const func = schemas.func
-/** A member's fixed arity and body. */
+/** A member's `length` and body, and its `option` as a function's. */
 export const groupMember = schemas.groupMember
+
+/**
+ * A function node of its parts, over any operand: the four elements of a
+ * function with no optional parameter, and `option` the fifth of one that
+ * has them. One function has one spelling, so a rebuilt node keeps the
+ * shape of the one it was built from.
+ *
+ * @template S, B
+ * @param {number} length
+ * @param {S} slots
+ * @param {B} body
+ * @param {readonly B[] | undefined} option
+ * @returns {readonly ['=>', number, S, B] | readonly ['=>', number, S, B, readonly B[]]}
+ */
+export const arrow = (length, slots, body, option) => option === undefined ? ['=>', length, slots, body] : ['=>', length, slots, body, option]
+
+/**
+ * A group member of its parts, as {@link arrow} a function.
+ *
+ * @template B
+ * @param {number} length
+ * @param {B} body
+ * @param {readonly B[] | undefined} option
+ * @returns {readonly [number, B] | readonly [number, B, readonly B[]]}
+ */
+export const member = (length, body, option) => option === undefined ? [length, body] : [length, body, option]
+
+/**
+ * How many parameters a function has before its rest: the ones its
+ * `length` counts and one for each entry of `option`.
+ *
+ * @type {(length: number, option: readonly unknown[] | undefined) => number}
+ */
+export const width = (length, option) => length + (option === undefined ? 0 : option.length)
 /** A shared frame and the code of all its functions. */
 export const group = schemas.group
 /** A function value selected from a group. */

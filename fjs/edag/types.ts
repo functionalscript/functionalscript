@@ -273,11 +273,22 @@ type Joined<P> = P extends readonly [infer G extends string, infer N extends str
 
 export type Op0 = readonly[Op0Id]
 
-/** Function arity is canonical nonnegative integer metadata; the slots of its frame are an array operand. */
-export type Function = readonly ['=>', number, Exps, Exp]
+/**
+ * A function: what its `length` answers, canonical nonnegative integer
+ * metadata; the slots of its frame, an array operand; its body; and, where
+ * it has parameters past its `length`, `option`, the default of each in
+ * order, never empty. Parameter `length + k` is its argument, or the value
+ * of `option[k]` where the argument is `undefined`, evaluated at the call
+ * before the body. An entry is a scope of its own, as the body is.
+ */
+export type Function =
+    | readonly ['=>', length: number, frame: Exps, body: Exp]
+    | readonly ['=>', length: number, frame: Exps, body: Exp, option: Exps]
 
-/** One member's fixed arity and its independently scoped body. */
-export type GroupMember = readonly [number, Exp]
+/** One member's `length`, its independently scoped body and, as a {@link Function}'s, its `option`. */
+export type GroupMember =
+    | readonly [length: number, body: Exp]
+    | readonly [length: number, body: Exp, option: Exps]
 export type Group = readonly ['group', Exps, readonly GroupMember[]]
 export type Fn = readonly ['fn', Group, number]
 export type IndexedSelf = readonly ['self', number]
@@ -426,7 +437,7 @@ export type ItemsOver<E> = readonly (E | readonly ['...', E])[]
 type Position<T, E, I> =
     Equal<T, Exp> extends true ? E :
     Equal<T, Group> extends true ? E :
-    Equal<T, readonly GroupMember[]> extends true ? readonly (readonly [number, E])[] :
+    Equal<T, readonly GroupMember[]> extends true ? readonly (readonly [number, E] | readonly [number, E, readonly E[]])[] :
     Equal<T, Index> extends true ? I :
     Equal<T, Exps> extends true ? readonly E[] :
     Equal<T, readonly Items[]> extends true ? ItemsOver<E> :
@@ -475,7 +486,9 @@ type _IndexedSelf = Assert<Check<IndexedSelf, typeof indexedSelf>>
 type _Function = Assert<Check<Function, typeof func>>
 type _Arg = Assert<Check<Arg, typeof arg>>
 type _Frame = Assert<Check<Frame, typeof frame>>
-type _OverFunction = Assert<Equal<Over<Function, 0>, readonly ['=>', number, readonly 0[], 0]>>
+type _OverFunction = Assert<Equal<Over<Function, 0>,
+    | readonly ['=>', number, readonly 0[], 0]
+    | readonly ['=>', number, readonly 0[], 0, readonly 0[]]>>
 type _OverArg = Assert<Equal<Over<Arg, 0>, readonly ['arg', number]>>
 type _OverFrame = Assert<Equal<Over<Frame, 0>, readonly ['frame', number]>>
 // The constructor name survives translation as the name it is, not an operand.

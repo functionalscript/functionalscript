@@ -81,6 +81,27 @@ export const proof = {
         assertEq(codeLength(a), 0)
         assertEq(codeLength(b), 1)
     },
+    // An entry of an `option` is a scope of its own: a node an entry and
+    // the body both reach is a node of each, so each gets its own copy.
+    optionalParameters: () => {
+        const shared = /** @type {const} */ (['[]', [['arg', 0]]])
+        const fn = /** @type {const} */ (['=>', 1, [data], ['[]', [shared, ['arg', 1]]], [shared, 2]])
+        const copy = /** @type {Closure} */ (ownBodies(fn))
+        assertOk(validateClosure(copy))
+        assertStructurallySame(copy, fn)
+        const [, , , body, option] = copy
+        assert(body instanceof Array && body[0] === '[]' && option !== undefined)
+        assert(body !== fn[3] && option[0] !== shared && body[1][0] !== shared)
+        assert(body[1][0] !== option[0])
+        assertEq(option[1], 2)
+        // a group member's are copied with its body
+        const group = /** @type {const} */ (['group', [], [[0, ['self', 1]], [1, ['arg', 1], [shared]]]])
+        const member = /** @type {GroupFunction} */ (ownBodies(['fn', group, 1]))
+        assertOk(validateClosure(member))
+        assertStructurallySame(member, ['fn', group, 1])
+        assert(member[1][2][1][2]?.[0] !== shared)
+        assertEq(member[1][2][0].length, 2)
+    },
     ownBodies: {
         // A reference map holding entries is copied as the calls it is:
         // its key is the array it was, where the value holds it again.

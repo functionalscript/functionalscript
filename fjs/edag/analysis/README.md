@@ -11,6 +11,15 @@ The table lists every operation node once, in walk order, naming its operands
 by index; the scope each node belongs to; and the indices reached by more than
 one edge. A writer hoists those into a `const`; an interpreter caches them.
 
+**A scope is a body, or one default.** A node belongs to the function whose
+body holds it, `scope`, and, where a group owns it, to one member, `member`.
+A function with optional parameters has one more scope for each entry of its
+`option`: `option` is the entry a node belongs to, `-1` in the body. A node
+the body and an entry both reach is an entry of the table for each, as a node
+under two functions is, so nothing is shared across a default's boundary. The
+column is there only in a table that holds an `option`
+([optional parameters](../README.md#optional-parameters)).
+
 |Export                |Answers                                                                        |
 |----------------------|-------------------------------------------------------------------------------|
 |`analysis(graph)`     |the table, with nodes merged where their identity is decided by their inputs   |

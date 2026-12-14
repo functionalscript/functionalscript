@@ -11,7 +11,7 @@ import { assert, assertEq, assertOk, assertError, assertStructurallySame } from 
 import { ok, error } from '../../../types/result/module.f.js'
 import { empty } from '../../../types/ref_map/module.f.js'
 import { generate } from '../../../types/array/module.f.js'
-import { bind, call, fixedLength, invoker, prepare, settle } from './module.f.js'
+import { bind, boundLength, call, fixedLength, invoker, prepare, settle } from './module.f.js'
 
 /** An invocation that must never be made. @type {() => never} */
 const skipped = () => { assert(false, 'a skipped call was made') }
@@ -51,6 +51,25 @@ export const proof = /** @type {const} */ ({
         // a static function binds none: its arguments are all rest
         assertEq(fixedLength(['Object.is']), 0)
         assertEq(fixedLength(['Object.entries']), 0)
+    },
+    // A call binds every parameter a function has before its rest: the
+    // ones its `length` counts and the optional ones after them.
+    boundLengths: () => {
+        /** @type {Group} */
+        const group = ['group', [], [[1, ['self', 1], [7, 8]], [3, ['self', 0]]]]
+        assertEq(boundLength(['=>', 4, [], 0]), 4)
+        assertEq(boundLength(['=>', 1, [], 0, [5, 6]]), 3)
+        assertEq(fixedLength(['=>', 1, [], 0, [5, 6]]), 1)
+        assertEq(boundLength(['fn', group, 0]), 3)
+        assertEq(fixedLength(['fn', group, 0]), 1)
+        assertEq(boundLength(['fn', group, 1]), 3)
+        assertEq(boundLength(['entry']), 2)
+        assertEq(boundLength(['Object.is']), 0)
+        // the optional ones are bound as given, `undefined` where the
+        // call leaves them out: their defaults are the invoker's to take
+        const optional = () => /** @type {const} */ (['=>', 1, [], 0, [5, 6]])
+        assertStructurallySame(prepare(optional, [1]), ['call', optional, [1, undefined, undefined], []])
+        assertStructurallySame(prepare(optional, [1, 2, 3, 4]), ['call', optional, [1, 2, 3], [4]])
     },
     fixedSlots: () => {
         expectCall(0, [], [], [])

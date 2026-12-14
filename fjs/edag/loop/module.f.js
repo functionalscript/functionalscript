@@ -89,7 +89,9 @@ const selfReads = (a, i) => {
  */
 export const loopOf = (a, i) => {
     const fn = a.nodes[Number(i)]
-    if (fn[0] !== '=>' || fn[1] !== 1) { return null }
+    // a round that leaves an optional argument out is not designed: such a
+    // function keeps its recursion (`../todo/optional-parameters.md`)
+    if (fn[0] !== '=>' || fn[1] !== 1 || fn[4] !== undefined) { return null }
     const root = comma(a, fn[3])
     const tail = unshared(a, root.last)
     if (tail === null || tail[0] !== '?:') { return null }

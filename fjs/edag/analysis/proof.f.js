@@ -154,6 +154,9 @@ export const proof = {
             [[',', [a, 1, b, a]], [a, 1, b, a]],
             [['=>', 2, [a, 42, b], a], [a, 42, b, a]],
             [['=>', 0, [], 7], [7]],
+            // the entries of an `option` follow the body
+            [['=>', 2, [a, 42], a, [b, 7]], [a, 42, a, b, 7]],
+            [['group', [a], [[0, b, [a, 1]], [1, a]]], [a, b, a, 1, a]],
             [['()', a, [b, ['...', a], 'args']], [a, b, a, 'args']],
             [['?.()', a, []], [a]],
             [['.', a, '#'], [a, '#']], [['?.', null, 0], [null, 0]],
@@ -526,6 +529,84 @@ export const proof = {
         // A body's primitive root is an operand of the `=>`, and no entry.
         table(['=>', 0, [], 5], { root: ['#', 0], nodes: [['=>', 0, [], 5]], scope: [-1], shared: [] })
     },
+    // Each entry of a function's `option` is a scope of its own, walked
+    // before the body, and checked for what it may read.
+    optional: () => {
+        // `(a, b = a + 1) => [a + 1, b]` over one `a + 1`: a node of the
+        // entry and a node of the body, the entry's first
+        /** @type {Exp} */
+        const sum = ['+', ['arg', 0], 1]
+        /** @type {Exp} */
+        const e = ['=>', 1, [], ['[]', [sum, ['arg', 1]]], [sum]]
+        table(e, {
+            root: ['#', 6],
+            nodes: [
+                ['arg', 0], ['+', ['#', 0], 1],
+                ['arg', 0], ['+', ['#', 2], 1], ['arg', 1], ['[]', [['#', 3], ['#', 4]]],
+                ['=>', 1, [], ['#', 5], [['#', 1]]],
+            ],
+            scope: [6, 6, 6, 6, 6, 6, -1],
+            shared: [],
+        })
+        const a = an(e)
+        assertStructurallySame(a.option, [0, 0, -1, -1, -1, -1, -1])
+        assertStructurallySame(a.exps.at(-1), e)
+        assertEq(assertOk(checked(a)), a)
+        // an entry that is a primitive is no node, and the table says the
+        // graph has an `option` all the same
+        assertStructurallySame(an(['=>', 0, [], ['arg', 0], [42]]).option, [-1, -1])
+        assertEq(an(first).option, undefined)
+        // a member of a group has its own, and both columns say where a
+        // node is: `f = (a = [self]) => a` in a group
+        /** @type {Exp} */
+        const member = ['fn', ['group', [], [[0, ['arg', 0], [['[]', [['self', 0]]]]], [0, 2]]], 0]
+        const g = assertOk(analysis(member))
+        assertStructurallySame(g.nodes.slice(0, 3), [['self', 0], ['[]', [['#', 0]]], ['arg', 0]])
+        assertStructurallySame(g.option, [0, 0, -1, -1, -1])
+        assertStructurallySame(g.member, [0, 0, 0, -1, -1])
+        assertOk(checked(g))
+        assertStructurallySame(g.exps.at(-1), member)
+        // by identity, what an entry reaches twice is shared in it
+        /** @type {Exp} */
+        const twice = ['[]', []]
+        assertStructurallySame(identity(['=>', 0, [], twice, [['[]', [twice, twice]]]]).shared, [0])
+        // a function holds what an entry of its `option` reads
+        const holds = an(['=>', 0, [], 1, [['self']]])
+        assert(scopeHolds(holds, 'self')(1))
+        for (const [exp, expected] of /** @type {readonly (readonly [Exp, string | null])[]} */ ([
+            [['=>', 1, [], 1, []], 'an empty option'],
+            [['=>', 16, [], 1, [1]], 'more than 16 parameters'],
+            [['=>', 15, [], 1, [1]], null],
+            [['=>', 17, [], 1, [1]], 'a function length above 16'],
+            // the body reads the parameters, and no argument past them
+            [['=>', 1, [], ['arg', 1], [1]], null],
+            [['=>', 1, [], ['arg', 2], [1]], 'invalid argument index or scope'],
+            // an entry reads the parameters before its own
+            [['=>', 1, [], 0, [['arg', 0], ['arg', 1]]], null],
+            [['=>', 1, [], 0, [['arg', 1]]], 'invalid argument index or scope'],
+            [['=>', 1, [], 0, [['arg', 0], ['arg', 2]]], 'invalid argument index or scope'],
+            // a function an entry makes has its slots in the entry's scope
+            // and its body in its own
+            [['=>', 0, [], 0, [['=>', 0, [['arg', 0]], 1]]], 'invalid argument index or scope'],
+            [['=>', 0, [], 0, [['=>', 0, [], ['arg', 0]]]], null],
+            [['=>', 0, [], 0, [['rest']]], 'the rest in a default'],
+            [['=>', 0, [], ['rest'], [1]], null],
+            [['=>', 0, [1], 0, [['frame', 0]]], null],
+            [['=>', 0, [], 0, [['frame', 0]]], 'invalid frame slot index or scope'],
+            [['=>', 0, [], 0, [['self']]], null],
+            [['=>', 0, [], 0, [['args']]], 'module args in a function'],
+            [['fn', ['group', [], [[0, 1, []], [0, 2]]], 0], 'an empty option'],
+            [['fn', ['group', [], [[0, 1], [16, 2, [3]]]], 0], 'more than 16 parameters'],
+            [['fn', ['group', [], [[0, ['arg', 1], [1]], [0, 2]]], 0], 'invalid argument index or scope'],
+            [['fn', ['group', [], [[0, ['arg', 0], [['self', 1]]], [0, 2]]], 0], null],
+        ])) {
+            const table = assertOk(analysis(exp))
+            assert(table.root instanceof Array)
+            const result = checked(table, table.root[1])
+            if (expected === null) { assertEq(assertOk(result), table) }
+            else { assertEq(assertError(result), expected) }
+        }
+    },
     // A function's own scope holds what its body reads, and not what a
     // nested function's body reads: `(...a) => [a, () => self]`.
     scopeHolds: () => {
@@ -675,6 +756,7 @@ export const proof = {
                 ['[]', [a, ['...', a]]],
                 ['{}', [[':', 'k', a], ['...', a]]],
                 ['=>', 0, [a], ['frame', 0]],
+                ['=>', 0, [a], ['frame', 0], [['frame', 0], 1]],
                 [',', [a, 1]],
                 ['()', a, [a, ['...', a]]],
                 ['?.()', a, [a]],

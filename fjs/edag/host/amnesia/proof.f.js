@@ -823,6 +823,52 @@ export const proof = /** @type {const} */ ({
                 noArgs])),
             11)
     },
+    // A function's `option` holds the default of each parameter past its
+    // `length`: taken at the call, before the body, where the argument is
+    // `undefined`, and `['rest']` starts after them.
+    optional: () => {
+        // `(a, b = 42) => [a, b]`: left out, given as `undefined`, and
+        // given — `null` is a value, as every other is
+        const f = /** @type {Exp} */ (['=>', 1, [], ['[]', [['arg', 0], ['arg', 1]]], [42]])
+        same(['()', f, [1]], [1, 42])
+        same(['()', f, [1, undef]], [1, 42])
+        same(['()', f, [1, null]], [1, null])
+        same(['()', f, [1, 2, 3]], [1, 2])
+        // its `length` stops before the first default
+        eq(['.', f, 'length'], 1)
+        // `(a, b = 1, ...r) => [a, b, r]`: the rest is what follows `b`
+        const r = /** @type {Exp} */ (['=>', 1, [], ['[]', [['arg', 0], ['arg', 1], ['rest']]], [1]])
+        same(['()', r, [5]], [5, 1, []])
+        same(['()', r, [5, 6, 7, 8]], [5, 6, [7, 8]])
+        // `(a, b = null.x) => a`: evaluated at the call whether or not the
+        // body reads it, and not at all where the argument is given
+        const t = /** @type {Exp} */ (['=>', 1, [], ['arg', 0], [boom]])
+        fails(['()', t, [6]])
+        eq(['()', t, [6, 0]], 6)
+        // `(a, b = a + 1, c = b * 2) => c`: in order, each reading the
+        // parameters before it with their defaults taken
+        const chain = /** @type {Exp} */ (['=>', 1, [], ['arg', 2], [['+', ['arg', 0], 1], ['*', ['arg', 1], 2]]])
+        eq(['()', chain, [1]], 4)
+        eq(['()', chain, [1, 10]], 20)
+        eq(['()', chain, [1, undef, 3]], 3)
+        // `(a, b = 1, c) => [b, c]`: a parameter after a default that has
+        // none of its own defaults to `undefined`
+        same(['()', ['=>', 1, [], ['[]', [['arg', 1], ['arg', 2]]], [1, undef]], [0]], [1, undefined])
+        // a default reads the frame, `(a = x) => a`, and the function
+        // itself, `(a = f) => a`
+        eq(['()', ['=>', 0, [['frame', 0]], ['arg', 0], [['frame', 0]]], noArgs], captured)
+        const self = value(['=>', 0, [], ['arg', 0], [['self']]])
+        assertEq(apply(self), self)
+        // `(a = []) => a`: a value of its own at each call
+        const fresh = value(['=>', 0, [], ['arg', 0], [['[]', []]]])
+        assert(apply(fresh) !== apply(fresh))
+        // a default that is a call is made at once, its value the parameter
+        eq(['()', ['=>', 0, [], ['arg', 0], [['()', ['=>', 0, [], 7], noArgs]]], noArgs], 7)
+        // a member of a group has its own: `g` calls `f = (a = 5) => a`
+        const group = /** @type {import('../../types.ts').Group} */ (['group', [], [[0, ['arg', 0], [5]], [0, ['()', ['self', 0], noArgs]]]])
+        eq(['()', ['fn', group, 1], noArgs], 5)
+        eq(['()', ['fn', group, 0], [6]], 6)
+    },
     // Closures are ordinary values: passable as arguments, returnable, and
     // callable from a node that computed them rather than named them.
     higherOrder: () => {

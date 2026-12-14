@@ -319,17 +319,17 @@ vocabularies.
 | `['{}', properties[]]`, each `[':', key, value]` or a `spread` | object literal; ordered entries applied in written order, duplicates allowed with the later winning; the key is an `exp`, one form for `a:`, `"a":`, and computed `[exp]:` keys; the `:` descriptor is a structural operand, not a node — only its key and value are; `{...a}` splices `a`'s own properties in at that position |
 | `['...', exp]` | spread — only valid as an `items`/`properties` entry above, never a top-level `Exp` |
 | `['args']` | unresolved module imports, in import order |
-| `['arg', N]` | argument `N` of the invocation of the owning function, `undefined` where the call passed fewer; `N` is below 16, the limit on a `length`, and may be at or past the function's own `length`, where a parameter with a default is |
-| `['rest']` | the invocation's rest array: the arguments after the first `length` |
+| `['arg', N]` | parameter `N` of the invocation of the owning function: its argument, `undefined` where the call passed fewer, or the default an `option` gives it. In a function with an `option`, `N` is below `length + option.length`; in one without, below 16, the limit on a `length`, and may be at or past the function's own `length` |
+| `['rest']` | the invocation's rest array: the arguments after the first `length`, and after the optional ones where the function has an `option` |
 | `['self']` | the owning function itself, as a value, the same every read: recursion is `['()', ['self'], args]`, and a nested function captures its parent's `self` as a slot |
 | `['entry']` | the language's `entry` helper, as a value: a function of `length` `2` capturing nothing, fresh where it is established as every `=>` is, whose call `['()', ['entry'], [a, b]]` reads the enumerable own property `b` names of `a`: its value, or `undefined` where there is none |
 | `['hasEntry']` | the `hasEntry` helper beside it, the same function but for its answer: `['()', ['hasEntry'], [a, b]]` is whether the enumerable own property is there, `true` for one holding `undefined` ([spec: entry](../../spec/property-access/entries/README.md)) |
 | `['slice']`, `['charCodeAt']` | an intrinsic, as a value: the helper calling a member function no body defines, `(s, a, b) => s.slice(a, b)` recognized whole, a function of its helper's `length`, `3` for `slice`, capturing nothing, fresh where it is established as `entry` is, whose call `['()', ['slice'], [s, a, b]]` is the member call `s.slice(a, b)` as an executor answers it with no runtime — the receiver's own property, else the native, else the `TypeError` — so the runtime's bodies reach a native without naming what the runtime defines (`intrinsics`; [`fjs/js/intrinsic`](../js/intrinsic/module.f.js)) |
 | `['Object.is']`, `['Object.entries']`, `['Object.keys']`, `['Object.values']`, `['Object.fromEntries']`, `['Number.isInteger']`, `['Number.isSafeInteger']`, `['Number.isNaN']`, `['Number.isFinite']` | a static function, as a value, its tag its path's keys joined by `.` (`staticIds`): the built-in, identified by its name, so the node is its own value, `===` compares the tags, and `String` spells its name's NativeFunction text (`staticText`); capturing nothing, called as any function is, `['()', ['Object.is'], [a, b]]`, its call and its `length` answered by the body the runtime's `static` function answers for the id, `runtime.static('Object.is')`, the id a path [`fjs/js/static`](../js/static/module.f.js) admits joined by `.` — but `Object.entries`, which no body defines and every executor binds natively ([`./value/entries`](./host/property/module.f.js)). One function, as in JavaScript, not fresh where it is established: two occurrences merge, and every read is the same function. An executor with no binding for it fails rather than answer |
-| `['group', slots[], functions[]]` | one shared capture frame and the members' `[length, body]` pairs in declaration order. Each body has its own invocation scope. A group has at least two members and only a function projection may consume it |
+| `['group', slots[], functions[]]` | one shared capture frame and the members' `[length, body]` pairs in declaration order, `[length, body, option[]]` for a member with optional parameters, as `=>` has them. Each body has its own invocation scope. A group has at least two members and only a function projection may consume it |
 | `['fn', group, index]` | the function at the zero-based index of the group. Its identity is the group and index |
 | `['self', index]` | the member at that index of the current body's group |
-| `['=>', length, slots[], body]` | function; integer length metadata, the slots of its frame — each an `exp` evaluated in the enclosing scope, `[]` for no captures — and the invocation-scope body |
+| `['=>', length, slots[], body]`, `['=>', length, slots[], body, option[]]` | function; integer length metadata, the slots of its frame — each an `exp` evaluated in the enclosing scope, `[]` for no captures — the invocation-scope body, and, for a function with optional parameters, the default of each: `option[k]` is parameter `length + k`'s, an `exp` of the invocation ([optional parameters](#optional-parameters)) |
 | `['frame', N]` | slot `N` of the owning function's captured frame |
 | `['()', exp, items[]]` | call with no receiver, `exp(…)` over the argument list `items[]` — see [Chains](#chains) |
 | `['.', exp, index]`, `['.', exp, index, propertyLambda]` | property access `exp0[exp1]`, owning whatever its receiver is used for |
@@ -402,7 +402,9 @@ own, and a `frame` index `N < slots.length` of the owning function — the
 analysis refuses either. An argument the call did not pass reads
 `undefined`. They are metadata, not
 operand nodes. Missing fixed arguments bind to `undefined`; rest begins at
-`length`, has stable identity within a call, and is fresh between calls.
+`length`, after the [optional parameters](#optional-parameters) where the
+function has them, has stable identity within a call, and is fresh between
+calls.
 `arg`, `rest`, `frame` and `self` require a function scope; `args` is only a
 module binding. `self` is the function whose body holds it, the innermost one,
 so a nested function reaches its parent's through a slot holding `['self']`,
@@ -410,6 +412,43 @@ evaluated in the parent's scope. Frames retain their enclosing scope, including 
 `['frame', N]` reads the frame of the function whose body holds it, and the
 slots of `=>` are evaluated in the scope around that function, so a nested
 capture is a slot holding a read of the parent's slot.
+
+### Optional parameters
+
+A function has `length` parameters, then one for each entry of its
+`option`, then the rest. `(a, b = 42, ...r) => [a, b, r]` is
+`['=>', 1, [], ['[]', [['arg', 0], ['arg', 1], ['rest']]], [42]]`.
+
+**A default follows JavaScript's rules.** At a call, before the body and in
+order, parameter `length + k` is its argument where that is not
+`undefined`, and the value of `option[k]`, evaluated then, where it is — a
+missing argument and an explicit `undefined` alike, `null` not. This
+happens whether or not the body reads the parameter, and the failure of an
+entry is the call's. The body reads the parameter as `['arg', length + k]`,
+the default already taken, and holds no test; `['rest']` is the arguments
+after the optional ones.
+
+**An entry is a scope of its own**, as the body is and as a default is in
+JavaScript, which gives the parameters a scope the body's declarations are
+not in. A node an entry and the body both reach is a node of each,
+evaluated once for each, and two entries share none either: the
+[analysis](./analysis/README.md) gives such a node one table entry for
+each scope, as it does a node under two functions. An entry reads the
+frame and `self` as the body does, and the parameters before its own: in
+`option[k]` an `['arg', M]` requires `M < length + k`, and a `['rest']` is
+refused, since JavaScript has bound neither yet. In the body of a function
+with an `option` an `['arg', N]` requires `N < length + option.length`.
+
+An `option` is never empty — a function with no optional parameter is the
+four elements, and a group member the two — and `length + option.length` is
+at most 16. A parameter after the first default that has none of its own
+takes the entry `['undefined']`.
+
+Both interpreters take the entries at a call. The writers do not yet:
+[`to_fast`](./to_fast/module.f.js) refuses a graph that holds an `option`,
+[`precompute`](./host/precompute/module.f.js) leaves such a function as it
+is, and loop recovery keeps its recursion
+([optional parameters](./todo/optional-parameters.md)).
 
 This format replaces `['=>', frame, body]` and the later
 `['=>', length, frame, body]` whose `frame` was a general `exp` — an array
@@ -466,8 +505,9 @@ the callee's.
 semantics are one array, the item list evaluated left to right with each
 spread iterated, which the callee then reads: `['arg', K]` is its argument
 `K`, `undefined` past the end of a short call, and `['rest']` the arguments
-after the first `N`, the function's `length`. `K` is not bounded by `N`: a
-parameter with a default is past the `length`, as JavaScript counts it, and
+after the first `N`, the function's `length` and the entries of its
+`option` together. `K` is not bounded by the `length`: a
+parameter with a default is past it, as JavaScript counts it, and
 is `['arg', K]` all the same, so reading it builds no array. No
 node observes the one array — a function has no `['args']` of its own — so a
 runtime that checks how many fixed parameters the callee takes at the call

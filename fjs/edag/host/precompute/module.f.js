@@ -24,6 +24,7 @@ import { generate } from '../../../types/array/module.f.js'
 import { empty as noExps, mapGet, mapSet } from '../../../types/map/module.f.js'
 import { empty as none } from '../../../types/ref_map/module.f.js'
 import { ok, unwrap } from '../../../types/result/module.f.js'
+import { arrow } from '../../module.f.js'
 import { identityAnalysis, operandsOf, ownOperandsOf, restoreNode } from '../../analysis/module.f.js'
 import { call } from '../call/module.f.js'
 import { eachWith, invoke } from '../memo/module.f.js'
@@ -108,9 +109,10 @@ export const single = (length, first, body) => {
             built = mapSet(built, i, exps[Number(i)])
         } else if (node[0] === 'frame' && place(node[1]) !== node[1]) {
             built = mapSet(built, i, ['frame', place(node[1])])
-        } else if (node[0] === '=>') {
+        } else if (node[0] === '=>' && node[4] === undefined) {
             // Two slots of a function the body makes hold one value where
-            // both read one slot of this one.
+            // both read one slot of this one. A function with optional
+            // parameters is left as it is ({@link optional}).
             const [, innerLength, innerSlots, innerBody] = node
             const reads = innerSlots.map((x, j) => {
                 const slot = x instanceof Array ? nodes[Number(x[1])] : null
@@ -217,9 +219,11 @@ export const reduceWith = (each, literal) => {
                     .filter((x, j, all) => j === all.length - 1 || !(x instanceof Array && done.includes(x[1])))
                     .map(x => x instanceof Array ? at(before, x[1]) : x)
                 built = mapSet(built, i, left.length === 1 ? left[0] : [',', left])
-            } else if (node[0] === '=>') {
+            } else if (node[0] === '=>' && node[4] === undefined) {
                 // A slot is known where it is a primitive or a closed node
-                // that answered; the function is reduced over those.
+                // that answered; the function is reduced over those. A
+                // function with optional parameters is left as it is
+                // ({@link optional}).
                 const [, innerLength, innerSlots, innerBody] = node
                 const known = innerSlots.map(x => {
                     if (!(x instanceof Array)) { return ok(x) }
@@ -308,6 +312,17 @@ const literal = value => value === undefined ? ['undefined']
     : value
 
 /**
+ * Whether a closure has optional parameters. Such a function is left as it
+ * is, its closed nodes where they are and its slots as they were made: an
+ * entry of its `option` reads the frame as its body does, and reducing a
+ * function reads the body alone
+ * ([optional parameters](../../todo/optional-parameters.md)).
+ *
+ * @type {(description: Closure) => boolean}
+ */
+const optional = description => description[4] !== undefined
+
+/**
  * The closure with its closed nodes evaluated, or the function itself
  * where nothing was.
  *
@@ -315,7 +330,9 @@ const literal = value => value === undefined ? ['undefined']
  */
 const closure = (runtime, steps) => {
     const reduce = reduceWith(eachWith(runtime, steps), literal)
-    return (fn, [, length, captures, body]) => {
+    return (fn, description) => {
+        if (optional(description)) { return fn }
+        const [, length, captures, body] = description
         const reduced = reduce(length, captures, [], body)
         if (reduced === null) { return fn }
         const [kept, lifted, result] = reduced
@@ -342,10 +359,10 @@ const values = fn => {
         const description = value()
         switch (description[0]) {
             case '=>': {
-                const [, length, captures, body] = description
+                const [, length, captures, body, option] = description
                 const [next, slots] = each(walk)(seen, captures)
                 /** @type {Closure} */
-                const over = ['=>', length, slots, body]
+                const over = arrow(length, slots, body, option)
                 const [last, result] = same(captures, slots) ? fn(next, value, description) : fn(next, described(over), over)
                 return answer(last, value, result)
             }
@@ -403,7 +420,9 @@ const values = fn => {
  * (`single`). Nothing is evaluated, so it
  * ends on any value.
  */
-const once = values((seen, fn, [, length, slots, body]) => {
+const once = values((seen, fn, description) => {
+    if (optional(description)) { return [seen, fn] }
+    const [, length, slots, body] = description
     // by SameValue, never by which node holds the value: `0` and `-0` are
     // two, and a member of a group is one whichever function stands for it
     const merged = single(length, slots.map(value => slots.findIndex(other => is(other, value))), body)
