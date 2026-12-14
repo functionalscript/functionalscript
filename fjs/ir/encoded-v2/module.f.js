@@ -37,16 +37,20 @@ export const packet = sealed('Wire', 'Packet')
 export const left = only(packet, 'A')
 export const right = only(packet, 'B')
 
+/** @type {Term} */
+const bits = unseal(get('v'))
+
+/** @type {Term} */
+const readBody = match(get('v'), [
+    [['A'], 'x', call('self', 'readA', [get('x')])],
+    [null, 'y', call('self', 'readB', [get('y')])],
+])
+
 /** Hand-authored control and checked descriptor share the sealed interface.
  * The pair is fixed as `packetA` then `packetB`.
  * @type {(manual: boolean) => Module}
  */
 export const compose = manual => {
-    const bits = unseal(get('v'))
-    const read = match(get('v'), [
-        [['A'], 'x', call('self', 'readA', [get('x')])],
-        [null, 'y', call('self', 'readB', [get('y')])],
-    ])
     return {
         imports: [],
         defines: { name: 'Wire', types: [['Packet', { variants: ['A', 'B'], carrier: 'i32', kind: 'kind',
@@ -65,7 +69,7 @@ export const compose = manual => {
             ['readA', hint({ inline: 'always' }, fn([['v', left]], u(16), and(bits, n(0xffffn))))],
             ['readB', hint({ inline: 'always' }, fn([['v', right]], u(8), and(bits, n(0xffn))))],
             ['tag', fn([['v', packet]], u(1), call('self', 'kind', [get('v')]))],
-            ['read', fn([['v', packet]], u(16), read)],
+            ['read', fn([['v', packet]], u(16), readBody)],
         ],
         exports: ['tag', 'raw', 'makeA', 'makeB', 'injectA', 'injectB', 'read'],
     }
