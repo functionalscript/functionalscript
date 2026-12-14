@@ -210,17 +210,20 @@ and the EDAG function stays well under it either way.
   the [principles](../principles/README.md) and
   [DESIGN.md §10](../../doc/DESIGN.md#10-refuse-what-you-cannot-handle)
   forbid. `length` is part of the language.
-- **A default in the EDAG**, a fifth element of the function node or a
-  node of its own: a schema change, two interpreters, the analysis, the
-  Rust writer, NaNVM and both serializers, for what `['arg', N]` and
-  `?:` give exactly. `['arg', N, D]`, the argument or `D` where it is
-  `undefined`, was looked at again once `['arg', N]` read past the
-  `length`, with `D` a value that needs no evaluation — a literal, a
-  frame slot, an earlier argument, `['self']` — so that the source output
-  would write `(a, b = 42)` again. A default that computes, `a + 1` or
-  `1/a`, has to stay the conditional either way, evaluated only where
-  the argument is `undefined`, so the form would change only how the
-  simple ones are spelled. Not taken.
+- **A default on the read, `['arg', N, D]`**, the argument or `D` where
+  it is `undefined`: looked at once `['arg', N]` read past the `length`,
+  so that the source output would write `(a, b = 42)` again. It is
+  ambiguous — `['?:', cond, ['arg', 3, 42], ['arg', 3, 90]]` is one
+  parameter with two defaults — it evaluates the default where the
+  parameter is read rather than at the call, and a signature comes back
+  out of it only by walking the body. Not taken.
+
+  A default on the function node, a fifth element holding one entry for
+  each parameter past the `length`, was rejected here first as a schema
+  change for what `['arg', N]` and `?:` give exactly. It is proposed
+  since, for the signature the conditional does not carry:
+  [optional parameters on the function node](../../fjs/edag/todo/optional-parameters.md).
+  The semantics above are the ones it keeps.
 - **A source rewrite before binding**, the default moved into the body:
   it resolves the default against the body's `const`s and a later
   parameter against the outer scope, both wrong values, above.
