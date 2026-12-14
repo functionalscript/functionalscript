@@ -3,7 +3,7 @@
 **Priority:** P3
 **Status:** wip — the design decided by the task owner in the
 [working session](https://claude.ai/code/session_01Q2nX9rfyUnTcza9YdHDY5j);
-the node is in, source lowering does not write it yet
+the node is in, source lowering in progress
 
 ### Problem
 
