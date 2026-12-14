@@ -298,6 +298,9 @@ default reads — each a refusal rather than another value.
 - [Named and rest parameters](./3120-parameters.md) — the parameter list
   this extends, and the `length` / `arg` / `rest` contract the lowering
   reads through.
+- [The rest array after optional parameters](../../fjs/edag/todo/rest-after-optional-parameters.md)
+  — a proposal that gives a default beside a rest parameter a parameter
+  of its own, where it is an element of the rest array now.
 - [Destructuring](../bindings/destructuring/README.md) — the patterns whose defaults
   this designs with the parameters', as it asks.
 - [Function groups](../design/function-groups.md) and
