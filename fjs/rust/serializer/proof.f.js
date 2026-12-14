@@ -892,7 +892,7 @@ export const proof = {
     aStatementTakesTheLocalOnlyItReads: () => {
         const loop = /** @type {const} */ ({ kind: 'loop', index: 1 })
         const counting = /** @type {const} */ ({ kind: 'loop', index: 2 })
-        const [made, state, result, snapshot, next, twice, out, start, counter, last] = [3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+        const [made, state, result, snapshot, next, twice, out, start, counter, last] = /** @type {const} */ ([3, 4, 5, 6, 7, 8, 9, 10, 11, 12])
         /** @type {Block} */
         const body = {
             statements: [

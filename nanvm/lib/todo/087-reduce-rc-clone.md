@@ -361,7 +361,11 @@ it waits for a move at the last read of a local.
 
 Seconds for the compiler, compiled to Rust and built in release mode, to
 compile one module: the best of three runs, and of two for the last. The
-start is the executable with throws as panics.
+start is the executable with throws as panics, at `b4802649`. `||` and `&&`
+is that commit with the change to the two operators applied. A comparison
+that borrows is `0cc98017` and a local that is taken `3f38c811`, the two
+commits as they were before the changes were rebased. Node runs the compiler
+of the last commit in its table.
 
 | Module | Start | `\|\|` and `&&` | Gain | A comparison borrows | Gain | Node |
 | ------ | ----: | ----: | ---: | ----: | ---: | ---: |
@@ -387,8 +391,8 @@ before it:
 Each gain compares executables run in turn in one session. The machine had
 other work on it, more of it during the first session, so the times of the
 two tables are not one scale. The output is the same as Node's for all six,
-apart from generated numbers. The compiler as Rust went from 26,680
-`.clone()` calls to 24,202 and then 21,641, and the executable from 52.1 MB
+apart from generated numbers. The compiler as Rust went from 26,668
+`.clone()` calls to 24,190 and then 21,629, and the executable from 52.1 MB
 to 51.9, 53.2 and 52.9.
 
 ### Related
