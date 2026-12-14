@@ -1,6 +1,6 @@
 # Code IR: architectural direction
 
-Discussion with the owner, 2026-12-09. This records direction, not a new
+Discussion with the owner, 2026-12-09; direction reaffirmed and staged on 2026-12-14. This records direction, not a new
 language specification or approval of a particular implementation.
 
 ## Purpose
@@ -72,10 +72,46 @@ open. A small semantic core is a useful candidate, but minimal syntax
 is not a goal in itself. Evaluate extensions against concrete use cases,
 checkability, simplicity and the cost of implementation.
 
-The [no-Rust roadmap](./no-rust.md) remains the immediate implementation
-priority. It is an opportunity to exercise modular runtime construction,
-not a prerequisite to generalize every FJS-specific mechanism. Neither
-a second frontend nor a new memory policy is scheduled by this note.
+## Approved next goals (2026-12-14)
+
+The [no-Rust roadmap](./no-rust.md) established the runtime-in-IR direction.
+Production host stabilization and closure of its remaining tasks precede
+further runtime migration. Running programs without Rust WASM is distinct
+from compiling and running the full FJS compiler through the IR/WASM path;
+the latter is not yet demonstrated.
+
+**Near term (B):** remove source-language encoding knowledge from generic
+IR checking without weakening provenance or ownership guarantees. Enable
+independently defined abstract runtime types and checked static composition
+of compatible providers. Prefer existing sealed types, typed interfaces and
+match where sufficient; use the V1–V3 experiments to justify any extension.
+
+**Long term (C):** general resource contracts, including non-memory and
+non-duplicable resources, and typed storage with explicit initialization and
+ownership obligations. This is direction, not approval of a particular type
+system or implementation.
+
+The [V3 independent-provider experiment](./representation-v3.md) shows that
+existing sealed identities, `match` and lifetime checks can compose two
+independent packet providers while preserving typed boundaries. Its external
+`bits` bridge exposes physical representation to ordinary importing clients;
+its disjointness check is an experimental composition helper, not a generic
+IR checker guarantee. Providers and declared representation contracts remain
+trusted: neither their metadata nor the emitted WASM carrier authenticates
+construction. On 2026-12-14 the owner approved evaluating a *small static representation
+and authority contract* with a composition-private bridge. Ordinary clients
+must not gain an unchecked cast or public carrier projection. Retain sealed
+types, match and lifetime; defer first-class packed/encoded types until an
+executable witness requires them. The exact contract, privacy mechanism,
+verification obligation and production implementation remain open;
+there is no approval here to migrate production `Any` or weaken existing
+String/BigInt checks. Resource ownership and live-reference validation are
+separate from word classification.
+
+See [abstract value construction](../../../fjs/ir/todo/abstract-value-construction.md),
+[runtime composition](../../../fjs/ir/todo/runtime-composition.md) and
+[resource contracts](../../../fjs/ir/todo/resource-contracts.md).
+Neither a second frontend nor a new memory policy is scheduled by this note.
 
 ## Reader's guide
 
