@@ -112,6 +112,6 @@ export const proof = {
         assertEq(constructorOf(32, [[0n, 32n, ['x', i(8)]]]), null)
         assertEq(constructorOf(32, [[0n, 12n, ['x', u(16)]]]), null)
         assertEq(check({ imports: [], functions: [['pack', short()],
-            ['bad', fn([], u(64), call('self', 'pack', [n(65n), n(66n)]))]], exports: [] })[0], 'error')
+            ['bad', fn([], u(64), call('self', 'pack', [n(0x41n), n(0x42n)]))]], exports: [] })[0], 'error')
     },
 }
