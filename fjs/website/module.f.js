@@ -71,7 +71,7 @@ import { catch_, import_, log } from '../effects/common/module.f.js'
 import { run as runInMemory } from '../effects/mock/module.f.js'
 import { indexPage, isVersion, releasePage, releasePath, releases } from './changelog/module.f.js'
 import { tryParse, tryParseBlocks } from '../media/markdown/module.f.js'
-import { readmeName, readmeNodes, readmeSection, resolveHref } from './readme/module.f.js'
+import { devReadmeName, readmeName, readmeNodes, readmeSection, resolveHref, specDir } from './readme/module.f.js'
 import { pageRefusal } from '../media/html/module.f.js'
 import { error, ok } from '../types/result/module.f.js'
 import { stylesheet } from './style/module.f.js'
@@ -854,6 +854,18 @@ const writeCargoDoc = build => step(copyRustdoc(origin(build.branch)), crates =>
     crates === null ? pureOk([]) : writeCargoDocIndex(build)(crates))
 
 /**
+ * What a specification directory's `README.dev.md` adds to its page, set
+ * after a blank line, or nothing: the dev site shows a specification page
+ * whole, and the production site only its `README.md`. Another directory's
+ * `README.dev.md` is a file like any other.
+ *
+ * @type {(dir: Dir) => Effect<ReadFile, string, IoChannel>}
+ */
+const readDevNotes = dir => dir.files.includes(devReadmeName) && (dir.path === specDir || dir.path.startsWith(`${specDir}/`))
+    ? step(readUtf8File(pathConcat(dir.path)(devReadmeName)), text => pureOk(`\n\n${text}`))
+    : pureOk('')
+
+/**
  * A directory's `README.md` as the top of its page, or nothing where it has
  * none ([`./readme`](./readme/module.f.js)).
  *
@@ -866,10 +878,12 @@ const writeCargoDoc = build => step(copyRustdoc(origin(build.branch)), crates =>
  */
 const readReadme = commit => isPage => dir => {
     if (!dir.files.includes(readmeName)) { return pureOk([]) }
-    return step(readUtf8File(pathConcat(dir.path)(readmeName)), text => {
-        const blocks = tryParseBlocks(text)
-        return pureOk(readmeSection(fileHref(commit)(dir.path)(readmeName))(
-            blocks[0] === 'error' ? blocks : readmeNodes(resolveHref(commit)(isPage)(dir.path))(blocks[1])))
+    const readme = history(readUtf8File(pathConcat(dir.path)(readmeName)))
+    const withNotes = historyStep(readme, () => readDevNotes(dir))
+    return mapStep(withNotes, ([notes, text]) => {
+        const blocks = tryParseBlocks(`${text}${notes}`)
+        return readmeSection(fileHref(commit)(dir.path)(readmeName))(
+            blocks[0] === 'error' ? blocks : readmeNodes(resolveHref(commit)(isPage)(dir.path))(blocks[1]))
     })
 }
 

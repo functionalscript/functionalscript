@@ -66,8 +66,9 @@ export default node => {
   FunctionalScript output spells the conditional, a `const` of the
   discriminant where more than one test reads it, and an arm that holds a
   `const` or a `throw` as the block opened at the operand; the EDAG output
-  carries conditionals; and the Rust output tests the discriminant with
-  `strict_eq` and uses the shared conditional and loop preparation.
+  carries conditionals; and the Rust output compares the discriminant with
+  `Any::eq`, or with `strict_eq` where labels are joined, and uses the shared
+  conditional and loop preparation.
   Round-tripping through the writer keeps the graph, not the text, as a
   guard's round trip does.
 

@@ -5,8 +5,7 @@
  *
  * The module's `runtime` export is printed by the ordinary backend as any
  * module is ([`../module.f.js`](../module.f.js)'s `itemWith`), a scope
- * that evaluates, into `pub fn runtime() ->
- * Result<Any, Any>`: the object of `static`, `dot`, `in`, `Boolean`,
+ * that evaluates, into `pub fn runtime() -> Any`: the object of `static`, `dot`, `in`, `Boolean`,
  * `structEq` and `tryFold`, which each compiled module that uses a built-in
  * carries, pruned to what it uses. Every static body —
  * the function the module's `statics` export holds at an id, `Object.is`
@@ -351,7 +350,7 @@ export const bundleOf = printer => {
                 known = scope.literals
                 imports = bothUses(imports, scope.uses)
                 declarations = [...declarations, ...scope.statics,
-                    `    ${keyword('fn')} ${link.local}() -> Result<Any, Any> {`, ...scope.lines.map(line => `    ${line}`), '    }']
+                    `    ${keyword('fn')} ${link.local}() -> Any {`, ...scope.lines.map(line => `    ${line}`), '    }']
             }
             const members = pruned({ ...uses, statics: [] })(sections)
             const bound = links.flatMap((link, i) => link.direct ? [] : [assertNotNullish(selected[Number(i)])[2]])
@@ -360,7 +359,7 @@ export const bundleOf = printer => {
             // Other built-ins can themselves capture one of the exported functions.
             // Share that callable with the program even when it appears in both scopes.
             const shared = links.flatMap((link, i) => link.direct
-                ? [/** @type {const} */ ([assertNotNullish(selected[Number(i)])[2], `${link.local}()?`])] : [])
+                ? [/** @type {const} */ ([assertNotNullish(selected[Number(i)])[2], `${link.local}()`])] : [])
             const directImports = imports
             const directDeclarations = declarations
             return mapOk((/** @type {Bundle} */ inner) => ({

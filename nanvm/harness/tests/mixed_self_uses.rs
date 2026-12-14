@@ -11,7 +11,7 @@ use nanvm_lib::{
 };
 
 fn function() -> Function {
-    let call = Function::try_from(mixed_self_uses::module().unwrap()).unwrap();
+    let call = Function::try_from(mixed_self_uses::module()).unwrap();
     assert_eq!(call.length(), 1);
     call
 }
@@ -37,8 +37,8 @@ fn ordinary_result(value: Any, public: &Function) -> (Array, Array) {
 #[test]
 fn base_returns_the_public_self_and_stable_closed_captures() {
     let call = function();
-    let first = base_result(call.call([0.0.to_any()].to_array()).unwrap(), &call);
-    let second = base_result(call.call([0.0.to_any()].to_array()).unwrap(), &call);
+    let first = base_result(call.call([0.0.to_any()].to_array()), &call);
+    let second = base_result(call.call([0.0.to_any()].to_array()), &call);
     assert_ne!(first, second);
     assert_eq!(first.item(2), second.item(2));
 }
@@ -46,9 +46,8 @@ fn base_returns_the_public_self_and_stable_closed_captures() {
 #[test]
 fn ordinary_self_result_is_shared_once_per_invocation() {
     let call = function();
-    let (first_pair, first) = ordinary_result(call.call([1.0.to_any()].to_array()).unwrap(), &call);
-    let (second_pair, second) =
-        ordinary_result(call.call([1.0.to_any()].to_array()).unwrap(), &call);
+    let (first_pair, first) = ordinary_result(call.call([1.0.to_any()].to_array()), &call);
+    let (second_pair, second) = ordinary_result(call.call([1.0.to_any()].to_array()), &call);
     assert_ne!(first_pair, second_pair);
     assert_ne!(first, second);
     assert_eq!(first.item(2), second.item(2));
@@ -57,10 +56,9 @@ fn ordinary_self_result_is_shared_once_per_invocation() {
 #[test]
 fn deep_tail_transitions_keep_ordinary_calls_and_the_original_public_self() {
     let call = function();
-    let (deep_pair, deep) =
-        ordinary_result(call.call([100_001.0.to_any()].to_array()).unwrap(), &call);
-    let (next_pair, next) = ordinary_result(call.call([1.0.to_any()].to_array()).unwrap(), &call);
-    let base = base_result(call.call([0.0.to_any()].to_array()).unwrap(), &call);
+    let (deep_pair, deep) = ordinary_result(call.call([100_001.0.to_any()].to_array()), &call);
+    let (next_pair, next) = ordinary_result(call.call([1.0.to_any()].to_array()), &call);
+    let base = base_result(call.call([0.0.to_any()].to_array()), &call);
     assert_ne!(deep_pair, next_pair);
     assert_ne!(deep, next);
     assert_ne!(deep, base);

@@ -39,9 +39,9 @@
 //! - **A throw traps**
 //!   ([`l0-throw-trap.md`](../../../../doc/sasha-gil/wasm/l0-throw-trap.md)).
 //!   [`throw`] keeps the value and traps: in WASM it reaches `unreachable`,
-//!   and here it panics with [`Thrown`]. A throw from NaNVM's own Rust code
-//!   is an `Err`, turned into a [`throw`] only at the export, in [`call`],
-//!   so nothing is borrowed or half made when it traps. The host reads it
+//!   and here it panics with [`Thrown`]. Native exports catch VM throws
+//!   after unwinding. The dedicated Wasm module records the thrown value
+//!   directly before it traps. The host reads it
 //!   through [`has_thrown`], [`thrown`] and [`recover`], with [`enter`]
 //!   and [`leave`] around each call, which are not L0
 //!   imports. [`catch`] is a native host's whole sequence.
@@ -756,7 +756,7 @@ pub fn set_host_code(host: HostCode) {
 
 /// The one Rust code of every function L0 makes: it reads the code index
 /// from the frame and runs that code on two handles it frees after.
-fn run(self_: &Function, args: Array) -> Result<Any, Any> {
+fn run(self_: &Function, args: Array) -> Any {
     let index = super::to_f64(&self_.frame().item(0)) as usize;
     let (code, host) = with(|s| (s.table.get(index).copied(), s.host));
     let handles = Handles([put(self_.clone().to_any()), put(args.to_any())]);
@@ -766,7 +766,7 @@ fn run(self_: &Function, args: Array) -> Result<Any, Any> {
         (None, Some(host)) => host(index as i32, f, a),
         (None, None) => trap("call", "not a code index"),
     };
-    Ok(take("call", result))
+    take("call", result)
 }
 
 /// Frees borrowed handles, also when a throw unwinds past them natively.
@@ -818,10 +818,7 @@ pub fn make_function(code: i32, frame: i64, length: i32, text: i64) -> i64 {
 pub fn call(f: i64, args: i64) -> i64 {
     let f = get("call", f);
     let args = get("call", args);
-    match super::call(&f, &args) {
-        Ok(v) => put(v),
-        Err(e) => throw(put(e)),
-    }
+    put(invoke(|| super::call(&f, &args)))
 }
 
 /// L0 `frame`: the item `i` of the frame the program gave
@@ -841,9 +838,24 @@ pub fn text(f: i64) -> i64 {
     put(read("text", f, super::text))
 }
 
+/// Translate a VM throw to the ABI's trap after unwinding to the export.
+fn invoke<T>(f: impl FnOnce() -> T) -> T {
+    crate::vm::catch_throw(f).unwrap_or_else(|value| raise(value))
+}
+
+/// The dedicated Wasm instance has no unwinder. Install its trap handler
+/// alongside its panic hook, so that L1 operators also preserve VM throws.
+#[cfg(all(target_arch = "wasm32", panic = "abort"))]
+pub fn install_throw_handler() {
+    crate::vm::install_throw_handler(raise);
+}
+
 /// L0 `throw`: keeps `v`, which it takes, and traps.
 pub fn throw(v: i64) -> ! {
-    let v = take("throw", v);
+    raise(take("throw", v))
+}
+
+fn raise(v: Any) -> ! {
     with(|s| s.thrown = Some((v, s.births)));
     #[cfg(all(target_arch = "wasm32", panic = "abort"))]
     core::arch::wasm32::unreachable();

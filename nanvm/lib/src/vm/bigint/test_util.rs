@@ -21,7 +21,7 @@ pub fn int(value: i64) -> T {
 
 /// `2^bit`.
 pub fn pow2(bit: i64) -> T {
-    (int(1) << int(bit)).unwrap()
+    int(1) << int(bit)
 }
 
 /// The positive `BigInt` whose magnitude is `items`, least significant word

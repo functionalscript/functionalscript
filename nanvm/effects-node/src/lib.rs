@@ -32,7 +32,7 @@ pub use codec::decode_result;
 #[cfg(all(feature = "test-support", not(target_family = "wasm")))]
 pub use scratch::Scratch;
 
-use nanvm_lib::vm::{Any, String, ToAny, ToArray};
+use nanvm_lib::vm::{Any, String, ToAny, ToArray, catch_throw};
 
 /// Performs `effect` to its result.
 ///
@@ -43,31 +43,27 @@ use nanvm_lib::vm::{Any, String, ToAny, ToArray};
 /// synchronous boundary where an operation happens; what it does is not the
 /// loop's.
 ///
-/// The outer `Result` is the VM's, which is different: `Err` is a language
-/// throw, from `perform` or from any function the loop calls, and ends the run
-/// with the value thrown.
+/// This host boundary returns the error from an operation or, with panic
+/// unwinding, the value thrown by a VM call. A throw on an aborting target
+/// terminates the program.
 ///
 /// The loop is a loop: one effect after another takes no more stack than one.
 pub fn run(
     mut effect: Any,
     mut perform: impl FnMut(Any, Any) -> Result<Any, Any>,
 ) -> Result<Any, Any> {
-    loop {
-        if let Any::Function(function) = effect {
-            return function.call_slice(&[]);
+    catch_throw(|| {
+        loop {
+            if let Any::Function(function) = effect {
+                return Ok(function.call_slice(&[]));
+            }
+            let command = effect.dot(String::from_utf8("command").into()).end();
+            let payload = effect.dot(String::from_utf8("payload").into()).end();
+            let continuation = effect.dot(String::from_utf8("continuation").into()).end();
+            let answer = perform(command, payload)?;
+            effect = continuation.call([answer].to_array().to_any());
         }
-        let command = effect
-            .clone()
-            .dot(String::from_utf8("command").into())
-            .end()?;
-        let payload = effect
-            .clone()
-            .dot(String::from_utf8("payload").into())
-            .end()?;
-        let continuation = effect.dot(String::from_utf8("continuation").into()).end()?;
-        let answer = perform(command, payload)?;
-        effect = continuation.call([answer].to_array().to_any())?;
-    }
+    })?
 }
 
 #[cfg(test)]
@@ -86,7 +82,7 @@ mod test {
 
     /// A `Pure` answering `r`, the very value, from its frame.
     fn pure(r: Any) -> Any {
-        function(|self_, _| Ok(self_.frame().item(0)), [r])
+        function(|self_, _| self_.frame().item(0), [r])
     }
 
     /// A `Do` of `command`, `payload` and `continuation`.
@@ -109,7 +105,7 @@ mod test {
 
     /// A continuation that ends the run with `['ok', the answer it was given]`.
     fn ends_with_the_answer() -> Any {
-        function(|_, args| Ok(pure(encode_tuple("ok", args.item(0)))), [])
+        function(|_, args| pure(encode_tuple("ok", args.item(0))), [])
     }
 
     /// A `Pure` ends the run with its complete `Result`, an `error` too, as
@@ -127,9 +123,9 @@ mod test {
     #[test]
     fn commands_run_in_order_through_their_continuations() {
         let last = node("c", empty(), ends_with_the_answer());
-        let next = function(|self_, _| Ok(self_.frame().item(0)), [last]);
+        let next = function(|self_, _| self_.frame().item(0), [last]);
         let middle = node("b", empty(), next);
-        let next = function(|self_, _| Ok(self_.frame().item(0)), [middle]);
+        let next = function(|self_, _| self_.frame().item(0), [middle]);
         let first = node("a", empty(), next);
         let mut seen = Vec::new();
         let done = run(first, |command, _| {
@@ -165,10 +161,10 @@ mod test {
     fn values_keep_their_identity() {
         let payload = empty();
         let kept = payload.clone();
-        let callable = function(|_, _| Ok(f64_any(0)), []);
+        let callable = function(|_, _| f64_any(0), []);
         let returned = callable.clone();
         let continuation = function(
-            |self_, _| Ok(pure(encode_tuple("ok", self_.frame().item(0)))),
+            |self_, _| pure(encode_tuple("ok", self_.frame().item(0))),
             [returned],
         );
         let mut got = None;
@@ -183,22 +179,26 @@ mod test {
         assert!(Function::try_from(value).is_ok());
     }
 
-    /// A language throw is the outer `Err`: from a `Pure`, from a continuation,
-    /// from the boundary, and from a continuation that is no function.
     #[test]
+    fn a_boundary_error_ends_the_run() {
+        let from_boundary = node("x", empty(), ends_with_the_answer());
+        assert_eq!(
+            run(from_boundary, |_, _| Err(string_any("refused"))),
+            Err(string_any("refused"))
+        );
+    }
+
+    /// A throw from a pure effect or its continuation ends the run.
+    #[test]
+    #[cfg(panic = "unwind")]
     fn language_throws_propagate() {
-        let thrower: StaticCode = |_: &_, _| Err::<Any, Any>(string_any("boom"));
+        let thrower: StaticCode = |_: &_, _| Any::throw(string_any("boom"));
         assert_eq!(
             run(function(thrower, []), answers_ok),
             Err(string_any("boom"))
         );
         let in_continuation = node("x", empty(), function(thrower, []));
         assert_eq!(run(in_continuation, answers_ok), Err(string_any("boom")));
-        let from_boundary = node("x", empty(), ends_with_the_answer());
-        assert_eq!(
-            run(from_boundary, |_, _| Err(string_any("refused"))),
-            Err(string_any("refused"))
-        );
         let no_continuation = node("x", empty(), f64_any(0));
         assert!(run(no_continuation, answers_ok).is_err());
     }
@@ -211,13 +211,13 @@ mod test {
         const TICKS: u64 = 100_000;
         /// The continuation after a command with `n` more to go, `n` being the
         /// frame's one number: the next command, or the end.
-        fn countdown(self_: &Function, _: Values<'_>) -> Result<Any, Any> {
+        fn countdown(self_: &Function, _: Values<'_>) -> Any {
             let n = f64::from(Number::try_from(self_.frame().item(0)).unwrap());
             if n == 0.0 {
-                return Ok(pure(encode_tuple("ok", Nullish::Null.to_any())));
+                return pure(encode_tuple("ok", Nullish::Null.to_any()));
             }
             let next = function(countdown, [Number::from(n - 1.0).to_any()]);
-            Ok(node("tick", empty(), next))
+            node("tick", empty(), next)
         }
         // What leaves the thread is plain data: the VM's values are not `Send`.
         let work = || {

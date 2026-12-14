@@ -7,7 +7,7 @@ use nanvm_lib::vm::{
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
-pub fn module() -> Result<Any, Any> {
+pub fn module() -> Any {
     static LITERAL_0: StaticString = ascii("default");
     use nanvm_lib::vm::known_strings::EMPTY as LITERAL_1;
     use nanvm_lib::vm::known_strings::TO_STRING as LITERAL_2;
@@ -15,5 +15,5 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_4: StaticString = ascii("first concat conversion");
     static LITERAL_5: StaticString = ascii("()=>{throw \"second concat conversion\";}");
     static LITERAL_6: StaticString = ascii("second concat conversion");
-    Ok([(String::from_static(&LITERAL_0), (Any::known_dot(String::from_static(&LITERAL_1).to_any(), &member_functions::CONCAT).end_call(|| Ok([{ static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Err(String::from_static(&LITERAL_4).to_any()) } fjs_1 }, length: 0, text: Some(&LITERAL_3) }; StaticObject(&[(&LITERAL_2, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }, { static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_4(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Err(String::from_static(&LITERAL_6).to_any()) } fjs_4 }, length: 0, text: Some(&LITERAL_5) }; StaticObject(&[(&LITERAL_2, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }])))?)].to_object().to_any())
+    [(String::from_static(&LITERAL_0), Any::known_dot(String::from_static(&LITERAL_1).to_any(), &member_functions::CONCAT).end_call(|| [{ static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Any { Any::throw(String::from_static(&LITERAL_4).to_any()) } fjs_1 }, length: 0, text: Some(&LITERAL_3) }; StaticObject(&[(&LITERAL_2, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }, { static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_4(_self: &Function, _args: Values<'_>) -> Any { Any::throw(String::from_static(&LITERAL_6).to_any()) } fjs_4 }, length: 0, text: Some(&LITERAL_5) }; StaticObject(&[(&LITERAL_2, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }]))].to_object().to_any()
 }

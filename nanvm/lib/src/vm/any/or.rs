@@ -8,11 +8,7 @@ impl Any {
     /// Returns `self` unchanged if it coerces to `true`, otherwise
     /// establishes `rhs` and returns its value.
     /// <https://tc39.es/ecma262/#sec-binary-logical-operators>
-    pub fn logical_or(self, rhs: impl FnOnce() -> Result<Self, Self>) -> Result<Self, Self> {
-        if self.clone().to_boolean() {
-            Ok(self)
-        } else {
-            rhs()
-        }
+    pub fn logical_or(self, rhs: impl FnOnce() -> Self) -> Self {
+        if self.to_boolean() { self } else { rhs() }
     }
 }
