@@ -15,10 +15,6 @@ impl Any {
     /// the operand is established at most once.
     /// <https://tc39.es/ecma262/#sec-binary-logical-operators>
     pub fn logical_and(self, rhs: impl FnOnce() -> Self) -> Self {
-        if self.clone().to_boolean() {
-            rhs()
-        } else {
-            self
-        }
+        if self.to_boolean() { rhs() } else { self }
     }
 }
