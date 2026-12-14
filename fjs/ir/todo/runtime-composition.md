@@ -59,6 +59,7 @@ owner decisions.
   checked Any's Heap.type_of dependency before program linking.
 - [ ] C2 (remaining): choose further requirements when a real consumer
   needs representation, recovery or exact-provider compatibility.
+- [ ] Prove that an emitted static long string and a heap allocation with the same text expose identical UTF-16 length and units.
 - [ ] C3: Extract shared representation definitions where justified, starting
   with box/string contracts. Preserve authoritative tags, literal encoding,
   block layout and allocation token assumptions, trusted constructors,
