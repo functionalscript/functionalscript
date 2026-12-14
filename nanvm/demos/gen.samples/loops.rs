@@ -14,8 +14,8 @@ pub fn module() -> Any {
     { static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_13(_self: &Function, _args: Values<'_>) -> Any {
         let _b629: Any = f64_any(0x3ff0000000000000);
         let _b630: Any = f64_any(0x0);
-        let mut _b631: Any = _b629.clone();
-        let mut _b632: Any = _b630.clone();
+        let mut _b631: Any = _b629;
+        let mut _b632: Any = _b630;
         let mut _b633: Any = Nullish::Undefined.to_any();
         '_loop11: loop {
             let _b532: Any = _b631.clone();
@@ -23,16 +23,16 @@ pub fn module() -> Any {
             if Any::to_boolean(&Any::lt(_b532.clone(), Any::argument(_args, 0))) {
                 let _b634: Any = _b532.clone() * f64_any(0x4000000000000000);
                 let _b635: Any = _b533.clone() + f64_any(0x3ff0000000000000);
-                _b631 = _b634.clone();
-                _b632 = _b635.clone();
+                _b631 = _b634;
+                _b632 = _b635;
                 continue '_loop11;
             } else {
                 let _b636: Any = [_b532.clone(), _b533.clone()].to_array().to_any();
-                _b633 = _b636.clone();
+                _b633 = _b636;
                 break '_loop11;
             }
         }
-        let _b551: Any = _b633.clone();
+        let _b551: Any = _b633;
         _b551
     } fjs_13 }, length: 1, text: Some(&LITERAL_1) }; StaticObject(&[(&LITERAL_0, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }
 }

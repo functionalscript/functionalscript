@@ -1002,13 +1002,33 @@ const memo = (s, m) => map1((/** @type {readonly string[]} */ body) => [
 const definedMember = st => st[0] === 'define' && st[2] instanceof Array && st[2][0] === 'function' && st[2][1].group !== undefined
     ? st[2][1] : null
 
+/** The local a statement stores whole, where the statements before it in the list declare that local.
+ * @type {(statements: readonly Statement[], i: number) => BindingId | undefined} */
+const stored = (statements, i) => {
+    const st = statements[Number(i)]
+    const value = st[0] === 'define' || st[0] === 'slot' || st[0] === 'write' ? st[2] : st[0] === 'while' ? st[1].initial : undefined
+    return value instanceof Array && value[0] === 'ref'
+        && statements.slice(0, i).some(d => (d[0] === 'define' || d[0] === 'slot') && d[1] === value[1]) ? value[1] : undefined
+}
+
+/** A statement takes the local it stores when nothing else reads that local:
+ * the two share one statement list, so no loop repeats the read without the
+ * declaration. Module locals have `moduleOwnership`.
+ * @type {(s: _Context, statements: readonly Statement[], i: number) => _Context} */
+const taking = (s, statements, i) => {
+    if (s.names === undefined || s.moduleInit) { return s }
+    const local = stored(statements, i)
+    return local !== undefined && mapGet(s.names.reads, local) === 1 ? { ...s, moveLocal: local } : s
+}
+
 /** @type {(s: _Context, statements: readonly Statement[]) => readonly _Task[]} */
 const statementTasks = (s, statements) => statements.map((statement, i) => {
+    const context = taking(s, statements, i)
     const member = definedMember(statement)
     const ids = member?.group
-    if (ids === undefined || statement[1] !== ids[0]) { return { kind: 'statement', context: s, statement } }
+    if (ids === undefined || statement[1] !== ids[0]) { return { kind: 'statement', context, statement } }
     const members = statements.slice(i, i + ids.length).map(st => /** @type {PreparedFunction} */ (definedMember(st)))
-    return { kind: 'statement', context: s, statement, members }
+    return { kind: 'statement', context, statement, members }
 })
 
 /** One allocation carries every entry and its shared capture frame.
@@ -1490,6 +1510,8 @@ const namesOf = root => {
     let containers = empty
     /** @type {_Names['links']} */
     let links = empty
+    /** @type {_Names['reads']} */
+    let reads = empty
     while (pending !== null) {
         /** @type {NonNullable<Stack<_Task | _ContainerVisit>>} */
         const { top, rest } = pending
@@ -1546,12 +1568,15 @@ const namesOf = root => {
         }
         const link = carriedLink(top)
         if (link !== undefined) { links = carrying(links, top.context.carriers ?? [], link) }
+        if (top.kind === 'value' && top.value instanceof Array && top.value[0] === 'ref') {
+            reads = mapSet(reads, top.value[1], (mapGet(reads, top.value[1]) ?? 0) + 1)
+        }
         bindings = { first: instructionBindings(top), tail: bindings }
         loops = { first: instructionLoops(top), tail: loops }
         pending = pushAll(children(top), tail)
     }
     return {
-        literals, staticFunctions, staticBindings, containers, links,
+        literals, staticFunctions, staticBindings, containers, links, reads,
         bindings: identityNames(setValues(fromValues(listToArray(bindings).toReversed().flat())), '_b', bindingIndex),
         loops: identityNames(setValues(fromValues(listToArray(loops).toReversed().flat())), '_loop', targetIndex),
     }

@@ -52,6 +52,8 @@ export type _Names = {
     readonly staticFunctions: PersistentMap<Function, _StaticBindings>
     /** The linked built-ins a function carries in its frame, by the function's target index. */
     readonly links: PersistentMap<number, readonly StaticLink[]>
+    /** How many values read each binding; a spelling that borrows in place is counted with the rest. */
+    readonly reads: PersistentMap<BindingId, number>
     readonly literals: Literals
     readonly bindings: PersistentMap<BindingId, string>
     readonly loops: PersistentMap<LoopTarget, string>

@@ -71,26 +71,26 @@ pub fn module() -> Any {
     static FUNCTION_79: StaticFunction = StaticFunction { code: { fn fjs_79(_self: &Function, _args: Values<'_>) -> Any {
         let _b10774: Any = Any::argument(_args, 0);
         let _b10775: Any = Any::argument(_args, 1);
-        let mut _b10776: Any = _b10774.clone();
-        let mut _b10777: Any = _b10775.clone();
+        let mut _b10776: Any = _b10774;
+        let mut _b10777: Any = _b10775;
         let mut _b10778: Any = Nullish::Undefined.to_any();
         '_loop79: loop {
             let _b9488: Any = _b10776.clone();
             let _b9489: Any = _b10777.clone();
             if Any::eq(&_b9488, &f64_any(0x0)) {
                 let _b10779: Any = _b9489.clone();
-                _b10778 = _b10779.clone();
+                _b10778 = _b10779;
                 break '_loop79;
             } else {
                 let _b73: Any = if Any::to_boolean(&Any::gt(_b9488.clone(), f64_any(0x0))) { _b9489.clone() + f64_any(0x3ff0000000000000) } else { _b9489.clone() };
                 let _b10780: Any = _b9488.clone() - f64_any(0x3ff0000000000000);
-                let _b10781: Any = _b73.clone();
-                _b10776 = _b10780.clone();
-                _b10777 = _b10781.clone();
+                let _b10781: Any = _b73;
+                _b10776 = _b10780;
+                _b10777 = _b10781;
                 continue '_loop79;
             }
         }
-        let _b9507: Any = _b10778.clone();
+        let _b9507: Any = _b10778;
         _b9507
     } fjs_79 }, length: 2, text: Some(&LITERAL_7) };
     let _b79: Any = Function::from_static(&FUNCTION_79).to_any();

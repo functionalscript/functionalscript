@@ -91,7 +91,7 @@ pub fn module() -> Any {
                 let _b39: Any = Any::dot_index(&_b10000, Index::Element(0)).end();
                 [_b39.clone() + f64_any(0x3ff0000000000000), (Any::dot_index(&_b10000, Index::Element(1)).end() * BigInt::from_static(&LITERAL_19).to_any()) + (if Any::to_boolean(&((Any::known_dot(_b10528.clone(), &member_functions::CHAR_CODE_AT).end_call(|| [_b39.clone() >> f64_any(0x4008000000000000)]) >> (f64_any(0x401c000000000000) - (_b39.clone() % f64_any(0x4020000000000000)))) & f64_any(0x3ff0000000000000))) { BigInt::from_static(&LITERAL_18).to_any() } else { BigInt::from_static(&LITERAL_20).to_any() })].to_array().to_any()
             };
-            _b25190 = _b25194.clone();
+            _b25190 = _b25194;
         }
         let _b25192: Any = _b25190;
         let _b10019: Any = {

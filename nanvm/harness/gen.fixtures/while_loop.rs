@@ -35,7 +35,7 @@ pub fn module() -> Any {
             let _b2118: Any = _b3830.clone();
             let _b19: Any = Any::dot_index(&_b2118, Index::Element(0)).end() + f64_any(0x3ff0000000000000);
             let _b3832: Any = [_b19.clone(), Any::dot_index(&_b2118, Index::Element(1)).end() + _b19.clone()].to_array().to_any();
-            _b3830 = _b3832.clone();
+            _b3830 = _b3832;
         }
         let _b2119: Any = _b3830;
         _b2119
@@ -49,7 +49,7 @@ pub fn module() -> Any {
         }) {
             let _b3676: Any = _b3835.clone();
             let _b3837: Any = if Any::eq(&(_b3676.clone() % f64_any(0x4000000000000000)), &f64_any(0x0)) { _b3676.clone() + f64_any(0x3ff0000000000000) } else { _b3676.clone() + f64_any(0x4008000000000000) };
-            _b3835 = _b3837.clone();
+            _b3835 = _b3837;
         }
         let _b3677: Any = _b3835;
         _b3677
