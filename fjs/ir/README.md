@@ -1092,9 +1092,13 @@ a program links the IR heap by default.
   the program reaches as `heap.<name>`, adds the imports the heap needs,
   and marks the linked `alloc` as counting new. It refuses a heap that
   lacks a function or constant that the program uses.
-- **The host's brackets are exported.** `heap.enter`, `heap.leave`,
-  `heap.note_throw`, `heap.recover`, `heap.root`, `heap.park` and
-  `heap.unroot` stay on the instance even where no body names them.
+- **The host's Heap exports are the contract's.** `heap.depth`,
+  `heap.recover_to`, `heap.root`, `heap.hold`, `heap.unroot`,
+  `heap.has_thrown` and `heap.take_thrown` stay on the instance even where
+  no body names them. `heap.enter`, `heap.leave`, `heap.note_throw`,
+  `heap.recover` and `heap.park` stay linked and unexported (C4). A
+  standalone heap proof that calls a bracket builds the heap module on
+  its own.
 
 ## What the arena's roots add
 
