@@ -4,10 +4,11 @@ Sasha Gil recorded this decision on 2026-12-14 against the
 [V3 independent-provider experiment](./representation-v3.md) at
 `84ff4bfb0d1d96ba9c60dd9016a7976924a86d09`. The experiment asked whether
 to pursue recommendation B and whether a word bridge may stay on the
-provider ABI. The architecture note on
-[#4608](https://github.com/functionalscript/functionalscript/pull/4608)
-still listed the contract, privacy mechanism, and production migration
-as open. This record is the owner's answer.
+provider ABI. [#4608](https://github.com/functionalscript/functionalscript/pull/4608)
+records the same direction on `chatgpt/ir-architecture-refresh`. This
+record is the owner's answer, including the checked-versus-trusted split
+and the bridge constraints. The exact descriptor fields, privacy
+mechanism, and production implementation stay open.
 
 ## Decision
 
