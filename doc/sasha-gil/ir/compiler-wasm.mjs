@@ -11,7 +11,7 @@ import { lifetime } from '../../../fjs/ir/lifetime/module.f.js'
 import { check } from '../../../fjs/ir/check/module.f.js'
 import { emit } from '../../../fjs/ir/wasm/module.f.js'
 import { write } from '../../../fjs/media/wasm/binary/write/module.f.js'
-import { counting } from '../../../fjs/ir/l0/host/count/module.mjs'
+import { jsHost } from '../../../fjs/ir/host/js/module.mjs'
 import { loadProgram } from '../../../fjs/ir/l0/host/load.mjs'
 
 const start = performance.now()
@@ -83,7 +83,7 @@ mark('emit', bytes.length)
 const compiled = new WebAssembly.Module(bytes)
 mark('WebAssembly.Module', WebAssembly.Module.imports(compiled))
 const { exports: api, host } = loadProgram((values, { data, entries, scratch }) =>
-    counting(values, data, entries, undefined, scratch))(compiled)
+    jsHost(values, data, entries, undefined, scratch))(compiled)
 mark('instantiate and init', [Object.keys(api), host.imports.memory.buffer.byteLength])
 for (const pair of process.argv.slice(adapt ? 4 : 3)) {
     const [argument, expected] = JSON.parse(pair)
