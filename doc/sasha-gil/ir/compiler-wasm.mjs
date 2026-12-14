@@ -40,8 +40,40 @@ const l1 = source('fjs/wasm/runtime/l1/module.f.js')
 const base = l1Runtime(errors)
 const runtime = { ...base, l1: take('L1', lower(l1Whole, base)(l1.fast, l1.imports)) }
 const file = process.argv[2] ?? 'fjs/stable.f.js'
-const graph = take('resolve', await runNodeEffect(resolve(file)))
-const fast = take('FAST', toFast(graph))
+// Keep both original exports live during normalization so dispatch is
+// shared with the forwarding function and evaluated once at module scope.
+/** @param {import('../../../fjs/edag/types.ts').Exp} root
+ * @returns {import('../../../fjs/edag/types.ts').Exp} */
+function withEntry(root) {
+    if (root instanceof Array && root[0] === ',') {
+        const parts = root[1]
+        return [',', [...parts.slice(0, -1), withEntry(parts[parts.length - 1])]]
+    }
+    if (!(root instanceof Array) || root[0] !== '{}') throw Error('expected module exports')
+    const [commands, main] = root[1]
+    if (root[1].length !== 2 || commands[0] !== ':' || commands[1] !== 'commands'
+        || main[0] !== ':' || main[1] !== 'main') throw Error('expected stable CLI exports')
+    return ['{}', [commands, main, [':', 'entry', ['=>', 1, [main[2]], ['()', ['frame', 0], [['arg', 0]]]]]]]
+}
+
+/** @param {import('../../../fjs/js/ast/types.ts').Block} block
+ * @returns {import('../../../fjs/js/ast/types.ts').Block} */
+function entryOnly({ statements, exit }) {
+    const value = exit[0] === 'yield' && exit[1][0]
+    if (!(value instanceof Array) || value[0] !== 'object') throw Error('expected FAST exports')
+    const [commands, main, entry] = value[1]
+    if (commands[0] !== ':' || !(commands[2] instanceof Array) || commands[2][0] !== 'ref'
+        || main[0] !== ':' || !(main[2] instanceof Array) || main[2][0] !== 'ref'
+        || entry[0] !== ':' || entry[1] !== 'entry') {
+        throw Error('expected shared commands and main')
+    }
+    return { statements, exit: ['yield', [['object', [[':', 'main', entry[2]]]]]] }
+}
+
+const adapt = file === '--cli'
+const graph = take('resolve', await runNodeEffect(resolve(adapt ? process.argv[3] : file)))
+const normalized = take('FAST', toFast(adapt ? withEntry(graph) : graph))
+const fast = adapt ? entryOnly(normalized) : normalized
 mark('module shape', [fast.statements.length, fast.exit[0]])
 const ir = take('lower', lower({}, runtime)(fast))
 const owned = take('lifetime', lifetime(ir))
@@ -53,7 +85,7 @@ mark('WebAssembly.Module', WebAssembly.Module.imports(compiled))
 const { exports: api, host } = loadProgram((values, { data, entries, scratch }) =>
     counting(values, data, entries, undefined, scratch))(compiled)
 mark('instantiate and init', [Object.keys(api), host.imports.memory.buffer.byteLength])
-for (const pair of process.argv.slice(3)) {
+for (const pair of process.argv.slice(adapt ? 4 : 3)) {
     const [argument, expected] = JSON.parse(pair)
     const input = host.own(argument)
     const main = /** @type {(x: bigint) => bigint} */ (api.main)
