@@ -1421,6 +1421,8 @@ export const proof = {
         assertEq(pw(hosted('fn_same', signature([['a', u(64)]], bool))), "Alias.fn_same is the import fn_same of fjs:host, which L0's Ref.same_ref declares as (a: u(64), b: u(64)) -> bool, not (a: u(64)) -> bool")
         assertOk(checkPlain(hosted('kind_ref', signature([['b', u(64)]], int(0n, 8n)))))
         assertOk(checkPlain(hosted('fn_length', signature([['f', u(64)]], u(32)))))
+        assertOk(checkPlain(hosted('fn_text', signature([['f', u(64)]], u(64)))))
+        assertOk(checkPlain(hosted('fn_call', signature([['f', u(64)], ['args', u(64)]], u(64)))))
         // an unmarked host row is the same function as L0's counting row, imported beside Ref or alone
         assertEq(pw(hosted('fn_dup', signature([['b', u(64)]], u(64)))), unmarkedHost('fn_dup'))
         assertEq(pw(hosted('fn_drop', signature([['b', u(64)]], unit))), unmarkedHost('fn_drop'))
