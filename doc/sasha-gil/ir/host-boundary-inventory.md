@@ -590,8 +590,8 @@ Missing witnesses, each a proof that 7b–7e should add:
   NaNVM's `.wasm` did, but for host calls (`callMany`, 3×).
   Built (7e4, D8): the NaNVM host, its differential test
   (`nanvm.test.mjs`) and CI's `nanvm-l0-wasm` build are removed; the
-  demos' sort and Collatz run is a host proof. The Rust crate
-  `nanvm/l0-wasm` itself stays until the owner retires it.
+  demos' sort and Collatz run is a host proof. S7 retires the Rust crate
+  `nanvm/l0-wasm`.
   Built (7e5a, the owner's pick of 2026-12-12, "copy every answer into
   the IR"): whatever a host callee answers is admitted into the IR heap
   at its entry, as a program's inputs are; a container or function of

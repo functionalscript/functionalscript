@@ -16,7 +16,7 @@ or CI builds them.
 
 ### Tasks
 
-- [ ] Delete `nanvm/l0-wasm`, its Cargo workspace entry, `Cargo.lock`
+- [x] Delete `nanvm/l0-wasm`, its Cargo workspace entry, `Cargo.lock`
       package, and `fjs/ci/cache/inputs/module.f.js` workspace path;
       regenerate with `npm run gen`. Keep `nanvm/lib/src/l0` for this
       step.

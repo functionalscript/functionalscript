@@ -19,7 +19,7 @@ and misuse traps. The Rust implementation has three layers.
    ownership boundary. [Handle ABI](../src/l0/abi.rs)
 3. The WebAssembly runtime exports L0, memory and table support. The IR's
    host loads it and dispatches compiled calls through an adapter module.
-   [Wasm runtime](../../l0-wasm/src/lib.rs) (the IR's NaNVM host that
+   Wasm runtime (`nanvm/l0-wasm`, retired in S7) (the IR's NaNVM host that
    loaded it was removed in no-Rust 7e)
 
 The wire encoding is independent of the size of Rust's `Any`. The ABI interns
@@ -33,8 +33,8 @@ linear memory. [ABI design](../../../doc/sasha-gil/ir/runtime-in-ir.md)
       the FunctionalScript view's proofs.
 - [x] The ABI over handles, `nanvm_lib::l0::abi`.
 - [x] NaNVM as a `.wasm` exporting L0:
-      [`nanvm/l0-wasm`](../../l0-wasm/src/lib.rs), loaded by the IR's
+      `nanvm/l0-wasm` (retired in S7), loaded by the IR's
       NaNVM host until no-Rust 7e, with calls
       through an adapter module (IR slice 12a).
-- [x] A misuse's text kept for the host: `nanvm/l0-wasm`'s panic hook
+- [x] A misuse's text kept for the host: the retired `nanvm/l0-wasm` panic hook
       and `trap_text_length` / `trap_text_into` (IR slice 12b).

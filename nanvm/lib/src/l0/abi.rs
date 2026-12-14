@@ -3,9 +3,8 @@
 //!
 //! The functions a compiled program imports from `fjs:l0`, with the WASM
 //! types of the [summary](../../../../doc/sasha-gil/wasm/l0-design.md#summary),
-//! over [`super`], the typed L0. Natively it is tested here; step 3,
-//! [`nanvm/l0-wasm`](../../../l0-wasm/src/lib.rs), exports it from a
-//! `.wasm`.
+//! over [`super`], the typed L0. Natively it is tested here. The crate
+//! that exported it from a `.wasm` is retired in S7.
 //!
 //! - **A value is an `i64` NaN box** of
 //!   [Sergey's layout](../../../../doc/sergey-shandar/nanvm/README.md), as
