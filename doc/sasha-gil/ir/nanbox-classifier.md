@@ -1,0 +1,177 @@
+# N3: Classifier agreement and next gates
+
+Pinned runtime: main 227c2fc656bffd2d77a6eb8ad764207c7bf624ec.
+Companion: nanbox-formal.md. V1 #4488 still has claim-only head
+18bbc9cd at review time; no prototype to review.
+
+## Agreement on the physical envelopes
+
+Recomputed the 90 cubes, 4005 pair conflicts and total cardinality
+18443898577076944903 using independent JavaScript BigInt arithmetic.
+Symbolically evaluated the plain Any.kind tree on each cube by
+checking whether its fixed bits imply or contradict each mask test.
+89 cubes reach the expected kind without splitting. StaticString
+requires splitting on address bit 3: when set, the broad bits 3:2
+test returns String; otherwise the static mask returns String.
+Both cases therefore agree by inspection. This is not an executable
+test of the IR module or checked reference hooks.
+
+Finite Number cubes contradict the all-one exponent; nonfinite
+singletons satisfy TAG8. BigInt fixes bit 0. Dynamic reference
+cubes fix the reference test and nibble; selected provider pairs
+map 4..8 to themselves and 9..D to 4..8. All short patterns fix
+a nonzero bit among 3:2 and exclude earlier branches. The four
+scalar constants reach scalarKind with the intended low tag.
+Restrict the domain to the selected provider set: no-heap excludes
+static and IR references; heap variants include only their pairs.
+Checked variants additionally validate references; agreement on live
+tokens is conditional on provider contracts. Do not optimize away
+these checks merely because the returned kind is predictable.
+
+StaticString illustrates why a decision-tree branch is not a
+physical refinement: the broad short test in Any.kind can also
+accept static addresses with bit 3 set. Logical String narrowing
+is sound on valid Any; short field projection requires the exact
+physical variant. No raw-word validation follows.
+
+## Alternatives
+
+D1: generate a decision tree from labeled envelopes. A flat list
+of 90 cubes is a poor runtime baseline; factor common tests, group
+equal logical labels, eliminate tests implied by the path, and
+permit arbitrary behavior outside the valid domain only for a
+pure discriminator on a valid typed input. Compile-time complexity
+and code size must be bounded. A general optimal tree search is
+not required.
+
+D2: retain a hand-written pure classifier and check agreement.
+Use a restricted decision language of mask equality, integer
+range tests, branches and constant labels, or recognize the same
+subset of existing IR. For each envelope intersect with each path;
+a reachable wrong-label leaf is a counterexample. Unsupported
+operations or budget exhaustion refuse certification. No general
+program equivalence claim. Effectful checked hooks remain separate.
+Do not add a parallel public descriptor DSL merely to certify
+the current implementation.
+
+D3: derive a tree with declarative hints (preferred tests/order).
+Hints affect cost only; verify the resulting tree exactly as D1.
+Defer hints until measured evidence shows a need.
+
+Current Any already builds nibbleKind and irRefOf from holds.pairs.
+This is a useful migration control: selected implementations
+contribute finite physical alternatives and logical labels; a
+composition helper groups them without learning private fields.
+The current Number-first tree has at most two mask comparisons
+for Number, then bit0, reference, short and static tests, followed
+by scalarKind or a nibble chain. These are source-level tests,
+not measured WASM instructions. D1 naive 90-test upper bound is
+not a fair comparison to an optimized generator. No generated
+tree benchmark or WAT measurement has been performed.
+
+Prefer D1 for independent small protocol sums, D2 as a migration
+control for existing Any, D3 only if needed. Do not require D2
+certification infrastructure for V2 if ordinary match suffices.
+
+## Minimal composition contract
+
+Each selected implementation contributes nominal payload identity,
+carrier, conservative envelope and logical alternative label.
+The compiler derives envelopes from checked definitions where
+possible. A composition root checks equal carrier and disjointness,
+then derives or certifies a pure discriminator. Resource operations
+are separate typed provider contracts. Private layout knowledge
+does not confer introduction authority. Recompose on provider
+selection; do not promise dynamic ABI replacement. Start with
+independent PacketA/B before Any. A reference classifier may group
+different resource domains into one logical label; ownership dispatch
+must still distinguish those domains. No new generic linker required.
+
+## Next gates and stop rules
+
+N3b: implement a small independent classifier synthesis experiment
+outside production runtime; compare factored tests and worst-case
+path depth to the existing tree, prove agreement by cube splitting.
+Record code size only when actually lowered. If a simple generator
+suffices, do not add optimization hints or general solver.
+
+N4: trace actual IR-to-host and host-to-IR crossings for short
+bigint, static string, heap string, arrays and functions; record
+provider selection, conversions, ownership and failure boundaries.
+Rust ABI and JS counting host differ; do not infer a defect without
+a reachable path. Coordinate with existing no-Rust work.
+
+V1 review: wait for actual #4488 code; inspect proof coverage,
+brand authority, evaluation order, layouts, all carrier paths and
+measured WAT/WASM. Do not edit the executor's branch.
+V2: independent encoded protocol and short bigint sign split;
+existing match first, no general predicate refinement.
+V3: independent opaque PacketA/B composition; reject incompatible
+provider/carrier; only then try Any.
+V4: compare opaque sealed OptionalFile against general owned sums,
+with independent owned-checker negatives.
+V5: typed storage provider and actual recovery audit, preserve R1-R5.
+Code gates beyond V1 require owner approval; documentation and
+independent analysis can proceed. Stop at reduced design if adequate.
+
+N3a and design comparison recorded; N3b empirical synthesis and
+N4 crossing audit remain open. No repository CI, proof coverage
+or executable runtime validation. No merge or Codex branch changes.
+
+
+## N3b: executed synthesis experiment
+
+Independent Python integer experiment, using the 90 transcribed N2
+cubes, not repository code. Two greedy tree generators:
+B tests individual bits; M also considers mask equality tests
+formed from common fixed bits of pairs of cubes with the same label.
+For cubes (m,v), (n,w), the candidate mask is
+p = m & n & ~(v XOR w), value v & p; include self pairs.
+At each node recompute candidates from restricted cubes.
+
+Exact restriction by a mask equality: if fixed bits conflict,
+send the cube to false. Otherwise true fixes all mask bits;
+false is a disjoint union obtained by fixing the first differing
+previously free mask bit, in ascending bit order, with preceding
+bits equal to the test. Single-bit restriction is the special case.
+A leaf is allowed when all remaining cubes share a label.
+Score candidates lexicographically by maximum child label count,
+sum of child label counts, maximum child cube count, sum of child
+cube counts. B breaks ties by descending bit index; M by ascending
+numeric mask then value. B excludes tests that duplicate every
+cube into both branches; M excludes tests that retain every label
+on both branches. Empty branches are not selected. M may refuse
+some otherwise separable inputs; this is not a complete solver.
+Verify recursively by exact restriction and assert each leaf has
+only its returned label. Outside the input envelope unspecified.
+
+| Input | Cubes | B nodes / max depth | M nodes / max depth |
+| --- | ---: | ---: | ---: |
+| Combined IR envelope | 90 | 100 / 17 | 18 / 9 |
+| Host-only envelope | 84 | 141 / 17 | 12 / 5 |
+| Independent protocol A/B top nibble | 2 | 1 / 1 | 1 / 1 |
+
+Host-only here removes five IR reference cubes and static String,
+retaining short bigint; it is NOT the Rust acceptance contract.
+All six generated trees passed symbolic leaf agreement. Three
+shuffles of combined input (Python Random seeds 0,1,2) reproduced
+M's 18/9 metrics and passed agreement. This checks transcribed
+envelopes, not actual constructors or checked provider effects.
+
+The experiment supports D1 feasibility, not superiority over current
+Any.kind. The latter uses at most seven source-level mask tests
+before scalar/nibble dispatch (depending on path); nibble dispatch
+cost depends on selected implementation and lowering. A tree node
+is not a WASM instruction; masks, constants, branches, shared
+subexpressions and label dispatch have different costs. No actual
+WAT/WASM or weighted workload comparison. Do not replace current
+classifier on this evidence alone.
+
+Next: bound candidate enumeration and cube splitting, reject
+overlapping different-label envelopes before synthesis, compare
+factored/DAG lowering only if V2 exposes a need. No new optimizer
+or hints required for the two-alternative protocol witness.
+N3b is an independent mathematical prototype, not production
+implementation. No repository tests run; Python script was
+temporary and the reproduction algorithm is recorded above.
+N4 crossing audit remains next independent investigation.
