@@ -56,13 +56,13 @@ no longer need all of it):
 
 **bindings**
 
-- [ ] [`spec/bindings/constants/README.md`](../bindings/constants/README.md) — status, wording, repository links
-- [ ] [`spec/bindings/destructuring/README.md`](../bindings/destructuring/README.md) — status, approval section, wording, repository links, dev-site links
-- [ ] [`spec/bindings/globals/README.md`](../bindings/globals/README.md) — status, repository links
-- [ ] [`spec/bindings/intrinsic-names/README.md`](../bindings/intrinsic-names/README.md) — status, repository links
-- [ ] [`spec/bindings/literal-words/README.md`](../bindings/literal-words/README.md) — status, repository links
-- [ ] [`spec/bindings/var/README.md`](../bindings/var/README.md) — status, repository links
-- [ ] [`spec/bindings/variables/README.md`](../bindings/variables/README.md) — status, approval section, wording, repository links, dev-site links
+- [x] [`spec/bindings/constants/README.md`](../bindings/constants/README.md) — split: the dev notes are in its dev file
+- [x] [`spec/bindings/destructuring/README.md`](../bindings/destructuring/README.md) — split: the dev notes are in its dev file
+- [x] [`spec/bindings/globals/README.md`](../bindings/globals/README.md) — split: the dev notes are in its dev file
+- [x] [`spec/bindings/intrinsic-names/README.md`](../bindings/intrinsic-names/README.md) — split: the dev notes are in its dev file
+- [x] [`spec/bindings/literal-words/README.md`](../bindings/literal-words/README.md) — split: the dev notes are in its dev file
+- [x] [`spec/bindings/var/README.md`](../bindings/var/README.md) — split: the dev notes are in its dev file
+- [x] [`spec/bindings/variables/README.md`](../bindings/variables/README.md) — split: the dev notes are in its dev file
 
 **built-ins**
 

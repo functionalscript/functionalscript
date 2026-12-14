@@ -91,7 +91,7 @@ compare generated source execution and stable graph/text round trips.
 
 The general loop and binding extension was approved by `sergey-shandar` in
 [PR #3167](https://github.com/functionalscript/functionalscript/pull/3167#issuecomment-6350745131).
-The [variables approval record](../../bindings/variables/README.md#design-approval)
+The [variables approval record](../../bindings/variables/README.dev.md#design-approval)
 also preserves the approval of the earlier single-variable loop subset.
 
 Classic `for` desugaring was explicitly requested by `sergey-shandar` in the
