@@ -2,11 +2,11 @@
 
 ### Not supported yet
 
-The design documents for the VM, I/O, serialization, and the rest of the
-roadmap live in [`spec/todo/`](./todo/README.md), with the valid JavaScript
-refused today while its decision is still owed in
+The valid JavaScript refused today while its decision is still owed is in
 [`spec/undecided/`](./undecided/README.md). Pages without example programs say
 under *Examples* that theirs are still to come ([the plan](./todo/spec-tree.md)).
+The Roadmap section below says where the unimplemented features and the designs
+are.
 
 ### DataJS
 
