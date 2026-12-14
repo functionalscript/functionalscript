@@ -12,7 +12,7 @@ pub fn module() -> Any {
     static LITERAL_1: StaticString = ascii("(...$0)=>[\"hello!\",\"hi!\"][Number($0[0])].length");
     static LITERAL_2: StaticString = ascii("hello!");
     static LITERAL_3: StaticString = ascii("hi!");
-    static LITERAL_4: StaticString = ascii("length");
+    use nanvm_lib::vm::known_strings::LENGTH as LITERAL_4;
     { static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_6(_self: &Function, _args: Values<'_>) -> Any {
         let _b264: Any = Any::rest(_args, 0).to_any();
         Any::dot_index(&Any::dot_index(&[String::from_static(&LITERAL_2).to_any(), String::from_static(&LITERAL_3).to_any()].to_array().to_any(), Index::Number(Any::number_value(Any::dot_index(&_b264, Index::Element(0)).end()))).end(), Index::String(&LITERAL_4)).end()

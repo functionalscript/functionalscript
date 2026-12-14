@@ -45,7 +45,7 @@ pub fn module() -> Any {
     static LITERAL_22: StaticString = ascii("()=>\"255\"");
     static LITERAL_23: StaticString = ascii("255");
     static LITERAL_24: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000001]);
-    static LITERAL_25: StaticString = ascii("length");
+    use nanvm_lib::vm::known_strings::LENGTH as LITERAL_25;
     static LITERAL_26: StaticString = ascii("expected");
     use nanvm_lib::vm::known_strings::FUNCTION as LITERAL_27;
     let _b1: Any = builtin_math_clz32.clone();

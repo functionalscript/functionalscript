@@ -1,5 +1,5 @@
 use super::Function;
-use crate::vm::{Any, Index, Number, String, ToAny, member_access::LENGTH};
+use crate::vm::{Any, Index, Number, String, ToAny, member_access::is_length};
 
 impl Function {
     /// `self[key]`: the string key `"length"` reads the declared arity —
@@ -21,8 +21,7 @@ impl Function {
     }
 
     fn named_property(&self, key: &String) -> Option<Any> {
-        key.is_str(LENGTH)
-            .then(|| Number::from(self.length()).to_any())
+        is_length(key).then(|| Number::from(self.length()).to_any())
     }
 }
 
