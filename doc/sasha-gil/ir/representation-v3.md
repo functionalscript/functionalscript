@@ -1,10 +1,13 @@
 # V3 · Independent packet providers
 
-**Decision requested.** Keep sealed IR for the value operations and try a
-small static contract at composition (B) when more than one provider can
-be selected. No new type former is needed for this example. The unresolved
-choice is whether a provider may expose a word bridge. If the word must
-remain opaque even to clients of the provider ABI, the bridge needs to be
+**Decision recorded.** Sasha chose recommendation B and a
+composition-private bridge. See
+[representation-v3-decision.md](./representation-v3-decision.md).
+This note remains the experiment report: sealed IR for the value
+operations, a small static contract at composition when more than one
+provider can be selected, and no new type former for this example.
+The experiment exposed `bits` on the provider ABI. The decision keeps
+the word opaque to ordinary clients of that ABI, so the next bridge is
 private to composition. Today's import interface does not enforce that.
 
 ## Integrated source
@@ -151,8 +154,10 @@ Heap.type_of require the corresponding host and Heap contracts. Neither
 classifier agreement nor a bit mask proves liveness. See [N2](./nanbox-formal.md)
 and [N3](./nanbox-classifier.md) for the partition work.
 
-Stop here for Sasha's choice on B and bridge visibility. No production
-checker, ownership, runtime or language change is proposed for merge here.
+Sasha's choice on B and bridge visibility is recorded in
+[representation-v3-decision.md](./representation-v3-decision.md).
+No production checker, ownership, runtime or language change is
+proposed for merge here.
 
 ## Validation
 
