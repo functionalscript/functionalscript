@@ -25,9 +25,11 @@ export type IrHeapBracket = {
 /**
  * A bracket that a host makes before the program's instance: `bracket`
  * forwards to no-ops until `bind` points it at the instance's Heap exports,
- * each under the name that `name` gives. `bind` answers whether the instance
- * exports `depth` and `recover_to`; a missing bracket stays a no-op. Where
- * either required export is absent, the bracket is left as it was.
+ * each under the name that `name` gives. `bind` answers true for a linked
+ * program, which exports `depth` and `recover_to` and none of `enter`,
+ * `leave`, `note_throw` and `recover`, and for a standalone heap, which
+ * exports all six. Any other set answers false and leaves the bracket as
+ * it was.
  */
 export type IrHeapSlot = {
     readonly bracket: IrHeapBracket

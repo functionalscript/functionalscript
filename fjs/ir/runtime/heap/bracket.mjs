@@ -21,11 +21,13 @@ const noop = {
 
 /**
  * A slot whose bracket forwards to no-ops until `bind` points it at the
- * instance's Heap exports: a program that links the Heap exports
- * `heap.depth` and `heap.recover_to`, and an arena compiled alone exports
- * `enter`, `leave`, `note_throw`, `recover`, `depth` and `recover_to`.
- * A missing bracket stays a no-op. The bracket's members stay readonly;
- * only the slot's own cell changes, once the instance is made.
+ * instance's Heap exports. A program that links the Heap exports
+ * `heap.depth` and `heap.recover_to` and none of the four brackets; those
+ * brackets stay no-ops, and the program notes an IR throw itself. An arena
+ * compiled alone exports `enter`, `leave`, `note_throw`, `recover`,
+ * `depth` and `recover_to`, and `bind` takes all six. Any other set answers
+ * false and leaves the bracket as it was. The bracket's members stay
+ * readonly; only the slot's own cell changes, once the instance is made.
  *
  * @type {() => IrHeapSlot}
  */
@@ -44,15 +46,18 @@ export const irHeapSlot = () => {
             const depth = exports[name('depth')]
             const recover_to = exports[name('recover_to')]
             if (typeof depth !== 'function' || typeof recover_to !== 'function') { return false }
-            /** @type {(k: 'enter' | 'leave' | 'note_throw' | 'recover') => () => unknown} */
-            const pick = k => typeof exports[name(k)] === 'function'
-                ? /** @type {() => unknown} */ (exports[name(k)])
-                : noop[k]
+            const enter = exports[name('enter')]
+            const leave = exports[name('leave')]
+            const note_throw = exports[name('note_throw')]
+            const recover = exports[name('recover')]
+            const linked = enter === undefined && leave === undefined && note_throw === undefined && recover === undefined
+            const standalone = typeof enter === 'function' && typeof leave === 'function' && typeof note_throw === 'function' && typeof recover === 'function'
+            if (!linked && !standalone) { return false }
             to = {
-                enter: pick('enter'),
-                leave: pick('leave'),
-                note_throw: pick('note_throw'),
-                recover: pick('recover'),
+                enter: standalone ? /** @type {() => unknown} */ (enter) : noop.enter,
+                leave: standalone ? /** @type {() => unknown} */ (leave) : noop.leave,
+                note_throw: standalone ? /** @type {() => unknown} */ (note_throw) : noop.note_throw,
+                recover: standalone ? /** @type {() => unknown} */ (recover) : noop.recover,
                 depth: () => /** @type {number} */ (depth()),
                 recover_to: d => recover_to(d),
             }
