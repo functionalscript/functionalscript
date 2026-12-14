@@ -121,3 +121,16 @@ of 16.58 and 15.22 for scalar, 33.73 and 25.95 for A, 52.82 and 25.74
 for B. Each median uses seven rounds after one warm-up. These include the
 JavaScript loop, WASM boundary and concurrent machine load. The spread
 precludes a reliable speed ranking.
+
+## Validation
+
+Tested sources at `35a2d548b5bec4a9bb660b2b144f9c910fdc44c7` on Windows x64, Node v26.15.0 via mise. The follow-up commit adds this record. The IR suite includes checker, refinement, inline and lifetime proofs. Coverage requires 100% of lines, functions and branches.
+
+| Directory | Command | Exit | Observed summary |
+| --- | --- | ---: | --- |
+| Root | `.\dev.ps1 tsc --diagnostics --pretty false` | 0 | Files:              2315 |
+| fjs/ir | `..\..\dev.ps1 npm start test` | 0 | Number of tests: pass: 670, fail: 0, total: 670 |
+| fjs/ir/encoded-v2 | `..\..\..\dev.ps1 npm start cov node` | 0 | Coverage: 1 passed, 0 failed, 1 total (0 cached) |
+| Root | `.\dev.ps1 npm start compile` | 0 | .f.js: 1423 checked |
+| fjs/ir/encoded-v2 | `..\..\..\dev.ps1 npm start compile` | 0 | 2 files checked |
+| Root | `.\dev.ps1 node doc/sasha-gil/ir/representation-v2.mjs` | 0 | 3 modules passed 6 packet cases and 16 raw prefixes each |
