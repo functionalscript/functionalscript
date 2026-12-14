@@ -58,8 +58,9 @@ export const proof = {
             const text = print(owned)
             assert(text.includes('let released = gone('))
             assert(text.includes('eq(x, y)'))
-            // a reference of the IR heap is never the same as one of the host's; two of the host's meet through `same_ref`
-            assert(text.includes('Ref.same_ref(x, y)'))
+            // a reference of the IR heap is never the same as one of the host's; two of the host's are one where their bits are
+            assert(!text.includes('Ref.same_ref'))
+            assertEq(text.includes('Ref.kind_ref(x)'), m === debug)
             assertEq(m.exports.at(-1), 'gone')
         }
     },

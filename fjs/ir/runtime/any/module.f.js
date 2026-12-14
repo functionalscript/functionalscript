@@ -331,10 +331,12 @@ const rootConstantOf = (block, irRef) => block === null ? [] : [
  * dropped or forged box, or where `irRef` is given, the bits of two
  * references of which one names a block of the IR heap, which is the same
  * reference only where the bits are one, and never one of the host's (S2:
- * no reference of the IR heap has a copy of the host's). Where `check` is
- * given, as in a debug build, each operand of the IR heap goes through it
- * first, so a dropped or forged one traps, as `same_ref` traps on the
- * host's.
+ * no reference of the IR heap has a copy of the host's). Two of the host's
+ * are one where their bits are. A program host keeps one cell of one
+ * function, so those bits are its identity. Where `check` is given, as in
+ * a debug build, each operand goes through a check first, so a dropped or
+ * forged one traps: the IR heap's through `check`, the host's through
+ * `kind_ref`.
  *
  * @type {(irRef: ((b: Term) => Term) | null, check: ((b: Term) => Term) | null) => (a: Term, b: Term) => Term}
  */
@@ -343,10 +345,14 @@ const sameOf = (irRef, check) => (a, b) => {
     /** `then` once `v`, a reference of the IR heap, passes `check`. @type {(name: string, v: Term, then: Term) => Term} */
     const valid = (name, v, then) => check === null ? then : let_(name, check(v), () => then)
     // Two references of the IR heap are one only where their bits are; one of the host's is no reference of the IR heap.
+    // Two of the host's are one where their bits are. A debug build asks `kind_ref` first, which traps on a dropped or forged box.
+    /** @type {(x: Term, y: Term) => Term} */
+    const hostSame = (x, y) => check === null ? eq(x, y)
+        : let_('x.kind', call('Ref', 'kind_ref', [x]), () => let_('y.kind', call('Ref', 'kind_ref', [y]), () => eq(x, y)))
     return let_('x', unseal(a), x => let_('y', unseal(b), y =>
         if_(irRef(x),
             valid('x.block', x, if_(irRef(y), valid('y.block', y, eq(x, y)), false_)),
-            if_(irRef(y), valid('y.block', y, false_), call('Ref', 'same_ref', [x, y])))))
+            if_(irRef(y), valid('y.block', y, false_), hostSame(x, y)))))
 }
 
 /**
