@@ -23,7 +23,7 @@ pub fn module() -> Any {
     let _b7: Any = Function::from_static(&FUNCTION_7).to_any();
     static FUNCTION_11: StaticFunction = StaticFunction { code: { fn fjs_11(_self: &Function, _args: Values<'_>) -> Any {
         let _descriptor = &FUNCTION_11;
-        strict_eq(Function::from_static(_descriptor).to_any(), Function::from_static(_descriptor).to_any())
+        strict_eq(&Function::from_static(_descriptor).to_any(), &Function::from_static(_descriptor).to_any())
     } fjs_11 }, length: 0, text: Some(&LITERAL_1) };
     let _b11: Any = Function::from_static(&FUNCTION_11).to_any();
     static FUNCTION_24: StaticFunction = StaticFunction { code: { fn fjs_24(_self: &Function, _args: Values<'_>) -> Any {
@@ -38,7 +38,7 @@ pub fn module() -> Any {
     } fjs_24 }, length: 1, text: Some(&LITERAL_2) };
     let _b24: Any = Function::from_static(&FUNCTION_24).to_any();
     [(String::from_static(&LITERAL_4), {
-        static FUNCTION_3888: StaticFunction = StaticFunction { code: { fn fjs_39_0(_self: &Function, _args: Values<'_>) -> Any { Any::logical_or(strict_eq(Any::argument(_args, 0), f64_any(0x0)), || Any::call_refs(&Function::from_static(&FUNCTION_3889).to_any(), &[&(Any::argument(_args, 0) - f64_any(0x3ff0000000000000))])) } fjs_39_0 }, length: 1, text: Some(&LITERAL_5) };
+        static FUNCTION_3888: StaticFunction = StaticFunction { code: { fn fjs_39_0(_self: &Function, _args: Values<'_>) -> Any { Any::logical_or(strict_eq(&Any::lend_argument(_args, 0), &f64_any(0x0)), || Any::call_refs(&Function::from_static(&FUNCTION_3889).to_any(), &[&(Any::argument(_args, 0) - f64_any(0x3ff0000000000000))])) } fjs_39_0 }, length: 1, text: Some(&LITERAL_5) };
         let _b3888: Any = Function::from_static(&FUNCTION_3888).to_any();
         static FUNCTION_3889: StaticFunction = StaticFunction { code: { fn fjs_39_1(_self: &Function, _args: Values<'_>) -> Any { Any::logical_and(Any::gt(Any::argument(_args, 0), f64_any(0x0)), || Any::call_refs(&Function::from_static(&FUNCTION_3888).to_any(), &[&(Any::argument(_args, 0) - f64_any(0x3ff0000000000000))])) } fjs_39_1 }, length: 1, text: Some(&LITERAL_6) };
         let _b3889: Any = Function::from_static(&FUNCTION_3889).to_any();
@@ -53,14 +53,14 @@ pub fn module() -> Any {
             Any::call_refs(&_b42, &[&f64_any(0x4010000000000000)])
         }, {
             let _b5262: Any = f64_any(0x4045000000000000);
-            static FUNCTION_5260: StaticFunction = StaticFunction { code: { fn fjs_53_0(_self: &Function, _args: Values<'_>) -> Any { if Any::to_boolean(&Any::argument(_args, 0)) { f64_any(0x4045000000000000) } else { Function::from_static(&FUNCTION_5261).to_any() } } fjs_53_0 }, length: 1, text: Some(&LITERAL_7) };
+            static FUNCTION_5260: StaticFunction = StaticFunction { code: { fn fjs_53_0(_self: &Function, _args: Values<'_>) -> Any { if Any::to_boolean(&Any::lend_argument(_args, 0)) { f64_any(0x4045000000000000) } else { Function::from_static(&FUNCTION_5261).to_any() } } fjs_53_0 }, length: 1, text: Some(&LITERAL_7) };
             let _b5260: Any = Function::from_static(&FUNCTION_5260).to_any();
-            static FUNCTION_5261: StaticFunction = StaticFunction { code: { fn fjs_53_1(_self: &Function, _args: Values<'_>) -> Any { if Any::to_boolean(&Any::argument(_args, 0)) { f64_any(0x4045000000000000) } else { Function::from_static(&FUNCTION_5260).to_any() } } fjs_53_1 }, length: 1, text: Some(&LITERAL_7) };
+            static FUNCTION_5261: StaticFunction = StaticFunction { code: { fn fjs_53_1(_self: &Function, _args: Values<'_>) -> Any { if Any::to_boolean(&Any::lend_argument(_args, 0)) { f64_any(0x4045000000000000) } else { Function::from_static(&FUNCTION_5260).to_any() } } fjs_53_1 }, length: 1, text: Some(&LITERAL_7) };
             let _b5261: Any = Function::from_static(&FUNCTION_5261).to_any();
             let _b54: Any = _b5260.clone();
             let _b55: Any = Any::call_refs(&_b54, &[&false.to_any()]);
             let _b56: Any = _b5261.clone();
-            [strict_eq(_b55.clone(), _b56.clone()), strict_eq(Any::call_refs(&_b56, &[&false.to_any()]), _b54.clone()), Any::call_refs(&_b56, &[&true.to_any()])].to_array().to_any()
+            [strict_eq(&_b55, &_b56), strict_eq(&Any::call_refs(&_b56, &[&false.to_any()]), &_b54), Any::call_refs(&_b56, &[&true.to_any()])].to_array().to_any()
         }].to_array().to_any()
     })].to_object().to_any()
 }

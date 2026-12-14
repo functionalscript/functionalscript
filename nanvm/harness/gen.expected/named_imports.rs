@@ -53,10 +53,10 @@ pub fn module() -> Any {
             _frame.item(0)
         } fjs_19 }, 0, [Array::from_static(&ARRAY_8).to_any()], Some(String::from_static(&LITERAL_9))).to_any() } fjs_20 }, length: 0, text: Some(&LITERAL_8) };
         let _b20: Any = Function::from_static(&FUNCTION_20).to_any();
-        let _b30: Any = [strict_eq(_b10.clone(), _b11.clone()), strict_eq(_b11.clone(), _b12.clone()), strict_eq(_b10.clone(), _b10.clone()), strict_eq(_b11.clone(), _b11.clone()), strict_eq({
+        let _b30: Any = [strict_eq(&_b10, &_b11), strict_eq(&_b11, &_b12), strict_eq(&_b10, &_b10), strict_eq(&_b11, &_b11), strict_eq(&{
             let _b25: Any = Any::call_refs(&_b20, &[]);
             Any::call_refs(&_b25, &[])
-        }, _b11.clone()), strict_eq(_b7.clone(), Nullish::Undefined.to_any())].to_array().to_any();
+        }, &_b11), strict_eq(&_b7, &Nullish::Undefined.to_any())].to_array().to_any();
         [(String::from_static(&LITERAL_10), _b20.clone()), (String::from_static(&LITERAL_11), _b30.clone()), (String::from_static(&LITERAL_3), _b30.clone()), (String::from_static(&LITERAL_12), _b16.clone())].to_object().to_any()
     }), (String::from_static(&LITERAL_13), { static VALUE: StaticArray = StaticArray(&[StaticAny::Boolean(true), StaticAny::Boolean(true), StaticAny::Boolean(true), StaticAny::Boolean(true), StaticAny::Boolean(true), StaticAny::Boolean(true)]); Array::from_static(&VALUE).to_any() })].to_object().to_any()
 }

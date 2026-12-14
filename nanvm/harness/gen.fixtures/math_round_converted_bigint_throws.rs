@@ -25,7 +25,7 @@ pub fn module() -> Any {
             let _b7: Any = Any::argument(_args, 0) - f64_any(0x0);
             let _b9: Any = Any::call_refs(&_frame.lend(0), &[&_b7]);
             let _b13: Any = if Any::to_boolean(&Any::ge(_b7.clone() - _b9.clone(), f64_any(0x3fe0000000000000))) { _b9.clone() + f64_any(0x3ff0000000000000) } else { _b9.clone() };
-            if Any::to_boolean(&Any::logical_and(strict_eq(_b13.clone(), f64_any(0x0)), || Any::lt(_b7.clone(), f64_any(0x0)))) { f64_any(0x8000000000000000) } else { _b13.clone() }
+            if Any::to_boolean(&Any::logical_and(strict_eq(&_b13, &f64_any(0x0)), || Any::lt(_b7.clone(), f64_any(0x0)))) { f64_any(0x8000000000000000) } else { _b13.clone() }
         } fjs_18 }, 1, [_b4.clone()], Some(String::from_static(&LITERAL_1))).to_any(),)
     };
     static LITERAL_2: StaticString = ascii("default");

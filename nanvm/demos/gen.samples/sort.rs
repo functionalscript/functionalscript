@@ -43,7 +43,7 @@ pub fn module() -> Any {
     static LITERAL_24: StaticString = ascii("ok");
     static FUNCTION_30: StaticFunction = StaticFunction { code: { fn fjs_30(_self: &Function, _args: Values<'_>) -> Any {
         let _descriptor = &FUNCTION_30;
-        if Any::to_boolean(&strict_eq(Any::argument(_args, 0), f64_any(0x3ff0000000000000))) { [[Any::argument(_args, 1)].to_array().to_any(), (Any::argument(_args, 1) * f64_any(0x40e791e000000000)) % f64_any(0x41dfffffffc00000)].to_array().to_any() } else {
+        if Any::eq(&Any::lend_argument(_args, 0), &f64_any(0x3ff0000000000000)) { [[Any::argument(_args, 1)].to_array().to_any(), (Any::argument(_args, 1) * f64_any(0x40e791e000000000)) % f64_any(0x41dfffffffc00000)].to_array().to_any() } else {
             let _b12: Any = Any::argument(_args, 0) >> f64_any(0x3ff0000000000000);
             let _b13: Any = Any::call_refs(&Function::from_static(_descriptor).to_any(), &[&_b12, &Any::lend_argument(_args, 1)]);
             let _b16: Any = if Any::to_boolean(&Any::instanceof_(&_b13, Constructor::Array)) { _b13.clone() } else { spread_array([spread_item(_b13.clone())]) };
@@ -64,7 +64,7 @@ pub fn module() -> Any {
                 Any::lt(Any::argument(_args, 0), _frame.item(0))
             } fjs_98 }, 1, [_b20032.clone()], Some(String::from_static(&LITERAL_3))).to_any()])])), spread_item(Any::known_dot(Any::argument(_args, 0), &member_functions::FILTER).end_call(|| [Function::function_with_text({ fn fjs_104(_self: &Function, _args: Values<'_>) -> Any {
                 let _frame = Function::frame(_self);
-                strict_eq(Any::argument(_args, 0), _frame.item(0))
+                strict_eq(&Any::lend_argument(_args, 0), &_frame.lend(0))
             } fjs_104 }, 1, [_b20032.clone()], Some(String::from_static(&LITERAL_4))).to_any()])), spread_item(Any::call_refs(&Function::from_static(_descriptor).to_any(), &[&Any::known_dot(Any::argument(_args, 0), &member_functions::FILTER).end_call(|| [Function::function_with_text({ fn fjs_109(_self: &Function, _args: Values<'_>) -> Any {
                 let _frame = Function::frame(_self);
                 Any::gt(Any::argument(_args, 0), _frame.item(0))
@@ -79,7 +79,7 @@ pub fn module() -> Any {
         }, Index::Element(0)).end()]);
         let _b10528: Any = if Any::to_boolean(&Any::known_dot(_b15808.clone(), &member_functions::EVERY).end_call(|| [Function::function_with_text({ fn fjs_70(_self: &Function, _args: Values<'_>) -> Any {
             let _frame = Function::frame(_self);
-            Any::logical_or(strict_eq(Any::argument(_args, 1), f64_any(0x0)), || Any::le(Any::dot_index(&_frame.lend(0), Index::Number(Any::number_value(Any::argument(_args, 1) - f64_any(0x3ff0000000000000)))).end(), Any::argument(_args, 0)))
+            Any::logical_or(strict_eq(&Any::lend_argument(_args, 1), &f64_any(0x0)), || Any::le(Any::dot_index(&_frame.lend(0), Index::Number(Any::number_value(Any::argument(_args, 1) - f64_any(0x3ff0000000000000)))).end(), Any::argument(_args, 0)))
         } fjs_70 }, 2, [_b15808.clone()], Some(String::from_static(&LITERAL_12))).to_any()])) { (((((String::from_static(&LITERAL_13).to_any() + Any::dot_index(&_b15808, Index::String(&LITERAL_2)).end().to_string().to_any()) + String::from_static(&LITERAL_14).to_any()) + Any::dot_index(&_b15808, Index::Element(0)).end().to_string().to_any()) + String::from_static(&LITERAL_15).to_any()) + Any::known_dot(_b15808.clone(), &member_functions::AT).end_call(|| [f64_any(0xbff0000000000000)]).to_string().to_any()) + String::from_static(&LITERAL_16).to_any() } else { String::from_static(&LITERAL_17).to_any() };
         let mut _b25190: Any = [f64_any(0x3ff0000000000000), BigInt::from_static(&LITERAL_18).to_any()].to_array().to_any();
         '_loop56: while Any::to_boolean(&{

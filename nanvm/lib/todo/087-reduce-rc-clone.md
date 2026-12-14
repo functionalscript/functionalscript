@@ -49,8 +49,8 @@ performance claims.
       the arguments is read by reference, a value is called by reference,
       and the Rust serializer writes both as borrows at a call
       ([where the clones are](#where-the-clones-are)).
-- [ ] An inspection borrows a slot. A condition, `typeof`, `!` and
-      `instanceof` over a parameter or a capture still read a copy.
+- [x] An inspection borrows a slot: a condition, `typeof`, `!` and
+      `instanceof` over a parameter or a capture read it where it is.
 - [ ] A call borrows an immutable local in place wherever it reads one. A
       local read before a later expression operand is a copy today, since
       that expression can write a loop's slot and the serializer does not
@@ -63,9 +63,11 @@ performance claims.
       receiver's payload to a member function that takes it owned.
 - [x] `||` and `&&` test the operand they hold. Each tested a copy of it
       ([what makes a copy](#what-makes-a-copy-and-what-reads-it)).
-- [ ] `===` and `!==` borrow their operands, and one that is a condition is
-      a Rust `bool`. `strict_eq` takes both operands owned and returns an
-      `Any`, which a condition reads and drops.
+- [x] `===` and `!==` borrow their operands, and one that is the condition
+      of an `if` is a Rust `bool`
+      ([a comparison that borrows](#a-comparison-that-borrows)).
+- [ ] A comparison under `||` or `&&`, and the guard of a `while`, are a
+      Rust `bool` where a condition reads them. Each still makes an `Any`.
 - [ ] A write of a loop's slot moves the local it stores, and so does the
       slot's initial value. No write stores a local that is read again.
 - [ ] A relational operator and a number key borrow their operands.
@@ -301,6 +303,24 @@ function body. It compares with `===` or `!==` 7,093 times, 3,808 of them as
 a condition. It borrows a fresh copy of a parameter 1,080 times and of a
 local 1,414 times. Its 1,507 slot writes each store a local that is not read
 again.
+
+### A comparison that borrows
+
+`strict_eq` and `strict_ne` take `&Any`, and the Rust serializer gives them
+their operands as a call gets its arguments: a slot lent, a local in place,
+anything else borrowed where it is computed. A local on the left of a
+computed right operand is still a copy, as it is ahead of a computed
+argument. Where a comparison is the condition of an `if`, it is `Any`'s own
+`==`, a Rust `bool`, with no `Any` made and dropped:
+
+```rust
+// before
+if Any::to_boolean(&strict_eq(_b2.clone(), Nullish::Undefined.to_any())) {
+if Any::to_boolean(&Any::argument(_args, 0)) {
+// after
+if Any::eq(&_b2, &Nullish::Undefined.to_any()) {
+if Any::to_boolean(&Any::lend_argument(_args, 0)) {
+```
 
 ### Related
 

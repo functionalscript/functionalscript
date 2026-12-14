@@ -19,8 +19,9 @@ and a generated module needs no sugar.
 
 Literal helpers return the `Any` that generated code uses. Modules and
 corpus scopes load string and bigint literals from statics. The equality
-helpers `strict_eq` and `strict_ne` use Rust's `PartialEq` and convert its
-`bool` to an `Any`.
+helpers `strict_eq` and `strict_ne` use Rust's `PartialEq` on two borrowed
+operands and convert its `bool` to an `Any`. A condition needs no `Any`, so
+generated code writes `Any::eq(&a, &b)` or `Any::ne(&a, &b)` there.
 
 For an array spread, `[a, ...b]` becomes
 `spread_array([value_item(a), spread_item(b)])`. `spread_item` takes the
