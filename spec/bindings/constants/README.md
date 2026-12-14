@@ -131,6 +131,8 @@ const config = { "dev": server, "prod": server };
 export default (...a) => [config.dev === config.prod, config.prod.port + a[0], config.dev.host];
 ```
 
+Called with `0` it returns `[true, 8080, "localhost"]`; called with `1`, `[true, 8081, "localhost"]`.
+
 ## Function groups
 
 Consecutive named `const` functions that depend on one another form one
