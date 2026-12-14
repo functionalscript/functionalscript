@@ -614,9 +614,10 @@ const inlineTerms = (lowerValue, scope, f, xs, resolve) => {
  * that does nothing as itself, and anything else bound to a local first, in
  * their order; its captures stand for what `resolve` makes of them: what
  * they read where the call stands, or what the module's bindings are. A
- * function with a rest parameter, or with a parameter past its `length`,
- * one with a default, takes any number of arguments from its `length` on:
- * a parameter that the call gives no argument for stands for `undefined`.
+ * function takes any number of arguments from its `length` on, as a call
+ * of JavaScript's does: a parameter past the `length`, one with a default,
+ * that the call gives no argument for stands for `undefined`, and an
+ * argument past the parameters and the rest parameter stands for none.
  * A function that calls itself, by its own name or through others, is
  * refused, since its copies would never end; in a program, one of the
  * module is a function of the IR instead, and is called, not inlined.
@@ -628,13 +629,7 @@ const inline = (lowerValue, scope, f, vs, resolve) => {
     if (f.self !== null || scope.inlining.includes(f)) { return no('a function that calls itself is not in this slice') }
     const p = f.parameters.length
     const least = lengthOf(f)
-    // A function with a rest parameter, or with a parameter past its
-    // `length`, takes any number of arguments from its `length` on.
-    const open = f.rest !== null || least !== p
-    if (!open && p !== vs.length) {
-        return no(`a function that is inlined takes ${count(p, 'argument')}, and its call gives ${vs.length}`)
-    }
-    if (open && least > vs.length) {
+    if (least > vs.length) {
         return no(`a function that is inlined takes at least ${count(least, 'argument')}, and its call gives ${vs.length}`)
     }
     if (f.rest !== null && !scope.ir.imports.some(([k]) => k === 'Containers')) {
