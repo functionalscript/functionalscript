@@ -33,8 +33,9 @@ original goes to the dev file.
 
 - [ ] Convert the documents that are not READMEs into directories, so each can have a
       dev file and appear in the menu: `spec/command-line/` (`checking`, `file-types`,
-      `json-input`, `output`, `source-text`) and `spec/modules/imports.md`. `output.md` is the
-      page the site names as the output formats, so it goes last.
+      `json-input`, `output`, `source-text`). `output.md` is the page the site names as the
+      output formats, so it goes last. `spec/modules/imports.md` became a directory in the
+      pull request that split `modules/`.
 - [ ] Split the pages below, one chapter at a time, and review each public file as it is
       written.
 - [x] Move `spec/named-imports.md`, a completed proposal with its authorization record, to
@@ -121,17 +122,17 @@ no longer need all of it):
 
 **modules**
 
-- [ ] [`spec/modules/README.md`](../modules/README.md) — status, stub, wording, repository links
-- [ ] [`spec/modules/empty-pattern-export/README.md`](../modules/empty-pattern-export/README.md) — status, repository links
-- [ ] [`spec/modules/empty-statements/README.md`](../modules/empty-statements/README.md) — status, repository links
-- [ ] [`spec/modules/export-after-default/README.md`](../modules/export-after-default/README.md) — status, repository links
+- [x] [`spec/modules/README.md`](../modules/README.md) — split with the rest of the modules chapter
+- [x] [`spec/modules/empty-pattern-export/README.md`](../modules/empty-pattern-export/README.md) — split with the rest of the modules chapter
+- [x] [`spec/modules/empty-statements/README.md`](../modules/empty-statements/README.md) — split with the rest of the modules chapter
+- [x] [`spec/modules/export-after-default/README.md`](../modules/export-after-default/README.md) — split with the rest of the modules chapter
 - [x] [`spec/modules/export-let/README.md`](../modules/export-let/README.md) — split in the pull request that filed this issue
-- [ ] [`spec/modules/exports/README.md`](../modules/exports/README.md) — status, repository links
-- [ ] [`spec/modules/exports/then/README.md`](../modules/exports/then/README.md) — status, repository links
-- [ ] [`spec/modules/import-after-export/README.md`](../modules/import-after-export/README.md) — status, repository links
-- [ ] [`spec/modules/imports.md`](../modules/imports.md) — status, wording, repository links — a document: make it a directory first, and give its dev file the pointer to `spec/design/named-imports.md`
-- [ ] [`spec/modules/no-export/README.md`](../modules/no-export/README.md) — status, repository links
-- [ ] [`spec/modules/throw-position/README.md`](../modules/throw-position/README.md) — status, repository links
+- [x] [`spec/modules/exports/README.md`](../modules/exports/README.md) — split with the rest of the modules chapter
+- [x] [`spec/modules/exports/then/README.md`](../modules/exports/then/README.md) — split with the rest of the modules chapter
+- [x] [`spec/modules/import-after-export/README.md`](../modules/import-after-export/README.md) — split with the rest of the modules chapter
+- [x] [`spec/modules/imports/README.md`](../modules/imports/README.md) — split with the rest of the modules chapter
+- [x] [`spec/modules/no-export/README.md`](../modules/no-export/README.md) — split with the rest of the modules chapter
+- [x] [`spec/modules/throw-position/README.md`](../modules/throw-position/README.md) — split with the rest of the modules chapter
 
 **operators**
 
