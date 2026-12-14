@@ -78,6 +78,55 @@ Stage timings include logging between marks, argument admission and result
 cleanup for calls, and exclude Node startup and static module imports.
 These are single-run feasibility controls under load.
 
+## `fjs:host` control rerun
+
+The table and the `fjs:l0` import list above stay the historical baseline
+from [#4604](https://github.com/functionalscript/functionalscript/pull/4604)
+at `32537645e10ecd933762787fb5d1eef732f1027e`. That run used the
+pre-rename counting host. This section records a later single run after
+merging [#4603](https://github.com/functionalscript/functionalscript/pull/4603)
+`75db6634b702479033c32efa626143c1c4c096a6` and retargeting the probe from
+`counting` at `fjs/ir/l0/host/count/module.mjs` to `jsHost` at
+`fjs/ir/host/js/module.mjs`. The loader remains `loadProgram` at
+`fjs/ir/l0/host/load.mjs`. `jsHost` still exposes `drop` on the host
+object, so the probe's existing `host.imports.drop` calls stay.
+
+This run used Linux, Node 26.15.0 through `./dev.sh`, and the same
+mise pin as the rest of the tree. Other checks overlapped. These
+timings are a feasibility rerun on a different machine. They do not
+replace the Windows baseline, and they are not a comparison of the
+two hosts.
+
+```sh
+dir=$(mktemp -d)
+probe=doc/sasha-gil/ir/compiler-wasm.mjs
+printf '%s\n' 'export const main = x => x' > "$dir/control.f.js"
+./dev.sh node "$probe" "$dir/control.f.js" '[42,42]'
+printf '%s\n' 'const dispatch = commands => x => commands[Number(x)]; const stable = dispatch([1]); export const main = x => stable(x)' > "$dir/wrapped.f.js"
+./dev.sh node "$probe" "$dir/wrapped.f.js" '[0,1]'
+printf '%s\n' 'const dispatch = commands => x => commands[Number(x)]; export const commands = [1, 2]; export const main = dispatch(commands)' > "$dir/cli.f.js"
+./dev.sh node "$probe" --cli "$dir/cli.f.js" '[0,1]' '[1,2]'
+printf '%s\n' 'export const commands = [1]' > "$dir/array.f.js"
+./dev.sh node "$probe" "$dir/array.f.js"
+```
+
+| Executed control | Through call | WASM bytes | Module compilation | Load including init | Call | Peak process KiB | Linear bytes |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Identity, 42 → 42 | 1.136 s | 23,799 | 0.76 ms | 1.98 ms | 0.42 ms | 241,404 | 196,608 |
+| Wrapped dispatch, 0 → 1 | 1.702 s | 71,692 | 0.54 ms | 2.24 ms | 0.53 ms | 230,928 | 1,245,184 |
+| Adapted CLI fixture, 0 → 1 then 1 → 2 | 2.931 s | 71,770 | 5.02 ms | 2.60 ms | 0.54 ms, then 0.05 ms | 245,500 | 1,245,184 |
+
+The three executed controls exited 0. Identity imported only `fjs:host`:
+`fn_dup`, `fn_drop`, `fn_length`, `fn_call`, `memory`, `table`,
+`table_base`. Wrapped dispatch and the adapted CLI fixture additionally
+imported `fn_text` and `data_base`. The array fixture exited 1 in
+1.801 s with the same diagnostic as the historical refusal:
+`commands: an export that is not a function is not in this slice`.
+
+This rerun did not execute the stable compiler. Full compiler WASM
+execution remains unverified. No compiler module was emitted,
+instantiated, or timed on this host.
+
 ## Smaller linked probes
 
 Create these temporary files at the repository root so relative imports
