@@ -26,21 +26,25 @@ until a separate decision.
 
 ### Proposal
 
-Keep sealed IR for the value operations. At composition, bind each
-selected provider to a minimal representation and authority descriptor
-and generate or admit a bridge that only that composition may use.
-Ordinary clients keep the typed provider interface.
+Keep sealed IR for the value operations. ChatGPT owns the
+composition-private bridge design. This task does not author that
+design. Ordinary clients keep the typed provider interface and do not
+import `bits`.
 
 The obligation note names the checked facts (carrier, identity,
 disjointness, authorized conversion) and the trusted
-provider-implementation contract. This task tests the privacy and
-conversion constraints. It does not migrate production encodings.
+provider-implementation contract. The N4 audit keeps static
+representation compatibility, resource-domain compatibility, and
+semantic conversion as separate contracts. The bridge must not
+implicitly allocate, copy graphs, admit across instances, or recover
+from exceptions. Resource-protocol work and direction C stay out of
+this near-term B experiment. This task tests those limits. It does not
+migrate production encodings.
 
 ### Tasks
 
-- [ ] Record the privacy mechanism and show that an ordinary client,
-      a second provider, and a WASM `i32` caller cannot import or call
-      the private bridge.
+- [ ] Show that an ordinary client, a second provider, and a WASM
+      `i32` caller cannot import or call the private bridge.
 - [ ] Keep each conversion authorized for one selected provider.
       Refuse a word, or a foreign packet, used as another provider's
       nominal type.
@@ -49,9 +53,11 @@ conversion constraints. It does not migrate production encodings.
 - [ ] Restate, with proofs, what remains trusted: provider bodies,
       module-graph binding, ABI calls, and classifier truth on admitted
       values.
-- [ ] Leave production `Any`, the generic checker, and String and
-      BigInt checks unchanged. Stop for a separate owner decision
-      before any of those move.
+- [ ] Keep the bridge from implicitly allocating, copying graphs,
+      admitting across instances, or recovering from exceptions.
+- [ ] Leave production `Any`, the generic checker, String and BigInt
+      checks, the resource protocol, and direction C unchanged. Stop
+      for a separate owner decision before any of those move.
 
 ### Related
 
@@ -59,8 +65,13 @@ conversion constraints. It does not migrate production encodings.
   checked-versus-trusted split and bridge constraints.
 - [Architecture direction on #4608](https://github.com/functionalscript/functionalscript/blob/677a51666d2d85930d1186df2953e07338b9bf01/doc/sasha-gil/ir/direction.md):
   the architecture contract. This task does not restate it.
+- [N4 preliminary crossing audit](https://github.com/functionalscript/functionalscript/blob/9fc6f81ddd525fa4e2762799c810d1c280c8581f/doc/sasha-gil/ir/nanbox-classifier.md):
+  ChatGPT's separation of representation, resource-domain, and
+  conversion contracts. This task does not replace that design.
 - [V3 experiment](../../../doc/sasha-gil/ir/representation-v3.md):
   independent providers and the current public `bits` imports.
+- [#4618](https://github.com/functionalscript/functionalscript/pull/4618):
+  isolated V3 tree this documentation stacks on.
 - [Abstract value construction](./abstract-value-construction.md):
   later work on checker encodings; not this experiment.
 - [Composition boundaries](./composition-boundaries.md): generic linking

@@ -3,17 +3,18 @@
 **Architecture approval recorded on #4608.** The owner's approval of
 recommendation B and a composition-private bridge is in
 [direction.md](https://github.com/functionalscript/functionalscript/blob/677a51666d2d85930d1186df2953e07338b9bf01/doc/sasha-gil/ir/direction.md)
-at `677a51666d2d85930d1186df2953e07338b9bf01`. This branch does not
-carry that architecture note. This note remains the experiment report:
+at `677a51666d2d85930d1186df2953e07338b9bf01`. The `direction.md` on
+this isolated tree does not carry that approval paragraph. This note
+remains the experiment report:
 sealed IR for the value operations, a small static contract at
 composition when more than one provider can be selected, and no new
 type former for this example. The experiment exposed `bits` on the
 provider ABI. The approved direction keeps the word opaque to ordinary
 clients of that ABI, so the next bridge is private to composition.
 Today's import interface does not enforce that. The checked
-obligations, trusted provider contract, and bridge constraints for
-that experiment are in
+obligations, trusted provider contract, and experiment limits are in
 [representation-v3-decision.md](./representation-v3-decision.md).
+ChatGPT owns the bridge design.
 
 ## Integrated source
 
