@@ -160,16 +160,16 @@ no longer need all of it):
 
 **values**
 
-- [x] [`spec/values/README.md`](../values/README.md) — split in the values batch
-- [ ] [`spec/values/arrays/README.md`](../values/arrays/README.md) — status, stub, wording, repository links
-- [ ] [`spec/values/arrays/holes/README.md`](../values/arrays/holes/README.md) — status, repository links
-- [x] [`spec/values/bigints/README.md`](../values/bigints/README.md) — split in the values batch
-- [x] [`spec/values/numbers/README.md`](../values/numbers/README.md) — split in the values batch
-- [ ] [`spec/values/objects/README.md`](../values/objects/README.md) — status, wording, repository links, dev-site links
-- [ ] [`spec/values/objects/proto-key/README.md`](../values/objects/proto-key/README.md) — status, repository links
-- [x] [`spec/values/strings/README.md`](../values/strings/README.md) — split in the values batch
-- [x] [`spec/values/strings/apostrophe-escape/README.md`](../values/strings/apostrophe-escape/README.md) — split in the values batch
-- [x] [`spec/values/template-literals/README.md`](../values/template-literals/README.md) — split in the values batch
+- [x] [`spec/values/README.md`](../values/README.md) — split with the rest of the values chapter
+- [x] [`spec/values/arrays/README.md`](../values/arrays/README.md) — split with the rest of the values chapter
+- [x] [`spec/values/arrays/holes/README.md`](../values/arrays/holes/README.md) — split with the rest of the values chapter
+- [x] [`spec/values/bigints/README.md`](../values/bigints/README.md) — split with the rest of the values chapter
+- [x] [`spec/values/numbers/README.md`](../values/numbers/README.md) — split with the rest of the values chapter
+- [x] [`spec/values/objects/README.md`](../values/objects/README.md) — split with the rest of the values chapter
+- [x] [`spec/values/objects/proto-key/README.md`](../values/objects/proto-key/README.md) — split with the rest of the values chapter
+- [x] [`spec/values/strings/README.md`](../values/strings/README.md) — split with the rest of the values chapter
+- [x] [`spec/values/strings/apostrophe-escape/README.md`](../values/strings/apostrophe-escape/README.md) — split with the rest of the values chapter
+- [x] [`spec/values/template-literals/README.md`](../values/template-literals/README.md) — split with the rest of the values chapter
 
 ### Related
 
