@@ -61,6 +61,7 @@ const pages = [
     page('spec/a/x')('# Section X\n'),
     page('spec/b')('# Chapter B\n'),
     page('spec/c')('# Chapter C\n'),
+    page('spec/named.md')('# Named\n'),
     page(outputFormats)('# Output\n'),
 ]
 
@@ -134,15 +135,15 @@ export const proof = {
         ['a', { href: '/prose' }, 'prose'],
         ['ul', ['li', ['a', { href: '/one' }, 'one'], ['a', 'none']], ['li', ['p', ['a', { href: '/two' }, 'two']]]]]]),
     ['/one', '/two']),
-    // Listed first, in list order; then the rest, in the walk's order; never
-    // a document.
+    // Listed first, in list order; then the rest, in the walk's order, a
+    // directory's documents among them.
     sectionsOf: () => {
         const [root] = pages
         assert(root !== undefined, 'root')
-        assertStructurallySame(sectionsOf(pages)(root).map(p => p.path), ['spec/a', 'spec/b', 'spec/c'])
+        assertStructurallySame(sectionsOf(pages)(root).map(p => p.path), ['spec/a', 'spec/b', 'spec/c', 'spec/named.md'])
         // Unlisted, they keep the order they came in.
         const unlisted = { ...root, links: [] }
-        assertStructurallySame(sectionsOf(pages.toReversed())(unlisted).map(p => p.path), ['spec/c', 'spec/b', 'spec/a'])
+        assertStructurallySame(sectionsOf(pages.toReversed())(unlisted).map(p => p.path), ['spec/named.md', 'spec/c', 'spec/b', 'spec/a'])
     },
     panel: {
         // The chapter the page is in is open to its sections, and the page is marked.
@@ -155,6 +156,11 @@ export const proof = {
             assert(text.includes('<summary><h2>Reference</h2></summary>'), text)
             assert(text.includes('<a href="/specification/cli/index.html">CLI Reference</a>'), text)
             assert(text.includes('<a href="/specification/command-line/output/index.html">Output formats</a>'), text)
+        },
+        // A document is a section of its directory, like a subdirectory's page.
+        asDocument: () => {
+            const text = html(/** @type {readonly Element[]} */ (panel(pages)('specification/named')))
+            assert(text.includes('<li><a href="/specification/named/index.html" aria-current="page">Named</a></li>'), text)
         },
         // On the CLI reference, it is the one marked, and no chapter is open.
         onTheReference: () => {
