@@ -2,8 +2,11 @@
  * Host adapter that brackets an IR Heap's `enter` / `leave` / `note_throw` /
  * `recover` beside a counting host's keep/recover (and, when wired into
  * NaNVM, beside its mark stack). Pure host effect boundary — no business
- * logic. `note_throw` runs at throw recording / before `thrown()`; `recover`
- * revokes `mark+1..=at` from that snapshot (or admits-now on a misuse trap).
+ * logic. A linked program notes an IR throw itself, so the slot's
+ * `note_throw` is a no-op; a standalone heap still exports it, and the host
+ * calls it before `thrown()`. `recover` revokes roots born after the mark
+ * and up to the admit count noted at the throw. A root the host takes after
+ * the throw survives. A misuse trap uses the admit count at recovery.
  *
  * @import { Counting } from '../../l0/host/types.ts'
  * @import { IrHeapBracket, IrHeapSlot } from './types.ts'

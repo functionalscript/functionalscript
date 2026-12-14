@@ -9,9 +9,9 @@ picked A with strict refusal; option C is this task, for later.
 ### Problem
 
 [`module.mjs`](../module.mjs) is two hosts in one file. A linked program
-takes the 9 imports of the host's contract (`memory`, `table`,
+takes the 10 imports of the host's contract (`memory`, `table`,
 `data_base`, `table_base`, `dup_ref`, `drop_ref`, `length`, `call`,
-`text`). Every other row (`make_string`, `make_bigint`, Words, the
+`text`, `same_ref`). Every other row (`make_string`, `make_bigint`, Words, the
 Containers builders, `kind`, `to_f64`, `same`, `throw`, `make_function`,
 `frame`, and host cells of kinds 4-7) is the L0 view that only modules
 that are not programs reach, in unit proofs. Today the line between them

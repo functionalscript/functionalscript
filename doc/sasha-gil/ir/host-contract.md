@@ -1,13 +1,13 @@
 # The JavaScript host's contract (S3)
 
-**Status:** decided, 2026-12-14 (Sasha picked C1-C6), for independent review. Source baseline:
+**Status:** decided, 2026-12-14 (Sasha picked C1-C7), for independent review. Source baseline:
 `claude/project-thread-o0hh9r-s2nibbles` at `0cd4012b13` (S2 done, #4567).
 Stream S3 of [after-step-7.md](./after-step-7.md#s3-a-host-contract-of-its-own-after-s2-step-1).
 Decisions [C1-C7](#7-decisions) were picked by Sasha on 2026-12-14; [§9](#9-follow-up-prs) lists the PRs that carry them out.
 
 This note states what a host and a linked program promise each other, now
 that no Rust is left between them. It names the parties, the values that
-cross, the 9 imports a program takes, the exports a host may call, and seven
+cross, the 10 imports a program takes, the exports a host may call, and eight
 rules (identity, ownership transfer, borrowing, duplication, release,
 callback lifetime, recovery). A smaller import list is not the contract; the
 rules are. Renaming (`fjs:l0`, `count`) is a separate PR once this is stable
@@ -161,6 +161,9 @@ host recover does not free a cell an IR closure captured.
   `heap.recover_to(depth)` after reading the throw. At the top, a recover
   returns the Heap to depth 0: every owner born in the abandoned frames is
   freed, roots taken inside them are revoked, `hold` entries survive.
+  An IR throw notes the admit count at the throw. Recovery then revokes
+  only roots born after the call's mark and up to that count. A root the
+  host takes after the throw survives.
 - A throw while a throw is held is refused (`a throw after a throw`).
 
 **R8. Trap text.** An IR misuse or a failed check is a bare
@@ -175,7 +178,7 @@ The counting host still implements the full L0 view for non-programs:
 `make_string`, `make_bigint`, `sign`/`read_words`/`scratch` (Words),
 `undefined`/`null`/`true`/`false`, `kind`, `to_f64`/`from_f64`,
 `to_bool`/`from_bool`, `same`, `unit`, `dup`/`drop`, `kind_ref`,
-`same_ref`, the Containers builders, `make_function`/`frame`, `throw`, and
+the Containers builders, `make_function`/`frame`, `throw`, and
 cells of kinds 4-7 (host strings, bigints, arrays, objects). The loader
 offers no `fjs:l1-native` (no program imports it since 7d4): a module that
 imports it fails to instantiate unless the proof passes those rows itself.
@@ -241,7 +244,7 @@ Each had a recommendation; Sasha's pick is marked.
 
 ## 8. The rename (after this note)
 
-Once C1-C6 are picked and the note is merged: rename the import module
+Once C1-C7 are picked and the note is merged: rename the import module
 `fjs:l0` and the host functions' imports to names of the contract (for
 example `fjs:host` with `fn_dup`, `fn_drop`, `fn_length`, `fn_text`,
 `fn_call`), and `count/` to a JavaScript host. That PR changes names only
