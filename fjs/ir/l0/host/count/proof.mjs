@@ -200,6 +200,16 @@ export const proof = {
         assertEq(h2.imports.same_ref(s0, s1), 1)
         h.imports.drop_ref(a0)
         assertEq(cells(h), '0:1,1:1')
+        // R1: the same function handed in twice is two cells, and `same_ref` compares the functions.
+        const f = () => 1
+        const program = counting([f, f])
+        const [f0, f1] = program.first
+        assert(f0 !== f1)
+        assertEq(cells(program), '0:1,1:1')
+        assertEq(program.imports.same_ref(f0, f1), 1)
+        program.imports.drop(f0)
+        program.imports.drop(f1)
+        assertEq(cells(program), '')
     },
     // The memory holds a module's data segments at data_base, past bytes that the host keeps, and make_string makes a cell
     // of the UTF-16 units at an address, the low byte of each first.

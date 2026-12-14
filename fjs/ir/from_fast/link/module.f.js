@@ -455,7 +455,11 @@ export const linkString = stringModule => program => {
 /** The name of a Heap function or constant in a program that links it: `heap.alloc`. @type {(name: string) => string} */
 export const linkedHeapName = name => `heap.${name}`
 
-const heapHostNames = /** @type {const} */ (['enter', 'leave', 'note_throw', 'recover', 'depth', 'recover_to', 'root', 'hold', 'park', 'unroot', 'has_thrown', 'take_thrown'])
+/** Heap functions a link keeps even when the program never names them: the brackets, the recovery, and the root table. */
+const heapKeptNames = /** @type {const} */ (['enter', 'leave', 'note_throw', 'recover', 'depth', 'recover_to', 'root', 'hold', 'park', 'unroot', 'has_thrown', 'take_thrown'])
+
+/** Heap exports the host contract lets a host call. The brackets and `park` stay linked and unexported (C4). */
+const heapHostNames = /** @type {const} */ (['depth', 'recover_to', 'root', 'hold', 'unroot', 'has_thrown', 'take_thrown'])
 
 /** Heap exports supplied by the linker for host coordination. */
 export const linkedHeapHostNames = heapHostNames.map(linkedHeapName)
@@ -508,7 +512,7 @@ export const linkHeap = heapModule => program => {
     }
     // The host brackets and every crossing's copy rely on these, whether or not the program names them: an arena
     // without one would link with no error, and its crossings would copy unchecked.
-    const absent = [...heapHostNames, 'check'].find(name => !arenaFns.includes(name))
+    const absent = [...heapKeptNames, 'check'].find(name => !arenaFns.includes(name))
     if (absent !== undefined) { return error(`the Heap arena has no ${absent}`) }
     const withoutHeap = program.imports.filter(([k]) => k !== 'Heap')
     // Arena imports the program lacks (Memory, Metrics, …): keep the
@@ -523,7 +527,7 @@ export const linkHeap = heapModule => program => {
         // Host brackets call these beside NaNVM enter/leave/recover; keep
         // them even when the program body never names Heap.root/enter, and
         // `check`, which a crossing's copy of an IR string reads through.
-        roots: [...heapHostNames, 'check'],
+        roots: [...heapKeptNames, 'check'],
     })(heapModule, program)
     if (m[0] === 'error') { return m }
     // The Heap interface's alloc counts new; the arena bodies do not carry that
@@ -538,8 +542,8 @@ export const linkHeap = heapModule => program => {
         : m[1].functions.map(([k, f]) => k === alloc
             ? /** @type {const} */ ([k, { ...f, counts: /** @type {const} */ ('new') }])
             : /** @type {const} */ ([k, f]))
-    // Host `irHeap` brackets need WASM exports, not only merged bodies: keep
-    // enter/leave/recover (and the bit-level root ops) on the instance.
+    // The host calls depth, recover_to, and the root ops. enter, leave,
+    // note_throw, recover, and park stay linked and unexported (C4).
     const hostHeap = linkedHeapHostNames
         .filter(name => functions.find(([k]) => k === name) !== undefined
             && !program.exports.includes(name))
