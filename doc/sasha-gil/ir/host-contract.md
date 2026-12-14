@@ -201,7 +201,8 @@ Each has a recommendation; nothing here is decided.
   nothing of an IR refusal. B: a misuse stores a reason code in the Heap's
   meta before `unreachable`, and the host reads `heap.trap_reason` (one
   store per trap site, only on the failing path; a separate PR with a size
-  and timing report).
+  and timing report). **Picked 2026-12-14: A**, with B planned in
+  [trap-text.md](../../../fjs/ir/todo/trap-text.md).
 - **C4. Host-visible exports.** A (recommended): the linker stops exporting
   `heap.enter`, `leave`, `note_throw`, `recover` and `park` (no host calls
   them), so the export list is §4. B: keep them for proofs.
