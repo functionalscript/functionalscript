@@ -514,11 +514,12 @@ const functionText = (expression, renderBlock, context, fn) => {
     const self = fn.self === null || context.binding === null || context.runtime || captured ? [] : [/** @type {const} */ ([fn.self, context.binding])]
     /** @type {Context} */
     const initial = { ...context, aliases: [...aliases, ...self], binding: null, external: false }
-    // A parameter past the function's `length` is written with the default
-    // an omitted argument is read as, which is what ends the count.
+    // A parameter past the function's `length` is written with its
+    // default, which is what ends the count.
     const length = lengthOf(fn)
     const params = [
-        ...fn.parameters.map((id, index) => index < length ? declared(initial, id) : `${declared(initial, id)}=${context.spelling.primitive(undefined)}`),
+        ...fn.parameters.map((id, index) => index < length ? declared(initial, id)
+            : `${declared(initial, id)}=${context.spelling.primitive(fn.defaults?.[Number(index - length)])}`),
         ...fn.rest === null ? [] : [`...${declared(initial, fn.rest)}`],
     ].join(',')
     // A capture is read by the name it is captured under, where the body

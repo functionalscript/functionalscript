@@ -9,7 +9,7 @@
  */
 
 import { assertNotNullish } from '../../../../asserts/module.f.js'
-import { isSpread } from '../../module.f.js'
+import { hasDefault, isSpread } from '../../module.f.js'
 import { countNodes, exitValues, foldNodes, mapOwnBlocks, mapOwnValues, mapValues, reads } from '../../control/module.f.js'
 import { invocationRootOf } from '../../../../edag/from_fast/loop/root/module.f.js'
 import { empty, mapGet, mapSet } from '../../../../types/map/module.f.js'
@@ -42,6 +42,9 @@ const returns = countNodes(node => isBlock(node) && node.exit[0] === 'return')
  * @type {(loops: boolean) => (fn: FastFunction, count: number) => ((initial: readonly Value[]) => _Body) | null}
  */
 const bodyOf = loops => (fn, count) => {
+    // a default is taken at the function's entry, which a body standing
+    // at the call has none of: such a function is left as it is
+    if (hasDefault(fn)) { return null }
     const loop = loopOf(fn)
     if (loop !== null) {
         return count === loop.parameters.length

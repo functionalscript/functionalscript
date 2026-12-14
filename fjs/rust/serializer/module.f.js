@@ -22,7 +22,7 @@ import { error, mapOk, ok, okList, okThen, unwrap } from '../../types/result/mod
 import { helperLength, isHelper, isStatic, staticText } from '../../edag/module.f.js'
 import { identity } from '../../types/function/module.f.js'
 import { chunksText, tagged } from '../../text/marked/module.f.js'
-import { lengthOf } from '../../js/ast/module.f.js'
+import { hasDefault, lengthOf } from '../../js/ast/module.f.js'
 import { _helperText } from '../../js/ast/serializer/intrinsic/module.f.js'
 import { _resolve } from '../../js/ast/serializer/names/module.f.js'
 import { pushAll, walk } from '../../types/stack_walk/module.f.js'
@@ -552,7 +552,10 @@ const namedDescriptor = (s, st) => {
 const functionBody = (s, fn, descriptor) => {
     // A shared prepared body can belong to distinct inline statics. Bind this occurrence's address.
     const self = descriptor === undefined || fn.self === null ? [] : [`${s.tokens.keyword('let')} _descriptor = &${descriptor};`]
-    const rest = fn.rest === null ? [] : [`${s.tokens.keyword('let')} ${binding(s, fn.rest)}: Any = Any::rest(_args, ${s.tokens.number(`${lengthOf(fn)}`)}).to_any();`]
+    // A parameter past the `length` reads its argument, which is
+    // `undefined` where the call gave none: the one default written here.
+    assert(!hasDefault(fn), 'a parameter default is not written in Rust yet')
+    const rest = fn.rest === null ? [] : [`${s.tokens.keyword('let')} ${binding(s, fn.rest)}: Any = Any::rest(_args, ${s.tokens.number(`${fn.parameters.length}`)}).to_any();`]
     const [lines, uses] = completedBlock(s, fn, 'function')
     const dynamicFrame = staticCaptures(s, fn) === undefined && (frameCaptures(fn).length > 0 || s.runtime !== null || carried(s, fn).length > 0)
     const frame = dynamicFrame ? [`${s.tokens.keyword('let')} _frame = Function::frame(_self);`] : []

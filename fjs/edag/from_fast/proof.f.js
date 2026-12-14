@@ -653,6 +653,12 @@ export const proof = {
         assertStructurallySame(lowerBlock({ statements: [], exit: ['return', target, 5] }), { exp: 5, anchors: [] })
         assertStructurallySame(fromFast({ statements: [], exit: ['throw', 7] }), ['throw', 7])
     },
+    // A default is the function node's `option`, and a rest array beside
+    // one starts after it: refused until they are written to the node.
+    defaults: {
+        value: { throw: () => fromFast(result(['function', { target, parameters: [id(33)], defaults: [1], rest: null, self: null, captures: [], body: result(1) }])) },
+        rest: { throw: () => fromFast(result(['function', { target, parameters: [id(33)], defaults: [undefined], rest: id(34), self: null, captures: [], body: result(1) }])) },
+    },
     functions: () => {
         const a = id(33)
         const b = id(34)
@@ -662,12 +668,14 @@ export const proof = {
         assertStructurallySame(fromFast(result(['function', fn])), ['=>', 1, [], ['[]', [['arg', 0], ['rest'], ['self']]]])
         assertStructurallySame(fromFast(result(['function', { ...fn, parameters: [], rest: null, self: null, body: result(1) }])), ['=>', 0, [], 1])
         // a parameter is its argument whatever the function's `length`,
-        // which is the count the function names where it names one
+        // which stops at the first one with a default
         const late = /** @type {FastFunction} */ ({ target, parameters: [a, b, c], rest: null, self: null, captures: [], body })
         assertStructurallySame(fromFast(result(['function', late])), ['=>', 3, [], ['[]', [['arg', 0], ['arg', 1], ['arg', 2]]]])
-        assertStructurallySame(fromFast(result(['function', { ...late, length: 1 }])), ['=>', 1, [], ['[]', [['arg', 0], ['arg', 1], ['arg', 2]]]])
-        assertStructurallySame(evaluate(['()', fromFast(result(['function', { ...late, length: 0 }])), [1, 2]]), [1, 2, undefined])
-        assertEq(evaluate(['.', fromFast(result(['function', { ...late, length: 0 }])), 'length']), 0)
+        assertStructurallySame(fromFast(result(['function', { ...late, defaults: [undefined, undefined] }])), ['=>', 1, [], ['[]', [['arg', 0], ['arg', 1], ['arg', 2]]]])
+        assertStructurallySame(evaluate(['()', fromFast(result(['function', { ...late, defaults: [undefined, undefined, undefined] }])), [1, 2]]), [1, 2, undefined])
+        assertEq(evaluate(['.', fromFast(result(['function', { ...late, defaults: [undefined, undefined, undefined] }])), 'length']), 0)
+        // every default `undefined`, the function is the one with none
+        assertStructurallySame(fromFast(result(['function', { ...late, defaults: [undefined] }])), ['=>', 2, [], ['[]', [['arg', 0], ['arg', 1], ['arg', 2]]]])
         const outer = id(36)
         const left = id(37)
         const right = id(38)

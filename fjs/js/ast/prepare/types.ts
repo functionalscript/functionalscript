@@ -27,9 +27,10 @@ export type Function = {
     readonly group?: readonly BindingId[]
     readonly target: FunctionTarget
     readonly parameters: readonly BindingId[]
-    /** How many of the parameters the function's `length` counts, where
-     * not all, as the normalized function names it. */
-    readonly length?: number
+    /** The default of each of the last parameters, as the normalized
+     * function names them, each a primitive: what is written in a
+     * parameter list. */
+    readonly defaults?: readonly Primitive[]
     readonly rest: BindingId | null
     readonly self: BindingId | null
     readonly captures: readonly Capture[]

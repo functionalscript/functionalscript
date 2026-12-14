@@ -9,6 +9,7 @@ import { tryModuleStringify } from '../../../compiler/serializer/module.f.js'
 import { fromFast } from '../../../edag/from_fast/module.f.js'
 import { freeLoopBindings } from '../../../edag/from_fast/control/module.f.js'
 import { foldNodes } from '../control/module.f.js'
+import { lengthOf } from '../module.f.js'
 import { analysis } from '../../../edag/analysis/module.f.js'
 import { memo } from '../../../edag/host/memo/module.f.js'
 import { toData } from '../../../edag/host/module.f.js'
@@ -258,15 +259,15 @@ export const proof = {
     // element of the rest array, which starts at the `length`, read once
     // before the slice the rest parameter is.
     parametersPastLength: () => {
-        /** @type {(source: string) => readonly [number, number | undefined, boolean, number]} */
+        /** @type {(source: string) => readonly [number, number, boolean, number]} */
         const shape = source => {
-            const { parameters, length, rest, body } = fn(source)
-            return [parameters.length, length, rest !== null, body.statements.length]
+            const made = fn(source)
+            return [made.parameters.length, lengthOf(made), made.rest !== null, made.body.statements.length]
         }
-        assertStructurallySame(shape('export default (a,b)=>[a,b];'), [2, undefined, false, 0])
+        assertStructurallySame(shape('export default (a,b)=>[a,b];'), [2, 2, false, 0])
         assertStructurallySame(shape('export default (a,b=1,c)=>[a,b,c];'), [3, 1, false, 1])
         assertStructurallySame(shape('export default (a=undefined,b)=>[a,b];'), [2, 0, false, 0])
-        assertStructurallySame(shape('export default (a,b=undefined,...r)=>[a,b,r];'), [1, undefined, true, 2])
+        assertStructurallySame(shape('export default (a,b=undefined,...r)=>[a,b,r];'), [1, 1, true, 2])
         /** @type {readonly (readonly [string, unknown])[]} */
         const cases = [
             ['const f=(a,b=1,c)=>[a,b,c];export default [f.length,f(),f(1,undefined,3),f(1,null,3),f(1,2)];', [1, [undefined, 1, undefined], [1, 1, 3], [1, null, 3], [1, 2, undefined]]],

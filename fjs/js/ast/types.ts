@@ -126,10 +126,15 @@ export type Function = {
     readonly target: FunctionTarget
     /** A parameter is its argument, `undefined` where the call passed fewer. */
     readonly parameters: readonly BindingId[]
-    /** How many of the parameters the function's `length` counts, the first
-     * ones, where it is not all of them. A function with a `rest` counts
-     * every one: its rest array starts where its `length` ends. */
-    readonly length?: number
+    /** The default of each of the last parameters, in order, where the
+     * function has optional parameters, and never empty: such a parameter
+     * is its argument, or the value of its default where the argument is
+     * `undefined`. A default is evaluated at the call, before the body and
+     * in order, and reads the parameters before its own, `self` and the
+     * captures. The function's `length` counts the parameters before the
+     * first of them, `lengthOf` in `module.f.js`. */
+    readonly defaults?: readonly Value[]
+    /** The arguments after the parameters, the optional ones included. */
     readonly rest: BindingId | null
     readonly self: BindingId | null
     readonly captures: readonly Capture[]

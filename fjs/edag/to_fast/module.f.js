@@ -16,7 +16,7 @@
 import { assert, assertNotNullish } from '../../asserts/module.f.js'
 import { argumentsRead, checked, identityAnalysis, itemOperand, mergeable, ownOperandsOf, scopeHolds, stepOperands } from '../analysis/module.f.js'
 import { keepsRecursion, loopOf } from '../loop/module.f.js'
-import { isSpread, mapOperator, operatorOperands } from '../../js/ast/module.f.js'
+import { isSpread, mapOperator, operatorOperands, undefinedDefaults } from '../../js/ast/module.f.js'
 import { mapOk, okThen } from '../../types/result/module.f.js'
 import { next } from '../../types/list/module.f.js'
 import { toArray } from '../../types/list/alt/module.f.js'
@@ -137,8 +137,6 @@ const terminal = block => {
 /** Deliver a result through the worklist, never through the host call stack. @type {<T>(done: Done<T>, value: T) => Work} */
 const deliver = (done, value) => () => done(value)
 
-/** The count a function names: its `length`, where that is not all its parameters. @type {(length: number, parameters: readonly BindingId[]) => { readonly length?: number }} */
-const counted = (length, parameters) => length === parameters.length ? {} : { length }
 
 /** @type {<T, U>(items: readonly T[], visit: (item: T, index: number, done: Done<U>) => Work, done: Done<readonly U[]>, index?: number, values?: readonly U[]) => Work} */
 const gather = (items, visit, done, index = 0, values = []) => () => index === items.length
@@ -283,7 +281,7 @@ export const fromAnalysis = (a, external = [], invocation = {}) => {
                             /** @type {FastFunction} */
                             const fn = {
                                 target: member.target, group: group.peers,
-                                parameters: member.parameters, ...counted(length, member.parameters), rest: uses.includes(member.rest) ? member.rest : null, self: null,
+                                parameters: member.parameters, ...undefinedDefaults(length, member.parameters.length), rest: uses.includes(member.rest) ? member.rest : null, self: null,
                                 captures: [
                                     ...group.slots.map((slot, j) => ({ binding: member.captures[Number(j)], value: /** @type {const} */ (['ref', slot]) })),
                                     ...group.peers.filter(peer => uses.includes(peer)).map(peer => ({ binding: peer, value: /** @type {const} */ (['ref', peer]) })),
@@ -322,7 +320,7 @@ export const fromAnalysis = (a, external = [], invocation = {}) => {
                         const context = contexts[Number(i)]
                         const body = assertNotNullish(at(String(i))(outer.functions))
                         return gather(node[2], (value, k, next) => valueOf(outer, bound, value, value => deliver(next, { binding: context.captures[Number(k)], value })), captures =>
-                            deliver(done, { parameters: body.parameters, ...counted(node[1], body.parameters), rest: body.rest, self: body.self, body: body.body, target: context.target, captures }))
+                            deliver(done, { parameters: body.parameters, ...undefinedDefaults(node[1], body.parameters.length), rest: body.rest, self: body.self, body: body.body, target: context.target, captures }))
                     }
                     const captures = node[2].flatMap(value => value instanceof Array && !has(value[1])(bound) && !isRead(a.nodes[Number(value[1])]) ? [value[1]] : [])
                     return gather(captures, (capture, _, next) => valueOf(context, bound, ['#', capture], value => deliver(next, /** @type {Statement} */ (['define', ids[Number(capture)], value, 'required']))), statements =>

@@ -21,7 +21,7 @@ import { toArray } from '../../types/list/alt/module.f.js'
 import { entry } from '../../types/object/entry/module.f.js'
 import { empty as noEntries, fromEntries as mapOf, mapEntries, mapGet, mapHas, mapSet, size as mapSize } from '../../types/map/module.f.js'
 import { fromValues as setOf, values as setValues } from '../../types/set/module.f.js'
-import { isSpread, lengthOf, mapOperator, operatorOperands } from '../../js/ast/module.f.js'
+import { hasDefault, isSpread, lengthOf, mapOperator, operatorOperands } from '../../js/ast/module.f.js'
 import { scalarLoopOf } from '../../js/ast/loop/module.f.js'
 import { invariantState } from '../../js/ast/loop/invariant/module.f.js'
 import { exitValues, freeLoopBindings } from '../../js/ast/control/module.f.js'
@@ -481,6 +481,12 @@ const exitedTask = owning => {
  */
 export const _prepareFunction = source => call(() => {
     if (source.parameters.length > maxLength) { throw 'a function exceeds the fixed-parameter limit' }
+    // A default is the function node's `option`, and a rest array beside
+    // one starts after it: neither is written to the node yet, and a
+    // parameter past the `length` is its argument alone, which is what a
+    // default of `undefined` makes it (`../todo/optional-parameters.md`).
+    if (hasDefault(source)) { throw 'a parameter default is not converted yet' }
+    if (source.defaults !== undefined && source.rest !== null) { throw 'a rest array after a parameter default is not converted yet' }
     return bind(liftReturnsTask(source.body, source.target), raw =>
         bind(normalizeMemoTask(_forwardReturns(raw, source.target), [], source.target, source.self), memoized =>
             bind(_owningTailCallsTask(memoized === source.body ? source : { ...source, body: memoized }), unmoved => bind(exitedTask(unmoved), owning => {

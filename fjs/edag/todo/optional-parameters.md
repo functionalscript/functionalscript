@@ -129,17 +129,34 @@ The details these leave open, proposed here:
 
 - **FAST** ([`../../js/ast/types.ts`](../../js/ast/types.ts)): a function
   takes `defaults`, one `Value` for each parameter past its `length`, in
-  place of the optional `length` it has now, which becomes
-  `parameters.length - defaults.length`. The sentence that a function with
-  a `rest` counts every parameter goes with it.
-- **Source output**: the default where it was written,
-  `($0,$1=42)=>[$0,$1]` and `($0,$1=1,...$2)=>[$0,$1,$2]`. The first
-  entry is always written with its `=`, which is what ends the `length`,
-  `$1=undefined` included; a later `['undefined']` is written bare,
-  `($0,$1=1,$2)=>…`.
+  place of the optional `length` it had, which is
+  `parameters.length - defaults.length`; its `rest` is the arguments
+  after every parameter. Done.
+
+  FAST has two sides, and a default is general on one only. Between the
+  source lowering and graph construction a default is any `Value`, and
+  [`../from_fast`](../from_fast/module.f.js) is its one reader. On the way
+  out [`../to_fast`](../to_fast/module.f.js) is the one producer, and
+  everything after it — the inliner, preparation, the source and Rust
+  writers, the IR — walks a function's body and nothing else of its
+  invocation. So `to_fast` writes an entry as a test at the entry of the
+  body, where the conditional is today, and those passes need nothing
+  new; each refuses a default other than `undefined` rather than read the
+  parameter as its argument alone.
+- **Source output**: first the test at the entry, as today,
+  `($0,$1=undefined)=>…`. Then the default where it was written, for an
+  entry that is a primitive: `to_fast` keeps it as the parameter's
+  default, a prepared function's defaults are primitives, and the output
+  is `($0,$1=42)=>[$0,$1]` and `($0,$1=1,...$2)=>[$0,$1,$2]`. Any other
+  entry stays a test: an expression in a parameter list would have every
+  pass over a function walk its defaults as it walks its body. The first
+  default is always written with its `=`, which is what ends the
+  `length`, `$1=undefined` included; a later `undefined` is written
+  bare, `($0,$1=1,$2)=>…`.
 - **Rust**: the test and the entry at the function's entry, where the body
   conditional is today, and `Any::rest(_args, length + option.length)`,
-  which takes its start already. The VM needs nothing new.
+  which takes its start already. The VM needs nothing new. A primitive
+  default kept by `to_fast` is a test against a literal there.
 - **Inlining** ([`../../js/ast/prepare/inline`](../../js/ast/prepare/inline/module.f.js),
   `inline` in [`../../ir/from_fast`](../../ir/from_fast/module.f.js)): a
   call that leaves an optional argument out takes the entry with no test;
@@ -219,14 +236,16 @@ Each a pull request, in this order; a consumer that cannot yet take an
       two; loop recovery keeps its recursion; and a counted evaluation
       bounds a call of one without counting its steps, as it does a group
       member's.
-- [ ] FAST: `defaults` in place of `length`, `from_fast` and `to_fast`
-      between the two forms, the source output, which a function's text
-      is written by, and `prepare`, the inliner and loop recovery carrying
-      them or keeping the function as it is.
+- [x] FAST: `defaults` in place of `length`, every default `undefined`
+      as the lowering and `to_fast` write them today, and every reader
+      refusing any other.
+- [ ] `from_fast` writes a function's defaults to its `option`, and
+      `to_fast` an entry as a test at the entry of the body, with the
+      rest array after the parameters: a function with an `option` then
+      has a text and an output.
 - [ ] Precompute over the entries: a closed entry computed once, and a
       function with an `option` capturing each value once, which the
       writers require of every function.
-- [ ] The writers: Rust and IR.
 - [ ] Source lowering in [`../../js/ast/sugar`](../../js/ast/sugar/module.f.js)
       writes `defaults` for every function, beside a rest parameter too;
       the body conditional, the `,` that kept it, `rest[k]` and
@@ -236,6 +255,9 @@ Each a pull request, in this order; a consumer that cannot yet take an
       [parameters](../../../spec/todo/3120-parameters.md) and
       [default parameters](../../../spec/todo/3125-default-parameters.md)
       corrected to the node.
+- [ ] The outputs spell a default that is a primitive: `to_fast` keeps
+      it, the source output writes `$1=42`, and the inliner, the Rust
+      writer and the IR take it.
 - [ ] Measure a function with a default beside a rest parameter, before
       and after, pinned to the two commits.
 

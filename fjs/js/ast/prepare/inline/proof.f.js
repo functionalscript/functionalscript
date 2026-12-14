@@ -170,6 +170,11 @@ export const proof = /** @type {const} */ ({
             exit: ['loop', { ...counting(ref(captured), [state], [ref(other)], ['return', helping, ref(state)]), results: [] }] } })
         // a loop that does not enter with the parameter
         keeps(helper({ ...loop, initial: [0] }))
+        // a default, which is taken at the function's entry and by no body
+        // standing at the call: of a loop, and of a function with a body
+        keeps({ ...fn, defaults: [1] })
+        keptEverywhere(returning([made({ ...fn, defaults: [1] })], called(0)))
+        keptEverywhere(returning([made({ ...pairing(), defaults: [1] })], called(0, 1)))
     },
     anotherCallKeepsTheHelper: () => {
         /** @type {readonly Statement[]} */

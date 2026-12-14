@@ -14,6 +14,7 @@ import { iface as arraysIface } from '../runtime/containers/module.f.js'
 import { errorTable } from './link/module.f.js'
 import { lower } from './module.f.js'
 import { inner, letter, only as onlyItem, pick } from './reads.f.js'
+import { programRuntime } from './stand_in.f.js'
 import { l1Runtime, runtime, sourceOf } from './testlib.f.js'
 import { bigints, rethrow, sign, textLength } from './throws.f.js'
 
@@ -265,6 +266,15 @@ export const proof = {
     functions: () => {
         assertEq(why(fa, fast('export const f = (...xs) => xs')), 'f: a rest parameter is not in this slice')
         assertEq(why(fa, fast('export const f = (a, b) => a')), 'f: the signature has one parameter, and the function 2')
+        // A default other than `undefined` is refused, where a parameter that the call gives no argument
+        // for would stand for `undefined`: by a function of the module, by one that is inlined, and by
+        // one that is a value.
+        const other = /** @type {const} */ ({ kind: 'function', index: 1 })
+        /** @type {FastFunction} */
+        const defaulted = { target: other, parameters: [a, x], defaults: [1], rest: null, self: null, captures: [], body: blk([], ['return', other, ['ref', x]]) }
+        assertEq(why(fab, exporting([], ['yield', [['object', [[':', 'f', ['function', defaulted]]]]]])), 'f: a parameter default is not in this slice')
+        assertEq(why(fa, module([['define', id(5), ['function', defaulted], 'required']], ['()', ['ref', id(5)], [['ref', a]]])), 'f: a parameter default is not in this slice')
+        assertEq(assertError(lower({}, programRuntime)(module([], ['function', defaulted]), [])), '#f1: a parameter default is not in this slice')
         assertEq(why(fa, module([], ['ref', id(99)])), 'f: a binding from outside the function is not in this slice')
         const capturing = /** @type {(v: Value) => Block} */ (v => exporting([], ['yield', [['object', [[':', 'f', ['function', fun(yields(1), [{ binding: x, value: v }])]]]]]]))
         // A binding that the module does not define holds its imports.

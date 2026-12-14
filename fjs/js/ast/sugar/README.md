@@ -28,9 +28,10 @@ evaluation demand to their already established value. Unused aliases of already
 established values are removed without introducing captures. Initializers and
 assignment computations remain required even if a later write discards their
 result. A parameter from the first default on is a parameter past the
-function's `length`, which the function then names beside its parameters; the
-default's test and alternative both read it, and a default of `undefined` adds
-no test. Beside a rest parameter it is an element of the rest array instead,
+function's `length`, which the function gives the default `undefined` in its
+`defaults`; the default it was written with is a test in the body, whose test
+and alternative both read the parameter, and a default of `undefined` adds no
+test. Beside a rest parameter it is an element of the rest array instead,
 which starts at the `length`: that read is established once before default
 selection, and both the test and the alternative name that binding.
 

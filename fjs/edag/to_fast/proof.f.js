@@ -23,6 +23,7 @@ import { call } from '../host/call/module.f.js'
 import { read } from '../host/property/module.f.js'
 import { same } from '../host/semantics/module.f.js'
 import { ok } from '../../types/result/module.f.js'
+import { lengthOf } from '../../js/ast/module.f.js'
 import { prepare } from '../../js/ast/prepare/module.f.js'
 import { collisions, declared } from '../../js/ast/unique/module.f.js'
 import { _independentTailRecipes } from './tail/fixtures.f.js'
@@ -373,10 +374,10 @@ export const proof = {
             const a = assertOk(identityAnalysis(graph))
             return functionFromAnalysis(a, /** @type {readonly ['#', number]} */ (a.root)[1])
         }
-        /** @type {(graph: Exp, parameters: number, length: number | undefined, rest: boolean) => void} */
+        /** @type {(graph: Exp, parameters: number, length: number, rest: boolean) => void} */
         const shaped = (graph, parameters, length, rest) => {
             const fn = functionOf(graph)
-            assertStructurallySame([fn.parameters.length, fn.length, fn.rest !== null], [parameters, length, rest])
+            assertStructurallySame([fn.parameters.length, lengthOf(fn), fn.rest !== null], [parameters, length, rest])
         }
         /** @type {Exp} */
         const late = ['=>', 1, [], ['[]', [['arg', 0], ['arg', 2]]]]
@@ -384,10 +385,10 @@ export const proof = {
         roundTrip(late)
         shaped(['=>', 0, [], ['arg', 0]], 1, 0, false)
         roundTrip(['=>', 0, [], ['arg', 0]])
-        shaped(['=>', 2, [], ['arg', 0]], 2, undefined, false)
+        shaped(['=>', 2, [], ['arg', 0]], 2, 2, false)
         /** @type {Exp} */
         const beside = ['=>', 1, [], ['[]', [['arg', 2], ['rest']]]]
-        shaped(beside, 1, undefined, true)
+        shaped(beside, 1, 1, true)
         assertStructurallySame(fromFast(assertOk(toFast(beside))), ['=>', 1, [], ['[]', [['.', ['rest'], 1], ['rest']]]])
         // a call of the function itself passes each parameter, and one it
         // leaves out is `undefined` in the next round
@@ -403,7 +404,7 @@ export const proof = {
         assertStructurallySame(assertOk(analysis(fromFast(assertOk(toFast(['[]', [['fn', group, 0], ['fn', group, 1]]]))))), assertOk(analysis(['[]', [['fn', members, 0], ['fn', members, 1]]])))
         const a = assertOk(identityAnalysis(['fn', group, 0]))
         const member = functionFromAnalysis(a, /** @type {readonly ['#', number]} */ (a.root)[1])
-        assertStructurallySame([member.parameters.length, member.length, member.rest], [2, 1, null])
+        assertStructurallySame([member.parameters.length, member.defaults, member.rest], [2, [undefined], null])
     },
     loops: () => {
         /** @type {(next: Exp) => Exp} */

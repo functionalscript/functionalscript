@@ -47,15 +47,15 @@ const sourceFunction = fn => {
 }
 
 export const proof = {
-    // The count a function names, where its `length` is not all of its
-    // parameters, is the prepared function's as it stands.
-    namedLength: () => {
+    // The defaults a function names, where its `length` is not all of its
+    // parameters, are the prepared function's as they stand.
+    namedDefaults: () => {
         const target = /** @type {const} */ ({ kind: 'function', index: 0 })
         /** @type {NormalFunction} */
         const fn = { target, parameters: [id(0), id(1)], rest: null, self: null, captures: [], body: { statements: [], exit: ['return', target, ['array', [['ref', id(0)], ['ref', id(1)]]]] } }
         assertStructurallySame(prepareFunction(fn), fn)
-        assertStructurallySame(prepareFunction({ ...fn, length: 1 }), { ...fn, length: 1 })
-        assertStructurallySame(sourceFunction({ ...fn, length: 0 }), { ...fn, length: 0 })
+        assertStructurallySame(prepareFunction({ ...fn, defaults: [undefined] }), { ...fn, defaults: [undefined] })
+        assertStructurallySame(sourceFunction({ ...fn, defaults: [1, 'a'] }), { ...fn, defaults: [1, 'a'] })
     },
     sourceTerminalThrowsExitWithoutWritingStateOrResultSlots: () => {
         const target = /** @type {LoopTarget} */ ({ kind: 'loop', index: 0 })

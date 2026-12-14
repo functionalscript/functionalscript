@@ -17,7 +17,7 @@
 
 import { error, ok, unwrap } from '../../../types/result/module.f.js'
 import { assert, assertNotNullish } from '../../../asserts/module.f.js'
-import { mapOperator, nullishTest, operatorOperands } from '../module.f.js'
+import { mapOperator, nullishTest, operatorOperands, undefinedDefaults } from '../module.f.js'
 import { foldNodes, hasLoopTransfer } from '../control/module.f.js'
 import { returnedBlock, hasRetainedReturn } from './completion/module.f.js'
 import { _exposeOperands } from '../returns/module.f.js'
@@ -344,8 +344,9 @@ const functionValueWith = (normalizedBlock, stateTask) => (source, environment, 
     const sources = captureSources(context, source)
     // A parameter from the first default on is a parameter as the ones
     // before it are, read where the call passed it and `undefined` where
-    // not, and only `length` stops short of it. Beside a rest parameter it
-    // is an element of the rest array instead, which starts at `length`.
+    // not, which is its default here: the one it was written with is a
+    // test in the body. Beside a rest parameter it is an element of the
+    // rest array instead, which then starts at the function's `length`.
     const count = source.rest === null ? source.parameters.length : source.length
     const parameters = bindings(next, count)
     const rest = next + count
@@ -382,7 +383,7 @@ const functionValueWith = (normalizedBlock, stateTask) => (source, environment, 
     const body = { statements: [...current.statements, ...normalized.statements], exit: normalized.exit }
     const used = references(body)
     return [{
-        target: source.target, parameters, ...count === source.length ? {} : { length: source.length },
+        target: source.target, parameters, ...undefinedDefaults(source.length, count),
         rest: used.includes(rest) ? rest : null, self: used.includes(self) ? self : null,
         captures: captures.filter(capture => used.includes(capture.binding)),
         body: { ...body, exit: completion.normal && body.exit[0] === 'yield' ? ['return', source.target, body.exit[1][0]] : body.exit },

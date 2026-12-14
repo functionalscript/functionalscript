@@ -197,10 +197,17 @@ import { iface as arraysIface } from '../runtime/containers/module.f.js'
 import { link, linkAny, linkBrackets, linkHeap, linkString, linkedName, rootConstants, uses } from './link/module.f.js'
 import { show } from '../print/module.f.js'
 import { fromUnitTerm, localOf, paramsOf, tags, viewFunctions, viewTerm } from './view/module.f.js'
-import { lengthOf, logicalChoice } from '../../js/ast/module.f.js'
+import { hasDefault, lengthOf, logicalChoice } from '../../js/ast/module.f.js'
 
 /** A count in a message: `one parameter`, `2 values`. @type {(k: number, noun: string) => string} */
 const count = (k, noun) => k === 1 ? `one ${noun}` : `${k} ${noun}s`
+
+/**
+ * Why a function with a default other than `undefined` is refused: a
+ * parameter that the call gives no argument for stands for `undefined`
+ * here, and for nothing else.
+ */
+const noDefault = 'a parameter default is not in this slice'
 
 /** The static functions that are operators of the IR. @type {(id: string) => OpName | null} */
 const staticOp = id => id === 'Math.sqrt' ? 'sqrt' : id === 'Math.abs' ? 'abs' : null
@@ -626,6 +633,7 @@ const inlineTerms = (lowerValue, scope, f, xs, resolve) => {
 const inline = (lowerValue, scope, f, vs, resolve) => {
     const no = refuse(scope)
     if (f.self !== null || scope.inlining.includes(f)) { return no('a function that calls itself is not in this slice') }
+    if (hasDefault(f)) { return no(noDefault) }
     const p = f.parameters.length
     const least = lengthOf(f)
     // A function with a rest parameter, or with a parameter past its
@@ -1684,6 +1692,7 @@ const lowerFn = ({ functions, imports, constants, closureOf }, capture) => ([nam
     /** @type {(message: string) => Result<never, string>} */
     const no = message => error(`${name}: ${message}`)
     if (f.rest !== null) { return no('a rest parameter is not in this slice') }
+    if (hasDefault(f)) { return no(noDefault) }
     if (f.parameters.length !== params.length) {
         return no(`the signature has ${count(params.length, 'parameter')}, and the function ${f.parameters.length}`)
     }
@@ -1739,6 +1748,7 @@ const restOf = (how, args, p) => {
  * @type {(context: _Context, module: (v: Value) => Result<_Meaning, string>) => (entry: readonly [FastFunction, _Closure]) => Result<readonly [string, Fn], string>}
  */
 const lowerClosure = ({ functions, imports, constants, closureOf }, module) => ([f, c]) => {
+    if (hasDefault(f)) { return error(`${c.code}: ${noDefault}`) }
     const self = get('#self')
     const args = get('#args')
     /** @type {readonly Term[]} */

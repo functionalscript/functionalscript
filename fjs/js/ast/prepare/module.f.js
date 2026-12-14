@@ -347,6 +347,13 @@ const functionValue = (prepareBlock, prepareValue, source, context) => call(() =
     // A loop helper a source function calls once, at its exit, is its own
     // loop. Code preparation has inlined every function of one use already.
     const input = context.sourceLoops ? _inlineLoop(source) : source
+    // A default is written in a parameter list, where only a primitive
+    // is: any other is a test in the body by the time a function is
+    // prepared, as `to_fast` makes it.
+    const defaults = source.defaults?.map(value => {
+        assert(!(value instanceof Array), 'a default that is no primitive is not prepared')
+        return value
+    })
     // One count runs through a preparation: the fresh self, the memo cells
     // and the two joins' continuations are numbered from this region's
     // count, and its slots after them.
@@ -379,8 +386,8 @@ const functionValue = (prepareBlock, prepareValue, source, context) => call(() =
             ? { ...body.value, exit: /** @type {Exit} */ (['return', value.target, result]) } : body.value
         // field by field: the normalized function may carry the one its
         // text is written from, which is not this prepared function's
-        const { group, target, parameters, length, rest, self } = value
-        return done({ value: { ...group === undefined ? {} : { group }, target, parameters, ...length === undefined ? {} : { length }, rest, self, captures, body: completed, ...text }, statements: prepared.statements, next: body.next })
+        const { group, target, parameters, rest, self } = value
+        return done({ value: { ...group === undefined ? {} : { group }, target, parameters, ...defaults === undefined ? {} : { defaults }, rest, self, captures, body: completed, ...text }, statements: prepared.statements, next: body.next })
     })
     })
 })

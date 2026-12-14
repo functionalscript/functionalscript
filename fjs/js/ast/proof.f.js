@@ -6,7 +6,7 @@
  */
 
 import { assert, assertEq, assertStructurallySame } from '../../asserts/module.f.js'
-import { analyzeBindings, isSpread, lengthOf, logicalChoice, mapOperator, nullishTest, operatorOperands, unskipped } from './module.f.js'
+import { analyzeBindings, hasDefault, isSpread, lengthOf, logicalChoice, mapOperator, nullishTest, operatorOperands, undefinedDefaults, unskipped } from './module.f.js'
 import { generate } from '../../types/array/module.f.js'
 
 /** @type {(value: Value) => Block} */
@@ -38,14 +38,21 @@ export const proof = {
         ]
         for (const [operator, count] of cases) { assertEq(unskipped(operator), count) }
     },
-    // A function counts every parameter but where it names how many: the
-    // ones after them are read as the others are, and `length` stops short.
+    // A function counts every parameter before the first with a default:
+    // the ones from it on are read as the others are, and `length` stops
+    // short.
     functionLength: () => {
         /** @type {FastFunction} */
         const fn = { target: { kind: 'function', index: 0 }, parameters: [0, 1], rest: null, self: null, captures: [], body: yielded(undefined) }
         assertEq(lengthOf(fn), 2)
-        assertEq(lengthOf({ ...fn, length: 1 }), 1)
-        assertEq(lengthOf({ ...fn, length: 0 }), 0)
+        assertEq(lengthOf({ ...fn, defaults: [1] }), 1)
+        assertEq(lengthOf({ ...fn, defaults: [undefined, 1] }), 0)
+        // a default other than `undefined` is one a reader has to take
+        assert(!hasDefault(fn) && !hasDefault({ ...fn, defaults: [undefined] }))
+        assert(hasDefault({ ...fn, defaults: [undefined, null] }))
+        // the defaults of the parameters past a `length`, each `undefined`
+        assertStructurallySame(undefinedDefaults(2, 2), {})
+        assertStructurallySame(undefinedDefaults(0, 2), { defaults: [undefined, undefined] })
     },
     spreadItems: () => {
         const spread = /** @type {typeof isSpread<Value>} */ (isSpread)

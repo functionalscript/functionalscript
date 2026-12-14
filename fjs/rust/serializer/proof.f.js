@@ -208,19 +208,32 @@ export const proof = {
         assert(itself.includes('Any::call_refs(&Function::from_static(_descriptor).to_any(), &[&f64_any('), itself)
         assert(text(['()', 1, []]).startsWith('Any::call_refs(&f64_any('))
     },
-    // A function's `length` is the count it names where it names one, for
-    // a function that captures nothing and for one that captures: a
+    // A function's `length` stops at its first parameter with a default,
+    // for a function that captures nothing and for one that captures: a
     // parameter past it is read by its index, as every parameter is.
     namedLength: () => {
         const captured = 9
         /** @type {PreparedFunction} */
         const late = { ...fn, parameters: [x, rest], rest: null, self: null, body: yielding([['array', [['ref', x], ['ref', rest]]]]) }
-        for (const [value, length] of /** @type {readonly (readonly [PreparedFunction, number])[]} */ ([[late, 2], [{ ...late, length: 1 }, 1], [{ ...late, length: 0 }, 0]])) {
+        for (const [value, length] of /** @type {readonly (readonly [PreparedFunction, number])[]} */ ([[late, 2], [{ ...late, defaults: [undefined] }, 1], [{ ...late, defaults: [undefined, undefined] }, 0]])) {
             const constant = print([], ['function', value])
             assert(constant.includes('[Any::argument(_args, 0), Any::argument(_args, 1)]') && constant.includes(`}, length: ${length}, text: `), constant)
             const closure = print([['define', y, ['+', 1]]], ['function', { ...value, captures: [{ binding: captured, value: ['ref', y] }], body: yielding([['array', [['ref', captured], ['ref', rest]]]]) }])
             assert(closure.includes('[_frame.item(0), Any::argument(_args, 1)]') && closure.includes(`} fjs_0 }, ${length}, [`), closure)
         }
+    },
+    // The rest array is the arguments after every parameter, the ones
+    // past the `length` included.
+    restAfterParameters: () => {
+        /** @type {PreparedFunction} */
+        const late = { ...fn, parameters: [x, y], defaults: [undefined], self: null, body: yielding([['array', [['ref', x], ['ref', y], ['ref', rest]]]]) }
+        const printed = print([], ['function', late])
+        assert(printed.includes('Any = Any::rest(_args, 2).to_any();') && printed.includes('}, length: 1, text: '), printed)
+    },
+    // A default other than `undefined` is not written yet, and is refused
+    // rather than read as the argument alone.
+    parameterDefault: {
+        throw: () => print([], ['function', { ...fn, parameters: [x, y], defaults: [1], rest: null, self: null, body: yielding([['ref', y]]) }]),
     },
     /**
      * A member access only reads its receiver, and its chain holds the

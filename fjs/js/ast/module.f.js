@@ -11,6 +11,7 @@
  * @import { PersistentMap } from '../../types/map/types.ts'
  */
 
+import { generate } from '../../types/array/generate/module.f.js'
 import { concat, next, reverse } from '../../types/list/module.f.js'
 import { identity } from '../../types/function/module.f.js'
 import { toArray } from '../../types/list/alt/module.f.js'
@@ -85,12 +86,31 @@ export const analyzeBindings = root => {
 }
 
 /**
- * A function's `length`: how many of its parameters it counts, every one
- * where it names no count.
+ * A function's `length`: the parameters before the first that has a
+ * default, every one where none has.
  *
- * @type {(fn: Pick<FastFunction, 'length' | 'parameters'>) => number}
+ * @type {(fn: { readonly parameters: readonly unknown[], readonly defaults?: readonly unknown[] }) => number}
  */
-export const lengthOf = fn => fn.length ?? fn.parameters.length
+export const lengthOf = fn => fn.parameters.length - (fn.defaults?.length ?? 0)
+
+/**
+ * Whether a function has a default other than `undefined`, which is what a
+ * parameter past the `length` is where the call gave it no argument: the
+ * function a reader that takes a parameter as its argument alone refuses.
+ *
+ * @type {(fn: { readonly defaults?: readonly unknown[] }) => boolean}
+ */
+export const hasDefault = fn => (fn.defaults ?? []).some(value => value !== undefined)
+
+/**
+ * The defaults of a function of `length` that has `count` parameters, each
+ * of the ones past its `length` defaulting to `undefined`, which is what an
+ * argument left out is read as: the field a function is made with, absent
+ * where every parameter is counted.
+ *
+ * @type {(length: number, count: number) => { readonly defaults?: readonly undefined[] }}
+ */
+export const undefinedDefaults = (length, count) => count === length ? {} : { defaults: generate(count - length, () => undefined) }
 
 /**
  * The spread tag belongs to item lists, never to an ordinary operand.
