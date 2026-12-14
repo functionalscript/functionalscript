@@ -47,20 +47,20 @@ times for the functions around it. Of the 2.7 s, 36% builds the rest array,
    Done. The source output writes such a parameter as `$1=undefined`,
    which keeps the `length` and reads back as the same argument; the
    default's own test stays in the body, `$1===undefined?42:$1`.
-2. **`['arg', N, D]`**, the argument, or `D` where it is `undefined`, with
-   `D` a value that needs no evaluation: a literal, or a read — a frame
-   slot `['frame', k]`, an earlier argument `['arg', M]`, `['self']`. `arg`
-   then computes nothing of its own, and the source output writes
-   `(a, b = 42)` again. A default that computes — `{}`, `f(a)`, `a.x` —
-   is evaluated only when the argument is `undefined`, so it stays the
-   conditional over `['arg', N]`.
+2. **`['arg', N, D]` is not taken.** It would be the argument, or `D`
+   where it is `undefined`, with `D` a value that needs no evaluation — a
+   literal, a frame slot, an earlier argument, `['self']` — so that the
+   source output writes `(a, b = 42)` again. A default that computes,
+   `a + 1` or `1/a`, has to stay the conditional over `['arg', N]`
+   either way, evaluated only when the argument is `undefined`; the
+   conditional already covers every default, and a second form would
+   change only how the simple ones are spelled. Decided not needed.
 
 ### Tasks
 
 - [x] `['arg', N]` past `length`: the analysis, the interpreter, both
       directions of the FAST conversion, the Rust and source outputs, and
       the lowering of a parameter with a default.
-- [ ] `['arg', N, D]` for a default that is a literal or a read.
 - [ ] Measure `assert` again, natively and under Node.
 
 ### Related
