@@ -11,11 +11,20 @@ These are working notes, not a spec. A decision is recorded in the
 [WASM README's Decisions](../wasm/README.md#decisions) until this folder
 has its own table.
 
+## Reading order (2026-12-14)
+
+For implemented behavior start with the [IR guide](../../../fjs/ir/guide/README.md)
+and [implementation README](../../../fjs/ir/README.md). For approved direction
+see [direction.md](./direction.md). For unfinished work see the
+[IR TODOs](../../../fjs/ir/todo/) and [coordination plan](./after-step-7.md).
+The dated design notes and benchmarks below describe their own revisions;
+old NaNVM paths and proposed type forms are not current contracts.
+
 ## Notes
 
 | Note | Holds |
 | --- | --- |
-| [direction.md](./direction.md) | Discussion with the owner, 2026-12-09: general-purpose typed IR, modular runtime and resource-policy independence; direction only, nothing scheduled |
+| [direction.md](./direction.md) | Discussion with the owner, 2026-12-09: general-purpose typed IR, modular runtime and resource-policy independence; updated 2026-12-14 with approved B/C direction and private composition bridge; production design still open |
 | [definition.md](./definition.md) | Proposed, not decided: one definition shaped from the two notes below, with the FAST-to-WASM role first. Modules and interfaces, sixteen term forms, ownership as two capabilities, a core that needs no memory, the lowering from normalized FAST, and an order of work. A prototype takes three bodies of the L1 module to WASM |
 | [TODO_DESIGN.md](./TODO_DESIGN.md) | The review of 2026-11-12: where the notes contradict each other, stale statements, design gaps, and words that mean two things |
 | [ir-design.md](./ir-design.md) | The first, independent design: types, op tables, effects, control flow, the lifetime pass, emitters, and the unpacked `str` |
@@ -54,51 +63,16 @@ not part of the build. Each `.mjs` among them starts with
 `// @ts-nocheck`, because the repository's tsconfig type-checks every
 `.mjs` and these are plain JavaScript without types.
 
-## What the IR builds on
+## Current priorities (2026-12-14)
 
-The runtime boundary stays in [`../wasm`](../wasm/README.md). The IR names
-it through its tables:
+Stabilize the NoRust PR stack and close the remaining exit criteria before
+moving the production JS host state into FJS. The old Rust L0 host is retired;
+this does not retire the independent NaNVM VM or Rust backend. Full compiler
+execution through IR/WASM remains unverified. See the host contract and
+active TODOs for the actual implementation boundary.
 
-- the `l0` table is the [L0 design](../wasm/l0-design.md), and with a
-  [modular L0](../wasm/modular-l0.md#the-code-ir), its rows are grouped by
-  module;
-- the `l1` table is the [L1 design](../wasm/l1-design.md);
-- the `str` table is the String module of the
-  [modular runtime](../wasm/modular-runtime.md), inlined as
-  [fragments](../wasm/inline-fragments.md#runtime-modules).
-
-[definition.md](./definition.md#modules-and-interfaces) proposes to name
-it through interfaces instead: one for each of L0's five modules and one
-for L1's native rows.
-
-## Next
-
-**Heap-first (2026-11-28).** H3 through measure is done: H3a→H3e in
-[long-strings.md](./long-strings.md) and
-[`fjs/ir/todo/heap.md`](../../../fjs/ir/todo/heap.md); H3d's emit-B rows
-show the heap wins (`shortOps` ~4×, `repeat` ~1.6×, `longArray` ~1.2×),
-with no keep-off card
-([benchmark.md, After H3d](./benchmark.md#after-h3d-linked-ir-heap)).
-Rope (if any) is optional and only if a later wall asks — do not start a
-parallel rope design from these rows. `withHeap` and the mixed short /
-IR-heap / NaNVM String surfaces are a temporary fork until NaNVM strings
-go away; do not over-clean them early. Design-first work may stay
-stack-open: coding PRs may open while a design PR is still under review,
-as long as they are git-based under that design branch.
-
-Slice 1 of the runtime-in-IR work and short strings S1–S4 are built
-([runtime-in-ir.md](./runtime-in-ir.md), [short-strings.md](./short-strings.md)).
-The Heap's bump arenas, H3a–H3e (Any `withHeap`, long IR strings, the
-crossing, the heap linked by default and its measure) and H4a (arena
-roots, `park`, and the host brackets, #4200, 2026-12-02) are on `main`.
-H4's design note is [h4.md](./h4.md) (choices taken 2026-11-28; next
-coding step H4b).
-
-Still waiting for the owner:
-
-1. **The review of [definition.md](./definition.md).** Its
-   [open questions](./definition.md#open-questions) each carry a
-   recommendation; `fjs/ir` already follows most of them.
-2. **The edits that follow from it**, which
-   [definition.md](./definition.md#what-changes-in-the-other-notes) and
-   [TODO_DESIGN.md](./TODO_DESIGN.md) list.
+The next architectural goal is generic checking independent of FJS-specific
+encodings, with checked static composition of opaque providers. General
+resource ownership and typed storage are longer-term goals. See direction.md.
+Historical H3/H4 plans and the original definition review remain evidence,
+not a current implementation schedule.
