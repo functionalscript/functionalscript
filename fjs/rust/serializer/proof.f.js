@@ -244,7 +244,7 @@ export const proof = {
         const local = ['ref', x]
         /** @type {Value} */
         const made = ['+', 1]
-        const one = 'f64_any(0x3ff0000000000000)'
+        const one = /** @type {const} */ ('f64_any(0x3ff0000000000000)')
         assertEq(text(['===', local, 1]), `strict_eq(&_b0, &${one})`)
         assertEq(text(['!==', local, ['ref', y]]), 'strict_ne(&_b0, &_b1)')
         assertEq(text(['===', ['+', local, 1], local]), `strict_eq(&(_b0.clone() + ${one}), &_b0)`)
@@ -268,6 +268,7 @@ export const proof = {
      * binding that is no slot has nothing to lend.
      */
     anInspectionBorrowsTheSlotItReads: () => {
+        /** @type {BindingId} */
         const captured = 9
         /** @type {(body: Value, self?: BindingId | null) => string} */
         const inspected = (body, self = null) => print([['define', y, ['+', 1]]], ['function', {
