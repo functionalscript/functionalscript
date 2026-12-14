@@ -3,7 +3,7 @@
 **Status:** implemented
 
 - A function is written by the graph outputs, the FunctionalScript, EDAG
-  and Rust ones ([output](../../command-line/output.md)). JSON and DataJS have no function value,
+  and Rust ones ([output](../../command-line/output/README.md)). JSON and DataJS have no function value,
   so they refuse a function in the selected result, even inside an array or
   object. A function used only during initialization or exported under an
   unselected name does not block data output:
