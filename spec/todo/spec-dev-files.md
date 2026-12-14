@@ -147,7 +147,7 @@ no longer need all of it):
 
 **principles**
 
-- [ ] [`spec/principles/README.md`](../principles/README.md) — status, wording, repository links
+- [x] [`spec/principles/README.md`](../principles/README.md) — split: the dev notes are in its dev file
 
 **property-access**
 
