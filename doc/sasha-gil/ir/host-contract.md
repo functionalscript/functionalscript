@@ -191,9 +191,12 @@ Each has a recommendation; nothing here is decided.
   (large: dozens of standalone proofs and goldens). C: split the counting
   host now into the contract host and a test view host (one more file, no
   behaviour change).
+  **Picked 2026-12-14: A, with strict refusal**: a host refuses every row
+  outside §3 unless it was made in test mode. C is planned for later in
+  [split-test-host.md](../../../fjs/ir/l0/host/count/todo/split-test-host.md).
 - **C2. The `fjs:l1-native` fallback in the loader.** A (recommended):
   remove it, so a module that imports `fjs:l1-native` fails to instantiate
-  (strict). B: keep it for tests.
+  (strict). B: keep it for tests. **Picked 2026-12-14: A.**
 - **C3. Trap text.** A (recommended for this note): as R8, the host learns
   nothing of an IR refusal. B: a misuse stores a reason code in the Heap's
   meta before `unreachable`, and the host reads `heap.trap_reason` (one
