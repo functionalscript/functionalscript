@@ -151,12 +151,12 @@ no longer need all of it):
 
 **property-access**
 
-- [ ] [`spec/property-access/README.md`](../property-access/README.md) — status, repository links
-- [ ] [`spec/property-access/entries/README.md`](../property-access/entries/README.md) — status, wording, repository links
-- [ ] [`spec/property-access/optional-chaining/README.md`](../property-access/optional-chaining/README.md) — status, wording, repository links, dev-site links
-- [ ] [`spec/property-access/prototype-calls/README.md`](../property-access/prototype-calls/README.md) — status, repository links
-- [ ] [`spec/property-access/prototype-names/README.md`](../property-access/prototype-names/README.md) — status, repository links
-- [ ] [`spec/property-access/runtime-keys/README.md`](../property-access/runtime-keys/README.md) — status, repository links
+- [x] [`spec/property-access/README.md`](../property-access/README.md) — split with the rest of the property-access chapter
+- [x] [`spec/property-access/entries/README.md`](../property-access/entries/README.md) — split with the rest of the property-access chapter
+- [x] [`spec/property-access/optional-chaining/README.md`](../property-access/optional-chaining/README.md) — split with the rest of the property-access chapter
+- [x] [`spec/property-access/prototype-calls/README.md`](../property-access/prototype-calls/README.md) — split with the rest of the property-access chapter
+- [x] [`spec/property-access/prototype-names/README.md`](../property-access/prototype-names/README.md) — split with the rest of the property-access chapter
+- [x] [`spec/property-access/runtime-keys/README.md`](../property-access/runtime-keys/README.md) — split with the rest of the property-access chapter
 
 **values**
 
