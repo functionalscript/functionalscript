@@ -31,8 +31,9 @@ export const proof = /** @type {const} */ ({
         assertEq((mostLength << 32n) + 0x7FFF_FFFFn < 0x7FF0_0000_0000_0000n, true)
         assertEq(withFunctions.functions.find(([k]) => k === 'load_text')?.[1].slot, 'load')
     },
-    // Both stages type every function. `call` fails where the function throws, and `frame` past its frame, as
-    // L0's do; `make_function` fails where `item` of its frame does.
+    // Both stages type every function. `call` fails where the function throws.
+    // `frame` past its frame, and `frame` of a host function, are misuse.
+    // `make_function` fails where `item` of its frame does.
     effects: () => {
         /** The added exports of `m`, each with whether it may fail. @type {(m: import('../../types.ts').Module) => string} */
         const failing = m => {
@@ -42,7 +43,7 @@ export const proof = /** @type {const} */ ({
             return owned.functions.filter(([k]) => added.split(',').includes(k)).map(([k, { fails }]) => `${k}: ${fails}`).join(', ')
         }
         /** @type {string} */
-        const want = 'make_function: true, frame: true, text: false, host_frame_length: false, host_frame_item: true, function_length: false, throw: true, call: true, host_call: true'
+        const want = 'make_function: true, frame: false, text: false, host_frame_length: false, host_frame_item: true, function_length: false, throw: true, call: true, host_call: true'
         assertEq(failing(withFunctions), want)
         assertEq(failing(checkedWithFunctions), want)
     },
