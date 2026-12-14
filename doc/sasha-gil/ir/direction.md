@@ -98,10 +98,12 @@ independent packet providers while preserving typed boundaries. Its external
 its disjointness check is an experimental composition helper, not a generic
 IR checker guarantee. Providers and declared representation contracts remain
 trusted: neither their metadata nor the emitted WASM carrier authenticates
-construction. V3 recommends evaluating a *small static representation and
-authority contract* with a composition-private bridge before introducing
-first-class packed/encoded IR types. The exact contract, privacy mechanism,
-verification obligation and implementation remain **open owner decisions**;
+construction. On 2026-12-14 the owner approved evaluating a *small static representation
+and authority contract* with a composition-private bridge. Ordinary clients
+must not gain an unchecked cast or public carrier projection. Retain sealed
+types, match and lifetime; defer first-class packed/encoded types until an
+executable witness requires them. The exact contract, privacy mechanism,
+verification obligation and production implementation remain open;
 there is no approval here to migrate production `Any` or weaken existing
 String/BigInt checks. Resource ownership and live-reference validation are
 separate from word classification.
