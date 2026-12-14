@@ -34,7 +34,7 @@ arguments; FJS follows its existing conversion-operator arity restriction.
 `BigInt?.(x)` is refused because the operator is not a value to guard.
 Computed numeric property keys continue to require `Number(...)`.
 
-The compiler preserves the operator as `['BigInt', exp]` in EDAG; and JavaScript
+The compiler preserves the operator as `['BigInt', exp]` in EDAG, and JavaScript
 output writes `BigInt(exp)`.
 
 ## Reference
