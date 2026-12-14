@@ -55,4 +55,6 @@ steps.
       minimal platform host (memory, table, `data_base` / `table_base`,
       trap text, and handles of the host's functions only), with
       `make_string` and the host's cells of nibbles 4-7 for modules with
-      no IR heap settled there. The file is deleted when this box closes.
+      no IR heap settled there. Proposed in
+      [host-contract.md](../../../doc/sasha-gil/ir/host-contract.md)
+      (C1-C7 decided 2026-12-14; follow-up PRs in its §9). The file is deleted when this box closes.

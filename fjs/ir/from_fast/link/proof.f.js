@@ -615,8 +615,12 @@ export const proof = {
         assert(linked.functions.find(([k]) => k === 'heap.check') !== undefined)
         // taken retries through place, so counts:`new` on alloc does not break growth.
         assert(linked.functions.find(([k]) => k === 'heap.place') !== undefined)
-        // Host `irHeap` needs enter/leave/note_throw/recover (and root ops) as WASM exports.
+        // the host calls depth, recover_to, and the root ops; the brackets and park stay linked and unexported (C4)
         assertStructurallySame(linked.exports.slice(withString.exports.length), linkedHeapHostNames)
+        for (const name of ['enter', 'leave', 'note_throw', 'recover', 'park']) {
+            assert(linked.functions.find(([k]) => k === linkedHeapName(name)) !== undefined)
+            assert(!linked.exports.includes(linkedHeapName(name)))
+        }
         assertOk(checkPlain(linked))
         assert(linked.functions.find(([k]) => k === 'heap.dup') !== undefined)
         // Heap.alloc in the linked string body becomes self.heap.alloc.
