@@ -135,15 +135,15 @@ no longer need all of it):
 
 **operators**
 
-- [ ] [`spec/operators/README.md`](../operators/README.md) — status, repository links
-- [ ] [`spec/operators/comma/README.md`](../operators/comma/README.md) — status, wording, repository links, dev-site links
-- [ ] [`spec/operators/grouping/README.md`](../operators/grouping/README.md) — status, repository links
-- [ ] [`spec/operators/in/README.md`](../operators/in/README.md) — status, wording, repository links
-- [ ] [`spec/operators/in/computed-key/README.md`](../operators/in/computed-key/README.md) — status, repository links
-- [ ] [`spec/operators/instanceof/README.md`](../operators/instanceof/README.md) — status, repository links
-- [ ] [`spec/operators/instanceof/other-classes/README.md`](../operators/instanceof/other-classes/README.md) — status, repository links
-- [ ] [`spec/operators/loose-equality/README.md`](../operators/loose-equality/README.md) — status, wording, repository links
-- [ ] [`spec/operators/this/README.md`](../operators/this/README.md) — status, repository links
+- [x] [`spec/operators/README.md`](../operators/README.md) — split with the rest of the operators chapter
+- [x] [`spec/operators/comma/README.md`](../operators/comma/README.md) — split with the rest of the operators chapter
+- [x] [`spec/operators/grouping/README.md`](../operators/grouping/README.md) — split with the rest of the operators chapter
+- [x] [`spec/operators/in/README.md`](../operators/in/README.md) — split with the rest of the operators chapter
+- [x] [`spec/operators/in/computed-key/README.md`](../operators/in/computed-key/README.md) — split with the rest of the operators chapter
+- [x] [`spec/operators/instanceof/README.md`](../operators/instanceof/README.md) — split with the rest of the operators chapter
+- [x] [`spec/operators/instanceof/other-classes/README.md`](../operators/instanceof/other-classes/README.md) — split with the rest of the operators chapter
+- [x] [`spec/operators/loose-equality/README.md`](../operators/loose-equality/README.md) — split with the rest of the operators chapter
+- [x] [`spec/operators/this/README.md`](../operators/this/README.md) — split with the rest of the operators chapter
 
 **principles**
 
