@@ -24,7 +24,6 @@ import { write } from '../../../media/wasm/binary/write/module.f.js'
 import { check } from '../../check/module.f.js'
 import { admitHostObjects, counting, dropAdmitted, isIrFunction, isIrFunctionBits, keepFunction } from '../../l0/host/count/module.mjs'
 import { loadProgram } from '../../l0/host/load.mjs'
-import { programHost } from '../../l0/host/count/module.mjs'
 import { lifetime } from '../../lifetime/module.f.js'
 import { host as nativeHost } from '../../native/host/module.mjs'
 import { irHeapSlot, withIrHeap } from '../../runtime/heap/bracket.mjs'
@@ -234,7 +233,7 @@ export const proof = /** @type {const} */ ({
     firstStrings: () => {
         const long = 'a host string too long to be short'
         const big = 1n << 100n
-        const { exports, host } = loadProgram((values, { data, scratch, entries }) => programHost(values, data, entries, emitB, scratch))(compiled, [long, big])
+        const { exports, host } = loadProgram((values, { data, scratch, entries }) => counting(values, data, entries, emitB, scratch))(compiled, [long, big])
         /** The value that the export `name` answers for `x`, read by the host, its owner dropped. @type {(name: string, x: bigint) => unknown} */
         const answer = (name, x) => {
             const r = /** @type {(x: bigint) => bigint} */ (exports[name])(x)

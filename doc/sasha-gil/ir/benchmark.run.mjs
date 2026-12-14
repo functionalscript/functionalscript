@@ -25,7 +25,7 @@ import { lower } from '../../../fjs/ir/from_fast/module.f.js'
 import { errorTable } from '../../../fjs/ir/from_fast/link/module.f.js'
 import { l1Runtime, l1Whole, sourceOf } from '../../../fjs/ir/from_fast/testlib.f.js'
 import { lifetime } from '../../../fjs/ir/lifetime/module.f.js'
-import { counting, programHost } from '../../../fjs/ir/l0/host/count/module.mjs'
+import { counting } from '../../../fjs/ir/l0/host/count/module.mjs'
 import { loadAdmitting } from '../../../fjs/ir/l0/host/load.mjs'
 import { f64, signature } from '../../../fjs/ir/module.f.js'
 import { emitA, emitB, v1EnabledTags } from '../../../fjs/ir/runtime/string/short.f.js'
@@ -94,7 +94,7 @@ const time = (f, budget = mode === 'table' ? 500 : 3000) => {
 }
 
 /** The counting host, of its layout and string emission. */
-const count = (values, d = 0, e = 0, se = emitA, sc = 0) => programHost(values, d, e, se, sc)
+const count = (values, d = 0, e = 0, se = emitA, sc = 0) => counting(values, d, e, se, sc)
 
 /** A host whose L0 imports count their calls into `tally`. */
 const tallied = (make, tally) => (values, d, e, se, sc) => {

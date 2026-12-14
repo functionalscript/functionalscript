@@ -10,7 +10,7 @@
  * @module
  */
 
-import { emitB, programHost } from '../../../ir/l0/host/count/module.mjs'
+import { counting, emitB } from '../../../ir/l0/host/count/module.mjs'
 import { loadProgram } from '../../../ir/l0/host/load.mjs'
 import { layoutOf } from '../../../ir/wasm/layout.mjs'
 
@@ -21,7 +21,7 @@ export { layoutOf }
  *
  * @type {(compiled: WebAssembly.Module) => { readonly exports: WebAssembly.Exports, readonly host: import('../../../ir/l0/host/types.ts').Counting }}
  */
-const loadJs = loadProgram((values, { data, scratch, entries }) => programHost(values, data, entries, emitB, scratch))
+const loadJs = loadProgram((values, { data, scratch, entries }) => counting(values, data, entries, emitB, scratch))
 
 /**
  * A ready IR program: the compiled program module and the export to

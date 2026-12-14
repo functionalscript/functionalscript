@@ -19,15 +19,15 @@ import { layoutOf } from '../../wasm/layout.mjs'
 import { admitHostObjects, counting, dropAdmitted } from './count/module.mjs'
 
 /**
- * Loads `compiled` on a host that `factory` makes of `values`, the host's
- * first boxes, and the module's layout: the module's exports and the host.
+ * Instantiates `compiled` with the imports `importsOf` takes from the host,
+ * then binds, runs `init` where the module has one, and keeps what the
+ * constants hold.
  *
- * @type {<H extends import('./types.ts').Counting>(factory: (values: readonly unknown[], layout: import('../../wasm/layout/types.ts').Layout) => H) => (compiled: WebAssembly.Module, values?: readonly unknown[]) => { readonly exports: WebAssembly.Exports, readonly host: H }}
+ * @type {<H extends import('./types.ts').Counting>(factory: (values: readonly unknown[], layout: import('../../wasm/layout/types.ts').Layout) => H, compiled: WebAssembly.Module, values: readonly unknown[], importsOf: (host: H) => WebAssembly.ModuleImports) => { readonly exports: WebAssembly.Exports, readonly host: H }}
  */
-export const load = factory => (compiled, values = []) => {
+const open = (factory, compiled, values, importsOf) => {
     const host = factory(values, layoutOf(compiled))
-    // A module that imports `fjs:l1-native` fails here. A proof that still needs those rows instantiates with them itself.
-    const { exports } = new WebAssembly.Instance(compiled, { 'fjs:l0': host.imports })
+    const { exports } = new WebAssembly.Instance(compiled, { 'fjs:l0': importsOf(host) })
     // a host callee reads the IR array of its arguments through the program's exports (no-Rust 7b1)
     host.bind?.(exports)
     const { init } = exports
@@ -37,6 +37,16 @@ export const load = factory => (compiled, values = []) => {
     host.keep()
     return { exports, host }
 }
+
+/**
+ * Loads `compiled` on a host that `factory` makes of `values`, the host's
+ * first boxes, and the module's layout: the module's exports and the host.
+ *
+ * @type {<H extends import('./types.ts').Counting>(factory: (values: readonly unknown[], layout: import('../../wasm/layout/types.ts').Layout) => H) => (compiled: WebAssembly.Module, values?: readonly unknown[]) => { readonly exports: WebAssembly.Exports, readonly host: H }}
+ */
+export const load = factory => (compiled, values = []) =>
+    // A module that imports `fjs:l1-native` fails here. A proof that still needs those rows instantiates with them itself.
+    open(factory, compiled, values, host => host.imports)
 
 /**
  * Loads a module on a [counting host](./count/module.mjs) of `values`, of
@@ -64,17 +74,8 @@ const programImports = ['memory', 'table', 'data_base', 'table_base', 'dup_ref',
  *
  * @type {<H extends import('./types.ts').Counting>(factory: (values: readonly unknown[], layout: import('../../wasm/layout/types.ts').Layout) => H) => (compiled: WebAssembly.Module, values?: readonly unknown[]) => { readonly exports: WebAssembly.Exports, readonly host: H }}
  */
-export const loadProgram = factory => (compiled, values = []) => {
-    const host = factory(values, layoutOf(compiled))
-    const imports = Object.fromEntries(programImports.map(k => [k, host.imports[k]]))
-    const { exports } = new WebAssembly.Instance(compiled, { 'fjs:l0': imports })
-    host.bind?.(exports)
-    const { init } = exports
-    if (typeof init === 'function') { init() }
-    host.admitFirst?.()
-    host.keep()
-    return { exports, host }
-}
+export const loadProgram = factory => (compiled, values = []) =>
+    open(factory, compiled, values, host => Object.fromEntries(programImports.map(k => [k, host.imports[k]])))
 
 /**
  * Whether `compiled` imports only the rows {@link programImports} names.

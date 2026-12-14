@@ -71,6 +71,8 @@ the nine below and `same_ref`:
 | `call(f, args)` | i64, i64 → i64 | `f` (host function) and `args` (an IR array) are borrowed. The host calls `f` with the items read in place, and answers a value the caller owns (§5 R2). A throw of `f` is a JavaScript exception that passes the program's frames (R7). |
 | `same_ref(a, b)` | i64, i64 → i32 | `a` and `b` are borrowed host references: 1 where the cells hold the same JavaScript value, else 0 (R1, C7). |
 
+A debug or checked program also imports `kind_ref`, which asks the kind of a host reference. That row stays outside this contract: a plain program does not import it, and the table does not list it. The program loader offers it, and refuses every other row outside the table.
+
 An import given bits of the wrong class (an IR reference to `dup_ref`, a
 freed cell, a non-function to `call`) throws a text that starts with
 `fjs:l0 host:`; the program has no way to catch it (no `catch` in FJS).

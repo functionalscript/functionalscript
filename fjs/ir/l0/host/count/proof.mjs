@@ -21,7 +21,7 @@ import { emitA, emitB, isShort, pack, packEnabled, v1EnabledTags } from '../../.
 import { emit } from '../../../wasm/module.f.js'
 import { layoutOf } from '../../../wasm/testlib.mjs'
 import { any, array, func, l0 } from '../../module.f.js'
-import { admitHostObjects, counting, dropAdmitted, isIrObjectBits, plainObject, programHost } from './module.mjs'
+import { admitHostObjects, counting, dropAdmitted, isIrObjectBits, plainObject } from './module.mjs'
 import { loadCounting } from '../load.mjs'
 
 const string = only(any, 'string')
@@ -200,9 +200,9 @@ export const proof = {
         assertEq(h2.imports.same_ref(s0, s1), 1)
         h.imports.drop_ref(a0)
         assertEq(cells(h), '0:1,1:1')
-        // A program host keeps R1: the same function handed in twice is two cells, and `same_ref` compares the functions.
+        // R1: the same function handed in twice is two cells, and `same_ref` compares the functions.
         const f = () => 1
-        const program = programHost([f, f])
+        const program = counting([f, f])
         const [f0, f1] = program.first
         assert(f0 !== f1)
         assertEq(cells(program), '0:1,1:1')

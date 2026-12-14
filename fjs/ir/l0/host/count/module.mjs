@@ -1515,13 +1515,3 @@ export const counting = (values, data = 0, entries = 0, stringEmit = emitA, scra
         },
     }
 }
-
-/**
- * A counting host for a linked program. The cells are the test host's: the
- * same function handed in twice is two cells, and `same_ref` compares the
- * JavaScript values (host contract R1, C7).
- *
- * @type {(values: readonly unknown[], data?: number, entries?: number, stringEmit?: StringEmit, scratch?: number) => Counting}
- */
-export const programHost = (values, data = 0, entries = 0, stringEmit = emitA, scratch = 0) =>
-    counting(values, data, entries, stringEmit, scratch)

@@ -23,7 +23,7 @@ import { check } from '../check/module.f.js'
 import { lower } from '../from_fast/module.f.js'
 import { errorTable } from '../from_fast/link/module.f.js'
 import { l1Runtime, l1Whole, sourceOf } from '../from_fast/testlib.f.js'
-import { admitHostObjects, counting, dropAdmitted, keepFunction, programHost } from '../l0/host/count/module.mjs'
+import { admitHostObjects, counting, dropAdmitted, keepFunction } from '../l0/host/count/module.mjs'
 import { loadAdmitting, loadProgram } from '../l0/host/load.mjs'
 import { lifetime } from '../lifetime/module.f.js'
 import { emitB } from '../runtime/string/short.f.js'
@@ -213,7 +213,7 @@ const gated = compiled => {
     let allowed = []
     return {
         factory: (values, { data, scratch, entries }) => {
-            const h = programHost(values, data, entries, emitB, scratch)
+            const h = counting(values, data, entries, emitB, scratch)
             /** @type {(k: string, f: unknown) => unknown} */
             const gate = (k, f) => typeof f !== 'function' || !taken.includes(`l0.${k}`) ? f : (/** @type {readonly unknown[]} */ ...xs) => {
                 // a call outside the open budget is refused
