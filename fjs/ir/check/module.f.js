@@ -117,7 +117,7 @@ import { at, empty, fromEntries, setReplace } from '../../types/ordered_map/modu
 import { asInt, bool, brandOfName, brandWidth, collect, compareIn, definedBy, equal, f64, f64c, fits, inside, int, interfacesOf, isCopy, isOwn, never, product, u, unit } from '../module.f.js'
 import { quote, show } from '../print/module.f.js'
 import { checkOwned } from './owned/module.f.js'
-import { memory, ref } from '../l0/module.f.js'
+import { hostRename, memory, ref } from '../l0/module.f.js'
 import { SHORT_BIGINT, SHORT_MOST } from '../runtime/box/module.f.js'
 import { fields as stringFields } from '../runtime/string/ir.f.js'
 import { patterns as stringPatterns } from '../runtime/string/short.f.js'
@@ -1576,6 +1576,18 @@ const globalOf = (env, t) => {
     return d[0] === 'ok' ? d[1].carrier : null
 }
 
+/** The `Ref` pairs of the host rename, which the signature and marker checks read back to L0. */
+const refRename = hostRename.filter(([module]) => module === ref[0])
+
+/** The L0 `Ref` name of a host function, or `member` where the name is already `Ref`'s or is no `Ref` function. @type {(member: string) => string} */
+const refName = member => refRename.find(([, , host]) => host === member)?.[1] ?? member
+
+/** The ABI and member that counting-marker agreement treats as one host function. @type {(abi: string, member: string) => readonly [string, string]} */
+const sameHost = (abi, member) => {
+    const named = abi === 'fjs:host' ? refName(member) : member
+    return [named === member ? abi : ref[1].abi, named]
+}
+
 /**
  * Why two imports of the interfaces that a module imports would be one
  * import of different values, or `null` where none would: a constant and a
@@ -1622,12 +1634,14 @@ const shared = (env, loaded) => {
     ]
     // Every name of one host function says how it counts on bits alike, so that no unmarked alias calls a counting one outside a hook.
     const alias = marks.flatMap(([name, abi, member, c], j) => {
-        const other = marks.find(([, a, m, x], k) => k < j && a === abi && m === member && x !== c)
+        const [abi0, member0] = sameHost(abi, member)
+        const other = marks.find(([, a, m, x], k) => {
+            const [abi1, member1] = sameHost(a, m)
+            return k < j && abi0 === abi1 && member0 === member1 && x !== c
+        })
         return other === undefined ? [] : [`the functions ${other[0]}, which counts ${other[3]}, and ${name}, which counts ${c}, are both the import ${member} of ${abi}, and its names count on bits alike`]
     })
     // A function that is one of NaNVM's own in L0's Ref has Ref's signature, as NaNVM's host exports it.
-    /** @type {(member: string) => string} */
-    const refName = member => member === 'fn_dup' ? 'dup_ref' : member === 'fn_drop' ? 'drop_ref' : member === 'fn_same' ? 'same_ref' : member
     const unlike = imports.flatMap(([module, { abi, functions }]) => abi !== ref[1].abi && abi !== 'fjs:host' ? [] : functions.flatMap(([member, s]) => {
         const named = refName(member)
         const r = ref[1].functions.find(([k]) => k === named)?.[1]

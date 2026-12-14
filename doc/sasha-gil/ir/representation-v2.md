@@ -1,8 +1,9 @@
 # V2 experiment in pure encoded sums
 
 **Recommendation.** Keep the existing sealed subset and match machinery for
-a single trusted provider. Use a small static check for disjoint prefix
-envelopes at composition time. Sasha's decision is whether callers need
+a single trusted provider. `disjoint` is a separately tested layout
+predicate. `compose(manual)` generates the fixed `packetA` then `packetB`
+pair and does not call that predicate. Sasha's decision is whether callers need
 independently nominal alternatives to retain their identity across providers.
 That stronger requirement would need a design for authority and linking
 before changing IR. No first-class sum is justified by these two packets.
@@ -72,8 +73,8 @@ where a function requires a subset.
 
 | Approach | Executed guarantee | Trusted assumptions or estimated work |
 | --- | --- | --- |
-| A, hand-written sealed | Checked arguments, nominal subset calls, exhaustive match and unchanged injection | Provider supplies correct tag constants, projections and kind. The harness shares the layout gate and raw probe with B. The production checker has no disjointness obligation. |
-| B, static descriptor | Prefix fit, coverage and disjointness checked before generating scalar constructors and mask tests | Same provider authority as A. The experiment specializes two read masks and restricts the supported pair. A descriptor is unnecessary at runtime. |
+| A, hand-written sealed | Checked arguments, nominal subset calls, exhaustive match and unchanged injection | Provider supplies correct tag constants, projections and kind. The harness shares the raw probe with B. It does not run the layout predicate. The production checker has no disjointness obligation. |
+| B, static descriptor | Generates scalar constructors and mask tests for the fixed pair. Prefix fit, coverage and disjointness are proved separately on `disjoint`. Generation does not call that predicate. | Same provider authority as A. The experiment specializes two read masks and restricts the supported pair. A descriptor is unnecessary at runtime. |
 | C, first-class sum | Design estimate only | Requires nominal alternative membership and compatibility in type equality, signatures and interface linking, validated introduction, subset and complement facts through joins and inlining, and carrier agreement for locals, calls, indirect calls, blocks and loops. Lowering must preserve the discriminant and avoid duplicate evaluation. |
 
 The present checker handles ordinary sealed types throughout. Cross-provider

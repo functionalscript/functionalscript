@@ -1,8 +1,9 @@
 # N3: Classifier agreement and next gates
 
 Pinned runtime: main 227c2fc656bffd2d77a6eb8ad764207c7bf624ec.
-Companion: nanbox-formal.md. V1 #4488 still has claim-only head
-18bbc9cd at review time; no prototype to review.
+Companion: nanbox-formal.md. V1 #4488 merged on 2026-12-14
+(main b8e4c92eadffb2c5e03dc5e7ec8a4c96262cf0bf). The N3 analysis
+below remains pinned to the earlier runtime revision.
 
 ## Agreement on the physical envelopes
 
@@ -101,9 +102,11 @@ provider selection, conversions, ownership and failure boundaries.
 Rust ABI and JS counting host differ; do not infer a defect without
 a reachable path. Coordinate with existing no-Rust work.
 
-V1 review: wait for actual #4488 code; inspect proof coverage,
-brand authority, evaluation order, layouts, all carrier paths and
-measured WAT/WASM. Do not edit the executor's branch.
+V1 review follow-up: #4488 is merged; its implementation is available
+at the merge revision above. An independent audit of proof coverage,
+brand authority, evaluation order, layouts, carrier paths and measured
+WAT/WASM remains separate from this N3 analysis; no such audit is
+claimed here.
 V2: independent encoded protocol and short bigint sign split;
 existing match first, no general predicate refinement.
 V3: independent opaque PacketA/B composition; reject incompatible
@@ -114,9 +117,10 @@ V5: typed storage provider and actual recovery audit, preserve R1-R5.
 Code gates beyond V1 require owner approval; documentation and
 independent analysis can proceed. Stop at reduced design if adequate.
 
-N3a and design comparison recorded; N3b empirical synthesis and
-N4 crossing audit remain open. No repository CI, proof coverage
-or executable runtime validation. No merge or Codex branch changes.
+N3a, design comparison and N3b empirical synthesis are recorded.
+N4 crossing audit remains open (preliminary findings below).
+No repository CI, proof coverage or executable runtime validation
+is claimed by these experiments. No merge or Codex branch changes.
 
 
 ## N3b: executed synthesis experiment
@@ -175,3 +179,140 @@ N3b is an independent mathematical prototype, not production
 implementation. No repository tests run; Python script was
 temporary and the reproduction algorithm is recorded above.
 N4 crossing audit remains next independent investigation.
+
+
+## N3b independent reproduction (2026-12-14)
+
+A fresh Python execution reproduced all six node/depth results above.
+Use the executable N2 cube inventory, attaching logical labels:
+Number for finite and nonfinite numbers, Boolean for true/false,
+Undefined and Null for their singletons, String for short/static
+strings, BigInt for short bigint, and String/BigInt/Array/Object/Function
+for reference nibbles 4..8 and 9..D respectively.
+
+The following is the executed synthesis core (formatting expanded).
+Input cubes are triples (mask, value, label).
+
+```python
+def split(cs, p, q):
+    a, b = [], []
+    for m, v, label in cs:
+        if (v ^ q) & m & p:
+            b.append((m, v, label))
+            continue
+        free = p & ~m
+        while free:
+            bit = free & -free
+            free ^= bit
+            b.append((m | bit, v | ((q ^ bit) & bit), label))
+            m |= bit
+            v |= q & bit
+        a.append((m, v, label))
+    return a, b
+
+def labels(cs):
+    return {label for m, v, label in cs}
+
+def tree(cs, mode):
+    ls = labels(cs)
+    if len(ls) == 1:
+        return next(iter(ls))
+    candidates = {(1 << i, 1 << i) for i in range(64)}
+    if mode == 'M':
+        for m, v, label in cs:
+            for n, w, other in cs:
+                if label == other:
+                    p = m & n & ~(v ^ w)
+                    candidates.add((p, v & p))
+    best = None
+    for p, q in candidates:
+        a, b = split(cs, p, q)
+        if not a or not b:
+            continue
+        x, y = len(labels(a)), len(labels(b))
+        if mode == 'M' and x == y == len(ls):
+            continue
+        if mode == 'B' and len(a) == len(b) == len(cs):
+            continue
+        score = (max(x, y), x + y, max(len(a), len(b)),
+                 len(a) + len(b), -p if mode == 'B' else p, q)
+        if best is None or score < best[0]:
+            best = (score, p, q, a, b)
+    assert best
+    _, p, q, a, b = best
+    return p, q, tree(a, mode), tree(b, mode)
+
+def verify(cs, t):
+    if isinstance(t, str):
+        assert labels(cs) == {t}
+        return 0, 0
+    p, q, x, y = t
+    a, b = split(cs, p, q)
+    n, d = verify(a, x)
+    m, e = verify(b, y)
+    return 1 + n + m, 1 + max(d, e)
+```
+
+Run verify(cs, tree(cs, mode)) for B and M on the combined inventory,
+the inventory without IR references and static String, and the two
+top-nibble cubes A and B. The results were 100/17, 18/9, 141/17,
+12/5, 1/1, 1/1 respectively. The verifier shares the exact restriction
+primitive with synthesis; it is not an independently implemented
+oracle. The reproduction also checked all 4005 pair intersections
+and the N2 cardinality. No repository runtime was executed.
+
+N4 is a separate source audit, not a prerequisite for these finite
+mathematical results. Do not infer compatibility of actual provider
+crossings from classifier agreement. No new IR type form or production
+classifier replacement is proposed here.
+
+
+## N4 preliminary crossing audit (2026-12-14)
+
+Source inspection of integration/ir, not an executed runtime proof.
+The branch is moving; these observations are not a complete pinned
+snapshot. Host source blob c68440a2ae33a5776644bacc546fd14852791010
+(fjs/ir/host/js/module.mjs), linker source blob
+0aaf7f77ba5af023f5e47beadcb361ed41b70b8d
+(fjs/ir/from_fast/link/module.f.js).
+
+Historical crossing.md describes H3c, not the current full heap
+configuration. Current Any hostKinds selects host functions alone
+for the full heap path. Do not confuse the combined N2 envelope with
+the admitted domain of every linked configuration.
+
+Observed contracts:
+- Any kind, dup/drop, same and root_constant are distinct operations.
+  Dynamic heap references route through Heap; final drop releases
+  held resources before freeing. Static strings are not counted.
+- deepAdmitOf passes immediate strings/bigints through, copies long
+  strings into IR memory, and uses big_alloc / limb writes / big_finish
+  for long bigints when the exports are available.
+- Containers use builders, memoize completed objects within one
+  admission pass, duplicate repeated references and refuse cycles.
+  Explicit catch paths release partial builders and prior batch owners.
+  This observation is not a proof of cleanup at every failure point.
+- admitHostObjects roots admitted IR values; a failed root acquisition
+  has a batch cleanup path. dropAdmitted returns the root's owner
+  for release.
+- irFunctionOwnerIn checks instance identity and live scope/handle
+  before duplicating a returned IR function. keepFunction extends
+  lifetime with a persistent root and pins reachable host references.
+  endScope and release revoke access and release held resources.
+- entered records entry depth and recovers to that depth on failure;
+  pending thrown values have a separate ownership transfer.
+- Linker host-only exports and bracketed entries are distinct.
+
+Design implication: distinguish static representation compatibility,
+resource-domain compatibility and semantic conversion. An authorized
+composition-private bridge for B should preserve the carrier and
+ownership obligations; it must not implicitly implement cross-instance
+admission, allocation, graph copying or exception recovery. Resource
+identity is not merely nominal type identity or equality of bits.
+The existing host function protocol is a concrete future resource
+contract witness for C, not a requirement to enlarge B.
+
+Remaining audit: pin a coherent source revision, trace extraction and
+all admission failure edges, inspect selected provider configurations
+and associated proofs, reconcile host codec acceptance with N2.
+No runtime changes, no tests executed, no claim of exhaustive audit.

@@ -27,6 +27,7 @@
  * @import { ConstantOf, Fn, Module, Param, Term, Type } from '../../types.ts'
  */
 
+import { hostRename } from '../../l0/module.f.js'
 import { error, ok } from '../../../types/result/module.f.js'
 import {
     and, as, call, collect, definedBy, fn, get, let_, misuse, n, or, u, unseal,
@@ -667,14 +668,12 @@ export const linkBrackets = program => {
 }
 
 /** The import name of a host function of a linked program. @type {(module: string, name: string) => string} */
-const hostRow = (module, name) =>
-    module === 'Ref' && name === 'dup_ref' ? 'fn_dup'
-    : module === 'Ref' && name === 'drop_ref' ? 'fn_drop'
-    : module === 'Ref' && name === 'same_ref' ? 'fn_same'
-    : module === 'Functions' && name === 'length' ? 'fn_length'
-    : module === 'Functions' && name === 'text' ? 'fn_text'
-    : module === 'Functions' && name === 'call' ? 'fn_call'
-    : name
+const hostRow = (module, name) => hostRename.find(([m, n]) => m === module && n === name)?.[2] ?? name
+
+/** A term of a linked program, with each host call and constant named as the host contract names it. @type {(t: Term) => Term} */
+const namedHost = walked(t => t[0] === 'call' ? ['call', t[1], hostRow(t[1], t[2]), t[3]]
+    : t[0] === 'constant' ? ['constant', t[1], hostRow(t[1], t[2])]
+    : t)
 
 /**
  * A linked program's imports, named as the host contract names them
@@ -687,22 +686,16 @@ const hostRow = (module, name) =>
  *
  * @type {(program: Module) => Module}
  */
-export const nameHost = program => {
-    /** @type {(t: Term) => Term} */
-    const named = walked(t => t[0] === 'call' ? ['call', t[1], hostRow(t[1], t[2]), t[3]]
-        : t[0] === 'constant' ? ['constant', t[1], hostRow(t[1], t[2])]
-        : t)
-    return {
-        ...program,
-        imports: program.imports.map(([k, i]) => /** @type {const} */ ([k, {
-            ...i,
-            abi: i.abi === 'fjs:l0' ? 'fjs:host' : i.abi,
-            functions: i.functions.map(([name, s]) => /** @type {const} */ ([hostRow(k, name), s])),
-        }])),
-        constants: (program.constants ?? []).map(([k, c]) => /** @type {const} */ ([k, { ...c, value: named(c.value) }])),
-        functions: program.functions.map(([k, f]) => /** @type {const} */ ([k, { ...f, body: named(f.body) }])),
-    }
-}
+export const nameHost = program => ({
+    ...program,
+    imports: program.imports.map(([k, i]) => /** @type {const} */ ([k, {
+        ...i,
+        abi: i.abi === 'fjs:l0' ? 'fjs:host' : i.abi,
+        functions: i.functions.map(([name, s]) => /** @type {const} */ ([hostRow(k, name), s])),
+    }])),
+    constants: (program.constants ?? []).map(([k, c]) => /** @type {const} */ ([k, { ...c, value: namedHost(c.value) }])),
+    functions: program.functions.map(([k, f]) => /** @type {const} */ ([k, { ...f, body: namedHost(f.body) }])),
+})
 
 /**
  * L1's error table, from the normalized FAST of its module's text

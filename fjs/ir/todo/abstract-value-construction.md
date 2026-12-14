@@ -50,5 +50,12 @@ These steps record proposals, not approved implementation contracts.
   independent of this investigation.
 - [Modular runtime](../../../doc/sasha-gil/wasm/modular-runtime.md):
   representation choices should be replaceable where contracts permit.
+- [Architecture direction on #4608](https://github.com/functionalscript/functionalscript/blob/677a51666d2d85930d1186df2953e07338b9bf01/doc/sasha-gil/ir/direction.md):
+  static composition descriptors; defer first-class packed types; keep
+  this checker's String and BigInt rules until a separate decision.
+- [V3 composition obligations](../../../doc/sasha-gil/ir/representation-v3-decision.md):
+  checked facts and the trusted provider contract for the next bridge.
+- [Composition-private bridge](./composition-private-bridge.md): next
+  experiment after V3; ordinary clients do not import `bits`.
 
 V1 is in progress. Compare pure packed construction and projection on the protocol word and s2x16 witnesses.
