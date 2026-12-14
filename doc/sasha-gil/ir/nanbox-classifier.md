@@ -118,7 +118,7 @@ Code gates beyond V1 require owner approval; documentation and
 independent analysis can proceed. Stop at reduced design if adequate.
 
 N3a, design comparison and N3b empirical synthesis are recorded.
-N4 crossing audit remains open (preliminary findings below).
+N4 source audit is recorded below; executable follow-up obligations remain.
 No repository CI, proof coverage or executable runtime validation
 is claimed by these experiments. No merge or Codex branch changes.
 
@@ -178,7 +178,7 @@ or hints required for the two-alternative protocol witness.
 N3b is an independent mathematical prototype, not production
 implementation. No repository tests run; Python script was
 temporary and the reproduction algorithm is recorded above.
-N4 crossing audit remains next independent investigation.
+N4 source audit follows below.
 
 
 ## N3b independent reproduction (2026-12-14)
@@ -316,3 +316,86 @@ Remaining audit: pin a coherent source revision, trace extraction and
 all admission failure edges, inspect selected provider configurations
 and associated proofs, reconcile host codec acceptance with N2.
 No runtime changes, no tests executed, no claim of exhaustive audit.
+
+
+## N4: pinned boundary audit and disposition (2026-12-14)
+
+Audit revision: [integration snapshot e943c732](https://github.com/functionalscript/functionalscript/tree/e943c732112ea668d9a1ac3d12911aed6b9fb8c3).
+This supersedes the moving-source observations above. Host blob
+c68440a2ae33a5776644bacc546fd14852791010; linker blob
+58204c806c216a96900ddfaa49da9472a4764617; Any blob
+19bd1559a864e98b0bf2cea0aa08b7e8d3d21550.
+Source audit, not an executed proof or exhaustive fault-injection campaign.
+
+| Crossing | Representation / identity | Ownership |
+| --- | --- | --- |
+| Immediate string / bigint | Host codec word passes through | No heap owner |
+| Long string | UTF-16 units copied into selected IR memory | New IR allocation |
+| Long bigint | Magnitude limbs copied low first; sign finalized separately | New IR allocation |
+| Static string extraction | Read module data through units/length | No counted allocation |
+| Array/object admission | Builder; repeated completed object duplicated, cycles refused | Builder takes items; completed value owned |
+| Array/object extraction | Memo by normalized bits; properties defined rather than assigned | Each raw item/key owner forgotten in finally |
+| Function extraction | Memoized JS wrapper, scoped to originating instance | Borrow; persistent keep uses root and pins |
+| Same-instance function return | Instance and live scope/handle checked | Dup of original owner |
+| Host callback return | Reuse borrowed container/host identity where recorded; otherwise admit | New owner, not merely a kind refinement |
+| Pending IR throw | take_thrown transfers value; readThrown extracts | Drop unless result reaches a function, in which case held scope remains |
+
+The selected full-heap Any admits only host function references
+(hostKinds = [[8n, 8n]]) alongside selected IR heap alternatives.
+The no-heap plain kind reads tag bits; checked kind calls Ref.kind_ref.
+Checked heap dispatch also calls Heap.type_of. The Any proofs inspect
+these differences in emitted WAT and check hook signatures. Host proofs
+include dead/forged reference refusal, builder misuse, throw/recover,
+and admission/root release. These are source-inspected proof cases,
+not tests executed in this audit. The combined N2 envelope is a
+mathematical inventory, not a validator for every configuration.
+Noncanonical NaN recognition, negative short-bigint zero, broad
+short-string tags and scalar fallback illustrate why recognition
+must not be treated as constructor validity. Reference shape does
+not authenticate a live allocation or its instance.
+
+### Failure boundaries and follow-up witnesses
+
+Explicit cleanup exists for recursive item/key reads, recursive
+admission refusal, prior completed batch values, root acquisition
+failure in admitHostObjects, and callback scope exit. entered
+records depth and invokes recover_to after caught returns.
+The following are residual proof obligations, not established bugs:
+
+- F1: after string or bigint allocation, force a units/limbs accessor,
+  memory write or finish failure; establish which owner is released
+  by the caller or recovery, including admission outside a bracket.
+- F2: array/object push and seal failures: establish consumption on
+  failure and cleanup of the just-admitted item/key and builder.
+  Seal is outside the local builder catch.
+- F3: fallback admission uses map rather than the deep batch cleanup;
+  test partial failure with an actually supported fallback configuration.
+- F4: result extraction registers a hold/pins before readAny;
+  establish rollback or caller drop on extraction failure, including
+  failure during reached/pin. Also test borrowed function rooting
+  after argument admission and before the call's finally.
+- F5: caught itself can fail before recover_to; establish reachable
+  exception/recovery behavior, not arbitrary hostile export behavior.
+- F6: verify scope revocation and root/pin balance on repeated reads,
+  kept functions, thrown functions and foreign-instance wrappers.
+  Foreign instance is not eligible for same-instance bit reuse;
+  do not infer that every foreign wrapper is rejected as a host function.
+
+For each witness record selected provider configuration, reachable
+entry, failure point, owner before/after, root and pin balance.
+Distinguish contract-respecting runtime failures from malformed
+or hostile WASM exports. Do not expand the trusted ABI contract
+merely to make arbitrary injected failures pass.
+
+### N4 conclusion
+
+The source-level crossing investigation is complete for the pinned
+JS host paths above. Executable failure-edge verification and an
+exhaustive host codec acceptance audit remain separate follow-ups;
+N4 does not certify runtime soundness. Static representation
+composition must not perform semantic admission, allocate, copy
+graphs, transfer between instances, or recover exceptions. Equal
+carrier and nominal identity are insufficient for resource-domain
+compatibility. The bridge experiment can proceed on independent
+pure packets; managed resources need a separate witness and
+contract. No production change or new checker rule follows from N4.
