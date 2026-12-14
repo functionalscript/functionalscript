@@ -614,7 +614,10 @@ const inlineTerms = (lowerValue, scope, f, xs, resolve) => {
  * that does nothing as itself, and anything else bound to a local first, in
  * their order; its captures stand for what `resolve` makes of them: what
  * they read where the call stands, or what the module's bindings are. A
- * function that calls itself, by its own name or through others, is
+ * function with a rest parameter, or with a parameter past its `length`,
+ * one with a default, takes any number of arguments from its `length` on:
+ * a parameter that the call gives no argument for stands for `undefined`.
+ * A function that calls itself, by its own name or through others, is
  * refused, since its copies would never end; in a program, one of the
  * module is a function of the IR instead, and is called, not inlined.
  *
@@ -624,16 +627,24 @@ const inline = (lowerValue, scope, f, vs, resolve) => {
     const no = refuse(scope)
     if (f.self !== null || scope.inlining.includes(f)) { return no('a function that calls itself is not in this slice') }
     const p = f.parameters.length
-    if (f.rest === null && p !== vs.length) {
+    const least = lengthOf(f)
+    // A function with a rest parameter, or with a parameter past its
+    // `length`, takes any number of arguments from its `length` on.
+    const open = f.rest !== null || least !== p
+    if (!open && p !== vs.length) {
         return no(`a function that is inlined takes ${count(p, 'argument')}, and its call gives ${vs.length}`)
     }
-    if (f.rest !== null && p > vs.length) {
-        return no(`a function that is inlined takes at least ${count(p, 'argument')}, and its call gives ${vs.length}`)
+    if (open && least > vs.length) {
+        return no(`a function that is inlined takes at least ${count(least, 'argument')}, and its call gives ${vs.length}`)
     }
     if (f.rest !== null && !scope.ir.imports.some(([k]) => k === 'Containers')) {
         return no('a rest parameter is an array that Containers builds, which a module lowered without the runtime does not import')
     }
-    return settled(lowerValue, scope, vs, (s, xs) => {
+    // A parameter past the `length` that the call gives no argument for is
+    // `undefined`; an argument past the parameters is lowered where it
+    // stands, and stands for none of them.
+    const given = [...vs, ...f.parameters.slice(vs.length).map(() => undefined)]
+    return settled(lowerValue, scope, given, (s, xs) => {
         if (f.rest === null) { return inlineTerms(lowerValue, s, f, xs, resolve) }
         // The rest parameter is an array of the arguments past the others, each a value of `any`, built once.
         const typed = okList(xs.slice(p).map(x => typeOf(s.ir)(x)))

@@ -12,7 +12,7 @@
  * @import { _Context as Context, _Spelling as Spelling, _ScanTask as ScanTask, _Scan as Scan, _ExpressionTask as ExpressionTask, _Expression as Expression, _BlockText as BlockText } from './private.ts'
  */
 
-import { isSpread, lengthOf, mapOperator, operatorOperands, tryFoldSource, tryFoldSourceWith } from '../module.f.js'
+import { lengthOf, operatorOperands, tryFoldSource, tryFoldSourceWith } from '../module.f.js'
 import { isIdentifier } from '../../../js/identifier/module.f.js'
 import { leafSerialize, leafText } from '../../../media/datajs/serializer/module.f.js'
 import { next, reverse } from '../../../types/list/module.f.js'
