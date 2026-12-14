@@ -1,9 +1,9 @@
 /**
  * Host proof of the loader: a program is instantiated with the contract
- * imports and the debug check `kind_ref`, and a module that imports
- * `frame`, `same_ref`, or `fjs:l1-native` fails to instantiate. Instantiation
- * is the boundary: a FunctionalScript proof cannot make a WebAssembly
- * instance.
+ * imports, `same_ref` among them, and the debug check `kind_ref`, and a
+ * module that imports `frame` or `fjs:l1-native` fails to instantiate.
+ * Instantiation is the boundary: a FunctionalScript proof cannot make a
+ * WebAssembly instance.
  *
  * Prefer `node --test` for this file
  * ([fjs/AGENTS.md §1.6](../../../AGENTS.md#16-a-host-proof-is-for-an-effect-and-for-nothing-else)).
@@ -43,12 +43,16 @@ const test = (/** @type {readonly unknown[]} */ values, /** @type {import('../..
     counting(values, layout.data, layout.entries)
 
 export const proof = {
-    // A program loader offers no `frame` and no `same_ref`, and the loader offers no `fjs:l1-native`.
+    // A program loader offers no `frame`, and the loader offers no `fjs:l1-native`.
     refuses: () => {
         assert(refused(() => loadProgram(program)(importing('fjs:l0', 'frame'))))
-        assert(refused(() => loadProgram(program)(importing('fjs:l0', 'same_ref'))))
         assert(refused(() => load(test)(importing('fjs:l1-native', 'numberToString'))))
         assert(refused(() => loadProgram(program)(importing('fjs:l1-native', 'numberToString'))))
+    },
+    // `same_ref` is the contract's identity import, so a module that imports only it instantiates.
+    same: () => {
+        const { exports } = loadProgram(program)(importing('fjs:l0', 'same_ref'))
+        assert(exports !== undefined)
     },
     // The debug check is a row the program loader offers, so a module that imports only it instantiates.
     kind: () => {

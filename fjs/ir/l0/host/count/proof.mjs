@@ -200,21 +200,15 @@ export const proof = {
         assertEq(h2.imports.same_ref(s0, s1), 1)
         h.imports.drop_ref(a0)
         assertEq(cells(h), '0:1,1:1')
-        // A program host keeps one cell of one function, so the same function is the same bits.
+        // A program host keeps R1: the same function handed in twice is two cells, and `same_ref` compares the functions.
         const f = () => 1
-        const program = programHost([f, f, () => 1])
-        const [f0, f1, g0] = program.first
-        assertEq(f0, f1)
-        assert(f0 !== g0)
-        assertEq(cells(program), '0:2,1:1')
-        program.imports.drop(f0)
+        const program = programHost([f, f])
+        const [f0, f1] = program.first
+        assert(f0 !== f1)
         assertEq(cells(program), '0:1,1:1')
+        assertEq(program.imports.same_ref(f0, f1), 1)
+        program.imports.drop(f0)
         program.imports.drop(f1)
-        program.imports.drop(g0)
-        assertEq(cells(program), '')
-        const again = program.own(f)
-        assert(again !== f0)
-        program.imports.drop(again)
         assertEq(cells(program), '')
     },
     // The memory holds a module's data segments at data_base, past bytes that the host keeps, and make_string makes a cell

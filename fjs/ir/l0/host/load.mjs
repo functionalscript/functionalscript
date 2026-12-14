@@ -8,8 +8,8 @@
  * passes. A proof that must see the phases apart (the instrumented
  * [benchmark proof](../../benchmark/proof.mjs)) does not come through
  * here. A linked program goes through {@link loadProgram}, which offers
- * the contract imports and the debug check `kind_ref`. No loader offers
- * `fjs:l1-native`.
+ * the contract imports, `same_ref` among them, and the debug check
+ * `kind_ref`. No loader offers `fjs:l1-native`.
  *
  * @module
  */
@@ -47,22 +47,26 @@ export const load = factory => (compiled, values = []) => {
 export const loadCounting = load((values, { data, scratch, entries }) => counting(values, data, entries, emitA, scratch))
 
 /**
- * The `fjs:l0` imports a linked program may take. `kind_ref` is the debug
- * check of a host reference, which a debug program imports and a plain
- * program does not.
+ * The `fjs:l0` imports a linked program may take: the contract rows,
+ * `same_ref` among them, and `kind_ref`. `kind_ref` is outside §3. A debug
+ * or checked program still imports it for the kind of a host reference.
+ * A plain program does not.
+ *
+ * @type {readonly (keyof import('./types.ts').Imports)[]}
  */
-const programImports = ['memory', 'table', 'data_base', 'table_base', 'dup_ref', 'drop_ref', 'length', 'text', 'call', 'kind_ref']
+const programImports = ['memory', 'table', 'data_base', 'table_base', 'dup_ref', 'drop_ref', 'length', 'text', 'call', 'same_ref', 'kind_ref']
 
 /**
- * Loads a linked program. The instance gets only the contract imports, and
- * no `fjs:l1-native`. A module that imports any other row fails to
- * instantiate. The host keeps one cell of one host function.
+ * Loads a linked program. The instance gets only the imports
+ * {@link programImports} names, and no `fjs:l1-native`. A module that
+ * imports any other row fails to instantiate. The same host function handed
+ * in twice is two cells; `same_ref` compares the functions.
  *
  * @type {<H extends import('./types.ts').Counting>(factory: (values: readonly unknown[], layout: import('../../wasm/layout/types.ts').Layout) => H) => (compiled: WebAssembly.Module, values?: readonly unknown[]) => { readonly exports: WebAssembly.Exports, readonly host: H }}
  */
 export const loadProgram = factory => (compiled, values = []) => {
     const host = factory(values, layoutOf(compiled))
-    const imports = Object.fromEntries(programImports.map(k => [k, host.imports[/** @type {keyof typeof host.imports} */ (k)]]))
+    const imports = Object.fromEntries(programImports.map(k => [k, host.imports[k]]))
     const { exports } = new WebAssembly.Instance(compiled, { 'fjs:l0': imports })
     host.bind?.(exports)
     const { init } = exports
@@ -73,11 +77,11 @@ export const loadProgram = factory => (compiled, values = []) => {
 }
 
 /**
- * Whether `compiled` imports only the contract rows of a linked program.
+ * Whether `compiled` imports only the rows {@link programImports} names.
  *
  * @type {(compiled: WebAssembly.Module) => boolean}
  */
-export const isProgram = compiled => WebAssembly.Module.imports(compiled).every(i => i.module === 'fjs:l0' && programImports.includes(i.name))
+export const isProgram = compiled => WebAssembly.Module.imports(compiled).every(i => i.module === 'fjs:l0' && programImports.some(k => k === i.name))
 
 /**
  * Loads `compiled` with no first values, then admits `values` into the
