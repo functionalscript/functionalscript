@@ -1418,6 +1418,7 @@ const named = (lowerValue, scope, m) => {
         : m[0] === 'refused' ? no(m[1])
         : tag !== undefined ? ok(lit(f64c, tag[1]))
         : m[0] === 'errors' ? no("L1's error table as a value is not in this slice: a term reads one of its errors")
+        : m[0] === 'function' && m[2] !== null ? ok(constant('self', m[2]))
         : m[0] === 'closure' ? ok(get(m[2]))
         : m[0] === 'inline' ? lift(lowerValue, scope, m[1])
         : m[0] === 'module' ? shared(lowerValue, scope, m[1])
@@ -1669,7 +1670,7 @@ const outside = () => null
  *
  * @type {(context: _Context, capture: (b: BindingId) => Result<_Meaning, string>) => (entry: readonly [string, FastFunction, Signature]) => Result<readonly [string, Fn], string>}
  */
-const lowerFn = ({ functions, imports, constants, closureOf }, capture) => ([name, f, { params, result }]) => {
+const lowerFn = ({ functions, imports, constants, closureOf, functionOf }, capture) => ([name, f, { params, result }]) => {
     /** @type {(message: string) => Result<never, string>} */
     const no = message => error(`${name}: ${message}`)
     if (f.rest !== null) { return no('a rest parameter is not in this slice') }
@@ -1685,7 +1686,7 @@ const lowerFn = ({ functions, imports, constants, closureOf }, capture) => ([nam
     /** @type {readonly (readonly [BindingId, _Meaning])[]} */
     const bindings = [
         ...f.parameters.map((b, k) => /** @type {const} */ ([b, ['local', params[Number(k)][0]]])),
-        ...(f.self === null ? [] : [/** @type {const} */ ([f.self, ['function', name]])]),
+        ...(f.self === null ? [] : [/** @type {const} */ ([f.self, functionOf(name, f)])]),
         ...captured[1],
     ]
     const body = block(value, { ir: { name, locals: params, result, functions, imports, constants }, bindings, outer: outside, imported: outside, depth: 0, loops: [], inlining: [], building: [], module, closureOf }, f.body, ['return'])
@@ -1745,6 +1746,7 @@ const lowerClosure = ({ functions, imports, constants, closureOf }, module) => (
     const params = [['#self', func], ['#args', array]]
     /** @type {readonly (readonly [BindingId, _Meaning])[]} */
     const bindings = [
+        ...(f.self === null ? [] : [/** @type {const} */ ([f.self, ['local', '#self']])]),
         ...c.statics.map(([b, v]) => {
             const m = module(v)
             return /** @type {const} */ ([b, m[0] === 'error' ? /** @type {const} */ (['refused', m[1]]) : m[1]])
@@ -2093,6 +2095,19 @@ export const lower = (signatures, runtime = null) => ({ statements, exit }, impo
         .flatMap(([b, g]) => g[0] === 'function' && g[1].self !== null && !lowered.some(([, , , x]) => x === b) ? [/** @type {const} */ ([b, g[1]])] : [])
         .map(([b, f], k) => /** @type {const} */ ([`#h${k}`, f, untyped(f), b]))
     const own = [...lowered, ...helpers]
+    const unexported = defined.flatMap(([, g]) => g[0] === 'function' ? [g[1]] : [])
+    const tops = [...lowered.map(([, f]) => f), ...unexported]
+    // A program makes its functions of FAST as values, each of its lifted code.
+    const closures = l1 === null ? [] : closuresOf(tops, unexported, [statements, entries[1]])
+    /** @type {(f: FastFunction) => _Closure | null} */
+    const closureOf = f => closures.find(([g]) => g === f)?.[1] ?? null
+    // A recursive module helper has both a direct call target and a single
+    // shared function value. Export signatures and recursive groups do not.
+    /** @type {_Context['functionOf']} */
+    const functionOf = (name, f) => {
+        const helper = f.group === undefined && helpers.some(([k, g]) => k === name && g === f)
+        return ['function', name, helper ? assertNotNullish(closureOf(f)).shared : null]
+    }
     /**
      * What a term that the lowering makes reads where it reads `b`, once it
      * has made the constants in `done`: a function, which it calls or
@@ -2104,7 +2119,7 @@ export const lower = (signatures, runtime = null) => ({ statements, exit }, impo
         const mine = own.find(([, , , x]) => x === b)
         const g = globalOf(b)
         const exported = all.find(([, v]) => v instanceof Array && v[0] === 'ref' && v[1] === b)
-        return mine !== undefined ? ok(['function', mine[0]])
+        return mine !== undefined ? ok(functionOf(mine[0], mine[1]))
             : g === undefined || g[0] === 'args' ? error("a capture of the module's imports is not in this slice")
             : g[0] === 'refused' ? error(g[1])
             : g[0] === 'constant' ? ofConstant(done.find(([x]) => x === b)?.[1])
@@ -2116,14 +2131,8 @@ export const lower = (signatures, runtime = null) => ({ statements, exit }, impo
     // function values, in the IR heap, through `Arrays` (no-Rust 7d3; the opt-outs went in S2).
     const irArrays = runtime !== null
     const interfaces = runtime === null ? [] : [...l0, /** @type {const} */ (['Native', native]), /** @type {const} */ (['Arrays', arraysIface])]
-    const unexported = defined.flatMap(([, g]) => g[0] === 'function' ? [g[1]] : [])
-    const tops = [...lowered.map(([, f]) => f), ...unexported]
     /** @type {(done: readonly _Lowered[]) => (v: Value) => Result<_Meaning, string>} */
     const moduleIn = done => ofModule(interfaces, captureIn(done))
-    // A program makes its functions of FAST as values, each of its lifted code.
-    const closures = l1 === null ? [] : closuresOf(tops, unexported, [statements, entries[1]])
-    /** @type {(f: FastFunction) => _Closure | null} */
-    const closureOf = f => closures.find(([g]) => g === f)?.[1] ?? null
     const ir = {
         functions: [
             ...own.map(([key, , s]) => /** @type {const} */ ([key, s])),
@@ -2131,7 +2140,7 @@ export const lower = (signatures, runtime = null) => ({ statements, exit }, impo
             ...closures.map(([, { code }]) => /** @type {const} */ ([code, signature([['#self', func], ['#args', array]], any)])),
         ],
         imports: interfaces,
-        closureOf,
+        closureOf, functionOf,
     }
     // The empty frame of each such value below is the IR heap's where function values are (no-Rust 7b2,
     // host-boundary-inventory.md finding 7), so `init` asks NaNVM for nothing.

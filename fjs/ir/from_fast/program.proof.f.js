@@ -28,7 +28,7 @@ import {
 import { programRuntime, standIn } from './stand_in.f.js'
 import { runtime, sourceOf } from './testlib.f.js'
 import {
-    adder as adderC, applied as appliedC, callTwice as callTwiceC, viaCallback as viaCallbackC, given as givenC, constant as constantC, pair as pairC, methods as methodsC, nested as nestedC, usesModule as usesModuleC, local as localC, returned as returnedC, compose as composeC, doubler as doublerC, sameModule as sameModuleC, sameLocal as sameLocalC, listed as listedC,
+    adder as adderC, applied as appliedC, callTwice as callTwiceC, viaCallback as viaCallbackC, given as givenC, constant as constantC, pair as pairC, methods as methodsC, nested as nestedC, usesModule as usesModuleC, local as localC, returned as returnedC, compose as composeC, doubler as doublerC, sameModule as sameModuleC, sameRecursive as sameRecursiveC, sameLocal as sameLocalC, listed as listedC,
 } from './closures.f.js'
 import {
     prepend as prependS, around as aroundS, chars as charsS, spreadCall as spreadCallS, spreadMixed as spreadMixedS, merged as mergedS, copied as copiedS, nestedSpread as nestedSpreadS, restLifted as restLiftedS, restInlined as restInlinedS, restEmpty as restEmptyS, restModule as restModuleS, forwarded as forwardedS, restCaptured as restCapturedS, swapped as swappedS, second as secondS,
@@ -1899,6 +1899,11 @@ export const proof = {
         assertEq(composeC(/** @type {(x: any) => any} */ (x => x * 3))(1), 9)
         assertEq(doublerC()(4), 8)
         assertEq(sameModuleC(), true)
+        assertEq(sameRecursiveC(), true)
+        const recursive = program('const g = x => x ? g : false\nconst alias = g\nexport const f = x => [g(x), alias(x), g]')
+        assertEq(recursive.includes('self.#v0'), true)
+        assertEq(recursive.includes('#h0(p0)'), true)
+        assertEq(recursive.includes('then\n        #self'), true)
         assertStructurallySame(sameLocalC(1), [true, 2])
         assertStructurallySame(listedC()(), [1, 2])
     },

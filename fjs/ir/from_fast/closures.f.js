@@ -80,3 +80,12 @@ export const sameLocal = a => {
 
 /** @type {() => () => any} */
 export const listed = () => () => items
+
+/** @type {(x: boolean) => any} */
+const recursive = x => x ? recursive : false
+
+const alias = recursive
+
+/** The direct call and a call through a module alias see one function.
+ * @type {() => boolean} */
+export const sameRecursive = () => recursive(true) === alias && alias(true) === recursive && alias(false) === false
