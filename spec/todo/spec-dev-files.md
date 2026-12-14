@@ -100,17 +100,17 @@ no longer need all of it):
 
 **functions**
 
-- [ ] [`spec/functions/README.md`](../functions/README.md) — status, repository links
-- [ ] [`spec/functions/body-end/README.md`](../functions/body-end/README.md) — status, wording
-- [ ] [`spec/functions/call-statements/README.md`](../functions/call-statements/README.md) — status, wording, repository links, dev-site links
-- [ ] [`spec/functions/call-statements/expression-statements/README.md`](../functions/call-statements/expression-statements/README.md) — status, repository links
-- [ ] [`spec/functions/calls/README.md`](../functions/calls/README.md) — status, stub, wording, repository links
-- [ ] [`spec/functions/captures/README.md`](../functions/captures/README.md) — status, repository links
-- [ ] [`spec/functions/function-outputs/README.md`](../functions/function-outputs/README.md) — status, stub, wording, repository links
-- [ ] [`spec/functions/names-and-identity/README.md`](../functions/names-and-identity/README.md) — status, stub, wording, repository links
-- [ ] [`spec/functions/parameters/README.md`](../functions/parameters/README.md) — status, repository links
-- [ ] [`spec/functions/parameters/limit/README.md`](../functions/parameters/limit/README.md) — status, wording, repository links
-- [ ] [`spec/functions/unreachable/README.md`](../functions/unreachable/README.md) — status, wording
+- [x] [`spec/functions/README.md`](../functions/README.md) — split with the rest of the functions chapter
+- [x] [`spec/functions/body-end/README.md`](../functions/body-end/README.md) — split with the rest of the functions chapter
+- [x] [`spec/functions/call-statements/README.md`](../functions/call-statements/README.md) — split with the rest of the functions chapter
+- [x] [`spec/functions/call-statements/expression-statements/README.md`](../functions/call-statements/expression-statements/README.md) — split with the rest of the functions chapter
+- [x] [`spec/functions/calls/README.md`](../functions/calls/README.md) — split with the rest of the functions chapter
+- [x] [`spec/functions/captures/README.md`](../functions/captures/README.md) — split with the rest of the functions chapter
+- [x] [`spec/functions/function-outputs/README.md`](../functions/function-outputs/README.md) — split with the rest of the functions chapter
+- [x] [`spec/functions/names-and-identity/README.md`](../functions/names-and-identity/README.md) — split with the rest of the functions chapter
+- [x] [`spec/functions/parameters/README.md`](../functions/parameters/README.md) — split with the rest of the functions chapter
+- [x] [`spec/functions/parameters/limit/README.md`](../functions/parameters/limit/README.md) — split with the rest of the functions chapter
+- [x] [`spec/functions/unreachable/README.md`](../functions/unreachable/README.md) — split with the rest of the functions chapter
 
 **lexical**
 
