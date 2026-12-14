@@ -208,7 +208,8 @@ Each has a recommendation; nothing here is decided.
   them), so the export list is §4. B: keep them for proofs. **Picked 2026-12-14: A.**
 - **C5. `keep()` and pins.** A (recommended): `keep()` adds the current pin
   counts to what it records (pins and keep compose), with a witness proof.
-  B: forbid `keep()` while a pin is live (throw).
+  B: forbid `keep()` while a pin is live (throw). **Picked 2026-12-14: A**, a fix PR
+  with a witness first.
 - **C6. Host throws.** A (recommended): as R7, a host callee's throw stays a
   JavaScript exception (D6). B: copy it into the Heap as an IR throw (a
   program could then see host throws the way it sees its own; no FJS
