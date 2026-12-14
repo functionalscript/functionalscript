@@ -83,11 +83,11 @@ no longer need all of it):
 
 **control-flow**
 
-- [ ] [`spec/control-flow/blocks/README.md`](../control-flow/blocks/README.md) — status, wording, repository links
-- [ ] [`spec/control-flow/guards/README.md`](../control-flow/guards/README.md) — status, wording, repository links
-- [ ] [`spec/control-flow/loops/README.md`](../control-flow/loops/README.md) — status, approval section, wording, repository links, dev-site links
-- [ ] [`spec/control-flow/switch/README.md`](../control-flow/switch/README.md) — status, wording, repository links
-- [ ] [`spec/control-flow/switch/default-position/README.md`](../control-flow/switch/default-position/README.md) — status, repository links
+- [x] [`spec/control-flow/blocks/README.md`](../control-flow/blocks/README.md) — split with the rest of the control-flow chapter
+- [x] [`spec/control-flow/guards/README.md`](../control-flow/guards/README.md) — split with the rest of the control-flow chapter
+- [x] [`spec/control-flow/loops/README.md`](../control-flow/loops/README.md) — split with the rest of the control-flow chapter
+- [x] [`spec/control-flow/switch/README.md`](../control-flow/switch/README.md) — split with the rest of the control-flow chapter
+- [x] [`spec/control-flow/switch/default-position/README.md`](../control-flow/switch/default-position/README.md) — split with the rest of the control-flow chapter
 
 **conversions**
 
