@@ -46,6 +46,9 @@ const withConstants = (cs, fs = []) => ({ imports: l0, constants: cs, functions:
 /** An interface beside L0 whose only part is its constants. @type {(cs: NonNullable<Interface['constants']>) => Module} */
 const constantsOf = cs => importing({ abi: 'test:bad', types: [], constants: cs, functions: [] })
 
+/** The refusal of an unmarked host row that is L0's counting row. @type {(name: string) => string} */
+const unmarkedHost = name => `the functions L0's Ref.${name === 'fn_dup' ? 'dup_ref' : 'drop_ref'}, which counts ${name === 'fn_dup' ? 'dup' : 'drop'}, and Alias.${name}, which counts nothing, are both the import ${name} of fjs:host, and its names count on bits alike`
+
 export const proof = {
     samples: () => {
         const { functions, exports } = assertOk(check(samples))
@@ -1419,8 +1422,6 @@ export const proof = {
         assertOk(checkPlain(hosted('kind_ref', signature([['b', u(64)]], int(0n, 8n)))))
         assertOk(checkPlain(hosted('fn_length', signature([['f', u(64)]], u(32)))))
         // an unmarked host row is the same function as L0's counting row, imported beside Ref or alone
-        /** The refusal of an unmarked host row that is L0's counting row. @type {(name: string) => string} */
-        const unmarkedHost = name => `the functions L0's Ref.${name === 'fn_dup' ? 'dup_ref' : 'drop_ref'}, which counts ${name === 'fn_dup' ? 'dup' : 'drop'}, and Alias.${name}, which counts nothing, are both the import ${name} of fjs:host, and its names count on bits alike`
         assertEq(pw(hosted('fn_dup', signature([['b', u(64)]], u(64)))), unmarkedHost('fn_dup'))
         assertEq(pw(hosted('fn_drop', signature([['b', u(64)]], unit))), unmarkedHost('fn_drop'))
         assertEq(pw({ ...hosted('fn_dup', signature([['b', u(64)]], u(64))), imports: [['Alias', { abi: 'fjs:host', types: [], functions: [['fn_dup', signature([['b', u(64)]], u(64))]] }]] }), unmarkedHost('fn_dup'))
