@@ -1,9 +1,9 @@
 ## The rest array after optional parameters
 
 **Priority:** P3
-**Status:** open — the design decided by the task owner in the
+**Status:** wip — the design decided by the task owner in the
 [working session](https://claude.ai/code/session_01Q2nX9rfyUnTcza9YdHDY5j);
-nothing implemented
+the node in progress
 
 ### Problem
 
