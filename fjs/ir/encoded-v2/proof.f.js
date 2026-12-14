@@ -8,7 +8,7 @@ import { inline } from '../inline/module.f.js'
 import { emit } from '../wasm/module.f.js'
 import { compose, disjoint, packetA, packetB, packet, left } from './module.f.js'
 
-const sample = () => assertNotNullish(compose(packetA, packetB, false))
+const sample = () => compose(false)
 /** @type {(m: Module) => ReturnType<typeof emit>} */
 const wasm = m => emit(assertOk(check(assertOk(lifetime(assertOk(inline(m)))))))
 
@@ -24,15 +24,11 @@ export const proof = {
         assertEq(disjoint(packetA, ['B', 32, 1n, 4, 11, 16]), false)
         assertEq(disjoint(packetA, ['B', 32, 1n, 4, 0, 28]), false)
         assertEq(disjoint(packetA, ['B', 32, 1n, 4, 1.5, 26.5]), false)
-        assertEq(compose(packetA, packetA, false), null)
-        assertEq(compose(packetB, packetA, false), null)
-        assertEq(compose(packetA, ['C', 32, 0xbn, 4, 20, 8], false), null)
-        assertEq(compose(['A', 32, 1n, 4, 0, 28], packetB, false), null)
     },
     branches: () => {
         const m = sample()
         wasm(m)
-        wasm(assertNotNullish(compose(packetA, packetB, true)))
+        wasm(compose(true))
         const v = get('v')
         /** @type {(body: Term) => Module} */
         const using = body => ({ ...m, functions: [...m.functions, ['probe', fn([['v', packet]], u(16), body)]] })

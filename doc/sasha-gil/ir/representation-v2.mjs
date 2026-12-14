@@ -1,6 +1,6 @@
 /** @import { Fn, Module, Term } from '../../../fjs/ir/types.ts' */
 import assert from 'node:assert/strict'
-import { compose, packetA, packetB } from '../../../fjs/ir/encoded-v2/module.f.js'
+import { compose } from '../../../fjs/ir/encoded-v2/module.f.js'
 import { and, eq, fn, if_, n, or, shl, shr, u } from '../../../fjs/ir/module.f.js'
 import { check } from '../../../fjs/ir/check/module.f.js'
 import { inline } from '../../../fjs/ir/inline/module.f.js'
@@ -68,8 +68,8 @@ const tagged = run('explicit tag', { imports: [], exports: ['read'], functions: 
     ['read', fn([['tag', u(1)], ['w', u(32)]], u(16), (tag, w) =>
         if_(eq(tag, n(0n)), and(w, n(0xffffn)), and(w, n(0xffn))))],
 ] })
-const a = compose(packetA, packetB, true)
-const b = compose(packetA, packetB, false)
+const a = compose(true)
+const b = compose(false)
 assert(a && b)
 const variants = [run('A', ok(inline(a))), run('B before inline', b), run('B', ok(inline(b)))]
 for (const api of variants) {
