@@ -35,10 +35,12 @@
   function's `length`, so the graph needs no node of its own: `(a = 5) =>
   a` is `(a = undefined) => a === undefined ? 5 : a`, the outputs writing
   that lowered form, and a default of `undefined` is no test at all. Before
-  a rest parameter, such parameters and the rest are read from the rest
-  array instead, which starts at the `length`: `(a = 5, ...r) => …` reads
-  `a` as its element `0` and `r` as its slice from `1`
-  ([default parameters](../../todo/3125-default-parameters.md)).
+  a rest parameter it is the same parameter, and the rest array is the
+  arguments after it, as JavaScript's is: `(a = 5, ...r) => …` is
+  `(a = undefined, ...r) => …` with the test, the graph's function saying
+  how many such parameters stand before its rest array
+  ([default parameters](../../todo/3125-default-parameters.md),
+  [the rest array after optional parameters](../../../fjs/edag/todo/rest-after-optional-parameters.md)).
 - `f.length` is the number of fixed parameters, including unused ones and
   counting a pattern as one, before the first parameter with a default,
   as JavaScript's is: `((a, b = 1, c) => 0).length` is `1`. A default

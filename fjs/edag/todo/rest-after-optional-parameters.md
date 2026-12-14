@@ -3,7 +3,7 @@
 **Priority:** P3
 **Status:** wip — the design decided by the task owner in the
 [working session](https://claude.ai/code/session_01Q2nX9rfyUnTcza9YdHDY5j);
-the node is in, source lowering in progress
+the node is in and source lowering writes it; the measurement is left
 
 ### Problem
 
@@ -191,12 +191,13 @@ function. What a call of one costs before and after is to be measured.
       the fixed arguments of a call in `host/call` and both interpreters,
       function values and their text, and `from_fast` and `to_fast`
       between the node and FAST's `length`, with the Rust writer's start.
-      Nothing writes an `option` yet but a graph built by hand:
-      source lowering gives no function a parameter past its `length`
-      beside a rest.
-- [ ] Source lowering writes a parameter for a default beside a rest
-      parameter; the element read and `rest.slice(n)` go, and the
-      generated files are written again.
+- [x] Source lowering writes a parameter for a default beside a rest
+      parameter; the element read and `rest.slice(n)` are gone. One
+      generated file changed, the Rust of
+      [the specification's sample](../../../spec/functions/parameters/sample.f.js),
+      whose rest array now starts at `2`. A rest parameter nothing reads
+      is none, as before, and its function then has no `option`: the
+      defaults are the arguments past the `length` they are without one.
 - [ ] Measure a call of a function with a default beside a rest
       parameter, before and after, each pinned to its commit.
 

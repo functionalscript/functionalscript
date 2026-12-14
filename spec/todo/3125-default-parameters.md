@@ -113,12 +113,13 @@ sentence that says so:
   `length` is that count, and every parameter from the first default on is
   read past it: parameter `N` is `['arg', N]` whatever the `length`,
   `undefined` where the caller passed fewer.
-  Where the source has a rest parameter of its own, they are read from the
-  one per-call `['rest']` array instead
-  ([named and rest parameters](./3120-parameters.md)): the `k`-th such
-  parameter reads `rest[k]`, and the rest parameter binds `rest.slice(n)`,
-  `n` being the number of parameters read from the rest array. The first
-  lowering read every such parameter from the rest array, which gave a
+  Where the source has a rest parameter of its own, they are parameters
+  all the same, and the function's `option` counts them, so its `['rest']`
+  is the arguments after them
+  ([the rest array after optional parameters](../../fjs/edag/todo/rest-after-optional-parameters.md)).
+  Before that node such a parameter read `rest[k]` and the rest parameter
+  bound `rest.slice(n)`; and the first lowering read every parameter with
+  a default from the rest array, rest parameter or not, which gave a
   function with a default a rest array in the EDAG it did not have in the
   source, and an array to allocate at each call.
 
@@ -263,7 +264,7 @@ interpreter or VM work; one test shared by parameter and pattern defaults.
 **Drawbacks.** The outputs no longer spell what the source spelled, as with
 `if` and destructuring; a function with a default allocated a rest array at
 each call, a cost not optimized before it was measured and removed since,
-but beside a rest parameter; and three valid
+beside a rest parameter too; and three valid
 spellings stay refused — a default reading a later parameter or itself,
 inside a function it writes too, and a body `const` shadowing a name a
 default reads — each a refusal rather than another value.
@@ -299,8 +300,8 @@ default reads — each a refusal rather than another value.
   this extends, and the `length` / `arg` / `rest` contract the lowering
   reads through.
 - [The rest array after optional parameters](../../fjs/edag/todo/rest-after-optional-parameters.md)
-  — a proposal that gives a default beside a rest parameter a parameter
-  of its own, where it is an element of the rest array now.
+  — what gives a default beside a rest parameter a parameter of its own,
+  where it was an element of the rest array.
 - [Destructuring](../bindings/destructuring/README.md) — the patterns whose defaults
   this designs with the parameters', as it asks.
 - [Function groups](../design/function-groups.md) and
