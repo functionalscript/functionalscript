@@ -371,7 +371,7 @@ Owner chose option A on each of four choices.
     Proved by the programs of [`spreads.f.js`](../from_fast/spreads.f.js)
     against JavaScript and by random spread programs.
 - [x] **NaNVM's `.wasm`** (12) in place of the JavaScript host.
-  - [x] **12a. NaNVM as the host** (#4035). [`nanvm/l0-wasm`](../../../nanvm/l0-wasm/src/lib.rs)
+  - [x] **12a. NaNVM as the host** (#4035). `nanvm/l0-wasm` (retired in S7)
     builds NaNVM's L0 ABI as a `.wasm` that exports `fjs:l0` by its
     names, its memory, and `reserve(size)`, which gives the loader a
     region for a module's data segments. The
