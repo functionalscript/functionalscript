@@ -359,6 +359,37 @@ export const proof = {
         }
     },
 
+    // A function's `option`, and a group member's, is a positive index:
+    // a function with no parameter between its `length` and its rest
+    // array has none. The limit on a `length` is on both numbers together.
+    option: () => {
+        /** @type {(option: number) => Exp} */
+        const member = option => ['fn', ['group', [], [[0, 1], [1, ['rest'], option]]], 0]
+        for (const option of [0, -0, -1, 0.5, NaN, Infinity]) {
+            assertEq(assertError(analysis(['=>', 1, [], ['rest'], option])), 'invalid function option')
+            assertEq(assertError(analysis(member(option))), 'invalid function option')
+        }
+        // the `length` is refused first
+        assertEq(assertError(analysis(['=>', -1, [], ['rest'], 0])), 'invalid function length')
+        for (const e of /** @type {readonly Exp[]} */ ([
+            ['=>', 9, [], ['rest'], 7], ['=>', 0, [], ['rest'], 16], member(15), ['=>', 0, [], ['=>', 15, [], 1, 1]],
+        ])) { assertOk(checked(assertOk(analysis(e)))) }
+        for (const e of /** @type {readonly Exp[]} */ ([
+            ['=>', 9, [], ['rest'], 8], ['=>', 0, [], ['rest'], 17], member(16), ['=>', 0, [], ['=>', 16, [], 1, 1]],
+        ])) { assertEq(assertError(checked(assertOk(analysis(e)))), 'more than 16 parameters before the rest') }
+        assertEq(assertError(checked(assertOk(analysis(['=>', 17, [], ['rest'], 1])))), 'a function length above 16')
+        // the table keeps it, and so does the expression an entry stands
+        // for, whichever way the table was built
+        const e = /** @type {const} */ (['[]', [['=>', 1, [['args']], ['[]', [['arg', 1], ['rest']]], 2], member(3)]])
+        const { nodes, exps } = assertOk(analysis(e))
+        assertStructurallySame(nodes.filter(node => node[0] === '=>' || node[0] === 'group'), [
+            ['=>', 1, [['#', 0]], ['#', 3], 2],
+            ['group', [], [[0, 1], [1, ['#', 5], 3]]],
+        ])
+        assertStructurallySame(exps.at(-1), e)
+        assertEq(assertOk(identityAnalysis(e)).exps.at(-1), e)
+    },
+
     firstProblem: () => {
         // Walking continues after the first failure, but a later failure
         // cannot replace the diagnostic already recorded.

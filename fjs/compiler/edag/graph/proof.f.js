@@ -43,6 +43,9 @@ export const proof = {
             // one port per slot, named as the body reads it
             const captures = nodeShapeOf(['=>', 0, [['[]', []], ['args']], ['frame', 1]], 'expected a shape')
             assertStructurallySame(captures.children, [['length', 0], ['frame 0', ['[]', []]], ['frame 1', ['args']], ['body', ['frame', 1], 'lazy']])
+            // its `option`, where it has one, is metadata beside the length
+            const optional = nodeShapeOf(['=>', 1, [['args']], ['rest'], 2], 'expected a shape')
+            assertStructurallySame(optional.children, [['length', 1], ['option', 2], ['frame 0', ['args']], ['body', ['rest'], 'lazy']])
         },
         group: () => {
             const group = ['group', [9], [[0, ['self', 1]], [1, ['self', 0]]]]
@@ -53,6 +56,11 @@ export const proof = {
             ])
             assertStructurallySame(nodeShapeOf(group, 'group').children, [
                 ['frame 0', 9], ['length 0', 0], ['body 0', ['self', 1], 'lazy'],
+                ['length 1', 1], ['body 1', ['self', 0], 'lazy'],
+            ])
+            // a member's `option` is its own
+            assertStructurallySame(nodeShapeOf(['group', [], [[0, ['rest'], 2], [1, ['self', 0]]]], 'group').children, [
+                ['length 0', 0], ['option 0', 2], ['body 0', ['rest'], 'lazy'],
                 ['length 1', 1], ['body 1', ['self', 0], 'lazy'],
             ])
             const shape = _shapeOf(['self', 0])
