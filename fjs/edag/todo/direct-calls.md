@@ -56,6 +56,27 @@ and the 7% is about 8 ns a call. Calling the closure directly can win no
 more than that, and until the arithmetic costs less it would not show in
 a measurement.
 
+Real code gives a call more, and little of that to the dispatch. The
+compiler compiled to Rust and run on `fjs/compiler/tokenizer`, 306 s at
+`4020f89a` against 25 s in Node, spends 19% of the run on the path of a
+call. The samples are counted by address: the names `perf` prints for
+inlined frames are wrong in this executable.
+
+| share of the run | where |
+|---|---|
+| 5.7% | dispatch: `call_refs`, `call_args`, the check that the callee is a function, and the read of its code pointer |
+| 6.8% | the reads of the arguments |
+| 6.6% | the reads of the captures: `Function::frame`, then `item` or `lend` |
+
+Making closures is 3.4% more. An instruction count of the same
+executable compiling `fjs/types/btree/find` (`callgrind`, 14 million
+calls) puts a call at about 55 instructions of dispatch, 80 of argument
+reads and 55 of capture reads, of the 1240 the program runs for each
+call it makes. A direct call removes the dispatch alone, so 5.7% bounds
+it here. The reads are more than twice that, and a direct call leaves
+them as they are: each goes through `Values::lend`, which picks one of
+four layouts, and about half of them copy the value they read.
+
 ### Related
 
 - [`../rust/module.f.js`](../rust/module.f.js): the printer, and
