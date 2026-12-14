@@ -226,7 +226,8 @@ The thrown value moves into the Heap (choice 5, option A) with step 7.
 
 Status, 2026-12-06: steps 1 to 5 are in (#4347, #4348, #4349, #4351 and
 the default switch). Programs make their function values in the IR heap
-by default; `functions: false` keeps them NaNVM's. With the crossing in,
+by default; `functions: false` kept them NaNVM's (removed 2026-12-13,
+S2 of [after-step-7.md](./after-step-7.md)). With the crossing in,
 `callLocal` runs 10.7× faster on NaNVM's `.wasm` (877 to 82 µs) and its
 import budget is empty; every other benchmark program moves only by
 noise ([benchmark.md](./benchmark.md#function-values-in-the-ir-heap)).

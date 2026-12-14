@@ -284,13 +284,13 @@ const groupFile = (shared, bundle) => g => {
     let statements = []
     for (const [c, name, e] of cases) {
         const scope = unwrap(scopeOf(e, undefined, runtimeName, bindings, known, links))
-        const result = `scope(|| ${braced(scope.lines)})`
+        const result = `|| ${braced(scope.lines)}`
         // Bind the reference graph's runtime object to the one this group built.
         const reference = e instanceof Array && e[0] === 'in'
             ? unwrap(scopeOf(['()', ['.', rt, 'in'], [e[1], e[2]]], undefined, runtimeName, [...bindings, [rt, runtimeName]], scope.literals, links))
             : undefined
         const [check, expected] = assertion(c.expected)(name)(reference === undefined ? result
-            : `{ let actual = ${result}; assert_eq!(actual, scope(|| ${braced(reference.lines)})); actual }`)
+            : `compare_in(${result}, || ${braced(reference.lines)})`)
         statements = [...statements, ...emit(c.rust)([...scope.statics, ...(reference?.statics ?? []), check].join('\n'))]
         if (c.rust === undefined) {
             known = reference?.literals ?? scope.literals
@@ -307,7 +307,7 @@ const groupFile = (shared, bundle) => g => {
         // program rather than adding a corpus-specific simplification pass.
         '#[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]',
         'pub fn run() {',
-        ...(runtime === undefined ? [] : bundleBindings(plainPrinter, runtimeName, runtime, false)),
+        ...(runtime === undefined ? [] : bundleBindings(plainPrinter, runtimeName, runtime)),
         ...lets.flatMap(([text]) => text.split('\n').map(line => `${indent}${line}`)),
         ...statements,
         '}',

@@ -58,6 +58,18 @@ const { length: reservedIdCount } = reservedIds
 /** The file a directory documents itself in. @type {string} */
 export const readmeName = 'README.md'
 
+/** Where the specification is in the repository. @type {string} */
+export const specDir = 'spec'
+
+/**
+ * The file beside a specification README that holds what only the dev site
+ * shows: the dev site appends it to the README's page, and the production
+ * site does not read it.
+ *
+ * @type {string}
+ */
+export const devReadmeName = 'README.dev.md'
+
 /**
  * The schemes a README's absolute link may carry. Any other — `javascript:`
  * above all, which would run in the site's origin when clicked — is

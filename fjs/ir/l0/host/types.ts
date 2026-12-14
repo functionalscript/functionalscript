@@ -175,9 +175,9 @@ export type Counting = {
     /**
      * Points the host at the instance's exports, once it is made: a call
      * of a host function whose arguments are an array of the IR heap reads
-     * them through `any.length` and `any.host_item` (no-Rust 7b1). Answers
-     * whether the instance exports both; a host left unbound refuses such
-     * a call.
+     * them through `any.length` and Any's value readers (no-Rust 7b1, 7c1).
+     * Answers whether the instance exports them; a host left unbound
+     * refuses such a call.
      */
     readonly bind?: (exports: WebAssembly.Exports) => boolean
     /**
@@ -192,16 +192,14 @@ export type Counting = {
 /** The readers of an IR array's items that a host calls, as {@link Counting.bind} finds them. */
 export type ArgsReaders = {
     readonly length: (a: bigint) => number
-    readonly host_item: (a: bigint, i: number) => bigint
     /**
      * The program's pending throw (no-Rust 7b3), where it links the Heap and
-     * Any holds its throws: whether one waits, its owner taken from the
-     * Heap, and that owner crossed as the host reads it.
+     * Any holds its throws: whether one waits, and its owner taken from the
+     * Heap, the IR's value as it is (S2).
      */
     readonly thrown: {
         readonly has_thrown: () => number
         readonly take_thrown: () => bigint
-        readonly host_value: (v: bigint) => bigint
     } | null
     /**
      * The Heap's bracket, where the program links one (no-Rust L3): the
@@ -214,9 +212,9 @@ export type ArgsReaders = {
         readonly recover_to: (d: number) => unknown
     } | null
     /**
-     * Any's readers of a value of the IR's (no-Rust 7c1), where Any holds
-     * arrays: an export's result, and each item of a call's arguments, stay
-     * the IR's, and the host reads them through these.
+     * Any's readers of a value of the IR's (no-Rust 7c1): an export's
+     * result, and each item of a call's arguments, stay the IR's, and the
+     * host reads them through these.
      */
     readonly values: {
         readonly host_kind: (v: bigint) => number
@@ -224,12 +222,11 @@ export type ArgsReaders = {
         readonly host_units_length: (s: bigint) => number
         readonly host_raw_item: (c: bigint, i: number) => bigint
         readonly host_raw_key: (o: bigint, i: number) => bigint
-        readonly host_crossed: (v: bigint) => bigint
         readonly host_big_count: (b: bigint) => number
         readonly host_big_sign: (b: bigint) => number
         readonly host_big_limbs: (b: bigint) => number
         readonly forget: (v: bigint) => unknown
-    } | null
+    }
 }
 
 /**

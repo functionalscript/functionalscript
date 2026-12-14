@@ -39,21 +39,24 @@ owner.
 
 ## Follow a string out of a program
 
-The FunctionalScript [crossing proofs](../from_fast/link/crossing.proof.mjs)
-provide a concrete example. In `exportResult`, a function returns
-a long IR string through a wrapper. The wrapper makes a value
-that the current host can read. The test reads the text, releases
-the result and checks both the IR heap and the host's live cells.
+The FunctionalScript [function proofs](../from_fast/link/functions.proof.mjs)
+provide a concrete example. In `programs`, the export `escape` returns
+an array that holds a function, whose frame holds a long IR string.
+Nothing is copied on the way out: the result stays a value of the
+IR, and the counting host reads it through readers that the program
+exports (the kind of a value, a string's units in the memory, an
+array's items one by one). The host borrows what it read until it
+gives the result back, and keeps a function past that with a root.
 
-In the `borrowed` case, a string is instead used as a key to
-look up a property. The caller still releases its original string
-after the call. Both cases need correct text or lookup results,
-but their ownership obligations differ.
+A string a host passes in goes the other way: the host copies it
+into the IR heap at the entry, and the program owns that copy. Both
+directions need correct text, but their ownership obligations differ.
 
-The current wrappers bridge two runtime representations. They
-are one implementation of a boundary, not a requirement that
-every Code IR application use NaNVM or copy strings at every call.
-See [runtime linking](./linking.md) for how the wrappers are added.
+Until S2 of the post-step-7 plan, wrappers copied each value that
+crossed into NaNVM's own form. That was one implementation of a
+boundary, not a requirement that every Code IR application copy
+values at every call. See [runtime linking](./linking.md) for the
+passes that link a program for its host.
 
 ## A call can return to the program before it finishes
 

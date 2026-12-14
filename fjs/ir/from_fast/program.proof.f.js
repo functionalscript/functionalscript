@@ -53,224 +53,22 @@ const anyTwo = /** @type {const} */ ([['a', any], ['b', any]])
 
 /**
  * A linked program as the program goldens read it: without Any's defines
- * and `any.*` / `string.*` / `heap.*` / `cross.*` / `bracket.*` bodies, and with each
- * linked `any.X` / `string.length` / `string.unit` / `cross.Containers.push` written as
- * `Any.X` / `String.*` / `Containers.push` again so the golden still shows
- * the import form. Heap linking, short-path / heap String, and the crossing
- * are proved in [`link/proof.f.js`](./link/proof.f.js) and the string IR
- * proofs.
- * Pass `keepCrossing` true to leave inlined crossing wrappers visible.
+ * and `any.*` / `string.*` / `heap.*` / `bracket.*` bodies, and with each
+ * linked `any.X` / `string.length` / `string.unit` written as `Any.X` /
+ * `String.*` again so the golden still shows the import form, and each
+ * export as the body that its bracket moved aside (no-Rust L3). Heap
+ * linking, short-path / heap String and the brackets are proved in
+ * [`link/proof.f.js`](./link/proof.f.js) and the string IR proofs.
  *
- * @type {(m: Module, keepCrossing?: boolean) => Module}
+ * @type {(m: Module) => Module}
  */
-const withoutLinkedAny = (m, keepCrossing = false) => {
-    /** Where a crossing wrapper's call goes back to. */
-    const crossing = [
-        /** @type {const} */ (['push', 'Containers', 'push']),
-        /** @type {const} */ (['push_property', 'Containers', 'push_property']),
-        /** @type {const} */ (['throw', 'Functions', 'throw']),
-        /** @type {const} */ (['make_function', 'Functions', 'make_function']),
-        /** @type {const} */ (['find', 'Containers', 'find']),
-        /** @type {const} */ (['join', 'Containers', 'join']),
-        /** @type {const} */ (['stringToNumber', 'Native', 'stringToNumber']),
-        /** @type {const} */ (['stringToBigInt', 'Native', 'stringToBigInt']),
-        /** @type {const} */ (['bigintLess', 'Native', 'bigintLess']),
-    ]
-    /** @type {(mod: string, op: string) => boolean} */
-    const isCrossingImport = (mod, op) => crossing.some(([, iface, name]) => iface === mod && name === op)
+const withoutLinkedAny = m => {
     /** @type {(name: string) => readonly [string, string] | null} */
-    const linked = name => {
-        if (name.startsWith('any.')) { return /** @type {const} */ (['Any', name.slice(4)]) }
-        if (name.startsWith('string.')) { return /** @type {const} */ (['String', name.slice(7)]) }
-        if (!name.startsWith('cross.') || name.startsWith('cross.body.') || name.startsWith('cross.code.')) {
-            return null
-        }
-        const hit = crossing.find(([, iface, op]) => `${iface}.${op}` === name.slice(6))
-        return hit === undefined ? null : /** @type {const} */ ([hit[1], hit[2]])
-    }
-    /** Structural equality for small Term fragments (variant lists, gets). @type {(a: unknown, b: unknown) => boolean} */
-    const same = (a, b) => {
-        if (a === b) { return true }
-        if (a instanceof Array && b instanceof Array) {
-            return a.length === b.length && a.every((x, i) => same(x, b[Number(i)]))
-        }
-        return false
-    }
-    /** @type {(t: Term) => boolean} */
-    const hasMakeString = t => {
-        if (t[0] === 'call' && t[1] === 'Units' && t[2] === 'make_string') { return true }
-        switch (t[0]) {
-            case 'let': { return hasMakeString(t[2]) || hasMakeString(t[3]) }
-            case 'op': { return t[2].some(hasMakeString) }
-            case 'call': { return t[3].some(hasMakeString) }
-            case 'call_ref': { return hasMakeString(t[1]) || t[2].some(hasMakeString) }
-            case 'make': { return t[1].some(([, x]) => hasMakeString(x)) }
-            case 'field': { return hasMakeString(t[1]) }
-            case 'variant': case 'block': { return hasMakeString(t[3]) }
-            case 'match': { return hasMakeString(t[1]) || t[2].some(([, , x]) => hasMakeString(x)) }
-            case 'loop': { return t[2].some(([, , x]) => hasMakeString(x)) || hasMakeString(t[3]) }
-            case 'br': { return hasMakeString(t[2]) }
-            default: { return false }
-        }
-    }
-    /** Whether `t` is `eq(and(bits, _), _)` over the local `bits`. @type {(t: Term, bits: string) => boolean} */
-    const isIrTest = (t, bits) => t[0] === 'op' && t[1] === 'eq'
-        && t[2].length === 2
-        && t[2][0][0] === 'op' && t[2][0][1] === 'and'
-        && t[2][0][2].length >= 1 && t[2][0][2][0][0] === 'get' && t[2][0][2][0][1] === bits
-    /**
-     * `if_` is a two-arm match of true/false. The true and false bodies, or null.
-     *
-     * @type {(t: Term) => readonly [Term, Term] | null}
-     */
-    const ifArms = t => {
-        if (t[0] !== 'match' || t[2].length !== 2) { return null }
-        const [a, b] = t[2]
-        if (a[1] !== null || b[1] !== null) { return null }
-        if (!same(a[0], ['true']) || !same(b[0], ['false'])) { return null }
-        return [a[2], b[2]]
-    }
-    /**
-     * If `t` is takeOwned(v) — `let bits = unseal(v); if isIr(bits) then copyIr else v` —
-     * the original `v`. After `linkCrossing` then `inline`, import wrappers leave this shape.
-     *
-     * @type {(t: Term) => Term | null}
-     */
-    const ownedOf = t => {
-        if (t[0] !== 'let') { return null }
-        const bits = t[1]
-        const unsealed = t[2]
-        const iff = t[3]
-        if (unsealed[0] !== 'op' || unsealed[1] !== 'unseal' || unsealed[2].length !== 1) { return null }
-        const v = unsealed[2][0]
-        if (iff[0] !== 'match' || !isIrTest(iff[1], bits)) { return null }
-        const arms = ifArms(iff)
-        if (arms === null || !same(arms[1], v) || !hasMakeString(arms[0])) { return null }
-        return v
-    }
-    /**
-     * If `t` is a borrowed wrap — `let bb = unseal(v); if isIr(bb) then use(copyIr) else use(v)` —
-     * the else branch (use of the original). The then arm may bind `copyIr` in a let or
-     * pass that let-chain as a call argument after inline.
-     *
-     * @type {(t: Term) => Term | null}
-     */
-    const borrowedOf = t => {
-        if (t[0] !== 'let') { return null }
-        const bb = t[1]
-        const unsealed = t[2]
-        const iff = t[3]
-        if (unsealed[0] !== 'op' || unsealed[1] !== 'unseal' || unsealed[2].length !== 1) { return null }
-        if (iff[0] !== 'match' || !isIrTest(iff[1], bb)) { return null }
-        const arms = ifArms(iff)
-        if (arms === null || !hasMakeString(arms[0])) { return null }
-        return arms[1]
-    }
-    /** Replace free gets of `name` with `value`. @type {(t: Term, name: string, value: Term) => Term} */
-    const subst = (t, name, value) => {
-        switch (t[0]) {
-            case 'get': { return t[1] === name ? value : t }
-            case 'let': {
-                const e = subst(t[2], name, value)
-                return t[1] === name ? ['let', t[1], e, t[3]] : ['let', t[1], e, subst(t[3], name, value)]
-            }
-            case 'op': { return t[3] === undefined ? ['op', t[1], t[2].map(x => subst(x, name, value))] : ['op', t[1], t[2].map(x => subst(x, name, value)), t[3]] }
-            case 'call': { return ['call', t[1], t[2], t[3].map(x => subst(x, name, value))] }
-            case 'call_ref': { return ['call_ref', subst(t[1], name, value), t[2].map(x => subst(x, name, value))] }
-            case 'make': { return ['make', t[1].map(([k, x]) => /** @type {const} */ ([k, subst(x, name, value)]))] }
-            case 'field': { return ['field', subst(t[1], name, value), t[2]] }
-            case 'variant': { return ['variant', t[1], t[2], subst(t[3], name, value)] }
-            case 'match': {
-                return ['match', subst(t[1], name, value), t[2].map(([vs, b, x]) => /** @type {const} */ ([
-                    vs, b, b === name ? x : subst(x, name, value),
-                ]))]
-            }
-            case 'block': { return ['block', t[1], t[2], t[1] === name ? t[3] : subst(t[3], name, value)] }
-            case 'loop': {
-                const bound = t[2].some(([k]) => k === name) || t[1] === name
-                return ['loop', t[1], t[2].map(([k, type, x]) => /** @type {const} */ ([k, type, subst(x, name, value)])), bound ? t[3] : subst(t[3], name, value)]
-            }
-            case 'br': { return ['br', t[1], subst(t[2], name, value)] }
-            default: { return t }
-        }
-    }
-    /**
-     * `let x1=e1; …; Crossing.op(get x1, …)` from an inlined wrapper → `Crossing.op(e1, …)`.
-     *
-     * @type {(t: Term) => Term | null}
-     */
-    const collapsedCrossing = t => {
-        /** @type {(e: Term, done: readonly (readonly [string, Term])[]) => readonly [Term, readonly (readonly [string, Term])[]]} */
-        const peel = (e, done) => e[0] === 'let' ? peel(e[3], [...done, [e[1], e[2]]]) : [e, done]
-        const [body, binds] = peel(t, [])
-        if (body[0] !== 'call' || !isCrossingImport(body[1], body[2])) { return null }
-        if (binds.length === 0) { return null }
-        // A borrowed param may stay in place as a literal or `code`, so only every get must resolve.
-        if (!body[3].every(a => a[0] !== 'get' || binds.some(([k]) => k === a[1]))) { return null }
-        if (!body[3].some(a => a[0] === 'get')) { return null }
-        /** @type {(k: string) => Term | null} */
-        const at = k => {
-            const hit = binds.find(([j]) => j === k)
-            return hit === undefined ? null : hit[1]
-        }
-        /** Whether a block label is an inline widen `#iN.`. @type {(label: string) => boolean} */
-        const inlineWiden = label => {
-            if (label.length < 4 || label[0] !== '#' || label[1] !== 'i' || label[Number(label.length - 1)] !== '.') { return false }
-            const digits = label.slice(2, -1)
-            return digits.length > 0 && [...digits].every(ch => ch >= '0' && ch <= '9')
-        }
-        /** Follow get-chains through the binding map to the argument that was bound. @type {(e: Term, seen: readonly string[]) => Term} */
-        const resolve = (e, seen) => {
-            if (e[0] === 'get' && !seen.includes(e[1])) {
-                const next = at(e[1])
-                if (next !== null) { return resolve(next, [...seen, e[1]]) }
-            }
-            // Inline may widen a narrower argument with `block #iN.: T (...)`; goldens show the value.
-            return e[0] === 'block' && inlineWiden(e[1]) ? e[3] : e
-        }
-        return ['call', body[1], body[2], body[3].map(a => a[0] === 'get' ? resolve(a, []) : a)]
-    }
-    /**
-     * Undo inlined `linkCrossing` wrappers so most goldens still show `Containers.push`
-     * and kin: peel takeOwned / borrowed shapes, then collapse the wrapper's parameter
-     * lets. {@link programCrossing} skips this so one golden keeps the wrapper visible.
-     *
-     * @type {(t: Term) => Term}
-     */
-    const undoCrossing = t => {
-        /** @type {(x: Term) => Term} */
-        const map = x => {
-            switch (x[0]) {
-                case 'let': { return ['let', x[1], undoCrossing(x[2]), undoCrossing(x[3])] }
-                case 'op': { return x[3] === undefined ? ['op', x[1], x[2].map(undoCrossing)] : ['op', x[1], x[2].map(undoCrossing), x[3]] }
-                case 'call': { return ['call', x[1], x[2], x[3].map(undoCrossing)] }
-                case 'call_ref': { return ['call_ref', undoCrossing(x[1]), x[2].map(undoCrossing)] }
-                case 'make': { return ['make', x[1].map(([k, y]) => /** @type {const} */ ([k, undoCrossing(y)]))] }
-                case 'field': { return ['field', undoCrossing(x[1]), x[2]] }
-                case 'variant': { return ['variant', x[1], x[2], undoCrossing(x[3])] }
-                case 'match': { return ['match', undoCrossing(x[1]), x[2].map(([vs, b, y]) => /** @type {const} */ ([vs, b, undoCrossing(y)]))] }
-                case 'block': { return ['block', x[1], x[2], undoCrossing(x[3])] }
-                case 'loop': { return ['loop', x[1], x[2].map(([k, type, y]) => /** @type {const} */ ([k, type, undoCrossing(y)])), undoCrossing(x[3])] }
-                case 'br': { return ['br', x[1], undoCrossing(x[2])] }
-                default: { return x }
-            }
-        }
-        /** @type {(cur: Term) => Term} */
-        const peel = cur => {
-            if (cur[0] === 'let') {
-                const src = ownedOf(cur[2])
-                if (src !== null) { return peel(subst(cur[3], cur[1], src)) }
-                const borrowed = borrowedOf(cur)
-                if (borrowed !== null) { return peel(borrowed) }
-            }
-            const collapsed = collapsedCrossing(cur)
-            return collapsed !== null ? peel(collapsed) : cur
-        }
-        return peel(map(t))
-    }
+    const linked = name => name.startsWith('any.') ? /** @type {const} */ (['Any', name.slice(4)])
+        : name.startsWith('string.') ? /** @type {const} */ (['String', name.slice(7)])
+        : null
     /** @type {(t: Term) => Term} */
-    const rewrite = t => {
-        const u = keepCrossing ? t : undoCrossing(t)
+    const rewrite = u => {
         switch (u[0]) {
             case 'let': { return ['let', u[1], rewrite(u[2]), rewrite(u[3])] }
             case 'op': { return u[3] === undefined ? ['op', u[1], u[2].map(rewrite)] : ['op', u[1], u[2].map(rewrite), u[3]] }
@@ -278,18 +76,15 @@ const withoutLinkedAny = (m, keepCrossing = false) => {
                 const hit = u[1] === 'self' ? linked(u[2]) : null
                 if (hit !== null) { return ['call', hit[0], hit[1], u[3].map(rewrite)] }
                 // An internal call of a moved export body reads as the export's own name.
-                if (u[1] === 'self' && u[2].startsWith('cross.body.')) {
-                    return ['call', 'self', u[2].slice(11), u[3].map(rewrite)]
+                if (u[1] === 'self' && u[2].startsWith('bracket.body.')) {
+                    return ['call', 'self', u[2].slice(13), u[3].map(rewrite)]
                 }
                 return ['call', u[1], u[2], u[3].map(rewrite)]
             }
             case 'code': {
-                // A code redirected to cross.code.f, or to the entry that brackets it (L3), bracket.code.f, reads as
-                // the function's own name in goldens.
-                const name = u[1].startsWith('bracket.code.') ? u[1].slice(13) : u[1]
-                return name.startsWith('cross.code.') ? ['code', name.slice(11)]
-                    : name.startsWith('cross.body.') ? ['code', name.slice(11)]
-                    : ['code', name]
+                // A code redirected to the entry that brackets it (L3), bracket.code.f, reads as the function's own
+                // name in goldens.
+                return u[1].startsWith('bracket.code.') ? ['code', u[1].slice(13)] : u
             }
             case 'call_ref': { return ['call_ref', rewrite(u[1]), u[2].map(rewrite)] }
             case 'make': { return ['make', u[1].map(([k, x]) => /** @type {const} */ ([k, rewrite(x)]))] }
@@ -307,8 +102,7 @@ const withoutLinkedAny = (m, keepCrossing = false) => {
         }
     }
     /** @type {(name: string) => boolean} */
-    const linkedName = name => linked(name) !== null || name.startsWith('cross.') || name.startsWith('heap.')
-        || name.startsWith('any.') || name.startsWith('bracket.')
+    const linkedName = name => linked(name) !== null || name.startsWith('heap.') || name.startsWith('bracket.')
     return {
         imports: [],
         constants: (m.constants ?? [])
@@ -317,8 +111,9 @@ const withoutLinkedAny = (m, keepCrossing = false) => {
         functions: m.functions
             .filter(([k]) => !linkedName(k))
             .map(([k, f]) => {
-                // An export whose body moved to cross.body.f keeps the export name; show that body.
-                const body = m.functions.find(([j]) => j === `cross.body.${k}`)
+                // An export whose body moved to bracket.body.f, the entry that brackets the Heap (L3), keeps the export
+                // name; show that body.
+                const body = m.functions.find(([j]) => j === `bracket.body.${k}`)
                 const src = body !== undefined ? body[1] : f
                 return /** @type {const} */ ([k, { ...src, body: rewrite(src.body) }])
             }),
@@ -332,14 +127,6 @@ const ownGet = text => print(withoutLinkedAny(assertOk(over({}, text, { ...progr
 
 /** The IR of a program's text, which no table types, printed without the interfaces that it imports. @type {(text: string) => string} */
 const program = text => print(withoutLinkedAny(assertOk(over({}, text, programRuntime))))
-
-/**
- * As {@link program}, but leaves inlined `linkCrossing` wrappers in place so a
- * golden can show the IR-string conversion around e.g. `Containers.push`.
- *
- * @type {(text: string) => string}
- */
-const programCrossing = text => print(withoutLinkedAny(assertOk(over({}, text, programRuntime)), true))
 
 /**
  * Why a program is refused: by the inline pass at the end of the lowering,
@@ -374,10 +161,10 @@ export const proof = {
     programs: () => {
         // linkAny defines Any (withHeap), drops its import, keeps Ref, and adds Heap;
         // linkString keeps String and adds string.length/unit/concat/substring when reached;
-        // linkHeap drops Heap and merges the arena; linkCrossing adds Memory and Units where a wrapper copies.
+        // linkHeap drops Heap and merges the arena, and adds its Memory.
         {
             const m = assertOk(over({}, 'export const f = (a, b) => a + b * 2', programRuntime))
-            assertEq(m.imports.map(([k]) => k).join(' '), 'Memory Units Ref String BigInt Containers Functions Native')
+            assertEq(m.imports.map(([k]) => k).join(' '), 'Ref Memory String BigInt Containers Functions Native')
             assert(definedBy(m) === 'Any')
             assert(m.functions.find(([k]) => k === 'any.dup') !== undefined)
             assert(m.functions.find(([k]) => k === 'heap.dup') !== undefined)
@@ -437,12 +224,12 @@ export const proof = {
             '',
         ].join('\n'))
         // `String` and a template literal of a bigint literal are L1's `toString` of its value.
-        assertEq(program('export const f = () => String(1n)'), 'fn f() -> any =\n    l1.toString(Native.stringToBigInt("1"))\n\nfn l1.toString(v: any) -> any =\n    v\n\nexport f\n')
+        assertEq(program('export const f = () => String(1n)'), 'fn f() -> any =\n    l1.toString(Any.stringToBigInt("1"))\n\nfn l1.toString(v: any) -> any =\n    v\n\nexport f\n')
         // A bigint wider than ±2^53 is L1's to convert, which rounds it.
         assertEq(program('export const f = () => Number(9007199254740993n)'), [
             'fn f() -> any =',
-            '    let #i2.x = l1.number(Native.stringToBigInt("9007199254740993"))',
-            '    seal(any.only(number), to_bits(canon(#i2.x)))',
+            '    let #i0.x = l1.number(Any.stringToBigInt("9007199254740993"))',
+            '    seal(any.only(number), to_bits(canon(#i0.x)))',
             '',
             'fn l1.number(v: any) -> f64 =',
             '    0.0',
@@ -460,11 +247,7 @@ export const proof = {
             'fn f(p0: any, p1: any) -> any =',
             '    let #0 = l1.number(p0)',
             '    let #1 = l1.add("x", l1.toString(p1))',
-            '    match Containers.seal(Containers.push(Containers.push(Containers.push(Containers.push(Containers.begin_array(4), seal(any.only(number), to_bits(canon(#0)))), self.#n0), #1), "y"))',
-            '      array as array =>',
-            '        array',
-            '      else =>',
-            "        trap('not array')",
+            '    Any.array_seal(Any.array_push(Any.array_push(Any.array_push(Any.array_push(Any.array_begin(4), seal(any.only(number), to_bits(canon(#0)))), self.#n0), #1), "y"))',
             '',
             'fn l1.add(a: any, b: any) -> any =',
             '    a',
@@ -490,7 +273,7 @@ export const proof = {
             '        let p0.index = trunc_sat(u(31), #0)',
             '        if eq(float(p0.index), #0)',
             '        then',
-            '            if lt(p0.index, Containers.length(p0.array)) then Containers.item(p0.array, p0.index) else Any.undefined',
+            '            if lt(p0.index, Any.length(p0.array)) then Any.item(p0.array, p0.index) else Any.undefined',
             '        else',
             '            Any.undefined',
             '      else as p0.other =>',
@@ -512,7 +295,7 @@ export const proof = {
             '      array as p0.array =>',
             '        let #i0.x =',
             '            block #i0.: f64',
-            '                float(Containers.length(p0.array))',
+            '                float(Any.length(p0.array))',
             '        seal(any.only(number), to_bits(canon(#i0.x)))',
             '      string as p0.string =>',
             '        let #i1.x =',
@@ -585,11 +368,7 @@ export const proof = {
             '          else =>',
             '            if l1.strictEquals(self.#n1, p0) then false else true',
             '    let #2 = l1.strictEquals(p0, p1)',
-            '    match Containers.seal(Containers.push(Containers.push(Containers.push(Containers.begin_array(3), if #0 then seal(any.only(boolean), 18442240474082181136) else seal(any.only(boolean), 9218868437227405328)), if #1 then seal(any.only(boolean), 18442240474082181136) else seal(any.only(boolean), 9218868437227405328)), if #2 then seal(any.only(boolean), 18442240474082181136) else seal(any.only(boolean), 9218868437227405328)))',
-            '      array as array =>',
-            '        array',
-            '      else =>',
-            "        trap('not array')",
+            '    Any.array_seal(Any.array_push(Any.array_push(Any.array_push(Any.array_begin(3), if #0 then seal(any.only(boolean), 18442240474082181136) else seal(any.only(boolean), 9218868437227405328)), if #1 then seal(any.only(boolean), 18442240474082181136) else seal(any.only(boolean), 9218868437227405328)), if #2 then seal(any.only(boolean), 18442240474082181136) else seal(any.only(boolean), 9218868437227405328)))',
             '',
             'fn l1.strictEquals(a: any, b: any) -> bool =',
             '    false',
@@ -615,7 +394,7 @@ export const proof = {
             '                let #3 = canon(from_bits(unseal(#2)))',
             '                let #i2.x =',
             '                    let #remainder.args = { a: #1, b: #3 }',
-            '                    if if eq(float(trunc_sat(int(1, 4294967295), #remainder.args.a)), #remainder.args.a) then eq(float(trunc_sat(int(1, 4294967295), #remainder.args.b)), #remainder.args.b) else false then sub(#remainder.args.a, mul(float(trunc_sat(u(32), div(#remainder.args.a, #remainder.args.b))), #remainder.args.b)) else Native.numberRemainder(#remainder.args.a, #remainder.args.b)',
+            '                    if if eq(float(trunc_sat(int(1, 4294967295), #remainder.args.a)), #remainder.args.a) then eq(float(trunc_sat(int(1, 4294967295), #remainder.args.b)), #remainder.args.b) else false then sub(#remainder.args.a, mul(float(trunc_sat(u(32), div(#remainder.args.a, #remainder.args.b))), #remainder.args.b)) else Any.numberRemainder(#remainder.args.a, #remainder.args.b)',
             '                seal(any.only(number), to_bits(canon(#i2.x)))',
             '              else =>',
             '                l1.remainder(p0, p1)',
@@ -628,7 +407,7 @@ export const proof = {
             '                let #2 = canon(from_bits(unseal(#1)))',
             '                let #i4.x =',
             '                    let #numberShiftRight.args = { a: #2, b: 1.0 }',
-            '                    if if eq(float(trunc_sat(u(31), #numberShiftRight.args.a)), #numberShiftRight.args.a) then eq(float(trunc_sat(u(5), #numberShiftRight.args.b)), #numberShiftRight.args.b) else false then float(shr(trunc_sat(u(31), #numberShiftRight.args.a), trunc_sat(u(5), #numberShiftRight.args.b))) else Native.numberShiftRight(#numberShiftRight.args.a, #numberShiftRight.args.b)',
+            '                    if if eq(float(trunc_sat(u(31), #numberShiftRight.args.a)), #numberShiftRight.args.a) then eq(float(trunc_sat(u(5), #numberShiftRight.args.b)), #numberShiftRight.args.b) else false then float(shr(trunc_sat(u(31), #numberShiftRight.args.a), trunc_sat(u(5), #numberShiftRight.args.b))) else Any.numberShiftRight(#numberShiftRight.args.a, #numberShiftRight.args.b)',
             '                seal(any.only(number), to_bits(canon(#i4.x)))',
             '              else =>',
             '                l1.shiftRight(p0, self.#n0)',
@@ -640,7 +419,7 @@ export const proof = {
             '                let #7 = canon(from_bits(unseal(#6)))',
             '                let #i7.x =',
             '                    let #numberAnd.args = { a: #5, b: #7 }',
-            '                    if if eq(float(trunc_sat(u(31), #numberAnd.args.a)), #numberAnd.args.a) then eq(float(trunc_sat(u(31), #numberAnd.args.b)), #numberAnd.args.b) else false then float(and(trunc_sat(u(31), #numberAnd.args.a), trunc_sat(u(31), #numberAnd.args.b))) else Native.numberAnd(#numberAnd.args.a, #numberAnd.args.b)',
+            '                    if if eq(float(trunc_sat(u(31), #numberAnd.args.a)), #numberAnd.args.a) then eq(float(trunc_sat(u(31), #numberAnd.args.b)), #numberAnd.args.b) else false then float(and(trunc_sat(u(31), #numberAnd.args.a), trunc_sat(u(31), #numberAnd.args.b))) else Any.numberAnd(#numberAnd.args.a, #numberAnd.args.b)',
             '                seal(any.only(number), to_bits(canon(#i7.x)))',
             '              else =>',
             '                l1.bitwiseAnd(#3, p1)',
@@ -648,12 +427,8 @@ export const proof = {
             '            l1.bitwiseAnd(#3, p1)',
             '    let #2 =',
             '        let #remainder.args = { a: 7.0, b: 2.0 }',
-            '        if if eq(float(trunc_sat(int(1, 4294967295), #remainder.args.a)), #remainder.args.a) then eq(float(trunc_sat(int(1, 4294967295), #remainder.args.b)), #remainder.args.b) else false then sub(#remainder.args.a, mul(float(trunc_sat(u(32), div(#remainder.args.a, #remainder.args.b))), #remainder.args.b)) else Native.numberRemainder(#remainder.args.a, #remainder.args.b)',
-            '    match Containers.seal(Containers.push(Containers.push(Containers.push(Containers.begin_array(3), #0), #1), seal(any.only(number), to_bits(canon(#2)))))',
-            '      array as array =>',
-            '        array',
-            '      else =>',
-            "        trap('not array')",
+            '        if if eq(float(trunc_sat(int(1, 4294967295), #remainder.args.a)), #remainder.args.a) then eq(float(trunc_sat(int(1, 4294967295), #remainder.args.b)), #remainder.args.b) else false then sub(#remainder.args.a, mul(float(trunc_sat(u(32), div(#remainder.args.a, #remainder.args.b))), #remainder.args.b)) else Any.numberRemainder(#remainder.args.a, #remainder.args.b)',
+            '    Any.array_seal(Any.array_push(Any.array_push(Any.array_push(Any.array_begin(3), #0), #1), seal(any.only(number), to_bits(canon(#2)))))',
             '',
             'fn l1.remainder(a: any, b: any) -> any =',
             '    a',
@@ -673,16 +448,12 @@ export const proof = {
             '    let #1 =',
             '        g(',
             '            let #0 = l1.toIterable(p1)',
-            '            let S1.n.float = add(0.0, float(Containers.length(#0)))',
+            '            let S1.n.float = add(0.0, float(Any.length(#0)))',
             '            let S1.n = trunc_sat(u(31), S1.n.float)',
             '            if eq(float(S1.n), S1.n.float)',
             '            then',
-            '                let S1.b0 = Containers.push_all(Containers.begin_array(S1.n), #0)',
-            '                match Containers.seal(S1.b0)',
-            '                  array as array =>',
-            '                    array',
-            '                  else =>',
-            "                    trap('not array')",
+            '                let S1.b0 = Any.array_append(Any.array_begin(S1.n), #0)',
+            '                Any.array_seal(S1.b0)',
             '            else',
             "                trap('inexact')",
             '        )',
@@ -975,16 +746,12 @@ export const proof = {
             '            p0',
             '        else',
             '            let #0 = l1.toIterable(p0)',
-            '            let S1.n.float = add(0.0, float(Containers.length(#0)))',
+            '            let S1.n.float = add(0.0, float(Any.length(#0)))',
             '            let S1.n = trunc_sat(u(31), S1.n.float)',
             '            if eq(float(S1.n), S1.n.float)',
             '            then',
-            '                let S1.b0 = Containers.push_all(Containers.begin_array(S1.n), #0)',
-            '                match Containers.seal(S1.b0)',
-            '                  array as array =>',
-            '                    array',
-            '                  else =>',
-            "                    trap('not array')",
+            '                let S1.b0 = Any.array_append(Any.array_begin(S1.n), #0)',
+            '                Any.array_seal(S1.b0)',
             '            else',
             "                trap('inexact')",
             '    match #0',
@@ -992,7 +759,7 @@ export const proof = {
             '        let #0.index = trunc_sat(u(31), 0.0)',
             '        if eq(float(#0.index), 0.0)',
             '        then',
-            '            if lt(#0.index, Containers.length(#0.array)) then Containers.item(#0.array, #0.index) else Any.undefined',
+            '            if lt(#0.index, Any.length(#0.array)) then Any.item(#0.array, #0.index) else Any.undefined',
             '        else',
             '            Any.undefined',
             '      else as #0.other =>',
@@ -1021,33 +788,24 @@ export const proof = {
             '',
             'fn f(p0: any) -> any =',
             '    let #0 =',
-            '        let #0 =',
-            '            match Containers.seal(Containers.push(Containers.push(Containers.begin_array(2), p0), self.#n0))',
-            '              array as array =>',
-            '                array',
-            '              else =>',
-            "                trap('not array')",
+            '        let #0 = Any.array_seal(Any.array_push(Any.array_push(Any.array_begin(2), p0), self.#n0))',
             '        if true',
             '        then',
             '            #0',
             '        else',
             '            let #1 = l1.toIterable(#0)',
-            '            let S2.n.float = add(0.0, float(Containers.length(#1)))',
+            '            let S2.n.float = add(0.0, float(Any.length(#1)))',
             '            let S2.n = trunc_sat(u(31), S2.n.float)',
             '            if eq(float(S2.n), S2.n.float)',
             '            then',
-            '                let S2.b0 = Containers.push_all(Containers.begin_array(S2.n), #1)',
-            '                match Containers.seal(S2.b0)',
-            '                  array as array =>',
-            '                    array',
-            '                  else =>',
-            "                    trap('not array')",
+            '                let S2.b0 = Any.array_append(Any.array_begin(S2.n), #1)',
+            '                Any.array_seal(S2.b0)',
             '            else',
             "                trap('inexact')",
             '    let #0.index = trunc_sat(u(31), 1.0)',
             '    if eq(float(#0.index), 1.0)',
             '    then',
-            '        if lt(#0.index, Containers.length(#0)) then Containers.item(#0, #0.index) else Any.undefined',
+            '        if lt(#0.index, Any.length(#0)) then Any.item(#0, #0.index) else Any.undefined',
             '    else',
             '        Any.undefined',
             '',
@@ -1116,7 +874,7 @@ export const proof = {
             '            let p0.value.index = trunc_sat(u(31), 0.0)',
             '            if eq(float(p0.value.index), 0.0)',
             '            then',
-            '                if lt(p0.value.index, Containers.length(p0.value.array)) then Containers.item(p0.value.array, p0.value.index) else Any.undefined',
+            '                if lt(p0.value.index, Any.length(p0.value.array)) then Any.item(p0.value.array, p0.value.index) else Any.undefined',
             '            else',
             '                Any.undefined',
             '          else as p0.value.other =>',
@@ -1157,14 +915,7 @@ export const proof = {
             'fn f(p0: any) -> any =',
             '    l1.get(',
             '        let #0 = l1.get(p0, "f")',
-            '        l1.call(',
-            '            #0,',
-            '            match Containers.seal(Containers.push(Containers.begin_array(1), self.#n0))',
-            '              array as args =>',
-            '                args',
-            '              else =>',
-            "                trap('not array')",
-            '        ),',
+            '        l1.call(#0, Any.array_seal(Any.array_push(Any.array_begin(1), self.#n0))),',
             '        "g"',
             '    )',
             '',
@@ -1179,14 +930,7 @@ export const proof = {
         ].join('\n'))
         assertEq(program('export const f = (o, x) => o(x)'), [
             'fn f(p0: any, p1: any) -> any =',
-            '    l1.call(',
-            '        p0,',
-            '        match Containers.seal(Containers.push(Containers.begin_array(1), p1))',
-            '          array as args =>',
-            '            args',
-            '          else =>',
-            '            trap(\'not array\')',
-            '    )',
+            '    l1.call(p0, Any.array_seal(Any.array_push(Any.array_begin(1), p1)))',
             '',
             'fn l1.call(f: any, args: any) -> any =',
             '    f',
@@ -1209,14 +953,7 @@ export const proof = {
             '                l1.lessThan(p0, p1)',
             '          else =>',
             '            l1.lessThan(p0, p1)',
-            '    l1.call(',
-            '        if #0 then seal(any.only(boolean), 18442240474082181136) else seal(any.only(boolean), 9218868437227405328),',
-            '        match Containers.seal(Containers.begin_array(0))',
-            '          array as args =>',
-            '            args',
-            '          else =>',
-            "            trap('not array')",
-            '    )',
+            '    l1.call(if #0 then seal(any.only(boolean), 18442240474082181136) else seal(any.only(boolean), 9218868437227405328), Any.array_seal(Any.array_begin(0)))',
             '',
             'fn l1.lessThan(a: any, b: any) -> bool =',
             '    false',
@@ -1235,14 +972,7 @@ export const proof = {
             '    seal(any.only(number), to_bits(canon(#i0.x)))',
             '',
             'fn f() -> any =',
-            '    l1.call(',
-            '        self.#n0,',
-            '        match Containers.seal(Containers.begin_array(0))',
-            '          array as args =>',
-            '            args',
-            '          else =>',
-            "            trap('not array')",
-            '    )',
+            '    l1.call(self.#n0, Any.array_seal(Any.array_begin(0)))',
             '',
             'fn l1.call(f: any, args: any) -> any =',
             '    f',
@@ -1261,14 +991,7 @@ export const proof = {
             'fn f(p0: any) -> any =',
             '    match p0',
             '      function as p0.function =>',
-            '        Functions.call(',
-            '            p0.function,',
-            '            match Containers.seal(Containers.push(Containers.begin_array(1), self.#n0))',
-            '              array as args =>',
-            '                args',
-            '              else =>',
-            "                trap('not array')",
-            '        )',
+            '        Any.call(p0.function, Any.array_seal(Any.array_push(Any.array_begin(1), self.#n0)))',
             '      else =>',
             "        trap('not function')",
             '',
@@ -1286,37 +1009,29 @@ export const proof = {
         // A bigint literal in a program is a value of `any` that L1's native row makes of its decimal text, a wide one and a negative one too.
         assertEq(program('export const f = () => 1n'), [
             'fn f() -> any =',
-            '    Native.stringToBigInt("1")',
+            '    Any.stringToBigInt("1")',
             '',
             'export f',
             '',
         ].join('\n'))
         assertEq(program('export const f = () => [-18446744073709551616n, -1n]'), [
             'fn f() -> any =',
-            '    let #0 = Native.stringToBigInt("-18446744073709551616")',
-            '    match Containers.seal(Containers.push(Containers.push(Containers.begin_array(2), #0), Native.stringToBigInt("-1")))',
-            '      array as array =>',
-            '        array',
-            '      else =>',
-            "        trap('not array')",
+            '    let #0 = Any.stringToBigInt("-18446744073709551616")',
+            '    Any.array_seal(Any.array_push(Any.array_push(Any.array_begin(2), #0), Any.stringToBigInt("-1")))',
             '',
             'export f',
             '',
         ].join('\n'))
-        // linkCrossing moves the export body to cross.body.f; refusals still name the export.
+        // linkBrackets moves the export body to bracket.body.f; refusals still name the export.
         assertEq(refusedProgram('export const f = () => (1n + 2n)'), 'f: the body is int(3, 3), not any')
         // Two equal bigint arms merge as one integer type, and each arm is boxed where it answers.
-        assertEq(program('export const f = a => a ? 1n : 1n').split('Native.stringToBigInt("1")').length, 3)
+        assertEq(program('export const f = a => a ? 1n : 1n').split('Any.stringToBigInt("1")').length, 3)
         // A constant that `init` computes is read as itself, so a throw in it is kept.
         assertEq(program('export const g = () => { throw "x" }\nconst k = g()\nexport const f = () => [k]').includes('self.#c0'), true)
         // A constant of a bigint literal is read as the literal, which is boxed, and the negation of a sum stays a subtraction.
         assertEq(program('const k = 1n\nexport const f = () => [k]'), [
             'fn f() -> any =',
-            '    match Containers.seal(Containers.push(Containers.begin_array(1), Native.stringToBigInt("1")))',
-            '      array as array =>',
-            '        array',
-            '      else =>',
-            "        trap('not array')",
+            '    Any.array_seal(Any.array_push(Any.array_begin(1), Any.stringToBigInt("1")))',
             '',
             'export f',
             '',
@@ -1336,7 +1051,7 @@ export const proof = {
         assertEq(refusedProgram('export const g = a => a\nexport const f = a => g(({ a: 1 }).b)'), 'f: { a: f64c } has no field b')
         assertEq(program('export const g = a => a\nexport const f = a => g(1n)'), [
             'fn f(p0: any) -> any =',
-            '    g(Native.stringToBigInt("1"))',
+            '    g(Any.stringToBigInt("1"))',
             '',
             'fn g(p0: any) -> any =',
             '    p0',
@@ -1346,38 +1061,6 @@ export const proof = {
         ].join('\n'))
         assertEq(refusedProgram('export const g = a => a\nexport const f = a => g(1n + 2n)'), 'f: g\'s p0 is any, not int(3, 3)')
         assertEq(refusedProgram('export const g = a => a\nexport const f = a => g(a, 1)'), 'f: g takes one argument, not 2')
-        // Inlined crossing wrapper around Containers.push of a parameter, without undoCrossing.
-        assertEq(programCrossing('export const f = a => [a]'), [
-            'fn f(p0: any) -> any =',
-            '    match',
-            '        Containers.seal(',
-            '            let #i0.b = Containers.begin_array(1)',
-            '            let #i0.v = p0',
-            '            let #i0.o1 =',
-            '                let #i0.bits = unseal(#i0.v)',
-            '                if eq(and(#i0.bits, 9223090561878065155), 9221401712017801218)',
-            '                then',
-            '                    let #i0.p =',
-            '                        if eq(and(#i0.bits, 18446744069414584327), 18444773748872577026)',
-            '                        then',
-            '                            and(#i0.bits, 4294967288)',
-            '                        else',
-            '                            block #i1.return: u(32)',
-            '                                and(#i0.bits, 4294967288)',
-            '                    let #i0.len = Memory.load32(#i0.p)',
-            '                    if le(#i0.len, 536870888) then Units.make_string(or(#i0.p, 4), #i0.len) else misuse(\'not a value\')',
-            '                else',
-            '                    #i0.v',
-            '            Containers.push(#i0.b, #i0.o1)',
-            '        )',
-            '      array as array =>',
-            '        array',
-            '      else =>',
-            '        trap(\'not array\')',
-            '',
-            'export f',
-            '',
-        ].join('\n'))
         assertEq(assertError(over({}, 'export const f = a => typeof (1n + 2n)', programRuntime)), 'f: typeof of int(3, 3) is not in this slice')
         assertEq(assertError(over({}, 'export const f = a => (1n + 2n) + a', programRuntime)), 'f: add of int(3, 3) and any is not in this slice')
         // `instanceof` refuses what its operand refuses, and an operand of no type.
@@ -1407,14 +1090,7 @@ export const proof = {
             '        Any.undefined',
             '      boolean | number | string | bigint | array | object | function as p0.value =>',
             '        let #0 = l1.get(l1.get(p0.value, "a"), "b")',
-            '        l1.call(',
-            '            #0,',
-            '            match Containers.seal(Containers.push(Containers.begin_array(1), self.#n0))',
-            '              array as args =>',
-            '                args',
-            '              else =>',
-            "                trap('not array')",
-            '        )',
+            '        l1.call(#0, Any.array_seal(Any.array_push(Any.array_begin(1), self.#n0)))',
             '',
             'fn l1.get(a: any, b: any) -> any =',
             '    a',
@@ -1681,7 +1357,7 @@ export const proof = {
             '            let #2 = canon(from_bits(unseal(#1)))',
             '            let #i1.x =',
             '                let #numberShiftRight.args = { a: #2, b: 3.0 }',
-            '                if if eq(float(trunc_sat(u(31), #numberShiftRight.args.a)), #numberShiftRight.args.a) then eq(float(trunc_sat(u(5), #numberShiftRight.args.b)), #numberShiftRight.args.b) else false then float(shr(trunc_sat(u(31), #numberShiftRight.args.a), trunc_sat(u(5), #numberShiftRight.args.b))) else Native.numberShiftRight(#numberShiftRight.args.a, #numberShiftRight.args.b)',
+            '                if if eq(float(trunc_sat(u(31), #numberShiftRight.args.a)), #numberShiftRight.args.a) then eq(float(trunc_sat(u(5), #numberShiftRight.args.b)), #numberShiftRight.args.b) else false then float(shr(trunc_sat(u(31), #numberShiftRight.args.a), trunc_sat(u(5), #numberShiftRight.args.b))) else Any.numberShiftRight(#numberShiftRight.args.a, #numberShiftRight.args.b)',
             '            seal(any.only(number), to_bits(canon(#i1.x)))',
             '          else =>',
             '            l1.shiftRight(p1, self.#n0)',
@@ -1717,14 +1393,14 @@ export const proof = {
             '    match p0',
             '      array as E0.array =>',
             '        let #i0.b =',
-            '            let E0.n = Containers.length(E0.array)',
+            '            let E0.n = Any.length(E0.array)',
             '            loop E0 (E0.i: f64 = 0.0)',
             '                if lt(E0.i, float(E0.n))',
             '                then',
             '                    let E0.k = trunc_sat(u(31), E0.i)',
             '                    if eq(float(E0.k), E0.i)',
             '                    then',
-            '                        let E0.item = Containers.item(E0.array, E0.k)',
+            '                        let E0.item = Any.item(E0.array, E0.k)',
             '                        if lt(E0.i, 1.0) then br E0 { E0.i: add(E0.i, 1.0) } else false',
             '                    else',
             "                        trap('inexact')",
@@ -1732,22 +1408,12 @@ export const proof = {
             '                    true',
             '        if #i0.b then seal(any.only(boolean), 18442240474082181136) else seal(any.only(boolean), 9218868437227405328)',
             '      else as E0.other =>',
-            '        let #0 =',
-            '            Functions.make_function(',
-            '                code(#f1),',
-            '                match Containers.seal(Containers.begin_array(0))',
-            '                  array as array =>',
-            '                    array',
-            '                  else =>',
-            "                    trap('not array'),",
-            '                2,',
-            '                Any.undefined',
-            '            )',
+            '        let #0 = Any.make_function(code(#f1), Any.array_seal(Any.array_begin(0)), 2, Any.undefined)',
             '        l1.every(E0.other, #0)',
             '',
             'fn #f1(#self: any.only(function), #args: any.only(array)) -> any =',
-            '    let #0 = if lt(0, Containers.length(#args)) then Containers.item(#args, 0) else Any.undefined',
-            '    let #1 = if lt(1, Containers.length(#args)) then Containers.item(#args, 1) else Any.undefined',
+            '    let #0 = if lt(0, Any.length(#args)) then Any.item(#args, 0) else Any.undefined',
+            '    let #1 = if lt(1, Any.length(#args)) then Any.item(#args, 1) else Any.undefined',
             '    let #i1.b =',
             '        match #1',
             '          number as #2 =>',
@@ -1788,7 +1454,7 @@ export const proof = {
         assertEq(assertError(over({}, 'export const f = a => a.filter(x => { throw x })', programRuntime)), "f: a throw inside a callback of buildArray or buildObject is not in this slice: it would leave the builder of F0, which is linear, behind")
         // A receiver of no `any` is read and called as any callee is.
         assertEq(assertError(over({}, 'export const f = () => (1n + 2n).at(0)', programRuntime)), 'f: .at of int(3, 3) is not in this slice')
-        assertEq(program('export const f = () => ({ at: 1 }).at(0)').includes('l1.call(\n        self.#n0,'), true)
+        assertEq(program('export const f = () => ({ at: 1 }).at(0)').includes('l1.call(self.#n0, Any.array_seal('), true)
         // A float receiver is boxed, and is never nullish.
         assertEq(program('export const f = () => (1.5).at(0)').includes('l1.at(self.#n0, self.#n1)'), true)
         // A missing field of a record fails, as the receiver or as the argument.
@@ -1842,20 +1508,11 @@ export const proof = {
     closures: () => {
         assertEq(program('export const f = a => b => a'), [
             'fn f(p0: any) -> any =',
-            '    Functions.make_function(',
-            '        code(#f1),',
-            '        match Containers.seal(Containers.push(Containers.begin_array(1), p0))',
-            '          array as array =>',
-            '            array',
-            '          else =>',
-            '            trap(\'not array\'),',
-            '        1,',
-            '        Any.undefined',
-            '    )',
+            '    Any.make_function(code(#f1), Any.array_seal(Any.array_push(Any.array_begin(1), p0)), 1, Any.undefined)',
             '',
             'fn #f1(#self: any.only(function), #args: any.only(array)) -> any =',
-            '    let #0 = Functions.frame(#self, 0)',
-            '    let #1 = if lt(0, Containers.length(#args)) then Containers.item(#args, 0) else Any.undefined',
+            '    let #0 = Any.frame(#self, 0)',
+            '    let #1 = if lt(0, Any.length(#args)) then Any.item(#args, 0) else Any.undefined',
             '    #0',
             '',
             'export f',
@@ -1869,37 +1526,15 @@ export const proof = {
             '    seal(any.only(number), to_bits(canon(#i0.x)))',
             '',
             'fn f(p0: any) -> any =',
-            '    Functions.make_function(',
-            '        code(#f1),',
-            '        match Containers.seal(Containers.push(Containers.begin_array(1), p0))',
-            '          array as array =>',
-            '            array',
-            '          else =>',
-            "            trap('not array'),",
-            '        0,',
-            '        Any.undefined',
-            '    )',
+            '    Any.make_function(code(#f1), Any.array_seal(Any.array_push(Any.array_begin(1), p0)), 0, Any.undefined)',
             '',
             'fn #f1(#self: any.only(function), #args: any.only(array)) -> any =',
-            '    let #0 = Functions.frame(#self, 0)',
-            '    Functions.make_function(',
-            '        code(#f2),',
-            '        match Containers.seal(Containers.push(Containers.begin_array(1), #0))',
-            '          array as array =>',
-            '            array',
-            '          else =>',
-            "            trap('not array'),",
-            '        0,',
-            '        Any.undefined',
-            '    )',
+            '    let #0 = Any.frame(#self, 0)',
+            '    Any.make_function(code(#f2), Any.array_seal(Any.array_push(Any.array_begin(1), #0)), 0, Any.undefined)',
             '',
             'fn #f2(#self: any.only(function), #args: any.only(array)) -> any =',
-            '    let #0 = Functions.frame(#self, 0)',
-            '    match Containers.seal(Containers.push(Containers.push(Containers.begin_array(2), #0), self.#n0))',
-            '      array as array =>',
-            '        array',
-            '      else =>',
-            "        trap('not array')",
+            '    let #0 = Any.frame(#self, 0)',
+            '    Any.array_seal(Any.array_push(Any.array_push(Any.array_begin(2), #0), self.#n0))',
             '',
             'export f',
             '',
@@ -1913,19 +1548,10 @@ export const proof = {
             '    seal(any.only(number), to_bits(canon(#i0.x)))',
             '',
             'fn f(p0: any) -> any =',
-            '    Functions.make_function(',
-            '        code(#f2),',
-            '        match Containers.seal(Containers.begin_array(0))',
-            '          array as array =>',
-            '            array',
-            '          else =>',
-            "            trap('not array'),",
-            '        1,',
-            '        Any.undefined',
-            '    )',
+            '    Any.make_function(code(#f2), Any.array_seal(Any.array_begin(0)), 1, Any.undefined)',
             '',
             'fn #f2(#self: any.only(function), #args: any.only(array)) -> any =',
-            '    let #0 = if lt(0, Containers.length(#args)) then Containers.item(#args, 0) else Any.undefined',
+            '    let #0 = if lt(0, Any.length(#args)) then Any.item(#args, 0) else Any.undefined',
             '    match #0',
             '      number as #1 =>',
             '        let #2 = canon(from_bits(unseal(#1)))',
@@ -1950,16 +1576,9 @@ export const proof = {
             '    seal(any.only(number), to_bits(canon(#i0.x)))',
             '',
             'const #v0: any.only(function) =',
-            '    Functions.make_function(',
-            '        code(#f0),',
-            '        match Containers.seal(Containers.begin_array(0))',
-            '          array as array =>',
-            '            array',
-            '          else =>',
-            "            trap('not array'),",
-            '        0,',
-            '        Any.undefined',
-            '    )',
+            '    let root.#v0 = Any.make_function(code(#f0), Any.array_seal(Any.array_begin(0)), 0, Any.undefined)',
+            '    let rooted.#v0 = Any.root_constant(root.#v0)',
+            '    root.#v0',
             '',
             'fn f() -> any =',
             '    let #i0.b = l1.strictEquals(self.#v0, self.#v0)',
@@ -1976,26 +1595,12 @@ export const proof = {
         ].join('\n'))
         assertEq(program('export const f = a => {\n    const g = x => x + a\n    return [g, g]\n}'), [
             'fn f(p0: any) -> any =',
-            '    let #0 =',
-            '        Functions.make_function(',
-            '            code(#f1),',
-            '            match Containers.seal(Containers.push(Containers.begin_array(1), p0))',
-            '              array as array =>',
-            '                array',
-            '              else =>',
-            "                trap('not array'),",
-            '            1,',
-            '            Any.undefined',
-            '        )',
-            '    match Containers.seal(Containers.push(Containers.push(Containers.begin_array(2), #0), #0))',
-            '      array as array =>',
-            '        array',
-            '      else =>',
-            "        trap('not array')",
+            '    let #0 = Any.make_function(code(#f1), Any.array_seal(Any.array_push(Any.array_begin(1), p0)), 1, Any.undefined)',
+            '    Any.array_seal(Any.array_push(Any.array_push(Any.array_begin(2), #0), #0))',
             '',
             'fn #f1(#self: any.only(function), #args: any.only(array)) -> any =',
-            '    let #0 = Functions.frame(#self, 0)',
-            '    let #1 = if lt(0, Containers.length(#args)) then Containers.item(#args, 0) else Any.undefined',
+            '    let #0 = Any.frame(#self, 0)',
+            '    let #1 = if lt(0, Any.length(#args)) then Any.item(#args, 0) else Any.undefined',
             '    match #1',
             '      number as #2 =>',
             '        let #3 = canon(from_bits(unseal(#2)))',
@@ -2018,32 +1623,21 @@ export const proof = {
         // A capture of a constant of the module reads the constant, once `init` makes it.
         assertEq(program('const a = [1]\nexport const f = () => () => a'), [
             'const #c0: any.only(array) =',
-            '    match',
-            '        Containers.seal(',
-            '            Containers.push(',
-            '                Containers.begin_array(1),',
+            '    let root.#c0 =',
+            '        Any.array_seal(',
+            '            Any.array_push(',
+            '                Any.array_begin(1),',
             '                let #i0.x =',
             '                    block #i0.: f64',
             '                        1.0',
             '                seal(any.only(number), to_bits(canon(#i0.x)))',
             '            )',
             '        )',
-            '      array as array =>',
-            '        array',
-            '      else =>',
-            "        trap('not array')",
+            '    let rooted.#c0 = Any.root_constant(root.#c0)',
+            '    root.#c0',
             '',
             'fn f() -> any =',
-            '    Functions.make_function(',
-            '        code(#f1),',
-            '        match Containers.seal(Containers.begin_array(0))',
-            '          array as array =>',
-            '            array',
-            '          else =>',
-            "            trap('not array'),",
-            '        0,',
-            '        Any.undefined',
-            '    )',
+            '    Any.make_function(code(#f1), Any.array_seal(Any.array_begin(0)), 0, Any.undefined)',
             '',
             'fn #f1(#self: any.only(function), #args: any.only(array)) -> any =',
             '    self.#c0',
@@ -2063,11 +1657,7 @@ export const proof = {
             '    if l1.toBoolean(p0)',
             '    then',
             '        let #0 = #h0(l1.get(p0, "a"))',
-            '        match Containers.seal(Containers.push(Containers.begin_array(1), #0))',
-            '          array as array =>',
-            '            array',
-            '          else =>',
-            "            trap('not array')",
+            '        Any.array_seal(Any.array_push(Any.array_begin(1), #0))',
             '    else',
             '        p0',
             '',
@@ -2115,17 +1705,13 @@ export const proof = {
             '',
             'fn f(p0: any) -> any =',
             '    let #0 = l1.toIterable(p0)',
-            '    let S1.n.float = add(1.0, float(Containers.length(#0)))',
+            '    let S1.n.float = add(1.0, float(Any.length(#0)))',
             '    let S1.n = trunc_sat(u(31), S1.n.float)',
             '    if eq(float(S1.n), S1.n.float)',
             '    then',
-            '        let S1.b0 = Containers.push(Containers.begin_array(S1.n), self.#n0)',
-            '        let S1.b1 = Containers.push_all(S1.b0, #0)',
-            '        match Containers.seal(S1.b1)',
-            '          array as array =>',
-            '            array',
-            '          else =>',
-            "            trap('not array')",
+            '        let S1.b0 = Any.array_push(Any.array_begin(S1.n), self.#n0)',
+            '        let S1.b1 = Any.array_append(S1.b0, #0)',
+            '        Any.array_seal(S1.b1)',
             '    else',
             "        trap('inexact')",
             '',
@@ -2150,17 +1736,13 @@ export const proof = {
             '    l1.call(',
             '        p0,',
             '        let #0 = l1.toIterable(p1)',
-            '        let S1.n.float = add(1.0, float(Containers.length(#0)))',
+            '        let S1.n.float = add(1.0, float(Any.length(#0)))',
             '        let S1.n = trunc_sat(u(31), S1.n.float)',
             '        if eq(float(S1.n), S1.n.float)',
             '        then',
-            '            let S1.b0 = Containers.push_all(Containers.begin_array(S1.n), #0)',
-            '            let S1.b1 = Containers.push(S1.b0, self.#n0)',
-            '            match Containers.seal(S1.b1)',
-            '              array as array =>',
-            '                array',
-            '              else =>',
-            "                trap('not array')",
+            '            let S1.b0 = Any.array_append(Any.array_begin(S1.n), #0)',
+            '            let S1.b1 = Any.array_push(S1.b0, self.#n0)',
+            '            Any.array_seal(S1.b1)',
             '        else',
             "            trap('inexact')",
             '    )',
@@ -2192,29 +1774,25 @@ export const proof = {
             '            object',
             '          else =>',
             "            trap('not object')",
-            '    let S1.n.float = add(1.0, float(Containers.length(#0)))',
+            '    let S1.n.float = add(1.0, float(Any.length(#0)))',
             '    let S1.n = trunc_sat(u(31), S1.n.float)',
             '    if eq(float(S1.n), S1.n.float)',
             '    then',
-            '        let S1.b0 = Containers.push_property(Containers.begin_object(S1.n), "a", self.#n0)',
+            '        let S1.b0 = Any.object_push(Any.object_begin(S1.n), "a", self.#n0)',
             '        let S1.b1 =',
-            '            loop S1.1 (S1.1.b: builder = S1.b0, S1.1.i: f64 = 0.0)',
-            '                if lt(S1.1.i, float(Containers.length(#0)))',
+            '            loop S1.1 (S1.1.b: any.only(object) = S1.b0, S1.1.i: f64 = 0.0)',
+            '                if lt(S1.1.i, float(Any.length(#0)))',
             '                then',
             '                    let S1.1.k = trunc_sat(u(31), S1.1.i)',
             '                    if eq(float(S1.1.k), S1.1.i)',
             '                    then',
-            '                        let S1.1.pushed = Containers.push_property(S1.1.b, Containers.key(#0, S1.1.k), Containers.item(#0, S1.1.k))',
+            '                        let S1.1.pushed = Any.object_push(S1.1.b, Any.key(#0, S1.1.k), Any.item(#0, S1.1.k))',
             '                        br S1.1 { S1.1.b: S1.1.pushed, S1.1.i: add(S1.1.i, 1.0) }',
             '                    else',
             "                        trap('inexact')",
             '                else',
             '                    S1.1.b',
-            '        match Containers.seal(S1.b1)',
-            '          object as object =>',
-            '            object',
-            '          else =>',
-            "            trap('not object')",
+            '        Any.object_seal(S1.b1)',
             '    else',
             "        trap('inexact')",
             '',
@@ -2230,48 +1808,31 @@ export const proof = {
         ].join('\n'))
         assertEq(program('export const f = a => (x, ...r) => [x, r]'), [
             'fn f(p0: any) -> any =',
-            '    Functions.make_function(',
-            '        code(#f1),',
-            '        match Containers.seal(Containers.begin_array(0))',
-            '          array as array =>',
-            '            array',
-            '          else =>',
-            '            trap(\'not array\'),',
-            '        1,',
-            '        Any.undefined',
-            '    )',
+            '    Any.make_function(code(#f1), Any.array_seal(Any.array_begin(0)), 1, Any.undefined)',
             '',
             'fn #f1(#self: any.only(function), #args: any.only(array)) -> any =',
-            '    let #0 = if lt(0, Containers.length(#args)) then Containers.item(#args, 0) else Any.undefined',
+            '    let #0 = if lt(0, Any.length(#args)) then Any.item(#args, 0) else Any.undefined',
             '    let #1 =',
-            '        let R.n.float = if lt(1.0, float(Containers.length(#args))) then sub(float(Containers.length(#args)), 1.0) else 0.0',
+            '        let R.n.float = if lt(1.0, float(Any.length(#args))) then sub(float(Any.length(#args)), 1.0) else 0.0',
             '        let R.n = trunc_sat(u(31), R.n.float)',
             '        if eq(float(R.n), R.n.float)',
             '        then',
-            '            loop R (R.b: builder = Containers.begin_array(R.n), R.i: f64 = 0.0)',
+            '            loop R (R.b: any.only(array) = Any.array_begin(R.n), R.i: f64 = 0.0)',
             '                if lt(R.i, float(R.n))',
             '                then',
             '                    let R.k.float = add(R.i, 1.0)',
             '                    let R.k = trunc_sat(u(31), R.k.float)',
             '                    if eq(float(R.k), R.k.float)',
             '                    then',
-            '                        let R.pushed = Containers.push(R.b, Containers.item(#args, R.k))',
+            '                        let R.pushed = Any.array_push(R.b, Any.item(#args, R.k))',
             '                        br R { R.b: R.pushed, R.i: add(R.i, 1.0) }',
             '                    else',
-            '                        trap(\'inexact\')',
+            "                        trap('inexact')",
             '                else',
-            '                    match Containers.seal(R.b)',
-            '                      array as array =>',
-            '                        array',
-            '                      else =>',
-            '                        trap(\'not array\')',
+            '                    Any.array_seal(R.b)',
             '        else',
-            '            trap(\'inexact\')',
-            '    match Containers.seal(Containers.push(Containers.push(Containers.begin_array(2), #0), #1))',
-            '      array as array =>',
-            '        array',
-            '      else =>',
-            '        trap(\'not array\')',
+            "            trap('inexact')",
+            '    Any.array_seal(Any.array_push(Any.array_push(Any.array_begin(2), #0), #1))',
             '',
             'export f',
             '',
@@ -2290,17 +1851,8 @@ export const proof = {
             '    seal(any.only(number), to_bits(canon(#i0.x)))',
             '',
             'fn h(p0: any) -> any =',
-            '    let #0 =',
-            '        match Containers.seal(Containers.push(Containers.push(Containers.begin_array(2), self.#n0), self.#n1))',
-            '          array as array =>',
-            '            array',
-            '          else =>',
-            "            trap('not array')",
-            '    match Containers.seal(Containers.push(Containers.push(Containers.begin_array(2), p0), #0))',
-            '      array as array =>',
-            '        array',
-            '      else =>',
-            "        trap('not array')",
+            '    let #0 = Any.array_seal(Any.array_push(Any.array_push(Any.array_begin(2), self.#n0), self.#n1))',
+            '    Any.array_seal(Any.array_push(Any.array_push(Any.array_begin(2), p0), #0))',
             '',
             'export h',
             '',
@@ -2432,12 +1984,7 @@ export const proof = {
             '}',
         ].join('\n')), [
             'fn f(p0: any, p1: any) -> any =',
-            '    let #0 =',
-            '        match Containers.seal(Containers.push_property(Containers.push_property(Containers.begin_object(2), "x", p0), "y", p1))',
-            '          object as object =>',
-            '            object',
-            '          else =>',
-            "            trap('not object')",
+            '    let #0 = Any.object_seal(Any.object_push(Any.object_push(Any.object_begin(2), "x", p0), "y", p1))',
             '    if l1.strictEquals(l1.get(#0, "x"), l1.get(#0, "y")) then #0 else l1.get(#0, "z")',
             '',
             'fn l1.get(a: any, b: any) -> any =',

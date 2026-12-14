@@ -709,7 +709,7 @@ export const proof = {
         assertEq(`${f(h.first[0], 1)} ${f(h.first[0], 0)} ${cells(h)}`, '0 5 0:1')
     },
     // Host-object admission helpers: plain objects only, IR nibble 12, and own
-    // without `ir_object` when the export is missing (`containers: false`).
+    // without `ir_object` when the export is missing (a module that holds no containers).
     admit: () => {
         assert(plainObject({ a: 1 }) && !plainObject([1]) && !plainObject(null))
         assert(!isIrObjectBits(FORGED) && !isIrObjectBits(SHORT_EMPTY))

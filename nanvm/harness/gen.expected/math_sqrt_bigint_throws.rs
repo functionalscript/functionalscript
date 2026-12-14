@@ -14,18 +14,17 @@ const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 #[allow(unused_variables)]
-pub fn module() -> Result<Any, Any> {
+pub fn module() -> Any {
     static LITERAL_0: StaticString = ascii("function sqrt() { [native code] }");
-    let linked_values: Result<_, Any> = {
-        Ok(({ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() }, Function::function_with_text({ fn math_sqrt(_self: &Function, _args: Values<'_>) -> Result<Any, Any> { Any::argument(_args, 0).to_number().map(|v| v.sqrt().to_any()) } math_sqrt }, 1, [], Some(String::from_static(&LITERAL_0))).to_any(),))
+    let (runtime, builtin_math_sqrt) = {
+        ({ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() }, Function::function_with_text({ fn math_sqrt(_self: &Function, _args: Values<'_>) -> Any { Any::argument(_args, 0).to_number().sqrt().to_any() } math_sqrt }, 1, [], Some(String::from_static(&LITERAL_0))).to_any(),)
     };
-    let (runtime, builtin_math_sqrt) = linked_values?;
     static LITERAL_1: StaticString = ascii("actual");
     static LITERAL_2: StaticString = ascii("default");
     static LITERAL_3: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000001]);
     static LITERAL_4: StaticString = ascii("expected");
     let _b0: Any = builtin_math_sqrt.clone();
-    Ok([(String::from_static(&LITERAL_1), [(String::from_static(&LITERAL_2), (Any::call_refs(&_b0, &[&BigInt::from_static(&LITERAL_3).to_any()]))?)].to_object().to_any()), (String::from_static(&LITERAL_4), Nullish::Undefined.to_any())].to_object().to_any())
+    [(String::from_static(&LITERAL_1), [(String::from_static(&LITERAL_2), Any::call_refs(&_b0, &[&BigInt::from_static(&LITERAL_3).to_any()]))].to_object().to_any()), (String::from_static(&LITERAL_4), Nullish::Undefined.to_any())].to_object().to_any()
 }
 
 #[rustfmt::skip]

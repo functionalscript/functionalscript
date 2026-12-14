@@ -21,8 +21,8 @@ miss the runtime definitions altogether.
 
 Look for `inlineHinted` near the end of the [driver](../from_fast/module.f.js)
 to see the order. After linking L1 and rewriting records and literals,
-the driver roots constants, links Any, String and Heap, adds crossing
-wrappers and finally [inlines](./inlining.md). Rooting introduces
+the driver roots constants, links Any, String and Heap, brackets the
+entries and finally [inlines](./inlining.md). Rooting introduces
 a call to Any, so that call must be visible when linking Any.
 
 ## Preserve an initializer's result
@@ -79,10 +79,11 @@ recovery. Without the second read a missing root could go unnoticed.
 
 ## Transfer the value across the boundary
 
-A long IR string contains a reference into the IR heap. A host expecting
-a NaNVM string needs a value in its own representation. The
-[crossing proofs](../from_fast/link/crossing.proof.mjs) exercise wrappers
-that copy the contents across and leave the IR reference for the
-[lifetime pass](./lifetime.md) to release. A successful copy can still
-leak its source. The counting host and debug arena make that error
-observable independently of the returned text.
+A long IR string contains a reference into the IR heap. The host reads
+it in place, through readers that the program exports, and gives it
+back when it is done: no wrapper copies it into another representation
+(S2 of the post-step-7 plan removed the copies into NaNVM's form). The
+[function proofs](../from_fast/link/functions.proof.mjs) read results
+that hold strings and functions this way. A read that keeps no count
+can still leak its source; the counting host and debug arena make that
+error observable independently of the returned text.

@@ -12,13 +12,13 @@ const fn utf16(units: &'static [u16]) -> StaticString {
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn run() {
     static LITERAL_0: StaticString = ascii("abc");
-    check("ascii", scope(|| { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::TO_WELL_FORMED).end_call(|| Ok([])) }), string_any("abc"));
+    check("ascii", || { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::TO_WELL_FORMED).end_call(|| []) }, string_any("abc"));
     static LITERAL_1: StaticString = utf16(&[97, 55357, 56832, 98]);
-    check("pair", scope(|| { Any::known_dot(String::from_static(&LITERAL_1).to_any(), &member_functions::TO_WELL_FORMED).end_call(|| Ok([])) }), string_any("a😀b"));
+    check("pair", || { Any::known_dot(String::from_static(&LITERAL_1).to_any(), &member_functions::TO_WELL_FORMED).end_call(|| []) }, string_any("a😀b"));
     static LITERAL_2: StaticString = utf16(&[97, 55296, 98, 56320]);
-    check("lone", scope(|| { Any::known_dot(String::from_static(&LITERAL_2).to_any(), &member_functions::TO_WELL_FORMED).end_call(|| Ok([])) }), string_any("a�b�"));
+    check("lone", || { Any::known_dot(String::from_static(&LITERAL_2).to_any(), &member_functions::TO_WELL_FORMED).end_call(|| []) }, string_any("a�b�"));
     static LITERAL_3: StaticString = utf16(&[56832, 55357]);
-    check("reversedPair", scope(|| { Any::known_dot(String::from_static(&LITERAL_3).to_any(), &member_functions::TO_WELL_FORMED).end_call(|| Ok([])) }), string_any("��"));
+    check("reversedPair", || { Any::known_dot(String::from_static(&LITERAL_3).to_any(), &member_functions::TO_WELL_FORMED).end_call(|| []) }, string_any("��"));
     use nanvm_lib::vm::known_strings::EMPTY as LITERAL_4;
-    check("empty", scope(|| { Any::known_dot(String::from_static(&LITERAL_4).to_any(), &member_functions::TO_WELL_FORMED).end_call(|| Ok([])) }), string_any(""));
+    check("empty", || { Any::known_dot(String::from_static(&LITERAL_4).to_any(), &member_functions::TO_WELL_FORMED).end_call(|| []) }, string_any(""));
 }

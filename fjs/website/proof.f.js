@@ -770,6 +770,29 @@ export const proof = {
             const c = pageAt(root, ['c'])
             assert(c.includes('is not rendered here: a link that leaves the repository: ../../x.'), c)
         },
+        /**
+         * **A specification README's `README.dev.md` is appended to its
+         * page**, after a blank line, in the same rendering; another
+         * directory's is only a file.
+         */
+        specificationDevNotes: () => {
+            const { root } = generate({
+                spec: {
+                    'README.md': file('# S\n\nPublic.\n'),
+                    'README.dev.md': file('## Development notes\n\nSee [S](./README.md).\n'),
+                    a: { 'README.md': file('# A\n'), 'README.dev.md': file('## Hidden\n') },
+                },
+                b: { 'README.md': file('# B\n'), 'README.dev.md': file('## Not appended\n') },
+            })
+            const s = pageAt(root, ['spec'])
+            assert(s.includes('<h1 id="s">S</h1>') && s.includes('<p>Public.</p>'), s)
+            assert(s.includes('<h2 id="development-notes">Development notes</h2>'), s)
+            assert(s.includes('<p>See <a href="/spec/index.html">S</a>.</p>'), s)
+            const a = pageAt(root, ['spec', 'a'])
+            assert(a.includes('<h2 id="hidden">Hidden</h2>'), a)
+            const b = pageAt(root, ['b'])
+            assert(b.includes('<h1 id="b">B</h1>') && !b.includes('Not appended'), b)
+        },
         readmeGeneratedRoutes: () => {
             const { root } = generate({
                 'README.md': file('[CLI](/cli/) and [PRs](/prs/) and [Rust](/cargo.doc/)'),

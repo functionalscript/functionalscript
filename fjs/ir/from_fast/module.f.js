@@ -92,15 +92,15 @@
  *   array or in the arguments of a call is L1's `toIterable` of its value,
  *   and Containers' `push_all` pushes its items, as `spreadArray` builds it
  *   ([slice 11c](../todo/slices.md#decisions-for-slice-11-2026-11-20)).
- *   A program, by default (`containers: false` turns it off), builds its
+ *   A module lowered over a runtime builds its
  *   arrays in the IR heap instead, through `Arrays`: `array_begin`, `array_push`,
  *   `array_append` and `array_seal`, whose builder is the array's own
  *   owned box, threaded through each push
  *   ([containers.md](../../../doc/sasha-gil/ir/containers.md), choices 3
  *   and 7). The arrays that the lowering makes itself, a call's arguments
  *   and a closure's frame, are the IR heap's too where function values
- *   are, by default, and stay NaNVM's under `functions: false` (choice 3);
- *   L1's stay NaNVM's.
+ *   are, with containers (choice 3; the `functions: false` opt-out went
+ *   in S2 of the post-step-7 plan); L1's stay NaNVM's.
  * - **`buildArray(n, s, next, at)` of the L0 view is one loop of
  *   Containers' builder**
  *   ([L0 design §22](../../../doc/sasha-gil/wasm/l0-design.md#22-building-in-one-pass)):
@@ -115,7 +115,7 @@
  *   `buildObject` inline as `buildArray`'s do; `asObject` is a cast.
  *   Float records stay products. A `{ ...v }` literal of a program copies
  *   what `objectSpread` makes, key by key, with Containers' `key`. By
- *   default (`containers: false` turns it off) they build an object of the IR heap through
+ *   they build an object of the IR heap through
  *   `Arrays`' `object_begin`, `object_push` and `object_seal`, as arrays
  *   are built there.
  * - **A read of an array at a number key is L1's `get` for that case**:
@@ -190,11 +190,11 @@ import { inline as inlineHinted } from '../inline/module.f.js'
 import { literals } from './literals/module.f.js'
 import { lengthRead } from './reads/module.f.js'
 import { everyLoop, filterLoops, locals as callbackLocals, names as callbackNames } from './callbacks/module.f.js'
-import { arrayBuilderOf, arrayBuilt, nanvmArrays, objectBuilderOf, objectBuilt } from './spread/module.f.js'
+import { arrayBuilderOf, arrayBuilt, objectBuilderOf, objectBuilt } from './spread/module.f.js'
 import { bindTerm, castCall, casts, getOf, isPure, isSpread, l1Of, linking, pure, refuse, settled, settledParts, standIn, standsFor, values } from './scope/module.f.js'
 import { components, compose } from './composition/module.f.js'
 import { iface as arraysIface } from '../runtime/containers/module.f.js'
-import { link, linkAny, linkBrackets, linkCrossing, linkHeap, linkString, linkedName, rootConstants, uses } from './link/module.f.js'
+import { link, linkAny, linkBrackets, linkHeap, linkString, linkedName, rootConstants, uses } from './link/module.f.js'
 import { show } from '../print/module.f.js'
 import { fromUnitTerm, localOf, paramsOf, tags, viewFunctions, viewTerm } from './view/module.f.js'
 import { logicalChoice } from '../../js/ast/module.f.js'
@@ -873,15 +873,15 @@ const boxedParts = (s, parts, what) => okList(parts.map(([many, x], k) => {
  * An array of parts, one or more of them spread, as a program builds one:
  * L1's `toIterable` of each spread, then the builder of each part, in
  * their order, an item by `push` and a spread by one `push_all`, labelled
- * `S` and the depth. The program's own array is the IR heap's where it
- * imports `Arrays`; a call's arguments, which `Functions.call` takes, are
- * NaNVM's always (containers.md, choice 3).
+ * `S` and the depth. The array, a call's arguments too, is the IR heap's
+ * where the module imports `Arrays`, as every module lowered over a runtime
+ * does (S2 of the post-step-7 plan).
  *
- * @type {(lowerValue: _LowerValue, scope: _Scope, items: readonly Item<Value>[], what: string, args?: boolean) => Result<Term, string>}
+ * @type {(lowerValue: _LowerValue, scope: _Scope, items: readonly Item<Value>[], what: string) => Result<Term, string>}
  */
-const spreadArray = (lowerValue, scope, items, what, args = false) => settledParts(lowerValue, scope, items, spreadBy('toIterable'), (s, parts) => {
+const spreadArray = (lowerValue, scope, items, what) => settledParts(lowerValue, scope, items, spreadBy('toIterable'), (s, parts) => {
     const boxed = boxedParts(s, parts, what)
-    return boxed[0] === 'error' ? boxed : ok(arrayBuilt(args ? nanvmArrays : arrayBuilderOf(s.ir.imports), `S${s.depth}`, boxed[1]))
+    return boxed[0] === 'error' ? boxed : ok(arrayBuilt(arrayBuilderOf(s.ir.imports), `S${s.depth}`, boxed[1]))
 })
 
 /**
@@ -1030,18 +1030,16 @@ const same = (lowerValue, scope, a, b, negated) => {
  * `begin_array` of their count. Nothing between `begin_array` and `seal`
  * traps or leaves, so the builder, which is linear, is never left behind.
  * An item is a value of `any`, or a float or boolean boxed as one. A
- * spread is `spreadArray`'s in a program, and refused elsewhere. With
- * `nanvm`, the array is NaNVM's whatever the module imports, as a frame
- * that `Functions.make_function` takes must be.
+ * spread is `spreadArray`'s in a program, and refused elsewhere.
  *
- * @type {(lowerValue: _LowerValue, scope: _Scope, items: readonly Item<Value>[], nanvm?: boolean) => Result<Term, string>}
+ * @type {(lowerValue: _LowerValue, scope: _Scope, items: readonly Item<Value>[]) => Result<Term, string>}
  */
-const arrayOf = (lowerValue, scope, items, nanvm = false) => {
+const arrayOf = (lowerValue, scope, items) => {
     const no = refuse(scope)
     if (!scope.ir.imports.some(([k]) => k === 'Containers')) { return no('an array is a value that Containers builds, which a module lowered without the runtime does not import') }
     const vs = items.flatMap(item => isSpread(item) ? [] : [item])
     if (vs.length !== items.length) {
-        return linking(scope) ? spreadArray(lowerValue, scope, items, 'an item of an array', nanvm) : no('a spread in an array literal is not in this slice')
+        return linking(scope) ? spreadArray(lowerValue, scope, items, 'an item of an array') : no('a spread in an array literal is not in this slice')
     }
     return settled(lowerValue, scope, vs, (s, xs) => {
         // Each item is a term that does nothing, but a pure one, such as a read
@@ -1053,7 +1051,7 @@ const arrayOf = (lowerValue, scope, items, nanvm = false) => {
             return y === null ? no(`an item of an array is a value of any, and item ${i} is ${show(t)}`) : ok(y)
         }))
         if (boxed[0] === 'error') { return boxed }
-        const how = nanvm ? nanvmArrays : arrayBuilderOf(s.ir.imports)
+        const how = arrayBuilderOf(s.ir.imports)
         return ok(how.seal(boxed[1].reduce((b, x) => how.put(b, x), how.begin(n(BigInt(boxed[1].length)))), 'array'))
     })
 }
@@ -1143,7 +1141,7 @@ const callOf = (lowerValue, scope, lowered, callee, items) => {
             if (ft[0] === 'error') { return ft }
             const c = calling(t, f, ft[1])
             if (c[0] === 'error') { return c }
-            const args = spreadArray(lowerValue, t, items, 'an argument of a call', t.irFunctions !== true)
+            const args = spreadArray(lowerValue, t, items, 'an argument of a call')
             return args[0] === 'error' ? args : ok(c[1](args[1]))
         })
     }
@@ -1181,9 +1179,8 @@ const callOf = (lowerValue, scope, lowered, callee, items) => {
             return y === null ? no(`an argument of a call is a value of any, and argument ${i} is ${show(t)}`) : ok(y)
         }))
         if (boxed[0] === 'error') { return boxed }
-        // A call's arguments are NaNVM's array, but where a function value is the IR heap's, whose `call` crosses them
-        // for a function of NaNVM's.
-        const how = s.irFunctions === true ? arrayBuilderOf(s.ir.imports) : nanvmArrays
+        // A call's arguments are an array of the IR heap, as the module's other arrays are.
+        const how = arrayBuilderOf(s.ir.imports)
         return ok(c[1](how.seal(boxed[1].reduce((b, x) => how.put(b, x), how.begin(n(BigInt(boxed[1].length)))), 'args')))
     }))
 }
@@ -1385,9 +1382,8 @@ const lift = (lowerValue, scope, f) => {
     // of its slots would recursively build the same group.
     if (f.group !== undefined) { return no('a function group as a value is not in this slice') }
     if (f.self !== null) { return no('a function that calls itself is not in this slice') }
-    // `make_function` takes a NaNVM array as its frame, but where a function value is the IR heap's, whose
-    // `make_function` takes an array of either heap.
-    const frame = arrayOf(lowerValue, scope, c.frame.map(({ value: v }) => v), scope.irFunctions !== true)
+    // the frame is an array of the IR heap, as every array that a module over a runtime builds (S2)
+    const frame = arrayOf(lowerValue, scope, c.frame.map(({ value: v }) => v))
     if (frame[0] === 'error') { return frame }
     return ok(call('Functions', 'make_function', [codeOf(c.code), frame[1], n(BigInt(f.parameters.length)), constant('Any', 'undefined')]))
 }
@@ -1673,7 +1669,7 @@ const outside = () => null
  *
  * @type {(context: _Context, capture: (b: BindingId) => Result<_Meaning, string>) => (entry: readonly [string, FastFunction, Signature]) => Result<readonly [string, Fn], string>}
  */
-const lowerFn = ({ functions, imports, constants, closureOf, irFunctions }, capture) => ([name, f, { params, result }]) => {
+const lowerFn = ({ functions, imports, constants, closureOf }, capture) => ([name, f, { params, result }]) => {
     /** @type {(message: string) => Result<never, string>} */
     const no = message => error(`${name}: ${message}`)
     if (f.rest !== null) { return no('a rest parameter is not in this slice') }
@@ -1692,7 +1688,7 @@ const lowerFn = ({ functions, imports, constants, closureOf, irFunctions }, capt
         ...(f.self === null ? [] : [/** @type {const} */ ([f.self, ['function', name]])]),
         ...captured[1],
     ]
-    const body = block(value, { ir: { name, locals: params, result, functions, imports, constants }, bindings, outer: outside, imported: outside, depth: 0, loops: [], inlining: [], building: [], module, closureOf, irFunctions: irFunctions === true }, f.body, ['return'])
+    const body = block(value, { ir: { name, locals: params, result, functions, imports, constants }, bindings, outer: outside, imported: outside, depth: 0, loops: [], inlining: [], building: [], module, closureOf }, f.body, ['return'])
     return body[0] === 'error' ? body : ok([name, fn(params, result, body[1])])
 }
 
@@ -1731,7 +1727,7 @@ const restOf = (how, args, p) => {
  *
  * @type {(context: _Context, module: (v: Value) => Result<_Meaning, string>) => (entry: readonly [FastFunction, _Closure]) => Result<readonly [string, Fn], string>}
  */
-const lowerClosure = ({ functions, imports, constants, closureOf, irFunctions }, module) => ([f, c]) => {
+const lowerClosure = ({ functions, imports, constants, closureOf }, module) => ([f, c]) => {
     const self = get('#self')
     const args = get('#args')
     /** @type {readonly Term[]} */
@@ -1761,7 +1757,7 @@ const lowerClosure = ({ functions, imports, constants, closureOf, irFunctions },
     const locals = [...params, ...names.map(k => /** @type {const} */ ([k, any])), ...(f.rest === null ? [] : [/** @type {const} */ ([restName, array])])]
     const ir = { name: c.code, locals, result: any, functions, imports, constants }
     const depth = locals.length - params.length
-    const body = block(value, { ir, bindings, outer: outside, imported: outside, depth, loops: [], inlining: [], building: [], module, closureOf, irFunctions: irFunctions === true }, f.body, ['return'])
+    const body = block(value, { ir, bindings, outer: outside, imported: outside, depth, loops: [], inlining: [], building: [], module, closureOf }, f.body, ['return'])
     if (body[0] === 'error') { return body }
     const inner = f.rest === null ? body[1] : let_(restName, restOf(arrayBuilderOf(imports), args, f.parameters.length), body[1])
     return ok([c.code, fn(params, any, items.reduceRight((x, t, k) => let_(names[Number(k)], t, x), inner))])
@@ -1777,7 +1773,7 @@ const lowerClosure = ({ functions, imports, constants, closureOf, irFunctions },
  *
  * @type {(context: _Context, capture: (b: BindingId) => Result<_Meaning, string>, importOf: (v: Value) => _Import | null) => (name: string, v: Value) => Result<readonly [string, ConstantOf<Term>], string>}
  */
-const lowerConstant = ({ functions, imports, constants, closureOf, irFunctions }, capture, importOf) => (name, v) => {
+const lowerConstant = ({ functions, imports, constants, closureOf }, capture, importOf) => (name, v) => {
     /** @type {_Scope} */
     const scope = {
         ir: { name, locals: [], functions, imports, constants },
@@ -1793,7 +1789,6 @@ const lowerConstant = ({ functions, imports, constants, closureOf, irFunctions }
         building: [],
         module: ofModule(imports, capture),
         closureOf,
-        irFunctions: irFunctions === true,
     }
     const x = value(scope, v)
     if (x[0] === 'error') { return x }
@@ -2004,21 +1999,13 @@ const madeClosures = (lowerClosure, closures, todo) => {
 }
 
 /**
- * Drop every `cross.body.` prefix so a refusal names the user's export,
- * not the body that {@link linkCrossing} moved aside for the wrapper.
+ * Drop every `bracket.body.` prefix so a refusal names the user's export,
+ * not the body that {@link linkBrackets} moved aside for the entry that
+ * brackets the Heap.
  *
  * @type {(s: string) => string}
  */
-const withoutCrossBody = s => {
-    const p = 'cross.body.'
-    /** @type {(out: string, i: number) => string} */
-    const go = (out, i) => {
-        if (i >= s.length) { return out }
-        if (s.slice(i, i + p.length) === p) { return go(out, i + p.length) }
-        return go(`${out}${s[Number(i)]}`, i + 1)
-    }
-    return go('', 0)
-}
+const withoutBracketBody = s => s.split('bracket.body.').join('')
 
 /**
  * The lowering of a module: the signatures of the exported functions to
@@ -2029,29 +2016,25 @@ const withoutCrossBody = s => {
  * reads from its text, and, for a program, L1's plain stage, which
  * [`link`](./link/module.f.js#link) merges into it, and for a program the
  * IR heap path ([crossing.md](../../../doc/sasha-gil/ir/crossing.md) H3d):
- * Any's `withHeap`, String's heap module, and the paged heap by default
- * (H4e), its debug variant `checkedPaged` where `checkedKind` is set.
- * `debug` links every debug variant (Any's `checkedWithHeap` and the
- * Heap's); `checkedKind` remains the name of the Any part and `debug` sets
- * it; `paged: false` links the arenas in its place, the release arena or
- * the debug `counted`, as before H4e. A program, by default, builds its
- * own arrays and objects in the IR heap and links Any's module
- * that holds them, `withArrays` or `checkedWithArrays`, in place of
- * `withHeap`; an array or an object of the IR heap that crosses into
- * NaNVM crosses as the NaNVM copy that it keeps; `containers: false` keeps
- * them in NaNVM, as before. With containers, a program, by default
- * (`functions: false` turns it off), makes its function values in the IR heap too, through Any's
- * module that holds them, `withFunctions` or `checkedWithFunctions`, and
- * builds a closure's frame and a call's arguments as its other arrays;
- * such a function crosses into NaNVM as the NaNVM copy that it keeps
- * ([functions.md](../../../doc/sasha-gil/ir/functions.md)). Then the normalized FAST of the module's text and its
+ * Any's module that holds arrays, objects and function values in the IR
+ * heap, `withFunctions` (its debug variant `checkedWithFunctions` where
+ * `checkedKind` is set), String's heap module, and the paged heap by
+ * default (H4e), its debug variant `checkedPaged` where `checkedKind` is
+ * set. `debug` links every debug variant; `checkedKind` remains the name
+ * of the Any part and `debug` sets it; `paged: false` links the arenas in
+ * its place, the release arena or the debug `counted`, as before H4e. A
+ * program builds its own arrays, objects and function values in the IR
+ * heap, a closure's frame and a call's arguments as its other arrays
+ * ([functions.md](../../../doc/sasha-gil/ir/functions.md)), and nothing
+ * that it holds crosses into another form: the host reads each value of
+ * the IR in place (S2 of the post-step-7 plan). Then the normalized FAST of the module's text and its
  * imports. The functions keep the order of the exports. Each other
  * definition of the module is a constant, named for its place among them,
  * `#c0` first, whose term reads the constants before it; the module keeps
  * those that the functions read, themselves or through the constants that
  * they read, in their order.
  *
- * @type {(signatures: Readonly<Record<string, Signature>>, runtime?: { readonly l0: string, readonly native: string, readonly errors?: { readonly specifier: string, readonly table: readonly (readonly [string, string])[] }, readonly l1?: Module, readonly checkedKind?: boolean, readonly debug?: boolean, readonly paged?: boolean, readonly containers?: boolean, readonly functions?: boolean } | null) => (fast: Block, imports?: readonly AstImport[]) => Result<Module, string>}
+ * @type {(signatures: Readonly<Record<string, Signature>>, runtime?: { readonly l0: string, readonly native: string, readonly errors?: { readonly specifier: string, readonly table: readonly (readonly [string, string])[] }, readonly l1?: Module, readonly checkedKind?: boolean, readonly debug?: boolean, readonly paged?: boolean } | null) => (fast: Block, imports?: readonly AstImport[]) => Result<Module, string>}
  */
 export const lower = (signatures, runtime = null) => ({ statements, exit }, imports = []) => {
     const table = Object.entries(signatures)
@@ -2129,12 +2112,10 @@ export const lower = (signatures, runtime = null) => ({ statements, exit }, impo
             : exported !== undefined ? error(`${exported[0]} has no signature`)
             : ok(['module', g[1]])
     }
-    // A program builds its own arrays and objects in the IR heap, through `Arrays`, unless `containers: false`; a
-    // module that links no L1, L1 itself, only with `containers: true` (no-Rust 7d3).
-    const irArrays = runtime !== null && (l1 !== null ? runtime.containers !== false : runtime.containers === true)
-    // A program makes its function values in the IR heap, which needs the IR heap's arrays, unless `functions: false`.
-    const irFunctions = irArrays && runtime?.functions !== false
-    const interfaces = runtime === null ? [] : [...l0, /** @type {const} */ (['Native', native]), ...(irArrays ? [/** @type {const} */ (['Arrays', arraysIface])] : [])]
+    // A module lowered over a runtime, a program or L1 itself, builds its own arrays and objects, and a program its
+    // function values, in the IR heap, through `Arrays` (no-Rust 7d3; the opt-outs went in S2).
+    const irArrays = runtime !== null
+    const interfaces = runtime === null ? [] : [...l0, /** @type {const} */ (['Native', native]), /** @type {const} */ (['Arrays', arraysIface])]
     const unexported = defined.flatMap(([, g]) => g[0] === 'function' ? [g[1]] : [])
     const tops = [...lowered.map(([, f]) => f), ...unexported]
     /** @type {(done: readonly _Lowered[]) => (v: Value) => Result<_Meaning, string>} */
@@ -2151,11 +2132,10 @@ export const lower = (signatures, runtime = null) => ({ statements, exit }, impo
         ],
         imports: interfaces,
         closureOf,
-        irFunctions,
     }
     // The empty frame of each such value below is the IR heap's where function values are (no-Rust 7b2,
     // host-boundary-inventory.md finding 7), so `init` asks NaNVM for nothing.
-    const frames = irFunctions === true ? arrayBuilderOf(interfaces) : nanvmArrays
+    const frames = arrayBuilderOf(interfaces)
     /** The constants that the lowering made, and the next, which reads those. @type {(done: readonly _Lowered[], definition: readonly [BindingId, Value], k: number) => readonly _Lowered[]} */
     // Each function of the module that it does not export has one value, a constant that `init` makes, where a term reads it.
     /** @type {readonly (readonly [string, ConstantOf<Term>])[]} */
@@ -2204,13 +2184,28 @@ export const lower = (signatures, runtime = null) => ({ statements, exit }, impo
     /** @type {Module} */
     const m = { imports: interfaces, constants, functions: everything, exports: lowered.map(([key]) => key) }
     if (runtime === null || l1 === null) { return ok(literals(m)) }
-    // a program: L1's bodies linked in, then the objects that it only reads back split, then its boxed numbers made once (still as Any.from_f64), then each constant that may hold a long IR string rooted at init (H4e), then Any's withHeap so scalar ops and IR-heap strings are local, then String's heap path (length/unit/concat/substring), then the Heap (paged, or the arenas under `paged: false`; the debug variant under debug / checkedKind), then each crossing into NaNVM wrapped (wrappers hinted always so the next step inlines them), then each entry that a host calls bracketed with the Heap's enter and leave (L3), then the calls that a hint asks for inlined
+    // a program: L1's bodies linked in, then the objects that it only reads back split, then its boxed numbers made once (still as Any.from_f64), then each constant that may hold a long IR string rooted at init (H4e), then Any's module that holds function values so scalar ops and the IR heap's values are local, then String's heap path (length/unit/concat/substring), then the Heap (paged, or the arenas under `paged: false`; the debug variant under debug / checkedKind), then each entry that a host calls bracketed with the Heap's enter and leave (L3), then the calls that a hint asks for inlined
     // `debug` links every debug variant; `checkedKind` is the Any part's name and also
     // selects the debug heap (checkedPaged, or the counted arena under `paged: false`),
-    // since checkedWithHeap asks Heap.type_of.
+    // since checkedWithFunctions asks Heap.type_of.
     /** @type {(selected: Providers) => Result<Module, string>} */
-    const linkProgram = selected => okThen(inlineHinted)(okThen(linkBrackets)(okThen(linkCrossing)(okThen(linkHeap(selected.heap))(okThen(linkString(selected.string))(okThen(linkAny(selected.any))(okThen(p => rootConstants(p, irFunctions))(mapOk(x => literals(records('l1.get')(x)))(link(l1)(m)))))))))
-    const linked = okThen(linkProgram)(compose(components(runtime, irArrays, irFunctions)))
-    // linkCrossing moves export bodies to `cross.body.*`; refuse under the export's own name.
-    return linked[0] === 'error' ? error(withoutCrossBody(linked[1])) : linked
+    const linkProgram = selected => okThen(inlineHinted)(okThen(linkBrackets)(okThen(linkHeap(selected.heap))(okThen(linkString(selected.string))(okThen(linkAny(selected.any))(okThen(p => rootConstants(p, irArrays))(mapOk(x => literals(records('l1.get')(x)))(link(l1)(m))))))))
+    const linked = okThen(linkProgram)(compose(components(runtime)))
+    // linkBrackets moves export bodies to `bracket.body.*`; refuse under the export's own name.
+    return linked[0] === 'error' ? error(withoutBracketBody(linked[1])) : linked
+}
+
+/**
+ * A module lowered over a runtime with no L1, linked to run on its own: Any's module that holds arrays and
+ * function values, String's heap path, the Heap and the brackets of its entries, as a program is
+ * linked (S2 of the post-step-7 plan: a module with no L1 builds its containers in the IR heap too, so it needs
+ * them to run). `options` picks the debug variants and the heap, as `lower`'s runtime does.
+ *
+ * @type {(options?: { readonly checkedKind?: boolean, readonly debug?: boolean, readonly paged?: boolean }) => (m: Module) => Result<Module, string>}
+ */
+export const linkAlone = (options = {}) => m => {
+    /** @type {(selected: Providers) => Result<Module, string>} */
+    const linkModule = selected => okThen(inlineHinted)(okThen(linkBrackets)(okThen(linkHeap(selected.heap))(okThen(linkString(selected.string))(okThen(linkAny(selected.any))(rootConstants(m, true))))))
+    const linked = okThen(linkModule)(compose(components(options)))
+    return linked[0] === 'error' ? error(withoutBracketBody(linked[1])) : linked
 }

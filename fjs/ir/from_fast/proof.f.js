@@ -10,6 +10,7 @@ import { lifetime } from '../lifetime/module.f.js'
 import { bool, f64, i, only as subset, signature, u } from '../module.f.js'
 import { native } from '../native/module.f.js'
 import { print } from '../print/module.f.js'
+import { iface as arraysIface } from '../runtime/containers/module.f.js'
 import { errorTable } from './link/module.f.js'
 import { lower } from './module.f.js'
 import { inner, letter, only as onlyItem, pick } from './reads.f.js'
@@ -41,10 +42,10 @@ const over = (signatures, text, r = runtime) => {
     return lower(signatures, r)(fast, imports)
 }
 
-/** The IR of a module's text over the runtime, printed without the interfaces of L0 and of L1's native rows, which it imports. @type {(signatures: Readonly<Record<string, Signature>>, text: string) => string} */
+/** The IR of a module's text over the runtime, printed without the interfaces of L0, of L1's native rows and of Arrays, which it imports. @type {(signatures: Readonly<Record<string, Signature>>, text: string) => string} */
 const irOver = (signatures, text) => {
     const m = assertOk(over(signatures, text))
-    assertStructurallySame(m.imports, [...l0, ['Native', native]])
+    assertStructurallySame(m.imports, [...l0, ['Native', native], ['Arrays', arraysIface]])
     return print({ ...m, imports: [] })
 }
 
@@ -1159,17 +1160,8 @@ export const proof = {
         // Each item is a term that does nothing before the builder begins: an array in an array is bound first.
         assertEq(checked(a2, 'export const f = (a, b) => [a, [b], "x", null]'), [
             'fn f(a: any, b: any) -> any =',
-            '    let #0 =',
-            '        match Containers.seal(Containers.push(Containers.begin_array(1), b))',
-            '          array as array =>',
-            '            array',
-            '          else =>',
-            "            trap('not array')",
-            '    match Containers.seal(Containers.push(Containers.push(Containers.push(Containers.push(Containers.begin_array(4), a), #0), "x"), Any.null))',
-            '      array as array =>',
-            '        array',
-            '      else =>',
-            "        trap('not array')",
+            '    let #0 = Arrays.array_seal(Arrays.array_push(Arrays.array_begin(1), b))',
+            '    Arrays.array_seal(Arrays.array_push(Arrays.array_push(Arrays.array_push(Arrays.array_push(Arrays.array_begin(4), a), #0), "x"), Any.null))',
             '',
             'export f',
             '',
@@ -1185,11 +1177,7 @@ export const proof = {
             '                    String.concat(s.string, s.string)',
             '                  else =>',
             "                    trap('not string')",
-            '            match Containers.seal(Containers.push(Containers.begin_array(1), #0))',
-            '              array as array =>',
-            '                array',
-            '              else =>',
-            "                trap('not array')",
+            '            Arrays.array_seal(Arrays.array_push(Arrays.array_begin(1), #0))',
             '        )',
             '    )',
             '',
@@ -1198,11 +1186,7 @@ export const proof = {
         ].join('\n'))
         assertEq(checked(only([['v', any]], array), 'export const f = v => []'), [
             'fn f(v: any) -> any.only(array) =',
-            '    match Containers.seal(Containers.begin_array(0))',
-            '      array as array =>',
-            '        array',
-            '      else =>',
-            "        trap('not array')",
+            '    Arrays.array_seal(Arrays.array_begin(0))',
             '',
             'export f',
             '',
@@ -1225,11 +1209,7 @@ export const proof = {
             '    Any.from_f64(1.0)',
             '',
             'fn f(v: any) -> any =',
-            '    match Containers.seal(Containers.push(Containers.push(Containers.begin_array(2), v), self.#n0))',
-            '      array as array =>',
-            '        array',
-            '      else =>',
-            "        trap('not array')",
+            '    Arrays.array_seal(Arrays.array_push(Arrays.array_push(Arrays.array_begin(2), v), self.#n0))',
             '',
             'export f',
             '',
@@ -1237,11 +1217,7 @@ export const proof = {
         assertEq(checked(av, `${imports}export const f = v => [kind(v) === NUMBER]`), [
             'fn f(v: any) -> any =',
             '    let #0 = eq(float(Any.kind(v)), 3.0)',
-            '    match Containers.seal(Containers.push(Containers.begin_array(1), Any.from_bool(#0)))',
-            '      array as array =>',
-            '        array',
-            '      else =>',
-            "        trap('not array')",
+            '    Arrays.array_seal(Arrays.array_push(Arrays.array_begin(1), Any.from_bool(#0)))',
             '',
             'export f',
             '',
@@ -1284,20 +1260,16 @@ export const proof = {
             '    let B0.n = trunc_sat(u(31), 1.0)',
             '    if eq(float(B0.n), 1.0)',
             '    then',
-            '        loop B0 (B0.b: builder = Containers.begin_array(B0.n), B0.s: any = v, B0.i: f64 = 0.0)',
+            '        loop B0 (B0.b: any.only(array) = Arrays.array_begin(B0.n), B0.s: any = v, B0.i: f64 = 0.0)',
             '            if lt(B0.i, float(B0.n))',
             '            then',
             '                let B0.item = B0.s',
-            '                let B0.pushed = Containers.push(B0.b, B0.item)',
+            '                let B0.pushed = Arrays.array_push(B0.b, B0.item)',
             '                let B0.i.next = add(B0.i, 1.0)',
             '                let B0.s.next = if lt(B0.i.next, float(B0.n)) then B0.s else B0.s',
             '                br B0 { B0.b: B0.pushed, B0.s: B0.s.next, B0.i: B0.i.next }',
             '            else',
-            '                match Containers.seal(B0.b)',
-            '                  array as B0.array =>',
-            '                    B0.array',
-            '                  else =>',
-            "                    trap('not array')",
+            '                Arrays.array_seal(B0.b)',
             '    else',
             "        trap('inexact')",
             '',
@@ -1329,12 +1301,7 @@ export const proof = {
         // The receiver, then the key; the item where the key is an index of the array, and `undefined` where it is anything else.
         assertEq(checked(only([['a', any], ['k', f64]], any), 'export const f = (a, k) => [a][Number(k)]'), [
             'fn f(a: any, k: f64) -> any =',
-            '    let #0 =',
-            '        match Containers.seal(Containers.push(Containers.begin_array(1), a))',
-            '          array as array =>',
-            '            array',
-            '          else =>',
-            "            trap('not array')",
+            '    let #0 = Arrays.array_seal(Arrays.array_push(Arrays.array_begin(1), a))',
             '    let #0.index = trunc_sat(u(31), k)',
             '    if eq(float(#0.index), k)',
             '    then',
@@ -1379,12 +1346,7 @@ export const proof = {
             '    Any.from_f64(0.0)',
             '',
             'fn f(v: any) -> any =',
-            '    let #0 =',
-            '        match Containers.seal(Containers.push_property(Containers.begin_object(1), "a", v))',
-            '          object as object =>',
-            '            object',
-            '          else =>',
-            "            trap('not object')",
+            '    let #0 = Arrays.object_seal(Arrays.object_push(Arrays.object_begin(1), "a", v))',
             '    get(#0, self.#n0)',
             '',
             'fn get(a: any, k: any) -> any =',
@@ -1411,12 +1373,7 @@ export const proof = {
         // A value that the operand makes is made, whatever the answer is.
         assertEq(checked(only([['v', any]], bool), 'export const f = v => [v] instanceof Array'), [
             'fn f(v: any) -> bool =',
-            '    let #0 =',
-            '        match Containers.seal(Containers.push(Containers.begin_array(1), v))',
-            '          array as array =>',
-            '            array',
-            '          else =>',
-            "            trap('not array')",
+            '    let #0 = Arrays.array_seal(Arrays.array_push(Arrays.array_begin(1), v))',
             '    true',
             '',
             'export f',
@@ -1517,21 +1474,17 @@ export const proof = {
             '    let B0.n = trunc_sat(u(31), n)',
             '    if eq(float(B0.n), n)',
             '    then',
-            '        loop B0 (B0.b: builder = Containers.begin_object(B0.n), B0.s: any = v, B0.i: f64 = 0.0)',
+            '        loop B0 (B0.b: any.only(object) = Arrays.object_begin(B0.n), B0.s: any = v, B0.i: f64 = 0.0)',
             '            if lt(B0.i, float(B0.n))',
             '            then',
             '                let B0.key = "k"',
             '                let B0.item = v',
-            '                let B0.pushed = Containers.push_property(B0.b, B0.key, B0.item)',
+            '                let B0.pushed = Arrays.object_push(B0.b, B0.key, B0.item)',
             '                let B0.i.next = add(B0.i, 1.0)',
             '                let B0.s.next = if lt(B0.i.next, float(B0.n)) then B0.s else B0.s',
             '                br B0 { B0.b: B0.pushed, B0.s: B0.s.next, B0.i: B0.i.next }',
             '            else',
-            '                match Containers.seal(B0.b)',
-            '                  object as B0.object =>',
-            '                    B0.object',
-            '                  else =>',
-            "                    trap('not object')",
+            '                Arrays.object_seal(B0.b)',
             '    else',
             "        trap('inexact')",
             '',
@@ -1540,7 +1493,7 @@ export const proof = {
         ].join('\n'))
         // A prior `#n` local shifts the loop's depth band.
         assertEq(irOver(nv, `${builders}export const f = (n, v) => {\n    const y = n * 2\n    return buildObject(y, v, s => s, () => 'k', () => v)\n}`).includes('loop B1'), true)
-        assertEq(irOver(nv, `${builders}export const f = (n, v) => buildObject(n, v, s => s, () => concat('k', 'x'), () => v)`).includes('push_property'), true)
+        assertEq(irOver(nv, `${builders}export const f = (n, v) => buildObject(n, v, s => s, () => concat('k', 'x'), () => v)`).includes('Arrays.object_push('), true)
         /** @type {(text: string) => string} */
         const refused = text => assertError(over(av, `${builders}export const f = v => ${text}`))
         assertEq(refused("buildObject(1, 0, s => s + 1, s => 'k', v)"), 'f: a callback of buildObject that is not an arrow literal of at most one parameter is not in this slice')

@@ -20,12 +20,12 @@ unsafe impl GlobalAlloc for Alloc {
 static GLOBAL: Alloc = Alloc;
 
 static FIRST: StaticFunction = StaticFunction {
-    code: |_, args| Ok(Any::argument(args, 0)),
+    code: |_, args| Any::argument(args, 0),
     length: 1,
     text: None,
 };
 static ALL: StaticFunction = StaticFunction {
-    code: |_, args| Ok(Any::rest(args, 0).to_any()),
+    code: |_, args| Any::rest(args, 0).to_any(),
     length: 0,
     text: None,
 };
@@ -35,8 +35,8 @@ fn main() {
     for (label, callee) in [("first", &FIRST), ("rest_all", &ALL)] {
         let f = black_box(Function::from_static(callee).to_any());
         let run = || {
-            let args = spread_array([spread_item(large.clone().to_any()).unwrap()]).unwrap();
-            black_box(Any::call(&f, args).unwrap());
+            let args = spread_array([spread_item(large.clone().to_any())]);
+            black_box(Any::call(&f, args));
         };
         for _ in 0..100 {
             run();

@@ -16,7 +16,10 @@
  * {@link withHeap} imports the Heap interface, and
  * {@link checkedWithHeap}, for a debug build, the debug arena's, whose
  * `type_of` checks the block that a reference names. No program links
- * them before the heap does, at H3d.
+ * them: a program links the Any of
+ * [`functions`](../functions/module.f.js), which holds arrays, objects and
+ * function values too (S2 step 3). String's heap module takes its own
+ * hooks from {@link withHeap}.
  *
  * @module
  *
@@ -130,8 +133,20 @@ export const heapDefines = {
 export const nibbleKind = pairs => b => let_('t', and(shr(b, n(48n)), n(0xFn)), t =>
     pairs.reduceRight((rest, [nibble, k]) => if_(eq(t, n(nibble)), n(k), rest), misuse('not a value')))
 
-/** NaNVM's nibbles, each L0's own kind, 4 string to 8 function. */
+/**
+ * NaNVM's nibbles, each L0's own kind, 4 string to 8 function: the host's
+ * cells, which Any that knows no IR heap ({@link module}, {@link checked})
+ * reads, for a module with no IR heap.
+ */
 export const nanvmKinds = /** @type {const} */ ([[4n, 4n], [5n, 5n], [6n, 6n], [7n, 7n], [8n, 8n]])
+
+/**
+ * The nibble of the only reference of the host's that a program linked with
+ * the IR heap meets, a function of the host's, with L0's kind (S2 step 4):
+ * the host admits its strings, bigints, arrays and objects into the IR heap
+ * at entry, so no reference of the host's holds one.
+ */
+export const hostKinds = /** @type {const} */ ([[8n, 8n]])
 
 /**
  * The kind of a reference's bits read from its `tttt` nibble, which holds
@@ -161,6 +176,15 @@ export const stringNibbles = [[9n, 4n]]
  * @type {(b: Term) => Term}
  */
 const checkedKind = b => call('Ref', 'kind_ref', [b])
+
+/**
+ * {@link checkedKind} of a reference of the host's where the IR heap holds
+ * the rest: only a function of the host's, of {@link hostKinds}, and any
+ * other is misuse, as the plain variant's bits say (S2 step 4).
+ *
+ * @type {(b: Term) => Term}
+ */
+const hostKind = b => let_('host', checkedKind(b), k => hostKinds.reduceRight((rest, [, kind]) => if_(eq(k, n(kind)), n(kind), rest), misuse('not a value')))
 
 /**
  * Whether the bits `b` of a reference name a block of the IR heap, by
@@ -232,18 +256,15 @@ const boxOf = (block, b, body) => block === plainBlock ? body(b) : let_('p', blo
  * the L0 kind that it holds; `released`, of the box of a block whose count
  * reached 0 and the box that `block` answers for it, what the last drop
  * does before the Heap's `free` takes the block, or `null` where no block
- * holds a reference; `same`, where `same` compares references into the
- * IR heap, which only arrays and objects are, by their bits, of the bits
- * of one the bits of the NaNVM copy that it keeps, or 0, so that it is the
- * same as its copy, which it is where it crossed into NaNVM, or `null`
- * where no reference is compared; and
+ * holds a reference; `same`, whether `same` compares references into the
+ * IR heap, arrays, objects and functions, by their bits; and
  * `functions` and `exports`, of the box check `block`, those of the
  * module that holds them, as Containers' arrays do.
  *
  * @typedef {{
  *     readonly pairs: readonly (readonly [bigint, bigint])[]
  *     readonly released: ((b: Term, p: Term) => Term) | null
- *     readonly same: ((b: Term) => Term) | null
+ *     readonly same: boolean
  *     readonly imports: Module['imports']
  *     readonly functions: (block: (b: Term) => Term) => readonly (readonly [string, Fn])[]
  *     readonly exports: readonly string[]
@@ -251,7 +272,7 @@ const boxOf = (block, b, body) => block === plainBlock ? body(b) : let_('p', blo
  */
 
 /** Long strings alone: an IR string holds units, and no reference. @type {HeapHolds} */
-const stringsAlone = { pairs: stringNibbles, released: null, same: null, imports: [], functions: () => [], exports: [] }
+const stringsAlone = { pairs: stringNibbles, released: null, same: false, imports: [], functions: () => [], exports: [] }
 
 /**
  * The hook `dup` over bits: a reference counts through `Ref`, or where
@@ -306,29 +327,26 @@ const rootConstantOf = (block, irRef) => block === null ? [] : [
 ]
 
 /**
- * `same` of two references: NaNVM's `same_ref`, which traps on a dropped
- * or forged box, or where `irRef` is given, the bits of two references of
- * which one names a block of the IR heap, which is the same reference only
- * where the bits are one, or where the other is the object of the NaNVM
- * copy that it keeps, whose bits `kept` answers, or 0. The copy and the
- * other reference meet through `same_ref`, not their bits: a host may give
- * each owner of one object a reference of its own. Where `check` is given, as in a
- * debug build, each operand of the IR heap goes through it first, so a
- * dropped or forged one traps, as `same_ref` traps on NaNVM's.
+ * `same` of two references: the host's `same_ref`, which traps on a
+ * dropped or forged box, or where `irRef` is given, the bits of two
+ * references of which one names a block of the IR heap, which is the same
+ * reference only where the bits are one, and never one of the host's (S2:
+ * no reference of the IR heap has a copy of the host's). Where `check` is
+ * given, as in a debug build, each operand of the IR heap goes through it
+ * first, so a dropped or forged one traps, as `same_ref` traps on the
+ * host's.
  *
- * @type {(irRef: ((b: Term) => Term) | null, kept: (b: Term) => Term, check: ((b: Term) => Term) | null) => (a: Term, b: Term) => Term}
+ * @type {(irRef: ((b: Term) => Term) | null, check: ((b: Term) => Term) | null) => (a: Term, b: Term) => Term}
  */
-const sameOf = (irRef, kept, check) => (a, b) => {
+const sameOf = (irRef, check) => (a, b) => {
     if (irRef === null) { return call('Ref', 'same_ref', [unseal(a), unseal(b)]) }
     /** `then` once `v`, a reference of the IR heap, passes `check`. @type {(name: string, v: Term, then: Term) => Term} */
     const valid = (name, v, then) => check === null ? then : let_(name, check(v), () => then)
-    /** Whether the NaNVM reference `other` is the object of the copy that the reference of the IR heap `ir` keeps. @type {(ir: Term, other: Term) => Term} */
-    const keeps = (ir, other) => let_('kept', kept(ir), k => if_(eq(k, n(0n)), false_, call('Ref', 'same_ref', [k, other])))
-    // Two references of the IR heap are one only where their bits are; one of NaNVM's is the other's kept copy or not.
+    // Two references of the IR heap are one only where their bits are; one of the host's is no reference of the IR heap.
     return let_('x', unseal(a), x => let_('y', unseal(b), y =>
         if_(irRef(x),
-            valid('x.block', x, if_(irRef(y), valid('y.block', y, eq(x, y)), keeps(x, y))),
-            if_(irRef(y), valid('y.block', y, keeps(y, x)), call('Ref', 'same_ref', [x, y])))))
+            valid('x.block', x, if_(irRef(y), valid('y.block', y, eq(x, y)), false_)),
+            if_(irRef(y), valid('y.block', y, false_), call('Ref', 'same_ref', [x, y])))))
 }
 
 /**
@@ -374,8 +392,8 @@ const moduleOf = (refKind, heap, block, holds, check = null) => {
             // A boolean's sign bit; a bool as the true or false box.
             ['to_bool', hint({ inline: 'always' }, fn([['v', boolean]], bool, v => ne(shr(unseal(v), n(63n)), n(0n))))],
             ['from_bool', hint({ inline: 'always' }, fn([['b', bool]], boolean, b => if_(b, seal(boolean, n(TRUE)), seal(boolean, n(FALSE)))))],
-            // Reference identity: NaNVM's, which traps on a dropped or forged box, or the bits of a container of the IR heap.
-            ['same', hint({ inline: 'always' }, fn([['a', reference], ['b', reference]], bool, heap === null || holds.same === null ? sameOf(null, irRef, null) : sameOf(irRef, holds.same, check)))],
+            // Reference identity: the host's, which traps on a dropped or forged box, or the bits of a reference of the IR heap.
+            ['same', hint({ inline: 'always' }, fn([['a', reference], ['b', reference]], bool, heap === null || !holds.same ? sameOf(null, null) : sameOf(irRef, check)))],
             // Owned-stage helpers for proofs on NaNVM: copy, move, drop, and the constants.
             ['keep', fn([['v', any]], any, v => v)],
             ['take', fn([own('v', any)], any, v => v)],
@@ -428,8 +446,8 @@ export const heapModules = holds => {
     const irRef = irRefOf(holds.pairs)
     const checkedBlock = checkedBlockOf(holds.pairs)
     return {
-        plain: moduleOf(nibbleKind([...nanvmKinds, ...holds.pairs]), heap, plainBlock, holds),
-        checked: moduleOf(b => if_(irRef(b), let_('block', checkedBlock(b), () => nibbleKind(holds.pairs)(b)), checkedKind(b)), debugHeap, checkedBlock, holds, checkedBlock),
+        plain: moduleOf(nibbleKind([...hostKinds, ...holds.pairs]), heap, plainBlock, holds),
+        checked: moduleOf(b => if_(irRef(b), let_('block', checkedBlock(b), () => nibbleKind(holds.pairs)(b)), hostKind(b)), debugHeap, checkedBlock, holds, checkedBlock),
     }
 }
 

@@ -172,7 +172,7 @@ mod tests {
 
     static CAPTURED: StaticArray = StaticArray(&[StaticAny::Number(42.0)]);
     static FUNCTION: StaticFunction = StaticFunction {
-        code: |_, _| Ok(Array::from_static(&CAPTURED).to_any()),
+        code: |_, _| Array::from_static(&CAPTURED).to_any(),
         length: 1,
         text: Some(&ascii("x => captured")),
     };
@@ -192,10 +192,10 @@ mod tests {
         assert_eq!(f.to_any(), again.property_at(0).1);
         let f = Function::from_static(&FUNCTION);
         assert_eq!(f.length(), 1);
-        assert_eq!(f.text(), Ok(String::from_utf8("x => captured")));
+        assert_eq!(f.text(), String::from_utf8("x => captured"));
         assert_eq!(
             f.call([].to_array()),
-            Ok(Array::from_static(&CAPTURED).to_any())
+            Array::from_static(&CAPTURED).to_any()
         );
         assert_ne!(
             Object::from_static(&EMPTY),
@@ -210,39 +210,39 @@ mod tests {
     #[test]
     fn static_self_has_descriptor_identity() {
         static SELF: StaticFunction = StaticFunction {
-            code: |_, _| Ok(Function::from_static(&SELF).to_any()),
+            code: |_, _| Function::from_static(&SELF).to_any(),
             length: 0,
             text: None,
         };
         static OTHER: StaticFunction = StaticFunction { ..SELF };
         let f = Function::from_static(&SELF);
         assert!(f.frame().is_empty());
-        assert_eq!(f.call([].to_array()), Ok(f.clone().to_any()));
+        assert_eq!(f.call([].to_array()), f.clone().to_any());
         assert_ne!(f, Function::from_static(&OTHER));
         assert_ne!(
             f,
             Function::static_function(SELF.code, 0, [].to_array(), None)
         );
-        assert!(f.text().is_err());
+        crate::vm::test::assert_throws(|| f.text(), crate::vm::error::function_text());
     }
 
     #[test]
     fn static_functions_name_one_another_by_descriptor() {
         static FIRST: StaticFunction = StaticFunction {
-            code: |_, _| Ok(Function::from_static(&SECOND).to_any()),
+            code: |_, _| Function::from_static(&SECOND).to_any(),
             length: 0,
             text: None,
         };
         static SECOND: StaticFunction = StaticFunction {
-            code: |_, _| Ok(Function::from_static(&FIRST).to_any()),
+            code: |_, _| Function::from_static(&FIRST).to_any(),
             length: 0,
             text: None,
         };
         let first = Function::from_static(&FIRST);
         let second = Function::from_static(&SECOND);
         assert_ne!(first, second);
-        assert_eq!(first.call([].to_array()), Ok(second.clone().to_any()));
-        assert_eq!(second.call([].to_array()), Ok(first.clone().to_any()));
+        assert_eq!(first.call([].to_array()), second.clone().to_any());
+        assert_eq!(second.call([].to_array()), first.clone().to_any());
     }
 
     #[test]

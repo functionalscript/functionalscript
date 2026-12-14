@@ -2,12 +2,12 @@
  * Host proof of a program whose function values are the IR heap's
  * ([functions.md](../../../../doc/sasha-gil/ir/functions.md), choices 1
  * to 3): a program lowered over L1 with the debug paged heap behind
- * `functions: true`, on the counting host. A function that the program
+ * containers, on the counting host. A function that the program
  * makes is a block of the IR heap, which its code reads its captures from;
  * a call of one is a `call_ref` of its code, whether the program calls it
  * or L1's `call` does; a function that the host passes stays the host's,
  * and a call of it borrows the IR array of its arguments, which the host
- * reads through `any.length` and `any.host_item` (no-Rust 7b1); and a
+ * reads through `any.length` and `any.host_raw_item` (no-Rust 7b1); and a
  * function of the IR heap
  * that crosses into NaNVM is its copy, which the host calls through the
  * entry that crosses its result, and which it keeps, so it stays the same
@@ -128,29 +128,28 @@ const text = [
     'export const prop = x => x.y + "!"',
     '/** @type {(f: any) => any} */',
     'export const bangOf = f => f() + "!"',
+    '/** @type {(x: any) => any} */',
+    'export const thrower = x => [() => { throw [(/** @type {any} */ y) => x + y] }]',
 ].join('\n')
 
 /**
- * The program, lowered over L1 with the debug paged heap and its function values in the IR heap, or NaNVM's where
- * `functions` is false, and compiled.
+ * The program, lowered over L1 with the debug paged heap and its function values in the IR heap, and compiled.
  *
- * `containers: false` keeps containers NaNVM's too.
- *
- * @type {(functions: boolean, containers?: boolean) => WebAssembly.Module}
+ * @type {() => WebAssembly.Module}
  */
-const compile = (functions, containers = true) => {
+const compile = () => {
     const errors = assertOk(errorTable(assertOk(sourceOf(readFileSync(here('../../../wasm/runtime/l1/error/module.f.js'), 'utf8'))).fast))
     const l1Source = assertOk(sourceOf(readFileSync(here('../../../wasm/runtime/l1/module.f.js'), 'utf8')))
-    const l1 = assertOk(lower(l1Whole, { ...l1Runtime(errors), containers })(l1Source.fast, l1Source.imports))
+    const l1 = assertOk(lower(l1Whole, l1Runtime(errors))(l1Source.fast, l1Source.imports))
     const { fast, imports } = assertOk(sourceOf(text))
-    const program = assertOk(lower({}, { ...l1Runtime(errors), l1, debug: true, functions, containers })(fast, imports))
+    const program = assertOk(lower({}, { ...l1Runtime(errors), l1, debug: true })(fast, imports))
     return new WebAssembly.Module(new Uint8Array(write(emit(assertOk(check(assertOk(lifetime(program))))))))
 }
 
-const compiled = compile(true)
+const compiled = compile()
 
-/** An instance of `module` on a counting host with the Heap bracket and the host's readers bound, where the program has them (`readers`). @type {(module: WebAssembly.Module, readers?: boolean) => { readonly h: import('../../l0/host/types.ts').Counting, readonly exports: WebAssembly.Exports }} */
-const instance = (module, readers = true) => {
+/** An instance of `module` on a counting host with the Heap bracket and the host's readers bound. @type {(module: WebAssembly.Module) => { readonly h: import('../../l0/host/types.ts').Counting, readonly exports: WebAssembly.Exports }} */
+const instance = module => {
     const { data, scratch, entries } = layoutOf(module)
     const irHeap = irHeapSlot()
     const h = withIrHeap(counting([], data, entries, emitB, scratch), irHeap.bracket)
@@ -159,7 +158,7 @@ const instance = (module, readers = true) => {
         'fjs:l1-native': nativeHost(h.read, h.own, h.fail),
     })
     assert(irHeap.bind(exports, k => `heap.${k}`))
-    assert(h.bind?.(exports) === readers)
+    assert(h.bind?.(exports) === true)
     const init = /** @type {() => void} */ (exports.init)
     init()
     h.keep()
@@ -168,8 +167,7 @@ const instance = (module, readers = true) => {
 
 /**
  * The depth of the Heap that a host function reads inside a function of the program that a host function calls,
- * inside the export `callDepth`: 2, the export's entry and the function's (no-Rust L3), where function values are
- * the IR heap's and where they are NaNVM's, whose code the crossing wrapper of `Functions.make_function` takes.
+ * inside the export `callDepth`: 2, the export's entry and the function's (no-Rust L3).
  *
  * @type {(module: WebAssembly.Module) => void}
  */
@@ -205,15 +203,13 @@ export const proof = /** @type {const} */ ({
         const init = /** @type {() => void} */ (exports.init)
         init()
     },
-    // A program without function values of the IR (`functions: false`) still admits the host's strings, an input
-    // and a host callee's answer, where Any holds containers, as String's heap module reads only strings of the IR
-    // (Codex P2 on #4554). With `containers: false` the program exports no admission, so a long host string is
-    // refused there, until S2 removes that flag.
+    // A program admits the host's strings, an input and a host callee's answer, as String's heap module reads only
+    // strings of the IR (Codex P2 on #4554).
     legacyStrings: () => {
         const long = 'a host string too long to be short'
-        /** The answers of `bang` and `bangOf` on the counting host, or what each threw. @type {(module: WebAssembly.Module, readers: boolean) => readonly unknown[]} */
-        const answers = (module, readers) => {
-            const { h, exports } = instance(module, readers)
+        /** The answers of `bang` and `bangOf` on the counting host, or what each threw. @type {(module: WebAssembly.Module) => readonly unknown[]} */
+        const answers = module => {
+            const { h, exports } = instance(module)
             /** @type {(name: string, v: unknown) => unknown} */
             const one = (name, v) => {
                 const x = h.own(v)
@@ -230,66 +226,54 @@ export const proof = /** @type {const} */ ({
             }
             return [one('bang', long), one('bangOf', () => long)]
         }
-        assertEq(answers(compile(false), true).join('|'), `${long}!|${long}!`)
-        assertEq(answers(compile(false, false), false).join('|'), 'threw RuntimeError: unreachable|threw RuntimeError: unreachable')
+        assertEq(answers(compiled).join('|'), `${long}!|${long}!`)
     },
-    // A first value of the loader that is a long string becomes a string of the IR once the program is bound, with or
-    // without function values of the IR, as `own` makes one (Codex P2 on #4554, second round).
+    // A first value of the loader that is a long string becomes a string of the IR once the program is bound, as `own`
+    // makes one (Codex P2 on #4554, second round).
     firstStrings: () => {
         const long = 'a host string too long to be short'
         const big = 1n << 100n
-        for (const module of [compiled, compile(false)]) {
-            const { exports, host } = loadCounting(module, [long, { y: long }, { y: big }])
-            /** The value that the export `name` answers for `x`, read by the host, its owner dropped. @type {(name: string, x: bigint) => unknown} */
-            const answer = (name, x) => {
-                const r = /** @type {(x: bigint) => bigint} */ (exports[name])(x)
-                const got = host.read(r)
-                host.imports.drop(r)
-                return got
-            }
-            assertEq(answer('bang', host.first[0]), `${long}!`)
-            // a string or a long bigint read from a host container becomes the IR's too (Codex P2 on #4554, third round)
-            assertEq(answer('prop', host.first[1]), `${long}!`)
-            assertEq(answer('prop', host.first[2]), `${big}!`)
-            // the admitted first string stays the loader's across a caught throw's recover (Codex P2 on #4554, third
-            // round)
-            let threw = false
-            try { answer('fail', host.own(undefined)) } catch { threw = true }
-            assert(threw)
-            if (host.has_thrown() !== 0) { host.imports.drop(host.thrown()) }
-            host.recover()
-            const recoverTo = /** @type {(d: number) => void} */ (exports['heap.recover_to'])
-            recoverTo(0)
-            assertEq(answer('bang', host.first[0]), `${long}!`)
+        const { exports, host } = loadCounting(compiled, [long, big])
+        /** The value that the export `name` answers for `x`, read by the host, its owner dropped. @type {(name: string, x: bigint) => unknown} */
+        const answer = (name, x) => {
+            const r = /** @type {(x: bigint) => bigint} */ (exports[name])(x)
+            const got = host.read(r)
+            host.imports.drop(r)
+            return got
         }
+        assertEq(answer('bang', host.first[0]), `${long}!`)
+        assertEq(answer('bang', host.first[1]), `${big}!`)
+        // a container of the host's reaches no program: the loader copies one into the IR at the entry
+        // (`loadAdmitting`), and a program reads none of the host's (S2)
+        let refused = false
+        try { answer('prop', host.own({ y: long })) } catch { refused = true }
+        assert(refused)
+        host.recover()
+        // the admitted first string stays the loader's across a caught throw's recover (Codex P2 on #4554, third
+        // round)
+        let threw = false
+        try { answer('fail', host.own(undefined)) } catch { threw = true }
+        assert(threw)
+        if (host.has_thrown() !== 0) { host.imports.drop(host.thrown()) }
+        host.recover()
+        const recoverTo = /** @type {(d: number) => void} */ (exports['heap.recover_to'])
+        recoverTo(0)
+        assertEq(answer('bang', host.first[0]), `${long}!`)
     },
-    // With `containers: false` the program has no readers of IR arrays, but its entries still bracket the Heap: a
-    // function of the program that a host function calls and that throws gives back the marks it abandoned, so the
-    // depth is 0 after each caught throw, and many of them do not run out of marks (Codex P2 on #4502).
-    bracketWithoutContainers: () => {
-        const { h, exports } = instance(compile(false, false), false)
-        const depth = /** @type {() => number} */ (exports['heap.depth'])
-        const f = h.own((/** @type {(y: unknown) => unknown} */ g) => {
-            for (let k = 0; k < 300; k += 1) {
-                /** @type {boolean} */
-                let threw = false
-                try { g(undefined) } catch { threw = true }
-                assert(threw)
-                assertEq(depth(), 1)
-            }
-            return 0
-        })
-        const r = /** @type {(f: bigint) => bigint} */ (exports.callCatch)(f)
-        assertEq(h.read(r), 0)
+    // A function that crosses to the host is called through an entry that brackets the Heap.
+    depthInside: () => depthInside(compiled),
+    // A function of the IR that a function of the IR throws, inside an array, stays callable once the host caught it:
+    // the thrown value stays held while it holds a function (Codex P2 on #4563).
+    thrownFunction: () => {
+        const { h, exports } = instance(compiled)
+        const r = /** @type {(x: bigint) => bigint} */ (exports.thrower)(h.own(10))
+        const [f] = /** @type {readonly [() => unknown]} */ (h.read(r))
+        /** @type {unknown} */
+        let caught = null
+        try { f() } catch (e) { caught = e }
+        const [g] = /** @type {readonly [(y: number) => number]} */ (caught)
+        assertEq(g(2), 12)
         h.imports.drop(r)
-        h.imports.drop(f)
-        assertEq(depth(), 0)
-    },
-    // A function that crosses to the host is called through an entry that brackets the Heap, where function values
-    // are the IR heap's and where they are NaNVM's.
-    depthInside: () => {
-        depthInside(compiled)
-        depthInside(compile(false))
     },
     // Each export answers what JavaScript answers and leaves nothing behind, and a function that escapes is callable.
     run: () => {
@@ -309,9 +293,11 @@ export const proof = /** @type {const} */ ({
         /** The value that the export `name` answers for `args`, read by the host, its owner dropped. @type {(name: string, ...args: readonly unknown[]) => unknown} */
         const run = (name, ...args) => {
             const f = /** @type {(...xs: readonly bigint[]) => bigint} */ (exports[name])
-            const owned = args.map(h.own)
-            const r = f(...owned)
-            owned.forEach(h.imports.drop)
+            // the inputs are admitted, as the loader admits them (`loadAdmitting`): a program reads no container of
+            // the host's (S2)
+            const owned = admitHostObjects(exports, h.own, args, { drop: h.imports.drop, memory: h.imports.memory })
+            const r = f(...owned.map(a => a.box))
+            owned.forEach(a => dropAdmitted(exports, h.imports.drop, a))
             const got = h.read(r)
             h.imports.drop(r)
             return got
@@ -322,7 +308,7 @@ export const proof = /** @type {const} */ ({
         // a function of the host's borrows the IR array of its arguments and reads it item by item (no-Rust 7b1)
         assertEq(run('twice', (/** @type {number} */ x) => x * 2, 3), 12)
         assertEq(run('callNone', (/** @type {unknown[]} */ ...xs) => xs.length), 0)
-        // a host value given twice is one value inside the call
+        // an input given twice is one value inside the call
         const o = { y: 1 }
         assertEq(run('callShared', (/** @type {unknown} */ a, /** @type {unknown} */ b) => a === b, o), true)
         // an IR array or object that a call's arguments, or a result, hold twice is one host value
@@ -330,10 +316,10 @@ export const proof = /** @type {const} */ ({
         // an array or object of the IR's that a host callee was given and hands back is the same value again, at the
         // top of its answer or inside it (Codex P2 on #4509)
         assertEq(/** @type {unknown[]} */ (run('roundTrip', (/** @type {unknown} */ a, /** @type {unknown} */ o) => [a, o, [a]])).join(), 'true,true,true')
-        // a value of the host's, inside an IR array that a host callee was given, is that same value when the callee
-        // answers it (Codex P2 on #4549)
+        // a value inside an IR array that a host callee was given is that same value when the callee answers it
+        // (Codex P2 on #4549)
         assertEq(run('nestedHost', (/** @type {unknown[]} */ a) => a[0], [1]), true)
-        // and so does a host's container that a host's container holds (Codex P2 on #4549, second round)
+        // and so does a container that an input holds (Codex P2 on #4549, second round)
         assertEq(run('hostChild', (/** @type {unknown[]} */ a) => a[0], [[1]]), true)
         const shared = /** @type {any[]} */ (run('sharedResult'))
         assertEq([shared[0] === shared[1], shared[2] === shared[3], shared[2].a === shared[0], shared[2].b === shared[0]].join(), 'true,true,true,true')
@@ -444,9 +430,6 @@ export const proof = /** @type {const} */ ({
         h.imports.drop(h.thrown())
         h.recover()
         assertEq(run('callInc', 2), 3)
-        // a function of the IR heap that crosses into NaNVM is its copy, which the host calls through the entry that
-        // crosses its result: a long string that it makes comes back as the host's string
-        // and whose frame crosses item by item: here a long string that the program made
         // a function of the IR heap in a result is the IR's own, which the host borrows until it gives the result
         // back, and keeps past that with a root entry (no-Rust 7c2b, host-boundary-inventory.md D4)
         const escapedOwner = /** @type {(a: bigint) => bigint} */ (exports.escape)(h.own('abcdefgh'))

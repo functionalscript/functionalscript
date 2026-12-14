@@ -129,28 +129,24 @@ export const plainObject = v => v !== null && typeof v === 'object' && !Array.is
 export const isIrArrayBits = b => isRefBits(b) && (BigInt.asUintN(64, b) & KIND) === (IR_ARRAY & KIND)
 
 /**
- * The readers of an IR array that a program exports, `any.length` and
- * `any.host_item`, or `null` where it exports either not.
+ * The readers of an IR value that a program exports, `any.length` and
+ * Any's value readers (no-Rust 7c1), or `null` where it exports one not:
+ * a program that holds no containers of the IR heap.
  *
  * @type {(exports: WebAssembly.Exports) => ArgsReaders | null}
  */
 export const argsReadersOf = exports => {
     const length = exports['any.length']
-    const item = exports['any.host_item']
     const has_thrown = exports['heap.has_thrown']
     const take_thrown = exports['heap.take_thrown']
-    const host_value = exports['any.host_value']
-    const thrown = typeof has_thrown === 'function' && typeof take_thrown === 'function' && typeof host_value === 'function'
-        ? { has_thrown, take_thrown, host_value }
+    const thrown = typeof has_thrown === 'function' && typeof take_thrown === 'function'
+        ? { has_thrown, take_thrown }
         : null
     const bracket = bracketOf(exports)
     /** @type {readonly string[]} */
-    const valueNames = ['host_kind', 'host_units', 'host_units_length', 'host_raw_item', 'host_raw_key', 'host_crossed', 'host_big_count', 'host_big_sign', 'host_big_limbs', 'forget']
-    const values = valueNames.every(k => typeof exports[`any.${k}`] === 'function')
-        ? Object.fromEntries(valueNames.map(k => [k, exports[`any.${k}`]]))
-        : null
-    return typeof length === 'function' && typeof item === 'function'
-        ? /** @type {ArgsReaders} */ (/** @type {unknown} */ ({ length, host_item: item, thrown, bracket, values }))
+    const valueNames = ['host_kind', 'host_units', 'host_units_length', 'host_raw_item', 'host_raw_key', 'host_big_count', 'host_big_sign', 'host_big_limbs', 'forget']
+    return typeof length === 'function' && valueNames.every(k => typeof exports[`any.${k}`] === 'function')
+        ? /** @type {ArgsReaders} */ (/** @type {unknown} */ ({ length, thrown, bracket, values: Object.fromEntries(valueNames.map(k => [k, exports[`any.${k}`]])) }))
         : null
 }
 
@@ -392,7 +388,6 @@ export const irFunctionsOf = (exports, readers, own, drop, memory, read, caught,
  */
 const reachedOf = (readers, frameLength, frameItem) => b0 => {
     const r = readers.values
-    if (r === null) { return [] }
     /** @type {HostReference[]} */
     const out = []
     /** @type {Set<bigint>} */
@@ -448,9 +443,10 @@ const hostWithin = (v, cells) => {
  * host-boundary-inventory.md D1 B and D2): read through the program's
  * readers, a string's units from `memory`, an array's items and an object's
  * properties one by one, each a new owner that the host forgets once read,
- * and a value of any other kind as `host_crossed` crosses it, which the host
- * reads with `read` and gives back with `drop`. Bits of no value of the IR's
- * the host reads with `read` alone. One read keeps a memo of the arrays and
+ * a long bigint's limbs in place, and a function of the IR heap as a
+ * borrowed JavaScript function where the host calls them (`fns`); any
+ * other value of the IR's is misuse (S2: nothing crosses into the host's
+ * form). Bits of no value of the IR's the host reads with `read` alone. One read keeps a memo of the arrays and
  * objects that it read, by their bits, so an IR value that a result, or a
  * call's arguments, hold twice is one host value (`a === a` holds across
  * the boundary); a caller that reads several values as one passes the same
@@ -479,8 +475,8 @@ export const irReader = (readers, memory, read, drop, fns = null) => (b0, memo =
             }
             return v
         }
-        const r = readers?.values ?? null
-        if (r === null) { throw 'fjs:l0 host: read of a value of the IR before bind' }
+        if (readers === null) { throw 'fjs:l0 host: read of a value of the IR before bind' }
+        const r = readers.values
         // a function of the IR heap, where the host calls one itself: borrowed while `scope` is (no-Rust 7c2b, D4)
         if (fns !== null && isIrFunctionBits(b)) {
             const fkey = BigInt.asUintN(64, b)
@@ -528,10 +524,6 @@ export const irReader = (readers, memory, read, drop, fns = null) => (b0, memo =
                 }
                 return o
             }
-            case 4: {
-                const h = r.host_crossed(b)
-                try { return read(h) } finally { drop(h) }
-            }
             case 5: {
                 // a long bigint of the IR heap: its 32-bit limbs, low first, read in place (no-Rust 7e5)
                 const count = r.host_big_count(b) >>> 0
@@ -544,7 +536,8 @@ export const irReader = (readers, memory, read, drop, fns = null) => (b0, memo =
                 const m = BigInt(hex)
                 return r.host_big_sign(b) === 1 ? -m : m
             }
-            default: return read(b)
+            case 0: return read(b)
+            default: throw 'fjs:l0 host: a value of the IR that the host does not read'
         }
     }
     return value(b0)
@@ -554,7 +547,7 @@ export const irReader = (readers, memory, read, drop, fns = null) => (b0, memo =
  * The program's Heap `depth` and `recover_to`, which a host needs to give
  * up what a trapped entry abandoned (no-Rust L3), or `null` where it
  * exports either not. Found apart from the readers of IR arrays, since a
- * program with `containers: false` brackets its Heap too.
+ * program that holds no containers brackets its Heap too.
  *
  * @type {(exports: WebAssembly.Exports) => NonNullable<ArgsReaders['bracket']> | null}
  */
@@ -587,15 +580,24 @@ export const entered = (bracket, f, caught) => {
 }
 
 /**
+ * Whether `v`, a value that the host read, holds a function at any depth:
+ * a value read from the IR heap is acyclic by construction.
+ *
+ * @type {(v: unknown) => boolean}
+ */
+const reachesFunction = v => typeof v === 'function'
+    || (typeof v === 'object' && v !== null && Object.values(v).some(reachesFunction))
+
+/**
  * The program's pending throw, where one waits in its Heap (no-Rust 7b3,
- * host-boundary-inventory.md D6): its owner taken from the Heap and
- * crossed into a box that the caller owns, or `null`.
+ * host-boundary-inventory.md D6): its owner taken from the Heap, the IR's
+ * value as it is, which the caller owns (S2: no crossing), or `null`.
  *
  * @type {(readers: ArgsReaders | null) => bigint | null}
  */
 export const takeIrThrown = readers => {
     const t = readers?.thrown ?? null
-    return t === null || t.has_thrown() === 0 ? null : t.host_value(t.take_thrown())
+    return t === null || t.has_thrown() === 0 ? null : t.take_thrown()
 }
 
 /** Whether the program has a pending throw in its Heap. @type {(readers: ArgsReaders | null) => boolean} */
@@ -606,28 +608,21 @@ export const hasIrThrown = readers => {
 
 /**
  * The items of the IR array `args`, which the host borrows for a call
- * (host-boundary-inventory.md D1 B, D2): each item crossed by
- * `any.host_item` into a box that the host owns, read, and dropped.
+ * (host-boundary-inventory.md D1 B, D2): each a new owner from
+ * `any.host_raw_item`, read as it is and forgotten.
  * `cells` learns, for each array, object or function of the host's own
  * that an item holds at any depth, its bits (no-Rust 7e5).
  *
- * @type {(readers: ArgsReaders | null, read: (h: bigint, memo?: Map<bigint, unknown>, scope?: Scope, cells?: Map<unknown, bigint | null>) => unknown, drop: (h: bigint) => void, args: bigint, scope?: Scope, memo?: Map<bigint, unknown>, cells?: Map<unknown, bigint | null>) => unknown[]}
+ * @type {(readers: ArgsReaders | null, read: (h: bigint, memo?: Map<bigint, unknown>, scope?: Scope, cells?: Map<unknown, bigint | null>) => unknown, args: bigint, scope?: Scope, memo?: Map<bigint, unknown>, cells?: Map<unknown, bigint | null>) => unknown[]}
  */
-export const irArgs = (readers, read, drop, args, scope = { live: true, holds: [] }, memo = new Map(), cells = new Map()) => {
+export const irArgs = (readers, read, args, scope = { live: true, holds: [] }, memo = new Map(), cells = new Map()) => {
     if (readers === null) { throw 'fjs:l0 host: call of an IR arguments array before bind' }
     const len = readers.length(args)
     /** @type {unknown[]} */
     const items = []
     for (let i = 0; i < len; i += 1) {
-        const r = readers.values
-        if (r === null) {
-            const h = readers.host_item(args, i)
-            items.push(read(h))
-            drop(h)
-        } else {
-            const h = r.host_raw_item(args, i)
-            try { items.push(read(h, memo, scope, cells)) } finally { r.forget(h) }
-        }
+        const h = readers.values.host_raw_item(args, i)
+        try { items.push(read(h, memo, scope, cells)) } finally { readers.values.forget(h) }
     }
     return items
 }
@@ -790,7 +785,7 @@ export const deepAdmitOf = (exports, own, drop, memory, ownIr = () => null) => {
  * ([host-held-roots.md, E1 and E2](../../../../../doc/sasha-gil/ir/host-held-roots.md#51-contract-prop)).
  * Call it while no call is open: a root taken during one is that call's,
  * and its abandonment revokes it. Where the program has no `ir_object`
- * (`containers: false`), each value is only `own`'d, the host's own. A
+ * (a module that holds no containers), each value is only `own`'d, the host's own. A
  * program that has `ir_object` but no `root` is refused, as is a batch where
  * a value's `root` traps: every box the batch made is given back, the root
  * entries it took with `heap.unroot`, the IR owners it has not rooted with
@@ -1126,8 +1121,8 @@ export const counting = (values, data = 0, entries = 0, stringEmit = emitA, scra
     /** `drop`, where bits are the IR's too: the IR forgets them, and what the host borrowed in them ends. @type {(b: bigint) => void} */
     const dropAny = b => {
         if (!isIrValueBits(b)) { return drop(b) }
-        const r = readers?.values ?? null
-        if (r === null) { throw 'fjs:l0 host: drop of a value of the IR before bind' }
+        if (readers === null) { throw 'fjs:l0 host: drop of a value of the IR before bind' }
+        const r = readers.values
         const key = BigInt.asUintN(64, b)
         const reads = resultScopes.get(key)
         if (reads === undefined) {
@@ -1149,6 +1144,19 @@ export const counting = (values, data = 0, entries = 0, stringEmit = emitA, scra
         }
     }
     /**
+     * What a value thrown in the program, taken from its Heap as the IR's (S2: no crossing), reads as for the host.
+     * One that holds a function of the IR stays held as a read result does, a root that a recover keeps, so that the
+     * function stays callable for as long as the host may hold it (Codex P2 on #4563); one that holds none is given
+     * back at once.
+     *
+     * @type {(h: bigint) => unknown}
+     */
+    const readThrown = h => {
+        const value = readResult(h)
+        if (!reachesFunction(value)) { dropAny(h) }
+        return value
+    }
+    /**
      * A new owner of `value`, where a string that no short box holds, or a
      * bigint that no short box holds, is admitted into the IR heap once the
      * program is bound, as the loader admits its inputs (no-Rust 7e5): no
@@ -1165,8 +1173,8 @@ export const counting = (values, data = 0, entries = 0, stringEmit = emitA, scra
             drop(b)
             return fns.admit(value)
         }
-        // a program without function values of the IR (`functions: false`) still admits strings where Any holds
-        // containers (Codex P2 on #4554)
+        // before `bind`, a value stays the host's; a module without Any's readers (one that holds no
+        // containers) admits through Any's builders where it has them
         if (strings === null) { return b }
         drop(b)
         return strings([value])[0]
@@ -1176,9 +1184,7 @@ export const counting = (values, data = 0, entries = 0, stringEmit = emitA, scra
         if (held === null) {
             const h = takeIrThrown(readers)
             if (h === null) { return e }
-            const value = read(h)
-            drop(h)
-            return value
+            return readThrown(h)
         }
         const { value } = held
         held = null
@@ -1346,9 +1352,7 @@ export const counting = (values, data = 0, entries = 0, stringEmit = emitA, scra
                             if (held === null) {
                                 const h = takeIrThrown(readers)
                                 if (h === null) { return e }
-                                const value = read(h)
-                                drop(h)
-                                return value
+                                return readThrown(h)
                             }
                             const { value } = held
                             held = null
@@ -1372,7 +1376,7 @@ export const counting = (values, data = 0, entries = 0, stringEmit = emitA, scra
                 const memo = new Map()
                 /** The bits of each host's own container or function that an argument holds. @type {Map<unknown, bigint | null>} */
                 const cells = new Map()
-                const a = isIrArrayBits(args) ? irArgs(readers, readAny, drop, args, scope, memo, cells) : read(args)
+                const a = isIrArrayBits(args) ? irArgs(readers, readAny, args, scope, memo, cells) : read(args)
                 if (typeof fn !== 'function') { throw 'fjs:l0 host: call of a non-function' }
                 if (!Array.isArray(a)) { throw 'fjs:l0 host: call args is not an array' }
                 try {
@@ -1408,9 +1412,15 @@ export const counting = (values, data = 0, entries = 0, stringEmit = emitA, scra
             },
             throw: h => {
                 if (held !== null) { throw 'fjs:l0 host: a throw after a throw' }
-                const value = read(h)
-                drop(h)
-                held = { value }
+                // the thrown value may be the IR's, a bigint row's error text where Any holds no throws (S2); a
+                // value of the host's is read and given back, whatever it holds
+                if (isIrValueBits(h)) {
+                    held = { value: readThrown(h) }
+                } else {
+                    const value = read(h)
+                    drop(h)
+                    held = { value }
+                }
             },
             frame: (self, i) => {
                 const m = made.get(/** @type {object} */ (read(self)))

@@ -3,38 +3,32 @@
 //! throws — rather than as how a function value is built.
 
 use crate::vm::Function;
-use crate::vm::{Any, ToAny, ToArray};
+use crate::vm::{Any, ToAny, ToArray, throw};
 
 /// The runtime value a call step takes.
 pub(crate) fn rt() -> Any {
-    crate::vm::runtime().unwrap()
+    crate::vm::runtime()
 }
 
 /// An empty arguments array, for a call that takes none.
-pub(crate) fn no_args() -> Result<Any, Any> {
-    Ok([].to_array().to_any())
+pub(crate) fn no_args() -> Any {
+    [].to_array().to_any()
 }
 
 /// A function that answers its arguments, as the array it was given.
 pub(crate) fn identity() -> Any {
-    Function::host_function(|_, args| Ok(args.to_any()), 0, [].to_array(), None).to_any()
+    Function::host_function(|_, args| args.to_any(), 0, [].to_array(), None).to_any()
 }
 
 /// `() => v`, answering its frame's one item.
 pub(crate) fn returns(v: Any) -> Any {
-    Function::static_function(
-        |self_, _| Ok(self_.frame().item(0)),
-        0,
-        [v].to_array(),
-        None,
-    )
-    .to_any()
+    Function::static_function(|self_, _| self_.frame().item(0), 0, [v].to_array(), None).to_any()
 }
 
 /// `() => { throw v }`, throwing its frame's one item.
 pub(crate) fn throws(v: Any) -> Any {
     Function::static_function(
-        |self_, _| Err(self_.frame().item(0)),
+        |self_, _| throw(self_.frame().item(0)),
         0,
         [v].to_array(),
         None,

@@ -53,20 +53,17 @@
  *   of the IR heap, and refuses one past NaNVM's limit of `2^14` words
  *   (`2^15` limbs, choice 5) there, so a row misuses any other. A result
  *   past that limit throws NaNVM's `RangeError` by the module's
- *   `bigint_throw`. A bigint of the IR crosses into NaNVM only where Any's
- *   `nanvm_item` crosses one, by `Words.make_bigint` of its words: a short
- *   one's word written in a scratch block of the IR heap, a long one's
- *   limbs read in place.
+ *   `bigint_throw`. No bigint of the IR crosses into NaNVM (S2 step 2b):
+ *   a host reads a short one from its bits and a long one's limbs in place.
  *
  * @module
  *
  * @import { Fn, Interface, Term } from '../../types.ts'
  */
 
-import { l0, string, words } from '../../l0/module.f.js'
-import { native } from '../../native/module.f.js'
+import { l0, string } from '../../l0/module.f.js'
 import {
-    abs, add, and, bool, call, canon, cast, codeUnit, code_unit_of, div, eq, extractsCodeUnits, f64, false_, float, fn, from_bits, if_, int, let_, lit, loop, lt, le, make, misuse, mul, n, ne, neg, never, next, only, or, own, rem, seal, shl, shr, sub, throw_, to_bits, true_, trunc_sat, u, unseal, xor,
+    abs, add, and, bool, call, canon, cast, codeUnit, code_unit_of, div, eq, extractsCodeUnits, f64, false_, float, fn, from_bits, if_, int, let_, lit, loop, lt, le, make, misuse, mul, n, ne, neg, never, next, only, or, own, rem, seal, shl, shr, sub, to_bits, true_, trunc_sat, u, unseal, xor,
 } from '../../module.f.js'
 import { any } from '../any/module.f.js'
 import { IR_STRING, KIND, REF_TAG, SHORT_BIGINT, SHORT_MOST, blockTerm, isShortBigintTerm } from '../box/module.f.js'
@@ -113,8 +110,8 @@ const FACTOR_MOST = /** @type {const} */ (0x3FF_FFFFn)
 /** L0's Functions, whose `throw` is the IR zero-divisor channel. */
 const functionsImport = /** @type {readonly [string, Interface]} */ (l0.find(([k]) => k === 'Functions'))
 
-/** The interfaces that the rows import besides Any's own: L0's Words and Functions, and L1's native rows. @type {readonly (readonly [string, Interface])[]} */
-export const imports = [words, functionsImport, ['Native', native]]
+/** The interfaces that the rows import besides Any's own: L0's Functions. @type {readonly (readonly [string, Interface])[]} */
+export const imports = [functionsImport]
 
 /**
  * The rows that this module answers in place of NaNVM's, by their names in
@@ -360,47 +357,16 @@ const digitOf = c => let_('dc', c, u_ => if_(lt(u_, n(0x30n)), n(16n), if_(le(u_
 const lessOf = (o, swapped) => let_('lo', o, x => if_(eq(x, n(2n)), lit(f64, -1), if_(eq(x, n(swapped ? 1n : -1n)), lit(f64, 1), lit(f64, 0))))
 
 /**
- * A bigint row's throw of the error text `v` where Any does not hold
- * throws: `nanvm_key` crosses the IR string into a NaNVM string, which
- * NaNVM's `Functions.throw` throws (bigint rows live under `any.*`, so
- * `linkCrossing` does not rewrite their calls).
- *
- * @type {(v: Term) => Term}
- */
-export const nanvmThrow = v => throw_(call('self', 'nanvm_key', [v]))
-
-/**
  * The functions that Any's module defines for bigints, of the box check
  * `block`: the scratch and limb helpers and the {@link rows}, whose
- * errors `thrown` throws: {@link nanvmThrow}, or Any's own `throw` where
- * Any holds throws in the Heap (no-Rust 7d2).
+ * errors `thrown` throws: L0's `Functions.throw`, or Any's own `throw`
+ * where Any holds throws in the Heap (no-Rust 7d2).
  *
  * @type {(block: (b: Term) => Term, thrown: (v: Term) => Term) => readonly (readonly [string, Fn])[]}
  */
 export const functions = (block, thrown) => [
     // A row's throw of the error text `v`, a string of the IR.
     ['bigint_throw', fn([own('v', string)], never, thrown)],
-    // A scratch block of the IR heap, a long string of 4 units, whose 8 bytes at `+4` a word is written in or read
-    // from; the lifetime pass drops it once its use is done.
-    ['bigint_scratch', fn([], string, () => let_('scratch', seal(string, or(n(IR_STRING), call('Heap', 'alloc', [n(stringType), n(12n)]))), s =>
-        let_('sized', call('Memory', 'store32', [blockTerm(unseal(s)), n(4n)]), () => s)))],
-    // The NaNVM bigint of a bigint of the IR's bits, owned: a short one's word written in a scratch block, a long
-    // one's limbs read in place, two to a word.
-    ['nanvm_bigint', fn([['b', u(64)]], bigint, b => if_(isShortBigintTerm(b),
-        let_('bm', magnitudeOf(b), m =>
-            let_('bs', call('self', 'bigint_scratch', []), s => let_('bq', or(blockTerm(unseal(s)), n(4n)), q =>
-                let_('bw', call('Memory', 'store64', [q, m]), () =>
-                    call('Words', 'make_bigint', [
-                        if_(eq(m, n(0n)), n(0n), if_(eq(signOf(b), n(0n)), n(1n), n(-1n))),
-                        q,
-                        if_(eq(m, n(0n)), n(0n), n(1n)),
-                    ]))))),
-        let_('lp', call('self', 'big_at', [b]), p => let_('lc', call('self', 'big_count', [b, p]), c =>
-            call('Words', 'make_bigint', [
-                if_(eq(call('self', 'big_sign', [b, p]), n(0n)), n(1n), n(-1n)),
-                limbAt(p, n(0n)),
-                shr(add(c, n(1n)), n(1n)),
-            ])))))],
     // The address of a bigint of the IR's block, or 0 of a short one.
     ['big_at', fn([['b', u(64)]], u(32), b => if_(isShortBigintTerm(b), n(0n), call('Heap', 'check', [block(b)])))],
     // The limb count of a bigint of the IR, of its bits and its address: of a short one, from its magnitude; of a
@@ -920,8 +886,7 @@ export const functions = (block, thrown) => [
     // L1's bigint of a decimal integer's text, an optional `-` and one digit or more, as NaNVM's row takes it: of 15
     // digits at most, short, read into one word, and of more, read nine digits at a time into limbs, each chunk a
     // multiply and add over the limbs so far; a value past NaNVM's limit throws its `RangeError`, and one that leading
-    // zeros make fit is read. Other text is NaNVM's row's, which traps as it does; such text crosses first, as NaNVM
-    // reads no string of the IR heap.
+    // zeros make fit is read. Other text is misuse: the lowering calls the row only on a bigint literal's digits.
     ['stringToBigInt', fn([['s', string]], bigint, s => let_('pl', call('String', 'length', [s]), len =>
         let_('pneg', if_(lt(n(0n), len), eq(call('String', 'unit', [s, n(0n)]), n(0x2Dn)), false_), minus =>
             let_('pst', if_(minus, n(1n), n(0n)), st =>
@@ -961,7 +926,7 @@ export const functions = (block, thrown) => [
                                                 misuse('not a value')), misuse('not a value')), misuse('not a value')), misuse('not a value'))),
                                             t)), t => if_(lt(c, bound), within('pw', call('self', 'big_finish', [r, st, t])),
                                                 call('self', 'big_finish', [r, st, t])))))))),
-                        let_('crossedText', call('self', 'nanvm_key', [s]), x => call('Native', 'stringToBigInt', [x]))))))))],
+                        misuse('not a value')))))))],
     // L1's `String(b)` of a bigint: of a bigint of the IR, a string of the IR; a host / NaNVM one admits first.
     ['bigintToString', fn([['b', bigint]], string, b =>
         ensureIr('st', b, (b1, bits) => if_(isShortBigintTerm(bits), call('self', 'short_string', [bits]),

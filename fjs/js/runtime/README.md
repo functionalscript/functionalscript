@@ -364,7 +364,7 @@ native implementation for a name without one, the `TypeError`.
 ## How NaNVM finds it
 
 A compiled module carries its runtime. Its function,
-`pub fn module() -> Result<Any, Any>`,
+`pub fn module() -> Any`,
 builds the runtime value first, under the local name `runtime`: this
 module's `runtime` export printed by the ordinary backend as any module
 is, pruned to what the compiled module uses — the operators it spells,
@@ -392,7 +392,7 @@ sequenceDiagram
     L->>R: runtime.dot(receiver, "map")
     R-->>L: the common member wrapper bound to the array
     L->>L: f.call(args)
-    L-->>M: the answer, or Err(thrown)
+    L-->>M: the answer (a throw panics)
 ```
 
 `Member::call` in `vm/lambda/member.rs` resolves in that order — the
@@ -427,7 +427,7 @@ their receiver-dependent lookup.
 **The runtime module itself is printed with no runtime in scope.** The
 runtime printer, [`fjs/compiler/rust/runtime`](../../compiler/rust/runtime/module.f.js),
 hands this module's `runtime` export to the same backend, into
-`pub fn runtime() -> Result<Any, Any>`.
+`pub fn runtime() -> Any`.
 Every static body the `statics` table names carries the
 NativeFunction text of its id, `function is() { [native code] }`, in
 place of its body's, since a static function is the built-in, not its

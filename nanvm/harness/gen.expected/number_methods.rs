@@ -14,7 +14,7 @@ const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
-pub fn module() -> Result<Any, Any> {
+pub fn module() -> Any {
     static LITERAL_0: StaticString = ascii("actual");
     static LITERAL_1: StaticString = ascii("default");
     static LITERAL_2: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000005]);
@@ -26,7 +26,7 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_8: StaticString = ascii("ff");
     static LITERAL_9: StaticString = ascii("-11111111");
     static LITERAL_10: StaticString = ascii("101");
-    Ok([(String::from_static(&LITERAL_0), [(String::from_static(&LITERAL_1), [(Any::known_dot(f64_any(0x40934a456d5cfaad), &member_functions::TO_FIXED).end_call(|| Ok([f64_any(0x4000000000000000)])))?, (Any::known_dot(f64_any(0x40934a456d5cfaad), &member_functions::TO_FIXED).end_call(|| Ok([])))?, (Any::known_dot(f64_any(0x40934a456d5cfaad), &member_functions::TO_PRECISION).end_call(|| Ok([f64_any(0x4018000000000000)])))?, (Any::known_dot(f64_any(0x40934a456d5cfaad), &member_functions::TO_EXPONENTIAL).end_call(|| Ok([f64_any(0x4008000000000000)])))?, (Any::known_dot(f64_any(0x40934a456d5cfaad), &member_functions::TO_EXPONENTIAL).end_call(|| Ok([])))?, (Any::known_dot(f64_any(0x406fe00000000000), &member_functions::TO_STRING).end_call(|| Ok([f64_any(0x4030000000000000)])))?, (Any::known_dot(f64_any(0xc06fe00000000000), &member_functions::TO_STRING).end_call(|| Ok([f64_any(0x4000000000000000)])))?, (Any::known_dot(BigInt::from_static(&LITERAL_2).to_any(), &member_functions::TO_STRING).end_call(|| Ok([f64_any(0x4000000000000000)])))?].to_array().to_any())].to_object().to_any()), (String::from_static(&LITERAL_3), { static VALUE: StaticArray = StaticArray(&[StaticAny::String(&LITERAL_4), StaticAny::String(&LITERAL_5), StaticAny::String(&LITERAL_4), StaticAny::String(&LITERAL_6), StaticAny::String(&LITERAL_7), StaticAny::String(&LITERAL_8), StaticAny::String(&LITERAL_9), StaticAny::String(&LITERAL_10)]); Array::from_static(&VALUE).to_any() })].to_object().to_any())
+    [(String::from_static(&LITERAL_0), [(String::from_static(&LITERAL_1), [Any::known_dot(f64_any(0x40934a456d5cfaad), &member_functions::TO_FIXED).end_call(|| [f64_any(0x4000000000000000)]), Any::known_dot(f64_any(0x40934a456d5cfaad), &member_functions::TO_FIXED).end_call(|| []), Any::known_dot(f64_any(0x40934a456d5cfaad), &member_functions::TO_PRECISION).end_call(|| [f64_any(0x4018000000000000)]), Any::known_dot(f64_any(0x40934a456d5cfaad), &member_functions::TO_EXPONENTIAL).end_call(|| [f64_any(0x4008000000000000)]), Any::known_dot(f64_any(0x40934a456d5cfaad), &member_functions::TO_EXPONENTIAL).end_call(|| []), Any::known_dot(f64_any(0x406fe00000000000), &member_functions::TO_STRING).end_call(|| [f64_any(0x4030000000000000)]), Any::known_dot(f64_any(0xc06fe00000000000), &member_functions::TO_STRING).end_call(|| [f64_any(0x4000000000000000)]), Any::known_dot(BigInt::from_static(&LITERAL_2).to_any(), &member_functions::TO_STRING).end_call(|| [f64_any(0x4000000000000000)])].to_array().to_any())].to_object().to_any()), (String::from_static(&LITERAL_3), { static VALUE: StaticArray = StaticArray(&[StaticAny::String(&LITERAL_4), StaticAny::String(&LITERAL_5), StaticAny::String(&LITERAL_4), StaticAny::String(&LITERAL_6), StaticAny::String(&LITERAL_7), StaticAny::String(&LITERAL_8), StaticAny::String(&LITERAL_9), StaticAny::String(&LITERAL_10)]); Array::from_static(&VALUE).to_any() })].to_object().to_any()
 }
 
 #[rustfmt::skip]
