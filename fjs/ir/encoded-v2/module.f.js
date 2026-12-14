@@ -4,6 +4,7 @@
  * @import { Layout } from './types.ts'
  * @import { Module, Term } from '../types.ts'
  */
+
 import { and, call, eq, equal, fn, get, hint, if_, match, n, only, or, seal, sealed, shl, shr, u, unit, make, unseal } from '../module.f.js'
 
 /** @type {Layout} */
@@ -26,6 +27,12 @@ export const disjoint = (a, b) => {
     return x !== null && y !== null && a[1] === b[1] && ((x[1] ^ y[1]) & x[0] & y[0]) !== 0n
 }
 
+/** @type {(layout: Layout, word: Term) => Term} */
+const holds = ([, , prefix, fixed, high, low], word) => eq(and(word, n(u(fixed)[2] << BigInt(high + low))), n(prefix << BigInt(high + low)))
+
+/** @type {(layout: Layout, x: Term, y: Term) => Term} */
+const pack = ([, , prefix, , high, low], x, y) => or(or(n(prefix << BigInt(high + low)), shl(x, n(BigInt(low)))), y)
+
 export const packet = sealed('Wire', 'Packet')
 export const left = only(packet, 'A')
 export const right = only(packet, 'B')
@@ -35,10 +42,6 @@ export const right = only(packet, 'B')
  */
 export const compose = (a, b, manual) => {
     if (!disjoint(a, b) || !equal(a, packetA) || !equal(b, packetB)) { return null }
-    /** @type {(layout: Layout, word: Term) => Term} */
-    const holds = ([, , prefix, fixed, high, low], word) => eq(and(word, n(u(fixed)[2] << BigInt(high + low))), n(prefix << BigInt(high + low)))
-    /** @type {(layout: Layout, x: Term, y: Term) => Term} */
-    const pack = ([, , prefix, , high, low], x, y) => or(or(n(prefix << BigInt(high + low)), shl(x, n(BigInt(low)))), y)
     const bits = unseal(get('v'))
     const read = match(get('v'), [
         [['A'], 'x', call('self', 'readA', [get('x')])],

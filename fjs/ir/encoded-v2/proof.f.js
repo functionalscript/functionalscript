@@ -1,4 +1,5 @@
 /** @import { Module, Term } from '../types.ts' */
+
 import { assertEq, assertError, assertNotNullish, assertOk } from '../../asserts/module.f.js'
 import { call, codeUnit, eq, fn, get, if_, match, n, own, seal, signature, unit, u } from '../module.f.js'
 import { check, checkPlain } from '../check/module.f.js'
