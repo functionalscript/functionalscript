@@ -676,6 +676,11 @@ const hostRow = (module, name) =>
     : module === 'Functions' && name === 'call' ? 'fn_call'
     : name
 
+/** A term of a linked program, with each host call and constant named as the host contract names it. @type {(t: Term) => Term} */
+const namedHost = walked(t => t[0] === 'call' ? ['call', t[1], hostRow(t[1], t[2]), t[3]]
+    : t[0] === 'constant' ? ['constant', t[1], hostRow(t[1], t[2])]
+    : t)
+
 /**
  * A linked program's imports, named as the host contract names them
  * ([host-contract.md §8](../../../../doc/sasha-gil/ir/host-contract.md#8-the-rename-after-this-note)):
@@ -687,22 +692,16 @@ const hostRow = (module, name) =>
  *
  * @type {(program: Module) => Module}
  */
-export const nameHost = program => {
-    /** @type {(t: Term) => Term} */
-    const named = walked(t => t[0] === 'call' ? ['call', t[1], hostRow(t[1], t[2]), t[3]]
-        : t[0] === 'constant' ? ['constant', t[1], hostRow(t[1], t[2])]
-        : t)
-    return {
-        ...program,
-        imports: program.imports.map(([k, i]) => /** @type {const} */ ([k, {
-            ...i,
-            abi: i.abi === 'fjs:l0' ? 'fjs:host' : i.abi,
-            functions: i.functions.map(([name, s]) => /** @type {const} */ ([hostRow(k, name), s])),
-        }])),
-        constants: (program.constants ?? []).map(([k, c]) => /** @type {const} */ ([k, { ...c, value: named(c.value) }])),
-        functions: program.functions.map(([k, f]) => /** @type {const} */ ([k, { ...f, body: named(f.body) }])),
-    }
-}
+export const nameHost = program => ({
+    ...program,
+    imports: program.imports.map(([k, i]) => /** @type {const} */ ([k, {
+        ...i,
+        abi: i.abi === 'fjs:l0' ? 'fjs:host' : i.abi,
+        functions: i.functions.map(([name, s]) => /** @type {const} */ ([hostRow(k, name), s])),
+    }])),
+    constants: (program.constants ?? []).map(([k, c]) => /** @type {const} */ ([k, { ...c, value: namedHost(c.value) }])),
+    functions: program.functions.map(([k, f]) => /** @type {const} */ ([k, { ...f, body: namedHost(f.body) }])),
+})
 
 /**
  * L1's error table, from the normalized FAST of its module's text
