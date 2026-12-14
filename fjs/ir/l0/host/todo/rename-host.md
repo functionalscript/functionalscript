@@ -1,7 +1,7 @@
 ## Name the JavaScript host after its contract
 
 **Priority:** P2
-**Status:** open
+**Status:** wip
 
 §8 of [host-contract.md](../../../../../doc/sasha-gil/ir/host-contract.md): once C1-C7 are in the code (#4587, #4588), rename what still carries
 NaNVM-era names. Names only, no change of behaviour.
