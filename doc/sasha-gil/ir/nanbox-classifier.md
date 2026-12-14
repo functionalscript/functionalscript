@@ -1,8 +1,9 @@
 # N3: Classifier agreement and next gates
 
 Pinned runtime: main 227c2fc656bffd2d77a6eb8ad764207c7bf624ec.
-Companion: nanbox-formal.md. V1 #4488 still has claim-only head
-18bbc9cd at review time; no prototype to review.
+Companion: nanbox-formal.md. V1 #4488 merged on 2026-12-14
+(main b8e4c92eadffb2c5e03dc5e7ec8a4c96262cf0bf). The N3 analysis
+below remains pinned to the earlier runtime revision.
 
 ## Agreement on the physical envelopes
 
@@ -101,9 +102,11 @@ provider selection, conversions, ownership and failure boundaries.
 Rust ABI and JS counting host differ; do not infer a defect without
 a reachable path. Coordinate with existing no-Rust work.
 
-V1 review: wait for actual #4488 code; inspect proof coverage,
-brand authority, evaluation order, layouts, all carrier paths and
-measured WAT/WASM. Do not edit the executor's branch.
+V1 review follow-up: #4488 is merged; its implementation is available
+at the merge revision above. An independent audit of proof coverage,
+brand authority, evaluation order, layouts, carrier paths and measured
+WAT/WASM remains separate from this N3 analysis; no such audit is
+claimed here.
 V2: independent encoded protocol and short bigint sign split;
 existing match first, no general predicate refinement.
 V3: independent opaque PacketA/B composition; reject incompatible
@@ -114,9 +117,10 @@ V5: typed storage provider and actual recovery audit, preserve R1-R5.
 Code gates beyond V1 require owner approval; documentation and
 independent analysis can proceed. Stop at reduced design if adequate.
 
-N3a and design comparison recorded; N3b empirical synthesis and
-N4 crossing audit remain open. No repository CI, proof coverage
-or executable runtime validation. No merge or Codex branch changes.
+N3a, design comparison and N3b empirical synthesis are recorded.
+N4 crossing audit remains open (preliminary findings below).
+No repository CI, proof coverage or executable runtime validation
+is claimed by these experiments. No merge or Codex branch changes.
 
 
 ## N3b: executed synthesis experiment
