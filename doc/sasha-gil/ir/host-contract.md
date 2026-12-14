@@ -166,7 +166,8 @@ The counting host still implements the full L0 view for non-programs:
 `to_bool`/`from_bool`, `same`, `unit`, `dup`/`drop`, `kind_ref`,
 `same_ref`, the Containers builders, `make_function`/`frame`, `throw`, and
 cells of kinds 4-7 (host strings, bigints, arrays, objects). The loader
-still offers `fjs:l1-native` (no program imports it since 7d4), and
+offers no `fjs:l1-native` (no program imports it since 7d4): a module that
+imports it fails to instantiate unless the proof passes those rows itself.
 `Counting` still has `native?`, `trap?`, `made` and `fail`, which only the
 NaNVM host used. None of these is part of §3.
 

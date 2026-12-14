@@ -46,8 +46,8 @@ import { assert, assertNotNullish } from '../../asserts/module.f.js'
 import { write } from '../../media/wasm/binary/write/module.f.js'
 import { check } from '../check/module.f.js'
 import { linkedAnyEntryNames, linkedAnyHostNames, linkedHeapHostNames } from '../from_fast/link/module.f.js'
-import { counting, exportOf, isIrFunction, isIrValueBits } from '../l0/host/count/module.mjs'
-import { loadAdmitting } from '../l0/host/load.mjs'
+import { counting, exportOf, isIrFunction, isIrValueBits, programHost } from '../l0/host/count/module.mjs'
+import { isProgram, loadAdmitting } from '../l0/host/load.mjs'
 import { fits, isOwn } from '../module.f.js'
 import { emitA } from '../runtime/string/short.f.js'
 import { emit } from './module.f.js'
@@ -379,7 +379,9 @@ export const run = (m, twins, inputs, abandons = []) => {
     const bytes = new Uint8Array(write(emit(checked)))
     assert(WebAssembly.validate(bytes))
     const compiled = new WebAssembly.Module(bytes)
-    const loaded = loadAdmitting((values, { data, scratch, entries }) => hostOf(values, data, entries, scratch))
+    const loaded = loadAdmitting((values, { data, scratch, entries }) => isProgram(compiled)
+        ? programHost(values, data, entries, emitA, scratch)
+        : hostOf(values, data, entries, scratch))
     for (const name of checked.exports) {
         const candidate = twins[name]
         if (candidate === undefined

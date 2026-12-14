@@ -23,8 +23,8 @@ import { check } from '../check/module.f.js'
 import { lower } from '../from_fast/module.f.js'
 import { errorTable } from '../from_fast/link/module.f.js'
 import { l1Runtime, l1Whole, sourceOf } from '../from_fast/testlib.f.js'
-import { admitHostObjects, counting, dropAdmitted, keepFunction } from '../l0/host/count/module.mjs'
-import { load, loadAdmitting } from '../l0/host/load.mjs'
+import { admitHostObjects, counting, dropAdmitted, keepFunction, programHost } from '../l0/host/count/module.mjs'
+import { loadAdmitting, loadProgram } from '../l0/host/load.mjs'
 import { lifetime } from '../lifetime/module.f.js'
 import { emitB } from '../runtime/string/short.f.js'
 import { host as nativeHost } from '../native/host/module.mjs'
@@ -205,7 +205,7 @@ const exitCompiled = () => {
  * start-up and admission run with every import refused. The host's own
  * use of its functions (`drop` of a result it read) is not the program's.
  *
- * @type {(compiled: WebAssembly.Module) => { readonly factory: Parameters<typeof load>[0], readonly open: (budget: readonly string[]) => void }}
+ * @type {(compiled: WebAssembly.Module) => { readonly factory: Parameters<typeof loadProgram>[0], readonly open: (budget: readonly string[]) => void }}
  */
 const gated = compiled => {
     const taken = WebAssembly.Module.imports(compiled).map(i => `l0.${i.name}`)
@@ -213,7 +213,7 @@ const gated = compiled => {
     let allowed = []
     return {
         factory: (values, { data, scratch, entries }) => {
-            const h = counting(values, data, entries, emitB, scratch)
+            const h = programHost(values, data, entries, emitB, scratch)
             /** @type {(k: string, f: unknown) => unknown} */
             const gate = (k, f) => typeof f !== 'function' || !taken.includes(`l0.${k}`) ? f : (/** @type {readonly unknown[]} */ ...xs) => {
                 // a call outside the open budget is refused
@@ -257,7 +257,7 @@ export const proof = {
     exitBoundary: () => {
         const compiled = exitCompiled()
         const { factory, open } = gated(compiled)
-        const { exports, host } = load(factory)(compiled)
+        const { exports, host } = loadProgram(factory)(compiled)
         /** @type {(name: string) => (...xs: readonly bigint[]) => bigint} */
         const f = name => /** @type {(...xs: readonly bigint[]) => bigint} */ (exports[name])
         // a function of the host's that the program calls
