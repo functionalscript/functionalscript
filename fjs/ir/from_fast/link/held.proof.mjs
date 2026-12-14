@@ -3,7 +3,7 @@
  * ([host-held-roots.md](../../../../doc/sasha-gil/ir/host-held-roots.md),
  * defect A, contract E1 to E5): a program lowered with the IR heap, on the
  * release and the debug paged heaps, and a host that admits plain objects
- * with [`admitHostObjects`](../../l0/host/count/module.mjs), which roots
+ * with [`admitHostObjects`](../../host/js/module.mjs), which roots
  * each, and releases them with `dropAdmitted`. A call that throws and the
  * host's `recover` run the recount; what the host holds must read back
  * after it, release must free it for reuse, and what an abandoned call made
@@ -20,7 +20,7 @@ import { readFileSync } from 'node:fs'
 import { assert, assertEq, assertNotNullish, assertOk } from '../../../asserts/module.f.js'
 import { write } from '../../../media/wasm/binary/write/module.f.js'
 import { check } from '../../check/module.f.js'
-import { admitHostObjects, counting, dropAdmitted } from '../../l0/host/count/module.mjs'
+import { admitHostObjects, jsHost, dropAdmitted } from '../../host/js/module.mjs'
 import { lifetime } from '../../lifetime/module.f.js'
 import { host as nativeHost } from '../../native/host/module.mjs'
 import { irHeapSlot, withIrHeap } from '../../runtime/heap/bracket.mjs'
@@ -73,7 +73,7 @@ const traps = f => {
 }
 
 /**
- * An instance of `module` on a counting host with the Heap bracket bound,
+ * An instance of `module` on a JavaScript host with the Heap bracket bound,
  * whose exports bracket themselves (L3), and a host that reads the thrown
  * value and recovers after a throw.
  *
@@ -82,9 +82,9 @@ const traps = f => {
 const load = module => {
     const { data, scratch, entries } = layoutOf(module)
     const irHeap = irHeapSlot()
-    const h = withIrHeap(counting([], data, entries, emitB, scratch), irHeap.bracket)
+    const h = withIrHeap(jsHost([], data, entries, emitB, scratch), irHeap.bracket)
     const { exports } = new WebAssembly.Instance(module, {
-        'fjs:l0': h.imports,
+        'fjs:host': h.imports,
         'fjs:l1-native': nativeHost(h.read, h.made ?? h.own, h.fail),
     })
     assert(irHeap.bind(exports, k => `heap.${k}`))

@@ -3,14 +3,14 @@
  * and a timed call of a named export that answers a string (or other value
  * read through the host). The program's runtime is in the IR, so it needs
  * no NaNVM L0 (no-Rust 7e): [the loader](../../../ir/l0/host/load.mjs) reads
- * its layout and makes the [counting host](../../../ir/l0/host/count/module.mjs),
+ * its layout and makes the [JavaScript host](../../../ir/host/js/module.mjs),
  * which packs short strings as NaNVM did (emit B). Used by the emit script
  * and by `effects/browser`'s `instantiateIr`.
  *
  * @module
  */
 
-import { counting, emitB } from '../../../ir/l0/host/count/module.mjs'
+import { jsHost, emitB } from '../../../ir/host/js/module.mjs'
 import { loadProgram } from '../../../ir/l0/host/load.mjs'
 import { layoutOf } from '../../../ir/wasm/layout.mjs'
 
@@ -21,7 +21,7 @@ export { layoutOf }
  *
  * @type {(compiled: WebAssembly.Module) => { readonly exports: WebAssembly.Exports, readonly host: import('../../../ir/l0/host/types.ts').Counting }}
  */
-const loadJs = loadProgram((values, { data, scratch, entries }) => counting(values, data, entries, emitB, scratch))
+const loadJs = loadProgram((values, { data, scratch, entries }) => jsHost(values, data, entries, emitB, scratch))
 
 /**
  * A ready IR program: the compiled program module and the export to

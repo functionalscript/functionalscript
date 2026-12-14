@@ -17,7 +17,10 @@ import { irExportName } from './module.f.js'
 const checkProgram = (name, js) => {
     const mod = new WebAssembly.Module(programBytes(name))
     // the program imports nothing of NaNVM's own: no `fjs:l1-native` row
-    assert(WebAssembly.Module.imports(mod).every(i => i.module === 'fjs:l0'))
+    assert(WebAssembly.Module.imports(mod).every(i => i.module === 'fjs:host'))
+    const names = ['fjs:host.data_base', 'fjs:host.fn_call', 'fjs:host.fn_drop', 'fjs:host.fn_dup', 'fjs:host.fn_length', 'fjs:host.fn_text', 'fjs:host.memory', 'fjs:host.table', 'fjs:host.table_base']
+    assertEq(WebAssembly.Module.imports(mod).map(i => `${i.module}.${i.name}`).sort().join(' '),
+        (name === 'sort' ? [...names, 'fjs:host.fn_same'] : names).sort().join(' '))
     const { data, entries } = layoutOf(mod)
     assert(data >= 0)
     assert(entries >= 0)
