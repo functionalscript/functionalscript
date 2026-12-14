@@ -171,11 +171,13 @@ still offers `fjs:l1-native` (no program imports it since 7d4), and
 NaNVM host used. None of these is part of §3.
 
 Found while writing this note:
-- **`keep()` loses pins.** `keep()` sets `kept` to each cell's count, so a
-  pin that a kept IR function added (`pin(references, 1)`) is overwritten,
-  and the later `pin(references, -1)` lowers below what keep set. A recover
-  after a `keep()` that followed a pin can free a pinned cell, or keep an
-  unpinned one ([C5](#7-decisions)).
+- **`keep()` absorbs pins.** `keep()` sets `kept` to each cell's count, so
+  a pin that a kept IR function added (`pin(references, 1)`) becomes part of
+  the snapshot, and the later `pin(references, -1)` lowers it when the IR
+  gives the frame up. Probes of both orders (pin, `keep()`, a caught throw's
+  `recover`, `release`; and `keep()`, pin, `release`) keep the host's value
+  alive while the frame uses it and free it after: hard to read, but no
+  failure was found ([C5](#7-decisions)).
 - `entered` recovers only if depth grew; a callee that throws before any
   nested entry needs no recover, which R7 relies on.
 
@@ -209,7 +211,8 @@ Each had a recommendation; Sasha's pick is marked.
 - **C5. `keep()` and pins.** A (recommended): `keep()` adds the current pin
   counts to what it records (pins and keep compose), with a witness proof.
   B: forbid `keep()` while a pin is live (throw). **Picked 2026-12-14: A**, a fix PR
-  with a witness first.
+  with a witness first. **Then (2026-12-14):** the witness found no failure
+  (§6), so Sasha dropped the fix; no PR.
 - **C6. Host throws.** A (recommended): as R7, a host callee's throw stays a
   JavaScript exception (D6). B: copy it into the Heap as an IR throw (a
   program could then see host throws the way it sees its own; no FJS
@@ -228,13 +231,11 @@ FJS separately (count/todo/counting-state-in-fjs.md).
 ## 9. Follow-up PRs
 
 Small, one step each, in this order:
-1. C5: witness of `keep()` losing a pin, then a `pins` map apart from the
-   `keep()` snapshot (the threshold of `recover` is both).
-2. C4: the linker stops exporting `heap.enter`, `leave`, `note_throw`,
+1. C4: the linker stops exporting `heap.enter`, `leave`, `note_throw`,
    `recover` and `park`; proofs that need the Heap alone build it apart.
-3. C1 and C2: a host refuses every row outside §3 unless it was made in
+2. C1 and C2: a host refuses every row outside §3 unless it was made in
    test mode; the loader drops the `fjs:l1-native` fallback.
-4. The rename of §8.
-5. Later: [split-test-host.md](../../../fjs/ir/l0/host/count/todo/split-test-host.md)
+3. The rename of §8.
+4. Later: [split-test-host.md](../../../fjs/ir/l0/host/count/todo/split-test-host.md)
    (C1's option C) and [trap-text.md](../../../fjs/ir/todo/trap-text.md)
    (C3's option B).
