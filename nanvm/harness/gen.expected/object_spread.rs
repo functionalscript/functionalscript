@@ -13,7 +13,7 @@ const fn utf16(units: &'static [u16]) -> StaticString {
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
-pub fn module() -> Result<Any, Any> {
+pub fn module() -> Any {
     static LITERAL_0: StaticString = ascii("actual");
     static LITERAL_1: StaticString = ascii("default");
     static LITERAL_2: StaticString = ascii("a");
@@ -28,11 +28,11 @@ pub fn module() -> Result<Any, Any> {
     static LITERAL_11: StaticString = utf16(&[55357]);
     static LITERAL_12: StaticString = ascii("2");
     static LITERAL_13: StaticString = utf16(&[56832]);
-    Ok([(String::from_static(&LITERAL_0), [(String::from_static(&LITERAL_1), {
+    [(String::from_static(&LITERAL_0), [(String::from_static(&LITERAL_1), {
         static OBJECT_0: StaticObject = StaticObject(&[(&LITERAL_2, StaticAny::Number(f64::from_bits(0x3ff0000000000000))), (&LITERAL_3, StaticAny::Number(f64::from_bits(0x4000000000000000)))]);
         let _b0: Any = Object::from_static(&OBJECT_0).to_any();
         [spread_object([spread_entries(_b0.clone()), property_item(String::from_static(&LITERAL_4), f64_any(0x4008000000000000))]), spread_object([property_item(String::from_static(&LITERAL_3), f64_any(0x0)), spread_entries(_b0.clone())]), spread_object([spread_entries(_b0.clone()), property_item(String::from_static(&LITERAL_2), f64_any(0x0))]), spread_object([spread_entries({ static VALUE: StaticArray = StaticArray(&[StaticAny::String(&LITERAL_5)]); Array::from_static(&VALUE).to_any() }), property_item(String::from_static(&LITERAL_6), f64_any(0x0))]), spread_object([spread_entries(String::from_static(&LITERAL_7).to_any())]), spread_object([spread_entries(Nullish::Null.to_any())])].to_array().to_any()
-    })].to_object().to_any()), (String::from_static(&LITERAL_8), { static VALUE: StaticArray = { static ITEM_0: StaticObject = StaticObject(&[(&LITERAL_2, StaticAny::Number(f64::from_bits(0x3ff0000000000000))), (&LITERAL_3, StaticAny::Number(f64::from_bits(0x4000000000000000))), (&LITERAL_4, StaticAny::Number(f64::from_bits(0x4008000000000000)))]); static ITEM_1: StaticObject = StaticObject(&[(&LITERAL_3, StaticAny::Number(f64::from_bits(0x4000000000000000))), (&LITERAL_2, StaticAny::Number(f64::from_bits(0x3ff0000000000000)))]); static ITEM_2: StaticObject = StaticObject(&[(&LITERAL_2, StaticAny::Number(f64::from_bits(0x0))), (&LITERAL_3, StaticAny::Number(f64::from_bits(0x4000000000000000)))]); static ITEM_3: StaticObject = StaticObject(&[(&LITERAL_9, StaticAny::String(&LITERAL_5)), (&LITERAL_6, StaticAny::Number(f64::from_bits(0x0)))]); static ITEM_4: StaticObject = StaticObject(&[(&LITERAL_9, StaticAny::String(&LITERAL_2)), (&LITERAL_10, StaticAny::String(&LITERAL_11)), (&LITERAL_12, StaticAny::String(&LITERAL_13))]); static ITEM_5: StaticObject = StaticObject(&[]); StaticArray(&[StaticAny::Object(&ITEM_0), StaticAny::Object(&ITEM_1), StaticAny::Object(&ITEM_2), StaticAny::Object(&ITEM_3), StaticAny::Object(&ITEM_4), StaticAny::Object(&ITEM_5)]) }; Array::from_static(&VALUE).to_any() })].to_object().to_any())
+    })].to_object().to_any()), (String::from_static(&LITERAL_8), { static VALUE: StaticArray = { static ITEM_0: StaticObject = StaticObject(&[(&LITERAL_2, StaticAny::Number(f64::from_bits(0x3ff0000000000000))), (&LITERAL_3, StaticAny::Number(f64::from_bits(0x4000000000000000))), (&LITERAL_4, StaticAny::Number(f64::from_bits(0x4008000000000000)))]); static ITEM_1: StaticObject = StaticObject(&[(&LITERAL_3, StaticAny::Number(f64::from_bits(0x4000000000000000))), (&LITERAL_2, StaticAny::Number(f64::from_bits(0x3ff0000000000000)))]); static ITEM_2: StaticObject = StaticObject(&[(&LITERAL_2, StaticAny::Number(f64::from_bits(0x0))), (&LITERAL_3, StaticAny::Number(f64::from_bits(0x4000000000000000)))]); static ITEM_3: StaticObject = StaticObject(&[(&LITERAL_9, StaticAny::String(&LITERAL_5)), (&LITERAL_6, StaticAny::Number(f64::from_bits(0x0)))]); static ITEM_4: StaticObject = StaticObject(&[(&LITERAL_9, StaticAny::String(&LITERAL_2)), (&LITERAL_10, StaticAny::String(&LITERAL_11)), (&LITERAL_12, StaticAny::String(&LITERAL_13))]); static ITEM_5: StaticObject = StaticObject(&[]); StaticArray(&[StaticAny::Object(&ITEM_0), StaticAny::Object(&ITEM_1), StaticAny::Object(&ITEM_2), StaticAny::Object(&ITEM_3), StaticAny::Object(&ITEM_4), StaticAny::Object(&ITEM_5)]) }; Array::from_static(&VALUE).to_any() })].to_object().to_any()
 }
 
 #[rustfmt::skip]

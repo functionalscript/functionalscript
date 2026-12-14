@@ -5,7 +5,7 @@ use nanvm_harness::{Action, fixtures::owning_self_tail_calls, run};
 use nanvm_lib::vm::{Function, Object, String, ToAny, ToArray};
 
 fn exports() -> Object {
-    nanvm_lib::vm::exports(owning_self_tail_calls::module).unwrap()
+    nanvm_lib::vm::exports(owning_self_tail_calls::module)
 }
 
 fn function(exports: &Object, name: &str) -> Function {

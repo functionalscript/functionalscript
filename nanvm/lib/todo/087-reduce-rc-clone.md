@@ -49,8 +49,8 @@ performance claims.
       the arguments is read by reference, a value is called by reference,
       and the Rust serializer writes both as borrows at a call
       ([where the clones are](#where-the-clones-are)).
-- [ ] An inspection borrows a slot. A condition, `typeof`, `!` and
-      `instanceof` over a parameter or a capture still read a copy.
+- [x] An inspection borrows a slot: a condition, `typeof`, `!` and
+      `instanceof` over a parameter or a capture read it where it is.
 - [ ] A call borrows an immutable local in place wherever it reads one. A
       local read before a later expression operand is a copy today, since
       that expression can write a loop's slot and the serializer does not
@@ -61,6 +61,24 @@ performance claims.
       serializer writes the receiver of a `.` or a `?.` as a borrow.
 - [ ] A known member call borrows its receiver. `known_dot` binds the
       receiver's payload to a member function that takes it owned.
+- [x] `||` and `&&` test the operand they hold. Each tested a copy of it
+      ([what makes a copy](#what-makes-a-copy-and-what-reads-it)).
+- [x] `===` and `!==` borrow their operands, and one that is the condition
+      of an `if` is a Rust `bool`
+      ([a comparison that borrows](#a-comparison-that-borrows)).
+- [ ] A comparison under `||` or `&&`, and the guard of a `while`, are a
+      Rust `bool` where a condition reads them. Each still makes an `Any`.
+- [x] A statement takes the local it stores where nothing else reads that
+      local: a write of a loop's slot, a slot's initial value, and the
+      result read out of a slot
+      ([a local that is taken](#a-local-that-is-taken)).
+- [ ] A relational operator and a number key borrow their operands.
+- [ ] A read of an element or of a property lends the value it finds to a
+      reader that only looks at it.
+- [ ] A loop reads its slot in place. The head of a loop copies each slot
+      into a local.
+- [ ] A local moves at its last read inside a function, as it does at
+      module level.
 
 `is_nullish`, `is_nan`, truthiness, type checks, equality, and formatting
 inspect borrowed values. `defined` borrows for the check before returning
@@ -225,6 +243,157 @@ The largest single operation is the plain read of a property or an element,
 `(Any::dot(&a, key).end())?`: about a sixth of the run. It opens a chain
 step, which holds a receiver and a key for the call or the later step that
 may follow, and a plain read has neither.
+
+### What makes a copy, and what reads it
+
+The numbers of this section were taken at `b4802649`, a commit of the
+branch that made throws panics and merged as `ada1610f`.
+
+A profile of the executable compiling `fjs/compiler/tokenizer`: 218 seconds
+and 21,578 samples. `Any::clone` is the leaf of 11.1% of them and the drop of
+an `Any` of 9.5%. A copy is made by
+
+| | Share of the time in `Any::clone` |
+| --- | ---: |
+| generated code, `.clone()` | 24% |
+| a parameter read to keep, `Any::argument` | 18% |
+| an element read out of an array, `Array::item` | 16% |
+| a capture read to keep, `Values::item` | 14% |
+| `\|\|` and `&&`, which test a copy of their left operand | 5% |
+| a property read out of an object, `Object::own_property` | 3% |
+| the rest of the VM | 20% |
+
+Whatever made it, the copy then goes to
+
+| | Share | What it needs |
+| --- | ---: | --- |
+| `===` or `!==`, as an operand | 12% | a reference |
+| a borrow: `&x.clone()`, `&Any::argument(..)`, `&a[i]` | 10% | a reference |
+| a local bound to an element, a property or a parameter | 8% | a reference, where the local is only read |
+| `\|\|` or `&&`, for the test | 5% | nothing |
+| a relational or an arithmetic operator | 2% | a reference |
+| a loop's slot: the snapshot at the head, a write, the initial value | 7% | a move |
+| a closure, an array or an object that stores a local | 5% | a move, at the local's last read |
+| the value of a branch | 4% | what its reader needs |
+| a closure, an array or an object that stores a capture, a parameter or an element | 17% | the copy: it is a new owner |
+| the VM | 20% | |
+| not classified | 10% | |
+
+A reference answers about 37% of the copies and a move at most 12%. The two
+are told apart by what a local is bound to. One bound to a place, which is a
+parameter, a capture, an element or another local, can be a reference, and
+needs a copy only where it is stored. One bound to a computed value owns it,
+lends it to each reader and moves it into the last place that stores it.
+`let x: &Any = &f();` is valid Rust and makes every local a reference, but
+nothing can move out of it.
+
+The drop of an `Any` is called by
+
+| | Share of the time in the drop of an `Any` |
+| --- | ---: |
+| generated code | 38% |
+| `\|\|` and `&&`, the copy they tested | 10% |
+| `strict_eq` and `strict_ne`, their two operands | 8% |
+| the VM, most of it a container freed | 44% |
+
+Of the drops generated code calls, 39% are at the end of a condition: the
+`Any` a comparison returned, and the copies made to compare. 41% are locals
+at the end of their scope and 13% temporaries at the end of a statement.
+
+The compiler as Rust has 26,668 `.clone()` calls, 17,840 of them inside a
+function body. It compares with `===` or `!==` 7,093 times, 3,808 of them as
+a condition. It borrows a fresh copy of a parameter 1,080 times and of a
+local 1,414 times. Its 1,507 slot writes each store a local that is not read
+again.
+
+### A comparison that borrows
+
+`strict_eq` and `strict_ne` take `&Any`, and the Rust serializer gives them
+their operands as a call gets its arguments: a slot lent, a local in place,
+anything else borrowed where it is computed. A local on the left of a
+computed right operand is still a copy, as it is ahead of a computed
+argument. Where a comparison is the condition of an `if`, it is `Any`'s own
+`==`, a Rust `bool`, with no `Any` made and dropped:
+
+```rust
+// before
+if Any::to_boolean(&strict_eq(_b2.clone(), Nullish::Undefined.to_any())) {
+if Any::to_boolean(&Any::argument(_args, 0)) {
+// after
+if Any::eq(&_b2, &Nullish::Undefined.to_any()) {
+if Any::to_boolean(&Any::lend_argument(_args, 0)) {
+```
+
+### A local that is taken
+
+A transfer into the slots of a loop makes every next value before it writes
+the first slot, so each value has a local of its own, and the write is the
+only reader of it. A slot's initial value is made the same way, and the
+result of a loop or of a branch is read once, out of the slot it was written
+to. Each of those reads copied the local and left the original to be dropped
+at the end of the block.
+
+The Rust serializer counts the reads of every binding while it names them. A
+`define`, a `slot`, a `write` or the initial value of a `while` that stores
+a local whole takes it where that count is one and the statements before it,
+in the same list, declare the local. The two are then in one Rust block, so
+no loop repeats the read without the declaration:
+
+```rust
+// before
+let mut _b889: Any = _b887.clone();
+_b889 = _b892.clone();
+let _b737: Any = _b891.clone();
+// after
+let mut _b889: Any = _b887;
+_b889 = _b892;
+let _b737: Any = _b891;
+```
+
+The count is of the values that read a binding, whatever each is spelled as,
+so a read that borrows in place counts with the rest and a move is never
+made ahead of one. A wrong move would not compile. Module locals keep
+`moduleOwnership`. A local that a statement in another list stores, such as
+a slot's snapshot written to a result from inside a branch, is still a copy:
+it waits for a move at the last read of a local.
+
+### What the three changes are worth
+
+Seconds for the compiler, compiled to Rust and built in release mode, to
+compile one module: the best of three runs, and of two for the last. The
+start is the executable with throws as panics, at `b4802649`. `||` and `&&`
+is that commit with the change to the two operators applied. A comparison
+that borrows is `0cc98017` and a local that is taken `3f38c811`, the two
+commits as they were before the changes were rebased. Node runs the compiler
+of the last commit in its table.
+
+| Module | Start | `\|\|` and `&&` | Gain | A comparison borrows | Gain | Node |
+| ------ | ----: | ----: | ---: | ----: | ---: | ---: |
+| `fjs/types/btree/find` | 2.28 | 2.24 | 1.02× | 2.12 | 1.06× | 1.22 |
+| `fjs/types/list` | 9.00 | 8.82 | 1.02× | 8.36 | 1.06× | 1.84 |
+| `fjs/text/utf16` | 13.58 | 13.52 | 1.00× | 12.92 | 1.05× | 2.06 |
+| `fjs/ebnf` | 33.03 | 32.33 | 1.02× | 30.61 | 1.06× | 4.55 |
+| `fjs/crypto/sha2` | 35.52 | 34.73 | 1.02× | 32.70 | 1.06× | 4.67 |
+| `fjs/compiler/tokenizer` | 204.5 | 197.4 | 1.04× | 183.7 | 1.07× | 14.54 |
+
+A local that is taken, measured in a later session against the executable
+before it:
+
+| Module | Before | After | Gain | Node |
+| ------ | -----: | ----: | ---: | ---: |
+| `fjs/types/btree/find` | 2.11 | 2.01 | 1.05× | 1.10 |
+| `fjs/types/list` | 8.18 | 7.87 | 1.04× | 1.51 |
+| `fjs/text/utf16` | 12.69 | 12.26 | 1.04× | 1.93 |
+| `fjs/ebnf` | 29.71 | 28.36 | 1.05× | 3.19 |
+| `fjs/crypto/sha2` | 31.62 | 31.01 | 1.02× | 3.50 |
+| `fjs/compiler/tokenizer` | 179.8 | 174.0 | 1.03× | 12.06 |
+
+Each gain compares executables run in turn in one session. The machine had
+other work on it, more of it during the first session, so the times of the
+two tables are not one scale. The output is the same as Node's for all six,
+apart from generated numbers. The compiler as Rust went from 26,668
+`.clone()` calls to 24,190 and then 21,629, and the executable from 52.1 MB
+to 51.9, 53.2 and 52.9.
 
 ### Related
 

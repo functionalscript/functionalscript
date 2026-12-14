@@ -13,10 +13,7 @@ impl Any {
     /// `ToBoolean`, so a falsy-but-not-nullish `self` (`0`, `NaN`, `""`, ...)
     /// is still returned unchanged.
     /// <https://tc39.es/ecma262/#sec-binary-logical-operators>
-    pub fn nullish_coalescing(
-        self,
-        rhs: impl FnOnce() -> Result<Self, Self>,
-    ) -> Result<Self, Self> {
-        if self.is_nullish() { rhs() } else { Ok(self) }
+    pub fn nullish_coalescing(self, rhs: impl FnOnce() -> Self) -> Self {
+        if self.is_nullish() { rhs() } else { self }
     }
 }

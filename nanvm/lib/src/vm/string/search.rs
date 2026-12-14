@@ -22,22 +22,22 @@ impl String {
     /// `ToString(search)` occurs at or after `pos`, clamped into the string.
     /// The search string converts before the position, as the algorithm
     /// orders them.
-    pub(crate) fn includes(&self, search: Any, pos: Any) -> Result<bool, Any> {
-        Ok(self.index_of(search, pos)?.is_some())
+    pub(crate) fn includes(&self, search: Any, pos: Any) -> bool {
+        self.index_of(search, pos).is_some()
     }
 
     /// `String.prototype.indexOf(search, pos)`
     /// (<https://tc39.es/ecma262/#sec-string.prototype.indexof>): the first
     /// position at or after `pos`, clamped, where `ToString(search)` occurs.
     /// An empty search string is found at the clamped `pos` itself.
-    pub(crate) fn index_of(&self, search: Any, pos: Any) -> Result<Option<u32>, Any> {
+    pub(crate) fn index_of(&self, search: Any, pos: Any) -> Option<u32> {
         // The shared conversion calls a needle's own `toString`/`valueOf`,
         // answers a function's text and refuses a function without one
         // (`error::function_text`). Every search in this file
         // converts its needle here.
-        let needle = search.to_string()?;
-        let from = clamped(pos.to_integer_or_infinity()?, self.length());
-        Ok(self.find_from(&needle, from))
+        let needle = search.to_string();
+        let from = clamped(pos.to_integer_or_infinity(), self.length());
+        self.find_from(&needle, from)
     }
 
     /// `String.prototype.lastIndexOf(search, pos)`
@@ -45,44 +45,42 @@ impl String {
     /// position at or before `pos` where `ToString(search)` occurs. `pos` is
     /// `ToNumber`ed first and `NaN` means the end, so a passed `undefined`
     /// and no argument agree — unlike `Array`'s `lastIndexOf`.
-    pub(crate) fn last_index_of(&self, search: Any, pos: Any) -> Result<Option<u32>, Any> {
-        let needle = search.to_string()?;
-        let number = f64::from(pos.to_number()?);
+    pub(crate) fn last_index_of(&self, search: Any, pos: Any) -> Option<u32> {
+        let needle = search.to_string();
+        let number = f64::from(pos.to_number());
         let pos = if number.is_nan() {
             f64::INFINITY
         } else {
             f64::from(crate::vm::Number::from(number).to_integer_or_infinity())
         };
         let len = self.length();
-        let Some(last) = len.checked_sub(needle.length()) else {
-            return Ok(None);
-        };
+        let last = len.checked_sub(needle.length())?;
         let start = clamped(pos, len).min(last);
-        Ok((0..=start).rev().find(|&k| self.occurs_at(&needle, k)))
+        (0..=start).rev().find(|&k| self.occurs_at(&needle, k))
     }
 
     /// `String.prototype.endsWith(search, end)`
     /// (<https://tc39.es/ecma262/#sec-string.prototype.endswith>): whether
     /// `ToString(search)` occurs ending at `end`, clamped into the string, the
     /// length when `undefined`.
-    pub(crate) fn ends_with(&self, search: Any, end: Any) -> Result<bool, Any> {
-        let needle = search.to_string()?;
+    pub(crate) fn ends_with(&self, search: Any, end: Any) -> bool {
+        let needle = search.to_string();
         let len = self.length();
         let end = end
             .defined()
             .map(Any::to_integer_or_infinity)
-            .transpose()?
             .map_or(len, |k| clamped(k, len));
-        Ok(end
-            .checked_sub(needle.length())
-            .is_some_and(|k| self.occurs_at(&needle, k)))
+        end.checked_sub(needle.length())
+            .is_some_and(|k| self.occurs_at(&needle, k))
     }
 }
 
 #[cfg(test)]
 mod tests {
     use crate::vm::test::function::returns;
-    use crate::vm::{Any, String, ToAny, ToObject, error, unstable::bigint_any};
+    use crate::vm::{
+        Any, String, ToAny, ToObject, error, test::assert_throws, unstable::bigint_any,
+    };
 
     fn s(v: &str) -> Any {
         String::from_utf8(v).into()
@@ -98,50 +96,53 @@ mod tests {
     fn converts_a_needle_through_the_shared_conversion() {
         let f = || returns(1.0.to_any());
         let hay: String = String::from_utf8("function");
-        assert_eq!(
-            hay.index_of(f(), Any::undefined()),
-            Err(error::function_text())
+        assert_throws(
+            || hay.index_of(f(), Any::undefined()),
+            error::function_text(),
         );
         let c = returns(String::from_utf8("c").into());
         let own: Any = [(String::from_utf8("toString"), c)].to_object().to_any();
-        assert_eq!(hay.index_of(own, Any::undefined()), Ok(Some(3)));
+        assert_eq!(hay.index_of(own, Any::undefined()), Some(3));
     }
 
     #[test]
     fn index_of() {
         let abca: String = String::from_utf8("abca");
-        assert_eq!(abca.index_of(s("a"), Any::undefined()), Ok(Some(0)));
-        assert_eq!(abca.index_of(s("a"), n(1.0)), Ok(Some(3)));
-        assert_eq!(abca.index_of(s("z"), Any::undefined()), Ok(None));
-        assert_eq!(abca.index_of(s(""), n(9.0)), Ok(Some(4)));
-        assert_eq!(abca.index_of(s("abcab"), Any::undefined()), Ok(None));
-        assert_eq!(abca.includes(s("bc"), n(-5.0)), Ok(true));
+        assert_eq!(abca.index_of(s("a"), Any::undefined()), Some(0));
+        assert_eq!(abca.index_of(s("a"), n(1.0)), Some(3));
+        assert_eq!(abca.index_of(s("z"), Any::undefined()), None);
+        assert_eq!(abca.index_of(s(""), n(9.0)), Some(4));
+        assert_eq!(abca.index_of(s("abcab"), Any::undefined()), None);
+        assert!(abca.includes(s("bc"), n(-5.0)));
     }
 
     #[test]
     fn last_index_of() {
         let aa: String = String::from_utf8("aa");
-        assert_eq!(aa.last_index_of(s("a"), Any::undefined()), Ok(Some(1)));
-        assert_eq!(aa.last_index_of(s("a"), n(0.0)), Ok(Some(0)));
-        assert_eq!(aa.last_index_of(s("a"), n(f64::NAN)), Ok(Some(1)));
-        assert_eq!(aa.last_index_of(s("a"), n(-1.0)), Ok(Some(0)));
-        assert_eq!(aa.last_index_of(s(""), Any::undefined()), Ok(Some(2)));
-        assert_eq!(aa.last_index_of(s("aaa"), Any::undefined()), Ok(None));
+        assert_eq!(aa.last_index_of(s("a"), Any::undefined()), Some(1));
+        assert_eq!(aa.last_index_of(s("a"), n(0.0)), Some(0));
+        assert_eq!(aa.last_index_of(s("a"), n(f64::NAN)), Some(1));
+        assert_eq!(aa.last_index_of(s("a"), n(-1.0)), Some(0));
+        assert_eq!(aa.last_index_of(s(""), Any::undefined()), Some(2));
+        assert_eq!(aa.last_index_of(s("aaa"), Any::undefined()), None);
     }
 
     #[test]
     fn ends() {
         let abc: String = String::from_utf8("abc");
-        assert_eq!(abc.ends_with(s("b"), n(2.0)), Ok(true));
-        assert_eq!(abc.ends_with(s("c"), Any::undefined()), Ok(true));
-        assert_eq!(abc.ends_with(s("abc"), n(2.0)), Ok(false));
+        assert!(abc.ends_with(s("b"), n(2.0)));
+        assert!(abc.ends_with(s("c"), Any::undefined()));
+        assert!(!abc.ends_with(s("abc"), n(2.0)));
     }
 
     #[test]
     fn bigint_position_throws() {
         let abc: String = String::from_utf8("abc");
         let one: Any = bigint_any(1);
-        assert!(abc.index_of(s("a"), one.clone()).is_err());
-        assert!(abc.last_index_of(s("a"), one).is_err());
+        assert_throws(
+            || abc.index_of(s("a"), one.clone()),
+            error::bigint_to_number(),
+        );
+        assert_throws(|| abc.last_index_of(s("a"), one), error::bigint_to_number());
     }
 }

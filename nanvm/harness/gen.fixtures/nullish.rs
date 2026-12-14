@@ -7,9 +7,9 @@ use nanvm_lib::vm::{
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
-pub fn module() -> Result<Any, Any> {
+pub fn module() -> Any {
     static LITERAL_0: StaticString = ascii("default");
     static LITERAL_1: StaticString = ascii("a");
     static LITERAL_2: StaticString = ascii("x");
-    Ok([(String::from_static(&LITERAL_0), (Any::dot_index(&(Any::dot_index(&{ static VALUE: StaticObject = StaticObject(&[(&LITERAL_1, StaticAny::Nullish(Nullish::Null))]); Object::from_static(&VALUE).to_any() }, Index::String(&LITERAL_1)).end())?, Index::String(&LITERAL_2)).end())?)].to_object().to_any())
+    [(String::from_static(&LITERAL_0), Any::dot_index(&Any::dot_index(&{ static VALUE: StaticObject = StaticObject(&[(&LITERAL_1, StaticAny::Nullish(Nullish::Null))]); Object::from_static(&VALUE).to_any() }, Index::String(&LITERAL_1)).end(), Index::String(&LITERAL_2)).end())].to_object().to_any()
 }

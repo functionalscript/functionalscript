@@ -57,7 +57,7 @@ mod tests {
     fn adding_empty_still_converts_the_other_operand() {
         let empty = String::default().to_any();
         let expected = String::from_utf8("42").to_any();
-        assert_eq!((empty.clone() + 42.0.to_any()).unwrap(), expected);
-        assert_eq!((42.0.to_any() + empty).unwrap(), expected);
+        assert_eq!(empty.clone() + 42.0.to_any(), expected);
+        assert_eq!(42.0.to_any() + empty, expected);
     }
 }

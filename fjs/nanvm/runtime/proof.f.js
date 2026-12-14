@@ -32,7 +32,7 @@ export const proof = {
         assertOk(result)
         const [, rust] = virtual(state)(readUtf8File(rustPath))
         assert(assertOk(rust).includes('static LITERAL_1: StaticString = ascii("Object.x");') && assertOk(rust).includes('static LITERAL_2: StaticString = ascii("function x() { [native code] }");') && assertOk(rust).includes('text: Some(&LITERAL_2) }; StaticObject(&[(&LITERAL_1, StaticAny::Function(&ITEM_0))]) };'))
-        assert(assertOk(rust).includes('pub fn runtime() -> Result<Any, Any> {'))
+        assert(assertOk(rust).includes('pub fn runtime() -> Any {'))
         const [, edag] = virtual(state)(readUtf8File(edagPath))
         const data = assertOk(edag)
         assert(data.includes('\n/** @type {unknown} */\nconst $') && data.includes('[":","Object.x",["=>",0,[],1]]') && data.includes('[":","static",["=>",1,'))
