@@ -3,10 +3,7 @@
 use crate::vm::String;
 use std::cell::Cell;
 
-use crate::{
-    l0,
-    vm::{Any, BigInt, Constructor, Function, Nullish, ToAny, ToArray, ToObject, Values},
-};
+use crate::vm::{Any, BigInt, Constructor, Function, Nullish, ToAny, ToArray, ToObject, Values};
 
 thread_local! {
     static CLONES: Cell<usize> = const { Cell::new(0) };
@@ -237,13 +234,6 @@ fn logical_operators_decide_on_the_operand_they_hold() {
     let (kept, dropped) = (zero(), text());
     assert_eq!(borrowed(|| kept.logical_and(|| n(1.0))), zero());
     assert_eq!(borrowed(|| dropped.logical_and(|| n(1.0))), n(1.0));
-}
-
-#[test]
-fn l0_kind_borrows_an_owned_string() {
-    let text: Any = String::from_utf8("hello").into();
-    assert_eq!(borrowed(|| l0::kind(&text)), l0::Kind::String);
-    assert!(text.is_str("hello"));
 }
 
 #[test]

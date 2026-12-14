@@ -2,9 +2,8 @@
 
 The Rust runtime for FunctionalScript. Compiled modules, native callers and
 the generated operator corpus use the concrete types in `nanvm_lib::vm`.
-`Module` is `fn() -> Any`. The Rust value holds a tagged enum,
-and L0 exposes a NaN-boxed handle ABI. [VM](./src/vm/README.md) ·
-[L0](./src/l0/abi.rs)
+`Module` is `fn() -> Any`. The Rust value holds a tagged enum.
+[VM](./src/vm/README.md)
 
 VM operations, generated functions and modules return their values directly.
 A language `throw` or a VM error panics. A host can wrap a computation in
