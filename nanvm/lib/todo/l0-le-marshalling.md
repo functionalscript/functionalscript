@@ -1,7 +1,7 @@
 ## L0's little-endian marshalling, written once
 
 **Priority:** P3
-**Status:** superseded
+**Status:** open
 
 ### Problem
 
@@ -14,5 +14,5 @@ once per width, in `nanvm/lib/src/l0/abi.rs` and in the crate
 
 S7 retires both of those implementations
 ([retire-l0.md](../../todo/retire-l0.md)). Unifying their marshalling
-would rewrite code this repository is deleting. This file is closed
-with the crate; the remaining ABI goes in the second S7 pull request.
+would rewrite code this repository is deleting. The crate is gone;
+the remaining ABI goes in the second S7 pull request.
