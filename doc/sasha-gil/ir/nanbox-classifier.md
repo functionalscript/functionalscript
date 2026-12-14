@@ -175,3 +175,89 @@ N3b is an independent mathematical prototype, not production
 implementation. No repository tests run; Python script was
 temporary and the reproduction algorithm is recorded above.
 N4 crossing audit remains next independent investigation.
+
+
+## N3b independent reproduction (2026-12-14)
+
+A fresh Python execution reproduced all six node/depth results above.
+Use the executable N2 cube inventory, attaching logical labels:
+Number for finite and nonfinite numbers, Boolean for true/false,
+Undefined and Null for their singletons, String for short/static
+strings, BigInt for short bigint, and String/BigInt/Array/Object/Function
+for reference nibbles 4..8 and 9..D respectively.
+
+The following is the executed synthesis core (formatting expanded).
+Input cubes are triples (mask, value, label).
+
+```python
+def split(cs, p, q):
+    a, b = [], []
+    for m, v, label in cs:
+        if (v ^ q) & m & p:
+            b.append((m, v, label))
+            continue
+        free = p & ~m
+        while free:
+            bit = free & -free
+            free ^= bit
+            b.append((m | bit, v | ((q ^ bit) & bit), label))
+            m |= bit
+            v |= q & bit
+        a.append((m, v, label))
+    return a, b
+
+def labels(cs):
+    return {label for m, v, label in cs}
+
+def tree(cs, mode):
+    ls = labels(cs)
+    if len(ls) == 1:
+        return next(iter(ls))
+    candidates = {(1 << i, 1 << i) for i in range(64)}
+    if mode == 'M':
+        for m, v, label in cs:
+            for n, w, other in cs:
+                if label == other:
+                    p = m & n & ~(v ^ w)
+                    candidates.add((p, v & p))
+    best = None
+    for p, q in candidates:
+        a, b = split(cs, p, q)
+        if not a or not b:
+            continue
+        x, y = len(labels(a)), len(labels(b))
+        if mode == 'M' and x == y == len(ls):
+            continue
+        if mode == 'B' and len(a) == len(b) == len(cs):
+            continue
+        score = (max(x, y), x + y, max(len(a), len(b)),
+                 len(a) + len(b), -p if mode == 'B' else p, q)
+        if best is None or score < best[0]:
+            best = (score, p, q, a, b)
+    assert best
+    _, p, q, a, b = best
+    return p, q, tree(a, mode), tree(b, mode)
+
+def verify(cs, t):
+    if isinstance(t, str):
+        assert labels(cs) == {t}
+        return 0, 0
+    p, q, x, y = t
+    a, b = split(cs, p, q)
+    n, d = verify(a, x)
+    m, e = verify(b, y)
+    return 1 + n + m, 1 + max(d, e)
+```
+
+Run verify(cs, tree(cs, mode)) for B and M on the combined inventory,
+the inventory without IR references and static String, and the two
+top-nibble cubes A and B. The results were 100/17, 18/9, 141/17,
+12/5, 1/1, 1/1 respectively. The verifier shares the exact restriction
+primitive with synthesis; it is not an independently implemented
+oracle. The reproduction also checked all 4005 pair intersections
+and the N2 cardinality. No repository runtime was executed.
+
+N4 is a separate source audit, not a prerequisite for these finite
+mathematical results. Do not infer compatibility of actual provider
+crossings from classifier agreement. No new IR type form or production
+classifier replacement is proposed here.
