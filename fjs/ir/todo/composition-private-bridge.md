@@ -6,40 +6,15 @@
 ### Problem
 
 The [V3 experiment](../../../doc/sasha-gil/ir/representation-v3.md)
-composes two independently sealed packet providers with existing sealed
-types, `match`, and lifetime checks. Wire imports each provider's `bits`
-function, so an ordinary client of the provider ABI can observe the
-physical word. Today's import interface does not keep that bridge
-private to composition. A public word export is also easy to misuse as
-an unchecked cast from an integer to a nominal packet.
-
-The architecture approval is
-[direction.md on #4608](https://github.com/functionalscript/functionalscript/blob/677a51666d2d85930d1186df2953e07338b9bf01/doc/sasha-gil/ir/direction.md):
-recommendation B with a composition-private bridge, and no production
-checker change. The experiment obligations are in
-[representation-v3-decision.md](../../../doc/sasha-gil/ir/representation-v3-decision.md).
-The ordinary IR client interface has no public `bits`. The bridge is
-not a universal unchecked cast. Privacy, validity, construction
-authority, and ownership stay separate. Production `Any`, the generic
-checker, and the existing String and BigInt checks stay unchanged
-until a separate decision.
+composes independently sealed packet providers, but Wire imports their
+public `bits` functions. Today's import interface does not restrict
+that bridge to composition.
 
 ### Proposal
 
-Keep sealed IR for the value operations. ChatGPT owns the
-composition-private bridge design. This task does not author that
-design. Ordinary clients keep the typed provider interface and do not
-import `bits`.
-
-The obligation note names the checked facts (carrier, identity,
-disjointness, authorized conversion) and the trusted
-provider-implementation contract. The N4 audit keeps static
-representation compatibility, resource-domain compatibility, and
-semantic conversion as separate contracts. The bridge must not
-implicitly allocate, copy graphs, admit across instances, or recover
-from exceptions. Resource-protocol work and direction C stay out of
-this near-term B experiment. This task tests those limits. It does not
-migrate production encodings.
+Follow the approved direction B and the
+[experiment obligations](../../../doc/sasha-gil/ir/representation-v3-decision.md).
+ChatGPT owns the bridge design; this task records its acceptance checklist.
 
 ### Tasks
 
