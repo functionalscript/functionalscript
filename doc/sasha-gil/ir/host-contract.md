@@ -205,7 +205,7 @@ Each has a recommendation; nothing here is decided.
   [trap-text.md](../../../fjs/ir/todo/trap-text.md).
 - **C4. Host-visible exports.** A (recommended): the linker stops exporting
   `heap.enter`, `leave`, `note_throw`, `recover` and `park` (no host calls
-  them), so the export list is §4. B: keep them for proofs.
+  them), so the export list is §4. B: keep them for proofs. **Picked 2026-12-14: A.**
 - **C5. `keep()` and pins.** A (recommended): `keep()` adds the current pin
   counts to what it records (pins and keep compose), with a witness proof.
   B: forbid `keep()` while a pin is live (throw).
