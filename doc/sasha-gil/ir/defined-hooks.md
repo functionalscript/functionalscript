@@ -109,7 +109,7 @@ or `u(32)`) may name, as an interface's type does:
   parameter borrowed. It answers the bits of a new owner of the same
   value. They may differ from `b`: NaNVM's `dup_ref` gives the copy a
   handle of its own (it is `put(get(v))` in
-  [abi.rs](../../../nanvm/lib/src/l0/abi.rs)). So the result must be
+  `nanvm/lib/src/l0/abi.rs`, retired in S7). So the result must be
   used, and two owners of one value compare equal by `same`, not by
   their bits.
 - **`drop`**: a function of the module of signature `(b: B) -> unit`.

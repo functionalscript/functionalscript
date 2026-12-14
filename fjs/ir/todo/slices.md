@@ -371,7 +371,7 @@ Owner chose option A on each of four choices.
     Proved by the programs of [`spreads.f.js`](../from_fast/spreads.f.js)
     against JavaScript and by random spread programs.
 - [x] **NaNVM's `.wasm`** (12) in place of the JavaScript host.
-  - [x] **12a. NaNVM as the host** (#4035). [`nanvm/l0-wasm`](../../../nanvm/l0-wasm/src/lib.rs)
+  - [x] **12a. NaNVM as the host** (#4035). `nanvm/l0-wasm` (retired in S7)
     builds NaNVM's L0 ABI as a `.wasm` that exports `fjs:l0` by its
     names, its memory, and `reserve(size)`, which gives the loader a
     region for a module's data segments. The
@@ -392,7 +392,7 @@ Owner chose option A on each of four choices.
     then compares a misuse's reason on NaNVM, `l0.unit: not an index` say,
     as it does on the counting host. `enter` forgets an earlier text.
   - [x] **12c. Native rows in Rust** (#4038). The eleven `fjs:l1-native`
-    functions are [Rust in NaNVM](../../../nanvm/lib/src/l0/abi/native.rs),
+    functions were Rust in NaNVM (`nanvm/lib/src/l0/abi/native.rs`, retired in S7),
     over its handles and computed by its own operators, and
     `nanvm/l0-wasm` exports them by their names, so the NaNVM host passes
     them to a module in place of JavaScript's. A broken precondition traps
