@@ -13,12 +13,16 @@ physical word. Today's import interface does not keep that bridge
 private to composition. A public word export is also easy to misuse as
 an unchecked cast from an integer to a nominal packet.
 
-Sasha's [decision](../../../doc/sasha-gil/ir/representation-v3-decision.md)
-pursues recommendation B with a composition-private bridge. The ordinary
-IR client interface has no public `bits`. The bridge is not a universal
-unchecked cast. Privacy, validity, construction authority, and ownership
-stay separate. Production `Any`, the generic checker, and the existing
-String and BigInt checks stay unchanged until a separate decision.
+The architecture approval is
+[direction.md on #4608](https://github.com/functionalscript/functionalscript/blob/677a51666d2d85930d1186df2953e07338b9bf01/doc/sasha-gil/ir/direction.md):
+recommendation B with a composition-private bridge, and no production
+checker change. The experiment obligations are in
+[representation-v3-decision.md](../../../doc/sasha-gil/ir/representation-v3-decision.md).
+The ordinary IR client interface has no public `bits`. The bridge is
+not a universal unchecked cast. Privacy, validity, construction
+authority, and ownership stay separate. Production `Any`, the generic
+checker, and the existing String and BigInt checks stay unchanged
+until a separate decision.
 
 ### Proposal
 
@@ -27,7 +31,7 @@ selected provider to a minimal representation and authority descriptor
 and generate or admit a bridge that only that composition may use.
 Ordinary clients keep the typed provider interface.
 
-The decision record names the checked obligations (carrier, identity,
+The obligation note names the checked facts (carrier, identity,
 disjointness, authorized conversion) and the trusted
 provider-implementation contract. This task tests the privacy and
 conversion constraints. It does not migrate production encodings.
@@ -51,8 +55,10 @@ conversion constraints. It does not migrate production encodings.
 
 ### Related
 
-- [V3 decision](../../../doc/sasha-gil/ir/representation-v3-decision.md):
+- [V3 composition obligations](../../../doc/sasha-gil/ir/representation-v3-decision.md):
   checked-versus-trusted split and bridge constraints.
+- [Architecture direction on #4608](https://github.com/functionalscript/functionalscript/blob/677a51666d2d85930d1186df2953e07338b9bf01/doc/sasha-gil/ir/direction.md):
+  the architecture contract. This task does not restate it.
 - [V3 experiment](../../../doc/sasha-gil/ir/representation-v3.md):
   independent providers and the current public `bits` imports.
 - [Abstract value construction](./abstract-value-construction.md):

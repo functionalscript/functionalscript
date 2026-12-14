@@ -1,41 +1,29 @@
-# V3 · Composition decision B
+# V3 · Composition obligations
 
-Sasha Gil recorded this decision on 2026-12-14 against the
+The architecture approval already lives in
+[direction.md](https://github.com/functionalscript/functionalscript/blob/677a51666d2d85930d1186df2953e07338b9bf01/doc/sasha-gil/ir/direction.md)
+on [#4608](https://github.com/functionalscript/functionalscript/pull/4608),
+at `677a51666d2d85930d1186df2953e07338b9bf01`. That note is the
+architecture contract: recommendation B, sealed types, `match` and
+lifetime, deferred first-class packed and encoded types, a
+composition-private bridge, no public carrier projection for ordinary
+clients, and no production `Any` migration or weaker String and BigInt
+checks. The exact contract, privacy mechanism, verification obligation
+and production implementation stay open there.
+
+This note does not restate that contract. It records the experiment
+obligations for the next composition-private bridge, against the
 [V3 independent-provider experiment](./representation-v3.md) at
-`84ff4bfb0d1d96ba9c60dd9016a7976924a86d09`. The experiment asked whether
-to pursue recommendation B and whether a word bridge may stay on the
-provider ABI. [#4608](https://github.com/functionalscript/functionalscript/pull/4608)
-records the same direction on `chatgpt/ir-architecture-refresh`. This
-record is the owner's answer, including the checked-versus-trusted split
-and the bridge constraints. The exact descriptor fields, privacy
-mechanism, and production implementation stay open.
-
-## Decision
-
-Pursue recommendation B: minimal generic representation and authority
-descriptors for checkable static composition.
-
-Keep the existing sealed types, `match`, and lifetime analysis.
-First-class packed and encoded types stay deferred. No witness in V1–V3
-requires them.
-
-The next experiment is a composition-private bridge. The ordinary IR
-client interface does not expose public `bits`. The bridge is not a
-universal unchecked cast.
-
-Until a separate decision:
-
-- production `Any` stays unmigrated
-- the generic checker stays unchanged
-- existing String and BigInt checks stay at their current strength
+`84ff4bfb0d1d96ba9c60dd9016a7976924a86d09`.
 
 ## What is checked
 
-These facts are the composition contract. A later experiment has to
-show a checker, composition helper, or equivalent static gate for each
-row. The V3 proofs already refuse several of them with today's IR and
-the V2 disjointness helper; they are listed here as obligations, not as
-claims that a generic IR checker already owns them.
+These facts are the composition obligations for the next experiment.
+A later experiment has to show a checker, composition helper, or
+equivalent static gate for each row. The V3 proofs already refuse
+several of them with today's IR and the V2 disjointness helper; they
+are listed here as obligations, not as claims that a generic IR
+checker already owns them.
 
 | Obligation | Meaning | V3 evidence |
 | --- | --- | --- |
@@ -125,14 +113,12 @@ and `PacketB.bits`, and those are the only WASM imports. The words
 survive unchanged. That measurement stays valid evidence about cost. It
 is not the visibility rule going forward.
 
-## What this decision does not change
+## What this experiment does not authorize
 
 The generic checker, production `Any`, String packs, and BigInt signs
-are outside this step. The specialized String and BigInt checks stay
-until equivalent negative proofs exist. A descriptor that claims
-copyability does not replace address-free evidence. Production host
-stabilization still precedes further runtime migration, as
-[direction.md](./direction.md) records.
+stay outside this step. The holds on those checks are the ones
+`direction.md` records on #4608. This experiment does not change the
+production checker.
 
 ## Open items
 
