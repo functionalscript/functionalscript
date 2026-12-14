@@ -552,7 +552,7 @@ const namedDescriptor = (s, st) => {
 const functionBody = (s, fn, descriptor) => {
     // A shared prepared body can belong to distinct inline statics. Bind this occurrence's address.
     const self = descriptor === undefined || fn.self === null ? [] : [`${s.tokens.keyword('let')} _descriptor = &${descriptor};`]
-    const rest = fn.rest === null ? [] : [`${s.tokens.keyword('let')} ${binding(s, fn.rest)}: Any = Any::rest(_args, ${s.tokens.number(`${lengthOf(fn)}`)}).to_any();`]
+    const rest = fn.rest === null ? [] : [`${s.tokens.keyword('let')} ${binding(s, fn.rest)}: Any = Any::rest(_args, ${s.tokens.number(`${fn.parameters.length}`)}).to_any();`]
     const [lines, uses] = completedBlock(s, fn, 'function')
     const dynamicFrame = staticCaptures(s, fn) === undefined && (frameCaptures(fn).length > 0 || s.runtime !== null || carried(s, fn).length > 0)
     const frame = dynamicFrame ? [`${s.tokens.keyword('let')} _frame = Function::frame(_self);`] : []
