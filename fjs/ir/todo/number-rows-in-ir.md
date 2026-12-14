@@ -8,9 +8,9 @@ It is independent of steps 2 to 4.
 
 ### Problem
 
-These `fjs:l1-native` rows, which NaNVM's Rust answers
-([native/module.f.js](../native/module.f.js),
-`nanvm/lib/src/l0/abi/native.rs`), take or answer numbers:
+These `fjs:l1-native` rows, which NaNVM's Rust answered
+([native/module.f.js](../native/module.f.js);
+`nanvm/lib/src/l0/abi/native.rs` is retired in S7), take or answer numbers:
 `numberRemainder`, `numberShiftRight`, `numberAnd`, `numberToString` and
 `stringToNumber`. #4242 and #4281 already answer `%`, `>>` and `&` of small
 integers in the IR. The default runtime now covers the arithmetic rows. See the tasks below for conversions.

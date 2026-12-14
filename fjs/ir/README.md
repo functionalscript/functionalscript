@@ -552,9 +552,9 @@ const bytes = write(emit(unwrap(check({ imports: [], functions: [['max', max]], 
 
 ## What 12c adds
 
-- **L1's native rows in Rust**: the eleven `fjs:l1-native` functions are
-  [NaNVM's](../../nanvm/lib/src/l0/abi/native.rs), computed by its own
-  operators over its handles, and exported by
+- **L1's native rows in Rust**: the eleven `fjs:l1-native` functions were
+  NaNVM's (`nanvm/lib/src/l0/abi/native.rs`, retired in S7), computed by its
+  own operators over its handles, and exported by
   `nanvm/l0-wasm` (retired in S7), so on the NaNVM host
   a module calls them with no JavaScript between.
   `nanvm.test.mjs` compares them with

@@ -45,7 +45,7 @@ string wherever it crosses ([crossing.md](./crossing.md)).
   is its own box, and String's B variant reads its length and units with
   bit operations ([short-strings.md](./short-strings.md)). NaNVM decodes
   such a box into a string of its own whenever it takes one, in `unbox`
-  ([abi.rs](../../../nanvm/lib/src/l0/abi.rs)).
+  (`nanvm/lib/src/l0/abi.rs`, retired in S7).
 - **Long IR strings live in the heap.** A result of the IR's `concat` or
   `substring` that no short box holds is a reference of kind nibble 9 into
   a flat block (length, then units). `length`, `unit`, `concat` and
@@ -329,7 +329,7 @@ H3d linked the heap by default after the measure; the rows are in
   variant's long miss
 - [nan-box-patterns.md](./nan-box-patterns.md): the reference patterns and
   the `s` bit
-- [abi.rs](../../../nanvm/lib/src/l0/abi.rs): NaNVM's box, handles and
+- `nanvm/lib/src/l0/abi.rs` (retired in S7): NaNVM's box, handles and
   `unbox`
 - [l0/module.f.js](../../../fjs/ir/l0/module.f.js): L0's String and
   Containers functions and what each owns, and why `make_string` is no
