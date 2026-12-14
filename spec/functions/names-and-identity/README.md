@@ -31,7 +31,8 @@ const o = { make: () => 0 };
 export default (...a) => [hello === hello, hello === o.make, [hello, o.make][Number(a[0])] === hello];
 ```
 
-Called with `0` it returns `[true, false, true]`; called with `1`, `[true, false, false]`.
+In JavaScript, called with `0` it returns `[true, false, true]`; called with `1`, `[true, false, false]`.
+The second element compares two separately written functions of equal content, so an executor that shares equivalent functions may answer `true` there.
 
 ## Reference
 
