@@ -45,5 +45,5 @@ that spelling in the
 [PR #3167](https://github.com/functionalscript/functionalscript/pull/3167#issuecomment-6350745131).
 The earlier single-variable `let`/`while` subset was approved in
 [PR #2852](https://github.com/functionalscript/functionalscript/pull/2852#issuecomment-6136592213).
-The [capture compatibility record](#capture-compatibility) describes the
+The [capture compatibility record](./README.md#capture-compatibility) describes the
 extension's replacement of the earlier post-loop capture policy.
