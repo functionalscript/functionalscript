@@ -261,3 +261,54 @@ N4 is a separate source audit, not a prerequisite for these finite
 mathematical results. Do not infer compatibility of actual provider
 crossings from classifier agreement. No new IR type form or production
 classifier replacement is proposed here.
+
+
+## N4 preliminary crossing audit (2026-12-14)
+
+Source inspection of integration/ir, not an executed runtime proof.
+The branch is moving; these observations are not a complete pinned
+snapshot. Host source blob c68440a2ae33a5776644bacc546fd14852791010
+(fjs/ir/host/js/module.mjs), linker source blob
+0aaf7f77ba5af023f5e47beadcb361ed41b70b8d
+(fjs/ir/from_fast/link/module.f.js).
+
+Historical crossing.md describes H3c, not the current full heap
+configuration. Current Any hostKinds selects host functions alone
+for the full heap path. Do not confuse the combined N2 envelope with
+the admitted domain of every linked configuration.
+
+Observed contracts:
+- Any kind, dup/drop, same and root_constant are distinct operations.
+  Dynamic heap references route through Heap; final drop releases
+  held resources before freeing. Static strings are not counted.
+- deepAdmitOf passes immediate strings/bigints through, copies long
+  strings into IR memory, and uses big_alloc / limb writes / big_finish
+  for long bigints when the exports are available.
+- Containers use builders, memoize completed objects within one
+  admission pass, duplicate repeated references and refuse cycles.
+  Explicit catch paths release partial builders and prior batch owners.
+  This observation is not a proof of cleanup at every failure point.
+- admitHostObjects roots admitted IR values; a failed root acquisition
+  has a batch cleanup path. dropAdmitted returns the root's owner
+  for release.
+- irFunctionOwnerIn checks instance identity and live scope/handle
+  before duplicating a returned IR function. keepFunction extends
+  lifetime with a persistent root and pins reachable host references.
+  endScope and release revoke access and release held resources.
+- entered records entry depth and recovers to that depth on failure;
+  pending thrown values have a separate ownership transfer.
+- Linker host-only exports and bracketed entries are distinct.
+
+Design implication: distinguish static representation compatibility,
+resource-domain compatibility and semantic conversion. An authorized
+composition-private bridge for B should preserve the carrier and
+ownership obligations; it must not implicitly implement cross-instance
+admission, allocation, graph copying or exception recovery. Resource
+identity is not merely nominal type identity or equality of bits.
+The existing host function protocol is a concrete future resource
+contract witness for C, not a requirement to enlarge B.
+
+Remaining audit: pin a coherent source revision, trace extraction and
+all admission failure edges, inspect selected provider configurations
+and associated proofs, reconcile host codec acceptance with N2.
+No runtime changes, no tests executed, no claim of exhaustive audit.
