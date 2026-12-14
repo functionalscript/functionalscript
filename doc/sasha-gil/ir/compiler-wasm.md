@@ -1,6 +1,6 @@
 # Stable compiler through IR and WASM
 
-The stable CLI reaches normalized FAST and fails in the IR export selector.
+The [CLI adapter](#isolate-the-cli-entry) gets past export selection but timed out in lowering. The unmodified stable CLI reaches normalized FAST and fails in the IR export selector.
 The root exports both a command table and a dispatch result. The selector
 requires a function literal or a reference to a known function for each
 program export. A one-line array export reproduces the first refusal.
@@ -208,9 +208,7 @@ on a retry and inspect any diff before normalizing generated identifiers.
 
 ## Follow-up order
 
-1. Decide which entry the IR compiler should expose. Reduce the wrapper's
-   normalization cost or rerun it alone with stage tracing before changing
-   export selection. Recheck the array and factory cases independently.
+1. Profile the adapted lowering run before considering changes to export selection.
 2. Reduce the tokenizer function-value refusal and the ASCII initialization
    order failure separately. Re-run the linked probes before testing CLI
    effects. Neither runtime semantics nor host I/O was exercised by a
@@ -219,6 +217,50 @@ on a retry and inspect any diff before normalizing generated identifiers.
    exist, verify a tiny source file, then the path workload. Rotate fresh
    processes on an idle machine and compare outputs before reporting ratios.
 
-The largest successful WASM control was wrapped dispatch. No compiler
+The largest successful WASM control was adapted dispatch. No compiler
 workload ran in WASM. The first direct blocker was unsupported lowering,
 independent of the two preparation timeouts.
+
+## Isolate the CLI entry
+
+The program path through `lower` selects every export when L1 is present,
+even with an empty signature table. Removing just the array leaves
+`dispatch(commands)`, whose result is callable only at runtime. Accepting
+arbitrary computed values as functions would lose the static guarantee.
+
+The opt-in `--cli` probe keeps both exports during normalization and
+adds a unary forwarding closure whose frame captures the original main.
+This gives the normalizer two uses of the dispatch result. Before lowering,
+the probe requires shared references for both original exports, keeps
+the module statements and exposes only the forwarding function as main.
+Dispatch still runs at initialization. The adapter targets the exact
+stable export layout and unary NodeProgram convention. It leaves the
+general lowerer, production sources and host unchanged.
+
+```powershell
+Set-Content "$dir/cli.f.js" 'const dispatch = commands => x => commands[Number(x)]; export const commands = [1, 2]; export const main = dispatch(commands)'
+.\dev.ps1 node $probe "$dir/cli.f.js"
+.\dev.ps1 node $probe --cli "$dir/cli.f.js" '[0,1]' '[1,2]'
+.\dev.ps1 node $probe --cli fjs/stable.f.js
+```
+
+The adapted fixture emitted 71,738 bytes in 10.294 s under load and
+returned 1 then 2 on the same instance. It used 1,245,184 linear bytes
+and peaked at 200,312 KiB RSS. Its imports matched wrapped dispatch.
+
+Without the adapter the same fixture refused commands in 8.744 s.
+A separate source-only trial made commands private in a temporary copy
+of stable, initialized a local stable with dispatch and exported
+`options => stable(options)`. It was still in normalization at the 300 s
+cutoff (190.42 CPU seconds, 782,958,592 peak working set bytes).
+
+The full graph has a sequence before its export object. The adapter
+preserves each prefix and changes only the final value. The full run
+spent 5.390 s on preparation, 141.491 s resolving and 134.200 s
+normalizing. At 281.084 s the shared bindings passed the checks and
+3,680 statements entered lowering. I stopped the process at 900 s
+(677.70 CPU seconds, 758,624,256 peak working set bytes, exit 255).
+Type checking overlapped part of this run. Lowering ran for roughly
+619 s without returning a module or a diagnostic. The original selector
+refusal is avoided, but successful lowering remains unverified. A CPU
+profile of this stage is the next discriminating measurement.
