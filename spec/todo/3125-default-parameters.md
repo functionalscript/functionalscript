@@ -18,7 +18,7 @@ binding pattern. The semantics are JavaScript's, reached without a new
 EDAG node: a defaulted position reads its value once and lowers to
 `v === undefined ? value : v`, and a parameter from the first default on
 is read as the argument it is, past the function's `length`, which stays
-JavaScript's ([argument past length](../../fjs/edag/todo/argument-past-length.md)).
+JavaScript's.
 
 ### Problem
 
@@ -112,8 +112,7 @@ sentence that says so:
   to ([destructuring](../bindings/destructuring/README.md)). So the EDAG function's
   `length` is that count, and every parameter from the first default on is
   read past it: parameter `N` is `['arg', N]` whatever the `length`,
-  `undefined` where the caller passed fewer
-  ([argument past length](../../fjs/edag/todo/argument-past-length.md)).
+  `undefined` where the caller passed fewer.
   Where the source has a rest parameter of its own, they are read from the
   one per-call `['rest']` array instead
   ([named and rest parameters](./3120-parameters.md)): the `k`-th such
@@ -122,6 +121,16 @@ sentence that says so:
   lowering read every such parameter from the rest array, which gave a
   function with a default a rest array in the EDAG it did not have in the
   source, and an array to allocate at each call.
+
+  What that cost was measured with the compiler compiled to Rust and run
+  on `fjs/compiler/tokenizer`, the change (`4020f89a`) against its base
+  (`ff88ef37`) on one machine. `assert`, written
+  `(v, msg = 'assertion failed')`, took 4.27 s of a 304 s run before and
+  0.80 s of 306 s after, where Node takes 0.05 s and 0.02 s of 24 s. The
+  2.1 s the run spent building rest arrays is gone, and of the compiler's
+  own 7050 functions those with a rest parameter fell from 148 to 40. The
+  run as a whole did not change measurably: the saving is about 1% of it,
+  inside the spread between two runs.
 - **A default sees the scopes around the function and the parameters
   before it — never the body, never a later parameter.** JavaScript
   evaluates defaults in a scope of the parameters' own, between the
@@ -203,8 +212,15 @@ and the EDAG function stays well under it either way.
   forbid. `length` is part of the language.
 - **A default in the EDAG**, a fifth element of the function node or a
   node of its own: a schema change, two interpreters, the analysis, the
-  Rust writer, NaNVM and both serializers, for what the rest array and
-  `?:` give exactly.
+  Rust writer, NaNVM and both serializers, for what `['arg', N]` and
+  `?:` give exactly. `['arg', N, D]`, the argument or `D` where it is
+  `undefined`, was looked at again once `['arg', N]` read past the
+  `length`, with `D` a value that needs no evaluation — a literal, a
+  frame slot, an earlier argument, `['self']` — so that the source output
+  would write `(a, b = 42)` again. A default that computes, `a + 1` or
+  `1/a`, has to stay the conditional either way, evaluated only where
+  the argument is `undefined`, so the form would change only how the
+  simple ones are spelled. Not taken.
 - **A source rewrite before binding**, the default moved into the body:
   it resolves the default against the body's `const`s and a later
   parameter against the outer scope, both wrong values, above.
@@ -247,8 +263,7 @@ interpreter or VM work; one test shared by parameter and pattern defaults.
 **Drawbacks.** The outputs no longer spell what the source spelled, as with
 `if` and destructuring; a function with a default allocated a rest array at
 each call, a cost not optimized before it was measured and removed since,
-but beside a rest parameter
-([argument past length](../../fjs/edag/todo/argument-past-length.md)); and three valid
+but beside a rest parameter; and three valid
 spellings stay refused — a default reading a later parameter or itself,
 inside a function it writes too, and a body `const` shadowing a name a
 default reads — each a refusal rather than another value.

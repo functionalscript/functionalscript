@@ -221,7 +221,7 @@ the selected callable, not from the caller's argument count.
    `min(M, L)` with the corresponding supplied values. `['arg', N]` reads
    argument `N`, already validated with `0 <= N < 16`: a fixed position
    below `L`, and supplied position `N` or `undefined` at or past it
-   ([argument past length](../../fjs/edag/todo/argument-past-length.md));
+   ([default parameters](../todo/3125-default-parameters.md));
    missing values never cause an out-of-bounds read.
 2. Bind `['rest']` to a new array containing only supplied positions `L`
    through `M - 1`, with length `max(M - L, 0)`. Do not pad this array with
