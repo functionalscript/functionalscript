@@ -161,6 +161,9 @@ host recover does not free a cell an IR closure captured.
   `heap.recover_to(depth)` after reading the throw. At the top, a recover
   returns the Heap to depth 0: every owner born in the abandoned frames is
   freed, roots taken inside them are revoked, `hold` entries survive.
+  An IR throw notes the admit count at the throw. Recovery then revokes
+  only roots born after the call's mark and up to that count. A root the
+  host takes after the throw survives.
 - A throw while a throw is held is refused (`a throw after a throw`).
 
 **R8. Trap text.** An IR misuse or a failed check is a bare
