@@ -1,11 +1,19 @@
 # V3 · Independent packet providers
 
-**Decision requested.** Keep sealed IR for the value operations and try a
-small static contract at composition (B) when more than one provider can
-be selected. No new type former is needed for this example. The unresolved
-choice is whether a provider may expose a word bridge. If the word must
-remain opaque even to clients of the provider ABI, the bridge needs to be
-private to composition. Today's import interface does not enforce that.
+**Architecture approval recorded on #4608.** The owner's approval of
+recommendation B and a composition-private bridge is in
+[direction.md](https://github.com/functionalscript/functionalscript/blob/677a51666d2d85930d1186df2953e07338b9bf01/doc/sasha-gil/ir/direction.md)
+at `677a51666d2d85930d1186df2953e07338b9bf01`. This branch does not
+carry that architecture note. This note remains the experiment report:
+sealed IR for the value operations, a small static contract at
+composition when more than one provider can be selected, and no new
+type former for this example. The experiment exposed `bits` on the
+provider ABI. The approved direction keeps the word opaque to ordinary
+clients of that ABI, so the next bridge is private to composition.
+Today's import interface does not enforce that. The checked
+obligations, trusted provider contract, and bridge constraints for
+that experiment are in
+[representation-v3-decision.md](./representation-v3-decision.md).
 
 ## Integrated source
 
@@ -151,8 +159,11 @@ Heap.type_of require the corresponding host and Heap contracts. Neither
 classifier agreement nor a bit mask proves liveness. See [N2](./nanbox-formal.md)
 and [N3](./nanbox-classifier.md) for the partition work.
 
-Stop here for Sasha's choice on B and bridge visibility. No production
-checker, ownership, runtime or language change is proposed for merge here.
+The architecture approval is the #4608 `direction.md` note cited
+above. Experiment obligations are in
+[representation-v3-decision.md](./representation-v3-decision.md).
+No production checker, ownership, runtime or language change is
+proposed for merge here.
 
 ## Validation
 
