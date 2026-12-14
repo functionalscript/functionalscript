@@ -112,10 +112,10 @@ no longer need all of it):
 
 **lexical**
 
-- [ ] [`spec/lexical/comments/README.md`](../lexical/comments/README.md) — status, repository links
-- [ ] [`spec/lexical/identifiers/README.md`](../lexical/identifiers/README.md) — status, repository links
-- [ ] [`spec/lexical/string-escapes/README.md`](../lexical/string-escapes/README.md) — status, wording, repository links
-- [ ] [`spec/lexical/whitespace/README.md`](../lexical/whitespace/README.md) — status, repository links
+- [x] [`spec/lexical/comments/README.md`](../lexical/comments/README.md) — split: the dev notes are in its dev file
+- [x] [`spec/lexical/identifiers/README.md`](../lexical/identifiers/README.md) — split: the dev notes are in its dev file
+- [x] [`spec/lexical/string-escapes/README.md`](../lexical/string-escapes/README.md) — split: the dev notes are in its dev file
+- [x] [`spec/lexical/whitespace/README.md`](../lexical/whitespace/README.md) — split: the dev notes are in its dev file
 
 **modules**
 
