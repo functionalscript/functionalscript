@@ -46,6 +46,9 @@ const withConstants = (cs, fs = []) => ({ imports: l0, constants: cs, functions:
 /** An interface beside L0 whose only part is its constants. @type {(cs: NonNullable<Interface['constants']>) => Module} */
 const constantsOf = cs => importing({ abi: 'test:bad', types: [], constants: cs, functions: [] })
 
+/** The refusal of an unmarked host row that is L0's counting row. @type {(name: string) => string} */
+const unmarkedHost = name => `the functions L0's Ref.${name === 'fn_dup' ? 'dup_ref' : 'drop_ref'}, which counts ${name === 'fn_dup' ? 'dup' : 'drop'}, and Alias.${name}, which counts nothing, are both the import ${name} of fjs:host, and its names count on bits alike`
+
 export const proof = {
     samples: () => {
         const { functions, exports } = assertOk(check(samples))
@@ -1413,8 +1416,21 @@ export const proof = {
         assertEq(pw(lone('kind_ref', signature([['b', u(64)]], int(0n, 9n)))), "Alias.kind_ref is the import kind_ref of fjs:l0, which L0's Ref.kind_ref declares as (b: u(64)) -> int(0, 8), not (b: u(64)) -> int(0, 9)")
         /** `referencing`, and an interface `Alias` of `fjs:host` that names `name` by `s`. @type {(name: string, s: Signature) => Module} */
         const hosted = (name, s) => ({ ...referencing, imports: [...referencing.imports, ['Alias', { abi: 'fjs:host', types: [], functions: [[name, s]] }]] })
-        assertEq(pw(hosted('fn_dup', signature([['b', u(32)]], u(32)))), "Alias.fn_dup is the import fn_dup of fjs:host, which L0's Ref.dup_ref declares as (b: u(64)) -> u(64), not (b: u(32)) -> u(32)")
+        assertEq(pw(hosted('fn_dup', countsBits('dup', signature([['b', u(32)]], u(32))))), "Alias.fn_dup is the import fn_dup of fjs:host, which L0's Ref.dup_ref declares as (b: u(64)) -> u(64), not (b: u(32)) -> u(32)")
+        assertEq(pw(hosted('fn_drop', countsBits('drop', signature([['b', u(32)]], unit)))), "Alias.fn_drop is the import fn_drop of fjs:host, which L0's Ref.drop_ref declares as (b: u(64)) -> unit, not (b: u(32)) -> unit")
+        assertEq(pw(hosted('fn_same', signature([['a', u(64)]], bool))), "Alias.fn_same is the import fn_same of fjs:host, which L0's Ref.same_ref declares as (a: u(64), b: u(64)) -> bool, not (a: u(64)) -> bool")
+        assertOk(checkPlain(hosted('kind_ref', signature([['b', u(64)]], int(0n, 8n)))))
+        assertOk(checkPlain(hosted('fn_length', signature([['f', u(64)]], u(32)))))
+        // an unmarked host row is the same function as L0's counting row, imported beside Ref or alone
+        assertEq(pw(hosted('fn_dup', signature([['b', u(64)]], u(64)))), unmarkedHost('fn_dup'))
+        assertEq(pw(hosted('fn_drop', signature([['b', u(64)]], unit))), unmarkedHost('fn_drop'))
+        assertEq(pw({ ...hosted('fn_dup', signature([['b', u(64)]], u(64))), imports: [['Alias', { abi: 'fjs:host', types: [], functions: [['fn_dup', signature([['b', u(64)]], u(64))]] }]] }), unmarkedHost('fn_dup'))
+        assertEq(pw({ ...hosted('fn_dup', signature([['b', u(64)]], u(64))), functions: [...referencing.functions, ['f', fn([['b', u(64)]], u(64), () => call('Alias', 'fn_dup', [b]))]], exports: [...referencing.exports, 'f'] }), unmarkedHost('fn_dup'))
         assertOk(checkPlain(hosted('fn_dup', countsBits('dup', signature([['b', u(64)]], u(64))))))
+        assertOk(checkPlain({
+            ...hosted('fn_dup', countsBits('dup', signature([['b', u(64)]], u(64)))),
+            functions: [...referencing.functions.filter(([k]) => k !== 'dup'), ['dup', fn([['b', u(64)]], u(64), () => call('Alias', 'fn_dup', [get('b')]))]],
+        }))
         assertEq(pw({ ...referencing, imports: [['Alias', { abi: 'fjs:l0', types: [], constants: [['dup_ref', u(64)]], functions: [] }]] }), "the constant Alias.dup_ref and the function L0's Ref.dup_ref are both the import dup_ref of fjs:l0")
         // other functions of Ref, and its counting ones as the last term of each path, are the hooks' to call
         assertOk(checkPlain(with_([['dup', fn([['b', u(64)]], u(64), () => if_(r('same_ref', b, b), let_('k', r('kind_ref', b), () => if_(true_, r('dup_ref', b), b)), b))]])))
