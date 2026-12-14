@@ -21,7 +21,7 @@ import { emitA, emitB, isShort, pack, packEnabled, v1EnabledTags } from '../../.
 import { emit } from '../../../wasm/module.f.js'
 import { layoutOf } from '../../../wasm/testlib.mjs'
 import { any, array, func, l0 } from '../../module.f.js'
-import { admitHostObjects, counting, dropAdmitted, isIrObjectBits, plainObject } from './module.mjs'
+import { admitHostObjects, counting, dropAdmitted, isIrObjectBits, plainObject, programHost } from './module.mjs'
 import { loadCounting } from '../load.mjs'
 
 const string = only(any, 'string')
@@ -200,6 +200,22 @@ export const proof = {
         assertEq(h2.imports.same_ref(s0, s1), 1)
         h.imports.drop_ref(a0)
         assertEq(cells(h), '0:1,1:1')
+        // A program host keeps one cell of one function, so the same function is the same bits.
+        const f = () => 1
+        const program = programHost([f, f, () => 1])
+        const [f0, f1, g0] = program.first
+        assertEq(f0, f1)
+        assert(f0 !== g0)
+        assertEq(cells(program), '0:2,1:1')
+        program.imports.drop(f0)
+        assertEq(cells(program), '0:1,1:1')
+        program.imports.drop(f1)
+        program.imports.drop(g0)
+        assertEq(cells(program), '')
+        const again = program.own(f)
+        assert(again !== f0)
+        program.imports.drop(again)
+        assertEq(cells(program), '')
     },
     // The memory holds a module's data segments at data_base, past bytes that the host keeps, and make_string makes a cell
     // of the UTF-16 units at an address, the low byte of each first.

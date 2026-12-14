@@ -927,9 +927,13 @@ const dataBase = 0x100
  * {@link emitA} (control / proof host); NaNVM defaults to {@link emitB}.
  * Pass {@link emitB} for short emit on this host too.
  *
- * @type {(values: readonly unknown[], data?: number, entries?: number, stringEmit?: StringEmit, scratch?: number) => Counting}
+ * `program`, where given, is a host for a linked program: the same function
+ * is one cell, so the same bits (host contract R1). The test host leaves
+ * that off, and two admissions of one function stay two cells.
+ *
+ * @type {(values: readonly unknown[], data?: number, entries?: number, stringEmit?: StringEmit, scratch?: number, program?: boolean) => Counting}
  */
-export const counting = (values, data = 0, entries = 0, stringEmit = emitA, scratch = 0) => {
+export const counting = (values, data = 0, entries = 0, stringEmit = emitA, scratch = 0, program = false) => {
     /** The short encodings this host may make, and the most units any of them holds. */
     const enabledTags = enabledTagsOf(stringEmit)
     const maxLen = maxEnabledLen(enabledTags)
@@ -946,6 +950,12 @@ export const counting = (values, data = 0, entries = 0, stringEmit = emitA, scra
      */
     const pins = new Map()
     let next = 0n
+    /** A program's live cell of each host function. @type {Map<unknown, bigint>} */
+    const functions = new Map()
+    /** Forgets a program's cell of a host function once that cell is gone. @type {(h: bigint, value: unknown) => void} */
+    const forgetFunction = (h, value) => {
+        if (program && typeof value === 'function' && functions.get(value) === h) { functions.delete(value) }
+    }
     /** @type {(h: bigint) => { readonly value: unknown, readonly count: number }} */
     const cell = h => {
         const c = cells.get(h)
@@ -989,9 +999,18 @@ export const counting = (values, data = 0, entries = 0, stringEmit = emitA, scra
             const packed = packEnabled(unitsOf(value), enabledTags)
             if (packed[0] === 'ok') { return i64(packed[1]) }
         }
+        if (program && typeof value === 'function') {
+            const held = functions.get(value)
+            if (held !== undefined && cells.has(held)) {
+                const { count } = cell(held)
+                cells.set(held, { value, count: count + 1 })
+                return boxRef(held, valueKind(value))
+            }
+        }
         const h = next
         next = h + 1n
         cells.set(h, { value, count: 1 })
+        if (program && typeof value === 'function') { functions.set(value, h) }
         return boxRef(h, valueKind(value))
     }
     /** @type {(b: bigint) => unknown} */
@@ -1023,6 +1042,7 @@ export const counting = (values, data = 0, entries = 0, stringEmit = emitA, scra
         const { value, count } = cell(h)
         if (count === 1) {
             cells.delete(h)
+            forgetFunction(h, value)
         } else {
             cells.set(h, { value, count: count - 1 })
         }
@@ -1452,6 +1472,7 @@ export const counting = (values, data = 0, entries = 0, stringEmit = emitA, scra
                 freed.push([h, count - k])
                 if (k === 0) {
                     cells.delete(h)
+                    forgetFunction(h, value)
                 } else {
                     cells.set(h, { value, count: k })
                 }
@@ -1515,3 +1536,11 @@ export const counting = (values, data = 0, entries = 0, stringEmit = emitA, scra
         },
     }
 }
+
+/**
+ * A counting host for a linked program: the same host function is one cell.
+ *
+ * @type {(values: readonly unknown[], data?: number, entries?: number, stringEmit?: StringEmit, scratch?: number) => Counting}
+ */
+export const programHost = (values, data = 0, entries = 0, stringEmit = emitA, scratch = 0) =>
+    counting(values, data, entries, stringEmit, scratch, true)
