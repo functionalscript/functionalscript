@@ -38,10 +38,23 @@ A first number, from the measurement of
 [a default beside a rest parameter](../../../spec/todo/3125-default-parameters.md):
 a loop of 10 000 000 rounds, each calling a module-scope
 `(a, b = 1) => a + b` twice, takes 2.34–2.36 s compiled to Rust and
-0.045–0.056 s in Node on the same machine, at `73d80ae7`. That is the
-whole call, about 117 ns a call with the loop around it; what part of it
-the indirection described above is has not been separated from the
-arguments' array and the arithmetic.
+0.045–0.056 s in Node on the same machine, at `73d80ae7`. That is about
+117 ns a call with the loop around it, and a profile of the executable
+(`perf`, 2 000 samples a second) gives the call little of it:
+
+| share of samples | where |
+|---|---|
+| 76% | `+` and `-`: four and one a round, about 40 ns and 20 ns each |
+| 11% | copying and dropping values |
+| 7% | the path of a call: `call_refs`, `call_args`, and the reads of the arguments |
+| 5% | the callee's own body |
+| 2% | the loop |
+
+The callee there is a function no frame holds, so the output names it
+(`Any::call_refs(&Function::from_static(&FUNCTION_6).to_any(), &[…])`),
+and the 7% is about 8 ns a call. Calling the closure directly can win no
+more than that, and until the arithmetic costs less it would not show in
+a measurement.
 
 ### Related
 

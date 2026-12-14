@@ -167,10 +167,14 @@ sentence that says so:
   output made and called for the default cost eight times that. For
   scale on the same machine and runs: the same loop calling
   `(a, b = 1) => a + b` takes 2.34–2.36 s natively and
-  `(a, ...r) => a + r.length` 3.40–3.49 s, each 0.045–0.056 s in Node. So
-  a rest array is about a third of what such a call costs natively, and
-  the call itself the rest
-  ([direct calls](../../fjs/edag/todo/direct-calls.md)).
+  `(a, ...r) => a + r.length` 3.40–3.49 s, each 0.045–0.056 s in Node.
+  The call is not where the rest of the native time goes. A profile of
+  the same executable puts 76% of the plain loop in `+` and `-`, which
+  take two numbers through `ToPrimitive` and `ToNumeric` before they add
+  them, 11% in copying and dropping values, and 7% in the path of a call
+  ([direct calls](../../fjs/edag/todo/direct-calls.md)). In the measured
+  program `+` and `-` are about 62%, the rest array about 11%, allocated
+  where it is empty too, and the read of `.length` about 10%.
 - **A default sees the scopes around the function and the parameters
   before it — never the body, never a later parameter.** JavaScript
   evaluates defaults in a scope of the parameters' own, between the
