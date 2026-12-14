@@ -34,6 +34,15 @@ direct call of that literal's closure, the arguments built as the array
 they are, and nothing else changes: the slot keeps the value for the
 reads that need one.
 
+A first number, from the measurement of
+[a default beside a rest parameter](../../../spec/todo/3125-default-parameters.md):
+a loop of 10 000 000 rounds, each calling a module-scope
+`(a, b = 1) => a + b` twice, takes 2.34–2.36 s compiled to Rust and
+0.045–0.056 s in Node on the same machine, at `73d80ae7`. That is the
+whole call, about 117 ns a call with the loop around it; what part of it
+the indirection described above is has not been separated from the
+arguments' array and the arithmetic.
+
 ### Related
 
 - [`../rust/module.f.js`](../rust/module.f.js): the printer, and

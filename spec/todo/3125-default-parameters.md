@@ -115,13 +115,19 @@ sentence that says so:
   `undefined` where the caller passed fewer.
   Where the source has a rest parameter of its own, they are parameters
   all the same, and the function's `option` counts them, so its `['rest']`
-  is the arguments after them
-  ([the rest array after optional parameters](../../fjs/edag/todo/rest-after-optional-parameters.md)).
-  Before that node such a parameter read `rest[k]` and the rest parameter
-  bound `rest.slice(n)`; and the first lowering read every parameter with
-  a default from the rest array, rest parameter or not, which gave a
-  function with a default a rest array in the EDAG it did not have in the
-  source, and an array to allocate at each call.
+  is the arguments after them: `(a, b = 1, ...r) => …` is
+  `['=>', 1, [], …, 1]`, the fifth element how many parameters stand
+  between the `length` and the rest array
+  ([nodes](../../fjs/edag/README.md#nodes)). That is all `option` says:
+  the default stays the test in the body, so no pass over a function's
+  code has a second place to look. The compiler writes one only for a
+  function that has both a parameter past its `length` and a rest
+  parameter it reads.
+  Before that element such a parameter read `rest[k]` and the rest
+  parameter bound `rest.slice(n)`; and the first lowering read every
+  parameter with a default from the rest array, rest parameter or not,
+  which gave a function with a default a rest array in the EDAG it did
+  not have in the source, and an array to allocate at each call.
 
   What that cost was measured with the compiler compiled to Rust and run
   on `fjs/compiler/tokenizer`, the change (`4020f89a`) against its base
@@ -132,6 +138,39 @@ sentence that says so:
   own 7050 functions those with a rest parameter fell from 148 to 40. The
   run as a whole did not change measurably: the saving is about 1% of it,
   inside the spread between two runs.
+
+  What a default beside a rest parameter cost was measured on a program
+  of its own, no module of the repository having one (at `c306af37`, 20
+  arrow functions in the tracked sources do, 19 in proofs and one in
+  [the specification's sample](../functions/parameters/sample.f.js)):
+
+  ```js
+  const f = (a, b = 1, ...r) => a + b + r.length
+  const run = (i, s) => i === 0 ? s : run(i - 1, s + f(i) + f(i, 2, 3, 4))
+  export default n => run(n, 0)
+  ```
+
+  The compiler makes `run` a loop and keeps both calls of `f`. The
+  program was compiled by the lowering that writes the parameter
+  (`73d80ae7`) and by its base (`c9627ad1`), and the two were timed in
+  turn on one machine, an x86-64 Xeon at 2.30 GHz, five runs each of
+  `n` = 10 000 000, which is 20 000 000 calls of `f`:
+
+  | | before | after |
+  |---|---|---|
+  | Rust output, built with rustc 1.100.1 in release, both in one executable | 5.99–6.09 s | 4.09–4.17 s |
+  | JavaScript output, in Node 26.15.0 | 0.35–0.40 s | 0.045–0.050 s |
+
+  Natively a call lost about 95 ns of 300, the element read and the
+  second array. In Node the output is now what the source's own `f`
+  takes in the same loop, 0.045–0.051 s, where the function the old
+  output made and called for the default cost eight times that. For
+  scale on the same machine and runs: the same loop calling
+  `(a, b = 1) => a + b` takes 2.34–2.36 s natively and
+  `(a, ...r) => a + r.length` 3.40–3.49 s, each 0.045–0.056 s in Node. So
+  a rest array is about a third of what such a call costs natively, and
+  the call itself the rest
+  ([direct calls](../../fjs/edag/todo/direct-calls.md)).
 - **A default sees the scopes around the function and the parameters
   before it — never the body, never a later parameter.** JavaScript
   evaluates defaults in a scope of the parameters' own, between the
@@ -221,7 +260,31 @@ and the EDAG function stays well under it either way.
   would write `(a, b = 42)` again. A default that computes, `a + 1` or
   `1/a`, has to stay the conditional either way, evaluated only where
   the argument is `undefined`, so the form would change only how the
-  simple ones are spelled. Not taken.
+  simple ones are spelled. Not taken. It is ambiguous besides:
+  `['?:', cond, ['arg', 3, 42], ['arg', 3, 90]]` is one parameter with two
+  defaults, which no parameter list spells.
+- **The defaults on the function node, `option?: Exps`**: one expression
+  for each parameter past the `length`, evaluated at the call before the
+  body, the body holding no test. Implemented as far as the node and FAST
+  in [#4609](https://github.com/functionalscript/functionalscript/pull/4609)
+  and [#4612](https://github.com/functionalscript/functionalscript/pull/4612),
+  closed for this. A function's code was then in two places, and every
+  pass over it had to cover both: an entry was a scope of its own in the
+  analysis, in both interpreters and in sharing; precompute, loop recovery
+  and counted evaluation kept a function with an entry as it was; the
+  inliner, the Rust writer and the IR refused one with a real default; and
+  the conversion to FAST had to write each entry back as a test at the
+  body's start. What it bought over a count was the default spelled in the
+  output, for a primitive, which changes nothing a call costs.
+- **The count on every function with a parameter past its `length`**:
+  the parameter list read off the node, and `['arg', N]` bounded by it.
+  Without a rest parameter the count changes nothing the function
+  computes, so it is written only beside one.
+- **The start on the read, `['rest', N]`**: no change to the function
+  node, and ambiguous as `['arg', N, D]` is:
+  `['?:', cond, ['rest', 5], ['rest', 6]]` is one rest parameter with two
+  starts. A rule against it would be a check of the whole body, where a
+  number on the node cannot say it.
 - **A source rewrite before binding**, the default moved into the body:
   it resolves the default against the body's `const`s and a later
   parameter against the outer scope, both wrong values, above.
@@ -299,8 +362,8 @@ default reads — each a refusal rather than another value.
 - [Named and rest parameters](./3120-parameters.md) — the parameter list
   this extends, and the `length` / `arg` / `rest` contract the lowering
   reads through.
-- [The rest array after optional parameters](../../fjs/edag/todo/rest-after-optional-parameters.md)
-  — what gives a default beside a rest parameter a parameter of its own,
+- [The function node](../../fjs/edag/README.md#nodes) — its `option`,
+  which gives a default beside a rest parameter a parameter of its own,
   where it was an element of the rest array.
 - [Destructuring](../bindings/destructuring/README.md) — the patterns whose defaults
   this designs with the parameters', as it asks.

@@ -40,7 +40,7 @@
   `(a = undefined, ...r) => …` with the test, the graph's function saying
   how many such parameters stand before its rest array
   ([default parameters](../../todo/3125-default-parameters.md),
-  [the rest array after optional parameters](../../../fjs/edag/todo/rest-after-optional-parameters.md)).
+  [the function node](../../../fjs/edag/README.md#nodes)).
 - `f.length` is the number of fixed parameters, including unused ones and
   counting a pattern as one, before the first parameter with a default,
   as JavaScript's is: `((a, b = 1, c) => 0).length` is `1`. A default
