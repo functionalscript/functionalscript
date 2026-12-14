@@ -117,7 +117,7 @@ import { at, empty, fromEntries, setReplace } from '../../types/ordered_map/modu
 import { asInt, bool, brandOfName, brandWidth, collect, compareIn, definedBy, equal, f64, f64c, fits, inside, int, interfacesOf, isCopy, isOwn, never, product, u, unit } from '../module.f.js'
 import { quote, show } from '../print/module.f.js'
 import { checkOwned } from './owned/module.f.js'
-import { memory, ref } from '../l0/module.f.js'
+import { hostRename, memory, ref } from '../l0/module.f.js'
 import { SHORT_BIGINT, SHORT_MOST } from '../runtime/box/module.f.js'
 import { fields as stringFields } from '../runtime/string/ir.f.js'
 import { patterns as stringPatterns } from '../runtime/string/short.f.js'
@@ -1576,8 +1576,11 @@ const globalOf = (env, t) => {
     return d[0] === 'ok' ? d[1].carrier : null
 }
 
+/** The `Ref` pairs of the host rename, which the signature and marker checks read back to L0. */
+const refRename = hostRename.filter(([module]) => module === ref[0])
+
 /** The L0 `Ref` name of a host function, or `member` where the name is already `Ref`'s or is no `Ref` function. @type {(member: string) => string} */
-const refName = member => member === 'fn_dup' ? 'dup_ref' : member === 'fn_drop' ? 'drop_ref' : member === 'fn_same' ? 'same_ref' : member
+const refName = member => refRename.find(([, , host]) => host === member)?.[1] ?? member
 
 /** The ABI and member that counting-marker agreement treats as one host function. @type {(abi: string, member: string) => readonly [string, string]} */
 const sameHost = (abi, member) => {
