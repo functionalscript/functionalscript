@@ -3,7 +3,7 @@
 **Priority:** P3
 **Status:** wip — the design decided by the task owner in the
 [working session](https://claude.ai/code/session_01Q2nX9rfyUnTcza9YdHDY5j);
-the node in progress
+the node is in, source lowering does not write it yet
 
 ### Problem
 
@@ -122,7 +122,13 @@ The details these leave open, proposed here:
   `Any::rest(_args, parameters.length)` where it passes `length` now. The
   VM takes the start already.
 - **Everything else** — precompute, the inliners, loop recovery, sharing —
-  needs nothing: a default is the generic code it was.
+  needs no logic: a default is the generic code it was. What a pass that
+  rebuilds a function node owes is the element itself, and the type
+  system does not ask for it: a node rebuilt as four elements is a valid
+  function with its rest array moved. `arrow` and `member` in
+  [`../module.f.js`](../module.f.js) build a function and a group member
+  of their parts, with the `option` or without the place, and every
+  rebuild goes through them.
 
 ### Rejected alternatives
 
@@ -179,11 +185,15 @@ function. What a call of one costs before and after is to be measured.
 
 ### Tasks
 
-- [ ] The node: `Function` and `GroupMember` in
-      [`../types.ts`](../types.ts), the schema, the analysis's check,
+- [x] The node: `Function` and `GroupMember` in
+      [`../types.ts`](../types.ts), each the two closed tuples the
+      schema checks, the analysis's check,
       the fixed arguments of a call in `host/call` and both interpreters,
       function values and their text, and `from_fast` and `to_fast`
       between the node and FAST's `length`, with the Rust writer's start.
+      Nothing writes an `option` yet but a graph built by hand:
+      source lowering gives no function a parameter past its `length`
+      beside a rest.
 - [ ] Source lowering writes a parameter for a default beside a rest
       parameter; the element read and `rest.slice(n)` go, and the
       generated files are written again.

@@ -85,7 +85,7 @@ import { isNegativeZero } from '../../types/number/is_negative_zero/module.f.js'
 import { fromValues, has } from '../../types/set/module.f.js'
 import { entry as ownEntry } from '../../types/object/entry/module.f.js'
 import { error, ok } from '../../types/result/module.f.js'
-import { isIntrinsic, isStatic, mapItems, mapSteps, stepOperands as edagStepOperands } from '../module.f.js'
+import { arrow, fixed, isIntrinsic, isStatic, mapItems, mapSteps, member, stepOperands as edagStepOperands } from '../module.f.js'
 import { sharedNodesOf } from '../sharing/module.f.js'
 
 /** A walk that has added nothing, and merges twins where `merges` says. @type {(merges: boolean) => _State} */
@@ -258,6 +258,20 @@ const o3 = walk => scope => (state, [tag, a, b, c]) => {
     return [v, [tag, x, y, z]]
 }
 
+/**
+ * The state with a function's metadata checked: its `length` an index, and
+ * its `option`, where it has one, a positive one — a function with no
+ * parameter between its `length` and its rest array has none.
+ *
+ * @type {(state: _State, length: number, option: number | undefined) => _State}
+ */
+const metadataChecked = (state, length, option) => {
+    const problem = !isIndex(length) ? 'invalid function length'
+        : option !== undefined && (!isIndex(option) || option === 0) ? 'invalid function option'
+        : null
+    return problem === null ? state : { ...state, problem: state.problem ?? problem }
+}
+
 /** @type {_Handlers} */
 const handlers = {
     undefined: o0,
@@ -357,25 +371,22 @@ const handlers = {
     // this node opens, so its entries name this node as their scope and
     // come before it, as operands come before the node that holds them.
     '=>': walk => scope => (state, e) => {
-        const [, length, slots, body] = e
-        const checked = isIndex(length) ? state : {
-            ...state, problem: state.problem ?? 'invalid function length',
-        }
-        const [t, f] = each(walk(scope))(checked, slots)
+        const [, length, slots, body, option] = e
+        const [t, f] = each(walk(scope))(metadataChecked(state, length, option), slots)
         const [u, b] = walk({ node: e, parent: scope, index: -1, root: body })(t, body)
-        return [u, ['=>', length, f, b]]
+        return [u, arrow(length, f, b, option)]
     },
     group: walk => scope => (state, group) => {
         const [, slots, members] = group
         const [captured, frame] = each(walk(scope))(state, slots)
         let current = captured
-        /** @type {readonly (readonly [number, Operand])[]} */
+        /** @type {readonly (readonly [number, Operand] | readonly [number, Operand, number])[]} */
         let bodies = []
         for (let index = 0; index < members.length; index += 1) {
-            const [length, body] = members[Number(index)]
+            const [length, body, option] = members[Number(index)]
             const [next, root] = walk({ node: group, parent: scope, index, root: body })(current, body)
-            current = isIndex(length) ? next : { ...next, problem: next.problem ?? 'invalid function length' }
-            bodies = [...bodies, [length, root]]
+            current = metadataChecked(next, length, option)
+            bodies = [...bodies, member(length, root, option)]
         }
         return [current, ['group', frame, bodies]]
     },
@@ -598,8 +609,8 @@ export const restoreNode = (exps, node) => {
         case '{}': { return ['{}', node[1].map(p => p[0] === '...'
             ? ['...', restore(exps, p[1])]
             : [':', restore(exps, p[1]), restore(exps, p[2])])] }
-        case '=>': { return ['=>', node[1], node[2].map(x => restore(exps, x)), restore(exps, node[3])] }
-        case 'group': { return ['group', node[1].map(x => restore(exps, x)), node[2].map(([length, body]) => [length, restore(exps, body)])] }
+        case '=>': { return arrow(node[1], node[2].map(x => restore(exps, x)), restore(exps, node[3]), node[4]) }
+        case 'group': { return ['group', node[1].map(x => restore(exps, x)), node[2].map(([length, body, option]) => member(length, restore(exps, body), option))] }
         case ',': { return [',', node[1].map(x => restore(exps, x))] }
         case '()': { return ['()', restore(exps, node[1]), restoreItems(exps, node[2])] }
         case '?.()': {
@@ -720,6 +731,17 @@ const withinScope = (scope, root, i) => {
 }
 
 /**
+ * What a function's `length` and `option` fail of the language's limit,
+ * which is on the parameters before the rest array, the ones `option`
+ * counts included.
+ *
+ * @type {(length: number, option: number | undefined) => string | null}
+ */
+const limitError = (length, option) => length > maxLength ? `a function length above ${maxLength}`
+    : fixed(length, option) > maxLength ? `more than ${maxLength} parameters before the rest`
+    : null
+
+/**
  * Validate invocation bindings after scopes have been assigned, and each
  * function's length against the language's limit. Analysis also serves
  * isolated compiler fragments, so executable consumers use {@link checked}
@@ -742,10 +764,14 @@ const bindingError = ({ nodes, scope, member, root: program }, root = -1) => {
         if (node[0] === 'args' && owner !== null) { return 'module args in a function' }
         if (node[0] === 'rest' && owner === null) { return 'the arguments outside a function' }
         if (node[0] === 'self' && owner === null) { return 'self outside a function' }
-        if (node[0] === '=>' && node[1] > maxLength) { return `a function length above ${maxLength}` }
+        if (node[0] === '=>') {
+            const problem = limitError(node[1], node[4])
+            if (problem !== null) { return problem }
+        }
         if (node[0] === 'group') {
             if (node[2].length < 2) { return 'a group needs at least two functions' }
-            if (node[2].some(([length]) => length > maxLength)) { return `a function length above ${maxLength}` }
+            const problem = node[2].reduce((/** @type {string | null} */ found, [length, , option]) => found ?? limitError(length, option), null)
+            if (problem !== null) { return problem }
             if (program instanceof Array && program[1] === i) { return 'a group is not a value' }
         }
         if (node[0] === 'fn') {

@@ -24,6 +24,7 @@ import { generate } from '../../../types/array/module.f.js'
 import { empty as noExps, mapGet, mapSet } from '../../../types/map/module.f.js'
 import { empty as none } from '../../../types/ref_map/module.f.js'
 import { ok, unwrap } from '../../../types/result/module.f.js'
+import { arrow } from '../../module.f.js'
 import { identityAnalysis, operandsOf, ownOperandsOf, restoreNode } from '../../analysis/module.f.js'
 import { call } from '../call/module.f.js'
 import { eachWith, invoke } from '../memo/module.f.js'
@@ -111,7 +112,7 @@ export const single = (length, first, body) => {
         } else if (node[0] === '=>') {
             // Two slots of a function the body makes hold one value where
             // both read one slot of this one.
-            const [, innerLength, innerSlots, innerBody] = node
+            const [, innerLength, innerSlots, innerBody, innerOption] = node
             const reads = innerSlots.map((x, j) => {
                 const slot = x instanceof Array ? nodes[Number(x[1])] : null
                 return slot !== null && slot[0] === 'frame' ? place(slot[1]) : -1 - j
@@ -126,10 +127,10 @@ export const single = (length, first, body) => {
                 const before = built
                 const [innerKept, merged] = inner
                 changed = true
-                built = mapSet(built, i, ['=>', innerLength, innerKept.map(k => {
+                built = mapSet(built, i, arrow(innerLength, innerKept.map(k => {
                     const x = innerSlots[Number(k)]
                     return x instanceof Array ? at(before, x[1]) : x
-                }), merged])
+                }), merged, innerOption))
             }
         } else {
             built = mapSet(built, i, rebuilt(built, exps, node, i))
@@ -220,7 +221,7 @@ export const reduceWith = (each, literal) => {
             } else if (node[0] === '=>') {
                 // A slot is known where it is a primitive or a closed node
                 // that answered; the function is reduced over those.
-                const [, innerLength, innerSlots, innerBody] = node
+                const [, innerLength, innerSlots, innerBody, innerOption] = node
                 const known = innerSlots.map(x => {
                     if (!(x instanceof Array)) { return ok(x) }
                     const at = reached.indexOf(x[1])
@@ -247,7 +248,7 @@ export const reduceWith = (each, literal) => {
                         }
                     }
                     changed = true
-                    built = mapSet(built, i, ['=>', innerLength, handed, reduced])
+                    built = mapSet(built, i, arrow(innerLength, handed, reduced, innerOption))
                 }
             } else {
                 built = mapSet(built, i, rebuilt(built, exps, node, i))
@@ -315,13 +316,13 @@ const literal = value => value === undefined ? ['undefined']
  */
 const closure = (runtime, steps) => {
     const reduce = reduceWith(eachWith(runtime, steps), literal)
-    return (fn, [, length, captures, body]) => {
+    return (fn, [, length, captures, body, option]) => {
         const reduced = reduce(length, captures, [], body)
         if (reduced === null) { return fn }
         const [kept, lifted, result] = reduced
         /** @type {Values} */
         const all = [...captures, ...lifted]
-        return described(['=>', length, kept.map(i => all[Number(i)]), result])
+        return described(arrow(length, kept.map(i => all[Number(i)]), result, option))
     }
 }
 
@@ -342,10 +343,10 @@ const values = fn => {
         const description = value()
         switch (description[0]) {
             case '=>': {
-                const [, length, captures, body] = description
+                const [, length, captures, body, option] = description
                 const [next, slots] = each(walk)(seen, captures)
                 /** @type {Closure} */
-                const over = ['=>', length, slots, body]
+                const over = arrow(length, slots, body, option)
                 const [last, result] = same(captures, slots) ? fn(next, value, description) : fn(next, described(over), over)
                 return answer(last, value, result)
             }
@@ -403,11 +404,11 @@ const values = fn => {
  * (`single`). Nothing is evaluated, so it
  * ends on any value.
  */
-const once = values((seen, fn, [, length, slots, body]) => {
+const once = values((seen, fn, [, length, slots, body, option]) => {
     // by SameValue, never by which node holds the value: `0` and `-0` are
     // two, and a member of a group is one whichever function stands for it
     const merged = single(length, slots.map(value => slots.findIndex(other => is(other, value))), body)
-    return [seen, merged === null ? fn : described(['=>', length, merged[0].map(i => slots[Number(i)]), merged[1]])]
+    return [seen, merged === null ? fn : described(arrow(length, merged[0].map(i => slots[Number(i)]), merged[1], option))]
 })
 
 /**

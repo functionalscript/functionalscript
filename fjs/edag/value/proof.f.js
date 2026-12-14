@@ -56,6 +56,9 @@ export const proof = /** @type {const} */ ({
         reject(['group', [], [[0, 1], [0, 2]]])
         accept(['=>', 1, [2], ['+', ['frame', 0], ['arg', 0]]])
         accept(['=>', 0, [['[]', [1]], ['=>', 0, [], 2]], ['rest']])
+        // a function value carries its `option`, and a group member its own
+        accept(['=>', 1, [], ['rest'], 2])
+        accept(['fn', ['group', [], [[0, ['rest'], 1], [1, ['self', 0]]]], 0])
         // A nested function's slots are expressions in the invocation body,
         // even though captures of the already evaluated outer value are not.
         accept(['=>', 1, [], ['=>', 0, [['+', ['arg', 0], 1]], ['frame', 0]]])
@@ -86,6 +89,7 @@ export const proof = /** @type {const} */ ({
         assertOk(validate(property)([':', 'x', 1]))
         assertOk(validate(object)(['{}', [[':', 'x', 1]]]))
         assertOk(validate(func)(['=>', 1, [2], ['arg', 0]]))
+        assertOk(validate(func)(['=>', 1, [2], ['rest'], 1]))
         assertOk(validate(refMap)(['refMap']))
         assertOk(validate(refMap)(['.', ['()', ['refMap'], [['[]', []], 1]], 1]))
     },
@@ -115,7 +119,7 @@ export const proof = /** @type {const} */ ({
             ['undefined', 1], ['[]'], ['[]', [], 1],
             ['{}'], ['{}', [], 1], ['{}', [[':', 'x']]],
             ['{}', [[':', 'x', 1, 2]]],
-            ['=>', 0, []], ['=>', 0, [], 1, 2],
+            ['=>', 0, []], ['=>', 0, [], 1, []], ['=>', 0, [], 1, 2, 3],
         ]) {
             reject(node)
         }

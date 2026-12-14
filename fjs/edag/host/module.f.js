@@ -24,6 +24,7 @@
  * @import { Unknown } from '../../media/datajs/types.ts'
  */
 
+import { arrow } from '../module.f.js'
 import { toData as edagToData } from '../value/to_unknown/module.f.js'
 import { isArray } from '../../types/array/module.f.js'
 import { empty } from '../../types/ref_map/module.f.js'
@@ -59,9 +60,9 @@ const walkGroup = (seen, group) => {
 const describe = (seen, description) => {
     switch (description[0]) {
         case '=>': {
-            const [, length, frame, body] = description
+            const [, length, frame, body, option] = description
             const [next, captures] = each(seen, frame)
-            return [next, ['=>', length, captures, body]]
+            return [next, arrow(length, captures, body, option)]
         }
         case 'fn': {
             const [next, group] = walkGroup(seen, description[1])

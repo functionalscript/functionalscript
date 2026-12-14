@@ -79,6 +79,8 @@ export const proof = /** @type {const} */ ({
         assertEq(a[2][0], data)
         assertEq(c[2][0], data)
         assertOk(validateClosure(a))
+        // a function with an `option` is written with it
+        assertStructurallySame(toEdag(() => ['=>', 1, [captured], body, 2]), ['=>', 1, [['[]', [1]]], body, 2])
     },
     // every member written out of one group names one group
     groups: () => {

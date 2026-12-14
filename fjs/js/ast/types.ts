@@ -127,9 +127,10 @@ export type Function = {
     /** A parameter is its argument, `undefined` where the call passed fewer. */
     readonly parameters: readonly BindingId[]
     /** How many of the parameters the function's `length` counts, the first
-     * ones, where it is not all of them. A function with a `rest` counts
-     * every one: its rest array starts where its `length` ends. */
+     * ones, where it is not all of them. */
     readonly length?: number
+    /** The arguments after the parameters, the ones past the `length`
+     * included. */
     readonly rest: BindingId | null
     readonly self: BindingId | null
     readonly captures: readonly Capture[]
