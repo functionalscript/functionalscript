@@ -516,6 +516,7 @@ export const proof = {
         assertEq(why(fa, fast('export const f = a => a.x')), 'f: .x of f64 is not in this slice')
         assertEq(why(fa, fast('export const f = a => ({ x: a })[0]')), "f: a read of { x: f64 } at a number is not in this slice: only an array's is")
         assertEq(why(fa, fast('export const f = a => ({ x: a })?.x')), 'f: ?. is not in this slice')
+        assertEq(why(fa, fast('export const f = a => a?.(1)')), 'f: ?.() is not in this slice')
         assertEq(why(fa, fast('export const f = a => ({ x: a, x: 1 }).x')), 'f: a product names x twice')
         assertEq(why(only([['a', f64], ['c', bool]], f64), fast('export const f = (a, c) => (c ? { x: a, y: 1 } : { y: 1, x: a }).x')), 'f: match: its arms are { x: f64, y: f64c }, { y: f64c, x: f64 }, which no one type holds')
         // The checker refuses a record that leaves its function, and a field that it does not have.

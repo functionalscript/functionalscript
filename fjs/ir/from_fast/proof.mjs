@@ -190,7 +190,7 @@ const fromRefMaps = (debug = false) => assertOk(lifetime(fromText(new URL('./ref
  * the language's `Object.fromEntries`, the common runtime's body, where
  * JavaScript's iterates a string and throws errors of its own.
  */
-const staticTwins = { ...staticPrograms, fromEntries: (/** @type {unknown} */ e) => /** @type {(v: unknown) => unknown} */ (jsRuntime.static('Object.fromEntries'))(e) }
+const staticTwins = /** @type {const} */ ({ ...staticPrograms, fromEntries: (/** @type {unknown} */ e) => /** @type {(v: unknown) => unknown} */ (jsRuntime.static('Object.fromEntries'))(e) })
 
 /** The programs of the statics, lowered as the programs are. @type {(debug?: boolean) => Module} */
 const fromStatics = (debug = false) => assertOk(lifetime(fromText(new URL('./statics.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
@@ -1928,7 +1928,7 @@ export const proof = {
     },
     foldsRunDebug: () => runPrograms(fromFolds(true), foldPrograms, ['sum', 'firstPast']),
     // Module constants that are object literals of scalars, built as objects of the heap, with release and debug heaps alike.
-    constObjectsRun: () => runPrograms(fromConstObjects(), constObjectPrograms, ['withNone', 'innerSum', 'nestedSame', 'wrapped', 'viaHelper', 'sameTwice', 'sameInner', 'sameNaN', 'sameInLoop']),
+    constObjectsRun: () => runPrograms(fromConstObjects(), constObjectPrograms, ['withNone', 'innerSum', 'nestedSame', 'wrapped', 'viaHelper', 'sameTwice', 'sameInner', 'sameNaN', 'sameInLoop', 'sameReturned']),
     // `if` statements that give no value, whose arms go on with what follows them, with release and debug heaps alike.
     fallthroughRun: () => runPrograms(fromFallthrough(), fallthroughPrograms, ['drain', 'count', 'sumUntil']),
     fallthroughRunDebug: () => runPrograms(fromFallthrough(true), fallthroughPrograms, ['drain', 'count', 'sumUntil']),
@@ -1936,9 +1936,9 @@ export const proof = {
     intValuesRun: () => runPrograms(fromIntValues(), intValuePrograms, ['called', 'guarded', 'argument', 'parts', 'method', 'index']),
     intValuesRunDebug: () => runPrograms(fromIntValues(true), intValuePrograms, ['called', 'guarded', 'argument', 'parts', 'method', 'index']),
     // Guarded calls, with release and debug heaps alike: a callee that is no function throws as JavaScript's does.
-    optCallsRun: () => runPrograms(fromOptCalls(), optCallPrograms, ['call', 'member', 'chain', 'thenRead']),
-    optCallsRunDebug: () => runPrograms(fromOptCalls(true), optCallPrograms, ['call', 'member', 'chain', 'thenRead']),
-    constObjectsRunDebug: () => runPrograms(fromConstObjects(true), constObjectPrograms, ['withNone', 'innerSum', 'nestedSame', 'wrapped', 'viaHelper', 'sameTwice', 'sameInner', 'sameNaN', 'sameInLoop']),
+    optCallsRun: () => runPrograms(fromOptCalls(), optCallPrograms, ['call', 'member', 'chain', 'thenRead', 'method', 'methodChain']),
+    optCallsRunDebug: () => runPrograms(fromOptCalls(true), optCallPrograms, ['call', 'member', 'chain', 'thenRead', 'method', 'methodChain']),
+    constObjectsRunDebug: () => runPrograms(fromConstObjects(true), constObjectPrograms, ['withNone', 'innerSum', 'nestedSame', 'wrapped', 'viaHelper', 'sameTwice', 'sameInner', 'sameNaN', 'sameInLoop', 'sameReturned']),
     // Slice 11c: every export of the spreads, each against JavaScript.
     spreads: () => {
         const m = fromSpreads()
