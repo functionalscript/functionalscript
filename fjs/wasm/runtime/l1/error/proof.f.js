@@ -6,7 +6,7 @@ export const proof = {
     // whose text is NaNVM's known string `IN_NOT_OBJECT` as it is.
     shape: () => {
         for (const [name, value] of Object.entries(error)) {
-            assert(value.startsWith('TypeError: ') || value.startsWith('RangeError: ') || value.startsWith('SyntaxError: '), name)
+            assert(name === 'inNotAnObject' || value.startsWith('TypeError: ') || value.startsWith('RangeError: ') || value.startsWith('SyntaxError: '), name)
         }
         assert(error.inNotAnObject === 'in: not an object')
     },
