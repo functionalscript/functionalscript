@@ -1,9 +1,9 @@
 ## The rest array after optional parameters
 
 **Priority:** P3
-**Status:** open — the design decided by the task owner in the
+**Status:** wip — the design decided by the task owner in the
 [working session](https://claude.ai/code/session_01Q2nX9rfyUnTcza9YdHDY5j);
-nothing implemented
+the node is in, source lowering does not write it yet
 
 ### Problem
 
@@ -87,11 +87,13 @@ export type GroupMember = readonly [length: number, body: Exp, option?: number]
 
 The details these leave open, proposed here:
 
-- **Rule 2 is what the compiler writes, not what the analysis admits.** A
-  pass that rewrites a body may remove its only read of `['rest']`, and
-  should not have to rewrite the node for it. An `option` on a function
-  that reads no `['rest']` says where its rest array would start and
-  changes nothing.
+- **Rule 2 is checked.** An `option` on a function that reads no
+  `['rest']` would say where a rest array nobody reads starts, a second
+  spelling of the function without it, so `checked` refuses it as the
+  analysis refuses a `0`. A pass that removes a body's only read of
+  `['rest']` removes the `option` with it. This was first proposed the
+  other way, the rule one of the compiler alone, and decided in review of
+  the node's pull request.
 - **No bound on `['arg', N]`.** In a function with a rest array an
   `['arg', N]` at or past `length + option` reads element
   `N - length - option` of the array, as one past `length` does today.
@@ -99,8 +101,9 @@ The details these leave open, proposed here:
 #### The representations around it
 
 - **Analysis** ([`../analysis`](../analysis/module.f.js)): the check of
-  rules 3 and 4, beside the one on `length`. No scope, no walk, no column:
-  the body is the one place a function's code is.
+  rules 3 and 4, beside the one on `length`, and of rule 2 in `checked`,
+  which knows the scope every `['rest']` stands in. No column: the body is
+  the one place a function's code is.
 - **Evaluation** ([`../host/operations`](../host/operations/module.f.js),
   [`../host/call`](../host/call/module.f.js)): the fixed arguments of a
   call are `length + option` of them, and the rest the ones after.
@@ -122,7 +125,13 @@ The details these leave open, proposed here:
   `Any::rest(_args, parameters.length)` where it passes `length` now. The
   VM takes the start already.
 - **Everything else** — precompute, the inliners, loop recovery, sharing —
-  needs nothing: a default is the generic code it was.
+  needs no logic: a default is the generic code it was. What a pass that
+  rebuilds a function node owes is the element itself, and the type
+  system does not ask for it: a node rebuilt as four elements is a valid
+  function with its rest array moved. `arrow` and `member` in
+  [`../module.f.js`](../module.f.js) build a function and a group member
+  of their parts, with the `option` or without the place, and every
+  rebuild goes through them.
 
 ### Rejected alternatives
 
@@ -179,11 +188,15 @@ function. What a call of one costs before and after is to be measured.
 
 ### Tasks
 
-- [ ] The node: `Function` and `GroupMember` in
-      [`../types.ts`](../types.ts), the schema, the analysis's check,
+- [x] The node: `Function` and `GroupMember` in
+      [`../types.ts`](../types.ts), each the two closed tuples the
+      schema checks, the analysis's check,
       the fixed arguments of a call in `host/call` and both interpreters,
       function values and their text, and `from_fast` and `to_fast`
       between the node and FAST's `length`, with the Rust writer's start.
+      Nothing writes an `option` yet but a graph built by hand:
+      source lowering gives no function a parameter past its `length`
+      beside a rest.
 - [ ] Source lowering writes a parameter for a default beside a rest
       parameter; the element read and `rest.slice(n)` go, and the
       generated files are written again.
