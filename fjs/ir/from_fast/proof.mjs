@@ -87,6 +87,7 @@ import * as foldPrograms from './folds.f.js'
 import * as constObjectPrograms from './constobjects.f.js'
 import * as fallthroughPrograms from './fallthrough.f.js'
 import * as optCallPrograms from './optcalls.f.js'
+import * as intValuePrograms from './intvalues.f.js'
 import * as spreads from './spreads.f.js'
 import * as programs from './programs.f.js'
 import * as records from './records.f.js'
@@ -187,6 +188,7 @@ const fromRefMaps = (debug = false) => assertOk(lifetime(fromText(new URL('./ref
 const fromStatics = (debug = false) => assertOk(lifetime(fromText(new URL('./statics.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 
 /** The programs of the common runtime's fold, lowered as the programs are. @type {(debug?: boolean) => Module} */
+const fromIntValues = (debug = false) => assertOk(lifetime(fromText(new URL('./intvalues.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 const fromConstObjects = (debug = false) => assertOk(lifetime(fromText(new URL('./constobjects.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 const fromFallthrough = (debug = false) => assertOk(lifetime(fromText(new URL('./fallthrough.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 const fromOptCalls = (debug = false) => assertOk(lifetime(fromText(new URL('./optcalls.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
@@ -1918,6 +1920,9 @@ export const proof = {
     // Module constants that are object literals of scalars, built as objects of the heap, with release and debug heaps alike.
     constObjectsRun: () => runPrograms(fromConstObjects(), constObjectPrograms, ['withNone', 'innerSum', 'nestedSame', 'wrapped', 'viaHelper', 'sameTwice']),
     // `if` statements that give no value, whose arms go on with what follows them, with release and debug heaps alike.
+    // An integer the lowering knows, boxed where a program takes a value of any, with release and debug heaps alike.
+    intValuesRun: () => runPrograms(fromIntValues(), intValuePrograms, ['called', 'guarded', 'argument', 'parts', 'method', 'index']),
+    intValuesRunDebug: () => runPrograms(fromIntValues(true), intValuePrograms, ['called', 'guarded', 'argument', 'parts', 'method', 'index']),
     fallthroughRun: () => runPrograms(fromFallthrough(), fallthroughPrograms, ['drain', 'count']),
     fallthroughRunDebug: () => runPrograms(fromFallthrough(true), fallthroughPrograms, ['drain', 'count']),
     // Guarded calls, with release and debug heaps alike: a callee that is no function throws as JavaScript's does.
