@@ -1,7 +1,5 @@
 # Number Conversion
 
-**Status:** implemented
-
 ```js
 export default (...a) => [Number(a[0]), Number("0x10"), Number(1n)];
 ```
@@ -32,12 +30,9 @@ calling a number is worth. The FunctionalScript writer spells it back as it
 is written, the operand an argument, `Number(1+2)`.
 
 **`Number` is a reserved word**, one of the names
-[global names](../../todo/2365-global-names.md) reserves, with `Array`, `Object`
+the language reserves, with `Array`, `Object`
 ([built-in static functions](../../built-ins/static-functions/README.md)) and `String`
-([string conversion](../string/README.md)) —
-[`fjs/js/keywords`](../../../fjs/js/keywords/module.f.js)' `reservedGlobals`, a
-list beside the keywords rather than among them, since JavaScript has no
-such keyword. A module cannot bind it, as a `const`, a parameter or an
+([string conversion](../string/README.md)). A module cannot bind it, as a `const`, a parameter or an
 import's local name ([shared values](../../bindings/constants/README.md)), and it is
 no value: it stands as the callee of a call and as the namespace of the
 four predicates the language admits, `Number.isInteger`,
@@ -48,7 +43,7 @@ unguarded ([built-in static functions](../../built-ins/static-functions/README.m
 compilation error (`reserved word`) anywhere else — bare,
 `const f = Number;`, or as the namespace of any other member,
 `Number.parseFloat(x)`, each an admission of
-its own ([built-ins](../../todo/2360-built-in.md)).
+its own.
 Each constant is desugared to its value
 ([static members](../../built-ins/static-functions/README.md#numeric-constants)).
 A key or a property name is not a reference, so `{ Number: 1 }` and
@@ -70,9 +65,8 @@ agent or a tool reads it without resolving a scope, where a JavaScript module
 that binds the word — `const Number = x => x;`, the shadowing JavaScript's
 linters flag — makes every `Number(…)` after it something else. And it keeps
 the language free to grow: a member of the namespace admitted later,
-`Number.parseFloat` say ([built-ins](../../todo/2360-built-in.md)), cannot
-change what an existing module means, since no module could have bound the word
-([global names](../../todo/2365-global-names.md)). The one JavaScript spelling it
+`Number.parseFloat` say, cannot
+change what an existing module means, since no module could have bound the word. The one JavaScript spelling it
 costs, a module rebinding a standard global, is refused at compile time
 rather than read another way.
 
@@ -81,19 +75,11 @@ It is also the one key computed at run time, `a[Number(i)]`
 
 ## Examples
 
-The compiler demo offers the programs `number` in [`module.f.js`](../module.f.js), each with its real output.
-
-The demo on this page runs [`sample.f.js`](./sample.f.js), this page's
-example as a function of one number — `Number(exp)` of a string, a
-hexadecimal string, a `bigint` and the empty string — with every output `fjs
-compile` makes of it: the expression graph (EDAG), the Rust and the
-WebAssembly that Rust builds to. Its Run button calls the default export
-with `7` and `0.5`, as JavaScript and as WebAssembly, and shows what each
-call returned or threw.
-
 ```js
 export default (...a) => [Number(String(a[0])), Number("0x10"), Number(1n), Number("") + a[0]];
 ```
+
+Called with `7` it returns `[7, 16, 1, 7]`; called with `0.5`, `[0.5, 16, 1, 0.5]`.
 
 ## Reference
 

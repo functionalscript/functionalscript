@@ -26,7 +26,7 @@ pub fn module() -> Any {
     use nanvm_lib::vm::known_strings::TO_STRING as LITERAL_10;
     static LITERAL_11: StaticString = ascii("()=>\"68\"");
     static LITERAL_12: StaticString = ascii("68");
-    static LITERAL_13: StaticString = ascii("length");
+    use nanvm_lib::vm::known_strings::LENGTH as LITERAL_13;
     let _b4: Any = builtin_string_from_char_code.clone();
     let _b39: Any = Function::function_with_text({ fn fjs_39(_self: &Function, _args: Values<'_>) -> Any {
         let _frame = Function::frame(_self);

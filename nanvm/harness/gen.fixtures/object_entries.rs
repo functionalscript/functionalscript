@@ -37,7 +37,7 @@ pub fn module() -> Any {
     static LITERAL_9: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000001]);
     static LITERAL_10: StaticString = ascii("()=>0");
     static LITERAL_11: StaticString = ascii("($1)=>$0($1)");
-    static LITERAL_12: StaticString = ascii("length");
+    use nanvm_lib::vm::known_strings::LENGTH as LITERAL_12;
     static LITERAL_13: StaticString = ascii("a");
     let _b7: Any = builtin_object_entries.clone();
     let _b15: Any = Function::function_with_text({ fn fjs_15(_self: &Function, _args: Values<'_>) -> Any {

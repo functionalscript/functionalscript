@@ -324,8 +324,8 @@ The current function operation is:
 ```
 
 `length` is canonical nonnegative integer metadata: zero must be positive zero.
-`['arg', N]` reads a fixed position with canonical integer `0 <= N < length`;
-a missing supplied value is `undefined`. `['rest']` is the one array of arguments
+`['arg', N]` reads supplied position `N`, a canonical integer `0 <= N < 16`
+that `length` does not bound; a missing supplied value is `undefined`. `['rest']` is the one array of arguments
 after the fixed prefix for that invocation, including an empty tail. Repeated reads
 reuse that array. Module-import `['args']` remains separate.
 

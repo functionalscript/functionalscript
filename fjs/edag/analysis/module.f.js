@@ -696,6 +696,23 @@ export const scopeHolds = ({ nodes, scope, member }, kind) => {
         n[0] === kind && scope[Number(j)] === i && member?.[Number(j)] === index)
 }
 
+/**
+ * How many arguments the function that is entry `i` reads by position in
+ * its own body's scope: one more than the highest `['arg', N]` there, and
+ * `0` where it reads none. A function may read an argument past its
+ * `length`, so a writer that names a function's arguments asks this for
+ * how many there are to name. The table is read once, and a function is
+ * then a lookup, a member of a group a walk of its own.
+ *
+ * @type {(a: Analysis) => (i: number, member?: number) => number}
+ */
+export const argumentsRead = ({ nodes, scope, member }) => {
+    const counts = nodes.reduce((/** @type {PersistentMap<number, number>} */ counts, node, j) =>
+        node[0] === 'arg' && node[1] >= (mapGet(counts, scope[Number(j)]) ?? 0) ? mapSet(counts, scope[Number(j)], node[1] + 1) : counts, noVisited)
+    return (i, index) => index === undefined ? mapGet(counts, i) ?? 0 : nodes.reduce((count, n, j) =>
+        n[0] === 'arg' && scope[Number(j)] === i && member?.[Number(j)] === index && n[1] >= count ? n[1] + 1 : count, 0)
+}
+
 /** Whether an entry belongs to a function or a nested body it creates. @type {(scope: readonly number[], root: number, i: number) => boolean} */
 const withinScope = (scope, root, i) => {
     while (i !== root && i !== -1) { i = scope[Number(i)] }
@@ -745,12 +762,7 @@ const bindingError = ({ nodes, scope, member, root: program }, root = -1) => {
                 if (!isIndex(node[1]) || node[1] >= owner[2].length) { return 'invalid group self index or scope' }
             } else if (node.length !== 1) { return 'invalid group self index or scope' }
         }
-        if (node[0] === 'arg') {
-            const length = owner?.[0] === 'group' ? owner[2][Number(member?.[Number(i)])][0] : owner?.[0] === '=>' ? owner[1] : 0
-            if (!isIndex(node[1]) || node[1] >= length) {
-                return 'invalid fixed parameter index or scope'
-            }
-        }
+        if (node[0] === 'arg' && (owner === null || !isIndex(node[1]) || node[1] >= maxLength)) { return 'invalid argument index or scope' }
         if (node[0] === 'frame') {
             const count = owner?.[0] === 'group' ? owner[1].length : owner?.[0] === '=>' ? owner[2].length : 0
             if (!isIndex(node[1]) || node[1] >= count) {

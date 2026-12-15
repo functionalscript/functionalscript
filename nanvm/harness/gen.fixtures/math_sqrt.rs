@@ -52,7 +52,7 @@ pub fn module() -> Any {
     static LITERAL_25: StaticString = ascii("()=>\"36\"");
     static LITERAL_26: StaticString = ascii("36");
     static LITERAL_27: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000001]);
-    static LITERAL_28: StaticString = ascii("length");
+    use nanvm_lib::vm::known_strings::LENGTH as LITERAL_28;
     let _b1: Any = builtin_math_sqrt.clone();
     let _b29: Any = builtin_math_sqrt.clone();
     let _b31: Any = builtin_math_sqrt.clone();

@@ -1,13 +1,5 @@
 # Comma
 
-**Status:** implemented
-
-`sergey-shandar` directed its implementation in
-[the LLM working session](https://claude.ai/code/session_01Hqrk4Np3kC1KXH2GHwRbwC)
-before it began, and approved the design in
-[#3075](https://github.com/functionalscript/functionalscript/pull/3075#issuecomment-6292543966),
-as [DESIGN.md §12](../../../doc/DESIGN.md#new-language-features-start-with-a-todo) requires.
-
 ```js
 const assert = (...a) => a[0] ? undefined : (() => { throw a[1]; })();
 export default (...a) => (assert(a[0] >= 0, "negative"), a[0] + 2);
@@ -35,8 +27,7 @@ refused at the `=`, the `...` and the `)`. The comma JavaScript reads with no
 parentheses of its own — `return a, b` and `throw a, b` in a block, the
 condition of `if (a, b)`, `while` and `switch`, a substitution `${a, b}` and
 a computed key `x[a, b]` — is refused at the comma, and the parentheses are
-the spelling there too, `if ((a, b))`
-([refused constructs](../../todo/refused-constructs.md)).
+the spelling there too, `if ((a, b))`.
 
 A list in parentheses followed by `=>` is a function's parameters, as in
 JavaScript, so `(a, b) => a + b` is the function and `(a, b)` the comma; the
@@ -69,7 +60,7 @@ drops the function as `(a.x, () => 1, 2)` does. So
 `['.', A, 'length']` with no comma, `b` being `a`'s node, where
 `const a = []; const b = a.x; export default (b, a.length);` keeps
 `[',', [['.', A, 'x'], ['.', A, 'length']]]`, `b` being a node of its own
-that the result does not reach ([`fjs/compiler/edag`](../../../fjs/compiler/edag/module.f.js)).
+that the result does not reach.
 The [failure contract](../../principles/README.md#failure-is-one-outcome)
 governs execution: each operand's success is established before the result
 is revealed, in no promised order beyond that.
@@ -83,13 +74,7 @@ Read back, that text is the graph it was written from.
 
 ## Examples
 
-The compiler demo offers the programs `comma` in [`module.f.js`](../module.f.js), each with its real output.
-
-The demo on this page runs the assertion form above with every output `fjs
-compile` makes of it: the expression graph (EDAG), the Rust and the
-WebAssembly that Rust builds to. Its Run button calls the default export with
-`1` and with `-1`, as JavaScript and as WebAssembly, and shows what each call
-returned or threw.
+Called with `1` the example returns `3`; called with `-1` it throws `"negative"`.
 
 ## Reference
 

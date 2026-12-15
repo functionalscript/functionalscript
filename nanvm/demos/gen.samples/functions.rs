@@ -11,7 +11,7 @@ use nanvm_lib::vm::{
 pub fn module() -> Any {
     static LITERAL_0: StaticString = ascii("default");
     static LITERAL_1: StaticString = ascii("(...$0)=>[$0.length,$0[0]*10]");
-    static LITERAL_2: StaticString = ascii("length");
+    use nanvm_lib::vm::known_strings::LENGTH as LITERAL_2;
     { static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_5(_self: &Function, _args: Values<'_>) -> Any {
         let _b218: Any = Any::rest(_args, 0).to_any();
         [Any::dot_index(&_b218, Index::String(&LITERAL_2)).end(), Any::dot_index(&_b218, Index::Element(0)).end() * f64_any(0x4024000000000000)].to_array().to_any()

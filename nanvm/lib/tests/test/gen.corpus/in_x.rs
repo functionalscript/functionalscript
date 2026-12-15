@@ -23,7 +23,7 @@ pub fn run() {
     use nanvm_lib::vm::known_strings::OBJECT as LITERAL_4;
     use nanvm_lib::vm::known_strings::FUNCTION as LITERAL_5;
     use nanvm_lib::vm::known_strings::IN_NOT_OBJECT as LITERAL_6;
-    static LITERAL_7: StaticString = ascii("length");
+    use nanvm_lib::vm::known_strings::LENGTH as LITERAL_7;
     let rt: Any = {
         [(String::from_static(&LITERAL_0), {
             let _b2: Any = {

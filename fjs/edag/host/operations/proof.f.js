@@ -628,6 +628,10 @@ export const proof = /** @type {const} */ ({
         eq(['args'], ['[]', [10, 20]])
         eq(['arg', 0], 4)
         eq(['rest'], ['[]', [5]])
+        // an argument past the fixed ones is the rest array's, and
+        // `undefined` past the call's last
+        eq(['arg', 1], 5)
+        eq(['arg', 2], ['undefined'])
     },
     containers: () => {
         eq(['[]', [1, ['...', ['[]', [2, 3]]]]], ['[]', [1, 2, 3]])
@@ -989,6 +993,11 @@ export const proof = /** @type {const} */ ({
         assertStructurallySame(f, ['=>', 0, ['captured'], ['frame', 0]])
         eq(['()', ['=>', 0, ['captured'], ['frame', 0]], []], 'captured')
         eq(['()', ['=>', 0, [], ['rest']], [1, 2]], ['[]', [1, 2]])
+        // a function reads an argument by its index whatever its length
+        const read = /** @type {const} */ (['[]', [['arg', 0], ['arg', 1], ['arg', 2], ['rest']]])
+        eq(['()', ['=>', 1, [], read], [1, 2]], ['[]', [1, 2, ['undefined'], ['[]', [2]]]])
+        eq(['()', ['=>', 3, [], read], [1]], ['[]', [1, ['undefined'], ['undefined'], ['[]', []]]])
+        eq(['.', ['=>', 1, [], read], 'length'], 1)
         // Sharing policy survives a call and a builtin callback invocation.
         const child = /** @type {const} */ (['[]', []])
         const body = /** @type {const} */ (['===', child, child])
