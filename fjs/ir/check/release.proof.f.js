@@ -8,7 +8,7 @@
 import { assertEq, assertError, assertOk } from '../../asserts/module.f.js'
 import { inline } from '../inline/module.f.js'
 import { lifetime } from '../lifetime/module.f.js'
-import { add, and, block, br, call, fn, get, hint, if_, eq, let_, loop, lt, make, match, n, next, only, own, release, seal, sealed, trap, u, unseal } from '../module.f.js'
+import { add, and, block, br, call, eq, fn, get, hint, if_, let_, loop, lt, make, match, n, next, only, own, release, seal, sealed, trap, u, unit, unseal } from '../module.f.js'
 import { show } from '../print/module.f.js'
 import { check, checkPlain } from './module.f.js'
 
@@ -112,5 +112,44 @@ export const proof = {
         const inside = ownF(u(32), v => block('B', u(32), br('B', release(v))))
         assertEq(passed(inside), copied)
         assertOk(check(inside))
+    },
+    /** The review's extension: aliases, joins, temporaries, counted types and the trusted boundary. */
+    review: () => {
+        const c = get('c')
+        const copied = 'f: a copy of v is needed, and token is linear: nothing copies it'
+        const g = /** @type {const} */ (['g', fn([own('v', token)], u(32), v => release(v))])
+        /** `tagged` with `g` and one function `f` of an owned `v` and a bit `c`. @type {(result: Type, body: (v: Term) => Term) => Module} */
+        const joined = (result, body) => tagged([g, ['f', fn([own('v', token), ['c', u(1)]], result, body)]])
+        // an arm's alias does not outlive its operand; ending the operand in an arm that names it needs a copy
+        const after = ownF(u(32), v => match(v, [[['a'], 'x', and(release(v), unseal(get('x')))], [['b'], null, release(v)]]))
+        assertEq(passed(after), copied)
+        assertEq(why(after), 'f: x is used after v, which it borrows, was consumed')
+        const before = ownF(u(32), v => match(v, [[['a'], 'x', and(unseal(get('x')), release(v))], [['b'], null, release(v)]]))
+        assertEq(passed(before), copied)
+        assertOk(check(before))
+        // a join: each branch ends the owner its own way, or one does not
+        assertEq(passed(joined(u(32), v => if_(eq(c, n(0n)), release(v), call('self', 'g', [v])))), '')
+        assertEq(passed(joined(token, v => if_(eq(c, n(0n)), seal(token, release(v)), v))), '')
+        const half = joined(u(32), v => let_('r', if_(eq(c, n(0n)), call('self', 'g', [v]), n(0n)), r => r))
+        assertEq(passed(half), 'f: v is left over, and token is linear: nothing drops it')
+        assertEq(why(half), 'f: v is consumed on one arm of a match and not on another')
+        // a call's result is a new owner: ended, left over, or read without a binding
+        /** `f` of no parameters, beside `mk`, which makes a token. @type {(body: Term) => Module} */
+        const made = body => tagged([['mk', fn([], token, seal(only(token, 'a'), n(0n)))], ['f', fn([], u(32), body)]])
+        const mk = call('self', 'mk', [])
+        assertEq(passed(made(release(mk))), '')
+        assertEq(passed(made(let_('x', mk, () => n(0n)))), 'f: x is left over, and token is linear: nothing drops it')
+        assertEq(why(made(unseal(mk))), 'f: mk answers an owned value that nothing takes over: bind it first')
+        // a counted type's release stays the pass's, inlined or not, and so does a copy variant's
+        const cell = /** @type {const} */ ({ variants: ['a', 'b'], carrier: 'i32', kind: 'kind', dup: 'dup', drop: 'drop', copy: ['a'] })
+        /** A module that defines `token` counted, with its hooks and `fs`. @type {(fs: Module['functions']) => Module} */
+        const counted = fs => ({ ...tagged([['dup', fn([['b', u(32)]], u(32), b => b)], ['drop', fn([['b', u(32)]], unit, make([]))], ...fs]), defines: { name: 'L', types: [['token', cell]] } })
+        assertEq(why(counted([['f', fn([own('v', token)], u(32), v => release(v))]])), released)
+        assertEq(why(counted([['g', hint({ inline: 'always' }, fn([own('v', token)], u(32), v => release(v)))], ['f', fn([own('v', token)], u(32), v => call('self', 'g', [v]))]])), released.replace('f:', 'g:'))
+        assertEq(why(counted([['f', fn([own('v', only(token, 'a'))], u(32), v => release(v))]])), released)
+        // the trusted boundary: release ends the owner statically and frees nothing; the definer may drop its bits or seal them twice
+        assertEq(passed(ownF(u(32), v => let_('b', release(v), () => n(0n)))), '')
+        assertEq(passed(tagged([g, ['f', fn([own('v', token)], u(64), v => let_('b', release(v), b =>
+            let_('p', seal(token, b), p => let_('q', seal(token, b), q => add(call('self', 'g', [p]), call('self', 'g', [q]))))))]])), '')
     },
 }

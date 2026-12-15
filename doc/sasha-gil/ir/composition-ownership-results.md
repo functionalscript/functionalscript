@@ -113,6 +113,26 @@ or `loop`, so an owner is ended outside them; and a call that reads an
 owner and takes it over in the same argument list is refused (bind the
 read first). The owned check accepts both.
 
+**Static consumption, not disposal.** `release` ends an owner in the
+type system and gives plain bits; it frees nothing. The defining module
+is trusted with those bits: it may discard them, or seal them twice and
+so make two owners of one value (both witnessed in `review`). For pure
+packets nothing is lost. For a type whose bits hold a resource, the
+definer must implement the disposal or transfer, and the rule proves no
+conservation of it. So pure-packet O2 does not establish R1 (#4650,
+ledger-backed providers).
+
+The review's extension (`review`): an arm's alias does not outlive its
+operand (owned check: `x is used after v, which it borrows, was
+consumed`), and the pass refuses ending the operand in an arm that names
+it; a join where each branch ends the owner its own way passes, one where
+a branch keeps it is refused; a call's result is ended, refused when left
+over, or refused when read unbound; a counted type's `release` stays
+refused, also behind an inline hint, and so does one of a copy variant.
+Inlining is within one module, so it carries no `release` across an
+authority boundary: an inlined O2 client still calls `Wire.take`
+(F `consumingClient`).
+
 One finding outside the rule: the owned check treats a throw as a trap,
 so an owner left alive at a throw is accepted when the owned stage is
 written by hand. The lifetime pass does drop there; the check does not
@@ -153,7 +173,7 @@ Results:
 | WASM imports and exports | Wire imports `PacketA.bits`, `PacketB.bits`; client imports `make` ×2, `injectA`, `injectB`, `read`. Providers and Wire also export `dup`, `drop`. | Wire imports `PacketA.bits`, `PacketB.bits`; client imports `make` ×2, `injectA`, `injectB`, `take`. No hook exported. |
 | Round-trip execution | Yes, through B1b's published boundary, both providers, both pipelines. | Yes, the same. |
 | Proof results | F 4 cases, H 2 cases, all pass. | F 4 cases, H 2 cases, check 1 case, all pass. |
-| Trusted assumptions | B1b's, plus: packets are pure words, so identity/no-op hooks are exact. | B1b's; normal-path ownership only (a trap abandons); the definer's `release` frees whatever its bits hold (nothing, for these packets). |
+| Trusted assumptions | B1b's, plus: packets are pure words, so identity/no-op hooks are exact. | B1b's; normal-path ownership only (a trap abandons); `release` only ends the owner statically: the definer must implement any disposal or transfer its bits need (none, for these packets). |
 | IR limits found | Uncounted copy is refused, so a hook pair must exist even when it does nothing. | Without the rule, a defining module could not end an owned linear value of its own type. |
 
 **WASM sizes** (bytes, plain / inlined), against V3's 108 / 108 / 280 /
