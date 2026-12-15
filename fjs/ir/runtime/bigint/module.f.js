@@ -366,6 +366,18 @@ const bitwiseShort = (k, op) => (a, b, long) => parts(k, a, b, (sa, ma, sb, mb) 
                 if_(le(m, n(SHORT_MOST)), shortOf(`${k}n`, n(1n), m), long)))))))
 
 /**
+ * The rows `bigintAnd`, `bigintOr` and `bigintXor`, built once: short where
+ * both are short and the result fits, over limbs otherwise.
+ *
+ * @type {readonly (readonly [string, Fn])[]}
+ */
+const shortBitwiseRows = [
+    row2('bigintAnd', 'bigint_and_ir', bitwiseShort('n', and)),
+    row2('bigintOr', 'bigint_or_ir', bitwiseShort('o', or)),
+    row2('bigintXor', 'bigint_xor_ir', bitwiseShort('e', xor)),
+]
+
+/**
  * Whether the unit `c` is ECMA-262 white space or a line terminator, which
  * `StringToBigInt` trims at either end of its text.
  *
@@ -643,9 +655,7 @@ export const functions = (block, thrown) => [
     row2('bigintRemainder', 'bigint_remainder_ir', (a, b, _) => parts('r', a, b, (sa, ma, _sb, mb) =>
         if_(lt(mb, n(1n)), div0(), shortOf('rq', sa, rem(ma, mb))))),
     // Of two short bigints, as two's complement of 64 bits; a result of `-2^51`, past the short range, is long.
-    row2('bigintAnd', 'bigint_and_ir', bitwiseShort('n', and)),
-    row2('bigintOr', 'bigint_or_ir', bitwiseShort('o', or)),
-    row2('bigintXor', 'bigint_xor_ir', bitwiseShort('e', xor)),
+    ...shortBitwiseRows,
     // `a >> b`: of a short amount, a shift right of `b`, or left of `-b`, short where both are short and the result
     // fits, over limbs otherwise, and NaNVM's row past its limit; of a long amount, 0 or -1 to the right, and NaNVM's
     // row to the left, which throws but of 0.
