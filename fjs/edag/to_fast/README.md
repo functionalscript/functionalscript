@@ -108,8 +108,9 @@ it does not extend the raw graph/hash round-trip domain.
 A function has a parameter for every argument it reads: `['arg', N]` at or
 past the function's `length` is parameter `N` all the same, and the function
 names its `length` beside its parameters. A function that also reads `['rest']`
-has its `length` parameters alone, and such an argument is the rest array's
-element `N - length`; a graph that reads both is outside the exact round-trip
+has its `length` parameters and the ones its `option` counts, the rest array
+after them, and an argument past those is the array's element
+`N - length - option`; a graph that reads one is outside the exact round-trip
 domain below. A call of the function itself passes every parameter, so one it
 omits is written `undefined`.
 

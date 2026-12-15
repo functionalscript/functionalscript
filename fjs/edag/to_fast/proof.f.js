@@ -389,6 +389,18 @@ export const proof = {
         const beside = ['=>', 1, [], ['[]', [['arg', 2], ['rest']]]]
         shaped(beside, 1, undefined, true)
         assertStructurallySame(fromFast(assertOk(toFast(beside))), ['=>', 1, [], ['[]', [['.', ['rest'], 1], ['rest']]]])
+        // its `option` counts parameters before the array, the `length`
+        // named beside them, and an argument past both is its element
+        /** @type {Exp} */
+        const optional = ['=>', 1, [], ['[]', [['arg', 2], ['rest']]], 2]
+        shaped(optional, 3, 1, true)
+        roundTrip(optional)
+        shaped(['=>', 0, [], ['rest'], 1], 1, 0, true)
+        roundTrip(['=>', 0, [], ['rest'], 1])
+        assertStructurallySame(fromFast(assertOk(toFast(['=>', 1, [], ['[]', [['arg', 1], ['arg', 3], ['rest']]], 1]))),
+            ['=>', 1, [], ['[]', [['arg', 1], ['.', ['rest'], 1], ['rest']]], 1])
+        // with no rest array to start, an `option` is refused
+        assertEq(assertError(toFast(['=>', 1, [], ['arg', 0], 2])), 'an option on a function without a rest array')
         // a call of the function itself passes each parameter, and one it
         // leaves out is `undefined` in the next round
         /** @type {Exp} */
@@ -404,6 +416,12 @@ export const proof = {
         const a = assertOk(identityAnalysis(['fn', group, 0]))
         const member = functionFromAnalysis(a, /** @type {readonly ['#', number]} */ (a.root)[1])
         assertStructurallySame([member.parameters.length, member.length, member.rest], [2, 1, null])
+        // and its own `option`
+        const optionGroup = /** @type {const} */ (['group', [], [[1, ['[]', [['self', 1], ['arg', 1]]]], [0, ['[]', [['self', 0], ['arg', 0], ['rest']]], 1]]])
+        roundTrip(['[]', [['fn', optionGroup, 0], ['fn', optionGroup, 1]]])
+        const b = assertOk(identityAnalysis(['fn', optionGroup, 1]))
+        const second = functionFromAnalysis(b, /** @type {readonly ['#', number]} */ (b.root)[1])
+        assertStructurallySame([second.parameters.length, second.length, second.rest !== null], [1, 0, true])
     },
     loops: () => {
         /** @type {(next: Exp) => Exp} */

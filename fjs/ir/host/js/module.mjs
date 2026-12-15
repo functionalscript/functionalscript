@@ -918,7 +918,14 @@ const floatOf = b => {
 const dataBase = 0x100
 
 /**
- * A counting host whose first boxes are those of `values`, each a scalar
+ * The test host: a counting host that answers the contract rows and every
+ * row of the L0 view (`make_string`, Words, the Containers builders,
+ * `kind`, `same`, `throw`, `make_function`, `frame` and the rest, and host
+ * cells of kinds 4-7), for the unit proofs of modules that are not
+ * programs and import `fjs:l0`. A linked program runs on {@link jsHost},
+ * which answers only the contract.
+ *
+ * Its first boxes are those of `values`, each a scalar
  * immediate or a counted cell, and whose memory holds `data` bytes of a
  * module's data segments at `data_base`, then `scratch` bytes for
  * `Words.read_words`, and whose table holds `entries` of its code at
@@ -929,7 +936,7 @@ const dataBase = 0x100
  *
  * @type {(values: readonly unknown[], data?: number, entries?: number, stringEmit?: StringEmit, scratch?: number) => Counting}
  */
-export const jsHost = (values, data = 0, entries = 0, stringEmit = emitA, scratch = 0) => {
+export const jsTestHost = (values, data = 0, entries = 0, stringEmit = emitA, scratch = 0) => {
     /** The short encodings this host may make, and the most units any of them holds. */
     const enabledTags = enabledTagsOf(stringEmit)
     const maxLen = maxEnabledLen(enabledTags)
@@ -1196,7 +1203,7 @@ export const jsHost = (values, data = 0, entries = 0, stringEmit = emitA, scratc
     let strings = null
     /** The program's exports, once `bind` finds them. @type {WebAssembly.Exports | null} */
     let bound = null
-    /** The host before the program's contract names are aliased onto its imports. @type {Omit<import('../../l0/host/types.ts').Counting, 'imports'> & { readonly imports: Omit<import('../../l0/host/types.ts').Imports, 'fn_dup' | 'fn_drop' | 'fn_same' | 'fn_length' | 'fn_text' | 'fn_call'> }} */
+    /** The host before the program's contract names are aliased onto its imports. @type {Omit<import('../../l0/host/types.ts').Counting, 'imports' | 'drop'> & { readonly imports: Omit<import('../../l0/host/types.ts').Imports, 'fn_dup' | 'fn_drop' | 'fn_same' | 'fn_length' | 'fn_text' | 'fn_call'> }} */
     const host = {
         imports: {
             memory,
@@ -1517,6 +1524,7 @@ export const jsHost = (values, data = 0, entries = 0, stringEmit = emitA, scratc
     }
     return {
         ...host,
+        drop: dropAny,
         imports: {
             ...host.imports,
             fn_dup: host.imports.dup_ref,
@@ -1527,4 +1535,30 @@ export const jsHost = (values, data = 0, entries = 0, stringEmit = emitA, scratc
             fn_same: host.imports.same_ref,
         },
     }
+}
+
+/**
+ * The `fjs:host` rows that {@link jsHost} answers: the ten of
+ * [host-contract.md §3](../../../../doc/sasha-gil/ir/host-contract.md),
+ * then `kind_ref`, outside §3, which only a debug or checked program
+ * imports.
+ *
+ * @type {readonly (keyof import('../../l0/host/types.ts').ContractImports)[]}
+ */
+export const contractRows = ['memory', 'table', 'data_base', 'table_base', 'fn_dup', 'fn_drop', 'fn_length', 'fn_text', 'fn_call', 'fn_same', 'kind_ref']
+
+/**
+ * The contract host: {@link jsTestHost} with only {@link contractRows} as
+ * its imports, so that a module importing any other row, an L0 view row or
+ * a test name, fails to instantiate on it
+ * ([split-test-host.md](./todo/split-test-host.md)). Its host-side API
+ * (`own`, `read`, `drop`, `keep`, `recover`, `bind`, ...) is the test
+ * host's.
+ *
+ * @type {(values: readonly unknown[], data?: number, entries?: number, stringEmit?: StringEmit, scratch?: number) => import('../../l0/host/types.ts').ContractHost}
+ */
+export const jsHost = (values, data = 0, entries = 0, stringEmit = emitA, scratch = 0) => {
+    const host = jsTestHost(values, data, entries, stringEmit, scratch)
+    const imports = /** @type {import('../../l0/host/types.ts').ContractImports} */ (Object.freeze(Object.fromEntries(contractRows.map(k => [k, host.imports[k]]))))
+    return { ...host, imports }
 }
