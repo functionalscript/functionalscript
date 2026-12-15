@@ -47,7 +47,7 @@ export const own = f => f.captures.filter(({ binding }) => !(f.group ?? []).incl
  * @type {(members: readonly FastFunction[], k: number, code: string, frame: Term) => Term}
  */
 export const member = (members, k, code, frame) =>
-    call('Functions', 'make_member', [codeOf(code), frame, n(BigInt(k)), n(BigInt(lengthOf(members[k])))])
+    call('Functions', 'make_member', [codeOf(code), frame, n(BigInt(k)), n(BigInt(lengthOf(members[Number(k)])))])
 
 // closures
 

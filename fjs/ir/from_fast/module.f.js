@@ -304,6 +304,27 @@ const choice = (lowerValue, lowerBlock, scope, c, a, b, tail) =>
 // loops and inlined functions
 
 /**
+ * A group that a function defines, at its first member, in a program: the
+ * array of its frame, in a local, then each member made of it, each in a
+ * local that each read of the member reads, as a value or to call it.
+ *
+ * @type {(lowerValue: _LowerValue, scope: _Scope, f: FastFunction, members: readonly FastFunction[], rest: (scope: _Scope) => Result<Term, string>) => Result<Term, string>}
+ */
+const defineGroup = (lowerValue, scope, f, members, rest) => {
+    const cs = members.map(m => assertNotNullish(scope.closureOf(m)))
+    const frame = lowerValue(scope, ['array', cs.flatMap(c => c.frame.map(({ value: v }) => v))])
+    if (frame[0] === 'error') { return frame }
+    const { ir, depth } = scope
+    const names = [`#${depth}`, ...members.map((_, k) => `#${depth + 1 + k}`)]
+    /** @type {_Scope} */
+    const inner = { ...scope, ir: { ...ir, locals: [...ir.locals, ...names.map((x, k) => /** @type {const} */ ([x, k === 0 ? array : func]))] }, depth: depth + names.length }
+    const peers = assertNotNullish(f.group)
+    const body = rest(peers.reduce((s, b, k) => standsFor(s, b, ['local', names[Number(k + 1)]]), inner))
+    if (body[0] === 'error') { return body }
+    return ok(let_(names[0], frame[1], cs.reduceRight((x, c, k) => let_(names[Number(k + 1)], member(members, k, c.code, get(names[0])), x), body[1])))
+}
+
+/**
  * A function that a function defines, `b`: inlined where it is called. In
  * a program, its value is made where it is defined, in a local that each
  * read of it as a value reads, so that each read is the same function, as
@@ -326,27 +347,6 @@ const defineFunction = (lowerValue, scope, b, f, rest) => {
     const body = rest(standsFor(inner, b, inlined.self === null ? ['closure', inlined, name] : ['local', name]))
     if (body[0] === 'error') { return body }
     return ok(readsLocal(name)(body[1]) ? let_(name, made[1], body[1]) : body[1])
-}
-
-/**
- * A group that a function defines, at its first member, in a program: the
- * array of its frame, in a local, then each member made of it, each in a
- * local that each read of the member reads, as a value or to call it.
- *
- * @type {(lowerValue: _LowerValue, scope: _Scope, f: FastFunction, members: readonly FastFunction[], rest: (scope: _Scope) => Result<Term, string>) => Result<Term, string>}
- */
-const defineGroup = (lowerValue, scope, f, members, rest) => {
-    const cs = members.map(m => assertNotNullish(scope.closureOf(m)))
-    const frame = arrayOf(lowerValue, scope, cs.flatMap(c => c.frame.map(({ value: v }) => v)))
-    if (frame[0] === 'error') { return frame }
-    const { ir, depth } = scope
-    const names = [`#${depth}`, ...members.map((_, k) => `#${depth + 1 + k}`)]
-    /** @type {_Scope} */
-    const inner = { ...scope, ir: { ...ir, locals: [...ir.locals, ...names.map((x, k) => /** @type {const} */ ([x, k === 0 ? array : func]))] }, depth: depth + names.length }
-    const peers = assertNotNullish(f.group)
-    const body = rest(peers.reduce((s, b, k) => standsFor(s, b, ['local', names[Number(k + 1)]]), inner))
-    if (body[0] === 'error') { return body }
-    return ok(let_(names[0], frame[1], cs.reduceRight((x, c, k) => let_(names[Number(k + 1)], member(members, k, c.code, get(names[0])), x), body[1])))
 }
 
 /** Whether a block ends by yielding no value. @type {(b: Block) => boolean} */
