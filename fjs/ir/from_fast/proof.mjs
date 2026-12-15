@@ -1933,6 +1933,9 @@ export const proof = {
     // `if` statements that give no value, whose arms go on with what follows them, with release and debug heaps alike.
     fallthroughRun: () => runPrograms(fromFallthrough(), fallthroughPrograms, ['drain', 'count', 'sumUntil']),
     fallthroughRunDebug: () => runPrograms(fromFallthrough(true), fallthroughPrograms, ['drain', 'count', 'sumUntil']),
+    // An integer the lowering knows, boxed where a program takes a value of any, with release and debug heaps alike.
+    intValuesRun: () => runPrograms(fromIntValues(), intValuePrograms, ['called', 'guarded', 'argument', 'parts', 'method', 'index']),
+    intValuesRunDebug: () => runPrograms(fromIntValues(true), intValuePrograms, ['called', 'guarded', 'argument', 'parts', 'method', 'index']),
     // Functions of the module that call each other, each called through its one value, with release and debug heaps alike.
     groupsRun: () => runPrograms(fromGroups(), groupPrograms, ['parity', 'same']),
     groupsRunDebug: () => runPrograms(fromGroups(true), groupPrograms, ['parity', 'same']),
