@@ -181,7 +181,7 @@ import { error, mapOk, ok, okList, okThen } from '../../types/result/module.f.js
 import { typeOf } from '../check/module.f.js'
 import { any, array, builder, func, kinds, l0, object, string } from '../l0/module.f.js'
 import {
-    add, bool, call, cast, codeOf, collect, constant, div, eq, equal, exact, f64, f64c, false_, field, float, fn, get, if_, le, let_, lit, loop, lt,
+    add, bool, br, call, cast, codeOf, collect, constant, div, eq, equal, exact, f64, f64c, false_, field, float, fn, get, if_, le, let_, lit, loop, lt,
     make, match, mul, n, ne, neg, next, not, only, product, return_, signature, sub, terms, throw_, trap, true_, u,
 } from '../module.f.js'
 import { native } from '../native/module.f.js'
@@ -199,7 +199,7 @@ import { link, linkAny, linkBrackets, linkHeap, linkString, linkedName, nameHost
 import { show } from '../print/module.f.js'
 import { fromUnitTerm, localOf, paramsOf, tags, viewFunctions, viewTerm } from './view/module.f.js'
 import { lengthOf, logicalChoice } from '../../js/ast/module.f.js'
-import { aligned, binary, bind, calleeOf, calling, comparable, completes, condition, count, firstCast, holding, indexed, local, loopTerm, loose, meaning, narrow, pickedOf, readsLocal, recordsIn, returned, same, sameTerm, sequence, unary, unwrapped, viaL1 } from './flow/module.f.js'
+import { aligned, binary, bind, calleeOf, calling, comparable, completes, condition, count, firstCast, holding, indexed, local, loopTerm, loose, meaning, outOf, narrow, pickedOf, readsLocal, recordsIn, returned, same, sameTerm, sequence, unary, unwrapped, viaL1 } from './flow/module.f.js'
 
 /** The static functions that are operators of the IR. @type {(id: string) => OpName | null} */
 const staticOp = id => id === 'Math.sqrt' ? 'sqrt' : id === 'Math.abs' ? 'abs' : null
@@ -325,6 +325,10 @@ const defineFunction = (lowerValue, scope, b, f, rest) => {
     return ok(readsLocal(name)(body[1]) ? let_(name, made[1], body[1]) : body[1])
 }
 
+/** Whether a block may end by a `return`, at its end or in an arm of a statement of it. @type {(b: Block) => boolean} */
+const returns = ({ statements, exit }) => exit[0] === 'return' || statements.some(s =>
+    s[0] === 'block' ? returns(s[2]) : s[0] === 'if' ? returns(s[3]) || returns(s[4]) : false)
+
 /** Whether a block ends by yielding no value. @type {(b: Block) => boolean} */
 const yieldsNone = ({ exit }) => exit[0] === 'yield' && exit[1].length === 0
 
@@ -360,6 +364,14 @@ const statement = (lowerValue, lowerBlock, scope, s, tail, rest) => {
         case 'if': {
             const [, results, c, a, b] = s
             if (!completes(a) && !completes(b)) { return choice(lowerValue, lowerBlock, scope, c, a, b, tail) }
+            if (results.length === 0 && [a, b].every(arm => completes(arm) && yieldsNone(arm)) && !(scope.inlining.length > 0 && [a, b].some(returns))) {
+                // An `if` of no results whose arms both go on: a term of nothing, where any other exit of an arm leaves it, a
+                // `break` the block around its loop, and what follows it is lowered once, after it.
+                /** @type {(arm: Block) => () => Result<Term, string>} */
+                const armOf = arm => () => sequence(statement, lowerValue, lowerBlock, scope, arm.statements, ['value'], () => ok(make([])))
+                const x = choiceOf(lowerValue, scope, c, armOf(a), armOf(b))
+                return x[0] === 'error' ? x : bindTerm(scope, x[1], next => rest(next))
+            }
             if (results.length === 0 && [a, b].every(arm => !completes(arm) || yieldsNone(arm))) {
                 // An `if` of no results: an arm that completes goes on with what follows the `if`, in its tail,
                 // and one that does not ends where `tail` says. What follows is lowered once for each arm that completes.
@@ -413,8 +425,12 @@ const exitTerm = (lowerValue, scope, exit, tail) => {
         }
         case 'break': {
             const [, target, vs] = exit
-            return tail[0] === 'loop' && tail[1] === target ? lowerValue(scope, vs[0])
-                : no("a break before the end of its loop's body is not in this slice")
+            if (tail[0] === 'loop' && tail[1] === target) { return lowerValue(scope, vs[0]) }
+            // Before the end of its loop's body, a break leaves the block around the loop.
+            const l = scope.loops.find(([t]) => t === target)
+            if (l === undefined) { return no("a break before the end of its loop's body is not in this slice") }
+            const r = lowerValue(scope, vs[0])
+            return r[0] === 'error' ? r : ok(br(outOf(l[1]), r[1]))
         }
         case 'throw': {
             if (!scope.ir.imports.some(([k]) => k === 'Functions')) { return no('a throw is a call of Functions, which a module lowered without the runtime does not import') }
