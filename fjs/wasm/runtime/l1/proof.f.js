@@ -386,7 +386,7 @@ export const proof = {
         const inputs = /** @type {readonly unknown[]} */ ([
             [], [['a', 1], ['b', 2], ['a', 3]], [[1, 'x'], [-0, 'z']], [{ 0: 'k', 1: 'v' }], [[]], [['k']],
             [[true, 1], [null, 2], [undefined, 3], [5n, 4], [1.5, 5]],
-            [f], [[f, 1]], [[[1, [2, 3]], 'a']], [[{}, 'o']], [[{ toString: () => 'k' }, 1]],
+            [f], [[f, 1]], [[[1, [2, 3]], 'a']], [[{}, 'o']], [[{ toString: () => 'k' }, 1]], [{ 0: 'k' }, { 1: 'v' }],
         ])
         for (const v of inputs) { assert(structurallySame(objectFromEntries(v), fromEntries(v)), String(v)) }
         assertEq(error.fromEntriesNotAnArray, 'Object.fromEntries: not an array')
