@@ -54,3 +54,20 @@ export const sameNaN = () => {
     const xs = twice({ n: NaN })
     return xs[0] === xs[1]
 }
+
+/** @type {(a: unknown) => readonly unknown[]} */
+const repeat = a => {
+    let xs = /** @type {readonly unknown[]} */ ([])
+    let i = 0
+    while (i < 2) {
+        xs = [...xs, a]
+        i = i + 1
+    }
+    return xs
+}
+
+/** An object literal that an inlined function boxes once, in a loop that runs twice: the same object each time. @type {() => unknown} */
+export const sameInLoop = () => {
+    const xs = repeat({ n: 1 })
+    return xs[0] === xs[1]
+}

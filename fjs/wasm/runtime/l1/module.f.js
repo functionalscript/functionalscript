@@ -31,6 +31,8 @@
  * @module
  */
 
+/** @import { StringMap } from '../../../types/object/types.ts' */
+
 import {
     ARRAY, BIGINT, BOOLEAN, FUNCTION, NULL, NUMBER, OBJECT, STRING, UNDEFINED,
     address, asArray, asBoolean, asFunction, asNumber, asObject, asString, buildArray, buildObject, concat, find,
@@ -1017,7 +1019,7 @@ const entryPart = (e, i) => {
  * JavaScript converts with its own methods: the object is built in one
  * pass after every entry is checked, and nothing in that pass throws.
  *
- * @type {(v: unknown) => { readonly [k in string]: unknown }}
+ * @type {(v: unknown) => StringMap<unknown>}
  */
 export const objectFromEntries = v => {
     const a = toIterable(v)
