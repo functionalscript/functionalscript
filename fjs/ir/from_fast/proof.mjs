@@ -2017,8 +2017,8 @@ export const proof = {
     bitsRun: () => runPrograms(fromBits(), bitPrograms, ['anyBits', 'numberBits']),
     bitsRunDebug: () => runPrograms(fromBits(true), bitPrograms, ['anyBits', 'numberBits']),
     // Loops whose parameter is an integer or a record of one, a value of any in a program, with release and debug heaps alike.
-    boxedLoopsRun: () => runPrograms(fromBoxedLoops(), boxedLoopPrograms, ['counted', 'weighed']),
-    boxedLoopsRunDebug: () => runPrograms(fromBoxedLoops(true), boxedLoopPrograms, ['counted', 'weighed']),
+    boxedLoopsRun: () => runPrograms(fromBoxedLoops(), boxedLoopPrograms, ['counted', 'weighed', 'summed']),
+    boxedLoopsRunDebug: () => runPrograms(fromBoxedLoops(true), boxedLoopPrograms, ['counted', 'weighed', 'summed']),
     // Functions of the module that call each other, each called through its one value, with release and debug heaps alike.
     groupsRun: () => runPrograms(fromGroups(), groupPrograms, ['parity', 'same']),
     groupsRunDebug: () => runPrograms(fromGroups(true), groupPrograms, ['parity', 'same']),

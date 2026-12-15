@@ -217,7 +217,9 @@ const unnarrowed = t => t[0] === 'sealed' && t[3] !== null ? [t[0], t[1], t[2], 
  * lowered once more with each such parameter of its whole sealed type.
  * In a program, a parameter whose type no bound loosens, an integer or a
  * record of one, is a value of `any`, its first value boxed as `box` boxes
- * it, and each `continue` boxes what it gives as well.
+ * it, and each `continue` boxes what it gives as well; where the checker
+ * refuses the loop, a float parameter is lowered as one of `any` too, since
+ * a `continue` may give it a value of `any`.
  *
  * @type {(lowerValue: _LowerValue, lowerBlock: _LowerBlock, scope: _Scope, l: Loop, box: (scope: _Scope, t: Type, x: Term) => Term | null) => Result<Term, string>}
  */
@@ -234,14 +236,14 @@ export const loopTerm = (lowerValue, lowerBlock, scope, { target, parameters, in
             : refuse(scope)(`a loop parameter of ${show(t)} is not in this slice`)
     }))
     if (loosened[0] === 'error') { return loosened }
-    const wide = ok(loosened[1].map(([t]) => t))
-    const firsts = ok(loosened[1].map(([, x]) => x))
+    const wide = loosened[1].map(([t]) => t)
+    const firsts = loosened[1].map(([, x]) => x)
     const { ir, bindings, depth, loops } = scope
     const label = `L${loops.length}`
-    /** The loop of its parameters of the types `ts`. @type {(ts: readonly Type[]) => Result<Term, string>} */
-    const lowered = ts => {
+    /** The loop of its parameters of the types `ts`, of the first values `xs`. @type {(ts: readonly Type[], xs: readonly Term[]) => Result<Term, string>} */
+    const lowered = (ts, xs) => {
         /** @type {readonly LoopParamOf<Term>[]} */
-        const params = firsts[1].map((x, j) => [`#${depth + j}`, ts[Number(j)], x])
+        const params = xs.map((x, j) => [`#${depth + j}`, ts[Number(j)], x])
         const names = params.map(([k]) => k)
         /** @type {_Scope} */
         const inner = {
@@ -254,11 +256,18 @@ export const loopTerm = (lowerValue, lowerBlock, scope, { target, parameters, in
         const b = lowerBlock(lowerValue, inner, body, ['loop', target])
         return b[0] === 'error' ? b : ok(loop(label, params, b[1]))
     }
-    const first = lowered(wide[1])
-    const widened = wide[1].map(unnarrowed)
-    if (first[0] === 'error' || widened.every((t, j) => t === wide[1][Number(j)])) { return first }
-    // The checker tells whether each `continue` gives a value of its parameter's narrowed type.
-    return typeOf(scope.ir)(first[1])[0] === 'ok' ? first : lowered(widened)
+    /** Whether the checker takes a lowered loop: each `continue` gives a value of its parameter's type. @type {(r: Result<Term, string>) => boolean} */
+    const taken = r => r[0] === 'ok' && typeOf(scope.ir)(r[1])[0] === 'ok'
+    const first = lowered(wide, firsts)
+    if (first[0] === 'error') { return first }
+    const widened = wide.map(unnarrowed)
+    const second = widened.every((t, j) => t === wide[Number(j)]) || taken(first) ? first : lowered(widened, firsts)
+    if (!linking(scope) || !widened.some(isFloat) || taken(second)) { return second }
+    // In a program, a float parameter that a `continue` gives a value of `any` is a value of `any` too, its first
+    // value boxed, as a parameter that no bound loosens is.
+    const boxed = widened.map((t, j) => isFloat(t) ? box(scope, t, firsts[Number(j)]) : null)
+    return boxed.every(x => x === null) ? second
+        : lowered(widened.map((t, j) => boxed[Number(j)] === null ? t : any), firsts.map((x, j) => boxed[Number(j)] ?? x))
 }
 
 /**
