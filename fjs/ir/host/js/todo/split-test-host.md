@@ -1,7 +1,7 @@
 ## Split the counting host into the contract host and a test host
 
 **Priority:** P3
-**Status:** in progress: step 1 done (the two makers), step 2 open
+**Status:** wip
 
 Sasha, 2026-12-14: C1 of [host-contract.md](../../../../../doc/sasha-gil/ir/host-contract.md#7-decisions)
 picked A with strict refusal; option C is this task, for later.
