@@ -270,7 +270,7 @@ release arena counts nothing and keeps no header.
   reserved type, which the recount's sweep passes over, so no reference ever
   names two objects. That is how NaNVM keeps its 14-bit generations exact
   today: `Slab::take` retires a slot whose generations are spent
-  ([abi.rs](../../../nanvm/lib/src/l0/abi.rs)). A retired block costs memory
+  (`nanvm/lib/src/l0/abi.rs`, retired in S7). A retired block costs memory
   only in the builds that check, and only once it has been allocated 65,536
   times. For the same reason, storage keeps its shape in those builds: a
   page that empties stays with its class instead of going back to the pool,
@@ -407,10 +407,10 @@ on unroot.
   is the host's handle, and the host's drop of a handle unroots its
   reference and drops it. Entries are reused as NaNVM's slots are, with a
   generation in the handle, so a stale handle traps
-  ([abi.rs](../../../nanvm/lib/src/l0/abi.rs)). Built for objects the
+  (`nanvm/lib/src/l0/abi.rs`, retired in S7). Built for objects the
   host admits at entry: `admitHostObjects` roots each and answers
   `{ box, handle }`, and `dropAdmitted` unroots and forgets
-  ([count host](../../../fjs/ir/l0/host/count/module.mjs),
+  ([count host](../../../fjs/ir/host/js/module.mjs),
   [held.proof.mjs](../../../fjs/ir/from_fast/link/held.proof.mjs)).
 
 **The external-ownership contract**
@@ -464,7 +464,7 @@ undo what the abandoned frames held.
 
 **Why NaNVM's rule is exact today.** A NaNVM handle is one reference, not
 one object: `dup_ref` makes a new handle
-([abi.rs](../../../nanvm/lib/src/l0/abi.rs)). Each handle records its
+(`nanvm/lib/src/l0/abi.rs`, retired in S7). Each handle records its
 birth. A program keeps no value across a call of the host but its
 constants, literals among them, so every handle made since `enter`
 belonged to an abandoned frame, and `recover` frees exactly those.
@@ -581,7 +581,7 @@ Each check catches what the one before it misses.
   live blocks for each class. Once a proof's calls have returned and the
   host has dropped its handles, every count must be back where it started.
   It is the counting host's `live` check
-  ([count host](../../../fjs/ir/l0/host/count/module.mjs)) moved into the
+  ([count host](../../../fjs/ir/host/js/module.mjs)) moved into the
   heap, and it costs a compare.
 - **The recount as a checker.** In a debug build, the recount also runs at
   every outermost return as a check: it counts into a table of its own,
@@ -920,9 +920,9 @@ These edits wait until this note is decided.
   [modular-runtime.md](../wasm/modular-runtime.md) and
   [modular-l0.md](../wasm/modular-l0.md); Sergey's
   [NaN box](../../sergey-shandar/nanvm/README.md); NaNVM's
-  [abi.rs](../../../nanvm/lib/src/l0/abi.rs);
+  `nanvm/lib/src/l0/abi.rs`, retired in S7;
   [Any in the IR](../../../fjs/ir/runtime/any/module.f.js); the
-  [counting host](../../../fjs/ir/l0/host/count/module.mjs); and the
+  [counting host](../../../fjs/ir/host/js/module.mjs); and the
   [common effects](../../../fjs/effects/common/module.f.js).
 
 **From search results, not opened.** web.dev, bytecodealliance.org and

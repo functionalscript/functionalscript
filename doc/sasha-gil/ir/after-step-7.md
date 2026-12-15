@@ -100,7 +100,7 @@ Until 7e5 has merged, leave these alone, and do not open competing PRs:
   `fjs/ir/runtime/{containers,functions,bigint}/module.f.js` and
   `fjs/ir/from_fast/link/`, String/Units/Words/Containers fallbacks for NaNVM
   values, admission (`admitHostObjects`, `deepAdmitOf`, `fns.admit`) and the
-  readers in `fjs/ir/l0/host/count/module.mjs` and `load.mjs`.
+  readers in `fjs/ir/host/js/module.mjs` and `load.mjs`.
 - The goldens these change: `fjs/ir/benchmark/proof.mjs` (`imports`,
   budgets), from_fast program/crossing proofs, WAT goldens.
 
@@ -159,7 +159,7 @@ The contract states resource identity, ownership transfer, borrowing,
 duplication, release, callback lifetime and recovery. A smaller import list
 alone is not a complete contract. Contract and renaming are separate PRs:
 rename (interfaces, `count` → a JS host) only once the contract is stable
-(decision 4). Independently [now]: fjs/ir/l0/host/count/todo/
+(decision 4). Independently [now]: fjs/ir/host/js/todo/
 counting-state-in-fjs.md (move the host's rules into FJS, AGENTS §3 "thin
 .mjs"); coordinate with the step-7 thread since it edits the same file.
 S3 shares files with S2, so the S2 task owner is the natural owner of S3.

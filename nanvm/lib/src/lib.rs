@@ -4,7 +4,6 @@
 extern crate self as nanvm_lib;
 
 pub mod common;
-pub mod l0;
 pub mod nanenum;
 pub mod sign;
 pub mod vm;

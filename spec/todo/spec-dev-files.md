@@ -33,12 +33,15 @@ original goes to the dev file.
 
 - [ ] Convert the documents that are not READMEs into directories, so each can have a
       dev file and appear in the menu: `spec/command-line/` (`checking`, `file-types`,
-      `json-input`, `output`, `source-text`) and `spec/modules/imports.md`. `output.md` is the
-      page the site names as the output formats, so it goes last.
+      `json-input`, `output`, `source-text`). `output.md` is the page the site names as the
+      output formats, so it goes last. `spec/modules/imports.md` became a directory in the
+      pull request that split `modules/`.
 - [ ] Split the pages below, one chapter at a time, and review each public file as it is
       written.
-- [ ] Move `spec/named-imports.md`, a completed proposal with its authorization record, to
-      `spec/design/`, and take the link to it out of the imports page.
+- [x] Move `spec/named-imports.md`, a completed proposal with its authorization record, to
+      `spec/design/`, and take the link to it out of the imports page. Done in the pull
+      request that split the overview; when the imports page gets its dev file, point it at
+      [`spec/design/named-imports.md`](../design/named-imports.md) there.
 - [ ] When every page is split, make the production site refuse a public page that links into
       the repository, so a link cannot come back unnoticed.
 - [ ] Say in [`spec-tree.md`](./spec-tree.md) that the page shape it describes is the
@@ -49,26 +52,26 @@ no longer need all of it):
 
 **Overview**
 
-- [ ] [`spec/README.md`](../README.md) — approval section, wording, repository links
-- [ ] [`spec/named-imports.md`](../named-imports.md) — status, wording, repository links, dev-site links — a completed proposal and its authorization record: move it to `spec/design/`, not a split
+- [x] [`spec/README.md`](../README.md) — split: the roadmap, the plan, the approval record and the DataJS and design links are in its dev file
+- [x] [`spec/design/named-imports.md`](../design/named-imports.md) — moved, not split: a completed proposal and its authorization record
 
 **bindings**
 
-- [ ] [`spec/bindings/constants/README.md`](../bindings/constants/README.md) — status, wording, repository links
-- [ ] [`spec/bindings/destructuring/README.md`](../bindings/destructuring/README.md) — status, approval section, wording, repository links, dev-site links
-- [ ] [`spec/bindings/globals/README.md`](../bindings/globals/README.md) — status, repository links
-- [ ] [`spec/bindings/intrinsic-names/README.md`](../bindings/intrinsic-names/README.md) — status, repository links
-- [ ] [`spec/bindings/literal-words/README.md`](../bindings/literal-words/README.md) — status, repository links
-- [ ] [`spec/bindings/var/README.md`](../bindings/var/README.md) — status, repository links
-- [ ] [`spec/bindings/variables/README.md`](../bindings/variables/README.md) — status, approval section, wording, repository links, dev-site links
+- [x] [`spec/bindings/constants/README.md`](../bindings/constants/README.md) — split: the dev notes are in its dev file
+- [x] [`spec/bindings/destructuring/README.md`](../bindings/destructuring/README.md) — split: the dev notes are in its dev file
+- [x] [`spec/bindings/globals/README.md`](../bindings/globals/README.md) — split: the dev notes are in its dev file
+- [x] [`spec/bindings/intrinsic-names/README.md`](../bindings/intrinsic-names/README.md) — split: the dev notes are in its dev file
+- [x] [`spec/bindings/literal-words/README.md`](../bindings/literal-words/README.md) — split: the dev notes are in its dev file
+- [x] [`spec/bindings/var/README.md`](../bindings/var/README.md) — split: the dev notes are in its dev file
+- [x] [`spec/bindings/variables/README.md`](../bindings/variables/README.md) — split: the dev notes are in its dev file
 
 **built-ins**
 
-- [ ] [`spec/built-ins/eval/README.md`](../built-ins/eval/README.md) — status, repository links
-- [ ] [`spec/built-ins/member-functions/README.md`](../built-ins/member-functions/README.md) — status, stub, wording, repository links
-- [ ] [`spec/built-ins/reference-map/README.md`](../built-ins/reference-map/README.md) — status, repository links
-- [ ] [`spec/built-ins/static-functions/README.md`](../built-ins/static-functions/README.md) — status, wording, repository links
-- [ ] [`spec/built-ins/static-functions/guarded/README.md`](../built-ins/static-functions/guarded/README.md) — status, repository links
+- [x] [`spec/built-ins/eval/README.md`](../built-ins/eval/README.md) — split with the rest of the built-ins chapter
+- [x] [`spec/built-ins/member-functions/README.md`](../built-ins/member-functions/README.md) — split with the rest of the built-ins chapter
+- [x] [`spec/built-ins/reference-map/README.md`](../built-ins/reference-map/README.md) — split with the rest of the built-ins chapter
+- [x] [`spec/built-ins/static-functions/README.md`](../built-ins/static-functions/README.md) — split with the rest of the built-ins chapter
+- [x] [`spec/built-ins/static-functions/guarded/README.md`](../built-ins/static-functions/guarded/README.md) — split with the rest of the built-ins chapter
 
 **command-line**
 
@@ -81,93 +84,93 @@ no longer need all of it):
 
 **control-flow**
 
-- [ ] [`spec/control-flow/blocks/README.md`](../control-flow/blocks/README.md) — status, wording, repository links
-- [ ] [`spec/control-flow/guards/README.md`](../control-flow/guards/README.md) — status, wording, repository links
-- [ ] [`spec/control-flow/loops/README.md`](../control-flow/loops/README.md) — status, approval section, wording, repository links, dev-site links
-- [ ] [`spec/control-flow/switch/README.md`](../control-flow/switch/README.md) — status, wording, repository links
-- [ ] [`spec/control-flow/switch/default-position/README.md`](../control-flow/switch/default-position/README.md) — status, repository links
+- [x] [`spec/control-flow/blocks/README.md`](../control-flow/blocks/README.md) — split with the rest of the control-flow chapter
+- [x] [`spec/control-flow/guards/README.md`](../control-flow/guards/README.md) — split with the rest of the control-flow chapter
+- [x] [`spec/control-flow/loops/README.md`](../control-flow/loops/README.md) — split with the rest of the control-flow chapter
+- [x] [`spec/control-flow/switch/README.md`](../control-flow/switch/README.md) — split with the rest of the control-flow chapter
+- [x] [`spec/control-flow/switch/default-position/README.md`](../control-flow/switch/default-position/README.md) — split with the rest of the control-flow chapter
 
 **conversions**
 
-- [ ] [`spec/conversions/bigint/README.md`](../conversions/bigint/README.md) — status
-- [ ] [`spec/conversions/boolean/README.md`](../conversions/boolean/README.md) — status, repository links
-- [ ] [`spec/conversions/guarded/README.md`](../conversions/guarded/README.md) — status, repository links
-- [ ] [`spec/conversions/number/README.md`](../conversions/number/README.md) — status, repository links
-- [ ] [`spec/conversions/operands/README.md`](../conversions/operands/README.md) — status, repository links
-- [ ] [`spec/conversions/string/README.md`](../conversions/string/README.md) — status, stub, wording, repository links
+- [x] [`spec/conversions/bigint/README.md`](../conversions/bigint/README.md) — split with the rest of the conversions chapter
+- [x] [`spec/conversions/boolean/README.md`](../conversions/boolean/README.md) — split with the rest of the conversions chapter
+- [x] [`spec/conversions/guarded/README.md`](../conversions/guarded/README.md) — split with the rest of the conversions chapter
+- [x] [`spec/conversions/number/README.md`](../conversions/number/README.md) — split with the rest of the conversions chapter
+- [x] [`spec/conversions/operands/README.md`](../conversions/operands/README.md) — split with the rest of the conversions chapter
+- [x] [`spec/conversions/string/README.md`](../conversions/string/README.md) — split with the rest of the conversions chapter
 
 **functions**
 
-- [ ] [`spec/functions/README.md`](../functions/README.md) — status, repository links
-- [ ] [`spec/functions/body-end/README.md`](../functions/body-end/README.md) — status, wording
-- [ ] [`spec/functions/call-statements/README.md`](../functions/call-statements/README.md) — status, wording, repository links, dev-site links
-- [ ] [`spec/functions/call-statements/expression-statements/README.md`](../functions/call-statements/expression-statements/README.md) — status, repository links
-- [ ] [`spec/functions/calls/README.md`](../functions/calls/README.md) — status, stub, wording, repository links
-- [ ] [`spec/functions/captures/README.md`](../functions/captures/README.md) — status, repository links
-- [ ] [`spec/functions/function-outputs/README.md`](../functions/function-outputs/README.md) — status, stub, wording, repository links
-- [ ] [`spec/functions/names-and-identity/README.md`](../functions/names-and-identity/README.md) — status, stub, wording, repository links
-- [ ] [`spec/functions/parameters/README.md`](../functions/parameters/README.md) — status, repository links
-- [ ] [`spec/functions/parameters/limit/README.md`](../functions/parameters/limit/README.md) — status, wording, repository links
-- [ ] [`spec/functions/unreachable/README.md`](../functions/unreachable/README.md) — status, wording
+- [x] [`spec/functions/README.md`](../functions/README.md) — split with the rest of the functions chapter
+- [x] [`spec/functions/body-end/README.md`](../functions/body-end/README.md) — split with the rest of the functions chapter
+- [x] [`spec/functions/call-statements/README.md`](../functions/call-statements/README.md) — split with the rest of the functions chapter
+- [x] [`spec/functions/call-statements/expression-statements/README.md`](../functions/call-statements/expression-statements/README.md) — split with the rest of the functions chapter
+- [x] [`spec/functions/calls/README.md`](../functions/calls/README.md) — split with the rest of the functions chapter
+- [x] [`spec/functions/captures/README.md`](../functions/captures/README.md) — split with the rest of the functions chapter
+- [x] [`spec/functions/function-outputs/README.md`](../functions/function-outputs/README.md) — split with the rest of the functions chapter
+- [x] [`spec/functions/names-and-identity/README.md`](../functions/names-and-identity/README.md) — split with the rest of the functions chapter
+- [x] [`spec/functions/parameters/README.md`](../functions/parameters/README.md) — split with the rest of the functions chapter
+- [x] [`spec/functions/parameters/limit/README.md`](../functions/parameters/limit/README.md) — split with the rest of the functions chapter
+- [x] [`spec/functions/unreachable/README.md`](../functions/unreachable/README.md) — split with the rest of the functions chapter
 
 **lexical**
 
-- [ ] [`spec/lexical/comments/README.md`](../lexical/comments/README.md) — status, repository links
-- [ ] [`spec/lexical/identifiers/README.md`](../lexical/identifiers/README.md) — status, repository links
-- [ ] [`spec/lexical/string-escapes/README.md`](../lexical/string-escapes/README.md) — status, wording, repository links
-- [ ] [`spec/lexical/whitespace/README.md`](../lexical/whitespace/README.md) — status, repository links
+- [x] [`spec/lexical/comments/README.md`](../lexical/comments/README.md) — split: the dev notes are in its dev file
+- [x] [`spec/lexical/identifiers/README.md`](../lexical/identifiers/README.md) — split: the dev notes are in its dev file
+- [x] [`spec/lexical/string-escapes/README.md`](../lexical/string-escapes/README.md) — split: the dev notes are in its dev file
+- [x] [`spec/lexical/whitespace/README.md`](../lexical/whitespace/README.md) — split: the dev notes are in its dev file
 
 **modules**
 
-- [ ] [`spec/modules/README.md`](../modules/README.md) — status, stub, wording, repository links
-- [ ] [`spec/modules/empty-pattern-export/README.md`](../modules/empty-pattern-export/README.md) — status, repository links
-- [ ] [`spec/modules/empty-statements/README.md`](../modules/empty-statements/README.md) — status, repository links
-- [ ] [`spec/modules/export-after-default/README.md`](../modules/export-after-default/README.md) — status, repository links
+- [x] [`spec/modules/README.md`](../modules/README.md) — split with the rest of the modules chapter
+- [x] [`spec/modules/empty-pattern-export/README.md`](../modules/empty-pattern-export/README.md) — split with the rest of the modules chapter
+- [x] [`spec/modules/empty-statements/README.md`](../modules/empty-statements/README.md) — split with the rest of the modules chapter
+- [x] [`spec/modules/export-after-default/README.md`](../modules/export-after-default/README.md) — split with the rest of the modules chapter
 - [x] [`spec/modules/export-let/README.md`](../modules/export-let/README.md) — split in the pull request that filed this issue
-- [ ] [`spec/modules/exports/README.md`](../modules/exports/README.md) — status, repository links
-- [ ] [`spec/modules/exports/then/README.md`](../modules/exports/then/README.md) — status, repository links
-- [ ] [`spec/modules/import-after-export/README.md`](../modules/import-after-export/README.md) — status, repository links
-- [ ] [`spec/modules/imports.md`](../modules/imports.md) — status, wording, repository links — a document: make it a directory first
-- [ ] [`spec/modules/no-export/README.md`](../modules/no-export/README.md) — status, repository links
-- [ ] [`spec/modules/throw-position/README.md`](../modules/throw-position/README.md) — status, repository links
+- [x] [`spec/modules/exports/README.md`](../modules/exports/README.md) — split with the rest of the modules chapter
+- [x] [`spec/modules/exports/then/README.md`](../modules/exports/then/README.md) — split with the rest of the modules chapter
+- [x] [`spec/modules/import-after-export/README.md`](../modules/import-after-export/README.md) — split with the rest of the modules chapter
+- [x] [`spec/modules/imports/README.md`](../modules/imports/README.md) — split with the rest of the modules chapter
+- [x] [`spec/modules/no-export/README.md`](../modules/no-export/README.md) — split with the rest of the modules chapter
+- [x] [`spec/modules/throw-position/README.md`](../modules/throw-position/README.md) — split with the rest of the modules chapter
 
 **operators**
 
-- [ ] [`spec/operators/README.md`](../operators/README.md) — status, repository links
-- [ ] [`spec/operators/comma/README.md`](../operators/comma/README.md) — status, wording, repository links, dev-site links
-- [ ] [`spec/operators/grouping/README.md`](../operators/grouping/README.md) — status, repository links
-- [ ] [`spec/operators/in/README.md`](../operators/in/README.md) — status, wording, repository links
-- [ ] [`spec/operators/in/computed-key/README.md`](../operators/in/computed-key/README.md) — status, repository links
-- [ ] [`spec/operators/instanceof/README.md`](../operators/instanceof/README.md) — status, repository links
-- [ ] [`spec/operators/instanceof/other-classes/README.md`](../operators/instanceof/other-classes/README.md) — status, repository links
-- [ ] [`spec/operators/loose-equality/README.md`](../operators/loose-equality/README.md) — status, wording, repository links
-- [ ] [`spec/operators/this/README.md`](../operators/this/README.md) — status, repository links
+- [x] [`spec/operators/README.md`](../operators/README.md) — split with the rest of the operators chapter
+- [x] [`spec/operators/comma/README.md`](../operators/comma/README.md) — split with the rest of the operators chapter
+- [x] [`spec/operators/grouping/README.md`](../operators/grouping/README.md) — split with the rest of the operators chapter
+- [x] [`spec/operators/in/README.md`](../operators/in/README.md) — split with the rest of the operators chapter
+- [x] [`spec/operators/in/computed-key/README.md`](../operators/in/computed-key/README.md) — split with the rest of the operators chapter
+- [x] [`spec/operators/instanceof/README.md`](../operators/instanceof/README.md) — split with the rest of the operators chapter
+- [x] [`spec/operators/instanceof/other-classes/README.md`](../operators/instanceof/other-classes/README.md) — split with the rest of the operators chapter
+- [x] [`spec/operators/loose-equality/README.md`](../operators/loose-equality/README.md) — split with the rest of the operators chapter
+- [x] [`spec/operators/this/README.md`](../operators/this/README.md) — split with the rest of the operators chapter
 
 **principles**
 
-- [ ] [`spec/principles/README.md`](../principles/README.md) — status, wording, repository links
+- [x] [`spec/principles/README.md`](../principles/README.md) — split: the dev notes are in its dev file
 
 **property-access**
 
-- [ ] [`spec/property-access/README.md`](../property-access/README.md) — status, repository links
-- [ ] [`spec/property-access/entries/README.md`](../property-access/entries/README.md) — status, wording, repository links
-- [ ] [`spec/property-access/optional-chaining/README.md`](../property-access/optional-chaining/README.md) — status, wording, repository links, dev-site links
-- [ ] [`spec/property-access/prototype-calls/README.md`](../property-access/prototype-calls/README.md) — status, repository links
-- [ ] [`spec/property-access/prototype-names/README.md`](../property-access/prototype-names/README.md) — status, repository links
-- [ ] [`spec/property-access/runtime-keys/README.md`](../property-access/runtime-keys/README.md) — status, repository links
+- [x] [`spec/property-access/README.md`](../property-access/README.md) — split with the rest of the property-access chapter
+- [x] [`spec/property-access/entries/README.md`](../property-access/entries/README.md) — split with the rest of the property-access chapter
+- [x] [`spec/property-access/optional-chaining/README.md`](../property-access/optional-chaining/README.md) — split with the rest of the property-access chapter
+- [x] [`spec/property-access/prototype-calls/README.md`](../property-access/prototype-calls/README.md) — split with the rest of the property-access chapter
+- [x] [`spec/property-access/prototype-names/README.md`](../property-access/prototype-names/README.md) — split with the rest of the property-access chapter
+- [x] [`spec/property-access/runtime-keys/README.md`](../property-access/runtime-keys/README.md) — split with the rest of the property-access chapter
 
 **values**
 
-- [ ] [`spec/values/README.md`](../values/README.md) — status, repository links
-- [ ] [`spec/values/arrays/README.md`](../values/arrays/README.md) — status, stub, wording, repository links
-- [ ] [`spec/values/arrays/holes/README.md`](../values/arrays/holes/README.md) — status, repository links
-- [ ] [`spec/values/bigints/README.md`](../values/bigints/README.md) — status, stub, wording, repository links
-- [ ] [`spec/values/numbers/README.md`](../values/numbers/README.md) — status, stub, wording, repository links
-- [ ] [`spec/values/objects/README.md`](../values/objects/README.md) — status, wording, repository links, dev-site links
-- [ ] [`spec/values/objects/proto-key/README.md`](../values/objects/proto-key/README.md) — status, repository links
-- [ ] [`spec/values/strings/README.md`](../values/strings/README.md) — status, stub, wording, repository links
-- [ ] [`spec/values/strings/apostrophe-escape/README.md`](../values/strings/apostrophe-escape/README.md) — status, repository links
-- [ ] [`spec/values/template-literals/README.md`](../values/template-literals/README.md) — status, wording, repository links, dev-site links
+- [x] [`spec/values/README.md`](../values/README.md) — split with the rest of the values chapter
+- [x] [`spec/values/arrays/README.md`](../values/arrays/README.md) — split with the rest of the values chapter
+- [x] [`spec/values/arrays/holes/README.md`](../values/arrays/holes/README.md) — split with the rest of the values chapter
+- [x] [`spec/values/bigints/README.md`](../values/bigints/README.md) — split with the rest of the values chapter
+- [x] [`spec/values/numbers/README.md`](../values/numbers/README.md) — split with the rest of the values chapter
+- [x] [`spec/values/objects/README.md`](../values/objects/README.md) — split with the rest of the values chapter
+- [x] [`spec/values/objects/proto-key/README.md`](../values/objects/proto-key/README.md) — split with the rest of the values chapter
+- [x] [`spec/values/strings/README.md`](../values/strings/README.md) — split with the rest of the values chapter
+- [x] [`spec/values/strings/apostrophe-escape/README.md`](../values/strings/apostrophe-escape/README.md) — split with the rest of the values chapter
+- [x] [`spec/values/template-literals/README.md`](../values/template-literals/README.md) — split with the rest of the values chapter
 
 ### Related
 
