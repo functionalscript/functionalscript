@@ -208,12 +208,13 @@ on a retry and inspect any diff before normalizing generated identifiers.
 
 ## Follow-up order
 
-1. Bind the EDAG helpers and statics that the stable compiler uses
-   ([inventory](#helpers-and-statics-the-compiler-uses)), `entry` and
-   `hasEntry` first, whose L1 bodies exist. Choose how before coding:
-   one refusal per full run costs minutes, the inventory names them all.
-2. Reduce the tokenizer function-value refusal and the ASCII initialization
-   order failure separately. Re-run the linked probes before testing CLI
+1. Lower the next refusal in [Lowering refusals in order](#lowering-refusals-in-order),
+   a module constant that lowers to a record, then rerun to the next
+   one. The helpers and statics of the
+   [inventory](#helpers-and-statics-the-compiler-uses) that a run has
+   not reached yet are bound as runs reach them.
+2. Reduce the ASCII initialization order failure (the function-value
+   refusal of `#c1679`/`#c429` is lowered by #4613). Re-run the linked probes before testing CLI
    effects. Neither runtime semantics nor host I/O was exercised by a
    compiler binary. There is no evidence here for widening the host.
 3. Repeat native generation alone with a longer budget. Once binaries
@@ -263,10 +264,10 @@ spent 5.390 s on preparation, 141.491 s resolving and 134.200 s
 normalizing. At 281.084 s the shared bindings passed the checks and
 3,680 statements entered lowering. I stopped the process at 900 s
 (677.70 CPU seconds, 758,624,256 peak working set bytes, exit 255).
-Type checking overlapped part of this run. Lowering ran for roughly
-619 s without returning a module or a diagnostic. The original selector
-refusal is avoided, but successful lowering remains unverified. A CPU
-profile of this stage is the next discriminating measurement. (Superseded by the runs below: lowering does return, with a refusal.)
+A rerun with a five-hour budget showed that lowering does return: after
+2,448.566 s it refused `main: #c1679: #c429: a function as a value is
+not in this slice`. Its stage table, its witness and the refusals that
+follow are in [Lowering refusals in order](#lowering-refusals-in-order).
 
 ## Lowering refusals in order
 
@@ -281,6 +282,9 @@ to the first refusal. Timings are diagnostic; other jobs overlapped each run.
 | 87b01a50 + #4630 | same Linux | 423 s | same |
 | #4634 (entry, hasEntry) + #4630 | same Linux | 534 s | `#f3289: #10 of loop L0 is any.only(array), not any` |
 | #4638 (loop widening) + #4630 | same Linux | 532 s | `#f5601: #c440: refMap is not in this slice` |
+| #4639 (refMap) + #4630 | same Linux | 434 s | `#f5601: Object.values is not in this slice` |
+| #4640 (statics) + #4630 | same Linux | 495 s | `#f5601: tryFold is not in this slice` |
+| tryFold branch + #4630 | same Linux | 535 s | `#f5593: #c1449: { checked: f64c, refused: f64c, linked: any.only(null) } is not in this slice` |
 
 The first run's stages: L1 preparation 3.494 s, resolve 91.916 s, FAST
 (3,680 statements) 84.343 s, lowering 2,448.566 s, peak RSS 706,984 KiB.
@@ -309,8 +313,12 @@ loop whose state starts as an array literal and later holds any value;
 #4638 widens such a parameter only where a round gives a wider value.
 The next refusal is `refMap`, the empty reference map of
 [`fjs/types/ref_map`](../../../fjs/types/ref_map/module.f.js), which has
-no L1 body: it needs a key per reference, which the IR runtime has no
-form for yet.
+no L1 body. #4639 keys a reference map by the reference's address in
+the IR heap (the map holds its keys, so no address is reused while it
+lives), #4640 binds the statics of the inventory to L1's bodies, and a
+branch on it binds `tryFold`. The next refusal is a module constant
+that lowers to a record, a product of the IR rather than a value of
+`any`; it is to be built as an ordinary object in the heap.
 
 A v8 profile of the lowering of 87b01a50 spent about 55% of its ticks
 in the checker's search for a repeated function name, which `typeOf`
