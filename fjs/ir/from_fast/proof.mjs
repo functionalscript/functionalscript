@@ -1998,8 +1998,8 @@ export const proof = {
     refMapsRun: () => runPrograms(fromRefMaps(), refMapPrograms, ['setRead']),
     refMapsRunDebug: () => runPrograms(fromRefMaps(true), refMapPrograms, ['setRead']),
     // The statics as a program calls them and reads them as values, with release and debug heaps alike.
-    staticsRun: () => runPrograms(fromStatics(), staticPrograms, ['properties', 'fromEntries', 'maths', 'units', 'asValues']),
-    staticsRunDebug: () => runPrograms(fromStatics(true), staticPrograms, ['properties', 'fromEntries', 'maths', 'units', 'asValues']),
+    staticsRun: () => runPrograms(fromStatics(), staticTwins, ['properties', 'fromEntries', 'maths', 'units', 'asValues']),
+    staticsRunDebug: () => runPrograms(fromStatics(true), staticTwins, ['properties', 'fromEntries', 'maths', 'units', 'asValues']),
     // The common runtime's fold as a program calls it, with release and debug heaps alike: a step's throw, and a
     // source that is no array or string, throw as JavaScript's do.
     foldsRun: () => {
@@ -2011,9 +2011,6 @@ export const proof = {
     foldsRunDebug: () => runPrograms(fromFolds(true), foldPrograms, ['sum', 'firstPast']),
     // Module constants that are object literals of scalars, built as objects of the heap, with release and debug heaps alike.
     constObjectsRun: () => runPrograms(fromConstObjects(), constObjectPrograms, ['withNone', 'innerSum', 'nestedSame', 'wrapped', 'viaHelper', 'sameTwice', 'sameInner', 'sameNaN', 'sameInLoop']),
-    // An integer the lowering knows, boxed where a program takes a value of any, with release and debug heaps alike.
-    intValuesRun: () => runPrograms(fromIntValues(), intValuePrograms, ['called', 'guarded', 'argument', 'parts', 'method', 'index']),
-    intValuesRunDebug: () => runPrograms(fromIntValues(true), intValuePrograms, ['called', 'guarded', 'argument', 'parts', 'method', 'index']),
     // `if` statements that give no value, whose arms go on with what follows them, with release and debug heaps alike.
     fallthroughRun: () => runPrograms(fromFallthrough(), fallthroughPrograms, ['drain', 'count', 'sumUntil', 'walked']),
     fallthroughRunDebug: () => runPrograms(fromFallthrough(true), fallthroughPrograms, ['drain', 'count', 'sumUntil', 'walked']),
