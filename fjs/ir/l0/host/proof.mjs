@@ -46,7 +46,7 @@ const contract = (/** @type {readonly unknown[]} */ values, /** @type {import('.
     jsHost(values, layout.data, layout.entries)
 
 /** Rows of the L0 view that only the test host answers, one of each group of split-test-host.md. */
-const viewRows = ['make_string', 'make_bigint', 'read_words', 'kind', 'same', 'begin_array', 'push', 'seal', 'throw', 'make_function', 'frame', 'dup', 'drop', 'dup_ref', 'drop_ref', 'same_ref', 'call', 'text', 'length']
+const viewRows = /** @type {const} */ (['make_string', 'make_bigint', 'read_words', 'kind', 'same', 'begin_array', 'push', 'seal', 'throw', 'make_function', 'frame', 'dup', 'drop', 'dup_ref', 'drop_ref', 'same_ref', 'call', 'text', 'length'])
 
 export const proof = {
     // A program loader offers no `frame`, and the loader offers no `fjs:l1-native`.
