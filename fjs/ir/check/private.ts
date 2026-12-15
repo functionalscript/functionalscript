@@ -8,8 +8,13 @@ import type { OrderedMap } from '../../types/ordered_map/types.ts'
 import type { Result } from '../../types/result/types.ts'
 import type { Interface, Signature, Slot, Term, Type, Typed } from '../types.ts'
 
-/** What a label names: a `block`, which a `br` leaves with a value of its type, or a `loop`, which a `br` repeats with its parameters. */
-export type _Label = readonly ['block', Type] | readonly ['loop', readonly (readonly [name: string, type: Type])[]]
+/**
+ * What a label names: a `block`, which a `br` leaves with a value of its
+ * type, a `loop`, which a `br` repeats with its parameters, or an open
+ * label of a producer's scope, which a `br` leaves with a value of any type
+ * (`exitTypes`).
+ */
+export type _Label = readonly ['block', Type] | readonly ['loop', readonly (readonly [name: string, type: Type])[]] | readonly ['open']
 
 /**
  * The scope of a term: the name of its function or its constant, the locals
