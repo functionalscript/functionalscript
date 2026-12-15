@@ -72,7 +72,7 @@ written.
   implementation may reorder around it. The FunctionalScript and EDAG outputs
   keep what such a `const` computes, and the value outputs, which write only
   the value, still evaluate it and refuse the module when it fails
-  ([output](../../command-line/output.md)).
+  ([output](../../command-line/output/README.md)).
 - Every ordinary or exported `const`, and every `let`, comes after every
   `import` and before `export default`, when present
   ([module structure](../../modules/README.md)).
@@ -115,7 +115,7 @@ FunctionalScript document shares one the same way:
 `const $0=()=>1;export default [$0,$0];`. Not every FunctionalScript
 document is in normalized form: a module with a named export, among others,
 gives what it computes more names than normalized form does
-([output](../../command-line/output.md)).
+([output](../../command-line/output/README.md)).
 
 See
 <https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Statements/const>.
