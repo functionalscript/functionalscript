@@ -2097,14 +2097,14 @@ export const proof = {
         assertEq(refused('return a.at(r)'), 'f: the argument of the method at is { b: f64 }')
         assertEq(refused('return r?.b'), 'f: ?. of { b: f64 } is not in this slice')
     },
-    // A group of the module's functions that call each other: each member is its one constant, which its peers and
-    // the program call and read; a group of local functions is refused, as a value and as a callee alike.
+    // A group of functions that call each other: of the module, each member is its one constant, which its peers and
+    // the program call and read; of local functions, each member a value of its own over one shared group array.
     groupsOfModule: () => {
         const group = 'const even = n => n === 0 ? true : odd(n - 1)\nconst odd = n => n === 0 ? false : even(n - 1)\n'
         assertEq(program(`${group}export const f = n => [even(n), odd]`).includes('const #v'), true)
         const local = 'export const f = a => {\n const ev = n => n === 0 ? true : od(n - 1)\n const od = n => n === 0 ? false : ev(n - 1)\n'
-        assertEq(assertError(over({}, `${local} return [ev] }`, programRuntime)), 'f: a function group as a value is not in this slice')
-        assertEq(assertError(over({}, `${local} return ev(a) }`, programRuntime)), 'f: a function group as a value is not in this slice')
+        assertOk(over({}, `${local} return [ev] }`, programRuntime))
+        assertOk(over({}, `${local} return ev(a) }`, programRuntime))
     },
     // A loop parameter whose type no bound loosens is a value of `any` in a program, its first value boxed, and each
     // `continue` boxes what it gives; a record that a term reads is no value of `any`, first or given.
