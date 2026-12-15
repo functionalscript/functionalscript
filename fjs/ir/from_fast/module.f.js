@@ -465,6 +465,9 @@ const inlineTerms = (lowerValue, scope, f, xs, resolve) => {
     }, f.body, ['return'])
 }
 
+/** How many times a term holds `o` among its parts, itself counted. @type {(o: Term) => (t: Term) => number} */
+const holding = o => t => equal(t, o) ? 1 : terms(t).reduce((k, x) => k + holding(o)(x), 0)
+
 /**
  * The arguments of an inlined call, where a program builds a record
  * literal among them as an object: each such object built once, in a
@@ -513,7 +516,8 @@ const inline = (lowerValue, scope, f, vs, resolve) => {
     // `undefined`; an argument past the parameters is lowered where it
     // stands, and stands for none of them.
     const given = [...vs, ...f.parameters.slice(vs.length).map(() => undefined)]
-    return settled(lowerValue, scope, given, (u, ys) => objectsOnce(u, ys, (s, xs) => {
+    /** The body applied to the arguments `xs`, lowered in `s`. @type {(s: _Scope, xs: readonly Term[]) => Result<Term, string>} */
+    const applied = (s, xs) => {
         if (f.rest === null) { return inlineTerms(lowerValue, s, f, xs, resolve) }
         // The rest parameter is an array of the arguments past the others, each a value of `any`, built once.
         const typed = okList(xs.slice(p).map(x => typeOf(s.ir)(x)))
@@ -526,7 +530,17 @@ const inline = (lowerValue, scope, f, vs, resolve) => {
         const how = arrayBuilderOf(s.ir.imports)
         const rest = how.seal(boxed[1].reduce((b, x) => how.put(b, x), how.begin(n(BigInt(boxed[1].length)))), 'array')
         return pure(s, rest, (t, r) => inlineTerms(lowerValue, t, f, [...xs.slice(0, p), r], resolve))
-    }))
+    }
+    return settled(lowerValue, scope, given, (s, xs) => {
+        const plain = applied(s, xs)
+        if (plain[0] === 'error' || !linking(s)) { return plain }
+        // A record literal that the body boxes at more than one use is built as its object once instead.
+        const twice = xs.some(x => {
+            const o = x[0] === 'make' ? objectOfRecord(s, x) : null
+            return o !== null && holding(o)(plain[1]) > 1
+        })
+        return twice ? objectsOnce(s, xs, applied) : plain
+    })
 }
 
 /** Whether a value is a function literal. @type {(v: Value) => v is readonly ['function', FastFunction]} */
