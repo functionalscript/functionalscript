@@ -704,6 +704,15 @@ export const proof = {
         const text = ['export const f = a => {', '    let n = 0', '    while (true) {', ...arms, '        break', '    }', '    return n', '}'].join('\n')
         assertEq(ir(fa, fast(text)).split('502.0').length - 1, 1)
     },
+    joinedValue: () => {
+        // The same, where each `if` gives a value and an arm may break its loop.
+        const arms = [0, 1, 2].flatMap(j => [
+            `        let y${j} = 0`, `        if (n < ${500 + j}) {`, `            if (n > ${900 + j}) { break }`, `            y${j} = 2`,
+            '        } else {', `            y${j} = 1`, '        }', `        n = n + y${j}`,
+        ])
+        const text = ['export const f = a => {', '    let n = 0', '    while (true) {', ...arms, '        if (n > a) { break }', '    }', '    return n', '}'].join('\n')
+        assertEq(ir(fa, fast(text)).split('902.0').length - 1, 1)
+    },
     loops: () => {
         // A loop's parameters are locals of their first values' types, a float widened to `f64`.
         // `continue` repeats the loop, and `break` at the end of its body is its value.
