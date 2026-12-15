@@ -1,6 +1,6 @@
 use std::borrow::Cow;
 
-use super::method::{Method, method, native_method};
+use super::method::{Method, is_name, method, native_method};
 use crate::vm::{
     Any, Array, Function, Index, Number, String, ToArray,
     member_access::{non_nullish_receiver, undefined_if_absent},
@@ -94,7 +94,7 @@ impl<'a, K: PropertyKey> Member<'a, K> {
         };
         super::methods_table::RUNTIME_ONLY
             .iter()
-            .any(|(type_, name)| *type_ == type_name && key.is_str(name))
+            .any(|(type_, name)| *type_ == type_name && is_name(key, name))
     }
 
     /// The `.` node's own step: a nullish receiver throws
@@ -391,18 +391,18 @@ mod tests {
             assert_eq!(
                 receiver
                     .clone()
-                    .member_present(String::from_utf8(name).into(), &Any::undefined()),
+                    .member_present(String::from_static(name).into(), &Any::undefined()),
                 false.to_any()
             );
             assert_eq!(
                 receiver
                     .clone()
-                    .member_present(String::from_utf8(name).into(), &rt()),
+                    .member_present(String::from_static(name).into(), &rt()),
                 true.to_any()
             );
             assert_eq!(
                 receiver.clone().member_present(
-                    String::from_utf8(name).into(),
+                    String::from_static(name).into(),
                     &answering(Nullish::Null.to_any())
                 ),
                 true.to_any()
@@ -411,14 +411,14 @@ mod tests {
                 || {
                     receiver
                         .clone()
-                        .member_present(String::from_utf8(name).into(), &throwing())
+                        .member_present(String::from_static(name).into(), &throwing())
                 },
                 String::from_utf8("lookup").into(),
             );
             assert_eq!(
                 receiver
                     .clone()
-                    .dot(String::from_utf8(name).into())
+                    .dot(String::from_static(name).into())
                     .option_call(&Any::undefined(), || panic!(
                         "missing runtime skips arguments"
                     ))
@@ -427,13 +427,13 @@ mod tests {
             );
             assert_eq!(
                 receiver
-                    .dot(String::from_utf8(name).into())
+                    .dot(String::from_static(name).into())
                     .end_call(&answering(seven()), no_args),
                 7.0.to_any()
             );
             assert_eq!(
                 1.0.to_any()
-                    .member_present(String::from_utf8(name).into(), &throwing()),
+                    .member_present(String::from_static(name).into(), &throwing()),
                 false.to_any()
             );
         }

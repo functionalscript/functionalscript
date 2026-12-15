@@ -10,7 +10,7 @@ use nanvm_lib::vm::{
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn module() -> Any {
     static LITERAL_0: StaticString = ascii("actual");
-    static LITERAL_1: StaticString = ascii("length");
+    use nanvm_lib::vm::known_strings::LENGTH as LITERAL_1;
     static LITERAL_2: StaticString = ascii("default");
     static LITERAL_3: StaticString = ascii("expected");
     [(String::from_static(&LITERAL_0), {

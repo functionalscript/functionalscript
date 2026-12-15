@@ -10,7 +10,7 @@ use nanvm_lib::vm::{
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn module() -> Any {
     static LITERAL_0: StaticString = ascii("(...$0)=>$0.length");
-    static LITERAL_1: StaticString = ascii("length");
+    use nanvm_lib::vm::known_strings::LENGTH as LITERAL_1;
     static LITERAL_2: StaticString = ascii("default");
     static FUNCTION_2: StaticFunction = StaticFunction { code: { fn fjs_2(_self: &Function, _args: Values<'_>) -> Any {
         let _b101: Any = Any::rest(_args, 0).to_any();

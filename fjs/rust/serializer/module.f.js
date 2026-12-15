@@ -22,6 +22,7 @@ import { error, mapOk, ok, okList, okThen, unwrap } from '../../types/result/mod
 import { helperLength, isHelper, isStatic, staticText } from '../../edag/module.f.js'
 import { identity } from '../../types/function/module.f.js'
 import { chunksText, tagged } from '../../text/marked/module.f.js'
+import { lengthOf } from '../../js/ast/module.f.js'
 import { _helperText } from '../../js/ast/serializer/intrinsic/module.f.js'
 import { _resolve } from '../../js/ast/serializer/names/module.f.js'
 import { pushAll, walk } from '../../types/stack_walk/module.f.js'
@@ -551,7 +552,7 @@ const namedDescriptor = (s, st) => {
 const functionBody = (s, fn, descriptor) => {
     // A shared prepared body can belong to distinct inline statics. Bind this occurrence's address.
     const self = descriptor === undefined || fn.self === null ? [] : [`${s.tokens.keyword('let')} _descriptor = &${descriptor};`]
-    const rest = fn.rest === null ? [] : [`${s.tokens.keyword('let')} ${binding(s, fn.rest)}: Any = Any::rest(_args, ${s.tokens.number(`${fn.parameters.length}`)}).to_any();`]
+    const rest = fn.rest === null ? [] : [`${s.tokens.keyword('let')} ${binding(s, fn.rest)}: Any = Any::rest(_args, ${s.tokens.number(`${lengthOf(fn)}`)}).to_any();`]
     const [lines, uses] = completedBlock(s, fn, 'function')
     const dynamicFrame = staticCaptures(s, fn) === undefined && (frameCaptures(fn).length > 0 || s.runtime !== null || carried(s, fn).length > 0)
     const frame = dynamicFrame ? [`${s.tokens.keyword('let')} _frame = Function::frame(_self);`] : []
@@ -576,7 +577,7 @@ const functionDeclaration = (s, fn, name) => {
     const id = literalId(s, s.text(fn))
     return cat([`${s.tokens.keyword('static')} ${name}: `, vm('StaticFunction'),
         ' = StaticFunction { code: ', codePointer(s, codeName(fn), functionBody(s, fn, name)),
-        `, length: ${s.tokens.number(`${fn.parameters.length}`)}, text: Some(&LITERAL_${id}) };`])
+        `, length: ${s.tokens.number(`${lengthOf(fn)}`)}, text: Some(&LITERAL_${id}) };`])
 }
 
 /** @type {(s: _Context, fn: PreparedFunction) => Result<Printed<string>, readonly unknown[]>} */
@@ -587,7 +588,7 @@ const closure = (s, fn) => {
     const captured = fn.captures.map(c => expression(s, c.value))
     const values = [...captured, ...(s.runtime === null ? [] : [plain(runtimeExpr(s, false))]), ...carried(s, fn).map(link => plain(linkValue(s, link.local)))]
     return flat(map2((/** @type {readonly string[]} */ captures, /** @type {string} */ body) => cat([
-        staticFunction(s), `(${body}, ${s.tokens.number(`${fn.parameters.length}`)}, `,
+        staticFunction(s), `(${body}, ${s.tokens.number(`${lengthOf(fn)}`)}, `,
         `[${captures.join(', ')}]`,
         ', ', represented(s, s.text(fn)), ')', toAny,
     ]))(all(values), ok(codePointer(s, codeName(fn), functionBody(s, fn)))))
@@ -1037,7 +1038,7 @@ const groupDeclaration = (s, groupName, members) => {
     const frame = frameCaptures(members[0]).map(c => expression(s, c.value))
     const held = [...frame, ...(s.runtime === null ? [] : [plain(runtimeExpr(s, false))]), ...carried(s, members[0]).map(link => plain(linkValue(s, link.local)))]
     const entries = members.map(fn => cat([vm('GroupEntry'), ' { code: ', codePointer(s, codeName(fn), functionBody(s, fn)),
-        `, length: ${s.tokens.number(`${fn.parameters.length}`)}, text: Some(${s.tokens.string(unwrap(stringLiteral(s.text(fn))))}) }`]))
+        `, length: ${s.tokens.number(`${lengthOf(fn)}`)}, text: Some(${s.tokens.string(unwrap(stringLiteral(s.text(fn))))}) }`]))
     return flat(map1((/** @type {readonly string[]} */ slots) => cat([
         `${s.tokens.keyword('let')} ${groupName} = `, vm('Function'), '::function_group(',
         `[${slots.join(', ')}]`,

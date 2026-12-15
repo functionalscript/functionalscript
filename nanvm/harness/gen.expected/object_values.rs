@@ -59,7 +59,7 @@ pub fn module() -> Any {
     static LITERAL_22: StaticString = ascii("z");
     static LITERAL_23: StaticString = ascii("constructor");
     use nanvm_lib::vm::known_strings::TO_STRING as LITERAL_24;
-    static LITERAL_25: StaticString = ascii("length");
+    use nanvm_lib::vm::known_strings::LENGTH as LITERAL_25;
     static LITERAL_26: StaticString = ascii("kept");
     static LITERAL_27: StaticString = ascii("default");
     static LITERAL_28: StaticString = ascii("expected");

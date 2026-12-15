@@ -223,8 +223,8 @@ information — see [serialization](../design/serialization.md) and
 3. [ ] `async`/`await`. Depends on the implementation of promises.
 4. [ ] [default parameters](./3125-default-parameters.md) — `(a = 1) => …`
    and `{ a = 1 }` in a pattern, lowered to an `undefined` test, the
-   parameters from the first default on read from the rest array so that
-   `length` is JavaScript's; no new EDAG node. Parameter defaults are
+   parameters from the first default on read as arguments past the
+   function's `length`, which is JavaScript's; no new EDAG node. Parameter defaults are
    implemented ([functions](../functions/README.md)); pattern defaults and
    the designer approval remain open.
 5. [x] [call statements](../functions/call-statements/README.md) — `assert(a);`, a

@@ -10,7 +10,7 @@ of plain JavaScript under a module comment a third as long. The comment gives th
 reason it is not FunctionalScript: "Counting is state, and a WebAssembly
 import has nowhere else to keep it." That is a reason for the state to
 live at the boundary. It is not a reason for the rules to, and
-[AGENTS.md §3](../../../../../../AGENTS.md#3-functionalscript-and-typescript-fjs)
+[AGENTS.md §3](../../../../../AGENTS.md#3-functionalscript-and-typescript-fjs)
 asks a `.mjs` to be thin.
 
 What the file holds today, beside the `WebAssembly.Memory`, `Table` and
@@ -30,10 +30,10 @@ None of these touches WebAssembly. Each is a transition over four values:
 the cells, the kept counts, the open builders and the held throw. They
 can be proved only through `proof.mjs`, by building a host and calling
 its imports, and `proof.mjs` is a host proof, which
-[AGENTS.md](../../../../../../AGENTS.md#3-functionalscript-and-typescript-fjs)
+[AGENTS.md](../../../../../AGENTS.md#3-functionalscript-and-typescript-fjs)
 reserves for effects.
 
-The [NaNVM host](../../nanvm/module.mjs) shares the shape and nothing
+The [NaNVM host](../../../l0/nanvm/module.mjs) shares the shape and nothing
 else. `isCopy` is defined in both files, `constantOf` in both with
 different handles (`-1n` to `-4n` here, `0n` to `3n` there), and both
 build the same `data_base`, `table`, `table_base` and four constant
@@ -84,5 +84,5 @@ exports `isCopy` once.
 
 ### Related
 
-- [one loader](../../todo/one-loader.md)
-- [host proofs for effects only](../../../../../../todo/host-proofs-for-effects-only.md)
+- [one loader](../../../l0/host/todo/one-loader.md)
+- [host proofs for effects only](../../../../../todo/host-proofs-for-effects-only.md)

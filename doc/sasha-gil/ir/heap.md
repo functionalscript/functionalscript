@@ -410,7 +410,7 @@ on unroot.
   (`nanvm/lib/src/l0/abi.rs`, retired in S7). Built for objects the
   host admits at entry: `admitHostObjects` roots each and answers
   `{ box, handle }`, and `dropAdmitted` unroots and forgets
-  ([count host](../../../fjs/ir/l0/host/count/module.mjs),
+  ([count host](../../../fjs/ir/host/js/module.mjs),
   [held.proof.mjs](../../../fjs/ir/from_fast/link/held.proof.mjs)).
 
 **The external-ownership contract**
@@ -581,7 +581,7 @@ Each check catches what the one before it misses.
   live blocks for each class. Once a proof's calls have returned and the
   host has dropped its handles, every count must be back where it started.
   It is the counting host's `live` check
-  ([count host](../../../fjs/ir/l0/host/count/module.mjs)) moved into the
+  ([count host](../../../fjs/ir/host/js/module.mjs)) moved into the
   heap, and it costs a compare.
 - **The recount as a checker.** In a debug build, the recount also runs at
   every outermost return as a check: it counts into a table of its own,
@@ -922,7 +922,7 @@ These edits wait until this note is decided.
   [NaN box](../../sergey-shandar/nanvm/README.md); NaNVM's
   `nanvm/lib/src/l0/abi.rs`, retired in S7;
   [Any in the IR](../../../fjs/ir/runtime/any/module.f.js); the
-  [counting host](../../../fjs/ir/l0/host/count/module.mjs); and the
+  [counting host](../../../fjs/ir/host/js/module.mjs); and the
   [common effects](../../../fjs/effects/common/module.f.js).
 
 **From search results, not opened.** web.dev, bytecodealliance.org and

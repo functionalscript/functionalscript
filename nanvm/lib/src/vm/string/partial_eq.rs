@@ -1,52 +1,9 @@
-use crate::{
-    common::sized_index::SizedIndex,
-    vm::{IContainer, String},
-};
+use crate::vm::{IContainer, String};
 
 impl PartialEq for String {
     fn eq(&self, other: &Self) -> bool {
         self.0
             .literal_eq(&other.0)
             .unwrap_or_else(|| self.0.items_eq(&other.0))
-    }
-}
-
-impl String {
-    /// Whether `self` is `s`, code unit by code unit against its UTF-16
-    /// encoding, without building a VM string from the literal — the
-    /// question every built-in name lookup asks.
-    pub(crate) fn is_str(&self, s: &str) -> bool {
-        (0..self.length())
-            .map(|i| self.item(i))
-            .eq(s.encode_utf16())
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use crate::vm::{String, ToString};
-
-    #[test]
-    fn is_str() {
-        let s: String = String::from_utf8("length");
-        assert!(s.is_str("length"));
-        assert!(!s.is_str("lengt"));
-        assert!(!s.is_str("lengths"));
-        assert!(!s.is_str(""));
-        let empty: String = String::from_utf8("");
-        assert!(empty.is_str(""));
-        assert!(!empty.is_str("a"));
-    }
-
-    /// The literal is compared as UTF-16, as the VM string holds it: a
-    /// character outside the BMP is its surrogate pair, and a lone
-    /// surrogate, which no `&str` spells, equals nothing.
-    #[test]
-    fn is_str_utf16() {
-        let pair: String = String::from_utf8("😀");
-        assert!(pair.is_str("😀"));
-        let lone: String = [0xD83D].to_string();
-        assert!(!lone.is_str("😀"));
-        assert!(!lone.is_str("\u{FFFD}"));
     }
 }
