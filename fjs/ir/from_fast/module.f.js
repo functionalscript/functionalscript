@@ -1979,8 +1979,38 @@ const lowerConstant = ({ functions, imports, constants, closureOf }, capture, im
     if (x[0] === 'error') { return x }
     const t = typeOf(scope.ir)(x[1])
     if (t[0] === 'error') { return t }
-    const read = typeOf({ name, locals: [], functions, imports, constants: [[name, t[1]]] })(constant('self', name))
-    return read[0] === 'error' ? read : ok([name, { type: t[1], value: x[1] }])
+    const readOf = (/** @type {Type} */ type) => typeOf({ name, locals: [], functions, imports, constants: [[name, type]] })(constant('self', name))
+    const read = readOf(t[1])
+    if (read[0] === 'ok') { return ok([name, { type: t[1], value: x[1] }]) }
+    // A record that a term could not read: in a program, the object of the heap that the literal is.
+    const o = linking(scope) ? objectOfRecord(scope, x[1]) : null
+    if (o === null) { return read }
+    const ot = typeOf(scope.ir)(o)
+    if (ot[0] === 'error') { return ot }
+    const again = readOf(ot[1])
+    return again[0] === 'error' ? again : ok([name, { type: ot[1], value: o }])
+}
+
+/**
+ * A record of pure fields, as a Containers object: each field boxed as a
+ * value of `any`, and a field that is itself such a record an object too.
+ * Else `null`: a field that does something, or one that no value of `any`
+ * holds.
+ *
+ * @type {(scope: _Scope, x: Term) => Term | null}
+ */
+const objectOfRecord = (scope, x) => {
+    if (x[0] !== 'make') {
+        const t = typeOf(scope.ir)(x)
+        return t[0] === 'error' || !isPure(x) ? null : isAny(t[1]) ? x : asAny(t[1], x)
+    }
+    const fields = x[1].map(([k, v]) => /** @type {const} */ ([k, objectOfRecord(scope, v)]))
+    if (fields.some(([, v]) => v === null)) { return null }
+    const how = objectBuilderOf(scope.ir.imports)
+    return how.seal(fields.reduce(
+        (b, [k, v]) => how.put(b, lit(string, k), /** @type {Term} */ (v)),
+        how.begin(n(BigInt(fields.length))),
+    ), 'object')
 }
 
 /** The module's own constants that a term reads. @type {(t: Term) => readonly string[]} */

@@ -84,6 +84,7 @@ import * as entryPrograms from './entries.f.js'
 import * as refMapPrograms from './refmaps.f.js'
 import * as staticPrograms from './statics.f.js'
 import * as foldPrograms from './folds.f.js'
+import * as constObjectPrograms from './constobjects.f.js'
 import * as spreads from './spreads.f.js'
 import * as programs from './programs.f.js'
 import * as records from './records.f.js'
@@ -184,6 +185,7 @@ const fromRefMaps = (debug = false) => assertOk(lifetime(fromText(new URL('./ref
 const fromStatics = (debug = false) => assertOk(lifetime(fromText(new URL('./statics.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 
 /** The programs of the common runtime's fold, lowered as the programs are. @type {(debug?: boolean) => Module} */
+const fromConstObjects = (debug = false) => assertOk(lifetime(fromText(new URL('./constobjects.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 const fromFolds = (debug = false) => assertOk(lifetime(fromText(new URL('./folds.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 
 /** The closures of slice 11b, lowered as the programs are. @type {(debug?: boolean) => Module} */
@@ -1909,6 +1911,9 @@ export const proof = {
         runPrograms(m, foldPrograms, ['sum', 'firstPast'])
     },
     foldsRunDebug: () => runPrograms(fromFolds(true), foldPrograms, ['sum', 'firstPast']),
+    // Module constants that are object literals of scalars, built as objects of the heap, with release and debug heaps alike.
+    constObjectsRun: () => runPrograms(fromConstObjects(), constObjectPrograms, ['withNone', 'innerSum', 'nestedSame']),
+    constObjectsRunDebug: () => runPrograms(fromConstObjects(true), constObjectPrograms, ['withNone', 'innerSum', 'nestedSame']),
     // Slice 11c: every export of the spreads, each against JavaScript.
     spreads: () => {
         const m = fromSpreads()

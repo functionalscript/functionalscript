@@ -1,0 +1,22 @@
+/**
+ * Module constants that are object literals of numbers, booleans, `null`
+ * and strings: a program builds each as an object of the heap, as
+ * JavaScript holds it, since a record of the IR never leaves the term that
+ * makes it. The [host proof](./proof.mjs) runs these as WASM against the
+ * functions themselves.
+ *
+ * @module
+ */
+
+const none = { checked: 0, refused: 0, linked: null }
+
+const nested = { inner: { a: 1, b: true }, name: 'n' }
+
+/** The constant with the argument. @type {(x: any) => unknown} */
+export const withNone = x => [none, x]
+
+/** A field of a nested constant, read as a value. @type {(x: any) => unknown} */
+export const innerSum = x => nested.inner.a + x
+
+/** The nested constant itself, and one read twice is the same object. @type {() => unknown} */
+export const nestedSame = () => [nested, nested === nested, none.linked]
