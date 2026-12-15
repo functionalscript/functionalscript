@@ -341,7 +341,7 @@ export const proof = {
     statics: () => {
         /** @type {(x: unknown, y: unknown, name: string) => void} */
         const same = (x, y, name) => assert(typeof x === 'number' ? Object.is(x, y) : structurallySame(x, y), name)
-        const numbers = [...convertible.filter(v => typeof v !== 'object' || v === null), 0.5, -0.5, 1.5, -2.5, 2.5, 1e300, -1e-300, 4503599627370495.5, 9007199254740991, 9007199254740992, -9007199254740991]
+        const numbers = /** @type {const} */ ([...convertible.filter(v => typeof v !== 'object' || v === null), 0.5, -0.5, 1.5, -2.5, 2.5, 1e300, -1e-300, 4503599627370495.5, 9007199254740991, 9007199254740992, -9007199254740991])
         for (const v of [...values, ...numbers]) {
             const name = String(v)
             if (v !== undefined && v !== null) {
@@ -361,19 +361,20 @@ export const proof = {
             }
             for (const w of values) { same(objectIs(v, w), Object.is(v, w), `${name} ${String(w)}`) }
         }
+        /** @type {readonly (readonly unknown[])[]} */
         const lists = [[], [1], [NaN, 1], [1, NaN], [0, -0], [-0, 0], [-0], [Infinity, -Infinity, 3], [-1, '2', true], [{ valueOf: () => 4 }, 3]]
         for (const l of lists) {
             const name = l.map(x => String(x)).join()
-            same(mathMax(l), Math.max(.../** @type {number[]} */ (l)), name)
-            same(mathMin(l), Math.min(.../** @type {number[]} */ (l)), name)
+            same(mathMax(l), Math.max(.../** @type {readonly number[]} */ (l)), name)
+            same(mathMin(l), Math.min(.../** @type {readonly number[]} */ (l)), name)
             same(fromCharCode(l), String.fromCharCode(.../** @type {number[]} */ (l)), name)
         }
         same(fromCharCode([0x1_0041, -1, 65.9, 'x']), String.fromCharCode(0x1_0041, -1, 65.9, NaN), 'units')
-        const codes = [[0x61, 0x62], [0xd83d, 0xde00], [0x1_0061], [-0x1_0000 - 1], [65535.9], [0x7fff_ffff * 4 + 3], ...convertible.map(n => [n])]
+        const codes = /** @type {const} */ ([[0x61, 0x62], [0xd83d, 0xde00], [0x1_0061], [-0x1_0000 - 1], [65535.9], [0x7fff_ffff * 4 + 3], ...convertible.map(n => [n])])
         for (const c of codes) { same(fromCharCode(c), String.fromCharCode(.../** @type {number[]} */ (c)), 'codes') }
-        const receiving = [[1, undefined, 'x'], '\u{1F600}', { a: 1, u: undefined, 0: 2 }, { 1: 'b', a: 2, 0: 'a' }, 0n, f]
+        const receiving = /** @type {const} */ ([[1, undefined, 'x'], '\u{1F600}', { a: 1, u: undefined, 0: 2 }, { 1: 'b', a: 2, 0: 'a' }, 0n, f])
         for (const r of receiving) { same(objectEntries(r), Object.entries(/** @type {object} */ (r)), 'receivers') }
-        const pairsOf = [[], [['a', 1], ['b', 2], ['a', 3]], [[1, 'x'], [-0, 'z']], [{ 0: 'k', 1: 'v' }], [[]], [['k']], [[true, 1], [null, 2], [undefined, 3], [5n, 4], [1.5, 5]]]
+        const pairsOf = /** @type {const} */ ([[], [['a', 1], ['b', 2], ['a', 3]], [[1, 'x'], [-0, 'z']], [{ 0: 'k', 1: 'v' }], [[]], [['k']], [[true, 1], [null, 2], [undefined, 3], [5n, 4], [1.5, 5]]])
         for (const e of pairsOf) { same(objectFromEntries(e), Object.fromEntries(/** @type {never} */ (e)), `${e.length} entries`) }
         same(objectFromEntries('') , {}, 'empty string')
     },

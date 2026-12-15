@@ -2072,7 +2072,7 @@ export const proof = {
         const values = asValuesS({ b: 2 })
         assertStructurallySame([...values.slice(0, 6), values[7]], [true, 1, 2, 2, 1, false, ['b']])
         assertEq(Number.isNaN(values[6]), true)
-        const text = 'export const f = o => Object.values(o)\n'
+        const text = /** @type {const} */ ('export const f = o => Object.values(o)\n')
         assertEq(assertError(over({}, text, programRuntime)), 'f: Object.values is not in this slice')
         const one = /** @type {const} */ ([['o', any]])
         const withBodies = /** @type {const} */ ({ ...programRuntime, l1: { ...standIn, functions: [...standIn.functions, /** @type {const} */ (['objectValues', fn(one, any, get('o'))]), /** @type {const} */ (['mathMax', fn([['args', any]], f64, lit(f64c, 0))])] } })

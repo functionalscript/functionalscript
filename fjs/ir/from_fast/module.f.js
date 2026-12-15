@@ -224,7 +224,7 @@ const boundStatics = [
 ]
 
 /** The language's helpers and statics that a program binds to L1's bodies, called or read as a value. */
-const boundHelpers = ['entry', 'hasEntry', 'refMap', ...boundStatics.map(([id]) => id)]
+const boundHelpers = /** @type {const} */ (['entry', 'hasEntry', 'refMap', ...boundStatics.map(([id]) => id)])
 
 /** The `length` of a bound helper or static: `2` for each helper. @type {(id: string) => bigint} */
 const helperLength = id => boundStatics.find(([k]) => k === id)?.[2] ?? 2n
