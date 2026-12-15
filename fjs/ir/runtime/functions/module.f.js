@@ -23,8 +23,9 @@
  *   through Containers' `length` and `item`; any other function is the
  *   host's, called through the host's `call`, which borrows `args`, an
  *   array of the IR heap that the host reads through its readers
- *   (no-Rust 7b1). `frame`, `text` and Functions' `length` read a function
- *   of either heap the same way: a host's function stays the host's.
+ *   (no-Rust 7b1). `text` and Functions' `length` read a function of
+ *   either heap: a host's function stays the host's. `frame` reads a
+ *   function of the IR heap; a host function has no frame a program reads.
  * - **A host calls a function of the IR heap through `host_call`**
  *   (no-Rust 7c2b), an entry that `linkBrackets` brackets, so no function
  *   of the IR heap crosses into NaNVM as a copy, and it needs no second
@@ -118,11 +119,12 @@ const functionsOf = block => [
                                                     next('capture', [['j', add(j, n(1n))]]))),
                                             make([]))), () => f)))))))), misuse('out of memory'))),
             misuse('not a value')))],
-    // The item `i` of the frame of `self`, of either heap: past its frame is misuse, as L0's is.
+    // The item `i` of the frame of `self`, a function of the IR heap: past its frame is misuse, as L0's is.
+    // A host function has no frame a program reads; the contract gives a program `length`, `text` and `call`.
     ['frame', fn([['self', func], ['i', index]], any, (f, i_) => if_(isIrFunctionTerm(unseal(f)),
         let_('p', call('Heap', 'check', [block(unseal(f))]), p => sizes(p, count =>
             let_('at', add(i_, n(before)), at => if_(lt(at, count), call('self', 'load_dup', [slotOf(p, at)]), misuse('not an index'))))),
-        call('Functions', 'frame', [f, i_])))],
+        misuse('not a value')))],
     ['text', fn([['f', func]], text, f => if_(isIrFunctionTerm(unseal(f)),
         let_('p', call('Heap', 'check', [block(unseal(f))]), p => call('self', 'load_text', [slotOf(p, n(0n))])),
         call('Functions', 'text', [f])))],
@@ -143,7 +145,9 @@ const functionsOf = block => [
     // Functions' `throw` of `v`: the Heap keeps its owner as the pending throw until the host takes it with
     // `heap.take_thrown`, and the code traps (no-Rust 7b3, host-boundary-inventory.md D6).
     ['throw', slot('store', fn([own('v', any)], never, v =>
-        let_('thrown', call('Heap', 'throw_value', [['op', 'release', [v]]]), () => trap('thrown'))))],
+        // the throw-time admit count, so recovery does not need the host to call note_throw (C4)
+        let_('noted', call('Heap', 'note_throw', []), () =>
+            let_('thrown', call('Heap', 'throw_value', [['op', 'release', [v]]]), () => trap('thrown')))))],
     // A call of `f` on `args`, an array of the IR heap: its code's for a function of the IR heap, and the host's `call`
     // for one of the host's, which borrows `args` and reads it through `any.length` and `any.host_raw_item` (no-Rust
     // 7b1, host-boundary-inventory.md D1 B, D2): no NaNVM copy of the arguments.

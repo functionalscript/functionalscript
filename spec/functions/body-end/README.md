@@ -1,10 +1,7 @@
 # Function Fallthrough
 
-**Status:** implemented
-
 A function that reaches the end of its body returns `undefined`, as in JavaScript.
-FAST normalization adds that return only to a normally completing path. Terminal
-branches and unconditional loops need no fallback return.
+A terminal branch or an unconditional loop never reaches it, so the function needs
+no fallback return there.
 
-See [bodies and guards](../../control-flow/guards/README.md) for the completion contract
-and language-design approval.
+See [bodies and guards](../../control-flow/guards/README.md) for the completion contract.

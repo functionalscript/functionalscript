@@ -1,7 +1,7 @@
 /**
  * Proofs of [how a program links L1](./module.f.js): the linked names, the
  * names that a term calls or reads, `link`, `linkAny`, `linkString`,
- * `linkHeap`, `linkBrackets` and `errorTable`.
+ * `linkHeap`, `linkBrackets`, `nameHost` and `errorTable`.
  *
  * @module
  *
@@ -12,7 +12,7 @@
 import { assert, assertEq, assertError, assertNotNullish, assertOk, assertStructurallySame } from '../../../asserts/module.f.js'
 import { checkPlain } from '../../check/module.f.js'
 import {
-    add, as, block, bool, br, call, call_ref, codeOf, codeUnit, constant, f64, f64c, field, fn, get, i, let_, lit, loop, make, match, never, only, own, trap, true_, trunc_sat, u, variant,
+    add, as, block, bool, br, call, call_ref, codeOf, codeUnit, constant, f64, f64c, field, fn, get, i, let_, lit, loop, make, match, never, only, own, signature, trap, true_, trunc_sat, u, unit, variant,
 } from '../../module.f.js'
 import { any, func, l0, memory, ref, string, units } from '../../l0/module.f.js'
 import { checkedWithHeap, withHeap as anyWithHeap } from '../../runtime/any/module.f.js'
@@ -24,7 +24,7 @@ import { module as stringModule } from '../../runtime/string/ir.f.js'
 import { sourceOf } from '../testlib.f.js'
 import { holding, ledger } from '../../testlib.f.js'
 import {
-    bracketBodyName, bracketCodeName, errorTable, link, linkAny, linkBrackets, linkHeap, linkString, linkedAnyHostNames, linkedAnyName, linkedHeapHostNames, linkedHeapName, linkedName, linkedStringName, rootConstants, uses,
+    bracketBodyName, bracketCodeName, errorTable, link, linkAny, linkBrackets, linkHeap, linkString, linkedAnyHostNames, linkedAnyName, linkedHeapHostNames, linkedHeapName, linkedName, linkedStringName, nameHost, rootConstants, uses,
 } from './module.f.js'
 
 /**
@@ -615,8 +615,12 @@ export const proof = {
         assert(linked.functions.find(([k]) => k === 'heap.check') !== undefined)
         // taken retries through place, so counts:`new` on alloc does not break growth.
         assert(linked.functions.find(([k]) => k === 'heap.place') !== undefined)
-        // Host `irHeap` needs enter/leave/note_throw/recover (and root ops) as WASM exports.
+        // the host calls depth, recover_to, and the root ops; the brackets and park stay linked and unexported (C4)
         assertStructurallySame(linked.exports.slice(withString.exports.length), linkedHeapHostNames)
+        for (const name of ['enter', 'leave', 'note_throw', 'recover', 'park']) {
+            assert(linked.functions.find(([k]) => k === linkedHeapName(name)) !== undefined)
+            assert(!linked.exports.includes(linkedHeapName(name)))
+        }
         assertOk(checkPlain(linked))
         assert(linked.functions.find(([k]) => k === 'heap.dup') !== undefined)
         // Heap.alloc in the linked string body becomes self.heap.alloc.
@@ -726,6 +730,43 @@ export const proof = {
         const { constants: _noConsts, ...arenaWithoutConsts } = releaseHeap
         assertEq(assertError(linkHeap(arenaWithoutConsts)(wantsState)),
             'the Heap arena has no constant state')
+    },
+    // A linked program imports the host's names: `fjs:host`, and the function rows `fn_*`.
+    nameHost: () => {
+        const sig = signature([['b', u(64)]], u(64))
+        const named = nameHost({
+            imports: [
+                ['Ref', { abi: 'fjs:l0', types: [], functions: [['dup_ref', sig], ['drop_ref', { params: [['b', u(64)]], result: unit }], ['same_ref', { params: [['a', u(64)], ['b', u(64)]], result: u(32) }], ['kind_ref', { params: [['b', u(64)]], result: u(32) }]] }],
+                ['Functions', { abi: 'fjs:l0', types: [], functions: [['length', sig], ['text', sig], ['call', { params: [['f', u(64)], ['args', u(64)]], result: u(64) }]] }],
+                ['Native', { abi: 'fjs:l1-native', types: [], functions: [['numberToString', sig]] }],
+            ],
+            constants: [['#c', { type: u(64), value: call('Ref', 'dup_ref', [constant('Functions', 'length')]) }]],
+            functions: [
+                ['dup', fn([['b', u(64)]], u(64), () => call('Ref', 'dup_ref', [get('b')]))],
+                ['drop', fn([['b', u(64)]], unit, () => call('Ref', 'drop_ref', [get('b')]))],
+                ['same', fn([['a', u(64)], ['b', u(64)]], u(32), () => call('Ref', 'same_ref', [get('a'), get('b')]))],
+                ['kind', fn([['b', u(64)]], u(32), () => call('Ref', 'kind_ref', [get('b')]))],
+                ['len', fn([['f', u(64)]], u(64), () => call('Functions', 'length', [get('f')]))],
+                ['txt', fn([['f', u(64)]], u(64), () => call('Functions', 'text', [get('f')]))],
+                ['go', fn([['f', u(64)], ['args', u(64)]], u(64), () => call('Functions', 'call', [get('f'), get('args')]))],
+                ['id', fn([['b', u(64)]], u(64), () => get('b'))],
+            ],
+            exports: [],
+        })
+        assertEq(named.imports.map(([k, i]) => `${k}:${i.abi}:${i.functions.map(([n]) => n).join(',')}`).join(' '),
+            'Ref:fjs:host:fn_dup,fn_drop,fn_same,kind_ref Functions:fjs:host:fn_length,fn_text,fn_call Native:fjs:l1-native:numberToString')
+        assertEq(named.functions.map(([k, f]) => `${k}:${f.body[0] === 'call' ? `${f.body[1]}.${f.body[2]}` : f.body[0]}`).join(' '),
+            'dup:Ref.fn_dup drop:Ref.fn_drop same:Ref.fn_same kind:Ref.kind_ref len:Functions.fn_length txt:Functions.fn_text go:Functions.fn_call id:get')
+        assertEq(named.constants?.[0]?.[1].value[0] === 'call' ? `${named.constants[0][1].value[1]}.${named.constants[0][1].value[2]}` : '', 'Ref.fn_dup')
+        const held = named.constants?.[0]?.[1].value
+        assertEq(held?.[0] === 'call' && held[3][0]?.[0] === 'constant' ? `${held[3][0][1]}.${held[3][0][2]}` : '', 'Functions.fn_length')
+        const bare = nameHost({
+            imports: [['Memory', { abi: 'fjs:l0', instructions: true, types: [], functions: [] }]],
+            functions: [['id', fn([['b', u(64)]], u(64), () => get('b'))]],
+            exports: [],
+        })
+        assertEq(bare.imports[0]?.[1].abi, 'fjs:host')
+        assertEq(bare.constants?.length, 0)
     },
     errorTable: () => {
         assertStructurallySame(assertOk(errorTable(fast("export const error = { a: 'TypeError: a', b: 'RangeError: b' }"))), [['a', 'TypeError: a'], ['b', 'RangeError: b']])

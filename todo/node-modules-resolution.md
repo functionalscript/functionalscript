@@ -135,7 +135,7 @@ Stage 2:
       (`ENOENT`) and on a file spelled as a directory (`ENOTDIR`), as the other
       hosts do.
 - [ ] Write the package subset into the Node profile of
-      [`spec/modules/imports.md`](../spec/modules/imports.md).
+      [`spec/modules/imports/README.md`](../spec/modules/imports/README.md).
 - [ ] Implement the lookup in the shared resolver, admitted by `_importSources`
       for both compiler paths, with the built-in names and their host proof.
       Prove it on the virtual runner in FJS proofs, and on the Node runner

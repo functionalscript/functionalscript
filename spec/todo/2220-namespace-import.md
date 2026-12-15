@@ -83,8 +83,8 @@ an annotation: the import still has JavaScript dependency semantics.
 
 ### Related
 
-- [Import](../modules/imports.md).
-- [Named imports](../modules/imports.md) — implemented selection of
+- [Import](../modules/imports/README.md).
+- [Named imports](../modules/imports/README.md) — implemented selection of
   exported bindings; namespace imports are not its prerequisite.
 - [Standard type annotations](../../todo/blocked/js-extension-type-annotations.md)
   — blocked until ECMAScript standardizes the syntax and declared runtimes support it.

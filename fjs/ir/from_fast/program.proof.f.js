@@ -1954,9 +1954,30 @@ export const proof = {
             'export f',
             '',
         ].join('\n'))
+        // An argument past the parameters is lowered where it stands and stands
+        // for none of them, whatever the function: one whose parameter with a
+        // default of `undefined` nothing reads is the function without it.
+        assertEq(program('const g = (a, b = undefined) => a\nexport const f = a => g(a, a)'), [
+            'fn f(p0: any) -> any =',
+            '    p0',
+            '',
+            'export f',
+            '',
+        ].join('\n'))
+        assertEq(program('const g = a => a\nexport const f = a => g(a, a.x, a)'), [
+            'fn f(p0: any) -> any =',
+            '    let #0 = l1.get(p0, "x")',
+            '    p0',
+            '',
+            'fn l1.get(a: any, b: any) -> any =',
+            '    a',
+            '',
+            'export f',
+            '',
+        ].join('\n'))
         // What it refuses: fewer arguments than the `length`, as of a function with a rest parameter.
         assertEq(assertError(over({}, 'const g = (a, b = 1) => b\nexport const f = () => g()', programRuntime)), 'f: a function that is inlined takes at least one argument, and its call gives 0')
-        assertEq(assertError(over({}, 'const g = (a, b) => b\nexport const f = a => g(a)', programRuntime)), 'f: a function that is inlined takes 2 arguments, and its call gives 1')
+        assertEq(assertError(over({}, 'const g = (a, b) => b\nexport const f = a => g(a)', programRuntime)), 'f: a function that is inlined takes at least 2 arguments, and its call gives 1')
     },
     // The originals of slice 11b, which the host proof runs against what the lowering makes of them.
     closureOriginals: () => {
