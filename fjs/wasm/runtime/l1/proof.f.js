@@ -10,8 +10,6 @@ import {
     toPrimitive, toPropertyKey, toString, typeOf,
 } from './module.f.js'
 import { entry, hasEntry } from '../../../types/object/entry/module.f.js'
-import { runtime } from '../../../js/runtime/module.f.js'
-import { error } from './error/module.f.js'
 import { empty } from '../../../types/ref_map/module.f.js'
 import { runtime } from '../../../js/runtime/module.f.js'
 import { error } from './error/module.f.js'
@@ -355,7 +353,8 @@ export const proof = {
         }
         /** @type {readonly unknown[]} */
         let keys = [f]
-        for (let i = 0; i < 40; i = i + 1) { keys = [...keys, i % 2 === 0 ? [i] : { i }] }
+        // keys of different lengths, whose addresses differ on a JavaScript host, take both children of a node
+        for (let i = 0; i < 40; i = i + 1) { keys = [...keys, i % 2 === 0 ? [i, ...i % 4 === 0 ? [0, 0] : []] : { i, ...i % 3 === 0 ? { j: 0 } : {} }] }
         /** @type {readonly unknown[]} */
         const primitives = [undefined, null, true, 0, 'a', 1n]
         const first = mapOf(undefined)
@@ -438,7 +437,7 @@ export const proof = {
         const inputs = /** @type {readonly unknown[]} */ ([
             [], [['a', 1], ['b', 2], ['a', 3]], [[1, 'x'], [-0, 'z']], [{ 0: 'k', 1: 'v' }], [[]], [['k']],
             [[true, 1], [null, 2], [undefined, 3], [5n, 4], [1.5, 5]],
-            [f], [[f, 1]], [[[1, [2, 3]], 'a']], [[{}, 'o']], [[{ toString: () => 'k' }, 1]],
+            [f], [[f, 1]], [[[1, [2, 3]], 'a']], [[{}, 'o']], [[{ toString: () => 'k' }, 1]], [{ 0: 'k' }, { 1: 'v' }],
         ])
         for (const v of inputs) { assert(structurallySame(objectFromEntries(v), fromEntries(v)), String(v)) }
         assertEq(error.fromEntriesNotAnArray, 'Object.fromEntries: not an array')

@@ -91,3 +91,30 @@ const walk = start => {
 
 /** `walk` of a value, and of it nested twice under `head`. @type {(v: any) => unknown} */
 export const walked = v => [walk(v), walk({ head: { head: v, tail: 'a' }, tail: 'b' })]
+
+/**
+ * A `break` in an arm of an `if` whose arms both go on: what follows the
+ * `if` is lowered once, after it, and the `break` leaves the loop from
+ * before the end of its body.
+ *
+ * @type {(h: number) => number}
+ */
+export const leftEarly = h => {
+    let x = h
+    let n = 0
+    while (true) {
+        if (x > 100) {
+            if (x > 1000) {
+                break
+            }
+            n = n + 1
+        } else {
+            n = n + 2
+        }
+        x = x + 7
+        if (n > 50) {
+            break
+        }
+    }
+    return n + x
+}
