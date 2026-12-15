@@ -694,6 +694,25 @@ export const proof = {
         // A name on the native specifier that is not a row of the interface is refused.
         assertEq(assertError(over(ab, "import { bigintPow } from './native/module.f.js'\nexport const f = (a, b) => bigintPow(a, b)")), "f: bigintPow of L1's native rows is not in this slice")
     },
+    // An `if` whose arms both go on, each with a `continue` in it: what follows it is lowered once, so three in a
+    // row print the third one's test once, not once for each way through the two before it.
+    joinedOnce: () => {
+        const arms = [0, 1, 2].flatMap(j => [
+            `        if (a < ${500 + j}) {`, `            if (a > ${j}) {`, '                n = n + 1', '                a = a - 2', '                continue', '            }',
+            '        } else {', `            if (a > ${700 + j}) {`, '                n = n + 10', '                a = a - 3', '                continue', '            }', '        }',
+        ])
+        const text = ['export const f = a => {', '    let n = 0', '    while (true) {', ...arms, '        break', '    }', '    return n', '}'].join('\n')
+        assertEq(ir(fa, fast(text)).split('502.0').length - 1, 1)
+    },
+    joinedValue: () => {
+        // The same, where each `if` gives a value and an arm may break its loop.
+        const arms = [0, 1, 2].flatMap(j => [
+            `        let y${j} = 0`, `        if (n < ${500 + j}) {`, `            if (n > ${900 + j}) { break }`, `            y${j} = 2`,
+            '        } else {', `            y${j} = 1`, '        }', `        n = n + y${j}`,
+        ])
+        const text = ['export const f = a => {', '    let n = 0', '    while (true) {', ...arms, '        if (n > a) { break }', '    }', '    return n', '}'].join('\n')
+        assertEq(ir(fa, fast(text)).split('902.0').length - 1, 1)
+    },
     loops: () => {
         // A loop's parameters are locals of their first values' types, a float widened to `f64`.
         // `continue` repeats the loop, and `break` at the end of its body is its value.
@@ -836,7 +855,7 @@ export const proof = {
         assertEq(why(fa, looping(blk([], ['yield', []]))), "f: a loop's body that ends in neither continue nor break is not in this slice")
         assertEq(why(fa, looping(blk([], ['return', target, 1]))), 'f: a return inside a loop is not in this slice')
         assertEq(why(fa, looping(blk([], ['continue', loop, ['s']]))), noString)
-        assertEq(why(fa, looping(blk([['define', id(6), ['block', blk([], ['break', loop, [1]])], 'required']], ['continue', loop, [1]]))), "f: a break before the end of its loop's body is not in this slice")
+        assertEq(why(fa, looping(blk([['define', id(6), ['block', blk([], ['break', loop, [1]])], 'required']], ['continue', loop, [1]]))), 'f: a br that gives no value stands where a value is used')
         assertEq(why(fa, module([], ['block', blk([], ['loop', { target: loop, parameters: [], initial: [], results: [], body: blk([], ['continue', loop, []]) }])])), 'f: a loop that never breaks is not in this slice')
     },
     blocks: () => {
@@ -919,7 +938,7 @@ export const proof = {
         assertEq(why(fa, module([], ['??', ['ref', a], 1])), 'f: null is a constant of Any, which a module lowered without the runtime does not import')
         assertEq(why(fa, module([], ['if', true, blk([], ['return', target, 's']), yields(1)])), noString)
         assertEq(why(fa, module([['define', x, 1, 'lazy']], ['ref', x])), 'f: a lazy definition is not in this slice')
-        assertEq(why(fa, module([['if', [], true, yields(1), yields(1)]], 1)), 'f: a statement with 0 results is not in this slice')
+        assertEq(why(fa, module([['if', [], true, yields(1), yields(1)]], 1)), 'f: a region that yields one value is not in this slice')
         // A statement of more than one result binds each, where its region yields, and goes on with what follows it.
         assertEq(ir(fa, module([['block', [x, t], blk([], ['yield', [1, ['ref', a]]])]], ['+', ['ref', x], ['ref', t]])), [
             'fn f(a: f64) -> f64 =',
@@ -929,16 +948,13 @@ export const proof = {
             'export f',
             '',
         ].join('\n'))
-        // An `if` goes on with what follows it in each arm that yields.
+        // An `if` whose arms both yield makes a record of the values of the arm it takes, and what follows it reads each.
         assertEq(ir(fa, module([['if', [x, t], ['<', ['ref', a], 0], blk([], ['yield', [1, ['ref', a]]]), blk([], ['yield', [['ref', a], 2]])]], ['+', ['ref', x], ['ref', t]])), [
             'fn f(a: f64) -> f64 =',
-            '    if lt(a, 0.0)',
-            '    then',
-            '        let #0 = 1.0',
-            '        add(#0, a)',
-            '    else',
-            '        let #0 = 2.0',
-            '        add(a, #0)',
+            '    let #0 = if lt(a, 0.0) then { 0: 1.0, 1: a } else { 0: a, 1: 2.0 }',
+            '    let #1 = #0.0',
+            '    let #2 = #0.1',
+            '    add(#1, #2)',
             '',
             'export f',
             '',
