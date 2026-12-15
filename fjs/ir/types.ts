@@ -446,4 +446,17 @@ export type Scope = {
     readonly functions: readonly (readonly [name: string, Signature])[]
     readonly imports: readonly (readonly [name: string, Interface])[]
     readonly constants?: readonly (readonly [name: string, Type])[]
+    /**
+     * The labels around the term, innermost last: a loop's, by its
+     * parameters, a block's, by its type, and an open one, whose `br`
+     * takes a value of any type: a block whose type its producer reads
+     * from those `br`s ({@link ScopeLabel}).
+     */
+    readonly labels?: readonly (readonly [name: string, label: ScopeLabel])[]
 }
+
+/** What a label of a {@link Scope} names. */
+export type ScopeLabel =
+    | readonly ['block', Type]
+    | readonly ['loop', readonly (readonly [name: string, type: Type])[]]
+    | readonly ['open']
