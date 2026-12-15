@@ -1017,36 +1017,6 @@ export const proof = {
         assertEq(assertError(ownedPlus(p, unit, call('self', 'drop', [release(get('w'))]))), 'f: no local w')
         assertEq(assertError(ownedPlus([own('v', cell)], u(64), release(v))), "f: release: only the lifetime pass releases a value, as the argument of its type's drop")
     },
-    // The module that defines a linear type ends an owner of it with `release`, which gives its bits; of no other type.
-    linearRelease: () => {
-        const token = sealed('L', 'token')
-        const v = get('v')
-        /** A module that defines a linear `token` on `carrier`, with one more function, `f`. @type {(params: readonly Param[], result: Type, body: Term, carrier?: 'i32' | 'i64') => Module} */
-        const linear = (params, result, body, carrier = 'i32') => ({
-            imports: [],
-            defines: { name: 'L', types: [['token', { variants: ['a', 'b'], carrier }]] },
-            functions: [['f', fn(params, result, body)]],
-            exports: ['f'],
-        })
-        // the plain stage and the owned stage, as the lifetime pass leaves it and as written by hand
-        for (const m of [linear([own('v', token)], u(32), release(v)), linear([own('v', token)], u(32), and(unseal(v), release(v)))]) {
-            assertEq(bodyType(m), 'u(32)')
-            assertOk(check(assertOk(lifetime(m))))
-        }
-        assertEq(show(assertOk(checkPlain(linear([own('v', token)], u(64), release(v), 'i64'))).functions[0][1].body[0]), 'u(64)')
-        assertEq(show(assertOk(checkPlain(linear([own('v', token)], token, seal(only(token, 'a'), and(release(v), n(0n)))))).functions[0][1].body[0]), 'token.only(a)')
-        // the owner is taken over once, and a borrow is no owner
-        assertEq(why(linear([['v', token]], u(32), release(v))), 'f: release: v is borrowed')
-        assertEq(why(linear([own('v', token)], u(32), and(release(v), release(v)))), 'f: v is used after it was consumed')
-        assertEq(why(linear([own('v', token)], u(32), and(release(v), unseal(v)))), 'f: v is used after it was consumed')
-        assertEq(assertError(lifetime(linear([['v', token]], u(32), release(v)))), 'f: a copy of v is needed, and token is linear: nothing copies it')
-        // of anything else, only the lifetime pass releases
-        const released = "f: release: only the lifetime pass releases a value, as the argument of its type's drop"
-        assertEq(why(linear([['b', u(32)]], u(32), release(get('b')))), released)
-        assertEq(why(linear([own('v', token)], u(32), ['op', 'release', [v, v]])), released)
-        assertEq(why(linear([own('v', token)], u(32), ['op', 'release', []])), released)
-        assertEq(why({ imports: [['L', { abi: 'L', types: [['token', { variants: ['a', 'b'], carrier: 'i32' }]], functions: [] }]], functions: [['f', fn([own('v', token)], u(32), release(v))]], exports: [] }), released)
-    },
     // A module seals a counted type that it defines from a new owner, straight from the call of a function that
     // counts new, tagged by a literal or not, and nowhere else takes that call's bits.
     newOwners: () => {

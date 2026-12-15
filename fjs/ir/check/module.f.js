@@ -518,14 +518,9 @@ const unsealType = (env, args) => {
 }
 
 /**
- * The type of a `release` that the module writes: the bits of its
- * carrier, of one value of a linear type that the module defines, which
- * `release` takes over and ends, as an `own` parameter would. A linear
- * type has no `drop`, so this is the only end of an owned value of it, and
- * only its defining module may write it. Of any other type, only the
- * lifetime pass releases a value, in its type's `drop` or a slot's store:
- * a counted value's bits hold what its `drop` gives back, and an imported
- * type's carrier is not the module's to see.
+ * A module's `release` type: its carrier's bits, of one owned value of a
+ * linear type that it defines, which `release` ends, as nothing drops it.
+ * Of any other type, only the lifetime pass releases a value.
  *
  * @type {(env: _Env, args: readonly Type[]) => Result<Type, string>}
  */
