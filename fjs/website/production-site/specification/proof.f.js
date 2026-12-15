@@ -11,7 +11,7 @@ import { ok } from '../../../types/result/module.f.js'
 import { devOrigin } from '../../origin/module.f.js'
 import { repository } from '../../page/module.f.js'
 import { specDir } from '../../readme/module.f.js'
-import { chaptersLabel, cliRoute, excluded, listLinks, outputFormats, panel, panelSections, referenceLabel, renderSource, routeOf, sectionsOf, siteHref, sourceFile, specPages, specRoute, specSources } from './module.f.js'
+import { chaptersLabel, cliRoute, excluded, listLinks, outputFormats, panel, panelSections, publicHref, referenceLabel, renderSource, routeOf, sectionsOf, siteHref, sourceFile, specPages, specRoute, specSources } from './module.f.js'
 
 /** A commit, as a build names it. @type {string} */
 const commit = '0123456789abcdef0123456789abcdef01234567'
@@ -110,6 +110,46 @@ export const proof = {
             assertStructurallySame(href('spec')('https://e.x/'), ok('https://e.x/'))
         },
         refused: () => assertEq(href('spec')('../../x')[0], 'error'),
+    },
+    // What a public page links: its section, its own fragments and an outside
+    // address; nothing in the repository, and nothing on the dev site or GitHub.
+    publicHref: {
+        section: () => {
+            const pub = publicHref(isSpecPage)
+            assertStructurallySame(pub('spec')('./a/README.md#y'), ok('/specification/a/index.html#y'))
+            assertStructurallySame(pub('spec/a')('x'), ok('/specification/a/x/index.html'))
+            assertStructurallySame(pub('spec')('named.md'), ok('/specification/named/index.html'))
+            assertStructurallySame(pub('spec')('#x'), ok('#x'))
+        },
+        outside: () => {
+            const pub = publicHref(isSpecPage)('spec')
+            assertStructurallySame(pub('https://tc39.es/ecma262/#sec-x'), ok('https://tc39.es/ecma262/#sec-x'))
+            assertStructurallySame(pub('https://tc39.es'), ok('https://tc39.es'))
+            assertStructurallySame(pub('mailto:dev@github.com'), ok('mailto:dev@github.com'))
+            // A name that only ends the same is another host.
+            assertStructurallySame(pub('https://notgithub.com/x'), ok('https://notgithub.com/x'))
+        },
+        // A file, a page left out of the section, and what is not a page.
+        repository: () => {
+            const pub = publicHref(isSpecPage)('spec')
+            assertEq(pub('./b/demo.f.js')[0], 'error')
+            assertEq(pub('./todo/README.md')[0], 'error')
+            assertEq(pub('../fjs/')[0], 'error')
+            assertStructurallySame(pub('../fjs/'), ['error', 'a link outside the section, which a public page does not hold: ../fjs/'])
+            assertEq(pub('../../x')[0], 'error')
+        },
+        // The dev site and GitHub, however the host is spelled.
+        maintainers: () => {
+            const pub = publicHref(isSpecPage)('spec')
+            assertStructurallySame(pub(`${devOrigin}/fjs/`), ['error', `a link to the dev site or GitHub, which a public page does not hold: ${devOrigin}/fjs/`])
+            assertEq(pub('https://github.com/functionalscript/functionalscript')[0], 'error')
+            assertEq(pub('https://github.com')[0], 'error')
+            assertEq(pub('http://GitHub.com/x?y')[0], 'error')
+            assertEq(pub('https://docs.github.com/x#y')[0], 'error')
+            assertEq(pub('https://user@github.com/x')[0], 'error')
+            assertEq(pub('https://github.com:443/x')[0], 'error')
+            assertEq(pub('https://FJS.dev#x')[0], 'error')
+        },
     },
     renderSource: {
         // The title wherever the renderer put it, and the lists' links in order.
