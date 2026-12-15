@@ -199,7 +199,7 @@ import { link, linkAny, linkBrackets, linkHeap, linkString, linkedName, nameHost
 import { show } from '../print/module.f.js'
 import { fromUnitTerm, localOf, paramsOf, tags, viewFunctions, viewTerm } from './view/module.f.js'
 import { lengthOf, logicalChoice } from '../../js/ast/module.f.js'
-import { aligned, binary, bind, calleeOf, calling, comparable, completes, condition, count, firstCast, holding, indexed, local, loopTerm, loose, meaning, outOf, narrow, pickedOf, readsLocal, recordsIn, returned, same, sameTerm, sequence, unary, unwrapped, viaL1 } from './flow/module.f.js'
+import { aligned, binary, bind, calleeOf, calling, comparable, completes, condition, count, firstCast, holding, indexed, left, local, loopTerm, loose, meaning, outOf, narrow, pickedOf, readsLocal, recordsIn, returned, same, sameTerm, sequence, unary, unwrapped, viaL1 } from './flow/module.f.js'
 
 /** The static functions that are operators of the IR. @type {(id: string) => OpName | null} */
 const staticOp = id => id === 'Math.sqrt' ? 'sqrt' : id === 'Math.abs' ? 'abs' : null
@@ -261,7 +261,7 @@ const objectOfRecord = (scope, x) => {
         const t = typeOf(scope.ir)(x)
         // A record that a term reads, such as a local, is refused: boxed at each read, it would be a new object each
         // time, where JavaScript's is the same one.
-        return t[0] === 'error' || !isPure(x) || t[1][0] === 'product' ? null : isAny(t[1]) ? x : asAny(t[1], x)
+        return t[0] === 'error' || !isPure(x) || t[1][0] === 'product' ? null : asAny(t[1], x)
     }
     const fields = x[1].map(([k, v]) => /** @type {const} */ ([k, objectOfRecord(scope, v)]))
     if (fields.some(([, v]) => v === null)) { return null }
@@ -325,10 +325,6 @@ const defineFunction = (lowerValue, scope, b, f, rest) => {
     return ok(readsLocal(name)(body[1]) ? let_(name, made[1], body[1]) : body[1])
 }
 
-/** Whether a block may end by a `return`, at its end or in an arm of a statement of it. @type {(b: Block) => boolean} */
-const returns = ({ statements, exit }) => exit[0] === 'return' || statements.some(s =>
-    s[0] === 'block' ? returns(s[2]) : s[0] === 'if' ? returns(s[3]) || returns(s[4]) : false)
-
 /** Whether a block ends by yielding no value. @type {(b: Block) => boolean} */
 const yieldsNone = ({ exit }) => exit[0] === 'yield' && exit[1].length === 0
 
@@ -364,7 +360,7 @@ const statement = (lowerValue, lowerBlock, scope, s, tail, rest) => {
         case 'if': {
             const [, results, c, a, b] = s
             if (!completes(a) && !completes(b)) { return choice(lowerValue, lowerBlock, scope, c, a, b, tail) }
-            if (results.length === 0 && [a, b].every(arm => completes(arm) && yieldsNone(arm)) && !(scope.inlining.length > 0 && [a, b].some(returns))) {
+            if (results.length === 0 && [a, b].every(arm => completes(arm) && yieldsNone(arm))) {
                 // An `if` of no results whose arms both go on: a term of nothing, where any other exit of an arm leaves it, a
                 // `break` the block around its loop, and what follows it is lowered once, after it.
                 /** @type {(arm: Block) => () => Result<Term, string>} */
@@ -413,8 +409,7 @@ const exitTerm = (lowerValue, scope, exit, tail) => {
             const r = lowerValue(scope, exit[2])
             return r[0] === 'error' ? r
                 : tail[0] === 'return' ? ok(returned(scope, r[1]))
-                : scope.inlining.length > 0 ? no('a return before the end of a function that is inlined is not in this slice')
-                : ok(return_(returned(scope, r[1])))
+                : ok(scope.returnTo !== undefined ? br(scope.returnTo, r[1]) : return_(returned(scope, r[1])))
         }
         case 'continue': {
             const [, target, vs] = exit
@@ -429,8 +424,7 @@ const exitTerm = (lowerValue, scope, exit, tail) => {
             // Before the end of its loop's body, a break leaves the block around the loop.
             const l = scope.loops.find(([t]) => t === target)
             if (l === undefined) { return no("a break before the end of its loop's body is not in this slice") }
-            const r = lowerValue(scope, vs[0])
-            return r[0] === 'error' ? r : ok(br(outOf(l[1]), r[1]))
+            return mapOk(/** @type {(x: Term) => Term} */ (x => br(outOf(l[1]), x)))(lowerValue(scope, vs[0]))
         }
         case 'throw': {
             if (!scope.ir.imports.some(([k]) => k === 'Functions')) { return no('a throw is a call of Functions, which a module lowered without the runtime does not import') }
@@ -469,8 +463,11 @@ const inlineTerms = (lowerValue, scope, f, xs, resolve) => {
         return m[0] === 'error' ? no(m[1]) : ok(/** @type {const} */ ([binding, m[1]]))
     }))
     if (captured[0] === 'error') { return captured }
-    return block(lowerValue, {
+    // A `return` before the end of the body leaves the block around it.
+    const returnTo = `#r${scope.depth}`
+    const body = block(lowerValue, {
         ...scope,
+        ir: { ...scope.ir, labels: [...scope.ir.labels ?? [], [returnTo, ['open']]] },
         bindings: [
             ...scope.bindings,
             ...captured[1],
@@ -478,7 +475,9 @@ const inlineTerms = (lowerValue, scope, f, xs, resolve) => {
             ...(f.rest === null ? [] : [/** @type {const} */ ([f.rest, argument(xs[Number(f.parameters.length)])])]),
         ],
         inlining: [f, ...scope.inlining],
+        returnTo,
     }, f.body, ['return'])
+    return okThen(left(scope, returnTo, 'an inlined function whose returns before the end of its body'))(body)
 }
 
 /**
@@ -490,10 +489,11 @@ const inlineTerms = (lowerValue, scope, f, xs, resolve) => {
  * @type {(s: _Scope, xs: readonly Term[], next: (s: _Scope, xs: readonly Term[]) => Result<Term, string>) => Result<Term, string>}
  */
 const objectsOnce = (s, xs, next) => {
-    const j = linking(s) ? xs.findIndex(x => x[0] === 'make' && objectOfRecord(s, x) !== null) : -1
+    // Only a program boxes a record as an object, and only a program's inlined calls come here.
+    const j = xs.findIndex(x => x[0] === 'make' && objectOfRecord(s, x) !== null)
     if (j < 0) { return next(s, xs) }
     const o = /** @type {Term} */ (objectOfRecord(s, xs[Number(j)]))
-    return pure(s, o, (t, r) => objectsOnce(t, xs.map((x, k) => k === j ? r : x), next))
+    return pure(s, o, (t, r) => objectsOnce(t, [...xs.slice(0, j), r, ...xs.slice(j + 1)], next))
 }
 
 /**
@@ -1554,8 +1554,7 @@ const value = (scope, v) => {
         case 'tryFold': {
             // The common runtime's fold: a call of L1's body of its four operands, in their order.
             if (!scope.ir.functions.some(([k]) => k === 'l1.tryFold')) { return no('tryFold is not in this slice') }
-            const xs = values(value, scope, [v[1], v[2], v[3], v[4]])
-            return xs[0] === 'error' ? xs : ok(call('self', 'l1.tryFold', boxedFor(scope, 'l1.tryFold', xs[1])))
+            return mapOk(/** @type {(xs: readonly Term[]) => Term} */ (xs => call('self', 'l1.tryFold', boxedFor(scope, 'l1.tryFold', xs))))(values(value, scope, [v[1], v[2], v[3], v[4]]))
         }
         default: {
             if (!boundHelpers.includes(v[0])) { return no(`${v[0]} is not in this slice`) }
@@ -1712,10 +1711,9 @@ const lowerConstant = ({ functions, imports, constants, closureOf }, capture, im
     // A record that a term could not read: in a program, the object of the heap that the literal is.
     const o = linking(scope) ? objectOfRecord(scope, x[1]) : null
     if (o === null) { return read }
-    const ot = typeOf(scope.ir)(o)
-    if (ot[0] === 'error') { return ot }
-    const again = readOf(ot[1])
-    return again[0] === 'error' ? again : ok([name, { type: ot[1], value: o }])
+    /** @type {(ot: Type) => Result<readonly [string, ConstantOf<Term>], string>} */
+    const constantOf = ot => mapOk(() => /** @type {const} */ ([name, { type: ot, value: o }]))(readOf(ot))
+    return okThen(constantOf)(typeOf(scope.ir)(o))
 }
 
 
