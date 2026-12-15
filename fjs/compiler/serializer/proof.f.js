@@ -911,12 +911,18 @@ export const proof = {
             ['=>', 1, [], ['+', ['arg', 0], ['.', ['rest'], 'length']]],
             ['=>', 0, [], ['[]', [['[]', []], ['=>', 0, [], ['rest']]]]],
             ['=>', 0, [], ['?:', ['rest'], ['.', ['rest'], 'f', ['|()', [1]]], null]],
+            ['=>', 1, [], ['[]', [['arg', 0], ['arg', 2]]]],
         ])) { assertEq(`export default ${text(e)};`, reads(e)) }
         assertEq(text(['=>', 0, [], 1]), '()=>1')
         assertEq(text(['=>', 0, [], ['String', 1]]), '()=>String(1)')
         assertEq(text(['=>', 1, [], ['+', ['arg', 0], ['.', ['rest'], 'length']]]), '($0,...$1)=>$0+$1.length')
         assertEq(text(['=>', 0, [['rest']], slot(0)]), '()=>$0')
         assertEq(text(['=>', 0, [['rest'], ['arg', 3]], ['[]', [slot(0), slot(1), ['rest']]]]), '(...$2)=>[$0,$1,$2]')
+        // An argument read past the `length` is a parameter written after
+        // it with a default of `undefined`: that keeps the `length`, and
+        // reads back as the same argument and no test.
+        assertEq(text(['=>', 1, [], ['[]', [['arg', 0], ['arg', 2]]]]), '($0,$1=undefined,$2=undefined)=>[$0,$2]')
+        assertEq(text(['=>', 0, [], ['arg', 0]]), '($0=undefined)=>$0')
         // Unary plus has no source spelling, but a captured expression is
         // named without rendering it in the body.
         assertEq(text(['=>', 0, [['+', 1]], slot(0)]), '()=>$0')
@@ -943,8 +949,8 @@ export const proof = {
         // Refused: non-functions and invalid body metadata or bindings.
         assertStructurallySame(tryFunctionText(1), ['error', 'not a function'])
         assertStructurallySame(tryFunctionText(['[]', []]), ['error', 'not a function'])
-        assertStructurallySame(tryFunctionText(['=>', 0, [], ['arg', 0]]), ['error', 'invalid fixed parameter index or scope'])
-        assertStructurallySame(tryFunctionText(['=>', 0, [], ['=>', 0, [], ['arg', 0]]]), ['error', 'invalid fixed parameter index or scope'])
+        assertStructurallySame(tryFunctionText(['=>', 0, [], ['arg', 16]]), ['error', 'invalid argument index or scope'])
+        assertStructurallySame(tryFunctionText(['=>', 0, [], ['=>', 0, [], ['arg', 16]]]), ['error', 'invalid argument index or scope'])
         assertStructurallySame(tryFunctionText(['=>', 0, [], ['=>', 17, [], 1]]), ['error', 'a function length above 16'])
     },
     analyzedFunctionText: {

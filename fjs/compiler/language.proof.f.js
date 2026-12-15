@@ -891,10 +891,10 @@ export const proof = {
     },
     // A default parameter (spec/todo/3125-default-parameters.md) is the
     // argument where it is not `undefined` and the default where it is, the
-    // default evaluated in that arm alone, at each call; the parameters from
-    // the first default on are read from the rest array, so `length` is
-    // JavaScript's. Every value below is what Node answers for the same
-    // module.
+    // default evaluated in that arm alone, at each call; the function's
+    // `length` stops before the first default, so it is JavaScript's, and
+    // the parameters from there on are arguments read past it. Every value
+    // below is what Node answers for the same module.
     defaults: {
         values: () => {
             assertEq(compileSource([
@@ -930,7 +930,7 @@ export const proof = {
             assertEq(moduleRefused('const f = (a = null.x) => a; export default f();'), 'input.f.js - error: module initialization failed')
             assertEq(moduleRefused('const f = (a, b = null.x) => a === 5 ? b : a; export default f(6);'), 'input.f.js - error: module initialization failed')
             assertEq(compileSource('const f = (a, b = null.x) => a === 5 ? b : a; export default f(6, 1);')('output.json'), '6')
-            assertEq(compileSource('export default (a, b = null.x) => a === 5 ? b : a;')('output.js'), 'export default ($0,...$1)=>{const $2=$1[0];const $3=$2===undefined?null.x:$2;return $0===5?$3:$0;};')
+            assertEq(compileSource('export default (a, b = null.x) => a === 5 ? b : a;')('output.js'), 'export default ($0,$1=undefined)=>{const $2=$1===undefined?null.x:$1;return $0===5?$2:$0;};')
         },
         outputs: () => {
             const source = 'export default (a, b = a, ...r) => [a, b, r];'
@@ -939,7 +939,21 @@ export const proof = {
             assertEq(compileSource(source)('output.edag.data.js'),
                 'const $0=["arg",0];const $1=["rest"];const $2=[".",$1,0];export default ["{}",[[":","default",["=>",1,[],["[]",[$0,["?:",["===",$2,["undefined"]],$0,$2],[".",$1,"slice",["|()",[1]]]]]]]]];')
             assert(graphSource(source)('output.rs').includes('if Any::eq(&_b2, &Nullish::Undefined.to_any()) { Any::argument(_args, 0) } else { _b2.clone() }'))
-            assertEq(compileSource('export default (a = 1) => { const b = [a]; return [b, b]; };')('output.js'), 'export default (...$0)=>{const $1=$0[0];const $2=[$1===undefined?1:$1];return [$2,$2];};')
+            assertEq(compileSource('export default (a = 1) => { const b = [a]; return [b, b]; };')('output.js'), 'export default ($0=undefined)=>{const $1=[$0===undefined?1:$0];return [$1,$1];};')
+            // With no rest parameter after it, a parameter with a default
+            // is the argument it is, past the function's `length`, and no
+            // rest array is made to read it from. The source output writes
+            // it with a default of `undefined`, which reads back as the
+            // same argument and no test.
+            const direct = 'export default (a, b = 1) => [a, b];'
+            assertEq(compileSource(direct)('output.js'), 'export default ($0,$1=undefined)=>[$0,$1===undefined?1:$1];')
+            assertEq(compileSource(direct)('output.edag.data.js'),
+                'const $0=["arg",1];export default ["{}",[[":","default",["=>",1,[],["[]",[["arg",0],["?:",["===",$0,["undefined"]],1,$0]]]]]]];')
+            const native = graphSource(direct)('output.rs')
+            assert(native.includes('if Any::eq(&Any::lend_argument(_args, 1), &Nullish::Undefined.to_any()) { f64_any(0x3ff0000000000000) } else { Any::argument(_args, 1) }'))
+            assert(native.includes('fjs_6 }, length: 1, text: ') && !native.includes('Any::rest('))
+            assertEq(fjsRoundTrip('const x = {}; export default (a, b = x) => [a, b];'), 'const $0={};export default ($1,$2=undefined)=>[$1,$2===undefined?$0:$2];')
+            assertEq(compileSource('const f = (a, b = undefined, c = 2) => [a, b, c]; export default [f.length, f(1, 0), f(1, null, 3)];')('output.json'), '[1,[1,0,2],[1,null,3]]')
             assertEq(fjsRoundTrip('const x = {}; export default (a, b = x, ...r) => [a, b, r];'), 'const $0={};export default ($1,...$2)=>[$1,(()=>{const $3=$2[0];return $3===undefined?$0:$3;})(),$2.slice(1)];')
         },
     },

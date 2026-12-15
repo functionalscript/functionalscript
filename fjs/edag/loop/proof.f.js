@@ -112,8 +112,9 @@ export const proof = {
     },
     /**
      * The shapes every writer keeps the recursion for, though they match:
-     * an assert before the condition, a read of the rest array, and a
-     * value minting identity that the condition shares with the block.
+     * an assert before the condition, a read of the rest array or of an
+     * argument past the parameter, and a value minting identity that the
+     * condition shares with the block.
      */
     kept: () => {
         /** @type {Exp} */
@@ -129,6 +130,8 @@ export const proof = {
         for (const e of /** @type {readonly FunctionExp[]} */ ([
             ['=>', 1, [], [',', [['[]', []], ['?:', true, call(0), a0]]]],
             loop(['.', ['rest'], 'length'], call(a0)),
+            loop(['arg', 1], call(a0)),
+            loop(true, call(['arg', 2])),
             loop(['.', minted, 0], call(['.', minted, 'length'])),
             loop(['()', minted, []], call(['[]', [minted]])),
             // a minted value both reach under two equal reads, or under
@@ -147,6 +150,9 @@ export const proof = {
             loop(['.', ['[]', [minted, minted]], 0], call(['+', a0, 1])),
             loop(['<', a0, 10], call(['[]', [minted, minted]])),
             loop(['()', ['=>', 0, [], ['[]', [inner, inner]]], []], call(['+', a0, 1])),
+            // an argument past its parameters that a nested function reads
+            // is that function's own
+            loop(['()', ['=>', 0, [], ['arg', 1]], []], call(['+', a0, 1])),
         ])) { assertEq(kept(e), false, e) }
     },
 }
