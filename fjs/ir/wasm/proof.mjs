@@ -29,8 +29,8 @@ import { lifetime } from '../lifetime/module.f.js'
 import { ARRAY, FUNCTION, OBJECT, STRING, asNumber, kind, length } from '../../wasm/runtime/l0/module.f.js'
 import { stringEquals, stringIndex, stringLess, toBoolean } from '../../wasm/runtime/l1/module.f.js'
 import { any, array, container, func, l0 } from '../l0/module.f.js'
-import { add, call, call_ref, code, codeOf, constant, f64, fn, get, lit, make, n, signature, u, unit } from '../module.f.js'
-import { addressing, arrays, bits, constants, corners, counter, counting, holding, ledger, literals, loops, narrowing, records, samples, sharing, tagging, unknown } from '../testlib.f.js'
+import { add, call, call_ref, code, codeOf, constant, f64, fn, get, let_, lit, make, n, own, release, seal as sealValue, sealed, signature, u, unit, unseal } from '../module.f.js'
+import { addressing, arrays, bits, constants, corners, counter, counting, holding, ledger, literals, loops, narrowing, records, samples, sharing, tagging, token, unknown } from '../testlib.f.js'
 import { edges, held, product, run, spellings, trap } from './testlib.mjs'
 
 // arrays
@@ -386,6 +386,33 @@ const logOf = (memory, ops) => {
         .map(e => `${ops[Number(e & 0xFFn) - 1]} ${e >> 8n}`)
 }
 
+/** The same ledger, with its nominal resource defined by the provider.
+ * Raw operations stay internal. Only close consumes the token.
+ * @type {Module}
+ */
+const definingLedger = {
+    ...ledger,
+    defines: { name: 'Token', types: token[1].types },
+    functions: [
+        ...ledger.functions.map(([name, f]) => /** @type {const} */ ([name === 'live' ? name : 'raw_' + name, f])),
+        ['open', fn([], sealed('Token', 'res'), () => sealValue(sealed('Token', 'res'), call('self', 'raw_open', [])))],
+        ['peek', fn([['r', sealed('Token', 'res')]], f64, r => call('self', 'raw_peek', [unseal(r)]))],
+        ['close', fn([own('r', sealed('Token', 'res'))], unit, r => call('self', 'raw_close', [release(r)]))],
+    ],
+}
+
+/** A consumer transfers its token through an owning indirect call. @type {Module} */
+const indirectHolding = {
+    imports: [token],
+    functions: [
+        ['take', fn([own('r', sealed('Token', 'res'))], unit, r => call('Token', 'close', [r]))],
+        ['run', fn([], f64, () => let_('r', call('Token', 'open', []), r =>
+            let_('a', call('Token', 'peek', [r]), a =>
+                let_('d', call_ref(codeOf('take'), [r]), () => a))))],
+    ],
+    exports: ['run'],
+}
+
 /** The ledger, and `holding` after the lifetime pass, compiled. */
 const resourceModules = () => ({ provider: compiledOf(ledger), consumer: compiledOf(assertOk(lifetime(holding))) })
 
@@ -499,6 +526,26 @@ export const proof = {
     // A linear resource of its own ABI, provided by another module that
     // imports only a memory and keeps its books there (I5). Each case makes
     // fresh instances, then reads the provider's log and table.
+    // R1/R2: the provider defines the resource, rather than relying on
+    // a consumer-only nominal interface. The raw ledger remains internal.
+    definingResource: () => {
+        const provider = compiledOf(assertOk(lifetime(definingLedger)))
+        assertStructurallySame(WebAssembly.Module.exports(provider).map(e => e.name), ['open', 'peek', 'close', 'live'])
+        for (const [client, name, expected, events] of /** @type {const} */ ([
+            [holding, 'basic', 2, ['open 1', 'peek 1', 'peek 1', 'close 1']],
+            [indirectHolding, 'run', 1, ['open 1', 'peek 1', 'close 1']],
+        ])) {
+            const memory = new WebAssembly.Memory({ initial: 1 })
+            const exports = new WebAssembly.Instance(provider, { 'fjs:l0': { memory } }).exports
+            const consumer = compiledOf(assertOk(lifetime(client)))
+            const f = new WebAssembly.Instance(consumer, { 'test:token': exports }).exports[name]
+            const { live } = exports
+            assert(typeof f === 'function' && typeof live === 'function')
+            assert(f() === expected)
+            assert(live() === 0)
+            assertStructurallySame(logOf(memory, ['open', 'peek', 'close']), events)
+        }
+    },
     standaloneResource: {
         imports: () => {
             const { consumer, provider } = resourceModules()
