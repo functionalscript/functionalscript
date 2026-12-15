@@ -10,8 +10,6 @@ import {
     toPrimitive, toPropertyKey, toString, typeOf,
 } from './module.f.js'
 import { entry, hasEntry } from '../../../types/object/entry/module.f.js'
-import { runtime } from '../../../js/runtime/module.f.js'
-import { error } from './error/module.f.js'
 import { empty } from '../../../types/ref_map/module.f.js'
 import { runtime } from '../../../js/runtime/module.f.js'
 import { error } from './error/module.f.js'
