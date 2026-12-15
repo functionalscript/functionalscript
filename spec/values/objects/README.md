@@ -58,7 +58,7 @@ So, unlike an [array's spread](../arrays/README.md#spread), copying these proper
 throws; evaluating the operand still may. A function contributes nothing:
 `export default { ...(() => 1) };` writes `{}` as JSON and
 `export default {};` as DataJS. Graph outputs preserve the spread
-([output](../../command-line/output.md)). A
+([output](../../command-line/output/README.md)). A
 copied `__proto__` key is an ordinary own property, as JavaScript's
 `CreateDataProperty` makes it: `{ ...{ ['__proto__']: 1 } }` owns a
 property named `__proto__` and has no new prototype
@@ -81,7 +81,7 @@ gives `undefined` from both. `{ x: 1, x: undefined }.x` is `undefined`, and
 `{ x: undefined, y: 2, x: 3 }` has the keys `x` and `y`, in that order. A
 DataJS or FunctionalScript output writes the member, `{"x":undefined}`; a
 `.json` output refuses it rather than drop it the way `JSON.stringify` does
-([output](../../command-line/output.md)).
+([output](../../command-line/output/README.md)).
 
 ## Property Keys
 
@@ -121,7 +121,7 @@ A computed key that is a constant is that constant: `{ ["a"]: 1 }` and
 `const k = 'a'; export default { [k]: 1 };`, `k` being the literal it is
 bound to. The graph outputs write a key that is no constant string in
 brackets, as it was read, `{ [i]: 3 }` and `{ [0]: 1 }`; the value outputs
-write the key the value has, `{ "0": 1 }` ([output](../../command-line/output.md)).
+write the key the value has, `{ "0": 1 }` ([output](../../command-line/output/README.md)).
 
 A key may be any name, including one a built-in prototype gives a value:
 `{ constructor: 1, toString: 2, push: 3 }` is an object that owns those three

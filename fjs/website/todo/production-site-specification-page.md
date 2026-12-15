@@ -24,7 +24,7 @@ First:
 - **The CLI reference:** the generated one ([`../cli/`](../cli/module.f.js),
   served at `/cli/` on the dev site) and the [`fjs` README](../../README.md)
   it sits beside. Leave out the README's Architecture section.
-- **Compiler output formats:** [`spec/command-line/output.md`](../../../spec/command-line/output.md),
+- **Compiler output formats:** [`spec/command-line/output/README.md`](../../../spec/command-line/output/README.md),
   for the FunctionalScript (`.js`, `.f.js`) and Rust (`.rs`) outputs.
 
 Second:

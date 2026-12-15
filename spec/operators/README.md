@@ -145,7 +145,7 @@ operators reach EDAG as nodes, over numbers too (`1 + 2`, `~1`). `+` would need 
 decide number or string, and folding the rest while leaving `+` a node would
 draw an inconsistent line: fold what is exact, and leave what needs an
 assumption to the readers that want a value. Of the other outputs
-([output](../command-line/output.md)), the Rust one spells every operator, running a lazy
+([output](../command-line/output/README.md)), the Rust one spells every operator, running a lazy
 operand or an arm only where JavaScript would, and calls an object's own
 `valueOf` or `toString` when conversion requires it. JSON and DataJS output
 evaluate these operators through the represented EDAG interpreter, then
