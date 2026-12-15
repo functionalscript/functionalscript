@@ -91,6 +91,7 @@ import * as groupPrograms from './groups.f.js'
 import * as boxedLoopPrograms from './boxedloops.f.js'
 import * as bitPrograms from './bitops.f.js'
 import * as intValuePrograms from './intvalues.f.js'
+import { runtime as jsRuntime } from '../../js/runtime/module.f.js'
 import * as spreads from './spreads.f.js'
 import * as programs from './programs.f.js'
 import * as records from './records.f.js'
@@ -1994,6 +1995,9 @@ export const proof = {
     // The bit operators of values of any and of numbers, with release and debug heaps alike.
     bitOpsRun: () => runPrograms(fromBits(), bitPrograms, ['anyBits', 'numberBits']),
     bitOpsRunDebug: () => runPrograms(fromBits(true), bitPrograms, ['anyBits', 'numberBits']),
+    // An integer the lowering knows, boxed where a program takes a value of any, with release and debug heaps alike.
+    intValuesRun: () => runPrograms(fromIntValues(), intValuePrograms, ['called', 'guarded', 'argument', 'parts', 'method', 'index']),
+    intValuesRunDebug: () => runPrograms(fromIntValues(true), intValuePrograms, ['called', 'guarded', 'argument', 'parts', 'method', 'index']),
     // Loops whose parameter is an integer or a record of one, a value of any in a program, with release and debug heaps alike.
     boxedLoopsRun: () => runPrograms(fromBoxedLoops(), boxedLoopPrograms, ['counted', 'weighed']),
     boxedLoopsRunDebug: () => runPrograms(fromBoxedLoops(true), boxedLoopPrograms, ['counted', 'weighed']),
