@@ -98,6 +98,26 @@ What the rule does not allow (check `linearRelease`, F `releaseLimits`):
 
 String, BigInt and Any are counted, so none of their checks changed.
 
+**Adversarial matrix** (`release.proof.f.js`, `paths`; Sasha's pick,
+2026-12-15). Each case runs through the lifetime pass, plain and after
+inlining, and, where the pass refuses, through the owned check written
+by hand. Accepted: both arms of a `match` or an `if` end the owner, a
+loop hands its owned parameter on or ends it, an inlined single end, a
+trap. Refused by both: one arm leaves the owner, a `br` out with a live
+owner, a leftover loop parameter, a product's field (a borrow), an arm's
+name (a borrow), an inlined double end. No hole found in the rule.
+
+Two limits of the lifetime pass, not of the rule, and the same for a
+move into an `own` parameter: it lends an outer local inside a `block`
+or `loop`, so an owner is ended outside them; and a call that reads an
+owner and takes it over in the same argument list is refused (bind the
+read first). The owned check accepts both.
+
+One finding outside the rule: the owned check treats a throw as a trap,
+so an owner left alive at a throw is accepted when the owned stage is
+written by hand. The lifetime pass does drop there; the check does not
+verify it ([todo](../../../fjs/ir/check/owned/todo/throw-leaves-owners.md)).
+
 Results:
 
 - **Bodies.** Provider `bits(own v) = release(v)`. Wire's injections
