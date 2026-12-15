@@ -1,15 +1,13 @@
 # Output
 
-**Status:** implemented
-
 An output is the language its extension declares, matched by the longest
 suffix first and case-sensitively. A `.json` output is a **tree**; a
-`.data.js` or `.data.mjs` output is a [DataJS](../datajs/README.md) document,
+`.data.js` or `.data.mjs` output is a DataJS document,
 which is a **graph** of values; and any other name ending in `.js` or `.mjs`,
 `.f.js` and `.f.mjs` included, is a FunctionalScript module, a graph of values
 *and functions*. An `.mjs` name asks for the writer its `.js` twin does, for a
 file that must load as an ES module whatever the enclosing package's `"type"`
-field says ([files and media type](../datajs/README.md#files-and-media-type)).
+field says.
 
 ```sh
 fjs compile input.f.js output.data.js   # DataJS, a JavaScript module
@@ -23,8 +21,8 @@ writer — the one that refuses a function.
 
 `fjs compile` writes two more things, neither of them a document of this
 language: the program's EDAG under `.edag.data.js` or `.edag.data.mjs`, and a
-generated Rust module under `.rs`, which [nanvm-lib](../../nanvm/lib/README.md)
-runs. They are compiler artifacts, and [`fjs/compiler`](../../fjs/compiler/README.md)'s to
+generated Rust module under `.rs`, which nanvm-lib
+runs. They are compiler artifacts, and `fjs/compiler`'s to
 describe. A name ending in none of the eight suffixes — `.json`, `.data.js`,
 `.data.mjs`, `.js`, `.mjs`, `.edag.data.js`, `.edag.data.mjs` and `.rs` —
 declares none of the five, and is refused before the input is read, rather
@@ -48,8 +46,7 @@ evaluates none of it.
 |an object or array reached twice|written twice|a `const`|a `const`|a shared value|a shared node|
 |a `bigint`|refused|written|written|written|written|
 
-An evaluating output runs the program through the Memo EDAG interpreter
-([EDAG values](../../fjs/edag/values.md#module-initialization)). It computes
+An evaluating output runs the program through the Memo EDAG interpreter. It computes
 calls and coercions: `const f = x => x + 2; export default f(3);` writes
 `5` as JSON and `export default 5;` as DataJS and as FunctionalScript;
 `export default [1, 2].map(x => x + 1);` writes `[2,3]` as JSON. An evaluated
@@ -64,13 +61,11 @@ initialization is left in it: every `const` is the value it was given, and a
 definition the exports do not reach is not written. What a function computes
 the same way in every call is computed as well: a part of its body that reads
 none of its arguments is evaluated once, when the module is compiled, and the
-function holds the result
-([precomputation](../../fjs/edag/todo/precompute-closed-nodes.md)). So
+function holds the result. So
 `const table = n => [n, n * n]; export const at = i => table(3)[Number(i)];`
 is written `const $0=[3,9];export const at=($1)=>$0[Number($1)];`. Two calls
 of such a function can answer one array or object where the program as
-written made two; which is the executor's to choose
-([value identity](../todo/value-identity.md)).
+written made two; which is the executor's to choose.
 
 **A module that fails is written as its failure.** A failed initialization
 is as much computed as a value is: the code output is a `throw` of what the
@@ -78,7 +73,7 @@ module failed with, and nothing else of the program. So
 `const a = []; throw "boom";` is written `throw "boom";`, and a module that
 imports it is written the same, since it fails with what its import throws.
 A failure the language makes itself, as `export default null.x;` does, is
-written `throw undefined;` ([failures](../principles/README.md)). In Rust
+written `throw undefined;` ([failures](../../principles/README.md)). In Rust
 the module answers `Err` of that value.
 
 Nothing else is written in place of a code output. A module the compiler
@@ -93,18 +88,16 @@ ask for a code output of that graph in place of the value. There, the
 FunctionalScript writer spells
 calls and every admitted operator; the EDAG output preserves their nodes,
 folding unary `-` where its operand lowers to a number or a `bigint`
-([numbers](../values/numbers/README.md)). The Rust output emits the native
+([numbers](../../values/numbers/README.md)). The Rust output emits the native
 implementation of those nodes. All executors evaluate a lazy operand or
 conditional arm only where JavaScript does, so an unreached `1n / 0n` never
 throws. Source and Rust writers can still refuse a graph they cannot
 reconstruct within their output profile; recognizing a node does not
-guarantee every sharing or capture arrangement has a source spelling
-([source and runtime compilation](../../fjs/edag/values.md#runtime-compilation)).
+guarantee every sharing or capture arrangement has a source spelling.
 Deep container, function and conversion nesting can also exhaust the host
 call stack during compilation. In particular, parsing and lowering a long
 `Number`/`String` conversion chain can succeed before source serialization
-overflows. These are compiler resource limits, not fixed language depth limits
-([tracked inputs and remaining work](../../fjs/compiler/todo/deep-nesting-recursion.md)).
+overflows. These are compiler resource limits, not fixed language depth limits.
 A module whose initialization overflows the host's stack or does not end
 stops every evaluating output, a code output included.
 
@@ -138,10 +131,10 @@ module boundary, from which a default import selects the document.
 ## Serialization Rules
 
 - A DataJS document is written in
-  [normalized form](../datajs/README.md#normalized-form): one line, and an
+  normalized form: one line, and an
   object or array referenced more than once hoisted into a `const` named `$0`,
   `$1`, … in post-order, so it stays shared
-  ([shared values](../bindings/constants/README.md)); a primitive is written inline
+  ([shared values](../../bindings/constants/README.md)); a primitive is written inline
   wherever it is read, however often, since sharing one is not observable.
   Every function-free selected value has a DataJS document, shared nodes, `bigint`,
   `undefined`, `NaN` and the infinities included.
@@ -160,7 +153,7 @@ module boundary, from which a default import selects the document.
   A JSON document is written as `JSON.stringify` writes the value: one line,
   no whitespace and no trailing newline, members in the value's order
   (below), and numbers and strings spelled by the
-  [normalized form](../datajs/README.md#normalized-form)'s rules. The one
+  normalized form's rules. The one
   departure is `-0`, written `-0` where `JSON.stringify` writes `0`. A
   `.json` input compiled to `.json` is written the same way, its whitespace
   and escapes normalized.
@@ -204,12 +197,12 @@ module boundary, from which a default import selects the document.
   that number, which the counter skips; the prefix always stays `$`.
 
   The writer spells a property access, every operator the language has
-  ([operators](../operators/README.md)) and every call. A number or a function that is
+  ([operators](../../operators/README.md)) and every call. A number or a function that is
   an access's base or a callee takes a `const`, and so does a callee that
   is an access: `a.b(c)` and `(a.b)(c)` are both the method call. The front
   end inlines a function written at the call only when the call has no
   arguments, the function has zero fixed parameters, and its body does not
-  read its own rest array ([bodies and guards](../control-flow/guards/README.md)). The
+  read its own rest array ([bodies and guards](../../control-flow/guards/README.md)). The
   writer hoists function callees when retaining a call node, so reading its
   output does not inline that call away.
 - Object properties are emitted in the order the value carries them for the
@@ -222,10 +215,10 @@ module boundary, from which a default import selects the document.
   writes that `[]` in a FunctionalScript document and nowhere else.
 - A `__proto__` key is emitted as `["__proto__"]:` in a DataJS or
   FunctionalScript document and as `"__proto__":` in JSON
-  ([the `__proto__` key](../values/objects/README.md#the-__proto__-key)).
+  ([the `__proto__` key](../../values/objects/README.md#the-__proto__-key)).
 - An access in a FunctionalScript document is written from its constant key
-  ([property access](../property-access/README.md)): a string key that is an
-  [identifier](../lexical/identifiers/README.md), a reserved word included, follows a `.`, and
+  ([property access](../../property-access/README.md)): a string key that is an
+  [identifier](../../lexical/identifiers/README.md), a reserved word included, follows a `.`, and
   any other string key is a normalized string in brackets — with the object
   named `$0`, `a["if"]` and `a['c']` are `$0.if` and `$0.c`, while
   `a["a-b"]`, `a["é"]` and `a["1"]` stay bracketed. A number key stays a
@@ -239,10 +232,6 @@ module boundary, from which a default import selects the document.
 - `NaN`, `Infinity` and `-Infinity` — a literal, or a number that overflowed
   to infinity — are emitted as those words in a DataJS or FunctionalScript
   document, and `-0` as `-0` in every format.
-
-## Examples
-
-No programs yet: this page's accepted and refused examples are a follow-up.
 
 ## Reference
 

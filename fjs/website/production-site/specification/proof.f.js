@@ -70,7 +70,7 @@ export const proof = {
         assertEq(specDir, 'spec')
         assertEq(specRoute, 'specification')
         assertEq(cliRoute, 'specification/cli')
-        assertEq(outputFormats, 'spec/command-line/output.md')
+        assertEq(outputFormats, 'spec/command-line/output')
         assertStructurallySame(excluded, ['todo', 'design', 'undecided', 'datajs'])
         assertStructurallySame(panelSections, [chaptersLabel, referenceLabel])
         assertStructurallySame(panelSections, ['Specification', 'Reference'])
@@ -182,6 +182,6 @@ export const proof = {
         },
         refused: () => assertStructurallySame(specPages(href)([['spec', '```\n'], [outputFormats, '# Output\n']]), ['error', 'spec/README.md: line 1: a code fence that is never closed']),
         sharedRoute: () => assertStructurallySame(specPages(href)([['spec/cli', '# CLI\n'], [outputFormats, '# Output\n']]), ['error', 'two pages at specification/cli']),
-        noOutputFormats: () => assertStructurallySame(specPages(href)([['spec', '# Spec\n']]), ['error', 'spec/command-line/output.md is missing']),
+        noOutputFormats: () => assertStructurallySame(specPages(href)([['spec', '# Spec\n']]), ['error', 'spec/command-line/output is missing']),
     },
 }

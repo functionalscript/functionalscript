@@ -31,11 +31,11 @@ above, and what makes it worth writing is that two references can denote the
 
 The ❌ rows are what a module has and a JSON document does not, and every one
 of them but `reference` is also what a `.json` output cannot carry
-([output](../command-line/output.md)). A reference is not a value, so a `.json` output writes
+([output](../command-line/output/README.md)). A reference is not a value, so a `.json` output writes
 the value it denotes: `const a = [1]; export default { p: a };` is
 `{"p":[1]}`. What JSON cannot carry is the *sharing*: an object or an array
 the value reaches along more than one reference is written where each
-reference reaches it, as `JSON.stringify` writes it ([output](../command-line/output.md)).
+reference reaches it, as `JSON.stringify` writes it ([output](../command-line/output/README.md)).
 
 ## Pages
 
