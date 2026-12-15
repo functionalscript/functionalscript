@@ -1387,7 +1387,7 @@ Nothing references a name the function did not compute itself:
 
 - a module-level `const` or `import` the body uses
   ([const](../spec/bindings/constants/README.md),
-  [default-import](../spec/modules/imports.md));
+  [default-import](../spec/modules/imports/README.md));
 - a captured const — the implemented frame
   [function-frame](../spec/design/3111-function-frame.md) designs;
 - a built-in namespace such as `Object` or `JSON`
