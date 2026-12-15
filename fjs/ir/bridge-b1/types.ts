@@ -55,3 +55,12 @@ export type Reflected = {
     readonly imports: readonly { readonly module: string, readonly name: string, readonly kind: string }[]
     readonly exports: readonly { readonly name: string, readonly kind: string }[]
 }
+
+/**
+ * A function that an instance exports, as JavaScript calls it: a WASM
+ * `i64` is a `bigint` there, and every other number a `number`.
+ */
+export type Exported = (...args: readonly (number | bigint)[]) => number | bigint
+
+/** Instances' exports, by node and name. */
+export type Instances = Readonly<Record<string, Readonly<Record<string, Exported>>>>
