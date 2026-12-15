@@ -488,6 +488,7 @@ export const proof = {
         "    fn to_bool(v: any.only(boolean)) -> bool",
         "    fn from_bool(b: bool) -> any.only(boolean)",
         "    fn same(a: any.only(array, object, function), b: any.only(array, object, function)) -> bool",
+        "    fn address(a: any.only(array, object, function)) -> f64",
         "    fn dup(v: any) -> any",
         "    fn drop(own v: any) -> unit",
         "",
