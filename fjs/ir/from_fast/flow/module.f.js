@@ -304,12 +304,11 @@ export const loopTerm = (lowerValue, lowerBlock, scope, { target, parameters, in
     // In a program, a float parameter that a `continue` gives a value of `any` is a value of `any` too, its first
     // value boxed, as a parameter that no bound loosens is. Each float parameter is tried as it is in turn, and stays
     // a float where the checker then still takes the loop, so only those that need it are boxed.
-    const floats = widened.flatMap((t, j) => isFloat(t) && box(scope, t, firsts[Number(j)]) !== null ? [j] : [])
-    /** The loop with the parameters `js` boxed. @type {(js: readonly number[]) => Result<Term, string>} */
+    const floats = widened.flatMap((t, j) => isFloat(t) ? [j] : [])
+    /** The loop with the parameters `js` boxed, as `asAny` boxes a float. @type {(js: readonly number[]) => Result<Term, string>} */
     const boxing = js => lowered(
         widened.map((t, j) => js.includes(j) ? any : t),
-        firsts.map((x, j) => js.includes(j) ? /** @type {Term} */ (box(scope, widened[Number(j)], x)) : x))
-    if (floats.length === 0) { return leave(second) }
+        firsts.map((x, j) => js.includes(j) ? assertNotNullish(asAny(widened[Number(j)], x)) : x))
     const all = boxing(floats)
     return leave(!taken(all) ? all : boxing(floats.reduce((js, j) => {
         const fewer = js.filter(k => k !== j)

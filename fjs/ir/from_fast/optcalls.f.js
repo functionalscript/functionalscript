@@ -19,6 +19,12 @@ export const chain = (o, a) => o?.f?.(a)
 /** A guarded call and a read of what it answers, which the guard short-circuits too. @type {(g: any, a: any) => unknown} */
 export const thenRead = (g, a) => g?.(a)?.x ?? g?.(a).length
 
+/** A guarded call of a method that L1 has a body for: an array's or a string's own, else the member's. @type {(o: any, a: any) => unknown} */
+export const method = (o, a) => o.at?.(a)
+
+/** The same after a guarded read of the receiver. @type {(o: any, a: any) => unknown} */
+export const methodChain = (o, a) => o?.at?.(a)
+
 /** Of `x` and `y`, the ones given: `y` is `undefined` where the call gives one argument. @type {(x: unknown, y?: unknown) => readonly unknown[]} */
 const given = (x, y) => y === undefined ? [x] : [x, y]
 
