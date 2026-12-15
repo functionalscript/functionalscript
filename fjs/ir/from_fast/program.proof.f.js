@@ -1689,9 +1689,9 @@ export const proof = {
         // A recursive local can escape directly or through another closure.
         assertOk(over({}, 'export const f = a => {\n    const g = x => 1 + g(x)\n    return g\n}', programRuntime))
         assertOk(over({}, 'export const f = a => {\n    const g = x => 1 + g(x)\n    return () => g\n}', programRuntime))
-        // Sibling closures still cannot be lifted. A frame still needs boxable captures.
-        assertEq(assertError(over({}, 'export const f = n => { const a = x => x ? n : b; const b = x => x ? a : n; return a; }', programRuntime)),
-            'f: a function group as a value is not in this slice')
+        // A group that a function defines is made as values of its members, each of its own block (B2 of #4631).
+        assertOk(over({}, 'export const f = n => { const a = x => x ? n : b; const b = x => x ? a : n; return a; }', programRuntime))
+        // A frame still needs boxable captures.
         assertEq(assertError(over(only([['a', u(32)]], any), 'export const f = a => () => a', programRuntime)),
             'f: an item of an array is a value of any, and item 0 is u(32)')
         assertEq(assertError(over({}, 'export const f = a => b => b ** a', programRuntime)), '#f1: ** is not in this slice')

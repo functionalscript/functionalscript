@@ -199,6 +199,7 @@ import { link, linkAny, linkBrackets, linkHeap, linkString, linkedName, nameHost
 import { show } from '../print/module.f.js'
 import { fromUnitTerm, localOf, paramsOf, tags, viewFunctions, viewTerm } from './view/module.f.js'
 import { lengthOf, logicalChoice } from '../../js/ast/module.f.js'
+import { closuresOf, member } from './group/module.f.js'
 import { aligned, binary, bind, calleeOf, calling, comparable, completes, condition, count, firstCast, holding, indexed, local, loopTerm, loose, meaning, narrow, pickedOf, readsLocal, recordsIn, returned, same, sameTerm, sequence, unary, unwrapped, viaL1 } from './flow/module.f.js'
 
 /** The static functions that are operators of the IR. @type {(id: string) => OpName | null} */
@@ -314,6 +315,8 @@ const choice = (lowerValue, lowerBlock, scope, c, a, b, tail) =>
  */
 const defineFunction = (lowerValue, scope, b, f, rest) => {
     const inlined = f[1]
+    const g = scope.closureOf(inlined)?.group
+    if (g !== undefined) { return g.index === 0 ? defineGroup(lowerValue, scope, inlined, g.members, rest) : rest(scope) }
     const made = scope.closureOf(inlined) === null ? null : lowerValue(scope, f)
     if (made === null || made[0] === 'error') { return rest(standsFor(scope, b, ['inline', inlined])) }
     const { ir, depth } = scope
@@ -323,6 +326,27 @@ const defineFunction = (lowerValue, scope, b, f, rest) => {
     const body = rest(standsFor(inner, b, inlined.self === null ? ['closure', inlined, name] : ['local', name]))
     if (body[0] === 'error') { return body }
     return ok(readsLocal(name)(body[1]) ? let_(name, made[1], body[1]) : body[1])
+}
+
+/**
+ * A group that a function defines, at its first member, in a program: the
+ * array of its frame, in a local, then each member made of it, each in a
+ * local that each read of the member reads, as a value or to call it.
+ *
+ * @type {(lowerValue: _LowerValue, scope: _Scope, f: FastFunction, members: readonly FastFunction[], rest: (scope: _Scope) => Result<Term, string>) => Result<Term, string>}
+ */
+const defineGroup = (lowerValue, scope, f, members, rest) => {
+    const cs = members.map(m => assertNotNullish(scope.closureOf(m)))
+    const frame = arrayOf(lowerValue, scope, cs.flatMap(c => c.frame.map(({ value: v }) => v)))
+    if (frame[0] === 'error') { return frame }
+    const { ir, depth } = scope
+    const names = [`#${depth}`, ...members.map((_, k) => `#${depth + 1 + k}`)]
+    /** @type {_Scope} */
+    const inner = { ...scope, ir: { ...ir, locals: [...ir.locals, ...names.map((x, k) => /** @type {const} */ ([x, k === 0 ? array : func]))] }, depth: depth + names.length }
+    const peers = assertNotNullish(f.group)
+    const body = rest(peers.reduce((s, b, k) => standsFor(s, b, ['local', names[Number(k + 1)]]), inner))
+    if (body[0] === 'error') { return body }
+    return ok(let_(names[0], frame[1], cs.reduceRight((x, c, k) => let_(names[Number(k + 1)], member(members, k, c.code, get(names[0])), x), body[1])))
 }
 
 /** Whether a block ends by yielding no value. @type {(b: Block) => boolean} */
@@ -1686,9 +1710,10 @@ const restOf = (how, args, p) => {
 const lowerClosure = ({ functions, imports, constants, closureOf }, module) => ([f, c]) => {
     const self = get('#self')
     const args = get('#args')
+    const g = c.group
     /** @type {readonly Term[]} */
     const items = [
-        ...c.frame.map((_, k) => call('Functions', 'frame', [self, n(BigInt(k))])),
+        ...c.frame.map((_, k) => g === undefined ? call('Functions', 'frame', [self, n(BigInt(k))]) : call('Containers', 'item', [get('#group'), n(BigInt(g.offset + k))])),
         ...f.parameters.map((_, j) => if_(
             lt(n(BigInt(j)), call('Containers', 'length', [args])),
             call('Containers', 'item', [args, n(BigInt(j))]),
@@ -1702,6 +1727,9 @@ const lowerClosure = ({ functions, imports, constants, closureOf }, module) => (
     /** @type {readonly (readonly [BindingId, _Meaning])[]} */
     const bindings = [
         ...(f.self === null ? [] : [/** @type {const} */ ([f.self, ['local', '#self']])]),
+        // a peer reads a new function of its member of the group, itself its own value
+        ...(g === undefined ? [] : (f.group ?? []).map((b, k) => /** @type {readonly [BindingId, _Meaning]} */ ([b, k === g.index ? ['local', '#self']
+            : ['term', member(g.members, k, assertNotNullish(closureOf(g.members[Number(k)])).code, get('#group'))]]))),
         ...c.statics.map(([b, v]) => {
             const m = module(v)
             return /** @type {const} */ ([b, m[0] === 'error' ? /** @type {const} */ (['refused', m[1]]) : m[1]])
@@ -1711,13 +1739,14 @@ const lowerClosure = ({ functions, imports, constants, closureOf }, module) => (
         ...(f.rest === null ? [] : [/** @type {const} */ ([f.rest, ['local', restName]])]),
     ]
     /** @type {readonly Param[]} */
-    const locals = [...params, ...names.map(k => /** @type {const} */ ([k, any])), ...(f.rest === null ? [] : [/** @type {const} */ ([restName, array])])]
+    const locals = [...params, ...(g === undefined ? [] : [/** @type {const} */ (['#group', array])]), ...names.map(k => /** @type {const} */ ([k, any])), ...(f.rest === null ? [] : [/** @type {const} */ ([restName, array])])]
     const ir = { name: c.code, locals, result: any, functions, imports, constants }
-    const depth = locals.length - params.length
+    const depth = locals.length - params.length - (g === undefined ? 0 : 1)
     const body = block(value, { ir, bindings, outer: outside, imported: outside, depth, loops: [], inlining: [], building: [], module, closureOf }, f.body, ['return'])
     if (body[0] === 'error') { return body }
     const inner = f.rest === null ? body[1] : let_(restName, restOf(arrayBuilderOf(imports), args, f.parameters.length), body[1])
-    return ok([c.code, fn(params, any, items.reduceRight((x, t, k) => let_(names[Number(k)], t, x), inner))])
+    const lets = items.reduceRight((x, t, k) => let_(names[Number(k)], t, x), inner)
+    return ok([c.code, fn(params, any, g === undefined ? lets : cast(array, call('Functions', 'frame', [self, n(0n)]), '#group', lets))])
 }
 
 
@@ -1884,54 +1913,6 @@ const ofConstant = made => made === undefined ? error('a constant that is read b
 const keep = ([later, needed], c) => needed.includes(c[0]) ? [[c, ...later], [...needed, ...reads(c[1].value)]] : [later, needed]
 
 // programs
-
-/**
- * Every function of FAST inside a part of normalized FAST, an outer one
- * before those that it defines.
- *
- * @type {(x: unknown) => readonly FastFunction[]}
- */
-const functionsIn = x => {
-    if (x instanceof Array) { return x.flatMap(functionsIn) }
-    if (typeof x !== 'object' || x === null) { return [] }
-    if ('captures' in x && 'body' in x && 'target' in x) {
-        const f = /** @type {FastFunction} */ (x)
-        return [f, ...functionsIn(f.captures), ...functionsIn(f.body)]
-    }
-    return Object.values(x).flatMap(functionsIn)
-}
-
-/**
- * The closures of a program
- * ([slice 11b](../todo/slices.md#decisions-for-slice-11-2026-11-20)):
- * each function of FAST in its text, once, with the name of its lifted
- * code, `#f` and its place among them, and its captures, split. A capture
- * of a function of the module reads a value of the module, which its
- * lifted code reads once the module's constants are made. A capture of a
- * function inside one reads what the capture that it reads reads, where
- * that one reads a value of the module; any other capture reads a value of
- * the function around it, so it is an item of the frame. A function of the module in `shared` has a constant
- * of the module, `#v` and its place, that holds its one value.
- *
- * @type {(tops: readonly FastFunction[], shared: readonly FastFunction[], root: unknown) => readonly (readonly [FastFunction, _Closure])[]}
- */
-const closuresOf = (tops, shared, root) => {
-    const all = functionsIn(root)
-    const fns = all.filter((f, k) => all.indexOf(f) === k)
-    /** @type {(done: readonly (readonly [BindingId, Value])[], f: FastFunction) => readonly (readonly [BindingId, Value])[]} */
-    const add = (done, f) => [...done, ...f.captures.flatMap(({ binding, value: v }) => {
-        if (tops.includes(f)) { return [/** @type {const} */ ([binding, v])] }
-        const m = done.find(([b]) => v instanceof Array && v[0] === 'ref' && b === v[1])
-        return m === undefined ? [] : [/** @type {const} */ ([binding, m[1]])]
-    })]
-    const statics = fns.reduce(add, [])
-    return fns.map((f, k) => /** @type {const} */ ([f, {
-        code: `#f${k}`,
-        shared: shared.includes(f) ? `#v${k}` : null,
-        statics: statics.filter(([b]) => f.captures.some(({ binding }) => binding === b)),
-        frame: f.captures.filter(({ binding }) => !statics.some(([b]) => b === binding)),
-    }]))
-}
 
 /**
  * The signature of an export of a program that the table does not name:

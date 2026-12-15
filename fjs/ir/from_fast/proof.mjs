@@ -86,6 +86,7 @@ import * as refMapPrograms from './refmaps.f.js'
 import * as staticPrograms from './statics.f.js'
 import * as foldPrograms from './folds.f.js'
 import * as constObjectPrograms from './constobjects.f.js'
+import * as localGroupPrograms from './localgroups.f.js'
 import * as fallthroughPrograms from './fallthrough.f.js'
 import * as optCallPrograms from './optcalls.f.js'
 import * as groupPrograms from './groups.f.js'
@@ -206,6 +207,7 @@ const fromOptCalls = (debug = false) => assertOk(lifetime(fromText(new URL('./op
 const fromFolds = (debug = false) => assertOk(lifetime(fromText(new URL('./folds.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 
 /** The closures of slice 11b, lowered as the programs are. @type {(debug?: boolean) => Module} */
+const fromLocalGroups = (debug = false) => assertOk(lifetime(fromText(new URL('./localgroups.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 const fromClosures = (debug = false) => assertOk(lifetime(fromText(new URL('./closures.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 
 /** The spreads and rest parameters of slice 11c, lowered as the programs are. @type {(debug?: boolean) => Module} */
@@ -2001,6 +2003,9 @@ export const proof = {
         runPrograms(m, foldPrograms, ['sum', 'firstPast'])
     },
     foldsRunDebug: () => runPrograms(fromFolds(true), foldPrograms, ['sum', 'firstPast']),
+    // Groups of functions that a function defines, each member a function of its own block, with release and debug heaps alike.
+    localGroupsRun: () => runPrograms(fromLocalGroups(), localGroupPrograms, ['even', 'asValue', 'four', 'twoMade', 'keys']),
+    localGroupsRunDebug: () => runPrograms(fromLocalGroups(true), localGroupPrograms, ['even', 'asValue', 'four', 'twoMade', 'keys']),
     // Module constants that are object literals of scalars, built as objects of the heap, with release and debug heaps alike.
     constObjectsRun: () => runPrograms(fromConstObjects(), constObjectPrograms, ['withNone', 'innerSum', 'nestedSame', 'wrapped', 'viaHelper', 'sameTwice', 'sameInner', 'sameNaN', 'sameInLoop']),
     // An integer the lowering knows, boxed where a program takes a value of any, with release and debug heaps alike.
