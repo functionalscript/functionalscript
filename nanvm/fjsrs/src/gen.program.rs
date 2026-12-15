@@ -31,7 +31,7 @@ pub fn module() -> Any {
     }
     static LITERAL_3: StaticString = ascii("function fromEntries() { [native code] }");
     static LITERAL_4: StaticString = ascii("Object.fromEntries: not an array");
-    static LITERAL_5: StaticString = ascii("length");
+    use nanvm_lib::vm::known_strings::LENGTH as LITERAL_5;
     static LITERAL_6: StaticString = ascii("size");
     static LITERAL_7: StaticString = ascii("value");
     static LITERAL_8: StaticString = ascii("rest");

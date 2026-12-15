@@ -20,7 +20,7 @@ pub fn module() -> Any {
     static LITERAL_4: StaticString = ascii("hello");
     static LITERAL_5: StaticString = ascii("b");
     static LITERAL_6: StaticString = ascii("c");
-    static LITERAL_7: StaticString = ascii("length");
+    use nanvm_lib::vm::known_strings::LENGTH as LITERAL_7;
     [(String::from_static(&LITERAL_1), Function::function_with_text({ fn fjs_9(_self: &Function, _args: Values<'_>) -> Any {
         let _frame = Function::frame(_self);
         let _b414: Any = Any::rest(_args, 0).to_any();
