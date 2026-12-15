@@ -1,6 +1,7 @@
 /**
- * Execute the emitted Collatz demo through WebAssembly using the JavaScript
- * JavaScript host. This exercises the program without a compiled NaNVM L0.
+ * Execute the emitted Collatz demo through WebAssembly on the contract
+ * host (`jsHost`), which answers no L0 view row. This exercises the
+ * program without a compiled NaNVM L0.
  */
 
 import { assert, assertEq } from '../../../asserts/module.f.js'
@@ -33,7 +34,7 @@ export const proof = {
         assert(typeof invoke === 'function', irExportName)
         const result = invoke()
         const report = h.read(result)
-        h.imports.drop(result)
+        h.drop(result)
         assertEq(report, run())
     },
 }

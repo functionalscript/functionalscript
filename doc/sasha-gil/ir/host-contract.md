@@ -66,7 +66,7 @@ imports at most the nine below and `fn_same`:
 | `fn_call(f, args)` | i64, i64 → i64 | `f` (host function) and `args` (an IR array) are borrowed. The host calls `f` with the items read in place, and answers a value the caller owns (§5 R2). A throw of `f` is a JavaScript exception that passes the program's frames (R7). |
 | `fn_same(a, b)` | i64, i64 → i32 | `a` and `b` are borrowed host references: 1 where the cells hold the same JavaScript value, else 0 (R1, C7). |
 
-A debug or checked program also imports `kind_ref`, which asks the kind of a host reference. That row stays outside this contract: a plain program does not import it, and the table does not list it. The program loader offers it, and refuses every other row outside the table.
+A debug or checked program also imports `kind_ref`, which asks the kind of a host reference. That row stays outside this contract: a plain program does not import it, and the table does not list it. The program loader and the contract host `jsHost` offer it, and no other row outside the table: a module that imports one fails to instantiate.
 
 An import given bits of the wrong class (an IR reference to `fn_dup`, a
 freed cell, a non-function to `fn_call`) throws a text that starts with
@@ -259,6 +259,7 @@ Small, one step each, in this order:
    in test mode; the loader drops the `fjs:l1-native` fallback; programs
    stop importing `frame` (claimed in #4588, Cursor).
 3. The rename of §8, after #4588 (it touches the same files).
-4. Later: [split-test-host.md](../../../fjs/ir/host/js/todo/split-test-host.md)
-   (C1's option C) and [trap-text.md](../../../fjs/ir/todo/trap-text.md)
+4. [split-test-host.md](../../../fjs/ir/host/js/todo/split-test-host.md)
+   (C1's option C): step 1, the contract host `jsHost` and the test host
+   `jsTestHost`, is done; step 2 (moving the view rows' code) is open and [trap-text.md](../../../fjs/ir/todo/trap-text.md)
    (C3's option B).
