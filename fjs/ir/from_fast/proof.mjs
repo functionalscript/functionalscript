@@ -2016,7 +2016,7 @@ export const proof = {
     toBigIntFraction: () => {
         /** @type {() => never} */
         const fraction = () => { throw l1Error.numberToBigint }
-        run(fromToBigInt(), { big: fraction, wide: fraction, fraction }, { big: [], wide: [], fraction: [[]] })
+        run(fromToBigInt(), { big: fraction, wide: fraction, edges: fraction, fraction }, { big: [], wide: [], edges: [], fraction: [[]] })
     },
     // The `in` operator of keys the parser admits, with release and debug heaps alike.
     insRun: () => runPrograms(fromIns(), inPrograms, ['has', 'guarded']),
