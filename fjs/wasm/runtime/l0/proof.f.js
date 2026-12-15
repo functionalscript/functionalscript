@@ -93,12 +93,12 @@ export const proof = {
         assert(!same(a, o))
         assert(!same(f2, () => 0))
     },
-    // `address` is one number for one array, object or function: `0` on a JavaScript host.
+    // `address` is one number for one array, object or function: its `length` on a JavaScript host.
     address: {
         values: () => {
-            assertEq(address([1]), 0)
+            assertEq(address([1]), 1)
             assertEq(address({}), 0)
-            assertEq(address(f2), 0)
+            assertEq(address(f2), length(f2))
         },
         throw: () => address(1),
     },

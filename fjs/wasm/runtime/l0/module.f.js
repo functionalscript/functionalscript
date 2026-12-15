@@ -275,14 +275,15 @@ export const same = (a, b) => {
  * from. Any other kind throws: it has no identity. A map finds a key by
  * `same`, so any number is correct, and only one that differs for two
  * values spreads the trie: a WASM runtime answers where the value's block
- * is in the IR heap, and a JavaScript host, which has no address, `0`, so
- * a map is a list there.
+ * is in the IR heap, and a JavaScript host, which has no address, the
+ * value's `length`, which never changes, so keys of different lengths take
+ * different paths there.
  *
  * @type {(v: unknown) => number}
  */
 export const address = v => {
     if (!isReference(v)) { throw 'l0.address: not an array, an object or a function' }
-    return 0
+    return length(v)
 }
 
 /**
