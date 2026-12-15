@@ -5,7 +5,7 @@
  * @import { Result } from '../../../types/result/types.ts'
  * @import { BindingId, Value } from '../../../js/ast/types.ts'
  * @import { Param, Term } from '../../types.ts'
- * @import { _Scope } from '../private.ts'
+ * @import { _Scope } from '../types.ts'
  */
 
 import { assert, assertEq, assertStructurallySame } from '../../../asserts/module.f.js'

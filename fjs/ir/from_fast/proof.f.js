@@ -669,6 +669,18 @@ export const proof = {
             'export f',
             '',
         ].join('\n'))
+        // So is its `address`, to the kinds that have one.
+        assertEq(irOver(only([['a', any]], f64), "import { address } from '../l0/module.f.js'\nexport const f = a => address(a)"), [
+            'fn f(a: any) -> f64 =',
+            '    match a',
+            '      array | object | function as a.address =>',
+            '        Any.address(a.address)',
+            '      else =>',
+            "        trap('not array or object or function')",
+            '',
+            'export f',
+            '',
+        ].join('\n'))
         // The checker refuses an argument that holds none of the kinds.
         assertEq(assertError(check(assertOk(over(only([['a', subset(any, 'number')], ['b', any]], bool), `${natives}export const f = (a, b) => bigintEquals(a, b)`)))), "f: Native.bigintEquals's a is any.only(bigint), not any.only(number)")
         assertEq(assertError(check(assertOk(over(ab, `${natives}export const f = (a, b) => bigintEquals(a, 1n)`)))), "f: Native.bigintEquals's b is any.only(bigint), not int(1, 1)")
