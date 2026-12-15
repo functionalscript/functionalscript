@@ -31,6 +31,7 @@ import {
     adder as adderC, applied as appliedC, callTwice as callTwiceC, viaCallback as viaCallbackC, given as givenC, constant as constantC, pair as pairC, methods as methodsC, nested as nestedC, usesModule as usesModuleC, local as localC, returned as returnedC, compose as composeC, doubler as doublerC, sameModule as sameModuleC, sameRecursive as sameRecursiveC, recursiveLocal as recursiveLocalC, sameLocal as sameLocalC, listed as listedC,
 } from './closures.f.js'
 import { read as readE, has as hasE, held as heldE, asValue as asValueE, passed as passedE } from './entries.f.js'
+import { readEmpty, setRead, many, asValue as asValueR } from './refmaps.f.js'
 import {
     prepend as prependS, around as aroundS, chars as charsS, spreadCall as spreadCallS, spreadMixed as spreadMixedS, merged as mergedS, copied as copiedS, nestedSpread as nestedSpreadS, restLifted as restLiftedS, restInlined as restInlinedS, restEmpty as restEmptyS, restModule as restModuleS, forwarded as forwardedS, restCaptured as restCapturedS, swapped as swappedS, second as secondS,
 } from './spreads.f.js'
@@ -2031,6 +2032,32 @@ export const proof = {
         assertEq(both.includes('fn #helper.hasEntry('), true)
         assertEq(both.includes('fn #helper.entry('), true)
         assertEq(print(withoutLinkedAny(assertOk(over({}, text, withHelpers)))).includes('#helper.hasEntry'), false)
+    },
+    // The helper `refMap`, which a program binds to a function value whose frame holds the map's trie and whose code
+    // reads and sets it through L1's bodies, as JavaScript answers it; the host proof runs the same programs as WASM.
+    // An L1 without both bodies refuses the helper.
+    refMaps: () => {
+        assertEq(readEmpty([1]), undefined)
+        assertEq(setRead({}, 2), 2)
+        assertEq(setRead([], undefined), undefined)
+        const all = many()
+        assertStructurallySame(all.slice(0, 4), [7, 'seven', 7, undefined])
+        for (let i = 0; i < 40; i = i + 1) { assertEq(all[Number(i + 4)], i) }
+        assertStructurallySame(asValueR(), [true, false, true, false, 2, 2])
+        const text = 'const empty = (key, value) => {\n    const ids = new WeakMap()\n    let next = 1n\n    const get = (node, i) => {\n        while (true) {\n            if (node === undefined) { return undefined }\n            if (i === 1n) { return node.value }\n            node = i & 1n ? node.one : node.zero\n            i >>= 1n\n        }\n    }\n    const set = (node, i, newValue) => {\n        const { value, zero, one } = node ?? {}\n        return i === 1n ? { value: newValue, zero, one } :\n            i & 1n ? { value, zero, one: set(one, i >> 1n, newValue) } :\n            { value, zero: set(zero, i >> 1n, newValue), one }\n    }\n    const make = root => {\n        const self = (key, value) => {\n            const existing = ids.get(key)\n            const old = existing === undefined ? undefined : get(root, existing)\n            if (value === undefined) { return [old, self] }\n            const i = existing ?? next\n            if (existing === undefined) { next += 1n }\n            ids.set(key, i)\n            return [old, make(set(root, i, value))]\n        }\n        return self\n    }\n    return value === undefined ? [undefined, empty] : make(undefined)(key, value)\n}\nexport const f = k => empty(k)\n'
+        assertEq(assertError(over({}, text, programRuntime)), 'f: #c0: refMap is not in this slice')
+        // Over an L1 with both bodies, the helper is the module's one value of its lifted code, whose frame holds the
+        // empty trie; a program that reads no map leaves neither.
+        const two = /** @type {const} */ ([['root', any], ['key', any]])
+        const three = /** @type {const} */ ([['root', any], ['key', any], ['value', any]])
+        const withBodies = /** @type {const} */ ({ ...programRuntime, l1: { ...standIn, functions: [...standIn.functions, /** @type {const} */ (['refMapRead', fn(two, any, get('root'))]), /** @type {const} */ (['refMapWrite', fn(three, any, get('root'))])] } })
+        const lowered = print(withoutLinkedAny(assertOk(over({}, text, withBodies))))
+        assertEq(lowered.includes('self.#helper.refMap.value'), true)
+        assertEq(lowered.includes('fn #helper.refMap('), true)
+        assertEq(lowered.includes('l1.refMapWrite'), true)
+        const readOnly = /** @type {const} */ ({ ...programRuntime, l1: { ...standIn, functions: [...standIn.functions, /** @type {const} */ (['refMapRead', fn(two, any, get('root'))])] } })
+        assertEq(assertError(over({}, text, readOnly)), 'f: #c0: refMap is not in this slice')
+        assertEq(print(withoutLinkedAny(assertOk(over({}, 'export const f = k => k\n', withBodies)))).includes('#helper.refMap'), false)
     },
     // A loop's parameter keeps the narrowed sealed type of its first value where every round gives one of it, and is
     // of the whole sealed type where a round gives a wider value; the host proof runs lastOf and grown as WASM.

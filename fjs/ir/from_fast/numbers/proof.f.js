@@ -4,7 +4,7 @@
  *
  * @import { Result } from '../../../types/result/types.ts'
  * @import { Param, Term, Type } from '../../types.ts'
- * @import { _Scope } from '../private.ts'
+ * @import { _Scope } from '../types.ts'
  */
 
 import { assertEq, assertNotNullish, assertOk, assertStructurallySame } from '../../../asserts/module.f.js'

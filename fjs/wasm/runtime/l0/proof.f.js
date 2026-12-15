@@ -1,7 +1,7 @@
 import { assert, assertEq, assertStructurallySame } from '../../../asserts/module.f.js'
 import {
     ARRAY, BIGINT, BOOLEAN, FUNCTION, NULL, NUMBER, OBJECT, STRING, UNDEFINED,
-    asArray, asBigInt, asBoolean, asFunction, asNumber, asObject, asString, buildArray, buildObject,
+    address, asArray, asBigInt, asBoolean, asFunction, asNumber, asObject, asString, buildArray, buildObject,
     concat, find, fromUnit, item, join, key, kind, length, same, substring, text, unit,
 } from './module.f.js'
 import { toJson } from '../../../media/json/module.f.js'
@@ -92,6 +92,15 @@ export const proof = {
         assert(!same(o, { a }))
         assert(!same(a, o))
         assert(!same(f2, () => 0))
+    },
+    // `address` is one number for one array, object or function: its `length` on a JavaScript host.
+    address: {
+        values: () => {
+            assertEq(address([1]), 1)
+            assertEq(address({}), 0)
+            assertEq(address(f2), length(f2))
+        },
+        throw: () => address(1),
     },
     // `text` is the source text of a function.
     text: () => {
