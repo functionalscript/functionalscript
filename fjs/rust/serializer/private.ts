@@ -32,8 +32,11 @@ export type _Context = Omit<Options, 'runtime'> & {
     readonly captures?: _StaticBindings | undefined
     readonly moduleInit?: boolean
     readonly native?: boolean
-    /** What a supplied binding reads as, and, for a slot of the frame or of the arguments, the same slot lent. */
-    readonly bindings: readonly (readonly [BindingId, Printed<string>, Printed<string>?])[]
+    /**
+     * What a supplied binding reads as, for a slot of the frame or of the arguments the same slot lent, and
+     * for a slot or a constant the value seen where it lives.
+     */
+    readonly bindings: readonly (readonly [BindingId, Printed<string>, (Printed<string> | undefined)?, Printed<string>?])[]
     readonly ownership?: undefined | {
         readonly aliases: PersistentMap<BindingId, BindingId>
         readonly moves: PersistentMap<BindingId, Statement | null>
@@ -54,6 +57,11 @@ export type _Names = {
     readonly links: PersistentMap<number, readonly StaticLink[]>
     /** How many values read each binding; a spelling that borrows in place is counted with the rest. */
     readonly reads: PersistentMap<BindingId, number>
+    /**
+     * The locals nothing writes: a `define` inside a function with its value, which it binds seen where it
+     * lives if that value is, and `null` for every other one, which keeps a value of its own.
+     */
+    readonly locals: PersistentMap<BindingId, readonly [Value] | null>
     readonly literals: Literals
     readonly bindings: PersistentMap<BindingId, string>
     readonly loops: PersistentMap<LoopTarget, string>

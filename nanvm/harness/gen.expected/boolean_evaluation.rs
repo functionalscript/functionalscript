@@ -25,7 +25,7 @@ pub fn module() -> Any {
     let _b9: Any = Function::function_with_text({ fn fjs_9(_self: &Function, _args: Values<'_>) -> Any {
         let _frame = Function::frame(_self);
         let _b4: Any = [Any::argument(_args, 0), f64_any(0x0) + f64_any(0x3ff0000000000000)].to_array().to_any();
-        [{ let (boolean_value, boolean_body) = (Any::dot_index(&_b4, Index::Element(0)).end(), Any::dot_index(&_frame.lend(0), Index::String(&LITERAL_0)).end()); Any::call(&boolean_body, [boolean_value].to_array().to_any()) }, Any::dot_index(&_b4, Index::Element(1)).end()].to_array().to_any()
+        [{ let (boolean_value, boolean_body) = (_b4.local().dot(Index::Element(0)).to_any(), Any::dot_index(&_frame.lend(0), Index::String(&LITERAL_0)).end()); Any::call(&boolean_body, [boolean_value].to_array().to_any()) }, _b4.local().dot(Index::Element(1)).to_any()].to_array().to_any()
     } fjs_9 }, 1, [runtime.clone()], Some(String::from_static(&LITERAL_2))).to_any();
     [(String::from_static(&LITERAL_3), {
         static FUNCTION_1: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Any { Any::throw(String::from_static(&LITERAL_5).to_any()) } fjs_1 }, length: 0, text: Some(&LITERAL_4) };

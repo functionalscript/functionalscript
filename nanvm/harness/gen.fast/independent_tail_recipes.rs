@@ -3,8 +3,8 @@
 
 use nanvm_lib::vm::unstable::f64_any;
 use nanvm_lib::vm::{
-    Any, Function, Index, Nullish, Object, StaticAny, StaticFunction, StaticObject, StaticString,
-    String, ToAny, ToArray, Values, ascii,
+    Any, Function, Index, LocalAny, Nullish, Object, StaticAny, StaticFunction, StaticObject,
+    StaticString, String, ToAny, ToArray, Values, ascii,
 };
 
 #[rustfmt::skip]
@@ -20,10 +20,10 @@ pub fn module() -> Any {
     static LITERAL_7: StaticString = ascii("selectedFailure");
     static LITERAL_8: StaticString = ascii("snapshots");
     static FUNCTION_15: StaticFunction = StaticFunction { code: { fn fjs_15(_self: &Function, _args: Values<'_>) -> Any {
-        let _b9734: Any = Any::argument(_args, 0);
-        let _b9735: Any = Any::argument(_args, 1);
-        let mut _b9736: Any = _b9734;
-        let mut _b9737: Any = _b9735;
+        let _b9734: LocalAny<'_> = Any::local_argument(_args, 0);
+        let _b9735: LocalAny<'_> = Any::local_argument(_args, 1);
+        let mut _b9736: Any = _b9734.to_any();
+        let mut _b9737: Any = _b9735.to_any();
         let mut _b9738: Any = Nullish::Undefined.to_any();
         '_loop15: loop {
             let _b1728: Any = _b9736.clone();
@@ -80,14 +80,14 @@ pub fn module() -> Any {
     } fjs_15 }, length: 2, text: Some(&LITERAL_0) };
     let _b15: Any = Function::from_static(&FUNCTION_15).to_any();
     static FUNCTION_34: StaticFunction = StaticFunction { code: { fn fjs_34(_self: &Function, _args: Values<'_>) -> Any {
-        let _b9755: Any = Any::argument(_args, 0);
-        let _b9756: Any = Any::argument(_args, 1);
-        let _b9757: Any = Any::argument(_args, 2);
-        let _b9758: Any = Any::argument(_args, 3);
-        let mut _b9759: Any = _b9755;
-        let mut _b9760: Any = _b9756;
-        let mut _b9761: Any = _b9757;
-        let mut _b9762: Any = _b9758;
+        let _b9755: LocalAny<'_> = Any::local_argument(_args, 0);
+        let _b9756: LocalAny<'_> = Any::local_argument(_args, 1);
+        let _b9757: LocalAny<'_> = Any::local_argument(_args, 2);
+        let _b9758: LocalAny<'_> = Any::local_argument(_args, 3);
+        let mut _b9759: Any = _b9755.to_any();
+        let mut _b9760: Any = _b9756.to_any();
+        let mut _b9761: Any = _b9757.to_any();
+        let mut _b9762: Any = _b9758.to_any();
         let mut _b9763: Any = Nullish::Undefined.to_any();
         '_loop34: loop {
             let _b3818: Any = _b9759.clone();
@@ -125,22 +125,22 @@ pub fn module() -> Any {
                 if Any::eq(&_b9087, &f64_any(0x0)) {
                     let _b9773: Any = _b3818.clone() - f64_any(0x3ff0000000000000);
                     let _b9774: Any = false.to_any();
-                    let _b9775: Any = _b3821.clone();
-                    let _b9776: Any = _b3820.clone();
+                    let _b9775: LocalAny<'_> = _b3821.local();
+                    let _b9776: LocalAny<'_> = _b3820.local();
                     _b9759 = _b9773;
                     _b9760 = _b9774;
-                    _b9761 = _b9775;
-                    _b9762 = _b9776;
+                    _b9761 = _b9775.to_any();
+                    _b9762 = _b9776.to_any();
                     continue '_loop34;
                 } else {
                     let _b9777: Any = _b3818.clone() - f64_any(0x3ff0000000000000);
                     let _b9778: Any = true.to_any();
-                    let _b9779: Any = _b3820.clone();
-                    let _b9780: Any = _b3821.clone();
+                    let _b9779: LocalAny<'_> = _b3820.local();
+                    let _b9780: LocalAny<'_> = _b3821.local();
                     _b9759 = _b9777;
                     _b9760 = _b9778;
-                    _b9761 = _b9779;
-                    _b9762 = _b9780;
+                    _b9761 = _b9779.to_any();
+                    _b9762 = _b9780.to_any();
                     continue '_loop34;
                 }
             } else {
@@ -154,12 +154,12 @@ pub fn module() -> Any {
     } fjs_34 }, length: 4, text: Some(&LITERAL_1) };
     let _b34: Any = Function::from_static(&FUNCTION_34).to_any();
     static FUNCTION_54: StaticFunction = StaticFunction { code: { fn fjs_54(_self: &Function, _args: Values<'_>) -> Any {
-        let _b9784: Any = Any::argument(_args, 0);
-        let _b9785: Any = Any::argument(_args, 1);
-        let _b9786: Any = Any::argument(_args, 2);
-        let mut _b9787: Any = _b9784;
-        let mut _b9788: Any = _b9785;
-        let mut _b9789: Any = _b9786;
+        let _b9784: LocalAny<'_> = Any::local_argument(_args, 0);
+        let _b9785: LocalAny<'_> = Any::local_argument(_args, 1);
+        let _b9786: LocalAny<'_> = Any::local_argument(_args, 2);
+        let mut _b9787: Any = _b9784.to_any();
+        let mut _b9788: Any = _b9785.to_any();
+        let mut _b9789: Any = _b9786.to_any();
         let mut _b9790: Any = Nullish::Undefined.to_any();
         '_loop54: loop {
             let _b6018: Any = _b9787.clone();
@@ -195,20 +195,20 @@ pub fn module() -> Any {
                 let _b9107: Any = _b9791;
                 if Any::eq(&_b9107, &f64_any(0x0)) {
                     let _b9731: Any = [_b6018.clone() - f64_any(0x3ff0000000000000), false.to_any(), _b6020.clone(), if Any::to_boolean(&_b6020) { Any::throw(f64_any(0x401c000000000000)) } else { Nullish::Undefined.to_any() }].to_array().to_any();
-                    let _b9800: Any = Any::dot_index(&_b9731, Index::Element(0)).end();
-                    let _b9801: Any = Any::dot_index(&_b9731, Index::Element(1)).end();
-                    let _b9802: Any = Any::dot_index(&_b9731, Index::Element(2)).end();
-                    _b9787 = _b9800;
-                    _b9788 = _b9801;
-                    _b9789 = _b9802;
+                    let _b9800: LocalAny<'_> = _b9731.local().dot(Index::Element(0));
+                    let _b9801: LocalAny<'_> = _b9731.local().dot(Index::Element(1));
+                    let _b9802: LocalAny<'_> = _b9731.local().dot(Index::Element(2));
+                    _b9787 = _b9800.to_any();
+                    _b9788 = _b9801.to_any();
+                    _b9789 = _b9802.to_any();
                     continue '_loop54;
                 } else {
                     let _b9803: Any = _b6018.clone() - f64_any(0x3ff0000000000000);
                     let _b9804: Any = true.to_any();
-                    let _b9805: Any = _b6020.clone();
+                    let _b9805: LocalAny<'_> = _b6020.local();
                     _b9787 = _b9803;
                     _b9788 = _b9804;
-                    _b9789 = _b9805;
+                    _b9789 = _b9805.to_any();
                     continue '_loop54;
                 }
             } else {
@@ -222,12 +222,12 @@ pub fn module() -> Any {
     } fjs_54 }, length: 3, text: Some(&LITERAL_2) };
     let _b54: Any = Function::from_static(&FUNCTION_54).to_any();
     static FUNCTION_76: StaticFunction = StaticFunction { code: { fn fjs_76(_self: &Function, _args: Values<'_>) -> Any {
-        let _b9809: Any = Any::argument(_args, 0);
-        let _b9810: Any = Any::argument(_args, 1);
-        let _b9811: Any = Any::argument(_args, 2);
-        let mut _b9812: Any = _b9809;
-        let mut _b9813: Any = _b9810;
-        let mut _b9814: Any = _b9811;
+        let _b9809: LocalAny<'_> = Any::local_argument(_args, 0);
+        let _b9810: LocalAny<'_> = Any::local_argument(_args, 1);
+        let _b9811: LocalAny<'_> = Any::local_argument(_args, 2);
+        let mut _b9812: Any = _b9809.to_any();
+        let mut _b9813: Any = _b9810.to_any();
+        let mut _b9814: Any = _b9811.to_any();
         let mut _b9815: Any = Nullish::Undefined.to_any();
         '_loop76: loop {
             let _b8438: Any = _b9812.clone();
@@ -269,18 +269,18 @@ pub fn module() -> Any {
                 if Any::eq(&_b9129, &f64_any(0x0)) {
                     let _b9827: Any = _b8438.clone() - f64_any(0x3ff0000000000000);
                     let _b9828: Any = false.to_any();
-                    let _b9829: Any = _b63.clone();
+                    let _b9829: LocalAny<'_> = _b63.local();
                     _b9812 = _b9827;
                     _b9813 = _b9828;
-                    _b9814 = _b9829;
+                    _b9814 = _b9829.to_any();
                     continue '_loop76;
                 } else {
                     let _b9830: Any = _b8438.clone() - f64_any(0x3ff0000000000000);
                     let _b9831: Any = true.to_any();
-                    let _b9832: Any = _b63.clone();
+                    let _b9832: LocalAny<'_> = _b63.local();
                     _b9812 = _b9830;
                     _b9813 = _b9831;
-                    _b9814 = _b9832;
+                    _b9814 = _b9832.to_any();
                     continue '_loop76;
                 }
             } else {

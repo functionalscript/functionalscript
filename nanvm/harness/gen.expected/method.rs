@@ -20,7 +20,7 @@ pub fn module() -> Any {
     static LITERAL_4: StaticString = ascii("expected");
     [(String::from_static(&LITERAL_0), [(String::from_static(&LITERAL_1), Any::dot_index(&{ static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_2(_self: &Function, _args: Values<'_>) -> Any {
         let _b101: Any = Any::rest(_args, 0).to_any();
-        Any::dot_index(&_b101, Index::Element(0)).end()
+        _b101.local().dot(Index::Element(0)).to_any()
     } fjs_2 }, length: 0, text: Some(&LITERAL_3) }; StaticObject(&[(&LITERAL_2, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }, Index::String(&LITERAL_2)).end_call(&runtime, || [f64_any(0x4045000000000000)].to_array().to_any()))].to_object().to_any()), (String::from_static(&LITERAL_4), f64_any(0x4045000000000000))].to_object().to_any()
 }
 

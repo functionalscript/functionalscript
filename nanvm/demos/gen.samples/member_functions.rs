@@ -18,7 +18,7 @@ pub fn module() -> Any {
         let _b642: Any = Any::rest(_args, 0).to_any();
         Any::known_dot(Any::known_dot(Any::known_dot([f64_any(0x3ff0000000000000), f64_any(0x4000000000000000), f64_any(0x4008000000000000), f64_any(0x4010000000000000)].to_array().to_any(), &member_functions::FILTER).end_call(|| [Function::function_with_text({ fn fjs_6(_self: &Function, _args: Values<'_>) -> Any {
             let _frame = Function::frame(_self);
-            Any::gt(Any::argument(_args, 0), Any::dot_index(&_frame.lend(0), Index::Element(0)).end())
+            Any::gt(Any::argument(_args, 0), _frame.local(0).dot(Index::Element(0)).to_any())
         } fjs_6 }, 1, [_b642.clone()], Some(String::from_static(&LITERAL_2))).to_any()]), &member_functions::MAP).end_call(|| [Function::function_with_text({ fn fjs_10(_self: &Function, _args: Values<'_>) -> Any { Any::argument(_args, 0) * f64_any(0x4024000000000000) } fjs_10 }, 1, [], Some(String::from_static(&LITERAL_3))).to_any()]), &member_functions::JOIN).end_call(|| [String::from_static(&LITERAL_4).to_any()])
     } fjs_13 }, length: 0, text: Some(&LITERAL_1) }; StaticObject(&[(&LITERAL_0, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }
 }

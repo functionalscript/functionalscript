@@ -3,7 +3,9 @@
 use crate::vm::String;
 use std::cell::Cell;
 
-use crate::vm::{Any, BigInt, Constructor, Function, Nullish, ToAny, ToArray, ToObject, Values};
+use crate::vm::{
+    Any, BigInt, Constructor, Function, Index, Nullish, ToAny, ToArray, ToObject, Values,
+};
 
 thread_local! {
     static CLONES: Cell<usize> = const { Cell::new(0) };
@@ -280,4 +282,48 @@ fn in_borrows_the_receiver_and_never_reads_a_value() {
             )
         });
     }
+}
+
+/// A walk over a list of triples through views counts no reference: neither
+/// the step to the rest, nor the item that is compared, nor the call that is
+/// handed one. Only the value that is kept is a copy.
+#[test]
+fn a_view_walks_a_list_and_counts_nothing() {
+    let key = |name| -> Any { String::from_utf8(name).into() };
+    let list = ["a", "b", "c"]
+        .into_iter()
+        .fold(Nullish::Null.to_any(), |rest, name| {
+            [key(name), [n(1.0)].to_array().to_any(), rest]
+                .to_array()
+                .to_any()
+        });
+    let same = Function::static_function(
+        |_, args| (*Any::local_argument(args, 0).lend() == *args.local(1).lend()).to_any(),
+        2,
+        [].to_array(),
+        None,
+    )
+    .to_any();
+    let wanted = key("a");
+    let found = borrowed(|| {
+        let mut at = list.local();
+        loop {
+            if at.lend().is_nullish() {
+                return None;
+            }
+            let name = at.dot(Index::Element(0));
+            if same
+                .call_refs(&[&name.lend(), &wanted.local().lend()])
+                .to_boolean()
+            {
+                return Some(at.dot(Index::Element(1)));
+            }
+            at = at.dot(Index::Element(2));
+        }
+    });
+    let before = CLONES.get();
+    let kept = found.unwrap().to_any();
+    // The value, and the array it holds.
+    assert_eq!(CLONES.get() - before, 2);
+    assert_eq!(kept.dot_index(Index::Element(0)).end(), n(1.0));
 }

@@ -256,7 +256,8 @@ export const proof = {
             ...fn, self: null, rest: null, captures: [{ binding: 9, value: ['ref', y] }],
             body: yielding([['array', [['.', ['ref', 9], 'a', ['|()', []]], ['.', ['ref', x], ['Number', made]]]]]),
         }])
-        assert(slots.includes('Any::dot_index(&_frame.lend(0), ') && slots.includes('Any::dot_index(&Any::lend_argument(_args, 0), Index::Number(Any::number_value('), slots)
+        // A property of a slot read by itself is seen where the slot holds it, and copied where it is kept.
+        assert(slots.includes('Any::dot_index(&_frame.lend(0), ') && slots.includes('Any::local_argument(_args, 0).dot(Index::Number(Any::number_value('), slots)
     },
     /**
      * `===` and `!==` only read their operands, so both are borrowed. A slot

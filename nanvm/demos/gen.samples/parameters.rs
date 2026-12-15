@@ -15,11 +15,11 @@ pub fn module() -> Any {
     static LITERAL_3: StaticString = ascii("(...$1)=>[$0($1[0]),$0($1[0],$1[0]*2,7,8)]");
     static FUNCTION_8: StaticFunction = StaticFunction { code: { fn fjs_8(_self: &Function, _args: Values<'_>) -> Any {
         let _b452: Any = Any::rest(_args, 2).to_any();
-        [Any::argument(_args, 0), if Any::eq(&Any::lend_argument(_args, 1), &Nullish::Undefined.to_any()) { f64_any(0x4024000000000000) } else { Any::argument(_args, 1) }, Any::dot_index(&_b452, Index::String(&LITERAL_1)).end()].to_array().to_any()
+        [Any::argument(_args, 0), if Any::eq(&Any::lend_argument(_args, 1), &Nullish::Undefined.to_any()) { f64_any(0x4024000000000000) } else { Any::argument(_args, 1) }, _b452.local().dot(Index::String(&LITERAL_1)).to_any()].to_array().to_any()
     } fjs_8 }, length: 1, text: Some(&LITERAL_0) };
     let _b8: Any = Function::from_static(&FUNCTION_8).to_any();
     { static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_18(_self: &Function, _args: Values<'_>) -> Any {
         let _b972: Any = Any::rest(_args, 0).to_any();
-        [Any::call_refs(&Function::from_static(&FUNCTION_8).to_any(), &[&Any::dot_index(&_b972, Index::Element(0)).end()]), Any::call_refs(&Function::from_static(&FUNCTION_8).to_any(), &[&Any::dot_index(&_b972, Index::Element(0)).end(), &(Any::dot_index(&_b972, Index::Element(0)).end() * f64_any(0x4000000000000000)), &f64_any(0x401c000000000000), &f64_any(0x4020000000000000)])].to_array().to_any()
+        [Any::call_refs(&Function::from_static(&FUNCTION_8).to_any(), &[&_b972.local().dot(Index::Element(0)).lend()]), Any::call_refs(&Function::from_static(&FUNCTION_8).to_any(), &[&_b972.local().dot(Index::Element(0)).lend(), &(_b972.local().dot(Index::Element(0)).to_any() * f64_any(0x4000000000000000)), &f64_any(0x401c000000000000), &f64_any(0x4020000000000000)])].to_array().to_any()
     } fjs_18 }, length: 0, text: Some(&LITERAL_3) }; StaticObject(&[(&LITERAL_2, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }
 }

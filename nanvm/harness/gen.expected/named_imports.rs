@@ -26,7 +26,7 @@ pub fn module() -> Any {
     [(String::from_static(&LITERAL_0), {
         static FUNCTION_5: StaticFunction = StaticFunction { code: { fn fjs_5(_self: &Function, _args: Values<'_>) -> Any {
             let _b386: Any = Any::rest(_args, 0).to_any();
-            Any::dot_index(&_b386, Index::Element(0)).end() + Any::dot_index(&_b386, Index::Element(1)).end()
+            _b386.local().dot(Index::Element(0)).to_any() + _b386.local().dot(Index::Element(1)).to_any()
         } fjs_5 }, length: 0, text: Some(&LITERAL_1) };
         let _b5: Any = Function::from_static(&FUNCTION_5).to_any();
         let _b6: Any = {

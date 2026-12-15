@@ -15,6 +15,7 @@ mod iterator_record;
 #[path = "gen.known_strings.rs"]
 pub mod known_strings;
 mod lambda;
+mod local;
 mod member_access;
 mod nullish;
 mod number;
@@ -47,6 +48,7 @@ pub use crate::vm::{
         KnownProperty, MemberArguments, MemberFunction, OptionLambda, OptionPropertyLambda,
         PropertyLambda, member_functions,
     },
+    local::LocalAny,
     nullish::Nullish,
     number::Number,
     object::{Object, OwnEntries, property::Property, to_object::ToObject},
