@@ -393,26 +393,20 @@ const statement = (lowerValue, lowerBlock, scope, s, tail, rest) => {
                 // follows it is lowered once, after it. Of no results the term is nothing, and of more than one each
                 // arm makes a record of its values, which the results then read.
                 if (results.length === 1) { return bind(scope, results[0], choice(lowerValue, lowerBlock, scope, c, a, b, ['value']), rest) }
-                /** @type {(arm: Block) => () => Result<Term, string>} */
-                const armOf = ({ statements, exit }) => () => sequence(statement, lowerValue, lowerBlock, scope, statements, ['value'], next => {
-                    const vs = exit[0] === 'yield' ? exit[1] : []
-                    if (vs.length !== results.length) { return refuse(next)(`a region that yields ${count(vs.length, 'value')} is not in this slice`) }
-                    const xs = values(lowerValue, next, vs)
-                    return xs[0] === 'error' ? xs : ok(make(xs[1].map((x, j) => /** @type {const} */ ([`${j}`, x]))))
-                })
-                const x = choiceOf(lowerValue, scope, c, armOf(a), armOf(b))
+                /** Where an arm yields, a record of the results' values, which it binds as the arms' tail does. @type {_Tail} */
+                const made = ['rest', results, next => mapOk(/** @type {(xs: readonly Term[]) => Term} */ (xs => make(xs.map((x, j) => /** @type {const} */ ([`${j}`, x])))))(values(lowerValue, next, results.map(r => /** @type {Value} */ (['ref', r])))), ['value']]
+                const x = choiceOf(lowerValue, scope, c, () => lowerBlock(lowerValue, scope, a, made), () => lowerBlock(lowerValue, scope, b, made))
                 return x[0] === 'error' ? x : bindTerm(scope, x[1], (next, name) => bindAll(next, results, results.map((_, j) => field(get(name), `${j}`)), rest))
             }
-            if ((results.length === 0 && [a, b].every(arm => !completes(arm) || yieldsNone(arm))) || (results.length > 0 && (breaks(a) || breaks(b))) || results.length > 1) {
-                // An `if` of no results, of results where an arm may break, or of more than one result: where an arm yields, it binds the
+            if (results.length !== 1 || breaks(a) || breaks(b)) {
+                // One arm completes, of other than one result or where an arm may break: where it yields, it binds the
                 // results and goes on with what follows the `if`, in its tail, and any other exit ends where `tail`
-                // says. What follows is lowered once, in the one arm that completes.
+                // says. What follows is lowered once, in the arm that completes.
                 /** @type {_Tail} */
                 const then = ['rest', results, rest, tail]
                 return choiceOf(lowerValue, scope, c, () => lowerBlock(lowerValue, scope, a, then), () => lowerBlock(lowerValue, scope, b, then))
             }
-            return results.length !== 1 ? no(`a statement with ${count(results.length, 'result')} is not in this slice`)
-                : bind(scope, results[0], choice(lowerValue, lowerBlock, scope, c, a, b, ['value']), rest)
+            return bind(scope, results[0], choice(lowerValue, lowerBlock, scope, c, a, b, ['value']), rest)
         }
         default: {
             const [, l] = s
@@ -534,10 +528,11 @@ const inline = (lowerValue, scope, f, vs, resolve) => {
     return settled(lowerValue, scope, given, (s, xs) => {
         const plain = applied(s, xs)
         if (plain[0] === 'error' || !linking(s)) { return plain }
-        // A record literal, or one among its fields, boxed at more than one use or in a loop is built as its object once instead.
+        // A record literal, or one among its fields, boxed at more than one use or in a loop, or held whole at more
+        // than one, where a later use may box each, is built as its object once instead.
         const twice = xs.some(x => recordsIn(x).some(r => {
             const o = objectOfRecord(s, r)
-            return o !== null && holding(o)(plain[1]) > 1
+            return o !== null && (holding(o)(plain[1]) > 1 || holding(r)(plain[1]) > 1)
         }))
         return twice ? objectsOnce(s, xs, applied) : plain
     })
@@ -1152,13 +1147,13 @@ const callTerm = (lowerValue, scope, callee, items) => {
             if (xs[0] === 'error') { return xs }
             if (m[0] === 'function') { return ok(call('self', m[1], boxedFor(scope, m[1], xs[1]))) }
             // An operator of the IR takes floats: a static's argument of another type calls the static's body, where L1 has one.
-            const body = boundStatics.find(([id]) => staticOp(id) === m[1])?.[1]
-            const name = body === undefined ? null : `l1.${body}`
+            // Each static that is an operator is bound to a body.
+            const name = `l1.${assertNotNullish(boundStatics.find(([id]) => staticOp(id) === m[1]))[1]}`
             const floating = xs[1].every(x => {
                 const t = typeOf(scope.ir)(x)
                 return t[0] === 'ok' && isFloat(t[1])
             })
-            return ok(floating || name === null || !scope.ir.functions.some(([k]) => k === name) ? ['op', m[1], xs[1]] : call('self', name, boxedFor(scope, name, xs[1])))
+            return ok(floating || !scope.ir.functions.some(([k]) => k === name) ? ['op', m[1], xs[1]] : call('self', name, boxedFor(scope, name, xs[1])))
         }
     }
 }
@@ -1227,10 +1222,8 @@ const lift = (lowerValue, scope, f) => {
  * @type {(lowerValue: _LowerValue, scope: _Scope, f: FastFunction) => Result<Term, string>}
  */
 const shared = (lowerValue, scope, f) => {
-    // A member of a group of the module is its constant too: `make_function` of its code, with an empty frame, as
-    // any other function of the module, since it reads its peers as the module's constants, not through a frame.
+    // A member of a group of the module never comes here: it is read as its constant (`groupMember`).
     const name = scope.closureOf(f)?.shared ?? null
-    if (f.group !== undefined) { return name === null ? refuse(scope)('a function group as a value is not in this slice') : ok(constant('self', name)) }
     const made = lift(lowerValue, scope, f)
     return made[0] === 'error' || name === null ? made : ok(constant('self', name))
 }
@@ -1344,6 +1337,35 @@ const guarded = (lowerValue, scope, receiver, first, step, what) => {
     })
 }
 
+/**
+ * `o.name?.(...)` of a method in {@link methods}, in a program that links
+ * L1 and its body of `name`: an array's or a string's method, which L1's
+ * body calls as {@link methodCall} does, and of any other kind the guarded
+ * call of its member `name`, which is `undefined` where the member is
+ * `undefined` or `null`. `o` is read once, where it stands.
+ *
+ * @type {(lowerValue: _LowerValue, scope: _Scope, receiver: Value, name: string, items: readonly Item<Value>[], step: Step<Value> | null) => Result<Term, string>}
+ */
+const guardedMethod = (lowerValue, scope, receiver, name, items, step) => {
+    const r = lowerValue(scope, receiver)
+    if (r[0] === 'error') { return r }
+    return pure(scope, r[1], (s, x) => {
+        // A binding of no FAST binding stands for the receiver.
+        const id = standIn(s)
+        const inner = standsFor(s, id, ['term', x])
+        /** @type {Value} */
+        const ref = ['ref', id]
+        /** @type {Value} */
+        const called = ['()', ['.', ref, name], items]
+        // FAST escapes a chain by an asserted call, `(o?.k)(x)`, only right after a guarded read, never after a guarded call.
+        const read = step === null ? called : assertNotNullish(unstep(called, step))
+        /** @type {Value} */
+        const owns = ['||', ['instanceof', ref, 'Array'], ['===', ['typeof', ref], 'string']]
+        return choiceOf(lowerValue, inner, owns, () => lowerValue(inner, read),
+            () => guarded(lowerValue, inner, ['.', ref, name], m => ['()', ['ref', m], items], step, '?.()'))
+    })
+}
+
 /** `a % b` or a bit operator of two floats, as L1's native row `row`, of the operands lowered in their order. @type {(lowerValue: _LowerValue, op: string, row: string, scope: _Scope, vs: readonly Value[]) => Result<Term, string>} */
 const rowOf = (lowerValue, op, row, scope, vs) => {
     const xs = values(lowerValue, scope, vs)
@@ -1351,10 +1373,7 @@ const rowOf = (lowerValue, op, row, scope, vs) => {
 }
 
 /** `~` of one value over L1's native row `numberXor` of it and `-1`, in a module that links no L1. @type {(lowerValue: _LowerValue, scope: _Scope, v: Value) => Result<Term, string>} */
-const notRow = (lowerValue, scope, v) => {
-    const x = lowerValue(scope, v)
-    return x[0] === 'error' ? x : complementRow(scope, [x[1], lit(f64, -1)])
-}
+const notRow = (lowerValue, scope, v) => okThen(/** @type {(x: Term) => Result<Term, string>} */ (x => complementRow(scope, [x, lit(f64, -1)])))(lowerValue(scope, v))
 
 /** The lifted code of a helper that a program binds. @type {(id: string) => string} */
 const helperCodeOf = id => `#helper.${id}`
@@ -1522,8 +1541,13 @@ const value = (scope, v) => {
             return l1Of(scope, 'get') === null ? no('?. is not in this slice') : guarded(value, scope, v[1], id => ['.', ['ref', id], key], v.length === 4 ? v[3] : null, '?.')
         }
         case '?.()': {
-            const items = v[2]
-            return linking(scope) ? guarded(value, scope, v[1], id => ['()', ['ref', id], items], v.length === 4 ? v[3] : null, '?.()') : no('?.() is not in this slice')
+            const [, callee, items] = v
+            const step = v.length === 4 ? v[3] : null
+            if (!linking(scope)) { return no('?.() is not in this slice') }
+            // A method's guarded call, `o.at?.(0)`, is the method's where `o` has it: L1's `get` reads no prototype.
+            return callee instanceof Array && callee[0] === '.' && callee.length === 3 && typeof callee[2] === 'string' && methods.includes(callee[2]) && l1Of(scope, callee[2]) !== null
+                ? guardedMethod(value, scope, callee[1], callee[2], items, step)
+                : guarded(value, scope, callee, id => ['()', ['ref', id], items], step, '?.()')
         }
         case '.': {
             const key = v[2]
@@ -1558,8 +1582,7 @@ const value = (scope, v) => {
             // The common runtime's `in` of a key the parser admits: a call of L1's body of the key and the operand.
             const f = l1Of(scope, 'inOperator')
             if (f === null) { return no('in is not in this slice') }
-            const xs = values(value, scope, [v[1], v[2]])
-            return xs[0] === 'error' ? xs : ok(call('self', f, boxedFor(scope, f, xs[1])))
+            return mapOk(/** @type {(xs: readonly Term[]) => Term} */ (xs => call('self', f, boxedFor(scope, f, xs))))(values(value, scope, [v[1], v[2]]))
         }
         case 'tryFold': {
             // The common runtime's fold: a call of L1's body of its four operands, in their order.
@@ -2005,10 +2028,7 @@ export const lower = (signatures, runtime = null) => ({ statements, exit }, impo
         return ['function', name, helper ? assertNotNullish(closureOf(f)).shared : null]
     }
     /** A member of a group of the module: the constant that holds its one value. @type {(f: FastFunction) => Result<_Meaning, string>} */
-    const groupMember = f => {
-        const name = closureOf(f)?.shared ?? null
-        return name === null ? error('a function group as a value is not in this slice') : ok(['term', constant('self', name)])
-    }
+    const groupMember = f => ok(['term', constant('self', assertNotNullish(assertNotNullish(closureOf(f)).shared))])
     /**
      * What a term that the lowering makes reads where it reads `b`, once it
      * has made the constants in `done`: a function, which it calls or
