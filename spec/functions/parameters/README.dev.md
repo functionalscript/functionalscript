@@ -16,6 +16,7 @@ WebAssembly, and shows what each call returned or threw.
 ### Links
 
 - Default parameters are designed in [default parameters](../../todo/3125-default-parameters.md).
+- The rest array after such parameters is designed in [the rest array after optional parameters](../../../fjs/edag/todo/rest-after-optional-parameters.md).
 
 ### Implementation
 
