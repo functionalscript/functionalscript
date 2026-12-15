@@ -39,6 +39,13 @@ merged members for outstanding comments as well.
   the stack. Follow [REVIEW.md](./REVIEW.md); do not resolve a thread merely
   to clear a queue. Every actionable finding needs a fix, a reasoned response,
   or an explicitly reported blocker, regardless of where it was posted.
+- Maintenance means acting, not merely reporting. Apply unambiguous fixes
+  within the session's authority immediately, answer review comments, and
+  resolve threads once their findings are addressed. Do not wait for the
+  owner to repeat an instruction already given by these documents. Report
+  completed actions and remaining blockers, not plans for actions that can
+  be completed now. Ask the owner only when a decision, permission, or
+  missing prerequisite genuinely requires their involvement.
 - Count unresolved threads using the field the API actually returns. A filter
   over a missing field can silently report zero: `is_resolved` is not
   `isResolved` (GraphQL `reviewThreads`) or `resolved`. Verify that the
