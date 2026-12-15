@@ -124,7 +124,12 @@ export type Function = {
      * sibling declarations or to frame bindings established before the group. */
     readonly group?: readonly BindingId[]
     readonly target: FunctionTarget
+    /** A parameter is its argument, `undefined` where the call passed fewer. */
     readonly parameters: readonly BindingId[]
+    /** How many of the parameters the function's `length` counts, the first
+     * ones, where it is not all of them. A function with a `rest` counts
+     * every one: its rest array starts where its `length` ends. */
+    readonly length?: number
     readonly rest: BindingId | null
     readonly self: BindingId | null
     readonly captures: readonly Capture[]

@@ -28,7 +28,7 @@ pub fn runtime() -> Any {
     static LITERAL_3: StaticString = ascii("($0,$1)=>$0.charCodeAt($1)");
     static LITERAL_4: StaticString = ascii("($0,$1,$2)=>$0.slice($1,$2)");
     static LITERAL_5: StaticString = ascii("($0,...$1)=>{const $2=[...$0];const $3=0;let $4=$2;let $5=$3;let $6=undefined;L0:while(true){const $7=$4;const $8=$5;if($8<$1.length){const $9=(()=>{const $10=$1[Number($8)];return $10 instanceof Array?[...$7,...$10]:[...$7,$10];})();const $11=$8+1;$4=$9;$5=$11;continue L0;}else{const $12=$7;$6=$12;break L0;}}const $13=$6;return $13;}");
-    static LITERAL_6: StaticString = ascii("length");
+    use nanvm_lib::vm::known_strings::LENGTH as LITERAL_6;
     static LITERAL_7: StaticString = ascii("($0,...$1)=>{const $2=$0;const $3=0;let $4=$2;let $5=$3;let $6=undefined;L0:while(true){const $7=$4;const $8=$5;if($8<$1.length){const $9=$7+String($1[Number($8)]);const $10=$8+1;$4=$9;$5=$10;continue L0;}else{const $11=$7;$6=$11;break L0;}}const $12=$6;return $12;}");
     static LITERAL_8: StaticString = ascii("($0)=>\"%\"+String(\"0123456789ABCDEF\"[Number($0>>4)])+String(\"0123456789ABCDEF\"[Number($0&15)])");
     static LITERAL_9: StaticString = ascii("%");

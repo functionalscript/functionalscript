@@ -1692,7 +1692,10 @@ const unscoped = (env, imports, functions, locals, results, loaded = imports) =>
     const interfaces = imports.map(([name]) => name)
     const imported = interfaces.find((k, j) => interfaces.indexOf(k) !== j || k === 'self')
     const names = functions.map(([name]) => name)
-    const twice = names.find((k, j) => names.indexOf(k) !== j)
+    // A lowering asks for the type of each term that it makes over the same thousands of functions, so the
+    // common case, distinct names, is one pass, and the repeated name is looked for only where there is one.
+    const distinct = Object.keys(Object.fromEntries(names.map(k => [k, 0]))).length === names.length
+    const twice = distinct ? undefined : names.find((k, j) => names.indexOf(k) !== j)
     const iface = imports.map(checkInterface(env.imports)).find(x => x !== null)
     const field = shared(env, loaded)
     const signature = functions.map(([name, s]) => {

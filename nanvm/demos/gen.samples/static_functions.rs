@@ -36,7 +36,7 @@ pub fn module() -> Any {
     static LITERAL_12: StaticString = ascii("($0,$1,$2)=>$0.slice($1,$2)");
     static LITERAL_13: StaticString = ascii("function encodeURIComponent() { [native code] }");
     use nanvm_lib::vm::known_strings::EMPTY as LITERAL_14;
-    static LITERAL_15: StaticString = ascii("length");
+    use nanvm_lib::vm::known_strings::LENGTH as LITERAL_15;
     static LITERAL_16: StaticString = ascii("encodeURIComponent: unpaired surrogate");
     let (runtime, builtin_object_is, builtin_object_entries, builtin_math_fround, builtin_encode_uricomponent) = {
         static FUNCTION_6: StaticFunction = StaticFunction { code: { fn fjs_6(_self: &Function, _args: Values<'_>) -> Any { Any::logical_and(strict_eq(&Any::lend_argument(_args, 0), &f64_any(0x0)), || Any::lt(f64_any(0x3ff0000000000000) / Any::argument(_args, 0), f64_any(0x0))) } fjs_6 }, length: 1, text: Some(&LITERAL_3) };

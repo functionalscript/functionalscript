@@ -24,7 +24,7 @@ pub fn module() -> Any {
     static LITERAL_8: StaticString = ascii("($0)=>$0");
     static LITERAL_9: StaticString = ascii("default");
     static LITERAL_10: StaticString = ascii("k");
-    static LITERAL_11: StaticString = ascii("length");
+    use nanvm_lib::vm::known_strings::LENGTH as LITERAL_11;
     let _b0: Any = ref_map_with_text(Some(String::from_static(&LITERAL_0)));
     static OBJECT_1: StaticObject = StaticObject(&[(&LITERAL_1, StaticAny::Number(f64::from_bits(0x3ff0000000000000)))]);
     let _b1: Any = Object::from_static(&OBJECT_1).to_any();

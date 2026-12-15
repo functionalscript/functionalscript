@@ -1,7 +1,5 @@
 # Loops
 
-**Status:** implemented — nested `while`, `do…while`, classic `for` and declaration `for…of` bodies with conditionals and explicit exits
-
 ```js
 export default n => {
     let value = 1;
@@ -42,17 +40,7 @@ Nested loops and functions retain their own transfers. Body-local declarations
 are out of scope in the condition, including when they shadow an outer name.
 
 The trailing semicolon is optional, including before a following statement on
-the same line, as JavaScript permits. Syntax AST retains the `do` statement,
-its condition, written semicolon and unreachable body statements. Resolved
-source uses the shared loop record with `postTest: true`; it does not move the
-condition or analyze the body's control flow. The language designer approved
-this lowering in the [working session](https://chatgpt.com/local/01a19f43-23cd-76b0-9836-c24644dc8019).
-
-AST-to-FAST conversion uses the existing unconditional loop, body, conditional
-break and targeted transfers. The existing resolved-step mechanism places the
-condition check both at normal body completion and before an owning continue.
-A continue nested in a switch still tests and, when false, breaks the loop.
-No new FAST operation, generated function boundary or runtime primitive is needed.
+the same line, as JavaScript permits.
 
 ## Classic `for`
 
@@ -93,7 +81,7 @@ continue each run the step exactly once.
 
 The direct expansion is a lexical region containing the initializer followed
 by `while (condition) { body; step; }`, with the same step before each owning
-continue. No new graph or VM operation is needed.
+continue.
 
 ## `for…of`
 
@@ -131,13 +119,6 @@ including empty input; a normal conditional arm resumes its surrounding block.
 Assignment-target headers, `for…in`, `for await…of` and unbraced bodies remain
 outside the admitted forms. The contextual separator `of` is an ordinary
 identifier elsewhere.
-
-Normalization uses the existing structured loop inputs, results and scoped
-completion transport, then emits an internal EDAG `tryFold` operation. The
-iteration callback receives the item and the current aggregate state. The
-exhaustion callback supplies the final state. EDAG interpretation and the
-Rust backend call the common runtime implementation. JavaScript emits a native
-`for…of`. See the [fold proposal](../../../doc/sergey-shandar/for-of.md).
 
 ## Loop bodies and exits
 
@@ -265,8 +246,8 @@ export default n => {
 An unmatched switch without `default` resumes with unchanged state. A case
 whose path reaches its closing brace without an exit is refused. `break`
 and `continue` cannot cross an ordinary nested function boundary. Direct
-module switches and switch-local breaks outside loop bodies remain separate
-follow-ups; a switch inside a module loop follows these same loop rules.
+module switches and switch-local breaks outside loop bodies are not
+supported yet; a switch inside a module loop follows these same loop rules.
 
 A zero-state loop is
 admitted: `while (false) {}` finishes immediately; `while (true) {}` does not
@@ -298,23 +279,14 @@ with a following return keeps its existing rules.
 Only a break to this loop disqualifies it. Breaks in an inner loop or switch
 target that inner construct and remain allowed. A continue cannot complete
 the loop normally, and returns retain their owning function. Nested functions
-own their own control flow. FAST ignores breaks after an unconditional return or throw. A break in a
-conditional arm is conservatively retained, including `if (false) { break; }`;
-syntax AST retains all of these statements.
+own their own control flow. A break after an unconditional return or throw is ignored. A break in a
+conditional arm is conservatively counted, including `if (false) { break; }`.
 
 Such a loop has no normal completion: an execution may return explicitly,
 throw, or continue indefinitely. It cannot silently fall through and return
 `undefined`. All declaration, reference and capture checks still apply to
 unreachable source text. Module loops do not replace the module's required
 exports or terminal throw.
-
-Source resolution retains the loop's target identity. FAST normalization
-determines whether a reachable owning break permits normal completion. Normalization uses the existing loop
-operations with no normal result or false-condition exit. The loop itself ends
-its FAST block; there is no synthetic throw or implicit returned value after
-it. Graph construction uses the terminal computation directly. A helper whose
-only completing outcome is an owning function return supplies that result
-without a normal-completion fallback; no new VM operation is needed.
 
 ## Bindings and captures
 
@@ -344,7 +316,7 @@ the state through the existing FAST transfers.
 Loop parameters initialize from the current values at the loop's execution
 point. Normal completion supplies their latest values once to the following
 statements. Source binding analysis selects the state; graph conversion
-consumes the explicit signatures. The [structured loop construction contract](../../../fjs/edag/from_fast/loops.md)
+consumes the explicit signatures. The structured loop construction contract
 owns helper construction, completion propagation and graph identities.
 
 For a literal `true` condition and an explicit exit from that loop, sugar uses
@@ -375,69 +347,12 @@ spelling can introduce a scalar helper boundary on its first round trip; its
 normalized graph and canonical text then stabilize. Existing scalar source
 output retains its graph and bounded-stack spelling, including loops that read
 an unchanged outer mutable value. The
-[output contract](../../../fjs/edag/to_fast/source/loops/README.md)
+output contract
 records the eligible helper shape and recursive fallback for other graphs.
-
-## Implementation evidence
-
-The parser's `loops.generalStateAdmission` proof in
-[`parser/proof.f.js`](../../../fjs/compiler/parser/proof.f.js) covers zero and
-multiple state bindings, sequential and selected loops, snapshots and 18 state
-bindings. Shared sugar proofs in
-[`sugar/proof.f.js`](../../../fjs/js/ast/sugar/proof.f.js) cover binding order,
-fresh locals, nested return ownership, explicit transfer targets, required
-failures and state beyond the function-arity limit.
-
-The source-output proofs in
-[`source/loops/proof.f.js`](../../../fjs/edag/to_fast/source/loops/proof.f.js)
-cover conditional and nested bodies, switch exits, initially skipped and
-failing conditions, continue re-tests, multiple exits and following code.
-They compare execution and the graph/text fixed point from the first source
-parse, including the 18-state transfer and owning-return cases.
-
-The [classic-for proofs](../../../fjs/compiler/parser/for.proof.f.js) cover
-header scope and shadowing, optional clauses, update timing, nested transfers,
-switch continues, owning function exits, required failures and unreachable
-source checks through parsing, normalization and EDAG execution.
-
-The [for-of proofs](../../../fjs/compiler/parser/for_of.proof.f.js) cover
-array/string input, Unicode and lone surrogates, patterns and defaults, fresh
-captures, source writes, zero and many state values, nested transfers and
-required failures. Sugar proofs cover the callback bindings, required spread
-entry and aggregate-state normalization; the
-[function-text proofs](../../../fjs/compiler/serializer/function_text/proof.mjs)
-compare generated source execution and stable graph/text round trips.
-
-## Design approval
-
-The general loop and binding extension was approved by `sergey-shandar` in
-[PR #3167](https://github.com/functionalscript/functionalscript/pull/3167#issuecomment-6350745131).
-The [variables approval record](../../bindings/variables/README.md#design-approval)
-also preserves the approval of the earlier single-variable loop subset.
-
-Classic `for` desugaring was explicitly requested by `sergey-shandar` in the
-[implementation session](https://chatgpt.com/local/01a1890d-59f3-7124-b8e8-a763dc98c003).
-The [authorization and scope record](../../todo/3270-for.md#classic-for-authorization-and-scope)
-quotes that request and lists the implemented header variants. No separate
-formal approval comment is recorded beyond that request. The general-loop
-approval above covers `while` and bindings, not classic `for`.
-
-`sergey-shandar` explicitly requested the spread-based `for…of` implementation
-in the [working session](https://chatgpt.com/local/01a19e8c-c68a-733e-86e5-9dde72899035).
-The [authorization record](../../todo/3270-for.md#forof-implementation-authorization)
-quotes the request. This admits the braced `const`/`let` declaration forms
-above; the earlier syntax-only request did not admit iteration semantics.
 
 ## Examples
 
-The compiler demo offers the programs `loops` in
-[`module.f.js`](../module.f.js), each with its real output.
-
-The demo on this page runs [`sample.f.js`](./sample.f.js), this page's example:
-the least power of two not below the input, together with the number of steps.
-It shows the expression graph (EDAG), Rust and WebAssembly output. Run calls the
-default export with `5` and `100`, as JavaScript and WebAssembly, and returns
-`[8, 3]` and `[128, 7]`.
+The first example above, called with `5`, returns `[8, 3]`; called with `100`, `[128, 7]`.
 
 ## Reference
 

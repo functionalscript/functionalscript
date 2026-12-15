@@ -175,10 +175,6 @@ functions where it reads the members the language admits
 value, neither has a nullishness to guard: `Number?.(x)` and `Object?.is`
 ask nothing, and are refused by design (`reserved word`).
 
-## Examples
-
-The demo on this page shows the programs `overview` and `failure`, each with its real output.
-
 ## Reference
 
 - ECMA-262: [ECMAScript language: source code](https://tc39.es/ecma262/#sec-ecmascript-language-source-code)

@@ -13,7 +13,7 @@ pub fn module() -> Any {
     static LITERAL_1: StaticString = ascii("($2,...$3)=>[$0,$1,$2,$3,$1,$3]");
     static LITERAL_2: StaticString = ascii("($0,$1,$2,...$3)=>[$0,$1,$2,$3]");
     static LITERAL_3: StaticString = ascii("default");
-    static LITERAL_4: StaticString = ascii("length");
+    use nanvm_lib::vm::known_strings::LENGTH as LITERAL_4;
     static FUNCTION_8: StaticFunction = StaticFunction { code: { fn fjs_8(_self: &Function, _args: Values<'_>) -> Any {
         let _b767: Any = Any::rest(_args, 1).to_any();
         Function::function_with_text({ fn fjs_7(_self: &Function, _args: Values<'_>) -> Any {
