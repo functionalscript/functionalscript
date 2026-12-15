@@ -16,6 +16,7 @@
 import { assertNotNullish } from '../../asserts/module.f.js'
 import { argumentsRead, checked, identityAnalysis, itemOperand, mergeable, ownOperandsOf, scopeHolds, stepOperands } from '../analysis/module.f.js'
 import { keepsRecursion, loopOf } from '../loop/module.f.js'
+import { fixed } from '../module.f.js'
 import { isSpread, mapOperator, operatorOperands } from '../../js/ast/module.f.js'
 import { mapOk, okThen } from '../../types/result/module.f.js'
 import { next } from '../../types/list/module.f.js'
@@ -161,12 +162,12 @@ export const fromAnalysis = (a, external = [], invocation = {}) => {
     /**
      * How many parameters a function has: its `length`, and as many as the
      * arguments it reads where it reads one past them. A function with a
-     * rest array has its `length` alone, and reads an argument past them
-     * from the array, which starts there.
+     * rest array has its `length` and the ones its `option` counts, and
+     * reads an argument past them from the array, which starts there.
      *
-     * @type {(length: number, i: number, member?: number) => number}
+     * @type {(length: number, option: number | undefined, i: number, member?: number) => number}
      */
-    const positional = (length, i, member) => holdsRest(i, member) ? length : Math.max(length, reads(i, member))
+    const positional = (length, option, i, member) => holdsRest(i, member) ? fixed(length, option) : Math.max(length, reads(i, member))
     // What the caller supplies it has numbered, with any numbers: every
     // binding made here is above all of them, from `origin`, but for the
     // root's own, which are below all of them, from `floor`.
@@ -197,8 +198,8 @@ export const fromAnalysis = (a, external = [], invocation = {}) => {
     const entryNeed = (length, anchors) => length + 1 + anchors
     /** A member's range and what follows it. @type {(length: number, slots: number) => number} */
     const memberNeed = (length, slots) => 32 + slots + entryNeed(length, 0)
-    const needs = a.nodes.map((node, i) => node[0] === '=>' ? entryNeed(positional(node[1], i), loops[Number(i)]?.asserts.length ?? 0)
-        : node[0] === 'group' ? node[2].reduce((sum, [length], k) => sum + memberNeed(positional(length, i, k), node[1].length), 0)
+    const needs = a.nodes.map((node, i) => node[0] === '=>' ? entryNeed(positional(node[1], node[4], i), loops[Number(i)]?.asserts.length ?? 0)
+        : node[0] === 'group' ? node[2].reduce((sum, [length, , option], k) => sum + memberNeed(positional(length, option, i, k), node[1].length), 0)
         : node[0] === ',' ? node[1].length : 0)
     const widest = needs.reduce((widest, need) => need > widest ? need : widest, 0)
     /** Where a node's part after the ranges starts; `count` is the root's. @type {(index: number) => number} */
@@ -228,16 +229,16 @@ export const fromAnalysis = (a, external = [], invocation = {}) => {
         entryRest: extra + length,
         anchors: extra + length + 1,
     })
-    const contexts = a.nodes.map((node, i) => contextOf(range(i), extra(i), i, node[0] === '=>' ? positional(node[1], i) : 0, node[0] === '=>' ? node[2].length : 0, []))
+    const contexts = a.nodes.map((node, i) => contextOf(range(i), extra(i), i, node[0] === '=>' ? positional(node[1], node[4], i) : 0, node[0] === '=>' ? node[2].length : 0, []))
     // All projections in this region refer to the same declarations.
     const groups = a.nodes.map((node, i) => {
         if (node[0] !== 'group') { return null }
         const peers = node[2].map((_, k) => range(i) + k)
         const slots = node[1].map((_, k) => range(i) + peers.length + k)
         // each member's range follows the one before it
-        const starts = node[2].reduce((/** @type {readonly number[]} */ starts, [length], k) =>
-            [...starts, starts[Number(starts.length - 1)] + memberNeed(positional(length, i, k), slots.length)], [extra(i)])
-        return { peers, slots, members: node[2].map(([length], k) => contextOf(starts[Number(k)], starts[Number(k)] + 32 + slots.length, i, positional(length, i, k), slots.length, peers, k)) }
+        const starts = node[2].reduce((/** @type {readonly number[]} */ starts, [length, , option], k) =>
+            [...starts, starts[Number(starts.length - 1)] + memberNeed(positional(length, option, i, k), slots.length)], [extra(i)])
+        return { peers, slots, members: node[2].map(([length, , option], k) => contextOf(starts[Number(k)], starts[Number(k)] + 32 + slots.length, i, positional(length, option, i, k), slots.length, peers, k)) }
     })
     const rootContext = { peers: [], target: /** @type {FunctionTarget} */ ({ kind: 'function', index: -1 }), parameters: invocation.parameters ?? generate(a.nodes.reduce((count, node) => node[0] === 'arg' && node[1] >= count ? node[1] + 1 : count, 0), index => floor - 32 - index), rest: invocation.rest ?? floor - 1, self: invocation.self ?? floor - 2, captures: invocation.captures ?? generate(a.nodes.reduce((count, node) => node[0] === 'frame' && node[1] >= count ? node[1] + 1 : count, 0), index => floor - 64 - index), loop: floor - 3, result: floor - 4, entry: [], entryRest: floor - 5, anchors: extra(count) }
     /** `anchors` is where the indices of the roots before the last start. @type {(context: Context, bound: PersistentSet<number>, roots: readonly Operand[], done: Done<Block>, anchors?: number) => Work} */
@@ -261,7 +262,7 @@ export const fromAnalysis = (a, external = [], invocation = {}) => {
                 case 'undefined': { return deliver(done, undefined) }
                 // every argument a function reads is a parameter, but
                 // where it has a rest array, which holds the ones past
-                // its `length`
+                // its `length` and what its `option` counts
                 case 'arg': { return deliver(done, node[1] < context.parameters.length ? ['ref', context.parameters[Number(node[1])]]
                     : ['.', ['ref', context.rest], node[1] - context.parameters.length]) }
                 case 'rest': { return deliver(done, ['ref', context.rest]) }
@@ -270,7 +271,7 @@ export const fromAnalysis = (a, external = [], invocation = {}) => {
                 case 'frame': { return deliver(done, ['ref', context.captures[Number(node[1])]]) }
                 case 'group': {
                     const group = assertNotNullish(groups[Number(i)])
-                    /** @type {(entry: readonly [number, Operand], k: number, next: Done<Statement>) => Work} */
+                    /** @type {(entry: readonly [number, Operand] | readonly [number, Operand, number], k: number, next: Done<Statement>) => Work} */
                     const defineMember = ([length, body], k, next) => {
                         const member = group.members[Number(k)]
                         return region({ ...member, functions: context.functions, regions: [], deferred: [] }, empty, [body], raw => {

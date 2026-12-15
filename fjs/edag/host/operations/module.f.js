@@ -26,7 +26,7 @@ import { error, ok, okThen } from '../../../types/result/module.f.js'
 import { empty } from '../../../types/ref_map/module.f.js'
 import { entry, hasEntry } from '../../../types/object/entry/module.f.js'
 import { assertNotNullish } from '../../../asserts/module.f.js'
-import { isIntrinsic, noStatic, staticIds } from '../../module.f.js'
+import { arrow, isIntrinsic, member, noStatic, staticIds } from '../../module.f.js'
 import { bind, call, fixedLength, invoker, prepare, settle } from '../call/module.f.js'
 import { functionAt, ownEntries, read, staticBody } from '../property/module.f.js'
 import { isNullish, structEq, instanceOf, unary as semanticUnary, binary as semanticBinary } from '../semantics/module.f.js'
@@ -241,8 +241,8 @@ export const invokerWith = run => runtime => {
         // `staticBody` and the dispatch below admit a closure or a group member only
         const [, group, index] = /** @type {import('../types.ts').GroupFunction} */ (description)
         const [, frame, members] = group
-        const [length, body] = members[Number(index)]
-        return run(['=>', length, frame, body], { frame, args: [], fixed, rest, self, runtime })
+        const [length, body, option] = members[Number(index)]
+        return run(arrow(length, frame, body, option), { frame, args: [], fixed, rest, self, runtime })
     }
     /** @type {Invoke} */
     const invoke = (fn, fixed, rest) => {
@@ -429,8 +429,9 @@ export const operation = evaluator => {
         switch (node[0]) {
             case 'undefined': { return [state, ok(undefined)] }
             case 'args': { return [state, ok(moduleArgs)] }
-            // the fixed arguments are the function's `length` exactly, and
-            // an argument past them is in the rest array the call made
+            // the fixed arguments are the ones the function's `length` and
+            // its `option` count, and an argument past them is in the rest
+            // array the call made
             case 'arg': {
                 const [bound, after] = /** @type {readonly [Values, Values]} */ ([fixed, rest])
                 return [state, ok(node[1] < bound.length ? bound[Number(node[1])] : after[Number(node[1] - bound.length)])]
@@ -482,7 +483,7 @@ export const operation = evaluator => {
                 // one function each, over one group.
                 return then(items(captures, state), (value, next) => {
                     /** @type {Group} */
-                    const group = ['group', /** @type {Values} */ (value), members.map(([length, body]) => [length, expression(body)])]
+                    const group = ['group', /** @type {Values} */ (value), members.map(([length, body, option]) => member(length, expression(body), option))]
                     return [next, ok(members.map((_, index) => described(['fn', group, index])))]
                 })
             }
@@ -491,9 +492,9 @@ export const operation = evaluator => {
                     [next, ok(/** @type {Values} */ (owner)[Number(node[2])])])
             }
             case '=>': {
-                const [, length, captures, body] = node
+                const [, length, captures, body, option] = node
                 return then(items(captures, state), (value, next) => [next,
-                    ok(described(['=>', length, /** @type {Values} */ (value), expression(body)]))])
+                    ok(described(arrow(length, /** @type {Values} */ (value), expression(body), option)))])
             }
             case '()': { return then(operand(node[1], state), (callee, next) => callValue(callee, node[2], next)) }
             case '?.()': { return then(operand(node[1], state), (callee, next) => isNullish(callee)

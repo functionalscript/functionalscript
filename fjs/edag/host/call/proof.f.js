@@ -11,7 +11,7 @@ import { assert, assertEq, assertOk, assertError, assertStructurallySame } from 
 import { ok, error } from '../../../types/result/module.f.js'
 import { empty } from '../../../types/ref_map/module.f.js'
 import { generate } from '../../../types/array/module.f.js'
-import { bind, call, fixedLength, invoker, prepare, settle } from './module.f.js'
+import { bind, call, fixedLength, functionLength, invoker, prepare, settle } from './module.f.js'
 
 /** An invocation that must never be made. @type {() => never} */
 const skipped = () => { assert(false, 'a skipped call was made') }
@@ -51,6 +51,24 @@ export const proof = /** @type {const} */ ({
         // a static function binds none: its arguments are all rest
         assertEq(fixedLength(['Object.is']), 0)
         assertEq(fixedLength(['Object.entries']), 0)
+    },
+    // A closure and a group member with an `option` bind the parameters
+    // it counts too, and their `length` stays the one they declare.
+    optionalLengths: () => {
+        /** @type {Group} */
+        const group = ['group', [], [[1, ['self', 1], 2], [3, ['self', 0]]]]
+        assertEq(fixedLength(['=>', 4, [], 0, 3]), 7)
+        assertEq(functionLength(['=>', 4, [], 0, 3]), 4)
+        assertEq(fixedLength(['fn', group, 0]), 3)
+        assertEq(functionLength(['fn', group, 0]), 1)
+        assertEq(fixedLength(['fn', group, 1]), 3)
+        assertEq(functionLength(['fn', group, 1]), 3)
+        assertEq(functionLength(['slice']), 3)
+        assertEq(functionLength(['Object.is']), 0)
+        /** @type {HostFunction} */
+        const fn = () => ['=>', 1, [], 0, 2]
+        assertStructurallySame(prepare(fn, [data, record, data, record]), ['call', fn, [data, record, data], [record]])
+        assertStructurallySame(prepare(fn, [data]), ['call', fn, [data, undefined, undefined], []])
     },
     fixedSlots: () => {
         expectCall(0, [], [], [])
