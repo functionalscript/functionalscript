@@ -199,7 +199,7 @@ import { link, linkAny, linkBrackets, linkHeap, linkString, linkedName, nameHost
 import { show } from '../print/module.f.js'
 import { fromUnitTerm, localOf, paramsOf, tags, viewFunctions, viewTerm } from './view/module.f.js'
 import { lengthOf, logicalChoice } from '../../js/ast/module.f.js'
-import { aligned, binary, bind, calleeOf, calling, comparable, completes, condition, count, firstCast, holding, indexed, local, loopTerm, loose, meaning, outOf, narrow, pickedOf, readsLocal, recordsIn, returned, same, sameTerm, sequence, unary, unwrapped, viaL1 } from './flow/module.f.js'
+import { aligned, binary, bind, calleeOf, calling, comparable, completes, condition, count, firstCast, holding, indexed, left, local, loopTerm, loose, meaning, outOf, narrow, pickedOf, readsLocal, recordsIn, returned, same, sameTerm, sequence, unary, unwrapped, viaL1 } from './flow/module.f.js'
 
 /** The static functions that are operators of the IR. @type {(id: string) => OpName | null} */
 const staticOp = id => id === 'Math.sqrt' ? 'sqrt' : id === 'Math.abs' ? 'abs' : null
@@ -325,10 +325,6 @@ const defineFunction = (lowerValue, scope, b, f, rest) => {
     return ok(readsLocal(name)(body[1]) ? let_(name, made[1], body[1]) : body[1])
 }
 
-/** Whether a block may end by a `return`, at its end or in an arm of a statement of it. @type {(b: Block) => boolean} */
-const returns = ({ statements, exit }) => exit[0] === 'return' || statements.some(s =>
-    s[0] === 'block' ? returns(s[2]) : s[0] === 'if' ? returns(s[3]) || returns(s[4]) : false)
-
 /** Whether a block ends by yielding no value. @type {(b: Block) => boolean} */
 const yieldsNone = ({ exit }) => exit[0] === 'yield' && exit[1].length === 0
 
@@ -364,7 +360,7 @@ const statement = (lowerValue, lowerBlock, scope, s, tail, rest) => {
         case 'if': {
             const [, results, c, a, b] = s
             if (!completes(a) && !completes(b)) { return choice(lowerValue, lowerBlock, scope, c, a, b, tail) }
-            if (results.length === 0 && [a, b].every(arm => completes(arm) && yieldsNone(arm)) && !(scope.inlining.length > 0 && [a, b].some(returns))) {
+            if (results.length === 0 && [a, b].every(arm => completes(arm) && yieldsNone(arm))) {
                 // An `if` of no results whose arms both go on: a term of nothing, where any other exit of an arm leaves it, a
                 // `break` the block around its loop, and what follows it is lowered once, after it.
                 /** @type {(arm: Block) => () => Result<Term, string>} */
@@ -413,8 +409,7 @@ const exitTerm = (lowerValue, scope, exit, tail) => {
             const r = lowerValue(scope, exit[2])
             return r[0] === 'error' ? r
                 : tail[0] === 'return' ? ok(returned(scope, r[1]))
-                : scope.inlining.length > 0 ? no('a return before the end of a function that is inlined is not in this slice')
-                : ok(return_(returned(scope, r[1])))
+                : ok(scope.returnTo !== undefined ? br(scope.returnTo, r[1]) : return_(returned(scope, r[1])))
         }
         case 'continue': {
             const [, target, vs] = exit
@@ -469,8 +464,11 @@ const inlineTerms = (lowerValue, scope, f, xs, resolve) => {
         return m[0] === 'error' ? no(m[1]) : ok(/** @type {const} */ ([binding, m[1]]))
     }))
     if (captured[0] === 'error') { return captured }
-    return block(lowerValue, {
+    // A `return` before the end of the body leaves the block around it.
+    const returnTo = `#r${scope.depth}`
+    const body = block(lowerValue, {
         ...scope,
+        ir: { ...scope.ir, labels: [...scope.ir.labels ?? [], [returnTo, ['open']]] },
         bindings: [
             ...scope.bindings,
             ...captured[1],
@@ -478,7 +476,9 @@ const inlineTerms = (lowerValue, scope, f, xs, resolve) => {
             ...(f.rest === null ? [] : [/** @type {const} */ ([f.rest, argument(xs[Number(f.parameters.length)])])]),
         ],
         inlining: [f, ...scope.inlining],
+        returnTo,
     }, f.body, ['return'])
+    return okThen(left(scope, returnTo, 'an inlined function whose returns before the end of its body'))(body)
 }
 
 /**
