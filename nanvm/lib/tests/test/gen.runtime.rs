@@ -306,25 +306,25 @@ pub fn runtime() -> Any {
                     let _b1099814: LocalAny<'_> = _b666517.local();
                     let _b1099815: LocalAny<'_> = _b666518.local();
                     let _b1099816: Any = f64_any(0x3ff0000000000000);
-                    let mut _b1099817: Any = _b1099814.to_any();
+                    let mut _b1099817: LocalAny<'_> = _b1099814;
                     let mut _b1099818: Any = _b1099815.to_any();
                     let mut _b1099819: Any = _b1099816;
                     let mut _b1099820: Any = Nullish::Undefined.to_any();
                     '_loop595: loop {
-                        let _b627556: Any = _b1099817.clone();
+                        let _b627556: LocalAny<'_> = _b1099817;
                         let _b627557: Any = _b1099818.clone();
                         let _b627558: Any = _b1099819.clone();
-                        if Any::to_boolean(&Any::logical_and(strict_ne(&_b627556, &Nullish::Null.to_any()), || strict_eq(&_b627556.local().dot(Index::String(&LITERAL_46)).lend(), &_b627558))) {
-                            let _b587: Any = spread_object([spread_entries(_b627556.local().dot(Index::String(&LITERAL_47)).to_any()), spread_entries(_b627557.clone())]);
-                            let _b1099821: LocalAny<'_> = _b627556.local().dot(Index::String(&LITERAL_48));
+                        if Any::to_boolean(&Any::logical_and(strict_ne(&_b627556.lend(), &Nullish::Null.to_any()), || strict_eq(&_b627556.dot(Index::String(&LITERAL_46)).lend(), &_b627558))) {
+                            let _b587: Any = spread_object([spread_entries(_b627556.dot(Index::String(&LITERAL_47)).to_any()), spread_entries(_b627557.clone())]);
+                            let _b1099821: LocalAny<'_> = _b627556.dot(Index::String(&LITERAL_48));
                             let _b1099822: Any = _b587;
                             let _b1099823: Any = _b627558.clone() * f64_any(0x4000000000000000);
-                            _b1099817 = _b1099821.to_any();
+                            _b1099817 = _b1099821;
                             _b1099818 = _b1099822;
                             _b1099819 = _b1099823;
                             continue '_loop595;
                         } else {
-                            let _b1099824: Any = [_b627556.clone(), _b627557.clone(), _b627558.clone()].to_array().to_any();
+                            let _b1099824: Any = [_b627556.to_any(), _b627557.clone(), _b627558.clone()].to_array().to_any();
                             _b1099820 = _b1099824;
                             break '_loop595;
                         }
@@ -356,20 +356,20 @@ pub fn runtime() -> Any {
         let _b634: Any = _b666536;
         let _b1099830: LocalAny<'_> = _b634.local().dot(Index::Element(0));
         let _b1099831: LocalAny<'_> = _b634.local().dot(Index::Element(1));
-        let mut _b1099832: Any = _b1099830.to_any();
+        let mut _b1099832: LocalAny<'_> = _b1099830;
         let mut _b1099833: Any = _b1099831.to_any();
         let mut _b1099834: Any = Nullish::Undefined.to_any();
         '_loop572: loop {
-            let _b603337: Any = _b1099832.clone();
+            let _b603337: LocalAny<'_> = _b1099832;
             let _b603338: Any = _b1099833.clone();
-            if Any::ne(&_b603337, &Nullish::Null.to_any()) {
-                let _b1099835: LocalAny<'_> = _b603337.local().dot(Index::String(&LITERAL_48));
-                let _b1099836: Any = spread_object([spread_entries(_b603337.local().dot(Index::String(&LITERAL_47)).to_any()), spread_entries(_b603338.clone())]);
-                _b1099832 = _b1099835.to_any();
+            if Any::ne(&_b603337.lend(), &Nullish::Null.to_any()) {
+                let _b1099835: LocalAny<'_> = _b603337.dot(Index::String(&LITERAL_48));
+                let _b1099836: Any = spread_object([spread_entries(_b603337.dot(Index::String(&LITERAL_47)).to_any()), spread_entries(_b603338.clone())]);
+                _b1099832 = _b1099835;
                 _b1099833 = _b1099836;
                 continue '_loop572;
             } else {
-                let _b1099837: Any = [_b603337.clone(), _b603338.clone()].to_array().to_any();
+                let _b1099837: Any = [_b603337.to_any(), _b603338.clone()].to_array().to_any();
                 _b1099834 = _b1099837;
                 break '_loop572;
             }

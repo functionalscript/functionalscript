@@ -7,7 +7,7 @@
  * @import { Block, Function as PreparedFunction, Memo, Statement, Value, While } from '../../js/ast/prepare/types.ts'
  * @import { BindingId, FunctionTarget, LoopTarget, Entry, Item, Key, Step, Operator } from '../../js/ast/types.ts'
  * @import { Literals, Printed, Printer, StaticLink, Use, Uses } from './types.ts'
- * @import { _BlockMode, _Context, _Tokens, _Descriptor, _Definition, _Container, _ContainerItem, _ContainerLiteral, _ContainerVisit, _StaticBindings, _StaticValue, _Frame, _Names, _Output, _Task } from './private.ts'
+ * @import { _BlockMode, _Context, _Tokens, _Descriptor, _Definition, _Container, _ContainerItem, _ContainerLiteral, _ContainerVisit, _StaticBindings, _StaticValue, _Frame, _Names, _Output, _Record, _Task } from './private.ts'
  * @import { Result } from '../../types/result/types.ts'
  * @import { List } from '../../types/list/types.ts'
  * @import { Stack } from '../../types/stack_walk/types.ts'
@@ -392,25 +392,30 @@ const thunkValue = v => {
     return current
 }
 
-/** Whether a value is seen where it lives: a slot of the arguments or of the frame, an immutable local, or
- * a property of one of these read by itself. Nothing writes any of them while the function runs.
- * @type {(s: _Context, v: Value) => boolean} */
-const viewable = (s, v) => {
-    if (s.literals === undefined || s.names === undefined) { return false }
+/** The local or slot a value is read from: the value itself, or the receiver of a chain of properties each
+ * read by itself. @type {(v: Value) => BindingId | undefined} */
+const rootOf = v => {
     let current = thunkValue(v)
     while (current instanceof Array && current[0] === '.' && current.length === 3) { current = thunkValue(current[1]) }
-    if (!(current instanceof Array) || current[0] !== 'ref') { return false }
-    const id = current[1]
-    const supplied = s.bindings.find(([b]) => b === id)
-    return supplied === undefined ? mapHas(s.names.locals, id) : supplied[3] !== undefined
+    return current instanceof Array && current[0] === 'ref' ? current[1] : undefined
 }
 
-/** A `define` of a value seen where it lives binds the view and no value of its own.
- * @type {(s: _Context, id: BindingId) => boolean} */
-const viewBinding = (s, id) => {
-    const local = s.names === undefined ? undefined : mapGet(s.names.locals, id)
-    return local !== undefined && local !== null && viewable(s, local[0])
+/** Whether a value read from `id` is seen where it lives: a slot of the arguments or of the frame, a constant,
+ * or a local that is a view or that nothing writes.
+ * @type {(bindings: _Context['bindings'], kinds: _Names['kinds'], id: BindingId | undefined) => boolean} */
+const seenFrom = (bindings, kinds, id) => {
+    if (id === undefined) { return false }
+    const supplied = bindings.find(([b]) => b === id)
+    return supplied === undefined ? mapHas(kinds, id) : supplied[3] !== undefined
 }
+
+/** Whether a value is seen where it lives, in a scope that names its literals.
+ * @type {(s: _Context, v: Value) => boolean} */
+const viewable = (s, v) => s.literals !== undefined && s.names !== undefined && seenFrom(s.bindings, s.names.kinds, rootOf(v))
+
+/** A local that binds a view and no value of its own.
+ * @type {(s: _Context, id: BindingId) => boolean} */
+const viewBinding = (s, id) => s.names !== undefined && mapGet(s.names.kinds, id) === 'view'
 
 /** Unary `+` and `-` use function calls. @type {(tag: string, length: number) => boolean} */
 const infix = (tag, length) => length === 3 && ['+', '-', '*', '/', '%', '&', '|', '^', '<<', '>>'].includes(tag)
@@ -1008,7 +1013,7 @@ const expressionReady = (s, v) => {
             if (viewBinding(s, v[1])) { return ok(kept(code(name))) }
             const move = s.moveLocal === id || s.owner !== undefined && s.ownership !== undefined && mapGet(s.ownership.moves, id) === s.owner
             const text = code(`${name}${move ? '' : '.clone()'}`)
-            return ok(s.names !== undefined && mapHas(s.names.locals, v[1]) ? withView(text, code(`${name}.local()`)) : text)
+            return ok(s.names !== undefined && mapGet(s.names.kinds, v[1]) === 'place' ? withView(text, code(`${name}.local()`)) : text)
         }
         case 'demand': { return plain(`${binding(s, v[1])}()`) }
         case 'function': { return closure(s, v[1]) }
@@ -1145,6 +1150,19 @@ const loopText = (s, loop) => map1(parts => [`'${loopLabel(s, loop[1])}: ${s.tok
 /** One binding spelling for compiler temporaries and corpus-supplied names. @type {(tokens: _Tokens, name: string, mutable: boolean, value: Result<Printed<string>, readonly unknown[]>) => Result<Printed<string>, readonly unknown[]>} */
 const declaration = (tokens, name, mutable, value) => map1(text => `${tokens.keyword('let')} ${mutable ? `${tokens.keyword('mut')} ` : ''}${name}: Any = ${text};`)(value)
 
+/** The view of a value the names pass found to be seen where it lives. @type {(s: _Context, v: Value) => Printed<string>} */
+const viewOf = (s, v) => {
+    const view = seen(s, v)
+    assert(view !== undefined)
+    return view
+}
+
+/** A local that is a view of `value`. @type {(s: _Context, id: BindingId, mutable: boolean, value: Value) => Printed<readonly string[]>} */
+const viewDeclaration = (s, id, mutable, value) => {
+    const [text, uses] = cat([`${s.tokens.keyword('let')} ${mutable ? `${s.tokens.keyword('mut')} ` : ''}${binding(s, id)}: `, vm('LocalAny'), "<'_> = ", viewOf(s, value), ';'])
+    return [[text], uses]
+}
+
 /** @type {(s: _Context, st: Statement, dependencies: readonly _Task[], members?: readonly PreparedFunction[]) => Result<Printed<readonly string[]>, readonly unknown[]>} */
 const statementReady = (s, st, dependencies, members) => {
     if (st[0] === 'define' && s.ownership !== undefined && mapHas(s.ownership.aliases, st[1])) { return ok(code([])) }
@@ -1165,14 +1183,17 @@ const statementReady = (s, st, dependencies, members) => {
     }
     switch (st[0]) {
         case 'define': case 'slot': {
-            if (st[0] === 'define' && viewBinding(s, st[1])) {
-                const view = /** @type {Printed<string>} */ (seen(s, st[2]))
-                const [text, uses] = cat([`${s.tokens.keyword('let')} ${binding(s, st[1])}: `, vm('LocalAny'), "<'_> = ", view, ';'])
-                return ok([[text], uses])
-            }
-            return map1(text => [text])(declaration(s.tokens, binding(s, st[1]), st[0] === 'slot' && st[3], expression(s, st[2])))
+            const mutable = st[0] === 'slot' && st[3]
+            return viewBinding(s, st[1]) ? ok(viewDeclaration(s, st[1], mutable, st[2]))
+                : map1(text => [text])(declaration(s.tokens, binding(s, st[1]), mutable, expression(s, st[2])))
         }
-        case 'write': { return map1(text => [`${binding(s, st[1])} = ${text};`])(expression(s, st[2])) }
+        case 'write': {
+            if (viewBinding(s, st[1])) {
+                const [view, uses] = viewOf(s, st[2])
+                return ok([[`${binding(s, st[1])} = ${view};`], uses])
+            }
+            return map1(text => [`${binding(s, st[1])} = ${text};`])(expression(s, st[2]))
+        }
         case 'memo': { return memo(s, st[1]) }
         case 'block': { return map1(parts => [braced(parts)])(block(s, st[1])) }
         case 'if': { return map3((test, yes, no) => [`${s.tokens.keyword('if')} ${test} ${braced(yes)}${no.length === 0 ? '' : ` ${s.tokens.keyword('else')} ${braced(no)}`}`])(condition(s, st[1]), block(s, st[2]), block(s, st[3])) }
@@ -1182,6 +1203,16 @@ const statementReady = (s, st, dependencies, members) => {
             const w = /** @type {While} */ (st[1])
             const [, guard, update] = dependencies
             assert(guard.kind === 'value')
+            // A slot that is a view is one for the whole loop, and so is what the loop leaves in it.
+            if (viewBinding(s, w.slot)) {
+                const [first, firstUses] = viewDeclaration(s, w.slot, w.mutable, w.initial)
+                const [last, lastUses] = cat([`${s.tokens.keyword('let')} ${binding(s, w.result)}: `, vm('LocalAny'), `<'_> = ${binding(s, w.slot)};`])
+                return map3((_, condition, body) => [
+                    ...first,
+                    `'${loopLabel(s, w.target)}: ${s.tokens.keyword('while')} ${truth(condition)} ${braced(body)}`,
+                    last,
+                ])(ok(/** @type {Printed<string>} */ (['', [...firstUses, ...lastUses]])), inspectionOperand(s, guard.value), block(s, w.body))
+            }
             return map3((initial, condition, body) => [
                 `${s.tokens.keyword('let')} ${w.mutable ? `${s.tokens.keyword('mut')} ` : ''}${binding(s, w.slot)}: Any = ${initial};`,
                 `'${loopLabel(s, w.target)}: ${s.tokens.keyword('while')} ${truth(condition)} ${braced(body)}`,
@@ -1370,12 +1401,14 @@ const children = task => {
             const region = flattened(task.block)
             const last = region.statements.at(-1)
             const local = last?.[0] === 'while' ? last[1].result : last?.[0] === 'define' ? last[1] : undefined
-            const final = local === undefined ? s : { ...s, moveLocal: local }
+            // What a block declares lives as long as the block, one level inside what declares the block.
+            const inner = { ...s, depth: (s.depth ?? 0) + 1 }
+            const final = local === undefined ? inner : { ...inner, moveLocal: local }
             const exit = region.exit
-            const end = exit[0] === 'yield' ? task.block === s.tupleRoot ? exit[1].map(v => valueTask(s, v)) : exit[1].length === 0 ? [] : [valueTask(exit[1][0] instanceof Array && exit[1][0][0] === 'ref' ? final : s, exit[1][0])]
-                : exit[0] === 'return' ? [valueTask(exit[2] instanceof Array && exit[2][0] === 'ref' ? final : s, exit[2])]
-                    : exit[0] === 'throw' ? [valueTask(s, exit[1])] : exit[0] === 'loop' ? loopTasks(s, exit) : []
-            return [...statementTasks(s, region.statements), ...end]
+            const end = exit[0] === 'yield' ? task.block === s.tupleRoot ? exit[1].map(v => valueTask(inner, v)) : exit[1].length === 0 ? [] : [valueTask(exit[1][0] instanceof Array && exit[1][0][0] === 'ref' ? final : inner, exit[1][0])]
+                : exit[0] === 'return' ? [valueTask(exit[2] instanceof Array && exit[2][0] === 'ref' ? final : inner, exit[2])]
+                    : exit[0] === 'throw' ? [valueTask(inner, exit[1])] : exit[0] === 'loop' ? loopTasks(inner, exit) : []
+            return [...statementTasks(inner, region.statements), ...end]
         }
         case 'statement': {
             const st = task.statement
@@ -1559,6 +1592,78 @@ const constantCaptures = (s, known, fn) => {
     return size(captures) === slots.length && !bodyNeedsRuntime({ ...s, captures }, fn) ? captures : null
 }
 
+/**
+ * Which locals are views. A `define` is one where its value is seen where it lives. A mutable slot is one
+ * where every value stored in it is, and is rooted in what outlives the slot: a slot of the arguments or of
+ * the frame, a constant, a local declared no deeper than the slot, the slot itself, or another such slot. A
+ * value rooted in what one round of a loop declares dies with the round, and the slot keeps a copy.
+ *
+ * @type {(records: readonly _Record[], moved: PersistentMap<BindingId, boolean>) => _Names['kinds']}
+ */
+const kindsOf = (records, moved) => {
+    /** @type {PersistentMap<BindingId, Exclude<_Record, readonly ['write', ...unknown[]]>>} */
+    let declared = empty
+    /** @type {PersistentMap<BindingId, List<readonly [_Context, Value]>>} */
+    let stores = empty
+    for (const r of records) {
+        if (r[0] !== 'write') { declared = mapSet(declared, r[1], r) }
+        const store = r[0] === 'write' ? /** @type {const} */ ([r[2], r[3]]) : r[0] === 'slot' ? /** @type {const} */ ([r[3], r[4]]) : undefined
+        if (store !== undefined) { stores = mapSet(stores, r[1], { first: store, tail: mapGet(stores, r[1]) ?? null }) }
+    }
+    const all = declared
+    /** What a stored value is rooted in: `true` for what outlives the slot, `false` for what does not or is
+     * no view, and a slot for a view of that slot. A `define` one round declares is followed to its value.
+     * @type {(slot: BindingId, depth: number, context: _Context, value: Value) => BindingId | boolean} */
+    const rooted = (slot, depth, context, value) => {
+        let c = context
+        let v = value
+        while (true) {
+            const id = rootOf(v)
+            if (id === undefined) { return false }
+            const supplied = c.bindings.find(([b]) => b === id)
+            if (supplied !== undefined) { return supplied[3] !== undefined }
+            const r = mapGet(all, id)
+            if (r === undefined) { return false }
+            if (r[0] === 'slot') { return id === slot || r[2] <= depth ? id : false }
+            if (r[2] <= depth) { return true }
+            if (r[0] !== 'define' || mapHas(moved, id)) { return false }
+            c = r[3]
+            v = r[4]
+        }
+    }
+    /** @type {PersistentMap<BindingId, readonly BindingId[]>} */
+    let needs = empty
+    for (const [slot, values] of mapEntries(stores)) {
+        const r = mapGet(all, slot)
+        if (r === undefined || r[0] !== 'slot') { continue }
+        const roots = listToArray(values).map(([c, v]) => rooted(slot, r[2], c, v))
+        if (!roots.includes(false)) { needs = mapSet(needs, slot, roots.flatMap(root => typeof root === 'number' ? [root] : [])) }
+    }
+    // A slot that is a view of a slot that keeps its own values keeps its own too.
+    while (true) {
+        const current = needs
+        const lost = mapEntries(current).filter(([, slots]) => slots.some(id => !mapHas(current, id)))
+        if (lost.length === 0) { break }
+        needs = fromEntries(mapEntries(current).filter(([, slots]) => slots.every(id => mapHas(current, id))))
+    }
+    /** @type {_Names['kinds']} */
+    let kinds = empty
+    for (const r of records) {
+        switch (r[0]) {
+            case 'place': { kinds = mapSet(kinds, r[1], 'place'); break }
+            case 'slot': { if (mapHas(needs, r[1])) { kinds = mapSet(kinds, r[1], 'view') } break }
+            case 'result': { kinds = mapSet(kinds, r[1], mapHas(needs, r[3]) ? 'view' : 'place'); break }
+            case 'define': {
+                const view = mapGet(kinds, r[1]) !== 'place' && !mapHas(moved, r[1]) && seenFrom(r[3].bindings, kinds, rootOf(r[4]))
+                kinds = mapSet(kinds, r[1], view ? 'view' : 'place')
+                break
+            }
+            default: { break }
+        }
+    }
+    return kinds
+}
+
 /** Target naming walks the prepared instructions, never the source graph. @type {(root: _Task) => _Names} */
 const namesOf = root => {
     /** @type {Stack<_Task | _ContainerVisit>} */
@@ -1579,8 +1684,8 @@ const namesOf = root => {
     let links = empty
     /** @type {_Names['reads']} */
     let reads = empty
-    /** @type {_Names['locals']} */
-    let locals = empty
+    /** Every local a function declares and every write of one, last first. @type {List<_Record>} */
+    let records = null
     /** Each `define` that stores a local of its own statement list whole, with that local. @type {List<readonly [BindingId, BindingId]>} */
     let heirs = null
     while (pending !== null) {
@@ -1596,19 +1701,35 @@ const namesOf = root => {
             continue
         }
         let tail = rest
-        if (top.kind === 'statement') {
-            const st = top.statement
-            if (st[0] === 'define') { locals = mapSet(locals, st[1], top.context.moduleInit ? null : [st[2]]) }
-            if (st[0] === 'slot' && !st[3]) { locals = mapSet(locals, st[1], null) }
-            if (st[0] === 'while') { locals = mapSet(locals, st[1].result, null) }
-        }
-        if (top.kind === 'block') {
-            if (top.callable !== undefined && top.callable.rest !== null) { locals = mapSet(locals, top.callable.rest, null) }
-            const { statements } = flattened(top.block)
-            for (let i = 0; i < statements.length; i += 1) {
-                const st = statements[Number(i)]
-                const local = stored(statements, i)
-                if (st[0] === 'define' && local !== undefined) { heirs = { first: [st[1], local], tail: heirs } }
+        if (root.context.native) {
+            const context = top.context
+            const depth = context.depth ?? 0
+            if (top.kind === 'statement') {
+                const st = top.statement
+                /** @type {readonly _Record[]} */
+                let found = []
+                if (st[0] === 'define') { found = [context.moduleInit ? ['place', st[1], depth] : ['define', st[1], depth, context, st[2]]] }
+                if (st[0] === 'slot') { found = st[3] ? context.moduleInit ? [] : [['slot', st[1], depth, context, st[2]]] : [['place', st[1], depth]] }
+                if (st[0] === 'write') { found = [['write', st[1], context, st[2]]] }
+                if (st[0] === 'while') {
+                    const w = st[1]
+                    found = [
+                        ...(w.mutable ? context.moduleInit ? [] : [/** @type {const} */ (['slot', w.slot, depth, context, w.initial])] : [/** @type {const} */ (['place', w.slot, depth])]),
+                        // A folded update computes the slot from itself: a value of its own.
+                        ...(loopUpdate(w) === undefined ? [] : [/** @type {const} */ (['write', w.slot, context, 0])]),
+                        ['result', w.result, depth, w.slot],
+                    ]
+                }
+                for (const record of found) { records = { first: record, tail: records } }
+            }
+            if (top.kind === 'block') {
+                if (top.callable !== undefined && top.callable.rest !== null) { records = { first: ['place', top.callable.rest, depth + 1], tail: records } }
+                const { statements } = flattened(top.block)
+                for (let i = 0; i < statements.length; i += 1) {
+                    const st = statements[Number(i)]
+                    const local = stored(statements, i)
+                    if (st[0] === 'define' && local !== undefined) { heirs = { first: [st[1], local], tail: heirs } }
+                }
             }
         }
         if (root.context.native) {
@@ -1662,11 +1783,11 @@ const namesOf = root => {
         pending = pushAll(children(top), tail)
     }
     // A `define` that takes the one read of a local is that value moved, which is cheaper than a view of it.
-    for (const [id, local] of listToArray(heirs)) {
-        if (mapGet(reads, local) === 1) { locals = mapSet(locals, id, null) }
-    }
+    const currentReads = reads
+    const moved = fromValues(listToArray(heirs).flatMap(([id, local]) => mapGet(currentReads, local) === 1 ? [id] : []))
+    const kinds = kindsOf(listToArray(records).toReversed(), moved)
     return {
-        literals, staticFunctions, staticBindings, containers, links, reads, locals,
+        literals, staticFunctions, staticBindings, containers, links, reads, kinds,
         bindings: identityNames(setValues(fromValues(listToArray(bindings).toReversed().flat())), '_b', bindingIndex),
         loops: identityNames(setValues(fromValues(listToArray(loops).toReversed().flat())), '_loop', targetIndex),
     }

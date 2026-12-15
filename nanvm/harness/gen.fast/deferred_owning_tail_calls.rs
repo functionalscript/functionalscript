@@ -946,17 +946,17 @@ pub fn module() -> Any {
             let _b1135190: Any = [f64_any(0x0)].to_array().to_any();
             let _b1135191: Any = [[false.to_any(), Nullish::Undefined.to_any()].to_array().to_any()].to_array().to_any();
             let mut _b1135192: Any = _b1135190;
-            let mut _b1135193: Any = _b1135191;
+            let mut _b1135193: LocalAny<'_> = _b1135191.local();
             let mut _b1135194: Any = Nullish::Undefined.to_any();
             '_loop1024: loop {
                 let _b1104918: Any = _b1135192.clone();
-                let _b1104919: Any = _b1135193.clone();
+                let _b1104919: LocalAny<'_> = _b1135193;
                 let _b967: LocalAny<'_> = _b1104918.local().dot(Index::Element(0));
                 if Any::to_boolean(&Any::lt(_b967.to_any(), f64_any(0x4000000000000000))) {
                     let _b1135195: Any = [_b967.to_any() + f64_any(0x3ff0000000000000)].to_array().to_any();
-                    let _b1135196: LocalAny<'_> = _b1104919.local();
+                    let _b1135196: LocalAny<'_> = _b1104919;
                     _b1135192 = _b1135195;
-                    _b1135193 = _b1135196.to_any();
+                    _b1135193 = _b1135196;
                     continue '_loop1024;
                 } else {
                     let _b976: Any = [[false.to_any(), Nullish::Undefined.to_any()].to_array().to_any()].to_array().to_any();

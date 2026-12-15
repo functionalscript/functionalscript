@@ -86,14 +86,14 @@ pub fn module() -> Any {
         let _b9758: LocalAny<'_> = Any::local_argument(_args, 3);
         let mut _b9759: Any = _b9755.to_any();
         let mut _b9760: Any = _b9756.to_any();
-        let mut _b9761: Any = _b9757.to_any();
-        let mut _b9762: Any = _b9758.to_any();
+        let mut _b9761: LocalAny<'_> = _b9757;
+        let mut _b9762: LocalAny<'_> = _b9758;
         let mut _b9763: Any = Nullish::Undefined.to_any();
         '_loop34: loop {
             let _b3818: Any = _b9759.clone();
             let _b3819: Any = _b9760.clone();
-            let _b3820: Any = _b9761.clone();
-            let _b3821: Any = _b9762.clone();
+            let _b3820: LocalAny<'_> = _b9761;
+            let _b3821: LocalAny<'_> = _b9762;
             if Any::to_boolean(&Any::gt(_b3818.clone(), f64_any(0x0))) {
                 let mut _b9764: Any = Nullish::Undefined.to_any();
                 if Any::to_boolean(&_b3819) {
@@ -125,26 +125,26 @@ pub fn module() -> Any {
                 if Any::eq(&_b9087, &f64_any(0x0)) {
                     let _b9773: Any = _b3818.clone() - f64_any(0x3ff0000000000000);
                     let _b9774: Any = false.to_any();
-                    let _b9775: LocalAny<'_> = _b3821.local();
-                    let _b9776: LocalAny<'_> = _b3820.local();
+                    let _b9775: LocalAny<'_> = _b3821;
+                    let _b9776: LocalAny<'_> = _b3820;
                     _b9759 = _b9773;
                     _b9760 = _b9774;
-                    _b9761 = _b9775.to_any();
-                    _b9762 = _b9776.to_any();
+                    _b9761 = _b9775;
+                    _b9762 = _b9776;
                     continue '_loop34;
                 } else {
                     let _b9777: Any = _b3818.clone() - f64_any(0x3ff0000000000000);
                     let _b9778: Any = true.to_any();
-                    let _b9779: LocalAny<'_> = _b3820.local();
-                    let _b9780: LocalAny<'_> = _b3821.local();
+                    let _b9779: LocalAny<'_> = _b3820;
+                    let _b9780: LocalAny<'_> = _b3821;
                     _b9759 = _b9777;
                     _b9760 = _b9778;
-                    _b9761 = _b9779.to_any();
-                    _b9762 = _b9780.to_any();
+                    _b9761 = _b9779;
+                    _b9762 = _b9780;
                     continue '_loop34;
                 }
             } else {
-                let _b9781: Any = [_b3820.clone(), _b3821.clone()].to_array().to_any();
+                let _b9781: Any = [_b3820.to_any(), _b3821.to_any()].to_array().to_any();
                 _b9763 = _b9781;
                 break '_loop34;
             }

@@ -42,6 +42,8 @@ export type _Context = Omit<Options, 'runtime'> & {
         readonly moves: PersistentMap<BindingId, Statement | null>
     }
     readonly moveLocal?: BindingId | undefined
+    /** How many blocks of the scope enclose this point: what a deeper block declares dies before it. */
+    readonly depth?: number
     readonly owner?: Statement
     readonly names?: _Names
     /** The literals the enclosing scope declares as statics; absent where nothing declares them. */
@@ -58,14 +60,26 @@ export type _Names = {
     /** How many values read each binding; a spelling that borrows in place is counted with the rest. */
     readonly reads: PersistentMap<BindingId, number>
     /**
-     * The locals nothing writes: a `define` inside a function with its value, which it binds seen where it
-     * lives if that value is, and `null` for every other one, which keeps a value of its own.
+     * The locals a function reads where they live: `'place'` for one that keeps a value of its own and that
+     * nothing writes, and `'view'` for one that binds a view. A local that is written and keeps its own
+     * values has no entry.
      */
-    readonly locals: PersistentMap<BindingId, readonly [Value] | null>
+    readonly kinds: PersistentMap<BindingId, 'place' | 'view'>
     readonly literals: Literals
     readonly bindings: PersistentMap<BindingId, string>
     readonly loops: PersistentMap<LoopTarget, string>
 }
+
+/**
+ * What the names pass records of a function's locals, in program order: an immutable `define` and a mutable
+ * slot with the depth, the context and the value of the declaration, a write of a slot with its context and
+ * value, a local that keeps its own value with its depth, and what a `while` leaves of its slot.
+ */
+export type _Record =
+    | readonly ['define' | 'slot', BindingId, depth: number, _Context, Value]
+    | readonly ['write', BindingId, _Context, Value]
+    | readonly ['place', BindingId, depth: number]
+    | readonly ['result', BindingId, depth: number, slot: BindingId]
 
 /** Statement blocks need explicit transfers. Function bodies can return a trailing expression. */
 export type _BlockMode = 'statement' | 'value' | 'function'

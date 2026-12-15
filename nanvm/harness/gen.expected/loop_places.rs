@@ -159,24 +159,24 @@ pub fn module() -> Any {
                 let _b88731: LocalAny<'_> = _b30250.local();
                 let _b88732: LocalAny<'_> = _b30251.local();
                 let _b88733: Any = f64_any(0x0);
-                let mut _b88734: Any = _b88731.to_any();
+                let mut _b88734: LocalAny<'_> = _b88731;
                 let mut _b88735: Any = _b88732.to_any();
                 let mut _b88736: Any = _b88733;
                 let mut _b88737: Any = Nullish::Undefined.to_any();
                 '_loop87: loop {
-                    let _b27160: Any = _b88734.clone();
+                    let _b27160: LocalAny<'_> = _b88734;
                     let _b27161: Any = _b88735.clone();
                     let _b27162: Any = _b88736.clone();
                     if Any::to_boolean(&Any::lt(_b27162.clone(), Any::argument(_args, 1))) {
-                        let _b88738: LocalAny<'_> = _b27160.local();
-                        let _b88739: Any = _b27161.clone() + (_b27160.clone() * _b27162.clone());
+                        let _b88738: LocalAny<'_> = _b27160;
+                        let _b88739: Any = _b27161.clone() + (_b27160.to_any() * _b27162.clone());
                         let _b88740: Any = _b27162.clone() + f64_any(0x3ff0000000000000);
-                        _b88734 = _b88738.to_any();
+                        _b88734 = _b88738;
                         _b88735 = _b88739;
                         _b88736 = _b88740;
                         continue '_loop87;
                     } else {
-                        let _b88741: Any = [_b27160.clone(), _b27161.clone(), _b27162.clone()].to_array().to_any();
+                        let _b88741: Any = [_b27160.to_any(), _b27161.clone(), _b27162.clone()].to_array().to_any();
                         _b88737 = _b88741;
                         break '_loop87;
                     }
@@ -207,24 +207,24 @@ pub fn module() -> Any {
             if Any::to_boolean(&Any::lt(_b42919.clone(), Any::argument(_args, 0))) {
                 let _b88750: LocalAny<'_> = _b42919.local();
                 let _b88751: Any = f64_any(0x0);
-                let mut _b88752: Any = _b88750.to_any();
+                let mut _b88752: LocalAny<'_> = _b88750;
                 let mut _b88753: Any = _b88751;
                 let mut _b88754: Any = Nullish::Undefined.to_any();
                 '_loop122: loop {
-                    let _b37975: Any = _b88752.clone();
+                    let _b37975: LocalAny<'_> = _b88752;
                     let _b37976: Any = _b88753.clone();
-                    if Any::to_boolean(&Any::lt(_b37976.clone(), Any::argument(_args, 1))) { if Any::to_boolean(&Any::gt(_b37975.clone() * _b37976.clone(), f64_any(0x4018000000000000))) {
-                        let _b88755: Any = [String::from_static(&LITERAL_9).to_any(), [_b37975.clone(), _b37976.clone()].to_array().to_any()].to_array().to_any();
+                    if Any::to_boolean(&Any::lt(_b37976.clone(), Any::argument(_args, 1))) { if Any::to_boolean(&Any::gt(_b37975.to_any() * _b37976.clone(), f64_any(0x4018000000000000))) {
+                        let _b88755: Any = [String::from_static(&LITERAL_9).to_any(), [_b37975.to_any(), _b37976.clone()].to_array().to_any()].to_array().to_any();
                         _b88754 = _b88755;
                         break '_loop122;
                     } else {
-                        let _b88756: LocalAny<'_> = _b37975.local();
+                        let _b88756: LocalAny<'_> = _b37975;
                         let _b88757: Any = _b37976.clone() + f64_any(0x3ff0000000000000);
-                        _b88752 = _b88756.to_any();
+                        _b88752 = _b88756;
                         _b88753 = _b88757;
                         continue '_loop122;
                     } } else {
-                        let _b88758: Any = [String::from_static(&LITERAL_10).to_any(), [_b37975.clone(), _b37976.clone()].to_array().to_any()].to_array().to_any();
+                        let _b88758: Any = [String::from_static(&LITERAL_10).to_any(), [_b37975.to_any(), _b37976.clone()].to_array().to_any()].to_array().to_any();
                         _b88754 = _b88758;
                         break '_loop122;
                     }
