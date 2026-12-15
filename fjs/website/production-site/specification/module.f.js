@@ -44,8 +44,8 @@ export const specRoute = 'specification'
  */
 export const excluded = ['todo', 'design', 'undecided', 'datajs']
 
-/** The compiler's output formats, a document the Reference lists. @type {string} */
-export const outputFormats = 'spec/command-line/output.md'
+/** The compiler's output formats, a page the Reference lists. @type {string} */
+export const outputFormats = 'spec/command-line/output'
 
 /** The CLI reference's route, under the section. @type {string} */
 export const cliRoute = `${specRoute}/cli`

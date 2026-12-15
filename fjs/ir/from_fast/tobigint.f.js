@@ -13,3 +13,6 @@ export const big = v => typeof v === 'boolean' || typeof v === 'bigint' || Numbe
 
 /** `BigInt` of an integral number past the short range, and arithmetic on it. @type {(v: any) => unknown} */
 export const wide = v => Number.isInteger(v) ? [BigInt(v * 1099511627776), BigInt(-v * 1152921504606846976) + 1n] : null
+
+/** `BigInt` of a number past the short range that has a fraction: it throws. @type {() => unknown} */
+export const fraction = () => BigInt(2251799813685248.5)

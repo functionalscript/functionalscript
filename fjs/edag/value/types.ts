@@ -25,8 +25,10 @@ export type Property = readonly [':', string, EdagValue]
 
 export type Object = readonly ['{}', readonly Property[]]
 
-/** A closure: its length, evaluated captures and unevaluated body. */
-export type Closure = readonly ['=>', number, Values, Exp]
+/** A closure: its length, evaluated captures, unevaluated body and, where it has one, its `option`. */
+export type Closure =
+    | readonly ['=>', number, Values, Exp]
+    | readonly ['=>', number, Values, Exp, number]
 
 /** One frame shared by every member, with immutable code and no references back to its functions. */
 export type Group = readonly ['group', Values, readonly GroupMember[]]

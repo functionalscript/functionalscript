@@ -1,7 +1,7 @@
 ## Split the counting host into the contract host and a test host
 
 **Priority:** P3
-**Status:** open
+**Status:** wip
 
 Sasha, 2026-12-14: C1 of [host-contract.md](../../../../../doc/sasha-gil/ir/host-contract.md#7-decisions)
 picked A with strict refusal; option C is this task, for later.
@@ -32,9 +32,31 @@ contract host, so that the line is in the code:
   pass `fjs:l1-native` themselves;
 - no change of behaviour: every proof passes as it is.
 
+### Step 1: two makers (done)
+
+`jsHost` is the contract host: its `imports` are only the ten rows of
+§3 and `kind_ref`, the checked exception (`contractRows`), so a module
+that imports any other row fails to instantiate on it, through `load` as
+well as `loadProgram`. `jsTestHost` is the test host: every L0 view row
+under `fjs:l0`, for unit proofs. The host-side API (`own`, `read`,
+`drop`, `keep`, `recover`, `bind`) is the same on both; `drop` is a host
+method now, not only an import. The benchmark exit test and the demos
+run on the contract host; [the loader proof](../../../l0/host/proof.mjs)
+pins both directions (`contractRows`, `contractRefusesView`).
+
+### Step 2: move the code (open)
+
+`jsHost` is still `jsTestHost` with its imports cut down, so the view
+rows' code lives in the contract host's file. Move it into a test module
+over the contract host, and decide whether the contract host's `own`
+should still make host cells of kinds 4-7 (strings, bigints, arrays,
+objects), which only the test host's rows read. Best done with
+[counting-state-in-fjs.md](./counting-state-in-fjs.md), so the rules
+move once.
+
 ### Order
 
 After the rename PR of host-contract.md §8, and together with
 [counting-state-in-fjs.md](./counting-state-in-fjs.md) or right after it,
-so that the same file moves once. The file is deleted when the split
+so that the same file moves once. The file is deleted when step 2
 lands.

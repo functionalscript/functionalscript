@@ -36,6 +36,7 @@ import { after } from '../../js/ast/unique/module.f.js'
 import { step } from '../../common/monoid/module.f.js'
 import { maxLength } from '../../types/function/length/module.f.js'
 import { demandsInOrder, requiredPrefixLength } from '../demand/module.f.js'
+import { arrow, member } from '../module.f.js'
 
 /** @type {<T>(items: readonly T[], tail: Link<T> | null) => Link<T> | null} */
 const prepend = (items, tail) => items.reduceRight((tail, first) => ({ first, tail }), tail)
@@ -532,8 +533,17 @@ const functionBody = (blockTask, valueTask, source, fn, captures, self, context)
     /** @type {Context} */
     const local = { ...context, external: [], summaries: fn === source && context.external.length === 0 ? known : mapOf([...mapEntries(known), ...mapEntries(summaries(['block', fn.body], known))]), scope: scopeOf(inner), transfer: { kind: 'default' }, functionTarget: fn.target, memoPrepared: true }
     const root = rootLoopOf(fn)
+    const length = lengthOf(fn)
+    // A rest array starts after the parameters, and the node's `length`
+    // says only where the first of them past it is: the ones between the
+    // two are its `option`. A function with no rest array has none, its
+    // parameters past the `length` being the arguments they are read as:
+    // a rest binding is one the body reads, a producer pruning one it
+    // does not, so a function written with an `option` reads `['rest']`,
+    // as `checked` requires.
+    const option = fn.rest === null || fn.parameters.length === length ? undefined : fn.parameters.length - length
     return bind(root === null ? blockTask(fn.body, local) : scalarRoot(blockTask, valueTask, fn, root, local, self), body =>
-        done([lengthOf(fn), anchored(body)]))
+        done(member(length, anchored(body), option)))
 }
 
 /** @type {(exp: Exp, slots: readonly ExpOp[], reads: readonly Exp[]) => Exp} */
@@ -545,8 +555,8 @@ const functionValue = (blockTask, valueTask, source, context) => bind(_prepareFu
         const frame = captureFrame(captures)
         const reads = frame.slots.map((_, i) => /** @type {Exp} */ (['frame', i]))
         const bindings = fn.captures.map((capture, i) => /** @type {const} */ ([capture.binding, frameRead(frame.captured[Number(i)], frame.slots, reads)]))
-        return bind(functionBody(blockTask, valueTask, source, fn, bindings, ['self'], context), ([arity, body]) =>
-            done({ exp: ['=>', arity, frame.slots, body], anchors: frame.anchors }))
+        return bind(functionBody(blockTask, valueTask, source, fn, bindings, ['self'], context), ([arity, body, option]) =>
+            done({ exp: arrow(arity, frame.slots, body, option), anchors: frame.anchors }))
     })
 })
 
