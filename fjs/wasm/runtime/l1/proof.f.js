@@ -363,7 +363,7 @@ export const proof = {
         }
         const lists = [[], [1], [NaN, 1], [1, NaN], [0, -0], [-0, 0], [-0], [Infinity, -Infinity, 3], [-1, '2', true], [{ valueOf: () => 4 }, 3]]
         for (const l of lists) {
-            const name = l.map(String).join()
+            const name = l.map(x => String(x)).join()
             same(mathMax(l), Math.max(.../** @type {number[]} */ (l)), name)
             same(mathMin(l), Math.min(.../** @type {number[]} */ (l)), name)
             same(fromCharCode(l), String.fromCharCode(.../** @type {number[]} */ (l)), name)
