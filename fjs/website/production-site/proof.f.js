@@ -39,7 +39,7 @@ const textOf = (entity, name) => {
  *
  * @type {string}
  */
-const readme = '# FunctionalScript\n\nSee [the spec](./spec/README.md).\n\n## Getting Started\n\nInstall it.\n\n### Compiling a module\n\nRun [it](spec/command-line/output.md).\n\n## License\n\nMIT.\n'
+const readme = '# FunctionalScript\n\nSee [the spec](./spec/README.md).\n\n## Getting Started\n\nInstall it.\n\n### Compiling a module\n\nRun [it](spec/command-line/output/README.md).\n\n## License\n\nMIT.\n'
 
 /**
  * The home page's source, linking the specification from its own directory
@@ -56,7 +56,7 @@ const homeText = '# FunctionalScript\n\nSee [the spec](../../../spec/README.md).
  *
  * @type {string}
  */
-const toolsText = '# fjs\n\nThe CLI.\n\n## Commands\n\nSee [output](../spec/command-line/output.md).\n\n## Architecture\n\nModules.\n'
+const toolsText = '# fjs\n\nThe CLI.\n\n## Commands\n\nSee [output](../spec/command-line/output/README.md).\n\n## Architecture\n\nModules.\n'
 
 /**
  * The README, the directory it links, and the two icons the shared parts
@@ -80,7 +80,7 @@ const tree = {
     },
     spec: {
         'README.md': file('# Spec\n\n- [Command line](./command-line/README.md)\n'),
-        'command-line': { 'README.md': file('# Command Line\n\nSee [the CLI](../../fjs/cli.f.js).\n'), 'output.md': file('# Output\n') },
+        'command-line': { 'README.md': file('# Command Line\n\nSee [the CLI](../../fjs/cli.f.js).\n'), output: { 'README.md': file('# Output\n') } },
     },
 }
 
@@ -121,7 +121,8 @@ const walked = [
     { path: '.', files: ['README.md'], dirs: ['fjs', 'spec'] },
     { path: 'fjs', files: ['README.md', 'cli.f.js'], dirs: [] },
     { path: 'spec', files: ['README.md'], dirs: ['command-line'] },
-    { path: 'spec/command-line', files: ['README.md', 'output.md'], dirs: [] },
+    { path: 'spec/command-line', files: ['README.md'], dirs: ['output'] },
+    { path: 'spec/command-line/output', files: ['README.md'], dirs: [] },
 ]
 
 /**
@@ -129,9 +130,9 @@ const walked = [
  *
  * @type {readonly SpecPage[]}
  */
-const spec = [['spec', '# Spec\n\n- [Command line](./command-line/README.md)\n'], ['spec/command-line', '# Command Line\n'], ['spec/command-line/output.md', '# Output\n']]
+const spec = [['spec', '# Spec\n\n- [Command line](./command-line/README.md)\n'], ['spec/command-line', '# Command Line\n'], ['spec/command-line/output', '# Output\n']]
     .flatMap(([path, text]) => {
-        const page = renderSource(siteHref(null)(() => false)(p => ['spec', 'spec/command-line', 'spec/command-line/output.md'].includes(p)))(path)(text)
+        const page = renderSource(siteHref(null)(() => false)(p => ['spec', 'spec/command-line', 'spec/command-line/output'].includes(p)))(path)(text)
         return page[0] === 'ok' ? [page[1]] : []
     })
 
@@ -272,7 +273,7 @@ export const proof = {
         const href = treeHref(null)(walked)('.')
         assertStructurallySame(href('/tools/'), ok('/tools/index.html'))
         assertStructurallySame(href('./spec/README.md'), ok('/specification/index.html'))
-        assertStructurallySame(href('spec/command-line/output.md'), ok('/specification/command-line/output/index.html'))
+        assertStructurallySame(href('spec/command-line/output/README.md'), ok('/specification/command-line/output/index.html'))
         assertStructurallySame(href('fjs/'), ok(`${devOrigin}/fjs/index.html`))
         assertStructurallySame(treeHref(commit)(walked)('.')('fjs/cli.f.js'), ok(`${repository}/blob/${commit}/fjs/cli.f.js`))
     },

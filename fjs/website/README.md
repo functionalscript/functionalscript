@@ -296,8 +296,8 @@ card images.
 [`production-site/specification/`](./production-site/specification/module.f.js)
 renders each README of `spec/`, and each other Markdown document there, as
 the dev site renders a README, at its path under `/specification/`:
-`spec/functions/README.md` at `/specification/functions/` and
-`spec/command-line/output.md` at `/specification/command-line/output/`. It
+`spec/functions/README.md` at `/specification/functions/` and a document
+such as `spec/x/name.md` at `/specification/x/name/`. It
 leaves out `todo/`, `design/`, `undecided/` and, until its own task,
 `datajs/`. Every page of the section, the CLI reference at
 `/specification/cli/` included, sits beside the dev site's catalogue
