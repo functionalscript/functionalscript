@@ -1,11 +1,5 @@
 # Template Literals
 
-**Status:** implemented
-
-`sergey-shandar` approved the untagged-template design in
-[#2822](https://github.com/functionalscript/functionalscript/pull/2822#issuecomment-6106236760),
-as [DESIGN.md §12](../../../doc/DESIGN.md#new-language-features-start-with-a-todo) requires.
-
 An untagged template is a backtick-delimited primary expression, with cooked
 text chunks separated by `${expression}` substitutions:
 
@@ -26,22 +20,16 @@ Text chunks accept JSON's escapes (`\"`, `\\`, `\/`, `\b`, `\f`, `\n`, `\r`,
 Quotes stand raw. Only an unescaped `${` opens a substitution. Literal LF, CR
 and CRLF are admitted; raw CR and CRLF cook to LF, while escaped `\r` or
 `\u000D` stays CR. Raw U+2028 and U+2029 keep their values. Additional JavaScript
-template escapes, other raw C0 controls and line continuations remain deferred
-here and are refused. The quoted-string counterparts are tracked separately in
-[js-string-literals](../../todo/2460-js-string-literals.md), which excludes templates.
-Malformed or unterminated templates and tagged templates such as `` tag`a${b}c` ``
+template escapes, other raw C0 controls and line continuations are not supported
+yet and are refused. Malformed or unterminated templates and tagged templates such as `` tag`a${b}c` ``
 are compilation errors.
 
 A hexadecimal escape consumes exactly two hexadecimal digits, in either case.
 `\xHH` denotes the same single UTF-16 code unit as `\u00HH`, including
 `\x80` through `\xff`; it is not a UTF-8 byte sequence. A following digit
 is ordinary text: `\x414` denotes `A4`. Missing or non-hexadecimal digits
-are errors, including `\x8?`. This uses the existing shared lexer and
-cooked-value decoder, without a new AST or FAST node.
+are errors, including `\x8?`.
 
-The language designer `sergey-shandar` approved the hexadecimal and vertical-tab
-increments in the
-[working session](https://chatgpt.com/local/01a19f43-23cd-76b0-9836-c24644dc8019).
 Hexadecimal and vertical-tab escapes are also admitted in single-quoted strings;
 double-quoted strings keep their existing escape subset. `\v` denotes U+000B,
 exactly as `\u000b` does, in every template chunk. Identity escapes, raw C0
@@ -57,9 +45,8 @@ The codebase rule also applies to proofs, helpers and host adapters.
 
 For a refused line continuation, join the lines without the continuation
 sequence to preserve the value. Before marking a module compiler-compatible
-with the `.f.js` extension, normalize any deferred spellings it uses. For
-example, [`serializer/names`'s `_name`](../../../fjs/compiler/serializer/names/module.f.mjs)
-uses `` `\0${key}\0` ``; its supported equivalent is
+with the `.f.js` extension, normalize any spellings not supported yet that it uses. For
+example, `` `\0${key}\0` `` has the supported equivalent
 `` `\u0000${key}\u0000` ``. Template support alone does not admit every existing
 template spelling.
 
@@ -117,18 +104,11 @@ existing operations, and JSON and DataJS outputs evaluate them.
 
 ## Examples
 
-The compiler demo offers the programs `templateLiterals` in [`module.f.js`](../module.f.js), each with its real output.
-
-The demo on this page runs [`sample.f.js`](./sample.f.js), this page's
-example as a function of one number — a template literal with two
-substitutions — with every output `fjs compile` makes of it: the expression
-graph (EDAG), the Rust and the WebAssembly that Rust builds to. Its Run
-button calls the default export with `1` and `2`, as JavaScript and as
-WebAssembly, and shows what each call returned or threw.
-
 ```js
 export default (...a) => `Hello, ${a[0]} world${a[0] > 1 ? "s" : ""}!`;
 ```
+
+Called with `1` it returns `"Hello, 1 world!"`; called with `2`, `"Hello, 2 worlds!"`.
 
 ## Reference
 

@@ -282,7 +282,8 @@ export type Group = readonly ['group', Exps, readonly GroupMember[]]
 export type Fn = readonly ['fn', Group, number]
 export type IndexedSelf = readonly ['self', number]
 
-/** Constant index, strictly smaller than the owning function's length. */
+/** Constant index of an argument of the owning function's invocation: below the
+ * limit on a function's length, and not bounded by the function's own. */
 export type Arg = readonly ['arg', number]
 
 /** Constant index of a slot of the owning function's frame. */

@@ -21,7 +21,7 @@ import { toArray } from '../../types/list/alt/module.f.js'
 import { entry } from '../../types/object/entry/module.f.js'
 import { empty as noEntries, fromEntries as mapOf, mapEntries, mapGet, mapHas, mapSet, size as mapSize } from '../../types/map/module.f.js'
 import { fromValues as setOf, values as setValues } from '../../types/set/module.f.js'
-import { isSpread, mapOperator, operatorOperands } from '../../js/ast/module.f.js'
+import { isSpread, lengthOf, mapOperator, operatorOperands } from '../../js/ast/module.f.js'
 import { scalarLoopOf } from '../../js/ast/loop/module.f.js'
 import { invariantState } from '../../js/ast/loop/invariant/module.f.js'
 import { exitValues, freeLoopBindings } from '../../js/ast/control/module.f.js'
@@ -533,7 +533,7 @@ const functionBody = (blockTask, valueTask, source, fn, captures, self, context)
     const local = { ...context, external: [], summaries: fn === source && context.external.length === 0 ? known : mapOf([...mapEntries(known), ...mapEntries(summaries(['block', fn.body], known))]), scope: scopeOf(inner), transfer: { kind: 'default' }, functionTarget: fn.target, memoPrepared: true }
     const root = rootLoopOf(fn)
     return bind(root === null ? blockTask(fn.body, local) : scalarRoot(blockTask, valueTask, fn, root, local, self), body =>
-        done([fn.parameters.length, anchored(body)]))
+        done([lengthOf(fn), anchored(body)]))
 }
 
 /** @type {(exp: Exp, slots: readonly ExpOp[], reads: readonly Exp[]) => Exp} */

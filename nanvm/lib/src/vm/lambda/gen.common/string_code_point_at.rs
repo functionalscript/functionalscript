@@ -12,7 +12,7 @@ pub fn module() -> Any {
     static LITERAL_1: StaticString = ascii("($0,$1,$2)=>$0.slice($1,$2)");
     static LITERAL_2: StaticString = ascii("($2,$3)=>{const $4=$0($3);if($4<0||$4>=$2.length){return undefined;}else{const $5=$1($2,$4);if($5<55296||$5>56319||$4+1===$2.length){return $5;}else{const $6=$1($2,$4+1);return $6<56320||$6>57343?$5:($5-55296)*1024+($6-56320)+65536;}}}");
     use nanvm_lib::vm::known_strings::NUMBER as LITERAL_3;
-    static LITERAL_4: StaticString = ascii("length");
+    use nanvm_lib::vm::known_strings::LENGTH as LITERAL_4;
     let _b27: Any = {
         let _b25: Any = Function::function_with_text({ fn char_code_at(_self: &Function, _args: Values<'_>) -> Any { Any::known_dot(Any::argument(_args, 0), &member_functions::CHAR_CODE_AT).end_call(|| [Any::argument(_args, 1)]) } char_code_at }, 2, [], Some(String::from_static(&LITERAL_0))).to_any();
         let _b5662: Any = Function::function_with_text({ fn slice(_self: &Function, _args: Values<'_>) -> Any { Any::known_dot(Any::argument(_args, 0), &member_functions::SLICE).end_call(|| [Any::argument(_args, 1), Any::argument(_args, 2)]) } slice }, 3, [], Some(String::from_static(&LITERAL_1))).to_any();
