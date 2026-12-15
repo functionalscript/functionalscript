@@ -2,6 +2,8 @@
  * Host proof of the loader: a program is instantiated with the contract
  * imports, `fn_same` among them, and the debug check `kind_ref`, and a
  * module that imports `frame` or `fjs:l1-native` fails to instantiate.
+ * The contract host answers only those rows, so a module that imports an
+ * L0 view row fails to instantiate on it, which the test host loads.
  * Instantiation is the boundary: a FunctionalScript proof cannot make a
  * WebAssembly instance.
  *
@@ -10,7 +12,7 @@
  */
 
 import { assert } from '../../../asserts/module.f.js'
-import { jsHost } from '../../host/js/module.mjs'
+import { contractRows, jsHost, jsTestHost } from '../../host/js/module.mjs'
 import { load, loadProgram } from './load.mjs'
 
 /**
@@ -38,7 +40,13 @@ const refused = f => {
 }
 
 const host = (/** @type {readonly unknown[]} */ values, /** @type {import('../../wasm/layout/types.ts').Layout} */ layout) =>
+    jsTestHost(values, layout.data, layout.entries)
+
+const contract = (/** @type {readonly unknown[]} */ values, /** @type {import('../../wasm/layout/types.ts').Layout} */ layout) =>
     jsHost(values, layout.data, layout.entries)
+
+/** Rows of the L0 view that only the test host answers, one of each group of split-test-host.md. */
+const viewRows = /** @type {const} */ (['make_string', 'make_bigint', 'read_words', 'kind', 'same', 'begin_array', 'push', 'seal', 'throw', 'make_function', 'frame', 'dup', 'drop', 'dup_ref', 'drop_ref', 'same_ref', 'call', 'text', 'length'])
 
 export const proof = {
     // A program loader offers no `frame`, and the loader offers no `fjs:l1-native`.
@@ -56,5 +64,21 @@ export const proof = {
     kind: () => {
         const { exports } = loadProgram(host)(importing('fjs:host', 'kind_ref'))
         assert(exports !== undefined)
+    },
+    // The contract host answers exactly the contract rows and `kind_ref`, under their `fjs:host` names.
+    contractRows: () => {
+        assert(Object.keys(jsHost([]).imports).join() === contractRows.join())
+        for (const k of contractRows.filter(k => k.startsWith('fn_') || k === 'kind_ref')) {
+            assert(loadProgram(contract)(importing('fjs:host', k)).exports !== undefined)
+        }
+    },
+    // A module that imports an L0 view row fails to instantiate on the contract host, through either loader, and
+    // loads on the test host: the line between the two hosts is at instantiation, not at a call.
+    contractRefusesView: () => {
+        for (const k of viewRows) {
+            assert(refused(() => load(contract)(importing('fjs:l0', k))))
+            assert(refused(() => loadProgram(contract)(importing('fjs:host', k))))
+            assert(load(host)(importing('fjs:l0', k)).exports !== undefined)
+        }
     },
 }

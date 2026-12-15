@@ -17,9 +17,9 @@ import { layoutOf } from '../../../ir/wasm/layout.mjs'
 export { layoutOf }
 
 /**
- * Loads a module on a fresh JavaScript host.
+ * Loads a module on a fresh contract host.
  *
- * @type {(compiled: WebAssembly.Module) => { readonly exports: WebAssembly.Exports, readonly host: import('../../../ir/l0/host/types.ts').Counting }}
+ * @type {(compiled: WebAssembly.Module) => { readonly exports: WebAssembly.Exports, readonly host: import('../../../ir/l0/host/types.ts').ContractHost }}
  */
 const loadJs = loadProgram((values, { data, scratch, entries }) => jsHost(values, data, entries, emitB, scratch))
 
@@ -50,7 +50,7 @@ export const bindIr = (program, exportName) => ({
         const started = performance.now()
         const handle = f()
         const value = h.read(handle)
-        h.imports.drop(handle)
+        h.drop(handle)
         const time = performance.now() - started
         const after = memory.buffer.byteLength
         return { value, memory: after, growth: after - before, time }
