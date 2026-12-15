@@ -211,8 +211,8 @@ export const loose = t => {
 /** A sealed type narrowed to some of its variants, widened to all of them; any other type as it is. @type {(t: Type) => Type} */
 const unnarrowed = t => {
     if (t[0] !== 'sealed') { return t }
-    const [kind, module, name] = t
-    return [kind, module, name, null]
+    const [kind, module, name, only] = t
+    return only === null ? t : [kind, module, name, null]
 }
 
 /**
@@ -224,8 +224,8 @@ const unnarrowed = t => {
  * In a program, a parameter whose type no bound loosens, an integer or a
  * record of one, is a value of `any`, its first value boxed as `box` boxes
  * it, and each `continue` boxes what it gives as well; where the checker
- * refuses the loop, a float parameter is lowered as one of `any` too, since
- * a `continue` may give it a value of `any`.
+ * refuses the loop, a float parameter that a `continue` gives a value of
+ * `any` is lowered as one of `any` too, and only such a one.
  *
  * @type {(lowerValue: _LowerValue, lowerBlock: _LowerBlock, scope: _Scope, l: Loop, box: (scope: _Scope, t: Type, x: Term) => Term | null) => Result<Term, string>}
  */
@@ -270,10 +270,19 @@ export const loopTerm = (lowerValue, lowerBlock, scope, { target, parameters, in
     const second = widened.every((t, j) => t === wide[Number(j)]) || taken(first) ? first : lowered(widened, firsts)
     if (!linking(scope) || !widened.some(isFloat) || taken(second)) { return second }
     // In a program, a float parameter that a `continue` gives a value of `any` is a value of `any` too, its first
-    // value boxed, as a parameter that no bound loosens is.
-    const boxed = widened.map((t, j) => isFloat(t) ? box(scope, t, firsts[Number(j)]) : null)
-    return boxed.every(x => x === null) ? second
-        : lowered(widened.map((t, j) => boxed[Number(j)] === null ? t : any), firsts.map((x, j) => boxed[Number(j)] ?? x))
+    // value boxed, as a parameter that no bound loosens is. Each float parameter is tried as it is in turn, and stays
+    // a float where the checker then still takes the loop, so only those that need it are boxed.
+    const floats = widened.flatMap((t, j) => isFloat(t) && box(scope, t, firsts[Number(j)]) !== null ? [j] : [])
+    /** The loop with the parameters `js` boxed. @type {(js: readonly number[]) => Result<Term, string>} */
+    const boxing = js => lowered(
+        widened.map((t, j) => js.includes(j) ? any : t),
+        firsts.map((x, j) => js.includes(j) ? /** @type {Term} */ (box(scope, widened[Number(j)], x)) : x))
+    if (floats.length === 0) { return second }
+    const all = boxing(floats)
+    return !taken(all) ? all : boxing(floats.reduce((js, j) => {
+        const fewer = js.filter(k => k !== j)
+        return taken(boxing(fewer)) ? fewer : js
+    }, floats))
 }
 
 /**
