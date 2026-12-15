@@ -27,14 +27,18 @@ steps of one, and the open stacks in the tree at any time show the shape.
 Maintenance outranks new feature work. At session start or resume, before
 starting another step or opening a PR, after each push or long-running check,
 and before handing back to the owner, inspect every open PR the session owns
-or is assigned to maintain, drafts included. Check new review comments and
-unresolved threads, CI on the current head, conflicts, approvals and merge
-readiness. Check recently merged members for outstanding comments as well.
+or is assigned to maintain, drafts included. Check CI on the current head,
+conflicts, approvals and merge readiness. Read all three feedback surfaces:
+inline review comments and threads, review bodies (including approvals and
+comment-only reviews), and PR conversation comments. An empty unresolved
+thread list does not mean all feedback has been addressed. Check recently
+merged members for outstanding comments as well.
 
 - Work from the lowest affected PR upward. Investigate failures, fix defects,
   answer review comments on their original PRs, and propagate fixes through
   the stack. Follow [REVIEW.md](./REVIEW.md); do not resolve a thread merely
-  to clear a queue.
+  to clear a queue. Every actionable finding needs a fix, a reasoned response,
+  or an explicitly reported blocker, regardless of where it was posted.
 - Distinguish passing, failing, pending and unavailable checks. Read failing
   job logs; do not assume an infrastructure failure or rerun blindly.
 - If action requires the owner, another branch writer, or unavailable tools,
@@ -139,8 +143,8 @@ before every commit and push ([AGENTS.md](../AGENTS.md)).
    owner, not a force-push.
 5. **Maintain the stack first: repeat steps 3 and 4 before returning to step 2.**
    While tasks remain, return to step 2 only when the maintenance gate permits it.
-   Otherwise continue steps 3 and 4 until every pull request is merged. The last task's pull request is not
-   the end: the stack above the merged one still has branches to update,
+   Otherwise continue steps 3 and 4 until every pull request is merged.
+   The last task's pull request is not the end: the stack above the merged one still has branches to update,
    comments to answer, and a lowest member to queue, and steps 3 and 4 repeat
    until it is empty. The task is done when its last pull request, the one
    that deletes the `todo/`, has landed and no review comments remain
