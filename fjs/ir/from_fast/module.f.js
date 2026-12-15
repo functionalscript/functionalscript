@@ -389,7 +389,7 @@ const statement = (lowerValue, lowerBlock, scope, s, tail, rest) => {
         default: {
             const [, l] = s
             return l.results.length !== 1 ? no(`a loop with ${count(l.results.length, 'result')} is not in this slice`)
-                : bind(scope, l.results[0], loopTerm(lowerValue, lowerBlock, scope, l), rest)
+                : bind(scope, l.results[0], loopTerm(lowerValue, lowerBlock, scope, l, anyOf), rest)
         }
     }
 }
@@ -438,7 +438,18 @@ const exitTerm = (lowerValue, scope, exit, tail) => {
             // A continue stands in the body of its loop, in the same function.
             const [, label, params] = assertNotNullish(scope.loops.find(([t]) => t === target))
             const xs = values(lowerValue, scope, vs)
-            return xs[0] === 'error' ? xs : ok(next(label, params.map((k, j) => /** @type {const} */ ([k, xs[1][Number(j)]]))))
+            if (xs[0] === 'error') { return xs }
+            // A parameter of `any` that a program boxed takes each value boxed as its first was.
+            const given = okList(params.map((k, j) => {
+                const x = xs[1][Number(j)]
+                const p = scope.ir.locals.find(([name]) => name === k)?.[1]
+                if (p === undefined || !isAny(p)) { return ok(x) }
+                const t = typeOf(scope.ir)(x)
+                if (t[0] === 'error' || isAny(t[1])) { return ok(x) }
+                const y = anyOf(scope, t[1], x)
+                return y === null ? no(`a loop parameter of any is given ${show(t[1])}`) : ok(y)
+            }))
+            return given[0] === 'error' ? given : ok(next(label, params.map((k, j) => /** @type {const} */ ([k, given[1][Number(j)]]))))
         }
         case 'break': {
             const [, target, vs] = exit

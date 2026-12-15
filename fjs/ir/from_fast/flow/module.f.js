@@ -215,19 +215,27 @@ const unnarrowed = t => t[0] === 'sealed' && t[3] !== null ? [t[0], t[1], t[2], 
  * the loop's value. Where a parameter is of a sealed type narrowed as its
  * first value is, and a `continue` gives it a wider value, the loop is
  * lowered once more with each such parameter of its whole sealed type.
+ * In a program, a parameter whose type no bound loosens, an integer or a
+ * record of one, is a value of `any`, its first value boxed as `box` boxes
+ * it, and each `continue` boxes what it gives as well.
  *
- * @type {(lowerValue: _LowerValue, lowerBlock: _LowerBlock, scope: _Scope, l: Loop) => Result<Term, string>}
+ * @type {(lowerValue: _LowerValue, lowerBlock: _LowerBlock, scope: _Scope, l: Loop, box: (scope: _Scope, t: Type, x: Term) => Term | null) => Result<Term, string>}
  */
-export const loopTerm = (lowerValue, lowerBlock, scope, { target, parameters, initial, body }) => {
-    const firsts = values(lowerValue, scope, initial)
-    if (firsts[0] === 'error') { return firsts }
-    const types = okList(firsts[1].map(x => typeOf(scope.ir)(x)))
+export const loopTerm = (lowerValue, lowerBlock, scope, { target, parameters, initial, body }, box) => {
+    const given = values(lowerValue, scope, initial)
+    if (given[0] === 'error') { return given }
+    const types = okList(given[1].map(x => typeOf(scope.ir)(x)))
     if (types[0] === 'error') { return types }
-    const wide = okList(types[1].map(t => {
+    const loosened = okList(types[1].map((t, j) => {
         const w = loose(t)
-        return w === null ? refuse(scope)(`a loop parameter of ${show(t)} is not in this slice`) : ok(w)
+        const y = w === null && linking(scope) ? box(scope, t, given[1][Number(j)]) : null
+        return w !== null ? ok(/** @type {const} */ ([w, given[1][Number(j)]]))
+            : y !== null ? ok(/** @type {const} */ ([any, y]))
+            : refuse(scope)(`a loop parameter of ${show(t)} is not in this slice`)
     }))
-    if (wide[0] === 'error') { return wide }
+    if (loosened[0] === 'error') { return loosened }
+    const wide = ok(loosened[1].map(([t]) => t))
+    const firsts = ok(loosened[1].map(([, x]) => x))
     const { ir, bindings, depth, loops } = scope
     const label = `L${loops.length}`
     /** The loop of its parameters of the types `ts`. @type {(ts: readonly Type[]) => Result<Term, string>} */
