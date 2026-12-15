@@ -1,7 +1,5 @@
 # Arrays
 
-**Status:** implemented
-
 ```js
 export default [
     "hello",
@@ -58,21 +56,14 @@ nothing. An object literal takes a spread too, with a different reading
 
 ## Examples
 
-The compiler demo has no programs for this page yet: its accepted and refused examples are a follow-up.
-
-The demo on this page runs [`sample.f.js`](./sample.f.js), this page's
-example as a function of one number — an array literal, a spread into
-another, and an element read — with every output `fjs compile` makes of it:
-the expression graph (EDAG), the Rust and the WebAssembly that Rust builds
-to. Its Run button calls the default export with `1` and `2`, as JavaScript
-and as WebAssembly, and shows what each call returned or threw.
-
 ```js
 export default (...a) => {
     const x = ["hello", a[0], [true, null]];
     return [x.length, [...x, a[0] + 1], x[2][0]];
 };
 ```
+
+Called with `1` it returns `[3, ["hello", 1, [true, null], 2], true]`; called with `2`, `[3, ["hello", 2, [true, null], 3], true]`.
 
 ## Reference
 

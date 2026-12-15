@@ -1,7 +1,5 @@
 # Exporting a Value
 
-**Status:** implemented
-
 This is a complete module:
 
 ```js
@@ -33,7 +31,7 @@ Every other name a `const` may have can be exported, a built-in prototype's
 included. The export object has no prototype — a JavaScript module namespace
 has none — so `export const __proto__ = 7;` returns `{ ["__proto__"]: 7 }`, an
 own property like any other export, and an importer selects it the same way
-([importing](../imports.md)).
+([importing](../imports/README.md)).
 
 Unless a module ends in `throw`, at least one export is required
 (`module exports nothing`): a `const` of a name exports it, and an exported
@@ -54,31 +52,23 @@ export default { "name": "fjs", "tags": ["data", "config"] };
 `export default` alone already expresses everything JSON expresses — the value
 that follows it is the module's default export. What takes a module past a
 tree, and past what JSON can hold at all, is the rest of the language:
-[constants](../../bindings/constants/README.md) and [imports](../imports.md)
+[constants](../../bindings/constants/README.md) and [imports](../imports/README.md)
 name shared parts, and [`bigint`](../../values/README.md) and
 [`undefined`](../../values/README.md) are values JSON has no spelling for.
 
-`export { ... }` and re-exports remain unsupported. Export-list options are
-tracked separately in [export-lists](../../todo/export-lists.md).
+`export { ... }` and re-exports remain unsupported.
 
 See
 <https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Statements/export#using_the_default_export>.
 
 ## Examples
 
-The compiler demo offers the programs `exports` in [`module.f.js`](../module.f.js), each with its real output.
-
-The demo on this page runs [`sample.f.js`](./sample.f.js), this page's
-example as a function of one number — a named export beside the default one
-— with every output `fjs compile` makes of it: the expression graph (EDAG),
-the Rust and the WebAssembly that Rust builds to. Its Run button calls the
-default export with `1` and `2`, as JavaScript and as WebAssembly, and shows
-what each call returned or threw.
-
 ```js
 export const five = 5;
 export default (...a) => five * a[0];
 ```
+
+Called with `1` it returns `5`; called with `2`, `10`.
 
 ## Reference
 

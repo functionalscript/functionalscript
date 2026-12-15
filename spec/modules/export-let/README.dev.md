@@ -6,8 +6,10 @@ The row `mod.export-let` of [refused constructs](../../todo/refused-constructs.m
 registers the refusal.
 
 The demo on this page compiles [`sample.mjs`](./sample.mjs), the module in the
-first example, and its replacement is [`alternative.f.js`](./alternative.f.js),
-the module in *What to Write Instead*.
+first example, with this build's `fjs compile`, and shows the line it prints and
+the token it refuses. Below that it shows what JavaScript answers for the same
+module: `1`. Its replacement is [`alternative.f.js`](./alternative.f.js), the
+module in *What to Write Instead*.
 
 ### A Better Message
 
