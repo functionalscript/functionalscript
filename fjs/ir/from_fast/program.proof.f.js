@@ -30,6 +30,7 @@ import { runtime, sourceOf } from './testlib.f.js'
 import {
     adder as adderC, applied as appliedC, callTwice as callTwiceC, viaCallback as viaCallbackC, given as givenC, constant as constantC, pair as pairC, methods as methodsC, nested as nestedC, usesModule as usesModuleC, local as localC, returned as returnedC, compose as composeC, doubler as doublerC, sameModule as sameModuleC, sameRecursive as sameRecursiveC, recursiveLocal as recursiveLocalC, sameLocal as sameLocalC, listed as listedC,
 } from './closures.f.js'
+import { read as readE, has as hasE, held as heldE, asValue as asValueE, passed as passedE } from './entries.f.js'
 import {
     prepend as prependS, around as aroundS, chars as charsS, spreadCall as spreadCallS, spreadMixed as spreadMixedS, merged as mergedS, copied as copiedS, nestedSpread as nestedSpreadS, restLifted as restLiftedS, restInlined as restInlinedS, restEmpty as restEmptyS, restModule as restModuleS, forwarded as forwardedS, restCaptured as restCapturedS, swapped as swappedS, second as secondS,
 } from './spreads.f.js'
@@ -1908,6 +1909,26 @@ export const proof = {
         assertEq(recursive.includes('then\n        #self'), true)
         assertStructurallySame(sameLocalC(1), [true, 2])
         assertStructurallySame(listedC()(), [1, 2])
+    },
+    // The helpers `entry` and `hasEntry`, which a program binds to L1's bodies, as JavaScript answers them; the host
+    // proof runs the same programs as WASM. An L1 without the bodies refuses the helper.
+    entries: () => {
+        assertEq(readE([5], 0), 5)
+        assertEq(hasE([5], 1), false)
+        assertStructurallySame(heldE(), [undefined, true, undefined, false, 7, 'x', false, undefined])
+        assertStructurallySame(asValueE({ a: 2 }), [true, true, false, 2, 2, 2, true, undefined])
+        assertStructurallySame(passedE({ a: undefined }), [undefined, true])
+        const text = 'const entry = (a, b) => {\n    const x = Object.getOwnPropertyDescriptor(a, b);\n    return x?.enumerable ? x.value : undefined;\n};\nexport const f = (o, k) => entry(o, k)\n'
+        assertEq(assertError(over({}, text, programRuntime)), 'f: #c0: entry is not in this slice')
+        // Over an L1 with both bodies, each helper read is the module's one value of its lifted code, which calls the body
+        // and boxes `hasEntry`'s boolean; a helper that no term reads leaves neither its value nor its code.
+        const two = /** @type {const} */ ([['o', any], ['k', any]])
+        const withHelpers = { ...programRuntime, l1: { ...standIn, functions: [...standIn.functions, /** @type {const} */ (['entry', fn(two, any, get('o'))]), /** @type {const} */ (['hasEntry', fn(two, bool, false_)])] } }
+        const both = print(withoutLinkedAny(assertOk(over({}, text.replace('entry(o, k)', '[entry(o, k), hasEntry]').replace('const entry', 'const hasEntry = (a, b) => {\n    const x = Object.getOwnPropertyDescriptor(a, b);\n    return x?.enumerable === true;\n};\nconst entry'), withHelpers))))
+        assertEq(both.includes('self.#helper.hasEntry.value'), true)
+        assertEq(both.includes('fn #helper.hasEntry('), true)
+        assertEq(both.includes('fn #helper.entry('), true)
+        assertEq(print(withoutLinkedAny(assertOk(over({}, text, withHelpers)))).includes('#helper.hasEntry'), false)
     },
     // The originals of slice 11c, which the host proof runs against what the lowering makes of them.
     // The records pass: a loop's state that is only read back by its keys is
