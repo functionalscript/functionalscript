@@ -186,7 +186,7 @@ const fromRefMaps = (debug = false) => assertOk(lifetime(fromText(new URL('./ref
  * the language's `Object.fromEntries`, the common runtime's body, where
  * JavaScript's iterates a string and throws errors of its own.
  */
-const staticTwins = { ...staticPrograms, fromEntries: (/** @type {unknown} */ e) => /** @type {(v: unknown) => unknown} */ (jsRuntime.static('Object.fromEntries'))(e) }
+const staticTwins = /** @type {const} */ ({ ...staticPrograms, fromEntries: (/** @type {unknown} */ e) => /** @type {(v: unknown) => unknown} */ (jsRuntime.static('Object.fromEntries'))(e) })
 
 /** The programs of the statics, lowered as the programs are. @type {(debug?: boolean) => Module} */
 const fromStatics = (debug = false) => assertOk(lifetime(fromText(new URL('./statics.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
