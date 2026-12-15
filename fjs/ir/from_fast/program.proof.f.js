@@ -2083,6 +2083,16 @@ export const proof = {
         const read = print(withoutLinkedAny(assertOk(over({}, 'export const f = o => [Object.values, Math.max(o, 1)]\n', withBodies))))
         assertEq(read.includes('self.#helper.Object.values.value'), true)
         assertEq(read.includes('l1.mathMax('), true)
+        // An argument that the lowering refuses refuses the call of a body, variadic or not.
+        assertEq(assertError(over({}, 'export const f = o => Math.max(o, Math.log2)\n', withBodies)), 'f: Math.log2 is not in this slice')
+        assertEq(assertError(over({}, 'export const f = o => Object.values(Math.log2)\n', withBodies)), 'f: Math.log2 is not in this slice')
+        // A binding of a static whose body takes other arguments is the static's value, which the call calls.
+        assertEq(print(withoutLinkedAny(assertOk(over({}, 'const values = Object.values\nexport const f = o => values(o, o)\n', withBodies)))).includes('Any.call(self.#helper.Object.values.value, '), true)
+        // `Math.abs` of a value that is not a float calls its body where L1 has one, and is the operator where it has none.
+        const abs = /** @type {const} */ ({ ...programRuntime, l1: { ...standIn, functions: [...standIn.functions, /** @type {const} */ (['mathAbs', fn(one, any, get('o'))])] } })
+        assertEq(print(withoutLinkedAny(assertOk(over({}, 'export const f = o => Math.abs(o)\n', abs)))).includes('    l1.mathAbs(p0)'), true)
+        assertEq(assertError(over({}, 'export const f = o => Math.abs(o)\n', programRuntime)), 'f: abs of any: an operator takes integers or floats')
+        assertEq(assertError(over({}, 'export const f = o => Math.sqrt(o)\n', abs)), 'f: sqrt of any: an operator takes integers or floats')
     },
     // The common runtime's fold, which a program binds to L1's body, as JavaScript answers it; the host proof runs
     // the same programs as WASM. An L1 without the body refuses the fold.
