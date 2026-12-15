@@ -1044,7 +1044,11 @@ const callTerm = (lowerValue, scope, callee, items) => {
     }
     const bound = m === null ? staticBody(scope, callee, items) : m[0] === 'static' ? staticBody(scope, /** @type {Value} */ ([m[1]]), items) : null
     if (bound !== null) { return staticCall(lowerValue, scope, bound, items) }
-    if (m !== null && m[0] === 'static') { return valueCall(lowerValue, scope, callee, items) }
+    if (m !== null && m[0] === 'static') {
+        // A static that the program has no body for is refused as such, before the call of its value.
+        const v = lowerValue(scope, /** @type {Value} */ ([m[1]]))
+        return v[0] === 'error' ? v : valueCall(lowerValue, scope, callee, items)
+    }
     if (m === null || m[0] === 'local' || m[0] === 'term') { return valueCall(lowerValue, scope, callee, items) }
     if (m[0] === 'refused') { return no(m[1]) }
     if (m[0] === 'errors') { return no("a call of L1's error table is not in this slice") }
