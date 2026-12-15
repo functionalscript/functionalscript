@@ -48,3 +48,9 @@ export const sameInner = () => {
     const xs = inners({ inner: { n: 1 } })
     return [xs, xs[0] === xs[1]]
 }
+
+/** An object literal holding `NaN` that an inlined function uses twice: the same object each time. @type {() => unknown} */
+export const sameNaN = () => {
+    const xs = twice({ n: NaN })
+    return xs[0] === xs[1]
+}

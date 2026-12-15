@@ -41,8 +41,14 @@ export type Object = { readonly [key in string]?: Value }
  */
 export type Function = () => Description
 
-/** A closure: its length, its frame of captured values and its unevaluated body. */
-export type Closure = readonly ['=>', number, Values, Exp]
+/**
+ * A closure: its length, its frame of captured values, its unevaluated
+ * body and, where it has parameters between its length and its rest
+ * array, how many.
+ */
+export type Closure =
+    | readonly ['=>', number, Values, Exp]
+    | readonly ['=>', number, Values, Exp, number]
 
 /** One frame shared by every member, with no reference back to its functions. */
 export type Group = readonly ['group', Values, readonly GroupMember[]]

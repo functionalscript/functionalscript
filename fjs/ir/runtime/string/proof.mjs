@@ -14,7 +14,7 @@ import { write } from '../../../media/wasm/binary/write/module.f.js'
 import { check } from '../../check/module.f.js'
 import { linkAny, linkString } from '../../from_fast/link/module.f.js'
 import { l0, string } from '../../l0/module.f.js'
-import { jsHost } from '../../host/js/module.mjs'
+import { jsTestHost } from '../../host/js/module.mjs'
 import { lifetime } from '../../lifetime/module.f.js'
 import { call, fn, u } from '../../module.f.js'
 import { emit } from '../../wasm/module.f.js'
@@ -29,7 +29,7 @@ const i64 = b => BigInt.asIntN(64, b)
 /**
  * Linked length/unit on a JavaScript host.
  *
- * @type {() => { readonly len: Function, readonly at: Function, readonly h: ReturnType<typeof jsHost> }}
+ * @type {() => { readonly len: Function, readonly at: Function, readonly h: ReturnType<typeof jsTestHost> }}
  */
 const load = () => {
     /** @type {Module} */
@@ -45,7 +45,7 @@ const load = () => {
     const checked = assertOk(check(assertOk(lifetime(linked))))
     const bytes = new Uint8Array(write(emit(checked)))
     assert(WebAssembly.validate(bytes))
-    const h = jsHost([])
+    const h = jsTestHost([])
     const { exports } = new WebAssembly.Instance(new WebAssembly.Module(bytes), { 'fjs:l0': h.imports })
     const len = exports.len
     const at = exports.at

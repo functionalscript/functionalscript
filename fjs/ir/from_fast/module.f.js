@@ -177,6 +177,7 @@
 
 import { assertNotNullish } from '../../asserts/module.f.js'
 import { entry } from '../../types/object/entry/module.f.js'
+import { structurallySame } from '../../types/object/structurally_same/module.f.js'
 import { error, mapOk, ok, okList, okThen } from '../../types/result/module.f.js'
 import { typeOf } from '../check/module.f.js'
 import { any, array, builder, func, kinds, l0, object, string } from '../l0/module.f.js'
@@ -185,7 +186,7 @@ import {
     make, match, mul, n, ne, neg, next, not, only, product, return_, signature, sub, terms, throw_, trap, true_, u,
 } from '../module.f.js'
 import { native } from '../native/module.f.js'
-import { andRow, asAny, boolean, floats, inOrder, isAny, isFloat, nativeRow, numbered, numberPath, numberRow, numeric, orRow, primitive, remainderRow, shiftRightRow, xorRow } from './numbers/module.f.js'
+import { andRow, asAny, boolean, floats, inOrder, isAny, isFloat, nativeRow, numberRow, numeric, orRow, primitive, remainderRow, shiftRightRow, xorRow } from './numbers/module.f.js'
 import { records } from '../records/module.f.js'
 import { inline as inlineHinted } from '../inline/module.f.js'
 import { literals } from './literals/module.f.js'
@@ -509,8 +510,8 @@ const inlineTerms = (lowerValue, scope, f, xs, resolve) => {
 /** A record literal and each one among its fields, at any depth. @type {(x: Term) => readonly Term[]} */
 const recordsIn = x => x[0] === 'make' ? [x, ...x[1].flatMap(([, v]) => recordsIn(v))] : []
 
-/** How many times a term holds `o` among its parts, itself counted. @type {(o: Term) => (t: Term) => number} */
-const holding = o => t => equal(t, o) ? 1 : terms(t).reduce((k, x) => k + holding(o)(x), 0)
+/** How many times a term holds `o` among its parts, itself counted; a `NaN` literal is the same as itself. @type {(o: Term) => (t: Term) => number} */
+const holding = o => t => structurallySame(t, o) ? 1 : terms(t).reduce((k, x) => k + holding(o)(x), 0)
 
 /**
  * The arguments of an inlined call, where a program builds a record

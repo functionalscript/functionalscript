@@ -129,6 +129,15 @@ export const proof = /** @type {const} */ ({
         const selected = /** @type {const} */ (['fn', group, 0])
         eq(['()', ['()', selected, []], []], 42)
         failure(['self', 0])
+        // a member's `option` is its own: its rest array is the arguments
+        // after the parameters both numbers count, and a sibling's after
+        // its `length` alone
+        const read = /** @type {const} */ (['[]', [['arg', 0], ['arg', 1], ['rest']]])
+        const optional = /** @type {const} */ (['group', [], [[1, read, 1], [1, read], [0, ['self', 0]]]])
+        eq(['()', ['fn', optional, 0], [1, 2, 3]], ['[]', [1, 2, ['[]', [3]]]])
+        eq(['()', ['fn', optional, 1], [1, 2, 3]], ['[]', [1, 2, ['[]', [2, 3]]]])
+        eq(['()', ['()', ['fn', optional, 2], []], [1, 2, 3]], ['[]', [1, 2, ['[]', [3]]]])
+        eq(['.', ['fn', optional, 0], 'length'], 1)
     },
     structuralEquality: () => {
         eq(['()', ['structEq'], []], true)
@@ -998,6 +1007,14 @@ export const proof = /** @type {const} */ ({
         eq(['()', ['=>', 1, [], read], [1, 2]], ['[]', [1, 2, ['undefined'], ['[]', [2]]]])
         eq(['()', ['=>', 3, [], read], [1]], ['[]', [1, ['undefined'], ['undefined'], ['[]', []]]])
         eq(['.', ['=>', 1, [], read], 'length'], 1)
+        // an `option` counts parameters the `length` does not, and the
+        // rest array is the arguments after both; the function made of
+        // the node keeps it
+        eq(['()', ['=>', 1, [], read, 1], [1, 2, 3, 4]], ['[]', [1, 2, 3, ['[]', [3, 4]]]])
+        eq(['()', ['=>', 1, [], read, 2], [1, 2, 3, 4]], ['[]', [1, 2, 3, ['[]', [4]]]])
+        eq(['()', ['=>', 1, [], read, 2], [1]], ['[]', [1, ['undefined'], ['undefined'], ['[]', []]]])
+        eq(['.', ['=>', 1, [], read, 2], 'length'], 1)
+        assertStructurallySame(assertOk(run(['=>', 1, [], read, 2], [])[1]), ['=>', 1, [], read, 2])
         // Sharing policy survives a call and a builtin callback invocation.
         const child = /** @type {const} */ (['[]', []])
         const body = /** @type {const} */ (['===', child, child])
