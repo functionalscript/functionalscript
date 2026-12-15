@@ -27,3 +27,9 @@ export const method = () => /** @type {any} */ (1n + 2n).at(0)
 
 /** The integer as the argument of `at`: JavaScript throws, since a bigint is no number. @type {(s: any) => unknown} */
 export const index = s => s.at(1n + 2n)
+
+/** A constant that `init` computes, of one value, as an item of an array: its read stays, boxed. */
+const million = 1048575n + 1n
+
+/** @type {() => readonly unknown[]} */
+export const constantItem = () => [0, million]

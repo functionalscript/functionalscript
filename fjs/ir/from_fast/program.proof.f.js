@@ -1031,8 +1031,8 @@ export const proof = {
         ].join('\n'))
         // linkBrackets moves the export body to bracket.body.f; refusals still name the export.
         assertEq(refusedProgram('export const f = () => (1n + 2n)'), 'f: the body is int(3, 3), not any')
-        // a constant's read is not its literal, which would drop the constant and its `init`, which may throw
-        assertEq(refusedProgram('const k = null.length ? 3n : 3n\nexport const f = a => [k, ...a]'), 'f: an item of an array is a value of any, and part 0 is int(3, 3)')
+        // a constant's read stays where it is boxed, so the constant and its `init`, which may throw, are kept
+        assertEq(program('const k = null.length ? 3n : 3n\nexport const f = a => [k, ...a]').includes('if eq(self.#c0, 3) then Any.stringToBigInt("3") else Any.stringToBigInt("3")'), true)
         // Two equal bigint arms merge as one integer type, and each arm is boxed where it answers.
         assertEq(program('export const f = a => a ? 1n : 1n').split('Any.stringToBigInt("1")').length, 3)
         // A constant that `init` computes is read as itself, so a throw in it is kept.
