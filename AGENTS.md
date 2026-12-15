@@ -42,9 +42,11 @@ run, which is what CI is there to catch.
 
 The scope is the changed directory, not its importers: a change to a module
 half the tree imports is tested by CI's full run, which is what that run is
-for and why every pull request waits for it. Do not wait idly for CI, but maintain open pull requests before starting
-new work. Pending CI is not permission to extend a stack; follow the
-maintenance gate in [SESSION.md](./doc/SESSION.md#maintain-open-pull-requests-first). A full local run — `node --test`, `npm start cov node` — is a choice, never a
+for and why every pull request waits for it. Do not wait idly for CI, but
+maintain open pull requests before starting new work. Pending CI is not
+permission to extend a stack; follow the maintenance gate in
+[SESSION.md](./doc/SESSION.md#maintain-open-pull-requests-first).
+A full local run — `node --test`, `npm start cov node` — is a choice, never a
 requirement: take it when an answer CI would give later is worth having now.
 Each check must complete with exit code 0
 and an observed final summary; a partial or interrupted run is not a result. If
