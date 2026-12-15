@@ -6,8 +6,9 @@
  */
 
 import { assertEq, assertError, assertOk } from '../../asserts/module.f.js'
+import { inline } from '../inline/module.f.js'
 import { lifetime } from '../lifetime/module.f.js'
-import { and, fn, get, n, only, own, release, seal, sealed, u, unseal } from '../module.f.js'
+import { add, and, block, br, call, fn, get, hint, if_, eq, let_, loop, lt, make, match, n, next, only, own, release, seal, sealed, trap, u, unseal } from '../module.f.js'
 import { show } from '../print/module.f.js'
 import { check, checkPlain } from './module.f.js'
 
@@ -27,6 +28,24 @@ const bodyType = m => show(assertOk(checkPlain(m)).functions[0][1].body[0])
 
 /** Why the owned stage of a module is refused. @type {(m: Module) => string} */
 const why = m => assertError(check(m))
+
+/** A module that defines a linear `token` with a kind, and functions `fs`. @type {(fs: Module['functions']) => Module} */
+const tagged = fs => ({
+    imports: [],
+    defines: { name: 'L', types: [['token', { variants: ['a', 'b'], carrier: 'i32', kind: 'kind' }]] },
+    functions: [['kind', fn([['v', token]], u(1), v => and(unseal(v), n(1n)))], ...fs],
+    exports: fs.map(([k]) => k),
+})
+
+/** `tagged` with one function `f` of an owned `v`. @type {(result: Type, body: (v: Term) => Term) => Module} */
+const ownF = (result, body) => tagged([['f', fn([own('v', token)], result, body)]])
+
+/** Why the lifetime pass, after the inline pass or not, refuses a module; `''` where both pipelines pass. @type {(m: Module) => string} */
+const passed = m => {
+    const [plain, inlined] = [m, assertOk(inline(m))].map(x => { const r = lifetime(x); return r[0] === 'ok' ? (assertOk(check(r[1])), '') : r[1] })
+    assertEq(plain, inlined)
+    return plain
+}
 
 const released = "f: release: only the lifetime pass releases a value, as the argument of its type's drop"
 
@@ -54,5 +73,44 @@ export const proof = {
         assertEq(why(linear([own('v', token)], u(32), ['op', 'release', [v, v]])), released)
         assertEq(why(linear([own('v', token)], u(32), ['op', 'release', []])), released)
         assertEq(why({ imports: [['L', { abi: 'L', types: [['token', { variants: ['a', 'b'], carrier: 'i32' }]], functions: [] }]], functions: [['f', fn([own('v', token)], u(32), release(v))]], exports: [] }), released)
+    },
+    /** In control flow: every path ends the owner once, by the pass and by the owned check written by hand. */
+    paths: () => {
+        const c = get('c')
+        const leftOver = 'f: v is left over, and token is linear: nothing drops it'
+        const copied = 'f: a copy of v is needed, and token is linear: nothing copies it'
+        // both arms end it, of a match and of an if
+        assertEq(passed(ownF(u(32), v => match(v, [[['a'], null, release(v)], [['b'], null, release(v)]]))), '')
+        assertEq(passed(tagged([['f', fn([own('v', token), ['c', u(1)]], u(32), v => if_(eq(c, n(0n)), release(v), and(release(v), n(1n))))]])), '')
+        // one arm leaves it
+        const one = ownF(u(32), v => match(v, [[['a'], null, release(v)], [['b'], null, n(0n)]]))
+        assertEq(passed(one), leftOver)
+        assertEq(why(one), 'f: v is consumed on one arm of a match and not on another')
+        // an arm's name borrows the operand
+        assertEq(why(ownF(u(32), v => match(v, [[['a'], 'x', release(get('x'))], [['b'], null, release(v)]]))), 'f: release: x is borrowed')
+        // a br or a throw out of the function leaves it; a trap abandons it
+        assertEq(passed(ownF(u(32), () => block('B', u(32), br('B', n(0n))))), leftOver)
+        assertEq(passed(ownF(u(32), () => trap('abandoned'))), '')
+        // a loop's owned parameter is ended or handed on on every repeat
+        /** A loop of three repeats, which hands `x` on as `step(x)` and ends with `last(x)`. @type {(step: (x: Term) => Term, last: (x: Term) => Term) => Module} */
+        const looped = (step, last) => ownF(u(32), v => loop('L', [['x', token, v], ['i', u(32), n(0n)]], (x, i) => if_(lt(i, n(3n)), next('L', [['x', step(x)], ['i', add(i, n(1n))]]), last(x))))
+        assertEq(passed(looped(x => seal(token, release(x)), x => release(x))), '')
+        assertEq(passed(looped(x => x, () => n(0n))), 'f: x is left over, and token is linear: nothing drops it')
+        assertEq(why(looped(x => x, () => n(0n))), 'f: x is left over')
+        // a product borrows, so its field is no owner
+        assertEq(why(ownF(u(32), v => let_('p', make([['x', v]]), p => release(['field', p, 'x'])))), "f: release's operand is borrowed")
+        // an inlined end is still one end
+        /** `f` calls an inlined `g`, which ends its owner, `k` times. @type {(k: 1 | 2) => Module} */
+        const inlined = k => tagged([
+            ['g', hint({ inline: 'always' }, fn([own('v', token)], u(32), v => release(v)))],
+            ['f', fn([own('v', token)], u(64), v => k === 1 ? call('self', 'g', [v]) : add(call('self', 'g', [v]), call('self', 'g', [v])))],
+        ])
+        assertEq(passed(inlined(1)), '')
+        assertEq(passed(inlined(2)), copied)
+        assertEq(why(inlined(2)), 'f: v is used after it was consumed')
+        // the pass lends an outer local inside a block, so it ends it only outside; the owned check accepts either
+        const inside = ownF(u(32), v => block('B', u(32), br('B', release(v))))
+        assertEq(passed(inside), copied)
+        assertOk(check(inside))
     },
 }
