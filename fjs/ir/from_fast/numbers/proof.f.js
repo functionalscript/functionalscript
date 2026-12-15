@@ -11,7 +11,7 @@ import { assertEq, assertNotNullish, assertOk, assertStructurallySame } from '..
 import { error, ok } from '../../../types/result/module.f.js'
 import { any, l0, string } from '../../l0/module.f.js'
 import { native as rows } from '../../native/module.f.js'
-import { add, bool, call, constant, f64, f64c, false_, get, int, let_, lit, loop, lt, match, n, only, sealed, sub, trap, true_, u } from '../../module.f.js'
+import { add, bool, call, constant, eq, f64, f64c, false_, get, if_, int, let_, lit, loop, lt, match, n, only, sealed, sub, trap, true_, u } from '../../module.f.js'
 import {
     asAny, boolean, depthAfter, floats, inOrder, isAny, isFloat, numberOps, numbered, numberPath, numberRow, numeric, primitive, remainderRow, shiftRightRow, andRow,
 } from './module.f.js'
@@ -53,10 +53,11 @@ export const proof = {
         assertStructurallySame(asAny(bool, get('b')), call('Any', 'from_bool', [get('b')]))
         assertEq(asAny(u(8), get('i')), null)
         // An integer literal is the bigint that L1's native row makes of its text, and so is a read of a local of the
-        // type, once its `let` has answered. A read of a constant is not: its literal would drop the constant, and with
-        // it an `init` that may throw.
+        // type, once its `let` has answered. A read of a constant stays, as the test of an `if` of two such arms, so
+        // the constant, and with it an `init` that may throw, is kept.
         assertStructurallySame(asAny(int(3n, 3n), n(3n)), call('Native', 'stringToBigInt', [lit(string, '3')]))
-        assertEq(asAny(int(3n, 3n), constant('self', 'k')), null)
+        assertStructurallySame(asAny(int(3n, 3n), constant('self', 'k')),
+            if_(eq(constant('self', 'k'), n(3n)), call('Native', 'stringToBigInt', [lit(string, '3')]), call('Native', 'stringToBigInt', [lit(string, '3')])))
         assertStructurallySame(asAny(int(3n, 3n), get('k')), call('Native', 'stringToBigInt', [lit(string, '3')]))
         assertEq(asAny(int(3n, 3n), call('self', 'g', [])), null)
         // A `let` and a `match` are boxed where they answer, and not where an arm is neither a literal nor a read.
