@@ -24,7 +24,7 @@ import { readFileSync } from 'node:fs'
 import { assert, assertEq, assertOk } from '../../../asserts/module.f.js'
 import { write } from '../../../media/wasm/binary/write/module.f.js'
 import { check } from '../../check/module.f.js'
-import { admitHostObjects, jsHost, dropAdmitted } from '../../host/js/module.mjs'
+import { admitHostObjects, jsTestHost, dropAdmitted } from '../../host/js/module.mjs'
 import { loadAdmitting } from '../../l0/host/load.mjs'
 import { lifetime } from '../../lifetime/module.f.js'
 import { host as nativeHost } from '../../native/host/module.mjs'
@@ -124,7 +124,7 @@ export const proof = {
     loadAdmitting: () => {
         /** @type {{ readonly a: readonly number[] }} */
         const o = { a: [1] }
-        const { exports, host: h, first, release } = loadAdmitting((values, l) => jsHost(values, l.data, l.entries, emitB, l.scratch))(compiled, [o, o, { a: [1] }])
+        const { exports, host: h, first, release } = loadAdmitting((values, l) => jsTestHost(values, l.data, l.entries, emitB, l.scratch))(compiled, [o, o, { a: [1] }])
         const sameArgs = /** @type {(x: bigint, y: bigint) => bigint} */ (exports.sameArgs)
         const answer = (/** @type {bigint} */ r) => { const v = h.read(r); h.imports.drop(r); return v }
         assertEq(`${answer(sameArgs(first[0], first[1]))} ${answer(sameArgs(first[0], first[2]))}`, 'true false')
@@ -138,7 +138,7 @@ export const proof = {
     run: () => {
         const { data, scratch, entries } = layoutOf(compiled)
         const irHeap = irHeapSlot()
-        const h = withIrHeap(jsHost([], data, entries, emitB, scratch), irHeap.bracket)
+        const h = withIrHeap(jsTestHost([], data, entries, emitB, scratch), irHeap.bracket)
         const { exports } = new WebAssembly.Instance(compiled, {
             'fjs:host': h.imports,
             'fjs:l1-native': nativeHost(h.read, h.made ?? h.own, h.fail),

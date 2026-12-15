@@ -114,7 +114,7 @@ that imports it fails to load too, as one importing a module that reads
 an export the module does not have. The graph outputs write it, as they
 write a module holding `const c = null.x;`, since they evaluate none of it,
 and the value outputs, which evaluate, refuse it as they refuse that module
-([output](../command-line/output.md)).
+([output](../command-line/output/README.md)).
 
 ## A Module Is a Function
 

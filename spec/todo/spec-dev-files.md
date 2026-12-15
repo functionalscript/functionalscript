@@ -75,12 +75,12 @@ no longer need all of it):
 
 **command-line**
 
-- [ ] [`spec/command-line/README.md`](../command-line/README.md) — status, stub, wording, repository links
-- [ ] [`spec/command-line/checking.md`](../command-line/checking.md) — status, stub, wording — a document: make it a directory first
-- [ ] [`spec/command-line/file-types.md`](../command-line/file-types.md) — status, stub, wording, repository links — a document: make it a directory first
-- [ ] [`spec/command-line/json-input.md`](../command-line/json-input.md) — status, stub, wording — a document: make it a directory first
-- [ ] [`spec/command-line/output.md`](../command-line/output.md) — status, stub, wording, repository links — a document: make it a directory first
-- [ ] [`spec/command-line/source-text.md`](../command-line/source-text.md) — status, stub, wording, repository links — a document: make it a directory first
+- [x] [`spec/command-line/README.md`](../command-line/README.md) — split with the rest of the command-line chapter
+- [x] [`spec/command-line/checking/README.md`](../command-line/checking/README.md) — split with the rest of the command-line chapter; the document became a directory
+- [x] [`spec/command-line/file-types/README.md`](../command-line/file-types/README.md) — split with the rest of the command-line chapter; the document became a directory
+- [x] [`spec/command-line/json-input/README.md`](../command-line/json-input/README.md) — split with the rest of the command-line chapter; the document became a directory
+- [x] [`spec/command-line/output/README.md`](../command-line/output/README.md) — split with the rest of the command-line chapter; the document became a directory
+- [x] [`spec/command-line/source-text/README.md`](../command-line/source-text/README.md) — split with the rest of the command-line chapter; the document became a directory
 
 **control-flow**
 

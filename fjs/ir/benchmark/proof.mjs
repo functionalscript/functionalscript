@@ -23,7 +23,7 @@ import { check } from '../check/module.f.js'
 import { lower } from '../from_fast/module.f.js'
 import { errorTable } from '../from_fast/link/module.f.js'
 import { l1Runtime, l1Whole, sourceOf } from '../from_fast/testlib.f.js'
-import { admitHostObjects, jsHost, dropAdmitted, keepFunction } from '../host/js/module.mjs'
+import { admitHostObjects, jsHost, jsTestHost, dropAdmitted, keepFunction } from '../host/js/module.mjs'
 import { loadAdmitting, loadProgram } from '../l0/host/load.mjs'
 import { lifetime } from '../lifetime/module.f.js'
 import { emitB } from '../runtime/string/short.f.js'
@@ -107,7 +107,7 @@ const refusing = (prefix, imports, refused) => Object.fromEntries(Object.entries
  */
 const runRefusing = (compiled, name, args, refused) => {
     const { data, scratch, entries } = layoutOf(compiled)
-    const h = jsHost([], data, entries, emitB, scratch)
+    const h = jsTestHost([], data, entries, emitB, scratch)
     const { exports } = new WebAssembly.Instance(compiled, {
         'fjs:host': refusing('l0', h.imports, refused),
         'fjs:l1-native': refusing('native', nativeHost(h.read, h.made ?? h.own, h.fail), refused),
@@ -140,7 +140,7 @@ const runRefusing = (compiled, name, args, refused) => {
 const within = (compiled, list) => {
     assertEq(initBudget.length, 0)
     const { data, scratch, entries } = layoutOf(compiled)
-    const h = jsHost([], data, entries, emitB, scratch)
+    const h = jsTestHost([], data, entries, emitB, scratch)
     const { exports } = new WebAssembly.Instance(compiled, {
         'fjs:host': refusing('l0', h.imports, () => true),
         'fjs:l1-native': refusing('native', nativeHost(h.read, h.made ?? h.own, h.fail), () => true),
@@ -236,7 +236,7 @@ const gated = compiled => {
  * @type {(compiled: WebAssembly.Module) => void}
  */
 const exitRun = compiled => {
-    // every import is the loader's: `fjs:host`, which the JavaScript host provides; no `fjs:l1-native` row is left
+    // every import is the loader's: `fjs:host`, which the contract host provides; no L0 view row and no `fjs:l1-native` row is left
     const names = Object.keys(jsHost([]).imports)
     assertEq(WebAssembly.Module.imports(compiled).filter(i => i.module !== 'fjs:host' || !names.includes(i.name)).map(i => `${i.module}.${i.name}`).join(), '')
     for (const [name, args, budget] of budgets) {
@@ -246,7 +246,7 @@ const exitRun = compiled => {
         const r = /** @type {(...xs: readonly bigint[]) => bigint} */ (exports[name])(...first)
         open([])
         assertEq(host.read(r), /** @type {(...xs: unknown[]) => unknown} */ (programs[name])(...args))
-        host.imports.drop(r)
+        host.drop(r)
         release()
     }
 }
@@ -264,14 +264,14 @@ export const proof = {
         open(['l0.fn_call'])
         const g = host.own((/** @type {number} */ x) => x * 2)
         const r = f('apply')(g, host.own(21))
-        host.imports.drop(g)
+        host.drop(g)
         open([])
         assertEq(host.read(r), 42)
-        host.imports.drop(r)
+        host.drop(r)
         // a function of the IR's that the host calls, then keeps past the result
         const a = f('adder')(host.own(2))
         const added = keepFunction(/** @type {(b: number) => number} */ (host.read(a)))
-        host.imports.drop(a)
+        host.drop(a)
         assertEq(added(3), 5)
         // a throw reaches the host, which takes the thrown value and recovers; the kept function still works
         /** @type {unknown} */
@@ -282,7 +282,7 @@ export const proof = {
         // the host takes the thrown value of the IR as it is and reads it, with no import (S2)
         const t = host.thrown()
         assertEq(String(host.read(t)).includes('TypeError'), true)
-        host.imports.drop(t)
+        host.drop(t)
         host.recover()
         assertEq(added(4), 6)
         added.release()

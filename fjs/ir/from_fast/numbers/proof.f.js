@@ -52,10 +52,11 @@ export const proof = {
         assertStructurallySame(asAny(f64c, get('x')), call('Any', 'from_f64', [get('x')]))
         assertStructurallySame(asAny(bool, get('b')), call('Any', 'from_bool', [get('b')]))
         assertEq(asAny(u(8), get('i')), null)
-        // An integer literal is the bigint that L1's native row makes of its text, and so is a read of a local or a
-        // constant of the type: a term reads a constant only once its `init` has answered, and a local once its `let` has.
+        // An integer literal is the bigint that L1's native row makes of its text, and so is a read of a local of the
+        // type, once its `let` has answered. A read of a constant is not: its literal would drop the constant, and with
+        // it an `init` that may throw.
         assertStructurallySame(asAny(int(3n, 3n), n(3n)), call('Native', 'stringToBigInt', [lit(string, '3')]))
-        assertStructurallySame(asAny(int(3n, 3n), constant('self', 'k')), call('Native', 'stringToBigInt', [lit(string, '3')]))
+        assertEq(asAny(int(3n, 3n), constant('self', 'k')), null)
         assertStructurallySame(asAny(int(3n, 3n), get('k')), call('Native', 'stringToBigInt', [lit(string, '3')]))
         assertEq(asAny(int(3n, 3n), call('self', 'g', [])), null)
         // A `let` and a `match` are boxed where they answer, and not where an arm is neither a literal nor a read.

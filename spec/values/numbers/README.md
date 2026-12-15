@@ -15,7 +15,7 @@ so `9007199254740993` is `9007199254740992`; a literal too large for a double
 is `Infinity` (`1e400`); and one too small is `0` (`1e-400`), which is why
 `-1e-400` is `-0`. A `.json` input reads its numbers the same way. An
 overflowed literal is an `Infinity` like any other, written as the word where
-a format has one and refused by a `.json` output ([output](../../command-line/output.md)).
+a format has one and refused by a `.json` output ([output](../../command-line/output/README.md)).
 
 A number may also be written in binary, as JavaScript writes it: `0b` or
 `0B` followed by one or more `0` or `1` digits. `0b101010` is `42`;
@@ -141,7 +141,7 @@ negation of an array or an object first uses `ToPrimitive`: `-[5]` is `-5`
 and `-{}` is `NaN`. Own `valueOf` or `toString` functions participate in that
 conversion and can fail. JSON then refuses a result such as `NaN` that it
 cannot represent; DataJS writes it. The EDAG and FunctionalScript outputs
-keep an unfolded negation as code ([output](../../command-line/output.md)).
+keep an unfolded negation as code ([output](../../command-line/output/README.md)).
 
 ## Examples
 

@@ -116,7 +116,7 @@
   `throw` is a statement only, and an expression that must fail goes
   through a function that throws, as in JavaScript. The EDAG output carries
   the node, and the Rust output fails as the VM fails
-  ([output](../../command-line/output.md)).
+  ([output](../../command-line/output/README.md)).
 - **A terminating `if (condition) block`** is a guard: a statement of a block body,
   standing where a `const` may, any number of times before the body's
   terminating statement. Its block is a block as above — any number of
