@@ -11,7 +11,7 @@ pub fn module() -> Any {
     static LITERAL_0: StaticString = ascii("($0,$1)=>$0.charCodeAt($1)");
     static LITERAL_1: StaticString = ascii("($0,$1,$2)=>$0.slice($1,$2)");
     static LITERAL_2: StaticString = ascii("($2,$3,$4)=>$0($2,String($3),$1($4,$2.length))");
-    static LITERAL_3: StaticString = ascii("length");
+    use nanvm_lib::vm::known_strings::LENGTH as LITERAL_3;
     use nanvm_lib::vm::known_strings::NUMBER as LITERAL_4;
     let _b2: Any = {
         let _b5436: Any = Function::function_with_text({ fn char_code_at(_self: &Function, _args: Values<'_>) -> Any { Any::known_dot(Any::argument(_args, 0), &member_functions::CHAR_CODE_AT).end_call(|| [Any::argument(_args, 1)]) } char_code_at }, 2, [], Some(String::from_static(&LITERAL_0))).to_any();

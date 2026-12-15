@@ -429,7 +429,12 @@ export const operation = evaluator => {
         switch (node[0]) {
             case 'undefined': { return [state, ok(undefined)] }
             case 'args': { return [state, ok(moduleArgs)] }
-            case 'arg': { return [state, ok(/** @type {Values} */ (fixed)[Number(node[1])])] }
+            // the fixed arguments are the function's `length` exactly, and
+            // an argument past them is in the rest array the call made
+            case 'arg': {
+                const [bound, after] = /** @type {readonly [Values, Values]} */ ([fixed, rest])
+                return [state, ok(node[1] < bound.length ? bound[Number(node[1])] : after[Number(node[1] - bound.length)])]
+            }
             case 'rest': { return [state, ok(/** @type {Values} */ (rest))] }
             case 'frame': { return [state, ok(frame[Number(node[1])])] }
             // the function itself, the value the call was made on: the

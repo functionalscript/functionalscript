@@ -58,7 +58,7 @@ pub fn module() -> Any {
     static LITERAL_21: StaticString = ascii("z");
     static LITERAL_22: StaticString = ascii("constructor");
     use nanvm_lib::vm::known_strings::TO_STRING as LITERAL_23;
-    static LITERAL_24: StaticString = ascii("length");
+    use nanvm_lib::vm::known_strings::LENGTH as LITERAL_24;
     static LITERAL_25: StaticString = ascii("kept");
     static LITERAL_26: StaticString = ascii("default");
     let _b0: Any = builtin_object_values.clone();

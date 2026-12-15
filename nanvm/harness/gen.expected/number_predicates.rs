@@ -46,7 +46,7 @@ pub fn module() -> Any {
     static LITERAL_11: StaticString = ascii("($1)=>$0($1)");
     static LITERAL_12: StaticString = ascii("($0)=>{const $1=Number.isNaN;return $1($0);}");
     static LITERAL_13: StaticString = ascii("($0)=>{const $1=Number.isFinite;return $1($0);}");
-    static LITERAL_14: StaticString = ascii("length");
+    use nanvm_lib::vm::known_strings::LENGTH as LITERAL_14;
     static LITERAL_15: StaticString = ascii("expected");
     use nanvm_lib::vm::known_strings::FUNCTION as LITERAL_16;
     let _b4: Any = builtin_number_is_integer();

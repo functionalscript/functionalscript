@@ -13,7 +13,7 @@ node. The former zero-arity format used `['args']`; the implemented
 [named-and-rest plan](../todo/3120-parameters.md) replaces it with
 `['=>', length, slots, body]`, constant `['arg', N]` and one per-invocation
 `['rest']` array. Validate canonical integer metadata (positive zero, never
-`-0`) and `0 <= N < length`; missing fixed values are `undefined`, and rest
+`-0`) and `0 <= N < 16`, whatever the `length`; missing values are `undefined`, and rest
 is the actual tail beginning at `length`. Preserve rest identity within a
 call and through captures, with fresh rest bindings across JS-compatible
 calls. Slot lowering must implement those observations, not restore the
