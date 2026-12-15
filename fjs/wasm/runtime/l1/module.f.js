@@ -29,9 +29,9 @@
  * throw the same value.
  *
  * @module
+ *
+ * @import { StringMap } from '../../../types/object/types.ts'
  */
-
-/** @import { StringMap } from '../../../types/object/types.ts' */
 
 import {
     ARRAY, BIGINT, BOOLEAN, FUNCTION, NULL, NUMBER, OBJECT, STRING, UNDEFINED,
