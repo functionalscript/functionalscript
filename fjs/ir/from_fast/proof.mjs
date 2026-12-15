@@ -1980,8 +1980,8 @@ export const proof = {
     fallthroughRun: () => runPrograms(fromFallthrough(), fallthroughPrograms, ['drain', 'count', 'sumUntil']),
     fallthroughRunDebug: () => runPrograms(fromFallthrough(true), fallthroughPrograms, ['drain', 'count', 'sumUntil']),
     // The bit operators of values of any and of numbers, with release and debug heaps alike.
-    bitsRun: () => runPrograms(fromBits(), bitPrograms, ['anyBits', 'numberBits']),
-    bitsRunDebug: () => runPrograms(fromBits(true), bitPrograms, ['anyBits', 'numberBits']),
+    bitOpsRun: () => runPrograms(fromBits(), bitPrograms, ['anyBits', 'numberBits']),
+    bitOpsRunDebug: () => runPrograms(fromBits(true), bitPrograms, ['anyBits', 'numberBits']),
     // Loops whose parameter is an integer or a record of one, a value of any in a program, with release and debug heaps alike.
     boxedLoopsRun: () => runPrograms(fromBoxedLoops(), boxedLoopPrograms, ['counted', 'weighed']),
     boxedLoopsRunDebug: () => runPrograms(fromBoxedLoops(true), boxedLoopPrograms, ['counted', 'weighed']),

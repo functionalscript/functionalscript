@@ -186,7 +186,7 @@ import {
     make, match, mul, n, ne, neg, next, not, only, product, return_, signature, sub, terms, throw_, trap, true_, u,
 } from '../module.f.js'
 import { native } from '../native/module.f.js'
-import { andRow, asAny, boolean, floats, inOrder, isAny, isFloat, nativeRow, numbered, numberPath, numberRow, numeric, orRow, primitive, remainderRow, shiftRightRow, xorRow } from './numbers/module.f.js'
+import { andRow, asAny, boolean, floats, inOrder, isAny, isFloat, nativeRow, numberRow, numeric, orRow, primitive, remainderRow, shiftRightRow, xorRow } from './numbers/module.f.js'
 import { records } from '../records/module.f.js'
 import { inline as inlineHinted } from '../inline/module.f.js'
 import { literals } from './literals/module.f.js'

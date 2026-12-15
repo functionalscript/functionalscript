@@ -310,6 +310,7 @@ export const proof = {
     // a set of edge operands: fractions, negatives, NaN, infinities, past 2^32.
     bitRows: () => {
         const { exports } = new WebAssembly.Instance(compiled, {})
+        /** @type {readonly number[]} */
         const operands = [0, -0, 1, -1, 1.9, -1.9, 5, 31, 32, 33, -33, 2 ** 31, 2 ** 31 - 1, -(2 ** 31), 2 ** 32 + 5, -(2 ** 32) - 3, 2 ** 53, 1e300, NaN, Infinity, -Infinity]
         /** @type {readonly (readonly [string, (a: number, b: number) => number])[]} */
         const ops = [['numberOr', (a, b) => a | b], ['numberXor', (a, b) => a ^ b], ['numberShiftLeft', (a, b) => a << b], ['numberUnsignedShiftRight', (a, b) => a >>> b]]
