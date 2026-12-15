@@ -1355,6 +1355,35 @@ const guarded = (lowerValue, scope, receiver, first, step, what) => {
     })
 }
 
+/**
+ * `o.name?.(...)` of a method in {@link methods}, in a program that links
+ * L1 and its body of `name`: an array's or a string's method, which L1's
+ * body calls as {@link methodCall} does, and of any other kind the guarded
+ * call of its member `name`, which is `undefined` where the member is
+ * `undefined` or `null`. `o` is read once, where it stands.
+ *
+ * @type {(lowerValue: _LowerValue, scope: _Scope, receiver: Value, name: string, items: readonly Item<Value>[], step: Step<Value> | null) => Result<Term, string>}
+ */
+const guardedMethod = (lowerValue, scope, receiver, name, items, step) => {
+    const r = lowerValue(scope, receiver)
+    if (r[0] === 'error') { return r }
+    return pure(scope, r[1], (s, x) => {
+        // A binding of no FAST binding stands for the receiver.
+        const id = standIn(s)
+        const inner = standsFor(s, id, ['term', x])
+        /** @type {Value} */
+        const ref = ['ref', id]
+        /** @type {Value} */
+        const called = ['()', ['.', ref, name], items]
+        // FAST escapes a chain by an asserted call, `(o?.k)(x)`, only right after a guarded read, never after a guarded call.
+        const read = step === null ? called : assertNotNullish(unstep(called, step))
+        /** @type {Value} */
+        const owns = ['||', ['instanceof', ref, 'Array'], ['===', ['typeof', ref], 'string']]
+        return choiceOf(lowerValue, inner, owns, () => lowerValue(inner, read),
+            () => guarded(lowerValue, inner, ['.', ref, name], m => ['()', ['ref', m], items], step, '?.()'))
+    })
+}
+
 /** `a % b`, `a >> b` or `a & b` of two floats, as L1's native row `row`, of the operands lowered in their order. @type {(lowerValue: _LowerValue, op: string, row: string, scope: _Scope, vs: readonly Value[]) => Result<Term, string>} */
 const rowOf = (lowerValue, op, row, scope, vs) => {
     const xs = values(lowerValue, scope, vs)
@@ -1520,8 +1549,13 @@ const value = (scope, v) => {
             return l1Of(scope, 'get') === null ? no('?. is not in this slice') : guarded(value, scope, v[1], id => ['.', ['ref', id], key], v.length === 4 ? v[3] : null, '?.')
         }
         case '?.()': {
-            const items = v[2]
-            return linking(scope) ? guarded(value, scope, v[1], id => ['()', ['ref', id], items], v.length === 4 ? v[3] : null, '?.()') : no('?.() is not in this slice')
+            const [, callee, items] = v
+            const step = v.length === 4 ? v[3] : null
+            if (!linking(scope)) { return no('?.() is not in this slice') }
+            // A method's guarded call, `o.at?.(0)`, is the method's where `o` has it: L1's `get` reads no prototype.
+            return callee instanceof Array && callee[0] === '.' && callee.length === 3 && typeof callee[2] === 'string' && methods.includes(callee[2]) && l1Of(scope, callee[2]) !== null
+                ? guardedMethod(value, scope, callee[1], callee[2], items, step)
+                : guarded(value, scope, callee, id => ['()', ['ref', id], items], step, '?.()')
         }
         case '.': {
             const key = v[2]

@@ -1083,6 +1083,15 @@ export const proof = {
         assertEq(assertError(over({}, 'export const f = o => ((1n + 2n) + o)(1)', programRuntime)), 'f: add of int(3, 3) and any is not in this slice')
         assertEq(assertError(over({}, 'export const f = o => o?.f(...(1n + 2n))', programRuntime)), 'f: a spread of int(3, 3) is not in this slice')
         assertEq(assertError(over({}, 'export const f = o => o.f?.(1n + 2n)', programRuntime)), 'f: an argument of a call is a value of any, and argument 0 is int(3, 3)')
+        // A method's guarded call is L1's body of the method where the receiver is an array or a string, else the
+        // guarded call of its member; the steps after it go on from either, and a receiver it refuses refuses it.
+        const at = program('export const f = o => o.at?.(0)')
+        assertEq(at.includes('l1.at('), true)
+        assertEq(at.includes('l1.get('), true)
+        assertEq(program('export const f = o => o.at?.(0).x').includes('"x"'), true)
+        assertEq(assertError(over({}, 'export const f = o => ((1n + 2n) + o).at?.(0)', programRuntime)), 'f: add of int(3, 3) and any is not in this slice')
+        // A call after a guarded chain in parentheses escapes the chain's short circuit, which this slice does not lower.
+        assertEq(assertError(over({}, 'export const f = o => (o?.f)(1)', programRuntime)), 'f: a guarded or asserted step after ?. is not in this slice')
         assertEq(assertError(over({}, 'export const k = 1', programRuntime)), 'k: an export that is not a function is not in this slice')
         assertEq(program('export const f = o => o?.a.b(1)'), [
             'const #n0: any.only(number) =',
