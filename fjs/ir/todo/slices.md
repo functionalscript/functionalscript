@@ -347,8 +347,8 @@ Owner chose option A on each of four choices.
     of the captures that read values of the function around it, boxed;
     the code reads each by L0's new `frame(self, i)`, each parameter as an
     item of `#args`, `undefined` past its length, and each other capture
-    as what it stands for in the module. A function that is only called
-    stays inlined. A function read as a value is one value at each read,
+    as what it stands for in the module. A nonrecursive local that is
+    only called stays inlined. A function read as a value is one value at each read,
     as JavaScript's `===` tells: one that a function defines is made where
     it is defined, and one of the module that it does not export is a
     constant of the module that `init` makes. The emitter exported the table as `table`, and the
@@ -359,9 +359,12 @@ Owner chose option A on each of four choices.
     JavaScript, by random closure programs, and by the judge, which calls
     a function that a call answers on probes beside its twin. A function
     value has no text yet (the owner chose no text for now, 2026-11-20),
-    and one that calls itself, other than as a loop, and an export as a
-    value are refused. A module function that calls itself is lowered
-    since #4059, as [After slice 12](#after-slice-12) says.
+    and exports and function groups as values remain refused.
+    A recursive module helper keeps its direct call target (#4059) and
+    uses its shared closure when read as a value (#4613). A recursive
+    local instead calls through the closure made at its definition.
+    Its lifted code reads the current function from the borrowed
+    `#self` parameter. The frame needs no reference to itself.
   - [x] **11c. Spread** (#4028). Spread in array and object literals and in
     arguments, and rest parameters: in a program, L1's `toIterable` or
     `objectSpread` of each spread, then Containers' builder of every item,

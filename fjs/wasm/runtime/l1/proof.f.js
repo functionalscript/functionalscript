@@ -1,13 +1,14 @@
 import { assert, assertEq, assertStructurallySame } from '../../../asserts/module.f.js'
 import {
     call, get, objectSpread, toIterable,
-    at, charCodeAt, every, filter, requireObjectCoercible, toIntegerOrInfinity,
+    at, charCodeAt, entry as l1Entry, every, filter, hasEntry as l1HasEntry, requireObjectCoercible, toIntegerOrInfinity,
     add, bitwiseAnd, divide, greaterThan, greaterThanOrEqual, lessThan, lessThanOrEqual, multiply, negate, remainder,
     number, shiftRight, subtract,
     functionText, stringEquals, stringLess, strictEquals, toBoolean, toNumber, toNumeric,
     toPrimitive, toPropertyKey, toString, typeOf,
 } from './module.f.js'
-import { entry } from '../../../types/object/entry/module.f.js'
+import { entry, hasEntry } from '../../../types/object/entry/module.f.js'
+import { structurallySame } from '../../../types/object/structurally_same/module.f.js'
 
 /** A function value. @type {(a: unknown) => unknown} */
 const f = a => a
@@ -267,7 +268,34 @@ export const proof = {
         assertEq(filter(own, 2), 2)
     },
     // Each throw is JavaScript's, with NaNVM's text.
+    // `entry` and `hasEntry` answer what the language's helpers answer: a
+    // missing key and a key holding `undefined` both read `undefined`, and
+    // only `hasEntry` tells them apart.
+    entryHelpers: () => {
+        const receivers = /** @type {readonly unknown[]} */ ([
+            [], [1, undefined, 'x'], '', 'ab', '\u{1F600}', {}, { a: 1, u: undefined, 0: 2 }, { 1: 'b', a: 2, 0: 'a' },
+            0, 1, true, 0n, 1n, f,
+        ])
+        const keys = /** @type {readonly unknown[]} */ ([
+            0, 1, 2, -0, 1.5, -1, '0', '1', '01', '-1', 'a', 'u', 'length', '', [0], { toString: () => 'a' }, true, null, undefined,
+        ])
+        for (const r of receivers) {
+            for (const k of keys) {
+                const name = `${String(r)} ${String(k)}`
+                assert(structurallySame(l1Entry(r, k), entry(r, k)), name)
+                assertEq(l1HasEntry(r, k), hasEntry(r, k), name)
+            }
+        }
+        const held = /** @type {const} */ ({ u: undefined })
+        assertEq(l1Entry(held, 'u'), undefined)
+        assertEq(l1HasEntry(held, 'u'), true)
+        assertEq(l1HasEntry(held, 'v'), false)
+    },
     throw: {
+        entryUndefined: () => { l1Entry(undefined, 'a') },
+        entryNull: () => { l1Entry(null, 'a') },
+        hasEntryNull: () => { l1HasEntry(null, 'a') },
+        entryKey: () => { l1Entry({}, { toString: () => ({}), valueOf: () => ({}) }) },
         // both operands of a string comparison must be strings
         stringEqualsFirst: () => { stringEquals([], []) },
         stringEqualsSecond: () => { stringEquals('', []) },

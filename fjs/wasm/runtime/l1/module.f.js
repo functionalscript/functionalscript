@@ -610,6 +610,49 @@ export const charCodeAt = (o, pos) => {
 }
 
 /**
+ * The entry `entry` and `hasEntry` read: `[v]` for the value `v` of the
+ * enumerable own property `k` names, or `[]`. The key is converted first.
+ * An object's property is found by `find`; an array's item and a string's
+ * unit by a canonical index below the length. Any other kind owns nothing
+ * enumerable. `undefined` and `null` throw.
+ *
+ * @type {(o: unknown, k: unknown) => readonly unknown[]}
+ */
+const own = (o, k) => {
+    const ko = kind(o)
+    if (ko === UNDEFINED || ko === NULL) { throw error.nullishToObject }
+    const name = toPropertyKey(k)
+    if (ko === OBJECT) {
+        const i = find(o, name)
+        return i < 0 ? [] : [item(o, i)]
+    }
+    if (ko !== ARRAY && ko !== STRING) { return [] }
+    const i = stringIndex(name)
+    if (i < 0 || i >= length(o)) { return [] }
+    return [ko === ARRAY ? item(o, i) : fromUnit(unit(o, i))]
+}
+
+/**
+ * The `entry` helper of [`fjs/types/object/entry`](../../../types/object/entry/module.f.js):
+ * the value of the enumerable own property `k` names, or `undefined`. A
+ * program binds the helper, called or read as a value, to this body.
+ *
+ * @type {(o: unknown, k: unknown) => unknown}
+ */
+export const entry = (o, k) => {
+    const e = own(o, k)
+    return length(e) === 0 ? undefined : item(e, 0)
+}
+
+/**
+ * The `hasEntry` helper: whether there is an enumerable own property `k`
+ * names, one holding `undefined` included.
+ *
+ * @type {(o: unknown, k: unknown) => boolean}
+ */
+export const hasEntry = (o, k) => length(own(o, k)) !== 0
+
+/**
  * The method call `o.at(i)`: for an array or a string, the item or the
  * one-unit string at the position `i` converts to, a negative one counting
  * from the end, or `undefined` outside it, as
