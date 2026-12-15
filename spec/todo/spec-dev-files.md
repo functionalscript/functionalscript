@@ -92,12 +92,12 @@ no longer need all of it):
 
 **conversions**
 
-- [ ] [`spec/conversions/bigint/README.md`](../conversions/bigint/README.md) — status
-- [ ] [`spec/conversions/boolean/README.md`](../conversions/boolean/README.md) — status, repository links
-- [ ] [`spec/conversions/guarded/README.md`](../conversions/guarded/README.md) — status, repository links
-- [ ] [`spec/conversions/number/README.md`](../conversions/number/README.md) — status, repository links
-- [ ] [`spec/conversions/operands/README.md`](../conversions/operands/README.md) — status, repository links
-- [ ] [`spec/conversions/string/README.md`](../conversions/string/README.md) — status, stub, wording, repository links
+- [x] [`spec/conversions/bigint/README.md`](../conversions/bigint/README.md) — split with the rest of the conversions chapter
+- [x] [`spec/conversions/boolean/README.md`](../conversions/boolean/README.md) — split with the rest of the conversions chapter
+- [x] [`spec/conversions/guarded/README.md`](../conversions/guarded/README.md) — split with the rest of the conversions chapter
+- [x] [`spec/conversions/number/README.md`](../conversions/number/README.md) — split with the rest of the conversions chapter
+- [x] [`spec/conversions/operands/README.md`](../conversions/operands/README.md) — split with the rest of the conversions chapter
+- [x] [`spec/conversions/string/README.md`](../conversions/string/README.md) — split with the rest of the conversions chapter
 
 **functions**
 
