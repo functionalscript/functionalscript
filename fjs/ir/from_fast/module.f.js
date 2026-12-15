@@ -410,10 +410,6 @@ const isTransfer = t => {
     return x[0] === 'br' || x[0] === 'trap'
 }
 
-/** @type {(lowerValue: _LowerValue, lowerBlock: _LowerBlock, scope: _Scope, c: Value, a: Block, b: Block, tail: _Tail) => Result<Term, string>} */
-const choice = (lowerValue, lowerBlock, scope, c, a, b, tail) =>
-    choiceOf(lowerValue, scope, c, () => lowerBlock(lowerValue, scope, a, tail), () => lowerBlock(lowerValue, scope, b, tail))
-
 /**
  * An `if` of the condition `c` whose arms are the terms that `a` and `b`
  * lower, aligned to one type unless one of them transfers.
@@ -429,6 +425,10 @@ const choiceOf = (lowerValue, scope, c, a, b) => {
     const [left, right] = aligned(scope, x, y)
     return ok(if_(cond, left, right))
 }
+
+/** @type {(lowerValue: _LowerValue, lowerBlock: _LowerBlock, scope: _Scope, c: Value, a: Block, b: Block, tail: _Tail) => Result<Term, string>} */
+const choice = (lowerValue, lowerBlock, scope, c, a, b, tail) =>
+    choiceOf(lowerValue, scope, c, () => lowerBlock(lowerValue, scope, a, tail), () => lowerBlock(lowerValue, scope, b, tail))
 
 // loops and inlined functions
 
