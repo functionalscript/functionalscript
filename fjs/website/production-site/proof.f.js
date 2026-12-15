@@ -16,7 +16,7 @@ import { utf8ToString } from '../../text/utf8/module.f.js'
 import { entry } from '../../types/object/entry/module.f.js'
 import { demoRuntime, devLinks, repository } from '../page/module.f.js'
 import { stylesheet } from '../style/module.f.js'
-import { assets, demosIntro, demosRoute, demosSite, drawerRuntime, homeContent, homeSource, links, main, next, onlineCompiler, outputDirectory, pages, productionSite, routeHref, scripts, sections, selectSections, siteRoutes, specSite, toolsBlocks, toolsContent, toolsHidden, toolsReadme, toolsReference, toolsRoute, treeHref } from './module.f.js'
+import { assets, demosIntro, demosRoute, demosSite, drawerRuntime, homeContent, homeSource, links, main, next, onlineCompiler, outputDirectory, pages, productionSite, routeHref, scripts, sections, selectSections, siteRoutes, specHref, specSite, toolsBlocks, toolsContent, toolsHidden, toolsReadme, toolsReference, toolsRoute, treeHref } from './module.f.js'
 import { renderSource, siteHref } from './specification/module.f.js'
 import { tryParseBlocks } from '../../media/markdown/module.f.js'
 import { element } from '../../media/html/module.f.js'
@@ -80,7 +80,7 @@ const tree = {
     },
     spec: {
         'README.md': file('# Spec\n\n- [Command line](./command-line/README.md)\n'),
-        'command-line': { 'README.md': file('# Command Line\n\nSee [the CLI](../../fjs/cli.f.js).\n'), output: { 'README.md': file('# Output\n') } },
+        'command-line': { 'README.md': file('# Command Line\n\nSee [the output](./output/README.md).\n'), output: { 'README.md': file('# Output\n') } },
     },
 }
 
@@ -277,6 +277,17 @@ export const proof = {
         assertStructurallySame(href('fjs/'), ok(`${devOrigin}/fjs/index.html`))
         assertStructurallySame(treeHref(commit)(walked)('.')('fjs/cli.f.js'), ok(`${repository}/blob/${commit}/fjs/cli.f.js`))
     },
+    // A page of the section links its own pages and a route, and an address
+    // outside the repository; a file, and the dev site, are refused.
+    specHref: () => {
+        const href = specHref(walked)('spec')
+        assertStructurallySame(href('/tools/'), ok('/tools/index.html'))
+        assertStructurallySame(href('./command-line/README.md#x'), ok('/specification/command-line/index.html#x'))
+        assertStructurallySame(href('https://tc39.es/ecma262/#sec-x'), ok('https://tc39.es/ecma262/#sec-x'))
+        assertEq(href('../fjs/cli.f.js')[0], 'error')
+        assertEq(href('../fjs/')[0], 'error')
+        assertEq(href(`${devOrigin}/fjs/`)[0], 'error')
+    },
     // The Specification section loads the drawer; the scripts the site
     // serves are the drawer's and the CLI reference's.
     scripts: () => {
@@ -324,7 +335,7 @@ export const proof = {
         assertEq(code, 0)
         assert(pageAt(site, ['specification']).includes('<h1 id="spec">Spec</h1>'), pageAt(site, ['specification']))
         const commandLine = pageAt(site, ['specification', 'command-line'])
-        assert(commandLine.includes(`href="${devOrigin}/fjs/cli.f.js"`), commandLine)
+        assert(commandLine.includes('href="/specification/command-line/output/index.html"'), commandLine)
         assert(pageAt(site, ['specification', 'command-line', 'output']).includes('Output'), 'output')
         assert(pageAt(site, ['specification', 'cli']).includes('data-cli'), 'cli')
         const website = /** @type {Dir} */ (/** @type {Dir} */ (site.fjs).website)
@@ -350,6 +361,13 @@ export const proof = {
     // A specification page that cannot be rendered fails the build.
     refusedSpecification: () => {
         const [state, result] = virtualAt({ ...tree, spec: { 'README.md': file('[out](../../x)\n') } })(main({ ...defaultNodeProgramOptions, env: {} }))
+        assert(exitCode(result) !== 0, 'expected a failure')
+        assertEq(entry(state.root, outputDirectory), undefined)
+    },
+    // A specification page that links the repository fails the build: that
+    // text belongs in the page's `README.dev.md`.
+    refusedSpecificationLink: () => {
+        const [state, result] = virtualAt({ ...tree, spec: { 'README.md': file('See [the CLI](../fjs/cli.f.js).\n') } })(main({ ...defaultNodeProgramOptions, env: {} }))
         assert(exitCode(result) !== 0, 'expected a failure')
         assertEq(entry(state.root, outputDirectory), undefined)
     },

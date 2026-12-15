@@ -50,8 +50,8 @@ sources may land in a later pull request.
 - [ ] The specification's demos beside their chapters, served and run as
       the Demos page's online compiler is.
 - [ ] Add the EDAG and DataJS specifications.
-- [ ] Refuse a repository link on a public page
-      ([production-site-refuse-repository-links](production-site-refuse-repository-links.md)).
+- [x] Refuse a repository link on a public page
+      ([`publicHref`](../production-site/specification/module.f.js)).
 
 ### Related
 

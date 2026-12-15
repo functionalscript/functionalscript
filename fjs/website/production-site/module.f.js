@@ -49,7 +49,7 @@ import { stringLiteral } from '../../js/string_escape/module.f.js'
 import { _isPage, _prerender, _reachable, _readBuild, _walk } from '../module.f.js'
 import { productionSiteDir } from '../../dev/module.f.js'
 import { earlyInputCapture } from '../demo/sharing/module.f.js'
-import { chaptersLabel, cliRoute, outputFormats, panel, panelSections, routeOf, siteHref, sourceFile, specPages, specRoute, specSources } from './specification/module.f.js'
+import { chaptersLabel, cliRoute, outputFormats, panel, panelSections, publicHref, routeOf, siteHref, sourceFile, specPages, specRoute, specSources } from './specification/module.f.js'
 
 /**
  * Where the site is written: {@link productionSiteDir}.
@@ -257,6 +257,24 @@ export const treeHref = commit => tree => {
 }
 
 /**
+ * Where a link on a page of the Specification section goes, from `dir` in a
+ * walked `tree`: a {@link routeHref} opens its page, and any other link
+ * follows {@link publicHref}, which refuses what a public page does not hold.
+ *
+ * @type {(tree: readonly Walked[]) => (dir: string) => (href: string) => Result<string, string>}
+ */
+export const specHref = tree => {
+    const resolve = publicHref(isSpecPageOf(tree))
+    return dir => {
+        const fromDir = resolve(dir)
+        return href => {
+            const route = routeHref(href)
+            return route === null ? fromDir(href) : ok(route)
+        }
+    }
+}
+
+/**
  * A page's article: the README in `dir`, its `text`, with the blocks
  * `select` keeps, rendered as the dev site renders a README, its links
  * resolved against the repository `tree` ({@link treeHref}); or why it
@@ -423,7 +441,7 @@ export const main = ({ env }) => {
         if (home[0] === 'error') { return pureError(ioError({ message: `${homeSource}: ${home[1]}` })) }
         const tools = toolsContent(b.commit)(tree)(toolsText)
         if (tools[0] === 'error') { return pureError(ioError({ message: `${toolsReadme}: ${tools[1]}` })) }
-        const spec = specPages(treeHref(b.commit)(tree))(sources)
+        const spec = specPages(specHref(tree))(sources)
         return spec[0] === 'error'
             ? pureError(ioError({ message: spec[1] }))
             : pureOk(/** @type {const} */ ([b, home[1], spec[1], tools[1], demo, modules]))
