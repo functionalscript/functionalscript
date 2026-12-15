@@ -25,7 +25,7 @@ pub fn module() -> Any {
     static LITERAL_9: StaticString = ascii("other");
     static LITERAL_10: StaticString = ascii("default");
     static LITERAL_11: StaticString = ascii("k");
-    static LITERAL_12: StaticString = ascii("length");
+    use nanvm_lib::vm::known_strings::LENGTH as LITERAL_12;
     static LITERAL_13: StaticString = ascii("expected");
     use nanvm_lib::vm::known_strings::FUNCTION as LITERAL_14;
     let _b0: Any = ref_map_with_text(Some(String::from_static(&LITERAL_0)));

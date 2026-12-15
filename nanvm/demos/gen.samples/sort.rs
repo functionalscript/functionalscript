@@ -18,7 +18,7 @@ const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
 pub fn module() -> Any {
     static LITERAL_0: StaticString = ascii("(function $1($2,$3){if($2===1){return [[$3],$0($3)];}else{const $4=$2>>1;const $5=$1($4,$3);const $6=$5 instanceof Array?$5:[...$5];const $7=$6[0];const $8=$6[1];const $9=$1($2-$4,$8);const $10=$9 instanceof Array?$9:[...$9];return [[...$7,...$10[0]],$10[1]];}})");
     static LITERAL_1: StaticString = ascii("(function $0($1){if($1.length<2){return $1;}else{const $2=$1[Number($1.length>>1)];return [...$0($1.filter(($3)=>$3<$2)),...$1.filter(($4)=>$4===$2),...$0($1.filter(($5)=>$5>$2))];}})");
-    static LITERAL_2: StaticString = ascii("length");
+    use nanvm_lib::vm::known_strings::LENGTH as LITERAL_2;
     static LITERAL_3: StaticString = ascii("($1)=>$1<$0");
     static LITERAL_4: StaticString = ascii("($1)=>$1===$0");
     static LITERAL_5: StaticString = ascii("($1)=>$1>$0");

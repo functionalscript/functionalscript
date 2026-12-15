@@ -123,6 +123,16 @@ const pairRow = ([type, method]) =>
     mapOk((/** @type {readonly string[]} */ [t, m]) => `(${t}, ${m})`)(okList([stringLiteral(type), stringLiteral(method)]))
 
 /**
+ * A `(type, name)` pair whose name is the VM's own descriptor of it, which
+ * every allowed call has in `fjs/nanvm/known_strings`: a key is compared
+ * with the descriptor, never with its text.
+ *
+ * @type {(pair: readonly[string, string]) => Result<string, unknown>}
+ */
+const knownRow = ([type, method]) =>
+    mapOk((/** @type {string} */ t) => `(${t}, &known_strings::${snakeCase(method).toUpperCase()})`)(stringLiteral(type))
+
+/**
  * A static path as a Rust slice of string literals, or the refusal of a key
  * Rust cannot spell.
  *
@@ -184,7 +194,9 @@ export const generate = () => {
         }),
         '}',
         '',
-        unwrap(constSlice('Admitted pairs whose ordinary member resolution requires a runtime implementation.', 'RUNTIME_ONLY', '(&str, &str)', runtimeOnly, pairRow)),
+        'use crate::vm::{StaticString, known_strings};',
+        '',
+        unwrap(constSlice('Admitted pairs whose ordinary member resolution requires a runtime implementation.', 'RUNTIME_ONLY', '(&str, &StaticString)', runtimeOnly, knownRow)),
         '',
         ...table('ANSWERED', 'Allowed, and answered: `method` has an entry.', r.answered),
         ...table('PENDING', 'Allowed, and not answered yet: `method` has no entry.', r.pending),

@@ -4,6 +4,7 @@ import { snakeCase } from '../../media/rust/module.f.js'
 
 export const knownStrings = /** @type {const} */ ({
     ...Object.fromEntries(allowedCalls.map(name => [name, snakeCase(name).toUpperCase()])),
+    length: 'LENGTH',
     '': 'EMPTY',
     undefined: 'UNDEFINED',
     boolean: 'BOOLEAN',

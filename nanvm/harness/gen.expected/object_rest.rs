@@ -27,7 +27,7 @@ const fn utf16(units: &'static [u16]) -> StaticString {
 pub fn module() -> Any {
     static LITERAL_0: StaticString = ascii("function fromEntries() { [native code] }");
     static LITERAL_1: StaticString = ascii("Object.fromEntries: not an array");
-    static LITERAL_2: StaticString = ascii("length");
+    use nanvm_lib::vm::known_strings::LENGTH as LITERAL_2;
     static LITERAL_3: StaticString = ascii("size");
     static LITERAL_4: StaticString = ascii("value");
     static LITERAL_5: StaticString = ascii("rest");
