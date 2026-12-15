@@ -8,6 +8,7 @@
 import type { Interface, Module } from '../types.ts'
 import type { Layout } from '../encoded-v2/types.ts'
 import type { Module as WasmModule } from '../../media/wasm/types.ts'
+import type { StringMap } from '../../types/object/types.ts'
 
 /**
  * A definition that the trusted registry selects: its exact source, the
@@ -63,4 +64,4 @@ export type Reflected = {
 export type Exported = (...args: readonly (number | bigint)[]) => number | bigint
 
 /** Instances' exports, by node and name. */
-export type Instances = Readonly<Record<string, Readonly<Record<string, Exported>>>>
+export type Instances = StringMap<StringMap<Exported>>
