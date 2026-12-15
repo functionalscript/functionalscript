@@ -318,6 +318,7 @@ const defineFunction = (lowerValue, scope, b, f, rest) => {
     if (made === null || made[0] === 'error') { return rest(standsFor(scope, b, ['inline', inlined])) }
     const { ir, depth } = scope
     const name = `#${depth}`
+    /** @type {_Scope} */
     const inner = { ...scope, ir: { ...ir, locals: [...ir.locals, /** @type {const} */ ([name, func])] }, depth: depth + 1 }
     const body = rest(standsFor(inner, b, inlined.self === null ? ['closure', inlined, name] : ['local', name]))
     if (body[0] === 'error') { return body }
@@ -487,6 +488,21 @@ const inlineTerms = (lowerValue, scope, f, xs, resolve) => {
 }
 
 /**
+ * The arguments of an inlined call, where a program builds a record
+ * literal among them as an object: each such object built once, in a
+ * local, so that each use of its parameter is the same object, as in
+ * JavaScript, and not a new one boxed at each use.
+ *
+ * @type {(s: _Scope, xs: readonly Term[], next: (s: _Scope, xs: readonly Term[]) => Result<Term, string>) => Result<Term, string>}
+ */
+const objectsOnce = (s, xs, next) => {
+    const j = linking(s) ? xs.findIndex(x => x[0] === 'make' && objectOfRecord(s, x) !== null) : -1
+    if (j < 0) { return next(s, xs) }
+    const o = /** @type {Term} */ (objectOfRecord(s, xs[Number(j)]))
+    return pure(s, o, (t, r) => objectsOnce(t, xs.map((x, k) => k === j ? r : x), next))
+}
+
+/**
  * A call of a function that the lowering inlines, one that the function
  * defines or one that the module does not export: its body, inlined where
  * the call stands, which ends where its `return` is its value. Its
@@ -519,7 +535,7 @@ const inline = (lowerValue, scope, f, vs, resolve) => {
     // `undefined`; an argument past the parameters is lowered where it
     // stands, and stands for none of them.
     const given = [...vs, ...f.parameters.slice(vs.length).map(() => undefined)]
-    return settled(lowerValue, scope, given, (s, xs) => {
+    return settled(lowerValue, scope, given, (u, ys) => objectsOnce(u, ys, (s, xs) => {
         if (f.rest === null) { return inlineTerms(lowerValue, s, f, xs, resolve) }
         // The rest parameter is an array of the arguments past the others, each a value of `any`, built once.
         const typed = okList(xs.slice(p).map(x => typeOf(s.ir)(x)))
@@ -532,7 +548,7 @@ const inline = (lowerValue, scope, f, vs, resolve) => {
         const how = arrayBuilderOf(s.ir.imports)
         const rest = how.seal(boxed[1].reduce((b, x) => how.put(b, x), how.begin(n(BigInt(boxed[1].length)))), 'array')
         return pure(s, rest, (t, r) => inlineTerms(lowerValue, t, f, [...xs.slice(0, p), r], resolve))
-    })
+    }))
 }
 
 /** Whether a value is a function literal. @type {(v: Value) => v is readonly ['function', FastFunction]} */
@@ -2101,9 +2117,9 @@ export const lower = (signatures, runtime = null) => ({ statements, exit }, impo
         made = next[1]
         called = [...called, ...wanted[1]]
     }
-    const reachedFns = [...functions[1], ...called, ...made]
+    const reachedFns = /** @type {const} */ ([...functions[1], ...called, ...made])
     const [kept] = candidates.reduceRight(keep, [[], reachedFns.flatMap(([, f]) => reads(f.body))])
-    const reachedCodes = [...reachedFns.flatMap(([, f]) => uses(f.body)), ...kept.flatMap(([, c]) => uses(c.value))]
+    const reachedCodes = /** @type {const} */ ([...reachedFns.flatMap(([, f]) => uses(f.body)), ...kept.flatMap(([, c]) => uses(c.value))])
     const everything = [...reachedFns, ...helpersBound.flatMap(([id, f]) => reachedCodes.includes(helperCodeOf(id)) ? [/** @type {const} */ ([helperCodeOf(id), f])] : [])]
     const [constants] = candidates.reduceRight(keep, [[], everything.flatMap(([, f]) => reads(f.body))])
     /** @type {Module} */
