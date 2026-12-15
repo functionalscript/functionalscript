@@ -83,6 +83,7 @@ import * as closures from './closures.f.js'
 import * as entryPrograms from './entries.f.js'
 import * as refMapPrograms from './refmaps.f.js'
 import * as staticPrograms from './statics.f.js'
+import { runtime as jsRuntime } from '../../js/runtime/module.f.js'
 import * as spreads from './spreads.f.js'
 import * as programs from './programs.f.js'
 import * as records from './records.f.js'
@@ -178,6 +179,13 @@ const fromEntries = (debug = false) => assertOk(lifetime(fromText(new URL('./ent
 
 /** The programs of the helper `refMap`, lowered as the programs are. @type {(debug?: boolean) => Module} */
 const fromRefMaps = (debug = false) => assertOk(lifetime(fromText(new URL('./refmaps.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
+
+/**
+ * The originals of the statics' programs, but `fromEntries`, whose twin is
+ * the language's `Object.fromEntries`, the common runtime's body, where
+ * JavaScript's iterates a string and throws errors of its own.
+ */
+const staticTwins = { ...staticPrograms, fromEntries: (/** @type {unknown} */ e) => /** @type {(v: unknown) => unknown} */ (jsRuntime.static('Object.fromEntries'))(e) }
 
 /** The programs of the statics, lowered as the programs are. @type {(debug?: boolean) => Module} */
 const fromStatics = (debug = false) => assertOk(lifetime(fromText(new URL('./statics.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
@@ -1882,8 +1890,8 @@ export const proof = {
     refMapsRun: () => runPrograms(fromRefMaps(), refMapPrograms, ['setRead']),
     refMapsRunDebug: () => runPrograms(fromRefMaps(true), refMapPrograms, ['setRead']),
     // The statics as a program calls them and reads them as values, with release and debug heaps alike.
-    staticsRun: () => runPrograms(fromStatics(), staticPrograms, ['properties', 'fromEntries', 'maths', 'units', 'asValues']),
-    staticsRunDebug: () => runPrograms(fromStatics(true), staticPrograms, ['properties', 'fromEntries', 'maths', 'units', 'asValues']),
+    staticsRun: () => runPrograms(fromStatics(), staticTwins, ['properties', 'fromEntries', 'maths', 'units', 'asValues']),
+    staticsRunDebug: () => runPrograms(fromStatics(true), staticTwins, ['properties', 'fromEntries', 'maths', 'units', 'asValues']),
     // Slice 11c: every export of the spreads, each against JavaScript.
     spreads: () => {
         const m = fromSpreads()

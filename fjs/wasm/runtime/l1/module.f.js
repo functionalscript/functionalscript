@@ -916,58 +916,46 @@ export const objectValues = o => ownProperties(o, 1)
 export const objectEntries = o => ownProperties(o, 2)
 
 /**
- * The property key of a primitive, as `ToPropertyKey` makes it, which
- * never throws: an entry's key of `Object.fromEntries`.
- *
- * @type {(k: unknown) => string}
- */
-const primitiveKey = k => {
-    const kk = kind(k)
-    return kk === STRING ? asString(k)
-        : kk === NUMBER ? numberToString(asNumber(k))
-        : kk === BOOLEAN ? (asBoolean(k) ? 'true' : 'false')
-        : kk === NULL ? 'null'
-        : kk === BIGINT ? bigintToString(k)
-        : 'undefined'
-}
-
-/**
- * Item `i` of an entry of `Object.fromEntries`, an array or an object, as
- * `e[i]` reads it, `undefined` where it has none; `i` is `0` or `1`.
+ * Item `i` of an entry of `Object.fromEntries`, an array, an object or a
+ * function, as `e[i]` reads it, `undefined` where it has none; `i` is `0`
+ * or `1`. A function has no such item.
  *
  * @type {(e: unknown, i: number) => unknown}
  */
 const entryPart = (e, i) => {
-    if (kind(e) === ARRAY) { return i < length(e) ? item(e, i) : undefined }
+    const k = kind(e)
+    if (k === ARRAY) { return i < length(e) ? item(e, i) : undefined }
+    if (k !== OBJECT) { return undefined }
     const j = find(e, i === 0 ? '0' : '1')
     return j < 0 ? undefined : item(e, j)
 }
 
 /**
- * [`Object.fromEntries`](https://tc39.es/ecma262/#sec-object.fromentries):
- * an object of the entries that iterating `v` gives, each an array or an
- * object whose `0` is the key, as `ToPropertyKey` makes it, and whose `1`
- * the value; a later entry of a key keeps the first one's place and gives
- * the value. An entry of any other kind throws, as JavaScript's does, and
- * so does one whose key is an array, an object or a function, which
- * JavaScript converts with its own methods: the object is built in one
- * pass after every entry is checked, and nothing in that pass throws.
+ * The language's `Object.fromEntries`, the common runtime's `fromEntries`
+ * ([`fjs/js/runtime`](../../../js/runtime/module.f.js)) as a substitution
+ * of its body ([DESIGN.md §13](../../../../doc/DESIGN.md#13-one-source-of-truth-optimize-by-substitution)):
+ * a value that is not an array throws, as does an entry that is not an
+ * array, an object or a function, each with the runtime's text; each
+ * entry's `0` is the key, as `ToPropertyKey` makes it, and its `1` the
+ * value, a later entry of a key keeping the first one's place. Every key
+ * is made, in order, before the object is built, so nothing in that pass
+ * throws.
  *
  * @type {(v: unknown) => StringMap<unknown>}
  */
 export const objectFromEntries = v => {
-    const a = toIterable(v)
-    const n = length(a)
+    if (kind(v) !== ARRAY) { throw error.fromEntriesNotAnArray }
+    const n = length(v)
     let i = 0
     while (i < n) {
-        const e = item(a, i)
+        const e = item(v, i)
         const k = kind(e)
-        if (k !== ARRAY && k !== OBJECT) { throw error.unexpectedType }
-        const kk = kind(entryPart(e, 0))
-        if (kk === ARRAY || kk === OBJECT || kk === FUNCTION) { throw error.unexpectedType }
+        if (k !== ARRAY && k !== OBJECT && k !== FUNCTION) { throw error.fromEntriesEntry }
+        // made here only for what it may throw, in the runtime's order
+        const key = toPropertyKey(entryPart(e, 0))
         i = i + 1
     }
-    return buildObject(n, 0, j => j + 1, j => primitiveKey(entryPart(item(a, j), 0)), j => entryPart(item(a, j), 1))
+    return buildObject(n, 0, j => j + 1, j => asString(toPropertyKey(entryPart(item(v, j), 0))), j => entryPart(item(v, j), 1))
 }
 
 /**
