@@ -29,7 +29,7 @@ import { error } from '../../../wasm/runtime/l1/error/module.f.js'
 import {
     bigintAdd, bigintAnd, bigintDivide, bigintEquals, bigintLess, bigintMultiply, bigintNegate, bigintNot, bigintOr, bigintRemainder,
     bigintShiftRight, bigintSubtract, bigintToNumber, bigintToString, bigintXor, numberAnd, numberOr, numberRemainder,
-    numberShiftLeft, numberShiftRight, numberToString, numberUnsignedShiftRight, numberXor, stringToBigInt, stringToNumber,
+    numberShiftLeft, numberShiftRight, numberSqrt, numberToString, numberUnsignedShiftRight, numberXor, stringToBigInt, stringToNumber,
 } from '../../../wasm/runtime/l1/native/module.f.js'
 
 /**
@@ -88,6 +88,7 @@ export const host = (read, make, fail) => {
         numberAnd: (a, b) => numberAnd(a, b),
         numberOr: (a, b) => numberOr(a, b),
         numberXor: (a, b) => numberXor(a, b),
+        numberSqrt: a => numberSqrt(a),
         numberToString: n => make(numberToString(n)),
         stringToNumber: s => stringToNumber(read(s)),
         stringToBigInt: s => sized(() => stringToBigInt(read(s))),

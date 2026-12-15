@@ -63,6 +63,7 @@ export const native = {
         ['numberAnd', signature([['a', f64], ['b', f64]], f64)],
         ['numberOr', signature([['a', f64], ['b', f64]], f64)],
         ['numberXor', signature([['a', f64], ['b', f64]], f64)],
+        ['numberSqrt', signature([['a', f64]], f64)],
         ['numberToString', signature([['n', f64]], string)],
         ['stringToNumber', signature([['s', string]], f64)],
         ['stringToBigInt', mayFail(signature([['s', string]], bigint))],
