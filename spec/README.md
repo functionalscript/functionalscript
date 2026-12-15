@@ -18,7 +18,7 @@ equality (`== !=`) is not waiting for support: it stays refused
 
 The compiler accepts values ([supported value types](./values/README.md)),
 the [constants](./bindings/constants/README.md) and
-[imports](./modules/imports.md) that share them,
+[imports](./modules/imports/README.md) that share them,
 [property access](./property-access/README.md), [operators](./operators/README.md), the
 [`Number` conversion](./conversions/number/README.md),
 [`String` conversion](./conversions/string/README.md),
@@ -55,7 +55,7 @@ output.
   [template literals](./values/template-literals/README.md),
   [arrays](./values/arrays/README.md), [objects](./values/objects/README.md)
 - [Modules](./modules/README.md): [exports](./modules/exports/README.md),
-  [imports](./modules/imports.md)
+  [imports](./modules/imports/README.md)
 - [Bindings](./bindings/README.md): [constants](./bindings/constants/README.md),
   [variables](./bindings/variables/README.md),
   [destructuring](./bindings/destructuring/README.md)

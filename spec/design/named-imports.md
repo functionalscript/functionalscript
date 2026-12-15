@@ -5,7 +5,7 @@ on top of [#2245](https://github.com/functionalscript/functionalscript/pull/2245
 
 This completed proposal was originally `spec/todo/named-imports.md`. It is
 retained here with its authorization record; the supported language contract
-lives in [Importing Other Modules](../modules/imports.md).
+lives in [Importing Other Modules](../modules/imports/README.md).
 
 ## Language-design authorization
 

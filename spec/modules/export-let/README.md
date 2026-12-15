@@ -1,7 +1,7 @@
 # `export let` Is Refused
 
 **`export let` is not FunctionalScript.** `export let a = 1;` is valid JavaScript, and
-`fjs compile` refuses it by design: the demo below shows what it prints.
+`fjs compile` refuses it by design, with `unexpected token` at `let`.
 
 FunctionalScript admits local and module-level [variables](../../bindings/variables/README.md),
 but exports expose immutable values rather than live mutable bindings. Export
@@ -15,9 +15,7 @@ export let a = 1;
 export default a;
 ```
 
-The demo on this page compiles the module above with this build's `fjs compile`,
-and shows the line it prints and the token it refuses. Below that it shows what
-JavaScript answers for the same module: `1`.
+JavaScript answers `1` for the same module.
 
 ## What to Write Instead
 

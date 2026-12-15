@@ -138,7 +138,7 @@ threw in the first call.
 ## 3. Root causes
 
 **A [src].** `admitHostObjects`
-([count/module.mjs](../../../fjs/ir/l0/host/count/module.mjs)) answers
+([count/module.mjs](../../../fjs/ir/host/js/module.mjs)) answers
 `any.ir_object`'s owned box to the host as is. The recount
 ([`recountFunctions`](../../../fjs/ir/runtime/heap/module.f.js)) sets
 every count to 0, adds 1 per IR root entry (`mark_roots`) and 1 per item
@@ -310,11 +310,11 @@ already refuses (its `check`).
 
 | File | Change |
 | --- | --- |
-| `fjs/ir/l0/host/count/module.mjs` | A2: `admitHostObjects` roots, answers `{ box, handle }`; `dropAdmitted` unroots then forgets; forgets the reference if `root` traps |
+| `fjs/ir/host/js/module.mjs` | A2: `admitHostObjects` roots, answers `{ box, handle }`; `dropAdmitted` unroots then forgets; forgets the reference if `root` traps |
 | `fjs/ir/runtime/heap/module.f.js` | B1: one store in `insert_run`; C: `isIrRef` in the release `root` |
 | `fjs/ir/benchmark/proof.mjs` | the new admission shape, and the admitted arguments released (today they are never forgotten) |
 | `fjs/ir/from_fast/link/arrays.proof.mjs` | the new admission and release shape |
-| `fjs/ir/l0/host/count/proof.mjs` | the new shape, and its `admitHostObjects` / `dropAdmitted` cases rooted and released by handle |
+| `fjs/ir/host/js/proof.mjs` | the new shape, and its `admitHostObjects` / `dropAdmitted` cases rooted and released by handle |
 
 No change to Any, the linker, the checker, the IR or the WASM ABI.
 NaNVM is not involved. The cost on the normal path is one `root` and one

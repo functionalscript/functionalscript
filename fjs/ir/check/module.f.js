@@ -117,7 +117,7 @@ import { at, empty, fromEntries, setReplace } from '../../types/ordered_map/modu
 import { asInt, bool, brandOfName, brandWidth, collect, compareIn, definedBy, equal, f64, f64c, fits, inside, int, interfacesOf, isCopy, isOwn, never, product, u, unit } from '../module.f.js'
 import { quote, show } from '../print/module.f.js'
 import { checkOwned } from './owned/module.f.js'
-import { memory, ref } from '../l0/module.f.js'
+import { hostRename, memory, ref } from '../l0/module.f.js'
 import { SHORT_BIGINT, SHORT_MOST } from '../runtime/box/module.f.js'
 import { fields as stringFields } from '../runtime/string/ir.f.js'
 import { patterns as stringPatterns } from '../runtime/string/short.f.js'
@@ -1415,7 +1415,7 @@ const unbound = (name, { abi, types, constants = [], functions }) => {
         return m === undefined || sameShape(s, m) && (s.fails === true) === (m.fails === true) && s.counts === m.counts && s.returns === m.returns ? []
             : [`${name}.${f} is L0's ${own}.${f}, which is ${marked(m)}, not ${marked(s)}`]
     })
-    return abi !== mine ? `${name} says instructions, so it is L0's ${own}, of ${mine}, not of ${abi}`
+    return abi !== mine && abi !== 'fjs:host' ? `${name} says instructions, so it is L0's ${own}, of ${mine}, not of ${abi}`
         : types.length > 0 || constants.length > 0 ? `${name} says instructions, so it has no types and no constants, which the target would not make`
         : stranger !== undefined ? `${name} says instructions, and ${stranger[0]} is no function of L0's ${own}, which the target binds`
         : unlike[0] ?? null
@@ -1576,6 +1576,18 @@ const globalOf = (env, t) => {
     return d[0] === 'ok' ? d[1].carrier : null
 }
 
+/** The `Ref` pairs of the host rename, which the signature and marker checks read back to L0. */
+const refRename = hostRename.filter(([module]) => module === ref[0])
+
+/** The L0 `Ref` name of a host function, or `member` where the name is already `Ref`'s or is no `Ref` function. @type {(member: string) => string} */
+const refName = member => refRename.find(([, , host]) => host === member)?.[1] ?? member
+
+/** The ABI and member that counting-marker agreement treats as one host function. @type {(abi: string, member: string) => readonly [string, string]} */
+const sameHost = (abi, member) => {
+    const named = abi === 'fjs:host' ? refName(member) : member
+    return [named === member ? abi : ref[1].abi, named]
+}
+
 /**
  * Why two imports of the interfaces that a module imports would be one
  * import of different values, or `null` where none would: a constant and a
@@ -1622,13 +1634,18 @@ const shared = (env, loaded) => {
     ]
     // Every name of one host function says how it counts on bits alike, so that no unmarked alias calls a counting one outside a hook.
     const alias = marks.flatMap(([name, abi, member, c], j) => {
-        const other = marks.find(([, a, m, x], k) => k < j && a === abi && m === member && x !== c)
+        const [abi0, member0] = sameHost(abi, member)
+        const other = marks.find(([, a, m, x], k) => {
+            const [abi1, member1] = sameHost(a, m)
+            return k < j && abi0 === abi1 && member0 === member1 && x !== c
+        })
         return other === undefined ? [] : [`the functions ${other[0]}, which counts ${other[3]}, and ${name}, which counts ${c}, are both the import ${member} of ${abi}, and its names count on bits alike`]
     })
     // A function that is one of NaNVM's own in L0's Ref has Ref's signature, as NaNVM's host exports it.
-    const unlike = imports.flatMap(([module, { abi, functions }]) => abi !== ref[1].abi ? [] : functions.flatMap(([member, s]) => {
-        const r = ref[1].functions.find(([k]) => k === member)?.[1]
-        return r === undefined || sameShape(s, r) ? [] : [`${module}.${member} is the import ${member} of ${abi}, which L0's ${ref[0]}.${member} declares as ${shown(r)}, not ${shown(s)}`]
+    const unlike = imports.flatMap(([module, { abi, functions }]) => abi !== ref[1].abi && abi !== 'fjs:host' ? [] : functions.flatMap(([member, s]) => {
+        const named = refName(member)
+        const r = ref[1].functions.find(([k]) => k === named)?.[1]
+        return r === undefined || sameShape(s, r) ? [] : [`${module}.${member} is the import ${member} of ${abi}, which L0's ${ref[0]}.${named} declares as ${shown(r)}, not ${shown(s)}`]
     }))
     const cs = imports.flatMap(([module, { abi, constants = [] }]) => constants.map(([member, t]) => /** @type {const} */ ([`${module}.${member}`, abi, member, globalOf(env, t)])))
     /** What a module does that the loader gives it the import `member` of `abi` for, or `null` where it gives none. @type {(abi: string, member: string) => string | null} */
@@ -1675,7 +1692,10 @@ const unscoped = (env, imports, functions, locals, results, loaded = imports) =>
     const interfaces = imports.map(([name]) => name)
     const imported = interfaces.find((k, j) => interfaces.indexOf(k) !== j || k === 'self')
     const names = functions.map(([name]) => name)
-    const twice = names.find((k, j) => names.indexOf(k) !== j)
+    // A lowering asks for the type of each term that it makes over the same thousands of functions, so the
+    // common case, distinct names, is one pass, and the repeated name is looked for only where there is one.
+    const distinct = Object.keys(Object.fromEntries(names.map(k => [k, 0]))).length === names.length
+    const twice = distinct ? undefined : names.find((k, j) => names.indexOf(k) !== j)
     const iface = imports.map(checkInterface(env.imports)).find(x => x !== null)
     const field = shared(env, loaded)
     const signature = functions.map(([name, s]) => {

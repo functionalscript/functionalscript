@@ -25,7 +25,7 @@ when the task matches. Candidates, smallest useful set first:
 
 1. **Writing FunctionalScript.** The subset in brief: what `.f.js` means,
    what is allowed and refused, the module shape (`export default`, and
-   imports as [spec/modules/imports.md](../spec/modules/imports.md) admits
+   imports as [spec/modules/imports/README.md](../spec/modules/imports/README.md) admits
    them), and a link to [spec/](../spec/README.md) as the reference rather
    than a copy of it.
 2. **Testing.** Writing a `proof.f.mjs` and running `fjs test`, pointing at

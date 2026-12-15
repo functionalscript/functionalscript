@@ -27,9 +27,12 @@ helper capture signatures survive source round trips. These retained reads add n
 evaluation demand to their already established value. Unused aliases of already
 established values are removed without introducing captures. Initializers and
 assignment computations remain required even if a later write discards their
-result. A late parameter's raw argument read is established once before default
-selection; both the test
-and the alternative name that binding. The fixed prefix preserves `length`.
+result. A parameter from the first default on is a parameter past the
+function's `length`, which the function then names beside its parameters; the
+default's test and alternative both read it, and a default of `undefined` adds
+no test. Beside a rest parameter it is a parameter all the same: the rest
+array is the arguments after every parameter, the ones past the `length`
+included, so no element of it is read for a default and no slice of it made.
 
 Compound assignments retain their operator and source target until normalization.
 Eager operators establish a new version from the previous value and the right

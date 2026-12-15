@@ -1,7 +1,5 @@
 # Functions
 
-**Status:** implemented
-
 ```js
 export default (...args) => [args, args[0]];
 ```
@@ -56,19 +54,11 @@ Refused by design, each page showing what `fjs compile` prints and what to write
 
 ## Examples
 
-The compiler demo offers the programs `index` in [`module.f.js`](./module.f.js), each with its real output.
-
-The demo on this page runs [`sample.f.js`](./sample.f.js), this page's
-example as a function of one number — a function with a rest parameter: the
-argument count, and the first argument times ten — with every output `fjs
-compile` makes of it: the expression graph (EDAG), the Rust and the
-WebAssembly that Rust builds to. Its Run button calls the default export
-with `1` and `2`, as JavaScript and as WebAssembly, and shows what each call
-returned or threw.
-
 ```js
 export default (...args) => [args.length, args[0] * 10];
 ```
+
+Called with `1` it returns `[1, 10]`; called with `2`, `[1, 20]`.
 
 ## Reference
 

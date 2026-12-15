@@ -1,7 +1,5 @@
 # Parameters
 
-**Status:** implemented
-
 - Fixed names bind positional arguments; missing arguments are `undefined`.
   Extra arguments are permitted. The rest parameter is the array of arguments
   after the fixed prefix. Each invocation has its own rest array, and repeated
@@ -30,11 +28,15 @@
   the name, and `capture shadowed` at the parameter where one does, a read
   inside a function the default writes included. A body `const` that
   shadows a name a default read is refused the same way, `capture
-  shadowed`, as one that shadows a name the body read is. The parameters
-  from the first default on, and the rest parameter after them, are read
-  from the rest array, so the graph needs no node of its own: `(a = 5) =>
-  a` is `(...r) => r[0] === undefined ? 5 : r[0]`, the outputs writing that
-  lowered form ([default parameters](../../todo/3125-default-parameters.md)).
+  shadowed`, as one that shadows a name the body read is. A parameter
+  from the first default on is read as the argument it is, past the
+  function's `length`, so the graph needs no node of its own: `(a = 5) =>
+  a` is `(a = undefined) => a === undefined ? 5 : a`, the outputs writing
+  that lowered form, and a default of `undefined` is no test at all. Before
+  a rest parameter it is the same parameter, and the rest array is the
+  arguments after it, as JavaScript's is: `(a = 5, ...r) => …` is
+  `(a = undefined, ...r) => …` with the test, the graph's function saying
+  how many such parameters stand before its rest array.
 - `f.length` is the number of fixed parameters, including unused ones and
   counting a pattern as one, before the first parameter with a default,
   as JavaScript's is: `((a, b = 1, c) => 0).length` is `1`. A default
@@ -48,10 +50,7 @@
   written counted, defaulted or not: a 17th is a
   compile error, and an EDAG function whose `length` is above 16 is refused by
   every writer. Wider data reads better as an array or an object, and a rest
-  parameter still takes any number of arguments. The EDAG interpreters retain
-  the function's length, body and evaluated captures as represented values;
-  conversion to ordinary runtime callables happens at an explicit target
-  compile/load boundary ([EDAG values](../../../fjs/edag/values.md#runtime-compilation)).
+  parameter still takes any number of arguments.
 - An **empty parameter list** binds no name at all, so a body written under
   one cannot reach its arguments: the arguments array is named by the
   parameter and by nothing else, and a word the list does not spell is
@@ -63,19 +62,12 @@
 
 ## Examples
 
-The compiler demo offers the programs `parameters` in [`module.f.js`](../module.f.js), each with its real output.
-
-The demo on this page runs [`sample.f.js`](./sample.f.js), this page's
-example as a function of one number — a fixed parameter, a default and a
-rest parameter — with every output `fjs compile` makes of it: the expression
-graph (EDAG), the Rust and the WebAssembly that Rust builds to. Its Run
-button calls the default export with `1` and `4`, as JavaScript and as
-WebAssembly, and shows what each call returned or threw.
-
 ```js
 const f = (x, y = 10, ...rest) => [x, y, rest.length];
 export default (...a) => [f(a[0]), f(a[0], a[0] * 2, 7, 8)];
 ```
+
+Called with `1` it returns `[[1, 10, 0], [1, 2, 2]]`; called with `4`, `[[4, 10, 0], [4, 8, 2]]`.
 
 ## Reference
 

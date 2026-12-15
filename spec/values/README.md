@@ -1,7 +1,5 @@
 # Supported Value Types
 
-**Status:** implemented
-
 An expression is a data expression, a property access, a function, a call, an
 operator ([operators](../operators/README.md)) — a prefix `-` (negation), `~` (bitwise
 not), `!` (logical not) or `typeof`, a binary operator, `instanceof Array`
@@ -56,19 +54,11 @@ Refused by design, each page showing what `fjs compile` prints and what to write
 
 ## Examples
 
-The compiler demo offers the programs `index` in [`module.f.js`](./module.f.js), each with its real output.
-
-The demo on this page runs [`sample.f.js`](./sample.f.js), this page's
-example as a function of one number — one of each kind of value: a number, a
-string, a boolean, `null`, an array, and `typeof` a `bigint` — with every
-output `fjs compile` makes of it: the expression graph (EDAG), the Rust and
-the WebAssembly that Rust builds to. Its Run button calls the default export
-with `1` and `2`, as JavaScript and as WebAssembly, and shows what each call
-returned or threw.
-
 ```js
 export default (...a) => [a[0], "s", true, null, [a[0]], -a[0], typeof 1n];
 ```
+
+Called with `1` it returns `[1, "s", true, null, [1], -1, "bigint"]`; called with `2`, `[2, "s", true, null, [2], -2, "bigint"]`.
 
 ## Reference
 

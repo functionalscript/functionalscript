@@ -8,7 +8,7 @@
  */
 
 import { assert, assertEq, assertError, assertOk, assertStructurallySame } from '../../asserts/module.f.js'
-import { analysis, checked, identityAnalysis, itemOperand, operandsOf, ownOperandsOf, scopeHolds } from './module.f.js'
+import { analysis, argumentsRead, checked, identityAnalysis, itemOperand, operandsOf, ownOperandsOf, scopeHolds } from './module.f.js'
 import { sharedNodesOf } from '../sharing/module.f.js'
 
 /**
@@ -91,7 +91,7 @@ export const proof = {
             ['fn', ['group', [], [[0, 1], [0, 2]]], 2],
             ['fn', ['group', [], [[0, ['self']], [0, 2]]], 0],
             ['fn', ['group', [], [[0, ['self', 2]], [0, 2]]], 1],
-            ['fn', ['group', [], [[1, 0], [0, ['arg', 0]]]], 1],
+            ['fn', ['group', [], [[1, 0], [0, ['arg', 16]]]], 1],
             ['fn', ['group', [1], [[0, ['frame', 1]], [0, 2]]], 0],
             ['=>', 0, [], ['self', 0]],
         ]
@@ -276,10 +276,9 @@ export const proof = {
     },
     validation: () => {
         for (const e of /** @type {readonly Exp[]} */ ([
-            ['rest'], ['arg',0], ['=>',0,[],['arg',0]], ['=>',1,[],['arg',1]],
+            ['rest'], ['arg',0], ['=>',1,[],['arg',16]],
             ['=>',1,[],['arg',-0]], ['=>',1,[],['arg',-1]], ['=>',1,[],['arg',0.5]],
             ['=>',1,[],['arg',Infinity]], ['=>',1,[],['args']],
-            ['=>',1,[],['=>',0,[['arg',0],['rest']],['arg',0]]],
             // a frame slot read outside a function, and one whose index is
             // no canonical index
             ['frame',0], ['[]',[['frame',0]]],
@@ -299,6 +298,14 @@ export const proof = {
         // a nested body's index is checked against that function's slots,
         // not its parent's
         assertEq(assertError(checked(assertOk(analysis(['=>',0,[['[]',[]],['{}',[]]],['=>',0,[['frame',1]],['frame',1]]])))), 'invalid frame slot index or scope')
+        // an argument is read by its index whatever the function's `length`,
+        // nested or not: one past it is `undefined` where the call passed
+        // fewer, and the limit on a `length` is the limit on an index
+        for (const e of /** @type {readonly Exp[]} */ ([
+            ['=>',0,[],['arg',0]], ['=>',1,[],['arg',1]], ['=>',0,[],['arg',15]],
+            ['=>',1,[],['=>',0,[['arg',0],['rest']],['arg',0]]],
+        ])) { assertOk(checked(assertOk(analysis(e)))) }
+        assertEq(assertError(checked(assertOk(analysis(['=>',16,[],['arg',16]])))), 'invalid argument index or scope')
         // a function's `length` is at most 16, nested or not
         assertOk(checked(assertOk(analysis(['=>',16,[],['arg',15]]))))
         for (const e of /** @type {readonly Exp[]} */ ([
@@ -321,12 +328,15 @@ export const proof = {
             // Captured functions are not part of the selected body's code.
             [['=>', 0, [['=>', 0, [], ['arg', 0]], ['=>', 17, [], 1]], ['frame', 0]], null],
             [['=>', 17, [], 1], 'a function length above 16'],
-            [['=>', 1, [], ['arg', 1]], 'invalid fixed parameter index or scope'],
+            [['=>', 1, [], ['arg', 1]], null],
+            [['=>', 1, [], ['arg', 16]], 'invalid argument index or scope'],
             [['=>', 0, [], ['frame', 0]], 'invalid frame slot index or scope'],
             [['=>', 0, [], ['args']], 'module args in a function'],
             [['=>', 1, [], ['=>', 0, [['arg', 0]], ['frame', 0]]], null],
-            [['=>', 0, [], ['=>', 0, [['arg', 0]], 1]], 'invalid fixed parameter index or scope'],
-            [['=>', 0, [], ['=>', 0, [], ['arg', 0]]], 'invalid fixed parameter index or scope'],
+            [['=>', 0, [], ['=>', 0, [['arg', 0]], 1]], null],
+            [['=>', 0, [], ['=>', 0, [], ['arg', 0]]], null],
+            [['=>', 0, [], ['=>', 0, [['arg', 16]], 1]], 'invalid argument index or scope'],
+            [['=>', 0, [], ['=>', 0, [], ['arg', 16]]], 'invalid argument index or scope'],
             [['=>', 0, [], ['=>', 17, [], 1]], 'a function length above 16'],
         ])) {
             const a = an(e)
@@ -337,16 +347,61 @@ export const proof = {
         }
         // Selecting a nested function ignores errors in its enclosing code,
         // while whole-program binding validation still reports them.
-        const a = an(['=>', 1, [], ['[]', [['arg', 1], ['=>', 1, [['arg', 0]], ['arg', 0]]]]])
+        const a = an(['=>', 1, [], ['[]', [['arg', 16], ['=>', 1, [['arg', 0]], ['arg', 0]]]]])
         const nested = a.nodes.findIndex(n => n[0] === '=>')
         assertEq(assertOk(checked(a, nested)), a)
-        assertEq(assertError(checked(a)), 'invalid fixed parameter index or scope')
+        assertEq(assertError(checked(a)), 'invalid argument index or scope')
     },
 
     invalidLength: () => {
         for (const length of [-0, -1, 0.5, NaN, Infinity]) {
             assertEq(assertError(analysis(['=>', length, [], 1])), 'invalid function length')
         }
+    },
+
+    // A function's `option`, and a group member's, is a positive index:
+    // a function with no parameter between its `length` and its rest
+    // array has none, and neither has one that reads no rest array. The
+    // limit on a `length` is on both numbers together.
+    option: () => {
+        /** @type {(option: number) => Exp} */
+        const member = option => ['fn', ['group', [], [[0, 1], [1, ['rest'], option]]], 0]
+        for (const option of [0, -0, -1, 0.5, NaN, Infinity]) {
+            assertEq(assertError(analysis(['=>', 1, [], ['rest'], option])), 'invalid function option')
+            assertEq(assertError(analysis(member(option))), 'invalid function option')
+        }
+        // the `length` is refused first
+        assertEq(assertError(analysis(['=>', -1, [], ['rest'], 0])), 'invalid function length')
+        for (const e of /** @type {readonly Exp[]} */ ([
+            ['=>', 9, [], ['rest'], 7], ['=>', 0, [], ['rest'], 16], member(15), ['=>', 0, [], ['=>', 15, [], ['rest'], 1]],
+        ])) { assertOk(checked(assertOk(analysis(e)))) }
+        for (const e of /** @type {readonly Exp[]} */ ([
+            ['=>', 9, [], ['rest'], 8], ['=>', 0, [], ['rest'], 17], member(16), ['=>', 0, [], ['=>', 16, [], ['rest'], 1]],
+        ])) { assertEq(assertError(checked(assertOk(analysis(e)))), 'more than 16 parameters before the rest') }
+        assertEq(assertError(checked(assertOk(analysis(['=>', 17, [], ['rest'], 1])))), 'a function length above 16')
+        // it says where the rest array starts, so only a function that
+        // reads `['rest']` in its own scope has one: a nested function's
+        // array is not its own, a slot's is its creator's, and a group
+        // member answers for itself
+        for (const e of /** @type {readonly Exp[]} */ ([
+            ['=>', 1, [], ['arg', 1], 1],
+            ['=>', 1, [], ['=>', 0, [], ['rest']], 1],
+            ['=>', 0, [], ['=>', 1, [['rest']], ['frame', 0], 1]],
+            ['fn', ['group', [], [[0, 1, 1], [1, ['rest']]]], 0],
+        ])) { assertEq(assertError(checked(assertOk(analysis(e)))), 'an option on a function without a rest array') }
+        assertOk(checked(assertOk(analysis(['=>', 1, [], ['=>', 0, [['rest']], ['frame', 0]], 1]))))
+        // the limit is refused first
+        assertEq(assertError(checked(assertOk(analysis(['=>', 16, [], 1, 1])))), 'more than 16 parameters before the rest')
+        // the table keeps it, and so does the expression an entry stands
+        // for, whichever way the table was built
+        const e = /** @type {const} */ (['[]', [['=>', 1, [['args']], ['[]', [['arg', 1], ['rest']]], 2], member(3)]])
+        const { nodes, exps } = assertOk(analysis(e))
+        assertStructurallySame(nodes.filter(node => node[0] === '=>' || node[0] === 'group'), [
+            ['=>', 1, [['#', 0]], ['#', 3], 2],
+            ['group', [], [[0, 1], [1, ['#', 5], 3]]],
+        ])
+        assertStructurallySame(exps.at(-1), e)
+        assertEq(assertOk(identityAnalysis(e)).exps.at(-1), e)
     },
 
     firstProblem: () => {
@@ -526,6 +581,20 @@ export const proof = {
         assert(scopeHolds(a, 'self')(2))
         assert(!scopeHolds(a, 'rest')(2))
         assert(!scopeHolds(a, 'arg')(4))
+    },
+    // How many arguments a function reads is one more than the highest
+    // index its own body reads, whatever its `length` and whatever a
+    // function nested in it reads; each member of a group has its own.
+    argumentsRead: () => {
+        const a = an(['=>', 1, [], ['[]', [['arg', 2], ['arg', 0], ['=>', 3, [['arg', 1]], ['arg', 5]], ['=>', 2, [], 1]]]])
+        const read = argumentsRead(a)
+        const [inner, none, outer] = a.nodes.flatMap((node, i) => node[0] === '=>' ? [i] : [])
+        assertEq(read(outer), 3)
+        assertEq(read(inner), 6)
+        assertEq(read(none), 0)
+        const g = assertOk(analysis(['fn', ['group', [], [[2, ['arg', 0]], [0, ['[]', [['arg', 3], ['arg', 1]]]], [1, 7]]], 0]))
+        const group = g.nodes.findIndex(node => node[0] === 'group')
+        assertStructurallySame([0, 1, 2].map(member => argumentsRead(g)(group, member)), [1, 4, 0])
     },
     // Every node kind and every step, walked in written order — the shapes
     // `order`, `access`, `calls` and `scope` do not reach.

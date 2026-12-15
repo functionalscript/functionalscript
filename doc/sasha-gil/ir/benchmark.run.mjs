@@ -1,7 +1,7 @@
 // @ts-nocheck
 // The benchmark of benchmark.md: lowers fjs/ir/benchmark/programs.f.js with no
 // signature table, links the bodies of L1 that they reach, and times each
-// program as WASM on the JavaScript (counting) host, beside the program
+// program as WASM on the JavaScript host, beside the program
 // itself as JavaScript runs it. benchmark.typed.mjs is lowered with
 // `n: f64` and timed as plain WASM. It is a prototype, not part of the build.
 // NaNVM's .wasm is no host any more (no-Rust 7e); benchmark.md keeps its
@@ -25,7 +25,7 @@ import { lower } from '../../../fjs/ir/from_fast/module.f.js'
 import { errorTable } from '../../../fjs/ir/from_fast/link/module.f.js'
 import { l1Runtime, l1Whole, sourceOf } from '../../../fjs/ir/from_fast/testlib.f.js'
 import { lifetime } from '../../../fjs/ir/lifetime/module.f.js'
-import { counting } from '../../../fjs/ir/l0/host/count/module.mjs'
+import { jsHost } from '../../../fjs/ir/host/js/module.mjs'
 import { loadAdmitting } from '../../../fjs/ir/l0/host/load.mjs'
 import { f64, signature } from '../../../fjs/ir/module.f.js'
 import { emitA, emitB, v1EnabledTags } from '../../../fjs/ir/runtime/string/short.f.js'
@@ -93,8 +93,8 @@ const time = (f, budget = mode === 'table' ? 500 : 3000) => {
     return samples[samples.length >> 1] * 1e6
 }
 
-/** The counting host, of its layout and string emission. */
-const count = (values, d = 0, e = 0, se = emitA, sc = 0) => counting(values, d, e, se, sc)
+/** The JavaScript host, of its layout and string emission. */
+const count = (values, d = 0, e = 0, se = emitA, sc = 0) => jsHost(values, d, e, se, sc)
 
 /** A host whose L0 imports count their calls into `tally`. */
 const tallied = (make, tally) => (values, d, e, se, sc) => {
@@ -126,7 +126,7 @@ const fmt = ns => ns >= 1e6 ? `${(ns / 1e6).toFixed(2)} ms` : ns >= 1e3 ? `${(ns
 const table = () => {
     const { exports } = new WebAssembly.Instance(plain, {})
     console.log(`emit ${emitLabel} (${stringEmit.kind}${emitLabel === 'B' ? `, tags ${v1EnabledTags.join('/')}` : ''})`)
-    console.log('| Program | JavaScript | Typed IR as WASM | IR on the counting host | Counting / JavaScript |')
+    console.log('| Program | JavaScript | Typed IR as WASM | IR on the JavaScript host | Counting / JavaScript |')
     console.log('| --- | --- | --- | --- | --- |')
     for (const [name, args] of cases) {
         const expected = programs[name](...args)
@@ -182,7 +182,7 @@ const l0 = () => {
         ]
     }
     const values = [1.5, 'abc', { a: 1 }]
-    rows(counting(values)).forEach(([k, f]) => console.log(`| ${k} | ${t(f).toFixed(1)} ns |`))
+    rows(jsHost(values)).forEach(([k, f]) => console.log(`| ${k} | ${t(f).toFixed(1)} ns |`))
 }
 
 const profile = () => {

@@ -237,8 +237,10 @@ imports of one module being one node. A module the export reaches entirely
 has no comma.
 A function is `['=>', length, slots, body]`, where `length` is nonnegative
 integer metadata (negative zero is invalid), not an operand. The body opens
-its own scope: `['arg', N]` reads fixed position `N < length`, and `['rest']`
-reads the invocation's rest array. Repeated rest reads share that array.
+its own scope: `['arg', N]` reads argument `N` of the invocation, past
+`length` too, where a parameter with a default is, and `['rest']`
+reads the invocation's rest array, which starts at `length`. Repeated rest
+reads share that array.
 `['args']` remains the module import binding and is invalid in a function
 body. A function's frame is evaluated in the enclosing scope. A reference to a `const`, an import, an enclosing function's
 parameter or an enclosing body's `const` is a capture: the slots are

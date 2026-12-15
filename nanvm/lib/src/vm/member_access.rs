@@ -10,7 +10,7 @@
 
 use crate::{
     common::sized_index::SizedIndex,
-    vm::{Any, Index, Number, String, ToAny, error, throw},
+    vm::{Any, Index, Number, String, ToAny, error, known_strings, throw},
 };
 
 /// Check the receiver for the `TypeError` a nullish value throws —
@@ -27,9 +27,14 @@ pub(crate) fn undefined_if_absent(v: Option<Any>) -> Any {
     v.unwrap_or_else(Any::undefined)
 }
 
-/// The one name every indexed receiver and a function answer besides their
-/// indices: `Array`'s, `String`'s and `Function`'s `.length`.
-pub(crate) const LENGTH: &str = "length";
+/// Whether a key is the one name every indexed receiver and a function
+/// answer besides their indices: `Array`'s, `String`'s and `Function`'s
+/// `.length`. The name is the VM's own descriptor of it, which a compiled
+/// module reuses for its literal, so the two compare by address; a key built
+/// while the program runs is compared by its code units.
+pub(crate) fn is_length(key: &String) -> bool {
+    *key == String::from_static(&known_strings::LENGTH)
+}
 
 /// `container[key]` for an indexed receiver: an in-bounds index — given as
 /// a `Number` or its canonical decimal string — is `read`, the string key
@@ -71,7 +76,7 @@ fn indexed_name<T: SizedIndex<u32>>(
     key: &String,
     read: impl FnOnce(&T, u32) -> Any,
 ) -> Option<Any> {
-    if key.is_str(LENGTH) {
+    if is_length(key) {
         Some(Number::from(container.length()).to_any())
     } else {
         indexed_entry(container, key, read)
@@ -170,7 +175,6 @@ mod tests {
 
     #[test]
     fn typed_keys_match_value_keys_on_each_receiver() {
-        static LENGTH: StaticString = ascii("length");
         static LEADING_ZERO: StaticString = ascii("01");
         let array = [true.to_any(), false.to_any()].to_array();
         let text = String::from_utf8("😀");
@@ -184,9 +188,14 @@ mod tests {
             assert_eq!(function.member_index(key), function.member_access(&value));
             assert_eq!(object.member_index(key), object.member_access(&value));
         };
-        for name in [&known_strings::ZERO, &LEADING_ZERO, &LENGTH] {
+        for name in [&known_strings::ZERO, &LEADING_ZERO, &known_strings::LENGTH] {
             check(Index::String(name), String::from_static(name).into());
         }
+        // The name is the VM's own descriptor, found by its address.
+        let length = Index::String(&known_strings::LENGTH);
+        assert_eq!(array.member_index(length), Some(2.0.to_any()));
+        assert_eq!(text.member_index(length), Some(2.0.to_any()));
+        assert_eq!(function.member_index(length), Some(1.0.to_any()));
         for i in [0, 1, 2, u32::MAX] {
             check(Index::Element(i), Number::from(i).to_any());
         }

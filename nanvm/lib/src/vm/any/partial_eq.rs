@@ -20,12 +20,6 @@ impl Any {
             _ => self == other,
         }
     }
-
-    /// Whether `self` is the string `s`, compared without building a VM
-    /// string from `s` — a key against a built-in name.
-    pub(crate) fn is_str(&self, s: &str) -> bool {
-        matches!(self, Self::String(k) if k.is_str(s))
-    }
 }
 
 #[cfg(test)]
@@ -62,15 +56,5 @@ mod tests {
         assert!(o.same_value(&o.clone()));
         assert!(!o.same_value(&[].to_object().to_any()));
         assert!(!n(1.0).same_value(&BigInt::from(1u64).to_any()));
-    }
-
-    #[test]
-    fn is_str() {
-        let s: Any = String::from_utf8("at").into();
-        assert!(s.is_str("at"));
-        assert!(!s.is_str("a"));
-        assert!(!s.is_str("ats"));
-        let n: Any = 0.0.to_any();
-        assert!(!n.is_str("0"));
     }
 }

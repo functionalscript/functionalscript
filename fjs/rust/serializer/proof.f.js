@@ -208,6 +208,32 @@ export const proof = {
         assert(itself.includes('Any::call_refs(&Function::from_static(_descriptor).to_any(), &[&f64_any('), itself)
         assert(text(['()', 1, []]).startsWith('Any::call_refs(&f64_any('))
     },
+    // A function's `length` is the count it names where it names one, for
+    // a function that captures nothing and for one that captures: a
+    // parameter past it is read by its index, as every parameter is.
+    namedLength: () => {
+        const captured = 9
+        /** @type {PreparedFunction} */
+        const late = { ...fn, parameters: [x, rest], rest: null, self: null, body: yielding([['array', [['ref', x], ['ref', rest]]]]) }
+        for (const [value, length] of /** @type {readonly (readonly [PreparedFunction, number])[]} */ ([[late, 2], [{ ...late, length: 1 }, 1], [{ ...late, length: 0 }, 0]])) {
+            const constant = print([], ['function', value])
+            assert(constant.includes('[Any::argument(_args, 0), Any::argument(_args, 1)]') && constant.includes(`}, length: ${length}, text: `), constant)
+            const closure = print([['define', y, ['+', 1]]], ['function', { ...value, captures: [{ binding: captured, value: ['ref', y] }], body: yielding([['array', [['ref', captured], ['ref', rest]]]]) }])
+            assert(closure.includes('[_frame.item(0), Any::argument(_args, 1)]') && closure.includes(`} fjs_0 }, ${length}, [`), closure)
+        }
+    },
+    // A rest array is the arguments after the parameters, the ones past
+    // the `length` included.
+    restAfterParameters: () => {
+        /** @type {BindingId} */
+        const second = 9
+        /** @type {PreparedFunction} */
+        const all = { ...fn, parameters: [x, second], self: null, body: yielding([['array', [['ref', x], ['ref', second], ['ref', rest]]]]) }
+        for (const [value, length] of /** @type {readonly (readonly [PreparedFunction, number])[]} */ ([[{ ...all, length: 1 }, 1], [all, 2]])) {
+            const constant = print([], ['function', value])
+            assert(constant.includes('Any::rest(_args, 2)') && constant.includes(`}, length: ${length}, text: `), constant)
+        }
+    },
     /**
      * A member access only reads its receiver, and its chain holds the
      * receiver until it ends. A slot is lent to it. A local is read in place

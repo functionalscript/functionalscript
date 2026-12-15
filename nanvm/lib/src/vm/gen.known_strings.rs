@@ -49,6 +49,7 @@ pub static TRIM: StaticString = ascii("trim");
 pub static TRIM_END: StaticString = ascii("trimEnd");
 pub static TRIM_START: StaticString = ascii("trimStart");
 pub static WITH: StaticString = ascii("with");
+pub static LENGTH: StaticString = ascii("length");
 pub static EMPTY: StaticString = ascii("");
 pub static UNDEFINED: StaticString = ascii("undefined");
 pub static BOOLEAN: StaticString = ascii("boolean");
