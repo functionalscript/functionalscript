@@ -2,7 +2,7 @@ import { assertEq, assertOk } from '../../asserts/module.f.js'
 import { ARRAY, BIGINT, BOOLEAN, FUNCTION, NULL, NUMBER, OBJECT, STRING, UNDEFINED, kind as viewKind } from '../../wasm/runtime/l0/module.f.js'
 import { check } from '../check/module.f.js'
 import { show } from '../print/module.f.js'
-import { any, kinds, l0, memory, units } from './module.f.js'
+import { any, hostRename, kinds, l0, memory, units } from './module.f.js'
 
 export const proof = {
     // The variants of `any` are the L0 view's kinds in the order of its tags, which `kind` answers.
@@ -84,4 +84,7 @@ export const proof = {
             'make_string(p: u(32), n: u(31)) -> any.only(string) undefined undefined')
         assertEq(assertOk(check({ imports: [...l0, units], functions: [], exports: [] })).imports.map(([k]) => k).join(), 'Any,String,BigInt,Containers,Functions,Units')
     },
+    // A linked program renames these L0 functions, and no others.
+    hostRename: () => assertEq(hostRename.map(([module, name, host]) => `${module}.${name}:${host}`).join(' '),
+        'Ref.dup_ref:fn_dup Ref.drop_ref:fn_drop Ref.same_ref:fn_same Functions.length:fn_length Functions.text:fn_text Functions.call:fn_call'),
 }

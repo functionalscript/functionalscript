@@ -5,7 +5,7 @@
  * @import { Module, Term } from '../types.ts'
  */
 
-import { and, call, eq, equal, fn, get, hint, if_, match, n, only, or, seal, sealed, shl, shr, u, unit, make, unseal } from '../module.f.js'
+import { and, call, eq, fn, get, hint, if_, match, n, only, or, seal, sealed, shl, shr, u, unit, make, unseal } from '../module.f.js'
 
 /** @type {Layout} */
 export const packetA = ['A', 32, 0xan, 4, 12, 16]
@@ -37,16 +37,20 @@ export const packet = sealed('Wire', 'Packet')
 export const left = only(packet, 'A')
 export const right = only(packet, 'B')
 
+/** @type {Term} */
+const bits = unseal(get('v'))
+
+/** @type {Term} */
+const readBody = match(get('v'), [
+    [['A'], 'x', call('self', 'readA', [get('x')])],
+    [null, 'y', call('self', 'readB', [get('y')])],
+])
+
 /** Hand-authored control and checked descriptor share the sealed interface.
- * @type {(a: Layout, b: Layout, manual: boolean) => Module | null}
+ * The pair is fixed as `packetA` then `packetB`.
+ * @type {(manual: boolean) => Module}
  */
-export const compose = (a, b, manual) => {
-    if (!disjoint(a, b) || !equal(a, packetA) || !equal(b, packetB)) { return null }
-    const bits = unseal(get('v'))
-    const read = match(get('v'), [
-        [['A'], 'x', call('self', 'readA', [get('x')])],
-        [null, 'y', call('self', 'readB', [get('y')])],
-    ])
+export const compose = manual => {
     return {
         imports: [],
         defines: { name: 'Wire', types: [['Packet', { variants: ['A', 'B'], carrier: 'i32', kind: 'kind',
@@ -54,18 +58,18 @@ export const compose = (a, b, manual) => {
         functions: [
             ['dup', fn([['x', u(32)]], u(32), x => x)],
             ['drop', fn([['x', u(32)]], unit, make([]))],
-            ['kind', fn([['v', packet]], u(1), if_(manual ? eq(shr(bits, n(28n)), n(0xan)) : holds(a, bits), n(0n), n(1n)))],
-            ['raw', fn([['w', u(32)]], u(2), w => if_(holds(a, w), n(0n), if_(holds(b, w), n(1n), n(2n))))],
-            ['makeA', fn([['x', u(a[4])], ['y', u(a[5])]], left, (x, y) => seal(left,
-                manual ? or(or(n(0xa000_0000n), shl(x, n(16n))), y) : pack(a, x, y)))],
-            ['makeB', fn([['x', u(b[4])], ['y', u(b[5])]], right, (x, y) => seal(right,
-                manual ? or(or(n(0xb000_0000n), shl(x, n(8n))), y) : pack(b, x, y)))],
+            ['kind', fn([['v', packet]], u(1), if_(manual ? eq(shr(bits, n(28n)), n(0xan)) : holds(packetA, bits), n(0n), n(1n)))],
+            ['raw', fn([['w', u(32)]], u(2), w => if_(holds(packetA, w), n(0n), if_(holds(packetB, w), n(1n), n(2n))))],
+            ['makeA', fn([['x', u(packetA[4])], ['y', u(packetA[5])]], left, (x, y) => seal(left,
+                manual ? or(or(n(0xa000_0000n), shl(x, n(16n))), y) : pack(packetA, x, y)))],
+            ['makeB', fn([['x', u(packetB[4])], ['y', u(packetB[5])]], right, (x, y) => seal(right,
+                manual ? or(or(n(0xb000_0000n), shl(x, n(8n))), y) : pack(packetB, x, y)))],
             ['injectA', fn([['v', left]], packet, get('v'))],
             ['injectB', fn([['v', right]], packet, get('v'))],
             ['readA', hint({ inline: 'always' }, fn([['v', left]], u(16), and(bits, n(0xffffn))))],
             ['readB', hint({ inline: 'always' }, fn([['v', right]], u(8), and(bits, n(0xffn))))],
             ['tag', fn([['v', packet]], u(1), call('self', 'kind', [get('v')]))],
-            ['read', fn([['v', packet]], u(16), read)],
+            ['read', fn([['v', packet]], u(16), readBody)],
         ],
         exports: ['tag', 'raw', 'makeA', 'makeB', 'injectA', 'injectB', 'read'],
     }

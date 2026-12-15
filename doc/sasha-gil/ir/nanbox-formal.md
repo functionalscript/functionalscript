@@ -106,3 +106,65 @@ Open: full constructor/checker audit, actual crossing paths, exact
 JS handle allocation policy, all selected provider configurations,
 and classifier agreement proof. No repository CI/proofs run; no
 claim that the entire ABI is verified. No changes to Codex branches.
+
+
+## N2 independent reproduction (2026-12-14)
+
+Re-executed the following standalone Python 3.10+ calculation from the
+N1 inventory on the research branch. The inventory is a research document,
+not a file at the historical runtime snapshot. This reproduces the
+arithmetic, not the extraction of constants from runtime source.
+
+```python
+from itertools import combinations
+
+full = (1 << 64) - 1
+cubes = []
+
+def add(mask, value):
+    assert value & mask == value
+    cubes.append((mask, value))
+
+for i in range(62, 51, -1):
+    mask = ((1 << (63 - i)) - 1) << i
+    add(mask, mask ^ (1 << i))
+
+for value in [
+    0x7ff0000000000000, 0xfff0000000000000,
+    0x7ff8000000000000, 0x7ff0000000000010,
+    0xfff0000000000010, 0x7ff0000000000020,
+    0x7ff0000000000030,
+]:
+    add(full, value)
+
+for mask, value in [
+    (0xffffffffffffffff, 0x7ff0000000000008),
+    (0xffffffffff0000ff, 0x7ff0000000000018),
+    (0xffffff00000000ff, 0x7ff0000000000028),
+    (0xfff000000000000f, 0x7ff0000000000004),
+    (0xfffffff0000000ff, 0x7ff0000000000048),
+    (0xfffff800000000ff, 0x7ff0000000000058),
+    (0xfffc0000000000ff, 0x7ff0000000000068),
+    (0xfff0000000000007, 0xfff0000000000004),
+    (0xfff000000000000f, 0x7ff000000000000c),
+]:
+    add(mask, value)
+
+add(0xfff0000000000001, 0x7ff0000000000001)
+for i in range(51, 0, -1):
+    add(full ^ ((1 << i) - 2), 0xfff0000000000001 | (1 << i))
+
+for k in range(4, 14):
+    mask = 0xffff000000000003 if k < 9 else 0xffff000000000007
+    add(mask, 0x7ff0000000000002 | (k << 48))
+
+add(0xffffffff00000007, 0xfff9000000000002)
+assert len(cubes) == 90
+assert all((v ^ w) & m & n for (m, v), (n, w) in combinations(cubes, 2))
+print(len(cubes), len(list(combinations(cubes, 2))),
+      sum(1 << (64 - m.bit_count()) for m, v in cubes))
+```
+
+Observed output: `90 4005 18443898577076944903`.
+No repository test or provider validity proof is implied. N3 synthesis
+reproduction and N4 crossing audit remain separate tasks.
