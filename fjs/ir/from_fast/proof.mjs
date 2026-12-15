@@ -84,6 +84,7 @@ import * as entryPrograms from './entries.f.js'
 import * as refMapPrograms from './refmaps.f.js'
 import * as staticPrograms from './statics.f.js'
 import * as foldPrograms from './folds.f.js'
+import { runtime as jsRuntime } from '../../js/runtime/module.f.js'
 import * as spreads from './spreads.f.js'
 import * as programs from './programs.f.js'
 import * as records from './records.f.js'
@@ -1906,8 +1907,8 @@ export const proof = {
     refMapsRun: () => runPrograms(fromRefMaps(), refMapPrograms, ['setRead']),
     refMapsRunDebug: () => runPrograms(fromRefMaps(true), refMapPrograms, ['setRead']),
     // The statics as a program calls them and reads them as values, with release and debug heaps alike.
-    staticsRun: () => runPrograms(fromStatics(), staticPrograms, ['properties', 'fromEntries', 'maths', 'units', 'asValues']),
-    staticsRunDebug: () => runPrograms(fromStatics(true), staticPrograms, ['properties', 'fromEntries', 'maths', 'units', 'asValues']),
+    staticsRun: () => runPrograms(fromStatics(), staticTwins, ['properties', 'fromEntries', 'maths', 'units', 'asValues']),
+    staticsRunDebug: () => runPrograms(fromStatics(true), staticTwins, ['properties', 'fromEntries', 'maths', 'units', 'asValues']),
     // The common runtime's fold as a program calls it, with release and debug heaps alike: a step's throw, and a
     // source that is no array or string, throw as JavaScript's do.
     foldsRun: () => {
