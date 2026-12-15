@@ -67,6 +67,7 @@ import { native } from '../native/module.f.js'
 import { print } from '../print/module.f.js'
 import { iface as arraysIface } from '../runtime/containers/module.f.js'
 import { edges, held, product, run, spellings } from '../wasm/testlib.mjs'
+import { error as l1Error } from '../../wasm/runtime/l1/error/module.f.js'
 import { keySources, value, withFunction } from '../../wasm/runtime/l1/parity/testlib.mjs'
 import * as helpers from './helpers.f.js'
 import { errorTable, linkedAnyEntryNames, linkedAnyHostNames, linkedHeapHostNames } from './link/module.f.js'
@@ -2011,6 +2012,12 @@ export const proof = {
     // `BigInt` of the values JavaScript converts, with release and debug heaps alike.
     toBigIntRun: () => runPrograms(fromToBigInt(), toBigIntPrograms, ['big', 'wide']),
     toBigIntRunDebug: () => runPrograms(fromToBigInt(true), toBigIntPrograms, ['big', 'wide']),
+    // a number past the short range that has a fraction throws L1's error, as JavaScript's `RangeError` says it does
+    toBigIntFraction: () => {
+        /** @type {() => never} */
+        const fraction = () => { throw l1Error.numberToBigint }
+        run(fromToBigInt(), { big: fraction, wide: fraction, fraction }, { big: [], wide: [], fraction: [[]] })
+    },
     // The `in` operator of keys the parser admits, with release and debug heaps alike.
     insRun: () => runPrograms(fromIns(), inPrograms, ['has', 'guarded']),
     insRunDebug: () => runPrograms(fromIns(true), inPrograms, ['has', 'guarded']),
