@@ -63,3 +63,30 @@ export const sumUntil = xs => {
     }
     return acc
 }
+
+/**
+ * A `break` in an arm of an `if` whose arms both go on: what follows the
+ * `if` is lowered once, after it, and the `break` leaves the loop from
+ * before the end of its body.
+ *
+ * @type {(h: number) => number}
+ */
+export const leftEarly = h => {
+    let x = h
+    let n = 0
+    while (true) {
+        if (x > 100) {
+            if (x > 1000) {
+                break
+            }
+            n = n + 1
+        } else {
+            n = n + 2
+        }
+        x = x + 7
+        if (n > 50) {
+            break
+        }
+    }
+    return n + x
+}
