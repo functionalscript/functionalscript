@@ -11,6 +11,8 @@ import {
 } from './module.f.js'
 import { entry, hasEntry } from '../../../types/object/entry/module.f.js'
 import { empty } from '../../../types/ref_map/module.f.js'
+import { runtime } from '../../../js/runtime/module.f.js'
+import { error } from './error/module.f.js'
 import { structurallySame } from '../../../types/object/structurally_same/module.f.js'
 
 /** A function value. @type {(a: unknown) => unknown} */
@@ -400,7 +402,19 @@ export const proof = {
         for (const r of receiving) { same(objectEntries(r), Object.entries(/** @type {object} */ (r)), 'receivers') }
         const pairsOf = /** @type {const} */ ([[], [['a', 1], ['b', 2], ['a', 3]], [[1, 'x'], [-0, 'z']], [{ 0: 'k', 1: 'v' }], [[]], [['k']], [[true, 1], [null, 2], [undefined, 3], [5n, 4], [1.5, 5]]])
         for (const e of pairsOf) { same(objectFromEntries(e), Object.fromEntries(/** @type {never} */ (e)), `${e.length} entries`) }
-        same(objectFromEntries('') , {}, 'empty string')
+    },
+    // `objectFromEntries` answers what the common runtime's `Object.fromEntries` body answers, and throws its
+    // texts (in `throw` below) of a value that is not an array and of an entry that is not an object.
+    fromEntriesAsRuntime: () => {
+        const fromEntries = /** @type {(v: unknown) => unknown} */ (runtime.static('Object.fromEntries'))
+        const inputs = /** @type {readonly unknown[]} */ ([
+            [], [['a', 1], ['b', 2], ['a', 3]], [[1, 'x'], [-0, 'z']], [{ 0: 'k', 1: 'v' }], [[]], [['k']],
+            [[true, 1], [null, 2], [undefined, 3], [5n, 4], [1.5, 5]],
+            [f], [[f, 1]], [[[1, [2, 3]], 'a']], [[{}, 'o']], [[{ toString: () => 'k' }, 1]],
+        ])
+        for (const v of inputs) { assert(structurallySame(objectFromEntries(v), fromEntries(v)), String(v)) }
+        assertEq(error.fromEntriesNotAnArray, 'Object.fromEntries: not an array')
+        assertEq(error.fromEntriesEntry, 'Object.fromEntries: an entry is not an object')
     },
     // `tryFold` answers as the common runtime's body: a stop's result at once, else `complete` of the last state.
     tryFold: () => {
@@ -420,8 +434,10 @@ export const proof = {
         objectFromEntriesNumber: () => { objectFromEntries(1) },
         objectFromEntriesItem: () => { objectFromEntries([1]) },
         objectFromEntriesString: () => { objectFromEntries(['ab']) },
-        objectFromEntriesFunction: () => { objectFromEntries([f]) },
-        objectFromEntriesObjectKey: () => { objectFromEntries([[[1], 2]]) },
+        objectFromEntriesEmptyString: () => { objectFromEntries('') },
+        objectFromEntriesObject: () => { objectFromEntries({ 0: ['a', 1] }) },
+        objectFromEntriesNull: () => { objectFromEntries([null]) },
+        objectFromEntriesObjectKeyThrows: () => { objectFromEntries([[{ toString: () => ({}) }, 1]]) },
         mathMaxBigint: () => { mathMax([1n]) },
         fromCharCodeNotArray: () => { fromCharCode(0x61) },
         fromCharCodeBigInt: () => { fromCharCode([1n]) },
