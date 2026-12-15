@@ -2102,6 +2102,8 @@ export const proof = {
     loopNarrowing: () => {
         assertEq(loopOf('i === 0 ? a : b').includes('loop L0 (#2: any = #1,'), true)
         assertEq(loopOf('[b, i]').includes('loop L0 (#2: any.only(array) = #1,'), true)
+        // A state of plain `any` is not narrowed: it is lowered once, as it is.
+        assertEq(program('export const f = (a, b) => {\n    let s = a\n    let i = 0\n    while (i < 2) {\n        s = b\n        i = i + 1\n    }\n    return s\n}').includes('loop L0 (#1: any = p0, #2: f64 = 0.0)'), true)
     },
     // The originals of slice 11c, which the host proof runs against what the lowering makes of them.
     // The records pass: a loop's state that is only read back by its keys is
