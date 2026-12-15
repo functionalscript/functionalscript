@@ -1,7 +1,10 @@
 /**
  * Types of the B1 composition-private bridge experiment
  * ([spec at 887bca52](https://github.com/functionalscript/functionalscript/blob/887bca52288a21f44146486b38bfd4bb834fe8da/doc/sasha-gil/ir/composition-private-bridge-experiment.md)).
+ *
+ * @module
  */
+
 import type { Interface, Module } from '../types.ts'
 import type { Layout } from '../encoded-v2/types.ts'
 import type { Module as WasmModule } from '../../media/wasm/types.ts'
