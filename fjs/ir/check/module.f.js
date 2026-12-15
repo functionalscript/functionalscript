@@ -517,20 +517,9 @@ const unsealType = (env, args) => {
     return why !== null ? error(why) : ok(carrierBits(env, a))
 }
 
-/**
- * A module's `release` type: its carrier's bits, of one owned value of a
- * linear type that it defines, which `release` ends, as nothing drops it.
- * Of any other type, only the lifetime pass releases a value.
- *
- * @type {(env: _Env, args: readonly Type[]) => Result<Type, string>}
- */
-const releaseType = (env, args) => {
-    const refused = error(`release: only the lifetime pass releases a value, as the argument of its type's drop`)
-    if (args.length !== 1) { return refused }
-    const [a] = args
-    if (a[0] !== 'sealed' || a[1] !== env.own) { return refused }
-    return unwrap(definition(env, a)).dup !== undefined ? refused : ok(carrierBits(env, a))
-}
+/** `release` of an owned value of a linear type that the module defines gives its bits; of others, only the pass writes it. @type {(env: _Env, args: readonly Type[]) => Result<Type, string>} */
+const releaseType = (env, [a, ...more]) => a?.[0] === 'sealed' && more.length === 0 && a[1] === env.own && unwrap(definition(env, a)).dup === undefined
+    ? ok(carrierBits(env, a)) : error(`release: only the lifetime pass releases a value, as the argument of its type's drop`)
 
 /**
  * `seal`'s type: the sealed type that it makes, which a module may write
