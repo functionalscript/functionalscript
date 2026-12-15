@@ -22,6 +22,34 @@ stack, from the `todo/` to its deletion —
 [#1927](https://github.com/functionalscript/functionalscript/pull/1927) are two
 steps of one, and the open stacks in the tree at any time show the shape.
 
+## Maintain open pull requests first
+
+Maintenance outranks new feature work. At session start or resume, before
+starting another step or opening a PR, after each push or long-running check,
+and before handing back to the owner, inspect every open PR the session owns
+or is assigned to maintain, drafts included. Check new review comments and
+unresolved threads, CI on the current head, conflicts, approvals and merge
+readiness. Check recently merged members for outstanding comments as well.
+
+- Work from the lowest affected PR upward. Investigate failures, fix defects,
+  answer review comments on their original PRs, and propagate fixes through
+  the stack. Follow [REVIEW.md](./REVIEW.md); do not resolve a thread merely
+  to clear a queue.
+- Distinguish passing, failing, pending and unavailable checks. Read failing
+  job logs; do not assume an infrastructure failure or rerun blindly.
+- If action requires the owner, another branch writer, or unavailable tools,
+  report the exact blocker and PR. Do not silently bypass it or edit another
+  session's branch without agreement.
+- Do not start new feature work or extend the stack while actionable
+  maintenance remains. If all remaining work is waiting on CI, review or an
+  owner decision, propose the next step and obtain the owner's agreement
+  before extending the stack. Otherwise hand back a concise status of the
+  outstanding PRs. Respect the owner's queue and stack-depth limits.
+
+Repeat this gate during long sessions at natural checkpoints; do not rely on
+notifications or the owner to discover failures. Do not busy-wait for CI or
+claim to monitor while the session is inactive. Resume with a fresh inspection.
+
 ## Claim the task
 
 Before any work, **check that nobody else holds the task**: search the open
@@ -63,7 +91,8 @@ before every commit and push ([AGENTS.md](../AGENTS.md)).
    questions go: what the
    `todo/` leaves open, and which of those the owner wants settled before code
    is written.
-2. **The next pull request, on top.** Branch from the previous pull request's
+2. **The next pull request, on top.** First pass the maintenance gate above.
+   Branch from the previous pull request's
    branch and open the pull request **against that branch**, not `main`, so
    its diff shows only its own step, and open it as a draft as soon as the
    branch has a commit, as the claim above does. It takes the next step or
@@ -108,8 +137,9 @@ before every commit and push ([AGENTS.md](../AGENTS.md)).
    which the merge commits guarantee; if it does not, something above was
    built on a lower branch that then changed, and that is a question for the
    owner, not a force-push.
-5. **While tasks remain, go to step 2; otherwise, go to step 3 until every
-   pull request in the stack is merged.** The last task's pull request is not
+5. **Maintain the stack first: repeat steps 3 and 4 before returning to step 2.**
+   While tasks remain, return to step 2 only when the maintenance gate permits it.
+   Otherwise continue steps 3 and 4 until every pull request is merged. The last task's pull request is not
    the end: the stack above the merged one still has branches to update,
    comments to answer, and a lowest member to queue, and steps 3 and 4 repeat
    until it is empty. The task is done when its last pull request, the one
