@@ -1914,11 +1914,11 @@ export const proof = {
     },
     foldsRunDebug: () => runPrograms(fromFolds(true), foldPrograms, ['sum', 'firstPast']),
     // Module constants that are object literals of scalars, built as objects of the heap, with release and debug heaps alike.
-    constObjectsRun: () => runPrograms(fromConstObjects(), constObjectPrograms, ['withNone', 'innerSum', 'nestedSame', 'wrapped', 'viaHelper', 'sameTwice', 'sameInner']),
+    constObjectsRun: () => runPrograms(fromConstObjects(), constObjectPrograms, ['withNone', 'innerSum', 'nestedSame', 'wrapped', 'viaHelper', 'sameTwice', 'sameInner', 'sameNaN']),
     // `if` statements that give no value, whose arms go on with what follows them, with release and debug heaps alike.
     fallthroughRun: () => runPrograms(fromFallthrough(), fallthroughPrograms, ['drain', 'count']),
     fallthroughRunDebug: () => runPrograms(fromFallthrough(true), fallthroughPrograms, ['drain', 'count']),
-    constObjectsRunDebug: () => runPrograms(fromConstObjects(true), constObjectPrograms, ['withNone', 'innerSum', 'nestedSame', 'wrapped', 'viaHelper', 'sameTwice', 'sameInner']),
+    constObjectsRunDebug: () => runPrograms(fromConstObjects(true), constObjectPrograms, ['withNone', 'innerSum', 'nestedSame', 'wrapped', 'viaHelper', 'sameTwice', 'sameInner', 'sameNaN']),
     // Slice 11c: every export of the spreads, each against JavaScript.
     spreads: () => {
         const m = fromSpreads()
