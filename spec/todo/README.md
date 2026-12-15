@@ -119,7 +119,7 @@ TypeScript, or today's `import type`/`export type` spellings, becomes JavaScript
    asks ([whitespace](../lexical/whitespace/README.md)),
 7. [ ] import attribute spellings — a string key, `with { "type": "json" }`,
    a trailing comma and an empty `with {}`
-   ([importing](../modules/imports.md)).
+   ([importing](../modules/imports/README.md)).
 8. [x] an omitted `;` where ECMAScript's automatic semicolon insertion
    permits one ([module structure](../modules/README.md)).
 9. [x] spread, in an array literal and a call's arguments and in an object
