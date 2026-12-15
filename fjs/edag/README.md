@@ -414,6 +414,20 @@ evaluated in the parent's scope. Frames retain their enclosing scope, including 
 slots of `=>` are evaluated in the scope around that function, so a nested
 capture is a slot holding a read of the parent's slot.
 
+An `option` on a function that reads no `['rest']` is valid. It changes
+nothing, so the node is a second spelling of the function without it, kept
+where a `0` is refused because of where the fact lies. A `0` is the node's
+own element, refused on the node alone. Whether a function reads its rest
+array is a fact of every node in its scope: no schema makes that spelling
+unspellable, only `checked` over the whole graph could refuse it, and every
+producer and every pass that rewrites a body would owe that count again, for
+a difference no call observes. The compiler writes none: source lowering
+prunes a rest parameter the body never reads, and `from_fast` writes an
+`option` only for a function with a rest binding. `to_fast` writes a function
+that reads no `['rest']` without the parameters its `option` counted, FAST
+having no rest parameter to put them before, so that `option` does not come
+back from FAST.
+
 This format replaces `['=>', frame, body]` and the later
 `['=>', length, frame, body]` whose `frame` was a general `exp` — an array
 literal, or `null` for no captures — and `['frame', N]` replaces the bare

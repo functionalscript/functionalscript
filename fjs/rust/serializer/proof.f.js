@@ -225,6 +225,7 @@ export const proof = {
     // A rest array is the arguments after the parameters, the ones past
     // the `length` included.
     restAfterParameters: () => {
+        /** @type {BindingId} */
         const second = 9
         /** @type {PreparedFunction} */
         const all = { ...fn, parameters: [x, second], self: null, body: yielding([['array', [['ref', x], ['ref', second], ['ref', rest]]]]) }

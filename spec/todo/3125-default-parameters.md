@@ -126,9 +126,9 @@ sentence that says so:
   What that cost was measured with the compiler compiled to Rust and run
   on `fjs/compiler/tokenizer`, the change (`4020f89a`) against its base
   (`ff88ef37`) on one machine. `assert`, written
-  `(v, msg = 'assertion failed')`, took 4.27 s of a 304 s run before and
-  0.80 s of 306 s after, where Node takes 0.05 s and 0.02 s of 24 s. The
-  2.1 s the run spent building rest arrays is gone, and of the compiler's
+  `(v, msg = 'assertion failed')`, took 4.25 s of a 304 s run before and
+  1.24 s of 306 s after, where Node takes 0.05 s and 0.02 s of 24 s. The
+  2.2 s the run spent building rest arrays is gone, and of the compiler's
   own 7050 functions those with a rest parameter fell from 148 to 40. The
   run as a whole did not change measurably: the saving is about 1% of it,
   inside the spread between two runs.

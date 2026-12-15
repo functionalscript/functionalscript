@@ -2,7 +2,7 @@
  * Host proof of a program whose function values are the IR heap's
  * ([functions.md](../../../../doc/sasha-gil/ir/functions.md), choices 1
  * to 3): a program lowered over L1 with the debug paged heap behind
- * containers, on the counting host. A function that the program
+ * containers, on the JavaScript host. A function that the program
  * makes is a block of the IR heap, which its code reads its captures from;
  * a call of one is a `call_ref` of its code, whether the program calls it
  * or L1's `call` does; a function that the host passes stays the host's,
@@ -22,8 +22,8 @@ import { readFileSync } from 'node:fs'
 import { assert, assertEq, assertOk } from '../../../asserts/module.f.js'
 import { write } from '../../../media/wasm/binary/write/module.f.js'
 import { check } from '../../check/module.f.js'
-import { admitHostObjects, counting, dropAdmitted, isIrFunction, isIrFunctionBits, keepFunction } from '../../l0/host/count/module.mjs'
-import { loadCounting } from '../../l0/host/load.mjs'
+import { admitHostObjects, jsHost, dropAdmitted, isIrFunction, isIrFunctionBits, keepFunction } from '../../host/js/module.mjs'
+import { loadProgram } from '../../l0/host/load.mjs'
 import { lifetime } from '../../lifetime/module.f.js'
 import { host as nativeHost } from '../../native/host/module.mjs'
 import { irHeapSlot, withIrHeap } from '../../runtime/heap/bracket.mjs'
@@ -148,13 +148,13 @@ const compile = () => {
 
 const compiled = compile()
 
-/** An instance of `module` on a counting host with the Heap bracket and the host's readers bound. @type {(module: WebAssembly.Module) => { readonly h: import('../../l0/host/types.ts').Counting, readonly exports: WebAssembly.Exports }} */
+/** An instance of `module` on a JavaScript host with the Heap bracket and the host's readers bound. @type {(module: WebAssembly.Module) => { readonly h: import('../../l0/host/types.ts').Counting, readonly exports: WebAssembly.Exports }} */
 const instance = module => {
     const { data, scratch, entries } = layoutOf(module)
     const irHeap = irHeapSlot()
-    const h = withIrHeap(counting([], data, entries, emitB, scratch), irHeap.bracket)
+    const h = withIrHeap(jsHost([], data, entries, emitB, scratch), irHeap.bracket)
     const { exports } = new WebAssembly.Instance(module, {
-        'fjs:l0': h.imports,
+        'fjs:host': h.imports,
         'fjs:l1-native': nativeHost(h.read, h.own, h.fail),
     })
     assert(irHeap.bind(exports, k => `heap.${k}`))
@@ -189,7 +189,7 @@ export const proof = /** @type {const} */ ({
     // calls no import of the host (no-Rust 7b2, witness 6 of host-boundary-inventory.md)
     initBudget: () => {
         const { data, scratch, entries } = layoutOf(compiled)
-        const h = counting([], data, entries, emitB, scratch)
+        const h = jsHost([], data, entries, emitB, scratch)
         // every function import refuses its call, so `init` runs only where it calls none; the budget is observed
         // with no state kept apart from the instance (Codex P1 on #4504, fjs/AGENTS.md §3.1)
         /** @type {(name: string) => () => never} */
@@ -197,7 +197,7 @@ export const proof = /** @type {const} */ ({
         /** @type {(imports: object) => WebAssembly.ModuleImports} */
         const refusing = imports => Object.fromEntries(Object.entries(imports).map(([k, f]) => [k, typeof f === 'function' ? refused(k) : f]))
         const { exports } = new WebAssembly.Instance(compiled, {
-            'fjs:l0': refusing(h.imports),
+            'fjs:host': refusing(h.imports),
             'fjs:l1-native': refusing(nativeHost(h.read, h.own, h.fail)),
         })
         const init = /** @type {() => void} */ (exports.init)
@@ -207,7 +207,7 @@ export const proof = /** @type {const} */ ({
     // strings of the IR (Codex P2 on #4554).
     legacyStrings: () => {
         const long = 'a host string too long to be short'
-        /** The answers of `bang` and `bangOf` on the counting host, or what each threw. @type {(module: WebAssembly.Module) => readonly unknown[]} */
+        /** The answers of `bang` and `bangOf` on the JavaScript host, or what each threw. @type {(module: WebAssembly.Module) => readonly unknown[]} */
         const answers = module => {
             const { h, exports } = instance(module)
             /** @type {(name: string, v: unknown) => unknown} */
@@ -233,7 +233,7 @@ export const proof = /** @type {const} */ ({
     firstStrings: () => {
         const long = 'a host string too long to be short'
         const big = 1n << 100n
-        const { exports, host } = loadCounting(compiled, [long, big])
+        const { exports, host } = loadProgram((values, { data, scratch, entries }) => jsHost(values, data, entries, emitB, scratch))(compiled, [long, big])
         /** The value that the export `name` answers for `x`, read by the host, its owner dropped. @type {(name: string, x: bigint) => unknown} */
         const answer = (name, x) => {
             const r = /** @type {(x: bigint) => bigint} */ (exports[name])(x)
@@ -279,9 +279,9 @@ export const proof = /** @type {const} */ ({
     run: () => {
         const { data, scratch, entries } = layoutOf(compiled)
         const irHeap = irHeapSlot()
-        const h = withIrHeap(counting([], data, entries, emitB, scratch), irHeap.bracket)
+        const h = withIrHeap(jsHost([], data, entries, emitB, scratch), irHeap.bracket)
         const { exports } = new WebAssembly.Instance(compiled, {
-            'fjs:l0': h.imports,
+            'fjs:host': h.imports,
             'fjs:l1-native': nativeHost(h.read, h.own, h.fail),
         })
         assert(irHeap.bind(exports, k => `heap.${k}`))

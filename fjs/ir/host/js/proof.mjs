@@ -1,28 +1,28 @@
 /**
- * Host proofs of the counting host: how it counts, what it keeps, and
+ * Host proofs of the JavaScript host: how it counts, what it keeps, and
  * hand-written IR of the owned stage run on it, which leaves every cell as
  * it found it. A
  * WebAssembly import is the boundary: a FunctionalScript proof can neither
  * instantiate a module nor hold the cells that the imports count.
  *
  * Prefer `node --test` for this file
- * ([fjs/AGENTS.md §1.6](../../../../AGENTS.md#16-a-host-proof-is-for-an-effect-and-for-nothing-else)).
+ * ([fjs/AGENTS.md §1.6](../../../AGENTS.md#16-a-host-proof-is-for-an-effect-and-for-nothing-else)).
  *
- * @import { Param, Term, Type } from '../../../types.ts'
- * @import { Counting } from '../types.ts'
+ * @import { Param, Term, Type } from '../../types.ts'
+ * @import { Counting } from '../../l0/host/types.ts'
  */
 
-import { assert, assertEq, assertNotNullish, assertOk } from '../../../../asserts/module.f.js'
-import { write } from '../../../../media/wasm/binary/write/module.f.js'
-import { check } from '../../../check/module.f.js'
-import { add, bool, call, codeOf, f64, float, fn, get, if_, let_, lit, loop, lt, match, next, only, own, return_, throw_, u, unit } from '../../../module.f.js'
-import { EMPTY, isShortBigintBits } from '../../../runtime/box/module.f.js'
-import { emitA, emitB, isShort, pack, packEnabled, v1EnabledTags } from '../../../runtime/string/short.f.js'
-import { emit } from '../../../wasm/module.f.js'
-import { layoutOf } from '../../../wasm/testlib.mjs'
-import { any, array, func, l0 } from '../../module.f.js'
-import { admitHostObjects, counting, dropAdmitted, isIrObjectBits, plainObject } from './module.mjs'
-import { loadCounting } from '../load.mjs'
+import { assert, assertEq, assertNotNullish, assertOk } from '../../../asserts/module.f.js'
+import { write } from '../../../media/wasm/binary/write/module.f.js'
+import { check } from '../../check/module.f.js'
+import { add, bool, call, codeOf, f64, float, fn, get, if_, let_, lit, loop, lt, match, next, only, own, return_, throw_, u, unit } from '../../module.f.js'
+import { EMPTY, isShortBigintBits } from '../../runtime/box/module.f.js'
+import { emitA, emitB, isShort, pack, packEnabled, v1EnabledTags } from '../../runtime/string/short.f.js'
+import { emit } from '../../wasm/module.f.js'
+import { layoutOf } from '../../wasm/testlib.mjs'
+import { any, array, func, l0 } from '../../l0/module.f.js'
+import { admitHostObjects, jsHost, dropAdmitted, isIrObjectBits, plainObject } from './module.mjs'
+import { loadCounting } from '../../l0/host/load.mjs'
 
 const string = only(any, 'string')
 
@@ -45,7 +45,7 @@ const shortEmit = emitB
 const cells = h => h.live().map(([k, count]) => `${k}:${count}`).join()
 
 /**
- * A function `f` over L0, checked, emitted and instantiated on a counting
+ * A function `f` over L0, checked, emitted and instantiated on a JavaScript host
  * host whose first boxes are those of `values`.
  *
  * @type {(params: readonly Param[], result: Type, body: Term, values: readonly unknown[]) => { readonly f: Function, readonly h: Counting }}
@@ -54,7 +54,7 @@ const load = (params, result, body, values) => {
     const checked = assertOk(check({ imports: l0, functions: [['f', fn(params, result, body)]], exports: ['f'] }))
     const bytes = new Uint8Array(write(emit(checked)))
     assert(WebAssembly.validate(bytes))
-    const h = counting(values)
+    const h = jsHost(values)
     const { exports } = new WebAssembly.Instance(new WebAssembly.Module(bytes), { 'fjs:l0': h.imports })
     const f = exports.f
     assert(typeof f === 'function')
@@ -75,7 +75,7 @@ export const proof = {
     // S2: the host accepts well-formed short-string boxes as strings; dup/drop
     // leave the bits alone; a bad short-family pattern traps.
     shortAccept: () => {
-        const h = counting([])
+        const h = jsHost([])
         assertEq(h.read(SHORT_EMPTY), '')
         assertEq(h.imports.kind(SHORT_EMPTY), 4)
         assertEq(h.imports.length(SHORT_EMPTY), 0)
@@ -97,15 +97,15 @@ export const proof = {
             assertEq(e, 'fjs:l0 host: not a value')
         }
     },
-    // Decision gate: counting defaults to A (control); pass emitB for shorts.
+    // Decision gate: the JavaScript host defaults to A (control); pass emitB for shorts.
     // B packs enabled tags and keeps the long path when no enabled tag fits.
     shortEmit: () => {
-        const a = counting([])
+        const a = jsHost([])
         const longEmpty = a.imports.from_unit(0x61)
         assertEq(`${a.read(longEmpty)} ${cells(a)}`, 'a 0:1')
         assert(!isShort(BigInt.asUintN(64, longEmpty)))
         a.imports.drop(longEmpty)
-        const b = counting([], 0, 0, shortEmit)
+        const b = jsHost([], 0, 0, shortEmit)
         const empty = b.own('')
         const one = b.imports.from_unit(0x62)
         const two = b.imports.concat(one, b.imports.from_unit(0x63))
@@ -123,7 +123,7 @@ export const proof = {
     },
     // `dup` adds one to a cell's count, `drop` takes one away and frees the cell at zero, and a made value is a new cell.
     counts: () => {
-        const h = counting(['a'])
+        const h = jsHost(['a'])
         const [x] = h.first
         assertEq(cells(h), '0:1')
         assertEq(h.imports.dup(x), x)
@@ -140,7 +140,7 @@ export const proof = {
         // substring and item make a cell too, an item of its own beside the array's
         const u = h.imports.substring(t, 1, 2)
         assertEq(`${h.read(u)} ${cells(h)}`, 'b 2:1,3:1')
-        const c = counting([[t]])
+        const c = jsHost([[t]])
         const [arr] = c.first
         const item = c.imports.item(arr, 0)
         assertEq(`${c.read(item)} ${cells(c)}`, `${t} 0:1,1:1`)
@@ -148,7 +148,7 @@ export const proof = {
     // Any's constants are their NaN boxes, kept as globals, and keep keeps every cell alive at its count: live tells
     // what changed since, a cell freed among it.
     kept: () => {
-        const h = counting(['a'])
+        const h = jsHost(['a'])
         const [x] = h.first
         const { undefined: u, null: n, true: t, false: f } = h.imports
         assertEq([u, n, t, f].map(g => `${g.value}:${String(h.read(g.value))}`).join(),
@@ -164,7 +164,7 @@ export const proof = {
     // Any's copy variants are not counted: a value made of one is its own bits, and a dup, a drop, a push or a throw of
     // such a box leaves no cell.
     copy: () => {
-        const h = counting([true, null, 'a'])
+        const h = jsHost([true, null, 'a'])
         const [t0, n0, s0] = h.first
         assertEq(cells(h), '0:1')
         assertEq([h.imports.from_bool(1), h.imports.from_bool(0), h.own(undefined), h.own(null)].join(),
@@ -185,7 +185,7 @@ export const proof = {
     },
     // Ref ops count a live dyn-ref and refuse a forged or freed one.
     ref: () => {
-        const h = counting(['a', 'b'])
+        const h = jsHost(['a', 'b'])
         const [a0, b0] = h.first
         assertEq(h.imports.kind_ref(a0), 4)
         assertEq(h.imports.dup_ref(a0), a0)
@@ -194,17 +194,27 @@ export const proof = {
         assertEq(h.imports.same_ref(a0, b0), 0)
         // Two cells of one JS value are the same reference, as Any.same and NaNVM.
         const shared = ['x']
-        const h2 = counting([shared, shared])
+        const h2 = jsHost([shared, shared])
         const [s0, s1] = h2.first
         assert(s0 !== s1)
         assertEq(h2.imports.same_ref(s0, s1), 1)
         h.imports.drop_ref(a0)
         assertEq(cells(h), '0:1,1:1')
+        // R1: the same function handed in twice is two cells, and `same_ref` compares the functions.
+        const f = () => 1
+        const program = jsHost([f, f])
+        const [f0, f1] = program.first
+        assert(f0 !== f1)
+        assertEq(cells(program), '0:1,1:1')
+        assertEq(program.imports.same_ref(f0, f1), 1)
+        program.imports.drop(f0)
+        program.imports.drop(f1)
+        assertEq(cells(program), '')
     },
     // The memory holds a module's data segments at data_base, past bytes that the host keeps, and make_string makes a cell
     // of the UTF-16 units at an address, the low byte of each first.
     makeString: () => {
-        const h = counting([], 6)
+        const h = jsHost([], 6)
         const base = h.imports.data_base.value
         assert(typeof base === 'number' && base > 0, base)
         new Uint8Array(h.imports.memory.buffer).set([0x61, 0x00, 0x3d, 0xd8, 0x00, 0xde], base)
@@ -216,7 +226,7 @@ export const proof = {
     // short, and `own`, as a value enters the program, makes that one short; `made` answers a cell, as NaNVM's rows do.
     makeBigint: () => {
         // 16 bytes of data for make_bigint's words, then 16 of scratch for read_words (B2c).
-        const h = counting([], 16, 0, emitA, 16)
+        const h = jsHost([], 16, 0, emitA, 16)
         const base = h.imports.data_base.value
         assert(typeof base === 'number' && base > 0, base)
         assertEq(h.imports.scratch(), base + 16)
@@ -245,7 +255,7 @@ export const proof = {
     // make_string copies units in chunks of 0x1000, so a length past V8's spread into fromCharCode still answers.
     makeStringChunked: () => {
         const len = 0x3_0000
-        const h = counting([], 2 * len)
+        const h = jsHost([], 2 * len)
         const base = h.imports.data_base.value
         assert(typeof base === 'number' && base > 0, base)
         const bytes = new Uint8Array(h.imports.memory.buffer)
@@ -266,7 +276,7 @@ export const proof = {
     // makes a cell of the array, which holds an array that it holds as its value. So does begin_object with push_property,
     // and a repeated key keeps its first position and its last value.
     builders: () => {
-        const h = counting(['a', 'b'])
+        const h = jsHost(['a', 'b'])
         const [a0, b0] = h.first
         const b = h.imports.begin_array(2)
         assertEq(h.builders().join(), `${b}`)
@@ -305,7 +315,7 @@ export const proof = {
     // `call` applies an existing function value to a sealed args array and answers a new cell of the result.
     call: () => {
         const add = (/** @type {unknown} */ a, /** @type {unknown} */ b) => /** @type {number} */ (a) + /** @type {number} */ (b)
-        const h = counting([add, [2, 3]])
+        const h = jsHost([add, [2, 3]])
         const [f0, args0] = h.first
         h.keep()
         const r = h.imports.call(f0, args0)
@@ -329,13 +339,13 @@ export const proof = {
     },
     // `find` answers a property index or `-1`; `join` and `text` make owned cells.
     find: () => {
-        const h = counting([{ b: 1, a: 2 }, 'b', 'a', 'z'])
+        const h = jsHost([{ b: 1, a: 2 }, 'b', 'a', 'z'])
         const [o, kb, ka, kz] = h.first
         h.keep()
         assertEq(`${h.imports.find(o, kb)} ${h.imports.find(o, ka)} ${h.imports.find(o, kz)} ${cells(h)}`, '0 1 -1 ')
     },
     join: () => {
-        const h = counting([['a', '', 'b'], ', '])
+        const h = jsHost([['a', '', 'b'], ', '])
         const [parts, sep] = h.first
         h.keep()
         const r = h.imports.join(parts, sep)
@@ -344,7 +354,7 @@ export const proof = {
         assertEq(cells(h), '')
     },
     key: () => {
-        const h = counting([{ b: 1, a: 2 }])
+        const h = jsHost([{ b: 1, a: 2 }])
         const [o] = h.first
         h.keep()
         const r = h.imports.key(o, 1)
@@ -354,7 +364,7 @@ export const proof = {
     },
     text: () => {
         const f = (/** @type {unknown} */ a) => a
-        const h = counting([f])
+        const h = jsHost([f])
         const [f0] = h.first
         h.keep()
         const r = h.imports.text(f0)
@@ -364,7 +374,7 @@ export const proof = {
     },
     // A throw from the function keeps its value and traps.
     callThrows: () => {
-        const h = counting([() => { throw 'no' }, []])
+        const h = jsHost([() => { throw 'no' }, []])
         const [f0, args0] = h.first
         h.keep()
         try {
@@ -381,7 +391,7 @@ export const proof = {
     },
     // A throw takes over a cell and keeps its value, which `thrown` gives the caller as a cell of its own.
     thrown: () => {
-        const h = counting(['x', 'y'])
+        const h = jsHost(['x', 'y'])
         const [x, y] = h.first
         h.keep()
         assertEq(h.has_thrown(), 0)
@@ -395,7 +405,7 @@ export const proof = {
     },
     // `fail` keeps a value without a cell, as a native import does after a FunctionalScript throw.
     fail: () => {
-        const h = counting([])
+        const h = jsHost([])
         h.keep()
         h.fail('RangeError: Division by zero')
         assertEq(h.has_thrown(), 1)
@@ -407,7 +417,7 @@ export const proof = {
     // `recover` frees what a trap abandoned, back to the counts at which cells were kept, ends open builders, forgets a value
     // that no one asked for, and answers what it freed. It cannot give back a count that a module took from a kept cell.
     recover: () => {
-        const h = counting(['x', 'y'])
+        const h = jsHost(['x', 'y'])
         const [x, y] = h.first
         h.keep()
         h.imports.dup(x)
@@ -427,136 +437,136 @@ export const proof = {
     // make or past its frame,
     // trap as misuse.
     throw: {
-        none: () => { counting([]).read(FORGED) },
+        none: () => { jsHost([]).read(FORGED) },
         freed: () => {
-            const h = counting(['x'])
+            const h = jsHost(['x'])
             const [x] = h.first
             h.imports.drop(x)
             h.imports.dup(x)
         },
         past: () => {
-            const h = counting([])
+            const h = jsHost([])
             h.imports.make_string(h.imports.memory.buffer.byteLength - 1, 1)
         },
-        builder: () => { counting([]).imports.seal(0) },
+        builder: () => { jsHost([]).imports.seal(0) },
         // `make_bigint` of a form that NaNVM does not take: a word for 0, no word for a sign, a top word of 0, a sign
         // past 1.
-        zeroWithWord: () => { counting([]).imports.make_bigint(0, 0, 1) },
-        signWithoutWord: () => { counting([]).imports.make_bigint(1, 0, 0) },
-        topZero: () => { counting([]).imports.make_bigint(1, 0, 1) },
-        signPast: () => { counting([]).imports.make_bigint(2, 0, 0) },
+        zeroWithWord: () => { jsHost([]).imports.make_bigint(0, 0, 1) },
+        signWithoutWord: () => { jsHost([]).imports.make_bigint(1, 0, 0) },
+        topZero: () => { jsHost([]).imports.make_bigint(1, 0, 1) },
+        signPast: () => { jsHost([]).imports.make_bigint(2, 0, 0) },
         // `read_words` past the magnitude's word count: NaNVM traps `not a range`.
         readWordsPast: () => {
-            const h = counting([5n], 8)
+            const h = jsHost([5n], 8)
             h.imports.read_words(h.first[0], 1, 1, h.imports.data_base.value)
         },
         readWordsPastZero: () => {
-            const h = counting([0n], 8)
+            const h = jsHost([0n], 8)
             h.imports.read_words(h.first[0], 0, 1, h.imports.data_base.value)
         },
         readWordsPastWide: () => {
-            const h = counting([(1n << 64n) + 5n], 8)
+            const h = jsHost([(1n << 64n) + 5n], 8)
             h.imports.read_words(h.first[0], 0, 3, h.imports.data_base.value)
         },
         // Past the loader-reserved region: NaNVM traps `out of bounds`.
         readWordsOutOfBounds: () => {
-            const h = counting([5n], 8)
+            const h = jsHost([5n], 8)
             h.imports.read_words(h.first[0], 0, 1, h.imports.data_base.value + 8)
         },
         sealed: () => {
-            const h = counting([])
+            const h = jsHost([])
             const b = h.imports.begin_array(0)
             h.imports.seal(b)
             h.imports.push(b, UNDEFINED)
         },
         full: () => {
-            const h = counting([])
+            const h = jsHost([])
             h.imports.push(h.imports.begin_array(0), UNDEFINED)
         },
         allFull: () => {
-            const h = counting([['x']])
+            const h = jsHost([['x']])
             h.imports.push_all(h.imports.begin_array(0), h.first[0])
         },
         allObject: () => {
-            const h = counting([[]])
+            const h = jsHost([[]])
             h.imports.push_all(h.imports.begin_object(0), h.first[0])
         },
         allNotArray: () => {
-            const h = counting(['x'])
+            const h = jsHost(['x'])
             h.imports.push_all(h.imports.begin_array(1), h.first[0])
         },
         short: () => {
-            const h = counting([])
+            const h = jsHost([])
             h.imports.seal(h.imports.begin_array(1))
         },
         twice: () => {
-            const h = counting(['x', 'y'])
+            const h = jsHost(['x', 'y'])
             const [x, y] = h.first
             h.imports.throw(x)
             h.imports.throw(y)
         },
         failTwice: () => {
-            const h = counting([])
+            const h = jsHost([])
             h.fail('a')
             h.fail('b')
         },
-        nothing: () => { counting([]).thrown() },
+        nothing: () => { jsHost([]).thrown() },
         callNotFunction: () => {
-            const h = counting(['x', []])
+            const h = jsHost(['x', []])
             h.imports.call(h.first[0], h.first[1])
         },
         callNotArray: () => {
-            const h = counting([() => 0, 'x'])
+            const h = jsHost([() => 0, 'x'])
             h.imports.call(h.first[0], h.first[1])
         },
         frameNotArray: () => {
-            const h = counting(['x'])
+            const h = jsHost(['x'])
             h.imports.make_function(0, h.first[0], 0, UNDEFINED)
         },
         textNotString: () => {
-            const h = counting([[], 1])
+            const h = jsHost([[], 1])
             h.imports.make_function(0, h.first[0], 0, h.first[1])
         },
         pastTable: () => {
-            const h = counting([[]])
+            const h = jsHost([[]])
             const f = h.read(h.imports.make_function(0, h.first[0], 0, UNDEFINED))
             assert(typeof f === 'function')
             f()
         },
         noCode: () => {
-            const h = counting([[]], 0, 1)
+            const h = jsHost([[]], 0, 1)
             const f = h.read(h.imports.make_function(0, h.first[0], 0, UNDEFINED))
             assert(typeof f === 'function')
             f()
         },
         frameOfOther: () => {
-            const h = counting([() => 0])
+            const h = jsHost([() => 0])
             h.imports.frame(h.first[0], 0)
         },
         framePast: () => {
-            const h = counting([['x']])
+            const h = jsHost([['x']])
             h.imports.frame(h.imports.make_function(0, h.first[0], 0, UNDEFINED), 1)
         },
-        kindRef: () => { counting([]).imports.kind_ref(FORGED) },
+        kindRef: () => { jsHost([]).imports.kind_ref(FORGED) },
         // A live cell with a forged kind nibble traps, as NaNVM does.
         kindNibble: () => {
-            const h = counting(['a'])
+            const h = jsHost(['a'])
             const [a0] = h.first
             h.imports.kind_ref(i64(BigInt.asUintN(64, a0) ^ (1n << 48n)))
         },
         dupKindNibble: () => {
-            const h = counting(['a'])
+            const h = jsHost(['a'])
             const [a0] = h.first
             h.imports.dup_ref(i64(BigInt.asUintN(64, a0) ^ (1n << 48n)))
         },
         sameKindNibble: () => {
-            const h = counting(['a'])
+            const h = jsHost(['a'])
             const [a0] = h.first
             h.imports.same_ref(i64(BigInt.asUintN(64, a0) ^ (1n << 48n)), a0)
         },
         // A non-ref that is not a recognized scalar traps, as NaNVM does.
-        dupMalformed: () => { counting([]).imports.dup(i64(0x7ff0_0000_0000_0040n)) },
-        dropMalformed: () => { counting([]).imports.drop(i64(0x7ff0_0000_0000_0040n)) },
+        dupMalformed: () => { jsHost([]).imports.dup(i64(0x7ff0_0000_0000_0040n)) },
+        dropMalformed: () => { jsHost([]).imports.drop(i64(0x7ff0_0000_0000_0040n)) },
     },
     // `make_function` makes a function of the module's code, which reads its frame through `self` and its arguments
     // through `args`: JavaScript and `call` both call it, `length` and `text` are the ones given, a throw of the code is
@@ -589,7 +599,7 @@ export const proof = {
         const compiled = new WebAssembly.Module(bytes)
         const { entries } = layoutOf(compiled)
         assertEq(entries, 3)
-        const h = counting([['a', 'b'], '(x, y) => b', [], ['x']], 0, entries)
+        const h = jsHost([['a', 'b'], '(x, y) => b', [], ['x']], 0, entries)
         const [fr, txt, empty, xs] = h.first
         const { exports } = new WebAssembly.Instance(compiled, { 'fjs:l0': h.imports })
         const { makeCaptured, makeFirst, makeBoom } = exports
@@ -633,7 +643,7 @@ export const proof = {
         assertEq(JSON.stringify(h.read(thrown)), '["x"]')
         h.imports.drop(thrown)
         // the text of a function that make_function did not make is its source
-        const g = counting([() => 0])
+        const g = jsHost([() => 0])
         assertEq(g.read(g.imports.text(g.first[0])), '() => 0')
         for (const x of [c, f, b]) { h.imports.drop(x) }
         assertEq(cells(h), '')
@@ -715,7 +725,7 @@ export const proof = {
         assert(!isIrObjectBits(FORGED) && !isIrObjectBits(SHORT_EMPTY))
         const irObject = i64(0x7FFC_0000_0000_0002n | (0x10n << 3n))
         assert(isIrObjectBits(irObject))
-        const h = counting([])
+        const h = jsHost([])
         const host = { drop: h.imports.drop, memory: undefined }
         const owned = admitHostObjects({}, h.own, [{ a: 1 }, 2, [3]], host)
         assertEq(owned.length, 3)

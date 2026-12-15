@@ -2,7 +2,7 @@
  * Host proof of a program whose bigints are short where they fit
  * ([bigint.md](../../../../doc/sasha-gil/ir/bigint.md), PR 2): a program
  * lowered over L1 with the debug paged heap, whose Any answers L1's bigint
- * rows, on the counting host, which makes a bigint that fits short where it
+ * rows, on the JavaScript host, which makes a bigint that fits short where it
  * enters. Each row computes on two short operands and falls back to
  * NaNVM's row on a NaNVM operand or a result past NaNVM's limit, and a
  * NaNVM result that fits comes back short. Long bigints of the IR heap,
@@ -19,7 +19,7 @@ import { assert, assertEq, assertOk } from '../../../asserts/module.f.js'
 import { write } from '../../../media/wasm/binary/write/module.f.js'
 import { error } from '../../../wasm/runtime/l1/error/module.f.js'
 import { check } from '../../check/module.f.js'
-import { admitHostObjects, counting, dropAdmitted } from '../../l0/host/count/module.mjs'
+import { admitHostObjects, jsHost, dropAdmitted } from '../../host/js/module.mjs'
 import { loadAdmitting } from '../../l0/host/load.mjs'
 import { lifetime } from '../../lifetime/module.f.js'
 import { host as nativeHost } from '../../native/host/module.mjs'
@@ -112,7 +112,7 @@ const compiledOf = text => {
 const compiled = compiledOf(text)
 
 /**
- * The instance of `module` on a counting host, its `init` run: the host,
+ * The instance of `module` on a JavaScript host, its `init` run: the host,
  * its exports, and what `init` threw, if it threw.
  *
  * @type {(module: WebAssembly.Module) => { h: import('../../l0/host/types.ts').Counting, exports: WebAssembly.Exports, threw: unknown }}
@@ -120,9 +120,9 @@ const compiled = compiledOf(text)
 const started = module => {
     const { data, scratch, entries } = layoutOf(module)
     const irHeap = irHeapSlot()
-    const h = withIrHeap(counting([], data, entries, emitB, scratch), irHeap.bracket)
+    const h = withIrHeap(jsHost([], data, entries, emitB, scratch), irHeap.bracket)
     const { exports } = new WebAssembly.Instance(module, {
-        'fjs:l0': h.imports,
+        'fjs:host': h.imports,
         'fjs:l1-native': nativeHost(h.read, h.made ?? h.own, h.fail),
     })
     assert(irHeap.bind(exports, k => `heap.${k}`))
@@ -232,9 +232,9 @@ export const proof = /** @type {const} */ ({
     run: () => {
         const { data, scratch, entries } = layoutOf(compiled)
         const irHeap = irHeapSlot()
-        const h = withIrHeap(counting([], data, entries, emitB, scratch), irHeap.bracket)
+        const h = withIrHeap(jsHost([], data, entries, emitB, scratch), irHeap.bracket)
         const { exports } = new WebAssembly.Instance(compiled, {
-            'fjs:l0': h.imports,
+            'fjs:host': h.imports,
             'fjs:l1-native': nativeHost(h.read, h.made ?? h.own, h.fail),
         })
         assert(irHeap.bind(exports, k => `heap.${k}`))
@@ -433,7 +433,7 @@ export const proof = /** @type {const} */ ({
         const bigintImports = ['make_bigint', 'sign', 'read_words', 'scratch', 'length']
         /** @type {(values: readonly unknown[], l: import('../../wasm/layout/types.ts').Layout) => import('../../l0/host/types.ts').Counting} */
         const recording = (values, l) => {
-            const h = counting(values, l.data, l.entries, emitB, l.scratch)
+            const h = jsHost(values, l.data, l.entries, emitB, l.scratch)
             const imports = Object.fromEntries(Object.entries(h.imports).map(([k, f]) => [k,
                 bigintImports.includes(k) ? () => { throw `called ${k}` } : f]))
             return { ...h, imports: /** @type {typeof h.imports} */ (/** @type {unknown} */ (imports)) }
@@ -464,13 +464,13 @@ export const proof = /** @type {const} */ ({
     hostAdmit: () => {
         const { data, scratch, entries } = layoutOf(compiled)
         const irHeap = irHeapSlot()
-        const h = withIrHeap(counting([], data, entries, emitB, scratch), irHeap.bracket)
+        const h = withIrHeap(jsHost([], data, entries, emitB, scratch), irHeap.bracket)
         // a bigint row of Native's refuses its call, so a witness that passes made none (fjs/AGENTS.md §3.1)
         /** @type {(imports: object) => WebAssembly.ModuleImports} */
         const refusing = imports => Object.fromEntries(Object.entries(imports).map(([k, f]) => [k,
             typeof f === 'function' && k.startsWith('bigint') ? () => { throw `called ${k}` } : f]))
         const { exports } = new WebAssembly.Instance(compiled, {
-            'fjs:l0': h.imports,
+            'fjs:host': h.imports,
             'fjs:l1-native': refusing(nativeHost(h.read, h.made ?? h.own, h.fail)),
         })
         assert(irHeap.bind(exports, k => `heap.${k}`))
@@ -543,11 +543,11 @@ export const proof = /** @type {const} */ ({
     div0: () => {
         const { data, scratch, entries } = layoutOf(compiled)
         const irHeap = irHeapSlot()
-        const h = withIrHeap(counting([], data, entries, emitB, scratch), irHeap.bracket)
+        const h = withIrHeap(jsHost([], data, entries, emitB, scratch), irHeap.bracket)
         // NaNVM's division rows refuse their call ({@link refusingDivision}), so a throw that the IR reads as its own
         // `divisionByZero` came from no native call
         const { exports } = new WebAssembly.Instance(compiled, {
-            'fjs:l0': h.imports,
+            'fjs:host': h.imports,
             'fjs:l1-native': refusingDivision(nativeHost(h.read, h.made ?? h.own, h.fail)),
         })
         assert(irHeap.bind(exports, k => `heap.${k}`))

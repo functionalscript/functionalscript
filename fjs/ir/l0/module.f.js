@@ -294,6 +294,25 @@ export const ref = ['Ref', {
 }]
 
 /**
+ * The host name of each L0 function that a linked program renames
+ * ([host-contract.md §8](../../../doc/sasha-gil/ir/host-contract.md#8-the-rename-after-this-note)):
+ * the interface, the L0 name, and the name the program imports.
+ * `kind_ref`, `memory`, `table`, `data_base` and `table_base` keep their names
+ * and are not in this list. The linker names a program from this list, and
+ * the checker reads a `Ref` host name back to L0's `Ref` from the same list.
+ *
+ * @type {readonly (readonly [string, string, string])[]}
+ */
+export const hostRename = [
+    ['Ref', 'dup_ref', 'fn_dup'],
+    ['Ref', 'drop_ref', 'fn_drop'],
+    ['Ref', 'same_ref', 'fn_same'],
+    ['Functions', 'length', 'fn_length'],
+    ['Functions', 'text', 'fn_text'],
+    ['Functions', 'call', 'fn_call'],
+]
+
+/**
  * `Memory`, the memory that the loader makes
  * ([L0 design §5](../../../doc/sasha-gil/wasm/l0-design.md#5-memory-and-table-made-by-the-loader-imported-by-both-modules)),
  * which a module that keeps state of its own, such as a heap, reads and

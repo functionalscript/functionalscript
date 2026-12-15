@@ -977,7 +977,7 @@ export const isFunctionNode = node => node instanceof Array && (node[0] === '=>'
  *
  * `hasEntry` is the helper beside it, the presence as a boolean, `true`
  * for an entry holding `undefined`: `['()', ['hasEntry'], [a, b]]`
- * ([spec: why two helpers](../../spec/property-access/entries/README.md#why-two-helpers)).
+ * ([spec: why two helpers](../../spec/property-access/entries/README.dev.md#why-two-helpers)).
  *
  * `structEq` compares two values by ordered content. Arrays use index order
  * and records use their own enumerable entry order. SameValue decides
