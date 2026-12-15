@@ -172,7 +172,7 @@
  * @import { Providers } from './composition/types.ts'
  * @import { ConstantOf, Fn, LoopParamOf, Module, OpName, Param, Signature, Term, Type } from '../types.ts'
  * @import { ArrayBuilder } from './spread/module.f.js'
- * @import { _Closure, _Context, _Errors, _FirstCast, _Global, _Import, _Lowered, _LowerBlock, _LowerStatement, _LowerValue, _Meaning, _Part, _Scope, _Tail } from './private.ts'
+ * @import { _Closure, _Context, _Errors, _FirstCast, _Global, _Import, _Lowered, _LowerBlock, _LowerStatement, _LowerValue, _Meaning, _Part, _Scope, _Tail } from './types.ts'
  */
 
 import { assertNotNullish } from '../../asserts/module.f.js'
@@ -1147,7 +1147,8 @@ const staticCall = (lowerValue, scope, [name, variadic], items) => {
         const args = arrayOf(lowerValue, scope, items)
         return args[0] === 'error' ? args : ok(call('self', name, [args[1]]))
     }
-    const xs = values(lowerValue, scope, items.flatMap(item => isSpread(item) ? [] : [item]))
+    // A static that is not variadic has a body only for a call without a spread, {@link staticBody}.
+    const xs = values(lowerValue, scope, /** @type {readonly Value[]} */ (items))
     return xs[0] === 'error' ? xs : ok(call('self', name, boxedFor(scope, name, xs[1])))
 }
 

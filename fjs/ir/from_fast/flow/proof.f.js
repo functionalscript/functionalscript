@@ -3,10 +3,11 @@
  * value: the count in a message, what completes, a value past its blocks,
  * the loosening of a loop parameter's type, and what a binding stands for.
  * The helpers that take a lowering run in the proofs of the
- * [lowering](../proof.f.js) and its [programs](../program.proof.f.js).
+ * [lowering](../proof.f.js) and its [programs](../program.proof.f.js),
+ * which run here too, so that this module's coverage counts them.
  *
  * @import { Block, Value } from '../../../js/ast/types.ts'
- * @import { _Scope } from '../private.ts'
+ * @import { _Scope } from '../types.ts'
  */
 
 import { assertEq, assertStructurallySame } from '../../../asserts/module.f.js'
@@ -14,6 +15,8 @@ import { error } from '../../../types/result/module.f.js'
 import { any, l0 } from '../../l0/module.f.js'
 import { f64, f64c, get, lit, loop, make, product, u } from '../../module.f.js'
 import { count, completes, holding, loose, meaning, recordsIn, unwrapped } from './module.f.js'
+import { proof as lowering } from '../proof.f.js'
+import { proof as programs } from '../program.proof.f.js'
 
 /** A block that yields its values. @type {(...vs: readonly Value[]) => Block} */
 const yields = (...vs) => ({ statements: [], exit: ['yield', vs] })
@@ -36,6 +39,8 @@ const scope = {
 }
 
 export const proof = {
+    lowering,
+    programs,
     count: () => {
         assertEq(count(1, 'value'), 'one value')
         assertEq(count(2, 'value'), '2 values')
