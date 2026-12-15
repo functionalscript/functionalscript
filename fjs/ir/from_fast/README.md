@@ -93,6 +93,14 @@ module's bindings are: a function that the table names is a `call` of
 module does not export is inlined in its turn. L1's `stringIndex` reads
 `digit` so.
 
+An inlined call follows JavaScript in its arguments from the function's
+`length` on. A parameter past the `length`, one with a default, that the
+call gives no argument for is `undefined`, and an argument past the
+parameters is lowered where it stands and stands for none of them. A
+function does not say whether its source wrote a parameter that nothing
+reads, so `(a, b = undefined) => a` is `a => a` here, and `g(a, a)` is a
+call of either. Fewer arguments than the `length` are refused.
+
 A function that calls itself, by its own name or through others, would be
 inlined forever, so it is refused; normalized FAST has already made a loop
 of one that calls itself in its tail. The other reading of the slice, a
@@ -477,8 +485,9 @@ builder behind, a native row other than `bigintEquals` and
 `numberRemainder`, a constant of a record, a read of a constant before its
 definition, outside a program, an exported function that the table does not
 name, which a lowered function or constant calls, a function as a value but a callback of
-`buildArray`, a function that calls itself or whose call
-gives another number of arguments than it takes, a loop whose variables
+`buildArray`, a function that calls itself, a call that gives a function
+of the table another number of arguments than it takes or one that is
+inlined fewer than its `length`, a loop whose variables
 reach the code after it in an array, a loop parameter of an integer range, in a record too, a `break`
 that does not end its loop's body, a `return` inside a loop or before the
 end of a function that is inlined, an entry of an object that is not a name

@@ -57,13 +57,13 @@ no longer need all of it):
 
 **bindings**
 
-- [ ] [`spec/bindings/constants/README.md`](../bindings/constants/README.md) — status, wording, repository links
-- [ ] [`spec/bindings/destructuring/README.md`](../bindings/destructuring/README.md) — status, approval section, wording, repository links, dev-site links
-- [ ] [`spec/bindings/globals/README.md`](../bindings/globals/README.md) — status, repository links
-- [ ] [`spec/bindings/intrinsic-names/README.md`](../bindings/intrinsic-names/README.md) — status, repository links
-- [ ] [`spec/bindings/literal-words/README.md`](../bindings/literal-words/README.md) — status, repository links
-- [ ] [`spec/bindings/var/README.md`](../bindings/var/README.md) — status, repository links
-- [ ] [`spec/bindings/variables/README.md`](../bindings/variables/README.md) — status, approval section, wording, repository links, dev-site links
+- [x] [`spec/bindings/constants/README.md`](../bindings/constants/README.md) — split: the dev notes are in its dev file
+- [x] [`spec/bindings/destructuring/README.md`](../bindings/destructuring/README.md) — split: the dev notes are in its dev file
+- [x] [`spec/bindings/globals/README.md`](../bindings/globals/README.md) — split: the dev notes are in its dev file
+- [x] [`spec/bindings/intrinsic-names/README.md`](../bindings/intrinsic-names/README.md) — split: the dev notes are in its dev file
+- [x] [`spec/bindings/literal-words/README.md`](../bindings/literal-words/README.md) — split: the dev notes are in its dev file
+- [x] [`spec/bindings/var/README.md`](../bindings/var/README.md) — split: the dev notes are in its dev file
+- [x] [`spec/bindings/variables/README.md`](../bindings/variables/README.md) — split: the dev notes are in its dev file
 
 **built-ins**
 
@@ -84,20 +84,20 @@ no longer need all of it):
 
 **control-flow**
 
-- [ ] [`spec/control-flow/blocks/README.md`](../control-flow/blocks/README.md) — status, wording, repository links
-- [ ] [`spec/control-flow/guards/README.md`](../control-flow/guards/README.md) — status, wording, repository links
-- [ ] [`spec/control-flow/loops/README.md`](../control-flow/loops/README.md) — status, approval section, wording, repository links, dev-site links
-- [ ] [`spec/control-flow/switch/README.md`](../control-flow/switch/README.md) — status, wording, repository links
-- [ ] [`spec/control-flow/switch/default-position/README.md`](../control-flow/switch/default-position/README.md) — status, repository links
+- [x] [`spec/control-flow/blocks/README.md`](../control-flow/blocks/README.md) — split with the rest of the control-flow chapter
+- [x] [`spec/control-flow/guards/README.md`](../control-flow/guards/README.md) — split with the rest of the control-flow chapter
+- [x] [`spec/control-flow/loops/README.md`](../control-flow/loops/README.md) — split with the rest of the control-flow chapter
+- [x] [`spec/control-flow/switch/README.md`](../control-flow/switch/README.md) — split with the rest of the control-flow chapter
+- [x] [`spec/control-flow/switch/default-position/README.md`](../control-flow/switch/default-position/README.md) — split with the rest of the control-flow chapter
 
 **conversions**
 
-- [ ] [`spec/conversions/bigint/README.md`](../conversions/bigint/README.md) — status
-- [ ] [`spec/conversions/boolean/README.md`](../conversions/boolean/README.md) — status, repository links
-- [ ] [`spec/conversions/guarded/README.md`](../conversions/guarded/README.md) — status, repository links
-- [ ] [`spec/conversions/number/README.md`](../conversions/number/README.md) — status, repository links
-- [ ] [`spec/conversions/operands/README.md`](../conversions/operands/README.md) — status, repository links
-- [ ] [`spec/conversions/string/README.md`](../conversions/string/README.md) — status, stub, wording, repository links
+- [x] [`spec/conversions/bigint/README.md`](../conversions/bigint/README.md) — split with the rest of the conversions chapter
+- [x] [`spec/conversions/boolean/README.md`](../conversions/boolean/README.md) — split with the rest of the conversions chapter
+- [x] [`spec/conversions/guarded/README.md`](../conversions/guarded/README.md) — split with the rest of the conversions chapter
+- [x] [`spec/conversions/number/README.md`](../conversions/number/README.md) — split with the rest of the conversions chapter
+- [x] [`spec/conversions/operands/README.md`](../conversions/operands/README.md) — split with the rest of the conversions chapter
+- [x] [`spec/conversions/string/README.md`](../conversions/string/README.md) — split with the rest of the conversions chapter
 
 **functions**
 

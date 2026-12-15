@@ -1,7 +1,5 @@
 # BigInt Conversion
 
-**Status:** implemented
-
 ```js
 export default (...a) => [BigInt(a[0]), BigInt("9007199254740993"), BigInt(true)];
 ```
@@ -36,8 +34,8 @@ arguments; FJS follows its existing conversion-operator arity restriction.
 `BigInt?.(x)` is refused because the operator is not a value to guard.
 Computed numeric property keys continue to require `Number(...)`.
 
-The compiler preserves the operator as `['BigInt', exp]` in EDAG; JavaScript
-output writes `BigInt(exp)` and Rust output calls NaNVM's `Any::bigint`.
+The compiler preserves the operator as `['BigInt', exp]` in EDAG, and JavaScript
+output writes `BigInt(exp)`.
 
 ## Reference
 

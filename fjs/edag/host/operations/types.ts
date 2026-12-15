@@ -8,7 +8,9 @@ import type { Invoke, Outcome, ValueResult } from '../call/types.ts'
  * Established bindings of one module or function invocation. `self` is the
  * function being invoked, what its body's `['self']` reads — the invoked
  * value itself — and absent at a module's scope. `args` is the array
- * `['args']` reads, as it stands.
+ * `['args']` reads, as it stands. `fixed` holds the first arguments of the
+ * call, as many as the function's `length`, and `rest` the ones after
+ * them: `['arg', N]` reads argument `N` from whichever holds it.
  */
 export type Context = {
     readonly frame: Values

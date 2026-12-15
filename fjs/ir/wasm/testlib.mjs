@@ -8,8 +8,8 @@
  * The values cross as the WebAssembly JavaScript API passes them: an `i32` as
  * a `number` and an `i64` as a `bigint`, both read as two's complement, so a
  * value of an unsigned range comes back by its bits, and a `bool` as `0` or
- * `1`. A value of `any` is a handle that the [counting
- * host](../l0/host/count/module.mjs) of the `fjs:l0` imports reads, and so
+ * `1`. A value of `any` is a handle that the [jsHost
+ * host](../host/js/module.mjs) of the `fjs:l0` imports reads, and so
  * does the [host](../native/host/module.mjs) of the `fjs:l1-native`
  * imports: each call has hosts of its own, whose first cells hold the
  * call's values of `any` in the order of the parameters. A parameter that
@@ -46,7 +46,7 @@ import { assert, assertNotNullish } from '../../asserts/module.f.js'
 import { write } from '../../media/wasm/binary/write/module.f.js'
 import { check } from '../check/module.f.js'
 import { linkedAnyEntryNames, linkedAnyHostNames, linkedHeapHostNames } from '../from_fast/link/module.f.js'
-import { counting, exportOf, isIrFunction, isIrValueBits } from '../l0/host/count/module.mjs'
+import { jsHost, exportOf, isIrFunction, isIrValueBits } from '../host/js/module.mjs'
 import { isProgram, loadAdmitting } from '../l0/host/load.mjs'
 import { fits, isOwn } from '../module.f.js'
 import { emitA } from '../runtime/string/short.f.js'
@@ -57,12 +57,12 @@ export { layoutOf }
 
 /**
  * The host that `run` makes for each call, and that a proof that makes its
- * modules itself asks for: the counting host. `scratch` is the bytes past
+ * modules itself asks for: the JavaScript host. `scratch` is the bytes past
  * the data segment that `fjs.layout` reserves for `Words.scratch`.
  *
  * @type {(values: readonly unknown[], data?: number, entries?: number, scratch?: number) => Counting}
  */
-export const hostOf = (values, data = 0, entries = 0, scratch = 0) => counting(values, data, entries, emitA, scratch)
+export const hostOf = (values, data = 0, entries = 0, scratch = 0) => jsHost(values, data, entries, emitA, scratch)
 
 /** @type {(v: _Value) => v is _Any} */
 const isAny = v => typeof v === 'object'
@@ -380,7 +380,7 @@ export const run = (m, twins, inputs, abandons = []) => {
     assert(WebAssembly.validate(bytes))
     const compiled = new WebAssembly.Module(bytes)
     const loaded = loadAdmitting((values, { data, scratch, entries }) => isProgram(compiled)
-        ? counting(values, data, entries, emitA, scratch)
+        ? jsHost(values, data, entries, emitA, scratch)
         : hostOf(values, data, entries, scratch))
     for (const name of checked.exports) {
         const candidate = twins[name]

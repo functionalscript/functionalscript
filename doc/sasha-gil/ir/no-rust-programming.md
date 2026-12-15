@@ -38,7 +38,7 @@ Use a JS-only instantiation witness, not a NaNVM instance with unused calls.
 Read runtime/functions/module.f.js, runtime/containers/module.f.js,
 runtime/bigint/module.f.js, runtime/string/heap.f.js,
 from_fast/link/module.f.js, l0/module.f.js, l0/host/types.ts,
-l0/host/count/module.mjs and the NaNVM host adapter. For each boundary
+host/js/module.mjs and the NaNVM host adapter. For each boundary
 record producer, representation, consumer, borrowed/owned arguments,
 result owner, normal release, failure release, nested-call behavior,
 and actual import names. Pin the source revision. Current anchors:
