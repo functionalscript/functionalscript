@@ -157,6 +157,9 @@ const everyKind = name => block('B', f64, let_('x', trunc_sat(u(8), lit(f64c, 1)
         ])))))))
 
 
+/** A loop whose round sets its state to `next`, lowered and printed. @type {(next: string) => string} */
+const loopOf = next => program(`export const f = (a, b) => {\n    let s = [a]\n    let i = 0\n    while (i < 2) {\n        s = ${next}\n        i = i + 1\n    }\n    return s\n}`)
+
 export const proof = {
     // Slice 11a: an untyped program, each export of `any` alone, whose
     // operators of `any` call L1, which links into the same module.
@@ -2059,7 +2062,6 @@ export const proof = {
     // A loop's parameter keeps the narrowed sealed type of its first value where every round gives one of it, and is
     // of the whole sealed type where a round gives a wider value; the host proof runs lastOf and grown as WASM.
     loopNarrowing: () => {
-        const loopOf = (/** @type {string} */ next) => program(`export const f = (a, b) => {\n    let s = [a]\n    let i = 0\n    while (i < 2) {\n        s = ${next}\n        i = i + 1\n    }\n    return s\n}`)
         assertEq(loopOf('i === 0 ? a : b').includes('loop L0 (#2: any = #1,'), true)
         assertEq(loopOf('[b, i]').includes('loop L0 (#2: any.only(array) = #1,'), true)
     },
