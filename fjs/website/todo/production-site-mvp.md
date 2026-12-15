@@ -69,10 +69,8 @@ what to take, and need not take every module or demo it names.
 - [x] The demos page: the online compiler, run by the dev site's demo
       runtime ([The production site](../README.md#the-production-site)).
 
-What remains is the specification's demos, EDAG and DataJS, refusing a
-repository link on a public page
-([production-site-refuse-repository-links](production-site-refuse-repository-links.md)),
-and whether the CLI's documentation links belong on the site
+What remains is the specification's demos, EDAG and DataJS, and whether the
+CLI's documentation links belong on the site
 ([production-cli-documentation-links](production-cli-documentation-links.md)).
 
 ### Related
