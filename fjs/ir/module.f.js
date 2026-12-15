@@ -295,8 +295,10 @@ export const code_at = (t, x) => ['op', 'code_at', [x], t]
 
 /**
  * The bits that carry an owned value of a sealed type, which the term takes
- * over: only in the module that defines the type, and only as the argument
- * of the type's `drop`, as the lifetime pass writes it.
+ * over: only in the module that defines the type. Of a counted type, only
+ * as the argument of its `drop` or a slot's store, as the lifetime pass
+ * writes it. Of a linear type, which has no `drop`, anywhere a value is
+ * used: it is how the defining module ends an owner.
  *
  * @type {(x: Term) => Term}
  */

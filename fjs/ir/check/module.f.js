@@ -518,6 +518,26 @@ const unsealType = (env, args) => {
 }
 
 /**
+ * The type of a `release` that the module writes: the bits of its
+ * carrier, of one value of a linear type that the module defines, which
+ * `release` takes over and ends, as an `own` parameter would. A linear
+ * type has no `drop`, so this is the only end of an owned value of it, and
+ * only its defining module may write it. Of any other type, only the
+ * lifetime pass releases a value, in its type's `drop` or a slot's store:
+ * a counted value's bits hold what its `drop` gives back, and an imported
+ * type's carrier is not the module's to see.
+ *
+ * @type {(env: _Env, args: readonly Type[]) => Result<Type, string>}
+ */
+const releaseType = (env, args) => {
+    const refused = error(`release: only the lifetime pass releases a value, as the argument of its type's drop`)
+    if (args.length !== 1) { return refused }
+    const [a] = args
+    if (a[0] !== 'sealed' || a[1] !== env.own) { return refused }
+    return unwrap(definition(env, a)).dup !== undefined ? refused : ok(carrierBits(env, a))
+}
+
+/**
  * `seal`'s type: the sealed type that it makes, which a module may write
  * and that it defines, of one integer within its carrier's bits.
  *
@@ -1218,8 +1238,6 @@ const term = (env, t) => {
         }
         case 'op': {
             const [, name, xs, target] = t
-            // Only the lifetime pass releases a value, in the drop of a counted type that the module defines.
-            if (name === 'release') { return no(`release: only the lifetime pass releases a value, as the argument of its type's drop`) }
             const dup = name === 'seal' && target?.[0] === 'sealed' ? dupHook(env, target) : null
             if (dup !== null) {
                 return sealCounted(term, env, /** @type {Sealed} */ (target), dup, xs)
@@ -1240,6 +1258,7 @@ const term = (env, t) => {
                 : target !== undefined ? error(`${name} takes no range`)
                 : name === 'code_bits' ? codeBitsType(env, types)
                 : name === 'unseal' ? unsealType(env, types)
+                : name === 'release' ? releaseType(env, types)
                 : opType(name, types)
             return type[0] === 'error' ? no(type[1]) : ok([type[1], ['op', name, args[1]]])
         }
