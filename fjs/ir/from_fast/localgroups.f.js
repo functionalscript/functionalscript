@@ -108,6 +108,13 @@ export const keys = () => {
     const a = k => k === 0 ? b : b(k - 1)
     /** @type {(k: number) => unknown} */
     const b = k => k === 0 ? a : a(k - 1)
-    const m = empty(/** @type {RefMapKey} */ (a), 'a')[1](/** @type {RefMapKey} */ (b), 'b')[1]
-    return [m(/** @type {RefMapKey} */ (a(0)))[0], m(/** @type {RefMapKey} */ (b(0)))[0], m(/** @type {RefMapKey} */ (a(1)))[0]]
+    // other keys first, so that the trie tells keys apart by their addresses, not by `same` at a lone leaf
+    let m = empty
+    let i = 0
+    while (i < 16) {
+        m = m(/** @type {RefMapKey} */ ([i]), i)[1]
+        i = i + 1
+    }
+    m = m(/** @type {RefMapKey} */ (a), 'a')[1](/** @type {RefMapKey} */ (b), 'b')[1]
+    return [m(/** @type {RefMapKey} */ (a(0)))[0], m(/** @type {RefMapKey} */ (b(0)))[0], m(/** @type {RefMapKey} */ (a(1)))[0], m(/** @type {RefMapKey} */ (b(3)))[0]]
 }

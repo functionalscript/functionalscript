@@ -18,6 +18,9 @@
 import { lengthOf } from '../../../js/ast/module.f.js'
 import { call, codeOf, n } from '../../module.f.js'
 
+/** The captures of `f` that are none of its peers: its part of its group's frame. @type {(f: FastFunction) => readonly Capture[]} */
+export const own = f => f.captures.filter(({ binding }) => !(f.group ?? []).includes(binding))
+
 /**
  * The group that a function defines, of which `f` is a member, or
  * `undefined` where it is none: a function of the module is none, since
@@ -35,9 +38,6 @@ export const groupOf = (fns, tops, f) => {
     const index = all.indexOf(f)
     return { members: all, index, offset: all.slice(0, index).reduce((k, x) => k + own(x).length, 0) }
 }
-
-/** The captures of `f` that are none of its peers: its part of its group's frame. @type {(f: FastFunction) => readonly Capture[]} */
-export const own = f => f.captures.filter(({ binding }) => !(f.group ?? []).includes(binding))
 
 /**
  * A new function of member `k` of the group of `members`, of the code

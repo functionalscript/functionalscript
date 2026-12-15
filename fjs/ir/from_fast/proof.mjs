@@ -53,6 +53,12 @@
  */
 
 import { readFileSync } from 'node:fs'
+import { write } from '../../media/wasm/binary/write/module.f.js'
+import { check } from '../check/module.f.js'
+import { jsTestHost } from '../host/js/module.mjs'
+import { loadAdmitting } from '../l0/host/load.mjs'
+import { emitA } from '../runtime/string/short.f.js'
+import { emit } from '../wasm/module.f.js'
 import { assert, assertEq, assertOk, assertStructurallySame } from '../../asserts/module.f.js'
 import {
     add, at as l1At, bigInt, bitwiseAnd, bitwiseNot, bitwiseOr, bitwiseXor, shiftLeft, unsignedShiftRight, call as l1Call, charCodeAt, entry as l1Entry, every, filter, hasEntry as l1HasEntry, inOperator, refMapRead, refMapWrite, requireObjectCoercible,
@@ -396,6 +402,28 @@ const runPrograms = (m, originals, abandons) => {
         : f.length === 2 ? values.flatMap(a => values.map(b => [{ any: a }, { any: b }]))
         : values.flatMap(a => few.flatMap(b => few.map(c => [{ any: a }, { any: b }, { any: c }])))
     run(m, twins, Object.fromEntries(Object.entries(originals).map(([k, f]) => [k, rows(f)])), abandons)
+}
+
+/**
+ * The pages of memory that a program's export `name` leaves after `times`
+ * calls more than after one: 0 where each call gives back every block that
+ * it made, a group's shared array of captures included, so the paged heap
+ * takes the same blocks again.
+ *
+ * @type {(m: Module, name: string, times: number) => number}
+ */
+const grown = (m, name, times) => {
+    const checked = assertOk(check(m))
+    const compiled = new WebAssembly.Module(new Uint8Array(write(emit(checked))))
+    const loaded = loadAdmitting((values, { data, scratch, entries }) => jsTestHost(values, data, entries, emitA, scratch))
+    const { exports, host } = loaded(compiled, [])
+    const f = /** @type {() => bigint} */ (exports[name])
+    const { memory } = /** @type {{ readonly memory: WebAssembly.Memory }} */ (host.imports)
+    host.imports.drop(f())
+    const before = memory.buffer.byteLength
+    let k = 0
+    while (k < times) { host.imports.drop(f()); k = k + 1 }
+    return (memory.buffer.byteLength - before) / 0x1_0000
 }
 
 /** A fold step that adds the item to the state. @type {(x: unknown, s: unknown) => readonly unknown[]} */
@@ -2005,8 +2033,13 @@ export const proof = {
     },
     foldsRunDebug: () => runPrograms(fromFolds(true), foldPrograms, ['sum', 'firstPast']),
     // Groups of functions that a function defines, each member a function of its own block, with release and debug heaps alike.
-    localGroupsRun: () => runPrograms(fromLocalGroups(), localGroupPrograms, ['even', 'asValue', 'four', 'twoMade', 'keys']),
-    localGroupsRunDebug: () => runPrograms(fromLocalGroups(true), localGroupPrograms, ['even', 'asValue', 'four', 'twoMade', 'keys']),
+    localGroupsRun: () => runPrograms(fromLocalGroups(), localGroupPrograms, []),
+    localGroupsRunDebug: () => runPrograms(fromLocalGroups(true), localGroupPrograms, []),
+    // Each call of a group gives its shared array of captures back with its last member: memory does not grow.
+    localGroupsRelease: () => {
+        const m = fromLocalGroups()
+        for (const name of ['even', 'asValue', 'four', 'twoMade', 'keys']) { assertEq(grown(m, name, 3000), 0) }
+    },
     // Module constants that are object literals of scalars, built as objects of the heap, with release and debug heaps alike.
     constObjectsRun: () => runPrograms(fromConstObjects(), constObjectPrograms, ['withNone', 'innerSum', 'nestedSame', 'wrapped', 'viaHelper', 'sameTwice', 'sameInner', 'sameNaN', 'sameInLoop']),
     // An integer the lowering knows, boxed where a program takes a value of any, with release and debug heaps alike.

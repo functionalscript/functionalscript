@@ -311,6 +311,8 @@ const choice = (lowerValue, lowerBlock, scope, c, a, b, tail) =>
  * @type {(lowerValue: _LowerValue, scope: _Scope, f: FastFunction, members: readonly FastFunction[], rest: (scope: _Scope) => Result<Term, string>) => Result<Term, string>}
  */
 const defineGroup = (lowerValue, scope, f, members, rest) => {
+    // a member's place is in the low 3 bits of its group's 8-aligned address, which `address` answers for it
+    if (members.length > 8) { return refuse(scope)(`a group of ${members.length} functions is not in this slice: a group holds at most 8`) }
     const cs = members.map(m => assertNotNullish(scope.closureOf(m)))
     const frame = lowerValue(scope, ['array', cs.flatMap(c => c.frame.map(({ value: v }) => v))])
     if (frame[0] === 'error') { return frame }
