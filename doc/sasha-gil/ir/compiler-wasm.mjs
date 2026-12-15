@@ -91,8 +91,8 @@ for (const pair of process.argv.slice(adapt ? 4 : 3)) {
     const main = /** @type {(x: bigint) => bigint} */ (api.main)
     const answer = main(input)
     const value = host.read(answer)
-    host.imports.drop(answer)
-    host.imports.drop(input)
+    host.drop(answer)
+    host.drop(input)
     mark('call', [argument, value, host.imports.memory.buffer.byteLength])
     if (value !== expected) throw Error('unexpected result')
 }
