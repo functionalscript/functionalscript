@@ -91,6 +91,35 @@ const pipelines = /** @type {const} */ ([pipeline(false), pipeline(true)])
 /** A transform that runs `pipeline(false)` on `t(m)`. @type {(t: (m: Module) => Module) => (m: Module) => ReturnType<ReturnType<typeof pipeline>>} */
 const after = t => m => pipeline(false)(t(m))
 
+/** Ownership probe: `m` with counted copy packets, whose `dup` and `drop` are the identity on the bits and nothing. @type {(m: Module) => Module} */
+const counted = m => ({
+    ...m,
+    defines: { ...assertNotNullish(m.defines), types: assertNotNullish(m.defines).types.map(([k, d]) => [k, { ...d, dup: 'dup', drop: 'drop', copy: d.variants }]) },
+    functions: [['dup', fn([['b', u(32)]], u(32), b => b)], ['drop', fn([['b', u(32)]], unit, make([]))], ...m.functions],
+})
+
+/** Ownership probe: the interface of `names` in a counted module, with its typed `dup` and `drop`. @type {(m: Module, names: readonly string[]) => Interface} */
+const typed = (m, names) => {
+    const t = sealed(interfaceOf(m, names).abi, 'Packet')
+    return {
+        ...interfaceOf(m, names),
+        types: assertNotNullish(m.defines).types.map(([k, { variants, carrier }]) => [k, { variants, carrier, dup: 'dup', drop: 'drop', copy: variants }]),
+        functions: [...interfaceOf(m, names).functions, ['dup', signature([['v', t]], t)], ['drop', signature([['v', t, 'own']], unit)]],
+    }
+}
+
+/** Wire with an extra function `probe(v)` whose body is `body`. @type {(body: Term) => Module} */
+const probe = body => ({ ...wire, functions: [...wire.functions, ['probe', fn([['v', typeW]], u(16), body)]] })
+
+/** A client publishing `f` with these parameters and result. @type {(ps: readonly (readonly [string, Type])[], r: Type) => Module} */
+const params = (ps, r) => client([['f', fn(ps, r, n(0n))]], ['f'], [])
+
+/** A transform that publishes Wire's private `kind`. @type {(m: Module) => Module} */
+const publish = m => m === wire ? { ...m, exports: [...m.exports, 'kind'] } : m
+
+/** A transform that gives the borrower an edge to A's bridge. @type {(m: Module) => Module} */
+const bitsEdge = m => m === borrower ? { ...bitsThrough(expanded), imports: [...borrower.imports.slice(1), ['PacketA', expanded]] } : m
+
 export const proof = {
     /** The registry is the V3 witness, and its graph and a client pass both gates through both pipelines. */
     selected: () => {
@@ -190,21 +219,6 @@ export const proof = {
      * a decision, not part of the selected witness.
      */
     countedCopy: () => {
-        /** @type {(m: Module) => Module} */
-        const counted = m => ({
-            ...m,
-            defines: { ...assertNotNullish(m.defines), types: assertNotNullish(m.defines).types.map(([k, d]) => [k, { ...d, dup: 'dup', drop: 'drop', copy: d.variants }]) },
-            functions: [['dup', fn([['b', u(32)]], u(32), b => b)], ['drop', fn([['b', u(32)]], unit, make([]))], ...m.functions],
-        })
-        /** @type {(m: Module, names: readonly string[]) => Interface} */
-        const typed = (m, names) => {
-            const t = sealed(interfaceOf(m, names).abi, 'Packet')
-            return {
-                ...interfaceOf(m, names),
-                types: assertNotNullish(m.defines).types.map(([k, { variants, carrier }]) => [k, { variants, carrier, dup: 'dup', drop: 'drop', copy: variants }]),
-                functions: [...interfaceOf(m, names).functions, ['dup', signature([['v', t]], t)], ['drop', signature([['v', t, 'own']], unit)]],
-            }
-        }
         const [pa, pb] = [counted(defA.module), counted(defB.module)]
         const w = counted({ ...wire, imports: [['PacketA', typed(pa, ['bits'])], ['PacketB', typed(pb, ['bits'])]] })
         const c = client(roundTrip.functions, roundTrip.exports, [['PacketA', typed(pa, ['make'])], ['PacketB', typed(pb, ['make'])], ['Wire', typed(w, w.exports)]])
@@ -237,8 +251,6 @@ export const proof = {
     /** Witness 3: inside Wire, a projection needs the typed match; a Boolean kind test does not narrow. Unchanged by the inline pass. */
     narrowing: () => {
         const v = get('v')
-        /** @type {(body: Term) => Module} */
-        const probe = body => ({ ...wire, functions: [...wire.functions, ['probe', fn([['v', typeW]], u(16), body)]] })
         const direct = call('self', 'readA', [v])
         for (const m of [probe(direct), probe(if_(eq(call('self', 'kind', [v]), n(0n)), direct, n(0n)))]) {
             assertError(checkPlain(m))
@@ -249,7 +261,6 @@ export const proof = {
     },
     /** Witness 12 at the gate: a client publishes only exports whose every WASM value is a value of its IR type. */
     published: () => {
-        const params = (/** @type {readonly (readonly [string, Type])[]} */ ps, /** @type {Type} */ r) => client([['f', fn(ps, r, n(0n))]], ['f'], [])
         assertEq(refused(graph(['C', params([['x', u(32)], ['y', int(-(1n << 31n), (1n << 31n) - 1n)], ['z', u(64)], ['w', f64]], u(16))])).length, 0)
         assertEq(refused(graph(['C', params([], f64)])).length, 0)
         refusedFor(graph(['C', params([['x', u(12)]], u(16))]), 'C.f\'s x would take any raw word as a value of its type')
@@ -274,12 +285,8 @@ export const proof = {
     /** Witness 11 after transforms: the emitted graph is checked again; a transform may not add an edge or publish a private function. */
     transforms: () => {
         const g = graph(['C', borrower])
-        /** @type {(m: Module) => Module} */
-        const publish = m => m === wire ? { ...m, exports: [...m.exports, 'kind'] } : m
         assertStructurallySame(assertError(assemble(registry, after(publish))(g)), ['Wire exports injectA, injectB, read, kind, not injectA, injectB, read'])
-        /** @type {(m: Module) => Module} */
-        const edge = m => m === borrower ? { ...bitsThrough(expanded), imports: [...borrower.imports.slice(1), ['PacketA', expanded]] } : m
-        assertStructurallySame(assertError(assemble(registry, after(edge))(g)), ['C imports PacketA.bits, which no link authorizes'])
+        assertStructurallySame(assertError(assemble(registry, after(bitsEdge))(g)), ['C imports PacketA.bits, which no link authorizes'])
         assertStructurallySame(assertError(assemble(registry, () => ['error', 'refused'])(graph())), ['PacketA: refused', 'PacketB: refused', 'Wire: refused'])
         assertStructurallySame(assertError(assemble(registry, pipeline(false))({ nodes: selected, links: [] })), ['Wire.PacketA is bound by 0 links', 'Wire.PacketB is bound by 0 links'])
         const emitted = g.nodes.map(([id, m]) => /** @type {const} */ ([id, assertOk(pipeline(false)(m))]))

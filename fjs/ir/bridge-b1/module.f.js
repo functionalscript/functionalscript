@@ -310,6 +310,12 @@ export const assemble = (registry, transform) => graph => {
     return ok(plan)
 }
 
+/** WASM's import and export kinds, as `WebAssembly.Module` names them. @type {readonly (readonly [string, string])[]} */
+const kinds = [['func', 'function'], ['table', 'table'], ['memory', 'memory'], ['global', 'global']]
+
+/** @type {(k: string) => string | undefined} */
+const kindOf = k => at(kinds, k)
+
 /**
  * Why the compiled bytes do not show the emitted graph: their reflected
  * imports and exports, as `WebAssembly.Module` reports them, against the
@@ -318,10 +324,7 @@ export const assemble = (registry, transform) => graph => {
  * @type {(w: WasmModule, r: Reflected) => readonly string[]}
  */
 export const unlike = (w, r) => {
-    /** @type {readonly (readonly [string, string])[]} */
-    const kinds = [['func', 'function'], ['table', 'table'], ['memory', 'memory'], ['global', 'global']]
-    const kind = (/** @type {string} */ k) => at(kinds, k)
-    const imports = w.imports.map(i => ({ module: i.module, name: nameOf(i), kind: kind(i.desc[0]) }))
-    const exports = w.exports.map(e => ({ name: nameOf(e), kind: kind(e.kind) }))
+    const imports = w.imports.map(i => ({ module: i.module, name: nameOf(i), kind: kindOf(i.desc[0]) }))
+    const exports = w.exports.map(e => ({ name: nameOf(e), kind: kindOf(e.kind) }))
     return structurallySame(imports, r.imports) && structurallySame(exports, r.exports) ? [] : ['the compiled module does not show the emitted imports and exports']
 }

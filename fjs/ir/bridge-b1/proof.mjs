@@ -80,11 +80,13 @@ const linkRefused = f => {
     try { f(); return false } catch (e) { return e instanceof WebAssembly.LinkError || e instanceof TypeError }
 }
 
+const text = new TextEncoder()
+
+/** A string as a WASM name: its UTF-8 length, then its bytes. @type {(s: string) => readonly number[]} */
+const enc = s => { const bytes = text.encode(s); return [bytes.length, ...bytes] }
+
 /** A raw WASM module whose only import is the function `module.name` of type `(i32) -> i32`. @type {(module: string, name: string) => WebAssembly.Module} */
 const importing = (module, name) => {
-    const text = new TextEncoder()
-    /** @type {(s: string) => readonly number[]} */
-    const enc = s => { const bytes = text.encode(s); return [bytes.length, ...bytes] }
     /** @type {readonly number[]} */
     const body = [1, ...enc(module), ...enc(name), 0, 0]
     return new WebAssembly.Module(Uint8Array.from([0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00, 0x01, 0x06, 0x01, 0x60, 0x01, 0x7f, 0x01, 0x7f, 0x02, body.length, ...body]))
@@ -94,6 +96,9 @@ const importing = (module, name) => {
 const surface = o => Object.entries(o).flatMap(([k, v]) => typeof v === 'function' ? [k] : surface(v).map(x => `${k}.${x}`))
 
 const pipelines = /** @type {const} */ ([['plain', pipeline(false), false], ['inlined', pipeline(true), true]])
+
+/** The size of `m`'s WASM binary, before or after the inline pass. @type {(m: Module, inlined: boolean) => number} */
+const bytes = (m, inlined) => write(assertOk(pipeline(inlined)(m))).length
 
 export const proof = {
     /** Witnesses 1 and 2, B1a: zero, interior and maximal fields; injection keeps the word; read projects after narrowing. Trusted harness. */
@@ -216,7 +221,6 @@ export const proof = {
     },
     /** Binary sizes against V3's baseline, and the bridge imports Wire really has. */
     sizes: () => {
-        const bytes = (/** @type {Module} */ m, /** @type {boolean} */ inlined) => write(assertOk(pipeline(inlined)(m))).length
         assertStructurallySame([bytes(defA.module, false), bytes(defB.module, false), bytes(wire, false), bytes(wire, true)], [108, 108, 280, 240])
         for (const inlined of [false, true]) {
             const m = compile(assertOk(pipeline(inlined)(wire)))
