@@ -4,7 +4,7 @@ import {
     at, charCodeAt, entry as l1Entry, every, filter, hasEntry as l1HasEntry, inOperator, refMapRead, refMapWrite, requireObjectCoercible,
     objectKeys, objectValues, objectEntries, objectFromEntries, objectIs, numberIsFinite, numberIsNaN, numberIsInteger,
     numberIsSafeInteger, mathAbs, mathClz32, mathImul, mathSqrt, mathTrunc, mathFloor, mathCeil, mathMax, mathMin, fromCharCode, tryFold, toIntegerOrInfinity,
-    add, bitwiseAnd, bitwiseNot, bitwiseOr, bitwiseXor, divide, greaterThan, greaterThanOrEqual, lessThan, lessThanOrEqual, multiply, negate, remainder,
+    add, bigInt, bitwiseAnd, bitwiseNot, bitwiseOr, bitwiseXor, divide, greaterThan, greaterThanOrEqual, lessThan, lessThanOrEqual, multiply, negate, remainder,
     number, shiftLeft, shiftRight, subtract, unsignedShiftRight,
     functionText, stringEquals, stringLess, strictEquals, toBoolean, toNumber, toNumeric,
     toPrimitive, toPropertyKey, toString, typeOf,
@@ -192,6 +192,15 @@ export const proof = {
             }
         }
         for (const x of operands) { assert(Object.is(bitwiseNot(x), ~/** @type {any} */ (x)), String(x)) }
+    },
+    // `bigInt` is `BigInt` where JavaScript converts: a bigint, a boolean,
+    // an integral number at any magnitude, text of each radix; the rest
+    // throw NaNVM's errors (in `throw` below).
+    bigInt: () => {
+        for (const v of [0n, -5n, 2n ** 80n, true, false, 0, -0, 7, -7, 2 ** 51 - 1, 2 ** 51, -(2 ** 53) - 2, 2 ** 70, -(2 ** 1000), Number.MAX_VALUE,
+            '', '  ', ' 42 ', '-12', '+7', '0x1F', '0o17', '0b101', '123456789012345678901234567890', [7], [], ['9']]) {
+            assertEq(bigInt(v), BigInt(/** @type {any} */ (v)), String(v))
+        }
     },
     // `negate` is unary `-`, a bigint's too.
     negate: () => {
@@ -473,6 +482,13 @@ export const proof = {
         bitwiseXorMixed: () => { bitwiseXor(1n, 1) },
         shiftLeftMixed: () => { shiftLeft(1n, 1) },
         unsignedShiftRightMixed: () => { unsignedShiftRight(1, 1n) },
+        // `BigInt` of a fraction, of text that spells no bigint, of a nullish value
+        bigIntFraction: () => { bigInt(1.5) },
+        bigIntNaN: () => { bigInt(NaN) },
+        bigIntInfinity: () => { bigInt(-Infinity) },
+        bigIntText: () => { bigInt('1.5') },
+        bigIntSignedHex: () => { bigInt('-0x1') },
+        bigIntUndefined: () => { bigInt(undefined) },
         // a bigint has no unsigned right shift
         unsignedShiftRightBigint: () => { unsignedShiftRight(1n, 1n) },
         remainderZero: () => { remainder(1n, 0n) },

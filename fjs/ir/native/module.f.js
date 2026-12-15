@@ -80,6 +80,8 @@ export const native = {
         ['bigintXor', mayFail(signature(big2, bigint))],
         ['bigintNot', mayFail(signature([['a', bigint]], bigint))],
         ['bigintToNumber', signature([['b', bigint]], f64)],
+        ['numberToBigInt', mayFail(signature([['a', f64]], bigint))],
+        ['stringParseBigInt', mayFail(signature([['s', string]], bigint))],
         ['bigintLess', signature([['a', any], ['b', any]], f64)],
     ],
 }

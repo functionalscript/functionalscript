@@ -26,6 +26,8 @@ export const error = /** @type {const} */ ({
     notIterable: 'TypeError: value is not iterable',
     divisionByZero: 'RangeError: Division by zero',
     bigintTooLarge: 'RangeError: Maximum BigInt size exceeded',
+    numberToBigint: 'RangeError: The number cannot be converted to a BigInt because it is not an integer',
+    stringToBigint: 'SyntaxError: Cannot convert string to a BigInt',
     inNotAnObject: 'in: not an object',
     referenceMapKey: 'TypeError: a reference map key is an object or a function',
 })

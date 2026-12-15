@@ -145,6 +145,7 @@ export const l1Arith = {
     divide: signature(any2, any),
     remainder: signature(any2, any),
     number: signature([['v', any]], f64),
+    bigInt: signature([['v', any]], any),
     shiftRight: signature(any2, any),
     bitwiseAnd: signature(any2, any),
     bitwiseOr: signature(any2, any),

@@ -36,5 +36,7 @@ export type Host = {
     readonly bigintXor: (a: bigint, b: bigint) => bigint
     readonly bigintNot: (a: bigint) => bigint
     readonly bigintToNumber: (b: bigint) => number
+    readonly numberToBigInt: (a: number) => bigint
+    readonly stringParseBigInt: (s: bigint) => bigint
     readonly bigintLess: (a: bigint, b: bigint) => number
 }
