@@ -247,6 +247,7 @@ const defineFunction = (lowerValue, scope, b, f, rest) => {
     if (made === null || made[0] === 'error') { return rest(standsFor(scope, b, ['inline', inlined])) }
     const { ir, depth } = scope
     const name = `#${depth}`
+    /** @type {_Scope} */
     const inner = { ...scope, ir: { ...ir, locals: [...ir.locals, /** @type {const} */ ([name, func])] }, depth: depth + 1 }
     const body = rest(standsFor(inner, b, inlined.self === null ? ['closure', inlined, name] : ['local', name]))
     if (body[0] === 'error') { return body }
@@ -1911,9 +1912,9 @@ export const lower = (signatures, runtime = null) => ({ statements, exit }, impo
         made = next[1]
         called = [...called, ...wanted[1]]
     }
-    const reachedFns = [...functions[1], ...called, ...made]
+    const reachedFns = /** @type {const} */ ([...functions[1], ...called, ...made])
     const [kept] = candidates.reduceRight(keep, [[], reachedFns.flatMap(([, f]) => reads(f.body))])
-    const reachedCodes = [...reachedFns.flatMap(([, f]) => uses(f.body)), ...kept.flatMap(([, c]) => uses(c.value))]
+    const reachedCodes = /** @type {const} */ ([...reachedFns.flatMap(([, f]) => uses(f.body)), ...kept.flatMap(([, c]) => uses(c.value))])
     const everything = [...reachedFns, ...helpersBound.flatMap(([id, f]) => reachedCodes.includes(helperCodeOf(id)) ? [/** @type {const} */ ([helperCodeOf(id), f])] : [])]
     const [constants] = candidates.reduceRight(keep, [[], everything.flatMap(([, f]) => reads(f.body))])
     /** @type {Module} */
