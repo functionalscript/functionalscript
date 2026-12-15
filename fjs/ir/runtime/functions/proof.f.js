@@ -15,7 +15,7 @@ import { withArrays } from '../containers/module.f.js'
 import { checkedWithFunctions, functionType, IR_FUNCTION, mostLength, withFunctions } from './module.f.js'
 
 /** The exports that Any's module adds where it holds function values. */
-const added = /** @type {const} */ ('make_function,frame,text,function_length,call,throw,host_call,host_frame_length,host_frame_item')
+const added = /** @type {const} */ ('make_function,make_member,frame,text,function_length,call,throw,host_call,host_frame_length,host_frame_item')
 
 export const proof = /** @type {const} */ ({
     // Any's module that holds function values reuses L0's Functions from bigint's imports (the host's functions'
@@ -33,7 +33,7 @@ export const proof = /** @type {const} */ ({
     },
     // Both stages type every function. `call` fails where the function throws.
     // `frame` past its frame, and `frame` of a host function, are misuse.
-    // `make_function` fails where `item` of its frame does.
+    // `make_function` fails where `item` of its frame does; `make_member` takes its group whole.
     effects: () => {
         /** The added exports of `m`, each with whether it may fail. @type {(m: import('../../types.ts').Module) => string} */
         const failing = m => {
@@ -43,7 +43,7 @@ export const proof = /** @type {const} */ ({
             return owned.functions.filter(([k]) => added.split(',').includes(k)).map(([k, { fails }]) => `${k}: ${fails}`).join(', ')
         }
         /** @type {string} */
-        const want = 'make_function: true, frame: false, text: false, host_frame_length: false, host_frame_item: true, function_length: false, throw: true, call: true, host_call: true'
+        const want = 'make_function: true, make_member: false, frame: false, text: false, host_frame_length: false, host_frame_item: true, function_length: false, throw: true, call: true, host_call: true'
         assertEq(failing(withFunctions), want)
         assertEq(failing(checkedWithFunctions), want)
     },
