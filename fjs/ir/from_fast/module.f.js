@@ -185,7 +185,7 @@ import {
     make, match, mul, n, ne, neg, next, not, only, product, return_, signature, sub, terms, throw_, trap, true_, u,
 } from '../module.f.js'
 import { native } from '../native/module.f.js'
-import { andRow, asAny, bitwiseNotRow, boolean, floats, inOrder, isAny, isFloat, numberRow, numeric, orRow, primitive, remainderRow, shiftLeftRow, shiftRightRow, unsignedShiftRightRow, xorRow } from './numbers/module.f.js'
+import { andRow, asAny, bitwiseNotRow, boolean, complementRow, floats, inOrder, isAny, isFloat, numberRow, numeric, orRow, primitive, remainderRow, shiftLeftRow, shiftRightRow, unsignedShiftRightRow, xorRow } from './numbers/module.f.js'
 import { records } from '../records/module.f.js'
 import { inline as inlineHinted } from '../inline/module.f.js'
 import { literals } from './literals/module.f.js'
@@ -1389,7 +1389,7 @@ const rowOf = (lowerValue, op, row, scope, vs) => {
 /** `~` of one value over L1's native row `numberXor` of it and `-1`, in a module that links no L1. @type {(lowerValue: _LowerValue, scope: _Scope, v: Value) => Result<Term, string>} */
 const notRow = (lowerValue, scope, v) => {
     const x = lowerValue(scope, v)
-    return x[0] === 'error' ? x : numberRow('~', 'numberXor')(scope, [x[1], lit(f64, -1)])
+    return x[0] === 'error' ? x : complementRow(scope, [x[1], lit(f64, -1)])
 }
 
 /** The lifted code of a helper that a program binds. @type {(id: string) => string} */
