@@ -7,28 +7,27 @@
  * keeps its own emit policy and argument order in the factory that it
  * passes. A proof that must see the phases apart (the instrumented
  * [benchmark proof](../../benchmark/proof.mjs)) does not come through
- * here.
+ * here. A linked program goes through {@link loadProgram}, which offers
+ * the contract imports, `fn_same` among them, and the debug check
+ * `kind_ref`. No loader offers `fjs:l1-native`.
  *
  * @module
  */
 
-import { host as nativeHost } from '../../native/host/module.mjs'
 import { emitA } from '../../runtime/string/short.f.js'
 import { layoutOf } from '../../wasm/layout.mjs'
-import { admitHostObjects, counting, dropAdmitted } from './count/module.mjs'
+import { admitHostObjects, jsHost, dropAdmitted } from '../../host/js/module.mjs'
 
 /**
- * Loads `compiled` on a host that `factory` makes of `values`, the host's
- * first boxes, and the module's layout: the module's exports and the host.
+ * Instantiates `compiled` with the imports `importsOf` takes from the host,
+ * then binds, runs `init` where the module has one, and keeps what the
+ * constants hold.
  *
- * @type {<H extends import('./types.ts').Counting>(factory: (values: readonly unknown[], layout: import('../../wasm/layout/types.ts').Layout) => H) => (compiled: WebAssembly.Module, values?: readonly unknown[]) => { readonly exports: WebAssembly.Exports, readonly host: H }}
+ * @type {<H extends import('./types.ts').Counting>(factory: (values: readonly unknown[], layout: import('../../wasm/layout/types.ts').Layout) => H, compiled: WebAssembly.Module, values: readonly unknown[], module: string, importsOf: (host: H) => WebAssembly.ModuleImports) => { readonly exports: WebAssembly.Exports, readonly host: H }}
  */
-export const load = factory => (compiled, values = []) => {
+const open = (factory, compiled, values, module, importsOf) => {
     const host = factory(values, layoutOf(compiled))
-    const { exports } = new WebAssembly.Instance(compiled, {
-        'fjs:l0': host.imports,
-        'fjs:l1-native': host.native ?? nativeHost(host.read, host.made ?? host.own, host.fail),
-    })
+    const { exports } = new WebAssembly.Instance(compiled, { [module]: importsOf(host) })
     // a host callee reads the IR array of its arguments through the program's exports (no-Rust 7b1)
     host.bind?.(exports)
     const { init } = exports
@@ -40,12 +39,50 @@ export const load = factory => (compiled, values = []) => {
 }
 
 /**
- * Loads a module on a [counting host](./count/module.mjs) of `values`, of
+ * Loads `compiled` on a host that `factory` makes of `values`, the host's
+ * first boxes, and the module's layout: the module's exports and the host.
+ *
+ * @type {<H extends import('./types.ts').Counting>(factory: (values: readonly unknown[], layout: import('../../wasm/layout/types.ts').Layout) => H) => (compiled: WebAssembly.Module, values?: readonly unknown[]) => { readonly exports: WebAssembly.Exports, readonly host: H }}
+ */
+export const load = factory => (compiled, values = []) =>
+    // A module that imports `fjs:l1-native` fails here. A proof that still needs those rows instantiates with them itself.
+    open(factory, compiled, values, 'fjs:l0', host => host.imports)
+
+/**
+ * Loads a module on a [JavaScript host](../../host/js/module.mjs) of `values`, of
  * string emission A, its control.
  *
  * @type {(compiled: WebAssembly.Module, values?: readonly unknown[]) => { readonly exports: WebAssembly.Exports, readonly host: import('./types.ts').Counting }}
  */
-export const loadCounting = load((values, { data, scratch, entries }) => counting(values, data, entries, emitA, scratch))
+export const loadCounting = load((values, { data, scratch, entries }) => jsHost(values, data, entries, emitA, scratch))
+
+/**
+ * The `fjs:host` imports a linked program may take: the contract rows,
+ * `fn_same` among them, and `kind_ref`. `kind_ref` is outside §3. A debug
+ * or checked program still imports it for the kind of a host reference.
+ * A plain program does not.
+ *
+ * @type {readonly (keyof import('./types.ts').Imports)[]}
+ */
+const programImports = ['memory', 'table', 'data_base', 'table_base', 'fn_dup', 'fn_drop', 'fn_length', 'fn_text', 'fn_call', 'fn_same', 'kind_ref']
+
+/**
+ * Loads a linked program. The instance gets only the imports
+ * {@link programImports} names, and no `fjs:l1-native`. A module that
+ * imports any other row fails to instantiate. The same host function handed
+ * in twice is two cells; `fn_same` compares the functions.
+ *
+ * @type {<H extends import('./types.ts').Counting>(factory: (values: readonly unknown[], layout: import('../../wasm/layout/types.ts').Layout) => H) => (compiled: WebAssembly.Module, values?: readonly unknown[]) => { readonly exports: WebAssembly.Exports, readonly host: H }}
+ */
+export const loadProgram = factory => (compiled, values = []) =>
+    open(factory, compiled, values, 'fjs:host', host => Object.fromEntries(programImports.map(k => [k, host.imports[k]])))
+
+/**
+ * Whether `compiled` imports only the rows {@link programImports} names.
+ *
+ * @type {(compiled: WebAssembly.Module) => boolean}
+ */
+export const isProgram = compiled => WebAssembly.Module.imports(compiled).every(i => i.module === 'fjs:host' && programImports.some(k => k === i.name))
 
 /**
  * Loads `compiled` with no first values, then admits `values` into the
@@ -61,7 +98,7 @@ export const loadCounting = load((values, { data, scratch, entries }) => countin
  * @type {<H extends import('./types.ts').Counting>(factory: (values: readonly unknown[], layout: import('../../wasm/layout/types.ts').Layout) => H) => (compiled: WebAssembly.Module, values: readonly unknown[]) => { readonly exports: WebAssembly.Exports, readonly host: H, readonly first: readonly bigint[], readonly release: () => void }}
  */
 export const loadAdmitting = factory => (compiled, values) => {
-    const { exports, host } = load(factory)(compiled, [])
+    const { exports, host } = (isProgram(compiled) ? loadProgram(factory) : load(factory))(compiled, [])
     const drop = host.imports.drop
     const admitted = admitHostObjects(exports, host.own, values, { drop, memory: host.imports.memory })
     host.keep()

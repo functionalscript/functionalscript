@@ -1,14 +1,14 @@
 /**
  * A host for the `fjs:l0` imports that counts every value, so that a
- * misplaced `dup` or `drop` shows: the [L0 view's imports](../module.f.js)
+ * misplaced `dup` or `drop` shows: the [L0 view's imports](../../l0/host/module.f.js)
  * over cells that it holds, each a value and a count. Every `i64` that
  * crosses the ABI is a NaN box
- * ([runtime-in-ir.md](../../../../../doc/sasha-gil/ir/runtime-in-ir.md)
+ * ([runtime-in-ir.md](../../../../doc/sasha-gil/ir/runtime-in-ir.md)
  * checkpoint 4e): a number, `undefined`, `null` or a boolean is its own
  * bits, and a reference packs a cell index in a dyn-ref box.
  *
  * - **A short bigint is a scalar box**
- *   ([bigint.md, choice 1](../../../../../doc/sasha-gil/ir/bigint.md#1-a-short-bigints-box)):
+ *   ([bigint.md, choice 1](../../../../doc/sasha-gil/ir/bigint.md#1-a-short-bigints-box)):
  *   a bigint whose magnitude is below `2^51` is made as one, and a short
  *   bigint is read, kept and dropped as a number is, where it enters the
  *   program from the host (`own`). `make_bigint` makes a cell of words in
@@ -20,7 +20,7 @@
  *   a cell by its index. A handle that names no cell throws, and so does
  *   one whose cell a `drop` freed.
  * - **Short strings are scalar boxes**
- *   ([short-strings.md](../../../../../doc/sasha-gil/ir/short-strings.md)
+ *   ([short-strings.md](../../../../doc/sasha-gil/ir/short-strings.md)
  *   S2): the host **accepts** every well-formed Sergey short-string tag
  *   in `read` / `kind` / `dup` / `drop` (pass-through bits, like a
  *   number). **Emission** is per String-manifest policy: this host
@@ -42,26 +42,26 @@
  *   another count, `0` where it was freed.
  * - **A builder is a handle of its own**, an `i32` that names an array or
  *   an object that is not sealed yet
- *   ([L0 design §8](../../../../../doc/sasha-gil/wasm/l0-design.md#8-containers-a-builder-handle-then-seal)):
+ *   ([L0 design §8](../../../../doc/sasha-gil/wasm/l0-design.md#8-containers-a-builder-handle-then-seal)):
  *   `begin_array(n)` begins one of `n` items and `begin_object(n)` one of
  *   `n` properties, `push` or `push_property` takes over a box as its next
  *   item or property (and the key, a string), a count of it that a `drop`
  *   would take away, `push_all` borrows a box of an array and adds each
  *   of its items, and `seal` ends the builder and makes a box of the
  *   array or the object, which the caller owns
- *   ([§9](../../../../../doc/sasha-gil/wasm/l0-design.md#9-objects-the-runtime-keeps-keys-unique-and-ordered):
+ *   ([§9](../../../../doc/sasha-gil/wasm/l0-design.md#9-objects-the-runtime-keeps-keys-unique-and-ordered):
  *   a repeated key keeps its first position and its last value). A push
  *   or a `push_all` past `n` items, a seal of fewer, and a handle of no builder, or of one
  *   that is sealed, throw. `builders` tells which are not sealed.
  * - **`call` invokes an existing function value**
- *   ([L0 design §12](../../../../../doc/sasha-gil/wasm/l0-design.md#12-functions-a-code-index-a-frame-a-length-and-a-text)):
+ *   ([L0 design §12](../../../../doc/sasha-gil/wasm/l0-design.md#12-functions-a-code-index-a-frame-a-length-and-a-text)):
  *   it borrows a box that holds a JavaScript function and a box that
  *   holds a sealed array of arguments, applies the function to those
  *   arguments, and answers a new box of the result. A throw from the
  *   function keeps its value as `throw` does and traps. A value that is
  *   not a function, or arguments that are not an array, trap as misuse.
  * - **`make_function` makes a JavaScript function of the module's code**
- *   ([slice 11b](../../../todo/slices.md#decisions-for-slice-11-2026-11-20)):
+ *   ([slice 11b](../../todo/slices.md#decisions-for-slice-11-2026-11-20)):
  *   it takes over a box of a sealed frame array and a box of a text, a
  *   string or `undefined`, and makes a box of a function whose `length`
  *   is the one given. A call of the function, from `call` or from
@@ -74,7 +74,7 @@
  *   `frame` of a function that `make_function` did not make, or past its
  *   frame, and a call of an index that holds no code, throw.
  * - **A throw keeps its value**
- *   ([L0 design §13](../../../../../doc/sasha-gil/wasm/l0-design.md#13-errors-a-throw-traps)):
+ *   ([L0 design §13](../../../../doc/sasha-gil/wasm/l0-design.md#13-errors-a-throw-traps)):
  *   `throw` takes over a box, as `push` does, keeps its value and
  *   returns, so that the `unreachable` after its call traps. The host then
  *   asks `has_thrown`, and `thrown` makes a box of the value, which the
@@ -88,7 +88,7 @@
  *   nothing behind. It cannot give back a count that a module took away
  *   from a cell that it borrowed, so `live` still shows one.
  * - **The host makes the memory**, as a loader does
- *   ([L0 design §5](../../../../../doc/sasha-gil/wasm/l0-design.md#5-memory-and-table-made-by-the-loader-imported-by-both-modules)):
+ *   ([L0 design §5](../../../../doc/sasha-gil/wasm/l0-design.md#5-memory-and-table-made-by-the-loader-imported-by-both-modules)):
  *   the region of a module's data segments starts at `data_base`, past
  *   bytes that the host keeps for itself, and holds as many bytes as the
  *   module's `fjs.layout` asks for. It makes the table too, of as many
@@ -104,17 +104,17 @@
  *
  * @module
  *
- * @import { Admitted, ArgsReaders, Counting, HostReference, IrFunctions, Scope, StringEmit } from '../types.ts'
- * @import { StringMap } from '../../../../types/object/types.ts'
+ * @import { Admitted, ArgsReaders, Counting, HostReference, IrFunctions, Scope, StringEmit } from '../../l0/host/types.ts'
+ * @import { StringMap } from '../../../types/object/types.ts'
  */
 
-import { emitA, emitB, enabledTagsOf, isShort, maxEnabledLen, packEnabled, unpack } from '../../../runtime/string/short.f.js'
-import { kind as valueKind } from '../../../../wasm/runtime/l0/module.f.js'
-import { view } from '../module.f.js'
-import { limbsMost } from '../../../runtime/bigint/module.f.js'
-import { error } from '../../../../wasm/runtime/l1/error/module.f.js'
-import { DYN_REF, FALSE, KIND, NAN, NULL, STATIC_STRING, TRUE, UNDEFINED, isNumberBits, isRefBits, isShortBigintBits, shortBigintBits, shortBigintOf } from '../../../runtime/box/module.f.js'
-import { IR_ARRAY, IR_OBJECT } from '../../../runtime/containers/module.f.js'
+import { emitA, emitB, enabledTagsOf, isShort, maxEnabledLen, packEnabled, unpack } from '../../runtime/string/short.f.js'
+import { kind as valueKind } from '../../../wasm/runtime/l0/module.f.js'
+import { view } from '../../l0/host/module.f.js'
+import { limbsMost } from '../../runtime/bigint/module.f.js'
+import { error } from '../../../wasm/runtime/l1/error/module.f.js'
+import { DYN_REF, FALSE, KIND, NAN, NULL, STATIC_STRING, TRUE, UNDEFINED, isNumberBits, isRefBits, isShortBigintBits, shortBigintBits, shortBigintOf } from '../../runtime/box/module.f.js'
+import { IR_ARRAY, IR_OBJECT } from '../../runtime/containers/module.f.js'
 
 export { emitA, emitB }
 
@@ -779,10 +779,10 @@ export const deepAdmitOf = (exports, own, drop, memory, ownIr = () => null) => {
  * builders and the host passes its memory, or else each plain object copied
  * with `any.ir_object` (or `ir_object` on a standalone Any module), so
  * `find` / `item` stay on the IR path
- * ([containers.md, OQ1](../../../../../doc/sasha-gil/ir/containers.md#open-questions)).
+ * ([containers.md, OQ1](../../../../doc/sasha-gil/ir/containers.md#open-questions)).
  * Each value of the IR's goes into the Heap's root table with `heap.root`,
  * so that the recount after a caught throw keeps it while the host holds it
- * ([host-held-roots.md, E1 and E2](../../../../../doc/sasha-gil/ir/host-held-roots.md#51-contract-prop)).
+ * ([host-held-roots.md, E1 and E2](../../../../doc/sasha-gil/ir/host-held-roots.md#51-contract-prop)).
  * Call it while no call is open: a root taken during one is that call's,
  * and its abandonment revokes it. Where the program has no `ir_object`
  * (a module that holds no containers), each value is only `own`'d, the host's own. A
@@ -929,7 +929,7 @@ const dataBase = 0x100
  *
  * @type {(values: readonly unknown[], data?: number, entries?: number, stringEmit?: StringEmit, scratch?: number) => Counting}
  */
-export const counting = (values, data = 0, entries = 0, stringEmit = emitA, scratch = 0) => {
+export const jsHost = (values, data = 0, entries = 0, stringEmit = emitA, scratch = 0) => {
     /** The short encodings this host may make, and the most units any of them holds. */
     const enabledTags = enabledTagsOf(stringEmit)
     const maxLen = maxEnabledLen(enabledTags)
@@ -1196,7 +1196,8 @@ export const counting = (values, data = 0, entries = 0, stringEmit = emitA, scra
     let strings = null
     /** The program's exports, once `bind` finds them. @type {WebAssembly.Exports | null} */
     let bound = null
-    return {
+    /** The host before the program's contract names are aliased onto its imports. @type {Omit<import('../../l0/host/types.ts').Counting, 'imports'> & { readonly imports: Omit<import('../../l0/host/types.ts').Imports, 'fn_dup' | 'fn_drop' | 'fn_same' | 'fn_length' | 'fn_text' | 'fn_call'> }} */
+    const host = {
         imports: {
             memory,
             data_base: new WebAssembly.Global({ value: 'i32', mutable: false }, dataBase),
@@ -1512,6 +1513,18 @@ export const counting = (values, data = 0, entries = 0, stringEmit = emitA, scra
             bracket = bracketOf(exports)
             strings = fns !== null ? null : deepAdmitOf(exports, value => make(value, true), drop, memory)
             return readers !== null
+        },
+    }
+    return {
+        ...host,
+        imports: {
+            ...host.imports,
+            fn_dup: host.imports.dup_ref,
+            fn_drop: host.imports.drop_ref,
+            fn_length: host.imports.length,
+            fn_text: host.imports.text,
+            fn_call: host.imports.call,
+            fn_same: host.imports.same_ref,
         },
     }
 }

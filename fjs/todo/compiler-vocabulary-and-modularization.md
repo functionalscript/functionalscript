@@ -892,7 +892,7 @@ a record per binding, whose export the body selects from the slot,
 `import {} from "./e.f.js"`, its `name` `null` and its slot unread, which
 link loads all the same, so the dependency is evaluated and a failure in
 it kept, as the specification requires
-([imports](../../spec/modules/imports.md)) and as `AstImport`'s own `null`
+([imports](../../spec/modules/imports/README.md)) and as `AstImport`'s own `null`
 has it. The body reads slot `i` as a function reads its rest array's
 element `i`, so the function's `length` is `0` and the limit of 16 fixed parameters, a
 rule on the parameters a source function writes, never reaches a module's

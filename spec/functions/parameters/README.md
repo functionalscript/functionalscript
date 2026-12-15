@@ -1,7 +1,5 @@
 # Parameters
 
-**Status:** implemented
-
 - Fixed names bind positional arguments; missing arguments are `undefined`.
   Extra arguments are permitted. The rest parameter is the array of arguments
   after the fixed prefix. Each invocation has its own rest array, and repeated
@@ -37,8 +35,7 @@
   that lowered form, and a default of `undefined` is no test at all. Before
   a rest parameter, such parameters and the rest are read from the rest
   array instead, which starts at the `length`: `(a = 5, ...r) => …` reads
-  `a` as its element `0` and `r` as its slice from `1`
-  ([default parameters](../../todo/3125-default-parameters.md)).
+  `a` as its element `0` and `r` as its slice from `1`.
 - `f.length` is the number of fixed parameters, including unused ones and
   counting a pattern as one, before the first parameter with a default,
   as JavaScript's is: `((a, b = 1, c) => 0).length` is `1`. A default
@@ -52,10 +49,7 @@
   written counted, defaulted or not: a 17th is a
   compile error, and an EDAG function whose `length` is above 16 is refused by
   every writer. Wider data reads better as an array or an object, and a rest
-  parameter still takes any number of arguments. The EDAG interpreters retain
-  the function's length, body and evaluated captures as represented values;
-  conversion to ordinary runtime callables happens at an explicit target
-  compile/load boundary ([EDAG values](../../../fjs/edag/values.md#runtime-compilation)).
+  parameter still takes any number of arguments.
 - An **empty parameter list** binds no name at all, so a body written under
   one cannot reach its arguments: the arguments array is named by the
   parameter and by nothing else, and a word the list does not spell is
@@ -67,19 +61,12 @@
 
 ## Examples
 
-The compiler demo offers the programs `parameters` in [`module.f.js`](../module.f.js), each with its real output.
-
-The demo on this page runs [`sample.f.js`](./sample.f.js), this page's
-example as a function of one number — a fixed parameter, a default and a
-rest parameter — with every output `fjs compile` makes of it: the expression
-graph (EDAG), the Rust and the WebAssembly that Rust builds to. Its Run
-button calls the default export with `1` and `4`, as JavaScript and as
-WebAssembly, and shows what each call returned or threw.
-
 ```js
 const f = (x, y = 10, ...rest) => [x, y, rest.length];
 export default (...a) => [f(a[0]), f(a[0], a[0] * 2, 7, 8)];
 ```
+
+Called with `1` it returns `[[1, 10, 0], [1, 2, 2]]`; called with `4`, `[[4, 10, 0], [4, 8, 2]]`.
 
 ## Reference
 

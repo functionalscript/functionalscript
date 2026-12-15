@@ -6,7 +6,7 @@
  *
  * - **A value of `any` is a handle**, an `i64` that a host reads as the
  *   value it names. `handles` reads a table of values by index, and the
- *   [counting host](./count/module.mjs) reads its cells.
+ *   [JavaScript host](../../host/js/module.mjs) reads its cells.
  * - **Each import is the view's function**: `kind` is its `kind`,
  *   `to_f64` its `asNumber`, `to_bool` its `asBoolean`, `same` its `same`,
  *   `length` its `length`, and `unit` its `unit`. `from_f64` and `from_bool`
