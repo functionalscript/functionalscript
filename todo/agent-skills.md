@@ -31,7 +31,7 @@ when the task matches. Candidates, smallest useful set first:
 2. **Testing.** Writing a `proof.f.mjs` and running `fjs test`, pointing at
    [fjs/emergent_testing](../fjs/emergent_testing/README.md).
 3. **Compiling.** `fjs compile` and its outputs, pointing at
-   [the output contracts](../spec/command-line/output.md).
+   [the output contracts](../spec/command-line/output/README.md).
 4. **The MCP server.** Registering `fjs mcp` with an agent client, pointing at
    [fjs/mcp/README.md](../fjs/mcp/README.md).
 

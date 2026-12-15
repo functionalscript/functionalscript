@@ -16,6 +16,7 @@ WebAssembly, and shows what each call returned or threw.
 ### Links
 
 - Default parameters are designed in [default parameters](../../todo/3125-default-parameters.md).
+- How many such parameters stand before a function's rest array is the `option` of [the function node](../../../fjs/edag/README.md#nodes).
 
 ### Implementation
 

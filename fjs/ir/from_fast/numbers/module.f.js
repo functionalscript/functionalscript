@@ -132,14 +132,15 @@ export const numberPath =
  * literal is made by L1's native row `stringToBigInt` of its decimal text,
  * and a `let` or a `match` whose every arm answers such a term, as two
  * equal arms of `a ? 1n : 1n` merge, has each boxed where it answers, so
- * what is done before is kept. A read of a local or a constant, which does
- * nothing, is boxed as the literal that its type says it holds. Anything
- * else is `null`.
+ * what is done before is kept. A read of a local, which does nothing, is
+ * boxed as the literal that its type says it holds. A read of a constant is
+ * `null`, as reading the literal instead would drop the constant, and with
+ * it the `init` that may throw. Anything else is `null`.
  *
  * @type {(v: bigint, x: Term) => Term | null}
  */
 const bigintOf = (v, x) => {
-    if (x[0] === 'lit' || x[0] === 'get' || x[0] === 'constant') { return call('Native', 'stringToBigInt', [lit(string, String(v))]) }
+    if (x[0] === 'lit' || x[0] === 'get') { return call('Native', 'stringToBigInt', [lit(string, String(v))]) }
     if (x[0] === 'let') {
         const body = bigintOf(v, x[3])
         return body === null ? null : let_(x[1], x[2], body)

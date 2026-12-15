@@ -4,7 +4,8 @@
  *
  * Missing fixed arguments bind to `undefined`; supplied values are passed
  * as they are. Each call receives a rest array of its own after the fixed
- * prefix. The invoker receives the function itself — a closure, a group
+ * prefix, which is the parameters the function's `length` counts and the
+ * ones its `option` does. The invoker receives the function itself — a closure, a group
  * member, a helper, a reference map or a static function, whose arguments
  * reach it unbound, all of them rest, for the invoker to bind to the body
  * it finds — and its result returns unchanged.
@@ -21,21 +22,40 @@
  */
 
 import { error } from '../../../types/result/module.f.js'
-import { helperLength } from '../../module.f.js'
+import { fixed, helperLength } from '../../module.f.js'
 
 /**
- * The number of fixed parameters a function binds: a closure's and a group
- * member's own, a helper's and a reference map's by its name, and none for
- * a static function, whose arguments are bound where its body is found.
+ * A function's `length`: a closure's and a group member's own, a helper's
+ * and a reference map's by its name, and none for a static function,
+ * whose arguments are bound where its body is found.
  *
  * @type {(description: Description) => number}
  */
-export const fixedLength = description => {
+export const functionLength = description => {
     switch (description[0]) {
         case '=>': { return description[1] }
         case 'fn': { return description[1][2][Number(description[2])][0] }
         case 'refMap': case 'entry': case 'hasEntry': case 'structEq': case 'slice': case 'charCodeAt': { return helperLength(description[0]) }
         default: { return 0 }
+    }
+}
+
+/**
+ * The number of fixed parameters a call of a function binds, its rest
+ * array after them: a closure's and a group member's `length` and the
+ * ones its `option` counts, and every other function's
+ * {@link functionLength}.
+ *
+ * @type {(description: Description) => number}
+ */
+export const fixedLength = description => {
+    switch (description[0]) {
+        case '=>': { return fixed(description[1], description[4]) }
+        case 'fn': {
+            const [length, , option] = description[1][2][Number(description[2])]
+            return fixed(length, option)
+        }
+        default: { return functionLength(description) }
     }
 }
 

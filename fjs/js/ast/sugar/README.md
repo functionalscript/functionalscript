@@ -30,9 +30,9 @@ assignment computations remain required even if a later write discards their
 result. A parameter from the first default on is a parameter past the
 function's `length`, which the function then names beside its parameters; the
 default's test and alternative both read it, and a default of `undefined` adds
-no test. Beside a rest parameter it is an element of the rest array instead,
-which starts at the `length`: that read is established once before default
-selection, and both the test and the alternative name that binding.
+no test. Beside a rest parameter it is a parameter all the same: the rest
+array is the arguments after every parameter, the ones past the `length`
+included, so no element of it is read for a default and no slice of it made.
 
 Compound assignments retain their operator and source target until normalization.
 Eager operators establish a new version from the previous value and the right
