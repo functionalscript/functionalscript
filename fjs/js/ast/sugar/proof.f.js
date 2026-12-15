@@ -251,6 +251,34 @@ export const proof = {
         assertEq(normalized.body.statements.filter(statement => statement[0] === 'define' && statement[2] instanceof Array && statement[2][0] === '.' && statement[2][2] === 'a').length, 1)
         assertError(memo(assertOk(analysis(graph('const {a=null.x}={};export default 0;'))))({ args: [] }))
     },
+    // A parameter from the first default on is a parameter of the function
+    // past its `length`, read where the call passed it and `undefined`
+    // where not: its default is the one statement of the test, and a
+    // default of `undefined` is none. Beside a rest parameter it is an
+    // element of the rest array, which starts at the `length`, read once
+    // before the slice the rest parameter is.
+    parametersPastLength: () => {
+        /** @type {(source: string) => readonly [number, number | undefined, boolean, number]} */
+        const shape = source => {
+            const { parameters, length, rest, body } = fn(source)
+            return [parameters.length, length, rest !== null, body.statements.length]
+        }
+        assertStructurallySame(shape('export default (a,b)=>[a,b];'), [2, undefined, false, 0])
+        assertStructurallySame(shape('export default (a,b=1,c)=>[a,b,c];'), [3, 1, false, 1])
+        assertStructurallySame(shape('export default (a=undefined,b)=>[a,b];'), [2, 0, false, 0])
+        assertStructurallySame(shape('export default (a,b=undefined,...r)=>[a,b,r];'), [1, undefined, true, 2])
+        /** @type {readonly (readonly [string, unknown])[]} */
+        const cases = [
+            ['const f=(a,b=1,c)=>[a,b,c];export default [f.length,f(),f(1,undefined,3),f(1,null,3),f(1,2)];', [1, [undefined, 1, undefined], [1, 1, 3], [1, null, 3], [1, 2, undefined]]],
+            ['const f=(a=undefined,b)=>[a,b];export default [f.length,f(),f(1,2)];', [0, [undefined, undefined], [1, 2]]],
+            ['const f=(a,b=a)=>[a,b];export default [f.length,f(1),f(1,2)];', [1, [1, 1], [1, 2]]],
+            ['const f=(a,b=1,...r)=>[a,b,r];export default [f.length,f(),f(1,undefined,3),f(1,2,3,4)];', [1, [undefined, 1, []], [1, 1, [3]], [1, 2, [3, 4]]]],
+            ['const f=(a,b=undefined,...r)=>[a,b,r];export default [f.length,f(1),f(1,2,3)];', [1, [1, undefined, []], [1, 2, [3]]]],
+            ['const f=(n,sum=0)=>n===0?sum:f(n-1,sum+n);export default [f.length,f(4),f(4,10)];', [1, 10, 20]],
+            ['const f=({a}={a:7},[b]=[8])=>[a,b];export default [f.length,f(),f({a:1},"xy")];', [0, [7, 8], [1, 'x']]],
+        ]
+        for (const [source, expected] of cases) { assertStructurallySame(result(source), { default: expected }, source) }
+    },
     forOfSpreadAndCallbackBindingsAreExplicit: () => {
         const normalized = fn('export default source=>{let sum=0;for(const item of source){if(item<0){break;}sum+=item;if(item===1){continue;}}return sum;};')
         const loop = normalized.body.statements.find(statement => statement[0] === 'loop')

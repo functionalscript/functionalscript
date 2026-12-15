@@ -114,8 +114,6 @@ fn inspect_equality() {
     borrowed(|| {
         assert_eq!(text, String::from_utf8("hello").into());
         assert_ne!(text, String::from_utf8("other").into());
-        assert!(text.is_str("hello"));
-        assert!(!text.is_str("hell"));
         assert!(!text.same_value(&zero));
     });
 
@@ -153,7 +151,7 @@ fn inspect_debug() {
     assert_eq!(value, n(7.0));
     let text: Any = String::from_utf8("hello").into();
     assert_eq!(borrowed(|| format!("{text:?}")), "\"hello\"");
-    assert!(text.is_str("hello"));
+    assert_eq!(text, String::from_utf8("hello").into());
     let nested: Any = [text].to_array().to_any();
     assert_eq!(borrowed(|| format!("{nested:?}")), "[\"hello\"]");
     assert!(nested.to_boolean());
@@ -168,8 +166,9 @@ fn a_call_borrows_its_callee_and_lends_its_slots() {
     let passed: Any = String::from_utf8("passed").into();
     let f = Function::static_function(
         |this, args| {
-            let seen = this.frame().lend(0).is_str("captured")
-                && Any::lend_argument(args, 0).is_str("passed")
+            let is = |value: &Any, text| *value == String::from_utf8(text).into();
+            let seen = is(&this.frame().lend(0), "captured")
+                && is(&Any::lend_argument(args, 0), "passed")
                 && Any::lend_argument(args, 1).is_nullish();
             seen.to_any()
         },

@@ -1882,6 +1882,105 @@ export const proof = {
         const noIterable = { ...programRuntime, l1: { ...standIn, functions: standIn.functions.filter(([k]) => k !== 'toIterable') } }
         assertEq(assertError(over({}, 'export const f = a => [...a]', noIterable)), "f: a spread uses L1's toIterable, which the program does not link")
     },
+    // A parameter with a default is a parameter past the function's `length`:
+    // an inlined call that gives no argument for it reads `undefined`, so its
+    // default is taken, and one that gives more arguments than the function
+    // has parameters lowers them where they stand.
+    defaults: () => {
+        assertEq(program('const g = (a, b = 1) => b\nexport const f = a => g(a)'), [
+            'const #n0: any.only(number) =',
+            '    let #i0.x =',
+            '        block #i0.: f64',
+            '            1.0',
+            '    seal(any.only(number), to_bits(canon(#i0.x)))',
+            '',
+            'fn f(p0: any) -> any =',
+            '    if l1.strictEquals(Any.undefined, Any.undefined) then self.#n0 else Any.undefined',
+            '',
+            'fn l1.strictEquals(a: any, b: any) -> bool =',
+            '    false',
+            '',
+            'export f',
+            '',
+        ].join('\n'))
+        assertEq(program('const g = (a, b = 1) => b\nexport const f = a => g(a, a)'), [
+            'const #n0: any.only(number) =',
+            '    let #i0.x =',
+            '        block #i0.: f64',
+            '            1.0',
+            '    seal(any.only(number), to_bits(canon(#i0.x)))',
+            '',
+            'fn f(p0: any) -> any =',
+            '    if l1.strictEquals(p0, Any.undefined) then self.#n0 else p0',
+            '',
+            'fn l1.strictEquals(a: any, b: any) -> bool =',
+            '    false',
+            '',
+            'export f',
+            '',
+        ].join('\n'))
+        assertEq(program('const g = (a, b = 1, c) => [b, c]\nexport const f = a => g(a)'), [
+            'const #n0: any.only(number) =',
+            '    let #i0.x =',
+            '        block #i0.: f64',
+            '            1.0',
+            '    seal(any.only(number), to_bits(canon(#i0.x)))',
+            '',
+            'fn f(p0: any) -> any =',
+            '    let #0 = if l1.strictEquals(Any.undefined, Any.undefined) then self.#n0 else Any.undefined',
+            '    Any.array_seal(Any.array_push(Any.array_push(Any.array_begin(2), #0), Any.undefined))',
+            '',
+            'fn l1.strictEquals(a: any, b: any) -> bool =',
+            '    false',
+            '',
+            'export f',
+            '',
+        ].join('\n'))
+        assertEq(program('const g = (a, b = a) => b\nexport const f = a => g(a, 2, a.x)'), [
+            'const #n0: any.only(number) =',
+            '    let #i0.x =',
+            '        block #i0.: f64',
+            '            2.0',
+            '    seal(any.only(number), to_bits(canon(#i0.x)))',
+            '',
+            'fn f(p0: any) -> any =',
+            '    let #0 = l1.get(p0, "x")',
+            '    if l1.strictEquals(self.#n0, Any.undefined) then p0 else self.#n0',
+            '',
+            'fn l1.get(a: any, b: any) -> any =',
+            '    a',
+            '',
+            'fn l1.strictEquals(a: any, b: any) -> bool =',
+            '    false',
+            '',
+            'export f',
+            '',
+        ].join('\n'))
+        // An argument past the parameters is lowered where it stands and stands
+        // for none of them, whatever the function: one whose parameter with a
+        // default of `undefined` nothing reads is the function without it.
+        assertEq(program('const g = (a, b = undefined) => a\nexport const f = a => g(a, a)'), [
+            'fn f(p0: any) -> any =',
+            '    p0',
+            '',
+            'export f',
+            '',
+        ].join('\n'))
+        assertEq(program('const g = a => a\nexport const f = a => g(a, a.x, a)'), [
+            'fn f(p0: any) -> any =',
+            '    let #0 = l1.get(p0, "x")',
+            '    p0',
+            '',
+            'fn l1.get(a: any, b: any) -> any =',
+            '    a',
+            '',
+            'export f',
+            '',
+        ].join('\n'))
+        // What it refuses: fewer arguments than the `length`, as of a function with a rest parameter.
+        assertEq(assertError(over({}, 'const g = (a, b = 1) => b\nexport const f = () => g()', programRuntime)), 'f: a function that is inlined takes at least one argument, and its call gives 0')
+        assertEq(assertError(over({}, 'const g = (a, b) => b\nexport const f = a => g(a)', programRuntime)), 'f: a function that is inlined takes at least 2 arguments, and its call gives 1')
+    },
     // The originals of slice 11b, which the host proof runs against what the lowering makes of them.
     closureOriginals: () => {
         assertEq(adderC(1)(2), 3)

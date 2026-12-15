@@ -1,41 +1,27 @@
 # V3 · Independent packet providers
 
-**Architecture approval recorded on #4608.** The owner's approval of
-recommendation B and a composition-private bridge is in
-[direction.md](https://github.com/functionalscript/functionalscript/blob/677a51666d2d85930d1186df2953e07338b9bf01/doc/sasha-gil/ir/direction.md)
-at `677a51666d2d85930d1186df2953e07338b9bf01`. This branch does not
-carry that architecture note. This note remains the experiment report:
+**Architecture approval recorded in direction.md.** The owner's approval
+of recommendation B and a composition-private bridge is in
+[direction.md](./direction.md) (first on #4608, on `main` since #4627).
+This note remains the experiment report:
 sealed IR for the value operations, a small static contract at
 composition when more than one provider can be selected, and no new
 type former for this example. The experiment exposed `bits` on the
 provider ABI. The approved direction keeps the word opaque to ordinary
 clients of that ABI, so the next bridge is private to composition.
 Today's import interface does not enforce that. The checked
-obligations, trusted provider contract, and bridge constraints for
-that experiment are in
+obligations, trusted provider contract, and experiment limits are in
 [representation-v3-decision.md](./representation-v3-decision.md).
+ChatGPT owns the bridge design.
 
-## Integrated source
+## Source
 
-Started with main `e109a5658f2ba6b0fa324bab22afd9379e7e3623`.
-The merge point before integration repair and V3 code is
-`1843b4e4b445fbed4ed808c9d9250466fbe5b91f`. All heads below were open.
-Only #4603 stacked on another listed PR. Its history includes #4589.
-
-| PR | Integrated head | Role |
-| --- | --- | --- |
-| #4488 | dc966af444892bc050b9a0fa9c30dfbccfbdfaab | V1 packed products |
-| #4494 | 1bec4bea76e75403ed21acaf0a8ee40285d68a19 | String equivalence |
-| #4506 | 24c43065936d0e4bd7340ad224cad9dfb70fb460 | N2/N3 |
-| #4583 | e2325c2df06d8d6e4ff0931dec4e71cb98f80ae9 | V2 layout and disjointness helper used directly |
-| #4589 | bbcdd2c9673ff8e3be377cb0b143d57d49fac3a2 | Host name claim |
-| #4603 | 9fcffe3ffe7b20db138c52e576cd07674025d1d8 | JS host implementation |
-| #4604 | 32537645e10ecd933762787fb5d1eef732f1027e | Compiler probe |
-
-Git merged cleanly. The compiler probe still imported the old counting
-host removed by #4603. The integration-only edit uses jsHost at the
-renamed path. The identity control returned 42 through fjs:host. The
-historical fjs:l0 import evidence in #4604 belongs to its original SHA.
+The V3 files sit on `main` after V2 (#4583) merged; nothing else is
+required. They were first written and tested inside the integration
+bundle #4607 (closed), as its V3-only commits `57f1f3e1ef` and
+`84ff4bfb0d` over the merge point `4348d0bf03`; that bundle also carried
+#4488, #4494, #4506, #4589, #4603 and #4604 at their heads of the time.
+#4618 holds the same eight V3 files, unchanged, without the bundle.
 
 ## What crosses the boundary
 
@@ -159,29 +145,26 @@ Heap.type_of require the corresponding host and Heap contracts. Neither
 classifier agreement nor a bit mask proves liveness. See [N2](./nanbox-formal.md)
 and [N3](./nanbox-classifier.md) for the partition work.
 
-The architecture approval is the #4608 `direction.md` note cited
-above. Experiment obligations are in
+The architecture approval is the `direction.md` note cited above.
+Experiment obligations are in
 [representation-v3-decision.md](./representation-v3-decision.md).
 No production checker, ownership, runtime or language change is
 proposed for merge here.
 
 ## Validation
 
-Windows x64, Node 26.15.0 via mise. The tested code is
-`57f1f3e1ef35ae441f502e3fdaade96a04b2a00e`. Its parent
-`4348d0bf031412a7dd5ef6e07d5b3b3084472a28` contains the integration
-repair. The following runs exited 0.
+Linux x64, Node 26.15.0, TypeScript 7.0.2, on #4618's branch after
+merging `main` at `9d5269e5`. The following runs exited 0.
 
 | Directory | Command | Observed summary |
 | --- | --- | --- |
-| Root | `.\dev.ps1 tsc --diagnostics --pretty false` | 2,328 files |
-| Root | `.\dev.ps1 npm start compile` | 1,430 checked |
-| fjs/ir | `..\..\dev.ps1 npm start test` | 680 passed, 0 failed |
-| fjs/ir/providers-v3 | `..\..\..\dev.ps1 npm start test` | 3 passed, 0 failed |
-| Same | `..\..\..\dev.ps1 npm start compile` | 5 checked |
-| Same | `..\..\..\dev.ps1 npm start cov node` | 1 passed, 0 failed, 0 cached |
-| Root | `.\dev.ps1 node doc/sasha-gil/ir/representation-v3.mjs` | 6 cases before and after inline |
-| doc/sasha-gil/ir | `..\..\..\dev.ps1 npm start test` | 0 discovered, direct harness above supplies execution evidence |
+| Root | `npx tsc --pretty false` | no errors |
+| fjs/ir | `node ../fjs-preview.mjs t` | 681 passed, 0 failed |
+| fjs/ir/providers-v3 | `node ../../fjs-preview.mjs t` | 3 passed, 0 failed |
+| Root | `node fjs/fjs-preview.mjs compile fjs/ir/providers-v3/proof.f.js` | compiled |
+| Root | `node doc/sasha-gil/ir/representation-v3.mjs` | 6 packet cases before and after inlining |
 
-No cross-platform CI result, production Any execution through V3,
-general-purpose linker verification or resource-provider test is claimed.
+The first validation, on Windows x64 at `57f1f3e1ef` inside #4607, ran
+the same proofs (680 tests in `fjs/ir` there) and is in that PR's history.
+No production Any execution through V3, general-purpose linker
+verification or resource-provider test is claimed.

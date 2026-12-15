@@ -9,7 +9,7 @@ use nanvm_lib::vm::{
 pub fn module() -> Any {
     static LITERAL_0: StaticString = ascii("default");
     static LITERAL_1: StaticString = ascii("(...$0)=>$0");
-    static LITERAL_2: StaticString = ascii("length");
+    use nanvm_lib::vm::known_strings::LENGTH as LITERAL_2;
     [(String::from_static(&LITERAL_0), Any::dot_index(&{ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Any {
         let _b56: Any = Any::rest(_args, 0).to_any();
         _b56.clone()

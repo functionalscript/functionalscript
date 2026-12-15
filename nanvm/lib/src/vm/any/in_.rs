@@ -2,7 +2,7 @@ use crate::{
     common::sized_index::SizedIndex,
     vm::{
         Any, String, ToAny, known_strings,
-        member_access::{LENGTH, string_to_index},
+        member_access::{is_length, string_to_index},
         throw,
     },
 };
@@ -15,9 +15,9 @@ impl Any {
         match self {
             Self::Object(object) => object.has_own_property(key),
             Self::Array(array) => {
-                key.is_str(LENGTH) || string_to_index(key).is_some_and(|i| i < array.length())
+                is_length(key) || string_to_index(key).is_some_and(|i| i < array.length())
             }
-            Self::Function(_) => key.is_str(LENGTH),
+            Self::Function(_) => is_length(key),
             _ => throw(String::from_static(&known_strings::IN_NOT_OBJECT).into()),
         }
         .to_any()

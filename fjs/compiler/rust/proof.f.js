@@ -131,7 +131,7 @@ export const proof = {
     },
     throw: {
         invalidLength: [-0, -1, 0.5, NaN, Infinity].map(length => () => generate(['=>', length, [], 1])),
-        invalidBindingThroughGenerate: () => generate(['=>', 1, [], ['arg', 1]]),
+        invalidBindingThroughGenerate: () => generate(['=>', 1, [], ['arg', 16]]),
         overLimitLengthThroughGenerate: () => generate(['=>', 17, [], 1]),
     },
     /**
@@ -252,23 +252,42 @@ export const proof = {
             }
         },
         refusedParameterBindings: () => {
-            assertStructurallySame(toRust(['=>', 1, [], ['arg', 1]]),
-                ['error', 'no Rust spelling for this module: invalid fixed parameter index or scope: =>,1,,arg,1'])
+            assertStructurallySame(toRust(['=>', 1, [], ['arg', 16]]),
+                ['error', 'no Rust spelling for this module: invalid argument index or scope: =>,1,,arg,16'])
             for (const index of [-0, -1, 0.5, NaN, Infinity]) {
                 assertEq(toRust(['=>', 1, [], ['arg', index]])[0], 'error')
             }
             for (const e of /** @type {readonly Exp[]} */ ([
-                ['arg', 0], ['rest'], ['=>', 0, [], ['arg', 0]],
+                // The module is no call: it has no argument and no rest.
+                ['arg', 0], ['rest'],
                 ['=>', 1, [], ['args']],
                 // The retired complete list is refused at arity 0 too, where
                 // `['rest']` is the complete supplied array.
                 ['=>', 0, [], ['args']],
+                ['=>', 1, [], ['?:', true, 0, ['arg', 16]]],
+                ['=>', 2, [], ['=>', 0, [], ['arg', 16]]],
+                ['=>', 1, [], ['=>', 2, [['arg', 16]], ['arg', 0]]],
+            ])) { assertEq(toRust(e)[0], 'error') }
+        },
+        /**
+         * An argument past the function's `length` is read as any other,
+         * `undefined` where the call passed fewer: no rest array is formed
+         * to read it from, and the `length` the function reports is still
+         * the one its node names.
+         */
+        argumentsPastLength: () => {
+            const result = assertOk(toRust(['=>', 1, [], ['arg', 1]]))
+            assert(result.includes("{ fn fjs_1(_self: &Function, _args: Values<'_>) -> Any { Any::argument(_args, 1) } fjs_1 }, length: 1, text: Some(&LITERAL_0) }"), result)
+            assert(result.includes('static LITERAL_0: StaticString = ascii("($0,$1=undefined)=>$1");'), result)
+            assert(!result.includes('Any::rest('), result)
+            for (const e of /** @type {readonly Exp[]} */ ([
+                ['=>', 0, [], ['arg', 0]],
                 ['=>', 1, [], ['?:', true, 0, ['arg', 1]]],
                 // A nested body's index belongs to that function, not its parent.
                 ['=>', 2, [], ['=>', 0, [], ['arg', 1]]],
                 // A nested frame belongs to the parent, not the new function.
                 ['=>', 1, [], ['=>', 2, [['arg', 1]], ['arg', 0]]],
-            ])) { assertEq(toRust(e)[0], 'error') }
+            ])) { assertEq(toRust(e)[0], 'ok') }
         },
         fixedAndCapturedBindings: () => {
             for (const e of /** @type {readonly Exp[]} */ ([
