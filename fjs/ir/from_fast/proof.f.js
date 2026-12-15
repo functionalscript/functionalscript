@@ -894,6 +894,13 @@ export const proof = {
         assertEq(why(fa, looping(blk([], ['continue', loop, ['s']]))), noString)
         assertEq(why(fa, looping(blk([['define', id(6), ['block', blk([], ['break', loop, [1]])], 'required']], ['continue', loop, [1]]))), 'f: a br that gives no value stands where a value is used')
         assertEq(why(fa, module([], ['block', blk([], ['loop', { target: loop, parameters: [], initial: [], results: [], body: blk([], ['continue', loop, []]) }])])), 'f: a loop that never breaks is not in this slice')
+        // An `if` of one result whose other arm breaks: the arm that yields binds the result, then goes on; an arm
+        // that yields other than one value is refused.
+        const y = id(7)
+        /** @type {(vs: readonly Value[]) => Block} */
+        const broken = vs => blk([['if', [y], ['<', ['ref', p], 2], blk([], ['break', loop, [1]]), blk([], ['yield', vs])]], ['break', loop, [['ref', y]]])
+        assertEq(ir(fa, looping(broken([2]))).includes('L0.out'), false)
+        assertEq(why(fa, looping(broken([2, 3]))), 'f: a region that yields 2 values is not in this slice')
     },
     blocks: () => {
         // A statement of one result is a `let`, and a `return` in an arm is a `br` to `return`.
