@@ -177,7 +177,6 @@
 
 import { assertNotNullish } from '../../asserts/module.f.js'
 import { entry } from '../../types/object/entry/module.f.js'
-import { structurallySame } from '../../types/object/structurally_same/module.f.js'
 import { error, mapOk, ok, okList, okThen } from '../../types/result/module.f.js'
 import { typeOf } from '../check/module.f.js'
 import { any, array, builder, func, kinds, l0, object, string } from '../l0/module.f.js'
@@ -200,7 +199,7 @@ import { link, linkAny, linkBrackets, linkHeap, linkString, linkedName, nameHost
 import { show } from '../print/module.f.js'
 import { fromUnitTerm, localOf, paramsOf, tags, viewFunctions, viewTerm } from './view/module.f.js'
 import { lengthOf, logicalChoice } from '../../js/ast/module.f.js'
-import { aligned, binary, bind, calleeOf, calling, comparable, completes, condition, count, firstCast, indexed, local, loopTerm, loose, meaning, narrow, pickedOf, readsLocal, returned, same, sameTerm, sequence, unary, unwrapped, viaL1 } from './flow/module.f.js'
+import { aligned, binary, bind, calleeOf, calling, comparable, completes, condition, count, firstCast, holding, indexed, local, loopTerm, loose, meaning, narrow, pickedOf, readsLocal, recordsIn, returned, same, sameTerm, sequence, unary, unwrapped, viaL1 } from './flow/module.f.js'
 
 /** The static functions that are operators of the IR. @type {(id: string) => OpName | null} */
 const staticOp = id => id === 'Math.sqrt' ? 'sqrt' : id === 'Math.abs' ? 'abs' : null
@@ -488,12 +487,6 @@ const inlineTerms = (lowerValue, scope, f, xs, resolve) => {
     }, f.body, ['return'])
 }
 
-/** A record literal and each one among its fields, at any depth. @type {(x: Term) => readonly Term[]} */
-const recordsIn = x => x[0] === 'make' ? [x, ...x[1].flatMap(([, v]) => recordsIn(v))] : []
-
-/** How many times a term holds `o` among its parts, itself counted; a `NaN` literal is the same as itself. @type {(o: Term) => (t: Term) => number} */
-const holding = o => t => structurallySame(t, o) ? 1 : terms(t).reduce((k, x) => k + holding(o)(x), 0)
-
 /**
  * The arguments of an inlined call, where a program builds a record
  * literal among them as an object: each such object built once, in a
@@ -560,7 +553,7 @@ const inline = (lowerValue, scope, f, vs, resolve) => {
     return settled(lowerValue, scope, given, (s, xs) => {
         const plain = applied(s, xs)
         if (plain[0] === 'error' || !linking(s)) { return plain }
-        // A record literal, or one among its fields, that the body boxes at more than one use is built as its object once instead.
+        // A record literal, or one among its fields, boxed at more than one use or in a loop is built as its object once instead.
         const twice = xs.some(x => recordsIn(x).some(r => {
             const o = objectOfRecord(s, r)
             return o !== null && holding(o)(plain[1]) > 1
