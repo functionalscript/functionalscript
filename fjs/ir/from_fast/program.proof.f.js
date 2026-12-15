@@ -2107,6 +2107,8 @@ export const proof = {
     loopNarrowing: () => {
         assertEq(loopOf('i === 0 ? a : b').includes('loop L0 (#2: any = #1,'), true)
         assertEq(loopOf('[b, i]').includes('loop L0 (#2: any.only(array) = #1,'), true)
+        // Only the float parameter that a `continue` gives a value of any is boxed: the counter stays a float.
+        assertEq(program('export const f = a => {\n    let s = 0\n    let i = 0\n    while (i < 3) {\n        s = s + a\n        i = i + 1\n    }\n    return [s, i]\n}').includes('loop L0 (#1: any = self.#n0, #2: f64 = 0.0)'), true)
     },
     // The originals of slice 11c, which the host proof runs against what the lowering makes of them.
     // The records pass: a loop's state that is only read back by its keys is
