@@ -16,7 +16,7 @@ import { ok, error } from '../../../types/result/module.f.js'
 import { entry, hasEntry } from '../../../types/object/entry/module.f.js'
 import { functionText as rendered } from '../../../compiler/serializer/module.f.js'
 import { identityAnalysis } from '../../analysis/module.f.js'
-import { isStatic, staticText } from '../../module.f.js'
+import { arrow, isStatic, staticText } from '../../module.f.js'
 import { ownBodies } from '../../value/function/module.f.js'
 import { call } from '../call/module.f.js'
 
@@ -48,7 +48,7 @@ export const functionString = value => {
  */
 const shape = description => {
     switch (description[0]) {
-        case '=>': { return ['=>', description[1], description[2].map(() => null), description[3]] }
+        case '=>': { return arrow(description[1], description[2].map(() => null), description[3], description[4]) }
         case 'fn': {
             const [, [, frame, members], index] = description
             return ['fn', ['group', frame.map(() => null), members], index]

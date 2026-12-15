@@ -32,7 +32,7 @@
   The graph outputs preserve a call: the EDAG carries its node, generated
   Rust runs it through nanvm-lib, and FunctionalScript writes `f(a)` or
   `a.b(c)`. JSON and DataJS output evaluate it and serialize its result,
-  provided the selected data contains no function ([output](../../command-line/output.md)).
+  provided the selected data contains no function ([output](../../command-line/output/README.md)).
 
 ## Examples
 

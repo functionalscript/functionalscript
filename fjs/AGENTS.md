@@ -1373,7 +1373,7 @@ repository-owned dependencies follow these source rules:
   alike, and `.f.mjs` is banned. A relative runtime import from `.f.js`
   targets `.f.js` alone, since the compiler links a module's imports with it
   and `fjs compile` with no arguments holds every `.f.js` to that
-  ([spec: checking every `.f.js`](../spec/command-line/checking.md));
+  ([spec: checking every `.f.js`](../spec/command-line/checking/README.md));
 - `types.ts` is authored type-only TypeScript source and carries no runtime
   implementation;
 - `.f.js` consumes `types.ts` through JSDoc `@import`,

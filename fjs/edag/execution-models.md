@@ -31,7 +31,7 @@ On a CAVM, content determines identity. Executing a serialized comparison on a
 CAVM can yield `true` after a JS-hosted interpreter yielded `false`.
 Conversely, independently loading two modules containing copies of the same
 CAVM value can yield distinct references on a non-CAVM. A serialized boolean
-keeps its value. [Program and value outputs](../../spec/command-line/output.md#evaluation-and-projection)
+keeps its value. [Program and value outputs](../../spec/command-line/output/README.md#evaluation-and-projection)
 
 ## 1. Amnesia
 

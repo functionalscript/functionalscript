@@ -222,6 +222,18 @@ export const proof = {
             assert(closure.includes('[_frame.item(0), Any::argument(_args, 1)]') && closure.includes(`} fjs_0 }, ${length}, [`), closure)
         }
     },
+    // A rest array is the arguments after the parameters, the ones past
+    // the `length` included.
+    restAfterParameters: () => {
+        /** @type {BindingId} */
+        const second = 9
+        /** @type {PreparedFunction} */
+        const all = { ...fn, parameters: [x, second], self: null, body: yielding([['array', [['ref', x], ['ref', second], ['ref', rest]]]]) }
+        for (const [value, length] of /** @type {readonly (readonly [PreparedFunction, number])[]} */ ([[{ ...all, length: 1 }, 1], [all, 2]])) {
+            const constant = print([], ['function', value])
+            assert(constant.includes('Any::rest(_args, 2)') && constant.includes(`}, length: ${length}, text: `), constant)
+        }
+    },
     /**
      * A member access only reads its receiver, and its chain holds the
      * receiver until it ends. A slot is lent to it. A local is read in place

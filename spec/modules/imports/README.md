@@ -57,7 +57,7 @@ The profile does not yet cover a module's format, only its resolution and
 identity. An import without the attribute is read by the module parser
 whatever the file it resolves to is called — `.f.js`, `.js`, `.mjs`,
 `.data.js`, `.ts`, `.cjs`, `.txt` or no extension alike — as a root input is
-([file types](../../command-line/file-types.md)); only a `.json` file is refused without it
+([file types](../../command-line/file-types/README.md)); only a `.json` file is refused without it
 (below). Node takes the format from the extension instead: it refuses `.txt`
 and loads `.cjs` as CommonJS, where `export` is a syntax error, so a module
 importing either compiles although Node would not load it.
@@ -89,7 +89,7 @@ import a from "./a.json" with { type: "json" };
   in Node, so `"./alias.f.js"` linking to `data.json` needs the attribute,
   and `"./mod.json"` linking to `m.f.js` must not carry it.
 - The document is read by the JSON reader, as a `.json` input is
-  ([JSON input](../../command-line/json-input.md)): a `.json` file is JSON and nothing more.
+  ([JSON input](../../command-line/json-input/README.md)): a `.json` file is JSON and nothing more.
 
 `fjs compile` resolves imports and inlines them, so its output is one
 self-contained file that imports nothing.

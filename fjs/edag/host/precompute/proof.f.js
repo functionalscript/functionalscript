@@ -366,6 +366,25 @@ export const proof = /** @type {const} */ ({
         const [, , [first, second]] = closureOf(result)
         assert(first !== second)
     },
+    // A function's `option` is the function's whatever is computed of it:
+    // the closure reduced, the one whose two slots hold one value, the
+    // one over a capture that changed, and the one a body makes.
+    option: () => {
+        becomes(['=>', 1, [], ['[]', [['arg', 1], ['rest'], ['+', 2, 2]]], 2], ['=>', 1, [], ['[]', [['arg', 1], ['rest'], 4]], 2], [1, 2, 3, 4])
+        becomes(
+            ['=>', 1, [5, 5], ['[]', [['frame', 0], ['frame', 1], ['rest'], ['+', 1, 2]]], 2],
+            ['=>', 1, [5], ['[]', [['frame', 0], ['frame', 0], ['rest'], 3]], 2],
+            [1, 2, 3, 4])
+        same(
+            written(['=>', 1, [['=>', 0, [], ['+', 2, 2]]], ['[]', [['frame', 0], ['rest']]], 2]),
+            ['=>', 1, [['=>', 0, [], 4]], ['[]', [['frame', 0], ['rest']]], 2])
+        same(
+            written(['=>', 1, [], ['=>', 1, [['arg', 0], ['arg', 0]], ['[]', [['frame', 0], ['frame', 1], ['rest'], ['+', 1, 2]]], 2]]),
+            ['=>', 1, [], ['=>', 1, [['arg', 0], ['arg', 0]], ['[]', [['frame', 0], ['frame', 1], ['rest'], 3]], 2]])
+        same(
+            written(['=>', 1, [5], ['=>', 0, [['frame', 0], ['frame', 0]], ['[]', [['frame', 0], ['frame', 1], ['rest']]], 2]]),
+            ['=>', 1, [['=>', 0, [5], ['[]', [['frame', 0], ['frame', 0], ['rest']]], 2]], ['frame', 0]])
+    },
     values: () => {
         // a value reached twice is answered once, in an array and an object
         const pair = fromEdag(pairFixture)
