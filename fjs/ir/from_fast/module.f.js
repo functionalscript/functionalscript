@@ -411,8 +411,17 @@ const isTransfer = t => {
 }
 
 /** @type {(lowerValue: _LowerValue, lowerBlock: _LowerBlock, scope: _Scope, c: Value, a: Block, b: Block, tail: _Tail) => Result<Term, string>} */
-const choice = (lowerValue, lowerBlock, scope, c, a, b, tail) => {
-    const parts = okList([lowerValue(scope, c), lowerBlock(lowerValue, scope, a, tail), lowerBlock(lowerValue, scope, b, tail)])
+const choice = (lowerValue, lowerBlock, scope, c, a, b, tail) =>
+    choiceOf(lowerValue, scope, c, () => lowerBlock(lowerValue, scope, a, tail), () => lowerBlock(lowerValue, scope, b, tail))
+
+/**
+ * An `if` of the condition `c` whose arms are the terms that `a` and `b`
+ * lower, aligned to one type unless one of them transfers.
+ *
+ * @type {(lowerValue: _LowerValue, scope: _Scope, c: Value, a: () => Result<Term, string>, b: () => Result<Term, string>) => Result<Term, string>}
+ */
+const choiceOf = (lowerValue, scope, c, a, b) => {
+    const parts = okList([lowerValue(scope, c), a(), b()])
     if (parts[0] === 'error') { return parts }
     const [, test, x, y] = [null, parts[1][0], parts[1][1], parts[1][2]]
     const cond = condition(scope, test)
@@ -524,6 +533,9 @@ const defineFunction = (lowerValue, scope, b, f, rest) => {
     return ok(readsLocal(name)(body[1]) ? let_(name, made[1], body[1]) : body[1])
 }
 
+/** Whether a block ends by yielding no value. @type {(b: Block) => boolean} */
+const yieldsNone = ({ exit }) => exit[0] === 'yield' && exit[1].length === 0
+
 /** @type {(lowerValue: _LowerValue, lowerBlock: _LowerBlock, scope: _Scope, s: Statement, tail: _Tail, rest: (scope: _Scope) => Result<Term, string>) => Result<Term, string>} */
 const statement = (lowerValue, lowerBlock, scope, s, tail, rest) => {
     const no = refuse(scope)
@@ -548,12 +560,23 @@ const statement = (lowerValue, lowerBlock, scope, s, tail, rest) => {
             const [, results, b] = s
             // A block that never completes ends its block, and what follows it is never reached.
             if (!completes(b)) { return lowerBlock(lowerValue, scope, b, tail) }
+            // A block of no results that completes: its statements, then what follows it.
+            if (results.length === 0 && yieldsNone(b)) { return sequence(statement, lowerValue, lowerBlock, scope, b.statements, tail, rest) }
             return results.length !== 1 ? no(`a statement with ${count(results.length, 'result')} is not in this slice`)
                 : bind(scope, results[0], lowerBlock(lowerValue, scope, b, ['value']), rest)
         }
         case 'if': {
             const [, results, c, a, b] = s
             if (!completes(a) && !completes(b)) { return choice(lowerValue, lowerBlock, scope, c, a, b, tail) }
+            if (results.length === 0 && [a, b].every(arm => !completes(arm) || yieldsNone(arm))) {
+                // An `if` of no results: an arm that completes goes on with what follows the `if`, in its tail,
+                // and one that does not ends where `tail` says. What follows is lowered once for each arm that completes.
+                /** @type {(arm: Block) => () => Result<Term, string>} */
+                const armOf = arm => () => completes(arm)
+                    ? sequence(statement, lowerValue, lowerBlock, scope, arm.statements, tail, rest)
+                    : lowerBlock(lowerValue, scope, arm, tail)
+                return choiceOf(lowerValue, scope, c, armOf(a), armOf(b))
+            }
             return results.length !== 1 ? no(`a statement with ${count(results.length, 'result')} is not in this slice`)
                 : bind(scope, results[0], choice(lowerValue, lowerBlock, scope, c, a, b, ['value']), rest)
         }
