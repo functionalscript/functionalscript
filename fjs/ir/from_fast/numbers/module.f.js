@@ -297,3 +297,6 @@ export const numberRow = (op, row) => (scope, xs) => {
         : !scope.ir.imports.some(([k]) => k === 'Native') ? error(`${name}: ${op} of two floats calls L1's native rows, which a module lowered without the runtime does not import`)
         : ok(call('Native', row, xs))
 }
+
+/** `~a` of a float without L1: the row `numberXor` of `a` and `-1`, bound once. */
+export const complementRow = numberRow('~', 'numberXor')
