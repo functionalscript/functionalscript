@@ -11,6 +11,11 @@
  * Only the cases L1 throws so far are here. A case joins with its first
  * throw.
  *
+ * A static that NaNVM never threw for, as `Object.fromEntries`, throws what
+ * the common [runtime](../../../../js/runtime/module.f.js) throws, whose body
+ * its L1 body substitutes for: its entries, which the proof names, copy
+ * that text instead.
+ *
  * @module
  */
 
