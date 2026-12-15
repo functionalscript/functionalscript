@@ -399,9 +399,8 @@ export const proof = {
         roundTrip(['=>', 0, [], ['rest'], 1])
         assertStructurallySame(fromFast(assertOk(toFast(['=>', 1, [], ['[]', [['arg', 1], ['arg', 3], ['rest']]], 1]))),
             ['=>', 1, [], ['[]', [['arg', 1], ['.', ['rest'], 1], ['rest']]], 1])
-        // with no rest array an `option` says nothing, and none comes back
-        shaped(['=>', 1, [], ['arg', 0], 2], 1, undefined, false)
-        assertStructurallySame(fromFast(assertOk(toFast(['=>', 1, [], ['arg', 0], 2]))), ['=>', 1, [], ['arg', 0]])
+        // with no rest array to start, an `option` is refused
+        assertEq(assertError(toFast(['=>', 1, [], ['arg', 0], 2])), 'an option on a function without a rest array')
         // a call of the function itself passes each parameter, and one it
         // leaves out is `undefined` in the next round
         /** @type {Exp} */

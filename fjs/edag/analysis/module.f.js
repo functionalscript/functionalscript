@@ -742,10 +742,22 @@ const limitError = (length, option) => length > maxLength ? `a function length a
     : null
 
 /**
- * Validate invocation bindings after scopes have been assigned, and each
- * function's length against the language's limit. Analysis also serves
- * isolated compiler fragments, so executable consumers use {@link checked}
- * once on the complete graph. Frames keep their enclosing scope: a slot read
+ * What a function's `option` fails of its body: it says where the rest array
+ * starts, so only a function that reads `['rest']` in its own scope has one.
+ * On any other it would change nothing, and be a second spelling of the
+ * function without it.
+ *
+ * @type {(a: Analysis, option: number | undefined, i: number, member?: number) => string | null}
+ */
+const optionError = (a, option, i, member) =>
+    option === undefined || scopeHolds(a, 'rest')(i, member) ? null : 'an option on a function without a rest array'
+
+/**
+ * Validate invocation bindings after scopes have been assigned, each
+ * function's length against the language's limit, and its `option` against
+ * its body. Analysis also serves isolated compiler fragments, so executable
+ * consumers use {@link checked} once on the complete graph. Frames keep
+ * their enclosing scope: a slot read
  * names the frame of the function whose body holds it, and a module has none.
  * An optional function entry limits checks to that function and the body
  * scopes it creates. Its captures belong to the enclosing scope and are
@@ -754,7 +766,8 @@ const limitError = (length, option) => length > maxLength ? `a function length a
  * complete graph.
  * @type {(a: Analysis, root?: number) => string | null}
  */
-const bindingError = ({ nodes, scope, member, root: program }, root = -1) => {
+const bindingError = (a, root = -1) => {
+    const { nodes, scope, member, root: program } = a
     const selected = nodes[Number(root)]
     const scopeRoot = selected?.[0] === 'fn' ? /** @type {Ref} */ (selected[1])[1] : root
     for (let i = 0; i < nodes.length; i += 1) {
@@ -765,13 +778,16 @@ const bindingError = ({ nodes, scope, member, root: program }, root = -1) => {
         if (node[0] === 'rest' && owner === null) { return 'the arguments outside a function' }
         if (node[0] === 'self' && owner === null) { return 'self outside a function' }
         if (node[0] === '=>') {
-            const problem = limitError(node[1], node[4])
+            const problem = limitError(node[1], node[4]) ?? optionError(a, node[4], i)
             if (problem !== null) { return problem }
         }
         if (node[0] === 'group') {
             if (node[2].length < 2) { return 'a group needs at least two functions' }
-            const problem = node[2].reduce((/** @type {string | null} */ found, [length, , option]) => found ?? limitError(length, option), null)
-            if (problem !== null) { return problem }
+            for (let k = 0; k < node[2].length; k += 1) {
+                const [length, , option] = node[2][Number(k)]
+                const problem = limitError(length, option) ?? optionError(a, option, i, k)
+                if (problem !== null) { return problem }
+            }
             if (program instanceof Array && program[1] === i) { return 'a group is not a value' }
         }
         if (node[0] === 'fn') {
