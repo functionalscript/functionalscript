@@ -2066,6 +2066,26 @@ export const proof = {
         assertEq(assertError(over({}, text, readOnly)), 'f: #c0: refMap is not in this slice')
         assertEq(print(withoutLinkedAny(assertOk(over({}, 'export const f = k => k\n', withBodies)))).includes('#helper.refMap'), false)
     },
+    // A record that a program boxes is the object that its literal is: a constant's, nested records too, built once
+    // where an inlined function boxes its argument twice; a record of a field that is no pure value is refused.
+    widenedJoin: () => {
+        // A parameter narrowed to its first value, `null`, that a `continue` in an arm of a joined `if` gives an
+        // array: the narrowed body fails to lower, so the loop is lowered widened.
+        const text = ['export const f = a => {', '    let t = null', '    let n = 0', '    while (true) {',
+            '        if (n > 5) { n = n + 1 } else { if (a > 1) { t = [n]', '            n = n + 1', '            continue } }',
+            '        if (n > a) { break }', '    }', '    return t', '}'].join('\n')
+        assertEq(program(text).includes('loop L0'), true)
+    },
+    heapRecords: () => {
+        const constant = program('const k = { a: 1, b: { c: 2 } }\nexport const f = () => k')
+        assertEq(constant.includes('const #c0: any.only(object) ='), true)
+        assertEq(constant.split('Any.object_begin(').length - 1, 2)
+        assertEq(assertError(over({}, 'const k = { a: 1, g: [1] }\nexport const f = () => k', programRuntime)), 'f: #c0: { a: f64c, g: any.only(array) } is not in this slice')
+        assertEq(program('const g = o => [o, o]\nexport const f = () => g({ a: 1 })').includes('Any.array_push(Any.array_push(Any.array_begin(2), #0), #0)'), true)
+        // A field of a local, boxed as `any`, and another argument beside the record, passed as it is.
+        assertEq(program('const g = (o, p) => [o, o, p]\nexport const f = a => g({ a }, a)').includes('Any.array_push(Any.array_push(Any.array_push(Any.array_begin(3), #0), #0), p0)'), true)
+        assertEq(program('const g = (o, p, q) => [o, o, p, p, q]\nexport const f = a => g({ a }, { b: a }, a)').includes('    let #1 = Any.object_seal('), true)
+    },
     // The statics, which a program binds to L1's bodies, as JavaScript answers them; the host proof runs the same
     // programs as WASM. A call that gives a static's body its arguments calls the body; a read of one, or a call of
     // a variadic one, is its value or an array; an L1 without the body refuses the static.
@@ -2088,6 +2108,16 @@ export const proof = {
         const read = print(withoutLinkedAny(assertOk(over({}, 'export const f = o => [Object.values, Math.max(o, 1)]\n', withBodies))))
         assertEq(read.includes('self.#helper.Object.values.value'), true)
         assertEq(read.includes('l1.mathMax('), true)
+        // An argument that the lowering refuses refuses the call of a body, variadic or not.
+        assertEq(assertError(over({}, 'export const f = o => Math.max(o, Math.log2)\n', withBodies)), 'f: Math.log2 is not in this slice')
+        assertEq(assertError(over({}, 'export const f = o => Object.values(Math.log2)\n', withBodies)), 'f: Math.log2 is not in this slice')
+        // A binding of a static whose body takes other arguments is the static's value, which the call calls.
+        assertEq(print(withoutLinkedAny(assertOk(over({}, 'const values = Object.values\nexport const f = o => values(o, o)\n', withBodies)))).includes('Any.call(self.#helper.Object.values.value, '), true)
+        // `Math.abs` of a value that is not a float calls its body where L1 has one, and is the operator where it has none.
+        const abs = /** @type {const} */ ({ ...programRuntime, l1: { ...standIn, functions: [...standIn.functions, /** @type {const} */ (['mathAbs', fn(one, any, get('o'))])] } })
+        assertEq(print(withoutLinkedAny(assertOk(over({}, 'export const f = o => Math.abs(o)\n', abs)))).includes('    l1.mathAbs(p0)'), true)
+        assertEq(assertError(over({}, 'export const f = o => Math.abs(o)\n', programRuntime)), 'f: abs of any: an operator takes integers or floats')
+        assertEq(assertError(over({}, 'export const f = o => Math.sqrt(o)\n', abs)), 'f: sqrt of any: an operator takes integers or floats')
     },
     // The common runtime's fold, which a program binds to L1's body, as JavaScript answers it; the host proof runs
     // the same programs as WASM. An L1 without the body refuses the fold.

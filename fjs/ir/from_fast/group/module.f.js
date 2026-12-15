@@ -12,7 +12,7 @@
  *
  * @import { BindingId, Capture, Function as FastFunction, Value } from '../../../js/ast/types.ts'
  * @import { Term } from '../../types.ts'
- * @import { _Closure, _Group } from '../private.ts'
+ * @import { _Closure, _Group } from '../types.ts'
  */
 
 import { lengthOf } from '../../../js/ast/module.f.js'
