@@ -27,9 +27,9 @@
 
 import { error } from '../../../wasm/runtime/l1/error/module.f.js'
 import {
-    bigintAdd, bigintAnd, bigintDivide, bigintEquals, bigintLess, bigintMultiply, bigintNegate, bigintRemainder,
-    bigintShiftRight, bigintSubtract, bigintToNumber, bigintToString, numberAnd, numberRemainder, numberShiftRight, numberToString,
-    stringToBigInt, stringToNumber,
+    bigintAdd, bigintAnd, bigintDivide, bigintEquals, bigintLess, bigintMultiply, bigintNegate, bigintNot, bigintOr, bigintRemainder,
+    bigintShiftRight, bigintSubtract, bigintToNumber, bigintToString, bigintXor, numberAnd, numberOr, numberRemainder,
+    numberShiftLeft, numberShiftRight, numberToString, numberUnsignedShiftRight, numberXor, stringToBigInt, stringToNumber,
 } from '../../../wasm/runtime/l1/native/module.f.js'
 
 /**
@@ -83,7 +83,11 @@ export const host = (read, make, fail) => {
         bigintEquals: (a, b) => bigintEquals(read(a), read(b)) ? 1 : 0,
         numberRemainder: (a, b) => numberRemainder(a, b),
         numberShiftRight: (a, b) => numberShiftRight(a, b),
+        numberShiftLeft: (a, b) => numberShiftLeft(a, b),
+        numberUnsignedShiftRight: (a, b) => numberUnsignedShiftRight(a, b),
         numberAnd: (a, b) => numberAnd(a, b),
+        numberOr: (a, b) => numberOr(a, b),
+        numberXor: (a, b) => numberXor(a, b),
         numberToString: n => make(numberToString(n)),
         stringToNumber: s => stringToNumber(read(s)),
         stringToBigInt: s => sized(() => stringToBigInt(read(s))),
@@ -96,6 +100,9 @@ export const host = (read, make, fail) => {
         bigintRemainder: (a, b) => sized(() => bigintRemainder(read(a), read(b))),
         bigintShiftRight: (a, b) => sized(() => bigintShiftRight(read(a), read(b))),
         bigintAnd: (a, b) => sized(() => bigintAnd(read(a), read(b))),
+        bigintOr: (a, b) => sized(() => bigintOr(read(a), read(b))),
+        bigintXor: (a, b) => sized(() => bigintXor(read(a), read(b))),
+        bigintNot: a => sized(() => bigintNot(read(a))),
         bigintToNumber: b => bigintToNumber(read(b)),
         bigintLess: (a, b) => bigintLess(read(a), read(b)),
     }
