@@ -1134,10 +1134,10 @@ export const mathClz32 = v => {
 export const mathImul = (a, b) => {
     const x = numberUnsignedShiftRight(toNumber(a), 0)
     const y = numberUnsignedShiftRight(toNumber(b), 0)
-    const xl = x % 65536
-    const yl = y % 65536
-    const mid = (((x - xl) / 65536) * yl + xl * ((y - yl) / 65536)) % 65536
-    return numberOr((mid * 65536 + xl * yl) % 4294967296, 0)
+    const xl = x % 0x1_0000
+    const yl = y % 0x1_0000
+    const mid = (((x - xl) / 0x1_0000) * yl + xl * ((y - yl) / 0x1_0000)) % 0x1_0000
+    return numberOr((mid * 0x1_0000 + xl * yl) % 0x1_0000_0000, 0)
 }
 
 /** [`Math.floor`](https://tc39.es/ecma262/#sec-math.floor) of the number a value converts to. @type {(v: unknown) => number} */

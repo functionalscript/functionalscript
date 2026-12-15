@@ -668,6 +668,19 @@ export const proof = {
         assertStructurallySame(fromFast(result(['function', { ...late, length: 1 }])), ['=>', 1, [], ['[]', [['arg', 0], ['arg', 1], ['arg', 2]]]])
         assertStructurallySame(evaluate(['()', fromFast(result(['function', { ...late, length: 0 }])), [1, 2]]), [1, 2, undefined])
         assertEq(evaluate(['.', fromFast(result(['function', { ...late, length: 0 }])), 'length']), 0)
+        // a rest array starts after the parameters, and the ones past the
+        // `length` are the node's `option`, which only a function with a
+        // rest array has
+        const d = id(40)
+        const all = /** @type {FastFunction} */ ({ target, parameters: [a, b], rest: c, self: null, captures: [], body })
+        const optional = /** @type {FastFunction} */ ({ ...all, length: 1 })
+        assertStructurallySame(fromFast(result(['function', optional])), ['=>', 1, [], ['[]', [['arg', 0], ['arg', 1], ['rest']]], 1])
+        assertStructurallySame(evaluate(['()', fromFast(result(['function', optional])), [1, 2, 3, 4]]), [1, 2, [3, 4]])
+        assertStructurallySame(evaluate(['()', fromFast(result(['function', optional])), [1]]), [1, undefined, []])
+        assertEq(evaluate(['.', fromFast(result(['function', optional])), 'length']), 1)
+        assertStructurallySame(fromFast(result(['function', { ...optional, parameters: [d, a, b], length: 0 }])), ['=>', 0, [], ['[]', [['arg', 1], ['arg', 2], ['rest']]], 3])
+        assertStructurallySame(fromFast(result(['function', { ...optional, length: 2 }])), ['=>', 2, [], ['[]', [['arg', 0], ['arg', 1], ['rest']]]])
+        assertStructurallySame(fromFast(result(['function', all])), ['=>', 2, [], ['[]', [['arg', 0], ['arg', 1], ['rest']]]])
         const outer = id(36)
         const left = id(37)
         const right = id(38)

@@ -16,7 +16,7 @@ import { readFileSync } from 'node:fs'
 import { assert, assertEq, assertOk } from '../../../asserts/module.f.js'
 import { write } from '../../../media/wasm/binary/write/module.f.js'
 import { check } from '../../check/module.f.js'
-import { jsHost } from '../../host/js/module.mjs'
+import { jsTestHost } from '../../host/js/module.mjs'
 import { lifetime } from '../../lifetime/module.f.js'
 import { host as nativeHost } from '../../native/host/module.mjs'
 import { irHeapSlot, withIrHeap } from '../../runtime/heap/bracket.mjs'
@@ -53,7 +53,7 @@ export const proof = {
     constantSurvivesRecount: () => {
         const { data, scratch, entries } = layoutOf(compiled)
         const irHeap = irHeapSlot()
-        const h = withIrHeap(jsHost([], data, entries, emitB, scratch), irHeap.bracket)
+        const h = withIrHeap(jsTestHost([], data, entries, emitB, scratch), irHeap.bracket)
         const { exports } = new WebAssembly.Instance(compiled, {
             'fjs:host': h.imports,
             'fjs:l1-native': nativeHost(h.read, h.made ?? h.own, h.fail),

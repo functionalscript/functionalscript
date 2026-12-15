@@ -81,6 +81,18 @@ const strings = values.filter(v => typeof v === 'string')
 /** `[x, y]` for every `x` and `y` of `list`, each pair in both orders and each value with itself. */
 const pairs = /** @type {<T>(list: readonly T[]) => readonly (readonly [T, T])[]} */ (list => list.flatMap(x => list.map(y => /** @type {const} */ ([x, y]))))
 
+/** A fold step that adds the item to the state. @type {(x: unknown, s: unknown) => readonly [boolean, unknown]} */
+const sum = (x, s) => [false, /** @type {number} */ (s) + /** @type {number} */ (x)]
+
+/** A fold step that stops at the first item above 2, else counts. @type {(x: unknown, s: unknown) => readonly [boolean, unknown]} */
+const firstBig = (x, s) => /** @type {number} */ (x) > 2 ? [true, ['found', x, s]] : [false, /** @type {number} */ (s) + 1]
+
+/** A fold's completion that tags its last state. @type {(s: unknown) => unknown} */
+const done = s => ['done', s]
+
+/** A fold step that appends the item to the state. @type {(x: unknown, s: unknown) => readonly [boolean, unknown]} */
+const collect = (x, s) => [false, [.../** @type {unknown[]} */ (s), x]]
+
 export const proof = {
     // `typeOf` is the `typeof` operator.
     typeOf: () => {
@@ -411,17 +423,9 @@ export const proof = {
     },
     // `tryFold` answers as the common runtime's body: a stop's result at once, else `complete` of the last state.
     tryFold: () => {
-        /** @type {(x: unknown, s: unknown) => readonly [boolean, unknown]} */
-        const sum = (x, s) => [false, /** @type {number} */ (s) + /** @type {number} */ (x)]
-        /** @type {(x: unknown, s: unknown) => readonly [boolean, unknown]} */
-        const firstBig = (x, s) => /** @type {number} */ (x) > 2 ? [true, ['found', x, s]] : [false, /** @type {number} */ (s) + 1]
-        /** @type {(s: unknown) => unknown} */
-        const done = s => ['done', s]
         assertStructurallySame(tryFold(sum, done, [1, 2, 3], 0), ['done', 6])
         assertStructurallySame(tryFold(firstBig, done, [1, 5, 7], 0), ['found', 5, 1])
         assertStructurallySame(tryFold(firstBig, done, [], 9), ['done', 9])
-        /** @type {(x: unknown, s: unknown) => readonly [boolean, unknown]} */
-        const collect = (x, s) => [false, [.../** @type {unknown[]} */ (s), x]]
         assertStructurallySame(tryFold(collect, done, 'a\u{1F600}', []), ['done', ['a', '\u{1F600}']])
         // a truthy tag stops, as the runtime's `if` reads it
         assertEq(tryFold(() => [1, 'one'], done, [0], 0), 'one')

@@ -24,7 +24,7 @@ inside a block comment or not ([comments](../comments/README.md)).
 Nothing else is trivia. JavaScript's other whitespace — VT (U+000B), FF
 (U+000C), U+FEFF, and the Unicode space separators such as NBSP (U+00A0) and
 U+3000 — is refused, although JavaScript accepts it, a byte order mark at the
-start of the file included ([source text](../../command-line/source-text.md)). JavaScript's other
+start of the file included ([source text](../../command-line/source-text/README.md)). JavaScript's other
 two line terminators, U+2028 and U+2029, may stand raw only inside a
 [string](../../values/strings/README.md), as in JSON; anywhere else, a comment included, they are
 refused, since an invisible line break is no line break here. A hashbang

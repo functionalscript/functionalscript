@@ -933,12 +933,21 @@ export const proof = {
             assertEq(compileSource('export default (a, b = null.x) => a === 5 ? b : a;')('output.js'), 'export default ($0,$1=undefined)=>{const $2=$1===undefined?null.x:$1;return $0===5?$2:$0;};')
         },
         outputs: () => {
+            // Before a rest parameter a parameter with a default is a
+            // parameter all the same, and the function's `option` counts
+            // it: the rest array is the arguments after it, in every
+            // output, and no element of the array is read for it.
             const source = 'export default (a, b = a, ...r) => [a, b, r];'
-            assertEq(compileSource(source)('output.js'), 'export default ($0,...$1)=>[$0,(()=>{const $2=$1[0];return $2===undefined?$0:$2;})(),$1.slice(1)];')
+            assertEq(compileSource(source)('output.js'), 'export default ($0,$1=undefined,...$2)=>[$0,$1===undefined?$0:$1,$2];')
             // Fixed argument reads share their established invocation value.
             assertEq(compileSource(source)('output.edag.data.js'),
-                'const $0=["arg",0];const $1=["rest"];const $2=[".",$1,0];export default ["{}",[[":","default",["=>",1,[],["[]",[$0,["?:",["===",$2,["undefined"]],$0,$2],[".",$1,"slice",["|()",[1]]]]]]]]];')
-            assert(graphSource(source)('output.rs').includes('if Any::eq(&_b2, &Nullish::Undefined.to_any()) { Any::argument(_args, 0) } else { _b2.clone() }'))
+                'const $0=["arg",0];const $1=["arg",1];export default ["{}",[[":","default",["=>",1,[],["[]",[$0,["?:",["===",$1,["undefined"]],$0,$1],["rest"]]],1]]]];')
+            const rust = graphSource(source)('output.rs')
+            assert(rust.includes('if Any::eq(&Any::lend_argument(_args, 1), &Nullish::Undefined.to_any()) { Any::argument(_args, 0) } else { Any::argument(_args, 1) }'))
+            assert(rust.includes('Any::rest(_args, 2)') && rust.includes('fjs_7 }, length: 1, text: '))
+            // a rest parameter nothing reads is none, and the function has no `option`
+            assertEq(compileSource('export default (a, b = 1, ...r) => [a, b];')('output.edag.data.js'),
+                'const $0=["arg",1];export default ["{}",[[":","default",["=>",1,[],["[]",[["arg",0],["?:",["===",$0,["undefined"]],1,$0]]]]]]];')
             assertEq(compileSource('export default (a = 1) => { const b = [a]; return [b, b]; };')('output.js'), 'export default ($0=undefined)=>{const $1=[$0===undefined?1:$0];return [$1,$1];};')
             // With no rest parameter after it, a parameter with a default
             // is the argument it is, past the function's `length`, and no
@@ -954,7 +963,7 @@ export const proof = {
             assert(native.includes('fjs_6 }, length: 1, text: ') && !native.includes('Any::rest('))
             assertEq(fjsRoundTrip('const x = {}; export default (a, b = x) => [a, b];'), 'const $0={};export default ($1,$2=undefined)=>[$1,$2===undefined?$0:$2];')
             assertEq(compileSource('const f = (a, b = undefined, c = 2) => [a, b, c]; export default [f.length, f(1, 0), f(1, null, 3)];')('output.json'), '[1,[1,0,2],[1,null,3]]')
-            assertEq(fjsRoundTrip('const x = {}; export default (a, b = x, ...r) => [a, b, r];'), 'const $0={};export default ($1,...$2)=>[$1,(()=>{const $3=$2[0];return $3===undefined?$0:$3;})(),$2.slice(1)];')
+            assertEq(fjsRoundTrip('const x = {}; export default (a, b = x, ...r) => [a, b, r];'), 'const $0={};export default ($1,$2=undefined,...$3)=>[$1,$2===undefined?$0:$2,$3];')
         },
     },
     // Code outputs preserve throws; data outputs execute module initialization.

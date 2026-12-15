@@ -26,6 +26,11 @@ import { parsed } from '../../stage_demo/module.f.js'
  */
 const framePorts = slots => /** @type {readonly unknown[]} */ (slots).map((slot, i) => [`frame ${i}`, slot])
 
+/** The port of a function's `option`, and none where it has none.
+ * @type {(port: string, option: unknown) => readonly (readonly [string, unknown])[]}
+ */
+const optionPort = (port, option) => option === undefined ? [] : [[port, option]]
+
 /**
  * How the walk reads one `Exp`: the operators the EDAG shares with FAST
  * and the source AST through [their shared shape](../../graph/module.f.js),
@@ -57,11 +62,13 @@ export const _shapeOf = operatorShape({ array: '[]', object: '{}' })(exp => {
     if (tag === '=>') {
         // One port per slot, named as the body's read of it is, and the
         // body after them: a function that captures nothing has no frame
-        // port at all.
+        // port at all. Its `option`, where it has one, is metadata as its
+        // `length` is.
         return {
             kind: 'op', label: '=>',
             children: [
                 ['length', exp[1]],
+                ...optionPort('option', exp[4]),
                 ...framePorts(exp[2]),
                 ['body', exp[3], 'lazy'],
             ],
@@ -73,8 +80,8 @@ export const _shapeOf = operatorShape({ array: '[]', object: '{}' })(exp => {
             kind: 'op', label: 'group',
             children: [
                 ...framePorts(exp[1]),
-                ...functions.flatMap(([length, body], i) => /** @type {const} */ ([
-                    [`length ${i}`, length], [`body ${i}`, body, 'lazy'],
+                ...functions.flatMap(([length, body, option], i) => /** @type {const} */ ([
+                    [`length ${i}`, length], ...optionPort(`option ${i}`, option), [`body ${i}`, body, 'lazy'],
                 ])),
             ],
         }
