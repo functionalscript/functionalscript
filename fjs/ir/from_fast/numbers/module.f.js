@@ -268,6 +268,15 @@ export const xorRow = bitRow('numberXor', xor, word)
  */
 export const nativeRow = row => xs => ok(call('Native', row, xs.length === 1 ? [xs[0], lit(f64, -1)] : [xs[0], xs[1]]))
 
+/** `a << b` of floats, bound once. */
+export const shiftLeftRow = nativeRow('numberShiftLeft')
+
+/** `a >>> b` of floats, bound once. */
+export const unsignedShiftRightRow = nativeRow('numberUnsignedShiftRight')
+
+/** `~a` of a float, bound once. */
+export const bitwiseNotRow = nativeRow('numberXor')
+
 /** The operator of the IR of two operands, lowered in their order. @type {(f: (a: Term, b: Term) => Term) => (xs: readonly Term[]) => Result<Term, string>} */
 export const inOrder = f => xs => ok(f(xs[0], xs[1]))
 
