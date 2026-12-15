@@ -16,7 +16,7 @@ pub fn module() -> Any {
         static ARRAY_0: StaticArray = StaticArray(&[StaticAny::Nullish(Nullish::Null)]);
         let _b0: Any = Array::from_static(&ARRAY_0).to_any();
         let _b3: Any = if Any::to_boolean(&Any::instanceof_(&_b0, Constructor::Array)) { _b0.clone() } else { spread_array([spread_item(_b0.clone())]) };
-        let _b4: Any = _b3.local().dot(Index::Element(0)).to_any();
+        let _b4: Any = _b3.view().dot(Index::Element(0)).to_any();
         let _b691: Any = Any::dot_index(&if Any::to_boolean(&Any::instanceof_(&_b4, Constructor::Array)) { _b4.clone() } else { spread_array([spread_item(_b4.clone())]) }, Index::Element(0)).end();
         let _b692: Any = Any::known_dot(_b3.clone(), &member_functions::SLICE).end_call(|| [f64_any(0x3ff0000000000000)]);
         { static VALUE: StaticObject = StaticObject(&[(&LITERAL_1, StaticAny::Number(f64::from_bits(0x401c000000000000)))]); Object::from_static(&VALUE).to_any() }

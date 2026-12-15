@@ -3,8 +3,8 @@
 use nanvm_lib::sign::Sign;
 use nanvm_lib::vm::unstable::{f64_any, strict_eq, strict_ne};
 use nanvm_lib::vm::{
-    Any, Array, BigInt, Function, Index, LocalAny, Nullish, Object, StaticBigInt, StaticFunction,
-    StaticObject, StaticString, String, ToAny, ToArray, ToObject, Values, ascii,
+    Any, Array, BigInt, Function, Index, Nullish, Object, StaticBigInt, StaticFunction,
+    StaticObject, StaticString, String, ToAny, ToArray, ToObject, Values, ViewAny, ascii,
 };
 
 const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
@@ -62,7 +62,7 @@ pub fn module() -> Any {
         let _frame = Function::frame(_self);
         let _b35: Any = Any::call_refs(&_frame.lend(0), &[&Any::lend_argument(_args, 0), &[f64_any(0x4008000000000000)].to_array().to_any(), &[f64_any(0x401c000000000000)].to_array().to_any()]);
         let _b38: Any = Any::call_refs(&_frame.lend(0), &[&Any::lend_argument(_args, 0), &[f64_any(0x4008000000000000)].to_array().to_any(), &[f64_any(0x401c000000000000)].to_array().to_any()]);
-        [strict_eq(&_b35.local().dot(Index::Element(0)).lend(), &_b35.local().dot(Index::Element(1)).lend()), strict_eq(&Any::dot_index(&_b35.clone(), Index::Element(2)).end_call(&_frame.lend(1), || Array::default().to_any()), &_b35.local().dot(Index::Element(0)).lend()), strict_eq(&Any::dot_index(&_b35.local().dot(Index::Element(0)).lend(), Index::Element(1)).end_call(&_frame.lend(1), || Array::default().to_any()), &_b35.local().dot(Index::Element(0)).dot(Index::Element(0)).lend()), strict_ne(&_b35.local().dot(Index::Element(0)).lend(), &_b38.local().dot(Index::Element(0)).lend()), _b35.local().dot(Index::Element(0)).dot(Index::Element(0)).dot(Index::Element(0)).to_any()].to_array().to_any()
+        [strict_eq(&_b35.view().dot(Index::Element(0)).lend(), &_b35.view().dot(Index::Element(1)).lend()), strict_eq(&Any::dot_index(&_b35.clone(), Index::Element(2)).end_call(&_frame.lend(1), || Array::default().to_any()), &_b35.view().dot(Index::Element(0)).lend()), strict_eq(&Any::dot_index(&_b35.view().dot(Index::Element(0)).lend(), Index::Element(1)).end_call(&_frame.lend(1), || Array::default().to_any()), &_b35.view().dot(Index::Element(0)).dot(Index::Element(0)).lend()), strict_ne(&_b35.view().dot(Index::Element(0)).lend(), &_b38.view().dot(Index::Element(0)).lend()), _b35.view().dot(Index::Element(0)).dot(Index::Element(0)).dot(Index::Element(0)).to_any()].to_array().to_any()
     } fjs_58 }, 1, [_b30, runtime.clone()], Some(String::from_static(&LITERAL_4))).to_any();
     static FUNCTION_66: StaticFunction = StaticFunction { code: { fn fjs_66(_self: &Function, _args: Values<'_>) -> Any {
         let _b9888: Any = f64_any(0x0);
@@ -73,8 +73,8 @@ pub fn module() -> Any {
     } fjs_66 }, length: 1, text: Some(&LITERAL_5) };
     let _b66: Any = Function::from_static(&FUNCTION_66).to_any();
     static FUNCTION_79: StaticFunction = StaticFunction { code: { fn fjs_79(_self: &Function, _args: Values<'_>) -> Any {
-        let _b9964: LocalAny<'_> = Any::local_argument(_args, 0);
-        let _b9965: LocalAny<'_> = Any::local_argument(_args, 1);
+        let _b9964: ViewAny<'_> = Any::view_argument(_args, 0);
+        let _b9965: ViewAny<'_> = Any::view_argument(_args, 1);
         let mut _b9966: Any = _b9964.to_any();
         let mut _b9967: Any = _b9965.to_any();
         let mut _b9968: Any = Nullish::Undefined.to_any();
@@ -82,7 +82,7 @@ pub fn module() -> Any {
             let _b9168: Any = _b9966.clone();
             let _b9169: Any = _b9967.clone();
             if Any::eq(&_b9168, &f64_any(0x0)) {
-                let _b9969: LocalAny<'_> = _b9169.local();
+                let _b9969: ViewAny<'_> = _b9169.view();
                 _b9968 = _b9969.to_any();
                 break '_loop79;
             } else {

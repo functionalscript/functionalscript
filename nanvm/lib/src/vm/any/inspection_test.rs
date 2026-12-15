@@ -298,7 +298,7 @@ fn a_view_walks_a_list_and_counts_nothing() {
                 .to_any()
         });
     let same = Function::static_function(
-        |_, args| (*Any::local_argument(args, 0).lend() == *args.local(1).lend()).to_any(),
+        |_, args| (*Any::view_argument(args, 0).lend() == *args.view(1).lend()).to_any(),
         2,
         [].to_array(),
         None,
@@ -306,14 +306,14 @@ fn a_view_walks_a_list_and_counts_nothing() {
     .to_any();
     let wanted = key("a");
     let found = borrowed(|| {
-        let mut at = list.local();
+        let mut at = list.view();
         loop {
             if at.lend().is_nullish() {
                 return None;
             }
             let name = at.dot(Index::Element(0));
             if same
-                .call_refs(&[&name.lend(), &wanted.local().lend()])
+                .call_refs(&[&name.lend(), &wanted.view().lend()])
                 .to_boolean()
             {
                 return Some(at.dot(Index::Element(1)));

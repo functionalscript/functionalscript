@@ -25,7 +25,7 @@ pub fn module() -> Any {
     static LITERAL_7: StaticString = ascii("x");
     static FUNCTION_43: StaticFunction = StaticFunction { code: { fn fjs_43(_self: &Function, _args: Values<'_>) -> Any {
         let _b4164: Any = Any::rest(_args, 0).to_any();
-        Any::dot_index(&if Any::to_boolean(&_b4164.local().dot(Index::String(&LITERAL_1)).lend()) { _b4164.clone() } else { _b4164.clone() }, Index::Element(0)).end()
+        Any::dot_index(&if Any::to_boolean(&_b4164.view().dot(Index::String(&LITERAL_1)).lend()) { _b4164.clone() } else { _b4164.clone() }, Index::Element(0)).end()
     } fjs_43 }, length: 0, text: Some(&LITERAL_0) };
     let _b43: Any = Function::from_static(&FUNCTION_43).to_any();
     static FUNCTION_51: StaticFunction = StaticFunction { code: { fn fjs_51(_self: &Function, _args: Values<'_>) -> Any {

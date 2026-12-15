@@ -1,8 +1,8 @@
 //! A value seen where it lives. Values are immutable and acyclic, so what a
 //! container holds lives as long as the container does, and a read of it
-//! needs no reference counted: [`LocalAny`] is that read. An owner keeps the
+//! needs no reference counted: [`ViewAny`] is that read. An owner keeps the
 //! value; the view is `Copy`, has nothing to drop, and becomes a value of its
-//! own only where one is kept ([`LocalAny::to_any`]).
+//! own only where one is kept ([`ViewAny::to_any`]).
 
 use std::borrow::Cow;
 
@@ -20,7 +20,7 @@ use crate::{
 
 /// A value seen without owning it.
 #[derive(Clone, Copy)]
-pub enum LocalAny<'a> {
+pub enum ViewAny<'a> {
     /// A value an owner keeps for `'a`: an argument, a capture, a local, or
     /// an item of a container built while the program runs.
     Ref(&'a Any),
@@ -30,17 +30,17 @@ pub enum LocalAny<'a> {
     Unit(u16),
 }
 
-const UNDEFINED: LocalAny<'static> =
-    LocalAny::Static(StaticAny::Nullish(crate::vm::Nullish::Undefined));
+const UNDEFINED: ViewAny<'static> =
+    ViewAny::Static(StaticAny::Nullish(crate::vm::Nullish::Undefined));
 
-fn number(n: u32) -> LocalAny<'static> {
-    LocalAny::Static(StaticAny::Number(n.into()))
+fn number(n: u32) -> ViewAny<'static> {
+    ViewAny::Static(StaticAny::Number(n.into()))
 }
 
 /// What an indexed receiver of `length` items answers `key` with: an item in
 /// bounds, as `item` reads it, the length for the name `length`, and
 /// `undefined` for every other key.
-fn indexed<'a>(length: u32, key: Index, item: impl FnOnce(u32) -> LocalAny<'a>) -> LocalAny<'a> {
+fn indexed<'a>(length: u32, key: Index, item: impl FnOnce(u32) -> ViewAny<'a>) -> ViewAny<'a> {
     let index = match key {
         Index::Element(i) => Some(i),
         Index::Number(n) => canonical_index(n),
@@ -58,15 +58,15 @@ fn indexed<'a>(length: u32, key: Index, item: impl FnOnce(u32) -> LocalAny<'a>) 
     }
 }
 
-fn units<'a, T: SizedIndex<usize, Output = u16> + ?Sized>(text: &T, key: Index) -> LocalAny<'a> {
+fn units<'a, T: SizedIndex<usize, Output = u16> + ?Sized>(text: &T, key: Index) -> ViewAny<'a> {
     indexed(text.length() as u32, key, |i| {
-        LocalAny::Unit(text.item(i as usize))
+        ViewAny::Unit(text.item(i as usize))
     })
 }
 
-fn static_array(array: &'static StaticArray, key: Index) -> LocalAny<'static> {
+fn static_array(array: &'static StaticArray, key: Index) -> ViewAny<'static> {
     indexed(array.0.len() as u32, key, |i| {
-        LocalAny::Static(array.0[i as usize])
+        ViewAny::Static(array.0[i as usize])
     })
 }
 
@@ -78,20 +78,20 @@ fn name(key: Index) -> String {
     }
 }
 
-fn static_object(object: &'static StaticObject, key: Index) -> LocalAny<'static> {
+fn static_object(object: &'static StaticObject, key: Index) -> ViewAny<'static> {
     let name = name(key);
     match object
         .0
         .iter()
         .find(|(k, _)| String::from_static(k) == name)
     {
-        Some((_, v)) => LocalAny::Static(*v),
+        Some((_, v)) => ViewAny::Static(*v),
         None => UNDEFINED,
     }
 }
 
 /// A function answers its `length` and no other name.
-fn function(length: u32, key: Index) -> LocalAny<'static> {
+fn function(length: u32, key: Index) -> ViewAny<'static> {
     if matches!(key, Index::String(s) if is_length(&String::from_static(s))) {
         number(length)
     } else {
@@ -99,21 +99,21 @@ fn function(length: u32, key: Index) -> LocalAny<'static> {
     }
 }
 
-fn array<'a>(array: &'a storage::Array, key: Index) -> LocalAny<'a> {
+fn array<'a>(array: &'a storage::Array, key: Index) -> ViewAny<'a> {
     match array {
         storage::Array::Owned(items) => indexed(items.len() as u32, key, |i| {
-            LocalAny::Ref(&items[i as usize])
+            ViewAny::Ref(&items[i as usize])
         }),
         storage::Array::Static(descriptor) => static_array(descriptor, key),
     }
 }
 
-fn object<'a>(object: &'a storage::Object, key: Index) -> LocalAny<'a> {
+fn object<'a>(object: &'a storage::Object, key: Index) -> ViewAny<'a> {
     match object {
         storage::Object::Owned(items) => {
             let name = name(key);
             match items.iter().rev().find(|(k, _)| *k == name) {
-                Some((_, v)) => LocalAny::Ref(v),
+                Some((_, v)) => ViewAny::Ref(v),
                 None => UNDEFINED,
             }
         }
@@ -121,7 +121,7 @@ fn object<'a>(object: &'a storage::Object, key: Index) -> LocalAny<'a> {
     }
 }
 
-impl<'a> LocalAny<'a> {
+impl<'a> ViewAny<'a> {
     /// The value as every operation that looks at an `&Any` takes it. Only a
     /// constant's item and a code unit are made here, and neither counts a
     /// reference.
@@ -140,7 +140,7 @@ impl<'a> LocalAny<'a> {
 
     /// `self.key` and `self[key]` for a key the compiler resolved: what
     /// [`Any::dot_index`] ends with, seen where the receiver holds it.
-    pub fn dot(self, key: Index) -> LocalAny<'a> {
+    pub fn dot(self, key: Index) -> ViewAny<'a> {
         match self {
             Self::Ref(v) => match v {
                 Any::Nullish(_) => throw(error::nullish_to_object()),
@@ -165,15 +165,15 @@ impl<'a> LocalAny<'a> {
 
 impl Any {
     /// The value seen where it is.
-    pub fn local(&self) -> LocalAny<'_> {
-        LocalAny::Ref(self)
+    pub fn view(&self) -> ViewAny<'_> {
+        ViewAny::Ref(self)
     }
 
     /// Argument `index` seen where the call holds it, and `undefined` past
     /// the end of a short call.
-    pub fn local_argument(args: Values<'_>, index: usize) -> LocalAny<'_> {
+    pub fn view_argument(args: Values<'_>, index: usize) -> ViewAny<'_> {
         if index < args.len() {
-            args.local(index)
+            args.view(index)
         } else {
             UNDEFINED
         }
@@ -182,15 +182,15 @@ impl Any {
 
 impl<'a> Values<'a> {
     /// The selected slot seen where it is. Panics if the index is out of bounds.
-    pub fn local(self, index: usize) -> LocalAny<'a> {
+    pub fn view(self, index: usize) -> ViewAny<'a> {
         match self {
-            Self::Slice(items) => LocalAny::Ref(&items[index]),
-            Self::Refs(items) => LocalAny::Ref(items[index]),
-            Self::Receiver(receiver, _) if index == 0 => LocalAny::Ref(receiver),
-            Self::Receiver(_, items) => LocalAny::Ref(&items[index - 1]),
+            Self::Slice(items) => ViewAny::Ref(&items[index]),
+            Self::Refs(items) => ViewAny::Ref(items[index]),
+            Self::Receiver(receiver, _) if index == 0 => ViewAny::Ref(receiver),
+            Self::Receiver(_, items) => ViewAny::Ref(&items[index - 1]),
             Self::Array(items) => match items.storage() {
-                storage::Array::Owned(items) => LocalAny::Ref(&items[index]),
-                storage::Array::Static(descriptor) => LocalAny::Static(descriptor.0[index]),
+                storage::Array::Owned(items) => ViewAny::Ref(&items[index]),
+                storage::Array::Static(descriptor) => ViewAny::Static(descriptor.0[index]),
             },
         }
     }
@@ -198,7 +198,7 @@ impl<'a> Values<'a> {
 
 #[cfg(test)]
 mod tests {
-    use super::LocalAny;
+    use super::ViewAny;
     use crate::{
         sign::Sign,
         vm::{
@@ -291,7 +291,7 @@ mod tests {
     /// A view reads what the value reads, for every receiver and key, at
     /// two levels: what a container answers is read again.
     #[track_caller]
-    fn agrees(view: LocalAny<'_>, value: &Any) {
+    fn agrees(view: ViewAny<'_>, value: &Any) {
         assert!(view.to_any().same_value(value));
         for key in keys() {
             let expected = value.dot_index(key).end();
@@ -309,31 +309,31 @@ mod tests {
     #[test]
     fn a_view_reads_what_the_value_reads() {
         for value in built() {
-            agrees(value.local(), &value);
+            agrees(value.view(), &value);
         }
         for item in statics() {
             let value = item.load();
-            agrees(LocalAny::Static(item), &value);
-            agrees(value.local(), &value);
+            agrees(ViewAny::Static(item), &value);
+            agrees(value.view(), &value);
         }
-        agrees(LocalAny::Unit(0x61), &String::from_utf8("a").into());
+        agrees(ViewAny::Unit(0x61), &String::from_utf8("a").into());
     }
 
     #[test]
     fn a_nullish_receiver_throws() {
         let key = Index::Element(0);
         for value in [Any::undefined(), Nullish::Null.to_any()] {
-            assert_throws(|| value.local().dot(key), error::nullish_to_object());
+            assert_throws(|| value.view().dot(key), error::nullish_to_object());
         }
         for item in [Nullish::Undefined, Nullish::Null].map(StaticAny::Nullish) {
             assert_throws(
-                || LocalAny::Static(item).dot(key),
+                || ViewAny::Static(item).dot(key),
                 error::nullish_to_object(),
             );
         }
         // a missing item is `undefined`, and reading it again throws
         let empty = Array::default().to_any();
-        let missing = empty.local().dot(key);
+        let missing = empty.view().dot(key);
         assert!(missing.to_any().is_undefined());
         assert_throws(|| missing.dot(key), error::nullish_to_object());
     }
@@ -347,16 +347,16 @@ mod tests {
             .to_object()
             .to_any();
         let found = object
-            .local()
+            .view()
             .dot(Index::String(&NAME))
             .dot(Index::Element(0));
-        let LocalAny::Ref(found) = found else {
+        let ViewAny::Ref(found) = found else {
             panic!("an item of a built array is seen in place");
         };
         assert!(core::ptr::eq(found, &*outer.lend(0)));
         let constant = Object::from_static(&FIELDS).to_any();
         let found = constant
-            .local()
+            .view()
             .dot(Index::String(&NAME))
             .dot(Index::Element(0));
         assert_eq!(found.to_any(), Array::from_static(&INNER).to_any());
@@ -376,16 +376,13 @@ mod tests {
             Values::Array(&array),
         ];
         for values in forms {
-            assert_eq!(values.local(0).to_any(), a);
-            assert_eq!(values.local(1).to_any(), b);
-            assert_eq!(Any::local_argument(values, 1).to_any(), b);
-            assert!(Any::local_argument(values, 2).to_any().is_undefined());
+            assert_eq!(values.view(0).to_any(), a);
+            assert_eq!(values.view(1).to_any(), b);
+            assert_eq!(Any::view_argument(values, 1).to_any(), b);
+            assert!(Any::view_argument(values, 2).to_any().is_undefined());
         }
         let values = Values::Array(&constant);
-        assert_eq!(values.local(0).to_any(), 1.0.to_any());
-        assert_eq!(
-            values.local(1).to_any(),
-            String::from_static(&TEXT).to_any()
-        );
+        assert_eq!(values.view(0).to_any(), 1.0.to_any());
+        assert_eq!(values.view(1).to_any(), String::from_static(&TEXT).to_any());
     }
 }

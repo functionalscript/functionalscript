@@ -25,7 +25,7 @@ pub fn module() -> Any {
         let _frame = Function::frame(_self);
         let _b414: Any = Any::rest(_args, 0).to_any();
         let _b0: Any = _frame.item(0);
-        let _b4: Any = [(String::from_static(&LITERAL_3), String::from_static(&LITERAL_4).to_any()), (String::from_static(&LITERAL_5), _b414.local().dot(Index::Element(0)).to_any()), (String::from_static(&LITERAL_6), [f64_any(0x3ff0000000000000), f64_any(0x4000000000000000)].to_array().to_any())].to_object().to_any();
-        Any::dot_index(&Any::call_refs(&_b0, &[&_b4]), Index::String(&LITERAL_7)).end() + _b4.local().dot(Index::String(&LITERAL_5)).to_any()
+        let _b4: Any = [(String::from_static(&LITERAL_3), String::from_static(&LITERAL_4).to_any()), (String::from_static(&LITERAL_5), _b414.view().dot(Index::Element(0)).to_any()), (String::from_static(&LITERAL_6), [f64_any(0x3ff0000000000000), f64_any(0x4000000000000000)].to_array().to_any())].to_object().to_any();
+        Any::dot_index(&Any::call_refs(&_b0, &[&_b4]), Index::String(&LITERAL_7)).end() + _b4.view().dot(Index::String(&LITERAL_5)).to_any()
     } fjs_9 }, 0, [builtin_object_entries.clone()], Some(String::from_static(&LITERAL_2))).to_any())].to_object().to_any()
 }

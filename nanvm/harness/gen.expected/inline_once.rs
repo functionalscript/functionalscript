@@ -2,8 +2,8 @@
 
 use nanvm_lib::vm::unstable::f64_any;
 use nanvm_lib::vm::{
-    Any, Array, Function, LocalAny, Nullish, Object, StaticAny, StaticArray, StaticFunction,
-    StaticObject, StaticString, String, ToAny, ToArray, ToObject, Values, ascii,
+    Any, Array, Function, Nullish, Object, StaticAny, StaticArray, StaticFunction, StaticObject,
+    StaticString, String, ToAny, ToArray, ToObject, Values, ViewAny, ascii,
 };
 
 #[rustfmt::skip]
@@ -116,7 +116,7 @@ pub fn module() -> Any {
         }) { _b73136 = _b73136 + f64_any(0x3ff0000000000000); }
         let _b73138: Any = _b73136;
         let _b55371: Any = {
-            let _b73139: LocalAny<'_> = _b73138.local();
+            let _b73139: ViewAny<'_> = _b73138.view();
             _b73139.to_any() * f64_any(0x4000000000000000)
         };
         _b55371

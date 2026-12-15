@@ -25,7 +25,7 @@ pub fn module() -> Any {
         Function::function_with_text({ fn fjs_14(_self: &Function, _args: Values<'_>) -> Any {
             let _frame = Function::frame(_self);
             let _b704: Any = Any::rest(_args, 0).to_any();
-            [strict_eq(&_frame.local(0).dot(Index::String(&LITERAL_4)).lend(), &_frame.local(0).dot(Index::String(&LITERAL_5)).lend()), _frame.local(0).dot(Index::String(&LITERAL_5)).dot(Index::String(&LITERAL_1)).to_any() + _b704.local().dot(Index::Element(0)).to_any(), _frame.local(0).dot(Index::String(&LITERAL_4)).dot(Index::String(&LITERAL_2)).to_any()].to_array().to_any()
+            [strict_eq(&_frame.view(0).dot(Index::String(&LITERAL_4)).lend(), &_frame.view(0).dot(Index::String(&LITERAL_5)).lend()), _frame.view(0).dot(Index::String(&LITERAL_5)).dot(Index::String(&LITERAL_1)).to_any() + _b704.view().dot(Index::Element(0)).to_any(), _frame.view(0).dot(Index::String(&LITERAL_4)).dot(Index::String(&LITERAL_2)).to_any()].to_array().to_any()
         } fjs_14 }, 0, [_b1.clone()], Some(String::from_static(&LITERAL_6))).to_any()
     })].to_object().to_any()
 }

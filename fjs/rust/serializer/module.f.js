@@ -7,7 +7,7 @@
  * @import { Block, Function as PreparedFunction, Memo, Statement, Value, While } from '../../js/ast/prepare/types.ts'
  * @import { BindingId, FunctionTarget, LoopTarget, Entry, Item, Key, Step, Operator } from '../../js/ast/types.ts'
  * @import { Literals, Printed, Printer, StaticLink, Use, Uses } from './types.ts'
- * @import { _BlockMode, _Context, _Tokens, _Descriptor, _Definition, _Container, _ContainerItem, _ContainerLiteral, _ContainerVisit, _StaticBindings, _StaticValue, _Frame, _Names, _Output, _Record, _Task } from './private.ts'
+ * @import { _BlockMode, _Context, _Tokens, _Descriptor, _Definition, _Container, _ContainerItem, _ContainerLiteral, _ContainerVisit, _StaticBindings, _StaticValue, _Frame, _Names, _Output, _Record, _Seen, _Task } from './private.ts'
  * @import { Result } from '../../types/result/types.ts'
  * @import { List } from '../../types/list/types.ts'
  * @import { Stack } from '../../types/stack_walk/types.ts'
@@ -279,12 +279,12 @@ const argRead = (s, k, lend = false) => cat([`Any::${lend ? 'lend_argument' : 'a
  * @type {(s: _Context, k: number, lend?: boolean) => string} */
 const frameSlot = (s, k, lend = false) => `_frame.${lend ? 'lend' : 'item'}(${s.tokens.number(`${k}`)})`
 
-/** Argument `k` seen where the call holds it: a `LocalAny`, which counts no reference.
+/** Argument `k` seen where the call holds it: a `ViewAny`, which counts no reference.
  * @type {(s: _Context, k: number) => Printed<string>} */
-const argView = (s, k) => cat(['Any::local_argument(_args, ', s.tokens.number(`${k}`), ')'])
+const argView = (s, k) => cat(['Any::view_argument(_args, ', s.tokens.number(`${k}`), ')'])
 
 /** Slot `k` of the frame, seen where the frame holds it. @type {(s: _Context, k: number) => Printed<string>} */
-const frameView = (s, k) => code(`_frame.local(${s.tokens.number(`${k}`)})`)
+const frameView = (s, k) => code(`_frame.view(${s.tokens.number(`${k}`)})`)
 
 /**
  * A bigint through an i64 literal where it fits, or its sign and words.
@@ -369,15 +369,15 @@ const expression = (s, v) => ok(/** @type {Printed<string>} */ (mapGet(/** @type
 /** @type {(s: _Context, id: BindingId) => BindingId} */
 const originalBinding = (s, id) => s.ownership === undefined ? id : mapGet(s.ownership.aliases, id) ?? id
 
-/** A completed child seen where it lives: the `LocalAny` its spelling carries, for a value that has one.
+/** A completed child seen where it lives: the `ViewAny` its spelling carries, for a value that has one.
  * @type {(s: _Context, v: Value) => Printed<string> | undefined} */
-const seen = (s, v) => /** @type {readonly [string, readonly Use[], Printed<string>?] | undefined} */ (
+const seen = (s, v) => /** @type {_Seen | undefined} */ (
     mapGet(/** @type {NonNullable<_Context['ready']>} */ (s.ready)[0], valueKey(v)))?.[2]
 
-/** A spelling that also carries the value seen where it lives. @type {(text: Printed<string>, view: Printed<string>) => Printed<string>} */
-const withView = ([text, uses], view) => /** @type {Printed<string>} */ (/** @type {unknown} */ ([text, uses, view]))
+/** A spelling that also carries the value seen where it lives. @type {(text: Printed<string>, view: Printed<string>) => _Seen} */
+const withView = ([text, uses], view) => [text, uses, view]
 
-/** The value a view is a copy of, where one is kept. @type {(view: Printed<string>) => Printed<string>} */
+/** The value a view is a copy of, where one is kept. @type {(view: Printed<string>) => _Seen} */
 const kept = view => withView([`${view[0]}.to_any()`, view[1]], view)
 
 /** The view lent to an operation that looks at an `&Any`. @type {(view: Printed<string>) => Printed<string>} */
@@ -408,10 +408,6 @@ const seenFrom = (bindings, kinds, id) => {
     const supplied = bindings.find(([b]) => b === id)
     return supplied === undefined ? mapHas(kinds, id) : supplied[3] !== undefined
 }
-
-/** Whether a value is seen where it lives, in a scope that names its literals.
- * @type {(s: _Context, v: Value) => boolean} */
-const viewable = (s, v) => s.literals !== undefined && s.names !== undefined && seenFrom(s.bindings, s.names.kinds, rootOf(v))
 
 /** A local that binds a view and no value of its own.
  * @type {(s: _Context, id: BindingId) => boolean} */
@@ -581,7 +577,7 @@ const closureContext = (s, fn) => {
         ...slots.map((c, i) => captures === undefined
             ? /** @type {const} */ ([c.binding, code(frameSlot(s, i)), code(frameSlot(s, i, true)), frameView(s, i)])
             : /** @type {const} */ ([c.binding, loadStatic(s, mapGet(captures, c.binding)), undefined,
-                cat([vm('LocalAny'), '::Static(', staticItem(s, mapGet(captures, c.binding)), ')'])])),
+                cat([vm('ViewAny'), '::Static(', staticItem(s, mapGet(captures, c.binding)), ')'])])),
         ...fn.captures.flatMap(c => {
             const i = peerIndex(fn, c.value)
             if (i < 0) { return [] }
@@ -858,7 +854,7 @@ const ownCallArgs = (s, n) => {
     return isDescriptor(ref) && ref.definition.kind === 'Object' && ref.definition.fields.some(([key]) => key === n[2]) ? step[1] : undefined
 }
 
-/** The target's runtime operation spelling; no placement or graph walk occurs here. @type {(s: _Context, n: Operator<Value>) => Result<Printed<string>, readonly unknown[]>} */
+/** The target's runtime operation spelling; no placement or graph walk occurs here. @type {(s: _Context, n: Operator<Value>) => Result<_Seen, readonly unknown[]>} */
 const operation = (s, n) => {
     const tag = n[0]
     if (isStatic([tag])) {
@@ -997,7 +993,7 @@ const operation = (s, n) => {
     }
 }
 
-/** Immediate value spelling reads only its already completed children. @type {(s: _Context, v: Value) => Result<Printed<string>, readonly unknown[]>} */
+/** Immediate value spelling reads only its already completed children. @type {(s: _Context, v: Value) => Result<_Seen, readonly unknown[]>} */
 const expressionReady = (s, v) => {
     if (!(v instanceof Array)) { return ok(primitiveExpr(s, v)) }
     const container = s.moduleInit ? mapGet(/** @type {_Names} */ (s.names).containers, v) : undefined
@@ -1013,7 +1009,7 @@ const expressionReady = (s, v) => {
             if (viewBinding(s, v[1])) { return ok(kept(code(name))) }
             const move = s.moveLocal === id || s.owner !== undefined && s.ownership !== undefined && mapGet(s.ownership.moves, id) === s.owner
             const text = code(`${name}${move ? '' : '.clone()'}`)
-            return ok(s.names !== undefined && mapGet(s.names.kinds, v[1]) === 'place' ? withView(text, code(`${name}.local()`)) : text)
+            return ok(s.names !== undefined && mapGet(s.names.kinds, v[1]) === 'place' ? withView(text, code(`${name}.view()`)) : text)
         }
         case 'demand': { return plain(`${binding(s, v[1])}()`) }
         case 'function': { return closure(s, v[1]) }
@@ -1159,7 +1155,7 @@ const viewOf = (s, v) => {
 
 /** A local that is a view of `value`. @type {(s: _Context, id: BindingId, mutable: boolean, value: Value) => Printed<readonly string[]>} */
 const viewDeclaration = (s, id, mutable, value) => {
-    const [text, uses] = cat([`${s.tokens.keyword('let')} ${mutable ? `${s.tokens.keyword('mut')} ` : ''}${binding(s, id)}: `, vm('LocalAny'), "<'_> = ", viewOf(s, value), ';'])
+    const [text, uses] = cat([`${s.tokens.keyword('let')} ${mutable ? `${s.tokens.keyword('mut')} ` : ''}${binding(s, id)}: `, vm('ViewAny'), "<'_> = ", viewOf(s, value), ';'])
     return [[text], uses]
 }
 
@@ -1206,7 +1202,7 @@ const statementReady = (s, st, dependencies, members) => {
             // A slot that is a view is one for the whole loop, and so is what the loop leaves in it.
             if (viewBinding(s, w.slot)) {
                 const [first, firstUses] = viewDeclaration(s, w.slot, w.mutable, w.initial)
-                const [last, lastUses] = cat([`${s.tokens.keyword('let')} ${binding(s, w.result)}: `, vm('LocalAny'), `<'_> = ${binding(s, w.slot)};`])
+                const [last, lastUses] = cat([`${s.tokens.keyword('let')} ${binding(s, w.result)}: `, vm('ViewAny'), `<'_> = ${binding(s, w.slot)};`])
                 return map3((_, condition, body) => [
                     ...first,
                     `'${loopLabel(s, w.target)}: ${s.tokens.keyword('while')} ${truth(condition)} ${braced(body)}`,
@@ -1622,8 +1618,9 @@ const kindsOf = (records, moved) => {
             if (id === undefined) { return false }
             const supplied = c.bindings.find(([b]) => b === id)
             if (supplied !== undefined) { return supplied[3] !== undefined }
+            // A function reads no local but the ones it declares.
             const r = mapGet(all, id)
-            if (r === undefined) { return false }
+            assert(r !== undefined)
             if (r[0] === 'slot') { return id === slot || r[2] <= depth ? id : false }
             if (r[2] <= depth) { return true }
             if (r[0] !== 'define' || mapHas(moved, id)) { return false }

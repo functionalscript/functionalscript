@@ -2,8 +2,8 @@
 
 use nanvm_lib::vm::unstable::f64_any;
 use nanvm_lib::vm::{
-    Any, Array, Function, Index, LocalAny, StaticAny, StaticArray, StaticFunction, StaticString,
-    String, ToAny, ToArray, ToObject, Values, ascii,
+    Any, Array, Function, Index, StaticAny, StaticArray, StaticFunction, StaticString, String,
+    ToAny, ToArray, ToObject, Values, ViewAny, ascii,
 };
 
 #[rustfmt::skip]
@@ -15,7 +15,7 @@ pub fn module() -> Any {
     static LITERAL_3: StaticString = ascii("expected");
     static FUNCTION_4: StaticFunction = StaticFunction { code: { fn fjs_4(_self: &Function, _args: Values<'_>) -> Any {
         let _b194: Any = Any::rest(_args, 0).to_any();
-        let _b1: LocalAny<'_> = _b194.local().dot(Index::Element(0));
+        let _b1: ViewAny<'_> = _b194.view().dot(Index::Element(0));
         let _b2: Any = [_b1.to_any(), _b1.to_any()].to_array().to_any();
         [_b2.clone(), _b2.clone()].to_array().to_any()
     } fjs_4 }, length: 0, text: Some(&LITERAL_0) };

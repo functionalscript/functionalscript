@@ -2,8 +2,8 @@
 
 use nanvm_lib::vm::unstable::strict_eq;
 use nanvm_lib::vm::{
-    Any, Array, Function, Index, LocalAny, Object, StaticAny, StaticArray, StaticFunction,
-    StaticObject, StaticString, String, ToAny, ToArray, Values, ascii,
+    Any, Array, Function, Index, Object, StaticAny, StaticArray, StaticFunction, StaticObject,
+    StaticString, String, ToAny, ToArray, Values, ViewAny, ascii,
 };
 
 #[rustfmt::skip]
@@ -21,7 +21,7 @@ pub fn module() -> Any {
     let _b0: Any = Array::from_static(&ARRAY_0).to_any();
     { static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_15(_self: &Function, _args: Values<'_>) -> Any {
         let _b768: Any = Any::rest(_args, 0).to_any();
-        let _b5: LocalAny<'_> = LocalAny::Static(StaticAny::Array(&ARRAY_0)).dot(Index::Number(Any::number_value(_b768.local().dot(Index::Element(0)).to_any())));
-        if Any::to_boolean(&Any::logical_or(strict_eq(&_b5.lend(), &String::from_static(&LITERAL_0).to_any()), || strict_eq(&_b5.lend(), &String::from_static(&LITERAL_1).to_any()))) { String::from_static(&LITERAL_5).to_any() } else { if Any::eq(&_b5.lend(), &String::from_static(&LITERAL_2).to_any()) { String::from_static(&LITERAL_6).to_any() } else { Any::throw([String::from_static(&LITERAL_7).to_any(), _b768.local().dot(Index::Element(0)).to_any()].to_array().to_any()) } }
+        let _b5: ViewAny<'_> = ViewAny::Static(StaticAny::Array(&ARRAY_0)).dot(Index::Number(Any::number_value(_b768.view().dot(Index::Element(0)).to_any())));
+        if Any::to_boolean(&Any::logical_or(strict_eq(&_b5.lend(), &String::from_static(&LITERAL_0).to_any()), || strict_eq(&_b5.lend(), &String::from_static(&LITERAL_1).to_any()))) { String::from_static(&LITERAL_5).to_any() } else { if Any::eq(&_b5.lend(), &String::from_static(&LITERAL_2).to_any()) { String::from_static(&LITERAL_6).to_any() } else { Any::throw([String::from_static(&LITERAL_7).to_any(), _b768.view().dot(Index::Element(0)).to_any()].to_array().to_any()) } }
     } fjs_15 }, length: 0, text: Some(&LITERAL_4) }; StaticObject(&[(&LITERAL_3, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }
 }

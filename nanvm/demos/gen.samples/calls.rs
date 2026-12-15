@@ -25,22 +25,22 @@ pub fn module() -> Any {
         Function::function_with_text({ fn fjs_6(_self: &Function, _args: Values<'_>) -> Any {
             let _frame = Function::frame(_self);
             let _b383: Any = Any::rest(_args, 0).to_any();
-            _frame.local(0).dot(Index::Element(0)).to_any() + _b383.local().dot(Index::Element(0)).to_any()
+            _frame.view(0).dot(Index::Element(0)).to_any() + _b383.view().dot(Index::Element(0)).to_any()
         } fjs_6 }, 0, [_b440.clone()], Some(String::from_static(&LITERAL_1))).to_any()
     } fjs_7 }, length: 0, text: Some(&LITERAL_0) };
     let _b7: Any = Function::from_static(&FUNCTION_7).to_any();
     [(String::from_static(&LITERAL_2), {
         static OBJECT_12: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_11(_self: &Function, _args: Values<'_>) -> Any {
             let _b668: Any = Any::rest(_args, 0).to_any();
-            spread_array([value_item(_b668.local().dot(Index::String(&LITERAL_5)).to_any()), spread_item(_b668.clone())])
+            spread_array([value_item(_b668.view().dot(Index::String(&LITERAL_5)).to_any()), spread_item(_b668.clone())])
         } fjs_11 }, length: 0, text: Some(&LITERAL_4) }; StaticObject(&[(&LITERAL_3, StaticAny::Function(&ITEM_0))]) };
         let _b12: Any = Object::from_static(&OBJECT_12).to_any();
         { static VALUE: StaticFunction = StaticFunction { code: { fn fjs_23(_self: &Function, _args: Values<'_>) -> Any {
             let _b1352: Any = Any::rest(_args, 0).to_any();
             [{
-                let _b16: Any = Any::call_refs(&Function::from_static(&FUNCTION_7).to_any(), &[&_b1352.local().dot(Index::Element(0)).lend()]);
+                let _b16: Any = Any::call_refs(&Function::from_static(&FUNCTION_7).to_any(), &[&_b1352.view().dot(Index::Element(0)).lend()]);
                 Any::call_refs(&_b16, &[&f64_any(0x4024000000000000)])
-            }, Any::dot_index(&Object::from_static(&OBJECT_12).to_any(), Index::String(&LITERAL_3)).end_call_native(|| spread_array([spread_item([_b1352.local().dot(Index::Element(0)).to_any(), f64_any(0x4010000000000000)].to_array().to_any()), value_item(f64_any(0x4014000000000000))]))].to_array().to_any()
+            }, Any::dot_index(&Object::from_static(&OBJECT_12).to_any(), Index::String(&LITERAL_3)).end_call_native(|| spread_array([spread_item([_b1352.view().dot(Index::Element(0)).to_any(), f64_any(0x4010000000000000)].to_array().to_any()), value_item(f64_any(0x4014000000000000))]))].to_array().to_any()
         } fjs_23 }, length: 0, text: Some(&LITERAL_6) }; Function::from_static(&VALUE).to_any() }
     })].to_object().to_any()
 }

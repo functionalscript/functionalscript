@@ -91,7 +91,10 @@ export type _Task =
     | { readonly kind: 'statement'; readonly context: _Context; readonly statement: Statement; readonly members?: readonly Function[] }
     | { readonly kind: 'steps'; readonly context: _Context; readonly step: Step<Value> | undefined; readonly property: boolean; readonly member: boolean }
 
-export type _Output = Printed<string | readonly string[]>
+/** A value's spelling and, where the value is seen where it lives, the `ViewAny` that sees it. */
+export type _Seen = readonly [...Printed<string>, view?: Printed<string>]
+
+export type _Output = Printed<string | readonly string[]> | _Seen
 export type _Frame = {
     readonly task: _Task
     readonly children: readonly _Task[]

@@ -15,7 +15,6 @@ mod iterator_record;
 #[path = "gen.known_strings.rs"]
 pub mod known_strings;
 mod lambda;
-mod local;
 mod member_access;
 mod nullish;
 mod number;
@@ -35,6 +34,7 @@ mod string_coercion;
 mod string_numeric_literal;
 mod throw;
 pub mod unstable;
+mod view;
 
 pub use crate::vm::{
     any::{Any, Constructor, JsonError, to_any::ToAny},
@@ -48,7 +48,6 @@ pub use crate::vm::{
         KnownProperty, MemberArguments, MemberFunction, OptionLambda, OptionPropertyLambda,
         PropertyLambda, member_functions,
     },
-    local::LocalAny,
     nullish::Nullish,
     number::Number,
     object::{Object, OwnEntries, property::Property, to_object::ToObject},
@@ -59,6 +58,7 @@ pub use crate::vm::{
     },
     string::{String, to_string::ToString},
     throw::catch_throw,
+    view::ViewAny,
 };
 
 /// The whole runtime as a value, for this crate's tests: a compiled module

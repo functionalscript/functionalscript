@@ -2,8 +2,8 @@
 
 use nanvm_lib::vm::unstable::{f64_any, spread_array, spread_item, value_item};
 use nanvm_lib::vm::{
-    Any, Constructor, Function, Index, LocalAny, Nullish, StaticFunction, StaticString, ToAny,
-    Values, ascii,
+    Any, Constructor, Function, Index, Nullish, StaticFunction, StaticString, ToAny, Values,
+    ViewAny, ascii,
 };
 
 #[rustfmt::skip]
@@ -21,9 +21,9 @@ pub fn module() -> Any {
         '_loop16: loop {
             let _b869: Any = _b1102.clone();
             let _b870: Any = _b1103.clone();
-            if Any::to_boolean(&Any::lt(_b870.clone(), _b1097.local().dot(Index::String(&LITERAL_1)).to_any())) {
+            if Any::to_boolean(&Any::lt(_b870.clone(), _b1097.view().dot(Index::String(&LITERAL_1)).to_any())) {
                 let _b1105: Any = {
-                    let _b7: LocalAny<'_> = _b1097.local().dot(Index::Number(Any::number_value(_b870.clone())));
+                    let _b7: ViewAny<'_> = _b1097.view().dot(Index::Number(Any::number_value(_b870.clone())));
                     if Any::to_boolean(&Any::instanceof_(&_b7.lend(), Constructor::Array)) { spread_array([spread_item(_b869.clone()), spread_item(_b7.to_any())]) } else { spread_array([spread_item(_b869.clone()), value_item(_b7.to_any())]) }
                 };
                 let _b1106: Any = _b870.clone() + f64_any(0x3ff0000000000000);
@@ -31,7 +31,7 @@ pub fn module() -> Any {
                 _b1103 = _b1106;
                 continue '_loop16;
             } else {
-                let _b1107: LocalAny<'_> = _b869.local();
+                let _b1107: ViewAny<'_> = _b869.view();
                 _b1104 = _b1107.to_any();
                 break '_loop16;
             }

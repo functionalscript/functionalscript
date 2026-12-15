@@ -23,7 +23,7 @@ pub fn module() -> Any {
     static LITERAL_11: StaticString = ascii("main");
     static FUNCTION_5: StaticFunction = StaticFunction { code: { fn fjs_5(_self: &Function, _args: Values<'_>) -> Any {
         let _b374: Any = Any::rest(_args, 0).to_any();
-        _b374.local().dot(Index::Element(0)).to_any() + _b374.local().dot(Index::Element(1)).to_any()
+        _b374.view().dot(Index::Element(0)).to_any() + _b374.view().dot(Index::Element(1)).to_any()
     } fjs_5 }, length: 0, text: Some(&LITERAL_0) };
     let _b5: Any = Function::from_static(&FUNCTION_5).to_any();
     let _b6: Any = {

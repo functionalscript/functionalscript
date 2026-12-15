@@ -20,6 +20,6 @@ pub fn module() -> Any {
     static LITERAL_3: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000001]);
     { static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_8(_self: &Function, _args: Values<'_>) -> Any {
         let _b362: Any = Any::rest(_args, 0).to_any();
-        [_b362.local().dot(Index::Element(0)).to_any(), String::from_static(&LITERAL_2).to_any(), true.to_any(), Nullish::Null.to_any(), [_b362.local().dot(Index::Element(0)).to_any()].to_array().to_any(), <Any as core::ops::Neg>::neg(_b362.local().dot(Index::Element(0)).to_any()), Any::typeof_(&BigInt::from_static(&LITERAL_3).to_any())].to_array().to_any()
+        [_b362.view().dot(Index::Element(0)).to_any(), String::from_static(&LITERAL_2).to_any(), true.to_any(), Nullish::Null.to_any(), [_b362.view().dot(Index::Element(0)).to_any()].to_array().to_any(), <Any as core::ops::Neg>::neg(_b362.view().dot(Index::Element(0)).to_any()), Any::typeof_(&BigInt::from_static(&LITERAL_3).to_any())].to_array().to_any()
     } fjs_8 }, length: 0, text: Some(&LITERAL_1) }; StaticObject(&[(&LITERAL_0, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }
 }
