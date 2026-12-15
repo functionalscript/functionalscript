@@ -36,7 +36,11 @@
  *   ([definition.md's rule 6](../../../doc/sasha-gil/ir/definition.md#from-normalized-fast-to-the-ir)).
  *   So does `same`, reference identity
  *   ([L0 design §14](../../../doc/sasha-gil/wasm/l0-design.md#14-identity-same-is-reference-identity-and-a-runtime-may-merge-equal-values)),
- *   which takes two arrays, objects or functions.
+ *   which takes two arrays, objects or functions, and `address`, the
+ *   number of one that a reference map's trie takes its path from, where
+ *   its block is in the IR heap, and `0` for one of the host's; a host's
+ *   `Any` has no `address`, so a program that reads one links Any's IR
+ *   module.
  * - **`length` is one function per module**
  *   ([L0 design §18](../../../doc/sasha-gil/wasm/l0-design.md#18-what-length-item-and-key-mean-for-each-kind)):
  *   a string's UTF-16 units, a bigint's words, the items of an array or the
@@ -175,6 +179,7 @@ const anyInterface = {
         ['to_bool', signature([['v', only(any, 'boolean')]], bool)],
         ['from_bool', signature([['b', bool]], boolean)],
         ['same', signature([['a', reference], ['b', reference]], bool)],
+        ['address', signature([['a', reference]], f64)],
         ['dup', signature([['v', any]], any)],
         ['drop', signature([own('v', any)], unit)],
     ],

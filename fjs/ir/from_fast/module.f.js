@@ -788,7 +788,7 @@ const buildArrayOf = (lowerValue, scope, vs) => {
 }
 
 /**
- * A call of a function of the L0 view: `same` and `concat`, whose arguments
+ * A call of a function of the L0 view: `same`, `address` and `concat`, whose arguments
  * are cast to the kinds that they take, `unit`, `substring` and `item`, or
  * a function of one value. JavaScript reads every argument before the view
  * casts any, so each that does something is bound to a local first, in
@@ -803,6 +803,7 @@ const viewCall = (lowerValue, scope, name, vs) => {
     const [, arity] = f
     if (vs.length !== arity) { return no(`${name} takes ${count(arity, 'argument')}, not ${vs.length}`) }
     if (name === 'same') { return castCall(lowerValue, scope, 'Any', 'same', paramsOf('Any', 'same'), vs) }
+    if (name === 'address') { return castCall(lowerValue, scope, 'Any', 'address', paramsOf('Any', 'address'), vs) }
     if (name === 'concat') { return castCall(lowerValue, scope, 'String', 'concat', paramsOf('String', 'concat'), vs) }
     if (name === 'join') { return castCall(lowerValue, scope, 'Containers', 'join', paramsOf('Containers', 'join'), vs) }
     if (name === 'buildArray') { return buildArrayOf(lowerValue, scope, vs) }
@@ -1557,7 +1558,7 @@ const rowOf = (lowerValue, op, row, scope, vs) => {
 }
 
 /** The language's helpers that a program binds to L1's body of the same name, called or read as a value. */
-const boundHelpers = /** @type {const} */ (['entry', 'hasEntry'])
+const boundHelpers = /** @type {const} */ (['entry', 'hasEntry', 'refMap'])
 
 /** The lifted code of a helper that a program binds. @type {(id: string) => string} */
 const helperCodeOf = id => `#helper.${id}`
@@ -1565,20 +1566,68 @@ const helperCodeOf = id => `#helper.${id}`
 /** The module's constant that holds a bound helper's one function value. @type {(id: string) => string} */
 const helperValueOf = id => `#helper.${id}.value`
 
+/** The item `j` of a lifted code's `#args`, or `undefined` past its length, as a closure's code reads a parameter. @type {(j: bigint) => Term} */
+const argOf = j => {
+    const args = get('#args')
+    return if_(lt(n(j), call('Containers', 'length', [args])), call('Containers', 'item', [args, n(j)]), constant('Any', 'undefined'))
+}
+
+/**
+ * The bodies of L1 that a bound helper calls: `entry` and `hasEntry` their
+ * own, and `refMap` those that read and set a map's trie.
+ *
+ * @type {(id: string) => readonly string[]}
+ */
+const helperBodies = id => id === 'refMap' ? ['refMapRead', 'refMapWrite'] : [id]
+
+/**
+ * The frame of a bound helper's one value: `refMap`'s, the empty map, holds
+ * its trie, `undefined`; the others' is empty.
+ *
+ * @type {(id: string, how: ArrayBuilder) => Term}
+ */
+const helperFrame = (id, how) => how.seal(id === 'refMap' ? how.put(how.begin(n(1n)), constant('Any', 'undefined')) : how.begin(n(0n)), 'array')
+
+/**
+ * The lifted code of a reference map, `refMap`'s value and each map that a
+ * call of one makes: a function value whose frame holds the map's trie,
+ * whose call reads the key's value with L1's `refMapRead`, and answers it
+ * with the map itself where the value is `undefined`, or else with a new
+ * map, of this code and the trie that L1's `refMapWrite` makes, which
+ * throws for a key that is no reference. Both are made before the answer's
+ * builder begins, so nothing between its `begin_array` and `seal` traps or
+ * throws. A map's frame holds its trie, which holds its keys, so a key's
+ * address is no other key's while the map lives (Sasha, 2026-12-15).
+ *
+ * @type {(how: ArrayBuilder) => Fn}
+ */
+const refMapCode = how => {
+    const self = get('#self')
+    return fn([['#self', func], ['#args', array]], any,
+        let_('#root', call('Functions', 'frame', [self, n(0n)]), root =>
+            let_('#key', argOf(0n), key =>
+                let_('#value', argOf(1n), v =>
+                    let_('#old', call('self', 'l1.refMapRead', [root, key]), old =>
+                        let_('#map', if_(eq(call('Any', 'kind', [v]), n(0n)), self,
+                            call('Functions', 'make_function', [
+                                codeOf(helperCodeOf('refMap')),
+                                how.seal(how.put(how.begin(n(1n)), call('self', 'l1.refMapWrite', [root, key, v])), 'array'),
+                                n(2n),
+                                constant('Any', 'undefined'),
+                            ])), map =>
+                            how.seal(how.put(how.put(how.begin(n(2n)), old), map), 'array')))))))
+}
+
 /**
  * The lifted code of a helper that a program binds to L1's function `l1.id`
  * of two parameters: each parameter an item of `#args`, `undefined` past
  * its length, as a closure's code reads them, and L1's answer, boxed as
- * `any`.
+ * `any`; `refMap`'s is {@link refMapCode}.
  *
- * @type {(id: string, result: Type) => Fn}
+ * @type {(id: string, result: Type, how: ArrayBuilder) => Fn}
  */
-const helperCode = (id, result) => {
-    const args = get('#args')
-    /** @type {(j: bigint) => Term} */
-    const arg = j => if_(lt(n(j), call('Containers', 'length', [args])), call('Containers', 'item', [args, n(j)]), constant('Any', 'undefined'))
-    return fn([['#self', func], ['#args', array]], any, assertNotNullish(asAny(result, call('self', `l1.${id}`, [arg(0n), arg(1n)]))))
-}
+const helperCode = (id, result, how) => id === 'refMap' ? refMapCode(how)
+    : fn([['#self', func], ['#args', array]], any, assertNotNullish(asAny(result, call('self', `l1.${id}`, [argOf(0n), argOf(1n)]))))
 
 /** @type {_LowerValue} */
 const value = (scope, v) => {
@@ -1690,7 +1739,7 @@ const value = (scope, v) => {
         case '>=': { return viaL1(value, scope, 'greaterThanOrEqual', numeric, [v[1], v[2]], flipped(le)) ?? swapped(value, scope, le, v[1], v[2]) }
         case '===': { return viaL1(value, scope, 'strictEquals', comparable, [v[1], v[2]], (xs, ts) => ok(sameTerm(xs[0], xs[1], ts, false))) ?? same(value, scope, v[1], v[2], false) }
         case '!==': { return viaL1(value, scope, 'strictEquals', comparable, [v[1], v[2]], (xs, ts) => ok(sameTerm(xs[0], xs[1], ts, true)), not) ?? same(value, scope, v[1], v[2], true) }
-        case 'entry': case 'hasEntry': {
+        case 'entry': case 'hasEntry': case 'refMap': {
             // The language's helper as a value: the module's one function value of L1's body.
             const c = constant('self', helperValueOf(v[0]))
             return typeOf(scope.ir)(c)[0] === 'ok' ? ok(c) : no(`${v[0]} is not in this slice`)
@@ -2143,11 +2192,13 @@ export const lower = (signatures, runtime = null) => ({ statements, exit }, impo
     const closures = l1 === null ? [] : closuresOf(tops, unexported, [statements, entries[1]])
     /** @type {(f: FastFunction) => _Closure | null} */
     const closureOf = f => closures.find(([g]) => g === f)?.[1] ?? null
+    const interfaces = runtime === null ? [] : [...l0, /** @type {const} */ (['Native', native]), /** @type {const} */ (['Arrays', arraysIface])]
     // The helpers that L1 has a body for, each with its lifted code and one value that `init` makes.
     /** @type {readonly (readonly [string, Fn])[]} */
     const helpersBound = l1 === null ? [] : boundHelpers.flatMap(id => {
-        const body = l1.functions.find(([k]) => k === id)?.[1]
-        return body === undefined ? [] : [/** @type {const} */ ([id, helperCode(id, body.result)])]
+        const bodies = helperBodies(id).map(k => l1.functions.find(([x]) => x === k)?.[1])
+        const body = bodies[0]
+        return body === undefined || bodies.some(f => f === undefined) ? [] : [/** @type {const} */ ([id, helperCode(id, body.result, arrayBuilderOf(interfaces))])]
     })
     // A recursive module helper has both a direct call target and a single
     // shared function value. Export signatures and recursive groups do not.
@@ -2178,7 +2229,6 @@ export const lower = (signatures, runtime = null) => ({ statements, exit }, impo
     // A module lowered over a runtime, a program or L1 itself, builds its own arrays and objects, and a program its
     // function values, in the IR heap, through `Arrays` (no-Rust 7d3; the opt-outs went in S2).
     const irArrays = runtime !== null
-    const interfaces = runtime === null ? [] : [...l0, /** @type {const} */ (['Native', native]), /** @type {const} */ (['Arrays', arraysIface])]
     /** @type {(done: readonly _Lowered[]) => (v: Value) => Result<_Meaning, string>} */
     const moduleIn = done => ofModule(interfaces, captureIn(done))
     const ir = {
@@ -2208,7 +2258,7 @@ export const lower = (signatures, runtime = null) => ({ statements, exit }, impo
     }])])
     const helperConstants = helpersBound.map(([id]) => /** @type {const} */ ([helperValueOf(id), {
         type: func,
-        value: call('Functions', 'make_function', [codeOf(helperCodeOf(id)), frames.seal(frames.begin(n(0n)), 'array'), n(2n), constant('Any', 'undefined')]),
+        value: call('Functions', 'make_function', [codeOf(helperCodeOf(id)), helperFrame(id, frames), n(2n), constant('Any', 'undefined')]),
     }]))
     /** @type {_Context['constants']} */
     const sharedTypes = [...sharedConstants, ...helperConstants].map(([name, { type }]) => /** @type {const} */ ([name, type]))

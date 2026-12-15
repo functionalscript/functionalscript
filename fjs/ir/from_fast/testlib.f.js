@@ -308,13 +308,16 @@ export const l1Methods = {
 /**
  * The signatures of the language's helpers that L1 has a body for, which a
  * program binds the helper to, called or read as a value: `entry` answers
- * a value of `any`, `hasEntry` a boolean.
+ * a value of `any`, `hasEntry` a boolean; and those that `refMap`'s calls
+ * read and set a map's trie with, each a value of `any`.
  *
  * @type {Readonly<Record<string, Signature>>}
  */
 export const l1Helpers = {
     entry: signature([['o', any], ['k', any]], any),
     hasEntry: signature([['o', any], ['k', any]], bool),
+    refMapRead: signature([['root', any], ['key', any]], any),
+    refMapWrite: signature([['root', any], ['key', any], ['value', any]], any),
 }
 
 /**
