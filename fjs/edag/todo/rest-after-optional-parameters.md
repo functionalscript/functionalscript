@@ -87,11 +87,13 @@ export type GroupMember = readonly [length: number, body: Exp, option?: number]
 
 The details these leave open, proposed here:
 
-- **Rule 2 is what the compiler writes, not what the analysis admits.** A
-  pass that rewrites a body may remove its only read of `['rest']`, and
-  should not have to rewrite the node for it. An `option` on a function
-  that reads no `['rest']` says where its rest array would start and
-  changes nothing.
+- **Rule 2 is checked.** An `option` on a function that reads no
+  `['rest']` would say where a rest array nobody reads starts, a second
+  spelling of the function without it, so `checked` refuses it as the
+  analysis refuses a `0`. A pass that removes a body's only read of
+  `['rest']` removes the `option` with it. This was first proposed the
+  other way, the rule one of the compiler alone, and decided in review of
+  the node's pull request.
 - **No bound on `['arg', N]`.** In a function with a rest array an
   `['arg', N]` at or past `length + option` reads element
   `N - length - option` of the array, as one past `length` does today.
@@ -99,8 +101,9 @@ The details these leave open, proposed here:
 #### The representations around it
 
 - **Analysis** ([`../analysis`](../analysis/module.f.js)): the check of
-  rules 3 and 4, beside the one on `length`. No scope, no walk, no column:
-  the body is the one place a function's code is.
+  rules 3 and 4, beside the one on `length`, and of rule 2 in `checked`,
+  which knows the scope every `['rest']` stands in. No column: the body is
+  the one place a function's code is.
 - **Evaluation** ([`../host/operations`](../host/operations/module.f.js),
   [`../host/call`](../host/call/module.f.js)): the fixed arguments of a
   call are `length + option` of them, and the rest the ones after.
