@@ -279,6 +279,8 @@ to the first refusal. Timings are diagnostic; other jobs overlapped each run.
 | 87b01a50 (#4613) | Windows x64, Node 26.15.0 | about 36 min (whole run 36 min 33 s) | `#f3289: #c4: #c1: entry is not in this slice` |
 | 87b01a50 (#4613) | Linux x64, 4 CPUs, Node 26.15.0 | 933 s (resolve 32 s, FAST 33 s) | same |
 | 87b01a50 + #4630 | same Linux | 423 s | same |
+| #4634 (entry, hasEntry) + #4630 | same Linux | 534 s | `#f3289: #10 of loop L0 is any.only(array), not any` |
+| #4638 (loop widening) + #4630 | same Linux | 532 s | `#f5601: #c440: refMap is not in this slice` |
 
 The first run's stages: L1 preparation 3.494 s, resolve 91.916 s, FAST
 (3,680 statements) 84.343 s, lowering 2,448.566 s, peak RSS 706,984 KiB.
@@ -301,6 +303,14 @@ export const f = (o, k) => entry(o, k)
 ```
 
 refuses in 1.3 s with `f: #c2: #c0: entry is not in this slice`.
+
+#4634 binds `entry` and `hasEntry` to L1's bodies. The next refusal is a
+loop whose state starts as an array literal and later holds any value;
+#4638 widens such a parameter only where a round gives a wider value.
+The next refusal is `refMap`, the empty reference map of
+[`fjs/types/ref_map`](../../../fjs/types/ref_map/module.f.js), which has
+no L1 body: it needs a key per reference, which the IR runtime has no
+form for yet.
 
 A v8 profile of the lowering of 87b01a50 spent about 55% of its ticks
 in the checker's search for a repeated function name, which `typeOf`
