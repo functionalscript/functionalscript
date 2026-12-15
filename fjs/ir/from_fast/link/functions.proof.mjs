@@ -22,7 +22,7 @@ import { readFileSync } from 'node:fs'
 import { assert, assertEq, assertOk } from '../../../asserts/module.f.js'
 import { write } from '../../../media/wasm/binary/write/module.f.js'
 import { check } from '../../check/module.f.js'
-import { admitHostObjects, jsHost, dropAdmitted, isIrFunction, isIrFunctionBits, keepFunction } from '../../host/js/module.mjs'
+import { admitHostObjects, jsTestHost, dropAdmitted, isIrFunction, isIrFunctionBits, keepFunction } from '../../host/js/module.mjs'
 import { loadProgram } from '../../l0/host/load.mjs'
 import { lifetime } from '../../lifetime/module.f.js'
 import { host as nativeHost } from '../../native/host/module.mjs'
@@ -152,7 +152,7 @@ const compiled = compile()
 const instance = module => {
     const { data, scratch, entries } = layoutOf(module)
     const irHeap = irHeapSlot()
-    const h = withIrHeap(jsHost([], data, entries, emitB, scratch), irHeap.bracket)
+    const h = withIrHeap(jsTestHost([], data, entries, emitB, scratch), irHeap.bracket)
     const { exports } = new WebAssembly.Instance(module, {
         'fjs:host': h.imports,
         'fjs:l1-native': nativeHost(h.read, h.own, h.fail),
@@ -189,7 +189,7 @@ export const proof = /** @type {const} */ ({
     // calls no import of the host (no-Rust 7b2, witness 6 of host-boundary-inventory.md)
     initBudget: () => {
         const { data, scratch, entries } = layoutOf(compiled)
-        const h = jsHost([], data, entries, emitB, scratch)
+        const h = jsTestHost([], data, entries, emitB, scratch)
         // every function import refuses its call, so `init` runs only where it calls none; the budget is observed
         // with no state kept apart from the instance (Codex P1 on #4504, fjs/AGENTS.md §3.1)
         /** @type {(name: string) => () => never} */
@@ -233,7 +233,7 @@ export const proof = /** @type {const} */ ({
     firstStrings: () => {
         const long = 'a host string too long to be short'
         const big = 1n << 100n
-        const { exports, host } = loadProgram((values, { data, scratch, entries }) => jsHost(values, data, entries, emitB, scratch))(compiled, [long, big])
+        const { exports, host } = loadProgram((values, { data, scratch, entries }) => jsTestHost(values, data, entries, emitB, scratch))(compiled, [long, big])
         /** The value that the export `name` answers for `x`, read by the host, its owner dropped. @type {(name: string, x: bigint) => unknown} */
         const answer = (name, x) => {
             const r = /** @type {(x: bigint) => bigint} */ (exports[name])(x)
@@ -279,7 +279,7 @@ export const proof = /** @type {const} */ ({
     run: () => {
         const { data, scratch, entries } = layoutOf(compiled)
         const irHeap = irHeapSlot()
-        const h = withIrHeap(jsHost([], data, entries, emitB, scratch), irHeap.bracket)
+        const h = withIrHeap(jsTestHost([], data, entries, emitB, scratch), irHeap.bracket)
         const { exports } = new WebAssembly.Instance(compiled, {
             'fjs:host': h.imports,
             'fjs:l1-native': nativeHost(h.read, h.own, h.fail),
