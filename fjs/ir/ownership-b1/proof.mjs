@@ -11,7 +11,7 @@
 
 import { assertEq, assertOk, assertStructurallySame } from '../../asserts/module.f.js'
 import { pipeline } from '../bridge-b1/module.f.js'
-import { compile, validated } from '../bridge-b1/module.mjs'
+import { compile, exportOf, validated } from '../bridge-b1/module.mjs'
 import { copyClient, copyGraph, copyRegistry, copyWire, ownA, ownClient, ownGraph, ownRegistry, ownWire } from './module.f.js'
 
 /** The imports of a module's compiled bytes, as `module.name`. @type {(m: WebAssembly.Module) => readonly string[]} */
@@ -23,8 +23,9 @@ export const proof = {
         for (const inlined of [false, true]) {
             const published = assertOk(validated(copyRegistry, inlined)(copyGraph(copyClient)))
             assertStructurallySame(Object.keys(published), ['C'])
-            const { roundA, roundB, twice } = published.C
-            assertStructurallySame(Object.keys(published.C), ['roundA', 'roundB', 'twice'])
+            const c = published.C
+            assertStructurallySame(Object.keys(c ?? {}), ['roundA', 'roundB', 'twice'])
+            const [roundA, roundB, twice] = ['roundA', 'roundB', 'twice'].map(f => exportOf(c, f))
             for (const [xa, ya] of [[0, 0], [0x123, 0x4567], [0xfff, 0xffff]]) { assertEq(roundA(xa, ya), ya) }
             for (const [xb, yb] of [[0, 0], [0x1_2345, 0x67], [0xf_ffff, 0xff]]) { assertEq(roundB(xb, yb), yb) }
             // Out-of-domain fields are masked by the client before make: the published entry takes any u32.
@@ -45,8 +46,9 @@ export const proof = {
         for (const inlined of [false, true]) {
             const published = assertOk(validated(ownRegistry, inlined)(ownGraph(ownClient)))
             assertStructurallySame(Object.keys(published), ['C'])
-            const { roundA, roundB } = published.C
-            assertStructurallySame(Object.keys(published.C), ['roundA', 'roundB'])
+            const c = published.C
+            assertStructurallySame(Object.keys(c ?? {}), ['roundA', 'roundB'])
+            const [roundA, roundB] = ['roundA', 'roundB'].map(f => exportOf(c, f))
             for (const [xa, ya] of [[0, 0], [0x123, 0x4567], [0xfff, 0xffff]]) { assertEq(roundA(xa, ya), ya) }
             for (const [xb, yb] of [[0, 0], [0x1_2345, 0x67], [0xf_ffff, 0xff]]) { assertEq(roundB(xb, yb), yb) }
             assertEq(roundA(0x1000, 0x1_4567), 0x4567)

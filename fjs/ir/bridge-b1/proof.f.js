@@ -1,7 +1,7 @@
 /**
  * @import { Interface, Module, Term, Type } from '../types.ts'
  * @import { Module as WasmModule } from '../../media/wasm/types.ts'
- * @import { Definition, Graph, Link, Node, Registry } from './types.ts'
+ * @import { Definition, Graph, Link, Node, Reflected, Registry } from './types.ts'
  */
 
 import { assert, assertEq, assertError, assertOk, assertStructurallySame } from '../../asserts/module.f.js'
@@ -87,13 +87,25 @@ const packetC = (() => {
 const withB = d => [registry[0], ['PacketB', d], registry[2]]
 
 /** Both pipelines: before and after the inline pass; each runs the lifetime pass and the checker with its owned stage. */
-const pipelines = [pipeline(false), pipeline(true)]
+const pipelines = /** @type {const} */ ([pipeline(false), pipeline(true)])
 
 /** A transform that runs `pipeline(false)` on `t(m)`. @type {(t: (m: Module) => Module) => (m: Module) => ReturnType<ReturnType<typeof pipeline>>} */
 const after = t => m => pipeline(false)(t(m))
 
 /** V2's Wire: a counted type with copy variants. */
 const counted = composeV2(false)
+
+/** Wire with an extra function `probe(v)` whose body is `body`. @type {(body: Term) => Module} */
+const probe = body => ({ ...wire, functions: [...wire.functions, ['probe', fn([['v', typeW]], u(16), body)]] })
+
+/** A client publishing `f` with these parameters and result. @type {(ps: readonly (readonly [string, Type])[], r: Type) => Module} */
+const params = (ps, r) => client([['f', fn(ps, r, n(0n))]], ['f'], [])
+
+/** A transform that publishes Wire's private `kind`. @type {(m: Module) => Module} */
+const publish = m => m === wire ? { ...m, exports: [...m.exports, 'kind'] } : m
+
+/** A transform that gives the borrower an edge to A's bridge. @type {(m: Module) => Module} */
+const bitsEdge = m => m === borrower ? { ...bitsThrough(expanded), imports: [...borrower.imports.slice(1), ['PacketA', expanded]] } : m
 
 export const proof = {
     throw: {
@@ -169,6 +181,7 @@ export const proof = {
             withB({ ...defB, public: { ...publicB, functions: [['make', signature([['x', u(32)], ['y', u(8)]], typeB)]] } }))
         // The registry is trusted: one that publishes B's bridge and hides make agrees with B's module and passes.
         assertEq(refused(graph(), withB({ ...defB, public: interfaceOf(second[0], ['bits']), bridge: interfaceOf(second[0], ['make']) })).length, 0)
+        /** @type {Module} */
         const bitsOnly = { ...second[0], exports: ['bits'] }
         refusedFor({ nodes: [selected[0], ['PacketB', bitsOnly], selected[2]], links: bridges }, 'PacketB offers an interface that its module does not export',
             withB({ ...defB, module: bitsOnly }))
@@ -213,8 +226,6 @@ export const proof = {
     /** Witness 3: inside Wire, a projection needs the typed match; a Boolean kind test does not narrow. Unchanged by the inline pass. */
     narrowing: () => {
         const v = get('v')
-        /** @type {(body: Term) => Module} */
-        const probe = body => ({ ...wire, functions: [...wire.functions, ['probe', fn([['v', typeW]], u(16), body)]] })
         const direct = call('self', 'readA', [v])
         for (const m of [probe(direct), probe(if_(eq(call('self', 'kind', [v]), n(0n)), direct, n(0n)))]) {
             assertError(checkPlain(m))
@@ -225,7 +236,6 @@ export const proof = {
     },
     /** Witness 12 at the gate: a client publishes only exports whose every WASM value is a value of its IR type. */
     published: () => {
-        const params = (/** @type {readonly (readonly [string, Type])[]} */ ps, /** @type {Type} */ r) => client([['f', fn(ps, r, n(0n))]], ['f'], [])
         assertEq(refused(graph(['C', params([['x', u(32)], ['y', int(-(1n << 31n), (1n << 31n) - 1n)], ['z', u(64)], ['w', f64]], u(16))])).length, 0)
         assertEq(refused(graph(['C', params([], f64)])).length, 0)
         refusedFor(graph(['C', params([['x', u(12)]], u(16))]), 'C.f\'s x would take any raw word as a value of its type')
@@ -250,12 +260,8 @@ export const proof = {
     /** Witness 11 after transforms: the emitted graph is checked again; a transform may not add an edge or publish a private function. */
     transforms: () => {
         const g = graph(['C', borrower])
-        /** @type {(m: Module) => Module} */
-        const publish = m => m === wire ? { ...m, exports: [...m.exports, 'kind'] } : m
         assertStructurallySame(assertError(assemble(registry, after(publish))(g)), ['Wire exports injectA, injectB, read, kind, not injectA, injectB, read'])
-        /** @type {(m: Module) => Module} */
-        const edge = m => m === borrower ? { ...bitsThrough(expanded), imports: [...borrower.imports.slice(1), ['PacketA', expanded]] } : m
-        assertStructurallySame(assertError(assemble(registry, after(edge))(g)), ['C imports PacketA.bits, which no link authorizes'])
+        assertStructurallySame(assertError(assemble(registry, after(bitsEdge))(g)), ['C imports PacketA.bits, which no link authorizes'])
         assertStructurallySame(assertError(assemble(registry, () => ['error', 'refused'])(graph())), ['PacketA: refused', 'PacketB: refused', 'Wire: refused'])
         assertStructurallySame(assertError(assemble(registry, pipeline(false))({ nodes: selected, links: [] })), ['Wire.PacketA is bound by 0 links', 'Wire.PacketB is bound by 0 links'])
         const emitted = g.nodes.map(([id, m]) => /** @type {const} */ ([id, assertOk(pipeline(false)(m))]))
@@ -292,7 +298,9 @@ export const proof = {
     /** The reflected surface of the compiled bytes is compared with the emitted one. */
     reflected: () => {
         const w = assertOk(pipeline(false)(wire))
+        /** @type {Reflected['imports']} */
         const imports = [{ module: 'PacketA', name: 'bits', kind: 'function' }, { module: 'PacketB', name: 'bits', kind: 'function' }]
+        /** @type {Reflected['exports']} */
         const exports = [{ name: 'injectA', kind: 'function' }, { name: 'injectB', kind: 'function' }, { name: 'read', kind: 'function' }]
         assertEq(unlike(w, { imports, exports }).length, 0)
         assertEq(unlike(w, { imports, exports: [...exports, { name: 'kind', kind: 'function' }] }).length, 1)

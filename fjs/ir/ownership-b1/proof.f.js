@@ -13,7 +13,7 @@ import { copyClient, copyGraph, copyRegistry, copyWire, ownA, ownB, ownClient, o
 const typeA = sealed('PacketA', 'Packet')
 const x = n(0x123n)
 const y = n(0x4567n)
-const pipelines = [pipeline(false), pipeline(true)]
+const pipelines = /** @type {const} */ ([pipeline(false), pipeline(true)])
 
 // O1
 
@@ -26,6 +26,13 @@ const clientOf = (body, t = u(16)) => ({ imports: ownPublics, functions: [['f', 
 const makeA = call('PacketA', 'make', [x, y])
 /** `Wire.take(Wire.injectA(p))`. @type {(p: Term) => Term} */
 const round = p => call('Wire', 'take', [call('Wire', 'injectA', [p])])
+
+/** A provider whose `bits` has body `body` and parameter mode `own`. @type {(body: (v: Term) => Term, mine?: boolean) => Module} */
+const bitsOf = (body, mine = true) => ({ ...ownA, functions: ownA.functions.map(([k, f]) =>
+    [k, k === 'bits' ? fn([mine ? ['v', typeA, 'own'] : ['v', typeA]], u(32), body) : f]) })
+
+/** The plain checker's refusal of a release that only the pass may write. @type {string} */
+const released = "release: only the lifetime pass releases a value, as the argument of its type's drop"
 
 export const proof = {
     /** O1: an uncounted sealed type cannot be copy; copy variants need a counted type. Checker rule. */
@@ -80,10 +87,6 @@ export const proof = {
     },
     /** The rule's limits: only the defining module ends an owned value of a linear type it defines, once, and not a borrow. */
     releaseLimits: () => {
-        /** A provider whose `bits` has body `body` and parameter mode `own`. @type {(body: (v: Term) => Term, mine?: boolean) => Module} */
-        const bitsOf = (body, mine = true) => ({ ...ownA, functions: ownA.functions.map(([k, f]) =>
-            [k, k === 'bits' ? fn([mine ? ['v', typeA, 'own'] : ['v', typeA]], u(32), body) : f]) })
-        const released = "release: only the lifetime pass releases a value, as the argument of its type's drop"
         /** @type {readonly (readonly [Module, string])[]} */
         const refused = [
             // a borrow would need a copy, which a linear type has none of

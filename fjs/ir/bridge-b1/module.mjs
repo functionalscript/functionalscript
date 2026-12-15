@@ -24,7 +24,8 @@
  * @import { Module } from '../types.ts'
  * @import { Module as WasmModule } from '../../media/wasm/types.ts'
  * @import { Result } from '../../types/result/types.ts'
- * @import { Graph, Plan, Registry } from './types.ts'
+ * @import { Exported, Graph, Instances, Plan, Registry } from './types.ts'
+ * @import { StringMap } from '../../types/object/types.ts'
  */
 
 import { write } from '../../media/wasm/binary/write/module.f.js'
@@ -43,8 +44,20 @@ const emitted = (transform, m) => {
     return w
 }
 
-/** An instance's exports as functions of `i32`s. @type {(m: WebAssembly.Module, imports: WebAssembly.Imports) => Readonly<Record<string, (...args: number[]) => number>>} */
-const instance = (m, imports) => /** @type {Readonly<Record<string, (...args: number[]) => number>>} */ (new WebAssembly.Instance(m, imports).exports)
+/**
+ * The export `f` of an instance's exports, or a throw where there is none:
+ * the maps are open, and a lookup says what it found.
+ *
+ * @type {(exports: StringMap<Exported> | undefined, f: string) => Exported}
+ */
+export const exportOf = (exports, f) => {
+    const x = exports?.[f]
+    if (x === undefined) { throw new Error(`no export ${f}`) }
+    return x
+}
+
+/** An instance's exports as functions of `i32`s. @type {(m: WebAssembly.Module, imports: WebAssembly.Imports) => StringMap<Exported>} */
+const instance = (m, imports) => /** @type {StringMap<Exported>} */ (new WebAssembly.Instance(m, imports).exports)
 
 /**
  * B1a with its internals: every instance, and a client loader. Only the
@@ -52,20 +65,20 @@ const instance = (m, imports) => /** @type {Readonly<Record<string, (...args: nu
  * provider instance, and `bridge` lets a measurement wrap the bridge
  * functions that Wire is given.
  *
- * @type {(transform: (m: Module) => Result<WasmModule, string>, bridge?: (f: (v: number) => number) => (v: number) => number) => { readonly PacketA: Readonly<Record<string, (...args: number[]) => number>>, readonly PacketB: Readonly<Record<string, (...args: number[]) => number>>, readonly Wire: Readonly<Record<string, (...args: number[]) => number>>, readonly publicImports: WebAssembly.Imports, readonly client: (m: Module) => Readonly<Record<string, (...args: number[]) => number>> }}
+ * @type {(transform: (m: Module) => Result<WasmModule, string>, bridge?: (f: Exported) => Exported) => { readonly PacketA: StringMap<Exported>, readonly PacketB: StringMap<Exported>, readonly Wire: StringMap<Exported>, readonly publicImports: WebAssembly.Imports, readonly client: (m: Module) => StringMap<Exported> }}
  */
 export const trustedInternals = (transform, bridge = f => f) => {
     const PacketA = instance(compile(emitted(transform, first[0])), {})
     const PacketB = instance(compile(emitted(transform, second[0])), {})
     const Wire = instance(compile(emitted(transform, wire)), {
-        PacketA: { bits: bridge(PacketA.bits) },
-        PacketB: { bits: bridge(PacketB.bits) },
+        PacketA: { bits: bridge(exportOf(PacketA, 'bits')) },
+        PacketB: { bits: bridge(exportOf(PacketB, 'bits')) },
     })
-    const publicImports = {
-        PacketA: { make: PacketA.make },
-        PacketB: { make: PacketB.make },
-        Wire: { injectA: Wire.injectA, injectB: Wire.injectB, read: Wire.read },
-    }
+    const publicImports = /** @type {const} */ ({
+        PacketA: { make: exportOf(PacketA, 'make') },
+        PacketB: { make: exportOf(PacketB, 'make') },
+        Wire: { injectA: exportOf(Wire, 'injectA'), injectB: exportOf(Wire, 'injectB'), read: exportOf(Wire, 'read') },
+    })
     return { PacketA, PacketB, Wire, publicImports, client: m => instance(compile(emitted(transform, m)), publicImports) }
 }
 
@@ -73,7 +86,7 @@ export const trustedInternals = (transform, bridge = f => f) => {
  * B1a, the trusted static assembly, as an ordinary caller gets it: a client
  * loader, and no instance.
  *
- * @type {(transform: (m: Module) => Result<WasmModule, string>) => { readonly client: (m: Module) => Readonly<Record<string, (...args: number[]) => number>> }}
+ * @type {(transform: (m: Module) => Result<WasmModule, string>) => { readonly client: (m: Module) => StringMap<Exported> }}
  */
 export const trusted = transform => {
     const { client } = trustedInternals(transform)
@@ -86,7 +99,7 @@ export const trusted = transform => {
  * only the functions that its links name, taken from the provider's own
  * instance. Not exported: no caller instantiates a plan it built itself.
  *
- * @type {(plan: Plan) => Result<Readonly<Record<string, Readonly<Record<string, (...args: number[]) => number>>>>, readonly string[]>}
+ * @type {(plan: Plan) => Result<Instances, readonly string[]>}
  */
 const instances = ({ order }) => {
     const compiled = order.map(([id, w, binding]) => /** @type {const} */ ([id, w, binding, compile(w)]))
@@ -96,8 +109,8 @@ const instances = ({ order }) => {
     return ok(compiled.reduce((done, [id, , binding, m]) => ({
         ...done,
         [id]: instance(m, Object.fromEntries(binding.map(([abi, provider, functions]) =>
-            [abi, Object.fromEntries(functions.map(f => [f, done[provider][f]]))]))),
-    }), /** @type {Readonly<Record<string, Readonly<Record<string, (...args: number[]) => number>>>>} */ ({})))
+            [abi, Object.fromEntries(functions.map(f => [f, exportOf(done[provider], f)]))]))),
+    }), /** @type {Instances} */ ({})))
 }
 
 /**
@@ -105,7 +118,7 @@ const instances = ({ order }) => {
  * instance. Only the trusted harness may hold this, as it holds the
  * registry: it is how a proof reaches the words.
  *
- * @type {(registry: Registry, inlined: boolean) => (graph: Graph) => Result<Readonly<Record<string, Readonly<Record<string, (...args: number[]) => number>>>>, readonly string[]>}
+ * @type {(registry: Registry, inlined: boolean) => (graph: Graph) => Result<Instances, readonly string[]>}
  */
 export const validatedInternals = (registry, inlined) => graph => {
     const [t, plan] = assemble(registry, pipeline(inlined))(graph)
@@ -120,12 +133,12 @@ export const validatedInternals = (registry, inlined) => graph => {
  * pipeline is fixed: a caller cannot choose what is compiled after the
  * gate.
  *
- * @type {(registry: Registry, inlined: boolean) => (graph: Graph) => Result<Readonly<Record<string, Readonly<Record<string, (...args: number[]) => number>>>>, readonly string[]>}
+ * @type {(registry: Registry, inlined: boolean) => (graph: Graph) => Result<Instances, readonly string[]>}
  */
 export const validated = (registry, inlined) => graph => {
     const [t, plan] = assemble(registry, pipeline(inlined))(graph)
     if (t === 'error') { return error(plan) }
     const [it, all] = instances(plan)
     return it === 'error' ? error(all) : ok(Object.freeze(Object.fromEntries(plan.published.map(([id, names]) =>
-        [id, Object.freeze(Object.fromEntries(names.map(f => [f, all[id][f]])))]))))
+        [id, Object.freeze(Object.fromEntries(names.map(f => [f, exportOf(all[id], f)])))]))))
 }

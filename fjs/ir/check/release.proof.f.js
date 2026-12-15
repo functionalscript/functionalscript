@@ -47,7 +47,44 @@ const passed = m => {
     return plain
 }
 
+/** The plain checker's refusal of a release that only the pass may write. @type {string} */
 const released = "f: release: only the lifetime pass releases a value, as the argument of its type's drop"
+
+/** The bit `c` of the functions that take one. */
+const c = get('c')
+
+/** The pass's refusal of an owner that a path leaves. @type {string} */
+const leftOver = 'f: v is left over, and token is linear: nothing drops it'
+
+/** The pass's refusal of an owner that is needed twice. @type {string} */
+const copied = 'f: a copy of v is needed, and token is linear: nothing copies it'
+
+/** A loop of three repeats, which hands `x` on as `step(x)` and ends with `last(x)`. @type {(step: (x: Term) => Term, last: (x: Term) => Term) => Module} */
+const looped = (step, last) => ownF(u(32), v => loop('L', [['x', token, v], ['i', u(32), n(0n)]], (x, i) => if_(lt(i, n(3n)), next('L', [['x', step(x)], ['i', add(i, n(1n))]]), last(x))))
+
+/** `f` calls an inlined `g`, which ends its owner, `k` times. @type {(k: 1 | 2) => Module} */
+const inlinedEnds = k => tagged([
+    ['g', hint({ inline: 'always' }, fn([own('v', token)], u(32), v => release(v)))],
+    ['f', fn([own('v', token)], u(64), v => k === 1 ? call('self', 'g', [v]) : add(call('self', 'g', [v]), call('self', 'g', [v])))],
+])
+
+/** A function `g` that ends its owner. */
+const g = /** @type {const} */ (['g', fn([own('v', token)], u(32), v => release(v))])
+
+/** `tagged` with `g` and one function `f` of an owned `v` and a bit `c`. @type {(result: Type, body: (v: Term) => Term) => Module} */
+const joined = (result, body) => tagged([g, ['f', fn([own('v', token), ['c', u(1)]], result, body)]])
+
+/** `f` of no parameters, beside `mk`, which makes a token. @type {(body: Term) => Module} */
+const made = body => tagged([['mk', fn([], token, seal(only(token, 'a'), n(0n)))], ['f', fn([], u(32), body)]])
+
+/** A call of `mk`: a new owner. */
+const mk = call('self', 'mk', [])
+
+/** A counted `token` with a copy variant. */
+const cell = /** @type {const} */ ({ variants: ['a', 'b'], carrier: 'i32', kind: 'kind', dup: 'dup', drop: 'drop', copy: ['a'] })
+
+/** A module that defines `token` counted, with its hooks and `fs`. @type {(fs: Module['functions']) => Module} */
+const counted = fs => ({ ...tagged([['dup', fn([['b', u(32)]], u(32), b => b)], ['drop', fn([['b', u(32)]], unit, make([]))], ...fs]), defines: { name: 'L', types: [['token', cell]] } })
 
 export const proof = {
     /** The module that defines a linear type ends an owner of it with `release`, which gives its bits. */
@@ -76,9 +113,6 @@ export const proof = {
     },
     /** In control flow: every path ends the owner once, by the pass and by the owned check written by hand. */
     paths: () => {
-        const c = get('c')
-        const leftOver = 'f: v is left over, and token is linear: nothing drops it'
-        const copied = 'f: a copy of v is needed, and token is linear: nothing copies it'
         // both arms end it, of a match and of an if
         assertEq(passed(ownF(u(32), v => match(v, [[['a'], null, release(v)], [['b'], null, release(v)]]))), '')
         assertEq(passed(tagged([['f', fn([own('v', token), ['c', u(1)]], u(32), v => if_(eq(c, n(0n)), release(v), and(release(v), n(1n))))]])), '')
@@ -92,22 +126,15 @@ export const proof = {
         assertEq(passed(ownF(u(32), () => block('B', u(32), br('B', n(0n))))), leftOver)
         assertEq(passed(ownF(u(32), () => trap('abandoned'))), '')
         // a loop's owned parameter is ended or handed on on every repeat
-        /** A loop of three repeats, which hands `x` on as `step(x)` and ends with `last(x)`. @type {(step: (x: Term) => Term, last: (x: Term) => Term) => Module} */
-        const looped = (step, last) => ownF(u(32), v => loop('L', [['x', token, v], ['i', u(32), n(0n)]], (x, i) => if_(lt(i, n(3n)), next('L', [['x', step(x)], ['i', add(i, n(1n))]]), last(x))))
         assertEq(passed(looped(x => seal(token, release(x)), x => release(x))), '')
         assertEq(passed(looped(x => x, () => n(0n))), 'f: x is left over, and token is linear: nothing drops it')
         assertEq(why(looped(x => x, () => n(0n))), 'f: x is left over')
         // a product borrows, so its field is no owner
         assertEq(why(ownF(u(32), v => let_('p', make([['x', v]]), p => release(['field', p, 'x'])))), "f: release's operand is borrowed")
         // an inlined end is still one end
-        /** `f` calls an inlined `g`, which ends its owner, `k` times. @type {(k: 1 | 2) => Module} */
-        const inlined = k => tagged([
-            ['g', hint({ inline: 'always' }, fn([own('v', token)], u(32), v => release(v)))],
-            ['f', fn([own('v', token)], u(64), v => k === 1 ? call('self', 'g', [v]) : add(call('self', 'g', [v]), call('self', 'g', [v])))],
-        ])
-        assertEq(passed(inlined(1)), '')
-        assertEq(passed(inlined(2)), copied)
-        assertEq(why(inlined(2)), 'f: v is used after it was consumed')
+        assertEq(passed(inlinedEnds(1)), '')
+        assertEq(passed(inlinedEnds(2)), copied)
+        assertEq(why(inlinedEnds(2)), 'f: v is used after it was consumed')
         // the pass lends an outer local inside a block, so it ends it only outside; the owned check accepts either
         const inside = ownF(u(32), v => block('B', u(32), br('B', release(v))))
         assertEq(passed(inside), copied)
@@ -115,11 +142,6 @@ export const proof = {
     },
     /** The review's extension: aliases, joins, temporaries, counted types and the trusted boundary. */
     review: () => {
-        const c = get('c')
-        const copied = 'f: a copy of v is needed, and token is linear: nothing copies it'
-        const g = /** @type {const} */ (['g', fn([own('v', token)], u(32), v => release(v))])
-        /** `tagged` with `g` and one function `f` of an owned `v` and a bit `c`. @type {(result: Type, body: (v: Term) => Term) => Module} */
-        const joined = (result, body) => tagged([g, ['f', fn([own('v', token), ['c', u(1)]], result, body)]])
         // an arm's alias does not outlive its operand; ending the operand in an arm that names it needs a copy
         const after = ownF(u(32), v => match(v, [[['a'], 'x', and(release(v), unseal(get('x')))], [['b'], null, release(v)]]))
         assertEq(passed(after), copied)
@@ -134,16 +156,10 @@ export const proof = {
         assertEq(passed(half), 'f: v is left over, and token is linear: nothing drops it')
         assertEq(why(half), 'f: v is consumed on one arm of a match and not on another')
         // a call's result is a new owner: ended, left over, or read without a binding
-        /** `f` of no parameters, beside `mk`, which makes a token. @type {(body: Term) => Module} */
-        const made = body => tagged([['mk', fn([], token, seal(only(token, 'a'), n(0n)))], ['f', fn([], u(32), body)]])
-        const mk = call('self', 'mk', [])
         assertEq(passed(made(release(mk))), '')
         assertEq(passed(made(let_('x', mk, () => n(0n)))), 'f: x is left over, and token is linear: nothing drops it')
         assertEq(why(made(unseal(mk))), 'f: mk answers an owned value that nothing takes over: bind it first')
         // a counted type's release stays the pass's, inlined or not, and so does a copy variant's
-        const cell = /** @type {const} */ ({ variants: ['a', 'b'], carrier: 'i32', kind: 'kind', dup: 'dup', drop: 'drop', copy: ['a'] })
-        /** A module that defines `token` counted, with its hooks and `fs`. @type {(fs: Module['functions']) => Module} */
-        const counted = fs => ({ ...tagged([['dup', fn([['b', u(32)]], u(32), b => b)], ['drop', fn([['b', u(32)]], unit, make([]))], ...fs]), defines: { name: 'L', types: [['token', cell]] } })
         assertEq(why(counted([['f', fn([own('v', token)], u(32), v => release(v))]])), released)
         assertEq(why(counted([['g', hint({ inline: 'always' }, fn([own('v', token)], u(32), v => release(v)))], ['f', fn([own('v', token)], u(32), v => call('self', 'g', [v]))]])), released.replace('f:', 'g:'))
         assertEq(why(counted([['f', fn([own('v', only(token, 'a'))], u(32), v => release(v))]])), released)
