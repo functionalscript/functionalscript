@@ -38,36 +38,33 @@ fn number(n: u32) -> LocalAny<'static> {
 }
 
 /// What an indexed receiver of `length` items answers `key` with: an item in
-/// bounds, as `item` reads it, or the length for the name `length`.
-fn indexed<'a>(
-    length: u32,
-    key: Index,
-    item: impl FnOnce(u32) -> LocalAny<'a>,
-) -> Option<LocalAny<'a>> {
+/// bounds, as `item` reads it, the length for the name `length`, and
+/// `undefined` for every other key.
+fn indexed<'a>(length: u32, key: Index, item: impl FnOnce(u32) -> LocalAny<'a>) -> LocalAny<'a> {
     let index = match key {
         Index::Element(i) => Some(i),
         Index::Number(n) => canonical_index(n),
         Index::String(s) => {
             let name = String::from_static(s);
             if is_length(&name) {
-                return Some(number(length));
+                return number(length);
             }
             string_to_index(&name)
         }
     };
-    index.filter(|&i| i < length).map(item)
+    match index {
+        Some(i) if i < length => item(i),
+        _ => UNDEFINED,
+    }
 }
 
-fn units<'a, T: SizedIndex<usize, Output = u16> + ?Sized>(
-    text: &T,
-    key: Index,
-) -> Option<LocalAny<'a>> {
+fn units<'a, T: SizedIndex<usize, Output = u16> + ?Sized>(text: &T, key: Index) -> LocalAny<'a> {
     indexed(text.length() as u32, key, |i| {
         LocalAny::Unit(text.item(i as usize))
     })
 }
 
-fn static_array(array: &'static StaticArray, key: Index) -> Option<LocalAny<'static>> {
+fn static_array(array: &'static StaticArray, key: Index) -> LocalAny<'static> {
     indexed(array.0.len() as u32, key, |i| {
         LocalAny::Static(array.0[i as usize])
     })
@@ -81,21 +78,28 @@ fn name(key: Index) -> String {
     }
 }
 
-fn static_object(object: &'static StaticObject, key: Index) -> Option<LocalAny<'static>> {
+fn static_object(object: &'static StaticObject, key: Index) -> LocalAny<'static> {
     let name = name(key);
-    object
+    match object
         .0
         .iter()
         .find(|(k, _)| String::from_static(k) == name)
-        .map(|(_, v)| LocalAny::Static(*v))
+    {
+        Some((_, v)) => LocalAny::Static(*v),
+        None => UNDEFINED,
+    }
 }
 
 /// A function answers its `length` and no other name.
-fn function(length: u32, key: Index) -> Option<LocalAny<'static>> {
-    matches!(key, Index::String(s) if is_length(&String::from_static(s))).then(|| number(length))
+fn function(length: u32, key: Index) -> LocalAny<'static> {
+    if matches!(key, Index::String(s) if is_length(&String::from_static(s))) {
+        number(length)
+    } else {
+        UNDEFINED
+    }
 }
 
-fn array<'a>(array: &'a storage::Array, key: Index) -> Option<LocalAny<'a>> {
+fn array<'a>(array: &'a storage::Array, key: Index) -> LocalAny<'a> {
     match array {
         storage::Array::Owned(items) => indexed(items.len() as u32, key, |i| {
             LocalAny::Ref(&items[i as usize])
@@ -104,15 +108,14 @@ fn array<'a>(array: &'a storage::Array, key: Index) -> Option<LocalAny<'a>> {
     }
 }
 
-fn object<'a>(object: &'a storage::Object, key: Index) -> Option<LocalAny<'a>> {
+fn object<'a>(object: &'a storage::Object, key: Index) -> LocalAny<'a> {
     match object {
         storage::Object::Owned(items) => {
             let name = name(key);
-            items
-                .iter()
-                .rev()
-                .find(|(k, _)| *k == name)
-                .map(|(_, v)| LocalAny::Ref(v))
+            match items.iter().rev().find(|(k, _)| *k == name) {
+                Some((_, v)) => LocalAny::Ref(v),
+                None => UNDEFINED,
+            }
         }
         storage::Object::Static(descriptor) => static_object(descriptor, key),
     }
@@ -138,14 +141,14 @@ impl<'a> LocalAny<'a> {
     /// `self.key` and `self[key]` for a key the compiler resolved: what
     /// [`Any::dot_index`] ends with, seen where the receiver holds it.
     pub fn dot(self, key: Index) -> LocalAny<'a> {
-        let found = match self {
+        match self {
             Self::Ref(v) => match v {
                 Any::Nullish(_) => throw(error::nullish_to_object()),
                 Any::Array(v) => array(v.storage(), key),
                 Any::String(v) => units(v.internal(), key),
                 Any::Object(v) => object(v.storage(), key),
                 Any::Function(v) => function(v.length(), key),
-                Any::Boolean(_) | Any::Number(_) | Any::BigInt(_) => None,
+                Any::Boolean(_) | Any::Number(_) | Any::BigInt(_) => UNDEFINED,
             },
             Self::Static(v) => match v {
                 StaticAny::Nullish(_) => throw(error::nullish_to_object()),
@@ -153,11 +156,10 @@ impl<'a> LocalAny<'a> {
                 StaticAny::String(v) => units(v, key),
                 StaticAny::Object(v) => static_object(v, key),
                 StaticAny::Function(v) => function(v.length, key),
-                StaticAny::Boolean(_) | StaticAny::Number(_) | StaticAny::BigInt(_) => None,
+                StaticAny::Boolean(_) | StaticAny::Number(_) | StaticAny::BigInt(_) => UNDEFINED,
             },
             Self::Unit(u) => indexed(1, key, |_| Self::Unit(u)),
-        };
-        found.unwrap_or(UNDEFINED)
+        }
     }
 }
 
