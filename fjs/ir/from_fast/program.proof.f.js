@@ -2095,6 +2095,15 @@ export const proof = {
         assertEq(assertError(over({}, `${local} return [ev] }`, programRuntime)), 'f: a function group as a value is not in this slice')
         assertEq(assertError(over({}, `${local} return ev(a) }`, programRuntime)), 'f: a function group as a value is not in this slice')
     },
+    // A loop parameter whose type no bound loosens is a value of `any` in a program, its first value boxed, and each
+    // `continue` boxes what it gives; a record that a term reads is no value of `any`, first or given.
+    boxedParameters: () => {
+        assertEq(program('export const f = a => {\n let i = 0n\n while (a > i) { i = 2n }\n return i }').includes('loop L0'), true)
+        const r = 'export const f = a => {\n const r = { c: 1n, d: a + 1 }\n'
+        assertEq(assertError(over({}, `${r} let s = r\n let i = 0\n while (i < a) { s = r\n i = i + 1 }\n return s.d }`, programRuntime)), 'f: a loop parameter of { c: int(1, 1), d: any } is not in this slice')
+        assertEq(assertError(over({}, `${r} let s = 0n\n let i = 0\n while (i < a) { s = r\n i = i + 1 }\n return s }`, programRuntime)), 'f: a loop parameter of any is given { c: int(1, 1), d: any }')
+        assertEq(assertError(over({}, 'export const f = a => {\n let i = 0n\n while (a > i) { i = 2n ** i }\n return i }', programRuntime)), 'f: ** is not in this slice')
+    },
     heapRecords: () => {
         const constant = program('const k = { a: 1, b: { c: 2 } }\nexport const f = () => k')
         assertEq(constant.includes('const #c0: any.only(object) ='), true)

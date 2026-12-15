@@ -367,26 +367,20 @@ const statement = (lowerValue, lowerBlock, scope, s, tail, rest) => {
                 // follows it is lowered once, after it. Of no results the term is nothing, and of more than one each
                 // arm makes a record of its values, which the results then read.
                 if (results.length === 1) { return bind(scope, results[0], choice(lowerValue, lowerBlock, scope, c, a, b, ['value']), rest) }
-                /** @type {(arm: Block) => () => Result<Term, string>} */
-                const armOf = ({ statements, exit }) => () => sequence(statement, lowerValue, lowerBlock, scope, statements, ['value'], next => {
-                    const vs = exit[0] === 'yield' ? exit[1] : []
-                    if (vs.length !== results.length) { return refuse(next)(`a region that yields ${count(vs.length, 'value')} is not in this slice`) }
-                    const xs = values(lowerValue, next, vs)
-                    return xs[0] === 'error' ? xs : ok(make(xs[1].map((x, j) => /** @type {const} */ ([`${j}`, x]))))
-                })
-                const x = choiceOf(lowerValue, scope, c, armOf(a), armOf(b))
+                /** Where an arm yields, a record of the results' values, which it binds as the arms' tail does. @type {_Tail} */
+                const made = ['rest', results, next => mapOk(/** @type {(xs: readonly Term[]) => Term} */ (xs => make(xs.map((x, j) => /** @type {const} */ ([`${j}`, x])))))(values(lowerValue, next, results.map(r => /** @type {Value} */ (['ref', r])))), ['value']]
+                const x = choiceOf(lowerValue, scope, c, () => lowerBlock(lowerValue, scope, a, made), () => lowerBlock(lowerValue, scope, b, made))
                 return x[0] === 'error' ? x : bindTerm(scope, x[1], (next, name) => bindAll(next, results, results.map((_, j) => field(get(name), `${j}`)), rest))
             }
-            if ((results.length === 0 && [a, b].every(arm => !completes(arm) || yieldsNone(arm))) || (results.length > 0 && (breaks(a) || breaks(b))) || results.length > 1) {
-                // An `if` of no results, of results where an arm may break, or of more than one result: where an arm yields, it binds the
+            if (results.length !== 1 || breaks(a) || breaks(b)) {
+                // One arm completes, of other than one result or where an arm may break: where it yields, it binds the
                 // results and goes on with what follows the `if`, in its tail, and any other exit ends where `tail`
-                // says. What follows is lowered once, in the one arm that completes.
+                // says. What follows is lowered once, in the arm that completes.
                 /** @type {_Tail} */
                 const then = ['rest', results, rest, tail]
                 return choiceOf(lowerValue, scope, c, () => lowerBlock(lowerValue, scope, a, then), () => lowerBlock(lowerValue, scope, b, then))
             }
-            return results.length !== 1 ? no(`a statement with ${count(results.length, 'result')} is not in this slice`)
-                : bind(scope, results[0], choice(lowerValue, lowerBlock, scope, c, a, b, ['value']), rest)
+            return bind(scope, results[0], choice(lowerValue, lowerBlock, scope, c, a, b, ['value']), rest)
         }
         default: {
             const [, l] = s

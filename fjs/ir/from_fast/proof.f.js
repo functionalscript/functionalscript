@@ -995,7 +995,14 @@ export const proof = {
         // An `if` whose arms both yield makes a record of the values of the arm it takes, and what follows it reads each.
         assertEq(ir(fa, module([['if', [x, t], ['<', ['ref', a], 0], blk([], ['yield', [1, ['ref', a]]]), blk([], ['yield', [['ref', a], 2]])]], ['+', ['ref', x], ['ref', t]])), [
             'fn f(a: f64) -> f64 =',
-            '    let #0 = if lt(a, 0.0) then { 0: 1.0, 1: a } else { 0: a, 1: 2.0 }',
+            '    let #0 =',
+            '        if lt(a, 0.0)',
+            '        then',
+            '            let #0 = 1.0',
+            '            { 0: #0, 1: a }',
+            '        else',
+            '            let #0 = 2.0',
+            '            { 0: a, 1: #0 }',
             '    let #1 = #0.0',
             '    let #2 = #0.1',
             '    add(#1, #2)',
