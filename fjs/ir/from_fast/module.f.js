@@ -415,8 +415,8 @@ const loose = t => {
 /** A sealed type narrowed to some of its variants, widened to all of them; any other type as it is. @type {(t: Type) => Type} */
 const unnarrowed = t => {
     if (t[0] !== 'sealed') { return t }
-    const [kind, module, name, only] = t
-    return only === null ? t : [kind, module, name, null]
+    const [kind, module, name] = t
+    return [kind, module, name, null]
 }
 
 /**
