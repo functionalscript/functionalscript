@@ -153,8 +153,8 @@ The follow-up [O1/O2 results](composition-ownership-results.md) test two
 ways out without changing V3: O1, copyable packets (counted, every
 variant copy, no-op hooks), executes the round trip through B1b's
 published boundary with no IR change; O2, consuming injection with
-linear packets, holds the client contract but cannot be built, because a
-defining module cannot end an owned linear value of its own type.
+linear packets, executes it too, with one checker rule: the module that
+defines a linear type may end an owner of it with `release`.
 
 ## B1a and B1b compared
 
