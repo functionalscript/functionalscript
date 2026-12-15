@@ -39,6 +39,12 @@ merged members for outstanding comments as well.
   the stack. Follow [REVIEW.md](./REVIEW.md); do not resolve a thread merely
   to clear a queue. Every actionable finding needs a fix, a reasoned response,
   or an explicitly reported blocker, regardless of where it was posted.
+- Count unresolved threads from the field the API really returns, and do not
+  trust a zero that a typo could give. A filter over a missing field selects
+  nothing, so `select(.is_resolved == false)` over items whose field is
+  `isResolved` (GraphQL `reviewThreads`) or `resolved` reports 0 for every
+  PR. Before reporting a count, check that every item has the field (`jq -e
+  'all(.[]; has("isResolved"))'`), or compare one PR's count with its page.
 - Distinguish passing, failing, pending and unavailable checks. Read failing
   job logs; do not assume an infrastructure failure or rerun blindly.
 - If action requires the owner, another branch writer, or unavailable tools,
