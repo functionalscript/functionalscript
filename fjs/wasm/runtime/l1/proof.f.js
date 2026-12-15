@@ -1,7 +1,9 @@
 import { assert, assertEq, assertStructurallySame } from '../../../asserts/module.f.js'
 import {
     call, get, objectSpread, toIterable,
-    at, charCodeAt, entry as l1Entry, every, filter, hasEntry as l1HasEntry, refMapRead, refMapWrite, requireObjectCoercible, toIntegerOrInfinity,
+    at, charCodeAt, entry as l1Entry, every, filter, hasEntry as l1HasEntry, refMapRead, refMapWrite, requireObjectCoercible,
+    objectKeys, objectValues, objectEntries, objectFromEntries, objectIs, numberIsFinite, numberIsNaN, numberIsInteger,
+    numberIsSafeInteger, mathAbs, mathTrunc, mathFloor, mathCeil, mathMax, mathMin, fromCharCode, toIntegerOrInfinity,
     add, bitwiseAnd, divide, greaterThan, greaterThanOrEqual, lessThan, lessThanOrEqual, multiply, negate, remainder,
     number, shiftRight, subtract,
     functionText, stringEquals, stringLess, strictEquals, toBoolean, toNumber, toNumeric,
@@ -335,9 +337,60 @@ export const proof = {
         // a read answers the map it reads
         assertEq(ours(f)[1], ours)
     },
+    // The statics a program binds answer as JavaScript's own: by `Object.is` for numbers, and by content else.
+    statics: () => {
+        /** @type {(x: unknown, y: unknown, name: string) => void} */
+        const same = (x, y, name) => assert(typeof x === 'number' ? Object.is(x, y) : structurallySame(x, y), name)
+        const numbers = [...convertible.filter(v => typeof v !== 'object' || v === null), 0.5, -0.5, 1.5, -2.5, 2.5, 1e300, -1e-300, 4503599627370495.5, 9007199254740991, 9007199254740992, -9007199254740991]
+        for (const v of [...values, ...numbers]) {
+            const name = String(v)
+            if (v !== undefined && v !== null) {
+                same(objectKeys(v), Object.keys(/** @type {object} */ (v)), name)
+                same(objectValues(v), Object.values(/** @type {object} */ (v)), name)
+                same(objectEntries(v), Object.entries(/** @type {object} */ (v)), name)
+            }
+            same(numberIsFinite(v), Number.isFinite(v), name)
+            same(numberIsNaN(v), Number.isNaN(v), name)
+            same(numberIsInteger(v), Number.isInteger(v), name)
+            same(numberIsSafeInteger(v), Number.isSafeInteger(v), name)
+            if (typeof v !== 'bigint') {
+                same(mathAbs(v), Math.abs(/** @type {number} */ (v)), name)
+                same(mathTrunc(v), Math.trunc(/** @type {number} */ (v)), name)
+                same(mathFloor(v), Math.floor(/** @type {number} */ (v)), name)
+                same(mathCeil(v), Math.ceil(/** @type {number} */ (v)), name)
+            }
+            for (const w of values) { same(objectIs(v, w), Object.is(v, w), `${name} ${String(w)}`) }
+        }
+        const lists = [[], [1], [NaN, 1], [1, NaN], [0, -0], [-0, 0], [-0], [Infinity, -Infinity, 3], [-1, '2', true], [{ valueOf: () => 4 }, 3]]
+        for (const l of lists) {
+            const name = l.map(String).join()
+            same(mathMax(l), Math.max(.../** @type {number[]} */ (l)), name)
+            same(mathMin(l), Math.min(.../** @type {number[]} */ (l)), name)
+            same(fromCharCode(l), String.fromCharCode(.../** @type {number[]} */ (l)), name)
+        }
+        same(fromCharCode([0x1_0041, -1, 65.9, 'x']), String.fromCharCode(0x1_0041, -1, 65.9, NaN), 'units')
+        const codes = [[0x61, 0x62], [0xd83d, 0xde00], [0x1_0061], [-0x1_0000 - 1], [65535.9], [0x7fff_ffff * 4 + 3], ...convertible.map(n => [n])]
+        for (const c of codes) { same(fromCharCode(c), String.fromCharCode(.../** @type {number[]} */ (c)), 'codes') }
+        const receiving = [[1, undefined, 'x'], '\u{1F600}', { a: 1, u: undefined, 0: 2 }, { 1: 'b', a: 2, 0: 'a' }, 0n, f]
+        for (const r of receiving) { same(objectEntries(r), Object.entries(/** @type {object} */ (r)), 'receivers') }
+        const pairsOf = [[], [['a', 1], ['b', 2], ['a', 3]], [[1, 'x'], [-0, 'z']], [{ 0: 'k', 1: 'v' }], [[]], [['k']], [[true, 1], [null, 2], [undefined, 3], [5n, 4], [1.5, 5]]]
+        for (const e of pairsOf) { same(objectFromEntries(e), Object.fromEntries(/** @type {never} */ (e)), `${e.length} entries`) }
+        same(objectFromEntries('') , {}, 'empty string')
+    },
     throw: {
         entryUndefined: () => { l1Entry(undefined, 'a') },
         refMapKey: () => { refMapWrite(undefined, 1, 'a') },
+        objectKeysNull: () => { objectKeys(null) },
+        objectValuesUndefined: () => { objectValues(undefined) },
+        objectEntriesNull: () => { objectEntries(null) },
+        objectFromEntriesNumber: () => { objectFromEntries(1) },
+        objectFromEntriesItem: () => { objectFromEntries([1]) },
+        objectFromEntriesString: () => { objectFromEntries(['ab']) },
+        objectFromEntriesFunction: () => { objectFromEntries([f]) },
+        objectFromEntriesObjectKey: () => { objectFromEntries([[[1], 2]]) },
+        mathMaxBigint: () => { mathMax([1n]) },
+        fromCharCodeNotArray: () => { fromCharCode(0x61) },
+        fromCharCodeBigInt: () => { fromCharCode([1n]) },
         entryNull: () => { l1Entry(null, 'a') },
         hasEntryNull: () => { l1HasEntry(null, 'a') },
         entryKey: () => { l1Entry({}, { toString: () => ({}), valueOf: () => ({}) }) },

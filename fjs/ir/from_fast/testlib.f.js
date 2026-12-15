@@ -321,6 +321,34 @@ export const l1Helpers = {
 }
 
 /**
+ * The signatures of the statics that L1 has a body for, which a program
+ * binds the static to, called or read as a value: each takes and answers
+ * values of `any`, but the number tests, which answer booleans, and the
+ * `Math` rows, which answer floats; `Math.max`, `Math.min` and
+ * `String.fromCharCode` take their arguments as an array.
+ *
+ * @type {Readonly<Record<string, Signature>>}
+ */
+export const l1Statics = {
+    objectKeys: signature([['o', any]], any),
+    objectValues: signature([['o', any]], any),
+    objectEntries: signature([['o', any]], any),
+    objectFromEntries: signature([['v', any]], any),
+    objectIs: signature(any2, bool),
+    numberIsFinite: signature([['v', any]], bool),
+    numberIsNaN: signature([['v', any]], bool),
+    numberIsInteger: signature([['v', any]], bool),
+    numberIsSafeInteger: signature([['v', any]], bool),
+    mathAbs: signature([['v', any]], f64),
+    mathTrunc: signature([['v', any]], f64),
+    mathFloor: signature([['v', any]], f64),
+    mathCeil: signature([['v', any]], f64),
+    mathMax: signature([['args', any]], f64),
+    mathMin: signature([['args', any]], f64),
+    fromCharCode: signature([['args', any]], any),
+}
+
+/**
  * The signatures of every export of L1, which slice 10c lowers as one
  * module over its error table: the subjects of the slices before it, with
  * `toIterable` answering an array as 8b has it, and `toPropertyKey`, the
@@ -337,5 +365,6 @@ export const l1Whole = {
     ...l1Arith,
     ...l1Methods,
     ...l1Helpers,
+    ...l1Statics,
     toPropertyKey: signature([['v', any]], any),
 }

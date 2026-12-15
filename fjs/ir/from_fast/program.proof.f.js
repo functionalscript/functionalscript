@@ -32,6 +32,7 @@ import {
 } from './closures.f.js'
 import { read as readE, has as hasE, held as heldE, asValue as asValueE, passed as passedE } from './entries.f.js'
 import { readEmpty, setRead, many, asValue as asValueR } from './refmaps.f.js'
+import { properties, fromEntries as fromEntriesS, tests, maths, units, asValues as asValuesS } from './statics.f.js'
 import {
     prepend as prependS, around as aroundS, chars as charsS, spreadCall as spreadCallS, spreadMixed as spreadMixedS, merged as mergedS, copied as copiedS, nestedSpread as nestedSpreadS, restLifted as restLiftedS, restInlined as restInlinedS, restEmpty as restEmptyS, restModule as restModuleS, forwarded as forwardedS, restCaptured as restCapturedS, swapped as swappedS, second as secondS,
 } from './spreads.f.js'
@@ -2058,6 +2059,29 @@ export const proof = {
         const readOnly = /** @type {const} */ ({ ...programRuntime, l1: { ...standIn, functions: [...standIn.functions, /** @type {const} */ (['refMapRead', fn(two, any, get('root'))])] } })
         assertEq(assertError(over({}, text, readOnly)), 'f: #c0: refMap is not in this slice')
         assertEq(print(withoutLinkedAny(assertOk(over({}, 'export const f = k => k\n', withBodies)))).includes('#helper.refMap'), false)
+    },
+    // The statics, which a program binds to L1's bodies, as JavaScript answers them; the host proof runs the same
+    // programs as WASM. A call that gives a static's body its arguments calls the body; a read of one, or a call of
+    // a variadic one, is its value or an array; an L1 without the body refuses the static.
+    statics: () => {
+        assertStructurallySame(properties({ a: 1 }), [['a'], [1], [['a', 1]]])
+        assertStructurallySame(fromEntriesS([['a', 1]]), { a: 1 })
+        assertStructurallySame(tests(-0, 0), [false, true, false, true, true])
+        assertStructurallySame(maths(-1.5, 2), [1.5, -1, -2, -1, 2, -1.5, -Infinity, -1.5])
+        assertEq(units(0x61, 0x62), 'abA')
+        const values = asValuesS({ b: 2 })
+        assertStructurallySame([...values.slice(0, 6), values[7]], [true, 1, 2, 2, 1, false, ['b']])
+        assertEq(Number.isNaN(values[6]), true)
+        const text = 'export const f = o => Object.values(o)\n'
+        assertEq(assertError(over({}, text, programRuntime)), 'f: Object.values is not in this slice')
+        const one = /** @type {const} */ ([['o', any]])
+        const withBodies = /** @type {const} */ ({ ...programRuntime, l1: { ...standIn, functions: [...standIn.functions, /** @type {const} */ (['objectValues', fn(one, any, get('o'))]), /** @type {const} */ (['mathMax', fn([['args', any]], f64, lit(f64c, 0))])] } })
+        const called = print(withoutLinkedAny(assertOk(over({}, text, withBodies))))
+        assertEq(called.includes('l1.objectValues('), true)
+        assertEq(called.includes('fn #helper.Object.values('), false)
+        const read = print(withoutLinkedAny(assertOk(over({}, 'export const f = o => [Object.values, Math.max(o, 1)]\n', withBodies))))
+        assertEq(read.includes('self.#helper.Object.values.value'), true)
+        assertEq(read.includes('l1.mathMax('), true)
     },
     // A loop's parameter keeps the narrowed sealed type of its first value where every round gives one of it, and is
     // of the whole sealed type where a round gives a wider value; the host proof runs lastOf and grown as WASM.

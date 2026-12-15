@@ -34,7 +34,7 @@
 import {
     ARRAY, BIGINT, BOOLEAN, FUNCTION, NULL, NUMBER, OBJECT, STRING, UNDEFINED,
     address, asArray, asBoolean, asFunction, asNumber, asObject, asString, buildArray, buildObject, concat, find,
-    fromUnit, item, join, kind, length, same, substring, text, unit,
+    fromUnit, item, join, key, kind, length, same, substring, text, unit,
 } from '../l0/module.f.js'
 import {
     bigintAdd, bigintAnd, bigintDivide, bigintEquals, bigintLess, bigintMultiply, bigintNegate, bigintRemainder,
@@ -874,4 +874,220 @@ export const objectSpread = v => {
     if (k === OBJECT) { return asObject(v) }
     if (k !== ARRAY && k !== STRING) { return {} }
     return buildObject(length(v), 0, i => i + 1, i => numberToString(i), i => k === ARRAY ? item(v, i) : fromUnit(unit(v, i)))
+}
+
+// The statics, which a program binds, called or read as values, as it binds the helpers
+
+/**
+ * What `Object.keys`, `Object.values` and `Object.entries` answer, by
+ * `which`, `0`, `1` or `2`, of a property's key `k` and value `v`: the
+ * key, the value, or the pair.
+ *
+ * @type {(which: number, k: unknown, v: unknown) => unknown}
+ */
+const property = (which, k, v) => which === 0 ? k : which === 1 ? v : [k, v]
+
+/**
+ * The own enumerable properties that `Object.keys`, `Object.values` and
+ * `Object.entries` read, each as {@link property} gives it by `which`: an
+ * object's in order, an array's items and a string's units under their
+ * index keys, a `TypeError` for `undefined` and `null`, and `[]` for any
+ * other kind, which owns nothing enumerable.
+ *
+ * @type {(o: unknown, which: number) => readonly unknown[]}
+ */
+const ownProperties = (o, which) => {
+    const k = kind(o)
+    if (k === UNDEFINED || k === NULL) { throw error.nullishToObject }
+    if (k === OBJECT) { return buildArray(length(o), 0, i => i + 1, i => property(which, key(o, i), item(o, i))) }
+    if (k !== ARRAY && k !== STRING) { return [] }
+    return buildArray(length(o), 0, i => i + 1, i => property(which, numberToString(i), k === ARRAY ? item(o, i) : fromUnit(unit(o, i))))
+}
+
+/** [`Object.keys`](https://tc39.es/ecma262/#sec-object.keys). @type {(o: unknown) => readonly unknown[]} */
+export const objectKeys = o => ownProperties(o, 0)
+
+/** [`Object.values`](https://tc39.es/ecma262/#sec-object.values). @type {(o: unknown) => readonly unknown[]} */
+export const objectValues = o => ownProperties(o, 1)
+
+/** [`Object.entries`](https://tc39.es/ecma262/#sec-object.entries). @type {(o: unknown) => readonly unknown[]} */
+export const objectEntries = o => ownProperties(o, 2)
+
+/**
+ * The property key of a primitive, as `ToPropertyKey` makes it, which
+ * never throws: an entry's key of `Object.fromEntries`.
+ *
+ * @type {(k: unknown) => string}
+ */
+const primitiveKey = k => {
+    const kk = kind(k)
+    return kk === STRING ? asString(k)
+        : kk === NUMBER ? numberToString(asNumber(k))
+        : kk === BOOLEAN ? (asBoolean(k) ? 'true' : 'false')
+        : kk === NULL ? 'null'
+        : kk === BIGINT ? bigintToString(k)
+        : 'undefined'
+}
+
+/**
+ * Item `i` of an entry of `Object.fromEntries`, an array or an object, as
+ * `e[i]` reads it, `undefined` where it has none; `i` is `0` or `1`.
+ *
+ * @type {(e: unknown, i: number) => unknown}
+ */
+const entryPart = (e, i) => {
+    if (kind(e) === ARRAY) { return i < length(e) ? item(e, i) : undefined }
+    const j = find(e, i === 0 ? '0' : '1')
+    return j < 0 ? undefined : item(e, j)
+}
+
+/**
+ * [`Object.fromEntries`](https://tc39.es/ecma262/#sec-object.fromentries):
+ * an object of the entries that iterating `v` gives, each an array or an
+ * object whose `0` is the key, as `ToPropertyKey` makes it, and whose `1`
+ * the value; a later entry of a key keeps the first one's place and gives
+ * the value. An entry of any other kind throws, as JavaScript's does, and
+ * so does one whose key is an array, an object or a function, which
+ * JavaScript converts with its own methods: the object is built in one
+ * pass after every entry is checked, and nothing in that pass throws.
+ *
+ * @type {(v: unknown) => { readonly [k in string]: unknown }}
+ */
+export const objectFromEntries = v => {
+    const a = toIterable(v)
+    const n = length(a)
+    let i = 0
+    while (i < n) {
+        const e = item(a, i)
+        const k = kind(e)
+        if (k !== ARRAY && k !== OBJECT) { throw error.unexpectedType }
+        const kk = kind(entryPart(e, 0))
+        if (kk === ARRAY || kk === OBJECT || kk === FUNCTION) { throw error.unexpectedType }
+        i = i + 1
+    }
+    return buildObject(n, 0, j => j + 1, j => primitiveKey(entryPart(item(a, j), 0)), j => entryPart(item(a, j), 1))
+}
+
+/**
+ * [`Object.is`](https://tc39.es/ecma262/#sec-object.is), `SameValue`: as
+ * `===`, but `NaN` is itself, and `0` is not `-0`.
+ *
+ * @type {(a: unknown, b: unknown) => boolean}
+ */
+export const objectIs = (a, b) => {
+    const k = kind(a)
+    if (k !== kind(b)) { return false }
+    if (k !== NUMBER) { return strictEquals(a, b) }
+    const x = asNumber(a)
+    const y = asNumber(b)
+    return x === y ? x !== 0 || 1 / x === 1 / y : x !== x && y !== y
+}
+
+/** Whether a number is neither `NaN` nor infinite. @type {(x: number) => boolean} */
+const finite = x => x - x === 0
+
+/** [`Number.isFinite`](https://tc39.es/ecma262/#sec-number.isfinite): a finite number; no other kind converts. @type {(v: unknown) => boolean} */
+export const numberIsFinite = v => kind(v) === NUMBER && finite(asNumber(v))
+
+/** [`Number.isNaN`](https://tc39.es/ecma262/#sec-number.isnan): `NaN`; no other kind converts. @type {(v: unknown) => boolean} */
+export const numberIsNaN = v => {
+    if (kind(v) !== NUMBER) { return false }
+    const x = asNumber(v)
+    return x !== x
+}
+
+/** [`Number.isInteger`](https://tc39.es/ecma262/#sec-number.isinteger): a finite number with no fraction. @type {(v: unknown) => boolean} */
+export const numberIsInteger = v => {
+    if (kind(v) !== NUMBER) { return false }
+    const x = asNumber(v)
+    return finite(x) && x % 1 === 0
+}
+
+/** [`Number.isSafeInteger`](https://tc39.es/ecma262/#sec-number.issafeinteger): an integer of at most `2 ** 53 - 1` in size. @type {(v: unknown) => boolean} */
+export const numberIsSafeInteger = v => {
+    if (!numberIsInteger(v)) { return false }
+    const x = asNumber(v)
+    return (x < 0 ? -x : x) <= 9_007_199_254_740_991
+}
+
+/** [`Math.abs`](https://tc39.es/ecma262/#sec-math.abs) of the number a value converts to; `-0` is `0`. @type {(v: unknown) => number} */
+export const mathAbs = v => {
+    const x = toNumber(v)
+    return x < 0 ? -x : x + 0
+}
+
+/** The integer part of a number, its sign kept, `-0` for a negative fraction; `NaN` and the infinities as they are. @type {(x: number) => number} */
+const truncated = x => {
+    if (!finite(x)) { return x }
+    const r = x - x % 1
+    return r === 0 ? x * 0 : r
+}
+
+/** [`Math.trunc`](https://tc39.es/ecma262/#sec-math.trunc) of the number a value converts to. @type {(v: unknown) => number} */
+export const mathTrunc = v => truncated(toNumber(v))
+
+/** [`Math.floor`](https://tc39.es/ecma262/#sec-math.floor) of the number a value converts to. @type {(v: unknown) => number} */
+export const mathFloor = v => {
+    const x = toNumber(v)
+    const t = truncated(x)
+    return x < t ? t - 1 : t
+}
+
+/** [`Math.ceil`](https://tc39.es/ecma262/#sec-math.ceil) of the number a value converts to; `-0` for a fraction above `-1`. @type {(v: unknown) => number} */
+export const mathCeil = v => {
+    const x = toNumber(v)
+    const t = truncated(x)
+    return x > t ? t + 1 : t
+}
+
+/**
+ * [`Math.max`](https://tc39.es/ecma262/#sec-math.max) or, where `less`,
+ * [`Math.min`](https://tc39.es/ecma262/#sec-math.min), with its arguments
+ * as an array, as every variadic L1 operation takes them: each converted
+ * to a number in order, `NaN` if any is, `0` above `-0`, and `-Infinity`,
+ * or `Infinity`, of none.
+ *
+ * @type {(args: unknown, less: boolean) => number}
+ */
+const extremum = (args, less) => {
+    const a = asArray(args)
+    const n = length(a)
+    let r = { i: 0, x: less ? Infinity : -Infinity }
+    while (r.i < n) {
+        const y = toNumber(item(a, r.i))
+        const x = r.x
+        const takes = y !== y || x !== x ? y !== y
+            : y === x ? y === 0 && (less ? 1 / y < 0 : 1 / y > 0)
+            : less ? y < x : y > x
+        r = { i: r.i + 1, x: takes ? y : x }
+    }
+    return r.x
+}
+
+/** `Math.max` of its arguments as an array. @type {(args: unknown) => number} */
+export const mathMax = args => extremum(args, false)
+
+/** `Math.min` of its arguments as an array. @type {(args: unknown) => number} */
+export const mathMin = args => extremum(args, true)
+
+/**
+ * [`ToUint16`](https://tc39.es/ecma262/#sec-touint16) of a number.
+ *
+ * @type {(x: number) => number}
+ */
+const uint16 = x => {
+    const m = x === Infinity || x === -Infinity ? 0 : toIntegerOrInfinity(x) % 0x1_0000
+    return m < 0 ? m + 0x1_0000 : m + 0
+}
+
+/**
+ * [`String.fromCharCode`](https://tc39.es/ecma262/#sec-string.fromcharcode),
+ * with its arguments as an array, as every variadic L1 operation takes
+ * them: a string of one unit per argument, each `ToUint16` of its number.
+ *
+ * @type {(args: unknown) => string}
+ */
+export const fromCharCode = args => {
+    const a = asArray(args)
+    return join(buildArray(length(a), 0, i => i + 1, i => fromUnit(uint16(toNumber(item(a, i))))), '')
 }
