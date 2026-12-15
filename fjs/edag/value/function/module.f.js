@@ -32,6 +32,7 @@
 
 import { assoc, isArray } from '../../../types/array/module.f.js'
 import { empty as none } from '../../../types/ref_map/module.f.js'
+import { arrow, member } from '../../module.f.js'
 
 /** Copy code arrays once by identity, retaining primitive leaves. @type {(copies: _Copies, part: _Part) => readonly [_Copies, _Part]} */
 const copy = (copies, part) => {
@@ -75,7 +76,7 @@ const ownGroup = (seen, group, own) => {
     if (known !== undefined) { return [seen, /** @type {Group} */ (known)] }
     const [next, slots] = each(own)(seen, group[1])
     /** @type {Group} */
-    const result = ['group', slots, group[2].map(([length, body]) => [length, /** @type {Exp} */ (copy([], body)[1])])]
+    const result = ['group', slots, group[2].map(([length, body, option]) => member(length, /** @type {Exp} */ (copy([], body)[1]), option))]
     return [next(group, result)[1], result]
 }
 
@@ -110,7 +111,7 @@ const own = (seen, value) => {
             // through _Part.
             const [, body] = copy([], value[3])
             /** @type {EdagValue} */
-            const result = ['=>', value[1], slots, /** @type {Exp} */ (body)]
+            const result = arrow(value[1], slots, /** @type {Exp} */ (body), value[4])
             return [next(value, result)[1], result]
         }
         // a reference map holding entries: the map it was made from, the

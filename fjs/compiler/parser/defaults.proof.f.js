@@ -19,16 +19,15 @@ export const proof = {
     // argument it is, `['arg', N]` past that `length`: a default makes it
     // `arg === undefined ? value : arg`, the value in the arm alone, and
     // one without is the read itself. Where a rest parameter follows,
-    // the rest array starts at the `length`, so those parameters are read
-    // from it, `$r[k]`, and the rest parameter is the slice of the array
-    // past them. Each is an entry of the body, after the ones the
-    // parameters before it made.
+    // they are parameters all the same, and the function's `option`
+    // counts them: its rest array is the arguments after them. Each is an
+    // entry of the body, after the ones the parameters before it made.
     defaults: {
         lowered: () => {
             expectModule('export default (a = 5) => a;',
                 "[\"{}\",[[\":\",\"default\",[\"=>\",0,[],[\"?:\",[\"===\",[\"arg\",0],[\"undefined\"]],5,[\"arg\",0]]]]]]")
             expectModule('export default (a, b = a, ...r) => [a, b, r];',
-                "[\"{}\",[[\":\",\"default\",[\"=>\",1,[],[\"[]\",[[\"arg\",0],[\"?:\",[\"===\",[\".\",[\"rest\"],0],[\"undefined\"]],[\"arg\",0],[\".\",[\"rest\"],0]],[\".\",[\"rest\"],\"slice\",[\"|()\",[1]]]]]]]]]")
+                "[\"{}\",[[\":\",\"default\",[\"=>\",1,[],[\"[]\",[[\"arg\",0],[\"?:\",[\"===\",[\"arg\",1],[\"undefined\"]],[\"arg\",0],[\"arg\",1]],[\"rest\"]]],1]]]]")
             expectModule('export default (a = 1, b) => [a, b];',
                 "[\"{}\",[[\":\",\"default\",[\"=>\",0,[],[\"[]\",[[\"?:\",[\"===\",[\"arg\",0],[\"undefined\"]],1,[\"arg\",0]],[\"arg\",1]]]]]]]")
             // a block body's statements count from after the parameters' entries
