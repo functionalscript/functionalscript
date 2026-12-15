@@ -12,7 +12,7 @@ pub fn module() -> Any {
     static LITERAL_0: StaticString = ascii("(...$0)=>{if($0[0]){return undefined;}throw $0[1];}");
     static LITERAL_1: StaticString = ascii("default");
     static LITERAL_2: StaticString = ascii("(...$1)=>$0([1,2,3],$1[0])");
-    static LITERAL_3: StaticString = ascii("length");
+    use nanvm_lib::vm::known_strings::LENGTH as LITERAL_3;
     static LITERAL_4: StaticString = ascii("out of range");
     static FUNCTION_6: StaticFunction = StaticFunction { code: { fn fjs_6(_self: &Function, _args: Values<'_>) -> Any {
         let _b369: Any = Any::rest(_args, 0).to_any();

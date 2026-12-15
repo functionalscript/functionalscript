@@ -33,11 +33,11 @@ one is a separate consumer operation.
 Source dependencies are already linked into one EDAG before Rust generation.
 Each `fjs compile <input> <output>.rs` invocation writes one Rust file containing
 that complete graph, following the
-[import-inlining contract](../spec/modules/imports.md).
+[import-inlining contract](../spec/modules/imports/README.md).
 There is no pending convention for Rust imports between source dependencies.
 The embedding crate chooses where to include the generated file.
 
-[Named imports](../spec/modules/imports.md) now select named
+[Named imports](../spec/modules/imports/README.md) now select named
 exports and aliases from dependency export objects, and the consumer does the
 same: `nanvm-harness::run(module, export, action)` reads or calls one named
 export and renders that one result as JSON
@@ -1850,7 +1850,7 @@ is on hold and is not part of this completed MVP or a self-hosting prerequisite.
 - [x] Preserve named and optional default properties in the module result
       through EDAG, Rust and source output. `export const` is already
       supported; do not file its implementation again.
-- [x] Implement [named imports](../spec/modules/imports.md), selecting
+- [x] Implement [named imports](../spec/modules/imports/README.md), selecting
       properties from dependency export objects without discarding the object
       or requiring a default export.
 - [x] Prove the named-module compiler example in JavaScript, both EDAG

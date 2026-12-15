@@ -319,8 +319,8 @@ vocabularies.
 | `['{}', properties[]]`, each `[':', key, value]` or a `spread` | object literal; ordered entries applied in written order, duplicates allowed with the later winning; the key is an `exp`, one form for `a:`, `"a":`, and computed `[exp]:` keys; the `:` descriptor is a structural operand, not a node — only its key and value are; `{...a}` splices `a`'s own properties in at that position |
 | `['...', exp]` | spread — only valid as an `items`/`properties` entry above, never a top-level `Exp` |
 | `['args']` | unresolved module imports, in import order |
-| `['arg', N]` | fixed parameter `N` of the owning function |
-| `['rest']` | the invocation's rest array, after the fixed prefix |
+| `['arg', N]` | argument `N` of the invocation of the owning function, `undefined` where the call passed fewer; `N` is below 16, the limit on a `length`, and may be at or past the function's own `length`, where a parameter with a default is |
+| `['rest']` | the invocation's rest array: the arguments after the first `length` |
 | `['self']` | the owning function itself, as a value, the same every read: recursion is `['()', ['self'], args]`, and a nested function captures its parent's `self` as a slot |
 | `['entry']` | the language's `entry` helper, as a value: a function of `length` `2` capturing nothing, fresh where it is established as every `=>` is, whose call `['()', ['entry'], [a, b]]` reads the enumerable own property `b` names of `a`: its value, or `undefined` where there is none |
 | `['hasEntry']` | the `hasEntry` helper beside it, the same function but for its answer: `['()', ['hasEntry'], [a, b]]` is whether the enumerable own property is there, `true` for one holding `undefined` ([spec: entry](../../spec/property-access/entries/README.md)) |
@@ -397,9 +397,10 @@ end is a union of its two closed lengths.
 
 Function `length`, `arg` indices and `frame` indices satisfy
 `Number.isInteger(n) && n >= 0 && !Object.is(n, -0)`. An `arg` index also
-requires `N < length`, and a `frame` index `N < slots.length` of the owning
-function — the analysis refuses either, and the executors refuse a read
-past the end rather than answering `undefined`. They are metadata, not
+requires `N < 16`, the limit on a `length`, whatever the owning function's
+own, and a `frame` index `N < slots.length` of the owning function — the
+analysis refuses either. An argument the call did not pass reads
+`undefined`. They are metadata, not
 operand nodes. Missing fixed arguments bind to `undefined`; rest begins at
 `length`, has stable identity within a call, and is fresh between calls.
 `arg`, `rest`, `frame` and `self` require a function scope; `args` is only a
@@ -463,12 +464,15 @@ the callee's.
 
 **An engine may form the arguments the way the callee reads them.** The
 semantics are one array, the item list evaluated left to right with each
-spread iterated, which the callee then splits: a function of `length` `N`
-reads its first `N` arguments as `['arg', 0]` … `['arg', N - 1]`, `undefined`
-past the end of a short call, and the arguments after them as `['rest']`. No
+spread iterated, which the callee then reads: `['arg', K]` is its argument
+`K`, `undefined` past the end of a short call, and `['rest']` the arguments
+after the first `N`, the function's `length`. `K` is not bounded by `N`: a
+parameter with a default is past the `length`, as JavaScript counts it, and
+is `['arg', K]` all the same, so reading it builds no array. No
 node observes the one array — a function has no `['args']` of its own — so a
 runtime that checks how many fixed parameters the callee takes at the call
-may build the two arrays it reads instead: the fixed `[args; N]` and the rest.
+may build the two arrays it reads instead: the fixed `[args; N]` and the
+rest, whose element `K - N` an argument past the fixed ones then is.
 The items are still evaluated in order, a spread still iterated, and the
 boundary between the two arrays falls at the `N`th value, wherever a spread
 puts it. A call to a function that reads no `['rest']` need not build one.

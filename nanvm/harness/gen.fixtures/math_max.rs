@@ -53,7 +53,7 @@ pub fn module() -> Any {
     static LITERAL_26: StaticString = ascii("()=>\"36\"");
     static LITERAL_27: StaticString = ascii("36");
     static LITERAL_28: StaticString = ascii("($1)=>[$0($1),$0(-Infinity,$1),$0($1,-Infinity)]");
-    static LITERAL_29: StaticString = ascii("length");
+    use nanvm_lib::vm::known_strings::LENGTH as LITERAL_29;
     let _b22: Any = builtin_math_max.clone();
     let _b53: Any = builtin_math_max.clone();
     let _b55: Any = builtin_math_max.clone();

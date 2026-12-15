@@ -334,7 +334,13 @@ export const group = schemas.group
 export const fn = schemas.fn
 /** A function of the currently executing member's group. */
 export const indexedSelf = schemas.indexedSelf
-/** A constant fixed-position read; its index must be canonical and below the owning length. */
+/**
+ * A constant read of argument `N` of the owning function's invocation,
+ * `undefined` where the call passed fewer. Its index must be canonical and
+ * below the limit on a function's length; the owning function's own
+ * `length` does not bound it, and a parameter with a default is read past
+ * it.
+ */
 export const arg = argSchema
 /**
  * A constant read of slot `N` of the owning function's frame — the value
@@ -928,7 +934,7 @@ export const isFunctionNode = node => node instanceof Array && (node[0] === '=>'
  *
  * `hasEntry` is the helper beside it, the presence as a boolean, `true`
  * for an entry holding `undefined`: `['()', ['hasEntry'], [a, b]]`
- * ([spec: why two helpers](../../spec/property-access/entries/README.md#why-two-helpers)).
+ * ([spec: why two helpers](../../spec/property-access/entries/README.dev.md#why-two-helpers)).
  *
  * `structEq` compares two values by ordered content. Arrays use index order
  * and records use their own enumerable entry order. SameValue decides

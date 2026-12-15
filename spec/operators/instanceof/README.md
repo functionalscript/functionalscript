@@ -1,7 +1,5 @@
 # `instanceof`
 
-**Status:** implemented
-
 ```js
 export default (...a) => a[0] instanceof Array;
 ```
@@ -32,25 +30,16 @@ any `const`, where JavaScript would read a later `const Array` as a binding
 in its temporal dead zone and throw.
 
 The EDAG's node is `['instanceof', exp, 'Array']`: the constructor is a
-*name* from a closed list, not an operand, since no global is a value there
-([`fjs/edag`](../../../fjs/edag/README.md)); `nanvm-lib` answers it with
-`Any::instanceof_(&x, Constructor::Array)`. The writer spells it with
+*name* from a closed list, not an operand, since no global is a value there. The writer spells it with
 spaces around the word, `a instanceof Array`.
 
 ## Examples
 
-The compiler demo offers the programs `instanceOf` in [`module.f.js`](../module.f.js), each with its real output.
-
-The demo on this page runs [`sample.f.js`](./sample.f.js), this page's
-example as a function of one number — `instanceof Array` of an array, and of
-a number — with every output `fjs compile` makes of it: the expression graph
-(EDAG), the Rust and the WebAssembly that Rust builds to. Its Run button
-calls the default export with `0` and `1`, as JavaScript and as WebAssembly,
-and shows what each call returned or threw.
-
 ```js
 export default (...a) => [[a[0]], a[0]][Number(a[0])] instanceof Array;
 ```
+
+Called with `0` it returns `true`; called with `1`, `false`.
 
 ## Reference
 

@@ -198,7 +198,7 @@ import { iface as arraysIface } from '../runtime/containers/module.f.js'
 import { link, linkAny, linkBrackets, linkHeap, linkString, linkedName, nameHost, rootConstants, uses } from './link/module.f.js'
 import { show } from '../print/module.f.js'
 import { fromUnitTerm, localOf, paramsOf, tags, viewFunctions, viewTerm } from './view/module.f.js'
-import { logicalChoice } from '../../js/ast/module.f.js'
+import { lengthOf, logicalChoice } from '../../js/ast/module.f.js'
 
 /** A count in a message: `one parameter`, `2 values`. @type {(k: number, noun: string) => string} */
 const count = (k, noun) => k === 1 ? `one ${noun}` : `${k} ${noun}s`
@@ -628,7 +628,11 @@ const inlineTerms = (lowerValue, scope, f, xs, resolve) => {
  * that does nothing as itself, and anything else bound to a local first, in
  * their order; its captures stand for what `resolve` makes of them: what
  * they read where the call stands, or what the module's bindings are. A
- * function that calls itself, by its own name or through others, is
+ * function takes any number of arguments from its `length` on, as a call
+ * of JavaScript's does: a parameter past the `length`, one with a default,
+ * that the call gives no argument for stands for `undefined`, and an
+ * argument past the parameters and the rest parameter stands for none.
+ * A function that calls itself, by its own name or through others, is
  * refused, since its copies would never end; in a program, one of the
  * module is a function of the IR instead, and is called, not inlined.
  *
@@ -638,16 +642,18 @@ const inline = (lowerValue, scope, f, vs, resolve) => {
     const no = refuse(scope)
     if (f.self !== null || scope.inlining.includes(f)) { return no('a function that calls itself is not in this slice') }
     const p = f.parameters.length
-    if (f.rest === null && p !== vs.length) {
-        return no(`a function that is inlined takes ${count(p, 'argument')}, and its call gives ${vs.length}`)
-    }
-    if (f.rest !== null && p > vs.length) {
-        return no(`a function that is inlined takes at least ${count(p, 'argument')}, and its call gives ${vs.length}`)
+    const least = lengthOf(f)
+    if (least > vs.length) {
+        return no(`a function that is inlined takes at least ${count(least, 'argument')}, and its call gives ${vs.length}`)
     }
     if (f.rest !== null && !scope.ir.imports.some(([k]) => k === 'Containers')) {
         return no('a rest parameter is an array that Containers builds, which a module lowered without the runtime does not import')
     }
-    return settled(lowerValue, scope, vs, (s, xs) => {
+    // A parameter past the `length` that the call gives no argument for is
+    // `undefined`; an argument past the parameters is lowered where it
+    // stands, and stands for none of them.
+    const given = [...vs, ...f.parameters.slice(vs.length).map(() => undefined)]
+    return settled(lowerValue, scope, given, (s, xs) => {
         if (f.rest === null) { return inlineTerms(lowerValue, s, f, xs, resolve) }
         // The rest parameter is an array of the arguments past the others, each a value of `any`, built once.
         const typed = okList(xs.slice(p).map(x => typeOf(s.ir)(x)))
@@ -1399,7 +1405,7 @@ const lift = (lowerValue, scope, f) => {
     // the frame is an array of the IR heap, as every array that a module over a runtime builds (S2)
     const frame = arrayOf(lowerValue, scope, c.frame.map(({ value: v }) => v))
     if (frame[0] === 'error') { return frame }
-    return ok(call('Functions', 'make_function', [codeOf(c.code), frame[1], n(BigInt(f.parameters.length)), constant('Any', 'undefined')]))
+    return ok(call('Functions', 'make_function', [codeOf(c.code), frame[1], n(BigInt(lengthOf(f))), constant('Any', 'undefined')]))
 }
 
 /**
@@ -2100,6 +2106,9 @@ const madeClosures = (lowerClosure, closures, todo) => {
  */
 const withoutBracketBody = s => s.split('bracket.body.').join('')
 
+/** Rename a linked program's host imports in the successful result. */
+const nameHostOk = okThen(/** @type {(p: Module) => Result<Module, string>} */ (p => ok(nameHost(p))))
+
 /**
  * The lowering of a module: the signatures of the exported functions to
  * lower, by their names, and the runtime, where the module is lowered over
@@ -2252,7 +2261,7 @@ export const lower = (signatures, runtime = null) => ({ statements, exit }, impo
         value: call('Functions', 'make_function', [
             codeOf(code),
             frames.seal(frames.begin(n(0n)), 'array'),
-            n(BigInt(f.parameters.length)),
+            n(BigInt(lengthOf(f))),
             constant('Any', 'undefined'),
         ]),
     }])])
@@ -2304,7 +2313,7 @@ export const lower = (signatures, runtime = null) => ({ statements, exit }, impo
     // selects the debug heap (checkedPaged, or the counted arena under `paged: false`),
     // since checkedWithFunctions asks Heap.type_of.
     /** @type {(selected: Providers) => Result<Module, string>} */
-    const linkProgram = selected => okThen(/** @type {(p: Module) => Result<Module, string>} */ (p => ok(nameHost(p))))(okThen(inlineHinted)(okThen(linkBrackets)(okThen(linkHeap(selected.heap))(okThen(linkString(selected.string))(okThen(linkAny(selected.any))(okThen(p => rootConstants(p, irArrays))(mapOk(x => literals(records('l1.get')(x)))(link(l1)(m)))))))))
+    const linkProgram = selected => nameHostOk(okThen(inlineHinted)(okThen(linkBrackets)(okThen(linkHeap(selected.heap))(okThen(linkString(selected.string))(okThen(linkAny(selected.any))(okThen(p => rootConstants(p, irArrays))(mapOk(x => literals(records('l1.get')(x)))(link(l1)(m)))))))))
     const linked = okThen(linkProgram)(compose(components(runtime)))
     // linkBrackets moves export bodies to `bracket.body.*`; refuse under the export's own name.
     return linked[0] === 'error' ? error(withoutBracketBody(linked[1])) : linked
@@ -2320,7 +2329,7 @@ export const lower = (signatures, runtime = null) => ({ statements, exit }, impo
  */
 export const linkAlone = (options = {}) => m => {
     /** @type {(selected: Providers) => Result<Module, string>} */
-    const linkModule = selected => okThen(/** @type {(p: Module) => Result<Module, string>} */ (p => ok(nameHost(p))))(okThen(inlineHinted)(okThen(linkBrackets)(okThen(linkHeap(selected.heap))(okThen(linkString(selected.string))(okThen(linkAny(selected.any))(rootConstants(m, true)))))))
+    const linkModule = selected => nameHostOk(okThen(inlineHinted)(okThen(linkBrackets)(okThen(linkHeap(selected.heap))(okThen(linkString(selected.string))(okThen(linkAny(selected.any))(rootConstants(m, true)))))))
     const linked = okThen(linkModule)(compose(components(options)))
     return linked[0] === 'error' ? error(withoutBracketBody(linked[1])) : linked
 }

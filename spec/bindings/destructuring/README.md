@@ -1,7 +1,5 @@
 # Destructuring
 
-**Status:** implemented
-
 ```js
 const { a, "%": [c, d], length } = { a: null, "%": [true, false] };
 export const { x, y } = { x: 1, y: [2] };
@@ -115,8 +113,7 @@ use the same binding rules with either spelling.
   Bindings are resolved in order: `const { a = 5, b = a } = {};` binds
   both names to `5`. A default that reads itself or a later binding is
   refused, including where an enclosing scope binds the same name. Existing
-  capture and declaration checks still apply
-  ([defaults](../../todo/3125-default-parameters.md)).
+  capture and declaration checks still apply.
 - Every read is established whether or not a name reads it, as every
   `const` is ([shared values](../constants/README.md)):
   `const { a: { b } } = {};` throws at load, as it throws in JavaScript.
@@ -182,10 +179,9 @@ beyond a constant — a string or a number literal alone in the brackets,
 brackets ([property access](../../property-access/README.md)), read by the literal's
 spelling as `"a": t` is, while `{ [k]: a }`, `{ [Number(i)]: a }` and a
 grouped literal, `{ [(3)]: a }`, are refused (`computed key in a binding
-pattern not supported`, [follow-up](../../todo/computed-binding-keys.md)).
-A pattern under the rest parameter, `(...[a]) => a`, also remains refused
-([follow-up](../../todo/rest-parameter-patterns.md)); it is separate from a
-rest element inside a fixed parameter pattern. A value in a binding position —
+pattern not supported`).
+A pattern under the rest parameter, `(...[a]) => a`, also remains refused;
+it is separate from a rest element inside a fixed parameter pattern. A value in a binding position —
 a literal, an access, a call, an operator, or a group, `[(a)]`, which
 JavaScript admits in an assignment and refuses in a binding — is the error
 JavaScript names (`invalid destructuring target`), at the token it begins
@@ -196,15 +192,7 @@ See
 
 ## Examples
 
-The compiler demo offers the programs `destructuring` in [`module.f.js`](../module.f.js), each with its real output.
-
-The demo on this page runs [`sample.f.js`](./sample.f.js), this page's
-example as a function of one number — nested object and array patterns with
-object and array rest in a fixed parameter, beside a named rest parameter — with every output `fjs
-compile` makes of it: the expression graph (EDAG), the Rust and the
-WebAssembly that Rust builds to. Its Run button calls the default export
-with `1` and `5`, as JavaScript and as WebAssembly, and shows what each call
-returned or threw.
+This page's example is a function of one number — nested object and array patterns with object and array rest in a fixed parameter, beside a named rest parameter.
 
 ```js
 const f = ([first, { second, ...other }, ...tail], ...r) => [first, second, other, tail, r];
@@ -216,23 +204,6 @@ export default (...a) => {
 
 For `1` this returns `[1, 2, { label: 'value' }, [3], [3, 4]]`; for `5` it
 returns `[5, 10, { label: 'value' }, [15], [3, 4]]`.
-
-## Approval
-
-`sergey-shandar` approved the original binding-pattern syntax and lowering
-in [#2861](https://github.com/functionalscript/functionalscript/pull/2861#issuecomment-6152917345).
-He explicitly approved array rest in the
-[working session](https://chatgpt.com/c/6af4b740-b0c0-8191-8471-4aa5a50fa03a):
-"implement rest destructing by lowering and use `slice`". This increment
-covers existing binding-pattern positions.
-
-He explicitly approved object rest after the entry-enumeration, filtering,
-and reconstruction proposal in this
-[working session](https://chatgpt.com/local/6af76317-5c08-8191-b451-685c94478033):
-"update 3840 and then implement the rest object spread."
-This covers object-rest bindings in the existing pattern positions. Computed
-binding keys beyond literals and patterns under rest parameters remain the
-separate follow-ups above.
 
 ## Reference
 

@@ -786,8 +786,8 @@ The read is established once, and the selected binding is
 `read === undefined ? fallback : read`. The fallback stays in the selected
 arm, while the selected binding remains a required initializer. Source
 resolution follows binding order before sugar erases the default spelling.
-Parameters from the first whole-parameter default on read the invocation's
-rest array, preserving `length`; a default inside a pattern keeps that
+Parameters from the first whole-parameter default on are read past the
+function's `length`, which stays as it is; a default inside a pattern keeps that
 pattern's fixed-parameter count
 ([spec: parameters](../../spec/functions/parameters/README.md)). Neither
 default form introduces an EDAG operation.
@@ -892,9 +892,9 @@ a record per binding, whose export the body selects from the slot,
 `import {} from "./e.f.js"`, its `name` `null` and its slot unread, which
 link loads all the same, so the dependency is evaluated and a failure in
 it kept, as the specification requires
-([imports](../../spec/modules/imports.md)) and as `AstImport`'s own `null`
-has it. The body reads slot `i` as a late parameter reads `rest[i]`, so
-the function's `length` is `0` and the limit of 16 fixed parameters, a
+([imports](../../spec/modules/imports/README.md)) and as `AstImport`'s own `null`
+has it. The body reads slot `i` as a function reads its rest array's
+element `i`, so the function's `length` is `0` and the limit of 16 fixed parameters, a
 rule on the parameters a source function writes, never reaches a module's
 imports ([parameters](../../spec/functions/parameters/README.md),
 [module import bindings](../../spec/todo/3120-parameters.md#module-import-bindings-are-unchanged)).

@@ -21,7 +21,7 @@ pub fn module() -> Any {
     static LITERAL_9: StaticString = ascii("($1)=>$1<$0[0]");
     static LITERAL_10: StaticString = ascii("($1)=>[$1,$1*$0[0]]");
     static LITERAL_11: StaticString = ascii("($1,$2,$3)=>$3.length+$2+$0[0]");
-    static LITERAL_12: StaticString = ascii("length");
+    use nanvm_lib::vm::known_strings::LENGTH as LITERAL_12;
     static LITERAL_13: StaticString = ascii("default");
     static FUNCTION_109: StaticFunction = StaticFunction { code: { fn fjs_109(_self: &Function, _args: Values<'_>) -> Any {
         let _b15824: Any = Any::rest(_args, 0).to_any();

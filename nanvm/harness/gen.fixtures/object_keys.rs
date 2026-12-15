@@ -56,7 +56,7 @@ pub fn module() -> Any {
     use nanvm_lib::vm::known_strings::TO_STRING as LITERAL_19;
     static LITERAL_20: StaticString = ascii("value");
     static LITERAL_21: StaticString = ascii("()=>{throw 7;}");
-    static LITERAL_22: StaticString = ascii("length");
+    use nanvm_lib::vm::known_strings::LENGTH as LITERAL_22;
     let _b8: Any = builtin_object_keys.clone();
     let _b15: Any = builtin_object_keys.clone();
     let _b17: Any = builtin_object_keys.clone();

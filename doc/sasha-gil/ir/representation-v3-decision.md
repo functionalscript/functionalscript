@@ -11,10 +11,17 @@ clients, and no production `Any` migration or weaker String and BigInt
 checks. The exact contract, privacy mechanism, verification obligation
 and production implementation stay open there.
 
-This note does not restate that contract. It records the experiment
-obligations for the next composition-private bridge, against the
-[V3 independent-provider experiment](./representation-v3.md) at
-`84ff4bfb0d1d96ba9c60dd9016a7976924a86d09`.
+This note does not restate that contract, and it does not author the
+bridge design. ChatGPT owns the composition-private bridge design
+under direction B. The
+[N4 preliminary crossing audit](https://github.com/functionalscript/functionalscript/blob/9fc6f81ddd525fa4e2762799c810d1c280c8581f/doc/sasha-gil/ir/nanbox-classifier.md)
+keeps three contracts apart: static representation compatibility,
+resource-domain compatibility, and semantic conversion. This note
+records the experiment obligations against the
+[V3 independent-provider experiment](./representation-v3.md). The
+isolated V3 tree is [#4618](https://github.com/functionalscript/functionalscript/pull/4618)
+at `dfb9548db63d27fc591112f8d1dd02a52a1d9223`. The earlier measurement
+head remains `84ff4bfb0d1d96ba9c60dd9016a7976924a86d09`.
 
 ## What is checked
 
@@ -71,8 +78,8 @@ A mechanism that settles one of them does not settle the others.
   validator.
 - **Construction authority.** Who may introduce a sealed value of a
   nominal type. Defining-module seal and unseal are the current IR
-  rule. Composition may generate a bridge; it may not hand every
-  importer a cast from words to packets.
+  rule. A composition bridge may not hand every importer a cast from
+  words to packets.
 - **Ownership.** Whether a value is copyable, counted, borrowed, or
   live, and who must release it. V3 packets are uncounted. No fact
   about an owner, borrow, address, or release follows from a kind test,
@@ -82,62 +89,50 @@ A mechanism that settles one of them does not settle the others.
 Hiding `bits` does not prove validity. A valid layout does not confer
 construction authority. A sealed packet does not prove liveness.
 
-## Bridge constraints
+## Limits the next experiment must keep
 
-The next experiment implements a composition-private bridge under these
-constraints.
+The bridge design stays with ChatGPT. These limits are the owner's
+direction B and the N4 audit. They are not a second bridge contract.
 
-1. The ordinary IR client interface of a provider has no public `bits`
-   (or equivalent word export). Clients use the provider's typed
-   constructor, match, and projections.
-2. The bridge exists only for the composition that selected the
-   providers. It is generated or admitted from that same selection, or
-   checked against it.
-3. Each selected provider has its own authorized conversion. The bridge
-   is not one function that accepts any word and returns any nominal
-   type.
-4. The conversion preserves the source nominal type. A `PacketA` value
-   becomes the composition type as A. It is refused as B.
-5. Authority survives linking and inlining. After those passes, a client
-   still cannot obtain the word bridge, and a composition still cannot
-   reseal a foreign word as a different provider.
-6. The bridge does not replace disjointness, identity, or defining-module
-   seal checks. Those remain checked obligations.
-7. The bridge does not confer ownership, copy, or lifetime facts.
-8. Today's import interface does not enforce this privacy. The
-   experiment has to name the mechanism and show the refusal of an
-   ordinary client import of the bridge.
+- The ordinary IR client interface has no public `bits` or equivalent
+  word export. Ordinary clients do not gain an unchecked cast or a
+  public carrier projection.
+- An authorized bridge preserves the carrier and the ownership
+  obligations of the selected providers. It does not implicitly
+  allocate, copy graphs, admit a value from another instance, or
+  recover from an exception.
+- Resource-domain compatibility is separate from nominal identity and
+  from equality of bits. The near-term B experiment does not take on
+  the resource protocol or direction C. The host-function protocol
+  remains a later witness for C.
+- Authority survives linking and inlining. A client still cannot obtain
+  the word bridge, and a composition still cannot reseal a foreign word
+  as a different provider.
+- Disjointness, identity, and defining-module seal checks stay checked
+  obligations. The bridge does not replace them.
+- Today's import interface does not enforce this privacy. The
+  experiment has to show that an ordinary client cannot import the
+  private bridge.
 
-V3 today is the opposite of constraint 1: Wire imports `PacketA.bits`
-and `PacketB.bits`, and those are the only WASM imports. The words
-survive unchanged. That measurement stays valid evidence about cost. It
-is not the visibility rule going forward.
+V3 today still exports `bits`: Wire imports `PacketA.bits` and
+`PacketB.bits`, and those are the only WASM imports. The words survive
+unchanged. That measurement stays valid evidence about cost. It is not
+the visibility rule going forward.
 
 ## What this experiment does not authorize
 
 The generic checker, production `Any`, String packs, and BigInt signs
 stay outside this step. The holds on those checks are the ones
-`direction.md` records on #4608. This experiment does not change the
-production checker.
+`direction.md` records on #4608. Resource-protocol work and direction
+C stay outside this near-term B experiment. This experiment does not
+change the production checker.
 
 ## Open items
 
-These remain undecided. The next experiment may propose them. It does
-not ship them as production IR.
+These remain open. The bridge design, including the privacy mechanism
+and the descriptor fields, stays with ChatGPT. This branch does not
+choose them.
 
-- Exact descriptor fields: nominal key, authoritative provider,
-  carrier, conservative mask and value cubes, permitted introduction
-  and projection.
-- The privacy mechanism: generated composition module, linker-only
-  import, or another checkable restriction. The current import
-  interface is the baseline that fails this test.
-- How generated constructors, classifiers, and the bridge are checked
-  against the selected descriptors.
-- Linking rules if one emitted module later holds more than one
-  private defining authority. Today's specialized linker merges runtime
-  modules; V3 emits three modules and binds two WASM instances.
-- Whether a provider implementation may still expose `bits` on a
-  composition-only interface that ordinary clients cannot import.
 - Negative proofs that an ordinary client, a second provider, and a
   WASM `i32` caller cannot use the private bridge as an unchecked cast.
 - When, if ever, production `Any` or the String and BigInt checker
