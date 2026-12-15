@@ -13,7 +13,7 @@ import { copyClient, copyGraph, copyRegistry, copyWire, ownA, ownB, ownInjection
 const typeA = sealed('PacketA', 'Packet')
 const x = n(0x123n)
 const y = n(0x4567n)
-const pipelines = [pipeline(false), pipeline(true)]
+const pipelines = /** @type {const} */ ([pipeline(false), pipeline(true)])
 
 // O1
 

@@ -1,10 +1,14 @@
 /**
  * Types of the B1 composition-private bridge experiment
  * ([spec at 887bca52](https://github.com/functionalscript/functionalscript/blob/887bca52288a21f44146486b38bfd4bb834fe8da/doc/sasha-gil/ir/composition-private-bridge-experiment.md)).
+ *
+ * @module
  */
+
 import type { Interface, Module } from '../types.ts'
 import type { Layout } from '../encoded-v2/types.ts'
 import type { Module as WasmModule } from '../../media/wasm/types.ts'
+import type { StringMap } from '../../types/object/types.ts'
 
 /**
  * A definition that the trusted registry selects: its exact source, the
@@ -52,3 +56,12 @@ export type Reflected = {
     readonly imports: readonly { readonly module: string, readonly name: string, readonly kind: string }[]
     readonly exports: readonly { readonly name: string, readonly kind: string }[]
 }
+
+/**
+ * A function that an instance exports, as JavaScript calls it: a WASM
+ * `i64` is a `bigint` there, and every other number a `number`.
+ */
+export type Exported = (...args: readonly (number | bigint)[]) => number | bigint
+
+/** Instances' exports, by node and name. */
+export type Instances = StringMap<StringMap<Exported>>

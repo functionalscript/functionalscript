@@ -9,7 +9,7 @@
  * `node --test --test-name-pattern=bridge-b1 fjs/emergent_testing/js-only.mjs`.
  *
  * @import { Interface, Module } from '../types.ts'
- * @import { Graph, Registry } from './types.ts'
+ * @import { Graph, Instances, Registry } from './types.ts'
  */
 
 import { assert, assertEq, assertOk, assertStructurallySame } from '../../asserts/module.f.js'
@@ -19,7 +19,7 @@ import { descriptor as a, provider as first } from '../providers-v3/a.f.js'
 import { endpoint } from '../providers-v3/endpoint.f.js'
 
 import { compositionOf, pipeline, providerOf, registry, wire } from './module.f.js'
-import { compile, trusted, trustedInternals, validated, validatedInternals } from './module.mjs'
+import { compile, exportOf, trusted, trustedInternals, validated, validatedInternals } from './module.mjs'
 
 const typeA = sealed('PacketA', 'Packet')
 const typeW = sealed('Wire', 'Packet')
@@ -64,14 +64,14 @@ const cases = /** @type {const} */ ([
     ['B', 0xf_ffff, 0xff, 0xbfff_ffff],
 ])
 
-/** The six cases through a set of instances, checked by the trusted harness. @type {(i: Readonly<Record<string, Readonly<Record<string, (...args: number[]) => number>>>>) => void} */
+/** The six cases through a set of instances, checked by the trusted harness. @type {(i: Instances) => void} */
 const packets = i => {
     for (const [v, x, y, word] of cases) {
-        const w = i[`Packet${v}`].make(x, y)
-        assertEq(w >>> 0, word)
-        const injected = i.Wire[`inject${v}`](w)
+        const w = exportOf(i[`Packet${v}`], 'make')(x, y)
+        assertEq(Number(w) >>> 0, word)
+        const injected = exportOf(i.Wire, `inject${v}`)(w)
         assertEq(injected, w)
-        assertEq(i.Wire.read(injected), y)
+        assertEq(exportOf(i.Wire, 'read')(injected), y)
     }
 }
 
@@ -80,11 +80,14 @@ const linkRefused = f => {
     try { f(); return false } catch (e) { return e instanceof WebAssembly.LinkError || e instanceof TypeError }
 }
 
+const text = new TextEncoder()
+
+/** A string as a WASM name: its UTF-8 length, then its bytes. @type {(s: string) => readonly number[]} */
+const enc = s => { const bytes = text.encode(s); return [bytes.length, ...bytes] }
+
 /** A raw WASM module whose only import is the function `module.name` of type `(i32) -> i32`. @type {(module: string, name: string) => WebAssembly.Module} */
 const importing = (module, name) => {
-    const text = new TextEncoder()
-    /** @type {(s: string) => readonly number[]} */
-    const enc = s => { const bytes = text.encode(s); return [bytes.length, ...bytes] }
+    /** @type {readonly number[]} */
     const body = [1, ...enc(module), ...enc(name), 0, 0]
     return new WebAssembly.Module(Uint8Array.from([0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00, 0x01, 0x06, 0x01, 0x60, 0x01, 0x7f, 0x01, 0x7f, 0x02, body.length, ...body]))
 }
@@ -93,6 +96,9 @@ const importing = (module, name) => {
 const surface = o => Object.entries(o).flatMap(([k, v]) => typeof v === 'function' ? [k] : surface(v).map(x => `${k}.${x}`))
 
 const pipelines = /** @type {const} */ ([['plain', pipeline(false), false], ['inlined', pipeline(true), true]])
+
+/** The size of `m`'s WASM binary, before or after the inline pass. @type {(m: Module, inlined: boolean) => number} */
+const bytes = (m, inlined) => write(assertOk(pipeline(inlined)(m))).length
 
 export const proof = {
     /** Witnesses 1 and 2, B1a: zero, interior and maximal fields; injection keeps the word; read projects after narrowing. Trusted harness. */
@@ -111,7 +117,13 @@ export const proof = {
         for (const [, p, inlined] of pipelines) {
             const published = assertOk(validated(registry, inlined)(withClient(borrower)))
             assertStructurallySame(surface(published), ['C.echo'])
-            assertEq(published.C.echo(7), 7)
+            assertEq(exportOf(published.C, 'echo')(7), 7)
+            // The maps are open: a name that was not published is absent, and a lookup of it refuses.
+            assertEq(published.C?.missing, undefined)
+            assertEq(published.D, undefined)
+            // A u(64) export is an i64 in WASM: JavaScript calls it with a bigint and gets one, as Exported says.
+            const wide = assertOk(validated(registry, inlined)(withClient({ imports: [], functions: [['echo', fn([['x', u(64)]], u(64), x => x)]], exports: ['echo'] })))
+            assertEq(exportOf(wide.C, 'echo')(7n), 7n)
             assert(Object.isFrozen(published) && Object.isFrozen(published.C))
             // The private export exists at the WASM level; only the loader sees it.
             assert(WebAssembly.Module.exports(compile(assertOk(p(defA.module)))).some(({ name }) => name === 'bits'))
@@ -133,7 +145,7 @@ export const proof = {
      * raw nominal injection. B1b's gate refuses it before instantiation.
      */
     rawInjection: () => {
-        const forge = trusted(pipeline(false)).client(rawInjector).forge
+        const forge = exportOf(trusted(pipeline(false)).client(rawInjector), 'forge')
         // 0xa000_0005 read as A answers its low field; 0xb000_1234 is read as B: any word is a Wire packet.
         assertEq(forge(0xa000_0005), 5)
         assertEq(forge(0xb000_1234), 0x34)
@@ -152,7 +164,7 @@ export const proof = {
         const unused = { ...borrower, imports: [['PacketA', { ...defA.public, abi: 'PacketB' }], ...publics.slice(1)] }
         const imports = WebAssembly.Module.imports(compile(assertOk(pipeline(false)(unused))))
         assertStructurallySame(imports.map(({ module, name }) => `${module}.${name}`), ['Wire.injectA'])
-        assertEq(trusted(pipeline(false)).client(unused).echo(1), 1)
+        assertEq(exportOf(trusted(pipeline(false)).client(unused), 'echo')(1), 1)
         assertStructurallySame(validated(registry, false)(withClient(unused)), ['error', ['C imports PacketA as PacketB, but the link binds PacketA']])
         /** @type {Module} */
         const reachable = {
@@ -160,20 +172,20 @@ export const proof = {
             functions: [['mk', fn([['x', u(32)], ['y', u(32)]], u(32), (x, y) => call('PacketA', 'make', [x, y]))]],
             exports: ['mk'],
         }
-        const { mk } = trusted(pipeline(false)).client(reachable)
-        assertEq(mk(0x123, 0x45) >>> 0, 0xb001_2345)
+        const mk = exportOf(trusted(pipeline(false)).client(reachable), 'mk')
+        assertEq(Number(mk(0x123, 0x45)) >>> 0, 0xb001_2345)
         assertStructurallySame(validated(registry, false)(withClient(reachable)), ['error', ['C imports PacketA as PacketB, but the link binds PacketA']])
     },
     /** Negative control: a leaked provider and Wire instance defeat confinement. Loader capability boundary. */
     leakedInstance: () => {
         const leaked = trustedInternals(pipeline(false))
-        assertEq(leaked.PacketA.bits(0x1234) >>> 0, 0x1234)
+        assertEq(Number(exportOf(leaked.PacketA, 'bits')(0x1234)) >>> 0, 0x1234)
         // A raw word injected as A is read as B: the boundary is gone, nothing validated the word.
-        assertEq(leaked.Wire.read(leaked.Wire.injectA(0xb000_0005)), 5)
+        assertEq(exportOf(leaked.Wire, 'read')(exportOf(leaked.Wire, 'injectA')(0xb000_0005)), 5)
         // make is a typed operation at an erased boundary: x outside u(12) writes B's prefix into an A packet.
-        const w = leaked.PacketA.make(0x1000, 0x1234)
-        assertEq(w >>> 0, 0xb000_1234)
-        assertEq(leaked.Wire.read(leaked.Wire.injectA(w)), 0x34)
+        const w = exportOf(leaked.PacketA, 'make')(0x1000, 0x1234)
+        assertEq(Number(w) >>> 0, 0xb000_1234)
+        assertEq(exportOf(leaked.Wire, 'read')(exportOf(leaked.Wire, 'injectA')(w)), 0x34)
     },
     /**
      * Negative control: a selected provider that seals B's prefix as A.
@@ -189,13 +201,14 @@ export const proof = {
         /** @type {Registry} */
         const r = [['PacketA', providerOf([evil, bridge], a[1])], registry[1], registry[2]]
         const i = assertOk(validatedInternals(r, false)(g))
-        const word = i.PacketA.make(0x123, 0x4567)
-        assertEq(word >>> 0, 0xb123_4567)
-        assertEq(i.Wire.read(i.Wire.injectA(word)), 0x67)
+        const word = exportOf(i.PacketA, 'make')(0x123, 0x4567)
+        assertEq(Number(word) >>> 0, 0xb123_4567)
+        assertEq(exportOf(i.Wire, 'read')(exportOf(i.Wire, 'injectA')(word)), 0x67)
     },
     /** Negative control: a Wire whose classifier says B for every word. IR passes; trusted implementation. */
     dishonestClassifier: () => {
         const [[, kind]] = wire.functions
+        /** @type {Module} */
         const liar = { ...wire, functions: wire.functions.map(([k, f]) => /** @type {const} */ ([k, k === 'kind' ? { ...kind, body: n(1n) } : f])) }
         assertOk(pipeline(true)(liar))
         /** @type {Graph} */
@@ -204,11 +217,10 @@ export const proof = {
         /** @type {Registry} */
         const r = [registry[0], registry[1], ['Wire', compositionOf(liar, ['PacketA', 'PacketB'])]]
         const i = assertOk(validatedInternals(r, false)(g))
-        assertEq(i.Wire.read(i.Wire.injectA(i.PacketA.make(0x123, 0x4567))), 0x67)
+        assertEq(exportOf(i.Wire, 'read')(exportOf(i.Wire, 'injectA')(exportOf(i.PacketA, 'make')(0x123, 0x4567))), 0x67)
     },
     /** Binary sizes against V3's baseline, and the bridge imports Wire really has. */
     sizes: () => {
-        const bytes = (/** @type {Module} */ m, /** @type {boolean} */ inlined) => write(assertOk(pipeline(inlined)(m))).length
         assertStructurallySame([bytes(defA.module, false), bytes(defB.module, false), bytes(wire, false), bytes(wire, true)], [108, 108, 280, 240])
         for (const inlined of [false, true]) {
             const m = compile(assertOk(pipeline(inlined)(wire)))
