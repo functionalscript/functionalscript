@@ -112,6 +112,13 @@ export const proof = {
         assertEq(shown('item', [get('s'), get('x')]), 'error: f: item of any.only(string): item takes an array or an object')
         assertEq(shown('item', [get('ao'), get('k')]), 'error: f: item at u(8) is not in this slice')
     },
+    // A key of an object, of an object among more kinds, of no object, and at no float.
+    key: () => {
+        assertEq(shown('key', [get('o'), get('x')]).includes('call Containers key get o get o.index'), true)
+        assertEq(shown('key', [get('ao'), get('x')]).includes('ao.object'), true)
+        assertEq(shown('key', [get('a'), get('x')]), 'error: f: key of any.only(array): key takes an object')
+        assertEq(shown('key', [get('o'), get('k')]), 'error: f: key at u(8) is not in this slice')
+    },
     // A key that is a string, a key of more kinds, a key of no string, a key that is no `any`, and no object.
     find: () => {
         assertStructurallySame(assertOk(viewTerm(scope, 'find', [get('o'), get('s')])), float(call('Containers', 'find', [get('o'), get('s')])))

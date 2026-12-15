@@ -11,7 +11,7 @@
  * @import { Result } from '../../../types/result/types.ts'
  * @import { BindingId, Block, Item, Loop, Statement, Value } from '../../../js/ast/types.ts'
  * @import { LoopParamOf, Term, Type } from '../../types.ts'
- * @import { _FirstCast, _LowerBlock, _LowerStatement, _LowerValue, _Meaning, _Scope, _Tail } from '../private.ts'
+ * @import { _FirstCast, _LowerBlock, _LowerStatement, _LowerValue, _Meaning, _Scope, _Tail } from '../types.ts'
  */
 
 import { assertNotNullish } from '../../../asserts/module.f.js'
