@@ -1397,7 +1397,7 @@ const children = task => {
             const region = flattened(task.block)
             const last = region.statements.at(-1)
             const local = last?.[0] === 'while' ? last[1].result : last?.[0] === 'define' ? last[1] : undefined
-            // What a block declares lives as long as the block, one level inside what declares the block.
+            /** What a block declares lives as long as the block, one level inside what declares the block. @type {_Context} */
             const inner = { ...s, depth: (s.depth ?? 0) + 1 }
             const final = local === undefined ? inner : { ...inner, moveLocal: local }
             const exit = region.exit

@@ -233,7 +233,7 @@ mod tests {
         text: None,
     };
 
-    fn keys() -> Vec<Index> {
+    fn keys() -> impl Iterator<Item = Index> {
         let names = [
             &known_strings::LENGTH,
             &known_strings::ZERO,
@@ -248,7 +248,6 @@ mod tests {
             .map(Index::String)
             .chain([0, 1, 2, 3, u32::MAX].into_iter().map(Index::Element))
             .chain(numbers.into_iter().map(|n| Index::Number(n.into())))
-            .collect()
     }
 
     fn statics() -> [StaticAny; 9] {
@@ -265,7 +264,7 @@ mod tests {
         ]
     }
 
-    fn built() -> Vec<Any> {
+    fn built() -> [Any; 8] {
         let inner = [1.0.to_any(), String::from_utf8("ab").into()].to_array();
         let items = [inner.to_any(), Nullish::Null.to_any(), true.to_any()].to_array();
         let fields = [
@@ -276,7 +275,7 @@ mod tests {
         ]
         .to_object();
         let code = Function::static_function(|_, _| Any::undefined(), 3, [].to_array(), None);
-        vec![
+        [
             items.to_any(),
             fields.to_any(),
             String::from_utf8("ab").into(),
