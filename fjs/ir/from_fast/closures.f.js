@@ -89,3 +89,21 @@ const alias = recursive
 /** The direct call and a call through a module alias see one function.
  * @type {() => boolean} */
 export const sameRecursive = () => recursive(true) === alias && alias(true) === recursive && alias(false) === false
+
+/** Recursion reads both the enclosing parameter and its own identity.
+ * @type {(base: number) => (n: number) => number} */
+const sumFrom = base => {
+    /** @type {(n: number) => number} */
+    const sum = n => n === 0 ? base : 1 + sum(n - 1)
+    return sum
+}
+
+/** @type {() => readonly (number | boolean)[]} */
+export const recursiveLocal = () => {
+    const first = sumFrom(4)
+    const second = sumFrom(10)
+    /** @type {(n: number) => number} */
+    const step = n => n === 0 ? first(3) : 1 + step(n - 1)
+    const read = () => step
+    return [step(0), second(3), read() === step, first === second]
+}

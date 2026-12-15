@@ -142,7 +142,8 @@
  *   Its parameters are locals of the types of their first values, a float
  *   widened to `f64`, in a record too. `continue` is a `br` to it, and
  *   `break` is its value where it ends the loop's body.
- * - **A function inside a function is inlined where it is called.**
+ * - **A nonrecursive local function is inlined where it is called.**
+ *   In a program a recursive local instead calls through its closure.
  *   Normalized FAST makes a function of each loop and calls it once. Its
  *   parameters stand for the arguments, each lowered where it stands: a
  *   term that does nothing as itself and anything else bound to a local,
@@ -465,9 +466,8 @@ const readsLocal = name => t => (t[0] === 'get' && t[1] === name) || terms(t).so
  * a program, its value is made where it is defined, in a local that each
  * read of it as a value reads, so that each read is the same function, as
  * in JavaScript, and the `let` is left out where nothing reads it. A
- * function whose value the lowering refuses, such as one that calls
- * itself, stays one that is only called, and a read of it as a value is
- * refused there.
+ * recursive local uses the same value for calls. Its lifted code receives
+ * that value as #self without adding a cycle to the captured frame.
  *
  * @type {(lowerValue: _LowerValue, scope: _Scope, b: BindingId, f: readonly ['function', FastFunction], rest: (scope: _Scope) => Result<Term, string>) => Result<Term, string>}
  */
@@ -477,7 +477,8 @@ const defineFunction = (lowerValue, scope, b, f, rest) => {
     if (made === null || made[0] === 'error') { return rest(standsFor(scope, b, ['inline', inlined])) }
     const { ir, depth } = scope
     const name = `#${depth}`
-    const body = rest(standsFor({ ...scope, ir: { ...ir, locals: [...ir.locals, [name, func]] }, depth: depth + 1 }, b, ['closure', inlined, name]))
+    const inner = { ...scope, ir: { ...ir, locals: [...ir.locals, /** @type {const} */ ([name, func])] }, depth: depth + 1 }
+    const body = rest(standsFor(inner, b, inlined.self === null ? ['closure', inlined, name] : ['local', name]))
     if (body[0] === 'error') { return body }
     return ok(readsLocal(name)(body[1]) ? let_(name, made[1], body[1]) : body[1])
 }
@@ -1370,7 +1371,7 @@ const ofModule = (imports, capture) => v => {
  * values of the function around it, each lowered where it stands and boxed,
  * as the items of an array literal are, its count of parameters as its
  * length, which counts no rest parameter, and no text. Outside a program,
- * and for a function that calls itself, it is refused.
+ * and for function groups, it is refused.
  *
  * @type {(lowerValue: _LowerValue, scope: _Scope, f: FastFunction) => Result<Term, string>}
  */
@@ -1381,7 +1382,6 @@ const lift = (lowerValue, scope, f) => {
     // make_function builds an independent frame. Lifting a sibling as one
     // of its slots would recursively build the same group.
     if (f.group !== undefined) { return no('a function group as a value is not in this slice') }
-    if (f.self !== null) { return no('a function that calls itself is not in this slice') }
     // the frame is an array of the IR heap, as every array that a module over a runtime builds (S2)
     const frame = arrayOf(lowerValue, scope, c.frame.map(({ value: v }) => v))
     if (frame[0] === 'error') { return frame }
