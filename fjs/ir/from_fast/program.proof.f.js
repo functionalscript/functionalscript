@@ -28,7 +28,7 @@ import {
 import { programRuntime, standIn } from './stand_in.f.js'
 import { runtime, sourceOf } from './testlib.f.js'
 import {
-    adder as adderC, applied as appliedC, callTwice as callTwiceC, viaCallback as viaCallbackC, given as givenC, constant as constantC, pair as pairC, methods as methodsC, nested as nestedC, usesModule as usesModuleC, local as localC, returned as returnedC, compose as composeC, doubler as doublerC, sameModule as sameModuleC, sameLocal as sameLocalC, listed as listedC,
+    adder as adderC, applied as appliedC, callTwice as callTwiceC, viaCallback as viaCallbackC, given as givenC, constant as constantC, pair as pairC, methods as methodsC, nested as nestedC, usesModule as usesModuleC, local as localC, returned as returnedC, compose as composeC, doubler as doublerC, sameModule as sameModuleC, sameRecursive as sameRecursiveC, recursiveLocal as recursiveLocalC, sameLocal as sameLocalC, listed as listedC,
 } from './closures.f.js'
 import {
     prepend as prependS, around as aroundS, chars as charsS, spreadCall as spreadCallS, spreadMixed as spreadMixedS, merged as mergedS, copied as copiedS, nestedSpread as nestedSpreadS, restLifted as restLiftedS, restInlined as restInlinedS, restEmpty as restEmptyS, restModule as restModuleS, forwarded as forwardedS, restCaptured as restCapturedS, swapped as swappedS, second as secondS,
@@ -1677,13 +1677,14 @@ export const proof = {
         assertEq(program('const dead = x => x >>> x + dead(x)\nexport const f = x => x'), 'fn f(p0: any) -> any =\n    p0\n\nexport f\n')
         // One that something calls is lowered, and what it holds may be refused, by its name.
         assertEq(assertError(over({}, 'const g = x => x >>> 1 + g(x)\nexport const f = x => g(x)', programRuntime)), '#h0: >>> is not in this slice')
-        // A function that calls itself, not in a loop, is refused.
-        assertEq(assertError(over({}, 'export const f = a => {\n    const g = x => 1 + g(x)\n    return g\n}', programRuntime)), 'f: a function that calls itself is not in this slice')
+        // A recursive local can escape directly or through another closure.
+        assertOk(over({}, 'export const f = a => {\n    const g = x => 1 + g(x)\n    return g\n}', programRuntime))
+        assertOk(over({}, 'export const f = a => {\n    const g = x => 1 + g(x)\n    return () => g\n}', programRuntime))
+        // Sibling closures still cannot be lifted. A frame still needs boxable captures.
         assertEq(assertError(over({}, 'export const f = n => { const a = x => x ? n : b; const b = x => x ? a : n; return a; }', programRuntime)),
             'f: a function group as a value is not in this slice')
-        // A capture of a function that calls itself, a refusal in the lifted code, which names the code, and a capture of an
-        // import that the module refuses.
-        assertEq(assertError(over({}, 'export const f = a => {\n    const g = x => 1 + g(x)\n    return () => g\n}', programRuntime)), 'f: a function that calls itself is not in this slice')
+        assertEq(assertError(over(only([['a', u(32)]], any), 'export const f = a => () => a', programRuntime)),
+            'f: an item of an array is a value of any, and item 0 is u(32)')
         assertEq(assertError(over({}, 'export const f = a => b => b >>> a', programRuntime)), '#f1: >>> is not in this slice')
         assertEq(assertError(over({}, 'export const f = a => {\n    const g = x => x\n    return g >>> g\n}', programRuntime)), 'f: >>> is not in this slice')
         assertEq(assertError(over({}, "import { x } from './y.f.js'\nexport const f = a => b => x", programRuntime)), 'f: an import of ./y.f.js is not in this slice')
@@ -1899,6 +1900,12 @@ export const proof = {
         assertEq(composeC(/** @type {(x: any) => any} */ (x => x * 3))(1), 9)
         assertEq(doublerC()(4), 8)
         assertEq(sameModuleC(), true)
+        assertEq(sameRecursiveC(), true)
+        assertStructurallySame(recursiveLocalC(), [7, 13, true, false])
+        const recursive = program('const g = x => x ? g : false\nconst alias = g\nexport const f = x => [g(x), alias(x), g]')
+        assertEq(recursive.includes('self.#v0'), true)
+        assertEq(recursive.includes('#h0(p0)'), true)
+        assertEq(recursive.includes('then\n        #self'), true)
         assertStructurallySame(sameLocalC(1), [true, 2])
         assertStructurallySame(listedC()(), [1, 2])
     },
