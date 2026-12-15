@@ -288,12 +288,12 @@ export const loopTerm = (lowerValue, lowerBlock, scope, { target, parameters, in
         return b[0] === 'error' ? b : ok(loop(label, params, b[1]))
     }
     const first = lowered(wide[1])
-    if (first[0] === 'error') { return first }
     const widened = wide[1].map(unnarrowed)
     // The checker tells whether each `continue` gives a value of its parameter's narrowed type, where a `break`
-    // before the end of the body leaves to the loop's open label.
+    // before the end of the body leaves to the loop's open label. A body that fails to lower narrowed, as where a
+    // term bound to a local holds a `continue` of a wider value, is lowered widened as well.
     const open = { ...ir, labels: [...labels, /** @type {const} */ ([outOf(label), ['open']])] }
-    const chosen = widened.every((t, j) => t === wide[1][Number(j)]) || typeOf(open)(first[1])[0] === 'ok' ? first : lowered(widened)
+    const chosen = widened.every((t, j) => t === wide[1][Number(j)]) || (first[0] === 'ok' && typeOf(open)(first[1])[0] === 'ok') ? first : lowered(widened)
     return okThen(left(scope, outOf(label), 'a loop whose breaks before the end of its body'))(chosen)
 }
 
