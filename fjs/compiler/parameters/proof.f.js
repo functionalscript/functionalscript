@@ -159,7 +159,7 @@ export const proof = {
     // trusts the supplied graph and contextual bindings, like its dispatcher.
     throw: {
         overLimit: () => interpret(['=>',maxLength + 1,[],1]),
-        arg: () => interpret(['=>',1,[],['arg',1]]),
+        arg: () => interpret(['=>',1,[],['arg',maxLength]]),
         moduleRest: () => interpret(['rest']),
         functionArgs: () => interpret(['=>',1,[],['args']]),
         functionArgsZeroArity: () => interpret(['=>',0,[],['args']]),

@@ -1,7 +1,5 @@
 # Names and Identity
 
-**Status:** implemented
-
 - A function **carries no name**. An ordinary function's EDAG is `['=>', length, slots, body]`,
   name-erased, so the function in `{ make: () => 0 }.make`, in
   `const hello = () => 0` and in `export default () => 0` is the same node,
@@ -10,8 +8,7 @@
   refused at the key of `.`, and `entry(f, 'name')` is `undefined` and
   `hasEntry(f, 'name')` `false`, since `name` is not an enumerable own
   property
-  ([reading an entry at run time](../../property-access/entries/README.md)), which is
-  the decision that retired the proposals that would have exposed a name. The
+  ([reading an entry at run time](../../property-access/entries/README.md)). The
   name a JavaScript engine gives a function it loads from the written
   output is the writer's spelling, not a result of the program
   ([principles](../../principles/README.md)).
@@ -25,25 +22,17 @@
   `(() => 1) === (() => 1)` may differ across executors. A compiler may
   use the same function for equivalent code and captures. Programs that need
   two distinguishable functions can give them different content.
-  [Function group design](../../design/function-groups.md).
 
 ## Examples
-
-The compiler demo has no programs for this page yet: its accepted and refused examples are a follow-up.
-
-The demo on this page runs [`sample.f.js`](./sample.f.js), this page's
-example as a function of one number. It compares one function with itself
-and with a separately written function of the same content, using every output
-`fjs compile` makes of it: the expression graph (EDAG), the Rust and the
-WebAssembly that Rust builds to. Its Run button calls the default export
-with `0` and `1`, as JavaScript and as WebAssembly, and shows what each call
-returned or threw.
 
 ```js
 const hello = () => 0;
 const o = { make: () => 0 };
 export default (...a) => [hello === hello, hello === o.make, [hello, o.make][Number(a[0])] === hello];
 ```
+
+In JavaScript, called with `0` it returns `[true, false, true]`; called with `1`, `[true, false, false]`.
+The second element compares two separately written functions of equal content, so an executor that shares equivalent functions may answer `true` there.
 
 ## Reference
 

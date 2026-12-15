@@ -28,7 +28,7 @@ pub fn module() -> Any {
     use nanvm_lib::vm::known_strings::SLICE as LITERAL_7;
     static LITERAL_8: StaticString = ascii("()=>\"own\"");
     static LITERAL_9: StaticString = ascii("own");
-    static LITERAL_10: StaticString = ascii("length");
+    use nanvm_lib::vm::known_strings::LENGTH as LITERAL_10;
     static LITERAL_11: StaticString = ascii("($0)=>$0(\"xyz\",1)");
     static LITERAL_12: StaticString = ascii("xyz");
     static LITERAL_13: StaticString = ascii("abc");
