@@ -8,7 +8,7 @@
 `fjs compile` writes `.js` and `.rs` from the module's value, initialized
 and precomputed, or as a `throw` of what a failing module failed with, and
 never from the program's graph
-([output](../command-line/output.md#evaluation-and-projection)).
+([output](../command-line/output/README.md#evaluation-and-projection)).
 The pages written before that describe FunctionalScript and Rust as *graph
 outputs* that evaluate nothing, and show for a constant program the text
 the graph writer gives it: an access left as an access, a spread left as a
@@ -36,7 +36,7 @@ reads an argument is not computed ahead.
 ### Tasks
 
 - [ ] Correct each page listed, and search the rest for "graph outputs".
-- [ ] Say on the [checking](../command-line/checking.md) page whether the
+- [ ] Say on the [checking](../command-line/checking/README.md) page whether the
       check of every `.f.js` evaluates what it checks. It links and does
       not evaluate today.
 

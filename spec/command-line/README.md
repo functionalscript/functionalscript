@@ -1,7 +1,5 @@
 # Command Line
 
-**Status:** implemented
-
 ```sh
 fjs compile <input> <output>
 fjs compile
@@ -11,7 +9,7 @@ fjs compile
 program. The value outputs, `.json` and `.data.js`, evaluate that program and
 write the exported value; the code outputs, FunctionalScript and Rust,
 evaluate it too and write its value with its functions; the EDAG output
-writes the program itself and evaluates nothing ([output](output.md)). So a
+writes the program itself and evaluates nothing ([output](output/README.md)). So a
 module whose evaluation fails, such as `const c = null.x; export default 1;`
 or one that imports it, compiles to no value output — the error is
 `module initialization failed`, naming the failing module — while a code
@@ -38,7 +36,7 @@ import specifiers, so `%41`, `?` and `#` are ordinary characters in them. An
 extension is matched exactly, case included: `out.JSON` names no output format
 and is refused, `out.Data.js` is a FunctionalScript name rather than a DataJS
 one, and an `in.JSON` input is read by the module parser. The command takes
-these two names, or none ([the check](checking.md)); any other count
+these two names, or none ([the check](checking/README.md)); any other count
 fails, naming no file: one with `Error: Requires 2 arguments`, and more than
 two with the first one it does not read, `Error: unexpected argument --tree`,
 rather than succeed without it.
@@ -86,23 +84,17 @@ at a U+2028 or U+2029 inside a string. A CRLF ends one line, not two.
 The JSON reader tracks no lines. A malformed `.json` document, the input or an
 import, gives in its message the UTF-16 code-unit offset reading failed at,
 counted from 0 — `/project/e.json - error: unexpected symbol at 19` — or
-`unexpected end` when the text runs out
-([parse-error-location-format](../../fjs/media/json/todo/parse-error-location-format.md)).
+`unexpected end` when the text runs out.
 
-`fjs compile` is one of several `fjs` commands; see
-[`fjs/README.md`](../../fjs/README.md) for the rest.
+`fjs compile` is one of several `fjs` commands.
 
 ## Pages
 
-- [Checking Every `.f.js`](./checking.md)
-- [Source Text](./source-text.md)
-- [File Types](./file-types.md)
-- [JSON Input](./json-input.md)
-- [Output](./output.md)
-
-## Examples
-
-No programs yet: this page's accepted and refused examples are a follow-up.
+- [Checking Every `.f.js`](./checking/README.md)
+- [Source Text](./source-text/README.md)
+- [File Types](./file-types/README.md)
+- [JSON Input](./json-input/README.md)
+- [Output](./output/README.md)
 
 ## Reference
 

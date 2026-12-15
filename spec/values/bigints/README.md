@@ -29,7 +29,7 @@ Numeric separators may occur between digits in every admitted base,
 The syntax is those integer parts and the `n`. A fraction or
 an exponent (`1.5n`, `1e3n`), a leading zero (`01n`) and an uppercase `N` are
 errors in both languages. JSON has no spelling for a `bigint`, so a `.json`
-output refuses one ([output](../../command-line/output.md)).
+output refuses one ([output](../../command-line/output/README.md)).
 
 ## Examples
 
