@@ -325,7 +325,8 @@ export const l1Helpers = {
  * binds the static to, called or read as a value: each takes and answers
  * values of `any`, but the number tests, which answer booleans, and the
  * `Math` rows, which answer floats; `Math.max`, `Math.min` and
- * `String.fromCharCode` take their arguments as an array.
+ * `String.fromCharCode` take their arguments as an array; and the common
+ * runtime's `tryFold`, the node of a fold.
  *
  * @type {Readonly<Record<string, Signature>>}
  */
@@ -346,6 +347,7 @@ export const l1Statics = {
     mathMax: signature([['args', any]], f64),
     mathMin: signature([['args', any]], f64),
     fromCharCode: signature([['args', any]], any),
+    tryFold: signature([['step', any], ['complete', any], ['source', any], ['initial', any]], any),
 }
 
 /**

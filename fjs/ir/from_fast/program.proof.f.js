@@ -33,6 +33,7 @@ import {
 import { read as readE, has as hasE, held as heldE, asValue as asValueE, passed as passedE } from './entries.f.js'
 import { readEmpty, setRead, many, asValue as asValueR } from './refmaps.f.js'
 import { properties, fromEntries as fromEntriesS, tests, maths, units, asValues as asValuesS } from './statics.f.js'
+import { sum as sumF, firstPast } from './folds.f.js'
 import {
     prepend as prependS, around as aroundS, chars as charsS, spreadCall as spreadCallS, spreadMixed as spreadMixedS, merged as mergedS, copied as copiedS, nestedSpread as nestedSpreadS, restLifted as restLiftedS, restInlined as restInlinedS, restEmpty as restEmptyS, restModule as restModuleS, forwarded as forwardedS, restCaptured as restCapturedS, swapped as swappedS, second as secondS,
 } from './spreads.f.js'
@@ -2079,6 +2080,19 @@ export const proof = {
         const read = print(withoutLinkedAny(assertOk(over({}, 'export const f = o => [Object.values, Math.max(o, 1)]\n', withBodies))))
         assertEq(read.includes('self.#helper.Object.values.value'), true)
         assertEq(read.includes('l1.mathMax('), true)
+    },
+    // The common runtime's fold, which a program binds to L1's body, as JavaScript answers it; the host proof runs
+    // the same programs as WASM. An L1 without the body refuses the fold.
+    folds: () => {
+        assertStructurallySame(sumF([1, 2]), ['done', 3])
+        assertStructurallySame(sumF('a\u{1F600}'), ['done', 2])
+        assertStructurallySame(firstPast([1, 5, 7], 2), ['found', 5, 1])
+        assertStructurallySame(firstPast([1], 2), ['done', 1])
+        const text = 'export const f = s => ((step,complete,source,initial)=>{let state=initial;for(const item of (source instanceof Array?source:[...source])){const iteration=step(item,state);if(iteration[0]){return iteration[1];}state=iteration[1];}return complete(state);})((x, t) => [false, t], t => t, s, 0)\n'
+        assertEq(assertError(over({}, text, programRuntime)), 'f: tryFold is not in this slice')
+        const four = /** @type {const} */ ([['step', any], ['complete', any], ['source', any], ['initial', any]])
+        const withBody = /** @type {const} */ ({ ...programRuntime, l1: { ...standIn, functions: [...standIn.functions, /** @type {const} */ (['tryFold', fn(four, any, get('initial'))])] } })
+        assertEq(print(withoutLinkedAny(assertOk(over({}, text, withBody)))).includes('l1.tryFold('), true)
     },
     // A loop's parameter keeps the narrowed sealed type of its first value where every round gives one of it, and is
     // of the whole sealed type where a round gives a wider value; the host proof runs lastOf and grown as WASM.

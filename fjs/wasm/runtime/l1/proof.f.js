@@ -3,7 +3,7 @@ import {
     call, get, objectSpread, toIterable,
     at, charCodeAt, entry as l1Entry, every, filter, hasEntry as l1HasEntry, refMapRead, refMapWrite, requireObjectCoercible,
     objectKeys, objectValues, objectEntries, objectFromEntries, objectIs, numberIsFinite, numberIsNaN, numberIsInteger,
-    numberIsSafeInteger, mathAbs, mathTrunc, mathFloor, mathCeil, mathMax, mathMin, fromCharCode, toIntegerOrInfinity,
+    numberIsSafeInteger, mathAbs, mathTrunc, mathFloor, mathCeil, mathMax, mathMin, fromCharCode, tryFold, toIntegerOrInfinity,
     add, bitwiseAnd, divide, greaterThan, greaterThanOrEqual, lessThan, lessThanOrEqual, multiply, negate, remainder,
     number, shiftRight, subtract,
     functionText, stringEquals, stringLess, strictEquals, toBoolean, toNumber, toNumeric,
@@ -377,6 +377,23 @@ export const proof = {
         for (const e of pairsOf) { same(objectFromEntries(e), Object.fromEntries(/** @type {never} */ (e)), `${e.length} entries`) }
         same(objectFromEntries('') , {}, 'empty string')
     },
+    // `tryFold` answers as the common runtime's body: a stop's result at once, else `complete` of the last state.
+    tryFold: () => {
+        /** @type {(x: unknown, s: unknown) => readonly [boolean, unknown]} */
+        const sum = (x, s) => [false, /** @type {number} */ (s) + /** @type {number} */ (x)]
+        /** @type {(x: unknown, s: unknown) => readonly [boolean, unknown]} */
+        const firstBig = (x, s) => /** @type {number} */ (x) > 2 ? [true, ['found', x, s]] : [false, /** @type {number} */ (s) + 1]
+        /** @type {(s: unknown) => unknown} */
+        const done = s => ['done', s]
+        assertStructurallySame(tryFold(sum, done, [1, 2, 3], 0), ['done', 6])
+        assertStructurallySame(tryFold(firstBig, done, [1, 5, 7], 0), ['found', 5, 1])
+        assertStructurallySame(tryFold(firstBig, done, [], 9), ['done', 9])
+        /** @type {(x: unknown, s: unknown) => readonly [boolean, unknown]} */
+        const collect = (x, s) => [false, [.../** @type {unknown[]} */ (s), x]]
+        assertStructurallySame(tryFold(collect, done, 'a\u{1F600}', []), ['done', ['a', '\u{1F600}']])
+        // a truthy tag stops, as the runtime's `if` reads it
+        assertEq(tryFold(() => [1, 'one'], done, [0], 0), 'one')
+    },
     throw: {
         entryUndefined: () => { l1Entry(undefined, 'a') },
         refMapKey: () => { refMapWrite(undefined, 1, 'a') },
@@ -391,6 +408,8 @@ export const proof = {
         mathMaxBigint: () => { mathMax([1n]) },
         fromCharCodeNotArray: () => { fromCharCode(0x61) },
         fromCharCodeBigInt: () => { fromCharCode([1n]) },
+        tryFoldSource: () => { tryFold(f, f, 1, 0) },
+        tryFoldStep: () => { tryFold(1, f, [1], 0) },
         entryNull: () => { l1Entry(null, 'a') },
         hasEntryNull: () => { l1HasEntry(null, 'a') },
         entryKey: () => { l1Entry({}, { toString: () => ({}), valueOf: () => ({}) }) },
