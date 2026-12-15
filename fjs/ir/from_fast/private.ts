@@ -21,7 +21,7 @@ import type { ConstantOf, OpName, Scope, Term, Type } from '../types.ts'
 export type _Meaning =
     | readonly ['local', name: string]
     | readonly ['term', Term]
-    | readonly ['function', name: string]
+    | readonly ['function', name: string, shared: string | null]
     | readonly ['inline', FastFunction]
     | readonly ['closure', FastFunction, name: string]
     | readonly ['module', FastFunction]
@@ -59,6 +59,7 @@ export type _Lowered = readonly [BindingId, Result<readonly [name: string, Const
 
 /** What every term of a module sees: the signatures of its functions, the interfaces it imports and the types of the constants that it may read. */
 export type _Context = {
+    readonly functionOf: (name: string, f: FastFunction) => _Meaning
     readonly functions: Scope['functions']
     readonly imports: Scope['imports']
     readonly constants: readonly (readonly [name: string, Type])[]
