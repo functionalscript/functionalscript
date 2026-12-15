@@ -1447,8 +1447,7 @@ const value = (scope, v) => {
         case 'tryFold': {
             // The common runtime's fold: a call of L1's body of its four operands, in their order.
             if (!scope.ir.functions.some(([k]) => k === 'l1.tryFold')) { return no('tryFold is not in this slice') }
-            const xs = values(value, scope, [v[1], v[2], v[3], v[4]])
-            return xs[0] === 'error' ? xs : ok(call('self', 'l1.tryFold', boxedFor(scope, 'l1.tryFold', xs[1])))
+            return mapOk(/** @type {(xs: readonly Term[]) => Term} */ (xs => call('self', 'l1.tryFold', boxedFor(scope, 'l1.tryFold', xs))))(values(value, scope, [v[1], v[2], v[3], v[4]]))
         }
         default: {
             if (!boundHelpers.includes(v[0])) { return no(`${v[0]} is not in this slice`) }
