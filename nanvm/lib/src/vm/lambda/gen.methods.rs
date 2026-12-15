@@ -202,16 +202,18 @@ pub mod member_functions {
     };
 }
 
+use crate::vm::{StaticString, known_strings};
+
 /// Admitted pairs whose ordinary member resolution requires a runtime implementation.
 #[rustfmt::skip]
-pub const RUNTIME_ONLY: &[(&str, &str)] = &[
-    ("Array", "concat"),
-    ("Array", "map"),
-    ("Array", "reduce"),
-    ("Array", "reduceRight"),
-    ("String", "codePointAt"),
-    ("String", "concat"),
-    ("String", "startsWith"),
+pub const RUNTIME_ONLY: &[(&str, &StaticString)] = &[
+    ("Array", &known_strings::CONCAT),
+    ("Array", &known_strings::MAP),
+    ("Array", &known_strings::REDUCE),
+    ("Array", &known_strings::REDUCE_RIGHT),
+    ("String", &known_strings::CODE_POINT_AT),
+    ("String", &known_strings::CONCAT),
+    ("String", &known_strings::STARTS_WITH),
 ];
 
 #[cfg(test)]

@@ -18,7 +18,7 @@ pub fn module() -> Any {
     static LITERAL_1: StaticString = ascii("actual");
     static LITERAL_2: StaticString = ascii("default");
     static LITERAL_3: StaticString = utf16(&[97, 55357, 56832]);
-    static LITERAL_4: StaticString = ascii("length");
+    use nanvm_lib::vm::known_strings::LENGTH as LITERAL_4;
     static LITERAL_5: StaticString = ascii("expected");
     static LITERAL_6: StaticString = ascii("a");
     static LITERAL_7: StaticString = utf16(&[55357, 56832]);

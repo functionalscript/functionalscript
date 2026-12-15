@@ -1,7 +1,5 @@
 # Property Access
 
-**Status:** implemented
-
 ```js
 const cfg = { ports: [80, 443] };
 export default [cfg.ports[0], cfg["ports"].length];
@@ -27,7 +25,7 @@ The key is a constant — an [identifier](../lexical/identifiers/README.md) afte
 written string or unsigned numeric literal in brackets — and `0` and `"0"` name the same element,
 as in JavaScript. A numeric literal names the string JavaScript's `String`
 gives its number, which is the number's
-[normalized DataJS](../datajs/README.md#normalized-form) spelling: `a[1.0]`,
+normalized DataJS spelling: `a[1.0]`,
 `a[1e0]` and `a[0.1e1]` are `a["1"]`, `o[1e21]` is `o["1e+21"]`, `o[1e-7]`
 is `o["1e-7"]`, and `o[1e400]`, a literal that overflows, is
 `o["Infinity"]` — a key the FunctionalScript (`.js`) output refuses to write
@@ -62,25 +60,21 @@ with `.b` on the next line are each `a.b`, as JavaScript reads them.
 
 FunctionalScript has no prototype chains, so a name a built-in prototype
 gives a value — `push`, `toString`, `valueOf`, `constructor`, `__proto__`
-and the rest, listed in [`fjs/js/prototype`](../../fjs/js/prototype/module.f.js)
-— is a **compilation error** as the key of an access, in either spelling,
+and the rest — is a **compilation error** as the key of an access, in either spelling,
 `o.toString` or `o["toString"]` (`prohibited property name`): JavaScript
 would find a function there and this language nothing, and a module must
 mean one thing in both. The rule refuses reading such a name, not owning it:
 an object literal may hold one, `{ toString: 1 }`
 ([property keys](../values/objects/README.md#property-keys)). `length` is the exception, since an
-array, a string and a function own it. The rules are
-[property-accessor](../todo/2330-property-accessor.md)'s. The same names
+array, a string and a function own it. The same names
 are refused as the key of `"k" in o`, the presence check, with the same
 exemption: `length` is a key there as it is here, `"length" in []` being
 `true` as in JavaScript ([`in`](../operators/in/README.md)).
 
 A method call has a rule of its own. `a.push(1)`, `a.valueOf()` and the
-other member functions
-[`fjs/js/prototype`](../../fjs/js/prototype/module.f.js)'s `prohibitedCalls`
-names are compilation errors (`prohibited member function`) — one row per
-name, with the reason, in [its README](../../fjs/js/prototype/README.md). Every
-other prototype name but `length` is on its `allowedCalls`, and a call of one
+other member functions the compiler lists as prohibited calls are compilation
+errors (`prohibited member function`), each with its own reason. Every
+other prototype name but `length` is on the allowed calls, and a call of one
 — `a.toString()`, `[1, 2].at(0)`, `a.map(f)` — calls the receiver type's
 built-in, as in JavaScript, an own property of the name shadowing the
 built-in and a type without one throwing as JavaScript does. The read stays
@@ -89,6 +83,12 @@ that only fails. `length` is on neither list: `a.length(1)` calls whatever
 `a` owns there, as JavaScript does, so a function an object holds under
 `length` is called, and anything else — an array's, a string's or a
 function's `length` is a number — throws the `TypeError` JavaScript throws.
+
+A unary plus is a numeric index too, `a[+x]` and `a?.[+x]`: `+x` is a number
+or a throw, a BigInt being what it throws on. The key keeps the numeric-index
+wrapper every numeric key has, around the unary-plus operand, the EDAG's
+`['.', a, ['Number', ['+', x]]]`; `+x` is not lowered as `Number(x)`, so the
+BigInt still throws.
 
 ## Pages
 
@@ -103,27 +103,14 @@ Refused by design, each page showing what `fjs compile` prints and what to write
 
 ## Examples
 
-The compiler demo offers the programs `index` in [`module.f.js`](./module.f.js), each with its real output.
-
-The demo on this page runs [`sample.f.js`](./sample.f.js), this page's
-example as a function of one number — a property read with `.`, a computed
-index, and a string key — with every output `fjs compile` makes of it: the
-expression graph (EDAG), the Rust and the WebAssembly that Rust builds to.
-Its Run button calls the default export with `0` and `1`, as JavaScript and
-as WebAssembly, and shows what each call returned or threw.
-
 ```js
 const cfg = { ports: [80, 443] };
 export default (...a) => [cfg.ports[Number(a[0])], cfg["ports"].length];
 ```
 
+Called with `0` it returns `[80, 2]`; called with `1`, `[443, 2]`.
+
 ## Reference
 
 - ECMA-262: [Property accessors](https://tc39.es/ecma262/#sec-property-accessors)
 - MDN: <https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/Property_accessors>
-
-A unary plus is a numeric index too, `a[+x]` and `a?.[+x]`: `+x` is a number
-or a throw, a BigInt being what it throws on. The key keeps the numeric-index
-wrapper every numeric key has, around the unary-plus operand, the EDAG's
-`['.', a, ['Number', ['+', x]]]`; `+x` is not lowered as `Number(x)`, so the
-BigInt still throws.

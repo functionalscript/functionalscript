@@ -661,6 +661,13 @@ export const proof = {
         const fn = /** @type {FastFunction} */ ({ target, parameters: [a], rest: b, self: c, captures: [], body })
         assertStructurallySame(fromFast(result(['function', fn])), ['=>', 1, [], ['[]', [['arg', 0], ['rest'], ['self']]]])
         assertStructurallySame(fromFast(result(['function', { ...fn, parameters: [], rest: null, self: null, body: result(1) }])), ['=>', 0, [], 1])
+        // a parameter is its argument whatever the function's `length`,
+        // which is the count the function names where it names one
+        const late = /** @type {FastFunction} */ ({ target, parameters: [a, b, c], rest: null, self: null, captures: [], body })
+        assertStructurallySame(fromFast(result(['function', late])), ['=>', 3, [], ['[]', [['arg', 0], ['arg', 1], ['arg', 2]]]])
+        assertStructurallySame(fromFast(result(['function', { ...late, length: 1 }])), ['=>', 1, [], ['[]', [['arg', 0], ['arg', 1], ['arg', 2]]]])
+        assertStructurallySame(evaluate(['()', fromFast(result(['function', { ...late, length: 0 }])), [1, 2]]), [1, 2, undefined])
+        assertEq(evaluate(['.', fromFast(result(['function', { ...late, length: 0 }])), 'length']), 0)
         const outer = id(36)
         const left = id(37)
         const right = id(38)

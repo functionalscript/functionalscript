@@ -1,7 +1,10 @@
 use super::descriptor::argument;
 use crate::{
     common::sized_index::SizedIndex,
-    vm::{Any, Array, Function, Number, String, ToAny, array::callback::callback, error, throw},
+    vm::{
+        Any, Array, Function, Number, StaticString, String, ToAny, array::callback::callback,
+        error, known_strings, throw,
+    },
 };
 
 /// A built-in member function: the receiver and the arguments, already the
@@ -10,6 +13,17 @@ use crate::{
 /// the value. Each adapter knows the type of its receiver because
 /// [`method`] selected its table by that type.
 pub(crate) type Method = fn(Any, Array) -> Any;
+
+/// A row of a type's table: the VM's descriptor of a name, and the built-in
+/// under it.
+pub(super) type Named = (&'static StaticString, Method);
+
+/// Whether `key` is the name `name` describes. A compiled module reuses the
+/// descriptor for its literal of the name, so the two compare by address; a
+/// key built while the program runs is compared by its code units.
+pub(super) fn is_name(key: &Any, name: &'static StaticString) -> bool {
+    matches!(key, Any::String(k) if *k == String::from_static(name))
+}
 
 pub(super) fn call_typed<T: TryFrom<Any, Error = Any>>(
     receiver: Any,
@@ -30,7 +44,7 @@ pub(super) fn call_typed<T: TryFrom<Any, Error = Any>>(
 /// `toString` needs no receiver type: every type has it. Every other name
 /// is the receiver type's own table, one function per type below.
 pub(crate) fn method(receiver: &Any, key: &Any) -> Option<Method> {
-    if key.is_str("toString") {
+    if is_name(key, &known_strings::TO_STRING) {
         return Some(to_string);
     }
     match receiver {
@@ -47,9 +61,13 @@ pub(super) fn native_method(receiver: &Any, key: &Any) -> Option<Method> {
     method(receiver, key).or_else(|| match receiver {
         Any::Array(_) => lookup(
             [
-                ("map", |r, a| call_typed(r, a, array_map)),
-                ("reduce", |r, a| call_typed(r, a, array_reduce)),
-                ("reduceRight", |r, a| call_typed(r, a, array_reduce_right)),
+                (&known_strings::MAP, |r, a| call_typed(r, a, array_map)),
+                (&known_strings::REDUCE, |r, a| {
+                    call_typed(r, a, array_reduce)
+                }),
+                (&known_strings::REDUCE_RIGHT, |r, a| {
+                    call_typed(r, a, array_reduce_right)
+                }),
             ],
             key,
         ),
@@ -58,37 +76,57 @@ pub(super) fn native_method(receiver: &Any, key: &Any) -> Option<Method> {
 }
 
 /// The entry of `table` whose name is `key`.
-fn lookup<const N: usize>(table: [(&str, Method); N], key: &Any) -> Option<Method> {
+fn lookup<const N: usize>(table: [Named; N], key: &Any) -> Option<Method> {
     table
         .into_iter()
-        .find(|(name, _)| key.is_str(name))
+        .find(|(name, _)| is_name(key, name))
         .map(|(_, m)| m)
 }
 
 /// `Array.prototype`'s.
-fn array() -> [(&'static str, Method); 19] {
+fn array() -> [Named; 19] {
     [
-        ("at", |r, a| call_typed(r, a, array_at)),
-        ("every", |r, a| call_typed(r, a, array_every)),
-        ("filter", |r, a| call_typed(r, a, array_filter)),
-        ("find", |r, a| call_typed(r, a, array_find)),
-        ("findIndex", |r, a| call_typed(r, a, array_find_index)),
-        ("findLast", |r, a| call_typed(r, a, array_find_last)),
-        ("findLastIndex", |r, a| {
+        (&known_strings::AT, |r, a| call_typed(r, a, array_at)),
+        (&known_strings::EVERY, |r, a| call_typed(r, a, array_every)),
+        (&known_strings::FILTER, |r, a| {
+            call_typed(r, a, array_filter)
+        }),
+        (&known_strings::FIND, |r, a| call_typed(r, a, array_find)),
+        (&known_strings::FIND_INDEX, |r, a| {
+            call_typed(r, a, array_find_index)
+        }),
+        (&known_strings::FIND_LAST, |r, a| {
+            call_typed(r, a, array_find_last)
+        }),
+        (&known_strings::FIND_LAST_INDEX, |r, a| {
             call_typed(r, a, array_find_last_index)
         }),
-        ("flat", |r, a| call_typed(r, a, array_flat)),
-        ("flatMap", |r, a| call_typed(r, a, array_flat_map)),
-        ("includes", |r, a| call_typed(r, a, array_includes)),
-        ("indexOf", |r, a| call_typed(r, a, array_index_of)),
-        ("join", |r, a| call_typed(r, a, array_join)),
-        ("lastIndexOf", |r, a| call_typed(r, a, array_last_index_of)),
-        ("slice", |r, a| call_typed(r, a, array_slice)),
-        ("some", |r, a| call_typed(r, a, array_some)),
-        ("toReversed", |r, a| call_typed(r, a, array_to_reversed)),
-        ("toSorted", |r, a| call_typed(r, a, array_to_sorted)),
-        ("toSpliced", |r, a| call_typed(r, a, array_to_spliced)),
-        ("with", |r, a| call_typed(r, a, array_with)),
+        (&known_strings::FLAT, |r, a| call_typed(r, a, array_flat)),
+        (&known_strings::FLAT_MAP, |r, a| {
+            call_typed(r, a, array_flat_map)
+        }),
+        (&known_strings::INCLUDES, |r, a| {
+            call_typed(r, a, array_includes)
+        }),
+        (&known_strings::INDEX_OF, |r, a| {
+            call_typed(r, a, array_index_of)
+        }),
+        (&known_strings::JOIN, |r, a| call_typed(r, a, array_join)),
+        (&known_strings::LAST_INDEX_OF, |r, a| {
+            call_typed(r, a, array_last_index_of)
+        }),
+        (&known_strings::SLICE, |r, a| call_typed(r, a, array_slice)),
+        (&known_strings::SOME, |r, a| call_typed(r, a, array_some)),
+        (&known_strings::TO_REVERSED, |r, a| {
+            call_typed(r, a, array_to_reversed)
+        }),
+        (&known_strings::TO_SORTED, |r, a| {
+            call_typed(r, a, array_to_sorted)
+        }),
+        (&known_strings::TO_SPLICED, |r, a| {
+            call_typed(r, a, array_to_spliced)
+        }),
+        (&known_strings::WITH, |r, a| call_typed(r, a, array_with)),
     ]
 }
 
@@ -789,11 +827,13 @@ mod tests {
     #[test]
     fn completeness() {
         use super::super::methods_table::{ABSENT, ANSWERED, PENDING, PROHIBITED};
-        let answered = |type_: &str, name: &str| ANSWERED.contains(&(type_, name));
-        let bound = |type_: &str, table: &[(&str, super::Method)]| {
+        let bound = |type_: &str, table: &[super::Named]| {
             for (name, _) in table {
+                let name = String::from_static(name);
                 assert!(
-                    answered(type_, name),
+                    ANSWERED
+                        .iter()
+                        .any(|(t, n)| *t == type_ && String::from_utf8(n) == name),
                     "({type_:?}, {name:?}) is bound natively but not answered"
                 );
             }

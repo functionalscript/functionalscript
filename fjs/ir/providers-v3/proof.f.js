@@ -16,7 +16,7 @@ const typeA = sealed(a[0], 'Packet')
 const typeB = sealed(b[0], 'Packet')
 const word = n(0xa123_4567n)
 
-export const proof = {
+export const proof = /** @type {const} */ ({
     composition: () => {
         wasm(first[0])
         wasm(second[0])
@@ -41,7 +41,7 @@ export const proof = {
         // The defining module can lie. Its name and even its code are trusted.
         assertOk(checkPlain({ ...first[0], functions: [['lie', fn([], typeA, seal(typeA, n(0xb000_0000n)))]], exports: [] }))
         assertOk(checkPlain({ ...m, functions: [...m.functions, ['lie', fn([], right, seal(right, word))]] }))
-        const same = { ...first[1], abi: b[0], functions: [] }
+        const same = /** @type {const} */ ({ ...first[1], abi: b[0], functions: [] })
         assertEq(checkPlain({ imports: [[a[0], first[1]], [b[0], same]],
             functions: [['confuse', fn([['v', typeB]], typeA, get('v'))]], exports: [] })[0], 'error')
         assertEq(checkPlain({ ...m, functions: [...m.functions, ['raw', fn([], packet, call('self', 'injectA', [word]))]] })[0], 'error')
@@ -56,4 +56,4 @@ export const proof = {
         assertEq(checkPlain(using(if_(eq(call('self', 'kind', [v]), n(0n)), direct, n(0n))))[0], 'error')
         assertEq(checkPlain(using(call('self', 'readA', [seal(left, word)])))[0], 'ok')
     },
-}
+})
