@@ -22,7 +22,7 @@ pub fn module() -> Any {
     static LITERAL_4: StaticString = ascii("($0,$1,$2)=>$0.slice($1,$2)");
     static LITERAL_5: StaticString = ascii("function encodeURIComponent() { [native code] }");
     use nanvm_lib::vm::known_strings::EMPTY as LITERAL_6;
-    static LITERAL_7: StaticString = ascii("length");
+    use nanvm_lib::vm::known_strings::LENGTH as LITERAL_7;
     static LITERAL_8: StaticString = ascii("encodeURIComponent: unpaired surrogate");
     let (runtime, builtin_encode_uricomponent) = {
         static FUNCTION_75: StaticFunction = StaticFunction { code: { fn fjs_75(_self: &Function, _args: Values<'_>) -> Any { (String::from_static(&LITERAL_1).to_any() + Any::dot_index(&String::from_static(&LITERAL_2).to_any(), Index::Number(Any::number_value(Any::argument(_args, 0) >> f64_any(0x4010000000000000)))).end().to_string().to_any()) + Any::dot_index(&String::from_static(&LITERAL_2).to_any(), Index::Number(Any::number_value(Any::argument(_args, 0) & f64_any(0x402e000000000000)))).end().to_string().to_any() } fjs_75 }, length: 1, text: Some(&LITERAL_0) };

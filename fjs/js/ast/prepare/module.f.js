@@ -379,8 +379,8 @@ const functionValue = (prepareBlock, prepareValue, source, context) => call(() =
             ? { ...body.value, exit: /** @type {Exit} */ (['return', value.target, result]) } : body.value
         // field by field: the normalized function may carry the one its
         // text is written from, which is not this prepared function's
-        const { group, target, parameters, rest, self } = value
-        return done({ value: { ...group === undefined ? {} : { group }, target, parameters, rest, self, captures, body: completed, ...text }, statements: prepared.statements, next: body.next })
+        const { group, target, parameters, length, rest, self } = value
+        return done({ value: { ...group === undefined ? {} : { group }, target, parameters, ...length === undefined ? {} : { length }, rest, self, captures, body: completed, ...text }, statements: prepared.statements, next: body.next })
     })
     })
 })

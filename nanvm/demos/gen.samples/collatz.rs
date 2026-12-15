@@ -27,7 +27,7 @@ pub fn module() -> Any {
     static LITERAL_9: StaticString = ascii(" and takes ");
     static LITERAL_10: StaticString = ascii(" steps\n");
     static LITERAL_11: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000001]);
-    static LITERAL_12: StaticString = ascii("length");
+    use nanvm_lib::vm::known_strings::LENGTH as LITERAL_12;
     static LITERAL_13: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000002]);
     static LITERAL_14: StaticBigInt = bigint(Sign::Positive, &[]);
     static LITERAL_15: StaticString = ascii("continuation");

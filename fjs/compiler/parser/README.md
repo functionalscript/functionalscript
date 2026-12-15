@@ -299,7 +299,7 @@ the first are values the fold reads as targets, each with an optional
 default, `= value` — targets outright after a default, `names` — and a
 final rest name is allowed after them; it takes no default and
 cannot be followed by another parameter or a comma. The parameters from
-the first default on are the fold's to read from the rest array, landing
+the first default on are past the function's `length`, landing
 in the function's own scope before its body
 ([spec: functions](../../../spec/functions/README.md)). The
 no-newline rule before `=>` is the fold's, not the grammar's: trivia is no
