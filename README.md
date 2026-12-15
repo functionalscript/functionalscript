@@ -48,7 +48,7 @@ value with its functions: what can be computed ahead of time is computed, so
 `export default 5;`, and a module that fails is written as a `throw` of what
 it failed with. The graph output, `.edag.data.js`, evaluates nothing: it
 writes the program as written, its functions, calls and operators as nodes.
-See the [output contracts and limits](spec/command-line/output.md).
+See the [output contracts and limits](spec/command-line/output/README.md).
 
 ```js
 // m.f.js
@@ -85,7 +85,7 @@ where each reference reaches it, as `JSON.stringify` does:
 ```
 
 [The specification](./spec/README.md) is the reference for what the compiler
-accepts, and its [Output](spec/command-line/output.md) section says what each
+accepts, and its [Output](spec/command-line/output/README.md) section says what each
 output writes or refuses.
 
 ### The `fjs` CLI
