@@ -9,9 +9,9 @@
  * @module
  */
 
-const none = { checked: 0, refused: 0, linked: null }
+const none = /** @type {const} */ ({ checked: 0, refused: 0, linked: null })
 
-const nested = { inner: { a: 1, b: true }, name: 'n' }
+const nested = /** @type {const} */ ({ inner: { a: 1, b: true }, name: 'n' })
 
 /** The constant with the argument. @type {(x: any) => unknown} */
 export const withNone = x => [none, x]
@@ -30,3 +30,12 @@ const pair = (a, b) => [a, b]
 
 /** An object literal of a boolean as an argument of a module function. @type {(x: any) => unknown} */
 export const viaHelper = x => pair(x, { flag: true })
+
+/** @type {(a: any) => readonly unknown[]} */
+const twice = a => [a, a]
+
+/** An object literal that an inlined function uses twice: the same object each time. @type {() => unknown} */
+export const sameTwice = () => {
+    const xs = twice({ n: 1 })
+    return [xs, xs[0] === xs[1]]
+}
