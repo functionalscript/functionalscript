@@ -71,3 +71,12 @@ export const sameInLoop = () => {
     const xs = repeat({ n: 1 })
     return xs[0] === xs[1]
 }
+
+/** @type {(a: unknown) => { readonly left: unknown, readonly right: unknown }} */
+const wrap = a => ({ left: a, right: a })
+
+/** An object literal that an inlined function returns twice in a record, which the caller then boxes: the same object at each field. @type {() => unknown} */
+export const sameReturned = () => {
+    const xs = [wrap({ n: 1 })]
+    return xs[0].left === xs[0].right
+}

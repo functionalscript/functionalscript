@@ -547,10 +547,11 @@ const inline = (lowerValue, scope, f, vs, resolve) => {
     return settled(lowerValue, scope, given, (s, xs) => {
         const plain = applied(s, xs)
         if (plain[0] === 'error' || !linking(s)) { return plain }
-        // A record literal, or one among its fields, boxed at more than one use or in a loop is built as its object once instead.
+        // A record literal, or one among its fields, boxed at more than one use or in a loop, or held whole at more
+        // than one, where a later use may box each, is built as its object once instead.
         const twice = xs.some(x => recordsIn(x).some(r => {
             const o = objectOfRecord(s, r)
-            return o !== null && holding(o)(plain[1]) > 1
+            return o !== null && (holding(o)(plain[1]) > 1 || holding(r)(plain[1]) > 1)
         }))
         return twice ? objectsOnce(s, xs, applied) : plain
     })
