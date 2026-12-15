@@ -108,6 +108,12 @@ export type Imports = {
     readonly text: (f: bigint) => bigint
     readonly throw: (v: bigint) => void
     readonly frame: (self: bigint, i: number) => bigint
+    readonly fn_dup: (b: bigint) => bigint
+    readonly fn_drop: (b: bigint) => void
+    readonly fn_same: (a: bigint, b: bigint) => 0 | 1
+    readonly fn_length: (h: bigint) => number
+    readonly fn_text: (f: bigint) => bigint
+    readonly fn_call: (f: bigint, args: bigint) => bigint
 }
 
 /**

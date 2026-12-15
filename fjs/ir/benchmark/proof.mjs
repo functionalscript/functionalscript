@@ -2,7 +2,7 @@
  * The import budget of the runtime written in the IR: for each benchmark
  * program, the functions of NaNVM's ABI, `fjs:l0` and `fjs:l1-native`, that
  * it still calls, once it is lowered and linked as a program is. The proof
- * runs each program on the counting host, whose imports have NaNVM's names,
+ * runs each program on the JavaScript host, whose imports have the contract names,
  * records every import that the program calls, from its `init` to its
  * result, and refuses both a call that the budget leaves out and a name in
  * the budget that the program no longer calls. So the budget only moves
@@ -23,8 +23,8 @@ import { check } from '../check/module.f.js'
 import { lower } from '../from_fast/module.f.js'
 import { errorTable } from '../from_fast/link/module.f.js'
 import { l1Runtime, l1Whole, sourceOf } from '../from_fast/testlib.f.js'
-import { admitHostObjects, counting, dropAdmitted, keepFunction } from '../l0/host/count/module.mjs'
-import { load, loadAdmitting } from '../l0/host/load.mjs'
+import { admitHostObjects, jsHost, dropAdmitted, keepFunction } from '../host/js/module.mjs'
+import { loadAdmitting, loadProgram } from '../l0/host/load.mjs'
 import { lifetime } from '../lifetime/module.f.js'
 import { emitB } from '../runtime/string/short.f.js'
 import { host as nativeHost } from '../native/host/module.mjs'
@@ -56,7 +56,7 @@ const budgets = [
     ['fib', [70], []],
     ['readFields', [{ x: 2, y: 3 }, 10_000], []],
     // a host callee borrows the IR array of its arguments and reads it through exports (no-Rust 7b1): only the call
-    ['callMany', [(/** @type {number} */ a, /** @type {number} */ b) => a + b, 1_000], ['l0.call']],
+    ['callMany', [(/** @type {number} */ a, /** @type {number} */ b) => a + b, 1_000], ['l0.fn_call']],
     // function values in the IR heap by default: a function that the program makes calls no Rust
     ['callLocal', [1_000], []],
     ['shortOps', ['a', 10_000], []],
@@ -107,9 +107,9 @@ const refusing = (prefix, imports, refused) => Object.fromEntries(Object.entries
  */
 const runRefusing = (compiled, name, args, refused) => {
     const { data, scratch, entries } = layoutOf(compiled)
-    const h = counting([], data, entries, emitB, scratch)
+    const h = jsHost([], data, entries, emitB, scratch)
     const { exports } = new WebAssembly.Instance(compiled, {
-        'fjs:l0': refusing('l0', h.imports, refused),
+        'fjs:host': refusing('l0', h.imports, refused),
         'fjs:l1-native': refusing('native', nativeHost(h.read, h.made ?? h.own, h.fail), refused),
     })
     h.bind?.(exports)
@@ -140,9 +140,9 @@ const runRefusing = (compiled, name, args, refused) => {
 const within = (compiled, list) => {
     assertEq(initBudget.length, 0)
     const { data, scratch, entries } = layoutOf(compiled)
-    const h = counting([], data, entries, emitB, scratch)
+    const h = jsHost([], data, entries, emitB, scratch)
     const { exports } = new WebAssembly.Instance(compiled, {
-        'fjs:l0': refusing('l0', h.imports, () => true),
+        'fjs:host': refusing('l0', h.imports, () => true),
         'fjs:l1-native': refusing('native', nativeHost(h.read, h.made ?? h.own, h.fail), () => true),
     })
     if (typeof exports.init === 'function') { exports.init() }
@@ -158,16 +158,16 @@ const within = (compiled, list) => {
  * The functions that the programs import, all of them, by interface ABI
  * and name: a module imports only the functions of an interface that it
  * reaches (no-Rust 7d1), so this is what step 7 has left to retire: since
- * S2 step 2b only the host's references (`dup_ref`, `drop_ref`) and its
- * functions (`length`, `call`, `text`), which are host capabilities. The
+ * S2 step 2b only the host's references (`fn_dup`, `fn_drop`) and its
+ * functions (`fn_length`, `fn_call`, `fn_text`), which are host capabilities. The
  * memory, the table and their bases are the loader's, which stay.
  *
  * @type {readonly string[]}
  */
 const staticImports = [
-    'fjs:l0.dup_ref', 'fjs:l0.drop_ref',
-    'fjs:l0.length', 'fjs:l0.call', 'fjs:l0.text',
-    'fjs:l0.memory', 'fjs:l0.table', 'fjs:l0.data_base', 'fjs:l0.table_base',
+    'fjs:host.fn_dup', 'fjs:host.fn_drop',
+    'fjs:host.fn_length', 'fjs:host.fn_call', 'fjs:host.fn_text',
+    'fjs:host.memory', 'fjs:host.table', 'fjs:host.data_base', 'fjs:host.table_base',
 ]
 
 /**
@@ -200,12 +200,12 @@ const exitCompiled = () => {
 }
 
 /**
- * A counting host of the loader's whose imports that `compiled` takes refuse
+ * A JavaScript host of the loader's whose imports that `compiled` takes refuse
  * every call until `open` lets the names of a budget through: the loader's
  * start-up and admission run with every import refused. The host's own
  * use of its functions (`drop` of a result it read) is not the program's.
  *
- * @type {(compiled: WebAssembly.Module) => { readonly factory: Parameters<typeof load>[0], readonly open: (budget: readonly string[]) => void }}
+ * @type {(compiled: WebAssembly.Module) => { readonly factory: Parameters<typeof loadProgram>[0], readonly open: (budget: readonly string[]) => void }}
  */
 const gated = compiled => {
     const taken = WebAssembly.Module.imports(compiled).map(i => `l0.${i.name}`)
@@ -213,7 +213,7 @@ const gated = compiled => {
     let allowed = []
     return {
         factory: (values, { data, scratch, entries }) => {
-            const h = counting(values, data, entries, emitB, scratch)
+            const h = jsHost(values, data, entries, emitB, scratch)
             /** @type {(k: string, f: unknown) => unknown} */
             const gate = (k, f) => typeof f !== 'function' || !taken.includes(`l0.${k}`) ? f : (/** @type {readonly unknown[]} */ ...xs) => {
                 // a call outside the open budget is refused
@@ -236,9 +236,9 @@ const gated = compiled => {
  * @type {(compiled: WebAssembly.Module) => void}
  */
 const exitRun = compiled => {
-    // every import is the loader's: `fjs:l0`, which the counting host provides; no `fjs:l1-native` row is left
-    const names = Object.keys(counting([]).imports)
-    assertEq(WebAssembly.Module.imports(compiled).filter(i => i.module !== 'fjs:l0' || !names.includes(i.name)).map(i => `${i.module}.${i.name}`).join(), '')
+    // every import is the loader's: `fjs:host`, which the JavaScript host provides; no `fjs:l1-native` row is left
+    const names = Object.keys(jsHost([]).imports)
+    assertEq(WebAssembly.Module.imports(compiled).filter(i => i.module !== 'fjs:host' || !names.includes(i.name)).map(i => `${i.module}.${i.name}`).join(), '')
     for (const [name, args, budget] of budgets) {
         const { factory, open } = gated(compiled)
         const { exports, host, first, release } = loadAdmitting(factory)(compiled, args)
@@ -257,11 +257,11 @@ export const proof = {
     exitBoundary: () => {
         const compiled = exitCompiled()
         const { factory, open } = gated(compiled)
-        const { exports, host } = load(factory)(compiled)
+        const { exports, host } = loadProgram(factory)(compiled)
         /** @type {(name: string) => (...xs: readonly bigint[]) => bigint} */
         const f = name => /** @type {(...xs: readonly bigint[]) => bigint} */ (exports[name])
         // a function of the host's that the program calls
-        open(['l0.call'])
+        open(['l0.fn_call'])
         const g = host.own((/** @type {number} */ x) => x * 2)
         const r = f('apply')(g, host.own(21))
         host.imports.drop(g)

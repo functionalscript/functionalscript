@@ -1,7 +1,5 @@
 # `in`
 
-**Status:** implemented
-
 ```js
 export default "x" in { x: 1 };
 ```
@@ -28,8 +26,7 @@ vanishes, and nothing else: a number, a name, an operator's result or an
 run time is `hasEntry`'s to test
 ([`in` with a computed key](./computed-key/README.md)). The literal may not
 name a property a built-in prototype gives a value — `toString`, `push`,
-`__proto__` and the rest [`fjs/js/prototype`](../../../fjs/js/prototype/module.f.js)
-lists — refused as the key of a read is
+`__proto__` and the rest of that inventory — refused as the key of a read is
 ([a prototype's name](../../property-access/prototype-names/README.md),
 `prohibited property name`), with the read's one exemption: `length`,
 which an array and a function own without enumerating it, is a key, and
@@ -46,8 +43,7 @@ non-enumerable string key outside it, and the chain adds only inventory
 names, so JavaScript finds such a key exactly where the own entry is, and
 the two languages agree on every value the language can build. A computed
 key is refused for the same reason, since a name the compiler cannot see it
-cannot refuse. The decision, the alternatives rejected and the approval are
-[the `in` record](../../todo/2346-in-operator.md).
+cannot refuse.
 
 `in` is a relational operator, one level with `<` and `instanceof` and
 left-associative as they are: `"a" in o === true` is `("a" in o) === true`,
@@ -59,12 +55,7 @@ key and a property name as in JavaScript. `for (k in o)` is a different
 grammar, a statement the language does not have.
 
 The EDAG's node is `['in', key, exp]`: the key is a *spelling*, carried as
-`instanceof`'s constructor name is and never an operand
-([`fjs/edag`](../../../fjs/edag/README.md)). Its answer is one body,
-`runtime.in` in [`fjs/js/runtime`](../../../fjs/js/runtime/module.f.js), the
-receiver check and then `hasEntry`, which every executor calls or
-substitutes natively
-([DESIGN.md §13](../../../doc/DESIGN.md#13-one-source-of-truth-optimize-by-substitution)).
+`instanceof`'s constructor name is and never an operand.
 The writer spells it with spaces around the word, `"k" in o`.
 
 ## Pages
@@ -75,18 +66,11 @@ Refused by design, showing what `fjs compile` prints and what to write instead:
 
 ## Examples
 
-The compiler demo offers the programs `in` in [`module.f.js`](../module.f.js), each with its real output.
-
-The demo on this page runs [`sample.f.js`](./sample.f.js), this page's
-example as a function of one number — `"x" in` an object that owns the
-entry, and one that does not — with every output `fjs compile` makes of it:
-the expression graph (EDAG), the Rust and the WebAssembly that Rust builds
-to. Its Run button calls the default export with `0` and `1`, as JavaScript
-and as WebAssembly, and shows what each call returned or threw.
-
 ```js
 export default (...a) => "x" in [{ x: 1 }, {}][Number(a[0])];
 ```
+
+Called with `0` it returns `true`; called with `1`, `false`.
 
 ## Reference
 
