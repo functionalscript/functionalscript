@@ -26,4 +26,6 @@ export const error = /** @type {const} */ ({
     divisionByZero: 'RangeError: Division by zero',
     bigintTooLarge: 'RangeError: Maximum BigInt size exceeded',
     referenceMapKey: 'TypeError: a reference map key is an object or a function',
+    fromEntriesNotAnArray: 'Object.fromEntries: not an array',
+    fromEntriesEntry: 'Object.fromEntries: an entry is not an object',
 })
