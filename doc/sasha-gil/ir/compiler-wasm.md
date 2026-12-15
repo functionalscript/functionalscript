@@ -1,6 +1,6 @@
 # Stable compiler through IR and WASM
 
-The [CLI adapter](#isolate-the-cli-entry) gets past export selection but timed out in lowering. The unmodified stable CLI reaches normalized FAST and fails in the IR export selector.
+The [CLI adapter](#isolate-the-cli-entry) gets past export selection; lowering then refuses, first a function value and, once #4613 lowers that, the `entry` helper ([Lowering refusals in order](#lowering-refusals-in-order)). The unmodified stable CLI reaches normalized FAST and fails in the IR export selector.
 The root exports both a command table and a dispatch result. The selector
 requires a function literal or a reference to a known function for each
 program export. A one-line array export reproduces the first refusal.
@@ -208,7 +208,10 @@ on a retry and inspect any diff before normalizing generated identifiers.
 
 ## Follow-up order
 
-1. Profile the adapted lowering run before considering changes to export selection.
+1. Bind the EDAG helpers and statics that the stable compiler uses
+   ([inventory](#helpers-and-statics-the-compiler-uses)), `entry` and
+   `hasEntry` first, whose L1 bodies exist. Choose how before coding:
+   one refusal per full run costs minutes, the inventory names them all.
 2. Reduce the tokenizer function-value refusal and the ASCII initialization
    order failure separately. Re-run the linked probes before testing CLI
    effects. Neither runtime semantics nor host I/O was exercised by a
@@ -263,4 +266,79 @@ normalizing. At 281.084 s the shared bindings passed the checks and
 Type checking overlapped part of this run. Lowering ran for roughly
 619 s without returning a module or a diagnostic. The original selector
 refusal is avoided, but successful lowering remains unverified. A CPU
-profile of this stage is the next discriminating measurement.
+profile of this stage is the next discriminating measurement. (Superseded by the runs below: lowering does return, with a refusal.)
+
+## Lowering refusals in order
+
+Each run is `node doc/sasha-gil/ir/compiler-wasm.mjs --cli fjs/stable.f.js`
+to the first refusal. Timings are diagnostic; other jobs overlapped each run.
+
+| Head | Machine | Lowering | Refusal |
+| --- | --- | ---: | --- |
+| 32537645 (#4604) | Windows x64, Node 26.15.0 | 2,448.566 s | `main: #c1679: #c429: a function as a value is not in this slice` |
+| 87b01a50 (#4613) | Windows x64, Node 26.15.0 | about 36 min (whole run 36 min 33 s) | `#f3289: #c4: #c1: entry is not in this slice` |
+| 87b01a50 (#4613) | Linux x64, 4 CPUs, Node 26.15.0 | 933 s (resolve 32 s, FAST 33 s) | same |
+| 87b01a50 + #4630 | same Linux | 423 s | same |
+
+The first run's stages: L1 preparation 3.494 s, resolve 91.916 s, FAST
+(3,680 statements) 84.343 s, lowering 2,448.566 s, peak RSS 706,984 KiB.
+Its two-line witness of the refusal family:
+
+```js
+export const g = a => a
+export const f = a => g
+```
+
+#4613 lowers `#c429` (a recursive module helper read as a value) and
+`#c1677` (a recursive local with eight captures), as its description
+traces. The next refusal is `#c1`, the `entry` helper of
+[`fjs/types/object/entry`](../../../fjs/types/object/entry/module.f.js);
+its witness:
+
+```js
+import { entry } from '../fjs/types/object/entry/module.f.js'
+export const f = (o, k) => entry(o, k)
+```
+
+refuses in 1.3 s with `f: #c2: #c0: entry is not in this slice`.
+
+A v8 profile of the lowering of 87b01a50 spent about 55% of its ticks
+in the checker's search for a repeated function name, which `typeOf`
+re-ran over thousands of functions on every call. #4630 makes it one
+pass where the names are distinct.
+
+## Helpers and statics the compiler uses
+
+Leaves of the stable compiler's normalized FAST (87b01a50) that name an
+EDAG helper or static, with their counts, and what the program lowering
+does with a one-line call of each (`f = (o, k) => ...`, an `any` argument):
+
+| Leaf | Count | Lowering |
+| --- | ---: | --- |
+| `Object.entries` | 28 | refused |
+| `Object.is` | 23 | refused |
+| `Math.max` | 23 | refused |
+| `Object.fromEntries` | 19 | refused |
+| `Number.isInteger` | 18 | refused |
+| `Number.isFinite` | 7 | refused |
+| `Math.floor` | 6 | refused |
+| `Number.isSafeInteger` | 5 | refused |
+| `entry`, `hasEntry` | 4 each | refused |
+| `String.fromCharCode` | 4 | refused |
+| `Object.values` | 4 | refused |
+| `refMap` | 4 | refused |
+| `structEq` | 3 | not tried alone |
+| `Object.keys`, `Math.ceil`, `Math.trunc` | 3 each | refused |
+| `Math.abs` | 3 | refused for an `any` argument (`abs of any`) |
+| `slice` | 3 | lowers |
+| `charCodeAt` | 2 | lowers |
+| `Math.clz32`, `Math.imul`, `Math.min`, `Number.isNaN` | 2 each | refused |
+| `Math.sqrt` | 2 | refused for an `any` argument (`sqrt of any`) |
+| `Math.log2`, `encodeURIComponent` | 1 each | refused |
+
+Of the other forms, `typeof` and `instanceof` lower; `"k" in o` (14) and
+`f?.()` (14) refuse; `tryFold` (99) and `memberPresent` (4) were not
+tried alone. [L1's builtin module](../../../fjs/wasm/runtime/l1/builtin/module.f.js)
+already has bodies for `entry`, `hasEntry`, `slice`,
+`String.fromCharCode` and `Object.entries`; nothing binds them yet.
+These counts are of distinct FAST nodes, not of calls at run time.
