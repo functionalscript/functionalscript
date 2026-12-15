@@ -39,6 +39,14 @@ merged members for outstanding comments as well.
   the stack. Follow [REVIEW.md](./REVIEW.md); do not resolve a thread merely
   to clear a queue. Every actionable finding needs a fix, a reasoned response,
   or an explicitly reported blocker, regardless of where it was posted.
+- Count unresolved threads using the field the API actually returns. A filter
+  over a missing field can silently report zero: `is_resolved` is not
+  `isResolved` (GraphQL `reviewThreads`) or `resolved`. Verify that the
+  request succeeded, all pages were retrieved, and every thread has a boolean
+  resolution field before counting. For example, with GraphQL thread nodes,
+  use `jq -e 'all(.[]; (.isResolved | type) == "boolean")'` before filtering.
+  If validation fails, report the count as unknown, not zero. Cross-check
+  against the PR page when in doubt.
 - Distinguish passing, failing, pending and unavailable checks. Read failing
   job logs; do not assume an infrastructure failure or rerun blindly.
 - If action requires the owner, another branch writer, or unavailable tools,
@@ -144,8 +152,9 @@ before every commit and push ([AGENTS.md](../AGENTS.md)).
 5. **Maintain the stack first: repeat steps 3 and 4 before returning to step 2.**
    While tasks remain, return to step 2 only when the maintenance gate permits it.
    Otherwise continue steps 3 and 4 until every pull request is merged.
-   The last task's pull request is not the end: the stack above the merged one still has branches to update,
-   comments to answer, and a lowest member to queue, and steps 3 and 4 repeat
+   The last task's pull request is not the end: the stack above the merged
+   one still has branches to update, comments to answer, and a lowest member
+   to queue, and steps 3 and 4 repeat
    until it is empty. The task is done when its last pull request, the one
    that deletes the `todo/`, has landed and no review comments remain
    unaddressed, including on merged pull requests. It is also done when the
