@@ -149,12 +149,12 @@ and may not be published. So in the selected witness the public typed
 interface type-checks for clients, and the only executable positive path
 is the trusted harness, as in V3.
 
-A probe (F `countedCopy`) gives the three modules counted copy types
-(`dup` and `drop` on the bits, every variant copy) and interfaces that
-declare typed `dup` and `drop`; the client round trip then passes the
-owned stage and imports no hook. That changes V3's sealed types and
-needs interface hooks that the module does not export in that shape, so
-it is evidence for a separate decision, not part of B1.
+The follow-up [O1/O2 results](composition-ownership-results.md) test two
+ways out without changing V3: O1, copyable packets (counted, every
+variant copy, no-op hooks), executes the round trip through B1b's
+published boundary with no IR change; O2, consuming injection with
+linear packets, holds the client contract but cannot be built, because a
+defining module cannot end an owned linear value of its own type.
 
 ## B1a and B1b compared
 
@@ -219,7 +219,8 @@ ordinary clients composing owned packets (the ownership finding).
    it needed no new IR form. B1a should not be used without the gate.
 2. Treat the ownership finding as its own decision before any claim
    about ordinary clients using the public interface: copyable packet
-   types (the `countedCopy` probe) or owning entry points.
+   types (O1) or owning entry points (O2), per the
+   [O1/O2 results](composition-ownership-results.md).
 3. Investigate B2 only if authority must hold without a trusted
    registry: the evidence locates the missing mechanism in importer
    interface authentication (6b, 8), which today lives outside the IR.
