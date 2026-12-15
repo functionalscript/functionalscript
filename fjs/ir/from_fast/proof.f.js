@@ -720,6 +720,12 @@ export const proof = {
     // row print the third one's test once, not once for each way through the two before it.
     // A loop whose breaks before the end of its body give values that no one type holds is refused, as one
     // whose `continue` gives a value that its parameter does not hold.
+    // A block of no results goes on with what follows it; an `if` whose arms both go on refuses what an arm refuses.
+    noResults: () => {
+        assertEq(ir(fa, module([['block', [], blk([['define', x, 1, 'required']], ['yield', []])]], ['ref', a])), ['fn f(a: f64) -> f64 =', '    let #0 = 1.0', '    a', '', 'export f', ''].join('\n'))
+        assertEq(why(fa, module([['block', [], blk([], ['yield', [1]])]], ['ref', a])), 'f: a statement with 0 results is not in this slice')
+        assertEq(why(fa, module([['if', [], ['<', ['ref', a], 0], blk([['define', x, 's', 'required']], ['yield', []]), blk([], ['yield', []])]], ['ref', a])), noString)
+    },
     leftLoops: () => {
         const loopOf = (/** @type {string} */ arm) => ['export const f = a => {', '    let x = 0', '    while (true) {', '        if (x > 5) {',
             `            if (x > 9) { ${arm} }`, '            x = x + 1', '        } else {', '            x = x + 2', '        }', '        if (x > a) { break }', '    }', '    return x', '}'].join('\n')

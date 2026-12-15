@@ -261,7 +261,7 @@ const objectOfRecord = (scope, x) => {
         const t = typeOf(scope.ir)(x)
         // A record that a term reads, such as a local, is refused: boxed at each read, it would be a new object each
         // time, where JavaScript's is the same one.
-        return t[0] === 'error' || !isPure(x) || t[1][0] === 'product' ? null : isAny(t[1]) ? x : asAny(t[1], x)
+        return t[0] === 'error' || !isPure(x) || t[1][0] === 'product' ? null : asAny(t[1], x)
     }
     const fields = x[1].map(([k, v]) => /** @type {const} */ ([k, objectOfRecord(scope, v)]))
     if (fields.some(([, v]) => v === null)) { return null }
@@ -424,8 +424,7 @@ const exitTerm = (lowerValue, scope, exit, tail) => {
             // Before the end of its loop's body, a break leaves the block around the loop.
             const l = scope.loops.find(([t]) => t === target)
             if (l === undefined) { return no("a break before the end of its loop's body is not in this slice") }
-            const r = lowerValue(scope, vs[0])
-            return r[0] === 'error' ? r : ok(br(outOf(l[1]), r[1]))
+            return mapOk(/** @type {(x: Term) => Term} */ (x => br(outOf(l[1]), x)))(lowerValue(scope, vs[0]))
         }
         case 'throw': {
             if (!scope.ir.imports.some(([k]) => k === 'Functions')) { return no('a throw is a call of Functions, which a module lowered without the runtime does not import') }
@@ -490,10 +489,11 @@ const inlineTerms = (lowerValue, scope, f, xs, resolve) => {
  * @type {(s: _Scope, xs: readonly Term[], next: (s: _Scope, xs: readonly Term[]) => Result<Term, string>) => Result<Term, string>}
  */
 const objectsOnce = (s, xs, next) => {
-    const j = linking(s) ? xs.findIndex(x => x[0] === 'make' && objectOfRecord(s, x) !== null) : -1
+    // Only a program boxes a record as an object, and only a program's inlined calls come here.
+    const j = xs.findIndex(x => x[0] === 'make' && objectOfRecord(s, x) !== null)
     if (j < 0) { return next(s, xs) }
     const o = /** @type {Term} */ (objectOfRecord(s, xs[Number(j)]))
-    return pure(s, o, (t, r) => objectsOnce(t, xs.map((x, k) => k === j ? r : x), next))
+    return pure(s, o, (t, r) => objectsOnce(t, [...xs.slice(0, j), r, ...xs.slice(j + 1)], next))
 }
 
 /**
@@ -1546,8 +1546,7 @@ const value = (scope, v) => {
         case 'tryFold': {
             // The common runtime's fold: a call of L1's body of its four operands, in their order.
             if (!scope.ir.functions.some(([k]) => k === 'l1.tryFold')) { return no('tryFold is not in this slice') }
-            const xs = values(value, scope, [v[1], v[2], v[3], v[4]])
-            return xs[0] === 'error' ? xs : ok(call('self', 'l1.tryFold', boxedFor(scope, 'l1.tryFold', xs[1])))
+            return mapOk(/** @type {(xs: readonly Term[]) => Term} */ (xs => call('self', 'l1.tryFold', boxedFor(scope, 'l1.tryFold', xs))))(values(value, scope, [v[1], v[2], v[3], v[4]]))
         }
         default: {
             if (!boundHelpers.includes(v[0])) { return no(`${v[0]} is not in this slice`) }
@@ -1704,10 +1703,9 @@ const lowerConstant = ({ functions, imports, constants, closureOf }, capture, im
     // A record that a term could not read: in a program, the object of the heap that the literal is.
     const o = linking(scope) ? objectOfRecord(scope, x[1]) : null
     if (o === null) { return read }
-    const ot = typeOf(scope.ir)(o)
-    if (ot[0] === 'error') { return ot }
-    const again = readOf(ot[1])
-    return again[0] === 'error' ? again : ok([name, { type: ot[1], value: o }])
+    /** @type {(ot: Type) => Result<readonly [string, ConstantOf<Term>], string>} */
+    const constantOf = ot => mapOk(() => /** @type {const} */ ([name, { type: ot, value: o }]))(readOf(ot))
+    return okThen(constantOf)(typeOf(scope.ir)(o))
 }
 
 
