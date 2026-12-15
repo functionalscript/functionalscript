@@ -90,6 +90,10 @@ export const proof = /** @type {const} */ ({
         assertEq(functionText(closure), functionString(['=>', 1, [null, null], ['[]', [['frame', 0], ['frame', 1], ['arg', 0]]]]))
         assertEq(assertOk(toString(closure, skipped)), functionText(closure))
         assertEq(assertOk(toPrimitive(closure, 'number', skipped)), functionText(closure))
+        // a parameter the `option` counts is written, and one the
+        // `length` does not count has `undefined` for its default
+        assertEq(functionText(() => ['=>', 1, [], ['[]', [['arg', 1], ['rest']]], 1]), '($0,$1=undefined,...$2)=>[$1,$2]')
+        assertEq(functionText(() => ['=>', 1, [data], ['[]', [['arg', 1], ['rest']]], 1]), functionString(['=>', 1, [null], ['[]', [['arg', 1], ['rest']]], 1]))
         /** @type {Group} */
         const group = ['group', [data], [[0, ['self', 1]], [1, ['frame', 0]]]]
         assertEq(functionText(() => ['fn', group, 1]), functionString(['fn', ['group', [null], group[2]], 1]))

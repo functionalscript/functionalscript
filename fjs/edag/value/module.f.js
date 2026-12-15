@@ -24,7 +24,7 @@
  */
 
 import { exp, groupMember, intrinsicId, primitive, staticId } from '../module.f.js'
-import { array as rttiArray, number, string } from '../../rtti/module.f.js'
+import { array as rttiArray, number, or, string } from '../../rtti/module.f.js'
 
 const entrySchema = /** @type {const} */ (['entry'])
 const hasEntrySchema = /** @type {const} */ (['hasEntry'])
@@ -45,7 +45,10 @@ const schemasFor = recursiveValue => {
     const array = /** @type {const} */ (['[]', values])
     const property = /** @type {const} */ ([':', string, value])
     const object = /** @type {const} */ (['{}', rttiArray(property)])
-    const func = /** @type {const} */ (['=>', number, values, exp])
+    const func = or(
+        /** @type {const} */ (['=>', number, values, exp]),
+        /** @type {const} */ (['=>', number, values, exp, number]),
+    )
     const group = /** @type {const} */ (['group', values, rttiArray(groupMember)])
     const groupFunction = /** @type {const} */ (['fn', group, number])
     // A reference map is the built-in or the call that set its newest
@@ -98,7 +101,14 @@ export const property = schemas.property
 /** An object whose properties have already been evaluated. @type {readonly ['{}', import('../../rtti/types.ts').Array<typeof property>]} */
 export const object = schemas.object
 
-/** A closure's length, evaluated captures and unevaluated invocation body. @type {readonly ['=>', typeof number, typeof values, typeof exp]} */
+/**
+ * A closure's length, evaluated captures, unevaluated invocation body and,
+ * where it has one, its `option`.
+ *
+ * @type {() => readonly ['or',
+ *  readonly ['=>', typeof number, typeof values, typeof exp],
+ *  readonly ['=>', typeof number, typeof values, typeof exp, typeof number]]}
+ */
 export const func = schemas.func
 
 /** A group member selected from a group whose captures are evaluated. */

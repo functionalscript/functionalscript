@@ -9,7 +9,7 @@
  */
 
 import { isArray } from '../../../types/array/module.f.js'
-import { isStatic } from '../../module.f.js'
+import { arrow, isStatic } from '../../module.f.js'
 import { described, staticFunction } from '../operations/module.f.js'
 
 /**
@@ -25,7 +25,7 @@ export const fromEdag = fixture => {
         case 'undefined': { return undefined }
         case '[]': { return fixture[1].map(fromEdag) }
         case '{}': { return Object.fromEntries(fixture[1].map(([, key, held]) => [key, fromEdag(held)])) }
-        case '=>': { return described(['=>', fixture[1], fixture[2].map(fromEdag), fixture[3]]) }
+        case '=>': { return described(arrow(fixture[1], fixture[2].map(fromEdag), fixture[3], fixture[4])) }
         default: { return isStatic(fixture) ? staticFunction(fixture[0]) : described(fixture) }
     }
 }

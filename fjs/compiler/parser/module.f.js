@@ -2288,7 +2288,7 @@ const foldModule = ({ imports, statements: syntaxStatements, exported, thrown: f
  *
  * This is the only language the parser reads. A JSON document is data, not a
  * module, and `fjs/media/json` is its reader
- * ([spec: JSON input](../../../spec/command-line/json-input.md)).
+ * ([spec: JSON input](../../../spec/command-line/json-input/README.md)).
  *
  * The grammar it accepts is written down in `./grammar`, read by
  * `./syntax`, and what the grammar accepts and this refuses is the fold's:

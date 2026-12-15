@@ -344,9 +344,9 @@ const functionValueWith = (normalizedBlock, stateTask) => (source, environment, 
     const sources = captureSources(context, source)
     // A parameter from the first default on is a parameter as the ones
     // before it are, read where the call passed it and `undefined` where
-    // not, and only `length` stops short of it. Beside a rest parameter it
-    // is an element of the rest array instead, which starts at `length`.
-    const count = source.rest === null ? source.parameters.length : source.length
+    // not, and only `length` stops short of it. The rest array is the
+    // arguments after them all.
+    const count = source.parameters.length
     const parameters = bindings(next, count)
     const rest = next + count
     const self = next + count + 1
@@ -355,25 +355,19 @@ const functionValueWith = (normalizedBlock, stateTask) => (source, environment, 
     const captured = sources.map((id, i) => [id, reference(captures[Number(i)].binding)])
     /** @type {Established} */
     let current = { environment: source.self === null ? captured : [...captured, [source.self, reference(self)]], statements: [], next: next + count + 2 + sources.length }
-    for (let index = 0; index < source.parameters.length; index += 1) {
+    for (let index = 0; index < count; index += 1) {
         const parameter = source.parameters[Number(index)]
-        const read = index < count ? reference(parameters[Number(index)]) : /** @type {Value} */ (['.', reference(rest), index - count])
-        const rawBinding = current.next
-        const raw = index < count ? read : reference(rawBinding)
-        /** @type {readonly Statement[]} */
-        const prefix = index >= count ? [...current.statements, ['define', rawBinding, read, 'required']] : current.statements
+        const raw = reference(parameters[Number(index)])
         // a default of `undefined` is what an omitted argument is read as
         const supplied = parameter.default === null || parameter.default.value === undefined ? null
-            : normalizedStateWith(stateTask)(current.environment, context, current.next + 1)(parameter.default.value)
-        const selected = supplied === null ? unchangedValue(raw, current.environment, current.next + 1)
+            : normalizedStateWith(stateTask)(current.environment, context, current.next)(parameter.default.value)
+        const selected = supplied === null ? unchangedValue(raw, current.environment, current.next)
             : conditionalValue(unchangedValue(['===', raw, undefined], current.environment, supplied.next), supplied, unchangedValue(raw, current.environment, supplied.next), context, supplied.next)
         const made = expandedWith(stateTask)(parameter.plan, selected.value, selected.environment, supplied === null, context, selected.next)
-        current = { environment: made.environment, statements: [...prefix, ...selected.statements, ...made.statements], next: made.next }
+        current = { environment: made.environment, statements: [...current.statements, ...selected.statements, ...made.statements], next: made.next }
     }
     if (source.rest !== null) {
-        const late = source.parameters.length - source.length
-        const value = late === 0 ? reference(rest) : /** @type {Value} */ (['()', ['.', reference(rest), 'slice'], [late]])
-        const made = expandedWith(stateTask)(source.rest, value, current.environment, late === 0, context, current.next)
+        const made = expandedWith(stateTask)(source.rest, reference(rest), current.environment, true, context, current.next)
         current = { environment: made.environment, statements: [...current.statements, ...made.statements], next: made.next }
     }
     const completion = normalizedBlock(returnedBlock(source.body), current.environment, context, current.next)

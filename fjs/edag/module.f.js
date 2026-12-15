@@ -94,9 +94,15 @@ const schemasFor = expression => {
 
     const exps = rttiArray(exp)
 
-    const func = /** @type {const} */ (['=>', number, exps, exp])
+    const func = or(
+        /** @type {const} */ (['=>', number, exps, exp]),
+        /** @type {const} */ (['=>', number, exps, exp, number]),
+    )
 
-    const groupMember = /** @type {const} */ ([number, exp])
+    const groupMember = or(
+        /** @type {const} */ ([number, exp]),
+        /** @type {const} */ ([number, exp, number]),
+    )
     const group = /** @type {const} */ (['group', exps, rttiArray(groupMember)])
     const fn = /** @type {const} */ (['fn', group, number])
     const indexedSelf = /** @type {const} */ (['self', number])
@@ -315,19 +321,56 @@ export const exps = schemas.exps
 // Function
 
 /**
- * A function's fixed parameter count, the slots of its frame, and its
- * invocation body. Length is integer metadata, not an expression operand;
- * negative zero is invalid. The slots are an array operand, each an `exp`
- * evaluated in the enclosing scope when the function is built — `[]` for a
- * function that captures nothing — and never a spread, so that the count a
- * `frame` read is checked against is the array's length. Analysis and
- * operations check the metadata, while this schema checks tuple shape. Only
- * the body opens a new scope.
+ * A function's `length`, the slots of its frame, its invocation body and,
+ * where it has parameters between its `length` and its rest array,
+ * `option`, how many. Length and `option` are integer metadata, not
+ * expression operands; negative zero is invalid. The slots are an array
+ * operand, each an `exp` evaluated in the enclosing scope when the function
+ * is built — `[]` for a function that captures nothing — and never a
+ * spread, so that the count a `frame` read is checked against is the
+ * array's length. Analysis and operations check the metadata, while this
+ * schema checks tuple shape. Only the body opens a new scope.
  */
-/** @type {readonly ['=>', typeof number, typeof exps, typeof exp]} */
+/** @type {() => readonly ['or',
+ *  readonly ['=>', typeof number, typeof exps, typeof exp],
+ *  readonly ['=>', typeof number, typeof exps, typeof exp, typeof number]]} */
 export const func = schemas.func
-/** A member's fixed arity and body. */
+/** A member's `length` and body, and its `option` as a function's. */
 export const groupMember = schemas.groupMember
+
+/**
+ * A function node of its parts, over any operand: the four elements of a
+ * function with no `option`, and the five of one that has it. A node
+ * rebuilt from another keeps its `option`, which is where its rest array
+ * starts.
+ *
+ * @template S, B
+ * @param {number} length
+ * @param {S} slots
+ * @param {B} body
+ * @param {number | undefined} option
+ * @returns {readonly ['=>', number, S, B] | readonly ['=>', number, S, B, number]}
+ */
+export const arrow = (length, slots, body, option) => option === undefined ? ['=>', length, slots, body] : ['=>', length, slots, body, option]
+
+/**
+ * A group member of its parts, as {@link arrow} a function.
+ *
+ * @template B
+ * @param {number} length
+ * @param {B} body
+ * @param {number | undefined} option
+ * @returns {readonly [number, B] | readonly [number, B, number]}
+ */
+export const member = (length, body, option) => option === undefined ? [length, body] : [length, body, option]
+
+/**
+ * How many arguments a call of a function binds before its rest array:
+ * the ones its `length` counts and the ones its `option` does.
+ *
+ * @type {(length: number, option: number | undefined) => number}
+ */
+export const fixed = (length, option) => length + (option ?? 0)
 /** A shared frame and the code of all its functions. */
 export const group = schemas.group
 /** A function value selected from a group. */

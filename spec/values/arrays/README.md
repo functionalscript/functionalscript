@@ -50,7 +50,7 @@ different graph from `[1, 2]`, as `1 + 1` is from `2`. A spread puts its
 operand's elements in the array and not the operand, so it shares what an
 element shares: `const a = [{}]; export default [[...a], a];` holds the
 object once, a `const` in DataJS and written where each reference reaches
-it in JSON ([Output](../../command-line/output.md)), where `const a = [1]` in its place shares
+it in JSON ([Output](../../command-line/output/README.md)), where `const a = [1]` in its place shares
 nothing. An object literal takes a spread too, with a different reading
 ([objects](../objects/README.md)).
 
