@@ -359,6 +359,51 @@ export const proof = {
         }
     },
 
+    // A function's `option`, and a group member's, is a positive index:
+    // a function with no parameter between its `length` and its rest
+    // array has none, and neither has one that reads no rest array. The
+    // limit on a `length` is on both numbers together.
+    option: () => {
+        /** @type {(option: number) => Exp} */
+        const member = option => ['fn', ['group', [], [[0, 1], [1, ['rest'], option]]], 0]
+        for (const option of [0, -0, -1, 0.5, NaN, Infinity]) {
+            assertEq(assertError(analysis(['=>', 1, [], ['rest'], option])), 'invalid function option')
+            assertEq(assertError(analysis(member(option))), 'invalid function option')
+        }
+        // the `length` is refused first
+        assertEq(assertError(analysis(['=>', -1, [], ['rest'], 0])), 'invalid function length')
+        for (const e of /** @type {readonly Exp[]} */ ([
+            ['=>', 9, [], ['rest'], 7], ['=>', 0, [], ['rest'], 16], member(15), ['=>', 0, [], ['=>', 15, [], ['rest'], 1]],
+        ])) { assertOk(checked(assertOk(analysis(e)))) }
+        for (const e of /** @type {readonly Exp[]} */ ([
+            ['=>', 9, [], ['rest'], 8], ['=>', 0, [], ['rest'], 17], member(16), ['=>', 0, [], ['=>', 16, [], ['rest'], 1]],
+        ])) { assertEq(assertError(checked(assertOk(analysis(e)))), 'more than 16 parameters before the rest') }
+        assertEq(assertError(checked(assertOk(analysis(['=>', 17, [], ['rest'], 1])))), 'a function length above 16')
+        // it says where the rest array starts, so only a function that
+        // reads `['rest']` in its own scope has one: a nested function's
+        // array is not its own, a slot's is its creator's, and a group
+        // member answers for itself
+        for (const e of /** @type {readonly Exp[]} */ ([
+            ['=>', 1, [], ['arg', 1], 1],
+            ['=>', 1, [], ['=>', 0, [], ['rest']], 1],
+            ['=>', 0, [], ['=>', 1, [['rest']], ['frame', 0], 1]],
+            ['fn', ['group', [], [[0, 1, 1], [1, ['rest']]]], 0],
+        ])) { assertEq(assertError(checked(assertOk(analysis(e)))), 'an option on a function without a rest array') }
+        assertOk(checked(assertOk(analysis(['=>', 1, [], ['=>', 0, [['rest']], ['frame', 0]], 1]))))
+        // the limit is refused first
+        assertEq(assertError(checked(assertOk(analysis(['=>', 16, [], 1, 1])))), 'more than 16 parameters before the rest')
+        // the table keeps it, and so does the expression an entry stands
+        // for, whichever way the table was built
+        const e = /** @type {const} */ (['[]', [['=>', 1, [['args']], ['[]', [['arg', 1], ['rest']]], 2], member(3)]])
+        const { nodes, exps } = assertOk(analysis(e))
+        assertStructurallySame(nodes.filter(node => node[0] === '=>' || node[0] === 'group'), [
+            ['=>', 1, [['#', 0]], ['#', 3], 2],
+            ['group', [], [[0, 1], [1, ['#', 5], 3]]],
+        ])
+        assertStructurallySame(exps.at(-1), e)
+        assertEq(assertOk(identityAnalysis(e)).exps.at(-1), e)
+    },
+
     firstProblem: () => {
         // Walking continues after the first failure, but a later failure
         // cannot replace the diagnostic already recorded.

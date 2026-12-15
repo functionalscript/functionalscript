@@ -140,8 +140,29 @@ export type Imports = {
  * host defaults to A (`emitA`) as the dyn-ref control
  * ([short-strings.md](../../../../doc/sasha-gil/ir/short-strings.md) S4).
  */
+/**
+ * The rows of a program's `fjs:host` imports that the contract host
+ * answers: the ten of [host-contract.md §3](../../../../doc/sasha-gil/ir/host-contract.md),
+ * and `kind_ref`, which only a debug or checked program imports, for the
+ * kind of a host reference.
+ */
+export type ContractImports = Pick<Imports, 'memory' | 'table' | 'data_base' | 'table_base' | 'fn_dup' | 'fn_drop' | 'fn_length' | 'fn_text' | 'fn_call' | 'fn_same' | 'kind_ref'>
+
+/**
+ * The [contract host](../../host/js/module.mjs): a counting host whose
+ * imports are only {@link ContractImports}, so that a module importing any
+ * other row fails to instantiate on it.
+ */
+export type ContractHost = Omit<Counting, 'imports'> & { readonly imports: ContractImports }
+
 export type Counting = {
     readonly imports: Imports
+    /**
+     * Drops a box that the host gave the caller (`own`, `first`): a host
+     * function's cell or a copy value. Host side only; a program drops a
+     * host function with `fn_drop`.
+     */
+    readonly drop: (b: bigint) => void
     /** The NaN boxes of the first values, in their order. */
     readonly first: readonly bigint[]
     /**

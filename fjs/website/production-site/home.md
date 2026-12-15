@@ -158,7 +158,7 @@ it, as `JSON.stringify` does:
 [["text"],{"x":["text"]}]
 ```
 
-[Output formats](../../../spec/command-line/output.md) lists every output,
+[Output formats](../../../spec/command-line/output/README.md) lists every output,
 what it writes, and what it refuses.
 
 ## The `fjs` CLI

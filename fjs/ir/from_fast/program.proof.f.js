@@ -159,6 +159,9 @@ const everyKind = name => block('B', f64, let_('x', trunc_sat(u(8), lit(f64c, 1)
         ])))))))
 
 
+/** A loop whose round sets its state to `next`, lowered and printed. @type {(next: string) => string} */
+const loopOf = next => program(`export const f = (a, b) => {\n    let s = [a]\n    let i = 0\n    while (i < 2) {\n        s = ${next}\n        i = i + 1\n    }\n    return s\n}`)
+
 export const proof = {
     // Slice 11a: an untyped program, each export of `any` alone, whose
     // operators of `any` call L1, which links into the same module.
@@ -1028,6 +1031,8 @@ export const proof = {
         ].join('\n'))
         // linkBrackets moves the export body to bracket.body.f; refusals still name the export.
         assertEq(refusedProgram('export const f = () => (1n + 2n)'), 'f: the body is int(3, 3), not any')
+        // a constant's read is not its literal, which would drop the constant and its `init`, which may throw
+        assertEq(refusedProgram('const k = null.length ? 3n : 3n\nexport const f = a => [k, ...a]'), 'f: an item of an array is a value of any, and part 0 is int(3, 3)')
         // Two equal bigint arms merge as one integer type, and each arm is boxed where it answers.
         assertEq(program('export const f = a => a ? 1n : 1n').split('Any.stringToBigInt("1")').length, 3)
         // A constant that `init` computes is read as itself, so a throw in it is kept.
@@ -2088,7 +2093,7 @@ export const proof = {
         assertStructurallySame(sumF('a\u{1F600}'), ['done', 2])
         assertStructurallySame(firstPast([1, 5, 7], 2), ['found', 5, 1])
         assertStructurallySame(firstPast([1], 2), ['done', 1])
-        const text = 'export const f = s => ((step,complete,source,initial)=>{let state=initial;for(const item of (source instanceof Array?source:[...source])){const iteration=step(item,state);if(iteration[0]){return iteration[1];}state=iteration[1];}return complete(state);})((x, t) => [false, t], t => t, s, 0)\n'
+        const text = /** @type {const} */ ('export const f = s => ((step,complete,source,initial)=>{let state=initial;for(const item of (source instanceof Array?source:[...source])){const iteration=step(item,state);if(iteration[0]){return iteration[1];}state=iteration[1];}return complete(state);})((x, t) => [false, t], t => t, s, 0)\n')
         assertEq(assertError(over({}, text, programRuntime)), 'f: tryFold is not in this slice')
         const four = /** @type {const} */ ([['step', any], ['complete', any], ['source', any], ['initial', any]])
         const withBody = /** @type {const} */ ({ ...programRuntime, l1: { ...standIn, functions: [...standIn.functions, /** @type {const} */ (['tryFold', fn(four, any, get('initial'))])] } })
@@ -2097,7 +2102,6 @@ export const proof = {
     // A loop's parameter keeps the narrowed sealed type of its first value where every round gives one of it, and is
     // of the whole sealed type where a round gives a wider value; the host proof runs lastOf and grown as WASM.
     loopNarrowing: () => {
-        const loopOf = (/** @type {string} */ next) => program(`export const f = (a, b) => {\n    let s = [a]\n    let i = 0\n    while (i < 2) {\n        s = ${next}\n        i = i + 1\n    }\n    return s\n}`)
         assertEq(loopOf('i === 0 ? a : b').includes('loop L0 (#2: any = #1,'), true)
         assertEq(loopOf('[b, i]').includes('loop L0 (#2: any.only(array) = #1,'), true)
     },
