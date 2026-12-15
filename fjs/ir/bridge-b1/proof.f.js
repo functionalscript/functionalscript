@@ -86,7 +86,7 @@ const packetC = (() => {
 const withB = d => [registry[0], ['PacketB', d], registry[2]]
 
 /** Both pipelines: before and after the inline pass; each runs the lifetime pass and the checker with its owned stage. */
-const pipelines = [pipeline(false), pipeline(true)]
+const pipelines = /** @type {const} */ ([pipeline(false), pipeline(true)])
 
 /** A transform that runs `pipeline(false)` on `t(m)`. @type {(t: (m: Module) => Module) => (m: Module) => ReturnType<ReturnType<typeof pipeline>>} */
 const after = t => m => pipeline(false)(t(m))

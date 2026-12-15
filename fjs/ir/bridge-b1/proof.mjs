@@ -85,6 +85,7 @@ const importing = (module, name) => {
     const text = new TextEncoder()
     /** @type {(s: string) => readonly number[]} */
     const enc = s => { const bytes = text.encode(s); return [bytes.length, ...bytes] }
+    /** @type {readonly number[]} */
     const body = [1, ...enc(module), ...enc(name), 0, 0]
     return new WebAssembly.Module(Uint8Array.from([0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00, 0x01, 0x06, 0x01, 0x60, 0x01, 0x7f, 0x01, 0x7f, 0x02, body.length, ...body]))
 }

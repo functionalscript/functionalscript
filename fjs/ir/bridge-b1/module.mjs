@@ -74,11 +74,11 @@ export const trustedInternals = (transform, bridge = f => f) => {
         PacketA: { bits: bridge(exportOf(PacketA, 'bits')) },
         PacketB: { bits: bridge(exportOf(PacketB, 'bits')) },
     })
-    const publicImports = {
+    const publicImports = /** @type {const} */ ({
         PacketA: { make: exportOf(PacketA, 'make') },
         PacketB: { make: exportOf(PacketB, 'make') },
         Wire: { injectA: exportOf(Wire, 'injectA'), injectB: exportOf(Wire, 'injectB'), read: exportOf(Wire, 'read') },
-    }
+    })
     return { PacketA, PacketB, Wire, publicImports, client: m => instance(compile(emitted(transform, m)), publicImports) }
 }
 

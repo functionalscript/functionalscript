@@ -93,6 +93,7 @@ const carriers = m => assertNotNullish(m.defines).types.map(([, { carrier }]) =>
  * @type {(id: string, d: Definition) => readonly string[]}
  */
 const disagrees = (id, d) => {
+    /** @type {readonly Interface[]} */
     const offered = [d.public, ...(d.bridge === undefined ? [] : [d.bridge])]
     const agree = offered.every(i => {
         const names = i.functions.map(([f]) => f)
