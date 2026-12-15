@@ -331,10 +331,9 @@ const yieldsNone = ({ exit }) => exit[0] === 'yield' && exit[1].length === 0
 
 /**
  * Whether a block may end by a `break` or a `continue`, at its end or in an
- * arm of a statement of it: a `break` is an exit that the IR has only where
- * it ends its loop's body, and a `continue` is a `next` of its loop's
- * label, which no term bound to a local may hold, since the term is typed
- * apart from the loop. A loop's own exits stay in the loop.
+ * arm of a statement of it: the IR has a `break` only at its loop body's
+ * end, and a `continue` is a `next` that no term bound to a local may hold.
+ * A loop's own exits stay in the loop.
  *
  * @type {(b: Block) => boolean}
  */
