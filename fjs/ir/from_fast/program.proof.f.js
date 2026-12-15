@@ -2065,6 +2065,14 @@ export const proof = {
     },
     // A record that a program boxes is the object that its literal is: a constant's, nested records too, built once
     // where an inlined function boxes its argument twice; a record of a field that is no pure value is refused.
+    widenedJoin: () => {
+        // A parameter narrowed to its first value, `null`, that a `continue` in an arm of a joined `if` gives an
+        // array: the narrowed body fails to lower, so the loop is lowered widened.
+        const text = ['export const f = a => {', '    let t = null', '    let n = 0', '    while (true) {',
+            '        if (n > 5) { n = n + 1 } else { if (a > 1) { t = [n]', '            n = n + 1', '            continue } }',
+            '        if (n > a) { break }', '    }', '    return t', '}'].join('\n')
+        assertEq(program(text).includes('loop L0'), true)
+    },
     heapRecords: () => {
         const constant = program('const k = { a: 1, b: { c: 2 } }\nexport const f = () => k')
         assertEq(constant.includes('const #c0: any.only(object) ='), true)
