@@ -16,7 +16,7 @@ pub fn module() -> Any {
     static LITERAL_4: StaticString = ascii("()=>7");
     static LITERAL_5: StaticString = ascii("($0,...$1)=>$1");
     static LITERAL_6: StaticString = ascii("default");
-    static LITERAL_7: StaticString = ascii("length");
+    use nanvm_lib::vm::known_strings::LENGTH as LITERAL_7;
     static FUNCTION_1: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Any {
         let _b154: Any = Any::rest(_args, 0).to_any();
         _b154.clone()

@@ -56,7 +56,7 @@ pub fn module() -> Any {
     static LITERAL_29: StaticString = ascii("()=>\"36\"");
     static LITERAL_30: StaticString = ascii("36");
     static LITERAL_31: StaticString = ascii("($1)=>[$0($1),$0(Infinity,$1),$0($1,Infinity)]");
-    static LITERAL_32: StaticString = ascii("length");
+    use nanvm_lib::vm::known_strings::LENGTH as LITERAL_32;
     static LITERAL_33: StaticString = ascii("expected");
     use nanvm_lib::vm::known_strings::FUNCTION as LITERAL_34;
     let _b22: Any = builtin_math_min.clone();

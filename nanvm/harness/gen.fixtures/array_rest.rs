@@ -17,7 +17,7 @@ const fn utf16(units: &'static [u16]) -> StaticString {
 pub fn module() -> Any {
     static LITERAL_0: StaticString = ascii("value");
     static LITERAL_1: StaticString = ascii("()=>17");
-    static LITERAL_2: StaticString = ascii("length");
+    use nanvm_lib::vm::known_strings::LENGTH as LITERAL_2;
     static LITERAL_3: StaticString = ascii("()=>{throw \"must not use array default\";}");
     static LITERAL_4: StaticString = ascii("must not use array default");
     static LITERAL_5: StaticString = utf16(&[55357, 56832, 97, 55348, 56606, 55296, 98, 56320]);

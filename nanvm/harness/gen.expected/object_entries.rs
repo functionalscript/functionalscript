@@ -38,7 +38,7 @@ pub fn module() -> Any {
     static LITERAL_10: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000001]);
     static LITERAL_11: StaticString = ascii("()=>0");
     static LITERAL_12: StaticString = ascii("($1)=>$0($1)");
-    static LITERAL_13: StaticString = ascii("length");
+    use nanvm_lib::vm::known_strings::LENGTH as LITERAL_13;
     static LITERAL_14: StaticString = ascii("a");
     static LITERAL_15: StaticString = ascii("expected");
     use nanvm_lib::vm::known_strings::ZERO as LITERAL_16;

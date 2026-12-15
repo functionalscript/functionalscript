@@ -57,7 +57,7 @@ pub fn module() -> Any {
     use nanvm_lib::vm::known_strings::TO_STRING as LITERAL_20;
     static LITERAL_21: StaticString = ascii("value");
     static LITERAL_22: StaticString = ascii("()=>{throw 7;}");
-    static LITERAL_23: StaticString = ascii("length");
+    use nanvm_lib::vm::known_strings::LENGTH as LITERAL_23;
     static LITERAL_24: StaticString = ascii("expected");
     use nanvm_lib::vm::known_strings::ZERO as LITERAL_25;
     static LITERAL_26: StaticString = ascii("1");

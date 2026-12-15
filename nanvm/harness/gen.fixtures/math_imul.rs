@@ -52,7 +52,7 @@ pub fn module() -> Any {
     static LITERAL_25: StaticString = ascii("4");
     static LITERAL_26: StaticString = ascii("($1)=>[$0($1,5),$0(5,$1)]");
     static LITERAL_27: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000001]);
-    static LITERAL_28: StaticString = ascii("length");
+    use nanvm_lib::vm::known_strings::LENGTH as LITERAL_28;
     let _b24: Any = builtin_math_imul.clone();
     let _b59: Any = builtin_math_imul.clone();
     let _b61: Any = builtin_math_imul.clone();

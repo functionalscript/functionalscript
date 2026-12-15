@@ -3,15 +3,19 @@
 //! `vm/string/README.md`'s and whose arithmetic is `vm/number/format.rs`'s.
 
 use super::descriptor::argument;
-use super::method::{Method, call_typed};
-use crate::vm::{Any, Number, ToAny};
+use super::method::{Named, call_typed};
+use crate::vm::{Any, Number, ToAny, known_strings};
 
 /// `Number.prototype`'s.
-pub(super) fn number() -> [(&'static str, Method); 3] {
+pub(super) fn number() -> [Named; 3] {
     [
-        ("toExponential", |r, a| call_typed(r, a, to_exponential)),
-        ("toFixed", |r, a| call_typed(r, a, to_fixed)),
-        ("toPrecision", |r, a| call_typed(r, a, to_precision)),
+        (&known_strings::TO_EXPONENTIAL, |r, a| {
+            call_typed(r, a, to_exponential)
+        }),
+        (&known_strings::TO_FIXED, |r, a| call_typed(r, a, to_fixed)),
+        (&known_strings::TO_PRECISION, |r, a| {
+            call_typed(r, a, to_precision)
+        }),
     ]
 }
 
