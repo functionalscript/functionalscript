@@ -1543,6 +1543,30 @@ const rowOf = (lowerValue, op, row, scope, vs) => {
     return xs[0] === 'error' ? xs : numberRow(op, row)(scope, xs[1])
 }
 
+/** The language's helpers that a program binds to L1's body of the same name, called or read as a value. */
+const boundHelpers = /** @type {const} */ (['entry', 'hasEntry'])
+
+/** The lifted code of a helper that a program binds. @type {(id: string) => string} */
+const helperCodeOf = id => `#helper.${id}`
+
+/** The module's constant that holds a bound helper's one function value. @type {(id: string) => string} */
+const helperValueOf = id => `#helper.${id}.value`
+
+/**
+ * The lifted code of a helper that a program binds to L1's function `l1.id`
+ * of two parameters: each parameter an item of `#args`, `undefined` past
+ * its length, as a closure's code reads them, and L1's answer, boxed as
+ * `any`.
+ *
+ * @type {(id: string, result: Type) => Fn}
+ */
+const helperCode = (id, result) => {
+    const args = get('#args')
+    /** @type {(j: bigint) => Term} */
+    const arg = j => if_(lt(n(j), call('Containers', 'length', [args])), call('Containers', 'item', [args, n(j)]), constant('Any', 'undefined'))
+    return fn([['#self', func], ['#args', array]], any, assertNotNullish(asAny(result, call('self', `l1.${id}`, [arg(0n), arg(1n)]))))
+}
+
 /** @type {_LowerValue} */
 const value = (scope, v) => {
     const no = refuse(scope)
@@ -1653,6 +1677,11 @@ const value = (scope, v) => {
         case '>=': { return viaL1(value, scope, 'greaterThanOrEqual', numeric, [v[1], v[2]], flipped(le)) ?? swapped(value, scope, le, v[1], v[2]) }
         case '===': { return viaL1(value, scope, 'strictEquals', comparable, [v[1], v[2]], (xs, ts) => ok(sameTerm(xs[0], xs[1], ts, false))) ?? same(value, scope, v[1], v[2], false) }
         case '!==': { return viaL1(value, scope, 'strictEquals', comparable, [v[1], v[2]], (xs, ts) => ok(sameTerm(xs[0], xs[1], ts, true)), not) ?? same(value, scope, v[1], v[2], true) }
+        case 'entry': case 'hasEntry': {
+            // The language's helper as a value: the module's one function value of L1's body.
+            const c = constant('self', helperValueOf(v[0]))
+            return typeOf(scope.ir)(c)[0] === 'ok' ? ok(c) : no(`${v[0]} is not in this slice`)
+        }
         default: { return no(`${v[0]} is not in this slice`) }
     }
 }
@@ -2101,6 +2130,12 @@ export const lower = (signatures, runtime = null) => ({ statements, exit }, impo
     const closures = l1 === null ? [] : closuresOf(tops, unexported, [statements, entries[1]])
     /** @type {(f: FastFunction) => _Closure | null} */
     const closureOf = f => closures.find(([g]) => g === f)?.[1] ?? null
+    // The helpers that L1 has a body for, each with its lifted code and one value that `init` makes.
+    /** @type {readonly (readonly [string, Fn])[]} */
+    const helpersBound = l1 === null ? [] : boundHelpers.flatMap(id => {
+        const body = l1.functions.find(([k]) => k === id)?.[1]
+        return body === undefined ? [] : [/** @type {const} */ ([id, helperCode(id, body.result)])]
+    })
     // A recursive module helper has both a direct call target and a single
     // shared function value. Export signatures and recursive groups do not.
     /** @type {_Context['functionOf']} */
@@ -2138,6 +2173,7 @@ export const lower = (signatures, runtime = null) => ({ statements, exit }, impo
             ...own.map(([key, , s]) => /** @type {const} */ ([key, s])),
             ...(l1 === null ? [] : l1.functions.map(([k, f]) => /** @type {const} */ ([linkedName(k), signature(f.params, f.result)]))),
             ...closures.map(([, { code }]) => /** @type {const} */ ([code, signature([['#self', func], ['#args', array]], any)])),
+            ...helpersBound.map(([id]) => /** @type {const} */ ([helperCodeOf(id), signature([['#self', func], ['#args', array]], any)])),
         ],
         imports: interfaces,
         closureOf, functionOf,
@@ -2157,8 +2193,12 @@ export const lower = (signatures, runtime = null) => ({ statements, exit }, impo
             constant('Any', 'undefined'),
         ]),
     }])])
+    const helperConstants = helpersBound.map(([id]) => /** @type {const} */ ([helperValueOf(id), {
+        type: func,
+        value: call('Functions', 'make_function', [codeOf(helperCodeOf(id)), frames.seal(frames.begin(n(0n)), 'array'), n(2n), constant('Any', 'undefined')]),
+    }]))
     /** @type {_Context['constants']} */
-    const sharedTypes = sharedConstants.map(([name, { type }]) => [name, type])
+    const sharedTypes = [...sharedConstants, ...helperConstants].map(([name, { type }]) => /** @type {const} */ ([name, type]))
     /** The constants that the lowering made, and the next, which reads those. @type {(done: readonly _Lowered[], definition: readonly [BindingId, Value], k: number) => readonly _Lowered[]} */
     const addConstant = (done, [b, v], k) => [...done, [b, lowerConstant({ ...ir, constants: [...sharedTypes, ...typesOf(done)] }, captureIn(done), importOf)(`#c${k}`, v)]]
     const done = defined.flatMap(([b, g]) => g[0] === 'constant' ? [/** @type {const} */ ([b, g[1]])] : []).reduce(addConstant, [])
@@ -2167,7 +2207,7 @@ export const lower = (signatures, runtime = null) => ({ statements, exit }, impo
     const functions = okList(lowered.map(([key, f, s]) => lowerFn(context, capture)([key, f, s])))
     if (functions[0] === 'error') { return functions }
     const lowerOne = lowerClosure(context, moduleIn(done))
-    const candidates = [...sharedConstants, ...done.flatMap(([, r]) => r[0] === 'ok' ? [r[1]] : [])]
+    const candidates = [...sharedConstants, ...helperConstants, ...done.flatMap(([, r]) => r[0] === 'ok' ? [r[1]] : [])]
     // The constants that the functions read keep the code of the closures that they make, whose code may read more,
     // and the functions of the module that call themselves are lowered once something reached calls them.
     /** @type {readonly (readonly [string, Fn])[]} */
@@ -2188,7 +2228,10 @@ export const lower = (signatures, runtime = null) => ({ statements, exit }, impo
         made = next[1]
         called = [...called, ...wanted[1]]
     }
-    const everything = [...functions[1], ...called, ...made]
+    const reachedFns = [...functions[1], ...called, ...made]
+    const [kept] = candidates.reduceRight(keep, [[], reachedFns.flatMap(([, f]) => reads(f.body))])
+    const reachedCodes = [...reachedFns.flatMap(([, f]) => uses(f.body)), ...kept.flatMap(([, c]) => uses(c.value))]
+    const everything = [...reachedFns, ...helpersBound.flatMap(([id, f]) => reachedCodes.includes(helperCodeOf(id)) ? [/** @type {const} */ ([helperCodeOf(id), f])] : [])]
     const [constants] = candidates.reduceRight(keep, [[], everything.flatMap(([, f]) => reads(f.body))])
     /** @type {Module} */
     const m = { imports: interfaces, constants, functions: everything, exports: lowered.map(([key]) => key) }

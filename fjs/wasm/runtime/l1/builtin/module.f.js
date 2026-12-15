@@ -3,8 +3,7 @@
  * ([`l2-design.md` §2](../../../../../doc/sasha-gil/wasm/l2-design.md#2-todays-natives-become-l1-operations)):
  * the intrinsic `slice` of
  * [`fjs/js/intrinsic`](../../../../js/intrinsic/module.f.js), the statics
- * `String.fromCharCode` and `Object.entries`, and the helpers `entry` and
- * `hasEntry` of [`fjs/types/object/entry`](../../../../types/object/entry/module.f.js).
+ * `String.fromCharCode` and `Object.entries`.
  * Each is written over the [L0 view](../../l0/module.f.js) and the L1
  * operations, and proved against the host's own function.
  *
@@ -14,16 +13,17 @@
  * backend keep answering them natively. Nothing binds them yet: the
  * lowering takes only the method calls that L1 itself answers.
  * `charCodeAt` is one of those since #4063, so its body is L1's
- * [`charCodeAt`](../module.f.js), not one here.
+ * [`charCodeAt`](../module.f.js), not one here, and so are the helpers
+ * `entry` and `hasEntry`, which the lowering binds since #4613's stack.
  *
  * @module
  */
 
 import {
     ARRAY, NULL, OBJECT, STRING, UNDEFINED,
-    asArray, asString, buildArray, find, fromUnit, item, join, key, kind, length, substring, unit,
+    asArray, asString, buildArray, fromUnit, item, join, key, kind, length, substring, unit,
 } from '../../l0/module.f.js'
-import { stringIndex, toIntegerOrInfinity, toNumber, toPropertyKey } from '../module.f.js'
+import { toIntegerOrInfinity, toNumber } from '../module.f.js'
 import { error } from '../error/module.f.js'
 import { numberToString } from '../native/module.f.js'
 
@@ -90,45 +90,3 @@ export const entries = o => {
     if (k !== ARRAY && k !== STRING) { return [] }
     return buildArray(length(o), 0, i => i + 1, i => [numberToString(i), k === ARRAY ? item(o, i) : fromUnit(unit(o, i))])
 }
-
-/**
- * The entry `entry` and `hasEntry` read: `[v]` for the value `v` of the
- * enumerable own property `k` names, or `[]`. The key is converted first.
- * An object's property is found by `find`; an array's item and a string's
- * unit by a canonical index below the length. Any other kind owns nothing
- * enumerable. `undefined` and `null` throw.
- *
- * @type {(o: unknown, k: unknown) => readonly unknown[]}
- */
-const own = (o, k) => {
-    const ko = kind(o)
-    if (ko === UNDEFINED || ko === NULL) { throw error.nullishToObject }
-    const name = toPropertyKey(k)
-    if (ko === OBJECT) {
-        const i = find(o, name)
-        return i < 0 ? [] : [item(o, i)]
-    }
-    if (ko !== ARRAY && ko !== STRING) { return [] }
-    const i = stringIndex(name)
-    if (i < 0 || i >= length(o)) { return [] }
-    return [ko === ARRAY ? item(o, i) : fromUnit(unit(o, i))]
-}
-
-/**
- * The `entry` helper: the value of the enumerable own property `k` names,
- * or `undefined`.
- *
- * @type {(o: unknown, k: unknown) => unknown}
- */
-export const entry = (o, k) => {
-    const e = own(o, k)
-    return length(e) === 0 ? undefined : item(e, 0)
-}
-
-/**
- * The `hasEntry` helper: whether there is an enumerable own property `k`
- * names, one holding `undefined` included.
- *
- * @type {(o: unknown, k: unknown) => boolean}
- */
-export const hasEntry = (o, k) => length(own(o, k)) !== 0

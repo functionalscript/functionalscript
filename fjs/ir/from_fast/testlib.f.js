@@ -306,6 +306,18 @@ export const l1Methods = {
 }
 
 /**
+ * The signatures of the language's helpers that L1 has a body for, which a
+ * program binds the helper to, called or read as a value: `entry` answers
+ * a value of `any`, `hasEntry` a boolean.
+ *
+ * @type {Readonly<Record<string, Signature>>}
+ */
+export const l1Helpers = {
+    entry: signature([['o', any], ['k', any]], any),
+    hasEntry: signature([['o', any], ['k', any]], bool),
+}
+
+/**
  * The signatures of every export of L1, which slice 10c lowers as one
  * module over its error table: the subjects of the slices before it, with
  * `toIterable` answering an array as 8b has it, and `toPropertyKey`, the
@@ -321,5 +333,6 @@ export const l1Whole = {
     ...l1Get,
     ...l1Arith,
     ...l1Methods,
+    ...l1Helpers,
     toPropertyKey: signature([['v', any]], any),
 }
