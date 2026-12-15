@@ -39,3 +39,12 @@ export const sameTwice = () => {
     const xs = twice({ n: 1 })
     return [xs, xs[0] === xs[1]]
 }
+
+/** @type {(a: { readonly inner: unknown }) => readonly unknown[]} */
+const inners = a => [a.inner, a.inner]
+
+/** A nested object literal that an inlined function reads twice: the same object each time. @type {() => unknown} */
+export const sameInner = () => {
+    const xs = inners({ inner: { n: 1 } })
+    return [xs, xs[0] === xs[1]]
+}

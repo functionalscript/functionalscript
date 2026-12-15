@@ -487,6 +487,9 @@ const inlineTerms = (lowerValue, scope, f, xs, resolve) => {
     }, f.body, ['return'])
 }
 
+/** A record literal and each one among its fields, at any depth. @type {(x: Term) => readonly Term[]} */
+const recordsIn = x => x[0] === 'make' ? [x, ...x[1].flatMap(([, v]) => recordsIn(v))] : []
+
 /** How many times a term holds `o` among its parts, itself counted. @type {(o: Term) => (t: Term) => number} */
 const holding = o => t => equal(t, o) ? 1 : terms(t).reduce((k, x) => k + holding(o)(x), 0)
 
@@ -556,11 +559,11 @@ const inline = (lowerValue, scope, f, vs, resolve) => {
     return settled(lowerValue, scope, given, (s, xs) => {
         const plain = applied(s, xs)
         if (plain[0] === 'error' || !linking(s)) { return plain }
-        // A record literal that the body boxes at more than one use is built as its object once instead.
-        const twice = xs.some(x => {
-            const o = x[0] === 'make' ? objectOfRecord(s, x) : null
+        // A record literal, or one among its fields, that the body boxes at more than one use is built as its object once instead.
+        const twice = xs.some(x => recordsIn(x).some(r => {
+            const o = objectOfRecord(s, r)
             return o !== null && holding(o)(plain[1]) > 1
-        })
+        }))
         return twice ? objectsOnce(s, xs, applied) : plain
     })
 }
