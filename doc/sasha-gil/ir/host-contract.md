@@ -10,8 +10,7 @@ that no Rust is left between them. It names the parties, the values that
 cross, the 10 imports a program takes, the exports a host may call, and eight
 rules (identity, ownership transfer, borrowing, duplication, release,
 callback lifetime, recovery). A smaller import list is not the contract; the
-rules are. Renaming (`fjs:l0`, `count`) is a separate PR once this is stable
-(decision 4 of after-step-7.md, [§8](#8-the-rename-after-this-note)).
+rules are. The names are those of [§8](#8-the-rename).
 
 ## 1. Parties and scope
 
@@ -22,7 +21,7 @@ rules are. Renaming (`fjs:l0`, `count`) is a separate PR once this is stable
   for programs only ([C1](#7-decisions)).
 - **The host** instantiates a program, provides its imports, calls its
   exports and owns the values of its own world (JavaScript values). Today
-  it is the counting host ([count/module.mjs](../../../fjs/ir/l0/host/count/module.mjs))
+  it is the JavaScript host ([js/module.mjs](../../../fjs/ir/host/js/module.mjs))
   through the one loader ([load.mjs](../../../fjs/ir/l0/host/load.mjs)).
 - **Out of scope:** a module that is not a program (a runtime module alone,
   a proof that lowers with no Any) still reaches the old L0 view rows
@@ -48,15 +47,11 @@ entry (D9) or is a scalar.
 
 ## 3. Imports: what a host provides
 
-A program imports these, module `fjs:l0`; the benchmark programs and
+A program imports these, module `fjs:host`; the benchmark programs and
 Collatz import exactly these nine, pinned by `benchmark/proof.mjs`
-`imports` and `exit`. Two more rows are still reached by other programs
-(`programs.f.js`, `closures`, `spreads`, the sort demo; found on #4588
-and #4586): `frame`, which Any's `frame` calls for a function of the
-host's, and `same_ref`, which Any's `same` calls for two host references.
-[C7](#7-decisions) settles them: `same_ref` joins the contract, and
-`frame` of a host function becomes misuse, so a program imports at most
-the nine below and `same_ref`:
+`imports` and the Collatz proof. `fn_same` is the tenth contract import
+([C7](#7-decisions)). `frame` of a host function is misuse, so a program
+imports at most the nine below and `fn_same`:
 
 | Import | Type | Contract |
 |---|---|---|
@@ -64,17 +59,17 @@ the nine below and `same_ref`:
 | `table` | table of funcref | The loader's table. The host fills nothing in it; the program's own codes are its elements from `table_base`. |
 | `data_base` | global i32 | Where the data segment starts; the module's `fjs.layout` section gives its size and the host's `scratch` past it. |
 | `table_base` | global i32 | Where the program's codes start in `table`. |
-| `dup_ref(b)` | i64 → i64 | `b` is a live host reference. One more owner of it; answers `b`. |
-| `drop_ref(b)` | i64 → () | `b` is a live host reference, owned by the caller. One owner fewer; the cell is freed at zero. |
-| `length(f)` | i64 → index | `f` is a borrowed host function: its `length`. |
-| `text(f)` | i64 → i64 | `f` is a borrowed host function: its text, as a new IR string the caller owns. |
-| `call(f, args)` | i64, i64 → i64 | `f` (host function) and `args` (an IR array) are borrowed. The host calls `f` with the items read in place, and answers a value the caller owns (§5 R2). A throw of `f` is a JavaScript exception that passes the program's frames (R7). |
-| `same_ref(a, b)` | i64, i64 → i32 | `a` and `b` are borrowed host references: 1 where the cells hold the same JavaScript value, else 0 (R1, C7). |
+| `fn_dup(b)` | i64 → i64 | `b` is a live host reference. One more owner of it; answers `b`. |
+| `fn_drop(b)` | i64 → () | `b` is a live host reference, owned by the caller. One owner fewer; the cell is freed at zero. |
+| `fn_length(f)` | i64 → index | `f` is a borrowed host function: its `length`. |
+| `fn_text(f)` | i64 → i64 | `f` is a borrowed host function: its text, as a new IR string the caller owns. |
+| `fn_call(f, args)` | i64, i64 → i64 | `f` (host function) and `args` (an IR array) are borrowed. The host calls `f` with the items read in place, and answers a value the caller owns (§5 R2). A throw of `f` is a JavaScript exception that passes the program's frames (R7). |
+| `fn_same(a, b)` | i64, i64 → i32 | `a` and `b` are borrowed host references: 1 where the cells hold the same JavaScript value, else 0 (R1, C7). |
 
 A debug or checked program also imports `kind_ref`, which asks the kind of a host reference. That row stays outside this contract: a plain program does not import it, and the table does not list it. The program loader offers it, and refuses every other row outside the table.
 
-An import given bits of the wrong class (an IR reference to `dup_ref`, a
-freed cell, a non-function to `call`) throws a text that starts with
+An import given bits of the wrong class (an IR reference to `fn_dup`, a
+freed cell, a non-function to `fn_call`) throws a text that starts with
 `fjs:l0 host:`; the program has no way to catch it (no `catch` in FJS).
 
 ## 4. Exports: what a host may call
@@ -118,19 +113,19 @@ borrowed.
   `call` answer is one owner, the program's: the host copies what the
   callee answers into the IR (7e5), except a host function (one new owner
   of its cell) and an IR value the callee was lent (one more owner of it).
-- `text` answers one owner, the program's. `dup_ref` answers the owner it
-  made. `drop_ref` takes one over.
+- `fn_text` answers one owner, the program's. `fn_dup` answers the owner it
+  made. `fn_drop` takes one over.
 
 **R3. Borrowing.** What the program lends the host (an argument array of
-`call`, the items read in it, a result the host reads) is valid until the
-lender ends the scope: the end of `call`, or the host's `drop` of the
+`fn_call`, the items read in it, a result the host reads) is valid until the
+lender ends the scope: the end of `fn_call`, or the host's `drop` of the
 result it read. A stale use of a borrowed IR function throws
 (`an IR function handed back past its borrow`). The readers borrow their
 argument and answer what they read; a raw item answered by
 `host_raw_item`/`host_frame_item` is the host's to `forget` once read.
 
 **R4. Duplication.** The program duplicates a host reference only with
-`dup_ref`; the host duplicates an IR owner only with `any.host_dup` (during
+`fn_dup`; the host duplicates an IR owner only with `any.host_dup` (during
 admission). A bare `dup` of an IR box held by the host is not an owner: a
 recount does not see the host's memory (host-held-roots.md: one root = one
 owned count). So every IR owner the host holds past an entry is in the
@@ -143,7 +138,7 @@ releasing it twice, or using it after, throws. FinalizationRegistry is only
 a backstop (D4), never the release path.
 
 **R6. Callback lifetime.** A host callee that the program calls
-(`call`) may call into the program again (an entry or `host_call`), to any
+(`fn_call`) may call into the program again (an entry or `host_call`), to any
 depth; each nested entry brackets itself. While it runs, the arguments it
 was lent stay alive (borrowed by the outer frame). An IR function found in
 a callee's answer is valid while the answering function is borrowed or
@@ -212,7 +207,7 @@ Each had a recommendation; Sasha's pick is marked.
   behaviour change).
   **Picked 2026-12-14: A, with strict refusal**: a host refuses every row
   outside §3 unless it was made in test mode. C is planned for later in
-  [split-test-host.md](../../../fjs/ir/l0/host/count/todo/split-test-host.md).
+  [split-test-host.md](../../../fjs/ir/host/js/todo/split-test-host.md).
 - **C2. The `fjs:l1-native` fallback in the loader.** A (recommended):
   remove it, so a module that imports `fjs:l1-native` fails to instantiate
   (strict). B: keep it for tests. **Picked 2026-12-14: A.**
@@ -244,14 +239,15 @@ Each had a recommendation; Sasha's pick is marked.
   **Picked 2026-12-14: A**: `same_ref` is the 10th import; `frame` of a
   host function becomes misuse.
 
-## 8. The rename (after this note)
+## 8. The rename
 
-Once C1-C7 are picked and the note is merged: rename the import module
-`fjs:l0` and the host functions' imports to names of the contract (for
-example `fjs:host` with `fn_dup`, `fn_drop`, `fn_length`, `fn_text`,
-`fn_call`), and `count/` to a JavaScript host. That PR changes names only
-and regenerates the goldens that print them. The host's rules move into
-FJS separately (count/todo/counting-state-in-fjs.md).
+Sasha picked the names on 2026-12-14. A program imports module `fjs:host`.
+The host function rows are `fn_dup`, `fn_drop`, `fn_length`, `fn_text`,
+`fn_call` and `fn_same`. `memory`, `table`, `data_base` and `table_base`
+keep their names. The JavaScript host is `fjs/ir/host/js/`, and its maker
+is `jsHost`. The L0 view rows of a module that is not a program stay on
+`fjs:l0`. The rename changes names only. The host's rules move into FJS
+separately ([counting-state-in-fjs.md](../../../fjs/ir/host/js/todo/counting-state-in-fjs.md)).
 
 ## 9. Follow-up PRs
 
@@ -263,6 +259,6 @@ Small, one step each, in this order:
    in test mode; the loader drops the `fjs:l1-native` fallback; programs
    stop importing `frame` (claimed in #4588, Cursor).
 3. The rename of §8, after #4588 (it touches the same files).
-4. Later: [split-test-host.md](../../../fjs/ir/l0/host/count/todo/split-test-host.md)
+4. Later: [split-test-host.md](../../../fjs/ir/host/js/todo/split-test-host.md)
    (C1's option C) and [trap-text.md](../../../fjs/ir/todo/trap-text.md)
    (C3's option B).

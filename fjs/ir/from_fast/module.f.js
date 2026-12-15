@@ -194,7 +194,7 @@ import { arrayBuilderOf, arrayBuilt, objectBuilderOf, objectBuilt } from './spre
 import { bindTerm, castCall, casts, getOf, isPure, isSpread, l1Of, linking, pure, refuse, settled, settledParts, standIn, standsFor, values } from './scope/module.f.js'
 import { components, compose } from './composition/module.f.js'
 import { iface as arraysIface } from '../runtime/containers/module.f.js'
-import { link, linkAny, linkBrackets, linkHeap, linkString, linkedName, rootConstants, uses } from './link/module.f.js'
+import { link, linkAny, linkBrackets, linkHeap, linkString, linkedName, nameHost, rootConstants, uses } from './link/module.f.js'
 import { show } from '../print/module.f.js'
 import { fromUnitTerm, localOf, paramsOf, tags, viewFunctions, viewTerm } from './view/module.f.js'
 import { logicalChoice } from '../../js/ast/module.f.js'
@@ -2007,6 +2007,9 @@ const madeClosures = (lowerClosure, closures, todo) => {
  */
 const withoutBracketBody = s => s.split('bracket.body.').join('')
 
+/** Rename a linked program's host imports in the successful result. */
+const nameHostOk = okThen(/** @type {(p: Module) => Result<Module, string>} */ (p => ok(nameHost(p))))
+
 /**
  * The lowering of a module: the signatures of the exported functions to
  * lower, by their names, and the runtime, where the module is lowered over
@@ -2189,7 +2192,7 @@ export const lower = (signatures, runtime = null) => ({ statements, exit }, impo
     // selects the debug heap (checkedPaged, or the counted arena under `paged: false`),
     // since checkedWithFunctions asks Heap.type_of.
     /** @type {(selected: Providers) => Result<Module, string>} */
-    const linkProgram = selected => okThen(inlineHinted)(okThen(linkBrackets)(okThen(linkHeap(selected.heap))(okThen(linkString(selected.string))(okThen(linkAny(selected.any))(okThen(p => rootConstants(p, irArrays))(mapOk(x => literals(records('l1.get')(x)))(link(l1)(m))))))))
+    const linkProgram = selected => nameHostOk(okThen(inlineHinted)(okThen(linkBrackets)(okThen(linkHeap(selected.heap))(okThen(linkString(selected.string))(okThen(linkAny(selected.any))(okThen(p => rootConstants(p, irArrays))(mapOk(x => literals(records('l1.get')(x)))(link(l1)(m)))))))))
     const linked = okThen(linkProgram)(compose(components(runtime)))
     // linkBrackets moves export bodies to `bracket.body.*`; refuse under the export's own name.
     return linked[0] === 'error' ? error(withoutBracketBody(linked[1])) : linked
@@ -2205,7 +2208,7 @@ export const lower = (signatures, runtime = null) => ({ statements, exit }, impo
  */
 export const linkAlone = (options = {}) => m => {
     /** @type {(selected: Providers) => Result<Module, string>} */
-    const linkModule = selected => okThen(inlineHinted)(okThen(linkBrackets)(okThen(linkHeap(selected.heap))(okThen(linkString(selected.string))(okThen(linkAny(selected.any))(rootConstants(m, true))))))
+    const linkModule = selected => nameHostOk(okThen(inlineHinted)(okThen(linkBrackets)(okThen(linkHeap(selected.heap))(okThen(linkString(selected.string))(okThen(linkAny(selected.any))(rootConstants(m, true)))))))
     const linked = okThen(linkModule)(compose(components(options)))
     return linked[0] === 'error' ? error(withoutBracketBody(linked[1])) : linked
 }

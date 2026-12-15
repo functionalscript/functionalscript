@@ -45,14 +45,14 @@ doc/sasha-gil/ir/benchmark.run.mjs `onHost` and lifetime/proof.mjs
 row since no-Rust 7d4). Two loads of one compiled module are apart
 (count/proof.mjs `loadTwice`).
 
-Left direct on purpose: count/proof.mjs `load` proves the bare counting
+Left direct on purpose: `fjs/ir/host/js/proof.mjs` `load` proves the bare JavaScript
 host, whose first values are alive and not kept, and benchmark/proof.mjs
 records each phase apart. The demo runner (nanvm/demos/ir/host.mjs) binds
 the IR heap's bracket into the NaNVM host; it moves with L2.
 
 ### L2: target resources without Rust (done)
 
-The [counting host](../count/module.mjs) is the JavaScript-only target: it
+The [JavaScript host](../../../host/js/module.mjs) is the JavaScript-only target: it
 makes the memory (data_base=0x100, pages for data and scratch, scratch at
 data_base+data), the table (table_base=0) and the trap text, with no Rust.
 Every host proof already runs on it. No-Rust 7e moved the rest onto it:
@@ -85,4 +85,4 @@ plan, not another loader implementation slice.
 - [No Rust](../../../todo/no-rust.md)
 - [L0 design](../../../../../doc/sasha-gil/wasm/l0-design.md)
 - [The slices](../../../todo/slices.md): slice 12d makes the loader the table maker.
-- [Counting state](../count/todo/counting-state-in-fjs.md)
+- [Counting state](../../../host/js/todo/counting-state-in-fjs.md)

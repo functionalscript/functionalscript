@@ -57,7 +57,7 @@ programs faster, and a program's module functions may call themselves.
 |[`from_fast`](./from_fast/README.md)      |the lowering from normalized FAST, with the types from a table         |
 |[`l0`](./l0/module.f.js)                 |the interfaces of L0 as data, and `any`, the type that they seal       |
 |[`l0/host`](./l0/host/module.f.js)        |the `fjs:l0` imports as the L0 view's functions, over handles          |
-|[`l0/host/count`](./l0/host/count/module.mjs)|a host of the `fjs:l0` imports that counts every value, for host proofs|
+|[`host/js`](./host/js/module.mjs)|the JavaScript host: a program's `fjs:host` imports, and the L0 view rows a module that is not a program still takes|
 |[`benchmark`](./benchmark/proof.mjs)     |the benchmark's programs, and the budget of NaNVM's imports that each calls|
 |[`native`](./native/module.f.js)         |the interface of L1's native rows as data, `Native`                    |
 |[`native/host`](./native/host/module.mjs)|a JavaScript host for the `fjs:l1-native` imports, over L1's rows      |
@@ -159,7 +159,7 @@ const bytes = write(emit(unwrap(check({ imports: [], functions: [['max', max]], 
   or borrows each parameter as its first value is. A person may write the
   owned stage, as its proofs do; [the lifetime pass](./lifetime/module.f.js)
   writes it from the plain stage (6b).
-- **A host that counts** ([`l0/host/count`](./l0/host/count/module.mjs)):
+- **A host that counts** ([`host/js`](./host/js/module.mjs)):
   `dup` and `drop` count a cell, and `from_unit` and `concat` make one.
   Every host proof of the emitter runs on it, and each call that completes
   must leave its arguments' cells as it found them, and no other.
@@ -213,7 +213,7 @@ const bytes = write(emit(unwrap(check({ imports: [], functions: [['max', max]], 
   The host calls it before anything else. It answers nothing: a program
   is called by its named exports, and L0 §20's `init`, which answers the
   main module's default export, is not built yet.
-- **Constants on the host**: the [counting host](./l0/host/count/module.mjs)
+- **Constants on the host**: the [counting host](./host/js/module.mjs)
   makes Any's four constants as their NaN boxes (checkpoint 4e), immutable
   globals of those bits, and keeps what `init` makes, since nothing drops a
   constant. Each call after `init` must leave every cell as `init` left it.
@@ -247,7 +247,7 @@ const bytes = write(emit(unwrap(check({ imports: [], functions: [['max', max]], 
   ([L0 design §5](../../doc/sasha-gil/wasm/l0-design.md#5-memory-and-table-made-by-the-loader-imported-by-both-modules)):
   the module imports it and `data_base`, where its data segments start,
   and says in its `fjs.layout` section how many bytes they need. The
-  [counting host](./l0/host/count/module.mjs) makes the memory from that
+  [counting host](./host/js/module.mjs) makes the memory from that
   section, with `data_base` past bytes that it keeps, and makes a cell for
   each literal; what the start function made it then keeps, as it does
   what `init` made.

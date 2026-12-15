@@ -1,6 +1,6 @@
 /**
  * Host proof of the loader: a program is instantiated with the contract
- * imports, `same_ref` among them, and the debug check `kind_ref`, and a
+ * imports, `fn_same` among them, and the debug check `kind_ref`, and a
  * module that imports `frame` or `fjs:l1-native` fails to instantiate.
  * Instantiation is the boundary: a FunctionalScript proof cannot make a
  * WebAssembly instance.
@@ -10,7 +10,7 @@
  */
 
 import { assert } from '../../../asserts/module.f.js'
-import { counting } from './count/module.mjs'
+import { jsHost } from '../../host/js/module.mjs'
 import { load, loadProgram } from './load.mjs'
 
 /**
@@ -38,23 +38,23 @@ const refused = f => {
 }
 
 const host = (/** @type {readonly unknown[]} */ values, /** @type {import('../../wasm/layout/types.ts').Layout} */ layout) =>
-    counting(values, layout.data, layout.entries)
+    jsHost(values, layout.data, layout.entries)
 
 export const proof = {
     // A program loader offers no `frame`, and the loader offers no `fjs:l1-native`.
     refuses: () => {
-        assert(refused(() => loadProgram(host)(importing('fjs:l0', 'frame'))))
+        assert(refused(() => loadProgram(host)(importing('fjs:host', 'frame'))))
         assert(refused(() => load(host)(importing('fjs:l1-native', 'numberToString'))))
         assert(refused(() => loadProgram(host)(importing('fjs:l1-native', 'numberToString'))))
     },
-    // `same_ref` is the contract's identity import, so a module that imports only it instantiates.
+    // `fn_same` is the contract's identity import, so a module that imports only it instantiates.
     same: () => {
-        const { exports } = loadProgram(host)(importing('fjs:l0', 'same_ref'))
+        const { exports } = loadProgram(host)(importing('fjs:host', 'fn_same'))
         assert(exports !== undefined)
     },
     // The debug check is a row the program loader offers, so a module that imports only it instantiates.
     kind: () => {
-        const { exports } = loadProgram(host)(importing('fjs:l0', 'kind_ref'))
+        const { exports } = loadProgram(host)(importing('fjs:host', 'kind_ref'))
         assert(exports !== undefined)
     },
 }
