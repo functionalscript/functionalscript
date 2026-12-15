@@ -20,6 +20,9 @@ export const proof = /** @type {const} */ ({
         const closure = fromEdag(['=>', 2, [['[]', [1]]], ['frame', 0]])
         assert(typeof closure === 'function')
         assertStructurallySame(closure(), ['=>', 2, [[1]], ['frame', 0]])
+        const optional = fromEdag(['=>', 2, [['[]', [1]]], ['rest'], 1])
+        assert(typeof optional === 'function')
+        assertStructurallySame(optional(), ['=>', 2, [[1]], ['rest'], 1])
         assertEq(fromEdag(['Object.is']), staticFunction('Object.is'))
         const helper = fromEdag(['entry'])
         assert(typeof helper === 'function')
@@ -30,7 +33,7 @@ export const proof = /** @type {const} */ ({
         /** @type {readonly Fixture[]} */
         const fixtures = [
             null, 1, 'x', ['undefined'], ['[]', [1, ['{}', [[':', 'a', ['undefined']]]]]],
-            ['=>', 1, [['[]', []], 2], ['arg', 0]], ['entry'], ['hasEntry'], ['structEq'], ['slice'], ['Math.max'],
+            ['=>', 1, [['[]', []], 2], ['arg', 0]], ['=>', 1, [2], ['rest'], 3], ['entry'], ['hasEntry'], ['structEq'], ['slice'], ['Math.max'],
         ]
         for (const fixture of fixtures) { assertStructurallySame(toEdag(fromEdag(fixture)), fixture) }
     },
