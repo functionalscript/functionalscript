@@ -538,7 +538,21 @@ export const proof = {
             const memory = new WebAssembly.Memory({ initial: 1 })
             const exports = new WebAssembly.Instance(provider, { 'fjs:l0': { memory } }).exports
             const consumer = compiledOf(assertOk(lifetime(client)))
-            const f = new WebAssembly.Instance(consumer, { 'test:token': exports }).exports[name]
+            const indirect = client === indirectHolding
+            assertStructurallySame(WebAssembly.Module.imports(consumer), [
+                ...['open', 'peek', 'close'].map(name => ({ module: 'test:token', name, kind: 'function' })),
+                ...(indirect ? [
+                    { module: 'test:token', name: 'table', kind: 'table' },
+                    { module: 'test:token', name: 'table_base', kind: 'global' },
+                ] : []),
+            ])
+            // The loader owns the table. Reserve a prefix to exercise relocation.
+            const binding = indirect ? {
+                ...exports,
+                table: new WebAssembly.Table({ initial: 2, element: 'anyfunc' }),
+                table_base: 1,
+            } : exports
+            const f = new WebAssembly.Instance(consumer, { 'test:token': binding }).exports[name]
             const { live } = exports
             assert(typeof f === 'function' && typeof live === 'function')
             assert(f() === expected)
