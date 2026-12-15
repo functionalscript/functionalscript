@@ -56,6 +56,13 @@ well: the gaps are visible as empty pages.
 
 ### What a page holds
 
+The page shape below is the **public file's**: the `README.md` that the production
+site shows to someone who uses the language. What is marked for the dev file, the
+`**Status:**` label, where the feature is implemented, the planned friendly error, the
+demo's sources, the register row, the approval records and every link into `todo/`,
+`design/` and the repository, goes in the `README.dev.md` beside it, which the dev site
+appends and the production site never reads ([writing a page](../design/spec-pages.md)).
+
 **No page says "allowed unless forbidden".** FunctionalScript is a whitelist
 ([principles](../principles/README.md)), so every JavaScript feature gets a
 page that says which side of the line it is on, and the tree's coverage is
