@@ -363,9 +363,10 @@ const statement = (lowerValue, lowerBlock, scope, s, tail, rest) => {
             const [, results, b] = s
             // A block that never completes ends its block, and what follows it is never reached.
             if (!completes(b)) { return lowerBlock(lowerValue, scope, b, tail) }
-            // A block of no results that completes, or of one that may break: its statements, then, where it yields, what
-            // follows it, so that a `break` in it stays at the end of its loop's body.
-            if ((results.length === 0 && yieldsNone(b)) || (results.length === 1 && breaks(b))) {
+            // A block of no results that completes, of results where it may break, or of more than one result: its
+            // statements, then, where it yields, what follows it, so that a `break` in it stays at the end of its loop's
+            // body, and each result is a local of its own.
+            if ((results.length === 0 && yieldsNone(b)) || (results.length > 0 && breaks(b)) || results.length > 1) {
                 return lowerBlock(lowerValue, scope, b, ['rest', results, rest, tail])
             }
             return results.length !== 1 ? no(`a statement with ${count(results.length, 'result')} is not in this slice`)
@@ -374,8 +375,8 @@ const statement = (lowerValue, lowerBlock, scope, s, tail, rest) => {
         case 'if': {
             const [, results, c, a, b] = s
             if (!completes(a) && !completes(b)) { return choice(lowerValue, lowerBlock, scope, c, a, b, tail) }
-            if ((results.length === 0 && [a, b].every(arm => !completes(arm) || yieldsNone(arm))) || (results.length === 1 && (breaks(a) || breaks(b)))) {
-                // An `if` of no results, or of one where an arm may break: where an arm yields, it binds the
+            if ((results.length === 0 && [a, b].every(arm => !completes(arm) || yieldsNone(arm))) || (results.length > 0 && (breaks(a) || breaks(b))) || results.length > 1) {
+                // An `if` of no results, of results where an arm may break, or of more than one result: where an arm yields, it binds the
                 // results and goes on with what follows the `if`, in its tail, and any other exit ends where `tail`
                 // says. What follows is lowered once for each arm that completes.
                 /** @type {_Tail} */
@@ -393,6 +394,10 @@ const statement = (lowerValue, lowerBlock, scope, s, tail, rest) => {
     }
 }
 
+/** Each of `results` bound to its term of `xs`, terms that do nothing, in order, then `then`. @type {(scope: _Scope, results: readonly BindingId[], xs: readonly Term[], then: (scope: _Scope) => Result<Term, string>) => Result<Term, string>} */
+const bindAll = (scope, results, xs, then) => results.length === 0 ? then(scope)
+    : bind(scope, results[0], ok(xs[0]), next => bindAll(next, results.slice(1), xs.slice(1), then))
+
 /**
  * The exit of a block where its end stands: a `yield` is the block's value,
  * a `return` and a `break` are where they end a function's or a loop's
@@ -409,7 +414,9 @@ const exitTerm = (lowerValue, scope, exit, tail) => {
         const vs = exit[1]
         return vs.length !== results.length ? no(`a region that yields ${count(vs.length, 'value')} is not in this slice`)
             : results.length === 0 ? then(scope)
-            : bind(scope, results[0], lowerValue(scope, vs[0]), then)
+            // Each value is lowered where the yield stands, in order, then each result bound to its own.
+            : results.length === 1 ? bind(scope, results[0], lowerValue(scope, vs[0]), then)
+            : settled(lowerValue, scope, vs, (s, xs) => bindAll(s, results, xs, then))
     }
     switch (exit[0]) {
         case 'yield': {
