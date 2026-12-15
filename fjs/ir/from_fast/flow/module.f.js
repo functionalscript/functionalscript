@@ -15,7 +15,7 @@
  */
 
 import { assertNotNullish } from '../../../asserts/module.f.js'
-import { error, ok, okList } from '../../../types/result/module.f.js'
+import { error, ok, okList, okThen } from '../../../types/result/module.f.js'
 import { exitTypes, joinTypes, typeOf } from '../../check/module.f.js'
 import { any, func, kinds } from '../../l0/module.f.js'
 import { block, bool, call, cast, constant, eq, equal, exact, f64, get, if_, loop, lt, match, ne, not, only, product, terms, u } from '../../module.f.js'
@@ -221,18 +221,20 @@ export const outOf = label => `${label}.out`
 const leavesTo = label => t => (t[0] === 'br' && t[1] === label) || terms(t).some(leavesTo(label))
 
 /**
- * A loop that a `break` before the end of its body leaves, in the block of
- * the label `out`, of the narrowest type that holds what each such `break`
- * gives and what the loop does; any other loop as it is.
+ * A term that a `br` to the open label `out` may leave, `what` naming
+ * those (a loop's `break`s before the end of its body, or the `return`s of
+ * an inlined function before the end of its body): in the block of that
+ * label, of the narrowest type that holds what each such `br` gives and
+ * what the term does; any other term as it is.
  *
- * @type {(scope: _Scope, out: string, l: Term) => Result<Term, string>}
+ * @type {(scope: _Scope, out: string, what: string) => (l: Term) => Result<Term, string>}
  */
-const left = (scope, out, l) => {
+export const left = (scope, out, what) => l => {
     if (!leavesTo(out)(l)) { return ok(l) }
     const ts = exitTypes({ ...scope.ir, labels: [...scope.ir.labels ?? [], [out, ['open']]] })(l, out)
     if (ts[0] === 'error') { return ts }
     const t = joinTypes(scope.ir)(ts[1])
-    return t === null ? refuse(scope)(`a loop whose breaks give ${ts[1].map(show).join(', ')} is not in this slice`) : ok(block(out, t, l))
+    return t === null ? refuse(scope)(`${what} give ${ts[1].map(show).join(', ')}, which no one type holds`) : ok(block(out, t, l))
 }
 
 /**
@@ -283,13 +285,16 @@ export const loopTerm = (lowerValue, lowerBlock, scope, { target, parameters, in
             loops: [[target, label, names], ...loops],
         }
         const b = lowerBlock(lowerValue, inner, body, ['loop', target])
-        return b[0] === 'error' ? b : left(scope, outOf(label), loop(label, params, b[1]))
+        return b[0] === 'error' ? b : ok(loop(label, params, b[1]))
     }
     const first = lowered(wide[1])
+    if (first[0] === 'error') { return first }
     const widened = wide[1].map(unnarrowed)
-    if (first[0] === 'error' || widened.every((t, j) => t === wide[1][Number(j)])) { return first }
-    // The checker tells whether each `continue` gives a value of its parameter's narrowed type.
-    return typeOf(scope.ir)(first[1])[0] === 'ok' ? first : lowered(widened)
+    // The checker tells whether each `continue` gives a value of its parameter's narrowed type, where a `break`
+    // before the end of the body leaves to the loop's open label.
+    const open = { ...ir, labels: [...labels, /** @type {const} */ ([outOf(label), ['open']])] }
+    const chosen = widened.every((t, j) => t === wide[1][Number(j)]) || typeOf(open)(first[1])[0] === 'ok' ? first : lowered(widened)
+    return okThen(left(scope, outOf(label), 'a loop whose breaks before the end of its body'))(chosen)
 }
 
 /**
