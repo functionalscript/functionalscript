@@ -9,16 +9,16 @@
  * @module
  *
  * @import { Result } from '../../../types/result/types.ts'
- * @import { BindingId, Block, Item, Loop, Statement, Value } from '../../../js/ast/types.ts'
+ * @import { BindingId, Block, Exit, Item, Loop, Statement, Value } from '../../../js/ast/types.ts'
  * @import { LoopParamOf, Term, Type } from '../../types.ts'
  * @import { _FirstCast, _LowerBlock, _LowerStatement, _LowerValue, _Meaning, _Scope, _Tail } from '../types.ts'
  */
 
 import { assertNotNullish } from '../../../asserts/module.f.js'
-import { error, ok, okList, okThen } from '../../../types/result/module.f.js'
+import { error, mapOk, ok, okList, okThen } from '../../../types/result/module.f.js'
 import { exitTypes, joinTypes, typeOf } from '../../check/module.f.js'
 import { any, func, kinds } from '../../l0/module.f.js'
-import { block, bool, call, cast, constant, eq, equal, exact, f64, get, if_, loop, lt, match, ne, not, only, product, terms, u } from '../../module.f.js'
+import { block, bool, br, call, cast, constant, eq, equal, exact, f64, get, if_, loop, lt, match, ne, next, not, only, product, return_, terms, throw_, u } from '../../module.f.js'
 import { asAny, boolean, isAny, isFloat, numbered, numberPath, numeric } from '../numbers/module.f.js'
 import { bindTerm, casts, getOf, l1Of, linking, pure, refuse, settled, standsFor, values } from '../scope/module.f.js'
 import { show } from '../../print/module.f.js'
@@ -463,3 +463,92 @@ export const recordsIn = x => x[0] === 'make' ? [x, ...x[1].flatMap(([, v]) => r
 /** How many times a term may make `o`, itself counted; a loop's body twice, a `NaN` literal the same as itself. @type {(o: Term) => (t: Term) => number} */
 export const holding = o => t => structurallySame(t, o) ? 1 : t[0] === 'loop' ? t[2].reduce((k, [, , x]) => k + holding(o)(x), 2 * holding(o)(t[3]))
     : terms(t).reduce((k, x) => k + holding(o)(x), 0)
+
+/** Whether a block ends by yielding no value. @type {(b: Block) => boolean} */
+export const yieldsNone = ({ exit }) => exit[0] === 'yield' && exit[1].length === 0
+
+/**
+ * Whether a block may end by a `break`, at its end or in an arm of a
+ * statement of it: the one exit that the IR has only where it ends its
+ * loop's body, since a `return` and a `continue` are a `br` anywhere. A
+ * loop's own breaks stay in the loop.
+ *
+ * @type {(b: Block) => boolean}
+ */
+export const breaks = ({ statements, exit }) => exit[0] === 'break' || statements.some(s =>
+    s[0] === 'block' ? breaks(s[2]) : s[0] === 'if' ? breaks(s[3]) || breaks(s[4]) : false)
+
+/** Each of `results` bound to its term of `xs`, terms that do nothing, in order, then `then`. @type {(scope: _Scope, results: readonly BindingId[], xs: readonly Term[], then: (scope: _Scope) => Result<Term, string>) => Result<Term, string>} */
+export const bindAll = (scope, results, xs, then) => results.length === 0 ? then(scope)
+    : bind(scope, results[0], ok(xs[0]), next => bindAll(next, results.slice(1), xs.slice(1), then))
+
+/**
+ * The exit of a block where its end stands: a `yield` is the block's value,
+ * a `return` and a `break` are where they end a function's or a loop's
+ * body, and a `continue` is a `br` to its loop anywhere in the loop's body,
+ * a value given to a parameter of `any` boxed as `box` boxes it.
+ *
+ * @type {(lowerValue: _LowerValue, box: (scope: _Scope, t: Type, x: Term) => Term | null, scope: _Scope, exit: Exit, tail: _Tail) => Result<Term, string>}
+ */
+export const exitTerm = (lowerValue, box, scope, exit, tail) => {
+    const no = refuse(scope)
+    if (tail[0] === 'rest') {
+        // In an arm of a statement that goes on: a yield binds its results and goes on, and any other exit is the statement's.
+        if (exit[0] !== 'yield') { return exitTerm(lowerValue, box, scope, exit, tail[3]) }
+        const [, results, then] = tail
+        const vs = exit[1]
+        return vs.length !== results.length ? no(`a region that yields ${count(vs.length, 'value')} is not in this slice`)
+            : results.length === 0 ? then(scope)
+            // Each value is lowered where the yield stands, in order, then each result bound to its own.
+            : results.length === 1 ? bind(scope, results[0], lowerValue(scope, vs[0]), then)
+            : settled(lowerValue, scope, vs, (s, xs) => bindAll(s, results, xs, then))
+    }
+    switch (exit[0]) {
+        case 'yield': {
+            const [, vs] = exit
+            return tail[0] === 'loop' ? no("a loop's body that ends in neither continue nor break is not in this slice")
+                : vs.length === 1 ? lowerValue(scope, vs[0])
+                : no(`a region that yields ${count(vs.length, 'value')} is not in this slice`)
+        }
+        case 'return': {
+            if (tail[0] === 'loop') { return no('a return inside a loop is not in this slice') }
+            const r = lowerValue(scope, exit[2])
+            return r[0] === 'error' ? r
+                : tail[0] === 'return' ? ok(returned(scope, r[1]))
+                : ok(scope.returnTo !== undefined ? br(scope.returnTo, r[1]) : return_(returned(scope, r[1])))
+        }
+        case 'continue': {
+            const [, target, vs] = exit
+            // A continue stands in the body of its loop, in the same function.
+            const [, label, params] = assertNotNullish(scope.loops.find(([t]) => t === target))
+            const xs = values(lowerValue, scope, vs)
+            if (xs[0] === 'error') { return xs }
+            // A parameter of `any` that a program boxed takes each value boxed as its first was.
+            const given = okList(params.map((k, j) => {
+                const x = xs[1][Number(j)]
+                const p = scope.ir.locals.find(([name]) => name === k)?.[1]
+                if (p === undefined || !isAny(p)) { return ok(x) }
+                const t = typeOf(scope.ir)(x)
+                if (t[0] === 'error' || isAny(t[1])) { return ok(x) }
+                const y = box(scope, t[1], x)
+                return y === null ? no(`a loop parameter of any is given ${show(t[1])}`) : ok(y)
+            }))
+            return given[0] === 'error' ? given : ok(next(label, params.map((k, j) => /** @type {const} */ ([k, given[1][Number(j)]]))))
+        }
+        case 'break': {
+            const [, target, vs] = exit
+            if (tail[0] === 'loop' && tail[1] === target) { return lowerValue(scope, vs[0]) }
+            // Before the end of its loop's body, a break leaves the block around the loop.
+            const l = scope.loops.find(([t]) => t === target)
+            if (l === undefined) { return no("a break before the end of its loop's body is not in this slice") }
+            return mapOk(/** @type {(x: Term) => Term} */ (x => br(outOf(l[1]), x)))(lowerValue(scope, vs[0]))
+        }
+        case 'throw': {
+            if (!scope.ir.imports.some(([k]) => k === 'Functions')) { return no('a throw is a call of Functions, which a module lowered without the runtime does not import') }
+            if (scope.building.length > 0) { return no(`a throw inside a callback of buildArray or buildObject is not in this slice: it would leave the builder of ${scope.building[0]}, which is linear, behind`) }
+            const r = lowerValue(scope, exit[1])
+            return r[0] === 'error' ? r : ok(throw_(r[1]))
+        }
+        default: { return no('a loop that never breaks is not in this slice') }
+    }
+}
