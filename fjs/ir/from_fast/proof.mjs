@@ -1932,6 +1932,14 @@ export const proof = {
     // `if` statements that give no value, whose arms go on with what follows them, with release and debug heaps alike.
     fallthroughRun: () => runPrograms(fromFallthrough(), fallthroughPrograms, ['drain', 'count', 'sumUntil']),
     fallthroughRunDebug: () => runPrograms(fromFallthrough(true), fallthroughPrograms, ['drain', 'count', 'sumUntil']),
+    // `sumUntil` of arrays whose items pass 100, so that the `break` leaves the loop, with release and debug heaps alike.
+    sumUntilBreaks: () => {
+        const rows = [[1, 101, 2], [-1, 3, 200, 5], [150]].map(xs => [{ any: xs }])
+        const twins = { sumUntil: (/** @type {readonly _Value[]} */ [v]) => ({ any: fallthroughPrograms.sumUntil(held(v)) }) }
+        // Only sumUntil runs: each other export has no rows.
+        const inputs = { ...Object.fromEntries(Object.keys(fallthroughPrograms).map(k => [k, []])), sumUntil: rows }
+        for (const debug of [false, true]) { run(fromFallthrough(debug), { ...Object.fromEntries(Object.keys(fallthroughPrograms).map(k => [k, twins.sumUntil])), ...twins }, inputs, []) }
+    },
     // An integer the lowering knows, boxed where a program takes a value of any, with release and debug heaps alike.
     intValuesRun: () => runPrograms(fromIntValues(), intValuePrograms, ['called', 'guarded', 'argument', 'parts', 'method', 'index']),
     intValuesRunDebug: () => runPrograms(fromIntValues(true), intValuePrograms, ['called', 'guarded', 'argument', 'parts', 'method', 'index']),
