@@ -329,7 +329,7 @@ vocabularies.
 | `['group', slots[], functions[]]` | one shared capture frame and the members' `[length, body]` pairs in declaration order, `[length, body, option]` for a member with an `option` as a function's. Each body has its own invocation scope. A group has at least two members and only a function projection may consume it |
 | `['fn', group, index]` | the function at the zero-based index of the group. Its identity is the group and index |
 | `['self', index]` | the member at that index of the current body's group |
-| `['=>', length, slots[], body]`, `['=>', length, slots[], body, option]` | function; integer length metadata, the slots of its frame — each an `exp` evaluated in the enclosing scope, `[]` for no captures — and the invocation-scope body. `option` is how many parameters the function has between its `length` and its rest array, a positive integer and metadata as `length` is; a function with none has no fifth element |
+| `['=>', length, slots[], body]`, `['=>', length, slots[], body, option]` | function; integer length metadata, the slots of its frame — each an `exp` evaluated in the enclosing scope, `[]` for no captures — and the invocation-scope body. `option` is how many parameters the function has between its `length` and its rest array, a positive integer and metadata as `length` is; a function with none has no fifth element, and neither has one that reads no `['rest']` |
 | `['frame', N]` | slot `N` of the owning function's captured frame |
 | `['()', exp, items[]]` | call with no receiver, `exp(…)` over the argument list `items[]` — see [Chains](#chains) |
 | `['.', exp, index]`, `['.', exp, index, propertyLambda]` | property access `exp0[exp1]`, owning whatever its receiver is used for |
@@ -414,19 +414,14 @@ evaluated in the parent's scope. Frames retain their enclosing scope, including 
 slots of `=>` are evaluated in the scope around that function, so a nested
 capture is a slot holding a read of the parent's slot.
 
-An `option` on a function that reads no `['rest']` is valid. It changes
-nothing, so the node is a second spelling of the function without it, kept
-where a `0` is refused because of where the fact lies. A `0` is the node's
-own element, refused on the node alone. Whether a function reads its rest
-array is a fact of every node in its scope: no schema makes that spelling
-unspellable, only `checked` over the whole graph could refuse it, and every
-producer and every pass that rewrites a body would owe that count again, for
-a difference no call observes. The compiler writes none: source lowering
-prunes a rest parameter the body never reads, and `from_fast` writes an
-`option` only for a function with a rest binding. `to_fast` writes a function
-that reads no `['rest']` without the parameters its `option` counted, FAST
-having no rest parameter to put them before, so that `option` does not come
-back from FAST.
+An `option` belongs to a function that reads its rest array. On any other
+it would change nothing and be a second spelling of the function without it,
+so `checked` refuses it, `an option on a function without a rest array`, as
+the analysis refuses a `0`. The array is the function's own where `['rest']`
+stands in its own scope, a slot of a nested function included, since a slot
+is evaluated there; a nested function's body reads its own array. A pass that
+takes the last such read out of a body takes the `option` off the node with
+it.
 
 This format replaces `['=>', frame, body]` and the later
 `['=>', length, frame, body]` whose `frame` was a general `exp` — an array
@@ -492,8 +487,8 @@ parameter stands before a rest parameter, `(a, b = 1, ...r) => …`, the
 function's `option` counts it, so the array holds what JavaScript's does,
 the arguments after `b`; `option` says where the array starts and nothing
 else, the default staying code of the body. The compiler writes one only for
-a function with both, and on a function that reads no `['rest']` it changes
-nothing. No
+a function with both, a rest parameter the body never reads being no
+parameter of the lowered function. No
 node observes the one array — a function has no `['args']` of its own — so a
 runtime that checks how many fixed parameters the callee takes at the call
 may build the two arrays it reads instead: the fixed `[args; N]` and the
