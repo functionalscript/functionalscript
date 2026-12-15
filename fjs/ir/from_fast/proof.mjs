@@ -55,7 +55,7 @@
 import { readFileSync } from 'node:fs'
 import { assert, assertEq, assertOk, assertStructurallySame } from '../../asserts/module.f.js'
 import {
-    add, at as l1At, bitwiseAnd, call as l1Call, charCodeAt, every, filter, requireObjectCoercible, toIntegerOrInfinity, divide, functionText, get as l1GetFn, greaterThan, greaterThanOrEqual, lessThan, lessThanOrEqual,
+    add, at as l1At, bitwiseAnd, call as l1Call, charCodeAt, entry as l1Entry, every, filter, hasEntry as l1HasEntry, requireObjectCoercible, toIntegerOrInfinity, divide, functionText, get as l1GetFn, greaterThan, greaterThanOrEqual, lessThan, lessThanOrEqual,
     multiply, negate, number, objectSpread, remainder, shiftRight, strictEquals, stringEquals, stringIndex, stringLess, subtract, toBoolean,
     toIterable, toNumber, toNumeric, toPrimitive, toPropertyKey, toString as l1ToString, typeOf,
 } from '../../wasm/runtime/l1/module.f.js'
@@ -78,6 +78,7 @@ import * as reads from './reads.f.js'
 import * as throws from './throws.f.js'
 import * as builds from './builds.f.js'
 import * as closures from './closures.f.js'
+import * as entryPrograms from './entries.f.js'
 import * as spreads from './spreads.f.js'
 import * as programs from './programs.f.js'
 import * as records from './records.f.js'
@@ -169,6 +170,7 @@ const fromPrograms = (debug = false) => assertOk(lifetime(fromText(new URL('./pr
 const fromRecords = (debug = false) => assertOk(lifetime(fromText(new URL('./records.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 
 /** The closures of slice 11b, lowered as the programs are. @type {(debug?: boolean) => Module} */
+const fromEntries = (debug = false) => assertOk(lifetime(fromText(new URL('./entries.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 const fromClosures = (debug = false) => assertOk(lifetime(fromText(new URL('./closures.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 
 /** The spreads and rest parameters of slice 11c, lowered as the programs are. @type {(debug?: boolean) => Module} */
@@ -1664,6 +1666,8 @@ export const proof = {
             at: boxed(l1At),
             every: boxed(every),
             filter: boxed(filter),
+            entry: boxed(l1Entry),
+            hasEntry: plain(l1HasEntry),
         }
         // The values and keys of the parity table, which
         // `../../wasm/runtime/l1/parity/proof.mjs` runs against the
@@ -1726,6 +1730,8 @@ export const proof = {
             at: two(values, keys),
             every: two(lists, callbacks),
             filter: two(lists, callbacks),
+            entry: two(values, keys),
+            hasEntry: two(values, keys),
         }, ['divide', 'remainder'])
     },
     // Slice 11a: every export of the programs, of `any` alone, and the
@@ -1813,6 +1819,9 @@ export const proof = {
     // JavaScript, which calls it.
     closuresRun: () => runPrograms(fromClosures(), closures, ['applied', 'callTwice', 'given', 'sameLocal', 'viaCallback']),
     closuresRunDebug: () => runPrograms(fromClosures(true), closures, ['applied', 'callTwice', 'given', 'sameLocal', 'viaCallback']),
+    // `entry` and `hasEntry` bound to L1's bodies, called and read as values (#4613's stack).
+    entriesRun: () => runPrograms(fromEntries(), entryPrograms, ['read', 'has', 'passed', 'asValue']),
+    entriesRunDebug: () => runPrograms(fromEntries(true), entryPrograms, ['read', 'has', 'passed', 'asValue']),
     // Slice 11c: every export of the spreads, each against JavaScript.
     spreads: () => {
         const m = fromSpreads()

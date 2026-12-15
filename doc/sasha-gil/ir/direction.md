@@ -1,8 +1,7 @@
 # Code IR: architectural direction
 
-Discussion with the owner, 2026-12-09; direction reaffirmed and staged on
-2026-12-14. This records direction, not a new language specification or
-approval of a particular implementation.
+Discussion with the owner, 2026-12-09; direction reaffirmed and staged on 2026-12-14. This records direction, not a new
+language specification or approval of a particular implementation.
 
 ## Purpose
 
@@ -92,16 +91,15 @@ non-duplicable resources, and typed storage with explicit initialization and
 ownership obligations. This is direction, not approval of a particular type
 system or implementation.
 
-The V3 independent-provider experiment ([#4618](https://github.com/functionalscript/functionalscript/pull/4618),
-`representation-v3.md` once it lands) shows that
+The [V3 independent-provider experiment](./representation-v3.md) shows that
 existing sealed identities, `match` and lifetime checks can compose two
 independent packet providers while preserving typed boundaries. Its external
 `bits` bridge exposes physical representation to ordinary importing clients;
 its disjointness check is an experimental composition helper, not a generic
 IR checker guarantee. Providers and declared representation contracts remain
 trusted: neither their metadata nor the emitted WASM carrier authenticates
-construction. On 2026-12-14 the owner approved evaluating a *small static
-representation and authority contract* with a composition-private bridge. Ordinary clients
+construction. On 2026-12-14 the owner approved evaluating a *small static representation
+and authority contract* with a composition-private bridge. Ordinary clients
 must not gain an unchecked cast or public carrier projection. Retain sealed
 types, match and lifetime; defer first-class packed/encoded types until an
 executable witness requires them. The exact contract, privacy mechanism,

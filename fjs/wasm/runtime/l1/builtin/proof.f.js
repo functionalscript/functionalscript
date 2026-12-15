@@ -1,7 +1,5 @@
-import { assert, assertEq, assertStructurallySame } from '../../../../asserts/module.f.js'
-import { entry as hostEntry, hasEntry as hostHasEntry } from '../../../../types/object/entry/module.f.js'
-import { entries, entry, fromCharCode, hasEntry, slice } from './module.f.js'
-import { structurallySame } from '../../../../types/object/structurally_same/module.f.js'
+import { assertEq, assertStructurallySame } from '../../../../asserts/module.f.js'
+import { entries, fromCharCode, slice } from './module.f.js'
 
 /** A function value. @type {(a: unknown) => unknown} */
 const f = a => a
@@ -15,18 +13,10 @@ const numbers = /** @type {readonly unknown[]} */ ([
     '1', '', 'x', true, false, null, undefined, [1], [], { valueOf: () => 2 },
 ])
 
-/** Whether two answers are the same, `NaN` and the zeros told apart. @type {(a: unknown, b: unknown) => boolean} */
-const same = (a, b) => structurallySame(a, b)
-
 /** Receivers of every kind but `undefined` and `null`. */
 const receivers = /** @type {readonly unknown[]} */ ([
     [], [1, undefined, 'x'], '', 'ab', '\u{1F600}', {}, { a: 1, u: undefined, 0: 2 }, { 1: 'b', a: 2, 0: 'a' },
     0, 1, true, 0n, 1n, f,
-])
-
-/** Keys of every kind, canonical and not. */
-const keys = /** @type {readonly unknown[]} */ ([
-    0, 1, 2, -0, 1.5, -1, '0', '1', '01', '-1', 'a', 'u', 'length', '', [0], { toString: () => 'a' }, true, null, undefined,
 ])
 
 export const proof = {
@@ -59,25 +49,11 @@ export const proof = {
             assertStructurallySame(entries(o), Object.entries(/** @type {object} */ (o)), String(o))
         }
     },
-    // `entry` and `hasEntry` answer what the language's helpers answer.
-    entry: () => {
-        for (const o of receivers) {
-            for (const k of keys) {
-                const name = `${String(o)} ${String(k)}`
-                assert(same(entry(o, k), hostEntry(o, k)), name)
-                assertEq(hasEntry(o, k), hostHasEntry(o, k), name)
-            }
-        }
-    },
     throw: {
         sliceNotString: () => { slice(1, 0, 1) },
         fromCharCodeNotArray: () => { fromCharCode(0x61) },
         fromCharCodeBigInt: () => { fromCharCode([1n]) },
         entriesUndefined: () => { entries(undefined) },
         entriesNull: () => { entries(null) },
-        entryUndefined: () => { entry(undefined, 'a') },
-        entryNull: () => { entry(null, 'a') },
-        hasEntryNull: () => { hasEntry(null, 'a') },
-        entryKey: () => { entry({}, { toString: () => ({}), valueOf: () => ({}) }) },
     },
 }
