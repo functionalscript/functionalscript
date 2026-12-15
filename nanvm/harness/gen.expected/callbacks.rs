@@ -21,7 +21,7 @@ pub fn module() -> Any {
     static LITERAL_9: StaticString = ascii("($1)=>$1<$0[0]");
     static LITERAL_10: StaticString = ascii("($1)=>[$1,$1*$0[0]]");
     static LITERAL_11: StaticString = ascii("($1,$2,$3)=>$3.length+$2+$0[0]");
-    static LITERAL_12: StaticString = ascii("length");
+    use nanvm_lib::vm::known_strings::LENGTH as LITERAL_12;
     static LITERAL_13: StaticString = ascii("actual");
     static LITERAL_14: StaticString = ascii("default");
     static LITERAL_15: StaticString = ascii("expected");

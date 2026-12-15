@@ -6,34 +6,56 @@
 //! call step finds its body through the runtime value (`vm/runtime.rs`).
 
 use super::descriptor::argument;
-use super::method::{Method, call_typed, index_or_minus_one};
-use crate::vm::{Any, String, ToAny};
+use super::method::{Named, call_typed, index_or_minus_one};
+use crate::vm::{Any, String, ToAny, known_strings};
 
 /// `String.prototype`'s.
-pub(super) fn string() -> [(&'static str, Method); 22] {
+pub(super) fn string() -> [Named; 22] {
     [
-        ("at", |r, a| call_typed(r, a, at)),
-        ("charAt", |r, a| call_typed(r, a, char_at)),
-        ("charCodeAt", |r, a| call_typed(r, a, char_code_at)),
-        ("endsWith", |r, a| call_typed(r, a, ends_with)),
-        ("includes", |r, a| call_typed(r, a, includes)),
-        ("indexOf", |r, a| call_typed(r, a, index_of)),
-        ("isWellFormed", |r, a| call_typed(r, a, is_well_formed)),
-        ("lastIndexOf", |r, a| call_typed(r, a, last_index_of)),
-        ("padEnd", |r, a| call_typed(r, a, pad_end)),
-        ("padStart", |r, a| call_typed(r, a, pad_start)),
-        ("repeat", |r, a| call_typed(r, a, repeat)),
-        ("replace", |r, a| call_typed(r, a, replace)),
-        ("replaceAll", |r, a| call_typed(r, a, replace_all)),
-        ("slice", |r, a| call_typed(r, a, slice)),
-        ("split", |r, a| call_typed(r, a, split)),
-        ("substring", |r, a| call_typed(r, a, substring)),
-        ("toLowerCase", |r, a| call_typed(r, a, to_lower_case)),
-        ("toUpperCase", |r, a| call_typed(r, a, to_upper_case)),
-        ("toWellFormed", |r, a| call_typed(r, a, to_well_formed)),
-        ("trim", |r, a| call_typed(r, a, trim)),
-        ("trimEnd", |r, a| call_typed(r, a, trim_end)),
-        ("trimStart", |r, a| call_typed(r, a, trim_start)),
+        (&known_strings::AT, |r, a| call_typed(r, a, at)),
+        (&known_strings::CHAR_AT, |r, a| call_typed(r, a, char_at)),
+        (&known_strings::CHAR_CODE_AT, |r, a| {
+            call_typed(r, a, char_code_at)
+        }),
+        (&known_strings::ENDS_WITH, |r, a| {
+            call_typed(r, a, ends_with)
+        }),
+        (&known_strings::INCLUDES, |r, a| call_typed(r, a, includes)),
+        (&known_strings::INDEX_OF, |r, a| call_typed(r, a, index_of)),
+        (&known_strings::IS_WELL_FORMED, |r, a| {
+            call_typed(r, a, is_well_formed)
+        }),
+        (&known_strings::LAST_INDEX_OF, |r, a| {
+            call_typed(r, a, last_index_of)
+        }),
+        (&known_strings::PAD_END, |r, a| call_typed(r, a, pad_end)),
+        (&known_strings::PAD_START, |r, a| {
+            call_typed(r, a, pad_start)
+        }),
+        (&known_strings::REPEAT, |r, a| call_typed(r, a, repeat)),
+        (&known_strings::REPLACE, |r, a| call_typed(r, a, replace)),
+        (&known_strings::REPLACE_ALL, |r, a| {
+            call_typed(r, a, replace_all)
+        }),
+        (&known_strings::SLICE, |r, a| call_typed(r, a, slice)),
+        (&known_strings::SPLIT, |r, a| call_typed(r, a, split)),
+        (&known_strings::SUBSTRING, |r, a| {
+            call_typed(r, a, substring)
+        }),
+        (&known_strings::TO_LOWER_CASE, |r, a| {
+            call_typed(r, a, to_lower_case)
+        }),
+        (&known_strings::TO_UPPER_CASE, |r, a| {
+            call_typed(r, a, to_upper_case)
+        }),
+        (&known_strings::TO_WELL_FORMED, |r, a| {
+            call_typed(r, a, to_well_formed)
+        }),
+        (&known_strings::TRIM, |r, a| call_typed(r, a, trim)),
+        (&known_strings::TRIM_END, |r, a| call_typed(r, a, trim_end)),
+        (&known_strings::TRIM_START, |r, a| {
+            call_typed(r, a, trim_start)
+        }),
     ]
 }
 

@@ -50,7 +50,7 @@ pub fn module() -> Any {
     static LITERAL_23: StaticString = ascii("-2.9");
     static LITERAL_24: StaticString = ascii("()=>\"3.9\"");
     static LITERAL_25: StaticString = ascii("3.9");
-    static LITERAL_26: StaticString = ascii("length");
+    use nanvm_lib::vm::known_strings::LENGTH as LITERAL_26;
     static LITERAL_27: StaticString = ascii("expected");
     use nanvm_lib::vm::known_strings::FUNCTION as LITERAL_28;
     let _b1: Any = builtin_math_trunc.clone();

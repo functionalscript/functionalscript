@@ -23,7 +23,7 @@ pub fn module() -> Any {
     static LITERAL_8: StaticString = ascii("b");
     static LITERAL_9: StaticString = ascii("n");
     static LITERAL_10: StaticString = ascii("i");
-    static LITERAL_11: StaticString = ascii("length");
+    use nanvm_lib::vm::known_strings::LENGTH as LITERAL_11;
     static LITERAL_12: StaticString = ascii("array");
     use nanvm_lib::vm::known_strings::OBJECT as LITERAL_13;
     let runtime: Any = {
