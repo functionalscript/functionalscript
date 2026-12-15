@@ -14,7 +14,7 @@ import { assertEq, assertStructurallySame } from '../../../asserts/module.f.js'
 import { error } from '../../../types/result/module.f.js'
 import { any, l0 } from '../../l0/module.f.js'
 import { f64, f64c, get, lit, loop, make, product, u } from '../../module.f.js'
-import { count, completes, holding, loose, meaning, recordsIn, unwrapped } from './module.f.js'
+import { aligned, count, completes, holding, loose, meaning, recordsIn, unwrapped } from './module.f.js'
 import { proof as lowering } from '../proof.f.js'
 import { proof as programs } from '../program.proof.f.js'
 
@@ -41,6 +41,11 @@ const scope = {
 export const proof = {
     lowering,
     programs,
+    // Arms whose types the checker does not find are left as they are, for the checker to refuse.
+    aligned: () => {
+        const arms = aligned(scope, get('nope'), lit(f64c, 1))
+        assertStructurallySame(arms, [get('nope'), lit(f64c, 1)])
+    },
     count: () => {
         assertEq(count(1, 'value'), 'one value')
         assertEq(count(2, 'value'), '2 values')
