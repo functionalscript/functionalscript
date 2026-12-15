@@ -516,6 +516,7 @@ export const proof = {
         assertEq(why(fa, fast('export const f = a => a.x')), 'f: .x of f64 is not in this slice')
         assertEq(why(fa, fast('export const f = a => ({ x: a })[0]')), "f: a read of { x: f64 } at a number is not in this slice: only an array's is")
         assertEq(why(fa, fast('export const f = a => ({ x: a })?.x')), 'f: ?. is not in this slice')
+        assertEq(why(fa, fast('export const f = a => a?.(1)')), 'f: ?.() is not in this slice')
         assertEq(why(fa, fast('export const f = a => ({ x: a, x: 1 }).x')), 'f: a product names x twice')
         assertEq(why(only([['a', f64], ['c', bool]], f64), fast('export const f = (a, c) => (c ? { x: a, y: 1 } : { y: 1, x: a }).x')), 'f: match: its arms are { x: f64, y: f64c }, { y: f64c, x: f64 }, which no one type holds')
         // The checker refuses a record that leaves its function, and a field that it does not have.
@@ -893,6 +894,13 @@ export const proof = {
         assertEq(why(fa, looping(blk([], ['continue', loop, ['s']]))), noString)
         assertEq(why(fa, looping(blk([['define', id(6), ['block', blk([], ['break', loop, [1]])], 'required']], ['continue', loop, [1]]))), 'f: a br that gives no value stands where a value is used')
         assertEq(why(fa, module([], ['block', blk([], ['loop', { target: loop, parameters: [], initial: [], results: [], body: blk([], ['continue', loop, []]) }])])), 'f: a loop that never breaks is not in this slice')
+        // An `if` of one result whose other arm breaks: the arm that yields binds the result, then goes on; an arm
+        // that yields other than one value is refused.
+        const y = id(7)
+        /** @type {(vs: readonly Value[]) => Block} */
+        const broken = vs => blk([['if', [y], ['<', ['ref', p], 2], blk([], ['break', loop, [1]]), blk([], ['yield', vs])]], ['break', loop, [['ref', y]]])
+        assertEq(ir(fa, looping(broken([2]))).includes('L0.out'), false)
+        assertEq(why(fa, looping(broken([2, 3]))), 'f: a region that yields 2 values is not in this slice')
     },
     blocks: () => {
         // A statement of one result is a `let`, and a `return` in an arm is a `br` to `return`.
@@ -987,7 +995,14 @@ export const proof = {
         // An `if` whose arms both yield makes a record of the values of the arm it takes, and what follows it reads each.
         assertEq(ir(fa, module([['if', [x, t], ['<', ['ref', a], 0], blk([], ['yield', [1, ['ref', a]]]), blk([], ['yield', [['ref', a], 2]])]], ['+', ['ref', x], ['ref', t]])), [
             'fn f(a: f64) -> f64 =',
-            '    let #0 = if lt(a, 0.0) then { 0: 1.0, 1: a } else { 0: a, 1: 2.0 }',
+            '    let #0 =',
+            '        if lt(a, 0.0)',
+            '        then',
+            '            let #0 = 1.0',
+            '            { 0: #0, 1: a }',
+            '        else',
+            '            let #0 = 2.0',
+            '            { 0: a, 1: #0 }',
             '    let #1 = #0.0',
             '    let #2 = #0.1',
             '    add(#1, #2)',
