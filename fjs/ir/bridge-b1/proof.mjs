@@ -18,8 +18,8 @@ import { call, fn, n, sealed, signature, u } from '../module.f.js'
 import { descriptor as a, provider as first } from '../providers-v3/a.f.js'
 import { endpoint } from '../providers-v3/endpoint.f.js'
 
-import { assemble, compositionOf, pipeline, providerOf, registry, wire } from './module.f.js'
-import { compile, instantiateInternals, trusted, trustedInternals, validated } from './module.mjs'
+import { compositionOf, pipeline, providerOf, registry, wire } from './module.f.js'
+import { compile, trusted, trustedInternals, validated, validatedInternals } from './module.mjs'
 
 const typeA = sealed('PacketA', 'Packet')
 const typeW = sealed('Wire', 'Packet')
@@ -92,7 +92,7 @@ const importing = (module, name) => {
 /** Every key reachable in a published object: the confinement surface. @type {(o: object) => readonly string[]} */
 const surface = o => Object.entries(o).flatMap(([k, v]) => typeof v === 'function' ? [k] : surface(v).map(x => `${k}.${x}`))
 
-const pipelines = /** @type {const} */ ([['plain', pipeline(false)], ['inlined', pipeline(true)]])
+const pipelines = /** @type {const} */ ([['plain', pipeline(false), false], ['inlined', pipeline(true), true]])
 
 export const proof = {
     /** Witnesses 1 and 2, B1a: zero, interior and maximal fields; injection keeps the word; read projects after narrowing. Trusted harness. */
@@ -104,12 +104,12 @@ export const proof = {
     },
     /** Witnesses 1 and 2, B1b: the same cases through the validated assembly's instances. Trusted harness. */
     b1bPackets: () => {
-        for (const [, p] of pipelines) { packets(assertOk(instantiateInternals(assertOk(assemble(registry, p)(selected))))) }
+        for (const [, , inlined] of pipelines) { packets(assertOk(validatedInternals(registry, inlined)(selected))) }
     },
     /** Witness 12: an external caller of B1b gets the clients' published integer exports, nothing else. */
     b1bSurface: () => {
-        for (const [, p] of pipelines) {
-            const published = assertOk(validated(registry, p)(withClient(borrower)))
+        for (const [, p, inlined] of pipelines) {
+            const published = assertOk(validated(registry, inlined)(withClient(borrower)))
             assertStructurallySame(surface(published), ['C.echo'])
             assertEq(published.C.echo(7), 7)
             assert(Object.isFrozen(published) && Object.isFrozen(published.C))
@@ -137,20 +137,32 @@ export const proof = {
         // 0xa000_0005 read as A answers its low field; 0xb000_1234 is read as B: any word is a Wire packet.
         assertEq(forge(0xa000_0005), 5)
         assertEq(forge(0xb000_1234), 0x34)
-        assertStructurallySame(validated(registry, pipeline(false))(withClient(rawInjector)), ['error', ['C.Wire is no interface that Wire offers']])
-        assertStructurallySame(validated(registry, pipeline(false))(withClient(bitsReader)), ['error', ['C.PacketA is no interface that PacketA offers']])
+        assertStructurallySame(validated(registry, false)(withClient(rawInjector)), ['error', ['C.Wire is no interface that Wire offers']])
+        assertStructurallySame(validated(registry, false)(withClient(bitsReader)), ['error', ['C.PacketA is no interface that PacketA offers']])
     },
     /**
      * Witness 8, B1a: a client's interface named PacketA whose ABI is
-     * PacketB binds B's make where the IR sees A's. B1b refuses it.
+     * PacketB. With A's typed signature the alias is accepted but unused
+     * (the linear packet has no consumer). With a forged numeric signature
+     * it is reachable: B's constructor runs where the IR names A's, and the
+     * word comes back with B's prefix. B1b refuses both.
      */
     abiAlias: () => {
         /** @type {Module} */
-        const alias = { ...borrower, imports: [['PacketA', { ...defA.public, abi: 'PacketB' }], ...publics.slice(1)] }
-        const imports = WebAssembly.Module.imports(compile(assertOk(pipeline(false)(alias))))
+        const unused = { ...borrower, imports: [['PacketA', { ...defA.public, abi: 'PacketB' }], ...publics.slice(1)] }
+        const imports = WebAssembly.Module.imports(compile(assertOk(pipeline(false)(unused))))
         assertStructurallySame(imports.map(({ module, name }) => `${module}.${name}`), ['Wire.injectA'])
-        assertEq(trusted(pipeline(false)).client(alias).echo(1), 1)
-        assertStructurallySame(validated(registry, pipeline(false))(withClient(alias)), ['error', ['C imports PacketA as PacketB, but the link binds PacketA']])
+        assertEq(trusted(pipeline(false)).client(unused).echo(1), 1)
+        assertStructurallySame(validated(registry, false)(withClient(unused)), ['error', ['C imports PacketA as PacketB, but the link binds PacketA']])
+        /** @type {Module} */
+        const reachable = {
+            imports: [['PacketA', { abi: 'PacketB', types: [], functions: [['make', signature([['x', u(32)], ['y', u(32)]], u(32))]] }]],
+            functions: [['mk', fn([['x', u(32)], ['y', u(32)]], u(32), (x, y) => call('PacketA', 'make', [x, y]))]],
+            exports: ['mk'],
+        }
+        const { mk } = trusted(pipeline(false)).client(reachable)
+        assertEq(mk(0x123, 0x45) >>> 0, 0xb001_2345)
+        assertStructurallySame(validated(registry, false)(withClient(reachable)), ['error', ['C imports PacketA as PacketB, but the link binds PacketA']])
     },
     /** Negative control: a leaked provider and Wire instance defeat confinement. Loader capability boundary. */
     leakedInstance: () => {
@@ -173,10 +185,10 @@ export const proof = {
         assertOk(pipeline(false)(evil))
         /** @type {Graph} */
         const g = { ...selected, nodes: [['PacketA', evil], ...selected.nodes.slice(1)] }
-        assertStructurallySame(validated(registry, pipeline(false))(g), ['error', ['PacketA is not the selected definition of PacketA']])
+        assertStructurallySame(validated(registry, false)(g), ['error', ['PacketA is not the selected definition of PacketA']])
         /** @type {Registry} */
         const r = [['PacketA', providerOf([evil, bridge], a[1])], registry[1], registry[2]]
-        const i = assertOk(instantiateInternals(assertOk(assemble(r, pipeline(false))(g))))
+        const i = assertOk(validatedInternals(r, false)(g))
         const word = i.PacketA.make(0x123, 0x4567)
         assertEq(word >>> 0, 0xb123_4567)
         assertEq(i.Wire.read(i.Wire.injectA(word)), 0x67)
@@ -188,10 +200,10 @@ export const proof = {
         assertOk(pipeline(true)(liar))
         /** @type {Graph} */
         const g = { ...selected, nodes: [...selected.nodes.slice(0, 2), ['Wire', liar]] }
-        assertStructurallySame(validated(registry, pipeline(false))(g), ['error', ['Wire is not the selected definition of Wire']])
+        assertStructurallySame(validated(registry, false)(g), ['error', ['Wire is not the selected definition of Wire']])
         /** @type {Registry} */
         const r = [registry[0], registry[1], ['Wire', compositionOf(liar, ['PacketA', 'PacketB'])]]
-        const i = assertOk(instantiateInternals(assertOk(assemble(r, pipeline(false))(g))))
+        const i = assertOk(validatedInternals(r, false)(g))
         assertEq(i.Wire.read(i.Wire.injectA(i.PacketA.make(0x123, 0x4567))), 0x67)
     },
     /** Binary sizes against V3's baseline, and the bridge imports Wire really has. */

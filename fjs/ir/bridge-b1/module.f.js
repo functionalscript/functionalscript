@@ -130,6 +130,16 @@ const exact = t => {
     return [32n, 64n].some(w => lo === 0n && hi === (1n << w) - 1n || lo === -(1n << w - 1n) && hi === (1n << w - 1n) - 1n)
 }
 
+/** The WASM value of a published number type: an exact parameter, or a result, by the width its range fits. @type {(t: Type) => 'i32' | 'i64' | 'f64'} */
+const valueOf = t => {
+    if (t[0] !== 'int') { return 'f64' }
+    const [, lo, hi] = t
+    return lo >= -(1n << 31n) && hi < (lo < 0n ? 1n << 31n : 1n << 32n) ? 'i32' : 'i64'
+}
+
+/** The WASM type that a published export of this signature has. @type {(s: Signature) => FuncType} */
+const boundary = ({ params, result }) => ({ params: params.map(([, t]) => valueOf(t)), results: [valueOf(result)] })
+
 /**
  * Why a client's export may not be given to an external caller: a
  * parameter that an `i32` or `i64` caller could fill with a value outside
@@ -186,10 +196,12 @@ export const gate = registry => ({ nodes, links }) => {
     const stray = links.flatMap(([id, name]) => node(id)?.imports.some(([n]) => n === name) === true ? [] : [`the link ${id}.${name} binds no import`])
     const published = nodes.flatMap(([id, m]) => at(registry, id) !== undefined ? []
         : m.exports.flatMap(f => { const s = at(m.functions, f); return s === undefined ? [] : unpublishable(id, f, s) }))
+    const imported = nodes.flatMap(([id, m]) => repeats(m.imports.map(([name]) => name), name => `${id} imports ${name} twice`))
     return [
+        ...repeats(registry.map(([id]) => id), id => `the registry selects ${id} twice`),
         ...repeats(ids, id => `${id} is two nodes`),
         ...repeats(definers, d => `two nodes define ${d}`),
-        ...identity, ...edges, ...stray, ...published,
+        ...identity, ...imported, ...edges, ...stray, ...published,
     ]
 }
 
@@ -226,7 +238,12 @@ const expected = registry => (id, m) => {
  * import is a function of an interface that a link binds, the provider
  * exports it, and the types agree; each module exports exactly what its
  * registered interfaces or its source name, so a transform publishes no
- * private function and adds no edge.
+ * private function and adds no edge; and no module has a start function,
+ * which would run at instantiation. A module with constants exports
+ * `init`, which no source names, so it is refused too. A client's
+ * published export must have the WASM type of its source signature. The
+ * gate checks names, edges and these types, not bodies: the pipeline and
+ * the emitter are trusted to preserve what a body means.
  *
  * @type {(registry: Registry) => (graph: Graph, emitted: Emitted) => readonly string[]}
  */
@@ -247,7 +264,12 @@ export const finalGate = registry => ({ nodes, links }, emitted) => nodes.flatMa
     const want = expected(registry)(id, m)
     const exports = names.length === want.length && want.every(f => names.includes(f)) && w.exports.every(({ kind }) => kind === 'func')
         ? [] : [`${id} exports ${names.join(', ')}, not ${want.join(', ')}`]
-    return [...imports, ...exports]
+    const start = w.start === null ? [] : [`${id} has a start function`]
+    const published = at(registry, id) !== undefined ? [] : m.exports.flatMap(f => {
+        const s = at(m.functions, f)
+        return s === undefined || structurallySame(exportType(w, f), boundary(s)) ? [] : [`${id}.${f} is emitted at another type than its source signature`]
+    })
+    return [...imports, ...exports, ...start, ...published]
 })
 
 /** The bridge calls of an emitted module: each imported function and its static call count. @type {(w: WasmModule) => readonly (readonly [string, number])[]} */

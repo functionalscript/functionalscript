@@ -265,6 +265,8 @@ export const proof = {
         refusedFor({ nodes: selected, links: [...bridges, ['PacketA', 'Wire', 'Wire']] }, 'the link PacketA.Wire binds no import')
         refusedFor({ nodes: selected, links: [...bridges, ['Nobody', 'Wire', 'Wire']] }, 'the link Nobody.Wire binds no import')
         refusedFor({ nodes: [selected[0], selected[2]], links: bridges }, 'Wire.PacketB is bound to no selected node')
+        refusedFor(graph(['C', client([echo], ['echo'], [['PacketA', publicA], ['PacketA', publicA]])]), 'C imports PacketA twice')
+        refusedFor(graph(), 'the registry selects PacketA twice', [...registry, registry[0]])
         const z = client([], [], [['Z', { abi: 'Z', types: [], functions: [] }]])
         refusedFor(graph(['C', z]), 'C.Z is bound to no selected node')
     },
@@ -287,6 +289,16 @@ export const proof = {
         // Wire's import of bits at another type than PacketA's export.
         assertStructurallySame(edit('PacketA', w => ({ ...w, types: w.types.map(t => ({ ...t, results: [] })) })),
             ['Wire imports PacketA.bits at another type than PacketA exports it'])
+        // A published export whose emitted type is not its source signature's.
+        assertStructurallySame(edit('C', w => ({ ...w, types: w.types.map(t => ({ ...t, params: [...t.params, 'i32'] })) })).slice(-1),
+            ['C.echo is emitted at another type than its source signature'])
+        const wide = client([['big', fn([['x', u(64)], ['y', int(-(1n << 31n), (1n << 31n) - 1n)], ['z', f64]], u(64), x => x)], ['small', fn([['x', u(32)]], int(-1n, 1n), n(0n))]], ['big', 'small'], [])
+        assertEq(assertOk(assemble(registry, pipeline(false))(graph(['C', wide]))).published.length, 1)
+        // A start function would run at instantiation; constants would need init.
+        assertStructurallySame(edit('C', w => ({ ...w, start: 0 })), ['C has a start function'])
+        /** @type {Module} */
+        const constant = { ...borrower, constants: [['c', { type: u(32), value: n(5n) }]] }
+        assertStructurallySame(assertError(assemble(registry, pipeline(false))(graph(['C', constant]))), ['C exports echo, init, not echo'])
         // A provider's export of an imported function, and a non-function import.
         assertStructurallySame(edit('PacketA', w => ({ ...w, imports: [{ module: 'X', name: 'y', desc: ['func', 0] }] })),
             ['PacketA imports X.y, which no link authorizes', 'Wire imports PacketA.bits at another type than PacketA exports it'])
@@ -294,7 +306,7 @@ export const proof = {
         assertStructurallySame(edit('PacketA', w => ({ ...w, imports: [{ module: 'X', name: 'y', desc: ['func', 0] }], exports: [{ name: 'make', kind: 'func', index: 1 }, { name: 'bits', kind: 'func', index: 0 }] })),
             ['PacketA imports X.y, which no link authorizes', 'Wire imports PacketA.bits at another type than PacketA exports it'])
         assertStructurallySame(edit('C', w => ({ ...w, imports: [{ module: 'PacketA', name: 'make', desc: ['memory', { min: 1, max: null }] }] })),
-            ['C imports PacketA.make, which no link authorizes'])
+            ['C imports PacketA.make, which no link authorizes', 'C.echo is emitted at another type than its source signature'])
         assertStructurallySame(edit('PacketA', w => ({ ...w, exports: [...w.exports, { name: 'mem', kind: 'memory', index: 0 }] })),
             ['PacketA exports make, bits, mem, not make, bits'])
         assertStructurallySame(edit('PacketA', w => ({ ...w, exports: w.exports.map(e => ({ ...e, kind: 'memory' })) })),

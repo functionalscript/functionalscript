@@ -8,12 +8,16 @@
  *   the public bindings only. Nothing validates the client's interfaces:
  *   WASM binds by `(module, name)`.
  * - B1b, {@link validated}: the [gate](./module.f.js) validates the request
- *   and the emitted graph, the compiled bytes are compared with the emitted
- *   graph, and only then are the instances made, each given the functions
- *   that its links name. The answer is the clients' published exports.
+ *   and the emitted graph of the fixed pipeline, the compiled bytes are
+ *   compared with the emitted graph, and only then are the instances made,
+ *   each given the functions that its links name. The answer is the
+ *   clients' published exports. No exported function instantiates a plan
+ *   that a caller built.
  *
  * The loader is the trusted boundary in both: whoever holds
- * {@link trustedInternals} holds every private export.
+ * {@link trustedInternals} or {@link validatedInternals} holds every
+ * private export of the instances it made. Any host code can still compile
+ * and instantiate WASM of its own; confinement is of these instances.
  *
  * @module
  *
@@ -27,7 +31,7 @@ import { write } from '../../media/wasm/binary/write/module.f.js'
 import { error, ok } from '../../types/result/module.f.js'
 import { provider as first } from '../providers-v3/a.f.js'
 import { provider as second } from '../providers-v3/b.f.js'
-import { assemble, unlike, wire } from './module.f.js'
+import { assemble, pipeline, unlike, wire } from './module.f.js'
 
 /** The compiled bytes of an emitted module. @type {(w: WasmModule) => WebAssembly.Module} */
 export const compile = w => new WebAssembly.Module(Uint8Array.from(write(w)))
@@ -77,14 +81,14 @@ export const trusted = transform => {
 }
 
 /**
- * Instantiates a validated plan and answers every instance: only the
- * trusted harness may hold this. The compiled bytes must show the emitted
- * imports and exports, and each instance is given only the functions that
- * its links name, taken from the provider's own instance.
+ * Instantiates a plan that {@link assemble} answered: the compiled bytes
+ * must show the emitted imports and exports, and each instance is given
+ * only the functions that its links name, taken from the provider's own
+ * instance. Not exported: no caller instantiates a plan it built itself.
  *
  * @type {(plan: Plan) => Result<Readonly<Record<string, Readonly<Record<string, (...args: number[]) => number>>>>, readonly string[]>}
  */
-export const instantiateInternals = ({ order }) => {
+const instances = ({ order }) => {
     const compiled = order.map(([id, w, binding]) => /** @type {const} */ ([id, w, binding, compile(w)]))
     const differ = compiled.flatMap(([id, w, , m]) =>
         unlike(w, { imports: WebAssembly.Module.imports(m), exports: WebAssembly.Module.exports(m) }).map(r => `${id}: ${r}`))
@@ -97,24 +101,31 @@ export const instantiateInternals = ({ order }) => {
 }
 
 /**
- * Instantiates a validated plan, and answers the clients' published
- * exports and nothing else: no instance, no provider export, no bridge.
+ * B1b with its internals: gate, pipeline, emitted gate, then every
+ * instance. Only the trusted harness may hold this, as it holds the
+ * registry: it is how a proof reaches the words.
  *
- * @type {(plan: Plan) => Result<Readonly<Record<string, Readonly<Record<string, (...args: number[]) => number>>>>, readonly string[]>}
+ * @type {(registry: Registry, inlined: boolean) => (graph: Graph) => Result<Readonly<Record<string, Readonly<Record<string, (...args: number[]) => number>>>>, readonly string[]>}
  */
-export const instantiate = plan => {
-    const [t, instances] = instantiateInternals(plan)
-    return t === 'error' ? error(instances) : ok(Object.freeze(Object.fromEntries(plan.published.map(([id, names]) =>
-        [id, Object.freeze(Object.fromEntries(names.map(f => [f, instances[id][f]])))]))))
+export const validatedInternals = (registry, inlined) => graph => {
+    const [t, plan] = assemble(registry, pipeline(inlined))(graph)
+    return t === 'error' ? error(plan) : instances(plan)
 }
 
 /**
  * B1b, the validated static assembly: the request is refused before any
- * instance exists, or the answer is the clients' published exports.
+ * instance exists, or the answer is the clients' published exports, and
+ * nothing else: no instance, no provider export, no bridge. The registry
+ * is the trusted assembler's; the graph is the request it validates. The
+ * pipeline is fixed: a caller cannot choose what is compiled after the
+ * gate.
  *
- * @type {(registry: Registry, transform: (m: Module) => Result<WasmModule, string>) => (graph: Graph) => Result<Readonly<Record<string, Readonly<Record<string, (...args: number[]) => number>>>>, readonly string[]>}
+ * @type {(registry: Registry, inlined: boolean) => (graph: Graph) => Result<Readonly<Record<string, Readonly<Record<string, (...args: number[]) => number>>>>, readonly string[]>}
  */
-export const validated = (registry, transform) => graph => {
-    const [t, plan] = assemble(registry, transform)(graph)
-    return t === 'error' ? error(plan) : instantiate(plan)
+export const validated = (registry, inlined) => graph => {
+    const [t, plan] = assemble(registry, pipeline(inlined))(graph)
+    if (t === 'error') { return error(plan) }
+    const [it, all] = instances(plan)
+    return it === 'error' ? error(all) : ok(Object.freeze(Object.fromEntries(plan.published.map(([id, names]) =>
+        [id, Object.freeze(Object.fromEntries(names.map(f => [f, all[id][f]])))]))))
 }

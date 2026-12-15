@@ -29,13 +29,17 @@ runtime file changes.
   providers' `bits`, keeps every instance, and instantiates an IR client
   against the public bindings only (`PacketA.make`, `PacketB.make`,
   `Wire.injectA/injectB/read`). No graph validation.
-- **B1b** (`validated`): an assembly request (nodes and explicit links)
-  passes `gate` before anything is compiled, `finalGate` after every
-  transform, and a comparison of the compiled bytes' reflected imports
-  and exports with the emitted ones, before any instance exists. Each
-  instance is given only the functions its links name, taken from the
-  provider's own instance. The caller receives the clients' published
-  exports and nothing else.
+- **B1b** (`validated(registry, inlined)`): an assembly request (nodes and
+  explicit links) passes `gate` before anything is compiled, the fixed
+  pipeline, `finalGate` on the emitted graph, and a comparison of the
+  compiled bytes' reflected imports and exports with the emitted ones,
+  before any instance exists. Each instance is given only the functions
+  its links name, taken from the provider's own instance. The caller
+  receives the clients' published exports and nothing else. The registry
+  and the inline flag are the trusted assembler's; no exported function
+  instantiates a plan a caller built, and no caller chooses the pipeline.
+  `validatedInternals` (same path, answers every instance) is for the
+  trusted harness only.
 
 The B1b gate checks: unique node and defining identities; each selected
 node structurally equals its registered module; a node outside the
@@ -47,9 +51,14 @@ or bridge interface; a bridge only to a composition registered for it;
 bridged providers share the composition's carrier, with a layout of the
 carrier's width, pairwise disjoint (V2 `disjoint`); after transforms,
 every WASM import is a function of a linked interface at the provider's
-export type, and every module exports exactly its registered set; a
-client publishes only exports whose parameters are `u32`, `i32`, `u64`,
-`i64` or `f64` and whose result is a number.
+export type, every module exports exactly its registered set, no module
+has a start function (a module with constants exports `init` and is
+refused), and a client's published export has the WASM type of its
+source signature; a client publishes only exports whose parameters are
+`u32`, `i32`, `u64`, `i64` or `f64` and whose result is a number. The
+gate also refuses a node importing one name twice and a registry
+selecting one identity twice. It checks names, edges and types, not
+bodies: the pipeline and the emitter are trusted to preserve meaning.
 
 ## Running it
 
@@ -78,10 +87,10 @@ Proof keys are `proof.f.js` (F) and `proof.mjs` (H) entries.
 | 6 | Client fabricates an expanded interface of A with `bits` | IR passes; LinkError | refused before instantiation | B1a: WASM binding; B1b: graph gate | F `fabricatedInterface`, H `b1aBridgeRefused`, `rawInjection` |
 | 6b | Client rewrites Wire's interface to take and answer `u32` | **IR passes, instantiates, publishes `forge(word)`** | refused | B1a: none; B1b: graph gate | H `rawInjection` |
 | 7 | Client claims Wire's identity | not reachable (fixed graph) | refused (not the selected definition; defines types; duplicate definer) | graph gate | F `wireIdentity` |
-| 8 | ABI substitution, same physical signature | **client alias `PacketA` → ABI `PacketB` accepted** | refused (link target, ABI, body identity) | B1a: none; B1b: graph gate | F `abiSubstitution`, H `abiAlias` |
+| 8 | ABI substitution, same physical signature | **alias `PacketA` → ABI `PacketB` accepted; with a forged numeric `make` it runs B's constructor where the IR names A's (`mk(0x123, 0x45)` = `0xb001_2345`)**; with A's typed signature the alias is accepted but unused | refused (link target, ABI, body identity) | B1a: none; B1b: graph gate | F `abiSubstitution`, H `abiAlias` |
 | 9 | Overlap, 64-bit width, malformed layout, bridge without layout | V3 `compose` refuses | refused | selection and disjointness gate | F `layouts` |
 | 10 | Raw integer or B packet to `injectA`; client seals A | refused | refused | IR checker, plain and after inline/lifetime/owned | F `rawInjection` |
-| 11 | After inline, lifetime, owned: same imports, exports, bridge calls; a transform that adds an export or an edge | not checked | refused | emitted-graph gate | F `selected`, `transforms`; H `sizes` |
+| 11 | After inline, lifetime, owned: same imports, exports, bridge calls; a transform that adds an export, an edge, a start function or `init`, or changes a published export's type | not checked | refused | emitted-graph gate (names, edges, types; bodies trusted) | F `selected`, `transforms`; H `sizes` |
 | 12 | External caller gets no bridge or raw injection entry | bridge: LinkError; `Wire.injectA` is a public binding | published surface is `C.echo` only | B1a: loader + WASM binding; B1b: loader + publication rule | H `b1bSurface`, `b1aBridgeRefused` |
 | N1 | Leaked provider and Wire instances | confinement gone: `injectA(0xb000_0005)` reads as B | same, if the loader leaks | loader capability boundary (trusted) | H `leakedInstance` |
 | N2 | `make(0x1000, y)` at the erased boundary | writes B's prefix into an A packet | not reachable from a published entry | erased `u(12)` parameter; publication rule | H `leakedInstance`, F `published` |
@@ -91,6 +100,43 @@ Proof keys are `proof.f.js` (F) and `proof.mjs` (H) entries.
 
 A missing export is not validation of a raw word: nothing in B1 checks a
 word. N1 and N2 show what any `i32` caller holding a typed entry can do.
+
+## Adversarial review of the gate and loader
+
+Review at `660c04e7`, after ChatGPT's source review on #4637. Defects
+found and fixed in this PR, each with a witness:
+
+- **Forgeable plan.** `instantiate(plan)` was exported and took any
+  `Plan`, so a host caller could skip both gates. Now private; only
+  `validated` and the harness's `validatedInternals` instantiate, and
+  both run `assemble` first.
+- **Caller-chosen transform.** `validated` took the transform, so the
+  module compiled after the gate was the caller's choice. Now the
+  pipeline is fixed (`inlined` flag only). Transform witnesses call
+  `assemble` directly, as the trusted harness.
+- **Emitted surface.** `finalGate` did not refuse a start function or
+  compare a published export's emitted type with its source signature;
+  it does now (F `transforms`).
+- **Ambiguous names.** A node importing one name twice (the checker
+  refuses it later) and a registry selecting one identity twice are
+  refused by the gate itself (F `links`).
+- **Witness 8 overstated.** The alias with A's typed signature was
+  accepted but unused. A reachable alias with a forged numeric signature
+  now shows B's constructor running in B1a (H `abiAlias`).
+
+Checked and held: the validated modules are the compiled ones (same
+objects, fixed pipeline, reflected bytes compared); every actual import
+is a function of a linked interface at the provider's export type;
+binding and validation read the same links and interfaces; published
+exports are only the clients' boundary-exact exports; no provider or
+composition instance is returned; witness modules have no constants,
+so nothing runs at instantiation.
+
+Trusted, not defects: the registry (N5), the pipeline and emitter
+(meaning of bodies), the request being FunctionalScript data (plain,
+immutable; a host object with getters is outside the contract), the
+loader and its internals (N1), and any host code, which can always
+compile WASM of its own: confinement is of the loader's instances.
 
 ## Finding: ordinary IR clients cannot complete a round trip
 
@@ -131,6 +177,18 @@ Sizes are measured with the same pipeline as the V3 baseline
 match the V3 numbers exactly. No timing was measured, so no claim is made
 about run time or assembly time. "Same word" is not "zero overhead":
 each injection still makes one cross-module call.
+
+## B1b guarantees
+
+Under the trusted registry, pipeline, emitter and loader: only the
+registered definitions are compiled under registered identities; every
+import edge is one the registry authorizes, bound function by function
+to the selected provider's own instance; the bridge reaches only the
+composition registered for it; bridged layouts share a carrier and are
+disjoint; and an external caller receives only clients' exports whose
+WASM values are all values of their IR types. B1b does not validate raw
+words, provider bodies or classifiers, and it does not give ordinary
+clients an executable ownership round trip (the ownership finding above).
 
 ## Decision gate
 
