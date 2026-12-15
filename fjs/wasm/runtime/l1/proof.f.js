@@ -286,7 +286,7 @@ export const proof = {
                 assertEq(l1HasEntry(r, k), hasEntry(r, k), name)
             }
         }
-        const held = { u: undefined }
+        const held = /** @type {const} */ ({ u: undefined })
         assertEq(l1Entry(held, 'u'), undefined)
         assertEq(l1HasEntry(held, 'u'), true)
         assertEq(l1HasEntry(held, 'v'), false)

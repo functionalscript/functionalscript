@@ -29,7 +29,7 @@ export const has = (o, k) => hasEntry(o, k)
 
 /** A missing key and a key holding `undefined` read alike, and only `hasEntry` tells them apart. @type {() => readonly unknown[]} */
 export const held = () => {
-    const a = [undefined, 7]
+    const a = /** @type {const} */ ([undefined, 7])
     return [entry(a, 0), hasEntry(a, 0), entry(a, 2), hasEntry(a, 2), entry(a, '1'), entry('xy', '0'), hasEntry(a, 'length'), entry(a, 1.5)]
 }
 

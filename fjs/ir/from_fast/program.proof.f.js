@@ -1918,12 +1918,12 @@ export const proof = {
         assertStructurallySame(heldE(), [undefined, true, undefined, false, 7, 'x', false, undefined])
         assertStructurallySame(asValueE({ a: 2 }), [true, true, false, 2, 2, 2, true, undefined])
         assertStructurallySame(passedE({ a: undefined }), [undefined, true])
-        const text = 'const entry = (a, b) => {\n    const x = Object.getOwnPropertyDescriptor(a, b);\n    return x?.enumerable ? x.value : undefined;\n};\nexport const f = (o, k) => entry(o, k)\n'
+        const text = /** @type {const} */ ('const entry = (a, b) => {\n    const x = Object.getOwnPropertyDescriptor(a, b);\n    return x?.enumerable ? x.value : undefined;\n};\nexport const f = (o, k) => entry(o, k)\n')
         assertEq(assertError(over({}, text, programRuntime)), 'f: #c0: entry is not in this slice')
         // Over an L1 with both bodies, each helper read is the module's one value of its lifted code, which calls the body
         // and boxes `hasEntry`'s boolean; a helper that no term reads leaves neither its value nor its code.
         const two = /** @type {const} */ ([['o', any], ['k', any]])
-        const withHelpers = { ...programRuntime, l1: { ...standIn, functions: [...standIn.functions, /** @type {const} */ (['entry', fn(two, any, get('o'))]), /** @type {const} */ (['hasEntry', fn(two, bool, false_)])] } }
+        const withHelpers = /** @type {const} */ ({ ...programRuntime, l1: { ...standIn, functions: [...standIn.functions, /** @type {const} */ (['entry', fn(two, any, get('o'))]), /** @type {const} */ (['hasEntry', fn(two, bool, false_)])] } })
         const both = print(withoutLinkedAny(assertOk(over({}, text.replace('entry(o, k)', '[entry(o, k), hasEntry]').replace('const entry', 'const hasEntry = (a, b) => {\n    const x = Object.getOwnPropertyDescriptor(a, b);\n    return x?.enumerable === true;\n};\nconst entry'), withHelpers))))
         assertEq(both.includes('self.#helper.hasEntry.value'), true)
         assertEq(both.includes('fn #helper.hasEntry('), true)
