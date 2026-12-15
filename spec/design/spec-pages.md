@@ -21,7 +21,8 @@ does *today*: where a feature is not supported yet, say "not supported yet", not
 It links to other pages of the specification and to outside standards, and to nothing
 in the repository: no source file, no `todo/` or `design/` document, no link on
 `fjs.dev` or GitHub. A reader of the public site could not follow such a link to
-anything it publishes.
+anything it publishes, and the production site refuses one when it renders the
+page: the build fails and names the file and the link.
 
 It does not mention the demo. The compiler demo appears beside a page on the dev site
 only, so "the demo below shows what it prints" points a public reader at something that
