@@ -52,16 +52,18 @@ export const proof = {
         assertStructurallySame(asAny(f64c, get('x')), call('Any', 'from_f64', [get('x')]))
         assertStructurallySame(asAny(bool, get('b')), call('Any', 'from_bool', [get('b')]))
         assertEq(asAny(u(8), get('i')), null)
-        // An integer literal is the bigint that L1's native row makes of its text; a constant is not, since its `init` may throw.
+        // An integer literal is the bigint that L1's native row makes of its text, and so is a read of a local or a
+        // constant of the type: a term reads a constant only once its `init` has answered, and a local once its `let` has.
         assertStructurallySame(asAny(int(3n, 3n), n(3n)), call('Native', 'stringToBigInt', [lit(string, '3')]))
-        assertEq(asAny(int(3n, 3n), constant('self', 'k')), null)
-        assertEq(asAny(int(3n, 3n), get('k')), null)
-        // A `let` and a `match` are boxed where they answer, and not where an arm is no literal.
+        assertStructurallySame(asAny(int(3n, 3n), constant('self', 'k')), call('Native', 'stringToBigInt', [lit(string, '3')]))
+        assertStructurallySame(asAny(int(3n, 3n), get('k')), call('Native', 'stringToBigInt', [lit(string, '3')]))
+        assertEq(asAny(int(3n, 3n), call('self', 'g', [])), null)
+        // A `let` and a `match` are boxed where they answer, and not where an arm is neither a literal nor a read.
         assertStructurallySame(asAny(int(3n, 3n), let_('x', get('a'), n(3n))), let_('x', get('a'), call('Native', 'stringToBigInt', [lit(string, '3')])))
         assertStructurallySame(asAny(int(3n, 3n), match(get('b'), [[['true'], null, n(3n)], [['false'], null, n(3n)]])),
             match(get('b'), [[['true'], null, call('Native', 'stringToBigInt', [lit(string, '3')])], [['false'], null, call('Native', 'stringToBigInt', [lit(string, '3')])]]))
-        assertEq(asAny(int(3n, 3n), match(get('b'), [[['true'], null, n(3n)], [['false'], null, get('k')]])), null)
-        assertEq(asAny(int(3n, 3n), let_('x', get('a'), get('k'))), null)
+        assertEq(asAny(int(3n, 3n), match(get('b'), [[['true'], null, n(3n)], [['false'], null, call('self', 'g', [])]])), null)
+        assertEq(asAny(int(3n, 3n), let_('x', get('a'), call('self', 'g', []))), null)
     },
     // Each kind of primitive, and those that need the runtime, refused without it.
     primitive: () => {
