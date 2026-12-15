@@ -1972,6 +1972,28 @@ const lowerClosure = ({ functions, imports, constants, closureOf }, module) => (
 }
 
 /**
+ * A record of pure fields, as a Containers object: each field boxed as a
+ * value of `any`, and a field that is itself such a record an object too.
+ * Else `null`: a field that does something, or one that no value of `any`
+ * holds.
+ *
+ * @type {(scope: _Scope, x: Term) => Term | null}
+ */
+const objectOfRecord = (scope, x) => {
+    if (x[0] !== 'make') {
+        const t = typeOf(scope.ir)(x)
+        return t[0] === 'error' || !isPure(x) ? null : isAny(t[1]) ? x : asAny(t[1], x)
+    }
+    const fields = x[1].map(([k, v]) => /** @type {const} */ ([k, objectOfRecord(scope, v)]))
+    if (fields.some(([, v]) => v === null)) { return null }
+    const how = objectBuilderOf(scope.ir.imports)
+    return how.seal(fields.reduce(
+        (b, [k, v]) => how.put(b, lit(string, k), /** @type {Term} */ (v)),
+        how.begin(n(BigInt(fields.length))),
+    ), 'object')
+}
+
+/**
  * A constant of the module, named `name`: the term of the value that a
  * module-level definition gives, which reads the module's bindings itself,
  * each what `capture` makes of it, and its imports, as `importOf` reads
@@ -2014,27 +2036,6 @@ const lowerConstant = ({ functions, imports, constants, closureOf }, capture, im
     return again[0] === 'error' ? again : ok([name, { type: ot[1], value: o }])
 }
 
-/**
- * A record of pure fields, as a Containers object: each field boxed as a
- * value of `any`, and a field that is itself such a record an object too.
- * Else `null`: a field that does something, or one that no value of `any`
- * holds.
- *
- * @type {(scope: _Scope, x: Term) => Term | null}
- */
-const objectOfRecord = (scope, x) => {
-    if (x[0] !== 'make') {
-        const t = typeOf(scope.ir)(x)
-        return t[0] === 'error' || !isPure(x) ? null : isAny(t[1]) ? x : asAny(t[1], x)
-    }
-    const fields = x[1].map(([k, v]) => /** @type {const} */ ([k, objectOfRecord(scope, v)]))
-    if (fields.some(([, v]) => v === null)) { return null }
-    const how = objectBuilderOf(scope.ir.imports)
-    return how.seal(fields.reduce(
-        (b, [k, v]) => how.put(b, lit(string, k), /** @type {Term} */ (v)),
-        how.begin(n(BigInt(fields.length))),
-    ), 'object')
-}
 
 /** The module's own constants that a term reads. @type {(t: Term) => readonly string[]} */
 const reads = collect(t => t[0] === 'constant' && t[1] === 'self' ? [t[2]] : [])
