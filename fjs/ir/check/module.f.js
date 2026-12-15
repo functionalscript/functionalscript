@@ -2183,23 +2183,7 @@ const scopeCheck = scope => {
  *
  * @type {(label: string) => (t: Typed) => readonly Type[]}
  */
-const brsTo = label => ([, t]) => {
-    const walk = brsTo(label)
-    switch (t[0]) {
-        case 'let': { return [...walk(t[2]), ...walk(t[3])] }
-        case 'op': { return t[2].flatMap(walk) }
-        case 'call': { return t[3].flatMap(walk) }
-        case 'call_ref': { return [...walk(t[1]), ...t[2].flatMap(walk)] }
-        case 'make': { return t[1].flatMap(([, x]) => walk(x)) }
-        case 'field': { return walk(t[1]) }
-        case 'variant': { return walk(t[3]) }
-        case 'match': { return [...walk(t[1]), ...t[2].flatMap(([, , body]) => walk(body))] }
-        case 'block': { return walk(t[3]) }
-        case 'loop': { return [...t[2].flatMap(([, , x]) => walk(x)), ...walk(t[3])] }
-        case 'br': { return t[1] === label ? [t[2][0], ...walk(t[2])] : walk(t[2]) }
-        default: { return [] }
-    }
-}
+const brsTo = label => ([, t]) => [...t[0] === 'br' && t[1] === label ? [t[2][0]] : [], ...inside(t).flatMap(brsTo(label))]
 
 /**
  * The type of a term where it stands in a function or a constant, or why
