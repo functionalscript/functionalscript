@@ -18,3 +18,19 @@ export const chain = (o, a) => o?.f?.(a)
 
 /** A guarded call and a read of what it answers, which the guard short-circuits too. @type {(g: any, a: any) => unknown} */
 export const thenRead = (g, a) => g?.(a)?.x ?? g?.(a).length
+
+/** Of `x` and `y`, the ones given: `y` is `undefined` where the call gives one argument. @type {(x: unknown, y?: unknown) => readonly unknown[]} */
+const given = (x, y) => y === undefined ? [x] : [x, y]
+
+/**
+ * Calls with fewer arguments than the parameters, of a function that the
+ * call inlines and of one of the module: the parameter given no argument
+ * is `undefined`, as in JavaScript.
+ *
+ * @type {(a: unknown) => readonly unknown[]}
+ */
+export const fewer = a => {
+    /** @type {(x: unknown, y?: unknown, z?: unknown) => readonly unknown[]} */
+    const picked = (x, y, z) => z === undefined ? [x, y] : [x, y, z]
+    return [picked(a), picked(a, a), given(a), given(a, a)]
+}

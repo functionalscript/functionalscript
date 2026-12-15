@@ -555,9 +555,9 @@ const objectsOnce = (s, xs, next) => {
  * their order; its captures stand for what `resolve` makes of them: what
  * they read where the call stands, or what the module's bindings are. A
  * function takes any number of arguments from its `length` on, as a call
- * of JavaScript's does: a parameter past the `length`, one with a default,
- * that the call gives no argument for stands for `undefined`, and an
- * argument past the parameters and the rest parameter stands for none.
+ * of JavaScript's does: a parameter that the call gives no argument for
+ * stands for `undefined`, before the `length` too, and an argument past the
+ * parameters and the rest parameter stands for none.
  * A function that calls itself, by its own name or through others, is
  * refused, since its copies would never end; in a program, one of the
  * module is a function of the IR instead, and is called, not inlined.
@@ -568,16 +568,12 @@ const inline = (lowerValue, scope, f, vs, resolve) => {
     const no = refuse(scope)
     if (f.self !== null || scope.inlining.includes(f)) { return no('a function that calls itself is not in this slice') }
     const p = f.parameters.length
-    const least = lengthOf(f)
-    if (least > vs.length) {
-        return no(`a function that is inlined takes at least ${count(least, 'argument')}, and its call gives ${vs.length}`)
-    }
     if (f.rest !== null && !scope.ir.imports.some(([k]) => k === 'Containers')) {
         return no('a rest parameter is an array that Containers builds, which a module lowered without the runtime does not import')
     }
-    // A parameter past the `length` that the call gives no argument for is
-    // `undefined`; an argument past the parameters is lowered where it
-    // stands, and stands for none of them.
+    // A parameter that the call gives no argument for is `undefined`; an
+    // argument past the parameters is lowered where it stands, and stands
+    // for none of them.
     const given = [...vs, ...f.parameters.slice(vs.length).map(() => undefined)]
     /** The body applied to the arguments `xs`, lowered in `s`. @type {(s: _Scope, xs: readonly Term[]) => Result<Term, string>} */
     const applied = (s, xs) => {

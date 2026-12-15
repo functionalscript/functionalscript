@@ -1880,7 +1880,7 @@ export const proof = {
         assertEq(assertError(over({}, 'export const f = o => ({ [o]: 1, ...o })', programRuntime)), 'f: an entry of an object that is not a name and its value is not in this slice')
         assertOk(over({}, 'export const f = a => (1n + 2n)(...a)', programRuntime))
         assertEq(assertError(over({}, 'const g = x => x\nexport const f = a => g(...a)', programRuntime)), 'f: a spread argument is not in this slice')
-        assertEq(assertError(over({}, 'const g = (x, ...r) => r\nexport const f = () => g()', programRuntime)), 'f: a function that is inlined takes at least one argument, and its call gives 0')
+        assertOk(over({}, 'const g = (x, ...r) => r\nexport const f = () => g()', programRuntime))
         assertOk(over({}, 'const g = (...r) => r\nexport const f = () => g(1n + 2n)', programRuntime))
         assertEq(assertError(over({}, 'export const f = (...r) => r', programRuntime)), 'f: a rest parameter is not in this slice')
         // A pure term that does not type-check, as a spread, an item beside one, a rest item and a callee, and a callee that
@@ -1988,9 +1988,9 @@ export const proof = {
             'export f',
             '',
         ].join('\n'))
-        // What it refuses: fewer arguments than the `length`, as of a function with a rest parameter.
-        assertEq(assertError(over({}, 'const g = (a, b = 1) => b\nexport const f = () => g()', programRuntime)), 'f: a function that is inlined takes at least one argument, and its call gives 0')
-        assertEq(assertError(over({}, 'const g = (a, b) => b\nexport const f = a => g(a)', programRuntime)), 'f: a function that is inlined takes at least 2 arguments, and its call gives 1')
+        // Fewer arguments than the `length`: a parameter that the call gives no argument for is `undefined`, as in JavaScript.
+        assertOk(over({}, 'const g = (a, b = 1) => b\nexport const f = () => g()', programRuntime))
+        assertOk(over({}, 'const g = (a, b) => b\nexport const f = a => g(a)', programRuntime))
     },
     // The originals of slice 11b, which the host proof runs against what the lowering makes of them.
     closureOriginals: () => {
