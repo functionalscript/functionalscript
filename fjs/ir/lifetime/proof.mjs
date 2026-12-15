@@ -218,8 +218,8 @@ export const proof = {
         }
         assert(disagrees('unitOf', () => run(owned(throws), { ...throwing, unitOf: thrownPast }, {}, ['viaCallee'])))
     },
-    // A throw that abandons a value is refused, unless the function may: one that a callee's throw leaves, and one that
-    // a module writes in the owned stage without its drop.
+    // A throw that abandons a value is refused, unless the function may: one that a callee's throw leaves. One that a
+    // module writes in the owned stage without its drop is refused before it runs, by the owned check.
     abandons: () => {
         assert(refusedFor('viaCallee', 'a throw abandoned', () => run(owned(throws), throwing, {})))
         /** @type {Module} */
@@ -231,10 +231,7 @@ export const proof = {
             ]))]],
             exports: ['f'],
         }
-        /** @type {StringMap<_Twin>} */
-        const twin = { f: ([v]) => BigInt(textOr(v, 'not a string').length) }
-        assert(refusedFor('f', 'a throw abandoned', () => run(undropped, twin, {})))
-        run(undropped, twin, {}, ['f'])
+        assertEq(check(undropped)[1], 'f: Functions.throw answers never, and v is left over')
     },
     // A function that the checker says cannot fail never fails: an interface that hides that String's unit may fail is caught.
     cannotFail: () => {
