@@ -107,3 +107,56 @@ export const recursiveLocal = () => {
     const read = () => step
     return [step(0), second(3), read() === step, first === second]
 }
+
+/** @type {() => any} */
+const selfOf = () => {
+    /** @type {(x: boolean) => any} */
+    const g = x => x ? g : 0
+    return g(true)
+}
+
+/** @type {() => readonly unknown[]} */
+export const escapedSelf = () => {
+    const h = selfOf()
+    return [h(false), h(true) === h, selfOf() === h]
+}
+
+/** @type {() => boolean} */
+export const viaInner = () => {
+    /** @type {(n: number) => any} */
+    const g = n => n === 0 ? () => g : g(n - 1)
+    const k = g(2)
+    return k() === g
+}
+
+/** @type {(n: number) => number} */
+const deep = n => {
+    /** @type {(k: number) => number} */
+    const loop = k => k === 0 ? n : loop(k - 1)
+    return n === 0 ? loop(3) : deep(n - 1) + loop(1)
+}
+
+/** @type {() => number} */
+export const nestedRec = () => deep(2)
+
+/** @type {() => readonly boolean[]} */
+export const perCall = () => {
+    /** @type {() => readonly any[]} */
+    const make = () => {
+        /** @type {(x: boolean) => any} */
+        const g = x => x ? g : 0
+        return [g, g(true)]
+    }
+    const a = make()
+    const b = make()
+    return [a[0] === a[1], a[0] === b[0]]
+}
+
+/** @type {(n: number) => any} */
+const hm = n => n === 0 ? () => hm : hm(n - 1)
+
+/** @type {() => readonly boolean[]} */
+export const viaInnerModule = () => {
+    const f = hm
+    return [hm(2)() === hm, f(1)() === f]
+}
