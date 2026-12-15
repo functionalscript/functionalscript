@@ -1554,8 +1554,7 @@ const value = (scope, v) => {
             // The common runtime's `in` of a key the parser admits: a call of L1's body of the key and the operand.
             const f = l1Of(scope, 'inOperator')
             if (f === null) { return no('in is not in this slice') }
-            const xs = values(value, scope, [v[1], v[2]])
-            return xs[0] === 'error' ? xs : ok(call('self', f, boxedFor(scope, f, xs[1])))
+            return mapOk(/** @type {(xs: readonly Term[]) => Term} */ (xs => call('self', f, boxedFor(scope, f, xs))))(values(value, scope, [v[1], v[2]]))
         }
         case 'tryFold': {
             // The common runtime's fold: a call of L1's body of its four operands, in their order.
