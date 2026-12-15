@@ -1022,7 +1022,8 @@ const staticCall = (lowerValue, scope, [name, variadic], items) => {
         const args = arrayOf(lowerValue, scope, items)
         return args[0] === 'error' ? args : ok(call('self', name, [args[1]]))
     }
-    const xs = values(lowerValue, scope, items.flatMap(item => isSpread(item) ? [] : [item]))
+    // A static that is not variadic has a body only for a call without a spread, {@link staticBody}.
+    const xs = values(lowerValue, scope, /** @type {readonly Value[]} */ (items))
     return xs[0] === 'error' ? xs : ok(call('self', name, boxedFor(scope, name, xs[1])))
 }
 
