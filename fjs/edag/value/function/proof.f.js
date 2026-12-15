@@ -81,6 +81,17 @@ export const proof = {
         assertEq(codeLength(a), 0)
         assertEq(codeLength(b), 1)
     },
+    // A function's `option`, and a group member's, is the copy's too.
+    option: () => {
+        const group = /** @type {const} */ (['group', [], [[0, ['rest'], 2], [1, ['self', 0]]]])
+        const value = /** @type {const} */ (['[]', [['=>', 1, [data], ['[]', [['rest']]], 3], ['fn', group, 0]]])
+        const copy = ownBodies(value)
+        assertStructurallySame(copy, value)
+        assertOk(validateClosure(copy))
+        const [, [closure]] = /** @type {readonly ['[]', readonly [Closure, GroupFunction]]} */ (copy)
+        assert(closure[3] !== value[1][0][3])
+        assertEq(codeLength(closure), 1)
+    },
     ownBodies: {
         // A reference map holding entries is copied as the calls it is:
         // its key is the array it was, where the value holds it again.

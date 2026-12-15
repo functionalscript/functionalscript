@@ -93,6 +93,9 @@ export const proof = /** @type {const} */ ({
         const group = ['group', [], [[1, ['self', 1]], [4, ['self', 0]]]]
         reads(closure, 'length', 3)
         reads(() => ['fn', group, 1], 'length', 4)
+        // an `option` counts parameters the `length` does not
+        reads(() => ['=>', 1, [], ['rest'], 2], 'length', 1)
+        reads(() => ['fn', ['group', [], [[1, ['self', 1], 2], [4, ['self', 0]]]], 0], 'length', 1)
         reads(() => ['entry'], 'length', 2)
         reads(() => ['slice'], 'length', 3)
         reads(() => ['refMap', empty], 'length', 2)

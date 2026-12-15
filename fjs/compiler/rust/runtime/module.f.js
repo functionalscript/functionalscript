@@ -58,7 +58,7 @@ import { plainPrinter, taggedPrinter } from '../../../rust/serializer/module.f.j
 import { builtInIdentifier } from '../../../media/rust/module.f.js'
 import { generatedHeader } from '../../../media/rust/item/module.f.js'
 import { isNative } from '../../../js/static/module.f.js'
-import { isStatic, nativeFunctionText, staticPath } from '../../../edag/module.f.js'
+import { arrow, isStatic, nativeFunctionText, staticPath } from '../../../edag/module.f.js'
 import { bothUses, bundleWith, generateWith as generateModule, itemWith, marked, moduleText, report, toRust, toRustMarked } from '../module.f.js'
 import { needsRuntime, runtimeUses } from '../../../edag/rust/module.f.js'
 import { operandsOf, visit } from '../../../edag/sharing/module.f.js'
@@ -212,7 +212,7 @@ const only = (properties, keys) => ['{}', /** @type {any} */ (properties.filter(
 
 /** A function closing over `to` where it closed over `from`; any other node as it is. @type {(node: Exp, from: Exp | undefined, to: Exp | undefined) => Exp} */
 const rebound = (node, from, to) => node instanceof Array && node[0] === '=>'
-    ? ['=>', node[1], node[2].map(slot => slot === from && to !== undefined ? to : slot), node[3]]
+    ? arrow(node[1], node[2].map(slot => slot === from && to !== undefined ? to : slot), node[3], node[4])
     : node
 
 /** Native replacements read during initialization of the given graph root.
