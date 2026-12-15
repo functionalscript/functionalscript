@@ -13,6 +13,7 @@
  * @import { AstImport } from '../../compiler/ast/types.ts'
  * @import { Block } from '../../js/ast/types.ts'
  * @import { Signature } from '../types.ts'
+ * @import { StringMap } from '../../types/object/types.ts'
  */
 
 import { error, ok } from '../../types/result/module.f.js'
@@ -327,7 +328,7 @@ export const l1Helpers = {
  * `Math` rows, which answer floats; `Math.max`, `Math.min` and
  * `String.fromCharCode` take their arguments as an array.
  *
- * @type {Readonly<Record<string, Signature>>}
+ * @satisfies {StringMap<Signature>}
  */
 export const l1Statics = {
     objectKeys: signature([['o', any]], any),
