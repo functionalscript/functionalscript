@@ -745,7 +745,7 @@ task; see [`bound-edag-interpreter-resources.md`](./bound-edag-interpreter-resou
 - [x] `-0`, `NaN`, `Infinity` and `-Infinity` round-trip through DataJS, and the JSON
       writer refuses what JSON cannot spell rather than approximating. Pinned in
       [`fjs/compiler/language.proof.f.js`](../language.proof.f.js) (`specialNumbers`, the `jsonRefused`
-      cases) and [`spec/README.md`](../../../spec/command-line/output.md).
+      cases) and [`spec/README.md`](../../../spec/command-line/output/README.md).
 
 ### Related
 

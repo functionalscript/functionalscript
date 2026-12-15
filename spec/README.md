@@ -25,7 +25,7 @@ the [constants](./bindings/constants/README.md) and
 [template literals](./values/template-literals/README.md), and
 [functions](./functions/README.md) with their calls, and this document specifies all of
 them. The outputs differ in what they can write, so one module may compile to
-one output and be refused by another ([output](./command-line/output.md)).
+one output and be refused by another ([output](./command-line/output/README.md)).
 
 **DataJS** is a much narrower interchange format this language contains: JSON
 with two extensions — values may be shared, so a document denotes a DAG rather
@@ -37,7 +37,7 @@ describes is wider, and holds functions besides. The compiler bridges the two:
 to a `.data.js` output, `fjs compile` evaluates the module and writes its
 default export through DataJS's own writer. Functions, calls and operators may
 compute that data; a function remaining in the selected result cannot be written
-as DataJS or JSON ([output](./command-line/output.md)).
+as DataJS or JSON ([output](./command-line/output/README.md)).
 
 ## Contents
 
@@ -75,9 +75,9 @@ output.
 - [Built-ins](./built-ins/README.md): [member functions](./built-ins/member-functions/README.md),
   [static functions](./built-ins/static-functions/README.md),
   [reference map](./built-ins/reference-map/README.md)
-- [Command line](./command-line/README.md): [checking](./command-line/checking.md),
-  [source text](./command-line/source-text.md), [file types](./command-line/file-types.md),
-  [JSON input](./command-line/json-input.md), [output](./command-line/output.md)
+- [Command line](./command-line/README.md): [checking](./command-line/checking/README.md),
+  [source text](./command-line/source-text/README.md), [file types](./command-line/file-types/README.md),
+  [JSON input](./command-line/json-input/README.md), [output](./command-line/output/README.md)
 
 ## Implemented Features
 

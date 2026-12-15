@@ -1,14 +1,12 @@
 # Checking Every `.f.js`
 
-**Status:** implemented
-
 ```sh
 fjs compile
 ```
 
 With no arguments `fjs compile` checks rather than compiles. An authored
 `.f.js` promises that the compiler of the same revision accepts it
-([file types](file-types.md)), and `tsc` cannot keep that promise for it — it
+([file types](../file-types/README.md)), and `tsc` cannot keep that promise for it — it
 accepts source the compiler refuses, `let a = 1; export default a;` for one,
 which the compiler rejects at its first token, `1:1 - error: unexpected token`
 — so this is the check that does. Every `.f.js` under the current directory
@@ -26,10 +24,6 @@ on `stderr` with exit `1`, or `.f.js: 3 checked` on `stdout` with exit `0`.
 A tree holding no `.f.js` passes as `.f.js: 0 checked` — the count is there
 so that a walk from the wrong directory is visible. A tree that cannot be
 listed fails in the host's words.
-
-## Examples
-
-No programs yet: this page's accepted and refused examples are a follow-up.
 
 ## Reference
 
