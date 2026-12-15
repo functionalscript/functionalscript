@@ -412,10 +412,19 @@ const loose = t => {
     return fields.length === t[1].length ? product(fields) : null
 }
 
+/** A sealed type narrowed to some of its variants, widened to all of them; any other type as it is. @type {(t: Type) => Type} */
+const unnarrowed = t => {
+    if (t[0] !== 'sealed') { return t }
+    const [kind, module, name, only] = t
+    return only === null ? t : [kind, module, name, null]
+}
+
 /**
  * A loop: its parameters are locals named by their depth, of the types of
  * their first values, loosened. The body ends where the loop's `break` is
- * the loop's value.
+ * the loop's value. Where a parameter is of a sealed type narrowed as its
+ * first value is, and a `continue` gives it a wider value, the loop is
+ * lowered once more with each such parameter of its whole sealed type.
  *
  * @type {(lowerValue: _LowerValue, lowerBlock: _LowerBlock, scope: _Scope, l: Loop) => Result<Term, string>}
  */
@@ -431,19 +440,27 @@ const loopTerm = (lowerValue, lowerBlock, scope, { target, parameters, initial, 
     if (wide[0] === 'error') { return wide }
     const { ir, bindings, depth, loops } = scope
     const label = `L${loops.length}`
-    /** @type {readonly LoopParamOf<Term>[]} */
-    const params = firsts[1].map((x, j) => [`#${depth + j}`, wide[1][Number(j)], x])
-    const names = params.map(([k]) => k)
-    /** @type {_Scope} */
-    const inner = {
-        ...scope,
-        ir: { ...ir, locals: [...ir.locals, ...params.map(([k, t]) => /** @type {const} */ ([k, t]))] },
-        bindings: [...bindings, ...parameters.map((b, j) => /** @type {const} */ ([b, ['local', names[Number(j)]]]))],
-        depth: depth + params.length,
-        loops: [[target, label, names], ...loops],
+    /** The loop of its parameters of the types `ts`. @type {(ts: readonly Type[]) => Result<Term, string>} */
+    const lowered = ts => {
+        /** @type {readonly LoopParamOf<Term>[]} */
+        const params = firsts[1].map((x, j) => [`#${depth + j}`, ts[Number(j)], x])
+        const names = params.map(([k]) => k)
+        /** @type {_Scope} */
+        const inner = {
+            ...scope,
+            ir: { ...ir, locals: [...ir.locals, ...params.map(([k, t]) => /** @type {const} */ ([k, t]))] },
+            bindings: [...bindings, ...parameters.map((b, j) => /** @type {const} */ ([b, ['local', names[Number(j)]]]))],
+            depth: depth + params.length,
+            loops: [[target, label, names], ...loops],
+        }
+        const b = lowerBlock(lowerValue, inner, body, ['loop', target])
+        return b[0] === 'error' ? b : ok(loop(label, params, b[1]))
     }
-    const b = lowerBlock(lowerValue, inner, body, ['loop', target])
-    return b[0] === 'error' ? b : ok(loop(label, params, b[1]))
+    const first = lowered(wide[1])
+    const widened = wide[1].map(unnarrowed)
+    if (first[0] === 'error' || widened.every((t, j) => t === wide[1][Number(j)])) { return first }
+    // The checker tells whether each `continue` gives a value of its parameter's narrowed type.
+    return typeOf(scope.ir)(first[1])[0] === 'ok' ? first : lowered(widened)
 }
 
 /**
