@@ -537,7 +537,10 @@ const functionBody = (blockTask, valueTask, source, fn, captures, self, context)
     // A rest array starts after the parameters, and the node's `length`
     // says only where the first of them past it is: the ones between the
     // two are its `option`. A function with no rest array has none, its
-    // parameters past the `length` being the arguments they are read as.
+    // parameters past the `length` being the arguments they are read as:
+    // a rest binding is one the body reads, a producer pruning one it
+    // does not, so a function written with an `option` reads `['rest']`,
+    // as `checked` requires.
     const option = fn.rest === null || fn.parameters.length === length ? undefined : fn.parameters.length - length
     return bind(root === null ? blockTask(fn.body, local) : scalarRoot(blockTask, valueTask, fn, root, local, self), body =>
         done(member(length, anchored(body), option)))

@@ -130,7 +130,8 @@ export type Function = {
      * ones, where it is not all of them. */
     readonly length?: number
     /** The arguments after the parameters, the ones past the `length`
-     * included. */
+     * included. A producer prunes a rest binding nothing reads, as it does
+     * a capture, so one stands only where the body reads it. */
     readonly rest: BindingId | null
     readonly self: BindingId | null
     readonly captures: readonly Capture[]
