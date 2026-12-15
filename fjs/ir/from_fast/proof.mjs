@@ -190,10 +190,17 @@ const fromEntries = (debug = false) => assertOk(lifetime(fromText(new URL('./ent
 /** The programs of the helper `refMap`, lowered as the programs are. @type {(debug?: boolean) => Module} */
 const fromRefMaps = (debug = false) => assertOk(lifetime(fromText(new URL('./refmaps.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 
+/**
+ * The originals of the statics' programs, but `fromEntries`, whose twin is
+ * the language's `Object.fromEntries`, the common runtime's body, where
+ * JavaScript's iterates a string and throws errors of its own.
+ */
+const staticTwins = { ...staticPrograms, fromEntries: (/** @type {unknown} */ e) => /** @type {(v: unknown) => unknown} */ (jsRuntime.static('Object.fromEntries'))(e) }
+
 /** The programs of the statics, lowered as the programs are. @type {(debug?: boolean) => Module} */
 const fromStatics = (debug = false) => assertOk(lifetime(fromText(new URL('./statics.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 
-/** The programs of the common runtime's fold, lowered as the programs are. @type {(debug?: boolean) => Module} */
+/** The programs of integers that the lowering knows, lowered as the programs are. @type {(debug?: boolean) => Module} */
 const fromIntValues = (debug = false) => assertOk(lifetime(fromText(new URL('./intvalues.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 const fromToBigInt = (debug = false) => assertOk(lifetime(fromText(new URL('./tobigint.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 const fromIns = (debug = false) => assertOk(lifetime(fromText(new URL('./inops.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
@@ -203,6 +210,7 @@ const fromGroups = (debug = false) => assertOk(lifetime(fromText(new URL('./grou
 const fromConstObjects = (debug = false) => assertOk(lifetime(fromText(new URL('./constobjects.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 const fromFallthrough = (debug = false) => assertOk(lifetime(fromText(new URL('./fallthrough.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 const fromOptCalls = (debug = false) => assertOk(lifetime(fromText(new URL('./optcalls.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
+/** The programs of the common runtime's fold, lowered as the programs are. @type {(debug?: boolean) => Module} */
 const fromFolds = (debug = false) => assertOk(lifetime(fromText(new URL('./folds.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 
 /** The closures of slice 11b, lowered as the programs are. @type {(debug?: boolean) => Module} */
