@@ -1347,10 +1347,7 @@ const rowOf = (lowerValue, op, row, scope, vs) => {
 }
 
 /** `~` of one value over L1's native row `numberXor` of it and `-1`, in a module that links no L1. @type {(lowerValue: _LowerValue, scope: _Scope, v: Value) => Result<Term, string>} */
-const notRow = (lowerValue, scope, v) => {
-    const x = lowerValue(scope, v)
-    return x[0] === 'error' ? x : complementRow(scope, [x[1], lit(f64, -1)])
-}
+const notRow = (lowerValue, scope, v) => okThen(/** @type {(x: Term) => Result<Term, string>} */ (x => complementRow(scope, [x, lit(f64, -1)])))(lowerValue(scope, v))
 
 /** The lifted code of a helper that a program binds. @type {(id: string) => string} */
 const helperCodeOf = id => `#helper.${id}`
