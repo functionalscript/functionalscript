@@ -341,6 +341,8 @@ const defineFunction = (lowerValue, scope, b, f, rest) => {
     const g = scope.closureOf(inlined)?.group
     if (g !== undefined) { return g.index === 0 ? defineGroup(lowerValue, scope, inlined, g.members, rest) : rest(scope) }
     const made = scope.closureOf(inlined) === null ? null : lowerValue(scope, f)
+    // One that calls itself is never inlined: why its value is not made is why it is refused.
+    if (made !== null && made[0] === 'error' && inlined.self !== null) { return made }
     if (made === null || made[0] === 'error') { return rest(standsFor(scope, b, ['inline', inlined])) }
     const { ir, depth } = scope
     const name = `#${depth}`
