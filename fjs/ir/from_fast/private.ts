@@ -66,6 +66,8 @@ export type _Context = {
     readonly imports: Scope['imports']
     readonly constants: readonly (readonly [name: string, Type])[]
     readonly closureOf: (f: FastFunction) => _Closure | null
+    /** Whether a closure's frame holds the binding: its value is boxed where it is defined, once. */
+    readonly framed?: ((b: BindingId) => boolean) | undefined
 }
 
 /**
@@ -142,6 +144,8 @@ export type _Scope = {
     readonly building: readonly string[]
     readonly module: (v: Value) => Result<_Meaning, string>
     readonly closureOf: (f: FastFunction) => _Closure | null
+    /** Whether a closure's frame holds the binding: its value is boxed where it is defined, once. */
+    readonly framed?: ((b: BindingId) => boolean) | undefined
 }
 
 /** The cast that a value does before anything else. */

@@ -200,7 +200,7 @@ import { show } from '../print/module.f.js'
 import { fromUnitTerm, localOf, paramsOf, tags, viewFunctions, viewTerm } from './view/module.f.js'
 import { lengthOf, logicalChoice } from '../../js/ast/module.f.js'
 import { closuresOf, member } from './group/module.f.js'
-import { aligned, binary, bind, calleeOf, calling, comparable, completes, condition, count, firstCast, holding, indexed, local, loopTerm, loose, meaning, narrow, pickedOf, readsLocal, recordsIn, returned, same, sameTerm, sequence, unary, unwrapped, viaL1 } from './flow/module.f.js'
+import { aligned, binary, bind, calleeOf, calling, comparable, completes, condition, count, firstCast, framedRecord, holding, indexed, local, loopTerm, loose, meaning, narrow, objectOfRecord, pickedOf, readsLocal, recordsIn, returned, same, sameTerm, sequence, unary, unwrapped, viaL1 } from './flow/module.f.js'
 
 /** The static functions that are operators of the IR. @type {(id: string) => OpName | null} */
 const staticOp = id => id === 'Math.sqrt' ? 'sqrt' : id === 'Math.abs' ? 'abs' : null
@@ -247,30 +247,6 @@ const isTransfer = t => {
     let x = t
     while (x[0] === 'let') { x = x[3] }
     return x[0] === 'br' || x[0] === 'trap'
-}
-
-/**
- * A record of pure fields, as a Containers object: each field boxed as a
- * value of `any`, and a field that is itself such a record an object too.
- * Else `null`: a field that does something, or one that no value of `any`
- * holds.
- *
- * @type {(scope: _Scope, x: Term) => Term | null}
- */
-const objectOfRecord = (scope, x) => {
-    if (x[0] !== 'make') {
-        const t = typeOf(scope.ir)(x)
-        // A record that a term reads, such as a local, is refused: boxed at each read, it would be a new object each
-        // time, where JavaScript's is the same one.
-        return t[0] === 'error' || !isPure(x) || t[1][0] === 'product' ? null : isAny(t[1]) ? x : asAny(t[1], x)
-    }
-    const fields = x[1].map(([k, v]) => /** @type {const} */ ([k, objectOfRecord(scope, v)]))
-    if (fields.some(([, v]) => v === null)) { return null }
-    const how = objectBuilderOf(scope.ir.imports)
-    return how.seal(fields.reduce(
-        (b, [k, v]) => how.put(b, lit(string, k), /** @type {Term} */ (v)),
-        how.begin(n(BigInt(fields.length))),
-    ), 'object')
 }
 
 /**
@@ -385,7 +361,7 @@ const statement = (lowerValue, lowerBlock, scope, s, tail, rest) => {
             const bound = boundStaticOf(v)
             if (bound !== null) { return rest(standsFor(scope, b, ['static', bound])) }
             const c = firstCast(scope, v)
-            return c instanceof Array ? narrow(scope, c, next => statement(lowerValue, lowerBlock, next, s, tail, rest)) : bind(scope, b, lowerValue(scope, v), rest)
+            return c instanceof Array ? narrow(scope, c, next => statement(lowerValue, lowerBlock, next, s, tail, rest)) : bind(scope, b, framedRecord(scope, b, lowerValue(scope, v)), rest)
         }
         case 'block': {
             const [, results, b] = s
@@ -1649,7 +1625,7 @@ const outside = () => null
  *
  * @type {(context: _Context, capture: (b: BindingId) => Result<_Meaning, string>) => (entry: readonly [string, FastFunction, Signature]) => Result<readonly [string, Fn], string>}
  */
-const lowerFn = ({ functions, imports, constants, closureOf, functionOf }, capture) => ([name, f, { params, result }]) => {
+const lowerFn = ({ functions, imports, constants, closureOf, functionOf, framed }, capture) => ([name, f, { params, result }]) => {
     /** @type {(message: string) => Result<never, string>} */
     const no = message => error(`${name}: ${message}`)
     if (f.rest !== null) { return no('a rest parameter is not in this slice') }
@@ -1668,7 +1644,7 @@ const lowerFn = ({ functions, imports, constants, closureOf, functionOf }, captu
         ...(f.self === null ? [] : [/** @type {const} */ ([f.self, functionOf(name, f)])]),
         ...captured[1],
     ]
-    const body = block(value, { ir: { name, locals: params, result, functions, imports, constants }, bindings, outer: outside, imported: outside, depth: 0, loops: [], inlining: [], building: [], module, closureOf }, f.body, ['return'])
+    const body = block(value, { ir: { name, locals: params, result, functions, imports, constants }, bindings, outer: outside, imported: outside, depth: 0, loops: [], inlining: [], building: [], module, closureOf, framed }, f.body, ['return'])
     return body[0] === 'error' ? body : ok([name, fn(params, result, body[1])])
 }
 
@@ -1707,7 +1683,7 @@ const restOf = (how, args, p) => {
  *
  * @type {(context: _Context, module: (v: Value) => Result<_Meaning, string>) => (entry: readonly [FastFunction, _Closure]) => Result<readonly [string, Fn], string>}
  */
-const lowerClosure = ({ functions, imports, constants, closureOf }, module) => ([f, c]) => {
+const lowerClosure = ({ functions, imports, constants, closureOf, framed }, module) => ([f, c]) => {
     const self = get('#self')
     const args = get('#args')
     const g = c.group
@@ -1742,7 +1718,7 @@ const lowerClosure = ({ functions, imports, constants, closureOf }, module) => (
     const locals = [...params, ...(g === undefined ? [] : [/** @type {const} */ (['#group', array])]), ...names.map(k => /** @type {const} */ ([k, any])), ...(f.rest === null ? [] : [/** @type {const} */ ([restName, array])])]
     const ir = { name: c.code, locals, result: any, functions, imports, constants }
     const depth = locals.length - params.length - (g === undefined ? 0 : 1)
-    const body = block(value, { ir, bindings, outer: outside, imported: outside, depth, loops: [], inlining: [], building: [], module, closureOf }, f.body, ['return'])
+    const body = block(value, { ir, bindings, outer: outside, imported: outside, depth, loops: [], inlining: [], building: [], module, closureOf, framed }, f.body, ['return'])
     if (body[0] === 'error') { return body }
     const inner = f.rest === null ? body[1] : let_(restName, restOf(arrayBuilderOf(imports), args, f.parameters.length), body[1])
     const lets = items.reduceRight((x, t, k) => let_(names[Number(k)], t, x), inner)
@@ -2049,6 +2025,7 @@ export const lower = (signatures, runtime = null) => ({ statements, exit }, impo
     const tops = [...lowered.map(([, f]) => f), ...unexported]
     // A program makes its functions of FAST as values, each of its lifted code.
     const closures = l1 === null ? [] : closuresOf(tops, unexported, [statements, entries[1]])
+    const framedOnes = closures.flatMap(([, { frame }]) => frame.flatMap(({ value: v }) => v instanceof Array && v[0] === 'ref' ? [v[1]] : []))
     /** @type {(f: FastFunction) => _Closure | null} */
     const closureOf = f => closures.find(([g]) => g === f)?.[1] ?? null
     const interfaces = runtime === null ? [] : [...l0, /** @type {const} */ (['Native', native]), /** @type {const} */ (['Arrays', arraysIface])]
@@ -2106,6 +2083,8 @@ export const lower = (signatures, runtime = null) => ({ statements, exit }, impo
         ],
         imports: interfaces,
         closureOf, functionOf,
+        /** @type {(b: BindingId) => boolean} */
+        framed: b => framedOnes.includes(b),
     }
     // The empty frame of each such value below is the IR heap's where function values are (no-Rust 7b2,
     // host-boundary-inventory.md finding 7), so `init` asks NaNVM for nothing.
