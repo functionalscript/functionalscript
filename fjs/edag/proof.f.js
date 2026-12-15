@@ -45,7 +45,7 @@ import { demo, run as runDemo } from './demo.f.js'
 import { htmlToString } from '../media/html/module.f.js'
 import { runPure } from '../effects/module.f.js'
 import {
-    exp, fromValue, isStatic, logicalId, mapItems, mapSteps, op0Id, op1Id, op12Id, op2Id, op3Id,
+    arrow, exp, fixed, fromValue, isStatic, logicalId, mapItems, mapSteps, member, op0Id, op1Id, op12Id, op2Id, op3Id,
     helperIds, helperLength, helpers, intrinsicIds, intrinsics, isFunctionNode, isHelper, isIntrinsic,
     noStatic, optionLambda, optionPropertyLambda, propertyLambda, staticIds, staticPath, staticText, stepOperands,
 } from './module.f.js'
@@ -182,7 +182,15 @@ export const proof = {
         assertOk(v(['arg', 0]))
         assertNoMatch(v(['=>', null, 1]))
         assertNoMatch(v(['=>', ['+', 1, 2], null, 1]))
-        assertNoMatch(v(['=>', 0, [], 1, 2]))
+        // a fifth element is the function's `option`, a number and never
+        // an operand, and there is no sixth; a group member's third is its
+        assertOk(v(['=>', 1, [], ['[]', [['arg', 1], ['rest']]], 1]))
+        assertNoMatch(v(['=>', 0, [], 1, []]))
+        assertNoMatch(v(['=>', 0, [], 1, ['+', 1, 2]]))
+        assertNoMatch(v(['=>', 0, [], 1, 2, 3]))
+        assertOk(v(['fn', ['group', [], [[0, 1, 2], [0, 2]]], 0]))
+        assertNoMatch(v(['fn', ['group', [], [[0, 1, []], [0, 2]]], 0]))
+        assertNoMatch(v(['fn', ['group', [], [[0, 1, 2, 3], [0, 2]]], 0]))
         assertNoMatch(v(['arg', ['+', 0, 1]]))
         assertNoMatch(v(['arg']))
         assertNoMatch(v(['arg', 0, 1]))
@@ -200,6 +208,17 @@ export const proof = {
         // `'[]'` and that node — a shape the compiler never built, since
         // its slots are all nodes and a node's first item is a tag
         assertOk(v(['=>', 0, ['[]', ['()', null, []]], 1]))
+    },
+    // A function and a group member are built of their parts with the
+    // `option` where there is one and without the place where there is
+    // none, and a call binds the arguments both numbers count.
+    option: () => {
+        assertStructurallySame(arrow(1, [], 2, undefined), ['=>', 1, [], 2])
+        assertStructurallySame(arrow(1, [], 2, 3), ['=>', 1, [], 2, 3])
+        assertStructurallySame(member(1, 2, undefined), [1, 2])
+        assertStructurallySame(member(1, 2, 3), [1, 2, 3])
+        assertEq(fixed(1, undefined), 1)
+        assertEq(fixed(1, 3), 4)
     },
     // A frame slot read carries its index as `arg` does; the frame as a
     // whole is no node, so the bare `['frame']` of the previous format is

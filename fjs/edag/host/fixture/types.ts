@@ -14,7 +14,7 @@ import type { Named } from '../types.ts'
  * value only together with what it shares.
  */
 export type Fixture = Primitive | readonly ['undefined'] | FixtureArray | FixtureObject
-    | readonly ['=>', number, readonly Fixture[], Exp] | Named
+    | readonly ['=>', number, readonly Fixture[], Exp] | readonly ['=>', number, readonly Fixture[], Exp, number] | Named
 
 export type FixtureArray = readonly ['[]', readonly Fixture[]]
 
