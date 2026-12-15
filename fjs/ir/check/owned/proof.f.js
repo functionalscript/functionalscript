@@ -83,6 +83,9 @@ const away = block('B', string, return_(none))
 
 const stranded = 'f: g: the argument of y may leave before the call takes that of x over: bind it first'
 
+/** A function `die` of no parameters that answers never. */
+const die = /** @type {const} */ (['die', fn([], never, trap('die'))])
+
 export const proof = {
     // What consumes each owned value once on every path.
     accept: {
@@ -225,7 +228,6 @@ export const proof = {
         // A call that answers never, as a throw does, leaves the function: what it owns is consumed first, as a br's regions are.
         // A trap abandons it instead.
         neverLeaves: () => {
-            const die = /** @type {const} */ (['die', fn([], never, trap('die'))])
             assertEq(why(overL0([own('v', any)], never, call('self', 'die', []), [die])), 'f: die answers never, and v is left over')
             assertEq(why({ imports: l0, functions: [die, ['f', fn([own('v', any)], never, call_ref(codeOf('die'), []))]], exports: ['f'] }), 'f: call_ref answers never, and v is left over')
             assertEq(why(overL0([own('v', any), own('w', any)], never, call('self', 'die', []), [die])), 'f: die answers never, and v, w are left over')
