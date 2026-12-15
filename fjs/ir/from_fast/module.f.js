@@ -329,14 +329,15 @@ const defineFunction = (lowerValue, scope, b, f, rest) => {
 const yieldsNone = ({ exit }) => exit[0] === 'yield' && exit[1].length === 0
 
 /**
- * Whether a block may end by a `break`, at its end or in an arm of a
- * statement of it: the one exit that the IR has only where it ends its
- * loop's body, since a `return` and a `continue` are a `br` anywhere. A
- * loop's own breaks stay in the loop.
+ * Whether a block may end by a `break` or a `continue`, at its end or in an
+ * arm of a statement of it: a `break` is an exit that the IR has only where
+ * it ends its loop's body, and a `continue` is a `next` of its loop's
+ * label, which no term bound to a local may hold, since the term is typed
+ * apart from the loop. A loop's own exits stay in the loop.
  *
  * @type {(b: Block) => boolean}
  */
-const breaks = ({ statements, exit }) => exit[0] === 'break' || statements.some(s =>
+const breaks = ({ statements, exit }) => exit[0] === 'break' || exit[0] === 'continue' || statements.some(s =>
     s[0] === 'block' ? breaks(s[2]) : s[0] === 'if' ? breaks(s[3]) || breaks(s[4]) : false)
 
 /** @type {(lowerValue: _LowerValue, lowerBlock: _LowerBlock, scope: _Scope, s: Statement, tail: _Tail, rest: (scope: _Scope) => Result<Term, string>) => Result<Term, string>} */

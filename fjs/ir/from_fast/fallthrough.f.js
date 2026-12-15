@@ -63,3 +63,31 @@ export const sumUntil = xs => {
     }
     return acc
 }
+
+/**
+ * The list's `next` loop: an `if` that gives the head a value where it is an
+ * array, and an `else if` arm that goes on with `continue` past it, so the
+ * `if` binds its result after a `continue` that stays in the loop's tail.
+ *
+ * @type {(start: any) => unknown}
+ */
+const walk = start => {
+    let head = start
+    let tail = null
+    while (true) {
+        if (head instanceof Array) {
+            head = { first: head.length }
+        } else if (head !== null && typeof head === 'object' && 'head' in head) {
+            tail = [head.tail, tail]
+            head = head.head
+            continue
+        }
+        if (head !== null) { return [head, tail] }
+        if (tail === null) { return null }
+        head = tail
+        tail = null
+    }
+}
+
+/** `walk` of a value, and of it nested twice under `head`. @type {(v: any) => unknown} */
+export const walked = v => [walk(v), walk({ head: { head: v, tail: 'a' }, tail: 'b' })]
