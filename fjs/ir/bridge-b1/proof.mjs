@@ -203,6 +203,7 @@ export const proof = {
     /** Negative control: a Wire whose classifier says B for every word. IR passes; trusted implementation. */
     dishonestClassifier: () => {
         const [[, kind]] = wire.functions
+        /** @type {Module} */
         const liar = { ...wire, functions: wire.functions.map(([k, f]) => /** @type {const} */ ([k, k === 'kind' ? { ...kind, body: n(1n) } : f])) }
         assertOk(pipeline(true)(liar))
         /** @type {Graph} */

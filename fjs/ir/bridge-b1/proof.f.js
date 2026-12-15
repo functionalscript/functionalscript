@@ -1,7 +1,7 @@
 /**
  * @import { Interface, Module, Term, Type } from '../types.ts'
  * @import { Module as WasmModule } from '../../media/wasm/types.ts'
- * @import { Definition, Graph, Link, Node, Registry } from './types.ts'
+ * @import { Definition, Graph, Link, Node, Reflected, Registry } from './types.ts'
  */
 
 import { assert, assertEq, assertError, assertNotNullish, assertOk, assertStructurallySame } from '../../asserts/module.f.js'
@@ -161,6 +161,7 @@ export const proof = {
             withB({ ...defB, public: { ...publicB, functions: [['make', signature([['x', u(32)], ['y', u(8)]], typeB)]] } }))
         // The registry is trusted: one that publishes B's bridge and hides make agrees with B's module and passes.
         assertEq(refused(graph(), withB({ ...defB, public: interfaceOf(second[0], ['bits']), bridge: interfaceOf(second[0], ['make']) })).length, 0)
+        /** @type {Module} */
         const bitsOnly = { ...second[0], exports: ['bits'] }
         refusedFor({ nodes: [selected[0], ['PacketB', bitsOnly], selected[2]], links: bridges }, 'PacketB offers an interface that its module does not export',
             withB({ ...defB, module: bitsOnly }))
@@ -315,7 +316,9 @@ export const proof = {
     /** The reflected surface of the compiled bytes is compared with the emitted one. */
     reflected: () => {
         const w = assertOk(pipeline(false)(wire))
+        /** @type {Reflected['imports']} */
         const imports = [{ module: 'PacketA', name: 'bits', kind: 'function' }, { module: 'PacketB', name: 'bits', kind: 'function' }]
+        /** @type {Reflected['exports']} */
         const exports = [{ name: 'injectA', kind: 'function' }, { name: 'injectB', kind: 'function' }, { name: 'read', kind: 'function' }]
         assertEq(unlike(w, { imports, exports }).length, 0)
         assertEq(unlike(w, { imports, exports: [...exports, { name: 'kind', kind: 'function' }] }).length, 1)
