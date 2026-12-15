@@ -1,5 +1,6 @@
 /**
- * Module constants that are object literals of numbers, booleans, `null`
+ * Module constants, and literals passed on as values, that are object
+ * literals of numbers, booleans, `null`
  * and strings: a program builds each as an object of the heap, as
  * JavaScript holds it, since a record of the IR never leaves the term that
  * makes it. The [host proof](./proof.mjs) runs these as WASM against the
@@ -20,3 +21,12 @@ export const innerSum = x => nested.inner.a + x
 
 /** The nested constant itself, and one read twice is the same object. @type {() => unknown} */
 export const nestedSame = () => [nested, nested === nested, none.linked]
+
+/** An object literal of a boolean and a nested one, as an item of an array. @type {(x: any) => unknown} */
+export const wrapped = x => [x, { recursive: true, at: { n: 2 } }]
+
+/** @type {(a: any, b: any) => unknown} */
+const pair = (a, b) => [a, b]
+
+/** An object literal of a boolean as an argument of a module function. @type {(x: any) => unknown} */
+export const viaHelper = x => pair(x, { flag: true })

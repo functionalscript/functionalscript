@@ -411,6 +411,38 @@ const isTransfer = t => {
 }
 
 /**
+ * A record of pure fields, as a Containers object: each field boxed as a
+ * value of `any`, and a field that is itself such a record an object too.
+ * Else `null`: a field that does something, or one that no value of `any`
+ * holds.
+ *
+ * @type {(scope: _Scope, x: Term) => Term | null}
+ */
+const objectOfRecord = (scope, x) => {
+    if (x[0] !== 'make') {
+        const t = typeOf(scope.ir)(x)
+        // A record that a term reads, such as a local, is refused: boxed at each read, it would be a new object each
+        // time, where JavaScript's is the same one.
+        return t[0] === 'error' || !isPure(x) || t[1][0] === 'product' ? null : isAny(t[1]) ? x : asAny(t[1], x)
+    }
+    const fields = x[1].map(([k, v]) => /** @type {const} */ ([k, objectOfRecord(scope, v)]))
+    if (fields.some(([, v]) => v === null)) { return null }
+    const how = objectBuilderOf(scope.ir.imports)
+    return how.seal(fields.reduce(
+        (b, [k, v]) => how.put(b, lit(string, k), /** @type {Term} */ (v)),
+        how.begin(n(BigInt(fields.length))),
+    ), 'object')
+}
+
+/**
+ * A term of type `t` boxed as a value of `any`: as `asAny` boxes it, and in
+ * a program a record of pure fields as the object that the literal is.
+ *
+ * @type {(scope: _Scope, t: Type, x: Term) => Term | null}
+ */
+const anyOf = (scope, t, x) => asAny(t, x) ?? (t[0] === 'product' && linking(scope) ? objectOfRecord(scope, x) : null)
+
+/**
  * An `if` of the condition `c` whose arms are the terms that `a` and `b`
  * lower, aligned to one type unless one of them transfers.
  *
@@ -706,7 +738,7 @@ const inline = (lowerValue, scope, f, vs, resolve) => {
         const typed = okList(xs.slice(p).map(x => typeOf(s.ir)(x)))
         if (typed[0] === 'error') { return typed }
         const boxed = okList(typed[1].map((t, k) => {
-            const y = asAny(t, xs[Number(p + k)])
+            const y = anyOf(s, t, xs[Number(p + k)])
             return y === null ? no(`an item of a rest parameter is a value of any, and item ${k} is ${show(t)}`) : ok(y)
         }))
         if (boxed[0] === 'error') { return boxed }
@@ -933,7 +965,7 @@ const boxedParts = (s, parts, what) => okList(parts.map(([many, x], k) => {
     if (many) { return ok(/** @type {_Part} */ ([many, x])) }
     const t = typeOf(s.ir)(x)
     if (t[0] === 'error') { return t }
-    const y = asAny(t[1], x)
+    const y = anyOf(s, t[1], x)
     return y === null ? refuse(s)(`${what} is a value of any, and part ${k} is ${show(t[1])}`) : ok(/** @type {_Part} */ ([false, y]))
 }))
 
@@ -1115,7 +1147,7 @@ const arrayOf = (lowerValue, scope, items) => {
         const typed = okList(xs.map(x => typeOf(s.ir)(x)))
         if (typed[0] === 'error') { return typed }
         const boxed = okList(typed[1].map((t, i) => {
-            const y = asAny(t, xs[Number(i)])
+            const y = anyOf(s, t, xs[Number(i)])
             return y === null ? no(`an item of an array is a value of any, and item ${i} is ${show(t)}`) : ok(y)
         }))
         if (boxed[0] === 'error') { return boxed }
@@ -1243,7 +1275,7 @@ const callOf = (lowerValue, scope, lowered, callee, items) => {
         const c = calling(s, f, ft)
         if (c[0] === 'error') { return c }
         const boxed = okList(ats.map((t, i) => {
-            const y = asAny(t, xs[Number(i)])
+            const y = anyOf(s, t, xs[Number(i)])
             return y === null ? no(`an argument of a call is a value of any, and argument ${i} is ${show(t)}`) : ok(y)
         }))
         if (boxed[0] === 'error') { return boxed }
@@ -1275,7 +1307,7 @@ const boxedFor = (scope, name, xs) => {
     return s === undefined ? xs : xs.map((x, k) => {
         const p = s[1].params[Number(k)]
         const t = p === undefined || !isAny(p[1]) ? null : typeOf(scope.ir)(x)
-        return t === null || t[0] === 'error' ? x : asAny(t[1], x) ?? x
+        return t === null || t[0] === 'error' ? x : anyOf(scope, t[1], x) ?? x
     })
 }
 
@@ -1971,27 +2003,6 @@ const lowerClosure = ({ functions, imports, constants, closureOf }, module) => (
     return ok([c.code, fn(params, any, items.reduceRight((x, t, k) => let_(names[Number(k)], t, x), inner))])
 }
 
-/**
- * A record of pure fields, as a Containers object: each field boxed as a
- * value of `any`, and a field that is itself such a record an object too.
- * Else `null`: a field that does something, or one that no value of `any`
- * holds.
- *
- * @type {(scope: _Scope, x: Term) => Term | null}
- */
-const objectOfRecord = (scope, x) => {
-    if (x[0] !== 'make') {
-        const t = typeOf(scope.ir)(x)
-        return t[0] === 'error' || !isPure(x) ? null : isAny(t[1]) ? x : asAny(t[1], x)
-    }
-    const fields = x[1].map(([k, v]) => /** @type {const} */ ([k, objectOfRecord(scope, v)]))
-    if (fields.some(([, v]) => v === null)) { return null }
-    const how = objectBuilderOf(scope.ir.imports)
-    return how.seal(fields.reduce(
-        (b, [k, v]) => how.put(b, lit(string, k), /** @type {Term} */ (v)),
-        how.begin(n(BigInt(fields.length))),
-    ), 'object')
-}
 
 /**
  * A constant of the module, named `name`: the term of the value that a
