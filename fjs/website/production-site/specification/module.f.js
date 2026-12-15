@@ -11,11 +11,19 @@
  * **What the section leaves out.** `todo/` (features not implemented),
  * `design/` (design notes), `undecided/` (open questions) and `datajs/`
  * (DataJS, which has its own specification and a later task) stay on the dev
- * site; a link to them opens there.
+ * site, and a public page does not link them.
  *
- * **One link rule for the site** ({@link siteHref}): a link to a page of
- * this section opens it here, and any other link into the repository opens
- * on the dev site, which is the repository served.
+ * **What a public page links** ({@link publicHref}): another page of this
+ * section, a fragment of its own, and an address outside the repository,
+ * such as a standard. A link to anything else in the repository, or to the
+ * dev site or GitHub, is refused when the page is rendered, and belongs in
+ * the page's `README.dev.md`, which the dev site appends and this site never
+ * reads.
+ *
+ * **One link rule for the rest of the site** ({@link siteHref}): a link to
+ * a page of this section opens it here, and any other link into the
+ * repository opens on the dev site, which is the repository served. The home
+ * page and the Tools page link the dev site on purpose.
  *
  * @module
  *
@@ -130,6 +138,69 @@ export const siteHref = commit => isDevPage => isSpecPage => {
             if (kind === 'page' && isSpecPage(path)) { return ok(`${pageHref(routeOf(path))}${fragment}`) }
             const url = kind === 'page' ? pageHref(path) : fileUrl(path)
             return ok(`${url.startsWith('/') ? devOrigin : ''}${url}${fragment}`)
+        }
+    }
+}
+
+/**
+ * The host of an absolute address, in lower case, without a user name or a
+ * port; `''` for an address that has none, such as `mailto:`.
+ *
+ * @type {(href: string) => string}
+ */
+const hostOf = href => {
+    const start = href.indexOf('//')
+    if (start === -1) { return '' }
+    const rest = href.slice(start + 2)
+    const ends = ['/', '?', '#'].map(c => rest.indexOf(c)).filter(i => i !== -1)
+    const authority = ends.length === 0 ? rest : rest.slice(0, Math.min(...ends))
+    const host = authority.slice(authority.lastIndexOf('@') + 1)
+    const colon = host.indexOf(':')
+    return (colon === -1 ? host : host.slice(0, colon)).toLowerCase()
+}
+
+/**
+ * The hosts a public page does not link: the dev site and GitHub, where the
+ * maintainers work.
+ *
+ * @type {readonly string[]}
+ */
+const maintainerHosts = [hostOf(devOrigin), 'github.com']
+
+/** @type {(host: string) => boolean} */
+const isMaintainerHost = host => maintainerHosts.some(h => host === h || host.endsWith(`.${h}`))
+
+/**
+ * Where a link on a public page of the section goes, from `dir`, or why the
+ * page may not have it.
+ *
+ * - A page of this section ({@link resolveTarget}'s page, `isSpecPage`)
+ *   opens here, at its {@link routeOf}.
+ * - A fragment of the page itself, and an address outside the repository
+ *   such as a standard, stay as written.
+ * - Anything else is refused: a file or a page elsewhere in the repository,
+ *   what the section leaves out, and an address on the dev site or GitHub.
+ *   The text belongs in the page's `README.dev.md`, which this site never
+ *   reads.
+ *
+ * @type {(isSpecPage: (path: string) => boolean) => (dir: string) => (href: string) => Result<string, string>}
+ */
+export const publicHref = isSpecPage => {
+    const targetFrom = resolveTarget(isSpecPage)
+    return dir => {
+        const targetOf = targetFrom(dir)
+        return href => {
+            const [tag, target] = targetOf(href)
+            if (tag === 'error') { return error(target) }
+            const [kind, path, fragment] = target
+            if (kind === 'href') {
+                return isMaintainerHost(hostOf(path))
+                    ? error(`a link to the dev site or GitHub, which a public page does not hold: ${href}`)
+                    : ok(path)
+            }
+            return kind === 'page'
+                ? ok(`${pageHref(routeOf(path))}${fragment}`)
+                : error(`a link outside the section, which a public page does not hold: ${href}`)
         }
     }
 }
