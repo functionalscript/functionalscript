@@ -1383,8 +1383,10 @@ const guarded = (lowerValue, scope, receiver, first, step, what) => {
 
 /**
  * `o.name?.(...)` of a method in {@link methods}, in a program that links
- * L1 and its body of `name`: an array's or a string's method, which L1's
- * body calls as {@link methodCall} does, and of any other kind the guarded
+ * L1 and its body of `name`: the method of a receiver whose kind has it
+ * (an array's or a string's `at`, a string's `charCodeAt`, an array's
+ * `every` and `filter`), which L1's body calls as {@link methodCall}
+ * does, and of any other receiver the guarded
  * call of its member `name`, which is `undefined` where the member is
  * `undefined` or `null`. `o` is read once, where it stands.
  *
@@ -1404,7 +1406,12 @@ const guardedMethod = (lowerValue, scope, receiver, name, items, step) => {
         // FAST escapes a chain by an asserted call, `(o?.k)(x)`, only right after a guarded read, never after a guarded call.
         const read = step === null ? called : assertNotNullish(unstep(called, step))
         /** @type {Value} */
-        const owns = ['||', ['instanceof', ref, 'Array'], ['===', ['typeof', ref], 'string']]
+        const isArray = ['instanceof', ref, 'Array']
+        /** @type {Value} */
+        const isString = ['===', ['typeof', ref], 'string']
+        // Only `at` is both an array's and a string's; `charCodeAt` is a string's alone, `every` and `filter` an array's.
+        /** @type {Value} */
+        const owns = name === 'at' ? ['||', isArray, isString] : name === 'charCodeAt' ? isString : isArray
         return choiceOf(lowerValue, inner, owns, () => lowerValue(inner, read),
             () => guarded(lowerValue, inner, ['.', ref, name], m => ['()', ['ref', m], items], step, '?.()'))
     })
