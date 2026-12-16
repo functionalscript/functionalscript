@@ -1202,6 +1202,8 @@ const shared = (lowerValue, scope, f) => {
  * @type {(lowerValue: _LowerValue, scope: _Scope, m: _Meaning | null) => Result<Term, string>}
  */
 const named = (lowerValue, scope, m) => {
+    // a function whose value a program could not make where it is defined: lifted where it is read
+    if (m !== null && m[0] === 'inline') { return lift(lowerValue, scope, m[1]) }
     const no = refuse(scope)
     const tag = m !== null && m[0] === 'l0' ? tags.find(([k]) => k === m[1]) : undefined
     return m === null ? no('a binding from outside the function is not in this slice')
@@ -1212,7 +1214,6 @@ const named = (lowerValue, scope, m) => {
         : m[0] === 'errors' ? no("L1's error table as a value is not in this slice: a term reads one of its errors")
         : m[0] === 'function' && m[2] !== null ? ok(constant('self', m[2]))
         : m[0] === 'closure' ? ok(get(m[2]))
-        : m[0] === 'inline' ? lift(lowerValue, scope, m[1])
         : m[0] === 'module' ? shared(lowerValue, scope, m[1])
         : m[0] === 'static' ? lowerValue(scope, /** @type {Value} */ ([m[1]]))
         : no('a function as a value is not in this slice')
