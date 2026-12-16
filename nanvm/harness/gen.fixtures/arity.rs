@@ -14,7 +14,7 @@ pub fn module() -> Any {
     static LITERAL_2: StaticString = ascii("default");
     static FUNCTION_2: StaticFunction = StaticFunction { code: { fn fjs_2(_self: &Function, _args: Values<'_>) -> Any {
         let _b101: Any = Any::rest(_args, 0).to_any();
-        Any::dot_index(&_b101, Index::String(&LITERAL_1)).end()
+        _b101.view().dot(Index::String(&LITERAL_1)).to_any()
     } fjs_2 }, length: 0, text: Some(&LITERAL_0) };
     let _b2: Any = Function::from_static(&FUNCTION_2).to_any();
     [(String::from_static(&LITERAL_2), [Any::call_refs(&_b2, &[]), Any::call_refs(&_b2, &[&f64_any(0x3ff0000000000000), &f64_any(0x4000000000000000)])].to_array().to_any())].to_object().to_any()

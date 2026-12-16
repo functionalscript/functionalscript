@@ -40,7 +40,7 @@ pub fn run() {
     check("functionMatch", || {
         Any::known_dot(String::from_static(&LITERAL_6).to_any(), &member_functions::REPLACE).end_call(|| [String::from_static(&LITERAL_1).to_any(), { static VALUE: StaticFunction = StaticFunction { code: { fn fjs_2(_self: &Function, _args: Values<'_>) -> Any {
             let _b92: Any = Any::rest(_args, 0).to_any();
-            Any::dot_index(&_b92, Index::Element(0)).end()
+            _b92.view().dot(Index::Element(0)).to_any()
         } fjs_2 }, length: 0, text: Some(&LITERAL_13) }; Function::from_static(&VALUE).to_any() }])
     }, string_any("aXb"));
     static LITERAL_14: StaticString = ascii("aundefinedb");
@@ -53,7 +53,7 @@ pub fn run() {
     check("undefinedAnswer", || {
         Any::known_dot(String::from_static(&LITERAL_6).to_any(), &member_functions::REPLACE).end_call(|| [String::from_static(&LITERAL_1).to_any(), { static VALUE: StaticFunction = StaticFunction { code: { fn fjs_3(_self: &Function, _args: Values<'_>) -> Any {
             let _b132: Any = Any::rest(_args, 0).to_any();
-            Any::dot_index(&Any::dot_index(&_b132, Index::Element(0)).end(), Index::String(&LITERAL_17)).end()
+            _b132.view().dot(Index::Element(0)).dot(Index::String(&LITERAL_17)).to_any()
         } fjs_3 }, length: 0, text: Some(&LITERAL_16) }; Function::from_static(&VALUE).to_any() }])
     }, string_any("aundefinedb"));
 }

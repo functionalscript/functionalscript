@@ -15,7 +15,7 @@ pub fn run() {
     check("last", || {
         Any::known_dot({ static VALUE: StaticArray = { static ITEM_0: StaticObject = StaticObject(&[(&LITERAL_0, StaticAny::Number(f64::from_bits(0x3ff0000000000000))), (&LITERAL_1, StaticAny::Number(f64::from_bits(0x3ff0000000000000)))]); static ITEM_1: StaticObject = StaticObject(&[(&LITERAL_0, StaticAny::Number(f64::from_bits(0x3ff0000000000000))), (&LITERAL_1, StaticAny::Number(f64::from_bits(0x4000000000000000)))]); static ITEM_2: StaticObject = StaticObject(&[(&LITERAL_0, StaticAny::Number(f64::from_bits(0x0)))]); StaticArray(&[StaticAny::Object(&ITEM_0), StaticAny::Object(&ITEM_1), StaticAny::Object(&ITEM_2)]) }; Array::from_static(&VALUE).to_any() }, &member_functions::FIND_LAST).end_call(|| [{ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_7(_self: &Function, _args: Values<'_>) -> Any {
             let _b312: Any = Any::rest(_args, 0).to_any();
-            Any::dot_index(&Any::dot_index(&_b312, Index::Element(0)).end(), Index::String(&LITERAL_0)).end()
+            _b312.view().dot(Index::Element(0)).dot(Index::String(&LITERAL_0)).to_any()
         } fjs_7 }, length: 0, text: Some(&LITERAL_2) }; Function::from_static(&VALUE).to_any() }])
     }, [(string_key("x"), f64_any(0x3ff0000000000000)), (string_key("n"), f64_any(0x4000000000000000))].to_object().to_any());
     use nanvm_lib::vm::known_strings::EMPTY as LITERAL_3;
@@ -23,19 +23,19 @@ pub fn run() {
     check("none", || {
         Any::known_dot({ static VALUE: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x0)), StaticAny::String(&LITERAL_3)]); Array::from_static(&VALUE).to_any() }, &member_functions::FIND_LAST).end_call(|| [{ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_3(_self: &Function, _args: Values<'_>) -> Any {
             let _b132: Any = Any::rest(_args, 0).to_any();
-            Any::dot_index(&_b132, Index::Element(0)).end()
+            _b132.view().dot(Index::Element(0)).to_any()
         } fjs_3 }, length: 0, text: Some(&LITERAL_4) }; Function::from_static(&VALUE).to_any() }])
     }, Nullish::Undefined.to_any());
     check("empty", || {
         Any::known_dot({ static VALUE: StaticArray = StaticArray(&[]); Array::from_static(&VALUE).to_any() }, &member_functions::FIND_LAST).end_call(|| [{ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_3(_self: &Function, _args: Values<'_>) -> Any {
             let _b132: Any = Any::rest(_args, 0).to_any();
-            Any::dot_index(&_b132, Index::Element(0)).end()
+            _b132.view().dot(Index::Element(0)).to_any()
         } fjs_3 }, length: 0, text: Some(&LITERAL_4) }; Function::from_static(&VALUE).to_any() }])
     }, Nullish::Undefined.to_any());
     check("stops", || {
         Any::known_dot({ static VALUE: StaticArray = { static ITEM_0: StaticObject = StaticObject(&[(&LITERAL_0, StaticAny::Number(f64::from_bits(0x3ff0000000000000)))]); StaticArray(&[StaticAny::Nullish(Nullish::Null), StaticAny::Object(&ITEM_0)]) }; Array::from_static(&VALUE).to_any() }, &member_functions::FIND_LAST).end_call(|| [{ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_5(_self: &Function, _args: Values<'_>) -> Any {
             let _b218: Any = Any::rest(_args, 0).to_any();
-            Any::dot_index(&Any::dot_index(&_b218, Index::Element(0)).end(), Index::String(&LITERAL_0)).end()
+            _b218.view().dot(Index::Element(0)).dot(Index::String(&LITERAL_0)).to_any()
         } fjs_5 }, length: 0, text: Some(&LITERAL_2) }; Function::from_static(&VALUE).to_any() }])
     }, [(string_key("x"), f64_any(0x3ff0000000000000))].to_object().to_any());
     check_throws("findLastNotAFunction", || { Any::known_dot({ static VALUE: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x3ff0000000000000))]); Array::from_static(&VALUE).to_any() }, &member_functions::FIND_LAST).end_call(|| [f64_any(0x3ff0000000000000)]) });
@@ -44,13 +44,13 @@ pub fn run() {
     check("findLastThisArg", || {
         Any::known_dot({ static VALUE: StaticArray = { static ITEM_0: StaticObject = StaticObject(&[(&LITERAL_0, StaticAny::Number(f64::from_bits(0x3ff0000000000000)))]); StaticArray(&[StaticAny::Object(&ITEM_0)]) }; Array::from_static(&VALUE).to_any() }, &member_functions::FIND_LAST).end_call(|| [{ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_5(_self: &Function, _args: Values<'_>) -> Any {
             let _b224: Any = Any::rest(_args, 0).to_any();
-            Any::dot_index(&Any::dot_index(&_b224, Index::Element(0)).end(), Index::String(&LITERAL_0)).end()
+            _b224.view().dot(Index::Element(0)).dot(Index::String(&LITERAL_0)).to_any()
         } fjs_5 }, length: 0, text: Some(&LITERAL_2) }; Function::from_static(&VALUE).to_any() }, { static VALUE: StaticObject = StaticObject(&[(&LITERAL_0, StaticAny::Number(f64::from_bits(0x0)))]); Object::from_static(&VALUE).to_any() }])
     }, [(string_key("x"), f64_any(0x3ff0000000000000))].to_object().to_any());
     check_throws("findLastObject", || {
         Any::known_dot({ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() }, &member_functions::FIND_LAST).end_call(|| [{ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_4(_self: &Function, _args: Values<'_>) -> Any {
             let _b174: Any = Any::rest(_args, 0).to_any();
-            Any::dot_index(&Any::dot_index(&_b174, Index::Element(0)).end(), Index::String(&LITERAL_0)).end()
+            _b174.view().dot(Index::Element(0)).dot(Index::String(&LITERAL_0)).to_any()
         } fjs_4 }, length: 0, text: Some(&LITERAL_2) }; Function::from_static(&VALUE).to_any() }])
     });
 }
