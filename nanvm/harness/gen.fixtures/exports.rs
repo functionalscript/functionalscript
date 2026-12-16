@@ -17,9 +17,9 @@ pub fn module() -> Any {
     static LITERAL_6: StaticString = ascii("nothing");
     { static VALUE: StaticObject = { static ITEM_1: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x4045000000000000))]); static ITEM_2: StaticFunction = StaticFunction { code: { fn fjs_9(_self: &Function, _args: Values<'_>) -> Any {
         let _b424: Any = Any::rest(_args, 0).to_any();
-        Any::dot_index(&Any::dot_index(&_b424, Index::Element(0)).end(), Index::String(&LITERAL_5)).end()
+        _b424.view().dot(Index::Element(0)).dot(Index::String(&LITERAL_5)).to_any()
     } fjs_9 }, length: 0, text: Some(&LITERAL_4) }; static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_4(_self: &Function, _args: Values<'_>) -> Any {
         let _b204: Any = Any::rest(_args, 0).to_any();
-        Any::dot_index(&_b204, Index::Element(0)).end() + Any::dot_index(&_b204, Index::Element(1)).end()
+        _b204.view().dot(Index::Element(0)).to_any() + _b204.view().dot(Index::Element(1)).to_any()
     } fjs_4 }, length: 0, text: Some(&LITERAL_1) }; StaticObject(&[(&LITERAL_0, StaticAny::Function(&ITEM_0)), (&LITERAL_2, StaticAny::Array(&ITEM_1)), (&LITERAL_3, StaticAny::Function(&ITEM_2)), (&LITERAL_6, StaticAny::Nullish(Nullish::Undefined))]) }; Object::from_static(&VALUE).to_any() }
 }

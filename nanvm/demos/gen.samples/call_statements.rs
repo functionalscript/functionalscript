@@ -3,7 +3,7 @@
 use nanvm_lib::vm::unstable::f64_any;
 use nanvm_lib::vm::{
     Any, Function, Index, Nullish, Object, StaticAny, StaticFunction, StaticObject, StaticString,
-    String, ToAny, ToArray, Values, ascii, member_functions,
+    String, ToAny, ToArray, Values, ViewAny, ascii, member_functions,
 };
 
 #[rustfmt::skip]
@@ -16,14 +16,14 @@ pub fn module() -> Any {
     static LITERAL_4: StaticString = ascii("out of range");
     static FUNCTION_6: StaticFunction = StaticFunction { code: { fn fjs_6(_self: &Function, _args: Values<'_>) -> Any {
         let _b369: Any = Any::rest(_args, 0).to_any();
-        if Any::to_boolean(&Any::dot_index(&_b369, Index::Element(0)).end()) { Nullish::Undefined.to_any() } else { Any::throw(Any::dot_index(&_b369, Index::Element(1)).end()) }
+        if Any::to_boolean(&_b369.view().dot(Index::Element(0)).lend()) { Nullish::Undefined.to_any() } else { Any::throw(_b369.view().dot(Index::Element(1)).to_any()) }
     } fjs_6 }, length: 0, text: Some(&LITERAL_0) };
     let _b6: Any = Function::from_static(&FUNCTION_6).to_any();
     { static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_21(_self: &Function, _args: Values<'_>) -> Any {
         let _b1194: Any = Any::rest(_args, 0).to_any();
         let _b848: Any = [f64_any(0x3ff0000000000000), f64_any(0x4000000000000000), f64_any(0x4008000000000000)].to_array().to_any();
-        let _b849: Any = Any::dot_index(&_b1194, Index::Element(0)).end();
-        let _b1330: Any = Any::call_refs(&Function::from_static(&FUNCTION_6).to_any(), &[&Any::lt(_b849.clone(), Any::dot_index(&_b848, Index::String(&LITERAL_3)).end()), &String::from_static(&LITERAL_4).to_any()]);
-        Any::known_dot(_b848.clone(), &member_functions::AT).end_call(|| [_b849.clone()])
+        let _b849: ViewAny<'_> = _b1194.view().dot(Index::Element(0));
+        let _b1330: Any = Any::call_refs(&Function::from_static(&FUNCTION_6).to_any(), &[&Any::lt(_b849.to_any(), _b848.view().dot(Index::String(&LITERAL_3)).to_any()), &String::from_static(&LITERAL_4).to_any()]);
+        Any::known_dot(_b848.clone(), &member_functions::AT).end_call(|| [_b849.to_any()])
     } fjs_21 }, length: 0, text: Some(&LITERAL_2) }; StaticObject(&[(&LITERAL_1, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }
 }
