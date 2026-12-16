@@ -982,8 +982,34 @@ export const proof = {
         assertEq(why(fa, module([], ['??', ['ref', a], 1])), 'f: null is a constant of Any, which a module lowered without the runtime does not import')
         assertEq(why(fa, module([], ['if', true, blk([], ['return', target, 's']), yields(1)])), noString)
         assertEq(why(fa, module([['define', x, 1, 'lazy']], ['ref', x])), 'f: a lazy definition is not in this slice')
-        assertEq(why(fa, module([['if', [], true, yields(1), yields(1)]], 1)), 'f: a statement with 0 results is not in this slice')
-        assertEq(why(fa, module([['block', [x, t], blk([], ['yield', [1, 2]])]], 1)), 'f: a statement with 2 results is not in this slice')
+        assertEq(why(fa, module([['if', [], true, yields(1), yields(1)]], 1)), 'f: a region that yields one value is not in this slice')
+        // A statement of more than one result binds each, where its region yields, and goes on with what follows it.
+        assertEq(ir(fa, module([['block', [x, t], blk([], ['yield', [1, ['ref', a]]])]], ['+', ['ref', x], ['ref', t]])), [
+            'fn f(a: f64) -> f64 =',
+            '    let #0 = 1.0',
+            '    add(#0, a)',
+            '',
+            'export f',
+            '',
+        ].join('\n'))
+        // An `if` whose arms both yield makes a record of the values of the arm it takes, and what follows it reads each.
+        assertEq(ir(fa, module([['if', [x, t], ['<', ['ref', a], 0], blk([], ['yield', [1, ['ref', a]]]), blk([], ['yield', [['ref', a], 2]])]], ['+', ['ref', x], ['ref', t]])), [
+            'fn f(a: f64) -> f64 =',
+            '    let #0 =',
+            '        if lt(a, 0.0)',
+            '        then',
+            '            let #0 = 1.0',
+            '            { 0: #0, 1: a }',
+            '        else',
+            '            let #0 = 2.0',
+            '            { 0: a, 1: #0 }',
+            '    let #1 = #0.0',
+            '    let #2 = #0.1',
+            '    add(#1, #2)',
+            '',
+            'export f',
+            '',
+        ].join('\n'))
         assertEq(why(fa, module([], ['block', blk([], ['yield', [1, 2]])])), 'f: a region that yields 2 values is not in this slice')
         assertEq(why(fa, module([], ['block', blk([], ['break', loop, []])])), "f: a break before the end of its loop's body is not in this slice")
         assertEq(why(fa, module([], ['+', ['ref', a]])), 'f: + of one operand is not in this slice')
