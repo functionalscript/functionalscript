@@ -59,6 +59,10 @@ impl Array {
         }
     }
 
+    pub(in crate::vm) fn storage(&self) -> &crate::vm::storage::Array {
+        &self.0
+    }
+
     pub fn from_slice(items: &[crate::vm::Any]) -> Self {
         Self(crate::vm::storage::Array::Owned(items.into()))
     }
