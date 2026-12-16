@@ -181,7 +181,21 @@ export type Counting = {
      */
     readonly trap?: (e: unknown) => unknown
     readonly recover: () => readonly (readonly [handle: bigint, count: number])[]
+    /**
+     * A value that the caller holds (an owner from {@link own} or
+     * {@link take}, a copy value, a host function's cell), read with no
+     * change of who owns what. An owner of the IR's that the caller does not
+     * hold is refused: an entry's result is taken first.
+     */
     readonly read: (h: bigint) => unknown
+    /**
+     * Takes over an owner that the caller was given, an entry's result or a
+     * {@link thrown} value, and reads it: the caller's until its
+     * {@link drop}, across traps, throws and recovery. Each owner is taken
+     * once: an entry that answers a value the caller holds answers one more
+     * owner of it, with the same bits, which is taken and dropped as well.
+     */
+    readonly take: (h: bigint) => unknown
     /** A cell of `value`, counted once, which the caller owns; for a copy value, its constant's handle. */
     readonly own: (value: unknown) => bigint
     /**

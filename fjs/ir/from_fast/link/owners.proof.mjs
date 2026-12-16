@@ -32,7 +32,7 @@ import { errorTable } from './module.f.js'
 
 const here = (/** @type {string} */ path) => new URL(path, import.meta.url)
 
-/** A read of a string, a bigint step, a call that throws and one that builds and abandons what it made. */
+/** A read of a string, a bigint step, a call that throws, one that builds and abandons what it made, and one that answers its argument. */
 const text = [
     '/** @type {(x: any) => any} */',
     'export const len = x => x.length + x[3]',
@@ -42,6 +42,8 @@ const text = [
     'export const fail = x => x.q.r',
     '/** @type {(x: any) => any} */',
     "export const abandon = x => { const o = [x, { k: x, j: [x, 'ab' + 'cdefgh'] }]; return o[1].q.r }",
+    '/** @type {(x: any) => any} */',
+    'export const ident = x => x',
 ].join('\n')
 
 /** The program, lowered over L1 with its objects in the IR heap, on the release paged heap or the debug one. @type {(debug: boolean) => WebAssembly.Module} */
@@ -92,13 +94,13 @@ const onTest = module => {
 const call = ({ exports, host }, name, ...args) => {
     try {
         const r = /** @type {(...xs: readonly bigint[]) => bigint} */ (exports[name])(...args)
-        const v = host.read(r)
+        const v = host.take(r)
         host.drop(r)
         return ['ok', v]
     } catch (e) {
         if (host.has_thrown?.() !== 1) { throw e }
         const t = assertNotNullish(host.thrown)()
-        const v = host.read(t)
+        const v = host.take(t)
         host.drop(t)
         host.recover()
         // nothing that the trapped call opened is left open in the IR heap
@@ -191,6 +193,44 @@ export const proof = {
         l.host.drop(last)
         assertEq(call(l, 'len', assertNotNullish(owners[0]))[1], '78d')
         for (const o of owners) { l.host.drop(o) }
+        assertEq(capacity(l), room)
+    }),
+    // `read` changes no owner: an owner that `own` answered reads back as often as the host likes, and its one
+    // `drop` gives its root entry back (Codex P2 on #4688); an entry's result that is not taken is refused
+    readOwned: onAll(l => {
+        const room = capacity(l)
+        const s = l.host.own(long)
+        assertEq(l.host.read(s), long)
+        assertEq(l.host.read(s), long)
+        churn(l)
+        assertEq(l.host.read(s), long)
+        l.host.drop(s)
+        assertEq(capacity(l), room)
+        const b = l.host.own(2n ** 200n)
+        const r = /** @type {(x: bigint) => bigint} */ (l.exports['next'])(b)
+        /** @type {unknown} */
+        let refused = null
+        try { l.host.read(r) } catch (e) { refused = e }
+        assertEq(refused, 'fjs:l0 host: read of a value of the IR that the host does not hold: take a result first')
+        assertEq(l.host.take(r), 2n ** 200n + 1n)
+        assertEq(l.host.read(r), 2n ** 200n + 1n)
+        l.host.drop(r)
+        l.host.drop(b)
+        assertEq(capacity(l), room)
+    }),
+    // an entry that answers its argument answers one more owner of it, with the same bits: the host takes it, and
+    // dropping it leaves the owner that `own` answered, through throws and recovery, until its own `drop`
+    takeIdentity: onAll(l => {
+        const room = capacity(l)
+        const s = l.host.own(long)
+        const r = /** @type {(x: bigint) => bigint} */ (l.exports['ident'])(s)
+        assertEq(r, s)
+        assertEq(l.host.take(r), long)
+        l.host.drop(r)
+        churn(l)
+        assertEq(call(l, 'len', s)[1], '78d')
+        assertEq(l.host.read(s), long)
+        l.host.drop(s)
         assertEq(capacity(l), room)
     }),
 }
