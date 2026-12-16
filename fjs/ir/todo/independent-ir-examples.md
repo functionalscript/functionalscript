@@ -82,15 +82,14 @@ are in [testlib](../testlib.f.js). Every module is instantiated with
 ### Findings
 
 Each is a minimal reproducer in the proofs above, and the stage that
-answers it. None is fixed here.
+answers it. Finding 1 is now resolved by the defining-resource proof.
 
-1. **A module cannot implement a linear type it defines.** `release`
-   is written only by the lifetime pass, in a drop hook or a slot store,
-   so a `close(own r: res)` in the defining module is refused by the
-   checker: `release: only the lifetime pass releases a value, as the
-   argument of its type's drop`. The ledger therefore takes `u(64)`, and
-   the sealed type and its ownership live only in the consumer's
-   interface. See [resource contracts](./resource-contracts.md).
+1. **Resolved: a module can implement a linear type it defines.** The
+   defining-module `release` rule allows `close(own r: res)` to consume
+   the sealed owner and pass its carrier to the internal ledger.
+   `definingResource` in [wasm/proof.mjs](../wasm/proof.mjs) executes
+   direct and `call_ref` transfers with exact event traces and zero live
+   tokens after normal exit. See [resource contracts](./resource-contracts.md).
 2. **No resource in a sum or a product.** The checker refuses
    `sum({ none: unit, some: res })` (`the one sum of this slice is bool`)
    and a product parameter that holds a token (`{ x: res } is not in this
@@ -128,8 +127,6 @@ answers it. None is fixed here.
 
 ### Remaining
 
-- Indirect calls (`call_ref`) that take a non-heap resource: existing
-  `Lin` cases cover refusals only.
 - Several defining interfaces in one program, and hook reachability and
   initialization order under a generic pre-emission link: blocked on
   finding 7, which needs an owner-approved design task first.
