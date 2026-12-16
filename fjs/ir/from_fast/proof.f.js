@@ -514,7 +514,7 @@ export const proof = {
         assertEq(why(fa, fast('export const f = a => ({ 1: a }).x')), entry)
         assertEq(why(fa, fast('export const f = a => ({ ...a }).x')), 'f: a spread in an object literal is not in this slice')
         // A spread of a record copies its fields, which are known where it is lowered: the literal is a record too.
-        assertEq(assertOk(lower(fa)(fast('export const f = a => {\n    const r = { x: a }\n    return ({ ...r }).x\n}'))).functions[0][1].body[0] === 'error', false)
+        assertEq(ir(fa, fast('export const f = a => {\n    const r = { x: a }\n    return ({ ...r }).x\n}')), ['fn f(a: f64) -> f64 =', '    a', '', 'export f', ''].join('\n'))
         assertEq(why(fa, fast('export const f = a => ({ x: "s" }).x')), noString)
         assertEq(why(fa, fast('export const f = a => a.x')), 'f: .x of f64 is not in this slice')
         assertEq(why(fa, fast('export const f = a => ({ x: a })[0]')), "f: a read of { x: f64 } at a number is not in this slice: only an array's is")
