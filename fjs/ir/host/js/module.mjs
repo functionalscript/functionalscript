@@ -1,7 +1,8 @@
 /**
- * A host for the `fjs:l0` imports that counts every value, so that a
- * misplaced `dup` or `drop` shows: the [L0 view's imports](../../l0/host/module.f.js)
- * over cells that it holds, each a value and a count. Every `i64` that
+ * A host that counts every value, so that a misplaced `dup` or `drop`
+ * shows: the contract host of a linked program ({@link jsHost}), and the
+ * core that the [test host](./test/module.mjs) adds the [L0 view's
+ * imports](../../l0/host/module.f.js) to, over cells that it holds, each a value and a count. Every `i64` that
  * crosses the ABI is a NaN box
  * ([runtime-in-ir.md](../../../../doc/sasha-gil/ir/runtime-in-ir.md)
  * checkpoint 4e): a number, `undefined`, `null` or a boolean is its own
@@ -15,8 +16,10 @@
  *   the memory, of NaNVM's canonical form alone, and NaNVM's rows answer
  *   cells (`made`), as NaNVM's `.wasm` does, so a program's own
  *   conversion of a NaNVM bigint to short runs here too.
- * - **A cell holds a counted value.** Long strings, long bigints, arrays,
- *   objects and functions live in cells. A handle in a dyn-ref box names
+ * - **A cell holds a counted value.** On the [test host](./test/module.mjs),
+ *   long strings, long bigints, arrays, objects and functions live in cells;
+ *   on the contract host ({@link jsHost}) only functions do, and `own`
+ *   admits the rest into the program's IR heap (S3). A handle in a dyn-ref box names
  *   a cell by its index. A handle that names no cell throws, and so does
  *   one whose cell a `drop` freed.
  * - **Short strings are scalar boxes**
@@ -109,6 +112,7 @@
  * @module
  *
  * @import { Admitted, ArgsReaders, Counting, HostReference, IrFunctions, Scope, ShortBits, StringEmit } from '../../l0/host/types.ts'
+ * @import { CoreRows, CountingCore, HostInternals } from './types.ts'
  * @import { StringMap } from '../../../types/object/types.ts'
  * @import { Result } from '../../../types/result/types.ts'
  * @import { Held, State } from './state/types.ts'
@@ -121,7 +125,7 @@ import { limbsMost } from '../../runtime/bigint/module.f.js'
 import { error } from '../../../wasm/runtime/l1/error/module.f.js'
 import { DYN_REF, FALSE, KIND, NAN, NULL, STATIC_STRING, TRUE, UNDEFINED, isNumberBits, isRefBits, isShortBigintBits, shortBigintBits, shortBigintOf } from '../../runtime/box/module.f.js'
 import { IR_ARRAY, IR_OBJECT } from '../../runtime/containers/module.f.js'
-import { begin, builders, cellOf, dropCell, dropOwned, dupCell, empty, hold, keep, live, newCell, ownKept, pin, push, pushAll, pushProperty, recover, seal, take } from './state/module.f.js'
+import { begin, builders, cellOf, dropCell, dropOwned, dupCell, empty, hold, keep, live, newCell, ownKept, pin, recover, take } from './state/module.f.js'
 
 export { emitA, emitB }
 
@@ -879,7 +883,7 @@ export const dropAdmitted = (exports, drop, { box, handle }) => {
  *
  * @type {<T>(r: Result<T, string>) => T}
  */
-const answer = r => {
+export const answer = r => {
     if (r[0] === 'error') { throw r[1] }
     return r[1]
 }
@@ -949,37 +953,21 @@ const floatOf = b => {
 /** Where the region of a module's data segments starts: past bytes that a runtime would keep for itself. */
 const dataBase = 0x100
 
-/**
- * The test host: a counting host that answers the contract rows and every
- * row of the L0 view (`make_string`, Words, the Containers builders,
- * `kind`, `same`, `throw`, `make_function`, `frame` and the rest, and host
- * cells of kinds 4-7), for the unit proofs of modules that are not
- * programs and import `fjs:l0`. A linked program runs on {@link jsHost},
- * which answers only the contract.
- *
- * Its first boxes are those of `values`, each a scalar
- * immediate or a counted cell, and whose memory holds `data` bytes of a
- * module's data segments at `data_base`, then `scratch` bytes for
- * `Words.read_words`, and whose table holds `entries` of its code at
- * `table_base`. `stringEmit` selects whether allocating string imports may
- * return a short box (B) or always a dyn-ref (A). Default stays
- * {@link emitA} (control / proof host); NaNVM defaults to {@link emitB}.
- * Pass {@link emitB} for short emit on this host too.
- *
- * @type {(values: readonly unknown[], data?: number, entries?: number, stringEmit?: StringEmit, scratch?: number) => Counting}
- */
-export const jsTestHost = (values, data = 0, entries = 0, stringEmit = emitA, scratch = 0) => countingHost(false, values, data, entries, stringEmit, scratch)
 
 /**
- * The counting host of {@link jsTestHost}, and, where `contract`, the
- * contract host's: its `own` admits a string, a bigint, an array or an
- * object into the IR heap, as the loader admits a program's inputs (D9), and
- * makes no host cell of a string, a bigint, an array or an object (S3, Sasha
- * 2026-12-16); only a function of the host's stays a cell of its own.
+ * The counting host, with the internals that the rows of the L0 view need.
+ * Where `contract`, it is {@link jsHost}'s: its `own` admits a string, a
+ * bigint, an array or an object into the IR heap, as the loader admits a
+ * program's inputs (D9), and makes no host cell of a string, a bigint, an
+ * array or an object (S3, Sasha 2026-12-16); only a function of the host's
+ * is a cell of its own. Its imports are the core rows: the contract's, under
+ * their L0 names and their `fn_` names. The [test host](./test/module.mjs)
+ * adds the rows of the L0 view over the internals, and keeps the cells of
+ * kinds 4-7 that they make and read.
  *
- * @type {(contract: boolean, values: readonly unknown[], data: number, entries: number, stringEmit: StringEmit, scratch: number) => Counting}
+ * @type {(contract: boolean, values: readonly unknown[], data: number, entries: number, stringEmit: StringEmit, scratch: number) => CountingCore}
  */
-const countingHost = (contract, values, data, entries, stringEmit, scratch) => {
+export const countingHost = (contract, values, data, entries, stringEmit, scratch) => {
     /** The short encodings this host may make, and the most units any of them holds. */
     const enabledTags = enabledTagsOf(stringEmit)
     const maxLen = maxEnabledLen(enabledTags)
@@ -1298,71 +1286,23 @@ const countingHost = (contract, values, data, entries, stringEmit, scratch) => {
     let strings = null
     /** The program's exports, once `bind` finds them. @type {WebAssembly.Exports | null} */
     let bound = null
-    /** The host before the program's contract names are aliased onto its imports. @type {Omit<import('../../l0/host/types.ts').Counting, 'imports' | 'drop'> & { readonly imports: Omit<import('../../l0/host/types.ts').Imports, 'fn_dup' | 'fn_drop' | 'fn_same' | 'fn_length' | 'fn_text' | 'fn_call'> }} */
+    /** What the rows of the L0 view need of this host. @type {HostInternals} */
+    const internals = {
+        make, read, dup, drop, dropAny, ownAdmitted, readThrown, units, constant, v, memory, data, scratch, table, made,
+        dataBase, beginBuilder, holdThrow, takeHeld,
+        getState: () => state,
+        setState: s => { state = s },
+        bracket: () => bracket,
+        readers: () => readers,
+    }
+    /** The host before the program's contract names are aliased onto its imports. @type {Omit<import('../../l0/host/types.ts').Counting, 'imports' | 'drop'> & { readonly imports: Pick<import('../../l0/host/types.ts').Imports, Exclude<CoreRows, `fn_${string}`>> }} */
     const host = {
         imports: {
             memory,
             data_base: new WebAssembly.Global({ value: 'i32', mutable: false }, dataBase),
             table,
             table_base: new WebAssembly.Global({ value: 'i32', mutable: false }, 0),
-            make_string: (ptr, len) => make(units(ptr, len)),
-            make_bigint: (sign, ptr, len) => {
-                const bytes = new DataView(memory.buffer)
-                if (ptr < 0 || len < 0 || ptr + 8 * len > bytes.byteLength) { throw 'fjs:l0 host: make_bigint past the memory' }
-                const words = Array.from({ length: len }, (_, k) => bytes.getBigUint64(ptr + 8 * k, true))
-                // NaNVM's canonical form: a sign of -1, 0 or 1, no word for 0 alone, and no top word of 0
-                if (sign < -1 || sign > 1 || (sign === 0) !== (len === 0) || (len > 0 && words[len - 1] === 0n)) { throw 'fjs:l0 host: make_bigint of a form that is not canonical' }
-                const m = words.reduceRight((a, w) => (a << 64n) + w, 0n)
-                return make(sign < 0 ? -m : m)
-            },
-            // Words.sign / Words.read_words / Words.scratch: admit a host bigint into the IR (B2c).
-            /** @type {(b: bigint) => number} */
-            sign: b => {
-                const x = read(b)
-                if (typeof x !== 'bigint') { throw 'fjs:l0 host: sign of a value that is not a bigint' }
-                return x === 0n ? 0 : x < 0n ? -1 : 1
-            },
-            // Past the data segment: admit's one-word `read_words` buffer (B2c).
-            scratch: () => dataBase + data,
-            /** @type {(b: bigint, start: number, len: number, ptr: number) => void} */
-            read_words: (b, start, len, ptr) => {
-                const x = read(b)
-                if (typeof x !== 'bigint') { throw 'fjs:l0 host: read_words of a value that is not a bigint' }
-                const m = x < 0n ? -x : x
-                const bytes = new DataView(memory.buffer)
-                if (start < 0 || len < 0 || ptr < 0 || ptr + 8 * len > bytes.byteLength) {
-                    throw 'fjs:l0 host: read_words past the memory'
-                }
-                // Loader-reserved region only, as NaNVM's `.wasm` `region("read_words", ...)`.
-                if (ptr < dataBase || ptr + 8 * len > dataBase + data + scratch) {
-                    throw 'fjs:l0 host: read_words: out of bounds'
-                }
-                // Word count of the magnitude, as NaNVM's `range` on `b.length()`.
-                let words = 0
-                for (let t = m; t > 0n; t >>= 64n) { words += 1 }
-                if (start > words || len > words - start) {
-                    throw 'fjs:l0 host: read_words: not a range'
-                }
-                let rest = m >> (64n * BigInt(start))
-                for (let k = 0; k < len; k += 1) {
-                    bytes.setBigUint64(ptr + 8 * k, BigInt.asUintN(64, rest), true)
-                    rest >>= 64n
-                }
-            },
-            undefined: constant(UNDEFINED),
-            null: constant(NULL),
-            true: constant(TRUE),
-            false: constant(FALSE),
-            kind: v.kind,
-            to_f64: v.to_f64,
-            from_f64: x => make(v.from_f64(x)),
-            to_bool: v.to_bool,
-            from_bool: b => make(v.from_bool(/** @type {0 | 1} */ (b))),
-            same: v.same,
             length: v.length,
-            unit: v.unit,
-            dup,
-            drop: dropAny,
             kind_ref: b => valueKind(cell(refHandle(b)).value),
             dup_ref: b => {
                 refHandle(b)
@@ -1377,82 +1317,6 @@ const countingHost = (contract, values, data, entries, stringEmit, scratch) => {
             // Any.same does: two cells of one array are one value, even when
             // their handles differ.
             same_ref: (a, b) => cell(refHandle(a)).value === cell(refHandle(b)).value ? 1 : 0,
-            from_unit: c => make(v.from_unit(c)),
-            concat: (a, b) => make(v.concat(a, b)),
-            substring: (s, start, end) => make(v.substring(s, start, end)),
-            item: (c, i) => ownAdmitted(v.item(c, i)),
-            find: v.find,
-            begin_array: n => beginBuilder('array', n),
-            begin_object: n => beginBuilder('object', n),
-            // each builder row asks the state whether the builder takes what comes before it reads it, so that a wrong
-            // builder refuses first; the state is read again after the reads
-            push: (b, h) => {
-                answer(push(state, b))
-                const value = read(h)
-                drop(h)
-                state = answer(push(state, b))(value)
-            },
-            push_all: (b, a) => {
-                answer(pushAll(state, b))
-                const all = read(a)
-                state = answer(answer(pushAll(state, b))(all))
-            },
-            push_property: (b, k, h) => {
-                answer(pushProperty(state, b))
-                const key = read(k)
-                answer(answer(pushProperty(state, b))(key))
-                const value = read(h)
-                drop(k)
-                drop(h)
-                state = answer(answer(pushProperty(state, b))(key))(value)
-            },
-            seal: b => {
-                const [s, value] = answer(seal(state, b))
-                state = s
-                return make(value)
-            },
-            join: (parts, separator) => make(v.join(parts, separator)),
-            key: (o, i) => ownAdmitted(v.key(o, i)),
-            make_function: (code, frame, length, text) => {
-                const items = read(frame)
-                const t = read(text)
-                if (!Array.isArray(items)) { throw 'fjs:l0 host: make_function of a frame that is not an array' }
-                if (t !== undefined && typeof t !== 'string') { throw 'fjs:l0 host: make_function of a text that is not a string' }
-                drop(frame)
-                drop(text)
-                /** @type {(...args: unknown[]) => unknown} */
-                const fn = (...args) => {
-                    const c = code >= 0 && code < table.length ? table.get(code) : null
-                    if (typeof c !== 'function') { throw 'fjs:l0 host: make_function of no code' }
-                    const self = make(fn)
-                    const a = make(args)
-                    try {
-                        // the code's entry brackets itself (no-Rust L3); a trap that it abandons is recovered here
-                        return entered(bracket, () => {
-                            const r = c(self, a)
-                            const value = read(r)
-                            drop(r)
-                            return value
-                        }, e => {
-                            // a throw of the code traps, and the value that it keeps is the function's throw: the
-                            // host's, or the one that waits in the program's Heap
-                            const held = takeHeld()
-                            if (held === null) {
-                                const h = takeIrThrown(readers)
-                                if (h === null) { return e }
-                                return readThrown(h)
-                            }
-                            return held[0]
-                        })
-                    } finally {
-                        drop(self)
-                        drop(a)
-                    }
-                }
-                Object.defineProperty(fn, 'length', { value: length })
-                made.set(fn, { items, text: t })
-                return make(fn)
-            },
             call: (f, args) => {
                 const fn = read(f)
                 // what the callee borrows of its arguments ends with its call (no-Rust 7c2b)
@@ -1494,24 +1358,6 @@ const countingHost = (contract, values, data, entries, stringEmit, scratch) => {
                 const m = made.get(/** @type {object} */ (read(f)))
                 const t = m === undefined ? v.text(f) : m.text
                 return typeof t === 'string' ? ownAdmitted(t) : make(t)
-            },
-            throw: h => {
-                if (state.held !== null) { throw 'fjs:l0 host: a throw after a throw' }
-                // the thrown value may be the IR's, a bigint row's error text where Any holds no throws (S2); a
-                // value of the host's is read and given back, whatever it holds
-                if (isIrValueBits(h)) {
-                    holdThrow(readThrown(h))
-                } else {
-                    const value = read(h)
-                    drop(h)
-                    holdThrow(value)
-                }
-            },
-            frame: (self, i) => {
-                const m = made.get(/** @type {object} */ (read(self)))
-                if (m === undefined) { throw 'fjs:l0 host: frame of a function that make_function did not make' }
-                if (i < 0 || i >= m.items.length) { throw 'fjs:l0 host: frame past its length' }
-                return ownAdmitted(m.items[i])
             },
         },
         first,
@@ -1579,6 +1425,7 @@ const countingHost = (contract, values, data, entries, stringEmit, scratch) => {
     return {
         ...host,
         drop: dropAny,
+        internals,
         imports: {
             ...host.imports,
             fn_dup: host.imports.dup_ref,
@@ -1602,18 +1449,18 @@ const countingHost = (contract, values, data, entries, stringEmit, scratch) => {
 export const contractRows = ['memory', 'table', 'data_base', 'table_base', 'fn_dup', 'fn_drop', 'fn_length', 'fn_text', 'fn_call', 'fn_same', 'kind_ref']
 
 /**
- * The contract host: {@link jsTestHost} with only {@link contractRows} as
+ * The contract host: the counting host with only {@link contractRows} as
  * its imports, so that a module importing any other row, an L0 view row or
- * a test name, fails to instantiate on it
- * ([split-test-host.md](./todo/split-test-host.md)). Its host-side API
- * (`own`, `read`, `drop`, `keep`, `recover`, `bind`, ...) is the test
- * host's, but for `own`, which admits a string, a bigint, an array or an
- * object into the IR heap rather than make a cell of the host's.
+ * a test name, fails to instantiate on it, and none of the [test
+ * host](./test/module.mjs)'s rows of the L0 view in its code. Its
+ * host-side API (`own`, `read`, `drop`, `keep`, `recover`, `bind`, ...) is
+ * the test host's, but for `own`, which admits a string, a bigint, an array
+ * or an object into the IR heap rather than make a cell of the host's.
  *
  * @type {(values: readonly unknown[], data?: number, entries?: number, stringEmit?: StringEmit, scratch?: number) => import('../../l0/host/types.ts').ContractHost}
  */
 export const jsHost = (values, data = 0, entries = 0, stringEmit = emitA, scratch = 0) => {
-    const host = countingHost(true, values, data, entries, stringEmit, scratch)
+    const { internals: _, ...host } = countingHost(true, values, data, entries, stringEmit, scratch)
     const imports = /** @type {import('../../l0/host/types.ts').ContractImports} */ (Object.freeze(Object.fromEntries(contractRows.map(k => [k, host.imports[k]]))))
     return { ...host, imports }
 }

@@ -206,8 +206,9 @@ Each had a recommendation; Sasha's pick is marked.
   host now into the contract host and a test view host (one more file, no
   behaviour change).
   **Picked 2026-12-14: A, with strict refusal**: a host refuses every row
-  outside §3 unless it was made in test mode. C is planned for later in
-  [split-test-host.md](../../../fjs/ir/host/js/todo/split-test-host.md).
+  outside §3 unless it was made in test mode. C followed (S3, 2026-12-16):
+  the rows of the L0 view are the [test host](../../../fjs/ir/host/js/test/module.mjs)'s
+  code, over the contract host's.
 - **C2. The `fjs:l1-native` fallback in the loader.** A (recommended):
   remove it, so a module that imports `fjs:l1-native` fails to instantiate
   (strict). B: keep it for tests. **Picked 2026-12-14: A.**
@@ -259,7 +260,7 @@ Small, one step each, in this order:
    in test mode; the loader drops the `fjs:l1-native` fallback; programs
    stop importing `frame` (claimed in #4588, Cursor).
 3. The rename of §8, after #4588 (it touches the same files).
-4. [split-test-host.md](../../../fjs/ir/host/js/todo/split-test-host.md)
-   (C1's option C): step 1, the contract host `jsHost` and the test host
-   `jsTestHost`, is done; step 2 (moving the view rows' code) is open and [trap-text.md](../../../fjs/ir/todo/trap-text.md)
-   (C3's option B).
+4. C1's option C: step 1, the contract host `jsHost` and the test host
+   `jsTestHost`, and step 2, the view rows' code in the [test
+   host](../../../fjs/ir/host/js/test/module.mjs), are done (S3, 2026-12-16);
+   [trap-text.md](../../../fjs/ir/todo/trap-text.md) (C3's option B) is open.

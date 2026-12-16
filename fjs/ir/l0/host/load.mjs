@@ -14,9 +14,8 @@
  * @module
  */
 
-import { emitA } from '../../runtime/string/short.f.js'
 import { layoutOf } from '../../wasm/layout.mjs'
-import { admitHostObjects, contractRows, jsTestHost, dropAdmitted } from '../../host/js/module.mjs'
+import { admitHostObjects, contractRows, dropAdmitted } from '../../host/js/module.mjs'
 
 /**
  * Instantiates `compiled` with the imports `importsOf` takes from the host,
@@ -56,20 +55,13 @@ const openL0 = factory => (compiled, values = []) =>
     // A module that imports `fjs:l1-native` fails here. A proof that still needs those rows instantiates with them itself.
     open(factory, compiled, values, 'fjs:l0', host => host.imports)
 
-/**
- * Loads a module on the [test host](../../host/js/module.mjs) of `values`,
- * of string emission A, its control: every L0 view row under `fjs:l0`.
- *
- * @type {(compiled: WebAssembly.Module, values?: readonly unknown[]) => { readonly exports: WebAssembly.Exports, readonly host: import('./types.ts').Counting }}
- */
-export const loadCounting = load((values, { data, scratch, entries }) => jsTestHost(values, data, entries, emitA, scratch))
 
 /**
  * Loads a linked program. The instance gets only the imports
  * `contractRows` names (the contract and the checked `kind_ref`), and no
  * `fjs:l1-native`, whichever host `factory` makes: a module that imports
  * any other row fails to instantiate. The [contract
- * host](../../host/js/module.mjs) `jsTestHost` answers no other row in the
+ * host](../../host/js/module.mjs) `jsHost` answers no other row in the
  * first place. The same host function handed in twice is two cells;
  * `fn_same` compares the functions.
  *
