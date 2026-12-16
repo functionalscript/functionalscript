@@ -2041,8 +2041,8 @@ export const proof = {
     intValuesRun: () => runPrograms(fromIntValues(), intValuePrograms, ['called', 'guarded', 'argument', 'parts', 'method', 'index']),
     intValuesRunDebug: () => runPrograms(fromIntValues(true), intValuePrograms, ['called', 'guarded', 'argument', 'parts', 'method', 'index']),
     // Loops whose parameter is an integer or a record of one, a value of any in a program, with release and debug heaps alike.
-    boxedLoopsRun: () => runPrograms(fromBoxedLoops(), boxedLoopPrograms, ['counted', 'weighed']),
-    boxedLoopsRunDebug: () => runPrograms(fromBoxedLoops(true), boxedLoopPrograms, ['counted', 'weighed']),
+    boxedLoopsRun: () => runPrograms(fromBoxedLoops(), boxedLoopPrograms, ['counted', 'weighed', 'summed']),
+    boxedLoopsRunDebug: () => runPrograms(fromBoxedLoops(true), boxedLoopPrograms, ['counted', 'weighed', 'summed']),
     // Functions of the module that call each other, each called through its one value, with release and debug heaps alike.
     groupsRun: () => runPrograms(fromGroups(), groupPrograms, ['parity', 'same']),
     groupsRunDebug: () => runPrograms(fromGroups(true), groupPrograms, ['parity', 'same']),
