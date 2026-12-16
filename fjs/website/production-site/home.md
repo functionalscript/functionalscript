@@ -165,23 +165,10 @@ what it writes, and what it refuses.
 
 | Command | Description | Documentation |
 |---------|-------------|---------------|
-| `fjs-preview test` | Run the FunctionalScript test suite | [test](/specification/cli/#test) |
 | `fjs compile` | Compile a FunctionalScript module to JSON, DataJS, FunctionalScript, EDAG or Rust | [compile](/specification/cli/#compile) |
-| `fjs-preview cas` | Content-addressable storage (`add`, `get`, `list`) | [cas](/specification/cli/#cas) |
-| `fjs-preview mcp` | [MCP](https://modelcontextprotocol.io/) server over stdio, exposing the CAS and Evo as tools | [mcp](/specification/cli/#mcp) |
-| `fjs-preview ci` | Generate the GitHub Actions CI and npm publishing workflows | [ci](/specification/cli/#ci) |
-| `fjs-preview web` | Serve a directory over HTTP | [web](/specification/cli/#web) |
-| `fjs-preview run` | Run a FunctionalScript module as a Node program | [run](/specification/cli/#run) |
 | `fjs help` | Print the available commands | [help](/specification/cli/#help) |
 
-- **CAS** (content-addressable storage) identifies stored data by an
-  identifier derived from its content rather than a file name, so identical
-  content is stored once and reused.
-- **MCP** connects AI clients to tools. The `mcp` server exposes the CAS and
-  **Evo**, a version history on top of the CAS: like git, it keeps each
-  object's revisions and knows which one is the latest.
-
-Run `fjs-preview help` to print the available commands, or see the
+Run `fjs help` to print the available commands, or see the
 [CLI reference](/specification/cli/) for every command. Commands also accept
-short aliases, which `fjs-preview help` prints; the documentation spells them
-out instead.
+short aliases, which `fjs help` prints; the documentation spells them out
+instead.
