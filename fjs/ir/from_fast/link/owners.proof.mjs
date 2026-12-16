@@ -416,4 +416,55 @@ export const proof = {
         l.host.drop(s)
         assertEq(capacity(l), room)
     }),
+    // a thrown value that the host takes is the host's as a result is: it outlives the recovery after the throw
+    // and further throws, reads back the same, and its one `drop` gives its root entry back
+    thrownTaken: onAll(l => {
+        const room = capacity(l)
+        const x = l.host.own(long)
+        /** @type {bigint | null} */
+        let t = null
+        try {
+            /** @type {(x: bigint) => bigint} */ (l.exports['fail'])(x)
+        } catch (e) {
+            if (l.host.has_thrown?.() !== 1) { throw e }
+            t = assertNotNullish(l.host.thrown)()
+        }
+        const thrown = assertNotNullish(t)
+        const v = l.host.take(thrown)
+        l.host.recover()
+        churn(l)
+        assertEq(l.host.read(thrown), v)
+        l.host.drop(thrown)
+        l.host.drop(x)
+        assertEq(capacity(l), room)
+    }),
+    // where the root table is full, `take` is refused and gives back the owner it was given, as a refused `own`
+    // does: no root entry and no count is left half taken (a round of refusals grows no memory, with no recount
+    // between them to repair a count left behind), and the owners held before stay the host's
+    takeRefused: onAll(l => {
+        const memory = /** @type {WebAssembly.Memory} */ (l.host.imports.memory)
+        const room = capacity(l)
+        const big = long.repeat(10000)
+        const round = () => {
+            const s = l.host.own(big)
+            /** @type {bigint[]} */
+            const owners = []
+            try {
+                for (;;) { owners.push(l.host.own(long)) }
+            } catch { /* the root table is full */ }
+            const r = /** @type {(x: bigint) => bigint} */ (l.exports['ident'])(s)
+            /** @type {unknown} */
+            let refused = null
+            try { l.host.take(r) } catch (e) { refused = e }
+            assert(refused instanceof WebAssembly.RuntimeError)
+            for (const o of owners) { l.host.drop(o) }
+            assertEq(l.host.read(s), big)
+            l.host.drop(s)
+        }
+        round()
+        const size = memory.buffer.byteLength
+        for (let i = 0; i < 4; i += 1) { round() }
+        assertEq(memory.buffer.byteLength, size)
+        assertEq(capacity(l), room)
+    }),
 }
