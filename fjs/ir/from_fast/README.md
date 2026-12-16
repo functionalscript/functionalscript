@@ -519,6 +519,10 @@ that leaves its function.
   11a's programs, over a stand-in for L1, with `link` and the originals
   of [`programs.f.js`](./programs.f.js), and for 11b's closures, with the
   originals of [`closures.f.js`](./closures.f.js).
+- [`lowered.proof.f.js`](./lowered.proof.f.js) holds the IR goldens and
+  refusals of slice 11a's untyped programs, apart from
+  `program.proof.f.js` so that each file stays within the website's size
+  limit.
 - [`proof.mjs`](./proof.mjs) is a host proof. It reads
   [`sample.f.js`](./sample.f.js), 26 FunctionalScript functions of floats,
   booleans and `bigint`s, lowers them from their own text with the
