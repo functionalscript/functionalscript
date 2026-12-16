@@ -13,7 +13,7 @@ import { error, ok } from '../../../types/result/module.f.js'
 import { any, l0 } from '../../l0/module.f.js'
 import { call, cast, constant, f64, false_, field, get, let_, lit, make, n, only, signature, true_ } from '../../module.f.js'
 import {
-    bindTerm, castCall, getOf, isPure, isSpread, l1Of, linking, pure, refuse, settled, settledParts, standIn, standsFor, values,
+    bindTerm, castCall, getOf, isPure, isSpread, l1Of, linking, pure, pureFields, refuse, settled, settledOnce, settledParts, standIn, standsFor, values,
 } from './module.f.js'
 
 /** A scope of the lowering of `f`, with these locals and functions. @type {(locals: readonly Param[], functions: readonly string[]) => _Scope} */
@@ -33,16 +33,20 @@ const scopeOf = (locals, functions) => ({
 /** A term that does something: a builder of no items. */
 const begun = call('Containers', 'begin_array', [n(0n)])
 
+/** A record literal of a literal, {@link begun}, and a record of {@link begun}. @type {Term} */
+const record = make([['a', n(1n)], ['b', begun], ['c', make([['d', begun]])]])
+
 /**
  * A lowering of values that this proof spells: a number is its literal,
- * `'begun'` is {@link begun}, `'bad'` is refused, and any other string is
- * a term that does not type-check.
+ * `'begun'` is {@link begun}, `'record'` is {@link record}, `'bad'` is
+ * refused, and any other string is a term that does not type-check.
  *
  * @type {(scope: _Scope, v: Value) => Result<Term, string>}
  */
 const lowerValue = (_, v) => typeof v === 'number' ? ok(n(BigInt(v)))
     : v === 'begun' ? ok(begun)
     : v === 'bad' ? error('bad')
+    : v === 'record' ? ok(record)
     : ok(get('missing'))
 
 const empty = scopeOf([], [])
@@ -108,6 +112,18 @@ export const proof = {
     settled: () => {
         assertStructurallySame(settled(lowerValue, empty, [1, 'begun', 2], made), ok(let_('#0', begun, make([['f0', n(1n)], ['f1', get('#0')], ['f2', n(2n)]]))))
         assertStructurallySame(settled(lowerValue, empty, ['bad', 1], made), error('bad'))
+    },
+    // A record literal stays one: each field that does something bound, in order, at any depth.
+    pureFields: () => {
+        const fields = let_('#0', begun, let_('#1', begun, make([['a', n(1n)], ['b', get('#0')], ['c', make([['d', get('#1')]])]])))
+        assertStructurallySame(pureFields(empty, record, (_, y) => ok(y)), ok(fields))
+        assertStructurallySame(pureFields(empty, begun, (_, y) => ok(make([['a', y]]))), ok(let_('#0', begun, make([['a', get('#0')]]))))
+        assertStructurallySame(pureFields(empty, make([['a', n(1n)]]), (_, y) => ok(y)), ok(make([['a', n(1n)]])))
+    },
+    // `settled`, a record literal among the values kept one.
+    settledOnce: () => {
+        assertStructurallySame(settledOnce(lowerValue, empty, ['record'], made), ok(let_('#0', begun, let_('#1', begun, make([['f0', make([['a', n(1n)], ['b', get('#0')], ['c', make([['d', get('#1')]])]])]])))))
+        assertStructurallySame(settledOnce(lowerValue, empty, ['bad'], made), error('bad'))
     },
     isSpread: () => {
         assert(isSpread(['...', 1]))
