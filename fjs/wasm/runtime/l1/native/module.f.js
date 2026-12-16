@@ -85,14 +85,6 @@ export const numberXor = (a, b) => asNumber(a) ^ asNumber(b)
 export const numberShiftLeft = (a, b) => asNumber(a) << asNumber(b)
 
 /**
- * [`Number::exponentiate`](https://tc39.es/ecma262/#sec-numeric-types-number-exponentiate),
- * `**` on two numbers, as `Math.pow` answers it.
- *
- * @type {(a: unknown, b: unknown) => number}
- */
-export const numberPower = (a, b) => asNumber(a) ** asNumber(b)
-
-/**
  * [`Number::unsignedRightShift`](https://tc39.es/ecma262/#sec-numeric-types-number-unsignedRightShift),
  * `>>>` on two numbers: the first read as an unsigned 32-bit integer,
  * shifted right by the second's low five bits, with zeros.

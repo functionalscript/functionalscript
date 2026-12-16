@@ -153,6 +153,7 @@ export const l1Arith = {
     bitwiseXor: signature(any2, any),
     shiftLeft: signature(any2, any),
     unsignedShiftRight: signature(any2, any),
+    exponentiate: signature(any2, any),
     bitwiseNot: signature([['a', any]], any),
     negate: signature([['a', any]], any),
     lessThan: signature(any2, bool),

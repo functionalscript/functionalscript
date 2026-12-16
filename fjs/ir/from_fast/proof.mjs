@@ -64,7 +64,7 @@ import {
     add, at as l1At, bigInt, bitwiseAnd, bitwiseNot, bitwiseOr, bitwiseXor, shiftLeft, unsignedShiftRight, call as l1Call, charCodeAt, entry as l1Entry, every, filter, hasEntry as l1HasEntry, inOperator, refMapRead, refMapWrite, requireObjectCoercible,
     objectKeys, objectValues, objectEntries, objectFromEntries, objectIs, numberIsFinite, numberIsNaN, numberIsInteger,
     numberIsSafeInteger, mathAbs, mathClz32, mathImul, mathSqrt, mathTrunc, mathFloor, mathCeil, mathMax, mathMin, fromCharCode, tryFold, toIntegerOrInfinity, divide, functionText, get as l1GetFn, greaterThan, greaterThanOrEqual, lessThan, lessThanOrEqual,
-    multiply, negate, number, objectSpread, remainder, shiftRight, strictEquals, stringEquals, stringIndex, stringLess, subtract, toBoolean,
+    exponentiate, multiply, negate, number, objectSpread, remainder, shiftRight, strictEquals, stringEquals, stringIndex, stringLess, subtract, toBoolean,
     toIterable, toNumber, toNumeric, toPrimitive, toPropertyKey, toString as l1ToString, typeOf,
 } from '../../wasm/runtime/l1/module.f.js'
 import { l0 } from '../l0/module.f.js'
@@ -98,6 +98,7 @@ import * as optCallPrograms from './optcalls.f.js'
 import * as groupPrograms from './groups.f.js'
 import * as boxedLoopPrograms from './boxedloops.f.js'
 import * as bitPrograms from './bitops.f.js'
+import * as powerPrograms from './powers.f.js'
 import * as inPrograms from './inops.f.js'
 import * as toBigIntPrograms from './tobigint.f.js'
 import * as intValuePrograms from './intvalues.f.js'
@@ -213,6 +214,13 @@ const fromIntValues = (debug = false) => assertOk(lifetime(fromText(new URL('./i
 const fromToBigInt = (debug = false) => assertOk(lifetime(fromText(new URL('./tobigint.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 const fromIns = (debug = false) => assertOk(lifetime(fromText(new URL('./inops.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 const fromBits = (debug = false) => assertOk(lifetime(fromText(new URL('./bitops.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
+const fromPowers = (debug = false) => assertOk(lifetime(fromText(new URL('./powers.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
+
+/** The exports of `powers.f.js` as L1's `exponentiate`, run as JavaScript, answers them: the power where it is exact, else L1's error. */
+const powerTwins = {
+    power: (/** @type {unknown} */ a, /** @type {unknown} */ b) => exponentiate(a, b),
+    powers: (/** @type {unknown} */ a) => [exponentiate(a, 2), exponentiate(a, -1), exponentiate(a, 0.5), exponentiate(2, a)],
+}
 const fromBoxedLoops = (debug = false) => assertOk(lifetime(fromText(new URL('./boxedloops.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 const fromGroups = (debug = false) => assertOk(lifetime(fromText(new URL('./groups.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 const fromConstObjects = (debug = false) => assertOk(lifetime(fromText(new URL('./constobjects.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
@@ -1633,6 +1641,7 @@ export const proof = {
             bitwiseXor: ([a, b]) => ({ any: bitwiseXor(held(a), held(b)) }),
             shiftLeft: ([a, b]) => ({ any: shiftLeft(held(a), held(b)) }),
             unsignedShiftRight: ([a, b]) => ({ any: unsignedShiftRight(held(a), held(b)) }),
+            exponentiate: ([a, b]) => ({ any: exponentiate(held(a), held(b)) }),
             bitwiseNot: ([a]) => ({ any: bitwiseNot(held(a)) }),
             bigInt: ([a]) => ({ any: bigInt(held(a)) }),
             negate: ([a]) => ({ any: negate(held(a)) }),
@@ -1711,6 +1720,12 @@ export const proof = {
                 [{ any: -8 }, { any: 1 }],
                 [{ any: 1n }, { any: 1n }],
                 [{ any: 'x' }, { any: 0 }],
+            ],
+            exponentiate: [
+                [{ any: 2 }, { any: -1074 }],
+                [{ any: -3n }, { any: 41n }],
+                [{ any: 10 }, { any: 23 }],
+                [{ any: 2n }, { any: -1n }],
             ],
             bigInt: [
                 [{ any: 5 }],
@@ -1795,6 +1810,7 @@ export const proof = {
             bitwiseXor: boxed(bitwiseXor),
             shiftLeft: boxed(shiftLeft),
             unsignedShiftRight: boxed(unsignedShiftRight),
+            exponentiate: boxed(exponentiate),
             bitwiseNot: boxed(bitwiseNot),
             bigInt: boxed(bigInt),
             negate: boxed(negate),
@@ -1884,6 +1900,7 @@ export const proof = {
             bitwiseXor: pairs,
             shiftLeft: pairs,
             unsignedShiftRight: pairs,
+            exponentiate: pairs,
             bitwiseNot: one(values),
             bigInt: one(values),
             negate: one(values),
@@ -2068,6 +2085,9 @@ export const proof = {
     // The bit operators of values of any and of numbers, with release and debug heaps alike.
     bitOpsRun: () => runPrograms(fromBits(), bitPrograms, ['anyBits', 'numberBits']),
     bitOpsRunDebug: () => runPrograms(fromBits(true), bitPrograms, ['anyBits', 'numberBits']),
+    // `**` through L1 as WASM against L1 run as JavaScript, with release and debug heaps alike.
+    powersRun: () => runPrograms(fromPowers(), powerTwins, ['power', 'powers']),
+    powersRunDebug: () => runPrograms(fromPowers(true), powerTwins, ['power', 'powers']),
     // `sumUntil` of arrays whose items pass 100, so that the `break` leaves the loop, with release and debug heaps alike.
     sumUntilBreaks: () => {
         const rows = [[1, 101, 2], [-1, 3, 200, 5], [150]].map(xs => [{ any: xs }])
