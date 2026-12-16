@@ -955,6 +955,8 @@ export const proof = {
         // A record that no literal makes, a loop's result here, is no value of `any`: a `continue` that gives it is refused.
         assertEq(assertError(over({}, `${looped} let s = a\n let j = 0\n while (j < a) { s = q\n j = j + 1 }\n return s }`, programRuntime)), 'f: a loop parameter of any is given { e: f64 }')
         assertEq(assertError(over({}, 'export const f = a => {\n let i = 0n\n while (a > i) { i = 2n ** i }\n return i }', programRuntime)), 'f: ** is not in this slice')
+        // An array whose first item is the string 'continue' is a value, not a `continue`.
+        assertOk(over({}, "export const f = a => {\n let s = a\n let i = 0\n while (i < 2) { s = ['continue', null]\n i = i + s.length }\n return s }", programRuntime))
     },
     // A function that a function defines and whose value is not made: one that calls itself is refused why, any
     // other is inlined where it is called and refused where it is read as a value.
