@@ -523,9 +523,6 @@ export const proof = {
         assert(size(0n) === 1)
         assert(size(43n) === 2)
     },
-    // A linear resource of its own ABI, provided by another module that
-    // imports only a memory and keeps its books there (I5). Each case makes
-    // fresh instances, then reads the provider's log and table.
     // R1/R2: the provider defines the resource, rather than relying on
     // a consumer-only nominal interface. The raw ledger remains internal.
     definingResource: () => {
@@ -560,6 +557,9 @@ export const proof = {
             assertStructurallySame(logOf(memory, ['open', 'peek', 'close']), events)
         }
     },
+    // A linear resource of its own ABI, provided by another module that
+    // imports only a memory and keeps its books there (I5). Each case makes
+    // fresh instances, then reads the provider's log and table.
     standaloneResource: {
         imports: () => {
             const { consumer, provider } = resourceModules()
