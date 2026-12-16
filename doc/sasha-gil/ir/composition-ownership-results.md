@@ -136,7 +136,8 @@ authority boundary: an inlined O2 client still calls `Wire.take`
 One finding outside the rule: the owned check treats a throw as a trap,
 so an owner left alive at a throw is accepted when the owned stage is
 written by hand. The lifetime pass does drop there; the check does not
-verify it ([todo](../../../fjs/ir/check/owned/todo/throw-leaves-owners.md)).
+verify it. PR #4664 closes this gap: the check refuses an owner still
+alive at a call that answers `never`.
 
 Results:
 
