@@ -2171,7 +2171,7 @@ export const proof = {
     },
     // `in`, which a program binds to L1's body, and refuses without it.
     inOperator: () => {
-        const text = 'export const f = o => "a" in o'
+        const text = /** @type {const} */ ('export const f = o => "a" in o')
         assertEq(assertError(over({}, text, programRuntime)), 'f: in is not in this slice')
         const two = /** @type {const} */ ([['k', any], ['o', any]])
         const withBody = /** @type {const} */ ({ ...programRuntime, l1: { ...standIn, functions: [...standIn.functions, /** @type {const} */ (['inOperator', fn(two, any, get('o'))])] } })
