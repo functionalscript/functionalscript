@@ -108,14 +108,14 @@ const tallied = (make, tally) => (values, d, e, se, sc) => {
     return { ...h, imports, dropResult: h.imports.drop }
 }
 
-/** The program `name` on a host that `make` makes, with `args` as its first values: a call of it, which reads and drops its result. */
+/** The program `name` on a host that `make` makes, with `args` as its first values: a call of it, which takes and drops its result. */
 const onHost = (make, name, args, se = stringEmit) => {
     // the arguments are admitted into the IR heap, as a program's inputs are (D9), so it reads them with no import
     const { exports, host: h, first } = loadAdmitting((values, l) => make(values, l.data, l.entries, se, l.scratch))(untyped, args)
     const dropResult = h.dropResult ?? h.imports.drop
     return () => {
         const r = exports[name](...first)
-        const v = h.read(r)
+        const v = h.take(r)
         dropResult(r)
         return v
     }
