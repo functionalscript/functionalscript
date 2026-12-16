@@ -2084,8 +2084,6 @@ export const proof = {
         assertEq(assertError(over({}, text, readOnly)), 'f: #c0: refMap is not in this slice')
         assertEq(print(withoutLinkedAny(assertOk(over({}, 'export const f = k => k\n', withBodies)))).includes('#helper.refMap'), false)
     },
-    // A record that a program boxes is the object that its literal is: a constant's, nested records too, built once
-    // where an inlined function boxes its argument twice; a record of a field that is no pure value is refused.
     widenedJoin: () => {
         // A parameter narrowed to its first value, `null`, that a `continue` in an arm of a joined `if` gives an
         // array: the narrowed body fails to lower, so the loop is lowered widened.
@@ -2187,6 +2185,8 @@ export const proof = {
         assertEq(assertError(over({}, `${looped} let s = a\n let j = 0\n while (j < a) { const t = { c: q }\n s = t\n j = j + 1 }\n return s }`, programRuntime)), 'f: a loop parameter of any is given { c: { e: f64 } }')
         assertEq(program('export const f = (a, b) => {\n    let pending = { tag: \'value\', a, b, n: undefined }\n    while (pending !== undefined) {\n        const frame = pending\n        pending = frame.n\n        if (frame.tag !== \'value\') {\n            const i = frame.i\n            if (i === frame.a.length) { continue }\n            const next = i + 1 === frame.a.length ? pending : { ...frame, i: i + 1 }\n            if (frame.tag === \'array\') {\n                pending = { tag: \'value\', a: frame.a[Number(i)], b: frame.b[Number(i)], n: next }\n            } else {\n                const left = frame.a[Number(i)]\n                const right = frame.b[Number(i)]\n                if (left[0] !== right[0]) { return false }\n                pending = { tag: \'value\', a: left[1], b: right[1], n: next }\n            }\n            continue\n        }\n        const x = frame.a\n        const y = frame.b\n        if (x === y) { continue }\n        if (x instanceof Array) {\n            pending = { tag: \'array\', a: x, b: y, i: 0, n: pending }\n        } else {\n            const left = [x]\n            const right = [y]\n            pending = { tag: \'object\', a: left, b: right, i: 0, n: pending }\n        }\n    }\n    return true\n}').includes('Any.object_begin(5)'), true)
     },
+    // A record that a program boxes is the object that its literal is: a constant's, nested records too, built once
+    // where an inlined function boxes its argument twice; a record of a field that is no pure value is refused.
     heapRecords: () => {
         const constant = program('const k = { a: 1, b: { c: 2 } }\nexport const f = () => k')
         assertEq(constant.includes('const #c0: any.only(object) ='), true)
