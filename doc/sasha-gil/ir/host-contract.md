@@ -117,9 +117,9 @@ borrowed.
   made. `fn_drop` takes one over.
 
 **R3. Borrowing.** What the program lends the host (an argument array of
-`fn_call`, the items read in it, a result the host reads) is valid until the
+`fn_call`, the items read in it, a result the host takes) is valid until the
 lender ends the scope: the end of `fn_call`, or the host's `drop` of the
-result it read. A stale use of a borrowed IR function throws
+result it took. A stale use of a borrowed IR function throws
 (`an IR function handed back past its borrow`). The readers borrow their
 argument and answer what they read; a raw item answered by
 `host_raw_item`/`host_frame_item` is the host's to `forget` once read.
@@ -130,6 +130,41 @@ admission). A bare `dup` of an IR box held by the host is not an owner: a
 recount does not see the host's memory (host-held-roots.md: one root = one
 owned count). So every IR owner the host holds past an entry is in the
 root table (`hold`/`root`).
+
+**R4a. What the host owns (S3, 2026-12-16).** `own(v)` answers one owner
+that stays the host's until its `drop`, across traps, throws and
+recovery: a copy value or a short string or bigint is its own bits; a
+string, a bigint, an array or a plain object is admitted into the IR heap
+in one deep pass (D9: items met twice in it are one value, a value that
+holds itself is refused with what the pass made given back, a later
+change of the host's value does not reach it, and two `own`s of one value
+are two values) and held in a root entry that no call owns (`heap.hold`);
+a host function is its cell, whose count `own` answered is kept. The
+host's `drop` gives the entry or the kept count back. The contract host
+makes no cell of a string, a bigint, an array or an object, and none to
+learn whether a value is short; before `bind` it refuses a value that only
+the IR heap holds, and it takes no first values (`contractFactory` refuses
+them). An owner that the host was given, an entry's result or a thrown
+value, it takes over with `take`, once each, and `drop`s like an owner of
+`own`; `read` changes no owner and refuses an owner of the IR's that the
+host does not hold. The bits alone do not tell a second read of an owner
+from an entry that answers its argument (the same bits, one more owner), so
+the host is told which: on the contract host, a host function's cell that
+`take` took over is kept as `own`'s is (Codex on #4688, #4689). Proofs: [owners.proof.mjs](../../../fjs/ir/from_fast/link/owners.proof.mjs).
+
+**R4b. Ownership invariants of `own`, `take`, `read` and `drop` (S3, ChatGPT's review 2026-12-16).**
+Each one has a witness in [owners.proof.mjs](../../../fjs/ir/from_fast/link/owners.proof.mjs). Keys under `admission.` run on the contract host. The rest run on the contract host and on the test host. All of them run on the release and the debug paged heaps.
+
+| # | Invariant | Witnesses |
+|---|---|---|
+| I1 | `take` takes over an owner that the host was given: an entry's result or a thrown value. It moves that owner's count into a root entry, or into a kept count for a host function's cell. It never makes a second owner. Each owner is taken once and dropped once. One more owner with the same bits, from an entry that answers its argument, is taken and dropped as well. | `readOwned`, `takeIdentity`, `admission.functionIdentity` |
+| I2 | `read` acquires, transfers and releases nothing. It refuses an owner of the IR's that the host does not hold, so a result is always taken first. | `readOwned`, `admission.functionSameness` |
+| I3 | A function keeps its identity. A host function is the same JavaScript function through `own`, `read`, an admitted container, and the `take` of a result that answers it. A function of the IR's is one JavaScript function for as long as the host holds it: `take`, every later `read`, and the `take` of one more owner with the same bits answer that one function. It stays callable until the last `drop`. | `admission.functionSameness`, `irFunctionSameness`, `admission.functionIdentity`, `admission.functions` |
+| I4 | Returned and thrown values follow one rule. The host `take`s and `drop`s each one, and it outlives throws and recovery until that `drop`. | `thrownTaken`, `readOwned`, `takeIdentity`, the `call` helper used by every key |
+| I5 | Recovery keeps every owner that the host holds: owners from `own` and from `take`, host functions and the IR's own values. It gives up only what the failed call abandoned, and leaves no Heap mark open. | `recovers`, `ownedOutlivesThrows`, `twoOwners`, `admission.functionOwner`, `irFunctionSameness`, `thrownTaken` |
+| I6 | A failure leaves no owner half acquired. A refused `own` gives back what its admission made, whether it was refused for a cycle, a bigint past the limit or a full root table. A refused `take` gives back the owner it was given, so the caller has nothing to drop. Owners held before the failure stay the host's. | `admission.cycle`, `admission.partial`, `admission.rootRefused`, `rootRefused`, `takeRefused` (memory stays flat over rounds with no recount between them) |
+
+Balance holds after every key. Root-table capacity is back at baseline (`capacity`), and so are the host's cells (`live()`). Memory does not grow over repeated rounds (`balanced`, `takeRefused`).
 
 **R5. Release.** The host gives up an IR owner with `any.forget`, or with
 `heap.unroot` of its entry and `any.forget` of the answer. A kept IR
@@ -157,7 +192,10 @@ host recover does not free a cell an IR closure captured.
   `heap.depth`; if the entry throws past frames it opened, the host calls
   `heap.recover_to(depth)` after reading the throw. At the top, a recover
   returns the Heap to depth 0: every owner born in the abandoned frames is
-  freed, roots taken inside them are revoked, `hold` entries survive.
+  freed, roots taken inside them are revoked, `hold` entries survive. The
+  contract host's own `recover` does that (`recover_to(0)` where the depth
+  is above 0) before it recovers its cells, so a host that loads a program
+  with `loadProgram` needs no bracket of its own.
   An IR throw notes the admit count at the throw. Recovery then revokes
   only roots born after the call's mark and up to that count. A root the
   host takes after the throw survives.
@@ -171,7 +209,7 @@ and nothing more ([C3](#7-decisions)).
 
 ## 6. What the host still has that the contract leaves out
 
-The counting host still implements the full L0 view for non-programs:
+The [test host](../../../fjs/ir/host/js/test/module.mjs) implements the full L0 view for non-programs, over the contract host's core:
 `make_string`, `make_bigint`, `sign`/`read_words`/`scratch` (Words),
 `undefined`/`null`/`true`/`false`, `kind`, `to_f64`/`from_f64`,
 `to_bool`/`from_bool`, `same`, `unit`, `dup`/`drop`, `kind_ref`,
@@ -206,8 +244,9 @@ Each had a recommendation; Sasha's pick is marked.
   host now into the contract host and a test view host (one more file, no
   behaviour change).
   **Picked 2026-12-14: A, with strict refusal**: a host refuses every row
-  outside §3 unless it was made in test mode. C is planned for later in
-  [split-test-host.md](../../../fjs/ir/host/js/todo/split-test-host.md).
+  outside §3 unless it was made in test mode. C followed (S3, 2026-12-16):
+  the rows of the L0 view are the [test host](../../../fjs/ir/host/js/test/module.mjs)'s
+  code, over the contract host's.
 - **C2. The `fjs:l1-native` fallback in the loader.** A (recommended):
   remove it, so a module that imports `fjs:l1-native` fails to instantiate
   (strict). B: keep it for tests. **Picked 2026-12-14: A.**
@@ -247,7 +286,7 @@ The host function rows are `fn_dup`, `fn_drop`, `fn_length`, `fn_text`,
 keep their names. The JavaScript host is `fjs/ir/host/js/`, and its maker
 is `jsHost`. The L0 view rows of a module that is not a program stay on
 `fjs:l0`. The rename changes names only. The host's rules move into FJS
-separately ([counting-state-in-fjs.md](../../../fjs/ir/host/js/todo/counting-state-in-fjs.md)).
+separately ([the host's state](../../../fjs/ir/host/js/state/module.f.js)).
 
 ## 9. Follow-up PRs
 
@@ -259,7 +298,7 @@ Small, one step each, in this order:
    in test mode; the loader drops the `fjs:l1-native` fallback; programs
    stop importing `frame` (claimed in #4588, Cursor).
 3. The rename of §8, after #4588 (it touches the same files).
-4. [split-test-host.md](../../../fjs/ir/host/js/todo/split-test-host.md)
-   (C1's option C): step 1, the contract host `jsHost` and the test host
-   `jsTestHost`, is done; step 2 (moving the view rows' code) is open and [trap-text.md](../../../fjs/ir/todo/trap-text.md)
-   (C3's option B).
+4. C1's option C: step 1, the contract host `jsHost` and the test host
+   `jsTestHost`, and step 2, the view rows' code in the [test
+   host](../../../fjs/ir/host/js/test/module.mjs), are done (S3, 2026-12-16);
+   [trap-text.md](../../../fjs/ir/todo/trap-text.md) (C3's option B) is open.

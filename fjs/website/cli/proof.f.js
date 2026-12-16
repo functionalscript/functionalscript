@@ -9,7 +9,7 @@ import { commands } from '../../module.f.js'
 import { pureOk } from '../../effects/module.f.js'
 import { element } from '../../media/html/module.f.js'
 import { concat } from '../../types/string/module.f.js'
-import { anchor, catalogue, cliPage, commandSection, devDocHref } from './module.f.js'
+import { anchor, catalogue, cliMain, cliPage, commandSection, devDocHref } from './module.f.js'
 
 const reference = { usage: 'fjs example', examples: ['fjs example'], note: 'Example note', docs: 'fjs/example/README.md' }
 
@@ -105,6 +105,15 @@ export const proof = {
             assert(html.includes('Aliases: none'), html)
             assert(html.includes('/blob/0123456789abcdef0123456789abcdef01234567/fjs/cas/cli/module.f.js'), html)
         },
+    },
+    // The production site's reference: the stable commands alone.
+    stableMain: () => {
+        const html = concat(element(cliMain({ preview: false, docHref: null })))
+        assert(html.includes('npx functionalscript help'), html)
+        assert(html.includes('<strong>fjs compile</strong>'), html)
+        assert(html.includes('<strong>fjs help</strong>'), html)
+        assert(!html.includes('fjs-preview'), html)
+        assert(!html.includes('Complete documentation'), html)
     },
     page: () => {
         const html = cliPage(local)

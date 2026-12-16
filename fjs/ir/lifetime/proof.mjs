@@ -17,7 +17,7 @@
 import { assert, assertEq, assertOk } from '../../asserts/module.f.js'
 import { write } from '../../media/wasm/binary/write/module.f.js'
 import { check, checkPlain } from '../check/module.f.js'
-import { loadCounting } from '../l0/host/load.mjs'
+import { loadCounting } from '../host/js/test/module.mjs'
 import { kind, unit } from '../../wasm/runtime/l0/module.f.js'
 import { any, l0 } from '../l0/module.f.js'
 import { add, block, bool, br, call, f64, float, fn, get, if_, let_, lit, loop, lt, match, next, only, own, return_, throw_, u } from '../module.f.js'
