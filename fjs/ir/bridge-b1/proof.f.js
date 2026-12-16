@@ -4,10 +4,11 @@
  * @import { Definition, Graph, Link, Node, Reflected, Registry } from './types.ts'
  */
 
-import { assert, assertEq, assertError, assertNotNullish, assertOk, assertStructurallySame } from '../../asserts/module.f.js'
+import { assert, assertEq, assertError, assertOk, assertStructurallySame } from '../../asserts/module.f.js'
 import { checkPlain } from '../check/module.f.js'
 import { inline } from '../inline/module.f.js'
-import { and, call, eq, f64, fn, get, if_, int, make, n, seal, sealed, signature, u, unit } from '../module.f.js'
+import { and, call, eq, f64, fn, get, if_, int, n, seal, sealed, signature, u, unit } from '../module.f.js'
+import { compose as composeV2 } from '../encoded-v2/module.f.js'
 import { descriptor as a, provider as first } from '../providers-v3/a.f.js'
 import { descriptor as b, provider as second } from '../providers-v3/b.f.js'
 import { endpoint } from '../providers-v3/endpoint.f.js'
@@ -91,22 +92,8 @@ const pipelines = /** @type {const} */ ([pipeline(false), pipeline(true)])
 /** A transform that runs `pipeline(false)` on `t(m)`. @type {(t: (m: Module) => Module) => (m: Module) => ReturnType<ReturnType<typeof pipeline>>} */
 const after = t => m => pipeline(false)(t(m))
 
-/** Ownership probe: `m` with counted copy packets, whose `dup` and `drop` are the identity on the bits and nothing. @type {(m: Module) => Module} */
-const counted = m => ({
-    ...m,
-    defines: { ...assertNotNullish(m.defines), types: assertNotNullish(m.defines).types.map(([k, d]) => [k, { ...d, dup: 'dup', drop: 'drop', copy: d.variants }]) },
-    functions: [['dup', fn([['b', u(32)]], u(32), b => b)], ['drop', fn([['b', u(32)]], unit, make([]))], ...m.functions],
-})
-
-/** Ownership probe: the interface of `names` in a counted module, with its typed `dup` and `drop`. @type {(m: Module, names: readonly string[]) => Interface} */
-const typed = (m, names) => {
-    const t = sealed(interfaceOf(m, names).abi, 'Packet')
-    return {
-        ...interfaceOf(m, names),
-        types: assertNotNullish(m.defines).types.map(([k, { variants, carrier }]) => [k, { variants, carrier, dup: 'dup', drop: 'drop', copy: variants }]),
-        functions: [...interfaceOf(m, names).functions, ['dup', signature([['v', t]], t)], ['drop', signature([['v', t, 'own']], unit)]],
-    }
-}
+/** V2's Wire: a counted type with copy variants. */
+const counted = composeV2(false)
 
 /** Wire with an extra function `probe(v)` whose body is `body`. @type {(body: Term) => Module} */
 const probe = body => ({ ...wire, functions: [...wire.functions, ['probe', fn([['v', typeW]], u(16), body)]] })
@@ -121,6 +108,10 @@ const publish = m => m === wire ? { ...m, exports: [...m.exports, 'kind'] } : m
 const bitsEdge = m => m === borrower ? { ...bitsThrough(expanded), imports: [...borrower.imports.slice(1), ['PacketA', expanded]] } : m
 
 export const proof = {
+    throw: {
+        /** A counted type's hooks must be among the interface's functions. */
+        hooksOmitted: () => interfaceOf(counted, ['tag']),
+    },
     /** The registry is the V3 witness, and its graph and a client pass both gates through both pipelines. */
     selected: () => {
         assertStructurallySame(defA.module, first[0])
@@ -209,22 +200,6 @@ export const proof = {
             assert(assertError(p(roundTrip)).includes('is left over, and Packet is linear: nothing drops it'))
             assertOk(p(borrower))
         }
-    },
-    /**
-     * Ownership, a probe outside B1's registry: the same three modules with
-     * counted copy types (`dup` and `drop` on the bits, every variant
-     * copy) and interfaces that declare typed `dup` and `drop`, which no
-     * importer calls. The round trip then passes the owned stage, with no
-     * import of a hook. It changes V3's sealed types, so it is evidence for
-     * a decision, not part of the selected witness.
-     */
-    countedCopy: () => {
-        const [pa, pb] = [counted(defA.module), counted(defB.module)]
-        const w = counted({ ...wire, imports: [['PacketA', typed(pa, ['bits'])], ['PacketB', typed(pb, ['bits'])]] })
-        const c = client(roundTrip.functions, roundTrip.exports, [['PacketA', typed(pa, ['make'])], ['PacketB', typed(pb, ['make'])], ['Wire', typed(w, w.exports)]])
-        for (const m of [pa, pb, w]) { assertOk(pipeline(true)(m)) }
-        const emitted = assertOk(pipeline(false)(c))
-        assertStructurallySame(callsOf(emitted).map(([f]) => f), ['PacketA.make', 'Wire.injectA', 'Wire.read'])
     },
     /** Witness 9: overlapping, unequal or malformed layouts, and a bridge without a layout. */
     layouts: () => {
@@ -331,6 +306,11 @@ export const proof = {
         assertEq(unlike(w, { imports, exports: [...exports, { name: 'kind', kind: 'function' }] }).length, 1)
         assertEq(unlike(w, { imports: imports.slice(1), exports }).length, 1)
         assertStructurallySame(compositionOf(wire, []).bridges, [])
+        // A counted type keeps its hooks and copy variants, and its hooks are shown typed.
+        const hooks = interfaceOf(counted, ['tag', 'dup', 'drop'])
+        assertStructurallySame(hooks.types[0][1], { variants: ['A', 'B'], carrier: 'i32', dup: 'dup', drop: 'drop', copy: ['A', 'B'] })
+        assertStructurallySame(hooks.functions.map(([, f]) => f), [
+            signature([['v', typeW]], u(1)), signature([['v', typeW]], typeW), signature([['v', typeW, 'own']], unit)])
         // A type whose kind is exported keeps it in the interface.
         assertEq(interfaceOf({ ...wire, exports: ['kind'] }, ['kind']).types[0][1].kind, 'kind')
     },

@@ -44,7 +44,8 @@
  *   lent**, and a `br` drops what the regions that it leaves own, after its
  *   value, which a local holds meanwhile.
  * - **A linear type has no `dup` and no `drop`**, so a use that would need
- *   one is refused.
+ *   one is refused. Its defining module ends an owner with `release`,
+ *   which takes it over, as an `own` argument does.
  * - **A type that the module defines is counted on its bits.** Its `dup`
  *   and its `drop` are the module's own, over its carrier's bits, so a
  *   copy of `e` is `seal(t, self.dup(unseal(e)))`, `t` the type of `e`,

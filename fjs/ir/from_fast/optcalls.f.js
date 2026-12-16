@@ -1,0 +1,35 @@
+/**
+ * Guarded calls, `f?.(x)`: `undefined` where the callee is `undefined` or
+ * `null`, whose arguments and further steps are then not evaluated, and
+ * else the call. The [host proof](./proof.mjs) runs these as WASM against
+ * the functions themselves.
+ *
+ * @module
+ */
+
+/** A guarded call of a value. @type {(g: any, a: any) => unknown} */
+export const call = (g, a) => g?.(a)
+
+/** A guarded call of a member. @type {(o: any, a: any) => unknown} */
+export const member = (o, a) => o.f?.(a)
+
+/** A guarded call of a guarded member read. @type {(o: any, a: any) => unknown} */
+export const chain = (o, a) => o?.f?.(a)
+
+/** A guarded call and a read of what it answers, which the guard short-circuits too. @type {(g: any, a: any) => unknown} */
+export const thenRead = (g, a) => g?.(a)?.x ?? g?.(a).length
+
+/** A guarded call of a method that L1 has a body for: an array's or a string's own, else the member's. @type {(o: any, a: any) => unknown} */
+export const method = (o, a) => o.at?.(a)
+
+/** The same after a guarded read of the receiver. @type {(o: any, a: any) => unknown} */
+export const methodChain = (o, a) => o?.at?.(a)
+
+/** A guarded call of a string's method: an array has no `charCodeAt`, so its call is `undefined`. @type {(o: any, a: any) => unknown} */
+export const stringMethod = (o, a) => o.charCodeAt?.(a)
+
+/** A guarded call of an array's method: a string has no `every`, so its call is `undefined`. @type {(o: any, a: any) => unknown} */
+export const arrayMethod = (o, a) => o.every?.(a)
+
+/** The same of `filter`. @type {(o: any, a: any) => unknown} */
+export const arrayFilter = (o, a) => o.filter?.(a)
