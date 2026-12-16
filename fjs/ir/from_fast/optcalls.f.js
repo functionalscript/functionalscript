@@ -25,6 +25,22 @@ export const method = (o, a) => o.at?.(a)
 /** The same after a guarded read of the receiver. @type {(o: any, a: any) => unknown} */
 export const methodChain = (o, a) => o?.at?.(a)
 
+/** Of `x` and `y`, the ones given: `y` is `undefined` where the call gives one argument. @type {(x: unknown, y?: unknown) => readonly unknown[]} */
+const given = (x, y) => y === undefined ? [x] : [x, y]
+
+/**
+ * Calls with fewer arguments than the parameters, of a function that the
+ * call inlines and of one of the module: the parameter given no argument
+ * is `undefined`, as in JavaScript.
+ *
+ * @type {(a: unknown) => readonly unknown[]}
+ */
+export const fewer = a => {
+    /** @type {(x: unknown, y?: unknown, z?: unknown) => readonly unknown[]} */
+    const picked = (x, y, z) => z === undefined ? [x, y] : [x, y, z]
+    return [picked(a), picked(a, a), given(a), given(a, a)]
+}
+
 /** A guarded call of a string's method: an array has no `charCodeAt`, so its call is `undefined`. @type {(o: any, a: any) => unknown} */
 export const stringMethod = (o, a) => o.charCodeAt?.(a)
 

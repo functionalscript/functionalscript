@@ -46,7 +46,8 @@ import { assert, assertNotNullish } from '../../asserts/module.f.js'
 import { write } from '../../media/wasm/binary/write/module.f.js'
 import { check } from '../check/module.f.js'
 import { linkedAnyEntryNames, linkedAnyHostNames, linkedHeapHostNames } from '../from_fast/link/module.f.js'
-import { jsTestHost, exportOf, isIrFunction, isIrValueBits } from '../host/js/module.mjs'
+import { exportOf, isIrFunction, isIrValueBits } from '../host/js/module.mjs'
+import { jsTestHost } from '../host/js/test/module.mjs'
 import { isProgram, loadAdmitting } from '../l0/host/load.mjs'
 import { fits, isOwn } from '../module.f.js'
 import { emitA } from '../runtime/string/short.f.js'
@@ -98,7 +99,7 @@ const fromHost = (t, v, h, give = h.imports.drop) => {
     }
     if (t[0] === 'sealed') {
         assert(typeof v === 'bigint', v)
-        const any = h.read(v)
+        const any = h.take(v)
         give(v)
         return { any }
     }
@@ -324,7 +325,7 @@ const outcome = (f, h) => {
     } catch (e) {
         if (h.has_thrown() === 0) { return ['trapped', h.trap === undefined ? e : h.trap(e)] }
         const t = h.thrown()
-        const any = h.read(t)
+        const any = h.take(t)
         h.imports.drop(t)
         return ['threw', { any }]
     }

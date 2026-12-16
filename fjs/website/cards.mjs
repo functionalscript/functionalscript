@@ -3,10 +3,13 @@
  * ([`./card`](./card/module.f.js)), taken by headless Chromium as the card
  * image its page's `og:image` names.
  *
- * Run from the repository root after `npm run website`:
+ * Run from the repository root after `npm run website`, or with the built
+ * site's directory after a build that writes elsewhere, as
+ * `npm run production-site` does:
  *
  * ```sh
  * node ./fjs/website/cards.mjs
+ * node ./fjs/website/cards.mjs _production-site
  * ```
  *
  * **Chromium over the DevTools protocol, with Node's own `WebSocket`**, so the
@@ -164,11 +167,12 @@ const tabsOf = value => {
 
 /**
  * Screenshots each card in `cards`, served at `origin`, through the browser
- * whose DevTools endpoint is `url`, in `tabs` tabs.
+ * whose DevTools endpoint is `url`, in `tabs` tabs, into the built site at
+ * `root`.
  *
- * @type {(url: string, origin: string, cards: readonly string[], tabs: number) => Promise<void>}
+ * @type {(url: string, origin: string, root: string, cards: readonly string[], tabs: number) => Promise<void>}
  */
-const shoot = async (url, origin, cards, tabs) => {
+const shoot = async (url, origin, root, cards, tabs) => {
     const socket = await connect(url)
     try {
         const { send, next } = devtools(socket)
@@ -194,7 +198,7 @@ const shoot = async (url, origin, cards, tabs) => {
                 const ready = await send('Runtime.evaluate', { expression: 'window.cardReady.then(() => true)', awaitPromise: true }, sessionId)
                 if (ready.exceptionDetails !== undefined) { throw new Error(`${path}: ${ready.exceptionDetails.text}`) }
                 const { data } = await send('Page.captureScreenshot', { format: 'png' }, sessionId)
-                await writeFile(pathConcat(path)(cardImageName), Buffer.from(data, 'base64'))
+                await writeFile(join(root, pathConcat(path)(cardImageName)), Buffer.from(data, 'base64'))
             }
         }))
     } finally {
@@ -203,7 +207,8 @@ const shoot = async (url, origin, cards, tabs) => {
 }
 
 /**
- * The whole step. Each resource is released by its own `finally`, as soon
+ * The whole step, over the built site in the directory the one argument
+ * names, or the current one. Each resource is released by its own `finally`, as soon
  * as it is acquired, so a browser that fails to start or to connect still
  * leaves no server holding the process open, no browser running and no
  * profile behind: the step fails at once rather than at the job's timeout.
@@ -211,16 +216,18 @@ const shoot = async (url, origin, cards, tabs) => {
  * @type {() => Promise<void>}
  */
 const main = async () => {
+    if (process.argv.length > 3) { throw new Error('Usage: node fjs/website/cards.mjs [directory]') }
     const tabs = tabsOf(process.env.CARD_TABS)
+    const root = resolve(process.argv[2] ?? '.')
     /** @type {readonly string[]} */
-    const cards = JSON.parse(await readFile(cardsPath, 'utf8'))
-    const server = await serve(process.cwd())
+    const cards = JSON.parse(await readFile(join(root, cardsPath), 'utf8'))
+    const server = await serve(root)
     try {
         const profile = await mkdtemp(join(tmpdir(), 'cards-'))
         try {
             const browser = await launch(profile)
             try {
-                await shoot(browser.url, server.origin, cards, tabs)
+                await shoot(browser.url, server.origin, root, cards, tabs)
             } finally {
                 await browser.stop()
             }
