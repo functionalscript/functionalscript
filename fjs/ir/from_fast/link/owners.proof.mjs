@@ -239,7 +239,7 @@ const admission = /** @type {const} */ ({
     // value back, after the call or when a later value is refused, leaves no owner of the host's behind (Codex P2 on
     // #4689)
     functionsGiven: onContractOnly(l => {
-        const host = { drop: l.host.drop, memory: l.host.imports.memory }
+        const host = /** @type {const} */ ({ drop: l.host.drop, memory: l.host.imports.memory })
         const base = shown(l.host.live())
         const f = () => 1
         for (let i = 0; i < 3; i += 1) {
