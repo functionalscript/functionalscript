@@ -5,8 +5,6 @@
  * [`program.proof.f.js`](../program.proof.f.js) and
  * [`lowered.proof.f.js`](../lowered.proof.f.js), which run here too, so
  * that this folder's coverage counts them.
- *
- * @module
  */
 
 import { proof as lowering } from '../proof.f.js'
