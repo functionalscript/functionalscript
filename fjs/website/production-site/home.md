@@ -1,5 +1,7 @@
 # FunctionalScript
 
+[![NPM Version](https://img.shields.io/npm/v/functionalscript)](https://www.npmjs.com/package/functionalscript)
+
 Programs often behave unpredictably, because code quietly depends on something
 other than the data it was given. For example:
 
