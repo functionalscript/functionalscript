@@ -88,21 +88,32 @@ export const cliRuntime = '/fjs/website/cli-runtime.mjs'
  * level.
  *
  * Exported for the production site, which shows the same reference in its
- * own frame ([`../production-site`](../production-site/module.f.js)), and
- * without the documentation links (`docHref`, as {@link commandSection}
- * takes it), which only the dev site serves.
- * @type {(docHref: ((path: string) => string) | null) => Element}
+ * own frame ([`../production-site`](../production-site/module.f.js)): only
+ * the stable commands (`preview` false), and without the documentation links
+ * (`docHref`, as {@link commandSection} takes it), which only the dev site
+ * serves.
+ * @type {(site: { readonly preview: boolean, readonly docHref: ((path: string) => string) | null }) => Element}
  */
-export const cliMain = docHref => {
-    const entries = catalogue(commands)
-    return ['main', { 'data-cli': '' },
-        ['h1', 'FunctionalScript CLI'],
+export const cliMain = ({ preview, docHref }) => {
+    const entries = catalogue(preview ? commands : stableCommands)
+    /** @type {readonly Element[]} */
+    const install = preview ? [
         ['p', 'Install FunctionalScript to test and compile modules, manage content-addressable storage, and run local tools. Choose a command below for usage and documentation.'],
         ['h2', 'Install and run'],
         codeBlock('npm install -g functionalscript', 'Copy installation command'),
         codeBlock('npx functionalscript help', 'Copy stable help command'),
         codeBlock('npx --package=functionalscript fjs-preview help', 'Copy preview help command'),
         ['p', 'After installation, fjs provides compile and help. Use fjs-preview for the full command list. Replace angle-bracket placeholders with your values; square brackets mark optional arguments.'],
+    ] : [
+        ['p', 'Install FunctionalScript to compile modules. Choose a command below for usage.'],
+        ['h2', 'Install and run'],
+        codeBlock('npm install -g functionalscript', 'Copy installation command'),
+        codeBlock('npx functionalscript help', 'Copy help command'),
+        ['p', 'After installation, fjs provides compile and help. Replace angle-bracket placeholders with your values; square brackets mark optional arguments.'],
+    ]
+    return ['main', { 'data-cli': '' },
+        ['h1', 'FunctionalScript CLI'],
+        ...install,
         ['p', 'Examples execute locally. This website is a reference, not an online shell.'],
         ['div', { 'data-cli-explorer': '' },
             ['nav', { 'aria-label': 'CLI commands' },
@@ -129,4 +140,4 @@ export const devDocHref = build => fileHref(build.commit)('.')
 /** The dev site's CLI page: {@link cliMain} in the dev site's frame.
  * @type {(build: Build) => string}
  */
-export const cliPage = build => shell(build)({ href: pageHref(cliDir), title: pageTitle('CLI'), description: siteDescription })(cliMain(devDocHref(build)))
+export const cliPage = build => shell(build)({ href: pageHref(cliDir), title: pageTitle('CLI'), description: siteDescription })(cliMain({ preview: true, docHref: devDocHref(build) }))

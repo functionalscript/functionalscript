@@ -355,7 +355,7 @@ export const pages = build => home => spec => tools => demo => {
             beside(route)(['main', ...article]))]))
     /** @type {readonly [string, string]} */
     const cliPage = [cliRoute, specShell({ href: pageHref(cliRoute), title: pageTitle('CLI Reference'), description: siteDescription })(
-        beside(cliRoute)(cliMain(null)))]
+        beside(cliRoute)(cliMain({ preview: false, docHref: null })))]
     /** @type {readonly [string, string]} */
     const toolsPage = [toolsRoute, shell({ href: pageHref(toolsRoute), title: pageTitle('Tools'), description: readmeDescription(tools) ?? siteDescription })(
         ['main', ...tools, ...toolsReference])]

@@ -187,6 +187,9 @@ export const proof = {
         assert(cli?.includes('<main data-cli="">'), cli)
         // Without its documentation links, which only the dev site serves.
         assert(!cli?.includes('Complete documentation'), cli)
+        // Only the stable commands: no preview command or its help.
+        assert(cli?.includes('<strong>fjs compile</strong>'), cli)
+        assert(!cli?.includes('fjs-preview'), cli)
         // The Tools page: its content, then where the commands are described in full.
         assert(tools?.includes('<title>Tools · FunctionalScript</title>'), tools)
         assert(tools?.includes('<main><p>tools</p><h2>Reference</h2><ul><li><a href="/specification/cli/index.html">CLI Reference</a>'), tools)
