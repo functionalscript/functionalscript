@@ -29,7 +29,7 @@ const watOf = (m, name) => {
 }
 
 /** The functions of each variant, in their order. */
-const names = 'isRef,dup,drop,kind,to_f64,from_f64,to_bool,from_bool,same,keep,take,forget,undefinedOf,nullOf,falseOf,trueOf'
+const names = 'isRef,dup,drop,kind,to_f64,from_f64,to_bool,from_bool,same,address,keep,take,forget,undefinedOf,nullOf,falseOf,trueOf'
 
 /**
  * The names of a module's functions that may fail, joined by commas.
@@ -80,7 +80,7 @@ export const proof = {
         const [, def] = iface.types[0]
         assertEq(def.copy?.join(), 'undefined,null,boolean,number')
         assertEq(`${def.literal?.module}.${def.literal?.member}`, 'String.make_string')
-        assertEq(iface.functions.map(([k]) => k).join(), 'kind,to_f64,from_f64,to_bool,from_bool,same,dup,drop')
+        assertEq(iface.functions.map(([k]) => k).join(), 'kind,to_f64,from_f64,to_bool,from_bool,same,address,dup,drop')
         const [, l0Iface] = l0[0]
         assertEq(l0Iface.functions.map(([k]) => k).join(), iface.functions.map(([k]) => k).join())
         assertEq(l0Iface.constants?.map(([k]) => k).join(), iface.constants?.map(([k]) => k).join())
@@ -98,9 +98,9 @@ export const proof = {
     // The plain stage types every function; the owned stage after the lifetime pass does too.
     checked: () => {
         assertEq(assertOk(checkPlain(module)).functions.map(([k]) => k).join(),
-            'isRef,dup,drop,kind,to_f64,from_f64,to_bool,from_bool,same,keep,take,forget,undefinedOf,nullOf,falseOf,trueOf')
+            'isRef,dup,drop,kind,to_f64,from_f64,to_bool,from_bool,same,address,keep,take,forget,undefinedOf,nullOf,falseOf,trueOf')
         assertEq(assertOk(check(assertOk(lifetime(module)))).functions.map(([k]) => k).join(),
-            'isRef,dup,drop,kind,to_f64,from_f64,to_bool,from_bool,same,keep,take,forget,undefinedOf,nullOf,falseOf,trueOf')
+            'isRef,dup,drop,kind,to_f64,from_f64,to_bool,from_bool,same,address,keep,take,forget,undefinedOf,nullOf,falseOf,trueOf')
     },
     // The lifetime pass copies and drops through the hooks on bits.
     lifetime: () => {

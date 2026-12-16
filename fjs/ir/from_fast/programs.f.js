@@ -113,3 +113,34 @@ export const allBelow = (a, b) => a.every((/** @type {any} */ x, /** @type {numb
  * @type {(a: any, b: any) => any}
  */
 export const below = (a, b) => a.filter((/** @type {any} */ x, /** @type {number} */ i, /** @type {any} */ xs) => x < b || i === xs.length - 1)
+
+/**
+ * A loop whose state starts as an array and is given any value later: its parameter is of `any`, not of the
+ * array its first value is.
+ *
+ * @type {(a: any, b: any) => any}
+ */
+export const lastOf = (a, b) => {
+    let s = /** @type {any} */ ([])
+    let i = 0
+    while (i < 2) {
+        s = i === 0 ? a : b
+        i = i + 1
+    }
+    return s
+}
+
+/**
+ * A loop whose state stays an array: its parameter keeps the narrowed type of its first value.
+ *
+ * @type {(a: any, b: any) => any}
+ */
+export const grown = (a, b) => {
+    let s = [a]
+    let i = 0
+    while (i < 2) {
+        s = [b, i]
+        i = i + 1
+    }
+    return s
+}

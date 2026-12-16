@@ -1,13 +1,14 @@
 import { assert, assertEq, assertStructurallySame } from '../../../asserts/module.f.js'
 import {
     call, get, objectSpread, toIterable,
-    at, charCodeAt, entry as l1Entry, every, filter, hasEntry as l1HasEntry, requireObjectCoercible, toIntegerOrInfinity,
+    at, charCodeAt, entry as l1Entry, every, filter, hasEntry as l1HasEntry, refMapRead, refMapWrite, requireObjectCoercible, toIntegerOrInfinity,
     add, bitwiseAnd, divide, greaterThan, greaterThanOrEqual, lessThan, lessThanOrEqual, multiply, negate, remainder,
     number, shiftRight, subtract,
     functionText, stringEquals, stringLess, strictEquals, toBoolean, toNumber, toNumeric,
     toPrimitive, toPropertyKey, toString, typeOf,
 } from './module.f.js'
 import { entry, hasEntry } from '../../../types/object/entry/module.f.js'
+import { empty } from '../../../types/ref_map/module.f.js'
 import { structurallySame } from '../../../types/object/structurally_same/module.f.js'
 
 /** A function value. @type {(a: unknown) => unknown} */
@@ -291,8 +292,52 @@ export const proof = {
         assertEq(l1HasEntry(held, 'u'), true)
         assertEq(l1HasEntry(held, 'v'), false)
     },
+    // A map read and set through `refMapRead` and `refMapWrite` answers as the reference map of
+    // `fjs/types/ref_map` does, each older map unchanged, as a program's `refMap` calls them.
+    refMap: () => {
+        /** @type {(root: unknown) => (key: unknown, value?: unknown) => readonly [unknown, unknown]} */
+        const mapOf = root => {
+            /** @type {(key: unknown, value?: unknown) => readonly [unknown, unknown]} */
+            const self = (key, value) => [refMapRead(root, key), value === undefined ? self : mapOf(refMapWrite(root, key, value))]
+            return self
+        }
+        /** @type {readonly unknown[]} */
+        let keys = [f]
+        // keys of different lengths, whose addresses differ on a JavaScript host, take both children of a node
+        for (let i = 0; i < 40; i = i + 1) { keys = [...keys, i % 2 === 0 ? [i, ...i % 4 === 0 ? [0, 0] : []] : { i, ...i % 3 === 0 ? { j: 0 } : {} }] }
+        /** @type {readonly unknown[]} */
+        const primitives = [undefined, null, true, 0, 'a', 1n]
+        const first = mapOf(undefined)
+        let ours = first
+        /** @type {import('../../../types/ref_map/types.ts').RefMap} */
+        let theirs = empty
+        /** @type {(m: (key: unknown, value?: unknown) => readonly [unknown, unknown], key: unknown) => unknown} */
+        const read = (m, key) => m(key)[0]
+        for (let j = 0; j < keys.length; j = j + 1) {
+            const key = keys[Number(j)]
+            const [mine, next] = ours(key, j)
+            const [other, after] = theirs(/** @type {never} */ (key), j)
+            assertEq(mine, other)
+            ours = /** @type {typeof ours} */ (next)
+            theirs = after
+            // a key set again keeps its value in the map before
+            const [again, sets] = ours(keys[Number(j >> 1)], `${j}`)
+            assertEq(again, theirs(/** @type {never} */ (keys[Number(j >> 1)]))[0])
+            assertEq(read(/** @type {typeof ours} */ (sets), keys[Number(j >> 1)]), `${j}`)
+        }
+        for (let j = 0; j < keys.length; j = j + 1) {
+            const key = keys[Number(j)]
+            assertEq(read(ours, key), j)
+            assertEq(read(first, key), undefined)
+            assertEq(read(ours, [j]), undefined)
+        }
+        for (const p of primitives) { assertEq(read(ours, p), undefined) }
+        // a read answers the map it reads
+        assertEq(ours(f)[1], ours)
+    },
     throw: {
         entryUndefined: () => { l1Entry(undefined, 'a') },
+        refMapKey: () => { refMapWrite(undefined, 1, 'a') },
         entryNull: () => { l1Entry(null, 'a') },
         hasEntryNull: () => { l1HasEntry(null, 'a') },
         entryKey: () => { l1Entry({}, { toString: () => ({}), valueOf: () => ({}) }) },
