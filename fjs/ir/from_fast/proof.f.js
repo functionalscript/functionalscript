@@ -323,7 +323,7 @@ export const proof = {
         ].join('\n'))
         assertEq(why(fa, fast('export const f = a => {\n    const g = b => b\n    return g\n}')), 'f: a function as a value is not in this slice')
         assertEq(why(fa, fast('export const f = a => [b => b]')), `f: ${noArray}`)
-        assertEq(why(fa, fast('export const f = a => (b => b)()')), 'f: a function that is inlined takes at least one argument, and its call gives 0')
+        assertEq(why(fa, fast('export const f = a => (b => b)()')), 'f: undefined is a constant of Any, which a module lowered without the runtime does not import')
         assertEq(why(fa, fast('export const f = a => (b => b)("s")')), noString)
         /** A module whose `f` calls a function that it defines, `g`, on `a`. @type {(g: FastFunction) => Block} */
         const calling = g => module([['define', x, ['function', g], 'required']], ['()', ['ref', x], [['ref', a]]])
@@ -437,7 +437,7 @@ export const proof = {
         assertEq(why(fa, relaying(['ref', g])), 'f: a function that calls itself is not in this slice')
         assertEq(why(fa, relaying(1)), 'f: a call of a value uses Functions.call, which a module lowered without the runtime does not import')
         assertEq(why(fa, fast('const g = a => a\nexport const f = a => g')), 'f: a function as a value is not in this slice')
-        assertEq(why(fa, fast('const g = a => a\nexport const f = a => g()')), 'f: a function that is inlined takes at least one argument, and its call gives 0')
+        assertEq(why(fa, fast('const g = a => a\nexport const f = a => g()')), 'f: undefined is a constant of Any, which a module lowered without the runtime does not import')
         // A function that the module does not export reads the constants that it captures.
         assertEq(why(fa, fast('const k = [1]\nconst g = a => k\nexport const f = a => g(a)')), `f: #c0: ${noArray}`)
         assertEq(why(fa, fast('export const g = a => a\nconst h = x => g(x)\nexport const f = a => h(a)')), 'f: g has no signature')
