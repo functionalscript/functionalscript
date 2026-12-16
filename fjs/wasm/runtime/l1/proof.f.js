@@ -203,7 +203,7 @@ export const proof = {
         for (const [x, y] of [[3n, 0n], [0n, 0n], [-2n, 7n], [2n, 64n], [-3n, 40n], [7n, 13n], [1n, 1000n], [-1n, 1001n], [2n, 1n], [5n, 2n]]) {
             assertEq(exponentiate(x, y), x ** y, `${String(x)} ** ${String(y)}`)
         }
-        const special = [0, -0, 1, -1, 2, -2, 0.5, -0.5, Infinity, -Infinity, NaN]
+        const special = /** @type {const} */ ([0, -0, 1, -1, 2, -2, 0.5, -0.5, Infinity, -Infinity, NaN])
         for (const x of special) {
             for (const y of [0, -0, 1, -1, 2, -2, 3, -3, 0.5, -0.5, 1.5, -1.5, Infinity, -Infinity, NaN]) {
                 if (y % 1 === 0 || !Number.isFinite(y) || !Number.isFinite(x) || x === 0 || x === 1 || x < 0) {
