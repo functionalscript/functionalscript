@@ -85,4 +85,4 @@ plan, not another loader implementation slice.
 - [No Rust](../../../todo/no-rust.md)
 - [L0 design](../../../../../doc/sasha-gil/wasm/l0-design.md)
 - [The slices](../../../todo/slices.md): slice 12d makes the loader the table maker.
-- [Counting state](../../../host/js/todo/counting-state-in-fjs.md)
+- [Counting state](../../../host/js/state/module.f.js)

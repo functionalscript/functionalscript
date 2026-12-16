@@ -1,0 +1,206 @@
+/**
+ * The counting host's rules as transitions of one state: cells and their
+ * counts, the counts that `keep` kept and the pins and owners that raise them, the
+ * builders that are not sealed, and the value that a throw holds.
+ * [The host](../module.mjs) keeps one state at its boundary, applies a
+ * transition, and throws a refusal's text as it threw it before.
+ *
+ * None of these touches WebAssembly: a cell's value is the host's, and no
+ * rule inspects one past an array test for `push_all`.
+ *
+ * @module
+ *
+ * @import { PersistentMap } from '../../../../types/map/types.ts'
+ * @import { Result } from '../../../../types/result/types.ts'
+ * @import { Builder, Cell, Held, State } from './types.ts'
+ */
+
+import { empty as noMap, mapDelete, mapEntries, mapGet, mapHas, mapSet } from '../../../../types/map/module.f.js'
+import { isArray } from '../../../../types/array/module.f.js'
+import { error, ok } from '../../../../types/result/module.f.js'
+
+/** The text of each refusal, as the host throws it. @type {(why: string) => string} */
+const refusal = why => `fjs:l0 host: ${why}`
+
+/** The state with no cell, no kept or owned count, no builder and nothing held. @type {State} */
+export const empty = { cells: noMap, kept: noMap, owned: noMap, pins: noMap, builders: noMap, held: null, next: 0n, nextBuilder: 0 }
+
+/** The cell of handle `h`. @type {(s: State, h: bigint) => Result<Cell, string>} */
+export const cellOf = (s, h) => {
+    const c = mapGet(s.cells, h)
+    return c === undefined ? error(refusal('not a handle')) : ok(c)
+}
+
+/** A new cell of `value`, with one owner, and its handle. @type {(s: State, value: unknown) => readonly [State, bigint]} */
+export const newCell = (s, value) => [{ ...s, cells: mapSet(s.cells, s.next, { value, count: 1 }), next: s.next + 1n }, s.next]
+
+/** One more owner of the cell `h`. @type {(s: State, h: bigint) => Result<State, string>} */
+export const dupCell = (s, h) => {
+    const c = mapGet(s.cells, h)
+    return c === undefined ? error(refusal('not a handle')) : ok({ ...s, cells: mapSet(s.cells, h, { value: c.value, count: c.count + 1 }) })
+}
+
+/** One owner fewer of the cell `h`: the last one frees it. @type {(s: State, h: bigint) => Result<State, string>} */
+export const dropCell = (s, h) => {
+    const c = mapGet(s.cells, h)
+    return c === undefined ? error(refusal('not a handle'))
+        : ok({ ...s, cells: c.count === 1 ? mapDelete(s.cells, h) : mapSet(s.cells, h, { value: c.value, count: c.count - 1 }) })
+}
+
+/** Keeps the count of every cell: `live` and `recover` measure from it. @type {(s: State) => State} */
+export const keep = s => ({ ...s, kept: mapEntries(s.cells).reduce((kept, [h, { count }]) => mapSet(kept, h, count), s.kept) })
+
+/**
+ * Each cell whose count is not the kept one, with its count, then each kept
+ * cell that is gone, with `0`.
+ *
+ * @type {(s: State) => readonly (readonly [bigint, number])[]}
+ */
+export const live = s => [
+    ...mapEntries(s.cells).flatMap(([h, { count }]) => mapGet(s.kept, h) === count ? [] : [/** @type {const} */ ([h, count])]),
+    ...mapEntries(s.kept).flatMap(([h]) => mapHas(s.cells, h) ? [] : [/** @type {const} */ ([h, 0])]),
+]
+
+/**
+ * What a trap abandoned: the held value and the open builders go, and each
+ * cell goes back to its kept count, or away where none was kept. The freed
+ * owners are listed, each with the handle.
+ *
+ * @type {(s: State) => readonly [State, readonly (readonly [bigint, number])[]]}
+ */
+export const recover = s => {
+    const over = mapEntries(s.cells).flatMap(([h, c]) => {
+        const k = mapGet(s.kept, h) ?? 0
+        return c.count <= k ? [] : [/** @type {const} */ ([h, c, k])]
+    })
+    const cells = over.reduce((cs, [h, c, k]) => k === 0 ? mapDelete(cs, h) : mapSet(cs, h, { value: c.value, count: k }), s.cells)
+    return [{ ...s, cells, builders: noMap, held: null }, over.map(([h, c, k]) => /** @type {const} */ ([h, c.count - k]))]
+}
+
+/** Raises (`by` 1) or lowers (`by` -1) the kept count of the cell `h`: a pin of a host value that a held IR value reaches. @type {(s: State, h: bigint, by: 1 | -1) => State} */
+export const pinKept = (s, h, by) => {
+    const k = (mapGet(s.kept, h) ?? 0) + by
+    return { ...s, kept: k > 0 ? mapSet(s.kept, h, k) : mapDelete(s.kept, h) }
+}
+
+/**
+ * A count of the cell `h` that the contract host's `own` answered: it is
+ * kept, so that no `recover` takes it, until {@link dropOwned}.
+ *
+ * @type {(s: State, h: bigint) => State}
+ */
+export const ownKept = (s, h) => pinKept({ ...s, owned: mapSet(s.owned, h, (mapGet(s.owned, h) ?? 0) + 1) }, h, 1)
+
+/**
+ * The host's drop of the cell `h`: where a count that `own` answered is
+ * left, it is no longer kept; any other drop changes nothing here.
+ *
+ * @type {(s: State, h: bigint) => State}
+ */
+export const dropOwned = (s, h) => {
+    const n = mapGet(s.owned, h) ?? 0
+    return n === 0 ? s : pinKept({ ...s, owned: n === 1 ? mapDelete(s.owned, h) : mapSet(s.owned, h, n - 1) }, h, -1)
+}
+
+/**
+ * Counts one more (`by` 1) or one fewer (`by` -1) pinned value that reaches
+ * the reference `key` (its holder and slot) to the cell `h`: the first pin
+ * raises the cell's kept count and the last lowers it, so that a reference
+ * that another pinned value reaches already counts once (Codex P2 on #4515).
+ *
+ * @type {(s: State, key: string, h: bigint, by: 1 | -1) => State}
+ */
+export const pin = (s, key, h, by) => {
+    const n = (mapGet(s.pins, key) ?? 0) + by
+    const t = { ...s, pins: n > 0 ? mapSet(s.pins, key, n) : mapDelete(s.pins, key) }
+    return (by === 1 ? n === 1 : n === 0) ? pinKept(t, h, by) : t
+}
+
+/** A new builder of `n` items or properties, and its index. @type {(s: State, kind: 'array' | 'object', n: number) => readonly [State, number]} */
+export const begin = (s, kind, n) => [{ ...s, builders: mapSet(s.builders, s.nextBuilder, { kind, length: n, items: [] }), nextBuilder: s.nextBuilder + 1 }, s.nextBuilder]
+
+/** The open builder `b`. @type {(s: State, b: number) => Result<Builder, string>} */
+const builderOf = (s, b) => {
+    const x = mapGet(s.builders, b)
+    return x === undefined ? error(refusal('not a builder')) : ok(x)
+}
+
+/** `s` with the builder `b` holding `items` past its own. @type {(s: State, b: number, x: Builder, items: readonly unknown[]) => State} */
+const grown = (s, b, x, items) => ({ ...s, builders: mapSet(s.builders, b, { kind: x.kind, length: x.length, items: [...x.items, ...items] }) })
+
+/**
+ * Whether the array builder `b` takes one more item, and then the state
+ * that it holds `value` in. The host reads the value only once the builder
+ * takes it, so that a wrong builder refuses first.
+ *
+ * @type {(s: State, b: number) => Result<(value: unknown) => State, string>}
+ */
+export const push = (s, b) => {
+    const r = builderOf(s, b)
+    if (r[0] === 'error') { return r }
+    const x = r[1]
+    return x.kind !== 'array' ? error(refusal('push of an object builder'))
+        : x.items.length >= x.length ? error(refusal('push past the length of a builder'))
+        : ok(value => grown(s, b, x, [value]))
+}
+
+/**
+ * Whether `b` is an array builder, and then the state that it holds every
+ * item of `all`, which must be an array that fits.
+ *
+ * @type {(s: State, b: number) => Result<(all: unknown) => Result<State, string>, string>}
+ */
+export const pushAll = (s, b) => {
+    const r = builderOf(s, b)
+    if (r[0] === 'error') { return r }
+    const x = r[1]
+    return x.kind !== 'array' ? error(refusal('push_all of an object builder'))
+        : ok(all => !isArray(all) ? error(refusal('push_all of a value that is not an array'))
+            : x.items.length + all.length > x.length ? error(refusal('push_all past the length of a builder'))
+            : ok(grown(s, b, x, all)))
+}
+
+/**
+ * Whether the object builder `b` takes one more property, then whether
+ * `key` is a string, and then the state that it holds `key` and `value`.
+ *
+ * @type {(s: State, b: number) => Result<(key: unknown) => Result<(value: unknown) => State, string>, string>}
+ */
+export const pushProperty = (s, b) => {
+    const r = builderOf(s, b)
+    if (r[0] === 'error') { return r }
+    const x = r[1]
+    return x.kind !== 'object' ? error(refusal('push_property of an array builder'))
+        : x.items.length >= x.length ? error(refusal('push_property past the length of a builder'))
+        : ok(key => typeof key !== 'string' ? error(refusal('push_property of a key that is not a string'))
+            : ok(value => grown(s, b, x, [[key, value]])))
+}
+
+/**
+ * The value that the full builder `b` makes, and the state without it: an
+ * array of its items, or an object where a repeated key keeps its first
+ * position and its last value.
+ *
+ * @type {(s: State, b: number) => Result<readonly [State, unknown], string>}
+ */
+export const seal = (s, b) => {
+    const r = builderOf(s, b)
+    if (r[0] === 'error') { return r }
+    const x = r[1]
+    if (x.items.length !== x.length) { return error(refusal('seal of a builder that is not full')) }
+    const rest = { ...s, builders: mapDelete(s.builders, b) }
+    if (x.kind === 'array') { return ok([rest, x.items]) }
+    /** @type {PersistentMap<string, unknown>} */
+    const none = noMap
+    const properties = /** @type {readonly (readonly [string, unknown])[]} */ (x.items).reduce((m, [key, value]) => mapSet(m, key, value), none)
+    return ok([rest, Object.fromEntries(mapEntries(properties))])
+}
+
+/** The indexes of the builders that are not sealed. @type {(s: State) => readonly number[]} */
+export const builders = s => mapEntries(s.builders).map(([b]) => b)
+
+/** Holds `value` as a throw's: one at a time. @type {(s: State, value: unknown) => Result<State, string>} */
+export const hold = (s, value) => s.held !== null ? error(refusal('a throw after a throw')) : ok({ ...s, held: [value] })
+
+/** The held value, if any, and the state without it. @type {(s: State) => readonly [State, Held | null]} */
+export const take = s => [{ ...s, held: null }, s.held]
