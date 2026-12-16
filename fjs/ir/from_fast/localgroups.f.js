@@ -118,3 +118,75 @@ export const keys = () => {
     m = m(/** @type {RefMapKey} */ (a), 'a')[1](/** @type {RefMapKey} */ (b), 'b')[1]
     return [m(/** @type {RefMapKey} */ (a(0)))[0], m(/** @type {RefMapKey} */ (b(0)))[0], m(/** @type {RefMapKey} */ (a(1)))[0], m(/** @type {RefMapKey} */ (b(3)))[0]]
 }
+
+/**
+ * A group of 8, the most a group holds: member 7 keeps 7 in its code word's
+ * bits 48 to 50 and in the low 3 bits of its address, so each member is
+ * itself and no other, as a value and as a key of a reference map.
+ *
+ * @type {() => readonly unknown[]}
+ */
+export const eight = () => {
+    /** @type {(k: number) => unknown} */
+    const f0 = k => k <= 0 ? f0 : f1(k - 1)
+    /** @type {(k: number) => unknown} */
+    const f1 = k => k <= 0 ? f1 : f2(k - 1)
+    /** @type {(k: number) => unknown} */
+    const f2 = k => k <= 0 ? f2 : f3(k - 1)
+    /** @type {(k: number) => unknown} */
+    const f3 = k => k <= 0 ? f3 : f4(k - 1)
+    /** @type {(k: number) => unknown} */
+    const f4 = k => k <= 0 ? f4 : f5(k - 1)
+    /** @type {(k: number) => unknown} */
+    const f5 = k => k <= 0 ? f5 : f6(k - 1)
+    /** @type {(k: number) => unknown} */
+    const f6 = k => k <= 0 ? f6 : f7(k - 1)
+    /** @type {(k: number) => unknown} */
+    const f7 = k => k <= 0 ? f7 : f0(k - 1)
+    const all = [f0, f1, f2, f3, f4, f5, f6, f7]
+    // member j reached from member 0 by j steps and from member 7 by j + 1; no other member is it; a reference map
+    // keyed by each member gives each its own value
+    let m = empty
+    let i = 0
+    while (i < 8) {
+        m = m(/** @type {RefMapKey} */ (all[Number(i)]), i)[1]
+        i = i + 1
+    }
+    /** @type {readonly unknown[]} */
+    let out = []
+    let j = 0
+    while (j < 8) {
+        const g = all[Number(j)]
+        let others = 0
+        let k = 0
+        while (k < 8) {
+            others = k !== j && all[Number(k)] === g ? others + 1 : others
+            k = k + 1
+        }
+        out = [...out, f0(j) === g && f7(j + 1) === g, others, m(/** @type {RefMapKey} */ (f0(j)))[0]]
+        j = j + 1
+    }
+    return [...out, f7(16) === f7]
+}
+
+/**
+ * One member of a group leaves the function that made it, its peers do
+ * not: the group's shared array of captures lives on with it, so the member
+ * still reaches its peers and their captures through it, and two members
+ * that left the same call are still one group.
+ *
+ * @type {() => readonly unknown[]}
+ */
+export const escaped = () => {
+    /** @type {(n: readonly number[]) => readonly ((k: number) => unknown)[]} */
+    const make = n => {
+        /** @type {(k: number) => unknown} */
+        const a = k => k <= 0 ? n : b(k - 1)
+        /** @type {(k: number) => unknown} */
+        const b = k => k <= 0 ? a : a(k - 1)
+        return [a, /** @type {(k: number) => unknown} */ (b(0)), b]
+    }
+    const [a, again, b] = make([7])
+    const other = make([7])[0]
+    return [a(0), a(1) === a, a(2), again === a, b(0) === a, other === a, other(1) === a, other(2)]
+}
