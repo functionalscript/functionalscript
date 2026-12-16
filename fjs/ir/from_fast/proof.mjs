@@ -53,6 +53,12 @@
  */
 
 import { readFileSync } from 'node:fs'
+import { write } from '../../media/wasm/binary/write/module.f.js'
+import { check } from '../check/module.f.js'
+import { jsTestHost } from '../host/js/test/module.mjs'
+import { loadAdmitting } from '../l0/host/load.mjs'
+import { emitA } from '../runtime/string/short.f.js'
+import { emit } from '../wasm/module.f.js'
 import { assert, assertEq, assertOk, assertStructurallySame } from '../../asserts/module.f.js'
 import {
     add, at as l1At, bigInt, bitwiseAnd, bitwiseNot, bitwiseOr, bitwiseXor, shiftLeft, unsignedShiftRight, call as l1Call, charCodeAt, entry as l1Entry, every, filter, hasEntry as l1HasEntry, inOperator, refMapRead, refMapWrite, requireObjectCoercible,
@@ -86,6 +92,7 @@ import * as refMapPrograms from './refmaps.f.js'
 import * as staticPrograms from './statics.f.js'
 import * as foldPrograms from './folds.f.js'
 import * as constObjectPrograms from './constobjects.f.js'
+import * as localGroupPrograms from './localgroups.f.js'
 import * as fallthroughPrograms from './fallthrough.f.js'
 import * as optCallPrograms from './optcalls.f.js'
 import * as groupPrograms from './groups.f.js'
@@ -216,6 +223,9 @@ const fromFolds = (debug = false) => assertOk(lifetime(fromText(new URL('./folds
 
 /** The closures of slice 11b, lowered as the programs are. @type {(debug?: boolean) => Module} */
 const fromClosures = (debug = false) => assertOk(lifetime(fromText(new URL('./closures.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
+
+/** The function groups that a function defines (B2 of #4631), lowered as the programs are. @type {(debug?: boolean) => Module} */
+const fromLocalGroups = (debug = false) => assertOk(lifetime(fromText(new URL('./localgroups.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 
 /** The spreads and rest parameters of slice 11c, lowered as the programs are. @type {(debug?: boolean) => Module} */
 const fromSpreads = (debug = false) => assertOk(lifetime(fromText(new URL('./spreads.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
@@ -405,6 +415,28 @@ const runPrograms = (m, originals, abandons) => {
     run(m, twins, Object.fromEntries(Object.entries(originals).map(([k, f]) => [k, rows(f)])), abandons)
 }
 
+/**
+ * The pages of memory that a program's export `name` leaves after `times`
+ * calls more than after one: 0 where each call gives back every block that
+ * it made, a group's shared array of captures included, so the paged heap
+ * takes the same blocks again.
+ *
+ * @type {(m: Module, name: string, times: number) => number}
+ */
+const grown = (m, name, times) => {
+    const checked = assertOk(check(m))
+    const compiled = new WebAssembly.Module(new Uint8Array(write(emit(checked))))
+    const loaded = loadAdmitting((values, { data, scratch, entries }) => jsTestHost(values, data, entries, emitA, scratch))
+    const { exports, host } = loaded(compiled, [])
+    const f = /** @type {() => bigint} */ (exports[name])
+    const { memory } = /** @type {{ readonly memory: WebAssembly.Memory }} */ (host.imports)
+    host.imports.drop(f())
+    const before = memory.buffer.byteLength
+    let k = 0
+    while (k < times) { host.imports.drop(f()); k = k + 1 }
+    return (memory.buffer.byteLength - before) / 0x1_0000
+}
+
 /** The original of each export of `tobigint.f.js` where its number is past the short range and has a fraction: L1's error. @type {() => never} */
 const fraction = () => { throw l1Error.numberToBigint }
 
@@ -564,6 +596,7 @@ export const proof = {
         "import Functions from fjs:l0",
         "    fn length(f: any.only(function)) -> u(31)",
         "    fn make_function(c: code([any.only(function), any.only(array)], any), own frame: any.only(array), length: u(31), own text: any.only(string, undefined)) -> any.only(function)",
+        "    fn make_member(c: code([any.only(function), any.only(array)], any), own group: any.only(array), m: u(3), length: u(31)) -> any.only(function)",
         "    fn call(f: any.only(function), args: any.only(array)) -> any may fail",
         "    fn text(f: any.only(function)) -> any.only(string, undefined)",
         "    fn throw(own v: any) -> never may fail",
@@ -2013,6 +2046,14 @@ export const proof = {
         runPrograms(m, foldPrograms, ['sum', 'firstPast'])
     },
     foldsRunDebug: () => runPrograms(fromFolds(true), foldPrograms, ['sum', 'firstPast']),
+    // Groups of functions that a function defines, each member a function of its own block, with release and debug heaps alike.
+    localGroupsRun: () => runPrograms(fromLocalGroups(), localGroupPrograms, []),
+    localGroupsRunDebug: () => runPrograms(fromLocalGroups(true), localGroupPrograms, []),
+    // Each call of a group gives its shared array of captures back with its last member: memory does not grow.
+    localGroupsRelease: () => {
+        const m = fromLocalGroups()
+        for (const name of ['even', 'asValue', 'four', 'twoMade', 'keys', 'eight', 'escaped']) { assertEq(grown(m, name, 3000), 0) }
+    },
     // Module constants that are object literals of scalars, built as objects of the heap, with release and debug heaps alike.
     constObjectsRun: () => runPrograms(fromConstObjects(), constObjectPrograms, ['withNone', 'innerSum', 'nestedSame', 'wrapped', 'viaHelper', 'sameTwice', 'sameInner', 'sameNaN', 'sameInLoop', 'sameReturned']),
     // `if` statements that give no value, whose arms go on with what follows them, with release and debug heaps alike.
