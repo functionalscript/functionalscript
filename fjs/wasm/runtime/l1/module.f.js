@@ -402,10 +402,10 @@ const highHalf = a => {
     return c - (c - a)
 }
 
-/** `2 ** 300`, a step of {@link scaled}. */
+/** `2 ** 300`, a step of {@link scaled}. @type {number} */
 const above = 2.037035976334486e+90
 
-/** `2 ** -300`, a step of {@link scaled} the other way. */
+/** `2 ** -300`, a step of {@link scaled} the other way. @type {number} */
 const below = 4.909093465297727e-91
 
 /**
