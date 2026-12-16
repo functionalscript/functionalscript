@@ -55,7 +55,7 @@
 import { readFileSync } from 'node:fs'
 import { assert, assertEq, assertOk, assertStructurallySame } from '../../asserts/module.f.js'
 import {
-    add, at as l1At, bitwiseAnd, call as l1Call, charCodeAt, entry as l1Entry, every, filter, hasEntry as l1HasEntry, requireObjectCoercible, toIntegerOrInfinity, divide, functionText, get as l1GetFn, greaterThan, greaterThanOrEqual, lessThan, lessThanOrEqual,
+    add, at as l1At, bitwiseAnd, call as l1Call, charCodeAt, entry as l1Entry, every, filter, hasEntry as l1HasEntry, refMapRead, refMapWrite, requireObjectCoercible, toIntegerOrInfinity, divide, functionText, get as l1GetFn, greaterThan, greaterThanOrEqual, lessThan, lessThanOrEqual,
     multiply, negate, number, objectSpread, remainder, shiftRight, strictEquals, stringEquals, stringIndex, stringLess, subtract, toBoolean,
     toIterable, toNumber, toNumeric, toPrimitive, toPropertyKey, toString as l1ToString, typeOf,
 } from '../../wasm/runtime/l1/module.f.js'
@@ -79,6 +79,7 @@ import * as throws from './throws.f.js'
 import * as builds from './builds.f.js'
 import * as closures from './closures.f.js'
 import * as entryPrograms from './entries.f.js'
+import * as refMapPrograms from './refmaps.f.js'
 import * as spreads from './spreads.f.js'
 import * as programs from './programs.f.js'
 import * as records from './records.f.js'
@@ -169,8 +170,13 @@ const fromPrograms = (debug = false) => assertOk(lifetime(fromText(new URL('./pr
 /** The programs of the records pass, lowered as the programs are. @type {(debug?: boolean) => Module} */
 const fromRecords = (debug = false) => assertOk(lifetime(fromText(new URL('./records.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 
-/** The closures of slice 11b, lowered as the programs are. @type {(debug?: boolean) => Module} */
+/** The programs of the helpers `entry` and `hasEntry`, lowered as the programs are. @type {(debug?: boolean) => Module} */
 const fromEntries = (debug = false) => assertOk(lifetime(fromText(new URL('./entries.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
+
+/** The programs of the helper `refMap`, lowered as the programs are. @type {(debug?: boolean) => Module} */
+const fromRefMaps = (debug = false) => assertOk(lifetime(fromText(new URL('./refmaps.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
+
+/** The closures of slice 11b, lowered as the programs are. @type {(debug?: boolean) => Module} */
 const fromClosures = (debug = false) => assertOk(lifetime(fromText(new URL('./closures.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 
 /** The spreads and rest parameters of slice 11c, lowered as the programs are. @type {(debug?: boolean) => Module} */
@@ -476,6 +482,7 @@ export const proof = {
         "    fn to_bool(v: any.only(boolean)) -> bool",
         "    fn from_bool(b: bool) -> any.only(boolean)",
         "    fn same(a: any.only(array, object, function), b: any.only(array, object, function)) -> bool",
+        "    fn address(a: any.only(array, object, function)) -> f64",
         "    fn dup(v: any) -> any",
         "    fn drop(own v: any) -> unit",
         "",
@@ -1668,6 +1675,8 @@ export const proof = {
             filter: boxed(filter),
             entry: boxed(l1Entry),
             hasEntry: plain(l1HasEntry),
+            refMapRead: boxed(refMapRead),
+            refMapWrite: boxed(refMapWrite),
         }
         // The values and keys of the parity table, which
         // `../../wasm/runtime/l1/parity/proof.mjs` runs against the
@@ -1732,6 +1741,13 @@ export const proof = {
             filter: two(lists, callbacks),
             entry: two(values, keys),
             hasEntry: two(values, keys),
+            // A trie's path is the key's address, 0 here and the block's there, so the rows read the empty trie and
+            // set it, and set again the key of a trie of one node, whose path neither takes (refMapsRun takes the rest).
+            refMapRead: two([undefined], values),
+            refMapWrite: [
+                ...values.map(k => [{ any: undefined }, { any: k }, { any: 1 }]),
+                ...values.filter(k => typeof k === 'object' && k !== null).map(k => [{ any: [k, 1, undefined, undefined] }, { any: k }, { any: 'b' }]),
+            ],
         }, ['divide', 'remainder'])
     },
     // Slice 11a: every export of the programs, of `any` alone, and the
@@ -1822,6 +1838,11 @@ export const proof = {
     // `entry` and `hasEntry` bound to L1's bodies, called and read as values (#4613's stack).
     entriesRun: () => runPrograms(fromEntries(), entryPrograms, ['read', 'has', 'passed', 'asValue']),
     entriesRunDebug: () => runPrograms(fromEntries(true), entryPrograms, ['read', 'has', 'passed', 'asValue']),
+    // The helper `refMap` as a program calls it and reads it as a value, with release and debug heaps alike;
+    // a set of a primitive key throws L1's error, as JavaScript's throws its own. A host's function is a key too,
+    // at address 0, which `same` tells apart.
+    refMapsRun: () => runPrograms(fromRefMaps(), refMapPrograms, ['setRead']),
+    refMapsRunDebug: () => runPrograms(fromRefMaps(true), refMapPrograms, ['setRead']),
     // Slice 11c: every export of the spreads, each against JavaScript.
     spreads: () => {
         const m = fromSpreads()

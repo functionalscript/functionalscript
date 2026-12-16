@@ -31,7 +31,7 @@ import { patterns, v1EnabledTags } from '../string/short.f.js'
 import { STATIC_STRING, isStaticStringTerm, DYN_REF, FALSE, KIND, NULL, TRUE, UNDEFINED, blockTerm, isNumberTerm, isRefTerm } from '../box/module.f.js'
 import { debugIface as debugHeap, iface as heap } from '../heap/module.f.js'
 import {
-    and, bool, call, canon, constant, eq, f64, f64c, false_, fn, from_bits, hint, if_, int, let_,
+    and, bool, call, canon, constant, eq, f64, f64c, false_, float, fn, from_bits, hint, if_, int, let_,
     make, misuse, n, ne, only, or, own, seal, sealed, shr, signature, to_bits, true_, u, unit, unseal,
 } from '../../module.f.js'
 
@@ -99,6 +99,7 @@ export const iface = {
         ['to_bool', signature([['v', boolean]], bool)],
         ['from_bool', signature([['b', bool]], boolean)],
         ['same', signature([['a', reference], ['b', reference]], bool)],
+        ['address', signature([['a', reference]], f64)],
         ['dup', signature([['v', any]], any)],
         ['drop', signature([own('v', any)], unit)],
     ],
@@ -350,6 +351,28 @@ const sameOf = (irRef, check) => (a, b) => {
 }
 
 /**
+ * `address` of a reference, which a reference map's trie takes its path
+ * from: where its block is in the IR heap, the low word of its bits, as a
+ * float, so one block has one address and two live blocks two; or `0` for
+ * a reference of the host's, or where `irRef` is `null`, since the IR may
+ * read no address of the host's (the host gives one value two cells). A
+ * map finds a key by `same`, so `0` is correct, and only slower: the
+ * host's keys make a list. Where `check` is given, as in a debug build, a
+ * reference of the IR heap goes through it first, so a dropped or forged
+ * one traps.
+ *
+ * @type {(irRef: ((b: Term) => Term) | null, check: ((b: Term) => Term) | null) => (a: Term) => Term}
+ */
+const addressOf = (irRef, check) => a => {
+    const none = float(n(0n))
+    if (irRef === null) { return none }
+    const at = /** @type {(x: Term) => Term} */ (x => float(and(x, n(0xFFFF_FFFFn))))
+    return let_('x', unseal(a), x => if_(irRef(x),
+        check === null ? at(x) : let_('x.block', check(x), () => at(x)),
+        none))
+}
+
+/**
  * Any's IR module with the kind of a reference given by `refKind`, whose
  * hooks count references into the IR heap through `heap`, the Heap
  * interface that it imports, on the block that `block` answers, and that
@@ -394,6 +417,8 @@ const moduleOf = (refKind, heap, block, holds, check = null) => {
             ['from_bool', hint({ inline: 'always' }, fn([['b', bool]], boolean, b => if_(b, seal(boolean, n(TRUE)), seal(boolean, n(FALSE)))))],
             // Reference identity: the host's, which traps on a dropped or forged box, or the bits of a reference of the IR heap.
             ['same', hint({ inline: 'always' }, fn([['a', reference], ['b', reference]], bool, heap === null || !holds.same ? sameOf(null, null) : sameOf(irRef, check)))],
+            // A reference's address in the IR heap, which a reference map's trie takes its path from; 0 for the host's.
+            ['address', fn([['a', reference]], f64, heap === null || !holds.same ? addressOf(null, null) : addressOf(irRef, check))],
             // Owned-stage helpers for proofs on NaNVM: copy, move, drop, and the constants.
             ['keep', fn([['v', any]], any, v => v)],
             ['take', fn([own('v', any)], any, v => v)],
@@ -406,7 +431,7 @@ const moduleOf = (refKind, heap, block, holds, check = null) => {
             ...(block === null ? [] : holds.functions(block)),
         ],
         exports: [
-            'isRef', 'kind', 'to_f64', 'from_f64', 'to_bool', 'from_bool', 'same', 'dup', 'drop',
+            'isRef', 'kind', 'to_f64', 'from_f64', 'to_bool', 'from_bool', 'same', 'address', 'dup', 'drop',
             'keep', 'take', 'forget', 'undefinedOf', 'nullOf', 'falseOf', 'trueOf',
             ...(heap === null ? [] : holds.exports),
         ],

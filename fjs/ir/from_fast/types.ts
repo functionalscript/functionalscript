@@ -1,5 +1,8 @@
 /**
- * What the lowering carries through a function.
+ * What the lowering carries through a function. These types live here, not
+ * in `private.ts`, because the declarations of the
+ * [flow helpers](./flow/module.f.js), which ship in the package, name them
+ * ([`package.json` `files`](../../../package.json) excludes `private.d.ts`).
  *
  * @module
  */

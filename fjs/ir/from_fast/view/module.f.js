@@ -59,7 +59,7 @@ const lengthOf = (x, held, base) => {
 /** The functions of the L0 view that the lowering reads, beside its tags, each with how many arguments it takes. @type {readonly (readonly [string, number])[]} */
 export const viewFunctions = [
     ['kind', 1], ['asBoolean', 1], ['asNumber', 1], ['asString', 1], ['asArray', 1], ['asObject', 1], ['asFunction', 1],
-    ['length', 1], ['unit', 2], ['same', 2], ['text', 1],
+    ['length', 1], ['unit', 2], ['same', 2], ['address', 1], ['text', 1],
     ['fromUnit', 1], ['concat', 2], ['substring', 3], ['item', 2], ['find', 2], ['join', 2],
     ['buildArray', 4], ['buildObject', 5],
 ]
