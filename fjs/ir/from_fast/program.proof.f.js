@@ -2177,6 +2177,13 @@ export const proof = {
         const withBody = /** @type {const} */ ({ ...programRuntime, l1: { ...standIn, functions: [...standIn.functions, /** @type {const} */ (['inOperator', fn(two, any, get('o'))])] } })
         assertEq(print(withoutLinkedAny(assertOk(over({}, text, withBody)))).includes('l1.inOperator('), true)
     },
+    // `BigInt(x)`, always L1's body, which no operator of the IR answers, and refused without it.
+    bigInts: () => {
+        const text = /** @type {const} */ ('export const f = a => BigInt(a)')
+        assertEq(assertError(over({}, text, programRuntime)), 'f: BigInt is not in this slice')
+        const withBody = /** @type {const} */ ({ ...programRuntime, l1: { ...standIn, functions: [...standIn.functions, /** @type {const} */ (['bigInt', fn([['v', any]], any, get('v'))])] } })
+        assertEq(print(withoutLinkedAny(assertOk(over({}, text, withBody)))).includes('l1.bigInt('), true)
+    },
     // A loop's parameter keeps the narrowed sealed type of its first value where every round gives one of it, and is
     // of the whole sealed type where a round gives a wider value; the host proof runs lastOf and grown as WASM.
     loopNarrowing: () => {
