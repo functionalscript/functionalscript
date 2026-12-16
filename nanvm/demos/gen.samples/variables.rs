@@ -3,7 +3,7 @@
 use nanvm_lib::vm::unstable::{f64_any, spread_array, spread_item};
 use nanvm_lib::vm::{
     Any, Constructor, Function, Index, Object, StaticAny, StaticFunction, StaticObject,
-    StaticString, ToAny, ToArray, Values, ascii,
+    StaticString, ToAny, ToArray, Values, ViewAny, ascii,
 };
 
 #[rustfmt::skip]
@@ -15,11 +15,11 @@ pub fn module() -> Any {
         let _b902: Any = Any::rest(_args, 0).to_any();
         let _b0: Any = [f64_any(0x0), f64_any(0x0)].to_array().to_any();
         let _b3: Any = if Any::to_boolean(&Any::instanceof_(&_b0, Constructor::Array)) { _b0.clone() } else { spread_array([spread_item(_b0.clone())]) };
-        let _b4: Any = Any::dot_index(&_b3, Index::Element(1)).end();
-        let _b5: Any = Any::dot_index(&_b3, Index::Element(0)).end();
-        let _b7: Any = Any::dot_index(&_b902, Index::Element(0)).end();
-        let _b8: Any = _b5.clone() + _b7.clone();
-        let _b9: Any = _b4.clone() + f64_any(0x3ff0000000000000);
-        if Any::to_boolean(&Any::lt(_b7.clone(), f64_any(0x0))) { [<Any as core::ops::Neg>::neg(_b8.clone()), _b9.clone()].to_array().to_any() } else { [_b8.clone(), _b9.clone(), _b7.clone() * f64_any(0x4000000000000000)].to_array().to_any() }
+        let _b4: ViewAny<'_> = _b3.view().dot(Index::Element(1));
+        let _b5: ViewAny<'_> = _b3.view().dot(Index::Element(0));
+        let _b7: ViewAny<'_> = _b902.view().dot(Index::Element(0));
+        let _b8: Any = _b5.to_any() + _b7.to_any();
+        let _b9: Any = _b4.to_any() + f64_any(0x3ff0000000000000);
+        if Any::to_boolean(&Any::lt(_b7.to_any(), f64_any(0x0))) { [<Any as core::ops::Neg>::neg(_b8.clone()), _b9.clone()].to_array().to_any() } else { [_b8.clone(), _b9.clone(), _b7.to_any() * f64_any(0x4000000000000000)].to_array().to_any() }
     } fjs_17 }, length: 0, text: Some(&LITERAL_1) }; StaticObject(&[(&LITERAL_0, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }
 }

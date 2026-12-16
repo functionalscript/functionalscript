@@ -52,6 +52,17 @@ keep. `lend(i)` and `Any::lend_argument` lend one to look at, as a
 value they hold, and a static array, which holds descriptors, loads the one
 selected. [Borrowing and remaining work](../../todo/087-reduce-rc-clone.md)
 
+`ViewAny<'a>` is a value seen where it lives, with nothing owned: a
+reference to an `Any` an owner keeps, an item of a constant, or one code unit
+of a string. It is `Copy` and has nothing to drop. `Any::view`,
+`Any::view_argument` and `Values::view` make one. `dot(Index)` reads a
+property as another view with the lifetime of the first: values are immutable
+and acyclic, so what a container holds lives as long as the container. It
+answers what `dot_index(key).end()` answers, and throws on a nullish receiver
+as that does: the two share the rules of a read, and differ in the form of
+the answer. `lend()` is the `Cow<'_, Any>` an inspecting operation takes,
+and `to_any()` is the one place a view counts a reference. [View](./view.rs)
+
 `Number` wraps an `f64` and canonicalizes NaNs at construction, including
 results from arithmetic. Its methods implement ECMAScript operations such as
 `Number.isNaN` (`is_nan`), `ToInt32` (`to_int32`) and exponentiation (`pow`).

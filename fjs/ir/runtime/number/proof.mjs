@@ -306,6 +306,30 @@ export const proof = {
             assertEq(Object.is(and(a, b), want), true)
         }
     },
+    // `|`, `^`, `<<` and `>>>` answer what JavaScript does on every pair of
+    // a set of edge operands: fractions, negatives, NaN, infinities, past 2^32.
+    bitRows: () => {
+        const { exports } = new WebAssembly.Instance(compiled, {})
+        /** @type {readonly number[]} */
+        const operands = [0, -0, 1, -1, 1.9, -1.9, 5, 31, 32, 33, -33, 2 ** 31, 2 ** 31 - 1, -(2 ** 31), 2 ** 32 + 5, -(2 ** 32) - 3, 2 ** 53, 1e300, NaN, Infinity, -Infinity]
+        /** @type {readonly (readonly [string, (a: number, b: number) => number])[]} */
+        const ops = [['numberOr', (a, b) => a | b], ['numberXor', (a, b) => a ^ b], ['numberShiftLeft', (a, b) => a << b], ['numberUnsignedShiftRight', (a, b) => a >>> b]]
+        for (const [name, js] of ops) {
+            const f = /** @type {(a: number, b: number) => number} */ (exports[name])
+            assert(typeof f === 'function')
+            for (const a of operands) {
+                for (const b of operands) {
+                    assert(Object.is(f(a, b), js(a, b)), `${name}(${a}, ${b})`)
+                }
+            }
+        }
+    },
+    // `numberSqrt` is `Math.sqrt`, bit for bit.
+    sqrt: () => {
+        const { exports } = new WebAssembly.Instance(compiled, {})
+        const f = /** @type {(a: number) => number} */ (exports.numberSqrt)
+        for (const a of [0, -0, 1, 2, 0.5, 1e-310, 2 ** 1023, -1, NaN, Infinity, -Infinity, 1 / 3]) { assert(Object.is(f(a), Math.sqrt(a)), `${a}`) }
+    },
     // Integer `numberToString` matches written `String(n)` expectations.
     toString: () => {
         const { numberToString, textOf, forget } = loadHeapRows()

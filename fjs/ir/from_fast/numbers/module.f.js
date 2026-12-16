@@ -19,7 +19,7 @@ import { entry } from '../../../types/object/entry/module.f.js'
 import { error, ok, okList, unwrap } from '../../../types/result/module.f.js'
 import { typeOf } from '../../check/module.f.js'
 import { any, kinds, string } from '../../l0/module.f.js'
-import { and, bool, call, constant, div, eq, equal, f64, f64c, false_, field, fits, float, get, if_, int, let_, lit, make, match, mul, n, only, shr, sub, terms, true_, trunc_sat, u } from '../../module.f.js'
+import { and, bool, call, constant, div, eq, equal, f64, f64c, false_, field, fits, float, get, if_, int, let_, lit, make, match, mul, n, only, or, shr, sub, terms, true_, trunc_sat, u, xor } from '../../module.f.js'
 import { show } from '../../print/module.f.js'
 
 /** What the number paths read of the lowering's scope: the IR's scope and the depth that names the next local `#k`. @typedef {{ readonly ir: Scope, readonly depth: number }} Depth */
@@ -48,12 +48,13 @@ export const depthAfter = t => {
 
 /**
  * L1's operators that the IR answers where every operand is a number: the
- * numeric ones, and `remainder`, `shiftRight` and `bitwiseAnd`, which L1's
- * native rows of numbers answer.
+ * numeric ones, and `remainder` and the bit operators (`shiftRight`,
+ * `shiftLeft`, `unsignedShiftRight`, `bitwiseAnd`, `bitwiseOr`,
+ * `bitwiseXor`, `bitwiseNot`), which L1's native rows of numbers answer.
  *
  * @type {readonly string[]}
  */
-export const numberOps = ['add', 'subtract', 'multiply', 'divide', 'negate', 'lessThan', 'lessThanOrEqual', 'greaterThan', 'greaterThanOrEqual', 'remainder', 'shiftRight', 'bitwiseAnd']
+export const numberOps = ['add', 'subtract', 'multiply', 'divide', 'negate', 'lessThan', 'lessThanOrEqual', 'greaterThan', 'greaterThanOrEqual', 'remainder', 'shiftRight', 'shiftLeft', 'unsignedShiftRight', 'bitwiseAnd', 'bitwiseOr', 'bitwiseXor', 'bitwiseNot']
 
 /**
  * Whether L1's operator `name` of operands of these types takes a number
@@ -132,12 +133,18 @@ export const numberPath =
  * literal is made by L1's native row `stringToBigInt` of its decimal text,
  * and a `let` or a `match` whose every arm answers such a term, as two
  * equal arms of `a ? 1n : 1n` merge, has each boxed where it answers, so
- * what is done before is kept. Anything else, a constant say, is `null`.
+ * what is done before is kept. A read of a local, which does nothing, is
+ * boxed as the literal that its type says it holds. A read of a constant
+ * stays, as the test of an `if` whose arms are both the literal, so the
+ * constant, and with it the `init` that may throw, is kept. Anything else
+ * is `null`.
  *
  * @type {(v: bigint, x: Term) => Term | null}
  */
 const bigintOf = (v, x) => {
-    if (x[0] === 'lit') { return call('Native', 'stringToBigInt', [lit(string, String(v))]) }
+    const boxed = call('Native', 'stringToBigInt', [lit(string, String(v))])
+    if (x[0] === 'lit' || x[0] === 'get') { return boxed }
+    if (x[0] === 'constant') { return if_(eq(x, n(v)), boxed, boxed) }
     if (x[0] === 'let') {
         const body = bigintOf(v, x[3])
         return body === null ? null : let_(x[1], x[2], body)
@@ -152,8 +159,8 @@ const bigintOf = (v, x) => {
  * `from_bool` ([definition.md's rule 6](../../../../doc/sasha-gil/ir/definition.md#from-normalized-fast-to-the-ir)),
  * or a bigint literal, a term of an integer type of one value, as
  * {@link bigintOf} boxes it, or `null` where no conversion of this slice
- * fits. A constant of such a type is not boxed, as reading its literal
- * instead would skip its `init`, which may throw.
+ * fits. A constant of such a type is read, so its `init`, which may throw,
+ * is kept.
  *
  * @type {(t: Type, x: Term) => Term | null}
  */
@@ -249,6 +256,30 @@ export const shiftRightRow = bitRow('numberShiftRight', shr, int(0n, 31n))
 /** `&` of two floats: the IR's `and` of two words, the row `numberAnd` else. */
 export const andRow = bitRow('numberAnd', and, word)
 
+/** `|` of two floats: the IR's `or` of two words, the row `numberOr` else. */
+export const orRow = bitRow('numberOr', or, word)
+
+/** `^` of two floats: the IR's `xor` of two words, the row `numberXor` else. */
+export const xorRow = bitRow('numberXor', xor, word)
+
+/**
+ * `<<`, `>>>` or `~` of floats: the row `row` of L1's natives alone, whose
+ * result may leave the words that the IR's own operators keep; `~a` is
+ * the row `numberXor` of `a` and `-1`.
+ *
+ * @type {(row: string) => (xs: readonly Term[]) => Result<Term, string>}
+ */
+export const nativeRow = row => xs => ok(call('Native', row, xs.length === 1 ? [xs[0], lit(f64, -1)] : [xs[0], xs[1]]))
+
+/** `a << b` of floats, bound once. */
+export const shiftLeftRow = nativeRow('numberShiftLeft')
+
+/** `a >>> b` of floats, bound once. */
+export const unsignedShiftRightRow = nativeRow('numberUnsignedShiftRight')
+
+/** `~a` of a float, bound once. */
+export const bitwiseNotRow = nativeRow('numberXor')
+
 /** The operator of the IR of two operands, lowered in their order. @type {(f: (a: Term, b: Term) => Term) => (xs: readonly Term[]) => Result<Term, string>} */
 export const inOrder = f => xs => ok(f(xs[0], xs[1]))
 
@@ -269,3 +300,6 @@ export const numberRow = (op, row) => (scope, xs) => {
         : !scope.ir.imports.some(([k]) => k === 'Native') ? error(`${name}: ${op} of two floats calls L1's native rows, which a module lowered without the runtime does not import`)
         : ok(call('Native', row, xs))
 }
+
+/** `~a` of a float without L1: the row `numberXor` of `a` and `-1`, bound once. */
+export const complementRow = numberRow('~', 'numberXor')

@@ -1,4 +1,4 @@
-use crate::vm::{Any, IComplex, Property, StaticObject, String};
+use crate::vm::{Any, IComplex, Property, StaticAny, StaticObject, String};
 use std::rc::Rc;
 
 pub enum Object {
@@ -72,24 +72,32 @@ impl Object {
             Self::Static(object) => String::from_static(object.0[index as usize].0),
         }
     }
+    /// The own property `key` among the properties of an object built
+    /// while the program runs, where the object holds it. Such a list may
+    /// name a key twice, and the last one is the property.
+    pub(in crate::vm) fn find<'a>(items: &'a [Property], key: &String) -> Option<&'a Any> {
+        items.iter().rev().find(|(k, _)| k == key).map(|(_, v)| v)
+    }
     pub(in crate::vm) fn has_own_property(&self, key: &String) -> bool {
         match self {
-            Self::Owned(items) => items.iter().rev().any(|(k, _)| k == key),
-            Self::Static(object) => object.0.iter().any(|(k, _)| String::from_static(k) == *key),
+            Self::Owned(items) => Self::find(items, key).is_some(),
+            Self::Static(object) => object.find(key).is_some(),
         }
     }
     pub(in crate::vm) fn own_property(&self, key: &String) -> Option<Any> {
         match self {
-            Self::Owned(items) => items
-                .iter()
-                .rev()
-                .find(|(k, _)| k == key)
-                .map(|(_, v)| v.clone()),
-            Self::Static(object) => object
-                .0
-                .iter()
-                .find(|(k, _)| String::from_static(k) == *key)
-                .map(|(_, v)| v.load()),
+            Self::Owned(items) => Self::find(items, key).cloned(),
+            Self::Static(object) => object.find(key).map(StaticAny::load),
         }
+    }
+}
+
+impl StaticObject {
+    /// The own property `key` of a constant, which names a key once.
+    pub(in crate::vm) fn find(&'static self, key: &String) -> Option<&'static StaticAny> {
+        self.0
+            .iter()
+            .find(|(k, _)| String::from_static(k) == *key)
+            .map(|(_, v)| v)
     }
 }
