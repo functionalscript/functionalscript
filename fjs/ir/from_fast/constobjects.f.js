@@ -143,3 +143,25 @@ export const computedClosure = (a, b) => {
     const v = g(b)
     return [u, v, u[0] === v[0], g]
 }
+
+/** Fields that throw different errors, in their order: `a.x` (a TypeError) is read before `BigInt(b)` (a RangeError or SyntaxError). @type {(a: any, b: any) => unknown} */
+export const fieldOrder = (a, b) => [{ p: a.x, r: { e: a === b }, q: BigInt(b) }]
+
+/** A nested record literal's field that throws is read before a later field of the outer one. @type {(a: any, b: any) => unknown} */
+export const nestedFieldOrder = (a, b) => [{ r: { q: BigInt(b), e: a === b }, p: a.x }]
+
+/** A record literal whose field throws, before a sibling item that throws another error, and after one. @type {(a: any, b: any) => unknown} */
+export const siblingOrder = (a, b) => [{ p: a.x, r: { e: a === b } }, BigInt(b), { q: a.x, r: { e: a !== b } }]
+
+/** A record literal as an argument of a call of a value: its field `BigInt(b)` throws before the next argument `b.x.y`. @type {(a: any, b: any) => unknown} */
+export const argumentOrder = (a, b) => typeof a === 'function' ? a({ p: BigInt(b), r: { e: a === b } }, b.x.y) : null
+
+/** A record literal (its field `r` is a record) whose field owns an array, then a field that throws: what the host recovers is as for `arrayThenThrow`. @type {(a: any, b: any) => unknown} */
+export const ownedThenThrow = (a, b) => [{ s: [a], r: { e: a === b }, p: b.y }]
+
+/** A nested record literal whose fields own an array and a string, then a sibling item that throws. @type {(a: any, b: any) => unknown} */
+export const nestedOwnedThenThrow = (a, b) => [{ o: { s: [a], t: `${typeof a}!`, r: { e: a === b } }, u: [b], q: { f: a === a } }, b.y]
+
+
+/** The same throw after an array literal that holds an argument, with no record literal: what the host recovers is the same. @type {(a: any, b: any) => unknown} */
+export const arrayThenThrow = (a, b) => [[a], b.y]
