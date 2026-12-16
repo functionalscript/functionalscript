@@ -1267,8 +1267,9 @@ const lift = (lowerValue, scope, f) => {
  * @type {(lowerValue: _LowerValue, scope: _Scope, f: FastFunction) => Result<Term, string>}
  */
 const shared = (lowerValue, scope, f) => {
-    const made = lift(lowerValue, scope, f)
+    // A member of a group of the module never comes here: it is read as its constant (`groupMember`).
     const name = scope.closureOf(f)?.shared ?? null
+    const made = lift(lowerValue, scope, f)
     return made[0] === 'error' || name === null ? made : ok(constant('self', name))
 }
 
@@ -2105,6 +2106,8 @@ export const lower = (signatures, runtime = null) => ({ statements, exit }, impo
         const helper = f.group === undefined && helpers.some(([k, g]) => k === name && g === f)
         return ['function', name, helper ? assertNotNullish(closureOf(f)).shared : null]
     }
+    /** A member of a group of the module: the constant that holds its one value. @type {(f: FastFunction) => Result<_Meaning, string>} */
+    const groupMember = f => ok(['term', constant('self', assertNotNullish(assertNotNullish(closureOf(f)).shared))])
     /**
      * What a term that the lowering makes reads where it reads `b`, once it
      * has made the constants in `done`: a function, which it calls or
@@ -2122,6 +2125,8 @@ export const lower = (signatures, runtime = null) => ({ statements, exit }, impo
             : g[0] === 'constant' ? ofConstant(done.find(([x]) => x === b)?.[1])
             : g[0] !== 'function' ? ok(g)
             : exported !== undefined ? error(`${exported[0]} has no signature`)
+            // A member of a group of the module is called through its constant, never inlined: its copies would never end.
+            : g[1].group !== undefined ? groupMember(g[1])
             : ok(['module', g[1]])
     }
     // A module lowered over a runtime, a program or L1 itself, builds its own arrays and objects, and a program its

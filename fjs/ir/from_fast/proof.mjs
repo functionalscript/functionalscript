@@ -87,6 +87,7 @@ import * as foldPrograms from './folds.f.js'
 import * as constObjectPrograms from './constobjects.f.js'
 import * as fallthroughPrograms from './fallthrough.f.js'
 import * as optCallPrograms from './optcalls.f.js'
+import * as groupPrograms from './groups.f.js'
 import * as intValuePrograms from './intvalues.f.js'
 import { runtime as jsRuntime } from '../../js/runtime/module.f.js'
 import * as spreads from './spreads.f.js'
@@ -197,6 +198,7 @@ const fromStatics = (debug = false) => assertOk(lifetime(fromText(new URL('./sta
 
 /** The programs of integers that the lowering knows, lowered as the programs are. @type {(debug?: boolean) => Module} */
 const fromIntValues = (debug = false) => assertOk(lifetime(fromText(new URL('./intvalues.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
+const fromGroups = (debug = false) => assertOk(lifetime(fromText(new URL('./groups.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 const fromConstObjects = (debug = false) => assertOk(lifetime(fromText(new URL('./constobjects.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 const fromFallthrough = (debug = false) => assertOk(lifetime(fromText(new URL('./fallthrough.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 const fromOptCalls = (debug = false) => assertOk(lifetime(fromText(new URL('./optcalls.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
@@ -1943,6 +1945,9 @@ export const proof = {
     // An integer the lowering knows, boxed where a program takes a value of any, with release and debug heaps alike.
     intValuesRun: () => runPrograms(fromIntValues(), intValuePrograms, ['called', 'guarded', 'argument', 'parts', 'method', 'index']),
     intValuesRunDebug: () => runPrograms(fromIntValues(true), intValuePrograms, ['called', 'guarded', 'argument', 'parts', 'method', 'index']),
+    // Functions of the module that call each other, each called through its one value, with release and debug heaps alike.
+    groupsRun: () => runPrograms(fromGroups(), groupPrograms, ['parity', 'same']),
+    groupsRunDebug: () => runPrograms(fromGroups(true), groupPrograms, ['parity', 'same']),
     // Guarded calls, with release and debug heaps alike: a callee that is no function throws as JavaScript's does.
     optCallsRun: () => runPrograms(fromOptCalls(), optCallPrograms, ['call', 'member', 'chain', 'thenRead', 'method', 'methodChain', 'stringMethod', 'arrayMethod', 'arrayFilter']),
     optCallsRunDebug: () => runPrograms(fromOptCalls(true), optCallPrograms, ['call', 'member', 'chain', 'thenRead', 'method', 'methodChain', 'stringMethod', 'arrayMethod', 'arrayFilter']),

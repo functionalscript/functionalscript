@@ -2087,6 +2087,15 @@ export const proof = {
         assertEq(refused('return a.at(r)'), 'f: the argument of the method at is { b: f64 }')
         assertEq(refused('return r?.b'), 'f: ?. of { b: f64 } is not in this slice')
     },
+    // A group of the module's functions that call each other: each member is its one constant, which its peers and
+    // the program call and read; a group of local functions is refused, as a value and as a callee alike.
+    groupsOfModule: () => {
+        const group = /** @type {const} */ ('const even = n => n === 0 ? true : odd(n - 1)\nconst odd = n => n === 0 ? false : even(n - 1)\n')
+        assertEq(program(`${group}export const f = n => [even(n), odd]`).includes('const #v'), true)
+        const local = /** @type {const} */ ('export const f = a => {\n const ev = n => n === 0 ? true : od(n - 1)\n const od = n => n === 0 ? false : ev(n - 1)\n')
+        assertEq(assertError(over({}, `${local} return [ev] }`, programRuntime)), 'f: a function group as a value is not in this slice')
+        assertEq(assertError(over({}, `${local} return ev(a) }`, programRuntime)), 'f: a function group as a value is not in this slice')
+    },
     // A record that a program boxes is the object that its literal is: a constant's, nested records too, built once
     // where an inlined function boxes its argument twice; a record of a field that is no pure value is refused.
     heapRecords: () => {
