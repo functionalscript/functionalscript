@@ -34,9 +34,10 @@ which resource policies can be expressed without changing the core.
 ### Findings so far
 
 [Independent IR examples](./independent-ir-examples.md#findings),
-with proofs: a module cannot implement a linear type it defines
-(finding 1); no resource in a sum or product (2); a `trap` while a
-linear value is owned is accepted and leaks it (3).
+with proofs: finding 1 is resolved by `definingResource` in
+`fjs/ir/wasm/proof.mjs`: a module can implement a linear type it defines.
+Remaining findings include no resource in a sum or product (2) and a
+`trap` while a linear value is owned being accepted and leaking it (3).
 
 ### Related
 
