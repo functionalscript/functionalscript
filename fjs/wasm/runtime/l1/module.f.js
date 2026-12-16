@@ -41,7 +41,7 @@ import {
 import {
     bigintAdd, bigintAnd, bigintDivide, bigintEquals, bigintLess, bigintMultiply, bigintNegate, bigintNot, bigintOr, bigintRemainder,
     bigintShiftRight, bigintSubtract, bigintToNumber, bigintToString, bigintXor, numberAnd, numberOr, numberRemainder,
-    numberShiftLeft, numberShiftRight, numberSqrt, numberToBigInt, stringParseBigInt, numberToString, numberUnsignedShiftRight, numberXor, stringToNumber,
+    numberPower, numberShiftLeft, numberShiftRight, numberSqrt, numberToBigInt, stringParseBigInt, numberToString, numberUnsignedShiftRight, numberXor, stringToNumber,
 } from './native/module.f.js'
 import { error } from './error/module.f.js'
 
@@ -377,6 +377,38 @@ export const remainder = (a, b) => {
     const x = toNumeric(a)
     const y = toNumeric(b)
     return bigintPair(x, y) ? bigintRemainder(x, y) : numberRemainder(asNumber(x), asNumber(y))
+}
+
+/**
+ * [`BigInt::exponentiate`](https://tc39.es/ecma262/#sec-numeric-types-bigint-exponentiate)
+ * from `r`, the power so far, by square and multiply: `b` the base squared
+ * once for each bit of the exponent read, `k` the bits not read yet. A
+ * call of itself last, so that it is a loop, of bigints, which no record
+ * of a loop holds. A power past the size limit throws where `*` does.
+ *
+ * @type {(r: unknown, b: unknown, k: unknown) => unknown}
+ */
+const bigintPowerFrom = (r, b, k) => {
+    if (bigintEquals(k, 0n)) { return r }
+    const next = bigintShiftRight(k, 1n)
+    const power = bigintEquals(bigintAnd(k, 1n), 1n) ? bigintMultiply(r, b) : r
+    return bigintPowerFrom(power, bigintEquals(next, 0n) ? b : bigintMultiply(b, b), next)
+}
+
+/**
+ * The `**` operator on values of unknown type: two numbers as `Math.pow`
+ * answers, or two bigints, a negative exponent throwing NaNVM's
+ * `RangeError`.
+ *
+ * @type {(a: unknown, b: unknown) => unknown}
+ */
+export const exponentiate = (a, b) => {
+    if (numbers(a, b)) { return numberPower(asNumber(a), asNumber(b)) }
+    const x = toNumeric(a)
+    const y = toNumeric(b)
+    if (!bigintPair(x, y)) { return numberPower(asNumber(x), asNumber(y)) }
+    if (bigintLess(y, 0n)) { throw error.negativeExponent }
+    return bigintPowerFrom(1n, x, y)
 }
 
 /**
