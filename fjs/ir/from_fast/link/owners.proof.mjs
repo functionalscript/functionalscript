@@ -44,6 +44,8 @@ const text = [
     "export const abandon = x => { const o = [x, { k: x, j: [x, 'ab' + 'cdefgh'] }]; return o[1].q.r }",
     '/** @type {(x: any) => any} */',
     'export const ident = x => x',
+    '/** @type {(x: any) => any} */',
+    'export const adder = x => y => x + y',
 ].join('\n')
 
 /** The program, lowered over L1 with its objects in the IR heap, on the release paged heap or the debug one. @type {(debug: boolean) => WebAssembly.Module} */
@@ -282,6 +284,26 @@ export const proof = {
         const size = memory.buffer.byteLength
         for (let i = 0; i < 4; i += 1) { round() }
         assertEq(memory.buffer.byteLength, size)
+        assertEq(capacity(l), room)
+    }),
+    // a function of the IR's that an entry answers is one JavaScript function for as long as the host holds it:
+    // `take`, every later `read`, and the `take` of one more owner of it with the same bits answer the same one,
+    // through throws and recovery, and it works until the last `drop`
+    irFunctionSameness: onAll(l => {
+        const room = capacity(l)
+        const x = l.host.own(2n ** 100n)
+        const r = /** @type {(x: bigint) => bigint} */ (l.exports['adder'])(x)
+        l.host.drop(x)
+        const g = /** @type {(y: bigint) => unknown} */ (l.host.take(r))
+        assert(l.host.read(r) === g)
+        const s = /** @type {(x: bigint) => bigint} */ (l.exports['ident'])(r)
+        assert(l.host.take(s) === g)
+        churn(l)
+        assert(l.host.read(r) === g)
+        l.host.drop(s)
+        assertEq(g(1n), 2n ** 100n + 1n)
+        assert(l.host.read(r) === g)
+        l.host.drop(r)
         assertEq(capacity(l), room)
     }),
 }
