@@ -11,7 +11,7 @@ import { lifetime } from '../../../fjs/ir/lifetime/module.f.js'
 import { check } from '../../../fjs/ir/check/module.f.js'
 import { emit } from '../../../fjs/ir/wasm/module.f.js'
 import { write } from '../../../fjs/media/wasm/binary/write/module.f.js'
-import { jsHost } from '../../../fjs/ir/host/js/module.mjs'
+import { contractFactory } from '../../../fjs/ir/host/js/module.mjs'
 import { loadProgram } from '../../../fjs/ir/l0/host/load.mjs'
 
 const start = performance.now()
@@ -82,15 +82,14 @@ const bytes = Uint8Array.from(write(emit(checked)))
 mark('emit', bytes.length)
 const compiled = new WebAssembly.Module(bytes)
 mark('WebAssembly.Module', WebAssembly.Module.imports(compiled))
-const { exports: api, host } = loadProgram((values, { data, entries, scratch }) =>
-    jsHost(values, data, entries, undefined, scratch))(compiled)
+const { exports: api, host } = loadProgram(contractFactory())(compiled)
 mark('instantiate and init', [Object.keys(api), host.imports.memory.buffer.byteLength])
 for (const pair of process.argv.slice(adapt ? 4 : 3)) {
     const [argument, expected] = JSON.parse(pair)
     const input = host.own(argument)
     const main = /** @type {(x: bigint) => bigint} */ (api.main)
     const answer = main(input)
-    const value = host.read(answer)
+    const value = host.take(answer)
     host.drop(answer)
     host.drop(input)
     mark('call', [argument, value, host.imports.memory.buffer.byteLength])

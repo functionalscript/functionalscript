@@ -20,7 +20,8 @@ import { readFileSync } from 'node:fs'
 import { assert, assertEq, assertNotNullish, assertOk } from '../../../asserts/module.f.js'
 import { write } from '../../../media/wasm/binary/write/module.f.js'
 import { check } from '../../check/module.f.js'
-import { admitHostObjects, jsTestHost, dropAdmitted } from '../../host/js/module.mjs'
+import { admitHostObjects, dropAdmitted } from '../../host/js/module.mjs'
+import { jsTestHost } from '../../host/js/test/module.mjs'
 import { lifetime } from '../../lifetime/module.f.js'
 import { host as nativeHost } from '../../native/host/module.mjs'
 import { irHeapSlot, withIrHeap } from '../../runtime/heap/bracket.mjs'
@@ -97,13 +98,13 @@ const load = module => {
         h.keep()
         try {
             const r = /** @type {(...xs: readonly bigint[]) => bigint} */ (exports[name])(...args)
-            const v = h.read(r)
+            const v = h.take(r)
             h.imports.drop(r)
             return ['ok', v]
         } catch (e) {
             if (h.has_thrown() === 0) { throw e }
             const t = h.thrown()
-            const v = h.read(t)
+            const v = h.take(t)
             h.imports.drop(t)
             h.recover()
             return ['threw', v]

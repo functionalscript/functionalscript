@@ -25,7 +25,7 @@ import { lower } from '../../../fjs/ir/from_fast/module.f.js'
 import { errorTable } from '../../../fjs/ir/from_fast/link/module.f.js'
 import { l1Runtime, l1Whole, sourceOf } from '../../../fjs/ir/from_fast/testlib.f.js'
 import { lifetime } from '../../../fjs/ir/lifetime/module.f.js'
-import { jsTestHost } from '../../../fjs/ir/host/js/module.mjs'
+import { jsTestHost } from '../../../fjs/ir/host/js/test/module.mjs'
 import { loadAdmitting } from '../../../fjs/ir/l0/host/load.mjs'
 import { f64, signature } from '../../../fjs/ir/module.f.js'
 import { emitA, emitB, v1EnabledTags } from '../../../fjs/ir/runtime/string/short.f.js'
@@ -108,14 +108,14 @@ const tallied = (make, tally) => (values, d, e, se, sc) => {
     return { ...h, imports, dropResult: h.imports.drop }
 }
 
-/** The program `name` on a host that `make` makes, with `args` as its first values: a call of it, which reads and drops its result. */
+/** The program `name` on a host that `make` makes, with `args` as its first values: a call of it, which takes and drops its result. */
 const onHost = (make, name, args, se = stringEmit) => {
     // the arguments are admitted into the IR heap, as a program's inputs are (D9), so it reads them with no import
     const { exports, host: h, first } = loadAdmitting((values, l) => make(values, l.data, l.entries, se, l.scratch))(untyped, args)
     const dropResult = h.dropResult ?? h.imports.drop
     return () => {
         const r = exports[name](...first)
-        const v = h.read(r)
+        const v = h.take(r)
         dropResult(r)
         return v
     }
