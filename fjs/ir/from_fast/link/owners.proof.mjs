@@ -16,6 +16,7 @@
  */
 
 import { readFileSync } from 'node:fs'
+
 import { assert, assertEq, assertNotNullish, assertOk } from '../../../asserts/module.f.js'
 import { write } from '../../../media/wasm/binary/write/module.f.js'
 import { check } from '../../check/module.f.js'
@@ -69,7 +70,7 @@ const compiled = debug => {
 }
 
 /** The release program, then the debug one, each compiled once. */
-const modules = [compiled(false), compiled(true)]
+const modules = /** @type {const} */ ([compiled(false), compiled(true)])
 
 /**
  * The program on the contract host, loaded as the loader loads a program: the host's `recover` alone, which also
@@ -169,7 +170,7 @@ const onContractOnly = f => () => {
 const nested = () => ({ s: long, b: -(2n ** 200n), list: [1, 'ab', [2n, { deep: long }]], o: { x: null, y: true } })
 
 /** Proofs of the contract host's `own`, which admits strings, bigints, arrays and objects into the IR heap. */
-const admission = {
+const admission = /** @type {const} */ ({
     // what `own` admits reads back the same through the program, and the heap is back to its baseline after `drop`
     roundTrip: onContractOnly(l => {
         const room = capacity(l)
@@ -183,13 +184,14 @@ const admission = {
     }),
     // a value that one admission meets twice is one value of the IR's
     sharedItems: onContractOnly(l => {
-        const inner = { k: long }
+        const inner = /** @type {const} */ ({ k: long })
         const o = l.host.own([inner, inner])
         assertEq(call(l, 'sharedItems', o)[1], true)
         l.host.drop(o)
     }),
     // two admissions of one host value are two snapshots, and a later change of the host's value reaches neither
     snapshots: onContractOnly(l => {
+        /** @type {{ a: number, list: string[] }} */
         const v = { a: 1, list: [long] }
         const x = l.host.own(v)
         const y = l.host.own(v)
@@ -338,9 +340,9 @@ const admission = {
         }
         assertEq(h.own(1), h.own(1))
     },
-}
+})
 
-export const proof = {
+export const proof = /** @type {const} */ ({
     admission,
     // each `recover` gives up the entries that its trap left open (`call` checks the Heap's depth after it), so a
     // call after many throws runs at depth 0 as the first did
@@ -376,7 +378,7 @@ export const proof = {
         const memory = /** @type {WebAssembly.Memory} */ (l.host.imports.memory)
         const room = capacity(l)
         const round = () => {
-            const owners = [l.host.own(long), l.host.own(long), l.host.own(2n ** 200n), l.host.own(-(3n ** 100n))]
+            const owners = /** @type {const} */ ([l.host.own(long), l.host.own(long), l.host.own(2n ** 200n), l.host.own(-(3n ** 100n))])
             churn(l)
             for (const o of owners) { l.host.drop(o) }
             churn(l)
@@ -515,4 +517,4 @@ export const proof = {
         l.host.drop(r)
         assertEq(capacity(l), room)
     }),
-}
+})
