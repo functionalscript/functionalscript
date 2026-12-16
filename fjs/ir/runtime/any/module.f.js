@@ -258,14 +258,18 @@ const boxOf = (block, b, body) => block === plainBlock ? body(b) : let_('p', blo
  * reached 0 and the box that `block` answers for it, what the last drop
  * does before the Heap's `free` takes the block, or `null` where no block
  * holds a reference; `same`, whether `same` compares references into the
- * IR heap, arrays, objects and functions, by their bits; and
- * `functions` and `exports`, of the box check `block`, those of the
+ * IR heap, arrays, objects and functions, by their bits; `members`,
+ * whether a function of the IR heap may be a member of a group, which is
+ * the same function as another block of the same group and member, so that
+ * `same` and `address` ask the module's `member_same` and
+ * `member_address` of it; and `functions` and `exports`, of the box check `block`, those of the
  * module that holds them, as Containers' arrays do.
  *
  * @typedef {{
  *     readonly pairs: readonly (readonly [bigint, bigint])[]
  *     readonly released: ((b: Term, p: Term) => Term) | null
  *     readonly same: boolean
+ *     readonly members?: boolean
  *     readonly imports: Module['imports']
  *     readonly functions: (block: (b: Term) => Term) => readonly (readonly [string, Fn])[]
  *     readonly exports: readonly string[]
@@ -337,16 +341,18 @@ const rootConstantOf = (block, irRef) => block === null ? [] : [
  * first, so a dropped or forged one traps, as `same_ref` traps on the
  * host's.
  *
- * @type {(irRef: ((b: Term) => Term) | null, check: ((b: Term) => Term) | null) => (a: Term, b: Term) => Term}
+ * @type {(irRef: ((b: Term) => Term) | null, check: ((b: Term) => Term) | null, members?: boolean) => (a: Term, b: Term) => Term}
  */
-const sameOf = (irRef, check) => (a, b) => {
+const sameOf = (irRef, check, members = false) => (a, b) => {
     if (irRef === null) { return call('Ref', 'same_ref', [unseal(a), unseal(b)]) }
+    /** Two references of the IR heap whose bits differ: one where both are a member of one group. @type {(x: Term, y: Term) => Term} */
+    const apart = (x, y) => members ? call('self', 'member_same', [x, y]) : false_
     /** `then` once `v`, a reference of the IR heap, passes `check`. @type {(name: string, v: Term, then: Term) => Term} */
     const valid = (name, v, then) => check === null ? then : let_(name, check(v), () => then)
     // Two references of the IR heap are one only where their bits are; one of the host's is no reference of the IR heap.
     return let_('x', unseal(a), x => let_('y', unseal(b), y =>
         if_(irRef(x),
-            valid('x.block', x, if_(irRef(y), valid('y.block', y, eq(x, y)), false_)),
+            valid('x.block', x, if_(irRef(y), valid('y.block', y, if_(eq(x, y), true_, apart(x, y))), false_)),
             if_(irRef(y), valid('y.block', y, false_), call('Ref', 'same_ref', [x, y])))))
 }
 
@@ -361,12 +367,13 @@ const sameOf = (irRef, check) => (a, b) => {
  * reference of the IR heap goes through it first, so a dropped or forged
  * one traps.
  *
- * @type {(irRef: ((b: Term) => Term) | null, check: ((b: Term) => Term) | null) => (a: Term) => Term}
+ * @type {(irRef: ((b: Term) => Term) | null, check: ((b: Term) => Term) | null, members?: boolean) => (a: Term) => Term}
  */
-const addressOf = (irRef, check) => a => {
+const addressOf = (irRef, check, members = false) => a => {
     const none = float(n(0n))
     if (irRef === null) { return none }
-    const at = /** @type {(x: Term) => Term} */ (x => float(and(x, n(0xFFFF_FFFFn))))
+    // a member of a group: its group's address, which tells the members apart in its low 3 bits
+    const at = /** @type {(x: Term) => Term} */ (x => members ? float(call('self', 'member_address', [x])) : float(and(x, n(0xFFFF_FFFFn))))
     return let_('x', unseal(a), x => if_(irRef(x),
         check === null ? at(x) : let_('x.block', check(x), () => at(x)),
         none))
@@ -416,9 +423,9 @@ const moduleOf = (refKind, heap, block, holds, check = null) => {
             ['to_bool', hint({ inline: 'always' }, fn([['v', boolean]], bool, v => ne(shr(unseal(v), n(63n)), n(0n))))],
             ['from_bool', hint({ inline: 'always' }, fn([['b', bool]], boolean, b => if_(b, seal(boolean, n(TRUE)), seal(boolean, n(FALSE)))))],
             // Reference identity: the host's, which traps on a dropped or forged box, or the bits of a reference of the IR heap.
-            ['same', hint({ inline: 'always' }, fn([['a', reference], ['b', reference]], bool, heap === null || !holds.same ? sameOf(null, null) : sameOf(irRef, check)))],
+            ['same', hint({ inline: 'always' }, fn([['a', reference], ['b', reference]], bool, heap === null || !holds.same ? sameOf(null, null) : sameOf(irRef, check, holds.members === true)))],
             // A reference's address in the IR heap, which a reference map's trie takes its path from; 0 for the host's.
-            ['address', fn([['a', reference]], f64, heap === null || !holds.same ? addressOf(null, null) : addressOf(irRef, check))],
+            ['address', fn([['a', reference]], f64, heap === null || !holds.same ? addressOf(null, null) : addressOf(irRef, check, holds.members === true))],
             // Owned-stage helpers for proofs on NaNVM: copy, move, drop, and the constants.
             ['keep', fn([['v', any]], any, v => v)],
             ['take', fn([own('v', any)], any, v => v)],
