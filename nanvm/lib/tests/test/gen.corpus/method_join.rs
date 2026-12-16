@@ -52,7 +52,7 @@ pub fn run() {
     check("functions", || {
         Any::known_dot({ static VALUE: StaticArray = { static ITEM_1: StaticFunction = StaticFunction { code: { fn fjs_4(_self: &Function, _args: Values<'_>) -> Any {
             let _b179: Any = Any::rest(_args, 0).to_any();
-            Any::dot_index(&_b179, Index::Element(0)).end()
+            _b179.view().dot(Index::Element(0)).to_any()
         } fjs_4 }, length: 0, text: Some(&LITERAL_13) }; static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Any { Nullish::Undefined.to_any() } fjs_1 }, length: 0, text: Some(&LITERAL_2) }; StaticArray(&[StaticAny::Function(&ITEM_0), StaticAny::Function(&ITEM_1)]) }; Array::from_static(&VALUE).to_any() }, &member_functions::JOIN).end_call(|| [String::from_static(&LITERAL_14).to_any()])
     }, string_any("()=>undefined|(...$0)=>$0[0]"));
 }
