@@ -155,6 +155,9 @@ export type ContractImports = Pick<Imports, 'memory' | 'table' | 'data_base' | '
  */
 export type ContractHost = Omit<Counting, 'imports'> & { readonly imports: ContractImports }
 
+/** The bits of a value that a box of its own holds, or `null`, with no cell made. */
+export type ShortBits = (value: unknown) => bigint | null
+
 export type Counting = {
     readonly imports: Imports
     /**
@@ -198,6 +201,13 @@ export type Counting = {
     readonly take: (h: bigint) => unknown
     /** A cell of `value`, counted once, which the caller owns; for a copy value, its constant's handle. */
     readonly own: (value: unknown) => bigint
+    /**
+     * The bits of `value` where a box of its own holds it (a copy value, a
+     * short string, a bigint that fits short), with no cell made, or `null`
+     * where only a cell or the IR heap holds it (S3): admission asks this
+     * rather than make a cell to learn it.
+     */
+    readonly short?: ShortBits
     /**
      * The box of `value` as NaNVM's own rows answer it, where it differs
      * from {@link own}'s: the counting host makes a bigint that enters the
