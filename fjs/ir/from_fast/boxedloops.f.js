@@ -37,3 +37,53 @@ export const summed = a => {
     }
     return [s, i]
 }
+
+/**
+ * A stack of frames of three shapes that the loop's parameter of `any`
+ * holds, as `structEq` keeps one (with `===` for `Object.is`, so that FAST
+ * does not take it for that static): a frame that an `if` makes, or that a
+ * choice makes beside the stack's rest, is the object that JavaScript makes
+ * there, and each frame links the one below it.
+ *
+ * @type {(a: unknown, b: unknown) => boolean}
+ */
+export const framesEqual = (a, b) => {
+    /** @type {any} */
+    let pending = { tag: 'value', a, b, n: undefined }
+    while (pending !== undefined) {
+        const frame = pending
+        pending = frame.n
+        if (frame.tag !== 'value') {
+            const i = frame.i
+            if (i === frame.a.length) { continue }
+            const next = i + 1 === frame.a.length ? pending : { ...frame, i: i + 1 }
+            if (frame.tag === 'array') {
+                pending = { tag: 'value', a: frame.a[Number(i)], b: frame.b[Number(i)], n: next }
+            } else {
+                const left = frame.a[Number(i)]
+                const right = frame.b[Number(i)]
+                if (left[0] !== right[0]) { return false }
+                pending = { tag: 'value', a: left[1], b: right[1], n: next }
+            }
+            continue
+        }
+        const x = frame.a
+        const y = frame.b
+        if (x === y) { continue }
+        if (x === null || typeof x !== 'object' || y === null || typeof y !== 'object') { return false }
+        if (x instanceof Array) {
+            if (!(y instanceof Array) || x.length !== y.length) { return false }
+            pending = { tag: 'array', a: x, b: y, i: 0, n: pending }
+        } else {
+            if (y instanceof Array) { return false }
+            const left = Object.entries(x)
+            const right = Object.entries(y)
+            if (left.length !== right.length) { return false }
+            pending = { tag: 'object', a: left, b: right, i: 0, n: pending }
+        }
+    }
+    return true
+}
+
+/** Nested arrays and objects compared as frames, each frame given back once the loop leaves it. @type {() => boolean} */
+export const framesNested = () => framesEqual([1, { a: [2, 'x'] }], [1, { a: [2, 'x'] }])

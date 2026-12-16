@@ -2082,6 +2082,8 @@ export const proof = {
     // Loops whose parameter is an integer or a record of one, a value of any in a program, with release and debug heaps alike.
     boxedLoopsRun: () => runPrograms(fromBoxedLoops(), boxedLoopPrograms, ['counted', 'weighed', 'summed']),
     boxedLoopsRunDebug: () => runPrograms(fromBoxedLoops(true), boxedLoopPrograms, ['counted', 'weighed', 'summed']),
+    // Each frame of a stack that a loop's parameter of `any` holds is given back.
+    boxedLoopsRelease: () => assertEq(grown(fromBoxedLoops(), 'framesNested', 3000), 0),
     // Functions of the module that call each other, each called through its one value, with release and debug heaps alike.
     groupsRun: () => runPrograms(fromGroups(), groupPrograms, ['parity', 'same']),
     groupsRunDebug: () => runPrograms(fromGroups(true), groupPrograms, ['parity', 'same']),
