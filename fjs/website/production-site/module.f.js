@@ -186,11 +186,12 @@ export const toolsReadme = pathConcat(toolsSource)(readmeName)
 
 /**
  * The CLI README's sections the Tools page leaves out, by their anchors:
- * the code's layout, which is for contributors.
+ * the preview commands, which the main site does not document, and the
+ * code's layout, which is for contributors.
  *
  * @type {readonly string[]}
  */
-export const toolsHidden = ['architecture']
+export const toolsHidden = ['preview', 'architecture']
 
 /**
  * The CLI README's blocks the Tools page shows: all but the
