@@ -26,6 +26,28 @@ And a rule generalized from one real case fails on the case the reviewer did not
 have in view: who runs this code, which inputs are real, and what the `todo/`
 tree holds are things the author is looking at and the reviewer is not.
 
+## One push per round
+
+Every push starts a CI run on every platform, and every commit stays in
+`main`'s history through the merge. So a round of review is one push, and that
+push is also the moment to update the branch:
+
+- **Merge the base first.** Before touching the comments, merge the pull
+  request's base — `main`, or the branch below it in a stack — into the branch,
+  as a merge commit, never a rebase
+  ([SESSION.md](./SESSION.md#the-loop)). The fixes are then written and
+  checked against what the pull request will land on, and the update rides
+  the CI run the fixes need anyway instead of costing one of its own.
+- **Batch the fixes.** Read the whole round before answering any of it, and
+  commit related fixes together: one commit per concern, not one per comment.
+- **Push once.** Run the checks the diff calls for, then push the merge and the
+  fixes together. A push per comment is a CI run per comment, most of them
+  cancelled or wasted.
+
+Outside a review round, a branch that is merely behind its base is left alone:
+update it when there is a conflict, when the pull request needs something the
+base gained, or with the next push that is being made anyway.
+
 ## Designs
 
 A `todo/` may be as detailed as its author managed, or barely more than a

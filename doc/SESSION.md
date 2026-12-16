@@ -123,14 +123,18 @@ before every commit and push ([AGENTS.md](../AGENTS.md)).
    the previous pull request is built — a step it made unnecessary is removed,
    one it revealed is added, and both are the owner's call.
 3. **Update the branches and answer the comments, for every pull request in
-   the stack.** When `main` moves, or a lower pull request changes, merge
-   upward: `main` into the lowest branch, then each branch into the one above
-   it, in order. Merge commits only — a rebase would rewrite what a reviewer
+   the stack.** Merge upward in the push that answers a review, or
+   when there is a conflict or a branch needs what its base gained — a fix on
+   a lower pull request included — and not merely because `main` moved:
+   `main` into the lowest branch, then each branch into the one above it, in
+   order. Merge commits only — a rebase would rewrite what a reviewer
    has already read and what the lower pull request is about to land
    ([CONTRIBUTING.md](../CONTRIBUTING.md#commit-messages)). Comments are
    answered per [REVIEW.md](./REVIEW.md), on the pull request where they were
    made: a fix on a lower branch reaches the ones above through the merge, and
-   is never made twice. **If a pull request has already merged with comments
+   is never made twice. Do both in one push per pull request: merge first,
+   then the fixes, so each round costs one CI run
+   ([REVIEW.md](./REVIEW.md#one-push-per-round)). **If a pull request has already merged with comments
    still unaddressed, address them in the next pull request**, following
    [REVIEW.md](./REVIEW.md). Check the merged pull request's comments before
    starting the next step, and link each carried comment in the next pull
