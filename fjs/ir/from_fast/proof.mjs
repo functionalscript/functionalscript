@@ -2047,7 +2047,7 @@ export const proof = {
     // Each call of a group gives its shared array of captures back with its last member: memory does not grow.
     localGroupsRelease: () => {
         const m = fromLocalGroups()
-        for (const name of ['even', 'asValue', 'four', 'twoMade', 'keys']) { assertEq(grown(m, name, 3000), 0) }
+        for (const name of ['even', 'asValue', 'four', 'twoMade', 'keys', 'eight', 'escaped']) { assertEq(grown(m, name, 3000), 0) }
     },
     // Module constants that are object literals of scalars, built as objects of the heap, with release and debug heaps alike.
     constObjectsRun: () => runPrograms(fromConstObjects(), constObjectPrograms, ['withNone', 'innerSum', 'nestedSame', 'wrapped', 'viaHelper', 'sameTwice', 'sameInner', 'sameNaN', 'sameInLoop', 'sameReturned']),
