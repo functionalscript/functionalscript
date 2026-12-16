@@ -12,7 +12,7 @@
  */
 
 import { assert } from '../../../asserts/module.f.js'
-import { contractRows, jsHost } from '../../host/js/module.mjs'
+import { contractFactory, contractRows, jsHost } from '../../host/js/module.mjs'
 import { jsTestHost } from '../../host/js/test/module.mjs'
 import { load, loadProgram } from './load.mjs'
 
@@ -43,8 +43,7 @@ const refused = f => {
 const host = (/** @type {readonly unknown[]} */ values, /** @type {import('../../wasm/layout/types.ts').Layout} */ layout) =>
     jsTestHost(values, layout.data, layout.entries)
 
-const contract = (/** @type {readonly unknown[]} */ values, /** @type {import('../../wasm/layout/types.ts').Layout} */ layout) =>
-    jsHost(values, layout.data, layout.entries)
+const contract = contractFactory()
 
 /** Rows of the L0 view that only the test host answers, one of each group of its rows. */
 const viewRows = /** @type {const} */ (['make_string', 'make_bigint', 'read_words', 'kind', 'same', 'begin_array', 'push', 'seal', 'throw', 'make_function', 'frame', 'dup', 'drop', 'dup_ref', 'drop_ref', 'same_ref', 'call', 'text', 'length'])
@@ -68,7 +67,7 @@ export const proof = {
     },
     // The contract host answers exactly the contract rows and `kind_ref`, under their `fjs:host` names.
     contractRows: () => {
-        assert(Object.keys(jsHost([]).imports).join() === contractRows.join())
+        assert(Object.keys(jsHost().imports).join() === contractRows.join())
         for (const k of contractRows.filter(k => k.startsWith('fn_') || k === 'kind_ref')) {
             assert(loadProgram(contract)(importing('fjs:host', k)).exports !== undefined)
         }

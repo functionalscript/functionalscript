@@ -18,7 +18,7 @@ export const proof = {
         assertEq(WebAssembly.Module.imports(program).map(i => `${i.module}.${i.name}`).join(' '),
             'fjs:host.fn_dup fjs:host.fn_drop fjs:host.fn_length fjs:host.fn_call fjs:host.fn_text fjs:host.memory fjs:host.table fjs:host.data_base fjs:host.table_base')
         const { data, scratch, entries } = layoutOf(program)
-        const h = jsHost([], data, entries, undefined, scratch)
+        const h = jsHost(data, entries, undefined, scratch)
         const { exports } = new WebAssembly.Instance(program, {
             'fjs:host': h.imports,
             'fjs:l1-native': {

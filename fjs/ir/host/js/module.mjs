@@ -1456,11 +1456,26 @@ export const contractRows = ['memory', 'table', 'data_base', 'table_base', 'fn_d
  * host-side API (`own`, `read`, `drop`, `keep`, `recover`, `bind`, ...) is
  * the test host's, but for `own`, which admits a string, a bigint, an array
  * or an object into the IR heap rather than make a cell of the host's.
+ * It has no first values: its `first` is empty (S3 step 5).
  *
- * @type {(values: readonly unknown[], data?: number, entries?: number, stringEmit?: StringEmit, scratch?: number) => import('../../l0/host/types.ts').ContractHost}
+ * @type {(data?: number, entries?: number, stringEmit?: StringEmit, scratch?: number) => import('../../l0/host/types.ts').ContractHost}
  */
-export const jsHost = (values, data = 0, entries = 0, stringEmit = emitA, scratch = 0) => {
-    const { internals: _, ...host } = countingHost(true, values, data, entries, stringEmit, scratch)
+export const jsHost = (data = 0, entries = 0, stringEmit = emitA, scratch = 0) => {
+    // no first values: a program's inputs are admitted after its `init` (`loadAdmitting`), or owned with `own`
+    const { internals: _, ...host } = countingHost(true, [], data, entries, stringEmit, scratch)
     const imports = /** @type {import('../../l0/host/types.ts').ContractImports} */ (Object.freeze(Object.fromEntries(contractRows.map(k => [k, host.imports[k]]))))
     return { ...host, imports }
+}
+
+/**
+ * A factory of {@link jsHost} for the loader, of string emission
+ * `stringEmit`, which refuses first values: the contract host takes none,
+ * so a caller that passes some learns it rather than lose them. Load a
+ * program's inputs with `loadAdmitting`.
+ *
+ * @type {(stringEmit?: StringEmit) => (values: readonly unknown[], layout: import('../../wasm/layout/types.ts').Layout) => import('../../l0/host/types.ts').ContractHost}
+ */
+export const contractFactory = (stringEmit = emitA) => (values, { data, entries, scratch }) => {
+    if (values.length !== 0) { throw 'fjs:l0 host: the contract host takes no first values' }
+    return jsHost(data, entries, stringEmit, scratch)
 }

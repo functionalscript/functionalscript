@@ -23,7 +23,7 @@ import { check } from '../check/module.f.js'
 import { lower } from '../from_fast/module.f.js'
 import { errorTable } from '../from_fast/link/module.f.js'
 import { l1Runtime, l1Whole, sourceOf } from '../from_fast/testlib.f.js'
-import { admitHostObjects, jsHost, dropAdmitted, keepFunction } from '../host/js/module.mjs'
+import { admitHostObjects, contractFactory, jsHost, dropAdmitted, keepFunction } from '../host/js/module.mjs'
 import { jsTestHost } from '../host/js/test/module.mjs'
 import { loadAdmitting, loadProgram } from '../l0/host/load.mjs'
 import { lifetime } from '../lifetime/module.f.js'
@@ -214,7 +214,7 @@ const gated = compiled => {
     let allowed = []
     return {
         factory: (values, { data, scratch, entries }) => {
-            const h = jsHost(values, data, entries, emitB, scratch)
+            const h = contractFactory(emitB)(values, { data, entries, scratch })
             /** @type {(k: string, f: unknown) => unknown} */
             const gate = (k, f) => typeof f !== 'function' || !taken.includes(`l0.${k}`) ? f : (/** @type {readonly unknown[]} */ ...xs) => {
                 // a call outside the open budget is refused
@@ -238,7 +238,7 @@ const gated = compiled => {
  */
 const exitRun = compiled => {
     // every import is the loader's: `fjs:host`, which the contract host provides; no L0 view row and no `fjs:l1-native` row is left
-    const names = Object.keys(jsHost([]).imports)
+    const names = Object.keys(jsHost().imports)
     assertEq(WebAssembly.Module.imports(compiled).filter(i => i.module !== 'fjs:host' || !names.includes(i.name)).map(i => `${i.module}.${i.name}`).join(), '')
     for (const [name, args, budget] of budgets) {
         const { factory, open } = gated(compiled)
