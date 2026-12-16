@@ -1,7 +1,6 @@
 # fjs — FunctionalScript CLI
 
 The stable `fjs` executable supports `compile` (alias `c`) and built-in help.
-Use `fjs-preview` or `npm start --` for the full command list below.
 
 All three package runners use the stable CLI by default.
 
@@ -11,31 +10,8 @@ deno run npm:functionalscript help
 bunx functionalscript help
 ```
 
-Select preview explicitly with npm.
-
-```sh
-npx --package=functionalscript fjs-preview help
-```
-
 Browse the [website CLI reference](https://functionalscript.functionalscript.workers.dev/cli/)
 for commands, aliases and copyable examples.
-
-## Commands
-
-| Command | Description | Documentation |
-|---------|-------------|---------------|
-| `test`   | Run the FunctionalScript test suite | [emergent_testing](emergent_testing/README.md) |
-| `compile`| Compile a FunctionalScript module to JSON, DataJS, FunctionalScript, EDAG or Rust; with no arguments, check every `.f.js` | [compiler](compiler/README.md) |
-| `deps`   | Export syntax-AST module dependencies to `_deps.json` | [deps](deps/README.md) |
-| `cas`    | Content-addressable storage operations (`add`, `get`, `list`) | [cas](cas/README.md) |
-| `mcp`    | Run an MCP server over stdio exposing the CAS and Evo as tools | [mcp](mcp/README.md) |
-| `ci`     | Generate the GitHub Actions CI and npm publishing workflows | [ci](ci/README.md) |
-| `web`    | Serve a directory over HTTP | [web](web/README.md) |
-| `run`    | Run a FunctionalScript module as a program | [below](#fjs-preview-run--running-a-module-as-a-program) |
-| `help`   | Print available commands | |
-
-Some commands also accept a short alias (`fjs-preview t` for `fjs-preview test`, and so on).
-`fjs-preview help` prints them; this documentation uses the full names throughout.
 
 ## `fjs compile` — compiling a module
 
@@ -76,7 +52,33 @@ report it, then a count: `.f.js: 3 checked, 2 refused` and exit `1`, or
 `.f.js: 3 checked` and exit `0`. CI runs it once per revision
 ([spec: checking every `.f.js`](../spec/command-line/checking/README.md)).
 
-## `fjs-preview ci` — generating the standard workflows
+## Preview
+
+`fjs-preview` (or `npm start --` in this repository) has the full command
+list below. Select it explicitly with npm.
+
+```sh
+npx --package=functionalscript fjs-preview help
+```
+
+### Commands
+
+| Command | Description | Documentation |
+|---------|-------------|---------------|
+| `test`   | Run the FunctionalScript test suite | [emergent_testing](emergent_testing/README.md) |
+| `compile`| Compile a FunctionalScript module to JSON, DataJS, FunctionalScript, EDAG or Rust; with no arguments, check every `.f.js` | [compiler](compiler/README.md) |
+| `deps`   | Export syntax-AST module dependencies to `_deps.json` | [deps](deps/README.md) |
+| `cas`    | Content-addressable storage operations (`add`, `get`, `list`) | [cas](cas/README.md) |
+| `mcp`    | Run an MCP server over stdio exposing the CAS and Evo as tools | [mcp](mcp/README.md) |
+| `ci`     | Generate the GitHub Actions CI and npm publishing workflows | [ci](ci/README.md) |
+| `web`    | Serve a directory over HTTP | [web](web/README.md) |
+| `run`    | Run a FunctionalScript module as a program | [below](#fjs-preview-run--running-a-module-as-a-program) |
+| `help`   | Print available commands | |
+
+Some commands also accept a short alias (`fjs-preview t` for `fjs-preview test`, and so on).
+`fjs-preview help` prints them; this documentation uses the full names throughout.
+
+### `fjs-preview ci` — generating the standard workflows
 
 ```sh
 fjs-preview ci
@@ -89,7 +91,7 @@ workflows. Projects with custom CI setup code should keep using
 `fjs-preview run <custom-ci-module>`, so their module can call `ci(setup)` with its own
 extra runtime steps.
 
-## `fjs-preview web` — serving a directory
+### `fjs-preview web` — serving a directory
 
 ```
 fjs-preview web [root] [port]
@@ -110,7 +112,7 @@ fjs-preview web docs 3000  # serve ./docs on http://127.0.0.1:3000/
 Details, and the list of what it deliberately does not do, are in
 [web](web/README.md).
 
-## `fjs-preview run` — running a module as a program
+### `fjs-preview run` — running a module as a program
 
 ```sh
 fjs-preview run <module> [args...]
@@ -127,7 +129,7 @@ if (!isMain(main)) {
 return dispatch(main)({ ...options, args })
 ```
 
-### Convention: `export const main`
+#### Convention: `export const main`
 
 A module intended to be run with `fjs-preview run` must export a named `main` constant
 of type `Main` (from [`cli/types.ts`](cli/types.ts)): either a `NodeProgram`
@@ -165,7 +167,7 @@ This mirrors:
 - `main` entry-point naming from C, C++, and Rust.
 - `fjs/module.f.js` itself, which uses `export const main`.
 
-### Passing arguments
+#### Passing arguments
 
 Any arguments after `<module>` are forwarded to a program `main` via
 `options.args`:

@@ -92,7 +92,7 @@ be watched happening.
 |[`spidermonkey`](./spidermonkey/module.mjs)|a partial Node host for the SpiderMonkey shell                            |
 
 A program `fjs run` can start exports `main`, a `NodeProgram`
-([`fjs/README.md`](../README.md#fjs-run--running-a-module-as-a-program)).
+([`fjs/README.md`](../README.md#fjs-preview-run--running-a-module-as-a-program)).
 
 ## Design record
 
