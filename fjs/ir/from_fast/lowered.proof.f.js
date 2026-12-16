@@ -10,8 +10,8 @@
  */
 
 import { assert, assertEq, assertError, assertOk } from '../../asserts/module.f.js'
-import { any, array } from '../l0/module.f.js'
-import { add, block, bool, call, constant, definedBy, f64, f64c, field, fn, get, match, signature, trap, trunc_sat, u } from '../module.f.js'
+import { any } from '../l0/module.f.js'
+import { definedBy, f64, signature } from '../module.f.js'
 import { programRuntime } from './stand_in.f.js'
 import { anyTwo, only, over, ownGet, program, refusedProgram } from './program.proof.f.js'
 
