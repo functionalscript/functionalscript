@@ -60,7 +60,7 @@ const lengthOf = (x, held, base) => {
 export const viewFunctions = [
     ['kind', 1], ['asBoolean', 1], ['asNumber', 1], ['asString', 1], ['asArray', 1], ['asObject', 1], ['asFunction', 1],
     ['length', 1], ['unit', 2], ['same', 2], ['address', 1], ['text', 1],
-    ['fromUnit', 1], ['concat', 2], ['substring', 3], ['item', 2], ['find', 2], ['join', 2],
+    ['fromUnit', 1], ['concat', 2], ['substring', 3], ['item', 2], ['key', 2], ['find', 2], ['join', 2],
     ['buildArray', 4], ['buildObject', 5],
 ]
 
@@ -86,7 +86,7 @@ export const fromUnitTerm = (scope, c) => {
 
 /**
  * A function of the L0 view of terms, the first a value of `any`: `kind`, a
- * cast, `length`, `unit`, `substring` or `item`. A cast of a value that
+ * cast, `length`, `unit`, `substring`, `item` or `key`. A cast of a value that
  * holds no other kind is the value, and one of a value that never holds the
  * kind is refused, since it would always trap. A name for the operand of an
  * arm that the call makes is the operand's, or the function's, and the
@@ -133,6 +133,13 @@ export const viewTerm = (scope, name, args) => {
             /** @type {(y: Term) => Term} */
             const read = y => exact(u(31), i, `${base}.index`, k => call('Containers', 'item', [y, k]))
             return ok(ks.length === held.length ? read(x) : cast(only(any, ...ks), x, `${base}.${ks.length === 1 ? ks[0] : 'item'}`, read))
+        }
+        case 'key': {
+            if (!held.includes('object')) { return no(`key of ${show(type)}: key takes an object`) }
+            if (!isFloat(at)) { return no(`key at ${show(at)} is not in this slice`) }
+            /** @type {(y: Term) => Term} */
+            const read = y => exact(u(31), i, `${base}.index`, k => call('Containers', 'key', [y, k]))
+            return ok(as('object', read))
         }
         case 'find': {
             if (!held.includes('object')) { return no(`find of ${show(type)}: find takes an object`) }

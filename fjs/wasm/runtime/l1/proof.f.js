@@ -1,7 +1,9 @@
 import { assert, assertEq, assertStructurallySame } from '../../../asserts/module.f.js'
 import {
     call, get, objectSpread, toIterable,
-    at, charCodeAt, entry as l1Entry, every, filter, hasEntry as l1HasEntry, refMapRead, refMapWrite, requireObjectCoercible, toIntegerOrInfinity,
+    at, charCodeAt, entry as l1Entry, every, filter, hasEntry as l1HasEntry, refMapRead, refMapWrite, requireObjectCoercible,
+    objectKeys, objectValues, objectEntries, objectFromEntries, objectIs, numberIsFinite, numberIsNaN, numberIsInteger,
+    numberIsSafeInteger, mathAbs, mathTrunc, mathFloor, mathCeil, mathMax, mathMin, fromCharCode, toIntegerOrInfinity,
     add, bitwiseAnd, divide, greaterThan, greaterThanOrEqual, lessThan, lessThanOrEqual, multiply, negate, remainder,
     number, shiftRight, subtract,
     functionText, stringEquals, stringLess, strictEquals, toBoolean, toNumber, toNumeric,
@@ -9,6 +11,8 @@ import {
 } from './module.f.js'
 import { entry, hasEntry } from '../../../types/object/entry/module.f.js'
 import { empty } from '../../../types/ref_map/module.f.js'
+import { runtime } from '../../../js/runtime/module.f.js'
+import { error } from './error/module.f.js'
 import { structurallySame } from '../../../types/object/structurally_same/module.f.js'
 
 /** A function value. @type {(a: unknown) => unknown} */
@@ -335,9 +339,75 @@ export const proof = {
         // a read answers the map it reads
         assertEq(ours(f)[1], ours)
     },
+    // The statics a program binds answer as JavaScript's own: by `Object.is` for numbers, and by content else.
+    statics: () => {
+        /** @type {(x: unknown, y: unknown, name: string) => void} */
+        const same = (x, y, name) => assert(typeof x === 'number' ? Object.is(x, y) : structurallySame(x, y), name)
+        const numbers = /** @type {const} */ ([...convertible.filter(v => typeof v !== 'object' || v === null), 0.5, -0.5, 1.5, -2.5, 2.5, 1e300, -1e-300, 4503599627370495.5, 9007199254740991, 9007199254740992, -9007199254740991])
+        for (const v of [...values, ...numbers]) {
+            const name = String(v)
+            if (v !== undefined && v !== null) {
+                same(objectKeys(v), Object.keys(/** @type {object} */ (v)), name)
+                same(objectValues(v), Object.values(/** @type {object} */ (v)), name)
+                same(objectEntries(v), Object.entries(/** @type {object} */ (v)), name)
+            }
+            same(numberIsFinite(v), Number.isFinite(v), name)
+            same(numberIsNaN(v), Number.isNaN(v), name)
+            same(numberIsInteger(v), Number.isInteger(v), name)
+            same(numberIsSafeInteger(v), Number.isSafeInteger(v), name)
+            if (typeof v !== 'bigint') {
+                same(mathAbs(v), Math.abs(/** @type {number} */ (v)), name)
+                same(mathTrunc(v), Math.trunc(/** @type {number} */ (v)), name)
+                same(mathFloor(v), Math.floor(/** @type {number} */ (v)), name)
+                same(mathCeil(v), Math.ceil(/** @type {number} */ (v)), name)
+            }
+            for (const w of values) { same(objectIs(v, w), Object.is(v, w), `${name} ${String(w)}`) }
+        }
+        /** @type {readonly (readonly unknown[])[]} */
+        const lists = [[], [1], [NaN, 1], [1, NaN], [0, -0], [-0, 0], [-0], [Infinity, -Infinity, 3], [-1, '2', true], [{ valueOf: () => 4 }, 3]]
+        for (const l of lists) {
+            const name = l.map(x => String(x)).join()
+            same(mathMax(l), Math.max(.../** @type {readonly number[]} */ (l)), name)
+            same(mathMin(l), Math.min(.../** @type {readonly number[]} */ (l)), name)
+            same(fromCharCode(l), String.fromCharCode(.../** @type {number[]} */ (l)), name)
+        }
+        same(fromCharCode([0x1_0041, -1, 65.9, 'x']), String.fromCharCode(0x1_0041, -1, 65.9, NaN), 'units')
+        const codes = /** @type {const} */ ([[0x61, 0x62], [0xd83d, 0xde00], [0x1_0061], [-0x1_0000 - 1], [65535.9], [0x7fff_ffff * 4 + 3], ...convertible.map(n => [n])])
+        for (const c of codes) { same(fromCharCode(c), String.fromCharCode(.../** @type {number[]} */ (c)), 'codes') }
+        const receiving = /** @type {const} */ ([[1, undefined, 'x'], '\u{1F600}', { a: 1, u: undefined, 0: 2 }, { 1: 'b', a: 2, 0: 'a' }, 0n, f])
+        for (const r of receiving) { same(objectEntries(r), Object.entries(/** @type {object} */ (r)), 'receivers') }
+        const pairsOf = /** @type {const} */ ([[], [['a', 1], ['b', 2], ['a', 3]], [[1, 'x'], [-0, 'z']], [{ 0: 'k', 1: 'v' }], [[]], [['k']], [[true, 1], [null, 2], [undefined, 3], [5n, 4], [1.5, 5]]])
+        for (const e of pairsOf) { same(objectFromEntries(e), Object.fromEntries(/** @type {never} */ (e)), `${e.length} entries`) }
+    },
+    // `objectFromEntries` answers what the common runtime's `Object.fromEntries` body answers, and throws its
+    // texts (in `throw` below) of a value that is not an array and of an entry that is not an object.
+    fromEntriesAsRuntime: () => {
+        const fromEntries = /** @type {(v: unknown) => unknown} */ (runtime.static('Object.fromEntries'))
+        const inputs = /** @type {readonly unknown[]} */ ([
+            [], [['a', 1], ['b', 2], ['a', 3]], [[1, 'x'], [-0, 'z']], [{ 0: 'k', 1: 'v' }], [[]], [['k']],
+            [[true, 1], [null, 2], [undefined, 3], [5n, 4], [1.5, 5]],
+            [f], [[f, 1]], [[[1, [2, 3]], 'a']], [[{}, 'o']], [[{ toString: () => 'k' }, 1]], [{ 0: 'k' }, { 1: 'v' }],
+        ])
+        for (const v of inputs) { assert(structurallySame(objectFromEntries(v), fromEntries(v)), String(v)) }
+        assertEq(error.fromEntriesNotAnArray, 'Object.fromEntries: not an array')
+        assertEq(error.fromEntriesEntry, 'Object.fromEntries: an entry is not an object')
+    },
     throw: {
         entryUndefined: () => { l1Entry(undefined, 'a') },
         refMapKey: () => { refMapWrite(undefined, 1, 'a') },
+        objectKeysNull: () => { objectKeys(null) },
+        objectValuesUndefined: () => { objectValues(undefined) },
+        objectEntriesNull: () => { objectEntries(null) },
+        objectFromEntriesNumber: () => { objectFromEntries(1) },
+        objectFromEntriesItem: () => { objectFromEntries([1]) },
+        objectFromEntriesString: () => { objectFromEntries(['ab']) },
+        objectFromEntriesEmptyString: () => { objectFromEntries('') },
+        objectFromEntriesObject: () => { objectFromEntries({ 0: ['a', 1] }) },
+        objectFromEntriesNull: () => { objectFromEntries([null]) },
+        objectFromEntriesObjectKeyThrows: () => { objectFromEntries([[{ toString: () => ({}) }, 1]]) },
+        mathMaxBigint: () => { mathMax([1n]) },
+        fromCharCodeNotArray: () => { fromCharCode(0x61) },
+        fromCharCodeBigInt: () => { fromCharCode([1n]) },
         entryNull: () => { l1Entry(null, 'a') },
         hasEntryNull: () => { l1HasEntry(null, 'a') },
         entryKey: () => { l1Entry({}, { toString: () => ({}), valueOf: () => ({}) }) },

@@ -11,6 +11,11 @@
  * Only the cases L1 throws so far are here. A case joins with its first
  * throw.
  *
+ * A static that NaNVM never threw for, as `Object.fromEntries`, throws what
+ * the common [runtime](../../../../js/runtime/module.f.js) throws, whose body
+ * its L1 body substitutes for: its entries, which the proof names, copy
+ * that text instead.
+ *
  * @module
  */
 
@@ -26,4 +31,6 @@ export const error = /** @type {const} */ ({
     divisionByZero: 'RangeError: Division by zero',
     bigintTooLarge: 'RangeError: Maximum BigInt size exceeded',
     referenceMapKey: 'TypeError: a reference map key is an object or a function',
+    fromEntriesNotAnArray: 'Object.fromEntries: not an array',
+    fromEntriesEntry: 'Object.fromEntries: an entry is not an object',
 })

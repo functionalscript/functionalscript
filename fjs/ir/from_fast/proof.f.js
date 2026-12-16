@@ -1962,7 +1962,7 @@ export const proof = {
         assertEq(assertError(over(only([['v', string], ['i', f64]], any), `${imports}export const f = (v, i) => item(v, i)`)), 'f: item of any.only(string): item takes an array or an object')
         assertEq(assertError(over(only([['v', any]], any), `${imports}export const f = v => item(v, v)`)), 'f: item at any is not in this slice')
         // What the view does not read.
-        assertEq(assertError(over(fvi, "import { key } from '../l0/module.f.js'\nexport const f = (v, i) => key(v, i)")), 'f: key of L0 is not in this slice')
+        assertEq(assertError(over(fvi, "import { asBigInt } from '../l0/module.f.js'\nexport const f = (v, i) => asBigInt(v)")), 'f: asBigInt of L0 is not in this slice')
         assertEq(assertError(over(only([['v', any], ['i', f64]], string), `${imports}export const f = (v, i) => substring(v, i)`)), 'f: substring takes 3 arguments, not 2')
         assertEq(assertError(over(fv, `${imports}export const f = v => unit(v)`)), 'f: unit takes 2 arguments, not 1')
         assertEq(assertError(over(fv, `${imports}export const f = v => unit(v, 1n)`)), 'f: unit at int(1, 1) is not in this slice')

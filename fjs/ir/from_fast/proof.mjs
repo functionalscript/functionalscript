@@ -55,7 +55,9 @@
 import { readFileSync } from 'node:fs'
 import { assert, assertEq, assertOk, assertStructurallySame } from '../../asserts/module.f.js'
 import {
-    add, at as l1At, bitwiseAnd, call as l1Call, charCodeAt, entry as l1Entry, every, filter, hasEntry as l1HasEntry, refMapRead, refMapWrite, requireObjectCoercible, toIntegerOrInfinity, divide, functionText, get as l1GetFn, greaterThan, greaterThanOrEqual, lessThan, lessThanOrEqual,
+    add, at as l1At, bitwiseAnd, call as l1Call, charCodeAt, entry as l1Entry, every, filter, hasEntry as l1HasEntry, refMapRead, refMapWrite, requireObjectCoercible,
+    objectKeys, objectValues, objectEntries, objectFromEntries, objectIs, numberIsFinite, numberIsNaN, numberIsInteger,
+    numberIsSafeInteger, mathAbs, mathTrunc, mathFloor, mathCeil, mathMax, mathMin, fromCharCode, toIntegerOrInfinity, divide, functionText, get as l1GetFn, greaterThan, greaterThanOrEqual, lessThan, lessThanOrEqual,
     multiply, negate, number, objectSpread, remainder, shiftRight, strictEquals, stringEquals, stringIndex, stringLess, subtract, toBoolean,
     toIterable, toNumber, toNumeric, toPrimitive, toPropertyKey, toString as l1ToString, typeOf,
 } from '../../wasm/runtime/l1/module.f.js'
@@ -80,6 +82,8 @@ import * as builds from './builds.f.js'
 import * as closures from './closures.f.js'
 import * as entryPrograms from './entries.f.js'
 import * as refMapPrograms from './refmaps.f.js'
+import * as staticPrograms from './statics.f.js'
+import { runtime as jsRuntime } from '../../js/runtime/module.f.js'
 import * as spreads from './spreads.f.js'
 import * as programs from './programs.f.js'
 import * as records from './records.f.js'
@@ -175,6 +179,16 @@ const fromEntries = (debug = false) => assertOk(lifetime(fromText(new URL('./ent
 
 /** The programs of the helper `refMap`, lowered as the programs are. @type {(debug?: boolean) => Module} */
 const fromRefMaps = (debug = false) => assertOk(lifetime(fromText(new URL('./refmaps.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
+
+/**
+ * The originals of the statics' programs, but `fromEntries`, whose twin is
+ * the language's `Object.fromEntries`, the common runtime's body, where
+ * JavaScript's iterates a string and throws errors of its own.
+ */
+const staticTwins = /** @type {const} */ ({ ...staticPrograms, fromEntries: (/** @type {unknown} */ e) => /** @type {(v: unknown) => unknown} */ (jsRuntime.static('Object.fromEntries'))(e) })
+
+/** The programs of the statics, lowered as the programs are. @type {(debug?: boolean) => Module} */
+const fromStatics = (debug = false) => assertOk(lifetime(fromText(new URL('./statics.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 
 /** The closures of slice 11b, lowered as the programs are. @type {(debug?: boolean) => Module} */
 const fromClosures = (debug = false) => assertOk(lifetime(fromText(new URL('./closures.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
@@ -1677,6 +1691,22 @@ export const proof = {
             hasEntry: plain(l1HasEntry),
             refMapRead: boxed(refMapRead),
             refMapWrite: boxed(refMapWrite),
+            objectKeys: boxed(objectKeys),
+            objectValues: boxed(objectValues),
+            objectEntries: boxed(objectEntries),
+            objectFromEntries: boxed(objectFromEntries),
+            objectIs: plain(objectIs),
+            numberIsFinite: plain(numberIsFinite),
+            numberIsNaN: plain(numberIsNaN),
+            numberIsInteger: plain(numberIsInteger),
+            numberIsSafeInteger: plain(numberIsSafeInteger),
+            mathAbs: plain(mathAbs),
+            mathTrunc: plain(mathTrunc),
+            mathFloor: plain(mathFloor),
+            mathCeil: plain(mathCeil),
+            mathMax: plain(mathMax),
+            mathMin: plain(mathMin),
+            fromCharCode: boxed(fromCharCode),
         }
         // The values and keys of the parity table, which
         // `../../wasm/runtime/l1/parity/proof.mjs` runs against the
@@ -1748,6 +1778,22 @@ export const proof = {
                 ...values.map(k => [{ any: undefined }, { any: k }, { any: 1 }]),
                 ...values.filter(k => typeof k === 'object' && k !== null).map(k => [{ any: [k, 1, undefined, undefined] }, { any: k }, { any: 'b' }]),
             ],
+            objectKeys: one(values),
+            objectValues: one(values),
+            objectEntries: one(values),
+            objectFromEntries: one([...values, [['a', 1], ['b', [2]], ['a', 3]], [[1, 'x'], { 0: 'k', 1: 'v' }], [[true, 1], [null, 2]], [1], [f], [[[1], 2]]]),
+            objectIs: pairs,
+            numberIsFinite: one(values),
+            numberIsNaN: one(values),
+            numberIsInteger: one(values),
+            numberIsSafeInteger: one(values),
+            mathAbs: one(values),
+            mathTrunc: one(values),
+            mathFloor: one(values),
+            mathCeil: one(values),
+            mathMax: one([[], [1, NaN], [0, -0], [-0, 0], ...values.map(v => [v, 1])]),
+            mathMin: one([[], [1, NaN], [0, -0], [-0, 0], ...values.map(v => [v, 1])]),
+            fromCharCode: one([[], [0x1_0041, -1, 65.9, 'x'], ...values.map(v => [v])]),
         }, ['divide', 'remainder'])
     },
     // Slice 11a: every export of the programs, of `any` alone, and the
@@ -1843,6 +1889,9 @@ export const proof = {
     // at address 0, which `same` tells apart.
     refMapsRun: () => runPrograms(fromRefMaps(), refMapPrograms, ['setRead']),
     refMapsRunDebug: () => runPrograms(fromRefMaps(true), refMapPrograms, ['setRead']),
+    // The statics as a program calls them and reads them as values, with release and debug heaps alike.
+    staticsRun: () => runPrograms(fromStatics(), staticTwins, ['properties', 'fromEntries', 'maths', 'units', 'asValues']),
+    staticsRunDebug: () => runPrograms(fromStatics(true), staticTwins, ['properties', 'fromEntries', 'maths', 'units', 'asValues']),
     // Slice 11c: every export of the spreads, each against JavaScript.
     spreads: () => {
         const m = fromSpreads()

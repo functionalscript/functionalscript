@@ -29,6 +29,7 @@ export type _Meaning =
     | readonly ['closure', FastFunction, name: string]
     | readonly ['module', FastFunction]
     | readonly ['op', OpName]
+    | readonly ['static', id: string]
     | readonly ['l0', name: string]
     | readonly ['native', name: string]
     | readonly ['errors', table: _Errors]
@@ -54,6 +55,7 @@ export type _Global =
     | readonly ['function', FastFunction]
     | readonly ['args']
     | readonly ['op', OpName]
+    | readonly ['static', id: string]
     | readonly ['constant', Value]
     | _Import
 

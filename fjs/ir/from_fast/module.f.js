@@ -204,6 +204,34 @@ import { aligned, binary, bind, calleeOf, calling, comparable, completes, condit
 /** The static functions that are operators of the IR. @type {(id: string) => OpName | null} */
 const staticOp = id => id === 'Math.sqrt' ? 'sqrt' : id === 'Math.abs' ? 'abs' : null
 
+/**
+ * The statics that a program binds to a body of L1, called or read as a
+ * value: each with the body's name, the function's `length`, and whether
+ * the body takes the arguments as an array, as L1's variadic operations
+ * take them.
+ *
+ * @type {readonly (readonly [id: string, body: string, length: bigint, variadic: boolean])[]}
+ */
+const boundStatics = [
+    ['Object.keys', 'objectKeys', 1n, false], ['Object.values', 'objectValues', 1n, false],
+    ['Object.entries', 'objectEntries', 1n, false], ['Object.fromEntries', 'objectFromEntries', 1n, false],
+    ['Object.is', 'objectIs', 2n, false],
+    ['Number.isFinite', 'numberIsFinite', 1n, false], ['Number.isNaN', 'numberIsNaN', 1n, false],
+    ['Number.isInteger', 'numberIsInteger', 1n, false], ['Number.isSafeInteger', 'numberIsSafeInteger', 1n, false],
+    ['Math.abs', 'mathAbs', 1n, false], ['Math.trunc', 'mathTrunc', 1n, false], ['Math.floor', 'mathFloor', 1n, false],
+    ['Math.ceil', 'mathCeil', 1n, false], ['Math.max', 'mathMax', 2n, true], ['Math.min', 'mathMin', 2n, true],
+    ['String.fromCharCode', 'fromCharCode', 1n, true],
+]
+
+/** The language's helpers and statics that a program binds to L1's bodies, called or read as a value. */
+const boundHelpers = /** @type {const} */ (['entry', 'hasEntry', 'refMap', ...boundStatics.map(([id]) => id)])
+
+/** The `length` of a bound helper or static: `2` for each helper. @type {(id: string) => bigint} */
+const helperLength = id => boundStatics.find(([k]) => k === id)?.[2] ?? 2n
+
+/** The static that a value is, where it is one that {@link boundStatics} binds. @type {(v: Value) => string | null} */
+const boundStaticOf = v => v instanceof Array && v.length === 1 && boundStatics.some(([id]) => id === v[0]) ? /** @type {string} */ (v[0]) : null
+
 /** The operator of the IR that a value is, where it is a static function that is one. @type {(v: Value) => OpName | null} */
 const staticOf = v => v instanceof Array && v.length === 1 ? staticOp(v[0]) : null
 
@@ -269,6 +297,8 @@ const statement = (lowerValue, lowerBlock, scope, s, tail, rest) => {
             }
             const op = staticOf(v)
             if (op !== null) { return rest(standsFor(scope, b, ['op', op])) }
+            const bound = boundStaticOf(v)
+            if (bound !== null) { return rest(standsFor(scope, b, ['static', bound])) }
             const c = firstCast(scope, v)
             return c instanceof Array ? narrow(scope, c, next => statement(lowerValue, lowerBlock, next, s, tail, rest)) : bind(scope, b, lowerValue(scope, v), rest)
         }
@@ -963,6 +993,41 @@ const methodCall = (lowerValue, scope, receiver, name, items) => {
 }
 
 /**
+ * The body of L1 that a call of a static calls directly, where the
+ * callee is a static that {@link boundStatics} binds, whose body the
+ * program has, and the call gives it its arguments one by one: as many
+ * as the body takes, or any number for a variadic one. Else `null`, and
+ * the call is one of the static's value.
+ *
+ * @type {(scope: _Scope, callee: Value, items: readonly Item<Value>[]) => readonly [name: string, variadic: boolean] | null}
+ */
+const staticBody = (scope, callee, items) => {
+    const bound = callee instanceof Array && callee.length === 1 ? boundStatics.find(([id]) => id === callee[0]) : undefined
+    if (bound === undefined) { return null }
+    const [, body, , variadic] = bound
+    const name = `l1.${body}`
+    const f = scope.ir.functions.find(([k]) => k === name)
+    return f === undefined || items.some(isSpread) || (!variadic && f[1].params.length !== items.length) ? null : [name, variadic]
+}
+
+/**
+ * A call of a static's body, {@link staticBody}: its arguments each boxed
+ * as `any`, or for a variadic one an array of them, as L1's variadic
+ * operations take them.
+ *
+ * @type {(lowerValue: _LowerValue, scope: _Scope, bound: readonly [name: string, variadic: boolean], items: readonly Item<Value>[]) => Result<Term, string>}
+ */
+const staticCall = (lowerValue, scope, [name, variadic], items) => {
+    if (variadic) {
+        const args = arrayOf(lowerValue, scope, items)
+        return args[0] === 'error' ? args : ok(call('self', name, [args[1]]))
+    }
+    // A static that is not variadic has a body only for a call without a spread, {@link staticBody}.
+    const xs = values(lowerValue, scope, /** @type {readonly Value[]} */ (items))
+    return xs[0] === 'error' ? xs : ok(call('self', name, boxedFor(scope, name, xs[1])))
+}
+
+/**
  * A call of a function of the module, of a static function that is an
  * operator, of a function of the L0 view or of L1's native rows, of a
  * function value, or of a function that the function defines or that the
@@ -978,6 +1043,13 @@ const callTerm = (lowerValue, scope, callee, items) => {
     if (m === null && read !== null && typeof read[2] === 'string' && methods.includes(read[2]) && l1Of(scope, read[2]) !== null) {
         return methodCall(lowerValue, scope, read[1], read[2], items)
     }
+    const bound = m === null ? staticBody(scope, callee, items) : m[0] === 'static' ? staticBody(scope, /** @type {Value} */ ([m[1]]), items) : null
+    if (bound !== null) { return staticCall(lowerValue, scope, bound, items) }
+    if (m !== null && m[0] === 'static') {
+        // A static that the program has no body for is refused as such, before the call of its value.
+        const v = lowerValue(scope, /** @type {Value} */ ([m[1]]))
+        return v[0] === 'error' ? v : valueCall(lowerValue, scope, callee, items)
+    }
     if (m === null || m[0] === 'local' || m[0] === 'term') { return valueCall(lowerValue, scope, callee, items) }
     if (m[0] === 'refused') { return no(m[1]) }
     if (m[0] === 'errors') { return no("a call of L1's error table is not in this slice") }
@@ -991,10 +1063,20 @@ const callTerm = (lowerValue, scope, callee, items) => {
         case 'module': { return inline(lowerValue, scope, m[1], vs, scope.module) }
         default: {
             const xs = values(lowerValue, scope, vs)
-            return xs[0] === 'error' ? xs : ok(m[0] === 'function' ? call('self', m[1], boxedFor(scope, m[1], xs[1])) : ['op', m[1], xs[1]])
+            if (xs[0] === 'error') { return xs }
+            if (m[0] === 'function') { return ok(call('self', m[1], boxedFor(scope, m[1], xs[1]))) }
+            // An operator of the IR takes floats: a static's argument of another type calls the static's body, where L1 has one.
+            const body = boundStatics.find(([id]) => staticOp(id) === m[1])?.[1]
+            const name = body === undefined ? null : `l1.${body}`
+            const floating = xs[1].every(x => {
+                const t = typeOf(scope.ir)(x)
+                return t[0] === 'ok' && isFloat(t[1])
+            })
+            return ok(floating || name === null || !scope.ir.functions.some(([k]) => k === name) ? ['op', m[1], xs[1]] : call('self', name, boxedFor(scope, name, xs[1])))
         }
     }
 }
+
 
 /**
  * `a > b` as `lt(b, a)`, and `a >= b` as `le(b, a)`, with `a` still done
@@ -1085,6 +1167,7 @@ const named = (lowerValue, scope, m) => {
         : m[0] === 'closure' ? ok(get(m[2]))
         : m[0] === 'inline' ? lift(lowerValue, scope, m[1])
         : m[0] === 'module' ? shared(lowerValue, scope, m[1])
+        : m[0] === 'static' ? lowerValue(scope, /** @type {Value} */ ([m[1]]))
         : no('a function as a value is not in this slice')
 }
 
@@ -1175,9 +1258,6 @@ const rowOf = (lowerValue, op, row, scope, vs) => {
     return xs[0] === 'error' ? xs : numberRow(op, row)(scope, xs[1])
 }
 
-/** The language's helpers that a program binds to L1's body of the same name, called or read as a value. */
-const boundHelpers = /** @type {const} */ (['entry', 'hasEntry', 'refMap'])
-
 /** The lifted code of a helper that a program binds. @type {(id: string) => string} */
 const helperCodeOf = id => `#helper.${id}`
 
@@ -1191,12 +1271,13 @@ const argOf = j => {
 }
 
 /**
- * The bodies of L1 that a bound helper calls: `entry` and `hasEntry` their
- * own, and `refMap` those that read and set a map's trie.
+ * The bodies of L1 that a bound helper or static calls: `entry` and
+ * `hasEntry` their own, `refMap` those that read and set a map's trie,
+ * and a static the one {@link boundStatics} names.
  *
  * @type {(id: string) => readonly string[]}
  */
-const helperBodies = id => id === 'refMap' ? ['refMapRead', 'refMapWrite'] : [id]
+const helperBodies = id => id === 'refMap' ? ['refMapRead', 'refMapWrite'] : [boundStatics.find(([k]) => k === id)?.[1] ?? id]
 
 /**
  * The frame of a bound helper's one value: `refMap`'s, the empty map, holds
@@ -1237,15 +1318,21 @@ const refMapCode = how => {
 }
 
 /**
- * The lifted code of a helper that a program binds to L1's function `l1.id`
- * of two parameters: each parameter an item of `#args`, `undefined` past
- * its length, as a closure's code reads them, and L1's answer, boxed as
- * `any`; `refMap`'s is {@link refMapCode}.
+ * The lifted code of a helper or a static that a program binds to L1's
+ * function `body` of `params`: each parameter an item of `#args`,
+ * `undefined` past its length, as a closure's code reads them, or `#args`
+ * itself for a variadic static, and L1's answer, boxed as `any`;
+ * `refMap`'s is {@link refMapCode}.
  *
- * @type {(id: string, result: Type, how: ArrayBuilder) => Fn}
+ * @type {(id: string, body: Signature, how: ArrayBuilder) => Fn}
  */
-const helperCode = (id, result, how) => id === 'refMap' ? refMapCode(how)
-    : fn([['#self', func], ['#args', array]], any, assertNotNullish(asAny(result, call('self', `l1.${id}`, [argOf(0n), argOf(1n)]))))
+const helperCode = (id, body, how) => {
+    if (id === 'refMap') { return refMapCode(how) }
+    const bound = boundStatics.find(([k]) => k === id)
+    const name = bound?.[1] ?? id
+    const args = bound?.[3] === true ? [get('#args')] : body.params.map((_, j) => argOf(BigInt(j)))
+    return fn([['#self', func], ['#args', array]], any, assertNotNullish(asAny(body.result, call('self', `l1.${name}`, args))))
+}
 
 /** @type {_LowerValue} */
 const value = (scope, v) => {
@@ -1357,12 +1444,12 @@ const value = (scope, v) => {
         case '>=': { return viaL1(value, scope, 'greaterThanOrEqual', numeric, [v[1], v[2]], flipped(le)) ?? swapped(value, scope, le, v[1], v[2]) }
         case '===': { return viaL1(value, scope, 'strictEquals', comparable, [v[1], v[2]], (xs, ts) => ok(sameTerm(xs[0], xs[1], ts, false))) ?? same(value, scope, v[1], v[2], false) }
         case '!==': { return viaL1(value, scope, 'strictEquals', comparable, [v[1], v[2]], (xs, ts) => ok(sameTerm(xs[0], xs[1], ts, true)), not) ?? same(value, scope, v[1], v[2], true) }
-        case 'entry': case 'hasEntry': case 'refMap': {
-            // The language's helper as a value: the module's one function value of L1's body.
+        default: {
+            if (!boundHelpers.includes(v[0])) { return no(`${v[0]} is not in this slice`) }
+            // The language's helper or static as a value: the module's one function value of L1's body.
             const c = constant('self', helperValueOf(v[0]))
             return typeOf(scope.ir)(c)[0] === 'ok' ? ok(c) : no(`${v[0]} is not in this slice`)
         }
-        default: { return no(`${v[0]} is not in this slice`) }
     }
 }
 
@@ -1601,6 +1688,7 @@ const globals = (source, imports, wrapped) => {
             : s[2] instanceof Array && s[2][0] === 'function' ? ['function', s[2][1]]
             : aliases.includes(s[1]) || slots.some(([b]) => b === s[1]) ? ['args']
             : op !== null ? ['op', op]
+            : boundStaticOf(s[2]) !== null ? ['static', /** @type {string} */ (boundStaticOf(s[2]))]
             : importOf(s[2]) ?? ['constant', s[2]]
         return results(s).map(b => /** @type {const} */ ([b, g]))
     })
@@ -1819,7 +1907,7 @@ export const lower = (signatures, runtime = null) => ({ statements, exit }, impo
     const helpersBound = l1 === null ? [] : boundHelpers.flatMap(id => {
         const bodies = helperBodies(id).map(k => l1.functions.find(([x]) => x === k)?.[1])
         const body = bodies[0]
-        return body === undefined || bodies.some(f => f === undefined) ? [] : [/** @type {const} */ ([id, helperCode(id, body.result, arrayBuilderOf(interfaces))])]
+        return body === undefined || bodies.some(f => f === undefined) ? [] : [/** @type {const} */ ([id, helperCode(id, body, arrayBuilderOf(interfaces))])]
     })
     // A recursive module helper has both a direct call target and a single
     // shared function value. Export signatures and recursive groups do not.
@@ -1879,7 +1967,7 @@ export const lower = (signatures, runtime = null) => ({ statements, exit }, impo
     }])])
     const helperConstants = helpersBound.map(([id]) => /** @type {const} */ ([helperValueOf(id), {
         type: func,
-        value: call('Functions', 'make_function', [codeOf(helperCodeOf(id)), helperFrame(id, frames), n(2n), constant('Any', 'undefined')]),
+        value: call('Functions', 'make_function', [codeOf(helperCodeOf(id)), helperFrame(id, frames), n(helperLength(id)), constant('Any', 'undefined')]),
     }]))
     /** @type {_Context['constants']} */
     const sharedTypes = [...sharedConstants, ...helperConstants].map(([name, { type }]) => /** @type {const} */ ([name, type]))
