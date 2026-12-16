@@ -295,7 +295,11 @@ export const loopTerm = (lowerValue, lowerBlock, scope, { target, parameters, in
     // a local holds a `continue` of a wider value, is lowered widened as well.
     const open = { ...ir, labels: [...labels, /** @type {const} */ ([outOf(label), ['open']])] }
     /** Whether the checker takes a lowered loop. @type {(r: Result<Term, string>) => boolean} */
-    const taken = r => r[0] === 'ok' && typeOf(open)(r[1])[0] === 'ok'
+    const taken = ([tag, x]) => {
+        if (tag !== 'ok') { return false }
+        const [checked] = typeOf(open)(x)
+        return checked === 'ok'
+    }
     const leave = okThen(left(scope, outOf(label), 'a loop whose breaks before the end of its body'))
     const first = lowered(wide, firsts)
     const widened = wide.map(unnarrowed)
