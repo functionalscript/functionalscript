@@ -1081,3 +1081,38 @@ export const fromCharCode = args => {
     const a = asArray(args)
     return join(buildArray(length(a), 0, i => i + 1, i => fromUnit(uint16(toNumber(item(a, i))))), '')
 }
+
+// The common runtime's bodies, which a program binds
+
+/**
+ * The rest of a fold from item `i` of `items`, of which there are `n`,
+ * with `state` so far: {@link tryFold}'s loop, a call of itself last, so
+ * that it is one, and its state a value of `any`, which no record of a
+ * loop holds.
+ *
+ * @type {(step: unknown, complete: unknown, items: readonly unknown[], n: number, i: number, state: unknown) => unknown}
+ */
+const foldFrom = (step, complete, items, n, i, state) => {
+    if (i >= n) { return call(complete, [state]) }
+    const iteration = call(step, [item(items, i), state])
+    const next = get(iteration, '1')
+    if (toBoolean(get(iteration, '0'))) { return next }
+    return foldFrom(step, complete, items, n, i + 1, next)
+}
+
+/**
+ * The common runtime's `tryFold`
+ * ([`fjs/js/runtime`](../../../js/runtime/module.f.js)), the fold that a
+ * source `for...of` the compiler does not recover as a loop is: `state`
+ * from `initial` threaded through each item of `source`, an array or a
+ * string's code points, by `step`, which answers `[false, state]` to go on
+ * or `[true, result]` to answer `result` at once; `complete` of the last
+ * state where no step stops. A source of any other kind throws, as its
+ * spread does.
+ *
+ * @type {(step: unknown, complete: unknown, source: unknown, initial: unknown) => unknown}
+ */
+export const tryFold = (step, complete, source, initial) => {
+    const items = toIterable(source)
+    return foldFrom(step, complete, items, length(items), 0, initial)
+}

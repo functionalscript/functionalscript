@@ -3,7 +3,7 @@ import {
     call, get, objectSpread, toIterable,
     at, charCodeAt, entry as l1Entry, every, filter, hasEntry as l1HasEntry, refMapRead, refMapWrite, requireObjectCoercible,
     objectKeys, objectValues, objectEntries, objectFromEntries, objectIs, numberIsFinite, numberIsNaN, numberIsInteger,
-    numberIsSafeInteger, mathAbs, mathTrunc, mathFloor, mathCeil, mathMax, mathMin, fromCharCode, toIntegerOrInfinity,
+    numberIsSafeInteger, mathAbs, mathTrunc, mathFloor, mathCeil, mathMax, mathMin, fromCharCode, tryFold, toIntegerOrInfinity,
     add, bitwiseAnd, divide, greaterThan, greaterThanOrEqual, lessThan, lessThanOrEqual, multiply, negate, remainder,
     number, shiftRight, subtract,
     functionText, stringEquals, stringLess, strictEquals, toBoolean, toNumber, toNumeric,
@@ -80,6 +80,18 @@ const strings = values.filter(v => typeof v === 'string')
 
 /** `[x, y]` for every `x` and `y` of `list`, each pair in both orders and each value with itself. */
 const pairs = /** @type {<T>(list: readonly T[]) => readonly (readonly [T, T])[]} */ (list => list.flatMap(x => list.map(y => /** @type {const} */ ([x, y]))))
+
+/** A fold step that adds the item to the state. @type {(x: unknown, s: unknown) => readonly [boolean, unknown]} */
+const sum = (x, s) => [false, /** @type {number} */ (s) + /** @type {number} */ (x)]
+
+/** A fold step that stops at the first item above 2, else counts. @type {(x: unknown, s: unknown) => readonly [boolean, unknown]} */
+const firstBig = (x, s) => /** @type {number} */ (x) > 2 ? [true, ['found', x, s]] : [false, /** @type {number} */ (s) + 1]
+
+/** A fold's completion that tags its last state. @type {(s: unknown) => unknown} */
+const done = s => ['done', s]
+
+/** A fold step that appends the item to the state. @type {(x: unknown, s: unknown) => readonly [boolean, unknown]} */
+const collect = (x, s) => [false, [.../** @type {unknown[]} */ (s), x]]
 
 export const proof = {
     // `typeOf` is the `typeof` operator.
@@ -392,6 +404,15 @@ export const proof = {
         assertEq(error.fromEntriesNotAnArray, 'Object.fromEntries: not an array')
         assertEq(error.fromEntriesEntry, 'Object.fromEntries: an entry is not an object')
     },
+    // `tryFold` answers as the common runtime's body: a stop's result at once, else `complete` of the last state.
+    tryFold: () => {
+        assertStructurallySame(tryFold(sum, done, [1, 2, 3], 0), ['done', 6])
+        assertStructurallySame(tryFold(firstBig, done, [1, 5, 7], 0), ['found', 5, 1])
+        assertStructurallySame(tryFold(firstBig, done, [], 9), ['done', 9])
+        assertStructurallySame(tryFold(collect, done, 'a\u{1F600}', []), ['done', ['a', '\u{1F600}']])
+        // a truthy tag stops, as the runtime's `if` reads it
+        assertEq(tryFold(() => [1, 'one'], done, [0], 0), 'one')
+    },
     throw: {
         entryUndefined: () => { l1Entry(undefined, 'a') },
         refMapKey: () => { refMapWrite(undefined, 1, 'a') },
@@ -408,6 +429,8 @@ export const proof = {
         mathMaxBigint: () => { mathMax([1n]) },
         fromCharCodeNotArray: () => { fromCharCode(0x61) },
         fromCharCodeBigInt: () => { fromCharCode([1n]) },
+        tryFoldSource: () => { tryFold(f, f, 1, 0) },
+        tryFoldStep: () => { tryFold(1, f, [1], 0) },
         entryNull: () => { l1Entry(null, 'a') },
         hasEntryNull: () => { l1HasEntry(null, 'a') },
         entryKey: () => { l1Entry({}, { toString: () => ({}), valueOf: () => ({}) }) },
