@@ -987,7 +987,7 @@ export const proof = {
             'export f',
             '',
         ].join('\n'))
-        assertEq(assertError(over({}, 'export const f = a => (1n + 2n)(a)', programRuntime)), 'f: a call of int(3, 3) in a program is not in this slice: only one of any, a float or a boolean is')
+        assertOk(over({}, 'export const f = a => (1n + 2n)(a)', programRuntime))
         assertEq(program('import { asFunction } from \'../l0/module.f.js\'\nexport const f = g => asFunction(g)(1)'), [
             'const #n0: any.only(number) =',
             '    let #i0.x =',
@@ -1031,6 +1031,8 @@ export const proof = {
         ].join('\n'))
         // linkBrackets moves the export body to bracket.body.f; refusals still name the export.
         assertEq(refusedProgram('export const f = () => (1n + 2n)'), 'f: the body is int(3, 3), not any')
+        // a constant's read stays where it is boxed, so the constant and its `init`, which may throw, are kept
+        assertEq(program('const k = null.length ? 3n : 3n\nexport const f = a => [k, ...a]').includes('if eq(self.#c0, 3) then Any.stringToBigInt("3") else Any.stringToBigInt("3")'), true)
         // Two equal bigint arms merge as one integer type, and each arm is boxed where it answers.
         assertEq(program('export const f = a => a ? 1n : 1n').split('Any.stringToBigInt("1")').length, 3)
         // A constant that `init` computes is read as itself, so a throw in it is kept.
@@ -1075,14 +1077,14 @@ export const proof = {
         assertEq(assertError(over({}, 'export const f = a => ({ a: 1 }).b instanceof Array', programRuntime)), 'f: { a: f64c } has no field b')
         assertEq(assertError(over({}, 'export const f = a => ({ a: 1 }).b + a', programRuntime)), 'f: { a: f64c } has no field b')
         assertEq(assertError(over({}, 'export const f = a => ((1n + 2n) + a) - a', programRuntime)), 'f: add of int(3, 3) and any is not in this slice')
-        assertEq(assertError(over({}, 'export const f = o => (1n + 2n)?.length', programRuntime)), 'f: ?. of int(3, 3) is not in this slice')
-        assertEq(assertError(over({}, 'export const f = o => (1n + 2n)?.(1)', programRuntime)), 'f: ?.() of int(3, 3) is not in this slice')
-        assertEq(assertError(over({}, 'export const f = o => o?.f(1n + 2n)', programRuntime)), 'f: an argument of a call is a value of any, and argument 0 is int(3, 3)')
+        assertOk(over({}, 'export const f = o => (1n + 2n)?.length', programRuntime))
+        assertOk(over({}, 'export const f = o => (1n + 2n)?.(1)', programRuntime))
+        assertOk(over({}, 'export const f = o => o?.f(1n + 2n)', programRuntime))
         assertEq(assertError(over({}, 'export const f = o => ({ a: 1 }).b?.c', programRuntime)), 'f: { a: f64c } has no field b')
         assertEq(assertError(over({}, 'export const f = o => ((1n + 2n) + o)?.c', programRuntime)), 'f: add of int(3, 3) and any is not in this slice')
         assertEq(assertError(over({}, 'export const f = o => ((1n + 2n) + o)(1)', programRuntime)), 'f: add of int(3, 3) and any is not in this slice')
         assertEq(assertError(over({}, 'export const f = o => o?.f(...(1n + 2n))', programRuntime)), 'f: a spread of int(3, 3) is not in this slice')
-        assertEq(assertError(over({}, 'export const f = o => o.f?.(1n + 2n)', programRuntime)), 'f: an argument of a call is a value of any, and argument 0 is int(3, 3)')
+        assertOk(over({}, 'export const f = o => o.f?.(1n + 2n)', programRuntime))
         // A method's guarded call is L1's body of the method where the receiver is an array or a string, else the
         // guarded call of its member; the steps after it go on from either, and a receiver it refuses refuses it.
         const at = program('export const f = o => o.at?.(0)')
@@ -1262,7 +1264,7 @@ export const proof = {
             '',
         ].join('\n'))
         assertEq(assertError(over({}, 'export const f = o => !(1n + 2n)', programRuntime)), 'f: toBoolean of int(3, 3) is not in this slice')
-        assertEq(assertError(over({}, 'export const f = o => (1n + 2n)[0]', programRuntime)), 'f: a read of int(3, 3) at a number is not in this slice: only an array\'s is')
+        assertOk(over({}, 'export const f = o => (1n + 2n)[0]', programRuntime))
         assertEq(assertError(over({}, 'export const f = o => (1n + 2n).k', programRuntime)), 'f: .k of int(3, 3) is not in this slice')
         assertEq(program('export const f = o => (true)?.k'), [
             'fn f(p0: any) -> any =',
@@ -1472,7 +1474,7 @@ export const proof = {
         // A throw in `filter`'s callback would leave its mask's builder behind.
         assertEq(assertError(over({}, 'export const f = a => a.filter(x => { throw x })', programRuntime)), "f: a throw inside a callback of buildArray or buildObject is not in this slice: it would leave the builder of F0, which is linear, behind")
         // A receiver of no `any` is read and called as any callee is.
-        assertEq(assertError(over({}, 'export const f = () => (1n + 2n).at(0)', programRuntime)), 'f: .at of int(3, 3) is not in this slice')
+        assertOk(over({}, 'export const f = () => (1n + 2n).at(0)', programRuntime))
         assertEq(program('export const f = () => ({ at: 1 }).at(0)').includes('l1.call(self.#n0, Any.array_seal('), true)
         // A float receiver is boxed, and is never nullish.
         assertEq(program('export const f = () => (1.5).at(0)').includes('l1.at(self.#n0, self.#n1)'), true)
@@ -1481,7 +1483,7 @@ export const proof = {
         assertEq(assertError(over({}, 'export const f = s => s.at(({ a: 1 }).b)', programRuntime)), 'f: { a: f64c } has no field b')
         assertEq(assertError(over({}, 'export const f = s => s.charCodeAt()', programRuntime)), 'f: a call of the method charCodeAt with other than one argument is not in this slice')
         assertEq(assertError(over({}, 'export const f = s => s.at(...s)', programRuntime)), 'f: a call of the method at with other than one argument is not in this slice')
-        assertEq(assertError(over({}, 'export const f = s => s.at(1n + 2n)', programRuntime)), 'f: the argument of the method at is int(3, 3)')
+        assertOk(over({}, 'export const f = s => s.at(1n + 2n)', programRuntime))
         assertEq(assertError(over({}, 'export const f = s => s.at(2n ** 2n)', programRuntime)), 'f: ** is not in this slice')
         assertEq(assertError(over({}, 'export const f = () => (2n ** 2n).at(0)', programRuntime)), 'f: ** is not in this slice')
     },
@@ -1882,13 +1884,13 @@ export const proof = {
         // inlined, too few arguments for one with a rest parameter, and an export
         // with one, whose signature has no rest.
         assertEq(assertError(over({}, 'export const f = a => [...(1n + 2n)]', programRuntime)), 'f: a spread of int(3, 3) is not in this slice')
-        assertEq(assertError(over({}, 'export const f = a => [(1n + 2n), ...a]', programRuntime)), 'f: an item of an array is a value of any, and part 0 is int(3, 3)')
-        assertEq(assertError(over({}, 'export const f = a => ({ ...a, b: (1n + 2n) })', programRuntime)), 'f: a value of an object is a value of any, and part 1 is int(3, 3)')
+        assertOk(over({}, 'export const f = a => [(1n + 2n), ...a]', programRuntime))
+        assertOk(over({}, 'export const f = a => ({ ...a, b: (1n + 2n) })', programRuntime))
         assertEq(assertError(over({}, 'export const f = o => ({ [o]: 1, ...o })', programRuntime)), 'f: an entry of an object that is not a name and its value is not in this slice')
-        assertEq(assertError(over({}, 'export const f = a => (1n + 2n)(...a)', programRuntime)), 'f: a call of int(3, 3) in a program is not in this slice: only one of any, a float or a boolean is')
+        assertOk(over({}, 'export const f = a => (1n + 2n)(...a)', programRuntime))
         assertEq(assertError(over({}, 'const g = x => x\nexport const f = a => g(...a)', programRuntime)), 'f: a spread argument is not in this slice')
         assertEq(assertError(over({}, 'const g = (x, ...r) => r\nexport const f = () => g()', programRuntime)), 'f: a function that is inlined takes at least one argument, and its call gives 0')
-        assertEq(assertError(over({}, 'const g = (...r) => r\nexport const f = () => g(1n + 2n)', programRuntime)), 'f: an item of a rest parameter is a value of any, and item 0 is int(3, 3)')
+        assertOk(over({}, 'const g = (...r) => r\nexport const f = () => g(1n + 2n)', programRuntime))
         assertEq(assertError(over({}, 'export const f = (...r) => r', programRuntime)), 'f: a rest parameter is not in this slice')
         // A pure term that does not type-check, as a spread, an item beside one, a rest item and a callee, and a callee that
         // does not lower; and a program whose L1 has no toIterable.
@@ -2072,6 +2074,18 @@ export const proof = {
         const readOnly = /** @type {const} */ ({ ...programRuntime, l1: { ...standIn, functions: [...standIn.functions, /** @type {const} */ (['refMapRead', fn(two, any, get('root'))])] } })
         assertEq(assertError(over({}, text, readOnly)), 'f: #c0: refMap is not in this slice')
         assertEq(print(withoutLinkedAny(assertOk(over({}, 'export const f = k => k\n', withBodies)))).includes('#helper.refMap'), false)
+    },
+    // A record that a term reads, a loop's result here, is no value of `any`, wherever a program needs one.
+    unboxedRecord: () => {
+        /** @type {(tail: string, head?: string) => string} */
+        const refused = (tail, head = '') => assertError(over({}, `${head}export const f = a => { let r = { b: 1 }\n let i = 0\n while (i < 3) { r = { b: r.b + 1 }\n i = i + 1 }\n ${tail} }`, programRuntime))
+        assertEq(refused('return g(1, r)', 'const g = (...xs) => xs\n'), 'f: an item of a rest parameter is a value of any, and item 1 is { b: f64 }')
+        assertEq(refused('return [...a, r]'), 'f: an item of an array is a value of any, and part 1 is { b: f64 }')
+        assertEq(refused('return { ...a, x: r }'), 'f: a value of an object is a value of any, and part 1 is { b: f64 }')
+        assertEq(refused('return a(...a, r)'), 'f: an argument of a call is a value of any, and part 1 is { b: f64 }')
+        assertEq(refused('return r(...a)'), 'f: a call of { b: f64 } in a program is not in this slice: only one of any, a float or a boolean is')
+        assertEq(refused('return a.at(r)'), 'f: the argument of the method at is { b: f64 }')
+        assertEq(refused('return r?.b'), 'f: ?. of { b: f64 } is not in this slice')
     },
     // A record that a program boxes is the object that its literal is: a constant's, nested records too, built once
     // where an inlined function boxes its argument twice; a record of a field that is no pure value is refused.
