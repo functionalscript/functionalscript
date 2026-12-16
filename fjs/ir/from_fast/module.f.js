@@ -314,16 +314,15 @@ const defineGroup = (lowerValue, scope, f, members, rest) => {
     // a member's place is in the low 3 bits of its group's 8-aligned address, which `address` answers for it
     if (members.length > 8) { return refuse(scope)(`a group of ${members.length} functions is not in this slice: a group holds at most 8`) }
     const cs = members.map(m => assertNotNullish(scope.closureOf(m)))
-    const frame = lowerValue(scope, ['array', cs.flatMap(c => c.frame.map(({ value: v }) => v))])
-    if (frame[0] === 'error') { return frame }
     const { ir, depth } = scope
     const names = [`#${depth}`, ...members.map((_, k) => `#${depth + 1 + k}`)]
     /** @type {_Scope} */
     const inner = { ...scope, ir: { ...ir, locals: [...ir.locals, ...names.map((x, k) => /** @type {const} */ ([x, k === 0 ? array : func]))] }, depth: depth + names.length }
     const peers = assertNotNullish(f.group)
-    const body = rest(peers.reduce((s, b, k) => standsFor(s, b, ['local', names[Number(k + 1)]]), inner))
-    if (body[0] === 'error') { return body }
-    return ok(let_(names[0], frame[1], cs.reduceRight((x, c, k) => let_(names[Number(k + 1)], member(members, k, c.code, get(names[0])), x), body[1])))
+    /** The group's frame, then each member made of it, then what follows. @type {(frame: Term) => Result<Term, string>} */
+    const made = frame => mapOk(/** @type {(body: Term) => Term} */ (body => let_(names[0], frame, cs.reduceRight((x, c, k) => let_(names[Number(k + 1)], member(members, k, c.code, get(names[0])), x), body))))(
+        rest(peers.reduce((s, b, k) => standsFor(s, b, ['local', names[Number(k + 1)]]), inner)))
+    return okThen(made)(lowerValue(scope, ['array', cs.flatMap(c => c.frame.map(({ value: v }) => v))]))
 }
 
 /**
@@ -1205,9 +1204,7 @@ const lift = (lowerValue, scope, f) => {
     const no = refuse(scope)
     const c = scope.closureOf(f)
     if (c === null) { return no('a function as a value is not in this slice') }
-    // make_function builds an independent frame. Lifting a sibling as one
-    // of its slots would recursively build the same group.
-    if (f.group !== undefined) { return no('a function group as a value is not in this slice') }
+    // A member of a group that a function defines is no `inline` meaning: `defineGroup` makes it a local.
     // the frame is an array of the IR heap, as every array that a module over a runtime builds (S2)
     const frame = arrayOf(lowerValue, scope, c.frame.map(({ value: v }) => v))
     if (frame[0] === 'error') { return frame }
@@ -1237,6 +1234,8 @@ const shared = (lowerValue, scope, f) => {
  * @type {(lowerValue: _LowerValue, scope: _Scope, m: _Meaning | null) => Result<Term, string>}
  */
 const named = (lowerValue, scope, m) => {
+    // a function whose value a program could not make where it is defined: lifted where it is read
+    if (m !== null && m[0] === 'inline') { return lift(lowerValue, scope, m[1]) }
     const no = refuse(scope)
     const tag = m !== null && m[0] === 'l0' ? tags.find(([k]) => k === m[1]) : undefined
     return m === null ? no('a binding from outside the function is not in this slice')
@@ -1247,7 +1246,6 @@ const named = (lowerValue, scope, m) => {
         : m[0] === 'errors' ? no("L1's error table as a value is not in this slice: a term reads one of its errors")
         : m[0] === 'function' && m[2] !== null ? ok(constant('self', m[2]))
         : m[0] === 'closure' ? ok(get(m[2]))
-        : m[0] === 'inline' ? lift(lowerValue, scope, m[1])
         : m[0] === 'module' ? shared(lowerValue, scope, m[1])
         : m[0] === 'static' ? lowerValue(scope, /** @type {Value} */ ([m[1]]))
         : no('a function as a value is not in this slice')
@@ -1697,7 +1695,7 @@ const lowerClosure = ({ functions, imports, constants, closureOf }, module) => (
     const bindings = [
         ...(f.self === null ? [] : [/** @type {const} */ ([f.self, ['local', '#self']])]),
         // a peer reads a new function of its member of the group, itself its own value
-        ...(g === undefined ? [] : (f.group ?? []).map((b, k) => /** @type {readonly [BindingId, _Meaning]} */ ([b, k === g.index ? ['local', '#self']
+        ...(g === undefined ? [] : assertNotNullish(f.group).map((b, k) => /** @type {readonly [BindingId, _Meaning]} */ ([b, k === g.index ? ['local', '#self']
             : ['term', member(g.members, k, assertNotNullish(closureOf(g.members[Number(k)])).code, get('#group'))]]))),
         ...c.statics.map(([b, v]) => {
             const m = module(v)

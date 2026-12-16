@@ -19,7 +19,11 @@ import { lengthOf } from '../../../js/ast/module.f.js'
 import { call, codeOf, n } from '../../module.f.js'
 
 /** The captures of `f` that are none of its peers: its part of its group's frame. @type {(f: FastFunction) => readonly Capture[]} */
-export const own = f => f.captures.filter(({ binding }) => !(f.group ?? []).includes(binding))
+export const own = f => {
+    // Only a member of a group has peers.
+    const peers = /** @type {readonly BindingId[]} */ (f.group)
+    return f.captures.filter(({ binding }) => !peers.includes(binding))
+}
 
 /**
  * The group that a function defines, of which `f` is a member, or
@@ -32,9 +36,8 @@ export const own = f => f.captures.filter(({ binding }) => !(f.group ?? []).incl
 export const groupOf = (fns, tops, f) => {
     const g = f.group
     if (g === undefined || tops.includes(f)) { return undefined }
-    const members = g.map((_, k) => fns.find(x => x.group?.join() === g.join() && (x.target.member ?? 0) === k))
-    if (members.some(x => x === undefined)) { return undefined }
-    const all = /** @type {readonly FastFunction[]} */ (members)
+    // The members of one group share its target's index, each of its own member.
+    const all = g.flatMap((_, k) => fns.filter(x => x.target.index === f.target.index && x.target.member === k))
     const index = all.indexOf(f)
     return { members: all, index, offset: all.slice(0, index).reduce((k, x) => k + own(x).length, 0) }
 }
