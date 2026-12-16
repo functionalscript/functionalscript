@@ -67,6 +67,9 @@ type's carrier bits. All three are refused in any other module, with
   on a value used later ("x is used after it was consumed"). The pass
   writes it in each drop, and only the pass writes it: a `release` that
   the module writes is refused ("only the lifetime pass releases a T").
+  One exception since O2 ([composition-ownership-results.md](composition-ownership-results.md)):
+  a linear type has no drop, so its defining module writes `release(v)`
+  of an owned `v` to end it. A counted type's `release` stays the pass's.
 - **Bits carry no ownership**, since `u(64)` is copy. So the module may
   not turn bits back into a counted value by itself: a `seal(t, b)` that
   it writes is refused unless `t` is narrowed to copy variants ("only

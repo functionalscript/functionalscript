@@ -34,6 +34,7 @@ mod string_coercion;
 mod string_numeric_literal;
 mod throw;
 pub mod unstable;
+mod view;
 
 pub use crate::vm::{
     any::{Any, Constructor, JsonError, to_any::ToAny},
@@ -57,6 +58,7 @@ pub use crate::vm::{
     },
     string::{String, to_string::ToString},
     throw::catch_throw,
+    view::ViewAny,
 };
 
 /// The whole runtime as a value, for this crate's tests: a compiled module
