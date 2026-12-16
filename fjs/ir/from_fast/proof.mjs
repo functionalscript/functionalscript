@@ -405,6 +405,9 @@ const runPrograms = (m, originals, abandons) => {
     run(m, twins, Object.fromEntries(Object.entries(originals).map(([k, f]) => [k, rows(f)])), abandons)
 }
 
+/** The original of each export of `tobigint.f.js` where its number is past the short range and has a fraction: L1's error. @type {() => never} */
+const fraction = () => { throw l1Error.numberToBigint }
+
 /** A fold step that adds the item to the state. @type {(x: unknown, s: unknown) => readonly unknown[]} */
 const foldSum = (x, s) => [false, /** @type {number} */ (s) + /** @type {number} */ (x)]
 
@@ -2019,11 +2022,7 @@ export const proof = {
     toBigIntRun: () => runPrograms(fromToBigInt(), toBigIntPrograms, ['big', 'wide']),
     toBigIntRunDebug: () => runPrograms(fromToBigInt(true), toBigIntPrograms, ['big', 'wide']),
     // a number past the short range that has a fraction throws L1's error, as JavaScript's `RangeError` says it does
-    toBigIntFraction: () => {
-        /** @type {() => never} */
-        const fraction = () => { throw l1Error.numberToBigint }
-        run(fromToBigInt(), { big: fraction, wide: fraction, edges: fraction, fraction }, { big: [], wide: [], edges: [], fraction: [[]] })
-    },
+    toBigIntFraction: () => run(fromToBigInt(), { big: fraction, wide: fraction, edges: fraction, fraction }, { big: [], wide: [], edges: [], fraction: [[]] }),
     // The `in` operator of keys the parser admits, with release and debug heaps alike.
     insRun: () => runPrograms(fromIns(), inPrograms, ['has', 'guarded']),
     insRunDebug: () => runPrograms(fromIns(true), inPrograms, ['has', 'guarded']),
