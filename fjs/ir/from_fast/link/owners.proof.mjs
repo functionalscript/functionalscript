@@ -20,7 +20,7 @@ import { readFileSync } from 'node:fs'
 import { assert, assertEq, assertNotNullish, assertOk } from '../../../asserts/module.f.js'
 import { write } from '../../../media/wasm/binary/write/module.f.js'
 import { check } from '../../check/module.f.js'
-import { jsHost, jsTestHost } from '../../host/js/module.mjs'
+import { admitHostObjects, dropAdmitted, jsHost, jsTestHost } from '../../host/js/module.mjs'
 import { loadProgram } from '../../l0/host/load.mjs'
 import { lifetime } from '../../lifetime/module.f.js'
 import { irHeapSlot, withIrHeap } from '../../runtime/heap/bracket.mjs'
@@ -233,6 +233,24 @@ const admission = /** @type {const} */ ({
         for (let i = 0; i < 20; i += 1) { refuse() }
         assertEq(memory.buffer.byteLength, size)
         assertEq(capacity(l), room)
+    }),
+    // a host function that an admission puts into a value of the IR's is the IR's from then on: the IR giving the
+    // value back, after the call or when a later value is refused, leaves no owner of the host's behind (Codex P2 on
+    // #4689)
+    functionsGiven: onContractOnly(l => {
+        const host = { drop: l.host.drop, memory: l.host.imports.memory }
+        const base = shown(l.host.live())
+        const f = () => 1
+        for (let i = 0; i < 3; i += 1) {
+            /** @type {unknown} */
+            let refused = null
+            try { admitHostObjects(l.exports, l.host.own, [{ f }, [f], 2n ** (32n * 0x8001n)], host) } catch (e) { refused = e }
+            assert(refused !== null)
+            l.host.recover()
+            assertEq(shown(l.host.live()), base)
+            for (const a of admitHostObjects(l.exports, l.host.own, [{ f }, [f, f]], host)) { dropAdmitted(l.exports, l.host.drop, a) }
+            assertEq(shown(l.host.live()), base)
+        }
     }),
     // where the root table is full, an admitted container is given back whole before the refusal
     rootRefused: onContractOnly(l => {

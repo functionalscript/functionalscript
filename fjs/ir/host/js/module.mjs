@@ -1087,13 +1087,27 @@ const countingHost = (contract, values, data, entries, stringEmit, scratch) => {
         cells.set(h, { value, count: count + 1 })
         return b
     }
-    /** @type {(b: bigint) => void} */
+    /**
+     * One count of the cell that `b` names given back. Where it was the last,
+     * the cell ends, and with it each owner of it that `own` or `take` answered
+     * and the host has not dropped: such an owner's count went into a value of
+     * the IR's (an admission puts the host's function into an array or an
+     * object), and the IR gave it back (Codex P2 on #4689).
+     *
+     * @type {(b: bigint) => void}
+     */
     const drop = b => {
         if (isScalarBits(b)) { return }
         const h = refHandle(b)
         const { value, count } = cell(h)
         if (count === 1) {
             cells.delete(h)
+            const owned = ownedCells.get(h)
+            if (owned !== undefined) {
+                ownedCells.delete(h)
+                const k = (kept.get(h) ?? 0) - owned
+                if (k > 0) { kept.set(h, k) } else { kept.delete(h) }
+            }
         } else {
             cells.set(h, { value, count: count - 1 })
         }
