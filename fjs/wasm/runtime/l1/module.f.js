@@ -39,9 +39,9 @@ import {
     fromUnit, item, join, key, kind, length, same, substring, text, unit,
 } from '../l0/module.f.js'
 import {
-    bigintAdd, bigintAnd, bigintDivide, bigintEquals, bigintLess, bigintMultiply, bigintNegate, bigintRemainder,
-    bigintShiftRight, bigintSubtract, bigintToNumber, bigintToString, numberAnd, numberRemainder, numberShiftRight, numberToString,
-    stringToNumber,
+    bigintAdd, bigintAnd, bigintDivide, bigintEquals, bigintLess, bigintMultiply, bigintNegate, bigintNot, bigintOr, bigintRemainder,
+    bigintShiftRight, bigintSubtract, bigintToNumber, bigintToString, bigintXor, numberAnd, numberOr, numberRemainder,
+    numberShiftLeft, numberShiftRight, numberSqrt, numberToBigInt, stringParseBigInt, numberToString, numberUnsignedShiftRight, numberXor, stringToNumber,
 } from './native/module.f.js'
 import { error } from './error/module.f.js'
 
@@ -406,6 +406,92 @@ export const bitwiseAnd = (a, b) => {
 }
 
 /**
+ * The [`BigInt`](https://tc39.es/ecma262/#sec-bigint-constructor-number-value)
+ * conversion, as NaNVM's `into_bigint` makes it of the primitive a value
+ * converts to, a number preferred: a bigint as it is, a boolean `0n` or
+ * `1n`, an integral number exactly, a string by `StringToBigInt`. A
+ * fraction and text that spells no bigint throw NaNVM's errors, and
+ * `undefined` and `null` its `unexpectedType`.
+ *
+ * @type {(v: unknown) => unknown}
+ */
+export const bigInt = v => {
+    const p = toPrimitive(v, false)
+    const k = kind(p)
+    if (k === BIGINT) { return p }
+    if (k === NUMBER) { return numberToBigInt(asNumber(p)) }
+    if (k === STRING) { return stringParseBigInt(p) }
+    if (k === BOOLEAN) { return numberToBigInt(asBoolean(p) ? 1 : 0) }
+    throw error.unexpectedType
+}
+
+/**
+ * The `|` operator on values of unknown type: two numbers as 32-bit
+ * integers, or two bigints.
+ *
+ * @type {(a: unknown, b: unknown) => unknown}
+ */
+export const bitwiseOr = (a, b) => {
+    if (numbers(a, b)) { return numberOr(asNumber(a), asNumber(b)) }
+    const x = toNumeric(a)
+    const y = toNumeric(b)
+    return bigintPair(x, y) ? bigintOr(x, y) : numberOr(asNumber(x), asNumber(y))
+}
+
+/**
+ * The `^` operator on values of unknown type: two numbers as 32-bit
+ * integers, or two bigints.
+ *
+ * @type {(a: unknown, b: unknown) => unknown}
+ */
+export const bitwiseXor = (a, b) => {
+    if (numbers(a, b)) { return numberXor(asNumber(a), asNumber(b)) }
+    const x = toNumeric(a)
+    const y = toNumeric(b)
+    return bigintPair(x, y) ? bigintXor(x, y) : numberXor(asNumber(x), asNumber(y))
+}
+
+/**
+ * The `<<` operator on values of unknown type: a number as a 32-bit
+ * integer, or a bigint, whose shift left is a shift right by the negated
+ * count.
+ *
+ * @type {(a: unknown, b: unknown) => unknown}
+ */
+export const shiftLeft = (a, b) => {
+    if (numbers(a, b)) { return numberShiftLeft(asNumber(a), asNumber(b)) }
+    const x = toNumeric(a)
+    const y = toNumeric(b)
+    return bigintPair(x, y) ? bigintShiftRight(x, bigintNegate(y)) : numberShiftLeft(asNumber(x), asNumber(y))
+}
+
+/**
+ * The `>>>` operator on values of unknown type: two numbers, the first as
+ * an unsigned 32-bit integer. Two bigints throw, as JavaScript's do.
+ *
+ * @type {(a: unknown, b: unknown) => unknown}
+ */
+export const unsignedShiftRight = (a, b) => {
+    if (numbers(a, b)) { return numberUnsignedShiftRight(asNumber(a), asNumber(b)) }
+    const x = toNumeric(a)
+    const y = toNumeric(b)
+    if (bigintPair(x, y)) { throw error.bigintUnsignedRightShift }
+    return numberUnsignedShiftRight(asNumber(x), asNumber(y))
+}
+
+/**
+ * The `~` operator on a value of unknown type: a number's 32-bit integer
+ * with every bit flipped, `^` of `-1`, or a bigint's `-x - 1`.
+ *
+ * @type {(a: unknown) => unknown}
+ */
+export const bitwiseNot = a => {
+    if (kind(a) === NUMBER) { return numberXor(asNumber(a), -1) }
+    const x = toNumeric(a)
+    return kind(x) === BIGINT ? bigintNot(x) : numberXor(asNumber(x), -1)
+}
+
+/**
  * The unary `-` operator on a value of unknown type.
  *
  * @type {(a: unknown) => unknown}
@@ -653,6 +739,21 @@ export const entry = (o, k) => {
  * @type {(o: unknown, k: unknown) => boolean}
  */
 export const hasEntry = (o, k) => length(own(o, k)) !== 0
+
+/**
+ * The `in` operator, as the common runtime's `in` body
+ * ([`fjs/js/runtime`](../../../js/runtime/module.f.js)) answers it: `k`, a
+ * key the parser admits, names an enumerable own property of `o`, or is
+ * `length` of an array or a function. A value that is not an object, an
+ * array or a function throws.
+ *
+ * @type {(k: unknown, o: unknown) => boolean}
+ */
+export const inOperator = (k, o) => {
+    const ko = kind(o)
+    if (ko !== OBJECT && ko !== ARRAY && ko !== FUNCTION) { throw error.inNotAnObject }
+    return hasEntry(o, k) || (ko !== OBJECT && strictEquals(k, 'length'))
+}
 
 /**
  * The bit of a key's path that a reference map's trie takes at the depth
@@ -1015,6 +1116,39 @@ const truncated = x => {
 
 /** [`Math.trunc`](https://tc39.es/ecma262/#sec-math.trunc) of the number a value converts to. @type {(v: unknown) => number} */
 export const mathTrunc = v => truncated(toNumber(v))
+
+/** [`Math.sqrt`](https://tc39.es/ecma262/#sec-math.sqrt) of the number a value converts to, rounded as IEEE 754 does. @type {(v: unknown) => number} */
+export const mathSqrt = v => numberSqrt(toNumber(v))
+
+/**
+ * [`Math.clz32`](https://tc39.es/ecma262/#sec-math.clz32): the leading
+ * zero bits of the unsigned 32-bit integer a value converts to, `32` of
+ * `0`.
+ *
+ * @type {(v: unknown) => number}
+ */
+export const mathClz32 = v => {
+    let r = { x: numberUnsignedShiftRight(toNumber(v), 0), n: 32 }
+    while (r.x >= 1) { r = { x: (r.x - r.x % 2) / 2, n: r.n - 1 } }
+    return r.n
+}
+
+/**
+ * [`Math.imul`](https://tc39.es/ecma262/#sec-math.imul): the product of the
+ * 32-bit integers two values convert to, wrapped to a signed 32-bit
+ * integer. Each is split into 16-bit halves, so no partial product passes
+ * `2^53` and each is exact.
+ *
+ * @type {(a: unknown, b: unknown) => number}
+ */
+export const mathImul = (a, b) => {
+    const x = numberUnsignedShiftRight(toNumber(a), 0)
+    const y = numberUnsignedShiftRight(toNumber(b), 0)
+    const xl = x % 0x1_0000
+    const yl = y % 0x1_0000
+    const mid = (((x - xl) / 0x1_0000) * yl + xl * ((y - yl) / 0x1_0000)) % 0x1_0000
+    return numberOr((mid * 0x1_0000 + xl * yl) % 0x1_0000_0000, 0)
+}
 
 /** [`Math.floor`](https://tc39.es/ecma262/#sec-math.floor) of the number a value converts to. @type {(v: unknown) => number} */
 export const mathFloor = v => {

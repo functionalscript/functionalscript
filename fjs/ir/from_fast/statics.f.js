@@ -17,7 +17,7 @@ export const fromEntries = e => Object.fromEntries(e)
 export const tests = (a, b) => [Object.is(a, b), Number.isFinite(a), Number.isNaN(a), Number.isInteger(a), Number.isSafeInteger(a)]
 
 /** The `Math` rows of a value and of two. @type {(a: any, b: any) => readonly unknown[]} */
-export const maths = (a, b) => [Math.abs(a), Math.trunc(a), Math.floor(a), Math.ceil(a), Math.max(a, b), Math.min(a, b), Math.max(), Math.min(a)]
+export const maths = (a, b) => [Math.abs(a), Math.trunc(a), Math.floor(a), Math.ceil(a), Math.max(a, b), Math.min(a, b), Math.max(), Math.min(a), Math.sqrt(a), Math.clz32(a), Math.imul(a, b)]
 
 /** A string of units. @type {(a: any, b: any) => string} */
 export const units = (a, b) => String.fromCharCode(a, b, 0x41)

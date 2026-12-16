@@ -1,5 +1,5 @@
 use super::Object;
-use crate::vm::{Any, Index, String, string_coercion::number_to_string};
+use crate::vm::{Any, Index, member_access::property_name};
 
 impl Object {
     /// `self[key]`: a `String` key is looked up as `own_property` already
@@ -26,14 +26,10 @@ impl Object {
         }
     }
 
-    /// Object keys retain their decimal spelling even for a known element.
+    /// The same read for a key the compiler resolved, by the name an
+    /// object knows the key by.
     pub(crate) fn member_index(&self, key: Index) -> Option<Any> {
-        let name = match key {
-            Index::String(s) => String::from_static(s),
-            Index::Number(n) => number_to_string(n),
-            Index::Element(i) => number_to_string(i.into()),
-        };
-        self.own_property(&name)
+        self.own_property(&property_name(key))
     }
 }
 
