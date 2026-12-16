@@ -55,7 +55,7 @@
 import { readFileSync } from 'node:fs'
 import { write } from '../../media/wasm/binary/write/module.f.js'
 import { check } from '../check/module.f.js'
-import { jsTestHost } from '../host/js/module.mjs'
+import { jsTestHost } from '../host/js/test/module.mjs'
 import { loadAdmitting } from '../l0/host/load.mjs'
 import { emitA } from '../runtime/string/short.f.js'
 import { emit } from '../wasm/module.f.js'

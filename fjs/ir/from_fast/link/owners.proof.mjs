@@ -20,7 +20,8 @@ import { readFileSync } from 'node:fs'
 import { assert, assertEq, assertNotNullish, assertOk } from '../../../asserts/module.f.js'
 import { write } from '../../../media/wasm/binary/write/module.f.js'
 import { check } from '../../check/module.f.js'
-import { admitHostObjects, dropAdmitted, jsHost, jsTestHost } from '../../host/js/module.mjs'
+import { admitHostObjects, contractFactory, dropAdmitted, jsHost } from '../../host/js/module.mjs'
+import { jsTestHost } from '../../host/js/test/module.mjs'
 import { loadProgram } from '../../l0/host/load.mjs'
 import { lifetime } from '../../lifetime/module.f.js'
 import { irHeapSlot, withIrHeap } from '../../runtime/heap/bracket.mjs'
@@ -78,7 +79,7 @@ const modules = /** @type {const} */ ([compiled(false), compiled(true)])
  *
  * @type {(module: WebAssembly.Module) => _Loaded}
  */
-const onContract = module => loadProgram((values, { data, scratch, entries }) => jsHost(values, data, entries, emitB, scratch))(module)
+const onContract = module => loadProgram(contractFactory(emitB))(module)
 
 /**
  * The program on the test host with the Heap bracket bound, as the host proofs of the IR heap load it.
@@ -347,9 +348,17 @@ const admission = /** @type {const} */ ({
         assertEq(handleOf(after), handleOf(before) + 1n)
         for (const o of [...owners, g, before, after]) { l.host.drop(o) }
     }),
+    // the contract host takes no first values: its loader factory refuses some rather than lose them
+    noFirstValues: () => {
+        assertEq(jsHost().first.length, 0)
+        /** @type {unknown} */
+        let refused = null
+        try { loadProgram(contractFactory(emitB))(assertNotNullish(modules[0]), [long]) } catch (e) { refused = e }
+        assertEq(refused, 'fjs:l0 host: the contract host takes no first values')
+    },
     // before the program is bound there is no IR heap: the contract host refuses a value that only it holds
     beforeBind: () => {
-        const h = jsHost([])
+        const h = jsHost()
         for (const v of [long, 2n ** 300n, [1], { a: 1 }]) {
             /** @type {unknown} */
             let refused = null

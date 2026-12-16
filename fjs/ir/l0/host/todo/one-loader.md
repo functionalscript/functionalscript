@@ -37,7 +37,8 @@ host keeps its own emit policy and argument order:
 `load(factory)(compiled, values)` reads the layout, makes the host,
 instantiates with its `fjs:l0` imports and its native rows (or the
 JavaScript rows over `made ?? own`), binds it, runs `init` where there is
-one, and keeps, and answers `{ exports, host }`. `loadCounting` is the
+one, and keeps, and answers `{ exports, host }`. `loadCounting` (in the
+[test host](../../../host/js/test/module.mjs)) is the
 counting host's factory. wasm/testlib.mjs `run`,
 doc/sasha-gil/ir/benchmark.run.mjs `onHost` and lifetime/proof.mjs
 `leftAfter` load through it; benchmark.run's fallback rows now read
