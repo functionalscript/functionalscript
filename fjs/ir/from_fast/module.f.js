@@ -328,6 +328,17 @@ const defineFunction = (lowerValue, scope, b, f, rest) => {
 /** Whether a block ends by yielding no value. @type {(b: Block) => boolean} */
 const yieldsNone = ({ exit }) => exit[0] === 'yield' && exit[1].length === 0
 
+/**
+ * Whether a block may end by a `break`, at its end or in an arm of a
+ * statement of it: the one exit that the IR has only where it ends its
+ * loop's body, since a `return` and a `continue` are a `br` anywhere. A
+ * loop's own breaks stay in the loop.
+ *
+ * @type {(b: Block) => boolean}
+ */
+const breaks = ({ statements, exit }) => exit[0] === 'break' || statements.some(s =>
+    s[0] === 'block' ? breaks(s[2]) : s[0] === 'if' ? breaks(s[3]) || breaks(s[4]) : false)
+
 /** @type {(lowerValue: _LowerValue, lowerBlock: _LowerBlock, scope: _Scope, s: Statement, tail: _Tail, rest: (scope: _Scope) => Result<Term, string>) => Result<Term, string>} */
 const statement = (lowerValue, lowerBlock, scope, s, tail, rest) => {
     const no = refuse(scope)
@@ -352,30 +363,36 @@ const statement = (lowerValue, lowerBlock, scope, s, tail, rest) => {
             const [, results, b] = s
             // A block that never completes ends its block, and what follows it is never reached.
             if (!completes(b)) { return lowerBlock(lowerValue, scope, b, tail) }
-            // A block of no results that completes: its statements, then what follows it.
-            if (results.length === 0 && yieldsNone(b)) { return sequence(statement, lowerValue, lowerBlock, scope, b.statements, tail, rest) }
+            // A block of no results that completes, or of one that may break: its statements, then, where it yields, what
+            // follows it, so that a `break` in it stays at the end of its loop's body.
+            if ((results.length === 0 && yieldsNone(b)) || (results.length === 1 && breaks(b))) {
+                return lowerBlock(lowerValue, scope, b, ['rest', results, rest, tail])
+            }
             return results.length !== 1 ? no(`a statement with ${count(results.length, 'result')} is not in this slice`)
                 : bind(scope, results[0], lowerBlock(lowerValue, scope, b, ['value']), rest)
         }
         case 'if': {
             const [, results, c, a, b] = s
             if (!completes(a) && !completes(b)) { return choice(lowerValue, lowerBlock, scope, c, a, b, tail) }
-            if (results.length === 0 && [a, b].every(arm => completes(arm) && yieldsNone(arm))) {
-                // An `if` of no results whose arms both go on: a term of nothing, where any other exit of an arm leaves it, a
-                // `break` the block around its loop, and what follows it is lowered once, after it.
-                /** @type {(arm: Block) => () => Result<Term, string>} */
-                const armOf = arm => () => sequence(statement, lowerValue, lowerBlock, scope, arm.statements, ['value'], () => ok(make([])))
-                const x = choiceOf(lowerValue, scope, c, armOf(a), armOf(b))
-                return x[0] === 'error' ? x : bindTerm(scope, x[1], next => rest(next))
+            if (completes(a) && completes(b)) {
+                // An `if` whose arms both go on is one term, where any other exit of an arm leaves it (a `break` the
+                // block around its loop, a `return` of an inlined function the block around its body), and what
+                // follows it is lowered once, after it.
+                if (results.length === 1) { return bind(scope, results[0], choice(lowerValue, lowerBlock, scope, c, a, b, ['value']), rest) }
+                if (results.length === 0 && yieldsNone(a) && yieldsNone(b)) {
+                    /** @type {(arm: Block) => () => Result<Term, string>} */
+                    const armOf = arm => () => sequence(statement, lowerValue, lowerBlock, scope, arm.statements, ['value'], () => ok(make([])))
+                    const x = choiceOf(lowerValue, scope, c, armOf(a), armOf(b))
+                    return x[0] === 'error' ? x : bindTerm(scope, x[1], next => rest(next))
+                }
             }
-            if (results.length === 0 && [a, b].every(arm => !completes(arm) || yieldsNone(arm))) {
-                // An `if` of no results: an arm that completes goes on with what follows the `if`, in its tail,
-                // and one that does not ends where `tail` says. What follows is lowered once for each arm that completes.
-                /** @type {(arm: Block) => () => Result<Term, string>} */
-                const armOf = arm => () => completes(arm)
-                    ? sequence(statement, lowerValue, lowerBlock, scope, arm.statements, tail, rest)
-                    : lowerBlock(lowerValue, scope, arm, tail)
-                return choiceOf(lowerValue, scope, c, armOf(a), armOf(b))
+            if ((results.length === 0 && [a, b].every(arm => !completes(arm) || yieldsNone(arm))) || (results.length === 1 && (breaks(a) || breaks(b)))) {
+                // An `if` of no results, or of one where an arm may break: where an arm yields, it binds the
+                // results and goes on with what follows the `if`, in its tail, and any other exit ends where `tail`
+                // says. What follows is lowered once, in the one arm that completes.
+                /** @type {_Tail} */
+                const then = ['rest', results, rest, tail]
+                return choiceOf(lowerValue, scope, c, () => lowerBlock(lowerValue, scope, a, then), () => lowerBlock(lowerValue, scope, b, then))
             }
             return results.length !== 1 ? no(`a statement with ${count(results.length, 'result')} is not in this slice`)
                 : bind(scope, results[0], choice(lowerValue, lowerBlock, scope, c, a, b, ['value']), rest)
@@ -397,6 +414,15 @@ const statement = (lowerValue, lowerBlock, scope, s, tail, rest) => {
  */
 const exitTerm = (lowerValue, scope, exit, tail) => {
     const no = refuse(scope)
+    if (tail[0] === 'rest') {
+        // In an arm of a statement that goes on: a yield binds its results and goes on, and any other exit is the statement's.
+        if (exit[0] !== 'yield') { return exitTerm(lowerValue, scope, exit, tail[3]) }
+        const [, results, then] = tail
+        const vs = exit[1]
+        return vs.length !== results.length ? no(`a region that yields ${count(vs.length, 'value')} is not in this slice`)
+            : results.length === 0 ? then(scope)
+            : bind(scope, results[0], lowerValue(scope, vs[0]), then)
+    }
     switch (exit[0]) {
         case 'yield': {
             const [, vs] = exit

@@ -97,10 +97,14 @@ export type _Loop = readonly [target: LoopTarget, label: string, params: readonl
 
 /**
  * Where a block's end stands: in a value, which a `yield` gives; at the end
- * of a function's body, where a `return` is the body's value; or at the end
- * of a loop's body, where a `break` of that loop is the loop's value.
+ * of a function's body, where a `return` is the body's value; at the end
+ * of a loop's body, where a `break` of that loop is the loop's value; or in
+ * an arm of a statement that goes on with what follows it, `rest`, where a
+ * `yield` binds the statement's results and goes on, and any other exit
+ * ends where the statement's own tail, `outer`, says.
  */
 export type _Tail = readonly ['value'] | readonly ['return'] | readonly ['loop', LoopTarget]
+    | readonly ['rest', readonly BindingId[], (scope: _Scope) => Result<Term, string>, _Tail]
 
 /**
  * The scope of a term: where it stands in the IR, as the checker reads it,

@@ -1,7 +1,8 @@
 /**
  * `if` statements that give no value, where an arm goes on with what
  * follows the `if`: an `else if` whose arm ends in `continue`, as the
- * list's `next` writes it, and arms that may both go on. The
+ * list's `next` writes it, arms that may both go on, and an arm that
+ * may `break` its loop where the `if` gives a value. The
  * [host proof](./proof.mjs) runs these as WASM against the functions
  * themselves.
  *
@@ -45,6 +46,22 @@ export const count = h => {
         }
         return [n, x]
     }
+}
+
+/** Doubles the positive numbers of an array, up to the first over 100, and counts 1 for the rest. @type {(xs: any) => unknown} */
+export const sumUntil = xs => {
+    let acc = 0
+    for (const x of xs) {
+        let y = 0
+        if (x > 0) {
+            if (x > 100) { break }
+            y = x * 2
+        } else {
+            y = 1
+        }
+        acc = acc + y
+    }
+    return acc
 }
 
 /**
