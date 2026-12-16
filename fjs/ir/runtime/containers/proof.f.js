@@ -9,9 +9,16 @@ import { assertEq, assertOk } from '../../../asserts/module.f.js'
 import { check, checkPlain } from '../../check/module.f.js'
 import { lifetime } from '../../lifetime/module.f.js'
 import { definedBy } from '../../module.f.js'
-import { arrayType, checkedWithArrays, IR_ARRAY, IR_OBJECT, iface, most, objectType, withArrays } from './module.f.js'
+import { arrayType, checkedWithArrays, holdsOf, IR_ARRAY, IR_OBJECT, iface, isIrContainerTerm, most, objectType, withArrays } from './module.f.js'
 
 export const proof = {
+    // The holds of the IR heap that a module of functions extends say whether it holds members of groups: only where
+    // it says so.
+    members: () => {
+        const more = /** @type {const} */ ({ pairs: [], imports: [], functions: () => [], exports: [] })
+        assertEq(holdsOf(isIrContainerTerm, { ...more, members: true }).members, true)
+        assertEq(holdsOf(isIrContainerTerm, more).members, undefined)
+    },
     // Any's module that holds arrays and objects imports the host's references, the Heap, the memory, L0's String,
     // whose `length` and `unit` compare a long key's units, and L0's Functions, whose `throw` a bigint row throws
     // where Any holds no throws, defines Any, and exports Any's functions, `root_constant`, the host's readers and
