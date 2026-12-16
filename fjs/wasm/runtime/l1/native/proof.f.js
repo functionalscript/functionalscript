@@ -3,6 +3,7 @@ import {
     bigintAdd, bigintDivide, bigintEquals, bigintLess, bigintMultiply, bigintNegate, bigintSubtract,
     bigintToString, numberRemainder, numberToString, stringToNumber,
     numberShiftRight, numberAnd, numberOr, numberXor, numberShiftLeft, numberUnsignedShiftRight, bigintRemainder, bigintShiftRight, bigintAnd, bigintOr, bigintXor, bigintNot, bigintToNumber, stringToBigInt,
+    numberSqrt,
 } from './module.f.js'
 
 export const proof = {
@@ -39,6 +40,10 @@ export const proof = {
         assertEq(numberShiftLeft(3, 33), 6)
         assertEq(numberUnsignedShiftRight(-1, 0), 2 ** 32 - 1)
         assertEq(numberUnsignedShiftRight(-8, 1), 2 ** 31 - 4)
+    },
+    // `numberSqrt` is `Math.sqrt` of a number.
+    numberSqrt: () => {
+        for (const x of [0, -0, 2, 0.5, 1e300, Infinity, -1, NaN]) { assertEq(Object.is(numberSqrt(x), Math.sqrt(x)), true) }
     },
     // `numberToString` is `String` of a number, the shortest round trip.
     numberToString: () => {
@@ -130,6 +135,7 @@ export const proof = {
         numberXor: () => { numberXor(1, 1n) },
         numberShiftLeft: () => { numberShiftLeft(1n, 1) },
         numberUnsignedShiftRight: () => { numberUnsignedShiftRight(1, 1n) },
+        numberSqrt: () => { numberSqrt(1n) },
         bigintLessNoBigint: () => { bigintLess(1, '1') },
         bigintLessFirst: () => { bigintLess(true, 1n) },
         bigintLessSecond: () => { bigintLess(1n, null) },
