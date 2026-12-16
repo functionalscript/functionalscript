@@ -2113,7 +2113,7 @@ export const proof = {
     // `continue` boxes what it gives; a record that a term reads is no value of `any`, first or given.
     boxedParameters: () => {
         assertEq(program('export const f = a => {\n let i = 0n\n while (a > i) { i = 2n }\n return i }').includes('loop L0'), true)
-        const r = 'export const f = a => {\n const r = { c: 1n, d: a + 1 }\n'
+        const r = /** @type {const} */ ('export const f = a => {\n const r = { c: 1n, d: a + 1 }\n')
         // TODO(shortcalls): a record local is now built as its object, so these lower; find another unboxed type for the refusals.
         assertOk(over({}, `${r} let s = r\n let i = 0\n while (i < a) { s = r\n i = i + 1 }\n return s.d }`, programRuntime))
         assertOk(over({}, `${r} let s = 0n\n let i = 0\n while (i < a) { s = r\n i = i + 1 }\n return s }`, programRuntime))
