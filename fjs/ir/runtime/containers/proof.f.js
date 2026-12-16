@@ -20,7 +20,7 @@ export const proof = {
     surface: () => {
         assertEq(withArrays.imports.map(([k]) => k).join(), 'Ref,Heap,Memory,String,Functions')
         assertEq(definedBy(withArrays), 'Any')
-        assertEq(withArrays.exports.slice(16).join(),
+        assertEq(withArrays.exports.slice(17).join(),
             'root_constant,ir_object,array_begin,array_push,array_append,array_seal,object_begin,object_push,object_seal,length,item,host_kind,host_units,host_units_length,host_raw_item,host_raw_key,host_string,host_dup,find,key,join,'
             + 'bigintAdd,bigintSubtract,bigintMultiply,bigintDivide,bigintRemainder,bigintShiftRight,bigintAnd,bigintNegate,bigintEquals,bigintLess,bigintToNumber,bigintToString,stringToBigInt,bigint_length,'
             + 'big_alloc,big_finish,host_big_count,host_big_sign,host_big_limbs,'
@@ -46,7 +46,7 @@ export const proof = {
             const plain = assertOk(checkPlain(m)).functions.map(([k]) => k)
             const owned = assertOk(check(assertOk(lifetime(m))))
             assertEq(owned.functions.map(([k]) => k).join(), plain.join())
-            return owned.functions.filter(([k]) => m.exports.slice(16).includes(k)).map(([k, { fails }]) => `${k}: ${fails}`).join(', ')
+            return owned.functions.filter(([k]) => m.exports.slice(17).includes(k)).map(([k, { fails }]) => `${k}: ${fails}`).join(', ')
         }
         // `object_push` and `find` compare a long key's units through L0's `unit`, which may fail; `key` fails past
         // the end; a bigint row fails where its result may pass NaNVM's limit or it divides, and a row that only
