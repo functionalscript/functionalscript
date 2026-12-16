@@ -1498,7 +1498,7 @@ const value = (scope, v) => {
             return viaL1(value, scope, 'number', ts => exactly(ts[0]), [v[1]], (xs, ts) => pickedOf(scope, 'Number', ts[0], xs[0], number)) ?? unary(value, scope, 'Number', v[1], number)
         }
         // `BigInt(x)`: L1's conversion, of the operand boxed.
-        case 'BigInt': { return viaL1(value, scope, 'bigInt', () => false, [v[1]], () => null) ?? no('BigInt is not in this slice') }
+        case 'BigInt': { return viaL1(value, scope, 'bigInt', null, [v[1]], null) ?? no('BigInt is not in this slice') }
         // `String(x)`, which a template literal writes for each value that it holds.
         // A function that a program makes has no text yet, so its text is refused rather than thrown at run time.
         case 'String': {

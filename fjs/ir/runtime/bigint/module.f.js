@@ -365,6 +365,9 @@ const bitwiseShort = (k, op) => (a, b, long) => parts(k, a, b, (sa, ma, sb, mb) 
             let_(`${k}m`, add(and(xor(r, n(ONES)), n(0x7FFF_FFFF_FFFF_FFFFn)), n(1n)), m =>
                 if_(le(m, n(SHORT_MOST)), shortOf(`${k}n`, n(1n), m), long)))))))
 
+/** The row `bigintNot`, `~a` as `a ^ -1`, built once. @type {readonly [string, Fn]} */
+const bigintNotRow = ['bigintNot', fn([['a', bigint]], bigint, a => call('self', 'bigintXor', [a, minusOne('bn')]))]
+
 /**
  * The rows `bigintAnd`, `bigintOr` and `bigintXor`, built once: short where
  * both are short and the result fits, over limbs otherwise.
@@ -694,8 +697,7 @@ export const functions = (block, thrown) => [
     row2('bigintMultiply', 'bigint_multiply_ir', (a, b, long) => parts('m', a, b, (sa, ma, sb, mb) => if_(le(ma, n(FACTOR_MOST)), if_(le(mb, n(FACTOR_MOST)),
         let_('product', mul(ma, mb), p => if_(le(p, n(SHORT_MOST)), shortOf('mul', xor(sa, sb), p), long)),
         long), long))),
-    // `~a`, `a ^ -1`.
-    ['bigintNot', fn([['a', bigint]], bigint, a => call('self', 'bigintXor', [a, minusOne('bn')]))],
+    bigintNotRow,
     ['bigintNegate', fn([['a', bigint]], bigint, a =>
         ensureIr('ng', a, (a1, b) => if_(isShortBigintTerm(b),
             shortOf('neg', xor(signOf(b), n(1n)), magnitudeOf(b)),
