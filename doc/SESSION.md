@@ -130,7 +130,9 @@ before every commit and push ([AGENTS.md](../AGENTS.md)).
    ([CONTRIBUTING.md](../CONTRIBUTING.md#commit-messages)). Comments are
    answered per [REVIEW.md](./REVIEW.md), on the pull request where they were
    made: a fix on a lower branch reaches the ones above through the merge, and
-   is never made twice. **If a pull request has already merged with comments
+   is never made twice. Do both in one push per pull request: merge first,
+   then the fixes, so each round costs one CI run
+   ([REVIEW.md](./REVIEW.md#one-push-per-round)). **If a pull request has already merged with comments
    still unaddressed, address them in the next pull request**, following
    [REVIEW.md](./REVIEW.md). Check the merged pull request's comments before
    starting the next step, and link each carried comment in the next pull
