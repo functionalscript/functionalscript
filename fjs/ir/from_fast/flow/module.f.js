@@ -380,7 +380,11 @@ export const loopTerm = (lowerValue, lowerBlock, scope, { target, parameters, in
     // a local holds a `continue` of a wider value, is lowered widened as well.
     const open = { ...ir, labels: [...labels, /** @type {const} */ ([outOf(label), ['open']])] }
     /** Whether the checker takes a lowered loop. @type {(r: Result<Term, string>) => boolean} */
-    const taken = r => r[0] === 'ok' && typeOf(open)(r[1])[0] === 'ok'
+    const taken = ([tag, x]) => {
+        if (tag !== 'ok') { return false }
+        const [checked] = typeOf(open)(x)
+        return checked === 'ok'
+    }
     const leave = okThen(left(scope, outOf(label), 'a loop whose breaks before the end of its body'))
     const first = lowered(wide, firsts)
     const widened = wide.map(unnarrowed)
@@ -717,5 +721,10 @@ export const spreadRecords = (lowerValue, scope, entries) => {
             : v[0] === 'object' ? v[1].every(e => e[0] === ':' && typeof e[1] === 'string' && idle(e[2]))
                 : v[0] === '.' && okThen(/** @type {(x: Term) => Result<boolean, string>} */ (x => ok(isPure(x))))(lowerValue(scope, v))[1] === true)
     if (!all.every((e, k) => keys.lastIndexOf(keyOf(e)) === k || idle(/** @type {Value} */ (e[2])))) { return null }
-    return keys.flatMap((k, j) => keys.indexOf(k) === j ? [all[Number(keys.lastIndexOf(k))]] : [])
+    // Each key at its first place, of its last value: the values that do something must keep their order, or a
+    // program sees which of two that throw throws first.
+    const kept = keys.flatMap((k, j) => keys.indexOf(k) === j ? [keys.lastIndexOf(k)] : [])
+    const busy = kept.filter(i => !idle(/** @type {Value} */ (all[Number(i)][2])))
+    if (busy.some((i, j) => j > 0 && i < busy[Number(j - 1)])) { return null }
+    return kept.map(i => all[Number(i)])
 }
