@@ -59,7 +59,9 @@ substitutions of the same bodies, checked by the same proof tables.
   are in [`fjs/wasm/runtime/l1/builtin`](../../../fjs/wasm/runtime/l1/builtin/module.f.js),
   except `charCodeAt`: since #4063 it is L1's own method call
   ([`fjs/wasm/runtime/l1`](../../../fjs/wasm/runtime/l1/module.f.js)), which
-  answers the same for a string and calls the member for any other kind.
+  answers the same for a string and calls the member for any other kind;
+  and `String.fromCharCode` and `Object.entries`, which are L1's own bodies
+  since the program lowering binds the statics (2026-12-15).
 
 ### 3. Statics link by name
 

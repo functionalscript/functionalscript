@@ -55,7 +55,9 @@
 import { readFileSync } from 'node:fs'
 import { assert, assertEq, assertOk, assertStructurallySame } from '../../asserts/module.f.js'
 import {
-    add, at as l1At, bitwiseAnd, call as l1Call, charCodeAt, entry as l1Entry, every, filter, hasEntry as l1HasEntry, refMapRead, refMapWrite, requireObjectCoercible, toIntegerOrInfinity, divide, functionText, get as l1GetFn, greaterThan, greaterThanOrEqual, lessThan, lessThanOrEqual,
+    add, at as l1At, bitwiseAnd, call as l1Call, charCodeAt, entry as l1Entry, every, filter, hasEntry as l1HasEntry, refMapRead, refMapWrite, requireObjectCoercible,
+    objectKeys, objectValues, objectEntries, objectFromEntries, objectIs, numberIsFinite, numberIsNaN, numberIsInteger,
+    numberIsSafeInteger, mathAbs, mathTrunc, mathFloor, mathCeil, mathMax, mathMin, fromCharCode, tryFold, toIntegerOrInfinity, divide, functionText, get as l1GetFn, greaterThan, greaterThanOrEqual, lessThan, lessThanOrEqual,
     multiply, negate, number, objectSpread, remainder, shiftRight, strictEquals, stringEquals, stringIndex, stringLess, subtract, toBoolean,
     toIterable, toNumber, toNumeric, toPrimitive, toPropertyKey, toString as l1ToString, typeOf,
 } from '../../wasm/runtime/l1/module.f.js'
@@ -80,6 +82,14 @@ import * as builds from './builds.f.js'
 import * as closures from './closures.f.js'
 import * as entryPrograms from './entries.f.js'
 import * as refMapPrograms from './refmaps.f.js'
+import * as staticPrograms from './statics.f.js'
+import * as foldPrograms from './folds.f.js'
+import * as constObjectPrograms from './constobjects.f.js'
+import * as fallthroughPrograms from './fallthrough.f.js'
+import * as optCallPrograms from './optcalls.f.js'
+import * as groupPrograms from './groups.f.js'
+import * as intValuePrograms from './intvalues.f.js'
+import { runtime as jsRuntime } from '../../js/runtime/module.f.js'
 import * as spreads from './spreads.f.js'
 import * as programs from './programs.f.js'
 import * as records from './records.f.js'
@@ -175,6 +185,25 @@ const fromEntries = (debug = false) => assertOk(lifetime(fromText(new URL('./ent
 
 /** The programs of the helper `refMap`, lowered as the programs are. @type {(debug?: boolean) => Module} */
 const fromRefMaps = (debug = false) => assertOk(lifetime(fromText(new URL('./refmaps.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
+
+/**
+ * The originals of the statics' programs, but `fromEntries`, whose twin is
+ * the language's `Object.fromEntries`, the common runtime's body, where
+ * JavaScript's iterates a string and throws errors of its own.
+ */
+const staticTwins = /** @type {const} */ ({ ...staticPrograms, fromEntries: (/** @type {unknown} */ e) => /** @type {(v: unknown) => unknown} */ (jsRuntime.static('Object.fromEntries'))(e) })
+
+/** The programs of the statics, lowered as the programs are. @type {(debug?: boolean) => Module} */
+const fromStatics = (debug = false) => assertOk(lifetime(fromText(new URL('./statics.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
+
+/** The programs of integers that the lowering knows, lowered as the programs are. @type {(debug?: boolean) => Module} */
+const fromIntValues = (debug = false) => assertOk(lifetime(fromText(new URL('./intvalues.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
+const fromGroups = (debug = false) => assertOk(lifetime(fromText(new URL('./groups.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
+const fromConstObjects = (debug = false) => assertOk(lifetime(fromText(new URL('./constobjects.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
+const fromFallthrough = (debug = false) => assertOk(lifetime(fromText(new URL('./fallthrough.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
+const fromOptCalls = (debug = false) => assertOk(lifetime(fromText(new URL('./optcalls.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
+/** The programs of the common runtime's fold, lowered as the programs are. @type {(debug?: boolean) => Module} */
+const fromFolds = (debug = false) => assertOk(lifetime(fromText(new URL('./folds.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 
 /** The closures of slice 11b, lowered as the programs are. @type {(debug?: boolean) => Module} */
 const fromClosures = (debug = false) => assertOk(lifetime(fromText(new URL('./closures.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
@@ -366,6 +395,15 @@ const runPrograms = (m, originals, abandons) => {
         : values.flatMap(a => few.flatMap(b => few.map(c => [{ any: a }, { any: b }, { any: c }])))
     run(m, twins, Object.fromEntries(Object.entries(originals).map(([k, f]) => [k, rows(f)])), abandons)
 }
+
+/** A fold step that adds the item to the state. @type {(x: unknown, s: unknown) => readonly unknown[]} */
+const foldSum = (x, s) => [false, /** @type {number} */ (s) + /** @type {number} */ (x)]
+
+/** A fold step that stops at the first item above 2, else counts. @type {(x: unknown, s: unknown) => readonly unknown[]} */
+const foldStop = (x, s) => /** @type {number} */ (x) > 2 ? [true, ['found', x, s]] : [false, /** @type {number} */ (s) + 1]
+
+/** A fold's completion that tags its last state. @type {(s: unknown) => unknown} */
+const foldDone = s => ['done', s]
 
 export const proof = {
     ir: () => assertEq(print(lowered()), [
@@ -1677,6 +1715,23 @@ export const proof = {
             hasEntry: plain(l1HasEntry),
             refMapRead: boxed(refMapRead),
             refMapWrite: boxed(refMapWrite),
+            objectKeys: boxed(objectKeys),
+            objectValues: boxed(objectValues),
+            objectEntries: boxed(objectEntries),
+            objectFromEntries: boxed(objectFromEntries),
+            objectIs: plain(objectIs),
+            numberIsFinite: plain(numberIsFinite),
+            numberIsNaN: plain(numberIsNaN),
+            numberIsInteger: plain(numberIsInteger),
+            numberIsSafeInteger: plain(numberIsSafeInteger),
+            mathAbs: plain(mathAbs),
+            mathTrunc: plain(mathTrunc),
+            mathFloor: plain(mathFloor),
+            mathCeil: plain(mathCeil),
+            mathMax: plain(mathMax),
+            mathMin: plain(mathMin),
+            fromCharCode: boxed(fromCharCode),
+            tryFold: boxed(tryFold),
         }
         // The values and keys of the parity table, which
         // `../../wasm/runtime/l1/parity/proof.mjs` runs against the
@@ -1748,7 +1803,26 @@ export const proof = {
                 ...values.map(k => [{ any: undefined }, { any: k }, { any: 1 }]),
                 ...values.filter(k => typeof k === 'object' && k !== null).map(k => [{ any: [k, 1, undefined, undefined] }, { any: k }, { any: 'b' }]),
             ],
-        }, ['divide', 'remainder'])
+            objectKeys: one(values),
+            objectValues: one(values),
+            objectEntries: one(values),
+            objectFromEntries: one([...values, [['a', 1], ['b', [2]], ['a', 3]], [[1, 'x'], { 0: 'k', 1: 'v' }], [[true, 1], [null, 2]], [1], [f], [[[1], 2]]]),
+            objectIs: pairs,
+            numberIsFinite: one(values),
+            numberIsNaN: one(values),
+            numberIsInteger: one(values),
+            numberIsSafeInteger: one(values),
+            mathAbs: one(values),
+            mathTrunc: one(values),
+            mathFloor: one(values),
+            mathCeil: one(values),
+            mathMax: one([[], [1, NaN], [0, -0], [-0, 0], ...values.map(v => [v, 1])]),
+            mathMin: one([[], [1, NaN], [0, -0], [-0, 0], ...values.map(v => [v, 1])]),
+            fromCharCode: one([[], [0x1_0041, -1, 65.9, 'x'], ...values.map(v => [v])]),
+            tryFold: [[foldSum, foldDone, [1, 2, 3], 0], [foldStop, foldDone, [1, 5, 7], 0], [foldStop, foldDone, 'ab', 0], [foldSum, foldDone, 1, 0], [1, foldDone, [1], 0], [foldSum, 1, [], 0]]
+                .map(row => row.map(any => ({ any }))),
+        // `tryFold` holds the arguments of a step's call when its `call` throws for a step that is no function
+        }, ['divide', 'remainder', 'tryFold'])
     },
     // Slice 11a: every export of the programs, of `any` alone, and the
     // bodies of L1 that they reach, by their linked names, and no others.
@@ -1843,6 +1917,41 @@ export const proof = {
     // at address 0, which `same` tells apart.
     refMapsRun: () => runPrograms(fromRefMaps(), refMapPrograms, ['setRead']),
     refMapsRunDebug: () => runPrograms(fromRefMaps(true), refMapPrograms, ['setRead']),
+    // The statics as a program calls them and reads them as values, with release and debug heaps alike.
+    staticsRun: () => runPrograms(fromStatics(), staticTwins, ['properties', 'fromEntries', 'maths', 'units', 'asValues']),
+    staticsRunDebug: () => runPrograms(fromStatics(true), staticTwins, ['properties', 'fromEntries', 'maths', 'units', 'asValues']),
+    // The common runtime's fold as a program calls it, with release and debug heaps alike: a step's throw, and a
+    // source that is no array or string, throw as JavaScript's do.
+    foldsRun: () => {
+        const m = fromFolds()
+        // the canonical text is the EDAG's fold, which calls L1's body, not a loop of the program's own
+        assert(m.functions.some(([k]) => k === 'l1.tryFold'))
+        runPrograms(m, foldPrograms, ['sum', 'firstPast'])
+    },
+    foldsRunDebug: () => runPrograms(fromFolds(true), foldPrograms, ['sum', 'firstPast']),
+    // Module constants that are object literals of scalars, built as objects of the heap, with release and debug heaps alike.
+    constObjectsRun: () => runPrograms(fromConstObjects(), constObjectPrograms, ['withNone', 'innerSum', 'nestedSame', 'wrapped', 'viaHelper', 'sameTwice', 'sameInner', 'sameNaN', 'sameInLoop', 'sameReturned']),
+    // `if` statements that give no value, whose arms go on with what follows them, with release and debug heaps alike.
+    fallthroughRun: () => runPrograms(fromFallthrough(), fallthroughPrograms, ['drain', 'count', 'sumUntil']),
+    fallthroughRunDebug: () => runPrograms(fromFallthrough(true), fallthroughPrograms, ['drain', 'count', 'sumUntil']),
+    // `sumUntil` of arrays whose items pass 100, so that the `break` leaves the loop, with release and debug heaps alike.
+    sumUntilBreaks: () => {
+        const rows = [[1, 101, 2], [-1, 3, 200, 5], [150]].map(xs => [{ any: xs }])
+        const twins = { sumUntil: (/** @type {readonly _Value[]} */ [v]) => ({ any: fallthroughPrograms.sumUntil(held(v)) }) }
+        // Only sumUntil runs: each other export has no rows.
+        const inputs = { ...Object.fromEntries(Object.keys(fallthroughPrograms).map(k => [k, []])), sumUntil: rows }
+        for (const debug of [false, true]) { run(fromFallthrough(debug), { ...Object.fromEntries(Object.keys(fallthroughPrograms).map(k => [k, twins.sumUntil])), ...twins }, inputs, []) }
+    },
+    // An integer the lowering knows, boxed where a program takes a value of any, with release and debug heaps alike.
+    intValuesRun: () => runPrograms(fromIntValues(), intValuePrograms, ['called', 'guarded', 'argument', 'parts', 'method', 'index']),
+    intValuesRunDebug: () => runPrograms(fromIntValues(true), intValuePrograms, ['called', 'guarded', 'argument', 'parts', 'method', 'index']),
+    // Functions of the module that call each other, each called through its one value, with release and debug heaps alike.
+    groupsRun: () => runPrograms(fromGroups(), groupPrograms, ['parity', 'same']),
+    groupsRunDebug: () => runPrograms(fromGroups(true), groupPrograms, ['parity', 'same']),
+    // Guarded calls, with release and debug heaps alike: a callee that is no function throws as JavaScript's does.
+    optCallsRun: () => runPrograms(fromOptCalls(), optCallPrograms, ['call', 'member', 'chain', 'thenRead', 'method', 'methodChain', 'stringMethod', 'arrayMethod', 'arrayFilter']),
+    optCallsRunDebug: () => runPrograms(fromOptCalls(true), optCallPrograms, ['call', 'member', 'chain', 'thenRead', 'method', 'methodChain', 'stringMethod', 'arrayMethod', 'arrayFilter']),
+    constObjectsRunDebug: () => runPrograms(fromConstObjects(true), constObjectPrograms, ['withNone', 'innerSum', 'nestedSame', 'wrapped', 'viaHelper', 'sameTwice', 'sameInner', 'sameNaN', 'sameInLoop', 'sameReturned']),
     // Slice 11c: every export of the spreads, each against JavaScript.
     spreads: () => {
         const m = fromSpreads()

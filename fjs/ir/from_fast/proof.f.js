@@ -340,9 +340,19 @@ export const proof = {
         assertEq(why(fa, calling({ ...g, self: id(0) })), 'f: a function that calls itself is not in this slice')
         assertEq(why(fa, calling({ ...g, captures: [{ binding: id(5), value: 1 }] })), 'f: a capture that is no binding of the function is not in this slice')
         assertEq(why(fa, calling({ ...g, captures: [{ binding: id(6), value: ['ref', id(99)] }] })), 'f: a capture that is no binding of the function is not in this slice')
-        // Its `return` must end its body: one in an arm would leave the function that calls it.
+        // A `return` before the end of its body leaves the block around it, and not the function that calls it.
         const early = blk([], ['return', target, ['if', ['<', ['ref', b], 0], blk([], ['return', target, 1]), yields(['ref', b])]])
-        assertEq(why(fa, calling({ ...g, body: early })), 'f: a return before the end of a function that is inlined is not in this slice')
+        assertEq(ir(fa, calling({ ...g, body: early })), [
+            'fn f(a: f64) -> f64 =',
+            '    block #r0: f64',
+            '        if lt(a, 0.0) then br #r0 1.0 else a',
+            '',
+            'export f',
+            '',
+        ].join('\n'))
+        // Returns that give values that no one type holds are refused.
+        const mixed = blk([], ['return', target, ['if', ['<', ['ref', b], 0], blk([], ['return', target, true]), yields(['ref', b])]])
+        assertEq(why(fa, calling({ ...g, body: mixed })), 'f: an inlined function whose returns before the end of its body give bool, f64, which no one type holds')
     },
     unexported: () => {
         // A function that the module does not export is inlined at each call, typed by what the call gives.
@@ -506,6 +516,7 @@ export const proof = {
         assertEq(why(fa, fast('export const f = a => a.x')), 'f: .x of f64 is not in this slice')
         assertEq(why(fa, fast('export const f = a => ({ x: a })[0]')), "f: a read of { x: f64 } at a number is not in this slice: only an array's is")
         assertEq(why(fa, fast('export const f = a => ({ x: a })?.x')), 'f: ?. is not in this slice')
+        assertEq(why(fa, fast('export const f = a => a?.(1)')), 'f: ?.() is not in this slice')
         assertEq(why(fa, fast('export const f = a => ({ x: a, x: 1 }).x')), 'f: a product names x twice')
         assertEq(why(only([['a', f64], ['c', bool]], f64), fast('export const f = (a, c) => (c ? { x: a, y: 1 } : { y: 1, x: a }).x')), 'f: match: its arms are { x: f64, y: f64c }, { y: f64c, x: f64 }, which no one type holds')
         // The checker refuses a record that leaves its function, and a field that it does not have.
@@ -706,6 +717,39 @@ export const proof = {
         // A name on the native specifier that is not a row of the interface is refused.
         assertEq(assertError(over(ab, "import { bigintPow } from './native/module.f.js'\nexport const f = (a, b) => bigintPow(a, b)")), "f: bigintPow of L1's native rows is not in this slice")
     },
+    // An `if` whose arms both go on, each with a `continue` in it: what follows it is lowered once, so three in a
+    // row print the third one's test once, not once for each way through the two before it.
+    // A loop whose breaks before the end of its body give values that no one type holds is refused, as one
+    // whose `continue` gives a value that its parameter does not hold.
+    // A block of no results goes on with what follows it; an `if` whose arms both go on refuses what an arm refuses.
+    noResults: () => {
+        assertEq(ir(fa, module([['block', [], blk([['define', x, 1, 'required']], ['yield', []])]], ['ref', a])), ['fn f(a: f64) -> f64 =', '    let #0 = 1.0', '    a', '', 'export f', ''].join('\n'))
+        assertEq(why(fa, module([['block', [], blk([], ['yield', [1]])]], ['ref', a])), 'f: a statement with 0 results is not in this slice')
+        assertEq(why(fa, module([['if', [], ['<', ['ref', a], 0], blk([['define', x, 's', 'required']], ['yield', []]), blk([], ['yield', []])]], ['ref', a])), noString)
+    },
+    leftLoops: () => {
+        const loopOf = (/** @type {string} */ arm) => ['export const f = a => {', '    let x = 0', '    while (true) {', '        if (x > 5) {',
+            `            if (x > 9) { ${arm} }`, '            x = x + 1', '        } else {', '            x = x + 2', '        }', '        if (x > a) { break }', '    }', '    return x', '}'].join('\n')
+        assertEq(why(fa, fast(loopOf('x = true; break'))), 'f: a loop whose breaks before the end of its body give bool, f64, which no one type holds')
+        assertEq(why(fa, fast(loopOf('break').replace('        if (x > a) { break }', '        x = x > a'))), 'f: #0 of loop L0 is f64, not bool')
+    },
+    joinedOnce: () => {
+        const arms = [0, 1, 2].flatMap(j => [
+            `        if (a < ${500 + j}) {`, `            if (a > ${j}) {`, '                n = n + 1', '                a = a - 2', '                continue', '            }',
+            '        } else {', `            if (a > ${700 + j}) {`, '                n = n + 10', '                a = a - 3', '                continue', '            }', '        }',
+        ])
+        const text = ['export const f = a => {', '    let n = 0', '    while (true) {', ...arms, '        break', '    }', '    return n', '}'].join('\n')
+        assertEq(ir(fa, fast(text)).split('502.0').length - 1, 1)
+    },
+    joinedValue: () => {
+        // The same, where each `if` gives a value and an arm may break its loop.
+        const arms = [0, 1, 2].flatMap(j => [
+            `        let y${j} = 0`, `        if (n < ${500 + j}) {`, `            if (n > ${900 + j}) { break }`, `            y${j} = 2`,
+            '        } else {', `            y${j} = 1`, '        }', `        n = n + y${j}`,
+        ])
+        const text = ['export const f = a => {', '    let n = 0', '    while (true) {', ...arms, '        if (n > a) { break }', '    }', '    return n', '}'].join('\n')
+        assertEq(ir(fa, fast(text)).split('902.0').length - 1, 1)
+    },
     loops: () => {
         // A loop's parameters are locals of their first values' types, a float widened to `f64`.
         // `continue` repeats the loop, and `break` at the end of its body is its value.
@@ -848,8 +892,15 @@ export const proof = {
         assertEq(why(fa, looping(blk([], ['yield', []]))), "f: a loop's body that ends in neither continue nor break is not in this slice")
         assertEq(why(fa, looping(blk([], ['return', target, 1]))), 'f: a return inside a loop is not in this slice')
         assertEq(why(fa, looping(blk([], ['continue', loop, ['s']]))), noString)
-        assertEq(why(fa, looping(blk([['define', id(6), ['block', blk([], ['break', loop, [1]])], 'required']], ['continue', loop, [1]]))), "f: a break before the end of its loop's body is not in this slice")
+        assertEq(why(fa, looping(blk([['define', id(6), ['block', blk([], ['break', loop, [1]])], 'required']], ['continue', loop, [1]]))), 'f: a br that gives no value stands where a value is used')
         assertEq(why(fa, module([], ['block', blk([], ['loop', { target: loop, parameters: [], initial: [], results: [], body: blk([], ['continue', loop, []]) }])])), 'f: a loop that never breaks is not in this slice')
+        // An `if` of one result whose other arm breaks: the arm that yields binds the result, then goes on; an arm
+        // that yields other than one value is refused.
+        const y = id(7)
+        /** @type {(vs: readonly Value[]) => Block} */
+        const broken = vs => blk([['if', [y], ['<', ['ref', p], 2], blk([], ['break', loop, [1]]), blk([], ['yield', vs])]], ['break', loop, [['ref', y]]])
+        assertEq(ir(fa, looping(broken([2]))).includes('L0.out'), false)
+        assertEq(why(fa, looping(broken([2, 3]))), 'f: a region that yields 2 values is not in this slice')
     },
     blocks: () => {
         // A statement of one result is a `let`, and a `return` in an arm is a `br` to `return`.
@@ -1962,7 +2013,7 @@ export const proof = {
         assertEq(assertError(over(only([['v', string], ['i', f64]], any), `${imports}export const f = (v, i) => item(v, i)`)), 'f: item of any.only(string): item takes an array or an object')
         assertEq(assertError(over(only([['v', any]], any), `${imports}export const f = v => item(v, v)`)), 'f: item at any is not in this slice')
         // What the view does not read.
-        assertEq(assertError(over(fvi, "import { key } from '../l0/module.f.js'\nexport const f = (v, i) => key(v, i)")), 'f: key of L0 is not in this slice')
+        assertEq(assertError(over(fvi, "import { asBigInt } from '../l0/module.f.js'\nexport const f = (v, i) => asBigInt(v)")), 'f: asBigInt of L0 is not in this slice')
         assertEq(assertError(over(only([['v', any], ['i', f64]], string), `${imports}export const f = (v, i) => substring(v, i)`)), 'f: substring takes 3 arguments, not 2')
         assertEq(assertError(over(fv, `${imports}export const f = v => unit(v)`)), 'f: unit takes 2 arguments, not 1')
         assertEq(assertError(over(fv, `${imports}export const f = v => unit(v, 1n)`)), 'f: unit at int(1, 1) is not in this slice')

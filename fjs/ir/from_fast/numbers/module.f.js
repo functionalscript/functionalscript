@@ -132,12 +132,18 @@ export const numberPath =
  * literal is made by L1's native row `stringToBigInt` of its decimal text,
  * and a `let` or a `match` whose every arm answers such a term, as two
  * equal arms of `a ? 1n : 1n` merge, has each boxed where it answers, so
- * what is done before is kept. Anything else, a constant say, is `null`.
+ * what is done before is kept. A read of a local, which does nothing, is
+ * boxed as the literal that its type says it holds. A read of a constant
+ * stays, as the test of an `if` whose arms are both the literal, so the
+ * constant, and with it the `init` that may throw, is kept. Anything else
+ * is `null`.
  *
  * @type {(v: bigint, x: Term) => Term | null}
  */
 const bigintOf = (v, x) => {
-    if (x[0] === 'lit') { return call('Native', 'stringToBigInt', [lit(string, String(v))]) }
+    const boxed = call('Native', 'stringToBigInt', [lit(string, String(v))])
+    if (x[0] === 'lit' || x[0] === 'get') { return boxed }
+    if (x[0] === 'constant') { return if_(eq(x, n(v)), boxed, boxed) }
     if (x[0] === 'let') {
         const body = bigintOf(v, x[3])
         return body === null ? null : let_(x[1], x[2], body)
@@ -152,8 +158,8 @@ const bigintOf = (v, x) => {
  * `from_bool` ([definition.md's rule 6](../../../../doc/sasha-gil/ir/definition.md#from-normalized-fast-to-the-ir)),
  * or a bigint literal, a term of an integer type of one value, as
  * {@link bigintOf} boxes it, or `null` where no conversion of this slice
- * fits. A constant of such a type is not boxed, as reading its literal
- * instead would skip its `init`, which may throw.
+ * fits. A constant of such a type is read, so its `init`, which may throw,
+ * is kept.
  *
  * @type {(t: Type, x: Term) => Term | null}
  */

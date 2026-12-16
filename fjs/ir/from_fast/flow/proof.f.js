@@ -13,8 +13,8 @@
 import { assertEq, assertStructurallySame } from '../../../asserts/module.f.js'
 import { error } from '../../../types/result/module.f.js'
 import { any, l0 } from '../../l0/module.f.js'
-import { f64, f64c, product, u } from '../../module.f.js'
-import { count, completes, loose, meaning, unwrapped } from './module.f.js'
+import { f64, f64c, get, lit, loop, make, product, u } from '../../module.f.js'
+import { aligned, count, completes, holding, loose, meaning, recordsIn, unwrapped } from './module.f.js'
 import { proof as lowering } from '../proof.f.js'
 import { proof as programs } from '../program.proof.f.js'
 
@@ -41,6 +41,11 @@ const scope = {
 export const proof = {
     lowering,
     programs,
+    // Arms whose types the checker does not find are left as they are, for the checker to refuse.
+    aligned: () => {
+        const arms = aligned(scope, get('nope'), lit(f64c, 1))
+        assertStructurallySame(arms, [get('nope'), lit(f64c, 1)])
+    },
     count: () => {
         assertEq(count(1, 'value'), 'one value')
         assertEq(count(2, 'value'), '2 values')
@@ -79,6 +84,21 @@ export const proof = {
         assertEq(loose(u(8)), null)
         assertStructurallySame(loose(product([['a', f64c], ['b', any]])), product([['a', f64], ['b', any]]))
         assertEq(loose(product([['a', f64c], ['b', u(8)]])), null)
+    },
+    holding: () => {
+        const o = make([['n', lit(f64, NaN)]])
+        assertEq(holding(o)(o), 1)
+        assertEq(holding(o)(make([['a', o], ['b', make([['n', lit(f64, NaN)]])]])), 2)
+        // a loop's body may run more than once; its initial values run once
+        assertEq(holding(o)(loop('L', [['x', any, o]], get('x'))), 1)
+        assertEq(holding(o)(loop('L', [['x', any, lit(f64, 0)]], o)), 2)
+        assertEq(holding(o)(get('x')), 0)
+    },
+    recordsIn: () => {
+        const inner = make([['n', lit(f64, 1)]])
+        const outer = make([['a', inner], ['b', lit(f64, 2)]])
+        assertEq(recordsIn(outer).length, 2)
+        assertEq(recordsIn(lit(f64, 1)).length, 0)
     },
     meaning: () => {
         assertStructurallySame(meaning(scope, 1), ['local', '#1'])

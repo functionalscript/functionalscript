@@ -29,6 +29,7 @@ export type _Meaning =
     | readonly ['closure', FastFunction, name: string]
     | readonly ['module', FastFunction]
     | readonly ['op', OpName]
+    | readonly ['static', id: string]
     | readonly ['l0', name: string]
     | readonly ['native', name: string]
     | readonly ['errors', table: _Errors]
@@ -54,6 +55,7 @@ export type _Global =
     | readonly ['function', FastFunction]
     | readonly ['args']
     | readonly ['op', OpName]
+    | readonly ['static', id: string]
     | readonly ['constant', Value]
     | _Import
 
@@ -95,10 +97,14 @@ export type _Loop = readonly [target: LoopTarget, label: string, params: readonl
 
 /**
  * Where a block's end stands: in a value, which a `yield` gives; at the end
- * of a function's body, where a `return` is the body's value; or at the end
- * of a loop's body, where a `break` of that loop is the loop's value.
+ * of a function's body, where a `return` is the body's value; at the end
+ * of a loop's body, where a `break` of that loop is the loop's value; or in
+ * an arm of a statement that goes on with what follows it, `rest`, where a
+ * `yield` binds the statement's results and goes on, and any other exit
+ * ends where the statement's own tail, `outer`, says.
  */
 export type _Tail = readonly ['value'] | readonly ['return'] | readonly ['loop', LoopTarget]
+    | readonly ['rest', readonly BindingId[], (scope: _Scope) => Result<Term, string>, _Tail]
 
 /**
  * The scope of a term: where it stands in the IR, as the checker reads it,
@@ -109,7 +115,8 @@ export type _Tail = readonly ['value'] | readonly ['return'] | readonly ['loop',
  * which reads them itself, the module's binding and the import. Then how
  * many locals of FAST enclose it, which name the next one, the loops whose
  * bodies hold it, innermost first, the functions that are inlined around
- * it, innermost first, whose `return` must end its body, the labels of
+ * it, innermost first, and the open label that a `return` of the innermost
+ * leaves to where it does not end its body, the labels of
  * the builds whose callbacks hold it, innermost first, whose builders a
  * throw would leave behind, and what a capture
  * of a function of the module stands for, given the value that it
@@ -123,6 +130,7 @@ export type _Scope = {
     readonly depth: number
     readonly loops: readonly _Loop[]
     readonly inlining: readonly FastFunction[]
+    readonly returnTo?: string
     readonly building: readonly string[]
     readonly module: (v: Value) => Result<_Meaning, string>
     readonly closureOf: (f: FastFunction) => _Closure | null
