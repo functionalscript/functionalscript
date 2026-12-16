@@ -252,6 +252,17 @@ const admission = {
         l.host.drop(last)
         assertEq(capacity(l), room)
     }),
+    // a function of the host's that `own` answered stays the host's across throws and recovery, until its `drop`
+    functionOwner: onContractOnly(l => {
+        const before = l.host.live().length
+        const f = l.host.own((/** @type {number} */ x) => [x, long])
+        churn(l)
+        assertEq(shown(call(l, 'answer', f)[1]), shown([0, long]))
+        churn(l)
+        l.host.drop(f)
+        churn(l)
+        assertEq(l.host.live().length, before)
+    }),
     // functions of the host's in an admitted container stay the host's, called through it, and are given back with it
     functions: onContractOnly(l => {
         const before = l.host.live().length
@@ -268,7 +279,6 @@ const admission = {
     noCells: onContractOnly(l => {
         const g = l.host.own(() => [long, { s: long, b: 2n ** 300n }])
         const before = l.host.own(() => 0)
-        l.host.keep()
         /** @type {bigint[]} */
         const owners = [long, 2n ** 300n, -(2n ** 90n), nested(), [long, { a: long }]].map(v => l.host.own(v))
         for (const o of owners) { call(l, 'ident', o) }
