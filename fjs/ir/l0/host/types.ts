@@ -155,11 +155,15 @@ export type ContractImports = Pick<Imports, 'memory' | 'table' | 'data_base' | '
  */
 export type ContractHost = Omit<Counting, 'imports'> & { readonly imports: ContractImports }
 
+/** The bits of a value that a box of its own holds, or `null`, with no cell made. */
+export type ShortBits = (value: unknown) => bigint | null
+
 export type Counting = {
     readonly imports: Imports
     /**
-     * Drops a box that the host gave the caller (`own`, `first`): a host
-     * function's cell or a copy value. Host side only; a program drops a
+     * Drops a box that the host gave the caller (`own`, `first`, a result
+     * it read): a host function's cell, an owner in the IR heap (its root
+     * entry given back) or a copy value. Host side only; a program drops a
      * host function with `fn_drop`.
      */
     readonly drop: (b: bigint) => void
@@ -181,9 +185,36 @@ export type Counting = {
      */
     readonly trap?: (e: unknown) => unknown
     readonly recover: () => readonly (readonly [handle: bigint, count: number])[]
+    /**
+     * A value that the caller holds (an owner from {@link own} or
+     * {@link take}, a copy value, a host function's cell), read with no
+     * change of who owns what. An owner of the IR's that the caller does not
+     * hold is refused: an entry's result is taken first.
+     */
     readonly read: (h: bigint) => unknown
-    /** A cell of `value`, counted once, which the caller owns; for a copy value, its constant's handle. */
+    /**
+     * Takes over an owner that the caller was given, an entry's result or a
+     * {@link thrown} value, and reads it: the caller's until its
+     * {@link drop}, across traps, throws and recovery. Each owner is taken
+     * once: an entry that answers a value the caller holds answers one more
+     * owner of it, with the same bits, which is taken and dropped as well.
+     */
+    readonly take: (h: bigint) => unknown
+    /**
+     * A new owner of `value`, the caller's until its {@link drop}, across
+     * traps, throws and recovery: a copy value's bits; on the contract host,
+     * a string, a bigint, an array or an object admitted into the IR heap
+     * and held in a root entry, and a host function's cell whose count is
+     * kept; on the test host, a cell of anything that is not a copy value.
+     */
     readonly own: (value: unknown) => bigint
+    /**
+     * The bits of `value` where a box of its own holds it (a copy value, a
+     * short string, a bigint that fits short), with no cell made, or `null`
+     * where only a cell or the IR heap holds it (S3): admission asks this
+     * rather than make a cell to learn it.
+     */
+    readonly short?: ShortBits
     /**
      * The box of `value` as NaNVM's own rows answer it, where it differs
      * from {@link own}'s: the counting host makes a bigint that enters the
