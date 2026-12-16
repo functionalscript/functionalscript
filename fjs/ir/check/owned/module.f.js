@@ -41,7 +41,8 @@
  * - **`release` takes its operand over**, as an `own` parameter does,
  *   and gives its bits, which are plain: the lifetime pass writes it in
  *   `self.drop(release(x))`, the drop of a counted type that the module
- *   defines, whose `drop` works on bits.
+ *   defines, whose `drop` works on bits, and the module writes it to end
+ *   an owner of a linear type that it defines.
  * - **A `match` lends its operand**, and the name of an arm is a borrow of
  *   it. A product holds borrows only, and no parameter of a loop is a
  *   product that holds a counted value. A product's borrow leans on every

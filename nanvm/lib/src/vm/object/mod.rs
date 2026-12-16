@@ -30,6 +30,10 @@ impl Object {
     pub fn from_static(value: &'static crate::vm::StaticObject) -> Self {
         Self(crate::vm::storage::Object::Static(value))
     }
+
+    pub(in crate::vm) fn storage(&self) -> &crate::vm::storage::Object {
+        &self.0
+    }
 }
 
 impl core::fmt::Debug for Object {

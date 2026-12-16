@@ -99,19 +99,19 @@ pub fn run() {
     check("functionBySameText", || {
         strict_eq(&{ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_2(_self: &Function, _args: Values<'_>) -> Any {
             let _b101: Any = Any::rest(_args, 0).to_any();
-            Any::dot_index(&_b101, Index::Element(0)).end()
+            _b101.view().dot(Index::Element(0)).to_any()
         } fjs_2 }, length: 0, text: Some(&LITERAL_9) }; Function::from_static(&VALUE).to_any() }, &{ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_5(_self: &Function, _args: Values<'_>) -> Any {
             let _b218: Any = Any::rest(_args, 0).to_any();
-            Any::dot_index(&_b218, Index::Element(0)).end()
+            _b218.view().dot(Index::Element(0)).to_any()
         } fjs_5 }, length: 0, text: Some(&LITERAL_9) }; Function::from_static(&VALUE).to_any() })
     }, false.to_any());
     check("functionBySameTextSwapped", || {
         strict_eq(&{ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_2(_self: &Function, _args: Values<'_>) -> Any {
             let _b101: Any = Any::rest(_args, 0).to_any();
-            Any::dot_index(&_b101, Index::Element(0)).end()
+            _b101.view().dot(Index::Element(0)).to_any()
         } fjs_2 }, length: 0, text: Some(&LITERAL_9) }; Function::from_static(&VALUE).to_any() }, &{ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_5(_self: &Function, _args: Values<'_>) -> Any {
             let _b218: Any = Any::rest(_args, 0).to_any();
-            Any::dot_index(&_b218, Index::Element(0)).end()
+            _b218.view().dot(Index::Element(0)).to_any()
         } fjs_5 }, length: 0, text: Some(&LITERAL_9) }; Function::from_static(&VALUE).to_any() })
     }, false.to_any());
 }
