@@ -894,6 +894,14 @@ export const proof = {
         assertEq(assertError(over({}, text, readOnly)), 'f: #c0: refMap is not in this slice')
         assertEq(print(withoutLinkedAny(assertOk(over({}, 'export const f = k => k\n', withBodies)))).includes('#helper.refMap'), false)
     },
+    widenedJoin: () => {
+        // A parameter narrowed to its first value, `null`, that a `continue` in an arm of a joined `if` gives an
+        // array: the narrowed body fails to lower, so the loop is lowered widened.
+        const text = ['export const f = a => {', '    let t = null', '    let n = 0', '    while (true) {',
+            '        if (n > 5) { n = n + 1 } else { if (a > 1) { t = [n]', '            n = n + 1', '            continue } }',
+            '        if (n > a) { break }', '    }', '    return t', '}'].join('\n')
+        assertEq(program(text).includes('loop L0'), true)
+    },
     // A record that a term reads, a loop's result here, is no value of `any`, wherever a program needs one.
     unboxedRecord: () => {
         /** @type {(tail: string, head?: string) => string} */

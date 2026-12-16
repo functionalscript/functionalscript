@@ -288,12 +288,12 @@ export const loopTerm = (lowerValue, lowerBlock, scope, { target, parameters, in
         return b[0] === 'error' ? b : ok(loop(label, params, b[1]))
     }
     const first = lowered(wide[1])
-    if (first[0] === 'error') { return first }
     const widened = wide[1].map(unnarrowed)
     // The checker tells whether each `continue` gives a value of its parameter's narrowed type, where a `break`
-    // before the end of the body leaves to the loop's open label.
+    // before the end of the body leaves to the loop's open label. A body that fails to lower narrowed, as where a
+    // term bound to a local holds a `continue` of a wider value, is lowered widened as well.
     const open = { ...ir, labels: [...labels, /** @type {const} */ ([outOf(label), ['open']])] }
-    const chosen = widened.every((t, j) => t === wide[1][Number(j)]) || typeOf(open)(first[1])[0] === 'ok' ? first : lowered(widened)
+    const chosen = widened.every((t, j) => t === wide[1][Number(j)]) || (first[0] === 'ok' && typeOf(open)(first[1])[0] === 'ok') ? first : lowered(widened)
     return okThen(left(scope, outOf(label), 'a loop whose breaks before the end of its body'))(chosen)
 }
 
@@ -469,14 +469,14 @@ export const holding = o => t => structurallySame(t, o) ? 1 : t[0] === 'loop' ? 
 export const yieldsNone = ({ exit }) => exit[0] === 'yield' && exit[1].length === 0
 
 /**
- * Whether a block may end by a `break`, at its end or in an arm of a
- * statement of it: the one exit that the IR has only where it ends its
- * loop's body, since a `return` and a `continue` are a `br` anywhere. A
- * loop's own breaks stay in the loop.
+ * Whether a block may end by a `break` or a `continue`, at its end or in an
+ * arm of a statement of it: the IR has a `break` only at its loop body's
+ * end, and a `continue` is a `next` that no term bound to a local may hold.
+ * A loop's own exits stay in the loop.
  *
  * @type {(b: Block) => boolean}
  */
-export const breaks = ({ statements, exit }) => exit[0] === 'break' || statements.some(s =>
+export const breaks = ({ statements, exit }) => exit[0] === 'break' || exit[0] === 'continue' || statements.some(s =>
     s[0] === 'block' ? breaks(s[2]) : s[0] === 'if' ? breaks(s[3]) || breaks(s[4]) : false)
 
 /** Each of `results` bound to its term of `xs`, terms that do nothing, in order, then `then`. @type {(scope: _Scope, results: readonly BindingId[], xs: readonly Term[], then: (scope: _Scope) => Result<Term, string>) => Result<Term, string>} */
