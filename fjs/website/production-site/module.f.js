@@ -186,11 +186,12 @@ export const toolsReadme = pathConcat(toolsSource)(readmeName)
 
 /**
  * The CLI README's sections the Tools page leaves out, by their anchors:
- * the code's layout, which is for contributors.
+ * the preview commands, which the main site does not document, and the
+ * code's layout, which is for contributors.
  *
  * @type {readonly string[]}
  */
-export const toolsHidden = ['architecture']
+export const toolsHidden = ['preview', 'architecture']
 
 /**
  * The CLI README's blocks the Tools page shows: all but the
@@ -355,7 +356,7 @@ export const pages = build => home => spec => tools => demo => {
             beside(route)(['main', ...article]))]))
     /** @type {readonly [string, string]} */
     const cliPage = [cliRoute, specShell({ href: pageHref(cliRoute), title: pageTitle('CLI Reference'), description: siteDescription })(
-        beside(cliRoute)(cliMain(null)))]
+        beside(cliRoute)(cliMain({ preview: false, docHref: null })))]
     /** @type {readonly [string, string]} */
     const toolsPage = [toolsRoute, shell({ href: pageHref(toolsRoute), title: pageTitle('Tools'), description: readmeDescription(tools) ?? siteDescription })(
         ['main', ...tools, ...toolsReference])]
