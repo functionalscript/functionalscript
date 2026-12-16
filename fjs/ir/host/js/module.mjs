@@ -970,12 +970,27 @@ const countingHost = (contract, values, data, entries, stringEmit, scratch) => {
     /** The count at which each kept cell was kept. @type {Map<bigint, number>} */
     const kept = new Map()
     /**
-     * How many counts of each cell the contract host's `own` answered that the
-     * host has not dropped: each is kept, so that no `recover` takes it.
+     * How many counts of each cell the contract host's `own` answered, or its
+     * `take` took over, that the host has not dropped: each is kept, so that no `recover` takes it.
      *
      * @type {Map<bigint, number>}
      */
     const ownedCells = new Map()
+    /**
+     * One more count of the host's function cell `b` that the host owns, by
+     * `own` or `take`: kept, so that no `recover` takes it, until the host's
+     * `drop` of one owner of it gives one back. Each owner of the cell that
+     * the host drops was owned this way, so a drop of an entry's result that
+     * answers a function the host owns leaves the owner that `own` answered
+     * (Codex P1 on #4689).
+     *
+     * @type {(b: bigint) => void}
+     */
+    const keepOwned = b => {
+        const h = handleOf(b)
+        ownedCells.set(h, (ownedCells.get(h) ?? 0) + 1)
+        kept.set(h, (kept.get(h) ?? 0) + 1)
+    }
     /**
      * How many pinned values reach each reference to a host's value, by its
      * holder and slot: the first raises its value's kept count, the last
@@ -1195,7 +1210,11 @@ const countingHost = (contract, values, data, entries, stringEmit, scratch) => {
      *
      * @type {(b: bigint) => unknown}
      */
-    const readResult = b => isIrValueBits(b) ? readAny(b, undefined, holdOwner(b)) : read(b)
+    const readResult = b => {
+        if (isIrValueBits(b)) { return readAny(b, undefined, holdOwner(b)) }
+        if (contract && isRefBits(b)) { keepOwned(b) }
+        return read(b)
+    }
     /**
      * The exported `read`: a value that the host holds, read with no change
      * of who owns what. An owner of the IR's must be held, by `own` or
@@ -1216,7 +1235,7 @@ const countingHost = (contract, values, data, entries, stringEmit, scratch) => {
     const dropAny = b => {
         if (!isIrValueBits(b)) {
             if (isRefBits(b)) {
-                // a count that `own` answered, kept until now
+                // a count that `own` answered or `take` took over, kept until now
                 const h = handleOf(b)
                 const n = ownedCells.get(h) ?? 0
                 if (n > 0) {
@@ -1316,9 +1335,7 @@ const countingHost = (contract, values, data, entries, stringEmit, scratch) => {
         if (contract && isRefBits(b) && !isIrValueBits(b)) {
             // a cell of the host's, a function: the count that `own` answers is kept, so no `recover` takes it, until
             // the host's `drop` of it
-            const h = handleOf(b)
-            ownedCells.set(h, (ownedCells.get(h) ?? 0) + 1)
-            kept.set(h, (kept.get(h) ?? 0) + 1)
+            keepOwned(b)
             return b
         }
         if (fns === null || !isIrValueBits(b) || !isRefBits(b)) { return b }

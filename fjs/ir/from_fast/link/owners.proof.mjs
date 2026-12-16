@@ -258,6 +258,22 @@ const admission = {
         churn(l)
         assertEq(l.host.live().length, before)
     }),
+    // an entry that answers a function the host owns answers one more owner of its cell: the host takes it, and
+    // dropping it leaves the owner that `own` answered kept through recovery (Codex P1 on #4689)
+    functionIdentity: onContractOnly(l => {
+        const before = l.host.live().length
+        const f = l.host.own((/** @type {number} */ x) => [x, long])
+        const r = /** @type {(x: bigint) => bigint} */ (l.exports['ident'])(f)
+        assertEq(r, f)
+        const g = /** @type {(x: number) => unknown} */ (l.host.take(r))
+        assertEq(shown(g(1)), shown([1, long]))
+        l.host.drop(r)
+        churn(l)
+        assertEq(shown(call(l, 'answer', f)[1]), shown([0, long]))
+        l.host.drop(f)
+        churn(l)
+        assertEq(l.host.live().length, before)
+    }),
     // functions of the host's in an admitted container stay the host's, called through it, and are given back with it
     functions: onContractOnly(l => {
         const before = l.host.live().length
