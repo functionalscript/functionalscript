@@ -32,13 +32,18 @@ export type _Context = Omit<Options, 'runtime'> & {
     readonly captures?: _StaticBindings | undefined
     readonly moduleInit?: boolean
     readonly native?: boolean
-    /** What a supplied binding reads as, and, for a slot of the frame or of the arguments, the same slot lent. */
-    readonly bindings: readonly (readonly [BindingId, Printed<string>, Printed<string>?])[]
+    /**
+     * What a supplied binding reads as, for a slot of the frame or of the arguments the same slot lent, and
+     * for a slot or a constant the value seen where it lives.
+     */
+    readonly bindings: readonly (readonly [BindingId, Printed<string>, (Printed<string> | undefined)?, Printed<string>?])[]
     readonly ownership?: undefined | {
         readonly aliases: PersistentMap<BindingId, BindingId>
         readonly moves: PersistentMap<BindingId, Statement | null>
     }
     readonly moveLocal?: BindingId | undefined
+    /** How many blocks of the scope enclose this point: what a deeper block declares dies before it. */
+    readonly depth?: number
     readonly owner?: Statement
     readonly names?: _Names
     /** The literals the enclosing scope declares as statics; absent where nothing declares them. */
@@ -54,10 +59,27 @@ export type _Names = {
     readonly links: PersistentMap<number, readonly StaticLink[]>
     /** How many values read each binding; a spelling that borrows in place is counted with the rest. */
     readonly reads: PersistentMap<BindingId, number>
+    /**
+     * The locals a function reads where they live: `'place'` for one that keeps a value of its own and that
+     * nothing writes, and `'view'` for one that binds a view. A local that is written and keeps its own
+     * values has no entry.
+     */
+    readonly kinds: PersistentMap<BindingId, 'place' | 'view'>
     readonly literals: Literals
     readonly bindings: PersistentMap<BindingId, string>
     readonly loops: PersistentMap<LoopTarget, string>
 }
+
+/**
+ * What the names pass records of a function's locals, in program order: an immutable `define` and a mutable
+ * slot with the depth, the context and the value of the declaration, a write of a slot with its context and
+ * value, a local that keeps its own value with its depth, and what a `while` leaves of its slot.
+ */
+export type _Record =
+    | readonly ['define' | 'slot', BindingId, depth: number, _Context, Value]
+    | readonly ['write', BindingId, _Context, Value]
+    | readonly ['place', BindingId, depth: number]
+    | readonly ['result', BindingId, depth: number, slot: BindingId]
 
 /** Statement blocks need explicit transfers. Function bodies can return a trailing expression. */
 export type _BlockMode = 'statement' | 'value' | 'function'
@@ -69,7 +91,10 @@ export type _Task =
     | { readonly kind: 'statement'; readonly context: _Context; readonly statement: Statement; readonly members?: readonly Function[] }
     | { readonly kind: 'steps'; readonly context: _Context; readonly step: Step<Value> | undefined; readonly property: boolean; readonly member: boolean }
 
-export type _Output = Printed<string | readonly string[]>
+/** A value's spelling and, where the value is seen where it lives, the `ViewAny` that sees it. */
+export type _Seen = readonly [...Printed<string>, view?: Printed<string>]
+
+export type _Output = Printed<string | readonly string[]> | _Seen
 export type _Frame = {
     readonly task: _Task
     readonly children: readonly _Task[]

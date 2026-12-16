@@ -13,6 +13,6 @@ pub fn module() -> Any {
     static LITERAL_1: StaticString = ascii("(...$0)=>$0[0]+1");
     { static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_3(_self: &Function, _args: Values<'_>) -> Any {
         let _b132: Any = Any::rest(_args, 0).to_any();
-        Any::dot_index(&_b132, Index::Element(0)).end() + f64_any(0x3ff0000000000000)
+        _b132.view().dot(Index::Element(0)).to_any() + f64_any(0x3ff0000000000000)
     } fjs_3 }, length: 0, text: Some(&LITERAL_1) }; StaticObject(&[(&LITERAL_0, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }
 }
