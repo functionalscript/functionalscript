@@ -459,6 +459,7 @@ const functionsOf = (block, holder) => [
  * @type {(holder: (b: Term) => Term, more: Omit<import('../any/module.f.js').HeapHolds, 'released' | 'same'>, thrown?: (v: Term) => Term) => import('../any/module.f.js').HeapHolds}
  */
 export const holdsOf = (holder, more, thrown = throw_) => ({
+    ...(more.members === true ? { members: true } : {}),
     pairs: [...stringNibbles, [10n, 5n], [11n, 6n], [12n, 7n], ...more.pairs],
     released: (b, p) => if_(holder(b), call('self', 'release_slots', [blockTerm(p)]), make([])),
     same: true,
