@@ -25,3 +25,12 @@ throws `unexpected type` instead.
    `fjs/ir/from_fast`, failing first.
 2. Find where the item reaches the callback with a type that its call
    does not take, and fix it there, not by a fallback.
+
+### Finding (2026-12-16)
+
+The function item may not be the cause. Inside a group witness of
+`localgroups.f.js`, `[1].map(_ => 1)` throws as well, with no function
+in the array: L1 has bodies of `every` and `filter` but none of `map`, so
+the call reads the array's member `map`, which the IR runtime's arrays do
+not have. Check this first, with a witness that holds no function: the
+fix may be an L1 body of `map`, as of `every` and `filter`.

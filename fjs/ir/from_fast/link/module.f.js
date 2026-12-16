@@ -213,7 +213,7 @@ const containerReads = ['length', 'item', 'find', 'key', 'join']
  *
  * @type {readonly string[]}
  */
-const functionReads = ['make_function', 'call', 'frame', 'text', 'length', 'throw']
+const functionReads = ['make_function', 'make_member', 'call', 'frame', 'text', 'length', 'throw']
 
 /** The name of a function or a constant of Any in a program that links it: `any.kind`, `any.undefined`. @type {(name: string) => string} */
 export const linkedAnyName = name => `any.${name}`
