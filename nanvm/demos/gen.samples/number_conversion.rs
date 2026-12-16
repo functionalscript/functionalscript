@@ -21,6 +21,6 @@ pub fn module() -> Any {
     use nanvm_lib::vm::known_strings::EMPTY as LITERAL_4;
     { static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_10(_self: &Function, _args: Values<'_>) -> Any {
         let _b468: Any = Any::rest(_args, 0).to_any();
-        [Any::number(Any::dot_index(&_b468, Index::Element(0)).end().to_string().to_any()), Any::number(String::from_static(&LITERAL_2).to_any()), Any::number(BigInt::from_static(&LITERAL_3).to_any()), Any::number(String::from_static(&LITERAL_4).to_any()) + Any::dot_index(&_b468, Index::Element(0)).end()].to_array().to_any()
+        [Any::number(_b468.view().dot(Index::Element(0)).to_any().to_string().to_any()), Any::number(String::from_static(&LITERAL_2).to_any()), Any::number(BigInt::from_static(&LITERAL_3).to_any()), Any::number(String::from_static(&LITERAL_4).to_any()) + _b468.view().dot(Index::Element(0)).to_any()].to_array().to_any()
     } fjs_10 }, length: 0, text: Some(&LITERAL_1) }; StaticObject(&[(&LITERAL_0, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }
 }

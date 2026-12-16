@@ -83,6 +83,9 @@ const away = block('B', string, return_(none))
 
 const stranded = 'f: g: the argument of y may leave before the call takes that of x over: bind it first'
 
+/** A function `die` of no parameters that answers never. */
+const die = /** @type {const} */ (['die', fn([], never, trap('die'))])
+
 export const proof = {
     // What consumes each owned value once on every path.
     accept: {
@@ -178,15 +181,8 @@ export const proof = {
             ],
             exports: ['f'],
         }),
-        // A never `call_ref` ends the path even while an owned local is still alive.
-        callRefNeverAlive: () => fine({
-            imports: l0,
-            functions: [
-                ['die', fn([], never, trap('die'))],
-                ['f', fn([own('v', any)], never, call_ref(codeOf('die'), []))],
-            ],
-            exports: ['f'],
-        }),
+        // A call that answers never may lend an owned local: the lifetime pass drops only what it does not borrow.
+        neverLends: () => fine(overL0([own('v', any)], never, call('self', 'die', [get('v')]), [['die', fn([['v', any]], never, trap('die'))]])),
         // A stuck argument of a `call_ref` ends the path before the call.
         callRefStuck: () => fine({
             imports: l0,
@@ -229,6 +225,14 @@ export const proof = {
     },
     // One refusal per rule.
     refuse: {
+        // A call that answers never, as a throw does, leaves the function: what it owns is consumed first, as a br's regions are.
+        // A trap abandons it instead.
+        neverLeaves: () => {
+            assertEq(why(overL0([own('v', any)], never, call('self', 'die', []), [die])), 'f: die answers never, and v is left over')
+            assertEq(why({ imports: l0, functions: [die, ['f', fn([own('v', any)], never, call_ref(codeOf('die'), []))]], exports: ['f'] }), 'f: call_ref answers never, and v is left over')
+            assertEq(why(overL0([own('v', any), own('w', any)], never, call('self', 'die', []), [die])), 'f: die answers never, and v, w are left over')
+            fine(overL0([own('v', any)], never, trap('abandoned')))
+        },
         // A value that `seal` makes is owned, as a call's result is: once taken, it is gone, and a term that only reads it leaves it over.
         sealed: () => {
             const cell = /** @type {const} */ (['sealed', 'T', 'cell', null])

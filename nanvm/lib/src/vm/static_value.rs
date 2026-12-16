@@ -94,6 +94,7 @@ pub struct StaticFunction {
 }
 
 /// A module constant. Identity-bearing values refer to named static descriptors.
+#[derive(Clone, Copy)]
 pub enum StaticAny {
     Nullish(Nullish),
     Boolean(bool),
