@@ -198,11 +198,12 @@ export const toolsReadme = pathConcat(toolsSource)(readmeName)
 
 /**
  * The CLI README's sections the Tools page leaves out, by their anchors:
- * the code's layout, which is for contributors.
+ * the preview commands, which the main site does not document, and the
+ * code's layout, which is for contributors.
  *
  * @type {readonly string[]}
  */
-export const toolsHidden = ['architecture']
+export const toolsHidden = ['preview', 'architecture']
 
 /**
  * The CLI README's blocks the Tools page shows: all but the
@@ -340,6 +341,14 @@ export const next = [
 ]
 
 /**
+ * The CLI reference as this site shows it: the stable commands, without
+ * the documentation links, which only the dev site serves.
+ *
+ * @type {Element}
+ */
+const cliReference = cliMain({ preview: false, docHref: null })
+
+/**
  * A page's own card, where its `content` is a rendered README: the image the
  * screenshot step takes of its card page at `route`. Otherwise it shows
  * Home's.
@@ -376,7 +385,7 @@ export const pages = pullRequest => build => home => spec => tools => demo => {
             beside(route)(['main', ...article]))]))
     /** @type {readonly [string, string]} */
     const cliPage = [cliRoute, specShell({ href: pageHref(cliRoute), title: pageTitle('CLI Reference'), description: siteDescription, card: cardImageHref(cliRoute) })(
-        beside(cliRoute)(cliMain(null)))]
+        beside(cliRoute)(cliReference))]
     /** @type {readonly [string, string]} */
     const toolsPage = [toolsRoute, shell({ href: pageHref(toolsRoute), title: pageTitle('Tools'), description: readmeDescription(tools) ?? siteDescription, ...ownCard(toolsRoute)(tools) })(
         ['main', ...tools, ...toolsReference])]
@@ -393,7 +402,7 @@ export const pages = pullRequest => build => home => spec => tools => demo => {
  * @type {Element}
  */
 const cliCard = (() => {
-    const [, attributes, children] = parseElement(cliMain(null))
+    const [, attributes, children] = parseElement(cliReference)
     return ['div', attributes, ...children]
 })()
 

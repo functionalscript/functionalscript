@@ -53,11 +53,17 @@
  */
 
 import { readFileSync } from 'node:fs'
+import { write } from '../../media/wasm/binary/write/module.f.js'
+import { check } from '../check/module.f.js'
+import { jsTestHost } from '../host/js/module.mjs'
+import { loadAdmitting } from '../l0/host/load.mjs'
+import { emitA } from '../runtime/string/short.f.js'
+import { emit } from '../wasm/module.f.js'
 import { assert, assertEq, assertOk, assertStructurallySame } from '../../asserts/module.f.js'
 import {
-    add, at as l1At, bitwiseAnd, call as l1Call, charCodeAt, entry as l1Entry, every, filter, hasEntry as l1HasEntry, refMapRead, refMapWrite, requireObjectCoercible,
+    add, at as l1At, bigInt, bitwiseAnd, bitwiseNot, bitwiseOr, bitwiseXor, shiftLeft, unsignedShiftRight, call as l1Call, charCodeAt, entry as l1Entry, every, filter, hasEntry as l1HasEntry, inOperator, refMapRead, refMapWrite, requireObjectCoercible,
     objectKeys, objectValues, objectEntries, objectFromEntries, objectIs, numberIsFinite, numberIsNaN, numberIsInteger,
-    numberIsSafeInteger, mathAbs, mathTrunc, mathFloor, mathCeil, mathMax, mathMin, fromCharCode, tryFold, toIntegerOrInfinity, divide, functionText, get as l1GetFn, greaterThan, greaterThanOrEqual, lessThan, lessThanOrEqual,
+    numberIsSafeInteger, mathAbs, mathClz32, mathImul, mathSqrt, mathTrunc, mathFloor, mathCeil, mathMax, mathMin, fromCharCode, tryFold, toIntegerOrInfinity, divide, functionText, get as l1GetFn, greaterThan, greaterThanOrEqual, lessThan, lessThanOrEqual,
     multiply, negate, number, objectSpread, remainder, shiftRight, strictEquals, stringEquals, stringIndex, stringLess, subtract, toBoolean,
     toIterable, toNumber, toNumeric, toPrimitive, toPropertyKey, toString as l1ToString, typeOf,
 } from '../../wasm/runtime/l1/module.f.js'
@@ -67,6 +73,7 @@ import { native } from '../native/module.f.js'
 import { print } from '../print/module.f.js'
 import { iface as arraysIface } from '../runtime/containers/module.f.js'
 import { edges, held, product, run, spellings } from '../wasm/testlib.mjs'
+import { error as l1Error } from '../../wasm/runtime/l1/error/module.f.js'
 import { keySources, value, withFunction } from '../../wasm/runtime/l1/parity/testlib.mjs'
 import * as helpers from './helpers.f.js'
 import { errorTable, linkedAnyEntryNames, linkedAnyHostNames, linkedHeapHostNames } from './link/module.f.js'
@@ -85,9 +92,14 @@ import * as refMapPrograms from './refmaps.f.js'
 import * as staticPrograms from './statics.f.js'
 import * as foldPrograms from './folds.f.js'
 import * as constObjectPrograms from './constobjects.f.js'
+import * as localGroupPrograms from './localgroups.f.js'
 import * as fallthroughPrograms from './fallthrough.f.js'
 import * as optCallPrograms from './optcalls.f.js'
 import * as groupPrograms from './groups.f.js'
+import * as boxedLoopPrograms from './boxedloops.f.js'
+import * as bitPrograms from './bitops.f.js'
+import * as inPrograms from './inops.f.js'
+import * as toBigIntPrograms from './tobigint.f.js'
 import * as intValuePrograms from './intvalues.f.js'
 import { runtime as jsRuntime } from '../../js/runtime/module.f.js'
 import * as spreads from './spreads.f.js'
@@ -198,6 +210,10 @@ const fromStatics = (debug = false) => assertOk(lifetime(fromText(new URL('./sta
 
 /** The programs of integers that the lowering knows, lowered as the programs are. @type {(debug?: boolean) => Module} */
 const fromIntValues = (debug = false) => assertOk(lifetime(fromText(new URL('./intvalues.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
+const fromToBigInt = (debug = false) => assertOk(lifetime(fromText(new URL('./tobigint.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
+const fromIns = (debug = false) => assertOk(lifetime(fromText(new URL('./inops.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
+const fromBits = (debug = false) => assertOk(lifetime(fromText(new URL('./bitops.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
+const fromBoxedLoops = (debug = false) => assertOk(lifetime(fromText(new URL('./boxedloops.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 const fromGroups = (debug = false) => assertOk(lifetime(fromText(new URL('./groups.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 const fromConstObjects = (debug = false) => assertOk(lifetime(fromText(new URL('./constobjects.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 const fromFallthrough = (debug = false) => assertOk(lifetime(fromText(new URL('./fallthrough.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
@@ -207,6 +223,9 @@ const fromFolds = (debug = false) => assertOk(lifetime(fromText(new URL('./folds
 
 /** The closures of slice 11b, lowered as the programs are. @type {(debug?: boolean) => Module} */
 const fromClosures = (debug = false) => assertOk(lifetime(fromText(new URL('./closures.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
+
+/** The function groups that a function defines (B2 of #4631), lowered as the programs are. @type {(debug?: boolean) => Module} */
+const fromLocalGroups = (debug = false) => assertOk(lifetime(fromText(new URL('./localgroups.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 
 /** The spreads and rest parameters of slice 11c, lowered as the programs are. @type {(debug?: boolean) => Module} */
 const fromSpreads = (debug = false) => assertOk(lifetime(fromText(new URL('./spreads.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
@@ -396,6 +415,31 @@ const runPrograms = (m, originals, abandons) => {
     run(m, twins, Object.fromEntries(Object.entries(originals).map(([k, f]) => [k, rows(f)])), abandons)
 }
 
+/**
+ * The pages of memory that a program's export `name` leaves after `times`
+ * calls more than after one: 0 where each call gives back every block that
+ * it made, a group's shared array of captures included, so the paged heap
+ * takes the same blocks again.
+ *
+ * @type {(m: Module, name: string, times: number) => number}
+ */
+const grown = (m, name, times) => {
+    const checked = assertOk(check(m))
+    const compiled = new WebAssembly.Module(new Uint8Array(write(emit(checked))))
+    const loaded = loadAdmitting((values, { data, scratch, entries }) => jsTestHost(values, data, entries, emitA, scratch))
+    const { exports, host } = loaded(compiled, [])
+    const f = /** @type {() => bigint} */ (exports[name])
+    const { memory } = /** @type {{ readonly memory: WebAssembly.Memory }} */ (host.imports)
+    host.imports.drop(f())
+    const before = memory.buffer.byteLength
+    let k = 0
+    while (k < times) { host.imports.drop(f()); k = k + 1 }
+    return (memory.buffer.byteLength - before) / 0x1_0000
+}
+
+/** The original of each export of `tobigint.f.js` where its number is past the short range and has a fraction: L1's error. @type {() => never} */
+const fraction = () => { throw l1Error.numberToBigint }
+
 /** A fold step that adds the item to the state. @type {(x: unknown, s: unknown) => readonly unknown[]} */
 const foldSum = (x, s) => [false, /** @type {number} */ (s) + /** @type {number} */ (x)]
 
@@ -552,6 +596,7 @@ export const proof = {
         "import Functions from fjs:l0",
         "    fn length(f: any.only(function)) -> u(31)",
         "    fn make_function(c: code([any.only(function), any.only(array)], any), own frame: any.only(array), length: u(31), own text: any.only(string, undefined)) -> any.only(function)",
+        "    fn make_member(c: code([any.only(function), any.only(array)], any), own group: any.only(array), m: u(3), length: u(31)) -> any.only(function)",
         "    fn call(f: any.only(function), args: any.only(array)) -> any may fail",
         "    fn text(f: any.only(function)) -> any.only(string, undefined)",
         "    fn throw(own v: any) -> never may fail",
@@ -561,7 +606,12 @@ export const proof = {
         "    fn bigintEquals(a: any.only(bigint), b: any.only(bigint)) -> bool",
         "    fn numberRemainder(a: f64, b: f64) -> f64",
         "    fn numberShiftRight(a: f64, b: f64) -> f64",
+        "    fn numberShiftLeft(a: f64, b: f64) -> f64",
+        "    fn numberUnsignedShiftRight(a: f64, b: f64) -> f64",
         "    fn numberAnd(a: f64, b: f64) -> f64",
+        "    fn numberOr(a: f64, b: f64) -> f64",
+        "    fn numberXor(a: f64, b: f64) -> f64",
+        "    fn numberSqrt(a: f64) -> f64",
         "    fn numberToString(n: f64) -> any.only(string)",
         "    fn stringToNumber(s: any.only(string)) -> f64",
         "    fn stringToBigInt(s: any.only(string)) -> any.only(bigint) may fail",
@@ -574,7 +624,12 @@ export const proof = {
         "    fn bigintRemainder(a: any.only(bigint), b: any.only(bigint)) -> any.only(bigint) may fail",
         "    fn bigintShiftRight(a: any.only(bigint), b: any.only(bigint)) -> any.only(bigint) may fail",
         "    fn bigintAnd(a: any.only(bigint), b: any.only(bigint)) -> any.only(bigint) may fail",
+        "    fn bigintOr(a: any.only(bigint), b: any.only(bigint)) -> any.only(bigint) may fail",
+        "    fn bigintXor(a: any.only(bigint), b: any.only(bigint)) -> any.only(bigint) may fail",
+        "    fn bigintNot(a: any.only(bigint)) -> any.only(bigint) may fail",
         "    fn bigintToNumber(b: any.only(bigint)) -> f64",
+        "    fn numberToBigInt(a: f64) -> any.only(bigint) may fail",
+        "    fn stringParseBigInt(s: any.only(string)) -> any.only(bigint) may fail",
         "    fn bigintLess(a: any, b: any) -> f64",
         "",
         "import Arrays from fjs:ir/arrays",
@@ -1576,6 +1631,12 @@ export const proof = {
             remainder: ([a, b]) => ({ any: remainder(held(a), held(b)) }),
             shiftRight: ([a, b]) => ({ any: shiftRight(held(a), held(b)) }),
             bitwiseAnd: ([a, b]) => ({ any: bitwiseAnd(held(a), held(b)) }),
+            bitwiseOr: ([a, b]) => ({ any: bitwiseOr(held(a), held(b)) }),
+            bitwiseXor: ([a, b]) => ({ any: bitwiseXor(held(a), held(b)) }),
+            shiftLeft: ([a, b]) => ({ any: shiftLeft(held(a), held(b)) }),
+            unsignedShiftRight: ([a, b]) => ({ any: unsignedShiftRight(held(a), held(b)) }),
+            bitwiseNot: ([a]) => ({ any: bitwiseNot(held(a)) }),
+            bigInt: ([a]) => ({ any: bigInt(held(a)) }),
             negate: ([a]) => ({ any: negate(held(a)) }),
             lessThan: ([a, b]) => lessThan(held(a), held(b)),
             greaterThan: ([a, b]) => greaterThan(held(a), held(b)),
@@ -1632,6 +1693,42 @@ export const proof = {
                 [{ any: 12 }, { any: 10 }],
                 [{ any: -4n }, { any: -6n }],
                 [{ any: true }, { any: '3' }],
+            ],
+            bitwiseOr: [
+                [{ any: 12 }, { any: 10 }],
+                [{ any: -4n }, { any: 2n ** 70n }],
+                [{ any: 1n }, { any: 1 }],
+            ],
+            bitwiseXor: [
+                [{ any: 2 ** 31 }, { any: 1 }],
+                [{ any: -4n }, { any: -6n }],
+                [{ any: '7' }, { any: null }],
+            ],
+            shiftLeft: [
+                [{ any: 1 }, { any: 31 }],
+                [{ any: -3n }, { any: 70n }],
+                [{ any: 5n }, { any: -1n }],
+            ],
+            unsignedShiftRight: [
+                [{ any: -8 }, { any: 1 }],
+                [{ any: 1n }, { any: 1n }],
+                [{ any: 'x' }, { any: 0 }],
+            ],
+            bigInt: [
+                [{ any: 5 }],
+                [{ any: -(2 ** 70) }],
+                [{ any: 1.5 }],
+                [{ any: ' 0x1F ' }],
+                [{ any: '-12' }],
+                [{ any: '1.5' }],
+                [{ any: true }],
+                [{ any: 3n }],
+                [{ any: undefined }],
+            ],
+            bitwiseNot: [
+                [{ any: 5 }],
+                [{ any: -(2n ** 70n) }],
+                [{ any: '1.5' }],
             ],
             negate: [
                 [{ any: 3 }],
@@ -1696,6 +1793,12 @@ export const proof = {
             remainder: boxed(remainder),
             shiftRight: boxed(shiftRight),
             bitwiseAnd: boxed(bitwiseAnd),
+            bitwiseOr: boxed(bitwiseOr),
+            bitwiseXor: boxed(bitwiseXor),
+            shiftLeft: boxed(shiftLeft),
+            unsignedShiftRight: boxed(unsignedShiftRight),
+            bitwiseNot: boxed(bitwiseNot),
+            bigInt: boxed(bigInt),
             negate: boxed(negate),
             lessThan: plain(lessThan),
             greaterThan: plain(greaterThan),
@@ -1726,6 +1829,10 @@ export const proof = {
             numberIsSafeInteger: plain(numberIsSafeInteger),
             mathAbs: plain(mathAbs),
             mathTrunc: plain(mathTrunc),
+            mathSqrt: plain(mathSqrt),
+            inOperator: plain(inOperator),
+            mathClz32: plain(mathClz32),
+            mathImul: plain(mathImul),
             mathFloor: plain(mathFloor),
             mathCeil: plain(mathCeil),
             mathMax: plain(mathMax),
@@ -1775,6 +1882,12 @@ export const proof = {
             remainder: pairs,
             shiftRight: pairs,
             bitwiseAnd: pairs,
+            bitwiseOr: pairs,
+            bitwiseXor: pairs,
+            shiftLeft: pairs,
+            unsignedShiftRight: pairs,
+            bitwiseNot: one(values),
+            bigInt: one(values),
             negate: one(values),
             lessThan: pairs,
             greaterThan: pairs,
@@ -1814,6 +1927,10 @@ export const proof = {
             numberIsSafeInteger: one(values),
             mathAbs: one(values),
             mathTrunc: one(values),
+            mathSqrt: one(values),
+            inOperator: two(keys, values),
+            mathClz32: one(values),
+            mathImul: pairs,
             mathFloor: one(values),
             mathCeil: one(values),
             mathMax: one([[], [1, NaN], [0, -0], [-0, 0], ...values.map(v => [v, 1])]),
@@ -1929,11 +2046,30 @@ export const proof = {
         runPrograms(m, foldPrograms, ['sum', 'firstPast'])
     },
     foldsRunDebug: () => runPrograms(fromFolds(true), foldPrograms, ['sum', 'firstPast']),
+    // Groups of functions that a function defines, each member a function of its own block, with release and debug heaps alike.
+    localGroupsRun: () => runPrograms(fromLocalGroups(), localGroupPrograms, []),
+    localGroupsRunDebug: () => runPrograms(fromLocalGroups(true), localGroupPrograms, []),
+    // Each call of a group gives its shared array of captures back with its last member: memory does not grow.
+    localGroupsRelease: () => {
+        const m = fromLocalGroups()
+        for (const name of ['even', 'asValue', 'four', 'twoMade', 'keys', 'eight', 'escaped']) { assertEq(grown(m, name, 3000), 0) }
+    },
     // Module constants that are object literals of scalars, built as objects of the heap, with release and debug heaps alike.
     constObjectsRun: () => runPrograms(fromConstObjects(), constObjectPrograms, ['withNone', 'innerSum', 'nestedSame', 'wrapped', 'viaHelper', 'sameTwice', 'sameInner', 'sameNaN', 'sameInLoop', 'sameReturned']),
     // `if` statements that give no value, whose arms go on with what follows them, with release and debug heaps alike.
-    fallthroughRun: () => runPrograms(fromFallthrough(), fallthroughPrograms, ['drain', 'count', 'sumUntil']),
-    fallthroughRunDebug: () => runPrograms(fromFallthrough(true), fallthroughPrograms, ['drain', 'count', 'sumUntil']),
+    fallthroughRun: () => runPrograms(fromFallthrough(), fallthroughPrograms, ['drain', 'count', 'sumUntil', 'walked']),
+    fallthroughRunDebug: () => runPrograms(fromFallthrough(true), fallthroughPrograms, ['drain', 'count', 'sumUntil', 'walked']),
+    // `BigInt` of the values JavaScript converts, with release and debug heaps alike.
+    toBigIntRun: () => runPrograms(fromToBigInt(), toBigIntPrograms, ['big', 'wide']),
+    toBigIntRunDebug: () => runPrograms(fromToBigInt(true), toBigIntPrograms, ['big', 'wide']),
+    // a number past the short range that has a fraction throws L1's error, as JavaScript's `RangeError` says it does
+    toBigIntFraction: () => run(fromToBigInt(), { big: fraction, wide: fraction, edges: fraction, fraction }, { big: [], wide: [], edges: [], fraction: [[]] }),
+    // The `in` operator of keys the parser admits, with release and debug heaps alike.
+    insRun: () => runPrograms(fromIns(), inPrograms, ['has', 'guarded']),
+    insRunDebug: () => runPrograms(fromIns(true), inPrograms, ['has', 'guarded']),
+    // The bit operators of values of any and of numbers, with release and debug heaps alike.
+    bitOpsRun: () => runPrograms(fromBits(), bitPrograms, ['anyBits', 'numberBits']),
+    bitOpsRunDebug: () => runPrograms(fromBits(true), bitPrograms, ['anyBits', 'numberBits']),
     // `sumUntil` of arrays whose items pass 100, so that the `break` leaves the loop, with release and debug heaps alike.
     sumUntilBreaks: () => {
         const rows = [[1, 101, 2], [-1, 3, 200, 5], [150]].map(xs => [{ any: xs }])
@@ -1945,6 +2081,9 @@ export const proof = {
     // An integer the lowering knows, boxed where a program takes a value of any, with release and debug heaps alike.
     intValuesRun: () => runPrograms(fromIntValues(), intValuePrograms, ['called', 'guarded', 'argument', 'parts', 'method', 'index']),
     intValuesRunDebug: () => runPrograms(fromIntValues(true), intValuePrograms, ['called', 'guarded', 'argument', 'parts', 'method', 'index']),
+    // Loops whose parameter is an integer or a record of one, a value of any in a program, with release and debug heaps alike.
+    boxedLoopsRun: () => runPrograms(fromBoxedLoops(), boxedLoopPrograms, ['counted', 'weighed', 'summed']),
+    boxedLoopsRunDebug: () => runPrograms(fromBoxedLoops(true), boxedLoopPrograms, ['counted', 'weighed', 'summed']),
     // Functions of the module that call each other, each called through its one value, with release and debug heaps alike.
     groupsRun: () => runPrograms(fromGroups(), groupPrograms, ['parity', 'same']),
     groupsRunDebug: () => runPrograms(fromGroups(true), groupPrograms, ['parity', 'same']),

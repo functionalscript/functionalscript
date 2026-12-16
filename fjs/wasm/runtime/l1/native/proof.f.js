@@ -2,7 +2,8 @@ import { assert, assertEq } from '../../../../asserts/module.f.js'
 import {
     bigintAdd, bigintDivide, bigintEquals, bigintLess, bigintMultiply, bigintNegate, bigintSubtract,
     bigintToString, numberRemainder, numberToString, stringToNumber,
-    numberShiftRight, numberAnd, bigintRemainder, bigintShiftRight, bigintAnd, bigintToNumber, stringToBigInt,
+    numberShiftRight, numberAnd, numberOr, numberXor, numberShiftLeft, numberUnsignedShiftRight, bigintRemainder, bigintShiftRight, bigintAnd, bigintOr, bigintXor, bigintNot, numberToBigInt, stringParseBigInt, bigintToNumber, stringToBigInt,
+    numberSqrt,
 } from './module.f.js'
 
 export const proof = {
@@ -22,7 +23,7 @@ export const proof = {
         assert(Number.isNaN(numberRemainder(1, 0)))
         assert(Number.isNaN(numberRemainder(-Infinity, 1)))
     },
-    // `numberShiftRight` and `numberAnd` read each number as a 32-bit integer,
+    // The bit rows read each number as a 32-bit integer (`>>>` unsigned),
     // the shift by its low five bits.
     bits: () => {
         assertEq(numberShiftRight(-9, 1), -5)
@@ -31,6 +32,18 @@ export const proof = {
         assertEq(numberAnd(0b1100, 0b1010), 0b1000)
         assertEq(numberAnd(-1, 2 ** 32 + 5), 5)
         assertEq(numberAnd(1.9, Infinity), 0)
+        assertEq(numberOr(0b1100, 0b1010), 0b1110)
+        assertEq(numberOr(2 ** 31, 0), -(2 ** 31))
+        assertEq(numberXor(0b1100, 0b1010), 0b0110)
+        assertEq(numberXor(5, -1), -6)
+        assertEq(numberShiftLeft(1, 31), -(2 ** 31))
+        assertEq(numberShiftLeft(3, 33), 6)
+        assertEq(numberUnsignedShiftRight(-1, 0), 2 ** 32 - 1)
+        assertEq(numberUnsignedShiftRight(-8, 1), 2 ** 31 - 4)
+    },
+    // `numberSqrt` is `Math.sqrt` of a number.
+    numberSqrt: () => {
+        for (const x of [0, -0, 2, 0.5, 1e300, Infinity, -1, NaN]) { assertEq(Object.is(numberSqrt(x), Math.sqrt(x)), true) }
     },
     // `numberToString` is `String` of a number, the shortest round trip.
     numberToString: () => {
@@ -74,6 +87,16 @@ export const proof = {
         assertEq(bigintShiftRight(1n, -70n), 0x40_0000_0000_0000_0000n)
         assertEq(bigintAnd(-1n, 0x1_0000_0000_0000_0005n), 0x1_0000_0000_0000_0005n)
         assertEq(bigintAnd(-4n, -6n), -8n)
+        assertEq(bigintOr(-4n, 0x1_0000_0000_0000_0003n), -1n)
+        assertEq(bigintOr(4n, 3n), 7n)
+        assertEq(bigintXor(-4n, -6n), 6n)
+        assertEq(bigintXor(0x1_0000_0000_0000_0005n, 1n), 0x1_0000_0000_0000_0004n)
+        assertEq(numberToBigInt(-0), 0n)
+        assertEq(numberToBigInt(2 ** 60), 2n ** 60n)
+        assertEq(stringParseBigInt(' 0xff '), 255n)
+        assertEq(stringParseBigInt(''), 0n)
+        assertEq(bigintNot(0n), -1n)
+        assertEq(bigintNot(-0x1_0000_0000_0000_0000n), 0xFFFF_FFFF_FFFF_FFFFn)
         assertEq(bigintToNumber(-(2n ** 64n) - 1n), -18446744073709552000)
         assertEq(bigintToNumber(2n ** 1024n), Infinity)
     },
@@ -101,6 +124,11 @@ export const proof = {
         bigintRemainder: () => { bigintRemainder(1, 1n) },
         bigintShiftRight: () => { bigintShiftRight(1n, 1) },
         bigintAnd: () => { bigintAnd(1n, 1) },
+        bigintOr: () => { bigintOr(1, 1n) },
+        bigintXor: () => { bigintXor(1n, 1) },
+        bigintNot: () => { bigintNot(1) },
+        numberToBigIntFraction: () => { numberToBigInt(0.5) },
+        stringParseBigIntNone: () => { stringParseBigInt('x') },
         bigintToNumber: () => { bigintToNumber(1) },
         stringToBigIntNone: () => { stringToBigInt('1.5') },
         stringToBigIntHex: () => { stringToBigInt('0x10') },
@@ -109,6 +137,11 @@ export const proof = {
         stringToBigInt: () => { stringToBigInt(1) },
         numberShiftRight: () => { numberShiftRight('1', 1) },
         numberAnd: () => { numberAnd(1, 1n) },
+        numberOr: () => { numberOr(1n, 1) },
+        numberXor: () => { numberXor(1, 1n) },
+        numberShiftLeft: () => { numberShiftLeft(1n, 1) },
+        numberUnsignedShiftRight: () => { numberUnsignedShiftRight(1, 1n) },
+        numberSqrt: () => { numberSqrt(1n) },
         bigintLessNoBigint: () => { bigintLess(1, '1') },
         bigintLessFirst: () => { bigintLess(true, 1n) },
         bigintLessSecond: () => { bigintLess(1n, null) },

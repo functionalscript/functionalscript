@@ -51,12 +51,12 @@ const homeText = '# FunctionalScript\n\nSee [the spec](../../../spec/README.md).
 
 /**
  * A CLI README in the shape of the repository's: an introduction, a section
- * the Tools page shows, linking the specification, and the Architecture it
- * leaves out.
+ * the Tools page shows, linking the specification, and the Preview (with a
+ * subsection) and Architecture it leaves out.
  *
  * @type {string}
  */
-const toolsText = '# fjs\n\nThe CLI.\n\n## Commands\n\nSee [output](../spec/command-line/output/README.md).\n\n## Architecture\n\nModules.\n'
+const toolsText = '# fjs\n\nThe CLI.\n\n## Commands\n\nSee [output](../spec/command-line/output/README.md).\n\n## Preview\n\nRun `fjs-preview`.\n\n### Commands\n\nMore.\n\n## Architecture\n\nModules.\n'
 
 /**
  * The README, the directory it links, and the two icons the shared parts
@@ -187,6 +187,9 @@ export const proof = {
         assert(cli?.includes('<main data-cli="">'), cli)
         // Without its documentation links, which only the dev site serves.
         assert(!cli?.includes('Complete documentation'), cli)
+        // Only the stable commands: no preview command or its help.
+        assert(cli?.includes('<strong>fjs compile</strong>'), cli)
+        assert(!cli?.includes('fjs-preview'), cli)
         // The Tools page: its content, then where the commands are described in full.
         assert(tools?.includes('<title>Tools · FunctionalScript</title>'), tools)
         assert(tools?.includes('<main><p>tools</p><h2>Reference</h2><ul><li><a href="/specification/cli/index.html">CLI Reference</a>'), tools)
@@ -285,11 +288,11 @@ export const proof = {
         assertStructurallySame(selectSections(() => false)(blocks[1]), blocks[1].slice(0, 2))
         assertStructurallySame(selectSections(() => true)(blocks[1]), blocks[1])
     },
-    // All of the CLI README but its Architecture, which is for contributors.
+    // All of the CLI README but its preview commands and its Architecture.
     toolsBlocks: () => {
         assertEq(toolsRoute, 'tools')
         assertEq(toolsReadme, 'fjs/README.md')
-        assertStructurallySame(toolsHidden, ['architecture'])
+        assertStructurallySame(toolsHidden, ['preview', 'architecture'])
         const blocks = tryParseBlocks(toolsText)
         assert(blocks[0] === 'ok', 'parsed')
         assertStructurallySame(toolsBlocks(blocks[1]), blocks[1].slice(0, 4))
@@ -301,6 +304,7 @@ export const proof = {
         const text = content[1].map(e => concat(element(e))).join('')
         assert(text.includes('href="/specification/command-line/output/index.html"'), text)
         assert(!text.includes('Architecture'), text)
+        assert(!text.includes('fjs-preview'), text)
     },
     // The site's own introduction, not the root README.
     homeSource: () => assertEq(homeSource, 'fjs/website/production-site/home.md'),
