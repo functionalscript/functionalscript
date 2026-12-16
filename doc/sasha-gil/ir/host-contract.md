@@ -152,6 +152,20 @@ from an entry that answers its argument (the same bits, one more owner), so
 the host is told which: on the contract host, a host function's cell that
 `take` took over is kept as `own`'s is (Codex on #4688, #4689). Proofs: [owners.proof.mjs](../../../fjs/ir/from_fast/link/owners.proof.mjs).
 
+**R4b. Ownership invariants of `own`, `take`, `read` and `drop` (S3, ChatGPT's review 2026-12-16).**
+Each one has a witness in [owners.proof.mjs](../../../fjs/ir/from_fast/link/owners.proof.mjs). Keys under `admission.` run on the contract host. The rest run on the contract host and on the test host. All of them run on the release and the debug paged heaps.
+
+| # | Invariant | Witnesses |
+|---|---|---|
+| I1 | `take` takes over an owner that the host was given: an entry's result or a thrown value. It moves that owner's count into a root entry, or into a kept count for a host function's cell. It never makes a second owner. Each owner is taken once and dropped once. One more owner with the same bits, from an entry that answers its argument, is taken and dropped as well. | `readOwned`, `takeIdentity`, `admission.functionIdentity` |
+| I2 | `read` acquires, transfers and releases nothing. It refuses an owner of the IR's that the host does not hold, so a result is always taken first. | `readOwned`, `admission.functionSameness` |
+| I3 | A function keeps its identity. A host function is the same JavaScript function through `own`, `read`, an admitted container, and the `take` of a result that answers it. A function of the IR's is one JavaScript function for as long as the host holds it: `take`, every later `read`, and the `take` of one more owner with the same bits answer that one function. It stays callable until the last `drop`. | `admission.functionSameness`, `irFunctionSameness`, `admission.functionIdentity`, `admission.functions` |
+| I4 | Returned and thrown values follow one rule. The host `take`s and `drop`s each one, and it outlives throws and recovery until that `drop`. | `thrownTaken`, `readOwned`, `takeIdentity`, the `call` helper used by every key |
+| I5 | Recovery keeps every owner that the host holds: owners from `own` and from `take`, host functions and the IR's own values. It gives up only what the failed call abandoned, and leaves no Heap mark open. | `recovers`, `ownedOutlivesThrows`, `twoOwners`, `admission.functionOwner`, `irFunctionSameness`, `thrownTaken` |
+| I6 | A failure leaves no owner half acquired. A refused `own` gives back what its admission made, whether it was refused for a cycle, a bigint past the limit or a full root table. A refused `take` gives back the owner it was given, so the caller has nothing to drop. Owners held before the failure stay the host's. | `admission.cycle`, `admission.partial`, `admission.rootRefused`, `rootRefused`, `takeRefused` (memory stays flat over rounds with no recount between them) |
+
+Balance holds after every key. Root-table capacity is back at baseline (`capacity`), and so are the host's cells (`live()`). Memory does not grow over repeated rounds (`balanced`, `takeRefused`).
+
 **R5. Release.** The host gives up an IR owner with `any.forget`, or with
 `heap.unroot` of its entry and `any.forget` of the answer. A kept IR
 function (`keepFunction`) is held (`heap.hold`) until its `release()`;
