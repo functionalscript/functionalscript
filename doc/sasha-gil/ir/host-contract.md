@@ -117,9 +117,9 @@ borrowed.
   made. `fn_drop` takes one over.
 
 **R3. Borrowing.** What the program lends the host (an argument array of
-`fn_call`, the items read in it, a result the host reads) is valid until the
+`fn_call`, the items read in it, a result the host takes) is valid until the
 lender ends the scope: the end of `fn_call`, or the host's `drop` of the
-result it read. A stale use of a borrowed IR function throws
+result it took. A stale use of a borrowed IR function throws
 (`an IR function handed back past its borrow`). The readers borrow their
 argument and answer what they read; a raw item answered by
 `host_raw_item`/`host_frame_item` is the host's to `forget` once read.
@@ -144,7 +144,13 @@ host's `drop` gives the entry or the kept count back. The contract host
 makes no cell of a string, a bigint, an array or an object, and none to
 learn whether a value is short; before `bind` it refuses a value that only
 the IR heap holds, and it takes no first values (`contractFactory` refuses
-them). Proofs: [owners.proof.mjs](../../../fjs/ir/from_fast/link/owners.proof.mjs).
+them). An owner that the host was given, an entry's result or a thrown
+value, it takes over with `take`, once each, and `drop`s like an owner of
+`own`; `read` changes no owner and refuses an owner of the IR's that the
+host does not hold. The bits alone do not tell a second read of an owner
+from an entry that answers its argument (the same bits, one more owner), so
+the host is told which: on the contract host, a host function's cell that
+`take` took over is kept as `own`'s is (Codex on #4688, #4689). Proofs: [owners.proof.mjs](../../../fjs/ir/from_fast/link/owners.proof.mjs).
 
 **R5. Release.** The host gives up an IR owner with `any.forget`, or with
 `heap.unroot` of its entry and `any.forget` of the answer. A kept IR

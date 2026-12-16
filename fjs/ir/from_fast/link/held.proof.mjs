@@ -98,13 +98,13 @@ const load = module => {
         h.keep()
         try {
             const r = /** @type {(...xs: readonly bigint[]) => bigint} */ (exports[name])(...args)
-            const v = h.read(r)
+            const v = h.take(r)
             h.imports.drop(r)
             return ['ok', v]
         } catch (e) {
             if (h.has_thrown() === 0) { throw e }
             const t = h.thrown()
-            const v = h.read(t)
+            const v = h.take(t)
             h.imports.drop(t)
             h.recover()
             return ['threw', v]

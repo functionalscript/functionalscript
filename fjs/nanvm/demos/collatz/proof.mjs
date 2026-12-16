@@ -33,7 +33,7 @@ export const proof = {
         const invoke = exports[irExportName]
         assert(typeof invoke === 'function', irExportName)
         const result = invoke()
-        const report = h.read(result)
+        const report = h.take(result)
         h.drop(result)
         assertEq(report, run())
     },

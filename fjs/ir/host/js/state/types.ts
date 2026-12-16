@@ -1,6 +1,6 @@
 /**
  * The state of the counting host's rules: its cells and their counts, the
- * counts it kept and those `own` answered, its open builders and the value that a throw holds.
+ * counts it kept and those `own` answered or `take` took over, its open builders and the value that a throw holds.
  *
  * @module
  */
@@ -27,7 +27,7 @@ export type Held = readonly [value: unknown]
 export type State = {
     readonly cells: PersistentMap<bigint, Cell>
     readonly kept: PersistentMap<bigint, number>
-    /** How many counts of each cell the contract host's `own` answered and the host has not dropped: each is kept. */
+    /** How many counts of each cell the contract host's `own` answered or `take` took over and the host has not dropped: each is kept. */
     readonly owned: PersistentMap<bigint, number>
     /** How many pinned values reach each reference to a host value, by its holder and slot. */
     readonly pins: PersistentMap<string, number>

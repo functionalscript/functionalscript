@@ -127,7 +127,7 @@ export const proof = {
         const o = { a: [1] }
         const { exports, host: h, first, release } = loadAdmitting((values, l) => jsTestHost(values, l.data, l.entries, emitB, l.scratch))(compiled, [o, o, { a: [1] }])
         const sameArgs = /** @type {(x: bigint, y: bigint) => bigint} */ (exports.sameArgs)
-        const answer = (/** @type {bigint} */ r) => { const v = h.read(r); h.imports.drop(r); return v }
+        const answer = (/** @type {bigint} */ r) => { const v = h.take(r); h.imports.drop(r); return v }
         assertEq(`${answer(sameArgs(first[0], first[1]))} ${answer(sameArgs(first[0], first[2]))}`, 'true false')
         release()
         // each root entry was given back: a second release finds it stale
@@ -156,7 +156,7 @@ export const proof = {
             const owned = admitHostObjects(exports, h.own, args, { drop: h.imports.drop, memory: h.imports.memory })
             const r = f(...owned.map(a => a.box))
             owned.forEach(b => dropAdmitted(exports, h.imports.drop, b))
-            const got = h.read(r)
+            const got = h.take(r)
             h.imports.drop(r)
             // a call that returned keeps what it left, as the Heap keeps the roots that it took: its entry closed
             // its own bracket (no-Rust L3), so a later recover revokes nothing of it, and the host's cells of it stay
@@ -211,7 +211,7 @@ export const proof = {
         assertEq(k1, k2)
         // the IR heap's own array, of kind nibble 11: an export's result stays the IR's (no-Rust 7c1)
         assert(isRefBits(k1) && ((k1 >> 48n) & 0xFn) === 11n)
-        assertEq(JSON.stringify(h.read(k1)), '[1,"abcdefgh",[2,3]]')
+        assertEq(JSON.stringify(h.take(k1)), '[1,"abcdefgh",[2,3]]')
         h.imports.drop(k1)
         h.imports.drop(k2)
         assertEq(JSON.stringify(run('inObject')), '[true,true,false]')

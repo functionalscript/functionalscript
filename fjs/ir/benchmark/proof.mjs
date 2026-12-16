@@ -119,7 +119,7 @@ const runRefusing = (compiled, name, args, refused) => {
         const first = admitHostObjects(exports, h.own, args, { drop: h.imports.drop, memory: h.imports.memory })
         h.keep()
         const r = /** @type {(...xs: readonly bigint[]) => bigint} */ (exports[name])(...first.map(a => a.box))
-        const got = h.read(r)
+        const got = h.take(r)
         h.imports.drop(r)
         for (const a of first) { dropAdmitted(exports, h.imports.drop, a) }
         assertEq(got, /** @type {(...xs: unknown[]) => unknown} */ (programs[name])(...args))
@@ -246,7 +246,7 @@ const exitRun = compiled => {
         open(budget)
         const r = /** @type {(...xs: readonly bigint[]) => bigint} */ (exports[name])(...first)
         open([])
-        assertEq(host.read(r), /** @type {(...xs: unknown[]) => unknown} */ (programs[name])(...args))
+        assertEq(host.take(r), /** @type {(...xs: unknown[]) => unknown} */ (programs[name])(...args))
         host.drop(r)
         release()
     }
@@ -267,11 +267,11 @@ export const proof = {
         const r = f('apply')(g, host.own(21))
         host.drop(g)
         open([])
-        assertEq(host.read(r), 42)
+        assertEq(host.take(r), 42)
         host.drop(r)
         // a function of the IR's that the host calls, then keeps past the result
         const a = f('adder')(host.own(2))
-        const added = keepFunction(/** @type {(b: number) => number} */ (host.read(a)))
+        const added = keepFunction(/** @type {(b: number) => number} */ (host.take(a)))
         host.drop(a)
         assertEq(added(3), 5)
         // a throw reaches the host, which takes the thrown value and recovers; the kept function still works
@@ -282,7 +282,7 @@ export const proof = {
         assertEq(host.has_thrown(), 1)
         // the host takes the thrown value of the IR as it is and reads it, with no import (S2)
         const t = host.thrown()
-        assertEq(String(host.read(t)).includes('TypeError'), true)
+        assertEq(String(host.take(t)).includes('TypeError'), true)
         host.drop(t)
         host.recover()
         assertEq(added(4), 6)

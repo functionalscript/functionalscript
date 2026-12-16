@@ -89,7 +89,7 @@ for (const pair of process.argv.slice(adapt ? 4 : 3)) {
     const input = host.own(argument)
     const main = /** @type {(x: bigint) => bigint} */ (api.main)
     const answer = main(input)
-    const value = host.read(answer)
+    const value = host.take(answer)
     host.drop(answer)
     host.drop(input)
     mark('call', [argument, value, host.imports.memory.buffer.byteLength])

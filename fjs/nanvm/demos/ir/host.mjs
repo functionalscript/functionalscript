@@ -49,7 +49,7 @@ export const bindIr = (program, exportName) => ({
         const before = memory.buffer.byteLength
         const started = performance.now()
         const handle = f()
-        const value = h.read(handle)
+        const value = h.take(handle)
         h.drop(handle)
         const time = performance.now() - started
         const after = memory.buffer.byteLength
