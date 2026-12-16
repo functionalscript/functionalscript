@@ -21,6 +21,7 @@ import { images, jobTimeout } from '../config/module.f.js'
 import { miseDevelop, miseInstall } from '../mise/module.f.js'
 import { installNode } from '../node/module.f.js'
 import { buildScriptPath } from '../../nanvm/demos/module.f.js'
+import { productionSiteDir } from '../../dev/module.f.js'
 import { rustdocHeadPath, rustdocHeaderPath, rustdocFooterPath, rustdocStylesheetPath } from '../../website/cargo-doc/module.f.js'
 
 /** Branch and commit metadata shared by the Rustdoc bars and website pages. */
@@ -66,12 +67,15 @@ export const websiteJob = {
         // The card images the pages name, screenshot by the runner's Chrome.
         { run: miseDevelop('node ./fjs/website/cards.mjs'), shell: 'bash' },
         // The production site, built from the same metadata, so a preview's
-        // pages name the PR's branch rather than the upload's alias.
+        // pages name the PR's branch rather than the upload's alias, and the
+        // PR's number, so its pages give the preview's URL.
         {
             run: miseDevelop('npm run production-site'),
             shell: 'bash',
-            env: buildMetadata,
+            env: { ...buildMetadata, PULL_REQUEST_NUMBER: '${{ github.event.pull_request.number }}' },
         },
+        // The production site's card images, as the dev site's.
+        { run: miseDevelop(`node ./fjs/website/cards.mjs ${productionSiteDir}`), shell: 'bash' },
         {
             id: 'website_preview',
             if: "github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository",
