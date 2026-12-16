@@ -10,7 +10,7 @@
  *
  * @import { Result } from '../../../types/result/types.ts'
  * @import { BindingId, Block, Entry, Exit, Item, Loop, Statement, Value } from '../../../js/ast/types.ts'
- * @import { ArmOf, Let, LoopParamOf, Match, Term, Type } from '../../types.ts'
+ * @import { ArmOf, LoopParamOf, Term, Type } from '../../types.ts'
  * @import { _FirstCast, _LowerBlock, _LowerStatement, _LowerValue, _Meaning, _Scope, _Tail } from '../types.ts'
  */
 
@@ -163,6 +163,69 @@ export const narrow = (scope, [name, kind], rest) => {
         bindings: bindings.map(([b, m]) => m[0] === 'local' && m[1] === name ? /** @type {const} */ ([b, ['local', binder]]) : [b, m]),
     })
     return body[0] === 'error' ? body : ok(cast(t, get(name), binder, body[1]))
+}
+
+/**
+ * A `br` / `trap`, or `let`s whose body is one: `aligned` cannot type those
+ * under `scope.ir`, which has no loop labels. Statements before a continue
+ * wrap the `br` in `let`s.
+ *
+ * @type {(t: Term) => boolean}
+ */
+export const isTransfer = t => {
+    let x = t
+    while (x[0] === 'let') { x = x[3] }
+    return x[0] === 'br' || x[0] === 'trap'
+}
+
+/**
+ * A record literal as a Containers object: each field boxed as a value of
+ * `any`, and a field that is itself a record literal an object too. Else
+ * `null`: a field of a type that no value of `any` holds, or, where only
+ * pure fields may be, a field that does something.
+ *
+ * @type {(pureOnly: boolean) => (scope: _Scope, x: Term) => Term | null}
+ */
+const recordObject = pureOnly => (scope, x) => {
+    if (x[0] !== 'make') {
+        const t = typeOf(scope.ir)(x)
+        // A record that a term reads, such as a local, is refused: boxed at each read, it would be a new object each
+        // time, where JavaScript's is the same one.
+        return t[0] === 'error' || (pureOnly && !isPure(x)) || t[1][0] === 'product' ? null : asAny(t[1], x)
+    }
+    const fields = x[1].map(([k, v]) => /** @type {const} */ ([k, recordObject(pureOnly)(scope, v)]))
+    if (fields.some(([, v]) => v === null)) { return null }
+    const how = objectBuilderOf(scope.ir.imports)
+    return how.seal(fields.reduce(
+        (b, [k, v]) => how.put(b, lit(string, k), /** @type {Term} */ (v)),
+        how.begin(n(BigInt(fields.length))),
+    ), 'object')
+}
+
+/**
+ * A record literal that an arm makes, in a program, as the object that
+ * JavaScript makes there, once each time the arm runs: itself, or each
+ * arm of a `match` that does not leave, or the body of a `let`. Else
+ * `null`.
+ *
+ * @type {(scope: _Scope, x: Term) => Term | null}
+ */
+const madeObject = (scope, x) => {
+    switch (x[0]) {
+        case 'make': { return recordObject(false)(scope, x) }
+        case 'match': {
+            const [, c, arms] = x
+            const ys = arms.map(([vs, b, t]) => /** @type {const} */ ([vs, b, isTransfer(t) ? t : madeObject(scope, t)]))
+            return ys.some(([, , t]) => t === null) ? null : match(c, /** @type {readonly ArmOf<Term>[]} */ (ys))
+        }
+        case 'let': {
+            const [, k, v, body] = x
+            const t = typeOf(scope.ir)(v)
+            const y = t[0] === 'error' ? null : madeObject({ ...scope, ir: { ...scope.ir, locals: [...scope.ir.locals, [k, t[1]]] } }, body)
+            return y === null ? null : let_(k, v, y)
+        }
+        default: { return null }
+    }
 }
 
 /**
@@ -492,67 +555,6 @@ export const viaL1 = (lowerValue, scope, name, fits, vs, native, wrap = x => x) 
     const slow = ys => wrap(call('self', f, ys.map((y, k) => assertNotNullish(asAny(types[Number(k)], y)))))
     if (xs[1].some((x, k) => asAny(types[Number(k)], x) === null)) { return refuse(scope)(`${name} of ${types.map(show).join(' and ')} is not in this slice`) }
     return (numbered(name, types) ? numberPath(pure, scope, xs[1], types, native, slow) : null) ?? ok(slow(xs[1]))
-}
-
-/**
- * A `br` / `trap`, or `let`s whose body is one: `aligned` cannot type those
- * under `scope.ir`, which has no loop labels. Statements before a continue
- * wrap the `br` in `let`s.
- *
- * @type {(t: Term) => boolean}
- */
-export const isTransfer = t => {
-    let x = t
-    while (x[0] === 'let') { x = x[3] }
-    return x[0] === 'br' || x[0] === 'trap'
-}
-
-/**
- * A record literal as a Containers object: each field boxed as a value of
- * `any`, and a field that is itself a record literal an object too. Else
- * `null`: a field of a type that no value of `any` holds, or, where only
- * pure fields may be, a field that does something.
- *
- * @type {(pureOnly: boolean) => (scope: _Scope, x: Term) => Term | null}
- */
-const recordObject = pureOnly => (scope, x) => {
-    if (x[0] !== 'make') {
-        const t = typeOf(scope.ir)(x)
-        // A record that a term reads, such as a local, is refused: boxed at each read, it would be a new object each
-        // time, where JavaScript's is the same one.
-        return t[0] === 'error' || (pureOnly && !isPure(x)) || t[1][0] === 'product' ? null : asAny(t[1], x)
-    }
-    const fields = x[1].map(([k, v]) => /** @type {const} */ ([k, recordObject(pureOnly)(scope, v)]))
-    if (fields.some(([, v]) => v === null)) { return null }
-    const how = objectBuilderOf(scope.ir.imports)
-    return how.seal(fields.reduce(
-        (b, [k, v]) => how.put(b, lit(string, k), /** @type {Term} */ (v)),
-        how.begin(n(BigInt(fields.length))),
-    ), 'object')
-}
-
-/**
- * A record literal that an arm makes, in a program, as the object that
- * JavaScript makes there, once each time the arm runs; else `null`.
- *
- * @type {(scope: _Scope, x: Term) => Term | null}
- */
-const madeObject = (scope, x) => x[0] === 'make' ? recordObject(false)(scope, x)
-    : x[0] === 'match' ? madeObjects(scope, x)
-    : x[0] === 'let' ? madeIn(scope, x)
-    : null
-
-/** A `let` whose body makes a record literal, that literal its object. @type {(scope: _Scope, x: Let) => Term | null} */
-const madeIn = (scope, [, k, v, body]) => {
-    const t = typeOf(scope.ir)(v)
-    const y = t[0] === 'error' ? null : madeObject({ ...scope, ir: { ...scope.ir, locals: [...scope.ir.locals, [k, t[1]]] } }, body)
-    return y === null ? null : let_(k, v, y)
-}
-
-/** A `match` whose arms each make a record literal or leave, each record literal its object. @type {(scope: _Scope, x: Match) => Term | null} */
-const madeObjects = (scope, [, c, arms]) => {
-    const ys = arms.map(([vs, b, t]) => /** @type {const} */ ([vs, b, isTransfer(t) ? t : madeObject(scope, t)]))
-    return ys.some(([, , t]) => t === null) ? null : match(c, /** @type {readonly ArmOf<Term>[]} */ (ys))
 }
 
 /** A record of pure fields as a Containers object, which a term may build at each of its uses. */

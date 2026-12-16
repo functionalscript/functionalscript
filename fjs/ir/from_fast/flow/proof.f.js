@@ -11,10 +11,10 @@
  */
 
 import { assertEq, assertStructurallySame } from '../../../asserts/module.f.js'
-import { error } from '../../../types/result/module.f.js'
+import { error, ok } from '../../../types/result/module.f.js'
 import { any, l0 } from '../../l0/module.f.js'
-import { f64, f64c, get, lit, loop, make, product, u } from '../../module.f.js'
-import { aligned, count, completes, holding, loose, meaning, recordsIn, unwrapped } from './module.f.js'
+import { f64, f64c, get, let_, lit, loop, make, product, u } from '../../module.f.js'
+import { aligned, count, completes, framedRecord, holding, loose, meaning, recordsIn, unwrapped } from './module.f.js'
 import { proof as lowering } from '../proof.f.js'
 import { proof as programs } from '../program.proof.f.js'
 
@@ -45,6 +45,12 @@ export const proof = {
     aligned: () => {
         const arms = aligned(scope, get('nope'), lit(f64c, 1))
         assertStructurallySame(arms, [get('nope'), lit(f64c, 1)])
+    },
+    // A record literal that a `continue` gives, under a `let` whose value the checker does not find (as one that reads
+    // a binder of an arm), stays as it is, for the checker to refuse.
+    continuedRecord: () => {
+        const term = let_('#2', get('nope'), make([['a', get('#2')]]))
+        assertStructurallySame(framedRecord({ ...scope, continued: b => b === 3 }, 3, ok(term)), ok(term))
     },
     count: () => {
         assertEq(count(1, 'value'), 'one value')

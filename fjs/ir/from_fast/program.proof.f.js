@@ -162,6 +162,12 @@ const everyKind = name => block('B', f64, let_('x', trunc_sat(u(8), lit(f64c, 1)
 /** A loop whose round sets its state to `next`, lowered and printed. @type {(next: string) => string} */
 const loopOf = next => program(`export const f = (a, b) => {\n    let s = [a]\n    let i = 0\n    while (i < 2) {\n        s = ${next}\n        i = i + 1\n    }\n    return s\n}`)
 
+/** A function whose local `q` is a record that no literal makes: the result of a loop. */
+const looped = /** @type {const} */ ('export const f = a => {\n let r = { e: 1 }\n let i = 0\n while (i < a) { r = { e: r.e + 1 }\n i = i + 1 }\n const q = r\n')
+
+/** Why a closure's frame refuses `looped`'s `q`. */
+const frame = /** @type {const} */ ('f: an item of an array is a value of any, and item 0 is { e: f64 }')
+
 export const proof = {
     // Slice 11a: an untyped program, each export of `any` alone, whose
     // operators of `any` call L1, which links into the same module.
@@ -2117,10 +2123,12 @@ export const proof = {
         // A record local of pure fields is built as its object, so a loop parameter of any takes it.
         assertOk(over({}, `${r} let s = r\n let i = 0\n while (i < a) { s = r\n i = i + 1 }\n return s.d }`, programRuntime))
         assertOk(over({}, `${r} let s = 0n\n let i = 0\n while (i < a) { s = r\n i = i + 1 }\n return s }`, programRuntime))
-        // A record that a term chooses is none: a `continue` that gives it is refused, as one whose value is.
+        // A record that a term chooses, each arm a literal, is its object in that arm, so a `continue` may give it.
         const chosen = /** @type {const} */ ('export const f = a => {\n const r = a > 0 ? { c: 1n } : { c: 2n }\n let s = a\n let i = 0\n while (i < a) { s = ')
-        assertEq(assertError(over({}, `${chosen}r\n i = i + 1 }\n return s }`, programRuntime)), 'f: a loop parameter of any is given { c: int(1, 2) }')
+        assertOk(over({}, `${chosen}r\n i = i + 1 }\n return s }`, programRuntime))
         assertEq(assertError(over({}, `${chosen}(1n + 2n).x\n i = i + 1 }\n return s }`, programRuntime)), 'f: .x of int(3, 3) is not in this slice')
+        // A record that no literal makes, a loop's result here, is no value of `any`: a `continue` that gives it is refused.
+        assertEq(assertError(over({}, `${looped} let s = a\n let j = 0\n while (j < a) { s = q\n j = j + 1 }\n return s }`, programRuntime)), 'f: a loop parameter of any is given { e: f64 }')
         assertEq(assertError(over({}, 'export const f = a => {\n let i = 0n\n while (a > i) { i = 2n ** i }\n return i }', programRuntime)), 'f: ** is not in this slice')
     },
     // A function that a function defines and whose value is not made: one that calls itself is refused why, any
@@ -2128,11 +2136,11 @@ export const proof = {
     unmade: () => {
         assertEq(assertError(over({}, 'export const f = a => {\n const g = k => k === 0 ? (1n + 2n).x : g(k - 1)\n return g(a) }', programRuntime)), 'f: .x of int(3, 3) is not in this slice')
         assertEq(assertError(over({}, 'export const f = a => {\n const g = k => (1n + 2n).x\n return [g] }', programRuntime)), '#f1: .x of int(3, 3) is not in this slice')
-        const q = /** @type {const} */ ('export const f = a => {\n const q = a > 0 ? { e: 1n } : { e: 2n }\n')
-        const frame = /** @type {const} */ ('f: an item of an array is a value of any, and item 0 is { e: int(1, 2) }')
-        assertEq(assertError(over({}, `${q} const g = k => k === 0 ? q.e : g(k - 1)\n return [g] }`, programRuntime)), frame)
-        assertEq(assertError(over({}, `${q} const g = k => q.e\n return [g] }`, programRuntime)), frame)
-        assertEq(assertError(over({}, `${q} const g = k => q.e\n return g(1) }`, programRuntime)), 'f: the body is int(1, 2), not any')
+        // A record that no literal makes, a loop's result, is none of a closure's frame: a function that reads it is
+        // refused as a value, and inlined where it is called.
+        assertEq(assertError(over({}, `${looped} const g = k => k === 0 ? q.e : g(k - 1)\n return [g] }`, programRuntime)), frame)
+        assertEq(assertError(over({}, `${looped} const g = k => q.e\n return [g] }`, programRuntime)), frame)
+        assertOk(over({}, `${looped} const g = k => q.e\n return g(1) }`, programRuntime))
     },
     // A record that a closure's frame holds is built as its object where it is defined, where its fields do nothing;
     // else it stays a record, which the frame then refuses.
@@ -2140,13 +2148,13 @@ export const proof = {
         assertOk(over({}, 'export const f = a => {\n const r = { c: 1n, d: a.x === 1 }\n return () => r.c }', programRuntime))
         assertOk(over({}, 'export const f = a => {\n const r = { c: { e: a.x === 1 } }\n return () => r.c }', programRuntime))
         assertEq(assertError(over({}, 'export const f = a => {\n const r = { c: (1n + 2n).x }\n return () => r.c }', programRuntime)), 'f: .x of int(3, 3) is not in this slice')
-        assertEq(assertError(over({}, 'export const f = a => {\n const r = a > 0 ? { c: 1n } : { c: 2n }\n return () => r.c }', programRuntime)), 'f: an item of an array is a value of any, and item 0 is { c: int(1, 2) }')
+        assertOk(over({}, 'export const f = a => {\n const r = a > 0 ? { c: 1n } : { c: 2n }\n return () => r.c }', programRuntime))
         const qb = /** @type {const} */ ('export const f = a => {\n const q = a > 0 ? { e: true } : { e: false }\n')
         // a field that is a record that a term chooses is none of an object, nor is the record around it
         assertEq(assertError(over({}, `${qb} return [{ c: q }, q.e] }`, programRuntime)), 'f: an item of an array is a value of any, and item 0 is { c: { e: bool } }')
         assertEq(assertError(over({}, `${qb} const r = { c: q }\n return () => r.c }`, programRuntime)), 'f: an item of an array is a value of any, and item 0 is { c: { e: bool } }')
         // one that calls itself, not last, is refused why its value is not made
-        assertEq(assertError(over({}, `${qb} const g = k => k === 0 ? q.e : !g(k - 1)\n return g(a) }`, programRuntime)), 'f: an item of an array is a value of any, and item 0 is { e: bool }')
+        assertEq(assertError(over({}, `${looped} const g = k => k === 0 ? q.e : -g(k - 1)\n return g(a) }`, programRuntime)), frame)
         assertEq(assertError(over({}, 'export const f = a => {\n const q = { e: 1n }\n const r = { c: q, d: q }\n return () => r.c }', programRuntime)), 'f: an item of an array is a value of any, and item 0 is { c: { e: int(1, 1) }, d: { e: int(1, 1) } }')
     },
     recordSpreads: () => {
@@ -2173,6 +2181,10 @@ export const proof = {
         // makes beside a value of `any`.
         const frames = program('export const f = (a, b) => {\n    let pending = { tag: \'value\', a, b, n: undefined }\n    while (pending !== undefined) {\n        const frame = pending\n        pending = frame.n\n        if (frame.tag !== \'value\') {\n            const i = frame.i\n            if (i === frame.a.length) { continue }\n            const next = i + 1 === frame.a.length ? pending : { ...frame, i: i + 1 }\n            if (frame.tag === \'array\') {\n                pending = { tag: \'value\', a: frame.a[Number(i)], b: frame.b[Number(i)], n: next }\n            } else {\n                const left = frame.a[Number(i)]\n                const right = frame.b[Number(i)]\n                if (left[0] !== right[0]) { return false }\n                pending = { tag: \'value\', a: left[1], b: right[1], n: next }\n            }\n            continue\n        }\n        const x = frame.a\n        const y = frame.b\n        if (x === y) { continue }\n        if (x === null || typeof x !== \'object\' || y === null || typeof y !== \'object\') { return false }\n        if (x instanceof Array) {\n            if (!(y instanceof Array) || x.length !== y.length) { return false }\n            pending = { tag: \'array\', a: x, b: y, i: 0, n: pending }\n        } else {\n            if (y instanceof Array) { return false }\n            const left = [x]\n            const right = [y]\n            if (left.length !== right.length) { return false }\n            pending = { tag: \'object\', a: left, b: right, i: 0, n: pending }\n        }\n    }\n    return true\n}')
         assertEq(frames.includes('Any.object_begin(5)'), true)
+        // In a loop inside another, a literal that the inner `continue` gives is its object too.
+        assertEq(program('export const f = a => {\n let p = { n: undefined, v: a }\n let i = 0\n while (i < 3) {\n let j = 0\n while (j < 2) {\n const k = j + i\n const s = { n: p, v: k, u: k }\n p = s\n j = j + 1 }\n i = i + 1 }\n return p }').includes('Any.object_begin(3)'), true)
+        // One with a field that is a record that no literal makes stays a record, which the parameter then refuses.
+        assertEq(assertError(over({}, `${looped} let s = a\n let j = 0\n while (j < a) { const t = { c: q }\n s = t\n j = j + 1 }\n return s }`, programRuntime)), 'f: a loop parameter of any is given { c: { e: f64 } }')
         assertEq(program('export const f = (a, b) => {\n    let pending = { tag: \'value\', a, b, n: undefined }\n    while (pending !== undefined) {\n        const frame = pending\n        pending = frame.n\n        if (frame.tag !== \'value\') {\n            const i = frame.i\n            if (i === frame.a.length) { continue }\n            const next = i + 1 === frame.a.length ? pending : { ...frame, i: i + 1 }\n            if (frame.tag === \'array\') {\n                pending = { tag: \'value\', a: frame.a[Number(i)], b: frame.b[Number(i)], n: next }\n            } else {\n                const left = frame.a[Number(i)]\n                const right = frame.b[Number(i)]\n                if (left[0] !== right[0]) { return false }\n                pending = { tag: \'value\', a: left[1], b: right[1], n: next }\n            }\n            continue\n        }\n        const x = frame.a\n        const y = frame.b\n        if (x === y) { continue }\n        if (x instanceof Array) {\n            pending = { tag: \'array\', a: x, b: y, i: 0, n: pending }\n        } else {\n            const left = [x]\n            const right = [y]\n            pending = { tag: \'object\', a: left, b: right, i: 0, n: pending }\n        }\n    }\n    return true\n}').includes('Any.object_begin(5)'), true)
     },
     heapRecords: () => {
