@@ -19,12 +19,17 @@
  * ready through `window.cardReady`, which the screenshot step
  * ([`../cards.mjs`](../cards.mjs)) waits for.
  *
+ * **No script of the content runs.** A page that is not a README, such as a
+ * reference with its runtime or a demo, shows its content as the build
+ * wrote it, before any script has changed it, so the picture is the same
+ * on every run.
+ *
  * @module
  *
  * @import { Element, Node } from '../../media/html/types.ts'
  */
 
-import { htmlDocument } from '../../media/html/module.f.js'
+import { htmlDocument, parseElement } from '../../media/html/module.f.js'
 import { concat as pathConcat } from '../../path/module.f.js'
 import { lang, readmeArticle, siteDescription, siteName } from '../page/module.f.js'
 import { stylesheetLink } from '../style/module.f.js'
@@ -92,7 +97,19 @@ export const cardContent = path => readme => readmeArticle(readme)
     ?? (path === '.' ? [['h1', siteName], ['p', siteDescription]] : null)
 
 /**
- * The card page showing `content`.
+ * `nodes` without their `script` elements, at any depth: what a card shows
+ * of a page, which runs none of the page's scripts.
+ *
+ * @type {(nodes: readonly Node[]) => readonly Node[]}
+ */
+export const withoutScripts = nodes => nodes.flatMap(n => {
+    if (typeof n === 'string') { return [n] }
+    const [tag, attributes, children] = parseElement(n)
+    return tag === 'script' ? [] : [/** @type {Node} */ ([tag, attributes, ...withoutScripts(children)])]
+})
+
+/**
+ * The card page showing `content`, {@link withoutScripts}.
  *
  * @type {(content: readonly Node[]) => string}
  */
@@ -101,6 +118,6 @@ export const cardPage = content => htmlDocument(lang)(
     stylesheetLink,
     ['style', style],
 )(
-    ['div', { 'data-card': '' }, ['article', { 'data-readme': '' }, ...content]],
+    ['div', { 'data-card': '' }, ['article', { 'data-readme': '' }, ...withoutScripts(content)]],
     ['script', script],
 )

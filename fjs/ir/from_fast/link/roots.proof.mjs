@@ -16,7 +16,7 @@ import { readFileSync } from 'node:fs'
 import { assert, assertEq, assertOk } from '../../../asserts/module.f.js'
 import { write } from '../../../media/wasm/binary/write/module.f.js'
 import { check } from '../../check/module.f.js'
-import { jsTestHost } from '../../host/js/module.mjs'
+import { jsTestHost } from '../../host/js/test/module.mjs'
 import { lifetime } from '../../lifetime/module.f.js'
 import { host as nativeHost } from '../../native/host/module.mjs'
 import { irHeapSlot, withIrHeap } from '../../runtime/heap/bracket.mjs'
@@ -66,7 +66,7 @@ export const proof = {
         /** @type {() => unknown} */
         const readBack = () => {
             const r = read()
-            const got = h.read(r)
+            const got = h.take(r)
             h.imports.drop(r)
             return got
         }

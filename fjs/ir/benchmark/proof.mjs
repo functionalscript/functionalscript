@@ -23,7 +23,8 @@ import { check } from '../check/module.f.js'
 import { lower } from '../from_fast/module.f.js'
 import { errorTable } from '../from_fast/link/module.f.js'
 import { l1Runtime, l1Whole, sourceOf } from '../from_fast/testlib.f.js'
-import { admitHostObjects, jsHost, jsTestHost, dropAdmitted, keepFunction } from '../host/js/module.mjs'
+import { admitHostObjects, contractFactory, jsHost, dropAdmitted, keepFunction } from '../host/js/module.mjs'
+import { jsTestHost } from '../host/js/test/module.mjs'
 import { loadAdmitting, loadProgram } from '../l0/host/load.mjs'
 import { lifetime } from '../lifetime/module.f.js'
 import { emitB } from '../runtime/string/short.f.js'
@@ -118,7 +119,7 @@ const runRefusing = (compiled, name, args, refused) => {
         const first = admitHostObjects(exports, h.own, args, { drop: h.imports.drop, memory: h.imports.memory })
         h.keep()
         const r = /** @type {(...xs: readonly bigint[]) => bigint} */ (exports[name])(...first.map(a => a.box))
-        const got = h.read(r)
+        const got = h.take(r)
         h.imports.drop(r)
         for (const a of first) { dropAdmitted(exports, h.imports.drop, a) }
         assertEq(got, /** @type {(...xs: unknown[]) => unknown} */ (programs[name])(...args))
@@ -213,7 +214,7 @@ const gated = compiled => {
     let allowed = []
     return {
         factory: (values, { data, scratch, entries }) => {
-            const h = jsHost(values, data, entries, emitB, scratch)
+            const h = contractFactory(emitB)(values, { data, entries, scratch })
             /** @type {(k: string, f: unknown) => unknown} */
             const gate = (k, f) => typeof f !== 'function' || !taken.includes(`l0.${k}`) ? f : (/** @type {readonly unknown[]} */ ...xs) => {
                 // a call outside the open budget is refused
@@ -237,7 +238,7 @@ const gated = compiled => {
  */
 const exitRun = compiled => {
     // every import is the loader's: `fjs:host`, which the contract host provides; no L0 view row and no `fjs:l1-native` row is left
-    const names = Object.keys(jsHost([]).imports)
+    const names = Object.keys(jsHost().imports)
     assertEq(WebAssembly.Module.imports(compiled).filter(i => i.module !== 'fjs:host' || !names.includes(i.name)).map(i => `${i.module}.${i.name}`).join(), '')
     for (const [name, args, budget] of budgets) {
         const { factory, open } = gated(compiled)
@@ -245,7 +246,7 @@ const exitRun = compiled => {
         open(budget)
         const r = /** @type {(...xs: readonly bigint[]) => bigint} */ (exports[name])(...first)
         open([])
-        assertEq(host.read(r), /** @type {(...xs: unknown[]) => unknown} */ (programs[name])(...args))
+        assertEq(host.take(r), /** @type {(...xs: unknown[]) => unknown} */ (programs[name])(...args))
         host.drop(r)
         release()
     }
@@ -266,11 +267,11 @@ export const proof = {
         const r = f('apply')(g, host.own(21))
         host.drop(g)
         open([])
-        assertEq(host.read(r), 42)
+        assertEq(host.take(r), 42)
         host.drop(r)
         // a function of the IR's that the host calls, then keeps past the result
         const a = f('adder')(host.own(2))
-        const added = keepFunction(/** @type {(b: number) => number} */ (host.read(a)))
+        const added = keepFunction(/** @type {(b: number) => number} */ (host.take(a)))
         host.drop(a)
         assertEq(added(3), 5)
         // a throw reaches the host, which takes the thrown value and recovers; the kept function still works
@@ -281,7 +282,7 @@ export const proof = {
         assertEq(host.has_thrown(), 1)
         // the host takes the thrown value of the IR as it is and reads it, with no import (S2)
         const t = host.thrown()
-        assertEq(String(host.read(t)).includes('TypeError'), true)
+        assertEq(String(host.take(t)).includes('TypeError'), true)
         host.drop(t)
         host.recover()
         assertEq(added(4), 6)
