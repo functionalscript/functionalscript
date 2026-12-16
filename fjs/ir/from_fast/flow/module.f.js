@@ -17,10 +17,11 @@
 import { assertNotNullish } from '../../../asserts/module.f.js'
 import { error, mapOk, ok, okList, okThen } from '../../../types/result/module.f.js'
 import { exitTypes, joinTypes, typeOf } from '../../check/module.f.js'
-import { any, func, kinds } from '../../l0/module.f.js'
-import { block, bool, br, call, cast, constant, eq, equal, exact, f64, get, if_, loop, lt, match, ne, next, not, only, product, return_, terms, throw_, u } from '../../module.f.js'
+import { any, func, kinds, string } from '../../l0/module.f.js'
+import { block, bool, br, call, cast, constant, eq, equal, exact, f64, get, if_, lit, loop, lt, match, n, ne, next, not, only, product, return_, terms, throw_, u } from '../../module.f.js'
 import { asAny, boolean, isAny, isFloat, numbered, numberPath, numeric } from '../numbers/module.f.js'
-import { bindTerm, casts, getOf, l1Of, linking, pure, refuse, settled, standsFor, values } from '../scope/module.f.js'
+import { bindTerm, casts, getOf, isPure, l1Of, linking, pure, refuse, settled, standsFor, values } from '../scope/module.f.js'
+import { objectBuilderOf } from '../spread/module.f.js'
 import { show } from '../../print/module.f.js'
 import { structurallySame } from '../../../types/object/structurally_same/module.f.js'
 import { localOf } from '../view/module.f.js'
@@ -245,7 +246,9 @@ export const left = (scope, out, what) => l => {
  * lowered once more with each such parameter of its whole sealed type.
  * In a program, a parameter whose type no bound loosens, an integer or a
  * record of one, is a value of `any`, its first value boxed as `box` boxes
- * it, and each `continue` boxes what it gives as well.
+ * it, and each `continue` boxes what it gives as well; where the checker
+ * refuses the loop, a float parameter that a `continue` gives a value of
+ * `any` is lowered as one of `any` too, and only such a one.
  *
  * @type {(lowerValue: _LowerValue, lowerBlock: _LowerBlock, scope: _Scope, l: Loop, box: (scope: _Scope, t: Type, x: Term) => Term | null) => Result<Term, string>}
  */
@@ -262,15 +265,15 @@ export const loopTerm = (lowerValue, lowerBlock, scope, { target, parameters, in
             : refuse(scope)(`a loop parameter of ${show(t)} is not in this slice`)
     }))
     if (loosened[0] === 'error') { return loosened }
-    const wide = ok(loosened[1].map(([t]) => t))
-    const firsts = ok(loosened[1].map(([, x]) => x))
+    const wide = loosened[1].map(([t]) => t)
+    const firsts = loosened[1].map(([, x]) => x)
     const { ir, bindings, depth, loops } = scope
     const label = `L${loops.length}`
     const labels = ir.labels ?? []
-    /** The loop of its parameters of the types `ts`. @type {(ts: readonly Type[]) => Result<Term, string>} */
-    const lowered = ts => {
+    /** The loop of its parameters of the types `ts`, of the first values `xs`. @type {(ts: readonly Type[], xs: readonly Term[]) => Result<Term, string>} */
+    const lowered = (ts, xs) => {
         /** @type {readonly LoopParamOf<Term>[]} */
-        const params = firsts[1].map((x, j) => [`#${depth + j}`, ts[Number(j)], x])
+        const params = xs.map((x, j) => [`#${depth + j}`, ts[Number(j)], x])
         const names = params.map(([k]) => k)
         /** @type {_Scope} */
         const inner = {
@@ -287,14 +290,34 @@ export const loopTerm = (lowerValue, lowerBlock, scope, { target, parameters, in
         const b = lowerBlock(lowerValue, inner, body, ['loop', target])
         return b[0] === 'error' ? b : ok(loop(label, params, b[1]))
     }
-    const first = lowered(wide[1])
-    const widened = wide[1].map(unnarrowed)
-    // The checker tells whether each `continue` gives a value of its parameter's narrowed type, where a `break`
-    // before the end of the body leaves to the loop's open label. A body that fails to lower narrowed, as where a
-    // term bound to a local holds a `continue` of a wider value, is lowered widened as well.
+    // The checker tells whether each `continue` gives a value of its parameter's type, where a `break` before the
+    // end of the body leaves to the loop's open label. A body that fails to lower narrowed, as where a term bound to
+    // a local holds a `continue` of a wider value, is lowered widened as well.
     const open = { ...ir, labels: [...labels, /** @type {const} */ ([outOf(label), ['open']])] }
-    const chosen = widened.every((t, j) => t === wide[1][Number(j)]) || (first[0] === 'ok' && typeOf(open)(first[1])[0] === 'ok') ? first : lowered(widened)
-    return okThen(left(scope, outOf(label), 'a loop whose breaks before the end of its body'))(chosen)
+    /** Whether the checker takes a lowered loop. @type {(r: Result<Term, string>) => boolean} */
+    const taken = ([tag, x]) => {
+        if (tag !== 'ok') { return false }
+        const [checked] = typeOf(open)(x)
+        return checked === 'ok'
+    }
+    const leave = okThen(left(scope, outOf(label), 'a loop whose breaks before the end of its body'))
+    const first = lowered(wide, firsts)
+    const widened = wide.map(unnarrowed)
+    const second = widened.every((t, j) => t === wide[Number(j)]) || taken(first) ? first : lowered(widened, firsts)
+    if (!linking(scope) || !widened.some(isFloat) || taken(second)) { return leave(second) }
+    // In a program, a float parameter that a `continue` gives a value of `any` is a value of `any` too, its first
+    // value boxed, as a parameter that no bound loosens is. Each float parameter is tried as it is in turn, and stays
+    // a float where the checker then still takes the loop, so only those that need it are boxed.
+    const floats = widened.flatMap((t, j) => isFloat(t) ? [j] : [])
+    /** The loop with the parameters `js` boxed, as `asAny` boxes a float. @type {(js: readonly number[]) => Result<Term, string>} */
+    const boxing = js => lowered(
+        widened.map((t, j) => js.includes(j) ? any : t),
+        firsts.map((x, j) => js.includes(j) ? assertNotNullish(asAny(widened[Number(j)], x)) : x))
+    const all = boxing(floats)
+    return leave(!taken(all) ? all : boxing(floats.reduce((js, j) => {
+        const fewer = js.filter(k => k !== j)
+        return taken(boxing(fewer)) ? fewer : js
+    }, floats)))
 }
 
 /**
@@ -456,6 +479,46 @@ export const viaL1 = (lowerValue, scope, name, fits, vs, native, wrap = x => x) 
     const slow = ys => wrap(call('self', f, ys.map((y, k) => assertNotNullish(asAny(types[Number(k)], y)))))
     if (xs[1].some((x, k) => asAny(types[Number(k)], x) === null)) { return refuse(scope)(`${name} of ${types.map(show).join(' and ')} is not in this slice`) }
     return (native !== null && numbered(name, types) ? numberPath(pure, scope, xs[1], types, native, slow) : null) ?? ok(slow(xs[1]))
+}
+
+/**
+ * A record literal as a Containers object: each field boxed as a value of
+ * `any`, and a field that is itself a record literal an object too. Else
+ * `null`: a field of a type that no value of `any` holds, or, where only
+ * pure fields may be, a field that does something.
+ *
+ * @type {(pureOnly: boolean) => (scope: _Scope, x: Term) => Term | null}
+ */
+const recordObject = pureOnly => (scope, x) => {
+    if (x[0] !== 'make') {
+        const t = typeOf(scope.ir)(x)
+        // A record that a term reads, such as a local, is refused: boxed at each read, it would be a new object each
+        // time, where JavaScript's is the same one.
+        return t[0] === 'error' || (pureOnly && !isPure(x)) || t[1][0] === 'product' ? null : asAny(t[1], x)
+    }
+    const fields = x[1].map(([k, v]) => /** @type {const} */ ([k, recordObject(pureOnly)(scope, v)]))
+    if (fields.some(([, v]) => v === null)) { return null }
+    const how = objectBuilderOf(scope.ir.imports)
+    return how.seal(fields.reduce(
+        (b, [k, v]) => how.put(b, lit(string, k), /** @type {Term} */ (v)),
+        how.begin(n(BigInt(fields.length))),
+    ), 'object')
+}
+
+/** A record of pure fields as a Containers object, which a term may build at each of its uses. */
+export const objectOfRecord = recordObject(true)
+
+/**
+ * The term that defines `b`, in a program a record literal that a
+ * closure's frame holds built as its object here, once, its fields in
+ * their order: boxed at each read, it would be a new object each time.
+ *
+ * @type {(scope: _Scope, b: BindingId, r: Result<Term, string>) => Result<Term, string>}
+ */
+export const framedRecord = (scope, b, r) => {
+    if (r[0] === 'error' || r[1][0] !== 'make' || scope.framed?.(b) !== true) { return r }
+    const o = recordObject(false)(scope, r[1])
+    return o === null ? r : ok(o)
 }
 
 /** A record literal and each one among its fields, at any depth. @type {(x: Term) => readonly Term[]} */

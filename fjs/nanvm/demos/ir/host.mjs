@@ -10,7 +10,7 @@
  * @module
  */
 
-import { jsHost, emitB } from '../../../ir/host/js/module.mjs'
+import { contractFactory, emitB } from '../../../ir/host/js/module.mjs'
 import { loadProgram } from '../../../ir/l0/host/load.mjs'
 import { layoutOf } from '../../../ir/wasm/layout.mjs'
 
@@ -21,7 +21,7 @@ export { layoutOf }
  *
  * @type {(compiled: WebAssembly.Module) => { readonly exports: WebAssembly.Exports, readonly host: import('../../../ir/l0/host/types.ts').ContractHost }}
  */
-const loadJs = loadProgram((values, { data, scratch, entries }) => jsHost(values, data, entries, emitB, scratch))
+const loadJs = loadProgram(contractFactory(emitB))
 
 /**
  * A ready IR program: the compiled program module and the export to
@@ -49,7 +49,7 @@ export const bindIr = (program, exportName) => ({
         const before = memory.buffer.byteLength
         const started = performance.now()
         const handle = f()
-        const value = h.read(handle)
+        const value = h.take(handle)
         h.drop(handle)
         const time = performance.now() - started
         const after = memory.buffer.byteLength

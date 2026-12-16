@@ -69,6 +69,8 @@ export type _Context = {
     readonly imports: Scope['imports']
     readonly constants: readonly (readonly [name: string, Type])[]
     readonly closureOf: (f: FastFunction) => _Closure | null
+    /** Whether a closure's frame holds the binding: its value is boxed where it is defined, once. */
+    readonly framed?: ((b: BindingId) => boolean) | undefined
 }
 
 /**
@@ -83,6 +85,19 @@ export type _Closure = {
     readonly shared: string | null
     readonly statics: readonly (readonly [BindingId, Value])[]
     readonly frame: readonly Capture[]
+    /**
+     * Where the function is a member of a group that a function defines:
+     * the members, in their order, its place among them, and where its
+     * frame starts in the group's, the frames of the members before it.
+     */
+    readonly group?: _Group
+}
+
+/** A member of a group that a function defines, which a program makes as a value of its own block (B2 of #4631). */
+export type _Group = {
+    readonly members: readonly FastFunction[]
+    readonly index: number
+    readonly offset: number
 }
 
 /**
@@ -134,6 +149,8 @@ export type _Scope = {
     readonly building: readonly string[]
     readonly module: (v: Value) => Result<_Meaning, string>
     readonly closureOf: (f: FastFunction) => _Closure | null
+    /** Whether a closure's frame holds the binding: its value is boxed where it is defined, once. */
+    readonly framed?: ((b: BindingId) => boolean) | undefined
 }
 
 /** The cast that a value does before anything else. */

@@ -285,12 +285,22 @@ website workflow builds it in its own step, with the same branch and commit
 as the dev site's build, so a preview's pages name the PR's branch and not
 the `pr-<number>` alias the upload uses; the upload step only uploads.
 
-**No origin yet.** A page gives `og:url` and a large card only where its
-site publishes card images, and this one does not yet, so every page gets
-the small card, as a local build of the dev site does. Giving it an origin
-is adding `https://functionalscript.com` and the `fjs` Worker's preview
-URLs beside the dev site's in [`origin/`](./origin/module.f.js), with the
-card images.
+**Cards as the dev site's.** A shared link shows the same card tags the
+dev site writes ([A shared link shows a card](#a-shared-link-shows-a-card)):
+the title, the description, `og:url` and a large card image, at the site's
+origin in [`origin/`](./origin/module.f.js) (`productionSiteOrigin`). A
+build of `main` is at `https://functionalscript.com`; a pull request's is
+its preview, at the `pr-<number>` alias the upload names it by, so the
+workflow passes the build the PR's number as `PULL_REQUEST_NUMBER`. A local
+build has no origin and gets the small card. Every page has a card page
+of its own, listed in `_production-site/_cards.json`, and the workflow
+screenshots them with the dev site's step, `node ./fjs/website/cards.mjs
+_production-site`. Home, each page of the specification and Tools show
+their README; the CLI reference and the online compiler, which are not
+READMEs, show their pages as the build wrote them, the reference's
+introduction and the compiler's first view. A card runs none of a page's
+scripts (`withoutScripts` in [`card/`](./card/module.f.js)), so the
+picture is the same on every run.
 
 **Specification is `spec/`, one page per source, beside one panel.**
 [`production-site/specification/`](./production-site/specification/module.f.js)

@@ -1,5 +1,5 @@
 import { assertEq } from '../../asserts/module.f.js'
-import { origin, previewAlias, devOrigin } from './module.f.js'
+import { origin, previewAlias, devOrigin, productionOrigin, productionPreviewAlias, productionSiteOrigin } from './module.f.js'
 
 export const proof = {
     previewAlias: {
@@ -26,5 +26,20 @@ export const proof = {
             'https://claude-link-previews-meta-functionalscript.functionalscript.workers.dev'),
         local: () => assertEq(origin(null), null),
         noAlias: () => assertEq(origin('123'), null),
+    },
+    productionSiteOrigin: {
+        main: () => {
+            assertEq(productionOrigin, 'https://functionalscript.com')
+            assertEq(productionSiteOrigin(null)('main'), productionOrigin)
+        },
+        // The URL the preview comment links, for the same pull request,
+        // whatever its branch.
+        preview: () => {
+            assertEq(productionPreviewAlias('42'), 'pr-42')
+            assertEq(productionSiteOrigin('42')('claude/x'), 'https://pr-42-fjs.functionalscript.workers.dev')
+        },
+        local: () => assertEq(productionSiteOrigin(null)(null), null),
+        // A branch build that is not for a pull request has no preview.
+        branch: () => assertEq(productionSiteOrigin(null)('claude/x'), null),
     },
 }

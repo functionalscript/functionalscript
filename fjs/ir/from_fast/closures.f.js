@@ -160,3 +160,18 @@ export const viaInnerModule = () => {
     const f = hm
     return [hm(2)() === hm, f(1)() === f]
 }
+
+/**
+ * A record with number fields that a function captures, which a function
+ * that calls itself reads too: built as its object once, where it is
+ * defined, so each read is the same object.
+ *
+ * @type {(a: unknown) => readonly unknown[]}
+ */
+export const framedRecord = a => {
+    const o = { index: -1, list: [a], inner: { index: 0.5 } }
+    const g = () => o
+    /** @type {(d: number) => unknown} */
+    const r = d => d === 0 ? o : r(d - 1)
+    return [g(), g() === r(2), o.index + o.inner.index, g().inner === o.inner]
+}
