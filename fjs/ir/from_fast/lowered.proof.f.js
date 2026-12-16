@@ -5,8 +5,6 @@
  * [`program.proof.f.js`](./program.proof.f.js), whose helpers they share,
  * so that each file stays within the size that a file of the website may
  * have.
- *
- * @module
  */
 
 import { assert, assertEq, assertError, assertOk } from '../../asserts/module.f.js'
