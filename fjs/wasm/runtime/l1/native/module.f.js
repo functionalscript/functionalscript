@@ -133,6 +133,34 @@ export const stringToBigInt = s => {
 }
 
 /**
+ * The bigint of an integral number, as the `BigInt` conversion makes it,
+ * `-0` giving `0n`; a fraction, `NaN` and the infinities throw NaNVM's
+ * `RangeError`.
+ *
+ * @type {(a: unknown) => bigint}
+ */
+export const numberToBigInt = a => {
+    const x = asNumber(a)
+    if (!Number.isInteger(x)) { throw error.numberToBigint }
+    return BigInt(x)
+}
+
+/**
+ * [`StringToBigInt`](https://tc39.es/ecma262/#sec-stringtobigint) of a
+ * string, as the `BigInt` conversion reads it: white space at either end,
+ * `0x`, `0o` and `0b` without a sign, a decimal with one, and `0n` of no
+ * digits; other text throws NaNVM's `SyntaxError`. A comparison with a
+ * bigint holds either way exactly where the text spells one.
+ *
+ * @type {(s: unknown) => bigint}
+ */
+export const stringParseBigInt = s => {
+    const t = /** @type {any} */ (asString(s))
+    if (!(t >= 0n || t < 0n)) { throw error.stringToBigint }
+    return BigInt(t)
+}
+
+/**
  * [`BigInt::toString`](https://tc39.es/ecma262/#sec-numeric-types-bigint-tostring)
  * in radix 10.
  *

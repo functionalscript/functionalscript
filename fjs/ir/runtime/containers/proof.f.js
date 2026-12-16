@@ -22,7 +22,7 @@ export const proof = {
         assertEq(definedBy(withArrays), 'Any')
         assertEq(withArrays.exports.slice(17).join(),
             'root_constant,ir_object,array_begin,array_push,array_append,array_seal,object_begin,object_push,object_seal,length,item,host_kind,host_units,host_units_length,host_raw_item,host_raw_key,host_string,host_dup,find,key,join,'
-            + 'bigintAdd,bigintSubtract,bigintMultiply,bigintDivide,bigintRemainder,bigintShiftRight,bigintAnd,bigintOr,bigintXor,bigintNot,bigintNegate,bigintEquals,bigintLess,bigintToNumber,bigintToString,stringToBigInt,bigint_length,'
+            + 'bigintAdd,bigintSubtract,bigintMultiply,bigintDivide,bigintRemainder,bigintShiftRight,bigintAnd,bigintOr,bigintXor,bigintNot,bigintNegate,bigintEquals,bigintLess,bigintToNumber,bigintToString,stringToBigInt,numberToBigInt,stringParseBigInt,bigint_length,'
             + 'big_alloc,big_finish,host_big_count,host_big_sign,host_big_limbs,'
             + 'numberRemainder,numberShiftRight,numberShiftLeft,numberUnsignedShiftRight,numberAnd,numberOr,numberXor,numberSqrt,numberToString,stringToNumber')
         // The builders' interface names the module's own functions.
@@ -54,7 +54,7 @@ export const proof = {
         // object or is misuse, which no caller handles (S2)
         const want = 'root_constant: false, array_begin: false, array_push: false, array_append: false, array_seal: false, '
             + 'object_begin: false, object_push: true, object_seal: false, ir_object: false, find: true, key: true, join: true, length: false, item: true, host_kind: false, host_units: false, host_units_length: false, host_raw_item: true, host_raw_key: true, host_string: false, host_dup: false, big_alloc: false, big_finish: false, '
-            + 'bigintDivide: true, bigintRemainder: true, bigintAnd: true, bigintOr: true, bigintXor: true, bigintShiftRight: true, bigintAdd: true, bigintSubtract: true, bigintMultiply: true, bigintNot: true, bigintNegate: false, bigintEquals: false, bigintLess: true, bigintToNumber: false, stringToBigInt: true, bigintToString: false, bigint_length: false, host_big_count: false, host_big_sign: false, host_big_limbs: false, '
+            + 'bigintDivide: true, bigintRemainder: true, bigintAnd: true, bigintOr: true, bigintXor: true, bigintShiftRight: true, bigintAdd: true, bigintSubtract: true, bigintMultiply: true, bigintNot: true, bigintNegate: false, bigintEquals: false, bigintLess: true, bigintToNumber: false, numberToBigInt: true, stringParseBigInt: true, stringToBigInt: true, bigintToString: false, bigint_length: false, host_big_count: false, host_big_sign: false, host_big_limbs: false, '
             + 'numberRemainder: false, numberShiftRight: false, numberAnd: false, numberOr: false, numberXor: false, numberShiftLeft: false, numberSqrt: false, numberUnsignedShiftRight: false, numberToString: false, stringToNumber: true'
         assertEq(failing(withArrays), want)
         assertEq(failing(checkedWithArrays), want)

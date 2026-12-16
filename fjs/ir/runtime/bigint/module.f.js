@@ -119,7 +119,7 @@ export const imports = [functionsImport]
  *
  * @type {readonly string[]}
  */
-export const rows = ['bigintAdd', 'bigintSubtract', 'bigintMultiply', 'bigintDivide', 'bigintRemainder', 'bigintShiftRight', 'bigintAnd', 'bigintOr', 'bigintXor', 'bigintNot', 'bigintNegate', 'bigintEquals', 'bigintLess', 'bigintToNumber', 'bigintToString', 'stringToBigInt']
+export const rows = ['bigintAdd', 'bigintSubtract', 'bigintMultiply', 'bigintDivide', 'bigintRemainder', 'bigintShiftRight', 'bigintAnd', 'bigintOr', 'bigintXor', 'bigintNot', 'bigintNegate', 'bigintEquals', 'bigintLess', 'bigintToNumber', 'bigintToString', 'stringToBigInt', 'numberToBigInt', 'stringParseBigInt']
 
 /** The sign of a short bigint's bits: 0 or 1. @type {(b: Term) => Term} */
 const signOf = b => shr(b, n(63n))
@@ -925,6 +925,33 @@ export const functions = (block, thrown) => [
     // digits at most, short, read into one word, and of more, read nine digits at a time into limbs, each chunk a
     // multiply and add over the limbs so far; a value past NaNVM's limit throws its `RangeError`, and one that leading
     // zeros make fit is read. Other text is misuse: the lowering calls the row only on a bigint literal's digits.
+    // The `BigInt` conversion of a number: a fraction, `NaN` or an infinity throws NaNVM's `RangeError`, past the
+    // short range too; one of at most the short range is short, and a larger one, `M * 2^(e - 1075)` of its bits, is
+    // its mantissa's two limbs, joined as a bigint and shifted by the exponent, which makes it exact.
+    ['numberToBigInt', fn([['a', f64]], bigint, a =>
+        let_('fba', abs(a), x =>
+            if_(le(x, lit(f64, Number.MAX_VALUE)),
+                if_(le(x, lit(f64, Number(SHORT_MOST))),
+                    let_('fbt', trunc_sat(int(0n, SHORT_MOST), x), t =>
+                        if_(eq(float(t), x), shortOf('fbs', if_(lt(a, lit(f64, 0)), n(1n), n(0n)), t), call('self', 'bigint_throw', [lit(string, error.numberToBigint)]))),
+                    // past the short range, a float below 2^53 may still have a fraction, which throws too
+                    if_(if_(lt(x, lit(f64, 2 ** 53)), ne(float(trunc_sat(int(0n, 1n << 53n), x)), x), false_),
+                        call('self', 'bigint_throw', [lit(string, error.numberToBigint)]),
+                    let_('fbb', to_bits(canon(x)), b =>
+                        let_('fbm', or(and(b, n(0xF_FFFF_FFFF_FFFFn)), n(0x10_0000_0000_0000n)), m =>
+                            let_('fbe', and(shr(b, n(52n)), n(0x7FFn)), e =>
+                                let_('fbj', call('self', 'bigintAdd', [
+                                    call('self', 'bigintShiftRight', [shortOf('fbh', n(0n), shr(m, n(32n))), shortOf('fbl', n(1n), n(32n))]),
+                                    shortOf('fbo', n(0n), and(m, n(0xFFFF_FFFFn)))]), j =>
+                                    let_('fbk', if_(lt(e, n(1075n)), shortOf('fbr', n(0n), sub(n(1075n), e)), shortOf('fbx', n(1n), sub(e, n(1075n)))), k =>
+                                        let_('fbv', call('self', 'bigintShiftRight', [j, k]), v =>
+                                            if_(lt(a, lit(f64, 0)), call('self', 'bigintNegate', [v]), v))))))))),
+                call('self', 'bigint_throw', [lit(string, error.numberToBigint)]))))],
+    // `StringToBigInt` of a string, as the `BigInt` conversion reads it: `bigint_scan`'s answer read by
+    // `bigint_of_scan`, and text that spells no bigint NaNVM's `SyntaxError`.
+    ['stringParseBigInt', fn([['s', string]], bigint, s =>
+        let_('spc', call('self', 'bigint_scan', [s]), sc =>
+            if_(eq(sc, n(0n)), call('self', 'bigint_throw', [lit(string, error.stringToBigint)]), call('self', 'bigint_of_scan', [s, sc]))))],
     ['stringToBigInt', fn([['s', string]], bigint, s => let_('pl', call('String', 'length', [s]), len =>
         let_('pneg', if_(lt(n(0n), len), eq(call('String', 'unit', [s, n(0n)]), n(0x2Dn)), false_), minus =>
             let_('pst', if_(minus, n(1n), n(0n)), st =>

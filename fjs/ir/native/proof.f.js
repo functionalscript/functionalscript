@@ -33,6 +33,8 @@ export const proof = {
         'bigintXor(a: any.only(bigint), b: any.only(bigint)) -> any.only(bigint)',
         'bigintNot(a: any.only(bigint)) -> any.only(bigint)',
         'bigintToNumber(b: any.only(bigint)) -> f64',
+        'numberToBigInt(a: f64) -> any.only(bigint)',
+        'stringParseBigInt(s: any.only(string)) -> any.only(bigint)',
         'bigintLess(a: any, b: any) -> f64',
     ].join('; ')),
     // A module may import it beside L0, which seals its values of `any`, and not without.

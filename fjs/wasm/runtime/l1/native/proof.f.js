@@ -2,7 +2,7 @@ import { assert, assertEq } from '../../../../asserts/module.f.js'
 import {
     bigintAdd, bigintDivide, bigintEquals, bigintLess, bigintMultiply, bigintNegate, bigintSubtract,
     bigintToString, numberRemainder, numberToString, stringToNumber,
-    numberShiftRight, numberAnd, numberOr, numberXor, numberShiftLeft, numberUnsignedShiftRight, bigintRemainder, bigintShiftRight, bigintAnd, bigintOr, bigintXor, bigintNot, bigintToNumber, stringToBigInt,
+    numberShiftRight, numberAnd, numberOr, numberXor, numberShiftLeft, numberUnsignedShiftRight, bigintRemainder, bigintShiftRight, bigintAnd, bigintOr, bigintXor, bigintNot, numberToBigInt, stringParseBigInt, bigintToNumber, stringToBigInt,
     numberSqrt,
 } from './module.f.js'
 
@@ -91,6 +91,10 @@ export const proof = {
         assertEq(bigintOr(4n, 3n), 7n)
         assertEq(bigintXor(-4n, -6n), 6n)
         assertEq(bigintXor(0x1_0000_0000_0000_0005n, 1n), 0x1_0000_0000_0000_0004n)
+        assertEq(numberToBigInt(-0), 0n)
+        assertEq(numberToBigInt(2 ** 60), 2n ** 60n)
+        assertEq(stringParseBigInt(' 0xff '), 255n)
+        assertEq(stringParseBigInt(''), 0n)
         assertEq(bigintNot(0n), -1n)
         assertEq(bigintNot(-0x1_0000_0000_0000_0000n), 0xFFFF_FFFF_FFFF_FFFFn)
         assertEq(bigintToNumber(-(2n ** 64n) - 1n), -18446744073709552000)
@@ -123,6 +127,8 @@ export const proof = {
         bigintOr: () => { bigintOr(1, 1n) },
         bigintXor: () => { bigintXor(1n, 1) },
         bigintNot: () => { bigintNot(1) },
+        numberToBigIntFraction: () => { numberToBigInt(0.5) },
+        stringParseBigIntNone: () => { stringParseBigInt('x') },
         bigintToNumber: () => { bigintToNumber(1) },
         stringToBigIntNone: () => { stringToBigInt('1.5') },
         stringToBigIntHex: () => { stringToBigInt('0x10') },

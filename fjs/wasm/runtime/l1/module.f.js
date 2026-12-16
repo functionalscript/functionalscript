@@ -41,7 +41,7 @@ import {
 import {
     bigintAdd, bigintAnd, bigintDivide, bigintEquals, bigintLess, bigintMultiply, bigintNegate, bigintNot, bigintOr, bigintRemainder,
     bigintShiftRight, bigintSubtract, bigintToNumber, bigintToString, bigintXor, numberAnd, numberOr, numberRemainder,
-    numberShiftLeft, numberShiftRight, numberSqrt, numberToString, numberUnsignedShiftRight, numberXor, stringToNumber,
+    numberShiftLeft, numberShiftRight, numberSqrt, numberToBigInt, stringParseBigInt, numberToString, numberUnsignedShiftRight, numberXor, stringToNumber,
 } from './native/module.f.js'
 import { error } from './error/module.f.js'
 
@@ -403,6 +403,26 @@ export const bitwiseAnd = (a, b) => {
     const x = toNumeric(a)
     const y = toNumeric(b)
     return bigintPair(x, y) ? bigintAnd(x, y) : numberAnd(asNumber(x), asNumber(y))
+}
+
+/**
+ * The [`BigInt`](https://tc39.es/ecma262/#sec-bigint-constructor-number-value)
+ * conversion, as NaNVM's `into_bigint` makes it of the primitive a value
+ * converts to, a number preferred: a bigint as it is, a boolean `0n` or
+ * `1n`, an integral number exactly, a string by `StringToBigInt`. A
+ * fraction and text that spells no bigint throw NaNVM's errors, and
+ * `undefined` and `null` its `unexpectedType`.
+ *
+ * @type {(v: unknown) => unknown}
+ */
+export const bigInt = v => {
+    const p = toPrimitive(v, false)
+    const k = kind(p)
+    if (k === BIGINT) { return p }
+    if (k === NUMBER) { return numberToBigInt(asNumber(p)) }
+    if (k === STRING) { return stringParseBigInt(p) }
+    if (k === BOOLEAN) { return numberToBigInt(asBoolean(p) ? 1 : 0) }
+    throw error.unexpectedType
 }
 
 /**

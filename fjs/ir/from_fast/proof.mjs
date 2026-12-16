@@ -55,7 +55,7 @@
 import { readFileSync } from 'node:fs'
 import { assert, assertEq, assertOk, assertStructurallySame } from '../../asserts/module.f.js'
 import {
-    add, at as l1At, bitwiseAnd, bitwiseNot, bitwiseOr, bitwiseXor, shiftLeft, unsignedShiftRight, call as l1Call, charCodeAt, entry as l1Entry, every, filter, hasEntry as l1HasEntry, inOperator, refMapRead, refMapWrite, requireObjectCoercible,
+    add, at as l1At, bigInt, bitwiseAnd, bitwiseNot, bitwiseOr, bitwiseXor, shiftLeft, unsignedShiftRight, call as l1Call, charCodeAt, entry as l1Entry, every, filter, hasEntry as l1HasEntry, inOperator, refMapRead, refMapWrite, requireObjectCoercible,
     objectKeys, objectValues, objectEntries, objectFromEntries, objectIs, numberIsFinite, numberIsNaN, numberIsInteger,
     numberIsSafeInteger, mathAbs, mathClz32, mathImul, mathSqrt, mathTrunc, mathFloor, mathCeil, mathMax, mathMin, fromCharCode, tryFold, toIntegerOrInfinity, divide, functionText, get as l1GetFn, greaterThan, greaterThanOrEqual, lessThan, lessThanOrEqual,
     multiply, negate, number, objectSpread, remainder, shiftRight, strictEquals, stringEquals, stringIndex, stringLess, subtract, toBoolean,
@@ -67,6 +67,7 @@ import { native } from '../native/module.f.js'
 import { print } from '../print/module.f.js'
 import { iface as arraysIface } from '../runtime/containers/module.f.js'
 import { edges, held, product, run, spellings } from '../wasm/testlib.mjs'
+import { error as l1Error } from '../../wasm/runtime/l1/error/module.f.js'
 import { keySources, value, withFunction } from '../../wasm/runtime/l1/parity/testlib.mjs'
 import * as helpers from './helpers.f.js'
 import { errorTable, linkedAnyEntryNames, linkedAnyHostNames, linkedHeapHostNames } from './link/module.f.js'
@@ -91,6 +92,7 @@ import * as groupPrograms from './groups.f.js'
 import * as boxedLoopPrograms from './boxedloops.f.js'
 import * as bitPrograms from './bitops.f.js'
 import * as inPrograms from './inops.f.js'
+import * as toBigIntPrograms from './tobigint.f.js'
 import * as intValuePrograms from './intvalues.f.js'
 import { runtime as jsRuntime } from '../../js/runtime/module.f.js'
 import * as spreads from './spreads.f.js'
@@ -201,6 +203,7 @@ const fromStatics = (debug = false) => assertOk(lifetime(fromText(new URL('./sta
 
 /** The programs of integers that the lowering knows, lowered as the programs are. @type {(debug?: boolean) => Module} */
 const fromIntValues = (debug = false) => assertOk(lifetime(fromText(new URL('./intvalues.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
+const fromToBigInt = (debug = false) => assertOk(lifetime(fromText(new URL('./tobigint.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 const fromIns = (debug = false) => assertOk(lifetime(fromText(new URL('./inops.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 const fromBits = (debug = false) => assertOk(lifetime(fromText(new URL('./bitops.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 const fromBoxedLoops = (debug = false) => assertOk(lifetime(fromText(new URL('./boxedloops.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
@@ -402,6 +405,9 @@ const runPrograms = (m, originals, abandons) => {
     run(m, twins, Object.fromEntries(Object.entries(originals).map(([k, f]) => [k, rows(f)])), abandons)
 }
 
+/** The original of each export of `tobigint.f.js` where its number is past the short range and has a fraction: L1's error. @type {() => never} */
+const fraction = () => { throw l1Error.numberToBigint }
+
 /** A fold step that adds the item to the state. @type {(x: unknown, s: unknown) => readonly unknown[]} */
 const foldSum = (x, s) => [false, /** @type {number} */ (s) + /** @type {number} */ (x)]
 
@@ -589,6 +595,8 @@ export const proof = {
         "    fn bigintXor(a: any.only(bigint), b: any.only(bigint)) -> any.only(bigint) may fail",
         "    fn bigintNot(a: any.only(bigint)) -> any.only(bigint) may fail",
         "    fn bigintToNumber(b: any.only(bigint)) -> f64",
+        "    fn numberToBigInt(a: f64) -> any.only(bigint) may fail",
+        "    fn stringParseBigInt(s: any.only(string)) -> any.only(bigint) may fail",
         "    fn bigintLess(a: any, b: any) -> f64",
         "",
         "import Arrays from fjs:ir/arrays",
@@ -1595,6 +1603,7 @@ export const proof = {
             shiftLeft: ([a, b]) => ({ any: shiftLeft(held(a), held(b)) }),
             unsignedShiftRight: ([a, b]) => ({ any: unsignedShiftRight(held(a), held(b)) }),
             bitwiseNot: ([a]) => ({ any: bitwiseNot(held(a)) }),
+            bigInt: ([a]) => ({ any: bigInt(held(a)) }),
             negate: ([a]) => ({ any: negate(held(a)) }),
             lessThan: ([a, b]) => lessThan(held(a), held(b)),
             greaterThan: ([a, b]) => greaterThan(held(a), held(b)),
@@ -1672,6 +1681,17 @@ export const proof = {
                 [{ any: 1n }, { any: 1n }],
                 [{ any: 'x' }, { any: 0 }],
             ],
+            bigInt: [
+                [{ any: 5 }],
+                [{ any: -(2 ** 70) }],
+                [{ any: 1.5 }],
+                [{ any: ' 0x1F ' }],
+                [{ any: '-12' }],
+                [{ any: '1.5' }],
+                [{ any: true }],
+                [{ any: 3n }],
+                [{ any: undefined }],
+            ],
             bitwiseNot: [
                 [{ any: 5 }],
                 [{ any: -(2n ** 70n) }],
@@ -1745,6 +1765,7 @@ export const proof = {
             shiftLeft: boxed(shiftLeft),
             unsignedShiftRight: boxed(unsignedShiftRight),
             bitwiseNot: boxed(bitwiseNot),
+            bigInt: boxed(bigInt),
             negate: boxed(negate),
             lessThan: plain(lessThan),
             greaterThan: plain(greaterThan),
@@ -1833,6 +1854,7 @@ export const proof = {
             shiftLeft: pairs,
             unsignedShiftRight: pairs,
             bitwiseNot: one(values),
+            bigInt: one(values),
             negate: one(values),
             lessThan: pairs,
             greaterThan: pairs,
@@ -1996,6 +2018,11 @@ export const proof = {
     // `if` statements that give no value, whose arms go on with what follows them, with release and debug heaps alike.
     fallthroughRun: () => runPrograms(fromFallthrough(), fallthroughPrograms, ['drain', 'count', 'sumUntil']),
     fallthroughRunDebug: () => runPrograms(fromFallthrough(true), fallthroughPrograms, ['drain', 'count', 'sumUntil']),
+    // `BigInt` of the values JavaScript converts, with release and debug heaps alike.
+    toBigIntRun: () => runPrograms(fromToBigInt(), toBigIntPrograms, ['big', 'wide']),
+    toBigIntRunDebug: () => runPrograms(fromToBigInt(true), toBigIntPrograms, ['big', 'wide']),
+    // a number past the short range that has a fraction throws L1's error, as JavaScript's `RangeError` says it does
+    toBigIntFraction: () => run(fromToBigInt(), { big: fraction, wide: fraction, edges: fraction, fraction }, { big: [], wide: [], edges: [], fraction: [[]] }),
     // The `in` operator of keys the parser admits, with release and debug heaps alike.
     insRun: () => runPrograms(fromIns(), inPrograms, ['has', 'guarded']),
     insRunDebug: () => runPrograms(fromIns(true), inPrograms, ['has', 'guarded']),
