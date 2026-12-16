@@ -232,7 +232,3 @@ module boundary, from which a default import selects the document.
 - `NaN`, `Infinity` and `-Infinity` — a literal, or a number that overflowed
   to infinity — are emitted as those words in a DataJS or FunctionalScript
   document, and `-0` as `-0` in every format.
-
-## Reference
-
-- ECMA-262: none; this is FunctionalScript's own tool, not a feature of the language.

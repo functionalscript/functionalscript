@@ -43,7 +43,3 @@ other name that resolves to a file named `.json` is refused, the way an import
 of that file without `with { type: "json" }` is (`a JSON module needs the
 import attribute with { type: "json" }`), since the command line has no
 attribute to state that type with.
-
-## Reference
-
-- ECMA-262: none; this is FunctionalScript's own tool, not a feature of the language.
