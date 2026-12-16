@@ -270,6 +270,23 @@ export const same = (a, b) => {
 }
 
 /**
+ * L0 `address`: a number for an array, an object or a function, the same
+ * each time for one value, which a reference map's trie takes its path
+ * from. Any other kind throws: it has no identity. A map finds a key by
+ * `same`, so any number is correct, and only one that differs for two
+ * values spreads the trie: a WASM runtime answers where the value's block
+ * is in the IR heap, and a JavaScript host, which has no address, the
+ * value's `length`, which never changes, so keys of different lengths take
+ * different paths there.
+ *
+ * @type {(v: unknown) => number}
+ */
+export const address = v => {
+    if (!isReference(v)) { throw 'l0.address: not an array, an object or a function' }
+    return length(v)
+}
+
+/**
  * L0 `text`: the source text of a function. A JavaScript host always has
  * one, where a WASM runtime may answer `undefined`.
  *
