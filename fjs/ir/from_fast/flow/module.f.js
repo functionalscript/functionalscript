@@ -10,7 +10,7 @@
  *
  * @import { Result } from '../../../types/result/types.ts'
  * @import { BindingId, Block, Entry, Exit, Item, Loop, Statement, Value } from '../../../js/ast/types.ts'
- * @import { LoopParamOf, Term, Type } from '../../types.ts'
+ * @import { ArmOf, LoopParamOf, Term, Type } from '../../types.ts'
  * @import { _FirstCast, _LowerBlock, _LowerStatement, _LowerValue, _Meaning, _Scope, _Tail } from '../types.ts'
  */
 
@@ -18,7 +18,7 @@ import { assertNotNullish } from '../../../asserts/module.f.js'
 import { error, mapOk, ok, okList, okThen } from '../../../types/result/module.f.js'
 import { exitTypes, joinTypes, typeOf } from '../../check/module.f.js'
 import { any, func, kinds, string } from '../../l0/module.f.js'
-import { block, bool, br, call, cast, constant, eq, equal, exact, f64, get, if_, lit, loop, lt, match, n, ne, next, not, only, product, return_, terms, throw_, u } from '../../module.f.js'
+import { block, bool, br, call, cast, constant, eq, equal, exact, f64, get, if_, let_, lit, loop, lt, match, n, ne, next, not, only, product, return_, terms, throw_, u } from '../../module.f.js'
 import { asAny, boolean, isAny, isFloat, numbered, numberPath, numeric } from '../numbers/module.f.js'
 import { bindTerm, casts, getOf, isPure, l1Of, linking, pure, refuse, settled, standsFor, values } from '../scope/module.f.js'
 import { objectBuilderOf } from '../spread/module.f.js'
@@ -166,6 +166,69 @@ export const narrow = (scope, [name, kind], rest) => {
 }
 
 /**
+ * A `br` / `trap`, or `let`s whose body is one: `aligned` cannot type those
+ * under `scope.ir`, which has no loop labels. Statements before a continue
+ * wrap the `br` in `let`s.
+ *
+ * @type {(t: Term) => boolean}
+ */
+export const isTransfer = t => {
+    let x = t
+    while (x[0] === 'let') { x = x[3] }
+    return x[0] === 'br' || x[0] === 'trap'
+}
+
+/**
+ * A record literal as a Containers object: each field boxed as a value of
+ * `any`, and a field that is itself a record literal an object too. Else
+ * `null`: a field of a type that no value of `any` holds, or, where only
+ * pure fields may be, a field that does something.
+ *
+ * @type {(pureOnly: boolean) => (scope: _Scope, x: Term) => Term | null}
+ */
+const recordObject = pureOnly => (scope, x) => {
+    if (x[0] !== 'make') {
+        const t = typeOf(scope.ir)(x)
+        // A record that a term reads, such as a local, is refused: boxed at each read, it would be a new object each
+        // time, where JavaScript's is the same one.
+        return t[0] === 'error' || (pureOnly && !isPure(x)) || t[1][0] === 'product' ? null : asAny(t[1], x)
+    }
+    const fields = x[1].map(([k, v]) => /** @type {const} */ ([k, recordObject(pureOnly)(scope, v)]))
+    if (fields.some(([, v]) => v === null)) { return null }
+    const how = objectBuilderOf(scope.ir.imports)
+    return how.seal(fields.reduce(
+        (b, [k, v]) => how.put(b, lit(string, k), /** @type {Term} */ (v)),
+        how.begin(n(BigInt(fields.length))),
+    ), 'object')
+}
+
+/**
+ * A record literal that an arm makes, in a program, as the object that
+ * JavaScript makes there, once each time the arm runs: itself, or each
+ * arm of a `match` that does not leave, or the body of a `let`. Else
+ * `null`.
+ *
+ * @type {(scope: _Scope, x: Term) => Term | null}
+ */
+const madeObject = (scope, x) => {
+    switch (x[0]) {
+        case 'make': { return recordObject(false)(scope, x) }
+        case 'match': {
+            const [, c, arms] = x
+            const ys = arms.map(([vs, b, t]) => /** @type {const} */ ([vs, b, isTransfer(t) ? t : madeObject(scope, t)]))
+            return ys.some(([, , t]) => t === null) ? null : match(c, /** @type {readonly ArmOf<Term>[]} */ (ys))
+        }
+        case 'let': {
+            const [, k, v, body] = x
+            const t = typeOf(scope.ir)(v)
+            const y = t[0] === 'error' ? null : madeObject({ ...scope, ir: { ...scope.ir, locals: [...scope.ir.locals, [k, t[1]]] } }, body)
+            return y === null ? null : let_(k, v, y)
+        }
+        default: { return null }
+    }
+}
+
+/**
  * Two arms of an `if` at the same type: a float or boolean that meets
  * `any` is boxed
  * ([definition.md's rule 6](../../../doc/sasha-gil/ir/definition.md#from-normalized-fast-to-the-ir)).
@@ -183,8 +246,9 @@ export const aligned = (scope, a, b) => {
     if (ta[0] === 'error' || tb[0] === 'error') { return [a, b] }
     // In a program, arms of two other types, a float and a boolean, meet as `any` too.
     const both = linking(scope) && !equal(ta[1], tb[1])
-    const left = both || isAny(tb[1]) ? asAny(ta[1], a) : a
-    const right = both || isAny(ta[1]) ? asAny(tb[1], b) : b
+    // A record literal that meets `any` is the object that JavaScript makes there.
+    const left = both || isAny(tb[1]) ? asAny(ta[1], a) ?? (isAny(tb[1]) ? madeObject(scope, a) : null) : a
+    const right = both || isAny(ta[1]) ? asAny(tb[1], b) ?? (isAny(ta[1]) ? madeObject(scope, b) : null) : b
     if (left === null || right === null) { return [a, b] }
     return [left, right]
 }
@@ -239,6 +303,22 @@ export const left = (scope, out, what) => l => {
 }
 
 /**
+ * The bindings that a `continue` to `target`, anywhere in `x`, a part of
+ * FAST, gives as they are to a parameter at one of `places`.
+ *
+ * @type {(target: Loop['target'], places: readonly number[]) => (x: unknown) => readonly BindingId[]}
+ */
+const givenTo = (target, places) => x => {
+    if (typeof x !== 'object' || x === null) { return [] }
+    const inner = (x instanceof Array ? x : Object.values(x)).flatMap(givenTo(target, places))
+    // A `continue` is only ever a block's exit: an array that starts with 'continue' elsewhere is a value's parts.
+    const exit = x instanceof Array || !('exit' in x) ? null : /** @type {Exit} */ (x.exit)
+    if (exit === null || exit[0] !== 'continue' || exit[1].index !== target.index) { return inner }
+    const [, , vs] = exit
+    return [...inner, ...places.flatMap(j => { const v = vs[Number(j)]; return v instanceof Array && v[0] === 'ref' ? [v[1]] : [] })]
+}
+
+/**
  * A loop: its parameters are locals named by their depth, of the types of
  * their first values, loosened. The body ends where the loop's `break` is
  * the loop's value. Where a parameter is of a sealed type narrowed as its
@@ -275,6 +355,8 @@ export const loopTerm = (lowerValue, lowerBlock, scope, { target, parameters, in
         /** @type {readonly LoopParamOf<Term>[]} */
         const params = xs.map((x, j) => [`#${depth + j}`, ts[Number(j)], x])
         const names = params.map(([k]) => k)
+        // A record literal bound to a local that a `continue` gives to a parameter of `any` is its object at once.
+        const given = linking(scope) ? givenTo(target, ts.flatMap((t, j) => isAny(t) ? [j] : []))(body) : []
         /** @type {_Scope} */
         const inner = {
             ...scope,
@@ -286,6 +368,7 @@ export const loopTerm = (lowerValue, lowerBlock, scope, { target, parameters, in
             bindings: [...bindings, ...parameters.map((b, j) => /** @type {const} */ ([b, ['local', names[Number(j)]]]))],
             depth: depth + params.length,
             loops: [[target, label, names], ...loops],
+            continued: b => given.includes(b) || scope.continued?.(b) === true,
         }
         const b = lowerBlock(lowerValue, inner, body, ['loop', target])
         return b[0] === 'error' ? b : ok(loop(label, params, b[1]))
@@ -481,43 +564,20 @@ export const viaL1 = (lowerValue, scope, name, fits, vs, native, wrap = x => x) 
     return (native !== null && numbered(name, types) ? numberPath(pure, scope, xs[1], types, native, slow) : null) ?? ok(slow(xs[1]))
 }
 
-/**
- * A record literal as a Containers object: each field boxed as a value of
- * `any`, and a field that is itself a record literal an object too. Else
- * `null`: a field of a type that no value of `any` holds, or, where only
- * pure fields may be, a field that does something.
- *
- * @type {(pureOnly: boolean) => (scope: _Scope, x: Term) => Term | null}
- */
-const recordObject = pureOnly => (scope, x) => {
-    if (x[0] !== 'make') {
-        const t = typeOf(scope.ir)(x)
-        // A record that a term reads, such as a local, is refused: boxed at each read, it would be a new object each
-        // time, where JavaScript's is the same one.
-        return t[0] === 'error' || (pureOnly && !isPure(x)) || t[1][0] === 'product' ? null : asAny(t[1], x)
-    }
-    const fields = x[1].map(([k, v]) => /** @type {const} */ ([k, recordObject(pureOnly)(scope, v)]))
-    if (fields.some(([, v]) => v === null)) { return null }
-    const how = objectBuilderOf(scope.ir.imports)
-    return how.seal(fields.reduce(
-        (b, [k, v]) => how.put(b, lit(string, k), /** @type {Term} */ (v)),
-        how.begin(n(BigInt(fields.length))),
-    ), 'object')
-}
-
 /** A record of pure fields as a Containers object, which a term may build at each of its uses. */
 export const objectOfRecord = recordObject(true)
 
 /**
  * The term that defines `b`, in a program a record literal that a
- * closure's frame holds built as its object here, once, its fields in
- * their order: boxed at each read, it would be a new object each time.
+ * closure's frame holds, or that a `continue` gives to a loop's parameter
+ * of `any`, built as its object here, once, its fields in their order:
+ * boxed at each read, it would be a new object each time.
  *
  * @type {(scope: _Scope, b: BindingId, r: Result<Term, string>) => Result<Term, string>}
  */
 export const framedRecord = (scope, b, r) => {
-    if (r[0] === 'error' || r[1][0] !== 'make' || scope.framed?.(b) !== true) { return r }
-    const o = recordObject(false)(scope, r[1])
+    if (r[0] === 'error' || (scope.framed?.(b) !== true && scope.continued?.(b) !== true)) { return r }
+    const o = madeObject(scope, r[1])
     return o === null ? r : ok(o)
 }
 
@@ -564,7 +624,7 @@ export const exitTerm = (lowerValue, box, scope, exit, tail) => {
         return vs.length !== results.length ? no(`a region that yields ${count(vs.length, 'value')} is not in this slice`)
             : results.length === 0 ? then(scope)
             // Each value is lowered where the yield stands, in order, then each result bound to its own.
-            : results.length === 1 ? bind(scope, results[0], lowerValue(scope, vs[0]), then)
+            : results.length === 1 ? bind(scope, results[0], framedRecord(scope, results[0], lowerValue(scope, vs[0])), then)
             : settled(lowerValue, scope, vs, (s, xs) => bindAll(s, results, xs, then))
     }
     switch (exit[0]) {

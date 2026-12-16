@@ -200,7 +200,7 @@ import { show } from '../print/module.f.js'
 import { fromUnitTerm, localOf, paramsOf, tags, viewFunctions, viewTerm } from './view/module.f.js'
 import { lengthOf, logicalChoice } from '../../js/ast/module.f.js'
 import { closuresOf, member } from './group/module.f.js'
-import { aligned, binary, bind, bindAll, breaks, calleeOf, calling, comparable, completes, condition, count, exitTerm, firstCast, framedRecord, holding, indexed, left, local, loopTerm, loose, meaning, narrow, objectOfRecord, pickedOf, readsLocal, recordsIn, same, sameTerm, sequence, spreadRecords, unary, unwrapped, viaL1, yieldsNone } from './flow/module.f.js'
+import { aligned, binary, bind, bindAll, breaks, calleeOf, calling, comparable, completes, condition, count, exitTerm, firstCast, framedRecord, holding, indexed, isTransfer, left, local, loopTerm, loose, meaning, narrow, objectOfRecord, pickedOf, readsLocal, recordsIn, same, sameTerm, sequence, spreadRecords, unary, unwrapped, viaL1, yieldsNone } from './flow/module.f.js'
 
 /** The static functions that are operators of the IR. @type {(id: string) => OpName | null} */
 const staticOp = id => id === 'Math.sqrt' ? 'sqrt' : id === 'Math.abs' ? 'abs' : null
@@ -235,19 +235,6 @@ const boundStaticOf = v => v instanceof Array && v.length === 1 && boundStatics.
 
 /** The operator of the IR that a value is, where it is a static function that is one. @type {(v: Value) => OpName | null} */
 const staticOf = v => v instanceof Array && v.length === 1 ? staticOp(v[0]) : null
-
-/**
- * A `br` / `trap`, or `let`s whose body is one: `aligned` cannot type those
- * under `scope.ir`, which has no loop labels. Statements before a continue
- * wrap the `br` in `let`s.
- *
- * @type {(t: Term) => boolean}
- */
-const isTransfer = t => {
-    let x = t
-    while (x[0] === 'let') { x = x[3] }
-    return x[0] === 'br' || x[0] === 'trap'
-}
 
 /**
  * A term of type `t` boxed as a value of `any`: as `asAny` boxes it, and in
@@ -369,7 +356,7 @@ const statement = (lowerValue, lowerBlock, scope, s, tail, rest) => {
                 // block around its loop, a `return` of an inlined function the block around its body), and what
                 // follows it is lowered once, after it. Of no results the term is nothing, and of more than one each
                 // arm makes a record of its values, which the results then read.
-                if (results.length === 1) { return bind(scope, results[0], choice(lowerValue, lowerBlock, scope, c, a, b, ['value']), rest) }
+                if (results.length === 1) { return bind(scope, results[0], framedRecord(scope, results[0], choice(lowerValue, lowerBlock, scope, c, a, b, ['value'])), rest) }
                 /** Where an arm yields, a record of the results' values, which it binds as the arms' tail does. @type {_Tail} */
                 const made = ['rest', results, next => mapOk(/** @type {(xs: readonly Term[]) => Term} */ (xs => make(xs.map((x, j) => /** @type {const} */ ([`${j}`, x])))))(values(lowerValue, next, results.map(r => /** @type {Value} */ (['ref', r])))), ['value']]
                 const x = choiceOf(lowerValue, scope, c, () => lowerBlock(lowerValue, scope, a, made), () => lowerBlock(lowerValue, scope, b, made))
@@ -383,7 +370,7 @@ const statement = (lowerValue, lowerBlock, scope, s, tail, rest) => {
                 const then = ['rest', results, rest, tail]
                 return choiceOf(lowerValue, scope, c, () => lowerBlock(lowerValue, scope, a, then), () => lowerBlock(lowerValue, scope, b, then))
             }
-            return bind(scope, results[0], choice(lowerValue, lowerBlock, scope, c, a, b, ['value']), rest)
+            return bind(scope, results[0], framedRecord(scope, results[0], choice(lowerValue, lowerBlock, scope, c, a, b, ['value'])), rest)
         }
         default: {
             const [, l] = s

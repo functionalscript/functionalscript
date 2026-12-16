@@ -151,6 +151,8 @@ export type _Scope = {
     readonly closureOf: (f: FastFunction) => _Closure | null
     /** Whether a closure's frame holds the binding: its value is boxed where it is defined, once. */
     readonly framed?: ((b: BindingId) => boolean) | undefined
+    /** Whether a `continue` gives the binding to a loop's parameter of `any`: its value is boxed where it is defined, once. */
+    readonly continued?: ((b: BindingId) => boolean) | undefined
 }
 
 /** The cast that a value does before anything else. */
