@@ -8,7 +8,7 @@
  */
 
 import type { Result } from '../../types/result/types.ts'
-import type { BindingId, Block, Capture, Function as FastFunction, Item, LoopTarget, Statement, Value } from '../../js/ast/types.ts'
+import type { BindingId, Block, Capture, Entry, Function as FastFunction, Item, LoopTarget, Statement, Value } from '../../js/ast/types.ts'
 import type { ConstantOf, OpName, Scope, Term, Type } from '../types.ts'
 
 /**
@@ -71,6 +71,18 @@ export type _Context = {
     readonly closureOf: (f: FastFunction) => _Closure | null
     /** Whether a closure's frame holds the binding: its value is boxed where it is defined, once. */
     readonly framed?: ((b: BindingId) => boolean) | undefined
+    /** D1 in shadow mode: sees each decision, changes none. */
+    readonly shadow?: _Shadow | undefined
+}
+
+/**
+ * What D1 in shadow mode sees of the lowering: each object literal's term
+ * as the lowering made it, and each record that it boxes as an object
+ * later. Each answers its last argument, as it is.
+ */
+export type _Shadow = {
+    readonly literal: (entries: readonly Entry<Value>[], r: Result<Term, string>) => Result<Term, string>
+    readonly boxed: (x: Term, y: Term) => Term
 }
 
 /**
@@ -151,6 +163,8 @@ export type _Scope = {
     readonly closureOf: (f: FastFunction) => _Closure | null
     /** Whether a closure's frame holds the binding: its value is boxed where it is defined, once. */
     readonly framed?: ((b: BindingId) => boolean) | undefined
+    /** D1 in shadow mode, as the context holds it. */
+    readonly shadow?: _Shadow | undefined
     /** Whether a `continue` gives the binding to a loop's parameter of `any`: its value is boxed where it is defined, once. */
     readonly continued?: ((b: BindingId) => boolean) | undefined
 }

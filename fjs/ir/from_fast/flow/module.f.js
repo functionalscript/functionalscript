@@ -196,11 +196,15 @@ const recordObject = pureOnly => (scope, x) => {
     const fields = x[1].map(([k, v]) => /** @type {const} */ ([k, recordObject(pureOnly)(scope, v)]))
     if (fields.some(([, v]) => v === null)) { return null }
     const how = objectBuilderOf(scope.ir.imports)
-    return how.seal(fields.reduce(
+    const y = how.seal(fields.reduce(
         (b, [k, v]) => how.put(b, lit(string, k), /** @type {Term} */ (v)),
         how.begin(n(BigInt(fields.length))),
     ), 'object')
+    return scope.shadow === undefined ? y : scope.shadow.boxed(x, y)
 }
+
+/** An object literal's term, as D1 in shadow mode sees it: unchanged. @type {(scope: _Scope, entries: readonly Entry<Value>[], r: Result<Term, string>) => Result<Term, string>} */
+export const observed = (scope, entries, r) => scope.shadow === undefined ? r : scope.shadow.literal(entries, r)
 
 /**
  * A record literal that an arm makes, in a program, as the object that
