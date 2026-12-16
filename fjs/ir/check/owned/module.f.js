@@ -25,7 +25,9 @@
  * - **Every path agrees.** The arms of a `match` that complete, and the
  *   exits of a `block`, leave the same owned locals alive and agree on
  *   owning their value. A `br` leaves the regions between it and its label,
- *   so it consumes what they own first, and a `trap` abandons everything.
+ *   so it consumes what they own first. A call that answers `never`, as a
+ *   throw does, leaves the function, so it consumes what the function owns
+ *   first, but what it borrows, and a `trap` abandons everything.
  * - **A loop owns or borrows each parameter, as its first value is.** A `br`
  *   that repeats gives an owned parameter an owned value, and a borrowed one
  *   a borrow that leans on no more than its first value did. It consumes
@@ -183,6 +185,19 @@ const getTerm = (env, alive, name, mode) => {
 }
 
 /**
+ * The end of a call that answers `never`, as a throw does: it leaves the
+ * function, so every owned local alive after its arguments is consumed
+ * before it, but what the call borrows, as the lifetime pass drops them.
+ * A `trap` abandons everything instead.
+ *
+ * @type {(env: _Env, full: string, after: readonly string[], results: readonly _Value[], exits: readonly _Exit[]) => Result<_Out, string>}
+ */
+const leaving = (env, full, after, results, exits) => {
+    const left = minus(after, results.reduce((acc, v) => union(acc, rootsOf(v)), nothing))
+    return left.length > 0 ? no(env, `${full} answers never, and ${are(left)} left over`) : ok(out(null, plain, exits))
+}
+
+/**
  * A call: each argument as its parameter takes it, an `own` one taken over
  * and owned, and any other borrowed, in their order; then no borrowed
  * argument may lean on a local that an argument consumed. Its value is
@@ -213,7 +228,8 @@ const callTerm = (walk, env, alive, type, mode, module, name, args) => {
     }
     const gone = results.flatMap(v => minus(rootsOf(v), after))
     return gone.length > 0 ? no(env, `${full} borrows ${gone[0]}, which an argument of the call consumes`)
-        : !holds(env.imports)(type) ? ok(out(equal(type, never) ? null : after, plain, exits))
+        : equal(type, never) ? leaving(env, full, after, results, exits)
+        : !holds(env.imports)(type) ? ok(out(after, plain, exits))
         : mode === 'read' ? no(env, `${full} answers an owned value that nothing takes over: bind it first`)
         : ok(out(after, owned, exits))
 }
@@ -248,7 +264,8 @@ const callRefTerm = (walk, env, alive, type, mode, callee, args) => {
     }
     const gone = results.flatMap(v => minus(rootsOf(v), after))
     return gone.length > 0 ? no(env, `call_ref borrows ${gone[0]}, which an argument of the call consumes`)
-        : !holds(env.imports)(type) ? ok(out(equal(type, never) ? null : after, plain, exits))
+        : equal(type, never) ? leaving(env, 'call_ref', after, results, exits)
+        : !holds(env.imports)(type) ? ok(out(after, plain, exits))
         : mode === 'read' ? no(env, `call_ref answers an owned value that nothing takes over: bind it first`)
         : ok(out(after, owned, exits))
 }
