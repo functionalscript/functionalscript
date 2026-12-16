@@ -1989,7 +1989,7 @@ export const lower = (signatures, runtime = null) => ({ statements, exit }, impo
     const tops = [...lowered.map(([, f]) => f), ...unexported]
     // A program makes its functions of FAST as values, each of its lifted code.
     const closures = l1 === null ? [] : closuresOf(tops, unexported, [statements, entries[1]])
-    const framedOnes = closures.flatMap(([, { frame }]) => frame.flatMap(({ value: v }) => v instanceof Array && v[0] === 'ref' ? [v[1]] : []))
+    const framedOnes = closures.flatMap(([, { frame }]) => frame.map(({ value: v }) => /** @type {readonly ['ref', BindingId]} */ (v)[1]))
     /** @type {(f: FastFunction) => _Closure | null} */
     const closureOf = f => closures.find(([g]) => g === f)?.[1] ?? null
     const interfaces = runtime === null ? [] : [...l0, /** @type {const} */ (['Native', native]), /** @type {const} */ (['Arrays', arraysIface])]
