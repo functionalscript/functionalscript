@@ -50,13 +50,12 @@ pins both directions (`contractRows`, `contractRefusesView`).
 rows' code lives in the contract host's file. Move it into a test module
 over the contract host, and decide whether the contract host's `own`
 should still make host cells of kinds 4-7 (strings, bigints, arrays,
-objects), which only the test host's rows read. Best done with
-[counting-state-in-fjs.md](./counting-state-in-fjs.md), so the rules
-move once.
+objects), which only the test host's rows read. The counting rules
+already live in [the host's state](../state/module.f.js), so only the
+boundary code moves.
 
 ### Order
 
-After the rename PR of host-contract.md §8, and together with
-[counting-state-in-fjs.md](./counting-state-in-fjs.md) or right after it,
-so that the same file moves once. The file is deleted when step 2
-lands.
+After the rename PR of host-contract.md §8 (merged) and the move of the
+counting rules into [the host's state](../state/module.f.js). The file
+is deleted when step 2 lands.

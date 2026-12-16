@@ -101,11 +101,17 @@
  * so this is a host boundary in plain JavaScript beside the
  * FunctionalScript of the view
  * ([fjs/AGENTS.md §3.1](../../../../AGENTS.md#31-immutability-and-purity)).
+ * The counting rules themselves (cells and counts, `keep`, `live`,
+ * `recover`, pins, builders, the held throw) are transitions of
+ * [the host's state](./state/module.f.js): this file keeps one state and
+ * the WebAssembly objects, and throws a rule's refusal as its text.
  *
  * @module
  *
  * @import { Admitted, ArgsReaders, Counting, HostReference, IrFunctions, Scope, ShortBits, StringEmit } from '../../l0/host/types.ts'
  * @import { StringMap } from '../../../types/object/types.ts'
+ * @import { Result } from '../../../types/result/types.ts'
+ * @import { Held, State } from './state/types.ts'
  */
 
 import { emitA, emitB, enabledTagsOf, isShort, maxEnabledLen, packEnabled, unpack } from '../../runtime/string/short.f.js'
@@ -115,6 +121,7 @@ import { limbsMost } from '../../runtime/bigint/module.f.js'
 import { error } from '../../../wasm/runtime/l1/error/module.f.js'
 import { DYN_REF, FALSE, KIND, NAN, NULL, STATIC_STRING, TRUE, UNDEFINED, isNumberBits, isRefBits, isShortBigintBits, shortBigintBits, shortBigintOf } from '../../runtime/box/module.f.js'
 import { IR_ARRAY, IR_OBJECT } from '../../runtime/containers/module.f.js'
+import { begin, builders, cellOf, dropCell, dropOwned, dupCell, empty, hold, keep, live, newCell, ownKept, pin, push, pushAll, pushProperty, recover, seal, take } from './state/module.f.js'
 
 export { emitA, emitB }
 
@@ -869,6 +876,18 @@ export const dropAdmitted = (exports, drop, { box, handle }) => {
     forgetOf(exports)(/** @type {(h: number) => bigint} */ (unroot)(handle))
 }
 
+/**
+ * What a rule of the host's state answers, or its refusal thrown as the
+ * host throws one: a string.
+ *
+ * @type {<T>(r: Result<T, string>) => T}
+ */
+const answer = r => {
+    const [tag, x] = r
+    if (tag === 'error') { throw x }
+    return x
+}
+
 /** An i64 as the WebAssembly JavaScript API passes one. @type {(b: bigint) => bigint} */
 const i64 = b => BigInt.asIntN(64, b)
 
@@ -968,17 +987,16 @@ const countingHost = (contract, values, data, entries, stringEmit, scratch) => {
     /** The short encodings this host may make, and the most units any of them holds. */
     const enabledTags = enabledTagsOf(stringEmit)
     const maxLen = maxEnabledLen(enabledTags)
-    /** @type {Map<bigint, { readonly value: unknown, readonly count: number }>} */
-    const cells = new Map()
-    /** The count at which each kept cell was kept. @type {Map<bigint, number>} */
-    const kept = new Map()
     /**
-     * How many counts of each cell the contract host's `own` answered, or its
-     * `take` took over, that the host has not dropped: each is kept, so that no `recover` takes it.
+     * The cells, the kept counts, the counts that `own` answered or `take`
+     * took over, the open
+     * builders and the held throw: the rules of [the host's
+     * state](./state/module.f.js), applied here at the boundary. Read it
+     * after an inner call returns, never before.
      *
-     * @type {Map<bigint, number>}
+     * @type {State}
      */
-    const ownedCells = new Map()
+    let state = empty
     /**
      * One more count of the host's function cell `b` that the host owns, by
      * `own` or `take`: kept, so that no `recover` takes it, until the host's
@@ -989,26 +1007,9 @@ const countingHost = (contract, values, data, entries, stringEmit, scratch) => {
      *
      * @type {(b: bigint) => void}
      */
-    const keepOwned = b => {
-        const h = handleOf(b)
-        ownedCells.set(h, (ownedCells.get(h) ?? 0) + 1)
-        kept.set(h, (kept.get(h) ?? 0) + 1)
-    }
-    /**
-     * How many pinned values reach each reference to a host's value, by its
-     * holder and slot: the first raises its value's kept count, the last
-     * lowers it (Codex P2 on #4515).
-     *
-     * @type {Map<string, number>}
-     */
-    const pins = new Map()
-    let next = 0n
+    const keepOwned = b => { state = ownKept(state, handleOf(b)) }
     /** @type {(h: bigint) => { readonly value: unknown, readonly count: number }} */
-    const cell = h => {
-        const c = cells.get(h)
-        if (c === undefined) { throw 'fjs:l0 host: not a handle' }
-        return c
-    }
+    const cell = h => answer(cellOf(state, h))
     /** A dyn-ref box of a live cell. @type {(h: bigint, kind: number) => bigint} */
     const boxRef = (h, kind) => i64(DYN_REF | (BigInt(kind) << 48n) | (h << 2n))
     /** The kind nibble `tttt` packed in a dyn-ref box. @type {(b: bigint) => number} */
@@ -1060,9 +1061,8 @@ const countingHost = (contract, values, data, entries, stringEmit, scratch) => {
     const make = (value, enters = false) => {
         const bits = shortBits(value, enters)
         if (bits !== null) { return bits }
-        const h = next
-        next = h + 1n
-        cells.set(h, { value, count: 1 })
+        const [s, h] = newCell(state, value)
+        state = s
         return boxRef(h, valueKind(value))
     }
     /** @type {(b: bigint) => unknown} */
@@ -1082,9 +1082,7 @@ const countingHost = (contract, values, data, entries, stringEmit, scratch) => {
     /** @type {(b: bigint) => bigint} */
     const dup = b => {
         if (isScalarBits(b)) { return b }
-        const h = refHandle(b)
-        const { value, count } = cell(h)
-        cells.set(h, { value, count: count + 1 })
+        state = answer(dupCell(state, refHandle(b)))
         return b
     }
     /**
@@ -1098,46 +1096,24 @@ const countingHost = (contract, values, data, entries, stringEmit, scratch) => {
      */
     const drop = b => {
         if (isScalarBits(b)) { return }
-        const h = refHandle(b)
-        const { value, count } = cell(h)
-        if (count === 1) {
-            cells.delete(h)
-            const owned = ownedCells.get(h)
-            if (owned !== undefined) {
-                ownedCells.delete(h)
-                const k = (kept.get(h) ?? 0) - owned
-                if (k > 0) { kept.set(h, k) } else { kept.delete(h) }
-            }
-        } else {
-            cells.set(h, { value, count: count - 1 })
-        }
-    }
-    /**
-     * The builders that are not sealed: an array or an object, how many
-     * items each takes, and those it has (for an object, each a key and a
-     * value).
-     *
-     * @type {Map<number, { readonly kind: 'array' | 'object', readonly length: number, readonly items: readonly unknown[] }>}
-     */
-    const builders = new Map()
-    let nextBuilder = 0
-    /** @type {(b: number) => { readonly kind: 'array' | 'object', readonly length: number, readonly items: readonly unknown[] }} */
-    const builder = b => {
-        const x = builders.get(b)
-        if (x === undefined) { throw 'fjs:l0 host: not a builder' }
-        return x
+        state = answer(dropCell(state, refHandle(b)))
     }
     /** @type {(kind: 'array' | 'object', n: number) => number} */
-    const begin = (kind, n) => {
-        const b = nextBuilder
-        nextBuilder = b + 1
-        builders.set(b, { kind, length: n, items: [] })
+    const beginBuilder = (kind, n) => {
+        const [s, b] = begin(state, kind, n)
+        state = s
         return b
     }
     /** A constant of Any: its NaN box as an immutable global. @type {(bits: bigint) => WebAssembly.Global} */
     const constant = bits => new WebAssembly.Global({ value: 'i64', mutable: false }, i64(bits))
-    /** The value that a throw keeps, until `thrown` or `recover` takes it. @type {{ readonly value: unknown } | null} */
-    let held = null
+    /** Holds `value` as a throw's, or refuses a throw after a throw. @type {(value: unknown) => void} */
+    const holdThrow = value => { state = answer(hold(state, value)) }
+    /** The held throw, which no longer is. @type {() => Held | null} */
+    const takeHeld = () => {
+        const [s, held] = take(state)
+        state = s
+        return held
+    }
     /** The frame and the text of each function that `make_function` made. @type {WeakMap<object, { readonly items: readonly unknown[], readonly text: string | undefined }>} */
     const made = new WeakMap()
     /** The table of the module's code, which it fills from `table_base`. */
@@ -1268,16 +1244,8 @@ const countingHost = (contract, values, data, entries, stringEmit, scratch) => {
     /** `drop`, where bits are the IR's too: the IR forgets them, and what the host borrowed in them ends. @type {(b: bigint) => void} */
     const dropAny = b => {
         if (!isIrValueBits(b)) {
-            if (isRefBits(b)) {
-                // a count that `own` answered or `take` took over, kept until now
-                const h = handleOf(b)
-                const n = ownedCells.get(h) ?? 0
-                if (n > 0) {
-                    if (n === 1) { ownedCells.delete(h) } else { ownedCells.set(h, n - 1) }
-                    const k = (kept.get(h) ?? 0) - 1
-                    if (k > 0) { kept.set(h, k) } else { kept.delete(h) }
-                }
-            }
+            // a count that `own` answered or `take` took over, kept until now
+            if (isRefBits(b)) { state = dropOwned(state, handleOf(b)) }
             return drop(b)
         }
         if (readers === null) { throw 'fjs:l0 host: drop of a value of the IR before bind' }
@@ -1383,14 +1351,13 @@ const countingHost = (contract, values, data, entries, stringEmit, scratch) => {
     }
     /** The value that a trapped call of the program threw: the host's, or the one that waits in its Heap. @type {(e: unknown) => unknown} */
     const caught = e => {
+        const held = takeHeld()
         if (held === null) {
             const h = takeIrThrown(readers)
             if (h === null) { return e }
             return readThrown(h)
         }
-        const { value } = held
-        held = null
-        return value
+        return held[0]
     }
     /** The host's calls of functions of the IR heap, once `bind` finds what they need (no-Rust 7c2b). @type {IrFunctions | null} */
     let fns = null
@@ -1482,50 +1449,34 @@ const countingHost = (contract, values, data, entries, stringEmit, scratch) => {
             substring: (s, start, end) => make(v.substring(s, start, end)),
             item: (c, i) => ownAdmitted(v.item(c, i)),
             find: v.find,
-            begin_array: n => begin('array', n),
-            begin_object: n => begin('object', n),
+            begin_array: n => beginBuilder('array', n),
+            begin_object: n => beginBuilder('object', n),
+            // each builder row asks the state whether the builder takes what comes before it reads it, so that a wrong
+            // builder refuses first; the state is read again after the reads
             push: (b, h) => {
-                const { kind, length, items } = builder(b)
-                if (kind !== 'array') { throw 'fjs:l0 host: push of an object builder' }
-                if (items.length >= length) { throw 'fjs:l0 host: push past the length of a builder' }
+                answer(push(state, b))
                 const value = read(h)
                 drop(h)
-                builders.set(b, { kind, length, items: [...items, value] })
+                state = answer(push(state, b))(value)
             },
             push_all: (b, a) => {
-                const { kind, length, items } = builder(b)
-                if (kind !== 'array') { throw 'fjs:l0 host: push_all of an object builder' }
+                answer(pushAll(state, b))
                 const all = read(a)
-                if (!Array.isArray(all)) { throw 'fjs:l0 host: push_all of a value that is not an array' }
-                if (items.length + all.length > length) { throw 'fjs:l0 host: push_all past the length of a builder' }
-                builders.set(b, { kind, length, items: [...items, ...all] })
+                state = answer(answer(pushAll(state, b))(all))
             },
             push_property: (b, k, h) => {
-                const { kind, length, items } = builder(b)
-                if (kind !== 'object') { throw 'fjs:l0 host: push_property of an array builder' }
-                if (items.length >= length) { throw 'fjs:l0 host: push_property past the length of a builder' }
+                answer(pushProperty(state, b))
                 const key = read(k)
-                if (typeof key !== 'string') { throw 'fjs:l0 host: push_property of a key that is not a string' }
+                answer(answer(pushProperty(state, b))(key))
                 const value = read(h)
                 drop(k)
                 drop(h)
-                builders.set(b, { kind, length, items: [...items, [key, value]] })
+                state = answer(answer(pushProperty(state, b))(key))(value)
             },
             seal: b => {
-                const { kind, length, items } = builder(b)
-                if (items.length !== length) { throw 'fjs:l0 host: seal of a builder that is not full' }
-                builders.delete(b)
-                if (kind === 'array') { return make(items) }
-                // A repeated key keeps its first position and its last value.
-                /** @type {Map<string, unknown>} */
-                const last = new Map()
-                /** @type {string[]} */
-                const order = []
-                for (const [key, value] of /** @type {readonly (readonly [string, unknown])[]} */ (items)) {
-                    if (!last.has(key)) { order.push(key) }
-                    last.set(key, value)
-                }
-                return make(Object.fromEntries(order.map(key => [key, last.get(key)])))
+                const [s, value] = answer(seal(state, b))
+                state = s
+                return make(value)
             },
             join: (parts, separator) => make(v.join(parts, separator)),
             key: (o, i) => ownAdmitted(v.key(o, i)),
@@ -1552,14 +1503,13 @@ const countingHost = (contract, values, data, entries, stringEmit, scratch) => {
                         }, e => {
                             // a throw of the code traps, and the value that it keeps is the function's throw: the
                             // host's, or the one that waits in the program's Heap
+                            const held = takeHeld()
                             if (held === null) {
                                 const h = takeIrThrown(readers)
                                 if (h === null) { return e }
                                 return readThrown(h)
                             }
-                            const { value } = held
-                            held = null
-                            return value
+                            return held[0]
                         })
                     } finally {
                         drop(self)
@@ -1601,8 +1551,7 @@ const countingHost = (contract, values, data, entries, stringEmit, scratch) => {
                     // host function stays the host's
                     return irFunctionOwner(fns, out) ?? borrowed(out) ?? (fns !== null ? fns.admit(out, borrowed) : typeof out === 'string' ? ownAdmitted(out) : make(out))
                 } catch (e) {
-                    if (held !== null) { throw 'fjs:l0 host: a throw after a throw' }
-                    held = { value: e }
+                    holdThrow(e)
                     throw e
                 } finally {
                     endScope(fns, scope)
@@ -1614,15 +1563,15 @@ const countingHost = (contract, values, data, entries, stringEmit, scratch) => {
                 return typeof t === 'string' ? ownAdmitted(t) : make(t)
             },
             throw: h => {
-                if (held !== null) { throw 'fjs:l0 host: a throw after a throw' }
+                if (state.held !== null) { throw 'fjs:l0 host: a throw after a throw' }
                 // the thrown value may be the IR's, a bigint row's error text where Any holds no throws (S2); a
                 // value of the host's is read and given back, whatever it holds
                 if (isIrValueBits(h)) {
-                    held = { value: readThrown(h) }
+                    holdThrow(readThrown(h))
                 } else {
                     const value = read(h)
                     drop(h)
-                    held = { value }
+                    holdThrow(value)
                 }
             },
             frame: (self, i) => {
@@ -1633,55 +1582,34 @@ const countingHost = (contract, values, data, entries, stringEmit, scratch) => {
             },
         },
         first,
-        has_thrown: () => held !== null || hasIrThrown(readers) ? 1 : 0,
+        has_thrown: () => state.held !== null || hasIrThrown(readers) ? 1 : 0,
         thrown: () => {
+            const held = takeHeld()
             if (held === null) {
                 const h = takeIrThrown(readers)
                 if (h === null) { throw 'fjs:l0 host: nothing was thrown' }
                 return h
             }
-            const { value } = held
-            held = null
-            return make(value)
+            return make(held[0])
         },
         recover: () => {
-            held = null
-            builders.clear()
             // the entries that the trap abandoned in the IR heap are given up first, their marks and what only they
             // held, so a host that recovers at its top needs no bracket of its own; what the IR gives back of the
             // host's is then counted below
             if (bracket !== null && bracket.depth() > 0) { bracket.recover_to(0) }
-            /** @type {(readonly [bigint, number])[]} */
-            const freed = []
-            for (const [h, { value, count }] of [...cells]) {
-                const k = kept.get(h) ?? 0
-                if (count <= k) { continue }
-                freed.push([h, count - k])
-                if (k === 0) {
-                    cells.delete(h)
-                } else {
-                    cells.set(h, { value, count: k })
-                }
-            }
-            return freed
+            const [s, freed] = recover(state)
+            state = s
+            return [...freed]
         },
         read: readHeld,
         take: readResult,
         own: ownHeld,
         short: value => shortBits(value),
         made: make,
-        fail: value => {
-            if (held !== null) { throw 'fjs:l0 host: a throw after a throw' }
-            held = { value }
-        },
-        keep: () => {
-            for (const [h, { count }] of cells) { kept.set(h, count) }
-        },
-        live: () => [
-            ...[...cells].flatMap(([h, { count }]) => kept.get(h) === count ? [] : [/** @type {const} */ ([h, count])]),
-            ...[...kept.keys()].flatMap(h => cells.has(h) ? [] : [/** @type {const} */ ([h, 0])]),
-        ],
-        builders: () => [...builders.keys()],
+        fail: holdThrow,
+        keep: () => { state = keep(state) },
+        live: () => [...live(state)],
+        builders: () => [...builders(state)],
         admitFirst: () => {
             // a first box of a long string or a long bigint is the host's until the bound program's `init` ran, then
             // the IR's, rooted while the host keeps it as `admitHostObjects` roots an input, so that no recover takes
@@ -1708,14 +1636,7 @@ const countingHost = (contract, values, data, entries, stringEmit, scratch) => {
                 (b, memo, scope) => irReader(readers, () => memory.buffer, read, drop, fns)(b, memo, scope), caught,
                 (references, by) => {
                     for (const { holder, at, cell } of references) {
-                        // a reference that another pinned value reaches already raised its value's count
-                        const key = `${holder}:${at}`
-                        const n = (pins.get(key) ?? 0) + by
-                        if (n > 0) { pins.set(key, n) } else { pins.delete(key) }
-                        if (by === 1 ? n !== 1 : n !== 0) { continue }
-                        const h = handleOf(cell)
-                        const k = (kept.get(h) ?? 0) + by
-                        if (k > 0) { kept.set(h, k) } else { kept.delete(h) }
+                        state = pin(state, `${holder}:${at}`, handleOf(cell), by === 1 ? 1 : -1)
                     }
                 }, shortBits)
             bracket = bracketOf(exports)

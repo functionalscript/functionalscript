@@ -247,7 +247,7 @@ The host function rows are `fn_dup`, `fn_drop`, `fn_length`, `fn_text`,
 keep their names. The JavaScript host is `fjs/ir/host/js/`, and its maker
 is `jsHost`. The L0 view rows of a module that is not a program stay on
 `fjs:l0`. The rename changes names only. The host's rules move into FJS
-separately ([counting-state-in-fjs.md](../../../fjs/ir/host/js/todo/counting-state-in-fjs.md)).
+separately ([the host's state](../../../fjs/ir/host/js/state/module.f.js)).
 
 ## 9. Follow-up PRs
 
