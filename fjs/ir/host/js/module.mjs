@@ -1146,10 +1146,24 @@ export const jsTestHost = (values, data = 0, entries = 0, stringEmit = emitA, sc
      * The exported `take`: the host takes over an owner that it was given,
      * an entry's result or a thrown value, and reads it. An owner of the
      * IR's is held in a scope of its own until its `drop` ({@link holdOwner}).
+     * Where the root is refused, the owner is given back before the refusal.
      *
      * @type {(b: bigint) => unknown}
      */
-    const readResult = b => isIrValueBits(b) ? readAny(b, undefined, holdOwner(b)) : read(b)
+    const readResult = b => {
+        if (!isIrValueBits(b)) { return read(b) }
+        /** @type {Scope} */
+        let scope
+        try {
+            scope = holdOwner(b)
+        } catch (e) {
+            // a take that the root table refuses still ends the owner it was given, as a refused `own` gives back
+            // what it admitted: nothing stays half taken, and the caller has nothing to drop
+            if (fns !== null) { fns.forget(b) }
+            throw e
+        }
+        return readAny(b, undefined, scope)
+    }
     /**
      * The exported `read`: a value that the host holds, read with no change
      * of who owns what. An owner of the IR's must be held, by `own` or
