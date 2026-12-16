@@ -32,14 +32,18 @@ export const cellOf = (s, h) => {
 }
 
 /** A new cell of `value`, with one owner, and its handle. @type {(s: State, value: unknown) => readonly [State, bigint]} */
-export const newCell = (s, value) => [{ ...s, cells: mapSet(s.cells, s.next, { value, count: 1 }), next: s.next + 1n }, s.next]
+export const newCell = (s, value) => {
+    const { cells, next } = s
+    return [{ ...s, cells: mapSet(cells, next, { value, count: 1 }), next: next + 1n }, next]
+}
 
 /** One more owner of the cell `h`. @type {(s: State, h: bigint) => Result<State, string>} */
 export const dupCell = (s, h) => {
-    const c = mapGet(s.cells, h)
+    const { cells } = s
+    const c = mapGet(cells, h)
     if (c === undefined) { return error(refusal('not a handle')) }
     const { value, count } = c
-    return ok({ ...s, cells: mapSet(s.cells, h, { value, count: count + 1 }) })
+    return ok({ ...s, cells: mapSet(cells, h, { value, count: count + 1 }) })
 }
 
 /**
@@ -52,22 +56,25 @@ export const dupCell = (s, h) => {
  * @type {(s: State, h: bigint) => Result<State, string>}
  */
 export const dropCell = (s, h) => {
-    const c = mapGet(s.cells, h)
+    const { cells, owned, kept } = s
+    const c = mapGet(cells, h)
     if (c === undefined) { return error(refusal('not a handle')) }
     const { value, count } = c
-    if (count !== 1) { return ok({ ...s, cells: mapSet(s.cells, h, { value, count: count - 1 }) }) }
-    const owned = mapGet(s.owned, h) ?? 0
-    const k = (mapGet(s.kept, h) ?? 0) - owned
+    if (count !== 1) { return ok({ ...s, cells: mapSet(cells, h, { value, count: count - 1 }) }) }
+    const k = (mapGet(kept, h) ?? 0) - (mapGet(owned, h) ?? 0)
     return ok({
         ...s,
-        cells: mapDelete(s.cells, h),
-        owned: mapDelete(s.owned, h),
-        kept: k > 0 ? mapSet(s.kept, h, k) : mapDelete(s.kept, h),
+        cells: mapDelete(cells, h),
+        owned: mapDelete(owned, h),
+        kept: k > 0 ? mapSet(kept, h, k) : mapDelete(kept, h),
     })
 }
 
 /** Keeps the count of every cell: `live` and `recover` measure from it. @type {(s: State) => State} */
-export const keep = s => ({ ...s, kept: mapEntries(s.cells).reduce((kept, [h, { count }]) => mapSet(kept, h, count), s.kept) })
+export const keep = s => {
+    const { cells, kept } = s
+    return { ...s, kept: mapEntries(cells).reduce((k, [h, { count }]) => mapSet(k, h, count), kept) }
+}
 
 /**
  * Each cell whose count is not the kept one, with its count, then each kept
@@ -75,9 +82,9 @@ export const keep = s => ({ ...s, kept: mapEntries(s.cells).reduce((kept, [h, { 
  *
  * @type {(s: State) => readonly (readonly [bigint, number])[]}
  */
-export const live = s => [
-    ...mapEntries(s.cells).flatMap(([h, { count }]) => mapGet(s.kept, h) === count ? [] : [/** @type {const} */ ([h, count])]),
-    ...mapEntries(s.kept).flatMap(([h]) => mapHas(s.cells, h) ? [] : [/** @type {const} */ ([h, 0])]),
+export const live = ({ cells, kept }) => [
+    ...mapEntries(cells).flatMap(([h, { count }]) => mapGet(kept, h) === count ? [] : [/** @type {const} */ ([h, count])]),
+    ...mapEntries(kept).flatMap(([h]) => mapHas(cells, h) ? [] : [/** @type {const} */ ([h, 0])]),
 ]
 
 /**
@@ -88,18 +95,20 @@ export const live = s => [
  * @type {(s: State) => readonly [State, readonly (readonly [bigint, number])[]]}
  */
 export const recover = s => {
-    const over = mapEntries(s.cells).flatMap(([h, { value, count }]) => {
-        const k = mapGet(s.kept, h) ?? 0
+    const { cells: before, kept } = s
+    const over = mapEntries(before).flatMap(([h, { value, count }]) => {
+        const k = mapGet(kept, h) ?? 0
         return count <= k ? [] : [/** @type {const} */ ([h, value, count, k])]
     })
-    const cells = over.reduce((cs, [h, value, , k]) => k === 0 ? mapDelete(cs, h) : mapSet(cs, h, { value, count: k }), s.cells)
+    const cells = over.reduce((cs, [h, value, , k]) => k === 0 ? mapDelete(cs, h) : mapSet(cs, h, { value, count: k }), before)
     return [{ ...s, cells, builders: noMap, held: null }, over.map(([h, , count, k]) => /** @type {const} */ ([h, count - k]))]
 }
 
 /** Raises (`by` 1) or lowers (`by` -1) the kept count of the cell `h`: a pin of a host value that a held IR value reaches. @type {(s: State, h: bigint, by: 1 | -1) => State} */
 export const pinKept = (s, h, by) => {
-    const k = (mapGet(s.kept, h) ?? 0) + by
-    return { ...s, kept: k > 0 ? mapSet(s.kept, h, k) : mapDelete(s.kept, h) }
+    const { kept } = s
+    const k = (mapGet(kept, h) ?? 0) + by
+    return { ...s, kept: k > 0 ? mapSet(kept, h, k) : mapDelete(kept, h) }
 }
 
 /**
@@ -108,7 +117,10 @@ export const pinKept = (s, h, by) => {
  *
  * @type {(s: State, h: bigint) => State}
  */
-export const ownKept = (s, h) => pinKept({ ...s, owned: mapSet(s.owned, h, (mapGet(s.owned, h) ?? 0) + 1) }, h, 1)
+export const ownKept = (s, h) => {
+    const { owned } = s
+    return pinKept({ ...s, owned: mapSet(owned, h, (mapGet(owned, h) ?? 0) + 1) }, h, 1)
+}
 
 /**
  * The host's drop of the cell `h`: where a count that `own` answered or `take` took over is
@@ -117,8 +129,9 @@ export const ownKept = (s, h) => pinKept({ ...s, owned: mapSet(s.owned, h, (mapG
  * @type {(s: State, h: bigint) => State}
  */
 export const dropOwned = (s, h) => {
-    const n = mapGet(s.owned, h) ?? 0
-    return n === 0 ? s : pinKept({ ...s, owned: n === 1 ? mapDelete(s.owned, h) : mapSet(s.owned, h, n - 1) }, h, -1)
+    const { owned } = s
+    const n = mapGet(owned, h) ?? 0
+    return n === 0 ? s : pinKept({ ...s, owned: n === 1 ? mapDelete(owned, h) : mapSet(owned, h, n - 1) }, h, -1)
 }
 
 /**
@@ -130,14 +143,18 @@ export const dropOwned = (s, h) => {
  * @type {(s: State, key: string, h: bigint, by: 1 | -1) => State}
  */
 export const pin = (s, key, h, by) => {
-    const n = (mapGet(s.pins, key) ?? 0) + by
+    const { pins } = s
+    const n = (mapGet(pins, key) ?? 0) + by
     /** @type {State} */
-    const t = { ...s, pins: n > 0 ? mapSet(s.pins, key, n) : mapDelete(s.pins, key) }
+    const t = { ...s, pins: n > 0 ? mapSet(pins, key, n) : mapDelete(pins, key) }
     return (by === 1 ? n === 1 : n === 0) ? pinKept(t, h, by) : t
 }
 
 /** A new builder of `n` items or properties, and its index. @type {(s: State, kind: 'array' | 'object', n: number) => readonly [State, number]} */
-export const begin = (s, kind, n) => [{ ...s, builders: mapSet(s.builders, s.nextBuilder, { kind, length: n, items: [] }), nextBuilder: s.nextBuilder + 1 }, s.nextBuilder]
+export const begin = (s, kind, n) => {
+    const { builders, nextBuilder } = s
+    return [{ ...s, builders: mapSet(builders, nextBuilder, { kind, length: n, items: [] }), nextBuilder: nextBuilder + 1 }, nextBuilder]
+}
 
 /** The open builder `b`. @type {(s: State, b: number) => Result<Builder, string>} */
 const builderOf = (s, b) => {
