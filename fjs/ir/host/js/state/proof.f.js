@@ -19,7 +19,7 @@ const mapGetKept = s => mapGet(s.kept, 0n)
 /** The state that `r` answers. @type {(r: Result<State, string>) => State} */
 const next = r => assertOk(r)
 
-export const proof = {
+export const proof = /** @type {const} */ ({
     /** A count that `own` answered is kept until the host drops it: `recover` leaves it, a second drop is not kept. */
     owned: () => {
         const [s0, h] = newCell(empty, 'f')
@@ -162,4 +162,4 @@ export const proof = {
         // undefined is a value that a throw holds too
         assertStructurallySame(take(next(hold(empty, undefined)))[1], [undefined])
     },
-}
+})
