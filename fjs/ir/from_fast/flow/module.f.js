@@ -17,10 +17,11 @@
 import { assertNotNullish } from '../../../asserts/module.f.js'
 import { error, mapOk, ok, okList, okThen } from '../../../types/result/module.f.js'
 import { exitTypes, joinTypes, typeOf } from '../../check/module.f.js'
-import { any, func, kinds } from '../../l0/module.f.js'
-import { block, bool, br, call, cast, constant, eq, equal, exact, f64, get, if_, loop, lt, match, ne, next, not, only, product, return_, terms, throw_, u } from '../../module.f.js'
+import { any, func, kinds, string } from '../../l0/module.f.js'
+import { block, bool, br, call, cast, constant, eq, equal, exact, f64, get, if_, lit, loop, lt, match, n, ne, next, not, only, product, return_, terms, throw_, u } from '../../module.f.js'
 import { asAny, boolean, isAny, isFloat, numbered, numberPath, numeric } from '../numbers/module.f.js'
-import { bindTerm, casts, getOf, l1Of, linking, pure, refuse, settled, standsFor, values } from '../scope/module.f.js'
+import { bindTerm, casts, getOf, isPure, l1Of, linking, pure, refuse, settled, standsFor, values } from '../scope/module.f.js'
+import { objectBuilderOf } from '../spread/module.f.js'
 import { show } from '../../print/module.f.js'
 import { structurallySame } from '../../../types/object/structurally_same/module.f.js'
 import { localOf } from '../view/module.f.js'
@@ -294,7 +295,11 @@ export const loopTerm = (lowerValue, lowerBlock, scope, { target, parameters, in
     // a local holds a `continue` of a wider value, is lowered widened as well.
     const open = { ...ir, labels: [...labels, /** @type {const} */ ([outOf(label), ['open']])] }
     /** Whether the checker takes a lowered loop. @type {(r: Result<Term, string>) => boolean} */
-    const taken = r => r[0] === 'ok' && typeOf(open)(r[1])[0] === 'ok'
+    const taken = ([tag, x]) => {
+        if (tag !== 'ok') { return false }
+        const [checked] = typeOf(open)(x)
+        return checked === 'ok'
+    }
     const leave = okThen(left(scope, outOf(label), 'a loop whose breaks before the end of its body'))
     const first = lowered(wide, firsts)
     const widened = wide.map(unnarrowed)
@@ -474,6 +479,46 @@ export const viaL1 = (lowerValue, scope, name, fits, vs, native, wrap = x => x) 
     const slow = ys => wrap(call('self', f, ys.map((y, k) => assertNotNullish(asAny(types[Number(k)], y)))))
     if (xs[1].some((x, k) => asAny(types[Number(k)], x) === null)) { return refuse(scope)(`${name} of ${types.map(show).join(' and ')} is not in this slice`) }
     return (native !== null && numbered(name, types) ? numberPath(pure, scope, xs[1], types, native, slow) : null) ?? ok(slow(xs[1]))
+}
+
+/**
+ * A record literal as a Containers object: each field boxed as a value of
+ * `any`, and a field that is itself a record literal an object too. Else
+ * `null`: a field of a type that no value of `any` holds, or, where only
+ * pure fields may be, a field that does something.
+ *
+ * @type {(pureOnly: boolean) => (scope: _Scope, x: Term) => Term | null}
+ */
+const recordObject = pureOnly => (scope, x) => {
+    if (x[0] !== 'make') {
+        const t = typeOf(scope.ir)(x)
+        // A record that a term reads, such as a local, is refused: boxed at each read, it would be a new object each
+        // time, where JavaScript's is the same one.
+        return t[0] === 'error' || (pureOnly && !isPure(x)) || t[1][0] === 'product' ? null : asAny(t[1], x)
+    }
+    const fields = x[1].map(([k, v]) => /** @type {const} */ ([k, recordObject(pureOnly)(scope, v)]))
+    if (fields.some(([, v]) => v === null)) { return null }
+    const how = objectBuilderOf(scope.ir.imports)
+    return how.seal(fields.reduce(
+        (b, [k, v]) => how.put(b, lit(string, k), /** @type {Term} */ (v)),
+        how.begin(n(BigInt(fields.length))),
+    ), 'object')
+}
+
+/** A record of pure fields as a Containers object, which a term may build at each of its uses. */
+export const objectOfRecord = recordObject(true)
+
+/**
+ * The term that defines `b`, in a program a record literal that a
+ * closure's frame holds built as its object here, once, its fields in
+ * their order: boxed at each read, it would be a new object each time.
+ *
+ * @type {(scope: _Scope, b: BindingId, r: Result<Term, string>) => Result<Term, string>}
+ */
+export const framedRecord = (scope, b, r) => {
+    if (r[0] === 'error' || r[1][0] !== 'make' || scope.framed?.(b) !== true) { return r }
+    const o = recordObject(false)(scope, r[1])
+    return o === null ? r : ok(o)
 }
 
 /** A record literal and each one among its fields, at any depth. @type {(x: Term) => readonly Term[]} */
