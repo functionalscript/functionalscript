@@ -161,8 +161,9 @@ export type ShortBits = (value: unknown) => bigint | null
 export type Counting = {
     readonly imports: Imports
     /**
-     * Drops a box that the host gave the caller (`own`, `first`): a host
-     * function's cell or a copy value. Host side only; a program drops a
+     * Drops a box that the host gave the caller (`own`, `first`, a result
+     * it read): a host function's cell, an owner in the IR heap (its root
+     * entry given back) or a copy value. Host side only; a program drops a
      * host function with `fn_drop`.
      */
     readonly drop: (b: bigint) => void
@@ -185,7 +186,13 @@ export type Counting = {
     readonly trap?: (e: unknown) => unknown
     readonly recover: () => readonly (readonly [handle: bigint, count: number])[]
     readonly read: (h: bigint) => unknown
-    /** A cell of `value`, counted once, which the caller owns; for a copy value, its constant's handle. */
+    /**
+     * A new owner of `value`, the caller's until its {@link drop}, across
+     * traps, throws and recovery: a copy value's bits; on the contract host,
+     * a string, a bigint, an array or an object admitted into the IR heap
+     * and held in a root entry, and a host function's cell whose count is
+     * kept; on the test host, a cell of anything that is not a copy value.
+     */
     readonly own: (value: unknown) => bigint
     /**
      * The bits of `value` where a box of its own holds it (a copy value, a

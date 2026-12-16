@@ -131,6 +131,21 @@ recount does not see the host's memory (host-held-roots.md: one root = one
 owned count). So every IR owner the host holds past an entry is in the
 root table (`hold`/`root`).
 
+**R4a. What the host owns (S3, 2026-12-16).** `own(v)` answers one owner
+that stays the host's until its `drop`, across traps, throws and
+recovery: a copy value or a short string or bigint is its own bits; a
+string, a bigint, an array or a plain object is admitted into the IR heap
+in one deep pass (D9: items met twice in it are one value, a value that
+holds itself is refused with what the pass made given back, a later
+change of the host's value does not reach it, and two `own`s of one value
+are two values) and held in a root entry that no call owns (`heap.hold`);
+a host function is its cell, whose count `own` answered is kept. The
+host's `drop` gives the entry or the kept count back. The contract host
+makes no cell of a string, a bigint, an array or an object, and none to
+learn whether a value is short; before `bind` it refuses a value that only
+the IR heap holds, and it takes no first values (`contractFactory` refuses
+them). Proofs: [owners.proof.mjs](../../../fjs/ir/from_fast/link/owners.proof.mjs).
+
 **R5. Release.** The host gives up an IR owner with `any.forget`, or with
 `heap.unroot` of its entry and `any.forget` of the answer. A kept IR
 function (`keepFunction`) is held (`heap.hold`) until its `release()`;
@@ -157,7 +172,10 @@ host recover does not free a cell an IR closure captured.
   `heap.depth`; if the entry throws past frames it opened, the host calls
   `heap.recover_to(depth)` after reading the throw. At the top, a recover
   returns the Heap to depth 0: every owner born in the abandoned frames is
-  freed, roots taken inside them are revoked, `hold` entries survive.
+  freed, roots taken inside them are revoked, `hold` entries survive. The
+  contract host's own `recover` does that (`recover_to(0)` where the depth
+  is above 0) before it recovers its cells, so a host that loads a program
+  with `loadProgram` needs no bracket of its own.
   An IR throw notes the admit count at the throw. Recovery then revokes
   only roots born after the call's mark and up to that count. A root the
   host takes after the throw survives.
@@ -171,7 +189,7 @@ and nothing more ([C3](#7-decisions)).
 
 ## 6. What the host still has that the contract leaves out
 
-The counting host still implements the full L0 view for non-programs:
+The [test host](../../../fjs/ir/host/js/test/module.mjs) implements the full L0 view for non-programs, over the contract host's core:
 `make_string`, `make_bigint`, `sign`/`read_words`/`scratch` (Words),
 `undefined`/`null`/`true`/`false`, `kind`, `to_f64`/`from_f64`,
 `to_bool`/`from_bool`, `same`, `unit`, `dup`/`drop`, `kind_ref`,
