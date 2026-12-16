@@ -1695,9 +1695,9 @@ export const proof = {
             '',
         ].join('\n'))
         // A function of the module that calls itself and that nothing calls is not lowered, so what it holds is not refused.
-        assertEq(program('const dead = x => x >>> x + dead(x)\nexport const f = x => x'), 'fn f(p0: any) -> any =\n    p0\n\nexport f\n')
+        assertEq(program('const dead = x => x ** x + dead(x)\nexport const f = x => x'), 'fn f(p0: any) -> any =\n    p0\n\nexport f\n')
         // One that something calls is lowered, and what it holds may be refused, by its name.
-        assertEq(assertError(over({}, 'const g = x => x >>> 1 + g(x)\nexport const f = x => g(x)', programRuntime)), '#h0: >>> is not in this slice')
+        assertEq(assertError(over({}, 'const g = x => x ** 1 + g(x)\nexport const f = x => g(x)', programRuntime)), '#h0: ** is not in this slice')
         // A recursive local can escape directly or through another closure.
         assertOk(over({}, 'export const f = a => {\n    const g = x => 1 + g(x)\n    return g\n}', programRuntime))
         assertOk(over({}, 'export const f = a => {\n    const g = x => 1 + g(x)\n    return () => g\n}', programRuntime))
@@ -1706,8 +1706,8 @@ export const proof = {
             'f: a function group as a value is not in this slice')
         assertEq(assertError(over(only([['a', u(32)]], any), 'export const f = a => () => a', programRuntime)),
             'f: an item of an array is a value of any, and item 0 is u(32)')
-        assertEq(assertError(over({}, 'export const f = a => b => b >>> a', programRuntime)), '#f1: >>> is not in this slice')
-        assertEq(assertError(over({}, 'export const f = a => {\n    const g = x => x\n    return g >>> g\n}', programRuntime)), 'f: >>> is not in this slice')
+        assertEq(assertError(over({}, 'export const f = a => b => b ** a', programRuntime)), '#f1: ** is not in this slice')
+        assertEq(assertError(over({}, 'export const f = a => {\n    const g = x => x\n    return g ** g\n}', programRuntime)), 'f: ** is not in this slice')
         assertEq(assertError(over({}, "import { x } from './y.f.js'\nexport const f = a => b => x", programRuntime)), 'f: an import of ./y.f.js is not in this slice')
         assertEq(assertError(over({}, "import { x } from './y.f.js'\nconst g = () => x\nexport const f = () => g", programRuntime)), '#f0: an import of ./y.f.js is not in this slice')
         // An export as a value is refused: its signature is not the code of a function value.

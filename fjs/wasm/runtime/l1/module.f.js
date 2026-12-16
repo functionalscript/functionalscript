@@ -39,9 +39,9 @@ import {
     fromUnit, item, join, key, kind, length, same, substring, text, unit,
 } from '../l0/module.f.js'
 import {
-    bigintAdd, bigintAnd, bigintDivide, bigintEquals, bigintLess, bigintMultiply, bigintNegate, bigintRemainder,
-    bigintShiftRight, bigintSubtract, bigintToNumber, bigintToString, numberAnd, numberRemainder, numberShiftRight, numberToString,
-    stringToNumber,
+    bigintAdd, bigintAnd, bigintDivide, bigintEquals, bigintLess, bigintMultiply, bigintNegate, bigintNot, bigintOr, bigintRemainder,
+    bigintShiftRight, bigintSubtract, bigintToNumber, bigintToString, bigintXor, numberAnd, numberOr, numberRemainder,
+    numberShiftLeft, numberShiftRight, numberToString, numberUnsignedShiftRight, numberXor, stringToNumber,
 } from './native/module.f.js'
 import { error } from './error/module.f.js'
 
@@ -403,6 +403,72 @@ export const bitwiseAnd = (a, b) => {
     const x = toNumeric(a)
     const y = toNumeric(b)
     return bigintPair(x, y) ? bigintAnd(x, y) : numberAnd(asNumber(x), asNumber(y))
+}
+
+/**
+ * The `|` operator on values of unknown type: two numbers as 32-bit
+ * integers, or two bigints.
+ *
+ * @type {(a: unknown, b: unknown) => unknown}
+ */
+export const bitwiseOr = (a, b) => {
+    if (numbers(a, b)) { return numberOr(asNumber(a), asNumber(b)) }
+    const x = toNumeric(a)
+    const y = toNumeric(b)
+    return bigintPair(x, y) ? bigintOr(x, y) : numberOr(asNumber(x), asNumber(y))
+}
+
+/**
+ * The `^` operator on values of unknown type: two numbers as 32-bit
+ * integers, or two bigints.
+ *
+ * @type {(a: unknown, b: unknown) => unknown}
+ */
+export const bitwiseXor = (a, b) => {
+    if (numbers(a, b)) { return numberXor(asNumber(a), asNumber(b)) }
+    const x = toNumeric(a)
+    const y = toNumeric(b)
+    return bigintPair(x, y) ? bigintXor(x, y) : numberXor(asNumber(x), asNumber(y))
+}
+
+/**
+ * The `<<` operator on values of unknown type: a number as a 32-bit
+ * integer, or a bigint, whose shift left is a shift right by the negated
+ * count.
+ *
+ * @type {(a: unknown, b: unknown) => unknown}
+ */
+export const shiftLeft = (a, b) => {
+    if (numbers(a, b)) { return numberShiftLeft(asNumber(a), asNumber(b)) }
+    const x = toNumeric(a)
+    const y = toNumeric(b)
+    return bigintPair(x, y) ? bigintShiftRight(x, bigintNegate(y)) : numberShiftLeft(asNumber(x), asNumber(y))
+}
+
+/**
+ * The `>>>` operator on values of unknown type: two numbers, the first as
+ * an unsigned 32-bit integer. Two bigints throw, as JavaScript's do.
+ *
+ * @type {(a: unknown, b: unknown) => unknown}
+ */
+export const unsignedShiftRight = (a, b) => {
+    if (numbers(a, b)) { return numberUnsignedShiftRight(asNumber(a), asNumber(b)) }
+    const x = toNumeric(a)
+    const y = toNumeric(b)
+    if (bigintPair(x, y)) { throw error.bigintUnsignedRightShift }
+    return numberUnsignedShiftRight(asNumber(x), asNumber(y))
+}
+
+/**
+ * The `~` operator on a value of unknown type: a number's 32-bit integer
+ * with every bit flipped, `^` of `-1`, or a bigint's `-x - 1`.
+ *
+ * @type {(a: unknown) => unknown}
+ */
+export const bitwiseNot = a => {
+    if (kind(a) === NUMBER) { return numberXor(asNumber(a), -1) }
+    const x = toNumeric(a)
+    return kind(x) === BIGINT ? bigintNot(x) : numberXor(asNumber(x), -1)
 }
 
 /**

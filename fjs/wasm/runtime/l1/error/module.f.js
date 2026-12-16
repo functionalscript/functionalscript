@@ -26,6 +26,7 @@ export const error = /** @type {const} */ ({
     bigintToNumber: 'TypeError: Cannot convert a BigInt value to a number',
     cannotConvertToPrimitive: 'TypeError: Cannot convert to primitive value',
     functionText: 'TypeError: Cannot convert a function to its text',
+    bigintUnsignedRightShift: 'TypeError: BigInts have no unsigned right shift, use >> instead',
     mixedNumericOperands: 'TypeError: Cannot mix BigInt and other types, use explicit conversions',
     notIterable: 'TypeError: value is not iterable',
     divisionByZero: 'RangeError: Division by zero',

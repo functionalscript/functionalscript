@@ -119,7 +119,7 @@ export const imports = [functionsImport]
  *
  * @type {readonly string[]}
  */
-export const rows = ['bigintAdd', 'bigintSubtract', 'bigintMultiply', 'bigintDivide', 'bigintRemainder', 'bigintShiftRight', 'bigintAnd', 'bigintNegate', 'bigintEquals', 'bigintLess', 'bigintToNumber', 'bigintToString', 'stringToBigInt']
+export const rows = ['bigintAdd', 'bigintSubtract', 'bigintMultiply', 'bigintDivide', 'bigintRemainder', 'bigintShiftRight', 'bigintAnd', 'bigintOr', 'bigintXor', 'bigintNot', 'bigintNegate', 'bigintEquals', 'bigintLess', 'bigintToNumber', 'bigintToString', 'stringToBigInt']
 
 /** The sign of a short bigint's bits: 0 or 1. @type {(b: Term) => Term} */
 const signOf = b => shr(b, n(63n))
@@ -327,6 +327,58 @@ const twos = (s, m) => if_(eq(s, n(0n)), m, if_(lt(m, n(1n)), n(0n), xor(sub(m, 
 
 /** The larger of two counts, plus one: the most limbs of a sum. @type {(a: Term, b: Term) => Term} */
 const sumLimbs = (a, b) => add(if_(lt(a, b), b, a), n(1n))
+
+/**
+ * `op` of two bigints of the IR, `and`, `or` or `xor`, as two's complement
+ * of endless width: a negative one's limbs as their complement plus one,
+ * carried up, the result's sign `op` of the two signs, and a negative
+ * result made a magnitude the same way, `block` the box check of
+ * {@link functions}. `k` prefixes the names it binds.
+ *
+ * @type {(block: (b: Term) => Term, k: string, op: (a: Term, b: Term) => Term) => Fn}
+ */
+const bitwiseLong = (block, k, op) => overLimbs(sumLimbs, ([a, pa, ca, sa], [b, pb, cb, sb]) =>
+    let_(`${k}c2`, sumLimbs(ca, cb), c => let_(`${k}r2`, call('self', 'big_alloc', [c]), r => let_(`${k}p2`, addressOf(block)(r), p =>
+        let_(`${k}w`, loop(`${k}tc`, [[`${k}ti`, u(32), n(0n)], [`${k}tx`, int(0n, 1n), n(1n)], [`${k}ty`, int(0n, 1n), n(1n)]], (i, cx, cy) => if_(lt(i, c),
+            let_(`${k}lx`, call('self', 'big_limb', [a, pa, i]), lx => let_(`${k}ly`, call('self', 'big_limb', [b, pb, i]), ly =>
+                let_(`${k}ax`, add(xor(lx, n(LIMB)), cx), tx => let_(`${k}ay`, add(xor(ly, n(LIMB)), cy), ty =>
+                    let_(`${k}q`, setLimb(p, i, op(if_(eq(sa, n(0n)), lx, and(tx, n(LIMB))), if_(eq(sb, n(0n)), ly, and(ty, n(LIMB))))), () =>
+                        next(`${k}tc`, [[`${k}ti`, add(i, n(1n))], [`${k}tx`, shr(tx, n(32n))], [`${k}ty`, shr(ty, n(32n))]])))))),
+            make([]))), () =>
+            let_(`${k}s2`, op(sa, sb), rs =>
+                let_(`${k}neg`, if_(eq(rs, n(1n)), loop(`${k}neg2`, [[`${k}gi`, u(32), n(0n)], [`${k}go`, int(0n, 1n), n(1n)]], (i, co) => if_(lt(i, c),
+                    let_(`${k}t2`, add(xor(limbOf(p, i), n(LIMB)), co), t => let_(`${k}w2`, setLimb(p, i, and(t, n(LIMB))), () =>
+                        next(`${k}neg2`, [[`${k}gi`, add(i, n(1n))], [`${k}go`, shr(t, n(32n))]]))),
+                    make([]))), make([])), () =>
+                    call('self', 'big_finish', [r, rs, c]))))))))
+
+/**
+ * `op` of two short bigints, `and`, `or` or `xor`, as two's complement of
+ * 64 bits: short where the result is, else `long`, which a result of
+ * `-2^51`, past the short range, is. `k` prefixes the names it binds.
+ *
+ * @type {(k: string, op: (a: Term, b: Term) => Term) => (a: Term, b: Term, long: Term) => Term}
+ */
+const bitwiseShort = (k, op) => (a, b, long) => parts(k, a, b, (sa, ma, sb, mb) =>
+    let_(`${k}x`, twos(sa, ma), x => let_(`${k}y`, twos(sb, mb), y => let_(`${k}r`, op(x, y), r =>
+        if_(eq(shr(r, n(63n)), n(0n)), if_(le(r, n(SHORT_MOST)), shortOf(`${k}p`, n(0n), r), long),
+            let_(`${k}m`, add(and(xor(r, n(ONES)), n(0x7FFF_FFFF_FFFF_FFFFn)), n(1n)), m =>
+                if_(le(m, n(SHORT_MOST)), shortOf(`${k}n`, n(1n), m), long)))))))
+
+/** The row `bigintNot`, `~a` as `a ^ -1`, built once. @type {readonly [string, Fn]} */
+const bigintNotRow = ['bigintNot', fn([['a', bigint]], bigint, a => call('self', 'bigintXor', [a, minusOne('bn')]))]
+
+/**
+ * The rows `bigintAnd`, `bigintOr` and `bigintXor`, built once: short where
+ * both are short and the result fits, over limbs otherwise.
+ *
+ * @type {readonly (readonly [string, Fn])[]}
+ */
+const shortBitwiseRows = [
+    row2('bigintAnd', 'bigint_and_ir', bitwiseShort('n', and)),
+    row2('bigintOr', 'bigint_or_ir', bitwiseShort('o', or)),
+    row2('bigintXor', 'bigint_xor_ir', bitwiseShort('e', xor)),
+]
 
 /**
  * Whether the unit `c` is ECMA-262 white space or a line terminator, which
@@ -596,32 +648,17 @@ export const functions = (block, thrown) => [
                         let_('llo', if_(lt(n(0n), i), shr(call('self', 'big_limb', [a, pa, sub(i, n(1n))]), sub(n(32n), bt)), n(0n)), lo =>
                             let_('lst', setLimb(p, index(add(i, w)), or(hi, lo)), () => next('lcopy', [['li', add(i, n(1n))]])))),
                     make([]))), () => call('self', 'big_finish', [r, s_, c])))))))],
-    // `a & b` of two bigints of the IR as two's complement of endless width: a negative one's limbs as their complement
-    // plus one, carried up, and a negative result made a magnitude the same way.
-    ['bigint_and_ir', overLimbs(sumLimbs, ([a, pa, ca, sa], [b, pb, cb, sb]) =>
-        let_('nc2', sumLimbs(ca, cb), c => let_('nr2', call('self', 'big_alloc', [c]), r => let_('np2', addressOf(block)(r), p =>
-            let_('nw', loop('tc', [['ti', u(32), n(0n)], ['tx', int(0n, 1n), n(1n)], ['ty', int(0n, 1n), n(1n)]], (i, cx, cy) => if_(lt(i, c),
-                let_('nlx', call('self', 'big_limb', [a, pa, i]), lx => let_('nly', call('self', 'big_limb', [b, pb, i]), ly =>
-                    let_('nax', add(xor(lx, n(LIMB)), cx), tx => let_('nay', add(xor(ly, n(LIMB)), cy), ty =>
-                        let_('nq', setLimb(p, i, and(if_(eq(sa, n(0n)), lx, and(tx, n(LIMB))), if_(eq(sb, n(0n)), ly, and(ty, n(LIMB))))), () =>
-                            next('tc', [['ti', add(i, n(1n))], ['tx', shr(tx, n(32n))], ['ty', shr(ty, n(32n))]])))))),
-                make([]))), () =>
-                let_('ns2', and(sa, sb), rs =>
-                    let_('nneg', if_(eq(rs, n(1n)), loop('neg2', [['gi', u(32), n(0n)], ['go', int(0n, 1n), n(1n)]], (i, co) => if_(lt(i, c),
-                        let_('nt2', add(xor(limbOf(p, i), n(LIMB)), co), t => let_('nw2', setLimb(p, i, and(t, n(LIMB))), () =>
-                            next('neg2', [['gi', add(i, n(1n))], ['go', shr(t, n(32n))]]))),
-                        make([]))), make([])), () =>
-                        call('self', 'big_finish', [r, rs, c]))))))))],
+    // `a & b`, `a | b` and `a ^ b` of two bigints of the IR as two's complement of endless width: a negative one's
+    // limbs as their complement plus one, carried up, and a negative result made a magnitude the same way.
+    ['bigint_and_ir', bitwiseLong(block, 'n', and)],
+    ['bigint_or_ir', bitwiseLong(block, 'o', or)],
+    ['bigint_xor_ir', bitwiseLong(block, 'e', xor)],
     row2('bigintDivide', 'bigint_divide_ir', (a, b, _) => parts('d', a, b, (sa, ma, sb, mb) =>
         if_(lt(mb, n(1n)), div0(), shortOf('dq', xor(sa, sb), div(ma, mb))))),
     row2('bigintRemainder', 'bigint_remainder_ir', (a, b, _) => parts('r', a, b, (sa, ma, _sb, mb) =>
         if_(lt(mb, n(1n)), div0(), shortOf('rq', sa, rem(ma, mb))))),
     // Of two short bigints, as two's complement of 64 bits; a result of `-2^51`, past the short range, is long.
-    row2('bigintAnd', 'bigint_and_ir', (a, b, long) => parts('n', a, b, (sa, ma, sb, mb) =>
-        let_('nx', twos(sa, ma), x => let_('ny', twos(sb, mb), y => let_('nr', and(x, y), r =>
-            if_(eq(shr(r, n(63n)), n(0n)), shortOf('np', n(0n), r),
-                let_('nm', add(and(xor(r, n(ONES)), n(0x7FFF_FFFF_FFFF_FFFFn)), n(1n)), m =>
-                    if_(le(m, n(SHORT_MOST)), shortOf('nn', n(1n), m), long)))))))),
+    ...shortBitwiseRows,
     // `a >> b`: of a short amount, a shift right of `b`, or left of `-b`, short where both are short and the result
     // fits, over limbs otherwise, and NaNVM's row past its limit; of a long amount, 0 or -1 to the right, and NaNVM's
     // row to the left, which throws but of 0.
@@ -660,6 +697,7 @@ export const functions = (block, thrown) => [
     row2('bigintMultiply', 'bigint_multiply_ir', (a, b, long) => parts('m', a, b, (sa, ma, sb, mb) => if_(le(ma, n(FACTOR_MOST)), if_(le(mb, n(FACTOR_MOST)),
         let_('product', mul(ma, mb), p => if_(le(p, n(SHORT_MOST)), shortOf('mul', xor(sa, sb), p), long)),
         long), long))),
+    bigintNotRow,
     ['bigintNegate', fn([['a', bigint]], bigint, a =>
         ensureIr('ng', a, (a1, b) => if_(isShortBigintTerm(b),
             shortOf('neg', xor(signOf(b), n(1n)), magnitudeOf(b)),

@@ -4,8 +4,8 @@ import {
     at, charCodeAt, entry as l1Entry, every, filter, hasEntry as l1HasEntry, refMapRead, refMapWrite, requireObjectCoercible,
     objectKeys, objectValues, objectEntries, objectFromEntries, objectIs, numberIsFinite, numberIsNaN, numberIsInteger,
     numberIsSafeInteger, mathAbs, mathTrunc, mathFloor, mathCeil, mathMax, mathMin, fromCharCode, tryFold, toIntegerOrInfinity,
-    add, bitwiseAnd, divide, greaterThan, greaterThanOrEqual, lessThan, lessThanOrEqual, multiply, negate, remainder,
-    number, shiftRight, subtract,
+    add, bitwiseAnd, bitwiseNot, bitwiseOr, bitwiseXor, divide, greaterThan, greaterThanOrEqual, lessThan, lessThanOrEqual, multiply, negate, remainder,
+    number, shiftLeft, shiftRight, subtract, unsignedShiftRight,
     functionText, stringEquals, stringLess, strictEquals, toBoolean, toNumber, toNumeric,
     toPrimitive, toPropertyKey, toString, typeOf,
 } from './module.f.js'
@@ -173,24 +173,37 @@ export const proof = {
             }
         }
     },
-    // `subtract`, `multiply`, `divide`, `remainder`, `shiftRight` and
-    // `bitwiseAnd` are `- * / % >> &` on every pair that does not mix a
-    // bigint with a number, nor divide a bigint by `0n`.
+    // `subtract`, `multiply`, `divide`, `remainder`, `shiftRight`,
+    // `bitwiseAnd`, `bitwiseOr`, `bitwiseXor` and `shiftLeft` are
+    // `- * / % >> & | ^ <<` on every pair that does not mix a
+    // bigint with a number, nor divide a bigint by `0n`, nor shift one
+    // left past the size limit.
     arithmetic: () => {
         /** @type {readonly (readonly [(a: unknown, b: unknown) => unknown, (x: any, y: any) => unknown])[]} */
         const ops = [
             [subtract, (x, y) => x - y], [multiply, (x, y) => x * y], [divide, (x, y) => x / y],
             [remainder, (x, y) => x % y], [shiftRight, (x, y) => x >> y], [bitwiseAnd, (x, y) => x & y],
+            [bitwiseOr, (x, y) => x | y], [bitwiseXor, (x, y) => x ^ y], [shiftLeft, (x, y) => x << y],
         ]
         for (const [x, y] of pairs(operands)) {
             if (!mixed(x, y)) {
                 for (const [op, js] of ops) {
-                    if ((op !== divide && op !== remainder) || y !== 0n) {
+                    if (((op !== divide && op !== remainder) || y !== 0n) && (op !== shiftLeft || typeof y !== 'bigint' || y < 100n)) {
                         assert(Object.is(op(x, y), js(x, y)), `${String(x)} ${String(y)}`)
                     }
                 }
             }
         }
+    },
+    // `unsignedShiftRight` is `>>>` on every pair of no bigint, and
+    // `bitwiseNot` is `~`, a bigint's too.
+    bits: () => {
+        for (const [x, y] of pairs(operands)) {
+            if (typeof x !== 'bigint' && typeof y !== 'bigint') {
+                assert(Object.is(unsignedShiftRight(x, y), /** @type {any} */ (x) >>> /** @type {any} */ (y)), `${String(x)} ${String(y)}`)
+            }
+        }
+        for (const x of operands) { assert(Object.is(bitwiseNot(x), ~/** @type {any} */ (x)), String(x)) }
     },
     // `negate` is unary `-`, a bigint's too.
     negate: () => {
@@ -455,6 +468,12 @@ export const proof = {
         remainderMixed: () => { remainder(1n, 1) },
         shiftRightMixed: () => { shiftRight(1, 1n) },
         bitwiseAndMixed: () => { bitwiseAnd(1n, '1') },
+        bitwiseOrMixed: () => { bitwiseOr(1, 1n) },
+        bitwiseXorMixed: () => { bitwiseXor(1n, 1) },
+        shiftLeftMixed: () => { shiftLeft(1n, 1) },
+        unsignedShiftRightMixed: () => { unsignedShiftRight(1, 1n) },
+        // a bigint has no unsigned right shift
+        unsignedShiftRightBigint: () => { unsignedShiftRight(1n, 1n) },
         remainderZero: () => { remainder(1n, 0n) },
         // a bigint divided by zero
         divideZero: () => { divide(1n, 0n) },

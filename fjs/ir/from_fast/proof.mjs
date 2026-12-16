@@ -55,7 +55,7 @@
 import { readFileSync } from 'node:fs'
 import { assert, assertEq, assertOk, assertStructurallySame } from '../../asserts/module.f.js'
 import {
-    add, at as l1At, bitwiseAnd, call as l1Call, charCodeAt, entry as l1Entry, every, filter, hasEntry as l1HasEntry, refMapRead, refMapWrite, requireObjectCoercible,
+    add, at as l1At, bitwiseAnd, bitwiseNot, bitwiseOr, bitwiseXor, shiftLeft, unsignedShiftRight, call as l1Call, charCodeAt, entry as l1Entry, every, filter, hasEntry as l1HasEntry, refMapRead, refMapWrite, requireObjectCoercible,
     objectKeys, objectValues, objectEntries, objectFromEntries, objectIs, numberIsFinite, numberIsNaN, numberIsInteger,
     numberIsSafeInteger, mathAbs, mathTrunc, mathFloor, mathCeil, mathMax, mathMin, fromCharCode, tryFold, toIntegerOrInfinity, divide, functionText, get as l1GetFn, greaterThan, greaterThanOrEqual, lessThan, lessThanOrEqual,
     multiply, negate, number, objectSpread, remainder, shiftRight, strictEquals, stringEquals, stringIndex, stringLess, subtract, toBoolean,
@@ -89,6 +89,7 @@ import * as fallthroughPrograms from './fallthrough.f.js'
 import * as optCallPrograms from './optcalls.f.js'
 import * as groupPrograms from './groups.f.js'
 import * as boxedLoopPrograms from './boxedloops.f.js'
+import * as bitPrograms from './bitops.f.js'
 import * as intValuePrograms from './intvalues.f.js'
 import { runtime as jsRuntime } from '../../js/runtime/module.f.js'
 import * as spreads from './spreads.f.js'
@@ -199,6 +200,7 @@ const fromStatics = (debug = false) => assertOk(lifetime(fromText(new URL('./sta
 
 /** The programs of integers that the lowering knows, lowered as the programs are. @type {(debug?: boolean) => Module} */
 const fromIntValues = (debug = false) => assertOk(lifetime(fromText(new URL('./intvalues.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
+const fromBits = (debug = false) => assertOk(lifetime(fromText(new URL('./bitops.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 const fromBoxedLoops = (debug = false) => assertOk(lifetime(fromText(new URL('./boxedloops.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 const fromGroups = (debug = false) => assertOk(lifetime(fromText(new URL('./groups.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 const fromConstObjects = (debug = false) => assertOk(lifetime(fromText(new URL('./constobjects.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
@@ -563,7 +565,11 @@ export const proof = {
         "    fn bigintEquals(a: any.only(bigint), b: any.only(bigint)) -> bool",
         "    fn numberRemainder(a: f64, b: f64) -> f64",
         "    fn numberShiftRight(a: f64, b: f64) -> f64",
+        "    fn numberShiftLeft(a: f64, b: f64) -> f64",
+        "    fn numberUnsignedShiftRight(a: f64, b: f64) -> f64",
         "    fn numberAnd(a: f64, b: f64) -> f64",
+        "    fn numberOr(a: f64, b: f64) -> f64",
+        "    fn numberXor(a: f64, b: f64) -> f64",
         "    fn numberToString(n: f64) -> any.only(string)",
         "    fn stringToNumber(s: any.only(string)) -> f64",
         "    fn stringToBigInt(s: any.only(string)) -> any.only(bigint) may fail",
@@ -576,6 +582,9 @@ export const proof = {
         "    fn bigintRemainder(a: any.only(bigint), b: any.only(bigint)) -> any.only(bigint) may fail",
         "    fn bigintShiftRight(a: any.only(bigint), b: any.only(bigint)) -> any.only(bigint) may fail",
         "    fn bigintAnd(a: any.only(bigint), b: any.only(bigint)) -> any.only(bigint) may fail",
+        "    fn bigintOr(a: any.only(bigint), b: any.only(bigint)) -> any.only(bigint) may fail",
+        "    fn bigintXor(a: any.only(bigint), b: any.only(bigint)) -> any.only(bigint) may fail",
+        "    fn bigintNot(a: any.only(bigint)) -> any.only(bigint) may fail",
         "    fn bigintToNumber(b: any.only(bigint)) -> f64",
         "    fn bigintLess(a: any, b: any) -> f64",
         "",
@@ -1578,6 +1587,11 @@ export const proof = {
             remainder: ([a, b]) => ({ any: remainder(held(a), held(b)) }),
             shiftRight: ([a, b]) => ({ any: shiftRight(held(a), held(b)) }),
             bitwiseAnd: ([a, b]) => ({ any: bitwiseAnd(held(a), held(b)) }),
+            bitwiseOr: ([a, b]) => ({ any: bitwiseOr(held(a), held(b)) }),
+            bitwiseXor: ([a, b]) => ({ any: bitwiseXor(held(a), held(b)) }),
+            shiftLeft: ([a, b]) => ({ any: shiftLeft(held(a), held(b)) }),
+            unsignedShiftRight: ([a, b]) => ({ any: unsignedShiftRight(held(a), held(b)) }),
+            bitwiseNot: ([a]) => ({ any: bitwiseNot(held(a)) }),
             negate: ([a]) => ({ any: negate(held(a)) }),
             lessThan: ([a, b]) => lessThan(held(a), held(b)),
             greaterThan: ([a, b]) => greaterThan(held(a), held(b)),
@@ -1634,6 +1648,31 @@ export const proof = {
                 [{ any: 12 }, { any: 10 }],
                 [{ any: -4n }, { any: -6n }],
                 [{ any: true }, { any: '3' }],
+            ],
+            bitwiseOr: [
+                [{ any: 12 }, { any: 10 }],
+                [{ any: -4n }, { any: 2n ** 70n }],
+                [{ any: 1n }, { any: 1 }],
+            ],
+            bitwiseXor: [
+                [{ any: 2 ** 31 }, { any: 1 }],
+                [{ any: -4n }, { any: -6n }],
+                [{ any: '7' }, { any: null }],
+            ],
+            shiftLeft: [
+                [{ any: 1 }, { any: 31 }],
+                [{ any: -3n }, { any: 70n }],
+                [{ any: 5n }, { any: -1n }],
+            ],
+            unsignedShiftRight: [
+                [{ any: -8 }, { any: 1 }],
+                [{ any: 1n }, { any: 1n }],
+                [{ any: 'x' }, { any: 0 }],
+            ],
+            bitwiseNot: [
+                [{ any: 5 }],
+                [{ any: -(2n ** 70n) }],
+                [{ any: '1.5' }],
             ],
             negate: [
                 [{ any: 3 }],
@@ -1698,6 +1737,11 @@ export const proof = {
             remainder: boxed(remainder),
             shiftRight: boxed(shiftRight),
             bitwiseAnd: boxed(bitwiseAnd),
+            bitwiseOr: boxed(bitwiseOr),
+            bitwiseXor: boxed(bitwiseXor),
+            shiftLeft: boxed(shiftLeft),
+            unsignedShiftRight: boxed(unsignedShiftRight),
+            bitwiseNot: boxed(bitwiseNot),
             negate: boxed(negate),
             lessThan: plain(lessThan),
             greaterThan: plain(greaterThan),
@@ -1777,6 +1821,11 @@ export const proof = {
             remainder: pairs,
             shiftRight: pairs,
             bitwiseAnd: pairs,
+            bitwiseOr: pairs,
+            bitwiseXor: pairs,
+            shiftLeft: pairs,
+            unsignedShiftRight: pairs,
+            bitwiseNot: one(values),
             negate: one(values),
             lessThan: pairs,
             greaterThan: pairs,
@@ -1936,6 +1985,9 @@ export const proof = {
     // `if` statements that give no value, whose arms go on with what follows them, with release and debug heaps alike.
     fallthroughRun: () => runPrograms(fromFallthrough(), fallthroughPrograms, ['drain', 'count', 'sumUntil']),
     fallthroughRunDebug: () => runPrograms(fromFallthrough(true), fallthroughPrograms, ['drain', 'count', 'sumUntil']),
+    // The bit operators of values of any and of numbers, with release and debug heaps alike.
+    bitOpsRun: () => runPrograms(fromBits(), bitPrograms, ['anyBits', 'numberBits']),
+    bitOpsRunDebug: () => runPrograms(fromBits(true), bitPrograms, ['anyBits', 'numberBits']),
     // `sumUntil` of arrays whose items pass 100, so that the `break` leaves the loop, with release and debug heaps alike.
     sumUntilBreaks: () => {
         const rows = [[1, 101, 2], [-1, 3, 200, 5], [150]].map(xs => [{ any: xs }])

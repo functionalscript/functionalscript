@@ -575,6 +575,14 @@ export const proof = {
             '',
         ].join('\n'))
         assertEq(assertError(over(only([['a', u(8)], ['b', u(8)]], f64), 'export const f = (a, b) => a >> b')), 'f: >> of u(8) and u(8) is not in this slice')
+        // So are `|`, `^`, `<<` and `>>>`, and `~` is `numberXor` of the value and -1.
+        assertEq(irOver(fab, 'export const f = (a, b) => ((a | b) ^ (a << 1)) + (~(b >>> 2))'), [
+            'fn f(a: f64, b: f64) -> f64 =',
+            '    add(Native.numberXor(Native.numberOr(a, b), Native.numberShiftLeft(a, 1.0)), Native.numberXor(Native.numberUnsignedShiftRight(b, 2.0), -1.0 as f64))',
+            '',
+            'export f',
+            '',
+        ].join('\n'))
         assertEq(assertError(over(fab, 'export const f = (a, b) => a & b', null)), "f: & of two floats calls L1's native rows, which a module lowered without the runtime does not import")
         // `String(x)` and a template literal call L1, which only a program links.
         assertEq(assertError(over(fa, 'export const f = a => `${a}`')), 'f: String is not in this slice')
