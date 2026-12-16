@@ -13,7 +13,7 @@ pub fn run() {
     check("sum", || {
         Any::known_dot({ static VALUE: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x3ff0000000000000)), StaticAny::Number(f64::from_bits(0x4000000000000000)), StaticAny::Number(f64::from_bits(0x4008000000000000))]); Array::from_static(&VALUE).to_any() }, &member_functions::REDUCE).end_call(|| [{ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_6(_self: &Function, _args: Values<'_>) -> Any {
             let _b264: Any = Any::rest(_args, 0).to_any();
-            Any::dot_index(&_b264, Index::Element(0)).end() + Any::dot_index(&_b264, Index::Element(1)).end()
+            _b264.view().dot(Index::Element(0)).to_any() + _b264.view().dot(Index::Element(1)).to_any()
         } fjs_6 }, length: 0, text: Some(&LITERAL_0) }; Function::from_static(&VALUE).to_any() }])
     }, f64_any(0x4018000000000000));
     static LITERAL_1: StaticString = ascii("a");
@@ -22,32 +22,32 @@ pub fn run() {
     check("order", || {
         Any::known_dot({ static VALUE: StaticArray = StaticArray(&[StaticAny::String(&LITERAL_1), StaticAny::String(&LITERAL_2), StaticAny::String(&LITERAL_3)]); Array::from_static(&VALUE).to_any() }, &member_functions::REDUCE).end_call(|| [{ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_6(_self: &Function, _args: Values<'_>) -> Any {
             let _b264: Any = Any::rest(_args, 0).to_any();
-            Any::dot_index(&_b264, Index::Element(0)).end() + Any::dot_index(&_b264, Index::Element(1)).end()
+            _b264.view().dot(Index::Element(0)).to_any() + _b264.view().dot(Index::Element(1)).to_any()
         } fjs_6 }, length: 0, text: Some(&LITERAL_0) }; Function::from_static(&VALUE).to_any() }])
     }, string_any("abc"));
     static LITERAL_4: StaticString = ascii(">");
     check("initial", || {
         Any::known_dot({ static VALUE: StaticArray = StaticArray(&[StaticAny::String(&LITERAL_1), StaticAny::String(&LITERAL_2)]); Array::from_static(&VALUE).to_any() }, &member_functions::REDUCE).end_call(|| [{ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_6(_self: &Function, _args: Values<'_>) -> Any {
             let _b264: Any = Any::rest(_args, 0).to_any();
-            Any::dot_index(&_b264, Index::Element(0)).end() + Any::dot_index(&_b264, Index::Element(1)).end()
+            _b264.view().dot(Index::Element(0)).to_any() + _b264.view().dot(Index::Element(1)).to_any()
         } fjs_6 }, length: 0, text: Some(&LITERAL_0) }; Function::from_static(&VALUE).to_any() }, String::from_static(&LITERAL_4).to_any()])
     }, string_any(">ab"));
     check("one", || {
         Any::known_dot({ static VALUE: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x3ff0000000000000))]); Array::from_static(&VALUE).to_any() }, &member_functions::REDUCE).end_call(|| [{ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_6(_self: &Function, _args: Values<'_>) -> Any {
             let _b264: Any = Any::rest(_args, 0).to_any();
-            Any::dot_index(&_b264, Index::Element(0)).end() + Any::dot_index(&_b264, Index::Element(1)).end()
+            _b264.view().dot(Index::Element(0)).to_any() + _b264.view().dot(Index::Element(1)).to_any()
         } fjs_6 }, length: 0, text: Some(&LITERAL_0) }; Function::from_static(&VALUE).to_any() }])
     }, f64_any(0x3ff0000000000000));
     check("emptyInitial", || {
         Any::known_dot({ static VALUE: StaticArray = StaticArray(&[]); Array::from_static(&VALUE).to_any() }, &member_functions::REDUCE).end_call(|| [{ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_6(_self: &Function, _args: Values<'_>) -> Any {
             let _b264: Any = Any::rest(_args, 0).to_any();
-            Any::dot_index(&_b264, Index::Element(0)).end() + Any::dot_index(&_b264, Index::Element(1)).end()
+            _b264.view().dot(Index::Element(0)).to_any() + _b264.view().dot(Index::Element(1)).to_any()
         } fjs_6 }, length: 0, text: Some(&LITERAL_0) }; Function::from_static(&VALUE).to_any() }, f64_any(0x0)])
     }, f64_any(0x0));
     check("emptyUndefinedInitial", || {
         Any::known_dot({ static VALUE: StaticArray = StaticArray(&[]); Array::from_static(&VALUE).to_any() }, &member_functions::REDUCE).end_call(|| [{ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_6(_self: &Function, _args: Values<'_>) -> Any {
             let _b271: Any = Any::rest(_args, 0).to_any();
-            Any::dot_index(&_b271, Index::Element(0)).end() + Any::dot_index(&_b271, Index::Element(1)).end()
+            _b271.view().dot(Index::Element(0)).to_any() + _b271.view().dot(Index::Element(1)).to_any()
         } fjs_6 }, length: 0, text: Some(&LITERAL_0) }; Function::from_static(&VALUE).to_any() }, Nullish::Undefined.to_any()])
     }, Nullish::Undefined.to_any());
     static LITERAL_5: StaticString = ascii("(...$0)=>$0");
@@ -60,7 +60,7 @@ pub fn run() {
     check_throws("empty", || {
         Any::known_dot({ static VALUE: StaticArray = StaticArray(&[]); Array::from_static(&VALUE).to_any() }, &member_functions::REDUCE).end_call(|| [{ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_6(_self: &Function, _args: Values<'_>) -> Any {
             let _b264: Any = Any::rest(_args, 0).to_any();
-            Any::dot_index(&_b264, Index::Element(0)).end() + Any::dot_index(&_b264, Index::Element(1)).end()
+            _b264.view().dot(Index::Element(0)).to_any() + _b264.view().dot(Index::Element(1)).to_any()
         } fjs_6 }, length: 0, text: Some(&LITERAL_0) }; Function::from_static(&VALUE).to_any() }])
     });
     check_throws("notAFunction", || { Any::known_dot({ static VALUE: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x3ff0000000000000))]); Array::from_static(&VALUE).to_any() }, &member_functions::REDUCE).end_call(|| [f64_any(0x3ff0000000000000)]) });
@@ -68,7 +68,7 @@ pub fn run() {
     check_throws("object", || {
         Any::known_dot({ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() }, &member_functions::REDUCE).end_call(|| [{ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_6(_self: &Function, _args: Values<'_>) -> Any {
             let _b264: Any = Any::rest(_args, 0).to_any();
-            Any::dot_index(&_b264, Index::Element(0)).end() + Any::dot_index(&_b264, Index::Element(1)).end()
+            _b264.view().dot(Index::Element(0)).to_any() + _b264.view().dot(Index::Element(1)).to_any()
         } fjs_6 }, length: 0, text: Some(&LITERAL_0) }; Function::from_static(&VALUE).to_any() }])
     });
 }

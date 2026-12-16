@@ -42,11 +42,11 @@ run, which is what CI is there to catch.
 
 The scope is the changed directory, not its importers: a change to a module
 half the tree imports is tested by CI's full run, which is what that run is
-for and why every pull request waits for it. The pull request waits; the
-session does not: push, and go on with the next step or hand the dialog back
-to the owner, rather than sitting on a run that can take tens of minutes. A
-red result comes back as an event, or the owner brings it, and is handled
-then. A full local run — `node --test`, `npm start cov node` — is a choice, never a
+for and why every pull request waits for it. Do not wait idly for CI, but
+maintain open pull requests before starting new work. Pending CI is not
+permission to extend a stack; follow the maintenance gate in
+[SESSION.md](./doc/SESSION.md#maintain-open-pull-requests-first).
+A full local run — `node --test`, `npm start cov node` — is a choice, never a
 requirement: take it when an answer CI would give later is worth having now.
 Each check must complete with exit code 0
 and an observed final summary; a partial or interrupted run is not a result. If
@@ -88,6 +88,14 @@ actually touches its subject.
 ---
 
 ## 1. Workflow
+
+**Open pull requests come first.** At session start or resume, before starting
+another step or opening a PR, after each push or long-running check, and before
+handing back to the owner, inspect review feedback, CI and merge readiness for
+all open PRs assigned to your session, including drafts and lower stack members.
+Act on available findings before new feature work. Do not rely on the owner to
+bring failures or comments to you. Follow the
+[maintenance gate](./doc/SESSION.md#maintain-open-pull-requests-first).
 
 These habits come before the procedure:
 

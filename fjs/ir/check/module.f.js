@@ -518,6 +518,10 @@ const unsealType = (env, args) => {
     return why !== null ? error(why) : ok(carrierBits(env, a))
 }
 
+/** `release` of an owned value of a linear type that the module defines gives its bits; of others, only the pass writes it. @type {(env: _Env, args: readonly Type[]) => Result<Type, string>} */
+const releaseType = (env, [a, ...more]) => a?.[0] === 'sealed' && more.length === 0 && a[1] === env.own && unwrap(definition(env, a)).dup === undefined
+    ? ok(carrierBits(env, a)) : error(`release: only the lifetime pass releases a value, as the argument of its type's drop`)
+
 /**
  * `seal`'s type: the sealed type that it makes, which a module may write
  * and that it defines, of one integer within its carrier's bits.
@@ -1219,8 +1223,6 @@ const term = (env, t) => {
         }
         case 'op': {
             const [, name, xs, target] = t
-            // Only the lifetime pass releases a value, in the drop of a counted type that the module defines.
-            if (name === 'release') { return no(`release: only the lifetime pass releases a value, as the argument of its type's drop`) }
             const dup = name === 'seal' && target?.[0] === 'sealed' ? dupHook(env, target) : null
             if (dup !== null) {
                 return sealCounted(term, env, /** @type {Sealed} */ (target), dup, xs)
@@ -1241,6 +1243,7 @@ const term = (env, t) => {
                 : target !== undefined ? error(`${name} takes no range`)
                 : name === 'code_bits' ? codeBitsType(env, types)
                 : name === 'unseal' ? unsealType(env, types)
+                : name === 'release' ? releaseType(env, types)
                 : opType(name, types)
             return type[0] === 'error' ? no(type[1]) : ok([type[1], ['op', name, args[1]]])
         }
