@@ -39,8 +39,8 @@
 
 import { array, func } from '../../l0/module.f.js'
 import {
-    add, and, call, call_ref, code, code_at, code_bits, eq, fn, if_, le, let_, loop, lt, make, misuse, n, next, only, or, own, seal, shl, shr, slot, sub, trap, true_,
-    never, u, unseal,
+    add, and, bool, call, call_ref, code, code_at, code_bits, constant, eq, false_, fn, if_, le, let_, loop, lt, make, misuse, n, next, only, or, own, seal, shl, shr, slot,
+    sub, trap, true_, never, u, unseal,
 } from '../../module.f.js'
 import { any, heapModules } from '../any/module.f.js'
 import { blockTerm, KIND } from '../box/module.f.js'
@@ -119,6 +119,36 @@ const functionsOf = block => [
                                                     next('capture', [['j', add(j, n(1n))]]))),
                                             make([]))), () => f)))))))), misuse('out of memory'))),
             misuse('not a value')))],
+    // A new function of member `m` of a group (functions.md, B2 of #4631): the code `c` of the member, its `length`,
+    // and in its one frame slot an owner of `group`, the array of the group's captures, which each member of the
+    // group shares. Its code word keeps `m` in bits 48 to 50 and a 1 in bit 52, so `member_same` and `member_address` tell one
+    // member of one group from another, however many blocks a program makes of it.
+    ['make_member', fn([['c', functionCode], own('group', array), ['m', u(3)], ['length', index]], func, (c, g, m, length) =>
+        if_(le(length, n(mostLength)),
+            let_('member', seal(func, or(n(IR_FUNCTION), call('Heap', 'alloc', [n(functionType), n(16n + 8n * (before + 1n))]))), f =>
+                let_('mq', blockTerm(unseal(f)), q =>
+                    let_('mheader', memoryOf('store64', [q, header(n(before + 1n), n(before + 1n))]), () =>
+                        let_('mparked', memoryOf('store64', [past(q, n(8n)), n(0n)]), () =>
+                            let_('mtexted', call('self', 'store_owned', [slotOf(q, n(0n)), constant('self', 'undefined')]), () =>
+                                let_('mcoded', memoryOf('store64', [slotOf(q, n(1n)), or(n(1n << 52n), or(shl(m, n(48n)), or(shl(length, n(32n)), code_bits(c))))]), () =>
+                                    let_('mgrouped', call('self', 'store_owned', [slotOf(q, n(before)), g]), () => f))))))),
+            misuse('not a value')))],
+    // Whether `x` and `y`, the bits of two references of the IR heap, are one member of one group: both functions
+    // whose code word names the same member, and whose frame slot holds the same group.
+    ['member_same', fn([['x', u(64)], ['y', u(64)]], bool, (x, y) => if_(isIrFunctionTerm(x), if_(isIrFunctionTerm(y),
+        let_('sx', call('Heap', 'check', [block(x)]), px => let_('sy', call('Heap', 'check', [block(y)]), py =>
+            codeWord(px, wx => let_('code_word_y', memoryOf('load64', [slotOf(py, n(1n))]), wy =>
+                if_(eq(shr(wx, n(52n)), n(0n)), false_,
+                    if_(eq(shr(wx, n(48n)), shr(wy, n(48n))),
+                        eq(memoryOf('load64', [slotOf(px, n(before))]), memoryOf('load64', [slotOf(py, n(before))])),
+                        false_)))))),
+        false_), false_))],
+    // The address of `x`, the bits of a reference of the IR heap, which a reference map's trie takes its path from:
+    // its block's, or for a member of a group, its group's, which is 8-aligned, with the member in its low 3 bits.
+    ['member_address', fn([['x', u(64)]], u(32), x => if_(isIrFunctionTerm(x),
+        let_('sa', call('Heap', 'check', [block(x)]), p => codeWord(p, w => if_(eq(shr(w, n(52n)), n(0n)), and(x, n(0xFFFF_FFFFn)),
+            or(and(memoryOf('load64', [slotOf(p, n(before))]), n(0xFFFF_FFF8n)), and(shr(w, n(48n)), n(7n)))))),
+        and(x, n(0xFFFF_FFFFn))))],
     // The item `i` of the frame of `self`, a function of the IR heap: past its frame is misuse, as L0's is.
     // A host function has no frame a program reads; the contract gives a program `length`, `text` and `call`.
     ['frame', fn([['self', func], ['i', index]], any, (f, i_) => if_(isIrFunctionTerm(unseal(f)),
@@ -171,7 +201,8 @@ const holds = holdsOf(isHolder, {
     // Functions is already imported for bigint's throws where Any holds no throws; do not add it twice.
     imports: [],
     functions: functionsOf,
-    exports: ['make_function', 'frame', 'text', 'function_length', 'call', 'throw', 'host_call', 'host_frame_length', 'host_frame_item'],
+    members: true,
+    exports: ['make_function', 'make_member', 'frame', 'text', 'function_length', 'call', 'throw', 'host_call', 'host_frame_length', 'host_frame_item'],
 }, v => call('self', 'throw', [v]))
 
 /** Any's modules where the IR heap holds function values: release and debug. */

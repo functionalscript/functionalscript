@@ -21,8 +21,8 @@ import { emitA, emitB, isShort, pack, packEnabled, v1EnabledTags } from '../../r
 import { emit } from '../../wasm/module.f.js'
 import { layoutOf } from '../../wasm/testlib.mjs'
 import { any, array, func, l0 } from '../../l0/module.f.js'
-import { admitHostObjects, jsTestHost, dropAdmitted, isIrObjectBits, plainObject } from './module.mjs'
-import { loadCounting } from '../../l0/host/load.mjs'
+import { admitHostObjects, dropAdmitted, isIrObjectBits, plainObject } from './module.mjs'
+import { jsTestHost, loadCounting } from './test/module.mjs'
 
 const string = only(any, 'string')
 
