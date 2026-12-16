@@ -2087,8 +2087,8 @@ export const proof = {
     groupsRun: () => runPrograms(fromGroups(), groupPrograms, ['parity', 'same']),
     groupsRunDebug: () => runPrograms(fromGroups(true), groupPrograms, ['parity', 'same']),
     // Guarded calls, with release and debug heaps alike: a callee that is no function throws as JavaScript's does.
-    optCallsRun: () => runPrograms(fromOptCalls(), optCallPrograms, ['call', 'member', 'chain', 'thenRead', 'method', 'methodChain']),
-    optCallsRunDebug: () => runPrograms(fromOptCalls(true), optCallPrograms, ['call', 'member', 'chain', 'thenRead', 'method', 'methodChain']),
+    optCallsRun: () => runPrograms(fromOptCalls(), optCallPrograms, ['call', 'member', 'chain', 'thenRead', 'method', 'methodChain', 'stringMethod', 'arrayMethod', 'arrayFilter']),
+    optCallsRunDebug: () => runPrograms(fromOptCalls(true), optCallPrograms, ['call', 'member', 'chain', 'thenRead', 'method', 'methodChain', 'stringMethod', 'arrayMethod', 'arrayFilter']),
     constObjectsRunDebug: () => runPrograms(fromConstObjects(true), constObjectPrograms, ['withNone', 'innerSum', 'nestedSame', 'wrapped', 'viaHelper', 'sameTwice', 'sameInner', 'sameNaN', 'sameInLoop', 'sameReturned']),
     // Slice 11c: every export of the spreads, each against JavaScript.
     spreads: () => {
