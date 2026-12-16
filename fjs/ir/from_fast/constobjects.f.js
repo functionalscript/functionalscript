@@ -100,3 +100,46 @@ export const computedInLoop = (a, b) => {
     }
     return [xs, xs[0] === xs[1]]
 }
+
+/** Record literals whose fields do something in the arms of a condition: only the arm that runs makes its object. @type {(a: any, b: any) => unknown} */
+export const computedChoice = (a, b) => a === b ? [{ p: a === b, c: a }] : [{ q: b === a }]
+
+/** A record literal whose field does something, in nested loops: a new object at each of four runs. @type {(a: any, b: any) => unknown} */
+export const computedNestedLoops = (a, b) => {
+    let out = /** @type {readonly unknown[]} */ ([])
+    let i = 0
+    while (i < 2) {
+        let j = 0
+        while (j < 2) {
+            out = [...out, { i, j, p: a === b }]
+            j = j + 1
+        }
+        i = i + 1
+    }
+    return [out, out[0] === out[1], out[1] === out[2]]
+}
+
+/** @type {(n: number, a: unknown) => readonly unknown[]} */
+const down = (n, a) => n === 0 ? [] : [{ n, p: a === n }, ...down(n - 1, a)]
+
+/** A record literal whose field does something, in a function that calls itself: a new object at each call. @type {(a: any, b: any) => unknown} */
+export const computedRecursive = (a, b) => {
+    const xs = down(3, a)
+    return [xs, xs[0] === xs[1], b]
+}
+
+/** An array of a record literal whose field does something, read through two names: one object. @type {(a: any, b: any) => unknown} */
+export const computedAliased = (a, b) => {
+    const xs = [{ p: a === b }]
+    const ys = xs
+    return [xs[0] === ys[0], xs, ys]
+}
+
+/** A closure that makes a record literal whose field does something, called twice and given as a value: a new object at each call. @type {(a: any, b: any) => unknown} */
+export const computedClosure = (a, b) => {
+    /** @type {(x: unknown) => readonly unknown[]} */
+    const g = x => [{ x, p: a === x }]
+    const u = g(b)
+    const v = g(b)
+    return [u, v, u[0] === v[0], g]
+}
