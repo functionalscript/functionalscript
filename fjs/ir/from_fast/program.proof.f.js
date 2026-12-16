@@ -2092,9 +2092,9 @@ export const proof = {
     // A group of the module's functions that call each other: each member is its one constant, which its peers and
     // the program call and read; a group of local functions is refused, as a value and as a callee alike.
     groupsOfModule: () => {
-        const group = 'const even = n => n === 0 ? true : odd(n - 1)\nconst odd = n => n === 0 ? false : even(n - 1)\n'
+        const group = /** @type {const} */ ('const even = n => n === 0 ? true : odd(n - 1)\nconst odd = n => n === 0 ? false : even(n - 1)\n')
         assertEq(program(`${group}export const f = n => [even(n), odd]`).includes('const #v'), true)
-        const local = 'export const f = a => {\n const ev = n => n === 0 ? true : od(n - 1)\n const od = n => n === 0 ? false : ev(n - 1)\n'
+        const local = /** @type {const} */ ('export const f = a => {\n const ev = n => n === 0 ? true : od(n - 1)\n const od = n => n === 0 ? false : ev(n - 1)\n')
         assertEq(assertError(over({}, `${local} return [ev] }`, programRuntime)), 'f: a function group as a value is not in this slice')
         assertEq(assertError(over({}, `${local} return ev(a) }`, programRuntime)), 'f: a function group as a value is not in this slice')
     },
