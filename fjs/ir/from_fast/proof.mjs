@@ -216,10 +216,10 @@ const fromBits = (debug = false) => assertOk(lifetime(fromText(new URL('./bitops
 const fromPowers = (debug = false) => assertOk(lifetime(fromText(new URL('./powers.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 
 /** The exports of `powers.f.js` as L1's `exponentiate`, run as JavaScript, answers them: the power where it is exact, else L1's error. */
-const powerTwins = {
+const powerTwins = /** @type {const} */ ({
     power: (/** @type {unknown} */ a, /** @type {unknown} */ b) => exponentiate(a, b),
     powers: (/** @type {unknown} */ a) => [exponentiate(a, 2), exponentiate(a, -1), exponentiate(a, 0.5), exponentiate(2, a)],
-}
+})
 const fromBoxedLoops = (debug = false) => assertOk(lifetime(fromText(new URL('./boxedloops.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 const fromGroups = (debug = false) => assertOk(lifetime(fromText(new URL('./groups.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 const fromConstObjects = (debug = false) => assertOk(lifetime(fromText(new URL('./constobjects.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
