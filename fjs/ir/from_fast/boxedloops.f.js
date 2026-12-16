@@ -21,3 +21,19 @@ export const weighed = n => {
     while (r.weight < 8n) { r = { rest: r.rest, result: r.result + r.weight, weight: r.weight * 2n } }
     return [r.rest, r.result, r.weight]
 }
+
+/**
+ * A float parameter that a `continue` gives a value of `any`, the sum of a
+ * number and a value of unknown type: the parameter is a value of `any` too.
+ *
+ * @type {(a: any) => unknown}
+ */
+export const summed = a => {
+    let s = 0
+    let i = 0
+    while (i < 3) {
+        s = s + a
+        i = i + 1
+    }
+    return [s, i]
+}
