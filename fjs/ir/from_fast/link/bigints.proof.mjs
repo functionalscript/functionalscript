@@ -135,7 +135,7 @@ const started = module => {
     } catch {
         assert(h.has_thrown() !== 0)
         const t = h.thrown()
-        const threw = h.read(t)
+        const threw = h.take(t)
         h.imports.drop(t)
         return { h, exports, threw }
     }
@@ -213,7 +213,7 @@ export const proof = /** @type {const} */ ({
         const fits = started(compiledOf(`export const f = () => [Number(${ones}n), ${ones}n % 1000n, ${ones}n > 0n]`))
         assertEq(fits.threw, undefined)
         const r = /** @type {() => bigint} */ (fits.exports.f)()
-        const got = /** @type {readonly unknown[]} */ (fits.h.read(r))
+        const got = /** @type {readonly unknown[]} */ (fits.h.take(r))
         assertEq(got[0], Infinity)
         assertEq(got[1], 111n)
         assertEq(got[2], true)
@@ -225,7 +225,7 @@ export const proof = /** @type {const} */ ({
         try { /** @type {() => bigint} */ (past.exports.f)() } catch {
             assert(past.h.has_thrown() !== 0)
             const t = past.h.thrown()
-            threw = past.h.read(t)
+            threw = past.h.take(t)
             past.h.imports.drop(t)
         }
         assertEq(threw, error.bigintTooLarge)
@@ -250,7 +250,7 @@ export const proof = /** @type {const} */ ({
             const [boxes, release] = admitted(exports, h, args)
             const r = f(...boxes)
             release()
-            const got = h.read(r)
+            const got = h.take(r)
             h.imports.drop(r)
             return got
         }
@@ -267,7 +267,7 @@ export const proof = /** @type {const} */ ({
             h.imports.drop(a)
             h.imports.drop(b)
             assert(isShortBigintBits(r))
-            assertEq(h.read(r), 5n)
+            assertEq(h.take(r), 5n)
             h.imports.drop(r)
         }
         // short operands, and a sum of opposite signs, either larger, and zero, which is positive
@@ -449,7 +449,7 @@ export const proof = /** @type {const} */ ({
         /** @type {readonly bigint[]} */
         const longs = [2n ** 100n + 5n, -(2n ** 70n), 2n ** 64n]
         const { exports, host: h, first, release } = loadAdmitting(recording)(compiled, longs)
-        const answer = (/** @type {bigint} */ r) => { const v = h.read(r); h.imports.drop(r); return v }
+        const answer = (/** @type {bigint} */ r) => { const v = h.take(r); h.imports.drop(r); return v }
         const add = /** @type {(a: bigint, b: bigint) => bigint} */ (exports.add)
         const neg = /** @type {(a: bigint) => bigint} */ (exports.neg)
         assertEq(answer(add(first[0], first[1])), longs[0] + longs[1])
@@ -459,7 +459,7 @@ export const proof = /** @type {const} */ ({
         const most = 2n ** (32n * 0x8000n) - 1n
         const atMost = loadAdmitting(recording)(compiled, [most])
         const negMost = /** @type {(a: bigint) => bigint} */ (atMost.exports.neg)(atMost.first[0])
-        assertEq(atMost.host.read(negMost), -most)
+        assertEq(atMost.host.take(negMost), -most)
         atMost.host.imports.drop(negMost)
         atMost.release()
         /** @type {unknown} */
@@ -491,7 +491,7 @@ export const proof = /** @type {const} */ ({
             const [[x, y], release] = admitted(exports, h, [p, q])
             const r = add(x, y)
             release()
-            assertEq(h.read(r), p + q)
+            assertEq(h.take(r), p + q)
             h.imports.drop(r)
         }
         // a long bigint that the host keeps as its own cell (`made`; `own` admits one since Codex's P2 on #4554) is
@@ -518,13 +518,13 @@ export const proof = /** @type {const} */ ({
             try {
                 const r = f(...boxes)
                 release()
-                got = h.read(r)
+                got = h.take(r)
                 h.imports.drop(r)
             } catch {
                 release()
                 assert(h.has_thrown() !== 0)
                 const t = h.thrown()
-                got = `threw ${h.read(t)}`
+                got = `threw ${h.take(t)}`
                 h.imports.drop(t)
                 h.recover()
             }
@@ -574,7 +574,7 @@ export const proof = /** @type {const} */ ({
             assert(threw)
             assert(h.has_thrown() !== 0)
             const t = h.thrown()
-            assertEq(h.read(t), error.divisionByZero)
+            assertEq(h.take(t), error.divisionByZero)
             h.imports.drop(t)
             h.recover()
             h.keep()
@@ -593,7 +593,7 @@ export const proof = /** @type {const} */ ({
             assert(threw)
             assert(h.has_thrown() !== 0)
             const t = h.thrown()
-            assertEq(h.read(t), error.divisionByZero)
+            assertEq(h.take(t), error.divisionByZero)
             h.imports.drop(t)
             h.recover()
             h.keep()
