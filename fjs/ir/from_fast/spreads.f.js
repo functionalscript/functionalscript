@@ -96,3 +96,16 @@ export const recordSpread = x => {
     const boxed = { ...{ a: x, b: [x] }, a: [x] }
     return [withIds.ids, withIds.returns, withIds.children, returning.returns, returning.children, twice.ids, twice.loops, twice.returns, boxed, Object.keys(boxed)]
 }
+
+/**
+ * A spread whose replaced key's last value does something after a value
+ * that does something too: each is read in JavaScript's order, so the
+ * first that throws, a `TypeError` before a `RangeError` for an object, is
+ * the one that a program sees.
+ *
+ * @type {(o: any) => unknown}
+ */
+export const spreadOrder = o => {
+    const object = typeof o === 'object' && o !== null
+    return { ...{ a: o, b: object ? o.q.r : 0 }, a: BigInt(object ? 0.5 : 1) }
+}
