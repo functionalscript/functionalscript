@@ -1105,16 +1105,33 @@ export const jsTestHost = (values, data = 0, entries = 0, stringEmit = emitA, sc
      * @type {Map<bigint, { scopes: Scope[], handles: (number | null)[], pins: (readonly HostReference[])[] }>}
      */
     const resultScopes = new Map()
-    /** The exported `read`: a result of the IR's in a scope of its own. @type {(b: bigint) => unknown} */
-    const readResult = b => {
-        if (!isIrValueBits(b)) { return read(b) }
+    /**
+     * Moves the host's count of `b`, an owner of the IR's that it holds,
+     * into a root entry that no call owns (`heap.hold`), with the host's
+     * values that `b` reaches pinned, in a scope of its own that ends with
+     * the host's `drop` of it: neither the recount after a throw nor the
+     * `recover` of an abandoned call takes it. `read` does this for a
+     * result, `own` for what it admits. Where the root or the walk is
+     * refused, nothing stays taken.
+     *
+     * @type {(b: bigint) => Scope}
+     */
+    const holdOwner = b => {
         /** @type {Scope} */
         const scope = { live: true, holds: [] }
         const key = BigInt.asUintN(64, b)
         const handle = fns === null || !isRefBits(b) ? null : fns.hold(b)
         /** @type {readonly HostReference[]} */
-        const pinned = fns === null || handle === null ? [] : fns.reached(b)
-        if (fns !== null) { fns.pin(pinned, 1) }
+        let pinned = []
+        if (fns !== null && handle !== null) {
+            try {
+                pinned = fns.reached(b)
+            } catch (e) {
+                fns.unroot(handle)
+                throw e
+            }
+            fns.pin(pinned, 1)
+        }
         const seen = resultScopes.get(key)
         if (seen !== undefined) {
             seen.scopes.push(scope)
@@ -1123,8 +1140,10 @@ export const jsTestHost = (values, data = 0, entries = 0, stringEmit = emitA, sc
         } else {
             resultScopes.set(key, { scopes: [scope], handles: [handle], pins: [pinned] })
         }
-        return readAny(b, undefined, scope)
+        return scope
     }
+    /** The exported `read`: a result of the IR's in a scope of its own. @type {(b: bigint) => unknown} */
+    const readResult = b => isIrValueBits(b) ? readAny(b, undefined, holdOwner(b)) : read(b)
     /** `drop`, where bits are the IR's too: the IR forgets them, and what the host borrowed in them ends. @type {(b: bigint) => void} */
     const dropAny = b => {
         if (!isIrValueBits(b)) { return drop(b) }
@@ -1185,6 +1204,26 @@ export const jsTestHost = (values, data = 0, entries = 0, stringEmit = emitA, sc
         if (strings === null) { return b }
         drop(b)
         return strings([value])[0]
+    }
+    /**
+     * The host's `own`: {@link ownAdmitted}, where an owner of the IR's that
+     * it admits is held by the host until its `drop` ({@link holdOwner}), so
+     * that a call that traps, a throw, and the recovery after them leave it.
+     * Where the root is refused, the admitted value is given back before
+     * the refusal.
+     *
+     * @type {(value: unknown) => bigint}
+     */
+    const ownHeld = value => {
+        const b = ownAdmitted(value)
+        if (fns === null || !isIrValueBits(b) || !isRefBits(b)) { return b }
+        try {
+            holdOwner(b)
+        } catch (e) {
+            fns.forget(b)
+            throw e
+        }
+        return b
     }
     /** The value that a trapped call of the program threw: the host's, or the one that waits in its Heap. @type {(e: unknown) => unknown} */
     const caught = e => {
@@ -1471,7 +1510,7 @@ export const jsTestHost = (values, data = 0, entries = 0, stringEmit = emitA, sc
             return freed
         },
         read: readResult,
-        own: ownAdmitted,
+        own: ownHeld,
         made: make,
         fail: value => {
             if (held !== null) { throw 'fjs:l0 host: a throw after a throw' }

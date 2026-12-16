@@ -1,9 +1,13 @@
 /**
- * Host proof of the host's recovery after a call of the program that
- * traps (S3, Sasha 2026-12-16): on the release and the debug paged heaps,
- * on the contract host as the loader loads a program as well as on the test
- * host with the Heap bracket, the host's `recover` leaves no entry that
- * the trap abandoned open in the IR heap.
+ * Host proof that what the host's `own` admits into the IR heap stays the
+ * host's until its `drop` (S3, Sasha 2026-12-16): a long string and a long
+ * bigint that `own` answered, held while calls throw, abandon what they
+ * made, and the host recovers, read back the same after them, on the
+ * release and the debug paged heaps, and on the contract host as the loader
+ * loads a program as well as on the test host with the Heap bracket. Each
+ * `own` holds its owner in a root entry that no call owns, and the host's
+ * `drop` gives it back; the host's `recover` leaves no entry that a trap
+ * abandoned open in the IR heap.
  *
  * Prefer `node --test` for this file
  * ([fjs/AGENTS.md §1.6](../../../AGENTS.md#16-a-host-proof-is-for-an-effect-and-for-nothing-else)).
@@ -108,11 +112,14 @@ const call = ({ exports, host }, name, ...args) => {
     }
 }
 
-/** Throws and abandoning calls, each with recovery after it. @type {(l: Loaded) => void} */
+/** Throws and abandoning calls, each with recovery after it, on new owners of the host's that the calls borrow. @type {(l: Loaded) => void} */
 const churn = l => {
     for (let i = 0; i < 20; i += 1) {
         assertEq(call(l, 'fail', l.host.own(i))[0], 'threw')
-        assertEq(call(l, 'abandon', l.host.own(i))[0], 'threw')
+        // the call borrows its argument: the host still owns it after the throw, and drops it
+        const x = l.host.own(`zyxwvutsrqponmlkjihgfedcba${i}`.repeat(3))
+        assertEq(call(l, 'abandon', x)[0], 'threw')
+        l.host.drop(x)
     }
 }
 
@@ -124,6 +131,8 @@ const onAll = f => () => {
     }
 }
 
+const long = 'abcdefghijklmnopqrstuvwxyz'.repeat(3)
+
 export const proof = {
     // each `recover` gives up the entries that its trap left open (`call` checks the Heap's depth after it), so a
     // call after many throws runs at depth 0 as the first did
@@ -131,4 +140,74 @@ export const proof = {
         churn(l)
         churn(l)
     }),
+    // an owner that `own` answered outlives throws, abandoned calls and the recovery after them, until its `drop`
+    ownedOutlivesThrows: onAll(l => {
+        const s = l.host.own(long)
+        const b = l.host.own(2n ** 200n)
+        assertEq(call(l, 'len', s)[1], '78d')
+        churn(l)
+        assertEq(call(l, 'len', s)[1], '78d')
+        assertEq(call(l, 'next', b)[1], 2n ** 200n + 1n)
+        l.host.drop(s)
+        l.host.drop(b)
+        churn(l)
+    }),
+    // two owners of the same value, each its own: dropping one leaves the other
+    twoOwners: onAll(l => {
+        const s = l.host.own(long)
+        const t = l.host.own(long)
+        churn(l)
+        l.host.drop(s)
+        churn(l)
+        assertEq(call(l, 'len', t)[1], '78d')
+        l.host.drop(t)
+    }),
+    // after every owner is dropped, the IR heap holds what it held before: as many owners as before fit in the
+    // root table, and a round of owning, throwing and dropping grows no memory once the heap has warmed up
+    balanced: onAll(l => {
+        const memory = /** @type {WebAssembly.Memory} */ (l.host.imports.memory)
+        const room = capacity(l)
+        const round = () => {
+            const owners = [l.host.own(long), l.host.own(long), l.host.own(2n ** 200n), l.host.own(-(3n ** 100n))]
+            churn(l)
+            for (const o of owners) { l.host.drop(o) }
+            churn(l)
+        }
+        round()
+        const size = memory.buffer.byteLength
+        for (let i = 0; i < 3; i += 1) { round() }
+        assertEq(memory.buffer.byteLength, size)
+        assertEq(capacity(l), room)
+    }),
+    // where the root table is full, `own` is refused and gives back what it admitted; the owners it answered
+    // before stay the host's and read back
+    rootRefused: onAll(l => {
+        const room = capacity(l)
+        /** @type {bigint[]} */
+        const owners = []
+        /** @type {unknown} */
+        let refused = null
+        while (refused === null) {
+            try { owners.push(l.host.own(long)) } catch (e) { refused = e }
+        }
+        assert(refused instanceof WebAssembly.RuntimeError)
+        assertEq(owners.length, room)
+        const last = assertNotNullish(owners.pop())
+        l.host.drop(last)
+        assertEq(call(l, 'len', assertNotNullish(owners[0]))[1], '78d')
+        for (const o of owners) { l.host.drop(o) }
+        assertEq(capacity(l), room)
+    }),
+}
+
+/** How many owners of a long string the host can hold at once: each takes a root entry until the table is full. @type {(l: Loaded) => number} */
+const capacity = l => {
+    /** @type {bigint[]} */
+    const owners = []
+    try {
+        for (;;) { owners.push(l.host.own(long)) }
+    } catch {
+        for (const o of owners) { l.host.drop(o) }
+    }
+    return owners.length
 }
