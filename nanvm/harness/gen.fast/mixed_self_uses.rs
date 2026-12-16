@@ -4,7 +4,7 @@
 use nanvm_lib::vm::unstable::f64_any;
 use nanvm_lib::vm::{
     Any, Array, Function, Nullish, StaticArray, StaticFunction, StaticString, ToAny, ToArray,
-    Values, ascii,
+    Values, ViewAny, ascii,
 };
 
 #[rustfmt::skip]
@@ -15,8 +15,8 @@ pub fn module() -> Any {
     let _b0: Any = Array::from_static(&ARRAY_0).to_any();
     static FUNCTION_19: StaticFunction = StaticFunction { code: { fn fjs_19(_self: &Function, _args: Values<'_>) -> Any {
         let _descriptor = &FUNCTION_19;
-        let _b1103: Any = Any::argument(_args, 0);
-        let mut _b1104: Any = _b1103;
+        let _b1103: ViewAny<'_> = Any::view_argument(_args, 0);
+        let mut _b1104: Any = _b1103.to_any();
         let mut _b1105: Any = Nullish::Undefined.to_any();
         '_loop19: loop {
             let _b1008: Any = _b1104.clone();

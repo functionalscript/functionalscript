@@ -2,7 +2,7 @@
 
 use nanvm_lib::vm::{
     Any, Function, Index, Object, StaticAny, StaticArray, StaticFunction, StaticObject,
-    StaticString, String, ToAny, ToArray, ToObject, Values, ascii,
+    StaticString, String, ToAny, ToArray, ToObject, Values, ViewAny, ascii,
 };
 
 #[rustfmt::skip]
@@ -17,7 +17,7 @@ pub fn module() -> Any {
         let _b1: Any = Object::from_static(&OBJECT_1).to_any();
         { static VALUE: StaticFunction = StaticFunction { code: { fn fjs_11(_self: &Function, _args: Values<'_>) -> Any {
             let _b524: Any = Any::rest(_args, 0).to_any();
-            [Any::dot_index(&Any::dot_index(&Object::from_static(&OBJECT_1).to_any(), Index::String(&LITERAL_1)).end(), Index::Number(Any::number_value(Any::dot_index(&_b524, Index::Element(0)).end()))).end(), Any::dot_index(&Any::dot_index(&Object::from_static(&OBJECT_1).to_any(), Index::String(&LITERAL_1)).end(), Index::String(&LITERAL_3)).end()].to_array().to_any()
+            [ViewAny::Static(StaticAny::Object(&OBJECT_1)).dot(Index::String(&LITERAL_1)).dot(Index::Number(Any::number_value(_b524.view().dot(Index::Element(0)).to_any()))).to_any(), ViewAny::Static(StaticAny::Object(&OBJECT_1)).dot(Index::String(&LITERAL_1)).dot(Index::String(&LITERAL_3)).to_any()].to_array().to_any()
         } fjs_11 }, length: 0, text: Some(&LITERAL_2) }; Function::from_static(&VALUE).to_any() }
     })].to_object().to_any()
 }

@@ -111,6 +111,26 @@ can write a loop's slot, so a local read before it is a copy. A slot the
 function keeps, in a container, a frame or its result, is read as a value:
 `_frame.item(k)` and `Any::argument(_args, k)`.
 
+A value is seen where it lives when it is a slot of the function's frame or
+of its arguments, a constant, an immutable local, or a property of one of
+these read by itself. A local defined as such a value is a `ViewAny<'_>` and
+no `Any` of its own: `let _b1: ViewAny<'_> = Any::view_argument(_args,
+0).dot(Index::Element(0));`. Values are immutable, so what a container holds
+lives as long as the container, and the view counts no reference. It is
+copied where the value is kept, `_b1.to_any()`, and lent where it is looked
+at, `&_b1.lend()`. A call, a computed value and a property read with a step
+after it make a value of their own.
+
+A loop variable is a view where every value written to it is one that
+outlives the loop: a slot, a constant, a local declared no deeper than the
+variable, or a property of the variable itself. `while (at !== null) { …; at
+= at[2] }` then counts nothing per round. A value one round declares ends
+with the round, and a variable written from one keeps its own copies; so does
+a variable that is a view of such a variable. A `define` that takes the only
+read of a local stays a move, which is cheaper than a view and a copy. A
+module's own locals stay owned, because the module moves each one at its last
+use.
+
 A group created at run time shares one capture frame across its members.
 The serializer emits one `Function::function_group` call. Each body uses `Function::group_member`
 to reach a sibling, including siblings returned as values. When a scope's

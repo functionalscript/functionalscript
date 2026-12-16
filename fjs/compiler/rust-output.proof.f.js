@@ -188,7 +188,7 @@ export const proof = {
     // corpus.
     inlinedCall: () => {
         assert(graphSource('const f = () => [1]; export default (...a) => a[0] ? (() => { const x = f(); return [x, x]; })() : 4;')('output.rs').includes([
-            '        if Any::to_boolean(&Any::dot_index(&_b362, Index::Element(0)).end()) {',
+            '        if Any::to_boolean(&_b362.view().dot(Index::Element(0)).lend()) {',
             '            let _b5: Any = [f64_any(0x3ff0000000000000)].to_array().to_any();',
             '            [_b5.clone(), _b5.clone()].to_array().to_any()',
             '        } else { f64_any(0x4010000000000000) }',
