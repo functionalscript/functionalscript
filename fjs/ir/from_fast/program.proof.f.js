@@ -1088,6 +1088,9 @@ export const proof = {
         const at = program('export const f = o => o.at?.(0)')
         assertEq(at.includes('l1.at('), true)
         assertEq(at.includes('l1.get('), true)
+        // `charCodeAt` is a string's method alone, `every` and `filter` an array's alone.
+        assertEq(program('export const f = o => o.charCodeAt?.(0)').includes('l1.charCodeAt('), true)
+        assertEq(program('export const f = o => o.every?.(0)').includes('l1.every('), true)
         assertEq(program('export const f = o => o.at?.(0).x').includes('"x"'), true)
         assertEq(assertError(over({}, 'export const f = o => ((1n + 2n) + o).at?.(0)', programRuntime)), 'f: add of int(3, 3) and any is not in this slice')
         // A call after a guarded chain in parentheses escapes the chain's short circuit, which this slice does not lower.
