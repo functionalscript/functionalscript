@@ -73,10 +73,15 @@ performance claims.
       result read out of a slot
       ([a local that is taken](#a-local-that-is-taken)).
 - [ ] A relational operator and a number key borrow their operands.
-- [ ] A read of an element or of a property lends the value it finds to a
-      reader that only looks at it.
-- [ ] A loop reads its slot in place. The head of a loop copies each slot
-      into a local.
+- [x] A read of an element or of a property lends the value it finds to a
+      reader that only looks at it: a `ViewAny`
+      ([a value seen where it lives](#a-value-seen-where-it-lives)).
+- [ ] A loop reads its slot in place. A slot that is a view is read where it
+      is; the head of a loop still copies a slot that keeps its own values.
+- [ ] An operator that takes its operands by value takes a view. About half
+      of the view reads are copied at once for one.
+- [ ] The destructuring preamble, `isArray(a) ? a : [...a]`, lends its
+      argument. It copies it once per call.
 - [ ] A local moves at its last read inside a function, as it does at
       module level.
 
@@ -394,6 +399,116 @@ two tables are not one scale. The output is the same as Node's for all six,
 apart from generated numbers. The compiler as Rust went from 26,668
 `.clone()` calls to 24,190 and then 21,629, and the executable from 52.1 MB
 to 51.9, 53.2 and 52.9.
+
+### A value seen where it lives
+
+Values are immutable and acyclic, so what a container holds lives as long as
+the container. A read of it needs no reference counted:
+
+```rust
+#[derive(Clone, Copy)]
+pub enum ViewAny<'a> {
+    Ref(&'a Any),      // an owner keeps it: an argument, a capture, a local, an item of a built container
+    Static(StaticAny), // no owner: a scalar, or an item of a constant
+    Unit(u16),         // one code unit of a string
+}
+```
+
+`dot(Index)` reads a property as another view with the lifetime of the
+first, `lend()` is the `Cow<'_, Any>` an inspecting operation takes, and
+`to_any()` is the one place a reference is counted. The view holds a
+reference to the value and not to its items, so every operation that takes
+an `&Any` and every `&[&Any]` call takes one as it is.
+
+`dot` reads by the rules the owned read has. What a key names on an indexed
+receiver, the name an object knows a key by, and which property of that name
+it owns are each written once, for both; `dot` writes only the form of its
+answer.
+
+The Rust serializer binds a local as a view where its value is a slot, a
+constant, an immutable local, or a property of one of these read by itself,
+and a loop variable where every value written to it outlives the loop:
+
+```rust
+// before
+let _b9996: Any = _b8593.clone();
+let mut _b9999: Any = _b9996;
+'_loop37: loop {
+    let _b4338: Any = _b9999.clone();
+    if Any::to_boolean(&Any::logical_and(strict_ne(&_b4338, &Nullish::Null.to_any()), || strict_eq(&Any::dot_index(&_b4338, Index::String(&LITERAL_3)).end(), &_b4340))) {
+// after
+let _b9996: ViewAny<'_> = _b8593.view();
+let mut _b9999: ViewAny<'_> = _b9996;
+'_loop37: loop {
+    let _b4338: ViewAny<'_> = _b9999;
+    if Any::to_boolean(&Any::logical_and(strict_ne(&_b4338.lend(), &Nullish::Null.to_any()), || strict_eq(&_b4338.dot(Index::String(&LITERAL_3)).lend(), &_b4340))) {
+```
+
+In the compiler as Rust, 18,187 of 19,385 property reads are view reads,
+4,486 locals are views, 47 of them loop variables, and `.clone()` calls go
+from 21,553 to 17,102. Seconds to compile one module, runs interleaved on a
+quiet machine, the best of three and of two for the last:
+
+| Module | Before | After | Gain | Node |
+| ------ | -----: | ----: | ---: | ---: |
+| `fjs/types/btree/find` | 1.88 | 1.68 | 1.12× | 1.12 |
+| `fjs/types/list` | 7.35 | 6.68 | 1.10× | 1.97 |
+| `fjs/text/utf16` | 11.44 | 10.18 | 1.12× | 2.75 |
+| `fjs/ebnf` | 26.91 | 23.98 | 1.12× | 4.40 |
+| `fjs/crypto/sha2` | 28.72 | 25.69 | 1.12× | 4.81 |
+| `fjs/compiler/tokenizer` | 169.05 | 146.49 | 1.15× | 16.26 |
+
+The output of the two executables is the same byte for byte. Peak memory is
+3 to 4 MB lower on every module, 21 to 45 MB where Node takes 164 to 268 MB,
+and the executable's code went from 26.5 MB to 23.0 MB.
+
+What the work ran into:
+
+- **A read can make a value nobody owns.** A static container holds
+  `StaticAny`, `length` is a number and `s[i]` is a new one-unit string:
+  hence the `Static` and `Unit` cases.
+- **Only a place is a root.** A view of a temporary does not compile, and a
+  mutable slot that keeps its own values is no root, since a write would end
+  the view.
+- **A view of a local that is then moved costs a copy.** `const y = x` stays
+  a move where it takes the only read of `x`.
+- **A module's locals stay owned.** The module moves each one at its last
+  use, which a view would outlive.
+- **A loop variable written from what one round declares keeps its own
+  copies.** The round's locals end before the next round reads the variable.
+- **A 16-byte view is not cheap by itself.** The first `dot` collected an
+  optional answer and copied it out at the end, and that copy read what had
+  just been written in smaller pieces: over half of the 15 s `dot` took in a
+  tokenizer compile. Each case now answers directly, 3.5 ns for an array item
+  and 4.2 ns for an object property where it was 9.0 and 9.5, and where the
+  owned read takes 14 to 26. A flat view of one tag and one word, which
+  travels in two registers, measures the same, so the nested one stays.
+- **One rule does not mean one answer.** Letting the owned read keep what
+  the view lookup answers, an `Option<ViewAny>` and then `to_any`, puts that
+  optional answer back between the lookup and `dot`: a view read took 10.5 ns
+  where it takes 3.7, and 8.8 with every reader marked for inlining. A lookup
+  generic over the form of its answer avoids the copy, and needed the same
+  marks on every reader to come near. So the two reads share the rules, as
+  functions that answer with an index or a reference, which travel in
+  registers, and each writes the form of its own answer. That measures level
+  with two copies: an array, string or constant read is the same, and an
+  object read is within the 1 ns one build differs from the next by.
+
+A profile of the tokenizer compile before and after, in seconds, taken
+before `dot` answered directly:
+
+| Where the time goes | Before | After |
+| ------------------- | -----: | ----: |
+| a property read, the chain | 17.4 | 2.4 |
+| a property read, the view | 0 | 19.3 |
+| `Any::clone` | 20.4 | 14.9 |
+| the drop of an `Any` | 26.4 | 21.6 |
+| the generated code itself | 37.6 | 24.4 |
+| everything else | 92.5 | 90.5 |
+
+The gain is the copy and the drop that no longer happen, in the VM and
+around each read in the generated code. `Any` is 32 bytes, set by the
+payloads of a function and of a bigint and not by its tags.
 
 ### Related
 
