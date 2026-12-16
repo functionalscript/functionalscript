@@ -96,8 +96,7 @@ Install FunctionalScript via npm:
 npm install -g functionalscript
 ```
 
-or run the CLI without installing it, with `npx functionalscript help` for
-stable or `npx --package=functionalscript fjs-preview help` for preview.
+or run the CLI without installing it, with `npx functionalscript help`.
 
 Then, in an empty folder:
 
