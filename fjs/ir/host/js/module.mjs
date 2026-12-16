@@ -936,7 +936,18 @@ const dataBase = 0x100
  *
  * @type {(values: readonly unknown[], data?: number, entries?: number, stringEmit?: StringEmit, scratch?: number) => Counting}
  */
-export const jsTestHost = (values, data = 0, entries = 0, stringEmit = emitA, scratch = 0) => {
+export const jsTestHost = (values, data = 0, entries = 0, stringEmit = emitA, scratch = 0) => countingHost(false, values, data, entries, stringEmit, scratch)
+
+/**
+ * The counting host of {@link jsTestHost}, and, where `contract`, the
+ * contract host's: its `own` admits a string, a bigint, an array or an
+ * object into the IR heap, as the loader admits a program's inputs (D9), and
+ * makes no host cell of a string, a bigint, an array or an object (S3, Sasha
+ * 2026-12-16); only a function of the host's stays a cell of its own.
+ *
+ * @type {(contract: boolean, values: readonly unknown[], data: number, entries: number, stringEmit: StringEmit, scratch: number) => Counting}
+ */
+const countingHost = (contract, values, data, entries, stringEmit, scratch) => {
     /** The short encodings this host may make, and the most units any of them holds. */
     const enabledTags = enabledTagsOf(stringEmit)
     const maxLen = maxEnabledLen(enabledTags)
@@ -1206,7 +1217,30 @@ export const jsTestHost = (values, data = 0, entries = 0, stringEmit = emitA, sc
         return strings([value])[0]
     }
     /**
-     * The host's `own`: {@link ownAdmitted}, where an owner of the IR's that
+     * The contract host's new owner of `value`: a string, a bigint, an array
+     * or a plain object is admitted into the IR heap in one deep pass
+     * (`deepAdmitOf`: shared items stay shared, a value that holds itself is
+     * refused with what the pass made given back), a snapshot that a later
+     * change of the host's value does not reach; a function is the host's
+     * own cell, as before; a scalar or a short string or bigint is its bits.
+     * Before `bind` finds the program's readers there is no IR heap to admit
+     * into: a value that only the IR heap holds is refused.
+     *
+     * @type {(value: unknown) => bigint}
+     */
+    const ownContract = value => {
+        const admitted = typeof value === 'string' || typeof value === 'bigint' || Array.isArray(value) || plainObject(value)
+        if (admitted && fns !== null) { return fns.admit(value) }
+        const b = make(value, true)
+        if (isRefBits(b) && !isIrValueBits(b) && kindOf(b) >= 4 && kindOf(b) <= 7) {
+            drop(b)
+            throw 'fjs:l0 host: own of a value that only the IR heap holds, before the program is bound'
+        }
+        return b
+    }
+    /**
+     * The host's `own`: {@link ownAdmitted} ({@link ownContract} on the
+     * contract host), where an owner of the IR's that
      * it admits is held by the host until its `drop` ({@link holdOwner}), so
      * that a call that traps, a throw, and the recovery after them leave it.
      * Where the root is refused, the admitted value is given back before
@@ -1215,7 +1249,7 @@ export const jsTestHost = (values, data = 0, entries = 0, stringEmit = emitA, sc
      * @type {(value: unknown) => bigint}
      */
     const ownHeld = value => {
-        const b = ownAdmitted(value)
+        const b = contract ? ownContract(value) : ownAdmitted(value)
         if (fns === null || !isIrValueBits(b) || !isRefBits(b)) { return b }
         try {
             holdOwner(b)
@@ -1596,12 +1630,13 @@ export const contractRows = ['memory', 'table', 'data_base', 'table_base', 'fn_d
  * a test name, fails to instantiate on it
  * ([split-test-host.md](./todo/split-test-host.md)). Its host-side API
  * (`own`, `read`, `drop`, `keep`, `recover`, `bind`, ...) is the test
- * host's.
+ * host's, but for `own`, which admits a string, a bigint, an array or an
+ * object into the IR heap rather than make a cell of the host's.
  *
  * @type {(values: readonly unknown[], data?: number, entries?: number, stringEmit?: StringEmit, scratch?: number) => import('../../l0/host/types.ts').ContractHost}
  */
 export const jsHost = (values, data = 0, entries = 0, stringEmit = emitA, scratch = 0) => {
-    const host = jsTestHost(values, data, entries, stringEmit, scratch)
+    const host = countingHost(true, values, data, entries, stringEmit, scratch)
     const imports = /** @type {import('../../l0/host/types.ts').ContractImports} */ (Object.freeze(Object.fromEntries(contractRows.map(k => [k, host.imports[k]]))))
     return { ...host, imports }
 }
