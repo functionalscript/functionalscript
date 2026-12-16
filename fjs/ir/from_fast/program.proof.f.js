@@ -2078,8 +2078,6 @@ export const proof = {
         assertEq(assertError(over({}, text, readOnly)), 'f: #c0: refMap is not in this slice')
         assertEq(print(withoutLinkedAny(assertOk(over({}, 'export const f = k => k\n', withBodies)))).includes('#helper.refMap'), false)
     },
-    // A record that a program boxes is the object that its literal is: a constant's, nested records too, built once
-    // where an inlined function boxes its argument twice; a record of a field that is no pure value is refused.
     widenedJoin: () => {
         // A parameter narrowed to its first value, `null`, that a `continue` in an arm of a joined `if` gives an
         // array: the narrowed body fails to lower, so the loop is lowered widened.
@@ -2167,6 +2165,8 @@ export const proof = {
         assertEq(assertError(over({}, 'export const f = o => ({ ...{ a: 1 }, [o]: 1 })', programRuntime)), 'f: an entry of an object that is not a name and its value is not in this slice')
         assertEq(assertError(over({}, 'export const f = o => ({ ...{ a: (1n + 2n).x }, a: 1 })', programRuntime)), 'f: .x of int(3, 3) is not in this slice')
     },
+    // A record that a program boxes is the object that its literal is: a constant's, nested records too, built once
+    // where an inlined function boxes its argument twice; a record of a field that is no pure value is refused.
     heapRecords: () => {
         const constant = program('const k = { a: 1, b: { c: 2 } }\nexport const f = () => k')
         assertEq(constant.includes('const #c0: any.only(object) ='), true)
