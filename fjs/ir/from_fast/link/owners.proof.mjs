@@ -54,6 +54,8 @@ const text = [
     'export const callF = o => o.f(21) + o.g[0](1)',
     '/** @type {(f: any) => any} */',
     'export const answer = f => f(0)',
+    '/** @type {(x: any) => any} */',
+    'export const adder = x => y => x + y',
 ].join('\n')
 
 /** The program, lowered over L1 with its objects in the IR heap, on the release paged heap or the debug one. @type {(debug: boolean) => WebAssembly.Module} */
@@ -274,6 +276,32 @@ const admission = {
         churn(l)
         assertEq(l.host.live().length, before)
     }),
+    // a function of the host's is the same JavaScript function wherever it comes back: `read` of its owner, `take`
+    // of an entry's result that answers it alone or from an admitted container, and `read` of that container; and
+    // `read` takes no owner, so the host's cells are back at their baseline once each owner is dropped once
+    functionSameness: onContractOnly(l => {
+        const before = l.host.live().length
+        const f = (/** @type {number} */ x) => [x, long]
+        const of = l.host.own(f)
+        assert(l.host.read(of) === f)
+        assert(l.host.read(of) === f)
+        const r = /** @type {(x: bigint) => bigint} */ (l.exports['ident'])(of)
+        assert(l.host.take(r) === f)
+        l.host.drop(r)
+        const o = l.host.own({ a: f, list: [f] })
+        const a = /** @type {(x: bigint) => bigint} */ (l.exports['getA'])(o)
+        assert(l.host.take(a) === f)
+        l.host.drop(a)
+        const read = /** @type {{ readonly a: unknown, readonly list: readonly unknown[] }} */ (l.host.read(o))
+        assert(read.a === f && read.list[0] === f)
+        churn(l)
+        assert(l.host.read(of) === f)
+        assertEq(shown(call(l, 'answer', of)[1]), shown([0, long]))
+        l.host.drop(o)
+        l.host.drop(of)
+        churn(l)
+        assertEq(l.host.live().length, before)
+    }),
     // functions of the host's in an admitted container stay the host's, called through it, and are given back with it
     functions: onContractOnly(l => {
         const before = l.host.live().length
@@ -414,6 +442,77 @@ export const proof = {
         assertEq(call(l, 'len', s)[1], '78d')
         assertEq(l.host.read(s), long)
         l.host.drop(s)
+        assertEq(capacity(l), room)
+    }),
+    // a thrown value that the host takes is the host's as a result is: it outlives the recovery after the throw
+    // and further throws, reads back the same, and its one `drop` gives its root entry back
+    thrownTaken: onAll(l => {
+        const room = capacity(l)
+        const x = l.host.own(long)
+        /** @type {bigint | null} */
+        let t = null
+        try {
+            /** @type {(x: bigint) => bigint} */ (l.exports['fail'])(x)
+        } catch (e) {
+            if (l.host.has_thrown?.() !== 1) { throw e }
+            t = assertNotNullish(l.host.thrown)()
+        }
+        const thrown = assertNotNullish(t)
+        const v = l.host.take(thrown)
+        l.host.recover()
+        churn(l)
+        assertEq(l.host.read(thrown), v)
+        l.host.drop(thrown)
+        l.host.drop(x)
+        assertEq(capacity(l), room)
+    }),
+    // where the root table is full, `take` is refused and gives back the owner it was given, as a refused `own`
+    // does: no root entry and no count is left half taken (a round of refusals grows no memory, with no recount
+    // between them to repair a count left behind), and the owners held before stay the host's
+    takeRefused: onAll(l => {
+        const memory = /** @type {WebAssembly.Memory} */ (l.host.imports.memory)
+        const room = capacity(l)
+        const big = long.repeat(10000)
+        const round = () => {
+            const s = l.host.own(big)
+            /** @type {bigint[]} */
+            const owners = []
+            try {
+                for (;;) { owners.push(l.host.own(long)) }
+            } catch { /* the root table is full */ }
+            const r = /** @type {(x: bigint) => bigint} */ (l.exports['ident'])(s)
+            /** @type {unknown} */
+            let refused = null
+            try { l.host.take(r) } catch (e) { refused = e }
+            assert(refused instanceof WebAssembly.RuntimeError)
+            for (const o of owners) { l.host.drop(o) }
+            assertEq(l.host.read(s), big)
+            l.host.drop(s)
+        }
+        round()
+        const size = memory.buffer.byteLength
+        for (let i = 0; i < 4; i += 1) { round() }
+        assertEq(memory.buffer.byteLength, size)
+        assertEq(capacity(l), room)
+    }),
+    // a function of the IR's that an entry answers is one JavaScript function for as long as the host holds it:
+    // `take`, every later `read`, and the `take` of one more owner of it with the same bits answer the same one,
+    // through throws and recovery, and it works until the last `drop`
+    irFunctionSameness: onAll(l => {
+        const room = capacity(l)
+        const x = l.host.own(2n ** 100n)
+        const r = /** @type {(x: bigint) => bigint} */ (l.exports['adder'])(x)
+        l.host.drop(x)
+        const g = /** @type {(y: bigint) => unknown} */ (l.host.take(r))
+        assert(l.host.read(r) === g)
+        const s = /** @type {(x: bigint) => bigint} */ (l.exports['ident'])(r)
+        assert(l.host.take(s) === g)
+        churn(l)
+        assert(l.host.read(r) === g)
+        l.host.drop(s)
+        assertEq(g(1n), 2n ** 100n + 1n)
+        assert(l.host.read(r) === g)
+        l.host.drop(r)
         assertEq(capacity(l), room)
     }),
 }
