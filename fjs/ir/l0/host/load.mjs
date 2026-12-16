@@ -102,7 +102,7 @@ export const loadAdmitting = factory => (compiled, values) => {
     // a module that is not a program imports `fjs:l0` view rows, which only the test host answers: on the contract host it fails to instantiate
     const { exports, host } = (isProgram(compiled) ? loadProgram(factory) : openL0(factory))(compiled, [])
     const drop = host.drop
-    const admitted = admitHostObjects(exports, host.own, values, { drop, memory: host.imports.memory })
+    const admitted = admitHostObjects(exports, host.own, values, { drop, memory: host.imports.memory, ...host.short === undefined ? {} : { short: host.short } })
     host.keep()
     return {
         exports,

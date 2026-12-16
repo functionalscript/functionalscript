@@ -50,6 +50,8 @@ const text = [
     'export const getA = o => o.a',
     '/** @type {(o: any) => any} */',
     'export const callF = o => o.f(21) + o.g[0](1)',
+    '/** @type {(f: any) => any} */',
+    'export const answer = f => f(0)',
 ].join('\n')
 
 /** The program, lowered over L1 with its objects in the IR heap, on the release paged heap or the debug one. @type {(debug: boolean) => WebAssembly.Module} */
@@ -155,6 +157,9 @@ const capacity = l => {
     return owners.length
 }
 
+/** The handle of a cell of the host's, which the host counts up as it makes cells. @type {(b: bigint) => bigint} */
+const handleOf = b => (BigInt.asUintN(64, b) >> 2n) & 0x3fff_ffff_ffffn
+
 /** A value as text, bigints too, to compare what reads back. @type {(v: unknown) => string} */
 const shown = v => JSON.stringify(v, (_, x) => typeof x === 'bigint' ? `${x}n` : x)
 
@@ -256,6 +261,22 @@ const admission = {
         l.host.drop(o)
         l.host.keep()
         assertEq(l.host.live().length, before)
+    }),
+    // no cell of the host's holds a string, a bigint, an array or an object, not even for a moment: a cell's handle
+    // is the next one the host makes, so a function owned after admissions, reads and a host function's answers
+    // gets the handle after the one owned before them
+    noCells: onContractOnly(l => {
+        const g = l.host.own(() => [long, { s: long, b: 2n ** 300n }])
+        const before = l.host.own(() => 0)
+        l.host.keep()
+        /** @type {bigint[]} */
+        const owners = [long, 2n ** 300n, -(2n ** 90n), nested(), [long, { a: long }]].map(v => l.host.own(v))
+        for (const o of owners) { call(l, 'ident', o) }
+        assertEq(shown(call(l, 'answer', g)[1]), shown([long, { s: long, b: 2n ** 300n }]))
+        churn(l)
+        const after = l.host.own(() => 1)
+        assertEq(handleOf(after), handleOf(before) + 1n)
+        for (const o of [...owners, g, before, after]) { l.host.drop(o) }
     }),
     // before the program is bound there is no IR heap: the contract host refuses a value that only it holds
     beforeBind: () => {

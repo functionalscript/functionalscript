@@ -104,7 +104,7 @@
  *
  * @module
  *
- * @import { Admitted, ArgsReaders, Counting, HostReference, IrFunctions, Scope, StringEmit } from '../../l0/host/types.ts'
+ * @import { Admitted, ArgsReaders, Counting, HostReference, IrFunctions, Scope, ShortBits, StringEmit } from '../../l0/host/types.ts'
  * @import { StringMap } from '../../../types/object/types.ts'
  */
 
@@ -322,9 +322,9 @@ const irFunctionOwnerIn = (exports, v) => {
  * the host keeps each of its values that a kept function reaches (Codex
  * P1 on #4515).
  *
- * @type {(exports: WebAssembly.Exports, readers: ArgsReaders, own: (v: unknown) => bigint, drop: (b: bigint) => void, memory: WebAssembly.Memory, read: IrFunctions['read'], caught: (e: unknown) => unknown, pin?: IrFunctions['pin']) => IrFunctions | null}
+ * @type {(exports: WebAssembly.Exports, readers: ArgsReaders, own: (v: unknown) => bigint, drop: (b: bigint) => void, memory: WebAssembly.Memory, read: IrFunctions['read'], caught: (e: unknown) => unknown, pin?: IrFunctions['pin'], short?: ShortBits | null) => IrFunctions | null}
  */
-export const irFunctionsOf = (exports, readers, own, drop, memory, read, caught, pin = () => {}) => {
+export const irFunctionsOf = (exports, readers, own, drop, memory, read, caught, pin = () => {}, short = null) => {
     const call = exportOf(exports, 'any', 'host_call')
     const root = exportOf(exports, 'heap', 'root')
     const unroot = exportOf(exports, 'heap', 'unroot')
@@ -340,7 +340,7 @@ export const irFunctionsOf = (exports, readers, own, drop, memory, read, caught,
     let fns = null
     /** @type {(v: unknown) => bigint | null} */
     let borrowedNow = () => null
-    const admit = deepAdmitOf(exports, own, drop, memory, v => irFunctionOwner(fns, v) ?? borrowedNow(v))
+    const admit = deepAdmitOf(exports, own, drop, memory, v => irFunctionOwner(fns, v) ?? borrowedNow(v), short)
     if (admit === null) { return null }
     const rooted = /** @type {(b: bigint) => number} */ (root)
     fns = {
@@ -658,11 +658,14 @@ export const exportOf = (exports, module, name) => {
  * builders.
  *
  * A function of the IR's that the host hands back is its own bits again
- * (`ownIr`, no-Rust 7c2b).
+ * (`ownIr`, no-Rust 7c2b). Where the host passes `short`, a string or a
+ * bigint that a box of its own holds is its bits, and one that does not is
+ * built in the IR heap with no cell of the host's made first (S3); without
+ * it, `own` makes one to learn which, and drops it.
  *
- * @type {(exports: WebAssembly.Exports, own: (value: unknown) => bigint, drop: (b: bigint) => void, memory: WebAssembly.Memory | undefined, ownIr?: (v: unknown) => bigint | null) => ((values: readonly unknown[]) => readonly bigint[]) | null}
+ * @type {(exports: WebAssembly.Exports, own: (value: unknown) => bigint, drop: (b: bigint) => void, memory: WebAssembly.Memory | undefined, ownIr?: (v: unknown) => bigint | null, short?: ShortBits | null) => ((values: readonly unknown[]) => readonly bigint[]) | null}
  */
-export const deepAdmitOf = (exports, own, drop, memory, ownIr = () => null) => {
+export const deepAdmitOf = (exports, own, drop, memory, ownIr = () => null, short = null) => {
     const names = ['host_string', 'host_units', 'host_dup', 'array_begin', 'array_push', 'array_seal', 'object_begin', 'object_push', 'object_seal', 'forget']
     const fs = names.map(k => exportOf(exports, 'any', k))
     if (memory === undefined || fs.some(f => f === undefined)) { return null }
@@ -682,9 +685,15 @@ export const deepAdmitOf = (exports, own, drop, memory, ownIr = () => null) => {
      * @type {(v: bigint) => bigint}
      */
     const big = v => {
-        const b = own(v)
-        if (!isRefBits(b) || bs.some(f => f === undefined)) { return b }
-        drop(b)
+        if (short !== null) {
+            const bits = short(v)
+            if (bits !== null) { return bits }
+            if (bs.some(f => f === undefined)) { return own(v) }
+        } else {
+            const b = own(v)
+            if (!isRefBits(b) || bs.some(f => f === undefined)) { return b }
+            drop(b)
+        }
         const m = v < 0n ? -v : v
         const hex = m.toString(16)
         const count = Math.ceil(hex.length / 8)
@@ -700,9 +709,14 @@ export const deepAdmitOf = (exports, own, drop, memory, ownIr = () => null) => {
     }
     /** @type {(v: string) => bigint} */
     const text = v => {
-        const b = own(v)
-        if (!isRefBits(b)) { return b }
-        drop(b)
+        if (short !== null) {
+            const bits = short(v)
+            if (bits !== null) { return bits }
+        } else {
+            const b = own(v)
+            if (!isRefBits(b)) { return b }
+            drop(b)
+        }
         const s = string(v.length)
         const ptr = Number(units(s)) >>> 0
         const bytes = new DataView(memory.buffer)
@@ -792,7 +806,7 @@ export const deepAdmitOf = (exports, own, drop, memory, ownIr = () => null) => {
  * `any.forget`, and the host's own boxes (functions) with the host's
  * `drop`.
  *
- * @type {(exports: WebAssembly.Exports, own: (value: unknown) => bigint, values: readonly unknown[], host: { readonly drop: (b: bigint) => void, readonly memory: WebAssembly.Memory | undefined }) => readonly Admitted[]}
+ * @type {(exports: WebAssembly.Exports, own: (value: unknown) => bigint, values: readonly unknown[], host: { readonly drop: (b: bigint) => void, readonly memory: WebAssembly.Memory | undefined, readonly short?: ShortBits }) => readonly Admitted[]}
  */
 export const admitHostObjects = (exports, own, values, host) => {
     const ir = exportOf(exports, 'any', 'ir_object')
@@ -800,7 +814,7 @@ export const admitHostObjects = (exports, own, values, host) => {
     const admit = /** @type {(b: bigint) => bigint} */ (ir)
     const root = /** @type {((b: bigint) => number) | undefined} */ (exportOf(exports, 'heap', 'root'))
     if (root === undefined) { throw 'fjs:l0 host: an IR object admitted where no heap.root keeps it' }
-    const deep = deepAdmitOf(exports, own, host.drop, host.memory, v => irFunctionOwnerIn(exports, v))
+    const deep = deepAdmitOf(exports, own, host.drop, host.memory, v => irFunctionOwnerIn(exports, v), host.short ?? null)
     const boxes = deep !== null ? deep(values) : values.map(v => plainObject(v) ? admit(own(v)) : own(v))
     /** @type {Admitted[]} */
     const admitted = []
@@ -985,15 +999,15 @@ const countingHost = (contract, values, data, entries, stringEmit, scratch) => {
         return h
     }
     /**
-     * The box of a value that the host makes: a cell, but for a scalar, a
-     * short string, and, where the value `enters` the program from the
-     * host, a bigint that fits short. NaNVM's own rows and `make_bigint`
-     * answer a cell for every bigint, as NaNVM's `.wasm` does, so that a
-     * program's conversion of one to short is proved here too.
+     * The bits of `value` where a box of its own holds it, a scalar or a short
+     * string, and, where the value `enters` the program from the host, a
+     * bigint that fits short: no cell is made, and no one owns them. `null`
+     * where only a cell or the IR heap holds it. Admission asks this rather
+     * than make a cell and drop it (S3).
      *
-     * @type {(value: unknown, enters?: boolean) => bigint}
+     * @type {(value: unknown, enters?: boolean) => bigint | null}
      */
-    const make = (value, enters = false) => {
+    const shortBits = (value, enters = true) => {
         if (value === undefined) { return i64(UNDEFINED) }
         if (value === null) { return i64(NULL) }
         if (value === true) { return i64(TRUE) }
@@ -1007,6 +1021,20 @@ const countingHost = (contract, values, data, entries, stringEmit, scratch) => {
             const packed = packEnabled(unitsOf(value), enabledTags)
             if (packed[0] === 'ok') { return i64(packed[1]) }
         }
+        return null
+    }
+    /**
+     * The box of a value that the host makes: a cell, but for a scalar, a
+     * short string, and, where the value `enters` the program from the
+     * host, a bigint that fits short. NaNVM's own rows and `make_bigint`
+     * answer a cell for every bigint, as NaNVM's `.wasm` does, so that a
+     * program's conversion of one to short is proved here too.
+     *
+     * @type {(value: unknown, enters?: boolean) => bigint}
+     */
+    const make = (value, enters = false) => {
+        const bits = shortBits(value, enters)
+        if (bits !== null) { return bits }
         const h = next
         next = h + 1n
         cells.set(h, { value, count: 1 })
@@ -1204,17 +1232,13 @@ const countingHost = (contract, values, data, entries, stringEmit, scratch) => {
      * @type {(value: unknown) => bigint}
      */
     const ownAdmitted = value => {
-        const b = make(value, true)
-        if (typeof value !== 'string' && typeof value !== 'bigint' || isIrValueBits(b) || !isRefBits(b)) { return b }
-        if (fns !== null) {
-            drop(b)
-            return fns.admit(value)
-        }
+        if (typeof value !== 'string' && typeof value !== 'bigint') { return make(value, true) }
+        const bits = shortBits(value)
+        if (bits !== null) { return bits }
+        if (fns !== null) { return fns.admit(value) }
         // before `bind`, a value stays the host's; a module without Any's readers (one that holds no
         // containers) admits through Any's builders where it has them
-        if (strings === null) { return b }
-        drop(b)
-        return strings([value])[0]
+        return strings === null ? make(value, true) : strings([value])[0]
     }
     /**
      * The contract host's new owner of `value`: a string, a bigint, an array
@@ -1230,13 +1254,11 @@ const countingHost = (contract, values, data, entries, stringEmit, scratch) => {
      */
     const ownContract = value => {
         const admitted = typeof value === 'string' || typeof value === 'bigint' || Array.isArray(value) || plainObject(value)
-        if (admitted && fns !== null) { return fns.admit(value) }
-        const b = make(value, true)
-        if (isRefBits(b) && !isIrValueBits(b) && kindOf(b) >= 4 && kindOf(b) <= 7) {
-            drop(b)
-            throw 'fjs:l0 host: own of a value that only the IR heap holds, before the program is bound'
-        }
-        return b
+        if (!admitted) { return make(value, true) }
+        if (fns !== null) { return fns.admit(value) }
+        const bits = shortBits(value)
+        if (bits === null) { throw 'fjs:l0 host: own of a value that only the IR heap holds, before the program is bound' }
+        return bits
     }
     /**
      * The host's `own`: {@link ownAdmitted} ({@link ownContract} on the
@@ -1545,6 +1567,7 @@ const countingHost = (contract, values, data, entries, stringEmit, scratch) => {
         },
         read: readResult,
         own: ownHeld,
+        short: value => shortBits(value),
         made: make,
         fail: value => {
             if (held !== null) { throw 'fjs:l0 host: a throw after a throw' }
@@ -1593,9 +1616,9 @@ const countingHost = (contract, values, data, entries, stringEmit, scratch) => {
                         const k = (kept.get(h) ?? 0) + by
                         if (k > 0) { kept.set(h, k) } else { kept.delete(h) }
                     }
-                })
+                }, shortBits)
             bracket = bracketOf(exports)
-            strings = fns !== null ? null : deepAdmitOf(exports, value => make(value, true), drop, memory)
+            strings = fns !== null ? null : deepAdmitOf(exports, value => make(value, true), drop, memory, undefined, shortBits)
             return readers !== null
         },
     }
