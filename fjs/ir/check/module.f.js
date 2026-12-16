@@ -117,6 +117,7 @@ import { at, empty, fromEntries, setReplace } from '../../types/ordered_map/modu
 import { asInt, bool, brandOfName, brandWidth, collect, compareIn, definedBy, equal, f64, f64c, fits, inside, int, interfacesOf, isCopy, isOwn, never, product, u, unit } from '../module.f.js'
 import { quote, show } from '../print/module.f.js'
 import { checkOwned } from './owned/module.f.js'
+import { kindCall, union, unordered } from './order/module.f.js'
 import { hostRename, memory, ref } from '../l0/module.f.js'
 import { SHORT_BIGINT, SHORT_MOST } from '../runtime/box/module.f.js'
 import { fields as stringFields } from '../runtime/string/ir.f.js'
@@ -516,6 +517,10 @@ const unsealType = (env, args) => {
     const why = unsealable(env, 'unseal', a)
     return why !== null ? error(why) : ok(carrierBits(env, a))
 }
+
+/** `release` of an owned value of a linear type that the module defines gives its bits; of others, only the pass writes it. @type {(env: _Env, args: readonly Type[]) => Result<Type, string>} */
+const releaseType = (env, [a, ...more]) => a?.[0] === 'sealed' && more.length === 0 && a[1] === env.own && unwrap(definition(env, a)).dup === undefined
+    ? ok(carrierBits(env, a)) : error(`release: only the lifetime pass releases a value, as the argument of its type's drop`)
 
 /**
  * `seal`'s type: the sealed type that it makes, which a module may write
@@ -1218,8 +1223,6 @@ const term = (env, t) => {
         }
         case 'op': {
             const [, name, xs, target] = t
-            // Only the lifetime pass releases a value, in the drop of a counted type that the module defines.
-            if (name === 'release') { return no(`release: only the lifetime pass releases a value, as the argument of its type's drop`) }
             const dup = name === 'seal' && target?.[0] === 'sealed' ? dupHook(env, target) : null
             if (dup !== null) {
                 return sealCounted(term, env, /** @type {Sealed} */ (target), dup, xs)
@@ -1240,6 +1243,7 @@ const term = (env, t) => {
                 : target !== undefined ? error(`${name} takes no range`)
                 : name === 'code_bits' ? codeBitsType(env, types)
                 : name === 'unseal' ? unsealType(env, types)
+                : name === 'release' ? releaseType(env, types)
                 : opType(name, types)
             return type[0] === 'error' ? no(type[1]) : ok([type[1], ['op', name, args[1]]])
         }
@@ -1345,6 +1349,7 @@ const term = (env, t) => {
             if (target[0] === 'loop') { return repeat(term, env, label, target[1], e) }
             const v = value(term, env, e)
             if (v[0] === 'error') { return v }
+            if (target[0] === 'open') { return ok([never, ['br', label, v[1]]]) }
             return sub(env, v[1][0], target[1]) ? ok([never, ['br', label, v[1]]])
                 : no(`${label} takes ${show(target[1])}, not ${show(v[1][0])}`)
         }
@@ -1752,104 +1757,6 @@ const checkConstant = (functions, imports, constants, own, owned) => ([name, { t
         : error(`${name}: the value is ${show(v[1][0])}, not ${show(type)}`)
 }
 
-// the order of the constants
-
-/** The names of `a`, then those of `b` that `a` does not have. @type {(a: readonly string[], b: readonly string[]) => readonly string[]} */
-const union = (a, b) => [...a, ...b.filter(x => !a.includes(x))]
-
-/**
- * The kind that a typed `match` calls, by its interface and its name, or
- * `null` where it calls none: a `match` of a sealed type tests a tag where
- * an arm before its last takes a variant, as the emitter writes it.
- *
- * @type {(imports: OrderedMap<Interface>, t: TypedTerm) => readonly [string, string] | null}
- */
-const kindCall = (imports, t) => {
-    if (t[0] !== 'match' || t[1][0][0] !== 'sealed' || t[2].slice(0, -1).every(([vs]) => vs.length === 0)) { return null }
-    const [, module, name] = t[1][0]
-    return [module, assertNotNullish(assertNotNullish(assertNotNullish(at(module)(imports)).types.find(([k]) => k === name))[1].kind)]
-}
-
-/**
- * The module's constants that a typed term reads itself, and the module's
- * functions that it calls, each once. A `call_ref` of a known `code(f)`
- * counts as a call of `f`; `code(f)` alone does not. A `match` of a type
- * that the module defines, `own`, calls its kind where it tests a tag.
- *
- * @type {(imports: OrderedMap<Interface>, own: string | null) => (x: Typed) => readonly [readonly string[], readonly string[]]}
- */
-const uses = (imports, own) => ([, t]) => {
-    const known = t[0] === 'call_ref' && t[1][1][0] === 'code' ? t[1][1][1] : null
-    const kind = kindCall(imports, t)
-    /** @type {readonly [readonly string[], readonly string[]]} */
-    const start = t[0] === 'constant' && t[1] === 'self' ? [[t[2]], []]
-        : t[0] === 'call' && t[1] === 'self' ? [[], [t[2]]]
-        : known !== null ? [[], [known]]
-        : kind !== null && kind[0] === own ? [[], [kind[1]]]
-        : [[], []]
-    return inside(t).reduce(([cs, fs], x) => {
-        const [c, f] = uses(imports, own)(x)
-        return [union(cs, c), union(fs, f)]
-    }, start)
-}
-
-/** Whether a typed term has a `call_ref` whose callee is not a known `code(f)`. @type {(x: Typed) => boolean} */
-const unresolvedCallRef = ([, t]) =>
-    (t[0] === 'call_ref' && t[1][1][0] !== 'code') || inside(t).some(unresolvedCallRef)
-
-/** The functions of the module's own whose code value a typed term takes, `code(f)`. @type {(x: Typed) => readonly string[]} */
-const codesTaken = ([, t]) => t[0] === 'code' ? [t[1]] : inside(t).flatMap(codesTaken)
-
-/**
- * The module's constants that each function reads, itself or through the
- * functions that it calls: what its body reads, then what those read, again
- * until no function reads more.
- *
- * @type {(direct: readonly (readonly [string, readonly [readonly string[], readonly string[]]])[]) => OrderedMap<readonly string[]>}
- */
-const readings = direct => {
-    /** @type {(current: OrderedMap<readonly string[]>) => OrderedMap<readonly string[]>} */
-    const grow = current => {
-        /** @type {(f: string) => readonly string[]} */
-        const of = f => assertNotNullish(at(f)(current))
-        const next = fromEntries(direct.map(([f, [, fs]]) => /** @type {const} */ ([f, fs.reduce((r, g) => union(r, of(g)), of(f))])))
-        return direct.every(([f]) => assertNotNullish(at(f)(next)).length === of(f).length) ? current : grow(next)
-    }
-    return grow(fromEntries(direct.map(([f, [cs]]) => /** @type {const} */ ([f, cs]))))
-}
-
-/**
- * Why `init` may not evaluate the constants in their order, or `null` where
- * it may: the term of each reads only the constants before it, itself or
- * through the functions that it calls. `foreign` says whether an import
- * gives the module a code.
- *
- * @type {(imports: OrderedMap<Interface>, own: string | null, foreign: boolean, constants: readonly (readonly [string, ConstantOf<Typed>])[], functions: readonly (readonly [string, FunctionOf<Typed>])[]) => string | null}
- */
-const unordered = (imports, own, foreign, constants, functions) => {
-    // An unresolved code value may run any function whose code the module
-    // takes, `code(f)`, since only such a code reaches the table's index of
-    // `code_bits` and back through `code_at`: in an initializer and in any
-    // function body, take each of them as a callee, beside the ones that it
-    // calls itself, so readings grow. An import that answers a code, or
-    // whose constant is a code, may give one that the module never takes, so
-    // then it may run any of the module's functions.
-    const all = foreign ? functions.map(([f]) => f) : [...constants.map(([, { value }]) => value), ...functions.map(([, { body }]) => body)]
-        .reduce((/** @type {readonly string[]} */ r, x) => union(r, codesTaken(x)), [])
-    /** @type {(x: Typed) => readonly [readonly string[], readonly string[]]} */
-    const deps = x => {
-        const [cs, fs] = uses(imports, own)(x)
-        return [cs, unresolvedCallRef(x) ? union(fs, all) : fs]
-    }
-    const reading = readings(functions.map(([f, { body }]) => /** @type {const} */ ([f, deps(body)])))
-    const names = constants.map(([k]) => k)
-    return constants.map(([k, { value: e }], j) => {
-        const [cs, fs] = deps(e)
-        const late = fs.reduce((r, f) => union(r, assertNotNullish(at(f)(reading))), cs).find(c => names.indexOf(c) >= j)
-        return late === undefined ? null : `${k}: ${late} is read before init evaluates it`
-    }).find(x => x !== null) ?? null
-}
-
 // the effect
 
 /** Whether a function of an interface that a module imports may fail, as the interface declares. @type {(imports: OrderedMap<Interface>, module: string, name: string) => boolean} */
@@ -2237,23 +2144,23 @@ export const check = m => {
 }
 
 /**
- * The type of a term where it stands in a function or a constant, or why
- * the checker refuses it there: for a producer that picks an operator by
- * the types of its operands, as the lowering from FAST does for `-` and
- * `===`. The label `return` takes the function's result, as in a body, and
- * a constant's term, which has no result, has no label.
+ * The checker's view of a producer's scope: why its interfaces, functions
+ * and locals do not hold together, or `null`, and its environment, whose
+ * labels are `return`, which takes the function's result, then the scope's
+ * own.
  *
- * @type {(scope: Scope) => (t: Term) => Result<Type, string>}
+ * @type {(scope: Scope) => readonly [string | null, _Env]}
  */
-export const typeOf = scope => {
+const scopeEnv = scope => {
     const name = assertNotNullish(entry(scope, 'name'))
-    const { locals, result, functions, imports, constants = [] } = scope
+    const { locals, result, functions, imports, constants = [], labels = [] } = scope
     const results = result === undefined ? [] : [result]
+    const returned = result === undefined ? empty : label_('return', ['block', result])(empty)
     /** @type {_Env} */
     const env = {
         name,
         locals: localsOf(locals),
-        labels: result === undefined ? empty : label_('return', ['block', result])(empty),
+        labels: labels.reduce((m, [k, l]) => label_(k, l)(m), returned),
         functions: fromEntries(functions),
         imports: fromEntries(imports),
         constants: fromEntries(constants),
@@ -2264,9 +2171,65 @@ export const typeOf = scope => {
         extractsCodeUnits: false,
     }
     const why = unscoped(env, imports, functions, locals.map(([, x]) => x), [...results, ...constants.map(([, x]) => x)])
+    return [why, env]
+}
+
+/** A term checked where it stands in a producer's scope. @type {(scope: Scope) => (t: Term) => Result<Typed, string>} */
+const scopeCheck = scope => {
+    const [why, env] = scopeEnv(scope)
+    return t => why !== null ? error(why) : term(env, t)
+}
+
+/**
+ * The types of the values that the `br`s to `label` in a typed term give,
+ * in their order.
+ *
+ * @type {(label: string) => (t: Typed) => readonly Type[]}
+ */
+const brsTo = label => ([, t]) => [...t[0] === 'br' && t[1] === label ? [t[2][0]] : [], ...inside(t).flatMap(brsTo(label))]
+
+/**
+ * The type of a term where it stands in a function or a constant, or why
+ * the checker refuses it there: for a producer that picks an operator by
+ * the types of its operands, as the lowering from FAST does for `-` and
+ * `===`. The label `return` takes the function's result, as in a body, and
+ * a constant's term, which has no result, has no label.
+ *
+ * @type {(scope: Scope) => (t: Term) => Result<Type, string>}
+ */
+export const typeOf = scope => {
+    const check = scopeCheck(scope)
     return t => {
-        if (why !== null) { return error(why) }
-        const r = term(env, t)
+        const r = check(t)
         return r[0] === 'error' ? r : ok(r[1][0])
     }
 }
+
+/**
+ * The types that the `br`s of a term to the open label `label` of its
+ * scope give, then the term's own: what a producer joins into the type of
+ * the `block` of that label that it puts around the term
+ * ({@link joinTypes}).
+ *
+ * @type {(scope: Scope) => (t: Term, label: string) => Result<readonly Type[], string>}
+ */
+export const exitTypes = scope => {
+    const check = scopeCheck(scope)
+    return (t, label) => {
+        const r = check(t)
+        return r[0] === 'error' ? r : ok([...brsTo(label)(r[1]), r[1][0]])
+    }
+}
+
+/**
+ * The narrowest type that holds every type of a list, as the arms of a
+ * `match` are joined, or `null` where none does.
+ *
+ * @type {(scope: Scope) => (types: readonly Type[]) => Type | null}
+ */
+export const joinTypes = scope => types => {
+    const env = scopeEnv(scope)[1]
+    return types.length === 0 ? never : joinAll(env, types)
+}
+
+

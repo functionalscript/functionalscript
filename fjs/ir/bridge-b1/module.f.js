@@ -22,7 +22,7 @@
  * @import { Binding, Definition, Emitted, Graph, Link, Plan, Reflected, Registry } from './types.ts'
  */
 
-import { assertNotNullish, assertOk } from '../../asserts/module.f.js'
+import { assert, assertNotNullish, assertOk } from '../../asserts/module.f.js'
 import { entry } from '../../types/object/entry/module.f.js'
 import { structurallySame } from '../../types/object/module.f.js'
 import { error, mapOk, ok, okThen } from '../../types/result/module.f.js'
@@ -30,7 +30,7 @@ import { check } from '../check/module.f.js'
 import { disjoint } from '../encoded-v2/module.f.js'
 import { inline } from '../inline/module.f.js'
 import { lifetime } from '../lifetime/module.f.js'
-import { definedBy, signature } from '../module.f.js'
+import { definedBy, sealed, signature, unit } from '../module.f.js'
 import { descriptor as a, provider as first } from '../providers-v3/a.f.js'
 import { descriptor as b, provider as second } from '../providers-v3/b.f.js'
 import { compose } from '../providers-v3/module.f.js'
@@ -42,23 +42,46 @@ const nameOf = x => assertNotNullish(entry(x, 'name'))
 /** The value of `key` in a list of entries, or `undefined`. @type {<T>(list: readonly (readonly [string, T])[], key: string) => T | undefined} */
 const at = (list, key) => list.find(([k]) => k === key)?.[1]
 
+/** `x`, where `names` has it; a throw otherwise. @type {(names: readonly string[], x: string) => string} */
+const assertIn = (names, x) => (assert(names.includes(x), `${x} is not among the interface's functions`), x)
+
 /**
  * The interface of the exported functions `names` of a module that defines
  * sealed types, under its defining name. A type whose `kind` is not among
- * `names` is shown without it, so an importer cannot branch on it: the
- * witness's types are uncounted packets, with no other hooks.
+ * `names` is shown without it, so an importer cannot branch on it. A
+ * counted type keeps its `dup`, `drop` and copy variants, and its hooks
+ * are shown typed, as an interface declares them, though the module's
+ * own work on the carrier's bits: `(v: T) -> T` and `(own v: T) -> unit`
+ * ([types.ts, `Defines`](../types.ts)). They must be among `names`.
  *
  * @type {(m: Module, names: readonly string[]) => Interface}
  */
-export const interfaceOf = (m, names) => ({
-    abi: assertNotNullish(definedBy(m)),
-    types: assertNotNullish(m.defines).types.map(([k, { variants, carrier, kind }]) =>
-        [k, kind !== undefined && names.includes(kind) ? { variants, carrier, kind } : { variants, carrier }]),
-    functions: names.map(f => {
-        const { params, result } = assertNotNullish(at(m.functions, f))
-        return [f, signature(params, result)]
-    }),
-})
+export const interfaceOf = (m, names) => {
+    const name = assertNotNullish(definedBy(m))
+    const { types } = assertNotNullish(m.defines)
+    /** @type {(f: string) => Signature} */
+    const typed = f => {
+        const hooked = types.find(([, { dup, drop }]) => dup === f || drop === f)
+        if (hooked === undefined) {
+            const { params, result } = assertNotNullish(at(m.functions, f))
+            return signature(params, result)
+        }
+        const [k, { dup }] = hooked
+        const t = sealed(name, k)
+        return dup === f ? signature([['v', t]], t) : signature([['v', t, 'own']], unit)
+    }
+    return {
+        abi: name,
+        types: types.map(([k, { variants, carrier, kind, dup, drop, copy }]) => [k, {
+            variants,
+            carrier,
+            ...(kind !== undefined && names.includes(kind) ? { kind } : {}),
+            ...(dup !== undefined && drop !== undefined ? { dup: assertIn(names, dup), drop: assertIn(names, drop) } : {}),
+            ...(copy !== undefined ? { copy } : {}),
+        }]),
+        functions: names.map(f => [f, typed(f)]),
+    }
+}
 
 /** A selected provider: public `make`, private bridge `bits`, and its layout. @type {(p: readonly [Module, Interface], layout: import('../encoded-v2/types.ts').Layout) => Definition} */
 export const providerOf = ([m, bridge], layout) => ({ module: m, public: interfaceOf(m, ['make']), bridge, layout })
@@ -230,7 +253,8 @@ const exportType = (w, name) => {
 /** The export names that a node's emitted module must have exactly. @type {(registry: Registry) => (id: string, m: Module) => readonly string[]} */
 const expected = registry => (id, m) => {
     const d = at(registry, id)
-    return d === undefined ? m.exports : [...d.public.functions, ...(d.bridge?.functions ?? [])].map(([f]) => f)
+    const all = d === undefined ? m.exports : [...d.public.functions, ...(d.bridge?.functions ?? [])].map(([f]) => f)
+    return all.filter((f, i) => all.indexOf(f) === i)
 }
 
 /**
