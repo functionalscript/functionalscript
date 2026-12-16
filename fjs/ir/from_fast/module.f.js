@@ -167,7 +167,7 @@
  *
  * @import { Result } from '../../types/result/types.ts'
  * @import { AstImport } from '../../compiler/ast/types.ts'
- * @import { BindingId, Block, Entry, Exit, Function as FastFunction, Item, Key, Loop, Statement, Step, Value } from '../../js/ast/types.ts'
+ * @import { BindingId, Block, Entry, Function as FastFunction, Item, Loop, Statement, Step, Value } from '../../js/ast/types.ts'
  * @import { Primitive } from '../../media/datajs/types.ts'
  * @import { Providers } from './composition/types.ts'
  * @import { ConstantOf, Fn, LoopParamOf, Module, OpName, Param, Signature, Term, Type } from '../types.ts'
@@ -181,8 +181,8 @@ import { error, mapOk, ok, okList, okThen } from '../../types/result/module.f.js
 import { typeOf } from '../check/module.f.js'
 import { any, array, builder, func, kinds, l0, object, string } from '../l0/module.f.js'
 import {
-    add, bool, br, call, cast, codeOf, collect, constant, div, eq, equal, exact, f64, f64c, false_, field, float, fn, get, if_, le, let_, lit, loop, lt,
-    make, match, mul, n, ne, neg, next, not, only, product, return_, signature, sub, terms, throw_, trap, true_, u,
+    add, bool, call, cast, codeOf, collect, constant, div, eq, equal, exact, f64, f64c, false_, field, float, fn, get, if_, le, let_, lit, loop, lt,
+    make, match, mul, n, ne, neg, next, not, only, product, signature, sub, terms, trap, true_, u,
 } from '../module.f.js'
 import { native } from '../native/module.f.js'
 import { andRow, asAny, bitwiseNotRow, boolean, complementRow, floats, inOrder, isAny, isFloat, numberRow, numeric, orRow, primitive, remainderRow, shiftLeftRow, shiftRightRow, unsignedShiftRightRow, xorRow } from './numbers/module.f.js'
