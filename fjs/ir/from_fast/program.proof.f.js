@@ -2061,6 +2061,22 @@ export const proof = {
         assertEq(assertError(over({}, text, readOnly)), 'f: #c0: refMap is not in this slice')
         assertEq(print(withoutLinkedAny(assertOk(over({}, 'export const f = k => k\n', withBodies)))).includes('#helper.refMap'), false)
     },
+    // A record that a program boxes is the object that its literal is: a constant's, nested records too, built once
+    // where an inlined function boxes its argument twice; a record of a field that is no pure value is refused.
+    heapRecords: () => {
+        const constant = program('const k = { a: 1, b: { c: 2 } }\nexport const f = () => k')
+        assertEq(constant.includes('const #c0: any.only(object) ='), true)
+        assertEq(constant.split('Any.object_begin(').length - 1, 2)
+        assertEq(assertError(over({}, 'const k = { a: 1, g: [1] }\nexport const f = () => k', programRuntime)), 'f: #c0: { a: f64c, g: any.only(array) } is not in this slice')
+        assertEq(program('const g = o => [o, o]\nexport const f = () => g({ a: 1 })').includes('Any.array_push(Any.array_push(Any.array_begin(2), #0), #0)'), true)
+        // A field of a local, boxed as `any`, and another argument beside the record, passed as it is.
+        assertEq(program('const g = (o, p) => [o, o, p]\nexport const f = a => g({ a }, a)').includes('Any.array_push(Any.array_push(Any.array_push(Any.array_begin(3), #0), #0), p0)'), true)
+        assertEq(program('const g = (o, p, q) => [o, o, p, p, q]\nexport const f = a => g({ a }, { b: a }, a)').includes('    let #1 = Any.object_seal('), true)
+        // A record that an inlined function returns, holding the argument twice, then boxed: the argument's object is
+        // built once; one whose fields the function only reads is not built.
+        assertEq(program('const g = o => ({ l: o, r: o })\nexport const f = () => [g({ a: 1 })]').split('Any.object_begin(1)').length - 1, 1)
+        assertEq(program('const g = o => o.a + o.a\nexport const f = () => g({ a: 1 })').includes('object_begin'), false)
+    },
     // The statics, which a program binds to L1's bodies, as JavaScript answers them; the host proof runs the same
     // programs as WASM. A call that gives a static's body its arguments calls the body; a read of one, or a call of
     // a variadic one, is its value or an array; an L1 without the body refuses the static.

@@ -181,7 +181,7 @@ import { error, mapOk, ok, okList, okThen } from '../../types/result/module.f.js
 import { typeOf } from '../check/module.f.js'
 import { any, array, builder, func, kinds, l0, object, string } from '../l0/module.f.js'
 import {
-    add, bool, call, cast, codeOf, collect, constant, div, eq, equal, exact, f64, f64c, false_, field, float, fn, get, if_, le, let_, lit, loop, lt,
+    add, bool, br, call, cast, codeOf, collect, constant, div, eq, equal, exact, f64, f64c, false_, field, float, fn, get, if_, le, let_, lit, loop, lt,
     make, match, mul, n, ne, neg, next, not, only, product, return_, signature, sub, terms, throw_, trap, true_, u,
 } from '../module.f.js'
 import { native } from '../native/module.f.js'
@@ -199,7 +199,7 @@ import { link, linkAny, linkBrackets, linkHeap, linkString, linkedName, nameHost
 import { show } from '../print/module.f.js'
 import { fromUnitTerm, localOf, paramsOf, tags, viewFunctions, viewTerm } from './view/module.f.js'
 import { lengthOf, logicalChoice } from '../../js/ast/module.f.js'
-import { aligned, binary, bind, calleeOf, calling, comparable, completes, condition, count, firstCast, indexed, local, loopTerm, loose, meaning, narrow, pickedOf, readsLocal, returned, same, sameTerm, sequence, unary, unwrapped, viaL1 } from './flow/module.f.js'
+import { aligned, binary, bind, calleeOf, calling, comparable, completes, condition, count, firstCast, holding, indexed, left, local, loopTerm, loose, meaning, outOf, narrow, pickedOf, readsLocal, recordsIn, returned, same, sameTerm, sequence, unary, unwrapped, viaL1 } from './flow/module.f.js'
 
 /** The static functions that are operators of the IR. @type {(id: string) => OpName | null} */
 const staticOp = id => id === 'Math.sqrt' ? 'sqrt' : id === 'Math.abs' ? 'abs' : null
@@ -248,9 +248,46 @@ const isTransfer = t => {
     return x[0] === 'br' || x[0] === 'trap'
 }
 
-/** @type {(lowerValue: _LowerValue, lowerBlock: _LowerBlock, scope: _Scope, c: Value, a: Block, b: Block, tail: _Tail) => Result<Term, string>} */
-const choice = (lowerValue, lowerBlock, scope, c, a, b, tail) => {
-    const parts = okList([lowerValue(scope, c), lowerBlock(lowerValue, scope, a, tail), lowerBlock(lowerValue, scope, b, tail)])
+/**
+ * A record of pure fields, as a Containers object: each field boxed as a
+ * value of `any`, and a field that is itself such a record an object too.
+ * Else `null`: a field that does something, or one that no value of `any`
+ * holds.
+ *
+ * @type {(scope: _Scope, x: Term) => Term | null}
+ */
+const objectOfRecord = (scope, x) => {
+    if (x[0] !== 'make') {
+        const t = typeOf(scope.ir)(x)
+        // A record that a term reads, such as a local, is refused: boxed at each read, it would be a new object each
+        // time, where JavaScript's is the same one.
+        return t[0] === 'error' || !isPure(x) || t[1][0] === 'product' ? null : asAny(t[1], x)
+    }
+    const fields = x[1].map(([k, v]) => /** @type {const} */ ([k, objectOfRecord(scope, v)]))
+    if (fields.some(([, v]) => v === null)) { return null }
+    const how = objectBuilderOf(scope.ir.imports)
+    return how.seal(fields.reduce(
+        (b, [k, v]) => how.put(b, lit(string, k), /** @type {Term} */ (v)),
+        how.begin(n(BigInt(fields.length))),
+    ), 'object')
+}
+
+/**
+ * A term of type `t` boxed as a value of `any`: as `asAny` boxes it, and in
+ * a program a record of pure fields as the object that the literal is.
+ *
+ * @type {(scope: _Scope, t: Type, x: Term) => Term | null}
+ */
+const anyOf = (scope, t, x) => asAny(t, x) ?? (t[0] === 'product' && linking(scope) ? objectOfRecord(scope, x) : null)
+
+/**
+ * An `if` of the condition `c` whose arms are the terms that `a` and `b`
+ * lower, aligned to one type unless one of them transfers.
+ *
+ * @type {(lowerValue: _LowerValue, scope: _Scope, c: Value, a: () => Result<Term, string>, b: () => Result<Term, string>) => Result<Term, string>}
+ */
+const choiceOf = (lowerValue, scope, c, a, b) => {
+    const parts = okList([lowerValue(scope, c), a(), b()])
     if (parts[0] === 'error') { return parts }
     const [, test, x, y] = [null, parts[1][0], parts[1][1], parts[1][2]]
     const cond = condition(scope, test)
@@ -258,6 +295,12 @@ const choice = (lowerValue, lowerBlock, scope, c, a, b, tail) => {
     const [left, right] = aligned(scope, x, y)
     return ok(if_(cond, left, right))
 }
+
+/** @type {(lowerValue: _LowerValue, lowerBlock: _LowerBlock, scope: _Scope, c: Value, a: Block, b: Block, tail: _Tail) => Result<Term, string>} */
+const choice = (lowerValue, lowerBlock, scope, c, a, b, tail) =>
+    choiceOf(lowerValue, scope, c, () => lowerBlock(lowerValue, scope, a, tail), () => lowerBlock(lowerValue, scope, b, tail))
+
+// loops and inlined functions
 
 /**
  * A function that a function defines, `b`: inlined where it is called. In
@@ -281,6 +324,9 @@ const defineFunction = (lowerValue, scope, b, f, rest) => {
     if (body[0] === 'error') { return body }
     return ok(readsLocal(name)(body[1]) ? let_(name, made[1], body[1]) : body[1])
 }
+
+/** Whether a block ends by yielding no value. @type {(b: Block) => boolean} */
+const yieldsNone = ({ exit }) => exit[0] === 'yield' && exit[1].length === 0
 
 /** @type {(lowerValue: _LowerValue, lowerBlock: _LowerBlock, scope: _Scope, s: Statement, tail: _Tail, rest: (scope: _Scope) => Result<Term, string>) => Result<Term, string>} */
 const statement = (lowerValue, lowerBlock, scope, s, tail, rest) => {
@@ -306,12 +352,31 @@ const statement = (lowerValue, lowerBlock, scope, s, tail, rest) => {
             const [, results, b] = s
             // A block that never completes ends its block, and what follows it is never reached.
             if (!completes(b)) { return lowerBlock(lowerValue, scope, b, tail) }
+            // A block of no results that completes: its statements, then what follows it.
+            if (results.length === 0 && yieldsNone(b)) { return sequence(statement, lowerValue, lowerBlock, scope, b.statements, tail, rest) }
             return results.length !== 1 ? no(`a statement with ${count(results.length, 'result')} is not in this slice`)
                 : bind(scope, results[0], lowerBlock(lowerValue, scope, b, ['value']), rest)
         }
         case 'if': {
             const [, results, c, a, b] = s
             if (!completes(a) && !completes(b)) { return choice(lowerValue, lowerBlock, scope, c, a, b, tail) }
+            if (results.length === 0 && [a, b].every(arm => completes(arm) && yieldsNone(arm))) {
+                // An `if` of no results whose arms both go on: a term of nothing, where any other exit of an arm leaves it, a
+                // `break` the block around its loop, and what follows it is lowered once, after it.
+                /** @type {(arm: Block) => () => Result<Term, string>} */
+                const armOf = arm => () => sequence(statement, lowerValue, lowerBlock, scope, arm.statements, ['value'], () => ok(make([])))
+                const x = choiceOf(lowerValue, scope, c, armOf(a), armOf(b))
+                return x[0] === 'error' ? x : bindTerm(scope, x[1], next => rest(next))
+            }
+            if (results.length === 0 && [a, b].every(arm => !completes(arm) || yieldsNone(arm))) {
+                // An `if` of no results: an arm that completes goes on with what follows the `if`, in its tail,
+                // and one that does not ends where `tail` says. What follows is lowered once for each arm that completes.
+                /** @type {(arm: Block) => () => Result<Term, string>} */
+                const armOf = arm => () => completes(arm)
+                    ? sequence(statement, lowerValue, lowerBlock, scope, arm.statements, tail, rest)
+                    : lowerBlock(lowerValue, scope, arm, tail)
+                return choiceOf(lowerValue, scope, c, armOf(a), armOf(b))
+            }
             return results.length !== 1 ? no(`a statement with ${count(results.length, 'result')} is not in this slice`)
                 : bind(scope, results[0], choice(lowerValue, lowerBlock, scope, c, a, b, ['value']), rest)
         }
@@ -344,8 +409,7 @@ const exitTerm = (lowerValue, scope, exit, tail) => {
             const r = lowerValue(scope, exit[2])
             return r[0] === 'error' ? r
                 : tail[0] === 'return' ? ok(returned(scope, r[1]))
-                : scope.inlining.length > 0 ? no('a return before the end of a function that is inlined is not in this slice')
-                : ok(return_(returned(scope, r[1])))
+                : ok(scope.returnTo !== undefined ? br(scope.returnTo, r[1]) : return_(returned(scope, r[1])))
         }
         case 'continue': {
             const [, target, vs] = exit
@@ -356,8 +420,11 @@ const exitTerm = (lowerValue, scope, exit, tail) => {
         }
         case 'break': {
             const [, target, vs] = exit
-            return tail[0] === 'loop' && tail[1] === target ? lowerValue(scope, vs[0])
-                : no("a break before the end of its loop's body is not in this slice")
+            if (tail[0] === 'loop' && tail[1] === target) { return lowerValue(scope, vs[0]) }
+            // Before the end of its loop's body, a break leaves the block around the loop.
+            const l = scope.loops.find(([t]) => t === target)
+            if (l === undefined) { return no("a break before the end of its loop's body is not in this slice") }
+            return mapOk(/** @type {(x: Term) => Term} */ (x => br(outOf(l[1]), x)))(lowerValue(scope, vs[0]))
         }
         case 'throw': {
             if (!scope.ir.imports.some(([k]) => k === 'Functions')) { return no('a throw is a call of Functions, which a module lowered without the runtime does not import') }
@@ -396,8 +463,11 @@ const inlineTerms = (lowerValue, scope, f, xs, resolve) => {
         return m[0] === 'error' ? no(m[1]) : ok(/** @type {const} */ ([binding, m[1]]))
     }))
     if (captured[0] === 'error') { return captured }
-    return block(lowerValue, {
+    // A `return` before the end of the body leaves the block around it.
+    const returnTo = `#r${scope.depth}`
+    const body = block(lowerValue, {
         ...scope,
+        ir: { ...scope.ir, labels: [...scope.ir.labels ?? [], [returnTo, ['open']]] },
         bindings: [
             ...scope.bindings,
             ...captured[1],
@@ -405,7 +475,25 @@ const inlineTerms = (lowerValue, scope, f, xs, resolve) => {
             ...(f.rest === null ? [] : [/** @type {const} */ ([f.rest, argument(xs[Number(f.parameters.length)])])]),
         ],
         inlining: [f, ...scope.inlining],
+        returnTo,
     }, f.body, ['return'])
+    return okThen(left(scope, returnTo, 'an inlined function whose returns before the end of its body'))(body)
+}
+
+/**
+ * The arguments of an inlined call, where a program builds a record
+ * literal among them as an object: each such object built once, in a
+ * local, so that each use of its parameter is the same object, as in
+ * JavaScript, and not a new one boxed at each use.
+ *
+ * @type {(s: _Scope, xs: readonly Term[], next: (s: _Scope, xs: readonly Term[]) => Result<Term, string>) => Result<Term, string>}
+ */
+const objectsOnce = (s, xs, next) => {
+    // Only a program boxes a record as an object, and only a program's inlined calls come here.
+    const j = xs.findIndex(x => x[0] === 'make' && objectOfRecord(s, x) !== null)
+    if (j < 0) { return next(s, xs) }
+    const o = /** @type {Term} */ (objectOfRecord(s, xs[Number(j)]))
+    return pure(s, o, (t, r) => objectsOnce(t, [...xs.slice(0, j), r, ...xs.slice(j + 1)], next))
 }
 
 /**
@@ -441,19 +529,31 @@ const inline = (lowerValue, scope, f, vs, resolve) => {
     // `undefined`; an argument past the parameters is lowered where it
     // stands, and stands for none of them.
     const given = [...vs, ...f.parameters.slice(vs.length).map(() => undefined)]
-    return settled(lowerValue, scope, given, (s, xs) => {
+    /** The body applied to the arguments `xs`, lowered in `s`. @type {(s: _Scope, xs: readonly Term[]) => Result<Term, string>} */
+    const applied = (s, xs) => {
         if (f.rest === null) { return inlineTerms(lowerValue, s, f, xs, resolve) }
         // The rest parameter is an array of the arguments past the others, each a value of `any`, built once.
         const typed = okList(xs.slice(p).map(x => typeOf(s.ir)(x)))
         if (typed[0] === 'error') { return typed }
         const boxed = okList(typed[1].map((t, k) => {
-            const y = asAny(t, xs[Number(p + k)])
+            const y = anyOf(s, t, xs[Number(p + k)])
             return y === null ? no(`an item of a rest parameter is a value of any, and item ${k} is ${show(t)}`) : ok(y)
         }))
         if (boxed[0] === 'error') { return boxed }
         const how = arrayBuilderOf(s.ir.imports)
         const rest = how.seal(boxed[1].reduce((b, x) => how.put(b, x), how.begin(n(BigInt(boxed[1].length)))), 'array')
         return pure(s, rest, (t, r) => inlineTerms(lowerValue, t, f, [...xs.slice(0, p), r], resolve))
+    }
+    return settled(lowerValue, scope, given, (s, xs) => {
+        const plain = applied(s, xs)
+        if (plain[0] === 'error' || !linking(s)) { return plain }
+        // A record literal, or one among its fields, boxed at more than one use or in a loop, or held whole at more
+        // than one, where a later use may box each, is built as its object once instead.
+        const twice = xs.some(x => recordsIn(x).some(r => {
+            const o = objectOfRecord(s, r)
+            return o !== null && (holding(o)(plain[1]) > 1 || holding(r)(plain[1]) > 1)
+        }))
+        return twice ? objectsOnce(s, xs, applied) : plain
     })
 }
 
@@ -668,7 +768,7 @@ const boxedParts = (s, parts, what) => okList(parts.map(([many, x], k) => {
     if (many) { return ok(/** @type {_Part} */ ([many, x])) }
     const t = typeOf(s.ir)(x)
     if (t[0] === 'error') { return t }
-    const y = asAny(t[1], x)
+    const y = anyOf(s, t[1], x)
     return y === null ? refuse(s)(`${what} is a value of any, and part ${k} is ${show(t[1])}`) : ok(/** @type {_Part} */ ([false, y]))
 }))
 
@@ -803,7 +903,7 @@ const arrayOf = (lowerValue, scope, items) => {
         const typed = okList(xs.map(x => typeOf(s.ir)(x)))
         if (typed[0] === 'error') { return typed }
         const boxed = okList(typed[1].map((t, i) => {
-            const y = asAny(t, xs[Number(i)])
+            const y = anyOf(s, t, xs[Number(i)])
             return y === null ? no(`an item of an array is a value of any, and item ${i} is ${show(t)}`) : ok(y)
         }))
         if (boxed[0] === 'error') { return boxed }
@@ -870,7 +970,7 @@ const callOf = (lowerValue, scope, lowered, callee, items) => {
         const c = calling(s, f, ft)
         if (c[0] === 'error') { return c }
         const boxed = okList(ats.map((t, i) => {
-            const y = asAny(t, xs[Number(i)])
+            const y = anyOf(s, t, xs[Number(i)])
             return y === null ? no(`an argument of a call is a value of any, and argument ${i} is ${show(t)}`) : ok(y)
         }))
         if (boxed[0] === 'error') { return boxed }
@@ -902,7 +1002,7 @@ const boxedFor = (scope, name, xs) => {
     return s === undefined ? xs : xs.map((x, k) => {
         const p = s[1].params[Number(k)]
         const t = p === undefined || !isAny(p[1]) ? null : typeOf(scope.ir)(x)
-        return t === null || t[0] === 'error' ? x : asAny(t[1], x) ?? x
+        return t === null || t[0] === 'error' ? x : anyOf(scope, t[1], x) ?? x
     })
 }
 
@@ -1566,6 +1666,7 @@ const lowerClosure = ({ functions, imports, constants, closureOf }, module) => (
     return ok([c.code, fn(params, any, items.reduceRight((x, t, k) => let_(names[Number(k)], t, x), inner))])
 }
 
+
 /**
  * A constant of the module, named `name`: the term of the value that a
  * module-level definition gives, which reads the module's bindings itself,
@@ -1597,9 +1698,17 @@ const lowerConstant = ({ functions, imports, constants, closureOf }, capture, im
     if (x[0] === 'error') { return x }
     const t = typeOf(scope.ir)(x[1])
     if (t[0] === 'error') { return t }
-    const read = typeOf({ name, locals: [], functions, imports, constants: [[name, t[1]]] })(constant('self', name))
-    return read[0] === 'error' ? read : ok([name, { type: t[1], value: x[1] }])
+    const readOf = (/** @type {Type} */ type) => typeOf({ name, locals: [], functions, imports, constants: [[name, type]] })(constant('self', name))
+    const read = readOf(t[1])
+    if (read[0] === 'ok') { return ok([name, { type: t[1], value: x[1] }]) }
+    // A record that a term could not read: in a program, the object of the heap that the literal is.
+    const o = linking(scope) ? objectOfRecord(scope, x[1]) : null
+    if (o === null) { return read }
+    /** @type {(ot: Type) => Result<readonly [string, ConstantOf<Term>], string>} */
+    const constantOf = ot => mapOk(() => /** @type {const} */ ([name, { type: ot, value: o }]))(readOf(ot))
+    return okThen(constantOf)(typeOf(scope.ir)(o))
 }
+
 
 /** The module's own constants that a term reads. @type {(t: Term) => readonly string[]} */
 const reads = collect(t => t[0] === 'constant' && t[1] === 'self' ? [t[2]] : [])
