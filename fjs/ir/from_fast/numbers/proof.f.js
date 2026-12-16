@@ -13,7 +13,7 @@ import { any, l0, string } from '../../l0/module.f.js'
 import { native as rows } from '../../native/module.f.js'
 import { add, bool, call, constant, eq, f64, f64c, false_, get, if_, int, let_, lit, loop, lt, match, n, only, sealed, sub, trap, true_, u } from '../../module.f.js'
 import {
-    asAny, boolean, depthAfter, floats, inOrder, isAny, isFloat, numberOps, numbered, numberPath, numberRow, numeric, primitive, remainderRow, shiftRightRow, andRow,
+    asAny, boolean, depthAfter, floats, inOrder, isAny, isFloat, numberOps, numbered, numberPath, numberRow, numeric, primitive, remainderRow, shiftRightRow, andRow, shiftLeftRow, bitwiseNotRow,
 } from './module.f.js'
 
 /** A scope of the lowering at a depth, with locals of these types. @type {(depth: number, locals: readonly Param[]) => _Scope} */
@@ -101,6 +101,9 @@ export const proof = {
         assertEq(shift.includes('shr') && shift.includes('numberShiftRight'), true)
         const both = words(assertOk(andRow([get('a'), get('b')])))
         assertEq(both.includes('and') && both.includes('numberAnd'), true)
+        // `<<` calls its native row with both operands, and `~` the row of `^` with its operand and `-1`.
+        assertStructurallySame(assertOk(shiftLeftRow([get('a'), get('b')])), call('Native', 'numberShiftLeft', [get('a'), get('b')]))
+        assertStructurallySame(assertOk(bitwiseNotRow([get('a')])), call('Native', 'numberXor', [get('a'), lit(f64, -1)]))
     },
     remainderRow: () => {
         const term = assertOk(remainderRow([get('left'), get('right')]))
