@@ -17,16 +17,19 @@ export type Reason = string
 /**
  * A fact of a module:
  * - a site: its id, its function, its named fields in order, what each shows, whether it has only named fields,
- *   and its literal, by which the lowering's decision for it is found;
+ *   its literal, by which the lowering's decision for it is found, the path of FAST of that literal, and its
+ *   context (`''`: the root);
  * - a copy of a node's values into another;
  * - a load of a field of what a node holds (`null`: a computed key) into a node;
- * - a sink, where a value must be one of `any`.
+ * - a sink, where a value must be one of `any`;
+ * - a demand for the body of a function (by its key) in a context, which `factsOf` replaces by those facts.
  */
 export type Fact =
-    | readonly ['site', string, string, readonly string[], readonly Kind[], boolean, readonly Entry<Value>[]]
+    | readonly ['site', string, string, readonly string[], readonly Kind[], boolean, readonly Entry<Value>[], string, string]
     | readonly ['copy', string, string]
     | readonly ['load', string, string | null, string]
     | readonly ['sink', string, Reason, string]
+    | readonly ['demand', string, string]
 
 export type Solved = {
     /** Each node's points-to set, sorted; `⊤` for something unknown. */
@@ -46,6 +49,8 @@ export type SiteReport = {
     readonly site: string
     readonly fn: string
     readonly context: string
+    /** The path of FAST of the site's literal: one for all its contexts. */
+    readonly literal: string
     readonly keys: readonly string[]
     readonly proposed: 'product' | 'object'
     readonly reason: Reason | null

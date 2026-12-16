@@ -7,9 +7,15 @@
  * ([the design](../../../../doc/sasha-gil/ir/d1-shadow.md)).
  *
  * The analysis is an inclusion-based points-to analysis, field-sensitive
- * over the sites' fields and context-insensitive (k = 0): a function that
- * the lowering inlines has one set of parameter and result nodes for all
- * its calls. A function that it does not inline (an export, a function
+ * over the sites' fields and sensitive to the last `k` calls that the
+ * lowering inlines (a call string): a function that the lowering inlines
+ * is analysed once for each context in which it is called, its literals
+ * sites of that context, as the lowering lowers it once for each call. A
+ * context is the paths of those calls, joined by `|`; the root context is
+ * `''`. With `k = 0` every inlined function has one context. The bindings
+ * that a capture defines are of no context: what a function captures is
+ * read where it is defined, which a call string of its callers does not
+ * name. A function that it does not inline (an export, a function
  * that calls itself, a member of a group, a function used as a value) is
  * a boundary of `any`: what it is given and what it gives are sinks and
  * unknown values. Every unknown value is `⊤`, which never justifies a
@@ -25,6 +31,7 @@
 
 import { at, entries as mapEntries, setReplace } from '../../../types/ordered_map/module.f.js'
 import { toArray } from '../../../types/list/alt/module.f.js'
+import { reverse } from '../../../types/list/module.f.js'
 import { union as sortedUnion } from '../../../types/sorted_set/module.f.js'
 import { cmp } from '../../../types/string/module.f.js'
 
@@ -40,11 +47,23 @@ export const functionKey = f => `f${f.target.index}${f.target.member === undefin
 /** The node of a field slot of a site. @type {(site: string, key: string) => string} */
 export const slotOf = (site, key) => `${site}.${key}`
 
-/** The node of a binding. @type {(b: BindingId) => string} */
-const bindingNode = b => `b${b}`
+/** A node of a context: `name` itself in the root context. @type {(name: string, ctx: string) => string} */
+export const inContext = (name, ctx) => ctx === '' ? name : `${name}@${ctx}`
 
-/** The result node of a function that the lowering inlines. @type {(f: string) => string} */
-const resultNode = f => `${f}.result`
+/** The context of a call at `path` from `ctx`: its last `k` calls. @type {(k: number, ctx: string, path: string) => string} */
+export const calledFrom = (k, ctx, path) => k === 0 ? '' : [...(ctx === '' ? [] : ctx.split('|')), path].slice(-k).join('|')
+
+/** The path of FAST that a path of a context names. @type {(path: string) => string} */
+export const literalOf = path => {
+    const i = path.indexOf('§')
+    return i < 0 ? path : path.slice(i + 1)
+}
+
+/** The start of the paths of a context. @type {(ctx: string) => string} */
+const prefixOf = ctx => ctx === '' ? '' : `${ctx}§`
+
+/** The result node of a function that the lowering inlines, in a context. @type {(f: string, ctx: string) => string} */
+const resultNode = (f, ctx) => inContext(`${f}.result`, ctx)
 
 /** The kind of a field's value that a site's literal shows, or `unknown`. @type {(v: Value) => Kind} */
 const kindOf = v => typeof v === 'number' ? 'number'
@@ -139,6 +158,20 @@ const valueReads = root => {
     return walk(root, false)
 }
 
+/** Every function of FAST, at any depth. @type {(root: unknown) => readonly FastFunction[]} */
+const allFunctions = root => {
+    /** @type {(x: unknown) => readonly FastFunction[]} */
+    const walk = x => isNode(x, 'function') ? [/** @type {FastFunction} */ (/** @type {readonly unknown[]} */ (x)[1]), ...walk(/** @type {readonly unknown[]} */ (x)[1])] : childrenOf(x).flatMap(walk)
+    return walk(root)
+}
+
+/** The bindings that captures define. @type {(root: unknown) => readonly BindingId[]} */
+const captureBindings = root => {
+    /** @type {(x: any) => readonly BindingId[]} */
+    const walk = x => [...(typeof x === 'object' && x !== null && !(x instanceof Array) && 'binding' in x && 'value' in x ? [x.binding] : []), ...childrenOf(x).flatMap(walk)]
+    return walk(root)
+}
+
 /**
  * Each function of FAST that is a value where it stands, not a `define`:
  * an argument, an item, a field, a result.
@@ -166,11 +199,11 @@ const anonymousValues = root => {
  * The facts of a module of normalized FAST: the sites, the copies of
  * values from node to node, the reads of fields, and the sinks, where a
  * value must be one of `any`. `exported` are the bindings that the module
- * exports.
+ * exports; `depth` is the length of the call strings (`0`: one context).
  *
- * @type {(module: Block, exported: readonly BindingId[]) => readonly Fact[]}
+ * @type {(module: Block, exported: readonly BindingId[], depth?: number) => readonly Fact[]}
  */
-export const factsOf = (module, exported) => {
+export const factsOf = (module, exported, depth = 0) => {
     const defined = definedFunctions(module)
     /** @type {(xs: readonly (readonly [string, unknown])[]) => OrderedMap<unknown>} */
     const mapOf = xs => xs.reduce((m, [k, v]) => setReplace(k)(v)(m), /** @type {OrderedMap<unknown>} */ (null))
@@ -195,6 +228,12 @@ export const factsOf = (module, exported) => {
     const escaping = mapOf(defined.flatMap(([b, f]) => at(`${b}`)(exportedSet) !== null || at(`${b}`)(reads) !== null ? [/** @type {const} */ ([functionKey(f), true])] : []))
     /** The bindings that the module defines: the lowering reads each as a constant, never from a frame. */
     const moduleBindings = mapOf(module.statements.flatMap(x => x[0] === 'define' ? [/** @type {const} */ ([`${x[1]}`, true])] : []))
+    const shared = mapOf(captureBindings(module).map(b => /** @type {const} */ ([`${b}`, true])))
+    /** The node of a binding in a context: a capture's binding is of none. @type {(b: BindingId, ctx: string) => string} */
+    const bindingNode = (b, ctx) => at(`${b}`)(shared) !== null ? `b${b}` : inContext(`b${b}`, ctx)
+    const byKey = /** @type {OrderedMap<FastFunction>} */ (mapOf(allFunctions(module).map(f => /** @type {const} */ ([functionKey(f), f]))))
+    /** A demand for the facts of a function's body in a context. @type {(f: FastFunction, ctx: string) => Fact} */
+    const demand = (f, ctx) => ['demand', functionKey(f), ctx]
     /** The function of FAST that a binding names, through its aliases. @type {(b: BindingId) => FastFunction | null} */
     const functionNamed = b => at(`${root(b)}`)(functions)
     /** Whether the lowering inlines each call of `f`: it calls no one of its own, is in no group, is no export and no value. @type {(f: FastFunction) => boolean} */
@@ -209,101 +248,101 @@ export const factsOf = (module, exported) => {
      * The facts of a value at `path`, and the node that holds it. `fn` is
      * the key of the function that the value is in.
      *
-     * @type {(v: Value, path: string, fn: string) => readonly [string, readonly Fact[]]}
+     * @type {(v: Value, path: string, fn: string, ctx: string) => readonly [string, readonly Fact[]]}
      */
-    const value = (v, path, fn) => {
+    const value = (v, path, fn, ctx) => {
         if (!(v instanceof Array)) { return [otherNode, []] }
         switch (v[0]) {
-            case 'ref': { return [bindingNode(v[1]), []] }
+            case 'ref': { return [bindingNode(v[1], ctx), []] }
             case 'object': {
                 const entries = /** @type {readonly Entry<Value>[]} */ (v[1])
                 const named = entries.flatMap(e => e[0] === ':' && typeof e[1] === 'string' ? [/** @type {const} */ ([e[1], e[2]])] : [])
                 const site = path
                 const parts = entries.map((e, k) => {
                     if (e[0] === '...') {
-                        const [n, fs] = value(e[1], `${path}.${k}`, fn)
+                        const [n, fs] = value(e[1], `${path}.${k}`, fn, ctx)
                         return [...fs, sink(n, 'spread', `${site}: a spread into its literal`)]
                     }
-                    const [kn, kfs] = typeof e[1] === 'string' ? [null, []] : value(e[1], `${path}.${k}k`, fn)
-                    const [n, fs] = value(e[2], `${path}.${k}`, fn)
+                    const [kn, kfs] = typeof e[1] === 'string' ? [null, []] : value(e[1], `${path}.${k}k`, fn, ctx)
+                    const [n, fs] = value(e[2], `${path}.${k}`, fn, ctx)
                     return typeof e[1] === 'string'
                         ? [...fs, copy(n, slotOf(site, e[1]))]
                         : [...kfs, ...fs, sink(n, 'computed-key', `${site}: a value under a computed key`), ...(kn === null ? [] : [sink(kn, 'operand', `${site}: a computed key`)])]
                 })
                 const exact = named.length === entries.length
                 return [site, [
-                    ['site', site, fn, named.map(([k]) => k), named.map(([, x]) => kindOf(x)), exact, entries],
+                    ['site', site, fn, named.map(([k]) => k), named.map(([, x]) => kindOf(x)), exact, entries, literalOf(path), ctx],
                     ...parts.flat(),
                 ]]
             }
-            case 'array': { return items(/** @type {readonly Item<Value>[]} */ (v[1]), path, fn, 'array-item', `${path}: an item of an array`, true) }
+            case 'array': { return items(/** @type {readonly Item<Value>[]} */ (v[1]), path, fn, ctx, 'array-item', `${path}: an item of an array`, true) }
             case '.': case '?.': {
-                const [b, bfs] = value(v[1], `${path}.r`, fn)
-                const [k, kfs] = key(/** @type {Key<Value>} */ (v[2]), `${path}.k`, fn)
+                const [b, bfs] = value(v[1], `${path}.r`, fn, ctx)
+                const [k, kfs] = key(/** @type {Key<Value>} */ (v[2]), `${path}.k`, fn, ctx)
                 // A product has no field that a key known only when the program runs selects: its base is an object.
                 const read = /** @type {readonly Fact[]} */ ([['load', b, k, path], ...(k === null ? [sink(b, 'computed-read', `${path}: a read of a computed key`)] : [])])
                 if (v.length === 3) { return [path, [...bfs, ...kfs, ...read]] }
-                const [n, sfs] = step(/** @type {Step<Value>} */ (v[3]), path, `${path}.s`, fn)
+                const [n, sfs] = step(/** @type {Step<Value>} */ (v[3]), path, `${path}.s`, fn, ctx)
                 return [n, [...bfs, ...kfs, ...read, ...sfs]]
             }
-            case '()': { return callOf(v[1], /** @type {readonly Item<Value>[]} */ (v[2]), path, fn) }
+            case '()': { return callOf(v[1], /** @type {readonly Item<Value>[]} */ (v[2]), path, fn, ctx) }
             case '?.()': {
-                const [c, cfs] = value(v[1], `${path}.c`, fn)
-                const [, afs] = items(/** @type {readonly Item<Value>[]} */ (v[2]), `${path}.a`, fn, 'call-arg-unknown', `${path}: an argument of a guarded call`, false)
+                const [c, cfs] = value(v[1], `${path}.c`, fn, ctx)
+                const [, afs] = items(/** @type {readonly Item<Value>[]} */ (v[2]), `${path}.a`, fn, ctx, 'call-arg-unknown', `${path}: an argument of a guarded call`, false)
                 const own = [...cfs, sink(c, 'operand', `${path}: a callee`), ...afs, copy(otherNode, path)]
                 if (v.length === 3) { return [path, own] }
-                const [n, sfs] = step(/** @type {Step<Value>} */ (v[3]), path, `${path}.s`, fn)
+                const [n, sfs] = step(/** @type {Step<Value>} */ (v[3]), path, `${path}.s`, fn, ctx)
                 return [n, [...own, ...sfs]]
             }
             case '?:': {
-                const [c, cfs] = value(v[1], `${path}.t`, fn)
-                const [a, afs] = value(v[2], `${path}.a`, fn)
-                const [b, bfs] = value(v[3], `${path}.b`, fn)
+                const [c, cfs] = value(v[1], `${path}.t`, fn, ctx)
+                const [a, afs] = value(v[2], `${path}.a`, fn, ctx)
+                const [b, bfs] = value(v[3], `${path}.b`, fn, ctx)
                 return [path, [...cfs, sink(c, 'operand', `${path}: a condition`), ...afs, ...bfs, copy(a, path), copy(b, path)]]
             }
             case '&&': case '||': case '??': {
-                const [a, afs] = value(v[1], `${path}.a`, fn)
-                const [b, bfs] = value(v[2], `${path}.b`, fn)
+                const [a, afs] = value(v[1], `${path}.a`, fn, ctx)
+                const [b, bfs] = value(v[2], `${path}.b`, fn, ctx)
                 return [path, [...afs, ...bfs, copy(a, path), copy(b, path)]]
             }
             case '===': case '!==': {
-                const [a, afs] = value(v[1], `${path}.a`, fn)
-                const [b, bfs] = value(v[2], `${path}.b`, fn)
+                const [a, afs] = value(v[1], `${path}.a`, fn, ctx)
+                const [b, bfs] = value(v[2], `${path}.b`, fn, ctx)
                 return [otherNode, [...afs, ...bfs, sink(a, 'identity-compare', `${path}: ${v[0]}`), sink(b, 'identity-compare', `${path}: ${v[0]}`)]]
             }
             case ',': {
                 const vs = /** @type {readonly Value[]} */ (v[1])
-                const parts = vs.map((x, k) => value(x, `${path}.${k}`, fn))
+                const parts = vs.map((x, k) => value(x, `${path}.${k}`, fn, ctx))
                 const last = parts[Number(parts.length - 1)]
                 return [last === undefined ? otherNode : last[0], parts.flatMap(([, fs]) => fs)]
             }
             case 'function': {
                 const f = /** @type {FastFunction} */ (v[1])
-                return [otherNode, functionFacts(f)]
+                return [otherNode, definition(f, ctx)]
             }
             case 'block': {
                 const out = `${path}.y`
-                return [out, block(/** @type {Block} */ (v[1]), `${path}.d`, fn, [out])]
+                return [out, block(/** @type {Block} */ (v[1]), `${path}.d`, fn, ctx, [out])]
             }
             case 'if': {
-                const [c, cfs] = value(v[1], `${path}.t`, fn)
-                return [path, [...cfs, sink(c, 'operand', `${path}: a condition`), ...block(/** @type {Block} */ (v[2]), `${path}.a`, fn, [path]), ...block(/** @type {Block} */ (v[3]), `${path}.b`, fn, [path])]]
+                const [c, cfs] = value(v[1], `${path}.t`, fn, ctx)
+                return [path, [...cfs, sink(c, 'operand', `${path}: a condition`), ...block(/** @type {Block} */ (v[2]), `${path}.a`, fn, ctx, [path]), ...block(/** @type {Block} */ (v[3]), `${path}.b`, fn, ctx, [path])]]
             }
             default: {
                 // Every other operator reads its operands as values of `any` and gives no site: unary and binary
                 // operators, `in`, `instanceof`, `tryFold`, `memberPresent`, and the leaves.
                 const operands = v.slice(1).flatMap((x, k) => x instanceof Array || typeof x === 'object' ? [/** @type {const} */ ([x, k])] : [])
-                const parts = operands.map(([x, k]) => value(/** @type {Value} */ (x), `${path}.${k}`, fn))
+                const parts = operands.map(([x, k]) => value(/** @type {Value} */ (x), `${path}.${k}`, fn, ctx))
                 return [otherNode, parts.flatMap(([n, fs]) => [...fs, sink(n, 'operand', `${path}: an operand of ${v[0]}`)])]
             }
         }
     }
 
-    /** The node of a key of a member read: a name, or `null` where it is computed. @type {(k: Key<Value>, path: string, fn: string) => readonly [string | null, readonly Fact[]]} */
-    const key = (k, path, fn) => {
+    /** The node of a key of a member read: a name, or `null` where it is computed. @type {(k: Key<Value>, path: string, fn: string, ctx: string) => readonly [string | null, readonly Fact[]]} */
+    const key = (k, path, fn, ctx) => {
         if (typeof k === 'string') { return [k, []] }
         if (typeof k === 'number') { return [`${k}`, []] }
-        const [n, fs] = value(k[1], path, fn)
+        const [n, fs] = value(k[1], path, fn, ctx)
         return [null, [...fs, sink(n, 'operand', `${path}: a computed key`)]]
     }
 
@@ -311,36 +350,36 @@ export const factsOf = (module, exported) => {
      * The items of an array or of the arguments of a call that is a
      * boundary: each a sink of `code`, a spread too.
      *
-     * @type {(vs: readonly Item<Value>[], path: string, fn: string, code: Reason, label: string, made: boolean) => readonly [string, readonly Fact[]]}
+     * @type {(vs: readonly Item<Value>[], path: string, fn: string, ctx: string, code: Reason, label: string, made: boolean) => readonly [string, readonly Fact[]]}
      */
-    const items = (vs, path, fn, code, label, made) => {
+    const items = (vs, path, fn, ctx, code, label, made) => {
         const parts = vs.map((x, k) => {
             const spread = x instanceof Array && x[0] === '...'
-            const [n, fs] = value(spread ? /** @type {Value} */ (x[1]) : /** @type {Value} */ (x), `${path}.${k}`, fn)
+            const [n, fs] = value(spread ? /** @type {Value} */ (x[1]) : /** @type {Value} */ (x), `${path}.${k}`, fn, ctx)
             return [...fs, sink(n, spread ? 'spread' : code, label)]
         })
         return [made ? otherNode : path, parts.flat()]
     }
 
-    /** A step of a continued member read, of what `base` holds. @type {(s: Step<Value>, base: string, path: string, fn: string) => readonly [string, readonly Fact[]]} */
-    const step = (s, base, path, fn) => {
+    /** A step of a continued member read, of what `base` holds. @type {(s: Step<Value>, base: string, path: string, fn: string, ctx: string) => readonly [string, readonly Fact[]]} */
+    const step = (s, base, path, fn, ctx) => {
         if (s[0] === '|.') {
-            const [k, kfs] = key(s[1], `${path}.k`, fn)
+            const [k, kfs] = key(s[1], `${path}.k`, fn, ctx)
             const read = /** @type {readonly Fact[]} */ ([['load', base, k, path], ...(k === null ? [sink(base, 'computed-read', `${path}: a read of a computed key`)] : [])])
             if (s.length === 2) { return [path, [...kfs, ...read]] }
-            const [n, sfs] = step(s[2], path, `${path}.s`, fn)
+            const [n, sfs] = step(s[2], path, `${path}.s`, fn, ctx)
             return [n, [...kfs, ...read, ...sfs]]
         }
         // A call of a member: an unknown callee.
-        const [, afs] = items(s[1], `${path}.a`, fn, 'call-arg-unknown', `${path}: an argument of a call of a member`, false)
+        const [, afs] = items(s[1], `${path}.a`, fn, ctx, 'call-arg-unknown', `${path}: an argument of a call of a member`, false)
         const own = [...afs, sink(base, 'operand', `${path}: a callee`), copy(otherNode, path)]
         if (s.length === 2) { return [path, own] }
-        const [n, sfs] = step(/** @type {Step<Value>} */ (s[2]), path, `${path}.s`, fn)
+        const [n, sfs] = step(/** @type {Step<Value>} */ (s[2]), path, `${path}.s`, fn, ctx)
         return [n, [...own, ...sfs]]
     }
 
-    /** A call: of a function the lowering inlines, its parameters and its result; else a boundary of `any`. @type {(callee: Value, args: readonly Item<Value>[], path: string, fn: string) => readonly [string, readonly Fact[]]} */
-    const callOf = (callee, args, path, fn) => {
+    /** A call: of a function the lowering inlines, its parameters and its result; else a boundary of `any`. @type {(callee: Value, args: readonly Item<Value>[], path: string, fn: string, ctx: string) => readonly [string, readonly Fact[]]} */
+    const callOf = (callee, args, path, fn, ctx) => {
         const f = callee instanceof Array && callee[0] === 'ref' ? functionNamed(callee[1])
             : callee instanceof Array && callee[0] === 'function' ? /** @type {FastFunction} */ (callee[1])
             : null
@@ -348,18 +387,20 @@ export const factsOf = (module, exported) => {
         if (f !== null && (inlined(f) || literal) && f.self === null && f.group === undefined) {
             const spread = args.some(x => x instanceof Array && x[0] === '...')
             if (!spread) {
-                const k = functionKey(f)
+                const key = functionKey(f)
+                const inner = calledFrom(depth, ctx, literalOf(path))
                 const plain = /** @type {readonly Value[]} */ (args)
-                const given = plain.map((x, i) => value(x, `${path}.${i}`, fn))
+                const given = plain.map((x, i) => value(x, `${path}.${i}`, fn, ctx))
                 const p = f.parameters.length
                 const params = f.parameters.map((b, i) => {
                     const a = given[Number(i)]
-                    return copy(a === undefined ? otherNode : a[0], bindingNode(b))
+                    return copy(a === undefined ? otherNode : a[0], bindingNode(b, inner))
                 })
-                const rest = f.rest === null ? [] : given.slice(p).map(([n]) => sink(n, 'array-item', `${path}: an item of a rest parameter of ${k}`))
-                const restNode = f.rest === null ? [] : [copy(otherNode, bindingNode(f.rest))]
-                const own = literal ? functionFacts(f) : []
-                return [resultNode(k), [...given.flatMap(([, fs]) => fs), ...params, ...rest, ...restNode, ...own]]
+                const rest = f.rest === null ? [] : given.slice(p).map(([n]) => sink(n, 'array-item', `${path}: an item of a rest parameter of ${key}`))
+                const restNode = f.rest === null ? [] : [copy(otherNode, bindingNode(f.rest, inner))]
+                // A function literal called where it stands captures what it reads here; its body is of the call's context.
+                const own = literal ? capturesOf(f, ctx, false) : []
+                return [resultNode(key, inner), [...given.flatMap(([, fs]) => fs), ...params, ...rest, ...restNode, ...own, demand(f, inner)]]
             }
         }
         const leaf = callee instanceof Array && callee.length === 1 ? callee[0] : null
@@ -368,8 +409,8 @@ export const factsOf = (module, exported) => {
             : leaf !== null ? 'static-arg'
             : f !== null ? 'call-arg-boundary'
             : 'call-arg-unknown'
-        const [c, cfs] = leaf !== null || f !== null ? [otherNode, []] : value(callee, `${path}.c`, fn)
-        const [, afs] = items(args, `${path}.a`, fn, code, `${path}: an argument of ${leaf ?? (f !== null ? functionKey(f) : 'a value')}`, false)
+        const [c, cfs] = leaf !== null || f !== null ? [otherNode, []] : value(callee, `${path}.c`, fn, ctx)
+        const [, afs] = items(args, `${path}.a`, fn, ctx, code, `${path}: an argument of ${leaf ?? (f !== null ? functionKey(f) : 'a value')}`, false)
         return [path, [...cfs, ...(leaf !== null || f !== null ? [] : [sink(c, 'operand', `${path}: a callee`)]), ...afs, copy(otherNode, path)]]
     }
 
@@ -377,100 +418,147 @@ export const factsOf = (module, exported) => {
      * The facts of a block, whose `yield` gives its values to `outs` and whose
      * other exits give theirs to their targets.
      *
-     * @type {(b: Block, path: string, fn: string, outs: readonly string[]) => readonly Fact[]}
+     * @type {(b: Block, path: string, fn: string, ctx: string, outs: readonly string[]) => readonly Fact[]}
      */
-    const block = (b, path, fn, outs) => {
-        const statements = b.statements.flatMap((s, k) => statement(s, `${path}.${k}`, fn))
+    const block = (b, path, fn, ctx, outs) => {
+        const statements = b.statements.flatMap((s, k) => statement(s, `${path}.${k}`, fn, ctx))
         const e = b.exit
         const at = `${path}.x`
         switch (e[0]) {
             case 'yield': {
-                const parts = e[1].map((x, k) => value(x, `${at}.${k}`, fn))
+                const parts = e[1].map((x, k) => value(x, `${at}.${k}`, fn, ctx))
                 return [...statements, ...parts.flatMap(([n, fs], k) => [...fs, ...(outs[Number(k)] === undefined ? [] : [copy(n, /** @type {string} */ (outs[Number(k)]))])])]
             }
             case 'return': {
-                const [n, fs] = value(e[2], at, fn)
+                const [n, fs] = value(e[2], at, fn, ctx)
                 const target = `f${e[1].index}${e[1].member === undefined ? '' : `.${e[1].member}`}`
-                return [...statements, ...fs, copy(n, resultNode(target))]
+                return [...statements, ...fs, copy(n, resultNode(target, ctx))]
             }
             case 'continue': case 'break': {
-                const parts = e[2].map((x, k) => value(x, `${at}.${k}`, fn))
+                const parts = e[2].map((x, k) => value(x, `${at}.${k}`, fn, ctx))
                 const prefix = `L${e[1].index}.${e[0] === 'continue' ? 'p' : 'r'}`
-                return [...statements, ...parts.flatMap(([n, fs], k) => [...fs, copy(n, `${prefix}${k}`)])]
+                return [...statements, ...parts.flatMap(([n, fs], k) => [...fs, copy(n, inContext(`${prefix}${k}`, ctx))])]
             }
             case 'throw': {
-                const [n, fs] = value(e[1], at, fn)
+                const [n, fs] = value(e[1], at, fn, ctx)
                 return [...statements, ...fs, sink(n, 'throw', `${at}: a throw`)]
             }
-            default: { return [...statements, ...loop(e[1], at, fn)] }
+            default: { return [...statements, ...loop(e[1], at, fn, ctx)] }
         }
     }
 
-    /** The facts of a loop: its parameters from their first values and each `continue`, its results from each `break`. @type {(l: Loop, path: string, fn: string) => readonly Fact[]} */
-    const loop = (l, path, fn) => {
+    /** The facts of a loop: its parameters from their first values and each `continue`, its results from each `break`. @type {(l: Loop, path: string, fn: string, ctx: string) => readonly Fact[]} */
+    const loop = (l, path, fn, ctx) => {
         const i = l.target.index
-        const initial = l.initial.map((x, k) => value(x, `${path}.i${k}`, fn))
+        const initial = l.initial.map((x, k) => value(x, `${path}.i${k}`, fn, ctx))
         return [
-            ...initial.flatMap(([n, fs], k) => [...fs, copy(n, `L${i}.p${k}`)]),
-            ...l.parameters.map((b, k) => copy(`L${i}.p${k}`, bindingNode(b))),
-            ...l.results.map((b, k) => copy(`L${i}.r${k}`, bindingNode(b))),
-            ...(l.fold === undefined ? [] : [copy(otherNode, bindingNode(l.fold.item)), copy(otherNode, bindingNode(l.fold.active))]),
-            ...block(l.body, `${path}.body`, fn, []),
+            ...initial.flatMap(([n, fs], k) => [...fs, copy(n, inContext(`L${i}.p${k}`, ctx))]),
+            ...l.parameters.map((b, k) => copy(inContext(`L${i}.p${k}`, ctx), bindingNode(b, ctx))),
+            ...l.results.map((b, k) => copy(inContext(`L${i}.r${k}`, ctx), bindingNode(b, ctx))),
+            ...(l.fold === undefined ? [] : [copy(otherNode, bindingNode(l.fold.item, ctx)), copy(otherNode, bindingNode(l.fold.active, ctx))]),
+            ...block(l.body, `${path}.body`, fn, ctx, []),
         ]
     }
 
-    /** @type {(s: import('../../../js/ast/types.ts').Statement, path: string, fn: string) => readonly Fact[]} */
-    const statement = (s, path, fn) => {
+    /** @type {(s: import('../../../js/ast/types.ts').Statement, path: string, fn: string, ctx: string) => readonly Fact[]} */
+    const statement = (s, path, fn, ctx) => {
         switch (s[0]) {
             case 'define': {
-                if (s[2] instanceof Array && s[2][0] === 'function') { return functionFacts(/** @type {FastFunction} */ (s[2][1])) }
-                const [n, fs] = value(s[2], path, fn)
-                return [...fs, copy(n, bindingNode(s[1]))]
+                if (s[2] instanceof Array && s[2][0] === 'function') { return definition(/** @type {FastFunction} */ (s[2][1]), ctx) }
+                const [n, fs] = value(s[2], path, fn, ctx)
+                return [...fs, copy(n, bindingNode(s[1], ctx))]
             }
-            case 'block': { return block(s[2], `${path}.d`, fn, s[1].map(bindingNode)) }
+            case 'block': { return block(s[2], `${path}.d`, fn, ctx, s[1].map(b => bindingNode(b, ctx))) }
             case 'if': {
-                const [c, cfs] = value(s[2], `${path}.t`, fn)
-                const outs = s[1].map(bindingNode)
-                return [...cfs, sink(c, 'operand', `${path}: a condition`), ...block(s[3], `${path}.a`, fn, outs), ...block(s[4], `${path}.b`, fn, outs)]
+                const [c, cfs] = value(s[2], `${path}.t`, fn, ctx)
+                const outs = s[1].map(b => bindingNode(b, ctx))
+                return [...cfs, sink(c, 'operand', `${path}: a condition`), ...block(s[3], `${path}.a`, fn, ctx, outs), ...block(s[4], `${path}.b`, fn, ctx, outs)]
             }
-            default: { return loop(s[1], path, fn) }
+            default: { return loop(s[1], path, fn, ctx) }
         }
     }
 
     /**
-     * The facts of a function of FAST: its body, its captures, and, where
+     * The captures of a function, each read in `ctx`, where it is defined,
+     * into its binding, which is of no context: a capture of a function that
+     * is a value (`boundary`) is a slot of its frame, of `any`, unless it
+     * reads a binding of the module, which the lowering reads as a constant.
+     *
+     * @type {(f: FastFunction, ctx: string, boundary: boolean) => readonly Fact[]}
+     */
+    const capturesOf = (f, ctx, boundary) => {
+        const k = functionKey(f)
+        return f.captures.flatMap((c, i) => {
+            const [n, fs] = value(c.value, `${prefixOf(ctx)}${k}.c${i}`, k, ctx)
+            const constant = c.value instanceof Array && c.value[0] === 'ref' && at(`${c.value[1]}`)(moduleBindings) !== null
+            return [...fs, copy(n, bindingNode(c.binding, ctx)), ...(boundary && !constant ? [sink(n, 'frame', `${k}: a capture of a function that is a value`)] : [])]
+        })
+    }
+
+    /**
+     * A function where it is defined, in `ctx`: its captures, and, where the
+     * lowering does not inline it, a demand for its body, of the root
+     * context. The body of one that it inlines is demanded by each call.
+     *
+     * @type {(f: FastFunction, ctx: string) => readonly Fact[]}
+     */
+    const definition = (f, ctx) => {
+        const boundary = !inlined(f)
+        return [...capturesOf(f, ctx, boundary), ...(boundary ? [demand(f, '')] : [])]
+    }
+
+    /**
+     * The facts of the body of a function of FAST in a context and, where
      * the lowering does not inline it, the boundary of `any` around it.
      *
-     * @type {(f: FastFunction) => readonly Fact[]}
+     * @type {(f: FastFunction, ctx: string) => readonly Fact[]}
      */
-    const functionFacts = f => {
+    const bodyOf = (f, ctx) => {
         const k = functionKey(f)
-        const boundary = !inlined(f)
-        const captures = f.captures.flatMap((c, i) => {
-            const [n, fs] = value(c.value, `${k}.c${i}`, k)
-            const constant = c.value instanceof Array && c.value[0] === 'ref' && at(`${c.value[1]}`)(moduleBindings) !== null
-            return [...fs, copy(n, bindingNode(c.binding)), ...(boundary && !constant ? [sink(n, 'frame', `${k}: a capture of a function that is a value`)] : [])]
-        })
-        const own = boundary ? [
-            ...f.parameters.map(b => copy(otherNode, bindingNode(b))),
-            ...(f.rest === null ? [] : [copy(otherNode, bindingNode(f.rest))]),
-            ...(f.self === null ? [] : [copy(otherNode, bindingNode(f.self))]),
-            sink(resultNode(k), 'result-boundary', `${k}: the result of a function that the lowering does not inline`),
+        const own = !inlined(f) ? [
+            ...f.parameters.map(b => copy(otherNode, bindingNode(b, ctx))),
+            ...(f.rest === null ? [] : [copy(otherNode, bindingNode(f.rest, ctx))]),
+            ...(f.self === null ? [] : [copy(otherNode, bindingNode(f.self, ctx))]),
+            sink(resultNode(k, ctx), 'result-boundary', `${k}: the result of a function that the lowering does not inline`),
         ] : []
-        return [...captures, ...own, ...block(f.body, `${k}`, k, [resultNode(k)])]
+        return [...own, ...block(f.body, `${prefixOf(ctx)}${k}`, k, ctx, [resultNode(k, ctx)])]
     }
 
     // The module's exit is its exports: each a value that the host reads, of `any`.
     const e = module.exit
     const exports = e[0] === 'yield' && e[1].length === 1 && e[1][0] instanceof Array && e[1][0][0] === 'object' ? /** @type {readonly Entry<Value>[]} */ (e[1][0][1]) : null
-    if (exports === null) { return block(module, 'm', 'm', []) }
-    const statements = module.statements.flatMap((s, k) => statement(s, `m.${k}`, 'm'))
-    const out = exports.flatMap((x, k) => {
-        const [n, fs] = value(x[0] === '...' ? x[1] : x[2], `m.x.${k}`, 'm')
-        return [...fs, sink(n, 'module-export', `m.x.${k}: an export`)]
-    })
-    return [...statements, ...out]
+    const top = exports === null ? block(module, 'm', 'm', '', []) : [
+        ...module.statements.flatMap((s, k) => statement(s, `m.${k}`, 'm', '')),
+        ...exports.flatMap((x, k) => {
+            const [n, fs] = value(x[0] === '...' ? x[1] : x[2], `m.x.${k}`, 'm', '')
+            return [...fs, sink(n, 'module-export', `m.x.${k}: an export`)]
+        }),
+    ]
+    // Each body that a fact demands, once for each function and context, until no new one is demanded.
+    /** @typedef {{ readonly done: OrderedMap<boolean>, readonly parts: List<readonly Fact[]> }} Demanded */
+    /** @type {(st: Demanded, x: Fact) => Demanded} */
+    const expand = (st, x) => {
+        if (x[0] !== 'demand') { return st }
+        const id = inContext(x[1], x[2])
+        return at(id)(st.done) !== null ? st : { done: setReplace(id)(true)(st.done), parts: { first: bodyOf(/** @type {FastFunction} */ (at(x[1])(byKey)), x[2]), tail: st.parts } }
+    }
+    /** @type {Demanded} */
+    let st = { done: null, parts: null }
+    /** @type {readonly (readonly Fact[])[]} */
+    let found = [top]
+    /** @type {readonly Fact[]} */
+    let work = top
+    while (work.length > 0) {
+        st = work.reduce(expand, { ...st, parts: null })
+        const level = toArray(reverse(st.parts))
+        found = [...found, ...level]
+        work = level.flat()
+    }
+    const all = found.flat()
+    return all.filter(x => x[0] !== 'demand')
 }
+
+
 
 /** A sorted union of two sorted lists of strings. @type {(a: readonly string[], b: readonly string[]) => readonly string[]} */
 const union = (a, b) => b.length === 0 ? a : sortedUnion(cmp)(a)(b)
@@ -617,14 +705,57 @@ export const solve = (facts, budget) => {
 
 /** @typedef {readonly [string, Reason, string, string]} Found A site that must be an object, why, where, and what that is. */
 
-/** Whether two sites' literals may share one product type: the same names, in order, each of the same known kind. @type {(a: Fact, b: Fact) => boolean} */
-const compatible = (a, b) => {
-    if (a[0] !== 'site' || b[0] !== 'site' || !a[5] || !b[5] || a[3].length !== b[3].length) { return false }
-    return a[3].every((k, i) => {
-        const ka = a[4][Number(i)]
-        const kb = b[4][Number(i)]
-        return k === b[3][Number(i)] && ka === kb && ka !== 'unknown' && ka !== 'site'
-    })
+/** How deep `compatible` follows the fields that hold sites: a deeper nest is incompatible. */
+const nestLimit = 4
+
+/** What field `k` of two sites may hold, together. @type {(pts: OrderedMap<readonly string[]>, a: Fact, b: Fact, k: string) => readonly string[]} */
+const innerOf = (pts, a, b, k) => union(ptsOf(pts, slotOf(a[1], k)), ptsOf(pts, slotOf(b[1], k)))
+
+/**
+ * Whether two sites' literals may share one product type: the same names,
+ * in order, each of the same known kind; a field that holds a literal
+ * holds, in each, only sites that are compatible in turn, and nothing
+ * unknown.
+ *
+ * @type {(sites: OrderedMap<Fact>, pts: OrderedMap<readonly string[]>) => (a: Fact, b: Fact) => boolean}
+ */
+const compatibleIn = (sites, pts) => {
+    /** @type {(a: Fact, b: Fact, depth: number) => boolean} */
+    const go = (a, b, depth) => {
+        if (a[0] !== 'site' || b[0] !== 'site' || !a[5] || !b[5] || a[3].length !== b[3].length) { return false }
+        return a[3].every((k, i) => {
+            const ka = a[4][Number(i)]
+            const kb = b[4][Number(i)]
+            if (k !== b[3][Number(i)] || ka !== kb || ka === 'unknown') { return false }
+            if (ka !== 'site') { return true }
+            if (depth >= nestLimit) { return false }
+            const inner = innerOf(pts, a, b, k)
+            const first = inner.length === 0 || inner.includes(top) ? null : at(/** @type {string} */ (inner[0]))(sites)
+            return first !== null && inner.every(s => go(first, /** @type {Fact} */ (at(s)(sites)), depth + 1))
+        })
+    }
+    return (a, b) => go(a, b, 0)
+}
+
+/**
+ * The sets of sites that must share one representation: those that a node
+ * may hold, and, where they are compatible, what each of their fields that
+ * holds literals may hold, as one product type's field is of one type.
+ *
+ * @type {(sites: OrderedMap<Fact>, pts: OrderedMap<readonly string[]>, nodes: readonly (readonly [string, readonly string[]])[]) => readonly (readonly [string, readonly string[]])[]}
+ */
+const groupsOf = (sites, pts, nodes) => {
+    const compatible = compatibleIn(sites, pts)
+    /** @type {(where: string, ss: readonly string[], depth: number) => readonly (readonly [string, readonly string[]])[]} */
+    const from = (where, ss, depth) => {
+        if (ss.length < 2) { return [] }
+        const facts = ss.map(s => /** @type {Fact} */ (at(s)(sites)))
+        const one = /** @type {Fact} */ (facts[0])
+        if (one[0] !== 'site' || depth >= nestLimit || !facts.every(f => compatible(one, f))) { return [/** @type {const} */ ([where, ss])] }
+        const inner = one[3].flatMap((k, i) => one[4][Number(i)] !== 'site' ? [] : from(`${where}.${k}`, facts.reduce((u, f) => union(u, ptsOf(pts, slotOf(f[1], k))), /** @type {readonly string[]} */ ([])).filter(x => x !== top), depth + 1))
+        return [/** @type {const} */ ([where, ss]), ...inner]
+    }
+    return nodes.flatMap(([n, xs]) => from(n, xs.filter(x => x !== top), 0))
 }
 
 /**
@@ -647,6 +778,8 @@ export const decide = (facts, solved) => {
     /** @type {readonly Found[]} */
     const sunk = facts.flatMap(f => f[0] === 'sink' ? ptsOf(pts, f[1]).map(s => /** @type {const} */ ([s, f[1] === s ? `${f[2]}:direct` : f[2], f[1], f[3]])) : [])
     const all = toArray(mapEntries(pts))
+    const compatible = compatibleIn(sites, pts)
+    const groups = groupsOf(sites, pts, all)
     // Joins: a node that may hold a site and something unknown, or sites of two shapes, needs `any`.
     /** @type {readonly Found[]} */
     const joins = all.flatMap(/** @type {(e: readonly [string, readonly string[]]) => readonly Found[]} */ (([n, xs]) => {
@@ -667,10 +800,7 @@ export const decide = (facts, solved) => {
         // Nested: what a materialized site holds in a field is boxed with it.
         const nested = siteIds.flatMap(s => at(s)(now) === null ? [] : (at(s)(slots) ?? []).flatMap(k => ptsOf(pts, slotOf(s, k)).map(x => /** @type {const} */ ([x, 'nested', slotOf(s, k), `a field of ${s}, an object`]))))
         // Joins with an object: every site that a node may hold has the one representation.
-        const joined = all.flatMap(([n, xs]) => {
-            const ss = xs.filter(x => x !== top)
-            return ss.length > 1 && ss.some(s => at(s)(now) !== null) ? ss.map(s => /** @type {const} */ ([s, 'join-with-object', n, `${n}: a site that may be an object`])) : []
-        })
+        const joined = groups.flatMap(([n, ss]) => ss.some(s => at(s)(now) !== null) ? ss.map(s => /** @type {const} */ ([s, 'join-with-object', n, `${n}: a site that may be an object`])) : [])
         found = [...nested, ...joined].filter(([s]) => s !== top && at(s)(now) === null)
     }
     const done = made
@@ -678,7 +808,7 @@ export const decide = (facts, solved) => {
     const reports = siteIds.map(s => {
         const f = /** @type {Fact} */ (at(s)(sites))
         const m = at(s)(done)
-        return { site: s, fn: f[0] === 'site' ? f[2] : '', context: 'k0', keys: f[0] === 'site' ? f[3] : [], proposed: m === null ? 'product' : 'object', reason: m === null ? null : m[0], node: m === null ? null : m[1], label: m === null ? null : m[2] }
+        return { site: s, fn: f[0] === 'site' ? f[2] : '', context: f[0] === 'site' ? f[8] : '', literal: f[0] === 'site' ? f[7] : '', keys: f[0] === 'site' ? f[3] : [], proposed: m === null ? 'product' : 'object', reason: m === null ? null : m[0], node: m === null ? null : m[1], label: m === null ? null : m[2] }
     })
     return { sites: reports, decideRounds: rounds }
 }
