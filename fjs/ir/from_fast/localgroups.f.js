@@ -169,6 +169,15 @@ export const eight = () => {
     return [...out, f7(16) === f7]
 }
 
+/** A group of two that captures `n`, both members and what the second gives for 0. @type {(n: readonly number[]) => readonly ((k: number) => unknown)[]} */
+const pair = n => {
+    /** @type {(k: number) => unknown} */
+    const a = k => k <= 0 ? n : b(k - 1)
+    /** @type {(k: number) => unknown} */
+    const b = k => k <= 0 ? a : a(k - 1)
+    return [a, /** @type {(k: number) => unknown} */ (b(0)), b]
+}
+
 /**
  * One member of a group leaves the function that made it, its peers do
  * not: the group's shared array of captures lives on with it, so the member
@@ -178,15 +187,7 @@ export const eight = () => {
  * @type {() => readonly unknown[]}
  */
 export const escaped = () => {
-    /** @type {(n: readonly number[]) => readonly ((k: number) => unknown)[]} */
-    const make = n => {
-        /** @type {(k: number) => unknown} */
-        const a = k => k <= 0 ? n : b(k - 1)
-        /** @type {(k: number) => unknown} */
-        const b = k => k <= 0 ? a : a(k - 1)
-        return [a, /** @type {(k: number) => unknown} */ (b(0)), b]
-    }
-    const [a, again, b] = make([7])
-    const other = make([7])[0]
+    const [a, again, b] = pair([7])
+    const other = pair([7])[0]
     return [a(0), a(1) === a, a(2), again === a, b(0) === a, other === a, other(1) === a, other(2)]
 }
