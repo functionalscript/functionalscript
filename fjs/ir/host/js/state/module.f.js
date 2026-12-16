@@ -37,14 +37,17 @@ export const newCell = (s, value) => [{ ...s, cells: mapSet(s.cells, s.next, { v
 /** One more owner of the cell `h`. @type {(s: State, h: bigint) => Result<State, string>} */
 export const dupCell = (s, h) => {
     const c = mapGet(s.cells, h)
-    return c === undefined ? error(refusal('not a handle')) : ok({ ...s, cells: mapSet(s.cells, h, { value: c.value, count: c.count + 1 }) })
+    if (c === undefined) { return error(refusal('not a handle')) }
+    const { value, count } = c
+    return ok({ ...s, cells: mapSet(s.cells, h, { value, count: count + 1 }) })
 }
 
 /** One owner fewer of the cell `h`: the last one frees it. @type {(s: State, h: bigint) => Result<State, string>} */
 export const dropCell = (s, h) => {
     const c = mapGet(s.cells, h)
-    return c === undefined ? error(refusal('not a handle'))
-        : ok({ ...s, cells: c.count === 1 ? mapDelete(s.cells, h) : mapSet(s.cells, h, { value: c.value, count: c.count - 1 }) })
+    if (c === undefined) { return error(refusal('not a handle')) }
+    const { value, count } = c
+    return ok({ ...s, cells: count === 1 ? mapDelete(s.cells, h) : mapSet(s.cells, h, { value, count: count - 1 }) })
 }
 
 /** Keeps the count of every cell: `live` and `recover` measure from it. @type {(s: State) => State} */
@@ -69,12 +72,12 @@ export const live = s => [
  * @type {(s: State) => readonly [State, readonly (readonly [bigint, number])[]]}
  */
 export const recover = s => {
-    const over = mapEntries(s.cells).flatMap(([h, c]) => {
+    const over = mapEntries(s.cells).flatMap(([h, { value, count }]) => {
         const k = mapGet(s.kept, h) ?? 0
-        return c.count <= k ? [] : [/** @type {const} */ ([h, c, k])]
+        return count <= k ? [] : [/** @type {const} */ ([h, value, count, k])]
     })
-    const cells = over.reduce((cs, [h, c, k]) => k === 0 ? mapDelete(cs, h) : mapSet(cs, h, { value: c.value, count: k }), s.cells)
-    return [{ ...s, cells, builders: noMap, held: null }, over.map(([h, c, k]) => /** @type {const} */ ([h, c.count - k]))]
+    const cells = over.reduce((cs, [h, value, , k]) => k === 0 ? mapDelete(cs, h) : mapSet(cs, h, { value, count: k }), s.cells)
+    return [{ ...s, cells, builders: noMap, held: null }, over.map(([h, , count, k]) => /** @type {const} */ ([h, count - k]))]
 }
 
 /** Raises (`by` 1) or lowers (`by` -1) the kept count of the cell `h`: a pin of a host value that a held IR value reaches. @type {(s: State, h: bigint, by: 1 | -1) => State} */
@@ -126,8 +129,8 @@ const builderOf = (s, b) => {
     return x === undefined ? error(refusal('not a builder')) : ok(x)
 }
 
-/** `s` with the builder `b` holding `items` past its own. @type {(s: State, b: number, x: Builder, items: readonly unknown[]) => State} */
-const grown = (s, b, x, items) => ({ ...s, builders: mapSet(s.builders, b, { kind: x.kind, length: x.length, items: [...x.items, ...items] }) })
+/** `s` with the builder `b` holding `more` past its items. @type {(s: State, b: number, x: Builder, more: readonly unknown[]) => State} */
+const grown = (s, b, { kind, length, items }, more) => ({ ...s, builders: mapSet(s.builders, b, { kind, length, items: [...items, ...more] }) })
 
 /**
  * Whether the array builder `b` takes one more item, and then the state
@@ -139,8 +142,9 @@ const grown = (s, b, x, items) => ({ ...s, builders: mapSet(s.builders, b, { kin
 export const push = (s, b) => {
     const [tag, x] = builderOf(s, b)
     if (tag === 'error') { return error(x) }
-    return x.kind !== 'array' ? error(refusal('push of an object builder'))
-        : x.items.length >= x.length ? error(refusal('push past the length of a builder'))
+    const { kind, length, items } = x
+    return kind !== 'array' ? error(refusal('push of an object builder'))
+        : items.length >= length ? error(refusal('push past the length of a builder'))
         : ok(value => grown(s, b, x, [value]))
 }
 
@@ -153,9 +157,10 @@ export const push = (s, b) => {
 export const pushAll = (s, b) => {
     const [tag, x] = builderOf(s, b)
     if (tag === 'error') { return error(x) }
-    return x.kind !== 'array' ? error(refusal('push_all of an object builder'))
+    const { kind, length, items } = x
+    return kind !== 'array' ? error(refusal('push_all of an object builder'))
         : ok(all => !isArray(all) ? error(refusal('push_all of a value that is not an array'))
-            : x.items.length + all.length > x.length ? error(refusal('push_all past the length of a builder'))
+            : items.length + all.length > length ? error(refusal('push_all past the length of a builder'))
             : ok(grown(s, b, x, all)))
 }
 
@@ -168,8 +173,9 @@ export const pushAll = (s, b) => {
 export const pushProperty = (s, b) => {
     const [tag, x] = builderOf(s, b)
     if (tag === 'error') { return error(x) }
-    return x.kind !== 'object' ? error(refusal('push_property of an array builder'))
-        : x.items.length >= x.length ? error(refusal('push_property past the length of a builder'))
+    const { kind, length, items } = x
+    return kind !== 'object' ? error(refusal('push_property of an array builder'))
+        : items.length >= length ? error(refusal('push_property past the length of a builder'))
         : ok(key => typeof key !== 'string' ? error(refusal('push_property of a key that is not a string'))
             : ok(value => grown(s, b, x, [[key, value]])))
 }
@@ -184,13 +190,14 @@ export const pushProperty = (s, b) => {
 export const seal = (s, b) => {
     const [tag, x] = builderOf(s, b)
     if (tag === 'error') { return error(x) }
-    if (x.items.length !== x.length) { return error(refusal('seal of a builder that is not full')) }
+    const { kind, length, items } = x
+    if (items.length !== length) { return error(refusal('seal of a builder that is not full')) }
     /** @type {State} */
     const rest = { ...s, builders: mapDelete(s.builders, b) }
-    if (x.kind === 'array') { return ok([rest, x.items]) }
+    if (kind === 'array') { return ok([rest, items]) }
     /** @type {PersistentMap<string, unknown>} */
     const none = noMap
-    const properties = /** @type {readonly (readonly [string, unknown])[]} */ (x.items).reduce((m, [key, value]) => mapSet(m, key, value), none)
+    const properties = /** @type {readonly (readonly [string, unknown])[]} */ (items).reduce((m, [key, value]) => mapSet(m, key, value), none)
     return ok([rest, Object.fromEntries(mapEntries(properties))])
 }
 
