@@ -2113,12 +2113,12 @@ export const proof = {
     // `continue` boxes what it gives; a record that a term reads is no value of `any`, first or given.
     boxedParameters: () => {
         assertEq(program('export const f = a => {\n let i = 0n\n while (a > i) { i = 2n }\n return i }').includes('loop L0'), true)
-        const r = 'export const f = a => {\n const r = { c: 1n, d: a + 1 }\n'
+        const r = /** @type {const} */ ('export const f = a => {\n const r = { c: 1n, d: a + 1 }\n')
         // A record local of pure fields is built as its object, so a loop parameter of any takes it.
         assertOk(over({}, `${r} let s = r\n let i = 0\n while (i < a) { s = r\n i = i + 1 }\n return s.d }`, programRuntime))
         assertOk(over({}, `${r} let s = 0n\n let i = 0\n while (i < a) { s = r\n i = i + 1 }\n return s }`, programRuntime))
         // A record that a term chooses is none: a `continue` that gives it is refused, as one whose value is.
-        const chosen = 'export const f = a => {\n const r = a > 0 ? { c: 1n } : { c: 2n }\n let s = a\n let i = 0\n while (i < a) { s = '
+        const chosen = /** @type {const} */ ('export const f = a => {\n const r = a > 0 ? { c: 1n } : { c: 2n }\n let s = a\n let i = 0\n while (i < a) { s = ')
         assertEq(assertError(over({}, `${chosen}r\n i = i + 1 }\n return s }`, programRuntime)), 'f: a loop parameter of any is given { c: int(1, 2) }')
         assertEq(assertError(over({}, `${chosen}(1n + 2n).x\n i = i + 1 }\n return s }`, programRuntime)), 'f: .x of int(3, 3) is not in this slice')
         assertEq(assertError(over({}, 'export const f = a => {\n let i = 0n\n while (a > i) { i = 2n ** i }\n return i }', programRuntime)), 'f: ** is not in this slice')
@@ -2128,8 +2128,8 @@ export const proof = {
     unmade: () => {
         assertEq(assertError(over({}, 'export const f = a => {\n const g = k => k === 0 ? (1n + 2n).x : g(k - 1)\n return g(a) }', programRuntime)), 'f: .x of int(3, 3) is not in this slice')
         assertEq(assertError(over({}, 'export const f = a => {\n const g = k => (1n + 2n).x\n return [g] }', programRuntime)), '#f1: .x of int(3, 3) is not in this slice')
-        const q = 'export const f = a => {\n const q = a > 0 ? { e: 1n } : { e: 2n }\n'
-        const frame = 'f: an item of an array is a value of any, and item 0 is { e: int(1, 2) }'
+        const q = /** @type {const} */ ('export const f = a => {\n const q = a > 0 ? { e: 1n } : { e: 2n }\n')
+        const frame = /** @type {const} */ ('f: an item of an array is a value of any, and item 0 is { e: int(1, 2) }')
         assertEq(assertError(over({}, `${q} const g = k => k === 0 ? q.e : g(k - 1)\n return [g] }`, programRuntime)), frame)
         assertEq(assertError(over({}, `${q} const g = k => q.e\n return [g] }`, programRuntime)), frame)
         assertEq(assertError(over({}, `${q} const g = k => q.e\n return g(1) }`, programRuntime)), 'f: the body is int(1, 2), not any')
@@ -2141,7 +2141,7 @@ export const proof = {
         assertOk(over({}, 'export const f = a => {\n const r = { c: { e: a.x === 1 } }\n return () => r.c }', programRuntime))
         assertEq(assertError(over({}, 'export const f = a => {\n const r = { c: (1n + 2n).x }\n return () => r.c }', programRuntime)), 'f: .x of int(3, 3) is not in this slice')
         assertEq(assertError(over({}, 'export const f = a => {\n const r = a > 0 ? { c: 1n } : { c: 2n }\n return () => r.c }', programRuntime)), 'f: an item of an array is a value of any, and item 0 is { c: int(1, 2) }')
-        const qb = 'export const f = a => {\n const q = a > 0 ? { e: true } : { e: false }\n'
+        const qb = /** @type {const} */ ('export const f = a => {\n const q = a > 0 ? { e: true } : { e: false }\n')
         // a field that is a record that a term chooses is none of an object, nor is the record around it
         assertEq(assertError(over({}, `${qb} return [{ c: q }, q.e] }`, programRuntime)), 'f: an item of an array is a value of any, and item 0 is { c: { e: bool } }')
         assertEq(assertError(over({}, `${qb} const r = { c: q }\n return () => r.c }`, programRuntime)), 'f: an item of an array is a value of any, and item 0 is { c: { e: bool } }')
