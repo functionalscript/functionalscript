@@ -38,6 +38,22 @@ export const proof = {
         assertEq(dropOwned(s3, h), s3)
         assertEq(recover(s3)[1].length, 1)
     },
+    /** The last count of a cell, given back by another than the host, ends the owners that `own` answered: none stays kept. */
+    ownedGiven: () => {
+        const [s0, h] = newCell(empty, 'f')
+        const s1 = ownKept(s0, h)
+        assertEq(live(s1).length, 0)
+        const s2 = next(dropCell(s1, h))
+        assertEq(mapGet(s2.owned, h), undefined)
+        assertEq(mapGetKept(s2), undefined)
+        assertEq(live(s2).length, 0)
+        // a cell that `keep` kept as well: its kept count stays, so `live` lists it gone
+        const s3 = next(dropCell(ownKept(next(dupCell(keep(withCells(['g'])), 0n)), 0n), 0n))
+        assertEq(mapGetKept(s3), 2)
+        const s4 = next(dropCell(s3, 0n))
+        assertEq(mapGetKept(s4), 1)
+        assertEq(live(s4).length, 1)
+    },
     /** A cell has one owner at first; dup adds one; the last drop frees it. */
     cells: () => {
         const [s0, h] = newCell(empty, 'x')

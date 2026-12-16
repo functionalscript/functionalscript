@@ -42,12 +42,28 @@ export const dupCell = (s, h) => {
     return ok({ ...s, cells: mapSet(s.cells, h, { value, count: count + 1 }) })
 }
 
-/** One owner fewer of the cell `h`: the last one frees it. @type {(s: State, h: bigint) => Result<State, string>} */
+/**
+ * One owner fewer of the cell `h`: the last one frees it, and with it each
+ * count that `own` answered or `take` took over and the host has not dropped
+ * ({@link ownKept}): such a count went into a value of the IR's (an
+ * admission puts the host's function into an array or an object), and the IR
+ * gave it back (Codex P2 on #4689).
+ *
+ * @type {(s: State, h: bigint) => Result<State, string>}
+ */
 export const dropCell = (s, h) => {
     const c = mapGet(s.cells, h)
     if (c === undefined) { return error(refusal('not a handle')) }
     const { value, count } = c
-    return ok({ ...s, cells: count === 1 ? mapDelete(s.cells, h) : mapSet(s.cells, h, { value, count: count - 1 }) })
+    if (count !== 1) { return ok({ ...s, cells: mapSet(s.cells, h, { value, count: count - 1 }) }) }
+    const owned = mapGet(s.owned, h) ?? 0
+    const k = (mapGet(s.kept, h) ?? 0) - owned
+    return ok({
+        ...s,
+        cells: mapDelete(s.cells, h),
+        owned: mapDelete(s.owned, h),
+        kept: k > 0 ? mapSet(s.kept, h, k) : mapDelete(s.kept, h),
+    })
 }
 
 /** Keeps the count of every cell: `live` and `recover` measure from it. @type {(s: State) => State} */
