@@ -2103,9 +2103,9 @@ export const proof = {
     // A group of functions that call each other: of the module, each member is its one constant, which its peers and
     // the program call and read; of local functions, each member a value of its own over one shared group array.
     groupsOfModule: () => {
-        const group = 'const even = n => n === 0 ? true : odd(n - 1)\nconst odd = n => n === 0 ? false : even(n - 1)\n'
+        const group = /** @type {const} */ ('const even = n => n === 0 ? true : odd(n - 1)\nconst odd = n => n === 0 ? false : even(n - 1)\n')
         assertEq(program(`${group}export const f = n => [even(n), odd]`).includes('const #v'), true)
-        const local = 'export const f = a => {\n const ev = n => n === 0 ? true : od(n - 1)\n const od = n => n === 0 ? false : ev(n - 1)\n'
+        const local = /** @type {const} */ ('export const f = a => {\n const ev = n => n === 0 ? true : od(n - 1)\n const od = n => n === 0 ? false : ev(n - 1)\n')
         assertOk(over({}, `${local} return [ev] }`, programRuntime))
         assertOk(over({}, `${local} return ev(a) }`, programRuntime))
     },
@@ -2182,7 +2182,7 @@ export const proof = {
     },
     // `in`, which a program binds to L1's body, and refuses without it.
     inOperator: () => {
-        const text = 'export const f = o => "a" in o'
+        const text = /** @type {const} */ ('export const f = o => "a" in o')
         assertEq(assertError(over({}, text, programRuntime)), 'f: in is not in this slice')
         const two = /** @type {const} */ ([['k', any], ['o', any]])
         const withBody = /** @type {const} */ ({ ...programRuntime, l1: { ...standIn, functions: [...standIn.functions, /** @type {const} */ (['inOperator', fn(two, any, get('o'))])] } })
