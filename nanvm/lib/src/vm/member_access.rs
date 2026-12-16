@@ -4,13 +4,21 @@
 //! string, and both answer `"length"`, so the rule lives once here and each
 //! receiver supplies only how it reads an element.
 //!
+//! The rule is [`indexed_key`], which says what a key names and nothing
+//! about the answer. A read that keeps the value answers here, and a view
+//! of the receiver answers in its own form (`vm/view.rs`), so a value and
+//! its view cannot name different things.
+//!
 //! Around every receiver read, `Any::entry` and the `.` node's `Member`
 //! alike, sit the two policies they share: [`non_nullish_receiver`] opens
 //! the read and [`undefined_if_absent`] closes it.
 
 use crate::{
     common::sized_index::SizedIndex,
-    vm::{Any, Index, Number, String, ToAny, error, known_strings, throw},
+    vm::{
+        Any, Index, Number, String, ToAny, error, known_strings, string_coercion::number_to_string,
+        throw,
+    },
 };
 
 /// Check the receiver for the `TypeError` a nullish value throws —
@@ -50,36 +58,76 @@ pub(crate) fn indexed_member_access<T: SizedIndex<u32>>(
     key: &Any,
     read: impl FnOnce(&T, u32) -> Any,
 ) -> Option<Any> {
-    match key {
-        Any::Number(n) => indexed_read(container, Index::Number(*n), read),
-        Any::String(s) => indexed_name(container, s, read),
-        _ => None,
-    }
+    let length = container.length();
+    let named = match key {
+        Any::Number(n) => indexed_key(length, Index::Number(*n)),
+        Any::String(s) => indexed_name(length, s),
+        _ => Indexed::Absent,
+    };
+    kept(container, named, read)
 }
 
-/// A literal element already fits in a `u32`. Only the bounds depend on
-/// the receiver. A computed number still needs the canonical-index check.
+/// The same read for a key the compiler resolved.
 pub(crate) fn indexed_read<T: SizedIndex<u32>>(
     container: &T,
     key: Index,
     read: impl FnOnce(&T, u32) -> Any,
 ) -> Option<Any> {
+    kept(container, indexed_key(container.length(), key), read)
+}
+
+/// What a key names on an indexed receiver.
+#[derive(Clone, Copy)]
+pub(crate) enum Indexed {
+    /// The element at this index, which is in bounds.
+    Element(u32),
+    /// The length, which the name `"length"` reads.
+    Length,
+    /// Nothing the receiver owns.
+    Absent,
+}
+
+/// What a key the compiler resolved names on an indexed receiver `length`
+/// elements long. A literal element already fits in a `u32`. Only the
+/// bounds depend on the receiver. A computed number still needs the
+/// canonical-index check.
+pub(crate) fn indexed_key(length: u32, key: Index) -> Indexed {
     match key {
-        Index::Element(i) => in_bounds(container, Some(i), read),
-        Index::Number(n) => in_bounds(container, canonical_index(n), read),
-        Index::String(s) => indexed_name(container, &String::from_static(s), read),
+        Index::Element(i) => in_bounds(length, Some(i)),
+        Index::Number(n) => in_bounds(length, canonical_index(n)),
+        Index::String(s) => indexed_name(length, &String::from_static(s)),
     }
 }
 
-fn indexed_name<T: SizedIndex<u32>>(
+fn indexed_name(length: u32, key: &String) -> Indexed {
+    if is_length(key) {
+        Indexed::Length
+    } else {
+        in_bounds(length, string_to_index(key))
+    }
+}
+
+/// What a read that keeps the value answers, each element as `read` reads
+/// it.
+fn kept<T: SizedIndex<u32>>(
     container: &T,
-    key: &String,
+    named: Indexed,
     read: impl FnOnce(&T, u32) -> Any,
 ) -> Option<Any> {
-    if is_length(key) {
-        Some(Number::from(container.length()).to_any())
-    } else {
-        indexed_entry(container, key, read)
+    match named {
+        Indexed::Element(i) => Some(read(container, i)),
+        Indexed::Length => Some(Number::from(container.length()).to_any()),
+        Indexed::Absent => None,
+    }
+}
+
+/// The name an object knows a key by. Object keys retain their decimal
+/// spelling even for a known element.
+pub(crate) fn property_name(key: Index) -> String {
+    match key {
+        Index::String(s) => String::from_static(s),
+        Index::Number(n) => number_to_string(n),
+        Index::Element(i) => number_to_string(i.into()),
     }
 }
 
@@ -93,24 +141,20 @@ pub(crate) fn indexed_entry<T: SizedIndex<u32>>(
     key: &String,
     read: impl FnOnce(&T, u32) -> Any,
 ) -> Option<Any> {
-    in_bounds(container, string_to_index(key), read)
+    let named = in_bounds(container.length(), string_to_index(key));
+    kept(container, named, read)
 }
 
-/// The element at `index`, when there is one and it is below
-/// `container.length()`. The bound is checked before `read` runs, so a
-/// receiver's own `Index<u32>`, which panics out of bounds by ordinary Rust
-/// convention (`vm/array/index.rs`, `vm/string/index.rs`), is never
-/// reached with a bad index. It compares with the length itself rather
-/// than through [`SizedIndex::get`], since `read` is given the index, not
-/// the element.
-fn in_bounds<T: SizedIndex<u32>>(
-    container: &T,
-    index: Option<u32>,
-    read: impl FnOnce(&T, u32) -> Any,
-) -> Option<Any> {
-    index
-        .filter(|&i| i < container.length())
-        .map(|i| read(container, i))
+/// The element at `index`, when there is one and it is below `length`. The
+/// bound is checked before an element is read, so a receiver's own
+/// `Index<u32>`, which panics out of bounds by ordinary Rust convention
+/// (`vm/array/index.rs`, `vm/string/index.rs`), is never reached with a
+/// bad index.
+fn in_bounds(length: u32, index: Option<u32>) -> Indexed {
+    match index {
+        Some(i) if i < length => Indexed::Element(i),
+        _ => Indexed::Absent,
+    }
 }
 
 /// A `Number` key that denotes a valid array/string index: a non-negative

@@ -29,7 +29,7 @@ pub fn module() -> Any {
         Function::function_with_text({ fn fjs_24(_self: &Function, _args: Values<'_>) -> Any {
             let _frame = Function::frame(_self);
             let _b1434: Any = Any::rest(_args, 0).to_any();
-            Any::dot_index(&Any::call_refs(&_frame.lend(0), &[&Any::dot_index(&[_frame.item(1), _frame.item(2), Object::default().to_any()].to_array().to_any(), Index::Number(Any::number_value(Any::dot_index(&_b1434, Index::Element(0)).end()))).end()]), Index::Element(0)).end()
+            Any::dot_index(&Any::call_refs(&_frame.lend(0), &[&Any::dot_index(&[_frame.item(1), _frame.item(2), Object::default().to_any()].to_array().to_any(), Index::Number(Any::number_value(_b1434.view().dot(Index::Element(0)).to_any()))).end()]), Index::Element(0)).end()
         } fjs_24 }, 0, [_b12.clone(), _b1.clone(), _b7.clone()], Some(String::from_static(&LITERAL_4))).to_any()
     })].to_object().to_any()
 }

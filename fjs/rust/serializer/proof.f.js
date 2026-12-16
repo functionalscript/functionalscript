@@ -59,6 +59,14 @@ const print = (statements, end) => {
     return plain.lines.join('\n')
 }
 
+/**
+ * A function of the parameter `x` that runs `statements` and returns `end`, naming itself where `self` is given.
+ *
+ * @type {(statements: Block['statements'], end: Value, self?: BindingId | null) => string}
+ */
+const inFunction = (statements, end, self = null) =>
+    print([], ['function', { ...fn, rest: null, self, body: { statements, exit: ['return', fn.target, end] } }])
+
 /** Whether code outside the literal descriptors spells a string literal. @type {(lines: readonly string[]) => boolean} */
 const quoted = lines => lines.filter(line => !line.startsWith('static LITERAL_')).join('').includes('\"')
 
@@ -256,7 +264,8 @@ export const proof = {
             ...fn, self: null, rest: null, captures: [{ binding: 9, value: ['ref', y] }],
             body: yielding([['array', [['.', ['ref', 9], 'a', ['|()', []]], ['.', ['ref', x], ['Number', made]]]]]),
         }])
-        assert(slots.includes('Any::dot_index(&_frame.lend(0), ') && slots.includes('Any::dot_index(&Any::lend_argument(_args, 0), Index::Number(Any::number_value('), slots)
+        // A property of a slot read by itself is seen where the slot holds it, and copied where it is kept.
+        assert(slots.includes('Any::dot_index(&_frame.lend(0), ') && slots.includes('Any::view_argument(_args, 0).dot(Index::Number(Any::number_value('), slots)
     },
     /**
      * `===` and `!==` only read their operands, so both are borrowed. A slot
@@ -953,6 +962,140 @@ export const proof = {
         }
         const module = print([['define', made, ['+', 1]], ['slot', state, ['ref', made], false]], ['ref', state])
         assert(module.includes('let _b4: Any = _b3.clone();'), module)
+    },
+    /**
+     * A property read by itself of a slot, of a local, or of another such read
+     * is seen where the receiver holds it: the local that names it is a view,
+     * which counts no reference. A view is lent to what looks at it and copied
+     * where it is kept. A call makes a value of its own, and so does a
+     * comparison.
+     */
+    aReadSeenWhereItLivesIsBoundAsAView: () => {
+        const [a, b, c, d] = /** @type {const} */ ([10, 11, 12, 13])
+        const code = inFunction([
+            ['define', a, ['.', ['ref', x], 'a']],
+            ['define', b, ['.', ['.', ['ref', a], 'b'], 'c']],
+            ['define', c, ['.', ['ref', x], 'f', ['|()', []]]],
+            ['define', d, ['===', ['ref', a], ['.', ['ref', b], 'd']]],
+        ], ['array', [['ref', a], ['ref', b], ['ref', c], ['ref', d]]])
+        for (const line of [
+            "let _b10: ViewAny<'_> = Any::view_argument(_args, 0).dot(Index::String(&LITERAL_1));",
+            "let _b11: ViewAny<'_> = _b10.dot(Index::String(&LITERAL_2)).dot(Index::String(&LITERAL_3));",
+            'let _b12: Any = Any::dot_index(&Any::lend_argument(_args, 0), Index::String(&LITERAL_4)).end_call(',
+            'let _b13: Any = strict_eq(&_b10.lend(), &_b11.dot(Index::String(&LITERAL_5)).lend());',
+            '[_b10.to_any(), _b11.to_any(), _b12.clone(), _b13.clone()].to_array().to_any()',
+        ]) {
+            assert(code.includes(line), code)
+        }
+    },
+    /**
+     * A loop variable is a view where every value written to it is one that
+     * outlives the loop: a slot, or a property of the variable itself. The
+     * walk of a list then counts nothing per round, and the value it leaves
+     * is copied where it is kept. A `while` leaves its variable as a view as
+     * well. A module's own loop keeps its values: the module moves its locals.
+     */
+    aLoopVariableIsAViewWhereEveryWriteIsOne: () => {
+        const [at, found, here, next, last] = /** @type {const} */ ([10, 11, 12, 13, 14])
+        const loop = /** @type {const} */ ({ kind: 'loop', index: 1 })
+        const walk = inFunction([
+            ['slot', at, ['ref', x], true],
+            ['slot', found, undefined, true],
+            ['loop', loop, {
+                statements: [
+                    ['define', here, ['ref', at]],
+                    ['if', ['===', ['ref', here], null],
+                        { statements: [['write', found, ['.', ['ref', here], 'value']]], exit: ['break', loop] }, yielding([])],
+                    ['define', next, ['.', ['ref', here], 'next']],
+                    ['write', at, ['ref', next]],
+                ],
+                exit: ['continue', loop],
+            }],
+        ], ['ref', found])
+        for (const line of [
+            "let mut _b10: ViewAny<'_> = Any::view_argument(_args, 0);",
+            'let mut _b11: Any = Nullish::Undefined.to_any();',
+            "let _b12: ViewAny<'_> = _b10;",
+            '_b11 = _b12.dot(Index::String(&LITERAL_1)).to_any();',
+            "let _b13: ViewAny<'_> = _b12.dot(Index::String(&LITERAL_2));",
+            '_b10 = _b13;',
+        ]) {
+            assert(walk.includes(line), walk)
+        }
+        /** @type {(initial: Value) => Block['statements']} */
+        const whileWalk = initial => [['while', {
+            target: loop, slot: at, initial, condition: ['!==', ['ref', at], null], result: last, mutable: true,
+            body: { statements: [['define', next, ['.', ['ref', at], 'next']], ['write', at, ['ref', next]]], exit: ['yield', []] },
+        }]]
+        const whole = inFunction(whileWalk(['ref', x]), ['.', ['ref', last], 'value'])
+        for (const line of [
+            "let mut _b10: ViewAny<'_> = Any::view_argument(_args, 0);",
+            "'_loop1: while Any::to_boolean(&strict_ne(&_b10.lend(), &Nullish::Null.to_any())) {",
+            "let _b13: ViewAny<'_> = _b10.dot(Index::String(&LITERAL_1));",
+            "let _b14: ViewAny<'_> = _b10;",
+            '_b14.dot(Index::String(&LITERAL_2)).to_any()',
+        ]) {
+            assert(whole.includes(line), whole)
+        }
+        const module = print([['define', here, ['array', [1]]], ...whileWalk(['ref', here])], ['ref', last])
+        assert(module.includes('let mut _b10: Any = _b12.clone();') && module.includes('let _b14: Any = _b10;'), module)
+        assert(!module.includes('ViewAny'), module)
+    },
+    /**
+     * A variable keeps values of its own where one write is no view that
+     * outlives it: a value with no slot behind it, a view of a variable that
+     * keeps its own values, and what one round of the loop declares — a
+     * local, another variable, or a value a `define` took from the local that
+     * made it. A variable one round declares is a view by the same rule.
+     */
+    aVariableKeepsItsValuesWhereAWriteIsNoView: () => {
+        const [a, b, c, e, f, g, h] = /** @type {const} */ ([10, 11, 12, 14, 15, 16, 17])
+        /** @type {BindingId} */
+        const self = 20
+        const named = inFunction([['slot', a, ['ref', self], true], ['write', a, ['ref', x]]], ['ref', a], self)
+        assert(named.includes('let mut _b10: Any = Function::from_static(_descriptor).to_any();') && named.includes('_b10 = Any::argument(_args, 0);'), named)
+        const chained = inFunction([
+            ['slot', b, ['+', 1], true],
+            ['slot', a, ['ref', b], true],
+            ['write', a, ['ref', b]],
+            ['write', b, ['ref', x]],
+        ], ['array', [['ref', a], ['ref', b]]])
+        assert(chained.includes('let mut _b10: Any = _b11.clone();') && chained.includes('_b10 = _b11.clone();'), chained)
+        const loop = /** @type {const} */ ({ kind: 'loop', index: 1 })
+        const round = inFunction([
+            ['slot', a, ['ref', x], true],
+            ['slot', e, ['ref', x], true],
+            ['slot', f, ['ref', x], true],
+            ['loop', loop, {
+                statements: [
+                    ['slot', b, ['.', ['ref', x], 'p'], false],
+                    ['write', a, ['ref', b]],
+                    ['write', a, ['ref', b]],
+                    ['slot', c, ['ref', x], true],
+                    ['write', e, ['ref', c]],
+                    ['write', c, ['ref', x]],
+                    ['define', g, ['.', ['ref', x], 'q', ['|()', []]]],
+                    ['define', h, ['ref', g]],
+                    ['write', f, ['ref', h]],
+                    ['write', f, ['ref', h]],
+                ],
+                exit: ['break', loop],
+            }],
+        ], ['array', [['ref', a], ['ref', e], ['ref', f]]])
+        for (const line of [
+            'let mut _b10: Any = Any::argument(_args, 0);',
+            'let mut _b14: Any = Any::argument(_args, 0);',
+            'let mut _b15: Any = Any::argument(_args, 0);',
+            'let _b11: Any = Any::view_argument(_args, 0).dot(Index::String(&LITERAL_1)).to_any();',
+            '_b10 = _b11.clone();',
+            "let mut _b12: ViewAny<'_> = Any::view_argument(_args, 0);",
+            '_b14 = _b12.to_any();',
+            '_b12 = Any::view_argument(_args, 0);',
+            'let _b17: Any = _b16;',
+            '_b15 = _b17.clone();',
+        ]) {
+            assert(round.includes(line), round)
+        }
     },
     terminalLoopsRetainLexicalTransfers: () => {
         /** @type {LoopTarget} */
