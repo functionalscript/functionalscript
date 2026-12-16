@@ -925,6 +925,14 @@ export const proof = {
         const local = /** @type {const} */ ('export const f = a => {\n const ev = n => n === 0 ? true : od(n - 1)\n const od = n => n === 0 ? false : ev(n - 1)\n')
         assertOk(over({}, `${local} return [ev] }`, programRuntime))
         assertOk(over({}, `${local} return ev(a) }`, programRuntime))
+        // The group's frame is an array of `any`, and what follows the group is lowered after it: each refuses as such.
+        assertEq(assertError(over(only([['a', u(32)]], any), 'export const f = a => {\n const ev = n => n === 0 ? a : od(n - 1)\n const od = n => n === 0 ? a : ev(n - 1)\n return ev }', programRuntime)),
+            'f: an item of an array is a value of any, and item 0 is u(32)')
+        assertEq(assertError(over({}, `${local} return ev(a) ** a }`, programRuntime)), 'f: ** is not in this slice')
+        // A local function whose value a program cannot make where it is defined is lifted where it is read, and refused
+        // there as such.
+        assertEq(assertError(over(only([['a', u(32)]], any), 'export const f = a => {\n const g = () => a\n return [g, g] }', programRuntime)),
+            'f: an item of an array is a value of any, and item 0 is u(32)')
     },
     // A loop parameter whose type no bound loosens is a value of `any` in a program, its first value boxed, and each
     // `continue` boxes what it gives; a record that a term reads is no value of `any`, first or given.
