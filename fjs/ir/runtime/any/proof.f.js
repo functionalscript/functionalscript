@@ -63,6 +63,22 @@ export const proof = {
             assertEq(m.exports.at(-1), 'gone')
         }
     },
+    // A variant whose IR heap holds members of groups of functions: two references whose bits differ may still be one
+    // where both are members of one group, and a member's address is its group's.
+    memberHolds: () => {
+        const { plain } = heapModules({
+            pairs: [[9n, 4n]],
+            released: () => make([]),
+            same: true,
+            members: true,
+            imports: [],
+            functions: () => [],
+            exports: [],
+        })
+        const text = print(plain)
+        assert(text.includes('member_same(x, y)'))
+        assert(text.includes('member_address(x)'))
+    },
     // The module defines Any with number among the copy variants, and imports only Ref.
     shape: () => {
         assertEq(module.imports.map(([k]) => k).join(), 'Ref')
