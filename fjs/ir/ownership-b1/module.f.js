@@ -10,19 +10,19 @@
  *   copy value is plain, so no lifetime-written call reaches a hook.
  * - **O2, consuming injection.** The packets stay linear. The interfaces
  *   take an owner and give one: `bits(own v)`, `injectA(own v)`,
- *   `take(own w)`. Wire's `injectA` moves its owner into the bridge; the
- *   bodies that end an owner's life, the bridge and `take`, are what the
- *   checker refuses.
+ *   `take(own w)`. Wire's `injectA` moves its owner into the bridge, and
+ *   the bodies that end an owner, the bridge and `take`, end it with
+ *   `release`, which only the defining module of a linear type may write.
  *
  * @module
  *
- * @import { Module, Signature, Term, Type } from '../types.ts'
+ * @import { Module, Term, Type } from '../types.ts'
  * @import { Definition, Graph, Link, Node, Registry } from '../bridge-b1/types.ts'
  */
 
 import { assert, assertNotNullish } from '../../asserts/module.f.js'
 import { compositionOf, interfaceOf, wire } from '../bridge-b1/module.f.js'
-import { add, and, call, fn, int, let_, make, n, only, seal, sealed, signature, u, unit, unseal } from '../module.f.js'
+import { add, and, call, fn, int, let_, make, n, only, release, seal, sealed, u, unit } from '../module.f.js'
 import { descriptor as a, provider as first } from '../providers-v3/a.f.js'
 import { descriptor as b, provider as second } from '../providers-v3/b.f.js'
 
@@ -90,27 +90,27 @@ const typeW = sealed('Wire', 'Packet')
 /** An owning parameter. @type {(name: string, t: Type) => readonly [string, Type, 'own']} */
 const own = (name, t) => [name, t, 'own']
 
-/** A consuming bridge: the provider's owner in, its word out. @type {(m: Module) => Module} */
+/**
+ * A consuming bridge: `bits` takes the provider's owner over and ends it
+ * with `release`, which gives the carrier's bits. The packet type stays
+ * linear: no `dup`, no `drop`, no copy variant.
+ *
+ * @type {(m: Module) => Module}
+ */
 const consuming = m => ({
     ...m,
-    functions: m.functions.map(([k, f]) => [k, k === 'bits' ? { ...f, params: f.params.map(([p, t]) => own(p, t)) } : f]),
+    functions: m.functions.map(([k, f]) => [k, k === 'bits' ? fn(f.params.map(([p, t]) => own(p, t)), f.result, v => release(v)) : f]),
 })
 
 /** O2's providers: V3's, with `bits` taking its packet over. */
 export const ownA = consuming(first[0])
 export const ownB = consuming(second[0])
 
-/** The signatures of O2's Wire: each injection takes its source owner over, and `take` ends a Wire owner. @type {readonly (readonly [string, Signature])[]} */
-const wireSignatures = [
-    ['injectA', signature([own('v', typeA)], typeW)],
-    ['injectB', signature([own('v', typeB)], typeW)],
-    ['take', signature([own('w', typeW)], u(16))],
-]
-
 /**
  * O2's Wire: injections that move the owner into the provider's consuming
- * bridge and seal the word, and `take`, which reads the low field of a
- * Wire owner and must end it. `kind` stays as V3's.
+ * bridge and seal the word, and `take`, which reads a Wire owner's low
+ * field with V3's `read`, then ends the owner. V3's `kind` and `read`
+ * stay, and are not exported.
  *
  * @type {Module}
  */
@@ -118,24 +118,36 @@ export const ownWire = {
     imports: [['PacketA', interfaceOf(ownA, ['bits'])], ['PacketB', interfaceOf(ownB, ['bits'])]],
     defines: assertNotNullish(wire.defines),
     functions: [
-        assertNotNullish(wire.functions.find(([k]) => k === 'kind')),
+        ...wire.functions.filter(([k]) => !k.startsWith('inject')),
         ['injectA', fn([own('v', typeA)], typeW, v => seal(only(typeW, 'A'), call('PacketA', 'bits', [v])))],
         ['injectB', fn([own('v', typeB)], typeW, v => seal(only(typeW, 'B'), call('PacketB', 'bits', [v])))],
-        ['take', fn([own('w', typeW)], u(16), w => and(unseal(w), n(0xffffn)))],
+        ['take', fn([own('w', typeW)], u(16), w => let_('r', call('self', 'read', [w]), r => let_('bits', release(w), () => r)))],
     ],
     exports: ['injectA', 'injectB', 'take'],
 }
 
-/** O2's Wire without `take`: the injections alone. @type {Module} */
-export const ownInjections = {
-    ...ownWire,
-    functions: ownWire.functions.filter(([k]) => k !== 'take'),
-    exports: ['injectA', 'injectB'],
-}
+/** An O2 provider: public `make`, consuming bridge `bits`. @type {(m: Module, layout: import('../encoded-v2/types.ts').Layout) => Definition} */
+const ownProvider = (m, layout) => ({ module: m, public: interfaceOf(m, ['make']), bridge: interfaceOf(m, ['bits']), layout })
+
+const defA = ownProvider(ownA, a[1])
+const defB = ownProvider(ownB, b[1])
+const defW = compositionOf(ownWire, ['PacketA', 'PacketB'])
+
+/** O2's registry: the B1 witness with consuming signatures, packets linear. Trusted. @type {Registry} */
+export const ownRegistry = [['PacketA', defA], ['PacketB', defB], ['Wire', defW]]
 
 /** The interfaces an O2 client imports: the providers' `make`, Wire's consuming signatures. @type {Module['imports']} */
-export const ownPublics = [
-    ['PacketA', interfaceOf(ownA, ['make'])],
-    ['PacketB', interfaceOf(ownB, ['make'])],
-    ['Wire', { abi: 'Wire', types: [['Packet', { variants: ['A', 'B'], carrier: 'i32' }]], functions: wireSignatures }],
-]
+export const ownPublics = [['PacketA', defA.public], ['PacketB', defB.public], ['Wire', defW.public]]
+
+/** O2's ordinary client: make, inject and take with both providers. Every export is boundary-exact. @type {Module} */
+export const ownClient = {
+    imports: ownPublics,
+    functions: [
+        ['roundA', fn([['x', u(32)], ['y', u(32)]], u(16), (x, y) => call('Wire', 'take', [call('Wire', 'injectA', [call('PacketA', 'make', [mask(12, x), mask(16, y)])])]))],
+        ['roundB', fn([['x', u(32)], ['y', u(32)]], u(16), (x, y) => call('Wire', 'take', [call('Wire', 'injectB', [call('PacketB', 'make', [mask(20, x), mask(8, y)])])]))],
+    ],
+    exports: ['roundA', 'roundB'],
+}
+
+/** O2's graph with client `m`. @type {(m: Module) => Graph} */
+export const ownGraph = m => ({ nodes: [...ownRegistry.map(([id, { module }]) => /** @type {Node} */ ([id, module])), ['C', m]], links })
