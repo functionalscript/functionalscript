@@ -233,12 +233,6 @@ const helperLength = id => boundStatics.find(([k]) => k === id)?.[2] ?? 2n
 /** The static that a value is, where it is one that {@link boundStatics} binds. @type {(v: Value) => string | null} */
 const boundStaticOf = v => v instanceof Array && v.length === 1 && boundStatics.some(([id]) => id === v[0]) ? /** @type {string} */ (v[0]) : null
 
-/** No operands that an operator of the IR takes: `**` is always L1's, whose numbers have no instruction. @type {() => boolean} */
-const noneFit = () => false
-
-/** No term of the IR for an operator that is always L1's. @type {() => null} */
-const noNative = () => null
-
 /** The operator of the IR that a value is, where it is a static function that is one. @type {(v: Value) => OpName | null} */
 const staticOf = v => v instanceof Array && v.length === 1 ? staticOp(v[0]) : null
 
@@ -1513,7 +1507,7 @@ const value = (scope, v) => {
         case '<<': { return viaL1(value, scope, 'shiftLeft', floats, [v[1], v[2]], shiftLeftRow) ?? rowOf(value, '<<', 'numberShiftLeft', scope, [v[1], v[2]]) }
         case '>>>': { return viaL1(value, scope, 'unsignedShiftRight', floats, [v[1], v[2]], unsignedShiftRightRow) ?? rowOf(value, '>>>', 'numberUnsignedShiftRight', scope, [v[1], v[2]]) }
         case '~': { return viaL1(value, scope, 'bitwiseNot', floats, [v[1]], bitwiseNotRow) ?? notRow(value, scope, v[1]) }
-        case '**': { return viaL1(value, scope, 'exponentiate', noneFit, [v[1], v[2]], noNative) ?? no('** is not in this slice') }
+        case '**': { return viaL1(value, scope, 'exponentiate', null, [v[1], v[2]], null) ?? no('** is not in this slice') }
         case 'object': { return objectLiteral(value, scope, v[1]) }
         case 'array': { return arrayOf(value, scope, v[1]) }
         case '?.': {

@@ -430,8 +430,9 @@ const scaled = (x, n) => {
 }
 
 /**
- * Whether `a * b` is exact. Each factor is scaled by powers of two into
- * `2 ** -300` to `2 ** 300`, so that Dekker's product of the two can
+ * Whether `a * b` of two nonzero finite numbers is exact. Each factor is
+ * scaled by powers of two into `2 ** -300` to `2 ** 300`, so that
+ * Dekker's product of the two can
  * neither overflow nor underflow: its error is `0` where the scaled
  * product is exact. The product itself is then exact where it is finite
  * and scales back to the same, so that no bit was lost below the normal
@@ -440,7 +441,6 @@ const scaled = (x, n) => {
  * @type {(a: number, b: number) => boolean}
  */
 const exactProduct = (a, b) => {
-    if (a === 0 || b === 0) { return true }
     const p = a * b
     if (p === Infinity || p === -Infinity) { return false }
     const na = stepsOf(a)
