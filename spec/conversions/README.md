@@ -16,4 +16,4 @@ Refused by design, each page showing what `fjs compile` prints and what to write
 
 ## Reference
 
-- ECMA-262: see each page.
+- ECMA-262: [Type Conversion](https://tc39.es/ecma262/#sec-type-conversion); see each page.

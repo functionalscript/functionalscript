@@ -95,7 +95,3 @@ counted from 0 — `/project/e.json - error: unexpected symbol at 19` — or
 - [File Types](./file-types/README.md)
 - [JSON Input](./json-input/README.md)
 - [Output](./output/README.md)
-
-## Reference
-
-- ECMA-262: none; this is FunctionalScript's own tool, not a feature of the language.

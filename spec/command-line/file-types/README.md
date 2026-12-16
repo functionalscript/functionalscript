@@ -15,7 +15,3 @@ a function is accepted today, its name a claim the reader does not check.
 DataJS is a subset of FunctionalScript, so every `.data.js` is
 FunctionalScript too; the extensions differ so that a document can say which
 subset it keeps to.
-
-## Reference
-
-- ECMA-262: none; this is FunctionalScript's own tool, not a feature of the language.
