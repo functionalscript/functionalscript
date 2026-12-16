@@ -97,19 +97,15 @@ export const cliRuntime = '/fjs/website/cli-runtime.mjs'
 export const cliMain = ({ preview, docHref }) => {
     const entries = catalogue(preview ? commands : stableCommands)
     /** @type {readonly Element[]} */
-    const install = preview ? [
-        ['p', 'Install FunctionalScript to test and compile modules, manage content-addressable storage, and run local tools. Choose a command below for usage and documentation.'],
+    const install = [
+        ['p', preview
+            ? 'Install FunctionalScript to test and compile modules, manage content-addressable storage, and run local tools. Choose a command below for usage and documentation.'
+            : 'Install FunctionalScript to compile modules. Choose a command below for usage.'],
         ['h2', 'Install and run'],
         codeBlock('npm install -g functionalscript', 'Copy installation command'),
         codeBlock('npx functionalscript help', 'Copy stable help command'),
-        codeBlock('npx --package=functionalscript fjs-preview help', 'Copy preview help command'),
-        ['p', 'After installation, fjs provides compile and help. Use fjs-preview for the full command list. Replace angle-bracket placeholders with your values; square brackets mark optional arguments.'],
-    ] : [
-        ['p', 'Install FunctionalScript to compile modules. Choose a command below for usage.'],
-        ['h2', 'Install and run'],
-        codeBlock('npm install -g functionalscript', 'Copy installation command'),
-        codeBlock('npx functionalscript help', 'Copy help command'),
-        ['p', 'After installation, fjs provides compile and help. Replace angle-bracket placeholders with your values; square brackets mark optional arguments.'],
+        ...(preview ? [codeBlock('npx --package=functionalscript fjs-preview help', 'Copy preview help command')] : []),
+        ['p', `After installation, fjs provides compile and help.${preview ? ' Use fjs-preview for the full command list.' : ''} Replace angle-bracket placeholders with your values; square brackets mark optional arguments.`],
     ]
     return ['main', { 'data-cli': '' },
         ['h1', 'FunctionalScript CLI'],
