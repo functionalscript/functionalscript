@@ -711,7 +711,7 @@ export const proof = {
         assertEq(assertError(over({}, 'export const f = o => ({ [o]: 1, ...o })', programRuntime)), 'f: an entry of an object that is not a name and its value is not in this slice')
         assertOk(over({}, 'export const f = a => (1n + 2n)(...a)', programRuntime))
         assertEq(assertError(over({}, 'const g = x => x\nexport const f = a => g(...a)', programRuntime)), 'f: a spread argument is not in this slice')
-        assertEq(assertError(over({}, 'const g = (x, ...r) => r\nexport const f = () => g()', programRuntime)), 'f: a function that is inlined takes at least one argument, and its call gives 0')
+        assertOk(over({}, 'const g = (x, ...r) => r\nexport const f = () => g()', programRuntime))
         assertOk(over({}, 'const g = (...r) => r\nexport const f = () => g(1n + 2n)', programRuntime))
         assertEq(assertError(over({}, 'export const f = (...r) => r', programRuntime)), 'f: a rest parameter is not in this slice')
         // A pure term that does not type-check, as a spread, an item beside one, a rest item and a callee, and a callee that
@@ -819,9 +819,9 @@ export const proof = {
             'export f',
             '',
         ].join('\n'))
-        // What it refuses: fewer arguments than the `length`, as of a function with a rest parameter.
-        assertEq(assertError(over({}, 'const g = (a, b = 1) => b\nexport const f = () => g()', programRuntime)), 'f: a function that is inlined takes at least one argument, and its call gives 0')
-        assertEq(assertError(over({}, 'const g = (a, b) => b\nexport const f = a => g(a)', programRuntime)), 'f: a function that is inlined takes at least 2 arguments, and its call gives 1')
+        // Fewer arguments than the `length`: a parameter that the call gives no argument for is `undefined`, as in JavaScript.
+        assertOk(over({}, 'const g = (a, b = 1) => b\nexport const f = () => g()', programRuntime))
+        assertOk(over({}, 'const g = (a, b) => b\nexport const f = a => g(a)', programRuntime))
     },
     // The originals of slice 11b, which the host proof runs against what the lowering makes of them.
     closureOriginals: () => {
@@ -938,13 +938,42 @@ export const proof = {
     // `continue` boxes what it gives; a record that a term reads is no value of `any`, first or given.
     boxedParameters: () => {
         assertEq(program('export const f = a => {\n let i = 0n\n while (a > i) { i = 2n }\n return i }').includes('loop L0'), true)
-        const r = 'export const f = a => {\n const r = { c: 1n, d: a + 1 }\n'
-        assertEq(assertError(over({}, `${r} let s = r\n let i = 0\n while (i < a) { s = r\n i = i + 1 }\n return s.d }`, programRuntime)), 'f: a loop parameter of { c: int(1, 1), d: any } is not in this slice')
-        assertEq(assertError(over({}, `${r} let s = 0n\n let i = 0\n while (i < a) { s = r\n i = i + 1 }\n return s }`, programRuntime)), 'f: a loop parameter of any is given { c: int(1, 1), d: any }')
+        const r = /** @type {const} */ ('export const f = a => {\n const r = { c: 1n, d: a + 1 }\n')
+        // A record local of pure fields is built as its object, so a loop parameter of any takes it.
+        assertOk(over({}, `${r} let s = r\n let i = 0\n while (i < a) { s = r\n i = i + 1 }\n return s.d }`, programRuntime))
+        assertOk(over({}, `${r} let s = 0n\n let i = 0\n while (i < a) { s = r\n i = i + 1 }\n return s }`, programRuntime))
+        // A record that a term chooses is none: a `continue` that gives it is refused, as one whose value is.
+        const chosen = 'export const f = a => {\n const r = a > 0 ? { c: 1n } : { c: 2n }\n let s = a\n let i = 0\n while (i < a) { s = '
+        assertEq(assertError(over({}, `${chosen}r\n i = i + 1 }\n return s }`, programRuntime)), 'f: a loop parameter of any is given { c: int(1, 2) }')
+        assertEq(assertError(over({}, `${chosen}(1n + 2n).x\n i = i + 1 }\n return s }`, programRuntime)), 'f: .x of int(3, 3) is not in this slice')
         assertEq(assertError(over({}, 'export const f = a => {\n let i = 0n\n while (a > i) { i = 2n ** i }\n return i }', programRuntime)), 'f: ** is not in this slice')
     },
-    // A record that a program boxes is the object that its literal is: a constant's, nested records too, built once
-    // where an inlined function boxes its argument twice; a record of a field that is no pure value is refused.
+    // A function that a function defines and whose value is not made: one that calls itself is refused why, any
+    // other is inlined where it is called and refused where it is read as a value.
+    unmade: () => {
+        assertEq(assertError(over({}, 'export const f = a => {\n const g = k => k === 0 ? (1n + 2n).x : g(k - 1)\n return g(a) }', programRuntime)), 'f: .x of int(3, 3) is not in this slice')
+        assertEq(assertError(over({}, 'export const f = a => {\n const g = k => (1n + 2n).x\n return [g] }', programRuntime)), '#f1: .x of int(3, 3) is not in this slice')
+        const q = 'export const f = a => {\n const q = a > 0 ? { e: 1n } : { e: 2n }\n'
+        const frame = 'f: an item of an array is a value of any, and item 0 is { e: int(1, 2) }'
+        assertEq(assertError(over({}, `${q} const g = k => k === 0 ? q.e : g(k - 1)\n return [g] }`, programRuntime)), frame)
+        assertEq(assertError(over({}, `${q} const g = k => q.e\n return [g] }`, programRuntime)), frame)
+        assertEq(assertError(over({}, `${q} const g = k => q.e\n return g(1) }`, programRuntime)), 'f: the body is int(1, 2), not any')
+    },
+    // A record that a closure's frame holds is built as its object where it is defined, where its fields do nothing;
+    // else it stays a record, which the frame then refuses.
+    framedRecords: () => {
+        assertOk(over({}, 'export const f = a => {\n const r = { c: 1n, d: a.x === 1 }\n return () => r.c }', programRuntime))
+        assertOk(over({}, 'export const f = a => {\n const r = { c: { e: a.x === 1 } }\n return () => r.c }', programRuntime))
+        assertEq(assertError(over({}, 'export const f = a => {\n const r = { c: (1n + 2n).x }\n return () => r.c }', programRuntime)), 'f: .x of int(3, 3) is not in this slice')
+        assertEq(assertError(over({}, 'export const f = a => {\n const r = a > 0 ? { c: 1n } : { c: 2n }\n return () => r.c }', programRuntime)), 'f: an item of an array is a value of any, and item 0 is { c: int(1, 2) }')
+        const qb = 'export const f = a => {\n const q = a > 0 ? { e: true } : { e: false }\n'
+        // a field that is a record that a term chooses is none of an object, nor is the record around it
+        assertEq(assertError(over({}, `${qb} return [{ c: q }, q.e] }`, programRuntime)), 'f: an item of an array is a value of any, and item 0 is { c: { e: bool } }')
+        assertEq(assertError(over({}, `${qb} const r = { c: q }\n return () => r.c }`, programRuntime)), 'f: an item of an array is a value of any, and item 0 is { c: { e: bool } }')
+        // one that calls itself, not last, is refused why its value is not made
+        assertEq(assertError(over({}, `${qb} const g = k => k === 0 ? q.e : !g(k - 1)\n return g(a) }`, programRuntime)), 'f: an item of an array is a value of any, and item 0 is { e: bool }')
+        assertEq(assertError(over({}, 'export const f = a => {\n const q = { e: 1n }\n const r = { c: q, d: q }\n return () => r.c }', programRuntime)), 'f: an item of an array is a value of any, and item 0 is { c: { e: int(1, 1) }, d: { e: int(1, 1) } }')
+    },
     heapRecords: () => {
         const constant = program('const k = { a: 1, b: { c: 2 } }\nexport const f = () => k')
         assertEq(constant.includes('const #c0: any.only(object) ='), true)

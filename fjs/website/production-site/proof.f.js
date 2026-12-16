@@ -14,9 +14,9 @@ import { defaultNodeProgramOptions, virtualAt } from '../../effects/node/virtual
 import { utf8 } from '../../text/module.f.js'
 import { utf8ToString } from '../../text/utf8/module.f.js'
 import { entry } from '../../types/object/entry/module.f.js'
-import { demoRuntime, devLinks, repository } from '../page/module.f.js'
+import { demoRuntime, devLinks, repository, siteDescription } from '../page/module.f.js'
 import { stylesheet } from '../style/module.f.js'
-import { assets, demosIntro, demosRoute, demosSite, drawerRuntime, homeContent, homeSource, links, main, next, onlineCompiler, outputDirectory, pages, productionSite, routeHref, scripts, sections, selectSections, siteRoutes, specHref, specSite, toolsBlocks, toolsContent, toolsHidden, toolsReadme, toolsReference, toolsRoute, treeHref } from './module.f.js'
+import { assets, cards, demosIntro, demosRoute, demosSite, drawerRuntime, homeContent, homeSource, links, main, next, onlineCompiler, outputDirectory, pages, productionSite, pullRequestOf, routeHref, scripts, sections, selectSections, siteRoutes, specHref, specSite, toolsBlocks, toolsContent, toolsHidden, toolsReadme, toolsReference, toolsRoute, treeHref } from './module.f.js'
 import { renderSource, siteHref } from './specification/module.f.js'
 import { tryParseBlocks } from '../../media/markdown/module.f.js'
 import { element } from '../../media/html/module.f.js'
@@ -153,7 +153,7 @@ export const proof = {
     },
     // The dev site's parts, with none of the dev site's links.
     pages: () => {
-        const written = pages(local)(home)(spec)(toolsPage)(demo)
+        const written = pages(null)(local)(home)(spec)(toolsPage)(demo)
         assertStructurallySame(written.map(([dir]) => dir), ['.', 'specification', 'specification/command-line', 'specification/command-line/output', 'specification/cli', 'tools', 'demos'])
         for (const [dir, html] of written) {
             assert(html.includes('<header><nav aria-label="Site"><a href="/index.html" data-home="">'), html)
@@ -165,7 +165,7 @@ export const proof = {
             // Demos page a demo.
             assertEq(html.includes(`import { startDirectoryDrawer } from '${drawerRuntime}'`), dir.startsWith('specification'))
             assertEq(html.includes(`import { startDemo } from '${demoRuntime}'`), dir === demosRoute)
-            // No origin: the small card, and no absolute URL.
+            // A local build has no origin: the small card, and no absolute URL.
             assert(html.includes('<meta name="twitter:card" content="summary">'), html)
             assert(!html.includes('og:url'), html)
         }
@@ -204,27 +204,76 @@ export const proof = {
     },
     // A preview's pages name its branch and commit, as the dev site's do.
     preview: () => {
-        const [, homePage] = pages({ commit: null, branch: 'claude/x', funding: [] })(home)(spec)(toolsPage)(demo)[0]
+        const [, homePage] = pages(null)({ commit: null, branch: 'claude/x', funding: [] })(home)(spec)(toolsPage)(demo)[0]
         assert(homePage.includes(`<p data-build="">Preview: <a href="${repository}/tree/claude/x">claude/x</a></p>`), homePage)
     },
     // The dev site's footer, with the same funding channels.
     footer: () => {
-        const [, homePage] = pages({ commit: null, branch: null, funding: [{ description: 'Patreon', address: 'https://patreon.com/x' }] })(home)(spec)(toolsPage)(demo)[0]
+        const [, homePage] = pages(null)({ commit: null, branch: null, funding: [{ description: 'Patreon', address: 'https://patreon.com/x' }] })(home)(spec)(toolsPage)(demo)[0]
         assert(homePage.includes('<footer data-funding="">Support FunctionalScript: <a href="https://patreon.com/x">Patreon'), homePage)
     },
     site: () => {
-        assertEq(productionSite.origin('main'), null)
+        assertEq(productionSite(null).origin('main'), 'https://functionalscript.com')
+        assertEq(productionSite('7').origin('claude/x'), 'https://pr-7-fjs.functionalscript.workers.dev')
+        assertEq(productionSite(null).origin(null), null)
         assertStructurallySame(assets, ['favicon.ico', 'fjs/website/favicon.svg'])
+    },
+    // The dev site's card tags, at the site's origin: each page's own URL,
+    // and its own card where its content is a rendered README.
+    cards: () => {
+        const article = /** @type {readonly Element[]} */ ([['article', { 'data-readme': '' }, ['p', 'tools']]])
+        const written = pages('7')({ commit: null, branch: 'claude/x', funding: [] })(home)(spec)(article)(demo)
+        const origin = 'https://pr-7-fjs.functionalscript.workers.dev'
+        for (const [, html] of written) {
+            assert(html.includes('<meta name="twitter:card" content="summary_large_image">'), html)
+            assert(html.includes('<meta property="og:title"'), html)
+            assert(html.includes('<meta property="og:description"'), html)
+        }
+        const [[, homePage], [, specification], , , [, cli], [, tools], [, demos]] = written
+        assert(homePage.includes(`<meta property="og:url" content="${origin}/index.html">`), homePage)
+        assert(homePage.includes(`<meta property="og:image" content="${origin}/_card.png">`), homePage)
+        assert(specification?.includes(`<meta property="og:url" content="${origin}/specification/index.html">`), specification)
+        assert(specification?.includes(`<meta property="og:image" content="${origin}/specification/_card.png">`), specification)
+        assert(specification?.includes('<meta property="og:image:alt" content="Spec · FunctionalScript">'), specification)
+        assert(tools?.includes(`<meta property="og:image" content="${origin}/tools/_card.png">`), tools)
+        // The CLI reference and the Demos page, which are not READMEs, too.
+        assert(cli?.includes(`<meta property="og:image" content="${origin}/specification/cli/_card.png">`), cli)
+        assert(cli?.includes('<meta property="og:image:alt" content="CLI Reference · FunctionalScript">'), cli)
+        assert(demos?.includes(`<meta property="og:image" content="${origin}/demos/_card.png">`), demos)
+        assertStructurallySame(cards(home)(spec)(article)(demo).map(([dir]) => dir), ['.', 'specification', 'specification/command-line', 'specification/command-line/output', 'tools', 'specification/cli', 'demos'])
+        // Home's card always, the site's name where its content is not a
+        // README; a Tools page that is not one has none.
+        const [homeCard, cliCard, demosCard] = cards(home)([])(toolsPage)(demo)
+        assertStructurallySame(homeCard, ['.', [['h1', 'FunctionalScript'], ['p', siteDescription]]])
+        // The reference as its page shows it, and the compiler's first view.
+        assertEq(cliCard?.[0], 'specification/cli')
+        assertEq(demosCard?.[0], 'demos')
+        assertStructurallySame(demosCard?.[1].slice(0, 2), demosIntro)
+    },
+    pullRequestOf: () => {
+        assertEq(pullRequestOf({ PULL_REQUEST_NUMBER: '42' }), '42')
+        assertEq(pullRequestOf({ PULL_REQUEST_NUMBER: '' }), null)
+        assertEq(pullRequestOf({}), null)
+        assertEq(pullRequestOf({ PULL_REQUEST_NUMBER: '4x' }), null)
     },
     // Every page, the stylesheet and both icons, under the output directory
     // and nowhere else.
     writes: () => {
-        const [site, code] = run({ WORKERS_CI_BRANCH: 'claude/x' }, {
+        const [site, code] = run({ WORKERS_CI_BRANCH: 'claude/x', PULL_REQUEST_NUMBER: '7' }, {
             'funding.json': file('{"funding":{"channels":[{"address":"https://patreon.com/x","description":"Patreon"}]}}'),
         })
         assertEq(code, 0)
         assert(pageAt(site, []).includes('Preview: '), pageAt(site, []))
         assert(pageAt(site, []).includes('Patreon'), pageAt(site, []))
+        assert(pageAt(site, []).includes('<meta property="og:url" content="https://pr-7-fjs.functionalscript.workers.dev/index.html">'), pageAt(site, []))
+        // A card page beside each page with a card of its own, and their list.
+        assertEq(textOf(site['_cards.json'], '_cards.json'), '[".","specification","specification/command-line","specification/command-line/output","tools","specification/cli","demos"]')
+        assert(textOf(site['_card.html'], '_card.html').includes('data-card'), '_card.html')
+        assert(textOf(/** @type {Dir} */ (site.tools)['_card.html'], 'tools/_card.html').includes('The CLI.'), 'tools/_card.html')
+        const demosCard = textOf(/** @type {Dir} */ (site.demos)['_card.html'], 'demos/_card.html')
+        assert(demosCard.includes('Online compiler') && !demosCard.includes('startDemo'), demosCard)
+        const cliCard = textOf(/** @type {Dir} */ (/** @type {Dir} */ (site.specification).cli)['_card.html'], 'specification/cli/_card.html')
+        assert(cliCard.includes('FunctionalScript CLI') && !cliCard.includes('cli-runtime.mjs'), cliCard)
         // The compiler is not in this tree, so its first view is left to the
         // runtime, as the dev site leaves a demo it cannot render.
         assert(pageAt(site, ['demos']).includes(`<div data-demo="${onlineCompiler}" data-demo-scope="${onlineCompiler}"></div>`), pageAt(site, ['demos']))
@@ -296,10 +345,10 @@ export const proof = {
     // serves are the drawer's and the CLI reference's.
     scripts: () => {
         assertStructurallySame(scripts, ['fjs/website/directory-runtime.mjs', 'fjs/website/cli-runtime.mjs', 'fjs/website/demo-runtime.mjs', 'fjs/compiler/demo.f.js'])
-        assertStructurallySame(specSite.links, productionSite.links)
-        assertEq(specSite.scripts.length, 1)
-        assertStructurallySame(demosSite.links, productionSite.links)
-        assertEq(demosSite.scripts.length, 1)
+        assertStructurallySame(specSite(null).links, productionSite(null).links)
+        assertEq(specSite(null).scripts.length, 1)
+        assertStructurallySame(demosSite(null).links, productionSite(null).links)
+        assertEq(demosSite(null).scripts.length, 1)
     },
     homeContent: {
         // Rendered as the dev site renders a README, inside its article.
