@@ -78,8 +78,13 @@
           "shell": "bash",
           "env": {
             "WORKERS_CI_COMMIT_SHA": "${{ github.sha }}",
-            "WORKERS_CI_BRANCH": "${{ github.head_ref || github.ref_name }}"
+            "WORKERS_CI_BRANCH": "${{ github.head_ref || github.ref_name }}",
+            "PULL_REQUEST_NUMBER": "${{ github.event.pull_request.number }}"
           }
+        },
+        {
+          "run": "mise exec -- node ./fjs/website/cards.mjs _production-site",
+          "shell": "bash"
         },
         {
           "id": "website_preview",

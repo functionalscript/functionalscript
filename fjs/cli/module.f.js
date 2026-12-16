@@ -23,7 +23,7 @@ export const helpMeta = /** @type {const} */ { names: ['help', 'h', '?'], descri
  */
 export const helpReference = parent => ({
     usage: parent.length === 0 ? 'fjs help [command]' : `fjs-preview ${parent.join(' ')} help`,
-    examples: parent.length === 0 ? ['fjs help', 'fjs-preview help cas'] : [`fjs-preview help ${parent.join(' ')}`],
+    examples: parent.length === 0 ? ['fjs help', 'fjs help compile'] : [`fjs-preview help ${parent.join(' ')}`],
     note: parent.length === 0
         ? 'A command table target lists its subcommands. For a program target, help lists the top-level commands; it does not describe positional parameters.'
         : 'Both invocations list the subcommands and their aliases.',
