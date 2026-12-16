@@ -99,17 +99,17 @@ pub fn module() -> Any {
     let _b37: Any = builtin_object_values.clone();
     let _b38: Any = Any::typeof_(&_b37);
     let _b39: Any = builtin_object_values.clone();
-    let _b40: Any = Any::dot_index(&_b39, Index::String(&LITERAL_24)).end();
+    let _b40: Any = _b39.view().dot(Index::String(&LITERAL_24)).to_any();
     let _b41: Any = builtin_object_values.clone();
     let _b42: Any = _b41.clone().to_string().to_any();
     let _b43: Any = [_b32, _b34, _b36, _b38, _b40, _b42].to_array().to_any();
-    let _b44: Any = Any::dot_index(&_b5, Index::Element(0)).end();
+    let _b44: Any = _b5.view().dot(Index::Element(0)).to_any();
     let _b45: Any = strict_eq(&_b44, &_b1);
-    let _b46: Any = Any::dot_index(&_b5, Index::Element(0)).end();
-    let _b47: Any = Any::dot_index(&_b5, Index::Element(1)).end();
+    let _b46: Any = _b5.view().dot(Index::Element(0)).to_any();
+    let _b47: Any = _b5.view().dot(Index::Element(1)).to_any();
     let _b48: Any = strict_eq(&_b46, &_b47);
-    let _b49: Any = Any::dot_index(&_b5, Index::Element(2)).end();
+    let _b49: Any = _b5.view().dot(Index::Element(2)).to_any();
     let _b55: Any = [{ static VALUE: StaticObject = StaticObject(&[(&LITERAL_25, StaticAny::Number(f64::from_bits(0x401c000000000000)))]); Object::from_static(&VALUE).to_any() }, (f64_any(0x0) * f64_any(0x4024000000000000)) + f64_any(0x3ff0000000000000)].to_array().to_any();
-    let _b59: Any = [f64_any(0x0), (Any::dot_index(&_b55, Index::Element(1)).end() * f64_any(0x4024000000000000)) + f64_any(0x4000000000000000)].to_array().to_any();
-    [(String::from_static(&LITERAL_26), [_b17.clone(), _b18.clone(), _b20.clone(), _b22.clone(), _b25.clone(), _b27.clone(), _b43.clone(), [_b45.clone(), _b48.clone(), strict_eq(&_b49, &_b3)].to_array().to_any(), [Any::call_refs(&_b0.clone(), &[&Any::dot_index(&_b55, Index::Element(0)).end(), &Any::dot_index(&_b59, Index::Element(0)).end()]), Any::dot_index(&_b59, Index::Element(1)).end()].to_array().to_any()].to_array().to_any())].to_object().to_any()
+    let _b59: Any = [f64_any(0x0), (_b55.view().dot(Index::Element(1)).to_any() * f64_any(0x4024000000000000)) + f64_any(0x4000000000000000)].to_array().to_any();
+    [(String::from_static(&LITERAL_26), [_b17.clone(), _b18.clone(), _b20.clone(), _b22.clone(), _b25.clone(), _b27.clone(), _b43.clone(), [_b45.clone(), _b48.clone(), strict_eq(&_b49, &_b3)].to_array().to_any(), [Any::call_refs(&_b0.clone(), &[&_b55.view().dot(Index::Element(0)).lend(), &_b59.view().dot(Index::Element(0)).lend()]), _b59.view().dot(Index::Element(1)).to_any()].to_array().to_any()].to_array().to_any())].to_object().to_any()
 }

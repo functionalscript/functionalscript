@@ -3,7 +3,7 @@
 use nanvm_lib::vm::unstable::f64_any;
 use nanvm_lib::vm::{
     Any, Array, Function, Index, StaticAny, StaticArray, StaticFunction, StaticString, String,
-    ToAny, ToArray, ToObject, Values, ascii,
+    ToAny, ToArray, ToObject, Values, ViewAny, ascii,
 };
 
 #[rustfmt::skip]
@@ -22,7 +22,7 @@ pub fn module() -> Any {
         Function::function_with_text({ fn fjs_6(_self: &Function, _args: Values<'_>) -> Any {
             let _frame = Function::frame(_self);
             let _b565: Any = Any::rest(_args, 0).to_any();
-            Any::dot_index(&_frame.lend(0), Index::Element(0)).end() + Any::dot_index(&_b565, Index::Element(0)).end()
+            _frame.view(0).dot(Index::Element(0)).to_any() + _b565.view().dot(Index::Element(0)).to_any()
         } fjs_6 }, 0, [_b648.clone()], Some(String::from_static(&LITERAL_1))).to_any()
     } fjs_7 }, length: 0, text: Some(&LITERAL_0) };
     let _b7: Any = Function::from_static(&FUNCTION_7).to_any();
@@ -36,7 +36,7 @@ pub fn module() -> Any {
             Function::function_with_text({ fn fjs_29(_self: &Function, _args: Values<'_>) -> Any {
                 let _frame = Function::frame(_self);
                 let _b2474: Any = Any::rest(_args, 0).to_any();
-                [Any::dot_index(&_frame.lend(0), Index::Element(0)).end(), Any::dot_index(&_frame.lend(1), Index::Element(0)).end(), Any::dot_index(&_b2474, Index::Element(0)).end(), Any::dot_index(&_frame.lend(0), Index::Element(0)).end()].to_array().to_any()
+                [_frame.view(0).dot(Index::Element(0)).to_any(), _frame.view(1).dot(Index::Element(0)).to_any(), _b2474.view().dot(Index::Element(0)).to_any(), _frame.view(0).dot(Index::Element(0)).to_any()].to_array().to_any()
             } fjs_29 }, 0, [_frame.item(0), _b2557.clone()], Some(String::from_static(&LITERAL_4))).to_any()
         } fjs_30 }, 0, [_b2640.clone()], Some(String::from_static(&LITERAL_3))).to_any()
     } fjs_31 }, length: 0, text: Some(&LITERAL_2) };
@@ -44,7 +44,7 @@ pub fn module() -> Any {
     [(String::from_static(&LITERAL_5), {
         static FUNCTION_16: StaticFunction = StaticFunction { code: { fn fjs_16(_self: &Function, _args: Values<'_>) -> Any {
             let _b1395: Any = Any::rest(_args, 0).to_any();
-            Any::dot_index(&Array::from_static(&ARRAY_10).to_any(), Index::Element(0)).end() + Any::dot_index(&_b1395, Index::Element(0)).end()
+            ViewAny::Static(StaticAny::Array(&ARRAY_10)).dot(Index::Element(0)).to_any() + _b1395.view().dot(Index::Element(0)).to_any()
         } fjs_16 }, length: 0, text: Some(&LITERAL_1) };
         let _b16: Any = Function::from_static(&FUNCTION_16).to_any();
         static FUNCTION_46: StaticFunction = StaticFunction { code: { fn fjs_46(_self: &Function, _args: Values<'_>) -> Any {
@@ -52,7 +52,7 @@ pub fn module() -> Any {
             Function::function_with_text({ fn fjs_45(_self: &Function, _args: Values<'_>) -> Any {
                 let _frame = Function::frame(_self);
                 let _b3802: Any = Any::rest(_args, 0).to_any();
-                (Any::dot_index(&_frame.lend(0), Index::Element(0)).end() + Any::dot_index(&_b3802, Index::Element(0)).end()) + Any::dot_index(&_frame.lend(1), Index::Element(0)).end()
+                (_frame.view(0).dot(Index::Element(0)).to_any() + _b3802.view().dot(Index::Element(0)).to_any()) + _frame.view(1).dot(Index::Element(0)).to_any()
             } fjs_45 }, 0, [_b3885.clone(), Array::from_static(&ARRAY_10).to_any()], Some(String::from_static(&LITERAL_7))).to_any()
         } fjs_46 }, length: 0, text: Some(&LITERAL_6) };
         let _b46: Any = Function::from_static(&FUNCTION_46).to_any();

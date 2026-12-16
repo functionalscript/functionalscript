@@ -30,11 +30,11 @@ pub fn module() -> Any {
         let mut _b3830: Any = [f64_any(0x0), f64_any(0x0)].to_array().to_any();
         '_loop25: while Any::to_boolean(&{
             let _b3831: Any = _b3830.clone();
-            Any::lt(Any::dot_index(&_b3831, Index::Element(0)).end(), Any::argument(_args, 0))
+            Any::lt(_b3831.view().dot(Index::Element(0)).to_any(), Any::argument(_args, 0))
         }) {
             let _b2118: Any = _b3830.clone();
-            let _b19: Any = Any::dot_index(&_b2118, Index::Element(0)).end() + f64_any(0x3ff0000000000000);
-            let _b3832: Any = [_b19.clone(), Any::dot_index(&_b2118, Index::Element(1)).end() + _b19.clone()].to_array().to_any();
+            let _b19: Any = _b2118.view().dot(Index::Element(0)).to_any() + f64_any(0x3ff0000000000000);
+            let _b3832: Any = [_b19.clone(), _b2118.view().dot(Index::Element(1)).to_any() + _b19.clone()].to_array().to_any();
             _b3830 = _b3832;
         }
         let _b2119: Any = _b3830;

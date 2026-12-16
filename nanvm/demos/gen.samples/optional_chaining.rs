@@ -28,7 +28,7 @@ pub fn module() -> Any {
         Function::function_with_text({ fn fjs_14(_self: &Function, _args: Values<'_>) -> Any {
             let _frame = Function::frame(_self);
             let _b704: Any = Any::rest(_args, 0).to_any();
-            let _b9: Any = Any::dot_index(&[_frame.item(0), Nullish::Null.to_any()].to_array().to_any(), Index::Number(Any::number_value(Any::dot_index(&_b704, Index::Element(0)).end()))).end();
+            let _b9: Any = Any::dot_index(&[_frame.item(0), Nullish::Null.to_any()].to_array().to_any(), Index::Number(Any::number_value(_b704.view().dot(Index::Element(0)).to_any()))).end();
             [Any::option_dot_index(&_b9.clone(), || Index::String(&LITERAL_1)).dot_index(|| Index::String(&LITERAL_2)).end(), Any::option_dot_index(&_b9.clone(), || Index::String(&LITERAL_3)).call(&_frame.lend(1), || [f64_any(0x4000000000000000)].to_array().to_any()).end(), Any::option_dot_index(&_b9.clone(), || Index::String(&LITERAL_3)).option_call(&_frame.lend(1), || [f64_any(0x4008000000000000)].to_array().to_any()).end()].to_array().to_any()
         } fjs_14 }, 0, [_b3.clone(), runtime.clone()], Some(String::from_static(&LITERAL_5))).to_any()
     })].to_object().to_any()
