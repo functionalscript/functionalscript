@@ -78,3 +78,21 @@ export const second = x => {
     const [, b] = x
     return b
 }
+
+/**
+ * Spreads of records, whose fields are known where they are lowered, as
+ * `prepare`'s `{ ...empty, ids: [x] }`: each copies its record's fields in
+ * their order, a key keeps its first place and its last value, and the
+ * literal is a record, read field by field, or an object where every value
+ * is one of `any`.
+ *
+ * @type {(x: unknown) => readonly unknown[]}
+ */
+export const recordSpread = x => {
+    const empty = { children: [], ids: [], returns: false, loops: [] }
+    const withIds = { ...empty, ids: [x] }
+    const returning = { ...empty, returns: x === 1, children: [x, x] }
+    const twice = { ...withIds, ...returning, loops: [withIds.ids] }
+    const boxed = { ...{ a: x, b: [x] }, a: [x] }
+    return [withIds.ids, withIds.returns, withIds.children, returning.returns, returning.children, twice.ids, twice.loops, twice.returns, boxed, Object.keys(boxed)]
+}

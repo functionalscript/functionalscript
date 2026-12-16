@@ -9,7 +9,7 @@
  * @module
  *
  * @import { Result } from '../../../types/result/types.ts'
- * @import { BindingId, Block, Exit, Item, Loop, Statement, Value } from '../../../js/ast/types.ts'
+ * @import { BindingId, Block, Entry, Exit, Item, Loop, Statement, Value } from '../../../js/ast/types.ts'
  * @import { LoopParamOf, Term, Type } from '../../types.ts'
  * @import { _FirstCast, _LowerBlock, _LowerStatement, _LowerValue, _Meaning, _Scope, _Tail } from '../types.ts'
  */
@@ -610,4 +610,49 @@ export const exitTerm = (lowerValue, box, scope, exit, tail) => {
         }
         default: { return no('a loop that never breaks is not in this slice') }
     }
+}
+
+/**
+ * The entries of an object literal with each spread replaced by entries
+ * whose fields are known where it is lowered, such as
+ * `{ ...{ a: [], b: false }, a: [x] }` or `{ ...r, a: [x] }` of a binding
+ * `r` that holds a record: an object literal's own entries, or a read of
+ * each field of the record, in the record's order. JavaScript copies them
+ * so, and the literal is then a record or an object as one with no spread
+ * is. A key keeps its first place and its last value; a value that a
+ * later one replaces is left out only where its term does nothing. `null`
+ * where a spread is of another value, an entry's key is not a plain name,
+ * or a replaced value does something.
+ *
+ * @type {(lowerValue: _LowerValue, scope: _Scope, entries: readonly Entry<Value>[]) => readonly Entry<Value>[] | null}
+ */
+export const spreadRecords = (lowerValue, scope, entries) => {
+    /** @type {(e: Entry<Value>) => readonly Entry<Value>[] | null} */
+    const spread = e => {
+        if (e[0] !== '...') { return [e] }
+        const v = e[1]
+        if (v instanceof Array && v[0] === 'object') { return spreadRecords(lowerValue, scope, v[1]) }
+        if (!(v instanceof Array) || v[0] !== 'ref') { return null }
+        const t = okThen(/** @type {(x: Term) => Result<Type, string>} */ (x => typeOf(scope.ir)(x)))(lowerValue(scope, v))
+        return t[0] === 'error' || t[1][0] !== 'product' ? null : t[1][1].map(([k]) => /** @type {Entry<Value>} */ ([':', k, ['.', v, k]]))
+    }
+    const expanded = entries.map(spread)
+    if (expanded.some(x => x === null)) { return null }
+    const all = expanded.flatMap(x => x ?? [])
+    /** The key of a named entry, or `null`. @type {(e: Entry<Value>) => string | null} */
+    const keyOf = e => e[0] === ':' && typeof e[1] === 'string' ? e[1] : null
+    const keys = all.map(keyOf)
+    if (keys.some(k => k === null)) { return null }
+    /**
+     * Whether `v` can neither throw nor do anything that a program sees, so that it may be left out: a literal, a
+     * binding, an array or object literal of such values, or a read that lowers to a term that does nothing.
+     *
+     * @type {(v: Value) => boolean}
+     */
+    const idle = v => !(v instanceof Array) || v[0] === 'ref'
+        || (v[0] === 'array' ? v[1].every(x => !(x instanceof Array && x[0] === '...') && idle(/** @type {Value} */ (x)))
+            : v[0] === 'object' ? v[1].every(e => e[0] === ':' && typeof e[1] === 'string' && idle(e[2]))
+                : v[0] === '.' && okThen(/** @type {(x: Term) => Result<boolean, string>} */ (x => ok(isPure(x))))(lowerValue(scope, v))[1] === true)
+    if (!all.every((e, k) => keys.lastIndexOf(keyOf(e)) === k || idle(/** @type {Value} */ (e[2])))) { return null }
+    return keys.flatMap((k, j) => keys.indexOf(k) === j ? [all[Number(keys.lastIndexOf(k))]] : [])
 }

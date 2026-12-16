@@ -200,7 +200,7 @@ import { show } from '../print/module.f.js'
 import { fromUnitTerm, localOf, paramsOf, tags, viewFunctions, viewTerm } from './view/module.f.js'
 import { lengthOf, logicalChoice } from '../../js/ast/module.f.js'
 import { closuresOf, member } from './group/module.f.js'
-import { aligned, binary, bind, bindAll, breaks, calleeOf, calling, comparable, completes, condition, count, exitTerm, firstCast, framedRecord, holding, indexed, left, local, loopTerm, loose, meaning, narrow, objectOfRecord, pickedOf, readsLocal, recordsIn, same, sameTerm, sequence, unary, unwrapped, viaL1, yieldsNone } from './flow/module.f.js'
+import { aligned, binary, bind, bindAll, breaks, calleeOf, calling, comparable, completes, condition, count, exitTerm, firstCast, framedRecord, holding, indexed, left, local, loopTerm, loose, meaning, narrow, objectOfRecord, pickedOf, readsLocal, recordsIn, same, sameTerm, sequence, spreadRecords, unary, unwrapped, viaL1, yieldsNone } from './flow/module.f.js'
 
 /** The static functions that are operators of the IR. @type {(id: string) => OpName | null} */
 const staticOp = id => id === 'Math.sqrt' ? 'sqrt' : id === 'Math.abs' ? 'abs' : null
@@ -790,30 +790,37 @@ const objectOf = (lowerValue, scope, entries) => {
     if (peeked[0] === 'error') { return peeked }
     const typed = okList(peeked[1].map(x => typeOf(scope.ir)(x)))
     if (typed[0] === 'error') { return typed }
-    if (typed[1].some(t => !isAny(t))) {
+    // A record owns no value of `any`: where the literal makes one, such as an array, it is an object, of each other
+    // value boxed as `any`, unless one of them is no float or boolean.
+    const owns = typed[1].some((t, i) => isAny(t) && !isPure(peeked[1][Number(i)]))
+    const boxable = typed[1].every((t, i) => isAny(t) || asAny(t, peeked[1][Number(i)]) !== null)
+    if (typed[1].some(t => !isAny(t)) && !(owns && boxable)) {
         return ok(make(named.map(([k], i) => /** @type {const} */ ([k, peeked[1][Number(i)]]))))
     }
-    // Every value is `any`: bind each that does something before begin/push/seal,
-    // so the builder stays linear between those calls. `seal` answers
-    // array|object; `begin_object` makes an object alone, so narrow.
+    // Bind each value that does something before begin/push/seal, so the builder stays linear between those calls.
+    // `seal` answers array|object; `begin_object` makes an object alone, so narrow.
     return settled(lowerValue, scope, named.map(([, v]) => v), (s, xs) => {
         const how = objectBuilderOf(s.ir.imports)
-        return ok(how.seal(xs.reduce(
+        const boxed = okList(xs.map(x => okThen(/** @type {(t: Type) => Result<Term, string>} */ (t => isAny(t) ? ok(x) : ok(assertNotNullish(asAny(t, x)))))(typeOf(s.ir)(x))))
+        return mapOk(/** @type {(ys: readonly Term[]) => Term} */ (ys => how.seal(ys.reduce(
             (b, x, i) => how.put(b, lit(string, named[Number(i)][0]), x),
-            how.begin(n(BigInt(xs.length))),
-        ), 'object'))
+            how.begin(n(BigInt(ys.length))),
+        ), 'object')))(boxed)
     })
 }
 
 /**
  * An object literal: a Containers object where every value is of `any` and
  * the runtime is present, otherwise a record. One that holds a spread is
- * `spreadObject`'s in a program, and refused elsewhere.
+ * `spreadObject`'s in a program, and refused elsewhere, unless each spread
+ * copies fields known where it is lowered (`spreadRecords`).
  *
  * @type {(lowerValue: _LowerValue, scope: _Scope, entries: readonly Entry<Value>[]) => Result<Term, string>}
  */
 const objectLiteral = (lowerValue, scope, entries) => {
     if (entries.some(e => e[0] === '...')) {
+        const plain = spreadRecords(lowerValue, scope, entries)
+        if (plain !== null) { return objectLiteral(lowerValue, scope, plain) }
         return linking(scope) ? spreadObject(lowerValue, scope, entries) : refuse(scope)('a spread in an object literal is not in this slice')
     }
     if (!scope.ir.imports.some(([k]) => k === 'Containers')) { return record(lowerValue, scope, entries) }

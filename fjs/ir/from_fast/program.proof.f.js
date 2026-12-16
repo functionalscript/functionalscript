@@ -2123,7 +2123,8 @@ export const proof = {
         const constant = program('const k = { a: 1, b: { c: 2 } }\nexport const f = () => k')
         assertEq(constant.includes('const #c0: any.only(object) ='), true)
         assertEq(constant.split('Any.object_begin(').length - 1, 2)
-        assertEq(assertError(over({}, 'const k = { a: 1, g: [1] }\nexport const f = () => k', programRuntime)), 'f: #c0: { a: f64c, g: any.only(array) } is not in this slice')
+        // A literal that makes a value of `any`, such as an array, is an object, since a record owns no such value.
+        assertEq(program('const k = { a: 1, g: [1] }\nexport const f = () => k').includes('const #c0: any.only(object) ='), true)
         assertEq(program('const g = o => [o, o]\nexport const f = () => g({ a: 1 })').includes('Any.array_push(Any.array_push(Any.array_begin(2), #0), #0)'), true)
         // A field of a local, boxed as `any`, and another argument beside the record, passed as it is.
         assertEq(program('const g = (o, p) => [o, o, p]\nexport const f = a => g({ a }, a)').includes('Any.array_push(Any.array_push(Any.array_push(Any.array_begin(3), #0), #0), p0)'), true)
