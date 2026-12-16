@@ -880,8 +880,9 @@ export const dropAdmitted = (exports, drop, { box, handle }) => {
  * @type {<T>(r: Result<T, string>) => T}
  */
 const answer = r => {
-    if (r[0] === 'error') { throw r[1] }
-    return r[1]
+    const [tag, x] = r
+    if (tag === 'error') { throw x }
+    return x
 }
 
 /** An i64 as the WebAssembly JavaScript API passes one. @type {(b: bigint) => bigint} */

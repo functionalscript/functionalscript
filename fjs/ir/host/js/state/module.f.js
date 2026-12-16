@@ -112,6 +112,7 @@ export const dropOwned = (s, h) => {
  */
 export const pin = (s, key, h, by) => {
     const n = (mapGet(s.pins, key) ?? 0) + by
+    /** @type {State} */
     const t = { ...s, pins: n > 0 ? mapSet(s.pins, key, n) : mapDelete(s.pins, key) }
     return (by === 1 ? n === 1 : n === 0) ? pinKept(t, h, by) : t
 }
@@ -136,9 +137,8 @@ const grown = (s, b, x, items) => ({ ...s, builders: mapSet(s.builders, b, { kin
  * @type {(s: State, b: number) => Result<(value: unknown) => State, string>}
  */
 export const push = (s, b) => {
-    const r = builderOf(s, b)
-    if (r[0] === 'error') { return r }
-    const x = r[1]
+    const [tag, x] = builderOf(s, b)
+    if (tag === 'error') { return error(x) }
     return x.kind !== 'array' ? error(refusal('push of an object builder'))
         : x.items.length >= x.length ? error(refusal('push past the length of a builder'))
         : ok(value => grown(s, b, x, [value]))
@@ -151,9 +151,8 @@ export const push = (s, b) => {
  * @type {(s: State, b: number) => Result<(all: unknown) => Result<State, string>, string>}
  */
 export const pushAll = (s, b) => {
-    const r = builderOf(s, b)
-    if (r[0] === 'error') { return r }
-    const x = r[1]
+    const [tag, x] = builderOf(s, b)
+    if (tag === 'error') { return error(x) }
     return x.kind !== 'array' ? error(refusal('push_all of an object builder'))
         : ok(all => !isArray(all) ? error(refusal('push_all of a value that is not an array'))
             : x.items.length + all.length > x.length ? error(refusal('push_all past the length of a builder'))
@@ -167,9 +166,8 @@ export const pushAll = (s, b) => {
  * @type {(s: State, b: number) => Result<(key: unknown) => Result<(value: unknown) => State, string>, string>}
  */
 export const pushProperty = (s, b) => {
-    const r = builderOf(s, b)
-    if (r[0] === 'error') { return r }
-    const x = r[1]
+    const [tag, x] = builderOf(s, b)
+    if (tag === 'error') { return error(x) }
     return x.kind !== 'object' ? error(refusal('push_property of an array builder'))
         : x.items.length >= x.length ? error(refusal('push_property past the length of a builder'))
         : ok(key => typeof key !== 'string' ? error(refusal('push_property of a key that is not a string'))
@@ -184,10 +182,10 @@ export const pushProperty = (s, b) => {
  * @type {(s: State, b: number) => Result<readonly [State, unknown], string>}
  */
 export const seal = (s, b) => {
-    const r = builderOf(s, b)
-    if (r[0] === 'error') { return r }
-    const x = r[1]
+    const [tag, x] = builderOf(s, b)
+    if (tag === 'error') { return error(x) }
     if (x.items.length !== x.length) { return error(refusal('seal of a builder that is not full')) }
+    /** @type {State} */
     const rest = { ...s, builders: mapDelete(s.builders, b) }
     if (x.kind === 'array') { return ok([rest, x.items]) }
     /** @type {PersistentMap<string, unknown>} */
