@@ -997,6 +997,11 @@ export const proof = {
         assertEq(program('export const f = o => ({ ...{ a: [...o] }, a: 1 })').includes('objectSpread'), true)
         assertEq(assertError(over({}, 'export const f = o => ({ ...{ a: { [o]: 1 } }, a: 1 })', programRuntime)), 'f: an entry of an object that is not a name and its value is not in this slice')
         assertEq(program('export const f = o => ({ ...{ a: o(1) }, a: 1 })').includes('objectSpread'), true)
+        // A value that does something keeps its order: one that would move ahead of another such is L1's spread.
+        assertEq(program('export const f = o => ({ ...{ a: 1, b: o(2) }, a: o(3) })').includes('objectSpread'), true)
+        assertEq(program('export const f = o => ({ ...{ a: 1, b: o.y }, a: o.x })').includes('objectSpread'), true)
+        assertEq(program('export const f = o => ({ ...{ a: 1, b: 2 }, a: o(3) })').includes('objectSpread'), false)
+        assertEq(program('export const f = o => ({ ...{ a: o(1), b: 2 }, b: o(3) })').includes('objectSpread'), false)
         assertEq(assertError(over({}, 'export const f = o => ({ ...{ a: 1 }, [o]: 1 })', programRuntime)), 'f: an entry of an object that is not a name and its value is not in this slice')
         assertEq(assertError(over({}, 'export const f = o => ({ ...{ a: (1n + 2n).x }, a: 1 })', programRuntime)), 'f: .x of int(3, 3) is not in this slice')
     },
