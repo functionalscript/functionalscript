@@ -101,12 +101,12 @@ export const proof = {
         assertStructurallySame(generated, websiteWorkflow)
         assertStructurallySame(generated.jobs.website, websiteJob)
         assertEq(Object.keys(generated.jobs).length, 1)
-        assertStructurallySame(generated.jobs.website?.steps[11], {
+        assertStructurallySame(generated.jobs.website?.steps[12], {
             if: "github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository",
             run: 'mise exec -- node ./fjs/website/deploy-production-site.mjs --dry-run',
             shell: 'bash',
         })
-        assertStructurallySame(generated.jobs.website?.steps[12], {
+        assertStructurallySame(generated.jobs.website?.steps[13], {
             if: "github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository",
             run: 'mise exec -- node ./fjs/website/deploy-production-site.mjs --preview',
             shell: 'bash',
@@ -117,7 +117,7 @@ export const proof = {
                 GITHUB_TOKEN: '${{ secrets.GITHUB_TOKEN }}',
             },
         })
-        assertStructurallySame(generated.jobs.website?.steps[13], {
+        assertStructurallySame(generated.jobs.website?.steps[14], {
             if: "github.event_name == 'push' && github.ref == 'refs/heads/main'",
             run: 'mise exec -- node ./fjs/website/deploy-production-site.mjs',
             shell: 'bash',
@@ -130,7 +130,7 @@ export const proof = {
         assertStructurallySame(websiteJob.permissions, { contents: 'read', 'pull-requests': 'write' })
         assertEq(generated.jobs.website?.needs, undefined)
         assertEq(generated.jobs.website?.if, undefined)
-        assertStructurallySame(websiteJob.steps.slice(2, 9).map(step => step.run), [
+        assertStructurallySame(websiteJob.steps.slice(2, 10).map(step => step.run), [
             'mise exec -- npm ci',
             'mise exec -- sh ./nanvm/demos/gen.build.sh',
             'mise exec -- npm run rustdoc-bars',
@@ -138,6 +138,7 @@ export const proof = {
             'mise exec -- npm run website',
             'mise exec -- node ./fjs/website/cards.mjs',
             'mise exec -- npm run production-site',
+            'mise exec -- node ./fjs/website/cards.mjs _production-site',
         ])
         assertEq(entry(assertNotNullish(websiteJob.steps[1]), 'with')?.install_args, '--locked')
         assertEq(websiteJob.steps[5]?.env?.RUSTDOCFLAGS, '--html-in-header ${{ github.workspace }}/_rustdoc-head.html --html-before-content ${{ github.workspace }}/_rustdoc-header.html --html-after-content ${{ github.workspace }}/_rustdoc-footer.html --extend-css ${{ github.workspace }}/_rustdoc.css')
@@ -147,9 +148,13 @@ export const proof = {
         })
         assertStructurallySame(websiteJob.steps[4]?.env, websiteJob.steps[6]?.env)
         // The production site is built from the same metadata, not the
-        // upload's `pr-<number>` alias.
-        assertStructurallySame(websiteJob.steps[8]?.env, websiteJob.steps[6]?.env)
-        assert(websiteJob.steps.slice(0, 9).every(step => step.if === undefined && !toJson(step).includes('secrets.')))
+        // upload's `pr-<number>` alias, and the PR's number, which names
+        // the preview its pages give as their URL.
+        assertStructurallySame(websiteJob.steps[8]?.env, {
+            ...websiteJob.steps[6]?.env,
+            PULL_REQUEST_NUMBER: '${{ github.event.pull_request.number }}',
+        })
+        assert(websiteJob.steps.slice(0, 10).every(step => step.if === undefined && !toJson(step).includes('secrets.')))
         assert(!workflowOf(builtIn()).includes('sh ./nanvm/demos/gen.build.sh'))
     },
     production: () => {
@@ -158,17 +163,17 @@ export const proof = {
             group: '${{ github.workflow }}-${{ github.ref }}',
             'cancel-in-progress': "${{ github.event_name != 'push' }}",
         })
-        const production = generated.jobs.website?.steps[10]
+        const production = generated.jobs.website?.steps[11]
         assertEq(production?.if, "github.event_name == 'push' && github.ref == 'refs/heads/main'")
         assertEq(production?.run, 'mise exec -- node ./fjs/website/github-deploy.mjs production')
         assertStructurallySame(production?.env, { CLOUDFLARE_API_TOKEN: '${{ secrets.CLOUDFLARE_API_TOKEN }}' })
     },
     deploymentGates: () => {
-        const preview = websiteJob.steps[9]
+        const preview = websiteJob.steps[10]
         assertEq(preview?.if, "github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository")
         assertEq(preview?.run, 'mise exec -- node ./fjs/website/github-deploy.mjs preview')
         assertEq(entry(assertNotNullish(preview), 'id'), 'website_preview')
-        assertEq(websiteJob.steps.length, 14)
+        assertEq(websiteJob.steps.length, 15)
         assertStructurallySame(preview?.env, {
             CLOUDFLARE_API_TOKEN: '${{ secrets.CLOUDFLARE_API_TOKEN }}',
             WORKERS_CI_BRANCH: '${{ github.head_ref }}',
