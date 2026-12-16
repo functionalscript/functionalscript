@@ -4,7 +4,7 @@ import {
     at, charCodeAt, entry as l1Entry, every, filter, hasEntry as l1HasEntry, inOperator, refMapRead, refMapWrite, requireObjectCoercible,
     objectKeys, objectValues, objectEntries, objectFromEntries, objectIs, numberIsFinite, numberIsNaN, numberIsInteger,
     numberIsSafeInteger, mathAbs, mathClz32, mathImul, mathSqrt, mathTrunc, mathFloor, mathCeil, mathMax, mathMin, fromCharCode, tryFold, toIntegerOrInfinity,
-    add, bigInt, bitwiseAnd, bitwiseNot, bitwiseOr, bitwiseXor, divide, greaterThan, greaterThanOrEqual, lessThan, lessThanOrEqual, multiply, negate, remainder,
+    add, bigInt, bitwiseAnd, bitwiseNot, bitwiseOr, bitwiseXor, divide, exponentiate, greaterThan, greaterThanOrEqual, lessThan, lessThanOrEqual, multiply, negate, remainder,
     number, shiftLeft, shiftRight, subtract, unsignedShiftRight,
     functionText, stringEquals, stringLess, strictEquals, toBoolean, toNumber, toNumeric,
     toPrimitive, toPropertyKey, toString, typeOf,
@@ -193,6 +193,18 @@ export const proof = {
                     }
                 }
             }
+        }
+    },
+    // `exponentiate` is `**` on every pair that does not mix a bigint with a number, nor raise a bigint to a negative
+    // power, nor past the size limit; a bigint's power by square and multiply, at each bit of the exponent.
+    exponentiate: () => {
+        for (const [x, y] of pairs(operands)) {
+            if (!mixed(x, y) && (typeof y !== 'bigint' || (y >= 0n && y < 100n))) {
+                assert(Object.is(exponentiate(x, y), /** @type {any} */ (x) ** /** @type {any} */ (y)), `${String(x)} ** ${String(y)}`)
+            }
+        }
+        for (const [x, y] of [[3n, 0n], [0n, 0n], [-2n, 7n], [2n, 64n], [-3n, 40n], [7n, 13n], [1n, 1000n], [-1n, 1001n]]) {
+            assertEq(exponentiate(x, y), x ** y, `${String(x)} ** ${String(y)}`)
         }
     },
     // `unsignedShiftRight` is `>>>` on every pair of no bigint, and
@@ -490,6 +502,8 @@ export const proof = {
         addMixed: () => { add(1n, 1) },
         subtractMixed: () => { subtract(1, 1n) },
         multiplyMixed: () => { multiply(1n, true) },
+        exponentiateMixed: () => { exponentiate(2n, 1) },
+        exponentiateNegative: () => { exponentiate(2n, -1n) },
         divideMixed: () => { divide(null, 1n) },
         remainderMixed: () => { remainder(1n, 1) },
         shiftRightMixed: () => { shiftRight(1, 1n) },
