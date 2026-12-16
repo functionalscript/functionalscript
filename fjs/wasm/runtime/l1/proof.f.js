@@ -1,11 +1,11 @@
 import { assert, assertEq, assertStructurallySame } from '../../../asserts/module.f.js'
 import {
     call, get, objectSpread, toIterable,
-    at, charCodeAt, entry as l1Entry, every, filter, hasEntry as l1HasEntry, refMapRead, refMapWrite, requireObjectCoercible,
+    at, charCodeAt, entry as l1Entry, every, filter, hasEntry as l1HasEntry, inOperator, refMapRead, refMapWrite, requireObjectCoercible,
     objectKeys, objectValues, objectEntries, objectFromEntries, objectIs, numberIsFinite, numberIsNaN, numberIsInteger,
-    numberIsSafeInteger, mathAbs, mathTrunc, mathFloor, mathCeil, mathMax, mathMin, fromCharCode, tryFold, toIntegerOrInfinity,
-    add, bitwiseAnd, divide, greaterThan, greaterThanOrEqual, lessThan, lessThanOrEqual, multiply, negate, remainder,
-    number, shiftRight, subtract,
+    numberIsSafeInteger, mathAbs, mathClz32, mathImul, mathSqrt, mathTrunc, mathFloor, mathCeil, mathMax, mathMin, fromCharCode, tryFold, toIntegerOrInfinity,
+    add, bigInt, bitwiseAnd, bitwiseNot, bitwiseOr, bitwiseXor, divide, greaterThan, greaterThanOrEqual, lessThan, lessThanOrEqual, multiply, negate, remainder,
+    number, shiftLeft, shiftRight, subtract, unsignedShiftRight,
     functionText, stringEquals, stringLess, strictEquals, toBoolean, toNumber, toNumeric,
     toPrimitive, toPropertyKey, toString, typeOf,
 } from './module.f.js'
@@ -173,23 +173,45 @@ export const proof = {
             }
         }
     },
-    // `subtract`, `multiply`, `divide`, `remainder`, `shiftRight` and
-    // `bitwiseAnd` are `- * / % >> &` on every pair that does not mix a
-    // bigint with a number, nor divide a bigint by `0n`.
+    // `subtract`, `multiply`, `divide`, `remainder`, `shiftRight`,
+    // `bitwiseAnd`, `bitwiseOr`, `bitwiseXor` and `shiftLeft` are
+    // `- * / % >> & | ^ <<` on every pair that does not mix a
+    // bigint with a number, nor divide a bigint by `0n`, nor shift one
+    // left past the size limit.
     arithmetic: () => {
         /** @type {readonly (readonly [(a: unknown, b: unknown) => unknown, (x: any, y: any) => unknown])[]} */
         const ops = [
             [subtract, (x, y) => x - y], [multiply, (x, y) => x * y], [divide, (x, y) => x / y],
             [remainder, (x, y) => x % y], [shiftRight, (x, y) => x >> y], [bitwiseAnd, (x, y) => x & y],
+            [bitwiseOr, (x, y) => x | y], [bitwiseXor, (x, y) => x ^ y], [shiftLeft, (x, y) => x << y],
         ]
         for (const [x, y] of pairs(operands)) {
             if (!mixed(x, y)) {
                 for (const [op, js] of ops) {
-                    if ((op !== divide && op !== remainder) || y !== 0n) {
+                    if (((op !== divide && op !== remainder) || y !== 0n) && (op !== shiftLeft || typeof y !== 'bigint' || y < 100n)) {
                         assert(Object.is(op(x, y), js(x, y)), `${String(x)} ${String(y)}`)
                     }
                 }
             }
+        }
+    },
+    // `unsignedShiftRight` is `>>>` on every pair of no bigint, and
+    // `bitwiseNot` is `~`, a bigint's too.
+    bits: () => {
+        for (const [x, y] of pairs(operands)) {
+            if (typeof x !== 'bigint' && typeof y !== 'bigint') {
+                assert(Object.is(unsignedShiftRight(x, y), /** @type {any} */ (x) >>> /** @type {any} */ (y)), `${String(x)} ${String(y)}`)
+            }
+        }
+        for (const x of operands) { assert(Object.is(bitwiseNot(x), ~/** @type {any} */ (x)), String(x)) }
+    },
+    // `bigInt` is `BigInt` where JavaScript converts: a bigint, a boolean,
+    // an integral number at any magnitude, text of each radix; the rest
+    // throw NaNVM's errors (in `throw` below).
+    bigInt: () => {
+        for (const v of [0n, -5n, 2n ** 80n, true, false, 0, -0, 7, -7, 2 ** 51 - 1, 2 ** 51, -(2 ** 53) - 2, 2 ** 70, -(2 ** 1000), Number.MAX_VALUE,
+            '', '  ', ' 42 ', '-12', '+7', '0x1F', '0o17', '0b101', '123456789012345678901234567890', [7], [], ['9']]) {
+            assertEq(bigInt(v), BigInt(/** @type {any} */ (v)), String(v))
         }
     },
     // `negate` is unary `-`, a bigint's too.
@@ -308,6 +330,18 @@ export const proof = {
         assertEq(l1HasEntry(held, 'u'), true)
         assertEq(l1HasEntry(held, 'v'), false)
     },
+    // `inOperator` answers what the common runtime's `in` body answers, and
+    // throws its text (in `throw` below) of a value that is not an object,
+    // an array or a function.
+    inOperator: () => {
+        const receivers = /** @type {readonly unknown[]} */ ([[], [1, undefined, 'x'], {}, { a: 1, u: undefined, 0: 2 }, { length: 0 }, f])
+        for (const r of receivers) {
+            for (const k of ['a', 'u', '0', '1', '2', 'length', '']) {
+                assertEq(inOperator(k, r), runtime.in(k, r), `${String(r)} ${k}`)
+            }
+        }
+        assertEq(error.inNotAnObject, 'in: not an object')
+    },
     // A map read and set through `refMapRead` and `refMapWrite` answers as the reference map of
     // `fjs/types/ref_map` does, each older map unchanged, as a program's `refMap` calls them.
     refMap: () => {
@@ -372,6 +406,11 @@ export const proof = {
                 same(mathTrunc(v), Math.trunc(/** @type {number} */ (v)), name)
                 same(mathFloor(v), Math.floor(/** @type {number} */ (v)), name)
                 same(mathCeil(v), Math.ceil(/** @type {number} */ (v)), name)
+                same(mathSqrt(v), Math.sqrt(/** @type {number} */ (v)), name)
+                same(mathClz32(v), Math.clz32(/** @type {number} */ (v)), name)
+                for (const w of values) {
+                    if (typeof w !== 'bigint') { same(mathImul(v, w), Math.imul(/** @type {number} */ (v), /** @type {number} */ (w)), `${name} ${String(w)}`) }
+                }
             }
             for (const w of values) { same(objectIs(v, w), Object.is(v, w), `${name} ${String(w)}`) }
         }
@@ -455,6 +494,22 @@ export const proof = {
         remainderMixed: () => { remainder(1n, 1) },
         shiftRightMixed: () => { shiftRight(1, 1n) },
         bitwiseAndMixed: () => { bitwiseAnd(1n, '1') },
+        // `in` of a value that is not an object, an array or a function
+        inString: () => { inOperator('length', 'ab') },
+        inNull: () => { inOperator('a', null) },
+        bitwiseOrMixed: () => { bitwiseOr(1, 1n) },
+        bitwiseXorMixed: () => { bitwiseXor(1n, 1) },
+        shiftLeftMixed: () => { shiftLeft(1n, 1) },
+        unsignedShiftRightMixed: () => { unsignedShiftRight(1, 1n) },
+        // `BigInt` of a fraction, of text that spells no bigint, of a nullish value
+        bigIntFraction: () => { bigInt(1.5) },
+        bigIntNaN: () => { bigInt(NaN) },
+        bigIntInfinity: () => { bigInt(-Infinity) },
+        bigIntText: () => { bigInt('1.5') },
+        bigIntSignedHex: () => { bigInt('-0x1') },
+        bigIntUndefined: () => { bigInt(undefined) },
+        // a bigint has no unsigned right shift
+        unsignedShiftRightBigint: () => { unsignedShiftRight(1n, 1n) },
         remainderZero: () => { remainder(1n, 0n) },
         // a bigint divided by zero
         divideZero: () => { divide(1n, 0n) },

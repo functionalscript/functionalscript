@@ -235,6 +235,7 @@ export const proof = {
         assertEq(why({ ...fa, g: signature([['a', f64]], f64) }, fast('export const g = a => a\nexport const f = a => g')), 'f: a function as a value is not in this slice')
         assertEq(why(fa, fast('export const f = a => { const s = Math.sqrt; return s(a) + s }')), 'f: a function as a value is not in this slice')
         assertEq(why(fa, fast('export const f = a => Math.floor(a)')), 'f: Math.floor is not in this slice')
+        assertEq(why(fa, fast('export const f = a => BigInt(a)')), 'f: BigInt is not in this slice')
         assertEq(why(fa, module([], ['()', ['ref', id(99)], []])), 'f: a call of a value uses Functions.call, which a module lowered without the runtime does not import')
         assertEq(why(fa, module([], ['()', 1, []])), 'f: a call of a value uses Functions.call, which a module lowered without the runtime does not import')
     },
@@ -575,6 +576,14 @@ export const proof = {
             '',
         ].join('\n'))
         assertEq(assertError(over(only([['a', u(8)], ['b', u(8)]], f64), 'export const f = (a, b) => a >> b')), 'f: >> of u(8) and u(8) is not in this slice')
+        // So are `|`, `^`, `<<` and `>>>`, and `~` is `numberXor` of the value and -1.
+        assertEq(irOver(fab, 'export const f = (a, b) => ((a | b) ^ (a << 1)) + (~(b >>> 2))'), [
+            'fn f(a: f64, b: f64) -> f64 =',
+            '    add(Native.numberXor(Native.numberOr(a, b), Native.numberShiftLeft(a, 1.0)), Native.numberXor(Native.numberUnsignedShiftRight(b, 2.0), -1.0 as f64))',
+            '',
+            'export f',
+            '',
+        ].join('\n'))
         assertEq(assertError(over(fab, 'export const f = (a, b) => a & b', null)), "f: & of two floats calls L1's native rows, which a module lowered without the runtime does not import")
         // `String(x)` and a template literal call L1, which only a program links.
         assertEq(assertError(over(fa, 'export const f = a => `${a}`')), 'f: String is not in this slice')
@@ -982,8 +991,34 @@ export const proof = {
         assertEq(why(fa, module([], ['??', ['ref', a], 1])), 'f: null is a constant of Any, which a module lowered without the runtime does not import')
         assertEq(why(fa, module([], ['if', true, blk([], ['return', target, 's']), yields(1)])), noString)
         assertEq(why(fa, module([['define', x, 1, 'lazy']], ['ref', x])), 'f: a lazy definition is not in this slice')
-        assertEq(why(fa, module([['if', [], true, yields(1), yields(1)]], 1)), 'f: a statement with 0 results is not in this slice')
-        assertEq(why(fa, module([['block', [x, t], blk([], ['yield', [1, 2]])]], 1)), 'f: a statement with 2 results is not in this slice')
+        assertEq(why(fa, module([['if', [], true, yields(1), yields(1)]], 1)), 'f: a region that yields one value is not in this slice')
+        // A statement of more than one result binds each, where its region yields, and goes on with what follows it.
+        assertEq(ir(fa, module([['block', [x, t], blk([], ['yield', [1, ['ref', a]]])]], ['+', ['ref', x], ['ref', t]])), [
+            'fn f(a: f64) -> f64 =',
+            '    let #0 = 1.0',
+            '    add(#0, a)',
+            '',
+            'export f',
+            '',
+        ].join('\n'))
+        // An `if` whose arms both yield makes a record of the values of the arm it takes, and what follows it reads each.
+        assertEq(ir(fa, module([['if', [x, t], ['<', ['ref', a], 0], blk([], ['yield', [1, ['ref', a]]]), blk([], ['yield', [['ref', a], 2]])]], ['+', ['ref', x], ['ref', t]])), [
+            'fn f(a: f64) -> f64 =',
+            '    let #0 =',
+            '        if lt(a, 0.0)',
+            '        then',
+            '            let #0 = 1.0',
+            '            { 0: #0, 1: a }',
+            '        else',
+            '            let #0 = 2.0',
+            '            { 0: a, 1: #0 }',
+            '    let #1 = #0.0',
+            '    let #2 = #0.1',
+            '    add(#1, #2)',
+            '',
+            'export f',
+            '',
+        ].join('\n'))
         assertEq(why(fa, module([], ['block', blk([], ['yield', [1, 2]])])), 'f: a region that yields 2 values is not in this slice')
         assertEq(why(fa, module([], ['block', blk([], ['break', loop, []])])), "f: a break before the end of its loop's body is not in this slice")
         assertEq(why(fa, module([], ['+', ['ref', a]])), 'f: + of one operand is not in this slice')
