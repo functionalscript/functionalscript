@@ -83,6 +83,13 @@ export type _Context = {
 export type _Shadow = {
     readonly literal: (entries: readonly Entry<Value>[], r: Result<Term, string>) => Result<Term, string>
     readonly boxed: (x: Term, y: Term) => Term
+    /**
+     * EXPERIMENTAL (D1 realization, not enabled in production): the
+     * representation that D1 decided for a literal, `object` or `product`,
+     * or `null` where it decided none. The lowering makes a literal that D1
+     * decided an object its object where it stands, once per evaluation.
+     */
+    readonly representation?: ((entries: readonly Entry<Value>[]) => 'object' | 'product' | null) | undefined
 }
 
 /**

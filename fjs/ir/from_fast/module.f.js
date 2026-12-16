@@ -780,7 +780,9 @@ const objectOf = (lowerValue, scope, entries) => {
     // value boxed as `any`, unless one of them is no float or boolean.
     const owns = typed[1].some((t, i) => isAny(t) && !isPure(peeked[1][Number(i)]))
     const boxable = typed[1].every((t, i) => isAny(t) || asAny(t, peeked[1][Number(i)]) !== null)
-    if (typed[1].some(t => !isAny(t)) && !(owns && boxable)) {
+    // D1's decision (experimental): a literal that it decided an object is its object, made where it stands.
+    const decided = linking(scope) && scope.shadow?.representation?.(entries) === 'object'
+    if (typed[1].some(t => !isAny(t)) && !((owns || decided) && boxable)) {
         return ok(make(named.map(([k], i) => /** @type {const} */ ([k, peeked[1][Number(i)]]))))
     }
     // Bind each value that does something before begin/push/seal, so the builder stays linear between those calls.
