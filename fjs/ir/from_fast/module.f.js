@@ -290,16 +290,15 @@ const defineGroup = (lowerValue, scope, f, members, rest) => {
     // a member's place is in the low 3 bits of its group's 8-aligned address, which `address` answers for it
     if (members.length > 8) { return refuse(scope)(`a group of ${members.length} functions is not in this slice: a group holds at most 8`) }
     const cs = members.map(m => assertNotNullish(scope.closureOf(m)))
-    const frame = lowerValue(scope, ['array', cs.flatMap(c => c.frame.map(({ value: v }) => v))])
-    if (frame[0] === 'error') { return frame }
     const { ir, depth } = scope
     const names = [`#${depth}`, ...members.map((_, k) => `#${depth + 1 + k}`)]
     /** @type {_Scope} */
     const inner = { ...scope, ir: { ...ir, locals: [...ir.locals, ...names.map((x, k) => /** @type {const} */ ([x, k === 0 ? array : func]))] }, depth: depth + names.length }
     const peers = assertNotNullish(f.group)
-    const body = rest(peers.reduce((s, b, k) => standsFor(s, b, ['local', names[Number(k + 1)]]), inner))
-    if (body[0] === 'error') { return body }
-    return ok(let_(names[0], frame[1], cs.reduceRight((x, c, k) => let_(names[Number(k + 1)], member(members, k, c.code, get(names[0])), x), body[1])))
+    /** The group's frame, then each member made of it, around what follows them. @type {(frame: Term) => Result<Term, string>} */
+    const around = frame => mapOk(/** @type {(body: Term) => Term} */ (body => let_(names[0], frame, cs.reduceRight((x, c, k) => let_(names[Number(k + 1)], member(members, k, c.code, get(names[0])), x), body))))(
+        rest(peers.reduce((s, b, k) => standsFor(s, b, ['local', names[Number(k + 1)]]), inner)))
+    return okThen(around)(lowerValue(scope, ['array', cs.flatMap(c => c.frame.map(({ value: v }) => v))]))
 }
 
 /**
@@ -1177,8 +1176,9 @@ const ofModule = (imports, capture) => v => {
  * `make_function` of its lifted code, the frame of its captures that read
  * values of the function around it, each lowered where it stands and boxed,
  * as the items of an array literal are, its count of parameters as its
- * length, which counts no rest parameter, and no text. Outside a program,
- * and for function groups, it is refused.
+ * length, which counts no rest parameter, and no text. Outside a program
+ * it is refused; a member of a group that a function defines is made with
+ * its group (`defineGroup`), and one of the module is its own constant.
  *
  * @type {(lowerValue: _LowerValue, scope: _Scope, f: FastFunction) => Result<Term, string>}
  */
@@ -1186,9 +1186,6 @@ const lift = (lowerValue, scope, f) => {
     const no = refuse(scope)
     const c = scope.closureOf(f)
     if (c === null) { return no('a function as a value is not in this slice') }
-    // make_function builds an independent frame. Lifting a sibling as one
-    // of its slots would recursively build the same group.
-    if (f.group !== undefined) { return no('a function group as a value is not in this slice') }
     // the frame is an array of the IR heap, as every array that a module over a runtime builds (S2)
     const frame = arrayOf(lowerValue, scope, c.frame.map(({ value: v }) => v))
     if (frame[0] === 'error') { return frame }
@@ -1678,7 +1675,7 @@ const lowerClosure = ({ functions, imports, constants, closureOf, framed }, modu
     const bindings = [
         ...(f.self === null ? [] : [/** @type {const} */ ([f.self, ['local', '#self']])]),
         // a peer reads a new function of its member of the group, itself its own value
-        ...(g === undefined ? [] : (f.group ?? []).map((b, k) => /** @type {readonly [BindingId, _Meaning]} */ ([b, k === g.index ? ['local', '#self']
+        ...(g === undefined ? [] : assertNotNullish(f.group).map((b, k) => /** @type {readonly [BindingId, _Meaning]} */ ([b, k === g.index ? ['local', '#self']
             : ['term', member(g.members, k, assertNotNullish(closureOf(g.members[Number(k)])).code, get('#group'))]]))),
         ...c.statics.map(([b, v]) => {
             const m = module(v)
@@ -1998,7 +1995,7 @@ export const lower = (signatures, runtime = null) => ({ statements, exit }, impo
     const tops = [...lowered.map(([, f]) => f), ...unexported]
     // A program makes its functions of FAST as values, each of its lifted code.
     const closures = l1 === null ? [] : closuresOf(tops, unexported, [statements, entries[1]])
-    const framedOnes = closures.flatMap(([, { frame }]) => frame.flatMap(({ value: v }) => v instanceof Array && v[0] === 'ref' ? [v[1]] : []))
+    const framedOnes = closures.flatMap(([, { frame }]) => frame.map(({ value: v }) => /** @type {readonly ['ref', BindingId]} */ (v)[1]))
     /** @type {(f: FastFunction) => _Closure | null} */
     const closureOf = f => closures.find(([g]) => g === f)?.[1] ?? null
     const interfaces = runtime === null ? [] : [...l0, /** @type {const} */ (['Native', native]), /** @type {const} */ (['Arrays', arraysIface])]

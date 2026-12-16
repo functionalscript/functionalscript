@@ -638,7 +638,7 @@ export const spreadRecords = (lowerValue, scope, entries) => {
     }
     const expanded = entries.map(spread)
     if (expanded.some(x => x === null)) { return null }
-    const all = expanded.flatMap(x => x ?? [])
+    const all = expanded.flatMap(x => /** @type {readonly Entry<Value>[]} */ (x))
     /** The key of a named entry, or `null`. @type {(e: Entry<Value>) => string | null} */
     const keyOf = e => e[0] === ':' && typeof e[1] === 'string' ? e[1] : null
     const keys = all.map(keyOf)
