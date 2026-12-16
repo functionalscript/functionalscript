@@ -98,7 +98,7 @@ const fromHost = (t, v, h, give = h.imports.drop) => {
     }
     if (t[0] === 'sealed') {
         assert(typeof v === 'bigint', v)
-        const any = h.read(v)
+        const any = h.take(v)
         give(v)
         return { any }
     }
@@ -324,7 +324,7 @@ const outcome = (f, h) => {
     } catch (e) {
         if (h.has_thrown() === 0) { return ['trapped', h.trap === undefined ? e : h.trap(e)] }
         const t = h.thrown()
-        const any = h.read(t)
+        const any = h.take(t)
         h.imports.drop(t)
         return ['threw', { any }]
     }

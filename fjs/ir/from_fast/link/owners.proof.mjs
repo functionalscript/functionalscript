@@ -104,13 +104,13 @@ const onTest = module => {
 const call = ({ exports, host }, name, ...args) => {
     try {
         const r = /** @type {(...xs: readonly bigint[]) => bigint} */ (exports[name])(...args)
-        const v = host.read(r)
+        const v = host.take(r)
         host.drop(r)
         return ['ok', v]
     } catch (e) {
         if (host.has_thrown?.() !== 1) { throw e }
         const t = assertNotNullish(host.thrown)()
-        const v = host.read(t)
+        const v = host.take(t)
         host.drop(t)
         host.recover()
         // nothing that the trapped call opened is left open in the IR heap
@@ -258,6 +258,22 @@ const admission = {
         churn(l)
         assertEq(l.host.live().length, before)
     }),
+    // an entry that answers a function the host owns answers one more owner of its cell: the host takes it, and
+    // dropping it leaves the owner that `own` answered kept through recovery (Codex P1 on #4689)
+    functionIdentity: onContractOnly(l => {
+        const before = l.host.live().length
+        const f = l.host.own((/** @type {number} */ x) => [x, long])
+        const r = /** @type {(x: bigint) => bigint} */ (l.exports['ident'])(f)
+        assertEq(r, f)
+        const g = /** @type {(x: number) => unknown} */ (l.host.take(r))
+        assertEq(shown(g(1)), shown([1, long]))
+        l.host.drop(r)
+        churn(l)
+        assertEq(shown(call(l, 'answer', f)[1]), shown([0, long]))
+        l.host.drop(f)
+        churn(l)
+        assertEq(l.host.live().length, before)
+    }),
     // functions of the host's in an admitted container stay the host's, called through it, and are given back with it
     functions: onContractOnly(l => {
         const before = l.host.live().length
@@ -360,6 +376,44 @@ export const proof = {
         l.host.drop(last)
         assertEq(call(l, 'len', assertNotNullish(owners[0]))[1], '78d')
         for (const o of owners) { l.host.drop(o) }
+        assertEq(capacity(l), room)
+    }),
+    // `read` changes no owner: an owner that `own` answered reads back as often as the host likes, and its one
+    // `drop` gives its root entry back (Codex P2 on #4688); an entry's result that is not taken is refused
+    readOwned: onAll(l => {
+        const room = capacity(l)
+        const s = l.host.own(long)
+        assertEq(l.host.read(s), long)
+        assertEq(l.host.read(s), long)
+        churn(l)
+        assertEq(l.host.read(s), long)
+        l.host.drop(s)
+        assertEq(capacity(l), room)
+        const b = l.host.own(2n ** 200n)
+        const r = /** @type {(x: bigint) => bigint} */ (l.exports['next'])(b)
+        /** @type {unknown} */
+        let refused = null
+        try { l.host.read(r) } catch (e) { refused = e }
+        assertEq(refused, 'fjs:l0 host: read of a value of the IR that the host does not hold: take a result first')
+        assertEq(l.host.take(r), 2n ** 200n + 1n)
+        assertEq(l.host.read(r), 2n ** 200n + 1n)
+        l.host.drop(r)
+        l.host.drop(b)
+        assertEq(capacity(l), room)
+    }),
+    // an entry that answers its argument answers one more owner of it, with the same bits: the host takes it, and
+    // dropping it leaves the owner that `own` answered, through throws and recovery, until its own `drop`
+    takeIdentity: onAll(l => {
+        const room = capacity(l)
+        const s = l.host.own(long)
+        const r = /** @type {(x: bigint) => bigint} */ (l.exports['ident'])(s)
+        assertEq(r, s)
+        assertEq(l.host.take(r), long)
+        l.host.drop(r)
+        churn(l)
+        assertEq(call(l, 'len', s)[1], '78d')
+        assertEq(l.host.read(s), long)
+        l.host.drop(s)
         assertEq(capacity(l), room)
     }),
 }

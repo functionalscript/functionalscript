@@ -84,7 +84,7 @@ export const pinKept = (s, h, by) => {
 }
 
 /**
- * A count of the cell `h` that the contract host's `own` answered: it is
+ * A count of the cell `h` that the contract host's `own` answered or its `take` took over: it is
  * kept, so that no `recover` takes it, until {@link dropOwned}.
  *
  * @type {(s: State, h: bigint) => State}
@@ -92,7 +92,7 @@ export const pinKept = (s, h, by) => {
 export const ownKept = (s, h) => pinKept({ ...s, owned: mapSet(s.owned, h, (mapGet(s.owned, h) ?? 0) + 1) }, h, 1)
 
 /**
- * The host's drop of the cell `h`: where a count that `own` answered is
+ * The host's drop of the cell `h`: where a count that `own` answered or `take` took over is
  * left, it is no longer kept; any other drop changes nothing here.
  *
  * @type {(s: State, h: bigint) => State}
