@@ -2,7 +2,8 @@
  * The native rows of L1 that the bodies in [`..`](../module.f.js) call so
  * far, and `numberRemainder`, `numberShiftRight`, `numberShiftLeft`,
  * `numberUnsignedShiftRight`, `numberAnd`, `numberOr` and `numberXor`, the
- * rows of their `%`, `>>`, `<<`, `>>>`, `&`, `|` and `^` on two numbers, each
+ * rows of their `%`, `>>`, `<<`, `>>>`, `&`, `|` and `^` on two numbers, and
+ * `numberSqrt`, `Math.sqrt`'s, each
  * with a plain JavaScript body
  * ([`l1-design.md`](../../../../../doc/sasha-gil/wasm/l1-design.md#the-operations)).
  * A native row has no FunctionalScript body over the L0 view: the L0 view
@@ -91,6 +92,14 @@ export const numberShiftLeft = (a, b) => asNumber(a) << asNumber(b)
  * @type {(a: unknown, b: unknown) => number}
  */
 export const numberUnsignedShiftRight = (a, b) => asNumber(a) >>> asNumber(b)
+
+/**
+ * [`Math.sqrt`](https://tc39.es/ecma262/#sec-math.sqrt) of a number,
+ * correctly rounded, which WASM's `f64.sqrt` is too.
+ *
+ * @type {(a: unknown) => number}
+ */
+export const numberSqrt = a => Math.sqrt(asNumber(a))
 
 /**
  * [`Number::toString`](https://tc39.es/ecma262/#sec-numeric-types-number-tostring)

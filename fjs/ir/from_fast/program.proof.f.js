@@ -2128,7 +2128,7 @@ export const proof = {
         assertStructurallySame(properties({ a: 1 }), [['a'], [1], [['a', 1]]])
         assertStructurallySame(fromEntriesS([['a', 1]]), { a: 1 })
         assertStructurallySame(tests(-0, 0), [false, true, false, true, true])
-        assertStructurallySame(maths(-1.5, 2), [1.5, -1, -2, -1, 2, -1.5, -Infinity, -1.5])
+        assertStructurallySame(maths(-1.5, 2), [1.5, -1, -2, -1, 2, -1.5, -Infinity, -1.5, NaN, 0, -2])
         assertEq(units(0x61, 0x62), 'abA')
         const values = asValuesS({ b: 2 })
         assertStructurallySame([...values.slice(0, 6), values[7]], [true, 1, 2, 2, 1, false, ['b']])

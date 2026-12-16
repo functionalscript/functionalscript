@@ -41,7 +41,7 @@ import {
 import {
     bigintAdd, bigintAnd, bigintDivide, bigintEquals, bigintLess, bigintMultiply, bigintNegate, bigintNot, bigintOr, bigintRemainder,
     bigintShiftRight, bigintSubtract, bigintToNumber, bigintToString, bigintXor, numberAnd, numberOr, numberRemainder,
-    numberShiftLeft, numberShiftRight, numberToString, numberUnsignedShiftRight, numberXor, stringToNumber,
+    numberShiftLeft, numberShiftRight, numberSqrt, numberToString, numberUnsignedShiftRight, numberXor, stringToNumber,
 } from './native/module.f.js'
 import { error } from './error/module.f.js'
 
@@ -1081,6 +1081,39 @@ const truncated = x => {
 
 /** [`Math.trunc`](https://tc39.es/ecma262/#sec-math.trunc) of the number a value converts to. @type {(v: unknown) => number} */
 export const mathTrunc = v => truncated(toNumber(v))
+
+/** [`Math.sqrt`](https://tc39.es/ecma262/#sec-math.sqrt) of the number a value converts to, rounded as IEEE 754 does. @type {(v: unknown) => number} */
+export const mathSqrt = v => numberSqrt(toNumber(v))
+
+/**
+ * [`Math.clz32`](https://tc39.es/ecma262/#sec-math.clz32): the leading
+ * zero bits of the unsigned 32-bit integer a value converts to, `32` of
+ * `0`.
+ *
+ * @type {(v: unknown) => number}
+ */
+export const mathClz32 = v => {
+    let r = { x: numberUnsignedShiftRight(toNumber(v), 0), n: 32 }
+    while (r.x >= 1) { r = { x: (r.x - r.x % 2) / 2, n: r.n - 1 } }
+    return r.n
+}
+
+/**
+ * [`Math.imul`](https://tc39.es/ecma262/#sec-math.imul): the product of the
+ * 32-bit integers two values convert to, wrapped to a signed 32-bit
+ * integer. Each is split into 16-bit halves, so no partial product passes
+ * `2^53` and each is exact.
+ *
+ * @type {(a: unknown, b: unknown) => number}
+ */
+export const mathImul = (a, b) => {
+    const x = numberUnsignedShiftRight(toNumber(a), 0)
+    const y = numberUnsignedShiftRight(toNumber(b), 0)
+    const xl = x % 0x1_0000
+    const yl = y % 0x1_0000
+    const mid = (((x - xl) / 0x1_0000) * yl + xl * ((y - yl) / 0x1_0000)) % 0x1_0000
+    return numberOr((mid * 0x1_0000 + xl * yl) % 0x1_0000_0000, 0)
+}
 
 /** [`Math.floor`](https://tc39.es/ecma262/#sec-math.floor) of the number a value converts to. @type {(v: unknown) => number} */
 export const mathFloor = v => {

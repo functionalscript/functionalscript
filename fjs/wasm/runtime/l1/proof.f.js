@@ -3,7 +3,7 @@ import {
     call, get, objectSpread, toIterable,
     at, charCodeAt, entry as l1Entry, every, filter, hasEntry as l1HasEntry, refMapRead, refMapWrite, requireObjectCoercible,
     objectKeys, objectValues, objectEntries, objectFromEntries, objectIs, numberIsFinite, numberIsNaN, numberIsInteger,
-    numberIsSafeInteger, mathAbs, mathTrunc, mathFloor, mathCeil, mathMax, mathMin, fromCharCode, tryFold, toIntegerOrInfinity,
+    numberIsSafeInteger, mathAbs, mathClz32, mathImul, mathSqrt, mathTrunc, mathFloor, mathCeil, mathMax, mathMin, fromCharCode, tryFold, toIntegerOrInfinity,
     add, bitwiseAnd, bitwiseNot, bitwiseOr, bitwiseXor, divide, greaterThan, greaterThanOrEqual, lessThan, lessThanOrEqual, multiply, negate, remainder,
     number, shiftLeft, shiftRight, subtract, unsignedShiftRight,
     functionText, stringEquals, stringLess, strictEquals, toBoolean, toNumber, toNumeric,
@@ -385,6 +385,11 @@ export const proof = {
                 same(mathTrunc(v), Math.trunc(/** @type {number} */ (v)), name)
                 same(mathFloor(v), Math.floor(/** @type {number} */ (v)), name)
                 same(mathCeil(v), Math.ceil(/** @type {number} */ (v)), name)
+                same(mathSqrt(v), Math.sqrt(/** @type {number} */ (v)), name)
+                same(mathClz32(v), Math.clz32(/** @type {number} */ (v)), name)
+                for (const w of values) {
+                    if (typeof w !== 'bigint') { same(mathImul(v, w), Math.imul(/** @type {number} */ (v), /** @type {number} */ (w)), `${name} ${String(w)}`) }
+                }
             }
             for (const w of values) { same(objectIs(v, w), Object.is(v, w), `${name} ${String(w)}`) }
         }

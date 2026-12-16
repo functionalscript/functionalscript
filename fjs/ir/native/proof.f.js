@@ -16,6 +16,7 @@ export const proof = {
         'numberAnd(a: f64, b: f64) -> f64',
         'numberOr(a: f64, b: f64) -> f64',
         'numberXor(a: f64, b: f64) -> f64',
+        'numberSqrt(a: f64) -> f64',
         'numberToString(n: f64) -> any.only(string)',
         'stringToNumber(s: any.only(string)) -> f64',
         'stringToBigInt(s: any.only(string)) -> any.only(bigint)',

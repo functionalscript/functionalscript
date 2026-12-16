@@ -324,6 +324,12 @@ export const proof = {
             }
         }
     },
+    // `numberSqrt` is `Math.sqrt`, bit for bit.
+    sqrt: () => {
+        const { exports } = new WebAssembly.Instance(compiled, {})
+        const f = /** @type {(a: number) => number} */ (exports.numberSqrt)
+        for (const a of [0, -0, 1, 2, 0.5, 1e-310, 2 ** 1023, -1, NaN, Infinity, -Infinity, 1 / 3]) { assert(Object.is(f(a), Math.sqrt(a)), `${a}`) }
+    },
     // Integer `numberToString` matches written `String(n)` expectations.
     toString: () => {
         const { numberToString, textOf, forget } = loadHeapRows()

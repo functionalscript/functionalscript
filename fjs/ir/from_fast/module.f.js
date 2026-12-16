@@ -219,7 +219,7 @@ const boundStatics = [
     ['Number.isFinite', 'numberIsFinite', 1n, false], ['Number.isNaN', 'numberIsNaN', 1n, false],
     ['Number.isInteger', 'numberIsInteger', 1n, false], ['Number.isSafeInteger', 'numberIsSafeInteger', 1n, false],
     ['Math.abs', 'mathAbs', 1n, false], ['Math.trunc', 'mathTrunc', 1n, false], ['Math.floor', 'mathFloor', 1n, false],
-    ['Math.ceil', 'mathCeil', 1n, false], ['Math.max', 'mathMax', 2n, true], ['Math.min', 'mathMin', 2n, true],
+    ['Math.ceil', 'mathCeil', 1n, false], ['Math.sqrt', 'mathSqrt', 1n, false], ['Math.clz32', 'mathClz32', 1n, false], ['Math.imul', 'mathImul', 2n, false], ['Math.max', 'mathMax', 2n, true], ['Math.min', 'mathMin', 2n, true],
     ['String.fromCharCode', 'fromCharCode', 1n, true],
 ]
 
@@ -1121,13 +1121,13 @@ const callTerm = (lowerValue, scope, callee, items) => {
             if (xs[0] === 'error') { return xs }
             if (m[0] === 'function') { return ok(call('self', m[1], boxedFor(scope, m[1], xs[1]))) }
             // An operator of the IR takes floats: a static's argument of another type calls the static's body, where L1 has one.
-            const body = boundStatics.find(([id]) => staticOp(id) === m[1])?.[1]
-            const name = body === undefined ? null : `l1.${body}`
+            // Each static that is an operator is bound to a body.
+            const name = `l1.${assertNotNullish(boundStatics.find(([id]) => staticOp(id) === m[1]))[1]}`
             const floating = xs[1].every(x => {
                 const t = typeOf(scope.ir)(x)
                 return t[0] === 'ok' && isFloat(t[1])
             })
-            return ok(floating || name === null || !scope.ir.functions.some(([k]) => k === name) ? ['op', m[1], xs[1]] : call('self', name, boxedFor(scope, name, xs[1])))
+            return ok(floating || !scope.ir.functions.some(([k]) => k === name) ? ['op', m[1], xs[1]] : call('self', name, boxedFor(scope, name, xs[1])))
         }
     }
 }

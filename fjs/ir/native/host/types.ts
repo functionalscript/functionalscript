@@ -19,6 +19,7 @@ export type Host = {
     readonly numberAnd: (a: number, b: number) => number
     readonly numberOr: (a: number, b: number) => number
     readonly numberXor: (a: number, b: number) => number
+    readonly numberSqrt: (a: number) => number
     readonly numberToString: (n: number) => bigint
     readonly stringToNumber: (s: bigint) => number
     readonly stringToBigInt: (s: bigint) => bigint
