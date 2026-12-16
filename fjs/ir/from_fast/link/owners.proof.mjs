@@ -11,6 +11,8 @@
  *
  * Prefer `node --test` for this file
  * ([fjs/AGENTS.md §1.6](../../../AGENTS.md#16-a-host-proof-is-for-an-effect-and-for-nothing-else)).
+ *
+ * @import { Loaded } from './private.ts'
  */
 
 import { readFileSync } from 'node:fs'
@@ -67,13 +69,6 @@ const compiled = debug => {
 
 /** The release program, then the debug one, each compiled once. */
 const modules = [compiled(false), compiled(true)]
-
-/**
- * What a proof needs of a loaded program: its exports, its host, and a
- * `recover` after a throw that the host read.
- *
- * @typedef {{ readonly exports: WebAssembly.Exports, readonly host: import('../../l0/host/types.ts').ContractHost }} Loaded
- */
 
 /**
  * The program on the contract host, loaded as the loader loads a program: the host's `recover` alone, which also
