@@ -25,11 +25,10 @@
  *
  * **Cards as the dev site's.** A shared link shows the same card tags the
  * dev site writes: the title, the description, the page's own URL and a
- * card image, at {@link productionSiteOrigin}. A page whose content is a
- * rendered README — Home, each page of the specification, Tools — has a card
- * page of its own ([`../card`](../card/module.f.js)), listed in `_cards.json`
- * for the screenshot step ([`../cards.mjs`](../cards.mjs)), and every other
- * page shows Home's.
+ * card image, at {@link productionSiteOrigin}. Every page has a card page of
+ * its own ([`../card`](../card/module.f.js)), listed in `_cards.json` for
+ * the screenshot step ([`../cards.mjs`](../cards.mjs)), showing its content
+ * ({@link cards}).
  *
  * @module
  *
@@ -54,6 +53,7 @@ import { cardImageHref, catalogueLayout, demoRuntime, demoSection, pageHref, pag
 import { cardContent, cardPage, cardPagePath, cardsPath } from '../card/module.f.js'
 import { productionSiteOrigin } from '../origin/module.f.js'
 import { toJson } from '../../media/json/module.f.js'
+import { parseElement } from '../../media/html/module.f.js'
 import { logoPath, stylesheet, stylesheetPath } from '../style/module.f.js'
 import { cliMain, cliRuntime } from '../cli/module.f.js'
 import { stringLiteral } from '../../js/string_escape/module.f.js'
@@ -341,7 +341,7 @@ export const next = [
 
 /**
  * A page's own card, where its `content` is a rendered README: the image the
- * screenshot step takes of its card page at `route`. Any other page shows
+ * screenshot step takes of its card page at `route`. Otherwise it shows
  * Home's.
  *
  * @type {(route: string) => (content: readonly Element[]) => { readonly card?: string }}
@@ -375,34 +375,54 @@ export const pages = pullRequest => build => home => spec => tools => demo => {
         specShell({ href: pageHref(route), title: pageTitle(title), description: readmeDescription(article) ?? siteDescription, ...ownCard(route)(article) })(
             beside(route)(['main', ...article]))]))
     /** @type {readonly [string, string]} */
-    const cliPage = [cliRoute, specShell({ href: pageHref(cliRoute), title: pageTitle('CLI Reference'), description: siteDescription })(
+    const cliPage = [cliRoute, specShell({ href: pageHref(cliRoute), title: pageTitle('CLI Reference'), description: siteDescription, card: cardImageHref(cliRoute) })(
         beside(cliRoute)(cliMain(null)))]
     /** @type {readonly [string, string]} */
     const toolsPage = [toolsRoute, shell({ href: pageHref(toolsRoute), title: pageTitle('Tools'), description: readmeDescription(tools) ?? siteDescription, ...ownCard(toolsRoute)(tools) })(
         ['main', ...tools, ...toolsReference])]
     /** @type {readonly [string, string]} */
-    const demosPage = [demosRoute, siteShell(demosSite(pullRequest))(build)({ href: pageHref(demosRoute), title: pageTitle('Online compiler'), description: siteDescription })(
+    const demosPage = [demosRoute, siteShell(demosSite(pullRequest))(build)({ href: pageHref(demosRoute), title: pageTitle('Online compiler'), description: siteDescription, card: cardImageHref(demosRoute) })(
         ['main', ...demosIntro, ...demoSection(demo)])]
     return [homePage, ...specificationPages, cliPage, toolsPage, demosPage]
 }
 
 /**
- * The site's card pages, as each one's directory and what it shows
- * ({@link cardContent}): Home's always, since every other page falls back
- * to it, then each page of the specification and Tools, where its content
- * is a rendered README. These are the pages {@link pages} gives a card of
- * their own.
+ * The CLI reference as its card shows it: the page's `main`, as a `div`,
+ * since the card sets the margins and a `main` would add its own.
  *
- * @type {(home: readonly Element[]) => (spec: readonly SpecPage[]) => (tools: readonly Element[]) => readonly (readonly [string, readonly Node[]])[]}
+ * @type {Element}
  */
-export const cards = home => spec => tools => [
-    /** @type {const} */ (['.', home]),
-    ...spec.map(({ route, article }) => /** @type {const} */ ([route, article])),
-    /** @type {const} */ ([toolsRoute, tools]),
-].flatMap(([dir, content]) => {
-    const card = cardContent(dir)(content)
-    return card === null ? [] : [/** @type {const} */ ([dir, card])]
-})
+const cliCard = (() => {
+    const [, attributes, children] = parseElement(cliMain(null))
+    return ['div', attributes, ...children]
+})()
+
+/**
+ * The site's card pages, as each one's directory and what it shows: Home's
+ * always, since a page without a card of its own falls back to it; each
+ * page of the specification and Tools, where its content is a rendered
+ * README ({@link cardContent}); and the CLI reference and the Demos page,
+ * which are not READMEs, as their pages show them. These are the pages
+ * {@link pages} gives a card of their own.
+ *
+ * **The CLI reference and the online compiler as the build wrote them**: the
+ * reference's introduction, and the compiler's first view, which the build
+ * renders; the card runs neither runtime.
+ *
+ * @type {(home: readonly Element[]) => (spec: readonly SpecPage[]) => (tools: readonly Element[]) => (demo: PageDemo) => readonly (readonly [string, readonly Node[]])[]}
+ */
+export const cards = home => spec => tools => demo => [
+    ...[
+        /** @type {const} */ (['.', home]),
+        ...spec.map(({ route, article }) => /** @type {const} */ ([route, article])),
+        /** @type {const} */ ([toolsRoute, tools]),
+    ].flatMap(([dir, content]) => {
+        const card = cardContent(dir)(content)
+        return card === null ? [] : [/** @type {const} */ ([dir, card])]
+    }),
+    /** @type {const} */ ([cliRoute, [cliCard]]),
+    /** @type {const} */ ([demosRoute, [...demosIntro, ...demoSection(demo)]]),
+]
 
 /**
  * The files the shared parts link, copied as they are: the favicon a browser
@@ -440,7 +460,7 @@ const copyAsset = path => {
  */
 export const writeSite = pullRequest => build => home => spec => tools => demo => modules => {
     const written = forEachStep(pureOk(pages(pullRequest)(build)(home)(spec)(tools)(demo)), writePage)
-    const siteCards = cards(home)(spec)(tools)
+    const siteCards = cards(home)(spec)(tools)(demo)
     const carded = step(written, () => forEachStep(pureOk(siteCards),
         ([dir, content]) => writeUtf8File(outputPath(cardPagePath(dir)), cardPage(content))))
     const listed = step(carded, () => writeUtf8File(outputPath(cardsPath), toJson(siteCards.map(([dir]) => dir))))

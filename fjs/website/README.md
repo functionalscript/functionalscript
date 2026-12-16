@@ -292,11 +292,15 @@ origin in [`origin/`](./origin/module.f.js) (`productionSiteOrigin`). A
 build of `main` is at `https://functionalscript.com`; a pull request's is
 its preview, at the `pr-<number>` alias the upload names it by, so the
 workflow passes the build the PR's number as `PULL_REQUEST_NUMBER`. A local
-build has no origin and gets the small card. Home, each page of the
-specification and Tools render a README, so each has a card page of its
-own, listed in `_production-site/_cards.json`; the workflow screenshots
-them with the dev site's step, `node ./fjs/website/cards.mjs
-_production-site`. The CLI reference and Demos show Home's card.
+build has no origin and gets the small card. Every page has a card page
+of its own, listed in `_production-site/_cards.json`, and the workflow
+screenshots them with the dev site's step, `node ./fjs/website/cards.mjs
+_production-site`. Home, each page of the specification and Tools show
+their README; the CLI reference and the online compiler, which are not
+READMEs, show their pages as the build wrote them, the reference's
+introduction and the compiler's first view. A card runs none of a page's
+scripts (`withoutScripts` in [`card/`](./card/module.f.js)), so the
+picture is the same on every run.
 
 **Specification is `spec/`, one page per source, beside one panel.**
 [`production-site/specification/`](./production-site/specification/module.f.js)

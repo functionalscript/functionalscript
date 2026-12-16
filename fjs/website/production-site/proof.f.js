@@ -233,12 +233,19 @@ export const proof = {
         assert(specification?.includes(`<meta property="og:image" content="${origin}/specification/_card.png">`), specification)
         assert(specification?.includes('<meta property="og:image:alt" content="Spec · FunctionalScript">'), specification)
         assert(tools?.includes(`<meta property="og:image" content="${origin}/tools/_card.png">`), tools)
-        // A page that is not a README shows Home's card.
-        assert(cli?.includes(`<meta property="og:image" content="${origin}/_card.png">`), cli)
-        assert(demos?.includes(`<meta property="og:image" content="${origin}/_card.png">`), demos)
-        // Home's card always, the site's name where its content is not a README.
-        assertStructurallySame(cards(home)(spec)(article).map(([dir]) => dir), ['.', 'specification', 'specification/command-line', 'specification/command-line/output', 'tools'])
-        assertStructurallySame(cards(home)([])(toolsPage), [['.', [['h1', 'FunctionalScript'], ['p', siteDescription]]]])
+        // The CLI reference and the Demos page, which are not READMEs, too.
+        assert(cli?.includes(`<meta property="og:image" content="${origin}/specification/cli/_card.png">`), cli)
+        assert(cli?.includes('<meta property="og:image:alt" content="CLI Reference · FunctionalScript">'), cli)
+        assert(demos?.includes(`<meta property="og:image" content="${origin}/demos/_card.png">`), demos)
+        assertStructurallySame(cards(home)(spec)(article)(demo).map(([dir]) => dir), ['.', 'specification', 'specification/command-line', 'specification/command-line/output', 'tools', 'specification/cli', 'demos'])
+        // Home's card always, the site's name where its content is not a
+        // README; a Tools page that is not one has none.
+        const [homeCard, cliCard, demosCard] = cards(home)([])(toolsPage)(demo)
+        assertStructurallySame(homeCard, ['.', [['h1', 'FunctionalScript'], ['p', siteDescription]]])
+        // The reference as its page shows it, and the compiler's first view.
+        assertEq(cliCard?.[0], 'specification/cli')
+        assertEq(demosCard?.[0], 'demos')
+        assertStructurallySame(demosCard?.[1].slice(0, 2), demosIntro)
     },
     pullRequestOf: () => {
         assertEq(pullRequestOf({ PULL_REQUEST_NUMBER: '42' }), '42')
@@ -257,9 +264,13 @@ export const proof = {
         assert(pageAt(site, []).includes('Patreon'), pageAt(site, []))
         assert(pageAt(site, []).includes('<meta property="og:url" content="https://pr-7-fjs.functionalscript.workers.dev/index.html">'), pageAt(site, []))
         // A card page beside each page with a card of its own, and their list.
-        assertEq(textOf(site['_cards.json'], '_cards.json'), '[".","specification","specification/command-line","specification/command-line/output","tools"]')
+        assertEq(textOf(site['_cards.json'], '_cards.json'), '[".","specification","specification/command-line","specification/command-line/output","tools","specification/cli","demos"]')
         assert(textOf(site['_card.html'], '_card.html').includes('data-card'), '_card.html')
         assert(textOf(/** @type {Dir} */ (site.tools)['_card.html'], 'tools/_card.html').includes('The CLI.'), 'tools/_card.html')
+        const demosCard = textOf(/** @type {Dir} */ (site.demos)['_card.html'], 'demos/_card.html')
+        assert(demosCard.includes('Online compiler') && !demosCard.includes('startDemo'), demosCard)
+        const cliCard = textOf(/** @type {Dir} */ (/** @type {Dir} */ (site.specification).cli)['_card.html'], 'specification/cli/_card.html')
+        assert(cliCard.includes('FunctionalScript CLI') && !cliCard.includes('cli-runtime.mjs'), cliCard)
         // The compiler is not in this tree, so its first view is left to the
         // runtime, as the dev site leaves a demo it cannot render.
         assert(pageAt(site, ['demos']).includes(`<div data-demo="${onlineCompiler}" data-demo-scope="${onlineCompiler}"></div>`), pageAt(site, ['demos']))
