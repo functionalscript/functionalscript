@@ -2075,8 +2075,6 @@ export const proof = {
         assertEq(assertError(over({}, text, readOnly)), 'f: #c0: refMap is not in this slice')
         assertEq(print(withoutLinkedAny(assertOk(over({}, 'export const f = k => k\n', withBodies)))).includes('#helper.refMap'), false)
     },
-    // A record that a program boxes is the object that its literal is: a constant's, nested records too, built once
-    // where an inlined function boxes its argument twice; a record of a field that is no pure value is refused.
     // A record that a term reads, a loop's result here, is no value of `any`, wherever a program needs one.
     unboxedRecord: () => {
         /** @type {(tail: string, head?: string) => string} */
@@ -2107,6 +2105,8 @@ export const proof = {
         assertEq(assertError(over({}, `${r} let s = 0n\n let i = 0\n while (i < a) { s = r\n i = i + 1 }\n return s }`, programRuntime)), 'f: a loop parameter of any is given { c: int(1, 1), d: any }')
         assertEq(assertError(over({}, 'export const f = a => {\n let i = 0n\n while (a > i) { i = 2n ** i }\n return i }', programRuntime)), 'f: ** is not in this slice')
     },
+    // A record that a program boxes is the object that its literal is: a constant's, nested records too, built once
+    // where an inlined function boxes its argument twice; a record of a field that is no pure value is refused.
     heapRecords: () => {
         const constant = program('const k = { a: 1, b: { c: 2 } }\nexport const f = () => k')
         assertEq(constant.includes('const #c0: any.only(object) ='), true)
