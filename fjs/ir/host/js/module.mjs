@@ -471,11 +471,14 @@ const hostWithin = (v, cells) => {
  * answers one answers that same value. A container or function that a
  * host's own container holds has no bits of its own: `cells` learns it
  * with `null`, and a callee that answers it gets a new owner of that same
- * value (Codex P2 on #4549, second round).
+ * value (Codex P2 on #4549, second round). `functions` keeps the function
+ * that each function of the IR's read as, `memo` by default; a holder that
+ * reads one value again passes its own, so that a function reads as the
+ * same one each time.
  *
- * @type {(readers: ArgsReaders | null, memory: () => ArrayBuffer, read: (h: bigint) => unknown, drop: (h: bigint) => void, fns?: IrFunctions | null) => (b: bigint, memo?: Map<bigint, unknown>, scope?: Scope, cells?: Map<unknown, bigint | null>) => unknown}
+ * @type {(readers: ArgsReaders | null, memory: () => ArrayBuffer, read: (h: bigint) => unknown, drop: (h: bigint) => void, fns?: IrFunctions | null) => (b: bigint, memo?: Map<bigint, unknown>, scope?: Scope, cells?: Map<unknown, bigint | null>, functions?: Map<bigint, unknown>) => unknown}
  */
-export const irReader = (readers, memory, read, drop, fns = null) => (b0, memo = new Map(), scope = { live: true, holds: [] }, cells = new Map()) => {
+export const irReader = (readers, memory, read, drop, fns = null) => (b0, memo = new Map(), scope = { live: true, holds: [] }, cells = new Map(), functions = memo) => {
     /** @type {(b: bigint) => unknown} */
     const value = b => {
         if (!isIrValueBits(b)) {
@@ -491,9 +494,9 @@ export const irReader = (readers, memory, read, drop, fns = null) => (b0, memo =
         // a function of the IR heap, where the host calls one itself: borrowed while `scope` is (no-Rust 7c2b, D4)
         if (fns !== null && isIrFunctionBits(b)) {
             const fkey = BigInt.asUintN(64, b)
-            if (memo.has(fkey)) { return memo.get(fkey) }
+            if (functions.has(fkey)) { return functions.get(fkey) }
             const f = borrowedFunction(fns, b, scope)
-            memo.set(fkey, f)
+            functions.set(fkey, f)
             return f
         }
         /** @type {(h: bigint) => unknown} */
@@ -1114,8 +1117,8 @@ export const countingHost = (contract, values, data, entries, stringEmit, scratc
     let readers = null
     /** The first boxes, one per value: `admitFirst` admits a long string into the IR heap. */
     const first = values.map(v => make(v, true))
-    /** `read`, where bits are the IR's too, once `bind` finds Any's readers (no-Rust 7c1). @type {(b: bigint, memo?: Map<bigint, unknown>, scope?: Scope, cells?: Map<unknown, bigint | null>) => unknown} */
-    const readAny = (b, memo, scope, cells) => irReader(readers, () => memory.buffer, read, drop, fns)(b, memo, scope, cells)
+    /** `read`, where bits are the IR's too, once `bind` finds Any's readers (no-Rust 7c1). @type {(b: bigint, memo?: Map<bigint, unknown>, scope?: Scope, cells?: Map<unknown, bigint | null>, functions?: Map<bigint, unknown>) => unknown} */
+    const readAny = (b, memo, scope, cells, functions) => irReader(readers, () => memory.buffer, read, drop, fns)(b, memo, scope, cells, functions)
     /**
      * The scopes of the results that the host read and has not given back,
      * by their bits: a function of the IR's that one holds is borrowed until
@@ -1133,7 +1136,11 @@ export const countingHost = (contract, values, data, entries, stringEmit, scratc
      * that the host's `recover` leaves them while the host may still call
      * or drop the result (Codex P1 on #4515, second round).
      *
-     * @type {Map<bigint, { scopes: Scope[], handles: (number | null)[], pins: (readonly HostReference[])[] }>}
+     * `functions` keeps the function that each function of the IR's in the
+     * value read as, so that every `take` and `read` of the value while the
+     * host holds it answers the same one.
+     *
+     * @type {Map<bigint, { scopes: Scope[], handles: (number | null)[], pins: (readonly HostReference[])[], functions: Map<bigint, unknown> }>}
      */
     const resultScopes = new Map()
     /**
@@ -1169,7 +1176,7 @@ export const countingHost = (contract, values, data, entries, stringEmit, scratc
             seen.handles.push(handle)
             seen.pins.push(pinned)
         } else {
-            resultScopes.set(key, { scopes: [scope], handles: [handle], pins: [pinned] })
+            resultScopes.set(key, { scopes: [scope], handles: [handle], pins: [pinned], functions: new Map() })
         }
         return scope
     }
@@ -1177,13 +1184,26 @@ export const countingHost = (contract, values, data, entries, stringEmit, scratc
      * The exported `take`: the host takes over an owner that it was given,
      * an entry's result or a thrown value, and reads it. An owner of the
      * IR's is held in a scope of its own until its `drop` ({@link holdOwner}).
+     * Where the root is refused, the owner is given back before the refusal.
      *
      * @type {(b: bigint) => unknown}
      */
     const readResult = b => {
-        if (isIrValueBits(b)) { return readAny(b, undefined, holdOwner(b)) }
-        if (contract && isRefBits(b)) { keepOwned(b) }
-        return read(b)
+        if (!isIrValueBits(b)) {
+            if (contract && isRefBits(b)) { keepOwned(b) }
+            return read(b)
+        }
+        /** @type {Scope} */
+        let scope
+        try {
+            scope = holdOwner(b)
+        } catch (e) {
+            // a take that the root table refuses still ends the owner it was given, as a refused `own` gives back
+            // what it admitted: nothing stays half taken, and the caller has nothing to drop
+            if (fns !== null) { fns.forget(b) }
+            throw e
+        }
+        return readAny(b, undefined, scope, undefined, resultScopes.get(BigInt.asUintN(64, b))?.functions)
     }
     /**
      * The exported `read`: a value that the host holds, read with no change
@@ -1199,7 +1219,7 @@ export const countingHost = (contract, values, data, entries, stringEmit, scratc
         if (!isRefBits(b)) { return readAny(b, undefined, { live: true, holds: [] }) }
         const seen = resultScopes.get(BigInt.asUintN(64, b))
         if (seen === undefined) { throw 'fjs:l0 host: read of a value of the IR that the host does not hold: take a result first' }
-        return readAny(b, undefined, seen.scopes[seen.scopes.length - 1])
+        return readAny(b, undefined, seen.scopes[seen.scopes.length - 1], undefined, seen.functions)
     }
     /** `drop`, where bits are the IR's too: the IR forgets them, and what the host borrowed in them ends. @type {(b: bigint) => void} */
     const dropAny = b => {
