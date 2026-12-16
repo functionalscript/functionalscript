@@ -1134,8 +1134,8 @@ const countingHost = (contract, values, data, entries, stringEmit, scratch) => {
     /**
      * The scopes of the results that the host read and has not given back,
      * by their bits: a function of the IR's that one holds is borrowed until
-     * the host drops it (no-Rust 7c2b). The host reads each result that it
-     * owns once: a read moves the host's count of it into a root entry (D2)
+     * the host drops it (no-Rust 7c2b). The host takes each result that it
+     * owns once: a take moves the host's count of it into a root entry (D2)
      * that no call owns (`heap.hold`), so that neither the recount that
      * follows a throw, at the next outermost `enter`, nor the `recover` of
      * a call that a host callback abandons after it read the result, takes
@@ -1156,7 +1156,7 @@ const countingHost = (contract, values, data, entries, stringEmit, scratch) => {
      * into a root entry that no call owns (`heap.hold`), with the host's
      * values that `b` reaches pinned, in a scope of its own that ends with
      * the host's `drop` of it: neither the recount after a throw nor the
-     * `recover` of an abandoned call takes it. `read` does this for a
+     * `recover` of an abandoned call takes it. `take` does this for a
      * result, `own` for what it admits. Where the root or the walk is
      * refused, nothing stays taken.
      *
@@ -1188,8 +1188,30 @@ const countingHost = (contract, values, data, entries, stringEmit, scratch) => {
         }
         return scope
     }
-    /** The exported `read`: a result of the IR's in a scope of its own. @type {(b: bigint) => unknown} */
+    /**
+     * The exported `take`: the host takes over an owner that it was given,
+     * an entry's result or a thrown value, and reads it. An owner of the
+     * IR's is held in a scope of its own until its `drop` ({@link holdOwner}).
+     *
+     * @type {(b: bigint) => unknown}
+     */
     const readResult = b => isIrValueBits(b) ? readAny(b, undefined, holdOwner(b)) : read(b)
+    /**
+     * The exported `read`: a value that the host holds, read with no change
+     * of who owns what. An owner of the IR's must be held, by `own` or
+     * `take`: the bits alone do not say whether an entry's result is one more
+     * owner of a value that the host holds (an entry that answers its
+     * argument), so a result is taken, never read, first.
+     *
+     * @type {(b: bigint) => unknown}
+     */
+    const readHeld = b => {
+        if (!isIrValueBits(b)) { return read(b) }
+        if (!isRefBits(b)) { return readAny(b, undefined, { live: true, holds: [] }) }
+        const seen = resultScopes.get(BigInt.asUintN(64, b))
+        if (seen === undefined) { throw 'fjs:l0 host: read of a value of the IR that the host does not hold: take a result first' }
+        return readAny(b, undefined, seen.scopes[seen.scopes.length - 1])
+    }
     /** `drop`, where bits are the IR's too: the IR forgets them, and what the host borrowed in them ends. @type {(b: bigint) => void} */
     const dropAny = b => {
         if (!isIrValueBits(b)) {
@@ -1592,7 +1614,8 @@ const countingHost = (contract, values, data, entries, stringEmit, scratch) => {
             }
             return freed
         },
-        read: readResult,
+        read: readHeld,
+        take: readResult,
         own: ownHeld,
         short: value => shortBits(value),
         made: make,

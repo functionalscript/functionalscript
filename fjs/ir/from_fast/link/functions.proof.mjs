@@ -177,7 +177,7 @@ const depthInside = module => {
     const f = h.own((/** @type {() => unknown} */ g) => g())
     const d = h.own(() => depth())
     const r = /** @type {(f: bigint, d: bigint) => bigint} */ (exports.callDepth)(f, d)
-    assertEq(h.read(r), 2)
+    assertEq(h.take(r), 2)
     h.imports.drop(r)
     h.imports.drop(f)
     h.imports.drop(d)
@@ -215,7 +215,7 @@ export const proof = /** @type {const} */ ({
                 const x = h.own(v)
                 try {
                     const r = /** @type {(x: bigint) => bigint} */ (exports[name])(x)
-                    const got = h.read(r)
+                    const got = h.take(r)
                     h.imports.drop(r)
                     return got
                 } catch (e) {
@@ -237,7 +237,7 @@ export const proof = /** @type {const} */ ({
         /** The value that the export `name` answers for `x`, read by the host, its owner dropped. @type {(name: string, x: bigint) => unknown} */
         const answer = (name, x) => {
             const r = /** @type {(x: bigint) => bigint} */ (exports[name])(x)
-            const got = host.read(r)
+            const got = host.take(r)
             host.imports.drop(r)
             return got
         }
@@ -267,7 +267,7 @@ export const proof = /** @type {const} */ ({
     thrownFunction: () => {
         const { h, exports } = instance(compiled)
         const r = /** @type {(x: bigint) => bigint} */ (exports.thrower)(h.own(10))
-        const [f] = /** @type {readonly [() => unknown]} */ (h.read(r))
+        const [f] = /** @type {readonly [() => unknown]} */ (h.take(r))
         /** @type {unknown} */
         let caught = null
         try { f() } catch (e) { caught = e }
@@ -298,7 +298,7 @@ export const proof = /** @type {const} */ ({
             const owned = admitHostObjects(exports, h.own, args, { drop: h.imports.drop, memory: h.imports.memory })
             const r = f(...owned.map(a => a.box))
             owned.forEach(a => dropAdmitted(exports, h.imports.drop, a))
-            const got = h.read(r)
+            const got = h.take(r)
             h.imports.drop(r)
             return got
         }
@@ -363,7 +363,7 @@ export const proof = /** @type {const} */ ({
             run('callNested', () => {
                 const owner = /** @type {(a: bigint) => bigint} */ (exports.escape)(h.own('ab'))
                 heldOwners.push(owner)
-                heldResults.push(h.read(owner))
+                heldResults.push(h.take(owner))
                 throw 'after read'
             }, 10)
         } catch { thrownAfterRead = true }
@@ -378,8 +378,8 @@ export const proof = /** @type {const} */ ({
         const incOf = /** @type {() => bigint} */ (exports.incOf)
         const firstOwner = incOf()
         const secondOwner = incOf()
-        const firstInc = /** @type {(x: number) => number} */ (h.read(firstOwner))
-        const secondInc = /** @type {(x: number) => number} */ (h.read(secondOwner))
+        const firstInc = /** @type {(x: number) => number} */ (h.take(firstOwner))
+        const secondInc = /** @type {(x: number) => number} */ (h.take(secondOwner))
         h.imports.drop(firstOwner)
         assertEq(secondInc(1), 2)
         h.imports.drop(secondOwner)
@@ -433,7 +433,7 @@ export const proof = /** @type {const} */ ({
         // a function of the IR heap in a result is the IR's own, which the host borrows until it gives the result
         // back, and keeps past that with a root entry (no-Rust 7c2b, host-boundary-inventory.md D4)
         const escapedOwner = /** @type {(a: bigint) => bigint} */ (exports.escape)(h.own('abcdefgh'))
-        const borrowed = /** @type {readonly ((x: unknown) => unknown)[]} */ (h.read(escapedOwner))
+        const borrowed = /** @type {readonly ((x: unknown) => unknown)[]} */ (h.take(escapedOwner))
         assertEq(borrowed.length, 1)
         assertEq(borrowed[0]('ijklmnop'), 'abcdefghabcdefghijklmnop')
         assertEq(borrowed[0].length, 1)
@@ -458,7 +458,7 @@ export const proof = /** @type {const} */ ({
         // leaves them, and its release gives them back (Codex P1 on #4515)
         const captured = h.own(() => 42)
         const captureOwner = /** @type {(a: bigint) => bigint} */ (exports.capture)(captured)
-        const keptCapture = keepFunction(/** @type {readonly unknown[]} */ (h.read(captureOwner))[0])
+        const keptCapture = keepFunction(/** @type {readonly unknown[]} */ (h.take(captureOwner))[0])
         h.imports.drop(captured)
         h.imports.drop(captureOwner)
         assertEq(JSON.stringify(keptCapture()), '[42,[null]]')
@@ -473,7 +473,7 @@ export const proof = /** @type {const} */ ({
         // (Codex P1 on #4515, second round)
         const capturedOnce = h.own(() => 7)
         const heldOwner = /** @type {(a: bigint) => bigint} */ (exports.capture)(capturedOnce)
-        const heldCapture = /** @type {() => unknown} */ (/** @type {readonly unknown[]} */ (h.read(heldOwner))[0])
+        const heldCapture = /** @type {() => unknown} */ (/** @type {readonly unknown[]} */ (h.take(heldOwner))[0])
         h.imports.drop(capturedOnce)
         assertEq(JSON.stringify(heldCapture()), '[7,[null]]')
         let threwThird = false
@@ -488,7 +488,7 @@ export const proof = /** @type {const} */ ({
         const liveBefore = h.live().map(([k, c]) => `${k}:${c}`).join()
         const throwing = h.own(() => { throw 'ouch' })
         const sharedOwner = /** @type {(a: bigint) => bigint} */ (exports.capture)(throwing)
-        const keptShared = keepFunction(/** @type {readonly unknown[]} */ (h.read(sharedOwner))[0])
+        const keptShared = keepFunction(/** @type {readonly unknown[]} */ (h.take(sharedOwner))[0])
         h.imports.drop(throwing)
         assertEq(thrownBy(() => keptShared()), 'ouch')
         h.recover()
@@ -499,7 +499,7 @@ export const proof = /** @type {const} */ ({
         // answered, not a host copy that the call made: a caught throw's recover after the call leaves it (Codex P2 on
         // #4515, second round)
         const nestOwner = /** @type {(a: bigint) => bigint} */ (exports.nest)(h.own(42))
-        const keptNest = keepFunction(/** @type {readonly (() => () => unknown)[]} */ (h.read(nestOwner))[0])
+        const keptNest = keepFunction(/** @type {readonly (() => () => unknown)[]} */ (h.take(nestOwner))[0])
         h.imports.drop(nestOwner)
         assertEq(/** @type {() => unknown} */ (keptNest())(), 42)
         let nestThrew = false
@@ -514,7 +514,7 @@ export const proof = /** @type {const} */ ({
         const [handedBack] = admitHostObjects(exports, h.own, [escaped], { drop: h.imports.drop, memory: h.imports.memory })
         assert(isIrFunctionBits(handedBack.box))
         const sameOwner = /** @type {(f: bigint, a: bigint) => bigint} */ (exports.callShared)(handedBack.box, h.own('x'))
-        assertEq(h.read(sameOwner), 'abcdefghabcdefghx')
+        assertEq(h.take(sameOwner), 'abcdefghabcdefghx')
         h.imports.drop(sameOwner)
         dropAdmitted(exports, h.imports.drop, handedBack)
         escaped.release()
@@ -526,7 +526,7 @@ export const proof = /** @type {const} */ ({
         const curryArg = h.own('a')
         const curryOwner = /** @type {(a: bigint) => bigint} */ (exports.curry)(curryArg)
         h.imports.drop(curryArg)
-        const curried = /** @type {readonly ((x: unknown) => readonly ((x: unknown) => unknown)[])[]} */ (h.read(curryOwner))
+        const curried = /** @type {readonly ((x: unknown) => readonly ((x: unknown) => unknown)[])[]} */ (h.take(curryOwner))
         const answered = curried[0]('b')
         assert(isIrFunction(answered[0]))
         assertEq(answered[0]('c'), 'abc')
@@ -548,7 +548,7 @@ export const proof = /** @type {const} */ ({
         // the host's own values that a held answer reaches are pinned with it until its scope ends, so a caught
         // throw's recover leaves a host function that the answered function captured (Codex P1 on #4552)
         const wrapOwner = /** @type {() => bigint} */ (exports.wrap)()
-        const keptWrap = keepFunction(/** @type {readonly unknown[]} */ (h.read(wrapOwner))[0])
+        const keptWrap = keepFunction(/** @type {readonly unknown[]} */ (h.take(wrapOwner))[0])
         h.imports.drop(wrapOwner)
         const wrapped = /** @type {readonly ((x: unknown) => unknown)[]} */ (keptWrap((/** @type {number} */ x) => x + 1))
         assertEq(wrapped[0](1), 2)

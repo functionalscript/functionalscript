@@ -66,7 +66,7 @@ export const proof = {
         /** @type {() => unknown} */
         const readBack = () => {
             const r = read()
-            const got = h.read(r)
+            const got = h.take(r)
             h.imports.drop(r)
             return got
         }
