@@ -1452,6 +1452,10 @@ export const jsTestHost = (values, data = 0, entries = 0, stringEmit = emitA, sc
         recover: () => {
             held = null
             builders.clear()
+            // the entries that the trap abandoned in the IR heap are given up first, their marks and what only they
+            // held, so a host that recovers at its top needs no bracket of its own; what the IR gives back of the
+            // host's is then counted below
+            if (bracket !== null && bracket.depth() > 0) { bracket.recover_to(0) }
             /** @type {(readonly [bigint, number])[]} */
             const freed = []
             for (const [h, { value, count }] of [...cells]) {
