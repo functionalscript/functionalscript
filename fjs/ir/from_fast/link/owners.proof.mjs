@@ -12,7 +12,7 @@
  * Prefer `node --test` for this file
  * ([fjs/AGENTS.md §1.6](../../../AGENTS.md#16-a-host-proof-is-for-an-effect-and-for-nothing-else)).
  *
- * @import { Loaded } from './private.ts'
+ * @import { _Loaded } from './private.ts'
  */
 
 import { readFileSync } from 'node:fs'
@@ -63,14 +63,14 @@ const modules = [compiled(false), compiled(true)]
  * The program on the contract host, loaded as the loader loads a program: the host's `recover` alone, which also
  * gives up what a trapped call abandoned in the IR heap, with no bracket of the caller's.
  *
- * @type {(module: WebAssembly.Module) => Loaded}
+ * @type {(module: WebAssembly.Module) => _Loaded}
  */
 const onContract = module => loadProgram((values, { data, scratch, entries }) => jsHost(values, data, entries, emitB, scratch))(module)
 
 /**
  * The program on the test host with the Heap bracket bound, as the host proofs of the IR heap load it.
  *
- * @type {(module: WebAssembly.Module) => Loaded}
+ * @type {(module: WebAssembly.Module) => _Loaded}
  */
 const onTest = module => {
     const { data, scratch, entries } = layoutOf(module)
@@ -89,7 +89,7 @@ const onTest = module => {
  * The export `name` called with `args`: `['ok', value]`, or `['threw', value]`
  * once the host read the thrown value and recovered.
  *
- * @type {(l: Loaded, name: string, ...args: readonly bigint[]) => readonly [string, unknown]}
+ * @type {(l: _Loaded, name: string, ...args: readonly bigint[]) => readonly [string, unknown]}
  */
 const call = ({ exports, host }, name, ...args) => {
     try {
@@ -109,7 +109,7 @@ const call = ({ exports, host }, name, ...args) => {
     }
 }
 
-/** Throws and abandoning calls, each with recovery after it, on new owners of the host's that the calls borrow. @type {(l: Loaded) => void} */
+/** Throws and abandoning calls, each with recovery after it, on new owners of the host's that the calls borrow. @type {(l: _Loaded) => void} */
 const churn = l => {
     for (let i = 0; i < 20; i += 1) {
         assertEq(call(l, 'fail', l.host.own(i))[0], 'threw')
@@ -120,7 +120,7 @@ const churn = l => {
     }
 }
 
-/** `f` on each heap and each host. @type {(f: (l: Loaded) => void) => () => void} */
+/** `f` on each heap and each host. @type {(f: (l: _Loaded) => void) => () => void} */
 const onAll = f => () => {
     for (const m of modules) {
         f(onContract(m))
@@ -235,7 +235,7 @@ export const proof = {
     }),
 }
 
-/** How many owners of a long string the host can hold at once: each takes a root entry until the table is full. @type {(l: Loaded) => number} */
+/** How many owners of a long string the host can hold at once: each takes a root entry until the table is full. @type {(l: _Loaded) => number} */
 const capacity = l => {
     /** @type {bigint[]} */
     const owners = []
