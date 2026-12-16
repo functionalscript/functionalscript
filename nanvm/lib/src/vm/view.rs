@@ -3,6 +3,16 @@
 //! needs no reference counted: [`ViewAny`] is that read. An owner keeps the
 //! value; the view is `Copy`, has nothing to drop, and becomes a value of its
 //! own only where one is kept ([`ViewAny::to_any`]).
+//!
+//! A view is read by the rules a value is read by: what a key names on an
+//! indexed receiver (`indexed_key`), the name an object knows a key by
+//! (`property_name`) and which property of that name it owns
+//! (`storage::Object::find`) are each written once, for both. Only the form
+//! of the answer is written here, and each case gives it where it finds
+//! it. Reading as a value does and converting at the end would cost more
+//! than the read: a view written to memory and at once copied whole stalls
+//! the copy (`nanvm/lib/todo/087-reduce-rc-clone.md`, "A value seen where
+//! it lives").
 
 use std::borrow::Cow;
 
@@ -11,10 +21,8 @@ use crate::{
     vm::{
         Any, ContainerWrapper, Index, StaticAny, StaticArray, StaticObject, String, ToAny, Values,
         error,
-        member_access::{canonical_index, is_length, string_to_index},
-        storage,
-        string_coercion::number_to_string,
-        throw,
+        member_access::{Indexed, indexed_key, is_length, property_name},
+        storage, throw,
     },
 };
 
@@ -41,20 +49,10 @@ fn number(n: u32) -> ViewAny<'static> {
 /// bounds, as `item` reads it, the length for the name `length`, and
 /// `undefined` for every other key.
 fn indexed<'a>(length: u32, key: Index, item: impl FnOnce(u32) -> ViewAny<'a>) -> ViewAny<'a> {
-    let index = match key {
-        Index::Element(i) => Some(i),
-        Index::Number(n) => canonical_index(n),
-        Index::String(s) => {
-            let name = String::from_static(s);
-            if is_length(&name) {
-                return number(length);
-            }
-            string_to_index(&name)
-        }
-    };
-    match index {
-        Some(i) if i < length => item(i),
-        _ => UNDEFINED,
+    match indexed_key(length, key) {
+        Indexed::Element(i) => item(i),
+        Indexed::Length => number(length),
+        Indexed::Absent => UNDEFINED,
     }
 }
 
@@ -70,22 +68,9 @@ fn static_array(array: &'static StaticArray, key: Index) -> ViewAny<'static> {
     })
 }
 
-fn name(key: Index) -> String {
-    match key {
-        Index::String(s) => String::from_static(s),
-        Index::Number(n) => number_to_string(n),
-        Index::Element(i) => number_to_string(i.into()),
-    }
-}
-
 fn static_object(object: &'static StaticObject, key: Index) -> ViewAny<'static> {
-    let name = name(key);
-    match object
-        .0
-        .iter()
-        .find(|(k, _)| String::from_static(k) == name)
-    {
-        Some((_, v)) => ViewAny::Static(*v),
+    match object.find(&property_name(key)) {
+        Some(v) => ViewAny::Static(*v),
         None => UNDEFINED,
     }
 }
@@ -110,13 +95,10 @@ fn array<'a>(array: &'a storage::Array, key: Index) -> ViewAny<'a> {
 
 fn object<'a>(object: &'a storage::Object, key: Index) -> ViewAny<'a> {
     match object {
-        storage::Object::Owned(items) => {
-            let name = name(key);
-            match items.iter().rev().find(|(k, _)| *k == name) {
-                Some((_, v)) => ViewAny::Ref(v),
-                None => UNDEFINED,
-            }
-        }
+        storage::Object::Owned(items) => match storage::Object::find(items, &property_name(key)) {
+            Some(v) => ViewAny::Ref(v),
+            None => UNDEFINED,
+        },
         storage::Object::Static(descriptor) => static_object(descriptor, key),
     }
 }

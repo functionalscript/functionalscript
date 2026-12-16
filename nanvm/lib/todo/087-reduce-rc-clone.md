@@ -418,8 +418,12 @@ pub enum ViewAny<'a> {
 first, `lend()` is the `Cow<'_, Any>` an inspecting operation takes, and
 `to_any()` is the one place a reference is counted. The view holds a
 reference to the value and not to its items, so every operation that takes
-an `&Any` and every `&[&Any]` call takes one as it is, and no read path of
-the VM is written twice.
+an `&Any` and every `&[&Any]` call takes one as it is.
+
+`dot` reads by the rules the owned read has. What a key names on an indexed
+receiver, the name an object knows a key by, and which property of that name
+it owns are each written once, for both; `dot` writes only the form of its
+answer.
 
 The Rust serializer binds a local as a view where its value is a slot, a
 constant, an immutable local, or a property of one of these read by itself,
@@ -479,6 +483,16 @@ What the work ran into:
   and 4.2 ns for an object property where it was 9.0 and 9.5, and where the
   owned read takes 14 to 26. A flat view of one tag and one word, which
   travels in two registers, measures the same, so the nested one stays.
+- **One rule does not mean one answer.** Letting the owned read keep what
+  the view lookup answers, an `Option<ViewAny>` and then `to_any`, puts that
+  optional answer back between the lookup and `dot`: a view read took 10.5 ns
+  where it takes 3.7, and 8.8 with every reader marked for inlining. A lookup
+  generic over the form of its answer avoids the copy, and needed the same
+  marks on every reader to come near. So the two reads share the rules, as
+  functions that answer with an index or a reference, which travel in
+  registers, and each writes the form of its own answer. That measures level
+  with two copies: an array, string or constant read is the same, and an
+  object read is within the 1 ns one build differs from the next by.
 
 A profile of the tokenizer compile before and after, in seconds, taken
 before `dot` answered directly:

@@ -59,7 +59,8 @@ of a string. It is `Copy` and has nothing to drop. `Any::view`,
 property as another view with the lifetime of the first: values are immutable
 and acyclic, so what a container holds lives as long as the container. It
 answers what `dot_index(key).end()` answers, and throws on a nullish receiver
-as that does. `lend()` is the `Cow<'_, Any>` an inspecting operation takes,
+as that does: the two share the rules of a read, and differ in the form of
+the answer. `lend()` is the `Cow<'_, Any>` an inspecting operation takes,
 and `to_any()` is the one place a view counts a reference. [View](./view.rs)
 
 `Number` wraps an `f64` and canonicalizes NaNs at construction, including

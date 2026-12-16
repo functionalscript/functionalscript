@@ -1050,6 +1050,7 @@ export const proof = {
      */
     aVariableKeepsItsValuesWhereAWriteIsNoView: () => {
         const [a, b, c, e, f, g, h] = /** @type {const} */ ([10, 11, 12, 14, 15, 16, 17])
+        /** @type {BindingId} */
         const self = 20
         const named = inFunction([['slot', a, ['ref', self], true], ['write', a, ['ref', x]]], ['ref', a], self)
         assert(named.includes('let mut _b10: Any = Function::from_static(_descriptor).to_any();') && named.includes('_b10 = Any::argument(_args, 0);'), named)
