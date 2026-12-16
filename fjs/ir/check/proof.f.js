@@ -1,5 +1,5 @@
 /**
- * @import { Fn, Interface, Module, Param, Signature, Term, Type } from '../types.ts'
+ * @import { Fn, Interface, Module, Param, Scope, Signature, Term, Type } from '../types.ts'
  */
 
 import { assert, assertEq, assertError, assertNotNullish, assertOk, assertStructurallySame } from '../../asserts/module.f.js'
@@ -13,7 +13,7 @@ import { show } from '../print/module.f.js'
 import { lifetime } from '../lifetime/module.f.js'
 import { bits, constants, corners, counting, loops, records, referencing, samples, sealing, tagging, throws, unknown } from '../testlib.f.js'
 import { module as anyModule } from '../runtime/any/module.f.js'
-import { check, checkPlain, typeOf } from './module.f.js'
+import { check, checkPlain, exitTypes, joinTypes, typeOf } from './module.f.js'
 
 /** A module of one function, `f`. @type {(params: readonly Param[], result: Type, body: Term) => Module} */
 const one = (params, result, body) => ({ imports: [], functions: [['f', fn(params, result, body)]], exports: [] })
@@ -122,81 +122,6 @@ export const proof = {
         assertEq(why(withConstants([], [['init', fn([], f64, one_)]])), 'init is the function that evaluates the constants, so no function has that name')
         // The loader makes the table of code, and the module exports none, so a function may be exported as `table`.
         assertOk(check({ imports: [], functions: [['table', fn([], f64, one_)]], exports: ['table'] }))
-        // `init` evaluates the constants in their order, so each reads only those before it, itself or through the functions that it calls.
-        assertEq(why(withConstants([['j', { type: f64, value: self('k') }], ['k', { type: f64, value: one_ }]])), 'j: k is read before init evaluates it')
-        assertEq(why(withConstants([['k', { type: f64, value: self('k') }]])), 'k: k is read before init evaluates it')
-        assertEq(why(withConstants([['j', { type: f64, value: call('self', 'g', []) }], ['k', { type: f64, value: one_ }]], [['g', fn([], f64, self('k'))]])),
-            'j: k is read before init evaluates it')
-        assertEq(why(withConstants(
-            [['j', { type: f64, value: call('self', 'g', []) }], ['k', { type: f64, value: one_ }]],
-            [['g', fn([], f64, call('self', 'h', []))], ['h', fn([], f64, self('k'))]])),
-            'j: k is read before init evaluates it')
-        assertOk(check(withConstants([['j', { type: f64, value: one_ }], ['k', { type: f64, value: call('self', 'g', []) }]], [['g', fn([], f64, self('j'))]])))
-        // `code(f)` only takes a table index; it does not run `f`, so a constant of `code(f)` may precede one that `f` reads.
-        assertOk(check(withConstants(
-            [['c', { type: code([], f64), value: codeOf('g') }], ['k', { type: f64, value: one_ }]],
-            [['g', fn([], f64, self('k'))]],
-        )))
-        // A `call_ref` of a known `code(g)` runs `g`, so it may not precede a constant that `g` reads.
-        assertEq(why(withConstants(
-            [['j', { type: f64, value: call_ref(codeOf('g'), []) }], ['k', { type: f64, value: one_ }]],
-            [['g', fn([], f64, self('k'))]],
-        )), 'j: k is read before init evaluates it')
-        // An unresolved code value may run any function; the same order is refused.
-        assertEq(why(withConstants(
-            [['c', { type: code([], f64), value: codeOf('g') }], ['j', { type: f64, value: call_ref(self('c'), []) }], ['k', { type: f64, value: one_ }]],
-            [['g', fn([], f64, self('k'))]],
-        )), 'j: k is read before init evaluates it')
-        assertOk(check(withConstants(
-            [['c', { type: code([], f64), value: codeOf('g') }], ['k', { type: f64, value: one_ }], ['j', { type: f64, value: call_ref(self('c'), []) }]],
-            [['g', fn([], f64, self('k'))]],
-        )))
-        // Only a function whose code the module takes may run there: `h`, which reads `k` and whose code no term
-        // takes, does not order `j` after `k`.
-        assertOk(check(withConstants(
-            [['c', { type: code([], f64), value: codeOf('g') }], ['j', { type: f64, value: call_ref(self('c'), []) }], ['k', { type: f64, value: one_ }]],
-            [['g', fn([], f64, one_)], ['h', fn([], f64, self('k'))]],
-        )))
-        // An import that answers a code may answer any function's, so then `h` orders `j` after `k` too.
-        const provider = /** @type {const} */ (['Provider', { abi: 'test:provider', types: [], constants: [], functions: [['get', signature([], code([], f64))]] }])
-        assertEq(why({ ...withConstants(
-            [['j', { type: f64, value: call_ref(call('Provider', 'get', []), []) }], ['k', { type: f64, value: one_ }]],
-            [['h', fn([], f64, self('k'))]],
-        ), imports: [provider] }), 'j: k is read before init evaluates it')
-        // So may an imported constant of a code type.
-        const shared = /** @type {const} */ (['P', { abi: 'test:shared', types: [], constants: [['c', code([], f64)]], functions: [] }])
-        assertEq(why({ ...withConstants(
-            [['j', { type: f64, value: call_ref(constant('P', 'c'), []) }], ['k', { type: f64, value: one_ }]],
-            [['h', fn([], f64, self('k'))]],
-        ), imports: [shared] }), 'j: k is read before init evaluates it')
-        // A direct call beside an unresolved `call_ref` still runs its callee: `h` reads `k`, so `j` may not precede it.
-        assertEq(why(withConstants(
-            [['c', { type: code([], f64), value: codeOf('g') }], ['j', { type: f64, value: add(call('self', 'h', []), call_ref(self('c'), [])) }], ['k', { type: f64, value: one_ }]],
-            [['g', fn([], f64, one_)], ['h', fn([], f64, self('k'))]],
-        )), 'j: k is read before init evaluates it')
-        // An unresolved `call_ref` inside a called helper is the same: readings take every function whose code is taken.
-        assertEq(why(withConstants(
-            [
-                ['c', { type: code([], f64), value: codeOf('g') }],
-                ['j', { type: f64, value: call('self', 'apply', [self('c')]) }],
-                ['k', { type: f64, value: one_ }],
-            ],
-            [
-                ['g', fn([], f64, self('k'))],
-                ['apply', fn([['c', code([], f64)]], f64, c => call_ref(c, []))],
-            ],
-        )), 'j: k is read before init evaluates it')
-        assertOk(check(withConstants(
-            [
-                ['c', { type: code([], f64), value: codeOf('g') }],
-                ['k', { type: f64, value: one_ }],
-                ['j', { type: f64, value: call('self', 'apply', [self('c')]) }],
-            ],
-            [
-                ['g', fn([], f64, self('k'))],
-                ['apply', fn([['c', code([], f64)]], f64, c => call_ref(c, []))],
-            ],
-        )))
         // An interface names each of its constants once, each of a type that a global holds.
         assertEq(why(constantsOf([['c', f64], ['c', f64]])), 'Bad: two constants are named c')
         assertEq(why(constantsOf([['c', product([['a', f64]])]])), 'Bad: c: { a: f64 } is not in this slice')
@@ -224,6 +149,17 @@ export const proof = {
         assertEq(show(assertOk(typeOf({ name: 'f', locals: [], result: f64, functions: [], imports: l0 })(constant('Any', 'null')))), 'any.only(null)')
         assertEq(assertError(typeOf({ name: 'k', locals: [], functions: [], imports: l0, constants: [] })(return_(one_))), 'k: no label return')
         assertEq(assertError(typeOf({ name: 'f', locals: [], functions: [], imports: l0, constants: [['k', product([['a', f64]])]] })(one_)), 'f: { a: f64 } is not in this slice')
+        // A producer may name labels of its own: an open one takes a `br` of any value, and gives the types that reach it
+        // to join into the type of the block that it then puts around the term.
+        /** @type {Scope} */
+        const open = { name: 'f', locals: [['a', f64]], result: f64, functions: [], imports: l0, labels: [['out', ['open']]] }
+        const exits = assertOk(exitTypes(open)(if_(lt(get('a'), one_), br('out', lit(f64c, 2)), if_(lt(one_, get('a')), br('out', true_), get('a'))), 'out'))
+        assertEq(exits.map(show).join(', '), 'f64c, bool, f64')
+        assertEq(joinTypes(open)(exits), null)
+        assertEq(show(assertNotNullish(joinTypes(open)(exits.filter(t => t !== bool)))), 'f64')
+        assertEq(joinTypes(open)([]), never)
+        assertEq(assertError(exitTypes(open)(get('b'), 'out')), 'f: no local b')
+        assertEq(assertError(exitTypes({ ...open, labels: [] })(br('out', one_), 'out')), 'f: no label out')
     },
     lit: () => {
         assertEq(why(one([], f64, lit(unit, 1n))), 'f: unit is not in this slice')

@@ -1,10 +1,11 @@
 /**
  * Number rows of `fjs:l1-native` in the IR
- * ([number-rows-in-ir.md](../../todo/number-rows-in-ir.md)): `%`, `>>`, `&`,
+ * ([number-rows-in-ir.md](../../todo/number-rows-in-ir.md)): `%`, `>>`, `<<`,
+ * `>>>`, `&`, `|`, `^`, `Math.sqrt`,
  * `numberToString` and `stringToNumber`,
  * written over `f64` so `linkAny` redirects each `Native.*` call of the
- * same name. `%` is the musl / fdlibm bit-at-a-time remainder loop. `>>`
- * and `&` go through ECMAScript `ToInt32` / `ToUint32`. Integer
+ * same name. `%` is the musl / fdlibm bit-at-a-time remainder loop. The
+ * bit operators go through ECMAScript `ToInt32` / `ToUint32`. Integer
  * `numberToString` writes decimal digits of a safe integer (`|n| ≤ 2^53`);
  * other finite values use Ryu interval reduction with exact decimal scaling.
  * `stringToNumber` trims ECMA whitespace and reads a safe decimal integer
@@ -18,20 +19,20 @@
 import { assertOk } from '../../../asserts/module.f.js'
 import { string } from '../../l0/module.f.js'
 import {
-    abs, add, and, bool, call, canon, code_unit_of, div, eq, f64, field, float, fn, from_bits, if_, int, le, let_, lit, loop, lt, make, misuse, mul, n, ne, neg, next, or, rem, seal, shl, shr, sub, to_bits, trunc_sat, u, unseal, xor,
+    abs, add, and, bool, call, canon, code_unit_of, div, eq, f64, field, float, fn, from_bits, if_, int, le, let_, lit, loop, lt, make, misuse, mul, n, ne, neg, next, or, rem, seal, shl, shr, sqrt, sub, to_bits, trunc_sat, u, unseal, xor,
     false_, true_,
 } from '../../module.f.js'
 import { blockTerm } from '../box/module.f.js'
 import { pack } from '../string/short.f.js'
 
 /** The rows this module answers in place of NaNVM's. @type {readonly string[]} */
-export const rows = ['numberRemainder', 'numberShiftRight', 'numberAnd', 'numberToString', 'stringToNumber']
+export const rows = ['numberRemainder', 'numberShiftRight', 'numberShiftLeft', 'numberUnsignedShiftRight', 'numberAnd', 'numberOr', 'numberXor', 'numberSqrt', 'numberToString', 'stringToNumber']
 
 /**
  * Rows that need no Heap / Memory / Native: typed and compiled alone.
  * @type {readonly string[]}
  */
-export const aloneRows = ['numberRemainder', 'numberShiftRight', 'numberAnd']
+export const aloneRows = ['numberRemainder', 'numberShiftRight', 'numberShiftLeft', 'numberUnsignedShiftRight', 'numberAnd', 'numberOr', 'numberXor', 'numberSqrt']
 
 /**
  * Function names that need Heap / Memory / Native (or String), so the
@@ -319,6 +320,27 @@ export const functions = (_block) => [
     // `&`: ToInt32(a) & ToInt32(b), as a float.
     ['numberAnd', fn([['a', f64], ['b', f64]], f64, (a, b) =>
         i32Float(and(call('self', 'toUint32', [a]), call('self', 'toUint32', [b]))))],
+
+    // `|`: ToInt32(a) | ToInt32(b), as a float.
+    ['numberOr', fn([['a', f64], ['b', f64]], f64, (a, b) =>
+        i32Float(or(call('self', 'toUint32', [a]), call('self', 'toUint32', [b]))))],
+
+    // `^`: ToInt32(a) ^ ToInt32(b), as a float; `~a` is `a ^ -1`.
+    ['numberXor', fn([['a', f64], ['b', f64]], f64, (a, b) =>
+        i32Float(xor(call('self', 'toUint32', [a]), call('self', 'toUint32', [b]))))],
+
+    // `<<`: ToInt32(a) shifted left by ToUint32(b) & 31, wrapped to 32 bits.
+    ['numberShiftLeft', fn([['a', f64], ['b', f64]], f64, (a, b) =>
+        let_('lx', call('self', 'toUint32', [a]), x =>
+            let_('ls', and(call('self', 'toUint32', [b]), n(31n)), s =>
+                i32Float(and(shl(x, s), n(U32))))))],
+
+    // `Math.sqrt`: WASM's `f64.sqrt`, correctly rounded as ECMAScript's is.
+    ['numberSqrt', fn([['a', f64]], f64, a => sqrt(a))],
+
+    // `>>>`: ToUint32(a) shifted right by ToUint32(b) & 31, with zeros, a float of 32 unsigned bits.
+    ['numberUnsignedShiftRight', fn([['a', f64], ['b', f64]], f64, (a, b) =>
+        float(shr(call('self', 'toUint32', [a]), and(call('self', 'toUint32', [b]), n(31n)))))],
 
     // `dec_digits`, `dec_put`, `dec_string` and `digit_unit` are bigint's
     // (`../bigint/module.f.js`): Any's module composes both lists into one.

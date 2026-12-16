@@ -80,6 +80,8 @@ const text = [
     'export const mulFits = (j, k) => ((1n >> j) * (1n >> k)) > 0n',
     '/** @type {(a: any, b: any) => any} */',
     'export const band = (a, b) => a & b',
+    '/** @type {(a: any, b: any) => any} */',
+    'export const bits = (a, b) => [a | b, a ^ b, ~a, a << b, a >> -b]',
     '/** @type {(u: any, a: any, b: any, c: any, d: any) => any} */',
     'export const mk = (u, a, b, c, d) => ((a * u + b) * u + c) * u + d',
     '/** A power of `u` of the IR: `1n` is a literal, which is NaNVM\'s. @type {(u: any, k: any) => any} */',
@@ -95,7 +97,7 @@ const text = [
     '/** @type {(u: any, a: any, b: any, c: any, d: any, k: any) => any} */',
     'export const nums = (u, a, b, c, d, k) => { const x = mk(u, a, b, c, d) * lift(u, k); return [Number(x), Number(-x)] }',
     '/** @type {(u: any, a: any, b: any, c: any, d: any, e: any, f: any, g: any, h: any, s: any) => any} */',
-    'export const ops = (u, a, b, c, d, e, f, g, h, s) => { const x = mk(u, a, b, c, d); const y = mk(u, e, f, g, h); return [x / y, x % y, -x / y, x % -y, -x % y, y / x, y % x, x >> s, -x >> s, x >> -s, -x >> -s, x & y, -x & y, x & -y, -x & -y] }',
+    'export const ops = (u, a, b, c, d, e, f, g, h, s) => { const x = mk(u, a, b, c, d); const y = mk(u, e, f, g, h); return [x / y, x % y, -x / y, x % -y, -x % y, y / x, y % x, x >> s, -x >> s, x >> -s, -x >> -s, x & y, -x & y, x & -y, -x & -y, x | y, -x | y, x | -y, -x | -y, x ^ y, -x ^ y, x ^ -y, -x ^ -y, ~x, ~-y, x << s, -y << s] }',
 ].join('\n')
 
 /** A program's text, lowered over L1 with the debug paged heap and its containers in the IR heap, and compiled. @type {(text: string) => WebAssembly.Module} */
@@ -175,7 +177,7 @@ const converted = limbs(54_321n, 280)
 const ops = ([a, b, c, d, e, f, g, h, s]) => {
     const x = mk(a, b, c, d)
     const y = mk(e, f, g, h)
-    return [x / y, x % y, -x / y, x % -y, -x % y, y / x, y % x, x >> s, -x >> s, x >> -s, -x >> -s, x & y, -x & y, x & -y, -x & -y]
+    return [x / y, x % y, -x / y, x % -y, -x % y, y / x, y % x, x >> s, -x >> s, x >> -s, -x >> -s, x & y, -x & y, x & -y, -x & -y, x | y, -x | y, x | -y, -x | -y, x ^ y, -x ^ y, x ^ -y, -x ^ -y, ~x, ~-y, x << s, -y << s]
 }
 
 /**
@@ -339,6 +341,12 @@ export const proof = /** @type {const} */ ({
         for (const a of [0n, 1n, -1n, 6n, -6n, most, -most, 2n ** 50n, -(2n ** 50n)]) {
             for (const b of [0n, 1n, -1n, 3n, -3n, most, -most, -(2n ** 50n)]) {
                 assertEq(run('band', a, b), a & b)
+            }
+        }
+        // `|`, `^`, `~` and `<<` of short operands, each sign, across the short range's edges
+        for (const a of [0n, 1n, -1n, 6n, -6n, most, -most, 2n ** 50n, -(2n ** 50n)]) {
+            for (const b of [0n, 1n, 3n, 31n, 52n, 60n]) {
+                assertEq(JSON.stringify(run('bits', a, b), (_, v) => typeof v === 'bigint' ? `${v}n` : v), JSON.stringify([a | b, a ^ b, ~a, a << b, a >> -b], (_, v) => typeof v === 'bigint' ? `${v}n` : v))
             }
         }
         // a negative amount past the limit is NaNVM's RangeError, but of 0

@@ -28,9 +28,9 @@ export const proof = {
         assertEq(rows.filter(k => !names.includes(k)).join(), '')
         assertEq(rows.filter(k => native.functions.find(([j]) => j === k) === undefined).join(), '')
         assertEq(imports.length, 0)
-        assertEq(rows.join(), 'numberRemainder,numberShiftRight,numberAnd,numberToString,stringToNumber')
+        assertEq(rows.join(), 'numberRemainder,numberShiftRight,numberShiftLeft,numberUnsignedShiftRight,numberAnd,numberOr,numberXor,numberSqrt,numberToString,stringToNumber')
     },
-    // Remainder and bit rows type alone; none may fail.
+    // Remainder, bit and square root rows type alone; none may fail.
     typed: () => {
         const plain = assertOk(checkPlain(alone))
         const owned = assertOk(check(assertOk(lifetime(alone))))
@@ -38,7 +38,7 @@ export const proof = {
         assertEq(plain.functions.flatMap(([k, { fails }]) => fails ? [k] : []).join(), '')
         for (const name of aloneRows) {
             const row = alone.functions.find(([k]) => k === name)
-            assertEq(row !== undefined && row[1].params.length, 2)
+            assertEq(row !== undefined && row[1].params.length, name === 'numberSqrt' ? 1 : 2)
             assertEq(row !== undefined && row[1].result[0], 'f64')
         }
         assertOk(checkPlain({

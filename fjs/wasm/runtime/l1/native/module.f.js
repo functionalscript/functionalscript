@@ -1,14 +1,16 @@
 /**
  * The native rows of L1 that the bodies in [`..`](../module.f.js) call so
- * far, and `numberRemainder`, `numberShiftRight` and `numberAnd`, the rows
- * of their `%`, `>>` and `&` on two numbers, each
+ * far, and `numberRemainder`, `numberShiftRight`, `numberShiftLeft`,
+ * `numberUnsignedShiftRight`, `numberAnd`, `numberOr` and `numberXor`, the
+ * rows of their `%`, `>>`, `<<`, `>>>`, `&`, `|` and `^` on two numbers, and
+ * `numberSqrt`, `Math.sqrt`'s, each
  * with a plain JavaScript body
  * ([`l1-design.md`](../../../../../doc/sasha-gil/wasm/l1-design.md#the-operations)).
  * A native row has no FunctionalScript body over the L0 view: the L0 view
  * cannot read a bigint's words, for example, and WASM has no instruction
  * for `%`. Every runtime implements the rows, and the WASM backend lowers
  * each function here to its `fjs:l1-native` import, as it lowers
- * [`../../l0`](../../l0/module.f.js), and `%`, `>>` and `&` of two numbers
+ * [`../../l0`](../../l0/module.f.js), and those operators of two numbers
  * to their rows. On a
  * JavaScript host the bodies run as they are, so the L1 bodies are proved
  * before any WASM exists.
@@ -58,6 +60,48 @@ export const numberShiftRight = (a, b) => asNumber(a) >> asNumber(b)
 export const numberAnd = (a, b) => asNumber(a) & asNumber(b)
 
 /**
+ * [`Number::bitwiseOR`](https://tc39.es/ecma262/#sec-numeric-types-number-bitwiseOR),
+ * `|` on two numbers, each read as a 32-bit integer.
+ *
+ * @type {(a: unknown, b: unknown) => number}
+ */
+export const numberOr = (a, b) => asNumber(a) | asNumber(b)
+
+/**
+ * [`Number::bitwiseXOR`](https://tc39.es/ecma262/#sec-numeric-types-number-bitwiseXOR),
+ * `^` on two numbers, each read as a 32-bit integer; `~` is `^` of `-1`.
+ *
+ * @type {(a: unknown, b: unknown) => number}
+ */
+export const numberXor = (a, b) => asNumber(a) ^ asNumber(b)
+
+/**
+ * [`Number::leftShift`](https://tc39.es/ecma262/#sec-numeric-types-number-leftShift),
+ * `<<` on two numbers: the first read as a 32-bit integer, shifted left by
+ * the second's low five bits, wrapped to a signed 32-bit integer.
+ *
+ * @type {(a: unknown, b: unknown) => number}
+ */
+export const numberShiftLeft = (a, b) => asNumber(a) << asNumber(b)
+
+/**
+ * [`Number::unsignedRightShift`](https://tc39.es/ecma262/#sec-numeric-types-number-unsignedRightShift),
+ * `>>>` on two numbers: the first read as an unsigned 32-bit integer,
+ * shifted right by the second's low five bits, with zeros.
+ *
+ * @type {(a: unknown, b: unknown) => number}
+ */
+export const numberUnsignedShiftRight = (a, b) => asNumber(a) >>> asNumber(b)
+
+/**
+ * [`Math.sqrt`](https://tc39.es/ecma262/#sec-math.sqrt) of a number,
+ * correctly rounded, which WASM's `f64.sqrt` is too.
+ *
+ * @type {(a: unknown) => number}
+ */
+export const numberSqrt = a => Math.sqrt(asNumber(a))
+
+/**
  * [`Number::toString`](https://tc39.es/ecma262/#sec-numeric-types-number-tostring)
  * in radix 10: the shortest text that reads back as the same number.
  *
@@ -85,6 +129,34 @@ export const stringToBigInt = s => {
     const t = asString(s)
     const digits = t.startsWith('-') ? t.slice(1) : t
     if (digits === '' || !digits.split('').every(c => c >= '0' && c <= '9')) { throw 'l1.stringToBigInt: no bigint' }
+    return BigInt(t)
+}
+
+/**
+ * The bigint of an integral number, as the `BigInt` conversion makes it,
+ * `-0` giving `0n`; a fraction, `NaN` and the infinities throw NaNVM's
+ * `RangeError`.
+ *
+ * @type {(a: unknown) => bigint}
+ */
+export const numberToBigInt = a => {
+    const x = asNumber(a)
+    if (!Number.isInteger(x)) { throw error.numberToBigint }
+    return BigInt(x)
+}
+
+/**
+ * [`StringToBigInt`](https://tc39.es/ecma262/#sec-stringtobigint) of a
+ * string, as the `BigInt` conversion reads it: white space at either end,
+ * `0x`, `0o` and `0b` without a sign, a decimal with one, and `0n` of no
+ * digits; other text throws NaNVM's `SyntaxError`. A comparison with a
+ * bigint holds either way exactly where the text spells one.
+ *
+ * @type {(s: unknown) => bigint}
+ */
+export const stringParseBigInt = s => {
+    const t = /** @type {any} */ (asString(s))
+    if (!(t >= 0n || t < 0n)) { throw error.stringToBigint }
     return BigInt(t)
 }
 
@@ -180,6 +252,33 @@ export const bigintAnd = (a, b) => {
     const [x, y] = bigints('bigintAnd', a, b)
     return x & y
 }
+
+/**
+ * `|` on two bigints, as two's complement of infinite width.
+ *
+ * @type {(a: unknown, b: unknown) => bigint}
+ */
+export const bigintOr = (a, b) => {
+    const [x, y] = bigints('bigintOr', a, b)
+    return x | y
+}
+
+/**
+ * `^` on two bigints, as two's complement of infinite width.
+ *
+ * @type {(a: unknown, b: unknown) => bigint}
+ */
+export const bigintXor = (a, b) => {
+    const [x, y] = bigints('bigintXor', a, b)
+    return x ^ y
+}
+
+/**
+ * `~` on a bigint, `-a - 1`.
+ *
+ * @type {(a: unknown) => bigint}
+ */
+export const bigintNot = a => ~asBigInt(a)
 
 /**
  * [`Number(bigint)`](https://tc39.es/ecma262/#sec-number-constructor-number-value):
