@@ -23,13 +23,21 @@
  * the stylesheet and the icons, each at the root-relative path the dev site
  * serves it at, so the shared parts link the same URLs on both sites.
  *
+ * **Cards as the dev site's.** A shared link shows the same card tags the
+ * dev site writes: the title, the description, the page's own URL and a
+ * card image, at {@link productionSiteOrigin}. A page whose content is a
+ * rendered README — Home, each page of the specification, Tools — has a card
+ * page of its own ([`../card`](../card/module.f.js)), listed in `_cards.json`
+ * for the screenshot step ([`../cards.mjs`](../cards.mjs)), and every other
+ * page shows Home's.
+ *
  * @module
  *
  * @import { Effect, IoChannel } from '../../effects/types.ts'
- * @import { Access, Catch, Import, Mkdir, NodeProgramOptions, ReadFile, ReadWhole, Readdir, Rm, Write, WriteBytes, WriteFile } from '../../effects/node/types.ts'
+ * @import { Access, Catch, Env, Import, Mkdir, NodeProgramOptions, ReadFile, ReadWhole, Readdir, Rm, Write, WriteBytes, WriteFile } from '../../effects/node/types.ts'
  * @import { Build, NavLink, PageDemo, Site, Walked } from '../page/types.ts'
  * @import { StringSet } from '../../types/string_set/types.ts'
- * @import { Element } from '../../media/html/types.ts'
+ * @import { Element, Node } from '../../media/html/types.ts'
  * @import { Blocks } from '../../media/markdown/types.ts'
  * @import { Result } from '../../types/result/types.ts'
  * @import { SpecPage } from './specification/types.ts'
@@ -42,7 +50,10 @@ import { ok } from '../../types/result/module.f.js'
 import { contains, set as addPath, empty as noPaths } from '../../types/string_set/module.f.js'
 import { readmeName, readmeNodes, readmeSection, slug } from '../readme/module.f.js'
 import { concat as pathConcat, parent } from '../../path/module.f.js'
-import { catalogueLayout, demoRuntime, demoSection, pageHref, pagePath, pageTitle, readmeDescription, repository, siteDescription, siteName, siteShell } from '../page/module.f.js'
+import { cardImageHref, catalogueLayout, demoRuntime, demoSection, pageHref, pagePath, pageTitle, readmeArticle, readmeDescription, repository, siteDescription, siteName, siteShell } from '../page/module.f.js'
+import { cardContent, cardPage, cardPagePath, cardsPath } from '../card/module.f.js'
+import { productionSiteOrigin } from '../origin/module.f.js'
+import { toJson } from '../../media/json/module.f.js'
 import { logoPath, stylesheet, stylesheetPath } from '../style/module.f.js'
 import { cliMain, cliRuntime } from '../cli/module.f.js'
 import { stringLiteral } from '../../js/string_escape/module.f.js'
@@ -87,18 +98,19 @@ export const links = [
 ]
 
 /**
- * The production site, as {@link siteShell} takes it.
+ * The production site built for `pullRequest`, as {@link siteShell} takes it.
  *
- * **No origin yet.** A page gives its absolute URL and card image only where
- * the site publishes card images, and this one does not yet; so every page
- * gets the small card and no `og:url`, as a local build of the dev site does.
+ * **Its origin is {@link productionSiteOrigin}**: `functionalscript.com` for
+ * `main`, the pull request's preview for a pull request, and none for a
+ * local build, which gets the small card and no `og:url`, as a local build
+ * of the dev site does.
  *
  * **No scripts yet.** The dev site's pages load the demo input capture and
  * the fragment runtime; a page here that has a demo will bring what it needs.
  *
- * @type {Site}
+ * @type {(pullRequest: string | null) => Site}
  */
-export const productionSite = { links, origin: () => null, scripts: [] }
+export const productionSite = pullRequest => ({ links, origin: productionSiteOrigin(pullRequest), scripts: [] })
 
 /** The drawer script, root-relative. @type {string} */
 export const drawerRuntime = '/fjs/website/directory-runtime.mjs'
@@ -108,13 +120,13 @@ export const drawerRuntime = '/fjs/website/directory-runtime.mjs'
  * drawer that holds the panel on a narrow screen, with the panel's sections
  * as its buttons.
  *
- * @type {Site}
+ * @type {(pullRequest: string | null) => Site}
  */
-export const specSite = {
-    ...productionSite,
+export const specSite = pullRequest => ({
+    ...productionSite(pullRequest),
     scripts: [['script', { type: 'module' },
         `import { startDirectoryDrawer } from '${drawerRuntime}'\nstartDirectoryDrawer(document.querySelector('[data-directory-layout]'), [${panelSections.map(stringLiteral).join(', ')}])`]],
-}
+})
 
 /** The online compiler, the Demos page's demo, root-relative. @type {string} */
 export const onlineCompiler = '/fjs/compiler/demo.f.js'
@@ -123,9 +135,9 @@ export const onlineCompiler = '/fjs/compiler/demo.f.js'
  * The Demos page: the production site, loading what a demo needs before its
  * runtime has loaded, as the dev site's pages do.
  *
- * @type {Site}
+ * @type {(pullRequest: string | null) => Site}
  */
-export const demosSite = { ...productionSite, scripts: [earlyInputCapture] }
+export const demosSite = pullRequest => ({ ...productionSite(pullRequest), scripts: [earlyInputCapture] })
 
 /**
  * The scripts the site's pages load, as repository paths: what, with every
@@ -328,7 +340,16 @@ export const next = [
 ]
 
 /**
- * Every page of the site, as its directory and its HTML: Home at the root,
+ * A page's own card, where its `content` is a rendered README: the image the
+ * screenshot step takes of its card page at `route`. Any other page shows
+ * Home's.
+ *
+ * @type {(route: string) => (content: readonly Element[]) => { readonly card?: string }}
+ */
+const ownCard = route => content => readmeArticle(content) === null ? {} : { card: cardImageHref(route) }
+
+/**
+ * Every page of the site, built for `pullRequest`, as its directory and its HTML: Home at the root,
  * with `home` as its content; the Specification section's `spec` pages and
  * the CLI reference, each beside the section's panel; the Tools page, with
  * `tools` as its content and the {@link toolsReference}; and the Demos page,
@@ -340,30 +361,48 @@ export const next = [
  * where they should go
  * ([production-cli-documentation-links](../todo/production-cli-documentation-links.md)).
  *
- * @type {(build: Build) => (home: readonly Element[]) => (spec: readonly SpecPage[]) => (tools: readonly Element[]) => (demo: PageDemo) => readonly (readonly [string, string])[]}
+ * @type {(pullRequest: string | null) => (build: Build) => (home: readonly Element[]) => (spec: readonly SpecPage[]) => (tools: readonly Element[]) => (demo: PageDemo) => readonly (readonly [string, string])[]}
  */
-export const pages = build => home => spec => tools => demo => {
-    const shell = siteShell(productionSite)(build)
-    const specShell = siteShell(specSite)(build)
+export const pages = pullRequest => build => home => spec => tools => demo => {
+    const shell = siteShell(productionSite(pullRequest))(build)
+    const specShell = siteShell(specSite(pullRequest))(build)
     /** @type {(route: string) => (main: Element) => Element} */
     const beside = route => catalogueLayout(chaptersLabel)(panel(spec)(route))
     /** @type {readonly [string, string]} */
     const homePage = ['.', shell({ href: pageHref('.'), title: siteName, description: siteDescription })(
         ['main', ...home, ...next])]
     const specificationPages = spec.map(({ route, title, article }) => /** @type {const} */ ([route,
-        specShell({ href: pageHref(route), title: pageTitle(title), description: readmeDescription(article) ?? siteDescription })(
+        specShell({ href: pageHref(route), title: pageTitle(title), description: readmeDescription(article) ?? siteDescription, ...ownCard(route)(article) })(
             beside(route)(['main', ...article]))]))
     /** @type {readonly [string, string]} */
     const cliPage = [cliRoute, specShell({ href: pageHref(cliRoute), title: pageTitle('CLI Reference'), description: siteDescription })(
         beside(cliRoute)(cliMain(null)))]
     /** @type {readonly [string, string]} */
-    const toolsPage = [toolsRoute, shell({ href: pageHref(toolsRoute), title: pageTitle('Tools'), description: readmeDescription(tools) ?? siteDescription })(
+    const toolsPage = [toolsRoute, shell({ href: pageHref(toolsRoute), title: pageTitle('Tools'), description: readmeDescription(tools) ?? siteDescription, ...ownCard(toolsRoute)(tools) })(
         ['main', ...tools, ...toolsReference])]
     /** @type {readonly [string, string]} */
-    const demosPage = [demosRoute, siteShell(demosSite)(build)({ href: pageHref(demosRoute), title: pageTitle('Online compiler'), description: siteDescription })(
+    const demosPage = [demosRoute, siteShell(demosSite(pullRequest))(build)({ href: pageHref(demosRoute), title: pageTitle('Online compiler'), description: siteDescription })(
         ['main', ...demosIntro, ...demoSection(demo)])]
     return [homePage, ...specificationPages, cliPage, toolsPage, demosPage]
 }
+
+/**
+ * The site's card pages, as each one's directory and what it shows
+ * ({@link cardContent}): Home's always, since every other page falls back
+ * to it, then each page of the specification and Tools, where its content
+ * is a rendered README. These are the pages {@link pages} gives a card of
+ * their own.
+ *
+ * @type {(home: readonly Element[]) => (spec: readonly SpecPage[]) => (tools: readonly Element[]) => readonly (readonly [string, readonly Node[]])[]}
+ */
+export const cards = home => spec => tools => [
+    /** @type {const} */ (['.', home]),
+    ...spec.map(({ route, article }) => /** @type {const} */ ([route, article])),
+    /** @type {const} */ ([toolsRoute, tools]),
+].flatMap(([dir, content]) => {
+    const card = cardContent(dir)(content)
+    return card === null ? [] : [/** @type {const} */ ([dir, card])]
+})
 
 /**
  * The files the shared parts link, copied as they are: the favicon a browser
@@ -391,17 +430,21 @@ const copyAsset = path => {
 }
 
 /**
- * The whole site, written for `build` with `home` as the home page's content,
+ * The whole site, written for `pullRequest` and `build` with `home` as the home page's content,
  * `spec` as the Specification section's pages, `tools` as the Tools page's
  * content and `demo` as the Demos page's: the pages, the
- * stylesheet, then the {@link assets} and the `modules` the pages' scripts
+ * {@link cards} and their list, the stylesheet, then the {@link assets} and the `modules` the pages' scripts
  * load.
  *
- * @type {(build: Build) => (home: readonly Element[]) => (spec: readonly SpecPage[]) => (tools: readonly Element[]) => (demo: PageDemo) => (modules: readonly string[]) => Effect<Mkdir | ReadWhole | Rm | WriteBytes | WriteFile, void, IoChannel>}
+ * @type {(pullRequest: string | null) => (build: Build) => (home: readonly Element[]) => (spec: readonly SpecPage[]) => (tools: readonly Element[]) => (demo: PageDemo) => (modules: readonly string[]) => Effect<Mkdir | ReadWhole | Rm | WriteBytes | WriteFile, void, IoChannel>}
  */
-export const writeSite = build => home => spec => tools => demo => modules => {
-    const written = forEachStep(pureOk(pages(build)(home)(spec)(tools)(demo)), writePage)
-    const styled = step(written, () => writeUtf8File(outputPath(stylesheetPath.slice(1)), stylesheet))
+export const writeSite = pullRequest => build => home => spec => tools => demo => modules => {
+    const written = forEachStep(pureOk(pages(pullRequest)(build)(home)(spec)(tools)(demo)), writePage)
+    const siteCards = cards(home)(spec)(tools)
+    const carded = step(written, () => forEachStep(pureOk(siteCards),
+        ([dir, content]) => writeUtf8File(outputPath(cardPagePath(dir)), cardPage(content))))
+    const listed = step(carded, () => writeUtf8File(outputPath(cardsPath), toJson(siteCards.map(([dir]) => dir))))
+    const styled = step(listed, () => writeUtf8File(outputPath(stylesheetPath.slice(1)), stylesheet))
     return step(styled, () => forEachStep(pureOk([...assets, ...modules]), copyAsset))
 }
 
@@ -414,9 +457,28 @@ const readSources = paths => foldStep(pureOk(paths), /** @type {readonly (readon
     path => read => mapStep(readUtf8File(sourceFile(path)), text => [...read, /** @type {const} */ ([path, text])]))
 
 /**
+ * The pull request this build is for, or `null` when the build does not say.
+ *
+ * **`PULL_REQUEST_NUMBER` is the website workflow's**, set on a pull
+ * request's build and empty on a push to `main`, so a preview's pages give
+ * the preview's URL ({@link productionSiteOrigin}).
+ *
+ * **A value that is not a pull request's number is refused rather than
+ * trusted**: a URL built from one would be broken on every page, and nothing
+ * would say so.
+ *
+ * @type {(env: Env) => string | null}
+ */
+export const pullRequestOf = env => {
+    const value = env.PULL_REQUEST_NUMBER
+    return value === undefined || value === '' || value.split('').some(c => !'0123456789'.includes(c)) ? null : value
+}
+
+/**
  * `npm run production-site`: the build the dev site's pages get
  * ({@link _readBuild}), so a preview's pages name its branch and commit and
- * every page's footer links the same funding channels; then the repository
+ * every page's footer links the same funding channels, and the pull request
+ * it is for ({@link pullRequestOf}); then the repository
  * walked, the {@link homeSource}, the CLI's README and the specification's sources
  * read, the modules the pages' {@link scripts} reach found, and the online
  * compiler's first view rendered, as the dev site renders a demo's.
@@ -446,6 +508,6 @@ export const main = ({ env }) => {
             ? pureError(ioError({ message: spec[1] }))
             : pureOk(/** @type {const} */ ([b, home[1], spec[1], tools[1], demo, modules]))
     })
-    const written = step(content, ([b, home, spec, tools, demo, modules]) => writeSite(b)(home)(spec)(tools)(demo)(modules))
+    const written = step(content, ([b, home, spec, tools, demo, modules]) => writeSite(pullRequestOf(env))(b)(home)(spec)(tools)(demo)(modules))
     return exitStep(written)
 }
