@@ -314,10 +314,12 @@ export const left = (scope, out, what) => l => {
  */
 const givenTo = (target, places) => x => {
     if (typeof x !== 'object' || x === null) { return [] }
-    if (!(x instanceof Array)) { return Object.values(x).flatMap(givenTo(target, places)) }
-    if (x[0] !== 'continue' || x[1].index !== target.index) { return x.flatMap(givenTo(target, places)) }
-    const vs = /** @type {readonly Value[]} */ (x[2])
-    return places.flatMap(j => { const v = vs[Number(j)]; return v instanceof Array && v[0] === 'ref' ? [v[1]] : [] })
+    const inner = (x instanceof Array ? x : Object.values(x)).flatMap(givenTo(target, places))
+    // A `continue` is only ever a block's exit: an array that starts with 'continue' elsewhere is a value's parts.
+    const exit = x instanceof Array || !('exit' in x) ? null : /** @type {Exit} */ (x.exit)
+    if (exit === null || exit[0] !== 'continue' || exit[1].index !== target.index) { return inner }
+    const [, , vs] = exit
+    return [...inner, ...places.flatMap(j => { const v = vs[Number(j)]; return v instanceof Array && v[0] === 'ref' ? [v[1]] : [] })]
 }
 
 /**
