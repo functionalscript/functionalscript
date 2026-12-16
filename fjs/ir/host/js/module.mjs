@@ -1073,7 +1073,15 @@ export const countingHost = (contract, values, data, entries, stringEmit, scratc
         state = answer(dupCell(state, refHandle(b)))
         return b
     }
-    /** @type {(b: bigint) => void} */
+    /**
+     * One count of the cell that `b` names given back. Where it was the last,
+     * the cell ends, and with it each owner of it that `own` or `take` answered
+     * and the host has not dropped: such an owner's count went into a value of
+     * the IR's (an admission puts the host's function into an array or an
+     * object), and the IR gave it back (Codex P2 on #4689).
+     *
+     * @type {(b: bigint) => void}
+     */
     const drop = b => {
         if (isScalarBits(b)) { return }
         state = answer(dropCell(state, refHandle(b)))
