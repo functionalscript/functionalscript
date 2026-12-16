@@ -456,9 +456,10 @@ export const comparable = ts => numeric(ts) || boolean(ts)
  * and a boolean, `wrap` of a call of L1's function `name` of them, each
  * float or boolean boxed as `any`. `null` where the module links no L1, or
  * where `native` answers `null`, for the lowering of the operator of the
- * IR from the operands.
+ * IR from the operands. Where the IR has no operator for it, `fits` and
+ * `native` are `null`, and the operation is always L1's.
  *
- * @type {(lowerValue: _LowerValue, scope: _Scope, name: string, fits: (ts: readonly Type[]) => boolean, vs: readonly Value[], native: (xs: readonly Term[], ts: readonly Type[]) => Result<Term, string> | null, wrap?: (x: Term) => Term) => Result<Term, string> | null}
+ * @type {(lowerValue: _LowerValue, scope: _Scope, name: string, fits: ((ts: readonly Type[]) => boolean) | null, vs: readonly Value[], native: ((xs: readonly Term[], ts: readonly Type[]) => Result<Term, string> | null) | null, wrap?: (x: Term) => Term) => Result<Term, string> | null}
  */
 export const viaL1 = (lowerValue, scope, name, fits, vs, native, wrap = x => x) => {
     const f = l1Of(scope, name)
@@ -467,12 +468,12 @@ export const viaL1 = (lowerValue, scope, name, fits, vs, native, wrap = x => x) 
     if (xs[0] === 'error') { return xs }
     const ts = okList(xs[1].map(x => typeOf(scope.ir)(x)))
     if (ts[0] === 'error') { return ts }
-    if (fits(ts[1])) { return native(xs[1], ts[1]) }
+    if (fits !== null && fits(ts[1])) { return assertNotNullish(native)(xs[1], ts[1]) }
     const types = ts[1]
     /** L1's call of the operands, each float or boolean boxed. @type {(ys: readonly Term[]) => Term} */
     const slow = ys => wrap(call('self', f, ys.map((y, k) => assertNotNullish(asAny(types[Number(k)], y)))))
     if (xs[1].some((x, k) => asAny(types[Number(k)], x) === null)) { return refuse(scope)(`${name} of ${types.map(show).join(' and ')} is not in this slice`) }
-    return (numbered(name, types) ? numberPath(pure, scope, xs[1], types, native, slow) : null) ?? ok(slow(xs[1]))
+    return (native !== null && numbered(name, types) ? numberPath(pure, scope, xs[1], types, native, slow) : null) ?? ok(slow(xs[1]))
 }
 
 /** A record literal and each one among its fields, at any depth. @type {(x: Term) => readonly Term[]} */
