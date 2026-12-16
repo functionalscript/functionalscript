@@ -2169,6 +2169,14 @@ export const proof = {
         // An operand that the lowering refuses refuses the fold.
         assertEq(assertError(over({}, text.replace(', s, 0)', ', s, Math.log2)'), withBody)), 'f: Math.log2 is not in this slice')
     },
+    // `in`, which a program binds to L1's body, and refuses without it.
+    inOperator: () => {
+        const text = /** @type {const} */ ('export const f = o => "a" in o')
+        assertEq(assertError(over({}, text, programRuntime)), 'f: in is not in this slice')
+        const two = /** @type {const} */ ([['k', any], ['o', any]])
+        const withBody = /** @type {const} */ ({ ...programRuntime, l1: { ...standIn, functions: [...standIn.functions, /** @type {const} */ (['inOperator', fn(two, any, get('o'))])] } })
+        assertEq(print(withoutLinkedAny(assertOk(over({}, text, withBody)))).includes('l1.inOperator('), true)
+    },
     // A loop's parameter keeps the narrowed sealed type of its first value where every round gives one of it, and is
     // of the whole sealed type where a round gives a wider value; the host proof runs lastOf and grown as WASM.
     loopNarrowing: () => {

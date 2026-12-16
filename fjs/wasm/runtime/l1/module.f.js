@@ -721,6 +721,21 @@ export const entry = (o, k) => {
 export const hasEntry = (o, k) => length(own(o, k)) !== 0
 
 /**
+ * The `in` operator, as the common runtime's `in` body
+ * ([`fjs/js/runtime`](../../../js/runtime/module.f.js)) answers it: `k`, a
+ * key the parser admits, names an enumerable own property of `o`, or is
+ * `length` of an array or a function. A value that is not an object, an
+ * array or a function throws.
+ *
+ * @type {(k: unknown, o: unknown) => boolean}
+ */
+export const inOperator = (k, o) => {
+    const ko = kind(o)
+    if (ko !== OBJECT && ko !== ARRAY && ko !== FUNCTION) { throw error.inNotAnObject }
+    return hasEntry(o, k) || (ko !== OBJECT && strictEquals(k, 'length'))
+}
+
+/**
  * The bit of a key's path that a reference map's trie takes at the depth
  * whose `step` is `2 ** depth`: the path is the key's `address`, read from
  * its lowest bit up.

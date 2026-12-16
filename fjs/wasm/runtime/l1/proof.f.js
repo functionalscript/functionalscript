@@ -1,7 +1,7 @@
 import { assert, assertEq, assertStructurallySame } from '../../../asserts/module.f.js'
 import {
     call, get, objectSpread, toIterable,
-    at, charCodeAt, entry as l1Entry, every, filter, hasEntry as l1HasEntry, refMapRead, refMapWrite, requireObjectCoercible,
+    at, charCodeAt, entry as l1Entry, every, filter, hasEntry as l1HasEntry, inOperator, refMapRead, refMapWrite, requireObjectCoercible,
     objectKeys, objectValues, objectEntries, objectFromEntries, objectIs, numberIsFinite, numberIsNaN, numberIsInteger,
     numberIsSafeInteger, mathAbs, mathClz32, mathImul, mathSqrt, mathTrunc, mathFloor, mathCeil, mathMax, mathMin, fromCharCode, tryFold, toIntegerOrInfinity,
     add, bitwiseAnd, bitwiseNot, bitwiseOr, bitwiseXor, divide, greaterThan, greaterThanOrEqual, lessThan, lessThanOrEqual, multiply, negate, remainder,
@@ -321,6 +321,18 @@ export const proof = {
         assertEq(l1HasEntry(held, 'u'), true)
         assertEq(l1HasEntry(held, 'v'), false)
     },
+    // `inOperator` answers what the common runtime's `in` body answers, and
+    // throws its text (in `throw` below) of a value that is not an object,
+    // an array or a function.
+    inOperator: () => {
+        const receivers = /** @type {readonly unknown[]} */ ([[], [1, undefined, 'x'], {}, { a: 1, u: undefined, 0: 2 }, { length: 0 }, f])
+        for (const r of receivers) {
+            for (const k of ['a', 'u', '0', '1', '2', 'length', '']) {
+                assertEq(inOperator(k, r), runtime.in(k, r), `${String(r)} ${k}`)
+            }
+        }
+        assertEq(error.inNotAnObject, 'in: not an object')
+    },
     // A map read and set through `refMapRead` and `refMapWrite` answers as the reference map of
     // `fjs/types/ref_map` does, each older map unchanged, as a program's `refMap` calls them.
     refMap: () => {
@@ -473,6 +485,9 @@ export const proof = {
         remainderMixed: () => { remainder(1n, 1) },
         shiftRightMixed: () => { shiftRight(1, 1n) },
         bitwiseAndMixed: () => { bitwiseAnd(1n, '1') },
+        // `in` of a value that is not an object, an array or a function
+        inString: () => { inOperator('length', 'ab') },
+        inNull: () => { inOperator('a', null) },
         bitwiseOrMixed: () => { bitwiseOr(1, 1n) },
         bitwiseXorMixed: () => { bitwiseXor(1n, 1) },
         shiftLeftMixed: () => { shiftLeft(1n, 1) },

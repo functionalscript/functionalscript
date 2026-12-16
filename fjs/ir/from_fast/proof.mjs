@@ -55,7 +55,7 @@
 import { readFileSync } from 'node:fs'
 import { assert, assertEq, assertOk, assertStructurallySame } from '../../asserts/module.f.js'
 import {
-    add, at as l1At, bitwiseAnd, bitwiseNot, bitwiseOr, bitwiseXor, shiftLeft, unsignedShiftRight, call as l1Call, charCodeAt, entry as l1Entry, every, filter, hasEntry as l1HasEntry, refMapRead, refMapWrite, requireObjectCoercible,
+    add, at as l1At, bitwiseAnd, bitwiseNot, bitwiseOr, bitwiseXor, shiftLeft, unsignedShiftRight, call as l1Call, charCodeAt, entry as l1Entry, every, filter, hasEntry as l1HasEntry, inOperator, refMapRead, refMapWrite, requireObjectCoercible,
     objectKeys, objectValues, objectEntries, objectFromEntries, objectIs, numberIsFinite, numberIsNaN, numberIsInteger,
     numberIsSafeInteger, mathAbs, mathClz32, mathImul, mathSqrt, mathTrunc, mathFloor, mathCeil, mathMax, mathMin, fromCharCode, tryFold, toIntegerOrInfinity, divide, functionText, get as l1GetFn, greaterThan, greaterThanOrEqual, lessThan, lessThanOrEqual,
     multiply, negate, number, objectSpread, remainder, shiftRight, strictEquals, stringEquals, stringIndex, stringLess, subtract, toBoolean,
@@ -90,6 +90,7 @@ import * as optCallPrograms from './optcalls.f.js'
 import * as groupPrograms from './groups.f.js'
 import * as boxedLoopPrograms from './boxedloops.f.js'
 import * as bitPrograms from './bitops.f.js'
+import * as inPrograms from './inops.f.js'
 import * as intValuePrograms from './intvalues.f.js'
 import { runtime as jsRuntime } from '../../js/runtime/module.f.js'
 import * as spreads from './spreads.f.js'
@@ -200,6 +201,7 @@ const fromStatics = (debug = false) => assertOk(lifetime(fromText(new URL('./sta
 
 /** The programs of integers that the lowering knows, lowered as the programs are. @type {(debug?: boolean) => Module} */
 const fromIntValues = (debug = false) => assertOk(lifetime(fromText(new URL('./intvalues.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
+const fromIns = (debug = false) => assertOk(lifetime(fromText(new URL('./inops.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 const fromBits = (debug = false) => assertOk(lifetime(fromText(new URL('./bitops.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 const fromBoxedLoops = (debug = false) => assertOk(lifetime(fromText(new URL('./boxedloops.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 const fromGroups = (debug = false) => assertOk(lifetime(fromText(new URL('./groups.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
@@ -1774,6 +1776,7 @@ export const proof = {
             mathAbs: plain(mathAbs),
             mathTrunc: plain(mathTrunc),
             mathSqrt: plain(mathSqrt),
+            inOperator: plain(inOperator),
             mathClz32: plain(mathClz32),
             mathImul: plain(mathImul),
             mathFloor: plain(mathFloor),
@@ -1870,6 +1873,7 @@ export const proof = {
             mathAbs: one(values),
             mathTrunc: one(values),
             mathSqrt: one(values),
+            inOperator: two(keys, values),
             mathClz32: one(values),
             mathImul: pairs,
             mathFloor: one(values),
@@ -1992,6 +1996,9 @@ export const proof = {
     // `if` statements that give no value, whose arms go on with what follows them, with release and debug heaps alike.
     fallthroughRun: () => runPrograms(fromFallthrough(), fallthroughPrograms, ['drain', 'count', 'sumUntil']),
     fallthroughRunDebug: () => runPrograms(fromFallthrough(true), fallthroughPrograms, ['drain', 'count', 'sumUntil']),
+    // The `in` operator of keys the parser admits, with release and debug heaps alike.
+    insRun: () => runPrograms(fromIns(), inPrograms, ['has', 'guarded']),
+    insRunDebug: () => runPrograms(fromIns(true), inPrograms, ['has', 'guarded']),
     // The bit operators of values of any and of numbers, with release and debug heaps alike.
     bitOpsRun: () => runPrograms(fromBits(), bitPrograms, ['anyBits', 'numberBits']),
     bitOpsRunDebug: () => runPrograms(fromBits(true), bitPrograms, ['anyBits', 'numberBits']),

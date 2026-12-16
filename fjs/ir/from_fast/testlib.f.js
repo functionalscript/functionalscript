@@ -322,6 +322,7 @@ export const l1Methods = {
 export const l1Helpers = {
     entry: signature([['o', any], ['k', any]], any),
     hasEntry: signature([['o', any], ['k', any]], bool),
+    inOperator: signature([['k', any], ['o', any]], bool),
     refMapRead: signature([['root', any], ['key', any]], any),
     refMapWrite: signature([['root', any], ['key', any], ['value', any]], any),
 }
