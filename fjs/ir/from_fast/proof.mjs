@@ -2069,7 +2069,7 @@ export const proof = {
         for (const name of ['even', 'asValue', 'four', 'twoMade', 'keys', 'eight', 'escaped']) { assertEq(grown(m, name, 3000), 0) }
     },
     // Module constants that are object literals of scalars, built as objects of the heap, with release and debug heaps alike.
-    constObjectsRun: () => runPrograms(fromConstObjects(), constObjectPrograms, ['withNone', 'innerSum', 'nestedSame', 'wrapped', 'viaHelper', 'sameTwice', 'sameInner', 'sameNaN', 'sameInLoop', 'sameReturned']),
+    constObjectsRun: () => runPrograms(fromConstObjects(), constObjectPrograms, ['withNone', 'innerSum', 'nestedSame', 'wrapped', 'viaHelper', 'sameTwice', 'sameInner', 'sameNaN', 'sameInLoop', 'sameReturned', 'computedItem', 'computedNested', 'computedArgument', 'computedInLoop']),
     // `if` statements that give no value, whose arms go on with what follows them, with release and debug heaps alike.
     fallthroughRun: () => runPrograms(fromFallthrough(), fallthroughPrograms, ['drain', 'count', 'sumUntil', 'walked']),
     fallthroughRunDebug: () => runPrograms(fromFallthrough(true), fallthroughPrograms, ['drain', 'count', 'sumUntil', 'walked']),
@@ -2109,7 +2109,7 @@ export const proof = {
     // Guarded calls, with release and debug heaps alike: a callee that is no function throws as JavaScript's does.
     optCallsRun: () => runPrograms(fromOptCalls(), optCallPrograms, ['call', 'member', 'chain', 'thenRead', 'method', 'methodChain', 'stringMethod', 'arrayMethod', 'arrayFilter']),
     optCallsRunDebug: () => runPrograms(fromOptCalls(true), optCallPrograms, ['call', 'member', 'chain', 'thenRead', 'method', 'methodChain', 'stringMethod', 'arrayMethod', 'arrayFilter']),
-    constObjectsRunDebug: () => runPrograms(fromConstObjects(true), constObjectPrograms, ['withNone', 'innerSum', 'nestedSame', 'wrapped', 'viaHelper', 'sameTwice', 'sameInner', 'sameNaN', 'sameInLoop', 'sameReturned']),
+    constObjectsRunDebug: () => runPrograms(fromConstObjects(true), constObjectPrograms, ['withNone', 'innerSum', 'nestedSame', 'wrapped', 'viaHelper', 'sameTwice', 'sameInner', 'sameNaN', 'sameInLoop', 'sameReturned', 'computedItem', 'computedNested', 'computedArgument', 'computedInLoop']),
     // Slice 11c: every export of the spreads, each against JavaScript.
     spreads: () => {
         const m = fromSpreads()

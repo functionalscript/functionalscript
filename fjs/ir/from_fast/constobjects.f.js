@@ -80,3 +80,23 @@ export const sameReturned = () => {
     const xs = [wrap({ n: 1 })]
     return xs[0].left === xs[0].right
 }
+
+/** A record literal whose field does something, as an item of an array: its object made there, once. @type {(a: any, b: any) => unknown} */
+export const computedItem = (a, b) => [{ c: a, p: a === b }]
+
+/** A record literal whose nested field does something, as an item of an array, before another item. @type {(a: any, b: any) => unknown} */
+export const computedNested = (a, b) => [{ c: a, d: { e: a === b, f: b } }, a]
+
+/** A record literal whose fields do something, as the argument of a call of a value. @type {(a: any, b: any) => unknown} */
+export const computedArgument = (a, b) => typeof a === 'function' ? a({ p: a === b, q: [b] }) : null
+
+/** A record literal whose field does something, after a spread, in a loop that runs twice: a new object each time. @type {(a: any, b: any) => unknown} */
+export const computedInLoop = (a, b) => {
+    let xs = /** @type {readonly unknown[]} */ ([])
+    let i = 0
+    while (i < 2) {
+        xs = [...xs, { i, p: a === b }]
+        i = i + 1
+    }
+    return [xs, xs[0] === xs[1]]
+}

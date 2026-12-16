@@ -28,7 +28,7 @@ import { entry } from '../../../types/object/entry/module.f.js'
 import { error, ok, okList } from '../../../types/result/module.f.js'
 import { typeOf } from '../../check/module.f.js'
 import { any, kinds } from '../../l0/module.f.js'
-import { call, cast, equal, false_, get, let_, only, true_ } from '../../module.f.js'
+import { call, cast, equal, false_, get, let_, make, only, true_ } from '../../module.f.js'
 
 /** @type {(scope: Depth) => (message: string) => Result<never, string>} */
 export const refuse = scope => {
@@ -134,6 +134,54 @@ export const values = (lowerValue, scope, vs) => okList(vs.map(v => lowerValue(s
 export const pure = (scope, x, rest) => isPure(x) ? rest(scope, x) : bindTerm(scope, x, (s, name) => rest(s, get(name)))
 
 /**
+ * A term that does nothing as itself, as `pure` gives one, except that a
+ * record literal that does something stays a literal: each of its fields
+ * that does something, at any depth, is bound to a local, in their order,
+ * so that the literal reads only terms that do nothing. A program boxes a
+ * value of `any` that is read once, such as an item of an array, where it
+ * reads it, and so makes such a record's object there, once, as
+ * JavaScript makes it.
+ *
+ * @template {Depth} S
+ * @param {S} scope
+ * @param {Term} x
+ * @param {(scope: S, y: Term) => Result<Term, string>} rest
+ * @returns {Result<Term, string>}
+ */
+export const pureFields = (scope, x, rest) => {
+    if (x[0] !== 'make' || isPure(x)) { return pure(scope, x, rest) }
+    const fields = x[1]
+    /** @type {(s: S, done: readonly (readonly [string, Term])[]) => Result<Term, string>} */
+    const from = (s, done) => {
+        if (done.length === fields.length) { return rest(s, make(done)) }
+        const [k, v] = fields[Number(done.length)]
+        return pureFields(s, v, (t, y) => from(t, [...done, [k, y]]))
+    }
+    return from(scope, [])
+}
+
+/**
+ * `settled`, each value bound to a local by `bind`.
+ *
+ * @template {Depth} S
+ * @param {(scope: S, x: Term, rest: (scope: S, y: Term) => Result<Term, string>) => Result<Term, string>} bind
+ * @param {(scope: S, v: Value) => Result<Term, string>} lowerValue
+ * @param {S} scope
+ * @param {readonly Value[]} vs
+ * @param {(scope: S, xs: readonly Term[]) => Result<Term, string>} rest
+ * @returns {Result<Term, string>}
+ */
+const settledBy = (bind, lowerValue, scope, vs, rest) => {
+    /** @type {(s: S, done: readonly Term[]) => Result<Term, string>} */
+    const from = (s, done) => {
+        if (done.length === vs.length) { return rest(s, done) }
+        const x = lowerValue(s, vs[Number(done.length)])
+        return x[0] === 'error' ? x : bind(s, x[1], (t, y) => from(t, [...done, y]))
+    }
+    return from(scope, [])
+}
+
+/**
  * The arguments of a call that reads each of them once it has read them
  * all: each lowered where it stands, in its order, a term that does nothing
  * as itself and anything else bound to a local, in whose scope those after
@@ -146,15 +194,22 @@ export const pure = (scope, x, rest) => isPure(x) ? rest(scope, x) : bindTerm(sc
  * @param {(scope: S, xs: readonly Term[]) => Result<Term, string>} rest
  * @returns {Result<Term, string>}
  */
-export const settled = (lowerValue, scope, vs, rest) => {
-    /** @type {(s: S, done: readonly Term[]) => Result<Term, string>} */
-    const from = (s, done) => {
-        if (done.length === vs.length) { return rest(s, done) }
-        const x = lowerValue(s, vs[Number(done.length)])
-        return x[0] === 'error' ? x : pure(s, x[1], (t, y) => from(t, [...done, y]))
-    }
-    return from(scope, [])
-}
+export const settled = (lowerValue, scope, vs, rest) => settledBy(pure, lowerValue, scope, vs, rest)
+
+/**
+ * The values of `settled` that a program boxes each as `any`, each read
+ * once: a record literal among them stays a literal, as `pureFields`
+ * keeps one, where `settled` would bind it to a local whose read no box
+ * may take.
+ *
+ * @template {Depth} S
+ * @param {(scope: S, v: Value) => Result<Term, string>} lowerValue
+ * @param {S} scope
+ * @param {readonly Value[]} vs
+ * @param {(scope: S, xs: readonly Term[]) => Result<Term, string>} rest
+ * @returns {Result<Term, string>}
+ */
+export const settledOnce = (lowerValue, scope, vs, rest) => settledBy(pureFields, lowerValue, scope, vs, rest)
 
 /** @type {(item: Item<Value>) => item is readonly ['...', Value]} */
 export const isSpread = item => item instanceof Array && item[0] === '...'
@@ -165,7 +220,8 @@ export const isSpread = item => item instanceof Array && item[0] === '...'
  * values: a spread is `spread` of the value it spreads, which L1 makes the
  * array or the object to copy, and so throws where JavaScript does, before
  * anything after it is read. `rest` reads them all, as terms that do
- * nothing.
+ * nothing, a record literal among them kept one, as `pureFields` keeps it:
+ * each part is boxed as `any` where it is read, once.
  *
  * @template {Depth} S
  * @param {(scope: S, v: Value) => Result<Term, string>} lowerValue
@@ -183,7 +239,7 @@ export const settledParts = (lowerValue, scope, items, spread, rest) => {
         const many = isSpread(item)
         const x = lowerValue(s, isSpread(item) ? item[1] : item)
         const y = x[0] === 'error' || !many ? x : spread(s, x[1])
-        return y[0] === 'error' ? y : pure(s, y[1], (t, z) => from(t, [...done, [many, z]]))
+        return y[0] === 'error' ? y : pureFields(s, y[1], (t, z) => from(t, [...done, [many, z]]))
     }
     return from(scope, [])
 }

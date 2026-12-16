@@ -192,7 +192,7 @@ import { literals } from './literals/module.f.js'
 import { lengthRead } from './reads/module.f.js'
 import { everyLoop, filterLoops, locals as callbackLocals, names as callbackNames } from './callbacks/module.f.js'
 import { arrayBuilderOf, arrayBuilt, objectBuilderOf, objectBuilt } from './spread/module.f.js'
-import { bindTerm, castCall, casts, getOf, isPure, isSpread, l1Of, linking, pure, refuse, settled, settledParts, standIn, standsFor, values } from './scope/module.f.js'
+import { bindTerm, castCall, casts, getOf, isPure, isSpread, l1Of, linking, pure, refuse, settled, settledOnce, settledParts, standIn, standsFor, values } from './scope/module.f.js'
 import { components, compose } from './composition/module.f.js'
 import { iface as arraysIface } from '../runtime/containers/module.f.js'
 import { link, linkAny, linkBrackets, linkHeap, linkString, linkedName, nameHost, rootConstants, uses } from './link/module.f.js'
@@ -833,8 +833,10 @@ const fieldOf = (x, key) => {
  * that does nothing, then `seal` of a `push` of each, in their order, onto
  * `begin_array` of their count. Nothing between `begin_array` and `seal`
  * traps or leaves, so the builder, which is linear, is never left behind.
- * An item is a value of `any`, or a float or boolean boxed as one. A
- * spread is `spreadArray`'s in a program, and refused elsewhere.
+ * An item is a value of `any`, or a float or boolean boxed as one, and in
+ * a program a record literal its object, made there, its fields that do
+ * something read before (`settledOnce`). A spread is `spreadArray`'s in a
+ * program, and refused elsewhere.
  *
  * @type {(lowerValue: _LowerValue, scope: _Scope, items: readonly Item<Value>[]) => Result<Term, string>}
  */
@@ -845,7 +847,7 @@ const arrayOf = (lowerValue, scope, items) => {
     if (vs.length !== items.length) {
         return linking(scope) ? spreadArray(lowerValue, scope, items, 'an item of an array') : no('a spread in an array literal is not in this slice')
     }
-    return settled(lowerValue, scope, vs, (s, xs) => {
+    return settledOnce(lowerValue, scope, vs, (s, xs) => {
         // Each item is a term that does nothing, but a pure one, such as a read
         // of a field a record has not, may still not type-check.
         const typed = okList(xs.map(x => typeOf(s.ir)(x)))
@@ -910,7 +912,7 @@ const callOf = (lowerValue, scope, lowered, callee, items) => {
     }
     const r = lowered()
     if (r[0] === 'error') { return r }
-    return pure(scope, r[1], (t, f) => settled(lowerValue, t, plain, (s, xs) => {
+    return pure(scope, r[1], (t, f) => settledOnce(lowerValue, t, plain, (s, xs) => {
         // Pure but ill-typed terms (a missing field of a record) still fail typeOf.
         const typed = okList([f, ...xs].map(x => typeOf(s.ir)(x)))
         if (typed[0] === 'error') { return typed }
