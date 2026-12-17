@@ -2,13 +2,14 @@
  * Proofs of the H2b comparison-refinement model: lattice inclusion, join
  * and meet, the transfer table against
  * [comparison-refinement.md](../../../../doc/sasha-gil/ir/comparison-refinement.md),
- * soundness of concrete pairs into the projected ranges, and that the
- * checker's `learned` path (joins / loops) stays conservative.
+ * soundness of concrete pairs into the projected ranges, that the
+ * checker's `learned` path (joins / loops) stays conservative, and that
+ * closed brands stay opaque to the interval lattice (R2).
  */
 
 import { assert, assertEq, assertError, assertOk } from '../../../asserts/module.f.js'
 import {
-    add, block, br, eq, fn, get, i, if_, int, le, let_, loop, lt, match, n, ne, next, not, u,
+    add, as, block, br, codeUnit, code_unit_of, eq, fn, get, i, if_, int, le, let_, loop, lt, match, n, ne, next, not, u,
 } from '../../module.f.js'
 import { show } from '../../print/module.f.js'
 import { narrowing } from '../../testlib.f.js'
@@ -163,5 +164,32 @@ export const proof = {
             () => next('l', [['k', n(256n)]]))))), 'f: k of loop l is u(8), not int(256, 256)')
         // arm of both outcomes learns nothing
         assertEq(bodyType(one([['s', u(8)]], u(8), match(lt(s, n(10n)), [[null, null, s]]))), 'u(8)')
+    },
+    // Brands stay opaque to the interval lattice (R1 / R2): compared and
+    // learned answer only ints; a narrowed range is never a CodeUnit.
+    // The `u(16)` / `int(0, 9)` expectations are witnesses: with `learned`
+    // disabled they become `u(32)` / fail the annotated result, so a
+    // regression here turns the proof red.
+    opaque: () => {
+        // A comparison that would shrink an int leaves a CodeUnit local as
+        // CodeUnit — learned skips brands, so it never invents a range brand.
+        assertEq(bodyType(one([['c', codeUnit]], codeUnit,
+            if_(lt(get('c'), n(10n)), get('c'), code_unit_of(n(0n))))), 'CodeUnit')
+        // Opening then narrowing yields a plain int range, not a brand.
+        assertEq(bodyType(one([['c', codeUnit]], u(16),
+            let_('w', as(u(16), get('c')), w => if_(lt(w, n(10n)), w, n(0n))))), 'int(0, 9)')
+        assertEq(assertError(check(one([['c', codeUnit]], codeUnit,
+            let_('w', as(u(16), get('c')), w => if_(lt(w, n(10n)), w, n(0n)))))),
+            'f: the body is int(0, 9), not CodeUnit')
+        // Range ≤ 16 from a bound check is still a plain int, never CodeUnit.
+        // Without learned the body stays u(32) and the u(16) annotation fails.
+        assertEq(bodyType(one([['x', u(32)]], u(16),
+            if_(le(get('x'), n(0xffffn)), get('x'), n(0n)))), 'u(16)')
+        assertEq(assertError(check(one([['x', u(32)]], codeUnit,
+            if_(le(get('x'), n(0xffffn)), get('x'), n(0n))))),
+            'f: the body is u(16), not CodeUnit')
+        // Transfer itself answers int ranges (or bot), never a brand name.
+        assertEq(pair(compared('le', true, u(32), int(0xffffn, 0xffffn))), 'u(16) x int(65535, 65535)')
+        assertEq(shown(compared('lt', true, u(16), int(10n, 10n))[0]), 'int(0, 9)')
     },
 }

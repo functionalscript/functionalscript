@@ -25,6 +25,7 @@ import { check } from '../../check/module.f.js'
 import { emit } from '../../wasm/module.f.js'
 import { alloc, allocCounted, block, drop, dup, free, other, round, start, startCounted, typeOf } from './model/module.f.js'
 import { counted, module } from './module.f.js'
+import { byAddress } from './testlib.mjs'
 
 /** A module's WebAssembly module, compiled once. @type {(m: Module) => WebAssembly.Module} */
 const compile = m => new WebAssembly.Module(new Uint8Array(write(emit(assertOk(check(m))))))
@@ -51,6 +52,7 @@ const load = (compiled, most, pages = 1) => {
      *     readonly dup: (p: number) => unknown
      *     readonly drop: (p: number) => number
      *     readonly free: (p: number) => unknown
+     *     readonly check: (p: number) => number
      *     readonly live: () => number
      *     readonly type_of: (p: number) => number
      * }} Heap
@@ -59,7 +61,7 @@ const load = (compiled, most, pages = 1) => {
     const { exports } = new WebAssembly.Instance(compiled, { 'fjs:l0': { memory } })
     const init = /** @type {() => void} */ (exports.init)
     init()
-    return { heap: /** @type {Heap} */ (/** @type {unknown} */ (exports)), memory }
+    return { heap: /** @type {Heap} */ (/** @type {unknown} */ (byAddress(exports))), memory }
 }
 
 /** Whether `f` traps, as a misuse reaches an `unreachable`. @type {(f: () => unknown) => boolean} */
@@ -338,12 +340,27 @@ export const proof = {
     countedOutOfMemory: () => {
         for (const seed of [5, 6, 7]) { assert(runCounted(seed, 10_000, 40)[0] < 10_000) }
     },
+    // `check` answers the address that a box names, whatever its kind in bits 0 to 2: in release with no more, and in
+    // debug where its tag is 0 and its block's count is above 0.
+    check: () => {
+        const r = load(release, 0x1_0000).heap
+        const p = r.alloc(1, 8)
+        assertEq(`${r.check(p)} ${r.check(p + 2)}`, `${p} ${p}`)
+        const { heap } = load(debug, 0x1_0000)
+        const q = heap.alloc(1, 8)
+        assertEq(`${heap.check(q)} ${heap.check(q + 2)}`, `${q} ${q}`)
+        assert(traps(() => heap.check(q + 0x1_0000_0000)))
+        assert(traps(() => heap.check(q + 8)))
+        assertEq(heap.drop(q), 1)
+        assert(traps(() => heap.check(q)))
+    },
     // Debug refuses an address that no block has, a count of 0, a free of a live block and a second free, and
     // tells a block's type only while its count is above 0.
     misuse: () => {
         const { heap } = load(debug, 0x1_0000)
         const p = heap.alloc(1, 8)
-        for (const q of [p + 4, p - 16, 0, p + 64]) {
+        // a box's low 3 bits hold its kind, so `p + 4` names `p`; a tag in bits 32 to 47 names no block of a heap that keeps none
+        for (const q of [p + 8, p - 16, 0, p + 64, p + 0x1_0000_0000]) {
             assert(traps(() => heap.dup(q)), q)
             assert(traps(() => heap.drop(q)), q)
             assert(traps(() => heap.free(q)), q)

@@ -1,90 +1,89 @@
 ## One loader for an emitted module
 
 **Priority:** P3
-**Status:** open
+**Status:** done — L1a, L1b and L2, in no-Rust 7e
 
 ### Problem
 
-[L0 design §5](../../../../../doc/sasha-gil/wasm/l0-design.md#5-memory-and-table-made-by-the-loader-imported-by-both-modules)
-gives the loader a job: read `fjs.layout`, make a host with that much data
-and that many table entries, instantiate the module on the host's
-`fjs:l0` imports and on `fjs:l1-native`, call `init` where the module has
-one, and `keep`. No module owns that job. It is written out where it is
-needed:
+Ordinary host instantiation is duplicated in wasm/testlib.mjs run,
+doc/sasha-gil/ir/benchmark.run.mjs onHost, count/proof.mjs load and
+lifetime/proof.mjs leftAfter. The short forms can omit layout, native
+rows or init when a fixture grows new requirements. The layout reader
+and writer also duplicate the field order and unsigned LEB encoding.
 
-- `run` in [`fjs/ir/wasm/testlib.mjs`](../../../wasm/testlib.mjs), once
-  for every row of inputs:
+### Current state (2026-12-09 source audit)
 
-  ```js
-  const h = host(values, data, entries)
-  const { exports } = new WebAssembly.Instance(compiled, { 'fjs:l0': h.imports, 'fjs:l1-native': h.native ?? nativeHost(h.read, h.own, h.fail) })
-  const { init } = exports
-  if (typeof init === 'function') { init() }
-  h.keep()
-  ```
+The loader responsibility follows [L0 design §5](../../../../../doc/sasha-gil/wasm/l0-design.md#5-memory-and-table-made-by-the-loader-imported-by-both-modules).
+The layout reader has already moved to wasm/layout.mjs; wasm/testlib.mjs
+re-exports it. The section has THREE fields: data, scratch, entries.
+Scratch is used by Words.read_words and must not be lost in consolidation.
+The counting factory takes (values, data, entries, stringEmit, scratch).
+Do not pass scratch as its fourth argument.
 
-- `onHost` in
-  [`doc/sasha-gil/ir/benchmark.run.mjs`](../../../../../doc/sasha-gil/ir/benchmark.run.mjs),
-  the same lines, and a `compile` beside it that is `run`'s opening:
-  `check`, `emit`, `write`, `new WebAssembly.Module`.
-- `load` in [`count/proof.mjs`](../count/proof.mjs) and `leftAfter` in
-  [`fjs/ir/lifetime/proof.mjs`](../../../lifetime/proof.mjs), the short
-  form: no layout, no native rows, no `init`. A subject that grows a
-  literal or a constant needs the long form and has to notice.
+### L1a: shared layout codec (done)
 
-The rule that a host without native rows of its own gets the JavaScript
-ones, `h.native ?? nativeHost(h.read, h.own, h.fail)`, is the
-[`Counting`](../types.ts) type's own remark and is spelled at both long
-sites.
+[The codec](../../../wasm/layout/module.f.js) shares the section name and
+field order in FunctionalScript, on the binary format's own unsigned LEB128
+writer and reader; [layout.mjs](../../../wasm/layout.mjs) keeps only
+`customSections`. An absent section still reads as zeros. A present one
+must hold exactly three u32 numbers: a truncated or overlong number, one
+past 2^32, a missing field, trailing bytes or a second section is refused.
+The emitter always wrote the three fields, so its bytes are unchanged.
 
-The reader of `fjs.layout` is a test library's export. `layoutOf` and its
-private `ulebs` live in `fjs/ir/wasm/testlib.mjs`, and the benchmark and
-`count/proof.mjs` import the test library to get them. The section's
-writer, `layout` in [`fjs/ir/wasm/module.f.js`](../../../wasm/module.f.js),
-and its reader share nothing: the writer emits
-`[...uleb(data), ...uleb(0), ...uleb(entries)]` and the reader destructures
-`[data = 0, , entries = 0]`, so the order of the three numbers is stated
-twice, in two languages' worth of files, and a fourth number is an edit to
-both.
+### L1b: consolidate ordinary host instantiation (done)
 
-LEB128 itself is written in each of these: `leb` in
-[`media/wasm/binary/write`](../../../../media/wasm/binary/write/module.f.js)
-and in [`media/wasm/binary/parse`](../../../../media/wasm/binary/parse/module.f.js),
-both private, `uleb` in `fjs/ir/wasm/module.f.js`, and `ulebs` in the test
-library.
+[load.mjs](../load.mjs) takes a host factory of `(values, layout)`, so each
+host keeps its own emit policy and argument order:
+`load(factory)(compiled, values)` reads the layout, makes the host,
+instantiates with its `fjs:l0` imports and its native rows (or the
+JavaScript rows over `made ?? own`), binds it, runs `init` where there is
+one, and keeps, and answers `{ exports, host }`. `loadCounting` (in the
+[test host](../../../host/js/test/module.mjs)) is the
+counting host's factory. wasm/testlib.mjs `run`,
+doc/sasha-gil/ir/benchmark.run.mjs `onHost` and lifetime/proof.mjs
+`leftAfter` load through it; benchmark.run's fallback rows now read
+`made ?? own` like the others (its programs import no `fjs:l1-native`
+row since no-Rust 7d4). Two loads of one compiled module are apart
+(count/proof.mjs `loadTwice`).
 
-### Proposal
+Left direct on purpose: `fjs/ir/host/js/proof.mjs` `load` proves the bare JavaScript
+host, whose first values are alive and not kept, and benchmark/proof.mjs
+records each phase apart. The demo runner (nanvm/demos/ir/host.mjs) binds
+the IR heap's bracket into the NaNVM host; it moves with L2.
 
-Two pieces, either of which stands without the other.
+### L2: target resources without Rust (done)
 
-**The layout as a codec, in FunctionalScript.** `fjs/ir/wasm/layout` (or
-exports of `fjs/ir/wasm`) holds the section's name, a `Layout` type of
-`data` and `entries`, `encode: Layout => Custom` and
-`decode: Bytes => Layout`, so the order of the numbers has one owner and a
-proof round-trips it. `media/wasm/binary` exports the unsigned LEB128
-writer and reader that it already has, and `uleb` and `ulebs` go.
+The [JavaScript host](../../../host/js/module.mjs) is the JavaScript-only target: it
+makes the memory (data_base=0x100, pages for data and scratch, scratch at
+data_base+data), the table (table_base=0) and the trap text, with no Rust.
+Every host proof already runs on it. No-Rust 7e moved the rest onto it:
 
-**The loader, in the host directory.** A `load` beside the hosts, the one
-`.mjs` that touches `WebAssembly.Instance` for an emitted module:
+- [the demo runner](../../../../nanvm/demos/ir/host.mjs) loads a program
+  through [load.mjs](../load.mjs) on the counting host with emit B, and the
+  page fetches only the program (no `nanvm_l0_wasm.wasm`, no L0 build in
+  `gen.build.sh`). Sort and Collatz run as fast as on NaNVM's `.wasm`
+  (sort 305 ms against 309 ms, Collatz 29 ms against 27 ms, in Node);
+- `loadAdmitting` admits a program's inputs into its IR heap (D9), so a
+  program reads them with no import; the benchmark runner passes its
+  arguments that way
+  ([benchmark.md](../../../../../doc/sasha-gil/ir/benchmark.md#after-admission-at-entry-no-rust-7e)).
 
-```js
-// (make: (values, data, entries) => Counting) => (compiled: WebAssembly.Module, values) => { exports, host }
-```
+No-Rust 7e then removed the NaNVM host, its differential test and the CI
+step that built `nanvm-l0-wasm` for it; the demos' run of sort and
+Collatz is a host proof (nanvm/demos/ir/proof.mjs).
 
-It reads the layout through `decode`, makes the host, picks the native
-rows, instantiates, runs `init` and keeps. `run`, the benchmark's `onHost`
-and the short proofs call it. The benchmark then imports a loader
-rather than a test library, which is the dependency a script under `doc/`
-should have.
+### Tasks
 
-### Drawbacks
+- [x] L1a: share the layout codec.
+- [x] L1b: consolidate ordinary loading.
+- [x] L2: provide JS-only target resources.
 
-`run` makes a host per row of inputs and reads the layout once per module,
-so `load` takes the compiled module and decodes per call, or is curried
-over the module. The first is simpler; the cost is a few bytes read again.
+Roadmap L3 is heap-only brackets, tracked with step 7 in the programming
+plan, not another loader implementation slice.
 
 ### Related
 
-- [the slices](../../../todo/slices.md), where 12d made the loader the
-  maker of the table.
-- [the counting host's state](../count/todo/counting-state-in-fjs.md)
+- [No Rust](../../../../../doc/sasha-gil/ir/no-rust.md)
+- [L0 design](../../../../../doc/sasha-gil/wasm/l0-design.md)
+- [The slices](../../../todo/slices.md): slice 12d makes the loader the table maker.
+- [Counting state](../../../host/js/state/module.f.js)

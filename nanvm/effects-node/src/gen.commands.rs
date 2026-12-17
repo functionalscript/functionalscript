@@ -18,6 +18,7 @@ pub const COMMANDS: &[&str] = &[
     "fetch",
     "forever",
     "fstat",
+    "homedir",
     "import",
     "inflate",
     "listen",

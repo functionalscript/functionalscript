@@ -65,25 +65,20 @@ held were deleted rather than kept: nothing imported them, no proof covered
 them, and their FunctionalScript half separated statements by newline where
 the language requires `;`. Do not restore them; git history has them.
 
-## Native Rust output
+## Rust output
 
-Compile to a filename ending in `.native.rs` to select a concrete VM in the
-Rust wrapper. For example, `fjs compile program.f.js program.native.rs`
-produces a module that can be included like this:
+Compile `program.f.js` to `program.rs` with `fjs compile program.f.js program.rs`.
+A sibling Rust module can then load its exports.
 
 ```rust
-mod program {
-    use nanvm_lib::naive::Naive as A;
-    include!("program.native.rs");
-}
+mod program;
 ```
 
-Call `nanvm_lib::vm::exports(program::module)` to supply the common runtime.
-The native serializer shares one UTF-16 descriptor across uses of the same string
-as a value, an export or property key, a member name, a runtime lookup key, or function source text.
-Each distinct BigInt literal has a static sign and little-endian magnitude, shared across reads.
-The ordinary `.rs` target emits a generic `module<A>` for callers that
-choose their VM at the call site.
+Call `nanvm_lib::vm::exports(program::module)` to evaluate the generated module and read its exports.
+A module shares one UTF-16 descriptor, a `static`, across uses of the same string
+as a value, an export or property key, a member name, a runtime lookup key or function
+source text. Each distinct BigInt literal has a static sign and
+little-endian magnitude, shared across reads.
 
 ## Marked output
 
@@ -242,8 +237,10 @@ imports of one module being one node. A module the export reaches entirely
 has no comma.
 A function is `['=>', length, slots, body]`, where `length` is nonnegative
 integer metadata (negative zero is invalid), not an operand. The body opens
-its own scope: `['arg', N]` reads fixed position `N < length`, and `['rest']`
-reads the invocation's rest array. Repeated rest reads share that array.
+its own scope: `['arg', N]` reads argument `N` of the invocation, past
+`length` too, where a parameter with a default is, and `['rest']`
+reads the invocation's rest array, which starts at `length`. Repeated rest
+reads share that array.
 `['args']` remains the module import binding and is invalid in a function
 body. A function's frame is evaluated in the enclosing scope. A reference to a `const`, an import, an enclosing function's
 parameter or an enclosing body's `const` is a capture: the slots are
@@ -459,7 +456,7 @@ FunctionalScript compiler.
 |---|---|
 | `.f.ts` | Authored FunctionalScript-intent TypeScript implementation/proof source. **No longer used**: stage 1 removed the last one, and new source must not use this extension. It appears below only to describe that completed migration. |
 | `.f.mjs` | Authored FunctionalScript-intent ESM JavaScript the compiler did not yet accept. **Banned**: stage 2 renamed or removed the last one, and no source may use this extension ([AGENTS.md §3](../../AGENTS.md#3-functionalscript-and-typescript-fjs)). It appears below only to describe that completed migration. |
-| `.f.js` | Authored FunctionalScript that the parser/compiler in the same revision accepts: the stage-2 compatibility marker ([below](#stage-2-mark-compiler-compatible-functionalscript)). A proof is one too, `proof.f.js`, which the compiler accepts whole — its assertion calls are call statements the compiler reads ([spec: call statements](../../spec/functions/call-statements/README.md)); [`fjs/asserts`](../asserts/module.f.js) itself is one. Every authored FunctionalScript module and proof in the repository is one, [`fjs/js/prototype`](../js/prototype/module.f.js) and [`fjs/types/range`](../types/range/module.f.js) among them; the packed-package check in the `package` CI job imports one from a clean consumer of the packed package ([`fjs/ci/package`](../ci/package/module.f.js)). No build or packaging step produces one: stage 1's TypeScript runtime emission did, and that pass is gone ([#1520](https://github.com/functionalscript/functionalscript/pull/1520)). `fjs compile <input> <output>.f.js` does still write one, to a path the caller names — that is the compiler's output for a user, not repository source. `fjs compile` with no arguments checks every authored one against this compiler, and CI runs it ([spec: checking every `.f.js`](../../spec/command-line/checking.md)). |
+| `.f.js` | Authored FunctionalScript that the parser/compiler in the same revision accepts: the stage-2 compatibility marker ([below](#stage-2-mark-compiler-compatible-functionalscript)). A proof is one too, `proof.f.js`, which the compiler accepts whole — its assertion calls are call statements the compiler reads ([spec: call statements](../../spec/functions/call-statements/README.md)); [`fjs/asserts`](../asserts/module.f.js) itself is one. Every authored FunctionalScript module and proof in the repository is one, [`fjs/js/prototype`](../js/prototype/module.f.js) and [`fjs/types/range`](../types/range/module.f.js) among them; the packed-package check in the `package` CI job imports one from a clean consumer of the packed package ([`fjs/ci/package`](../ci/package/module.f.js)). No build or packaging step produces one: stage 1's TypeScript runtime emission did, and that pass is gone ([#1520](https://github.com/functionalscript/functionalscript/pull/1520)). `fjs compile <input> <output>.f.js` does still write one, to a path the caller names — that is the compiler's output for a user, not repository source. `fjs compile` with no arguments checks every authored one against this compiler, and CI runs it ([spec: checking every `.f.js`](../../spec/command-line/checking/README.md)). |
 | `types.ts` | Authored TypeScript source for a type-level API. It may coexist with `.f.js` and holds no runtime implementation. |
 | `.d.ts`, `.d.mts` | Generated TypeScript declarations. |
 
@@ -560,7 +557,7 @@ A declaration-only file is `types.ts` rather than `.f.mjs`, and an existing
 phantomKey: unique symbol`, is the worked example: `module.f.ts` became
 [`types.ts`](../types/phantom/types.ts) with no runtime `Symbol()` value
 invented for it. The repository has no runtime-empty `.mjs` left — the files
-with no `export` are executables (`fjs/module.mjs`,
+with no `export` are executables (`fjs/fjs-preview.mjs`,
 `fjs/emergent_testing/all.test.mjs`), not declaration modules — so the rule now
 applies to new source only.
 

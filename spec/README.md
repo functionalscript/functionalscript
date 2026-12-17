@@ -12,42 +12,39 @@ serialization are separate steps: the parser may accept a program whose
 evaluation fails, or whose result a particular output cannot represent.
 
 Features the parser does not recognize yet — among them the remaining unary
-operator (`+`) and type annotations in comments — and the
-design documents for the VM, I/O, serialization, and the rest of the roadmap
-live in [`spec/todo/`](./todo/README.md). Loose equality (`== !=`) is not
-waiting: it stays refused ([operators](./operators/README.md)).
+operator (`+`) and type annotations in comments — are not supported yet. Loose
+equality (`== !=`) is not waiting for support: it stays refused
+([operators](./operators/README.md)).
 
 The compiler accepts values ([supported value types](./values/README.md)),
 the [constants](./bindings/constants/README.md) and
-[imports](./modules/imports.md) that share them,
+[imports](./modules/imports/README.md) that share them,
 [property access](./property-access/README.md), [operators](./operators/README.md), the
 [`Number` conversion](./conversions/number/README.md),
 [`String` conversion](./conversions/string/README.md),
 [template literals](./values/template-literals/README.md), and
 [functions](./functions/README.md) with their calls, and this document specifies all of
 them. The outputs differ in what they can write, so one module may compile to
-one output and be refused by another ([output](./command-line/output.md)).
+one output and be refused by another ([output](./command-line/output/README.md)).
 
-[`spec/datajs/`](./datajs/README.md) specifies **DataJS**, a much narrower
-interchange format this language contains: JSON with two extensions —
-values may be shared, so a document denotes a DAG rather than a tree, and the
-leaf set gains `undefined`, `bigint`, `NaN` and the infinities — and with a
-`;` **required** after every statement, `export default` included (where a
-module here may omit one JavaScript inserts), no `import`, no comments, no
-identifier keys and no trailing commas. The language this document describes is wider, and holds
-functions besides. The compiler bridges the two: to a `.data.js` output,
-`fjs compile` evaluates the module and writes its default export through
-DataJS's own writer. Functions, calls and operators may compute that data;
-a function remaining in the selected result cannot be written as DataJS
-or JSON ([output](./command-line/output.md)).
+**DataJS** is a much narrower interchange format this language contains: JSON
+with two extensions — values may be shared, so a document denotes a DAG rather
+than a tree, and the leaf set gains `undefined`, `bigint`, `NaN` and the
+infinities — and with a `;` **required** after every statement, `export default`
+included (where a module here may omit one JavaScript inserts), no `import`, no
+comments, no identifier keys and no trailing commas. The language this document
+describes is wider, and holds functions besides. The compiler bridges the two:
+to a `.data.js` output, `fjs compile` evaluates the module and writes its
+default export through DataJS's own writer. Functions, calls and operators may
+compute that data; a function remaining in the selected result cannot be written
+as DataJS or JSON ([output](./command-line/output/README.md)).
 
 ## Contents
 
 The specification is a tree of small pages, one per feature. Each page says
 what is accepted and what is refused and cites the ECMAScript section it
 narrows. Pages that have example programs show them with the compiler's real
-output; the others say under *Examples* that theirs are still to come
-([the plan](./todo/spec-tree.md)).
+output.
 
 - [Principles](./principles/README.md): compatibility, purity, failure
 - [Lexical grammar](./lexical/README.md): [whitespace](./lexical/whitespace/README.md),
@@ -58,7 +55,7 @@ output; the others say under *Examples* that theirs are still to come
   [template literals](./values/template-literals/README.md),
   [arrays](./values/arrays/README.md), [objects](./values/objects/README.md)
 - [Modules](./modules/README.md): [exports](./modules/exports/README.md),
-  [imports](./modules/imports.md)
+  [imports](./modules/imports/README.md)
 - [Bindings](./bindings/README.md): [constants](./bindings/constants/README.md),
   [variables](./bindings/variables/README.md),
   [destructuring](./bindings/destructuring/README.md)
@@ -78,12 +75,9 @@ output; the others say under *Examples* that theirs are still to come
 - [Built-ins](./built-ins/README.md): [member functions](./built-ins/member-functions/README.md),
   [static functions](./built-ins/static-functions/README.md),
   [reference map](./built-ins/reference-map/README.md)
-- [Undecided constructs](./undecided/README.md): the valid JavaScript
-  refused today while its decision is still owed
-- [Command line](./command-line/README.md): [checking](./command-line/checking.md),
-  [source text](./command-line/source-text.md), [file types](./command-line/file-types.md),
-  [JSON input](./command-line/json-input.md), [output](./command-line/output.md)
-- [Roadmap](#roadmap)
+- [Command line](./command-line/README.md): [checking](./command-line/checking/README.md),
+  [source text](./command-line/source-text/README.md), [file types](./command-line/file-types/README.md),
+  [JSON input](./command-line/json-input/README.md), [output](./command-line/output/README.md)
 
 ## Implemented Features
 
@@ -98,22 +92,8 @@ output; the others say under *Examples* that theirs are still to come
 | Built-ins | Pure array, string and numeric member functions, including callbacks and function text ([member functions](./built-ins/member-functions/README.md)); `Object.is`, `Object.entries`, `Object.fromEntries` and the `Number` predicates `isInteger`, `isSafeInteger`, `isNaN`, `isFinite` ([static functions](./built-ins/static-functions/README.md)); the reference map, `empty`, which finds a reference in `O(log n)` ([reference map](./built-ins/reference-map/README.md)) |
 | Compiler | JSON/DataJS evaluation; FunctionalScript, EDAG and Rust graph output; import linking and the authored `.f.js` check |
 
-The sections below give the restrictions and executor-specific limits for
-each feature. This overview records compiler support; optional chaining's
-required [language-design approval record](./todo/2335-optional-chaining.md#authorization-and-approval)
-remains open. TypeScript-only syntax, mutation of a value's contents,
-loops beyond the one-variable `while` ([loops](./control-flow/loops/README.md)), classes, numeric
-key literals and general forward references remain outside the implemented
-language.
-
-## Roadmap
-
-Unimplemented language features and remaining design work — ECMAScript
-proposals and the like — are tracked in [`spec/todo/`](./todo/README.md). The
-designs for I/O effects, the content-addressable VM, object identity,
-mutability and serialization are in [`spec/design/`](./design/README.md).
-Implemented behavior belongs in this document; a design record may remain
-open for approval, proofs or follow-up work after its syntax has landed.
-
-For the implementation, see [`fjs/compiler/README.md`](../fjs/compiler/README.md), the
-compiler.
+The pages in the contents give the restrictions and executor-specific limits for
+each feature. This overview records compiler support. TypeScript-only syntax,
+mutation of a value's contents, loops beyond the one-variable `while`
+([loops](./control-flow/loops/README.md)), classes, numeric key literals and
+general forward references remain outside the implemented language.

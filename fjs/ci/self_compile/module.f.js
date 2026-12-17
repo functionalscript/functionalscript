@@ -39,8 +39,8 @@ export const prepare = /** @type {const} */ (`mkdir ${directory}`)
 
 /** The compiler written by the checkout, then by what that wrote, run as `fjs`. */
 export const writes = /** @type {const} */ ([
-    `npm start c ./fjs/module.f.js ${first}`,
-    `npm start r ${first} c ./fjs/module.f.js ${second}`,
+    `node ./fjs/fjs.mjs c ./fjs/stable.f.js ${first}`,
+    `node --input-type=module -e "import { run } from './fjs/effects/node/module.mjs'; await run((await import(process.argv[1])).main)" ${first} c ./fjs/stable.f.js ${second}`,
 ])
 
 /** The check's terminal work: the two writes are the same bytes. */

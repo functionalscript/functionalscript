@@ -7,7 +7,7 @@
  *
  * @module
  *
- * @import { ArmOf, Code, CodeParam, Defines, F64, F64c, Fn, Hints, Int, Interface, LoopParamOf, OpName, Param, Parts, Product, Sealed, SealedDef, Signature, Sum, Term, Type, Typed, TypedTerm } from './types.ts'
+ * @import { ArmOf, Brand, BrandName, Code, CodeParam, Defines, F64, F64c, Fn, Hints, Int, Interface, LoopParamOf, OpName, Param, Parts, Product, Root, Sealed, SealedDef, Signature, Slot, Sum, Term, Type, Typed, TypedTerm } from './types.ts'
  */
 
 import { assertNotNullish } from '../asserts/module.f.js'
@@ -23,6 +23,45 @@ export const u = n => int(0n, (1n << BigInt(n)) - 1n)
 
 /** The two's-complement integers of `n` bits. @type {(n: number) => Int} */
 export const i = n => int(-(1n << BigInt(n - 1)), (1n << BigInt(n - 1)) - 1n)
+
+/**
+ * The fixed unsigned width under a closed provenance brand
+ * ([addressless.md](../../doc/sasha-gil/ir/addressless.md)).
+ *
+ * @type {(b: Brand | BrandName) => Int}
+ */
+export const brandWidth = b => {
+    const name = typeof b === 'string' ? b : b[1]
+    return assertNotNullish(name === 'CodeUnit' ? u(16) : name === 'Unit7' ? u(7) : name === 'Id6' ? u(6) : null)
+}
+
+/**
+ * The integer under a closed brand, or the type itself where it is already
+ * an int, else `null`.
+ *
+ * @type {(t: Type) => Int | null}
+ */
+export const asInt = t => t[0] === 'brand' ? brandWidth(t) : t[0] === 'int' ? t : null
+
+/**
+ * The trusted intro that brands into `b`: `code_unit_of`, `unit7_of`, or
+ * `id6_of`.
+ *
+ * @type {(b: Brand | BrandName) => 'code_unit_of' | 'unit7_of' | 'id6_of'}
+ */
+export const brandOfName = b => {
+    const name = typeof b === 'string' ? b : b[1]
+    return assertNotNullish(name === 'CodeUnit' ? 'code_unit_of' : name === 'Unit7' ? 'unit7_of' : name === 'Id6' ? 'id6_of' : null)
+}
+
+/** UTF-16 code unit brand: closed over `u(16)`. @type {Brand} */
+export const codeUnit = ['brand', 'CodeUnit']
+
+/** Short-string 7-bit pack leaf brand: closed over `u(7)`. @type {Brand} */
+export const unit7 = ['brand', 'Unit7']
+
+/** Short-string 6-bit alphabet brand: closed over `u(6)`. @type {Brand} */
+export const id6 = ['brand', 'Id6']
 
 /** @type {F64} */
 export const f64 = ['f64']
@@ -133,6 +172,12 @@ export const add = op('add')
 export const sub = op('sub')
 export const mul = op('mul')
 export const div = op('div')
+/**
+ * The remainder of two unsigned integers, whose divisor is never 0, as
+ * `div` of two such integers is their quotient rounded down: neither
+ * traps, since the checker refuses a divisor whose range holds 0.
+ */
+export const rem = op('rem')
 export const neg = op('neg')
 export const abs = op('abs')
 export const sqrt = op('sqrt')
@@ -192,9 +237,68 @@ export const unseal = x => ['op', 'unseal', [x]]
 export const seal = (t, x) => ['op', 'seal', [x], t]
 
 /**
+ * Brand `e` as a `CodeUnit`: a literal in `u(16)`, or any subtype of
+ * `u(16)` inside a function marked `extractsCodeUnits`. Emits nothing at
+ * WASM ([addressless.md](../../doc/sasha-gil/ir/addressless.md)).
+ *
+ * @type {(e: Term) => Term}
+ */
+export const code_unit_of = e => ['op', 'code_unit_of', [e]]
+
+/**
+ * Brand `e` as a `Unit7`: a literal in `u(7)`, or any subtype of `u(7)`
+ * inside a function marked `extractsCodeUnits`.
+ *
+ * @type {(e: Term) => Term}
+ */
+export const unit7_of = e => ['op', 'unit7_of', [e]]
+
+/**
+ * Brand `e` as an `Id6`: a literal in `u(6)`, or any subtype of `u(6)`
+ * inside a function marked `extractsCodeUnits`.
+ *
+ * @type {(e: Term) => Term}
+ */
+export const id6_of = e => ['op', 'id6_of', [e]]
+
+/**
+ * Open a closed brand to its underlying int, or refuse branding into a
+ * closed brand (use `code_unit_of` / `unit7_of` / `id6_of` instead). Emits
+ * nothing at WASM.
+ *
+ * @type {(t: Brand | Int, e: Term) => Term}
+ */
+export const as = (t, e) => ['op', 'as', [e], t]
+
+/**
+ * The index of a code value in the module's table, a `u(31)`: only in a
+ * module that defines a sealed type, which keeps it in its own memory, as
+ * a function value of the IR heap keeps its code (no-Rust step 3).
+ *
+ * @type {(c: Term) => Term}
+ */
+export const code_bits = c => ['op', 'code_bits', [c]]
+
+/**
+ * The code value of the code type `t` at an index of the module's table,
+ * as {@link code_bits} answers it: only in a module that defines a sealed
+ * type, and only of a type `t` whose code the module keeps as its index
+ * with `code_bits`. The caller passes an index that `code_bits` gave for a
+ * code of `t`: WASM's `call_indirect` checks only the WASM signature, which
+ * two IR code types may share (`f64` and `f64c`, owned and borrowed, two
+ * sealed types of one carrier), so only a wrong WASM signature or an index
+ * past the table traps.
+ *
+ * @type {(t: Code, x: Term) => Term}
+ */
+export const code_at = (t, x) => ['op', 'code_at', [x], t]
+
+/**
  * The bits that carry an owned value of a sealed type, which the term takes
- * over: only in the module that defines the type, and only as the argument
- * of the type's `drop`, as the lifetime pass writes it.
+ * over: only in the module that defines the type. Of a counted type, only
+ * as the argument of its `drop` or a slot's store, as the lifetime pass
+ * writes it. Of a linear type, which has no `drop`, anywhere a value is
+ * used: it is how the defining module ends an owner.
  *
  * @type {(x: Term) => Term}
  */
@@ -351,6 +455,26 @@ export const fn = (params, result, body) => ({
 export const hint = ({ inline }, f) => ({ ...f, inline })
 
 /**
+ * A slot function of a module that defines a counted type
+ * ([types.ts, `Slot`](./types.ts)): `slot('store', fn(...))` may move an
+ * owned value into a word of memory, `slot('load', fn(...))` answer a new
+ * owner of one, and `slot('drop', fn(...))` give one up.
+ *
+ * @type {(kind: Slot, f: Fn) => Fn}
+ */
+export const slot = (kind, f) => ({ ...f, slot: kind })
+
+/**
+ * A string-unit extractor: its body may use `code_unit_of` / `unit7_of` /
+ * `id6_of` on any subtype of the brand's width
+ * ([addressless.md](../../doc/sasha-gil/ir/addressless.md)). JS helpers that
+ * build IR terms are not extractors; only IR functions carry the mark.
+ *
+ * @type {(f: Fn) => Fn}
+ */
+export const extractsCodeUnits = f => ({ ...f, extractsCodeUnits: true })
+
+/**
  * What a call of a function needs, written apart from its body, and for a
  * function of an interface that gives back a parameter that it owns, the
  * parameter's name, `returns`.
@@ -376,6 +500,15 @@ export const mayFail = s => ({ ...s, fails: true })
  * @type {(counts: 'dup' | 'drop' | 'new', s: Signature) => Signature}
  */
 export const countsBits = (counts, s) => ({ ...s, counts })
+
+/**
+ * A signature or a function of the Heap's root table, marked by what it
+ * does with an owner's bits ([types.ts, `Root`](./types.ts)), which a slot
+ * function's forms take in place of a word of memory.
+ *
+ * @type {<T extends Signature | Fn>(root: Root, s: T) => T}
+ */
+export const rootMark = (root, s) => ({ ...s, root })
 
 /**
  * A parameter the callee owns: `own('v', any)`. A plain `[name, type]` still

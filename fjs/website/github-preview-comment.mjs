@@ -11,9 +11,9 @@ const marker = /** @type {const} */ ('<!-- functionalscript-website-preview -->'
 /**
  * Use the automatically supplied Actions token and pull-request event. Existing
  * comments belong to github-actions[bot], so a user's matching text is untouched.
- * @type {(previewUrl: string, options: { readonly token: string, readonly eventPath: string }, request?: typeof fetch) => Promise<void>}
+ * @type {(previewUrl: string, options: { readonly token: string, readonly eventPath: string, readonly productionPreviewUrl?: string }, request?: typeof fetch) => Promise<void>}
  */
-export const commentPreview = async (previewUrl, { token, eventPath }, request = fetch) => {
+export const commentPreview = async (previewUrl, { token, eventPath, productionPreviewUrl }, request = fetch) => {
     if (!token) { throw new Error('The Actions token is required to publish a preview comment.') }
     const event = JSON.parse(await readFile(eventPath, 'utf8'))
     const repository = event.repository?.full_name
@@ -22,7 +22,10 @@ export const commentPreview = async (previewUrl, { token, eventPath }, request =
         throw new Error('Preview comments require a same-repository pull request.')
     }
     const url = new URL(previewUrl)
-    if (url.protocol !== 'https:') { throw new Error('The preview URL must use HTTPS.') }
+    const productionUrl = productionPreviewUrl === undefined ? undefined : new URL(productionPreviewUrl)
+    if (url.protocol !== 'https:' || (productionUrl && productionUrl.protocol !== 'https:')) {
+        throw new Error('Preview URLs must use HTTPS.')
+    }
     const base = `https://api.github.com/repos/${repository}`
     const headers = /** @type {const} */ ({
         Authorization: `Bearer ${token}`,
@@ -30,7 +33,8 @@ export const commentPreview = async (previewUrl, { token, eventPath }, request =
         'Content-Type': 'application/json',
         'X-GitHub-Api-Version': '2022-11-28',
     })
-    const body = `${marker}\nWebsite preview: [Open preview](${url.href})`
+    const body = `${marker}\nfjs.dev preview: [Open preview](${url.href})`
+        + (productionUrl ? `\nfunctionalscript.com preview: [Open preview](${productionUrl.href})` : '')
     for (let page = 1; ; page += 1) {
         const response = await request(`${base}/issues/${event.number}/comments?per_page=100&page=${page}`, { headers })
         if (!response.ok) { throw new Error(`Unable to read preview comments (HTTP ${response.status}).`) }
@@ -55,9 +59,9 @@ export const commentPreview = async (previewUrl, { token, eventPath }, request =
 /**
  * Read Wrangler's pinned structured output instead of reconstructing its URL.
  * The temporary file stays outside the asset directory and is always removed.
- * @type {(args: readonly string[], options: { readonly token: string, readonly eventPath: string }, run?: typeof runWrangler, request?: typeof fetch) => Promise<number>}
+ * @type {(args: readonly string[], onUpload: (url: string) => Promise<void>, run?: typeof runWrangler) => Promise<number>}
  */
-export const uploadPreviewWithComment = async (args, options, run = runWrangler, request = fetch) => {
+export const uploadPreview = async (args, onUpload, run = runWrangler) => {
     const directory = await mkdtemp(join(tmpdir(), 'functionalscript-preview-upload-'))
     const outputPath = join(directory, 'wrangler.ndjson')
     try {
@@ -68,7 +72,7 @@ export const uploadPreviewWithComment = async (args, options, run = runWrangler,
         if (typeof uploaded?.preview_alias_url !== 'string' || uploaded.preview_alias_url === '') {
             throw new Error('Wrangler did not report a preview alias URL.')
         }
-        await commentPreview(uploaded.preview_alias_url, options, request)
+        await onUpload(new URL(uploaded.preview_alias_url).href)
         return 0
     } finally {
         await rm(directory, { recursive: true, force: true })

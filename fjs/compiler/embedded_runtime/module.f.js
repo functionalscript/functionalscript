@@ -15,7 +15,10 @@ import { pureOk } from '../../effects/module.f.js'
 import graph from '../../js/runtime/gen.edag.js'
 import { unwrap } from '../../types/result/module.f.js'
 
-const exports = vm({ frame: [], args: [] })(/** @type {Exp} */ (/** @type {unknown} */ (graph)))
+/** The runtime module's graph, which a `.rs` output carries pruned. */
+export const runtimeGraph = /** @type {Exp} */ (/** @type {unknown} */ (graph))
+
+const exports = vm({ frame: [], args: [] })(runtimeGraph)
 
 /** The runtime loader for the shipped CLI and the in-memory compiler. */
 export const runtime = pureOk(/** @type {HostObject} */ (unwrap(read(exports, 'runtime'))))

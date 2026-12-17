@@ -1,5 +1,5 @@
 // @ts-nocheck
-// The typed twins of two of benchmark.programs.mjs, which benchmark.run.mjs lowers
+// The typed twins of two of fjs/ir/benchmark/programs.f.js, which benchmark.run.mjs lowers
 // with `n: f64`, so they run as plain WASM with no runtime. Companion of benchmark.md.
 
 /** @type {(n: number) => number} */

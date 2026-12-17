@@ -2,7 +2,7 @@ import { assert, assertEq, assertStructurallySame } from '../../asserts/module.f
 import { readmeSection } from '../readme/module.f.js'
 import { siteDescription, siteName } from '../page/module.f.js'
 import { error, ok } from '../../types/result/module.f.js'
-import { cardContent, cardPage, cardPagePath, cardSize, cardsPath } from './module.f.js'
+import { cardContent, cardPage, cardPagePath, cardSize, cardsPath, withoutScripts } from './module.f.js'
 
 const rendered = readmeSection('README.md')(ok([['h2', 'Crypto'], ['p', 'Hashes.']]))
 const refused = readmeSection('README.md')(error('a table'))
@@ -36,5 +36,12 @@ export const proof = {
         assert(html.includes('<div data-card=""><article data-readme=""><h2>Crypto</h2></article></div>'), html)
         assert(html.includes('height: 630px') && html.includes('width: 1200px'), html)
         assert(html.includes('window.cardReady'), html)
+    },
+    // A page's scripts are left out, at any depth; everything else is kept.
+    withoutScripts: () => {
+        assertStructurallySame(
+            withoutScripts(['text', ['script', 'run()'], ['main', { 'data-cli': '' }, ['h1', 'CLI'], ['script', { src: '/x.mjs' }]]]),
+            ['text', ['main', { 'data-cli': '' }, ['h1', {}, 'CLI']]])
+        assert(!cardPage([['div', ['script', 'run()']]]).includes('run()'), 'no script')
     },
 }

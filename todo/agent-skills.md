@@ -25,13 +25,13 @@ when the task matches. Candidates, smallest useful set first:
 
 1. **Writing FunctionalScript.** The subset in brief: what `.f.js` means,
    what is allowed and refused, the module shape (`export default`, and
-   imports as [spec/modules/imports.md](../spec/modules/imports.md) admits
+   imports as [spec/modules/imports/README.md](../spec/modules/imports/README.md) admits
    them), and a link to [spec/](../spec/README.md) as the reference rather
    than a copy of it.
 2. **Testing.** Writing a `proof.f.mjs` and running `fjs test`, pointing at
    [fjs/emergent_testing](../fjs/emergent_testing/README.md).
 3. **Compiling.** `fjs compile` and its outputs, pointing at
-   [the output contracts](../spec/command-line/output.md).
+   [the output contracts](../spec/command-line/output/README.md).
 4. **The MCP server.** Registering `fjs mcp` with an agent client, pointing at
    [fjs/mcp/README.md](../fjs/mcp/README.md).
 

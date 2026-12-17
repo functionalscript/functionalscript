@@ -1,12 +1,12 @@
 /**
  * Resolved write/capture facts and operand mappings preserve identity and metadata.
  *
- * @import { Block, BindingScope, Entry, Operator, Step, Value } from './types.ts'
+ * @import { Block, BindingScope, Entry, Function as FastFunction, Operator, Step, Value } from './types.ts'
  * @import { LogicalId } from '../../edag/types.ts'
  */
 
 import { assert, assertEq, assertStructurallySame } from '../../asserts/module.f.js'
-import { analyzeBindings, isSpread, logicalChoice, mapOperator, nullishTest, operatorOperands, unskipped } from './module.f.js'
+import { analyzeBindings, isSpread, lengthOf, logicalChoice, mapOperator, nullishTest, operatorOperands, unskipped } from './module.f.js'
 import { generate } from '../../types/array/module.f.js'
 
 /** @type {(value: Value) => Block} */
@@ -37,6 +37,15 @@ export const proof = {
             [['.', 1, 'm', ['|!()', [2]]], 1],
         ]
         for (const [operator, count] of cases) { assertEq(unskipped(operator), count) }
+    },
+    // A function counts every parameter but where it names how many: the
+    // ones after them are read as the others are, and `length` stops short.
+    functionLength: () => {
+        /** @type {FastFunction} */
+        const fn = { target: { kind: 'function', index: 0 }, parameters: [0, 1], rest: null, self: null, captures: [], body: yielded(undefined) }
+        assertEq(lengthOf(fn), 2)
+        assertEq(lengthOf({ ...fn, length: 1 }), 1)
+        assertEq(lengthOf({ ...fn, length: 0 }), 0)
     },
     spreadItems: () => {
         const spread = /** @type {typeof isSpread<Value>} */ (isSpread)

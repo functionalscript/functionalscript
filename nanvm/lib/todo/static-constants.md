@@ -1,9 +1,23 @@
 ## Hold a compiled module's constants as static data
 
 **Priority:** P3
-**Status:** wip — the VM can load hand-written static descriptors
+**Status:** wip
 
-### Problem
+### Current implementation
+
+Generated Rust uses concrete descriptors for module constants. Strings read
+their static code units, bigints retain their word slices, and static objects
+load properties on demand. Indexing a static array loads just the selected
+element. Compiled functions can read their arguments and captures this way. A static function stores its code, arity and
+optional source text, and its generated body can refer directly to other
+static descriptors. Loading a composite descriptor preserves its identity.
+[Descriptors](../src/vm/static_value.rs) · [Storage](../src/vm/storage/README.md)
+
+The alternatives and measurements below record the original proposal, when
+the Rust VM was generic. Today's generated code imports the concrete types
+directly. Remaining work is listed under [Tasks](#tasks).
+
+### Original problem
 
 A compiled module builds every value it holds when it starts. The generated
 Rust is code that allocates: each array, object, string and closure a module
@@ -22,7 +36,7 @@ information into a binary of about 63 MB, and starts in about 0.3 s. The
 start is small already. What the code that builds the values costs in build
 time, binary size and reference counts is not measured.
 
-### Proposal
+### Original proposal
 
 Write a constant as a Rust `static`, and let a value be a reference to one.
 
@@ -31,7 +45,9 @@ Write a constant as a Rust `static`, and let a value be a reference to one.
   arity and optional source text. Its code reads captured constants directly.
   Strings and big integers contain only primitive data and are
   shared across VM types. A hand-written module can declare named statics
-  for a concrete VM. Emitting them for generic modules is still open.
+  for a concrete VM. A generic module holds its string and big integer
+  literals as statics; emitting the VM-typed descriptors for one is still
+  open.
 - Turning a static into a value is the VM's. The VM's trait converts each
   static container into its own: a `StaticString` to a `String<A>`, and the
   same for a big integer, an array, an object and a function, as
@@ -63,7 +79,7 @@ A program then starts without building its constants, a clone of a constant
 is a copy with no count ([reduce `Rc` clones](./087-reduce-rc-clone.md)),
 and the same data is a data segment in WebAssembly.
 
-### What a design has to settle
+### Design questions considered
 
 - **One static, one value.** An array, an object and a function have an
   identity. A static converted twice has to answer values that are `===`,
@@ -73,13 +89,14 @@ and the same data is a data segment in WebAssembly.
   abstraction, `IContainer::Items: SizedIndex<usize, Output = Item>`, and
   not a slice by contract. What it answers is a reference, `&Item`, as
   `Index<u32> for Array<A>` does, and an item wrapped on request is a new
-  value with nothing to refer to. The naive VM retains borrowed indexing by
-  caching array items on first access. Object property reads return owned pairs,
-  so static objects can retain just their descriptor and load properties individually.
+  value with nothing to refer to. The early implementation cached all the
+  immediate array elements on first access. Both arrays and objects now
+  support indexing by value.
 - **Functions.** A compiled function is generic over its VM, since its
   body calls the VM's operations, and its code is `StaticCode<A>`. A
   `static` cannot name `A`, so it cannot hold a reference to that code.
-  Ways through, none chosen:
+  Ways through, the second chosen: the Rust writer has one form, a file
+  that names its VM `A` and is included under the VM it runs on.
   - **An id and a table.** The static holds the function's number in its
     module. The module's code is a table that is generic over the VM,
     which a `static` cannot be and an associated constant can:
@@ -111,10 +128,12 @@ and the same data is a data segment in WebAssembly.
     types and `Sized` bound: the change is to the trait, not only to what
     is generated.
 
-  **To decide:** which of the three. The first keeps a module generic and
-  costs a table read where a function value is made; the second is the
-  least work and ties a compiled module to one VM; the third costs a
-  virtual call at every operation.
+  **Original decision:** the second, as the Rust writer first shipped it. The module's
+  source names its VM `A` and the including module says which VM that is,
+  so a module wanted on another VM is included again, not generated
+  again. The first would have kept a module generic at the cost of a
+  table read where a function value is made; the third costs a virtual
+  call at every operation.
 - **Identity.** A value's identity is its address
   (`IComplex::address`). Two different constants must not share one, which
   zero-sized statics, two empty arrays, may.
@@ -145,9 +164,12 @@ and the same data is a data segment in WebAssembly.
   statics.
 - [x] Share native string descriptors across literal values, property keys and runtime lookups.
 - [x] Emit big integer literals in native application output.
+- [x] Emit string and big integer literals of a generic module as statics:
+  `load_string` and `load_bigint` are `IVm`'s, with defaults that copy.
 - [x] Emit native module-level arrays of primitive literals, preserving a distinct
   descriptor per array literal site.
 - [x] Emit native module-level objects with literal string keys and primitive values.
+- [x] Read static arrays, object values, call arguments and captures on demand.
 - [x] Emit static native module-level functions without captures.
 - [x] Load captured static functions by descriptor in module-level functions.
 - [x] Generate the common runtime for the native application with the same static descriptors.

@@ -128,14 +128,16 @@ each variant does:
 | `live()` | not exported | the blocks whose count has not reached 0 | the same, in debug builds |
 | `root(box)`: keep an owned **IR** boxed reference where the heap finds it, and answer its entry | puts it in the root table **after** the same tag / live-block check as `dup` / `check` | the same | the same |
 | `park(box)`: keep an owned **opaque** box (short / NaNVM string bits, and later non-IR forms) in that same table without IR address validation | puts the bits in the root table; no tag / live-block check | the same | the same |
+| `hold(box)`: `root`, but for an entry that no call owns: `recover` never revokes it ([host-held-roots.md, E2](./host-held-roots.md#51-contract-prop)) | the same check as `root`; the entry is taken with admit id 0 | the same | the same |
 | `unroot(i)`: hand back the boxed reference of entry `i` | frees the entry; answers that same box | the same | the same |
 | `enter()` / `leave()` | count host call depth | the same | the same; outermost `leave` recounts only if pending |
 | `note_throw()` | snapshot admit counter as throw-time `at` | the same | the same |
 | `recover()` | revoke `mark+1..=at` (noted `at`, else admits now); marks pending (or outermost recounts) | the same | recounts from the roots when outermost |
 
-H3 still links address-only `alloc` / `dup(p)` / `drop(p)` / `free(p)`;
-the widenings above are H4's contract
-([h4.md](./h4.md#1-page-size-and-size-classes)). `t` is the header's type
+Since H4d's first part every variant links this contract, with `alloc`'s
+token a `u(48)` and every tag 0; tags that advance come with the debug
+paged heap ([h4.md](./h4.md#1-page-size-and-size-classes),
+[todo](../../../fjs/ir/todo/heap.md)). `t` is the header's type
 byte, the kind included, which `release` and the recount read:
 `alloc(O, fields, capacity)` lowers to `alloc` with `O`'s type and size,
 both of which the data lowering knows
@@ -144,9 +146,10 @@ both of which the data lowering knows
 derived `release` then drops each counted field and calls `free`. `enter`
 and `leave` count the program calls in progress, so that `recover` knows
 when no program frame is live
-([A caught throw](#a-caught-throw)). `root`, `park`, and `unroot` keep the
-references that constants and the host hold, which the heap cannot see
-where they are ([The root table](#the-root-table)). The allocating client
+([A caught throw](#a-caught-throw)). `root`, `park`, `hold`, and `unroot`
+keep the references that constants and the host hold, which the heap cannot
+see where they are ([The root table](#the-root-table)); `hold` is the host's,
+for what it keeps past a call that may be abandoned. The allocating client
 (today String's `block`) seals `tag` into the box; every heap dereference
 validates it ([h4.md, choice 4](./h4.md#4-how-the-debug-tag-reaches-the-box)).
 
@@ -267,12 +270,14 @@ release arena counts nothing and keeps no header.
   reserved type, which the recount's sweep passes over, so no reference ever
   names two objects. That is how NaNVM keeps its 14-bit generations exact
   today: `Slab::take` retires a slot whose generations are spent
-  ([abi.rs](../../../nanvm/lib/src/l0/abi.rs)). A retired block costs memory
+  (`nanvm/lib/src/l0/abi.rs`, retired in S7). A retired block costs memory
   only in the builds that check, and only once it has been allocated 65,536
   times. For the same reason, storage keeps its shape in those builds: a
   page that empties stays with its class instead of going back to the pool,
-  and the pages of a freed large object are not reused, so a header never
-  moves and its tag only moves on. A tag costs a compare on every access
+  and a freed large object's run keeps its pages and its header: the next
+  large object that fits in it takes the whole run, the run with the
+  fewest pages that fit, so a header never moves and its tag only moves
+  on, and a program that frees its large objects stops growing the memory. A tag costs a compare on every access
   through a reference, the one check with a steady cost, so release builds
   leave it out; count-0 traps and the debug arena catch stale references in
   tests.
@@ -402,7 +407,30 @@ on unroot.
   is the host's handle, and the host's drop of a handle unroots its
   reference and drops it. Entries are reused as NaNVM's slots are, with a
   generation in the handle, so a stale handle traps
-  ([abi.rs](../../../nanvm/lib/src/l0/abi.rs)).
+  (`nanvm/lib/src/l0/abi.rs`, retired in S7). Built for objects the
+  host admits at entry: `admitHostObjects` roots each and answers
+  `{ box, handle }`, and `dropAdmitted` unroots and forgets
+  ([count host](../../../fjs/ir/host/js/module.mjs),
+  [held.proof.mjs](../../../fjs/ir/from_fast/link/held.proof.mjs)).
+
+**The external-ownership contract**
+([host-held-roots.md](./host-held-roots.md#51-contract-prop), decided
+2026-12-11):
+
+- **E1.** Each owned reference to an IR block that the host holds across
+  a point where a recount can run (a depth-0 `recover`, or the outermost
+  `leave` with a recount pending) is exactly one entry. One entry is one
+  owned reference: two entries of one block count 2.
+- **E2.** An entry survives a `recover` when it was taken while no call
+  was open; one taken during a call is that call's, and its abandonment
+  revokes it, so its handle goes stale.
+- **E3.** The host passes the box of a live entry as a borrow; the box
+  stays valid until the entry is unrooted.
+- **E4.** `root` takes only a box that names an IR block (kind nibble 9
+  to 13), on both paged heaps; anything else is a misuse. A host's own
+  value needs no entry; an opaque box goes through `park`.
+- **E5.** A `dup` is never retention across a recount: the recount
+  rebuilds every count from entries and edges.
 
 So the table is the one that references need anyway, since they cross the
 host boundary only as handles
@@ -436,7 +464,7 @@ undo what the abandoned frames held.
 
 **Why NaNVM's rule is exact today.** A NaNVM handle is one reference, not
 one object: `dup_ref` makes a new handle
-([abi.rs](../../../nanvm/lib/src/l0/abi.rs)). Each handle records its
+(`nanvm/lib/src/l0/abi.rs`, retired in S7). Each handle records its
 birth. A program keeps no value across a call of the host but its
 constants, literals among them, so every handle made since `enter`
 belonged to an abandoned frame, and `recover` frees exactly those.
@@ -553,7 +581,7 @@ Each check catches what the one before it misses.
   live blocks for each class. Once a proof's calls have returned and the
   host has dropped its handles, every count must be back where it started.
   It is the counting host's `live` check
-  ([count host](../../../fjs/ir/l0/host/count/module.mjs)) moved into the
+  ([count host](../../../fjs/ir/host/js/module.mjs)) moved into the
   heap, and it costs a compare.
 - **The recount as a checker.** In a debug build, the recount also runs at
   every outermost return as a check: it counts into a table of its own,
@@ -892,9 +920,9 @@ These edits wait until this note is decided.
   [modular-runtime.md](../wasm/modular-runtime.md) and
   [modular-l0.md](../wasm/modular-l0.md); Sergey's
   [NaN box](../../sergey-shandar/nanvm/README.md); NaNVM's
-  [abi.rs](../../../nanvm/lib/src/l0/abi.rs);
+  `nanvm/lib/src/l0/abi.rs`, retired in S7;
   [Any in the IR](../../../fjs/ir/runtime/any/module.f.js); the
-  [counting host](../../../fjs/ir/l0/host/count/module.mjs); and the
+  [counting host](../../../fjs/ir/host/js/module.mjs); and the
   [common effects](../../../fjs/effects/common/module.f.js).
 
 **From search results, not opened.** web.dev, bytecodealliance.org and

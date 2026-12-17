@@ -457,7 +457,7 @@ export const proof = {
         assertStructurallySame(one.exported.value, ['+', ['+', ['primitive', 'a'], ['String', ['primitive', 1]]], ['primitive', 'b']])
         const empty = unwrap(parseSyntax(tokenizeString('export default `${1}${2}`;')))
         assert(empty.exported !== null)
-        assertStructurallySame(empty.exported.value, ['+', ['+', ['+', ['+', ['primitive', ''], ['String', ['primitive', 1]]], ['primitive', '']], ['String', ['primitive', 2]]], ['primitive', '']])
+        assertStructurallySame(empty.exported.value, ['+', ['String', ['primitive', 1]], ['String', ['primitive', 2]]])
     },
     // One token that is a whole value, of each kind, folded to its primitive.
     primitives: fromEntries(_valueKinds.map(kind => [kind, () => {

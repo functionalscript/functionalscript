@@ -218,9 +218,11 @@ values such as ordinary `-0` are not normalized. A dynamic call reads `L` from
 the selected callable, not from the caller's argument count.
 
 1. Initialize `L` fixed bindings with `undefined`, then fill positions below
-   `min(M, L)` with the corresponding supplied values. `['arg', N]` reads fixed
-   position `N`, already validated with `0 <= N < L`; missing values never
-   cause an out-of-bounds read.
+   `min(M, L)` with the corresponding supplied values. `['arg', N]` reads
+   argument `N`, already validated with `0 <= N < 16`: a fixed position
+   below `L`, and supplied position `N` or `undefined` at or past it
+   ([default parameters](../todo/3125-default-parameters.md));
+   missing values never cause an out-of-bounds read.
 2. Bind `['rest']` to a new array containing only supplied positions `L`
    through `M - 1`, with length `max(M - L, 0)`. Do not pad this array with
    omitted fixed arguments or include the fixed prefix in it.

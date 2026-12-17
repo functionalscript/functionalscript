@@ -115,12 +115,20 @@ source pipeline. Entry values and captures are established at the original
 loop statement, including inside conditional regions. Unused loop results do
 not discard the loop's required evaluation.
 
-Other normal-exit loops use one recursive helper with an ordered state array.
-The array slots follow the explicit loop parameter order, so state signatures
-are not limited by the function fixed-parameter limit. Each continue packages
-all next values before the recursive call. Each break returns an ordered result
-array, including zero or one result; the caller projects the declared results
-and resumes after the loop. Input and result signatures are independent.
+Other normal-exit loops use one recursive helper whose parameters are the
+loop's state values in declared order, up to the shared function-length limit:
+each continue is a recursive call with the next values, and the caller enters
+it with the initial ones. One declared result is returned as it is. Any other
+count is returned by each break as an ordered result array, including zero
+results; the caller projects the declared results and resumes after the loop.
+Input and result signatures are independent.
+
+Loops with more state values than a function has parameters use one recursive
+helper with an ordered state array. The array slots follow the explicit loop
+parameter order, so state signatures are not limited by the function
+fixed-parameter limit. Each continue packages all next values before the
+recursive call, and each break returns an ordered result array for every count
+([terminal loops](../../compiler/todo/terminal-loops.md)).
 Sequential loops, loops in either conditional region and nested normal-exit
 loops retain their original entry point. A skipped region establishes neither
 entry values nor captures. An inner loop gets a new helper entry each reached
@@ -131,9 +139,8 @@ Caller-owned lazy values use the normal-exit memo transport described below.
 
 [`loop`](./loop/module.f.js) builds these helpers as normalized single-input
 invocation loops, then the existing root resolver and ordinary function
-constructor produce their graphs. A helper's graph uses one array argument,
-direct self calls with the next state array, and direct result arrays, without
-completion tags. The loop call is shared by all result projections and remains
+constructor produce their graphs. A helper's graph uses one argument, direct
+self calls with the next state, and direct results, without completion tags. The loop call is shared by all result projections and remains
 required even when no result is used. Aggregate state-slot reads are required
 definitions at iteration entry, allowing inner helpers to capture established
 outer values. Otherwise-unused slots retain required read anchors. These reads
@@ -376,6 +383,44 @@ callbacks retain their existing no-memo behavior.
 Blocks without a crossing deferred binding retain their identity and previous
 graph construction. Memo normalization runs before completion lowering and
 root matching at each owning block boundary.
+
+## Code after a top-level loop
+
+A loop at the top level of a function body, with one break, takes what
+follows it into that break: the statements after the loop and the body's exit
+stand where the loop ends, behind a definition of each result they read. The
+loop is then the terminal exit of the statements before it and has no normal
+result, so its helper builds no result array and its caller projects none. A
+return inside the loop and the code after it are both the helper's own
+result, with no completion packet between them. A result the break computes
+is evaluated there, read or not. The loops of one body are taken from the
+last to the first, so a later loop ends the break of an earlier one. An input
+the loop forwards unchanged is not its state
+([`loop/invariant`](../../js/ast/loop/invariant/module.f.js)): the loop and
+the moved code read it where it stands.
+
+[`exitLoops`](./loop/module.f.js) runs after memo and owning-tail-call
+normalization and before completion lowering. A loop stays a statement, with
+the helper and the results described above, where
+
+- it is a fold, which keeps its own iteration protocol;
+- it has no break, or more than one, which would each repeat the following
+  code;
+- its break stands in a value or in a nested loop;
+- the body returns its one changing result as it is, which is the helper's
+  result already;
+- its break alone reads a name, other than a parameter of the loop, for a
+  result the following code does not read: the name would lose its reader,
+  and a helper captures nothing its body does not read;
+- the body defers an initializer, a lazy definition of a computed value: a
+  break establishes each value it names, and a definition of a name does not;
+- a self tail call follows it, or the function is its invocation loop
+  already. The call is the function's own while it follows the loop, and
+  shared tail-loop recovery makes a `while` of it; moved into the break it
+  would be the helper's, relayed to the invocation as a completion packet.
+
+A loop in a conditional region or in another loop is not at the top level
+and is unchanged ([terminal loops](../../compiler/todo/terminal-loops.md)).
 
 ## Enclosing-function returns
 

@@ -36,7 +36,11 @@
  *   ([definition.md's rule 6](../../../doc/sasha-gil/ir/definition.md#from-normalized-fast-to-the-ir)).
  *   So does `same`, reference identity
  *   ([L0 design §14](../../../doc/sasha-gil/wasm/l0-design.md#14-identity-same-is-reference-identity-and-a-runtime-may-merge-equal-values)),
- *   which takes two arrays, objects or functions.
+ *   which takes two arrays, objects or functions, and `address`, the
+ *   number of one that a reference map's trie takes its path from, where
+ *   its block is in the IR heap, and `0` for one of the host's; a host's
+ *   `Any` has no `address`, so a program that reads one links Any's IR
+ *   module.
  * - **`length` is one function per module**
  *   ([L0 design §18](../../../doc/sasha-gil/wasm/l0-design.md#18-what-length-item-and-key-mean-for-each-kind)):
  *   a string's UTF-16 units, a bigint's words, the items of an array or the
@@ -175,6 +179,7 @@ const anyInterface = {
         ['to_bool', signature([['v', only(any, 'boolean')]], bool)],
         ['from_bool', signature([['b', bool]], boolean)],
         ['same', signature([['a', reference], ['b', reference]], bool)],
+        ['address', signature([['a', reference]], f64)],
         ['dup', signature([['v', any]], any)],
         ['drop', signature([own('v', any)], unit)],
     ],
@@ -257,6 +262,8 @@ const functions = [
         ['length', index],
         own('text', text),
     ], func)],
+    // a member of a group that a function defines (B2 of #4631), which only Any makes, where it holds function values
+    ['make_member', signature([['c', functionCode], own('group', array), ['m', u(3)], ['length', index]], func)],
     ['call', mayFail(signature([['f', func], ['args', array]], any))],
     ['text', signature([['f', func]], text)],
     ['throw', mayFail(signature([own('v', any)], never))],
@@ -292,6 +299,25 @@ export const ref = ['Ref', {
         ['same_ref', signature([['a', u(64)], ['b', u(64)]], bool)],
     ],
 }]
+
+/**
+ * The host name of each L0 function that a linked program renames
+ * ([host-contract.md §8](../../../doc/sasha-gil/ir/host-contract.md#8-the-rename-after-this-note)):
+ * the interface, the L0 name, and the name the program imports.
+ * `kind_ref`, `memory`, `table`, `data_base` and `table_base` keep their names
+ * and are not in this list. The linker names a program from this list, and
+ * the checker reads a `Ref` host name back to L0's `Ref` from the same list.
+ *
+ * @type {readonly (readonly [string, string, string])[]}
+ */
+export const hostRename = [
+    ['Ref', 'dup_ref', 'fn_dup'],
+    ['Ref', 'drop_ref', 'fn_drop'],
+    ['Ref', 'same_ref', 'fn_same'],
+    ['Functions', 'length', 'fn_length'],
+    ['Functions', 'text', 'fn_text'],
+    ['Functions', 'call', 'fn_call'],
+]
 
 /**
  * `Memory`, the memory that the loader makes
@@ -339,6 +365,34 @@ export const units = ['Units', {
     abi: 'fjs:l0',
     types: [],
     functions: [['make_string', signature([['p', u(32)], ['n', index]], string)]],
+}]
+
+/**
+ * `Words`, BigInt's maker and reader at the low level, where an address is
+ * a value, which Any's module that holds short bigints imports
+ * ([bigint.md](../../../doc/sasha-gil/ir/bigint.md),
+ * [L0 design](../../../doc/sasha-gil/wasm/l0-design.md)): `make_bigint(sign,
+ * p, n)`, the owned bigint of a sign, `-1`, `0` or `1`, and the `n` 64-bit
+ * words of its magnitude at `p`, the lowest first, which a short bigint
+ * crosses into NaNVM as; `sign(b)`, `-1`, `0` or `1` of a bigint; and
+ * `read_words(b, start, len, ptr)`, which writes `len` words of `b`'s
+ * magnitude from `start` at `ptr`. The write must lie in a region the
+ * loader reserved; NaNVM's `.wasm` traps `out of bounds` otherwise.
+ * `scratch()` answers a loader-reserved address past the data segment, for
+ * one word of temporary storage — not an IR-heap address, and not a static
+ * string payload at `data_base`.
+ *
+ * @type {readonly [string, Interface]}
+ */
+export const words = ['Words', {
+    abi: 'fjs:l0',
+    types: [],
+    functions: [
+        ['make_bigint', signature([['sign', int(-1n, 1n)], ['p', u(32)], ['n', index]], only(any, 'bigint'))],
+        ['sign', signature([['b', only(any, 'bigint')]], int(-1n, 1n))],
+        ['read_words', signature([['b', only(any, 'bigint')], ['start', index], ['len', index], ['p', u(32)]], unit)],
+        ['scratch', signature([], u(32))],
+    ],
 }]
 
 /** The interfaces of L0, by their names. @type {readonly (readonly [string, Interface])[]} */

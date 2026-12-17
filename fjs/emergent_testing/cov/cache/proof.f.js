@@ -23,7 +23,7 @@ import { array, number, option, or, string } from '../../../rtti/module.f.js'
 import { validate } from '../../../rtti/validate/module.f.js'
 
 /** @type {NodeProgramOptions} */
-const options = { ...defaultNodeProgramOptions, home: '/home' }
+const options = defaultNodeProgramOptions
 /** @type {NodeProgramOptions} */
 const explicit = { ...options, env: { GIT_AUTHOR_NAME: 'Coverage Writer', GIT_AUTHOR_EMAIL: 'coverage@example.com' } }
 /** @type {Unknown} */
@@ -69,6 +69,7 @@ const run = (effect, replies, state = { ...emptyState, root: repository() }) => 
     /** @type {PartialMemOperationMap<NodeOp, State>} */
     const operations = {
         ...virtualOperationMap,
+        homedir: () => state => [state, ok('/home')],
         execFile: (command, args, options) => state => {
             assertEq(command, 'git')
             const before = calls(state)

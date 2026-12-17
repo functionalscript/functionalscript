@@ -1,9 +1,16 @@
-/** @import { Exp, Group } from '../../../edag/types.ts' */
+/**
+ * @import { Exp, Group } from '../../../edag/types.ts'
+ * @import { RuntimeUses } from '../../../edag/rust/types.ts'
+ */
 import { assert, assertEq, assertError, assertOk } from '../../../asserts/module.f.js'
 import { fromTagged, toText } from '../../../text/marked/module.f.js'
 import { occurrences } from '../../../types/string/module.f.js'
+import { knownStrings } from '../../../nanvm/known_strings/module.f.js'
+import { entry } from '../../../types/object/entry/module.f.js'
 import runtime from '../../../js/runtime/gen.edag.js'
-import { generateRuntime, generateRuntimeTagged } from './module.f.js'
+import { bundled, bundledWith, bundleOf, memberModules, generateRuntime, generateRuntimeTagged, toRustMarkedOver, toRustOver } from './module.f.js'
+import { toRust, toRustMarked } from '../module.f.js'
+import { plainPrinter, taggedPrinter } from '../../../rust/serializer/module.f.js'
 
 /** A function node: its length, slots and body. @type {(length: number, slots: readonly Exp[], body: Exp) => Exp} */
 const fn = (length, slots, body) => ['=>', length, slots, body]
@@ -29,14 +36,51 @@ const inOrder = (rust, fragments) => {
     assert(positions.every((position, index) => position >= 0 && (index === 0 || position > positions[Number(index - 1)])))
 }
 
+/**
+ * The static that declares the string literal `text`, exactly once in the item.
+ * @type {(rust: string, text: string) => string}
+ */
+const literal = (rust, text) => {
+    const shared = entry(knownStrings, text)
+    if (shared !== undefined) {
+        const alias = `known_strings::${shared} as `
+        assertEq(occurrences(alias)(rust), 1)
+        return rust.split(alias)[1].split(';')[0]
+    }
+    const declaration = `: StaticString = ascii("${text}");`
+    assertEq(occurrences(declaration)(rust), 1)
+    const before = rust.slice(0, rust.indexOf(declaration))
+    return before.slice(before.lastIndexOf('LITERAL_'))
+}
+
+/** The string literal `text` as a property index. @type {(rust: string, text: string) => string} */
+const propertyIndex = (rust, text) => `Index::String(&${literal(rust, text)})`
+
+/** The string literal `text` as the key of a static object's entry. @type {(rust: string, text: string) => string} */
+const staticKey = (rust, text) => `(&${literal(rust, text)}, `
+
+/** @type {(table: Exp) => Exp} */
+const dot = table => fn(2, [table], ['()', ['entry'], [['frame', 0], ['arg', 1]]])
+/** @type {(root: Exp, uses: Partial<RuntimeUses>) => string} */
+const prunedRust = (root, uses) => item(assertOk(generateRuntime(root, false, { statics: [], members: [], operators: [], ...uses })))
+/** @type {(text: string, present: readonly string[], absent: readonly string[]) => void} */
+const holds = (text, present, absent) => {
+    /** @type {(name: string) => boolean} */
+    const has = name => {
+        const shared = entry(knownStrings, name)
+        return text.includes(shared === undefined ? `ascii("${name}")` : `known_strings::${shared} as `)
+    }
+    assert(present.every(has) && absent.every(name => !has(name)), text)
+}
+
 export const proof = {
     groupedBuiltIns: () => {
         /** @type {Group} */
         const group = ['group', [], [[0, ['self', 1]], [0, ['self', 0]]]]
         const statics = object([['Object.first', ['fn', group, 0]], ['Object.second', ['fn', group, 1]]])
         const rust = assertOk(generateRuntime(module(statics)))
-        assert(rust.includes('Some("function first() { [native code] }")'))
-        assert(rust.includes('Some("function second() { [native code] }")'))
+        assert(rust.includes('ascii("function first() { [native code] }")'))
+        assert(rust.includes('ascii("function second() { [native code] }")'))
         const duplicate = object([['Object.first', ['fn', group, 0]], ['Object.again', ['fn', group, 0]]])
         assert(refusal(module(duplicate)).includes('a function two built-ins name'))
     },
@@ -47,7 +91,7 @@ export const proof = {
             /** @type {Exp} */
             const statics = [',', [['throw', value], object([])]]
             const rust = assertOk(generateRuntime(module(statics, object([]))))
-            inOrder(rust, [`Err::<Any<A>, Any<A>>(f64_any(${bits}))`, '\n    Ok('])
+            inOrder(rust, [`Any::throw(f64_any(${bits}))`, '\n    _b'])
         }
     },
     unusedStaticsKeepNestedAndImportedInitializers: () => {
@@ -59,7 +103,8 @@ export const proof = {
         /** @type {Exp} */
         const statics = [',', [['.', null, 'outer'], [',', [['.', null, 'inner'], object([['Object.f', entry]])]]]]
         const rust = assertOk(generateRuntime(module(statics, object([]))))
-        inOrder(rust, ['string_any("outer")', 'string_any("inner")', 'string_any("entry")', 'string_any("imported")', 'Some("function f() { [native code] }")', '\n    Ok('])
+        inOrder(rust, [propertyIndex(rust, 'outer'), propertyIndex(rust, 'inner'), propertyIndex(rust, 'entry'), propertyIndex(rust, 'imported'), '\n    _b'])
+        assert(rust.includes('ascii("function f() { [native code] }")'))
     },
     exportInitializationKeepsRawOrder: () => {
         /** @type {Exp} */
@@ -69,7 +114,7 @@ export const proof = {
         /** @type {Exp} */
         const source = [',', [['.', null, 'module'], object([['runtime', runtimeFirst], ['statics', staticsSecond]])]]
         const rust = assertOk(generateRuntime(source))
-        inOrder(rust, ['string_any("module")', 'Err::<Any<A>, Any<A>>(f64_any(0x401c000000000000))', 'Err::<Any<A>, Any<A>>(f64_any(0x405ec00000000000))', '\n    Ok('])
+        inOrder(rust, [propertyIndex(rust, 'module'), 'Any::throw(f64_any(0x401c000000000000))', 'Any::throw(f64_any(0x405ec00000000000))', '\n    _b'])
     },
     duplicateExportsKeepEarlierInitializationAndLastMetadata: () => {
         /** @type {Exp} */
@@ -79,7 +124,8 @@ export const proof = {
         const statics = object([['Object.last', fn(0, [], 2)]])
         const source = object([['statics', earlierStatics], ['runtime', earlierRuntime], ['statics', statics], ['runtime', object([['last', 3]])]])
         const rust = assertOk(generateRuntime(source))
-        inOrder(rust, ['Err::<Any<A>, Any<A>>(f64_any(0x401c000000000000))', 'Err::<Any<A>, Any<A>>(f64_any(0x405ec00000000000))', 'Some("function last() { [native code] }")', 'string_key("last")', '\n    Ok('])
+        inOrder(rust, ['Any::throw(f64_any(0x401c000000000000))', 'Any::throw(f64_any(0x405ec00000000000))', '\n    _b'])
+        assert(rust.includes('ascii("function last() { [native code] }")'))
     },
     sharedInitializersAndNativeFunctionIdentity: () => {
         const body = fn(0, [], 7)
@@ -88,19 +134,19 @@ export const proof = {
         /** @type {Exp} */
         const value = ['[]', [statics, body, body]]
         const rust = assertOk(generateRuntime(module(statics, value)))
-        assertEq(occurrences('string_any("once")')(rust), 1)
-        assertEq(occurrences('Some("function f() { [native code] }")')(rust), 1)
-        assertEq(occurrences('string_key("Object.f")')(rust), 1)
-        assert(!rust.includes('Some("()=>7")'))
+        assertEq(occurrences(propertyIndex(rust, 'once'))(rust), 1)
+        assertEq(occurrences('ascii("function f() { [native code] }")')(rust), 1)
+        assertEq(occurrences(staticKey(rust, 'Object.f'))(rust), 1)
+        assert(!rust.includes('ascii("()=>7")'))
     },
     initializationPrefixesRemainBeforeTheRuntimeValue: () => {
         const first = /** @type {Exp} */ (['.', null, 'first'])
         const second = /** @type {Exp} */ (['.', null, 'second'])
         const source = /** @type {Exp} */ ([',', [first, [',', [second, module(object([]), object([]))]]]])
         const rust = assertOk(generateRuntime(source))
-        const firstAt = rust.indexOf('string_any("first")')
-        const secondAt = rust.indexOf('string_any("second")')
-        const resultAt = rust.indexOf('\n    Ok(')
+        const firstAt = rust.indexOf(propertyIndex(rust, 'first'))
+        const secondAt = rust.indexOf(propertyIndex(rust, 'second'))
+        const resultAt = rust.indexOf('\n    _b')
         assert(firstAt >= 0 && secondAt > firstAt && resultAt > secondAt)
         assert(refusal([',', []]).startsWith('the runtime module is no object of exports: '))
     },
@@ -109,54 +155,58 @@ export const proof = {
         const imported = /** @type {Exp} */ ([',', [['.', null, 'imported'], object([['f', body]])]])
         const statics = /** @type {Exp} */ ([',', [['.', null, 'table'], object([['Object.f', ['.', imported, 'f']]])]])
         const rust = assertOk(generateRuntime(module(statics)))
-        assert(rust.includes('Some("function f() { [native code] }")'))
-        assert(rust.includes('string_any("imported")') && rust.includes('string_any("table")'))
+        assert(rust.includes('ascii("function f() { [native code] }")'))
+        assert(rust.includes(propertyIndex(rust, 'imported')) && rust.includes(propertyIndex(rust, 'table')))
         const direct = /** @type {Exp} */ ([',', [['.', null, 'direct'], body]])
         const directRust = assertOk(generateRuntime(module(object([['Object.f', direct]]))))
-        assert(directRust.includes('Some("function f() { [native code] }")') && directRust.includes('string_any("direct")'))
+        assert(directRust.includes('ascii("function f() { [native code] }")') && directRust.includes(propertyIndex(directRust, 'direct')))
         const native = /** @type {Exp} */ ([',', [['.', null, 'native'], ['Object.entries']]])
         const nativeRust = assertOk(generateRuntime(module(object([['Object.entries', native]]))))
-        assert(nativeRust.includes('Any::entries(') && nativeRust.includes('string_any("native")'))
+        assert(nativeRust.includes('Any::entries(') && nativeRust.includes(propertyIndex(nativeRust, 'native')))
         assertEq(refusal(module(object([['Object.f', [',', []]]]))), 'a built-in that is no function: Object.f')
     },
     nativeRuntime: () => {
         const graph = module(object([['Object.x', fn(0, [], 1)]]))
-        const rust = assertOk(generateRuntime(graph, true))
-        assertEq(rust, toText(assertOk(fromTagged(assertOk(generateRuntimeTagged(graph, true))))))
-        assert(rust.includes('pub fn runtime() -> Result<Any<A>, Any<A>>'))
-        assert(rust.includes('StaticFunction<A> = StaticFunction'))
+        const rust = assertOk(generateRuntime(graph))
+        assertEq(rust, toText(assertOk(fromTagged(assertOk(generateRuntimeTagged(graph))))))
+        assert(rust.includes('pub fn runtime() -> Any'))
+        assert(rust.includes('StaticFunction = StaticFunction'))
         assert(rust.includes('StaticAny::Function(&ITEM_0)'))
     },
     // Each typed helper is bound once, and all consumers capture the same
     // callable. Printing this same source without substitutions is the reference.
+    memberModules: () => {
+        const graph = object([['typedMembers', object([['string_test', fn(1, [], ['arg', 0])]])]])
+        const [[name, body]] = assertOk(memberModules(graph))
+        assertEq(name, 'string_test')
+        assert(body.includes('Function::from_static'))
+        assertEq(assertOk(memberModules(object([]))).length, 0)
+        assertEq(assertError(memberModules(object([['typedMembers', 0]]))), 'typedMembers must be an object literal')
+    },
     stockArrayBodies: () => {
         const graph = /** @type {Exp} */ (/** @type {unknown} */ (runtime))
-        for (const native of [false, true]) {
-            const stock = assertOk(generateRuntime(graph, native, true))
-            const common = assertOk(generateRuntime(graph, native))
-            for (const [name, uses] of /** @type {const} */ ([['array_map_body', 3], ['array_reduce_body', 1], ['array_reduce_right_body', 1]])) {
-                assertEq(occurrences(`nanvm_lib::vm::unstable::${name}::<A>()`)(stock), 1)
-                assertEq(occurrences(`${name}.clone()`)(stock), uses)
-                assert(!common.includes(name))
-            }
-            for (const text of ['($2)=>$0($1,$2)', '($2,...$3)=>$0($1,$2,...$3)', 'function keys() { [native code] }', 'function values() { [native code] }']) {
-                assert(occurrences(text)(stock) > 0)
-                assertEq(occurrences(text)(stock), occurrences(text)(common))
-            }
+        const stock = assertOk(generateRuntime(graph, true))
+        const common = assertOk(generateRuntime(graph))
+        for (const [name, uses] of /** @type {const} */ ([['array_map_body', 4], ['array_reduce_body', 1], ['array_reduce_right_body', 1]])) {
+            assertEq(occurrences(`nanvm_lib::vm::unstable::${name}()`)(stock), 1)
+            assertEq(occurrences(`${name}.clone()`)(stock), uses)
+            assert(!common.includes(name))
+        }
+        for (const text of ['($2)=>$0($1,$2)', '($2,...$3)=>$0($1,$2,...$3)', 'function keys() { [native code] }', 'function values() { [native code] }']) {
+            assert(occurrences(text)(stock) > 0)
+            assertEq(occurrences(text)(stock), occurrences(text)(common))
         }
         const missing = module(object([]), object([]))
-        for (const native of [false, true]) {
-            assertEq(assertOk(generateRuntime(missing, native, true)), assertOk(generateRuntime(missing, native)))
-        }
+        assertEq(assertOk(generateRuntime(missing, true)), assertOk(generateRuntime(missing)))
         for (const registration of [null, object([])]) {
             const empty = object([['runtime', object([])], ['statics', object([])], ['arrayBodies', registration]])
-            assertEq(assertError(generateRuntime(empty, false, true)), 'missing typed array body: map')
+            assertEq(assertError(generateRuntime(empty, true)), 'missing typed array body: map')
         }
         const incomplete = object([['runtime', object([])], ['statics', object([])], ['arrayBodies', object([['map', fn(2, [], 1)]])]])
-        assertEq(assertError(generateRuntime(incomplete, false, true)), 'missing typed array body: reduce')
+        assertEq(assertError(generateRuntime(incomplete, true)), 'missing typed array body: reduce')
         for (const invalid of /** @type {readonly Exp[]} */ ([7, ['[]', []]])) {
             const malformed = object([['runtime', object([])], ['statics', object([])], ['arrayBodies', object([['map', invalid]])]])
-            assertEq(assertError(generateRuntime(malformed, false, true)), 'expected a typed array function or factory call: map')
+            assertEq(assertError(generateRuntime(malformed, true)), 'expected a typed array function or factory call: map')
         }
     },
     /**
@@ -175,40 +225,165 @@ export const proof = {
         const rust = assertOk(generateRuntime(graph))
         for (const line of [
             '// @generated by `npm run gen` from `fjs/js/runtime/module.f.js`. Do not edit: change the runtime and regenerate.',
-            '#[rustfmt::skip]\n#[allow(clippy::if_same_then_else)]\npub fn runtime<A: IStaticFunction>() -> Result<Any<A>, Any<A>> {',
-            'Some("function is() { [native code] }")',
-            'Some("function isNaN() { [native code] }")',
-            'Some("function isInteger() { [native code] }")',
-            'Some("function fround() { [native code] }")',
-            'A::static_function(|_self, _args| Any::entries(_args.argument(0)), 1, Array::default(), Some("function entries() { [native code] }")).to_any()',
-            'Some("($0)=>$0===0&&1/$0<0")',
-            'string_any("slice")).end_call_native(|| Ok([_args.argument(1), _args.argument(2)].to_array().to_any()))',
-            'string_any("charCodeAt")).end_call_native(|| Ok([_args.argument(1)].to_array().to_any()))',
-            '(string_key("Object.is"), ',
-            '(string_key("Math.fround"), ',
-            '(string_key("startsWith"), ',
-            '(string_key("static"), ',
-            '(string_key("dot"), ',
-            '(string_key("Boolean"), ',
-            'Some("($0)=>!!$0")',
+            '#[rustfmt::skip]\n#[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]\npub fn runtime() -> Any {',
+            'ascii("function is() { [native code] }")',
+            'ascii("function isNaN() { [native code] }")',
+            'ascii("function isInteger() { [native code] }")',
+            'ascii("function fround() { [native code] }")',
+            "Function::function_with_text({ fn object_entries(_self: &Function, _args: Values<'_>) -> Any { Any::entries(Any::argument(_args, 0)) } object_entries }, 1, [], Some(",
+            'ascii("function entries() { [native code] }")',
+            'ascii("($0)=>$0===0&&1/$0<0")',
+            `&member_functions::SLICE).end_call(|| [Any::argument(_args, 1), Any::argument(_args, 2)])`,
+            `&member_functions::CHAR_CODE_AT).end_call(|| [Any::argument(_args, 1)])`,
+            'ascii("Object.is")',
+            'ascii("Math.fround")',
+            'known_strings::STARTS_WITH as ',
+            'known_strings::STATIC as ',
+            'known_strings::DOT as ',
+            'ascii("Boolean")',
+            'ascii("($0)=>!!$0")',
         ]) {
             assert(rust.includes(line), line)
         }
-        assert(!rust.includes('function startsWith()') && !rust.includes('function codePointAt()') && !rust.includes('string_key("member")'))
-        assert(!rust.includes('static_read') && !rust.includes('end_call(&') && !rust.includes('IVm'))
+        assert(!rust.includes('function startsWith()') && !rust.includes('function codePointAt()') && !rust.includes('ascii("member")'))
+        assert(!rust.includes('static_read') && !rust.includes('end_call(&'))
         assertEq(occurrences('pub fn ')(rust), 1)
         assertEq(rust, toText(assertOk(fromTagged(assertOk(generateRuntimeTagged(graph))))))
     },
     /**
-     * A small module, whole: a helper a static body captures, the body a
-     * closure in the table under the NativeFunction text of its id, the
-     * helper under its body's, and `static` over the table, in one
-     * `runtime` item.
+     * A runtime pruned to what a program uses: the operators it spells,
+     * `static` over the ids it reads, a static body still under the
+     * NativeFunction text of its id, and `dot` over the names the `member`
+     * table holds, absent where the program calls none of them. A property
+     * that is no function is selected as any other. Without a `member`
+     * table that is an object literal, `dot` stays as it is for any name.
+     * A `runtime` export that is no object literal is printed whole.
+     */
+    pruned: () => {
+        const statics = object([['Object.a', fn(0, [], 1)], ['Object.b', fn(0, [], 2)]])
+        const member = object([['x', fn(1, [], 3)], ['y', fn(1, [], 4)]])
+        /** @type {(table: Exp) => Exp} */
+        const value = table => object([['Boolean', fn(1, [], ['!', ['!', ['arg', 0]]])], ['in', fn(2, [], true)], ['static', over(statics)], ['dot', dot(table)], ['Number', 7]])
+        /** @type {(table: Exp | undefined) => Exp} */
+        const graph = table => ['{}', [...(table === undefined ? [] : [/** @type {const} */ ([':', 'member', table])]), [':', 'statics', statics], [':', 'runtime', value(table ?? member)]]]
+        const all = /** @type {const} */ (['Boolean', 'in', 'static', 'dot', 'Number', 'Object.a', 'Object.b', 'x', 'y'])
+        /** @type {(present: readonly string[]) => readonly string[]} */
+        const rest = present => all.filter(name => !present.includes(name))
+        /** @type {(root: Exp, uses: Partial<RuntimeUses>, present: readonly string[]) => string} */
+        const check = (root, uses, present) => {
+            const text = prunedRust(root, uses)
+            holds(text, present, rest(present))
+            return text
+        }
+        const whole = graph(member)
+        assert(check(whole, {}, []).endsWith('{\n    { static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() }\n}\n'))
+        const read = check(whole, { operators: ['Boolean'], statics: ['Object.b', 'Object.absent'] }, ['Boolean', 'static', 'Object.b'])
+        assert(read.includes('ascii("function b() { [native code] }")') && !read.includes('function a()'))
+        check(whole, { operators: ['in'], members: ['x', 'toString'] }, ['in', 'dot', 'x'])
+        check(whole, { members: ['toString'] }, [])
+        // The table `dot` closes over is not known: any name may be its.
+        check(graph(undefined), { members: ['toString'] }, ['dot', 'x', 'y'])
+        check(['{}', [[':', 'member', 7], [':', 'statics', statics], [':', 'runtime', object([['dot', dot(7)]])]]], { members: ['toString'] }, ['dot'])
+        const unshaped = module(statics, 7)
+        assertEq(prunedRust(unshaped, { operators: ['Boolean'] }), item(assertOk(generateRuntime(unshaped))))
+        // A typed array body is bound only where the pruned runtime reaches it.
+        const stock = /** @type {Exp} */ (/** @type {unknown} */ (runtime))
+        const mapped = assertOk(generateRuntime(stock, true, { statics: [], members: ['map'], operators: [] }))
+        assert(mapped.includes('array_map_body()') && !mapped.includes('array_reduce_body') && !mapped.includes('known_strings::STATIC as '))
+        assert(mapped.length * 4 < assertOk(generateRuntime(stock, true)).length)
+        // Each is bound exactly where the runtime's own scope reads it: `reduce`
+        // and `reduceRight` are built one after the other, and one alone
+        // does not bind the other.
+        const bodies = /** @type {const} */ (['array_map_body', 'array_reduce_body', 'array_reduce_right_body'])
+        for (const [name, body] of /** @type {const} */ ([['map', bodies[0]], ['reduce', bodies[1]], ['reduceRight', bodies[2]]])) {
+            const text = assertOk(generateRuntime(stock, true, { statics: [], members: [name], operators: [] }))
+            assert(bodies.every(b => text.includes(`let ${b}:`) === (b === body) && text.includes(`${b}.clone()`) === (b === body)), name)
+        }
+    },
+    /**
+     * The runtime pruned to what it is asked for, as the scope a function
+     * puts ahead of its own: the literals it declares are the ones a later
+     * scope reads, and a runtime that is refused is the refusal.
+     */
+    bundleOf: () => {
+        const of = bundleOf(plainPrinter)(/** @type {Exp} */ (/** @type {unknown} */ (runtime)), true)
+        const { scope, supplied } = assertOk(of({ statics: [], members: ['map'], operators: [] }))
+        assertEq(supplied.map(([, name]) => name).join(), 'array_map_body')
+        assert(scope.statics.some(line => line.includes('known_strings::MAP as ')), scope.statics)
+        assert(scope.lines.length > 0)
+        assertEq(assertOk(of({ statics: [], members: [], operators: [] })).supplied.length, 0)
+        assertEq(`${assertError(bundleOf(plainPrinter)(7)({ statics: [], members: [], operators: [] }))[0]}`, 'the runtime module is no object of exports')
+    },
+    linkedStatic: () => {
+        const stock = /** @type {Exp} */ (/** @type {unknown} */ (runtime))
+        for (const id of /** @type {const} */ (['Object.keys', 'Object.values'])) {
+            assert(assertOk(bundled(stock, true)([id])).includes('let array_map_body: Any = nanvm_lib::vm::unstable::array_map_body();'))
+        }
+        const compile = bundled(stock)
+        const rust = assertOk(compile(['=>', 1, [], ['()', ['Number.isNaN'], [['arg', 0]]]]))
+        assert(rust.includes('fn builtin_number_is_nan()') && rust.includes('Function::from_static(&VALUE)'), rust)
+        assert(!rust.includes('static_read') && !rust.includes('let runtime:') && !rust.includes('Function::frame('), rust)
+        const invalid = module(object([['Number.isNaN', fn(0, [], ['Object.is'])]]))
+        assertEq(assertError(bundled(invalid)(['Number.isNaN']))[0], 'a static function read with no runtime in scope; the core may not use what it defines')
+        assertEq(assertError(bundled(module(object([])))(['Number.isNaN']))[0], 'the runtime has no static function')
+    },
+    /**
+     * A module with its runtime in one function: the stock runtime pruned
+     * to what the module uses, built under the name the module's scope
+     * reads, each literal of the two declared once. A module that needs no
+     * runtime is the module alone, and a runtime that is refused is the
+     * refusal of a module that needs one.
+     */
+    bundled: () => {
+        const stock = /** @type {Exp} */ (/** @type {unknown} */ (runtime))
+        /** @type {Exp} */
+        const graph = ['[]', [['.', 'ab', 'concat', ['|()', [['[]', ['ab']]]]], ['Boolean', 'x'], ['()', ['Object.is'], [1, 1]], 'concat']]
+        const rust = assertOk(bundled(stock, true)(graph))
+        assertEq(rust, toText(assertOk(fromTagged(assertOk(bundledWith(taggedPrinter)(stock, true)(graph))))))
+        for (const line of [
+            'pub fn module() -> Any {',
+            'let (runtime, builtin_object_is) = {',
+            '"function is() { [native code] }"',
+            'builtin_object_is.clone()',
+            `&member_functions::CONCAT).end_call(`,
+            `Any::dot_index(&runtime, ${propertyIndex(rust, 'Boolean')}).end()`,
+        ]) {
+            assert(rust.includes(line), line)
+        }
+        assert(!rust.includes('ascii("Math.fround")') && !rust.includes('ascii("tryFold")') && !rust.includes('array_map_body'))
+        assert(assertOk(bundled(stock, true)(['.', ['[]', []], 'map', ['|()', [['[]', [['=>', 1, [], ['arg', 0]]]]]]])).includes('&member_functions::MAP'))
+        assertEq(assertOk(bundled(stock)(['[]', [1]])), assertOk(toRust(['[]', [1]])))
+        assertEq(`${assertError(bundled(7)(graph))[0]}`, 'the runtime module is no object of exports')
+        assertOk(bundled(7)(['[]', [1]]))
+    },
+    /**
+     * The writers over a runtime: each module with the runtime it uses,
+     * as text and as marked text, a refusal reported against the output;
+     * and with no runtime, the module alone.
+     */
+    writers: () => {
+        const stock = /** @type {Exp} */ (/** @type {unknown} */ (runtime))
+        /** @type {Exp} */
+        const graph = ['()', ['Object.is'], [1, 1]]
+        const rust = assertOk(toRustOver(stock)(graph))
+        assertEq(rust, assertOk(bundled(stock, true)(graph)))
+        assertEq(toText(assertOk(toRustMarkedOver(stock)(graph))), rust)
+        assertEq(assertError(toRustOver(7)(graph)), 'no Rust spelling for this module: the runtime module is no object of exports: 7')
+        // with no runtime a module is written alone, and refused where it reads a built-in
+        assertEq(assertOk(toRustOver(undefined)(1)), assertOk(toRust(1)))
+        assertEq(toText(assertOk(toRustMarkedOver(undefined)(1))), toText(assertOk(toRustMarked(1))))
+        assertEq(assertError(toRustOver(undefined)(graph)), 'no Rust spelling for this module: no runtime for a module that reads a built-in: bundle one')
+    },
+    /**
+     * A small module, whole: a helper a static body captures and calls
+     * twice, which keeps it a function, the body a closure in the table
+     * under the NativeFunction text of its id, the helper under its
+     * body's, and `static` over the table, in one `runtime` item.
      */
     small: () => {
         const helper = fn(1, [], ['+', ['arg', 0], 1])
-        const inc = fn(1, [helper, 2, ['undefined'], 's'], ['[]', [['()', ['frame', 0], [['arg', 0]]], ['frame', 1], ['frame', 2], ['frame', 3], ['self']]])
-        assertEq(assertOk(generateRuntime(module(object([['Object.inc', inc]])))), "// @generated by `npm run gen` from `fjs/js/runtime/module.f.js`. Do not edit: change the runtime and regenerate.\n\nuse nanvm_lib::vm::unstable::{f64_any, string_any, string_key};\nuse nanvm_lib::vm::{Any, Array, Function, IStaticFunction, Nullish, ToAny, ToArray, ToObject};\n\n/// The runtime as a value: the `runtime` export of `fjs/js/runtime`, its `static`, `dot`, `in` and `Boolean`\n/// functions, the first two over the tables they close over, as the ordinary backend prints any module — every\n/// static body a closure carrying the NativeFunction text of its id, `Object.entries` the built-in\n/// itself. Built once by whoever runs compiled modules and handed to each as its parameter\n/// (`fjs/js/runtime/README.md`).\n#[rustfmt::skip]\n#[allow(clippy::if_same_then_else)]\npub fn runtime<A: IStaticFunction>() -> Result<Any<A>, Any<A>> {\n    let _b2: Any<A> = A::static_function(|_self, _args| { _args.argument(0) + f64_any(0x3ff0000000000000) }, 1, Array::default(), Some(\"($0)=>$0+1\")).to_any();\n    let _b12: Any<A> = A::static_function(|_self, _args| { Ok([(Any::call(A::frame(_self)[0].clone(), [_args.argument(0)].to_array().to_any()))?, A::frame(_self)[1].clone(), A::frame(_self)[2].clone(), A::frame(_self)[3].clone(), Function::new(_self.clone()).to_any()].to_array().to_any()) }, 1, [_b2.clone(), f64_any(0x4000000000000000), Nullish::Undefined.to_any(), string_any(\"s\")].to_array(), Some(\"function inc() { [native code] }\")).to_any();\n    let _b13: Any<A> = [(string_key(\"Object.inc\"), _b12.clone())].to_object().to_any();\n    let _b19: Any<A> = [(string_key(\"static\"), A::static_function(|_self, _args| {\n        let _b14: Any<A> = A::static_function(|_self, _args| Any::entry(_args.argument(0), _args.argument(1)), 2, Array::default(), Some(\"($0,$1)=>{const $2=Object.getOwnPropertyDescriptor($0,$1);return $2?.enumerable?$2.value:undefined;}\")).to_any();\n        Any::call(_b14.clone(), [A::frame(_self)[0].clone(), _args.argument(0)].to_array().to_any())\n    }, 1, [_b13.clone()].to_array(), Some(\"($1)=>{const $2=($3,$4)=>{const $5=Object.getOwnPropertyDescriptor($3,$4);return $5?.enumerable?$5.value:undefined;};return $2($0,$1);}\")).to_any())].to_object().to_any();\n    Ok(_b19.clone())\n}\n")
+        const inc = fn(1, [helper, 2, ['undefined'], 's'], ['[]', [['()', ['frame', 0], [['arg', 0]]], ['()', ['frame', 0], [1]], ['frame', 1], ['frame', 2], ['frame', 3], ['self']]])
+        assertEq(assertOk(generateRuntime(module(object([['Object.inc', inc]])))), "// @generated by `npm run gen` from `fjs/js/runtime/module.f.js`. Do not edit: change the runtime and regenerate.\n\nuse nanvm_lib::vm::unstable::f64_any;\nuse nanvm_lib::vm::{\n    Any, Function, Nullish, Object, StaticAny, StaticFunction, StaticObject, StaticString, String,\n    ToAny, ToArray, Values, ascii,\n};\n\n/// The runtime as a value: the `runtime` export of `fjs/js/runtime`, its `static`, `dot`, `in` and `Boolean`\n/// functions, the first two over the tables they close over, as the ordinary backend prints any module — every\n/// static body a closure carrying the NativeFunction text of its id, `Object.entries` the built-in\n/// itself. A compiled module that uses a built-in carries it, pruned to what the module uses\n/// (`fjs/js/runtime/README.md`).\n#[rustfmt::skip]\n#[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]\npub fn runtime() -> Any {\n    static LITERAL_0: StaticString = ascii(\"($0)=>$0+1\");\n    static LITERAL_1: StaticString = ascii(\"function inc() { [native code] }\");\n    static LITERAL_2: StaticString = ascii(\"s\");\n    static LITERAL_3: StaticString = ascii(\"Object.inc\");\n    use nanvm_lib::vm::known_strings::STATIC as LITERAL_4;\n    static LITERAL_5: StaticString = ascii(\"($1)=>{const $2=($3,$4)=>{const $5=Object.getOwnPropertyDescriptor($3,$4);return $5?.enumerable?$5.value:undefined;};return $2($0,$1);}\");\n    static LITERAL_6: StaticString = ascii(\"($0,$1)=>{const $2=Object.getOwnPropertyDescriptor($0,$1);return $2?.enumerable?$2.value:undefined;}\");\n    static FUNCTION_2: StaticFunction = StaticFunction { code: { fn fjs_2(_self: &Function, _args: Values<'_>) -> Any { Any::argument(_args, 0) + f64_any(0x3ff0000000000000) } fjs_2 }, length: 1, text: Some(&LITERAL_0) };\n    let _b2: Any = Function::from_static(&FUNCTION_2).to_any();\n    static FUNCTION_14: StaticFunction = StaticFunction { code: { fn fjs_14(_self: &Function, _args: Values<'_>) -> Any {\n        let _descriptor = &FUNCTION_14;\n        [Any::call_refs(&Function::from_static(&FUNCTION_2).to_any(), &[&Any::lend_argument(_args, 0)]), Any::call_refs(&Function::from_static(&FUNCTION_2).to_any(), &[&f64_any(0x3ff0000000000000)]), f64_any(0x4000000000000000), Nullish::Undefined.to_any(), String::from_static(&LITERAL_2).to_any(), Function::from_static(_descriptor).to_any()].to_array().to_any()\n    } fjs_14 }, length: 1, text: Some(&LITERAL_1) };\n    let _b14: Any = Function::from_static(&FUNCTION_14).to_any();\n    static OBJECT_15: StaticObject = StaticObject(&[(&LITERAL_3, StaticAny::Function(&FUNCTION_14))]);\n    let _b15: Any = Object::from_static(&OBJECT_15).to_any();\n    static OBJECT_21: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_20(_self: &Function, _args: Values<'_>) -> Any {\n        let _b16: Any = Function::function_with_text({ fn entry(_self: &Function, _args: Values<'_>) -> Any { Any::entry(Any::argument(_args, 0), Any::argument(_args, 1)) } entry }, 2, [], Some(String::from_static(&LITERAL_6))).to_any();\n        Any::call_refs(&_b16, &[&Object::from_static(&OBJECT_15).to_any(), &Any::lend_argument(_args, 0)])\n    } fjs_20 }, length: 1, text: Some(&LITERAL_5) }; StaticObject(&[(&LITERAL_4, StaticAny::Function(&ITEM_0))]) };\n    let _b21: Any = Object::from_static(&OBJECT_21).to_any();\n    _b21\n}\n")
     },
     /**
      * The `runtime` export is printed whatever it holds: the empty object,
@@ -221,17 +396,17 @@ export const proof = {
     shape: () => {
         const one = fn(0, [], 1)
         const none = assertOk(generateRuntime(module(object([]), object([]))))
-        assert(item(none).includes('pub fn runtime<A: IVm>() -> Result<Any<A>, Any<A>> {\n'))
-        assert(none.endsWith('    let _b1: Any<A> = Object::default().to_any();\n    Ok(_b1.clone())\n}\n'))
+        assert(item(none).includes('pub fn runtime() -> Any {\n'))
+        assert(none.endsWith('    static OBJECT_1: StaticObject = StaticObject(&[]);\n    let _b1: Any = Object::from_static(&OBJECT_1).to_any();\n    _b1\n}\n'))
         const withDot = assertOk(generateRuntime(module(object([]), object([['dot', fn(2, [], ['undefined'])]]))))
-        assert(withDot.includes('(string_key("dot"), A::static_function(') && withDot.includes('Some("($0,$1)=>undefined")') && !withDot.includes('"static"'))
+        assert(withDot.includes(`${staticKey(withDot, 'dot')}StaticAny::Function(`) && withDot.includes('ascii("($0,$1)=>undefined")') && !withDot.includes('known_strings::STATIC as '))
         const imported = assertOk(generateRuntime(module(object([['Object.f', ['.', object([['f', one]]), 'f']]]))))
-        assert(imported.includes('Some("function f() { [native code] }")'))
+        assert(imported.includes('ascii("function f() { [native code] }")'))
         const data = assertOk(generateRuntime(module(object([['Object.f', fn(0, [['[]', [1, 2]]], ['frame', 0])]]))))
-        assert(data.includes('[f64_any(0x3ff0000000000000), f64_any(0x4000000000000000)].to_array().to_any()'))
+        assert(data.includes('StaticArray(&[StaticAny::Number(f64::from_bits(0x3ff0000000000000)), StaticAny::Number(f64::from_bits(0x4000000000000000))])'))
         const table = object([['Object.f', one]])
         const beside = assertOk(generateRuntime(['{}', [[':', 'member', object([['x', one]])], [':', 'statics', table], [':', 'runtime', object([['static', over(table)]])]]]))
-        assert(beside.includes('Some("function f() { [native code] }")') && !beside.includes('"x"'))
+        assert(beside.includes('ascii("function f() { [native code] }")') && !beside.includes('"x"'))
     },
     /**
      * The core may not use what it defines: a body calling a member
@@ -243,11 +418,11 @@ export const proof = {
      */
     core: () => {
         const member = module(object([['Object.f', fn(1, [], ['.', ['arg', 0], 'slice', ['|()', [1]]])]]))
-        assert(refusal(member).startsWith('a member call with no runtime in scope; the core may not use what it defines: '))
+        assert(assertOk(generateRuntime(member)).includes('&member_functions::SLICE'))
         const guarded = module(object([['Object.f', fn(1, [], ['?.', ['arg', 0], 'slice', ['|?.()', [1]]])]]))
-        assert(refusal(guarded).startsWith('a member call with no runtime in scope; the core may not use what it defines: '))
+        assert(assertOk(generateRuntime(guarded)).includes('&member_functions::SLICE'))
         const nested = module(object([['Object.f', fn(0, [], fn(1, [], ['.', ['arg', 0], 'slice', ['|()', [1]]]))]]))
-        assert(refusal(nested).startsWith('a member call with no runtime in scope; the core may not use what it defines: '))
+        assert(assertOk(generateRuntime(nested)).includes('&member_functions::SLICE'))
         assertEq(refusal(module(object([['Object.f', fn(0, [], ['Number.isNaN'])]]))), 'a static function read with no runtime in scope; the core may not use what it defines: Number.isNaN')
         assertEq(refusal(module(object([['Object.f', fn(0, [['Object.is']], ['frame', 0])]]))), 'a static function read with no runtime in scope; the core may not use what it defines: Object.is')
         const listed = assertOk(generateRuntime(module(object([['Object.entries', ['Object.entries']]]))))
@@ -255,7 +430,7 @@ export const proof = {
         const read = assertOk(generateRuntime(module(object([['Object.f', fn(0, [['Object.entries']], ['frame', 0])]]))))
         assert(read.includes('Any::entries('))
         const slice = assertOk(generateRuntime(module(object([['Object.f', fn(1, [['slice']], ['()', ['frame', 0], [['arg', 0], 1]])]]))))
-        assert(slice.includes('.end_call_native('))
+        assert(slice.includes('&member_functions::SLICE).end_call('))
     },
     /**
      * Refused before the backend sees the module: a module that is no

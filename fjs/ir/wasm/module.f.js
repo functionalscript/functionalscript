@@ -38,7 +38,10 @@
  *   names: `any` is an `i64`, a builder an `i32`. A function of an
  *   interface is an import of the interface's `abi` by the function's name,
  *   so the functions that share a name, as the four `length`s do, share the
- *   host's function too. Imports come first, an interface at a time.
+ *   host's function too. Imports come first, an interface at a time, and
+ *   only the functions that the module reaches: one that it calls, or the
+ *   kind of a sealed type that a `match` reads (no-Rust 7d1). A function
+ *   that no body reaches is no import, so a host need not give it.
  * - **A `code` value is an `i32` table index.** `code(f)` is the index of
  *   `f` in the module's one `funcref` table, filled by an active element
  *   segment of the functions that any `code` term names. `call_ref` is
@@ -97,14 +100,21 @@
  *   ([L0 design §20](../../../doc/sasha-gil/wasm/l0-design.md#20-a-program-is-one-module-with-an-init-export)).
  * - **A string literal is a global too**, one for each type and spelling,
  *   which the module's start function sets once, before `init`
- *   ([L0 design §6](../../../doc/sasha-gil/wasm/l0-design.md#6-literals-built-once-at-start-up)),
- *   by the function that its type names as the maker of its literals:
- *   String's `make_string` for `any`. The maker takes the address and the
- *   length of the literal's UTF-16 units, which a data segment holds, the
- *   low byte of each first. The memory and `data_base`, where the segment
- *   starts, are imports of the loader
+ *   ([L0 design §6](../../../doc/sasha-gil/wasm/l0-design.md#6-literals-built-once-at-start-up)).
+ *   Where the sealed type's `literal.encoding` describes short and static
+ *   forms, a short spelling is an `i64.const` of its tag with its UTF-16
+ *   units packed above `unitShift`, and a longer one is that encoding's
+ *   `staticTag` ORed with the address of a length-prefixed UTF-16 block in
+ *   the data segment — no maker call, and no host string construction.
+ *   The static block is eight-aligned in the segment, so `data_base` must
+ *   be eight-aligned too: both hosts give one (count: `0x100`; NaNVM:
+ *   rounded up). Where the type names no encoding, the start function still
+ *   calls the maker the type names — String's `make_string` for `any` —
+ *   with the address and length of the literal's UTF-16 units, low byte of
+ *   each first. The memory and `data_base`, where the segment starts, are
+ *   imports of the loader
  *   ([L0 design §5](../../../doc/sasha-gil/wasm/l0-design.md#5-memory-and-table-made-by-the-loader-imported-by-both-modules)),
- *   from the maker's `abi`, and the `fjs.layout` section says how many
+ *   from the first literal's ABI, and the `fjs.layout` section says how many
  *   bytes the segment needs.
  *
  * The functions keep their order and their names, which the name section
@@ -129,7 +139,8 @@ import { stringToList } from '../../text/utf16/module.f.js'
 import { toArray } from '../../types/list/alt/module.f.js'
 import { at, empty, fromEntries, setReplace } from '../../types/ordered_map/module.f.js'
 import { inlineHooks } from '../inline/module.f.js'
-import { compareIn, definedBy, equal, fits, i, inside, interfacesOf, never, u } from '../module.f.js'
+import { encode as encodeLayout, name as layoutName } from './layout/module.f.js'
+import { asInt, brandWidth, compareIn, definedBy, equal, fits, i, inside, interfacesOf, never, u } from '../module.f.js'
 
 // values
 
@@ -158,9 +169,10 @@ const scalars = (name, t) =>
     : t[0] === 'sum' && t[1].length === 0 ? []
     : [[name, t]]
 
-/** The WASM value of a scalar. A sealed type's is the one its interface names. A code value is an `i32` table index. @type {(interfaces: OrderedMap<Interface>, t: Type) => ValType} */
+/** The WASM value of a scalar. A sealed type's is the one its interface names. A code value is an `i32` table index. A closed brand erases to its width. @type {(interfaces: OrderedMap<Interface>, t: Type) => ValType} */
 const scalar = (interfaces, t) =>
     t[0] === 'int' ? (fits(32)(t) ? 'i32' : 'i64')
+    : t[0] === 'brand' ? scalar(interfaces, brandWidth(t))
     : t[0] === 'f64' || t[0] === 'f64c' ? 'f64'
     : t[0] === 'sealed' ? definition(interfaces, t).carrier
     : t[0] === 'code' ? 'i32'
@@ -204,9 +216,15 @@ const literal = (type, v) =>
     : type[0] === 'int' && width(type) === 32 ? ['i32.const', Number(immediate(32)(v))]
     : ['i64.const', immediate(64)(v)]
 
-/** What makes a value of `from` one of `to`, a type that holds it: an `i32` is extended by its signedness. @type {(from: Type, to: Type) => Expr} */
-const widen = (from, to) =>
-    from[0] === 'int' && to[0] === 'int' && width(from) < width(to) ? [signed(from) ? ['i64.extend_i32_s'] : ['i64.extend_i32_u']] : []
+/** The integer under a closed brand, or the type itself. @type {(t: Type) => Type} */
+const openBrand = t => asInt(t) ?? t
+
+/** What makes a value of `from` one of `to`, a type that holds it: an `i32` is extended by its signedness. Closed brands erase to their widths first. @type {(from: Type, to: Type) => Expr} */
+const widen = (from, to) => {
+    const a = openBrand(from)
+    const b = openBrand(to)
+    return a[0] === 'int' && b[0] === 'int' && width(a) < width(b) ? [signed(a) ? ['i64.extend_i32_s'] : ['i64.extend_i32_u']] : []
+}
 
 /**
  * What reads a local bound at `from` as `to`, the range that a branch on a
@@ -215,8 +233,11 @@ const widen = (from, to) =>
  *
  * @type {(from: Type, to: Type) => Expr}
  */
-const narrowed = (from, to) =>
-    from[0] === 'int' && to[0] === 'int' && width(to) < width(from) ? [['i32.wrap_i64']] : []
+const narrowed = (from, to) => {
+    const a = openBrand(from)
+    const b = openBrand(to)
+    return a[0] === 'int' && b[0] === 'int' && width(b) < width(a) ? [['i32.wrap_i64']] : []
+}
 
 /** The range of a word of `bits` that holds a range, read as the range is. @type {(t: Int, bits: 32 | 64) => Int} */
 const word = (t, bits) => bits === 32 ? t : signed(t) ? i(64) : u(64)
@@ -233,6 +254,8 @@ const integer = (name, bits, isSigned) => {
         case 'add': { return i32 ? ['i32.add'] : ['i64.add'] }
         case 'sub': { return i32 ? ['i32.sub'] : ['i64.sub'] }
         case 'mul': { return i32 ? ['i32.mul'] : ['i64.mul'] }
+        case 'div': { return i32 ? ['i32.div_u'] : ['i64.div_u'] }
+        case 'rem': { return i32 ? ['i32.rem_u'] : ['i64.rem_u'] }
         case 'eq': { return i32 ? ['i32.eq'] : ['i64.eq'] }
         case 'and': { return i32 ? ['i32.and'] : ['i64.and'] }
         case 'or': { return i32 ? ['i32.or'] : ['i64.or'] }
@@ -424,8 +447,20 @@ const operator = (emitTerm, env, type, name, args) => {
     }
     // A sealed value and the bits of its carrier are one WASM value.
     if (name === 'unseal' || name === 'release') { return sequence(emitTerm, env, [[args[0], args[0][0]]], []) }
+    // A code value and its index in the table are one `i32`.
+    if (name === 'code_bits' || name === 'code_at') { return sequence(emitTerm, env, [[args[0], args[0][0]]], []) }
+    // Closed brand intros erase; `as` emits as the result type so an i32→i64 widen still runs.
+    if (name === 'code_unit_of' || name === 'unit7_of' || name === 'id6_of') {
+        return sequence(emitTerm, env, [[args[0], args[0][0]]], [])
+    }
+    if (name === 'as') {
+        return sequence(emitTerm, env, [[args[0], type]], [])
+    }
     if (name === 'seal') { return sequence(emitTerm, env, [[args[0], carrier(env.interfaces, type)[0] === 'i64' ? u(64) : u(32)]], []) }
-    const ints = args.flatMap(([t]) => t[0] === 'int' ? [t] : [])
+    const ints = args.flatMap(([t]) => {
+        const i = asInt(t)
+        return i === null ? [] : [i]
+    })
     const own = args.map(x => /** @type {const} */ ([x, x[0]]))
     if (name === 'canon') { return canon(emitTerm, env, args[0]) }
     if (ints.length === 0) { return sequence(emitTerm, env, own, [float(name)]) }
@@ -437,7 +472,8 @@ const operator = (emitTerm, env, type, name, args) => {
         const { bits, signed: isSigned } = assertNotNullish(compareIn(ints[0], ints[1]))
         return sequence(emitTerm, env, inWord(bits), [integer(name, bits, isSigned)])
     }
-    const words = [type, ...ints].map(t => carrier(env.interfaces, t)[0])
+    // Integer ops answer an int (brands open for operands above); the result type is already that int.
+    const words = [/** @type {Int} */ (type), ...ints].map(t => carrier(env.interfaces, t)[0])
     // WASM reads an `i32` shift's count modulo 32, so a count that may reach 32 shifts an `i64`.
     const wideShift = (name === 'shl' || name === 'shr') && ints[1][2] >= 32n
     const bits = words.includes('i64') || wideShift ? 64 : 32
@@ -729,6 +765,21 @@ const literalsOf = ([type, t]) => t[0] === 'lit' && type[0] === 'sealed' && type
 /** The names of the module's functions that a typed term takes as `code` values. @type {(x: Typed) => readonly string[]} */
 const codesOf = ([, t]) => t[0] === 'code' ? [t[1]] : inside(t).flatMap(codesOf)
 
+/**
+ * The functions of interfaces that a typed term reaches, as module and
+ * name: each that it calls, and the kind of each sealed type that a
+ * `match` of it reads.
+ *
+ * @type {(interfaces: OrderedMap<Interface>, x: Typed) => readonly (readonly [string, string])[]}
+ */
+const importsOf = (interfaces, [, t]) => [
+    ...(t[0] === 'call' && t[1] !== 'self' ? [/** @type {const} */ ([t[1], t[2]])] : []),
+    ...(t[0] === 'match' && t[1][0][0] === 'sealed'
+        ? [/** @type {const} */ ([t[1][0][1], assertNotNullish(definition(interfaces, /** @type {Sealed} */ (t[1][0])).kind)])]
+        : []),
+    ...inside(t).flatMap(x => importsOf(interfaces, x)),
+]
+
 /** Whether a typed term has a `call_ref`. @type {(x: Typed) => boolean} */
 const hasCallRef = ([, t]) => t[0] === 'call_ref' || inside(t).some(hasCallRef)
 
@@ -740,19 +791,16 @@ const callRefTypes = (interfaces, [, t]) => t[0] === 'call_ref' && t[1][0][0] ==
 /** A string's UTF-16 units as memory holds them, two bytes each, the low byte first. @type {(s: string) => Bytes} */
 const unitsOf = s => toArray(stringToList(s)).flatMap(u => [u % 0x100, Math.floor(u / 0x100)])
 
-/** An unsigned LEB128 number. @type {(n: number) => Bytes} */
-const uleb = n => n < 0x80 ? [n] : [n % 0x80 + 0x80, ...uleb(Math.floor(n / 0x80))]
-
 /**
  * The `fjs.layout` section: the sizes that the loader reserves before it
  * makes the module
  * ([L0 design §5](../../../doc/sasha-gil/wasm/l0-design.md#5-memory-and-table-made-by-the-loader-imported-by-both-modules)),
  * the data segments' bytes, the scratch space's, which no literal needs,
- * and the table's entries, each an unsigned LEB128 number.
+ * and the table's entries, as [the codec](./layout/module.f.js) writes them.
  *
- * @type {(data: number, entries: number) => Custom}
+ * @type {(data: number, scratch: number, entries: number) => Custom}
  */
-const layout = (data, entries) => ({ after: 'data', content: ['raw', 'fjs.layout', [...uleb(data), ...uleb(0), ...uleb(entries)]] })
+const layout = (data, scratch, entries) => ({ after: 'data', content: ['raw', layoutName, encodeLayout([data, scratch, entries])] })
 
 /** The value that a global of a constant holds until `init` sets it. @type {(t: ValType) => Instruction} */
 const zero = t => t === 'f64' ? ['f64.const', 0n] : t === 'i64' ? ['i64.const', 0n] : ['i32.const', 0]
@@ -781,7 +829,14 @@ export const emit = checked => {
     // An interface that says instructions is the target's, so it imports no function and no constant.
     const hosted = m.imports.filter(([, { instructions }]) => instructions !== true)
     const targets = m.imports.filter(([, { instructions }]) => instructions === true)
-    const imported = hosted.flatMap(([module, { abi, functions }]) => functions.map(([member, s]) => ({ module, abi, member, s })))
+    /**
+     * A function of an interface is imported where the module reaches it: a call, or the kind of a sealed type that a match reads.
+     *
+     * @type {readonly (readonly [string, string])[]}
+     */
+    const reached = [...m.functions.flatMap(([, f]) => importsOf(interfaces, f.body)), ...m.constants.flatMap(([, c]) => importsOf(interfaces, c.value))]
+    const imported = hosted.flatMap(([module, { abi, functions }]) => functions.flatMap(([member, s]) =>
+        reached.some(([x, y]) => x === module && y === member) ? [{ module, abi, member, s }] : []))
     const importedConstants = hosted.flatMap(([module, { abi, constants = [] }]) => constants.map(([member, t]) => ({ module, abi, member, t })))
     const { constants } = m
     const written = [...m.functions.flatMap(([, f]) => literalsOf(f.body)), ...constants.flatMap(([, c]) => literalsOf(c.value))]
@@ -794,9 +849,19 @@ export const emit = checked => {
         return { abi: assertNotNullish(at(module)(interfaces)).abi, module, member, type: { params: ['i32', 'i32'], results: [c] } }
     }
     const made = literals.map(([t]) => makerOf(t))
-    const makers = made.filter((x, k) => made.findIndex(y => y.abi === x.abi && y.member === x.member) === k)
+    const forms = literals.map(([t, s]) => {
+        const encoding = definition(interfaces, t).literal?.encoding
+        if (encoding === undefined) { return null }
+        const tag = encoding.shortTags[Number(s.length)]
+        if (tag === undefined) { return { block: true, bits: encoding.staticTag } }
+        const bits = toArray(stringToList(s)).reduce((box, unit, i) =>
+            box | (BigInt(unit) << (encoding.unitShift + BigInt(16 * i))), tag)
+        return { block: false, bits }
+    })
+    const hostedMakers = made.filter((_, j) => forms[Number(j)] === null)
+    const makers = hostedMakers.filter((x, k) => hostedMakers.findIndex(y => y.abi === x.abi && y.member === x.member) === k)
     // `data_base` comes from the ABI of the first function that makes a literal: L0's, `fjs:l0`, for a string.
-    const dataAbi = makers.length === 0 ? null : makers[0].abi
+    const dataAbi = made.length === 0 ? null : made[0].abi
     // The memory comes from there, or from the ABI of the instructions, which the checker takes as one: a module imports one memory.
     const memoryAbi = dataAbi ?? (targets.length === 0 ? null : targets[0][1].abi)
     assert(targets.every(([, { abi }]) => abi === memoryAbi), memoryAbi)
@@ -830,6 +895,8 @@ export const emit = checked => {
     const tableBase = dataBase + (dataAbi === null ? 0 : 1)
     const literalBase = tableBase + (tableAbi === null ? 0 : 1)
     const constantBase = literalBase + literals.length
+    // Admit's `read_words` needs one word past the data segment when Words.scratch is linked.
+    const needsWordScratch = imported.some(x => x.abi === 'fjs:l0' && x.member === 'scratch')
     const globals = fromEntries([
         ...hosted.map(([module]) => /** @type {const} */ ([
             module,
@@ -872,16 +939,29 @@ export const emit = checked => {
     }
     const initCode = constants.reduce(evaluate, just([]))
     const startIndex = initIndex + init.length
-    /** The byte at which each literal's units start in the data segment. @type {readonly number[]} */
-    const offsets = literals.reduce((done, [, s]) => [...done, assertNotNullish(done.at(-1)) + 2 * s.length], [0])
-    /** @type {(maker: { readonly abi: string, readonly member: string }) => number} */
-    const makerIndex = x => imported.length + makers.findIndex(y => y.abi === x.abi && y.member === x.member)
+    const payloads = literals.map(([, s], j) => {
+        const form = forms[Number(j)]
+        if (form === null) { return unitsOf(s) }
+        if (!form.block) { return [] }
+        return [...[0, 8, 16, 24].map(shift => (s.length >>> shift) & 0xff), ...unitsOf(s)]
+    })
+    const offsets = payloads.reduce(/** @type {(done: readonly number[], bytes: readonly number[], j: number) => readonly number[]} */ ((done, bytes, j) => {
+        const end = assertNotNullish(done.at(-1)) + bytes.length
+        return [...done, forms[Number(j + 1)]?.block === true ? Math.ceil(end / 8) * 8 : end]
+    }), [0])
     /** @type {Expr} */
-    const startCode = literals.flatMap(([, s], j) => [
-        ['global.get', dataBase], ['i32.const', offsets[Number(j)]], ['i32.add'], ['i32.const', s.length],
-        ['call', makerIndex(made[Number(j)])], ['global.set', literalBase + j],
-    ])
-    const bytes = literals.flatMap(([, s]) => unitsOf(s))
+    const startCode = literals.flatMap(([, s], j) => {
+        const form = forms[Number(j)]
+        /** @type {Expr} */
+        const address = [['global.get', dataBase], ['i32.const', offsets[Number(j)]], ['i32.add']]
+        /** @type {Expr} */
+        const value = form === null
+            ? [...address, ['i32.const', s.length], ['call', imported.length + makers.findIndex(x => x.abi === made[Number(j)].abi && x.member === made[Number(j)].member)]]
+            : !form.block ? [['i64.const', immediate(64)(form.bits)]]
+            : [...address, ['i64.extend_i32_u'], ['i64.const', immediate(64)(form.bits)], ['i64.or']]
+        return [...value, ['global.set', literalBase + j]]
+    })
+    const bytes = payloads.flatMap((payload, j) => [...payload, ...[0, 0, 0, 0, 0, 0, 0].slice(0, offsets[Number(j + 1)] - offsets[Number(j)] - payload.length)])
     /** The names of locals, from those of their functions' parameters on. @type {(names: readonly string[]) => NameMap} */
     const named = names => names.map((name, j) => [j, name])
     /** @type {IndirectNameMap} */
@@ -949,7 +1029,13 @@ export const emit = checked => {
                     ...(globalNames.length === 0 ? [] : [/** @type {const} */ (['global', globalNames])]),
                 ]],
             },
-            ...(memoryAbi === null && tableAbi === null ? [] : [layout(bytes.length, tableAbi === null ? 0 : referenced.length)]),
+            // Scratch past the data segment: admit's `read_words` writes one word there
+            // (`Words.scratch`), never over static string payloads at `data_base`.
+            ...(memoryAbi === null && tableAbi === null ? [] : [layout(
+                bytes.length,
+                needsWordScratch ? 8 : 0,
+                tableAbi === null ? 0 : referenced.length,
+            )]),
         ],
     }
 }

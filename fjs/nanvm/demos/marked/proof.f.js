@@ -16,12 +16,15 @@ import { rustMarkedPath } from '../page/module.f.js'
 import { main, writeMarked } from './module.f.js'
 import { nameOf } from '../../../types/object/name/module.f.js'
 
+/** The runtime each compiled sample carries what it uses of. @type {Dir} */
+const runtime = { 'runtime': { 'module.f.js': [utf8('export const statics = {}; export const runtime = {};')] } }
+
 /** Two samples, and a build directory a removed sample left its files in. @type {Dir} */
 const root = {
     'fjs': { 'nanvm': { 'demos': {
         'a': { 'sample.f.js': [utf8('export default () => 1;')] },
         'b': { 'sample.f.js': [utf8('export default () => 2;')] },
-    } } },
+    } }, 'js': runtime },
     'nanvm': { 'demos': { 'wasm': {
         'gone.rs.marked': [utf8('')],
         'gone.wat.marked': [utf8('')],
@@ -53,7 +56,7 @@ export const proof = {
         const broken = { 'fjs': { 'nanvm': { 'demos': {
             'a': { 'sample.f.js': [utf8('export default () => 1;')] },
             'b': { 'sample.f.js': [utf8('export default (')] },
-        } } } }
+        } }, 'js': runtime } }
         const [state, result] = virtualAt(broken)(writeMarked(places))
         assertEq(result[0], 'error')
         assertEq(virtual(state)(readUtf8File(rustMarkedPath('a')))[1][0], 'error')

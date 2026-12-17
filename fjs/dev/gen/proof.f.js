@@ -167,7 +167,7 @@ export const proof = {
             assert(typeof executable === 'object' && !(executable instanceof Array))
             const source = executable['src']
             assert(typeof source === 'object' && !(source instanceof Array))
-            assert(hasEntry(source, 'gen.program.native.rs'), fjsrsOutput)
+            assert(hasEntry(source, 'gen.program.rs'), fjsrsOutput)
         },
         // A generator that fails stops the regeneration there: the Rust
         // writer cannot compile the runtime from an empty filesystem, and

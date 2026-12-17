@@ -22,9 +22,9 @@ export const images = /** @type {const} */({
 
 export const bun = '1.4.5'
 
-export const deno = '2.9.8'
+export const deno = '2.9.9'
 
-export const node = /** @type {const} */ ('26.14.0')
+export const node = /** @type {const} */ ('26.15.0')
 
 export const typescript = /** @type {const} */({
     version: '7.0.2',
@@ -48,12 +48,12 @@ export const wasmPlatformTimeout = /** @type {const} */ (45)
  */
 export const selfCompileTimeout = /** @type {const} */ (90)
 
-export const wasmtime = '51.0.0'
+export const wasmtime = '51.0.1'
 
-export const wasmer = '7.5.0'
+export const wasmer = '7.6.0'
 
 export const spidermonkey = /** @type {const} */ ({
-    version: '153.8.0',
+    version: '153.9.0',
 })
 
 export const actions = /** @type {const} */({

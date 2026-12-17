@@ -10,7 +10,7 @@
 
 import { assert, assertEq, assertStructurallySame } from '../../asserts/module.f.js'
 import { u8ListMsb, u8ListToVecMsb } from '../../types/bit_vec/module.f.js'
-import { fromArrayLike } from '../../types/list/module.f.js'
+import { fromArray } from '../../types/list/module.f.js'
 import { unwrap } from '../../types/result/module.f.js'
 import { eof, range, rangeEncode, repeatFrom0, repeatFrom1, set, times, unicodeMax } from '../module.f.js'
 import { mapping } from '../ll1/module.f.js'
@@ -77,7 +77,7 @@ export const proof = {
             assertStructurallySame(symbols(u8ListMsb(v)).map(({ symbol }) => symbol), [0x67, 0x69, 0x74])
         },
         lazyList: () => {
-            const s = symbols(fromArrayLike([0xC3, 0xA9]))
+            const s = symbols(fromArray([0xC3, 0xA9]))
             assertStructurallySame(s.map(({ symbol }) => symbol), [0xC3, 0xA9])
         },
         empty: () => assertStructurallySame(symbols([]), []),
@@ -92,7 +92,7 @@ export const proof = {
     byteArray: {
         dense: () => {
             assertStructurallySame(byteArray([0, 0xFF]), [0, 0xFF])
-            assertStructurallySame(byteArray(fromArrayLike([1, 2])), [1, 2])
+            assertStructurallySame(byteArray(fromArray([1, 2])), [1, 2])
             assertStructurallySame(byteArray([]), [])
         },
         throw: {
@@ -122,7 +122,7 @@ export const proof = {
     byteLength: () => {
         assertEq(byteLength([]), 0)
         assertEq(byteLength([0, 0xFF]), 2)
-        assertEq(byteLength(fromArrayLike(generate(1_000, () => 0))), 1_000)
+        assertEq(byteLength(fromArray(generate(1_000, () => 0))), 1_000)
         assertEq(byteLength([0, 0x100, 0]), null)
         assertEq(byteLength([0.5]), null)
     },

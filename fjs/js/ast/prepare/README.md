@@ -22,7 +22,17 @@ iterations retain separate first-demand lifetimes. A failed initializer leaves
 the completion flag unset. Serializers implement that declared memo protocol;
 they do not decide where a value is established.
 
-An eligible function-level statement conditional with one result first becomes
+A function used once is first written where its one call stood
+([a function used once in its caller](./inline/README.md)): no closure is
+made and nothing is called. Default preparation takes every such function,
+wherever its call stands, in the function that defines it or in the one that
+captures it; source preparation takes a loop helper the function's exit
+returns, and nothing else. The steps below see the result. A prepared
+function that took in what a function it captured did carries `text`: the
+function it was, prepared alone, which its
+[text](../../../edag/function-text.md) is written from.
+
+An eligible function-level statement conditional with one result then becomes
 an [immutable parameterized continuation](./joins/README.md). Required prefix
 work stays in the function; only the normally reached suffix moves into the
 helper. Arm-local values enter through its parameter, established outer values
@@ -93,6 +103,14 @@ leaving. Iteration snapshots and transfer temporaries retain their ordinary
 lifetimes. The prepared `while` names its final result directly, avoiding a
 second mutable source variable or an extra result alias on re-entry. Default
 preparation and standalone function text retain the independent-slot plan.
+
+A source function that returns its last loop's one result at once is written
+with that loop as its exit: `while (true)` over one `let` per input, each
+break a `return` of its value, and no result slot or state array. The text
+reads back as a loop over aliases of the function's own parameters, which is
+the function the graph held, so a helper of several arguments is its own fixed
+point. A `for…of` keeps its own spelling, and a function that computes from
+the result, or breaks inside a value, keeps the layouts below.
 
 A loop without a break to its own target cannot complete normally. Shared
 preparation omits its result storage and projections, then stops following work

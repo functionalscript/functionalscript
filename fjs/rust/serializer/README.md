@@ -10,16 +10,18 @@ operation calls and token marks.
 a `Result`. `scopeTagged` uses the same emitter with token kinds attached to
 keywords and literals. File output uses `plainPrinter` and display output uses
 `taggedPrinter`. Each supplies token spelling for the body and its enclosing
-Rust item. `valueTagged` renders one value. Its `result` flag selects a
-`Result<Any<A>, Any<A>>` expression instead of an `Any<A>` expression. Nested
-fallible operations propagate with `?`, so callers provide a Result-returning
-Rust context. Lazy operands use Result-returning callables. A prepared memo
-stores its first successful value and leaves a failed initialization uncached.
+Rust item. `valueTagged` renders one value. The serializer reports compilation
+errors in its `Result`. Generated Rust expressions and lazy callables produce
+`Any` directly. VM failures panic, and a source throw invokes `Any::throw`
+with the thrown value. Parentheses preserve the grouping of nested operators
+and ensure a borrow or method call applies to the entire operand.
+
+A prepared memo stores its first successful value and leaves a failed initialization uncached.
 Its demand callable uses a borrowed `dyn Fn` reference, keeping memo dependency
 diamonds out of nested anonymous closure types while retaining lexical capture
 lifetimes and stack allocation.
 
-Array and call spreads emit `spread_item(operand)?` at each item's position.
+Array and call spreads emit `spread_item(operand)` at each item's position.
 This establishes the iterator before any later operand can run, so a reached
 invalid spread fails before a later throw or divergent call. Receiver lookup
 still precedes arguments, and optional calls keep their argument list in the
@@ -28,11 +30,11 @@ iteration cannot throw or run represented code. `spread_array` can therefore
 consume established iterators after evaluating the items while retaining its
 length and allocation checks. This does not change allocation-failure timing.
 
-Computed object keys emit `property_item((key).to_string()?, value)`. Rust
+Computed object keys emit `property_item((key).to_string(), value)`. Rust
 finishes the first argument before evaluating the second, so each key is
 evaluated and converted once before its value starts. A failed conversion
-propagates immediately. The key expression is grouped to retain block and
-conditional receivers; static string keys retain their typed literal spelling.
+panics immediately. Grouping preserves block and conditional receivers.
+Static string keys retain their typed literal spelling.
 
 `bindingTagged` spells a declaration under a caller-supplied name through the
 same declaration path as ordinary prepared bindings. The corpus supplies its
@@ -42,9 +44,41 @@ preserves their identities and dependencies. `External` entries associate
 already established binding identities with Rust expressions and optional
 import uses; the target does not rediscover those bindings.
 
+A scope declares each distinct string and bigint literal once, as a
+`LITERAL_n` static, and loads it wherever the literal is a value, a property
+key or a runtime lookup key. The concrete `String::from_static` and `BigInt::from_static`
+constructors load those descriptors as values.
+
+A property chain in a scope receives an `Index`. A string key uses the
+descriptor directly as `Index::String(&LITERAL_n)`. A precomputed integer
+key in the `u32` range uses `Index::Element`, including both numeric zeros.
+Other precomputed numbers use their JavaScript property names, so
+`Number(-7.8)` and the string `"-7.8"` share a descriptor. The string
+`"-0"` remains distinct from the numeric key `-0`, and a numeric value
+outside a key retains its sign bit. For a dynamic key, the chain evaluates
+`Number(value)` once in the step that needs the key. An optional step that skips the key
+also skips its conversion. A value or a binding printed alone has nowhere
+to declare a static and uses the `Any` property API with literals built
+by `vm::unstable` calls.
+
+The statics come back apart from the scope's lines, for the caller to place,
+with every literal in reach of the scope. A later scope of the same function
+is given those as `known`: it reads them by their statics, declares only its
+own, numbered after them, and answers the whole set again. Two scopes of one
+function then hold one static per value.
+
+A descriptor is made by `ascii`, `utf16` or `bigint` of `nanvm_lib::vm`,
+which are `unsafe`: two descriptors of one value compare as different
+values, and only a program that declares each literal once can promise
+there is no second. `useLines` answers, after the imports, a safe `const
+fn` of the same name for each one the file uses, so the promise is written
+once per generated file and its declarations read as before; `imports` is
+the same for a file of several scopes, with exactly the names given. Hand-written
+code has no such wrapper and builds its strings and bigints as copies.
+
 A binding's number and a loop target's object identity determine names.
 Indices provide readable stems, with distinct suffixes when different targets
-have equal indices. Parameters use their argument positions. In native output a
+have equal indices. Parameters use their argument positions. In a scope a
 module-level function whose captures are all static and whose body needs no
 runtime can have a `StaticFunction` descriptor. Its body reads captured
 constants directly and loads its own descriptor for a self-reference.
@@ -53,15 +87,57 @@ Functions created at run time read their captures by frame position.
 it, and `Options.text` supplies each prepared function's represented source
 text.
 
+`Options.links` names the static built-ins the module links. A direct one is
+called where it is read. Any other is a local of the module: a function that
+reads one carries it in its frame, after its captures and the runtime, and so
+does every function around that one, which passes it down. Such a function
+has no `StaticFunction` descriptor. The serializer finds these functions in
+the prepared instructions it writes, as it finds every other name, and not in
+the graph they came from: a body that preparation wrote into another function
+([a function used once](../../js/ast/prepare/inline/README.md)) brings its
+built-ins to the function it is written in.
+
+A call borrows its callee and its arguments. Member access through `.` or
+`?.` borrows its receiver. The `in` operator calls `Any::in_` with a borrowed
+value and string key, so the check needs no runtime capture.
+A slot of the function's frame or of its arguments is
+lent to them, `&_frame.lend(k)` and `&Any::lend_argument(_args, k)`: nothing
+writes one while the function runs. The runtime is lent the same way to an
+operation that consults it. A local is borrowed in place, `&_b0`, once
+nothing the operation still has to run is an expression: no later operand
+of a call, and for a member access neither its key nor a step after the
+read, since the chain holds its receiver until it ends. Such an expression
+can write a loop's slot, so a local read before it is a copy. A slot the
+function keeps, in a container, a frame or its result, is read as a value:
+`_frame.item(k)` and `Any::argument(_args, k)`.
+
+A value is seen where it lives when it is a slot of the function's frame or
+of its arguments, a constant, an immutable local, or a property of one of
+these read by itself. A local defined as such a value is a `ViewAny<'_>` and
+no `Any` of its own: `let _b1: ViewAny<'_> = Any::view_argument(_args,
+0).dot(Index::Element(0));`. Values are immutable, so what a container holds
+lives as long as the container, and the view counts no reference. It is
+copied where the value is kept, `_b1.to_any()`, and lent where it is looked
+at, `&_b1.lend()`. A call, a computed value and a property read with a step
+after it make a value of their own.
+
+A loop variable is a view where every value written to it is one that
+outlives the loop: a slot, a constant, a local declared no deeper than the
+variable, or a property of the variable itself. `while (at !== null) { …; at
+= at[2] }` then counts nothing per round. A value one round declares ends
+with the round, and a variable written from one keeps its own copies; so does
+a variable that is a view of such a variable. A `define` that takes the only
+read of a local stays a move, which is cheaper than a view and a copy. A
+module's own locals stay owned, because the module moves each one at its last
+use.
+
 A group created at run time shares one capture frame across its members.
-The serializer emits one `A::function_group` call. Each body uses `A::group_member`
-to reach a sibling, including siblings returned as values. When the native
-backend can resolve the captures and every member at compile time, it emits a
+The serializer emits one `Function::function_group` call. Each body uses `Function::group_member`
+to reach a sibling, including siblings returned as values. When a scope's
+captures and every member resolve at compile time, it emits a
 `StaticFunction` descriptor per member. Those bodies name the descriptors
-and their captured constants directly. Portable `.rs` modules use the group
-constructor for both cases. Their `IStaticFunction` bound includes VMs whose
-function values can only be constructed at run time. Loading a named Rust
-descriptor requires the concrete backend's `IStaticVm` capability.
+and their captured constants directly. A value printed outside a scope has
+nowhere to declare one and uses the group constructor for both cases.
 
 A terminal loop exit uses the same labelled `loop { ... }` spelling as a loop
 statement. It is the block's final expression, with no normal result or
@@ -70,8 +146,8 @@ function's owner.
 
 Marked and plain scopes agree after demarking each line. Keywords and
 initializer literals retain their token kinds. Import metadata records unique
-VM and unstable helper names; `useLinesTagged` and `useLines` add the requested
-VM bound and format the imports. Operations requiring an unavailable runtime
+VM and unstable helper names. `useLinesTagged` and `useLines` format the
+imports for the concrete module. Operations requiring an unavailable runtime
 return an error with a reason and detail. The input contract is well-formed
 prepared IR; graph shape and invocation admission belong to the adapter.
 

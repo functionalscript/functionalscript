@@ -13,10 +13,10 @@ import { functions, wat } from '../../../media/wasm/wat/module.f.js'
 import { check, checkPlain } from '../../check/module.f.js'
 import { l0, string } from '../../l0/module.f.js'
 import { lifetime } from '../../lifetime/module.f.js'
-import { definedBy, fn, lit } from '../../module.f.js'
+import { call, definedBy, fn, let_, lit, make, u, unit } from '../../module.f.js'
 import { print } from '../../print/module.f.js'
 import { emit } from '../../wasm/module.f.js'
-import { checked, checkedWithHeap, iface, module, withHeap } from './module.f.js'
+import { checked, checkedWithHeap, heapModules, iface, irRefOf, module, withHeap } from './module.f.js'
 
 /** @type {(m: import('../../types.ts').Module) => string} */
 const emittedWat = m => wat(emit(assertOk(check(assertOk(lifetime(m))))))
@@ -29,7 +29,7 @@ const watOf = (m, name) => {
 }
 
 /** The functions of each variant, in their order. */
-const names = 'isRef,dup,drop,kind,to_f64,from_f64,to_bool,from_bool,same,keep,take,forget,undefinedOf,nullOf,falseOf,trueOf'
+const names = 'isRef,dup,drop,kind,to_f64,from_f64,to_bool,from_bool,same,address,keep,take,forget,undefinedOf,nullOf,falseOf,trueOf'
 
 /**
  * The names of a module's functions that may fail, joined by commas.
@@ -38,6 +38,47 @@ const names = 'isRef,dup,drop,kind,to_f64,from_f64,to_bool,from_bool,same,keep,t
 const failing = m => assertOk(checkPlain(m)).functions.flatMap(([k, { fails }]) => fails ? [k] : []).join()
 
 export const proof = {
+    // A variant whose IR heap holds more than strings: its nibbles tested by one mask where they agree on their other
+    // bits, or one by one; its blocks' last drop gives up what they hold; identity by bits; its own functions, of the
+    // box check that it takes; and both stages type it, release and debug.
+    heapHolds: () => {
+        assertEq(print({ imports: [], functions: [['f', fn([['b', u(64)]], u(64), b => irRefOf([[9n, 4n], [11n, 6n]])(b))]], exports: [] }).includes('eq(and(b, 3659174697238528), 2533274790395904)'), true)
+        assertEq(print({ imports: [], functions: [['f', fn([['b', u(64)]], u(64), b => irRefOf([[9n, 4n], [10n, 5n], [12n, 7n]])(b))]], exports: [] }).split('eq(and(b, 4222124650659840)').length, 4)
+        const { plain, checked: debug } = heapModules({
+            pairs: [[9n, 4n], [11n, 6n]],
+            released: (_, p) => call('self', 'gone', [p]),
+            same: true,
+            imports: [],
+            functions: block => [['gone', fn([['p', u(64)]], unit, p => let_('checked', block(p), () => make([])))]],
+            exports: ['gone'],
+        })
+        for (const m of [plain, debug]) {
+            const owned = assertOk(lifetime(m))
+            assertOk(check(owned))
+            const text = print(owned)
+            assert(text.includes('let released = gone('))
+            assert(text.includes('eq(x, y)'))
+            // a reference of the IR heap is never the same as one of the host's; two of the host's meet through `same_ref`
+            assert(text.includes('Ref.same_ref(x, y)'))
+            assertEq(m.exports.at(-1), 'gone')
+        }
+    },
+    // A variant whose IR heap holds members of groups of functions: two references whose bits differ may still be one
+    // where both are members of one group, and a member's address is its group's.
+    memberHolds: () => {
+        const { plain } = heapModules({
+            pairs: [[9n, 4n]],
+            released: () => make([]),
+            same: true,
+            members: true,
+            imports: [],
+            functions: () => [],
+            exports: [],
+        })
+        const text = print(plain)
+        assert(text.includes('member_same(x, y)'))
+        assert(text.includes('member_address(x)'))
+    },
     // The module defines Any with number among the copy variants, and imports only Ref.
     shape: () => {
         assertEq(module.imports.map(([k]) => k).join(), 'Ref')
@@ -55,7 +96,7 @@ export const proof = {
         const [, def] = iface.types[0]
         assertEq(def.copy?.join(), 'undefined,null,boolean,number')
         assertEq(`${def.literal?.module}.${def.literal?.member}`, 'String.make_string')
-        assertEq(iface.functions.map(([k]) => k).join(), 'kind,to_f64,from_f64,to_bool,from_bool,same,dup,drop')
+        assertEq(iface.functions.map(([k]) => k).join(), 'kind,to_f64,from_f64,to_bool,from_bool,same,address,dup,drop')
         const [, l0Iface] = l0[0]
         assertEq(l0Iface.functions.map(([k]) => k).join(), iface.functions.map(([k]) => k).join())
         assertEq(l0Iface.constants?.map(([k]) => k).join(), iface.constants?.map(([k]) => k).join())
@@ -73,9 +114,9 @@ export const proof = {
     // The plain stage types every function; the owned stage after the lifetime pass does too.
     checked: () => {
         assertEq(assertOk(checkPlain(module)).functions.map(([k]) => k).join(),
-            'isRef,dup,drop,kind,to_f64,from_f64,to_bool,from_bool,same,keep,take,forget,undefinedOf,nullOf,falseOf,trueOf')
+            'isRef,dup,drop,kind,to_f64,from_f64,to_bool,from_bool,same,address,keep,take,forget,undefinedOf,nullOf,falseOf,trueOf')
         assertEq(assertOk(check(assertOk(lifetime(module)))).functions.map(([k]) => k).join(),
-            'isRef,dup,drop,kind,to_f64,from_f64,to_bool,from_bool,same,keep,take,forget,undefinedOf,nullOf,falseOf,trueOf')
+            'isRef,dup,drop,kind,to_f64,from_f64,to_bool,from_bool,same,address,keep,take,forget,undefinedOf,nullOf,falseOf,trueOf')
     },
     // The lifetime pass copies and drops through the hooks on bits.
     lifetime: () => {
@@ -108,7 +149,9 @@ export const proof = {
         assert(text.includes('(func $drop ') && text.includes('(param $b i64)'))
         assert(text.includes('(import "fjs:l0" "dup_ref"'))
         assert(text.includes('(import "fjs:l0" "drop_ref"'))
-        assert(text.includes('(import "fjs:l0" "kind_ref"'))
+        // a module imports the functions of an interface that it reaches: only the checked variant asks `kind_ref`
+        assert(!text.includes('(import "fjs:l0" "kind_ref"'))
+        assert(emittedWat(checked).includes('(import "fjs:l0" "kind_ref"'))
         assert(text.includes('(import "fjs:l0" "same_ref"'))
     },
     // `kind` reads a reference's kind from its `tttt` bits; the checked
@@ -132,8 +175,8 @@ export const proof = {
     heapShape: () => {
         assertEq(withHeap.imports.map(([k]) => k).join(), 'Ref,Heap')
         assertEq(checkedWithHeap.imports.map(([k]) => k).join(), 'Ref,Heap')
-        assertEq(withHeap.imports[1][1].functions.map(([k]) => k).join(), 'alloc,dup,drop,free,root,park,unroot,enter,leave,note_throw,recover')
-        assertEq(checkedWithHeap.imports[1][1].functions.map(([k]) => k).join(), 'alloc,dup,drop,free,root,park,unroot,enter,leave,note_throw,recover,live,type_of')
+        assertEq(withHeap.imports[1][1].functions.map(([k]) => k).join(), 'alloc,dup,drop,free,check,root,hold,park,unroot,parked,enter,leave,note_throw,recover,depth,recover_to,throw_value,has_thrown,take_thrown')
+        assertEq(checkedWithHeap.imports[1][1].functions.map(([k]) => k).join(), 'alloc,dup,drop,free,check,root,hold,park,unroot,parked,enter,leave,note_throw,recover,depth,recover_to,throw_value,has_thrown,take_thrown,live,type_of')
         assertEq(`${definedBy(withHeap)} ${definedBy(checkedWithHeap)}`, 'Any Any')
         assertEq(withHeap.exports.join(), module.exports.join())
         assertEq(checkedWithHeap.exports.join(), module.exports.join())
@@ -143,11 +186,11 @@ export const proof = {
     // The plain stage and the owned stage type every function of the variants that know the IR heap too.
     heapChecked: () => {
         for (const m of [withHeap, checkedWithHeap]) {
-            assertEq(assertOk(checkPlain(m)).functions.map(([k]) => k).join(), names)
-            assertEq(assertOk(check(assertOk(lifetime(m)))).functions.map(([k]) => k).join(), names)
+            assertEq(assertOk(checkPlain(m)).functions.map(([k]) => k).join(), `${names},root_constant`)
+            assertEq(assertOk(check(assertOk(lifetime(m)))).functions.map(([k]) => k).join(), `${names},root_constant`)
         }
     },
-    // The hooks send a reference whose kind nibble is 9 to the Heap, with its block's address, and free its block
+    // The hooks send a reference whose kind nibble is 9 to the Heap, with its box, which names its block, and free its block
     // where the drop of its last owner answers that it may; every other reference counts through Ref as before.
     heapHooks: () => {
         const text = print(assertOk(lifetime(withHeap)))
@@ -157,7 +200,7 @@ export const proof = {
             '    then',
             '        if eq(and(b, 4222124650659840), 2533274790395904)',
             '        then',
-            '            let counted = Heap.dup(and(b, 4294967288))',
+            '            let counted = Heap.dup(b)',
             '            b',
             '        else',
             '            Ref.dup_ref(b)',
@@ -170,8 +213,7 @@ export const proof = {
             '    then',
             '        if eq(and(b, 4222124650659840), 2533274790395904)',
             '        then',
-            '            let p = and(b, 4294967288)',
-            '            if Heap.drop(p) then Heap.free(p) else {}',
+            '            if Heap.drop(b) then Heap.free(b) else {}',
             '        else',
             '            Ref.drop_ref(b)',
             '    else',
@@ -188,10 +230,10 @@ export const proof = {
             '        then',
             '            let counted =',
             '                Heap.dup(',
-            '                    if eq(b, or(9221401712017801218, and(b, 4294967288)))',
+            '                    if eq(and(b, 18446462603027808255), or(9221401712017801218, and(b, 4294967288)))',
             '                    then',
-            '                        let type = Heap.type_of(and(b, 4294967288))',
-            "                        if eq(shr(type, 4), 4) then and(b, 4294967288) else misuse('not a value')",
+            '                        let type = Heap.type_of(b)',
+            "                        if eq(shr(type, 4), 4) then b else misuse('not a value')",
             '                    else',
             "                        misuse('not a value')",
             '                )',
@@ -208,10 +250,10 @@ export const proof = {
             '        if eq(and(b, 4222124650659840), 2533274790395904)',
             '        then',
             '            let p =',
-            '                if eq(b, or(9221401712017801218, and(b, 4294967288)))',
+            '                if eq(and(b, 18446462603027808255), or(9221401712017801218, and(b, 4294967288)))',
             '                then',
-            '                    let type = Heap.type_of(and(b, 4294967288))',
-            "                    if eq(shr(type, 4), 4) then and(b, 4294967288) else misuse('not a value')",
+            '                    let type = Heap.type_of(b)',
+            "                    if eq(shr(type, 4), 4) then b else misuse('not a value')",
             '                else',
             "                    misuse('not a value')",
             '            if Heap.drop(p) then Heap.free(p) else {}',
@@ -221,9 +263,9 @@ export const proof = {
             '        {}',
         ].join('\n')))
     },
-    // The hooks' WebAssembly: one mask and one compare tell an IR string, and its block's address is a 32-bit word.
+    // The hooks' WebAssembly: one mask and one compare tell an IR string, whose box goes to the Heap as it is.
     heapDupWat: () => assertEq(watOf(withHeap, 'dup'), [
-        "  (func $dup (;16;) (type 1) (param $b i64) (result i64)",
+        "  (func $dup (;8;) (type 0) (param $b i64) (result i64)",
         "    local.get $b",
         "    call $isRef",
         "    if (result i64) ;; label = @1",
@@ -234,9 +276,6 @@ export const proof = {
         "      i64.eq",
         "      if (result i64) ;; label = @2",
         "        local.get $b",
-        "        i64.const 4294967288",
-        "        i64.and",
-        "        i32.wrap_i64",
         "        call $Heap.dup",
         "        local.get $b",
         "      else",
@@ -250,8 +289,7 @@ export const proof = {
         "",
     ].join('\n')),
     heapDropWat: () => assertEq(watOf(withHeap, 'drop'), [
-        "  (func $drop (;17;) (type 2) (param $b i64)",
-        "    (local $p i32)",
+        "  (func $drop (;9;) (type 1) (param $b i64)",
         "    local.get $b",
         "    call $isRef",
         "    if ;; label = @1",
@@ -262,14 +300,9 @@ export const proof = {
         "      i64.eq",
         "      if ;; label = @2",
         "        local.get $b",
-        "        i64.const 4294967288",
-        "        i64.and",
-        "        i32.wrap_i64",
-        "        local.set $p",
-        "        local.get $p",
         "        call $Heap.drop",
         "        if ;; label = @3",
-        "          local.get $p",
+        "          local.get $b",
         "          call $Heap.free",
         "        else",
         "        end",

@@ -3,7 +3,7 @@ use core::iter::FusedIterator;
 use crate::{
     common::{index_iter::IndexIter, sized_index::SizedIndex},
     vm::{
-        Any, Array, IVm, String, ToAny, ToString,
+        Any, Array, String, ToAny, ToString,
         string::code_unit::{is_high_surrogate, is_low_surrogate},
     },
 };
@@ -18,33 +18,35 @@ use crate::{
 /// being built, and nothing can observe its state or advance it twice.
 ///
 /// Each variant owns its value — a reference count, not a copy — and the
-/// position of the next value. Stepping cannot fail, so the items are
-/// values, not `Result`s: only `get_iterator` itself throws.
+/// position of the next value. Only `get_iterator` can throw. Stepping
+/// through an established iterator always yields values until it ends.
 ///
 /// ```
-/// use nanvm_lib::{vm::{Any, IVm, Number, ToAny, ToArray}, naive::Naive};
-/// fn spread<A: IVm>() {
-///     let a: Any<A> = [Any::from("x"), Any::from("y")].to_array().to_any();
-///     assert_eq!(a.get_iterator().unwrap().count(), 2);
-///     let s: Any<A> = "a😀".into();
-///     assert_eq!(s.get_iterator().unwrap().count(), 2);
-///     let n: Any<A> = Number::from(1.0).to_any();
-///     assert!(n.get_iterator().is_err());
+/// use nanvm_lib::vm::{Any, Number, String, ToAny, ToArray};
+/// fn spread() {
+///     let a: Any = [String::from_utf8("x").to_any(), String::from_utf8("y").to_any()].to_array().to_any();
+///     assert_eq!(a.get_iterator().count(), 2);
+///     let s: Any = String::from_utf8("a😀").into();
+///     assert_eq!(s.get_iterator().count(), 2);
+///     if cfg!(panic = "unwind") {
+///         let n: Any = Number::from(1.0).to_any();
+///         assert!(nanvm_lib::vm::catch_throw(|| n.get_iterator()).is_err());
+///     }
 /// }
-/// spread::<Naive>();
+/// spread();
 /// ```
-pub enum IteratorRecord<A: IVm> {
+pub enum IteratorRecord {
     /// An array's elements, in index order.
-    Array(IndexIter<u32, Array<A>>),
+    Array(IndexIter<u32, Array>),
     /// A string's code points, each a string of its own; `next` is a code
     /// unit index.
-    String { string: String<A>, next: u32 },
+    String { string: String, next: u32 },
 }
 
-impl<A: IVm> Iterator for IteratorRecord<A> {
-    type Item = Any<A>;
+impl Iterator for IteratorRecord {
+    type Item = Any;
 
-    fn next(&mut self) -> Option<Any<A>> {
+    fn next(&mut self) -> Option<Any> {
         match self {
             IteratorRecord::Array(elements) => elements.next(),
             IteratorRecord::String { string, next } => {
@@ -56,7 +58,7 @@ impl<A: IVm> Iterator for IteratorRecord<A> {
                 let pair = is_high_surrogate(first)
                     && *next + 1 < length
                     && is_low_surrogate(string.item(*next + 1));
-                let code_point: String<A> = if pair {
+                let code_point: String = if pair {
                     [first, string.item(*next + 1)].to_string()
                 } else {
                     [first].to_string()
@@ -83,38 +85,33 @@ impl<A: IVm> Iterator for IteratorRecord<A> {
     }
 }
 
-impl<A: IVm> FusedIterator for IteratorRecord<A> {}
+impl FusedIterator for IteratorRecord {}
 
 #[cfg(test)]
 mod tests {
-    use crate::{
-        naive::Naive,
-        vm::{Any, String, ToAny, ToArray, ToString},
-    };
+    use crate::vm::{Any, String, ToAny, ToArray, ToString};
 
-    type A = Naive;
-
-    fn n(x: f64) -> Any<A> {
+    fn n(x: f64) -> Any {
         x.to_any()
     }
 
-    fn s(x: &str) -> Any<A> {
-        x.into()
+    fn s(x: &str) -> Any {
+        String::from_utf8(x).into()
     }
 
     /// A string of exactly these code units, a lone surrogate included.
-    fn units(u: &[u16]) -> Any<A> {
-        let s: String<A> = u.iter().copied().to_string();
+    fn units(u: &[u16]) -> Any {
+        let s: String = u.iter().copied().to_string();
         s.to_any()
     }
 
-    fn array(items: &[Any<A>]) -> Any<A> {
+    fn array(items: &[Any]) -> Any {
         items.to_vec().to_array().to_any()
     }
 
     /// Every value an iterator yields, after `get_iterator` of `v`.
-    fn spread(v: Any<A>) -> Vec<Any<A>> {
-        v.get_iterator().unwrap().collect()
+    fn spread(v: Any) -> Vec<Any> {
+        v.get_iterator().collect()
     }
 
     #[test]
@@ -146,11 +143,11 @@ mod tests {
 
     #[test]
     fn size_hints() {
-        let mut a = array(&[n(1.0), n(2.0)]).get_iterator().unwrap();
+        let mut a = array(&[n(1.0), n(2.0)]).get_iterator();
         assert_eq!(a.size_hint(), (2, Some(2)));
         a.next();
         assert_eq!(a.size_hint(), (1, Some(1)));
-        let mut t = s("a😀").get_iterator().unwrap();
+        let mut t = s("a😀").get_iterator();
         assert_eq!(t.size_hint(), (2, Some(3)));
         t.next();
         assert_eq!(t.size_hint(), (1, Some(2)));
@@ -162,7 +159,7 @@ mod tests {
     #[test]
     fn fused() {
         for v in [s("a"), array(&[n(1.0)])] {
-            let mut i = v.get_iterator().unwrap();
+            let mut i = v.get_iterator();
             assert!(i.next().is_some());
             assert!(i.next().is_none());
             assert!(i.next().is_none());

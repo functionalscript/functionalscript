@@ -124,11 +124,22 @@ export type Function = {
      * sibling declarations or to frame bindings established before the group. */
     readonly group?: readonly BindingId[]
     readonly target: FunctionTarget
+    /** A parameter is its argument, `undefined` where the call passed fewer. */
     readonly parameters: readonly BindingId[]
+    /** How many of the parameters the function's `length` counts, the first
+     * ones, where it is not all of them. */
+    readonly length?: number
+    /** The arguments after the parameters, the ones past the `length`
+     * included. A producer prunes a rest binding nothing reads, as it does
+     * a capture, so one stands only where the body reads it. */
     readonly rest: BindingId | null
     readonly self: BindingId | null
     readonly captures: readonly Capture[]
     readonly body: Block
+    /** The function this one was before its body took in what another
+     * function's did, where it has: a function's text is its own code's, of
+     * no function it captures. Its captures are slots, and hold no value. */
+    readonly text?: Function
 }
 
 /**

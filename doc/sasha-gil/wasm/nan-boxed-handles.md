@@ -17,7 +17,7 @@ inline. Nothing here is decided; each choice has a recommendation.
 
 A handle is an index into a slab of Rust `Any` values, with the slot's
 generation in the high 32 bits
-([`abi.rs`](../../../nanvm/lib/src/l0/abi.rs)). The four constants are
+(`nanvm/lib/src/l0/abi.rs`, retired in S7). The four constants are
 the handles `0` to `3`. Every other value, a number too, takes a slot:
 
 - `from_f64` allocates a slot and `drop` frees it: 27.5 ns the pair.

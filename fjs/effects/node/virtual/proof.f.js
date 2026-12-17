@@ -11,7 +11,7 @@
 
 import { assert, assertEq, assertOk, assertStructurallySame } from '../../../asserts/module.f.js'
 import { assertIoMessage } from '../../testlib.f.js'
-import { catch_, now, randomInt, read, sandbox, write } from '../module.f.js'
+import { catch_, homedir, now, randomInt, read, sandbox, write } from '../module.f.js'
 import { both, resolveFileModule, access, awaitIfPromise, close, doubledLengthMessage, exec, fetch, framingHeaderMessage, fstat, handleSource, log, open, pread, readChunks, rm, rmdir, writeFile, readFile, readdir, import_, rename, readBytes, readRequestBytes, writeBytes, stat, createExclusive, writeExclusive, createServer, errorMessage, forever, listen, readWhole, notAFileCode, notAFileMessage, requestBodyOffsetMessage, mkdir, unframedBodyMessage, maxOffset } from '../module.f.js'
 import { empty, length, maxLengthBytes, msb, vec, vec8 } from '../../../types/bit_vec/module.f.js'
 import { history, historyStep, pureError, pureOk, resultMapStep, resultStep, step } from '../../module.f.js'
@@ -240,6 +240,11 @@ const unchanged = /** @type {readonly [number, string]} */([3, 'old'])
 const followed = /** @type {readonly [number, string]} */([9, 'brandnew!'])
 
 export const proof = {
+    homedir: () => {
+        const [state, result] = virtual(emptyState)(homedir())
+        assertEq(state, emptyState)
+        assertEq(assertOk(result), '.')
+    },
     valueOperations: () => {
         const [drawn, random] = virtual({ ...emptyState, randomNext: 41 })(randomInt())
         assertEq(assertOk(random), 41)

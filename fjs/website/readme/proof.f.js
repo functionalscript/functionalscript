@@ -9,7 +9,7 @@ import { linkedHeading } from '../permalink/module.f.js'
 import { codeBlock } from '../demo/code/module.f.js'
 import { assertEq, assertStructurallySame } from '../../asserts/module.f.js'
 import { error, ok } from '../../types/result/module.f.js'
-import { anchors, readmeName, readmeNodes, readmeSection, resolveHref, slug } from './module.f.js'
+import { anchors, readmeName, readmeNodes, readmeSection, resolveHref, resolveTarget, slug } from './module.f.js'
 
 /** Pages for the root, `spec` and `spec/a`, and none for anything else. @type {(path: string) => boolean} */
 const isPage = path => path === '.' || path === 'spec' || path === 'spec/a'
@@ -49,6 +49,14 @@ export const proof = /** @type {const} */ ({
             ok('https://github.com/functionalscript/functionalscript/blob/abc/spec/a/x.md')),
         escapes: () => assertStructurallySame(local('../../../x'), error('a link that leaves the repository: ../../../x')),
         percentEscape: () => assertStructurallySame(local('my%20file.md'), error('a link with a percent escape: my%20file.md')),
+    },
+    // What a link points at, before a site gives it a URL: an address kept
+    // as written, a page, or a file, each with its fragment.
+    resolveTarget: {
+        href: () => assertStructurallySame(resolveTarget(isPage)('spec/a')('#x'), ok(['href', '#x'])),
+        page: () => assertStructurallySame(resolveTarget(isPage)('spec/a')('../README.md#y'), ok(['page', 'spec', '#y'])),
+        file: () => assertStructurallySame(resolveTarget(isPage)('spec/a')('x.md'), ok(['file', 'spec/a/x.md', ''])),
+        refused: () => assertStructurallySame(resolveTarget(isPage)('spec/a')('../../../x'), error('a link that leaves the repository: ../../../x')),
     },
     slug: {
         words: () => assertEq(slug([['text', 'Hello, World!']]), 'hello-world'),

@@ -54,7 +54,7 @@ What H3a and H3b built, which H3c uses:
   `heap.f.js` holds up to `0x7FFF_FFFA` units (`most`), so a longer IR
   string could not cross; see H3c's first task.
 - **The counting host's `make_string`** builds a JavaScript string
-  (`fjs/ir/l0/host/count/module.mjs`, `units`). Two V8 ceilings stand
+  (`fjs/ir/host/js/module.mjs`, `units`). Two V8 ceilings stand
   below NaNVM's: the spread into `String.fromCharCode(...units)` rejects
   a few hundred thousand arguments with `RangeError`, and even after
   chunking that call the accumulated string itself caps at
@@ -319,7 +319,6 @@ tsc                                                      # 7.0.2, from the root
 (cd fjs/ir && npm start test)
 (cd fjs/ir && npm start cov node)                        # 100% for changed module.f.js
 (cd fjs/ir && node --test ../emergent_testing/js-only.mjs)
-node --test ./fjs/ir/l0/host/nanvm/nanvm.test.mjs        # needs NaNVM's .wasm
 npm start compile                                        # the FJS compiler, ~4 min
 node --test fjs/emergent_testing/js-only.mjs
 ```

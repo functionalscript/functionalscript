@@ -1,11 +1,12 @@
 /**
  * Proofs of [the scope helpers](./module.f.js): the refusal, L1's linked
- * names, and the binding of terms that do something, in order.
+ * names, and the binding of terms that do something, in order, at any
+ * depth of a record literal too.
  *
  * @import { Result } from '../../../types/result/types.ts'
  * @import { BindingId, Value } from '../../../js/ast/types.ts'
  * @import { Param, Term } from '../../types.ts'
- * @import { _Scope } from '../private.ts'
+ * @import { _Scope } from '../types.ts'
  */
 
 import { assert, assertEq, assertStructurallySame } from '../../../asserts/module.f.js'
@@ -13,7 +14,7 @@ import { error, ok } from '../../../types/result/module.f.js'
 import { any, l0 } from '../../l0/module.f.js'
 import { call, cast, constant, f64, false_, field, get, let_, lit, make, n, only, signature, true_ } from '../../module.f.js'
 import {
-    bindTerm, castCall, getOf, isPure, isSpread, l1Of, linking, pure, refuse, settled, settledParts, standIn, standsFor, values,
+    bindTerm, castCall, getOf, isPure, isSpread, l1Of, linking, pure, refuse, settled, settledDeep, settledParts, standIn, standsFor, values,
 } from './module.f.js'
 
 /** A scope of the lowering of `f`, with these locals and functions. @type {(locals: readonly Param[], functions: readonly string[]) => _Scope} */
@@ -43,6 +44,7 @@ const begun = call('Containers', 'begin_array', [n(0n)])
 const lowerValue = (_, v) => typeof v === 'number' ? ok(n(BigInt(v)))
     : v === 'begun' ? ok(begun)
     : v === 'bad' ? error('bad')
+    : v === 'record' ? ok(make([['a', begun], ['b', make([['c', n(3n)], ['d', begun]])]]))
     : ok(get('missing'))
 
 const empty = scopeOf([], [])
@@ -108,6 +110,10 @@ export const proof = {
     settled: () => {
         assertStructurallySame(settled(lowerValue, empty, [1, 'begun', 2], made), ok(let_('#0', begun, make([['f0', n(1n)], ['f1', get('#0')], ['f2', n(2n)]]))))
         assertStructurallySame(settled(lowerValue, empty, ['bad', 1], made), error('bad'))
+        // A record literal's fields at any depth, each bound in its order, the literals kept.
+        assertStructurallySame(settled(lowerValue, empty, ['begun', 'record'], made, settledDeep), ok(let_('#0', begun, let_('#1', begun, let_('#2', begun,
+            make([['f0', get('#0')], ['f1', make([['a', get('#1')], ['b', make([['c', n(3n)], ['d', get('#2')]])]])]]))))))
+        assertStructurallySame(settled(lowerValue, empty, ['record'], made), ok(let_('#0', make([['a', begun], ['b', make([['c', n(3n)], ['d', begun]])]]), make([['f0', get('#0')]]))))
     },
     isSpread: () => {
         assert(isSpread(['...', 1]))

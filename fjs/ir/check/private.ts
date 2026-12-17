@@ -6,10 +6,15 @@
 
 import type { OrderedMap } from '../../types/ordered_map/types.ts'
 import type { Result } from '../../types/result/types.ts'
-import type { Interface, Signature, Term, Type, Typed } from '../types.ts'
+import type { Interface, Signature, Slot, Term, Type, Typed } from '../types.ts'
 
-/** What a label names: a `block`, which a `br` leaves with a value of its type, or a `loop`, which a `br` repeats with its parameters. */
-export type _Label = readonly ['block', Type] | readonly ['loop', readonly (readonly [name: string, type: Type])[]]
+/**
+ * What a label names: a `block`, which a `br` leaves with a value of its
+ * type, a `loop`, which a `br` repeats with its parameters, or an open
+ * label of a producer's scope, which a `br` leaves with a value of any type
+ * (`exitTypes`).
+ */
+export type _Label = readonly ['block', Type] | readonly ['loop', readonly (readonly [name: string, type: Type])[]] | readonly ['open']
 
 /**
  * The scope of a term: the name of its function or its constant, the locals
@@ -37,6 +42,17 @@ export type _Env = {
      * names too, and those of a hook are no hook's body.
      */
     readonly body: boolean
+    /**
+     * The slot mark of the function whose body the term is in, whose forms
+     * the checker takes there alone, or `null`.
+     */
+    readonly slot: Slot | null
+    /**
+     * Whether the function whose body the term is in is a string-unit
+     * extractor: `code_unit_of` / `unit7_of` / `id6_of` may brand any
+     * subtype of the brand's width there.
+     */
+    readonly extractsCodeUnits: boolean
 }
 
 /** Check one term in its current scope. */

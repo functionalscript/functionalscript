@@ -1,22 +1,18 @@
 # Operators
 
-**Status:** implemented
-
 ```js
 export default 1 + 2 * 3;
 ```
 
 Beyond unary `-` ([supported value types](../values/README.md)), the
 language has arithmetic (`+ - * / % **`), comparison
-(`=== !== > >= < <=`), and bitwise (`& | ^ ~ << >> >>>`) — Stage A, the
-first the language had — and, above them, the lazy operators
-(`&& || ??`) and the conditional (`?:`), Stage B — and `!` and `typeof`, the
-logical not and the type tag, the prefixes neither stage had — and
-`instanceof Array`, the one instance check ([below](instanceof/README.md)) — and
+(`=== !== > >= < <=`) and bitwise (`& | ^ ~ << >> >>>`) operators — and, above them,
+the lazy operators (`&& || ??`) and the conditional (`?:`) — and `!` and
+`typeof`, the logical not and the type tag — and `instanceof Array`, the one instance check ([below](instanceof/README.md)) — and
 `"k" in o`, the entry check with a literal key ([below](in/README.md)) — and
 the comma operator, written in parentheses ([below](comma/README.md)).
-`==` and `!=` are admitted into syntax and resolved source AST, with explicit refusal at
-AST-to-FAST conversion pending [loose-equality lowering](../todo/loose-equality.md).
+`==` and `!=` are not supported yet: the compiler refuses them
+([loose equality](loose-equality/README.md)).
 Unary `+` is JavaScript's: the conversion of its operand to a number, a
 string read as one, an object through its `valueOf` and `toString`, with a
 throw on a BigInt, also one an object converts to. It is not `Number(x)`,
@@ -77,9 +73,6 @@ reserved word, so it names no `const` and no parameter, while `{ typeof: 1 }`
 and `a.typeof` are a key and a property name as in JavaScript; the
 FunctionalScript writer spells it with a space after the word, `typeof 1`
 and `typeof (1+2)`.
-[`fjs/edag/operations`](../../fjs/edag/host/operations/module.f.js) owns each
-node's meaning, and the [`fjs/nanvm`](../../fjs/nanvm/module.f.js) corpus
-checks its cases against a JavaScript engine.
 
 A `bigint` stays exact. Over two of them the arithmetic and bitwise
 operators are integer operations of any size — `2n ** 64n` and `1n << 70n`
@@ -125,8 +118,7 @@ first. The rule holds one level down too: an operand another unreached
 operand reaches only lazily is not deleted for it —
 `const d = null.x; const c = a && d; export default b && c;` keeps both `d`
 and `c`, since evaluating `a && d` as a root establishes `d` no more than
-`b && c` established `c`. Required FAST definitions are preserved by
-[`fjs/edag/from_fast`](../../fjs/edag/from_fast/module.f.js) under this rule.
+`b && c` established `c`.
 
 Unparenthesized, a function is no operand of these operators, the
 conditional's condition included: `(...a) => body` reads everything to its
@@ -142,8 +134,7 @@ stands in either bare, its body ending where `:` cannot continue it —
 
 Unary `-` folds over an operand that lowers to a number or a `bigint`, exact
 and total arithmetic ([numbers](../values/numbers/README.md)). `&&`, `||` and
-`??` reach EDAG as nodes of their own, their right operand lazy
-([logical operators](../../fjs/edag/README.md#logical-operators)). Where a
+`??` reach EDAG as nodes of their own, their right operand lazy. Where a
 pass needs that operand as a region of its own, it establishes the left
 operand once in a binding `t` and uses the conditional the operator selects
 with: `t && b` is `t ? b : t`, `t || b` is `t ? t : b`, and `t ?? b` is
@@ -154,7 +145,7 @@ operators reach EDAG as nodes, over numbers too (`1 + 2`, `~1`). `+` would need 
 decide number or string, and folding the rest while leaving `+` a node would
 draw an inconsistent line: fold what is exact, and leave what needs an
 assumption to the readers that want a value. Of the other outputs
-([output](../command-line/output.md)), the Rust one spells every operator, running a lazy
+([output](../command-line/output/README.md)), the Rust one spells every operator, running a lazy
 operand or an arm only where JavaScript would, and calls an object's own
 `valueOf` or `toString` when conversion requires it. JSON and DataJS output
 evaluate these operators through the represented EDAG interpreter, then
@@ -187,23 +178,16 @@ Refused by design, each page showing what `fjs compile` prints and what to write
 
 - [`in` With a Computed Key Is Refused](./in/computed-key/README.md)
 - [`instanceof` Other Than `Array` Is Refused](./instanceof/other-classes/README.md)
-- [Loose equality: AST admission, deferred lowering](./loose-equality/README.md)
+- [Loose Equality Is Not Supported Yet](./loose-equality/README.md)
 - [`this` Is Refused](./this/README.md)
 
 ## Examples
 
-The compiler demo offers the programs `index` in [`module.f.js`](./module.f.js), each with its real output.
-
-The demo on this page runs [`sample.f.js`](./sample.f.js), this page's
-example as a function of one number — the arithmetic, bitwise, logical,
-`typeof` and conditional operators — with every output `fjs compile` makes
-of it: the expression graph (EDAG), the Rust and the WebAssembly that Rust
-builds to. Its Run button calls the default export with `1` and `2`, as
-JavaScript and as WebAssembly, and shows what each call returned or threw.
-
 ```js
 export default (...a) => [a[0] + 2 * 3, 7 % a[0], 2 ** a[0], ~a[0], !a[0], typeof a[0], a[0] > 1 ? "big" : "small"];
 ```
+
+Called with `1` it returns `[7, 0, 2, -2, false, "number", "small"]`; called with `2`, `[8, 1, 4, -3, false, "number", "big"]`.
 
 ## Reference
 

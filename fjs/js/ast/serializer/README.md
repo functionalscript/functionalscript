@@ -18,6 +18,9 @@ the source coordinator must first admit their nearest-loop targets and regions.
 The renderer performs no transfer-admission analysis. Code-only
 `functionStringify` treats capture slots as external
 values with positional names, omitting the module wrapper and captured values.
+A prepared function that carries `text` is written from that function: its
+own code as it was before preparation wrote a function it captured into it
+([a function's text is its own](../prepare/inline/README.md#a-functions-text-is-its-own)).
 The public compatibility APIs live in [`compiler/serializer`](../../../compiler/serializer/README.md).
 
 An empty alternative has no `else` clause in either output mode. The condition

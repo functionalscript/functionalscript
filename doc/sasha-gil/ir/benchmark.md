@@ -13,9 +13,12 @@ itself, and where the time goes. This is a measurement, not a decision.
 The levers at the end are proposals, re-ranked from the second profile;
 numeric-loop import costs after linkAny supersede the earlier headline.
 
-The code is in this folder: [benchmark.programs.mjs](./benchmark.programs.mjs)
-holds the untyped programs, [benchmark.typed.mjs](./benchmark.typed.mjs) two
-typed twins, and [benchmark.run.mjs](./benchmark.run.mjs) the runner. See
+The untyped programs are in
+[`fjs/ir/benchmark/programs.f.js`](../../../fjs/ir/benchmark/programs.f.js),
+whose [import budget](../../../fjs/ir/benchmark/proof.mjs) records which
+functions of NaNVM each one still calls. This folder holds
+[benchmark.typed.mjs](./benchmark.typed.mjs), two typed twins, and
+[benchmark.run.mjs](./benchmark.run.mjs), the runner. See
 [Running it](#running-it).
 
 ## Summary
@@ -57,6 +60,103 @@ are historical for numeric loops once Any is linked — see
   and `repeat` about **197×**, with **no L0 calls** during either
   program; about 4× / 1.6× vs the prior B rows. See
   [After H3d](#after-h3d-linked-ir-heap).
+- **After H4d (paged heap, opt-in),** `repeat` is about **9–12×**
+  faster than on the arena and no program is slower. See
+  [After H4d](#after-h4d-paged-heap-opt-in).
+
+## Baseline after no-Rust 7e5 (S1, `main` at `cff4619f27`)
+
+Measured 2026-12-13 on `main` at commit `cff4619f27`, after the whole
+no-Rust step 7 stack (#4509 to #4555) merged. This is the baseline for
+the post-step-7 performance work (S4 in
+[after-step-7.md](./after-step-7.md)); later runs compare to it.
+
+Method, so the numbers can be redone on another machine:
+
+- `node doc/sasha-gil/ir/benchmark.run.mjs table B` from the repository
+  root: emit B, the paged heap, every program loaded through
+  `loadAdmitting` (its arguments admitted into the IR heap), the
+  counting host only (NaNVM's `.wasm` host is gone since #4533).
+- Node 26.15.0 on Linux x64, 4 CPUs (a cloud container). One run; the
+  noise between runs is about 20%, so compare ratios, not single values.
+
+| Program | JavaScript | Typed IR as WASM | IR on the counting host | Counting / JavaScript |
+| --- | --- | --- | --- | --- |
+| `sumTo` | 25.4 µs | 5.2 µs | 21.2 µs | 1× |
+| `sumToAny` | 31.2 µs | | 138.1 µs | 4× |
+| `fib` | 400 ns | 45 ns | 595 ns | 1× |
+| `readFields` | 28.0 µs | | 769.5 µs | 28× |
+| `callMany` | 2.7 µs | | 2.82 ms | 1030× |
+| `callLocal` | 2.6 µs | | 88.2 µs | 34× |
+| `shortOps` | 20.3 µs | | 720.2 µs | 35× |
+| `repeat` | 3.7 µs | | 82.5 µs | 22× |
+| `longArray` | 3.2 µs | | 38.0 µs | 12× |
+| `bigSum` | 7.4 µs | | 146.8 µs | 20× |
+
+`callMany` is the outlier: each call of its host callee goes through
+`l0.call`, the only L0 import a benchmark program still makes while it
+runs (see the `exit` proof in
+[`fjs/ir/benchmark/proof.mjs`](../../../fjs/ir/benchmark/proof.mjs)).
+
+## After admission at entry (no-Rust 7e)
+
+Measured 2026-12-12 on this container, on the branch of no-Rust 7e's
+loader. The runner now loads each program through
+[the loader](../../../fjs/ir/l0/host/load.mjs) and admits its arguments
+into the IR heap first (`loadAdmitting`, D9), as a program's inputs are
+admitted, instead of passing the host's own boxes. The program then
+reads them with no import: of the L0 calls, only `call` (`callMany`'s
+host callee) and `bigSum`'s long bigints (`Words`, `Ref`) are left. The
+counting host, which is plain JavaScript, now runs as fast as NaNVM's
+`.wasm` except where the host is called. One run of the table, `paged`,
+emit B; the noise between runs is about 20%.
+
+| Program | JavaScript | IR on NaNVM's `.wasm` | IR on the counting host | Before (NaNVM, host boxes) | Before (counting) |
+| --- | --- | --- | --- | --- | --- |
+| `readFields` | 31.7 µs | 1.61 ms | 1.66 ms | 4.95 ms | 40.84 ms |
+| `callMany` | 3.2 µs | 1.09 ms | 3.82 ms | 1.16 ms | 3.49 ms |
+| `shortOps` | 34.1 µs | 781 µs | 1.02 ms | 4.56 ms | 30.99 ms |
+| `repeat` | 5.0 µs | 74 µs | 95 µs | 862 µs | 1.63 ms |
+| `longArray` | 4.7 µs | 56 µs | 63 µs | 240 µs | 1.54 ms |
+| `bigSum` | 6.6 µs | 437 µs | 173 µs | 561 µs | 182 µs |
+
+`sumTo`, `sumToAny`, `fib` and `callLocal` take no argument that needs
+admission and did not change.
+
+## After H4d (paged heap, opt-in)
+
+2026-12-04, Node 26.14.0, emit B, on this container, at `df56fba` (H4d
+part 2) plus part 3's `paged` runtime flag. Each column pair is the same
+build with the release arena (`table B`) and with the paged heap
+(`table B paged`). Two runs of each table, NaNVM column; the counting
+host and JavaScript columns swing up to 2× between runs on this
+container, so only the NaNVM column is compared.
+
+| Program | Arena, run 1 | Arena, run 2 | Paged, run 1 | Paged, run 2 |
+| --- | --- | --- | --- | --- |
+| `sumTo` | 21.7 µs | 21.3 µs | 21.4 µs | 34.4 µs |
+| `sumToAny` | 119.4 µs | 120.8 µs | 122.2 µs | 125.7 µs |
+| `fib` | 222 ns | 370 ns | 291 ns | 222 ns |
+| `readFields` | 4.46 ms | 4.47 ms | 7.09 ms | 4.71 ms |
+| `callMany` | 1.78 ms | 1.42 ms | 1.34 ms | 1.39 ms |
+| `shortOps` | 679.6 µs | 936.1 µs | 681.1 µs | 689.0 µs |
+| `repeat` | 1.14 ms | 957.0 µs | 121.1 µs | 81.2 µs |
+| `longArray` | 332.3 µs | 322.1 µs | 321.1 µs | 335.8 µs |
+| `bigSum` | 2.08 ms | 2.07 ms | 2.08 ms | 2.10 ms |
+
+The rows that differ by more than run-to-run noise were run again alone,
+3 s each (`nanvm <program> B [paged]`): `readFields` 5.04 ms arena,
+4.57 ms paged; `fib` 196 ns / 195 ns; `sumTo` 20.9 µs / 20.8 µs. So:
+
+- **`repeat` is about 9–12× faster** on the paged heap (not profiled
+  yet, so the cause is not pinned down).
+- **Everything else is level** within noise; no program is slower.
+
+Since H4e the paged heap is the default: the program's constants are
+rooted first (a recount frees any IR block that no root reaches,
+[h4.md, Open questions](./h4.md#open-questions)), and the runner's
+`arena` argument links the release arena instead, so these columns are
+now `table B arena` and `table B`.
 
 ## After H3d (linked IR heap)
 
@@ -131,6 +231,7 @@ lowering takes today:
 | `fib(n)` | `{ i, a: s.b, b: s.a + s.b }`, state `f64`, n = 70 |
 | `readFields(o, n)` | `acc + o.x * o.y`, state of `any` |
 | `callMany(f, n)` | `acc = f(acc, i)`, where `f` is a JavaScript function, n = 1,000 |
+| `callLocal(n)` | `callMany`'s loop over `(a, b) => a + b`, a function that the program makes, n = 1,000 |
 | `shortOps(s, n)` | `acc + s.length + (s + s).length`, short-only (v1 tags; `s = 'a'`), n = 10,000 |
 | `repeat(n, e)` | `t = t + 'ab'`, a string of 2,000 units at the end, n = 1,000 |
 | `longArray(n, e)` | n long strings via `concat` into an array, then join by `concat` (H3d; prices IR→container copies) |
@@ -365,6 +466,41 @@ NaNVM's `kind_ref`; `checkedKind` keeps the call for a debug build.
 The numeric programs make no L0 calls either way; their times moved
 only by noise.
 
+### Function values in the IR heap
+
+2026-12-06, Node 26.14.0, emit B, one run each on this container, on
+top of the function block
+([functions.md](./functions.md), PR 2 of no-Rust step 3), with and
+without `ir-functions`, which then lowered with `functions: true`.
+
+| Program | JavaScript | IR on NaNVM's `.wasm`, NaNVM's functions | IR's functions | Counting host, NaNVM's functions | IR's functions |
+| --- | --- | --- | --- | --- | --- |
+| `callLocal` | 4.3 µs | 871 µs | 69.8 µs | 6.92 ms | 71.3 µs |
+| `callMany` | 3.8 µs | 1.38 ms | 1.38 ms | 3.48 ms | 3.49 ms |
+
+`callLocal` runs 12.5× faster on NaNVM's `.wasm` (203× JavaScript down
+to 16×) and calls no Rust: its import budget is empty behind the flag. A
+call is a `call_ref` of the code that the block keeps, and its arguments
+are an IR array. `callMany` does not move, as its function is the
+host's, which NaNVM's `call` keeps until step 7. The other programs
+moved only by noise.
+
+With the crossing in (#4351), the switch to the IR heap's functions by
+default measured again, 2026-12-06, one run each, emit B, with and
+without `nanvm-functions`:
+
+| Program | IR on NaNVM's `.wasm`, NaNVM's functions | IR's functions | Counting host, NaNVM's functions | IR's functions |
+| --- | --- | --- | --- | --- |
+| `callLocal` | 877 µs | 82.2 µs | 8.87 ms | 83.4 µs |
+| `callMany` | 1.39 ms | 1.45 ms | 3.62 ms | 3.68 ms |
+| `readFields` | 4.80 ms | 4.83 ms | 33.50 ms | 30.56 ms |
+| `bigSum` | 1.37 ms | 1.57 ms | 140.7 µs | 153.4 µs |
+
+Programs that make no function value moved only by noise, so function
+values are the IR heap's by default; `nanvm-functions` lowered with
+`functions: false` (both removed in S2 of the post-step-7 plan,
+2026-12-13).
+
 ## Where the time goes (historical: before linkAny)
 
 The tables and profile below are from the second run above (after
@@ -568,15 +704,16 @@ benchmark program, and a user, would meet:
 
 ## Running it
 
-From the repository's root, after building NaNVM's `.wasm`:
+From the repository's root. Since no-Rust 7e the runner times the
+counting host alone; NaNVM's `.wasm` is no host any more, and the tables
+above keep its earlier times.
 
 ```sh
-cargo build -p nanvm-l0-wasm --release --target wasm32-unknown-unknown
 node doc/sasha-gil/ir/benchmark.run.mjs          # the table of times (emit A)
 node doc/sasha-gil/ir/benchmark.run.mjs table B  # times with short emit (variant B)
 node doc/sasha-gil/ir/benchmark.run.mjs calls B  # L0 calls with short emit
 node doc/sasha-gil/ir/benchmark.run.mjs l0       # the cost of one L0 call
-node --cpu-prof doc/sasha-gil/ir/benchmark.run.mjs nanvm shortOps B   # a profile of one program
+node --cpu-prof doc/sasha-gil/ir/benchmark.run.mjs one shortOps B   # a profile of one program
 ```
 
 The files are prototypes, not part of the build, and each `.mjs` starts

@@ -1,7 +1,5 @@
 # Bodies and Guards
 
-**Status:** implemented
-
 - A body `const` is the body's, and binds as a module's does, a module
   being a function too ([a module is a function](../../modules/README.md#a-module-is-a-function)):
   it names a value the `return` and the statements after it may use, it may
@@ -13,7 +11,7 @@
   JavaScript. The parameter is a name of the body too, so a `const` may not
   take it. A body `const`
   *may* take a name a scope around it binds, shadowing it as in
-  JavaScript ([no-shadowing](../../todo/3150-shadowing.md)) — unless the body
+  JavaScript — unless the body
   has already read that name from outside, before the `const` or in its own
   initializer. That is not supported yet and is refused (`capture
   shadowed`) rather than compiled to another value: JavaScript resolves
@@ -21,9 +19,7 @@
   declaration throwing and a function written earlier reading it once
   called, where this compiler would read the capture. It is no restriction
   of the language — nothing leaks through it — but a forward reference
-  inside a body, which
-  [`body-const-forward-reference.md`](../../../fjs/compiler/parser/todo/body-const-forward-reference.md)
-  tracks.
+  inside a body, which is not supported yet.
 
   ```js
   export default (...args) => {
@@ -45,20 +41,13 @@
   returns `undefined`, including an empty body. `return` with an operand
   requires the operand on the same line; a bare `throw` is refused.
 - An explicit bare `return;`, or `return` followed by the closing brace,
-  means `return undefined`. Syntax AST retains the missing operand and the
-  original source information; resolution supplies the value.
-- Syntax AST does not analyze control flow. It retains statements after a
-  return, throw, terminal conditional or loop, and source binding/capture
-  checks still apply to them. FAST discards computations that cannot execute.
-  FAST adds `return undefined` only when the function can complete normally.
-  An `if` whose arms both terminate and an unconditional loop with no reachable
-  owning break are terminal and need no fallback return.
-
-  The language designer `sergey-shandar` explicitly approved source-shaped
-  AST blocks and FAST completion in the
-  [working session](https://chatgpt.com/local/01a19f43-23cd-76b0-9836-c24644dc8019),
-  under DESIGN.md §12. This preserves JavaScript fallthrough and unreachable
-  source syntax while keeping control-flow decisions in FAST.
+  means `return undefined`.
+- Statements after a return, throw, terminal conditional or loop are
+  retained: source binding and capture checks still apply to them, and
+  computations that cannot execute are discarded. A function gets
+  `return undefined` only where it can complete normally. An `if` whose arms
+  both terminate and an unconditional loop with no reachable owning break are
+  terminal and need no fallback return.
 - A parameterless function **called where it is written**, with no
   arguments, denotes its body where the call stands:
   `a ? (() => { const x = f(); return [x, x]; })() : 4` is the idiom for a
@@ -92,8 +81,7 @@
   function whose body ends in it fails at every call — the one failure
   outcome the language has ([failure is one outcome](../../principles/README.md#failure-is-one-outcome)),
   reached on purpose, as a panic on a broken invariant rather than an
-  expected error, which travels as a value
-  ([`fjs/AGENTS.md` §1.5](../../../fjs/AGENTS.md#15-never-use-trycatch-test-throwing-with-the-throw-key)).
+  expected error, which travels as a value.
   Everything else about it is JavaScript's, read as `return` is: the value
   is any expression and is evaluated first, so `throw f(x)` calls `f` before
   failing; `throw` and its value share a line, since JavaScript's restricted
@@ -128,7 +116,7 @@
   `throw` is a statement only, and an expression that must fail goes
   through a function that throws, as in JavaScript. The EDAG output carries
   the node, and the Rust output fails as the VM fails
-  ([output](../../command-line/output.md)).
+  ([output](../../command-line/output/README.md)).
 - **A terminating `if (condition) block`** is a guard: a statement of a block body,
   standing where a `const` may, any number of times before the body's
   terminating statement. Its block is a block as above — any number of
@@ -249,20 +237,9 @@ This mixed-arm profile does not admit explicit throws within its arms,
 including nested guards and loops. Standalone terminating throw guards keep
 their existing admission. Selected expressions can still fail, and an
 unselected arm performs none of its work. Joins assigning several outer
-bindings remain a follow-up in
-[reachable block ends](../../todo/3210-reachable-block-end.md). The syntax AST
-already retains those broader forms even when FJS admission refuses them.
+bindings are not supported yet.
 
 ## Examples
-
-The compiler demo offers the programs `guards` in [`module.f.js`](../module.f.js), each with its real output.
-
-The demo on this page runs [`sample.f.js`](./sample.f.js), this page's
-example as a function of one number — a body with a `const` and two
-terminating `if` guards — with every output `fjs compile` makes of it: the
-expression graph (EDAG), the Rust and the WebAssembly that Rust builds to.
-Its Run button calls the default export with `-5`, `0` and `7`, as
-JavaScript and as WebAssembly, and shows what each call returned or threw.
 
 ```js
 export default (...a) => {
@@ -272,6 +249,8 @@ export default (...a) => {
     return "zero";
 };
 ```
+
+Called with `-5` it returns `"negative"`; called with `0`, `"zero"`; called with `7`, `"positive"`.
 
 ## Reference
 

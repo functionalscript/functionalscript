@@ -33,11 +33,11 @@ one is a separate consumer operation.
 Source dependencies are already linked into one EDAG before Rust generation.
 Each `fjs compile <input> <output>.rs` invocation writes one Rust file containing
 that complete graph, following the
-[import-inlining contract](../spec/modules/imports.md).
+[import-inlining contract](../spec/modules/imports/README.md).
 There is no pending convention for Rust imports between source dependencies.
 The embedding crate chooses where to include the generated file.
 
-[Named imports](../spec/modules/imports.md) now select named
+[Named imports](../spec/modules/imports/README.md) now select named
 exports and aliases from dependency export objects, and the consumer does the
 same: `nanvm-harness::run(module, export, action)` reads or calls one named
 export and renders that one result as JSON
@@ -1744,7 +1744,7 @@ to string literals in those three files, then run the checkout's CLI for each
 table row:
 
 ```bash
-./dev.sh node fjs/module.mjs compile fjs/git/config/module.f.mjs /tmp/git-config.rs
+./dev.sh node fjs/fjs.mjs compile fjs/git/config/module.f.mjs /tmp/git-config.rs
 ```
 
 Use each candidate's path in place of `fjs/git/config/module.f.mjs`. The
@@ -1807,7 +1807,7 @@ being a module that compiled:
 
 ```sh
 for f in $(find fjs -name module.f.mjs -o -name module.f.js | sort); do
-  echo "$f|$(node fjs/module.mjs compile "$f" out.rs 2>&1 | head -1)"
+  echo "$f|$(node fjs/fjs.mjs compile "$f" out.rs 2>&1 | head -1)"
 done
 ```
 
@@ -1837,7 +1837,7 @@ is on hold and is not part of this completed MVP or a self-hosting prerequisite.
 
 - [x] Add the `.rs` branch to `fjs compile`: a generated Rust **module**
       exposing the complete export object (e.g.
-      `pub fn module<A: IVm>() -> Result<Any<A>, Any<A>>`), not a `main`.
+      `pub fn module() -> Result<Any, Any>`), not a `main`.
       The original literal/container walking skeleton has grown to include
       operators, calls and capturing functions; current coverage lives in
       the [parser](../fjs/compiler/parser/README.md),
@@ -1850,7 +1850,7 @@ is on hold and is not part of this completed MVP or a self-hosting prerequisite.
 - [x] Preserve named and optional default properties in the module result
       through EDAG, Rust and source output. `export const` is already
       supported; do not file its implementation again.
-- [x] Implement [named imports](../spec/modules/imports.md), selecting
+- [x] Implement [named imports](../spec/modules/imports/README.md), selecting
       properties from dependency export objects without discarding the object
       or requiring a default export.
 - [x] Prove the named-module compiler example in JavaScript, both EDAG

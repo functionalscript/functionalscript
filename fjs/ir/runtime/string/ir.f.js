@@ -15,16 +15,15 @@
  */
 
 import { l0, ref, string } from '../../l0/module.f.js'
-import { add, and, call, eq, false_, fn, if_, le, let_, n, ne, shr, trap, u, unseal } from '../../module.f.js'
+import {
+    add, and, call, codeUnit, code_unit_of, eq, extractsCodeUnits, false_, fn, if_, le, let_, n, ne, shr, trap, u, unseal,
+} from '../../module.f.js'
 import { defines, module as anyModule } from '../any/module.f.js'
 import { SCALAR, TAG2 } from '../box/module.f.js'
 import { allTags, patterns } from './short.f.js'
 
 /** Index type of L0 length/unit. */
 const index = u(31)
-
-/** UTF-16 unit. */
-const codeUnit = u(16)
 
 /** L0 String interface, for the long miss of length/unit. */
 export const stringImport = /** @type {NonNullable<(typeof l0)[number]>} */ (
@@ -93,41 +92,44 @@ const lengthBody = s => let_('b', unseal(s), b => if_(isShortBits(b),
 
 /**
  * Unit at `i` of a short tag's box: the empty string has none, a one-unit
- * string's is inline, and the others call this module's function for the tag.
+ * string's is a branded `s1x16` leaf, and the others call this module's
+ * marked extractor for the tag.
  *
  * @type {(tag: ShortTag, b: Term, i: Term) => Term}
  */
 export const unitOfTag = (tag, b, i) => tag === 'empty' ? call('self', 'oob', [])
-    : tag === 's1x16' ? if_(eq(i, n(0n)), and(shr(b, n(8n)), n(0xffffn)), call('self', 'oob', []))
+    : tag === 's1x16' ? if_(eq(i, n(0n)), code_unit_of(and(shr(b, n(8n)), n(0xffffn))), call('self', 'oob', []))
     : call('self', `unit_${tag}`, [b, i])
 
 /**
  * Unit at `i` of a short-string box, or the long import. Out of range traps
- * as L0's `unit` (`not an index`).
+ * as L0's `unit` (`not an index`). L0's plain `u(16)` is branded here: this
+ * body runs only inside a marked extractor.
  *
  * @type {(s: Term, i: Term) => Term}
  */
 const unitBody = (s, i) => let_('b', unseal(s), b => if_(isShortBits(b),
-    byTag(b, tag => unitOfTag(tag, b, i), call('String', 'unit', [s, i])),
-    call('String', 'unit', [s, i])))
+    byTag(b, tag => unitOfTag(tag, b, i), code_unit_of(call('String', 'unit', [s, i]))),
+    code_unit_of(call('String', 'unit', [s, i]))))
 
 /**
- * Unrolled unit at a fixed shift, mapped by `of`: compares `i` to each index
- * so the shift count stays a singleton below 64, and `beyond` past the last.
+ * Unrolled unit at a fixed shift, mapped by `of` then branded: compares `i`
+ * to each index so the shift count stays a singleton below 64, and `beyond`
+ * past the last. Used only inside marked `unit_*` extractors.
  *
  * @type {(b: Term, i: Term, shifts: readonly bigint[], mask: bigint, of: (bits: Term) => Term, beyond: Term) => Term}
  */
 export const unitOf = (b, i, shifts, mask, of, beyond) => {
     /** @type {(k: number) => Term} */
     const go = k => k === shifts.length ? beyond
-        : if_(eq(i, n(BigInt(k))), of(and(shr(b, n(shifts[Number(k)])), n(mask))), go(k + 1))
+        : if_(eq(i, n(BigInt(k))), code_unit_of(of(and(shr(b, n(shifts[Number(k)])), n(mask)))), go(k + 1))
     return go(0)
 }
 
 /**
  * The functions of the short path's units, which a module that answers
- * them holds: `oob`, the trap past the end, and the unit of each tag that
- * holds more than one, from its {@link fields}.
+ * them holds: `oob`, the trap past the end, and the marked extractor of
+ * each tag that holds more than one, from its {@link fields}.
  *
  * @type {Module['functions']}
  */
@@ -136,7 +138,8 @@ export const shortUnits = [
     ['oob', fn([], codeUnit, () => trap('not an index'))],
     ...fields.filter(([, shifts]) => shifts.length > 1).map(([tag, shifts, mask, of]) => /** @type {const} */ ([
         `unit_${tag}`,
-        fn([['b', u(64)], ['i', index]], codeUnit, (b, i) => unitOf(b, i, shifts, mask, of, call('self', 'oob', []))),
+        extractsCodeUnits(fn([['b', u(64)], ['i', index]], codeUnit, (b, i) =>
+            unitOf(b, i, shifts, mask, of, call('self', 'oob', [])))),
     ])),
 ]
 
@@ -163,7 +166,8 @@ export const module = {
         ...anyHooks,
         ...shortUnits,
         ['length', fn([['s', string]], index, s => lengthBody(s))],
-        ['unit', fn([['s', string], ['i', index]], codeUnit, (s, i) => unitBody(s, i))],
+        // Marked extractor: every arm brands with `code_unit_of`; export is CodeUnit.
+        ['unit', extractsCodeUnits(fn([['s', string], ['i', index]], codeUnit, (s, i) => unitBody(s, i)))],
     ],
     exports: ['length', 'unit'],
 }

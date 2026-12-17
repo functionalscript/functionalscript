@@ -11,6 +11,11 @@
  * Only the cases L1 throws so far are here. A case joins with its first
  * throw.
  *
+ * A static that NaNVM never threw for, as `Object.fromEntries`, throws what
+ * the common [runtime](../../../../js/runtime/module.f.js) throws, whose body
+ * its L1 body substitutes for: its entries, which the proof names, copy
+ * that text instead.
+ *
  * @module
  */
 
@@ -21,8 +26,17 @@ export const error = /** @type {const} */ ({
     bigintToNumber: 'TypeError: Cannot convert a BigInt value to a number',
     cannotConvertToPrimitive: 'TypeError: Cannot convert to primitive value',
     functionText: 'TypeError: Cannot convert a function to its text',
+    bigintUnsignedRightShift: 'TypeError: BigInts have no unsigned right shift, use >> instead',
     mixedNumericOperands: 'TypeError: Cannot mix BigInt and other types, use explicit conversions',
     notIterable: 'TypeError: value is not iterable',
     divisionByZero: 'RangeError: Division by zero',
     bigintTooLarge: 'RangeError: Maximum BigInt size exceeded',
+    negativeExponent: 'RangeError: Exponent must be non-negative',
+    inexactPower: 'RangeError: a power of numbers that is not exact is not in this slice',
+    numberToBigint: 'RangeError: The number cannot be converted to a BigInt because it is not an integer',
+    stringToBigint: 'SyntaxError: Cannot convert string to a BigInt',
+    inNotAnObject: 'in: not an object',
+    referenceMapKey: 'TypeError: a reference map key is an object or a function',
+    fromEntriesNotAnArray: 'Object.fromEntries: not an array',
+    fromEntriesEntry: 'Object.fromEntries: an entry is not an object',
 })

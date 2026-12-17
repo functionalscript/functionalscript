@@ -1,7 +1,5 @@
 # String Conversion
 
-**Status:** implemented
-
 ```js
 export default (...a) => [String(a[0]), String(42n), String([1, 2])];
 ```
@@ -32,7 +30,7 @@ including an operand, `String(x) + "!"`, or a base, `String(x).length`.
 `String()` is the empty-string literal, as in JavaScript.
 
 **`String` is a reserved word**, under the same
-[global-name rule](../../todo/2365-global-names.md) as `Number`. A module cannot
+global-name rule as `Number`. A module cannot
 bind it as a `const`, parameter or import, and it has no standalone value:
 `const f = String;` and `String.fromCharCode(65)` are compilation errors
 (`reserved word`). A key or property name remains ordinary,
@@ -52,18 +50,11 @@ other unrecognized computed key is.
 
 ## Examples
 
-The compiler demo has no programs for this page yet: its accepted and refused examples are a follow-up.
-
-The demo on this page runs [`sample.f.js`](./sample.f.js), this page's
-example as a function of one number — `String(exp)` of a number, a `bigint`,
-an array and a boolean — with every output `fjs compile` makes of it: the
-expression graph (EDAG), the Rust and the WebAssembly that Rust builds to.
-Its Run button calls the default export with `42` and `-0.5`, as JavaScript
-and as WebAssembly, and shows what each call returned or threw.
-
 ```js
 export default (...a) => [String(a[0]), String(42n), String([1, 2]), String(a[0] > 0)];
 ```
+
+Called with `42` it returns `["42", "42", "1,2", "true"]`; called with `-0.5`, `["-0.5", "42", "1,2", "false"]`.
 
 ## Reference
 

@@ -1108,6 +1108,7 @@ export const runNodeEffect = asyncRunAll({
     })),
     forever: () => new Promise(() => {}),
     now: async () => ok(now()),
+    homedir: () => io(async () => toPosix(os.homedir())),
     availableParallelism: () => io(async () => os.availableParallelism()),
     // `sandbox` and `catch` are every host's, and `randomInt` is the browser
     // page's too, so node spreads them rather than writing a second copy:
@@ -1167,7 +1168,6 @@ export const isBun = 'Bun' in globalThis
 const options = {
     args: process.argv.slice(2),
     env: process.env,
-    home: toPosix(os.homedir()),
     std: { stdout: process.stdout, stderr: process.stderr },
     testContext: isBun ? _wrapInlineTest(registerTest) : { test: registerTest },
     // this file is `fjs/effects/node/module.mjs` of the package it runs from

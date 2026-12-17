@@ -1,7 +1,5 @@
 # Shared Values, Constants
 
-**Status:** implemented
-
 ```js
 const port = 8080;
 const server = { "port": port, "host": "localhost" };
@@ -24,14 +22,8 @@ Initializers run from left to right and may read earlier bindings. Each target
 may also be a destructuring pattern. Required initializers still execute when
 their result is unused, and duplicate names and unsupported forward references
 retain their existing errors. Named exports use the same declaration list.
-There is no trailing comma. This increment covers statements; `let` lists and
-classic `for` header lists remain separate work.
-
-The syntax AST retains the written declaration group. Source resolution
-expands it into individual declarations before FAST normalization. The
-language designer `sergey-shandar` approved this desugaring in the
-[working session](https://chatgpt.com/local/01a19f43-23cd-76b0-9836-c24644dc8019),
-under DESIGN.md §12.
+There is no trailing comma. A `const` statement may be a declaration list; `let`
+lists and classic `for` header lists are not supported yet.
 
 JSON can only represent a tree, so a value used twice is written twice. Two
 copies are not one shared value: they take twice the space, they drift apart
@@ -55,8 +47,7 @@ written.
   `undefined`, `NaN` and `Infinity` are refused as well, although a
   JavaScript module may bind them, so that each denotes its value wherever a
   value stands ([numbers](../../values/numbers/README.md)). `Array`, `Boolean`, `Number`, `Object` and `String`
-  are also reserved under [global names](../../todo/2365-global-names.md), with no
-  standalone values: `Array` stands in [instance checks](../../operators/instanceof/README.md), `Number`
+  are also reserved, with no standalone values: `Array` stands in [instance checks](../../operators/instanceof/README.md), `Number`
   and `String` stand as [number](../../conversions/number/README.md) and
   [string](../../conversions/string/README.md) conversions, `Boolean` as the
   [boolean conversion](../../conversions/boolean/README.md), and `Object` and `Number` as the
@@ -81,7 +72,7 @@ written.
   implementation may reorder around it. The FunctionalScript and EDAG outputs
   keep what such a `const` computes, and the value outputs, which write only
   the value, still evaluate it and refuse the module when it fails
-  ([output](../../command-line/output.md)).
+  ([output](../../command-line/output/README.md)).
 - Every ordinary or exported `const`, and every `let`, comes after every
   `import` and before `export default`, when present
   ([module structure](../../modules/README.md)).
@@ -91,7 +82,7 @@ written.
 
 Sharing is a property of the *value*, not of the name, so what the compiler
 preserves is what the graph actually shares. A DataJS document writes it in
-[normalized form](../../datajs/README.md#normalized-form):
+normalized form:
 
 - a `const` referenced once is inlined into its single use;
 - an object or an array referenced more than once is emitted as a `const`,
@@ -124,21 +115,14 @@ FunctionalScript document shares one the same way:
 `const $0=()=>1;export default [$0,$0];`. Not every FunctionalScript
 document is in normalized form: a module with a named export, among others,
 gives what it computes more names than normalized form does
-([output](../../command-line/output.md)).
+([output](../../command-line/output/README.md)).
 
 See
 <https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Statements/const>.
 
 ## Examples
 
-The compiler demo offers the programs `constants` in [`module.f.js`](../module.f.js), each with its real output.
-
-The demo on this page runs [`sample.f.js`](./sample.f.js), this page's
-example as a function of one number — one `const` reached by two names:
-`dev` and `prod` are the same object — with every output `fjs compile` makes
-of it: the expression graph (EDAG), the Rust and the WebAssembly that Rust
-builds to. Its Run button calls the default export with `0` and `1`, as
-JavaScript and as WebAssembly, and shows what each call returned or threw.
+This page's example is a function of one number — one `const` reached by two names: `dev` and `prod` are the same object.
 
 ```js
 const port = 8080;
@@ -146,6 +130,8 @@ const server = { "port": port, "host": "localhost" };
 const config = { "dev": server, "prod": server };
 export default (...a) => [config.dev === config.prod, config.prod.port + a[0], config.dev.host];
 ```
+
+Called with `0` it returns `[true, 8080, "localhost"]`; called with `1`, `[true, 8081, "localhost"]`.
 
 ## Function groups
 
@@ -168,9 +154,6 @@ the same function as reading that sibling's binding. For example, with
 `const a = () => b; const b = () => a;`, both `a() === b` and `b() === a`
 are true. Functions of separately written identical definitions may compare
 equal or distinct.
-
-The language designer approved function groups in the
-[implementation request](https://chatgpt.com/local/6b09bd1d-d70c-83e8-ac35-915adb53201e).
 
 ## Reference
 

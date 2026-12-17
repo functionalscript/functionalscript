@@ -243,5 +243,10 @@ S2: counting host / NaNVM ABI accept short boxes; emit per variant.
    references pack a cell index as a dyn-ref, and the host supplies
    `kind_ref` / `dup_ref` / `drop_ref` / `same_ref`. Linking Any into
    programs (4e-2) and remeasure (4e-3) are done.
-3. **The `s` bit** (a static reference) stays unused until literals live
-   in a data segment.
+3. **The `s` bit** is bit 63. A static string has the tag `0xFFF9_0000_0000_0002`
+   and an eight-aligned data-segment address in bits 3–31. Its block starts
+   with a little-endian u32 code-unit count followed by UTF-16LE units.
+   `kind` answers string. `isRef` tests dynamic ownership, so `dup` and
+   `drop` skip it and neither free nor recount visits it. String reads take
+   its data address directly, including in debug builds. Strings compare by
+   value and never enter the identity-only `same` hook.

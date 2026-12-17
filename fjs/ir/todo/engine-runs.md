@@ -22,11 +22,10 @@ and that they move later, so that `proof.mjs` holds only effects in
 ### Proposal
 
 Give engine runs a kind of file of their own, named outside the host
-proofs that `js-only.mjs` finds, as
-[`l0/host/nanvm/nanvm.test.mjs`](../l0/host/nanvm/nanvm.test.mjs) is, and
-have CI run them by name, as it runs that one. The runs keep what they
-check today: that each module validates, that each function agrees with
-its twin, and, through NaNVM's test, the same on NaNVM's `.wasm`.
+proofs that `js-only.mjs` finds, as NaNVM's `nanvm.test.mjs` was until
+no-Rust 7e removed it, and have CI run them by name. The runs keep what
+they check today: that each module validates and that each function
+agrees with its twin.
 
 ### Tasks
 

@@ -1,7 +1,5 @@
 # Calls
 
-**Status:** implemented
-
 - A function is **called** as JavaScript calls one: `f(a, b)` with no
   receiver, and `o.m(a)` with `o` as the receiver. A call is a step after a
   value, as a property access is, and what a step applies to is everything
@@ -24,7 +22,7 @@
 
   A method call's property is the access's, but its key is judged by the
   call rule and not the read rule ([property access](../../property-access/README.md)): a
-  member function on `fjs/js/prototype`'s `prohibitedCalls` is a compilation
+  member function the compiler lists as a prohibited call is a compilation
   error, every other prototype name but `length` is a call the VM answers by
   the receiver's type, and the read of either stays refused. The represented
   interpreters and the native VM implement the admitted
@@ -34,24 +32,17 @@
   The graph outputs preserve a call: the EDAG carries its node, generated
   Rust runs it through nanvm-lib, and FunctionalScript writes `f(a)` or
   `a.b(c)`. JSON and DataJS output evaluate it and serialize its result,
-  provided the selected data contains no function ([output](../../command-line/output.md)).
+  provided the selected data contains no function ([output](../../command-line/output/README.md)).
 
 ## Examples
-
-The compiler demo has no programs for this page yet: its accepted and refused examples are a follow-up.
-
-The demo on this page runs [`sample.f.js`](./sample.f.js), this page's
-example as a function of one number — a call of a call, and a method call
-with a spread argument — with every output `fjs compile` makes of it: the
-expression graph (EDAG), the Rust and the WebAssembly that Rust builds to.
-Its Run button calls the default export with `1` and `3`, as JavaScript and
-as WebAssembly, and shows what each call returned or threw.
 
 ```js
 const add = (...x) => (...y) => x[0] + y[0];
 const o = { m: (...v) => [v.length, ...v] };
 export default (...a) => [add(a[0])(10), o.m(...[a[0], 4], 5)];
 ```
+
+Called with `1` it returns `[11, [3, 1, 4, 5]]`; called with `3`, `[13, [3, 3, 4, 5]]`.
 
 ## Reference
 

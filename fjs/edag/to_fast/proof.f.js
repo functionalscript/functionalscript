@@ -363,6 +363,66 @@ export const proof = {
         const recursion = assertOk(identityAnalysis(['=>', 1, [], ['()', ['self'], [['arg', 0]]]]))
         assertEq(functionFromAnalysis(recursion, /** @type {readonly ['#', number]} */ (recursion.root)[1]).body.statements[0][0], 'loop')
     },
+    // An argument a function reads past its `length` is a parameter past
+    // it, and the `length` is named beside them. A function with a rest
+    // array has no such parameter: the array starts at the `length`, and
+    // the argument is its element.
+    argumentsPastLength: () => {
+        /** @type {(graph: Exp) => FastFunction} */
+        const functionOf = graph => {
+            const a = assertOk(identityAnalysis(graph))
+            return functionFromAnalysis(a, /** @type {readonly ['#', number]} */ (a.root)[1])
+        }
+        /** @type {(graph: Exp, parameters: number, length: number | undefined, rest: boolean) => void} */
+        const shaped = (graph, parameters, length, rest) => {
+            const fn = functionOf(graph)
+            assertStructurallySame([fn.parameters.length, fn.length, fn.rest !== null], [parameters, length, rest])
+        }
+        /** @type {Exp} */
+        const late = ['=>', 1, [], ['[]', [['arg', 0], ['arg', 2]]]]
+        shaped(late, 3, 1, false)
+        roundTrip(late)
+        shaped(['=>', 0, [], ['arg', 0]], 1, 0, false)
+        roundTrip(['=>', 0, [], ['arg', 0]])
+        shaped(['=>', 2, [], ['arg', 0]], 2, undefined, false)
+        /** @type {Exp} */
+        const beside = ['=>', 1, [], ['[]', [['arg', 2], ['rest']]]]
+        shaped(beside, 1, undefined, true)
+        assertStructurallySame(fromFast(assertOk(toFast(beside))), ['=>', 1, [], ['[]', [['.', ['rest'], 1], ['rest']]]])
+        // its `option` counts parameters before the array, the `length`
+        // named beside them, and an argument past both is its element
+        /** @type {Exp} */
+        const optional = ['=>', 1, [], ['[]', [['arg', 2], ['rest']]], 2]
+        shaped(optional, 3, 1, true)
+        roundTrip(optional)
+        shaped(['=>', 0, [], ['rest'], 1], 1, 0, true)
+        roundTrip(['=>', 0, [], ['rest'], 1])
+        assertStructurallySame(fromFast(assertOk(toFast(['=>', 1, [], ['[]', [['arg', 1], ['arg', 3], ['rest']]], 1]))),
+            ['=>', 1, [], ['[]', [['arg', 1], ['.', ['rest'], 1], ['rest']]], 1])
+        // with no rest array to start, an `option` is refused
+        assertEq(assertError(toFast(['=>', 1, [], ['arg', 0], 2])), 'an option on a function without a rest array')
+        // a call of the function itself passes each parameter, and one it
+        // leaves out is `undefined` in the next round
+        /** @type {Exp} */
+        const counted = ['=>', 1, [], ['?:', ['arg', 0], ['()', ['self'], [['-', ['arg', 0], 1], ['+', ['arg', 1], 1]]], ['arg', 1]]]
+        shaped(counted, 2, 1, false)
+        roundTrip(counted)
+        assertStructurallySame(fromFast(assertOk(toFast(['=>', 1, [], ['?:', ['arg', 1], ['()', ['self'], [['arg', 1]]], ['arg', 0]]]))),
+            ['=>', 1, [], ['?:', ['arg', 1], ['()', ['self'], [['arg', 1], ['undefined']]], ['arg', 0]]])
+        // each member of a group has its own
+        const group = /** @type {const} */ (['group', [], [[1, ['[]', [['self', 1], ['arg', 1]]]], [0, ['[]', [['self', 0], ['arg', 0], ['rest']]]]]])
+        const members = /** @type {const} */ (['group', [], [[1, ['[]', [['self', 1], ['arg', 1]]]], [0, ['[]', [['self', 0], ['.', ['rest'], 0], ['rest']]]]]])
+        assertStructurallySame(assertOk(analysis(fromFast(assertOk(toFast(['[]', [['fn', group, 0], ['fn', group, 1]]]))))), assertOk(analysis(['[]', [['fn', members, 0], ['fn', members, 1]]])))
+        const a = assertOk(identityAnalysis(['fn', group, 0]))
+        const member = functionFromAnalysis(a, /** @type {readonly ['#', number]} */ (a.root)[1])
+        assertStructurallySame([member.parameters.length, member.length, member.rest], [2, 1, null])
+        // and its own `option`
+        const optionGroup = /** @type {const} */ (['group', [], [[1, ['[]', [['self', 1], ['arg', 1]]]], [0, ['[]', [['self', 0], ['arg', 0], ['rest']]], 1]]])
+        roundTrip(['[]', [['fn', optionGroup, 0], ['fn', optionGroup, 1]]])
+        const b = assertOk(identityAnalysis(['fn', optionGroup, 1]))
+        const second = functionFromAnalysis(b, /** @type {readonly ['#', number]} */ (b.root)[1])
+        assertStructurallySame([second.parameters.length, second.length, second.rest !== null], [1, 0, true])
+    },
     loops: () => {
         /** @type {(next: Exp) => Exp} */
         const call = next => ['()', ['self'], [next]]
@@ -610,7 +670,7 @@ export const proof = {
         }
     },
     admission: () => {
-        assertEq(assertError(toFast(['arg', 0])), 'invalid fixed parameter index or scope')
+        assertEq(assertError(toFast(['arg', 0])), 'invalid argument index or scope')
         const node = /** @type {const} */ (['[]', []])
         // a node of two scopes is a node of each, and is admitted
         assertOk(toFast(['[]', [node, ['=>', 0, [], node]]]))

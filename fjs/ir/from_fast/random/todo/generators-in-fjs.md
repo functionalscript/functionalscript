@@ -60,8 +60,9 @@ closure beside it, and the two agree because they were kept in step.
 
 - **`fjs/types/random` (or `fjs/ir/from_fast/random/rng`)** holds
   Mulberry32 as a pure step, `(seed: number) => readonly [float, seed]`,
-  with `pick` and `below` over it. It has a use outside this directory
-  the day a second seeded proof is written.
+  with `pick` and `below` over it. It has uses outside this directory
+  already: [one seeded sequence](../../../../types/todo/seeded-sequence.md)
+  lists the proofs that spell a generator of their own.
 - **`module.f.js` holds the generators**, each a function from a seed to
   a program and the seed after it. The grammar tables (`programAtoms`,
   `anySamples`, `literalSamples`, the operator lists) become data that

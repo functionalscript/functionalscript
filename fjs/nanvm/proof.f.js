@@ -632,7 +632,7 @@ const jsOnly = {
          * A shared value is established before any case, on both sides, so
          * one that must not be established is a contradiction — refused at
          * lowering, at any depth, rather than bound eagerly by the printer
-         * as a `let` whose initializer no `Any<A>` can hold.
+         * as a `let` whose initializer no `Any` can hold.
          */
         unreachedShared: () => sharedExp({ boom: unreached }),
         nestedUnreachedShared: () => sharedExp({ holder: [1, { boom: unreached }] }),

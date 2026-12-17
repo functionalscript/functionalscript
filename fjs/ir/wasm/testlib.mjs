@@ -8,11 +8,9 @@
  * The values cross as the WebAssembly JavaScript API passes them: an `i32` as
  * a `number` and an `i64` as a `bigint`, both read as two's complement, so a
  * value of an unsigned range comes back by its bits, and a `bool` as `0` or
- * `1`. A value of `any` is a handle that the [counting
- * host](../l0/host/count/module.mjs) of the `fjs:l0` imports reads, and so
- * does the [host](../native/host/module.mjs) of the `fjs:l1-native`
- * imports: each call has hosts of its own, whose first cells hold the
- * call's values of `any` in the order of the parameters. A parameter that
+ * `1`. A value of `any` is a handle that the [jsTestHost
+ * host](../host/js/module.mjs) of the `fjs:l0` imports reads: each call
+ * has hosts of its own, whose first cells hold the call's values of `any` in the order of the parameters. A parameter that
  * owns its argument gets a `dup` of it, so that the caller keeps its own,
  * and a value of `any` that a call answers is the caller's, so the proof
  * reads it and drops it. A result of `unit` is no value: the JavaScript
@@ -45,55 +43,25 @@
 import { assert, assertNotNullish } from '../../asserts/module.f.js'
 import { write } from '../../media/wasm/binary/write/module.f.js'
 import { check } from '../check/module.f.js'
-import { linkedHeapHostNames } from '../from_fast/link/module.f.js'
-import { counting } from '../l0/host/count/module.mjs'
+import { linkedAnyEntryNames, linkedAnyHostNames, linkedHeapHostNames } from '../from_fast/link/module.f.js'
+import { exportOf, isIrFunction, isIrValueBits } from '../host/js/module.mjs'
+import { jsTestHost } from '../host/js/test/module.mjs'
+import { isProgram, loadAdmitting } from '../l0/host/load.mjs'
 import { fits, isOwn } from '../module.f.js'
-import { host as nativeHost } from '../native/host/module.mjs'
+import { emitA } from '../runtime/string/short.f.js'
 import { emit } from './module.f.js'
 import { layoutOf } from './layout.mjs'
 
 export { layoutOf }
 
 /**
- * The host that `run` makes for each call: the counting host, unless
- * `onHost` gives another for a while.
+ * The host that `run` makes for each call, and that a proof that makes its
+ * modules itself asks for: the JavaScript host. `scratch` is the bytes past
+ * the data segment that `fjs.layout` reserves for `Words.scratch`.
  *
- * @type {(values: readonly unknown[], data?: number, entries?: number) => Counting}
+ * @type {(values: readonly unknown[], data?: number, entries?: number, scratch?: number) => Counting}
  */
-let host = counting
-
-/** How many hosts `run` has made since `onHost` began. */
-let made = 0
-
-/**
- * Runs `f` with `run` making its hosts with `h`, as the [NaNVM
- * host](../l0/host/nanvm/module.mjs) does, and answers how many it made.
- *
- * @type {(h: (values: readonly unknown[], data?: number, entries?: number) => Counting, f: () => void) => number}
- */
-export const onHost = (h, f) => {
-    const before = host
-    host = (values, data, entries) => {
-        made += 1
-        return h(values, data, entries)
-    }
-    made = 0
-    try {
-        f()
-        return made
-    } finally {
-        host = before
-    }
-}
-
-/**
- * A host that `run` would make now, for a proof that makes its modules
- * itself: the counting host, or the one that `onHost` gives, which counts
- * it among those that `run` made.
- *
- * @type {(values: readonly unknown[], data?: number, entries?: number) => Counting}
- */
-export const hostOf = (values, data, entries) => host(values, data, entries)
+export const hostOf = (values, data = 0, entries = 0, scratch = 0) => jsTestHost(values, data, entries, emitA, scratch)
 
 /** @type {(v: _Value) => v is _Any} */
 const isAny = v => typeof v === 'object'
@@ -113,11 +81,14 @@ const toHost = (t, v) =>
 /**
  * A result of `t`, as the JavaScript API gives it, read back. A value of
  * `any` is a handle that the caller owns: the host reads its value, and the
- * caller drops it. `unit` is no value, so the API gives `undefined`.
+ * caller drops it, once `give` says so: a function of the IR's that the
+ * value holds is the host's while the caller holds the handle (no-Rust
+ * 7c2b), so a caller that calls one gives the handle back after it.
+ * `unit` is no value, so the API gives `undefined`.
  *
- * @type {(t: Type, v: unknown, h: Counting) => _Value}
+ * @type {(t: Type, v: unknown, h: Counting, give?: (handle: bigint) => void) => _Value}
  */
-const fromHost = (t, v, h) => {
+const fromHost = (t, v, h, give = h.imports.drop) => {
     if (t[0] === 'sum') { return v === 1 }
     if (t[0] === 'product') {
         assert(t[1].length === 0, t)
@@ -126,8 +97,8 @@ const fromHost = (t, v, h) => {
     }
     if (t[0] === 'sealed') {
         assert(typeof v === 'bigint', v)
-        const any = h.read(v)
-        h.imports.drop(v)
+        const any = h.take(v)
+        give(v)
         return { any }
     }
     if (t[0] !== 'int') {
@@ -218,6 +189,20 @@ const givenIn = values => new Set(values.flatMap(v => Array.isArray(v) ? [v, ...
     : []))
 
 /**
+ * What of `values` a module must answer as the very value it was given,
+ * once the loader admitted them as `boxes`: all of a value that stays the
+ * host's own (a module with no IR objects), and of one admitted into the
+ * IR heap only its functions, which stay the host's; an admitted array or
+ * object is a copy, equal but not the same.
+ *
+ * @type {(values: readonly unknown[], boxes: readonly bigint[]) => ReadonlySet<unknown>}
+ */
+const admittedGiven = (values, boxes) => new Set(values.flatMap((v, k) => {
+    const all = [...givenIn([v])]
+    return isIrValueBits(boxes[k]) ? all.filter(x => typeof x === 'function') : all
+}))
+
+/**
  * The pairs of functions that `sameHeld` met since `run` last probed them:
  * a module's function and its twin's, which agree where they agree on
  * each of the `probes`, after the call's cells are checked.
@@ -233,12 +218,15 @@ const probes = [[], [1], ['a', 2], [[3], { b: 4 }]]
  * Calls each pair of functions that `pending` holds on each of the probes,
  * and asserts that both answer the same value, or both throw the same
  * value or error, to the depth of three functions that answer functions.
+ * It answers whether a call threw: a throw leaves the counts that the host
+ * holds to the host's `recover`, as a throw of the call that `run` makes does.
  *
- * @type {(context: unknown, depth?: number) => void}
+ * @type {(context: unknown, depth?: number) => boolean}
  */
 const probe = (context, depth = 0) => {
     const pairs = pending
     pending = []
+    let threw = false
     for (const [a, b] of pairs) {
         for (const xs of probes) {
             /** @type {(f: Function) => readonly ['ok' | 'threw', unknown]} */
@@ -251,14 +239,17 @@ const probe = (context, depth = 0) => {
             }
             const got = outcomeOf(a)
             const expected = outcomeOf(b)
-            const given = givenIn(xs)
+            threw = threw || got[0] === 'threw'
+            // a function of the IR's copies what it is given (D9), so only a host's function answers the very values
+            const given = isIrFunction(a) ? new Set() : givenIn(xs)
             assert(got[0] === expected[0] && (got[0] === 'ok'
                 ? sameHeld(given)(got[1], expected[1])
                 : throwsAs(given)({ any: got[1] }, { any: expected[1] })), [context, 'a function that the call answers', xs, got, expected])
         }
         assert(depth < 3 || pending.length === 0, [context, 'functions that answer functions too deep'])
-        probe(context, depth + 1)
+        threw = probe(context, depth + 1) || threw
     }
+    return threw
 }
 
 /**
@@ -330,9 +321,9 @@ const outcome = (f, h) => {
     try {
         return ['ok', f()]
     } catch (e) {
-        if (h.has_thrown() === 0) { return ['trapped', h.trap === undefined ? e : h.trap(e)] }
+        if (h.has_thrown() === 0) { return ['trapped', e] }
         const t = h.thrown()
-        const any = h.read(t)
+        const any = h.take(t)
         h.imports.drop(t)
         return ['threw', { any }]
     }
@@ -387,38 +378,61 @@ export const run = (m, twins, inputs, abandons = []) => {
     const bytes = new Uint8Array(write(emit(checked)))
     assert(WebAssembly.validate(bytes))
     const compiled = new WebAssembly.Module(bytes)
-    const { data, entries } = layoutOf(compiled)
+    const loaded = loadAdmitting((values, { data, scratch, entries }) => isProgram(compiled)
+        ? jsTestHost(values, data, entries, emitA, scratch)
+        : hostOf(values, data, entries, scratch))
     for (const name of checked.exports) {
         const candidate = twins[name]
-        if (candidate === undefined && linkedHeapHostNames.includes(name)) { continue }
+        if (candidate === undefined
+            && (linkedHeapHostNames.includes(name) || linkedAnyHostNames.includes(name) || linkedAnyEntryNames.includes(name))) { continue }
         const [, { params, result, fails }] = assertNotNullish(checked.functions.find(([k]) => k === name))
         const twin = assertNotNullish(candidate, name)
         for (const xs of inputs[name] ?? product(params.map(([, t]) => edges(t)))) {
             const values = xs.flatMap(v => isAny(v) ? [v.any] : [])
-            const h = host(values, data, entries)
-            const { exports } = new WebAssembly.Instance(compiled, { 'fjs:l0': h.imports, 'fjs:l1-native': h.native ?? nativeHost(h.read, h.own, h.fail) })
+            // the inputs are admitted into the program's IR heap, as the loader admits a program's (D9, no-Rust
+            // 7e5): a copy, so a result that answers one is equal to it, not the same host value; a function of
+            // the host's stays its own
+            const { exports, host: h, first: boxes } = loaded(compiled, values)
+            const irDup = /** @type {((b: bigint) => bigint) | undefined} */ (exportOf(exports, 'any', 'host_dup'))
             const { init } = exports
-            if (typeof init === 'function') { init() }
-            h.keep()
             const f = exports[name]
             assert(typeof f === 'function', name)
             /** @type {(v: _Value, k: number) => unknown} */
             const arg = (v, k) => {
                 if (!isAny(v)) { return toHost(params[k][1], v) }
-                const handle = h.first[xs.slice(0, k).filter(isAny).length]
+                const handle = boxes[xs.slice(0, k).filter(isAny).length]
                 // a parameter that owns its argument takes a count of its own, and the caller keeps the one it holds
-                return isOwn(params[k]) ? h.imports.dup(handle) : handle
+                if (!isOwn(params[k])) { return handle }
+                return isIrValueBits(handle) ? assertNotNullish(irDup, 'any.host_dup')(handle) : h.imports.dup(handle)
             }
-            const args = xs.map(arg)
-            const got = outcome(() => fromHost(result, f(...args), h), h)
-            const expected = expect(() => twin(xs))
-            assert(agrees(givenIn(values))(got, expected), [name, xs, got, expected])
-            assert(got[0] === 'ok' || fails, [name, xs, 'cannot fail, and it did'])
-            const open = h.builders().map(b => `builder ${b}`)
-            const abandoned = got[0] === 'ok' ? [] : [...h.recover().map(([k, count]) => `${k}:+${count}`), ...open]
-            assert(got[0] !== 'threw' || abandoned.length === 0 || abandons.includes(name), [name, xs, 'a throw abandoned', abandoned.join()])
-            const cells = [...h.live().map(([k, count]) => `${k}:${count}`), ...(got[0] === 'ok' ? open : [])].join()
-            assert(cells === '', [name, xs, cells])
+            /** @type {() => string} */
+            const once = () => {
+                const args = xs.map(arg)
+                /** The handles of the results, given back once their values are compared. @type {bigint[]} */
+                const held = []
+                const got = outcome(() => fromHost(result, f(...args), h, v => { held.push(v) }), h)
+                const expected = expect(() => twin(xs))
+                assert(agrees(admittedGiven(values, boxes))(got, expected), [name, xs, got, expected])
+                // the functions that the result holds are called while the host still holds it
+                const probeThrew = probe([name, xs])
+                for (const v of held) { h.imports.drop(v) }
+                if (probeThrew && got[0] === 'ok') { h.recover() }
+                assert(got[0] === 'ok' || fails, [name, xs, 'cannot fail, and it did'])
+                const open = h.builders().map(b => `builder ${b}`)
+                const abandoned = got[0] === 'ok' ? [] : [...h.recover().map(([k, count]) => `${k}:+${count}`), ...open]
+                assert(got[0] !== 'threw' || abandoned.length === 0 || abandons.includes(name), [name, xs, 'a throw abandoned', abandoned.join()])
+                return [...h.live().map(([k, count]) => `${k}:${count}`), ...(got[0] === 'ok' ? open : [])].join()
+            }
+            const first = once()
+            // A call may leave a new cell that a constant keeps from then on: the NaNVM copy of an IR function or
+            // container that the constant holds, made at its first crossing and the same at each later one
+            // (functions.md, choice 3). The same call again must then leave every cell as it found it, so a cell
+            // that each call leaves still shows, and a module with no constant, no `init`, keeps no such cell.
+            if (first !== '') {
+                assert(typeof init === 'function', [name, xs, 'leaves cells and has no constant to keep them', first])
+                h.keep()
+                assert(once() === '', [name, xs, first])
+            }
             probe([name, xs])
         }
     }

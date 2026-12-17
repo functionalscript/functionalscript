@@ -25,8 +25,8 @@ Use the existing platform job names and the exact tool and image pins in
 
 This allocation concerns the source and platform checks. The dedicated
 `package` consumer remains an additional job: it downloads the tarball built
-by `node`. If consolidation removes `node`, assign that production step to its
-replacement and update `package.needs` with it.
+by the `pack` job, which is a producer rather than a test job and is not one
+of the six.
 
 | Job | Rust targets | Pure FJS | JS effects and host adapters | TypeScript |
 | --- | --- | --- | --- | --- |
@@ -153,9 +153,9 @@ duration; it does not require an additional job.
       coverage and the existing WASM checks.
 - [ ] Retain compile validation, formatting and generation/drift checks in the
       six jobs.
-- [ ] Preserve the dedicated package consumer and assign its tarball producer
-      and `needs` dependency within the new source layout; keep the broader
-      installation-testing investigation in `built-package-checks.md`.
+- [ ] Preserve the dedicated package consumer and its `pack` producer; keep
+      the broader installation-testing investigation in
+      `built-package-checks.md`.
 - [ ] Update workflow proofs and Smart CI cache classification for the new
       check ownership.
 - [ ] Measure the resulting jobs and adjust timeouts where needed.

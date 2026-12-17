@@ -105,6 +105,15 @@ allocations as required bindings, as described below. This preserves their
 observable identity and evaluation behavior but can add required graph anchors;
 it does not extend the raw graph/hash round-trip domain.
 
+A function has a parameter for every argument it reads: `['arg', N]` at or
+past the function's `length` is parameter `N` all the same, and the function
+names its `length` beside its parameters. A function that also reads `['rest']`
+has its `length` parameters and the ones its `option` counts, the rest array
+after them, and an argument past those is the array's element
+`N - length - option`; a graph that reads one is outside the exact round-trip
+domain below. A call of the function itself passes every parameter, so one it
+omits is written `undefined`.
+
 The exact graph round-trip domain uses canonical capture layouts and canonical
 binding reads. FAST references name bindings by number, and `fromFast`
 constructs one `arg`, `rest`, `frame` or `self` read node per binding identity.

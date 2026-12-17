@@ -13,6 +13,7 @@
  * @import { AstImport } from '../../compiler/ast/types.ts'
  * @import { Block } from '../../js/ast/types.ts'
  * @import { Signature } from '../types.ts'
+ * @import { StringMap } from '../../types/object/types.ts'
  */
 
 import { error, ok } from '../../types/result/module.f.js'
@@ -145,8 +146,15 @@ export const l1Arith = {
     divide: signature(any2, any),
     remainder: signature(any2, any),
     number: signature([['v', any]], f64),
+    bigInt: signature([['v', any]], any),
     shiftRight: signature(any2, any),
     bitwiseAnd: signature(any2, any),
+    bitwiseOr: signature(any2, any),
+    bitwiseXor: signature(any2, any),
+    shiftLeft: signature(any2, any),
+    unsignedShiftRight: signature(any2, any),
+    exponentiate: signature(any2, any),
+    bitwiseNot: signature([['a', any]], any),
     negate: signature([['a', any]], any),
     lessThan: signature(any2, bool),
     greaterThan: signature(any2, bool),
@@ -306,6 +314,56 @@ export const l1Methods = {
 }
 
 /**
+ * The signatures of the language's helpers that L1 has a body for, which a
+ * program binds the helper to, called or read as a value: `entry` answers
+ * a value of `any`, `hasEntry` a boolean; and those that `refMap`'s calls
+ * read and set a map's trie with, each a value of `any`.
+ *
+ * @type {Readonly<Record<string, Signature>>}
+ */
+export const l1Helpers = {
+    entry: signature([['o', any], ['k', any]], any),
+    hasEntry: signature([['o', any], ['k', any]], bool),
+    inOperator: signature([['k', any], ['o', any]], bool),
+    refMapRead: signature([['root', any], ['key', any]], any),
+    refMapWrite: signature([['root', any], ['key', any], ['value', any]], any),
+}
+
+/**
+ * The signatures of the statics that L1 has a body for, which a program
+ * binds the static to, called or read as a value: each takes and answers
+ * values of `any`, but the number tests, which answer booleans, and the
+ * `Math` rows, which answer floats; `Math.max`, `Math.min` and
+ * `String.fromCharCode` take their arguments as an array; and the common
+ * runtime's `tryFold`, the node of a fold.
+ *
+ * @satisfies {StringMap<Signature>}
+ */
+export const l1Statics = {
+    objectKeys: signature([['o', any]], any),
+    objectValues: signature([['o', any]], any),
+    objectEntries: signature([['o', any]], any),
+    objectFromEntries: signature([['v', any]], any),
+    objectIs: signature(any2, bool),
+    numberIsFinite: signature([['v', any]], bool),
+    numberIsNaN: signature([['v', any]], bool),
+    numberIsInteger: signature([['v', any]], bool),
+    numberIsSafeInteger: signature([['v', any]], bool),
+    mathAbs: signature([['v', any]], f64),
+    mathTrunc: signature([['v', any]], f64),
+    mathSqrt: signature([['v', any]], f64),
+    mathClz32: signature([['v', any]], f64),
+    mathImul: signature([['a', any], ['b', any]], f64),
+    mathLog2: signature([['v', any]], f64),
+    mathFloor: signature([['v', any]], f64),
+    mathCeil: signature([['v', any]], f64),
+    mathMax: signature([['args', any]], f64),
+    mathMin: signature([['args', any]], f64),
+    fromCharCode: signature([['args', any]], any),
+    tryFold: signature([['step', any], ['complete', any], ['source', any], ['initial', any]], any),
+}
+
+/**
  * The signatures of every export of L1, which slice 10c lowers as one
  * module over its error table: the subjects of the slices before it, with
  * `toIterable` answering an array as 8b has it, and `toPropertyKey`, the
@@ -321,5 +379,7 @@ export const l1Whole = {
     ...l1Get,
     ...l1Arith,
     ...l1Methods,
+    ...l1Helpers,
+    ...l1Statics,
     toPropertyKey: signature([['v', any]], any),
 }

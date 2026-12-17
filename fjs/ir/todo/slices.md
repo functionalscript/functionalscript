@@ -347,8 +347,8 @@ Owner chose option A on each of four choices.
     of the captures that read values of the function around it, boxed;
     the code reads each by L0's new `frame(self, i)`, each parameter as an
     item of `#args`, `undefined` past its length, and each other capture
-    as what it stands for in the module. A function that is only called
-    stays inlined. A function read as a value is one value at each read,
+    as what it stands for in the module. A nonrecursive local that is
+    only called stays inlined. A function read as a value is one value at each read,
     as JavaScript's `===` tells: one that a function defines is made where
     it is defined, and one of the module that it does not export is a
     constant of the module that `init` makes. The emitter exported the table as `table`, and the
@@ -359,9 +359,12 @@ Owner chose option A on each of four choices.
     JavaScript, by random closure programs, and by the judge, which calls
     a function that a call answers on probes beside its twin. A function
     value has no text yet (the owner chose no text for now, 2026-11-20),
-    and one that calls itself, other than as a loop, and an export as a
-    value are refused. A module function that calls itself is lowered
-    since #4059, as [After slice 12](#after-slice-12) says.
+    and exports and function groups as values remain refused.
+    A recursive module helper keeps its direct call target (#4059) and
+    uses its shared closure when read as a value (#4613). A recursive
+    local instead calls through the closure made at its definition.
+    Its lifted code reads the current function from the borrowed
+    `#self` parameter. The frame needs no reference to itself.
   - [x] **11c. Spread** (#4028). Spread in array and object literals and in
     arguments, and rest parameters: in a program, L1's `toIterable` or
     `objectSpread` of each spread, then Containers' builder of every item,
@@ -371,33 +374,33 @@ Owner chose option A on each of four choices.
     Proved by the programs of [`spreads.f.js`](../from_fast/spreads.f.js)
     against JavaScript and by random spread programs.
 - [x] **NaNVM's `.wasm`** (12) in place of the JavaScript host.
-  - [x] **12a. NaNVM as the host** (#4035). [`nanvm/l0-wasm`](../../../nanvm/l0-wasm/src/lib.rs)
+  - [x] **12a. NaNVM as the host** (#4035). `nanvm/l0-wasm` (retired in S7)
     builds NaNVM's L0 ABI as a `.wasm` that exports `fjs:l0` by its
     names, its memory, and `reserve(size)`, which gives the loader a
     region for a module's data segments. The
-    [NaNVM host](../l0/host/nanvm/module.mjs) has the counting host's
+    NaNVM host has the counting host's
     shape: it passes NaNVM's exports to the module as they are, makes
     Any's constants and `data_base`, and runs a code index through an
     adapter module, a `call_indirect` into a table that the loader
     filled from the module's `table` until 12d. Every module of the emitter's, the
     lifetime pass's, FAST's and the random host proofs runs on it too, in
-    [`nanvm.test.mjs`](../l0/host/nanvm/nanvm.test.mjs), which CI runs
+    `nanvm.test.mjs`, which CI runs
     after it builds the `.wasm`; L1's native rows are still JavaScript's.
   - [x] **12b. A misuse's text** (#4041). NaNVM's `.wasm` traps bare under
     `panic=abort`, so a panic hook keeps what the panic said, and
     `trap_text_length` and `trap_text_into` give its units through
     memory. The hook also ends the change of NaNVM's state that the panic
     stopped, so the host goes on to `has_thrown` and `recover`.
-    The [NaNVM host](../l0/host/nanvm/module.mjs)'s `trap` reads them: the judge
+    The NaNVM host's `trap` reads them: the judge
     then compares a misuse's reason on NaNVM, `l0.unit: not an index` say,
     as it does on the counting host. `enter` forgets an earlier text.
   - [x] **12c. Native rows in Rust** (#4038). The eleven `fjs:l1-native`
-    functions are [Rust in NaNVM](../../../nanvm/lib/src/l0/abi/native.rs),
+    functions were Rust in NaNVM (`nanvm/lib/src/l0/abi/native.rs`, retired in S7),
     over its handles and computed by its own operators, and
     `nanvm/l0-wasm` exports them by their names, so the NaNVM host passes
     them to a module in place of JavaScript's. A broken precondition traps
     with L1's text; a bigint division by zero throws NaNVM's `RangeError`.
-    [`nanvm.test.mjs`](../l0/host/nanvm/nanvm.test.mjs) compares them with
+    `nanvm.test.mjs` compares them with
     JavaScript on random floats, texts and bigints.
   - [x] **12d. The imported table** (#4043). As
     [L0 design §5](../../../doc/sasha-gil/wasm/l0-design.md#5-memory-and-table-made-by-the-loader-imported-by-both-modules)

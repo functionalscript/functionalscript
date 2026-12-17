@@ -36,8 +36,10 @@ import { assert, assertNotNullish } from '../../../asserts/module.f.js'
 import { toArray } from '../../../types/list/alt/module.f.js'
 import { pushAll } from '../../../types/stack_walk/module.f.js'
 import { _freshSelfFrom, normalizeLazyReturnsFrom } from '../memo/module.f.js'
+import { _inlineLoop, _inlineOnce, _inlineOnceIn } from './inline/module.f.js'
 import { _immutableJoin } from './joins/module.f.js'
 import { _recoverOnePassJoin } from './one_pass/module.f.js'
+import { returningRoot } from '../../../edag/from_fast/loop/module.f.js'
 import { generate } from '../../../types/array/generate/module.f.js'
 import { empty as emptyMap, mapGet, mapSet } from '../../../types/map/module.f.js'
 import { fromValues as setFromValues, values as setValues } from '../../../types/set/module.f.js'
@@ -330,8 +332,21 @@ const values = (prepareValue, input, context, snapshots = []) => {
     return each(0, context.next, null)
 }
 
+/** The context of a function prepared alone, for its code or for its text. @type {(value: NormalFunction, text: boolean) => _Context} */
+const alone = (value, text) => {
+    const summary = flows(['function', value])
+    return { sourceLoops: false, sourceBranchTarget: null, flows: summary, owner: null, next: assertNotNullish(mapGet(summary, value)).next, memos: [], loops: [], yields: null, reads: [], slots: [], text }
+}
+
 /** @type {(prepareBlock: _BlockTask, prepareValue: _ValueTask, input: NormalFunction, context: _Context) => _Task<_Prepared<PreparedFunction> & { readonly statements: readonly Statement[] }>} */
-const functionValue = (prepareBlock, prepareValue, input, context) => call(() => {
+const functionValue = (prepareBlock, prepareValue, source, context) => call(() => {
+    // A function that took in what one it captured did answers with the
+    // text it had: the function it was, prepared alone as function text is.
+    const own = context.text ? undefined : source.text
+    const text = own === undefined ? {} : { text: run(functionValue(prepareBlock, prepareValue, own, alone(own, true))).value }
+    // A loop helper a source function calls once, at its exit, is its own
+    // loop. Code preparation has inlined every function of one use already.
+    const input = context.sourceLoops ? _inlineLoop(source) : source
     // One count runs through a preparation: the fresh self, the memo cells
     // and the two joins' continuations are numbered from this region's
     // count, and its slots after them.
@@ -340,12 +355,16 @@ const functionValue = (prepareBlock, prepareValue, input, context) => call(() =>
     /** @type {NormalFunction} */
     const logical = { ...fresh, body: lazy }
     const joined = _immutableJoin(logical, afterLazy)
-    const value = _recoverOnePassJoin(joined, context.sourceLoops, afterLazy + 1)
+    const recovered = _recoverOnePassJoin(joined, context.sourceLoops, afterLazy + 1)
+    // A source function returning its last loop's result at once writes that
+    // loop terminal: its exits return. A `for…of` keeps its own spelling.
+    const value = context.sourceLoops && forOfLoopOf(recovered.body, recovered.body.statements.length - 2) === null
+        ? returningRoot(recovered) ?? recovered : recovered
     const normalized = value.body
     const root = normalized.statements.at(-1)
     const sourceBranchTarget = context.sourceLoops && value.parameters.length === 0 && value.rest !== null
         && root !== undefined && root[0] === 'loop' ? root[1].target : null
-    const summary = normalized === input.body ? context.flows : flows(['block', normalized], context.flows)
+    const summary = normalized === source.body ? context.flows : flows(['block', normalized], context.flows)
     /** @type {_Context} */
     const local = { ...context, flows: summary, next: Math.max(afterLazy + 2, assertNotNullish(mapGet(summary, normalized)).next) }
     return bind(values(prepareValue, value.captures.map(capture => capture.value), local), prepared => {
@@ -358,7 +377,10 @@ const functionValue = (prepareBlock, prepareValue, input, context) => call(() =>
         const completed = context.sourceLoops && !assertNotNullish(mapGet(summary, normalized)).normal
             && body.value.exit[0] === 'yield'
             ? { ...body.value, exit: /** @type {Exit} */ (['return', value.target, result]) } : body.value
-        return done({ value: { ...value, captures, body: completed }, statements: prepared.statements, next: body.next })
+        // field by field: the normalized function may carry the one its
+        // text is written from, which is not this prepared function's
+        const { group, target, parameters, length, rest, self } = value
+        return done({ value: { ...group === undefined ? {} : { group }, target, parameters, ...length === undefined ? {} : { length }, rest, self, captures, body: completed, ...text }, statements: prepared.statements, next: body.next })
     })
     })
 })
@@ -844,9 +866,11 @@ const standaloneValue = prepareValueWith(prepareBlock)
  * introduce another state component. Other consumers keep independent slots.
  * @type {(block: NormalBlock, options?: { readonly sourceLoops?: boolean }) => Block}
  */
-export const prepare = (block, { sourceLoops = false } = {}) => {
+export const prepare = (source, { sourceLoops = false } = {}) => {
+    // A function the block defines and uses once is no function of code output.
+    const block = sourceLoops ? source : _inlineOnceIn(source)
     const summary = flows(['block', block])
-    return run(prepareBlock(block, { sourceLoops, sourceBranchTarget: null, flows: summary, owner: null, next: assertNotNullish(mapGet(summary, block)).next, memos: [], loops: [], yields: null, reads: [], slots: [] })).value
+    return run(prepareBlock(block, { sourceLoops, sourceBranchTarget: null, flows: summary, owner: null, next: assertNotNullish(mapGet(summary, block)).next, memos: [], loops: [], yields: null, reads: [], slots: [], text: false })).value
 }
 
 /**
@@ -855,7 +879,7 @@ export const prepare = (block, { sourceLoops = false } = {}) => {
  * is prepared as a value in that containing region via {@link prepare}.
  * @type {(value: NormalFunction) => PreparedFunction}
  */
-export const prepareFunction = value => {
-    const summary = flows(['function', value])
-    return run(functionValue(prepareBlock, standaloneValue, value, { sourceLoops: false, sourceBranchTarget: null, flows: summary, owner: null, next: assertNotNullish(mapGet(summary, value)).next, memos: [], loops: [], yields: null, reads: [], slots: [] })).value
+export const prepareFunction = source => {
+    const value = _inlineOnce(source)
+    return run(functionValue(prepareBlock, standaloneValue, value, alone(value, false))).value
 }

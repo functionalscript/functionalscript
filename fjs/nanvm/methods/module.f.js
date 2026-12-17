@@ -37,10 +37,11 @@
  */
 
 import { allowedCalls, prohibitedCalls, prototypeNames, prototypes } from '../../js/prototype/module.f.js'
+import { typedMembers } from '../../js/runtime/module.f.js'
 import { entry } from '../../types/object/entry/module.f.js'
 import { statics } from '../../js/static/module.f.js'
 import { _runtimeOnly } from '../../edag/host/method/module.f.js'
-import { stringLiteral } from '../../media/rust/module.f.js'
+import { snakeCase, stringLiteral } from '../../media/rust/module.f.js'
 import { constSlice, generatedHeader } from '../../media/rust/item/module.f.js'
 import { mapOk, okList, unwrap } from '../../types/result/module.f.js'
 
@@ -122,6 +123,16 @@ const pairRow = ([type, method]) =>
     mapOk((/** @type {readonly string[]} */ [t, m]) => `(${t}, ${m})`)(okList([stringLiteral(type), stringLiteral(method)]))
 
 /**
+ * A `(type, name)` pair whose name is the VM's own descriptor of it, which
+ * every allowed call has in `fjs/nanvm/known_strings`: a key is compared
+ * with the descriptor, never with its text.
+ *
+ * @type {(pair: readonly[string, string]) => Result<string, unknown>}
+ */
+const knownRow = ([type, method]) =>
+    mapOk((/** @type {string} */ t) => `(${t}, &known_strings::${snakeCase(method).toUpperCase()})`)(stringLiteral(type))
+
+/**
  * A static path as a Rust slice of string literals, or the refusal of a key
  * Rust cannot spell.
  *
@@ -163,7 +174,29 @@ export const generate = () => {
     return [
         generatedHeader('`npm run gen` from `fjs/nanvm/methods/module.f.js`', 'change the pending list there and regenerate'),
         '',
-        unwrap(constSlice('Admitted pairs whose ordinary member resolution requires a runtime implementation.', 'RUNTIME_ONLY', '(&str, &str)', runtimeOnly, pairRow)),
+        'pub mod member_functions {',
+        '    use super::super::{MemberFunction, common, descriptor, method, number, string};',
+        '    use crate::vm::known_strings;',
+        '',
+        ...allowedCalls.flatMap(name => {
+            const id = snakeCase(name)
+            const key = id.toUpperCase()
+            const isToString = name === 'toString'
+            const slots = r.answered.filter(([, n]) => n === name).map(([type]) => {
+                const slot = type.toLowerCase()
+                const body = `${slot}_${id}`
+                const adapter = entry(typedMembers, body) !== undefined ? `common::${body}`
+                    : isToString ? 'descriptor::to_string'
+                    : type === 'Array' ? `method::array_${id}` : `${slot}::${id}`
+                return `        ${slot}: Some(${adapter}),`
+            })
+            return [`    pub static ${key}: MemberFunction = MemberFunction {`, ...slots, `        ..MemberFunction::empty(&known_strings::${key})`, '    };']
+        }),
+        '}',
+        '',
+        'use crate::vm::{StaticString, known_strings};',
+        '',
+        unwrap(constSlice('Admitted pairs whose ordinary member resolution requires a runtime implementation.', 'RUNTIME_ONLY', '(&str, &StaticString)', runtimeOnly, knownRow)),
         '',
         ...table('ANSWERED', 'Allowed, and answered: `method` has an entry.', r.answered),
         ...table('PENDING', 'Allowed, and not answered yet: `method` has no entry.', r.pending),

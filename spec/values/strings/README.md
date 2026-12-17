@@ -1,7 +1,5 @@
 # Strings
 
-**Status:** implemented
-
 Both quote styles accept JSON escapes and braced Unicode escapes (`\u{…}`).
 A single-quoted string also accepts an
 escaped apostrophe, `\xHH` and `\v`:
@@ -15,18 +13,11 @@ The escapes, the quotes and where a string may stand are specified in
 
 ## Examples
 
-The compiler demo has no programs for this page yet: its accepted and refused examples are a follow-up.
-
-The demo on this page runs [`sample.f.js`](./sample.f.js), this page's
-example as a function of one number — strings in double quotes and in single
-quotes — with every output `fjs compile` makes of it: the expression graph
-(EDAG), the Rust and the WebAssembly that Rust builds to. Its Run button
-calls the default export with `0` and `1`, as JavaScript and as WebAssembly,
-and shows what each call returned or threw.
-
 ```js
 export default (...a) => ["hello!", 'hi!'][Number(a[0])].length;
 ```
+
+Called with `0` it returns `6`, the length of `"hello!"`; called with `1`, `3`, the length of `'hi!'`.
 
 ## Reference
 

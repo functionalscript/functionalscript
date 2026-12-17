@@ -5,147 +5,146 @@
 //! runtime defines — `startsWith`, `codePointAt`, `concat` — has no entry here: the
 //! call step finds its body through the runtime value (`vm/runtime.rs`).
 
-use super::method::{Method, ToAnyResult, index_or_minus_one};
-use crate::vm::{Any, Array, IVm, String, ToAny};
+use super::descriptor::argument;
+use super::method::{Named, call_typed, index_or_minus_one};
+use crate::vm::{Any, String, ToAny, known_strings};
 
 /// `String.prototype`'s.
-pub(super) fn string<A: IVm>() -> [(&'static str, Method<A>); 22] {
+pub(super) fn string() -> [Named; 22] {
     [
-        ("at", at),
-        ("charAt", char_at),
-        ("charCodeAt", char_code_at),
-        ("endsWith", ends_with),
-        ("includes", includes),
-        ("indexOf", index_of),
-        ("isWellFormed", is_well_formed),
-        ("lastIndexOf", last_index_of),
-        ("padEnd", pad_end),
-        ("padStart", pad_start),
-        ("repeat", repeat),
-        ("replace", replace),
-        ("replaceAll", replace_all),
-        ("slice", slice),
-        ("split", split),
-        ("substring", substring),
-        ("toLowerCase", to_lower_case),
-        ("toUpperCase", to_upper_case),
-        ("toWellFormed", to_well_formed),
-        ("trim", trim),
-        ("trimEnd", trim_end),
-        ("trimStart", trim_start),
+        (&known_strings::AT, |r, a| call_typed(r, a, at)),
+        (&known_strings::CHAR_AT, |r, a| call_typed(r, a, char_at)),
+        (&known_strings::CHAR_CODE_AT, |r, a| {
+            call_typed(r, a, char_code_at)
+        }),
+        (&known_strings::ENDS_WITH, |r, a| {
+            call_typed(r, a, ends_with)
+        }),
+        (&known_strings::INCLUDES, |r, a| call_typed(r, a, includes)),
+        (&known_strings::INDEX_OF, |r, a| call_typed(r, a, index_of)),
+        (&known_strings::IS_WELL_FORMED, |r, a| {
+            call_typed(r, a, is_well_formed)
+        }),
+        (&known_strings::LAST_INDEX_OF, |r, a| {
+            call_typed(r, a, last_index_of)
+        }),
+        (&known_strings::PAD_END, |r, a| call_typed(r, a, pad_end)),
+        (&known_strings::PAD_START, |r, a| {
+            call_typed(r, a, pad_start)
+        }),
+        (&known_strings::REPEAT, |r, a| call_typed(r, a, repeat)),
+        (&known_strings::REPLACE, |r, a| call_typed(r, a, replace)),
+        (&known_strings::REPLACE_ALL, |r, a| {
+            call_typed(r, a, replace_all)
+        }),
+        (&known_strings::SLICE, |r, a| call_typed(r, a, slice)),
+        (&known_strings::SPLIT, |r, a| call_typed(r, a, split)),
+        (&known_strings::SUBSTRING, |r, a| {
+            call_typed(r, a, substring)
+        }),
+        (&known_strings::TO_LOWER_CASE, |r, a| {
+            call_typed(r, a, to_lower_case)
+        }),
+        (&known_strings::TO_UPPER_CASE, |r, a| {
+            call_typed(r, a, to_upper_case)
+        }),
+        (&known_strings::TO_WELL_FORMED, |r, a| {
+            call_typed(r, a, to_well_formed)
+        }),
+        (&known_strings::TRIM, |r, a| call_typed(r, a, trim)),
+        (&known_strings::TRIM_END, |r, a| call_typed(r, a, trim_end)),
+        (&known_strings::TRIM_START, |r, a| {
+            call_typed(r, a, trim_start)
+        }),
     ]
 }
 
-fn at<A: IVm>(s: Any<A>, args: Array<A>) -> Result<Any<A>, Any<A>> {
-    String::try_from(s)?.at(args.argument(0))
+pub(super) fn at(s: String, args: &[Any]) -> Any {
+    s.at(argument(args, 0))
 }
 
-fn char_at<A: IVm>(s: Any<A>, args: Array<A>) -> Result<Any<A>, Any<A>> {
-    String::try_from(s)?
-        .char_at(args.argument(0))
-        .to_any_result()
+pub(super) fn char_at(s: String, args: &[Any]) -> Any {
+    s.char_at(argument(args, 0)).to_any()
 }
 
-fn char_code_at<A: IVm>(s: Any<A>, args: Array<A>) -> Result<Any<A>, Any<A>> {
-    String::try_from(s)?
-        .char_code_at(args.argument(0))
-        .to_any_result()
+pub(super) fn char_code_at(s: String, args: &[Any]) -> Any {
+    s.char_code_at(argument(args, 0)).to_any()
 }
 
-fn is_well_formed<A: IVm>(s: Any<A>, _: Array<A>) -> Result<Any<A>, Any<A>> {
-    Ok(String::try_from(s)?.is_well_formed().to_any())
+pub(super) fn is_well_formed(s: String, _: &[Any]) -> Any {
+    s.is_well_formed().to_any()
 }
 
-fn to_well_formed<A: IVm>(s: Any<A>, _: Array<A>) -> Result<Any<A>, Any<A>> {
-    Ok(String::try_from(s)?.to_well_formed().to_any())
+pub(super) fn to_well_formed(s: String, _: &[Any]) -> Any {
+    s.to_well_formed().to_any()
 }
 
-fn to_lower_case<A: IVm>(s: Any<A>, _: Array<A>) -> Result<Any<A>, Any<A>> {
-    String::try_from(s)?.to_lower_case().to_any_result()
+pub(super) fn to_lower_case(s: String, _: &[Any]) -> Any {
+    s.to_lower_case().to_any()
 }
 
-fn to_upper_case<A: IVm>(s: Any<A>, _: Array<A>) -> Result<Any<A>, Any<A>> {
-    String::try_from(s)?.to_upper_case().to_any_result()
+pub(super) fn to_upper_case(s: String, _: &[Any]) -> Any {
+    s.to_upper_case().to_any()
 }
 
-fn includes<A: IVm>(s: Any<A>, args: Array<A>) -> Result<Any<A>, Any<A>> {
-    String::try_from(s)?
-        .includes(args.argument(0), args.argument(1))
-        .to_any_result()
+pub(super) fn includes(s: String, args: &[Any]) -> Any {
+    s.includes(argument(args, 0), argument(args, 1)).to_any()
 }
 
-fn index_of<A: IVm>(s: Any<A>, args: Array<A>) -> Result<Any<A>, Any<A>> {
-    let found = String::try_from(s)?.index_of(args.argument(0), args.argument(1))?;
-    Ok(index_or_minus_one(found))
+pub(super) fn index_of(s: String, args: &[Any]) -> Any {
+    let found = s.index_of(argument(args, 0), argument(args, 1));
+    index_or_minus_one(found)
 }
 
-fn last_index_of<A: IVm>(s: Any<A>, args: Array<A>) -> Result<Any<A>, Any<A>> {
-    let found = String::try_from(s)?.last_index_of(args.argument(0), args.argument(1))?;
-    Ok(index_or_minus_one(found))
+pub(super) fn last_index_of(s: String, args: &[Any]) -> Any {
+    let found = s.last_index_of(argument(args, 0), argument(args, 1));
+    index_or_minus_one(found)
 }
 
-fn ends_with<A: IVm>(s: Any<A>, args: Array<A>) -> Result<Any<A>, Any<A>> {
-    String::try_from(s)?
-        .ends_with(args.argument(0), args.argument(1))
-        .to_any_result()
+pub(super) fn ends_with(s: String, args: &[Any]) -> Any {
+    s.ends_with(argument(args, 0), argument(args, 1)).to_any()
 }
 
-fn slice<A: IVm>(s: Any<A>, args: Array<A>) -> Result<Any<A>, Any<A>> {
-    String::try_from(s)?
-        .slice(args.argument(0), args.argument(1))
-        .to_any_result()
+pub(super) fn slice(s: String, args: &[Any]) -> Any {
+    s.slice(argument(args, 0), argument(args, 1)).to_any()
 }
 
-fn substring<A: IVm>(s: Any<A>, args: Array<A>) -> Result<Any<A>, Any<A>> {
-    String::try_from(s)?
-        .substring(args.argument(0), args.argument(1))
-        .to_any_result()
+pub(super) fn substring(s: String, args: &[Any]) -> Any {
+    s.substring(argument(args, 0), argument(args, 1)).to_any()
 }
 
-fn repeat<A: IVm>(s: Any<A>, args: Array<A>) -> Result<Any<A>, Any<A>> {
-    String::try_from(s)?
-        .repeat(args.argument(0))
-        .to_any_result()
+pub(super) fn repeat(s: String, args: &[Any]) -> Any {
+    s.repeat(argument(args, 0)).to_any()
 }
 
-fn pad_start<A: IVm>(s: Any<A>, args: Array<A>) -> Result<Any<A>, Any<A>> {
-    String::try_from(s)?
-        .pad(args.argument(0), args.argument(1), true)
-        .to_any_result()
+pub(super) fn pad_start(s: String, args: &[Any]) -> Any {
+    s.pad(argument(args, 0), argument(args, 1), true).to_any()
 }
 
-fn pad_end<A: IVm>(s: Any<A>, args: Array<A>) -> Result<Any<A>, Any<A>> {
-    String::try_from(s)?
-        .pad(args.argument(0), args.argument(1), false)
-        .to_any_result()
+pub(super) fn pad_end(s: String, args: &[Any]) -> Any {
+    s.pad(argument(args, 0), argument(args, 1), false).to_any()
 }
 
-fn trim<A: IVm>(s: Any<A>, _: Array<A>) -> Result<Any<A>, Any<A>> {
-    Ok(String::try_from(s)?.trim(true, true).to_any())
+pub(super) fn trim(s: String, _: &[Any]) -> Any {
+    s.trim(true, true).to_any()
 }
 
-fn trim_start<A: IVm>(s: Any<A>, _: Array<A>) -> Result<Any<A>, Any<A>> {
-    Ok(String::try_from(s)?.trim(true, false).to_any())
+pub(super) fn trim_start(s: String, _: &[Any]) -> Any {
+    s.trim(true, false).to_any()
 }
 
-fn trim_end<A: IVm>(s: Any<A>, _: Array<A>) -> Result<Any<A>, Any<A>> {
-    Ok(String::try_from(s)?.trim(false, true).to_any())
+pub(super) fn trim_end(s: String, _: &[Any]) -> Any {
+    s.trim(false, true).to_any()
 }
 
-fn replace<A: IVm>(s: Any<A>, args: Array<A>) -> Result<Any<A>, Any<A>> {
-    String::try_from(s)?
-        .replace(args.argument(0), args.argument(1))
-        .to_any_result()
+pub(super) fn replace(s: String, args: &[Any]) -> Any {
+    s.replace(argument(args, 0), argument(args, 1)).to_any()
 }
 
-fn replace_all<A: IVm>(s: Any<A>, args: Array<A>) -> Result<Any<A>, Any<A>> {
-    String::try_from(s)?
-        .replace_all(args.argument(0), args.argument(1))
-        .to_any_result()
+pub(super) fn replace_all(s: String, args: &[Any]) -> Any {
+    s.replace_all(argument(args, 0), argument(args, 1)).to_any()
 }
 
-fn split<A: IVm>(s: Any<A>, args: Array<A>) -> Result<Any<A>, Any<A>> {
-    String::try_from(s)?
-        .split(args.argument(0), args.argument(1))
-        .to_any_result()
+pub(super) fn split(s: String, args: &[Any]) -> Any {
+    s.split(argument(args, 0), argument(args, 1)).to_any()
 }

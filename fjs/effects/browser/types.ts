@@ -20,6 +20,8 @@ export type FetchText = readonly['fetchText', (path: string) => IoResult<string>
 export type WasmInstance = {
     /** The module's exports, by name: functions, and its memory. */
     readonly exports: StringMap<unknown>
+    /** A new instance of the same compiled module, without another fetch. */
+    readonly freshExports: () => StringMap<unknown>
     /**
      * Fetching, compiling and instantiating the module, in milliseconds, as
      * `performance.now()` measures it. A page reports it apart from any run.
@@ -60,7 +62,7 @@ export type IrCallResult = {
 export type IrInstance = {
     readonly invoke: () => IrCallResult
     /**
-     * Fetching and compiling L0 and the program module, in milliseconds.
+     * Fetching and compiling the program module, in milliseconds.
      * Host and program instantiation for one call are not included here;
      * they happen inside `invoke` before its timed export window.
      */
@@ -68,11 +70,11 @@ export type IrInstance = {
 }
 
 /**
- * Fetches NaNVM L0 and an IR-emitted program module from the site, compiles
- * both, and binds them so a later `invoke` runs the named export on a fresh
+ * Fetches an IR-emitted program module from the site, compiles it, and
+ * binds it so a later `invoke` runs the named export on a fresh JavaScript
  * host.
  */
-export type InstantiateIr = readonly['instantiateIr', (l0Path: string, programPath: string, exportName: string) => IoResult<IrInstance>]
+export type InstantiateIr = readonly['instantiateIr', (programPath: string, exportName: string) => IoResult<IrInstance>]
 
 /**
  * The page's JavaScript heap in use, in bytes: Chromium's non-standard

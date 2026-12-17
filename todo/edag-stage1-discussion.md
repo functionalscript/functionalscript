@@ -287,7 +287,7 @@ parentheses ([comma](../spec/operators/comma/README.md)).
 |`["[]", items]`|`[…]`|1|array constructor; `items` is one array operand of nodes or `["...", node]` spread entries, not a variadic tuple tail|
 |`["{}", entries]`|`{ … }`|1|ordered object constructor; `entries` is one array operand of `[":", key, value]` or `["...", node]` spread entries (subject 4)|
 |`["args"]`|—|1|unresolved module imports, in import order; the historical invocation binding is retired (subject 2)|
-|`["arg", N]`|a fixed parameter|parameter migration|parameter `N` of the owning function, with `N < length`; a missing argument binds to `undefined`|
+|`["arg", N]`|a parameter|parameter migration|argument `N` of the owning function's invocation, with `N < 16`, at or past `length` for a parameter with a default; a missing argument binds to `undefined`|
 |`["rest"]`|a rest parameter|parameter migration|the invocation's rest array after its fixed prefix, stable within one call and fresh between calls|
 |`[".", object, property]`, `[".", object, property, k]`|`o.p`, `o[p]`, `o.p(...args)`|1|property access, owning whatever its receiver is used for; a plain read leaves `k` out and is the shorter tuple; `property` is restricted (see below)|
 |`["()", callee, args]`|`f(...args)`|2|call with no receiver; `args` is an item list of nodes or `["...", node]` spreads (subject 6)|
@@ -812,10 +812,10 @@ document using it remain historical.
 integer `length` metadata and exposes two invocation bindings. Length and
 index zero must be positive zero; `-0` metadata is refused.
 
-- `['arg', N]` reads fixed position `N`, where `N` is a constant integer
-  and `0 <= N < length`. A missing fixed argument reads as `undefined`.
-  Validate the index against the owning function, not an enclosing or nested
-  function's length. Parameter names are erased after binding validation.
+- `['arg', N]` reads argument `N`, where `N` is a constant integer
+  and `0 <= N < 16`. A missing argument reads as `undefined`.
+  The node belongs to the owning function, whose `length` does not bound
+  it, not to an enclosing or nested function. Parameter names are erased after binding validation.
 - `['rest']` reads the supplied tail beginning at `length`, including any
   explicitly supplied `undefined` in that tail. It is one array binding per
   invocation, not a new slice on each read. Repeated reads share it; distinct
@@ -1387,7 +1387,7 @@ Nothing references a name the function did not compute itself:
 
 - a module-level `const` or `import` the body uses
   ([const](../spec/bindings/constants/README.md),
-  [default-import](../spec/modules/imports.md));
+  [default-import](../spec/modules/imports/README.md));
 - a captured const — the implemented frame
   [function-frame](../spec/design/3111-function-frame.md) designs;
 - a built-in namespace such as `Object` or `JSON`

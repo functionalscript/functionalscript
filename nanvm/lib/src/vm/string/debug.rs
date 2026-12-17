@@ -1,13 +1,10 @@
-use crate::{
-    common::sized_index::SizedIndex,
-    vm::{IVm, String},
-};
+use crate::{common::sized_index::SizedIndex, vm::String};
 use core::{
     fmt::{Debug, Formatter, Result, Write},
     ops::RangeInclusive,
 };
 
-impl<A: IVm> Debug for String<A> {
+impl Debug for String {
     fn fmt(&self, f: &mut Formatter<'_>) -> Result {
         const DOUBLE_QUOTE: u16 = '"' as u16;
         const BACKSLASH: u16 = '\\' as u16;

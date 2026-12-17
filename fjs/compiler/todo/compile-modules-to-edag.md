@@ -310,7 +310,7 @@ or interpreter contract. Fixed-only and mixed fixed/rest syntax is implemented i
 Default text is also implemented: the serializer's trusted `functionText`
 renders every admitted body, while `tryFunctionText` checks separately supplied
 expressions. Represented conversion shares it without creating host wrappers;
-Rust output supplies its text to `IStaticFunction`. Proofs are in
+Rust output supplies its text to the function constructor. Proofs are in
 [`serializer`](../serializer/proof.f.js) (`functionText`),
 [`conversion`](../../edag/host/convert/proof.f.js) (`functions`,
 `completeFunctionText`), and [`Rust output`](../../edag/rust/proof.f.js).
@@ -324,8 +324,8 @@ The current function operation is:
 ```
 
 `length` is canonical nonnegative integer metadata: zero must be positive zero.
-`['arg', N]` reads a fixed position with canonical integer `0 <= N < length`;
-a missing supplied value is `undefined`. `['rest']` is the one array of arguments
+`['arg', N]` reads supplied position `N`, a canonical integer `0 <= N < 16`
+that `length` does not bound; a missing supplied value is `undefined`. `['rest']` is the one array of arguments
 after the fixed prefix for that invocation, including an empty tail. Repeated reads
 reuse that array. Module-import `['args']` remains separate.
 
@@ -745,7 +745,7 @@ task; see [`bound-edag-interpreter-resources.md`](./bound-edag-interpreter-resou
 - [x] `-0`, `NaN`, `Infinity` and `-Infinity` round-trip through DataJS, and the JSON
       writer refuses what JSON cannot spell rather than approximating. Pinned in
       [`fjs/compiler/language.proof.f.js`](../language.proof.f.js) (`specialNumbers`, the `jsonRefused`
-      cases) and [`spec/README.md`](../../../spec/command-line/output.md).
+      cases) and [`spec/README.md`](../../../spec/command-line/output/README.md).
 
 ### Related
 
@@ -775,7 +775,7 @@ task; see [`bound-edag-interpreter-resources.md`](./bound-edag-interpreter-resou
   persistence/incremental-compilation task for `.fjs/unresolved/{hash}.f.js`.
 - [`fjs/edag/rust/module.f.js`](../../edag/rust/module.f.js) — the
   Rust output of the `=>`/`()` shapes Stage 2 here lowers: a closure bound
-  through `IStaticFunction`, and `Any::call`.
+  through `Function::static_function`, and `Any::call`.
 - [`interpret-edag.md`](./interpret-edag.md) — separate baseline direct-interpreter
   execution strategy for the final EDAG and later integration behind the existing
   value-producing transpile/compile API.

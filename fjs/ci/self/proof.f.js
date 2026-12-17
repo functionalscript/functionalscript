@@ -9,6 +9,7 @@ import { ciWorkflow, main as builtIn } from '../module.f.js'
 import { compare, prepare, selfCompileJob, selfCompileJobId, writes } from '../self_compile/module.f.js'
 import { jobTimeout, selfCompileTimeout } from '../config/module.f.js'
 import { exitCode } from '../../effects/node/module.f.js'
+import { packJobId } from '../node/module.f.js'
 import { virtualAt } from '../../effects/node/virtual/module.f.js'
 import { utf8ToString } from '../../text/utf8/module.f.js'
 import { assert, assertEq, assertNotNullish, assertStructurallySame } from '../../asserts/module.f.js'
@@ -68,14 +69,24 @@ export const proof = {
         const gate = "steps.init.outputs.hit-self-compile != 'true'"
         assert(steps.slice(at - 1, at + 4).every(step => step.if === gate))
         // nothing of the job runs for another check, a platform's Rust pin included
-        assert(steps.every(step => step.if === undefined || step.if === gate || step.if.startsWith('always() ')))
+        assert(steps.slice(0, -2).every(step => step.if === undefined || step.if === gate))
         assertEq(self['timeout-minutes'], selfCompileTimeout)
         assertEq(self['runs-on'], generated.jobs.node?.['runs-on'])
         const node = assertNotNullish(generated.jobs.node)
         assert(!node.steps.some(step => step.run?.includes('first.f.js') === true || step.run?.includes('self-compile') === true))
         assertEq(node['timeout-minutes'], jobTimeout)
-        assertStructurallySame(generated.jobs.package?.needs, ['node'])
-        assertEq(Object.keys(generated.jobs).length, 13)
+        assertEq(Object.keys(generated.jobs).length, 15)
+        // every job but the lookup and the uncached tarball producer
+        const ids = Object.keys(generated.jobs).filter(id => id !== 'lookup' && id !== packJobId)
+        assertStructurallySame(Object.keys(generated.jobs.lookup?.outputs ?? {}), ids.map(id => `hit-${id}`))
+        for (const id of ids) {
+            const job = assertNotNullish(entry(generated.jobs, id))
+            assertStructurallySame(job.needs, id === 'package' ? [packJobId, 'lookup'] : ['lookup'])
+            assert(job.if?.includes(`needs.lookup.outputs.hit-${id} != 'true'`) === true)
+            const cli = id === 'package' ? 'npm start ci' : 'mise exec -- npm start ci'
+            assertEq(job.steps.at(-2)?.run, `${cli} report job`)
+            assertEq(job.steps.at(-1)?.run, `${cli} publish`)
+        }
         assertStructurallySame(generated.on, { pull_request: {}, merge_group: {} })
         const [state] = virtualAt({})(main())
         const github = state.root['.github']
@@ -90,18 +101,44 @@ export const proof = {
         assertStructurallySame(generated, websiteWorkflow)
         assertStructurallySame(generated.jobs.website, websiteJob)
         assertEq(Object.keys(generated.jobs).length, 1)
+        assertStructurallySame(generated.jobs.website?.steps[12], {
+            if: "github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository",
+            run: 'mise exec -- node ./fjs/website/deploy-production-site.mjs --dry-run',
+            shell: 'bash',
+        })
+        assertStructurallySame(generated.jobs.website?.steps[13], {
+            if: "github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository",
+            run: 'mise exec -- node ./fjs/website/deploy-production-site.mjs --preview',
+            shell: 'bash',
+            env: {
+                CLOUDFLARE_API_TOKEN: '${{ secrets.CLOUDFLARE_API_TOKEN }}',
+                WORKERS_CI_BRANCH: 'pr-${{ github.event.pull_request.number }}',
+                WEBSITE_PREVIEW_URL: '${{ steps.website_preview.outputs.url }}',
+                GITHUB_TOKEN: '${{ secrets.GITHUB_TOKEN }}',
+            },
+        })
+        assertStructurallySame(generated.jobs.website?.steps[14], {
+            if: "github.event_name == 'push' && github.ref == 'refs/heads/main'",
+            run: 'mise exec -- node ./fjs/website/deploy-production-site.mjs',
+            shell: 'bash',
+            env: {
+                CLOUDFLARE_API_TOKEN: '${{ secrets.CLOUDFLARE_API_TOKEN }}',
+            },
+        })
         assertStructurallySame(generated.on, { pull_request: {}, push: { branches: ['main'] } })
         assert(!workflowOf(main()).includes('sh ./nanvm/demos/gen.build.sh'))
         assertStructurallySame(websiteJob.permissions, { contents: 'read', 'pull-requests': 'write' })
         assertEq(generated.jobs.website?.needs, undefined)
         assertEq(generated.jobs.website?.if, undefined)
-        assertStructurallySame(websiteJob.steps.slice(2, 8).map(step => step.run), [
+        assertStructurallySame(websiteJob.steps.slice(2, 10).map(step => step.run), [
             'mise exec -- npm ci',
             'mise exec -- sh ./nanvm/demos/gen.build.sh',
             'mise exec -- npm run rustdoc-bars',
             'mise exec -- cargo doc --no-deps --workspace',
             'mise exec -- npm run website',
             'mise exec -- node ./fjs/website/cards.mjs',
+            'mise exec -- npm run production-site',
+            'mise exec -- node ./fjs/website/cards.mjs _production-site',
         ])
         assertEq(entry(assertNotNullish(websiteJob.steps[1]), 'with')?.install_args, '--locked')
         assertEq(websiteJob.steps[5]?.env?.RUSTDOCFLAGS, '--html-in-header ${{ github.workspace }}/_rustdoc-head.html --html-before-content ${{ github.workspace }}/_rustdoc-header.html --html-after-content ${{ github.workspace }}/_rustdoc-footer.html --extend-css ${{ github.workspace }}/_rustdoc.css')
@@ -110,7 +147,14 @@ export const proof = {
             WORKERS_CI_BRANCH: '${{ github.head_ref || github.ref_name }}',
         })
         assertStructurallySame(websiteJob.steps[4]?.env, websiteJob.steps[6]?.env)
-        assert(websiteJob.steps.slice(0, 8).every(step => step.if === undefined && !toJson(step).includes('secrets.')))
+        // The production site is built from the same metadata, not the
+        // upload's `pr-<number>` alias, and the PR's number, which names
+        // the preview its pages give as their URL.
+        assertStructurallySame(websiteJob.steps[8]?.env, {
+            ...websiteJob.steps[6]?.env,
+            PULL_REQUEST_NUMBER: '${{ github.event.pull_request.number }}',
+        })
+        assert(websiteJob.steps.slice(0, 10).every(step => step.if === undefined && !toJson(step).includes('secrets.')))
         assert(!workflowOf(builtIn()).includes('sh ./nanvm/demos/gen.build.sh'))
     },
     production: () => {
@@ -119,20 +163,20 @@ export const proof = {
             group: '${{ github.workflow }}-${{ github.ref }}',
             'cancel-in-progress': "${{ github.event_name != 'push' }}",
         })
-        const production = generated.jobs.website?.steps[9]
+        const production = generated.jobs.website?.steps[11]
         assertEq(production?.if, "github.event_name == 'push' && github.ref == 'refs/heads/main'")
         assertEq(production?.run, 'mise exec -- node ./fjs/website/github-deploy.mjs production')
         assertStructurallySame(production?.env, { CLOUDFLARE_API_TOKEN: '${{ secrets.CLOUDFLARE_API_TOKEN }}' })
     },
     deploymentGates: () => {
-        const preview = websiteJob.steps[8]
+        const preview = websiteJob.steps[10]
         assertEq(preview?.if, "github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository")
         assertEq(preview?.run, 'mise exec -- node ./fjs/website/github-deploy.mjs preview')
-        assertEq(websiteJob.steps.length, 10)
+        assertEq(entry(assertNotNullish(preview), 'id'), 'website_preview')
+        assertEq(websiteJob.steps.length, 15)
         assertStructurallySame(preview?.env, {
             CLOUDFLARE_API_TOKEN: '${{ secrets.CLOUDFLARE_API_TOKEN }}',
             WORKERS_CI_BRANCH: '${{ github.head_ref }}',
-            GITHUB_TOKEN: '${{ secrets.GITHUB_TOKEN }}',
         })
         const generic = unwrap(parseGitHubAction(unwrap(jsonParse(workflowOf(builtIn())))))
         assertEq(entry(generic.on, 'push'), undefined)

@@ -25,7 +25,7 @@
 
 import http from 'node:http'
 import net from 'node:net'
-import { availableParallelism as hostAvailableParallelism } from 'node:os'
+import { availableParallelism as hostAvailableParallelism, homedir as hostHomedir } from 'node:os'
 import { once } from 'node:events'
 import { constants as fsConstants } from 'node:fs'
 import process from 'node:process'
@@ -48,7 +48,7 @@ import { write as writeEnvelope } from '../../git/object/module.f.js'
 import { tagLoose, tagPayload } from '../../git/testlib.f.js'
 import {
     availableParallelism, awaitIfPromise, both, capture, catch_, execFile, childWait, close, doubledLengthMessage, errorMessage,
-    framingHeaderMessage, fstat, import_,
+    framingHeaderMessage, fstat, homedir, import_,
     inflate, inflateTrailingCode, open, pread, randomInt, readWhole, rename, requestBodyOffsetMessage,
     resolveFileModule, maxOffset, readBytes, rmdir, spawn, unframedBodyMessage, writeBytes, writeExclusive,
     writeFile as writeFileEffect,
@@ -522,6 +522,9 @@ const startedChild = async args => {
 }
 
 export const proof = {
+    homedir: async () => {
+        await hostCheck(homedir(), result => assertEq(unwrap(result), hostHomedir().replaceAll('\\', '/')))
+    },
     availableParallelism: async () => {
         await hostCheck(availableParallelism(), result => {
             const count = unwrap(result)

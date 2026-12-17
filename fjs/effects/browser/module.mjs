@@ -26,7 +26,7 @@ export const fetchOk = async path => {
 /**
  * The shared browser handlers. `instantiateIr` is supplied by the demo
  * runtime ([`nanvm/demos/ir`](../../nanvm/demos/ir/host.mjs)), which knows
- * NaNVM L0; this map keeps fetch, empty-import instantiate, and the heap.
+ * the IR's host; this map keeps fetch, empty-import instantiate, and the heap.
  *
  * @type {ToAsyncOperationMap<Exclude<BrowserOp, import('./types.ts').InstantiateIr>>}
  */
@@ -38,9 +38,13 @@ export const browserOperationMap = {
     instantiate: path => io(async () => {
         const before = performance.now()
         const bytes = await (await fetchOk(path)).arrayBuffer()
-        const { instance } = await WebAssembly.instantiate(bytes, {})
+        const { instance, module } = await WebAssembly.instantiate(bytes, {})
         const after = performance.now()
-        return { exports: instance.exports, startup: after - before }
+        return {
+            exports: instance.exports,
+            freshExports: () => new WebAssembly.Instance(module, {}).exports,
+            startup: after - before,
+        }
     }),
     jsHeapSize: async () => {
         const { memory } = /** @type {{ readonly memory?: { readonly usedJSHeapSize: number } }} */ (performance)

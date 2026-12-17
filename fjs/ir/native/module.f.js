@@ -4,8 +4,8 @@
  * of L1 that have no FunctionalScript body. A host binds them to the
  * `fjs:l1-native` imports, as
  * [l1-design.md](../../../doc/sasha-gil/wasm/l1-design.md#linking-and-substitution)
- * links them, and [`host`](./host/module.f.js) provides them on a JavaScript
- * host.
+ * links them. Linking replaces each call of a row with a body of the IR,
+ * so no host provides them.
  *
  * - **A row's parameters take what its body checks.** `bigintEquals` takes
  *   two bigints, so a module casts a value of unknown kind first, as it does
@@ -14,7 +14,8 @@
  *   imports too.
  * - **A row of numbers takes and gives floats.** `numberRemainder` is `%`
  *   on two numbers, which WASM has no instruction for, and
- *   `numberShiftRight` and `numberAnd` are `>>` and `&`, which read each
+ *   `numberShiftRight`, `numberShiftLeft`, `numberUnsignedShiftRight`,
+ *   `numberAnd`, `numberOr` and `numberXor` are `>> << >>> & | ^`, which read each
  *   number as a 32-bit integer. They take and give `f64`s, not values of
  *   `any`, so no number is boxed to cross.
  * - **`numberToString` takes a float and answers an owned string**, the
@@ -25,8 +26,8 @@
  *   bigint literal is made (which may fail past NaNVM's size limit). **`bigintToString` takes a bigint and answers an owned
  *   string**, its decimal spelling. Both join with L1's coercions.
  * - **Bigint arithmetic** takes and answers bigints: `bigintAdd`,
- *   `bigintSubtract`, `bigintMultiply`, `bigintShiftRight` and
- *   `bigintAnd` (which may fail past NaNVM's size limit),
+ *   `bigintSubtract`, `bigintMultiply`, `bigintShiftRight`, `bigintAnd`,
+ *   `bigintOr`, `bigintXor` and `bigintNot` (which may fail past NaNVM's size limit),
  *   `bigintDivide` and `bigintRemainder` (which may fail on a zero
  *   divisor), and `bigintNegate`. **`bigintToNumber`** takes a bigint and
  *   answers its nearest float, for `Number(...)`. **`bigintLess`** takes two values
@@ -57,7 +58,12 @@ export const native = {
         ['bigintEquals', signature(big2, bool)],
         ['numberRemainder', signature([['a', f64], ['b', f64]], f64)],
         ['numberShiftRight', signature([['a', f64], ['b', f64]], f64)],
+        ['numberShiftLeft', signature([['a', f64], ['b', f64]], f64)],
+        ['numberUnsignedShiftRight', signature([['a', f64], ['b', f64]], f64)],
         ['numberAnd', signature([['a', f64], ['b', f64]], f64)],
+        ['numberOr', signature([['a', f64], ['b', f64]], f64)],
+        ['numberXor', signature([['a', f64], ['b', f64]], f64)],
+        ['numberSqrt', signature([['a', f64]], f64)],
         ['numberToString', signature([['n', f64]], string)],
         ['stringToNumber', signature([['s', string]], f64)],
         ['stringToBigInt', mayFail(signature([['s', string]], bigint))],
@@ -70,7 +76,12 @@ export const native = {
         ['bigintRemainder', mayFail(signature(big2, bigint))],
         ['bigintShiftRight', mayFail(signature(big2, bigint))],
         ['bigintAnd', mayFail(signature(big2, bigint))],
+        ['bigintOr', mayFail(signature(big2, bigint))],
+        ['bigintXor', mayFail(signature(big2, bigint))],
+        ['bigintNot', mayFail(signature([['a', bigint]], bigint))],
         ['bigintToNumber', signature([['b', bigint]], f64)],
+        ['numberToBigInt', mayFail(signature([['a', f64]], bigint))],
+        ['stringParseBigInt', mayFail(signature([['s', string]], bigint))],
         ['bigintLess', signature([['a', any], ['b', any]], f64)],
     ],
 }

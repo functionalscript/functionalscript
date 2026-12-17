@@ -9,7 +9,7 @@ import { commands } from '../../module.f.js'
 import { pureOk } from '../../effects/module.f.js'
 import { element } from '../../media/html/module.f.js'
 import { concat } from '../../types/string/module.f.js'
-import { anchor, catalogue, cliPage, commandSection } from './module.f.js'
+import { anchor, catalogue, cliMain, cliPage, commandSection, devDocHref } from './module.f.js'
 
 const reference = { usage: 'fjs example', examples: ['fjs example'], note: 'Example note', docs: 'fjs/example/README.md' }
 
@@ -48,11 +48,19 @@ export const proof = {
             const entry = catalogue([{ names: ['example'], description: 'Updated description',
                 ...reference, usage: 'fjs example <updated>', examples: ['fjs example new-input'],
                 note: 'Updated note', docs: 'fjs/updated/README.md', handler }])[0]
-            const html = concat(element(commandSection(local)(entry)))
+            const html = concat(element(commandSection(devDocHref(local))(entry)))
             assert(html.includes('fjs example &lt;updated&gt;'), html)
             assert(html.includes('fjs example new-input'), html)
             assert(html.includes('Updated note'), html)
             assert(html.includes('href="/fjs/updated/README.md"'), html)
+        },
+        // A site that does not serve the repository leaves the link out.
+        withoutDocumentation: () => {
+            const [entry] = catalogue(commands)
+            assert(entry !== undefined, 'a command')
+            const html = concat(element(commandSection(null)(entry)))
+            assert(html.includes(`<h2><a href="#${anchor(entry)}">`), html)
+            assert(!html.includes('Complete documentation'), html)
         },
         currentCommands: () => {
             const entries = catalogue(commands)
@@ -78,11 +86,11 @@ export const proof = {
     anchor: () => assertEq(anchor({ path: ['a #', 'b?'], aliases: [], description: '', ...reference }), 'a%20%23-b%3F'),
     section: {
         escapesText: () => {
-            const html = concat(element(commandSection(local)(
+            const html = concat(element(commandSection(devDocHref(local))(
                 { path: ['<cmd>'], aliases: ['<&alias'], description: '<script>&"', usage: 'fjs <file> & "value"\nnext', examples: ['fjs <example>'], note: '<note>', docs: 'fjs/a #/README.md' })))
-            assert(html.includes('fjs &lt;cmd&gt;'), html)
+            assert(html.includes('fjs-preview &lt;cmd&gt;'), html)
             assert(html.includes('&lt;script&gt;&amp;'), html)
-            assert(html.includes('fjs &lt;&amp;alias'), html)
+            assert(html.includes('fjs-preview &lt;&amp;alias'), html)
             assert(html.includes('<pre>fjs &lt;file&gt; &amp; &quot;value&quot;\nnext</pre>'), html)
             assert(html.includes('data-copy="fjs &lt;file&gt; &amp; &quot;value&quot;\nnext"'), html)
             assert(html.includes('&lt;note&gt;'), html)
@@ -92,24 +100,35 @@ export const proof = {
             assert(!html.includes('<script>&'), html)
         },
         noAliasesAndCommitDocs: () => {
-            const html = concat(element(commandSection({ ...local, commit: '0123456789abcdef0123456789abcdef01234567' })(
+            const html = concat(element(commandSection(devDocHref({ ...local, commit: '0123456789abcdef0123456789abcdef01234567' }))(
                 { ...catalogue(commands)[5], aliases: [] })))
             assert(html.includes('Aliases: none'), html)
             assert(html.includes('/blob/0123456789abcdef0123456789abcdef01234567/fjs/cas/cli/module.f.js'), html)
         },
+    },
+    // The production site's reference: the stable commands alone.
+    stableMain: () => {
+        const html = concat(element(cliMain({ preview: false, docHref: null })))
+        assert(html.includes('npx functionalscript help'), html)
+        assert(html.includes('<strong>fjs compile</strong>'), html)
+        assert(html.includes('<strong>fjs help</strong>'), html)
+        assert(!html.includes('fjs-preview'), html)
+        assert(!html.includes('Complete documentation'), html)
     },
     page: () => {
         const html = cliPage(local)
         assert(html.includes('<title>CLI · FunctionalScript</title>'), html)
         assert(html.includes('<header>') && html.includes('href="/_main.css"'), html)
         assert(html.includes('npm install -g functionalscript'), html)
-        assert(html.includes('npx functionalscript &lt;command&gt; [args]'), html)
+        assert(html.includes('npx functionalscript help'), html)
+        assert(html.includes('npx --package=functionalscript fjs-preview help'), html)
+        assert(html.includes('<strong>fjs compile</strong>'), html)
         assert(!html.includes('npx fjs'), html)
         assert(html.includes('aria-label="CLI commands"'), html)
         assert(!html.includes('data-demo='), html)
-        assert(html.includes('Aliases: fjs s add'), html)
+        assert(html.includes('Aliases: fjs-preview s add'), html)
         assert(html.includes('data-cli-search="cas add s add Store file content and print its hash"'), html)
-        assert(html.includes('fjs s h'), html)
+        assert(html.includes('fjs-preview s h'), html)
         for (const entry of catalogue(commands)) {
             assert(html.includes(`href="#${anchor(entry)}"`), html)
             assert(html.includes(`id="${anchor(entry)}"`), html)

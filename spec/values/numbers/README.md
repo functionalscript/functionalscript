@@ -1,7 +1,5 @@
 # Numbers
 
-**Status:** implemented
-
 A number is written with JSON number syntax less its sign: an integer part, an
 optional fraction, an optional exponent. A leading `-` is not part of the
 literal but the [unary minus](../README.md) applied to it, which is
@@ -17,7 +15,7 @@ so `9007199254740993` is `9007199254740992`; a literal too large for a double
 is `Infinity` (`1e400`); and one too small is `0` (`1e-400`), which is why
 `-1e-400` is `-0`. A `.json` input reads its numbers the same way. An
 overflowed literal is an `Infinity` like any other, written as the word where
-a format has one and refused by a `.json` output ([output](../../command-line/output.md)).
+a format has one and refused by a `.json` output ([output](../../command-line/output/README.md)).
 
 A number may also be written in binary, as JavaScript writes it: `0b` or
 `0B` followed by one or more `0` or `1` digits. `0b101010` is `42`;
@@ -35,10 +33,6 @@ Missing digits, digits `8` or `9`, misplaced separators and an identifier
 immediately after a literal are errors. Legacy leading-zero spellings such
 as `017` and `08` remain rejected, as in strict JavaScript modules. JSON and
 DataJS retain their own numeric grammars.
-
-The language designer `sergey-shandar` approved explicit octal literals in the
-[working session](https://chatgpt.com/local/01a19f43-23cd-76b0-9836-c24644dc8019),
-under DESIGN.md §12.
 
 A single `_` may separate digits in decimal integer parts, fractions and
 exponents, and in binary, octal or hexadecimal digits: `1_000`, `1.2_5e1_0`,
@@ -69,7 +63,7 @@ leaves out are not recognized: no octal (`0o7`) prefix, no
 leading `+`, no leading decimal point (`.5`), and no trailing decimal point
 without a fractional digit (`1.`). The three numbers JSON cannot spell
 are written as the words JavaScript gives them — `NaN`, `Infinity` and
-`-Infinity` — exactly as [DataJS](../../datajs/README.md) writes them:
+`-Infinity` — exactly as DataJS writes them:
 
 ```js
 export default [NaN, Infinity, -Infinity];
@@ -99,11 +93,9 @@ compatibility question ([principles](../../principles/README.md)): every `NaN` i
 value, and a writer may spell them all as one — the Rust writer spells each
 as the quiet `NaN` with an empty payload.
 
-The `-` is the **unary minus operator** ([operators](../../operators/README.md)),
-the first operator the language had; `~`, the **bitwise not operator**, `!`,
-the **logical not operator**, and `typeof` are the other prefixes — `~`
-Stage A of the same operators document, `!` and `typeof` the rows admitted
-after both stages. None is part of the literal after it: `-42.5` is the
+The `-` is the **unary minus operator** ([operators](../../operators/README.md));
+`~`, the **bitwise not operator**, `!`, the **logical not operator**, and `typeof`
+are the other prefixes. None is part of the literal after it: `-42.5` is the
 negation of `42.5`, `- 42.5` is the same value written with a space, and
 `-NaN` and `-Infinity` are values as JavaScript has them. Each binds looser
 than a property access or a call, as in JavaScript, so `-1 .x` is `-(1 .x)`
@@ -149,22 +141,15 @@ negation of an array or an object first uses `ToPrimitive`: `-[5]` is `-5`
 and `-{}` is `NaN`. Own `valueOf` or `toString` functions participate in that
 conversion and can fail. JSON then refuses a result such as `NaN` that it
 cannot represent; DataJS writes it. The EDAG and FunctionalScript outputs
-keep an unfolded negation as code ([output](../../command-line/output.md)).
+keep an unfolded negation as code ([output](../../command-line/output/README.md)).
 
 ## Examples
-
-The compiler demo has no programs for this page yet: its accepted and refused examples are a follow-up.
-
-The demo on this page runs [`sample.f.js`](./sample.f.js), this page's
-example as a function of one number — number literals: an integer, a
-fraction, and exponent forms — with every output `fjs compile` makes of it:
-the expression graph (EDAG), the Rust and the WebAssembly that Rust builds
-to. Its Run button calls the default export with `0`, `1`, `2` and `3`, as
-JavaScript and as WebAssembly, and shows what each call returned or threw.
 
 ```js
 export default (...a) => [0, -42.5, 3e2, 1E-7][Number(a[0])] * 2;
 ```
+
+Called with `0`, `1`, `2` and `3` it returns `0`, `-85`, `600` and `2e-7`.
 
 ## Reference
 

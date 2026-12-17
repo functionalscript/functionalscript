@@ -45,12 +45,17 @@ export const proof = {
         accept(['=>', 0, [shared, shared], ['[]', [['frame', 0], ['frame', 1]]]])
         accept(['=>', 0, [['=>', 1, [shared], ['arg', 0]]], ['frame', 0]])
         // An unused captured function still has to be closed.
-        reject(['=>', 0, [['=>', 0, [], ['arg', 0]]], 0], 'invalid fixed parameter index or scope')
+        reject(['=>', 0, [['=>', 0, [], ['arg', 16]]], 0], 'invalid argument index or scope')
     },
     ownBindings: () => {
         accept(['=>', 1, [10], ['[]', [['arg', 0], ['frame', 0], ['rest']]]])
         accept(['=>', 16, [], ['arg', 15]])
         accept(['=>', 0, [], ['rest']])
+        // An argument is read by its index, past the function's length too.
+        accept(['=>', 0, [], ['arg', 0]])
+        accept(['=>', 2, [], ['arg', 15]])
+        accept(['=>', 1, [], ['=>', 0, [], ['arg', 0]]])
+        accept(['=>', 0, [], ['=>', 1, [['arg', 0]], 0]])
         // A nested function's slot expressions use its parent's bindings;
         // its body uses its own parameter count and capture-slot count.
         accept(['=>', 2, [40, 50], ['=>', 2,
@@ -59,12 +64,12 @@ export const proof = {
         ]])
         accept(['=>', 0, [40, 50], ['=>', 0, [['frame', 1]], ['frame', 0]]])
     },
-    fixedParameterErrors: () => {
-        for (const index of [-0, -1, 0.5, NaN, Infinity, -Infinity, 2]) {
-            reject(['=>', 2, [], ['arg', index]], 'invalid fixed parameter index or scope')
+    argumentErrors: () => {
+        for (const index of [-0, -1, 0.5, NaN, Infinity, -Infinity, 16]) {
+            reject(['=>', 2, [], ['arg', index]], 'invalid argument index or scope')
         }
-        reject(['=>', 1, [], ['=>', 0, [], ['arg', 0]]], 'invalid fixed parameter index or scope')
-        reject(['=>', 0, [], ['=>', 1, [['arg', 0]], 0]], 'invalid fixed parameter index or scope')
+        reject(['=>', 1, [], ['=>', 0, [], ['arg', 16]]], 'invalid argument index or scope')
+        reject(['=>', 0, [], ['=>', 1, [['arg', 16]], 0]], 'invalid argument index or scope')
     },
     frameSlotErrors: () => {
         for (const index of [-0, -1, 0.5, NaN, Infinity, -Infinity, 2]) {

@@ -61,11 +61,12 @@ export const proof = {
         assertEq(render(['=>', 1, [], ['?:', true, call(['throw', 1]), ['arg', 0]]]),
             '($0)=>{let $1=$0;while((()=>{const $2=$1;return true;})()){const $3=$1;const $4=(()=>{throw 1;})();$1=$4;}return $1;}')
         // a condition reaches a shared value through a nested capture too,
-        // and not through one holding something else
+        // and not through one holding something else; the nested function,
+        // called once, is written as the value it returns
         assertEq(render(['=>', 1, [], ['?:', ['()', ['=>', 0, [shared], ['frame', 0]], []], call(['.', shared, 0]), ['arg', 0]]]),
-            '($0)=>{const $1=$0;let $2=$1;let $3=undefined;L0:while(true){const $4=$2;const $5=[$4];const $6=()=>$5;if($6()){const $7=$5[0];$2=$7;continue L0;}else{const $8=$4;$3=$8;break L0;}}const $9=$3;return $9;}')
+            '($0)=>{const $1=$0;let $2=$1;let $3=undefined;L0:while(true){const $4=$2;const $5=[$4];if($5){const $6=$5[0];$2=$6;continue L0;}else{const $7=$4;$3=$7;break L0;}}const $8=$3;return $8;}')
         assertEq(render(['=>', 1, [], ['?:', ['()', ['=>', 0, [['[]', [1]]], ['frame', 0]], []], call(0), ['arg', 0]]]),
-            '($0)=>{let $1=$0;while((()=>{const $2=$1;const $3=[1];const $4=()=>$3;return $4();})()){const $5=$1;const $6=0;$1=$6;}return $1;}')
+            '($0)=>{let $1=$0;while((()=>{const $2=$1;const $3=[1];return $3;})()){const $4=$1;const $5=0;$1=$5;}return $1;}')
     },
     // standalone text numbers external captures in declared slot order,
     // including slots the body leaves unused

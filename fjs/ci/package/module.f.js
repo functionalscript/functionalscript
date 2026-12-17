@@ -221,7 +221,7 @@ const consumerCommands = consumer => [
  * file, runs it, and type-checks a use of its declaration with a negative
  * control that must fail.
  *
- * The separate `package` job waits for `node` and downloads its artifact.
+ * The separate `package` job waits for `pack` and downloads its artifact.
  * Its runner has no checkout or mise setup; `setup-node` supplies Node and
  * npm, and npm installs the pinned compiler locally. Every command starts
  * under the runner's temporary directory so package resolution cannot borrow

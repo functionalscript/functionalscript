@@ -1,7 +1,5 @@
 # Grouping
 
-**Status:** implemented
-
 ```js
 export default ([80, 443]).length;
 ```
@@ -46,18 +44,11 @@ and `(a, b + 1) => 1` are refused.
 
 ## Examples
 
-The compiler demo offers the programs `grouping` in [`module.f.js`](../module.f.js), each with its real output.
-
-The demo on this page runs [`sample.f.js`](./sample.f.js), this page's
-example as a function of one number — parentheses that change precedence,
-and a group a step applies to — with every output `fjs compile` makes of it:
-the expression graph (EDAG), the Rust and the WebAssembly that Rust builds
-to. Its Run button calls the default export with `1` and `2`, as JavaScript
-and as WebAssembly, and shows what each call returned or threw.
-
 ```js
 export default (...a) => [(a[0] + 2) * 3, a[0] + 2 * 3, ([80, 443]).length];
 ```
+
+Called with `1` it returns `[9, 7, 2]`; called with `2`, `[12, 8, 2]`.
 
 ## Reference
 

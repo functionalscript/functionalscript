@@ -151,7 +151,7 @@ export const _runPlan = (options, plan, root, cache, concurrency) => {
 export const main = options => {
     const { args, env, packageRoot } = options
     if (args[0] !== 'node' || args.length > 2 || args.length === 2 && args[1] !== '--sync') {
-        return errorExit('Usage: fjs cov node [--sync]')
+        return errorExit('Usage: fjs-preview cov node [--sync]')
     }
     const discovered = allFiles(sourceRoot(env), isCoverageTarget)
     const grouped = mapStep(discovered, _modules)

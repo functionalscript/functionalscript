@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url'
 import { toPath } from '../../cas/module.f.js'
 import { u8ListToVecMsb } from '../../types/bit_vec/module.f.js'
 
-const cli = fileURLToPath(new URL('../../module.mjs', import.meta.url))
+const cli = fileURLToPath(new URL('../../fjs-preview.mjs', import.meta.url))
 
 /** A fixture's Git commands cannot inherit another checkout's Git paths. */
 const environment = Object.fromEntries(Object.entries(process.env).filter(([name]) =>

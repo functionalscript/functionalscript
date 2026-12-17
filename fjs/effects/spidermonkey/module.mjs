@@ -156,6 +156,7 @@ const runShellEffect = asyncPartialRun(nodeCommands)({
             (_, i) => bytes.subarray(i * maxVecBytes, (i + 1) * maxVecBytes))
         return windows.map(toVec)
     }),
+    homedir: () => io(async () => required('HOME')),
     mkdir: (path, options) => io(async () => { onPath(options?.recursive === true ? 'mkdir -p' : 'mkdir', path) }),
     rm: path => io(async () => { onPath('rm', path) }),
     writeFile: (path, data) => io(async () => { shell.os.file.writeTypedArrayToFile(path, fromVec(data)) }),
@@ -220,7 +221,6 @@ const options = {
         const value = getenv(name)
         return value === undefined ? [] : [[name, value]]
     })),
-    home: required('HOME'),
     // The shell cannot tell whether a stream is a terminal, so output is plain.
     std: { stdout: { isTTY: false }, stderr: { isTTY: false } },
     testContext: { test: () => Promise.reject(new Error('the SpiderMonkey shell has no test framework to register with')) },

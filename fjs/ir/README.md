@@ -1,5 +1,7 @@
 # Code IR
 
+Start with [How to read Code IR](./guide/README.md) for a tour of the pipeline.
+
 The typed, low-level IR between normalized FAST and the backends, as
 [definition.md](../../doc/sasha-gil/ir/definition.md) proposes it. A module
 is plain data from end to end: a producer writes it, the checker types it,
@@ -55,10 +57,9 @@ programs faster, and a program's module functions may call themselves.
 |[`from_fast`](./from_fast/README.md)      |the lowering from normalized FAST, with the types from a table         |
 |[`l0`](./l0/module.f.js)                 |the interfaces of L0 as data, and `any`, the type that they seal       |
 |[`l0/host`](./l0/host/module.f.js)        |the `fjs:l0` imports as the L0 view's functions, over handles          |
-|[`l0/host/count`](./l0/host/count/module.mjs)|a host of the `fjs:l0` imports that counts every value, for host proofs|
-|[`l0/host/nanvm`](./l0/host/nanvm/module.mjs)|NaNVM's `.wasm` as the host of the `fjs:l0` imports, for host proofs|
+|[`host/js`](./host/js/module.mjs)|the JavaScript host: a program's `fjs:host` imports, and the L0 view rows a module that is not a program still takes|
+|[`benchmark`](./benchmark/proof.mjs)     |the benchmark's programs, and the budget of NaNVM's imports that each calls|
 |[`native`](./native/module.f.js)         |the interface of L1's native rows as data, `Native`                    |
-|[`native/host`](./native/host/module.mjs)|a JavaScript host for the `fjs:l1-native` imports, over L1's rows      |
 
 ```js
 import { unwrap } from '../types/result/module.f.js'
@@ -134,10 +135,11 @@ const bytes = write(emit(unwrap(check({ imports: [], functions: [['max', max]], 
 - **L1's native rows**: [the interface `Native`](./native/module.f.js),
   of the ABI `fjs:l1-native`, whose functions are typed by what their
   bodies check: `bigintEquals` takes two values of `any.only(bigint)`, and
-  `numberRemainder`, the row of `%`, two floats. Its
-  [host](./native/host/module.mjs) calls
-  [L1's own rows](../wasm/runtime/l1/native/module.f.js), which gain
-  `numberRemainder`.
+  `numberRemainder`, the row of `%`, two floats. Linking replaces every
+  call of a row with a body of the IR (the number and bigint runtime
+  modules), so no host provides `fjs:l1-native`;
+  [L1's own rows](../wasm/runtime/l1/native/module.f.js) are their
+  FunctionalScript counterparts.
 - **`Any.same`**: whether two arrays, objects or functions are the same
   value, in [the interfaces of L0](./l0/module.f.js) and
   [the host](./l0/host/module.f.js).
@@ -157,7 +159,7 @@ const bytes = write(emit(unwrap(check({ imports: [], functions: [['max', max]], 
   or borrows each parameter as its first value is. A person may write the
   owned stage, as its proofs do; [the lifetime pass](./lifetime/module.f.js)
   writes it from the plain stage (6b).
-- **A host that counts** ([`l0/host/count`](./l0/host/count/module.mjs)):
+- **A host that counts** ([`host/js`](./host/js/module.mjs)):
   `dup` and `drop` count a cell, and `from_unit` and `concat` make one.
   Every host proof of the emitter runs on it, and each call that completes
   must leave its arguments' cells as it found them, and no other.
@@ -211,7 +213,7 @@ const bytes = write(emit(unwrap(check({ imports: [], functions: [['max', max]], 
   The host calls it before anything else. It answers nothing: a program
   is called by its named exports, and L0 §20's `init`, which answers the
   main module's default export, is not built yet.
-- **Constants on the host**: the [counting host](./l0/host/count/module.mjs)
+- **Constants on the host**: the [counting host](./host/js/module.mjs)
   makes Any's four constants as their NaN boxes (checkpoint 4e), immutable
   globals of those bits, and keeps what `init` makes, since nothing drops a
   constant. Each call after `init` must leave every cell as `init` left it.
@@ -245,7 +247,7 @@ const bytes = write(emit(unwrap(check({ imports: [], functions: [['max', max]], 
   ([L0 design §5](../../doc/sasha-gil/wasm/l0-design.md#5-memory-and-table-made-by-the-loader-imported-by-both-modules)):
   the module imports it and `data_base`, where its data segments start,
   and says in its `fjs.layout` section how many bytes they need. The
-  [counting host](./l0/host/count/module.mjs) makes the memory from that
+  [counting host](./host/js/module.mjs) makes the memory from that
   section, with `data_base` past bytes that it keeps, and makes a cell for
   each literal; what the start function made it then keeps, as it does
   what `init` made.
@@ -524,10 +526,10 @@ const bytes = write(emit(unwrap(check({ imports: [], functions: [['max', max]], 
 
 ## What 12a adds
 
-- **NaNVM as the host**: [`nanvm/l0-wasm`](../../nanvm/l0-wasm/src/lib.rs)
+- **NaNVM as the host**: `nanvm/l0-wasm` (retired in S7)
   is NaNVM's L0 ABI built as a `.wasm`, whose exports are a module's
   `fjs:l0` imports, so a module calls NaNVM with no JavaScript between.
-  The [NaNVM host](./l0/host/nanvm/module.mjs) makes what NaNVM cannot
+  The NaNVM host makes what NaNVM cannot
   export: Any's constants and `data_base`, a region that NaNVM's
   `reserve` gives. NaNVM runs a function's code index through an adapter
   module, a `call_indirect` into a table that the loader filled from the
@@ -535,7 +537,7 @@ const bytes = write(emit(unwrap(check({ imports: [], functions: [['max', max]], 
   index past it.
 - **Every host proof on NaNVM**: [`wasm/testlib.mjs`](./wasm/testlib.mjs)'s
   `onHost` swaps the host that `run` makes, and
-  [`nanvm.test.mjs`](./l0/host/nanvm/nanvm.test.mjs) runs the emitter's,
+  `nanvm.test.mjs` runs the emitter's,
   the lifetime pass's, FAST's and the random proofs on NaNVM. NaNVM counts
   handles, not references, so the judge there tells how many handles a call
   left over, not which. CI runs it after it builds the `.wasm`.
@@ -544,18 +546,18 @@ const bytes = write(emit(unwrap(check({ imports: [], functions: [['max', max]], 
 
 - **A misuse's text on NaNVM**: NaNVM's `.wasm` keeps what a panic said,
   which its `trap_text_length` and `trap_text_into` give, and the
-  [NaNVM host](./l0/host/nanvm/module.mjs)'s `trap` reads it, so the judge
+  NaNVM host's `trap` reads it, so the judge
   compares a misuse's reason there, `l0.unit: not an index` say, as it
   does on the counting host.
 
 ## What 12c adds
 
-- **L1's native rows in Rust**: the eleven `fjs:l1-native` functions are
-  [NaNVM's](../../nanvm/lib/src/l0/abi/native.rs), computed by its own
-  operators over its handles, and exported by
-  [`nanvm/l0-wasm`](../../nanvm/l0-wasm/src/lib.rs), so on the NaNVM host
+- **L1's native rows in Rust**: the eleven `fjs:l1-native` functions were
+  NaNVM's (`nanvm/lib/src/l0/abi/native.rs`, retired in S7), computed by its
+  own operators over its handles, and exported by
+  `nanvm/l0-wasm` (retired in S7), so on the NaNVM host
   a module calls them with no JavaScript between.
-  [`nanvm.test.mjs`](./l0/host/nanvm/nanvm.test.mjs) compares them with
+  `nanvm.test.mjs` compares them with
   JavaScript on random floats, texts and bigints.
 
 ## What 12d adds
@@ -714,19 +716,18 @@ the type and the lifetime pass never writes a hook inside a hook.
     the checker refuses a `c` that does. A call of such an `f` anywhere
     else is refused, and the marker takes only a signature that answers
     one word of bits, `u(64)` or `u(32)`, and does not fail.
-  - **bits that hold no address**: literals and integers of 16 bits at
-    most, joined by `or` and `shl`, as a short string's box is made of
-    its units. Other bits, such as an `unseal`'s whole or a `u(64)`, are
-    refused, since they may be an owner's. The checker sees only an
-    integer's range, not where it came from, so it trusts the module
-    that each such integer is a code unit or a tag, not a piece of an
-    address: a 16-bit piece of an `unseal`'s bits, as `firstUnit` takes
-    from a short box, passes, and so would pieces of a long string's box
-    put back together. The debug arena then traps the second owner's
-    `drop`, on a count of 0 or a second `free`. Closing that trust hole
-    with a dedicated IR spelling for code units is tracked as
-    [`todo/addressless-code-units.md`](./todo/addressless-code-units.md)
-    (after H3 measure; not a blocker for H3c–H3e).
+  - **an address-free pack** (not free `or`/`shl` of any ≤16-bit int):
+    a **String** short-box of branded leaves (`CodeUnit` / `Unit7` /
+    `Id6`), or a **short BigInt** with the `SHORT_BIGINT` tag and a
+    zero-normalized sign. Closed brands are introduced only by
+    `code_unit_of` / `unit7_of` / `id6_of` (literal ctor, or any subtype
+    of the width inside a function marked `extractsCodeUnits`); open
+    `as(Brand, e)` is refused. Masked slices of an `unseal` are plain
+    ints and do not seal. Full rules:
+    [addressless.md](../../doc/sasha-gil/ir/addressless.md). The debug
+    arena still traps a second owner's `drop` as defense in depth.
+    Checker-refinement follow-on must keep brands opaque to the interval
+    lattice ([comparison-refinement.md](../../doc/sasha-gil/ir/comparison-refinement.md)).
 
 - **`Ref`**, in [`l0/module.f.js`](./l0/module.f.js): NaNVM's
   `kind_ref`, `dup_ref`, `drop_ref` and `same_ref` over a reference's
@@ -997,7 +998,7 @@ them yet: H3d links the heap.
   no more owners. The checked variant refuses a freed block, a block of
   another type and a box with stray bits, which the plain one reads as a
   string. On both, the host's own references count as before and leave
-  no cell over, and [NaNVM's test](./l0/host/nanvm/nanvm.test.mjs) runs
+  no cell over, and NaNVM's test runs
   the same with NaNVM as the host.
 
 ## What long strings in the IR add
@@ -1064,43 +1065,40 @@ may later answer for functions with no hint).
   `always` (#4145, #4147, #4161); the scalars alone took `sumTo` down by
   about 40% on NaNVM.
 
-## What the crossing adds
+## What the crossing added
 
-H3c ([crossing.md](../../doc/sasha-gil/ir/crossing.md)): a long IR string
-never reaches NaNVM, which holds no reference into the IR heap
-([long-strings.md, choice 1](../../doc/sasha-gil/ir/long-strings.md#1-whether-nanvm-holds-references-into-the-ir-heap)).
-`linkCrossing` in [`from_fast/link`](./from_fast/link/module.f.js) runs
-after the Heap is linked and before the inline pass.
-
-- **A wrapper for each import that takes a string.** Each call of such an
-  import becomes a call of a `cross.<interface>.<name>` wrapper, as
-  `cross.Containers.push`, hinted `always`. An owned argument that is an
-  IR string is copied into a NaNVM string by `Units.make_string`, and the
-  IR reference is left for the lifetime pass to drop; a borrowed one is
-  copied for the call alone.
-- **A result that leaves the IR is copied too.** An export whose result
-  can hold a string moves its body to `cross.body.<name>` and becomes a
-  wrapper over it; a function read as a `code` value gets a
-  `cross.code.<name>` wrapper, which stays a function of its own.
-- **A refusal names the export,** not the moved body.
+H3c ([crossing.md](../../doc/sasha-gil/ir/crossing.md)) added
+`linkCrossing`, which wrapped each place a value crossed into NaNVM so
+that NaNVM never held a reference into the IR heap: an import argument
+and an export's or a code's result were copied into NaNVM's form. S2 of
+the post-step-7 plan ([after-step-7.md](../../doc/sasha-gil/ir/after-step-7.md))
+removed it: since no-Rust 7c1 a host reads an IR value in place through
+Any's host readers, and since 7e5 every value a host hands in is copied
+into the IR at the entry, so nothing is left to wrap.
 
 ## What linking the heap adds
 
 H3d ([benchmark.md, After H3d](../../doc/sasha-gil/ir/benchmark.md#after-h3d-linked-ir-heap)):
 a program links the IR heap by default.
 
-- **The default is the release arena**, Any's `withHeap` and String's heap
-  path, in that order: `linkAny`, `linkString`, `linkHeap`, then the
-  crossing. `debug` (or `checkedKind`, which `debug` sets) links Any's
-  `checkedWithHeap` and the counted arena, since the checked Any asks the
-  Heap's `type_of`.
-- **`linkHeap`** drops the `Heap` import, merges the arena's functions that
-  the program reaches as `heap.<name>`, adds the imports the arena needs,
-  and marks the linked `alloc` as counting new. It refuses an arena that
+- **The default is the release paged heap** (since H4e; the release
+  arena until then), Any's `withHeap` and String's heap path, in that
+  order: `rootConstants`, `linkAny`, `linkString`, `linkHeap`, then
+  `linkBrackets`. `debug` (or `checkedKind`, which `debug` sets) links Any's
+  `checkedWithHeap` and the debug paged heap `checkedPaged`, since the
+  checked Any asks the Heap's `type_of`. `paged: false` links the arenas
+  instead, release `module` or `counted`.
+- **`linkHeap`** drops the `Heap` import, merges the heap's functions that
+  the program reaches as `heap.<name>`, adds the imports the heap needs,
+  and marks the linked `alloc` as counting new. It refuses a heap that
   lacks a function or constant that the program uses.
-- **The host's brackets are exported.** `heap.enter`, `heap.leave`,
-  `heap.note_throw`, `heap.recover`, `heap.root`, `heap.park` and
-  `heap.unroot` stay on the instance even where no body names them.
+- **The host's Heap exports are the contract's.** `heap.depth`,
+  `heap.recover_to`, `heap.root`, `heap.hold`, `heap.unroot`,
+  `heap.has_thrown` and `heap.take_thrown` stay on the instance even where
+  no body names them. `heap.enter`, `heap.leave`, `heap.note_throw`,
+  `heap.recover` and `heap.park` stay linked and unexported (C4). A
+  standalone heap proof that calls a bracket builds the heap module on
+  its own.
 
 ## What the arena's roots add
 

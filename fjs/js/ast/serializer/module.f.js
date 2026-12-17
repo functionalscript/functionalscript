@@ -12,7 +12,7 @@
  * @import { _Context as Context, _Spelling as Spelling, _ScanTask as ScanTask, _Scan as Scan, _ExpressionTask as ExpressionTask, _Expression as Expression, _BlockText as BlockText } from './private.ts'
  */
 
-import { isSpread, mapOperator, operatorOperands, tryFoldSource, tryFoldSourceWith } from '../module.f.js'
+import { lengthOf, operatorOperands, tryFoldSource, tryFoldSourceWith } from '../module.f.js'
 import { isIdentifier } from '../../../js/identifier/module.f.js'
 import { leafSerialize, leafText } from '../../../media/datajs/serializer/module.f.js'
 import { next, reverse } from '../../../types/list/module.f.js'
@@ -514,7 +514,13 @@ const functionText = (expression, renderBlock, context, fn) => {
     const self = fn.self === null || context.binding === null || context.runtime || captured ? [] : [/** @type {const} */ ([fn.self, context.binding])]
     /** @type {Context} */
     const initial = { ...context, aliases: [...aliases, ...self], binding: null, external: false }
-    const params = [...fn.parameters.map(id => declared(initial, id)), ...fn.rest === null ? [] : [`...${declared(initial, fn.rest)}`]].join(',')
+    // A parameter past the function's `length` is written with the default
+    // an omitted argument is read as, which is what ends the count.
+    const length = lengthOf(fn)
+    const params = [
+        ...fn.parameters.map((id, index) => index < length ? declared(initial, id) : `${declared(initial, id)}=${context.spelling.primitive(undefined)}`),
+        ...fn.rest === null ? [] : [`...${declared(initial, fn.rest)}`],
+    ].join(',')
     // A capture is read by the name it is captured under, where the body
     // reads it. The reader gives a function's capture slots the order its
     // text first refers to them in, so a text read back has its slots in
@@ -681,8 +687,14 @@ export const renderModule = writeModule(markedSpelling)
  * @type {(block: Block) => string} */
 export const stringifyModule = writeModule(plainSpelling)
 
-/** Code-only text. Captures are external names in declared capture order. @type {(fn: PreparedFunction) => string} */
-export const functionStringify = fn => {
+/**
+ * Code-only text. Captures are external names in declared capture order. A
+ * function that took in what one it captured did answers with the text of
+ * the function it was.
+ * @type {(fn: PreparedFunction) => string}
+ */
+export const functionStringify = prepared => {
+    const fn = prepared.text ?? prepared
     const context = contextFor(plainSpelling, scan([['value', ['function', fn]]]), true, true)
     const text = functionText(expression, blockText, context, fn)
     const external = fn.captures.map(capture => name(context, capture.binding))

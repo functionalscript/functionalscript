@@ -19,8 +19,8 @@ without `static` fails with an incidental `TypeError` from calling
 
 ### Proposal
 
-`runtime.rs` owns `pub(crate) fn function<A: IVm>(runtime: &Any<A>, name:
-&str) -> Option<Function<A>>`, an own property that is a function or
+`runtime.rs` owns `pub(crate) fn function(runtime: &Any, name:
+&str) -> Option<Function>`, an own property that is a function or
 `None`. `Member::body` and `static_read` read through it, and `static_read`
 states, in the one place, what a runtime without `static` means, which the
 open issue below asks of it anyway.
@@ -34,5 +34,3 @@ open issue below asks of it anyway.
 
 - [`unstable/todo/object-entries-runtime-binding`](../src/vm/unstable/todo/object-entries-runtime-binding.md)
   — the missing-provider contract of `static_read`.
-- [in-native-substitution](./in-native-substitution.md) — the `in` reader
-  to come, a third consumer.

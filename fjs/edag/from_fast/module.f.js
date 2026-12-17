@@ -9,7 +9,7 @@
  * @import { Exp, ExpOp, Group, GroupMember } from '../types.ts'
  * @import { BindingId, Block, Definition, Exit, Function as FastFunction, Loop, Operator, Statement, Step, Value } from '../../js/ast/types.ts'
  * @import { Environment, Lowered, Transfer } from './types.ts'
- * @import { Binding, Context, ExitOwner, Link, Node, Ordered, OrderScope, Scope, Summaries, Summary, Visit, _BlockTask, _Control, _ControlTask, _ValueTask } from './private.ts'
+ * @import { Binding, Context, ExitOwner, Link, Node, Ordered, OrderScope, Scope, Summaries, Summary, Visit, _BlockTask, _Control, _ControlTask, _Owning, _ValueTask } from './private.ts'
  * @import { Task } from '../../js/ast/task/types.ts'
  * @import { List } from '../../types/list/types.ts'
  * @import { Monoid } from '../../common/monoid/types.ts'
@@ -21,11 +21,11 @@ import { toArray } from '../../types/list/alt/module.f.js'
 import { entry } from '../../types/object/entry/module.f.js'
 import { empty as noEntries, fromEntries as mapOf, mapEntries, mapGet, mapHas, mapSet, size as mapSize } from '../../types/map/module.f.js'
 import { fromValues as setOf, values as setValues } from '../../types/set/module.f.js'
-import { isSpread, mapOperator, operatorOperands } from '../../js/ast/module.f.js'
+import { isSpread, lengthOf, mapOperator, operatorOperands } from '../../js/ast/module.f.js'
 import { scalarLoopOf } from '../../js/ast/loop/module.f.js'
 import { invariantState } from '../../js/ast/loop/invariant/module.f.js'
 import { exitValues, freeLoopBindings } from '../../js/ast/control/module.f.js'
-import { aggregateHelper, aggregateWidth, foldStep, rootLoopOf, scalarHelper } from './loop/module.f.js'
+import { aggregateHelper, aggregateWidth, argumentHelper, exitLoops, foldStep, rootLoopOf, scalarHelper } from './loop/module.f.js'
 import { _directOwningInvocationRoot, directInvocationRoot, invocationRootOf } from './loop/root/module.f.js'
 import { _owningTailCallsTask } from './loop/owning/module.f.js'
 import { completeBlockTransfersTask, completeTransfersTask } from './loop/completions/module.f.js'
@@ -36,6 +36,7 @@ import { after } from '../../js/ast/unique/module.f.js'
 import { step } from '../../common/monoid/module.f.js'
 import { maxLength } from '../../types/function/length/module.f.js'
 import { demandsInOrder, requiredPrefixLength } from '../demand/module.f.js'
+import { arrow, member } from '../module.f.js'
 
 /** @type {<T>(items: readonly T[], tail: Link<T> | null) => Link<T> | null} */
 const prepend = (items, tail) => items.reduceRight((tail, first) => ({ first, tail }), tail)
@@ -458,6 +459,21 @@ const scalarRoot = (blockTask, valueTask, fn, loop, context, self) => call(() =>
 })
 
 /**
+ * {@link exitLoops}, unless a self tail call would then cross a loop. A self
+ * tail call that follows a loop is the function's own, and the shared
+ * tail-loop recovery makes a `while` of it; moved into the loop's break it
+ * would be the helper's, relayed to the invocation as a packet. Such a
+ * function keeps its loops as statements, and so does one that is its
+ * invocation loop already.
+ * @type {(owning: _Owning) => Task<_Owning>}
+ */
+const exitedTask = owning => {
+    if (owning.root !== null) { return done(owning) }
+    const exited = exitLoops(owning.fn)
+    return exited === owning.fn ? done(owning) : bind(_owningTailCallsTask(exited), moved => done(moved.root === null ? moved : owning))
+}
+
+/**
  * A function as graph construction reads it. Each pass it goes through
  * numbers the bindings it makes from the supply of the one run, so no two
  * of them, in this function or another, have one number. Exported, as its
@@ -468,7 +484,7 @@ export const _prepareFunction = source => call(() => {
     if (source.parameters.length > maxLength) { throw 'a function exceeds the fixed-parameter limit' }
     return bind(liftReturnsTask(source.body, source.target), raw =>
         bind(normalizeMemoTask(_forwardReturns(raw, source.target), [], source.target, source.self), memoized =>
-            bind(_owningTailCallsTask(memoized === source.body ? source : { ...source, body: memoized }), owning => {
+            bind(_owningTailCallsTask(memoized === source.body ? source : { ...source, body: memoized }), unmoved => bind(exitedTask(unmoved), owning => {
                 const prepared = owning.fn
                 const originalScalar = rootLoopOf(prepared)
                 const originalRoot = owning.root ?? (originalScalar !== null && scalarLoopOf(originalScalar) !== null ? originalScalar : invocationRootOf(prepared))
@@ -480,7 +496,7 @@ export const _prepareFunction = source => call(() => {
                     return bind(fresh(), self => done(owning.root !== null ? _directOwningInvocationRoot(normalized, owning.root.target, self)
                         : directInvocationRoot(normalized, assertNotNullish(matched), self)))
                 })
-            })))
+            }))))
 })
 
 /** {@link _prepareFunction} of each function in order. @type {(sources: readonly FastFunction[]) => Task<readonly FastFunction[]>} */
@@ -517,8 +533,17 @@ const functionBody = (blockTask, valueTask, source, fn, captures, self, context)
     /** @type {Context} */
     const local = { ...context, external: [], summaries: fn === source && context.external.length === 0 ? known : mapOf([...mapEntries(known), ...mapEntries(summaries(['block', fn.body], known))]), scope: scopeOf(inner), transfer: { kind: 'default' }, functionTarget: fn.target, memoPrepared: true }
     const root = rootLoopOf(fn)
+    const length = lengthOf(fn)
+    // A rest array starts after the parameters, and the node's `length`
+    // says only where the first of them past it is: the ones between the
+    // two are its `option`. A function with no rest array has none, its
+    // parameters past the `length` being the arguments they are read as:
+    // a rest binding is one the body reads, a producer pruning one it
+    // does not, so a function written with an `option` reads `['rest']`,
+    // as `checked` requires.
+    const option = fn.rest === null || fn.parameters.length === length ? undefined : fn.parameters.length - length
     return bind(root === null ? blockTask(fn.body, local) : scalarRoot(blockTask, valueTask, fn, root, local, self), body =>
-        done([fn.parameters.length, anchored(body)]))
+        done(member(length, anchored(body), option)))
 }
 
 /** @type {(exp: Exp, slots: readonly ExpOp[], reads: readonly Exp[]) => Exp} */
@@ -530,8 +555,8 @@ const functionValue = (blockTask, valueTask, source, context) => bind(_prepareFu
         const frame = captureFrame(captures)
         const reads = frame.slots.map((_, i) => /** @type {Exp} */ (['frame', i]))
         const bindings = fn.captures.map((capture, i) => /** @type {const} */ ([capture.binding, frameRead(frame.captured[Number(i)], frame.slots, reads)]))
-        return bind(functionBody(blockTask, valueTask, source, fn, bindings, ['self'], context), ([arity, body]) =>
-            done({ exp: ['=>', arity, frame.slots, body], anchors: frame.anchors }))
+        return bind(functionBody(blockTask, valueTask, source, fn, bindings, ['self'], context), ([arity, body, option]) =>
+            done({ exp: arrow(arity, frame.slots, body, option), anchors: frame.anchors }))
     })
 })
 
@@ -577,6 +602,9 @@ const groupTask = (blockTask, valueTask, statements, start, ids, context) => {
     })
 }
 
+/** A call of the first value with the rest as its arguments. @type {(values: readonly Exp[]) => Exp} */
+const invoke = values => ['()', values[0], values.slice(1)]
+
 /** Memo admission leaves only established values to capture. @type {(blockTask: _BlockTask, valueTask: _ValueTask, loop: Loop, context: Context) => Task<{ readonly value: Lowered; readonly bindings: Environment; readonly results: readonly BindingId[] }>} */
 const loopTask = (blockTask, valueTask, loop, context) => call(() => {
     const fold = loop.fold
@@ -596,23 +624,26 @@ const loopTask = (blockTask, valueTask, loop, context) => call(() => {
     return bind(lowerValues(valueTask, state.aliases.map(alias => alias.value), context), aliases => {
         const local = /** @type {Context} */ ({ ...context, scope: scopeOf(state.aliases.map((alias, index) => [alias.parameter, aliases[Number(index)].exp]), context.scope) })
         const scalar = scalarLoopOf(state.loop) !== null
-        // an aggregate helper's argument, state and result are its own
-        return bind(scalar ? done(0) : fresh(aggregateWidth), next => {
-            const helper = scalar ? scalarHelper(state.loop) : aggregateHelper(state.loop, next)
+        // State values travel as the helper's arguments, up to the
+        // function-length limit; wider state travels as one array.
+        const direct = !scalar && state.loop.parameters.length <= maxLength
+        const single = scalar || direct && state.loop.results.length === 1
+        // a helper's argument, state and result bindings are its own
+        return bind(scalar ? done(0) : fresh(direct ? 1 : aggregateWidth), next => {
+            const helper = scalar ? scalarHelper(state.loop) : direct ? argumentHelper(state.loop, next) : aggregateHelper(state.loop, next)
             return bind(functionValue(blockTask, valueTask, helper, local), fn =>
-                bind(valueTask(scalar ? state.loop.initial[0] : ['array', state.loop.initial], local), initial => {
+                bind(lowerValues(valueTask, scalar || direct ? state.loop.initial : [['array', state.loop.initial]], local), initial => {
                     // An optimized-away source read can leave an invariant entry
                     // outside the helper's captures. Its required demand remains.
                     const demanded = state.aliases.flatMap((alias, index) => {
                         const value = aliases[Number(index)].exp
-                        return !(value instanceof Array) || value === initial.exp || helper.captures.some(capture => capture.binding === alias.parameter) ? [] : [value]
+                        return !(value instanceof Array) || initial.some(entry => entry.exp === value) || helper.captures.some(capture => capture.binding === alias.parameter) ? [] : [value]
                     })
-                    const placed = orderedOperands([fn, initial], values => ['()', values[0], [values[1]]])
-                    const placedValues = assertNotNullish(entry(placed, 'values'))
+                    const placed = orderedOperands([fn, ...initial], invoke)
                     /** @type {Lowered} */
-                    const value = { exp: ['()', placedValues[0], [placedValues[1]]], anchors: [...demanded, ...placed.anchors] }
+                    const value = { exp: invoke(assertNotNullish(entry(placed, 'values'))), anchors: [...demanded, ...placed.anchors] }
                     return done({ value, results: state.loop.results, bindings: [
-                        ...state.loop.results.map((binding, i) => /** @type {Environment[number]} */ ([binding, scalar ? value.exp : ['.', value.exp, i]])),
+                        ...state.loop.results.map((binding, i) => /** @type {Environment[number]} */ ([binding, single ? value.exp : ['.', value.exp, i]])),
                         ...state.aliases.map((alias, index) => /** @type {Environment[number]} */ ([alias.result, aliases[Number(index)].exp])),
                     ] })
                 }))

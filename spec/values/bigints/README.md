@@ -1,7 +1,5 @@
 # Bigints
 
-**Status:** implemented
-
 A `bigint` is written as a number's integer part — `0`, or digits not
 starting with `0` — followed directly by a lowercase `n`: `0n`, `34n`,
 `123456789012345678901234567890n`. Like a number it is unsigned: `-34n` is
@@ -31,22 +29,15 @@ Numeric separators may occur between digits in every admitted base,
 The syntax is those integer parts and the `n`. A fraction or
 an exponent (`1.5n`, `1e3n`), a leading zero (`01n`) and an uppercase `N` are
 errors in both languages. JSON has no spelling for a `bigint`, so a `.json`
-output refuses one ([output](../../command-line/output.md)).
+output refuses one ([output](../../command-line/output/README.md)).
 
 ## Examples
-
-The compiler demo has no programs for this page yet: its accepted and refused examples are a follow-up.
-
-The demo on this page runs [`sample.f.js`](./sample.f.js), this page's
-example as a function of one number — `bigint` literals, arithmetic on one,
-and its `typeof` — with every output `fjs compile` makes of it: the
-expression graph (EDAG), the Rust and the WebAssembly that Rust builds to.
-Its Run button calls the default export with `0`, `1` and `2`, as JavaScript
-and as WebAssembly, and shows what each call returned or threw.
 
 ```js
 export default (...a) => [[0n, 34n, -34n][Number(a[0])] * 2n, typeof 34n];
 ```
+
+Called with `0` it returns `[0n, "bigint"]`; called with `1`, `[68n, "bigint"]`; called with `2`, `[-68n, "bigint"]`.
 
 ## Reference
 

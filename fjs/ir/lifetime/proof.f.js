@@ -6,15 +6,15 @@
  * @import { Fn, Interface, Module, Param, Sealed, Term, Type } from '../types.ts'
  */
 
-import { assertEq, assertError, assertOk } from '../../asserts/module.f.js'
+import { assertEq, assertError, assertNotNullish, assertOk } from '../../asserts/module.f.js'
 import { check } from '../check/module.f.js'
-import { any, builder, l0 } from '../l0/module.f.js'
+import { any, builder, l0, memory } from '../l0/module.f.js'
 import {
-    add, block, bool, br, call, call_ref, code, codeOf, constant, countsBits, f64, field, float, fn, get, hint, if_, int, let_, lit, loop, lt, make, match, n, never, next, only, or,
-    own, return_, seal as sealOf, sealed, signature, throw_, trap, true_, trunc_sat, u, unit, variant,
+    add, as, block, bool, br, call, call_ref, code, code_at, code_bits, codeOf, codeUnit, code_unit_of, constant, countsBits, extractsCodeUnits, f64, field, float, fn, get, hint, if_, int, let_, lit, loop, lt, make, match, n, never, next, only, or,
+    own, release, return_, rootMark, seal as sealOf, sealed, signature, slot, throw_, trap, true_, trunc_sat, u, unit, variant,
 } from '../module.f.js'
 import { print } from '../print/module.f.js'
-import { counting, sealing } from '../testlib.f.js'
+import { counting, holding, sealing, sharing, token } from '../testlib.f.js'
 import { lifetime } from './module.f.js'
 
 const string = only(any, 'string')
@@ -128,11 +128,135 @@ const left = name => let_(name, open, r => peek(r))
 /** The refusal of `left(name)`. @type {(name: string) => string} */
 const leftOver = name => `f: ${name} is left over, and res is linear: nothing drops it`
 
+/** A token of `token`, the interface of a resource that knows nothing of L0. */
+const tok = sealed('Token', 'res')
+
+/** A module of one function `f` that imports `token` alone. @type {(params: readonly Param[], result: Type, body: Term) => Module} */
+const alone = (params, result, body) => ({ imports: [token], functions: [['f', fn(params, result, body)]], exports: [] })
+
+/** @type {Term} */
+const opens = call('Token', 'open', [])
+
+/** @type {(r: Term) => Term} */
+const closes = r => call('Token', 'close', [r])
+
+/** A sum that holds a token or nothing. @type {Type} */
+const maybeToken = ['sum', [['none', unit], ['some', tok]]]
+
 export const proof = {
+    // `code_at` keeps the code type that it makes, so the owned stage checks as the plain one does.
+    codeAt: () => {
+        const unary = code([], f64)
+        const m = assertOk(lifetime({
+            imports: [],
+            defines: { name: 'T', types: [['small', { variants: ['a'], carrier: 'i32' }]] },
+            functions: [
+                ['f', fn([], f64, call_ref(code_at(unary, code_bits(codeOf('g'))), []))],
+                ['g', fn([], f64, lit(f64, 1))],
+            ],
+            exports: ['f'],
+        }))
+        assertOk(check(m))
+        assertEq(print(m).includes('code_at(code([], f64), code_bits(code(g)))'), true)
+    },
+    // A never `call_ref` of a code that `code_at` makes holds the index before the drops,
+    // and makes the code again in the call, so the owned stage still checks.
+    codeAtNever: () => {
+        const m = assertOk(lifetime({
+            imports: l0,
+            defines: { name: 'T', types: [['small', { variants: ['a'], carrier: 'i32' }]] },
+            functions: [
+                ['f', fn([own('v', any)], never, () => call_ref(code_at(code([], never), code_bits(codeOf('g'))), []))],
+                ['g', fn([], never, trap('g'))],
+            ],
+            exports: ['f'],
+        }))
+        assertOk(check(m))
+        assertEq(print(m).includes('call_ref(code_at(code([], never), $'), true)
+    },
+    // The same for a code that `code_at` makes and gives to an import that answers never.
+    codeAtToImport: () => {
+        const unary = code([], f64)
+        const die = /** @type {const} */ (['Die', { abi: 'test:die', types: [], constants: [], functions: [['die', { ...signature([['borrow', unary]], never), fails: true }]] }])
+        const m = assertOk(lifetime({
+            imports: [...l0, die],
+            defines: { name: 'T', types: [['small', { variants: ['a'], carrier: 'i32' }]] },
+            functions: [
+                ['f', fn([own('v', any)], never, () => call('Die', 'die', [code_at(unary, code_bits(codeOf('g')))]))],
+                ['g', fn([], f64, lit(f64, 1))],
+            ],
+            exports: ['f'],
+        }))
+        assertOk(check(m))
+        assertEq(print(m).includes('Die.die(code_at(code([], f64), $'), true)
+    },
+    // A `call_ref` of a code that `code_at` makes, whose argument may leave the function, binds the index
+    // before the argument, not the code, so the owned stage still checks.
+    codeAtSettled: () => {
+        const unary = code([['borrow', f64]], f64)
+        const m = assertOk(lifetime({
+            imports: [],
+            defines: { name: 'T', types: [['small', { variants: ['a'], carrier: 'i32' }]] },
+            functions: [
+                ['f', fn([['b', bool]], f64, b => call_ref(code_at(unary, code_bits(codeOf('g'))), [if_(b, return_(lit(f64, 0)), lit(f64, 1))]))],
+                ['g', fn([['x', f64]], f64, x => x)],
+            ],
+            exports: ['f'],
+        }))
+        assertOk(check(m))
+        assertEq(print(m).includes('call_ref(code_at(code([f64], f64), $0), $1)'), true)
+    },
     // A function's inline hint stays, for the emitter, which copies a hook hinted `always`.
     hint: () => {
         const m = assertOk(lifetime({ imports: [], functions: [['f', hint({ inline: 'never' }, fn([['x', f64]], f64, x => x))], ['g', fn([['x', f64]], f64, x => x)]], exports: ['f', 'g'] }))
         assertEq(m.functions.map(([k, f]) => `${k}:${f.inline}`).join(' '), 'f:never g:undefined')
+    },
+    // An extractsCodeUnits mark stays, so the owned-stage check still accepts code_unit_of of a non-literal.
+    extractsCodeUnits: () => {
+        /** @type {Module} */
+        const plain = {
+            imports: [],
+            functions: [['f', extractsCodeUnits(fn([['x', u(16)]], codeUnit, x => code_unit_of(x)))]],
+            exports: [],
+        }
+        const owned = assertOk(lifetime(plain))
+        assertEq(assertNotNullish(owned.functions[0])[1].extractsCodeUnits, true)
+        assertOk(check(owned))
+    },
+    // `as` keeps the type that it opens to, so the owned-stage check still accepts a widen.
+    as: () => {
+        /** @type {Module} */
+        const plain = {
+            imports: [],
+            functions: [['f', fn([], u(64), () => as(u(64), n(1n)))]],
+            exports: [],
+        }
+        const owned = assertOk(lifetime(plain))
+        assertOk(check(owned))
+        assertEq(print(owned).includes('as(u(64), 1)'), true)
+    },
+    // A slot function's mark stays, and its store takes the value that it releases over: an owned `v` moves into the
+    // word, and a borrowed one is copied there, so the caller keeps its own.
+    slot: () => {
+        const cell = sealed('C', 'cell')
+        /** `counting`, importing L0's Memory, with one more function, `f`, a slot function that stores `v`. @type {(v: Param) => Module} */
+        const storing = v => ({
+            ...counting,
+            imports: [memory],
+            functions: [...counting.functions, ['f', slot('store', fn([['a', u(32)], v], unit, (a, x) => call('Memory', 'store64', [a, release(x)])))]],
+        })
+        /** `f` after the pass: its mark and its body. @type {(m: Module) => string} */
+        const after = m => {
+            const r = assertOk(lifetime(m))
+            assertOk(check(r))
+            const f = assertNotNullish(r.functions.at(-1))[1]
+            return `${f.slot} ${print({ imports: [], functions: [['f', f]], exports: [] })}`
+        }
+        assertEq(after(storing(own('v', cell))), 'store fn f(a: u(32), own v: cell) -> unit =\n    Memory.store64(a, release(v))\n')
+        assertEq(after(storing(['v', cell])), 'store fn f(a: u(32), v: cell) -> unit =\n    Memory.store64(a, release(seal(cell, dup(unseal(v)))))\n')
+        // a function of the Heap's root table keeps its mark too, which a slot function's forms read
+        const parked = assertOk(lifetime({ imports: [], functions: [['parked', rootMark('parked', fn([['h', u(32)]], u(64), () => lit(u(64), 0n)))]], exports: [] }))
+        assertEq(assertNotNullish(parked.functions[0])[1].root, 'parked')
     },
     // What the pass writes, which the checker takes.
     accept: {
@@ -835,6 +959,90 @@ export const proof = {
                 '        else',
                 '            Functions.throw(s)',
             ]),
+        },
+    },
+    // A linear resource and a counted one whose interfaces import nothing of L0
+    // (todo/independent-ir-examples.md, I5): what the pass writes, and what it refuses, by the same rules as `Lin`.
+    independent: {
+        // Transfer through own parameters, two levels deep, one arm or the other consuming the token, a token per
+        // turn of a loop, and a trap after the token is opened: the pass closes nothing before a trap.
+        holding: () => golden(holding, [
+            'fn take(own r: res) -> unit =',
+            '    Token.close(r)',
+            '',
+            'fn pass(own r: res) -> unit =',
+            '    take(r)',
+            '',
+            'fn basic() -> f64 =',
+            '    let r = Token.open()',
+            '    let a = Token.peek(r)',
+            '    let b = Token.peek(r)',
+            '    let d = take(r)',
+            '    add(a, b)',
+            '',
+            'fn nested() -> f64 =',
+            '    let r = Token.open()',
+            '    let a = Token.peek(r)',
+            '    let d = pass(r)',
+            '    a',
+            '',
+            'fn branch(b: bool) -> u(2) =',
+            '    let r = Token.open()',
+            '    if b',
+            '    then',
+            '        let d = take(r)',
+            '        1',
+            '    else',
+            '        let d = Token.close(r)',
+            '        2',
+            '',
+            'fn repeat(k: u(8)) -> f64 =',
+            '    loop L (i: u(8) = 0, s: f64 = 0.0 as f64)',
+            '        if lt(i, k)',
+            '        then',
+            '            let r = Token.open()',
+            '            let a = Token.peek(r)',
+            '            let d = Token.close(r)',
+            '            br L { i: and(add(i, 1), 255), s: add(s, a) }',
+            '        else',
+            '            s',
+            '',
+            'fn trapped() -> f64 =',
+            '    let r = Token.open()',
+            '    let a = Token.peek(r)',
+            '    trap(\'after open\')',
+        ]),
+        // A counted value: the pass copies it for an own parameter and drops it, through the interface's hooks.
+        sharing: () => golden(sharing, [
+            'fn sink(own c: cnt) -> unit =',
+            '    let $0 = {}',
+            '    let $1 = Cnt.drop(c)',
+            '    $0',
+            '',
+            'fn share() -> f64 =',
+            '    let c = Cnt.make()',
+            '    let $0 =',
+            '        let d = sink(Cnt.dup(c))',
+            '        Cnt.read(c)',
+            '    let $1 = Cnt.drop(c)',
+            '    $0',
+        ]),
+        refuse: {
+            // An owner that nothing takes over.
+            abandoned: () => refused(alone([], f64, let_('r', opens, r => call('Token', 'peek', [r]))), 'f: r is left over, and res is linear: nothing drops it'),
+            // Two closes of one token.
+            twice: () => refused(alone([], unit, let_('r', opens, r => let_('d', closes(r), () => closes(r)))), 'f: a copy of r is needed, and res is linear: nothing copies it'),
+            // A peek after the close.
+            afterClose: () => refused(alone([], f64, let_('r', opens, r => let_('d', closes(r), () => call('Token', 'peek', [r])))), 'f: a copy of r is needed, and res is linear: nothing copies it'),
+            // An arm that closes the token where the other does not.
+            join: () => refused(alone([['b', bool]], unit, let_('r', opens, r => if_(get('b'), closes(r), none))), 'f: r is left over, and res is linear: nothing drops it'),
+            // A token taken out of a product: a field is read, and a read of a linear value is a copy.
+            field: () => refused(alone([], unit, let_('p', make([['x', opens]]), p => closes(field(p, 'x')))), 'f: a copy of field x is needed, and res is linear: nothing copies it'),
+            // A product that holds a token, as a parameter: the checker refuses it before the pass.
+            product: () => refused(alone([own('p', ['product', [['x', tok]]])], unit, none), 'f: { x: res } is not in this slice'),
+            // A sum that holds a token: bool is the one sum that the checker takes.
+            sum: () => refused(alone([], unit, match(variant(maybeToken, 'some', opens), [[['some'], 'r', closes(get('r'))], [['none'], null, none]])),
+                'f: a variant of sum({ none: unit, some: res }): the one sum of this slice is bool'),
         },
     },
     // What the pass refuses: a copy or a drop of a value of a linear type.

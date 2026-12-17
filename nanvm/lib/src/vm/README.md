@@ -1,80 +1,81 @@
 # VM
 
-## Internal Traits
+A compiled module returns `Any` and panics on a throw. A caller can pass the module
+function to `exports` to evaluate it and obtain its export object. Generated
+Rust imports the same value types as handwritten code. Each compiled module
+builds the runtime its code uses. [Runtime](../../../../fjs/js/runtime/README.md)
 
-```rust
-/// A heap value: cloned by reference, compared by identity.
-trait IComplex;
-/// A sequence with a header: a string, a bigint, or an array.
-trait IContainer: IComplex;
-/// Object storage with owned property reads and lookup by key.
-trait IObject: IComplex;
-/// A function: `call`, `length`, and nothing a program cannot observe.
-trait IFunction: IComplex;
-trait IVm {
-    type InternalString: IContainer;
-    type InternalObject: IObject;
-    type InternalFunction: IFunction;
-    // ...
-}
-/// A VM that makes a function out of a Rust static function.
-trait IStaticFunction: IVm;
-```
+`Any` is the value enum. Its variants include `String`, `BigInt`,
+`Array`, `Object` and `Function`. Each payload type owns its storage choices.
+An algorithm that only needs indexed items or pointer identity can use
+`IContainer` or `IComplex`. [Storage](./storage/README.md) · [Traits](./internal/mod.rs)
 
-What a function *is* — a Rust static function, an EDAG the VM interprets,
-or both — is each VM's own choice, and nothing in the core depends on it:
-`IFunction` has no constructor, and a holder of a `Function<A>` can only call
-it, read its `length`, and compare it by identity. A VM that binds static
-functions says so through `IStaticFunction`; `naive` does, and no more. A
-built-in is no kind apart: it is a closure of the runtime value,
-`vm::runtime`, which a compiled module receives as its parameter and reads
-its statics from ([the runtime README](../../../../fjs/js/runtime/README.md),
-"How NaNVM finds it").
+Content addressing (CAVM) is a future evolution of this runtime. Today,
+two independently allocated closures can compare unequal even when they
+share code and captures. Changing that behavior requires a language-level
+decision. The generated operator corpus supplies expectations for the Rust
+runtime, and the IR suite checks compiled programs against a JavaScript host.
+[Execution models](../../../../fjs/edag/execution-models.md) ·
+[Operator corpus](../../../../fjs/nanvm/README.md) · [IR tests](../../../../fjs/ir/from_fast/random/README.md)
 
-## Types
+## Borrowing values
 
-Concrete types.
+`is_nullish`, `is_nan`, `to_boolean`, `typeof_`, `instanceof_`, equality,
+formatting and logical negation can all borrow an `Any`. For example,
+`!&value` leaves the operand available for reuse. `defined` takes ownership,
+checks the value by reference and returns it when it is defined. Matching
+`Any::Array(items)` against `&Any` borrows the array. Matching the same
+pattern against an owned `Any` moves the array. The Rust serializer borrows
+local values for inspection. Array access through `item(i)` returns an owned
+value, while `with_item(i, f)` lends it to `f` for the duration of the call
+and `lend(i)` for as long as the array is borrowed.
 
-```rust
-struct Any<T: IVm>;
-struct String<T: IVm>;
-// ...
-```
+Compiled property steps use [`Index`](./index.rs). Literal names refer to
+the module's canonical string descriptors. A precomputed numeric key
+that fits in `u32` becomes an `Element`, with either numeric zero selecting
+element zero. Other precomputed numbers use static property names.
+Array and string reads of an `Element` need only a bounds check. An object still looks up its decimal property name.
+A computed key keeps the result of `Number(value)` until the receiver is
+known. `option_dot_index` takes that conversion as a thunk so a skipped
+chain cannot evaluate it. Host code and standalone expressions without a
+literal table can pass an owned key to `dot` and `option_dot`.
 
-### Borrowing values
+A call borrows its callee: `call`, `call_args`, `call_slice` and `call_refs`
+take `&self`, and the caller keeps the function it called. Member access
+borrows its receiver: `dot`, `option_dot` and `member_present` take `&self`,
+and the chain they open holds the borrow until it ends. A later step of the
+chain owns the value the step before it made. A compiled
+callback receives a `Values<'_>` view of its arguments and reads its captures
+through the same interface. `item(i)` and `Any::argument` return a value to
+keep. `lend(i)` and `Any::lend_argument` lend one to look at, as a
+`Cow<'_, Any>`: a slice, a list of references and an owned array lend the
+value they hold, and a static array, which holds descriptors, loads the one
+selected. [Borrowing and remaining work](../../todo/087-reduce-rc-clone.md)
 
-Inspection borrows an `Any<A>`: `is_nullish`, `is_nan`, `to_boolean`,
-`typeof_`, `instanceof_`, equality, and formatting leave the operand available
-for reuse. Logical negation also accepts `&Any<A>`, so `!&value` needs no
-operand clone. `defined` takes ownership because it returns the selected
-value, but borrows while checking whether it is undefined.
+`ViewAny<'a>` is a value seen where it lives, with nothing owned: a
+reference to an `Any` an owner keeps, an item of a constant, or one code unit
+of a string. It is `Copy` and has nothing to drop. `Any::view`,
+`Any::view_argument` and `Values::view` make one. `dot(Index)` reads a
+property as another view with the lifetime of the first: values are immutable
+and acyclic, so what a container holds lives as long as the container. It
+answers what `dot_index(key).end()` answers, and throws on a nullish receiver
+as that does: the two share the rules of a read, and differ in the form of
+the answer. `lend()` is the `Cow<'_, Any>` an inspecting operation takes,
+and `to_any()` is the one place a view counts a reference. [View](./view.rs)
 
-`IVm::with_unpacked` provides the representation to a callback without
-cloning it. `Naive` borrows its stored enum; a packed VM can decode a temporary
-view. References to the view cannot escape the callback. The consuming
-`IVm::to_unpacked` remains for operations that transfer owned payloads.
-
-Coercions and arithmetic still take ownership. The Rust serializer borrows
-arguments to inspection methods, but its ordinary local reads still clone;
-printing borrowed reads directly is a separate step in
-[`087-reduce-rc-clone`](../../todo/087-reduce-rc-clone.md).
-
-`Number` is the VM's number: an `f64` that holds one `NaN`. Its only
-constructor canonicalizes, whatever sign or payload a host operation left on
-a `NaN`, and every operator's result passes back through it, because the
-language cannot tell two `NaN`s apart and a NaN-boxing VM keeps its boxed
-values in the negative quiet `NaN`s. The VM computes on it from there: the
-ECMAScript operations on a number are its methods and operators, under
-JavaScript's names in Rust's casing (`Number.isNaN` is `is_nan`, `ToInt32`
-is `to_int32`, `**` is `pow`), and an `f64` is read back out only where a
-leaf needs IEEE 754 arithmetic Rust already has.
+`Number` wraps an `f64` and canonicalizes NaNs at construction, including
+results from arithmetic. Its methods implement ECMAScript operations such as
+`Number.isNaN` (`is_nan`), `ToInt32` (`to_int32`) and exponentiation (`pow`).
+[Number](./number/mod.rs)
 
 ## EDAG
 
 The EDAG is VM-agnostic and is the stable, serializable representation of functions
 (see [`spec/design/serialization.md`](../../../../spec/design/serialization.md)).
-A VM implementation may transform it into internal bytecode on loading, or use the EDAG itself
-as its byte code, interpreting it directly.
+The Rust compiler lowers EDAG to code that uses the concrete VM. The following
+sketch illustrates a possible Rust expression-building API. The low-level
+eDSL and its L0 value interface can evolve independently of Rust's in-memory
+enum layout. [L0 design](../../../../doc/sasha-gil/wasm/l0-design.md)
 
 ```rust
 /// ```
@@ -126,6 +127,6 @@ impl Expression {
     fn recursive(f: FnOnce(self) -> Expression) -> Expression;
 
     /// Should panic if the expression is not computable, for example, if it depends on arg
-    fn compute<A: IVm>(self) -> Any<IVm>;
+    fn compute(self) -> Any;
 }
 ```

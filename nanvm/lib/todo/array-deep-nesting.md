@@ -5,12 +5,12 @@
 
 **Partial:** the traversal in `flat`, `join` (used by `String(a)` and the default
 `toSorted`) and `to_json` now uses a heap stack. End-to-end deep-value support
-remains unfinished: `Naive` still destroys nested containers recursively.
+remains unfinished because the runtime still destroys nested containers recursively.
 The shared-array count of `flat`, below, and recursive `Debug` also remain open.
 
 ### Remaining destruction limit
 
-A sole-owned deeply nested `Naive` value can still abort when its last reference
+A sole-owned deeply nested VM value can still abort when its last reference
 is released. `to_json` can do this when it pops its final frame or returns an
 error; the consuming wrappers for `flat`, `join`, `String(a)` and `toSorted` can
 do it when they release the receiver. Dropping the value after a borrowed read
@@ -28,9 +28,8 @@ asserting, so a panic reports the original failure instead of recursively
 dropping the root during unwinding. They prove traversal with a retained root,
 not sole-owned consumption or safe cleanup.
 
-Keep `naive` as the simple reference implementation. Stack-safe destruction is
-deferred to a separate VM; these traversal changes do not depend on #2520's
-proposed destructor changes.
+Stack-safe reclamation in concrete value storage is tracked separately.
+[Deep value drop](./deep-value-drop.md)
 
 ### Original traversal problem
 
@@ -108,7 +107,7 @@ level.
 - [x] `to_json` traversal over an explicit stack writing into one buffer, with
       retained-root tests at a depth far past the stack and a check that the
       text is the one the recursive version produced.
-- [ ] Support sole-owned deep values in a separate VM, including successful
+- [ ] Support sole-owned deep values in the concrete VM, including successful
       consuming reads, early errors, and ordinary destruction. Test without
-      leaked roots; `Naive` retains the documented limit above.
+      leaked roots.
 - [ ] Address recursive `Debug` for deeply nested values.

@@ -1,0 +1,118 @@
+/**
+ * Proofs of [the flow helpers](./module.f.js) that need no lowering of a
+ * value: the count in a message, what completes, a value past its blocks,
+ * the loosening of a loop parameter's type, and what a binding stands for.
+ * The helpers that take a lowering run in the proofs of the
+ * [lowering](../proof.f.js) and its programs, in
+ * [`program.proof.f.js`](../program.proof.f.js) and
+ * [`lowered.proof.f.js`](../lowered.proof.f.js), which run here too, so
+ * that this module's coverage counts them.
+ *
+ * @import { Block, Value } from '../../../js/ast/types.ts'
+ * @import { _Scope } from '../types.ts'
+ */
+
+import { assertEq, assertStructurallySame } from '../../../asserts/module.f.js'
+import { error, ok } from '../../../types/result/module.f.js'
+import { any, l0 } from '../../l0/module.f.js'
+import { f64, f64c, get, let_, lit, loop, make, product, u } from '../../module.f.js'
+import { aligned, count, completes, framedRecord, holding, loose, meaning, recordsIn, unwrapped } from './module.f.js'
+import { proof as lowering } from '../proof.f.js'
+import { proof as programs } from '../program.proof.f.js'
+import { proof as lowered } from '../lowered.proof.f.js'
+
+/** A block that yields its values. @type {(...vs: readonly Value[]) => Block} */
+const yields = (...vs) => ({ statements: [], exit: ['yield', vs] })
+
+/** A block that throws. @type {Block} */
+const throws = { statements: [], exit: ['throw', 0] }
+
+/** A scope where binding 1 is local `#1` and any other binding is from outside. @type {_Scope} */
+const scope = {
+    ir: { name: 'f', locals: [], functions: [], imports: l0 },
+    bindings: [[1, ['local', '#1']]],
+    outer: b => b === 2 ? ['local', '#outer'] : null,
+    imported: () => null,
+    depth: 0,
+    loops: [],
+    inlining: [],
+    building: [],
+    module: () => error('no module'),
+    closureOf: () => null,
+}
+
+export const proof = {
+    lowering,
+    programs,
+    lowered,
+    // Arms whose types the checker does not find are left as they are, for the checker to refuse.
+    aligned: () => {
+        const arms = aligned(scope, get('nope'), lit(f64c, 1))
+        assertStructurallySame(arms, [get('nope'), lit(f64c, 1)])
+    },
+    // A record literal that a `continue` gives, under a `let` whose value the checker does not find (as one that reads
+    // a binder of an arm), stays as it is, for the checker to refuse.
+    continuedRecord: () => {
+        const term = let_('#2', get('nope'), make([['a', get('#2')]]))
+        assertStructurallySame(framedRecord({ ...scope, continued: b => b === 3 }, 3, ok(term)), ok(term))
+    },
+    count: () => {
+        assertEq(count(1, 'value'), 'one value')
+        assertEq(count(2, 'value'), '2 values')
+        assertEq(count(0, 'parameter'), '0 parameters')
+    },
+    completes: () => {
+        assertEq(completes(yields(1)), true)
+        assertEq(completes(throws), false)
+        // a block statement completes as its block does
+        assertEq(completes({ statements: [['block', [], throws]], exit: ['yield', []] }), false)
+        assertEq(completes({ statements: [['block', [], yields()]], exit: ['yield', []] }), true)
+        // an `if` completes where either arm does
+        assertEq(completes({ statements: [['if', [], true, throws, yields()]], exit: ['yield', []] }), true)
+        assertEq(completes({ statements: [['if', [], true, throws, throws]], exit: ['yield', []] }), false)
+        // a definition always completes
+        assertEq(completes({ statements: [['define', 3, 1, 'required']], exit: ['yield', [3]] }), true)
+    },
+    unwrapped: () => {
+        // a value of no block is as it is
+        assertStructurallySame(unwrapped(1), [[], 1])
+        // blocks that yield one value give their statements and the value past them, at any depth
+        const inner = /** @type {Value} */ (['block', { statements: [['define', 4, 2, 'required']], exit: ['yield', [['ref', 4]]] }])
+        const outer = /** @type {Value} */ (['block', { statements: [['define', 3, 1, 'required']], exit: ['yield', [inner]] }])
+        assertStructurallySame(unwrapped(outer), [[['define', 3, 1, 'required'], ['define', 4, 2, 'required']], ['ref', 4]])
+        // a block that ends otherwise, or yields more than one value, stays one
+        const thrown = /** @type {Value} */ (['block', throws])
+        assertStructurallySame(unwrapped(thrown), [[], thrown])
+        const two = /** @type {Value} */ (['block', yields(1, 2)])
+        assertStructurallySame(unwrapped(two), [[], two])
+    },
+    loose: () => {
+        assertStructurallySame(loose(f64c), f64)
+        assertStructurallySame(loose(f64), f64)
+        assertStructurallySame(loose(any), any)
+        // no bound holds what a later round gives an integer range
+        assertEq(loose(u(8)), null)
+        assertStructurallySame(loose(product([['a', f64c], ['b', any]])), product([['a', f64], ['b', any]]))
+        assertEq(loose(product([['a', f64c], ['b', u(8)]])), null)
+    },
+    holding: () => {
+        const o = make([['n', lit(f64, NaN)]])
+        assertEq(holding(o)(o), 1)
+        assertEq(holding(o)(make([['a', o], ['b', make([['n', lit(f64, NaN)]])]])), 2)
+        // a loop's body may run more than once; its initial values run once
+        assertEq(holding(o)(loop('L', [['x', any, o]], get('x'))), 1)
+        assertEq(holding(o)(loop('L', [['x', any, lit(f64, 0)]], o)), 2)
+        assertEq(holding(o)(get('x')), 0)
+    },
+    recordsIn: () => {
+        const inner = make([['n', lit(f64, 1)]])
+        const outer = make([['a', inner], ['b', lit(f64, 2)]])
+        assertEq(recordsIn(outer).length, 2)
+        assertEq(recordsIn(lit(f64, 1)).length, 0)
+    },
+    meaning: () => {
+        assertStructurallySame(meaning(scope, 1), ['local', '#1'])
+        assertStructurallySame(meaning(scope, 2), ['local', '#outer'])
+        assertEq(meaning(scope, 3), null)
+    },
+}

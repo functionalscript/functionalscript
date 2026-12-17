@@ -1,6 +1,6 @@
 /**
- * The `fjs cas git` commands: the CAS in a Git branch from the command
- * line — `add`, `get` and `list`, the three commands `fjs cas` has for the
+ * The `fjs-preview cas git` commands: the CAS in a Git branch from the command
+ * line — `add`, `get` and `list`, the three commands `fjs-preview cas` has for the
  * store under `~/.cas/`, over a branch of the repository the current
  * directory is in. Each is one call into the API of
  * [`fjs/cas/git`](../module.f.js), so what the CLI does is what a program
@@ -19,7 +19,7 @@
  * @module
  *
  * @import { Effect, IoChannel } from '../../../effects/types.ts'
- * @import { CreateExclusive, ReadFile, Stat, Write, WriteBytes, WriteFile } from '../../../effects/node/types.ts'
+ * @import { CreateExclusive, Homedir, ReadFile, Stat, Write, WriteBytes, WriteFile } from '../../../effects/node/types.ts'
  * @import { DocumentedCommands } from '../../../cli/types.ts'
  * @import { Vec } from '../../../types/bit_vec/types.ts'
  * @import { Author, Branch, WriteOperation } from '../types.ts'
@@ -29,7 +29,7 @@ import { cBase32ToVec, vecToCBase32 } from '../../../basen/cbase32/module.f.js'
 import { exactArgs } from '../../../cli/module.f.js'
 import { sha256 } from '../../../crypto/sha2/module.f.js'
 import { catchStep, forEachStep, history, historyStep, mapStep, orElse, pureOk, refuse, step } from '../../../effects/module.f.js'
-import { exitStep, isNotFound, log, writeFromStream } from '../../../effects/node/module.f.js'
+import { exitStep, homedir, isNotFound, log, writeFromStream } from '../../../effects/node/module.f.js'
 import { oidBytes as widthOf } from '../../../git/format/module.f.js'
 import { tryCommonDir } from '../../../git/repo/module.f.js'
 import { casAddFile } from '../../module.f.js'
@@ -95,19 +95,20 @@ const keyOf = text => {
 
 const docs = 'fjs/cas/git/README.md'
 
-/** @type {DocumentedCommands<WriteOperation | Write | WriteFile | WriteBytes | CreateExclusive>} */
+/** @type {DocumentedCommands<Homedir | WriteOperation | Write | WriteFile | WriteBytes | CreateExclusive>} */
 export const commands = [
     {
         names: ['add'],
         description: 'Store file content on the branch and print its key',
-        usage: 'fjs cas git add <branch> <path>',
-        examples: ['fjs cas git add build-cache ./README.md'],
+        usage: 'fjs-preview cas git add <branch> <path>',
+        examples: ['fjs-preview cas git add build-cache ./README.md'],
         note: 'One commit on the branch, by the repository\'s configured user.name and user.email, or no commit where the branch already holds the content. The checkout is not touched.',
         docs,
-        handler: exactArgs('cas git add', 2)(({ home, args: [branch, path] }) => {
+        handler: exactArgs('cas git add', 2)(({ args: [branch, path] }) => {
             const b = history(branchOf(branch))
-            const a = historyStep(b, x => authorOf(x, home))
-            const cas = step(a, ([author, x]) => branchCas(sha256, x, author))
+            const home = historyStep(b, () => homedir())
+            const a = historyStep(home, (homeDir, repository) => authorOf(repository, homeDir))
+            const cas = step(a, ([author, , repository]) => branchCas(sha256, repository, author))
             const added = step(cas, c => casAddFile(c)(path))
             const logged = step(added, key => log(vecToCBase32(key)))
             return exitStep(logged)
@@ -116,8 +117,8 @@ export const commands = [
     {
         names: ['get'],
         description: 'Restore content of the branch by key into a file',
-        usage: 'fjs cas git get <branch> <key> <path>',
-        examples: ['fjs cas git get build-cache "$key" ./restored'],
+        usage: 'fjs-preview cas git get <branch> <key> <path>',
+        examples: ['fjs-preview cas git get build-cache "$key" ./restored'],
         note: 'Reads the key from the commit the branch is at. A key the branch does not hold fails.',
         docs,
         handler: exactArgs('cas git get', 3)(({ args: [branch, keyText, path] }) => {
@@ -131,8 +132,8 @@ export const commands = [
     {
         names: ['list'],
         description: 'List the keys the branch holds',
-        usage: 'fjs cas git list <branch>',
-        examples: ['fjs cas git list build-cache'],
+        usage: 'fjs-preview cas git list <branch>',
+        examples: ['fjs-preview cas git list build-cache'],
         note: 'Prints every key the commit the branch is at holds, one per line; nothing for a branch that is not there.',
         docs,
         handler: exactArgs('cas git list', 1)(({ args: [branch] }) => {
@@ -144,5 +145,5 @@ export const commands = [
     },
 ]
 
-/** The table as a module's entry point, so `fjs run` can run it. */
+/** The table as a module's entry point, so `fjs-preview run` can run it. */
 export const main = commands

@@ -8,10 +8,11 @@
 
 import { assertEq, assertOk } from '../../../asserts/module.f.js'
 import { check } from '../../check/module.f.js'
-import { any, l0 } from '../../l0/module.f.js'
+import { any, builder, l0 } from '../../l0/module.f.js'
 import { bool, fn, get, lit, lt, f64c, only } from '../../module.f.js'
 import { print } from '../../print/module.f.js'
 import { lifetime } from '../../lifetime/module.f.js'
+import { nanvmArrays } from '../spread/module.f.js'
 import { everyLoop, filterLoops, locals, names } from './module.f.js'
 
 /** The function `f` of an array `a`, answering `body`, as text once the lifetime pass and the checker take it. @type {(result: import('../../types.ts').Type, body: Term) => string} */
@@ -26,8 +27,8 @@ const owned = (result, body) => {
 export const proof = /** @type {const} */ ({
     names: () => {
         assertEq(names('E').i, 'E.i')
-        assertEq(locals('E', false).map(([k]) => k).join(' '), 'E.i E.item')
-        assertEq(locals('F', true).map(([k]) => k).join(' '), 'F.b F.count F.i F.item')
+        assertEq(locals('E', null).map(([k]) => k).join(' '), 'E.i E.item')
+        assertEq(locals('F', builder).map(([k]) => k).join(' '), 'F.b F.count F.i F.item')
     },
     // `every` stops at the first item whose test fails.
     every: () => assertEq(owned(bool, everyLoop('E', get('a'), lt(get(names('E').i), lit(f64c, 3)))), [
@@ -57,7 +58,7 @@ export const proof = /** @type {const} */ ({
         '',
     ].join('\n')),
     // `filter` marks each item, then pushes the kept ones.
-    filter: () => assertEq(owned(any, filterLoops('F', get('a'), lt(get(names('F').i), lit(f64c, 3)))), [
+    filter: () => assertEq(owned(any, filterLoops(nanvmArrays, 'F', get('a'), lt(get(names('F').i), lit(f64c, 3)))), [
         'fn f(a: any.only(array)) -> any =',
         '    let F.n = Containers.length(a)',
         '    loop F (F.b: builder = Containers.begin_array(F.n), F.i: f64 = 0.0, F.count: f64 = 0.0)',

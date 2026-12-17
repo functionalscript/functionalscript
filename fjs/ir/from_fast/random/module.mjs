@@ -29,7 +29,7 @@ import { lifetime } from '../../lifetime/module.f.js'
 import { bool, f64, i, only, signature, u } from '../../module.f.js'
 import { edges, held, run } from '../../wasm/testlib.mjs'
 import { assertOk } from '../../../asserts/module.f.js'
-import { lower } from '../module.f.js'
+import { linkAlone, lower } from '../module.f.js'
 import { l1Runtime, l1Whole, runtime, sourceOf } from '../testlib.f.js'
 import { readFileSync } from 'node:fs'
 
@@ -974,9 +974,13 @@ export const compareOne = program => {
     if (ir[0] === 'error') {
         return accept(ir[1]) ? ['refused', ir[1]] : ['wrong', `refused: ${ir[1]}`]
     }
+    // A module with no L1 that builds containers of the IR heap (it imports `Arrays`) is linked to run on its own,
+    // as a program is (S2 of the post-step-7 plan).
+    const alone = ir[1].imports.some(([k]) => k === 'Arrays') ? linkAlone()(ir[1]) : ir
+    if (alone[0] === 'error') { return ['wrong', `link: ${alone[1]}`] }
     // The lifetime pass types the plain stage first, so it refuses what the
     // checker refuses; `run` then checks the owned stage that it wrote.
-    const owned = lifetime(ir[1])
+    const owned = lifetime(alone[1])
     if (owned[0] === 'error') {
         return accept(owned[1]) ? ['refused', owned[1]] : ['wrong', `refused: ${owned[1]}`]
     }

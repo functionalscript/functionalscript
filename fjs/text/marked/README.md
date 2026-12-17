@@ -351,7 +351,7 @@ pins:
 
 ## 10. The command line
 
-`fjs compile <input> <output>` writes plain text. For `.rs` and `.native.rs`
+`fjs compile <input> <output>` writes plain text. For `.rs`
 it generates that text directly. The demo requests token kinds through the
 [marked library entry points](#5-producers-and-their-entry-points).
 

@@ -18,14 +18,15 @@
  * @import { ReadWhole, ResolveFileModule } from '../../effects/node/types.ts'
  * @import { _CompileOp } from '../../compiler/types.ts'
  * @import { Object as HostObject } from '../../edag/host/types.ts'
+ * @import { Exp } from '../../edag/types.ts'
  */
 
-import { ioError, pureError, pureOk, resultStep } from '../../effects/module.f.js'
+import { ioError, pureError, pureOk, resultStep, step } from '../../effects/module.f.js'
 import { writeFiles } from '../../effects/node/module.f.js'
 import { runtimeSource } from '../../compiler/module.f.js'
 import { runtimeAt } from '../../compiler/transpiler/module.f.js'
 import { resolve } from '../../compiler/edag/module.f.js'
-import { generateRuntime } from '../../compiler/rust/runtime/module.f.js'
+import { generateRuntime, memberModules } from '../../compiler/rust/runtime/module.f.js'
 import { _tryUnknownStringify } from '../../media/datajs/serializer/module.f.js'
 import { unwrap } from '../../types/result/module.f.js'
 
@@ -33,11 +34,13 @@ import { unwrap } from '../../types/result/module.f.js'
 export const source = runtimeSource('.')
 
 /**
- * Where its Rust goes: beside the binder `vm/runtime.rs`, which includes
- * it by `#[path]`, since a `gen.` name is not a Rust identifier.
+ * Where its Rust goes: under `nanvm/lib/tests/test/`,
+ * outside what the library ships. The library's own tests include it in
+ * `vm/runtime.rs` under the VM they run on, and the tests of `nanvm/fjsrs`
+ * under the program's. The operator corpus does not read it: each of its
+ * files carries its own.
  */
-export const rustPath = 'nanvm/lib/src/vm/gen.runtime.rs'
-export const nativeRustPath = /** @type {const} */ ('nanvm/fjsrs/src/gen.runtime.native.rs')
+export const rustPath = 'nanvm/lib/tests/test/gen.runtime.rs'
 
 /**
  * Where the CLI, demos and corpus proofs import the common runtime as data.
@@ -59,6 +62,19 @@ const numericalNotice = `/*
 `
 
 /**
+ * The runtime module linked into one graph, from its source: what a
+ * generator of `.rs` modules hands the compiler for each to carry
+ * (`compileFile` in [`../../compiler`](../../compiler/module.f.js)). A
+ * source the linker refuses is the failure of whatever generator asked.
+ *
+ * @type {() => Effect<ReadWhole | ResolveFileModule, Exp, IoChannel>}
+ */
+export const linked = () => resultStep(resolve(source), result => {
+    const [kind, value] = result
+    return kind === 'ok' ? pureOk(value) : pureError(ioError({ message: `${source}: ${value.message}` }))
+})
+
+/**
  * The runtime linked into one graph and written as Rust and typed JavaScript
  * data. A resolved EDAG is a valid acyclic data graph by construction, so a
  * serializer refusal would violate the compiler's invariant. A source the
@@ -66,18 +82,14 @@ const numericalNotice = `/*
  *
  * @type {() => Effect<_CompileOp, void, IoChannel>}
  */
-export const generate = () => resultStep(resolve(source), result => {
-    const [kind, value] = result
-    if (kind === 'error') { return pureError(ioError({ message: `${source}: ${value.message}` })) }
-    /** @type {(readonly [string, string])[]} */
-    let files = []
-    for (const path of [rustPath, nativeRustPath]) {
-        const [tag, rust] = generateRuntime(value, path === nativeRustPath, true)
-        if (tag === 'error') { return pureError(ioError({ message: `${path}: ${rust}` })) }
-        files = [...files, [path, `${rust}\n${numericalNotice}`]]
-    }
+export const generate = () => step(linked(), value => {
+    const [tag, rust] = generateRuntime(value, true)
+    if (tag === 'error') { return pureError(ioError({ message: `${rustPath}: ${rust}` })) }
+    const modules = memberModules(value)
+    if (modules[0] === 'error') { return pureError(ioError({ message: modules[1] })) }
     return writeFiles([
-        ...files,
+        ...modules[1].map(([name, body]) => /** @type {const} */ ([`nanvm/lib/src/vm/lambda/gen.common/${name}.rs`, body])),
+        [rustPath, `${rust}\n${numericalNotice}`],
         [edagPath, `${numericalNotice}${unwrap(_tryUnknownStringify(value))}\n`],
     ])
 })

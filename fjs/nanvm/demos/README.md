@@ -6,7 +6,8 @@ pages run the same source both ways, side by side, and show every step in
 between: the source, the Rust, and the WebAssembly text (WAT) of the
 functions compiled from it. [Sorting](./sort/README.md) and
 [Collatz](./collatz/README.md) also run a third route: IR `from_fast` +
-`linkAny` emitted directly to WebAssembly on NaNVM L0. The design is in
+`linkAny` emitted directly to WebAssembly, its runtime in the IR, on a
+JavaScript host. The design is in
 [`todo/wasm-demos.md`](../../../todo/wasm-demos.md).
 
 ## Programs
@@ -33,18 +34,28 @@ was the first. The constructs FunctionalScript refuses have pages of their
 own, listed in each area of the specification, and the ones not yet decided
 are on the [Undecided](../../../spec/undecided/README.md) page.
 
+Native Rust tests can inspect the original thrown value when panics unwind.
+The [Wasm demo](../../../nanvm/demos/src/lib.rs) saves the text of a VM
+throw before trapping. The page reads the signed length once through
+`take_throw_status` and the text through `output_byte`. For example,
+`comma(-1)` shows `Threw "negative"` in both columns. Each load or call
+clears the previous status, so an unrelated trap remains a runtime error.
+After a trap, Run starts a fresh instance of the compiled module so the
+next call gets a clean stack without another download.
+
 ## How the Pages Are Built
 
 - [`samples`](./samples/module.f.js) lists every sample, with the calls a
   feature page makes and the answers JavaScript gives.
-- `npm run gen` compiles each sample to `nanvm/demos/gen.samples/<name>.rs`,
-  committed, with a Rust test per listed call, so the two runs a page
-  compares are tested before it is deployed.
+- `npm run gen` compiles each sample to
+  `nanvm/demos/gen.samples/<name>.rs`, committed,
+  with a Rust test per listed call, so the two runs a page compares are
+  tested before it is deployed.
 - `nanvm/demos/gen.build.sh`, which `npm run gen` writes, builds the
   `nanvm-demos` crate for `wasm32` into `nanvm/demos/wasm/`, writes
   each sample's WAT and its Rust, both marked for colouring, beside it,
-  then builds `nanvm-l0-wasm` and emits the IR programs for sort and
-  Collatz (`*.ir.wasm` plus `nanvm_l0_wasm.wasm`). All are ignored build
+  then emits the IR programs for sort and Collatz (`*.ir.wasm`, run on a
+  JavaScript host with no NaNVM L0). All are ignored build
   artifacts. Cloudflare builds them before generating the website.
   For a local website build, first run
   `./dev.sh sh ./nanvm/demos/gen.build.sh`, then `npm run website`.

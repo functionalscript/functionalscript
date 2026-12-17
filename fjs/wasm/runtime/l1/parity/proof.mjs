@@ -19,8 +19,8 @@ import { virtualAt } from '../../../../effects/node/virtual/module.f.js'
 import { runtime as embeddedRuntime } from '../../../../compiler/embedded_runtime/module.f.js'
 import { utf8 } from '../../../../text/module.f.js'
 import {
-    add, bitwiseAnd, divide, get, greaterThan, greaterThanOrEqual, lessThan, lessThanOrEqual, multiply, negate,
-    number, remainder, shiftRight, strictEquals, subtract, toBoolean, toNumber, toString, typeOf,
+    add, bitwiseAnd, bitwiseNot, bitwiseOr, bitwiseXor, divide, get, greaterThan, greaterThanOrEqual, lessThan, lessThanOrEqual, multiply, negate,
+    number, remainder, shiftLeft, shiftRight, strictEquals, subtract, toBoolean, toNumber, toString, typeOf, unsignedShiftRight,
 } from '../module.f.js'
 import { keySources, sources, value, withFunction } from './testlib.mjs'
 
@@ -50,13 +50,14 @@ const agree = (a, b) => a[0] === b[0] && Object.is(a[1], b[1])
 const binary = [
     ['+', add], ['-', subtract], ['*', multiply], ['/', divide],
     ['%', remainder], ['>>', shiftRight], ['&', bitwiseAnd],
+    ['|', bitwiseOr], ['^', bitwiseXor], ['<<', shiftLeft], ['>>>', unsignedShiftRight],
     ['<', lessThan], ['>', greaterThan], ['<=', lessThanOrEqual], ['>=', greaterThanOrEqual],
     ['===', strictEquals],
 ]
 
 /** @type {readonly (readonly [string, (a: unknown) => unknown])[]} */
 const unary = [
-    ['typeof (#)', typeOf], ['-(#)', negate], ['!!(#)', toBoolean],
+    ['typeof (#)', typeOf], ['-(#)', negate], ['~(#)', bitwiseNot], ['!!(#)', toBoolean],
 ]
 
 /**

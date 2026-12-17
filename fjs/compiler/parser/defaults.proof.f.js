@@ -14,31 +14,32 @@
 import { expectModule, expectRefused } from './proof.f.js'
 
 export const proof = {
-    // The parameters from the first default on are read from the rest
-    // array, `$r[k]`, and the function's `length` stops before them, as
-    // JavaScript's does; a default makes its parameter
-    // `$r[k] === undefined ? value : $r[k]`, the value in the arm alone,
-    // and one without is the read itself. Each is an entry of the body,
-    // after the ones the parameters before it made, and the rest parameter
-    // after them is the slice of the array past them.
+    // The function's `length` stops before the first default, as
+    // JavaScript's does, and a parameter from there on is still the
+    // argument it is, `['arg', N]` past that `length`: a default makes it
+    // `arg === undefined ? value : arg`, the value in the arm alone, and
+    // one without is the read itself. Where a rest parameter follows,
+    // they are parameters all the same, and the function's `option`
+    // counts them: its rest array is the arguments after them. Each is an
+    // entry of the body, after the ones the parameters before it made.
     defaults: {
         lowered: () => {
             expectModule('export default (a = 5) => a;',
-                "[\"{}\",[[\":\",\"default\",[\"=>\",0,[],[\"?:\",[\"===\",[\".\",[\"rest\"],0],[\"undefined\"]],5,[\".\",[\"rest\"],0]]]]]]")
+                "[\"{}\",[[\":\",\"default\",[\"=>\",0,[],[\"?:\",[\"===\",[\"arg\",0],[\"undefined\"]],5,[\"arg\",0]]]]]]")
             expectModule('export default (a, b = a, ...r) => [a, b, r];',
-                "[\"{}\",[[\":\",\"default\",[\"=>\",1,[],[\"[]\",[[\"arg\",0],[\"?:\",[\"===\",[\".\",[\"rest\"],0],[\"undefined\"]],[\"arg\",0],[\".\",[\"rest\"],0]],[\".\",[\"rest\"],\"slice\",[\"|()\",[1]]]]]]]]]")
+                "[\"{}\",[[\":\",\"default\",[\"=>\",1,[],[\"[]\",[[\"arg\",0],[\"?:\",[\"===\",[\"arg\",1],[\"undefined\"]],[\"arg\",0],[\"arg\",1]],[\"rest\"]]],1]]]]")
             expectModule('export default (a = 1, b) => [a, b];',
-                "[\"{}\",[[\":\",\"default\",[\"=>\",0,[],[\"[]\",[[\"?:\",[\"===\",[\".\",[\"rest\"],0],[\"undefined\"]],1,[\".\",[\"rest\"],0]],[\".\",[\"rest\"],1]]]]]]]")
+                "[\"{}\",[[\":\",\"default\",[\"=>\",0,[],[\"[]\",[[\"?:\",[\"===\",[\"arg\",0],[\"undefined\"]],1,[\"arg\",0]],[\"arg\",1]]]]]]]")
             // a block body's statements count from after the parameters' entries
             expectModule('export default (a = 1) => { const b = a; return b; };',
-                "[\"{}\",[[\":\",\"default\",[\"=>\",0,[],[\"?:\",[\"===\",[\".\",[\"rest\"],0],[\"undefined\"]],1,[\".\",[\"rest\"],0]]]]]]")
+                "[\"{}\",[[\":\",\"default\",[\"=>\",0,[],[\"?:\",[\"===\",[\"arg\",0],[\"undefined\"]],1,[\"arg\",0]]]]]]")
             // a pattern with a default reads the conditional as its source,
             // and a pattern before the first default its argument, as before
             expectModule('export default ({ a }, [b] = [], { c } = {}) => [a, b, c];',
-                "[\"{}\",[[\":\",\"default\",[\"=>\",1,[],[\"[]\",[[\".\",[\"arg\",0],\"a\"],[\".\",[\"?:\",[\"instanceof\",[\"?:\",[\"===\",[\".\",[\"rest\"],0],[\"undefined\"]],[\"[]\",[]],[\".\",[\"rest\"],0]],\"Array\"],[\"?:\",[\"===\",[\".\",[\"rest\"],0],[\"undefined\"]],[\"[]\",[]],[\".\",[\"rest\"],0]],[\"[]\",[[\"...\",[\"?:\",[\"===\",[\".\",[\"rest\"],0],[\"undefined\"]],[\"[]\",[]],[\".\",[\"rest\"],0]]]]]],0],[\".\",[\"?:\",[\"===\",[\".\",[\"rest\"],1],[\"undefined\"]],[\"{}\",[]],[\".\",[\"rest\"],1]],\"c\"]]]]]]]")
+                "[\"{}\",[[\":\",\"default\",[\"=>\",1,[],[\"[]\",[[\".\",[\"arg\",0],\"a\"],[\".\",[\"?:\",[\"instanceof\",[\"?:\",[\"===\",[\"arg\",1],[\"undefined\"]],[\"[]\",[]],[\"arg\",1]],\"Array\"],[\"?:\",[\"===\",[\"arg\",1],[\"undefined\"]],[\"[]\",[]],[\"arg\",1]],[\"[]\",[[\"...\",[\"?:\",[\"===\",[\"arg\",1],[\"undefined\"]],[\"[]\",[]],[\"arg\",1]]]]]],0],[\".\",[\"?:\",[\"===\",[\"arg\",2],[\"undefined\"]],[\"{}\",[]],[\"arg\",2]],\"c\"]]]]]]]")
             // a trailing comma after a default is the list without it
             expectModule('export default (a = 1,) => a;',
-                "[\"{}\",[[\":\",\"default\",[\"=>\",0,[],[\"?:\",[\"===\",[\".\",[\"rest\"],0],[\"undefined\"]],1,[\".\",[\"rest\"],0]]]]]]")
+                "[\"{}\",[[\":\",\"default\",[\"=>\",0,[],[\"?:\",[\"===\",[\"arg\",0],[\"undefined\"]],1,[\"arg\",0]]]]]]")
             // a list with no default is unchanged
             expectModule('export default (a, ...r) => [a, r];', "[\"{}\",[[\":\",\"default\",[\"=>\",1,[],[\"[]\",[[\"arg\",0],[\"rest\"]]]]]]]")
         },
@@ -48,13 +49,13 @@ export const proof = {
         // own, with its own defaults — never the parameter's `self`.
         scope: () => {
             expectModule('const x = 1; export default (a = x) => a;',
-                "[\"{}\",[[\":\",\"default\",[\"=>\",0,[],[\"?:\",[\"===\",[\".\",[\"rest\"],0],[\"undefined\"]],1,[\".\",[\"rest\"],0]]]]]]")
+                "[\"{}\",[[\":\",\"default\",[\"=>\",0,[],[\"?:\",[\"===\",[\"arg\",0],[\"undefined\"]],1,[\"arg\",0]]]]]]")
             expectModule('const f = (a = f) => a; export default f;',
-                "[\"{}\",[[\":\",\"default\",[\"=>\",0,[],[\"?:\",[\"===\",[\".\",[\"rest\"],0],[\"undefined\"]],[\"self\"],[\".\",[\"rest\"],0]]]]]]")
+                "[\"{}\",[[\":\",\"default\",[\"=>\",0,[],[\"?:\",[\"===\",[\"arg\",0],[\"undefined\"]],[\"self\"],[\"arg\",0]]]]]]")
             expectModule('const f = (g = () => f) => g; export default f;',
-                "[\"{}\",[[\":\",\"default\",[\"=>\",0,[],[\"?:\",[\"===\",[\".\",[\"rest\"],0],[\"undefined\"]],[\"=>\",0,[[\"self\"]],[\"frame\",0]],[\".\",[\"rest\"],0]]]]]]")
+                "[\"{}\",[[\":\",\"default\",[\"=>\",0,[],[\"?:\",[\"===\",[\"arg\",0],[\"undefined\"]],[\"=>\",0,[[\"self\"]],[\"frame\",0]],[\"arg\",0]]]]]]")
             expectModule('export default (a = (b = 1) => b) => a;',
-                "[\"{}\",[[\":\",\"default\",[\"=>\",0,[],[\"?:\",[\"===\",[\".\",[\"rest\"],0],[\"undefined\"]],[\"=>\",0,[],[\"?:\",[\"===\",[\".\",[\"rest\"],0],[\"undefined\"]],1,[\".\",[\"rest\"],0]]],[\".\",[\"rest\"],0]]]]]]")
+                "[\"{}\",[[\":\",\"default\",[\"=>\",0,[],[\"?:\",[\"===\",[\"arg\",0],[\"undefined\"]],[\"=>\",0,[],[\"?:\",[\"===\",[\"arg\",0],[\"undefined\"]],1,[\"arg\",0]]],[\"arg\",0]]]]]]")
         },
         // A default never reads a later parameter, itself, or the body: in
         // JavaScript each of those reads names the parameter before it is

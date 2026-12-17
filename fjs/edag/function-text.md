@@ -75,6 +75,22 @@ spellings and host behavior are pinned by the
 [function-text proofs](../compiler/serializer/function_text/proof.f.js) and the
 [prepared JavaScript proofs](../js/ast/serializer/proof.mjs).
 
+## A function used once
+
+[Common preparation](../js/ast/prepare/inline/README.md) writes a function
+that is defined and called once in a body where its call stood. That is part
+of the body's code, so its text holds it in every host:
+`($0)=>{const $1=($2)=>$2+$0;return $1(2);}` is `($0)=>2+$0`. This changes
+the text of such functions under the function-source exception, as the loop
+forms below did.
+
+A function a body captures is a value, of which its text says nothing. Rust
+output also writes a captured function that is called once into the function
+that captures it, and that function answers with the text it had: its
+prepared form carries the function its text is written from. `n => step(n)`
+is `($1)=>$0($1)` in every host, whether or not `step` is a function of its
+own in the output.
+
 ## Logical operators
 
 Source `&&`, `||` and `??` are [EDAG nodes](./README.md#logical-operators) of

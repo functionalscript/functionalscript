@@ -1,40 +1,46 @@
 use super::Function;
-use crate::vm::{Any, IVm, Number, ToAny, Unpacked, member_access::LENGTH};
+use crate::vm::{Any, Index, Number, String, ToAny, member_access::is_length};
 
-impl<A: IVm> Function<A> {
+impl Function {
     /// `self[key]`: the string key `"length"` reads the declared arity —
     /// `f.length`, the one property a function has — and every other key
     /// is `None`, for the caller (`Any::dot`) to turn into
     /// `undefined`, the same contract `Array::member_access` has.
-    pub(crate) fn member_access(&self, key: Any<A>) -> Option<Any<A>> {
-        match Unpacked::from(key) {
-            Unpacked::String(s) if s.is_str(LENGTH) => Some(Number::from(self.length()).to_any()),
+    pub(crate) fn member_access(&self, key: &Any) -> Option<Any> {
+        match key {
+            Any::String(s) => self.named_property(s),
             _ => None,
         }
+    }
+
+    pub(crate) fn member_index(&self, key: Index) -> Option<Any> {
+        match key {
+            Index::String(s) => self.named_property(&String::from_static(s)),
+            Index::Number(_) | Index::Element(_) => None,
+        }
+    }
+
+    fn named_property(&self, key: &String) -> Option<Any> {
+        is_length(key).then(|| Number::from(self.length()).to_any())
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use crate::{
-        naive::Naive,
-        vm::{Any, Function, IVm, ToAny, ToArray},
-    };
+    use crate::vm::{Any, Function, String, ToAny, ToArray};
 
-    type A = Naive;
-
-    fn function(length: u32) -> Function<A> {
-        A::static_function(|_, _| Ok(Any::undefined()), length, [].to_array(), None)
+    fn function(length: u32) -> Function {
+        Function::static_function(|_, _| Any::undefined(), length, [].to_array(), None)
     }
 
     #[test]
     fn length_is_the_declared_arity() {
         assert_eq!(
-            function(2).member_access("length".into()),
+            function(2).member_access(&String::from_utf8("length").into()),
             Some(2.0.to_any())
         );
         assert_eq!(
-            function(0).member_access("length".into()),
+            function(0).member_access(&String::from_utf8("length").into()),
             Some(0.0.to_any())
         );
     }
@@ -42,9 +48,9 @@ mod tests {
     #[test]
     fn every_other_key_is_none() {
         let f = function(2);
-        assert_eq!(f.member_access("a".into()), None);
-        assert_eq!(f.member_access(0.0.to_any()), None);
-        let key: Any<A> = Any::undefined();
-        assert_eq!(f.member_access(key), None);
+        assert_eq!(f.member_access(&String::from_utf8("a").into()), None);
+        assert_eq!(f.member_access(&0.0.to_any()), None);
+        let key: Any = Any::undefined();
+        assert_eq!(f.member_access(&key), None);
     }
 }

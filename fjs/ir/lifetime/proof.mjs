@@ -17,7 +17,7 @@
 import { assert, assertEq, assertOk } from '../../asserts/module.f.js'
 import { write } from '../../media/wasm/binary/write/module.f.js'
 import { check, checkPlain } from '../check/module.f.js'
-import { counting } from '../l0/host/count/module.mjs'
+import { loadCounting } from '../host/js/test/module.mjs'
 import { kind, unit } from '../../wasm/runtime/l0/module.f.js'
 import { any, l0 } from '../l0/module.f.js'
 import { add, block, bool, br, call, f64, float, fn, get, if_, let_, lit, loop, lt, match, next, only, own, return_, throw_, u } from '../module.f.js'
@@ -66,8 +66,7 @@ const grown = (s, k) => s.length < k ? grown(s + s, k) : s
 const leftAfter = (m, args) => {
     const bytes = new Uint8Array(write(emit(m)))
     assert(WebAssembly.validate(bytes))
-    const h = counting([])
-    const { exports } = new WebAssembly.Instance(new WebAssembly.Module(bytes), { 'fjs:l0': h.imports })
+    const { exports, host: h } = loadCounting(new WebAssembly.Module(bytes))
     const f = exports.f
     assert(typeof f === 'function')
     f(...args)
@@ -219,8 +218,8 @@ export const proof = {
         }
         assert(disagrees('unitOf', () => run(owned(throws), { ...throwing, unitOf: thrownPast }, {}, ['viaCallee'])))
     },
-    // A throw that abandons a value is refused, unless the function may: one that a callee's throw leaves, and one that
-    // a module writes in the owned stage without its drop.
+    // A throw that abandons a value is refused, unless the function may: one that a callee's throw leaves. One that a
+    // module writes in the owned stage without its drop is refused before it runs, by the owned check.
     abandons: () => {
         assert(refusedFor('viaCallee', 'a throw abandoned', () => run(owned(throws), throwing, {})))
         /** @type {Module} */
@@ -232,10 +231,7 @@ export const proof = {
             ]))]],
             exports: ['f'],
         }
-        /** @type {StringMap<_Twin>} */
-        const twin = { f: ([v]) => BigInt(textOr(v, 'not a string').length) }
-        assert(refusedFor('f', 'a throw abandoned', () => run(undropped, twin, {})))
-        run(undropped, twin, {}, ['f'])
+        assertEq(check(undropped)[1], 'f: Functions.throw answers never, and v is left over')
     },
     // A function that the checker says cannot fail never fails: an interface that hides that String's unit may fail is caught.
     cannotFail: () => {

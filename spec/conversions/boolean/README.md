@@ -1,7 +1,5 @@
 # Boolean Conversion
 
-**Status:** implemented
-
 ```js
 export default [Boolean(0), Boolean("false"), Boolean([]), Boolean()];
 ```
@@ -19,13 +17,13 @@ methods is still truthy. A failure while evaluating the operand propagates
 
 The compiler preserves the conversion as `['Boolean', exp]` in EDAG, with no
 front-end truthiness folding. Every executor runs the same
-[common runtime body](../../../fjs/js/runtime/module.f.js), which uses the
+common runtime body, which uses the
 existing logical-not operator. `Boolean()` supplies `undefined`, so its graph
 is `['Boolean', ['undefined']]` and its result is `false`. The writer may spell
 this normalized form as `Boolean(undefined)`.
 
 **`Boolean` is a reserved global**, under the same
-[global-name rule](../../todo/2365-global-names.md) as the other conversions.
+global-name rule as the other conversions.
 A module cannot bind or shadow it, and the word has no standalone value:
 `const convert = Boolean;` and `Boolean.prototype` are refused (`reserved word`).
 Ordinary property names remain ordinary: `{ Boolean: 1 }.Boolean` is `1`.
@@ -41,16 +39,14 @@ value to guard. A computed numeric property key still requires `Number(...)`;
 
 ## Examples
 
-The compiler demo offers `Boolean conversion` in
-[`module.f.js`](../module.f.js), with its real output.
-
-The demo on this page runs [`sample.f.js`](./sample.f.js), calling the same
-program as JavaScript and WebAssembly with `0` and `1`. It converts the input,
+This page's example is a function of one number. It converts the input,
 an omitted operand, a nonempty string, an empty array and an empty object:
 
 ```js
 export default (...a) => [Boolean(a[0]), Boolean(), Boolean("false"), Boolean([]), Boolean({})];
 ```
+
+Called with `0` it returns `[false, false, true, true, true]`; called with `1`, `[true, false, true, true, true]`.
 
 ## Reference
 

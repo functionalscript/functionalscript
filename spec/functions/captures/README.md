@@ -1,7 +1,5 @@
 # Captures and Self Recursion
 
-**Status:** implemented
-
 - A name the body reads from a scope around it — a `const`, an import, an
   enclosing function's parameter or an enclosing body's `const` — is a
   **capture**, as a JavaScript closure's is. The function's frame is the
@@ -10,17 +8,12 @@
   function is written; the body reads a capture as a slot of it, and a
   nested function captures through its parent. Nothing mutates, so a frame
   copied when the function is made is unobservable from a closure over the
-  scope ([function-frame](../../design/3111-function-frame.md)). A captured
+  scope. A captured
   primitive is written into the body instead, as a `const` holding one is
   wherever it is read, since it has nothing to share.
 
   Captures are JavaScript's closures, not a feature of this language's
-  own: a capture was an error only while a function had no frame to
-  capture with, a restriction whose reason is gone
-  ([DESIGN.md §12](../../../doc/DESIGN.md#12-preserve-harmless-javascript-conventions)).
-  The frame is the one [function-frame](../../design/3111-function-frame.md) and
-  the EDAG's closed-scope model
-  ([`["frame", N]`](../../../todo/edag-stage1-discussion.md)) describe.
+  own.
 
   ```js
   const base = [10];
@@ -46,21 +39,13 @@
 
 ## Examples
 
-The compiler demo offers the programs `captures` in [`module.f.js`](../module.f.js), each with its real output.
-
-The demo on this page runs [`sample.f.js`](./sample.f.js), this page's
-example as a function of one number — a closure: the inner function captures
-the outer parameter and a module `const` — with every output `fjs compile`
-makes of it: the expression graph (EDAG), the Rust and the WebAssembly that
-Rust builds to. Its Run button calls the default export with `1` and `10`,
-as JavaScript and as WebAssembly, and shows what each call returned or
-threw.
-
 ```js
 const scale = 3;
 const adder = (...x) => (...y) => x[0] + y[0] * scale;
 export default (...a) => adder(a[0])(2);
 ```
+
+Called with `1` it returns `7`; called with `10`, `16`.
 
 ## Reference
 

@@ -19,7 +19,7 @@
 import { ok, error } from '../../../types/result/module.f.js'
 import { entry } from '../../../types/object/entry/module.f.js'
 import { isStatic, noStatic } from '../../module.f.js'
-import { call, fixedLength } from '../call/module.f.js'
+import { call, functionLength } from '../call/module.f.js'
 
 /** The enumerable own property `key` names, or `undefined`: `entry`, over host values. @type {(value: string | Values | HostObject, key: string) => Value} */
 const own = (value, key) => /** @type {Value} */ (entry(value, key))
@@ -69,7 +69,7 @@ const staticLength = (id, runtime, invoke) => {
     if (id === 'Object.entries' || id === 'String.fromCharCode' || id === 'Math.trunc' || id === 'Math.floor' || id === 'Math.abs' || id === 'Math.sqrt' || id === 'Math.ceil' || id === 'Math.clz32') { return ok(1) }
     const body = invoke === undefined ? ok(undefined) : staticBody(runtime, id, invoke)
     if (body[0] === 'error') { return body }
-    return body[1] === undefined ? error(noStatic(id)) : ok(fixedLength(body[1]()))
+    return body[1] === undefined ? error(noStatic(id)) : ok(functionLength(body[1]()))
 }
 
 /**
@@ -87,7 +87,7 @@ export const read = (receiver, key, runtime, invoke) => {
     if (typeof value === 'function') {
         if (key !== 'length') { return ok(undefined) }
         const description = value()
-        return isStatic(description) ? staticLength(description[0], runtime, invoke) : ok(fixedLength(description))
+        return isStatic(description) ? staticLength(description[0], runtime, invoke) : ok(functionLength(description))
     }
     if (typeof value === 'string' || value instanceof Array) { return ok(key === 'length' ? value.length : own(value, key)) }
     return ok(typeof value === 'object' ? own(value, key) : undefined)

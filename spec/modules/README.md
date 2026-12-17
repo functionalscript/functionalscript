@@ -1,7 +1,5 @@
 # Module Structure
 
-**Status:** implemented
-
 A module is a sequence of statements. Most end with a semicolon —
 `export default 5;` — or omit it where JavaScript's automatic semicolon
 insertion supplies one: at the end of the input, before a `}`, and before a
@@ -25,7 +23,7 @@ the statement, never at a newline as such — except at the two boundaries of
 this language where JavaScript forbids one, before `=>` and after `return`
 or `throw` ([line terminators](../lexical/whitespace/README.md)).
 
-[DataJS](../datajs/README.md) *requires* the `;` after every statement, and
+DataJS *requires* the `;` after every statement, and
 every DataJS document must be a valid FunctionalScript module —
 `const $0=[1];export default [$0,$0];` is normalized DataJS, one line, and it
 parses here. JavaScript accepts the same module with the same meaning, so the
@@ -36,7 +34,7 @@ grammar admits the omission by making the `;` optional and looking no
 further, which one symbol of lookahead still decides, since `;` begins no
 statement and no statement's continuation; whether the token after an
 omitted `;` begins a line is a fact the token carries, and the reader checks
-it there ([`fjs/compiler/parser`](../../fjs/compiler/parser/README.md)). Trivia
+it there. Trivia
 between tokens — whitespace
 or a comment — is optional here, `export default[1];`, `export default{};`
 and `import a from"./a.f.js";` included. Where two words would otherwise
@@ -77,7 +75,7 @@ These are the module-level statement forms. A statement begins with `import`,
 a call statement, each of which stands wherever a `const` does
 ([variables](../bindings/variables/README.md),
 [call statements](../functions/call-statements/README.md)); more forms land as the
-language grows ([`spec/todo/`](../todo/README.md)).
+language grows.
 
 A plain [`while` loop](../control-flow/loops/README.md) runs at its written
 position during module initialization. It can stand before or between named
@@ -116,7 +114,7 @@ that imports it fails to load too, as one importing a module that reads
 an export the module does not have. The graph outputs write it, as they
 write a module holding `const c = null.x;`, since they evaluate none of it,
 and the value outputs, which evaluate, refuse it as they refuse that module
-([output](../command-line/output.md)).
+([output](../command-line/output/README.md)).
 
 ## A Module Is a Function
 
@@ -135,15 +133,14 @@ selects its export from that slot, `['.', ['.', ['args'], i], name]`, where
 `name` is `default` for a default import. Only an empty import list, which
 binds no name, is the bare slot. Linking replaces each import with the export
 it selects from the module that import resolves to — applying the module to
-its imports — so the linked program has no parameter left
-([`fjs/compiler/edag`](../../fjs/compiler/edag/module.f.js)). Two imports of one module
+its imports — so the linked program has no parameter left. Two imports of one module
 identity are one application, shared, as
-[importing](imports.md) requires.
+[importing](imports/README.md) requires.
 
 ## Pages
 
 - [Exporting a Value](./exports/README.md)
-- [Importing Other Modules](./imports.md)
+- [Importing Other Modules](./imports/README.md)
 
 Refused by design, each page showing what `fjs compile` prints and what to write instead:
 
@@ -155,10 +152,6 @@ Refused by design, each page showing what `fjs compile` prints and what to write
 - [An Import After an Export Is Refused](./import-after-export/README.md)
 - [A Module With No Export Is Refused](./no-export/README.md)
 - [A `throw` Beside an Export Is Refused](./throw-position/README.md)
-
-## Examples
-
-No programs yet: this page's accepted and refused examples are a follow-up.
 
 ## Reference
 

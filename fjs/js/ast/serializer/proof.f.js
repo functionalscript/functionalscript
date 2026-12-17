@@ -59,6 +59,21 @@ export const proof = {
         assertEq(stringifyModule(named), untagged(renderModule(named)))
         assert(stringifyModule(named).endsWith('export default + +1;'))
     },
+    // A parameter past the function's `length` is written with the default
+    // an omitted argument is read as, which is what ends the count in the
+    // text too; one the `length` counts is a name alone.
+    parametersPastLength: () => {
+        const target = /** @type {const} */ ({ kind: 'function', index: 0 })
+        /** @type {PreparedFunction} */
+        const fn = { target, parameters: [id(0), id(1), id(2)], rest: null, self: null, captures: [], body: { statements: [], exit: ['return', target, ['array', [['ref', id(0)], ['ref', id(1)], ['ref', id(2)]]]] } }
+        assertEq(expression(['function', fn]), '($0,$1,$2)=>[$0,$1,$2]')
+        assertEq(expression(['function', { ...fn, length: 0 }]), '($0=undefined,$1=undefined,$2=undefined)=>[$0,$1,$2]')
+        const text = expression(['function', { ...fn, length: 1 }])
+        assertEq(text, '($0,$1=undefined,$2=undefined)=>[$0,$1,$2]')
+        // the text read back is the function it was written from
+        assertStructurallySame(invokeSource(`export default () => (${text}).length`), ok(1))
+        assertStructurallySame(invokeSource(`export default ${text}`, [7, 8]), ok([7, 8, undefined]))
+    },
     sourceKeepsPrunedGroupReferences: () => {
         /** @type {(source: string) => import('../../../edag/types.ts').Exp} */
         const graph = source => _defaultExport(unresolved(assertOk(parse('/group.f.js')(source))).edag)
@@ -656,6 +671,10 @@ export const proof = {
         assertEq(functionStringify(plain), '($0)=>$0')
         assertEq(functionStringify({ ...plain, parameters: [], rest, body: { statements: [], exit: ['return', target, ['ref', rest]] } }), '(...$0)=>$0')
         assertEq(functionStringify({ ...plain, parameters: [], captures: [{ binding: captured, value: 1 }], body: { statements: [], exit: ['return', target, ['ref', captured]] } }), '()=>$0')
+        // a function that took in what one it captured did answers with the
+        // text of the function it was
+        assertEq(functionStringify({ ...plain, body: { statements: [], exit: ['return', target, ['+', ['ref', a], 1]] },
+            text: { ...plain, captures: [{ binding: captured, value: undefined }], body: { statements: [], exit: ['return', target, ['()', ['ref', captured], [['ref', a]]]] } } }), '($1)=>$0($1)')
         assert(functionStringify({ ...plain, self, body: { statements: [], exit: ['return', target, ['ref', self]] } }).includes('function '))
         assert(functionStringify({ ...plain, body: { statements: [], exit: ['return', target, ['object', []]] } }).includes('return {}'))
         assert(functionStringify({ ...plain, body: { statements: [['define', captured, 1]], exit: ['return', target, ['ref', captured]] } }).includes('const '))

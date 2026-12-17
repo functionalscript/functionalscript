@@ -14,6 +14,8 @@ README and keep their old section numbers:
 |[serialization](./serialization.md)|§9 — EDAG as data, CBOR, bytecode as VM-internal|
 |[vm-command-format](./vm-command-format.md)|NPN command format of the VM|
 |[design-principles](./design-principles.md)|design principles of the "ideal" FJS `0.*`|
+|[spec-pages](./spec-pages.md)|How a Specification page is written: `README.md` for the public site, `README.dev.md` for the dev site|
+|[named-imports](./named-imports.md)|The completed named-imports proposal and its authorization record|
 |[function groups](./function-groups.md)|Mutual recursion, shared capture frames and function identity|
 |[function-frame](./3111-function-frame.md)|NaNVM function objects: frames and captured values, VM-internal|
 |[call-like-instructions](./9100-call-like-instructions.md)|VM-internal bytecode for calls|

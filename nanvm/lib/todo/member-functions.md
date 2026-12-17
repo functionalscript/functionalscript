@@ -47,7 +47,7 @@ with its arguments untouched ([`vm/lambda`](../src/vm/lambda/mod.rs)):
    the name, which
    [`fjs/js/runtime`](../../../fjs/js/runtime/README.md) writes once in
    FunctionalScript and `npm run gen` compiles to
-   [`vm/gen.runtime.rs`](../src/vm/gen.runtime.rs) as a value every
+   [`tests/test/gen.runtime.rs`](../tests/test/gen.runtime.rs) as a value every
    compiled module takes. The call step asks the value's `dot` for the
    receiver and the key — the function of the arguments, or `undefined`
    for a receiver the name is no member of — and calls that function with
@@ -93,7 +93,7 @@ EDAG-rendering contract, not authored JavaScript or factory-wrapper source.
 **Function `toString`: semantic rendering.** A compiled function carries
 its text, the FunctionalScript writer's rendering of its EDAG
 (`tryFunctionText` in `fjs/compiler/serializer`), handed to
-`IStaticFunction::static_function` by the Rust printer; `ToPrimitive` of a
+`Function::static_function` by the Rust printer; `ToPrimitive` of a
 function answers it, so `f.toString()`, `String(f)`, `+`, an array joined
 and a string method's argument all reach the one text. A function without
 text — a host or hand-written one — is refused (`error::function_text`), never

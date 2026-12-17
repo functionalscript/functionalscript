@@ -6,7 +6,6 @@
 
 import type { Kind } from '../../../wasm/runtime/l0/types.ts'
 import type { StringEmit } from '../../runtime/string/types.ts'
-import type { Host as NativeHost } from '../../native/host/types.ts'
 
 /** The String module's emit policy, as the hosts take it. */
 export type { StringEmit }
@@ -67,6 +66,11 @@ export type Imports = {
     readonly table: WebAssembly.Table
     readonly table_base: WebAssembly.Global
     readonly make_string: (ptr: number, len: number) => bigint
+    readonly make_bigint: (sign: number, ptr: number, len: number) => bigint
+    readonly sign: (b: bigint) => number
+    readonly read_words: (b: bigint, start: number, len: number, ptr: number) => void
+    /** Loader-reserved address past the data segment for one word of `read_words`. */
+    readonly scratch: () => number
     readonly undefined: WebAssembly.Global
     readonly null: WebAssembly.Global
     readonly true: WebAssembly.Global
@@ -103,6 +107,12 @@ export type Imports = {
     readonly text: (f: bigint) => bigint
     readonly throw: (v: bigint) => void
     readonly frame: (self: bigint, i: number) => bigint
+    readonly fn_dup: (b: bigint) => bigint
+    readonly fn_drop: (b: bigint) => void
+    readonly fn_same: (a: bigint, b: bigint) => 0 | 1
+    readonly fn_length: (h: bigint) => number
+    readonly fn_text: (f: bigint) => bigint
+    readonly fn_call: (f: bigint, args: bigint) => bigint
 }
 
 /**
@@ -129,36 +139,232 @@ export type Imports = {
  * host defaults to A (`emitA`) as the dyn-ref control
  * ([short-strings.md](../../../../doc/sasha-gil/ir/short-strings.md) S4).
  */
+/**
+ * The rows of a program's `fjs:host` imports that the contract host
+ * answers: the ten of [host-contract.md §3](../../../../doc/sasha-gil/ir/host-contract.md),
+ * and `kind_ref`, which only a debug or checked program imports, for the
+ * kind of a host reference.
+ */
+export type ContractImports = Pick<Imports, 'memory' | 'table' | 'data_base' | 'table_base' | 'fn_dup' | 'fn_drop' | 'fn_length' | 'fn_text' | 'fn_call' | 'fn_same' | 'kind_ref'>
+
+/**
+ * The [contract host](../../host/js/module.mjs): a counting host whose
+ * imports are only {@link ContractImports}, so that a module importing any
+ * other row fails to instantiate on it.
+ */
+export type ContractHost = Omit<Counting, 'imports' | 'made'> & { readonly imports: ContractImports }
+
+/** The bits of a value that a box of its own holds, or `null`, with no cell made. */
+export type ShortBits = (value: unknown) => bigint | null
+
 export type Counting = {
     readonly imports: Imports
+    /**
+     * Drops a box that the host gave the caller (`own`, `first`, a result
+     * it read): a host function's cell, an owner in the IR heap (its root
+     * entry given back) or a copy value. Host side only; a program drops a
+     * host function with `fn_drop`.
+     */
+    readonly drop: (b: bigint) => void
     /** The NaN boxes of the first values, in their order. */
     readonly first: readonly bigint[]
-    /**
-     * The `fjs:l1-native` imports of a host that has its own, as NaNVM
-     * does; a host without them gets the [JavaScript
-     * rows](../../native/host/module.mjs) over its cells.
-     */
-    readonly native?: NativeHost
     readonly has_thrown: () => 0 | 1
     readonly thrown: () => bigint
-    /**
-     * What a trap with nothing thrown said, of a host whose imports trap
-     * in WebAssembly, as NaNVM's do: the text of `e`, the engine's error,
-     * where the host kept it, and `e` where it did not. A host whose
-     * imports throw their reasons to JavaScript has none.
-     */
-    readonly trap?: (e: unknown) => unknown
     readonly recover: () => readonly (readonly [handle: bigint, count: number])[]
+    /**
+     * A value that the caller holds (an owner from {@link own} or
+     * {@link take}, a copy value, a host function's cell), read with no
+     * change of who owns what. An owner of the IR's that the caller does not
+     * hold is refused: an entry's result is taken first.
+     */
     readonly read: (h: bigint) => unknown
-    /** A cell of `value`, counted once, which the caller owns; for a copy value, its constant's handle. */
+    /**
+     * Takes over an owner that the caller was given, an entry's result or a
+     * {@link thrown} value, and reads it: the caller's until its
+     * {@link drop}, across traps, throws and recovery. Each owner is taken
+     * once: an entry that answers a value the caller holds answers one more
+     * owner of it, with the same bits, which is taken and dropped as well.
+     */
+    readonly take: (h: bigint) => unknown
+    /**
+     * A new owner of `value`, the caller's until its {@link drop}, across
+     * traps, throws and recovery: a copy value's bits; on the contract host,
+     * a string, a bigint, an array or an object admitted into the IR heap
+     * and held in a root entry, and a host function's cell whose count is
+     * kept; on the test host, a cell of anything that is not a copy value.
+     */
     readonly own: (value: unknown) => bigint
     /**
-     * Keep a FunctionalScript throw the way `Functions.call` does when a
-     * JavaScript function throws: the host then answers `1` from
-     * `has_thrown` after the import traps.
+     * The bits of `value` where a box of its own holds it (a copy value, a
+     * short string, a bigint that fits short), with no cell made, or `null`
+     * where only a cell or the IR heap holds it (S3): admission asks this
+     * rather than make a cell to learn it.
+     */
+    readonly short?: ShortBits
+    /**
+     * Test host only: a cell of the host's for `value` (a long string or
+     * bigint, an array or an object: kinds 4-7), even of a bigint that
+     * {@link own} would make short, for witnesses that a program refuses
+     * such a value. The contract host has none (S3): no JavaScript caller
+     * of it can make a cell of kinds 4-7.
+     */
+    readonly made?: (value: unknown) => bigint
+    /**
+     * Records `value` as the thrown value, the way the host records a
+     * throw of a JavaScript function that a program called: `has_thrown`
+     * then answers `1` and `thrown` the value. A JavaScript caller that
+     * stands between a program and a throw uses it, as the IR heap's
+     * [bracket](../../runtime/heap/bracket.mjs) does.
      */
     readonly fail: (value: unknown) => void
     readonly keep: () => void
     readonly live: () => readonly (readonly [handle: bigint, count: number])[]
     readonly builders: () => readonly number[]
+    /**
+     * Points the host at the instance's exports, once it is made: a call
+     * of a host function whose arguments are an array of the IR heap reads
+     * them through `any.length` and Any's value readers (no-Rust 7b1, 7c1).
+     * Answers whether the instance exports them; a host left unbound
+     * refuses such a call.
+     */
+    readonly bind?: (exports: WebAssembly.Exports) => boolean
+    /**
+     * Admits each first box of a long string or a long bigint into the IR
+     * heap, as `own` makes one, once the bound program's `init` ran, and
+     * roots it while the host keeps it (no-Rust 7e5): no row of the program
+     * reads a string or a long bigint of the host's.
+     */
+    readonly admitFirst?: () => void
+}
+
+/** The readers of an IR array's items that a host calls, as {@link Counting.bind} finds them. */
+export type ArgsReaders = {
+    readonly length: (a: bigint) => number
+    /**
+     * The program's pending throw (no-Rust 7b3), where it links the Heap and
+     * Any holds its throws: whether one waits, and its owner taken from the
+     * Heap, the IR's value as it is (S2).
+     */
+    readonly thrown: {
+        readonly has_thrown: () => number
+        readonly take_thrown: () => bigint
+    } | null
+    /**
+     * The Heap's bracket, where the program links one (no-Rust L3): the
+     * program's entries enter and leave it themselves, so a host that calls
+     * one reads `depth` first, and after a trap that it catches gives up
+     * what the call abandoned with `recover_to` of that depth.
+     */
+    readonly bracket: {
+        readonly depth: () => number
+        readonly recover_to: (d: number) => unknown
+    } | null
+    /**
+     * Any's readers of a value of the IR's (no-Rust 7c1): an export's
+     * result, and each item of a call's arguments, stay the IR's, and the
+     * host reads them through these.
+     */
+    readonly values: {
+        readonly host_kind: (v: bigint) => number
+        readonly host_units: (s: bigint) => number
+        readonly host_units_length: (s: bigint) => number
+        readonly host_raw_item: (c: bigint, i: number) => bigint
+        readonly host_raw_key: (o: bigint, i: number) => bigint
+        readonly host_big_count: (b: bigint) => number
+        readonly host_big_sign: (b: bigint) => number
+        readonly host_big_limbs: (b: bigint) => number
+        readonly forget: (v: bigint) => unknown
+    }
+}
+
+/**
+ * A value that the host admitted at entry and holds past the call: its
+ * box, which the host passes as a borrow, and, for an IR object, the root
+ * entry that owns it, so the recount after a caught throw keeps it
+ * ([host-held-roots.md](../../../../doc/sasha-gil/ir/host-held-roots.md#51-contract-prop), E1).
+ * `null` where the box is the host's own.
+ */
+export type Admitted = {
+    readonly box: bigint
+    readonly handle: number | null
+}
+
+/**
+ * What the host borrows a value of the IR's in: live until the host gives
+ * that value back, the result that held it or the arguments of the host's
+ * call.
+ */
+export type Scope = {
+    /**
+     * Mutable on purpose (AGENTS.md "Types are readonly" exception, for
+     * reviewer sign-off on #4515): a borrow ends when the host gives back
+     * the value it came in, after every wrapper made in it was handed out,
+     * so the end has to reach wrappers the host already holds. Each wrapper
+     * keeps the scope object and checks this field at each call; the host
+     * that made the scope is the only writer, and turns it `false` once.
+     */
+    live: boolean
+    /**
+     * The root entries (`heap.hold`) of results of calls of IR functions
+     * borrowed in this scope that hold IR functions (no-Rust 7e5): a
+     * function in such a result is borrowed as long as the function that
+     * answered it, so its result stays held until the scope ends, and the
+     * host that ends the scope gives each entry back. With each entry,
+     * the host's own values that the result reaches, which the host pins
+     * until then, as a kept function's (Codex P1 on #4552). Mutable for
+     * the reason `live` is; only the host's calls push to it.
+     */
+    readonly holds: { readonly handle: number, readonly pinned: readonly HostReference[] }[]
+}
+
+/**
+ * A reference to a host's own value that the IR heap holds: the bits of
+ * the value (`cell`), and the block of the IR heap that holds it
+ * (`holder`, its bits as unsigned, or `-1n` for a value that is itself the
+ * host's) with its slot there (`at`).
+ */
+export type HostReference = {
+    readonly holder: bigint
+    readonly at: number
+    readonly cell: bigint
+}
+
+/**
+ * A host's calls of functions of the IR heap (no-Rust 7c2b,
+ * host-boundary-inventory.md D2, D4, D9): the program's `any.host_call`,
+ * `heap.root`, `heap.hold` (a root that no call owns, for a kept
+ * function), `heap.unroot`, `any.host_dup` and `any.forget`; `args`,
+ * which admits the arguments of a call as one rooted IR array; `admit`,
+ * which copies a container that a host's function answers into the IR
+ * heap, as an owned box (D9); `read`,
+ * which reads a call's result; and `caught`, which answers the value that a
+ * trapped call threw.
+ */
+export type IrFunctions = {
+    readonly exports: WebAssembly.Exports
+    readonly readers: ArgsReaders
+    readonly bracket: ArgsReaders['bracket']
+    readonly call: (f: bigint, args: bigint) => bigint
+    readonly root: (b: bigint) => number
+    readonly hold: (b: bigint) => number
+    readonly unroot: (h: number) => bigint
+    readonly dup: (b: bigint) => bigint
+    readonly forget: (b: bigint) => unknown
+    readonly length: (f: bigint) => number
+    readonly args: (xs: readonly unknown[]) => Admitted
+    readonly admit: (v: unknown, borrowed?: (v: unknown) => bigint | null) => bigint
+    readonly read: (r: bigint, memo?: Map<bigint, unknown>, scope?: Scope) => unknown
+    readonly caught: (e: unknown) => unknown
+    /**
+     * The references to the host's own values that an IR value reaches
+     * (no-Rust 7c2b, Codex P1 on #4515), each named by the IR block that
+     * holds it and its slot there, and `pin`, which raises (`1`) or lowers
+     * (`-1`) the pins of each, so a caught throw's recover leaves what a
+     * kept function or a held result still holds. A reference that two
+     * pinned values reach, through one shared block, raises the count at
+     * which the host keeps its value once, as the block holds it once
+     * (Codex P2 on #4515).
+     */
+    readonly reached: (b: bigint) => readonly HostReference[]
+    readonly pin: (references: readonly HostReference[], by: 1 | -1) => void
 }

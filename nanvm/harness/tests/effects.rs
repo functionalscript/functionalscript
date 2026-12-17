@@ -4,16 +4,12 @@
 
 use nanvm_effects_node::{Native, decode_result, run};
 use nanvm_harness::fixtures::effect;
-use nanvm_lib::{
-    naive::Naive,
-    vm::{Any, Nullish, ToAny},
-};
+use nanvm_lib::vm::{Any, Nullish, String, ToAny};
 
 /// An export of the compiled module, which is an effect.
-fn export(name: &str) -> Any<Naive> {
-    nanvm_lib::vm::exports(effect::module::<Naive>)
-        .unwrap()
-        .own_property(&name.into())
+fn export(name: &str) -> Any {
+    nanvm_lib::vm::exports(effect::module)
+        .own_property(&String::from_utf8(name))
         .unwrap()
 }
 
@@ -35,6 +31,7 @@ fn a_chain_of_commands() {
 
 /// A continuation that throws ends the run with what it threw.
 #[test]
+#[cfg(panic = "unwind")]
 fn a_language_throw_ends_the_run() {
     assert!(run(export("thrown"), |_, payload| Ok(payload)).is_err());
 }

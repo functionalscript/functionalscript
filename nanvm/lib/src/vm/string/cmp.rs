@@ -1,23 +1,20 @@
 use core::cmp::Ordering;
 
-use crate::{
-    common::sized_index::SizedIndex,
-    vm::{IVm, String},
-};
+use crate::{common::sized_index::SizedIndex, vm::String};
 
 /// Lexicographic order by UTF-16 code unit — `String::lessThan`, the rule
 /// `<` uses when both operands are strings. Not codepoint-aware: a
 /// surrogate pair is compared unit by unit, the same as any other pair of
 /// code units, never combined into one codepoint first.
-impl<A: IVm> PartialOrd for String<A> {
+impl PartialOrd for String {
     fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
         Some(self.cmp(other))
     }
 }
 
-impl<A: IVm> Eq for String<A> {}
+impl Eq for String {}
 
-impl<A: IVm> Ord for String<A> {
+impl Ord for String {
     fn cmp(&self, other: &Self) -> Ordering {
         self.clone().index_iter().cmp(other.clone())
     }
@@ -25,12 +22,12 @@ impl<A: IVm> Ord for String<A> {
 
 #[cfg(test)]
 mod tests {
-    use crate::naive::Naive;
 
-    type T = super::String<Naive>;
+    use crate::vm::String;
+    type T = super::String;
 
     fn s(v: &str) -> T {
-        v.into()
+        String::from_utf8(v)
     }
 
     #[test]

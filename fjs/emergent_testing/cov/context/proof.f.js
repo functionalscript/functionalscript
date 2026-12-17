@@ -23,7 +23,7 @@ import { toJson } from '../../../media/json/module.f.js'
 /** @type {NodeProgramOptions} */
 const options = {
     ...defaultNodeProgramOptions,
-    home: '/home', packageRoot: '/tool',
+    packageRoot: '/tool',
     env: { GIT_AUTHOR_NAME: 'Coverage Writer', GIT_AUTHOR_EMAIL: 'coverage@example.com' },
 }
 

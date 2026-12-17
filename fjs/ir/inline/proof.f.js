@@ -6,7 +6,7 @@
 import { assertEq, assertError, assertNotNullish, assertOk } from '../../asserts/module.f.js'
 import { any, l0 } from '../l0/module.f.js'
 import {
-    add, block, br, call, call_ref, code, codeOf, constant, f64, f64c, field, float, fn, get, hint, if_, int, let_, lit, loop, lt,
+    add, as, block, br, call, call_ref, code, codeOf, constant, f64, f64c, field, float, fn, get, hint, if_, int, let_, lit, loop, lt,
     make, match, n, next, own, return_, trunc_sat, u, unit, variant, bool,
 } from '../module.f.js'
 import { check } from '../check/module.f.js'
@@ -352,6 +352,18 @@ export const proof = {
     }).split('\n').slice(-5).join('\n'), [
         'fn f(x: bool) -> bool =',
         '    a(b(x))',
+        '',
+        'export f',
+        '',
+    ].join('\n')),
+    // `as` keeps the type that it opens to through the write, so lifetime and check still accept a widen.
+    as: () => assertEq(passed({
+        imports: [],
+        functions: [['f', fn([], u(64), () => as(u(64), n(1n)))]],
+        exports: ['f'],
+    }), [
+        'fn f() -> u(64) =',
+        '    as(u(64), 1)',
         '',
         'export f',
         '',

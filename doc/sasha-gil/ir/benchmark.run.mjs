@@ -1,22 +1,21 @@
 // @ts-nocheck
-// The benchmark of benchmark.md: lowers benchmark.programs.mjs with no
+// The benchmark of benchmark.md: lowers fjs/ir/benchmark/programs.f.js with no
 // signature table, links the bodies of L1 that they reach, and times each
-// program as WASM on NaNVM's .wasm and on the counting host, beside the
-// program itself as JavaScript runs it. benchmark.typed.mjs is lowered with
+// program as WASM on the JavaScript host, beside the program
+// itself as JavaScript runs it. benchmark.typed.mjs is lowered with
 // `n: f64` and timed as plain WASM. It is a prototype, not part of the build.
+// NaNVM's .wasm is no host any more (no-Rust 7e); benchmark.md keeps its
+// earlier times.
 //
-// Build NaNVM's .wasm first, from the repository's root:
-//
-//   cargo build -p nanvm-l0-wasm --release --target wasm32-unknown-unknown
-//
-// Then, from the repository's root:
+// From the repository's root:
 //
 //   node doc/sasha-gil/ir/benchmark.run.mjs              times (emit A, always dyn-ref)
 //   node doc/sasha-gil/ir/benchmark.run.mjs table B      times with short emit (variant B)
 //   node doc/sasha-gil/ir/benchmark.run.mjs calls B      L0 calls with short emit
 //   node doc/sasha-gil/ir/benchmark.run.mjs l0           the cost of one L0 call
-//   node --cpu-prof doc/sasha-gil/ir/benchmark.run.mjs nanvm <program> [A|B]
-//                                                    one program on NaNVM, 3 s, to profile
+//   node doc/sasha-gil/ir/benchmark.run.mjs table B arena  times with the release arena in place of the paged heap
+//   node --cpu-prof doc/sasha-gil/ir/benchmark.run.mjs one <program> [A|B]
+//                                                    one program, 3 s, to profile
 
 import { readFileSync } from 'node:fs'
 import { assertOk } from '../../../fjs/asserts/module.f.js'
@@ -26,14 +25,12 @@ import { lower } from '../../../fjs/ir/from_fast/module.f.js'
 import { errorTable } from '../../../fjs/ir/from_fast/link/module.f.js'
 import { l1Runtime, l1Whole, sourceOf } from '../../../fjs/ir/from_fast/testlib.f.js'
 import { lifetime } from '../../../fjs/ir/lifetime/module.f.js'
-import { counting } from '../../../fjs/ir/l0/host/count/module.mjs'
-import { nanvmHost } from '../../../fjs/ir/l0/host/nanvm/module.mjs'
+import { jsTestHost } from '../../../fjs/ir/host/js/test/module.mjs'
+import { loadAdmitting } from '../../../fjs/ir/l0/host/load.mjs'
 import { f64, signature } from '../../../fjs/ir/module.f.js'
-import { host as nativeHost } from '../../../fjs/ir/native/host/module.mjs'
 import { emitA, emitB, v1EnabledTags } from '../../../fjs/ir/runtime/string/short.f.js'
 import { emit } from '../../../fjs/ir/wasm/module.f.js'
-import { layoutOf } from '../../../fjs/ir/wasm/testlib.mjs'
-import * as programs from './benchmark.programs.mjs'
+import * as programs from '../../../fjs/ir/benchmark/programs.f.js'
 import * as typed from './benchmark.typed.mjs'
 
 const here = path => new URL(path, import.meta.url)
@@ -53,12 +50,10 @@ const compile = m => {
 
 const l1Text = here('../../../fjs/wasm/runtime/l1/module.f.js')
 const errors = assertOk(errorTable(assertOk(sourceOf(readFileSync(here('../../../fjs/wasm/runtime/l1/error/module.f.js'), 'utf8'))).fast))
-const runtime = { ...l1Runtime(errors), l1: fromText(l1Text, l1Whole, l1Runtime(errors)) }
-const untyped = compile(assertOk(lifetime(fromText(here('./benchmark.programs.mjs'), {}, runtime))))
-const { data, entries } = layoutOf(untyped)
+// The paged heap is the default (H4e); `arena` anywhere in the arguments links the release arena instead
+const runtime = /** @type {const} */ ({ ...l1Runtime(errors), l1: fromText(l1Text, l1Whole, l1Runtime(errors)), paged: !process.argv.includes('arena') })
+const untyped = compile(assertOk(lifetime(fromText(here('../../../fjs/ir/benchmark/programs.f.js'), {}, runtime))))
 const plain = compile(fromText(here('./benchmark.typed.mjs'), { sumTo: signature([['n', f64]], f64), fib: signature([['n', f64]], f64) }, null))
-
-const nanvm = nanvmHost(new WebAssembly.Module(readFileSync(here('../../../target/wasm32-unknown-unknown/release/nanvm_l0_wasm.wasm'))))
 
 /** Emit A: always dyn-ref (control). Emit B: shortWhenEnabled + v1 tags (NaNVM default). */
 
@@ -69,6 +64,7 @@ const cases = [
     ['fib', [70]],
     ['readFields', [{ x: 2, y: 3 }, 10_000]],
     ['callMany', [(a, b) => a + b, 1_000]],
+    ['callLocal', [1_000]],
     ['shortOps', ['a', 10_000]],
     ['repeat', [1_000, '']],
     // H3d: arrays of long strings via concat, then joined (prices IR→container copies)
@@ -81,7 +77,7 @@ const mode = argv[0] ?? 'table'
 const emitArg = argv.find(a => a === 'A' || a === 'B')
 const emitLabel = emitArg ?? 'A'
 const stringEmit = emitLabel === 'B' ? emitB : emitA
-const only = argv.find(a => a !== mode && a !== 'A' && a !== 'B')
+const only = argv.find(a => a !== mode && a !== 'A' && a !== 'B' && a !== 'arena')
 
 /** Nanoseconds a call of `f` takes: the median of batches of 10, after a warm-up. */
 const time = (f, budget = mode === 'table' ? 500 : 3000) => {
@@ -97,9 +93,12 @@ const time = (f, budget = mode === 'table' ? 500 : 3000) => {
     return samples[samples.length >> 1] * 1e6
 }
 
+/** The JavaScript host, of its layout and string emission. */
+const count = (values, d = 0, e = 0, se = emitA, sc = 0) => jsTestHost(values, d, e, se, sc)
+
 /** A host whose L0 imports count their calls into `tally`. */
-const tallied = (make, tally) => (values, d, e, se) => {
-    const h = make(values, d, e, se)
+const tallied = (make, tally) => (values, d, e, se, sc) => {
+    const h = make(values, d, e, se, sc)
     const imports = Object.fromEntries(Object.entries(h.imports).map(([k, f]) => [k,
         typeof f !== 'function' ? f : (...xs) => {
             tally.set(k, (tally.get(k) ?? 0) + 1)
@@ -109,16 +108,14 @@ const tallied = (make, tally) => (values, d, e, se) => {
     return { ...h, imports, dropResult: h.imports.drop }
 }
 
-/** The program `name` on a host that `make` makes, with `args` as its first values: a call of it, which reads and drops its result. */
+/** The program `name` on a host that `make` makes, with `args` as its first values: a call of it, which takes and drops its result. */
 const onHost = (make, name, args, se = stringEmit) => {
-    const h = make(args, data, entries, se)
-    const { exports } = new WebAssembly.Instance(untyped, { 'fjs:l0': h.imports, 'fjs:l1-native': h.native ?? nativeHost(h.read, h.own, h.fail) })
-    if (typeof exports.init === 'function') { exports.init() }
-    h.keep()
+    // the arguments are admitted into the IR heap, as a program's inputs are (D9), so it reads them with no import
+    const { exports, host: h, first } = loadAdmitting((values, l) => make(values, l.data, l.entries, se, l.scratch))(untyped, args)
     const dropResult = h.dropResult ?? h.imports.drop
     return () => {
-        const r = exports[name](...h.first)
-        const v = h.read(r)
+        const r = exports[name](...first)
+        const v = h.take(r)
         dropResult(r)
         return v
     }
@@ -129,23 +126,20 @@ const fmt = ns => ns >= 1e6 ? `${(ns / 1e6).toFixed(2)} ms` : ns >= 1e3 ? `${(ns
 const table = () => {
     const { exports } = new WebAssembly.Instance(plain, {})
     console.log(`emit ${emitLabel} (${stringEmit.kind}${emitLabel === 'B' ? `, tags ${v1EnabledTags.join('/')}` : ''})`)
-    console.log('| Program | JavaScript | Typed IR as WASM | IR on NaNVM\'s .wasm | IR on the counting host | NaNVM / JavaScript | Counting / NaNVM |')
-    console.log('| --- | --- | --- | --- | --- | --- | --- |')
+    console.log('| Program | JavaScript | Typed IR as WASM | IR on the JavaScript host | Counting / JavaScript |')
+    console.log('| --- | --- | --- | --- | --- |')
     for (const [name, args] of cases) {
         const expected = programs[name](...args)
-        const n = onHost(nanvm, name, args)
-        const c = onHost(counting, name, args)
-        for (const got of [n(), c()]) {
-            if (!Object.is(got, expected)) { throw new Error(`${name}: ${got}, not ${expected}`) }
-        }
+        const c = onHost(count, name, args)
+        const got = c()
+        if (!Object.is(got, expected)) { throw new Error(`${name}: ${got}, not ${expected}`) }
         const js = time(() => programs[name](...args))
-        const tn = time(n)
         const tc = time(c)
         const t = typed[name] === undefined ? '' : (() => {
             if (exports[name](...args) !== typed[name](...args)) { throw new Error(`${name}: typed`) }
             return fmt(time(() => exports[name](...args)))
         })()
-        console.log(`| ${name} | ${fmt(js)} | ${t} | ${fmt(tn)} | ${fmt(tc)} | ${(tn / js).toFixed(0)}× | ${(tc / tn).toFixed(1)}× |`)
+        console.log(`| ${name} | ${fmt(js)} | ${t} | ${fmt(tc)} | ${(tc / js).toFixed(0)}× |`)
     }
 }
 
@@ -155,8 +149,10 @@ const calls = () => {
     console.log('| --- | --- | --- |')
     for (const [name, args] of cases) {
         const tally = new Map()
-        onHost(tallied(nanvm, tally), name, args)()
-        tally.delete('make_string') // the module's literals, made once
+        const call = onHost(tallied(count, tally), name, args)
+        // only the program's own calls: not the literals that init makes, nor the admission of its arguments
+        tally.clear()
+        call()
         const total = [...tally.values()].reduce((a, b) => a + b, 0)
         const top = [...tally].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k, v]) => `${k} ${v}`).join(', ')
         console.log(`| ${name} | ${total} | ${top} |`)
@@ -171,8 +167,8 @@ const l0 = () => {
         f()
         return (performance.now() - t0) * 1e6 / N
     }
-    console.log('| L0 call, from JavaScript | NaNVM\'s .wasm | Counting host |')
-    console.log('| --- | --- | --- |')
+    console.log('| L0 call, from JavaScript | Counting host |')
+    console.log('| --- | --- |')
     const rows = h => {
         const [num, str, obj] = h.first
         const i = h.imports
@@ -186,17 +182,15 @@ const l0 = () => {
         ]
     }
     const values = [1.5, 'abc', { a: 1 }]
-    const a = rows(nanvm(values))
-    const b = rows(counting(values))
-    a.forEach(([k, f], j) => console.log(`| ${k} | ${t(f).toFixed(1)} ns | ${t(b[j][1]).toFixed(1)} ns |`))
+    rows(jsTestHost(values)).forEach(([k, f]) => console.log(`| ${k} | ${t(f).toFixed(1)} ns |`))
 }
 
 const profile = () => {
     const found = cases.find(([k]) => k === only)
     if (found === undefined) { throw new Error(`no program ${only}`) }
-    console.log(only, `emit ${emitLabel}`, fmt(time(onHost(nanvm, ...found))))
+    console.log(only, `emit ${emitLabel}`, fmt(time(onHost(count, ...found))))
 }
 
-const modes = { table, calls, l0, nanvm: profile }
+const modes = { table, calls, l0, one: profile }
 if (modes[mode] === undefined) { throw new Error(`no mode ${mode}`) }
 modes[mode]()

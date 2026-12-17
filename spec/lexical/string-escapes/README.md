@@ -1,7 +1,5 @@
 # String Escapes and Quotes
 
-**Status:** implemented, including braced Unicode escapes
-
 Quoted strings admit JSON escapes and `\u{…}`. Single quotes add the escapes
 described below:
 
@@ -26,8 +24,7 @@ every output writes the string between double quotes.
 `\'`, `\xHH` and `\v` stay refused between double quotes, where JavaScript
 accepts them, while braced Unicode escapes are accepted in either quote style. JavaScript's
 other spellings — the `\0` escape, a raw TAB or other C0 control
-character, a line continuation — are refused in both quotes; see
-[js-string-literals](../../todo/2460-js-string-literals.md). Backtick-delimited
+character, a line continuation — are refused in both quotes. Backtick-delimited
 [template literals](../../values/template-literals/README.md) have their own
 expression syntax and escape policy; `\xHH` and `\v` are admitted there.
 
@@ -38,10 +35,6 @@ denote the same string. Surrogate values such as `\u{d800}` remain lone
 UTF-16 code units, as in JavaScript. Empty braces, malformed digits, missing
 braces and values above the limit are rejected. The spelling is also admitted
 in templates. JSON and DataJS retain their own string grammars.
-
-The language designer `sergey-shandar` approved this increment in the
-[working session](https://chatgpt.com/local/01a19f43-23cd-76b0-9836-c24644dc8019),
-under DESIGN.md §12.
 
 The NUL shorthand `\0` is intentionally prohibited. Use `\u0000` in
 any delimiter, or `\x00` in single quotes and templates. Both are fixed-width and remain
@@ -55,19 +48,13 @@ the path of an `import` statement and the value of its attribute —
 
 ## Examples
 
-The compiler demo offers the programs `stringEscapes` in [`module.f.js`](../module.f.js), each with its real output.
-
-The demo on this page runs [`sample.f.js`](./sample.f.js), this page's
-example as a function of one number — a JSON escape, `\\'` in single quotes,
-and a `\\u` escape, each string's length — with every output `fjs compile`
-makes of it: the expression graph (EDAG), the Rust and the WebAssembly that
-Rust builds to. Its Run button calls the default export with `0`, `1` and
-`2`, as JavaScript and as WebAssembly, and shows what each call returned or
-threw.
+This page's example is a function of one number — a JSON escape, `\\'` in single quotes, and a `\\u` escape, each string's length:
 
 ```js
 export default (...a) => ["tab\there", 'it\'s', "\u0041"][Number(a[0])].length;
 ```
+
+Called with `0` it returns `8`, the length of the first string; called with `1`, `4`; called with `2`, `1`.
 
 ## Reference
 

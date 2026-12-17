@@ -309,11 +309,11 @@ body, and no other pair is.
   executor given no runtime answers a body's name with the `TypeError` of a
   VM that binds nothing, never with a host built-in.
 - **NaNVM** — `npm run gen` compiles this module to
-  `nanvm/lib/src/vm/gen.runtime.rs` through the compiler's runtime
+  `nanvm/lib/tests/test/gen.runtime.rs` through the compiler's runtime
   printer, the compiler being the generator: the `runtime` export as a
-  value, `runtime::<A>()`, printed by the ordinary backend as any module
-  is, which whoever runs compiled modules builds once and hands each as
-  its parameter, and through which a compiled module reads a static and a
+  value, `runtime()`, printed by the ordinary backend as any module
+  is, which a compiled module that uses a built-in carries, pruned to
+  what it uses, and through which it reads a static and a
   call step asks the body of a name ("How NaNVM finds it" below). No VM
   holds a runtime. The native tables in `vm/lambda` keep every name
   without a body.
@@ -336,7 +336,7 @@ flowchart LR
     compiler["runtime generator<br/>link the authored source"]
     host["host function<br/>import"]
     edag["gen.edag.js<br/>EDAG"]
-    rust["nanvm/lib/src/vm/gen.runtime.rs<br/>Rust"]
+    rust["nanvm/lib/tests/test/gen.runtime.rs<br/>Rust"]
     proof["runtime proof<br/>the body on host values"]
     corpus["CLI, demos and proofs<br/>evaluate once, pass as the context's runtime"]
     harness["harness<br/>interpret(pureOk(runtime)), compiled live"]
@@ -363,14 +363,23 @@ native implementation for a name without one, the `TypeError`.
 
 ## How NaNVM finds it
 
-A compiled module takes the runtime as its parameter,
-`pub fn module<A: IVm>(runtime: Any<A>) -> Result<Any<A>, Any<A>>`: the
-value `runtime::<A>()` in `nanvm-lib` answers, this module's `runtime`
-export printed by the ordinary backend as any module is, which whoever
-runs compiled modules — the harness, a program embedding a VM — builds
-once and hands to each; two VMs in one process build two. The module
-reaches every built-in through it. For `[1].map(() => 5)`, the output is
-`Any::dot(c0, string_any("map")).end_call(&runtime, c1)`, and the library
+A compiled module carries its runtime. Its function,
+`pub fn module() -> Any`,
+builds the runtime value first, under the local name `runtime`: this
+module's `runtime` export printed by the ordinary backend as any module
+is, pruned to what the compiled module uses — the operators it spells,
+`static` over the ids it reads, `dot` over the member bodies of the names
+it calls — so the two are one program and declare each literal once. A
+module that uses no built-in builds none. `fjs compile` bundles the
+runtime it ships with, and each generator the one it links from this
+source.
+
+A module takes no runtime parameter: compiled with no runtime graph, one
+that reads a built-in is refused. `runtime()` in `nanvm-lib` is the
+whole runtime as a value. The module
+reaches every built-in through the value it carries. For `[1].map(() => 5)`, the output is
+`Any::dot(c0, String::from_static(&LITERAL_0).to_any()).end_call(&runtime, c1)`,
+over the static that holds `"map"`, and the library
 takes it from there:
 
 ```mermaid
@@ -383,7 +392,7 @@ sequenceDiagram
     L->>R: runtime.dot(receiver, "map")
     R-->>L: the common member wrapper bound to the array
     L->>L: f.call(args)
-    L-->>M: the answer, or Err(thrown)
+    L-->>M: the answer (a throw panics)
 ```
 
 `Member::call` in `vm/lambda/member.rs` resolves in that order — the
@@ -398,37 +407,27 @@ bodies ([`../todo/runtime-members.md`](../todo/runtime-members.md)), down
 to the intrinsics' names, `slice` and `charCodeAt`, which no body
 defines; its step stays while the table holds a name.
 
-**A static function is a value with no receiver.** The EDAG spells
-`Object.is` as the value `['Object.is']`, and `Number.isInteger` as
-`['Number.isInteger']`, and the Rust backend prints the read as
-`static_read(&runtime, "Object.is")?`, the value's `static` function
-called with the id: the one closure the runtime holds for it, so every
-read is the same function and `===` compares identities, as JavaScript's does,
-which `nanvm/harness/fixtures/object-is.mjs` checks on NaNVM against the
-interpreter, and `number-predicates.mjs` for the `Number` predicates over
-every kind of value. A path the value holds no function at is refused,
-never answered with `undefined`: the parser admits a static only from
-[`../static`](../static/module.f.js), and the represented interpreter,
-asking its context's runtime's `static` the same way, fails naming the id
-where a runtime answers no body. `Object.entries` has no body: the
-`statics` table lists it as the built-in itself, the represented interpreter
-answers it with a function value of its own, `edag/host/property`, and in
-NaNVM's value it is a closure over `Any::entries`
-(`nanvm/harness/fixtures/object-entries.mjs`). The completeness test in
-`vm/lambda/method.rs` checks every path `../static` admits is a function
-of the value.
+**Static functions.** The EDAG represents a static function such as
+`Number.isNaN` by its ID. The EDAG interpreter calls the runtime's
+`static(id)` to obtain that function. The Rust compiler resolves the ID
+against the selected runtime module's `statics` export while linking.
+An absent definition is a link error naming the ID.
 
-**Where the runtime rides.** A closure captures nothing from the Rust
-scope around it, so a function body that reaches a built-in — a member
-call, a static read, in it or in a function it makes — holds the runtime
-in its frame, one slot after its own, and reads it as `A::frame(self_)[k]`
-as it reads any slot; a module whose scope reaches none takes its
-parameter as `_runtime`, so every module has the one signature.
+A capture-free function such as `Number.isNaN` has a named Rust accessor
+that wraps its static function descriptor. Other definitions initialize
+once per compiled module invocation. Reads, including reads inside
+closures, use the linked function value. This preserves function identity
+and the native function text when the value is passed as a callback.
+
+**Member calls.** A closure that needs member dispatch uses the member
+runtime in its frame. A closure that needs a linked function with captures
+carries that function in its frame. Calls such as `s.charCodeAt(i)` keep
+their receiver-dependent lookup.
 
 **The runtime module itself is printed with no runtime in scope.** The
 runtime printer, [`fjs/compiler/rust/runtime`](../../compiler/rust/runtime/module.f.js),
 hands this module's `runtime` export to the same backend, into
-`pub fn runtime<A: IStaticFunction>() -> Result<Any<A>, Any<A>>`.
+`pub fn runtime() -> Any`.
 Every static body the `statics` table names carries the
 NativeFunction text of its id, `function is() { [native code] }`, in
 place of its body's, since a static function is the built-in, not its
@@ -441,17 +440,19 @@ call or a read of a static function this module defines, anywhere in it,
 is refused by name, since the scope has no runtime to dispatch through:
 the core may not use what it defines. A body reaches a native through an
 intrinsic, `slice`, whose call step asks no runtime, `end_call_native`,
-and another body by reading it as a value. `gen.runtime.rs` is included
-into the crate by `#[path]`, which is why it says `use nanvm_lib::…` and
-the crate declares `extern crate self as nanvm_lib`.
+and another body by reading it as a value. `nanvm-lib` ships no compiled
+runtime: `gen.runtime.rs` is the whole one, under the crate's `tests/`,
+included under `#[cfg(test)]` by the crate's own tests for the VM they run
+on, which is why it says `use nanvm_lib::…` and the crate declares
+`extern crate self as nanvm_lib` for them. A file of the operator corpus
+carries its own runtime, pruned, as a compiled module does.
 
-The same generator writes `nanvm/fjsrs/src/gen.runtime.native.rs` for
-`fjsrs`. Its `runtime()` uses the application’s concrete VM alias. Eligible
+The `fjsrs` tests include the same concrete `runtime()`. Eligible
 module-level functions use static descriptors. A body that captures another
 static function loads that function by its descriptor. A member factory
 creates a closure with a frame for each receiver when called.
 
-When generating either Rust runtime, the printer recognizes the private
+When generating the Rust runtime, the printer recognizes the private
 FunctionalScript helpers for array `map`, `reduce` and `reduceRight` by
 function identity and emits their NaNVM implementations. The shared member
 wrappers check the receiver, bind it and supply the observable function text.

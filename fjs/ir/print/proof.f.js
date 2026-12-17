@@ -5,8 +5,8 @@
 import { assertEq } from '../../asserts/module.f.js'
 import { any, string } from '../l0/module.f.js'
 import {
-    add, block, bool, br, call, call_ref, code, codeOf, f64, f64c, field, fn, get, hint, i, if_, int, let_, lit, loop, make, match, misuse, n, never, next, only,
-    product, return_, sealed, trap, true_, trunc_sat, u, unit, variant,
+    add, block, bool, br, call, call_ref, code, codeOf, codeUnit, f64, f64c, field, fn, get, hint, i, id6, if_, int, let_, lit, loop, make, match, misuse, n, never, next, only,
+    product, return_, sealed, trap, true_, trunc_sat, u, unit, unit7, variant,
 } from '../module.f.js'
 import { addressing, bits, constants, corners, loops, records, referencing, samples, sealing, tagging, unknown } from '../testlib.f.js'
 import { print, quote, show } from './module.f.js'
@@ -67,6 +67,10 @@ export const proof = {
         assertEq(show(any), 'any')
         assertEq(show(only(any, 'number', 'string')), 'any.only(number, string)')
         assertEq(show(code([['borrow', f64], ['own', any]], f64)), 'code([f64, own any], f64)')
+        // Closed provenance brands (addressless A1).
+        assertEq(show(codeUnit), 'CodeUnit')
+        assertEq(show(unit7), 'Unit7')
+        assertEq(show(id6), 'Id6')
     },
     code: () => assertEq(print({
         imports: [],
@@ -278,6 +282,7 @@ export const proof = {
     "    fn to_bool(v: any.only(boolean)) -> bool",
     "    fn from_bool(b: bool) -> any.only(boolean)",
     "    fn same(a: any.only(array, object, function), b: any.only(array, object, function)) -> bool",
+    "    fn address(a: any.only(array, object, function)) -> f64",
     "    fn dup(v: any) -> any",
     "    fn drop(own v: any) -> unit",
     "",
@@ -309,6 +314,7 @@ export const proof = {
     "import Functions from fjs:l0",
     "    fn length(f: any.only(function)) -> u(31)",
     "    fn make_function(c: code([any.only(function), any.only(array)], any), own frame: any.only(array), length: u(31), own text: any.only(string, undefined)) -> any.only(function)",
+    "    fn make_member(c: code([any.only(function), any.only(array)], any), own group: any.only(array), m: u(3), length: u(31)) -> any.only(function)",
     "    fn call(f: any.only(function), args: any.only(array)) -> any may fail",
     "    fn text(f: any.only(function)) -> any.only(string, undefined)",
     "    fn throw(own v: any) -> never may fail",
@@ -396,6 +402,7 @@ export const proof = {
     "    fn to_bool(v: any.only(boolean)) -> bool",
     "    fn from_bool(b: bool) -> any.only(boolean)",
     "    fn same(a: any.only(array, object, function), b: any.only(array, object, function)) -> bool",
+    "    fn address(a: any.only(array, object, function)) -> f64",
     "    fn dup(v: any) -> any",
     "    fn drop(own v: any) -> unit",
     "",
@@ -427,6 +434,7 @@ export const proof = {
     "import Functions from fjs:l0",
     "    fn length(f: any.only(function)) -> u(31)",
     "    fn make_function(c: code([any.only(function), any.only(array)], any), own frame: any.only(array), length: u(31), own text: any.only(string, undefined)) -> any.only(function)",
+    "    fn make_member(c: code([any.only(function), any.only(array)], any), own group: any.only(array), m: u(3), length: u(31)) -> any.only(function)",
     "    fn call(f: any.only(function), args: any.only(array)) -> any may fail",
     "    fn text(f: any.only(function)) -> any.only(string, undefined)",
     "    fn throw(own v: any) -> never may fail",
@@ -789,6 +797,7 @@ export const proof = {
     "    fn to_bool(v: any.only(boolean)) -> bool",
     "    fn from_bool(b: bool) -> any.only(boolean)",
     "    fn same(a: any.only(array, object, function), b: any.only(array, object, function)) -> bool",
+    "    fn address(a: any.only(array, object, function)) -> f64",
     "    fn dup(v: any) -> any",
     "    fn drop(own v: any) -> unit",
     "",
@@ -820,6 +829,7 @@ export const proof = {
     "import Functions from fjs:l0",
     "    fn length(f: any.only(function)) -> u(31)",
     "    fn make_function(c: code([any.only(function), any.only(array)], any), own frame: any.only(array), length: u(31), own text: any.only(string, undefined)) -> any.only(function)",
+    "    fn make_member(c: code([any.only(function), any.only(array)], any), own group: any.only(array), m: u(3), length: u(31)) -> any.only(function)",
     "    fn call(f: any.only(function), args: any.only(array)) -> any may fail",
     "    fn text(f: any.only(function)) -> any.only(string, undefined)",
     "    fn throw(own v: any) -> never may fail",

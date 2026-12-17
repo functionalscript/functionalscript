@@ -1,6 +1,6 @@
-use crate::vm::{Any, IVm};
+use crate::vm::Any;
 
-impl<A: IVm> Any<A> {
+impl Any {
     /// `??`. Not a `core::ops` trait — `?` is Rust's own try-operator and
     /// unrelated to this — so this is a plain method, the same as
     /// `logical_and`/`logical_or`, and `rhs` is a thunk for the same reason
@@ -13,10 +13,7 @@ impl<A: IVm> Any<A> {
     /// `ToBoolean`, so a falsy-but-not-nullish `self` (`0`, `NaN`, `""`, ...)
     /// is still returned unchanged.
     /// <https://tc39.es/ecma262/#sec-binary-logical-operators>
-    pub fn nullish_coalescing(
-        self,
-        rhs: impl FnOnce() -> Result<Self, Self>,
-    ) -> Result<Self, Self> {
-        if self.is_nullish() { rhs() } else { Ok(self) }
+    pub fn nullish_coalescing(self, rhs: impl FnOnce() -> Self) -> Self {
+        if self.is_nullish() { rhs() } else { self }
     }
 }

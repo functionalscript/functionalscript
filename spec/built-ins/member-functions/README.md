@@ -1,11 +1,7 @@
 # Built-in Member Functions
 
-**Status:** implemented
-
 The represented EDAG interpreters and the Rust VM implement the admitted
-member functions. The native completeness table checks every allowed
-receiver-type/name pair against the compiler's list
-([member-functions](../../../nanvm/lib/todo/member-functions.md)).
+member functions.
 
 | Receiver | Admitted methods |
 | --- | --- |
@@ -17,13 +13,9 @@ receiver-type/name pair against the compiler's list
 Methods follow JavaScript's argument, callback and coercion rules. Array
 callbacks can be closures, missing arguments differ from explicitly passed
 `undefined` where the method specifies that distinction, and string positions
-count UTF-16 code units. Each is defined once, in
-[`fjs/js/runtime`](../../../fjs/js/runtime/README.md): as a FunctionalScript body
-every executor answers it from — `startsWith` the first — or, until its body
-is written, as a name each executor implements natively. Mutation methods, iterator-producing methods,
+count UTF-16 code units. Mutation methods, iterator-producing methods,
 locale-sensitive operations, regular-expression methods and namespace APIs
-such as `Array.isArray` remain outside this set. The complete name-by-name
-admission rationale is in [prototype names](../../../fjs/js/prototype/README.md).
+such as `Array.isArray` remain outside this set.
 
 A member function no body can define — `slice` on a string, the substring
 read, and `charCodeAt`, the code-unit read — is an **intrinsic**: every executor binds it natively, and a module
@@ -31,10 +23,7 @@ may call it as a function through a helper whose body is the one member
 call, `(s, a, b) => s.slice(a, b)`, which the compiler recognizes whole as
 it recognizes `entry` ([entries](../../property-access/entries/README.md)), under any
 names. The call means exactly what the member call means with no runtime:
-the receiver's own property, else the native, else the `TypeError`. The
-runtime's own bodies reach a native this way, so the runtime names nothing
-it defines ([`fjs/js/intrinsic`](../../../fjs/js/intrinsic/module.f.js);
-[the runtime's README](../../../fjs/js/runtime/README.md)).
+the receiver's own property, else the native, else the `TypeError`.
 
 Native execution has these limits:
 
@@ -46,8 +35,7 @@ Native execution has these limits:
   sorting algorithm gives it, as ECMAScript permits.
 - `toLowerCase` and `toUpperCase` are the Unicode Default Case Conversion at
   **Unicode 18.0.0**, the version the pinned Rust standard library carries
-  and `nanvm-lib` asserts at compile time
-  ([prototype names](../../../fjs/js/prototype/README.md#unicode-version)). A host
+  and `nanvm-lib` asserts at compile time. A host
   engine on another Unicode version may case a character assigned since
   then differently. A lone surrogate, which has no case, is kept.
 - Native strings hold at most 2³² − 1 UTF-16 code units; a host engine may
@@ -56,24 +44,13 @@ Native execution has these limits:
   associated text is refused when conversion requests it
   ([function-source exception](../../principles/README.md#function-source-representation-exception)).
 
-The native [array](../../../nanvm/lib/src/vm/array/README.md) and
-[string/number](../../../nanvm/lib/src/vm/string/README.md) documentation gives the
-method-specific details and implementation-defined cases.
-
 ## Examples
-
-The compiler demo has no programs for this page yet: its accepted and refused examples are a follow-up.
-
-The demo on this page runs [`sample.f.js`](./sample.f.js), this page's
-example as a function of one number — array member functions chained:
-`filter`, `map` and `join` — with every output `fjs compile` makes of it:
-the expression graph (EDAG), the Rust and the WebAssembly that Rust builds
-to. Its Run button calls the default export with `0` and `2`, as JavaScript
-and as WebAssembly, and shows what each call returned or threw.
 
 ```js
 export default (...a) => [1, 2, 3, 4].filter(x => x > a[0]).map(x => x * 10).join("-");
 ```
+
+Called with `0` it returns `"10-20-30-40"`; called with `2`, `"30-40"`.
 
 ## Reference
 

@@ -25,7 +25,7 @@
 
 import { element } from '../../media/html/module.f.js'
 import { concat } from '../../types/string/module.f.js'
-import { footer, header, pageTitle, shell, siteDescription, siteMeta, urlMeta } from '../page/module.f.js'
+import { devLinks, footer, header, pageTitle, shell, siteDescription, siteMeta, urlMeta } from '../page/module.f.js'
 import { byteLength, msb, uint, vec } from '../../types/bit_vec/module.f.js'
 import { utf8 } from '../../text/module.f.js'
 import { origin } from '../origin/module.f.js'
@@ -172,7 +172,7 @@ export const rustdocStylesheetPath = '_rustdoc.css'
  *
  * @type {(build: Build) => string}
  */
-export const rustdocHeader = build => concat(element(header(build)))
+export const rustdocHeader = build => concat(element(header(devLinks)(build)))
 
 /**
  * The site's funding footer, as the HTML rustdoc puts at the end of every

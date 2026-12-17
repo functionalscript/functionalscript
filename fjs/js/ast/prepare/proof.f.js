@@ -47,6 +47,16 @@ const sourceFunction = fn => {
 }
 
 export const proof = {
+    // The count a function names, where its `length` is not all of its
+    // parameters, is the prepared function's as it stands.
+    namedLength: () => {
+        const target = /** @type {const} */ ({ kind: 'function', index: 0 })
+        /** @type {NormalFunction} */
+        const fn = { target, parameters: [id(0), id(1)], rest: null, self: null, captures: [], body: { statements: [], exit: ['return', target, ['array', [['ref', id(0)], ['ref', id(1)]]]] } }
+        assertStructurallySame(prepareFunction(fn), fn)
+        assertStructurallySame(prepareFunction({ ...fn, length: 1 }), { ...fn, length: 1 })
+        assertStructurallySame(sourceFunction({ ...fn, length: 0 }), { ...fn, length: 0 })
+    },
     sourceTerminalThrowsExitWithoutWritingStateOrResultSlots: () => {
         const target = /** @type {LoopTarget} */ ({ kind: 'loop', index: 0 })
         const state = id(0), other = id(1), result = id(2), pair = id(3)
@@ -384,9 +394,13 @@ export const proof = {
             ]], exit: ['yield', []],
         } }
         /** @type {NormalFunction} */
-        const fn = { target: owner, parameters: [], rest: input, self: null, captures: [], body: {
+        const returning = { target: owner, parameters: [], rest: input, self: null, captures: [], body: {
             statements: [['loop', loop]], exit: ['return', owner, ['ref', result]],
         } }
+        // Returned at once, the loop is the function's exit and its break returns.
+        assertEq(sourceFunction(returning).body.exit[0], 'loop')
+        /** @type {NormalFunction} */
+        const fn = { ...returning, body: { ...returning.body, exit: ['return', owner, ['array', [['ref', result]]]] } }
         assertEq(sourceFunction(fn).body.statements[0][0], 'while')
         assert(prepareFunction(fn).body.statements.some(statement => statement[0] === 'loop'))
         const ordinary = sourceFunction({ ...fn, parameters: [input], rest: null }).body.statements.find(statement => statement[0] === 'while')
@@ -702,7 +716,10 @@ export const proof = {
         const target = /** @type {LoopTarget} */ ({ kind: 'loop', index: 0 })
         const input = id(0), parameter = id(1), result = id(2)
         const loop = /** @type {Loop} */ ({ target, parameters: [parameter], initial: [['ref', input]], results: [result], body: { statements: [], exit: ['continue', target, [['ref', parameter]]] } })
-        const fn = /** @type {NormalFunction} */ ({ target: owner, parameters: [input], rest: null, self: null, captures: [], body: { statements: [['loop', loop]], exit: ['return', owner, ['ref', result]] } })
+        const returning = /** @type {NormalFunction} */ ({ target: owner, parameters: [input], rest: null, self: null, captures: [], body: { statements: [['loop', loop]], exit: ['return', owner, ['ref', result]] } })
+        // Returned at once, the loop that cannot complete is the function's exit.
+        assertEq(sourceFunction(returning).body.exit[0], 'loop')
+        const fn = /** @type {NormalFunction} */ ({ ...returning, body: { ...returning.body, exit: ['return', owner, ['array', [['ref', result]]]] } })
         const prepared = prepare({ statements: [], exit: ['yield', [['function', fn]]] }, { sourceLoops: true })
         const value = prepared.exit[0] === 'yield' ? prepared.exit[1][0] : null
         assert(value instanceof Array && value[0] === 'function')
@@ -714,8 +731,8 @@ export const proof = {
         const empty = ordinary.exit[0] === 'yield' ? ordinary.exit[1][0] : null
         assert(empty instanceof Array && empty[0] === 'function')
         assertStructurallySame(empty[1].body.exit, ['yield', []])
-        const returning = /** @type {NormalFunction} */ ({ ...fn, body: { statements: [], exit: ['return', owner, 7] } })
-        const complete = prepare({ statements: [], exit: ['yield', [['function', returning]]] }, { sourceLoops: true })
+        const constant = /** @type {NormalFunction} */ ({ ...fn, body: { statements: [], exit: ['return', owner, 7] } })
+        const complete = prepare({ statements: [], exit: ['yield', [['function', constant]]] }, { sourceLoops: true })
         const returned = complete.exit[0] === 'yield' ? complete.exit[1][0] : null
         assert(returned instanceof Array && returned[0] === 'function')
         assertStructurallySame(returned[1].body.exit, ['return', owner, 7])
@@ -1194,8 +1211,10 @@ export const proof = {
         assertEq(loopStatement(prepare({ statements: [['loop', setup]], exit: ['yield', []] }))[1], target)
     },
     throw: {
-        // A statement no case names is refused, not read as an exit.
-        unknownStatement: () => prepare({ statements: [/** @type {never} */ (['bogus'])], exit: ['yield', []] }),
+        // A statement no case names is refused, not read as an exit, by the
+        // first step that tells statements apart: the flow summary, which
+        // source preparation starts with.
+        unknownStatement: () => prepare({ statements: [/** @type {never} */ (['bogus'])], exit: ['yield', []] }, { sourceLoops: true }),
         deferredOptionalKey: () => prepare(yielding(['?.', null, ['Number', ['block', { statements: [], exit: ['return', { kind: 'function', index: 0 }, 3] }]]])),
         deferredOptionalCall: () => prepare(yielding(['?.()', undefined, [['block', { statements: [], exit: ['return', { kind: 'function', index: 0 }, 3] }]]])),
         deferredMemberCall: () => prepare(yielding(['.', ['object', []], 'x', ['|()', [['block', { statements: [], exit: ['return', { kind: 'function', index: 0 }, 3] }]]]])),

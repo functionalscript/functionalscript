@@ -45,7 +45,7 @@ string wherever it crosses ([crossing.md](./crossing.md)).
   is its own box, and String's B variant reads its length and units with
   bit operations ([short-strings.md](./short-strings.md)). NaNVM decodes
   such a box into a string of its own whenever it takes one, in `unbox`
-  ([abi.rs](../../../nanvm/lib/src/l0/abi.rs)).
+  (`nanvm/lib/src/l0/abi.rs`, retired in S7).
 - **Long IR strings live in the heap.** A result of the IR's `concat` or
   `substring` that no short box holds is a reference of kind nibble 9 into
   a flat block (length, then units). `length`, `unit`, `concat` and
@@ -63,12 +63,14 @@ string wherever it crosses ([crossing.md](./crossing.md)).
   references to the Heap's `dup`, `drop` and `free`, and every other
   reference to `Ref` as before
   ([any/module.f.js](../../../fjs/ir/runtime/any/module.f.js)). Either
-  flag selects the checked Any + counted arena path in
-  `from_fast/module.f.js`.
-- **The heap is linked by default**: release arena `module`, or `counted`
-  under `debug` **or** `checkedKind` (either flag → `checkedWithHeap` +
-  `countedHeap`), behind one interface in `fjs/ir/runtime/heap` (H2c and
-  H2d, #4151 and #4155). from_fast passes the heap Any and String into
+  flag selects the checked Any and the debug heap in
+  `from_fast/module.f.js`: `checkedPaged`, or the counted arena under
+  `paged: false`.
+- **The heap is linked by default**: since H4e the release paged heap
+  `paged`, or `checkedPaged` under `debug` **or** `checkedKind` (either
+  flag → `checkedWithHeap` + the debug heap); `paged: false` links the
+  arenas instead, release `module` or `counted` (H2c and H2d, #4151 and
+  #4155), all behind one interface in `fjs/ir/runtime/heap`. from_fast passes the heap Any and String into
   `linkAny` / `linkString`, then `linkHeap` merges the selected arena
   ([crossing.md](./crossing.md)).
 - **A value crosses into NaNVM in three places**, wrapped by
@@ -327,7 +329,7 @@ H3d linked the heap by default after the measure; the rows are in
   variant's long miss
 - [nan-box-patterns.md](./nan-box-patterns.md): the reference patterns and
   the `s` bit
-- [abi.rs](../../../nanvm/lib/src/l0/abi.rs): NaNVM's box, handles and
+- `nanvm/lib/src/l0/abi.rs` (retired in S7): NaNVM's box, handles and
   `unbox`
 - [l0/module.f.js](../../../fjs/ir/l0/module.f.js): L0's String and
   Containers functions and what each owns, and why `make_string` is no

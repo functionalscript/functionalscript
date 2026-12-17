@@ -23,14 +23,14 @@ export const proof = /** @type {const} */ ({
         const [state, code] = virtualAt(root)(main(defaultNodeProgramOptions))
         assertEq(exitCode(code), 0, state.stderr)
         assertEq(source, 'fjs/nanvm/fjsrs/module.f.js')
-        assertEq(output, 'nanvm/fjsrs/src/gen.program.native.rs')
+        assertEq(output, 'nanvm/fjsrs/src/gen.program.rs')
         const nanvm = state.root.nanvm
         assert(typeof nanvm === 'object' && !(nanvm instanceof Array))
         const crate = nanvm.fjsrs
         assert(typeof crate === 'object' && !(crate instanceof Array))
         const src = crate.src
         assert(typeof src === 'object' && !(src instanceof Array))
-        assert(src['gen.program.native.rs'] !== undefined)
+        assert(src['gen.program.rs'] !== undefined)
     },
     noSource: () => {
         const [state, code] = virtual(emptyState)(main(defaultNodeProgramOptions))

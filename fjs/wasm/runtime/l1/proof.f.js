@@ -1,13 +1,19 @@
 import { assert, assertEq, assertStructurallySame } from '../../../asserts/module.f.js'
 import {
     call, get, objectSpread, toIterable,
-    at, charCodeAt, every, filter, requireObjectCoercible, toIntegerOrInfinity,
-    add, bitwiseAnd, divide, greaterThan, greaterThanOrEqual, lessThan, lessThanOrEqual, multiply, negate, remainder,
-    number, shiftRight, subtract,
+    at, charCodeAt, entry as l1Entry, every, filter, hasEntry as l1HasEntry, inOperator, refMapRead, refMapWrite, requireObjectCoercible,
+    objectKeys, objectValues, objectEntries, objectFromEntries, objectIs, numberIsFinite, numberIsNaN, numberIsInteger,
+    numberIsSafeInteger, mathAbs, mathClz32, mathImul, mathLog2, mathSqrt, mathTrunc, mathFloor, mathCeil, mathMax, mathMin, fromCharCode, tryFold, toIntegerOrInfinity,
+    add, bigInt, bitwiseAnd, bitwiseNot, bitwiseOr, bitwiseXor, divide, exponentiate, greaterThan, greaterThanOrEqual, lessThan, lessThanOrEqual, multiply, negate, remainder,
+    number, shiftLeft, shiftRight, subtract, unsignedShiftRight,
     functionText, stringEquals, stringLess, strictEquals, toBoolean, toNumber, toNumeric,
     toPrimitive, toPropertyKey, toString, typeOf,
 } from './module.f.js'
-import { entry } from '../../../types/object/entry/module.f.js'
+import { entry, hasEntry } from '../../../types/object/entry/module.f.js'
+import { empty } from '../../../types/ref_map/module.f.js'
+import { runtime } from '../../../js/runtime/module.f.js'
+import { error } from './error/module.f.js'
+import { structurallySame } from '../../../types/object/structurally_same/module.f.js'
 
 /** A function value. @type {(a: unknown) => unknown} */
 const f = a => a
@@ -75,7 +81,46 @@ const strings = values.filter(v => typeof v === 'string')
 /** `[x, y]` for every `x` and `y` of `list`, each pair in both orders and each value with itself. */
 const pairs = /** @type {<T>(list: readonly T[]) => readonly (readonly [T, T])[]} */ (list => list.flatMap(x => list.map(y => /** @type {const} */ ([x, y]))))
 
+/** A fold step that adds the item to the state. @type {(x: unknown, s: unknown) => readonly [boolean, unknown]} */
+const sum = (x, s) => [false, /** @type {number} */ (s) + /** @type {number} */ (x)]
+
+/** A fold step that stops at the first item above 2, else counts. @type {(x: unknown, s: unknown) => readonly [boolean, unknown]} */
+const firstBig = (x, s) => /** @type {number} */ (x) > 2 ? [true, ['found', x, s]] : [false, /** @type {number} */ (s) + 1]
+
+/** A fold's completion that tags its last state. @type {(s: unknown) => unknown} */
+const done = s => ['done', s]
+
+/** A fold step that appends the item to the state. @type {(x: unknown, s: unknown) => readonly [boolean, unknown]} */
+const collect = (x, s) => [false, [.../** @type {unknown[]} */ (s), x]]
+
+/**
+ * fdlibm's `log2` of inputs where an implementation may err: around binade
+ * edges, the halving point near `sqrt(2)`, near `1`, subnormals, and others,
+ * each with its answer, as Node 26 gives it.
+ *
+ * @type {readonly (readonly [number, number])[]}
+ */
+const fdlibmLog2 = [[5e-324, -1074], [1e-323, -1073], [1.5e-323, -1072.415037499279], [2e-323, -1072], [8.095e-320, -1060], [1.2142e-319, -1059.415037499279], [1.14475e-319, -1059.500029576248], [1.61895e-319, -1059], [2.2250738585072014e-308, -1022], [2.225073858507202e-308, -1022], [3.337610787760802e-308, -1021.4150374992788], [3.14672453438873e-308, -1021.5000023352844], [3.1467245343887295e-308, -1021.5000023352844], [3.1467296279827175e-308, -1021.5], [4.4501477170144023e-308, -1021], [4.450147717014403e-308, -1021], [4.450147717014404e-308, -1021], [6.675221575521604e-308, -1020.4150374992788], [6.29344906877746e-308, -1020.5000023352844], [6.293449068777459e-308, -1020.5000023352844], [6.293459255965435e-308, -1020.5], [8.900295434028805e-308, -1020], [3.054936363499605e-151, -500], [3.0549363634996054e-151, -500], [4.582404545249407e-151, -499.41503749927887], [4.320325444149467e-151, -499.5000023352844], [4.3203254441494666e-151, -499.5000023352844], [4.3203324374478846e-151, -499.5], [6.109872726999209e-151, -499], [1.1102230246251565e-16, -53], [1.1102230246251568e-16, -53], [1.6653345369377348e-16, -52.415037499278846], [1.570089917183725e-16, -52.50000233528444], [1.5700899171837248e-16, -52.50000233528444], [1.5700924586837752e-16, -52.5], [2.2204460492503128e-16, -52], [0.5, -1], [0.5000000000000001, -0.9999999999999997], [0.75, -0.4150374992788438], [0.7071056365966797, -0.5000023352844387], [0.7071056365966796, -0.5000023352844389], [0.7071067811865476, -0.4999999999999999], [0.9999999999999999, -1.6017132519074588e-16], [1, 0], [1.0000000000000002, 3.203426503814917e-16], [1.5, 0.5849625007211562], [1.4142112731933594, 0.49999766471556123], [1.4142112731933592, 0.499997664715561], [1.4142135623730951, 0.5000000000000001], [1.9999999999999998, 0.9999999999999999], [2, 1], [2.0000000000000004, 1.0000000000000002], [3, 1.584962500721156], [2.8284225463867188, 1.4999976647155613], [2.8284225463867183, 1.499997664715561], [2.8284271247461903, 1.5], [3.9999999999999996, 1.9999999999999998], [4503599627370496, 52], [4503599627370497, 52], [6755399441055744, 52.584962500721154], [6369041362976768, 52.49999766471556], [6369041362976767, 52.49999766471556], [6369051672525773, 52.5], [9007199254740991, 53], [9007199254740992, 53], [9007199254740994, 53], [13510798882111488, 53.584962500721154], [12738082725953536, 53.49999766471556], [12738082725953534, 53.49999766471556], [12738103345051546, 53.5], [18014398509481982, 54], [3.273390607896142e+150, 500], [3.2733906078961426e+150, 500], [4.910085911844213e+150, 500.58496250072113], [4.6292658992519874e+150, 500.4999976647156], [4.629265899251987e+150, 500.4999976647156], [4.629273392631434e+150, 500.5], [6.546781215792283e+150, 501], [4.49423283715579e+307, 1022], [4.494232837155791e+307, 1022], [6.741349255733685e+307, 1022.5849625007212], [6.355794742661493e+307, 1022.4999976647156], [6.355794742661492e+307, 1022.4999976647156], [6.355805030768232e+307, 1022.5], [8.988465674311579e+307, 1023], [8.98846567431158e+307, 1023], [8.988465674311582e+307, 1023], [1.348269851146737e+308, 1023.5849625007212], [1.2711589485322986e+308, 1023.4999976647156], [1.2711589485322984e+308, 1023.4999976647156], [1.2711610061536464e+308, 1023.5], [1.9142135623730951, 0.9367517954398241], [0.9142135623730951, -0.12939687338221978], [1.25, 0.32192809488736235], [0.875, -0.19264507794239588], [1.6642135623730951, 0.7348405810792018], [1.1642135623730951, 0.2193557293076736], [1.0625, 0.0874628412503394], [0.96875, -0.04580368961312479], [1.4767135623730951, 0.5623900141734621], [1.3517135623730951, 0.43478946676415936], [1.00390625, 0.005624549193878107], [0.998046875, -0.0028205190623786626], [1.4181198123730951, 0.5039794263816684], [1.4103073123730951, 0.49600956668668844], [1.0000152587890625, 0.000022013611360340496], [0.9999923706054688, -0.000011006931643385186], [1.4142288211621576, 0.5000155660086547], [1.4141983035840326, 0.49998443382339364], [1.0000000149011612, 2.1497831197679756e-8], [0.9999999925494194, -1.0748915718968372e-8], [1.4142135772742563, 0.5000000152012624], [1.414213547471934, 0.4999999847987377], [1.0000000074505806, 1.0748915638882709e-8], [0.9999999962747097, -5.3744578494734774e-9], [1.4142135698236757, 0.5000000076006312], [1.4142135549225145, 0.49999999239936893], [1.0000000000009095, 1.3121234959619935e-12], [0.9999999999995453, -6.560617479814443e-13], [1.4142135623740046, 0.5000000000009279], [1.4142135623721857, 0.4999999999990723], [1.4142135623730954, 0.5000000000000003], [1.414213562373095, 0.4999999999999999], [5, 2.321928094887362], [6, 2.584962500721156], [7, 2.807354922057604], [9, 3.169925001442312], [10, 3.321928094887362], [11, 3.4594316186372973], [100, 6.643856189774724], [1000, 9.965784284662087], [1000000, 19.931568569324174], [123456789, 26.879430932860473], [1000000000000001, 49.82892142331043], [0.1, -3.321928094887362], [0.3, -1.7369655941662063], [0.7, -0.5145731728297583], [1e-300, -996.5784284662087], [1e+300, 996.5784284662087], [2.718281828459045, 1.4426950408889634], [3.141592653589793, 1.6514961294723187]]
+
+/** That two numbers are the same, `NaN` and the sign of `0` too. @type {(x: number, y: number, name: string) => void} */
+const sameBits = (x, y, name) => assert(Object.is(x, y), name)
+
 export const proof = {
+    // Math.log2's contract is fdlibm's log2 (FreeBSD e_log2.c), bit for bit: what Node 26 (V8 14.6) answers. Other
+    // engines, and newer V8 (LLVM libc, correctly rounded), may answer another last bit, so the proof checks the
+    // contract's own values, not the engine's `Math.log2`: the special values, every power of two, and fdlibm's answers
+    // around binade edges, the halving point, `1`, `sqrt(2)`, subnormals and rounding-sensitive inputs.
+    log2: () => {
+        for (const [x, y] of [[0, -Infinity], [-0, -Infinity], [-1, NaN], [-5e-324, NaN], [Infinity, Infinity], [-Infinity, NaN], [NaN, NaN], [1, 0]]) {
+            sameBits(mathLog2(x), y, String(x))
+        }
+        let r = { x: 5e-324, k: -1074 }
+        while (r.k <= 1023) {
+            sameBits(mathLog2(r.x), r.k, String(r.x))
+            r = { x: r.x * 2, k: r.k + 1 }
+        }
+        for (const [x, y] of fdlibmLog2) { sameBits(mathLog2(x), y, String(x)) }
+    },
     // `typeOf` is the `typeof` operator.
     typeOf: () => {
         for (const v of values) { assertEq(typeOf(v), typeof v) }
@@ -155,23 +200,71 @@ export const proof = {
             }
         }
     },
-    // `subtract`, `multiply`, `divide`, `remainder`, `shiftRight` and
-    // `bitwiseAnd` are `- * / % >> &` on every pair that does not mix a
-    // bigint with a number, nor divide a bigint by `0n`.
+    // `subtract`, `multiply`, `divide`, `remainder`, `shiftRight`,
+    // `bitwiseAnd`, `bitwiseOr`, `bitwiseXor` and `shiftLeft` are
+    // `- * / % >> & | ^ <<` on every pair that does not mix a
+    // bigint with a number, nor divide a bigint by `0n`, nor shift one
+    // left past the size limit.
     arithmetic: () => {
         /** @type {readonly (readonly [(a: unknown, b: unknown) => unknown, (x: any, y: any) => unknown])[]} */
         const ops = [
             [subtract, (x, y) => x - y], [multiply, (x, y) => x * y], [divide, (x, y) => x / y],
             [remainder, (x, y) => x % y], [shiftRight, (x, y) => x >> y], [bitwiseAnd, (x, y) => x & y],
+            [bitwiseOr, (x, y) => x | y], [bitwiseXor, (x, y) => x ^ y], [shiftLeft, (x, y) => x << y],
         ]
         for (const [x, y] of pairs(operands)) {
             if (!mixed(x, y)) {
                 for (const [op, js] of ops) {
-                    if ((op !== divide && op !== remainder) || y !== 0n) {
+                    if (((op !== divide && op !== remainder) || y !== 0n) && (op !== shiftLeft || typeof y !== 'bigint' || y < 100n)) {
                         assert(Object.is(op(x, y), js(x, y)), `${String(x)} ${String(y)}`)
                     }
                 }
             }
+        }
+    },
+    // `exponentiate` is `**` on two bigints below the size limit, by square and multiply at each bit of the exponent,
+    // and on two numbers wherever the power is exact: each case the specification fixes, an integral power whose
+    // products are exact, a power of two at each exponent from the smallest subnormal to the largest normal, and a
+    // square root of a square. Inexact powers throw (in `throw` below).
+    exponentiate: () => {
+        for (const [x, y] of [[3n, 0n], [0n, 0n], [-2n, 7n], [2n, 64n], [-3n, 40n], [7n, 13n], [1n, 1000n], [-1n, 1001n], [2n, 1n], [5n, 2n]]) {
+            assertEq(exponentiate(x, y), x ** y, `${String(x)} ** ${String(y)}`)
+        }
+        const special = /** @type {const} */ ([0, -0, 1, -1, 2, -2, 0.5, -0.5, Infinity, -Infinity, NaN])
+        for (const x of special) {
+            for (const y of [0, -0, 1, -1, 2, -2, 3, -3, 0.5, -0.5, 1.5, -1.5, Infinity, -Infinity, NaN]) {
+                if (y % 1 === 0 || !Number.isFinite(y) || !Number.isFinite(x) || x === 0 || x === 1 || x < 0) {
+                    assert(Object.is(exponentiate(x, y), x ** y), `${String(x)} ** ${String(y)}`)
+                }
+            }
+        }
+        for (const [x, y] of [[10, 22], [-3, 3], [4, 0.5], [2.25, 0.5], [1.5, 2], [-1, 2 ** 53 + 2], [7, 18], [0.1, 1], ['3', 2], [true, 5]]) {
+            assert(Object.is(exponentiate(x, y), /** @type {any} */ (x) ** /** @type {any} */ (y)), `${String(x)} ** ${String(y)}`)
+        }
+        let e = -1074
+        while (e <= 1023) {
+            assert(Object.is(exponentiate(2, e), 2 ** e), `2 ** ${e}`)
+            assert(Object.is(exponentiate(-0.5, -e), (-0.5) ** -e), `-0.5 ** ${-e}`)
+            e = e + 1
+        }
+    },
+    // `unsignedShiftRight` is `>>>` on every pair of no bigint, and
+    // `bitwiseNot` is `~`, a bigint's too.
+    bits: () => {
+        for (const [x, y] of pairs(operands)) {
+            if (typeof x !== 'bigint' && typeof y !== 'bigint') {
+                assert(Object.is(unsignedShiftRight(x, y), /** @type {any} */ (x) >>> /** @type {any} */ (y)), `${String(x)} ${String(y)}`)
+            }
+        }
+        for (const x of operands) { assert(Object.is(bitwiseNot(x), ~/** @type {any} */ (x)), String(x)) }
+    },
+    // `bigInt` is `BigInt` where JavaScript converts: a bigint, a boolean,
+    // an integral number at any magnitude, text of each radix; the rest
+    // throw NaNVM's errors (in `throw` below).
+    bigInt: () => {
+        for (const v of [0n, -5n, 2n ** 80n, true, false, 0, -0, 7, -7, 2 ** 51 - 1, 2 ** 51, -(2 ** 53) - 2, 2 ** 70, -(2 ** 1000), Number.MAX_VALUE,
+            '', '  ', ' 42 ', '-12', '+7', '0x1F', '0o17', '0b101', '123456789012345678901234567890', [7], [], ['9']]) {
+            assertEq(bigInt(v), BigInt(/** @type {any} */ (v)), String(v))
         }
     },
     // `negate` is unary `-`, a bigint's too.
@@ -267,7 +360,172 @@ export const proof = {
         assertEq(filter(own, 2), 2)
     },
     // Each throw is JavaScript's, with NaNVM's text.
+    // `entry` and `hasEntry` answer what the language's helpers answer: a
+    // missing key and a key holding `undefined` both read `undefined`, and
+    // only `hasEntry` tells them apart.
+    entryHelpers: () => {
+        const receivers = /** @type {readonly unknown[]} */ ([
+            [], [1, undefined, 'x'], '', 'ab', '\u{1F600}', {}, { a: 1, u: undefined, 0: 2 }, { 1: 'b', a: 2, 0: 'a' },
+            0, 1, true, 0n, 1n, f,
+        ])
+        const keys = /** @type {readonly unknown[]} */ ([
+            0, 1, 2, -0, 1.5, -1, '0', '1', '01', '-1', 'a', 'u', 'length', '', [0], { toString: () => 'a' }, true, null, undefined,
+        ])
+        for (const r of receivers) {
+            for (const k of keys) {
+                const name = `${String(r)} ${String(k)}`
+                assert(structurallySame(l1Entry(r, k), entry(r, k)), name)
+                assertEq(l1HasEntry(r, k), hasEntry(r, k), name)
+            }
+        }
+        const held = /** @type {const} */ ({ u: undefined })
+        assertEq(l1Entry(held, 'u'), undefined)
+        assertEq(l1HasEntry(held, 'u'), true)
+        assertEq(l1HasEntry(held, 'v'), false)
+    },
+    // `inOperator` answers what the common runtime's `in` body answers, and
+    // throws its text (in `throw` below) of a value that is not an object,
+    // an array or a function.
+    inOperator: () => {
+        const receivers = /** @type {readonly unknown[]} */ ([[], [1, undefined, 'x'], {}, { a: 1, u: undefined, 0: 2 }, { length: 0 }, f])
+        for (const r of receivers) {
+            for (const k of ['a', 'u', '0', '1', '2', 'length', '']) {
+                assertEq(inOperator(k, r), runtime.in(k, r), `${String(r)} ${k}`)
+            }
+        }
+        assertEq(error.inNotAnObject, 'in: not an object')
+    },
+    // A map read and set through `refMapRead` and `refMapWrite` answers as the reference map of
+    // `fjs/types/ref_map` does, each older map unchanged, as a program's `refMap` calls them.
+    refMap: () => {
+        /** @type {(root: unknown) => (key: unknown, value?: unknown) => readonly [unknown, unknown]} */
+        const mapOf = root => {
+            /** @type {(key: unknown, value?: unknown) => readonly [unknown, unknown]} */
+            const self = (key, value) => [refMapRead(root, key), value === undefined ? self : mapOf(refMapWrite(root, key, value))]
+            return self
+        }
+        /** @type {readonly unknown[]} */
+        let keys = [f]
+        // keys of different lengths, whose addresses differ on a JavaScript host, take both children of a node
+        for (let i = 0; i < 40; i = i + 1) { keys = [...keys, i % 2 === 0 ? [i, ...i % 4 === 0 ? [0, 0] : []] : { i, ...i % 3 === 0 ? { j: 0 } : {} }] }
+        /** @type {readonly unknown[]} */
+        const primitives = [undefined, null, true, 0, 'a', 1n]
+        const first = mapOf(undefined)
+        let ours = first
+        /** @type {import('../../../types/ref_map/types.ts').RefMap} */
+        let theirs = empty
+        /** @type {(m: (key: unknown, value?: unknown) => readonly [unknown, unknown], key: unknown) => unknown} */
+        const read = (m, key) => m(key)[0]
+        for (let j = 0; j < keys.length; j = j + 1) {
+            const key = keys[Number(j)]
+            const [mine, next] = ours(key, j)
+            const [other, after] = theirs(/** @type {never} */ (key), j)
+            assertEq(mine, other)
+            ours = /** @type {typeof ours} */ (next)
+            theirs = after
+            // a key set again keeps its value in the map before
+            const [again, sets] = ours(keys[Number(j >> 1)], `${j}`)
+            assertEq(again, theirs(/** @type {never} */ (keys[Number(j >> 1)]))[0])
+            assertEq(read(/** @type {typeof ours} */ (sets), keys[Number(j >> 1)]), `${j}`)
+        }
+        for (let j = 0; j < keys.length; j = j + 1) {
+            const key = keys[Number(j)]
+            assertEq(read(ours, key), j)
+            assertEq(read(first, key), undefined)
+            assertEq(read(ours, [j]), undefined)
+        }
+        for (const p of primitives) { assertEq(read(ours, p), undefined) }
+        // a read answers the map it reads
+        assertEq(ours(f)[1], ours)
+    },
+    // The statics a program binds answer as JavaScript's own: by `Object.is` for numbers, and by content else.
+    statics: () => {
+        /** @type {(x: unknown, y: unknown, name: string) => void} */
+        const same = (x, y, name) => assert(typeof x === 'number' ? Object.is(x, y) : structurallySame(x, y), name)
+        const numbers = /** @type {const} */ ([...convertible.filter(v => typeof v !== 'object' || v === null), 0.5, -0.5, 1.5, -2.5, 2.5, 1e300, -1e-300, 4503599627370495.5, 9007199254740991, 9007199254740992, -9007199254740991])
+        for (const v of [...values, ...numbers]) {
+            const name = String(v)
+            if (v !== undefined && v !== null) {
+                same(objectKeys(v), Object.keys(/** @type {object} */ (v)), name)
+                same(objectValues(v), Object.values(/** @type {object} */ (v)), name)
+                same(objectEntries(v), Object.entries(/** @type {object} */ (v)), name)
+            }
+            same(numberIsFinite(v), Number.isFinite(v), name)
+            same(numberIsNaN(v), Number.isNaN(v), name)
+            same(numberIsInteger(v), Number.isInteger(v), name)
+            same(numberIsSafeInteger(v), Number.isSafeInteger(v), name)
+            if (typeof v !== 'bigint') {
+                same(mathAbs(v), Math.abs(/** @type {number} */ (v)), name)
+                same(mathTrunc(v), Math.trunc(/** @type {number} */ (v)), name)
+                same(mathFloor(v), Math.floor(/** @type {number} */ (v)), name)
+                same(mathCeil(v), Math.ceil(/** @type {number} */ (v)), name)
+                same(mathSqrt(v), Math.sqrt(/** @type {number} */ (v)), name)
+                same(mathClz32(v), Math.clz32(/** @type {number} */ (v)), name)
+                for (const w of values) {
+                    if (typeof w !== 'bigint') { same(mathImul(v, w), Math.imul(/** @type {number} */ (v), /** @type {number} */ (w)), `${name} ${String(w)}`) }
+                }
+            }
+            for (const w of values) { same(objectIs(v, w), Object.is(v, w), `${name} ${String(w)}`) }
+        }
+        /** @type {readonly (readonly unknown[])[]} */
+        const lists = [[], [1], [NaN, 1], [1, NaN], [0, -0], [-0, 0], [-0], [Infinity, -Infinity, 3], [-1, '2', true], [{ valueOf: () => 4 }, 3]]
+        for (const l of lists) {
+            const name = l.map(x => String(x)).join()
+            same(mathMax(l), Math.max(.../** @type {readonly number[]} */ (l)), name)
+            same(mathMin(l), Math.min(.../** @type {readonly number[]} */ (l)), name)
+            same(fromCharCode(l), String.fromCharCode(.../** @type {number[]} */ (l)), name)
+        }
+        same(fromCharCode([0x1_0041, -1, 65.9, 'x']), String.fromCharCode(0x1_0041, -1, 65.9, NaN), 'units')
+        const codes = /** @type {const} */ ([[0x61, 0x62], [0xd83d, 0xde00], [0x1_0061], [-0x1_0000 - 1], [65535.9], [0x7fff_ffff * 4 + 3], ...convertible.map(n => [n])])
+        for (const c of codes) { same(fromCharCode(c), String.fromCharCode(.../** @type {number[]} */ (c)), 'codes') }
+        const receiving = /** @type {const} */ ([[1, undefined, 'x'], '\u{1F600}', { a: 1, u: undefined, 0: 2 }, { 1: 'b', a: 2, 0: 'a' }, 0n, f])
+        for (const r of receiving) { same(objectEntries(r), Object.entries(/** @type {object} */ (r)), 'receivers') }
+        const pairsOf = /** @type {const} */ ([[], [['a', 1], ['b', 2], ['a', 3]], [[1, 'x'], [-0, 'z']], [{ 0: 'k', 1: 'v' }], [[]], [['k']], [[true, 1], [null, 2], [undefined, 3], [5n, 4], [1.5, 5]]])
+        for (const e of pairsOf) { same(objectFromEntries(e), Object.fromEntries(/** @type {never} */ (e)), `${e.length} entries`) }
+    },
+    // `objectFromEntries` answers what the common runtime's `Object.fromEntries` body answers, and throws its
+    // texts (in `throw` below) of a value that is not an array and of an entry that is not an object.
+    fromEntriesAsRuntime: () => {
+        const fromEntries = /** @type {(v: unknown) => unknown} */ (runtime.static('Object.fromEntries'))
+        const inputs = /** @type {readonly unknown[]} */ ([
+            [], [['a', 1], ['b', 2], ['a', 3]], [[1, 'x'], [-0, 'z']], [{ 0: 'k', 1: 'v' }], [[]], [['k']],
+            [[true, 1], [null, 2], [undefined, 3], [5n, 4], [1.5, 5]],
+            [f], [[f, 1]], [[[1, [2, 3]], 'a']], [[{}, 'o']], [[{ toString: () => 'k' }, 1]], [{ 0: 'k' }, { 1: 'v' }],
+        ])
+        for (const v of inputs) { assert(structurallySame(objectFromEntries(v), fromEntries(v)), String(v)) }
+        assertEq(error.fromEntriesNotAnArray, 'Object.fromEntries: not an array')
+        assertEq(error.fromEntriesEntry, 'Object.fromEntries: an entry is not an object')
+    },
+    // `tryFold` answers as the common runtime's body: a stop's result at once, else `complete` of the last state.
+    tryFold: () => {
+        assertStructurallySame(tryFold(sum, done, [1, 2, 3], 0), ['done', 6])
+        assertStructurallySame(tryFold(firstBig, done, [1, 5, 7], 0), ['found', 5, 1])
+        assertStructurallySame(tryFold(firstBig, done, [], 9), ['done', 9])
+        assertStructurallySame(tryFold(collect, done, 'a\u{1F600}', []), ['done', ['a', '\u{1F600}']])
+        // a truthy tag stops, as the runtime's `if` reads it
+        assertEq(tryFold(() => [1, 'one'], done, [0], 0), 'one')
+    },
     throw: {
+        entryUndefined: () => { l1Entry(undefined, 'a') },
+        refMapKey: () => { refMapWrite(undefined, 1, 'a') },
+        objectKeysNull: () => { objectKeys(null) },
+        objectValuesUndefined: () => { objectValues(undefined) },
+        objectEntriesNull: () => { objectEntries(null) },
+        objectFromEntriesNumber: () => { objectFromEntries(1) },
+        objectFromEntriesItem: () => { objectFromEntries([1]) },
+        objectFromEntriesString: () => { objectFromEntries(['ab']) },
+        objectFromEntriesEmptyString: () => { objectFromEntries('') },
+        objectFromEntriesObject: () => { objectFromEntries({ 0: ['a', 1] }) },
+        objectFromEntriesNull: () => { objectFromEntries([null]) },
+        objectFromEntriesObjectKeyThrows: () => { objectFromEntries([[{ toString: () => ({}) }, 1]]) },
+        mathMaxBigint: () => { mathMax([1n]) },
+        fromCharCodeNotArray: () => { fromCharCode(0x61) },
+        fromCharCodeBigInt: () => { fromCharCode([1n]) },
+        tryFoldSource: () => { tryFold(f, f, 1, 0) },
+        tryFoldStep: () => { tryFold(1, f, [1], 0) },
+        entryNull: () => { l1Entry(null, 'a') },
+        hasEntryNull: () => { l1HasEntry(null, 'a') },
+        entryKey: () => { l1Entry({}, { toString: () => ({}), valueOf: () => ({}) }) },
         // both operands of a string comparison must be strings
         stringEqualsFirst: () => { stringEquals([], []) },
         stringEqualsSecond: () => { stringEquals('', []) },
@@ -285,10 +543,33 @@ export const proof = {
         addMixed: () => { add(1n, 1) },
         subtractMixed: () => { subtract(1, 1n) },
         multiplyMixed: () => { multiply(1n, true) },
+        exponentiateMixed: () => { exponentiate(2n, 1) },
+        exponentiateNegative: () => { exponentiate(2n, -1n) },
+        exponentiateInexact: () => { exponentiate(10, 23) },
+        exponentiateFraction: () => { exponentiate(2, 0.5) },
+        exponentiateReciprocal: () => { exponentiate(3, -1) },
+        exponentiateOverflow: () => { exponentiate(2, 1024) },
+        exponentiateUnderflow: () => { exponentiate(2, -1075) },
         divideMixed: () => { divide(null, 1n) },
         remainderMixed: () => { remainder(1n, 1) },
         shiftRightMixed: () => { shiftRight(1, 1n) },
         bitwiseAndMixed: () => { bitwiseAnd(1n, '1') },
+        // `in` of a value that is not an object, an array or a function
+        inString: () => { inOperator('length', 'ab') },
+        inNull: () => { inOperator('a', null) },
+        bitwiseOrMixed: () => { bitwiseOr(1, 1n) },
+        bitwiseXorMixed: () => { bitwiseXor(1n, 1) },
+        shiftLeftMixed: () => { shiftLeft(1n, 1) },
+        unsignedShiftRightMixed: () => { unsignedShiftRight(1, 1n) },
+        // `BigInt` of a fraction, of text that spells no bigint, of a nullish value
+        bigIntFraction: () => { bigInt(1.5) },
+        bigIntNaN: () => { bigInt(NaN) },
+        bigIntInfinity: () => { bigInt(-Infinity) },
+        bigIntText: () => { bigInt('1.5') },
+        bigIntSignedHex: () => { bigInt('-0x1') },
+        bigIntUndefined: () => { bigInt(undefined) },
+        // a bigint has no unsigned right shift
+        unsignedShiftRightBigint: () => { unsignedShiftRight(1n, 1n) },
         remainderZero: () => { remainder(1n, 0n) },
         // a bigint divided by zero
         divideZero: () => { divide(1n, 0n) },

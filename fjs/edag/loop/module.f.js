@@ -131,7 +131,9 @@ export const reaches = (a, shared) => v => reached(a)(v).some(i => shared.includ
  * (`fjs/edag/to_fast/README.md`): an assert before the condition,
  * which runs every round where a `const` before the loop would run once;
  * a read of the rest array, which each round of the recursion sees empty
- * from the second on, where a loop would keep the first call's; and a
+ * from the second on, where a loop would keep the first call's, and of an
+ * argument past the one parameter, `undefined` from the second round on
+ * as the rest array is empty; and a
  * value the condition shares with the block that mints identity — a
  * container, a function, a call (`mergeable` in `fjs/edag/analysis`),
  * an entry of the function's own scope both reach — which the recursion
@@ -152,6 +154,6 @@ export const reaches = (a, shared) => v => reached(a)(v).some(i => shared.includ
 export const keepsRecursion = (a, i, { before, condition, arm }) => {
     const fromCondition = reached(a)(condition)
     const fromArm = reached(a)(arm)
-    return before.length !== 0 || scopeHolds(a, 'rest')(i)
+    return before.length !== 0 || scopeHolds(a, 'rest')(i) || a.nodes.some((n, j) => n[0] === 'arg' && n[1] !== 0 && a.scope[Number(j)] === i)
         || a.nodes.some((n, j) => a.scope[Number(j)] === i && !mergeable(n) && fromCondition.includes(j) && fromArm.includes(j))
 }

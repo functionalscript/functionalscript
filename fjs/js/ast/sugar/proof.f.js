@@ -251,6 +251,45 @@ export const proof = {
         assertEq(normalized.body.statements.filter(statement => statement[0] === 'define' && statement[2] instanceof Array && statement[2][0] === '.' && statement[2][2] === 'a').length, 1)
         assertError(memo(assertOk(analysis(graph('const {a=null.x}={};export default 0;'))))({ args: [] }))
     },
+    // A parameter from the first default on is a parameter of the function
+    // past its `length`, read where the call passed it and `undefined`
+    // where not: its default is the one statement of the test, and a
+    // default of `undefined` is none. Beside a rest parameter it is a
+    // parameter all the same, and the rest array the arguments after it:
+    // no element of the array is read and no slice of it made.
+    parametersPastLength: () => {
+        /** @type {(source: string) => readonly [number, number | undefined, boolean, number]} */
+        const shape = source => {
+            const { parameters, length, rest, body } = fn(source)
+            return [parameters.length, length, rest !== null, body.statements.length]
+        }
+        assertStructurallySame(shape('export default (a,b)=>[a,b];'), [2, undefined, false, 0])
+        assertStructurallySame(shape('export default (a,b=1,c)=>[a,b,c];'), [3, 1, false, 1])
+        assertStructurallySame(shape('export default (a=undefined,b)=>[a,b];'), [2, 0, false, 0])
+        assertStructurallySame(shape('export default (a,b=undefined,...r)=>[a,b,r];'), [2, 1, true, 0])
+        assertStructurallySame(shape('export default (a,b=1,...r)=>[a,b,r];'), [2, 1, true, 1])
+        assertStructurallySame(shape('export default (a,b=1,c,...r)=>[a,b,c,r];'), [3, 1, true, 1])
+        assertStructurallySame(shape('export default (a,...r)=>[a,r];'), [1, undefined, true, 0])
+        // a rest parameter nothing reads is none, and the parameters stay
+        assertStructurallySame(shape('export default (a,b=1,...r)=>[a,b];'), [2, 1, false, 1])
+        // the node says where the array starts, and the text is JavaScript's
+        assertStructurallySame(graph('export default (a,b=undefined,...r)=>[a,b,r];'), ['{}', [[':', 'default', ['=>', 1, [], ['[]', [['arg', 0], ['arg', 1], ['rest']]], 1]]]])
+        assertStructurallySame(graph('export default (a,b=undefined,c,...r)=>[c,r];'), ['{}', [[':', 'default', ['=>', 1, [], ['[]', [['arg', 2], ['rest']]], 2]]]])
+        assertStructurallySame(graph('export default (a,b=undefined,...r)=>[a,b];'), ['{}', [[':', 'default', ['=>', 1, [], ['[]', [['arg', 0], ['arg', 1]]]]]]])
+        /** @type {readonly (readonly [string, unknown])[]} */
+        const cases = [
+            ['const f=(a,b=1,c)=>[a,b,c];export default [f.length,f(),f(1,undefined,3),f(1,null,3),f(1,2)];', [1, [undefined, 1, undefined], [1, 1, 3], [1, null, 3], [1, 2, undefined]]],
+            ['const f=(a=undefined,b)=>[a,b];export default [f.length,f(),f(1,2)];', [0, [undefined, undefined], [1, 2]]],
+            ['const f=(a,b=a)=>[a,b];export default [f.length,f(1),f(1,2)];', [1, [1, 1], [1, 2]]],
+            ['const f=(a,b=1,...r)=>[a,b,r];export default [f.length,f(),f(1,undefined,3),f(1,2,3,4)];', [1, [undefined, 1, []], [1, 1, [3]], [1, 2, [3, 4]]]],
+            ['const f=(a,b=undefined,...r)=>[a,b,r];export default [f.length,f(1),f(1,2,3)];', [1, [1, undefined, []], [1, 2, [3]]]],
+            ['const f=(a,b=1,c=b,...r)=>[a,b,c,r];export default [f.length,f(),f(1,2),f(1,undefined,undefined,4),f(1,2,3,4,5)];', [1, [undefined, 1, 1, []], [1, 2, 2, []], [1, 1, 1, [4]], [1, 2, 3, [4, 5]]]],
+            ['const f=(n,sum=0,...r)=>n===0?[sum,r]:f(n-1,sum+n,...r);export default [f.length,f(3),f(3,10,7,8)];', [1, [6, []], [16, [7, 8]]]],
+            ['const f=(n,sum=0)=>n===0?sum:f(n-1,sum+n);export default [f.length,f(4),f(4,10)];', [1, 10, 20]],
+            ['const f=({a}={a:7},[b]=[8])=>[a,b];export default [f.length,f(),f({a:1},"xy")];', [0, [7, 8], [1, 'x']]],
+        ]
+        for (const [source, expected] of cases) { assertStructurallySame(result(source), { default: expected }, source) }
+    },
     forOfSpreadAndCallbackBindingsAreExplicit: () => {
         const normalized = fn('export default source=>{let sum=0;for(const item of source){if(item<0){break;}sum+=item;if(item===1){continue;}}return sum;};')
         const loop = normalized.body.statements.find(statement => statement[0] === 'loop')
@@ -882,18 +921,20 @@ export const proof = {
     },
     parameters: () => {
         const expanded = fn('export default (first,{value},late=null,...rest)=>[first,value,late,rest];')
-        assertEq(expanded.parameters.length, 2)
+        assertEq(expanded.parameters.length, 3)
+        assertEq(expanded.length, 2)
         assert(expanded.rest !== null)
-        const raw = expanded.body.statements.find(statement => statement[0] === 'define' && statement[2] instanceof Array && statement[2][0] === '.' && statement[2][2] === 0)
-        assert(raw !== undefined && raw[0] === 'define')
+        // the default tests the parameter itself, and nothing reads the
+        // rest array for it
+        assert(!expanded.body.statements.some(statement => statement[0] === 'define' && statement[2] instanceof Array && statement[2][0] === '.' && statement[2][2] === 0))
         const selected = expanded.body.statements.find(statement => statement[0] === 'define' && statement[2] instanceof Array && statement[2][0] === '?:')
         assert(selected !== undefined && selected[0] === 'define' && selected[2] instanceof Array && selected[2][0] === '?:')
         const test = selected[2][1]
         const otherwise = selected[2][3]
         assert(test instanceof Array && test[0] === '===' && test[1] instanceof Array && test[1][0] === 'ref')
         assert(otherwise instanceof Array && otherwise[0] === 'ref')
-        assertEq(test[1][1], raw[1])
-        assertEq(otherwise[1], raw[1])
+        assertEq(test[1][1], expanded.parameters[2])
+        assertEq(otherwise[1], expanded.parameters[2])
         assertStructurallySame(result('export default ((first,{value},late=null,...rest)=>[first,value,late,rest.length])(3,{value:4},undefined,5,6);'), { default: [3, 4, null, 2] })
         assertStructurallySame(result('export default ((a=2,b,...rest)=>[a,b,rest])(undefined,3,4);'), { default: [2, 3, [4]] })
         assertStructurallySame(result('export default (([first],{value},...rest)=>[first,value,rest.length])([3],{value:3},4);'), { default: [3, 3, 1] })

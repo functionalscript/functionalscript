@@ -346,6 +346,7 @@ nav[aria-label="Breadcrumb"] + h1, nav[aria-label="Breadcrumb"] + [data-readme] 
 [data-catalogue] > [data-section]:last-child { margin-bottom: 0 }
 [data-catalogue] li { margin-block: .4rem }
 [data-catalogue] a { font-size: .875rem }
+[data-catalogue] a[aria-current="page"] { font-weight: 700; text-decoration: none }
 @media (max-width: 48rem) {
     [data-directory-layout] { display: block }
     [data-directory-layout]::before { display: none }

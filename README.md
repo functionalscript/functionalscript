@@ -22,8 +22,6 @@ Learn more about
 - [Purely Functional Programming in JavaScript](https://blog.bitsrc.io/purely-functional-programming-in-javascript-91114b1b2dff?sk=5f7132e56902f38fcf4c6164bfa681ed),
 - [FunctionalScript and I/O](https://medium.com/@sergeyshandar/functionalscript-5cf817345376?sk=30b32189a81d1a2dad16c2244f32328d).
 
-This repository is a [monorepo](https://en.wikipedia.org/wiki/Monorepo) and distributed under [MIT](LICENSE).
-
 ## Getting Started
 
 Install FunctionalScript via npm:
@@ -32,7 +30,7 @@ Install FunctionalScript via npm:
 npm install -g functionalscript
 ```
 
-or run the CLI without installing it, with `npx functionalscript <command>`.
+or run the CLI without installing it, with `npx functionalscript help` for stable or `npx --package=functionalscript fjs-preview help` for preview.
 
 ### Compiling a module
 
@@ -44,12 +42,13 @@ dependencies, then serialize only the default export as data. Calls and
 operators can compute that data; a function remaining in the selected result
 is refused.
 
-The graph outputs, `.js`, `.edag.data.js` and `.rs`, preserve the program
-without running module initialization, including functions, calls and
-operators within each output's supported profile. The `.js` writer supports
-ordinary and method calls, spreads and operators, but remains partial: it
-refuses graph shapes it cannot reconstruct as FunctionalScript source. See
-the [output contracts and limits](spec/command-line/output.md).
+The code outputs, `.js` and `.rs`, initialize the module too, and write its
+value with its functions: what can be computed ahead of time is computed, so
+`const f = x => x + 2; export default f(3);` is written
+`export default 5;`, and a module that fails is written as a `throw` of what
+it failed with. The graph output, `.edag.data.js`, evaluates nothing: it
+writes the program as written, its functions, calls and operators as nodes.
+See the [output contracts and limits](spec/command-line/output/README.md).
 
 ```js
 // m.f.js
@@ -86,25 +85,25 @@ where each reference reaches it, as `JSON.stringify` does:
 ```
 
 [The specification](./spec/README.md) is the reference for what the compiler
-accepts, and its [Output](spec/command-line/output.md) section says what each
+accepts, and its [Output](spec/command-line/output/README.md) section says what each
 output writes or refuses.
 
 ### The `fjs` CLI
 
 | Command       | Description                                                    | Documentation                                          |
 |---------------|----------------------------------------------------------------|--------------------------------------------------------|
-| `fjs test`    | Run the FunctionalScript test suite                            | [fjs/emergent_testing](fjs/emergent_testing/README.md) |
-| `fjs compile` | Compile a FunctionalScript module to JavaScript or JSON        | [fjs/compiler](fjs/compiler/README.md) |
-| `fjs cas`     | Content-addressable storage (`add`, `get`, `list`)             | [fjs/cas/README.md](fjs/cas/README.md)                 |
-| `fjs mcp`     | [MCP](https://modelcontextprotocol.io/) server over stdio, exposing the CAS and Evo as tools | [fjs/mcp/README.md](fjs/mcp/README.md) |
-| `fjs ci`      | Generate the GitHub Actions CI and npm publishing workflows    | [fjs/ci/README.md](fjs/ci/README.md)                   |
-| `fjs web`     | Serve a directory over HTTP                                    | [fjs/web/README.md](fjs/web/README.md)                 |
-| `fjs run`     | Run a FunctionalScript module as a Node program                | [fjs/README.md](fjs/README.md)                         |
+| `fjs-preview test`    | Run the FunctionalScript test suite                            | [fjs/emergent_testing](fjs/emergent_testing/README.md) |
+| `fjs compile` | Compile a FunctionalScript module to JSON, DataJS, FunctionalScript, EDAG or Rust | [fjs/compiler](fjs/compiler/README.md) |
+| `fjs-preview cas`     | Content-addressable storage (`add`, `get`, `list`)             | [fjs/cas/README.md](fjs/cas/README.md)                 |
+| `fjs-preview mcp`     | [MCP](https://modelcontextprotocol.io/) server over stdio, exposing the CAS and Evo as tools | [fjs/mcp/README.md](fjs/mcp/README.md) |
+| `fjs-preview ci`      | Generate the GitHub Actions CI and npm publishing workflows    | [fjs/ci/README.md](fjs/ci/README.md)                   |
+| `fjs-preview web`     | Serve a directory over HTTP                                    | [fjs/web/README.md](fjs/web/README.md)                 |
+| `fjs-preview run`     | Run a FunctionalScript module as a Node program                | [fjs/README.md](fjs/README.md)                         |
 | `fjs help`    | Print the available commands                                   | [fjs/README.md](fjs/README.md)                         |
 
-Run `fjs help` to print the available commands, or see
+Run `fjs-preview help` to print the available commands, or see
 [fjs/README.md](fjs/README.md) for the full CLI reference. Commands also accept
-short aliases, which `fjs help` prints; the documentation spells them out
+short aliases, which `fjs-preview help` prints; the documentation spells them out
 instead.
 
 ## Vision
@@ -134,3 +133,7 @@ In FunctionalScript:
 - [KirillOsenkov](https://github.com/KirillOsenkov),
 - [antkmsft](https://github.com/antkmsft),
 - [Mark Heyman](https://opencollective.com/body-count).
+
+## License
+
+This repository is a [monorepo](https://en.wikipedia.org/wiki/Monorepo) and distributed under [MIT](LICENSE).

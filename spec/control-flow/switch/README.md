@@ -1,7 +1,5 @@
 # Switch
 
-**Status:** implemented
-
 ```js
 export default node => {
     switch (node[0]) {
@@ -39,8 +37,7 @@ export default node => {
   around every case block, no fallthrough from a block into
   the next case, `default` last, at least one case, and the statement in a
   function body or loop body. Outside loops, cases keep the terminating
-  form above and refuse `break`. Further forms are steps of a plan,
-  additive on this one ([`spec/todo/3230-switch.md`](../../todo/3230-switch.md)).
+  form above and refuse `break`. Further forms are not supported yet.
 
 - **The terminating form outside loop bodies is syntactic sugar and adds no node**: `switch (e) {
   case a: case b: B1  case c: B2 } rest` denotes `d === a || d === b ?
@@ -66,8 +63,9 @@ export default node => {
   FunctionalScript output spells the conditional, a `const` of the
   discriminant where more than one test reads it, and an arm that holds a
   `const` or a `throw` as the block opened at the operand; the EDAG output
-  carries conditionals; and the Rust output tests the discriminant with
-  `strict_eq` and uses the shared conditional and loop preparation.
+  carries conditionals; and the Rust output compares the discriminant with
+  `Any::eq`, or with `strict_eq` where labels are joined, and uses the shared
+  conditional and loop preparation.
   Round-tripping through the writer keeps the graph, not the text, as a
   guard's round trip does.
 
@@ -95,12 +93,11 @@ export default node => {
   The discriminant, label order, stacked-label short circuit and case scopes
   follow the same rules as terminating switches. All source checks still run
   after an exit, while its following computations are skipped. This also
-  applies inside module loops; direct module switches remain a follow-up.
+  applies inside module loops; direct module switches are not supported yet.
   See [loops](../loops/README.md) for an executable example.
 
 - **Refusals.** Programs JavaScript admits that are refused rather than
-  read another way
-  ([DESIGN.md §10](../../../doc/DESIGN.md#10-refuse-what-you-cannot-handle)):
+  read another way:
 
   - A case block that does not terminate, `case 1: { const x = 1; }`,
     is refused. In JavaScript the statements fall through into
@@ -111,11 +108,11 @@ export default node => {
     a declaration written there lives in the scope of the whole `switch`
     in JavaScript, visible to every case and in its temporal dead zone for
     the ones before it, the statement's other known mistake; the braces
-    make each block's scope its own. The brace-less single `return` is a
-    follow-up.
+    make each block's scope its own. The brace-less single `return` is not
+    supported yet.
   - `break` outside loop-body switches, refused as the word it is: with terminating blocks there is
     nothing for it to do, and a `break` that continues with the statements
-    after the `switch` is a follow-up.
+    after the `switch` is not supported yet.
   - A `default` that is not last, refused at the `default`: JavaScript
     admits it anywhere, with the same meaning once every branch
     terminates, so the position says nothing, and last is the one
@@ -126,18 +123,18 @@ export default node => {
     alike, so the label can never change which block runs and is written
     only by mistake; its one effect, that `a` is evaluated on the way, is
     what an unused `const` spells on purpose. Admitting the clause as the
-    `default` whose block the label's test shares is a follow-up.
+    `default` whose block the label's test shares is not supported yet.
   - A `switch` with no case, `switch (e) {}`, refused at its `}`, and one
     with a `default` alone, refused at the `default`: either is the block
     it abbreviates, a `const` nothing reads and then the statements, which
     the language spells as that, and a switch that tests nothing is what
     deleting the last case leaves behind. Admitting both as that block is
-    a follow-up.
+    not supported yet.
   - A statement after a terminal function-body `switch` that has a `default`, refused at the
     statement: unreachable, as one after `return` is.
   - A `;` after the `}`: the empty statement, refused as it is after a
     guard's `}` ([module structure](../../modules/README.md)).
-  - A `switch` directly at module level remains a follow-up. Switches inside
+  - A `switch` directly at module level is not supported yet. Switches inside
     module loops use the loop-body rules above.
 
   Duplicate labels, `case 1: … case 1: …`, are not refused: JavaScript
@@ -146,17 +143,6 @@ export default node => {
   JavaScript.
 
 ## Examples
-
-The compiler demo offers `Switch` and `Loop with switch` in
-[`module.f.js`](../module.f.js), with their real outputs.
-
-The demo on this page runs [`sample.f.js`](./sample.f.js), this page's
-example as a function of one number — a terminating `switch` with a shared
-`case`, and a `default` that throws — with every output `fjs compile` makes
-of it: the expression graph (EDAG), the Rust and the WebAssembly that Rust
-builds to. Its Run button calls the default export with `0`, `1`, `2` and
-`3`, as JavaScript and as WebAssembly, and shows what each call returned or
-threw.
 
 ```js
 const kinds = ["array", "object", "string"];
@@ -168,6 +154,8 @@ export default (...a) => {
     }
 };
 ```
+
+Called with `0` and `1` it returns `"container"`; called with `2`, `"text"`; called with `3` it throws `["unknown", 3]`.
 
 ## Reference
 

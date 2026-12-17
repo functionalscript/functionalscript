@@ -1,181 +1,34 @@
-//! Inspection must not clone a VM value, clone its heap payload, or consume it
-//! merely to discover its variant. These implementations refuse each path so
-//! moving a caller's clone into unpacking or dispatch cannot pass unnoticed.
+//! Count transient value and payload clones on the thread running each inspection.
 
-use core::fmt::Debug;
-use std::rc::Rc;
+use crate::vm::String;
+use std::cell::Cell;
 
-use crate::{
-    sign::Sign,
-    vm::{
-        Any, Array, BigInt, Constructor, Function, IComplex, IContainer, IFunction, IVm, Nullish,
-        Property, StaticCode, ToAny, ToArray, ToObject, Unpacked,
-    },
+use crate::vm::{
+    Any, BigInt, Constructor, Function, Index, Nullish, ToAny, ToArray, ToObject, Values,
 };
 
-struct InspectVm(Unpacked<Self>);
-
-impl Clone for InspectVm {
-    fn clone(&self) -> Self {
-        panic!("inspection cloned the VM value")
-    }
+thread_local! {
+    static CLONES: Cell<usize> = const { Cell::new(0) };
 }
 
-impl From<Unpacked<Self>> for InspectVm {
-    fn from(value: Unpacked<Self>) -> Self {
-        Self(value)
-    }
+pub(crate) fn record_clone() {
+    CLONES.set(CLONES.get().wrapping_add(1));
 }
 
-impl IVm for InspectVm {
-    type InternalString = InspectContainer<(), u16>;
-    type InternalBigInt = InspectContainer<Sign, u64>;
-    type InternalObject = InspectContainer<(), Property<Self>>;
-    type InternalArray = InspectContainer<(), Any<Self>>;
-    type InternalFunction = InspectFunction;
-
-    fn to_unpacked(self) -> Unpacked<Self> {
-        panic!("inspection consumed the VM value")
-    }
-
-    fn with_unpacked<R>(&self, f: impl FnOnce(&Unpacked<Self>) -> R) -> R {
-        f(&self.0)
-    }
-
-    fn static_function(
-        _: StaticCode<Self>,
-        _: u32,
-        frame: Array<Self>,
-        _: Option<&'static str>,
-    ) -> Function<Self> {
-        Function::new(InspectFunction(Rc::new(frame)))
-    }
-
-    fn function_with_text(
-        _: StaticCode<Self>,
-        _: u32,
-        frame: Array<Self>,
-        _: Option<crate::vm::String<Self>>,
-    ) -> Function<Self> {
-        Function::new(InspectFunction(Rc::new(frame)))
-    }
-    fn function_group<const S: usize, const N: usize>(
-        _: [Any<Self>; S],
-        _: [crate::vm::GroupEntry<Self>; N],
-    ) -> Function<Self> {
-        panic!("inspection constructed a function group")
-    }
-    fn group_member(_: &Self::InternalFunction, _: usize) -> Function<Self> {
-        panic!("inspection selected a function group member")
-    }
-    fn frame(self_: &Self::InternalFunction) -> &[Any<Self>] {
-        crate::vm::ContainerWrapper::internal(&*self_.0).items()
-    }
+#[track_caller]
+fn borrowed<T>(read: impl FnOnce() -> T) -> T {
+    let before = CLONES.get();
+    let result = read();
+    assert_eq!(CLONES.get(), before, "inspection cloned a value or payload");
+    result
 }
 
-struct InspectContainer<H, I> {
-    header: H,
-    items: Rc<[I]>,
-}
-
-impl<H, I> Clone for InspectContainer<H, I> {
-    fn clone(&self) -> Self {
-        panic!("inspection cloned a container payload")
-    }
-}
-
-impl<H: PartialEq, I> IComplex<InspectVm> for InspectContainer<H, I> {
-    fn ptr_eq(&self, other: &Self) -> bool {
-        self.header == other.header && Rc::ptr_eq(&self.items, &other.items)
-    }
-    fn address(&self) -> usize {
-        Rc::as_ptr(&self.items).cast::<()>() as usize
-    }
-}
-
-impl<H: Clone + PartialEq, I: Clone + Debug> IContainer<InspectVm> for InspectContainer<H, I> {
-    type Header = H;
-    type Item = I;
-    type Items = [I];
-
-    fn new<E>(header: H, items: impl IntoIterator<Item = Result<I, E>>) -> Result<Self, E> {
-        Ok(Self {
-            header,
-            items: items.into_iter().collect::<Result<_, _>>()?,
-        })
-    }
-
-    fn header(&self) -> &H {
-        &self.header
-    }
-
-    fn items(&self) -> &[I] {
-        &self.items
-    }
-}
-
-impl Debug for InspectContainer<(), Property<InspectVm>> {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        crate::vm::container_fmt::container_fmt(self.items.iter(), '{', '}', f)
-    }
-}
-
-impl crate::vm::IObject<InspectVm> for InspectContainer<(), Property<InspectVm>> {
-    fn from_properties(properties: impl IntoIterator<Item = Property<InspectVm>>) -> Self {
-        Self::new_ok((), properties)
-    }
-    fn length(&self) -> u32 {
-        self.items.len() as u32
-    }
-    fn property_at(&self, index: u32) -> Property<InspectVm> {
-        self.items[index as usize].clone()
-    }
-    fn own_property(&self, key: &crate::vm::String<InspectVm>) -> Option<Any<InspectVm>> {
-        self.items
-            .iter()
-            .rev()
-            .find(|(k, _)| k == key)
-            .map(|(_, v)| v.clone())
-    }
-}
-
-struct InspectFunction(Rc<Array<InspectVm>>);
-
-impl Clone for InspectFunction {
-    fn clone(&self) -> Self {
-        panic!("inspection cloned a function payload")
-    }
-}
-
-impl IComplex<InspectVm> for InspectFunction {
-    fn ptr_eq(&self, other: &Self) -> bool {
-        Rc::ptr_eq(&self.0, &other.0)
-    }
-    fn address(&self) -> usize {
-        Rc::as_ptr(&self.0) as usize
-    }
-}
-
-impl IFunction<InspectVm> for InspectFunction {
-    fn call(&self, _: Array<InspectVm>) -> Result<Any<InspectVm>, Any<InspectVm>> {
-        panic!("inspection called a function")
-    }
-
-    fn length(&self) -> u32 {
-        0
-    }
-
-    fn text(&self) -> Option<crate::vm::String<InspectVm>> {
-        None
-    }
-}
-
-fn n(value: f64) -> Any<InspectVm> {
+fn n(value: f64) -> Any {
     value.to_any()
 }
 
-fn function() -> Any<InspectVm> {
-    InspectVm::static_function(
+fn function() -> Any {
+    Function::static_function(
         |_, _| panic!("inspection called a function"),
         0,
         [].to_array(),
@@ -185,7 +38,7 @@ fn function() -> Any<InspectVm> {
 }
 
 #[test]
-fn every_variant_can_be_inspected_repeatedly_without_cloning() {
+fn inspect_each_variant() {
     for (value, truthy, tag, nullish, nan, array) in [
         (Any::undefined(), false, "undefined", true, false, false),
         (Nullish::Null.to_any(), false, "object", true, false, false),
@@ -195,8 +48,22 @@ fn every_variant_can_be_inspected_repeatedly_without_cloning() {
         (n(f64::NAN), false, "number", false, true, false),
         (n(-1.0), true, "number", false, false, false),
         (n(f64::INFINITY), true, "number", false, false, false),
-        ("".into(), false, "string", false, false, false),
-        ("hello".into(), true, "string", false, false, false),
+        (
+            String::from_static(&crate::vm::known_strings::EMPTY).into(),
+            false,
+            "string",
+            false,
+            false,
+            false,
+        ),
+        (
+            String::from_utf8("hello").into(),
+            true,
+            "string",
+            false,
+            false,
+            false,
+        ),
         (
             BigInt::from(0u64).to_any(),
             false,
@@ -217,72 +84,246 @@ fn every_variant_can_be_inspected_repeatedly_without_cloning() {
         ([].to_object().to_any(), true, "object", false, false, false),
         (function(), true, "function", false, false, false),
     ] {
-        assert_eq!(value.is_nullish(), nullish);
-        assert_eq!(value.is_nan(), nan);
-        assert_eq!(value.to_boolean(), truthy);
-        assert_eq!(value.typeof_(), Ok(tag.into()));
-        assert_eq!(value.instanceof_(Constructor::Array), Ok(array.to_any()));
-        assert_eq!(!&value, Ok((!truthy).to_any()));
-        // Keep using the same operand after every borrowed operation.
-        assert_eq!(value.to_boolean(), truthy);
+        borrowed(|| {
+            assert_eq!(value.is_nullish(), nullish);
+            assert_eq!(value.is_nan(), nan);
+            assert_eq!(value.to_boolean(), truthy);
+            assert_eq!(value.typeof_(), String::from_utf8(tag).into());
+            assert_eq!(value.instanceof_(Constructor::Array), array.to_any());
+            assert_eq!(!&value, (!truthy).to_any());
+            assert_eq!(value.to_boolean(), truthy);
+        });
     }
 }
 
 #[test]
-fn equality_keeps_number_and_identity_semantics_without_cloning() {
+fn inspect_equality() {
     let zero = n(0.0);
     let negative_zero = n(-0.0);
     let nan = n(f64::NAN);
     let another_nan = n(f64::NAN);
-    assert_eq!(zero, negative_zero);
-    assert!(!zero.same_value(&negative_zero));
-    assert!(zero.same_value_zero(&negative_zero));
-    assert_ne!(nan, another_nan);
-    assert!(nan.same_value(&another_nan));
-    assert!(nan.same_value_zero(&another_nan));
-    assert!(!nan.same_value_zero(&zero));
+    borrowed(|| {
+        assert_eq!(zero, negative_zero);
+        assert!(!zero.same_value(&negative_zero));
+        assert!(zero.same_value_zero(&negative_zero));
+        assert_ne!(nan, another_nan);
+        assert!(nan.same_value(&another_nan));
+        assert!(nan.same_value_zero(&another_nan));
+        assert!(!nan.same_value_zero(&zero));
+    });
 
-    let text: Any<InspectVm> = "hello".into();
-    assert_eq!(text, "hello".into());
-    assert_ne!(text, "other".into());
-    assert!(text.is_str("hello"));
-    assert!(!text.is_str("hell"));
-    assert!(!text.same_value(&zero));
+    let text: Any = String::from_utf8("hello").into();
+    borrowed(|| {
+        assert_eq!(text, String::from_utf8("hello").into());
+        assert_ne!(text, String::from_utf8("other").into());
+        assert!(!text.same_value(&zero));
+    });
 
     for (value, other) in [
         ([].to_array().to_any(), [].to_array().to_any()),
         ([].to_object().to_any(), [].to_object().to_any()),
         (function(), function()),
     ] {
-        assert!(PartialEq::eq(&value, &value));
-        assert!(value.same_value(&value));
-        assert!(value.same_value_zero(&value));
-        assert_ne!(value, other);
-        assert!(!value.same_value(&other));
-        assert!(!value.same_value_zero(&other));
+        borrowed(|| {
+            assert!(PartialEq::eq(&value, &value));
+            assert!(value.same_value(&value));
+            assert!(value.same_value_zero(&value));
+            assert_ne!(value, other);
+            assert!(!value.same_value(&other));
+            assert!(!value.same_value_zero(&other));
+        });
     }
 }
 
 #[test]
-fn defined_moves_only_the_selected_value() {
-    assert!(Any::<InspectVm>::undefined().defined().is_none());
-    let null = Nullish::Null.to_any::<InspectVm>().defined().unwrap();
+fn inspect_defined() {
+    assert!(borrowed(|| Any::undefined().defined()).is_none());
+    let null = Nullish::Null.to_any();
+    let null = borrowed(|| null.defined()).unwrap();
     assert!(null.is_nullish());
-    let object = [].to_object().to_any::<InspectVm>().defined().unwrap();
+    let object = [].to_object().to_any();
+    let object = borrowed(|| object.defined()).unwrap();
     assert!(object.to_boolean());
 }
 
 #[test]
-fn debug_borrows_the_vm_value() {
+fn inspect_debug() {
     let value = n(7.0);
-    assert_eq!(format!("{value:?}"), "7.0");
+    assert_eq!(borrowed(|| format!("{value:?}")), "7.0");
     assert_eq!(value, n(7.0));
-    let text: Any<InspectVm> = "hello".into();
-    assert_eq!(format!("{text:?}"), "\"hello\"");
-    assert!(text.is_str("hello"));
-    let nested: Any<InspectVm> = [text].to_array().to_any();
-    assert_eq!(format!("{nested:?}"), "[\"hello\"]");
+    let text: Any = String::from_utf8("hello").into();
+    assert_eq!(borrowed(|| format!("{text:?}")), "\"hello\"");
+    assert_eq!(text, String::from_utf8("hello").into());
+    let nested: Any = [text].to_array().to_any();
+    assert_eq!(borrowed(|| format!("{nested:?}")), "[\"hello\"]");
     assert!(nested.to_boolean());
-    let obj = [("key".into(), n(7.0))].to_object().to_any();
-    assert_eq!(format!("{obj:?}"), "{(\"key\", 7.0)}");
+    let obj = [(String::from_utf8("key"), n(7.0))].to_object().to_any();
+    assert_eq!(borrowed(|| format!("{obj:?}")), "{(\"key\", 7.0)}");
+}
+
+/// A call leaves its callee with the caller, and the function it runs looks
+/// at a slot of its frame and at its arguments where they are.
+#[test]
+fn a_call_borrows_its_callee_and_lends_its_slots() {
+    let passed: Any = String::from_utf8("passed").into();
+    let f = Function::static_function(
+        |this, args| {
+            let is = |value: &Any, text| *value == String::from_utf8(text).into();
+            let seen = is(&this.frame().lend(0), "captured")
+                && is(&Any::lend_argument(args, 0), "passed")
+                && Any::lend_argument(args, 1).is_nullish();
+            seen.to_any()
+        },
+        1,
+        [String::from_utf8("captured").into()],
+        None,
+    )
+    .to_any();
+    let receiver = n(0.0);
+    let array = [passed.clone()].to_array().to_any();
+    for _ in 0..2 {
+        assert_eq!(borrowed(|| f.call_refs(&[&passed])), true.to_any());
+        assert_eq!(
+            borrowed(|| f.call_slice(core::slice::from_ref(&passed))),
+            true.to_any()
+        );
+        assert_eq!(
+            borrowed(|| f.call_args(Values::Receiver(&receiver, &[]))),
+            false.to_any()
+        );
+    }
+    assert_eq!(borrowed(|| f.call(array)), true.to_any());
+    borrowed(|| {
+        crate::vm::test::assert_throws(
+            || passed.call_refs(&[]),
+            crate::vm::error::unexpected_type(),
+        )
+    });
+}
+
+/// A member access looks at its receiver where it is. A read that finds a
+/// property copies that value and nothing else.
+#[test]
+fn member_access_borrows_its_receiver() {
+    let object = [(String::from_utf8("a"), [].to_array().to_any())]
+        .to_object()
+        .to_any();
+    let key = |name| -> Any { String::from_utf8(name).into() };
+    let runtime = Any::undefined();
+    let absent = Any::undefined();
+    assert_eq!(borrowed(|| object.dot(key("b")).end()), absent);
+    assert_eq!(borrowed(|| object.option_dot(|| key("b")).end()), absent);
+    assert_eq!(
+        borrowed(|| object.member_present(key("b"), &runtime)),
+        false.to_any()
+    );
+    let before = CLONES.get();
+    let found = object.dot(key("a")).end();
+    // The value, and the array it holds.
+    assert_eq!(CLONES.get() - before, 2);
+    assert!(found.to_boolean());
+}
+
+/// `||` and `&&` decide on the operand they hold, then return it or drop it.
+#[test]
+fn logical_operators_decide_on_the_operand_they_hold() {
+    let text = || -> Any { String::from_utf8("hello").into() };
+    let zero = || BigInt::from(0u64).to_any();
+    let (kept, dropped) = (text(), zero());
+    assert_eq!(borrowed(|| kept.logical_or(|| n(1.0))), text());
+    assert_eq!(borrowed(|| dropped.logical_or(|| n(1.0))), n(1.0));
+    let (kept, dropped) = (zero(), text());
+    assert_eq!(borrowed(|| kept.logical_and(|| n(1.0))), zero());
+    assert_eq!(borrowed(|| dropped.logical_and(|| n(1.0))), n(1.0));
+}
+
+#[test]
+fn in_borrows_the_receiver_and_never_reads_a_value() {
+    use crate::vm::{Object, StaticAny, StaticObject, descriptor_loads, known_strings};
+
+    static OBJECT: StaticObject =
+        StaticObject(&[(&known_strings::ZERO, StaticAny::Nullish(Nullish::Undefined))]);
+    let array = [[].to_object().to_any()].to_array().to_any();
+    let object = [(String::from_utf8("0"), [].to_array().to_any())]
+        .to_object()
+        .to_any();
+    let literal = Object::from_static(&OBJECT).to_any();
+    let check = |value: &Any, name: &str, expected: bool| {
+        let key = String::from_utf8(name);
+        let before = descriptor_loads();
+        assert_eq!(borrowed(|| value.in_(&key)), expected.to_any());
+        assert_eq!(descriptor_loads(), before);
+    };
+    for value in [&array, &object, &literal] {
+        check(value, "0", true);
+        check(value, "1", false);
+        check(value, "toString", false);
+    }
+    for key in ["00", "01", "-0", "+0", "0.0", "4294967296"] {
+        check(&array, key, false);
+    }
+    check(&array, "length", true);
+    check(&object, "length", false);
+    check(&function(), "length", true);
+    check(&function(), "0", false);
+    let length = String::from_utf8("length");
+    for value in [
+        Any::undefined(),
+        Nullish::Null.to_any(),
+        String::from_utf8("abc").into(),
+        n(1.0),
+        true.to_any(),
+        BigInt::from(1u64).to_any(),
+    ] {
+        borrowed(|| {
+            crate::vm::test::assert_throws(
+                || value.in_(&length),
+                String::from_utf8("in: not an object").into(),
+            )
+        });
+    }
+}
+
+/// A walk over a list of triples through views counts no reference: neither
+/// the step to the rest, nor the item that is compared, nor the call that is
+/// handed one. Only the value that is kept is a copy.
+#[test]
+fn a_view_walks_a_list_and_counts_nothing() {
+    let key = |name| -> Any { String::from_utf8(name).into() };
+    let list = ["a", "b", "c"]
+        .into_iter()
+        .fold(Nullish::Null.to_any(), |rest, name| {
+            [key(name), [n(1.0)].to_array().to_any(), rest]
+                .to_array()
+                .to_any()
+        });
+    let same = Function::static_function(
+        |_, args| (*Any::view_argument(args, 0).lend() == *args.view(1).lend()).to_any(),
+        2,
+        [].to_array(),
+        None,
+    )
+    .to_any();
+    let wanted = key("a");
+    let found = borrowed(|| {
+        let mut at = list.view();
+        loop {
+            if at.lend().is_nullish() {
+                return None;
+            }
+            let name = at.dot(Index::Element(0));
+            if same
+                .call_refs(&[&name.lend(), &wanted.view().lend()])
+                .to_boolean()
+            {
+                return Some(at.dot(Index::Element(1)));
+            }
+            at = at.dot(Index::Element(2));
+        }
+    });
+    let before = CLONES.get();
+    let kept = found.unwrap().to_any();
+    // The value, and the array it holds.
+    assert_eq!(CLONES.get() - before, 2);
+    assert_eq!(kept.dot_index(Index::Element(0)).end(), n(1.0));
 }

@@ -4,15 +4,15 @@
  * the host's WebAssembly engine: the module, an arena and Any that knows
  * the IR heap, each compiled from the IR, share the host's memory and meet
  * through the Heap's imports. The engine is the effect: the IR runs no
- * WebAssembly, and the modules meet only there. On either arena, seeded
+ * WebAssembly, and the modules meet only there. On either arena, and on
+ * the paged heap, which frees a block whose count reaches 0, seeded
  * runs of `concat`, `substring`, `length` and `unit`, with copies and drops
  * through Any, over short boxes of every tag, strings of the IR heap and
  * the host's, answer the model's form and units, an operand's very bits
  * where the model answers the operand, and the model's failures; each block
  * holds its length and its units, and in debug its type and its count; and
  * when every string is dropped the host has no cell over and the debug
- * arena no block. [NaNVM's test](../../l0/host/nanvm/nanvm.test.mjs) runs
- * these again with NaNVM's `.wasm` as the host. A run on the engine is an
+ * arena no block. A run on the engine is an
  * effect by the owner's ruling, until such runs move into files of their
  * own ([host proofs for effects only](../../../../todo/host-proofs-for-effects-only.md#engine-runs)).
  *
@@ -23,26 +23,29 @@
  * @import { Form, Str } from './model/types.ts'
  */
 
-import { assert, assertEq, assertOk } from '../../../asserts/module.f.js'
+import { assert, assertEq, assertNotNullish, assertOk } from '../../../asserts/module.f.js'
 import { write } from '../../../media/wasm/binary/write/module.f.js'
 import { check } from '../../check/module.f.js'
 import { lifetime } from '../../lifetime/module.f.js'
 import { emit } from '../../wasm/module.f.js'
 import { hostOf } from '../../wasm/testlib.mjs'
 import { withHeap as anyWithHeap } from '../any/module.f.js'
-import { BLOCK, IR_STRING, isIrStringBits } from '../box/module.f.js'
+import { BLOCK, IR_STRING, STATIC_STRING, isIrStringBits } from '../box/module.f.js'
 import { irHeapSlot, withIrHeap } from '../heap/bracket.mjs'
-import { counted, module as release } from '../heap/module.f.js'
+import { byAddress } from '../heap/testlib.mjs'
+import { checkedPaged, counted, module as release, paged } from '../heap/module.f.js'
 import { most, withHeap } from './heap.f.js'
 import { concat, substring, unit } from './model/module.f.js'
-import { isShort, maxEnabledLen, pack, v1EnabledTags } from './short.f.js'
+import { isShort, pack } from './short.f.js'
 
 /** A module's WebAssembly module, after the lifetime pass, compiled once. @type {(m: Module) => WebAssembly.Module} */
 const compile = m => new WebAssembly.Module(new Uint8Array(write(emit(assertOk(check(assertOk(lifetime(m))))))))
 
-/** The release arena's, the debug arena's, String's and Any's WebAssembly modules. */
+/** The release arena's, the debug arena's, the paged heap's, the debug paged heap's, String's and Any's WebAssembly modules. */
 const releaseArena = compile(release)
 const debugArena = compile(counted)
+const pagedHeap = compile(paged)
+const taggedHeap = compile(checkedPaged)
 const strings = compile(withHeap)
 const anyHeap = compile(anyWithHeap)
 
@@ -71,9 +74,7 @@ const formOf = b => isShort(b) ? 'short' : isIrStringBits(b) ? 'ir' : 'host'
 /**
  * String, Any and an arena of `arena`, after `init`, all on the memory of a
  * host that `run` would make now. Answers String's and Any's functions,
- * the arena's, the memory, the host, and the most units that the host
- * boxes short, which its emit policy says: none on the counting host, 2 on
- * NaNVM's.
+ * the arena's, the memory and the host.
  *
  * @param {WebAssembly.Module} arena
  */
@@ -116,16 +117,12 @@ const load = arena => {
     const s = new WebAssembly.Instance(strings, imports).exports
     const any = new WebAssembly.Instance(anyHeap, imports).exports
     h.keep()
-    const probe = h.own('ab')
-    const hostShort = isShort(probe) ? maxEnabledLen(v1EnabledTags) : -1
-    if (!isShort(probe)) { h.imports.drop(probe) }
     return {
         s: /** @type {Strings} */ (/** @type {unknown} */ (s)),
         any: /** @type {Any} */ (/** @type {unknown} */ (any)),
-        heap: /** @type {Heap} */ (/** @type {unknown} */ (heap)),
+        heap: /** @type {Heap} */ (/** @type {unknown} */ (byAddress(heap))),
         memory: /** @type {WebAssembly.Memory} */ (memory),
         h,
-        hostShort,
     }
 }
 
@@ -185,9 +182,9 @@ const first = loaded => {
     }
     const shorts = shortTexts.map(short)
     const [ab, c] = [short('ab'), short('a')]
-    const made = { bits: s.concat(ab.bits, c.bits), str: concat(loaded.hostShort)(ab.str, c.str) }
+    const made = { bits: s.concat(ab.bits, c.bits), str: assertNotNullish(concat(ab.str, c.str)) }
     holds(loaded, made.bits, made.str)
-    const twice = { bits: s.concat(made.bits, made.bits), str: concat(loaded.hostShort)(made.str, made.str) }
+    const twice = { bits: s.concat(made.bits, made.bits), str: assertNotNullish(concat(made.str, made.str)) }
     return [...shorts, ...hostTexts.map(host), made, twice]
 }
 
@@ -217,7 +214,7 @@ const cap = 600
  * @type {(loaded: ReturnType<typeof load>, seed: number, steps: number) => number}
  */
 const runOf = (loaded, seed, steps) => {
-    const { s, any, hostShort } = loaded
+    const { s, any } = loaded
     const next = words(seed)
     /** @type {(n: number) => number} */
     const below = n => next() % n
@@ -235,7 +232,13 @@ const runOf = (loaded, seed, steps) => {
         if (op < 4) {
             const [a, b] = [pick(), pick()]
             if (a.str.units.length + b.str.units.length > cap) { continue }
-            const model = concat(hostShort)(a.str, b.str)
+            const model = concat(a.str, b.str)
+            if (model === null) {
+                // a host's operand is misuse (no-Rust 7e5)
+                assert(fails(() => s.concat(a.bits, b.bits)))
+                failed += 1
+                continue
+            }
             const bits = s.concat(a.bits, b.bits)
             holds(loaded, bits, model)
             if (model === a.str) { assertEq(bits, a.bits) }
@@ -244,10 +247,10 @@ const runOf = (loaded, seed, steps) => {
         } else if (op < 7) {
             const x = pick()
             const n = x.str.units.length
-            // a host's string fails in the host, which the module only calls, so its parts stay inside it; one in four
-            // of the IR's parts is any two indices, from one before the string to one past it
-            const [i, j] = x.str.form !== 'host' && below(4) === 0 ? [below(n + 3) - 1, below(n + 3) - 1] : [below(n + 1), below(n + 1)].sort((p, q) => p - q)
-            const model = substring(hostShort)(x.str, i, j)
+            // one in four parts is any two indices, from one before the string to one past it; a host's string fails
+            // for any (no-Rust 7e5)
+            const [i, j] = below(4) === 0 ? [below(n + 3) - 1, below(n + 3) - 1] : [below(n + 1), below(n + 1)].sort((p, q) => p - q)
+            const model = substring(x.str, i, j)
             if (model === null) {
                 assert(fails(() => s.substring(x.bits, i, j)))
                 failed += 1
@@ -259,13 +262,11 @@ const runOf = (loaded, seed, steps) => {
             }
         } else if (op < 8) {
             const x = pick()
-            const i = x.str.form === 'host' ? below(x.str.units.length + 1) - 1 : below(x.str.units.length + 2) - 1
+            const i = below(x.str.units.length + 2) - 1
             const model = unit(x.str, i)
             if (model === null) {
-                if (x.str.form !== 'host') {
-                    assert(fails(() => s.unit(x.bits, i)))
-                    failed += 1
-                }
+                assert(fails(() => s.unit(x.bits, i)))
+                failed += 1
             } else {
                 assertEq(s.unit(x.bits, i), model)
             }
@@ -293,13 +294,31 @@ const balanced = ({ h, heap }) => {
 }
 
 export const proof = {
-    // Two short boxes of 3 units join in a block, which holds its length and its units; a block's join with a block,
-    // a short box and the host's string keeps each form's units, and the host's operand leaves the join to the host.
+    staticLiteral: () => {
+        const loaded = load(taggedHeap)
+        const { s, any, memory } = loaded
+        const address = memory.grow(1) * 0x1_0000
+        const data = new DataView(memory.buffer)
+        const units = unitsOf('a😀b')
+        data.setUint32(address, units.length, true)
+        units.forEach((v, i) => data.setUint16(address + 4 + 2 * i, v, true))
+        const literal = BigInt.asIntN(64, STATIC_STRING | BigInt(address))
+        assertEq(any.keep(literal), literal)
+        assertEq(s.unit(literal, 1), 0xd83d)
+        holds(loaded, s.substring(literal, 1, 3), { form: 'short', units: units.slice(1, 3) })
+        const joined = s.concat(literal, literal)
+        holds(loaded, joined, { form: 'ir', units: [...units, ...units] })
+        any.forget(joined)
+        any.forget(literal)
+    },
+    // Two short boxes of 3 units join in a block, which holds its length and its units; a block's join with a block
+    // and a short box keeps each form's units, and a host's operand is misuse (no-Rust 7e5).
     concat: () => {
-        for (const arena of [releaseArena, debugArena]) {
+        for (const arena of [releaseArena, debugArena, pagedHeap, taggedHeap]) {
             const loaded = load(arena)
-            const { s, any, h, hostShort } = loaded
-            const j = concat(hostShort)
+            const { s, any, h } = loaded
+            /** @type {(a: Str, b: Str) => Str} */
+            const j = (a, b) => assertNotNullish(concat(a, b))
             /** @type {(text: string) => Held} */
             const short = text => ({ bits: BigInt.asIntN(64, assertOk(pack(unitsOf(text)))), str: { form: 'short', units: unitsOf(text) } })
             const [ab, c, x, y, empty] = [short('ab'), short('c'), short('x'), short('y'), short('')]
@@ -315,20 +334,38 @@ export const proof = {
             holds(loaded, xy, { form: 'short', units: unitsOf('xy') })
             const [left, right] = [s.concat(empty.bits, abc.bits), s.concat(abc.bits, empty.bits)]
             assertEq(`${left === abc.bits} ${right === abc.bits}`, 'true true')
-            // the host joins its own string with a copy of the block's units
+            // a host's string is misuse: every string that a program holds is the IR's (no-Rust 7e5)
             const hosted = h.own('host!')
-            const joined = s.concat(abc.bits, hosted)
-            holds(loaded, joined, { form: formOf(hosted) === 'short' ? 'short' : 'host', units: unitsOf('abchost!') })
+            assert(fails(() => s.concat(abc.bits, hosted)))
+            assert(fails(() => s.concat(hosted, abc.bits)))
             holds(loaded, abc.bits, abc.str)
-            for (const b of [abc.bits, left, right, long, mixed, xy, joined, hosted]) { assertEq(any.forget(b), 1) }
+            for (const b of [abc.bits, left, right, long, mixed, xy, hosted]) { assertEq(any.forget(b), 1) }
             balanced(loaded)
         }
+    },
+    // In the debug paged heap a long string's box carries its block's tag, so once the string is freed and its block
+    // reused, a read through the old box traps, while the new string reads as it should.
+    stale: () => {
+        const loaded = load(taggedHeap)
+        const { s, any } = loaded
+        const ab = BigInt.asIntN(64, assertOk(pack(unitsOf('ab'))))
+        const c = BigInt.asIntN(64, assertOk(pack(unitsOf('c'))))
+        const old = s.concat(ab, c)
+        assertEq(s.length(old), 3)
+        assertEq(any.forget(old), 1)
+        const fresh = s.concat(c, ab)
+        assertEq(`${fresh & 0xFFFF_FFFFn} ${(fresh >> 32n) & 0xFFFFn}`, `${old & 0xFFFF_FFFFn} 1`)
+        assert(fails(() => s.length(old)))
+        assert(fails(() => s.unit(old, 0)))
+        assertEq(`${s.length(fresh)} ${s.unit(fresh, 0)}`, '3 99')
+        assertEq(any.forget(fresh), 1)
+        balanced(loaded)
     },
     // A part of a block is a block of its units, which `copy` writes, or a short box; every unit is the block itself,
     // which gains an owner; a part of a short box of 3 units or more is a block that its units' stores write; and a
     // part outside the string, or a unit past its end, fails.
     substring: () => {
-        for (const arena of [releaseArena, debugArena]) {
+        for (const arena of [releaseArena, debugArena, pagedHeap, taggedHeap]) {
             const loaded = load(arena)
             const { s, any, memory, heap } = loaded
             const s8 = BigInt.asIntN(64, assertOk(pack(unitsOf('$0A_az12'))))
@@ -349,7 +386,7 @@ export const proof = {
     },
     // Seeded runs over every form answer as the model does, on both arenas, and leave nothing over.
     seeded: () => {
-        for (const arena of [releaseArena, debugArena]) {
+        for (const arena of [releaseArena, debugArena, pagedHeap, taggedHeap]) {
             for (const seed of [1, 2, 3, 4, 5]) {
                 const loaded = load(arena)
                 assert(runOf(loaded, seed, 400) > 0)
@@ -362,14 +399,14 @@ export const proof = {
     most: () => {
         assertEq(most, 0x1FFF_FFE8n)
         const half = Number(most / 2n) + 1
-        for (const arena of [releaseArena, debugArena]) {
+        for (const arena of [releaseArena, debugArena, pagedHeap, taggedHeap]) {
             const loaded = load(arena)
             const { s, any, heap, memory } = loaded
-            const view = new DataView(memory.buffer)
             /** @type {(len: number) => bigint} */
             const forged = len => {
                 const p = heap.alloc(stringType, 8)
-                view.setUint32(p, len, true)
+                // the alloc may grow the memory, so the view is made after it
+                new DataView(memory.buffer).setUint32(p, len, true)
                 return BigInt.asIntN(64, IR_STRING | BigInt(p))
             }
             const a = forged(half)

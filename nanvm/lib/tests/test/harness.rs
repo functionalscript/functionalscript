@@ -1,32 +1,29 @@
 //! Hand-written support for the generated operator tests.
 //!
-//! A file of `gen.corpus/` contains one statement per case and nothing
-//! else. The functions a literal becomes, and `===`/`!==` as operator
-//! results, are `nanvm_lib::vm::unstable`'s, the same ones a compiled module
-//! calls; every assertion, and the one value constructor no literal spells,
-//! lives here, so the printer in `fjs/nanvm/rust/module.f.js` only has to
-//! name them. Re-exports at the top are what a generated file's
-//! `use crate::harness::*;` pulls in, a glob so that no file lists what it
-//! happens to use.
+//! Each file in `gen.corpus/` is one compiled program.
+//! Where its cases reach the runtime it builds its own, pruned to what
+//! they use, and one set of literal statics serves the runtime and every
+//! case, as in a compiled module. An expected value is built apart from
+//! the program, its strings and bigints as copies. A file imports the `nanvm_lib` names it spells;
+//! every assertion, and the one value constructor no literal spells, lives
+//! here, so the printer in `fjs/nanvm/rust/module.f.js` only has to name
+//! them. The re-exports at the top are what a generated file's
+//! `use crate::harness::*;` pulls in beside them: the names the file's
+//! own frame spells, whichever cases it holds.
 
-pub use nanvm_lib::vm::{
-    Any, Array, Constructor, IStaticFunction, IVm, Nullish, Object, ToAny, ToArray, ToObject,
-    runtime,
-    unstable::{
-        bigint_any, bigint_any_words, f64_any, strict_eq, strict_ne, string_any, string_any_utf16,
-        string_key,
-    },
+pub use nanvm_lib::vm::{Any, Nullish, ToAny, ToArray};
+
+use nanvm_lib::{
+    common::sized_index::SizedIndex,
+    vm::{Function, catch_throw},
 };
-
-use nanvm_lib::{common::sized_index::SizedIndex, vm::Unpacked};
 
 /// An `Any` holding the corpus's `() => undefined`, with the text the
 /// compiler renders for it: an operator that converts a function reads its
-/// text and never its body. A function is a VM's own to construct, so the
-/// corpus bounds on `IStaticFunction`, the capability `naive` has.
-pub fn function_any<A: IStaticFunction>() -> Any<A> {
-    A::static_function(
-        |_, _| Ok(Nullish::Undefined.to_any()),
+/// text and never its body.
+pub fn function_any() -> Any {
+    Function::static_function(
+        |_, _| Nullish::Undefined.to_any(),
         0,
         [].to_array(),
         Some("()=>undefined"),
@@ -42,12 +39,13 @@ pub fn function_any<A: IStaticFunction>() -> Any<A> {
 /// A leaf is [`Any::same_value`], which is `Object.is`. On an array or an
 /// object it is identity, and a method such as `map` answers a fresh array,
 /// which no expectation can be the same object as, so containers are walked.
-fn same<A: IVm>(a: &Any<A>, b: &Any<A>) -> bool {
-    match (a.clone().into(), b.clone().into()) {
-        (Unpacked::Array(x), Unpacked::Array(y)) => {
-            x.length() == y.length() && (0..x.length()).all(|i| same(&x[i], &y[i]))
+fn same(a: &Any, b: &Any) -> bool {
+    match (a, b) {
+        (Any::Array(x), Any::Array(y)) => {
+            x.length() == y.length()
+                && (0..x.length()).all(|i| x.with_item(i, |a| y.with_item(i, |b| same(a, b))))
         }
-        (Unpacked::Object(x), Unpacked::Object(y)) => {
+        (Any::Object(x), Any::Object(y)) => {
             x.length() == y.length()
                 && (0..x.length()).all(|i| {
                     let (k, v) = x.property_at(i);
@@ -58,17 +56,22 @@ fn same<A: IVm>(a: &Any<A>, b: &Any<A>) -> bool {
     }
 }
 
-/// The scope of a case that nests an operation in an eager position: its
-/// temporaries bound inside the closure with their `?`, and the root's own
-/// `Result` the closure's answer, handed to `check` whole. A name for the
-/// call rather than `(|| …)()`, which clippy calls redundant.
-pub fn scope<A: IVm>(f: impl FnOnce() -> Result<Any<A>, Any<A>>) -> Result<Any<A>, Any<A>> {
-    f()
+/// Compare the native `in` with the shared runtime, including the thrown
+/// value. Keep both calls lazy so `check_throws` can skip them on abort builds.
+pub fn compare_in(
+    native: impl FnOnce() -> Any,
+    reference: impl FnOnce() -> Any,
+) -> impl FnOnce() -> Any {
+    || {
+        let actual = catch_throw(native);
+        assert_eq!(actual, catch_throw(reference));
+        actual.unwrap_or_else(Any::throw)
+    }
 }
 
 /// Checks that an operator returned `expected`.
-pub fn check<A: IVm>(case: &str, result: Result<Any<A>, Any<A>>, expected: Any<A>) {
-    match result {
+pub fn check(case: &str, evaluate: impl FnOnce() -> Any, expected: Any) {
+    match catch_throw(evaluate) {
         Ok(v) => assert!(same(&v, &expected), "{case}: {v:?} is not {expected:?}"),
         Err(e) => panic!("{case}: unexpected throw: {e:?}"),
     }
@@ -77,9 +80,12 @@ pub fn check<A: IVm>(case: &str, result: Result<Any<A>, Any<A>>, expected: Any<A
 /// Checks that an operator threw.
 ///
 /// The thrown value is engine-specific, so the shared data does not describe
-/// it and nothing here asserts on it.
-pub fn check_throws<A: IVm>(case: &str, result: Result<Any<A>, Any<A>>) {
-    if let Ok(v) = result {
+/// it and nothing here asserts on it. Run these cases only when panics
+/// unwind. On aborting targets a throw would terminate the whole suite.
+pub fn check_throws(case: &str, evaluate: impl FnOnce() -> Any) {
+    if cfg!(panic = "unwind")
+        && let Ok(v) = catch_throw(evaluate)
+    {
         panic!("{case}: expected a throw, got {v:?}");
     }
 }

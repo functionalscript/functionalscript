@@ -2,7 +2,7 @@ import { assertEq, assertOk } from '../../asserts/module.f.js'
 import { ARRAY, BIGINT, BOOLEAN, FUNCTION, NULL, NUMBER, OBJECT, STRING, UNDEFINED, kind as viewKind } from '../../wasm/runtime/l0/module.f.js'
 import { check } from '../check/module.f.js'
 import { show } from '../print/module.f.js'
-import { any, kinds, l0, memory, units } from './module.f.js'
+import { any, hostRename, kinds, l0, memory, units } from './module.f.js'
 
 export const proof = {
     // The variants of `any` are the L0 view's kinds in the order of its tags, which `kind` answers.
@@ -13,7 +13,7 @@ export const proof = {
         assertEq(kinds.join(), 'undefined,null,boolean,number,string,bigint,array,object,function')
         assertEq([UNDEFINED, NULL, BOOLEAN, NUMBER, STRING, BIGINT, ARRAY, OBJECT, FUNCTION].join(), '0,1,2,3,4,5,6,7,8')
         assertEq([undefined, null, true, 1, '', 1n, [], {}, () => 0].map(viewKind).join(), '0,1,2,3,4,5,6,7,8')
-        assertEq(`${kind} ${carrier} ${dup} ${drop} ${functions.map(([k]) => k).join()}`, 'kind i64 dup drop kind,to_f64,from_f64,to_bool,from_bool,same,dup,drop')
+        assertEq(`${kind} ${carrier} ${dup} ${drop} ${functions.map(([k]) => k).join()}`, 'kind i64 dup drop kind,to_f64,from_f64,to_bool,from_bool,same,address,dup,drop')
     },
     // Every parameter of an L0 function narrows `any` to the kinds that the function takes.
     signatures: () => assertEq(l0.flatMap(([m, { functions }]) => functions.map(([f, { params, result, fails }]) =>
@@ -24,6 +24,7 @@ export const proof = {
         'Any.to_bool(v: any.only(boolean)) -> bool',
         'Any.from_bool(b: bool) -> any.only(boolean)',
         'Any.same(a: any.only(array, object, function), b: any.only(array, object, function)) -> bool',
+        'Any.address(a: any.only(array, object, function)) -> f64',
         'Any.dup(v: any) -> any',
         'Any.drop(own v: any) -> unit',
         'String.length(s: any.only(string)) -> u(31)',
@@ -45,6 +46,7 @@ export const proof = {
         'Containers.key(o: any.only(object), i: u(31)) -> any.only(string) may fail',
         'Functions.length(f: any.only(function)) -> u(31)',
         'Functions.make_function(c: code([any.only(function), any.only(array)], any), own frame: any.only(array), length: u(31), own text: any.only(string, undefined)) -> any.only(function)',
+        'Functions.make_member(c: code([any.only(function), any.only(array)], any), own group: any.only(array), m: u(3), length: u(31)) -> any.only(function)',
         'Functions.call(f: any.only(function), args: any.only(array)) -> any may fail',
         'Functions.text(f: any.only(function)) -> any.only(string, undefined)',
         'Functions.throw(own v: any) -> never may fail',
@@ -84,4 +86,7 @@ export const proof = {
             'make_string(p: u(32), n: u(31)) -> any.only(string) undefined undefined')
         assertEq(assertOk(check({ imports: [...l0, units], functions: [], exports: [] })).imports.map(([k]) => k).join(), 'Any,String,BigInt,Containers,Functions,Units')
     },
+    // A linked program renames these L0 functions, and no others.
+    hostRename: () => assertEq(hostRename.map(([module, name, host]) => `${module}.${name}:${host}`).join(' '),
+        'Ref.dup_ref:fn_dup Ref.drop_ref:fn_drop Ref.same_ref:fn_same Functions.length:fn_length Functions.text:fn_text Functions.call:fn_call'),
 }

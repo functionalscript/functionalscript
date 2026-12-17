@@ -1,11 +1,11 @@
 use crate::{
     common::sized_index::SizedIndex,
     sign::Sign,
-    vm::{BigInt, IContainer, IVm},
+    vm::{BigInt, IContainer},
 };
 use core::fmt::{Debug, Formatter, Result, Write};
 
-impl<A: IVm> Debug for BigInt<A> {
+impl Debug for BigInt {
     fn fmt(&self, f: &mut Formatter<'_>) -> Result {
         if self.is_zero() {
             return f.write_str("0n");

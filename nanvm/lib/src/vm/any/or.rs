@@ -1,6 +1,6 @@
-use crate::vm::{Any, IVm};
+use crate::vm::Any;
 
-impl<A: IVm> Any<A> {
+impl Any {
     /// `||`. Not a `core::ops` trait, for the same reason as `logical_and`,
     /// and `rhs` is a thunk for the same reason: the right operand is
     /// established only if `self` coerces to `false` via `ToBoolean`.
@@ -8,11 +8,7 @@ impl<A: IVm> Any<A> {
     /// Returns `self` unchanged if it coerces to `true`, otherwise
     /// establishes `rhs` and returns its value.
     /// <https://tc39.es/ecma262/#sec-binary-logical-operators>
-    pub fn logical_or(self, rhs: impl FnOnce() -> Result<Self, Self>) -> Result<Self, Self> {
-        if self.clone().to_boolean() {
-            Ok(self)
-        } else {
-            rhs()
-        }
+    pub fn logical_or(self, rhs: impl FnOnce() -> Self) -> Self {
+        if self.to_boolean() { self } else { rhs() }
     }
 }

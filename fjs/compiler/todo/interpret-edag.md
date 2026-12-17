@@ -107,8 +107,8 @@ and the method call — a `.` node whose continuation is `['|()', args]`, which 
 the `this` binding.
 
 `length` is canonical nonnegative integer metadata; zero must be positive zero.
-Fixed reads use `['arg', N]` with canonical integer `0 <= N < length`, and missing
-fixed values read as `undefined`. `['rest']` returns one tail array per invocation;
+Argument reads use `['arg', N]` with canonical integer `0 <= N < 16`, past
+`length` too, and missing values read as `undefined`. `['rest']` returns one tail array per invocation;
 repeated reads and captures retain that array's identity. Module-import `['args']`
 is a separate binding and is invalid in a function body. This is the implemented
 contract in #2237's [parameter plan](../../../spec/todo/3120-parameters.md).

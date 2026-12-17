@@ -51,18 +51,32 @@ export type CodeParam = readonly ['borrow' | 'own', Type]
 /** A pointer to a top-level function: its parameters and its result. */
 export type Code = readonly ['code', readonly CodeParam[], Type]
 
-export type Type = Int | F64 | F64c | Product | Sum | Sealed | Code
+/**
+ * A closed provenance brand over a fixed unsigned width
+ * ([addressless.md](../../doc/sasha-gil/ir/addressless.md)): `CodeUnit` is
+ * `u(16)`, `Unit7` is `u(7)`, `Id6` is `u(6)`. Checker-local until a general
+ * closed `named` lands; introduction is only `code_unit_of` / `unit7_of` /
+ * `id6_of`, never open `as` into the brand.
+ */
+export type BrandName = 'CodeUnit' | 'Unit7' | 'Id6'
+
+/** @see BrandName */
+export type Brand = readonly ['brand', BrandName]
+
+export type Type = Int | F64 | F64c | Product | Sum | Sealed | Code | Brand
 
 /**
  * The operators of the slices so far, each typed by its operands but
  * `trunc_sat`, whose type is the range that it saturates to.
  */
 export type OpName =
-    | 'add' | 'sub' | 'mul' | 'div' | 'neg' | 'abs' | 'sqrt'
+    | 'add' | 'sub' | 'mul' | 'div' | 'rem' | 'neg' | 'abs' | 'sqrt'
     | 'eq' | 'lt' | 'le'
     | 'and' | 'or' | 'xor' | 'shl' | 'shr'
     | 'float' | 'trunc_sat' | 'canon' | 'to_bits' | 'from_bits'
     | 'seal' | 'unseal' | 'release'
+    | 'code_bits' | 'code_at'
+    | 'code_unit_of' | 'unit7_of' | 'id6_of' | 'as'
 
 /** A `match` arm: the variants it takes, `null` for the rest; a name for the operand there; its body. */
 export type ArmOf<T> = readonly [variants: readonly string[] | null, binder: string | null, body: T]
@@ -83,9 +97,11 @@ export type Let = readonly ['let', string, Term, Term]
 
 /**
  * An operator and its operands, and for `trunc_sat` the range that it
- * saturates to, for `seal` the sealed type that it makes.
+ * saturates to, for `seal` the sealed type that it makes, for `code_at`
+ * the code type that it makes, and for `as` the type it opens or refuses
+ * to brand into.
  */
-export type Op = readonly ['op', OpName, readonly Term[], target?: Int | Sealed]
+export type Op = readonly ['op', OpName, readonly Term[], target?: Int | Sealed | Code | Brand]
 
 /** A function of a module, `self` for the module itself. */
 export type Call = readonly ['call', module: string, name: string, args: readonly Term[]]
@@ -207,6 +223,9 @@ export type Param = readonly [name: string, type: Type, mode?: 'own']
  * answers a new block, so only a `seal` of a counted type that the module
  * defines takes them, straight from the call, and the owned check follows
  * the value from there.
+ *
+ * `root` marks a function of the Heap's root table that a slot function
+ * may hold an owner in ({@link Root}).
  */
 export type Signature = {
     readonly params: readonly Param[]
@@ -214,7 +233,17 @@ export type Signature = {
     readonly returns?: string
     readonly fails?: boolean
     readonly counts?: 'dup' | 'drop' | 'new'
+    readonly root?: Root
 }
+
+/**
+ * What a function of the Heap's root table does with the bits of an owner
+ * that a root holds, which a slot function's forms take in place of a word
+ * of memory (containers.md, choice 9): `park` keeps them in a new root and
+ * answers its handle, `parked` reads them in place, and `unroot` gives the
+ * root back and answers them.
+ */
+export type Root = 'park' | 'parked' | 'unroot'
 
 /**
  * Whether the [inline pass](./inline/module.f.js) writes a function's body
@@ -234,10 +263,27 @@ export type Hints = {
 }
 
 /**
+ * What a slot function of a module that defines a counted type does with
+ * an owner that a word of memory holds
+ * (containers.md, choice 5, in PR #4286):
+ * `store` moves an owned value into a slot, as `Memory.store64(a,
+ * release(v))`; `load` answers a new owner of the value that a slot holds,
+ * as `seal(t, self.dup(Memory.load64(a)))`; `drop` gives up the owner that a
+ * slot holds, as `self.drop(Memory.load64(a))`. Bits carry no ownership, so
+ * the checker takes these forms only in a function that the mark names,
+ * and the module keeps each slot's owner once.
+ */
+export type Slot = 'store' | 'load' | 'drop'
+
+/**
  * A function: its parameters, its result, a body that the label `return`
  * leaves, and, if it has one, its inline hint. `counts` is the same mark as
  * on a {@link Signature}: a linked body that answers a new owner (Heap's
- * `alloc`) keeps it so only a `seal` takes its bits.
+ * `alloc`) keeps it so only a `seal` takes its bits. `slot` marks a slot
+ * function ({@link Slot}), and `root` a function of the Heap's root table
+ * ({@link Root}). `extractsCodeUnits` marks a string-unit extractor whose
+ * body may use `code_unit_of` / `unit7_of` / `id6_of` on any subtype of the
+ * brand's width ([addressless.md](../../doc/sasha-gil/ir/addressless.md)).
  */
 export type FunctionOf<T> = {
     readonly params: readonly Param[]
@@ -245,6 +291,9 @@ export type FunctionOf<T> = {
     readonly body: T
     readonly inline?: Inline
     readonly counts?: 'dup' | 'drop' | 'new'
+    readonly slot?: Slot
+    readonly root?: Root
+    readonly extractsCodeUnits?: true
 }
 
 /**
@@ -281,6 +330,14 @@ export type SealedDef = {
  * length, are no values of the IR.
  */
 export type Maker = {
+    /** UTF-16 units packed consecutively above unitShift, with a tag by unit count.
+     * Longer literals use staticTag and the aligned address of a length-prefixed block. */
+    readonly encoding?: {
+        readonly carrier: 'i64'
+        readonly staticTag: bigint
+        readonly unitShift: bigint
+        readonly shortTags: readonly bigint[]
+    }
     readonly variant: string
     readonly module: string
     readonly member: string
@@ -389,4 +446,17 @@ export type Scope = {
     readonly functions: readonly (readonly [name: string, Signature])[]
     readonly imports: readonly (readonly [name: string, Interface])[]
     readonly constants?: readonly (readonly [name: string, Type])[]
+    /**
+     * The labels around the term, innermost last: a loop's, by its
+     * parameters, a block's, by its type, and an open one, whose `br`
+     * takes a value of any type: a block whose type its producer reads
+     * from those `br`s ({@link ScopeLabel}).
+     */
+    readonly labels?: readonly (readonly [name: string, label: ScopeLabel])[]
 }
+
+/** What a label of a {@link Scope} names. */
+export type ScopeLabel =
+    | readonly ['block', Type]
+    | readonly ['loop', readonly (readonly [name: string, type: Type])[]]
+    | readonly ['open']

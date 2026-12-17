@@ -1,8 +1,7 @@
-use crate::vm::{ContainerWrapper, IVm, String};
+use crate::vm::{ContainerWrapper, String};
 
-impl<A: IVm> ContainerWrapper for String<A> {
-    type Vm = A;
-    type Internal = A::InternalString;
+impl ContainerWrapper for String {
+    type Internal = crate::vm::storage::String;
     fn internal(&self) -> &Self::Internal {
         &self.0
     }

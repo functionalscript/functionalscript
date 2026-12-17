@@ -1,4 +1,4 @@
-use crate::vm::{Any, BigInt, IVm, ecma_whitespace::is_ecma_whitespace};
+use crate::vm::{BigInt, ecma_whitespace::is_ecma_whitespace};
 
 /// The shape of a `StringNumericLiteral` — the part of the grammar
 /// `StringToNumber` and `StringToBigInt` share — before either reads its
@@ -43,16 +43,15 @@ pub(crate) fn scan(s: &str) -> StringNumericLiteral<'_> {
 }
 
 /// `StringToBigInt`: the literal [`scan`] finds, whose digits must all be in
-/// range — decimal ones only for the decimal alternative. A literal that is
-/// not one is `None`; one longer than `BigInt`'s size limit is the
-/// `RangeError` the limit throws everywhere.
+/// range for their radix. Invalid literals yield `None`. Valid literals
+/// beyond `BigInt`'s size limit throw a `RangeError`.
 /// <https://tc39.es/ecma262/#sec-stringtobigint>
-pub(crate) fn string_to_bigint<A: IVm>(s: &str) -> Result<Option<BigInt<A>>, Any<A>> {
+pub(crate) fn string_to_bigint(s: &str) -> Option<BigInt> {
     match scan(s) {
-        StringNumericLiteral::Zero => Ok(Some(BigInt::default())),
+        StringNumericLiteral::Zero => Some(BigInt::default()),
         StringNumericLiteral::NonDecimal { radix, digits } => parse_digits(digits, radix),
         StringNumericLiteral::Decimal { negative, rest } => {
-            Ok(parse_digits(rest, 10)?.map(|m| if negative { -m } else { m }))
+            parse_digits(rest, 10).map(|m| if negative { -m } else { m })
         }
     }
 }
@@ -64,26 +63,26 @@ pub(crate) fn string_to_bigint<A: IVm>(s: &str) -> Result<Option<BigInt<A>>, Any
 /// first pass, before any is multiplied in in the second, so a literal that
 /// is both invalid and too long is invalid, not a throw, and nothing the
 /// size of the input is held besides the input.
-fn parse_digits<A: IVm>(digits: &str, radix: u32) -> Result<Option<BigInt<A>>, Any<A>> {
+fn parse_digits(digits: &str, radix: u32) -> Option<BigInt> {
     let digit = |byte: u8| (byte as char).to_digit(radix);
     if digits.is_empty() || !digits.bytes().all(|byte| digit(byte).is_some()) {
-        return Ok(None);
+        return None;
     }
-    let base: BigInt<A> = (radix as u64).into();
+    let base: BigInt = (radix as u64).into();
     let mut magnitude = BigInt::default();
     for value in digits.bytes().filter_map(digit) {
-        magnitude = magnitude.mul_add(base.clone(), u64::from(value))?;
+        magnitude = magnitude.mul_add(base.clone(), u64::from(value));
     }
-    Ok(Some(magnitude))
+    Some(magnitude)
 }
 
 #[cfg(test)]
 mod tests {
     use super::{
         StringNumericLiteral::{self, Decimal, NonDecimal, Zero},
-        scan, string_to_bigint,
+        scan, string_to_bigint as bigint,
     };
-    use crate::{naive::Naive, vm::BigInt};
+    use crate::vm::BigInt;
 
     fn non_decimal(radix: u32, digits: &str) -> StringNumericLiteral<'_> {
         NonDecimal { radix, digits }
@@ -93,11 +92,7 @@ mod tests {
         Decimal { negative, rest }
     }
 
-    fn bigint(s: &str) -> Option<BigInt<Naive>> {
-        string_to_bigint(s).unwrap()
-    }
-
-    fn int(v: i64) -> Option<BigInt<Naive>> {
+    fn int(v: i64) -> Option<BigInt> {
         Some(v.into())
     }
 
@@ -168,7 +163,7 @@ mod tests {
         // Wider than one `u64` word.
         assert_eq!(
             bigint("0x10000000000000000"),
-            Some((BigInt::from(1u64) << BigInt::from(64u64)).unwrap())
+            Some(BigInt::from(1u64) << BigInt::from(64u64))
         );
     }
 

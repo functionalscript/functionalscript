@@ -15,4 +15,4 @@ Refused by design, each page showing what `fjs compile` prints and what to write
 
 ## Reference
 
-- ECMA-262: see each page.
+- ECMA-262: [ECMAScript Standard Built-in Objects](https://tc39.es/ecma262/#sec-ecmascript-standard-built-in-objects); see each page.

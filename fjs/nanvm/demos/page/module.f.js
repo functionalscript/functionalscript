@@ -58,7 +58,7 @@ import { codeMarker, listingMarker } from '../../../website/style/module.f.js'
 import { assertNotNullish } from '../../../asserts/module.f.js'
 import { entry } from '../../../types/object/entry/module.f.js'
 import { generate } from '../../../types/array/generate/module.f.js'
-import { irExportName, irFileName, l0FileName } from '../ir/module.f.js'
+import { irExportName, irFileName } from '../ir/module.f.js'
 
 /** A sample's source, repository-relative, from its directory. @type {(directory: string) => string} */
 export const samplePath = directory => `${directory}/sample.f.js`
@@ -92,9 +92,6 @@ export const rustMarkedPath = name => `${buildDirectory}/${name}${rustMarkedExte
 /** The module every sample is in, as `cargo build` names it. */
 export const wasmPath = `${buildDirectory}/nanvm_demos.wasm`
 
-/** NaNVM L0, published beside the IR modules for the direct-to-WASM route. */
-export const irL0Path = `${buildDirectory}/${l0FileName}`
-
 /**
  * An IR-emitted program module for a sample, published when the site is
  * built from that sample's `ir.f.js`.
@@ -104,12 +101,12 @@ export const irL0Path = `${buildDirectory}/${l0FileName}`
 export const irModulePath = name => `${buildDirectory}/${irFileName(name)}`
 
 /**
- * The IR place for a sample that has an `ir.f.js`: L0, the emitted module,
- * and the `run` export.
+ * The IR place for a sample that has an `ir.f.js`: the emitted module and
+ * the `run` export.
  *
  * @type {(name: string) => IrPlace}
  */
-export const irPlace = name => ({ l0Path: irL0Path, modulePath: irModulePath(name), exportName: irExportName })
+export const irPlace = name => ({ modulePath: irModulePath(name), exportName: irExportName })
 
 /**
  * A sample's disassembly: the functions Rust compiled from its module alone,
@@ -165,14 +162,14 @@ export const load = place => {
 }
 
 /**
- * {@link load}, then NaNVM L0 and the IR-emitted program for the third route.
+ * {@link load}, then the IR-emitted program for the third route.
  *
  * @type {(place: Place, ir: IrPlace) => Effect<FetchText | Instantiate | InstantiateIr, State, never>}
  */
 export const loadWithIr = (place, ir) => {
     const files = step(load(place), state => pureOk(/** @type {State} */ ({ ...state, ir: ['loading'] })))
     return step(files, state => resultStep(
-        instantiateIr(`/${ir.l0Path}`, `/${ir.modulePath}`, ir.exportName),
+        instantiateIr(`/${ir.modulePath}`, ir.exportName),
         r => pureOk({ ...state, ir: loaded(r) })))
 }
 
@@ -292,7 +289,7 @@ export const runWasm = name => ({ exports }) => {
 
 /**
  * Times one IR / direct-to-WASM call: the host-read value as text, and
- * NaNVM L0 linear memory around the call. The displayed time is the export
+ * the program's linear memory around the call. The displayed time is the export
  * window `invoke` measures, not the sandbox wall that also covers host and
  * program instantiation.
  *
@@ -495,7 +492,7 @@ const runsDetail = ({ js, wasm, ir }) => [
         ]
         : [refusal(js[1])]),
     ...wasmShapedView('WebAssembly (Rust → NaNVM)', wasm),
-    ...(ir === undefined ? [] : wasmShapedView('WebAssembly (IR → NaNVM, linkAny and linkString)', ir)),
+    ...(ir === undefined ? [] : wasmShapedView('WebAssembly (IR on a JavaScript host, linkAny and linkString)', ir)),
 ]
 
 /** @type {(label: string, ratio: string | null) => readonly Node[]} */
@@ -534,7 +531,7 @@ export const startupView = ({ wasm, ir }) => [
         ? [stat('Rust→WASM startup (fetch, compile and instantiate)', milliseconds(wasm[1].startup))]
         : []),
     ...(ir !== null && ir[0] === 'ok'
-        ? [stat('IR→WASM startup (fetch and compile L0 + program)', milliseconds(ir[1].startup))]
+        ? [stat('IR→WASM startup (fetch and compile the program)', milliseconds(ir[1].startup))]
         : []),
 ]
 
@@ -590,7 +587,7 @@ const intro = hasIr => hasIr
         'The same FunctionalScript program, run three ways: as the JavaScript it already is; ',
         'compiled by ', ['code', 'fjs compile'], ' to Rust on the NaNVM runtime, then to WebAssembly; ',
         'and lowered through the IR (', ['code', 'from_fast'], ' + ', ['code', 'linkAny'], ' + ', ['code', 'linkString'],
-        ') directly to WebAssembly on NaNVM L0. ',
+        ') directly to WebAssembly, its runtime in the IR, on a JavaScript host. ',
         'Run calls each in turn and shows what it wrote and how long the call took.',
     ]
     : [

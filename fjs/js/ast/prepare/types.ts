@@ -27,10 +27,17 @@ export type Function = {
     readonly group?: readonly BindingId[]
     readonly target: FunctionTarget
     readonly parameters: readonly BindingId[]
+    /** How many of the parameters the function's `length` counts, where
+     * not all, as the normalized function names it. */
+    readonly length?: number
     readonly rest: BindingId | null
     readonly self: BindingId | null
     readonly captures: readonly Capture[]
     readonly body: Block
+    /** The function whose text this one answers with, prepared alone as
+     * function text is, where its body took in what a function it captured
+     * did. No function in it has one of its own. */
+    readonly text?: Function
 }
 
 /**

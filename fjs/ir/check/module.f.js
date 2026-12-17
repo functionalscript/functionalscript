@@ -47,6 +47,18 @@
  * - **A tag is its interface's too.** A `match` of a sealed type asks the
  *   function that the type names as its `kind`, so a type that names none,
  *   as Containers' builder, has no `match`.
+ * - **A slot function keeps an owner in memory.** A function that a module
+ *   which defines a counted type marks `slot` has one more form than the
+ *   lifetime pass's: `store` writes `Memory.store64(a, release(v))`, which
+ *   takes `v` over; `load` answers `seal(t, self.dup(Memory.load64(a)))`;
+ *   `drop` writes `self.drop(Memory.load64(a))`. A slot may be a root of
+ *   the Heap's table as well: `store` writes `Heap.park(release(v))`,
+ *   `load` reads `Heap.parked(h)` and `drop` takes `Heap.unroot(h)`, as
+ *   an array keeps its NaNVM copy (containers.md, choice 9), each function
+ *   known by its `root` mark, which a linked Heap's keep. Bits carry no ownership,
+ *   so the module keeps each slot's owner once, and these forms stand in
+ *   no other function, nor in one inline always, which would copy them out
+ *   (containers.md, choice 5).
  * - **A function of an interface may give back a parameter that it owns**,
  *   whose type is the function's result: Containers' `push` gives back its
  *   builder, which its import takes once and does not answer.
@@ -68,12 +80,26 @@
  *   type's `dup` and `drop`, which the lifetime pass calls after the
  *   [inline pass](../inline/module.f.js) has run, are copied by the
  *   emitter instead.
+ * - **Closed brands introduce only through trusted terms**
+ *   ([addressless.md](../../../doc/sasha-gil/ir/addressless.md)):
+ *   `CodeUnit` / `Unit7` / `Id6` are checker-local brands over fixed
+ *   widths. `code_unit_of` / `unit7_of` / `id6_of` brand a literal in
+ *   range, or any subtype of the width inside a function marked
+ *   `extractsCodeUnits`. `as(Brand, e)` is refused; `as(u(n), brand)`
+ *   opens one way. Brands subtype their widths; ordinary ops see the
+ *   width and answer a plain int. WASM erases the brand.
+ * - **Address-free seals are typed packs, not range ≤16**
+ *   ([addressless.md](../../../doc/sasha-gil/ir/addressless.md) A2): a
+ *   counted `string` seals a Sergey short-box pack of branded leaves (or
+ *   a tag/empty literal alone); a counted `bigint` seals a short-BigInt
+ *   pack (`SHORT_BIGINT` tag + magnitude chunks + zero-normalized sign).
+ *   Free `or`/`shl` reconstitution and cross-type packs are refused.
  *
  * @module
  *
  * @import { Result } from '../../types/result/types.ts'
  * @import { OrderedMap } from '../../types/ordered_map/types.ts'
- * @import { ArmOf, Call, Checked, CheckedFn, Code, ConstantOf, FunctionOf, Int, Interface, Module, OpName, Param, Product, Scope, Sealed, SealedDef, Signature, Term, Type, Typed, TypedTerm } from '../types.ts'
+ * @import { ArmOf, Brand, BrandName, Call, Checked, CheckedFn, Code, ConstantOf, FunctionOf, Int, Interface, Module, OpName, Param, Product, Scope, Sealed, SealedDef, Signature, Term, Type, Typed, TypedTerm } from '../types.ts'
  * @import { _CheckTerm, _Env, _Join, _Label } from './private.ts'
  */
 
@@ -88,10 +114,14 @@ import {
 } from './refinement/module.f.js'
 import { entry } from '../../types/object/entry/module.f.js'
 import { at, empty, fromEntries, setReplace } from '../../types/ordered_map/module.f.js'
-import { bool, collect, compareIn, definedBy, equal, f64, f64c, fits, inside, int, interfacesOf, isCopy, isOwn, never, product, u, unit } from '../module.f.js'
+import { asInt, bool, brandOfName, brandWidth, collect, compareIn, definedBy, equal, f64, f64c, fits, inside, int, interfacesOf, isCopy, isOwn, never, product, u, unit } from '../module.f.js'
 import { quote, show } from '../print/module.f.js'
 import { checkOwned } from './owned/module.f.js'
-import { memory, ref } from '../l0/module.f.js'
+import { kindCall, union, unordered } from './order/module.f.js'
+import { hostRename, memory, ref } from '../l0/module.f.js'
+import { SHORT_BIGINT, SHORT_MOST } from '../runtime/box/module.f.js'
+import { fields as stringFields } from '../runtime/string/ir.f.js'
+import { patterns as stringPatterns } from '../runtime/string/short.f.js'
 
 /** Locals of a function: names to types, without parameter modes. @type {(params: readonly Param[]) => OrderedMap<Type>} */
 const localsOf = params => fromEntries(params.map(([name, type]) => /** @type {const} */ ([name, type])))
@@ -182,13 +212,14 @@ const uncode = (env, checkType, [, params, result]) => {
 /**
  * Why a module may not write a type, or `null` where it may: a range holds
  * an integer and fits one word, the only sums are `bool` and `never`, a
- * sealed type is one that an imported interface names, and a code type's
- * parameters and result are types a module may write.
+ * sealed type is one that an imported interface names, a closed brand, and
+ * a code type's parameters and result are types a module may write.
  *
  * @type {(env: _Env, t: Type) => string | null}
  */
 const unsupported = (env, t) =>
     t[0] === 'int' ? (t[1] > t[2] ? `${show(t)} is empty` : fits(64)(t) ? null : `${show(t)} needs more than one word`)
+    : t[0] === 'brand' ? (t[1] === 'CodeUnit' || t[1] === 'Unit7' || t[1] === 'Id6' ? null : `${show(t)} is not a closed brand`)
     : t[0] === 'sealed' ? unsealed(env, t)
     : t[0] === 'code' ? uncode(env, unsupported, t)
     : isFloat(t) || equal(t, bool) || isNever(t) ? null
@@ -218,7 +249,10 @@ const sameFields = (a, b) => equal(a[1].map(([k]) => k), b[1].map(([k]) => k))
 
 /** Whether every value of `a` is a value of `b`. @type {(env: _Env, a: Type, b: Type) => boolean} */
 const sub = (env, a, b) => isNever(a)
-    || (a[0] === 'int' && b[0] === 'int' ? subRange(a, b)
+    || (a[0] === 'brand' && b[0] === 'brand' ? a[1] === b[1]
+        // A closed brand opens one way: CodeUnit <: u(16), never u(16) <: CodeUnit.
+        : a[0] === 'brand' && b[0] === 'int' ? subRange(brandWidth(a), b)
+        : a[0] === 'int' && b[0] === 'int' ? subRange(a, b)
         : a[0] === 'sealed' && b[0] === 'sealed' ? a[1] === b[1] && a[2] === b[2] && kinds(env, a).every(v => kinds(env, b).includes(v))
         : a[0] === 'product' && b[0] === 'product' ? sameFields(a, b) && a[1].every(([, x], j) => sub(env, x, b[1][Number(j)][1]))
         : (a[0] === 'f64c' && b[0] === 'f64') || equal(a, b))
@@ -297,7 +331,13 @@ const intOp = (name, a, b) => {
             return compareIn(a, b) === null ? error(`${name} of ${show(a)} and ${show(b)} needs more than one word`) : ok(bool)
         }
         case 'and': case 'or': case 'xor': case 'shl': case 'shr': { return bitOp(name, a, b) }
-        default: { return error(`${name} of two integers is not in this slice`) }
+        // `div` or `rem`, the last operators of two integers: WASM's unsigned division traps on a zero divisor,
+        // which the range rules out, so neither operator may fail.
+        default: {
+            return a[1] < 0n || b[1] < 1n ? error(`${name} of ${show(a)} and ${show(b)}: an integer ${name} takes an unsigned integer and a divisor that is never 0`)
+                : name === 'div' ? ok(int(a[1] / b[2], a[2] / b[1]))
+                : ok(int(0n, a[2] < b[2] - 1n ? a[2] : b[2] - 1n))
+        }
     }
 }
 
@@ -311,6 +351,7 @@ const floatOp = (name, a) => {
         case 'to_bits': { return a[0] === 'f64c' ? ok(u(64)) : error(`to_bits of ${show(a)}: to_bits takes an f64c, whose one NaN has one bit pattern`) }
         case 'from_bits': { return error(`from_bits of ${show(a)}: from_bits takes an unsigned integer`) }
         case 'and': case 'or': case 'xor': case 'shl': case 'shr': { return error(`${name} of ${show(a)}: a bit operator takes unsigned integers`) }
+        case 'rem': { return error(`rem of ${show(a)}: rem takes integers`) }
         default: { return ok(f64) }
     }
 }
@@ -326,7 +367,11 @@ const opType = (name, args) => {
     if (args.length !== (unary ? 1 : 2)) {
         return error(`${name} takes ${count(unary ? 1 : 2, 'operand')}, not ${args.length}`)
     }
-    const ints = args.flatMap(t => t[0] === 'int' ? [t] : [])
+    // Brands open to their widths for ordinary ops; the result is a plain int.
+    const ints = args.flatMap(t => {
+        const i = asInt(t)
+        return i === null ? [] : [i]
+    })
     const [a, b] = ints
     if (ints.length === args.length) {
         return name === 'float'
@@ -338,8 +383,95 @@ const opType = (name, args) => {
     }
     const texts = args.map(show).join(' and ')
     return args.every(isFloat) ? floatOp(name, args[0])
-        : args.every(t => t[0] === 'int' || isFloat(t)) ? error(`${name} of ${texts}: the operands are integers or floats, not both`)
+        : args.every(t => asInt(t) !== null || isFloat(t)) ? error(`${name} of ${texts}: the operands are integers or floats, not both`)
         : error(`${name} of ${texts}: an operator takes integers or floats`)
+}
+
+/**
+ * A closed brand intro: `code_unit_of` / `unit7_of` / `id6_of`. Legal as a
+ * literal in the brand's width, or on any subtype of that width inside a
+ * marked extractor. Emits the brand; WASM erases it.
+ *
+ * @type {(env: _Env, brand: Brand, arg: Typed, raw: Term) => Result<Type, string>}
+ */
+const brandOf = (env, brand, arg, raw) => {
+    const width = brandWidth(brand)
+    const of = arg[0]
+    const name = brandOfName(brand)
+    if (!sub(env, of, width)) {
+        return error(`${name} of ${show(of)}: ${name} takes ${show(width)}`)
+    }
+    if (env.extractsCodeUnits) { return ok(brand) }
+    // Literal ctor: the argument term itself is a literal in range (not a let of one).
+    if (raw[0] === 'lit' && typeof raw[2] === 'bigint' && width[1] <= raw[2] && raw[2] <= width[2]) {
+        return ok(brand)
+    }
+    return error(`${name}: only a literal in ${show(width)}, or any ${show(width)} inside a function marked extractsCodeUnits`)
+}
+
+/**
+ * `as(t, e)`: open a closed brand to its underlying int, or refuse branding
+ * into a closed brand (use the dedicated intro). Other targets are not in
+ * this slice.
+ *
+ * @type {(env: _Env, target: Type | undefined, args: readonly Type[]) => Result<Type, string>}
+ */
+const asType = (env, target, args) => {
+    if (args.length !== 1) { return error(`as takes one operand, not ${args.length}`) }
+    if (target === undefined) { return error(`as needs a type`) }
+    const [a] = args
+    if (target[0] === 'brand') {
+        // Unknown names are refused here too: brandOfName asserts, and as must
+        // answer a checker error, not throw out of check.
+        const intro = target[1] === 'CodeUnit' || target[1] === 'Unit7' || target[1] === 'Id6' ? brandOfName(target) : null
+        return error(intro === null
+            ? `${show(target)} is not a closed brand`
+            : `as of ${show(target)}: a closed brand is introduced only by ${intro}, never by as`)
+    }
+    if (target[0] === 'int') {
+        const why = unsupported(env, target)
+        return why !== null ? error(why)
+            : sub(env, a, target) ? ok(target) : error(`as of ${show(a)}: ${show(target)} does not hold it`)
+    }
+    return error(`as of ${show(target)} is not in this slice`)
+}
+
+/** The index of a code value in the module's table: an `i32` that is never negative. */
+const codeIndex = u(31)
+
+/** Why a module may not turn code values and table indices into each other, or `null` where it defines a sealed type. @type {(env: _Env, name: string) => string | null} */
+const uncodable = (env, name) => {
+    const i = env.own === null ? null : at(env.own)(env.imports)
+    return i !== null && i.types.length !== 0 ? null : `${name}: only a module that defines a sealed type keeps a code value as its index`
+}
+
+/**
+ * `code_bits`' type: the index of one code value in the module's table,
+ * in a module that defines a sealed type.
+ *
+ * @type {(env: _Env, args: readonly Type[]) => Result<Type, string>}
+ */
+const codeBitsType = (env, args) => {
+    if (args.length !== 1) { return error(`code_bits takes one operand, not ${args.length}`) }
+    const [a] = args
+    const why = uncodable(env, 'code_bits')
+    return why !== null ? error(why) : a[0] !== 'code' ? error(`code_bits of ${show(a)}: code_bits takes a code value`) : ok(codeIndex)
+}
+
+/**
+ * `code_at`'s type: the code type that it makes, which a module may write,
+ * of one index within the table's, in a module that defines a sealed type.
+ *
+ * @type {(env: _Env, target: Code | undefined, args: readonly Type[]) => Result<Type, string>}
+ */
+const codeAtType = (env, target, args) => {
+    if (target === undefined) { return error('code_at makes a code type') }
+    if (args.length !== 1) { return error(`code_at takes one operand, not ${args.length}`) }
+    const [a] = args
+    const why = uncodable(env, 'code_at') ?? unsupported(env, target)
+    return why !== null ? error(why)
+        : a[0] !== 'int' || a[1] < 0n || a[2] > codeIndex[2] ? error(`code_at of ${show(a)}: code_at takes an index of the table, ${show(codeIndex)}`)
+        : ok(target)
 }
 
 /** Why a module may not see the carrier of `t`, or `null` where it defines `t`. @type {(env: _Env, name: string, t: Sealed) => string | null} */
@@ -385,6 +517,10 @@ const unsealType = (env, args) => {
     const why = unsealable(env, 'unseal', a)
     return why !== null ? error(why) : ok(carrierBits(env, a))
 }
+
+/** `release` of an owned value of a linear type that the module defines gives its bits; of others, only the pass writes it. @type {(env: _Env, args: readonly Type[]) => Result<Type, string>} */
+const releaseType = (env, [a, ...more]) => a?.[0] === 'sealed' && more.length === 0 && a[1] === env.own && unwrap(definition(env, a)).dup === undefined
+    ? ok(carrierBits(env, a)) : error(`release: only the lifetime pass releases a value, as the argument of its type's drop`)
 
 /**
  * `seal`'s type: the sealed type that it makes, which a module may write
@@ -513,19 +649,223 @@ const value = (checkTerm, env, t) => {
 /** @type {(checkTerm: _CheckTerm, env: _Env, ts: readonly Term[]) => Result<readonly Typed[], string>} */
 const values = (checkTerm, env, ts) => okList(ts.map(t => value(checkTerm, env, t)))
 
-/** The most that an integer of the bits of a seal may hold: 16 bits, which hold no address. */
-const unitMost = /** @type {const} */ (0xFFFFn)
+/**
+ * Closed brand each short-string tag's field leaves must carry
+ * ([addressless.md](../../../doc/sasha-gil/ir/addressless.md) A2).
+ * Tags and shifts come from the runtime (`stringPatterns` / `stringFields`).
+ *
+ * @type {(tag: string) => BrandName | null}
+ */
+const stringLeafBrand = tag => tag === 'empty' ? null
+    : tag === 's8x6' ? 'Id6'
+    : tag === 's1x16' || tag === 's2x16' || tag === 's3x16' ? 'CodeUnit'
+    : 'Unit7'
 
 /**
- * Whether typed bits hold no address, so that a seal of them makes no
- * second owner of a value: an integer of 16 bits at most, a literal, or an
- * `or` or a `shl` of such bits, as a short box's tag and units are.
+ * Short-string pack layouts: runtime tag value, field shifts, and leaf brand.
+ *
+ * @type {readonly (readonly [tag: bigint, shifts: readonly bigint[], leaf: BrandName | null])[]}
+ */
+const stringPacks = stringFields.map(([tag, shifts]) => {
+    const pattern = assertNotNullish(stringPatterns.find(([name]) => name === tag))
+    return /** @type {const} */ ([pattern[2], shifts, stringLeafBrand(tag)])
+})
+
+/**
+ * Short-bigint magnitude fields: bit shift in the box, chunk start in the
+ * magnitude, and width. Sign is a separate leaf at shift 63.
+ *
+ * @type {readonly (readonly [shift: bigint, from: bigint, width: bigint])[]}
+ */
+const shortBigintMagnitude = /** @type {const} */ ([
+    [1n, 0n, 16n],
+    [17n, 16n, 16n],
+    [33n, 32n, 16n],
+    [49n, 48n, 3n],
+])
+
+/** Short-bigint sign field shift. */
+const shortBigintSignShift = /** @type {const} */ (63n)
+
+/** A bigint literal in a typed term, or `null`. @type {(x: Typed) => bigint | null} */
+const litBits = ([, t]) => t[0] === 'lit' && typeof t[2] === 'bigint' ? t[2] : null
+
+/** Nested `or` operands flattened left-to-right. @type {(x: Typed) => readonly Typed[]} */
+const orParts = x => {
+    const [, t] = x
+    return t[0] === 'op' && t[1] === 'or' && t[2].length === 2
+        ? [...orParts(t[2][0]), ...orParts(t[2][1])]
+        : [x]
+}
+
+/**
+ * `shl(leaf, lit(place))` parts, or `null` where the term is not that shape.
+ * The bit place is named `place` (not `shift`) so the property is not a
+ * prototype name the compiler refuses.
+ *
+ * @type {(x: Typed) => { readonly leaf: Typed, readonly place: bigint } | null}
+ */
+const shlField = x => {
+    const [, t] = x
+    if (t[0] !== 'op' || t[1] !== 'shl' || t[2].length !== 2) { return null }
+    const place = litBits(t[2][1])
+    return place === null ? null : { leaf: t[2][0], place }
+}
+
+/** Whether a typed leaf is the closed brand `name`. @type {(x: Typed, name: BrandName) => boolean} */
+const isBrand = ([type], name) => type[0] === 'brand' && type[1] === name
+
+/**
+ * Whether a typed leaf fits an unsigned field of `width` bits (used with
+ * `magnitudeChunk` for short-BigInt pack leaves).
+ *
+ * @type {(x: Typed, width: bigint) => boolean}
+ */
+const fitsWidth = (x, width) => {
+    const i = asInt(x[0])
+    return i !== null && 0n <= i[1] && i[2] <= (1n << width) - 1n
+}
+
+/**
+ * The magnitude operand of a zero-normalizing sign leaf
+ * `if_(eq(m, 0), 0, s)` as a bool `match`, or `null` where the shape
+ * does not match. One side of `eq` must be the literal 0; the other is
+ * `m` (when both are 0, either side is fine).
+ *
+ * @type {(x: Typed) => Typed | null}
+ */
+const normalizedSignMagnitude = ([, t]) => {
+    if (t[0] !== 'match' || t[2].length !== 2) { return null }
+    const [, cond, arms] = t
+    const [, ct] = cond
+    if (ct[0] !== 'op' || ct[1] !== 'eq' || ct[2].length !== 2) { return null }
+    const [a, b] = ct[2]
+    const a0 = litBits(a) === 0n
+    const b0 = litBits(b) === 0n
+    if (!a0 && !b0) { return null }
+    const zeroArm = arms.find(([vs]) => vs.length === 1 && vs[0] === 'true')
+    return zeroArm !== undefined && litBits(zeroArm[2]) === 0n ? (a0 ? b : a) : null
+}
+
+/**
+ * Whether a magnitude leaf is `chunk(m, from, width)` —
+ * `and(shr(m, from), (1<<width)-1)` — or the literal value of that chunk
+ * when `m` is a literal. Ties the sign's `eq(m, 0)` to the packed chunks
+ * so a forged condition cannot emit negative zero.
+ *
+ * @type {(leaf: Typed, m: Typed, from: bigint, width: bigint) => boolean}
+ */
+const magnitudeChunk = (leaf, m, from, width) => {
+    const mask = (1n << width) - 1n
+    const mv = litBits(m)
+    const lv = litBits(leaf)
+    if (mv !== null && lv !== null) { return lv === ((mv >> from) & mask) }
+    const [, t] = leaf
+    if (t[0] !== 'op' || t[1] !== 'and' || t[2].length !== 2) { return false }
+    const [shr, maskLeaf] = t[2]
+    const [, st] = shr
+    if (st[0] !== 'op' || st[1] !== 'shr' || st[2].length !== 2) { return false }
+    return equal(st[2][0][1], m[1]) && litBits(st[2][1]) === from && litBits(maskLeaf) === mask
+}
+
+/**
+ * Whether typed bits are an address-free String short-box pack (or a
+ * Sergey tag/empty literal alone) for sealing a counted string.
  *
  * @type {(x: Typed) => boolean}
  */
-const addressless = ([type, t]) => (type[0] === 'int' && 0n <= type[1] && type[2] <= unitMost)
-    || t[0] === 'lit'
-    || (t[0] === 'op' && (t[1] === 'or' || t[1] === 'shl') && t[2].every(addressless))
+const stringPack = x => {
+    const alone = litBits(x)
+    if (alone !== null) { return stringPacks.some(([tag]) => tag === alone) }
+    const parts = orParts(x)
+    const tags = parts.flatMap(p => {
+        const v = litBits(p)
+        return v === null ? [] : [v]
+    })
+    const fields = parts.flatMap(p => {
+        const f = shlField(p)
+        return f === null ? [] : [f]
+    })
+    if (tags.length !== 1 || tags.length + fields.length !== parts.length) { return false }
+    const pack = stringPacks.find(([tag]) => tag === tags[0])
+    if (pack === undefined) { return false }
+    const [, shifts, leaf] = pack
+    if (leaf === null || fields.length !== shifts.length) { return false }
+    // Match each field to a distinct place index (bitmask; no `new`/`Set`).
+    /** @type {(i: number, used: number) => boolean} */
+    const matchAt = (i, used) => {
+        if (i >= fields.length) { return true }
+        const field = fields[Number(i)]
+        const k = shifts.findIndex((s, j) => s === field.place && (used & (1 << j)) === 0)
+        return k >= 0 && isBrand(field.leaf, leaf) && matchAt(i + 1, used | (1 << k))
+    }
+    return matchAt(0, 0)
+}
+
+/**
+ * Whether typed bits are an address-free short-BigInt pack for sealing a
+ * counted bigint: the tag alone, or the tag with four magnitude chunks and
+ * a zero-normalized sign leaf.
+ *
+ * @type {(x: Typed) => boolean}
+ */
+const shortBigintPack = x => {
+    const alone = litBits(x)
+    if (alone === SHORT_BIGINT) { return true }
+    const parts = orParts(x)
+    const tags = parts.flatMap(p => {
+        const v = litBits(p)
+        return v === null ? [] : [v]
+    })
+    const fields = parts.flatMap(p => {
+        const f = shlField(p)
+        return f === null ? [] : [f]
+    })
+    const fieldCount = shortBigintMagnitude.length + 1
+    if (tags.length !== 1 || tags[0] !== SHORT_BIGINT || fields.length !== fieldCount) {
+        return false
+    }
+    if (tags.length + fields.length !== parts.length) { return false }
+    const sign = fields.find(f => f.place === shortBigintSignShift)
+    if (sign === undefined) { return false }
+    const m = normalizedSignMagnitude(sign.leaf)
+    // `m` itself must fit `SHORT_MOST`: a wider value can make every
+    // 51-bit chunk zero while `eq(m, 0)` is false, sealing negative zero.
+    if (m === null) { return false }
+    const range = asInt(m[0])
+    if (range === null || range[1] < 0n || range[2] > SHORT_MOST) { return false }
+    return shortBigintMagnitude.every(([place, from, width]) => {
+        const field = fields.find(f => f.place === place)
+        return field !== undefined
+            && fitsWidth(field.leaf, width)
+            && magnitudeChunk(field.leaf, m, from, width)
+    })
+}
+
+/**
+ * Whether a sealed target holds only the named variant of the module's
+ * own counted type (String pack is string-only; short-BigInt pack is
+ * bigint-only).
+ *
+ * @type {(env: _Env, target: Sealed, variant: string) => boolean}
+ */
+const onlyVariant = (env, target, variant) => {
+    const held = kinds(env, target)
+    return held.length === 1 && held[0] === variant
+}
+
+/**
+ * The bits that a new owner's result may hold, from bit 0: 64 for
+ * `u(64)`, 48 for `u(48)`, a heap's token of address and tag
+ * ([h4.md, choice 4](../../../doc/sasha-gil/ir/h4.md#4-how-the-debug-tag-reaches-the-box)),
+ * and 32 for any other type.
+ *
+ * @type {(t: Type) => bigint}
+ */
+const ownerBits = t => equal(t, u(64)) ? 64n : equal(t, u(48)) ? 48n : 32n
+
+/** Whether a function that counts new may answer `t`: a word of bits, or a heap's token of address and tag. @type {(t: Type) => boolean} */
+const newWord = t => equal(t, u(64)) || equal(t, u(48)) || equal(t, u(32))
 
 /**
  * The call that the operand of a seal takes a new owner from, and the
@@ -540,6 +880,92 @@ const newOwner = (env, x) => {
     if (tagged[0] !== 'call') { return null }
     const f = callee(env, tagged[1], tagged[2])
     return f[0] === 'ok' && f[1].counts === 'new' ? [tag, tagged] : null
+}
+
+/**
+ * Why the `root` mark of a function of signature `s` is no mark that the
+ * slot forms may trust, or `null`: a mark is `park`, `parked` or `unroot`,
+ * on a function of one borrowed word that does not fail, since a store
+ * that parks gives its value up whether or not the call answers.
+ *
+ * @type {(s: Signature) => string | null}
+ */
+const misrooted = ({ params, result, fails, root }) =>
+    root === undefined ? null
+    : !['park', 'parked', 'unroot'].includes(root) ? `its root mark ${root} is none of park, parked and unroot`
+    : params.length !== 1 || isOwn(params[0]) || fails === true || isNever(result) ? `it is a root of the Heap's table, ${root}, so it takes one borrowed word and does not fail`
+    : null
+
+/**
+ * The mark of the function that `module.name` names, of the Heap's root
+ * table ([types.ts, `Root`](../types.ts)), or `undefined`: an import's, or
+ * the module's own where a Heap is linked into it.
+ *
+ * @type {(env: _Env, module: string, name: string) => Signature['root']}
+ */
+const rootOf = (env, module, name) => {
+    const f = callee(env, module, name)
+    return f[0] === 'ok' ? f[1].root : undefined
+}
+
+/**
+ * Whether the module's `Memory` is the target's, whose functions the
+ * emitter writes as instructions: one that says `instructions`, which
+ * the checker holds to L0's. A host's interface of that name is a call
+ * whose bits no slot holds.
+ *
+ * @type {(env: _Env) => boolean}
+ */
+const targetMemory = env => at('Memory')(env.imports)?.instructions === true
+
+/**
+ * Whether `t` reads the bits of an owner that a slot function of the form
+ * `form` reads: a word of memory, `Memory.load64(a)` of the target's
+ * Memory, or a root of the Heap's table, which a `load` reads in place, as `Heap.parked(h)`, and a
+ * `drop` takes back, as `Heap.unroot(h)`, each known by its mark.
+ *
+ * @type {(env: _Env, t: Term, form: 'load' | 'drop') => boolean}
+ */
+const isSlotRead = (env, t, form) => t[0] === 'call' && t[3].length === 1
+    && (t[1] === 'Memory' && t[2] === 'load64' && targetMemory(env) || rootOf(env, t[1], t[2]) === (form === 'load' ? 'parked' : 'unroot'))
+
+/**
+ * A store of a slot function that stores, typed: `Memory.store64(a,
+ * release(v))`, or `Heap.park(release(v))`, which keeps the owner in a
+ * root of the Heap's table and answers its handle. The store takes over
+ * `v`, a value of a counted type that the module defines, whose owner the
+ * slot holds from then on. `null` where the store is of any other form,
+ * which the call's own rules check.
+ *
+ * @type {(checkTerm: _CheckTerm, env: _Env, module: string, name: string, xs: readonly Term[]) => Result<Typed, string> | null}
+ */
+const storeSlot = (checkTerm, env, module, name, xs) => {
+    const park = module !== 'Memory'
+    if (xs.length !== (park ? 1 : 2)) { return null }
+    const x = xs[Number(xs.length - 1)]
+    if (x[0] !== 'op' || x[1] !== 'release' || x[2].length !== 1) { return null }
+    /** @type {(message: string) => Result<Typed, string>} */
+    const no = message => error(`${assertNotNullish(entry(env, 'name'))}: ${message}`)
+    // the function that the module imports, which the store is a call of
+    const f = callee(env, module, name)
+    if (f[0] === 'error') { return no(f[1]) }
+    if (!park && !targetMemory(env)) { return no('Memory says no instructions, so its store64 is a call of the host, which keeps no owner in a slot') }
+    // a word of memory's address; a root has none
+    const address = park ? null : value(checkTerm, env, xs[0])
+    if (address !== null && address[0] === 'error') { return address }
+    const v = value(checkTerm, env, x[2][0])
+    if (v[0] === 'error') { return v }
+    const [of] = v[1]
+    if (of[0] !== 'sealed' || of[1] !== env.own || dupHook(env, of) === null) { return no(`release of ${show(of)}: a slot stores a value of a counted type that the module defines`) }
+    const bits = carrierBits(env, of)
+    // the word that the store writes is the carrier's bits, of its width, with no widening, and a store64's address is
+    // its first parameter's; the arity is the call's already, as a root mark takes one word and L0's store64 two
+    const { params, result } = f[1]
+    const wrong = no(`${module}.${name} takes ${params.map(([, t]) => show(t)).join(', ')}, and a slot's store writes ${show(bits)}${address === null ? '' : ` at ${show(address[1][0])}`}`)
+    const word = params[Number(xs.length - 1)][1]
+    if (address !== null && !sub(env, address[1][0], params[0][1]) || !sub(env, word, bits) || !sub(env, bits, word)) { return wrong }
+    const stored = /** @type {Typed} */ ([bits, ['op', 'release', [v[1]]]])
+    return ok([result, ['call', module, name, address === null ? [stored] : [address[1], stored]]])
 }
 
 /**
@@ -581,8 +1007,18 @@ const callTerm = (checkTerm, env, module, name, xs, made) => {
     const functionName = assertNotNullish(entry(env, 'name'))
     /** @type {(message: string) => Result<Typed, string>} */
     const no = message => error(`${functionName}: ${message}`)
+    // A slot function's own forms: a store of a value that it gives up, and a drop of the owner that a slot holds.
+    const stored = env.slot === 'store' && (module === 'Memory' && name === 'store64' || rootOf(env, module, name) === 'park') ? storeSlot(checkTerm, env, module, name, xs) : null
+    if (stored !== null) { return stored }
     // Only the lifetime pass calls the dup and the drop of a counted type that the module defines.
     const hook = module === 'self' ? hooked(env).find(([, { dup, drop }]) => dup === name || drop === name) : undefined
+    if (hook !== undefined && env.slot === 'drop' && hook[1].drop === name && xs.length === 1 && isSlotRead(env, xs[0], 'drop')) {
+        const v = value(checkTerm, env, xs[0])
+        if (v[0] === 'error') { return v }
+        // the word that the slot holds is the carrier's bits, of its width
+        const bits = carrierBits(env, ['sealed', assertNotNullish(env.own), hook[0], null])
+        return sub(env, v[1][0], bits) ? ok([unit, ['call', 'self', name, [v[1]]]]) : no(`self.${name}: a slot holds ${show(v[1][0])}, not the carrier's ${show(bits)}`)
+    }
     if (hook !== undefined) {
         const [type, { drop }] = hook
         return drop === name ? releaseDrop(checkTerm, env, type, name, xs)
@@ -624,8 +1060,10 @@ const callTerm = (checkTerm, env, module, name, xs, made) => {
  *   straight from its call, as `seal(t, f(…))`, or `seal(t, or(c, f(…)))`
  *   where a literal `c` tags them, which sets no bit that the call's
  *   8-aligned address may hold, from bit 3 to the top of its word;
- * - **bits that hold no address**: literals, and integers of 16 bits at
- *   most, joined by `or` and `shl`, as a short box's tag and units are;
+ * - **an address-free pack**: a String short-box pack of branded leaves
+ *   (or a Sergey tag/empty literal) when `t` is string-only; a short-BigInt
+ *   pack (tag + magnitude chunks + zero-normalized sign) when `t` is
+ *   bigint-only;
  * - **a copy**, `seal(t, self.dup(unseal(e)))` for a value `e` of `t`,
  *   which only the lifetime pass writes, so only the owned stage has it.
  *
@@ -653,8 +1091,8 @@ const sealCounted = (checkTerm, env, target, dup, xs) => {
         if (l[0] === 'error') { return l }
         const type = opType('or', [l[1][0], c[1][0]])
         if (type[0] === 'error') { return no(type[1]) }
-        // a new owner's bits are an 8-aligned address, so a tag keeps to their 3 low bits and those above the word
-        const w = equal(c[1][0], u(64)) ? 64n : 32n
+        // a new owner's bits are an 8-aligned address, so a tag keeps to their 3 low bits and those above them
+        const w = ownerBits(c[1][0])
         const v = l[1][1][2]
         return typeof v === 'bigint' && (v & ((1n << w) - 8n)) !== 0n
             ? no(`seal of ${show(target)}: the tag ${v} of a new owner sets bits from 3 to ${w - 1n}, which hold its address`)
@@ -662,6 +1100,14 @@ const sealCounted = (checkTerm, env, target, dup, xs) => {
     }
     // the pass's copy
     const inner = x[0] === 'call' && x[1] === 'self' && x[2] === dup && x[3].length === 1 ? x[3][0] : undefined
+    // a slot function's load: a new owner of the value that a slot holds
+    if (inner !== undefined && env.slot === 'load' && isSlotRead(env, inner, 'load')) {
+        const v = value(checkTerm, env, inner)
+        if (v[0] === 'error') { return v }
+        // the word that the slot holds is the carrier's bits, of its width
+        if (!sub(env, v[1][0], bits)) { return no(`seal of ${show(target)}: a slot holds ${show(v[1][0])}, not the carrier's ${show(bits)}`) }
+        return sealOf([bits, ['call', 'self', dup, [v[1]]]])
+    }
     if (inner !== undefined) {
         if (!env.owned) { return no(`seal of ${show(target)}: only the lifetime pass copies a counted ${show(target)}, as seal(t, self.${dup}(unseal(e)))`) }
         if (inner[0] !== 'op' || inner[1] !== 'unseal' || inner[2].length !== 1) {
@@ -673,11 +1119,19 @@ const sealCounted = (checkTerm, env, target, dup, xs) => {
         if (!sub(env, of, target)) { return no(`seal of ${show(target)}: the copy is of ${show(of)}, which ${show(target)} does not hold`) }
         return ok([target, ['op', 'seal', [[bits, ['call', 'self', dup, [[bits, ['op', 'unseal', [v[1]]]]]]]]]])
     }
-    // bits that hold no address
+    // an address-free pack: String short-box or short-BigInt, each type-scoped
     const b = value(checkTerm, env, x)
     if (b[0] === 'error') { return b }
-    return addressless(b[1]) ? sealOf(b[1])
-        : no(`seal of ${show(target)}: a counted ${show(target)} is sealed from a new owner, seal(t, f(…)) or seal(t, or(c, f(…))) where f counts new, or from bits that hold no address, of literals and integers of 16 bits at most joined by or and shl: seal its copy variants, or let the pass copy`)
+    const pack = onlyVariant(env, target, 'string') ? stringPack(b[1])
+        : onlyVariant(env, target, 'bigint') ? shortBigintPack(b[1])
+        : false
+    if (pack) { return sealOf(b[1]) }
+    // A literal outside the carrier used to pass range-addressless then fail
+    // in sealOf; keep that diagnostic ahead of the pack refusal.
+    if (b[1][1][0] === 'lit' && !sub(env, b[1][0], bits)) {
+        return no(`seal of ${show(b[1][0])}: ${show(target)} is made of ${show(bits)}`)
+    }
+    return no(`seal of ${show(target)}: a counted ${show(target)} is sealed from a new owner, seal(t, f(…)) or seal(t, or(c, f(…))) where f counts new, or from an address-free pack (a String short box of branded leaves, or a short BigInt with a normalized sign), or let the pass copy`)
 }
 
 
@@ -769,8 +1223,6 @@ const term = (env, t) => {
         }
         case 'op': {
             const [, name, xs, target] = t
-            // Only the lifetime pass releases a value, in the drop of a counted type that the module defines.
-            if (name === 'release') { return no(`release: only the lifetime pass releases a value, as the argument of its type's drop`) }
             const dup = name === 'seal' && target?.[0] === 'sealed' ? dupHook(env, target) : null
             if (dup !== null) {
                 return sealCounted(term, env, /** @type {Sealed} */ (target), dup, xs)
@@ -778,10 +1230,20 @@ const term = (env, t) => {
             const args = values(term, env, xs)
             if (args[0] === 'error') { return args }
             const types = args[1].map(([x]) => x)
-            const type = name === 'trunc_sat' ? truncType(env, target?.[0] === 'int' ? target : undefined, types)
+            /** @type {Brand | null} */
+            const brand = name === 'code_unit_of' ? ['brand', 'CodeUnit']
+                : name === 'unit7_of' ? ['brand', 'Unit7']
+                : name === 'id6_of' ? ['brand', 'Id6']
+                : null
+            const type = brand !== null ? (args[1].length === 1 ? brandOf(env, brand, args[1][0], xs[0]) : error(`${name} takes one operand, not ${args[1].length}`))
+                : name === 'as' ? asType(env, target, types)
+                : name === 'trunc_sat' ? truncType(env, target?.[0] === 'int' ? target : undefined, types)
                 : name === 'seal' ? sealType(env, target?.[0] === 'sealed' ? target : undefined, types)
+                : name === 'code_at' ? codeAtType(env, target?.[0] === 'code' ? target : undefined, types)
                 : target !== undefined ? error(`${name} takes no range`)
+                : name === 'code_bits' ? codeBitsType(env, types)
                 : name === 'unseal' ? unsealType(env, types)
+                : name === 'release' ? releaseType(env, types)
                 : opType(name, types)
             return type[0] === 'error' ? no(type[1]) : ok([type[1], ['op', name, args[1]]])
         }
@@ -887,6 +1349,7 @@ const term = (env, t) => {
             if (target[0] === 'loop') { return repeat(term, env, label, target[1], e) }
             const v = value(term, env, e)
             if (v[0] === 'error') { return v }
+            if (target[0] === 'open') { return ok([never, ['br', label, v[1]]]) }
             return sub(env, v[1][0], target[1]) ? ok([never, ['br', label, v[1]]])
                 : no(`${label} takes ${show(target[1])}, not ${show(v[1][0])}`)
         }
@@ -927,7 +1390,7 @@ const unsigned = (env, { params, result }) => {
 const shown = ({ params, result }) => `(${params.map(p => `${isOwn(p) ? 'own ' : ''}${p[0]}: ${show(p[1])}`).join(', ')}) -> ${show(result)}`
 
 /** Whether two signatures take the same parameters, each owned or borrowed alike, and answer the same result. @type {(a: Signature, b: Signature) => boolean} */
-const sameShape = (a, b) => a.params.length === b.params.length
+export const sameShape = (a, b) => a.params.length === b.params.length
     && a.params.every((p, k) => equal(p[1], b.params[Number(k)][1]) && isOwn(p) === isOwn(b.params[Number(k)]))
     && equal(a.result, b.result)
 
@@ -957,7 +1420,7 @@ const unbound = (name, { abi, types, constants = [], functions }) => {
         return m === undefined || sameShape(s, m) && (s.fails === true) === (m.fails === true) && s.counts === m.counts && s.returns === m.returns ? []
             : [`${name}.${f} is L0's ${own}.${f}, which is ${marked(m)}, not ${marked(s)}`]
     })
-    return abi !== mine ? `${name} says instructions, so it is L0's ${own}, of ${mine}, not of ${abi}`
+    return abi !== mine && abi !== 'fjs:host' ? `${name} says instructions, so it is L0's ${own}, of ${mine}, not of ${abi}`
         : types.length > 0 || constants.length > 0 ? `${name} says instructions, so it has no types and no constants, which the target would not make`
         : stranger !== undefined ? `${name} says instructions, and ${stranger[0]} is no function of L0's ${own}, which the target binds`
         : unlike[0] ?? null
@@ -1000,7 +1463,7 @@ const unkept = (env, t) => isNever(t) ? 'a constant of never holds no value' : u
 const checkInterface = imports => ([name, iface]) => {
     const { instructions, types, constants = [], functions } = iface
     /** @type {_Env} */
-    const env = { name, locals: empty, labels: empty, functions: empty, imports, constants: empty, own: null, owned: false, body: false }
+    const env = { name, locals: empty, labels: empty, functions: empty, imports, constants: empty, own: null, owned: false, body: false, slot: null, extractsCodeUnits: false }
     const type = twiceIn(types.map(([k]) => k))
     const constant = twiceIn(constants.map(([k]) => k))
     const named = twiceIn(functions.map(([k]) => k))
@@ -1017,6 +1480,48 @@ const checkInterface = imports => ([name, iface]) => {
     }
     const untagged = types.find(([type, { variants, kind }]) => kind !== undefined && !takes(kind, type, false, int(0n, BigInt(variants.length - 1))))
     const half = types.find(([, { dup, drop }]) => (dup === undefined) !== (drop === undefined))
+    const mismatched = types.find(([, { carrier, literal }]) => literal?.encoding !== undefined && carrier !== literal.encoding.carrier)
+    const oversized = types.find(([, { literal }]) => {
+        const encoding = literal?.encoding
+        return encoding?.shortTags.some((tag, units) => tag < 0n || tag >= (1n << 64n)
+            || (units > 0 && (encoding.unitShift < 0n || encoding.unitShift + BigInt(16 * units) > 64n))) === true
+    })
+    // Eight-aligned memory32 address bits the static form ORs with its tag.
+    const literalAddress = 0xFFFF_FFF8n
+    // The emitter ORs each short tag with its UTF-16 units; a shared bit would rewrite a unit.
+    const clashing = types.find(([, { literal }]) => {
+        const encoding = literal?.encoding
+        return encoding?.shortTags.some((tag, units) => {
+            if (units === 0 || encoding.unitShift < 0n || encoding.unitShift + BigInt(16 * units) > 64n) { return false }
+            const field = ((1n << BigInt(16 * units)) - 1n) << encoding.unitShift
+            return (tag & field) !== 0n
+        }) === true
+    })
+    // Every literal form is a fixed tag plus a variable field (UTF-16 units, or the
+    // static address). Two forms collide when their tags agree outside both fields —
+    // short lengths with each other, or a short with the static form (empty `0x100`
+    // and `staticTag: 0` both yield `0x100` at `data_base` `0x100`).
+    const colliding = types.find(([, { literal }]) => {
+        const encoding = literal?.encoding
+        if (encoding === undefined || encoding.unitShift < 0n) { return false }
+        const { shortTags, unitShift, staticTag } = encoding
+        /** @type {readonly (readonly [bigint, bigint])[]} */
+        const forms = [
+            ...shortTags.flatMap((tag, units) => {
+                if (units > 0 && unitShift + BigInt(16 * units) > 64n) { return /** @type {const} */ ([]) }
+                const field = units === 0 ? 0n : ((1n << BigInt(16 * units)) - 1n) << unitShift
+                return /** @type {const} */ ([[tag, field]])
+            }),
+            /** @type {const} */ ([staticTag, literalAddress]),
+        ]
+        return forms.some((a, i) => forms.some((b, j) => j > i && ((a[0] ^ b[0]) & ~(a[1] | b[1])) === 0n))
+    })
+    const wide = types.find(([, { literal }]) => {
+        const tag = literal?.encoding?.staticTag
+        return tag !== undefined && (tag < 0n || tag >= (1n << 64n))
+    })
+    // The static tag must leave the address field free, as each short tag leaves its units.
+    const overlapping = types.find(([, { literal }]) => ((literal?.encoding?.staticTag ?? 0n) & literalAddress) !== 0n)
     const unmaking = types.find(([, { variants, literal }]) => literal !== undefined && !variants.includes(literal.variant))
     const uncounted = types.find(([, { dup, copy }]) => dup === undefined && copy !== undefined)
     const miscopied = types.find(([, { variants, copy = [] }]) => copy.some((v, k) => !variants.includes(v) || copy.indexOf(v) !== k))
@@ -1032,7 +1537,8 @@ const checkInterface = imports => ([name, iface]) => {
         return !(params.length === 1 && word && answers && fails !== true)
     })
     // A function that counts new answers one word of bits, which a seal takes, and does not fail, since the seal's value would be lost.
-    const wordless = functions.find(([, { result, fails, counts }]) => counts === 'new' && !((equal(result, u(64)) || equal(result, u(32))) && fails !== true))
+    const wordless = functions.find(([, { result, fails, counts }]) => counts === 'new' && !(newWord(result) && fails !== true))
+    const rooted = functions.map(([k, f]) => { const why = misrooted(f); return why === null ? null : `${k}: ${why}` }).find(x => x !== null)
     const target = instructions === true ? unbound(name, iface) : null
     return typeof target === 'string' ? target
         : type !== undefined ? `${name}: two types are named ${type}`
@@ -1043,6 +1549,12 @@ const checkInterface = imports => ([name, iface]) => {
         : typeof why === 'string' ? `${name}: ${why}`
         : untagged !== undefined ? `${name}: ${untagged[1].kind} does not answer the tag of ${untagged[0]}, one for each of its variants`
         : half !== undefined ? `${name}: ${half[0]} names ${half[1].dup === undefined ? 'a drop and no dup' : 'a dup and no drop'}, and a counted type names both`
+        : mismatched !== undefined ? `${name}: ${mismatched[0]}'s literal encoding requires an i64 carrier`
+        : oversized !== undefined ? `${name}: ${oversized[0]}'s short literal encoding does not fit i64`
+        : clashing !== undefined ? `${name}: ${clashing[0]}'s short literal tag overlaps its packed units`
+        : colliding !== undefined ? `${name}: ${colliding[0]}'s literal forms collide`
+        : wide !== undefined ? `${name}: ${wide[0]}'s static literal tag does not fit i64`
+        : overlapping !== undefined ? `${name}: ${overlapping[0]}'s static literal tag overlaps the data address`
         : unmaking !== undefined ? `${name}: ${unmaking[0]}'s literals hold ${unmaking[1].literal?.variant}, which is none of its variants`
         : uncounted !== undefined ? `${name}: ${uncounted[0]} names copy variants, and only a counted type has them`
         : miscopied !== undefined ? `${name}: ${miscopied[0]}'s copy variants are its variants, each once`
@@ -1050,7 +1562,8 @@ const checkInterface = imports => ([name, iface]) => {
         : unreturned !== undefined ? `${name}: ${unreturned[0]} gives back ${unreturned[1].returns}, which is no parameter that it owns of the type of its result`
         : silent !== undefined ? `${name}: ${silent[0]} answers never, so it fails, and it does not say that it may`
         : miscounting !== undefined ? `${name}: ${miscounting[0]} counts on bits, so it is dup as (b: u(64)) -> u(64) or drop as (b: u(64)) -> unit, over u(64) or u(32), and does not fail`
-        : wordless !== undefined ? `${name}: ${wordless[0]} counts new, so it answers one word of bits, u(64) or u(32), and does not fail`
+        : wordless !== undefined ? `${name}: ${wordless[0]} counts new, so it answers one word of bits, u(64), u(48) or u(32), and does not fail`
+        : typeof rooted === 'string' ? `${name}: ${rooted}`
         : null
 }
 
@@ -1066,6 +1579,18 @@ const globalOf = (env, t) => {
     if (t[0] !== 'sealed') { return t[0] === 'int' ? (fits(32)(t) ? 'i32' : 'i64') : isFloat(t) ? 'f64' : 'i32' }
     const d = definition(env, t)
     return d[0] === 'ok' ? d[1].carrier : null
+}
+
+/** The `Ref` pairs of the host rename, which the signature and marker checks read back to L0. */
+const refRename = hostRename.filter(([module]) => module === ref[0])
+
+/** The L0 `Ref` name of a host function, or `member` where the name is already `Ref`'s or is no `Ref` function. @type {(member: string) => string} */
+const refName = member => refRename.find(([, , host]) => host === member)?.[1] ?? member
+
+/** The ABI and member that counting-marker agreement treats as one host function. @type {(abi: string, member: string) => readonly [string, string]} */
+const sameHost = (abi, member) => {
+    const named = abi === 'fjs:host' ? refName(member) : member
+    return [named === member ? abi : ref[1].abi, named]
 }
 
 /**
@@ -1114,13 +1639,18 @@ const shared = (env, loaded) => {
     ]
     // Every name of one host function says how it counts on bits alike, so that no unmarked alias calls a counting one outside a hook.
     const alias = marks.flatMap(([name, abi, member, c], j) => {
-        const other = marks.find(([, a, m, x], k) => k < j && a === abi && m === member && x !== c)
+        const [abi0, member0] = sameHost(abi, member)
+        const other = marks.find(([, a, m, x], k) => {
+            const [abi1, member1] = sameHost(a, m)
+            return k < j && abi0 === abi1 && member0 === member1 && x !== c
+        })
         return other === undefined ? [] : [`the functions ${other[0]}, which counts ${other[3]}, and ${name}, which counts ${c}, are both the import ${member} of ${abi}, and its names count on bits alike`]
     })
     // A function that is one of NaNVM's own in L0's Ref has Ref's signature, as NaNVM's host exports it.
-    const unlike = imports.flatMap(([module, { abi, functions }]) => abi !== ref[1].abi ? [] : functions.flatMap(([member, s]) => {
-        const r = ref[1].functions.find(([k]) => k === member)?.[1]
-        return r === undefined || sameShape(s, r) ? [] : [`${module}.${member} is the import ${member} of ${abi}, which L0's ${ref[0]}.${member} declares as ${shown(r)}, not ${shown(s)}`]
+    const unlike = imports.flatMap(([module, { abi, functions }]) => abi !== ref[1].abi && abi !== 'fjs:host' ? [] : functions.flatMap(([member, s]) => {
+        const named = refName(member)
+        const r = ref[1].functions.find(([k]) => k === named)?.[1]
+        return r === undefined || sameShape(s, r) ? [] : [`${module}.${member} is the import ${member} of ${abi}, which L0's ${ref[0]}.${named} declares as ${shown(r)}, not ${shown(s)}`]
     }))
     const cs = imports.flatMap(([module, { abi, constants = [] }]) => constants.map(([member, t]) => /** @type {const} */ ([`${module}.${member}`, abi, member, globalOf(env, t)])))
     /** What a module does that the loader gives it the import `member` of `abi` for, or `null` where it gives none. @type {(abi: string, member: string) => string | null} */
@@ -1167,7 +1697,10 @@ const unscoped = (env, imports, functions, locals, results, loaded = imports) =>
     const interfaces = imports.map(([name]) => name)
     const imported = interfaces.find((k, j) => interfaces.indexOf(k) !== j || k === 'self')
     const names = functions.map(([name]) => name)
-    const twice = names.find((k, j) => names.indexOf(k) !== j)
+    // A lowering asks for the type of each term that it makes over the same thousands of functions, so the
+    // common case, distinct names, is one pass, and the repeated name is looked for only where there is one.
+    const distinct = Object.keys(Object.fromEntries(names.map(k => [k, 0]))).length === names.length
+    const twice = distinct ? undefined : names.find((k, j) => names.indexOf(k) !== j)
     const iface = imports.map(checkInterface(env.imports)).find(x => x !== null)
     const field = shared(env, loaded)
     const signature = functions.map(([name, s]) => {
@@ -1186,9 +1719,11 @@ const unscoped = (env, imports, functions, locals, results, loaded = imports) =>
 }
 
 /** A function whose signature the checker took: a body of its result's type, with its inline hint, which the passes after the checker read. @type {(functions: OrderedMap<Signature>, imports: OrderedMap<Interface>, constants: OrderedMap<Type>, own: string | null, owned: boolean) => (entry: readonly [string, FunctionOf<Term>]) => Result<readonly [string, FunctionOf<Typed>], string>} */
-const checkFn = (functions, imports, constants, own, owned) => ([name, { params, result, body, inline, counts }]) => {
+const checkFn = (functions, imports, constants, own, owned) => ([name, { params, result, body, inline, counts, slot, root, extractsCodeUnits }]) => {
+    const rootWhy = misrooted({ params, result, ...(root === undefined ? {} : { root }) })
+    if (rootWhy !== null) { return error(`${name}: ${rootWhy}`) }
     /** @type {_Env} */
-    const env = { name, locals: localsOf(params), labels: label_('return', ['block', result])(empty), functions, imports, constants, own, owned, body: true }
+    const env = { name, locals: localsOf(params), labels: label_('return', ['block', result])(empty), functions, imports, constants, own, owned, body: true, slot: slot ?? null, extractsCodeUnits: extractsCodeUnits === true }
     const b = term(env, body)
     if (b[0] === 'error') { return b }
     // `counts` stays with the typed function: a linked Heap.alloc that counts
@@ -1199,6 +1734,9 @@ const checkFn = (functions, imports, constants, own, owned) => ([name, { params,
         body: b[1],
         ...(inline === undefined ? {} : { inline }),
         ...(counts === undefined ? {} : { counts }),
+        ...(slot === undefined ? {} : { slot }),
+        ...(root === undefined ? {} : { root }),
+        ...(extractsCodeUnits === undefined ? {} : { extractsCodeUnits }),
     }])
         : error(`${name}: the body is ${show(b[1][0])}, not ${show(result)}`)
 }
@@ -1212,99 +1750,11 @@ const checkFn = (functions, imports, constants, own, owned) => ([name, { params,
  */
 const checkConstant = (functions, imports, constants, own, owned) => ([name, { type, value: e }]) => {
     /** @type {_Env} */
-    const env = { name, locals: empty, labels: empty, functions, imports, constants, own, owned, body: false }
+    const env = { name, locals: empty, labels: empty, functions, imports, constants, own, owned, body: false, slot: null, extractsCodeUnits: false }
     const v = value(term, env, e)
     if (v[0] === 'error') { return v }
     return sub(env, v[1][0], type) ? ok([name, { type, value: v[1] }])
         : error(`${name}: the value is ${show(v[1][0])}, not ${show(type)}`)
-}
-
-// the order of the constants
-
-/** The names of `a`, then those of `b` that `a` does not have. @type {(a: readonly string[], b: readonly string[]) => readonly string[]} */
-const union = (a, b) => [...a, ...b.filter(x => !a.includes(x))]
-
-/**
- * The kind that a typed `match` calls, by its interface and its name, or
- * `null` where it calls none: a `match` of a sealed type tests a tag where
- * an arm before its last takes a variant, as the emitter writes it.
- *
- * @type {(imports: OrderedMap<Interface>, t: TypedTerm) => readonly [string, string] | null}
- */
-const kindCall = (imports, t) => {
-    if (t[0] !== 'match' || t[1][0][0] !== 'sealed' || t[2].slice(0, -1).every(([vs]) => vs.length === 0)) { return null }
-    const [, module, name] = t[1][0]
-    return [module, assertNotNullish(assertNotNullish(assertNotNullish(at(module)(imports)).types.find(([k]) => k === name))[1].kind)]
-}
-
-/**
- * The module's constants that a typed term reads itself, and the module's
- * functions that it calls, each once. A `call_ref` of a known `code(f)`
- * counts as a call of `f`; `code(f)` alone does not. A `match` of a type
- * that the module defines, `own`, calls its kind where it tests a tag.
- *
- * @type {(imports: OrderedMap<Interface>, own: string | null) => (x: Typed) => readonly [readonly string[], readonly string[]]}
- */
-const uses = (imports, own) => ([, t]) => {
-    const known = t[0] === 'call_ref' && t[1][1][0] === 'code' ? t[1][1][1] : null
-    const kind = kindCall(imports, t)
-    /** @type {readonly [readonly string[], readonly string[]]} */
-    const start = t[0] === 'constant' && t[1] === 'self' ? [[t[2]], []]
-        : t[0] === 'call' && t[1] === 'self' ? [[], [t[2]]]
-        : known !== null ? [[], [known]]
-        : kind !== null && kind[0] === own ? [[], [kind[1]]]
-        : [[], []]
-    return inside(t).reduce(([cs, fs], x) => {
-        const [c, f] = uses(imports, own)(x)
-        return [union(cs, c), union(fs, f)]
-    }, start)
-}
-
-/** Whether a typed term has a `call_ref` whose callee is not a known `code(f)`. @type {(x: Typed) => boolean} */
-const unresolvedCallRef = ([, t]) =>
-    (t[0] === 'call_ref' && t[1][1][0] !== 'code') || inside(t).some(unresolvedCallRef)
-
-/**
- * The module's constants that each function reads, itself or through the
- * functions that it calls: what its body reads, then what those read, again
- * until no function reads more.
- *
- * @type {(direct: readonly (readonly [string, readonly [readonly string[], readonly string[]]])[]) => OrderedMap<readonly string[]>}
- */
-const readings = direct => {
-    /** @type {(current: OrderedMap<readonly string[]>) => OrderedMap<readonly string[]>} */
-    const grow = current => {
-        /** @type {(f: string) => readonly string[]} */
-        const of = f => assertNotNullish(at(f)(current))
-        const next = fromEntries(direct.map(([f, [, fs]]) => /** @type {const} */ ([f, fs.reduce((r, g) => union(r, of(g)), of(f))])))
-        return direct.every(([f]) => assertNotNullish(at(f)(next)).length === of(f).length) ? current : grow(next)
-    }
-    return grow(fromEntries(direct.map(([f, [cs]]) => /** @type {const} */ ([f, cs]))))
-}
-
-/**
- * Why `init` may not evaluate the constants in their order, or `null` where
- * it may: the term of each reads only the constants before it, itself or
- * through the functions that it calls.
- *
- * @type {(imports: OrderedMap<Interface>, own: string | null, constants: readonly (readonly [string, ConstantOf<Typed>])[], functions: readonly (readonly [string, FunctionOf<Typed>])[]) => string | null}
- */
-const unordered = (imports, own, constants, functions) => {
-    const all = functions.map(([f]) => f)
-    // An unresolved code value may run any function: in an initializer and in
-    // any function body, take every function as a callee so readings grow.
-    /** @type {(x: Typed) => readonly [readonly string[], readonly string[]]} */
-    const deps = x => {
-        const [cs, fs] = uses(imports, own)(x)
-        return [cs, unresolvedCallRef(x) ? all : fs]
-    }
-    const reading = readings(functions.map(([f, { body }]) => /** @type {const} */ ([f, deps(body)])))
-    const names = constants.map(([k]) => k)
-    return constants.map(([k, { value: e }], j) => {
-        const [cs, fs] = deps(e)
-        const late = fs.reduce((r, f) => union(r, assertNotNullish(at(f)(reading))), cs).find(c => names.indexOf(c) >= j)
-        return late === undefined ? null : `${k}: ${late} is read before init evaluates it`
-    }).find(x => x !== null) ?? null
 }
 
 // the effect
@@ -1401,6 +1851,71 @@ const misplaced = imports => {
     return walk
 }
 
+/**
+ * The code types that a typed term keeps as an index with `code_bits`, and
+ * those that it makes again with `code_at`, each as often as it does.
+ *
+ * @type {(x: Typed) => readonly [readonly Type[], readonly Type[]]}
+ */
+const coded = ([type, t]) => {
+    /** @type {readonly [readonly Type[], readonly Type[]]} */
+    const start = t[0] === 'op' && t[1] === 'code_bits' ? [[t[2][0][0]], []]
+        : t[0] === 'op' && t[1] === 'code_at' ? [[], [type]]
+        : [[], []]
+    return inside(t).reduce(([ks, ms], x) => {
+        const [k, m] = coded(x)
+        return [[...ks, ...k], [...ms, ...m]]
+    }, start)
+}
+
+/** Whether a function of an interface that a module imports answers a code. @type {(imports: readonly (readonly [string, Interface])[]) => boolean} */
+const answersCode = imports => imports.some(([, { functions }]) => functions.some(([, { result }]) => result[0] === 'code'))
+
+/** Whether an interface that a module imports gives it a code: a function that answers one, or a constant of a code type. @type {(imports: readonly (readonly [string, Interface])[]) => boolean} */
+const givesCode = imports => answersCode(imports) || imports.some(([, { constants }]) => (constants ?? []).some(([, t]) => t[0] === 'code'))
+
+/**
+ * Whether a typed term makes a code with `code_at` anywhere but as the callee
+ * of `call_ref` or an argument of an import, the places where `placed` says
+ * it may be, and an import only while `kept` is false: while no import that
+ * the module calls answers a code. Elsewhere it could reach `code_bits`,
+ * which would then keep the very type that it makes as the module's own:
+ * directly, through a function of the module, or through an import, which
+ * may keep what it takes and answer it later.
+ *
+ * @type {(kept: boolean) => (x: Typed, placed: boolean) => boolean}
+ */
+const strayCodeAt = kept => {
+    /** @type {(x: Typed, placed: boolean) => boolean} */
+    const stray = ([, t], placed) =>
+        t[0] === 'op' && t[1] === 'code_at' && !placed
+        || (t[0] === 'call_ref' ? stray(t[1], true) || t[2].some(x => stray(x, false))
+            : t[0] === 'call' && t[1] !== 'self' ? t[3].some(x => stray(x, !kept))
+            : inside(t).some(x => stray(x, false)))
+    return stray
+}
+
+/**
+ * Why a module may not make the code types that it makes with `code_at`, or
+ * `null` where it may: each is the very type of a code value that the module
+ * keeps as its index with `code_bits`, and each code that `code_at` makes is
+ * called with `call_ref` or, while no import answers a code, given to an
+ * import, so that no `code_bits` keeps it. `call_indirect` checks only the WASM signature, which tells no `f64c`
+ * from an `f64`, no owned parameter from a borrowed one and no sealed type
+ * from another of its carrier, so the IR type that an index makes again is
+ * the one it was kept as.
+ *
+ * @type {(imports: readonly (readonly [string, Interface])[], terms: readonly Typed[]) => string | null}
+ */
+const uncoded = (imports, terms) => {
+    const answers = answersCode(imports)
+    const [kept, made] = terms.map(coded).reduce(([ks, ms], [k, m]) => [[...ks, ...k], [...ms, ...m]], [/** @type {readonly Type[]} */ ([]), /** @type {readonly Type[]} */ ([])])
+    const stray = made.find(t => !kept.some(k => equal(k, t)))
+    return stray !== undefined ? `code_at of ${show(stray)}: the module keeps no code value of that type as its index with code_bits, and code_at makes only such a type`
+        : terms.some(x => strayCodeAt(answers)(x, false)) ? 'code_at: a code that code_at makes is only called with call_ref or given to an import while no import answers a code, so that no code_bits keeps its type'
+        : null
+}
+
 /** A function's effect, written beside it. @type {(fails: readonly string[]) => (entry: readonly [string, FunctionOf<Typed>]) => readonly [string, CheckedFn]} */
 const withEffect = fails => ([name, f]) => [name, { ...f, fails: fails.includes(name) }]
 
@@ -1493,6 +2008,26 @@ const misinlined = m => {
 }
 
 /**
+ * Why a module's slot marks are wrong, or `null`: a slot function is
+ * `store`, `load` or `drop`, of a module that defines a counted type, whose
+ * forms the checker takes only in it, and it is not inline always, since
+ * the inline pass would write those forms into a function that no mark
+ * names.
+ *
+ * @type {(m: Module, own: string | null) => string | null}
+ */
+const misslotted = (m, own) => {
+    const marked = m.functions.filter(([, f]) => f.slot !== undefined)
+    const strange = marked.find(([, { slot }]) => slot !== 'store' && slot !== 'load' && slot !== 'drop')
+    const counted = (m.defines?.types ?? []).some(([, { dup, drop }]) => dup !== undefined && drop !== undefined)
+    const always = marked.find(([, { inline }]) => inline === 'always')
+    return strange !== undefined ? `${strange[0]}: a slot function is store, load or drop, not ${/** @type {unknown} */ (strange[1].slot)}`
+        : marked.length > 0 && (own === null || !counted) ? `${marked[0][0]}: a slot function is of a module that defines a counted type`
+        : always !== undefined ? `${always[0]} is inline always and a slot function, whose forms no other function may hold`
+        : null
+}
+
+/**
  * A module's stage, checked: the plain stage, or the owned one, which the
  * lifetime pass writes and where alone the pass's forms for a counted type
  * that the module defines stand. See `checkPlain`.
@@ -1507,14 +2042,14 @@ const checkStage = (m, owned) => {
     const constants = fromEntries(declared.map(([k, { type }]) => /** @type {const} */ ([k, type])))
     const own = definedBy(m)
     /** @type {_Env} */
-    const env = { name: '', locals: empty, labels: empty, functions, imports, constants, own, owned, body: false }
+    const env = { name: '', locals: empty, labels: empty, functions, imports, constants, own, owned, body: false, slot: null, extractsCodeUnits: false }
     const mine = own === null ? null : misdefined(m, own)
     // The types that the module defines, as an interface's checks see them: their hooks are the module's own, over bits, which `misdefined` checks.
     const plainTypes = own === null ? [] : assertNotNullish(m.defines).types.map(([k, { variants, kind, carrier, literal }]) => /** @type {const} */ ([k, { variants, carrier, ...(kind === undefined ? {} : { kind }), ...(literal === undefined ? {} : { literal }) }]))
     const scoped = own === null ? interfaces : interfaces.map(([k, i]) => /** @type {const} */ ([k, k === own ? { ...i, types: plainTypes } : i]))
     // The loader links what the module imports, and the makers of the literals of the types that it defines, but none of its own functions.
     const loaded = own === null ? m.imports : [...m.imports, /** @type {const} */ ([own, { abi: own, types: plainTypes, functions: [] }])]
-    const why = mine ?? unscoped(env, scoped, m.functions, [], [], loaded) ?? misinlined(m)
+    const why = mine ?? unscoped(env, scoped, m.functions, [], [], loaded) ?? misinlined(m) ?? misslotted(m, own)
     const names = m.functions.map(([name]) => name)
     const missing = m.exports.find(k => !names.includes(k))
     const again = twiceIn(m.exports)
@@ -1533,8 +2068,10 @@ const checkStage = (m, owned) => {
     if (typed[0] === 'error') { return typed }
     const values = okList(declared.map(checkConstant(functions, imports, constants, own, owned)))
     if (values[0] === 'error') { return values }
-    const late = unordered(imports, own, values[1], typed[1])
+    const late = unordered(imports, own, givesCode(m.imports), values[1], typed[1])
     if (late !== null) { return error(late) }
+    const forged = uncoded(m.imports, [...values[1].map(([, { value }]) => value), ...typed[1].map(([, { body }]) => body)])
+    if (forged !== null) { return error(forged) }
     const fails = failing(imports, own, typed[1])
     // The pass writes the hooks after the effects are inferred, so a hook that may fail would be a failure that no function declares.
     const failingHook = own === null ? undefined : assertNotNullish(m.defines).types
@@ -1563,7 +2100,7 @@ const checkStage = (m, owned) => {
         if (counts === undefined) { return false }
         if (counts !== 'new') { return true }
         if (name !== 'heap.alloc') { return true }
-        return !((equal(result, u(64)) || equal(result, u(32))) && mayFail !== true)
+        return !(newWord(result) && mayFail !== true)
     })
     if (miscounted !== undefined) {
         const [name, { counts }] = miscounted
@@ -1571,7 +2108,7 @@ const checkStage = (m, owned) => {
             ? `${name} counts ${counts}, so only an interface function does`
             : name !== 'heap.alloc'
                 ? `${name} counts new, so only heap.alloc does`
-                : `${name} counts new, so it answers one word of bits, u(64) or u(32), and does not fail`)
+                : `${name} counts new, so it answers one word of bits, u(64), u(48) or u(32), and does not fail`)
     }
     return ok({ imports: m.imports, ...(m.defines === undefined ? {} : { defines: m.defines }), constants: values[1], functions: checked, exports: m.exports })
 }
@@ -1607,6 +2144,51 @@ export const check = m => {
 }
 
 /**
+ * The checker's view of a producer's scope: why its interfaces, functions
+ * and locals do not hold together, or `null`, and its environment, whose
+ * labels are `return`, which takes the function's result, then the scope's
+ * own.
+ *
+ * @type {(scope: Scope) => readonly [string | null, _Env]}
+ */
+const scopeEnv = scope => {
+    const name = assertNotNullish(entry(scope, 'name'))
+    const { locals, result, functions, imports, constants = [], labels = [] } = scope
+    const results = result === undefined ? [] : [result]
+    const returned = result === undefined ? empty : label_('return', ['block', result])(empty)
+    /** @type {_Env} */
+    const env = {
+        name,
+        locals: localsOf(locals),
+        labels: labels.reduce((m, [k, l]) => label_(k, l)(m), returned),
+        functions: fromEntries(functions),
+        imports: fromEntries(imports),
+        constants: fromEntries(constants),
+        own: null,
+        owned: false,
+        body: false,
+        slot: null,
+        extractsCodeUnits: false,
+    }
+    const why = unscoped(env, imports, functions, locals.map(([, x]) => x), [...results, ...constants.map(([, x]) => x)])
+    return [why, env]
+}
+
+/** A term checked where it stands in a producer's scope. @type {(scope: Scope) => (t: Term) => Result<Typed, string>} */
+const scopeCheck = scope => {
+    const [why, env] = scopeEnv(scope)
+    return t => why !== null ? error(why) : term(env, t)
+}
+
+/**
+ * The types of the values that the `br`s to `label` in a typed term give,
+ * in their order.
+ *
+ * @type {(label: string) => (t: Typed) => readonly Type[]}
+ */
+const brsTo = label => ([, t]) => [...t[0] === 'br' && t[1] === label ? [t[2][0]] : [], ...inside(t).flatMap(brsTo(label))]
+
+/**
  * The type of a term where it stands in a function or a constant, or why
  * the checker refuses it there: for a producer that picks an operator by
  * the types of its operands, as the lowering from FAST does for `-` and
@@ -1616,25 +2198,38 @@ export const check = m => {
  * @type {(scope: Scope) => (t: Term) => Result<Type, string>}
  */
 export const typeOf = scope => {
-    const name = assertNotNullish(entry(scope, 'name'))
-    const { locals, result, functions, imports, constants = [] } = scope
-    const results = result === undefined ? [] : [result]
-    /** @type {_Env} */
-    const env = {
-        name,
-        locals: localsOf(locals),
-        labels: result === undefined ? empty : label_('return', ['block', result])(empty),
-        functions: fromEntries(functions),
-        imports: fromEntries(imports),
-        constants: fromEntries(constants),
-        own: null,
-        owned: false,
-        body: false,
-    }
-    const why = unscoped(env, imports, functions, locals.map(([, x]) => x), [...results, ...constants.map(([, x]) => x)])
+    const check = scopeCheck(scope)
     return t => {
-        if (why !== null) { return error(why) }
-        const r = term(env, t)
+        const r = check(t)
         return r[0] === 'error' ? r : ok(r[1][0])
     }
 }
+
+/**
+ * The types that the `br`s of a term to the open label `label` of its
+ * scope give, then the term's own: what a producer joins into the type of
+ * the `block` of that label that it puts around the term
+ * ({@link joinTypes}).
+ *
+ * @type {(scope: Scope) => (t: Term, label: string) => Result<readonly Type[], string>}
+ */
+export const exitTypes = scope => {
+    const check = scopeCheck(scope)
+    return (t, label) => {
+        const r = check(t)
+        return r[0] === 'error' ? r : ok([...brsTo(label)(r[1]), r[1][0]])
+    }
+}
+
+/**
+ * The narrowest type that holds every type of a list, as the arms of a
+ * `match` are joined, or `null` where none does.
+ *
+ * @type {(scope: Scope) => (types: readonly Type[]) => Type | null}
+ */
+export const joinTypes = scope => types => {
+    const env = scopeEnv(scope)[1]
+    return types.length === 0 ? never : joinAll(env, types)
+}
+
+

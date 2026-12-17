@@ -14,8 +14,8 @@ import { rustMarkedPath } from './page/module.f.js'
 import { rust } from '../../ci/config/module.f.js'
 import { nameOf } from '../../types/object/name/module.f.js'
 
-/** @type {(samples: Dir) => Dir} */
-const at = samples => ({ 'fjs': { 'nanvm': { 'demos': samples } } })
+/** The samples, and the runtime each compiled sample carries what it uses of. @type {(samples: Dir) => Dir} */
+const at = samples => ({ 'fjs': { 'nanvm': { 'demos': samples }, 'js': { 'runtime': { 'module.f.js': [utf8('export const statics = {}; export const runtime = {};')] } } } })
 
 /** Two samples, and a directory that is not one. @type {Dir} */
 const root = at({
@@ -44,32 +44,32 @@ export const proof = {
         '/// Loads the `a` sample.',
         '#[unsafe(no_mangle)]',
         'pub extern "C" fn a() -> i32 {',
-        '    crate::export(a::module::<nanvm_lib::naive::Naive>)',
+        '    crate::export(a::module)',
         '}',
         '',
         '/// Loads the `b` sample.',
         '#[unsafe(no_mangle)]',
         'pub extern "C" fn b() -> i32 {',
-        '    crate::export(b::module::<nanvm_lib::naive::Naive>)',
+        '    crate::export(b::module)',
         '}',
         '',
     ].join('\n')),
     // A function sample's calls are a test, each call a statement.
-    tests: () => assertEq(modules([{ name: 'f', directory: 'f', calls: [[1, ['returned', '3']], [-0.5, ['threw', '"x"']]] }]).split('\n').slice(-13).join('\n'), [
+    tests: () => assertEq(modules([{ name: 'f', directory: 'f', calls: [[1, ['returned', '3']], [-0.5, ['threw', '"x"']]] }]).split('\n').slice(-11).join('\n'), [
         '/// The calls each function sample lists, each answered as JavaScript answers it.',
         '#[cfg(test)]',
         'mod tests {',
-        '    use nanvm_lib::naive::Naive;',
-        '',
         '    #[test]',
         '    fn f() {',
-        '        let entry = crate::load(super::f::module::<Naive>).unwrap();',
+        '        let entry = crate::load(super::f::module).unwrap();',
         '        crate::assert_call(&entry, 1.0, Ok("3"));',
         '        crate::assert_call(&entry, -0.5, Err("\\"x\\""));',
         '    }',
         '}',
         '',
     ].join('\n')),
+    // A blank line parts two tests, and none opens the block.
+    testsApart: () => assert(modules([{ name: 'f', directory: 'f', calls: [] }, { name: 'g', directory: 'g', calls: [] }]).endsWith('mod tests {\n    #[test]\n    fn f() {\n        let entry = crate::load(super::f::module).unwrap();\n    }\n\n    #[test]\n    fn g() {\n        let entry = crate::load(super::g::module).unwrap();\n    }\n}\n')),
     f64Literal: () => assertEq([1, -42.5, 0].map(f64Literal).join(' '), '1.0 -42.5 0.0'),
     // Arguments wider than `rustfmt`'s 60 characters, one a line.
     callStatement: () => {
@@ -144,9 +144,8 @@ case "$(rustc --version)" in
 *) echo "nanvm/demos/wasm/ is built with Rust ${rust}, not $(rustc --version): run ./dev.sh sh ./nanvm/demos/gen.build.sh" >&2; exit 1 ;;
 esac
 cargo build -p nanvm-demos --release --target wasm32-unknown-unknown
-cargo build -p nanvm-l0-wasm --release --target wasm32-unknown-unknown
-node ./fjs/module.mjs run ./fjs/nanvm/demos/publish/module.f.js target/wasm32-unknown-unknown/release/nanvm_demos.wasm nanvm/demos/wasm/nanvm_demos.wasm nanvm/demos/wasm a b
-node ./fjs/module.mjs run ./fjs/nanvm/demos/marked/module.f.js
+node ./fjs/fjs-preview.mjs run ./fjs/nanvm/demos/publish/module.f.js target/wasm32-unknown-unknown/release/nanvm_demos.wasm nanvm/demos/wasm/nanvm_demos.wasm nanvm/demos/wasm a b
+node ./fjs/fjs-preview.mjs run ./fjs/nanvm/demos/marked/module.f.js
 node ./fjs/nanvm/demos/ir/emit.mjs
 `)
     },

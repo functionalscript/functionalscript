@@ -330,7 +330,7 @@ export const proof = {
         assert(!text.includes('no such hash'))
         // The way out is the CLI, named with this hash, and never the
         // server's store path.
-        assert(text.includes(`npx functionalscript cas get ${hash} <path>`), text)
+        assert(text.includes(`npx --package=functionalscript fjs-preview cas get ${hash} <path>`), text)
         // …and says where to run it: the CLI reads its own account's store,
         // so the same command in a client shell over `ssh` reads another one.
         assert(text.includes('where this server runs'), text)
@@ -650,7 +650,7 @@ export const proof = {
         assert(textOf(resp).includes('too large or malformed'))
         // The way out is the CLI, with where to run it: the CLI reads its own
         // account's store, so run anywhere else it stores into another one.
-        assert(textOf(resp).includes('npx functionalscript cas add <path>` where this server runs'), textOf(resp))
+        assert(textOf(resp).includes('npx --package=functionalscript fjs-preview cas add <path>` where this server runs'), textOf(resp))
     },
 
     // Exactly maxLengthBytes (131,072) ASCII bytes — tryUtf8 returns a non-null

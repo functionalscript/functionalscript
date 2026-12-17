@@ -1,7 +1,5 @@
 # Objects
 
-**Status:** implemented
-
 ```js
 export default {
     a: "hello",
@@ -60,7 +58,7 @@ So, unlike an [array's spread](../arrays/README.md#spread), copying these proper
 throws; evaluating the operand still may. A function contributes nothing:
 `export default { ...(() => 1) };` writes `{}` as JSON and
 `export default {};` as DataJS. Graph outputs preserve the spread
-([output](../../command-line/output.md)). A
+([output](../../command-line/output/README.md)). A
 copied `__proto__` key is an ordinary own property, as JavaScript's
 `CreateDataProperty` makes it: `{ ...{ ['__proto__']: 1 } }` owns a
 property named `__proto__` and has no new prototype
@@ -83,7 +81,7 @@ gives `undefined` from both. `{ x: 1, x: undefined }.x` is `undefined`, and
 `{ x: undefined, y: 2, x: 3 }` has the keys `x` and `y`, in that order. A
 DataJS or FunctionalScript output writes the member, `{"x":undefined}`; a
 `.json` output refuses it rather than drop it the way `JSON.stringify` does
-([output](../../command-line/output.md)).
+([output](../../command-line/output/README.md)).
 
 ## Property Keys
 
@@ -105,11 +103,7 @@ and `$`, not starting with a digit — and may be a reserved word, `{ if: 1 }`,
 as it may in JavaScript. A key no identifier spells is written as a string:
 `{ "é": 1 }`, `{ "a-b": 1 }`.
 
-Any other value in the brackets is a **computed key**. `sergey-shandar`
-approved the design in
-[#2828](https://github.com/functionalscript/functionalscript/pull/2828#issuecomment-6111260970),
-as [DESIGN.md §12](../../../doc/DESIGN.md#new-language-features-start-with-a-todo)
-requires. The key is evaluated where the object is built — after the
+Any other value in the brackets is a **computed key**. The key is evaluated where the object is built — after the
 members before it and before its own value, as JavaScript evaluates a
 literal — and converted to a property key as JavaScript's `ToPropertyKey`
 converts it: a string is the key, and every other value is the string it
@@ -127,7 +121,7 @@ A computed key that is a constant is that constant: `{ ["a"]: 1 }` and
 `const k = 'a'; export default { [k]: 1 };`, `k` being the literal it is
 bound to. The graph outputs write a key that is no constant string in
 brackets, as it was read, `{ [i]: 3 }` and `{ [0]: 1 }`; the value outputs
-write the key the value has, `{ "0": 1 }` ([output](../../command-line/output.md)).
+write the key the value has, `{ "0": 1 }` ([output](../../command-line/output/README.md)).
 
 A key may be any name, including one a built-in prototype gives a value:
 `{ constructor: 1, toString: 2, push: 3 }` is an object that owns those three
@@ -174,16 +168,15 @@ actually named `__proto__`. The [shorthand](#objects) `{ __proto__ }` is the
 other way, and denotes the same own property, as it does in JavaScript, where
 the prototype rule names the keyed spellings alone.
 
-FunctionalScript has no prototype chains at run time
-([property-accessor](../../todo/2330-property-accessor.md)), so a spelling whose
+FunctionalScript has no prototype chains at run time, so a spelling whose
 only meaning is "assign a prototype" has no meaning to give. Rejecting it is
 the whitelist principle rather than a special case, and it keeps principle 2:
 a module means on the FunctionalScript VM what it means on any other
 JavaScript engine.
 
 A value may still carry a `__proto__` property; what a module cannot do is
-*read* it with `o.__proto__`, which is a separate rule of
-[property-accessor](../../todo/2330-property-accessor.md).
+*read* it with `o.__proto__`, which
+[property access](../../property-access/README.md) refuses.
 
 ### The one key the two languages read differently
 
@@ -223,21 +216,14 @@ JSON already round-trips, and the bracketed form is not JSON at all.
 
 ## Examples
 
-The compiler demo offers the programs `objects` in [`module.f.js`](../module.f.js), each with its real output.
-
-The demo on this page runs [`sample.f.js`](./sample.f.js), this page's
-example as a function of one number — an object literal with an identifier
-key, a string key and a computed key — with every output `fjs compile` makes
-of it: the expression graph (EDAG), the Rust and the WebAssembly that Rust
-builds to. Its Run button calls the default export with `1` and `2`, as
-JavaScript and as WebAssembly, and shows what each call returned or threw.
-
 ```js
 export default (...a) => {
     const o = { a: "hello", "b": a[0], ["c"]: [1, 2] };
     return Object.entries(o).length + o.b;
 };
 ```
+
+Called with `1` it returns `4`; called with `2`, `5`.
 
 ## Reference
 

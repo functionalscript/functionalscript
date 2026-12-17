@@ -93,6 +93,14 @@ module's bindings are: a function that the table names is a `call` of
 module does not export is inlined in its turn. L1's `stringIndex` reads
 `digit` so.
 
+An inlined call follows JavaScript in its arguments from the function's
+`length` on. A parameter past the `length`, one with a default, that the
+call gives no argument for is `undefined`, and an argument past the
+parameters is lowered where it stands and stands for none of them. A
+function does not say whether its source wrote a parameter that nothing
+reads, so `(a, b = undefined) => a` is `a => a` here, and `g(a, a)` is a
+call of either. Fewer arguments than the `length` are refused.
+
 A function that calls itself, by its own name or through others, would be
 inlined forever, so it is refused; normalized FAST has already made a loop
 of one that calls itself in its tail. The other reading of the slice, a
@@ -208,10 +216,12 @@ fn f(a: f64) -> f64 =
         if lt(#0, a) then br L0 { #0: add(#0, 1.0) } else #0
 ```
 
-Normalized FAST keeps the variables of a loop of more than one in an
-array that it reads by index, `s[0]`, so such a loop is refused: an array
-holds values of `any` only, where a counter is a number. A record of them, as
-`stringIndex` keeps, is one variable.
+A loop of more than one variable has a parameter for each, and the code after
+it is where the loop ends. Where normalized FAST answers that code with the
+variables in an array that it reads by index, `s[0]`, as it does after a loop
+of two breaks, the loop is refused: an array holds values of `any` only, where
+a counter is a number. A record of them, as `stringIndex` keeps, is one
+variable.
 
 ## The L0 view
 
@@ -393,6 +403,8 @@ const program = unwrap(lower({}, { ...l1Runtime(errors), l1 })(fast, imports))
 | --- | --- |
 | `a + b`, `a - b`, `a * b`, `a / b` of operands that the IR's operators do not take, a value of `any` or a float and a boolean | `l1.add`, `l1.subtract`, `l1.multiply`, `l1.divide` of them, each float or boolean boxed by `from_f64` or `from_bool` |
 | `a % b`, `a >> b`, `a & b` of operands that are not two floats | `l1.remainder`, `l1.shiftRight`, `l1.bitwiseAnd` of them, boxed the same way |
+| `a \| b`, `a ^ b`, `a << b`, `a >>> b`, `~x` of operands that are not floats | `l1.bitwiseOr`, `l1.bitwiseXor`, `l1.shiftLeft`, `l1.unsignedShiftRight`, `l1.bitwiseNot` of them, boxed the same way |
+| `a ** b` | `l1.exponentiate` of them, boxed the same way: exact cases only, else it throws |
 | `Number(x)`, `String(x)` and a template literal's values, in a program, of a value that is not already a float or a string | `l1.number(x)`, `l1.toString(x)` ; refused for a function that the program makes, which has no text yet |
 | a call of a function of the module that calls itself, not last, and that the module does not export | a call of `#h0`, `#h1`, …, a function of the IR of `any` alone that no export names |
 | `a < b`, `a <= b`, `a > b`, `a >= b` of such operands | `l1.lessThan`, `l1.lessThanOrEqual`, `l1.greaterThan`, `l1.greaterThanOrEqual`, `a` still first |
@@ -475,9 +487,10 @@ builder behind, a native row other than `bigintEquals` and
 `numberRemainder`, a constant of a record, a read of a constant before its
 definition, outside a program, an exported function that the table does not
 name, which a lowered function or constant calls, a function as a value but a callback of
-`buildArray`, a function that calls itself or whose call
-gives another number of arguments than it takes, a loop of more than one
-variable, a loop parameter of an integer range, in a record too, a `break`
+`buildArray`, a function that calls itself, a call that gives a function
+of the table another number of arguments than it takes or one that is
+inlined fewer than its `length`, a loop whose variables
+reach the code after it in an array, a loop parameter of an integer range, in a record too, a `break`
 that does not end its loop's body, a `return` inside a loop or before the
 end of a function that is inlined, an entry of an object that is not a name
 and its value, such as a spread, a member read of anything but a name,
@@ -490,7 +503,7 @@ that is a number or a boolean, a spread in an array, an object or the
 arguments of a call outside a program, a rest parameter of an export, a
 statement of no result or of several, `%`
 of integers, or in a module lowered without the runtime, and every
-operator not in the table, such as `**` and the bitwise ones. The
+operator not in the table. The
 [checker](../check/module.f.js)
 then refuses what the IR does not admit, such as a condition that is not a
 `bool`, integers mixed with floats, a division of integers, or a record
@@ -508,6 +521,10 @@ that leaves its function.
   11a's programs, over a stand-in for L1, with `link` and the originals
   of [`programs.f.js`](./programs.f.js), and for 11b's closures, with the
   originals of [`closures.f.js`](./closures.f.js).
+- [`lowered.proof.f.js`](./lowered.proof.f.js) holds the IR goldens and
+  refusals of slice 11a's untyped programs, apart from
+  `program.proof.f.js` so that each file stays within the website's size
+  limit.
 - [`proof.mjs`](./proof.mjs) is a host proof. It reads
   [`sample.f.js`](./sample.f.js), 26 FunctionalScript functions of floats,
   booleans and `bigint`s, lowers them from their own text with the

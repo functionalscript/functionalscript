@@ -21,4 +21,4 @@ Refused by design, each page showing what `fjs compile` prints and what to write
 
 ## Reference
 
-- ECMA-262: see each page.
+- ECMA-262: [Statements and Declarations](https://tc39.es/ecma262/#sec-ecmascript-language-statements-and-declarations); see each page.

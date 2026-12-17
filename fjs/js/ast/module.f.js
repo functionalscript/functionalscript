@@ -5,7 +5,7 @@
  *
  * @module
  *
- * @import { Binding, BindingId, BindingEvent, BindingScope, Block, Entry, FunctionTarget, Item, Key, Operator, Step, Value } from './types.ts'
+ * @import { Binding, BindingId, BindingEvent, BindingScope, Block, Entry, Function as FastFunction, FunctionTarget, Item, Key, Operator, Step, Value } from './types.ts'
  * @import { LogicalId } from '../../edag/types.ts'
  * @import { List, Result as ListResult } from '../../types/list/types.ts'
  * @import { PersistentMap } from '../../types/map/types.ts'
@@ -83,6 +83,14 @@ export const analyzeBindings = root => {
     }
     return toArray(reverse(facts))
 }
+
+/**
+ * A function's `length`: how many of its parameters it counts, every one
+ * where it names no count.
+ *
+ * @type {(fn: Pick<FastFunction, 'length' | 'parameters'>) => number}
+ */
+export const lengthOf = fn => fn.length ?? fn.parameters.length
 
 /**
  * The spread tag belongs to item lists, never to an ordinary operand.

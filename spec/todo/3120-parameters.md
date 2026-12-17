@@ -158,10 +158,13 @@ including unused ones. A rest parameter adds zero. Keep the count in canonical
 function content: different lengths are observable even when the bodies and
 frames match.
 
-`['arg', N]` reads a fixed parameter. `N` must be a constant finite integer
-with `0 <= N < length` and must not be negative zero; it is not an EDAG
-expression. Validation checks it against the function whose invocation the
-node reads. A missing supplied argument produces `undefined`.
+`['arg', N]` reads an argument. `N` must be a constant finite integer
+with `0 <= N < 16`, the limit on a `length`, and must not be negative zero;
+it is not an EDAG expression. It may be at or past the `length` of the
+function whose invocation the node reads, which is how a parameter with a
+default is read
+([default parameters](./3125-default-parameters.md)). A
+missing supplied argument produces `undefined`.
 
 For both metadata fields, the numeric predicate is
 `Number.isInteger(value) && value >= 0 && !Object.is(value, -0)`, followed

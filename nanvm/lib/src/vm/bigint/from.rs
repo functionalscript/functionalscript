@@ -1,11 +1,7 @@
 use super::BigInt;
-use crate::{
-    common::default::default,
-    sign::Sign,
-    vm::{IVm, Number},
-};
+use crate::{common::default::default, sign::Sign, vm::Number};
 
-impl<A: IVm> From<u64> for BigInt<A> {
+impl From<u64> for BigInt {
     fn from(value: u64) -> Self {
         if value == 0 {
             return default();
@@ -18,7 +14,7 @@ fn neg(i: i64) -> u64 {
     i.overflowing_neg().0 as u64
 }
 
-impl<A: IVm> From<i64> for BigInt<A> {
+impl From<i64> for BigInt {
     fn from(value: i64) -> Self {
         if value >= 0 {
             return (value as u64).into();
@@ -27,7 +23,7 @@ impl<A: IVm> From<i64> for BigInt<A> {
     }
 }
 
-impl<A: IVm> BigInt<A> {
+impl BigInt {
     /// The exact `BigInt` of an integral, finite `n`, read from its binary64
     /// layout rather than any decimal round-trip: past `2^53` a `Number` is
     /// still an exact integer, one with known trailing zero bits. `-0` is
@@ -40,8 +36,7 @@ impl<A: IVm> BigInt<A> {
         }
         let (sign, significand, exponent) = n.decompose()?;
         let magnitude = if exponent >= 0 {
-            (Self::from(significand) << Self::from(exponent as u64))
-                .expect("a binary64's exponent is far under BigInt's size limit")
+            Self::from(significand) << Self::from(exponent as u64)
         } else {
             // The bits under the point are zeros, so dropping them is exact.
             // The shift reaches 64 or past it only for a zero.
@@ -61,20 +56,18 @@ impl<A: IVm> BigInt<A> {
     /// `2^e`, for an `e` a binary64's exact arithmetic reaches: a few
     /// thousand at most, far under `BigInt`'s size limit.
     pub(crate) fn pow2(e: u32) -> Self {
-        (Self::from(1u64) << Self::from(u64::from(e)))
-            .expect("a binary64's exponent is far under BigInt's size limit")
+        Self::from(1u64) << Self::from(u64::from(e))
     }
 }
 
 #[cfg(test)]
 mod test {
     use crate::{
-        naive::Naive,
         sign::Sign,
         vm::{BigInt, Number, bigint::from::neg},
     };
 
-    fn integral(v: f64) -> BigInt<Naive> {
+    fn integral(v: f64) -> BigInt {
         BigInt::from_integral(Number::from(v)).expect("an integral, finite Number")
     }
 
@@ -97,23 +90,23 @@ mod test {
         // The largest finite value: 53 ones, then 971 zeros.
         assert_eq!(
             integral(f64::MAX),
-            BigInt::from((1u64 << 53) - 1).mul_bounded(BigInt::pow2(971))
+            BigInt::from((1u64 << 53) - 1) * BigInt::pow2(971)
         );
     }
 
     #[test]
     fn from_integral_refuses() {
         for v in [0.5, -1.5, f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
-            assert_eq!(BigInt::<Naive>::from_integral(Number::from(v)), None);
+            assert_eq!(BigInt::from_integral(Number::from(v)), None);
         }
     }
 
     #[test]
     fn pow2() {
-        assert_eq!(BigInt::<Naive>::pow2(0), BigInt::from(1u64));
-        assert_eq!(BigInt::<Naive>::pow2(63), BigInt::from(1u64 << 63));
+        assert_eq!(BigInt::pow2(0), BigInt::from(1u64));
+        assert_eq!(BigInt::pow2(63), BigInt::from(1u64 << 63));
         assert_eq!(
-            BigInt::<Naive>::pow2(64),
+            BigInt::pow2(64),
             BigInt::normalize_new(Sign::Positive, [0, 1])
         );
     }

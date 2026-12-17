@@ -9,9 +9,7 @@
  * host's own references keep their counts as before and nothing leaks.
  * The checked variant refuses a block whose count is 0, a block of another
  * type, an address inside a block and a box with stray bits, in its kind and
- * in its hooks before they count. [NaNVM's
- * test](../../l0/host/nanvm/nanvm.test.mjs) runs these again with NaNVM's
- * `.wasm` as the host. A run on the engine is an effect by the owner's
+ * in its hooks before they count. A run on the engine is an effect by the owner's
  * ruling, until such runs move into files of their own
  * ([host proofs for effects only](../../../../todo/host-proofs-for-effects-only.md#engine-runs)).
  *
@@ -27,9 +25,10 @@ import { check } from '../../check/module.f.js'
 import { lifetime } from '../../lifetime/module.f.js'
 import { emit } from '../../wasm/module.f.js'
 import { hostOf } from '../../wasm/testlib.mjs'
-import { IR_STRING } from '../box/module.f.js'
+import { IR_STRING, STATIC_STRING } from '../box/module.f.js'
 import { counted, module as release } from '../heap/module.f.js'
 import { checkedWithHeap, withHeap } from './module.f.js'
+import { byAddress } from '../heap/testlib.mjs'
 
 /** A module's WebAssembly module, after the lifetime pass, compiled once. @type {(m: Module) => WebAssembly.Module} */
 const compile = m => new WebAssembly.Module(new Uint8Array(write(emit(assertOk(check(assertOk(lifetime(m))))))))
@@ -97,7 +96,7 @@ const load = (any, arena) => {
     h.keep()
     return {
         any: /** @type {Any} */ (/** @type {unknown} */ (exports)),
-        heap: /** @type {Heap} */ (/** @type {unknown} */ (heap)),
+        heap: /** @type {Heap} */ (/** @type {unknown} */ (byAddress(heap))),
         memory,
         h,
     }
@@ -113,11 +112,19 @@ const freedOf = (memory, p) => new DataView(memory.buffer).getUint32(p - 12, tru
  * Checks that Any agrees with the host on the host's own values, as Any
  * that knows no IR heap does: the kind of each, and the hooks, which copy,
  * drop and move each reference through the host and leave no cell over.
+ * Both variants read only a function of the host's among its references:
+ * a reference of the host's to a string, a bigint, an array or an object
+ * is misuse (S2 step 4), by its bits in the plain one and by the host's
+ * `kind_ref` in the checked one.
  *
  * @type {(loaded: ReturnType<typeof load>) => void}
  */
 const agrees = ({ any, h }) => {
-    for (const v of h.first) { assertEq(any.kind(v), h.imports.kind(v)) }
+    /** Whether Any refuses `v`: a reference of the host's of kind 4 to 7. @type {(v: bigint) => boolean} */
+    const refused = v => h.imports.kind(v) >= 4 && h.imports.kind(v) <= 7
+    for (const v of h.first) {
+        if (refused(v)) { assert(traps(() => any.kind(v))) } else { assertEq(any.kind(v), h.imports.kind(v)) }
+    }
     for (const v of h.first.filter(x => h.imports.kind(x) >= 4)) {
         assertEq(any.forget(any.keep(v)), 1)
         h.imports.drop(any.take(h.imports.dup(v)))
@@ -126,6 +133,16 @@ const agrees = ({ any, h }) => {
 }
 
 export const proof = {
+    staticKind: () => {
+        for (const compiled of [plainAny, checkedAny]) {
+            const { any, heap } = load(compiled, debugArena)
+            const value = BigInt.asIntN(64, STATIC_STRING | 0x100n)
+            assertEq(any.kind(value), 4)
+            assertEq(any.keep(value), value)
+            assertEq(any.forget(value), 1)
+            assertEq(heap.live(), 0)
+        }
+    },
     // On the release arena an IR string is of kind 4, and the hooks pass it: `dup` does nothing, and `drop`
     // answers that no `free` follows, which the release arena would refuse.
     release: () => {
@@ -191,7 +208,8 @@ export const proof = {
             const kept = forged.map(s => traps(() => any.keep(s)) ? 'trap' : 'kept').join()
             assertEq(`${kept}; ${counts()}`, expected)
         }
-        counted(plainAny, 'kept,kept,kept; 2 3 2')
+        // the plain hooks take any box of kind 9, and the debug arena itself refuses a tag in bits 32 to 47 (H4d)
+        counted(plainAny, 'kept,trap,kept; 2 2 2')
         counted(checkedAny, 'trap,trap,trap; 1 1 2')
         // a drop of each refuses too, and so does either hook on an address inside a block
         const { any, heap, memory } = load(checkedAny, debugArena)

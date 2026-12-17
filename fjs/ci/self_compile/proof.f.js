@@ -33,8 +33,8 @@ export const proof = /** @type {const} */ ({
     commands: () => {
         assertEq(prepare, 'mkdir "$RUNNER_TEMP/self"')
         assertStructurallySame(writes, [
-            'npm start c ./fjs/module.f.js "$RUNNER_TEMP/self"/first.f.js',
-            'npm start r "$RUNNER_TEMP/self"/first.f.js c ./fjs/module.f.js "$RUNNER_TEMP/self"/second.f.js',
+            'node ./fjs/fjs.mjs c ./fjs/stable.f.js "$RUNNER_TEMP/self"/first.f.js',
+            'node --input-type=module -e "import { run } from \'./fjs/effects/node/module.mjs\'; await run((await import(process.argv[1])).main)" "$RUNNER_TEMP/self"/first.f.js c ./fjs/stable.f.js "$RUNNER_TEMP/self"/second.f.js',
         ])
         assertEq(compare, 'git diff --no-index --exit-code --stat "$RUNNER_TEMP/self"/first.f.js "$RUNNER_TEMP/self"/second.f.js')
     },

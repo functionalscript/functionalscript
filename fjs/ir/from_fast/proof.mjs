@@ -53,21 +53,31 @@
  */
 
 import { readFileSync } from 'node:fs'
+import { write } from '../../media/wasm/binary/write/module.f.js'
+import { check } from '../check/module.f.js'
+import { jsTestHost } from '../host/js/test/module.mjs'
+import { loadAdmitting } from '../l0/host/load.mjs'
+import { emitA } from '../runtime/string/short.f.js'
+import { emit } from '../wasm/module.f.js'
 import { assert, assertEq, assertOk, assertStructurallySame } from '../../asserts/module.f.js'
 import {
-    add, at as l1At, bitwiseAnd, call as l1Call, charCodeAt, every, filter, requireObjectCoercible, toIntegerOrInfinity, divide, functionText, get as l1GetFn, greaterThan, greaterThanOrEqual, lessThan, lessThanOrEqual,
-    multiply, negate, number, objectSpread, remainder, shiftRight, strictEquals, stringEquals, stringIndex, stringLess, subtract, toBoolean,
+    add, at as l1At, bigInt, bitwiseAnd, bitwiseNot, bitwiseOr, bitwiseXor, shiftLeft, unsignedShiftRight, call as l1Call, charCodeAt, entry as l1Entry, every, filter, hasEntry as l1HasEntry, inOperator, refMapRead, refMapWrite, requireObjectCoercible,
+    objectKeys, objectValues, objectEntries, objectFromEntries, objectIs, numberIsFinite, numberIsNaN, numberIsInteger,
+    numberIsSafeInteger, mathAbs, mathClz32, mathImul, mathLog2, mathSqrt, mathTrunc, mathFloor, mathCeil, mathMax, mathMin, fromCharCode, tryFold, toIntegerOrInfinity, divide, functionText, get as l1GetFn, greaterThan, greaterThanOrEqual, lessThan, lessThanOrEqual,
+    exponentiate, multiply, negate, number, objectSpread, remainder, shiftRight, strictEquals, stringEquals, stringIndex, stringLess, subtract, toBoolean,
     toIterable, toNumber, toNumeric, toPrimitive, toPropertyKey, toString as l1ToString, typeOf,
 } from '../../wasm/runtime/l1/module.f.js'
 import { l0 } from '../l0/module.f.js'
 import { lifetime } from '../lifetime/module.f.js'
 import { native } from '../native/module.f.js'
 import { print } from '../print/module.f.js'
+import { iface as arraysIface } from '../runtime/containers/module.f.js'
 import { edges, held, product, run, spellings } from '../wasm/testlib.mjs'
+import { error as l1Error } from '../../wasm/runtime/l1/error/module.f.js'
 import { keySources, value, withFunction } from '../../wasm/runtime/l1/parity/testlib.mjs'
 import * as helpers from './helpers.f.js'
-import { errorTable, linkedHeapHostNames } from './link/module.f.js'
-import { lower } from './module.f.js'
+import { errorTable, linkedAnyEntryNames, linkedAnyHostNames, linkedHeapHostNames } from './link/module.f.js'
+import { linkAlone, lower } from './module.f.js'
 import * as sample from './sample.f.js'
 import * as strings from './strings.f.js'
 import * as constants from './constants.f.js'
@@ -77,6 +87,22 @@ import * as reads from './reads.f.js'
 import * as throws from './throws.f.js'
 import * as builds from './builds.f.js'
 import * as closures from './closures.f.js'
+import * as entryPrograms from './entries.f.js'
+import * as refMapPrograms from './refmaps.f.js'
+import * as staticPrograms from './statics.f.js'
+import * as foldPrograms from './folds.f.js'
+import * as constObjectPrograms from './constobjects.f.js'
+import * as ownedFieldPrograms from './ownedfields.f.js'
+import * as localGroupPrograms from './localgroups.f.js'
+import * as fallthroughPrograms from './fallthrough.f.js'
+import * as optCallPrograms from './optcalls.f.js'
+import * as groupPrograms from './groups.f.js'
+import * as boxedLoopPrograms from './boxedloops.f.js'
+import * as bitPrograms from './bitops.f.js'
+import * as inPrograms from './inops.f.js'
+import * as toBigIntPrograms from './tobigint.f.js'
+import * as intValuePrograms from './intvalues.f.js'
+import { runtime as jsRuntime } from '../../js/runtime/module.f.js'
 import * as spreads from './spreads.f.js'
 import * as programs from './programs.f.js'
 import * as records from './records.f.js'
@@ -93,6 +119,14 @@ const fromText = (url, table, r = null) => {
     return assertOk(lower(table, r)(fast, imports))
 }
 
+/**
+ * The owned stage of `m`, what the lifetime pass writes; with `alone`, linked first to run on its own, since a module
+ * with no L1 builds its containers in the IR heap (S2 of the post-step-7 plan).
+ *
+ * @type {(m: Module, alone: boolean) => Module}
+ */
+const owned = (m, alone) => assertOk(lifetime(alone ? assertOk(linkAlone()(m)) : m))
+
 /** The module that the lowering makes of the sample's text. @type {() => Module} */
 const lowered = () => fromText(new URL('./sample.f.js', import.meta.url), signatures)
 
@@ -102,52 +136,53 @@ const fromL1 = () => fromText(new URL('../../wasm/runtime/l1/module.f.js', impor
 /** The module that the lowering makes of the helpers' text, over the runtime. @type {() => Module} */
 const fromHelpers = () => fromText(new URL('./helpers.f.js', import.meta.url), helperSignatures, runtime)
 
-/** The owned stage of the module that the lowering makes of the string helpers' text, over the runtime: what the lifetime pass writes. @type {() => Module} */
-const fromStrings = () => assertOk(lifetime(fromText(new URL('./strings.f.js', import.meta.url), stringSignatures, stringsRuntime)))
+/** The owned stage of the module that the lowering makes of the string helpers' text, over the runtime: what the lifetime pass writes. @type {(alone?: boolean) => Module} */
+const fromStrings = (alone = false) => owned(fromText(new URL('./strings.f.js', import.meta.url), stringSignatures, stringsRuntime), alone)
 
-/** The owned stage of the module that the lowering makes of the constants' text, over the runtime: what the lifetime pass writes. @type {() => Module} */
-const fromConstants = () => assertOk(lifetime(fromText(new URL('./constants.f.js', import.meta.url), constantSignatures, stringsRuntime)))
+/** The owned stage of the module that the lowering makes of the constants' text, over the runtime: what the lifetime pass writes. @type {(alone?: boolean) => Module} */
+const fromConstants = (alone = false) => owned(fromText(new URL('./constants.f.js', import.meta.url), constantSignatures, stringsRuntime), alone)
 
-/** The owned stage of the module that the lowering makes of the literals' text, over the runtime: what the lifetime pass writes. @type {() => Module} */
-const fromLiterals = () => assertOk(lifetime(fromText(new URL('./literals.f.js', import.meta.url), literalSignatures, stringsRuntime)))
+/** The owned stage of the module that the lowering makes of the literals' text, over the runtime: what the lifetime pass writes. @type {(alone?: boolean) => Module} */
+const fromLiterals = (alone = false) => owned(fromText(new URL('./literals.f.js', import.meta.url), literalSignatures, stringsRuntime), alone)
 
-/** The owned stage of the module that the lowering makes of the arrays' text, over the runtime: what the lifetime pass writes. @type {() => Module} */
-const fromArrays = () => assertOk(lifetime(fromText(new URL('./arrays.f.js', import.meta.url), arraySignatures, stringsRuntime)))
+/** The owned stage of the module that the lowering makes of the arrays' text, over the runtime: what the lifetime pass writes. @type {(alone?: boolean) => Module} */
+const fromArrays = (alone = false) => owned(fromText(new URL('./arrays.f.js', import.meta.url), arraySignatures, stringsRuntime), alone)
 
-/** The owned stage of the module that the lowering makes of the reads' text, over the runtime: what the lifetime pass writes. @type {() => Module} */
-const fromReads = () => assertOk(lifetime(fromText(new URL('./reads.f.js', import.meta.url), readSignatures, stringsRuntime)))
+/** The owned stage of the module that the lowering makes of the reads' text, over the runtime: what the lifetime pass writes. @type {(alone?: boolean) => Module} */
+const fromReads = (alone = false) => owned(fromText(new URL('./reads.f.js', import.meta.url), readSignatures, stringsRuntime), alone)
 
 /** L1's error table, read from its text. */
 const errors = assertOk(errorTable(assertOk(sourceOf(readFileSync(new URL('../../wasm/runtime/l1/error/module.f.js', import.meta.url), 'utf8'))).fast))
 
-/** The owned stage of the module that the lowering makes of the throws' text, over the runtime and L1's error table: what the lifetime pass writes. @type {() => Module} */
-const fromThrows = () => assertOk(lifetime(fromText(new URL('./throws.f.js', import.meta.url), throwSignatures, throwsRuntime(errors))))
+/** The owned stage of the module that the lowering makes of the throws' text, over the runtime and L1's error table: what the lifetime pass writes. @type {(alone?: boolean) => Module} */
+const fromThrows = (alone = false) => owned(fromText(new URL('./throws.f.js', import.meta.url), throwSignatures, throwsRuntime(errors)), alone)
 
-/** The owned stage of the module that the lowering makes of L1's text for the functions that throw its errors, over the runtime and the table. @type {() => Module} */
-const fromL1Throws = () => assertOk(lifetime(fromText(new URL('../../wasm/runtime/l1/module.f.js', import.meta.url), l1Throws, l1Runtime(errors))))
+/** The owned stage of the module that the lowering makes of L1's text for the functions that throw its errors, over the runtime and the table. @type {(alone?: boolean) => Module} */
+const fromL1Throws = (alone = false) => owned(fromText(new URL('../../wasm/runtime/l1/module.f.js', import.meta.url), l1Throws, l1Runtime(errors)), alone)
 
-/** The owned stage of the module that the lowering makes of the builds' text, over the runtime: what the lifetime pass writes. @type {() => Module} */
-const fromBuilds = () => assertOk(lifetime(fromText(new URL('./builds.f.js', import.meta.url), buildSignatures, stringsRuntime)))
+/** The owned stage of the module that the lowering makes of the builds' text, over the runtime: what the lifetime pass writes. @type {(alone?: boolean) => Module} */
+const fromBuilds = (alone = false) => owned(fromText(new URL('./builds.f.js', import.meta.url), buildSignatures, stringsRuntime), alone)
 
-/** The owned stage of the module that the lowering makes of L1's `toIterable`, over the runtime and the table. @type {() => Module} */
-const fromL1Iterable = () => assertOk(lifetime(fromText(new URL('../../wasm/runtime/l1/module.f.js', import.meta.url), l1Iterable, l1Runtime(errors))))
+/** The owned stage of the module that the lowering makes of L1's `toIterable`, over the runtime and the table. @type {(alone?: boolean) => Module} */
+const fromL1Iterable = (alone = false) => owned(fromText(new URL('../../wasm/runtime/l1/module.f.js', import.meta.url), l1Iterable, l1Runtime(errors)), alone)
 
-/** The owned stage of the module that the lowering makes of the objects' text, over the runtime. @type {() => Module} */
-const fromObjects = () => assertOk(lifetime(fromText(new URL('./objects.f.js', import.meta.url), objectSignatures, stringsRuntime)))
+/** The owned stage of the module that the lowering makes of the objects' text, over the runtime. @type {(alone?: boolean) => Module} */
+const fromObjects = (alone = false) => owned(fromText(new URL('./objects.f.js', import.meta.url), objectSignatures, stringsRuntime), alone)
 
-/** The owned stage of the module that the lowering makes of L1's builders, over the runtime and the table. @type {() => Module} */
-const fromL1Builders = () => assertOk(lifetime(fromText(new URL('../../wasm/runtime/l1/module.f.js', import.meta.url), l1Builders, l1Runtime(errors))))
+/** The owned stage of the module that the lowering makes of L1's builders, over the runtime and the table. @type {(alone?: boolean) => Module} */
+const fromL1Builders = (alone = false) => owned(fromText(new URL('../../wasm/runtime/l1/module.f.js', import.meta.url), l1Builders, l1Runtime(errors)), alone)
 
-/** The owned stage of L1's coercions and `call`, over the runtime and the table. @type {() => Module} */
-const fromL1Coerce = () => assertOk(lifetime(fromText(new URL('../../wasm/runtime/l1/module.f.js', import.meta.url), l1Coerce, l1Runtime(errors))))
+/** The owned stage of L1's coercions and `call`, over the runtime and the table. @type {(alone?: boolean) => Module} */
+const fromL1Coerce = (alone = false) => owned(fromText(new URL('../../wasm/runtime/l1/module.f.js', import.meta.url), l1Coerce, l1Runtime(errors)), alone)
 
-/** The owned stage of L1's `get`, over the runtime and the table. @type {() => Module} */
-const fromL1Get = () => assertOk(lifetime(fromText(new URL('../../wasm/runtime/l1/module.f.js', import.meta.url), l1Get, l1Runtime(errors))))
+/** The owned stage of L1's `get`, over the runtime and the table. @type {(alone?: boolean) => Module} */
+const fromL1Get = (alone = false) => owned(fromText(new URL('../../wasm/runtime/l1/module.f.js', import.meta.url), l1Get, l1Runtime(errors)), alone)
 
-/** The owned stage of L1's arithmetic and relational operators, over the runtime and the table. @type {() => Module} */
-const fromL1Arith = () => assertOk(lifetime(fromText(new URL('../../wasm/runtime/l1/module.f.js', import.meta.url), l1Arith, l1Runtime(errors))))
+/** The owned stage of L1's arithmetic and relational operators, over the runtime and the table. @type {(alone?: boolean) => Module} */
+const fromL1Arith = (alone = false) => owned(fromText(new URL('../../wasm/runtime/l1/module.f.js', import.meta.url), l1Arith, l1Runtime(errors)), alone)
 
-const fromL1Whole = () => assertOk(lifetime(fromText(new URL('../../wasm/runtime/l1/module.f.js', import.meta.url), l1Whole, l1Runtime(errors))))
+/** The owned stage of every export of L1, over the runtime and the table. @type {(alone?: boolean) => Module} */
+const fromL1Whole = (alone = false) => owned(fromText(new URL('../../wasm/runtime/l1/module.f.js', import.meta.url), l1Whole, l1Runtime(errors)), alone)
 
 /** The plain stage of every export of L1, which a program links. @type {() => Module} */
 const plainL1 = () => fromText(new URL('../../wasm/runtime/l1/module.f.js', import.meta.url), l1Whole, l1Runtime(errors))
@@ -158,8 +193,48 @@ const fromPrograms = (debug = false) => assertOk(lifetime(fromText(new URL('./pr
 /** The programs of the records pass, lowered as the programs are. @type {(debug?: boolean) => Module} */
 const fromRecords = (debug = false) => assertOk(lifetime(fromText(new URL('./records.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 
+/** The programs of the helpers `entry` and `hasEntry`, lowered as the programs are. @type {(debug?: boolean) => Module} */
+const fromEntries = (debug = false) => assertOk(lifetime(fromText(new URL('./entries.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
+
+/** The programs of the helper `refMap`, lowered as the programs are. @type {(debug?: boolean) => Module} */
+const fromRefMaps = (debug = false) => assertOk(lifetime(fromText(new URL('./refmaps.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
+
+/**
+ * The originals of the statics' programs, but `fromEntries`, whose twin is
+ * the language's `Object.fromEntries`, the common runtime's body, where
+ * JavaScript's iterates a string and throws errors of its own.
+ */
+const staticTwins = /** @type {const} */ ({ ...staticPrograms, fromEntries: (/** @type {unknown} */ e) => /** @type {(v: unknown) => unknown} */ (jsRuntime.static('Object.fromEntries'))(e) })
+
+/** The programs of the statics, lowered as the programs are. @type {(debug?: boolean) => Module} */
+const fromStatics = (debug = false) => assertOk(lifetime(fromText(new URL('./statics.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
+
+/** The programs of integers that the lowering knows, lowered as the programs are. @type {(debug?: boolean) => Module} */
+const fromIntValues = (debug = false) => assertOk(lifetime(fromText(new URL('./intvalues.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
+const fromToBigInt = (debug = false) => assertOk(lifetime(fromText(new URL('./tobigint.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
+const fromIns = (debug = false) => assertOk(lifetime(fromText(new URL('./inops.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
+const fromBits = (debug = false) => assertOk(lifetime(fromText(new URL('./bitops.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
+const fromPowers = (debug = false) => assertOk(lifetime(fromText(new URL('./powers.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
+
+/** The exports of `powers.f.js` as L1's `exponentiate`, run as JavaScript, answers them: the power where it is exact, else L1's error. */
+const powerTwins = /** @type {const} */ ({
+    power: (/** @type {unknown} */ a, /** @type {unknown} */ b) => exponentiate(a, b),
+    powers: (/** @type {unknown} */ a) => [exponentiate(a, 2), exponentiate(a, -1), exponentiate(a, 0.5), exponentiate(2, a)],
+})
+const fromBoxedLoops = (debug = false) => assertOk(lifetime(fromText(new URL('./boxedloops.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
+const fromGroups = (debug = false) => assertOk(lifetime(fromText(new URL('./groups.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
+const fromConstObjects = (debug = false) => assertOk(lifetime(fromText(new URL('./constobjects.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
+const fromOwnedFields = (debug = false) => assertOk(lifetime(fromText(new URL('./ownedfields.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
+const fromFallthrough = (debug = false) => assertOk(lifetime(fromText(new URL('./fallthrough.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
+const fromOptCalls = (debug = false) => assertOk(lifetime(fromText(new URL('./optcalls.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
+/** The programs of the common runtime's fold, lowered as the programs are. @type {(debug?: boolean) => Module} */
+const fromFolds = (debug = false) => assertOk(lifetime(fromText(new URL('./folds.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
+
 /** The closures of slice 11b, lowered as the programs are. @type {(debug?: boolean) => Module} */
 const fromClosures = (debug = false) => assertOk(lifetime(fromText(new URL('./closures.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
+
+/** The function groups that a function defines (B2 of #4631), lowered as the programs are. @type {(debug?: boolean) => Module} */
+const fromLocalGroups = (debug = false) => assertOk(lifetime(fromText(new URL('./localgroups.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 
 /** The spreads and rest parameters of slice 11c, lowered as the programs are. @type {(debug?: boolean) => Module} */
 const fromSpreads = (debug = false) => assertOk(lifetime(fromText(new URL('./spreads.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
@@ -349,6 +424,40 @@ const runPrograms = (m, originals, abandons) => {
     run(m, twins, Object.fromEntries(Object.entries(originals).map(([k, f]) => [k, rows(f)])), abandons)
 }
 
+/**
+ * The pages of memory that a program's export `name` leaves after `times`
+ * calls more than after one: 0 where each call gives back every block that
+ * it made, a group's shared array of captures included, so the paged heap
+ * takes the same blocks again.
+ *
+ * @type {(m: Module, name: string, times: number) => number}
+ */
+const grown = (m, name, times) => {
+    const checked = assertOk(check(m))
+    const compiled = new WebAssembly.Module(new Uint8Array(write(emit(checked))))
+    const loaded = loadAdmitting((values, { data, scratch, entries }) => jsTestHost(values, data, entries, emitA, scratch))
+    const { exports, host } = loaded(compiled, [])
+    const f = /** @type {() => bigint} */ (exports[name])
+    const { memory } = /** @type {{ readonly memory: WebAssembly.Memory }} */ (host.imports)
+    host.imports.drop(f())
+    const before = memory.buffer.byteLength
+    let k = 0
+    while (k < times) { host.imports.drop(f()); k = k + 1 }
+    return (memory.buffer.byteLength - before) / 0x1_0000
+}
+
+/** The original of each export of `tobigint.f.js` where its number is past the short range and has a fraction: L1's error. @type {() => never} */
+const fraction = () => { throw l1Error.numberToBigint }
+
+/** A fold step that adds the item to the state. @type {(x: unknown, s: unknown) => readonly unknown[]} */
+const foldSum = (x, s) => [false, /** @type {number} */ (s) + /** @type {number} */ (x)]
+
+/** A fold step that stops at the first item above 2, else counts. @type {(x: unknown, s: unknown) => readonly unknown[]} */
+const foldStop = (x, s) => /** @type {number} */ (x) > 2 ? [true, ['found', x, s]] : [false, /** @type {number} */ (s) + 1]
+
+/** A fold's completion that tags its last state. @type {(s: unknown) => unknown} */
+const foldDone = s => ['done', s]
+
 export const proof = {
     ir: () => assertEq(print(lowered()), [
         'fn atLeast(a: f64, b: f64) -> bool =',
@@ -464,6 +573,7 @@ export const proof = {
         "    fn to_bool(v: any.only(boolean)) -> bool",
         "    fn from_bool(b: bool) -> any.only(boolean)",
         "    fn same(a: any.only(array, object, function), b: any.only(array, object, function)) -> bool",
+        "    fn address(a: any.only(array, object, function)) -> f64",
         "    fn dup(v: any) -> any",
         "    fn drop(own v: any) -> unit",
         "",
@@ -495,6 +605,7 @@ export const proof = {
         "import Functions from fjs:l0",
         "    fn length(f: any.only(function)) -> u(31)",
         "    fn make_function(c: code([any.only(function), any.only(array)], any), own frame: any.only(array), length: u(31), own text: any.only(string, undefined)) -> any.only(function)",
+        "    fn make_member(c: code([any.only(function), any.only(array)], any), own group: any.only(array), m: u(3), length: u(31)) -> any.only(function)",
         "    fn call(f: any.only(function), args: any.only(array)) -> any may fail",
         "    fn text(f: any.only(function)) -> any.only(string, undefined)",
         "    fn throw(own v: any) -> never may fail",
@@ -504,7 +615,12 @@ export const proof = {
         "    fn bigintEquals(a: any.only(bigint), b: any.only(bigint)) -> bool",
         "    fn numberRemainder(a: f64, b: f64) -> f64",
         "    fn numberShiftRight(a: f64, b: f64) -> f64",
+        "    fn numberShiftLeft(a: f64, b: f64) -> f64",
+        "    fn numberUnsignedShiftRight(a: f64, b: f64) -> f64",
         "    fn numberAnd(a: f64, b: f64) -> f64",
+        "    fn numberOr(a: f64, b: f64) -> f64",
+        "    fn numberXor(a: f64, b: f64) -> f64",
+        "    fn numberSqrt(a: f64) -> f64",
         "    fn numberToString(n: f64) -> any.only(string)",
         "    fn stringToNumber(s: any.only(string)) -> f64",
         "    fn stringToBigInt(s: any.only(string)) -> any.only(bigint) may fail",
@@ -517,15 +633,25 @@ export const proof = {
         "    fn bigintRemainder(a: any.only(bigint), b: any.only(bigint)) -> any.only(bigint) may fail",
         "    fn bigintShiftRight(a: any.only(bigint), b: any.only(bigint)) -> any.only(bigint) may fail",
         "    fn bigintAnd(a: any.only(bigint), b: any.only(bigint)) -> any.only(bigint) may fail",
+        "    fn bigintOr(a: any.only(bigint), b: any.only(bigint)) -> any.only(bigint) may fail",
+        "    fn bigintXor(a: any.only(bigint), b: any.only(bigint)) -> any.only(bigint) may fail",
+        "    fn bigintNot(a: any.only(bigint)) -> any.only(bigint) may fail",
         "    fn bigintToNumber(b: any.only(bigint)) -> f64",
+        "    fn numberToBigInt(a: f64) -> any.only(bigint) may fail",
+        "    fn stringParseBigInt(s: any.only(string)) -> any.only(bigint) may fail",
         "    fn bigintLess(a: any, b: any) -> f64",
         "",
+        "import Arrays from fjs:ir/arrays",
+        "    fn array_begin(n: u(31)) -> any.only(array)",
+        "    fn array_push(own b: any.only(array), own v: any) -> any.only(array)",
+        "    fn array_append(own b: any.only(array), a: any.only(array)) -> any.only(array) may fail",
+        "    fn array_seal(own b: any.only(array)) -> any.only(array)",
+        "    fn object_begin(n: u(31)) -> any.only(object)",
+        "    fn object_push(own b: any.only(object), own k: any.only(string), own v: any) -> any.only(object) may fail",
+        "    fn object_seal(own b: any.only(object)) -> any.only(object)",
+        "",
         "const #c0: any.only(array) =",
-        "    match Containers.seal(Containers.push(Containers.push(Containers.push(Containers.push(Containers.push(Containers.push(Containers.push(Containers.push(Containers.push(Containers.begin_array(9), \"undefined\"), \"object\"), \"boolean\"), \"number\"), \"string\"), \"bigint\"), \"object\"), \"object\"), \"function\"))",
-        "      array as array =>",
-        "        array",
-        "      else =>",
-        "        trap('not array')",
+        "    Arrays.array_seal(Arrays.array_push(Arrays.array_push(Arrays.array_push(Arrays.array_push(Arrays.array_push(Arrays.array_push(Arrays.array_push(Arrays.array_push(Arrays.array_push(Arrays.array_begin(9), \"undefined\"), \"object\"), \"boolean\"), \"number\"), \"string\"), \"bigint\"), \"object\"), \"object\"), \"function\"))",
         "",
         "fn strictEquals(a: any, b: any) -> bool =",
         "    let #0 = float(Any.kind(a))",
@@ -724,46 +850,44 @@ export const proof = {
         "        match b",
         "          string as b.string =>",
         "            let #1 = float(String.length(b.string))",
-        "            let #2 =",
-        "                loop L0 (#2: f64 = 0.0)",
-        "                    if",
-        "                        let #3 =",
-        "                            let #3 = lt(#2, #0)",
-        "                            if #3 then lt(#2, #1) else #3",
-        "                        if #3",
-        "                        then",
-        "                            eq(",
-        "                                float(",
-        "                                    let #2.index = trunc_sat(u(31), #2)",
-        "                                    if eq(float(#2.index), #2) then String.unit(a.string, #2.index) else trap('inexact')",
-        "                                ),",
-        "                                float(",
-        "                                    let #2.index = trunc_sat(u(31), #2)",
-        "                                    if eq(float(#2.index), #2) then String.unit(b.string, #2.index) else trap('inexact')",
-        "                                )",
-        "                            )",
-        "                        else",
-        "                            #3",
+        "            loop L0 (#2: f64 = 0.0)",
+        "                if",
+        "                    let #3 =",
+        "                        let #3 = lt(#2, #0)",
+        "                        if #3 then lt(#2, #1) else #3",
+        "                    if #3",
         "                    then",
-        "                        br L0 { #2: add(#2, 1.0) }",
+        "                        eq(",
+        "                            float(",
+        "                                let #2.index = trunc_sat(u(31), #2)",
+        "                                if eq(float(#2.index), #2) then String.unit(a.string, #2.index) else trap('inexact')",
+        "                            ),",
+        "                            float(",
+        "                                let #2.index = trunc_sat(u(31), #2)",
+        "                                if eq(float(#2.index), #2) then String.unit(b.string, #2.index) else trap('inexact')",
+        "                            )",
+        "                        )",
         "                    else",
-        "                        #2",
-        "            if",
-        "                let #3 = lt(#2, #0)",
-        "                if #3 then lt(#2, #1) else #3",
-        "            then",
-        "                lt(",
-        "                    float(",
-        "                        let #2.index = trunc_sat(u(31), #2)",
-        "                        if eq(float(#2.index), #2) then String.unit(a.string, #2.index) else trap('inexact')",
-        "                    ),",
-        "                    float(",
-        "                        let #2.index = trunc_sat(u(31), #2)",
-        "                        if eq(float(#2.index), #2) then String.unit(b.string, #2.index) else trap('inexact')",
-        "                    )",
-        "                )",
-        "            else",
-        "                lt(#0, #1)",
+        "                        #3",
+        "                then",
+        "                    br L0 { #2: add(#2, 1.0) }",
+        "                else",
+        "                    if",
+        "                        let #3 = lt(#2, #0)",
+        "                        if #3 then lt(#2, #1) else #3",
+        "                    then",
+        "                        lt(",
+        "                            float(",
+        "                                let #2.index = trunc_sat(u(31), #2)",
+        "                                if eq(float(#2.index), #2) then String.unit(a.string, #2.index) else trap('inexact')",
+        "                            ),",
+        "                            float(",
+        "                                let #2.index = trunc_sat(u(31), #2)",
+        "                                if eq(float(#2.index), #2) then String.unit(b.string, #2.index) else trap('inexact')",
+        "                            )",
+        "                        )",
+        "                    else",
+        "                        lt(#0, #1)",
         "          else =>",
         "            trap('not string')",
         "      else =>",
@@ -838,16 +962,14 @@ export const proof = {
     ].join('\n')),
     helpers: () => {
         const m = fromHelpers()
-        assertStructurallySame(m.imports, [...l0, ['Native', native]])
+        assertStructurallySame(m.imports, [...l0, ['Native', native], ['Arrays', arraysIface]])
         assertEq(print({ ...m, imports: [] }), [
             'fn doubleBoth(a: u(8), b: u(16)) -> i(18) =',
             '    sub(add(a, a), add(b, b))',
             '',
             'fn gcd(a: f64, b: f64) -> f64 =',
-            '    (',
-            '        loop L0 (#0: { x: f64, y: f64 } = { x: a, y: b })',
-            '            if if eq(#0.y, 0.0) then false else true then br L0 { #0: { x: #0.y, y: Native.numberRemainder(#0.x, #0.y) } } else #0',
-            '    ).x',
+            '    loop L0 (#0: { x: f64, y: f64 } = { x: a, y: b })',
+            '        if if eq(#0.y, 0.0) then false else true then br L0 { #0: { x: #0.y, y: Native.numberRemainder(#0.x, #0.y) } } else #0.x',
             '',
             'fn index(n: f64) -> f64 =',
             '    if',
@@ -900,10 +1022,10 @@ export const proof = {
             '',
         ].join('\n'))
     },
-    helpersRun: () => run(fromHelpers(), twinsOf(helpers), helperInputs),
+    helpersRun: () => run(owned(fromHelpers(), true), twinsOf(helpers), helperInputs),
     strings: () => {
         const m = fromStrings()
-        assertStructurallySame(m.imports, [...l0, ['Native', native]])
+        assertStructurallySame(m.imports, [...l0, ['Native', native], ['Arrays', arraysIface]])
         assertEq(print({ ...m, imports: [] }), [
             'fn first(v: any) -> any =',
             '    if',
@@ -1056,11 +1178,11 @@ export const proof = {
             '',
         ].join('\n'))
     },
-    stringsRun: () => run(fromStrings(), stringTwins, stringInputs),
+    stringsRun: () => run(fromStrings(true), stringTwins, stringInputs),
     // The constants' owned stage: each constant owns its value, and a function that answers one answers a dup of it.
     constants: () => {
         const m = fromConstants()
-        assertStructurallySame(m.imports, [...l0, ['Native', native]])
+        assertStructurallySame(m.imports, [...l0, ['Native', native], ['Arrays', arraysIface]])
         assertEq(print({ ...m, imports: [] }), [
             'const #c0: f64 =',
             '    div(1.0, 2.0)',
@@ -1119,11 +1241,11 @@ export const proof = {
         ].join('\n'))
     },
     // Each call comes after `init`, on cells that the host then keeps, the constants' among them, and leaves them as it found them.
-    constantsRun: () => run(fromConstants(), constantTwins, {}),
+    constantsRun: () => run(fromConstants(true), constantTwins, {}),
     // A string literal is a borrow: a function that answers one answers a dup of it.
     literals: () => {
         const m = fromLiterals()
-        assertStructurallySame(m.imports, [...l0, ['Native', native]])
+        assertStructurallySame(m.imports, [...l0, ['Native', native], ['Arrays', arraysIface]])
         assertEq(print({ ...m, imports: [] }), [
             'fn empty() -> any.only(string) =',
             '    Any.dup("")',
@@ -1164,108 +1286,50 @@ export const proof = {
         ].join('\n'))
     },
     // The start function makes the literals, which the host then keeps, and each call leaves the cells as it found them.
-    literalsRun: () => run(fromLiterals(), literalTwins, {}),
+    literalsRun: () => run(fromLiterals(true), literalTwins, {}),
     // An array is built once its items are values, and an item that a module's array or a call holds is a count of its own.
     arrays: () => {
         const m = fromArrays()
-        assertStructurallySame(m.imports, [...l0, ['Native', native]])
+        assertStructurallySame(m.imports, [...l0, ['Native', native], ['Arrays', arraysIface]])
         assertEq(print({ ...m, imports: [] }), [
             "const #c0: any.only(array) =",
-            "    let $0 = Containers.seal(Containers.push(Containers.push(Containers.begin_array(2), Any.dup(\"a\")), Any.dup(\"b\")))",
-            "    let $1 =",
-            "        match $0",
-            "          array as array =>",
-            "            Any.dup(array)",
-            "          else =>",
-            "            trap('not array')",
-            "    let $2 = Any.drop($0)",
-            "    $1",
+            "    Arrays.array_seal(Arrays.array_push(Arrays.array_push(Arrays.array_begin(2), Any.dup(\"a\")), Any.dup(\"b\")))",
             "",
             "fn both() -> any =",
             "    Any.dup(self.#c0)",
             "",
             "fn counted(s: any) -> f64 =",
             "    float(",
-            "        let $1 =",
+            "        let $0 =",
             "            let #0 =",
             "                match s",
             "                  string as s.string =>",
             "                    String.concat(s.string, s.string)",
             "                  else =>",
             "                    trap('not string')",
-            "            let $0 = Containers.seal(Containers.push(Containers.push(Containers.begin_array(2), Any.dup(s)), #0))",
-            "            let $2 =",
-            "                match $0",
-            "                  array as array =>",
-            "                    Any.dup(array)",
-            "                  else =>",
-            "                    trap('not array')",
-            "            let $3 = Any.drop($0)",
-            "            $2",
-            "        let $4 = Containers.length($1)",
-            "        let $5 = Any.drop($1)",
-            "        $4",
+            "            Arrays.array_seal(Arrays.array_push(Arrays.array_push(Arrays.array_begin(2), Any.dup(s)), #0))",
+            "        let $1 = Containers.length($0)",
+            "        let $2 = Any.drop($0)",
+            "        $1",
             "    )",
             "",
             "fn nested(v: any) -> any =",
-            "    let #0 =",
-            "        let $0 = Containers.seal(Containers.push(Containers.begin_array(1), Any.dup(v)))",
-            "        let $2 =",
-            "            match $0",
-            "              array as array =>",
-            "                Any.dup(array)",
-            "              else =>",
-            "                trap('not array')",
-            "        let $3 = Any.drop($0)",
-            "        $2",
-            "    let $1 = Containers.seal(Containers.push(Containers.push(Containers.push(Containers.push(Containers.begin_array(4), #0), Any.dup(\"x\")), Any.undefined), Any.null))",
-            "    let $4 =",
-            "        match $1",
-            "          array as array =>",
-            "            Any.dup(array)",
-            "          else =>",
-            "            trap('not array')",
-            "    let $5 = Any.drop($1)",
-            "    $4",
+            "    let #0 = Arrays.array_seal(Arrays.array_push(Arrays.array_begin(1), Any.dup(v)))",
+            "    Arrays.array_seal(Arrays.array_push(Arrays.array_push(Arrays.array_push(Arrays.array_push(Arrays.array_begin(4), #0), Any.dup(\"x\")), Any.undefined), Any.null))",
             "",
             "fn none() -> any.only(array, object) =",
-            "    let $0 = Containers.seal(Containers.begin_array(0))",
-            "    let $1 =",
-            "        match $0",
-            "          array as array =>",
-            "            Any.dup(array)",
-            "          else =>",
-            "            trap('not array')",
-            "    let $2 = Any.drop($0)",
-            "    $1",
+            "    Arrays.array_seal(Arrays.array_begin(0))",
             "",
             "fn pair(a: any, b: any) -> any.only(array, object) =",
-            "    let $0 = Containers.seal(Containers.push(Containers.push(Containers.begin_array(2), Any.dup(a)), Any.dup(b)))",
-            "    let $1 =",
-            "        match $0",
-            "          array as array =>",
-            "            Any.dup(array)",
-            "          else =>",
-            "            trap('not array')",
-            "    let $2 = Any.drop($0)",
-            "    $1",
+            "    Arrays.array_seal(Arrays.array_push(Arrays.array_push(Arrays.array_begin(2), Any.dup(a)), Any.dup(b)))",
             "",
             "fn second(a: any, b: any) -> any =",
-            "    let #0 =",
-            "        let $0 = Containers.seal(Containers.push(Containers.push(Containers.begin_array(2), Any.dup(a)), Any.dup(b)))",
-            "        let $1 =",
-            "            match $0",
-            "              array as array =>",
-            "                Any.dup(array)",
-            "              else =>",
-            "                trap('not array')",
-            "        let $2 = Any.drop($0)",
-            "        $1",
-            "    let $3 =",
+            "    let #0 = Arrays.array_seal(Arrays.array_push(Arrays.array_push(Arrays.array_begin(2), Any.dup(a)), Any.dup(b)))",
+            "    let $0 =",
             "        let #0.index = trunc_sat(u(31), 1.0)",
             "        if eq(float(#0.index), 1.0) then Containers.item(#0, #0.index) else trap('inexact')",
-            "    let $4 = Any.drop(#0)",
-            "    $3",
+            "    let $1 = Any.drop(#0)",
+            "    $0",
             "",
             "export both, counted, nested, none, pair, second",
             "",
@@ -1274,49 +1338,24 @@ export const proof = {
     // The owned stage of the reads: an item that a read answers is owned, and so is `undefined` where it reads none.
     reads: () => {
         const m = fromReads()
-        assertStructurallySame(m.imports, [...l0, ['Native', native]])
+        assertStructurallySame(m.imports, [...l0, ['Native', native], ['Arrays', arraysIface]])
         assertEq(print({ ...m, imports: [] }), [
             "const #c0: any.only(array) =",
-            "    let $0 = Containers.seal(Containers.push(Containers.push(Containers.push(Containers.begin_array(3), Any.dup(\"a\")), Any.dup(\"b\")), Any.dup(\"c\")))",
-            "    let $1 =",
-            "        match $0",
-            "          array as array =>",
-            "            Any.dup(array)",
-            "          else =>",
-            "            trap('not array')",
-            "    let $2 = Any.drop($0)",
-            "    $1",
+            "    Arrays.array_seal(Arrays.array_push(Arrays.array_push(Arrays.array_push(Arrays.array_begin(3), Any.dup(\"a\")), Any.dup(\"b\")), Any.dup(\"c\")))",
             "",
             "fn inner(a: any, k: f64) -> any =",
             "    let #0 =",
-            "        let #0 =",
-            "            let $0 = Containers.seal(Containers.push(Containers.begin_array(1), Any.dup(a)))",
-            "            let $2 =",
-            "                match $0",
-            "                  array as array =>",
-            "                    Any.dup(array)",
-            "                  else =>",
-            "                    trap('not array')",
-            "            let $3 = Any.drop($0)",
-            "            $2",
-            "        let $1 = Containers.seal(Containers.push(Containers.push(Containers.begin_array(2), #0), Any.dup(\"x\")))",
-            "        let $4 =",
-            "            match $1",
-            "              array as array =>",
-            "                Any.dup(array)",
-            "              else =>",
-            "                trap('not array')",
-            "        let $5 = Any.drop($1)",
-            "        $4",
-            "    let $6 =",
+            "        let #0 = Arrays.array_seal(Arrays.array_push(Arrays.array_begin(1), Any.dup(a)))",
+            "        Arrays.array_seal(Arrays.array_push(Arrays.array_push(Arrays.array_begin(2), #0), Any.dup(\"x\")))",
+            "    let $0 =",
             "        let #0.index = trunc_sat(u(31), k)",
             "        if eq(float(#0.index), k)",
             "        then",
             "            if lt(#0.index, Containers.length(#0)) then Containers.item(#0, #0.index) else Any.undefined",
             "        else",
             "            Any.undefined",
-            "    let $7 = Any.drop(#0)",
-            "    $6",
+            "    let $1 = Any.drop(#0)",
+            "    $0",
             "",
             "fn letter(k: f64) -> any =",
             "    let array.index = trunc_sat(u(31), k)",
@@ -1327,58 +1366,40 @@ export const proof = {
             "        Any.undefined",
             "",
             "fn only(a: any) -> any =",
-            "    let #0 =",
-            "        let $0 = Containers.seal(Containers.push(Containers.begin_array(1), Any.dup(a)))",
-            "        let $1 =",
-            "            match $0",
-            "              array as array =>",
-            "                Any.dup(array)",
-            "              else =>",
-            "                trap('not array')",
-            "        let $2 = Any.drop($0)",
-            "        $1",
-            "    let $3 =",
+            "    let #0 = Arrays.array_seal(Arrays.array_push(Arrays.array_begin(1), Any.dup(a)))",
+            "    let $0 =",
             "        let #0.index = trunc_sat(u(31), 0.0)",
             "        if eq(float(#0.index), 0.0)",
             "        then",
             "            if lt(#0.index, Containers.length(#0)) then Containers.item(#0, #0.index) else Any.undefined",
             "        else",
             "            Any.undefined",
-            "    let $4 = Any.drop(#0)",
-            "    $3",
+            "    let $1 = Any.drop(#0)",
+            "    $0",
             "",
             "fn pick(a: any, b: any, k: f64) -> any =",
-            "    let #0 =",
-            "        let $0 = Containers.seal(Containers.push(Containers.push(Containers.begin_array(2), Any.dup(a)), Any.dup(b)))",
-            "        let $1 =",
-            "            match $0",
-            "              array as array =>",
-            "                Any.dup(array)",
-            "              else =>",
-            "                trap('not array')",
-            "        let $2 = Any.drop($0)",
-            "        $1",
-            "    let $3 =",
+            "    let #0 = Arrays.array_seal(Arrays.array_push(Arrays.array_push(Arrays.array_begin(2), Any.dup(a)), Any.dup(b)))",
+            "    let $0 =",
             "        let #0.index = trunc_sat(u(31), k)",
             "        if eq(float(#0.index), k)",
             "        then",
             "            if lt(#0.index, Containers.length(#0)) then Containers.item(#0, #0.index) else Any.undefined",
             "        else",
             "            Any.undefined",
-            "    let $4 = Any.drop(#0)",
-            "    $3",
+            "    let $1 = Any.drop(#0)",
+            "    $0",
             "",
             "export inner, letter, only, pick",
             "",
         ].join('\n'))
     },
     // Each array is the twin's, item by item, and each call seals every builder that it begins and leaves the cells as it found them.
-    arraysRun: () => run(fromArrays(), arrayTwins, {}),
-    readsRun: () => run(fromReads(), readTwins, {}),
+    arraysRun: () => run(fromArrays(true), arrayTwins, {}),
+    readsRun: () => run(fromReads(true), readTwins, {}),
     // A throw of a value is `Functions.throw` of it, and a read of L1's error table the string literal of its text.
     throws: () => {
         const m = fromThrows()
-        assertStructurallySame(m.imports, [...l0, ['Native', native]])
+        assertStructurallySame(m.imports, [...l0, ['Native', native], ['Arrays', arraysIface]])
         assertEq(print({ ...m, imports: [] }), [
             'fn bigints(a: any, b: any) -> bool =',
             '    let #0 = float(Any.kind(a))',
@@ -1413,7 +1434,7 @@ export const proof = {
             '',
         ].join('\n'))
     },
-    throwsRun: () => run(fromThrows(), throwTwins, {}),
+    throwsRun: () => run(fromThrows(true), throwTwins, {}),
     // L1's functionText, lowered from L1's text over its error table, throws what L1's own throws.
     l1Throws: () => assertEq(print({ ...fromL1Throws(), imports: [] }), [
         'fn functionText(t: any) -> any =',
@@ -1422,43 +1443,35 @@ export const proof = {
         'export functionText',
         '',
     ].join('\n')),
-    l1ThrowsRun: () => run(fromL1Throws(), { functionText: ([t]) => ({ any: functionText(held(t)) }) }, {}),
+    l1ThrowsRun: () => run(fromL1Throws(true), { functionText: ([t]) => ({ any: functionText(held(t)) }) }, {}),
     // buildArray is one loop of Containers' builder, and the callbacks are inlined in it.
     builds: () => assertEq(print({ ...fromBuilds(), imports: [] }).split('\n\n').find(f => f.startsWith('fn repeated(')), [
         'fn repeated(v: any, n: f64) -> any.only(array) =',
         '    let B0.n = trunc_sat(u(31), n)',
         '    if eq(float(B0.n), n)',
         '    then',
-        '        loop B0 (B0.b: builder = Containers.begin_array(B0.n), B0.s: f64 = 0.0, B0.i: f64 = 0.0)',
+        '        loop B0 (B0.b: any.only(array) = Arrays.array_begin(B0.n), B0.s: f64 = 0.0, B0.i: f64 = 0.0)',
         '            if lt(B0.i, float(B0.n))',
         '            then',
         '                let B0.item = Any.dup(v)',
-        '                let B0.pushed = Containers.push(B0.b, B0.item)',
+        '                let B0.pushed = Arrays.array_push(B0.b, B0.item)',
         '                let B0.i.next = add(B0.i, 1.0)',
         '                let B0.s.next = if lt(B0.i.next, float(B0.n)) then add(B0.s, 1.0) else B0.s',
-                '                br B0 { B0.b: B0.pushed, B0.s: B0.s.next, B0.i: B0.i.next }',
+        '                br B0 { B0.b: B0.pushed, B0.s: B0.s.next, B0.i: B0.i.next }',
         '            else',
-        '                let $0 = Containers.seal(B0.b)',
-        '                let $1 =',
-        '                    match $0',
-        '                      array as B0.array =>',
-        '                        Any.dup(B0.array)',
-        '                      else =>',
-        "                        trap('not array')",
-        '                let $2 = Any.drop($0)',
-        '                $1',
+        '                Arrays.array_seal(B0.b)',
         '    else',
         "        trap('inexact')",
     ].join('\n')),
     // `ordered` throws `at`'s value, not `step`'s, and `stepped` throws `step`'s after its first item: each leaves its builder behind, which the host recovers.
-    buildsRun: () => run(fromBuilds(), buildTwins, {
+    buildsRun: () => run(fromBuilds(true), buildTwins, {
         repeated: product([[{ any: 'v' }, { any: [] }], [0, -0, 1, 3, 0.5, -1, NaN, Infinity, 2147483648]]),
         step: [0, 1, -1, NaN].map(x => [x]),
         at: product([[{ any: 'v' }], [0, 1]]),
     }, ['ordered', 'stepped']),
     // L1's toIterable, lowered from L1's text: an array as it is, and a string's code points, each built in one pass.
-    l1IterableRun: () => run(fromL1Iterable(), { toIterable: ([v]) => ({ any: toIterable(held(v)) }) }, { toIterable: iterables }),
-    l1Run: () => run(assertOk(lifetime(fromL1())), {
+    l1IterableRun: () => run(fromL1Iterable(true), { toIterable: ([v]) => ({ any: toIterable(held(v)) }) }, { toIterable: iterables }),
+    l1Run: () => run(owned(fromL1(), true), {
         toBoolean: ([v]) => toBoolean(held(v)),
         stringEquals: ([a, b]) => stringEquals(held(a), held(b)),
         stringLess: ([a, b]) => stringLess(held(a), held(b)),
@@ -1479,52 +1492,19 @@ export const proof = {
         '    mul(#0.x, #0.y)',
         '',
         'fn empty() -> any.only(array, object) =',
-        '    let $0 = Containers.seal(Containers.begin_object(0))',
-        '    let $1 =',
-        '        match $0',
-        '          object as object =>',
-        '            Any.dup(object)',
-        '          else =>',
-        "            trap('not object')",
-        '    let $2 = Any.drop($0)',
-        '    $1',
+        '    Arrays.object_seal(Arrays.object_begin(0))',
         '',
         'fn nested(v: any) -> any =',
-        '    let #0 =',
-        '        let $0 = Containers.seal(Containers.push_property(Containers.begin_object(1), Any.dup("v"), Any.dup(v)))',
-        '        let $2 =',
-        '            match $0',
-        '              object as object =>',
-        '                Any.dup(object)',
-        '              else =>',
-        "                trap('not object')",
-        '        let $3 = Any.drop($0)',
-        '        $2',
-        '    let $1 = Containers.seal(Containers.push_property(Containers.begin_object(1), Any.dup("inner"), #0))',
-        '    let $4 =',
-        '        match $1',
-        '          object as object =>',
-        '            Any.dup(object)',
-        '          else =>',
-        "            trap('not object')",
-        '    let $5 = Any.drop($1)',
-        '    $4',
+        '    let #0 = Arrays.object_seal(Arrays.object_push(Arrays.object_begin(1), Any.dup("v"), Any.dup(v)))',
+        '    Arrays.object_seal(Arrays.object_push(Arrays.object_begin(1), Any.dup("inner"), #0))',
         '',
         'fn pair(a: any, b: any) -> any.only(array, object) =',
-        '    let $0 = Containers.seal(Containers.push_property(Containers.push_property(Containers.begin_object(2), Any.dup("a"), Any.dup(a)), Any.dup("b"), Any.dup(b)))',
-        '    let $1 =',
-        '        match $0',
-        '          object as object =>',
-        '            Any.dup(object)',
-        '          else =>',
-        "            trap('not object')",
-        '    let $2 = Any.drop($0)',
-        '    $1',
+        '    Arrays.object_seal(Arrays.object_push(Arrays.object_push(Arrays.object_begin(2), Any.dup("a"), Any.dup(a)), Any.dup("b"), Any.dup(b)))',
         '',
         'export area, empty, nested, pair',
         '',
     ].join('\n')),
-    objectsRun: () => run(fromObjects(), {
+    objectsRun: () => run(fromObjects(true), {
         area: ([x, y]) => /** @type {number} */ (x) * /** @type {number} */ (y),
         empty: () => ({ any: {} }),
         pair: ([a, b]) => ({ any: { a: held(a), b: held(b) } }),
@@ -1535,11 +1515,12 @@ export const proof = {
     }),
     // L1's toIterable and objectSpread, lowered from L1's text: each builds what L1's own builds.
     l1Builders: () => {
+        // L1's builders build in the IR heap, as every module lowered over a runtime does (S2)
         const m = fromL1Builders()
-        assert(print({ ...m, imports: [] }).includes('Containers.begin_array'))
-        assert(print({ ...m, imports: [] }).includes('Containers.begin_object'))
+        assert(print({ ...m, imports: [] }).includes('Arrays.array_begin'))
+        assert(print({ ...m, imports: [] }).includes('Arrays.object_begin'))
     },
-    l1BuildersRun: () => run(fromL1Builders(), {
+    l1BuildersRun: () => run(fromL1Builders(true), {
         toIterable: ([v]) => ({ any: toIterable(held(v)) }),
         objectSpread: ([v]) => ({ any: objectSpread(held(v)) }),
     }, {
@@ -1570,7 +1551,7 @@ export const proof = {
             toString: /** @type {_Twin} */ (xs => ({ any: l1ToString(held(xs[0])) })),
             call: ([f, args]) => ({ any: l1Call(held(f), held(args)) }),
         }
-        return run(fromL1Coerce(), twins, {
+        return run(fromL1Coerce(true), twins, {
             toPrimitive: [
                 ...[1, 'a', true, null, undefined, 1n, [], {}, (/** @type {unknown} */ x) => x].map(any => [{ any }, false]),
             ],
@@ -1606,7 +1587,7 @@ export const proof = {
             get: ([a, k]) => ({ any: l1GetFn(held(a), held(k)) }),
         }
         const f = /** @type {() => unknown} */ (() => {})
-        return run(fromL1Get(), twins, {
+        return run(fromL1Get(true), twins, {
             stringEquals: [
                 [{ any: 'a' }, { any: 'a' }],
                 [{ any: 'a' }, { any: 'b' }],
@@ -1659,6 +1640,13 @@ export const proof = {
             remainder: ([a, b]) => ({ any: remainder(held(a), held(b)) }),
             shiftRight: ([a, b]) => ({ any: shiftRight(held(a), held(b)) }),
             bitwiseAnd: ([a, b]) => ({ any: bitwiseAnd(held(a), held(b)) }),
+            bitwiseOr: ([a, b]) => ({ any: bitwiseOr(held(a), held(b)) }),
+            bitwiseXor: ([a, b]) => ({ any: bitwiseXor(held(a), held(b)) }),
+            shiftLeft: ([a, b]) => ({ any: shiftLeft(held(a), held(b)) }),
+            unsignedShiftRight: ([a, b]) => ({ any: unsignedShiftRight(held(a), held(b)) }),
+            exponentiate: ([a, b]) => ({ any: exponentiate(held(a), held(b)) }),
+            bitwiseNot: ([a]) => ({ any: bitwiseNot(held(a)) }),
+            bigInt: ([a]) => ({ any: bigInt(held(a)) }),
             negate: ([a]) => ({ any: negate(held(a)) }),
             lessThan: ([a, b]) => lessThan(held(a), held(b)),
             greaterThan: ([a, b]) => greaterThan(held(a), held(b)),
@@ -1668,7 +1656,7 @@ export const proof = {
         // `divide` and `remainder` may abandon what they hold when
         // `Native.bigintDivide` or `Native.bigintRemainder` throws for a zero
         // divisor: that throw is a callee's, not `Functions.throw`.
-        return run(fromL1Arith(), twins, {
+        return run(fromL1Arith(true), twins, {
             functionText: [[{ any: 'x' }]],
             toPrimitive: [[{ any: 1 }, false], [{ any: 'a' }, true]],
             toNumber: [[{ any: 1 }], [{ any: '2' }], [{ any: true }]],
@@ -1715,6 +1703,48 @@ export const proof = {
                 [{ any: 12 }, { any: 10 }],
                 [{ any: -4n }, { any: -6n }],
                 [{ any: true }, { any: '3' }],
+            ],
+            bitwiseOr: [
+                [{ any: 12 }, { any: 10 }],
+                [{ any: -4n }, { any: 2n ** 70n }],
+                [{ any: 1n }, { any: 1 }],
+            ],
+            bitwiseXor: [
+                [{ any: 2 ** 31 }, { any: 1 }],
+                [{ any: -4n }, { any: -6n }],
+                [{ any: '7' }, { any: null }],
+            ],
+            shiftLeft: [
+                [{ any: 1 }, { any: 31 }],
+                [{ any: -3n }, { any: 70n }],
+                [{ any: 5n }, { any: -1n }],
+            ],
+            unsignedShiftRight: [
+                [{ any: -8 }, { any: 1 }],
+                [{ any: 1n }, { any: 1n }],
+                [{ any: 'x' }, { any: 0 }],
+            ],
+            exponentiate: [
+                [{ any: 2 }, { any: -1074 }],
+                [{ any: -3n }, { any: 41n }],
+                [{ any: 10 }, { any: 23 }],
+                [{ any: 2n }, { any: -1n }],
+            ],
+            bigInt: [
+                [{ any: 5 }],
+                [{ any: -(2 ** 70) }],
+                [{ any: 1.5 }],
+                [{ any: ' 0x1F ' }],
+                [{ any: '-12' }],
+                [{ any: '1.5' }],
+                [{ any: true }],
+                [{ any: 3n }],
+                [{ any: undefined }],
+            ],
+            bitwiseNot: [
+                [{ any: 5 }],
+                [{ any: -(2n ** 70n) }],
+                [{ any: '1.5' }],
             ],
             negate: [
                 [{ any: 3 }],
@@ -1779,6 +1809,13 @@ export const proof = {
             remainder: boxed(remainder),
             shiftRight: boxed(shiftRight),
             bitwiseAnd: boxed(bitwiseAnd),
+            bitwiseOr: boxed(bitwiseOr),
+            bitwiseXor: boxed(bitwiseXor),
+            shiftLeft: boxed(shiftLeft),
+            unsignedShiftRight: boxed(unsignedShiftRight),
+            exponentiate: boxed(exponentiate),
+            bitwiseNot: boxed(bitwiseNot),
+            bigInt: boxed(bigInt),
             negate: boxed(negate),
             lessThan: plain(lessThan),
             greaterThan: plain(greaterThan),
@@ -1794,6 +1831,32 @@ export const proof = {
             at: boxed(l1At),
             every: boxed(every),
             filter: boxed(filter),
+            entry: boxed(l1Entry),
+            hasEntry: plain(l1HasEntry),
+            refMapRead: boxed(refMapRead),
+            refMapWrite: boxed(refMapWrite),
+            objectKeys: boxed(objectKeys),
+            objectValues: boxed(objectValues),
+            objectEntries: boxed(objectEntries),
+            objectFromEntries: boxed(objectFromEntries),
+            objectIs: plain(objectIs),
+            numberIsFinite: plain(numberIsFinite),
+            numberIsNaN: plain(numberIsNaN),
+            numberIsInteger: plain(numberIsInteger),
+            numberIsSafeInteger: plain(numberIsSafeInteger),
+            mathAbs: plain(mathAbs),
+            mathTrunc: plain(mathTrunc),
+            mathSqrt: plain(mathSqrt),
+            inOperator: plain(inOperator),
+            mathClz32: plain(mathClz32),
+            mathImul: plain(mathImul),
+            mathLog2: plain(mathLog2),
+            mathFloor: plain(mathFloor),
+            mathCeil: plain(mathCeil),
+            mathMax: plain(mathMax),
+            mathMin: plain(mathMin),
+            fromCharCode: boxed(fromCharCode),
+            tryFold: boxed(tryFold),
         }
         // The values and keys of the parity table, which
         // `../../wasm/runtime/l1/parity/proof.mjs` runs against the
@@ -1816,7 +1879,7 @@ export const proof = {
         const callbacks = [f, (/** @type {unknown} */ x) => x, () => 0, (/** @type {unknown} */ _, /** @type {number} */ i) => i % 2, 1]
         // `divide` may abandon what it holds when `Native.bigintDivide` throws
         // for a zero divisor, as in `l1ArithRun`.
-        return run(fromL1Whole(), twins, {
+        return run(fromL1Whole(true), twins, {
             typeOf: one(values),
             toBoolean: one(values),
             stringEquals: two(strings, strings),
@@ -1837,6 +1900,13 @@ export const proof = {
             remainder: pairs,
             shiftRight: pairs,
             bitwiseAnd: pairs,
+            bitwiseOr: pairs,
+            bitwiseXor: pairs,
+            shiftLeft: pairs,
+            unsignedShiftRight: pairs,
+            exponentiate: pairs,
+            bitwiseNot: one(values),
+            bigInt: one(values),
             negate: one(values),
             lessThan: pairs,
             greaterThan: pairs,
@@ -1856,20 +1926,55 @@ export const proof = {
             at: two(values, keys),
             every: two(lists, callbacks),
             filter: two(lists, callbacks),
-        }, ['divide', 'remainder'])
+            entry: two(values, keys),
+            hasEntry: two(values, keys),
+            // A trie's path is the key's address, 0 here and the block's there, so the rows read the empty trie and
+            // set it, and set again the key of a trie of one node, whose path neither takes (refMapsRun takes the rest).
+            refMapRead: two([undefined], values),
+            refMapWrite: [
+                ...values.map(k => [{ any: undefined }, { any: k }, { any: 1 }]),
+                ...values.filter(k => typeof k === 'object' && k !== null).map(k => [{ any: [k, 1, undefined, undefined] }, { any: k }, { any: 'b' }]),
+            ],
+            objectKeys: one(values),
+            objectValues: one(values),
+            objectEntries: one(values),
+            objectFromEntries: one([...values, [['a', 1], ['b', [2]], ['a', 3]], [[1, 'x'], { 0: 'k', 1: 'v' }], [[true, 1], [null, 2]], [1], [f], [[[1], 2]]]),
+            objectIs: pairs,
+            numberIsFinite: one(values),
+            numberIsNaN: one(values),
+            numberIsInteger: one(values),
+            numberIsSafeInteger: one(values),
+            mathAbs: one(values),
+            mathTrunc: one(values),
+            mathSqrt: one(values),
+            inOperator: two(keys, values),
+            mathClz32: one(values),
+            mathImul: pairs,
+            mathLog2: [...one(values), ...[2 ** -1074, 2 ** -1022 * 1.5, 1 + 2 ** -52, 1 - 2 ** -53, Math.SQRT2, 1 + 0x6A09C / 0x10_0000, 3, 10, 1e300, 1.7976931348623157e308].map(x => [{ any: x }])],
+            mathFloor: one(values),
+            mathCeil: one(values),
+            mathMax: one([[], [1, NaN], [0, -0], [-0, 0], ...values.map(v => [v, 1])]),
+            mathMin: one([[], [1, NaN], [0, -0], [-0, 0], ...values.map(v => [v, 1])]),
+            fromCharCode: one([[], [0x1_0041, -1, 65.9, 'x'], ...values.map(v => [v])]),
+            tryFold: [[foldSum, foldDone, [1, 2, 3], 0], [foldStop, foldDone, [1, 5, 7], 0], [foldStop, foldDone, 'ab', 0], [foldSum, foldDone, 1, 0], [1, foldDone, [1], 0], [foldSum, 1, [], 0]]
+                .map(row => row.map(any => ({ any }))),
+        // `tryFold` holds the arguments of a step's call when its `call` throws for a step that is no function
+        }, ['divide', 'remainder', 'tryFold'])
     },
     // Slice 11a: every export of the programs, of `any` alone, and the
     // bodies of L1 that they reach, by their linked names, and no others.
     programs: () => {
         const m = fromPrograms()
-        // Program exports vs host heap brackets that linkHeap always exposes.
+        // Program exports vs host heap brackets and host-object admission that link always exposes.
         const heapExports = [...m.exports].filter(k => k.startsWith('heap.')).toSorted()
-        const programExports = [...m.exports].filter(k => !k.startsWith('heap.')).toSorted()
+        const hostAnyExports = [...m.exports].filter(k => k.startsWith('any.')).toSorted()
+        const programExports = [...m.exports].filter(k => !k.startsWith('heap.') && !k.startsWith('any.')).toSorted()
         assertEq(programExports.join(' '), Object.keys(programs).toSorted().join(' '))
         assertEq(heapExports.join(' '),
             linkedHeapHostNames.toSorted().join(' '))
-        // linkHeap drops Heap; linkCrossing adds Memory and Units where a wrapper copies an IR string.
-        assertEq(m.imports.map(([k]) => k).join(' '), 'Memory Units Ref String BigInt Containers Functions Native')
+        assertEq(hostAnyExports.join(' '), [...linkedAnyHostNames, ...linkedAnyEntryNames].toSorted().join(' '))
+        // linkHeap drops Heap and adds its Memory; Any no longer adds Units or Words: nothing crosses into NaNVM (S2).
+        assertEq(m.imports.map(([k]) => k).join(' '), 'Ref Memory String BigInt Containers Functions Native')
         assert(m.defines !== undefined && m.defines.name === 'Any')
         const names = m.functions.map(([k]) => k)
         assert(names.includes('l1.add') && names.includes('l1.toPrimitive'))
@@ -1881,7 +1986,7 @@ export const proof = {
         const text = print({ ...m, imports: [] })
         assert(text.includes('fn sum3(p0: any, p1: any, p2: any) -> any ='))
         assert(text.includes('any.kind(') && !text.includes('Any.kind('))
-        // debug / counted arena links type_of.
+        // debug links the debug heap (checkedPaged), which answers type_of.
         assert(fromPrograms(true).functions.find(([k]) => k === 'heap.type_of') !== undefined)
     },
     // Each program answers what JavaScript answers on the values of the
@@ -1896,41 +2001,44 @@ export const proof = {
         /** @type {readonly number[]} */
         const edges = [0, -0, 1, 2, 3, 7, 12, 31, 32, 33, -1, -9, 2 ** 31 - 1, 2 ** 31, 2 ** 32 - 1, 2 ** 32, 2 ** 32 + 8, 0.5, 1.5, -0.5, NaN, Infinity, -Infinity, 2 ** 53]
         const m = fromPrograms()
-        run({ ...m, exports: ['bits'] }, { bits: ([a, b]) => ({ any: programs.bits(held(a), held(b)) }) }, {
+        // Any's and the Heap's exports stay, which the host reads a result through (no-Rust 7c1)
+        run({ ...m, exports: ['bits', ...m.exports.filter(k => k.startsWith('any.') || k.startsWith('heap.'))] }, { bits: ([a, b]) => ({ any: programs.bits(held(a), held(b)) }) }, {
             bits: edges.flatMap(a => edges.map(b => [{ any: a }, { any: b }])),
         })
     },
-    // The same programs on the counted arena (`debug: true`).
+    // The same programs on the debug paged heap (`debug: true`).
     programsRunDebug: () => runPrograms(fromPrograms(true), programs, ['allBelow', 'apply', 'below', 'bits', 'called', 'countDown', 'first', 'method', 'mixed', 'pair', 'sum3', 'twice']),
     // The records pass: the objects that a program only reads back by keys
     // that they have are split, so no function that reads one back builds
     // it, and every other object stays one.
     records: () => {
         const m = fromRecords()
-        // An export whose body moved to cross.body.f is printed from that body.
+        // An export whose body moved to bracket.body.f is printed from that body.
         /** @type {(name: string) => string} */
         const text = name => {
-            const body = m.functions.find(([k]) => k === `cross.body.${name}`)
+            const body = m.functions.find(([k]) => k === `bracket.body.${name}`)
             const src = body !== undefined ? body : m.functions.find(([k]) => k === name)
-            return print({ ...m, imports: [], functions: src !== undefined ? [src] : [] })
+            return print({ ...m, imports: [], functions: src !== undefined ? [src] : [], exports: [] })
         }
-        for (const name of ['pair', 'counted', 'both', 'nested', 'chosen']) { assert(!text(name).includes('begin_object'), name) }
-        for (const name of ['whole', 'missing', 'twice', 'given', 'reordered', 'kept']) { assert(text(name).includes('begin_object'), name) }
+        // an object of the IR heap, which programs build by default, begins with `object_begin`
+        for (const name of ['pair', 'counted', 'both', 'nested', 'chosen']) { assert(!text(name).includes('object_begin'), name) }
+        for (const name of ['whole', 'missing', 'twice', 'given', 'reordered', 'kept']) { assert(text(name).includes('object_begin'), name) }
     },
     // Each answers what JavaScript answers, split or not.
     recordsRun: () => runPrograms(fromRecords(), records, ['both', 'counted', 'given', 'kept', 'reordered']),
     recordsRunDebug: () => runPrograms(fromRecords(true), records, ['both', 'counted', 'given', 'kept', 'reordered']),
     // Slice 11b: every export of the closures, and the lifted code of each
     // function that they make as a value, `(#self, #args) -> any`, which reads
-    // its frame through `#self`.
+    // its frame through `#self`, a block of the IR heap by default.
     closures: () => {
         const m = fromClosures()
-        assertEq([...m.exports].filter(k => !k.startsWith('heap.')).toSorted().join(' '),
+        assertEq([...m.exports].filter(k => !k.startsWith('heap.') && !k.startsWith('any.')).toSorted().join(' '),
             Object.keys(closures).toSorted().join(' '))
         const text = print({ ...m, imports: [] })
         assert(text.includes('fn #f1(#self: any.only(function), #args: any.only(array)) -> any ='))
-        assert(text.includes('Functions.make_function('))
-        assert(text.includes('Functions.frame(#self, 0)'))
+        // function values are blocks of the IR heap by default, made and read through Any's module that holds them
+        assert(text.includes('any.make_function('))
+        assert(text.includes('any.frame(#self, 0)'))
     },
     // Each export of the closures answers what JavaScript answers, as the
     // programs do, and each function that it answers agrees with
@@ -1938,10 +2046,82 @@ export const proof = {
     // JavaScript, which calls it.
     closuresRun: () => runPrograms(fromClosures(), closures, ['applied', 'callTwice', 'given', 'sameLocal', 'viaCallback']),
     closuresRunDebug: () => runPrograms(fromClosures(true), closures, ['applied', 'callTwice', 'given', 'sameLocal', 'viaCallback']),
+    // `entry` and `hasEntry` bound to L1's bodies, called and read as values (#4613's stack).
+    entriesRun: () => runPrograms(fromEntries(), entryPrograms, ['read', 'has', 'passed', 'asValue']),
+    entriesRunDebug: () => runPrograms(fromEntries(true), entryPrograms, ['read', 'has', 'passed', 'asValue']),
+    // The helper `refMap` as a program calls it and reads it as a value, with release and debug heaps alike;
+    // a set of a primitive key throws L1's error, as JavaScript's throws its own. A host's function is a key too,
+    // at address 0, which `same` tells apart.
+    refMapsRun: () => runPrograms(fromRefMaps(), refMapPrograms, ['setRead']),
+    refMapsRunDebug: () => runPrograms(fromRefMaps(true), refMapPrograms, ['setRead']),
+    // The statics as a program calls them and reads them as values, with release and debug heaps alike.
+    staticsRun: () => runPrograms(fromStatics(), staticTwins, ['properties', 'fromEntries', 'maths', 'units', 'asValues']),
+    staticsRunDebug: () => runPrograms(fromStatics(true), staticTwins, ['properties', 'fromEntries', 'maths', 'units', 'asValues']),
+    // The common runtime's fold as a program calls it, with release and debug heaps alike: a step's throw, and a
+    // source that is no array or string, throw as JavaScript's do.
+    foldsRun: () => {
+        const m = fromFolds()
+        // the canonical text is the EDAG's fold, which calls L1's body, not a loop of the program's own
+        assert(m.functions.some(([k]) => k === 'l1.tryFold'))
+        runPrograms(m, foldPrograms, ['sum', 'firstPast'])
+    },
+    foldsRunDebug: () => runPrograms(fromFolds(true), foldPrograms, ['sum', 'firstPast']),
+    // Groups of functions that a function defines, each member a function of its own block, with release and debug heaps alike.
+    localGroupsRun: () => runPrograms(fromLocalGroups(), localGroupPrograms, []),
+    localGroupsRunDebug: () => runPrograms(fromLocalGroups(true), localGroupPrograms, []),
+    // Each call of a group gives its shared array of captures back with its last member: memory does not grow.
+    localGroupsRelease: () => {
+        const m = fromLocalGroups()
+        for (const name of ['even', 'asValue', 'four', 'twoMade', 'keys', 'eight', 'escaped']) { assertEq(grown(m, name, 3000), 0) }
+    },
+    // Module constants that are object literals of scalars, built as objects of the heap, with release and debug heaps alike.
+    constObjectsRun: () => runPrograms(fromConstObjects(), constObjectPrograms, ['withNone', 'innerSum', 'nestedSame', 'wrapped', 'viaHelper', 'sameTwice', 'sameInner', 'sameNaN', 'sameInLoop', 'sameReturned']),
+    ownedFieldsRun: () => runPrograms(fromOwnedFields(), ownedFieldPrograms, ['thenThrow', 'throwsAfter']),
+    // `if` statements that give no value, whose arms go on with what follows them, with release and debug heaps alike.
+    fallthroughRun: () => runPrograms(fromFallthrough(), fallthroughPrograms, ['drain', 'count', 'sumUntil', 'walked']),
+    fallthroughRunDebug: () => runPrograms(fromFallthrough(true), fallthroughPrograms, ['drain', 'count', 'sumUntil', 'walked']),
+    // `BigInt` of the values JavaScript converts, with release and debug heaps alike.
+    toBigIntRun: () => runPrograms(fromToBigInt(), toBigIntPrograms, ['big', 'wide']),
+    toBigIntRunDebug: () => runPrograms(fromToBigInt(true), toBigIntPrograms, ['big', 'wide']),
+    // a number past the short range that has a fraction throws L1's error, as JavaScript's `RangeError` says it does
+    toBigIntFraction: () => run(fromToBigInt(), { big: fraction, wide: fraction, edges: fraction, fraction }, { big: [], wide: [], edges: [], fraction: [[]] }),
+    // The `in` operator of keys the parser admits, with release and debug heaps alike.
+    insRun: () => runPrograms(fromIns(), inPrograms, ['has', 'guarded']),
+    insRunDebug: () => runPrograms(fromIns(true), inPrograms, ['has', 'guarded']),
+    // The bit operators of values of any and of numbers, with release and debug heaps alike.
+    bitOpsRun: () => runPrograms(fromBits(), bitPrograms, ['anyBits', 'numberBits']),
+    bitOpsRunDebug: () => runPrograms(fromBits(true), bitPrograms, ['anyBits', 'numberBits']),
+    // `**` through L1 as WASM against L1 run as JavaScript, with release and debug heaps alike.
+    powersRun: () => runPrograms(fromPowers(), powerTwins, ['power', 'powers']),
+    powersRunDebug: () => runPrograms(fromPowers(true), powerTwins, ['power', 'powers']),
+    // `sumUntil` of arrays whose items pass 100, so that the `break` leaves the loop, with release and debug heaps alike.
+    sumUntilBreaks: () => {
+        const rows = [[1, 101, 2], [-1, 3, 200, 5], [150]].map(xs => [{ any: xs }])
+        const twins = { sumUntil: (/** @type {readonly _Value[]} */ [v]) => ({ any: fallthroughPrograms.sumUntil(held(v)) }) }
+        // Only sumUntil runs: each other export has no rows.
+        const inputs = { ...Object.fromEntries(Object.keys(fallthroughPrograms).map(k => [k, []])), sumUntil: rows }
+        for (const debug of [false, true]) { run(fromFallthrough(debug), { ...Object.fromEntries(Object.keys(fallthroughPrograms).map(k => [k, twins.sumUntil])), ...twins }, inputs, []) }
+    },
+    // An integer the lowering knows, boxed where a program takes a value of any, with release and debug heaps alike.
+    intValuesRun: () => runPrograms(fromIntValues(), intValuePrograms, ['called', 'guarded', 'argument', 'parts', 'method', 'index']),
+    intValuesRunDebug: () => runPrograms(fromIntValues(true), intValuePrograms, ['called', 'guarded', 'argument', 'parts', 'method', 'index']),
+    // Loops whose parameter is an integer or a record of one, a value of any in a program, with release and debug heaps alike.
+    boxedLoopsRun: () => runPrograms(fromBoxedLoops(), boxedLoopPrograms, ['counted', 'weighed', 'summed']),
+    boxedLoopsRunDebug: () => runPrograms(fromBoxedLoops(true), boxedLoopPrograms, ['counted', 'weighed', 'summed']),
+    // Each frame of a stack that a loop's parameter of `any` holds is given back.
+    boxedLoopsRelease: () => assertEq(grown(fromBoxedLoops(), 'framesNested', 3000), 0),
+    // Functions of the module that call each other, each called through its one value, with release and debug heaps alike.
+    groupsRun: () => runPrograms(fromGroups(), groupPrograms, ['parity', 'same']),
+    groupsRunDebug: () => runPrograms(fromGroups(true), groupPrograms, ['parity', 'same']),
+    // Guarded calls, with release and debug heaps alike: a callee that is no function throws as JavaScript's does.
+    optCallsRun: () => runPrograms(fromOptCalls(), optCallPrograms, ['call', 'member', 'chain', 'thenRead', 'method', 'methodChain', 'stringMethod', 'arrayMethod', 'arrayFilter']),
+    optCallsRunDebug: () => runPrograms(fromOptCalls(true), optCallPrograms, ['call', 'member', 'chain', 'thenRead', 'method', 'methodChain', 'stringMethod', 'arrayMethod', 'arrayFilter']),
+    constObjectsRunDebug: () => runPrograms(fromConstObjects(true), constObjectPrograms, ['withNone', 'innerSum', 'nestedSame', 'wrapped', 'viaHelper', 'sameTwice', 'sameInner', 'sameNaN', 'sameInLoop', 'sameReturned']),
+    ownedFieldsRunDebug: () => runPrograms(fromOwnedFields(true), ownedFieldPrograms, ['thenThrow', 'throwsAfter']),
     // Slice 11c: every export of the spreads, each against JavaScript.
     spreads: () => {
         const m = fromSpreads()
-        assertEq([...m.exports].filter(k => !k.startsWith('heap.')).toSorted().join(' '),
+        assertEq([...m.exports].filter(k => !k.startsWith('heap.') && !k.startsWith('any.')).toSorted().join(' '),
             Object.keys(spreads).toSorted().join(' '))
     },
     spreadsRun: () => runPrograms(fromSpreads(), spreads, ['around', 'spreadCall', 'spreadMixed']),

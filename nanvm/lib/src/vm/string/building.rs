@@ -2,10 +2,11 @@ use super::{String, create::create};
 use crate::{
     common::sized_index::SizedIndex,
     vm::{
-        Any, IVm, ToString,
+        Any, ToString,
         ecma_whitespace::is_ecma_whitespace,
         error,
         position::{clamped, relative_range},
+        throw,
     },
 };
 
@@ -15,18 +16,18 @@ fn is_space(u: u16) -> bool {
     char::from_u32(u32::from(u)).is_some_and(is_ecma_whitespace)
 }
 
-impl<A: IVm> String<A> {
+impl String {
     /// The code units from `from` up to, not including, `to`.
-    fn units(&self, from: u32, to: u32) -> String<A> {
+    fn units(&self, from: u32, to: u32) -> String {
         (from..to.max(from)).map(|i| self.item(i)).to_string()
     }
 
     /// `String.prototype.slice(start, end)`
     /// (<https://tc39.es/ecma262/#sec-string.prototype.slice>): the code units
     /// in the [`relative_range`] `start` and `end` name.
-    pub(crate) fn slice(&self, start: Any<A>, end: Any<A>) -> Result<String<A>, Any<A>> {
-        let range = relative_range(start, end, self.length())?;
-        Ok(self.units(range.start, range.end))
+    pub(crate) fn slice(&self, start: Any, end: Any) -> String {
+        let range = relative_range(start, end, self.length());
+        self.units(range.start, range.end)
     }
 
     /// `String.prototype.substring(start, end)`
@@ -34,28 +35,27 @@ impl<A: IVm> String<A> {
     /// units between two positions never counted from the end, each clamped
     /// into the string and swapped if `start` is past `end`; the end is the
     /// length when `undefined`.
-    pub(crate) fn substring(&self, start: Any<A>, end: Any<A>) -> Result<String<A>, Any<A>> {
+    pub(crate) fn substring(&self, start: Any, end: Any) -> String {
         let len = self.length();
-        let start = clamped(start.to_integer_or_infinity()?, len);
+        let start = clamped(start.to_integer_or_infinity(), len);
         let end = end
             .defined()
             .map(Any::to_integer_or_infinity)
-            .transpose()?
             .map_or(len, |k| clamped(k, len));
-        Ok(self.units(start.min(end), start.max(end)))
+        self.units(start.min(end), start.max(end))
     }
 
     /// `String.prototype.repeat(count)`
     /// (<https://tc39.es/ecma262/#sec-string.prototype.repeat>): the receiver
     /// `count` times. A negative or infinite count is a `RangeError`, even on
     /// `""`, as it is in JavaScript.
-    pub(crate) fn repeat(&self, count: Any<A>) -> Result<String<A>, Any<A>> {
-        let n = count.to_integer_or_infinity()?;
+    pub(crate) fn repeat(&self, count: Any) -> String {
+        let n = count.to_integer_or_infinity();
         if n < 0.0 || n.is_infinite() {
-            return Err(error::invalid_count());
+            throw(error::invalid_count());
         }
         if n == 0.0 || self.length() == 0 {
-            return Ok("".into());
+            return String::from_static(&crate::vm::known_strings::EMPTY);
         }
         let len = u64::from(self.length()).saturating_mul(n as u64);
         create(len, (0..n as u64).flat_map(|_| self.clone()))
@@ -68,26 +68,20 @@ impl<A: IVm> String<A> {
     /// not above the length, and then `fill` is not even converted. `fill` is
     /// `" "` when `undefined`, else its `ToString` — `null` pads with
     /// `"null"` — and an empty `fill` pads nothing.
-    pub(crate) fn pad(
-        &self,
-        target: Any<A>,
-        fill: Any<A>,
-        at_start: bool,
-    ) -> Result<String<A>, Any<A>> {
+    pub(crate) fn pad(&self, target: Any, fill: Any, at_start: bool) -> String {
         let len = self.length();
         let target = target
-            .to_integer_or_infinity()?
+            .to_integer_or_infinity()
             .clamp(0.0, 9_007_199_254_740_991.0);
         if target <= f64::from(len) {
-            return Ok(self.clone());
+            return self.clone();
         }
-        let fill: String<A> = fill
+        let fill: String = fill
             .defined()
             .map(Any::to_string)
-            .transpose()?
-            .unwrap_or_else(|| " ".into());
+            .unwrap_or_else(|| String::from_static(&crate::vm::known_strings::SPACE));
         if fill.length() == 0 {
-            return Ok(self.clone());
+            return self.clone();
         }
         let target = target as u64;
         let padding =
@@ -103,7 +97,7 @@ impl<A: IVm> String<A> {
     /// (<https://tc39.es/ecma262/#sec-trimstring>): the receiver without the
     /// ECMAScript `WhiteSpace` and `LineTerminator` at the chosen ends — the
     /// set `Number("…")` trims, `is_ecma_whitespace`.
-    pub(crate) fn trim(&self, start: bool, end: bool) -> String<A> {
+    pub(crate) fn trim(&self, start: bool, end: bool) -> String {
         let len = self.length();
         let from = if start {
             (0..len).find(|&i| !is_space(self.item(i))).unwrap_or(len)
@@ -124,55 +118,58 @@ impl<A: IVm> String<A> {
 
 #[cfg(test)]
 mod tests {
-    use crate::{
-        naive::Naive,
-        vm::{Any, Nullish, String, ToAny, error},
-    };
+    use crate::vm::{Any, Nullish, String, ToAny, error, test::assert_throws};
 
-    type A = Naive;
-
-    fn n(v: f64) -> Any<A> {
+    fn n(v: f64) -> Any {
         v.to_any()
     }
-    fn s(v: &str) -> String<A> {
-        v.into()
+    fn s(v: &str) -> String {
+        String::from_utf8(v)
     }
 
     #[test]
     fn slice_and_substring() {
-        assert_eq!(s("abcdef").slice(n(-3.0), n(-1.0)), Ok(s("de")));
-        assert_eq!(s("abc").slice(n(1.0), Any::undefined()), Ok(s("bc")));
-        assert_eq!(s("abc").slice(n(2.0), n(1.0)), Ok(s("")));
-        assert_eq!(s("abcdef").substring(n(4.0), n(1.0)), Ok(s("bcd")));
-        assert_eq!(s("abc").substring(n(-1.0), Any::undefined()), Ok(s("abc")));
-        assert_eq!(s("abc").substring(n(f64::NAN), n(2.0)), Ok(s("ab")));
+        assert_eq!(s("abcdef").slice(n(-3.0), n(-1.0)), s("de"));
+        assert_eq!(s("abc").slice(n(1.0), Any::undefined()), s("bc"));
+        assert_eq!(s("abc").slice(n(2.0), n(1.0)), s(""));
+        assert_eq!(s("abcdef").substring(n(4.0), n(1.0)), s("bcd"));
+        assert_eq!(s("abc").substring(n(-1.0), Any::undefined()), s("abc"));
+        assert_eq!(s("abc").substring(n(f64::NAN), n(2.0)), s("ab"));
     }
 
     #[test]
     fn repeat() {
-        assert_eq!(s("ab").repeat(n(2.9)), Ok(s("abab")));
-        assert_eq!(s("ab").repeat(n(0.0)), Ok(s("")));
-        let invalid = Err(error::invalid_count());
-        assert_eq!(s("a").repeat(n(-1.0)), invalid);
-        assert_eq!(s("").repeat(n(f64::INFINITY)), invalid);
-        assert_eq!(s("").repeat(n(1e300)), Ok(s("")));
-        assert_eq!(
-            s("ab").repeat(n(4_294_967_295.0)),
-            Err(error::string_too_long())
+        assert_eq!(s("ab").repeat(n(2.9)), s("abab"));
+        assert_eq!(s("ab").repeat(n(0.0)), s(""));
+        assert_throws(|| s("a").repeat(n(-1.0)), error::invalid_count());
+        assert_throws(|| s("").repeat(n(f64::INFINITY)), error::invalid_count());
+        assert_eq!(s("").repeat(n(1e300)), s(""));
+        assert_throws(
+            || s("ab").repeat(n(4_294_967_295.0)),
+            error::string_too_long(),
         );
     }
 
     #[test]
     fn pad() {
-        assert_eq!(s("5").pad(n(3.0), "0".into(), true), Ok(s("005")));
-        assert_eq!(s("abc").pad(n(8.0), "xy".into(), true), Ok(s("xyxyxabc")));
-        assert_eq!(s("a").pad(n(3.0), Any::undefined(), false), Ok(s("a  ")));
-        assert_eq!(s("a").pad(n(5.0), "".into(), false), Ok(s("a")));
-        assert_eq!(s("abc").pad(n(-1.0), "x".into(), true), Ok(s("abc")));
         assert_eq!(
-            s("a").pad(n(3.0), Nullish::Null.to_any(), true),
-            Ok(s("nua"))
+            s("5").pad(n(3.0), String::from_utf8("0").into(), true),
+            s("005")
         );
+        assert_eq!(
+            s("abc").pad(n(8.0), String::from_utf8("xy").into(), true),
+            s("xyxyxabc")
+        );
+        assert_eq!(s("a").pad(n(3.0), Any::undefined(), false), s("a  "));
+        assert_eq!(
+            s("a").pad(n(5.0), String::from_utf8("").into(), false),
+            s("a")
+        );
+        assert_eq!(
+            s("abc").pad(n(-1.0), String::from_utf8("x").into(), true),
+            s("abc")
+        );
+        assert_eq!(s("a").pad(n(3.0), Nullish::Null.to_any(), true), s("nua"));
     }
 
     #[test]

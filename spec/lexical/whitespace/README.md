@@ -1,11 +1,9 @@
 # Whitespace and Line Terminators
 
-**Status:** implemented; JavaScript's other whitespace is refused, see the page
-
 Whitespace is a space (U+0020) or a tab (U+0009). A newline is a line feed
 (LF, U+000A), a carriage return (CR, U+000D), or CR followed by LF, which is
 one line break. Those are JSON's four whitespace characters, the same four
-[DataJS](../../datajs/README.md#whitespace) admits.
+DataJS admits.
 
 Trivia may stand between any two tokens, before the first and after the last,
 and it is insignificant there, newlines included, but for one: a statement
@@ -26,25 +24,18 @@ inside a block comment or not ([comments](../comments/README.md)).
 Nothing else is trivia. JavaScript's other whitespace — VT (U+000B), FF
 (U+000C), U+FEFF, and the Unicode space separators such as NBSP (U+00A0) and
 U+3000 — is refused, although JavaScript accepts it, a byte order mark at the
-start of the file included ([source text](../../command-line/source-text.md)). JavaScript's other
+start of the file included ([source text](../../command-line/source-text/README.md)). JavaScript's other
 two line terminators, U+2028 and U+2029, may stand raw only inside a
 [string](../../values/strings/README.md), as in JSON; anywhere else, a comment included, they are
 refused, since an invisible line break is no line break here. A hashbang
 comment, `#!` at the start of the file, is refused too, although JavaScript
-admits one ([hash comments](../../../fjs/compiler/todo/083-compiler-hash-comments.md)). Any
+admits one. Any
 other character outside a string or a comment is part of a token or an
 error, as it is in JavaScript.
 
 ## Examples
 
-The compiler demo offers the programs `whitespace` in [`module.f.js`](../module.f.js), each with its real output: one accepted, one refused with the compiler's own message.
-
-The demo on this page runs [`sample.f.js`](./sample.f.js), this page's
-example as a function of one number — tabs, spaces and line breaks between
-the tokens of one expression — with every output `fjs compile` makes of it:
-the expression graph (EDAG), the Rust and the WebAssembly that Rust builds
-to. Its Run button calls the default export with `1` and `2`, as JavaScript
-and as WebAssembly, and shows what each call returned or threw.
+This page's example is a function of one number — tabs, spaces and line breaks between the tokens of one expression:
 
 ```js
 export default (...a) =>
@@ -52,6 +43,10 @@ export default (...a) =>
     +
 	1;
 ```
+
+Called with `1` it returns `2`; called with `2`, `3`.
+
+A no-break space (U+00A0) where `export default 1;` has its space is refused with `unexpected token`.
 
 ## Reference
 

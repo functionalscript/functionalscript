@@ -926,6 +926,8 @@ export type Forever = ['forever', () => OpResult<never>]
 
 export type Now = readonly['now', () => OpResult<number>]
 
+export type Homedir = readonly['homedir', () => IoResult<string>]
+
 /** The host's estimate of how many tasks this process can run in parallel. */
 export type AvailableParallelism = readonly['availableParallelism', () => IoResult<number>]
 
@@ -979,6 +981,7 @@ export type Test =
 export type NodeOp =
     | Access
     | All
+    | Homedir
     | AvailableParallelism
     | Await
     | Catch
@@ -1021,7 +1024,6 @@ export type Engine = 'node' | 'deno' | 'bun' | 'spidermonkey'
  *
  * - `args`: command-line arguments (equivalent to `process.argv.slice(2)`).
  * - `env`: process environment variables.
- * - `home`: home directory in the repository's portable path format.
  * - `std`: TTY flags for `stdout` and `stderr`, known at startup and used by
  *   `csiWrite` to decide whether to strip ANSI SGR sequences.
  * - `testContext`: the host-selected external test context. Node and Deno use
@@ -1041,7 +1043,6 @@ export type Engine = 'node' | 'deno' | 'bun' | 'spidermonkey'
 export type NodeProgramOptions = {
     readonly args: readonly string[]
     readonly env: Env
-    readonly home: string
     readonly std: Std
     readonly testContext: TestContext
     readonly packageRoot: string

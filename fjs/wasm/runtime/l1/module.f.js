@@ -29,17 +29,19 @@
  * throw the same value.
  *
  * @module
+ *
+ * @import { StringMap } from '../../../types/object/types.ts'
  */
 
 import {
     ARRAY, BIGINT, BOOLEAN, FUNCTION, NULL, NUMBER, OBJECT, STRING, UNDEFINED,
-    asArray, asBoolean, asFunction, asNumber, asObject, asString, buildArray, buildObject, concat, find,
-    fromUnit, item, join, kind, length, same, substring, text, unit,
+    address, asArray, asBoolean, asFunction, asNumber, asObject, asString, buildArray, buildObject, concat, find,
+    fromUnit, item, join, key, kind, length, same, substring, text, unit,
 } from '../l0/module.f.js'
 import {
-    bigintAdd, bigintAnd, bigintDivide, bigintEquals, bigintLess, bigintMultiply, bigintNegate, bigintRemainder,
-    bigintShiftRight, bigintSubtract, bigintToNumber, bigintToString, numberAnd, numberRemainder, numberShiftRight, numberToString,
-    stringToNumber,
+    bigintAdd, bigintAnd, bigintDivide, bigintEquals, bigintLess, bigintMultiply, bigintNegate, bigintNot, bigintOr, bigintRemainder,
+    bigintShiftRight, bigintSubtract, bigintToNumber, bigintToString, bigintXor, numberAnd, numberOr, numberRemainder,
+    numberShiftLeft, numberShiftRight, numberSqrt, numberToBigInt, stringParseBigInt, numberToString, numberUnsignedShiftRight, numberXor, stringToNumber,
 } from './native/module.f.js'
 import { error } from './error/module.f.js'
 
@@ -378,6 +380,160 @@ export const remainder = (a, b) => {
 }
 
 /**
+ * [`BigInt::exponentiate`](https://tc39.es/ecma262/#sec-numeric-types-bigint-exponentiate)
+ * from `r`, the power so far, by square and multiply: `b` the base squared
+ * once for each bit of the exponent read, `k` the bits not read yet, and
+ * `one` the bigint `1n`, which L1's rows take as a value of `any`. A call
+ * of itself last, so that it is a loop, of bigints, which no record of a
+ * loop holds. A power past the size limit throws where `*` does.
+ *
+ * @type {(r: unknown, b: unknown, k: unknown, one: unknown) => unknown}
+ */
+const bigintPowerFrom = (r, b, k, one) => {
+    if (bigintLess(k, one) === 1) { return r }
+    const next = bigintShiftRight(k, one)
+    const power = bigintEquals(bigintAnd(k, one), one) ? bigintMultiply(r, b) : r
+    return bigintPowerFrom(power, bigintLess(next, one) === 1 ? b : bigintMultiply(b, b), next, one)
+}
+
+/** The high half of a number's 53 bits, by Veltkamp's split, for a magnitude below `2 ** 996`. @type {(a: number) => number} */
+const highHalf = a => {
+    const c = 134217729 * a
+    return c - (c - a)
+}
+
+/** `2 ** 300`, a step of {@link scaled}. @type {number} */
+const above = 2.037035976334486e+90
+
+/** `2 ** -300`, a step of {@link scaled} the other way. @type {number} */
+const below = 4.909093465297727e-91
+
+/**
+ * How many steps of `2 ** 300` a nonzero finite number is from the range
+ * `2 ** -300` to `2 ** 300`: positive above it, negative below.
+ *
+ * @type {(x: number) => number}
+ */
+const stepsOf = x => {
+    let r = { m: x < 0 ? -x : x, n: 0 }
+    while (r.m >= above) { r = { m: r.m * below, n: r.n + 1 } }
+    while (r.m < below) { r = { m: r.m * above, n: r.n - 1 } }
+    return r.n
+}
+
+/** `x` times `2 ** (-300 * n)`, a step at a time, each exact where no step underflows. @type {(x: number, n: number) => number} */
+const scaled = (x, n) => {
+    let r = { x, n }
+    while (r.n > 0) { r = { x: r.x * below, n: r.n - 1 } }
+    while (r.n < 0) { r = { x: r.x * above, n: r.n + 1 } }
+    return r.x
+}
+
+/**
+ * Whether `a * b` of two nonzero finite numbers is exact. Each factor is
+ * scaled by powers of two into `2 ** -300` to `2 ** 300`, so that
+ * Dekker's product of the two can
+ * neither overflow nor underflow: its error is `0` where the scaled
+ * product is exact. The product itself is then exact where it is finite
+ * and scales back to the same, so that no bit was lost below the normal
+ * range.
+ *
+ * @type {(a: number, b: number) => boolean}
+ */
+const exactProduct = (a, b) => {
+    const p = a * b
+    if (p === Infinity || p === -Infinity) { return false }
+    const na = stepsOf(a)
+    const nb = stepsOf(b)
+    const x = scaled(a, na)
+    const y = scaled(b, nb)
+    const q = x * y
+    const xh = highHalf(x)
+    const xl = x - xh
+    const yh = highHalf(y)
+    const yl = y - yh
+    return ((xh * yh - q) + xh * yl + xl * yh) + xl * yl === 0 && scaled(p, na + nb) === q
+}
+
+/**
+ * `|x| ** k` of a positive integer `k`, by square and multiply, while each
+ * product is exact; `NaN` where one is not.
+ *
+ * @type {(x: number, k: number) => number}
+ */
+const exactPowerOf = (x, k) => {
+    let r = { p: 1, b: x < 0 ? -x : x, k }
+    while (r.k > 0 && r.p === r.p) {
+        const odd = r.k % 2 === 1
+        const k2 = (r.k - r.k % 2) / 2
+        const exact = (!odd || exactProduct(r.p, r.b)) && (k2 === 0 || exactProduct(r.b, r.b))
+        r = { p: !exact ? NaN : odd ? r.p * r.b : r.p, b: k2 === 0 ? r.b : r.b * r.b, k: k2 }
+    }
+    return r.p
+}
+
+/**
+ * [`Number::exponentiate`](https://tc39.es/ecma262/#sec-numeric-types-number-exponentiate)
+ * where its result is exact, so that every correct `Math.pow` answers the
+ * same: each case the specification fixes, a finite base to an integral
+ * power whose every product is exact (of the reciprocal, for a negative
+ * power, where it is exact itself),
+ * and the square root of a square. Any other power is an approximation
+ * that depends on the platform's `pow`, and throws.
+ *
+ * @type {(x: number, y: number) => number}
+ */
+const numberPower = (x, y) => {
+    if (y !== y) { return NaN }
+    if (y === 0) { return 1 }
+    if (x !== x) { return NaN }
+    const integral = y - y % 1 === y
+    const odd = integral && y % 2 !== 0
+    if (y === Infinity || y === -Infinity) {
+        const m = x < 0 ? -x : x
+        return m === 1 ? NaN : m > 1 ? (y > 0 ? Infinity : 0) : (y > 0 ? 0 : Infinity)
+    }
+    // `1` to any finite power is `1`, exact, whichever the power.
+    if (x === 1) { return 1 }
+    if (x === Infinity) { return y > 0 ? Infinity : 0 }
+    if (x === -Infinity) { return y > 0 ? (odd ? -Infinity : Infinity) : (odd ? -0 : 0) }
+    if (x === 0) {
+        const negative = 1 / x < 0 && odd
+        return y > 0 ? (negative ? -0 : 0) : (negative ? -Infinity : Infinity)
+    }
+    if (!integral) {
+        if (x < 0) { return NaN }
+        const s = numberSqrt(x)
+        if (y === 0.5 && s * s === x && exactProduct(s, s)) { return s }
+        throw error.inexactPower
+    }
+    // A negative power is exact only where the reciprocal is, since the base is a dyadic rational: it is then the
+    // reciprocal's power.
+    const inverse = 1 / x
+    const base = y > 0 ? x : inverse * x === 1 && exactProduct(inverse, x) ? inverse : NaN
+    const p = base === base ? exactPowerOf(base, y < 0 ? -y : y) : NaN
+    if (p !== p) { throw error.inexactPower }
+    return x < 0 && odd ? -p : p
+}
+
+/**
+ * The `**` operator on values of unknown type: two numbers where the power
+ * is exact ({@link numberPower}), or two bigints, a negative exponent
+ * throwing NaNVM's `RangeError`.
+ *
+ * @type {(a: unknown, b: unknown) => unknown}
+ */
+export const exponentiate = (a, b) => {
+    if (numbers(a, b)) { return numberPower(asNumber(a), asNumber(b)) }
+    const x = toNumeric(a)
+    const y = toNumeric(b)
+    if (!bigintPair(x, y)) { return numberPower(asNumber(x), asNumber(y)) }
+    const one = numberToBigInt(1)
+    if (bigintLess(y, bigintSubtract(one, one)) === 1) { throw error.negativeExponent }
+    return bigintPowerFrom(one, x, y, one)
+}
+
+/**
  * The `>>` operator on values of unknown type: two numbers as 32-bit
  * integers, or two bigints.
  *
@@ -401,6 +557,92 @@ export const bitwiseAnd = (a, b) => {
     const x = toNumeric(a)
     const y = toNumeric(b)
     return bigintPair(x, y) ? bigintAnd(x, y) : numberAnd(asNumber(x), asNumber(y))
+}
+
+/**
+ * The [`BigInt`](https://tc39.es/ecma262/#sec-bigint-constructor-number-value)
+ * conversion, as NaNVM's `into_bigint` makes it of the primitive a value
+ * converts to, a number preferred: a bigint as it is, a boolean `0n` or
+ * `1n`, an integral number exactly, a string by `StringToBigInt`. A
+ * fraction and text that spells no bigint throw NaNVM's errors, and
+ * `undefined` and `null` its `unexpectedType`.
+ *
+ * @type {(v: unknown) => unknown}
+ */
+export const bigInt = v => {
+    const p = toPrimitive(v, false)
+    const k = kind(p)
+    if (k === BIGINT) { return p }
+    if (k === NUMBER) { return numberToBigInt(asNumber(p)) }
+    if (k === STRING) { return stringParseBigInt(p) }
+    if (k === BOOLEAN) { return numberToBigInt(asBoolean(p) ? 1 : 0) }
+    throw error.unexpectedType
+}
+
+/**
+ * The `|` operator on values of unknown type: two numbers as 32-bit
+ * integers, or two bigints.
+ *
+ * @type {(a: unknown, b: unknown) => unknown}
+ */
+export const bitwiseOr = (a, b) => {
+    if (numbers(a, b)) { return numberOr(asNumber(a), asNumber(b)) }
+    const x = toNumeric(a)
+    const y = toNumeric(b)
+    return bigintPair(x, y) ? bigintOr(x, y) : numberOr(asNumber(x), asNumber(y))
+}
+
+/**
+ * The `^` operator on values of unknown type: two numbers as 32-bit
+ * integers, or two bigints.
+ *
+ * @type {(a: unknown, b: unknown) => unknown}
+ */
+export const bitwiseXor = (a, b) => {
+    if (numbers(a, b)) { return numberXor(asNumber(a), asNumber(b)) }
+    const x = toNumeric(a)
+    const y = toNumeric(b)
+    return bigintPair(x, y) ? bigintXor(x, y) : numberXor(asNumber(x), asNumber(y))
+}
+
+/**
+ * The `<<` operator on values of unknown type: a number as a 32-bit
+ * integer, or a bigint, whose shift left is a shift right by the negated
+ * count.
+ *
+ * @type {(a: unknown, b: unknown) => unknown}
+ */
+export const shiftLeft = (a, b) => {
+    if (numbers(a, b)) { return numberShiftLeft(asNumber(a), asNumber(b)) }
+    const x = toNumeric(a)
+    const y = toNumeric(b)
+    return bigintPair(x, y) ? bigintShiftRight(x, bigintNegate(y)) : numberShiftLeft(asNumber(x), asNumber(y))
+}
+
+/**
+ * The `>>>` operator on values of unknown type: two numbers, the first as
+ * an unsigned 32-bit integer. Two bigints throw, as JavaScript's do.
+ *
+ * @type {(a: unknown, b: unknown) => unknown}
+ */
+export const unsignedShiftRight = (a, b) => {
+    if (numbers(a, b)) { return numberUnsignedShiftRight(asNumber(a), asNumber(b)) }
+    const x = toNumeric(a)
+    const y = toNumeric(b)
+    if (bigintPair(x, y)) { throw error.bigintUnsignedRightShift }
+    return numberUnsignedShiftRight(asNumber(x), asNumber(y))
+}
+
+/**
+ * The `~` operator on a value of unknown type: a number's 32-bit integer
+ * with every bit flipped, `^` of `-1`, or a bigint's `-x - 1`.
+ *
+ * @type {(a: unknown) => unknown}
+ */
+export const bitwiseNot = a => {
+    if (kind(a) === NUMBER) { return numberXor(asNumber(a), -1) }
+    const x = toNumeric(a)
+    return kind(x) === BIGINT ? bigintNot(x) : numberXor(asNumber(x), -1)
 }
 
 /**
@@ -610,6 +852,153 @@ export const charCodeAt = (o, pos) => {
 }
 
 /**
+ * The entry `entry` and `hasEntry` read: `[v]` for the value `v` of the
+ * enumerable own property `k` names, or `[]`. The key is converted first.
+ * An object's property is found by `find`; an array's item and a string's
+ * unit by a canonical index below the length. Any other kind owns nothing
+ * enumerable. `undefined` and `null` throw.
+ *
+ * @type {(o: unknown, k: unknown) => readonly unknown[]}
+ */
+const own = (o, k) => {
+    const ko = kind(o)
+    if (ko === UNDEFINED || ko === NULL) { throw error.nullishToObject }
+    const name = toPropertyKey(k)
+    if (ko === OBJECT) {
+        const i = find(o, name)
+        return i < 0 ? [] : [item(o, i)]
+    }
+    if (ko !== ARRAY && ko !== STRING) { return [] }
+    const i = stringIndex(name)
+    if (i < 0 || i >= length(o)) { return [] }
+    return [ko === ARRAY ? item(o, i) : fromUnit(unit(o, i))]
+}
+
+/**
+ * The `entry` helper of [`fjs/types/object/entry`](../../../types/object/entry/module.f.js):
+ * the value of the enumerable own property `k` names, or `undefined`. A
+ * program binds the helper, called or read as a value, to this body.
+ *
+ * @type {(o: unknown, k: unknown) => unknown}
+ */
+export const entry = (o, k) => {
+    const e = own(o, k)
+    return length(e) === 0 ? undefined : item(e, 0)
+}
+
+/**
+ * The `hasEntry` helper: whether there is an enumerable own property `k`
+ * names, one holding `undefined` included.
+ *
+ * @type {(o: unknown, k: unknown) => boolean}
+ */
+export const hasEntry = (o, k) => length(own(o, k)) !== 0
+
+/**
+ * The `in` operator, as the common runtime's `in` body
+ * ([`fjs/js/runtime`](../../../js/runtime/module.f.js)) answers it: `k`, a
+ * key the parser admits, names an enumerable own property of `o`, or is
+ * `length` of an array or a function. A value that is not an object, an
+ * array or a function throws.
+ *
+ * @type {(k: unknown, o: unknown) => boolean}
+ */
+export const inOperator = (k, o) => {
+    const ko = kind(o)
+    if (ko !== OBJECT && ko !== ARRAY && ko !== FUNCTION) { throw error.inNotAnObject }
+    return hasEntry(o, k) || (ko !== OBJECT && strictEquals(k, 'length'))
+}
+
+/**
+ * The bit of a key's path that a reference map's trie takes at the depth
+ * whose `step` is `2 ** depth`: the path is the key's `address`, read from
+ * its lowest bit up.
+ *
+ * @type {(path: number, step: number) => number}
+ */
+const pathBit = (path, step) => path % (step + step) < step ? 0 : 1
+
+/** Whether `v` may be a reference map's key: an array, an object or a function. @type {(v: unknown) => boolean} */
+const isRefKey = v => {
+    const k = kind(v)
+    return k === ARRAY || k === OBJECT || k === FUNCTION
+}
+
+/**
+ * The value `key` has in a reference map's trie under `node`, or
+ * `undefined`. A node is `[key, value, zero, one]`, as NaNVM's `ref_map`
+ * has it, and `undefined` where the trie ends; `path` is the key's
+ * `address`, and `step` the depth's, as {@link pathBit} reads it.
+ *
+ * @type {(node: unknown, key: unknown, path: number, step: number) => unknown}
+ */
+const refFind = (node, key, path, step) => {
+    if (kind(node) === UNDEFINED) { return undefined }
+    if (same(item(node, 0), key)) { return item(node, 1) }
+    return refFind(item(node, 2 + pathBit(path, step)), key, path, step + step)
+}
+
+/**
+ * The trie that `made` ends, with each node of `trail` above it made anew:
+ * `trail` is `[node, bit, rest]` for the node a set passed last, the child
+ * it took and the trail above it, or `[]` at the root.
+ *
+ * @type {(trail: unknown, made: unknown) => unknown}
+ */
+const refUp = (trail, made) => {
+    if (length(trail) === 0) { return made }
+    const node = item(trail, 0)
+    const next = asNumber(item(trail, 1)) === 0 ? [item(node, 0), item(node, 1), made, item(node, 3)]
+        : [item(node, 0), item(node, 1), item(node, 2), made]
+    return refUp(item(trail, 2), next)
+}
+
+/**
+ * The trie under `node` with `key` set to `value`: the nodes on the key's
+ * path made anew, the rest shared, so a map that holds `node` keeps what
+ * it has. It walks down to the key's node, or to where the trie ends,
+ * keeping the `trail` of the nodes it passes, and makes them anew on the
+ * way up, so neither walk calls itself other than last.
+ *
+ * @type {(node: unknown, key: unknown, value: unknown, path: number, step: number, trail: unknown) => unknown}
+ */
+const refDown = (node, key, value, path, step, trail) => {
+    if (kind(node) === UNDEFINED) { return refUp(trail, [key, value, undefined, undefined]) }
+    if (same(item(node, 0), key)) { return refUp(trail, [key, value, item(node, 2), item(node, 3)]) }
+    const bit = pathBit(path, step)
+    return refDown(item(node, 2 + bit), key, value, path, step + step, [node, bit, trail])
+}
+
+/**
+ * A read of a reference map whose entries are the trie under `root`, as
+ * [`fjs/types/ref_map`](../../../types/ref_map/module.f.js) reads one: the
+ * value `key` has, or `undefined`, which a primitive always has. A key is
+ * found by `same` on the path of its L0 `address`, so the answer is right
+ * whatever number `address` gives, and the trie is shallow where it gives
+ * two keys two numbers, as WASM's block addresses do. A program's
+ * `refMap` is a function value whose frame holds `root`, and whose call
+ * reads through this, and sets through {@link refMapWrite}
+ * ([callable-representation.md](../../../../doc/sasha-gil/ir/callable-representation.md)).
+ *
+ * @type {(root: unknown, key: unknown) => unknown}
+ */
+export const refMapRead = (root, key) => isRefKey(key) ? refFind(root, key, address(key), 1) : undefined
+
+/**
+ * A set of a reference map whose entries are the trie under `root`: the
+ * trie of a new map with `key` set to `value`, the old one unchanged. The
+ * trie holds each key, so no other key takes its address while a map
+ * holds it (Sasha, 2026-12-15). A primitive is never a key: setting one
+ * throws.
+ *
+ * @type {(root: unknown, key: unknown, value: unknown) => unknown}
+ */
+export const refMapWrite = (root, key, value) => {
+    if (!isRefKey(key)) { throw error.referenceMapKey }
+    return refDown(root, key, value, address(key), 1, [])
+}
+
+/**
  * The method call `o.at(i)`: for an array or a string, the item or the
  * one-unit string at the position `i` converts to, a negative one counting
  * from the end, or `undefined` outside it, as
@@ -742,4 +1131,399 @@ export const objectSpread = v => {
     if (k === OBJECT) { return asObject(v) }
     if (k !== ARRAY && k !== STRING) { return {} }
     return buildObject(length(v), 0, i => i + 1, i => numberToString(i), i => k === ARRAY ? item(v, i) : fromUnit(unit(v, i)))
+}
+
+// The statics, which a program binds, called or read as values, as it binds the helpers
+
+/**
+ * What `Object.keys`, `Object.values` and `Object.entries` answer, by
+ * `which`, `0`, `1` or `2`, of a property's key `k` and value `v`: the
+ * key, the value, or the pair.
+ *
+ * @type {(which: number, k: unknown, v: unknown) => unknown}
+ */
+const property = (which, k, v) => which === 0 ? k : which === 1 ? v : [k, v]
+
+/**
+ * The own enumerable properties that `Object.keys`, `Object.values` and
+ * `Object.entries` read, each as {@link property} gives it by `which`: an
+ * object's in order, an array's items and a string's units under their
+ * index keys, a `TypeError` for `undefined` and `null`, and `[]` for any
+ * other kind, which owns nothing enumerable.
+ *
+ * @type {(o: unknown, which: number) => readonly unknown[]}
+ */
+const ownProperties = (o, which) => {
+    const k = kind(o)
+    if (k === UNDEFINED || k === NULL) { throw error.nullishToObject }
+    if (k === OBJECT) { return buildArray(length(o), 0, i => i + 1, i => property(which, key(o, i), item(o, i))) }
+    if (k !== ARRAY && k !== STRING) { return [] }
+    return buildArray(length(o), 0, i => i + 1, i => property(which, numberToString(i), k === ARRAY ? item(o, i) : fromUnit(unit(o, i))))
+}
+
+/** [`Object.keys`](https://tc39.es/ecma262/#sec-object.keys). @type {(o: unknown) => readonly unknown[]} */
+export const objectKeys = o => ownProperties(o, 0)
+
+/** [`Object.values`](https://tc39.es/ecma262/#sec-object.values). @type {(o: unknown) => readonly unknown[]} */
+export const objectValues = o => ownProperties(o, 1)
+
+/** [`Object.entries`](https://tc39.es/ecma262/#sec-object.entries). @type {(o: unknown) => readonly unknown[]} */
+export const objectEntries = o => ownProperties(o, 2)
+
+/**
+ * Item `i` of an entry of `Object.fromEntries`, an array, an object or a
+ * function, as `e[i]` reads it, `undefined` where it has none; `i` is `0`
+ * or `1`. A function has no such item.
+ *
+ * @type {(e: unknown, i: number) => unknown}
+ */
+const entryPart = (e, i) => {
+    const k = kind(e)
+    if (k === ARRAY) { return i < length(e) ? item(e, i) : undefined }
+    if (k !== OBJECT) { return undefined }
+    const j = find(e, i === 0 ? '0' : '1')
+    return j < 0 ? undefined : item(e, j)
+}
+
+/**
+ * The language's `Object.fromEntries`, the common runtime's `fromEntries`
+ * ([`fjs/js/runtime`](../../../js/runtime/module.f.js)) as a substitution
+ * of its body ([DESIGN.md §13](../../../../doc/DESIGN.md#13-one-source-of-truth-optimize-by-substitution)):
+ * a value that is not an array throws, as does an entry that is not an
+ * array, an object or a function, each with the runtime's text; each
+ * entry's `0` is the key, as `ToPropertyKey` makes it, and its `1` the
+ * value, a later entry of a key keeping the first one's place. Every key
+ * is made, in order, before the object is built, so nothing in that pass
+ * throws.
+ *
+ * @type {(v: unknown) => StringMap<unknown>}
+ */
+export const objectFromEntries = v => {
+    if (kind(v) !== ARRAY) { throw error.fromEntriesNotAnArray }
+    const n = length(v)
+    let i = 0
+    while (i < n) {
+        const e = item(v, i)
+        const k = kind(e)
+        if (k !== ARRAY && k !== OBJECT && k !== FUNCTION) { throw error.fromEntriesEntry }
+        // made here only for what it may throw, in the runtime's order
+        const key = toPropertyKey(entryPart(e, 0))
+        i = i + 1
+    }
+    return buildObject(n, 0, j => j + 1, j => asString(toPropertyKey(entryPart(item(v, j), 0))), j => entryPart(item(v, j), 1))
+}
+
+/**
+ * [`Object.is`](https://tc39.es/ecma262/#sec-object.is), `SameValue`: as
+ * `===`, but `NaN` is itself, and `0` is not `-0`.
+ *
+ * @type {(a: unknown, b: unknown) => boolean}
+ */
+export const objectIs = (a, b) => {
+    const k = kind(a)
+    if (k !== kind(b)) { return false }
+    if (k !== NUMBER) { return strictEquals(a, b) }
+    const x = asNumber(a)
+    const y = asNumber(b)
+    return x === y ? x !== 0 || 1 / x === 1 / y : x !== x && y !== y
+}
+
+/** Whether a number is neither `NaN` nor infinite. @type {(x: number) => boolean} */
+const finite = x => x - x === 0
+
+/** [`Number.isFinite`](https://tc39.es/ecma262/#sec-number.isfinite): a finite number; no other kind converts. @type {(v: unknown) => boolean} */
+export const numberIsFinite = v => kind(v) === NUMBER && finite(asNumber(v))
+
+/** [`Number.isNaN`](https://tc39.es/ecma262/#sec-number.isnan): `NaN`; no other kind converts. @type {(v: unknown) => boolean} */
+export const numberIsNaN = v => {
+    if (kind(v) !== NUMBER) { return false }
+    const x = asNumber(v)
+    return x !== x
+}
+
+/** [`Number.isInteger`](https://tc39.es/ecma262/#sec-number.isinteger): a finite number with no fraction. @type {(v: unknown) => boolean} */
+export const numberIsInteger = v => {
+    if (kind(v) !== NUMBER) { return false }
+    const x = asNumber(v)
+    return finite(x) && x % 1 === 0
+}
+
+/** [`Number.isSafeInteger`](https://tc39.es/ecma262/#sec-number.issafeinteger): an integer of at most `2 ** 53 - 1` in size. @type {(v: unknown) => boolean} */
+export const numberIsSafeInteger = v => {
+    if (!numberIsInteger(v)) { return false }
+    const x = asNumber(v)
+    return (x < 0 ? -x : x) <= 9_007_199_254_740_991
+}
+
+/** [`Math.abs`](https://tc39.es/ecma262/#sec-math.abs) of the number a value converts to; `-0` is `0`. @type {(v: unknown) => number} */
+export const mathAbs = v => {
+    const x = toNumber(v)
+    return x < 0 ? -x : x + 0
+}
+
+/** The integer part of a number, its sign kept, `-0` for a negative fraction; `NaN` and the infinities as they are. @type {(x: number) => number} */
+const truncated = x => {
+    if (!finite(x)) { return x }
+    const r = x - x % 1
+    return r === 0 ? x * 0 : r
+}
+
+/** [`Math.trunc`](https://tc39.es/ecma262/#sec-math.trunc) of the number a value converts to. @type {(v: unknown) => number} */
+export const mathTrunc = v => truncated(toNumber(v))
+
+/** [`Math.sqrt`](https://tc39.es/ecma262/#sec-math.sqrt) of the number a value converts to, rounded as IEEE 754 does. @type {(v: unknown) => number} */
+export const mathSqrt = v => numberSqrt(toNumber(v))
+
+/**
+ * [`Math.clz32`](https://tc39.es/ecma262/#sec-math.clz32): the leading
+ * zero bits of the unsigned 32-bit integer a value converts to, `32` of
+ * `0`.
+ *
+ * @type {(v: unknown) => number}
+ */
+export const mathClz32 = v => {
+    let r = { x: numberUnsignedShiftRight(toNumber(v), 0), n: 32 }
+    while (r.x >= 1) { r = { x: (r.x - r.x % 2) / 2, n: r.n - 1 } }
+    return r.n
+}
+
+/**
+ * [`Math.imul`](https://tc39.es/ecma262/#sec-math.imul): the product of the
+ * 32-bit integers two values convert to, wrapped to a signed 32-bit
+ * integer. Each is split into 16-bit halves, so no partial product passes
+ * `2^53` and each is exact.
+ *
+ * @type {(a: unknown, b: unknown) => number}
+ */
+export const mathImul = (a, b) => {
+    const x = numberUnsignedShiftRight(toNumber(a), 0)
+    const y = numberUnsignedShiftRight(toNumber(b), 0)
+    const xl = x % 0x1_0000
+    const yl = y % 0x1_0000
+    const mid = (((x - xl) / 0x1_0000) * yl + xl * ((y - yl) / 0x1_0000)) % 0x1_0000
+    return numberOr((mid * 0x1_0000 + xl * yl) % 0x1_0000_0000, 0)
+}
+
+// Math.log2: fdlibm's, as V8 14.6 (Node 26) computes it
+
+/** `2 ** 64`, a step of {@link exponentOf} and {@link timesPowerOfTwo}. @type {number} */
+const up64 = 0x1_0000_0000_0000_0000
+
+/** `2 ** -64`, the same step the other way. @type {number} */
+const down64 = 5.421010862427522e-20
+
+/**
+ * The exponent `e` of a positive finite number `x`, so that `x / 2 ** e` is
+ * from `1` up to `2`, a subnormal number's too: each step a power of two,
+ * exact.
+ *
+ * @type {(x: number) => number}
+ */
+const exponentOf = x => {
+    let r = { m: x, e: 0 }
+    while (r.m >= up64) { r = { m: r.m * down64, e: r.e + 64 } }
+    while (r.m >= 2) { r = { m: r.m / 2, e: r.e + 1 } }
+    while (r.m < down64) { r = { m: r.m * up64, e: r.e - 64 } }
+    while (r.m < 1) { r = { m: r.m * 2, e: r.e - 1 } }
+    return r.e
+}
+
+/** `x * 2 ** e`, a step at a time, each exact where the result is normal. @type {(x: number, e: number) => number} */
+const timesPowerOfTwo = (x, e) => {
+    let r = { x, e }
+    while (r.e >= 64) { r = { x: r.x * up64, e: r.e - 64 } }
+    while (r.e > 0) { r = { x: r.x * 2, e: r.e - 1 } }
+    while (r.e <= -64) { r = { x: r.x * down64, e: r.e + 64 } }
+    while (r.e < 0) { r = { x: r.x / 2, e: r.e + 1 } }
+    return r.x
+}
+
+/**
+ * A normal number or `0` with its low 32 bits cleared: its 21 high
+ * significant bits, toward `0`, as fdlibm's `SET_LOW_WORD(x, 0)`. `0` is
+ * `f - f * f / 2` of a power of two.
+ *
+ * @type {(v: number) => number}
+ */
+const high21 = v => {
+    if (v === 0) { return v }
+    const a = v < 0 ? -v : v
+    const e = exponentOf(a)
+    const t = timesPowerOfTwo(a, 20 - e)
+    const h = timesPowerOfTwo(t - t % 1, e - 20)
+    return v < 0 ? -h : h
+}
+
+/** fdlibm's `Lg1`, a coefficient of `k_log1p`. @type {number} */
+const lg1 = 6.666666666666735130e-01
+
+/** fdlibm's `Lg2`, a coefficient of `k_log1p`. @type {number} */
+const lg2 = 3.999999999940941908e-01
+
+/** fdlibm's `Lg3`, a coefficient of `k_log1p`. @type {number} */
+const lg3 = 2.857142874366239149e-01
+
+/** fdlibm's `Lg4`, a coefficient of `k_log1p`. @type {number} */
+const lg4 = 2.222219843214978396e-01
+
+/** fdlibm's `Lg5`, a coefficient of `k_log1p`. @type {number} */
+const lg5 = 1.818357216161805012e-01
+
+/** fdlibm's `Lg6`, a coefficient of `k_log1p`. @type {number} */
+const lg6 = 1.531383769920937332e-01
+
+/** fdlibm's `Lg7`, a coefficient of `k_log1p`. @type {number} */
+const lg7 = 1.479819860511658591e-01
+
+/** fdlibm's `k_log1p(f)`: `log(1 + f) - f + f * f / 2`, for `f` from `sqrt(2) / 2 - 1` to `sqrt(2) - 1`. @type {(f: number) => number} */
+const kLog1p = f => {
+    const s = f / (2 + f)
+    const z = s * s
+    const w = z * z
+    const t1 = w * (lg2 + w * (lg4 + w * lg6))
+    const t2 = z * (lg1 + w * (lg3 + w * (lg5 + w * lg7)))
+    return s * (0.5 * f * f + (t2 + t1))
+}
+
+/** The significand from which fdlibm halves it and adds one to the exponent: `0x6A09C` in its high 20 bits, near `sqrt(2)`. @type {number} */
+const halving = 1 + 0x6A09C / 0x10_0000
+
+/** `1 / ln 2`, its high part of 33 bits. @type {number} */
+const ivln2hi = 1.44269504072144627571e+00
+
+/** `1 / ln 2` less {@link ivln2hi}. @type {number} */
+const ivln2lo = 1.67517131648865118353e-10
+
+/**
+ * fdlibm's `log2` (FreeBSD `e_log2.c`), which V8 14.6 answers `Math.log2`
+ * with: `x` split into `2 ** k * (1 + f)` and the kernel's terms added in
+ * extra precision. Each bit operation of the C is an exact operation on
+ * numbers here, so that it answers what Node 26 answers, bit for bit.
+ * Newer V8 answers LLVM libc's, correctly rounded, which may differ in the
+ * last bit.
+ *
+ * @type {(x: number) => number}
+ */
+const numberLog2 = x => {
+    if (x !== x || x === Infinity) { return x + x }
+    if (x === 0) { return -Infinity }
+    if (x < 0) { return NaN }
+    if (x === 1) { return 0 }
+    const e = exponentOf(x)
+    const m = timesPowerOfTwo(x, -e)
+    const halved = m >= halving
+    const k = halved ? e + 1 : e
+    const f = (halved ? m / 2 : m) - 1
+    const hfsq = 0.5 * f * f
+    const r = kLog1p(f)
+    const hi = high21(f - hfsq)
+    const lo = (f - hi) - hfsq + r
+    const valHi = hi * ivln2hi
+    const valLo = (lo + hi) * ivln2lo + lo * ivln2hi
+    const w = k + valHi
+    return (valLo + ((k - w) + valHi)) + w
+}
+
+/** [`Math.log2`](https://tc39.es/ecma262/#sec-math.log2) of the number a value converts to, as {@link numberLog2}. @type {(v: unknown) => number} */
+export const mathLog2 = v => numberLog2(toNumber(v))
+
+/** [`Math.floor`](https://tc39.es/ecma262/#sec-math.floor) of the number a value converts to. @type {(v: unknown) => number} */
+export const mathFloor = v => {
+    const x = toNumber(v)
+    const t = truncated(x)
+    return x < t ? t - 1 : t
+}
+
+/** [`Math.ceil`](https://tc39.es/ecma262/#sec-math.ceil) of the number a value converts to; `-0` for a fraction above `-1`. @type {(v: unknown) => number} */
+export const mathCeil = v => {
+    const x = toNumber(v)
+    const t = truncated(x)
+    return x > t ? t + 1 : t
+}
+
+/**
+ * [`Math.max`](https://tc39.es/ecma262/#sec-math.max) or, where `less`,
+ * [`Math.min`](https://tc39.es/ecma262/#sec-math.min), with its arguments
+ * as an array, as every variadic L1 operation takes them: each converted
+ * to a number in order, `NaN` if any is, `0` above `-0`, and `-Infinity`,
+ * or `Infinity`, of none.
+ *
+ * @type {(args: unknown, less: boolean) => number}
+ */
+const extremum = (args, less) => {
+    const a = asArray(args)
+    const n = length(a)
+    let r = { i: 0, x: less ? Infinity : -Infinity }
+    while (r.i < n) {
+        const y = toNumber(item(a, r.i))
+        const x = r.x
+        const takes = y !== y || x !== x ? y !== y
+            : y === x ? y === 0 && (less ? 1 / y < 0 : 1 / y > 0)
+            : less ? y < x : y > x
+        r = { i: r.i + 1, x: takes ? y : x }
+    }
+    return r.x
+}
+
+/** `Math.max` of its arguments as an array. @type {(args: unknown) => number} */
+export const mathMax = args => extremum(args, false)
+
+/** `Math.min` of its arguments as an array. @type {(args: unknown) => number} */
+export const mathMin = args => extremum(args, true)
+
+/**
+ * [`ToUint16`](https://tc39.es/ecma262/#sec-touint16) of a number.
+ *
+ * @type {(x: number) => number}
+ */
+const uint16 = x => {
+    const m = x === Infinity || x === -Infinity ? 0 : toIntegerOrInfinity(x) % 0x1_0000
+    return m < 0 ? m + 0x1_0000 : m + 0
+}
+
+/**
+ * [`String.fromCharCode`](https://tc39.es/ecma262/#sec-string.fromcharcode),
+ * with its arguments as an array, as every variadic L1 operation takes
+ * them: a string of one unit per argument, each `ToUint16` of its number.
+ *
+ * @type {(args: unknown) => string}
+ */
+export const fromCharCode = args => {
+    const a = asArray(args)
+    return join(buildArray(length(a), 0, i => i + 1, i => fromUnit(uint16(toNumber(item(a, i))))), '')
+}
+
+// The common runtime's bodies, which a program binds
+
+/**
+ * The rest of a fold from item `i` of `items`, of which there are `n`,
+ * with `state` so far: {@link tryFold}'s loop, a call of itself last, so
+ * that it is one, and its state a value of `any`, which no record of a
+ * loop holds.
+ *
+ * @type {(step: unknown, complete: unknown, items: readonly unknown[], n: number, i: number, state: unknown) => unknown}
+ */
+const foldFrom = (step, complete, items, n, i, state) => {
+    if (i >= n) { return call(complete, [state]) }
+    const iteration = call(step, [item(items, i), state])
+    const next = get(iteration, '1')
+    if (toBoolean(get(iteration, '0'))) { return next }
+    return foldFrom(step, complete, items, n, i + 1, next)
+}
+
+/**
+ * The common runtime's `tryFold`
+ * ([`fjs/js/runtime`](../../../js/runtime/module.f.js)), the fold that a
+ * source `for...of` the compiler does not recover as a loop is: `state`
+ * from `initial` threaded through each item of `source`, an array or a
+ * string's code points, by `step`, which answers `[false, state]` to go on
+ * or `[true, result]` to answer `result` at once; `complete` of the last
+ * state where no step stops. A source of any other kind throws, as its
+ * spread does.
+ *
+ * @type {(step: unknown, complete: unknown, source: unknown, initial: unknown) => unknown}
+ */
+export const tryFold = (step, complete, source, initial) => {
+    const items = toIterable(source)
+    return foldFrom(step, complete, items, length(items), 0, initial)
 }

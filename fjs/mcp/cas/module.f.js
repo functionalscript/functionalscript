@@ -196,7 +196,7 @@ const toMeta = uri => ({ length, mime_type: mimeType, type }) =>
  * @type {(command: string) => string}
  */
 const runWhereServerRuns = command =>
-    `run \`npx functionalscript cas ${command}\` where this server runs — the same host, container and account, so over the same \`ssh host\` if it was launched that way — yourself if you have shell access, or give the user that exact command to run`
+    `run \`npx --package=functionalscript fjs-preview cas ${command}\` where this server runs — the same host, container and account, so over the same \`ssh host\` if it was launched that way — yourself if you have shell access, or give the user that exact command to run`
 
 /**
  * Registry of all CAS tools, bound to the store `c` and the Evo cache at

@@ -1,11 +1,11 @@
 use core::fmt::Debug;
 
-use crate::{common::sized_index::SizedIndex, vm::IVm};
+use crate::common::sized_index::SizedIndex;
 
 use super::IComplex;
 
-/// A sequence with a header: a string, a bigint, or an array.
-pub trait IContainer<A: IVm>: IComplex<A> {
+/// Storage for the code units of a string or the magnitude words of a bigint.
+pub trait IContainer: IComplex {
     // types
     type Header: PartialEq + Clone;
     type Item: Debug + Clone;
@@ -19,17 +19,18 @@ pub trait IContainer<A: IVm>: IComplex<A> {
     fn header(&self) -> &Self::Header;
     fn items(&self) -> &Self::Items;
 
-    /// The address of a generated literal pool's marker. For two containers
-    /// carrying the same marker, `ptr_eq` must agree with value equality.
-    /// VMs that copy literals into ordinary allocations use the default.
-    fn literal_pool(&self) -> Option<&'static u8> {
-        None
+    /// Whether this is a literal of the program: a string or bigint constant
+    /// whose descriptor the VM kept. A program declares each literal once,
+    /// and the values of separately generated programs never meet, so for
+    /// two literals `ptr_eq` agrees with value equality. Separately constructed
+    /// descriptors for the same literal compare as different.
+    fn is_literal(&self) -> bool {
+        false
     }
 
-    /// Pointer identity decides value equality within one deduplicated pool.
+    /// Pointer identity decides value equality between two literals.
     fn literal_eq(&self, other: &Self) -> Option<bool> {
-        let pool = self.literal_pool()?;
-        core::ptr::eq(pool, other.literal_pool()?).then(|| self.ptr_eq(other))
+        (self.is_literal() && other.is_literal()).then(|| self.ptr_eq(other))
     }
 
     // extensions

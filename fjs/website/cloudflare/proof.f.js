@@ -9,7 +9,9 @@ import { entry } from '../../types/object/entry/module.f.js'
 export const proof = {
     production: () => {
         assertEq(wranglerVersion, '4.74.0')
-        assertStructurallySame(uploadArgs('production', ''), ['--yes', 'wrangler@4.74.0', 'deploy'])
+        assertStructurallySame(uploadArgs('developer', 'production', ''), ['--yes', 'wrangler@4.74.0', 'deploy', '--name', 'fjs'])
+        assertStructurallySame(uploadArgs('project', 'production', ''), ['--yes', 'wrangler@4.74.0', 'deploy', '--name', 'functionalscript'])
+        assertStructurallySame(uploadArgs('project', 'dry-run', ''), ['--yes', 'wrangler@4.74.0', 'deploy', '--name', 'fjs', '--dry-run'])
     },
     previews: () => {
         for (const [branch, alias] of [
@@ -21,13 +23,14 @@ export const proof = {
             ['feature/' + 'a'.repeat(45), 'feature-' + 'a'.repeat(38)],
             ['你好/world', 'world'],
         ]) {
-            assertStructurallySame(uploadArgs('preview', branch), ['--yes', 'wrangler@4.74.0', 'versions', 'upload', '--preview-alias', alias])
+            assertStructurallySame(uploadArgs('developer', 'preview', branch), ['--yes', 'wrangler@4.74.0', 'versions', 'upload', '--name', 'functionalscript', '--preview-alias', alias])
+            assertStructurallySame(uploadArgs('project', 'preview', branch), ['--yes', 'wrangler@4.74.0', 'versions', 'upload', '--name', 'fjs', '--preview-alias', alias])
         }
     },
     throw: {
-        unknownMode: () => uploadArgs('invalid', 'branch'),
-        startsWithDigit: () => uploadArgs('preview', '123-feature'),
-        emptyAlias: () => uploadArgs('preview', '---'),
+        unknownMode: () => uploadArgs('developer', 'invalid', 'branch'),
+        startsWithDigit: () => uploadArgs('developer', 'preview', '123-feature'),
+        emptyAlias: () => uploadArgs('developer', 'preview', '---'),
     },
     // Fixed text: the pin written in full, no pipe to hide a failed download
     // from `set -e`, no tool beyond the four approved, the bars written

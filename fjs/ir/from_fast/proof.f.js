@@ -10,6 +10,7 @@ import { lifetime } from '../lifetime/module.f.js'
 import { bool, f64, i, only as subset, signature, u } from '../module.f.js'
 import { native } from '../native/module.f.js'
 import { print } from '../print/module.f.js'
+import { iface as arraysIface } from '../runtime/containers/module.f.js'
 import { errorTable } from './link/module.f.js'
 import { lower } from './module.f.js'
 import { inner, letter, only as onlyItem, pick } from './reads.f.js'
@@ -41,10 +42,10 @@ const over = (signatures, text, r = runtime) => {
     return lower(signatures, r)(fast, imports)
 }
 
-/** The IR of a module's text over the runtime, printed without the interfaces of L0 and of L1's native rows, which it imports. @type {(signatures: Readonly<Record<string, Signature>>, text: string) => string} */
+/** The IR of a module's text over the runtime, printed without the interfaces of L0, of L1's native rows and of Arrays, which it imports. @type {(signatures: Readonly<Record<string, Signature>>, text: string) => string} */
 const irOver = (signatures, text) => {
     const m = assertOk(over(signatures, text))
-    assertStructurallySame(m.imports, [...l0, ['Native', native]])
+    assertStructurallySame(m.imports, [...l0, ['Native', native], ['Arrays', arraysIface]])
     return print({ ...m, imports: [] })
 }
 
@@ -234,6 +235,7 @@ export const proof = {
         assertEq(why({ ...fa, g: signature([['a', f64]], f64) }, fast('export const g = a => a\nexport const f = a => g')), 'f: a function as a value is not in this slice')
         assertEq(why(fa, fast('export const f = a => { const s = Math.sqrt; return s(a) + s }')), 'f: a function as a value is not in this slice')
         assertEq(why(fa, fast('export const f = a => Math.floor(a)')), 'f: Math.floor is not in this slice')
+        assertEq(why(fa, fast('export const f = a => BigInt(a)')), 'f: BigInt is not in this slice')
         assertEq(why(fa, module([], ['()', ['ref', id(99)], []])), 'f: a call of a value uses Functions.call, which a module lowered without the runtime does not import')
         assertEq(why(fa, module([], ['()', 1, []])), 'f: a call of a value uses Functions.call, which a module lowered without the runtime does not import')
     },
@@ -321,7 +323,7 @@ export const proof = {
         ].join('\n'))
         assertEq(why(fa, fast('export const f = a => {\n    const g = b => b\n    return g\n}')), 'f: a function as a value is not in this slice')
         assertEq(why(fa, fast('export const f = a => [b => b]')), `f: ${noArray}`)
-        assertEq(why(fa, fast('export const f = a => (b => b)(a, a)')), 'f: a function that is inlined takes one argument, and its call gives 2')
+        assertEq(why(fa, fast('export const f = a => (b => b)()')), 'f: undefined is a constant of Any, which a module lowered without the runtime does not import')
         assertEq(why(fa, fast('export const f = a => (b => b)("s")')), noString)
         /** A module whose `f` calls a function that it defines, `g`, on `a`. @type {(g: FastFunction) => Block} */
         const calling = g => module([['define', x, ['function', g], 'required']], ['()', ['ref', x], [['ref', a]]])
@@ -339,9 +341,19 @@ export const proof = {
         assertEq(why(fa, calling({ ...g, self: id(0) })), 'f: a function that calls itself is not in this slice')
         assertEq(why(fa, calling({ ...g, captures: [{ binding: id(5), value: 1 }] })), 'f: a capture that is no binding of the function is not in this slice')
         assertEq(why(fa, calling({ ...g, captures: [{ binding: id(6), value: ['ref', id(99)] }] })), 'f: a capture that is no binding of the function is not in this slice')
-        // Its `return` must end its body: one in an arm would leave the function that calls it.
+        // A `return` before the end of its body leaves the block around it, and not the function that calls it.
         const early = blk([], ['return', target, ['if', ['<', ['ref', b], 0], blk([], ['return', target, 1]), yields(['ref', b])]])
-        assertEq(why(fa, calling({ ...g, body: early })), 'f: a return before the end of a function that is inlined is not in this slice')
+        assertEq(ir(fa, calling({ ...g, body: early })), [
+            'fn f(a: f64) -> f64 =',
+            '    block #r0: f64',
+            '        if lt(a, 0.0) then br #r0 1.0 else a',
+            '',
+            'export f',
+            '',
+        ].join('\n'))
+        // Returns that give values that no one type holds are refused.
+        const mixed = blk([], ['return', target, ['if', ['<', ['ref', b], 0], blk([], ['return', target, true]), yields(['ref', b])]])
+        assertEq(why(fa, calling({ ...g, body: mixed })), 'f: an inlined function whose returns before the end of its body give bool, f64, which no one type holds')
     },
     unexported: () => {
         // A function that the module does not export is inlined at each call, typed by what the call gives.
@@ -425,7 +437,7 @@ export const proof = {
         assertEq(why(fa, relaying(['ref', g])), 'f: a function that calls itself is not in this slice')
         assertEq(why(fa, relaying(1)), 'f: a call of a value uses Functions.call, which a module lowered without the runtime does not import')
         assertEq(why(fa, fast('const g = a => a\nexport const f = a => g')), 'f: a function as a value is not in this slice')
-        assertEq(why(fa, fast('const g = a => a\nexport const f = a => g(a, a)')), 'f: a function that is inlined takes one argument, and its call gives 2')
+        assertEq(why(fa, fast('const g = a => a\nexport const f = a => g()')), 'f: undefined is a constant of Any, which a module lowered without the runtime does not import')
         // A function that the module does not export reads the constants that it captures.
         assertEq(why(fa, fast('const k = [1]\nconst g = a => k\nexport const f = a => g(a)')), `f: #c0: ${noArray}`)
         assertEq(why(fa, fast('export const g = a => a\nconst h = x => g(x)\nexport const f = a => h(a)')), 'f: g has no signature')
@@ -489,10 +501,8 @@ export const proof = {
         ].join('\n'))
         assertEq(ir(fa, fast('export const f = a => {\n    let r = { i: 0, s: 0 }\n    while (r.i < a) { r = { i: r.i + 1, s: r.s + r.i } }\n    return r.s\n}')), [
             'fn f(a: f64) -> f64 =',
-            '    (',
-            '        loop L0 (#0: { i: f64, s: f64 } = { i: 0.0, s: 0.0 })',
-            '            if lt(#0.i, a) then br L0 { #0: { i: add(#0.i, 1.0), s: add(#0.s, #0.i) } } else #0',
-            '    ).s',
+            '    loop L0 (#0: { i: f64, s: f64 } = { i: 0.0, s: 0.0 })',
+            '        if lt(#0.i, a) then br L0 { #0: { i: add(#0.i, 1.0), s: add(#0.s, #0.i) } } else #0.s',
             '',
             'export f',
             '',
@@ -502,11 +512,14 @@ export const proof = {
         const entry = 'f: an entry of an object that is not a name and its value is not in this slice'
         assertEq(why(fa, fast('export const f = a => ({ [a]: 1 }).x')), entry)
         assertEq(why(fa, fast('export const f = a => ({ 1: a }).x')), entry)
-        assertEq(why(fa, fast('export const f = a => {\n    const r = { x: a }\n    return ({ ...r }).x\n}')), 'f: a spread in an object literal is not in this slice')
+        assertEq(why(fa, fast('export const f = a => ({ ...a }).x')), 'f: a spread in an object literal is not in this slice')
+        // A spread of a record copies its fields, which are known where it is lowered: the literal is a record too.
+        assertEq(ir(fa, fast('export const f = a => {\n    const r = { x: a }\n    return ({ ...r }).x\n}')), ['fn f(a: f64) -> f64 =', '    a', '', 'export f', ''].join('\n'))
         assertEq(why(fa, fast('export const f = a => ({ x: "s" }).x')), noString)
         assertEq(why(fa, fast('export const f = a => a.x')), 'f: .x of f64 is not in this slice')
         assertEq(why(fa, fast('export const f = a => ({ x: a })[0]')), "f: a read of { x: f64 } at a number is not in this slice: only an array's is")
         assertEq(why(fa, fast('export const f = a => ({ x: a })?.x')), 'f: ?. is not in this slice')
+        assertEq(why(fa, fast('export const f = a => a?.(1)')), 'f: ?.() is not in this slice')
         assertEq(why(fa, fast('export const f = a => ({ x: a, x: 1 }).x')), 'f: a product names x twice')
         assertEq(why(only([['a', f64], ['c', bool]], f64), fast('export const f = (a, c) => (c ? { x: a, y: 1 } : { y: 1, x: a }).x')), 'f: match: its arms are { x: f64, y: f64c }, { y: f64c, x: f64 }, which no one type holds')
         // The checker refuses a record that leaves its function, and a field that it does not have.
@@ -565,6 +578,14 @@ export const proof = {
             '',
         ].join('\n'))
         assertEq(assertError(over(only([['a', u(8)], ['b', u(8)]], f64), 'export const f = (a, b) => a >> b')), 'f: >> of u(8) and u(8) is not in this slice')
+        // So are `|`, `^`, `<<` and `>>>`, and `~` is `numberXor` of the value and -1.
+        assertEq(irOver(fab, 'export const f = (a, b) => ((a | b) ^ (a << 1)) + (~(b >>> 2))'), [
+            'fn f(a: f64, b: f64) -> f64 =',
+            '    add(Native.numberXor(Native.numberOr(a, b), Native.numberShiftLeft(a, 1.0)), Native.numberXor(Native.numberUnsignedShiftRight(b, 2.0), -1.0 as f64))',
+            '',
+            'export f',
+            '',
+        ].join('\n'))
         assertEq(assertError(over(fab, 'export const f = (a, b) => a & b', null)), "f: & of two floats calls L1's native rows, which a module lowered without the runtime does not import")
         // `String(x)` and a template literal call L1, which only a program links.
         assertEq(assertError(over(fa, 'export const f = a => `${a}`')), 'f: String is not in this slice')
@@ -670,6 +691,18 @@ export const proof = {
             'export f',
             '',
         ].join('\n'))
+        // So is its `address`, to the kinds that have one.
+        assertEq(irOver(only([['a', any]], f64), "import { address } from '../l0/module.f.js'\nexport const f = a => address(a)"), [
+            'fn f(a: any) -> f64 =',
+            '    match a',
+            '      array | object | function as a.address =>',
+            '        Any.address(a.address)',
+            '      else =>',
+            "        trap('not array or object or function')",
+            '',
+            'export f',
+            '',
+        ].join('\n'))
         // The checker refuses an argument that holds none of the kinds.
         assertEq(assertError(check(assertOk(over(only([['a', subset(any, 'number')], ['b', any]], bool), `${natives}export const f = (a, b) => bigintEquals(a, b)`)))), "f: Native.bigintEquals's a is any.only(bigint), not any.only(number)")
         assertEq(assertError(check(assertOk(over(ab, `${natives}export const f = (a, b) => bigintEquals(a, 1n)`)))), "f: Native.bigintEquals's b is any.only(bigint), not int(1, 1)")
@@ -694,6 +727,39 @@ export const proof = {
         assertEq(assertError(over(ab, `${natives}export const f = (a, b) => bigintEquals(a, b)`, null)), 'f: an import of ./native/module.f.js is not in this slice')
         // A name on the native specifier that is not a row of the interface is refused.
         assertEq(assertError(over(ab, "import { bigintPow } from './native/module.f.js'\nexport const f = (a, b) => bigintPow(a, b)")), "f: bigintPow of L1's native rows is not in this slice")
+    },
+    // An `if` whose arms both go on, each with a `continue` in it: what follows it is lowered once, so three in a
+    // row print the third one's test once, not once for each way through the two before it.
+    // A loop whose breaks before the end of its body give values that no one type holds is refused, as one
+    // whose `continue` gives a value that its parameter does not hold.
+    // A block of no results goes on with what follows it; an `if` whose arms both go on refuses what an arm refuses.
+    noResults: () => {
+        assertEq(ir(fa, module([['block', [], blk([['define', x, 1, 'required']], ['yield', []])]], ['ref', a])), ['fn f(a: f64) -> f64 =', '    let #0 = 1.0', '    a', '', 'export f', ''].join('\n'))
+        assertEq(why(fa, module([['block', [], blk([], ['yield', [1]])]], ['ref', a])), 'f: a statement with 0 results is not in this slice')
+        assertEq(why(fa, module([['if', [], ['<', ['ref', a], 0], blk([['define', x, 's', 'required']], ['yield', []]), blk([], ['yield', []])]], ['ref', a])), noString)
+    },
+    leftLoops: () => {
+        const loopOf = (/** @type {string} */ arm) => ['export const f = a => {', '    let x = 0', '    while (true) {', '        if (x > 5) {',
+            `            if (x > 9) { ${arm} }`, '            x = x + 1', '        } else {', '            x = x + 2', '        }', '        if (x > a) { break }', '    }', '    return x', '}'].join('\n')
+        assertEq(why(fa, fast(loopOf('x = true; break'))), 'f: a loop whose breaks before the end of its body give bool, f64, which no one type holds')
+        assertEq(why(fa, fast(loopOf('break').replace('        if (x > a) { break }', '        x = x > a'))), 'f: #0 of loop L0 is f64, not bool')
+    },
+    joinedOnce: () => {
+        const arms = [0, 1, 2].flatMap(j => [
+            `        if (a < ${500 + j}) {`, `            if (a > ${j}) {`, '                n = n + 1', '                a = a - 2', '                continue', '            }',
+            '        } else {', `            if (a > ${700 + j}) {`, '                n = n + 10', '                a = a - 3', '                continue', '            }', '        }',
+        ])
+        const text = ['export const f = a => {', '    let n = 0', '    while (true) {', ...arms, '        break', '    }', '    return n', '}'].join('\n')
+        assertEq(ir(fa, fast(text)).split('502.0').length - 1, 1)
+    },
+    joinedValue: () => {
+        // The same, where each `if` gives a value and an arm may break its loop.
+        const arms = [0, 1, 2].flatMap(j => [
+            `        let y${j} = 0`, `        if (n < ${500 + j}) {`, `            if (n > ${900 + j}) { break }`, `            y${j} = 2`,
+            '        } else {', `            y${j} = 1`, '        }', `        n = n + y${j}`,
+        ])
+        const text = ['export const f = a => {', '    let n = 0', '    while (true) {', ...arms, '        if (n > a) { break }', '    }', '    return n', '}'].join('\n')
+        assertEq(ir(fa, fast(text)).split('902.0').length - 1, 1)
     },
     loops: () => {
         // A loop's parameters are locals of their first values' types, a float widened to `f64`.
@@ -788,13 +854,36 @@ export const proof = {
             'export f',
             '',
         ].join('\n'))
-        // Normalized FAST keeps the variables of a loop of more than one in an array, which Containers builds.
-        assertEq(why(fa, fast([
+        // The variables of a loop of more than one are its parameters, and what follows the
+        // loop is where it ends.
+        assertEq(ir(fa, fast([
             'export const f = a => {',
             '    let i = 0',
             '    let s = 0',
             '    while (i < a) { s = s + i; i = i + 1 }',
             '    return s',
+            '}',
+        ].join('\n'))), [
+            'fn f(a: f64) -> f64 =',
+            '    loop L0 (#0: f64 = 0.0, #1: f64 = 0.0)',
+            '        if lt(#0, a)',
+            '        then',
+            '            let #2 = add(#1, #0)',
+            '            br L0 { #0: add(#0, 1.0), #1: #2 }',
+            '        else',
+            '            #1',
+            '',
+            'export f',
+            '',
+        ].join('\n'))
+        // A loop of two breaks answers what follows it, and normalized FAST keeps its variables
+        // in an array for that, which Containers builds.
+        assertEq(why(fa, fast([
+            'export const f = a => {',
+            '    let i = 0',
+            '    let s = 0',
+            '    while (i < a) { if (s > 9) { break } s = s + i; i = i + 1 }',
+            '    return s + i',
             '}',
         ].join('\n'))), `f: ${noArray}`)
         // No bound holds what a later round gives an integer.
@@ -814,8 +903,15 @@ export const proof = {
         assertEq(why(fa, looping(blk([], ['yield', []]))), "f: a loop's body that ends in neither continue nor break is not in this slice")
         assertEq(why(fa, looping(blk([], ['return', target, 1]))), 'f: a return inside a loop is not in this slice')
         assertEq(why(fa, looping(blk([], ['continue', loop, ['s']]))), noString)
-        assertEq(why(fa, looping(blk([['define', id(6), ['block', blk([], ['break', loop, [1]])], 'required']], ['continue', loop, [1]]))), "f: a break before the end of its loop's body is not in this slice")
+        assertEq(why(fa, looping(blk([['define', id(6), ['block', blk([], ['break', loop, [1]])], 'required']], ['continue', loop, [1]]))), 'f: a br that gives no value stands where a value is used')
         assertEq(why(fa, module([], ['block', blk([], ['loop', { target: loop, parameters: [], initial: [], results: [], body: blk([], ['continue', loop, []]) }])])), 'f: a loop that never breaks is not in this slice')
+        // An `if` of one result whose other arm breaks: the arm that yields binds the result, then goes on; an arm
+        // that yields other than one value is refused.
+        const y = id(7)
+        /** @type {(vs: readonly Value[]) => Block} */
+        const broken = vs => blk([['if', [y], ['<', ['ref', p], 2], blk([], ['break', loop, [1]]), blk([], ['yield', vs])]], ['break', loop, [['ref', y]]])
+        assertEq(ir(fa, looping(broken([2]))).includes('L0.out'), false)
+        assertEq(why(fa, looping(broken([2, 3]))), 'f: a region that yields 2 values is not in this slice')
     },
     blocks: () => {
         // A statement of one result is a `let`, and a `return` in an arm is a `br` to `return`.
@@ -897,8 +993,34 @@ export const proof = {
         assertEq(why(fa, module([], ['??', ['ref', a], 1])), 'f: null is a constant of Any, which a module lowered without the runtime does not import')
         assertEq(why(fa, module([], ['if', true, blk([], ['return', target, 's']), yields(1)])), noString)
         assertEq(why(fa, module([['define', x, 1, 'lazy']], ['ref', x])), 'f: a lazy definition is not in this slice')
-        assertEq(why(fa, module([['if', [], true, yields(1), yields(1)]], 1)), 'f: a statement with 0 results is not in this slice')
-        assertEq(why(fa, module([['block', [x, t], blk([], ['yield', [1, 2]])]], 1)), 'f: a statement with 2 results is not in this slice')
+        assertEq(why(fa, module([['if', [], true, yields(1), yields(1)]], 1)), 'f: a region that yields one value is not in this slice')
+        // A statement of more than one result binds each, where its region yields, and goes on with what follows it.
+        assertEq(ir(fa, module([['block', [x, t], blk([], ['yield', [1, ['ref', a]]])]], ['+', ['ref', x], ['ref', t]])), [
+            'fn f(a: f64) -> f64 =',
+            '    let #0 = 1.0',
+            '    add(#0, a)',
+            '',
+            'export f',
+            '',
+        ].join('\n'))
+        // An `if` whose arms both yield makes a record of the values of the arm it takes, and what follows it reads each.
+        assertEq(ir(fa, module([['if', [x, t], ['<', ['ref', a], 0], blk([], ['yield', [1, ['ref', a]]]), blk([], ['yield', [['ref', a], 2]])]], ['+', ['ref', x], ['ref', t]])), [
+            'fn f(a: f64) -> f64 =',
+            '    let #0 =',
+            '        if lt(a, 0.0)',
+            '        then',
+            '            let #0 = 1.0',
+            '            { 0: #0, 1: a }',
+            '        else',
+            '            let #0 = 2.0',
+            '            { 0: a, 1: #0 }',
+            '    let #1 = #0.0',
+            '    let #2 = #0.1',
+            '    add(#1, #2)',
+            '',
+            'export f',
+            '',
+        ].join('\n'))
         assertEq(why(fa, module([], ['block', blk([], ['yield', [1, 2]])])), 'f: a region that yields 2 values is not in this slice')
         assertEq(why(fa, module([], ['block', blk([], ['break', loop, []])])), "f: a break before the end of its loop's body is not in this slice")
         assertEq(why(fa, module([], ['+', ['ref', a]])), 'f: + of one operand is not in this slice')
@@ -1138,17 +1260,8 @@ export const proof = {
         // Each item is a term that does nothing before the builder begins: an array in an array is bound first.
         assertEq(checked(a2, 'export const f = (a, b) => [a, [b], "x", null]'), [
             'fn f(a: any, b: any) -> any =',
-            '    let #0 =',
-            '        match Containers.seal(Containers.push(Containers.begin_array(1), b))',
-            '          array as array =>',
-            '            array',
-            '          else =>',
-            "            trap('not array')",
-            '    match Containers.seal(Containers.push(Containers.push(Containers.push(Containers.push(Containers.begin_array(4), a), #0), "x"), Any.null))',
-            '      array as array =>',
-            '        array',
-            '      else =>',
-            "        trap('not array')",
+            '    let #0 = Arrays.array_seal(Arrays.array_push(Arrays.array_begin(1), b))',
+            '    Arrays.array_seal(Arrays.array_push(Arrays.array_push(Arrays.array_push(Arrays.array_push(Arrays.array_begin(4), a), #0), "x"), Any.null))',
             '',
             'export f',
             '',
@@ -1164,11 +1277,7 @@ export const proof = {
             '                    String.concat(s.string, s.string)',
             '                  else =>',
             "                    trap('not string')",
-            '            match Containers.seal(Containers.push(Containers.begin_array(1), #0))',
-            '              array as array =>',
-            '                array',
-            '              else =>',
-            "                trap('not array')",
+            '            Arrays.array_seal(Arrays.array_push(Arrays.array_begin(1), #0))',
             '        )',
             '    )',
             '',
@@ -1177,11 +1286,7 @@ export const proof = {
         ].join('\n'))
         assertEq(checked(only([['v', any]], array), 'export const f = v => []'), [
             'fn f(v: any) -> any.only(array) =',
-            '    match Containers.seal(Containers.begin_array(0))',
-            '      array as array =>',
-            '        array',
-            '      else =>',
-            "        trap('not array')",
+            '    Arrays.array_seal(Arrays.array_begin(0))',
             '',
             'export f',
             '',
@@ -1204,11 +1309,7 @@ export const proof = {
             '    Any.from_f64(1.0)',
             '',
             'fn f(v: any) -> any =',
-            '    match Containers.seal(Containers.push(Containers.push(Containers.begin_array(2), v), self.#n0))',
-            '      array as array =>',
-            '        array',
-            '      else =>',
-            "        trap('not array')",
+            '    Arrays.array_seal(Arrays.array_push(Arrays.array_push(Arrays.array_begin(2), v), self.#n0))',
             '',
             'export f',
             '',
@@ -1216,11 +1317,7 @@ export const proof = {
         assertEq(checked(av, `${imports}export const f = v => [kind(v) === NUMBER]`), [
             'fn f(v: any) -> any =',
             '    let #0 = eq(float(Any.kind(v)), 3.0)',
-            '    match Containers.seal(Containers.push(Containers.begin_array(1), Any.from_bool(#0)))',
-            '      array as array =>',
-            '        array',
-            '      else =>',
-            "        trap('not array')",
+            '    Arrays.array_seal(Arrays.array_push(Arrays.array_begin(1), Any.from_bool(#0)))',
             '',
             'export f',
             '',
@@ -1263,20 +1360,16 @@ export const proof = {
             '    let B0.n = trunc_sat(u(31), 1.0)',
             '    if eq(float(B0.n), 1.0)',
             '    then',
-            '        loop B0 (B0.b: builder = Containers.begin_array(B0.n), B0.s: any = v, B0.i: f64 = 0.0)',
+            '        loop B0 (B0.b: any.only(array) = Arrays.array_begin(B0.n), B0.s: any = v, B0.i: f64 = 0.0)',
             '            if lt(B0.i, float(B0.n))',
             '            then',
             '                let B0.item = B0.s',
-            '                let B0.pushed = Containers.push(B0.b, B0.item)',
+            '                let B0.pushed = Arrays.array_push(B0.b, B0.item)',
             '                let B0.i.next = add(B0.i, 1.0)',
             '                let B0.s.next = if lt(B0.i.next, float(B0.n)) then B0.s else B0.s',
             '                br B0 { B0.b: B0.pushed, B0.s: B0.s.next, B0.i: B0.i.next }',
             '            else',
-            '                match Containers.seal(B0.b)',
-            '                  array as B0.array =>',
-            '                    B0.array',
-            '                  else =>',
-            "                    trap('not array')",
+            '                Arrays.array_seal(B0.b)',
             '    else',
             "        trap('inexact')",
             '',
@@ -1308,12 +1401,7 @@ export const proof = {
         // The receiver, then the key; the item where the key is an index of the array, and `undefined` where it is anything else.
         assertEq(checked(only([['a', any], ['k', f64]], any), 'export const f = (a, k) => [a][Number(k)]'), [
             'fn f(a: any, k: f64) -> any =',
-            '    let #0 =',
-            '        match Containers.seal(Containers.push(Containers.begin_array(1), a))',
-            '          array as array =>',
-            '            array',
-            '          else =>',
-            "            trap('not array')",
+            '    let #0 = Arrays.array_seal(Arrays.array_push(Arrays.array_begin(1), a))',
             '    let #0.index = trunc_sat(u(31), k)',
             '    if eq(float(#0.index), k)',
             '    then',
@@ -1358,12 +1446,7 @@ export const proof = {
             '    Any.from_f64(0.0)',
             '',
             'fn f(v: any) -> any =',
-            '    let #0 =',
-            '        match Containers.seal(Containers.push_property(Containers.begin_object(1), "a", v))',
-            '          object as object =>',
-            '            object',
-            '          else =>',
-            "            trap('not object')",
+            '    let #0 = Arrays.object_seal(Arrays.object_push(Arrays.object_begin(1), "a", v))',
             '    get(#0, self.#n0)',
             '',
             'fn get(a: any, k: any) -> any =',
@@ -1390,12 +1473,7 @@ export const proof = {
         // A value that the operand makes is made, whatever the answer is.
         assertEq(checked(only([['v', any]], bool), 'export const f = v => [v] instanceof Array'), [
             'fn f(v: any) -> bool =',
-            '    let #0 =',
-            '        match Containers.seal(Containers.push(Containers.begin_array(1), v))',
-            '          array as array =>',
-            '            array',
-            '          else =>',
-            "            trap('not array')",
+            '    let #0 = Arrays.array_seal(Arrays.array_push(Arrays.array_begin(1), v))',
             '    true',
             '',
             'export f',
@@ -1496,21 +1574,17 @@ export const proof = {
             '    let B0.n = trunc_sat(u(31), n)',
             '    if eq(float(B0.n), n)',
             '    then',
-            '        loop B0 (B0.b: builder = Containers.begin_object(B0.n), B0.s: any = v, B0.i: f64 = 0.0)',
+            '        loop B0 (B0.b: any.only(object) = Arrays.object_begin(B0.n), B0.s: any = v, B0.i: f64 = 0.0)',
             '            if lt(B0.i, float(B0.n))',
             '            then',
             '                let B0.key = "k"',
             '                let B0.item = v',
-            '                let B0.pushed = Containers.push_property(B0.b, B0.key, B0.item)',
+            '                let B0.pushed = Arrays.object_push(B0.b, B0.key, B0.item)',
             '                let B0.i.next = add(B0.i, 1.0)',
             '                let B0.s.next = if lt(B0.i.next, float(B0.n)) then B0.s else B0.s',
             '                br B0 { B0.b: B0.pushed, B0.s: B0.s.next, B0.i: B0.i.next }',
             '            else',
-            '                match Containers.seal(B0.b)',
-            '                  object as B0.object =>',
-            '                    B0.object',
-            '                  else =>',
-            "                    trap('not object')",
+            '                Arrays.object_seal(B0.b)',
             '    else',
             "        trap('inexact')",
             '',
@@ -1519,7 +1593,7 @@ export const proof = {
         ].join('\n'))
         // A prior `#n` local shifts the loop's depth band.
         assertEq(irOver(nv, `${builders}export const f = (n, v) => {\n    const y = n * 2\n    return buildObject(y, v, s => s, () => 'k', () => v)\n}`).includes('loop B1'), true)
-        assertEq(irOver(nv, `${builders}export const f = (n, v) => buildObject(n, v, s => s, () => concat('k', 'x'), () => v)`).includes('push_property'), true)
+        assertEq(irOver(nv, `${builders}export const f = (n, v) => buildObject(n, v, s => s, () => concat('k', 'x'), () => v)`).includes('Arrays.object_push('), true)
         /** @type {(text: string) => string} */
         const refused = text => assertError(over(av, `${builders}export const f = v => ${text}`))
         assertEq(refused("buildObject(1, 0, s => s + 1, s => 'k', v)"), 'f: a callback of buildObject that is not an arrow literal of at most one parameter is not in this slice')
@@ -1976,7 +2050,7 @@ export const proof = {
         assertEq(assertError(over(only([['v', string], ['i', f64]], any), `${imports}export const f = (v, i) => item(v, i)`)), 'f: item of any.only(string): item takes an array or an object')
         assertEq(assertError(over(only([['v', any]], any), `${imports}export const f = v => item(v, v)`)), 'f: item at any is not in this slice')
         // What the view does not read.
-        assertEq(assertError(over(fvi, "import { key } from '../l0/module.f.js'\nexport const f = (v, i) => key(v, i)")), 'f: key of L0 is not in this slice')
+        assertEq(assertError(over(fvi, "import { asBigInt } from '../l0/module.f.js'\nexport const f = (v, i) => asBigInt(v)")), 'f: asBigInt of L0 is not in this slice')
         assertEq(assertError(over(only([['v', any], ['i', f64]], string), `${imports}export const f = (v, i) => substring(v, i)`)), 'f: substring takes 3 arguments, not 2')
         assertEq(assertError(over(fv, `${imports}export const f = v => unit(v)`)), 'f: unit takes 2 arguments, not 1')
         assertEq(assertError(over(fv, `${imports}export const f = v => unit(v, 1n)`)), 'f: unit at int(1, 1) is not in this slice')

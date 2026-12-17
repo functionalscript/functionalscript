@@ -1481,6 +1481,7 @@ const baseOperationMap = /** @type {const} */ ({
     createServer,
     readRequestBytes,
     randomInt: () => state => [{ ...state, randomNext: state.randomNext + 1 }, ok(state.randomNext)],
+    homedir: () => state => [state, ok('.')],
     now: () => state => [state, ok(state.epochNs)],
     // Virtual sandbox is a pass-through: the fixture's test function is
     // expected to return a `SandboxResult` directly (encoding pass/fail and a
@@ -1588,7 +1589,6 @@ const testContext = { test: todo }
 export const defaultNodeProgramOptions = {
     args: [],
     env: {},
-    home: '.',
     std: { stdout: { isTTY: false }, stderr: { isTTY: false } },
     testContext,
     // the virtual root is the package: a proof that compiles a data output

@@ -42,11 +42,11 @@ run, which is what CI is there to catch.
 
 The scope is the changed directory, not its importers: a change to a module
 half the tree imports is tested by CI's full run, which is what that run is
-for and why every pull request waits for it. The pull request waits; the
-session does not: push, and go on with the next step or hand the dialog back
-to the owner, rather than sitting on a run that can take tens of minutes. A
-red result comes back as an event, or the owner brings it, and is handled
-then. A full local run — `node --test`, `npm start cov node` — is a choice, never a
+for and why every pull request waits for it. Do not wait idly for CI, but
+maintain open pull requests before starting new work. Pending CI is not
+permission to extend a stack; follow the maintenance gate in
+[SESSION.md](./doc/SESSION.md#maintain-open-pull-requests-first).
+A full local run — `node --test`, `npm start cov node` — is a choice, never a
 requirement: take it when an answer CI would give later is worth having now.
 Each check must complete with exit code 0
 and an observed final summary; a partial or interrupted run is not a result. If
@@ -88,6 +88,14 @@ actually touches its subject.
 ---
 
 ## 1. Workflow
+
+**Open pull requests come first.** At session start or resume, before starting
+another step or opening a PR, after each push or long-running check, and before
+handing back to the owner, inspect review feedback, CI and merge readiness for
+all open PRs assigned to your session, including drafts and lower stack members.
+Act on available findings before new feature work. Do not rely on the owner to
+bring failures or comments to you. Follow the
+[maintenance gate](./doc/SESSION.md#maintain-open-pull-requests-first).
 
 These habits come before the procedure:
 
@@ -247,11 +255,10 @@ Compiler representations and pass ownership:
 `macro_rules!` — declarative macros hide types from tooling and contradict this
 repository's preference for explicit, locally-readable code.
 
-On a type generic over `A: IVm`, in any crate of the workspace, derive nothing
-`IVm` does not itself require (`Clone` is the one it does): a derive bounds `A`
-itself, and no VM is `Debug` or `PartialEq`. Write the impl by hand over fields
-that have it for every VM, `Any<A>` and its wrappers; a subset of `Unpacked<A>`
-converts into it and uses `Unpacked`'s.
+Generated Rust and handwritten callers use NaNVM’s concrete value types.
+Use `nanvm_lib::vm::Any` for a value and `Result<Any, Any>` for an operation
+that can throw. The [VM API](./nanvm/lib/src/vm/README.md) describes value
+identity and the operations that borrow their operands.
 
 Commands and Rust coding style: [nanvm/lib/AGENTS.md](./nanvm/lib/AGENTS.md).
 
@@ -322,18 +329,21 @@ is not. Instances predating this rule are not precedent for new ones.
 ## 7. Continuous integration
 
 The generator in `fjs/ci` owns the committed workflows; run `./dev.sh npm run gen`
-after changing its sources or inputs. Twelve of the thirteen jobs use mise, across
+after changing its sources or inputs. Twelve of the thirteen test jobs use mise, across
 Linux, macOS and Windows on x64 and ARM64. Each native or runtime check remains a
 separate workflow step. The additional `cov` job caches isolated Node coverage
 by dependency manifest and synchronizes successful manifests in one batch at
 the end of a run when permitted; `node` runs the full source test suite with
-its own successful-check cache. `node` always builds and uploads the npm tarball.
+its own successful-check cache. The Ubuntu ARM64 lookup job checks all thirteen
+test jobs by root tree and job ID. The uncached `pack` job builds and uploads
+a fresh tarball when `package` misses, and is no test job itself.
 The `self-compile` job compiles the compiler with itself and compares the two
 writes; it is a job of its own, with a longer limit than the others, and one
 cached check.
 The separate `package` job downloads that artifact and tests it in a clean
 temporary directory, using `setup-node` and npm-installed TypeScript without a
-checkout or mise. Packing and consumer validation run without whole-check caching.
+checkout or mise. Only after validation passes can the job check out the
+repository to publish its own success.
 
 `fjs ci` requires the caller's committed mise manifest and lock. It writes only
 the CI and publishing workflows. See [the generator](./fjs/ci/README.md).

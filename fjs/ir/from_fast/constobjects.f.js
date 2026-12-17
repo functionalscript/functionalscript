@@ -1,0 +1,82 @@
+/**
+ * Module constants, and literals passed on as values, that are object
+ * literals of numbers, booleans, `null`
+ * and strings: a program builds each as an object of the heap, as
+ * JavaScript holds it, since a record of the IR never leaves the term that
+ * makes it. The [host proof](./proof.mjs) runs these as WASM against the
+ * functions themselves.
+ *
+ * @module
+ */
+
+const none = /** @type {const} */ ({ checked: 0, refused: 0, linked: null })
+
+const nested = /** @type {const} */ ({ inner: { a: 1, b: true }, name: 'n' })
+
+/** The constant with the argument. @type {(x: any) => unknown} */
+export const withNone = x => [none, x]
+
+/** A field of a nested constant, read as a value. @type {(x: any) => unknown} */
+export const innerSum = x => nested.inner.a + x
+
+/** The nested constant itself, and one read twice is the same object. @type {() => unknown} */
+export const nestedSame = () => [nested, nested === nested, none.linked]
+
+/** An object literal of a boolean and a nested one, as an item of an array. @type {(x: any) => unknown} */
+export const wrapped = x => [x, { recursive: true, at: { n: 2 } }]
+
+/** @type {(a: any, b: any) => unknown} */
+const pair = (a, b) => [a, b]
+
+/** An object literal of a boolean as an argument of a module function. @type {(x: any) => unknown} */
+export const viaHelper = x => pair(x, { flag: true })
+
+/** @type {(a: any) => readonly unknown[]} */
+const twice = a => [a, a]
+
+/** An object literal that an inlined function uses twice: the same object each time. @type {() => unknown} */
+export const sameTwice = () => {
+    const xs = twice({ n: 1 })
+    return [xs, xs[0] === xs[1]]
+}
+
+/** @type {(a: { readonly inner: unknown }) => readonly unknown[]} */
+const inners = a => [a.inner, a.inner]
+
+/** A nested object literal that an inlined function reads twice: the same object each time. @type {() => unknown} */
+export const sameInner = () => {
+    const xs = inners({ inner: { n: 1 } })
+    return [xs, xs[0] === xs[1]]
+}
+
+/** An object literal holding `NaN` that an inlined function uses twice: the same object each time. @type {() => unknown} */
+export const sameNaN = () => {
+    const xs = twice({ n: NaN })
+    return xs[0] === xs[1]
+}
+
+/** @type {(a: unknown) => readonly unknown[]} */
+const repeat = a => {
+    let xs = /** @type {readonly unknown[]} */ ([])
+    let i = 0
+    while (i < 2) {
+        xs = [...xs, a]
+        i = i + 1
+    }
+    return xs
+}
+
+/** An object literal that an inlined function boxes once, in a loop that runs twice: the same object each time. @type {() => unknown} */
+export const sameInLoop = () => {
+    const xs = repeat({ n: 1 })
+    return xs[0] === xs[1]
+}
+
+/** @type {(a: unknown) => { readonly left: unknown, readonly right: unknown }} */
+const wrap = a => ({ left: a, right: a })
+
+/** An object literal that an inlined function returns twice in a record, which the caller then boxes: the same object at each field. @type {() => unknown} */
+export const sameReturned = () => {
+    const xs = [wrap({ n: 1 })]
+    return xs[0].left === xs[0].right
+}

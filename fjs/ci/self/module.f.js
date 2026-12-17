@@ -21,6 +21,7 @@ import { images, jobTimeout } from '../config/module.f.js'
 import { miseDevelop, miseInstall } from '../mise/module.f.js'
 import { installNode } from '../node/module.f.js'
 import { buildScriptPath } from '../../nanvm/demos/module.f.js'
+import { productionSiteDir } from '../../dev/module.f.js'
 import { rustdocHeadPath, rustdocHeaderPath, rustdocFooterPath, rustdocStylesheetPath } from '../../website/cargo-doc/module.f.js'
 
 /** Branch and commit metadata shared by the Rustdoc bars and website pages. */
@@ -65,14 +66,24 @@ export const websiteJob = {
         },
         // The card images the pages name, screenshot by the runner's Chrome.
         { run: miseDevelop('node ./fjs/website/cards.mjs'), shell: 'bash' },
+        // The production site, built from the same metadata, so a preview's
+        // pages name the PR's branch rather than the upload's alias, and the
+        // PR's number, so its pages give the preview's URL.
         {
+            run: miseDevelop('npm run production-site'),
+            shell: 'bash',
+            env: { ...buildMetadata, PULL_REQUEST_NUMBER: '${{ github.event.pull_request.number }}' },
+        },
+        // The production site's card images, as the dev site's.
+        { run: miseDevelop(`node ./fjs/website/cards.mjs ${productionSiteDir}`), shell: 'bash' },
+        {
+            id: 'website_preview',
             if: "github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository",
             run: miseDevelop('node ./fjs/website/github-deploy.mjs preview'),
             shell: 'bash',
             env: {
                 CLOUDFLARE_API_TOKEN: '${{ secrets.CLOUDFLARE_API_TOKEN }}',
                 WORKERS_CI_BRANCH: '${{ github.head_ref }}',
-                GITHUB_TOKEN: '${{ secrets.GITHUB_TOKEN }}',
             },
         },
         {
@@ -80,6 +91,30 @@ export const websiteJob = {
             run: miseDevelop('node ./fjs/website/github-deploy.mjs production'),
             shell: 'bash',
             env: { CLOUDFLARE_API_TOKEN: '${{ secrets.CLOUDFLARE_API_TOKEN }}' },
+        },
+        {
+            if: "github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository",
+            run: miseDevelop('node ./fjs/website/deploy-production-site.mjs --dry-run'),
+            shell: 'bash',
+        },
+        {
+            if: "github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository",
+            run: miseDevelop('node ./fjs/website/deploy-production-site.mjs --preview'),
+            shell: 'bash',
+            env: {
+                CLOUDFLARE_API_TOKEN: '${{ secrets.CLOUDFLARE_API_TOKEN }}',
+                WORKERS_CI_BRANCH: 'pr-${{ github.event.pull_request.number }}',
+                WEBSITE_PREVIEW_URL: '${{ steps.website_preview.outputs.url }}',
+                GITHUB_TOKEN: '${{ secrets.GITHUB_TOKEN }}',
+            },
+        },
+        {
+            if: "github.event_name == 'push' && github.ref == 'refs/heads/main'",
+            run: miseDevelop('node ./fjs/website/deploy-production-site.mjs'),
+            shell: 'bash',
+            env: {
+                CLOUDFLARE_API_TOKEN: '${{ secrets.CLOUDFLARE_API_TOKEN }}',
+            },
         },
     ],
 }

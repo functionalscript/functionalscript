@@ -2,41 +2,43 @@
 //! shares in `method`: the formatters, whose contracts are
 //! `vm/string/README.md`'s and whose arithmetic is `vm/number/format.rs`'s.
 
-use super::method::{Method, ToAnyResult};
-use crate::vm::{Any, Array, IVm, Number, ToAny};
+use super::descriptor::argument;
+use super::method::{Named, call_typed};
+use crate::vm::{Any, Number, ToAny, known_strings};
 
 /// `Number.prototype`'s.
-pub(super) fn number<A: IVm>() -> [(&'static str, Method<A>); 3] {
+pub(super) fn number() -> [Named; 3] {
     [
-        ("toExponential", to_exponential),
-        ("toFixed", to_fixed),
-        ("toPrecision", to_precision),
+        (&known_strings::TO_EXPONENTIAL, |r, a| {
+            call_typed(r, a, to_exponential)
+        }),
+        (&known_strings::TO_FIXED, |r, a| call_typed(r, a, to_fixed)),
+        (&known_strings::TO_PRECISION, |r, a| {
+            call_typed(r, a, to_precision)
+        }),
     ]
 }
 
 /// A digit count: `ToIntegerOrInfinity` of it, or `None` when `undefined`.
-fn digits<A: IVm>(v: Any<A>) -> Result<Option<f64>, Any<A>> {
-    v.defined().map(Any::to_integer_or_infinity).transpose()
+fn digits(v: Any) -> Option<f64> {
+    v.defined().map(Any::to_integer_or_infinity)
 }
 
 /// An `undefined` count is `0`, which `ToIntegerOrInfinity` answers too.
-fn to_fixed<A: IVm>(n: Any<A>, args: Array<A>) -> Result<Any<A>, Any<A>> {
-    let x = Number::try_from(n)?;
-    let f = digits(args.argument(0))?.unwrap_or(0.0);
-    x.to_fixed(f).to_any_result()
+pub(super) fn to_fixed(n: Number, args: &[Any]) -> Any {
+    let f = digits(argument(args, 0)).unwrap_or(0.0);
+    n.to_fixed(f).to_any()
 }
 
-fn to_exponential<A: IVm>(n: Any<A>, args: Array<A>) -> Result<Any<A>, Any<A>> {
-    let x = Number::try_from(n)?;
-    let f = digits(args.argument(0))?;
-    x.to_exponential(f).to_any_result()
+pub(super) fn to_exponential(n: Number, args: &[Any]) -> Any {
+    let f = digits(argument(args, 0));
+    n.to_exponential(f).to_any()
 }
 
 /// An `undefined` precision is `ToString`.
-fn to_precision<A: IVm>(n: Any<A>, args: Array<A>) -> Result<Any<A>, Any<A>> {
-    let x = Number::try_from(n)?;
-    match digits(args.argument(0))? {
-        None => Ok(x.to_any().to_string()?.to_any()),
-        Some(p) => x.to_precision(p).to_any_result(),
+pub(super) fn to_precision(n: Number, args: &[Any]) -> Any {
+    match digits(argument(args, 0)) {
+        None => n.to_any().to_string().to_any(),
+        Some(p) => n.to_precision(p).to_any(),
     }
 }

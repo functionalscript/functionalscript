@@ -5,7 +5,7 @@ import { toJson } from '../../../media/json/module.f.js'
 export const proof = {
     wordsOf: () => {
         assertEq(toJson(wordsOf('')), '[]')
-        assertEq(toJson(wordsOf('let c0: Any<A> = f64_any(0x3ff);')), '["let","c0","Any","A","f64_any","0x3ff"]')
+        assertEq(toJson(wordsOf('let c0: Any = f64_any(0x3ff);')), '["let","c0","Any","f64_any","0x3ff"]')
         assertEq(toJson(wordsOf('..a__b  ')), '["a__b"]')
     },
     unmarkedWords: () => {

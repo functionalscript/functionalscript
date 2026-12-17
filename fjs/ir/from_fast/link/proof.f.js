@@ -1,7 +1,7 @@
 /**
  * Proofs of [how a program links L1](./module.f.js): the linked names, the
  * names that a term calls or reads, `link`, `linkAny`, `linkString`,
- * `linkHeap`, `linkCrossing` and `errorTable`.
+ * `linkHeap`, `linkBrackets`, `nameHost` and `errorTable`.
  *
  * @module
  *
@@ -9,20 +9,22 @@
  * @import { Module, Term } from '../../types.ts'
  */
 
-import { assert, assertEq, assertError, assertOk, assertStructurallySame } from '../../../asserts/module.f.js'
+import { assert, assertEq, assertError, assertNotNullish, assertOk, assertStructurallySame } from '../../../asserts/module.f.js'
 import { checkPlain } from '../../check/module.f.js'
 import {
-    add, block, bool, br, call, call_ref, codeOf, constant, f64, f64c, field, fn, get, i, let_, lit, loop, make, match, never, own, trap, true_, trunc_sat, u, variant,
+    add, as, block, bool, br, call, call_ref, codeOf, codeUnit, constant, f64, f64c, field, fn, get, i, let_, lit, loop, make, match, never, only, own, signature, trap, true_, trunc_sat, u, unit, variant,
 } from '../../module.f.js'
-import { any, builder, l0, memory, object, ref, string, units } from '../../l0/module.f.js'
-import { checkedWithHeap, module as anyModule, withHeap as anyWithHeap } from '../../runtime/any/module.f.js'
+import { any, func, l0, memory, ref, string, units } from '../../l0/module.f.js'
+import { checkedWithHeap, withHeap as anyWithHeap } from '../../runtime/any/module.f.js'
+import { iface as arraysIface } from '../../runtime/containers/module.f.js'
+import { withFunctions } from '../../runtime/functions/module.f.js'
 import { counted as countedHeap, iface as heapIface, module as releaseHeap } from '../../runtime/heap/module.f.js'
 import { withHeap as stringWithHeap } from '../../runtime/string/heap.f.js'
 import { module as stringModule } from '../../runtime/string/ir.f.js'
-import { native } from '../../native/module.f.js'
 import { sourceOf } from '../testlib.f.js'
+import { holding, ledger } from '../../testlib.f.js'
 import {
-    crossImports, errorTable, link, linkAny, linkCrossing, linkHeap, linkString, linkedAnyName, linkedCrossingName, linkedHeapHostNames, linkedHeapName, linkedName, linkedStringName, uses,
+    bracketBodyName, bracketCodeName, errorTable, link, linkAny, linkBrackets, linkHeap, linkString, linkedAnyHostNames, linkedAnyName, linkedHeapHostNames, linkedHeapName, linkedName, linkedStringName, nameHost, rootConstants, uses,
 } from './module.f.js'
 
 /**
@@ -45,10 +47,18 @@ const fast = text => assertOk(sourceOf(text)).fast
 export const proof = {
     linkedName: () => assertEq(linkedName('add'), 'l1.add'),
     linkedAnyName: () => assertEq(linkedAnyName('kind'), 'any.kind'),
+    linkedAnyHostNames: () => assertEq(linkedAnyHostNames.join(' '), 'any.ir_object any.forget any.length any.host_kind any.host_units any.host_units_length any.host_raw_item any.host_raw_key any.host_string any.host_dup any.array_begin any.array_push any.array_seal any.object_begin any.object_push any.object_seal any.function_length any.host_frame_length any.host_frame_item any.big_alloc any.big_finish any.host_big_count any.host_big_sign any.host_big_limbs'),
     // A call of the module's own, a code of it and a read of its constant, at any depth; nothing of an interface.
     uses: () => assertEq(uses(everyKind(k => k)).join(), 'add,add,#c0'),
     link: () => {
         assertEq(assertError(link({ imports: l0, functions: [], exports: [] })({ imports: l0.slice(0, 1), functions: [], exports: [] })), 'L1 imports Any String BigInt Containers Functions, and the program Any')
+        // a program's own `Arrays` need be no import of L1's (an L1 that builds NaNVM's arrays, until 7e)
+        assertEq(assertOk(link({ imports: l0, functions: [], exports: [] })({ imports: [...l0, ['Arrays', arraysIface]], functions: [], exports: [] })).imports.length, l0.length + 1)
+        // an L1 lowered over a runtime builds arrays of the IR heap, as the program does (no-Rust 7d3)
+        const withArraysL1 = /** @type {Module} */ ({ imports: [...l0, ['Arrays', arraysIface]], functions: [], exports: [] })
+        assertEq(assertOk(link(withArraysL1)({ imports: [...l0, ['Arrays', arraysIface]], functions: [], exports: [] })).imports.length, l0.length + 1)
+        // and a program that builds no arrays of the IR heap refuses it
+        assertEq(assertError(link(withArraysL1)({ imports: l0, functions: [], exports: [] })), 'L1 imports Any String BigInt Containers Functions Arrays, and the program Any String BigInt Containers Functions')
         /** @type {Module} */
         const l1 = {
             imports: [],
@@ -79,6 +89,56 @@ export const proof = {
             functions: [['f', fn([], f64, call('self', 'l1.add', []))], ['l1.add', fn([], f64, lit(f64c, 3))]],
             exports: ['f'],
         })), 'l1.add is already a function or constant of the program')
+    },
+    // `link` takes L1 alone (todo/independent-ir-examples.md, I6): a provider of an interface that the program imports
+    // is no L1, since nothing redirects the program's calls of it, and the imports of the two are not the same.
+    linkIndependent: () => assertEq(assertError(link(ledger)(holding)), 'L1 imports Memory, and the program Token'),
+    // Each constant that may hold a long IR string, and is no read of Any's own constant, is rooted as init makes it;
+    // the rest stay as they are, and a program that imports no Any is refused.
+    rootConstants: () => {
+        /** @type {Module} */
+        const program = {
+            imports: [l0[0]],
+            constants: [
+                ['#c0', { type: any, value: call('Any', 'from_f64', [lit(f64c, 1)]) }],
+                ['#c1', { type: only(any, 'string'), value: call('String', 'concat', [constant('self', '#c0'), constant('self', '#c0')]) }],
+                ['#c2', { type: only(any, 'number'), value: call('Any', 'from_f64', [lit(f64c, 2)]) }],
+                ['#c3', { type: any, value: constant('Any', 'undefined') }],
+                ['#c4', { type: f64, value: lit(f64c, 3) }],
+                ['#c5', { type: only(any, 'bigint'), value: get('b') }],
+            ],
+            functions: [],
+            exports: [],
+        }
+        const rooted = assertOk(rootConstants(program))
+        /** @type {(k: string, v: Term) => Term} */
+        const wrapped = (k, v) => let_(`root.${k}`, v, x => let_(`rooted.${k}`, call('Any', 'root_constant', [x]), () => x))
+        assertStructurallySame(rooted.constants?.map(([k, c]) => [k, c.value]), [
+            ['#c0', wrapped('#c0', call('Any', 'from_f64', [lit(f64c, 1)]))],
+            ['#c1', wrapped('#c1', call('String', 'concat', [constant('self', '#c0'), constant('self', '#c0')]))],
+            ['#c2', call('Any', 'from_f64', [lit(f64c, 2)])],
+            ['#c3', constant('Any', 'undefined')],
+            ['#c4', lit(f64c, 3)],
+            // a long bigint is a block of the IR heap too
+            ['#c5', wrapped('#c5', get('b'))],
+        ])
+        assertEq(assertError(rootConstants({ ...program, imports: [] })), 'the program imports no Any')
+        // a program with no constants gets none
+        assertStructurallySame(assertOk(rootConstants({ imports: program.imports, functions: [], exports: [] })).constants, [])
+        // an array constant takes a root only where the program builds its arrays in the IR heap
+        const arrayConstant = /** @type {const} */ (['#a', { type: only(any, 'array'), value: get('a') }])
+        const arrays = { imports: program.imports, constants: [arrayConstant], functions: [], exports: [] }
+        assertStructurallySame(assertOk(rootConstants(arrays)).constants?.map(([, c]) => c.value), [get('a')])
+        assertStructurallySame(assertOk(rootConstants({ ...arrays, imports: [...program.imports, ['Arrays', arraysIface]] })).constants?.map(([, c]) => c.value),
+            [wrapped('#a', get('a'))])
+        // so does an object constant
+        const objectConstant = /** @type {const} */ (['#o', { type: only(any, 'object'), value: get('o') }])
+        const objects = { ...arrays, imports: [...program.imports, /** @type {const} */ (['Arrays', arraysIface])], constants: [objectConstant] }
+        assertStructurallySame(assertOk(rootConstants(objects)).constants?.map(([, c]) => c.value), [wrapped('#o', get('o'))])
+        // a function constant takes a root only where the program makes its functions in the IR heap
+        const functions = /** @type {const} */ ({ ...objects, constants: [/** @type {const} */ (['#f', { type: only(any, 'function'), value: get('f') }])] })
+        assertStructurallySame(assertOk(rootConstants(functions)).constants?.map(([, c]) => c.value), [get('f')])
+        assertStructurallySame(assertOk(rootConstants(functions, true)).constants?.map(([, c]) => c.value), [wrapped('#f', get('f'))])
     },
     linkAny: () => {
         /** @type {Module} */
@@ -125,6 +185,45 @@ export const proof = {
         assertEq(assertError(linkAny({ ...any, imports: [] })({
             imports: l0, functions: [], exports: [],
         })), 'Any imports no Ref')
+        // only an Any that holds arrays takes a program that builds them, whose Arrays and Containers' reads of an
+        // array it answers; an Any that holds none leaves Containers' calls as they are
+        const arraysImport = /** @type {const} */ (['Arrays', arraysIface])
+        assertEq(assertError(linkAny(any)({ imports: [...l0, arraysImport], functions: [], exports: [] })), 'the program imports Arrays, and Any holds no arrays')
+        const holding = {
+            ...any,
+            functions: [...any.functions, ...['array_begin', 'length', 'item', 'push_all', 'find', 'key', 'join'].map(k => /** @type {const} */ ([k, fn([], f64, lit(f64c, 3))]))],
+            exports: [...any.exports, 'array_begin', 'length', 'item', 'push_all', 'find', 'key', 'join'],
+        }
+        const reads = fn([], f64, add(call('Arrays', 'array_begin', []), add(call('Containers', 'length', []), add(call('Containers', 'find', []), add(call('Containers', 'join', []), call('Containers', 'begin_array', []))))))
+        const redirected = assertOk(linkAny(holding)({ imports: [...l0, arraysImport], functions: [['f', reads]], exports: ['f'] }))
+        assertEq(redirected.imports.map(([k]) => k).includes('Arrays'), false)
+        assertStructurallySame(redirected.functions[0][1].body,
+            add(call('self', 'any.array_begin', []), add(call('self', 'any.length', []), add(call('self', 'any.find', []), add(call('self', 'any.join', []), call('Containers', 'begin_array', []))))))
+        // a native row that Any answers, a bigint row, is Any's, and one that it does not answer stays the import
+        const rows = fn([], f64, add(call('Native', 'bigintAdd', []), call('Native', 'bigintToString', [])))
+        const withRow = /** @type {const} */ ({ ...holding, functions: [...holding.functions, /** @type {const} */ (['bigintAdd', fn([], f64, lit(f64c, 3))])], exports: [...holding.exports, 'bigintAdd'] })
+        assertStructurallySame(assertOk(linkAny(withRow)({ imports: l0, functions: [['f', rows]], exports: ['f'] })).functions[0][1].body,
+            add(call('self', 'any.bigintAdd', []), call('Native', 'bigintToString', [])))
+        // BigInt's `length` is Any's `bigint_length` where Any answers it, and stays the import where it does not
+        const lengths = fn([], f64, add(call('BigInt', 'length', []), call('BigInt', 'other', [])))
+        const withLength = /** @type {const} */ ({ ...holding, functions: [...holding.functions, /** @type {const} */ (['bigint_length', fn([], f64, lit(f64c, 3))])], exports: [...holding.exports, 'bigint_length'] })
+        assertStructurallySame(assertOk(linkAny(withLength)({ imports: l0, functions: [['f', lengths]], exports: ['f'] })).functions[0][1].body,
+            add(call('self', 'any.bigint_length', []), call('BigInt', 'other', [])))
+        assertStructurallySame(assertOk(linkAny(holding)({ imports: l0, functions: [['f', lengths]], exports: ['f'] })).functions[0][1].body, lengths.body)
+        // where Any holds function values, Functions' functions but `throw` are Any's, and its `length` Any's
+        // `function_length`
+        const fnUse = fn([['f', func]], func, f => let_('n', call('Functions', 'length', [f]), () => let_('t', call('Functions', 'text', [f]), () => f)))
+        const linkedFns = assertOk(linkAny(withFunctions)({ imports: l0, functions: [['g', fnUse], ['h', fn([], f64, call_ref(codeOf('k'), []))], ['k', fn([], func, () => constant('self', 'c'))]], exports: ['g'] }))
+        assertStructurallySame(linkedFns.functions[0][1].body,
+            let_('n', call('self', 'any.function_length', [get('f')]), () => let_('t', call('self', 'any.text', [get('f')]), () => get('f'))))
+        // where Any holds arrays, a name of the program's own that looks like a linked one of Any's is refused
+        assertEq(assertError(linkAny(holding)({ imports: [...l0, arraysImport], functions: [['f', reads], ['any.foo', reads]], exports: ['f'] })),
+            "any.foo is named as Any's linked functions are, which a program may not be where Any holds arrays")
+        assertEq(assertError(linkAny(holding)({ imports: l0, constants: [['any.c', { type: f64, value: lit(f64c, 1) }]], functions: [], exports: [] })),
+            "any.c is named as Any's linked functions are, which a program may not be where Any holds arrays")
+        const nanvmReads = fn([], f64, add(call('Containers', 'length', []), call('Containers', 'find', [])))
+        const kept = assertOk(linkAny(any)({ imports: l0, functions: [['f', nanvmReads]], exports: ['f'] }))
+        assertStructurallySame(kept.functions[0][1].body, nanvmReads.body)
         // A type with no hooks covers the undefined branches of kind/dup/drop.
         assertOk(linkAny({
             ...any,
@@ -290,6 +389,15 @@ export const proof = {
             call('self', 'string.length', [constant('String', 'empty')]))
         assert(linked.functions.find(([k]) => k === 'string.length') !== undefined)
         assert(linked.functions.find(([k]) => k === 'string.unit') !== undefined)
+        // A3: IR unit exports CodeUnit; linkString opens to L0's u(16).
+        assertStructurallySame(stringModule.functions.find(([k]) => k === 'unit')?.[1].result, codeUnit)
+        const linkedUnit = assertNotNullish(linked.functions.find(([k]) => k === 'string.unit'))[1]
+        assertStructurallySame(linkedUnit.result, u(16))
+        assertEq(linkedUnit.extractsCodeUnits, true)
+        assert(linkedUnit.body[0] === 'op' && linkedUnit.body[1] === 'as')
+        const opened = /** @type {readonly Term[]} */ (linkedUnit.body[2])
+        assertEq(opened.length, 1)
+        assertStructurallySame(linkedUnit.body, as(u(16), opened[0]))
         const stringDefines = stringModule.defines
         assert(stringDefines !== undefined)
         const programDefines = withAny.defines
@@ -363,7 +471,7 @@ export const proof = {
                 ['string.unit', { type: f64, value: lit(f64c, 0) }],
             ],
         })), 'string.unit is already a function or constant of the program')
-        // Heap String also redirects concat/substring and adds Memory/Units.
+        // Heap String also redirects concat/substring and adds Memory.
         // Plain Any (no Heap) with a heap String is refused: bodies would call
         // Heap.alloc with no import. Hook shape is not inspected — callers
         // pass linkAny(withHeap) by construction.
@@ -384,12 +492,9 @@ export const proof = {
             call('self', 'string.substring', [get('s'), get('i'), get('j')]))
         assert(heapLinked.functions.find(([k]) => k === 'string.concat') !== undefined)
         assert(heapLinked.imports.find(([k]) => k === 'Memory') !== undefined)
-        assert(heapLinked.imports.find(([k]) => k === 'Units') !== undefined)
-        // Memory/Units come from the String module, not a different canonical entry.
+        // Memory comes from the String module, not a different canonical entry.
         assertStructurallySame(heapLinked.imports.find(([k]) => k === 'Memory'),
             stringWithHeap.imports.find(([k]) => k === 'Memory'))
-        assertStructurallySame(heapLinked.imports.find(([k]) => k === 'Units'),
-            stringWithHeap.imports.find(([k]) => k === 'Units'))
         // An alternate String Memory ABI is kept when the program has none.
         const altMemory = /** @type {const} */ (['Memory', { ...memory[1], abi: 'test:alt-memory' }])
         const altLinked = assertOk(linkString({
@@ -420,6 +525,68 @@ export const proof = {
         assertStructurallySame(withStringMetrics.imports.find(([k]) => k === 'Metrics'), stringMetrics)
         assertOk(checkPlain(withStringMetrics))
     },
+    // L3 (host-boundary-inventory.md D10 c): each export but the host-only ones brackets its body with the Heap's
+    // `enter` and `leave`, and a call inside the program names the body, which enters nothing.
+    linkBrackets: () => {
+        const program = assertOk(linkAny(anyWithHeap)({
+            imports: [['Heap', heapIface], memory, ...l0],
+            functions: [
+                ['one', fn([], f64, lit(f64c, 1))],
+                ['two', fn([], f64, () => call('self', 'one', []))],
+            ],
+            exports: ['one', 'two'],
+        }))
+        // no Heap linked: nothing to bracket
+        assertStructurallySame(assertOk(linkBrackets(program)), program)
+        const linked = assertOk(linkHeap(releaseHeap)(program))
+        const bracketed = assertOk(linkBrackets(linked))
+        assertStructurallySame(bracketed.exports, linked.exports)
+        /** The function `name` of the bracketed program. @type {(name: string) => import('../../types.ts').Fn} */
+        const at = name => assertNotNullish(bracketed.functions.find(([k]) => k === name))[1]
+        assertEq(uses(at('one').body).join(), `${linkedHeapName('enter')},${bracketBodyName('one')},${linkedHeapName('leave')}`)
+        assertEq(uses(at(bracketBodyName('two')).body).join(), bracketBodyName('one'))
+        // the host's own exports of the Heap and of Any enter nothing
+        for (const k of [...linkedHeapHostNames, ...linkedAnyHostNames].filter(k => bracketed.exports.includes(k))) {
+            assert(bracketed.functions.find(([j]) => j === bracketBodyName(k)) === undefined)
+        }
+        assertOk(checkPlain(bracketed))
+        assertEq(assertError(linkBrackets({ ...linked, functions: [...linked.functions, [bracketBodyName('one'), fn([], f64, lit(f64c, 2))]] })),
+            `${bracketBodyName('one')} is already a function or constant of the program`)
+        // each code that the program hands the host as the entry of a function of the host's gets a bracketed entry:
+        // L0's `Functions.make_function` takes it in the code's place; Any's `make_function` makes a function of the IR
+        // heap, which the host calls through `any.host_call`, so it stays as it is (S2)
+        const c = fn([['x', f64]], f64, x => x)
+        const frame = lit(f64c, 0)
+        const makers = /** @type {const} */ ([
+            ['c', c],
+            ['m2', fn([], f64, () => call('self', 'any.make_function', [codeOf('c'), frame]))],
+            ['m3', fn([], f64, () => call('Functions', 'make_function', [codeOf('c'), frame]))],
+        ])
+        const made = assertOk(linkBrackets({ ...linked, functions: [...linked.functions, ...makers],
+            constants: [...linked.constants ?? [], ['#made', { type: f64, value: call('Functions', 'make_function', [codeOf('c'), frame]) }]] }))
+        assertStructurallySame(assertNotNullish(made.constants?.find(([k]) => k === '#made'))[1].value,
+            call('Functions', 'make_function', [codeOf(bracketCodeName('c')), frame]))
+        // a program of no constants stays one
+        const { constants: _, ...noConstants } = linked
+        assertEq(assertOk(linkBrackets(noConstants)).constants?.length, 0)
+        /** The body of the function `name` of `made`. @type {(name: string) => import('../../types.ts').Term} */
+        const bodyOf = name => assertNotNullish(made.functions.find(([k]) => k === name))[1].body
+        assertStructurallySame(bodyOf('m2'), call('self', 'any.make_function', [codeOf('c'), frame]))
+        assertStructurallySame(bodyOf('m3'), call('Functions', 'make_function', [codeOf(bracketCodeName('c')), frame]))
+        assertEq(uses(bodyOf(bracketCodeName('c'))).join(), `${linkedHeapName('enter')},c,${linkedHeapName('leave')}`)
+        assertEq(made.functions.filter(([k]) => k.startsWith('bracket.code.')).map(([k]) => k).join(), bracketCodeName('c'))
+        // a code that is no function is refused
+        assertEq(assertError(linkBrackets({ ...linked, functions: [...linked.functions, ['m3', fn([], f64, () => call('Functions', 'make_function', [codeOf('nope'), frame]))]] })),
+            'nope: a code that the host calls is no function of the program')
+        // the code of an export is its body's, and the host calls the export itself, which brackets it: no
+        // `bracket.code.*` of it (Codex P2 on #4564)
+        const exported = assertOk(linkBrackets({ ...linked, functions: [...linked.functions, ...makers], exports: [...linked.exports, 'c'] }))
+        /** The body of the function `name` of `exported`. @type {(name: string) => import('../../types.ts').Term} */
+        const exportedBody = name => assertNotNullish(exported.functions.find(([k]) => k === name))[1].body
+        assertStructurallySame(exportedBody('m2'), call('self', 'any.make_function', [codeOf(bracketBodyName('c')), frame]))
+        assertStructurallySame(exportedBody('m3'), call('Functions', 'make_function', [codeOf('c'), frame]))
+        assertEq(exported.functions.filter(([k]) => k.startsWith('bracket.code.')).length, 0)
+    },
     linkHeap: () => {
         assertEq(linkedHeapName('alloc'), 'heap.alloc')
         assertEq(assertError(linkHeap(releaseHeap)({
@@ -444,10 +611,16 @@ export const proof = {
         assert(linked.imports.find(([k]) => k === 'Memory') !== undefined)
         assert(linked.functions.find(([k]) => k === 'heap.alloc') !== undefined)
         assertEq(linked.functions.find(([k]) => k === 'heap.alloc')?.[1].counts, 'new')
+        // `check` is linked whether or not the program reads a string
+        assert(linked.functions.find(([k]) => k === 'heap.check') !== undefined)
         // taken retries through place, so counts:`new` on alloc does not break growth.
         assert(linked.functions.find(([k]) => k === 'heap.place') !== undefined)
-        // Host `irHeap` needs enter/leave/note_throw/recover (and root ops) as WASM exports.
+        // the host calls depth, recover_to, and the root ops; the brackets and park stay linked and unexported (C4)
         assertStructurallySame(linked.exports.slice(withString.exports.length), linkedHeapHostNames)
+        for (const name of ['enter', 'leave', 'note_throw', 'recover', 'park']) {
+            assert(linked.functions.find(([k]) => k === linkedHeapName(name)) !== undefined)
+            assert(!linked.exports.includes(linkedHeapName(name)))
+        }
         assertOk(checkPlain(linked))
         assert(linked.functions.find(([k]) => k === 'heap.dup') !== undefined)
         // Heap.alloc in the linked string body becomes self.heap.alloc.
@@ -519,6 +692,10 @@ export const proof = {
             ],
         }
         assertEq(assertError(linkHeap(allocConstOnly)(withString)), 'the Heap arena has no alloc')
+        // An arena without `check`, which every link keeps for the crossing's copies, is refused even where the
+        // program never calls Heap.check.
+        const withoutCheck = { ...releaseHeap, functions: releaseHeap.functions.filter(([k]) => k !== 'check') }
+        assertEq(assertError(linkHeap(withoutCheck)(withHeapAny)), 'the Heap arena has no check')
         // A Heap constant read is collected; the arena must define it.
         const readsState = assertOk(linkHeap(releaseHeap)({
             ...withHeapAny,
@@ -554,219 +731,42 @@ export const proof = {
         assertEq(assertError(linkHeap(arenaWithoutConsts)(wantsState)),
             'the Heap arena has no constant state')
     },
-    linkCrossing: () => {
-        assertEq(linkedCrossingName('Containers', 'push'), 'cross.Containers.push')
-        assertEq(assertError(linkCrossing({ imports: l0, functions: [], exports: [] })), 'the program does not define Any')
-        /** @type {Module} */
-        const anyStub = {
-            imports: [ref],
-            defines: {
-                name: 'Any',
-                types: [['any', {
-                    variants: ['string', 'undefined', 'number'],
-                    kind: 'kind',
-                    carrier: 'i64',
-                    dup: 'dup',
-                    drop: 'drop',
-                    copy: ['undefined'],
-                }]],
-            },
+    // A linked program imports the host's names: `fjs:host`, and the function rows `fn_*`.
+    nameHost: () => {
+        const sig = signature([['b', u(64)]], u(64))
+        const named = nameHost({
+            imports: [
+                ['Ref', { abi: 'fjs:l0', types: [], functions: [['dup_ref', sig], ['drop_ref', { params: [['b', u(64)]], result: unit }], ['same_ref', { params: [['a', u(64)], ['b', u(64)]], result: u(32) }], ['kind_ref', { params: [['b', u(64)]], result: u(32) }]] }],
+                ['Functions', { abi: 'fjs:l0', types: [], functions: [['length', sig], ['text', sig], ['call', { params: [['f', u(64)], ['args', u(64)]], result: u(64) }]] }],
+                ['Native', { abi: 'fjs:l1-native', types: [], functions: [['numberToString', sig]] }],
+            ],
+            constants: [['#c', { type: u(64), value: call('Ref', 'dup_ref', [constant('Functions', 'length')]) }]],
             functions: [
-                ['isRef', fn([], f64, lit(f64c, 0))],
-                ['dup', fn([], f64, lit(f64c, 0))],
-                ['drop', fn([], f64, lit(f64c, 0))],
-                ['kind', fn([], f64, lit(f64c, 0))],
+                ['dup', fn([['b', u(64)]], u(64), () => call('Ref', 'dup_ref', [get('b')]))],
+                ['drop', fn([['b', u(64)]], unit, () => call('Ref', 'drop_ref', [get('b')]))],
+                ['same', fn([['a', u(64)], ['b', u(64)]], u(32), () => call('Ref', 'same_ref', [get('a'), get('b')]))],
+                ['kind', fn([['b', u(64)]], u(32), () => call('Ref', 'kind_ref', [get('b')]))],
+                ['len', fn([['f', u(64)]], u(64), () => call('Functions', 'length', [get('f')]))],
+                ['txt', fn([['f', u(64)]], u(64), () => call('Functions', 'text', [get('f')]))],
+                ['go', fn([['f', u(64)], ['args', u(64)]], u(64), () => call('Functions', 'call', [get('f'), get('args')]))],
+                ['id', fn([['b', u(64)]], u(64), () => get('b'))],
             ],
-            exports: ['kind'],
-        }
-        const withAny = assertOk(linkAny(anyStub)({
-            imports: l0,
-            functions: [
-                // Owned: push's value crosses.
-                ['pushIt', fn([['b', builder], own('v', any)], builder, (b, v) => call('Containers', 'push', [b, v]))],
-                // Borrowed: find's key crosses.
-                ['findIt', fn([['o', object], ['k', string]], i(32), (o, k) => call('Containers', 'find', [o, k]))],
-                // A result that cannot hold a string stays unwrapped.
-                ['len', fn([['s', string]], u(31), s => call('String', 'length', [s]))],
-                // Flat string-bearing export and code index both wrap.
-                ['text', fn([], string, () => lit(string, 'hi'))],
-                // Export with a parameter: the result wrapper maps each param.
-                ['echo', fn([own('v', string)], string, v => v)],
-                // Not exported: only its code term is redirected, and the wrapper keeps its own name as the body.
-                ['onlyCode', fn([own('v', string)], string, v => v)],
-                // Not exported: only its code term is redirected.
-                ['viaCode', fn([], string, () => call_ref(codeOf('text'), []))],
-                // Code of a non-export with params.
-                ['viaOnly', fn([own('v', string)], string, v => call_ref(codeOf('onlyCode'), [v]))],
-                // An internal call of a moved export body is rewritten to cross.body.*.
-                ['viaBody', fn([], string, () => call('self', 'text', []))],
-                // A code that cannot hold a string is left alone.
-                ['viaLen', fn([['s', string]], u(31), s => call_ref(codeOf('len'), [s]))],
-                // A read of a constant: the rewrite's constant use returns null.
-                ['readPush', fn([], builder, () => constant('self', '#push'))],
-            ],
-            constants: [
-                // A constant that names a crossing import is rewritten too.
-                ['#push', { type: builder, value: call('Containers', 'push', [
-                    call('Containers', 'begin_array', [lit(u(31), 0n)]), lit(string, 'x'),
-                ]) }],
-            ],
-            exports: ['pushIt', 'findIt', 'len', 'text', 'echo', 'viaBody'],
-        }))
-        const linked = assertOk(linkCrossing(withAny))
-        assert(linked.imports.find(([k]) => k === 'Memory') !== undefined)
-        assert(linked.imports.find(([k]) => k === 'Units') !== undefined)
-        assertStructurallySame(linked.functions.find(([k]) => k === 'pushIt')?.[1].body,
-            call('self', 'cross.Containers.push', [get('b'), get('v')]))
-        assertStructurallySame(linked.functions.find(([k]) => k === 'findIt')?.[1].body,
-            call('self', 'cross.Containers.find', [get('o'), get('k')]))
-        // length cannot hold a string as its result, and String.length is not a crossing import.
-        assertStructurallySame(linked.functions.find(([k]) => k === 'len')?.[1].body,
-            call('String', 'length', [get('s')]))
-        assert(linked.functions.find(([k]) => k === 'cross.Containers.push') !== undefined)
-        assert(linked.functions.find(([k]) => k === 'cross.Containers.find') !== undefined)
-        assertEq(linked.functions.find(([k]) => k === 'cross.Containers.push')?.[1].inline, 'always')
-        assertEq(linked.functions.find(([k]) => k === 'cross.Containers.find')?.[1].inline, 'always')
-        // Export text moves its body; the export wrapper is always-inlined.
-        assert(linked.functions.find(([k]) => k === 'cross.body.text') !== undefined)
-        assertEq(linked.functions.find(([k]) => k === 'text')?.[1].inline, 'always')
-        // Code-index wrapper stays materialized so checkPlain accepts the redirected code.
-        const codeWrap = linked.functions.find(([k]) => k === 'cross.code.text')
-        assert(codeWrap !== undefined)
-        assertEq(codeWrap?.[1].inline, undefined)
-        assertStructurallySame(linked.functions.find(([k]) => k === 'viaCode')?.[1].body,
-            call_ref(codeOf('cross.code.text'), []))
-        // viaBody's call of the moved export points at the body, then its own result wraps.
-        assertStructurallySame(linked.functions.find(([k]) => k === 'cross.body.viaBody')?.[1].body,
-            call('self', 'cross.body.text', []))
-        // Non-export code wrapper calls the original body by name.
-        assert(linked.functions.find(([k]) => k === 'cross.code.onlyCode') !== undefined)
-        assertStructurallySame(linked.functions.find(([k]) => k === 'viaOnly')?.[1].body,
-            call_ref(codeOf('cross.code.onlyCode'), [get('v')]))
-        // viaLen's code of len is left alone: len cannot hold a string.
-        assertStructurallySame(linked.functions.find(([k]) => k === 'viaLen')?.[1].body,
-            call_ref(codeOf('len'), [get('s')]))
-        // The constant's push call is rewritten.
-        assertStructurallySame(linked.constants?.find(([k]) => k === '#push')?.[1].value,
-            call('self', 'cross.Containers.push', [
-                call('Containers', 'begin_array', [lit(u(31), 0n)]), lit(string, 'x'),
-            ]))
-        // Wrapper locals stay fresh when params already use r / bits / p / len
-        // (and their `0` forms, so freshOf walks past the first candidate).
-        /** @type {import('../../types.ts').Module['functions'][number][1]['params']} */
-        const clashParams = [
-            own('r', string), ['r0', string],
-            ['bits', string], ['bits0', string],
-            ['p', string], ['p0', string],
-            ['len', string], ['len0', string],
-        ]
-        const clashArgs = [
-            get('r'), get('r0'), get('bits'), get('bits0'),
-            get('p'), get('p0'), get('len'), get('len0'),
-        ]
-        const clash = assertOk(linkCrossing(assertOk(linkAny(anyModule)({
-            imports: l0,
-            functions: [
-                ['clash', fn(clashParams, string, (r) => r)],
-                ['viaClash', fn(clashParams, string, () => call_ref(codeOf('clash'), clashArgs))],
-            ],
-            exports: ['clash'],
-        }))))
-        assertOk(checkPlain(clash))
-        // Export and code wrappers bind r1, not the parameter names r / r0.
-        const clashExport = clash.functions.find(([k]) => k === 'clash')?.[1].body
-        assert(clashExport?.[0] === 'let')
-        assertEq(clashExport?.[1], 'r1')
-        const clashCode = clash.functions.find(([k]) => k === 'cross.code.clash')?.[1].body
-        assert(clashCode?.[0] === 'let')
-        assertEq(clashCode?.[1], 'r1')
-        assertStructurallySame(clash.functions.find(([k]) => k === 'viaClash')?.[1].body,
-            call_ref(codeOf('cross.code.clash'), clashArgs))
-        // A colliding wrapper name is refused.
-        assertEq(assertError(linkCrossing({
-            ...withAny,
-            functions: [...withAny.functions, ['cross.Containers.push', fn([], never, () => trap('x'))]],
-        })), 'cross.Containers.push is already a function or constant of the program')
-        // A colliding constant name is refused the same way.
-        assertEq(assertError(linkCrossing({
-            ...withAny,
-            constants: [...(withAny.constants ?? []), ['cross.Containers.push', { type: f64, value: lit(f64c, 0) }]],
-        })), 'cross.Containers.push is already a function or constant of the program')
-        // Two interfaces' functions of one name have a wrapper each.
-        /** @type {(name: string) => readonly [string, import('../../types.ts').Interface]} */
-        const sameIn = name => [name, { abi: `test:${name}`, types: [], functions: [['same', { params: [own('s', string)], result: f64 }]] }]
-        const both = assertOk(linkCrossing({
-            ...withAny,
-            imports: [...withAny.imports, sameIn('A'), sameIn('B')],
-            functions: [...withAny.functions,
-                ['sameA', fn([own('s', string)], f64, s => call('A', 'same', [s]))],
-                ['sameB', fn([own('s', string)], f64, s => call('B', 'same', [s]))],
-            ],
-        }))
-        assertStructurallySame(both.functions.find(([k]) => k === 'sameA')?.[1].body, call('self', 'cross.A.same', [get('s')]))
-        assertStructurallySame(both.functions.find(([k]) => k === 'sameB')?.[1].body, call('self', 'cross.B.same', [get('s')]))
-        // An interface named `body` whose function wraps as an export's moved body would: refused.
-        assertEq(assertError(linkCrossing({
-            ...withAny,
-            imports: [...withAny.imports, ['body', { abi: 'test:body', types: [], functions: [['text', { params: [own('s', string)], result: f64 }]] }]],
-            functions: [...withAny.functions, ['viaText', fn([own('s', string)], f64, s => call('body', 'text', [s]))]],
-        })), 'cross.body.text names two crossing wrappers')
-        // Nothing to wrap leaves the program alone.
-        const { constants: _dropped, ...noConst } = withAny
-        assertStructurallySame(assertOk(linkCrossing({
-            ...noConst,
-            functions: [['len', fn([['s', string]], u(31), s => call('String', 'length', [s]))]],
-            exports: ['len'],
-        })), {
-            ...noConst,
-            functions: [['len', fn([['s', string]], u(31), s => call('String', 'length', [s]))]],
-            exports: ['len'],
+            exports: [],
         })
-        // A result whose string sits in a product, in a product in a sum, is refused; one of no string is not.
-        /** @type {(result: import('../../types.ts').Type) => Module} */
-        const returning = result => ({
-            ...noConst,
-            functions: [['pair', fn([], result, () => trap('x'))]],
-            exports: ['pair'],
+        assertEq(named.imports.map(([k, i]) => `${k}:${i.abi}:${i.functions.map(([n]) => n).join(',')}`).join(' '),
+            'Ref:fjs:host:fn_dup,fn_drop,fn_same,kind_ref Functions:fjs:host:fn_length,fn_text,fn_call Native:fjs:l1-native:numberToString')
+        assertEq(named.functions.map(([k, f]) => `${k}:${f.body[0] === 'call' ? `${f.body[1]}.${f.body[2]}` : f.body[0]}`).join(' '),
+            'dup:Ref.fn_dup drop:Ref.fn_drop same:Ref.fn_same kind:Ref.kind_ref len:Functions.fn_length txt:Functions.fn_text go:Functions.fn_call id:get')
+        assertEq(named.constants?.[0]?.[1].value[0] === 'call' ? `${named.constants[0][1].value[1]}.${named.constants[0][1].value[2]}` : '', 'Ref.fn_dup')
+        const held = named.constants?.[0]?.[1].value
+        assertEq(held?.[0] === 'call' && held[3][0]?.[0] === 'constant' ? `${held[3][0][1]}.${held[3][0][2]}` : '', 'Functions.fn_length')
+        const bare = nameHost({
+            imports: [['Memory', { abi: 'fjs:l0', instructions: true, types: [], functions: [] }]],
+            functions: [['id', fn([['b', u(64)]], u(64), () => get('b'))]],
+            exports: [],
         })
-        assertEq(assertError(linkCrossing(returning(['product', [['n', f64], ['s', string]]]))),
-            'pair: a result that holds a string in a product or a sum does not cross into NaNVM')
-        assertEq(assertError(linkCrossing(returning(['sum', [['none', ['product', []]], ['some', ['product', [['s', any]]]]]]))),
-            'pair: a result that holds a string in a product or a sum does not cross into NaNVM')
-        assertOk(linkCrossing(returning(['product', [['n', f64], ['b', bool]]])))
-        // A code read of such a function is refused too.
-        assertEq(assertError(linkCrossing({
-            ...noConst,
-            functions: [
-                ['pair', fn([], ['product', [['s', string]]], () => trap('x'))],
-                ['viaPair', fn([], f64, () => let_('p', call_ref(codeOf('pair'), []), () => lit(f64c, 0)))],
-            ],
-            exports: ['viaPair'],
-        })), 'pair: a result that holds a string in a product or a sum does not cross into NaNVM')
-        // Memory and Units already present stay; an export name with no function is skipped.
-        const withMem = assertOk(linkCrossing({
-            ...withAny,
-            imports: [memory, units, ...withAny.imports],
-            exports: [...withAny.exports, 'missing'],
-        }))
-        assertEq(withMem.imports[0][0], 'Memory')
-        assertEq(withMem.imports[1][0], 'Units')
-    },
-    // The wrapped imports are read from the interfaces: each parameter that can hold a string, owned or borrowed; String's own are not.
-    crossImports: () => {
-        assertStructurallySame(
-            crossImports([...l0, ['Native', native]]).map(({ iface, op, owned, borrowed }) => [`${iface}.${op}`, owned, borrowed]),
-            [
-                ['Containers.find', [], [1]],
-                ['Containers.push', [1], []],
-                ['Containers.push_property', [1, 2], []],
-                ['Containers.join', [], [1]],
-                ['Functions.make_function', [3], []],
-                ['Functions.throw', [0], []],
-                ['Native.stringToNumber', [], [0]],
-                ['Native.stringToBigInt', [], [0]],
-                ['Native.bigintLess', [], [0, 1]],
-            ])
+        assertEq(bare.imports[0]?.[1].abi, 'fjs:host')
+        assertEq(bare.constants?.length, 0)
     },
     errorTable: () => {
         assertStructurallySame(assertOk(errorTable(fast("export const error = { a: 'TypeError: a', b: 'RangeError: b' }"))), [['a', 'TypeError: a'], ['b', 'RangeError: b']])

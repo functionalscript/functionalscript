@@ -7,7 +7,7 @@
  */
 
 import { exitCode } from '../effects/node/module.f.js'
-import { isTodoDir, main, startRounds } from './module.f.js'
+import { _reachable, isTodoDir, main, startRounds } from './module.f.js'
 import { defaultNodeProgramOptions, emptyState, virtualAt, virtualOperationMap } from '../effects/node/virtual/module.f.js'
 import { nodeCommands } from '../effects/node/module.f.js'
 import { partialRun } from '../effects/mock/module.f.js'
@@ -19,8 +19,9 @@ import { utf8 } from '../text/module.f.js'
 import { utf8ToString } from '../text/utf8/module.f.js'
 import { maxLengthBytes, vec } from '../types/bit_vec/module.f.js'
 import { repository } from './page/module.f.js'
+import { productionSiteDir } from '../dev/module.f.js'
 import { pageUrlMarker } from './cargo-doc/module.f.js'
-import { productionOrigin } from './origin/module.f.js'
+import { devOrigin } from './origin/module.f.js'
 import { hasEntry } from '../types/object/entry/module.f.js'
 import { entry } from '../types/object/entry/module.f.js'
 
@@ -112,6 +113,24 @@ const pageAt = (root, path) => textOf(
     `the page for ${path.join('/')}`)
 
 export const proof = {
+    // The production site's build is not source: no walk enters it
+    // (`isThirdParty`), so no page is written into it and the root lists none.
+    skipsProductionSiteOutput: () => {
+        const home = /** @type {const} */ ('<h1>home</h1>')
+        assertEq(productionSiteDir, '_production-site')
+        const { root } = generate({ '_production-site': { 'index.html': file(home) } })
+        assertEq(textOf(/** @type {Dir} */ (entry(root, productionSiteDir))['index.html'], 'the production home page'), home)
+        assert(!pageAt(root, []).includes(`/${productionSiteDir}/`), pageAt(root, []))
+    },
+    // Every module the entries reach through local imports, themselves
+    // included; one that is not there is skipped, as the graph skips it.
+    reachable: () => {
+        const [, result] = virtualAt({
+            'a.mjs': file("import { b } from './b.f.js'\nimport x from 'node:fs'\n"),
+            'b.f.js': file("import c from './c.f.js'\nexport const b = 0\n"),
+        })(_reachable(['a.mjs']))
+        assertStructurallySame(result, ok(['a.mjs', 'b.f.js']))
+    },
     isTodoDir: () => {
         assert(isTodoDir('spec/todo'))
         assert(isTodoDir('spec/todo/blocked'))
@@ -227,7 +246,7 @@ export const proof = {
             } } }
             const published = /** @type {Dir} */ (generate(doc, { WORKERS_CI_BRANCH: 'main' }).root['cargo.doc'])
             assertEq(textOf(/** @type {Dir} */ (published.nanvm_lib)['index.html'], 'a crate page'),
-                `<head><meta property="og:url" content="${productionOrigin}/cargo.doc/nanvm_lib/index.html"></head>`)
+                `<head><meta property="og:url" content="${devOrigin}/cargo.doc/nanvm_lib/index.html"></head>`)
             assertEq(textOf(published['search.js'], 'search.js'), pageUrlMarker)
             const local = /** @type {Dir} */ (generate(doc).root['cargo.doc'])
             assertEq(textOf(/** @type {Dir} */ (local.nanvm_lib)['index.html'], 'a crate page'), `<head>${pageUrlMarker}</head>`)
@@ -751,6 +770,29 @@ export const proof = {
             const c = pageAt(root, ['c'])
             assert(c.includes('is not rendered here: a link that leaves the repository: ../../x.'), c)
         },
+        /**
+         * **A specification README's `README.dev.md` is appended to its
+         * page**, after a blank line, in the same rendering; another
+         * directory's is only a file.
+         */
+        specificationDevNotes: () => {
+            const { root } = generate({
+                spec: {
+                    'README.md': file('# S\n\nPublic.\n'),
+                    'README.dev.md': file('## Development notes\n\nSee [S](./README.md).\n'),
+                    a: { 'README.md': file('# A\n'), 'README.dev.md': file('## Hidden\n') },
+                },
+                b: { 'README.md': file('# B\n'), 'README.dev.md': file('## Not appended\n') },
+            })
+            const s = pageAt(root, ['spec'])
+            assert(s.includes('<h1 id="s">S</h1>') && s.includes('<p>Public.</p>'), s)
+            assert(s.includes('<h2 id="development-notes">Development notes</h2>'), s)
+            assert(s.includes('<p>See <a href="/spec/index.html">S</a>.</p>'), s)
+            const a = pageAt(root, ['spec', 'a'])
+            assert(a.includes('<h2 id="hidden">Hidden</h2>'), a)
+            const b = pageAt(root, ['b'])
+            assert(b.includes('<h1 id="b">B</h1>') && !b.includes('Not appended'), b)
+        },
         readmeGeneratedRoutes: () => {
             const { root } = generate({
                 'README.md': file('[CLI](/cli/) and [PRs](/prs/) and [Rust](/cargo.doc/)'),
@@ -1032,7 +1074,7 @@ export const proof = {
                 init: 'loading',
                 view: (/** @type {string} */ s) => ['p', s],
                 update: () => () => resultStep(
-                    instantiateIr('/a/l0.wasm', '/a/p.ir.wasm', 'run'),
+                    instantiateIr('/a/p.ir.wasm', 'run'),
                     ir => pureOk(ir[0])),
             }
             const { root } = generateWith(

@@ -56,6 +56,13 @@ well: the gaps are visible as empty pages.
 
 ### What a page holds
 
+The page shape below is the **public file's**: the `README.md` that the production
+site shows to someone who uses the language. What is marked for the dev file, the
+`**Status:**` label, where the feature is implemented, the planned friendly error, the
+demo's sources, the register row, the approval records and every link into `todo/`,
+`design/` and the repository, goes in the `README.dev.md` beside it, which the dev site
+appends and the production site never reads ([writing a page](../design/spec-pages.md)).
+
 **No page says "allowed unless forbidden".** FunctionalScript is a whitelist
 ([principles](../principles/README.md)), so every JavaScript feature gets a
 page that says which side of the line it is on, and the tree's coverage is
@@ -72,12 +79,14 @@ not a default. A page is one of two kinds.
 3. Examples, each shown with the compiler's real output for every output
    (`.json`, `.data.js`, `.js`, EDAG, Rust), including the outputs that refuse
    it and why.
-4. A status line. If the feature is **not implemented yet**, the page says so in
-   its text, and its examples show what the compiler does *today* — a refusal
+4. A status. If the feature is **not implemented yet**, the page says so in
+   its text — and its `**Status:**` label is a development note, in the page's
+   `README.dev.md` ([writing a page](../design/spec-pages.md)) — and its examples show what the compiler does *today* — a refusal
    or a wrong output — not what it will do. The proof pins that output, so the
    day the feature lands the proof fails and the page is updated with it,
    never silently out of date.
-5. **Where it is implemented**: the compiler layer that owns the feature —
+5. **Where it is implemented**, in the page's `README.dev.md` since it is for the
+   people who maintain the compiler: the compiler layer that owns the feature —
    tokenizer, grammar, binding, desugaring, admission, graph construction,
    linking, graph optimization, graph-to-FAST, serialization, evaluation or
    orchestration — in the vocabulary of
@@ -104,9 +113,9 @@ not a default. A page is one of two kinds.
    the page a reader lands on when porting JavaScript, so it is written for
    them.
 4. **The friendly error**: the message the compiler *should* print, with the
-   rewrite hint and a link to this page. Until that is implemented, the page
-   gives the intended text beside the real one, marked planned. Its
-   implementation is a `todo/` in the compiler; the page is its specification.
+   rewrite hint and a link to this page. Until that is implemented, the page's
+   `README.dev.md` gives the intended text beside the real one, marked planned.
+   Its implementation is a `todo/` in the compiler; the page is its specification.
 
 An included feature that is refused in one context (for example `a.toString`,
 which is refused as a read but accepted as a call) is an included page with a

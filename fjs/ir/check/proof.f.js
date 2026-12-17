@@ -1,18 +1,19 @@
 /**
- * @import { Fn, Interface, Module, Param, Signature, Term, Type } from '../types.ts'
+ * @import { Fn, Interface, Module, Param, Scope, Signature, Term, Type } from '../types.ts'
  */
 
-import { assert, assertEq, assertError, assertNotNullish, assertOk } from '../../asserts/module.f.js'
+import { assert, assertEq, assertError, assertNotNullish, assertOk, assertStructurallySame } from '../../asserts/module.f.js'
 import { any, builder, l0, memory, ref, string } from '../l0/module.f.js'
 import {
-    add, and, block, bool, br, call, call_ref, canon, cast, code, codeOf, constant, countsBits, definedBy, div, eq, f64, f64c, field, float, fn, from_bits, get, hint, i, if_, int,
-    le, let_, lit, loop, lt, make, match, mayFail, misuse, mul, n, ne, neg, never, next, not, only, or, own, product, release, return_, seal, sealed, shl, shr, signature, sub,
-    throw_, to_bits, trap, true_, trunc_sat, u, unit, unseal, variant, xor,
+    add, and, as, block, bool, br, call, call_ref, canon, cast, code, codeOf, codeUnit, code_unit_of, constant, countsBits, definedBy, rootMark, div, eq, rem, extractsCodeUnits, f64, f64c, field, float, fn, from_bits, get, hint, i, id6, id6_of, if_, int,
+    le, let_, lit, loop, lt, make, match, mayFail, misuse, mul, n, ne, neg, never, next, not, only, or, own, product, release, return_, seal, sealed, shl, shr, signature, slot, sub,
+    throw_, to_bits, trap, true_, trunc_sat, u, unit, unit7, unit7_of, unseal, variant, xor,
 } from '../module.f.js'
 import { show } from '../print/module.f.js'
+import { lifetime } from '../lifetime/module.f.js'
 import { bits, constants, corners, counting, loops, records, referencing, samples, sealing, tagging, throws, unknown } from '../testlib.f.js'
 import { module as anyModule } from '../runtime/any/module.f.js'
-import { check, checkPlain, typeOf } from './module.f.js'
+import { check, checkPlain, exitTypes, joinTypes, typeOf } from './module.f.js'
 
 /** A module of one function, `f`. @type {(params: readonly Param[], result: Type, body: Term) => Module} */
 const one = (params, result, body) => ({ imports: [], functions: [['f', fn(params, result, body)]], exports: [] })
@@ -44,6 +45,9 @@ const withConstants = (cs, fs = []) => ({ imports: l0, constants: cs, functions:
 
 /** An interface beside L0 whose only part is its constants. @type {(cs: NonNullable<Interface['constants']>) => Module} */
 const constantsOf = cs => importing({ abi: 'test:bad', types: [], constants: cs, functions: [] })
+
+/** The refusal of an unmarked host row that is L0's counting row. @type {(name: string) => string} */
+const unmarkedHost = name => `the functions L0's Ref.${name === 'fn_dup' ? 'dup_ref' : 'drop_ref'}, which counts ${name === 'fn_dup' ? 'dup' : 'drop'}, and Alias.${name}, which counts nothing, are both the import ${name} of fjs:host, and its names count on bits alike`
 
 export const proof = {
     samples: () => {
@@ -118,58 +122,6 @@ export const proof = {
         assertEq(why(withConstants([], [['init', fn([], f64, one_)]])), 'init is the function that evaluates the constants, so no function has that name')
         // The loader makes the table of code, and the module exports none, so a function may be exported as `table`.
         assertOk(check({ imports: [], functions: [['table', fn([], f64, one_)]], exports: ['table'] }))
-        // `init` evaluates the constants in their order, so each reads only those before it, itself or through the functions that it calls.
-        assertEq(why(withConstants([['j', { type: f64, value: self('k') }], ['k', { type: f64, value: one_ }]])), 'j: k is read before init evaluates it')
-        assertEq(why(withConstants([['k', { type: f64, value: self('k') }]])), 'k: k is read before init evaluates it')
-        assertEq(why(withConstants([['j', { type: f64, value: call('self', 'g', []) }], ['k', { type: f64, value: one_ }]], [['g', fn([], f64, self('k'))]])),
-            'j: k is read before init evaluates it')
-        assertEq(why(withConstants(
-            [['j', { type: f64, value: call('self', 'g', []) }], ['k', { type: f64, value: one_ }]],
-            [['g', fn([], f64, call('self', 'h', []))], ['h', fn([], f64, self('k'))]])),
-            'j: k is read before init evaluates it')
-        assertOk(check(withConstants([['j', { type: f64, value: one_ }], ['k', { type: f64, value: call('self', 'g', []) }]], [['g', fn([], f64, self('j'))]])))
-        // `code(f)` only takes a table index; it does not run `f`, so a constant of `code(f)` may precede one that `f` reads.
-        assertOk(check(withConstants(
-            [['c', { type: code([], f64), value: codeOf('g') }], ['k', { type: f64, value: one_ }]],
-            [['g', fn([], f64, self('k'))]],
-        )))
-        // A `call_ref` of a known `code(g)` runs `g`, so it may not precede a constant that `g` reads.
-        assertEq(why(withConstants(
-            [['j', { type: f64, value: call_ref(codeOf('g'), []) }], ['k', { type: f64, value: one_ }]],
-            [['g', fn([], f64, self('k'))]],
-        )), 'j: k is read before init evaluates it')
-        // An unresolved code value may run any function; the same order is refused.
-        assertEq(why(withConstants(
-            [['c', { type: code([], f64), value: codeOf('g') }], ['j', { type: f64, value: call_ref(self('c'), []) }], ['k', { type: f64, value: one_ }]],
-            [['g', fn([], f64, self('k'))]],
-        )), 'j: k is read before init evaluates it')
-        assertOk(check(withConstants(
-            [['c', { type: code([], f64), value: codeOf('g') }], ['k', { type: f64, value: one_ }], ['j', { type: f64, value: call_ref(self('c'), []) }]],
-            [['g', fn([], f64, self('k'))]],
-        )))
-        // An unresolved `call_ref` inside a called helper is the same: readings take every function.
-        assertEq(why(withConstants(
-            [
-                ['c', { type: code([], f64), value: codeOf('g') }],
-                ['j', { type: f64, value: call('self', 'apply', [self('c')]) }],
-                ['k', { type: f64, value: one_ }],
-            ],
-            [
-                ['g', fn([], f64, self('k'))],
-                ['apply', fn([['c', code([], f64)]], f64, c => call_ref(c, []))],
-            ],
-        )), 'j: k is read before init evaluates it')
-        assertOk(check(withConstants(
-            [
-                ['c', { type: code([], f64), value: codeOf('g') }],
-                ['k', { type: f64, value: one_ }],
-                ['j', { type: f64, value: call('self', 'apply', [self('c')]) }],
-            ],
-            [
-                ['g', fn([], f64, self('k'))],
-                ['apply', fn([['c', code([], f64)]], f64, c => call_ref(c, []))],
-            ],
-        )))
         // An interface names each of its constants once, each of a type that a global holds.
         assertEq(why(constantsOf([['c', f64], ['c', f64]])), 'Bad: two constants are named c')
         assertEq(why(constantsOf([['c', product([['a', f64]])]])), 'Bad: c: { a: f64 } is not in this slice')
@@ -197,6 +149,17 @@ export const proof = {
         assertEq(show(assertOk(typeOf({ name: 'f', locals: [], result: f64, functions: [], imports: l0 })(constant('Any', 'null')))), 'any.only(null)')
         assertEq(assertError(typeOf({ name: 'k', locals: [], functions: [], imports: l0, constants: [] })(return_(one_))), 'k: no label return')
         assertEq(assertError(typeOf({ name: 'f', locals: [], functions: [], imports: l0, constants: [['k', product([['a', f64]])]] })(one_)), 'f: { a: f64 } is not in this slice')
+        // A producer may name labels of its own: an open one takes a `br` of any value, and gives the types that reach it
+        // to join into the type of the block that it then puts around the term.
+        /** @type {Scope} */
+        const open = { name: 'f', locals: [['a', f64]], result: f64, functions: [], imports: l0, labels: [['out', ['open']]] }
+        const exits = assertOk(exitTypes(open)(if_(lt(get('a'), one_), br('out', lit(f64c, 2)), if_(lt(one_, get('a')), br('out', true_), get('a'))), 'out'))
+        assertEq(exits.map(show).join(', '), 'f64c, bool, f64')
+        assertEq(joinTypes(open)(exits), null)
+        assertEq(show(assertNotNullish(joinTypes(open)(exits.filter(t => t !== bool)))), 'f64')
+        assertEq(joinTypes(open)([]), never)
+        assertEq(assertError(exitTypes(open)(get('b'), 'out')), 'f: no local b')
+        assertEq(assertError(exitTypes({ ...open, labels: [] })(br('out', one_), 'out')), 'f: no label out')
     },
     lit: () => {
         assertEq(why(one([], f64, lit(unit, 1n))), 'f: unit is not in this slice')
@@ -222,7 +185,15 @@ export const proof = {
         assertEq(why(one([], f64, neg(n(1n)))), 'f: neg of an integer is not in this slice')
         assertEq(why(one(ints, f64, add(get('a'), get('a')))), 'f: add of u(64) and u(64) is int(0, 36893488147419103230), which needs more than one word')
         assertEq(why(one(ints, bool, lt(get('a'), get('b')))), 'f: lt of u(64) and i(64) needs more than one word')
-        assertEq(why(one([], f64, div(n(1n), n(2n)))), 'f: div of two integers is not in this slice')
+        // An integer `div` and `rem` take an unsigned integer and a divisor whose range holds no 0, so neither traps.
+        assertEq(bodyType(one([['a', u(64)], ['b', int(3n, 10n)]], u(64), div(get('a'), get('b')))), 'int(0, 6148914691236517205)')
+        assertEq(bodyType(one([['a', u(64)], ['b', int(3n, 10n)]], u(64), rem(get('a'), get('b')))), 'int(0, 9)')
+        assertEq(bodyType(one([], u(64), rem(n(2n), n(7n)))), 'int(0, 2)')
+        assertEq(bodyType(one([], u(64), div(n(7n), n(2n)))), 'int(3, 3)')
+        assertEq(why(one([], f64, div(n(1n), n(0n)))), 'f: div of int(1, 1) and int(0, 0): an integer div takes an unsigned integer and a divisor that is never 0')
+        assertEq(why(one(ints, f64, rem(get('a'), n(-1n)))), 'f: rem of u(64) and int(-1, -1): an integer rem takes an unsigned integer and a divisor that is never 0')
+        assertEq(why(one([], f64, div(n(-1n), n(2n)))), 'f: div of int(-1, -1) and int(2, 2): an integer div takes an unsigned integer and a divisor that is never 0')
+        assertEq(why(one([], f64, rem(one_, one_))), 'f: rem of f64c: rem takes integers')
         assertEq(why(one([], f64, float(one_))), 'f: float of f64c: float takes an integer')
         assertEq(why(one([], f64, add(n(1n), one_))), 'f: add of int(1, 1) and f64c: the operands are integers or floats, not both')
         assertEq(why(one([], f64, eq(true_, true_))), 'f: eq of bool and bool: an operator takes integers or floats')
@@ -687,6 +658,8 @@ export const proof = {
         /** Why the checker refuses `part(['load8'])` with `i` over it, beside L0. @type {(i: Partial<Interface>) => string} */
         const bad = i => why(importing({ ...part(['load8']), ...i }))
         assertEq(bad({ abi: 'test:bad' }), "Bad says instructions, so it is L0's Memory, of fjs:l0, not of test:bad")
+        // A linked program's Memory is the host's, of fjs:host.
+        assertOk(check({ imports: [['Bytes', { ...part(['load8']), abi: 'fjs:host' }]], functions: [['f', fn([['a', u(32)]], u(8), a => call('Bytes', 'load8', [a]))]], exports: [] }))
         const unmade = 'Bad says instructions, so it has no types and no constants, which the target would not make'
         assertEq(bad({ types: [['t', { variants: ['a'], carrier: 'i32' }]] }), unmade)
         assertEq(bad({ constants: [['c', f64]] }), unmade)
@@ -823,6 +796,7 @@ export const proof = {
         assertEq(why(one(p, f64, from_bits(n(-1n)))), 'f: from_bits of int(-1, -1): from_bits takes an unsigned integer')
         assertEq(why(one(p, f64, ['op', 'to_bits', [get('x'), get('x')]])), 'f: to_bits takes one operand, not 2')
     },
+    // Only a module that defines a sealed type keeps a code value as its index in the table, and makes one again of it.
     // Only the module that defines Any sees `any`'s carrier, and `seal`
     // makes a value of a type that it may write from its carrier's bits.
     seal: () => {
@@ -944,7 +918,7 @@ export const proof = {
         const plainWhy = m => assertError(checkPlain(m))
         const p = /** @type {const} */ ([['v', cell], ['b', u(64)]])
         /** Why `f`'s seal of a counted `t` is refused where its bits are of no form that makes no second owner. @type {(t: string) => string} */
-        const unsealedWhy = t => `f: seal of ${t}: a counted ${t} is sealed from a new owner, seal(t, f(…)) or seal(t, or(c, f(…))) where f counts new, or from bits that hold no address, of literals and integers of 16 bits at most joined by or and shl: seal its copy variants, or let the pass copy`
+        const unsealedWhy = t => `f: seal of ${t}: a counted ${t} is sealed from a new owner, seal(t, f(…)) or seal(t, or(c, f(…))) where f counts new, or from an address-free pack (a String short box of branded leaves, or a short BigInt with a normalized sign), or let the pass copy`
         assertEq(plainWhy(plus(p, cell, seal(cell, get('b')))), unsealedWhy('cell'))
         assertEq(plainWhy(plus(p, only(cell, 'big'), seal(only(cell, 'big'), get('b')))), unsealedWhy('cell.only(big)'))
         assertEq(plainWhy(plus(p, cell, seal(cell, call('self', 'dup', [unseal(v)])))), 'f: seal of cell: only the lifetime pass copies a counted cell, as seal(t, self.dup(unseal(e)))')
@@ -1026,14 +1000,18 @@ export const proof = {
         const wide = /** @type {(body: Term) => Module} */ (body => ({ ...plus(cell, body), imports: [['Cells', { ...cells[1], functions: [['fresh', countsBits('new', signature([['n', u(8)]], u(64)))]] }]] }))
         assertEq(show(assertOk(checkPlain(wide(seal(cell, or(n(7n), fresh))))).functions.at(-1)?.[1].body[0] ?? unit), 'cell')
         assertEq(assertError(checkPlain(wide(seal(cell, or(tag, fresh))))), 'f: seal of cell: the tag 9221401712017801218 of a new owner sets bits from 3 to 63, which hold its address')
+        // a heap's token, u(48), keeps its address and tag in bits 3 to 47, so a box's kind takes the bits above
+        const token = /** @type {(body: Term) => Module} */ (body => ({ ...plus(cell, body), imports: [['Cells', { ...cells[1], functions: [['fresh', countsBits('new', signature([['n', u(8)]], u(48)))]] }]] }))
+        assertEq(show(assertOk(checkPlain(token(seal(cell, or(tag, fresh))))).functions.at(-1)?.[1].body[0] ?? unit), 'cell')
+        assertEq(assertError(checkPlain(token(seal(cell, or(n(0x8000_0000_0000n), fresh))))), 'f: seal of cell: the tag 140737488355328 of a new owner sets bits from 3 to 47, which hold its address')
         // bits alone are no new owner
-        assertEq(why(cell, seal(cell, call('Cells', 'plain', [n(8n)]))), 'f: seal of cell: a counted cell is sealed from a new owner, seal(t, f(…)) or seal(t, or(c, f(…))) where f counts new, or from bits that hold no address, of literals and integers of 16 bits at most joined by or and shl: seal its copy variants, or let the pass copy')
+        assertEq(why(cell, seal(cell, call('Cells', 'plain', [n(8n)]))), 'f: seal of cell: a counted cell is sealed from a new owner, seal(t, f(…)) or seal(t, or(c, f(…))) where f counts new, or from an address-free pack (a String short box of branded leaves, or a short BigInt with a normalized sign), or let the pass copy')
         // a seal takes one operand
         assertEq(why(cell, ['op', 'seal', [tag, fresh], cell]), 'f: seal takes one operand, not 2')
         // a function that counts new answers one word of bits and does not fail, and its names count alike
         /** `plus(cell, seal(cell, fresh))` with `fresh` of signature `s`. @type {(s: Signature) => Module} */
         const signed = s => ({ ...plus(cell, seal(cell, fresh)), imports: [['Cells', { ...cells[1], functions: [['fresh', s]] }]] })
-        const answers = 'Cells: fresh counts new, so it answers one word of bits, u(64) or u(32), and does not fail'
+        const answers = 'Cells: fresh counts new, so it answers one word of bits, u(64), u(48) or u(32), and does not fail'
         assertEq(show(assertOk(checkPlain(signed(countsBits('new', signature([['n', u(8)]], u(64)))))).functions.at(-1)?.[1].body[0] ?? unit), 'cell')
         assertEq(assertError(checkPlain(signed(countsBits('new', signature([['n', u(8)]], f64))))), answers)
         assertEq(assertError(checkPlain(signed(countsBits('new', signature([['n', u(8)]], u(16)))))), answers)
@@ -1068,49 +1046,250 @@ export const proof = {
             ...counting,
             functions: [...hooks, ['heap.alloc', /** @type {Fn} */ ({ ...fn([], u(32), () => trap('x')), counts: /** @type {const} */ ('new') })]],
             exports: [],
-        })), 'heap.alloc counts new, so it answers one word of bits, u(64) or u(32), and does not fail')
+        })), 'heap.alloc counts new, so it answers one word of bits, u(64), u(48) or u(32), and does not fail')
         assertEq(assertError(checkPlain({
             ...counting,
             functions: [...hooks, ['heap.alloc', /** @type {Fn} */ ({ ...fn([], f64, () => lit(f64c, 0)), counts: /** @type {const} */ ('new') })]],
             exports: [],
-        })), 'heap.alloc counts new, so it answers one word of bits, u(64) or u(32), and does not fail')
+        })), 'heap.alloc counts new, so it answers one word of bits, u(64), u(48) or u(32), and does not fail')
     },
-    // A module seals a counted type that it defines from bits that hold no address: literals, and integers of 16 bits
-    // at most, joined by or and shl, as a short box's tag and units are.
-    addressless: () => {
+    // A slot function of a module that defines a counted type keeps an owner in a word of memory: `store` moves an owned
+    // value into one, `load` answers a new owner of what one holds, and `drop` gives it up. No other function has
+    // these forms, and the lifetime pass moves the value that a store releases.
+    slots: () => {
         const cell = sealed('C', 'cell')
-        /** `counting` with one more function, `f`, of the parameters `v`, `b`, `c` and `d`. @type {(body: Term) => Module} */
-        const plus = body => ({
-            ...counting,
-            functions: [...counting.functions, ['f', fn([['v', cell], ['b', u(64)], ['c', u(16)], ['d', int(-1n, 0n)], ['w', u(17)]], cell, () => body)]],
+        const v = get('v')
+        /** A read of the word at `a`. @type {(a: Term) => Term} */
+        const load = a => call('Memory', 'load64', [a])
+        /** `counting`, importing L0's Memory, with one more function, `f`. @type {(f: Fn) => Module} */
+        const plus = f => ({ ...counting, imports: [memory], functions: [...counting.functions, ['f', f]] })
+        /** @type {(a: Term, v: Term) => Term} */
+        const storeBody = (a, v) => call('Memory', 'store64', [a, release(v)])
+        /** @type {(a: Term) => Term} */
+        const loadBody = a => seal(cell, call('self', 'dup', [load(a)]))
+        /** @type {(a: Term) => Term} */
+        const dropBody = a => call('self', 'drop', [load(a)])
+        const sp = /** @type {const} */ ([['a', u(32)], own('v', cell)])
+        const lp = /** @type {const} */ ([['a', u(32)]])
+        /** `f`'s owned stage, as the lifetime pass writes it and the checker takes in both stages: its body, which `want` is. @type {(f: Fn, type: string, want: Term) => void} */
+        const owned = (f, type, want) => {
+            assertEq(show(assertOk(checkPlain(plus(f))).functions.at(-1)?.[1].body[0] ?? unit), type)
+            const m = assertOk(lifetime(plus(f)))
+            assertOk(check(m))
+            assertStructurallySame(m.functions.at(-1)?.[1].body, want)
+        }
+        const a = get('a')
+        // the three forms, through both stages; the store moves `v`, which nothing drops after
+        owned(slot('store', fn(sp, unit, storeBody)), 'unit', storeBody(a, v))
+        owned(slot('load', fn(lp, cell, loadBody)), 'cell', ['op', 'seal', [call('self', 'dup', [load(a)])], cell])
+        owned(slot('drop', fn(lp, unit, dropBody)), 'unit', dropBody(a))
+        // a borrowed value is copied into the slot, so the slot owns a copy and the caller keeps its own
+        owned(slot('store', fn([['a', u(32)], ['v', cell]], unit, storeBody)), 'unit',
+            call('Memory', 'store64', [a, release(['op', 'seal', [call('self', 'dup', [unseal(v)])], cell])]))
+        /** Why the plain stage of a module is refused. @type {(m: Module) => string} */
+        const plainWhy = m => assertError(checkPlain(m))
+        const released = "f: release: only the lifetime pass releases a value, as the argument of its type's drop"
+        const copied = 'f: seal of cell: only the lifetime pass copies a counted cell, as seal(t, self.dup(unseal(e)))'
+        const dropped = "f: self.drop: only the lifetime pass calls cell's drop"
+        // only the mark of its form takes it
+        assertEq(plainWhy(plus(fn(sp, unit, storeBody))), released)
+        assertEq(plainWhy(plus(fn(lp, cell, loadBody))), copied)
+        assertEq(plainWhy(plus(fn(lp, unit, dropBody))), dropped)
+        assertEq(plainWhy(plus(slot('load', fn(sp, unit, storeBody)))), released)
+        assertEq(plainWhy(plus(slot('drop', fn(sp, unit, storeBody)))), released)
+        assertEq(plainWhy(plus(slot('store', fn(lp, cell, loadBody)))), copied)
+        assertEq(plainWhy(plus(slot('drop', fn(lp, cell, loadBody)))), copied)
+        assertEq(plainWhy(plus(slot('store', fn(lp, unit, dropBody)))), dropped)
+        assertEq(plainWhy(plus(slot('load', fn(lp, unit, dropBody)))), dropped)
+        // a release goes nowhere but into the stored word
+        assertEq(plainWhy(plus(slot('store', fn(sp, u(64), (a, v) => release(v))))), released)
+        assertEq(plainWhy(plus(slot('store', fn(sp, unit, (a, v) => call('Memory', 'store64', [release(v), a]))))), released)
+        // a store takes a value of the counted type, at an address
+        assertEq(plainWhy(plus(slot('store', fn([['a', u(32)], ['v', f64]], unit, storeBody)))), 'f: release of f64: a slot stores a value of a counted type that the module defines')
+        assertEq(plainWhy(plus(slot('store', fn([['a', u(64)], own('v', cell)], unit, storeBody)))), 'f: Memory.store64 takes u(32), u(64), and a slot\'s store writes u(64) at u(64)')
+        // the store is a call of the Memory that the module imports
+        assertEq(plainWhy({ ...plus(slot('store', fn(sp, unit, storeBody))), imports: [] }), 'f: no interface Memory')
+        // a host's Memory, which says no instructions, is a call whose bits no slot holds: the target's alone takes the forms
+        const [, { instructions: _bound, ...hostMemory }] = memory
+        /** `plus`, importing a host's interface named Memory of L0's functions. @type {(f: Fn) => Module} */
+        const hosted = f => ({ ...plus(f), imports: [['Memory', hostMemory]] })
+        assertEq(plainWhy(hosted(slot('store', fn(sp, unit, storeBody)))), 'f: Memory says no instructions, so its store64 is a call of the host, which keeps no owner in a slot')
+        assertEq(plainWhy(hosted(slot('load', fn(lp, cell, loadBody)))), copied)
+        assertEq(plainWhy(hosted(slot('drop', fn(lp, unit, dropBody)))), dropped)
+        // a store of any other form is an ordinary call, and a form's operand is checked as any other term
+        const nope = get('nope')
+        assertEq(plainWhy(plus(slot('store', fn(sp, unit, (a, v) => call('Memory', 'store64', [a, release(v), a]))))), 'f: Memory.store64 takes 2 arguments, not 3')
+        assertEq(plainWhy(plus(slot('store', fn(sp, unit, (_, v) => storeBody(nope, v))))), 'f: no local nope')
+        assertEq(plainWhy(plus(slot('store', fn(sp, unit, a => storeBody(a, nope))))), 'f: no local nope')
+        assertEq(plainWhy(plus(slot('load', fn(lp, cell, () => loadBody(nope))))), 'f: no local nope')
+        assertEq(plainWhy(plus(slot('drop', fn(lp, unit, () => dropBody(nope))))), 'f: no local nope')
+        // a root of the Heap's table is a slot too: a store parks the owner, a load reads it in place, and a drop
+        // takes it back, each in its own form alone
+        /** A Heap of `park` of `word`, `parked` and `unroot`, over handles of 32 bits, each marked where `marked`. @type {(word: Type, arity?: number, marked?: boolean) => Interface} */
+        const heapOf = (word, arity = 1, marked = true) => {
+            /** @type {(root: 'park' | 'parked' | 'unroot', s: Signature) => Signature} */
+            const mark = (root, s) => marked ? rootMark(root, s) : s
+            return {
+                abi: 'test:heap',
+                types: [],
+                functions: [
+                    ['park', mark('park', signature(/** @type {readonly Param[]} */ ([['b', word], ['c', word]]).slice(0, arity), u(32)))],
+                    ['parked', mark('parked', signature([['h', u(32)]], u(64)))],
+                    ['unroot', mark('unroot', signature([['h', u(32)]], u(64)))],
+                ],
+            }
+        }
+        /** `plus`, importing a Heap of `park` of `word` too. @type {(f: Fn, word?: Type, arity?: number) => Module} */
+        const rooted = (f, word = u(64), arity = 1) => ({ ...plus(f), imports: [memory, ['Heap', heapOf(word, arity)]] })
+        const hp = /** @type {const} */ ([['h', u(32)]])
+        /** @type {(v: Term) => Term} */
+        const parkBody = v => call('Heap', 'park', [release(v)])
+        /** @type {(h: Term) => Term} */
+        const parkedBody = h => seal(cell, call('self', 'dup', [call('Heap', 'parked', [h])]))
+        /** @type {(h: Term) => Term} */
+        const unrootBody = h => call('self', 'drop', [call('Heap', 'unroot', [h])])
+        /** `f`'s owned stage under `rooted`, which the checker takes: its body. @type {(f: Fn) => Term} */
+        const rootedOwned = f => {
+            assertOk(checkPlain(rooted(f)))
+            const m = assertOk(lifetime(rooted(f)))
+            assertOk(check(m))
+            return assertNotNullish(m.functions.at(-1))[1].body
+        }
+        const h = get('h')
+        assertStructurallySame(rootedOwned(slot('store', fn([own('v', cell)], u(32), parkBody))), parkBody(v))
+        assertStructurallySame(rootedOwned(slot('load', fn(hp, cell, parkedBody))), ['op', 'seal', [call('self', 'dup', [call('Heap', 'parked', [h])])], cell])
+        assertStructurallySame(rootedOwned(slot('drop', fn(hp, unit, unrootBody))), unrootBody(h))
+        // a load reads a root in place, and a drop takes one back
+        assertEq(assertError(checkPlain(rooted(slot('load', fn(hp, cell, h => seal(cell, call('self', 'dup', [call('Heap', 'unroot', [h])]))))))), copied)
+        assertEq(assertError(checkPlain(rooted(slot('drop', fn(hp, unit, h => call('self', 'drop', [call('Heap', 'parked', [h])])))))), dropped)
+        // a park of another form is an ordinary call, and the Heap's park takes the carrier's word
+        assertEq(assertError(checkPlain(rooted(slot('store', fn([own('v', cell)], u(32), v => call('Heap', 'park', [release(v), release(v)])))))), 'f: Heap.park takes one argument, not 2')
+        assertEq(assertError(checkPlain(rooted(slot('store', fn([own('v', cell)], u(32), parkBody)), u(32)))), "f: Heap.park takes u(32), and a slot's store writes u(64)")
+        // a root mark is one of the three, on a function of one borrowed word that does not fail, since a park gives
+        // its value up whether or not the call answers
+        const misroot = "Heap: park: it is a root of the Heap's table, park, so it takes one borrowed word and does not fail"
+        assertEq(assertError(checkPlain(rooted(slot('store', fn([own('v', cell)], u(32), parkBody)), u(64), 2))), misroot)
+        /** `rooted`'s module, whose Heap's `park` is `s`. @type {(s: Signature) => Module} */
+        const parkAs = s => ({ ...plus(slot('store', fn([own('v', cell)], u(32), parkBody))), imports: [memory, ['Heap', { ...heapOf(u(64)), functions: [['park', s], ...heapOf(u(64)).functions.slice(1)] }]] })
+        assertEq(assertError(checkPlain(parkAs({ ...rootMark('park', signature([['b', u(64)]], u(32))), fails: true }))), misroot)
+        assertEq(assertError(checkPlain(parkAs({ ...rootMark('park', signature([['b', u(64)]], never)), fails: true }))), misroot)
+        assertEq(assertError(checkPlain(parkAs(rootMark('park', signature([own('b', cell)], u(32)))))), misroot)
+        assertEq(assertError(checkPlain(parkAs(rootMark(/** @type {'park'} */ (/** @type {unknown} */ ('keep')), signature([['b', u(64)]], u(32)))))),
+            'Heap: park: its root mark keep is none of park, parked and unroot')
+        assertEq(assertError(checkPlain({ ...plus(fn([], unit, () => make([]))), functions: [['heap.park', rootMark('park', fn([['a', u(64)], ['b', u(64)]], u(32), () => n(1n)))], ...plus(fn([], unit, () => make([]))).functions] })),
+            "heap.park: it is a root of the Heap's table, park, so it takes one borrowed word and does not fail")
+        assertEq(assertError(checkPlain(rooted(slot('store', fn([own('v', cell)], u(32), parkBody)), int(-1n, 5n)))), "f: Heap.park takes int(-1, 5), and a slot's store writes u(64)")
+        // the forms know the root table's functions by their marks, not by their names: unmarked, a park is an
+        // ordinary call, which may not release; and the module's own marked functions, as a linked Heap's are, take
+        // the forms too
+        assertEq(assertError(checkPlain({ ...plus(slot('store', fn([own('v', cell)], u(32), parkBody))), imports: [memory, ['Heap', heapOf(u(64), 1, false)]] })),
+            "f: release: only the lifetime pass releases a value, as the argument of its type's drop")
+        // a store's call of a function that no interface has is no form, and the call's own rules say so
+        assertEq(assertError(checkPlain(rooted(slot('store', fn([own('v', cell)], u(32), v => call('Nope', 'park', [release(v)])))))), 'f: no interface Nope')
+        const linkedRoots = /** @type {readonly (readonly [string, Fn])[]} */ ([
+            ['heap.park', rootMark('park', fn([['b', u(64)]], u(32), () => n(1n)))],
+            ['heap.unroot', rootMark('unroot', fn(hp, u(64), () => n(0n)))],
+        ])
+        /** `f` in a module whose own functions are a linked Heap's root table. @type {(f: Fn) => Module} */
+        const linkedOf = f => {
+            const m = plus(f)
+            return { ...m, functions: [...linkedRoots, ...m.functions] }
+        }
+        for (const f of [
+            slot('store', fn([own('v', cell)], u(32), v => call('self', 'heap.park', [release(v)]))),
+            slot('drop', fn(hp, unit, h => call('self', 'drop', [call('self', 'heap.unroot', [h])]))),
+        ]) {
+            assertOk(checkPlain(linkedOf(f)))
+            assertOk(check(assertOk(lifetime(linkedOf(f)))))
+        }
+        // a slot holds a 64-bit word, so a carrier of 32 bits takes none of the forms
+        const [[, def]] = assertNotNullish(counting.defines).types
+        /** A module of `f` that defines its cell on an `i32` carrier, with hooks over 32 bits, and imports L0's Memory. @type {(f: Fn) => Module} */
+        const narrow = f => ({
+            imports: [memory],
+            defines: { name: 'C', types: [['cell', { ...def, carrier: 'i32' }]] },
+            functions: [
+                ['tag', fn([['v', cell]], int(0n, 1n), v => and(unseal(v), n(1n)))],
+                ['dup', fn([['b', u(32)]], u(32), b => b)],
+                ['drop', fn([['b', u(32)]], unit, () => make([]))],
+                ['f', f],
+            ],
+            exports: [],
         })
-        /** `plus`, with only the hooks, in its owned stage. @type {(body: Term) => ReturnType<typeof check>} */
-        const owned = body => check({ ...plus(body), functions: [...counting.functions.filter(([k]) => ['tag', 'dup', 'drop'].includes(k)), ...plus(body).functions.slice(-1)], exports: [] })
-        const [b, c] = [get('b'), get('c')]
-        const box = n(0x7FF0_0000_0000_0018n)
-        /** Whether both stages take `f`'s seal. @type {(body: Term) => boolean} */
-        const takes = body => checkPlain(plus(body))[0] === 'ok' && owned(body)[0] === 'ok'
-        assertEq(takes(seal(cell, box)), true)
-        assertEq(takes(seal(cell, or(box, shl(c, n(8n))))), true)
-        assertEq(takes(seal(cell, or(or(box, shl(c, n(8n))), shl(c, n(24n))))), true)
-        assertEq(takes(seal(cell, or(box, shl(and(shr(b, n(8n)), n(0xFFFFn)), n(8n))))), true)
-        assertEq(takes(seal(cell, and(b, n(0xFFFFn)))), true)
-        assertEq(takes(seal(cell, c)), true)
-        // a wider integer, a negative one, a value's bits and any other op may hold an address
-        /** Why the plain stage of `f` is refused. @type {(body: Term) => string} */
-        const why = body => assertError(checkPlain(plus(body)))
-        const refused = 'f: seal of cell: a counted cell is sealed from a new owner, seal(t, f(…)) or seal(t, or(c, f(…))) where f counts new, or from bits that hold no address, of literals and integers of 16 bits at most joined by or and shl: seal its copy variants, or let the pass copy'
-        assertEq(why(seal(cell, get('w'))), refused)
-        assertEq(why(seal(cell, get('d'))), refused)
-        assertEq(why(seal(cell, b)), refused)
-        assertEq(why(seal(cell, or(box, b))), refused)
-        assertEq(why(seal(cell, or(box, unseal(get('v'))))), refused)
-        assertEq(why(seal(cell, add(c, n(1n)))), refused)
-        assertEq(why(seal(cell, xor(box, shl(c, n(8n))))), refused)
-        assertEq(assertError(owned(seal(cell, or(box, b)))), refused)
-        // the bits are its carrier's, and typed as any are
-        assertEq(why(seal(cell, n(-1n))), 'f: seal of int(-1, -1): cell is made of u(64)')
-        assertEq(why(seal(cell, get('x'))), 'f: no local x')
+        assertEq(plainWhy(narrow(slot('store', fn(sp, unit, storeBody)))), 'f: Memory.store64 takes u(32), u(64), and a slot\'s store writes u(32) at u(32)')
+        assertEq(plainWhy(narrow(slot('load', fn(lp, cell, loadBody)))), "f: seal of cell: a slot holds u(64), not the carrier's u(32)")
+        assertEq(plainWhy(narrow(slot('drop', fn(lp, unit, dropBody)))), "f: self.drop: a slot holds u(64), not the carrier's u(32)")
+        // a load and a drop take the bits of a word of memory, and no other bits
+        assertEq(plainWhy(plus(slot('load', fn([['b', u(64)]], cell, b => seal(cell, call('self', 'dup', [b])))))), copied)
+        assertEq(plainWhy(plus(slot('drop', fn([['b', u(64)]], unit, b => call('self', 'drop', [b]))))), dropped)
+        // the mark itself
+        assertEq(plainWhy({ imports: [memory], functions: [['f', slot('drop', fn(lp, unit, () => make([])))]], exports: [] }), 'f: a slot function is of a module that defines a counted type')
+        assertEq(plainWhy(plus(hint({ inline: 'always' }, slot('drop', fn(lp, unit, dropBody))))), 'f is inline always and a slot function, whose forms no other function may hold')
+        assertEq(plainWhy(plus(/** @type {Fn} */ ({ ...fn(lp, unit, dropBody), slot: /** @type {'drop'} */ (/** @type {unknown} */ ('bogus')) }))), 'f: a slot function is store, load or drop, not bogus')
+    },
+    // Closed brands: literal ctor and marked extractors introduce; open as into a brand is refused; unmarked dynamic intro is refused.
+    codeUnits: () => {
+        /** @type {(body: Term, result?: Type) => Module} */
+        const plain = (body, result = codeUnit) => one([], result, body)
+        /** @type {(body: Term, result?: Type) => Module} */
+        const marked = (body, result = codeUnit) => ({
+            imports: [],
+            functions: [['f', extractsCodeUnits(fn([], result, body))]],
+            exports: [],
+        })
+        const c = get('c')
+        // literal ctor
+        assertEq(bodyType(plain(code_unit_of(n(0x41n)))), 'CodeUnit')
+        assertEq(bodyType(plain(unit7_of(n(0x7fn)), unit7)), 'Unit7')
+        assertEq(bodyType(plain(id6_of(n(0x3fn)), id6)), 'Id6')
+        assertEq(assertError(check(plain(code_unit_of(n(0x1_0000n))))),
+            'f: code_unit_of of int(65536, 65536): code_unit_of takes u(16)')
+        // open as into a brand is refused; opening a brand to its width is fine
+        assertEq(assertError(check(plain(as(codeUnit, n(0x41n))))),
+            'f: as of CodeUnit: a closed brand is introduced only by code_unit_of, never by as')
+        assertEq(assertError(check(plain(as(unit7, n(1n)), unit7))),
+            'f: as of Unit7: a closed brand is introduced only by unit7_of, never by as')
+        assertEq(bodyType(one([['c', codeUnit]], u(16), as(u(16), c))), 'u(16)')
+        // as needs one operand and its target type; a target that does not hold the operand, or is not an int, is refused
+        assertEq(assertError(check(plain(['op', 'as', [n(0x41n), n(0x41n)], u(16)], u(16)))),
+            'f: as takes one operand, not 2')
+        assertEq(assertError(check(plain(['op', 'as', [n(0x41n)]], u(16)))),
+            'f: as needs a type')
+        assertEq(assertError(check(one([['c', codeUnit]], u(8), as(u(8), c)))),
+            'f: as of CodeUnit: u(8) does not hold it')
+        // as's target must be a type the module may write (same as trunc_sat), not only one that holds the operand
+        assertEq(assertError(check(plain(as(int(0n, 1n << 65n), n(0n)), u(64)))),
+            'f: int(0, 36893488147419103232) needs more than one word')
+        assertEq(assertError(check(plain(/** @type {Term} */ (/** @type {unknown} */ (['op', 'as', [n(1n)], f64])), f64))),
+            'f: as of f64 is not in this slice')
+        // a brand intro takes one operand
+        assertEq(assertError(check(plain(['op', 'code_unit_of', [n(0x41n), n(0x41n)]]))),
+            'f: code_unit_of takes one operand, not 2')
+        // an unknown brand name is refused, not treated as Id6 (param or as target)
+        assertEq(assertError(check(one([['x', /** @type {Type} */ (/** @type {unknown} */ (['brand', 'Bogus']))]], u(6), get('x')))),
+            'f: Bogus is not a closed brand')
+        assertEq(assertError(check(plain(/** @type {Term} */ (/** @type {unknown} */ (['op', 'as', [n(0x41n)], ['brand', 'Bogus']])), u(16)))),
+            'f: Bogus is not a closed brand')
+        // result annotation alone does not brand a plain int
+        assertEq(assertError(check(plain(n(0x41n)))), 'f: the body is int(65, 65), not CodeUnit')
+        assertEq(assertError(check(plain(and(n(0xffn), n(0xffn))))), 'f: the body is u(8), not CodeUnit')
+        // unmarked dynamic intro refused; marked extractor accepts any u(16)
+        assertEq(assertError(check(plain(code_unit_of(and(n(0xffffn), n(0xffn)))))),
+            'f: code_unit_of: only a literal in u(16), or any u(16) inside a function marked extractsCodeUnits')
+        assertEq(bodyType(marked(code_unit_of(and(n(0xffffn), n(0xffn))))), 'CodeUnit')
+        /** @type {Module} */
+        const fromParam = {
+            imports: [],
+            functions: [['f', extractsCodeUnits(fn([['x', u(16)]], codeUnit, x => code_unit_of(x)))]],
+            exports: [],
+        }
+        assertEq(bodyType(fromParam), 'CodeUnit')
+        // brand opens for ordinary ops; the result is a plain int
+        assertEq(bodyType(one([['c', codeUnit]], u(16), and(c, n(0xffn)))), 'u(8)')
+        // a let of a literal is not the literal ctor
+        assertEq(assertError(check(plain(let_('x', n(0x41n), x => code_unit_of(x))))),
+            'f: code_unit_of: only a literal in u(16), or any u(16) inside a function marked extractsCodeUnits')
+        assertEq(assertOk(check(marked(let_('x', n(0x41n), x => code_unit_of(x))))).functions[0][1].extractsCodeUnits, true)
     },
     // Only a hook of a counted type that the module defines calls a function that counts on bits, and only as its last term.
     refs: () => {
@@ -1171,6 +1350,25 @@ export const proof = {
         assertEq(pw(lone('same_ref', signature([['a', u(64)]], bool))), "Alias.same_ref is the import same_ref of fjs:l0, which L0's Ref.same_ref declares as (a: u(64), b: u(64)) -> bool, not (a: u(64)) -> bool")
         assertEq(pw(lone('same_ref', signature([['a', u(64)], ['b', u(32)]], bool))), "Alias.same_ref is the import same_ref of fjs:l0, which L0's Ref.same_ref declares as (a: u(64), b: u(64)) -> bool, not (a: u(64), b: u(32)) -> bool")
         assertEq(pw(lone('kind_ref', signature([['b', u(64)]], int(0n, 9n)))), "Alias.kind_ref is the import kind_ref of fjs:l0, which L0's Ref.kind_ref declares as (b: u(64)) -> int(0, 8), not (b: u(64)) -> int(0, 9)")
+        /** `referencing`, and an interface `Alias` of `fjs:host` that names `name` by `s`. @type {(name: string, s: Signature) => Module} */
+        const hosted = (name, s) => ({ ...referencing, imports: [...referencing.imports, ['Alias', { abi: 'fjs:host', types: [], functions: [[name, s]] }]] })
+        assertEq(pw(hosted('fn_dup', countsBits('dup', signature([['b', u(32)]], u(32))))), "Alias.fn_dup is the import fn_dup of fjs:host, which L0's Ref.dup_ref declares as (b: u(64)) -> u(64), not (b: u(32)) -> u(32)")
+        assertEq(pw(hosted('fn_drop', countsBits('drop', signature([['b', u(32)]], unit)))), "Alias.fn_drop is the import fn_drop of fjs:host, which L0's Ref.drop_ref declares as (b: u(64)) -> unit, not (b: u(32)) -> unit")
+        assertEq(pw(hosted('fn_same', signature([['a', u(64)]], bool))), "Alias.fn_same is the import fn_same of fjs:host, which L0's Ref.same_ref declares as (a: u(64), b: u(64)) -> bool, not (a: u(64)) -> bool")
+        assertOk(checkPlain(hosted('kind_ref', signature([['b', u(64)]], int(0n, 8n)))))
+        assertOk(checkPlain(hosted('fn_length', signature([['f', u(64)]], u(32)))))
+        assertOk(checkPlain(hosted('fn_text', signature([['f', u(64)]], u(64)))))
+        assertOk(checkPlain(hosted('fn_call', signature([['f', u(64)], ['args', u(64)]], u(64)))))
+        // an unmarked host row is the same function as L0's counting row, imported beside Ref or alone
+        assertEq(pw(hosted('fn_dup', signature([['b', u(64)]], u(64)))), unmarkedHost('fn_dup'))
+        assertEq(pw(hosted('fn_drop', signature([['b', u(64)]], unit))), unmarkedHost('fn_drop'))
+        assertEq(pw({ ...hosted('fn_dup', signature([['b', u(64)]], u(64))), imports: [['Alias', { abi: 'fjs:host', types: [], functions: [['fn_dup', signature([['b', u(64)]], u(64))]] }]] }), unmarkedHost('fn_dup'))
+        assertEq(pw({ ...hosted('fn_dup', signature([['b', u(64)]], u(64))), functions: [...referencing.functions, ['f', fn([['b', u(64)]], u(64), () => call('Alias', 'fn_dup', [b]))]], exports: [...referencing.exports, 'f'] }), unmarkedHost('fn_dup'))
+        assertOk(checkPlain(hosted('fn_dup', countsBits('dup', signature([['b', u(64)]], u(64))))))
+        assertOk(checkPlain({
+            ...hosted('fn_dup', countsBits('dup', signature([['b', u(64)]], u(64)))),
+            functions: [...referencing.functions.filter(([k]) => k !== 'dup'), ['dup', fn([['b', u(64)]], u(64), () => call('Alias', 'fn_dup', [get('b')]))]],
+        }))
         assertEq(pw({ ...referencing, imports: [['Alias', { abi: 'fjs:l0', types: [], constants: [['dup_ref', u(64)]], functions: [] }]] }), "the constant Alias.dup_ref and the function L0's Ref.dup_ref are both the import dup_ref of fjs:l0")
         // other functions of Ref, and its counting ones as the last term of each path, are the hooks' to call
         assertOk(checkPlain(with_([['dup', fn([['b', u(64)]], u(64), () => if_(r('same_ref', b, b), let_('k', r('kind_ref', b), () => if_(true_, r('dup_ref', b), b)), b))]])))

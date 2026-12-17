@@ -2,7 +2,8 @@
  * Writes the Rust of the WASM demo pages' samples
  * ([`todo/wasm-demos.md`](../../../todo/wasm-demos.md)): each sample's
  * `sample.f.js` compiled through the compiler's Rust output into
- * `nanvm/demos/gen.samples/<name>.rs`, and `gen.samples/mod.rs` naming each.
+ * `nanvm/demos/gen.samples/<name>.rs`, with literal
+ * values as statics, and `gen.samples/mod.rs` declaring each as a module.
  * The `nanvm-demos` crate reaches the set through one `#[path]` to that
  * `mod.rs`.
  *
@@ -30,6 +31,7 @@
  *
  * @module
  *
+ * @import { Exp } from '../../edag/types.ts'
  * @import { IoChannel, NodeProgram } from '../../effects/node/types.ts'
  * @import { Effect } from '../../effects/types.ts'
  * @import { _CompileOp } from '../../compiler/types.ts'
@@ -38,6 +40,8 @@
 
 import { rust } from '../../ci/config/module.f.js'
 import { compileFile, noRuntime } from '../../compiler/module.f.js'
+import { moduleDeclaration } from '../../compiler/rust/module.f.js'
+import { linked as linkedRuntime } from '../runtime/module.f.js'
 import { forEachStep, pureOk, step } from '../../effects/module.f.js'
 import { exitStep, writeFiles } from '../../effects/node/module.f.js'
 import { generatedHeader } from '../../media/rust/item/module.f.js'
@@ -123,7 +127,7 @@ export const modules = places => {
     return [
         generatedHeader('`fjs run ./fjs/nanvm/demos/module.f.js`', 'add or remove a sample instead'),
         '',
-        ...sorted.map(place => `pub mod ${placeName(place)};`),
+        ...sorted.map(place => moduleDeclaration(placeName(place))),
         ...sorted.flatMap(place => {
             const name = placeName(place)
             return [
@@ -131,7 +135,7 @@ export const modules = places => {
             `/// Loads the \`${name}\` sample.`,
             '#[unsafe(no_mangle)]',
             `pub extern "C" fn ${name}() -> i32 {`,
-            `    crate::export(${name}::module::<nanvm_lib::naive::Naive>)`,
+            `    crate::export(${name}::module)`,
             '}',
         ]}),
         ...(functions.length === 0 ? [] : [
@@ -139,14 +143,13 @@ export const modules = places => {
             '/// The calls each function sample lists, each answered as JavaScript answers it.',
             '#[cfg(test)]',
             'mod tests {',
-            '    use nanvm_lib::naive::Naive;',
-            ...functions.flatMap(place => {
+            ...functions.flatMap((place, i) => {
                 const name = placeName(place)
                 return [
-                '',
+                ...(i === 0 ? [] : ['']),
                 '    #[test]',
                 `    fn ${name}() {`,
-                `        let entry = crate::load(super::${name}::module::<Naive>).unwrap();`,
+                `        let entry = crate::load(super::${name}::module).unwrap();`,
                 ...place.calls.flatMap(callStatement),
                 '    }',
             ]}),
@@ -175,16 +178,13 @@ export const markedPath = 'fjs/nanvm/demos/marked/module.f.js'
  */
 export const buildScriptPath = 'nanvm/demos/gen.build.sh'
 
-/** Where emit writes NaNVM L0 for the IR demo route. */
-export const irL0BuiltPath = `target/${wasmTarget}/release/nanvm_l0_wasm.wasm`
-
-/** Emits IR `.wasm` modules and copies NaNVM L0 into {@link buildDirectory}. */
+/** Emits IR `.wasm` modules into {@link buildDirectory}. */
 export const irEmitPath = 'fjs/nanvm/demos/ir/emit.mjs'
 
 /**
  * The script's text: the pinned Rust checked first, then the module built and
  * published with the WAT of each of `places`, then every sample's marked
- * Rust written beside them, then IR `.wasm` and NaNVM L0 for the direct-to-
+ * Rust written beside them, then the IR `.wasm` modules of the direct-to-
  * WASM demo route. Run in the shared shell, which carries that Rust and the
  * `wasm32` target: `./dev.sh sh ./nanvm/demos/gen.build.sh`.
  *
@@ -197,9 +197,8 @@ case "$(rustc --version)" in
 *) echo "nanvm/demos/wasm/ is built with Rust ${rust}, not $(rustc --version): run ./dev.sh sh ./${buildScriptPath}" >&2; exit 1 ;;
 esac
 cargo build -p nanvm-demos --release --target ${wasmTarget}
-cargo build -p nanvm-l0-wasm --release --target ${wasmTarget}
-node ./fjs/module.mjs run ./${publishPath} ${builtWasmPath} ${wasmPath} ${buildDirectory} ${places.map(placeName).join(' ')}
-node ./fjs/module.mjs run ./${markedPath}
+node ./fjs/fjs-preview.mjs run ./${publishPath} ${builtWasmPath} ${wasmPath} ${buildDirectory} ${places.map(placeName).join(' ')}
+node ./fjs/fjs-preview.mjs run ./${markedPath}
 node ./${irEmitPath}
 `
 
@@ -207,9 +206,12 @@ node ./${irEmitPath}
  * Compiles one sample into the Rust `cargo` builds, as `fjs compile` does,
  * or reports the compiler's refusal and writes nothing.
  *
- * @type {(place: Place | FunctionPlace) => Effect<_CompileOp, void, IoChannel>}
+ * @type {(runtime: Exp) => (place: Place | FunctionPlace) => Effect<_CompileOp, void, IoChannel>}
  */
-const compileSample = place => compileFile(noRuntime, true)(samplePath(place.directory), rustPath(placeName(place)))
+const compileSample = runtime => {
+    const compile = compileFile(noRuntime, true, runtime)
+    return place => compile(samplePath(place.directory), rustPath(placeName(place)))
+}
 
 /**
  * Compiles every sample into its `.rs`, in order, stopping at the first the
@@ -218,9 +220,10 @@ const compileSample = place => compileFile(noRuntime, true)(samplePath(place.dir
  *
  * @type {(places: readonly (Place | FunctionPlace)[]) => Effect<_CompileOp, void, IoChannel>}
  */
-export const generate = places => step(
-    forEachStep(pureOk(places), compileSample),
-    () => writeFiles([[modulesPath, modules(places)], [buildScriptPath, buildScript(places)]]))
+export const generate = places => {
+    const compiled = step(linkedRuntime(), runtime => forEachStep(pureOk(places), compileSample(runtime)))
+    return step(compiled, () => writeFiles([[modulesPath, modules(places)], [buildScriptPath, buildScript(places)]]))
+}
 
 /** @type {NodeProgram} */
 export const main = _options => exitStep(generate(samples))

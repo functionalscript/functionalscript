@@ -1,7 +1,7 @@
 /**
- * Successful-check gates for this repository's CI. The original steps supply
- * both the contract and the steps that run on a miss; shared setup is gated
- * on every check that needs it. Unclassified work keeps running.
+ * Skip successful jobs before assigning runners. On a miss, the original
+ * steps supply the individual check contracts and the work that runs.
+ * Shared setup runs when any check needs it.
  *
  * @module
  *
@@ -10,10 +10,12 @@
  */
 
 import { array, or, string } from '../../rtti/module.f.js'
+import { identity } from '../../types/function/module.f.js'
 import { definedEntries } from '../../types/object/module.f.js'
 import { stepSchema, uses } from '../common/module.f.js'
-import { miseDevelop } from '../mise/module.f.js'
-import { nanvmWasmCommands } from '../rust/module.f.js'
+import { images, jobTimeout } from '../config/module.f.js'
+import { miseDevelop, miseInstall } from '../mise/module.f.js'
+import { packageJobId } from '../node/module.f.js'
 import { fromValues, values } from '../../types/set/module.f.js'
 import { compare as selfCompare, prepare as selfPrepare, writes as selfWrites } from '../self_compile/module.f.js'
 
@@ -38,6 +40,65 @@ const botIdentity = /** @type {const} */ ({
     GIT_AUTHOR_EMAIL: '41898282+github-actions[bot]@users.noreply.github.com',
 })
 
+const checkout = uses('actions/checkout', { 'fetch-depth': '1' })
+const fetchCache = /** @type {const} */ ({
+    run: 'git fetch --depth 1 origin build-cache:build-cache build-cache:refs/remotes/origin/build-cache',
+    'continue-on-error': true,
+})
+const canPublish = /** @type {const} */ ("github.actor != 'dependabot[bot]' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)")
+
+/** @type {(value: string) => string} */
+const expression = value => '${{ ' + value + ' }}'
+
+/**
+ * Only a successful lookup may expose hits, even if a failing command left
+ * partial output. The lookup never publishes.
+ *
+ * @type {(ids: readonly string[]) => Job}
+ */
+const lookupJob = ids => ({
+    'runs-on': images.ubuntu.arm,
+    'timeout-minutes': jobTimeout,
+    permissions: { contents: 'read' },
+    outputs: Object.fromEntries(ids.map(id => [
+        `hit-${id}`, expression(`steps.lookup.outcome == 'success' && steps.lookup.outputs.hit-${id}`),
+    ])),
+    steps: [
+        { ...checkout, id: 'checkout', 'continue-on-error': true },
+        { ...miseInstall.step, id: 'mise', 'continue-on-error': true },
+        { ...fetchCache, id: 'fetch' },
+        {
+            id: 'lookup',
+            if: "steps.checkout.outcome == 'success' && steps.mise.outcome == 'success' && steps.fetch.outcome == 'success'",
+            run: miseDevelop('npm start ci lookup'),
+            shell: 'bash',
+            'continue-on-error': true,
+        },
+    ],
+})
+
+/** @type {(id: string, condition: string, develop?: typeof miseDevelop) => Step} */
+const report = (id, condition, develop = miseDevelop) => ({
+    run: develop(`npm start ci report ${id}`),
+    shell: 'bash',
+    if: condition,
+    env: botIdentity,
+    'continue-on-error': true,
+})
+
+/** @type {(condition: string, develop?: typeof miseDevelop) => Step} */
+const publish = (condition, develop = miseDevelop) => ({
+    run: develop('npm start ci publish'),
+    shell: 'bash',
+    if: condition,
+    env: {
+        ...botIdentity,
+        GIT_COMMITTER_NAME: botIdentity.GIT_AUTHOR_NAME,
+        GIT_COMMITTER_EMAIL: botIdentity.GIT_AUTHOR_EMAIL,
+    },
+    'continue-on-error': true,
+})
+
 /** The command inside an environment wrapper or an injected step. */
 /** @type {(step: Step) => string} */
 const command = step => {
@@ -57,7 +118,6 @@ const isEnvironmentSetup = step => isAction(step, 'jdx/mise-action')
 const checkId = (jobId, step) => {
     const run = command(step)
     return jobId === 'deno' || jobId === 'bun' ? 'suite'
-        : nanvmWasmCommands.some(c => c === run) ? undefined
         : run.startsWith('cargo ') ? 'rust'
         : run === 'node --test ./fjs/emergent_testing/js-only.mjs' || run === 'npm start t' ? 'suite'
         : run === 'tsc' ? 'tsc'
@@ -128,8 +188,45 @@ export const checks = (jobId, job) => {
     }))
 }
 
-/** @type {(jobId: string, source: Job) => Job} */
-const cachedJob = (jobId, source) => {
+/**
+ * An explicit status check keeps GitHub from skipping all required jobs
+ * when lookup fails. Preserve the original job's prerequisites.
+ *
+ * `required` names the cached jobs whose miss runs this one: a cached job
+ * itself, or every consumer of a producer.
+ * @type {(required: readonly string[], source: Job) => {readonly needs: readonly string[], readonly if: string}}
+ */
+const jobGate = (required, source) => {
+    const needs = source.needs ?? []
+    const missing = required.map(name => `needs.lookup.outputs.hit-${name} != 'true'`).join(' || ')
+    const conditions = /** @type {const} */ ([
+        '!cancelled()',
+        ...needs.map(name => `needs.${name}.result == 'success'`),
+        ...(source.if === undefined ? [] : [`(${source.if})`]),
+        `(needs.lookup.result != 'success' || ${missing})`,
+    ])
+    return { needs: [...needs, 'lookup'], if: expression(conditions.join(' && ')) }
+}
+
+/** @type {(jobId: string, source: Job) => readonly Step[]} */
+const cachedSteps = (jobId, source) => {
+    const success = /** @type {const} */ (`success() && ${canPublish}`)
+    // Coverage has already synchronized build-cache as part of its own batch.
+    if (jobId === 'cov') {
+        return [...source.steps, report('job', success), publish(success)]
+    }
+    // The consumer must finish testing the tarball before any source files
+    // are present. Its pinned Node can then run the cache commands directly.
+    if (jobId === packageJobId) {
+        const ready = /** @type {const} */ (`${success} && steps.checkout.outcome == 'success'`)
+        return [
+            ...source.steps,
+            { ...checkout, id: 'checkout', if: success, 'continue-on-error': true },
+            { ...fetchCache, if: ready },
+            report('job', ready, identity),
+            publish(ready, identity),
+        ]
+    }
     const plan = checks(jobId, source)
     const ids = plan.map(({ id }) => id)
     const work = source.steps.filter(step =>
@@ -140,61 +237,58 @@ const cachedJob = (jobId, source) => {
     // version check must still run when all of the cacheable checks hit.
     const uncachedShell = work.some(step =>
         shellPrefixes.some(prefix => step.run?.startsWith(prefix) === true) && dependencies(jobId, ids, step).length === 0)
-    // A successful-check cache restores no tarball. Packing must run on every
-    // producer job, with the dependencies and compiler its prepack hook uses.
-    const packing = work.some(step => command(step).startsWith('npm pack '))
     const gated = work.flatMap((step, index) => {
         const depends = dependencies(jobId, ids, step)
-        const run = command(step)
-        const uncachedPrerequisite = uncachedShell && run.includes('node --version')
-            || packing && (run === 'npm ci' || run.includes('tsc --version'))
+        const uncachedPrerequisite = uncachedShell && command(step).includes('node --version')
         const condition = depends.length === 0 || uncachedPrerequisite
             ? {} : { if: misses(depends) }
         const own = checkId(jobId, step)
         const last = own !== undefined && !work.slice(index + 1).some(next => checkId(jobId, next) === own)
         return [
             { ...step, ...condition },
-            ...(last ? [{
-                run: miseDevelop(`npm start ci report ${own}`),
-                shell: 'bash',
-                if: misses([own]),
-                env: botIdentity,
-                'continue-on-error': /** @type {const} */ (true),
-            }] : []),
+            ...(last ? [report(own, misses([own]))] : []),
         ]
     })
-    return {
-        ...source,
-        permissions: { contents: 'write' },
-        steps: [
-            uses('actions/checkout', { 'fetch-depth': '1' }),
-            ...source.steps.filter(isEnvironmentSetup),
-            {
-                run: 'git fetch --depth 1 origin build-cache:build-cache build-cache:refs/remotes/origin/build-cache',
-                'continue-on-error': true,
-            },
-            {
-                id: 'init',
-                run: miseDevelop('npm start ci init'),
-                shell: 'bash',
-                // Missing hit flags run the checks when lookup is unavailable.
-                'continue-on-error': true,
-            },
-            ...gated,
-            {
-                run: miseDevelop('npm start ci publish'),
-                shell: 'bash',
-                if: "always() && steps.init.outcome == 'success' && github.actor != 'dependabot[bot]' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)",
-                env: {
-                    ...botIdentity,
-                    GIT_COMMITTER_NAME: botIdentity.GIT_AUTHOR_NAME,
-                    GIT_COMMITTER_EMAIL: botIdentity.GIT_AUTHOR_EMAIL,
-                },
-                'continue-on-error': true,
-            },
-        ],
-    }
+    const initialized = /** @type {const} */ (`steps.init.outcome == 'success' && ${canPublish}`)
+    return [
+        checkout,
+        ...source.steps.filter(isEnvironmentSetup),
+        fetchCache,
+        {
+            id: 'init',
+            run: miseDevelop('npm start ci init'),
+            shell: 'bash',
+            // Missing hit flags run the checks when lookup is unavailable.
+            'continue-on-error': true,
+        },
+        ...gated,
+        // A failed job may publish earlier checks, never its own success.
+        report('job', `success() && ${initialized}`),
+        publish(`always() && ${initialized}`),
+    ]
 }
 
-/** @type {(jobs: Jobs) => Jobs} */
-export const smartJobs = jobs => Object.fromEntries(definedEntries(jobs).map(([id, job]) => [id, cachedJob(id, job)]))
+/**
+ * `producers` are uncached: a successful-check cache restores no artifact, so
+ * a producer runs, with its own steps, whenever a cached job that needs it
+ * misses, and is skipped with them otherwise.
+ *
+ * @type {(jobs: Jobs, producers?: Jobs) => Jobs}
+ */
+export const smartJobs = (jobs, producers = {}) => {
+    const entries = definedEntries(jobs)
+    const ids = entries.map(([id]) => id)
+    return {
+        ...(ids.length === 0 ? {} : { lookup: lookupJob(ids) }),
+        ...Object.fromEntries(entries.map(([id, job]) => [id, {
+            ...job,
+            ...jobGate([id], job),
+            permissions: { contents: 'write' },
+            steps: cachedSteps(id, job),
+        }])),
+        ...Object.fromEntries(definedEntries(producers).map(([id, job]) => [id, {
+            ...job,
+            ...jobGate(entries.flatMap(([consumer, { needs }]) => needs?.includes(id) === true ? [consumer] : []), job),
+        }])),
+    }
+}

@@ -18,7 +18,7 @@ import { definedEntries } from '../../types/object/module.f.js'
 const runtime = process.versions.deno ? 'deno' : process.versions.bun ? 'bun' : 'node'
 const flags = runtime === 'node' ? ['--test'] : runtime === 'deno' ? ['test', '-A', '--config', fileURLToPath(new URL('../../../deno.json', import.meta.url))] : ['test']
 const one = fileURLToPath(new URL('../one.mjs', import.meta.url))
-const cli = fileURLToPath(new URL('../../module.mjs', import.meta.url))
+const cli = fileURLToPath(new URL('../../fjs-preview.mjs', import.meta.url))
 const coverageReporter = new URL('../cov/reporter.mjs', import.meta.url).href
 
 /** @type {(run: (root: string) => void) => void} */

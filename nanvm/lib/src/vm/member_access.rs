@@ -4,34 +4,45 @@
 //! string, and both answer `"length"`, so the rule lives once here and each
 //! receiver supplies only how it reads an element.
 //!
+//! The rule is [`indexed_key`], which says what a key names and nothing
+//! about the answer. A read that keeps the value answers here, and a view
+//! of the receiver answers in its own form (`vm/view.rs`), so a value and
+//! its view cannot name different things.
+//!
 //! Around every receiver read, `Any::entry` and the `.` node's `Member`
 //! alike, sit the two policies they share: [`non_nullish_receiver`] opens
 //! the read and [`undefined_if_absent`] closes it.
 
 use crate::{
     common::sized_index::SizedIndex,
-    vm::{Any, IVm, Number, String, ToAny, Unpacked, error},
+    vm::{
+        Any, Index, Number, String, ToAny, error, known_strings, string_coercion::number_to_string,
+        throw,
+    },
 };
 
-/// The receiver unpacked, or the `TypeError` a nullish receiver throws —
+/// Check the receiver for the `TypeError` a nullish value throws —
 /// before any key handling, as `ToObject` runs before `ToPropertyKey`
 /// (<https://tc39.es/ecma262/#sec-object.getownpropertydescriptor>).
-pub(crate) fn non_nullish_receiver<A: IVm>(v: Any<A>) -> Result<Unpacked<A>, Any<A>> {
-    let unpacked = Unpacked::from(v);
-    if unpacked.is_nullish() {
-        return Err(error::nullish_to_object());
+pub(crate) fn non_nullish_receiver(v: &Any) {
+    if v.is_nullish() {
+        throw(error::nullish_to_object());
     }
-    Ok(unpacked)
 }
 
 /// The property read, `undefined` where the receiver has no such member.
-pub(crate) fn undefined_if_absent<A: IVm>(v: Option<Any<A>>) -> Any<A> {
+pub(crate) fn undefined_if_absent(v: Option<Any>) -> Any {
     v.unwrap_or_else(Any::undefined)
 }
 
-/// The one name every indexed receiver and a function answer besides their
-/// indices: `Array`'s, `String`'s and `Function`'s `.length`.
-pub(crate) const LENGTH: &str = "length";
+/// Whether a key is the one name every indexed receiver and a function
+/// answer besides their indices: `Array`'s, `String`'s and `Function`'s
+/// `.length`. The name is the VM's own descriptor of it, which a compiled
+/// module reuses for its literal, so the two compare by address; a key built
+/// while the program runs is compared by its code units.
+pub(crate) fn is_length(key: &String) -> bool {
+    *key == String::from_static(&known_strings::LENGTH)
+}
 
 /// `container[key]` for an indexed receiver: an in-bounds index — given as
 /// a `Number` or its canonical decimal string — is `read`, the string key
@@ -42,16 +53,81 @@ pub(crate) const LENGTH: &str = "length";
 /// `.length` is reachable only through the string key `"length"` — never
 /// through a number, the way JS itself never lets
 /// `array[array.length]` collide with `array["length"]`.
-pub(crate) fn indexed_member_access<A: IVm, T: SizedIndex<u32>>(
+pub(crate) fn indexed_member_access<T: SizedIndex<u32>>(
     container: &T,
-    key: Any<A>,
-    read: impl FnOnce(&T, u32) -> Any<A>,
-) -> Option<Any<A>> {
-    match Unpacked::from(key) {
-        Unpacked::Number(n) => in_bounds(container, canonical_index(n), read),
-        Unpacked::String(s) if s.is_str(LENGTH) => Some(Number::from(container.length()).to_any()),
-        Unpacked::String(s) => indexed_entry(container, &s, read),
-        _ => None,
+    key: &Any,
+    read: impl FnOnce(&T, u32) -> Any,
+) -> Option<Any> {
+    let length = container.length();
+    let named = match key {
+        Any::Number(n) => indexed_key(length, Index::Number(*n)),
+        Any::String(s) => indexed_name(length, s),
+        _ => Indexed::Absent,
+    };
+    kept(container, named, read)
+}
+
+/// The same read for a key the compiler resolved.
+pub(crate) fn indexed_read<T: SizedIndex<u32>>(
+    container: &T,
+    key: Index,
+    read: impl FnOnce(&T, u32) -> Any,
+) -> Option<Any> {
+    kept(container, indexed_key(container.length(), key), read)
+}
+
+/// What a key names on an indexed receiver.
+#[derive(Clone, Copy)]
+pub(crate) enum Indexed {
+    /// The element at this index, which is in bounds.
+    Element(u32),
+    /// The length, which the name `"length"` reads.
+    Length,
+    /// Nothing the receiver owns.
+    Absent,
+}
+
+/// What a key the compiler resolved names on an indexed receiver `length`
+/// elements long. A literal element already fits in a `u32`. Only the
+/// bounds depend on the receiver. A computed number still needs the
+/// canonical-index check.
+pub(crate) fn indexed_key(length: u32, key: Index) -> Indexed {
+    match key {
+        Index::Element(i) => in_bounds(length, Some(i)),
+        Index::Number(n) => in_bounds(length, canonical_index(n)),
+        Index::String(s) => indexed_name(length, &String::from_static(s)),
+    }
+}
+
+fn indexed_name(length: u32, key: &String) -> Indexed {
+    if is_length(key) {
+        Indexed::Length
+    } else {
+        in_bounds(length, string_to_index(key))
+    }
+}
+
+/// What a read that keeps the value answers, each element as `read` reads
+/// it.
+fn kept<T: SizedIndex<u32>>(
+    container: &T,
+    named: Indexed,
+    read: impl FnOnce(&T, u32) -> Any,
+) -> Option<Any> {
+    match named {
+        Indexed::Element(i) => Some(read(container, i)),
+        Indexed::Length => Some(Number::from(container.length()).to_any()),
+        Indexed::Absent => None,
+    }
+}
+
+/// The name an object knows a key by. Object keys retain their decimal
+/// spelling even for a known element.
+pub(crate) fn property_name(key: Index) -> String {
+    match key {
+        Index::String(s) => String::from_static(s),
+        Index::Number(n) => number_to_string(n),
+        Index::Element(i) => number_to_string(i.into()),
     }
 }
 
@@ -59,30 +135,26 @@ pub(crate) fn indexed_member_access<A: IVm, T: SizedIndex<u32>>(
 /// `container["1"]`, …, in bounds, as `read` reads it: the one kind of own
 /// property an indexed receiver enumerates, and so what the `entry` helper
 /// (`Any::entry`) reads of one — `.length` is own but not enumerable, and
-/// `indexed_member_access` alone answers it.
-pub(crate) fn indexed_entry<A: IVm, T: SizedIndex<u32>>(
+/// `indexed_name` answers it.
+pub(crate) fn indexed_entry<T: SizedIndex<u32>>(
     container: &T,
-    key: &String<A>,
-    read: impl FnOnce(&T, u32) -> Any<A>,
-) -> Option<Any<A>> {
-    in_bounds(container, string_to_index(key), read)
+    key: &String,
+    read: impl FnOnce(&T, u32) -> Any,
+) -> Option<Any> {
+    let named = in_bounds(container.length(), string_to_index(key));
+    kept(container, named, read)
 }
 
-/// The element at `index`, when there is one and it is below
-/// `container.length()`. The bound is checked before `read` runs, so a
-/// receiver's own `Index<u32>`, which panics out of bounds by ordinary Rust
-/// convention (`vm/array/index.rs`, `vm/string/index.rs`), is never
-/// reached with a bad index. It compares with the length itself rather
-/// than through [`SizedIndex::get`], since `read` is given the index, not
-/// the element.
-fn in_bounds<A: IVm, T: SizedIndex<u32>>(
-    container: &T,
-    index: Option<u32>,
-    read: impl FnOnce(&T, u32) -> Any<A>,
-) -> Option<Any<A>> {
-    index
-        .filter(|&i| i < container.length())
-        .map(|i| read(container, i))
+/// The element at `index`, when there is one and it is below `length`. The
+/// bound is checked before an element is read, so a receiver's own
+/// `Index<u32>`, which panics out of bounds by ordinary Rust convention
+/// (`vm/array/index.rs`, `vm/string/index.rs`), is never reached with a
+/// bad index.
+fn in_bounds(length: u32, index: Option<u32>) -> Indexed {
+    match index {
+        Some(i) if i < length => Indexed::Element(i),
+        _ => Indexed::Absent,
+    }
 }
 
 /// A `Number` key that denotes a valid array/string index: a non-negative
@@ -106,13 +178,13 @@ pub(crate) fn canonical_index(n: Number) -> Option<u32> {
 /// real JS, only `["1"]` is, and admitting them here would make two
 /// different strings read the same element.
 ///
-/// Walks the UTF-16 code units directly (`String<A>`'s `Index<u32>` /
+/// Walks the UTF-16 code units directly (`String`'s `Index<u32>` /
 /// `SizedIndex`) instead of decoding the whole key into a heap-allocated
 /// `std::string::String` first — this runs on every string-keyed
 /// `Array`/`String` access, not just the rare match, so it avoids both the
 /// allocation and `char::decode_utf16`'s lossy surrogate replacement for
 /// what is otherwise a pure ASCII-digit scan.
-pub(crate) fn string_to_index<A: IVm>(s: &String<A>) -> Option<u32> {
+pub(crate) fn string_to_index(s: &String) -> Option<u32> {
     let len = s.length();
     if len == 0 {
         return None;
@@ -140,34 +212,65 @@ pub(crate) fn string_to_index<A: IVm>(s: &String<A>) -> Option<u32> {
 #[cfg(test)]
 mod tests {
     use super::{indexed_entry, indexed_member_access};
-    use crate::{
-        naive::Naive,
-        vm::{Any, Array, Number, String, ToAny, ToArray},
+    use crate::vm::{
+        Any, Array, Function, Index, Number, StaticString, String, ToAny, ToArray, ToObject, ascii,
+        known_strings,
     };
 
-    type A = Naive;
+    #[test]
+    fn typed_keys_match_value_keys_on_each_receiver() {
+        static LEADING_ZERO: StaticString = ascii("01");
+        let array = [true.to_any(), false.to_any()].to_array();
+        let text = String::from_utf8("😀");
+        let function = Function::static_function(|_, _| Any::undefined(), 1, [].to_array(), None);
+        let object = ["0", "01", "length", "4294967295", "0.5", "NaN"]
+            .map(|name| (String::from_utf8(name), true.to_any()))
+            .to_object();
+        let check = |key: Index, value: Any| {
+            assert_eq!(array.member_index(key), array.member_access(&value));
+            assert_eq!(text.member_index(key), text.member_access(&value));
+            assert_eq!(function.member_index(key), function.member_access(&value));
+            assert_eq!(object.member_index(key), object.member_access(&value));
+        };
+        for name in [&known_strings::ZERO, &LEADING_ZERO, &known_strings::LENGTH] {
+            check(Index::String(name), String::from_static(name).into());
+        }
+        // The name is the VM's own descriptor, found by its address.
+        let length = Index::String(&known_strings::LENGTH);
+        assert_eq!(array.member_index(length), Some(2.0.to_any()));
+        assert_eq!(text.member_index(length), Some(2.0.to_any()));
+        assert_eq!(function.member_index(length), Some(1.0.to_any()));
+        for i in [0, 1, 2, u32::MAX] {
+            check(Index::Element(i), Number::from(i).to_any());
+        }
+        for n in [-0.0, 0.5, 1.0, -1.0, f64::NAN, f64::INFINITY] {
+            check(Index::Number(n.into()), n.to_any());
+        }
+    }
 
     /// What the element `i` reads as here: its index, so a check expects
     /// which element the rule reads rather than what it holds. What a read
     /// returns is each receiver's own (`vm/array/member_access.rs`,
     /// `vm/string/member_access.rs`).
-    fn element(i: u32) -> Any<A> {
+    fn element(i: u32) -> Any {
         Number::from(i).to_any()
     }
 
     /// `check`, against an `Array` and a `String` three elements long,
     /// handed `receiver[key]` and the entry a key names, each reading an
     /// element as `element`.
-    fn each(check: impl Fn(&dyn Fn(Any<A>) -> Option<Any<A>>, &dyn Fn(&str) -> Option<Any<A>>)) {
-        let array: Array<A> = ["a", "b", "c"].map(Any::from).to_array();
+    fn each(check: impl Fn(&dyn Fn(Any) -> Option<Any>, &dyn Fn(&str) -> Option<Any>)) {
+        let array: Array = ["a", "b", "c"]
+            .map(crate::vm::unstable::string_any)
+            .to_array();
         check(
-            &|key| indexed_member_access(&array, key, |_, i| element(i)),
-            &|key| indexed_entry(&array, &key.into(), |_, i| element(i)),
+            &|key| indexed_member_access(&array, &key, |_, i| element(i)),
+            &|key| indexed_entry(&array, &String::from_utf8(key), |_, i| element(i)),
         );
-        let string: String<A> = "abc".into();
+        let string: String = String::from_utf8("abc");
         check(
-            &|key| indexed_member_access(&string, key, |_, i| element(i)),
-            &|key| indexed_entry(&string, &key.into(), |_, i| element(i)),
+            &|key| indexed_member_access(&string, &key, |_, i| element(i)),
+            &|key| indexed_entry(&string, &String::from_utf8(key), |_, i| element(i)),
         );
     }
 
@@ -199,8 +302,8 @@ mod tests {
     #[test]
     fn canonical_string_index_reads_element() {
         each(|get, _| {
-            assert_eq!(get("0".into()), Some(element(0)));
-            assert_eq!(get("2".into()), Some(element(2)));
+            assert_eq!(get(String::from_utf8("0").into()), Some(element(0)));
+            assert_eq!(get(String::from_utf8("2").into()), Some(element(2)));
         });
     }
 
@@ -213,7 +316,7 @@ mod tests {
         each(|get, _| {
             for key in ["01", "+0", "1.0", " 0", "-0", ""] {
                 assert_eq!(
-                    get(key.into()),
+                    get(String::from_utf8(key).into()),
                     None,
                     "key {key:?} must not read an element"
                 );
@@ -229,13 +332,13 @@ mod tests {
     fn out_of_range_index_is_none() {
         each(|get, _| {
             assert_eq!(get(3.0.to_any()), None);
-            assert_eq!(get("3".into()), None);
+            assert_eq!(get(String::from_utf8("3").into()), None);
         });
     }
 
     #[test]
     fn length_key_reads_length() {
-        each(|get, _| assert_eq!(get("length".into()), Some(3.0.to_any())));
+        each(|get, _| assert_eq!(get(String::from_utf8("length").into()), Some(3.0.to_any())));
     }
 
     #[test]

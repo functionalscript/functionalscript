@@ -1,7 +1,7 @@
 /**
  * Template expressions through the parser's name resolution and existing
- * EDAG interpreter: chunk boundaries are preserved in the AST, while full
- * substitutions, nested templates and coercion evaluate as source expressions.
+ * EDAG interpreter. Empty chunks drop out of the AST and every substitution
+ * keeps its string conversion.
  *
  * @import { SourceValue } from '../../js/ast/sugar/source.ts'
  */
@@ -37,8 +37,9 @@ export const proof = {
         assertEq(expression('``'), '')
         assertEq(expression('`a\nb`'), 'a\nb')
         assertStructurallySame(expression('`a${1}b`'), ['+', ['+', 'a', ['String', 1]], 'b'])
-        assertStructurallySame(expression('`${1}${2}`'), ['+', ['+', ['+', ['+', '', ['String', 1]], ''], ['String', 2]], ''])
-        assertStructurallySame(expression('`${true}${null}${undefined}${2n}`'), ['+', ['+', ['+', ['+', ['+', ['+', ['+', ['+', '', ['String', true]], ''], ['String', null]], ''], ['String', undefined]], ''], ['String', 2n]], ''])
+        assertStructurallySame(expression('`${1}`'), ['String', 1])
+        assertStructurallySame(expression('`${1}${2}`'), ['+', ['String', 1], ['String', 2]])
+        assertStructurallySame(expression('`${true}${null}${undefined}${2n}`'), ['+', ['+', ['+', ['String', true], ['String', null]], ['String', undefined]], ['String', 2n]])
     },
     substitutions: () => {
         assertStructurallySame(evaluated('`a${1 + 2 * 3}b${false ? 0 : 4}c`'), { default: 'a7b4c' })

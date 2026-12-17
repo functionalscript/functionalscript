@@ -14,7 +14,7 @@ import { virtualAt } from '../../effects/node/virtual/module.f.js'
 import { error, unwrap } from '../../types/result/module.f.js'
 import { dirOf, main } from '../demo_files/module.f.js'
 import { _outputMarked } from '../module.f.js'
-import { runtime as embeddedRuntime } from '../embedded_runtime/module.f.js'
+import { runtime as embeddedRuntime, runtimeGraph } from '../embedded_runtime/module.f.js'
 
 /** The same common runtime used by the command-line compiler. */
 export const runtime = embeddedRuntime
@@ -31,7 +31,7 @@ export const runtime = embeddedRuntime
  * @type {(files: Files) => (outputFileName: string) => Result<Marked, string>}
  */
 export const compiledProgram = files => outputFileName => {
-    const result = unwrap(virtualAt(dirOf(files))(_outputMarked(runtime)(main, outputFileName))[1])
+    const result = unwrap(virtualAt(dirOf(files))(_outputMarked(runtime, false, runtimeGraph)(main, outputFileName))[1])
     const [tag, value] = result
     if (tag === 'error') {
         const [message, diagnostic, source] = value

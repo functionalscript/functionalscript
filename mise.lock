@@ -56,386 +56,385 @@ checksum = "sha256:3c081c73865e7a3453a9d514cc2ba3d699880621bcf67bb17241ff5194cb1
 url = "https://github.com/oven-sh/bun/releases/download/bun-v1.4.5/bun-windows-x64-baseline.zip"
 
 [[tools."github:bytecodealliance/wasmtime"]]
-version = "51.0.0"
+version = "51.0.1"
 backend = "github:bytecodealliance/wasmtime"
-specifiers = ["51.0.0"]
+specifiers = ["51.0.1"]
 
 [tools."github:bytecodealliance/wasmtime".options]
-asset_pattern = "wasmtime-v51.0.0-aarch64-linux.tar.xz"
+asset_pattern = "wasmtime-v51.0.1-aarch64-linux.tar.xz"
 
 [tools."github:bytecodealliance/wasmtime"."platforms.linux-arm64"]
-checksum = "sha256:a263f34aefad1b24ba4d9ca635ddfea415f4acfe3f3f1bb6d4525c34fc6a7397"
-url = "https://github.com/bytecodealliance/wasmtime/releases/download/v51.0.0/wasmtime-v51.0.0-aarch64-linux.tar.xz"
-url_api = "https://api.github.com/repos/bytecodealliance/wasmtime/releases/assets/772509637"
+checksum = "sha256:84646ecd42823fb3cbec4479d0c0c629f0e99bf441a73e3bbee0366658ca729a"
+url = "https://github.com/bytecodealliance/wasmtime/releases/download/v51.0.1/wasmtime-v51.0.1-aarch64-linux.tar.xz"
+url_api = "https://api.github.com/repos/bytecodealliance/wasmtime/releases/assets/833937647"
 provenance = "github-attestations"
 
 [tools."github:bytecodealliance/wasmtime"."platforms.linux-arm64-musl"]
-checksum = "sha256:a263f34aefad1b24ba4d9ca635ddfea415f4acfe3f3f1bb6d4525c34fc6a7397"
-url = "https://github.com/bytecodealliance/wasmtime/releases/download/v51.0.0/wasmtime-v51.0.0-aarch64-linux.tar.xz"
-url_api = "https://api.github.com/repos/bytecodealliance/wasmtime/releases/assets/772509637"
+checksum = "sha256:84646ecd42823fb3cbec4479d0c0c629f0e99bf441a73e3bbee0366658ca729a"
+url = "https://github.com/bytecodealliance/wasmtime/releases/download/v51.0.1/wasmtime-v51.0.1-aarch64-linux.tar.xz"
+url_api = "https://api.github.com/repos/bytecodealliance/wasmtime/releases/assets/833937647"
 provenance = "github-attestations"
 
 [[tools."github:bytecodealliance/wasmtime"]]
-version = "51.0.0"
+version = "51.0.1"
 backend = "github:bytecodealliance/wasmtime"
-specifiers = ["51.0.0"]
+specifiers = ["51.0.1"]
 
 [tools."github:bytecodealliance/wasmtime".options]
-asset_pattern = "wasmtime-v51.0.0-x86_64-linux.tar.xz"
+asset_pattern = "wasmtime-v51.0.1-x86_64-linux.tar.xz"
 
 [tools."github:bytecodealliance/wasmtime"."platforms.linux-x64"]
-checksum = "sha256:a18020674fac4107f329bc9ed720ea9c88e4b30a61e8a527787bcce051123d32"
-url = "https://github.com/bytecodealliance/wasmtime/releases/download/v51.0.0/wasmtime-v51.0.0-x86_64-linux.tar.xz"
-url_api = "https://api.github.com/repos/bytecodealliance/wasmtime/releases/assets/772509947"
+checksum = "sha256:8c811009ab8a6eb455848db88de26b4f907fda6369327eb8f836e2c1c05f48f8"
+url = "https://github.com/bytecodealliance/wasmtime/releases/download/v51.0.1/wasmtime-v51.0.1-x86_64-linux.tar.xz"
+url_api = "https://api.github.com/repos/bytecodealliance/wasmtime/releases/assets/833938006"
 provenance = "github-attestations"
 
 [tools."github:bytecodealliance/wasmtime"."platforms.linux-x64-baseline"]
-checksum = "sha256:a18020674fac4107f329bc9ed720ea9c88e4b30a61e8a527787bcce051123d32"
-url = "https://github.com/bytecodealliance/wasmtime/releases/download/v51.0.0/wasmtime-v51.0.0-x86_64-linux.tar.xz"
-url_api = "https://api.github.com/repos/bytecodealliance/wasmtime/releases/assets/772509947"
+checksum = "sha256:8c811009ab8a6eb455848db88de26b4f907fda6369327eb8f836e2c1c05f48f8"
+url = "https://github.com/bytecodealliance/wasmtime/releases/download/v51.0.1/wasmtime-v51.0.1-x86_64-linux.tar.xz"
+url_api = "https://api.github.com/repos/bytecodealliance/wasmtime/releases/assets/833938006"
 provenance = "github-attestations"
 
 [tools."github:bytecodealliance/wasmtime"."platforms.linux-x64-musl"]
-checksum = "sha256:a18020674fac4107f329bc9ed720ea9c88e4b30a61e8a527787bcce051123d32"
-url = "https://github.com/bytecodealliance/wasmtime/releases/download/v51.0.0/wasmtime-v51.0.0-x86_64-linux.tar.xz"
-url_api = "https://api.github.com/repos/bytecodealliance/wasmtime/releases/assets/772509947"
+checksum = "sha256:8c811009ab8a6eb455848db88de26b4f907fda6369327eb8f836e2c1c05f48f8"
+url = "https://github.com/bytecodealliance/wasmtime/releases/download/v51.0.1/wasmtime-v51.0.1-x86_64-linux.tar.xz"
+url_api = "https://api.github.com/repos/bytecodealliance/wasmtime/releases/assets/833938006"
 provenance = "github-attestations"
 
 [tools."github:bytecodealliance/wasmtime"."platforms.linux-x64-musl-baseline"]
-checksum = "sha256:a18020674fac4107f329bc9ed720ea9c88e4b30a61e8a527787bcce051123d32"
-url = "https://github.com/bytecodealliance/wasmtime/releases/download/v51.0.0/wasmtime-v51.0.0-x86_64-linux.tar.xz"
-url_api = "https://api.github.com/repos/bytecodealliance/wasmtime/releases/assets/772509947"
+checksum = "sha256:8c811009ab8a6eb455848db88de26b4f907fda6369327eb8f836e2c1c05f48f8"
+url = "https://github.com/bytecodealliance/wasmtime/releases/download/v51.0.1/wasmtime-v51.0.1-x86_64-linux.tar.xz"
+url_api = "https://api.github.com/repos/bytecodealliance/wasmtime/releases/assets/833938006"
 provenance = "github-attestations"
 
 [[tools."github:bytecodealliance/wasmtime"]]
-version = "51.0.0"
+version = "51.0.1"
 backend = "github:bytecodealliance/wasmtime"
-specifiers = ["51.0.0"]
+specifiers = ["51.0.1"]
 
 [tools."github:bytecodealliance/wasmtime".options]
-asset_pattern = "wasmtime-v51.0.0-aarch64-macos.tar.xz"
+asset_pattern = "wasmtime-v51.0.1-aarch64-macos.tar.xz"
 
 [tools."github:bytecodealliance/wasmtime"."platforms.macos-arm64"]
-checksum = "sha256:61dd882b44bcf854b301518781f407b9f6db4c6bd157a55f8f44b1f1357f93dc"
-url = "https://github.com/bytecodealliance/wasmtime/releases/download/v51.0.0/wasmtime-v51.0.0-aarch64-macos.tar.xz"
-url_api = "https://api.github.com/repos/bytecodealliance/wasmtime/releases/assets/772509684"
+checksum = "sha256:6f6de2edcc20725a531ecd148e33e6ec548eb498d99aaf9040829e2c54738790"
+url = "https://github.com/bytecodealliance/wasmtime/releases/download/v51.0.1/wasmtime-v51.0.1-aarch64-macos.tar.xz"
+url_api = "https://api.github.com/repos/bytecodealliance/wasmtime/releases/assets/833937692"
 provenance = "github-attestations"
 
 [[tools."github:bytecodealliance/wasmtime"]]
-version = "51.0.0"
+version = "51.0.1"
 backend = "github:bytecodealliance/wasmtime"
-specifiers = ["51.0.0"]
+specifiers = ["51.0.1"]
 
 [tools."github:bytecodealliance/wasmtime".options]
-asset_pattern = "wasmtime-v51.0.0-x86_64-macos.tar.xz"
+asset_pattern = "wasmtime-v51.0.1-x86_64-macos.tar.xz"
 
 [tools."github:bytecodealliance/wasmtime"."platforms.macos-x64"]
-checksum = "sha256:51767ef35ea3c2653205c09892f174b75e507cf8ffccfcba00ed557832f0e72d"
-url = "https://github.com/bytecodealliance/wasmtime/releases/download/v51.0.0/wasmtime-v51.0.0-x86_64-macos.tar.xz"
-url_api = "https://api.github.com/repos/bytecodealliance/wasmtime/releases/assets/772509983"
+checksum = "sha256:9b75dbed0903ee5f15f885b4e9e0bd2ed07578f901ae31c9bb0263c38438f615"
+url = "https://github.com/bytecodealliance/wasmtime/releases/download/v51.0.1/wasmtime-v51.0.1-x86_64-macos.tar.xz"
+url_api = "https://api.github.com/repos/bytecodealliance/wasmtime/releases/assets/833938007"
 provenance = "github-attestations"
 
 [tools."github:bytecodealliance/wasmtime"."platforms.macos-x64-baseline"]
-checksum = "sha256:51767ef35ea3c2653205c09892f174b75e507cf8ffccfcba00ed557832f0e72d"
-url = "https://github.com/bytecodealliance/wasmtime/releases/download/v51.0.0/wasmtime-v51.0.0-x86_64-macos.tar.xz"
-url_api = "https://api.github.com/repos/bytecodealliance/wasmtime/releases/assets/772509983"
+checksum = "sha256:9b75dbed0903ee5f15f885b4e9e0bd2ed07578f901ae31c9bb0263c38438f615"
+url = "https://github.com/bytecodealliance/wasmtime/releases/download/v51.0.1/wasmtime-v51.0.1-x86_64-macos.tar.xz"
+url_api = "https://api.github.com/repos/bytecodealliance/wasmtime/releases/assets/833938007"
 provenance = "github-attestations"
 
 [[tools."github:bytecodealliance/wasmtime"]]
-version = "51.0.0"
+version = "51.0.1"
 backend = "github:bytecodealliance/wasmtime"
-specifiers = ["51.0.0"]
+specifiers = ["51.0.1"]
 
 [tools."github:bytecodealliance/wasmtime".options]
-asset_pattern = "wasmtime-v51.0.0-aarch64-windows.zip"
+asset_pattern = "wasmtime-v51.0.1-aarch64-windows.zip"
 
 [tools."github:bytecodealliance/wasmtime"."platforms.windows-arm64"]
-checksum = "sha256:6f59fea3e69543a24e95ed97de12b1ec3c693e58b261e660ae545c1187254cb9"
-url = "https://github.com/bytecodealliance/wasmtime/releases/download/v51.0.0/wasmtime-v51.0.0-aarch64-windows.zip"
-url_api = "https://api.github.com/repos/bytecodealliance/wasmtime/releases/assets/772509736"
+checksum = "sha256:7e9e32b85607cdbf6a67837b3326f4c9b86388b415c3f2ee6e704100b3acd948"
+url = "https://github.com/bytecodealliance/wasmtime/releases/download/v51.0.1/wasmtime-v51.0.1-aarch64-windows.zip"
+url_api = "https://api.github.com/repos/bytecodealliance/wasmtime/releases/assets/833937757"
 provenance = "github-attestations"
 
 [[tools."github:bytecodealliance/wasmtime"]]
-version = "51.0.0"
+version = "51.0.1"
 backend = "github:bytecodealliance/wasmtime"
-specifiers = ["51.0.0"]
+specifiers = ["51.0.1"]
 
 [tools."github:bytecodealliance/wasmtime".options]
-asset_pattern = "wasmtime-v51.0.0-x86_64-windows.zip"
+asset_pattern = "wasmtime-v51.0.1-x86_64-windows.zip"
 
 [tools."github:bytecodealliance/wasmtime"."platforms.windows-x64"]
-checksum = "sha256:d2f5853a1cded9b1256b45cd57686b6855e69049ef07fd4ad78feb78dfa3aada"
-url = "https://github.com/bytecodealliance/wasmtime/releases/download/v51.0.0/wasmtime-v51.0.0-x86_64-windows.zip"
-url_api = "https://api.github.com/repos/bytecodealliance/wasmtime/releases/assets/772510098"
+checksum = "sha256:061da7dbbe4ddba72b531e9b7b151e43dfb9136a45e1da440843937f37e2fec5"
+url = "https://github.com/bytecodealliance/wasmtime/releases/download/v51.0.1/wasmtime-v51.0.1-x86_64-windows.zip"
+url_api = "https://api.github.com/repos/bytecodealliance/wasmtime/releases/assets/833938175"
 provenance = "github-attestations"
 
 [tools."github:bytecodealliance/wasmtime"."platforms.windows-x64-baseline"]
-checksum = "sha256:d2f5853a1cded9b1256b45cd57686b6855e69049ef07fd4ad78feb78dfa3aada"
-url = "https://github.com/bytecodealliance/wasmtime/releases/download/v51.0.0/wasmtime-v51.0.0-x86_64-windows.zip"
-url_api = "https://api.github.com/repos/bytecodealliance/wasmtime/releases/assets/772510098"
+checksum = "sha256:061da7dbbe4ddba72b531e9b7b151e43dfb9136a45e1da440843937f37e2fec5"
+url = "https://github.com/bytecodealliance/wasmtime/releases/download/v51.0.1/wasmtime-v51.0.1-x86_64-windows.zip"
+url_api = "https://api.github.com/repos/bytecodealliance/wasmtime/releases/assets/833938175"
 provenance = "github-attestations"
 
 [[tools."github:denoland/deno"]]
-version = "2.9.8"
+version = "2.9.9"
 backend = "github:denoland/deno"
-specifiers = ["2.9.8"]
+specifiers = ["2.9.9"]
 
 [tools."github:denoland/deno".options]
 asset_pattern = "deno-aarch64-unknown-linux-gnu.zip"
 
 [tools."github:denoland/deno"."platforms.linux-arm64"]
-checksum = "sha256:d49596c20b9788cf8f5d8ddf644103d4bde56ed239753f0bdb92ba9361d51905"
-url = "https://github.com/denoland/deno/releases/download/v2.9.8/deno-aarch64-unknown-linux-gnu.zip"
-url_api = "https://api.github.com/repos/denoland/deno/releases/assets/662558092"
+checksum = "sha256:038787cef2029b4c8260abfea17bbfd7b7af2d62e023d4d629d0006848c36df1"
+url = "https://github.com/denoland/deno/releases/download/v2.9.9/deno-aarch64-unknown-linux-gnu.zip"
+url_api = "https://api.github.com/repos/denoland/deno/releases/assets/850809562"
 provenance = "github-attestations"
 
 [tools."github:denoland/deno"."platforms.linux-arm64-musl"]
-checksum = "sha256:d49596c20b9788cf8f5d8ddf644103d4bde56ed239753f0bdb92ba9361d51905"
-url = "https://github.com/denoland/deno/releases/download/v2.9.8/deno-aarch64-unknown-linux-gnu.zip"
-url_api = "https://api.github.com/repos/denoland/deno/releases/assets/662558092"
+checksum = "sha256:038787cef2029b4c8260abfea17bbfd7b7af2d62e023d4d629d0006848c36df1"
+url = "https://github.com/denoland/deno/releases/download/v2.9.9/deno-aarch64-unknown-linux-gnu.zip"
+url_api = "https://api.github.com/repos/denoland/deno/releases/assets/850809562"
 provenance = "github-attestations"
 
 [[tools."github:denoland/deno"]]
-version = "2.9.8"
+version = "2.9.9"
 backend = "github:denoland/deno"
-specifiers = ["2.9.8"]
+specifiers = ["2.9.9"]
 
 [tools."github:denoland/deno".options]
 asset_pattern = "deno-x86_64-unknown-linux-gnu.zip"
 
 [tools."github:denoland/deno"."platforms.linux-x64"]
-checksum = "sha256:e890975bc2549807bbcc0b584ffafda72cc7c93349dd99c80483dd784f6c4609"
-url = "https://github.com/denoland/deno/releases/download/v2.9.8/deno-x86_64-unknown-linux-gnu.zip"
-url_api = "https://api.github.com/repos/denoland/deno/releases/assets/662551650"
+checksum = "sha256:96d071a7efe3104f3aab665ea4cfd7be8268a9b0e1ecdb4648b0108da91dd909"
+url = "https://github.com/denoland/deno/releases/download/v2.9.9/deno-x86_64-unknown-linux-gnu.zip"
+url_api = "https://api.github.com/repos/denoland/deno/releases/assets/850807121"
 provenance = "github-attestations"
 
 [tools."github:denoland/deno"."platforms.linux-x64-baseline"]
-checksum = "sha256:e890975bc2549807bbcc0b584ffafda72cc7c93349dd99c80483dd784f6c4609"
-url = "https://github.com/denoland/deno/releases/download/v2.9.8/deno-x86_64-unknown-linux-gnu.zip"
-url_api = "https://api.github.com/repos/denoland/deno/releases/assets/662551650"
+checksum = "sha256:96d071a7efe3104f3aab665ea4cfd7be8268a9b0e1ecdb4648b0108da91dd909"
+url = "https://github.com/denoland/deno/releases/download/v2.9.9/deno-x86_64-unknown-linux-gnu.zip"
+url_api = "https://api.github.com/repos/denoland/deno/releases/assets/850807121"
 provenance = "github-attestations"
 
 [tools."github:denoland/deno"."platforms.linux-x64-musl"]
-checksum = "sha256:e890975bc2549807bbcc0b584ffafda72cc7c93349dd99c80483dd784f6c4609"
-url = "https://github.com/denoland/deno/releases/download/v2.9.8/deno-x86_64-unknown-linux-gnu.zip"
-url_api = "https://api.github.com/repos/denoland/deno/releases/assets/662551650"
+checksum = "sha256:96d071a7efe3104f3aab665ea4cfd7be8268a9b0e1ecdb4648b0108da91dd909"
+url = "https://github.com/denoland/deno/releases/download/v2.9.9/deno-x86_64-unknown-linux-gnu.zip"
+url_api = "https://api.github.com/repos/denoland/deno/releases/assets/850807121"
 provenance = "github-attestations"
 
 [tools."github:denoland/deno"."platforms.linux-x64-musl-baseline"]
-checksum = "sha256:e890975bc2549807bbcc0b584ffafda72cc7c93349dd99c80483dd784f6c4609"
-url = "https://github.com/denoland/deno/releases/download/v2.9.8/deno-x86_64-unknown-linux-gnu.zip"
-url_api = "https://api.github.com/repos/denoland/deno/releases/assets/662551650"
+checksum = "sha256:96d071a7efe3104f3aab665ea4cfd7be8268a9b0e1ecdb4648b0108da91dd909"
+url = "https://github.com/denoland/deno/releases/download/v2.9.9/deno-x86_64-unknown-linux-gnu.zip"
+url_api = "https://api.github.com/repos/denoland/deno/releases/assets/850807121"
 provenance = "github-attestations"
 
 [[tools."github:denoland/deno"]]
-version = "2.9.8"
+version = "2.9.9"
 backend = "github:denoland/deno"
-specifiers = ["2.9.8"]
+specifiers = ["2.9.9"]
 
 [tools."github:denoland/deno".options]
 asset_pattern = "deno-aarch64-apple-darwin.zip"
 
 [tools."github:denoland/deno"."platforms.macos-arm64"]
-checksum = "sha256:9f0bf660393da2eaff044cdc7444cb08c73f235849b61d224d825a194ce7c98e"
-url = "https://github.com/denoland/deno/releases/download/v2.9.8/deno-aarch64-apple-darwin.zip"
-url_api = "https://api.github.com/repos/denoland/deno/releases/assets/662875176"
+checksum = "sha256:09a92f9c78ae8f6215631156dd5585f038aa81f9e20d185d6f8a7dcfe925e17f"
+url = "https://github.com/denoland/deno/releases/download/v2.9.9/deno-aarch64-apple-darwin.zip"
+url_api = "https://api.github.com/repos/denoland/deno/releases/assets/853445907"
 provenance = "github-attestations"
 
 [[tools."github:denoland/deno"]]
-version = "2.9.8"
+version = "2.9.9"
 backend = "github:denoland/deno"
-specifiers = ["2.9.8"]
+specifiers = ["2.9.9"]
 
 [tools."github:denoland/deno".options]
 asset_pattern = "deno-x86_64-apple-darwin.zip"
 
 [tools."github:denoland/deno"."platforms.macos-x64"]
-checksum = "sha256:4b2f5edd2639b7470f034238b321d7002d8dfb4726d8558f52c17afac370eb2c"
-url = "https://github.com/denoland/deno/releases/download/v2.9.8/deno-x86_64-apple-darwin.zip"
-url_api = "https://api.github.com/repos/denoland/deno/releases/assets/662788950"
+checksum = "sha256:a9b39ef1fb1839eb3a5c37573f3967ce43be4ea0cc0592cacec7a924b2f9e6cb"
+url = "https://github.com/denoland/deno/releases/download/v2.9.9/deno-x86_64-apple-darwin.zip"
+url_api = "https://api.github.com/repos/denoland/deno/releases/assets/853247632"
 provenance = "github-attestations"
 
 [tools."github:denoland/deno"."platforms.macos-x64-baseline"]
-checksum = "sha256:4b2f5edd2639b7470f034238b321d7002d8dfb4726d8558f52c17afac370eb2c"
-url = "https://github.com/denoland/deno/releases/download/v2.9.8/deno-x86_64-apple-darwin.zip"
-url_api = "https://api.github.com/repos/denoland/deno/releases/assets/662788950"
+checksum = "sha256:a9b39ef1fb1839eb3a5c37573f3967ce43be4ea0cc0592cacec7a924b2f9e6cb"
+url = "https://github.com/denoland/deno/releases/download/v2.9.9/deno-x86_64-apple-darwin.zip"
+url_api = "https://api.github.com/repos/denoland/deno/releases/assets/853247632"
 provenance = "github-attestations"
 
 [[tools."github:denoland/deno"]]
-version = "2.9.8"
+version = "2.9.9"
 backend = "github:denoland/deno"
-specifiers = ["2.9.8"]
+specifiers = ["2.9.9"]
 
 [tools."github:denoland/deno".options]
 asset_pattern = "deno-aarch64-pc-windows-msvc.zip"
 
 [tools."github:denoland/deno"."platforms.windows-arm64"]
-checksum = "sha256:b413b92b735b50c198e8fe3b85af1aa50e29d5f72e229aab701d132286e14cef"
-url = "https://github.com/denoland/deno/releases/download/v2.9.8/deno-aarch64-pc-windows-msvc.zip"
-url_api = "https://api.github.com/repos/denoland/deno/releases/assets/662580249"
+checksum = "sha256:ff26a561821d20dde72a982a69d5db2dfc70cec75abdfdf620666f4f076d9d41"
+url = "https://github.com/denoland/deno/releases/download/v2.9.9/deno-aarch64-pc-windows-msvc.zip"
+url_api = "https://api.github.com/repos/denoland/deno/releases/assets/854846123"
 provenance = "github-attestations"
 
 [[tools."github:denoland/deno"]]
-version = "2.9.8"
+version = "2.9.9"
 backend = "github:denoland/deno"
-specifiers = ["2.9.8"]
+specifiers = ["2.9.9"]
 
 [tools."github:denoland/deno".options]
 asset_pattern = "deno-x86_64-pc-windows-msvc.zip"
 
 [tools."github:denoland/deno"."platforms.windows-x64"]
-checksum = "sha256:cba84b26e0df5ae7f74fc66b86a95b866872a86292ebd84fa1e959927edd93bf"
-url = "https://github.com/denoland/deno/releases/download/v2.9.8/deno-x86_64-pc-windows-msvc.zip"
-url_api = "https://api.github.com/repos/denoland/deno/releases/assets/662526167"
+checksum = "sha256:efdeb5d780faba02b4af2dddaaae6b360c188f97f0e43774df56e0240b7aeade"
+url = "https://github.com/denoland/deno/releases/download/v2.9.9/deno-x86_64-pc-windows-msvc.zip"
+url_api = "https://api.github.com/repos/denoland/deno/releases/assets/850836204"
 provenance = "github-attestations"
 
 [tools."github:denoland/deno"."platforms.windows-x64-baseline"]
-checksum = "sha256:cba84b26e0df5ae7f74fc66b86a95b866872a86292ebd84fa1e959927edd93bf"
-url = "https://github.com/denoland/deno/releases/download/v2.9.8/deno-x86_64-pc-windows-msvc.zip"
-url_api = "https://api.github.com/repos/denoland/deno/releases/assets/662526167"
+checksum = "sha256:efdeb5d780faba02b4af2dddaaae6b360c188f97f0e43774df56e0240b7aeade"
+url = "https://github.com/denoland/deno/releases/download/v2.9.9/deno-x86_64-pc-windows-msvc.zip"
+url_api = "https://api.github.com/repos/denoland/deno/releases/assets/850836204"
 provenance = "github-attestations"
 
 [[tools."github:wasmerio/wasmer"]]
-version = "7.5.0"
+version = "7.6.0"
 backend = "github:wasmerio/wasmer"
-specifiers = ["7.5.0"]
+specifiers = ["7.6.0"]
 
 [tools."github:wasmerio/wasmer".options]
 asset_pattern = "wasmer-linux-aarch64.tar.gz"
 
 [tools."github:wasmerio/wasmer"."platforms.linux-arm64"]
-checksum = "sha256:903dadb34ba984d981a9bdd2ed1e456dab862c4489d65d2498ad5e7cf1a1fe87"
+checksum = "sha256:e9371a45b30661c78810119b2a130f76762b52562f5a50881d1096e6eb3f0f10"
 checksum_source = "mise-versions"
-url = "https://github.com/wasmerio/wasmer/releases/download/v7.5.0/wasmer-linux-aarch64.tar.gz"
-url_api = "https://api.github.com/repos/wasmerio/wasmer/releases/assets/602905130"
+url = "https://github.com/wasmerio/wasmer/releases/download/v7.6.0/wasmer-linux-aarch64.tar.gz"
+url_api = "https://api.github.com/repos/wasmerio/wasmer/releases/assets/831753039"
 
 [tools."github:wasmerio/wasmer"."platforms.linux-arm64-musl"]
-checksum = "sha256:903dadb34ba984d981a9bdd2ed1e456dab862c4489d65d2498ad5e7cf1a1fe87"
+checksum = "sha256:e9371a45b30661c78810119b2a130f76762b52562f5a50881d1096e6eb3f0f10"
 checksum_source = "mise-versions"
-url = "https://github.com/wasmerio/wasmer/releases/download/v7.5.0/wasmer-linux-aarch64.tar.gz"
-url_api = "https://api.github.com/repos/wasmerio/wasmer/releases/assets/602905130"
+url = "https://github.com/wasmerio/wasmer/releases/download/v7.6.0/wasmer-linux-aarch64.tar.gz"
+url_api = "https://api.github.com/repos/wasmerio/wasmer/releases/assets/831753039"
 
 [[tools."github:wasmerio/wasmer"]]
-version = "7.5.0"
+version = "7.6.0"
 backend = "github:wasmerio/wasmer"
-specifiers = ["7.5.0"]
+specifiers = ["7.6.0"]
 
 [tools."github:wasmerio/wasmer".options]
 asset_pattern = "wasmer-linux-amd64.tar.gz"
 
 [tools."github:wasmerio/wasmer"."platforms.linux-x64"]
-checksum = "sha256:23f99818deaad93859f8bb8292af81f0c39f25aea19eaccfb72fc7c9e8a3fae9"
+checksum = "sha256:82f7efcd2af16a79498d2edde4ea1b6588440c88e7ec82560feea92f6fd5c417"
 checksum_source = "mise-versions"
-url = "https://github.com/wasmerio/wasmer/releases/download/v7.5.0/wasmer-linux-amd64.tar.gz"
-url_api = "https://api.github.com/repos/wasmerio/wasmer/releases/assets/602904856"
+url = "https://github.com/wasmerio/wasmer/releases/download/v7.6.0/wasmer-linux-amd64.tar.gz"
+url_api = "https://api.github.com/repos/wasmerio/wasmer/releases/assets/831752377"
 
 [tools."github:wasmerio/wasmer"."platforms.linux-x64-baseline"]
-checksum = "sha256:23f99818deaad93859f8bb8292af81f0c39f25aea19eaccfb72fc7c9e8a3fae9"
+checksum = "sha256:82f7efcd2af16a79498d2edde4ea1b6588440c88e7ec82560feea92f6fd5c417"
 checksum_source = "mise-versions"
-url = "https://github.com/wasmerio/wasmer/releases/download/v7.5.0/wasmer-linux-amd64.tar.gz"
-url_api = "https://api.github.com/repos/wasmerio/wasmer/releases/assets/602904856"
+url = "https://github.com/wasmerio/wasmer/releases/download/v7.6.0/wasmer-linux-amd64.tar.gz"
+url_api = "https://api.github.com/repos/wasmerio/wasmer/releases/assets/831752377"
 
 [tools."github:wasmerio/wasmer"."platforms.linux-x64-musl"]
-checksum = "sha256:23f99818deaad93859f8bb8292af81f0c39f25aea19eaccfb72fc7c9e8a3fae9"
+checksum = "sha256:82f7efcd2af16a79498d2edde4ea1b6588440c88e7ec82560feea92f6fd5c417"
 checksum_source = "mise-versions"
-url = "https://github.com/wasmerio/wasmer/releases/download/v7.5.0/wasmer-linux-amd64.tar.gz"
-url_api = "https://api.github.com/repos/wasmerio/wasmer/releases/assets/602904856"
+url = "https://github.com/wasmerio/wasmer/releases/download/v7.6.0/wasmer-linux-amd64.tar.gz"
+url_api = "https://api.github.com/repos/wasmerio/wasmer/releases/assets/831752377"
 
 [tools."github:wasmerio/wasmer"."platforms.linux-x64-musl-baseline"]
-checksum = "sha256:23f99818deaad93859f8bb8292af81f0c39f25aea19eaccfb72fc7c9e8a3fae9"
+checksum = "sha256:82f7efcd2af16a79498d2edde4ea1b6588440c88e7ec82560feea92f6fd5c417"
 checksum_source = "mise-versions"
-url = "https://github.com/wasmerio/wasmer/releases/download/v7.5.0/wasmer-linux-amd64.tar.gz"
-url_api = "https://api.github.com/repos/wasmerio/wasmer/releases/assets/602904856"
+url = "https://github.com/wasmerio/wasmer/releases/download/v7.6.0/wasmer-linux-amd64.tar.gz"
+url_api = "https://api.github.com/repos/wasmerio/wasmer/releases/assets/831752377"
 
 [[tools."github:wasmerio/wasmer"]]
-version = "7.5.0"
+version = "7.6.0"
 backend = "github:wasmerio/wasmer"
-specifiers = ["7.5.0"]
+specifiers = ["7.6.0"]
 
 [tools."github:wasmerio/wasmer".options]
 asset_pattern = "wasmer-darwin-arm64.tar.gz"
 
 [tools."github:wasmerio/wasmer"."platforms.macos-arm64"]
-checksum = "sha256:fd6526fdce3f8c68a8c3139e9b0e438991d04bafda3d0f091bf98c1600ea0401"
+checksum = "sha256:d3f071b3c09cf0ba847d0a734ee8da50fe37d4c97d2cea36a7230cf93cbe227a"
 checksum_source = "mise-versions"
-url = "https://github.com/wasmerio/wasmer/releases/download/v7.5.0/wasmer-darwin-arm64.tar.gz"
-url_api = "https://api.github.com/repos/wasmerio/wasmer/releases/assets/602905660"
+url = "https://github.com/wasmerio/wasmer/releases/download/v7.6.0/wasmer-darwin-arm64.tar.gz"
+url_api = "https://api.github.com/repos/wasmerio/wasmer/releases/assets/831753949"
 
 [[tools."github:wasmerio/wasmer"]]
-version = "7.5.0"
+version = "7.6.0"
 backend = "github:wasmerio/wasmer"
-specifiers = ["7.5.0"]
+specifiers = ["7.6.0"]
 
 [tools."github:wasmerio/wasmer".options]
 asset_pattern = "wasmer-windows-amd64.tar.gz"
 
 [tools."github:wasmerio/wasmer"."platforms.windows-x64"]
-checksum = "sha256:05ed663fd0db01d5a690e151c976c384d035a8acac7a7710ffb5fcc9d54c917f"
+checksum = "sha256:0b30ee80ea6e629d4fc9160dd5fbbb40ecd1ecb964edba5d9ca07c43f591a8f5"
 checksum_source = "mise-versions"
-url = "https://github.com/wasmerio/wasmer/releases/download/v7.5.0/wasmer-windows-amd64.tar.gz"
-url_api = "https://api.github.com/repos/wasmerio/wasmer/releases/assets/602904719"
+url = "https://github.com/wasmerio/wasmer/releases/download/v7.6.0/wasmer-windows-amd64.tar.gz"
+url_api = "https://api.github.com/repos/wasmerio/wasmer/releases/assets/831751831"
 
 [tools."github:wasmerio/wasmer"."platforms.windows-x64-baseline"]
-checksum = "sha256:05ed663fd0db01d5a690e151c976c384d035a8acac7a7710ffb5fcc9d54c917f"
+checksum = "sha256:0b30ee80ea6e629d4fc9160dd5fbbb40ecd1ecb964edba5d9ca07c43f591a8f5"
 checksum_source = "mise-versions"
-url = "https://github.com/wasmerio/wasmer/releases/download/v7.5.0/wasmer-windows-amd64.tar.gz"
-url_api = "https://api.github.com/repos/wasmerio/wasmer/releases/assets/602904719"
+url = "https://github.com/wasmerio/wasmer/releases/download/v7.6.0/wasmer-windows-amd64.tar.gz"
+url_api = "https://api.github.com/repos/wasmerio/wasmer/releases/assets/831751831"
 
 [[tools.node]]
-version = "26.14.0"
+version = "26.15.0"
 backend = "core:node"
-specifiers = ["26.14.0"]
+specifiers = ["26.15.0"]
 
 [tools.node."platforms.linux-arm64"]
-checksum = "sha256:206121672327663b8b41d73a3a72bd412f4e5d336aad55cbdb3abe4af06787c7"
-url = "https://nodejs.org/dist/v26.14.0/node-v26.14.0-linux-arm64.tar.gz"
+checksum = "sha256:7fee839b2ac4e5f1ed4cf56c2e484b317e9ca8e06b7829fa10ba465a98251e67"
+url = "https://nodejs.org/dist/v26.15.0/node-v26.15.0-linux-arm64.tar.gz"
 
 [tools.node."platforms.linux-arm64-musl"]
-checksum = "sha256:1e922b2dfe8f04a58e8af7c1f77caf0e346a5095a9f84a928c8a10cbfcb91c0e"
-url = "https://nodejs.org/dist/v26.14.0/node-v26.14.0.tar.gz"
-install = "source"
+checksum = "sha256:0627d69272f0f6a5e039ab6181886a58fb61c2a4f01f7988c04393551133008c"
+url = "https://unofficial-builds.nodejs.org/download/release/v26.15.0/node-v26.15.0-linux-arm64-musl.tar.gz"
 
 [tools.node."platforms.linux-x64"]
-checksum = "sha256:a7fa9204c3f21869de0e3e6658ad8fbd119ade99de373d5791c3b72a7f34341c"
-url = "https://nodejs.org/dist/v26.14.0/node-v26.14.0-linux-x64.tar.gz"
+checksum = "sha256:a531f5c08156828506cb0db029ef0ed4c4411482a2961763bcb1408ff2dbc0c0"
+url = "https://nodejs.org/dist/v26.15.0/node-v26.15.0-linux-x64.tar.gz"
 
 [tools.node."platforms.linux-x64-baseline"]
-checksum = "sha256:a7fa9204c3f21869de0e3e6658ad8fbd119ade99de373d5791c3b72a7f34341c"
-url = "https://nodejs.org/dist/v26.14.0/node-v26.14.0-linux-x64.tar.gz"
+checksum = "sha256:a531f5c08156828506cb0db029ef0ed4c4411482a2961763bcb1408ff2dbc0c0"
+url = "https://nodejs.org/dist/v26.15.0/node-v26.15.0-linux-x64.tar.gz"
 
 [tools.node."platforms.linux-x64-musl"]
-checksum = "sha256:1e922b2dfe8f04a58e8af7c1f77caf0e346a5095a9f84a928c8a10cbfcb91c0e"
-url = "https://nodejs.org/dist/v26.14.0/node-v26.14.0.tar.gz"
+checksum = "sha256:8f9969be7f77b5814ac1981cd1f1c1b5bb1dce45f48f9d7632670f41611c648c"
+url = "https://nodejs.org/dist/v26.15.0/node-v26.15.0.tar.gz"
 install = "source"
 
 [tools.node."platforms.linux-x64-musl-baseline"]
-checksum = "sha256:1e922b2dfe8f04a58e8af7c1f77caf0e346a5095a9f84a928c8a10cbfcb91c0e"
-url = "https://nodejs.org/dist/v26.14.0/node-v26.14.0.tar.gz"
+checksum = "sha256:8f9969be7f77b5814ac1981cd1f1c1b5bb1dce45f48f9d7632670f41611c648c"
+url = "https://nodejs.org/dist/v26.15.0/node-v26.15.0.tar.gz"
 install = "source"
 
 [tools.node."platforms.macos-arm64"]
-checksum = "sha256:1c65aaa7d4f1a86e3448f09c536ea45f6e23e2ef472390eee080e9a8deb9a1fe"
-url = "https://nodejs.org/dist/v26.14.0/node-v26.14.0-darwin-arm64.tar.gz"
+checksum = "sha256:6de622de10ad1bd66a25d6d5d9cef09aafc9b9985a79e83dfa0d52f0c93be406"
+url = "https://nodejs.org/dist/v26.15.0/node-v26.15.0-darwin-arm64.tar.gz"
 
 [tools.node."platforms.macos-x64"]
-checksum = "sha256:beb83702da2b17cef03a9b714ece776ccdc4cc424c21d6403e4f5d12d9a74ce8"
-url = "https://nodejs.org/dist/v26.14.0/node-v26.14.0-darwin-x64.tar.gz"
+checksum = "sha256:4cb7bb2d4757f21159359588d340a77df31c6055af4948e0891de910474f7f06"
+url = "https://nodejs.org/dist/v26.15.0/node-v26.15.0-darwin-x64.tar.gz"
 
 [tools.node."platforms.macos-x64-baseline"]
-checksum = "sha256:beb83702da2b17cef03a9b714ece776ccdc4cc424c21d6403e4f5d12d9a74ce8"
-url = "https://nodejs.org/dist/v26.14.0/node-v26.14.0-darwin-x64.tar.gz"
+checksum = "sha256:4cb7bb2d4757f21159359588d340a77df31c6055af4948e0891de910474f7f06"
+url = "https://nodejs.org/dist/v26.15.0/node-v26.15.0-darwin-x64.tar.gz"
 
 [tools.node."platforms.windows-arm64"]
-checksum = "sha256:0ac064b041fe012ca8f95ee97f021f1d9538bb01b891d069a26a1874d1a17c20"
-url = "https://nodejs.org/dist/v26.14.0/node-v26.14.0-win-arm64.zip"
+checksum = "sha256:bc314197252db356d936f0e3d9c5e6f7fe3440769d1e34360994dae99cbdf32b"
+url = "https://nodejs.org/dist/v26.15.0/node-v26.15.0-win-arm64.zip"
 
 [tools.node."platforms.windows-x64"]
-checksum = "sha256:3a86e25cddbf8d669289f91130c59ba6b0d4a0f4726a5a1d85f26ea50806920c"
-url = "https://nodejs.org/dist/v26.14.0/node-v26.14.0-win-x64.zip"
+checksum = "sha256:879421a4c4fc4c77a55c8e12ac1e1dadb3c4d4a52292d89d86a853468ba97f53"
+url = "https://nodejs.org/dist/v26.15.0/node-v26.15.0-win-x64.zip"
 
 [tools.node."platforms.windows-x64-baseline"]
-checksum = "sha256:3a86e25cddbf8d669289f91130c59ba6b0d4a0f4726a5a1d85f26ea50806920c"
-url = "https://nodejs.org/dist/v26.14.0/node-v26.14.0-win-x64.zip"
+checksum = "sha256:879421a4c4fc4c77a55c8e12ac1e1dadb3c4d4a52292d89d86a853468ba97f53"
+url = "https://nodejs.org/dist/v26.15.0/node-v26.15.0-win-x64.zip"
 
 [[tools."npm:typescript"]]
 version = "7.0.2"
