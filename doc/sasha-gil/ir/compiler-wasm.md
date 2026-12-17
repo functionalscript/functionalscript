@@ -366,14 +366,20 @@ These counts are of distinct FAST nodes, not of calls at run time.
 A program inlines each helper of a module, a function that the module does
 not export, at each call. Where helpers call helpers, one function can
 grow past what an engine compiles: V8 refuses a function body over
-7,654,321 bytes. `--inline-limit N` bounds it, for experiment rounds,
-without a change to the code: a call whose inlined body has more than `N`
-nodes of IR is a call of the helper's own IR function, `#o0` first, of
-`any` alone, as a recursive helper's `#h` function is. The helper keeps
-its body inlined where the call gives more arguments than its parameters,
-or an argument that no value of `any` boxes. With no flag, the lowering is
-as before.
+7,654,321 bytes (`parseFromTokens` of the parser reached 7.74 MB). So
+inlining is bounded, by itself: a call whose inlined body has more nodes of
+IR than the function's limit is a call of the helper's own IR function,
+`#o0` first, of `any` alone, as a recursive helper's `#h` function is. The
+helper keeps its body inlined where the call gives more arguments than its
+parameters, or an argument that no value of `any` boxes.
+
+Each function starts at 5,000 nodes. After emit the probe measures each
+body; one past 90% of V8's limit is lowered again with half its limit,
+alone, the others kept as they were, until each fits, or refused by name
+at a limit of 0. With 5,000 the parser's largest body is 0.40 MB and the
+module 6.0 MB, from 15.9 MB. `--inline-limit N` starts each function at
+`N` instead, for experiment rounds.
 
 ```powershell
-.\dev.ps1 node $probe --inline-limit 5000 --cli fjs/stable.f.js
+.\dev.ps1 node $probe --inline-limit 20000 --cli fjs/stable.f.js
 ```
