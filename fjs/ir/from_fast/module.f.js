@@ -1056,7 +1056,10 @@ const callTerm = (lowerValue, scope, callee, items) => {
     if (m[0] === 'refused') { return no(m[1]) }
     if (m[0] === 'errors') { return no("a call of L1's error table is not in this slice") }
     const vs = items.flatMap(item => isSpread(item) ? [] : [item])
-    if (vs.length !== items.length) { return no('a spread argument is not in this slice') }
+    if (vs.length !== items.length) {
+        // In a program, a function that a spread calls is called as its value, its arguments the array that L1 spreads into.
+        return linking(scope) && m[0] !== 'l0' && m[0] !== 'native' ? valueCall(lowerValue, scope, callee, items) : no('a spread argument is not in this slice')
+    }
     switch (m[0]) {
         case 'l0': { return viewCall(lowerValue, scope, m[1], vs) }
         case 'native': { return nativeCall(lowerValue, scope, m[1], vs) }

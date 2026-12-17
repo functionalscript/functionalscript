@@ -708,8 +708,7 @@ export const proof = {
             '',
         ].join('\n'))
         // What a spread or a rest parameter of this slice refuses: a spread of what
-        // is no value of any, a computed key, a spread into a function that is
-        // inlined, too few arguments for one with a rest parameter, and an export
+        // is no value of any, a computed key, too few arguments for one with a rest parameter, and an export
         // with one, whose signature has no rest.
         assertEq(assertError(over({}, 'export const f = a => [...(1n + 2n)]', programRuntime)), 'f: a spread of int(3, 3) is not in this slice')
         assertOk(over({}, 'export const f = a => [(1n + 2n), ...a]', programRuntime))
@@ -718,7 +717,8 @@ export const proof = {
         assertEq(program('export const f = o => ({ [o]: 1, ...o })').includes('l1.toPropertyKey(p0)'), true)
         assertEq(assertError(over({}, 'export const f = o => ({ [{ a: 1n }]: 1 })', programRuntime)), 'f: a computed key of { a: int(1, 1) } is not in this slice')
         assertOk(over({}, 'export const f = a => (1n + 2n)(...a)', programRuntime))
-        assertEq(assertError(over({}, 'const g = x => x\nexport const f = a => g(...a)', programRuntime)), 'f: a spread argument is not in this slice')
+        // A spread into a function that a call would inline calls the function as its value.
+        assertEq(program('const g = x => x\nexport const f = a => g(...a)').includes('Any.call(\n        self.#v0,\n        let #0 = l1.toIterable(p0)'), true)
         assertOk(over({}, 'const g = (x, ...r) => r\nexport const f = () => g()', programRuntime))
         assertOk(over({}, 'const g = (...r) => r\nexport const f = () => g(1n + 2n)', programRuntime))
         assertEq(assertError(over({}, 'export const f = (...r) => r', programRuntime)), 'f: a rest parameter is not in this slice')
