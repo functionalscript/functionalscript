@@ -79,8 +79,8 @@ never evaluated, not an operand, as `instanceof`'s constructor name is a
 name. A reader walking operands generically needs an arm for it, as it has
 one for `instanceof`. The FunctionalScript writer prints it back as
 `"k" in o`; the Rust writer prints a call of the runtime's body below, and
-`nanvm-lib` substitutes a native answer, `Any::in_`, one `Dispatch` over
-`Unpacked` as `instanceof_` is ([DESIGN.md §13](../../doc/DESIGN.md#13-one-source-of-truth-optimize-by-substitution)).
+`nanvm-lib` substitutes a native answer, `Any::in_`, a test of the value's
+type as `instanceof_` is ([DESIGN.md §13](../../doc/DESIGN.md#13-one-source-of-truth-optimize-by-substitution)).
 Not a helper as a value: `['entry']` is a function a module writes and may
 pass, where `in` is an operator with a fixed operand set, no value, and
 nothing the writer could print alone.

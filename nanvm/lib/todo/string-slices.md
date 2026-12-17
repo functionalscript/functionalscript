@@ -8,7 +8,8 @@
 Reading `'abc'[1]` allocates a one-unit string. The string built-ins
 `slice`, `substring` and `at` copy the requested code units, and spreading
 a string allocates a string for each code point. Runtime strings currently
-own an `Rc<[u16]>` or read units from a static descriptor.
+point at their code units in a counted block, or read them from a static
+descriptor.
 [String storage](../src/vm/storage/string.rs)
 
 ### Proposal
