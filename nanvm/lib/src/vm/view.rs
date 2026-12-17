@@ -5,10 +5,13 @@
 //! and becomes a value of its own only where one is kept ([`View::keep`]),
 //! which is where a reference is counted.
 //!
-//! A view is read by the rules a value is read by, because it is one: it
-//! lends itself as the `&Any` every operation takes, and a view of one type
-//! as that type ([`ViewAny::try_string`] and the like). Only a read that
-//! answers another view is written here, by the same rules
+//! An operation that only reads an operand takes it as a view, by value:
+//! `to_boolean`, `strict_eq`, a member step, a call. A caller that owns the
+//! value writes [`Any::view`]; one that already sees it passes what it has.
+//! A view is still the value, so it also lends itself as the `&Any` or the
+//! `&String` a method of the value takes, and is seen as one type by
+//! [`ViewAny::try_string`] and the like. The read that answers another view,
+//! [`ViewAny::dot`], is written here by the rules every read follows
 //! (`indexed_key`, `property_name`, `storage::Object::find`).
 
 use core::{marker::PhantomData, ops::Deref};
@@ -156,10 +159,14 @@ impl<'a> ViewAny<'a> {
         unsafe { self.0.items(count) }
     }
 
-    /// The value as every operation that looks at an `&Any` takes it.
+    /// The same view, for a lifetime the caller answers for.
+    ///
+    /// # Safety
+    ///
+    /// Whatever keeps the value keeps it for as long as the result is used.
     #[inline]
-    pub const fn lend(self) -> Self {
-        self
+    pub(in crate::vm) const unsafe fn unbound<'b>(self) -> ViewAny<'b> {
+        View(self.0, PhantomData)
     }
 
     /// As [`keep`](Self::keep), under the name compiled code writes.
@@ -208,6 +215,16 @@ impl<'a> ViewAny<'a> {
             }
             Type::Boolean | Type::Number | Type::BigInt => UNDEFINED,
         }
+    }
+}
+
+impl Function {
+    /// The function seen where it is.
+    #[inline]
+    pub const fn view(&self) -> ViewFunction<'_> {
+        // SAFETY: a function is transparent over an `Any`.
+        let value = unsafe { &*core::ptr::from_ref(self).cast::<Any>() };
+        View(value.internal(), PhantomData)
     }
 }
 
@@ -329,12 +346,12 @@ mod tests {
     fn agrees(view: ViewAny<'_>, value: &Any) {
         assert!(view.to_any().same_value(value));
         for key in keys() {
-            let expected = value.dot_index(key).end();
+            let expected = value.view().dot_index(key).end();
             let found = view.dot(key);
             assert!(found.to_any().same_value(&expected));
             if !expected.is_nullish() {
                 for key in keys() {
-                    let expected = expected.dot_index(key).end();
+                    let expected = expected.view().dot_index(key).end();
                     assert!(found.dot(key).to_any().same_value(&expected));
                 }
             }
@@ -370,7 +387,7 @@ mod tests {
         };
         assert_eq!(references(), 1);
         let view = value.view();
-        let lent = view.lend();
+        let lent = view;
         assert!(lent.same_value(&value));
         assert_eq!(references(), 1);
         let kept = view.to_any();

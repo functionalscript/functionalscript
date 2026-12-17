@@ -5,7 +5,7 @@ use nanvm_lib::sign::Sign;
 use nanvm_lib::vm::unstable::{bigint_any, f64_any};
 use nanvm_lib::vm::{
     Array, BigInt, Function, Nullish, Object, StaticAny, StaticArray, StaticBigInt, StaticFunction,
-    StaticObject, StaticString, String, ToAny, Values, ascii,
+    StaticObject, StaticString, String, ToAny, Values, ViewFunction, ascii,
 };
 
 const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
@@ -29,7 +29,7 @@ pub fn run() {
     check("arrayPairModThree", || { ({ static VALUE: StaticArray<2> = StaticArray::new([StaticAny::number(f64::from_bits(0x0)), StaticAny::number(f64::from_bits(0x0))]); Array::from_static(&VALUE).to_any() }) % f64_any(0x4008000000000000) }, f64_any(0x7ff8000000000000));
     check("emptyObjectModThree", || { ({ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }) % f64_any(0x4008000000000000) }, f64_any(0x7ff8000000000000));
     static LITERAL_2: StaticString = ascii("()=>undefined");
-    check("functionModThree", || { ({ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Any { Nullish::Undefined.to_any() } fjs_1 }, length: 0, text: Some(&LITERAL_2) }; Function::from_static(&VALUE).to_any() }) % f64_any(0x4008000000000000) }, f64_any(0x7ff8000000000000));
+    check("functionModThree", || { ({ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Nullish::Undefined.to_any() } fjs_1 }, length: 0, text: Some(&LITERAL_2) }; Function::from_static(&VALUE).to_any() }) % f64_any(0x4008000000000000) }, f64_any(0x7ff8000000000000));
     check("zeroModOne", || { f64_any(0x0) % f64_any(0x3ff0000000000000) }, f64_any(0x0));
     check("negativeZeroModOne", || { f64_any(0x8000000000000000) % f64_any(0x3ff0000000000000) }, f64_any(0x8000000000000000));
     check("oneModOne", || { f64_any(0x3ff0000000000000) % f64_any(0x3ff0000000000000) }, f64_any(0x0));

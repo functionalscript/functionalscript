@@ -2,7 +2,8 @@
 
 use nanvm_lib::vm::unstable::{f64_any, strict_eq};
 use nanvm_lib::vm::{
-    Any, Function, Index, StaticString, String, ToAny, Values, ViewAny, ascii, member_functions,
+    Any, Function, Index, StaticString, String, ToAny, Values, ViewAny, ViewFunction, ascii,
+    member_functions,
 };
 
 #[rustfmt::skip]
@@ -14,17 +15,17 @@ pub fn module() -> Any {
     use nanvm_lib::vm::known_strings::LENGTH as LITERAL_3;
     use nanvm_lib::vm::known_strings::NUMBER as LITERAL_4;
     let _b2: Any = {
-        let _b5436: Any = Function::function_with_text({ fn char_code_at(_self: &Function, _args: Values<'_>) -> Any { Any::known_dot(Any::argument(_args, 0), &member_functions::CHAR_CODE_AT).end_call(|| [Any::argument(_args, 1)]) } char_code_at }, 2, [], Some(String::from_static(&LITERAL_0))).to_any();
-        Function::function_with_text({ fn slice(_self: &Function, _args: Values<'_>) -> Any { Any::known_dot(Any::argument(_args, 0), &member_functions::SLICE).end_call(|| [Any::argument(_args, 1), Any::argument(_args, 2)]) } slice }, 3, [], Some(String::from_static(&LITERAL_1))).to_any()
+        let _b5436: Any = Function::function_with_text({ fn char_code_at(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::known_dot(Any::argument(_args, 0), &member_functions::CHAR_CODE_AT).end_call(|| [Any::argument(_args, 1)]) } char_code_at }, 2, [], Some(String::from_static(&LITERAL_0))).to_any();
+        Function::function_with_text({ fn slice(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::known_dot(Any::argument(_args, 0), &member_functions::SLICE).end_call(|| [Any::argument(_args, 1), Any::argument(_args, 2)]) } slice }, 3, [], Some(String::from_static(&LITERAL_1))).to_any()
     };
-    Function::function_with_text({ fn fjs_58(_self: &Function, _args: Values<'_>) -> Any {
-        let _frame = Function::frame(_self);
+    Function::function_with_text({ fn fjs_58(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
+        let _frame = _self.frame();
         let _b1334: Any = Any::argument(_args, 1).to_string().to_any();
         let _b4428: ViewAny<'_> = Any::view_argument(_args, 0).dot(Index::String(&LITERAL_3));
         let _b31: Any = Any::argument(_args, 2) - f64_any(0x0);
-        let _b42: Any = if Any::ne(&_b31, &_b31) { f64_any(0x0) } else { if Any::to_boolean(&Any::logical_and(strict_eq(&Any::typeof_(&_b31), &String::from_static(&LITERAL_4).to_any()), || strict_eq(&(_b31.clone() * f64_any(0x0)), &f64_any(0x0)))) { _b31.clone() - (_b31.clone() % f64_any(0x3ff0000000000000)) } else { _b31.clone() } };
-        let _b1335: Any = if Any::to_boolean(&Any::lt(_b42.clone(), f64_any(0x0))) { f64_any(0x0) } else { if Any::to_boolean(&Any::gt(_b42.clone(), _b4428.to_any())) { _b4428.to_any() } else { _b42.clone() } };
+        let _b42: Any = if _b31.view().strict_ne(_b31.view()) { f64_any(0x0) } else { if Any::logical_and(strict_eq(_b31.view().typeof_().view(), String::from_static(&LITERAL_4).to_any().view()), || strict_eq((_b31.clone() * f64_any(0x0)).view(), f64_any(0x0).view())).view().to_boolean() { _b31.clone() - (_b31.clone() % f64_any(0x3ff0000000000000)) } else { _b31.clone() } };
+        let _b1335: Any = if Any::lt(_b42.clone(), f64_any(0x0)).view().to_boolean() { f64_any(0x0) } else { if Any::gt(_b42.clone(), _b4428.to_any()).view().to_boolean() { _b4428.to_any() } else { _b42.clone() } };
         let _b6: Any = _b1335.clone() + _b1334.view().dot(Index::String(&LITERAL_3)).to_any();
-        if Any::to_boolean(&Any::gt(_b6.clone(), Any::view_argument(_args, 0).dot(Index::String(&LITERAL_3)).to_any())) { false.to_any() } else { strict_eq(&Any::call_refs(&_frame.lend(0), &[&Any::lend_argument(_args, 0), &_b1335, &_b6]), &_b1334) }
+        if Any::gt(_b6.clone(), Any::view_argument(_args, 0).dot(Index::String(&LITERAL_3)).to_any()).view().to_boolean() { false.to_any() } else { strict_eq(_frame.view(0).call_args(Values::new(&[Any::view_argument(_args, 0), _b1335.view(), _b6.view()])).view(), _b1334.view()) }
     } fjs_58 }, 3, [_b2.clone()], Some(String::from_static(&LITERAL_2))).to_any()
 }

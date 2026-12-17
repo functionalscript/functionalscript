@@ -140,7 +140,8 @@ mod tests {
     fn default_export(module: Module) -> Any {
         exports_of(module)
             .to_any()
-            .dot(String::from_utf8("default").into())
+            .view()
+            .dot_key(String::from_utf8("default").into())
             .end()
     }
 
@@ -404,7 +405,7 @@ mod tests {
             "123456789012345678901234567890",
         ];
         for (i, text) in expected.into_iter().enumerate() {
-            let item = Any::dot(&list, Number::from(i as f64).to_any()).end();
+            let item = list.view().dot_key(Number::from(i as f64).to_any()).end();
             assert_eq!(item.to_string(), String::from_utf8(text));
         }
     }
@@ -415,7 +416,9 @@ mod tests {
     #[test]
     fn special_numbers() {
         let list = default_export(special_numbers::module);
-        let number = |i: usize| match Any::dot(&list, Number::from(i as f64).to_any())
+        let number = |i: usize| match list
+            .view()
+            .dot_key(Number::from(i as f64).to_any())
             .end()
             .unpack_ref()
         {

@@ -3,7 +3,7 @@
 use nanvm_lib::sign::Sign;
 use nanvm_lib::vm::{
     Any, BigInt, Function, Object, StaticBigInt, StaticObject, StaticString, String, ToAny,
-    ToObject, Values, ascii,
+    ToObject, Values, ViewFunction, ascii,
 };
 
 const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
@@ -17,10 +17,10 @@ const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
 pub fn module() -> Any {
     static LITERAL_0: StaticString = ascii("function abs() { [native code] }");
     let (runtime, builtin_math_abs) = {
-        ({ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }, Function::function_with_text({ fn math_abs(_self: &Function, _args: Values<'_>) -> Any { Any::argument(_args, 0).to_number().abs().to_any() } math_abs }, 1, [], Some(String::from_static(&LITERAL_0))).to_any(),)
+        ({ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }, Function::function_with_text({ fn math_abs(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::argument(_args, 0).to_number().abs().to_any() } math_abs }, 1, [], Some(String::from_static(&LITERAL_0))).to_any(),)
     };
     static LITERAL_1: StaticString = ascii("default");
     static LITERAL_2: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000001]);
     let _b0: Any = builtin_math_abs.clone();
-    [(String::from_static(&LITERAL_1), Any::call_refs(&_b0, &[&BigInt::from_static(&LITERAL_2).to_any()]))].to_object().to_any()
+    [(String::from_static(&LITERAL_1), _b0.view().call_args(Values::new(&[BigInt::from_static(&LITERAL_2).to_any().view()])))].to_object().to_any()
 }

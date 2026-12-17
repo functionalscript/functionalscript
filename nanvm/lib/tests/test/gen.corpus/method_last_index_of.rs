@@ -4,8 +4,8 @@ use crate::harness::*;
 use nanvm_lib::sign::Sign;
 use nanvm_lib::vm::unstable::f64_any;
 use nanvm_lib::vm::{
-    Array, BigInt, Function, Nullish, Object, StaticAny, StaticArray, StaticBigInt, StaticFunction,
-    StaticObject, StaticString, String, ToAny, Values, ascii, member_functions,
+    Array, BigInt, Nullish, Object, StaticAny, StaticArray, StaticBigInt, StaticFunction,
+    StaticObject, StaticString, String, ToAny, Values, ViewFunction, ascii, member_functions,
 };
 
 const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
@@ -33,7 +33,7 @@ pub fn run() {
     use nanvm_lib::vm::known_strings::VALUE_OF as LITERAL_1;
     static LITERAL_2: StaticString = ascii("()=>1n/0n");
     static LITERAL_3: StaticBigInt = bigint(Sign::Positive, &[]);
-    check("emptyOwnValueOfFrom", || { Any::known_dot({ static VALUE: StaticArray<0> = StaticArray::new([]); Array::from_static(&VALUE).to_any() }, &member_functions::LAST_INDEX_OF).end_call(|| [f64_any(0x3ff0000000000000), { static VALUE: StaticObject<1> = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_2(_self: &Function, _args: Values<'_>) -> Any { BigInt::from_static(&LITERAL_0).to_any() / BigInt::from_static(&LITERAL_3).to_any() } fjs_2 }, length: 0, text: Some(&LITERAL_2) }; StaticObject::new([(&LITERAL_1, StaticAny::function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }]) }, f64_any(0xbff0000000000000));
+    check("emptyOwnValueOfFrom", || { Any::known_dot({ static VALUE: StaticArray<0> = StaticArray::new([]); Array::from_static(&VALUE).to_any() }, &member_functions::LAST_INDEX_OF).end_call(|| [f64_any(0x3ff0000000000000), { static VALUE: StaticObject<1> = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_2(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { BigInt::from_static(&LITERAL_0).to_any() / BigInt::from_static(&LITERAL_3).to_any() } fjs_2 }, length: 0, text: Some(&LITERAL_2) }; StaticObject::new([(&LITERAL_1, StaticAny::function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }]) }, f64_any(0xbff0000000000000));
     check_throws("bigintFrom", || { Any::known_dot({ static VALUE: StaticArray<1> = StaticArray::new([StaticAny::number(f64::from_bits(0x3ff0000000000000))]); Array::from_static(&VALUE).to_any() }, &member_functions::LAST_INDEX_OF).end_call(|| [f64_any(0x3ff0000000000000), BigInt::from_static(&LITERAL_0).to_any()]) });
     static LITERAL_4: StaticString = ascii("abcabc");
     static LITERAL_5: StaticString = ascii("bc");

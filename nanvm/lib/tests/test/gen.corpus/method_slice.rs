@@ -4,8 +4,9 @@ use crate::harness::*;
 use nanvm_lib::sign::Sign;
 use nanvm_lib::vm::unstable::{f64_any, string_any, string_any_utf16};
 use nanvm_lib::vm::{
-    Array, BigInt, Function, Nullish, Object, StaticAny, StaticArray, StaticBigInt, StaticFunction,
-    StaticObject, StaticString, String, ToAny, ToArray, Values, ascii, member_functions,
+    Array, BigInt, Nullish, Object, StaticAny, StaticArray, StaticBigInt, StaticFunction,
+    StaticObject, StaticString, String, ToAny, ToArray, Values, ViewFunction, ascii,
+    member_functions,
 };
 
 const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
@@ -40,7 +41,7 @@ pub fn run() {
     check_throws("bigintEnd", || { Any::known_dot({ static VALUE: StaticArray<1> = StaticArray::new([StaticAny::number(f64::from_bits(0x3ff0000000000000))]); Array::from_static(&VALUE).to_any() }, &member_functions::SLICE).end_call(|| [f64_any(0x0), BigInt::from_static(&LITERAL_3).to_any()]) });
     use nanvm_lib::vm::known_strings::VALUE_OF as LITERAL_4;
     static LITERAL_5: StaticString = ascii("()=>1");
-    check("ownValueOfStart", || { Any::known_dot({ static VALUE: StaticArray<3> = StaticArray::new([StaticAny::number(f64::from_bits(0x3ff0000000000000)), StaticAny::number(f64::from_bits(0x4000000000000000)), StaticAny::number(f64::from_bits(0x4008000000000000))]); Array::from_static(&VALUE).to_any() }, &member_functions::SLICE).end_call(|| [{ static VALUE: StaticObject<1> = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Any { f64_any(0x3ff0000000000000) } fjs_1 }, length: 0, text: Some(&LITERAL_5) }; StaticObject::new([(&LITERAL_4, StaticAny::function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }]) }, [f64_any(0x4000000000000000), f64_any(0x4008000000000000)].to_array().to_any());
+    check("ownValueOfStart", || { Any::known_dot({ static VALUE: StaticArray<3> = StaticArray::new([StaticAny::number(f64::from_bits(0x3ff0000000000000)), StaticAny::number(f64::from_bits(0x4000000000000000)), StaticAny::number(f64::from_bits(0x4008000000000000))]); Array::from_static(&VALUE).to_any() }, &member_functions::SLICE).end_call(|| [{ static VALUE: StaticObject<1> = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_1(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { f64_any(0x3ff0000000000000) } fjs_1 }, length: 0, text: Some(&LITERAL_5) }; StaticObject::new([(&LITERAL_4, StaticAny::function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }]) }, [f64_any(0x4000000000000000), f64_any(0x4008000000000000)].to_array().to_any());
     static LITERAL_6: StaticString = ascii("abcdef");
     check("stringStart", || { Any::known_dot(String::from_static(&LITERAL_6).to_any(), &member_functions::SLICE).end_call(|| [f64_any(0x4000000000000000)]) }, string_any("cdef"));
     check("stringFromTheEnd", || { Any::known_dot(String::from_static(&LITERAL_6).to_any(), &member_functions::SLICE).end_call(|| [f64_any(0xc008000000000000), f64_any(0xbff0000000000000)]) }, string_any("de"));

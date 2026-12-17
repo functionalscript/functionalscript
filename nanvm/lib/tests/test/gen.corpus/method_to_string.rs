@@ -5,7 +5,8 @@ use nanvm_lib::sign::Sign;
 use nanvm_lib::vm::unstable::{f64_any, string_any};
 use nanvm_lib::vm::{
     Array, BigInt, Function, Index, Nullish, Object, StaticAny, StaticArray, StaticBigInt,
-    StaticFunction, StaticObject, StaticString, String, ToAny, Values, ascii, member_functions,
+    StaticFunction, StaticObject, StaticString, String, ToAny, Values, ViewFunction, ascii,
+    member_functions,
 };
 
 const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
@@ -52,10 +53,10 @@ pub fn run() {
     check_throws("null", || { Any::known_dot(Nullish::Null.to_any(), &member_functions::TO_STRING).end_call(|| []) });
     check_throws("undefined", || { Any::known_dot(Nullish::Undefined.to_any(), &member_functions::TO_STRING).end_call(|| []) });
     static LITERAL_8: StaticString = ascii("()=>undefined");
-    check("function", || { Any::known_dot({ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Any { Nullish::Undefined.to_any() } fjs_1 }, length: 0, text: Some(&LITERAL_8) }; Function::from_static(&VALUE).to_any() }, &member_functions::TO_STRING).end_call(|| []) }, string_any("()=>undefined"));
+    check("function", || { Any::known_dot({ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Nullish::Undefined.to_any() } fjs_1 }, length: 0, text: Some(&LITERAL_8) }; Function::from_static(&VALUE).to_any() }, &member_functions::TO_STRING).end_call(|| []) }, string_any("()=>undefined"));
     static LITERAL_9: StaticString = ascii("(...$0)=>$0[0]");
     check("callback", || {
-        Any::known_dot({ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_2(_self: &Function, _args: Values<'_>) -> Any {
+        Any::known_dot({ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_2(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
             let _b92: Any = Any::rest(_args, 0).to_any();
             _b92.view().dot(Index::Element(0)).to_any()
         } fjs_2 }, length: 0, text: Some(&LITERAL_9) }; Function::from_static(&VALUE).to_any() }, &member_functions::TO_STRING).end_call(|| [])

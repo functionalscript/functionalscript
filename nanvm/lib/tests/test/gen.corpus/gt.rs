@@ -5,7 +5,7 @@ use nanvm_lib::sign::Sign;
 use nanvm_lib::vm::unstable::f64_any;
 use nanvm_lib::vm::{
     Array, BigInt, Function, Nullish, Object, StaticAny, StaticArray, StaticBigInt, StaticFunction,
-    StaticObject, StaticString, String, ToAny, Values, ascii,
+    StaticObject, StaticString, String, ToAny, Values, ViewFunction, ascii,
 };
 
 const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
@@ -29,7 +29,7 @@ pub fn run() {
     check("arrayPairGreaterThanFive", || { Any::gt({ static VALUE: StaticArray<2> = StaticArray::new([StaticAny::number(f64::from_bits(0x0)), StaticAny::number(f64::from_bits(0x0))]); Array::from_static(&VALUE).to_any() }, f64_any(0x4014000000000000)) }, false.to_any());
     check("emptyObjectGreaterThanFive", || { Any::gt({ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }, f64_any(0x4014000000000000)) }, false.to_any());
     static LITERAL_2: StaticString = ascii("()=>undefined");
-    check("functionGreaterThanFive", || { Any::gt({ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Any { Nullish::Undefined.to_any() } fjs_1 }, length: 0, text: Some(&LITERAL_2) }; Function::from_static(&VALUE).to_any() }, f64_any(0x4014000000000000)) }, false.to_any());
+    check("functionGreaterThanFive", || { Any::gt({ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Nullish::Undefined.to_any() } fjs_1 }, length: 0, text: Some(&LITERAL_2) }; Function::from_static(&VALUE).to_any() }, f64_any(0x4014000000000000)) }, false.to_any());
     check("threeGreaterThanFive", || { Any::gt(f64_any(0x4008000000000000), f64_any(0x4014000000000000)) }, false.to_any());
     check("fiveGreaterThanThree", || { Any::gt(f64_any(0x4014000000000000), f64_any(0x4008000000000000)) }, true.to_any());
     check("fiveGreaterThanFive", || { Any::gt(f64_any(0x4014000000000000), f64_any(0x4014000000000000)) }, false.to_any());

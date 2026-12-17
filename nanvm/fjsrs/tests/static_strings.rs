@@ -127,7 +127,7 @@ fn static_functions_read_captured_functions_and_self_by_identity() {
 #[test]
 fn native_runtime_shares_its_object_is_builtin() {
     let runtime = native_runtime::runtime();
-    let lookup = || nanvm_lib::vm::unstable::static_read(&runtime, "Object.is");
+    let lookup = || nanvm_lib::vm::unstable::static_read(runtime.view(), "Object.is");
     let is = Function::try_from(lookup()).unwrap();
     assert_eq!(is.clone().to_any(), lookup());
     assert_eq!(
@@ -143,7 +143,13 @@ fn native_runtime_shares_its_object_is_builtin() {
 #[test]
 fn native_dot_creates_fresh_functions_bound_to_the_receiver() {
     let runtime = native_runtime::runtime();
-    let dot = Function::try_from(runtime.dot(String::from_utf8("dot").into()).end()).unwrap();
+    let dot = Function::try_from(
+        runtime
+            .view()
+            .dot_key(String::from_utf8("dot").into())
+            .end(),
+    )
+    .unwrap();
     let bind = |receiver: &str| {
         dot.call(
             [

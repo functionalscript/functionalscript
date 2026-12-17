@@ -34,7 +34,7 @@ pub use instanceof_::Constructor;
 pub use to_json::JsonError;
 
 use crate::vm::{
-    Array, BigInt, Function, Number, Object, String, ToAny,
+    Array, BigInt, Function, Number, Object, String, ToAny, ViewAny,
     dispatch::Dispatch,
     error,
     internal::value::{self, Internal, Type},
@@ -142,19 +142,33 @@ unsafe fn release(v: Internal) {
     }
 }
 
-/// `===`. A number, a string and a bigint are equal by their value. Every
-/// other value is equal to itself alone, and is the same sixteen bytes
-/// wherever it is: `undefined`, `null` and a boolean have nothing else, and
-/// an object, an array and a function are what they point at.
-impl PartialEq for Any {
+impl ViewAny<'_> {
+    /// `===`. A number, a string and a bigint are equal by their value.
+    /// Every other value is equal to itself alone, and is the same sixteen
+    /// bytes wherever it is: `undefined`, `null` and a boolean have nothing
+    /// else, and an object, an array and a function are what they point at.
     #[inline]
-    fn eq(&self, other: &Self) -> bool {
+    pub fn strict_eq(self, other: ViewAny<'_>) -> bool {
         match (self.unpack_ref(), other.type_()) {
             (Ref::Number(a), Type::Number) => f64::from(a) == f64::from_bits(other.0.bits()),
             (Ref::String(a), Type::String) => Some(a) == other.typed_ref(),
             (Ref::BigInt(a), Type::BigInt) => Some(a) == other.typed_ref(),
             _ => self.0.same(other.0),
         }
+    }
+
+    /// `!==`, the negation of [`strict_eq`](Self::strict_eq).
+    #[inline]
+    pub fn strict_ne(self, other: ViewAny<'_>) -> bool {
+        !self.strict_eq(other)
+    }
+}
+
+/// `==` on two values a caller holds is their `===`.
+impl PartialEq for Any {
+    #[inline]
+    fn eq(&self, other: &Self) -> bool {
+        self.view().strict_eq(other.view())
     }
 }
 

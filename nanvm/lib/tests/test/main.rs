@@ -24,7 +24,7 @@ use nanvm_lib::{
     sign::Sign,
     vm::{
         Any, Array, BigInt, Function, Nullish, Number, Object, String, ToAny, ToArray, Values,
-        catch_throw, unstable::strict_eq,
+        ViewFunction, catch_throw, unstable::strict_eq,
     },
 };
 
@@ -179,7 +179,7 @@ fn static_function_call() {
 /// even from the same code and frame, and a clone is the same one.
 #[test]
 fn function_identity() {
-    fn code(_: &Function, _: Values<'_>) -> Any {
+    fn code(_: ViewFunction<'_>, _: Values<'_>) -> Any {
         Nullish::Undefined.to_any()
     }
     let frame: Array = [].to_array();
@@ -188,8 +188,8 @@ fn function_identity() {
     assert_ne!(f, g);
     assert_eq!(f.clone(), f);
     let (f, g) = (f.to_any(), g.to_any());
-    assert_eq!(strict_eq(&f, &g), false.to_any());
-    assert_eq!(strict_eq(&f, &f), true.to_any());
+    assert_eq!(strict_eq(f.view(), g.view()), false.to_any());
+    assert_eq!(strict_eq(f.view(), f.view()), true.to_any());
 }
 
 /// The generated `unary_plus` case only asserts *that* `+0n` throws; the

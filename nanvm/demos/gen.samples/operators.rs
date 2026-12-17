@@ -2,8 +2,8 @@
 
 use nanvm_lib::vm::unstable::f64_any;
 use nanvm_lib::vm::{
-    Any, Function, Index, Object, StaticAny, StaticFunction, StaticObject, StaticString, String,
-    ToAny, ToArray, Values, ascii,
+    Any, Index, Object, StaticAny, StaticFunction, StaticObject, StaticString, String, ToAny,
+    ToArray, Values, ViewFunction, ascii,
 };
 
 #[rustfmt::skip]
@@ -13,8 +13,8 @@ pub fn module() -> Any {
     static LITERAL_1: StaticString = ascii("(...$0)=>[$0[0]+2*3,7%$0[0],2**$0[0],~$0[0],!$0[0],typeof $0[0],$0[0]>1?\"big\":\"small\"]");
     static LITERAL_2: StaticString = ascii("big");
     static LITERAL_3: StaticString = ascii("small");
-    { static VALUE: StaticObject<1> = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_18(_self: &Function, _args: Values<'_>) -> Any {
+    { static VALUE: StaticObject<1> = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_18(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
         let _b972: Any = Any::rest(_args, 0).to_any();
-        [_b972.view().dot(Index::Element(0)).to_any() + (f64_any(0x4000000000000000) * f64_any(0x4008000000000000)), f64_any(0x401c000000000000) % _b972.view().dot(Index::Element(0)).to_any(), Any::pow(f64_any(0x4000000000000000), _b972.view().dot(Index::Element(0)).to_any()), Any::bitwise_not(_b972.view().dot(Index::Element(0)).to_any()), <&Any as core::ops::Not>::not(&_b972.view().dot(Index::Element(0)).lend()), Any::typeof_(&_b972.view().dot(Index::Element(0)).lend()), if Any::to_boolean(&Any::gt(_b972.view().dot(Index::Element(0)).to_any(), f64_any(0x3ff0000000000000))) { String::from_static(&LITERAL_2).to_any() } else { String::from_static(&LITERAL_3).to_any() }].to_array().to_any()
+        [_b972.view().dot(Index::Element(0)).to_any() + (f64_any(0x4000000000000000) * f64_any(0x4008000000000000)), f64_any(0x401c000000000000) % _b972.view().dot(Index::Element(0)).to_any(), Any::pow(f64_any(0x4000000000000000), _b972.view().dot(Index::Element(0)).to_any()), Any::bitwise_not(_b972.view().dot(Index::Element(0)).to_any()), core::ops::Not::not(_b972.view().dot(Index::Element(0))), _b972.view().dot(Index::Element(0)).typeof_(), if Any::gt(_b972.view().dot(Index::Element(0)).to_any(), f64_any(0x3ff0000000000000)).view().to_boolean() { String::from_static(&LITERAL_2).to_any() } else { String::from_static(&LITERAL_3).to_any() }].to_array().to_any()
     } fjs_18 }, length: 0, text: Some(&LITERAL_1) }; StaticObject::new([(&LITERAL_0, StaticAny::function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }
 }

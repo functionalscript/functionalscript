@@ -70,8 +70,8 @@ export const proof = {
     itemTagged: () => {
         const given = /** @type {Exp} */ (['=>', 1, [], ['arg', 0]])
         const { lines, uses } = unwrap(itemTagged('runtime', e => e === given ? 'function id() { [native code] }' : undefined, null)(['{}', [[':', 'id', given]]]))
-        assertEq(lines.map(untagged).join('\n'), "#[rustfmt::skip]\n#[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]\npub fn runtime() -> Any {\n    static LITERAL_0: StaticString = ascii(\"id\");\n    static LITERAL_1: StaticString = ascii(\"function id() { [native code] }\");\n    { static VALUE: StaticObject<1> = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Any { Any::argument(_args, 0) } fjs_1 }, length: 1, text: Some(&LITERAL_1) }; StaticObject::new([(&LITERAL_0, StaticAny::function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }\n}")
-        assertEq(uses.vm.join(), "Function,Object,StaticAny,StaticFunction,StaticObject,StaticString,ToAny,Values,ascii")
+        assertEq(lines.map(untagged).join('\n'), "#[rustfmt::skip]\n#[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]\npub fn runtime() -> Any {\n    static LITERAL_0: StaticString = ascii(\"id\");\n    static LITERAL_1: StaticString = ascii(\"function id() { [native code] }\");\n    { static VALUE: StaticObject<1> = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_1(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::argument(_args, 0) } fjs_1 }, length: 1, text: Some(&LITERAL_1) }; StaticObject::new([(&LITERAL_0, StaticAny::function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }\n}")
+        assertEq(uses.vm.join(), "Object,StaticAny,StaticFunction,StaticObject,StaticString,ToAny,Values,ViewFunction,ascii")
         assertEq(uses.unstable.join(), '')
         // a module takes no parameter, and one that reaches a built-in —
         // a static read, a member call — is refused without its runtime
@@ -98,7 +98,7 @@ export const proof = {
         const given = ['=>', 0, [], 'a']
         const runtime = unwrap(bundle(undefined, [[given, 'provided', 'make()']])(['{}', [[':', 'k', given], [':', 'a', 'a']]]))
         const { lines, uses } = unwrap(item('module', undefined, 'runtime', [], runtime)(['[]', ['a', 'k', ['Object.is']]]))
-        assertEq(lines.join('\n'), '#[rustfmt::skip]\n#[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]\n#[allow(unused_variables)]\npub fn module() -> Any {\n    let provided: Any = make();\n    static LITERAL_0: StaticString = ascii("k");\n    static LITERAL_1: StaticString = ascii("a");\n    let runtime: Any = {\n        [(String::from_static(&LITERAL_0), provided.clone()), (String::from_static(&LITERAL_1), String::from_static(&LITERAL_1).to_any())].to_object().to_any()\n    };\n    use nanvm_lib::vm::known_strings::STATIC as LITERAL_2;\n    static LITERAL_3: StaticString = ascii("Object.is");\n    [String::from_static(&LITERAL_1).to_any(), String::from_static(&LITERAL_0).to_any(), static_read_keys(&runtime, String::from_static(&LITERAL_2), String::from_static(&LITERAL_3))].to_array().to_any()\n}')
+        assertEq(lines.join('\n'), '#[rustfmt::skip]\n#[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]\n#[allow(unused_variables)]\npub fn module() -> Any {\n    let provided: Any = make();\n    static LITERAL_0: StaticString = ascii("k");\n    static LITERAL_1: StaticString = ascii("a");\n    let runtime: Any = {\n        [(String::from_static(&LITERAL_0), provided.clone()), (String::from_static(&LITERAL_1), String::from_static(&LITERAL_1).to_any())].to_object().to_any()\n    };\n    use nanvm_lib::vm::known_strings::STATIC as LITERAL_2;\n    static LITERAL_3: StaticString = ascii("Object.is");\n    [String::from_static(&LITERAL_1).to_any(), String::from_static(&LITERAL_0).to_any(), static_read_keys(runtime.view(), String::from_static(&LITERAL_2), String::from_static(&LITERAL_3))].to_array().to_any()\n}')
         assertStructurallySame(uses, { vm: ['StaticString', 'String', 'ToAny', 'ToArray', 'ToObject', 'ascii'], unstable: ['static_read_keys'] })
         // A body may not read the runtime it builds, and says so; one with no bundle builds none.
         const none = unwrap(bundle(undefined, [])(['{}', []]))
@@ -127,7 +127,7 @@ export const proof = {
         const shared = ['[]', []]
         // a node of two scopes is written in each
         const result = assertOk(toRust(['[]', [shared, ['=>', 0, [], shared]]]))
-        assert(result.includes("static ITEM_0: StaticArray<0> = StaticArray::new([]); static ITEM_1: StaticFunction = StaticFunction { code: { fn fjs_2(_self: &Function, _args: Values<'_>) -> Any { Array::default().to_any() } fjs_2 }"), result)
+        assert(result.includes("static ITEM_0: StaticArray<0> = StaticArray::new([]); static ITEM_1: StaticFunction = StaticFunction { code: { fn fjs_2(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Array::default().to_any() } fjs_2 }"), result)
     },
     throw: {
         invalidLength: [-0, -1, 0.5, NaN, Infinity].map(length => () => generate(['=>', length, [], 1])),
@@ -157,7 +157,7 @@ export const proof = {
     generatePropertyAccess: () => {
         /** @type {Exp} */
         const root = ['.', ['{}', [[':', 'a', 'x']]], 'a']
-        assertEq(generate(root), '// @generated by `fjs compile`. Do not edit: recompile the source module instead.\n\nuse nanvm_lib::vm::{Any, Index, Object, StaticAny, StaticObject, StaticString, ToAny, ascii};\n\n#[rustfmt::skip]\n#[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]\npub fn module() -> Any {\n    static LITERAL_0: StaticString = ascii("a");\n    static LITERAL_1: StaticString = ascii("x");\n    Any::dot_index(&{ static VALUE: StaticObject<1> = StaticObject::new([(&LITERAL_0, StaticAny::string(&LITERAL_1))]); Object::from_static(&VALUE).to_any() }, Index::String(&LITERAL_0)).end()\n}\n')
+        assertEq(generate(root), '// @generated by `fjs compile`. Do not edit: recompile the source module instead.\n\nuse nanvm_lib::vm::{Any, Index, Object, StaticAny, StaticObject, StaticString, ToAny, ascii};\n\n#[rustfmt::skip]\n#[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]\npub fn module() -> Any {\n    static LITERAL_0: StaticString = ascii("a");\n    static LITERAL_1: StaticString = ascii("x");\n    ({ static VALUE: StaticObject<1> = StaticObject::new([(&LITERAL_0, StaticAny::string(&LITERAL_1))]); Object::from_static(&VALUE).to_any() }).view().dot_index(Index::String(&LITERAL_0)).end()\n}\n')
     },
     /**
      * A two-level chain completes the inner read before attempting
@@ -166,7 +166,7 @@ export const proof = {
     generatePropertyChain: () => {
         /** @type {Exp} */
         const root = ['.', ['.', ['{}', [[':', 'a', ['{}', [[':', 'b', 1]]]]]], 'a'], 'b']
-        assertEq(generate(root), '// @generated by `fjs compile`. Do not edit: recompile the source module instead.\n\nuse nanvm_lib::vm::{Any, Index, Object, StaticAny, StaticObject, StaticString, ToAny, ascii};\n\n#[rustfmt::skip]\n#[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]\npub fn module() -> Any {\n    static LITERAL_0: StaticString = ascii("a");\n    static LITERAL_1: StaticString = ascii("b");\n    Any::dot_index(&Any::dot_index(&{ static VALUE: StaticObject<1> = { static ITEM_0: StaticObject<1> = StaticObject::new([(&LITERAL_1, StaticAny::number(f64::from_bits(0x3ff0000000000000)))]); StaticObject::new([(&LITERAL_0, StaticAny::object(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }, Index::String(&LITERAL_0)).end(), Index::String(&LITERAL_1)).end()\n}\n')
+        assertEq(generate(root), '// @generated by `fjs compile`. Do not edit: recompile the source module instead.\n\nuse nanvm_lib::vm::{Any, Index, Object, StaticAny, StaticObject, StaticString, ToAny, ascii};\n\n#[rustfmt::skip]\n#[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]\npub fn module() -> Any {\n    static LITERAL_0: StaticString = ascii("a");\n    static LITERAL_1: StaticString = ascii("b");\n    ({ static VALUE: StaticObject<1> = { static ITEM_0: StaticObject<1> = StaticObject::new([(&LITERAL_1, StaticAny::number(f64::from_bits(0x3ff0000000000000)))]); StaticObject::new([(&LITERAL_0, StaticAny::object(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }).view().dot_index(Index::String(&LITERAL_0)).end().view().dot_index(Index::String(&LITERAL_1)).end()\n}\n')
     },
     /** A constant default export needs no bindings, one literal, one import. */
     generateConstant: () => {
@@ -194,7 +194,7 @@ export const proof = {
     undefinedFunctionValue: () => {
         const code = assertOk(analysis(['=>', 0, [], ['undefined']]))
         const value = toEdag(assertOk(memo(code)({ args: [] })))
-        assertEq(assertOk(toRust(value)), "// @generated by `fjs compile`. Do not edit: recompile the source module instead.\n\nuse nanvm_lib::vm::{Any, Function, Nullish, StaticFunction, StaticString, ToAny, Values, ascii};\n\n#[rustfmt::skip]\n#[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]\npub fn module() -> Any {\n    static LITERAL_0: StaticString = ascii(\"()=>undefined\");\n    { static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Any { Nullish::Undefined.to_any() } fjs_1 }, length: 0, text: Some(&LITERAL_0) }; Function::from_static(&VALUE).to_any() }\n}\n")
+        assertEq(assertOk(toRust(value)), "// @generated by `fjs compile`. Do not edit: recompile the source module instead.\n\nuse nanvm_lib::vm::{\n    Any, Function, Nullish, StaticFunction, StaticString, ToAny, Values, ViewFunction, ascii,\n};\n\n#[rustfmt::skip]\n#[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]\npub fn module() -> Any {\n    static LITERAL_0: StaticString = ascii(\"()=>undefined\");\n    { static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Nullish::Undefined.to_any() } fjs_1 }, length: 0, text: Some(&LITERAL_0) }; Function::from_static(&VALUE).to_any() }\n}\n")
     },
     /**
      * A module holds the compiled function in a descriptor: `const f = (...a) => a[0]; export default f(41);`,
@@ -204,7 +204,7 @@ export const proof = {
     generateFunctionCall: () => {
         /** @type {Exp} */
         const root = ['()', ['=>', 0, [], ['.', ['rest'], 0]], [41]]
-        assertEq(generate(root), "// @generated by `fjs compile`. Do not edit: recompile the source module instead.\n\nuse nanvm_lib::vm::unstable::f64_any;\nuse nanvm_lib::vm::{Any, Function, Index, StaticFunction, StaticString, ToAny, Values, ascii};\n\n#[rustfmt::skip]\n#[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]\npub fn module() -> Any {\n    static LITERAL_0: StaticString = ascii(\"(...$0)=>$0[0]\");\n    static FUNCTION_2: StaticFunction = StaticFunction { code: { fn fjs_2(_self: &Function, _args: Values<'_>) -> Any {\n        let _b92: Any = Any::rest(_args, 0).to_any();\n        _b92.view().dot(Index::Element(0)).to_any()\n    } fjs_2 }, length: 0, text: Some(&LITERAL_0) };\n    let _b2: Any = Function::from_static(&FUNCTION_2).to_any();\n    Any::call_refs(&_b2, &[&f64_any(0x4044800000000000)])\n}\n")
+        assertEq(generate(root), "// @generated by `fjs compile`. Do not edit: recompile the source module instead.\n\nuse nanvm_lib::vm::unstable::f64_any;\nuse nanvm_lib::vm::{\n    Any, Function, Index, StaticFunction, StaticString, ToAny, Values, ViewFunction, ascii,\n};\n\n#[rustfmt::skip]\n#[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]\npub fn module() -> Any {\n    static LITERAL_0: StaticString = ascii(\"(...$0)=>$0[0]\");\n    static FUNCTION_2: StaticFunction = StaticFunction { code: { fn fjs_2(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {\n        let _b92: Any = Any::rest(_args, 0).to_any();\n        _b92.view().dot(Index::Element(0)).to_any()\n    } fjs_2 }, length: 0, text: Some(&LITERAL_0) };\n    let _b2: Any = Function::from_static(&FUNCTION_2).to_any();\n    _b2.view().call_args(Values::new(&[f64_any(0x4044800000000000).view()]))\n}\n")
     },
     /**
      * A function whose body binds a temporary of its own — `const f =
@@ -216,7 +216,7 @@ export const proof = {
     generateFunctionScope: () => {
         /** @type {Exp} */
         const first = ['.', ['rest'], 0]
-        assertEq(generate(['()', ['=>', 0, [], ['[]', [first, first]]], [1]]), "// @generated by `fjs compile`. Do not edit: recompile the source module instead.\n\nuse nanvm_lib::vm::unstable::f64_any;\nuse nanvm_lib::vm::{\n    Any, Function, Index, StaticFunction, StaticString, ToAny, ToArray, Values, ViewAny, ascii,\n};\n\n#[rustfmt::skip]\n#[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]\npub fn module() -> Any {\n    static LITERAL_0: StaticString = ascii(\"(...$0)=>{const $1=$0[0];return [$1,$1];}\");\n    static FUNCTION_3: StaticFunction = StaticFunction { code: { fn fjs_3(_self: &Function, _args: Values<'_>) -> Any {\n        let _b132: Any = Any::rest(_args, 0).to_any();\n        let _b1: ViewAny<'_> = _b132.view().dot(Index::Element(0));\n        [_b1.to_any(), _b1.to_any()].to_array().to_any()\n    } fjs_3 }, length: 0, text: Some(&LITERAL_0) };\n    let _b3: Any = Function::from_static(&FUNCTION_3).to_any();\n    Any::call_refs(&_b3, &[&f64_any(0x3ff0000000000000)])\n}\n")
+        assertEq(generate(['()', ['=>', 0, [], ['[]', [first, first]]], [1]]), "// @generated by `fjs compile`. Do not edit: recompile the source module instead.\n\nuse nanvm_lib::vm::unstable::f64_any;\nuse nanvm_lib::vm::{\n    Any, Function, Index, StaticFunction, StaticString, ToAny, ToArray, Values, ViewAny,\n    ViewFunction, ascii,\n};\n\n#[rustfmt::skip]\n#[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]\npub fn module() -> Any {\n    static LITERAL_0: StaticString = ascii(\"(...$0)=>{const $1=$0[0];return [$1,$1];}\");\n    static FUNCTION_3: StaticFunction = StaticFunction { code: { fn fjs_3(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {\n        let _b132: Any = Any::rest(_args, 0).to_any();\n        let _b1: ViewAny<'_> = _b132.view().dot(Index::Element(0));\n        [_b1.to_any(), _b1.to_any()].to_array().to_any()\n    } fjs_3 }, length: 0, text: Some(&LITERAL_0) };\n    let _b3: Any = Function::from_static(&FUNCTION_3).to_any();\n    _b3.view().call_args(Values::new(&[f64_any(0x3ff0000000000000).view()]))\n}\n")
     },
     /**
      * One function called twice is one shared node — `const f`, referenced
@@ -227,7 +227,7 @@ export const proof = {
     generateSharedFunction: () => {
         /** @type {Exp} */
         const f = ['=>', 0, [], ['rest']]
-        assertEq(generate(['[]', [['()', f, [1]], ['()', f, [2]]]]), "// @generated by `fjs compile`. Do not edit: recompile the source module instead.\n\nuse nanvm_lib::vm::unstable::f64_any;\nuse nanvm_lib::vm::{Any, Function, StaticFunction, StaticString, ToAny, ToArray, Values, ascii};\n\n#[rustfmt::skip]\n#[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]\npub fn module() -> Any {\n    static LITERAL_0: StaticString = ascii(\"(...$0)=>$0\");\n    static FUNCTION_1: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Any {\n        let _b58: Any = Any::rest(_args, 0).to_any();\n        _b58.clone()\n    } fjs_1 }, length: 0, text: Some(&LITERAL_0) };\n    let _b1: Any = Function::from_static(&FUNCTION_1).to_any();\n    [Any::call_refs(&_b1, &[&f64_any(0x3ff0000000000000)]), Any::call_refs(&_b1, &[&f64_any(0x4000000000000000)])].to_array().to_any()\n}\n")
+        assertEq(generate(['[]', [['()', f, [1]], ['()', f, [2]]]]), "// @generated by `fjs compile`. Do not edit: recompile the source module instead.\n\nuse nanvm_lib::vm::unstable::f64_any;\nuse nanvm_lib::vm::{\n    Any, Function, StaticFunction, StaticString, ToAny, ToArray, Values, ViewFunction, ascii,\n};\n\n#[rustfmt::skip]\n#[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]\npub fn module() -> Any {\n    static LITERAL_0: StaticString = ascii(\"(...$0)=>$0\");\n    static FUNCTION_1: StaticFunction = StaticFunction { code: { fn fjs_1(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {\n        let _b58: Any = Any::rest(_args, 0).to_any();\n        _b58.clone()\n    } fjs_1 }, length: 0, text: Some(&LITERAL_0) };\n    let _b1: Any = Function::from_static(&FUNCTION_1).to_any();\n    [_b1.view().call_args(Values::new(&[f64_any(0x3ff0000000000000).view()])), _b1.view().call_args(Values::new(&[f64_any(0x4000000000000000).view()]))].to_array().to_any()\n}\n")
     },
     /**
      * A string literal spelling a marker — the name of a helper, an
@@ -277,7 +277,7 @@ export const proof = {
          */
         argumentsPastLength: () => {
             const result = assertOk(toRust(['=>', 1, [], ['arg', 1]]))
-            assert(result.includes("{ fn fjs_1(_self: &Function, _args: Values<'_>) -> Any { Any::argument(_args, 1) } fjs_1 }, length: 1, text: Some(&LITERAL_0) }"), result)
+            assert(result.includes("{ fn fjs_1(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::argument(_args, 1) } fjs_1 }, length: 1, text: Some(&LITERAL_0) }"), result)
             assert(result.includes('static LITERAL_0: StaticString = ascii("($0,$1=undefined)=>$1");'), result)
             assert(!result.includes('Any::rest('), result)
             for (const e of /** @type {readonly Exp[]} */ ([
@@ -330,7 +330,7 @@ export const proof = {
          * the selected arm is evaluated, and each arm supplies its value.
          */
         conditional: () => {
-            assertStructurallySame(toRust(['?:', true, 1, ['/', 1n, 0n]]), ['ok','// @generated by `fjs compile`. Do not edit: recompile the source module instead.\n\nuse nanvm_lib::sign::Sign;\nuse nanvm_lib::vm::unstable::f64_any;\nuse nanvm_lib::vm::{Any, BigInt, StaticBigInt, ToAny};\n\nconst fn bigint(sign: Sign, words: &\'static [u64]) -> StaticBigInt {\n    // SAFETY: this generated program declares one descriptor for each literal value.\n    unsafe { nanvm_lib::vm::bigint(sign, words) }\n}\n\n#[rustfmt::skip]\n#[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]\npub fn module() -> Any {\n    static LITERAL_0: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000001]);\n    static LITERAL_1: StaticBigInt = bigint(Sign::Positive, &[]);\n    if Any::to_boolean(&true.to_any()) { f64_any(0x3ff0000000000000) } else { BigInt::from_static(&LITERAL_0).to_any() / BigInt::from_static(&LITERAL_1).to_any() }\n}\n'])
+            assertStructurallySame(toRust(['?:', true, 1, ['/', 1n, 0n]]), ['ok','// @generated by `fjs compile`. Do not edit: recompile the source module instead.\n\nuse nanvm_lib::sign::Sign;\nuse nanvm_lib::vm::unstable::f64_any;\nuse nanvm_lib::vm::{Any, BigInt, StaticBigInt, ToAny};\n\nconst fn bigint(sign: Sign, words: &\'static [u64]) -> StaticBigInt {\n    // SAFETY: this generated program declares one descriptor for each literal value.\n    unsafe { nanvm_lib::vm::bigint(sign, words) }\n}\n\n#[rustfmt::skip]\n#[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]\npub fn module() -> Any {\n    static LITERAL_0: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000001]);\n    static LITERAL_1: StaticBigInt = bigint(Sign::Positive, &[]);\n    if true.to_any().view().to_boolean() { f64_any(0x3ff0000000000000) } else { BigInt::from_static(&LITERAL_0).to_any() / BigInt::from_static(&LITERAL_1).to_any() }\n}\n'])
         },
         /**
          * A `const` reached eagerly once and lazily once — `const c = [];
@@ -357,7 +357,7 @@ export const proof = {
             const boom = ['/', 1n, 0n]
             const owned = toRust(['?:', true, 1, ['[]', [boom, boom]]])
             assertEq(owned[0], 'ok')
-            assert(owned[1].includes('    if Any::to_boolean(&true.to_any()) { f64_any(0x3ff0000000000000) } else {\n        let _b0: Any = BigInt::from_static(&LITERAL_0).to_any() / BigInt::from_static(&LITERAL_1).to_any();\n        [_b0.clone(), _b0.clone()].to_array().to_any()\n    }'), owned)
+            assert(owned[1].includes('    if true.to_any().view().to_boolean() { f64_any(0x3ff0000000000000) } else {\n        let _b0: Any = BigInt::from_static(&LITERAL_0).to_any() / BigInt::from_static(&LITERAL_1).to_any();\n        [_b0.clone(), _b0.clone()].to_array().to_any()\n    }'), owned)
             assertStructurallySame(
                 toRust(['[]', [['&&', true, boom], ['&&', false, boom]]]),
                 ['ok','// @generated by `fjs compile`. Do not edit: recompile the source module instead.\n\nuse nanvm_lib::sign::Sign;\nuse nanvm_lib::vm::{Any, BigInt, StaticBigInt, ToAny, ToArray};\n\nconst fn bigint(sign: Sign, words: &\'static [u64]) -> StaticBigInt {\n    // SAFETY: this generated program declares one descriptor for each literal value.\n    unsafe { nanvm_lib::vm::bigint(sign, words) }\n}\n\n#[rustfmt::skip]\n#[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]\npub fn module() -> Any {\n    static LITERAL_0: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000001]);\n    static LITERAL_1: StaticBigInt = bigint(Sign::Positive, &[]);\n    [Any::logical_and(true.to_any(), || BigInt::from_static(&LITERAL_0).to_any() / BigInt::from_static(&LITERAL_1).to_any()), Any::logical_and(false.to_any(), || BigInt::from_static(&LITERAL_0).to_any() / BigInt::from_static(&LITERAL_1).to_any())].to_array().to_any()\n}\n'])

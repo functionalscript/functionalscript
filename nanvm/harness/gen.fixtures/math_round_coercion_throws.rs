@@ -3,7 +3,7 @@
 use nanvm_lib::vm::unstable::{f64_any, strict_eq};
 use nanvm_lib::vm::{
     Any, Function, Object, StaticAny, StaticFunction, StaticObject, StaticString, String, ToAny,
-    ToObject, Values, ascii,
+    ToObject, Values, ViewFunction, ascii,
 };
 
 #[rustfmt::skip]
@@ -13,13 +13,13 @@ pub fn module() -> Any {
     static LITERAL_0: StaticString = ascii("function floor() { [native code] }");
     static LITERAL_1: StaticString = ascii("function round() { [native code] }");
     let (runtime, builtin_math_round) = {
-        let _b4: Any = Function::function_with_text({ fn math_floor(_self: &Function, _args: Values<'_>) -> Any { Any::argument(_args, 0).to_number().floor().to_any() } math_floor }, 1, [], Some(String::from_static(&LITERAL_0))).to_any();
-        ({ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }, Function::function_with_text({ fn fjs_18(_self: &Function, _args: Values<'_>) -> Any {
-            let _frame = Function::frame(_self);
+        let _b4: Any = Function::function_with_text({ fn math_floor(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::argument(_args, 0).to_number().floor().to_any() } math_floor }, 1, [], Some(String::from_static(&LITERAL_0))).to_any();
+        ({ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }, Function::function_with_text({ fn fjs_18(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
+            let _frame = _self.frame();
             let _b7: Any = Any::argument(_args, 0) - f64_any(0x0);
-            let _b9: Any = Any::call_refs(&_frame.lend(0), &[&_b7]);
-            let _b13: Any = if Any::to_boolean(&Any::ge(_b7.clone() - _b9.clone(), f64_any(0x3fe0000000000000))) { _b9.clone() + f64_any(0x3ff0000000000000) } else { _b9.clone() };
-            if Any::to_boolean(&Any::logical_and(strict_eq(&_b13, &f64_any(0x0)), || Any::lt(_b7.clone(), f64_any(0x0)))) { f64_any(0x8000000000000000) } else { _b13.clone() }
+            let _b9: Any = _frame.view(0).call_args(Values::new(&[_b7.view()]));
+            let _b13: Any = if Any::ge(_b7.clone() - _b9.clone(), f64_any(0x3fe0000000000000)).view().to_boolean() { _b9.clone() + f64_any(0x3ff0000000000000) } else { _b9.clone() };
+            if Any::logical_and(strict_eq(_b13.view(), f64_any(0x0).view()), || Any::lt(_b7.clone(), f64_any(0x0))).view().to_boolean() { f64_any(0x8000000000000000) } else { _b13.clone() }
         } fjs_18 }, 1, [_b4.clone()], Some(String::from_static(&LITERAL_1))).to_any(),)
     };
     static LITERAL_2: StaticString = ascii("default");
@@ -30,5 +30,5 @@ pub fn module() -> Any {
     static LITERAL_7: StaticString = ascii("()=>\"4\"");
     static LITERAL_8: StaticString = ascii("4");
     let _b0: Any = builtin_math_round.clone();
-    [(String::from_static(&LITERAL_2), Any::call_refs(&_b0.clone(), &[&{ static VALUE: StaticObject<2> = { static ITEM_1: StaticFunction = StaticFunction { code: { fn fjs_3(_self: &Function, _args: Values<'_>) -> Any { String::from_static(&LITERAL_8).to_any() } fjs_3 }, length: 0, text: Some(&LITERAL_7) }; static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_2(_self: &Function, _args: Values<'_>) -> Any { Any::throw(String::from_static(&LITERAL_5).to_any()) } fjs_2 }, length: 0, text: Some(&LITERAL_4) }; StaticObject::new([(&LITERAL_3, StaticAny::function(&ITEM_0)), (&LITERAL_6, StaticAny::function(&ITEM_1))]) }; Object::from_static(&VALUE).to_any() }]))].to_object().to_any()
+    [(String::from_static(&LITERAL_2), _b0.clone().view().call_args(Values::new(&[({ static VALUE: StaticObject<2> = { static ITEM_1: StaticFunction = StaticFunction { code: { fn fjs_3(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { String::from_static(&LITERAL_8).to_any() } fjs_3 }, length: 0, text: Some(&LITERAL_7) }; static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_2(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::throw(String::from_static(&LITERAL_5).to_any()) } fjs_2 }, length: 0, text: Some(&LITERAL_4) }; StaticObject::new([(&LITERAL_3, StaticAny::function(&ITEM_0)), (&LITERAL_6, StaticAny::function(&ITEM_1))]) }; Object::from_static(&VALUE).to_any() }).view()])))].to_object().to_any()
 }

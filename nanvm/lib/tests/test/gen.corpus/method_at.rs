@@ -4,8 +4,9 @@ use crate::harness::*;
 use nanvm_lib::sign::Sign;
 use nanvm_lib::vm::unstable::{f64_any, string_any, string_any_utf16};
 use nanvm_lib::vm::{
-    Array, BigInt, Function, Nullish, Object, StaticAny, StaticArray, StaticBigInt, StaticFunction,
-    StaticObject, StaticString, String, ToAny, ToArray, Values, ascii, member_functions,
+    Array, BigInt, Nullish, Object, StaticAny, StaticArray, StaticBigInt, StaticFunction,
+    StaticObject, StaticString, String, ToAny, ToArray, Values, ViewFunction, ascii,
+    member_functions,
 };
 
 const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
@@ -44,7 +45,7 @@ pub fn run() {
     check_throws("number", || { Any::known_dot(f64_any(0x3ff0000000000000), &member_functions::AT).end_call(|| [f64_any(0x0)]) });
     use nanvm_lib::vm::known_strings::AT as LITERAL_2;
     static LITERAL_3: StaticString = ascii("()=>undefined");
-    check("ownProperty", || { Any::known_dot({ static VALUE: StaticObject<1> = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Any { Nullish::Undefined.to_any() } fjs_1 }, length: 0, text: Some(&LITERAL_3) }; StaticObject::new([(&LITERAL_2, StaticAny::function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }, &member_functions::AT).end_call(|| [f64_any(0x0)]) }, Nullish::Undefined.to_any());
+    check("ownProperty", || { Any::known_dot({ static VALUE: StaticObject<1> = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_1(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Nullish::Undefined.to_any() } fjs_1 }, length: 0, text: Some(&LITERAL_3) }; StaticObject::new([(&LITERAL_2, StaticAny::function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }, &member_functions::AT).end_call(|| [f64_any(0x0)]) }, Nullish::Undefined.to_any());
     static LITERAL_4: StaticString = ascii("abc");
     check("stringFirst", || { Any::known_dot(String::from_static(&LITERAL_4).to_any(), &member_functions::AT).end_call(|| [f64_any(0x0)]) }, string_any("a"));
     check("stringFromTheEnd", || { Any::known_dot(String::from_static(&LITERAL_4).to_any(), &member_functions::AT).end_call(|| [f64_any(0xbff0000000000000)]) }, string_any("c"));

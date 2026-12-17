@@ -2,7 +2,7 @@
 
 use nanvm_lib::vm::{
     Any, Array, Function, Index, Nullish, Object, StaticAny, StaticFunction, StaticObject,
-    StaticString, String, ToAny, ToArray, ToObject, Values, ascii,
+    StaticString, String, ToAny, ToArray, ToObject, Values, ViewFunction, ascii,
 };
 
 #[rustfmt::skip]
@@ -12,14 +12,14 @@ pub fn module() -> Any {
     static LITERAL_0: StaticString = ascii("Boolean");
     static LITERAL_1: StaticString = ascii("($0)=>!!$0");
     let runtime: Any = {
-        { static VALUE: StaticObject<1> = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_3(_self: &Function, _args: Values<'_>) -> Any { <&Any as core::ops::Not>::not(&<&Any as core::ops::Not>::not(&Any::lend_argument(_args, 0))) } fjs_3 }, length: 1, text: Some(&LITERAL_1) }; StaticObject::new([(&LITERAL_0, StaticAny::function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }
+        { static VALUE: StaticObject<1> = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_3(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { core::ops::Not::not(core::ops::Not::not(Any::view_argument(_args, 0)).view()) } fjs_3 }, length: 1, text: Some(&LITERAL_1) }; StaticObject::new([(&LITERAL_0, StaticAny::function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }
     };
     static LITERAL_2: StaticString = ascii("default");
     static LITERAL_3: StaticString = ascii("(...$0)=>[Boolean($0[0]),Boolean(undefined),Boolean(\"false\"),Boolean([]),Boolean({})]");
     use nanvm_lib::vm::known_strings::FALSE as LITERAL_4;
-    [(String::from_static(&LITERAL_2), Function::function_with_text({ fn fjs_11(_self: &Function, _args: Values<'_>) -> Any {
-        let _frame = Function::frame(_self);
+    [(String::from_static(&LITERAL_2), Function::function_with_text({ fn fjs_11(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
+        let _frame = _self.frame();
         let _b524: Any = Any::rest(_args, 0).to_any();
-        [{ let (boolean_value, boolean_body) = (_b524.view().dot(Index::Element(0)).to_any(), Any::dot_index(&_frame.lend(0), Index::String(&LITERAL_0)).end()); Any::call(&boolean_body, [boolean_value].to_array().to_any()) }, { let (boolean_value, boolean_body) = (Nullish::Undefined.to_any(), Any::dot_index(&_frame.lend(0), Index::String(&LITERAL_0)).end()); Any::call(&boolean_body, [boolean_value].to_array().to_any()) }, { let (boolean_value, boolean_body) = (String::from_static(&LITERAL_4).to_any(), Any::dot_index(&_frame.lend(0), Index::String(&LITERAL_0)).end()); Any::call(&boolean_body, [boolean_value].to_array().to_any()) }, { let (boolean_value, boolean_body) = (Array::default().to_any(), Any::dot_index(&_frame.lend(0), Index::String(&LITERAL_0)).end()); Any::call(&boolean_body, [boolean_value].to_array().to_any()) }, { let (boolean_value, boolean_body) = (Object::default().to_any(), Any::dot_index(&_frame.lend(0), Index::String(&LITERAL_0)).end()); Any::call(&boolean_body, [boolean_value].to_array().to_any()) }].to_array().to_any()
+        [{ let (boolean_value, boolean_body) = (_b524.view().dot(Index::Element(0)).to_any(), _frame.view(0).dot_index(Index::String(&LITERAL_0)).end()); boolean_body.view().call([boolean_value].to_array().to_any()) }, { let (boolean_value, boolean_body) = (Nullish::Undefined.to_any(), _frame.view(0).dot_index(Index::String(&LITERAL_0)).end()); boolean_body.view().call([boolean_value].to_array().to_any()) }, { let (boolean_value, boolean_body) = (String::from_static(&LITERAL_4).to_any(), _frame.view(0).dot_index(Index::String(&LITERAL_0)).end()); boolean_body.view().call([boolean_value].to_array().to_any()) }, { let (boolean_value, boolean_body) = (Array::default().to_any(), _frame.view(0).dot_index(Index::String(&LITERAL_0)).end()); boolean_body.view().call([boolean_value].to_array().to_any()) }, { let (boolean_value, boolean_body) = (Object::default().to_any(), _frame.view(0).dot_index(Index::String(&LITERAL_0)).end()); boolean_body.view().call([boolean_value].to_array().to_any()) }].to_array().to_any()
     } fjs_11 }, 0, [runtime.clone()], Some(String::from_static(&LITERAL_3))).to_any())].to_object().to_any()
 }

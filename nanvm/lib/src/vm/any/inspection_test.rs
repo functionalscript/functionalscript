@@ -87,11 +87,11 @@ fn inspect_each_variant() {
         borrowed(|| {
             assert_eq!(value.is_nullish(), nullish);
             assert_eq!(value.is_nan(), nan);
-            assert_eq!(value.to_boolean(), truthy);
-            assert_eq!(value.typeof_(), String::from_utf8(tag).into());
-            assert_eq!(value.instanceof_(Constructor::Array), array.to_any());
-            assert_eq!(!&value, (!truthy).to_any());
-            assert_eq!(value.to_boolean(), truthy);
+            assert_eq!(value.view().to_boolean(), truthy);
+            assert_eq!(value.view().typeof_(), String::from_utf8(tag).into());
+            assert_eq!(value.view().instanceof_(Constructor::Array), array.to_any());
+            assert_eq!(!value.view(), (!truthy).to_any());
+            assert_eq!(value.view().to_boolean(), truthy);
         });
     }
 }
@@ -143,7 +143,7 @@ fn inspect_defined() {
     assert!(null.is_nullish());
     let object = [].to_object().to_any();
     let object = borrowed(|| object.defined()).unwrap();
-    assert!(object.to_boolean());
+    assert!(object.view().to_boolean());
 }
 
 #[test]
@@ -156,7 +156,7 @@ fn inspect_debug() {
     assert_eq!(text, String::from_utf8("hello").into());
     let nested: Any = [text].to_array().to_any();
     assert_eq!(borrowed(|| format!("{nested:?}")), "[\"hello\"]");
-    assert!(nested.to_boolean());
+    assert!(nested.view().to_boolean());
     let obj = [(String::from_utf8("key"), n(7.0))].to_object().to_any();
     assert_eq!(borrowed(|| format!("{obj:?}")), "{(\"key\", 7.0)}");
 }
@@ -169,9 +169,9 @@ fn a_call_borrows_its_callee_and_lends_its_slots() {
     let f = Function::static_function(
         |this, args| {
             let is = |value: &Any, text| *value == String::from_utf8(text).into();
-            let seen = is(&this.frame().lend(0), "captured")
-                && is(&Any::lend_argument(args, 0), "passed")
-                && Any::lend_argument(args, 1).is_nullish();
+            let seen = is(&this.frame().view(0), "captured")
+                && is(&Any::view_argument(args, 0), "passed")
+                && Any::view_argument(args, 1).is_nullish();
             seen.to_any()
         },
         1,
@@ -182,20 +182,23 @@ fn a_call_borrows_its_callee_and_lends_its_slots() {
     let receiver = n(0.0);
     let array = [passed.clone()].to_array().to_any();
     for _ in 0..2 {
-        assert_eq!(borrowed(|| f.call_refs(&[&passed])), true.to_any());
         assert_eq!(
-            borrowed(|| f.call_slice(core::slice::from_ref(&passed))),
+            borrowed(|| f.view().call_args(Values::new(&[passed.view()]))),
             true.to_any()
         );
         assert_eq!(
-            borrowed(|| f.call_args(Values::new(&[receiver.view()]))),
+            borrowed(|| f.view().call_args(core::slice::from_ref(&passed).into())),
+            true.to_any()
+        );
+        assert_eq!(
+            borrowed(|| f.view().call_args(Values::new(&[receiver.view()]))),
             false.to_any()
         );
     }
-    assert_eq!(borrowed(|| f.call(array)), true.to_any());
+    assert_eq!(borrowed(|| f.view().call(array)), true.to_any());
     borrowed(|| {
         crate::vm::test::assert_throws(
-            || passed.call_refs(&[]),
+            || passed.view().call_args(Values::new(&[])),
             crate::vm::error::unexpected_type(),
         )
     });
@@ -211,17 +214,20 @@ fn member_access_borrows_its_receiver() {
     let key = |name| -> Any { String::from_utf8(name).into() };
     let runtime = Any::undefined();
     let absent = Any::undefined();
-    assert_eq!(borrowed(|| object.dot(key("b")).end()), absent);
-    assert_eq!(borrowed(|| object.option_dot(|| key("b")).end()), absent);
+    assert_eq!(borrowed(|| object.view().dot_key(key("b")).end()), absent);
     assert_eq!(
-        borrowed(|| object.member_present(key("b"), &runtime)),
+        borrowed(|| object.view().option_dot_key(|| key("b")).end()),
+        absent
+    );
+    assert_eq!(
+        borrowed(|| object.view().member_present_key(key("b"), runtime.view())),
         false.to_any()
     );
     let before = CLONES.get();
-    let found = object.dot(key("a")).end();
+    let found = object.view().dot_key(key("a")).end();
     // Keeping the value counts one reference.
     assert_eq!(CLONES.get() - before, 1);
-    assert!(found.to_boolean());
+    assert!(found.view().to_boolean());
 }
 
 /// `||` and `&&` decide on the operand they hold, then return it or drop it.
@@ -250,7 +256,7 @@ fn in_borrows_the_receiver_and_never_reads_a_value() {
     let literal = Object::from_static(&OBJECT).to_any();
     let check = |value: &Any, name: &str, expected: bool| {
         let key = String::from_utf8(name);
-        assert_eq!(borrowed(|| value.in_(&key)), expected.to_any());
+        assert_eq!(borrowed(|| value.view().in_(&key)), expected.to_any());
     };
     for value in [&array, &object, &literal] {
         check(value, "0", true);
@@ -275,7 +281,7 @@ fn in_borrows_the_receiver_and_never_reads_a_value() {
     ] {
         borrowed(|| {
             crate::vm::test::assert_throws(
-                || value.in_(&length),
+                || value.view().in_(&length),
                 String::from_utf8("in: not an object").into(),
             )
         });
@@ -296,7 +302,7 @@ fn a_view_walks_a_list_and_counts_nothing() {
                 .to_any()
         });
     let same = Function::static_function(
-        |_, args| (*Any::view_argument(args, 0).lend() == *args.view(1).lend()).to_any(),
+        |_, args| Any::view_argument(args, 0).strict_eq(args.view(1)).to_any(),
         2,
         [].to_array(),
         None,
@@ -306,12 +312,14 @@ fn a_view_walks_a_list_and_counts_nothing() {
     let found = borrowed(|| {
         let mut at = list.view();
         loop {
-            if at.lend().is_nullish() {
+            if at.is_nullish() {
                 return None;
             }
             let name = at.dot(Index::Element(0));
             if same
-                .call_refs(&[&name.lend(), &wanted.view().lend()])
+                .view()
+                .call_args(Values::new(&[name, wanted.view()]))
+                .view()
                 .to_boolean()
             {
                 return Some(at.dot(Index::Element(1)));
@@ -323,5 +331,5 @@ fn a_view_walks_a_list_and_counts_nothing() {
     let kept = found.unwrap().to_any();
     // Keeping the value counts one reference.
     assert_eq!(CLONES.get() - before, 1);
-    assert_eq!(kept.dot_index(Index::Element(0)).end(), n(1.0));
+    assert_eq!(kept.view().dot_index(Index::Element(0)).end(), n(1.0));
 }

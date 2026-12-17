@@ -2,8 +2,8 @@
 
 use nanvm_lib::vm::unstable::{f64_any, spread_array, spread_item, value_item};
 use nanvm_lib::vm::{
-    Any, Function, Index, Nullish, Object, StaticAny, StaticFunction, StaticObject, StaticString,
-    String, ToAny, ToArray, Values, ascii,
+    Any, Index, Nullish, Object, StaticAny, StaticFunction, StaticObject, StaticString, String,
+    ToAny, ToArray, Values, ViewFunction, ascii,
 };
 
 #[rustfmt::skip]
@@ -13,7 +13,7 @@ pub fn module() -> Any {
     static LITERAL_1: StaticString = ascii("(...$0)=>{const $1=[\"hello\",$0[0],[true,null]];return [$1.length,[...$1,$0[0]+1],$1[2][0]];}");
     static LITERAL_2: StaticString = ascii("hello");
     use nanvm_lib::vm::known_strings::LENGTH as LITERAL_3;
-    { static VALUE: StaticObject<1> = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_11(_self: &Function, _args: Values<'_>) -> Any {
+    { static VALUE: StaticObject<1> = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_11(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
         let _b524: Any = Any::rest(_args, 0).to_any();
         let _b3: Any = [String::from_static(&LITERAL_2).to_any(), _b524.view().dot(Index::Element(0)).to_any(), [true.to_any(), Nullish::Null.to_any()].to_array().to_any()].to_array().to_any();
         [_b3.view().dot(Index::String(&LITERAL_3)).to_any(), spread_array([spread_item(_b3.clone()), value_item(_b524.view().dot(Index::Element(0)).to_any() + f64_any(0x3ff0000000000000))]), _b3.view().dot(Index::Element(2)).dot(Index::Element(0)).to_any()].to_array().to_any()

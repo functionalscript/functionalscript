@@ -31,7 +31,7 @@ pub const RANDOM: bool = CLOCK;
 
 /// A thunk called with no arguments.
 fn call(thunk: Any) -> Result<Any, Any> {
-    catch_throw(|| thunk.call([].to_array().to_any()))
+    catch_throw(|| thunk.view().call([].to_array().to_any()))
 }
 
 /// `catch`: what the thunk did, as the answer's `Result`.

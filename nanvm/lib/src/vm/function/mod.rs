@@ -6,7 +6,7 @@ mod values;
 pub use values::Values;
 
 use crate::vm::{
-    Any, Array, StaticFunction, String, ViewAny,
+    Any, Array, StaticFunction, String, ViewAny, ViewFunction,
     any::Typed,
     error,
     internal::value::{Internal, Ownership, Type, allocate, free, retain},
@@ -18,24 +18,15 @@ enum Text {
     Vm(String),
 }
 
-#[derive(Clone, Copy)]
-enum Code {
-    Compiled(StaticCode),
-    Host(HostCode),
-}
-
 struct Entry {
-    code: Code,
+    code: StaticCode,
     length: u32,
     text: Option<Text>,
 }
 
-/// Rust code for a compiler-generated function or a runtime closure.
-/// The arguments and the function's captured frame are borrowed for the call.
-pub type StaticCode = fn(&Function, Values<'_>) -> Any;
-
-/// Host code receives the caller's arguments array by value.
-pub type HostCode = fn(&Function, Array) -> Any;
+/// Rust code for a compiler-generated function, a runtime closure or a host
+/// function. The function called and its arguments are seen for the call.
+pub type StaticCode = fn(ViewFunction<'_>, Values<'_>) -> Any;
 
 /// One member of a function group sharing a captured frame.
 pub struct GroupEntry {
@@ -173,17 +164,7 @@ impl Function {
         frame: impl CaptureFrame,
         text: Option<&'static str>,
     ) -> Self {
-        Self::new(Code::Compiled(code), length, frame, text.map(Text::Utf8))
-    }
-
-    /// Construct a host function that receives the caller's arguments array.
-    pub fn host_function(
-        code: HostCode,
-        length: u32,
-        frame: Array,
-        text: Option<&'static str>,
-    ) -> Self {
-        Self::new(Code::Host(code), length, frame, text.map(Text::Utf8))
+        Self::new(code, length, frame, text.map(Text::Utf8))
     }
 
     /// Construct a closure whose source text is a VM string.
@@ -193,7 +174,7 @@ impl Function {
         frame: impl CaptureFrame,
         text: Option<String>,
     ) -> Self {
-        Self::new(Code::Compiled(code), length, frame, text.map(Text::Vm))
+        Self::new(code, length, frame, text.map(Text::Vm))
     }
 
     #[inline]
@@ -211,10 +192,10 @@ impl Function {
     }
 
     #[inline]
-    fn code(&self) -> Code {
+    fn code(&self) -> StaticCode {
         match self.kind() {
             Kind::Dynamic(entry) => entry.code,
-            Kind::Static(descriptor) => Code::Compiled(descriptor.code),
+            Kind::Static(descriptor) => descriptor.code,
         }
     }
 
@@ -237,7 +218,7 @@ impl Function {
         }
     }
 
-    fn new(code: Code, length: u32, frame: impl CaptureFrame, text: Option<Text>) -> Self {
+    fn new(code: StaticCode, length: u32, frame: impl CaptureFrame, text: Option<Text>) -> Self {
         Self::dynamic(frame, [Entry { code, length, text }])
     }
 
@@ -249,7 +230,7 @@ impl Function {
         Self::dynamic(
             frame,
             entries.map(|entry| Entry {
-                code: Code::Compiled(entry.code),
+                code: entry.code,
                 length: entry.length,
                 text: entry.text.map(Text::Utf8),
             }),
@@ -296,20 +277,14 @@ impl Function {
         self.call_args(args.into())
     }
 
-    /// Forward borrowed slots. Host code receives them as an array of its own.
+    /// Call the function with the slots its caller holds.
     #[inline]
     pub fn call_args(&self, args: Values<'_>) -> Any {
-        match self.code() {
-            Code::Compiled(code) => code(self, args),
-            Code::Host(code) => code(self, args.to_array()),
-        }
+        (self.code())(self.view(), args)
     }
 
     pub fn call(&self, args: Array) -> Any {
-        match self.code() {
-            Code::Compiled(code) => code(self, (&args).into()),
-            Code::Host(code) => code(self, args),
-        }
+        self.call_args((&args).into())
     }
 
     pub fn length(&self) -> u32 {
@@ -362,16 +337,16 @@ mod tests {
             [value],
             [
                 GroupEntry {
-                    code: |self_, _| Function::group_member(self_, 1).to_any(),
+                    code: |self_, _| self_.group_member(1).to_any(),
                     length: 0,
                     text: None,
                 },
                 GroupEntry {
                     code: |self_, args| {
                         if Any::argument(args, 0) == Any::undefined() {
-                            Function::group_member(self_, 0).to_any()
+                            self_.group_member(0).to_any()
                         } else {
-                            Function::frame(self_).item(0)
+                            self_.frame().item(0)
                         }
                     },
                     length: 1,
@@ -410,7 +385,7 @@ mod tests {
     #[test]
     fn member_index_can_exceed_one_byte() {
         let entries: [_; 257] = core::array::from_fn(|_| GroupEntry {
-            code: |self_, _| Function::group_member(self_, 256).to_any(),
+            code: |self_, _| self_.group_member(256).to_any(),
             length: 0,
             text: None,
         });

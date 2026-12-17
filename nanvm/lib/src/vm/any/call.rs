@@ -1,45 +1,15 @@
-use crate::vm::{Any, Array, Function, ToArray, Values, ViewAny};
+use crate::vm::{Any, Array, ToArray, Values, ViewAny};
 
-/// A call reads its callee and leaves it with the caller.
-impl Any {
-    /// Call a function with argument slots borrowed from the caller.
+/// A call reads its callee and its arguments, and leaves them with the caller.
+impl ViewAny<'_> {
+    /// Call with the arguments seen where the caller holds them. A callee
+    /// that is no function throws.
     #[inline]
-    pub fn call_slice(&self, args: &[Self]) -> Self {
-        self.call_args(args.into())
-    }
-
-    /// Call with references to individual caller values: each is seen
-    /// where the caller holds it.
-    #[inline]
-    pub fn call_refs<const N: usize>(&self, args: &[&Self; N]) -> Self {
-        let slots = args.map(Self::view);
-        self.call_args(Values::new(&slots))
-    }
-
-    /// Forward the argument slots of a compiled call.
-    #[inline]
-    pub fn call_args(&self, args: Values<'_>) -> Self {
-        <&Function>::try_from(self)
-            .unwrap_or_else(|e| crate::vm::throw(e))
-            .call_args(args)
-    }
-
-    /// A fixed argument the function keeps: stored, captured or returned.
-    #[inline]
-    pub fn argument(args: Values<'_>, index: usize) -> Self {
-        Self::view_argument(args, index).to_any()
-    }
-
-    /// A fixed argument the function only reads, lent by the call, or
-    /// `undefined` past the end of a short call.
-    #[inline]
-    pub fn lend_argument(args: Values<'_>, index: usize) -> ViewAny<'_> {
-        Self::view_argument(args, index)
-    }
-
-    /// A rest binding owns a fresh array, including when the tail is empty.
-    pub fn rest(args: Values<'_>, start: usize) -> Array {
-        ToArray::to_array(args.skip(start))
+    pub fn call_args(self, args: Values<'_>) -> Any {
+        match self.try_function() {
+            Some(f) => f.call_args(args),
+            None => crate::vm::throw(crate::vm::error::unexpected_type()),
+        }
     }
 
     /// The EDAG's `()` (`['()', callee, args]`): `callee(...args)`, the
@@ -49,10 +19,24 @@ impl Any {
     /// for calling what is not a function, or for spreading what is not
     /// iterable — through the conversions `TryFrom<Any>` already makes.
     /// Returns the value that [`Function::call`] produces or throws.
-    pub fn call(&self, args: Any) -> Any {
-        <&Function>::try_from(self)
-            .unwrap_or_else(|e| crate::vm::throw(e))
-            .call(Array::try_from(args).unwrap_or_else(|e| crate::vm::throw(e)))
+    pub fn call(self, args: Any) -> Any {
+        match self.try_function() {
+            Some(f) => f.call(Array::try_from(args).unwrap_or_else(|e| crate::vm::throw(e))),
+            None => crate::vm::throw(crate::vm::error::unexpected_type()),
+        }
+    }
+}
+
+impl Any {
+    /// A fixed argument the function keeps: stored, captured or returned.
+    #[inline]
+    pub fn argument(args: Values<'_>, index: usize) -> Self {
+        Self::view_argument(args, index).to_any()
+    }
+
+    /// A rest binding owns a fresh array, including when the tail is empty.
+    pub fn rest(args: Values<'_>, start: usize) -> Array {
+        ToArray::to_array(args.skip(start))
     }
 }
 
@@ -95,9 +79,9 @@ mod tests {
             Values::from(&owned),
             Values::from(&fixed),
         ] {
-            assert_eq!(*slots.lend(0), a);
-            assert_eq!(*Any::lend_argument(slots, 1), b);
-            assert_eq!(*Any::lend_argument(slots, 2), Any::undefined());
+            assert_eq!(*slots.view(0), a);
+            assert_eq!(*Any::view_argument(slots, 1), b);
+            assert_eq!(*Any::view_argument(slots, 2), Any::undefined());
             assert_eq!(slots.item(1), b);
         }
         assert_eq!(*owned.lend(1), b);
@@ -127,12 +111,12 @@ mod tests {
         assert_eq!(rest.into_iter().collect::<Vec<_>>(), [3.0.to_any()]);
     }
 
-    /// Host code receives the forwarded slots as an array of its own.
+    /// A call forwarded with the slots it was given passes those arguments.
     #[test]
-    fn forwarding_to_host_passes_the_arguments() {
+    fn forwarding_passes_the_arguments() {
         static ITEMS: StaticArray<1> = StaticArray::new([StaticAny::boolean(true)]);
         let forward = Function::static_function(
-            |this, args| Any::call_args(&this.frame().lend(0), args),
+            |this, args| this.frame().view(0).call_args(args),
             0,
             [identity()].to_array(),
             None,
@@ -144,10 +128,12 @@ mod tests {
     }
 
     #[test]
-    fn host_can_keep_arguments_passed_by_reference() {
+    fn a_callee_can_keep_arguments_it_was_shown() {
         let result = {
             let value = 7.0.to_any();
-            identity().call_refs(&[&value, &value])
+            identity()
+                .view()
+                .call_args(Values::new(&[value.view(), value.view()]))
         };
         let items: Vec<_> = Array::try_from(result).unwrap().into_iter().collect();
         assert_eq!(items, [7.0.to_any(), 7.0.to_any()]);
@@ -155,13 +141,12 @@ mod tests {
 
     #[test]
     fn calls_with_the_arguments() {
-        let args: Any = [
+        let args = [
             f64_any(0x3ff0_0000_0000_0000),
             f64_any(0x4000_0000_0000_0000),
-        ]
-        .to_array()
-        .to_any();
-        assert_eq!(identity().call(args.clone()), args);
+        ];
+        let answer = identity().view().call(args.clone().to_array().to_any());
+        assert_eq!(Array::try_from(answer).unwrap().as_slice(), args);
     }
 
     /// The code receives the function value it is the code of: answered as
@@ -169,16 +154,16 @@ mod tests {
     #[test]
     fn code_receives_itself() {
         let f: Any =
-            Function::static_function(|self_, _| self_.clone().to_any(), 0, [].to_array(), None)
+            Function::static_function(|self_, _| self_.keep().to_any(), 0, [].to_array(), None)
                 .to_any();
-        assert_eq!(f.clone().call([].to_array().to_any()), f);
+        assert_eq!(f.clone().view().call([].to_array().to_any()), f);
     }
 
     #[test]
     fn a_non_function_callee_throws() {
         let callee: Any = f64_any(0x3ff0_0000_0000_0000);
         crate::vm::test::assert_throws(
-            || callee.call([].to_array().to_any()),
+            || callee.view().call([].to_array().to_any()),
             error::unexpected_type(),
         );
     }
@@ -186,7 +171,7 @@ mod tests {
     #[test]
     fn non_array_arguments_throw() {
         crate::vm::test::assert_throws(
-            || identity().call(Nullish::Null.to_any()),
+            || identity().view().call(Nullish::Null.to_any()),
             error::unexpected_type(),
         );
     }
