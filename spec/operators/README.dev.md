@@ -28,8 +28,9 @@ The public text lists the operators without the stages they were added in. As fi
 
 ## Refused by design
 
-Refused by design, each page showing what `fjs compile` prints and what to write instead:
+Refused, each page showing what `fjs compile` prints and what to write instead:
 
-- [`in` With a Computed Key Is Refused](./refused/computed-key/README.md)
-- [`instanceof` Other Than `Array` Is Refused](./refused/other-classes/README.md)
-- [`this` Is Refused](./refused/this/README.md)
+- [`in` With a Computed Key Is Refused](./dev/computed-key/README.md)
+- [`instanceof` Other Than `Array` Is Refused](./dev/other-classes/README.md)
+- [`this` Is Refused](./dev/this/README.md)
+- [Loose Equality Is Not Supported Yet](./dev/loose-equality/README.md)

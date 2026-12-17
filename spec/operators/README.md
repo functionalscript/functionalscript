@@ -11,8 +11,7 @@ the lazy operators (`&& || ??`) and the conditional (`?:`) — and `!` and
 `typeof`, the logical not and the type tag — and `instanceof Array`, the one instance check ([below](instanceof/README.md)) — and
 `"k" in o`, the entry check with a literal key ([below](in/README.md)) — and
 the comma operator, written in parentheses ([below](comma/README.md)).
-`==` and `!=` are not supported yet: the compiler refuses them
-([loose equality](loose-equality/README.md)).
+`==` and `!=` are not supported yet: the compiler refuses them.
 Unary `+` is JavaScript's: the conversion of its operand to a number, a
 string read as one, an object through its `valueOf` and `toString`, with a
 throw on a BigInt, also one an object converts to. It is not `Number(x)`,
@@ -173,7 +172,6 @@ and `7` as JSON.
 - [Comma](./comma/README.md)
 - [`instanceof`](./instanceof/README.md)
 - [`in`](./in/README.md)
-- [Loose Equality Is Not Supported Yet](./loose-equality/README.md)
 
 ## Examples
 
