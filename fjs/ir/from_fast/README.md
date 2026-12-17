@@ -403,6 +403,8 @@ const program = unwrap(lower({}, { ...l1Runtime(errors), l1 })(fast, imports))
 | --- | --- |
 | `a + b`, `a - b`, `a * b`, `a / b` of operands that the IR's operators do not take, a value of `any` or a float and a boolean | `l1.add`, `l1.subtract`, `l1.multiply`, `l1.divide` of them, each float or boolean boxed by `from_f64` or `from_bool` |
 | `a % b`, `a >> b`, `a & b` of operands that are not two floats | `l1.remainder`, `l1.shiftRight`, `l1.bitwiseAnd` of them, boxed the same way |
+| `a \| b`, `a ^ b`, `a << b`, `a >>> b`, `~x` of operands that are not floats | `l1.bitwiseOr`, `l1.bitwiseXor`, `l1.shiftLeft`, `l1.unsignedShiftRight`, `l1.bitwiseNot` of them, boxed the same way |
+| `a ** b` | `l1.exponentiate` of them, boxed the same way: exact cases only, else it throws |
 | `Number(x)`, `String(x)` and a template literal's values, in a program, of a value that is not already a float or a string | `l1.number(x)`, `l1.toString(x)` ; refused for a function that the program makes, which has no text yet |
 | a call of a function of the module that calls itself, not last, and that the module does not export | a call of `#h0`, `#h1`, …, a function of the IR of `any` alone that no export names |
 | `a < b`, `a <= b`, `a > b`, `a >= b` of such operands | `l1.lessThan`, `l1.lessThanOrEqual`, `l1.greaterThan`, `l1.greaterThanOrEqual`, `a` still first |
@@ -501,7 +503,7 @@ that is a number or a boolean, a spread in an array, an object or the
 arguments of a call outside a program, a rest parameter of an export, a
 statement of no result or of several, `%`
 of integers, or in a module lowered without the runtime, and every
-operator not in the table, such as `**` and the bitwise ones. The
+operator not in the table. The
 [checker](../check/module.f.js)
 then refuses what the IR does not admit, such as a condition that is not a
 `bool`, integers mixed with floats, a division of integers, or a record
