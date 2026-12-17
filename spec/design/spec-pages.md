@@ -58,3 +58,8 @@ reads it: its walk of `spec/` does not treat it as a page.
 A page with nothing for the dev site has no dev file. A page whose prose carries a
 dev link or a sentence for the maintainers is split: the public file is rewritten to
 stand alone, and what it lost goes into the dev file. Do not copy a paragraph into both.
+
+A page in a `dev/` folder is not split. The production site leaves out every `dev/`
+folder, so the page is for the dev site alone: it is one `README.md`, with its
+development notes (`## Development notes`) after the text and no `README.dev.md`. A chapter lists
+its `dev/` pages in its own `README.dev.md`, since the chapter's `README.md` is public.

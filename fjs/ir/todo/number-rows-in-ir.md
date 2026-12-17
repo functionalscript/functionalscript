@@ -1,7 +1,7 @@
 # Number rows in the IR
 
 **Priority:** P2
-**Status:** wip
+**Status:** open — every task is done (2026-12-17); only the later question below remains
 
 Step 5 of [the no-Rust roadmap](../../../doc/sasha-gil/ir/no-rust.md#the-order).
 It is independent of steps 2 to 4.
@@ -49,8 +49,12 @@ integers in the IR. The default runtime now covers the arithmetic rows. See the 
 - [x] Host proofs for all five rows, including edge cases (negative zero,
   NaN, infinities, subnormals, 2^53 and above). The conversion proofs
   refuse Native formatting and parsing (#4413, #4416).
-- [ ] Verify the combined revision and account for residual number-row
-  imports, distinguishing observed calls from declared imports.
+- [x] Verify the combined revision and account for residual number-row
+  imports, distinguishing observed calls from declared imports. On `main`
+  at `e11a4368` (2026-12-17) a benchmark program declares only `fjs:host`
+  imports and calls none of the number rows (the `imports` and `budget`
+  entries of [the benchmark proof](../benchmark/proof.mjs)); the loader
+  offers no `fjs:l1-native` row.
 
 `bigintToNumber` and `stringToBigInt` belong to the
 [BigInt step](./bigint-in-ir.md).

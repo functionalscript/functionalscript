@@ -25,3 +25,12 @@ JavaScript and as WebAssembly, and shows what each call returned or threw.
 The public text lists the operators without the stages they were added in. As first written:
 
 > Beyond unary `-` ([supported value types](../values/README.md)), the language has arithmetic (`+ - * / % **`), comparison (`=== !== > >= < <=`), and bitwise (`& | ^ ~ << >> >>>`) — Stage A, the first the language had — and, above them, the lazy operators (`&& || ??`) and the conditional (`?:`), Stage B — and `!` and `typeof`, the logical not and the type tag, the prefixes neither stage had — and `instanceof Array`, the one instance check
+
+## Refused by design
+
+Refused, each page showing what `fjs compile` prints and what to write instead:
+
+- [`in` With a Computed Key Is Refused](./dev/computed-key/README.md)
+- [`instanceof` Other Than `Array` Is Refused](./dev/other-classes/README.md)
+- [`this` Is Refused](./dev/this/README.md)
+- [Loose Equality Is Not Supported Yet](./dev/loose-equality/README.md)

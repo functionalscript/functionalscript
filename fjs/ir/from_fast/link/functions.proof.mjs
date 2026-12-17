@@ -26,7 +26,6 @@ import { admitHostObjects, dropAdmitted, isIrFunction, isIrFunctionBits, keepFun
 import { jsTestHost } from '../../host/js/test/module.mjs'
 import { loadProgram } from '../../l0/host/load.mjs'
 import { lifetime } from '../../lifetime/module.f.js'
-import { host as nativeHost } from '../../native/host/module.mjs'
 import { irHeapSlot, withIrHeap } from '../../runtime/heap/bracket.mjs'
 import { emitB } from '../../runtime/string/short.f.js'
 import { emit } from '../../wasm/module.f.js'
@@ -156,7 +155,6 @@ const instance = module => {
     const h = withIrHeap(jsTestHost([], data, entries, emitB, scratch), irHeap.bracket)
     const { exports } = new WebAssembly.Instance(module, {
         'fjs:host': h.imports,
-        'fjs:l1-native': nativeHost(h.read, h.own, h.fail),
     })
     assert(irHeap.bind(exports, k => `heap.${k}`))
     assert(h.bind?.(exports) === true)
@@ -199,7 +197,6 @@ export const proof = /** @type {const} */ ({
         const refusing = imports => Object.fromEntries(Object.entries(imports).map(([k, f]) => [k, typeof f === 'function' ? refused(k) : f]))
         const { exports } = new WebAssembly.Instance(compiled, {
             'fjs:host': refusing(h.imports),
-            'fjs:l1-native': refusing(nativeHost(h.read, h.own, h.fail)),
         })
         const init = /** @type {() => void} */ (exports.init)
         init()
@@ -283,7 +280,6 @@ export const proof = /** @type {const} */ ({
         const h = withIrHeap(jsTestHost([], data, entries, emitB, scratch), irHeap.bracket)
         const { exports } = new WebAssembly.Instance(compiled, {
             'fjs:host': h.imports,
-            'fjs:l1-native': nativeHost(h.read, h.own, h.fail),
         })
         assert(irHeap.bind(exports, k => `heap.${k}`))
         // a host callee reads the IR array of its arguments through the program's exports (no-Rust 7b1)
