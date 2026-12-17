@@ -63,7 +63,7 @@ import { assert, assertEq, assertOk, assertStructurallySame } from '../../assert
 import {
     add, at as l1At, bigInt, bitwiseAnd, bitwiseNot, bitwiseOr, bitwiseXor, shiftLeft, unsignedShiftRight, call as l1Call, charCodeAt, entry as l1Entry, every, filter, hasEntry as l1HasEntry, inOperator, refMapRead, refMapWrite, requireObjectCoercible,
     objectKeys, objectValues, objectEntries, objectFromEntries, objectIs, numberIsFinite, numberIsNaN, numberIsInteger,
-    numberIsSafeInteger, mathAbs, mathClz32, mathImul, mathSqrt, mathTrunc, mathFloor, mathCeil, mathMax, mathMin, fromCharCode, tryFold, toIntegerOrInfinity, divide, functionText, get as l1GetFn, greaterThan, greaterThanOrEqual, lessThan, lessThanOrEqual,
+    numberIsSafeInteger, mathAbs, mathClz32, mathImul, mathLog2, mathSqrt, mathTrunc, mathFloor, mathCeil, mathMax, mathMin, fromCharCode, tryFold, toIntegerOrInfinity, divide, functionText, get as l1GetFn, greaterThan, greaterThanOrEqual, lessThan, lessThanOrEqual,
     exponentiate, multiply, negate, number, objectSpread, remainder, shiftRight, strictEquals, stringEquals, stringIndex, stringLess, subtract, toBoolean,
     toIterable, toNumber, toNumeric, toPrimitive, toPropertyKey, toString as l1ToString, typeOf,
 } from '../../wasm/runtime/l1/module.f.js'
@@ -1850,6 +1850,7 @@ export const proof = {
             inOperator: plain(inOperator),
             mathClz32: plain(mathClz32),
             mathImul: plain(mathImul),
+            mathLog2: plain(mathLog2),
             mathFloor: plain(mathFloor),
             mathCeil: plain(mathCeil),
             mathMax: plain(mathMax),
@@ -1949,6 +1950,7 @@ export const proof = {
             inOperator: two(keys, values),
             mathClz32: one(values),
             mathImul: pairs,
+            mathLog2: [...one(values), ...[2 ** -1074, 2 ** -1022 * 1.5, 1 + 2 ** -52, 1 - 2 ** -53, Math.SQRT2, 1 + 0x6A09C / 0x10_0000, 3, 10, 1e300, 1.7976931348623157e308].map(x => [{ any: x }])],
             mathFloor: one(values),
             mathCeil: one(values),
             mathMax: one([[], [1, NaN], [0, -0], [-0, 0], ...values.map(v => [v, 1])]),

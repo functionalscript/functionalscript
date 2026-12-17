@@ -3,7 +3,7 @@ import {
     call, get, objectSpread, toIterable,
     at, charCodeAt, entry as l1Entry, every, filter, hasEntry as l1HasEntry, inOperator, refMapRead, refMapWrite, requireObjectCoercible,
     objectKeys, objectValues, objectEntries, objectFromEntries, objectIs, numberIsFinite, numberIsNaN, numberIsInteger,
-    numberIsSafeInteger, mathAbs, mathClz32, mathImul, mathSqrt, mathTrunc, mathFloor, mathCeil, mathMax, mathMin, fromCharCode, tryFold, toIntegerOrInfinity,
+    numberIsSafeInteger, mathAbs, mathClz32, mathImul, mathLog2, mathSqrt, mathTrunc, mathFloor, mathCeil, mathMax, mathMin, fromCharCode, tryFold, toIntegerOrInfinity,
     add, bigInt, bitwiseAnd, bitwiseNot, bitwiseOr, bitwiseXor, divide, exponentiate, greaterThan, greaterThanOrEqual, lessThan, lessThanOrEqual, multiply, negate, remainder,
     number, shiftLeft, shiftRight, subtract, unsignedShiftRight,
     functionText, stringEquals, stringLess, strictEquals, toBoolean, toNumber, toNumeric,
@@ -94,6 +94,25 @@ const done = s => ['done', s]
 const collect = (x, s) => [false, [.../** @type {unknown[]} */ (s), x]]
 
 export const proof = {
+    // Math.log2 bit for bit with Node 26's (fdlibm): each binade's edges, near `1` and `sqrt(2)`, subnormals.
+    log2: () => {
+        /** @type {(x: number, y: number, name: string) => void} */
+        const same = (x, y, name) => assert(Object.is(x, y), name)
+        const halving = 1 + 0x6A09C / 0x10_0000
+        /** @type {(x: number) => readonly number[]} */
+        const around = x => [x, x * (1 + 2 ** -52), x * (2 - 2 ** -52), x * 1.5, x * halving, x * (halving - 2 ** -52), x * Math.SQRT2]
+        let x = 2 ** -1074
+        while (x < Infinity) {
+            for (const y of around(x)) { same(mathLog2(y), Math.log2(y), String(y)) }
+            x = x * 2 ** 7
+        }
+        let d = 1
+        while (d > 2 ** -60) {
+            for (const y of [1 + d, 1 - d / 2, Math.SQRT2 + d, Math.SQRT2 - d, 3 + d, 10 + d, 1000003 * d]) { same(mathLog2(y), Math.log2(y), String(y)) }
+            d = d / 3
+        }
+        for (const y of [0, -0, -1, Infinity, -Infinity, NaN, 1, 2, 0.5, 5e-324, 1.7976931348623157e308]) { same(mathLog2(y), Math.log2(y), String(y)) }
+    },
     // `typeOf` is the `typeof` operator.
     typeOf: () => {
         for (const v of values) { assertEq(typeOf(v), typeof v) }
@@ -434,6 +453,7 @@ export const proof = {
                 same(mathCeil(v), Math.ceil(/** @type {number} */ (v)), name)
                 same(mathSqrt(v), Math.sqrt(/** @type {number} */ (v)), name)
                 same(mathClz32(v), Math.clz32(/** @type {number} */ (v)), name)
+                same(mathLog2(v), Math.log2(/** @type {number} */ (v)), name)
                 for (const w of values) {
                     if (typeof w !== 'bigint') { same(mathImul(v, w), Math.imul(/** @type {number} */ (v), /** @type {number} */ (w)), `${name} ${String(w)}`) }
                 }

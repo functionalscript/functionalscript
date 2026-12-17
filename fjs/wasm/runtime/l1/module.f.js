@@ -1304,6 +1304,129 @@ export const mathImul = (a, b) => {
     return numberOr((mid * 0x1_0000 + xl * yl) % 0x1_0000_0000, 0)
 }
 
+// Math.log2: fdlibm's, as V8 14.6 (Node 26) computes it
+
+/** `2 ** 64`, a step of {@link exponentOf} and {@link timesPowerOfTwo}. @type {number} */
+const up64 = 0x1_0000_0000_0000_0000
+
+/** `2 ** -64`, the same step the other way. @type {number} */
+const down64 = 5.421010862427522e-20
+
+/**
+ * The exponent `e` of a positive finite number `x`, so that `x / 2 ** e` is
+ * from `1` up to `2`, a subnormal number's too: each step a power of two,
+ * exact.
+ *
+ * @type {(x: number) => number}
+ */
+const exponentOf = x => {
+    let r = { m: x, e: 0 }
+    while (r.m >= up64) { r = { m: r.m * down64, e: r.e + 64 } }
+    while (r.m >= 2) { r = { m: r.m / 2, e: r.e + 1 } }
+    while (r.m < down64) { r = { m: r.m * up64, e: r.e - 64 } }
+    while (r.m < 1) { r = { m: r.m * 2, e: r.e - 1 } }
+    return r.e
+}
+
+/** `x * 2 ** e`, a step at a time, each exact where the result is normal. @type {(x: number, e: number) => number} */
+const timesPowerOfTwo = (x, e) => {
+    let r = { x, e }
+    while (r.e >= 64) { r = { x: r.x * up64, e: r.e - 64 } }
+    while (r.e > 0) { r = { x: r.x * 2, e: r.e - 1 } }
+    while (r.e <= -64) { r = { x: r.x * down64, e: r.e + 64 } }
+    while (r.e < 0) { r = { x: r.x / 2, e: r.e + 1 } }
+    return r.x
+}
+
+/**
+ * A normal number or `0` with its low 32 bits cleared: its 21 high
+ * significant bits, toward `0`, as fdlibm's `SET_LOW_WORD(x, 0)`. `0` is
+ * `f - f * f / 2` of a power of two.
+ *
+ * @type {(v: number) => number}
+ */
+const high21 = v => {
+    if (v === 0) { return v }
+    const a = v < 0 ? -v : v
+    const e = exponentOf(a)
+    const t = timesPowerOfTwo(a, 20 - e)
+    const h = timesPowerOfTwo(t - t % 1, e - 20)
+    return v < 0 ? -h : h
+}
+
+/** fdlibm's `Lg1`, a coefficient of `k_log1p`. @type {number} */
+const lg1 = 6.666666666666735130e-01
+
+/** fdlibm's `Lg2`, a coefficient of `k_log1p`. @type {number} */
+const lg2 = 3.999999999940941908e-01
+
+/** fdlibm's `Lg3`, a coefficient of `k_log1p`. @type {number} */
+const lg3 = 2.857142874366239149e-01
+
+/** fdlibm's `Lg4`, a coefficient of `k_log1p`. @type {number} */
+const lg4 = 2.222219843214978396e-01
+
+/** fdlibm's `Lg5`, a coefficient of `k_log1p`. @type {number} */
+const lg5 = 1.818357216161805012e-01
+
+/** fdlibm's `Lg6`, a coefficient of `k_log1p`. @type {number} */
+const lg6 = 1.531383769920937332e-01
+
+/** fdlibm's `Lg7`, a coefficient of `k_log1p`. @type {number} */
+const lg7 = 1.479819860511658591e-01
+
+/** fdlibm's `k_log1p(f)`: `log(1 + f) - f + f * f / 2`, for `f` from `sqrt(2) / 2 - 1` to `sqrt(2) - 1`. @type {(f: number) => number} */
+const kLog1p = f => {
+    const s = f / (2 + f)
+    const z = s * s
+    const w = z * z
+    const t1 = w * (lg2 + w * (lg4 + w * lg6))
+    const t2 = z * (lg1 + w * (lg3 + w * (lg5 + w * lg7)))
+    return s * (0.5 * f * f + (t2 + t1))
+}
+
+/** The significand from which fdlibm halves it and adds one to the exponent: `0x6A09C` in its high 20 bits, near `sqrt(2)`. @type {number} */
+const halving = 1 + 0x6A09C / 0x10_0000
+
+/** `1 / ln 2`, its high part of 33 bits. @type {number} */
+const ivln2hi = 1.44269504072144627571e+00
+
+/** `1 / ln 2` less {@link ivln2hi}. @type {number} */
+const ivln2lo = 1.67517131648865118353e-10
+
+/**
+ * fdlibm's `log2` (FreeBSD `e_log2.c`), which V8 14.6 answers `Math.log2`
+ * with: `x` split into `2 ** k * (1 + f)` and the kernel's terms added in
+ * extra precision. Each bit operation of the C is an exact operation on
+ * numbers here, so that it answers what Node 26 answers, bit for bit.
+ * Newer V8 answers LLVM libc's, correctly rounded, which may differ in the
+ * last bit.
+ *
+ * @type {(x: number) => number}
+ */
+const numberLog2 = x => {
+    if (x !== x || x === Infinity) { return x + x }
+    if (x === 0) { return -Infinity }
+    if (x < 0) { return NaN }
+    if (x === 1) { return 0 }
+    const e = exponentOf(x)
+    const m = timesPowerOfTwo(x, -e)
+    const halved = m >= halving
+    const k = halved ? e + 1 : e
+    const f = (halved ? m / 2 : m) - 1
+    const hfsq = 0.5 * f * f
+    const r = kLog1p(f)
+    const hi = high21(f - hfsq)
+    const lo = (f - hi) - hfsq + r
+    const valHi = hi * ivln2hi
+    const valLo = (lo + hi) * ivln2lo + lo * ivln2hi
+    const w = k + valHi
+    return (valLo + ((k - w) + valHi)) + w
+}
+
+/** [`Math.log2`](https://tc39.es/ecma262/#sec-math.log2) of the number a value converts to, as {@link numberLog2}. @type {(v: unknown) => number} */
+export const mathLog2 = v => numberLog2(toNumber(v))
+
 /** [`Math.floor`](https://tc39.es/ecma262/#sec-math.floor) of the number a value converts to. @type {(v: unknown) => number} */
 export const mathFloor = v => {
     const x = toNumber(v)
