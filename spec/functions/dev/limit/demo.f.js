@@ -23,7 +23,7 @@ export const suggestion = {
     label: "JavaScript binds the 17th argument here",
     help: "take many arguments with a rest parameter, or pass one object:",
     fix: "const f = (...p) => p[16];",
-    note: "refused by design, see spec/functions/parameters/limit/README.md",
+    note: "refused by design, see spec/functions/dev/limit/README.md",
 }
 
 /**
@@ -39,4 +39,4 @@ export const answer = '17'
  */
 export const sample = "/** @type {(...p: number[]) => number} */\nconst f = (a, b, c, d, e, f, g, h, i, j, k, l, m, n, o, p, q) => q;\nexport default f(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17);\n"
 
-export const demo = refusedDemo({ directory: 'spec/functions/parameters/limit', answer, alternative, suggestion })
+export const demo = refusedDemo({ directory: 'spec/functions/dev/limit', answer, alternative, suggestion })

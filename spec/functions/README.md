@@ -46,7 +46,6 @@ indefinitely, so the function cannot silently fall through and answer
 - [Function Outputs](./function-outputs/README.md)
 - [Function Fallthrough](./body-end/README.md)
 - [Unreachable Statements](./unreachable/README.md)
-- [More Than 16 Fixed Parameters Are Refused](./parameters/limit/README.md)
 
 ## Examples
 
