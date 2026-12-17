@@ -374,8 +374,8 @@ it is architectural cleanup, not a condition of milestone 1:
 
 | Item | Where | Plan |
 | --- | --- | --- |
-| The `fjs:l1-native` row table and its JavaScript host | `fjs/ir/native`, `fjs/wasm/runtime/l1/native` | Remove after a consumer audit; move the coverage of proofs that import it first |
-| `Counting` fields only NaNVM used: `native?`, `trap?`, `made?`, `fail` | `fjs/ir/l0/host/types.ts` | Audit, then remove |
+| The JavaScript host of `fjs:l1-native` | `fjs/ir/native/host` | Done (#4718): no module a proof loads imported a row. The `Native` IR interface (`fjs/ir/native`), which lowering calls and linking redirects to IR bodies, and the FJS rows (`fjs/wasm/runtime/l1/native`) stay |
+| `Counting` fields only NaNVM used: `native?`, `trap?`, `made?`, `fail` | `fjs/ir/l0/host/types.ts` | Done (#4718, #4719): `native?` and `trap?` removed; `made` only on the test host; `fail` stays (the IR heap's bracket records throws through it) |
 | The L0 view's container builders (`nanvmArrays`, `nanvmObjects`, the records pass's `Containers` form) | `fjs/ir/from_fast/spread`, `fjs/ir/records` | Later, once the compiler work settles |
 | Any's host nibbles 4-7 (`nanvmKinds`) | `fjs/ir/runtime/any` | Later, with the item above |
 | The test host's L0 view | `fjs/ir/host/js/test` | Stays (C1 of host-contract.md), apart from the production contract |

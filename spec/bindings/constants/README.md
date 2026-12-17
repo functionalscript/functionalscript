@@ -77,8 +77,7 @@ written.
   `import` and before `export default`, when present
   ([module structure](../../modules/README.md)).
 - `let` declares a variable, a name an assignment may rebind
-  ([variables](../variables/README.md)); `var` is not part of the language
-  ([`var`](../var/README.md)).
+  ([variables](../variables/README.md)); `var` is not part of the language.
 
 Sharing is a property of the *value*, not of the name, so what the compiler
 preserves is what the graph actually shares. A DataJS document writes it in

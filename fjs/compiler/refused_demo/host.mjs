@@ -33,8 +33,10 @@ import { alternativeName, dependency, dependencyName, sampleName } from './modul
 const read = url => name => readFileSync(new URL(name, url), 'utf8')
 
 /**
- * The README of the page's area, `spec/<area>/README.md`, and the page's
- * link in it, from the area's directory: `./<path>/README.md`.
+ * The dev notes of the page's area, `spec/<area>/README.dev.md`, and the
+ * page's link in them, from the area's directory: `./<path>/README.md`. The
+ * page is under the area's `dev/`, which the production site leaves out, so
+ * its list is the dev site's.
  *
  * @type {(url: string) => readonly [URL, string]}
  */
@@ -42,7 +44,7 @@ const areaLink = url => {
     const page = new URL('.', url).pathname
     const at = page.lastIndexOf('/spec/')
     const [area, ...rest] = page.slice(at + '/spec/'.length).split('/').filter(part => part !== '')
-    return [new URL(`${page.slice(0, at)}/spec/${area}/README.md`, url), `(./${rest.join('/')}/README.md)`]
+    return [new URL(`${page.slice(0, at)}/spec/${area}/README.dev.md`, url), `(./${rest.join('/')}/README.md)`]
 }
 
 /**
@@ -61,10 +63,10 @@ export const hostProof = (url, value, { answer, sample: text, suggestion }, host
         sample: () => assertEq(file(sampleName), text),
         readme: () => assert(file('README.md').includes(text.trimEnd()), 'the README does not show sample.mjs'),
         fix: () => assert(file(alternativeName).includes(suggestion.fix), 'the suggested fix is not a line of alternative.f.js'),
-        // The area's README lists the page, so a reader reaches it from there.
+        // The area's dev notes list the page, so a reader reaches it from there.
         linked: () => {
             const [readme, link] = areaLink(url)
-            assert(readFileSync(readme, 'utf8').includes(link), `the area's README does not link ${link}`)
+            assert(readFileSync(readme, 'utf8').includes(link), `the area's dev notes do not link ${link}`)
         },
         dependency: () => assert(!existsSync(new URL(dependencyName, url)) || file(dependencyName) === dependency, 'a.f.js is not the module the page compiles beside the sample'),
     }
