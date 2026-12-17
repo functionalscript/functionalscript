@@ -1,14 +1,45 @@
 # A runtime with no Rust: what is left, and in what order
 
-2026-12-13. The [exit test](#december-13-the-exit-test) and the budget
-below were run on
-[main at cff4619f27](https://github.com/functionalscript/functionalscript/tree/cff4619f27),
-after no-Rust step 7 (#4509 to #4555) merged. Sections from the 2026-12-07
-plan that are now history say so. Track progress in
-[the runtime issue](../../../fjs/ir/todo/no-rust.md); the work after step 7
-is planned in [after-step-7.md](./after-step-7.md).
+2026-12-17. The runtime milestone is reached: a program emitted from the
+IR runs with no Rust module. The exit test was first run on 2026-12-13,
+after no-Rust step 7 (#4509 to #4555), and
+[run again on 2026-12-17](#december-17-the-exit-test-after-s3), after S2
+and S3 of [after-step-7.md](./after-step-7.md). Sections from the
+2026-12-07 plan that are now history say so. What comes after the runtime
+milestone (cleanup, the compiler through WASM, self-hosting) is
+[after the runtime milestone](#after-the-runtime-milestone).
+
+## December 17: the exit test after S3
+
+Run on
+[main at e11a4368](https://github.com/functionalscript/functionalscript/tree/e11a4368)
+(after #4711), with node 26.15.0, by the `exit`, `exitBoundary`, `budget`,
+`imports` and `l1Builders` entries of
+[`fjs/ir/benchmark/proof.mjs`](../../../fjs/ir/benchmark/proof.mjs). All five pass.
+
+- **A program imports only the host's contract.** After S3 (#4688,
+  #4689, #4691, #4694) and the rename (#4603), a benchmark program imports
+  module `fjs:host`: `memory`, `table`, `data_base`, `table_base` and the
+  function rows it reaches (`fn_dup`, `fn_drop`, `fn_length`, `fn_call`,
+  `fn_text`), as [host-contract.md](./host-contract.md) §3 lists them.
+  No `fjs:l0` row of the L0 view and no `fjs:l1-native` row is imported,
+  and the loader offers neither to a program.
+- **The budget is unchanged.** Start-up, admission, result read and a
+  taken throw call nothing of the host's; `callMany` calls `fn_call`, its
+  host callee.
+- **L1's bodies use no builder of the L0 view** (`l1Builders`).
+- **The production host makes no cells of kinds 4-7** (S3): host strings,
+  bigints, arrays and objects are admitted into the IR heap; only the
+  host's functions are cells (kind 8). `make_string`, the Words rows,
+  the Containers builders and cells of kinds 4-7 are the
+  [test host](../../../fjs/ir/host/js/test/module.mjs)'s, for unit proofs of
+  runtime modules (C1, option A).
+
+The section below is the first run, kept as it was.
 
 ## December 13: the exit test
+
+History: the names below are those before the rename (#4603).
 
 Run on `main` at `cff4619f27` by the `exit` and `exitBoundary` entries of
 [`fjs/ir/benchmark/proof.mjs`](../../../fjs/ir/benchmark/proof.mjs), as a
@@ -64,21 +95,18 @@ the same revision are the
   JavaScript loader supplies memory, table and trap text, host inputs
   and host callee answers are copied into the IR, and NaNVM's `.wasm`
   host is gone. See [the exit test](#december-13-the-exit-test).
-- **What is left is host capability or a temporary fork:** `call` and
-  Ref counts for host functions; `make_string`, which no default program
-  reaches and S3's host contract leaves out. The opt-out flags (S2 step
-  1), `linkCrossing` and the `nanvm_*` paths (step 2) and the strings-only
-  Any (step 3) are gone, and since step 4 a program's Any reads only
-  nibble 8 (a function of the host's) among the host's references: one of
-  nibbles 4-7 is misuse. The host still makes cells of those nibbles for a
-  module with no IR heap (L0's own proofs, the literal path of
-  `make_string`), which S3's host contract settles.
+- **What is left is host capability:** calls and counts of the host's
+  functions (`fn_call`, `fn_dup`, `fn_drop`, `fn_same`, `fn_length`,
+  `fn_text`). The temporary forks went in S2; S3 gave the host a contract
+  of its own, and `make_string` with cells of kinds 4-7 now lives only in
+  the test host.
 - **The import budget makes the distance measurable.** A host proof runs
   the benchmark programs on the counting host, records which functions of
   NaNVM each one calls, and refuses both a new call and a budget entry
   that is no longer called, so the budget only shrinks.
-- **Next.** S2 (remove the temporary forks), then S3 (settle the names
-  and the contract), per [after-step-7.md](./after-step-7.md).
+- **Next.** No Rust is left to remove from the runtime. Cleanup of
+  NaNVM-shaped code and the compiler through WASM are separate
+  milestones ([after the runtime milestone](#after-the-runtime-milestone)).
 
 ## The goal
 
@@ -116,20 +144,20 @@ kept so the links from older notes still land.
 | Group | Imports / surface | Class | Why it remains | Removes it |
 | --- | --- | --- | --- | --- |
 | Host objects | `find`, `item` on a host value | Done (step 7) | Host arrays and objects are deep-copied into the IR at entry (7c2a, #4510; `loadAdmitting`), so no container read reaches the host | — |
-| Host call + arg array | `call`, `dup_ref`, `drop_ref` | Host capability | `callMany`'s callee is the host's; since 7b1 (#4472) it reads the IR's argument array through exported runtime functions, so no NaNVM array is built | Stays: a host function is the host's |
+| Host call + arg array | `call` (`fn_call` since #4603), `dup_ref`, `drop_ref` | Host capability | `callMany`'s callee is the host's; since 7b1 (#4472) it reads the IR's argument array through exported runtime functions, so no NaNVM array is built | Stays: a host function is the host's |
 | Host / NaNVM function reads | `frame`, `text`, `length`, `make_function` | Done (step 7) | IR functions are read by the host as borrowed wrappers and kept with a root (7c2b, #4515); host callee answers holding an IR function are tied to the function that answered (7e5c1, #4552) | — |
 | Throw + brackets | `throw`, `has_thrown` / `thrown`, `enter` / `leave` / `recover` | Done (step 7) | Thrown values live in the IR heap (7b3, #4480); brackets are inside the exports (L3, #4502). The host takes a thrown value as the IR's and reads it (S2 step 1) | — |
-| Crossing makers | `Units.make_string` | Temporary fork | Every value a program meets is the IR's since 7e5; `linkCrossing` went in S2 step 2a, and the `nanvm_*` park / copy paths, the kept copy at `+8`, Functions' second entry and the host's crossing readers (`host_item`, `host_value`, `host_crossed`) in S2 step 2b: the host reads every value of the IR in place. No default program reaches `make_string` (string literals are static strings since step 4) | S3: the host contract leaves it out, with the emitter's literal path for modules with no Any |
+| Crossing makers | `Units.make_string` | Done (S3) | Every value a program meets is the IR's since 7e5; `linkCrossing` went in S2 step 2a, and the `nanvm_*` park / copy paths, the kept copy at `+8`, Functions' second entry and the host's crossing readers (`host_item`, `host_value`, `host_crossed`) in S2 step 2b: the host reads every value of the IR in place. No default program reaches `make_string` (string literals are static strings since step 4) | — (S3: only the test host has it) |
 | BigInt residual | `Words.make_bigint` | Done (S2 step 2b) | No row calls it since `nanvm_bigint` went in S2 step 2b. Every bigint result stays the IR's: an export answers it as it is, and the host reads a short or long one in place (`bigSum` empty); IR÷0 / rem-0 throw in the IR through `Functions.throw`, with no Native call; host bigints are admitted once at entry (no-Rust 7e5) and every row reads only bigints of the IR, so `bigint_admit` and L0 `BigInt.length` are gone ([bigint/module.f.js](../../../fjs/ir/runtime/bigint/module.f.js)) | — |
 | Number rows | `numberRemainder`, `numberShiftRight`, `numberAnd`, `numberToString`, `stringToNumber` | Done (step 5) | In the IR since #4386, #4396, #4405, #4406, #4413, #4416; no `fjs:l1-native` import is left (7d4, #4525) | — |
-| Ref | `dup_ref`, `drop_ref`, `same_ref`, `kind_ref` | Host capability | Counts of host functions only (no NaNVM handle is left); IR refs (9–13) go to Heap | Stays while host functions are host cells |
+| Ref | `dup_ref`, `drop_ref`, `same_ref` (`fn_dup`, `fn_drop`, `fn_same` since #4603); `kind_ref` (test host) | Host capability | Counts of host functions only (no NaNVM handle is left); IR refs (9–13) go to Heap | Stays while host functions are host cells |
 | Memory / loader | `memory`, `data_base`, `table`, `table_base` | Done (step 7) | The JavaScript loader supplies them ([load.mjs](../../../fjs/ir/l0/host/load.mjs), 7e); trap text is the host's | — |
-| Shared NaN-box layout | NaN-box nibbles, short strings, short bigints | Done (step 7, D7) | The IR modules are authoritative; hosts read their exported constants | S3 (contract and names) |
+| Shared NaN-box layout | NaN-box nibbles, short strings, short bigints | Done (step 7, D7; S3) | The IR modules are authoritative; hosts read their exported constants | — |
 | `withHeap` + String | `linkString` after `linkAny`; L0 String's `make_string` is under Crossing | Done (S2 step 3) | Since no-Rust 7e5c3 every string a program holds is the IR's: the IR heap String module exports `length` / `unit` / `from_unit` / `concat` / `substring`, `linkString` redirects each of them (`from_unit` too), and no row falls back to L0's String; a string of the host's, or of NaNVM's form, is misuse ([string/heap.f.js](../../../fjs/ir/runtime/string/heap.f.js)). S2 step 3 removed the strings-only Any (`withHeap`) from the program composition: every program links the Any of `functions`; String's heap module still takes its own hooks from it | — |
 | `linkCrossing` | pipeline after `linkHeap` | Gone | S2 step 2a deleted it: nothing a default program calls takes or answers a value of NaNVM's | Done |
 | Opt-out flags | `containers: false`, `functions: false` | Done (S2 step 1) | Both removed: every module lowered over a runtime builds its containers and function values in the IR heap; a module with no L1 runs after `linkAlone` | — |
 | Budget proofs | `benchmark/proof.mjs` (budget, `exit`, `exitBoundary`), crossing / containers / functions / bigint host proofs | Test / demo | The counting host is the only host; the NaNVM differential run ended with #4533 | Stay as regression checks |
-| Trackers | this note, [`fjs/ir/todo/no-rust.md`](../../../fjs/ir/todo/no-rust.md), step todos | Doc / todo | Roadmap and checklists | Updated as steps land |
+| Trackers | this note, step todos | Doc / todo | Roadmap and checklists; the runtime tracker `fjs/ir/todo/no-rust.md` closed on 2026-12-17 | Updated as steps land |
 
 Already off NaNVM for default programs (keep the todos; do not re-open as
 blockers): IR containers for program-built arrays / objects (`longArray`
@@ -323,6 +351,34 @@ touches none of the programs that are slow today.
   Keep [pack edge cases](../../../fjs/ir/todo/addressless-pack-edges.md)
   and [closed named types](../../../fjs/ir/todo/closed-named.md) separate
   from the removal of host dependencies.
+
+## After the runtime milestone
+
+Decided 2026-12-17 (the owner, on an inventory of `main` at `8d3f8a17`):
+"no Rust" names three milestones, and none is a prerequisite of another's
+recognition. NaNVM, the FAST-to-Rust backend and Rust reference
+implementations stay products of their own, not dependencies.
+
+1. **The runtime with no Rust**: reached (the exit tests above).
+2. **The compiler with no Rust**: the stable compiler, lowered through the
+   IR, runs on the JavaScript host and gives output byte-identical to the
+   JavaScript compiler with the same backend and configuration
+   ([compiler-wasm.md](./compiler-wasm.md)). Its path has no Rust today;
+   it is blocked by lowering refusals, not by Rust. `fjsrs` is a semantic
+   reference where it fits, not the acceptance criterion.
+3. **Self-hosting**: the compiler in WASM compiles its own source; a
+   byte-identical next generation (a fixpoint) is a separate, later check.
+
+NaNVM-shaped code is left in JavaScript and FJS, none of it Rust. Removing
+it is architectural cleanup, not a condition of milestone 1:
+
+| Item | Where | Plan |
+| --- | --- | --- |
+| The `fjs:l1-native` row table and its JavaScript host | `fjs/ir/native`, `fjs/wasm/runtime/l1/native` | Remove after a consumer audit; move the coverage of proofs that import it first |
+| `Counting` fields only NaNVM used: `native?`, `trap?`, `made?`, `fail` | `fjs/ir/l0/host/types.ts` | Audit, then remove |
+| The L0 view's container builders (`nanvmArrays`, `nanvmObjects`, the records pass's `Containers` form) | `fjs/ir/from_fast/spread`, `fjs/ir/records` | Later, once the compiler work settles |
+| Any's host nibbles 4-7 (`nanvmKinds`) | `fjs/ir/runtime/any` | Later, with the item above |
+| The test host's L0 view | `fjs/ir/host/js/test` | Stays (C1 of host-contract.md), apart from the production contract |
 
 ## Open questions
 
