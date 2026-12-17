@@ -1,7 +1,8 @@
 # Formal verification: the FJS-to-WASM compiler and FJS programs
 
 Investigation, 2026-12-17. Nothing here is decided; the decisions are at
-the [end](#decisions-for-the-owner). Source snapshot: main `7dc520fc`.
+the [end](#decisions-for-the-owner), and the
+[recommendations](#recommendations) are gathered after the short answer. Source snapshot: main `7dc520fc`.
 
 The questions (Sasha, 2026-12-17): the compiler-through-WASM runs keep
 refusing valid FJS because of ad hoc decisions in the WASM backend. How
@@ -50,6 +51,67 @@ interop between FJS and an F* subset.
    as contracts at once, and later proved by translation to Lean 4 (or
    Why3/Dafny) or by our own SMT-based verifier. A pilot costs months,
    not years.
+
+## Recommendations
+
+Claude's recommendations, 2026-12-17, gathered in one place. The
+sections below give the reasons; nothing here is decided until the
+owner answers the [decisions](#decisions-for-the-owner).
+
+### Two tracks, one shared piece
+
+1. **The compiler: completeness first, proofs later.** The refusals are
+   a completeness problem, so fix the architecture, not the proofs:
+   every construct gets a generic lowering through `any` and L1 that
+   always applies, and every specialization falls back to it instead of
+   refusing (F2). Then write the lowering as rules and check totality
+   rule by rule. Mechanized proofs wait until the IR core stops moving.
+2. **FJS programs: verify annotated code, the way Bend 2 organizes it.**
+   Specs are FJS functions in JSDoc tags; laws are owned by people,
+   proofs are written by assistants, one command gates CI (P1, P4).
+   Start with the specs as runtime contracts and property tests (P2),
+   then a pilot proof in Lean 4 (P3).
+3. **The shared piece is a written semantics of the FJS core** (E2). The
+   value model that proves an FJS program is the same model that will
+   state the lowering's soundness, so build it once, executable first.
+
+### Order of work
+
+| # | Step | Track | Size | Why now |
+| --- | --- | --- | --- | --- |
+| 1 | Refusal inventory: every refusal site in `from_fast` and `check`, classed as outside F / not built / conservative guard, with a witness (E1) | compiler | 1–2 weeks | tells which refusals are design debt; unblocks the compiler runs |
+| 2 | The generic-fallback rule as a `todo/`, with the list of specializations that refuse today (F2) | compiler | days | turns each future refusal into a fallback, not a stop |
+| 3 | Runtime contracts and spec-driven property tests from JSDoc annotations (P-A) | programs | 2–4 weeks | cheap, finds bugs at once, fixes the annotation format by use |
+| 4 | Fragment F and the FJS core semantics, executable (E2), with the self-hosted compiler's own code as the first measure of F (F1 B) | shared | 1–2 months | the base of both tracks |
+| 5 | IR reference interpreter in FJS and three-way differential testing: JS, IR interpreter, WASM (E3, E5) | compiler | 1–2 months | locates a wrong answer in lowering or in emission |
+| 6 | Lean 4 pilot with the laws/proofs split and a CI gate: a NaN box encode/decode pair and one `fjs/types` container (P-B, P4) | programs | 1–2 months | measures annotation burden and automation before any bigger choice |
+| 7 | Lowering as rules, `from_fast` restructured to follow them, one construct per PR (E4) | compiler | 2–4 months | the lasting fix for refusals |
+| 8 | Decide the long-run verifier (Lean, Why3/Dafny, our own VC generator, or a Bend-style kernel) from the pilot | programs | — | with evidence, not by taste |
+| 9 | Mechanized IR meta-theory (E7) when the IR core is stable; the emitter and runtime proofs (E8, E9) only if bugs justify them | compiler | months to years | last, because it is the most expensive to keep up |
+
+### Recommended answers to the decisions
+
+| Decision | Recommendation |
+| --- | --- |
+| F1 Fragment the compiler promises | B now (what the self-hosted compiler uses, measured), A (all of FJS) as the goal |
+| F2 Generic-fallback rule | yes |
+| F3 Mechanized compiler proofs now | no; E7 in Rocq after the lowering is written as rules |
+| P1 Annotation format | JSDoc tags whose arguments are FJS spec functions |
+| P2 Contracts and property tests first | yes |
+| P3 Prover for the pilot | Lean 4 |
+| P4 Laws/proofs split and a CI gate | yes, from the pilot on |
+| F4 F* as a tool | not now; an F*-to-FJS printer (X3) only if a concrete need appears |
+
+### What not to do
+
+- Do not start a CompCert-scale proof of the whole pipeline: it would
+  not remove a single refusal, and every compiler change would cost a
+  proof change while the IR is still being designed.
+- Do not take a second language in (F*, Bend) as the way to verify FJS:
+  take their ideas (refinements, erasure, quantities, laws and proofs as
+  a gate) and keep FJS plain JavaScript.
+- Do not add a solver or prover to CI before the pilot shows it pays,
+  and not without approval (AGENTS.md §6).
 
 ## Why the backend refuses valid code
 
