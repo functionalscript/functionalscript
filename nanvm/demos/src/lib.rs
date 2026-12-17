@@ -12,8 +12,8 @@
 use nanvm_effects_node::{Native, run};
 use nanvm_lib::common::sized_index::SizedIndex;
 use nanvm_lib::vm::{
-    Any, Function, Module, Nullish, Ref, String as VmString, ToAny, ToArray, Unpacked, catch_throw,
-    exports, unstable::string_any,
+    Any, Function, Module, Nullish, Ref, String as VmString, ToAny, ToArray, catch_throw, exports,
+    unstable::string_any,
 };
 use std::cell::RefCell;
 
@@ -54,23 +54,23 @@ pub fn call(entry: &Function, input: f64) -> Result<std::string::String, std::st
 /// `n`, an array and an object with their nesting and no spaces, a function
 /// as `(function)`, and anything else as `String(value)` spells it.
 pub fn spell(value: Any) -> std::string::String {
-    match value.unpack() {
-        Unpacked::Array(items) => {
-            let items: Vec<_> = items.into_iter().map(spell).collect();
+    match value.unpack_ref() {
+        Ref::Array(items) => {
+            let items: Vec<_> = items.clone().into_iter().map(spell).collect();
             format!("[{}]", items.join(","))
         }
-        Unpacked::Object(object) => {
+        Ref::Object(object) => {
             let entries: Vec<_> = object
                 .own_entries()
                 .map(|(key, item)| format!("{}:{}", quote(key.to_any()), spell(item)))
                 .collect();
             format!("{{{}}}", entries.join(","))
         }
-        Unpacked::String(s) => quote(s.to_any()),
-        Unpacked::BigInt(n) => format!("{n}n"),
-        Unpacked::Function(_) => "(function)".into(),
-        Unpacked::Nullish(Nullish::Undefined) => "undefined".into(),
-        other => Any::from(other).to_string().into(),
+        Ref::String(_) => quote(value),
+        Ref::BigInt(n) => format!("{n}n"),
+        Ref::Function(_) => "(function)".into(),
+        Ref::Nullish(Nullish::Undefined) => "undefined".into(),
+        _ => value.to_string().into(),
     }
 }
 

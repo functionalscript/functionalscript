@@ -2,8 +2,8 @@
 //! An object's own property takes precedence, even when its value is undefined.
 //! A live optional chain binds the member before evaluating the call arguments.
 
+use crate::vm::Ref;
 use crate::vm::{Any, Array, BigInt, Function, Number, Object, StaticString, String, error, throw};
-use crate::vm::{Ref, Unpacked};
 
 type MemberFn<T> = fn(T, &[Any]) -> Any;
 
@@ -53,15 +53,15 @@ impl MemberFunction {
         {
             return Bound::Property(value);
         }
-        let bound = match receiver.unpack() {
-            Unpacked::Nullish(_) => throw(error::nullish_to_object()),
-            Unpacked::String(value) => self.string.map(|f| Bound::String(value, f)),
-            Unpacked::Array(value) => self.array.map(|f| Bound::Array(value, f)),
-            Unpacked::Number(value) => self.number.map(|f| Bound::Number(value, f)),
-            Unpacked::Boolean(value) => self.boolean.map(|f| Bound::Boolean(value, f)),
-            Unpacked::BigInt(value) => self.bigint.map(|f| Bound::BigInt(value, f)),
-            Unpacked::Function(value) => self.function.map(|f| Bound::Function(value, f)),
-            Unpacked::Object(value) => self.object.map(|f| Bound::Object(value, f)),
+        let bound = match receiver.unpack_ref() {
+            Ref::Nullish(_) => throw(error::nullish_to_object()),
+            Ref::String(_) => self.string.map(|f| Bound::String(receiver.cast(), f)),
+            Ref::Array(_) => self.array.map(|f| Bound::Array(receiver.cast(), f)),
+            Ref::Number(value) => self.number.map(|f| Bound::Number(value, f)),
+            Ref::Boolean(value) => self.boolean.map(|f| Bound::Boolean(value, f)),
+            Ref::BigInt(_) => self.bigint.map(|f| Bound::BigInt(receiver.cast(), f)),
+            Ref::Function(_) => self.function.map(|f| Bound::Function(receiver.cast(), f)),
+            Ref::Object(_) => self.object.map(|f| Bound::Object(receiver.cast(), f)),
         };
         bound.unwrap_or_else(|| Bound::Property(Any::undefined()))
     }

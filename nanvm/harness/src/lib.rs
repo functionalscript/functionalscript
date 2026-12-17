@@ -110,7 +110,7 @@ pub fn run(module: Module, export: &str, action: Action) -> Result<std::string::
 #[cfg(test)]
 mod tests {
     use nanvm_lib::vm::{
-        Any, Array, Function, JsonError, Module, Nullish, Number, String, ToAny, ToArray, Unpacked,
+        Any, Array, Function, JsonError, Module, Nullish, Number, Ref, String, ToAny, ToArray,
         exports as exports_of,
     };
 
@@ -417,9 +417,9 @@ mod tests {
         let list = default_export(special_numbers::module);
         let number = |i: usize| match Any::dot(&list, Number::from(i as f64).to_any())
             .end()
-            .unpack()
+            .unpack_ref()
         {
-            Unpacked::Number(n) => f64::from(n),
+            Ref::Number(n) => f64::from(n),
             _ => panic!("item {i} is not a number"),
         };
         assert_eq!(number(0).to_bits(), (-0.0_f64).to_bits());

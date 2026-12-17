@@ -1,4 +1,4 @@
-use crate::vm::Unpacked;
+use crate::vm::Ref;
 use crate::vm::{Any, BigInt, Number, String, nullish::Nullish};
 
 /// <https://developer.mozilla.org/en-US/docs/Glossary/Primitive>
@@ -30,13 +30,13 @@ impl TryFrom<Any> for Primitive {
     type Error = Any;
 
     fn try_from(value: Any) -> Result<Self, Self::Error> {
-        match value.unpack() {
-            Unpacked::Nullish(n) => Ok(Primitive::Nullish(n)),
-            Unpacked::Boolean(b) => Ok(Primitive::Boolean(b)),
-            Unpacked::Number(n) => Ok(Primitive::Number(n)),
-            Unpacked::String(s) => Ok(Primitive::String(s)),
-            Unpacked::BigInt(i) => Ok(Primitive::BigInt(i)),
-            v @ (Unpacked::Object(_) | Unpacked::Array(_) | Unpacked::Function(_)) => Err(v.into()),
+        match value.unpack_ref() {
+            Ref::Nullish(n) => Ok(Primitive::Nullish(n)),
+            Ref::Boolean(b) => Ok(Primitive::Boolean(b)),
+            Ref::Number(n) => Ok(Primitive::Number(n)),
+            Ref::String(_) => Ok(Primitive::String(value.cast())),
+            Ref::BigInt(_) => Ok(Primitive::BigInt(value.cast())),
+            Ref::Object(_) | Ref::Array(_) | Ref::Function(_) => Err(value),
         }
     }
 }

@@ -1,12 +1,13 @@
 //! A value seen where it lives. Values are immutable and acyclic, so what a
 //! container holds lives as long as the container does, and a read of it
-//! needs no reference counted: [`ViewAny`] is that read. An owner keeps the
+//! needs no reference counted: [`View`] is that read. An owner keeps the
 //! value; the view is the same sixteen bytes, `Copy`, with nothing to drop,
-//! and becomes a value of its own only where one is kept
-//! ([`ViewAny::to_any`]), which is where a reference is counted.
+//! and becomes a value of its own only where one is kept ([`View::keep`]),
+//! which is where a reference is counted.
 //!
 //! A view is read by the rules a value is read by, because it is one: it
-//! lends itself as the `&Any` every operation takes. Only a read that
+//! lends itself as the `&Any` every operation takes, and a view of one type
+//! as that type ([`ViewAny::try_string`] and the like). Only a read that
 //! answers another view is written here, by the same rules
 //! (`indexed_key`, `property_name`, `storage::Object::find`).
 
@@ -15,7 +16,9 @@ use core::{marker::PhantomData, ops::Deref};
 use crate::{
     common::sized_index::SizedIndex,
     vm::{
-        Any, Function, Index, StaticAny, String, Values, error,
+        Any, Array, BigInt, Function, Index, Object, StaticAny, String, Values,
+        any::{Shaped, Typed},
+        error,
         internal::value::{Internal, Type},
         member_access::{Indexed, indexed_key, is_length, property_name},
         storage::{self, object::Slot},
@@ -24,10 +27,31 @@ use crate::{
 };
 
 /// A value seen without owning it: the bytes of a value some owner keeps for
-/// `'a`, or of one nothing has to keep.
-#[derive(Clone, Copy)]
+/// `'a`, or of one nothing has to keep. `T` is what the value is known to
+/// be: `Any`, or a value of one type under that type's name.
 #[repr(transparent)]
-pub struct ViewAny<'a>(Internal, PhantomData<&'a Any>);
+pub struct View<'a, T = Any>(Internal, PhantomData<&'a T>);
+
+/// A value of any type, seen.
+pub type ViewAny<'a> = View<'a, Any>;
+/// A string, seen.
+pub type ViewString<'a> = View<'a, String>;
+/// A bigint, seen.
+pub type ViewBigInt<'a> = View<'a, BigInt>;
+/// An object, seen.
+pub type ViewObject<'a> = View<'a, Object>;
+/// An array, seen.
+pub type ViewArray<'a> = View<'a, Array>;
+/// A function, seen.
+pub type ViewFunction<'a> = View<'a, Function>;
+
+impl<T> Clone for View<'_, T> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<T> Copy for View<'_, T> {}
 
 const UNDEFINED: ViewAny<'static> =
     ViewAny::constant(StaticAny::Nullish(crate::vm::Nullish::Undefined));
@@ -36,20 +60,65 @@ fn number(n: u32) -> ViewAny<'static> {
     ViewAny::constant(StaticAny::Number(n as f64))
 }
 
-/// A view lends itself: an `Any` that is never dropped, so it counts nothing.
-impl Deref for ViewAny<'_> {
-    type Target = Any;
-    fn deref(&self) -> &Any {
-        // SAFETY: a view is the bytes of a value that lives for `'a`, and a
-        // borrowed `Any` gives up no reference.
-        unsafe { &*core::ptr::from_ref(self).cast::<Any>() }
+/// A view lends itself: a value that is never dropped, so it counts nothing.
+impl<T: Shaped> Deref for View<'_, T> {
+    type Target = T;
+    fn deref(&self) -> &T {
+        // SAFETY: a view is the bytes of a value of `T` that lives for `'a`,
+        // and a borrowed value gives up no reference.
+        unsafe { &*core::ptr::from_ref(self).cast::<T>() }
+    }
+}
+
+impl<'a, T: Shaped> View<'a, T> {
+    /// The view without the name of its type: a copy.
+    pub const fn any(self) -> ViewAny<'a> {
+        View(self.0, PhantomData)
+    }
+
+    /// A value of its own: the one place a view counts a reference.
+    pub fn keep(self) -> T
+    where
+        T: Clone,
+    {
+        (*self).clone()
     }
 }
 
 impl<'a> ViewAny<'a> {
     /// A constant seen: it has no owner and needs none.
     pub const fn constant(v: StaticAny) -> ViewAny<'static> {
-        ViewAny(v.internal(), PhantomData)
+        View(v.internal(), PhantomData)
+    }
+
+    /// The value seen under the name of `T`, if it is of that type: a copy.
+    fn typed<T: Typed>(self) -> Option<View<'a, T>> {
+        (self.0.type_() == T::TYPE).then_some(View(self.0, PhantomData))
+    }
+
+    /// The string seen, if the value is one.
+    pub fn try_string(self) -> Option<ViewString<'a>> {
+        self.typed()
+    }
+
+    /// The bigint seen, if the value is one.
+    pub fn try_bigint(self) -> Option<ViewBigInt<'a>> {
+        self.typed()
+    }
+
+    /// The object seen, if the value is one.
+    pub fn try_object(self) -> Option<ViewObject<'a>> {
+        self.typed()
+    }
+
+    /// The array seen, if the value is one.
+    pub fn try_array(self) -> Option<ViewArray<'a>> {
+        self.typed()
+    }
+
+    /// The function seen, if the value is one.
+    pub fn try_function(self) -> Option<ViewFunction<'a>> {
+        self.typed()
     }
 
     /// As [`constant`](Self::constant), under the name compiled code writes.
@@ -69,7 +138,7 @@ impl<'a> ViewAny<'a> {
     fn unowned(v: Any) -> ViewAny<'static> {
         let v = v.into_internal();
         assert!(!v.is_dyn());
-        ViewAny(v, PhantomData)
+        View(v, PhantomData)
     }
 
     /// The `count` items of `T` the value seen points at.
@@ -87,9 +156,9 @@ impl<'a> ViewAny<'a> {
         self
     }
 
-    /// A value of its own: the one place a view counts a reference.
+    /// As [`keep`](Self::keep), under the name compiled code writes.
     pub fn to_any(self) -> Any {
-        (*self).clone()
+        self.keep()
     }
 
     /// `self.key` and `self[key]` for a key the compiler resolved: what
@@ -109,7 +178,7 @@ impl<'a> ViewAny<'a> {
             },
             Type::String => match indexed_key(length, key) {
                 Indexed::Element(i) => {
-                    let text = self.typed_ref::<String>().expect("a string");
+                    let text = self.try_string().expect("a string");
                     Self::unowned(String::of_unit(text.item(i)).into())
                 }
                 Indexed::Length => number(length),
@@ -125,7 +194,7 @@ impl<'a> ViewAny<'a> {
             }
             Type::Function => {
                 if matches!(key, Index::String(s) if is_length(&String::from_static(s))) {
-                    number(self.typed_ref::<Function>().expect("a function").length())
+                    number(self.try_function().expect("a function").length())
                 } else {
                     UNDEFINED
                 }
@@ -138,7 +207,7 @@ impl<'a> ViewAny<'a> {
 impl Any {
     /// The value seen where it is.
     pub const fn view(&self) -> ViewAny<'_> {
-        ViewAny(self.internal(), PhantomData)
+        View(self.internal(), PhantomData)
     }
 
     /// Argument `index` seen where the call holds it, and `undefined` past
@@ -154,8 +223,9 @@ impl Any {
 
 #[cfg(test)]
 mod tests {
-    use super::ViewAny;
+    use super::{ViewAny, ViewArray, ViewString};
     use crate::{
+        common::sized_index::SizedIndex,
         sign::Sign,
         vm::{
             Any, Array, BigInt, Function, Index, Nullish, Object, StaticAny, StaticArray,
@@ -302,6 +372,63 @@ mod tests {
         assert_eq!(size_of::<Option<ViewAny<'_>>>(), 16);
         assert_eq!(size_of::<Any>(), 16);
         assert_eq!(size_of::<Option<Any>>(), 16);
+    }
+
+    /// A view of one type is the value under that type's name, and each
+    /// conversion answers only for its own type.
+    #[test]
+    fn a_view_of_one_type() {
+        let text: Any = String::from_utf8("ab").into();
+        let list = [1.0.to_any(), text.clone()].to_array().to_any();
+        let object = [(String::from_utf8("k"), list.clone())]
+            .to_object()
+            .to_any();
+        let function =
+            Function::static_function(|_, _| Any::undefined(), 2, [].to_array(), None).to_any();
+        let big = BigInt::from_static(&BIG).to_any();
+
+        let string = text.view().try_string().unwrap();
+        assert_eq!(string.length(), 2);
+        assert_eq!(string.item(1), 0x62);
+        let array = list.view().try_array().unwrap();
+        assert_eq!(array.as_slice().len(), 2);
+        assert!(
+            object
+                .view()
+                .try_object()
+                .unwrap()
+                .has_own_property(&String::from_utf8("k"))
+        );
+        assert_eq!(function.view().try_function().unwrap().length(), 2);
+        assert_eq!(*big.view().try_bigint().unwrap(), BigInt::from_static(&BIG));
+
+        // The item of an array, seen and then seen as the string it is.
+        let item = list.view().dot(Index::Element(1)).try_string().unwrap();
+        assert_eq!(item.any().to_any(), text);
+
+        for value in [&text, &list, &object, &function, &big, &1.0.to_any()] {
+            let view = value.view();
+            let known = [
+                view.try_string().is_some(),
+                view.try_bigint().is_some(),
+                view.try_object().is_some(),
+                view.try_array().is_some(),
+                view.try_function().is_some(),
+            ];
+            let expected = [&text, &big, &object, &list, &function].map(|v| v == value);
+            assert_eq!(known, expected);
+        }
+
+        // Keeping a view of one type counts one reference.
+        // SAFETY: the test keeps the array.
+        let references =
+            || unsafe { crate::vm::internal::value::references(list.internal().ptr()) };
+        let before = references();
+        let kept: Array = array.keep();
+        assert_eq!(references(), before + 1);
+        assert_eq!(kept.to_any(), list);
+        assert_eq!(size_of::<ViewString<'_>>(), 16);
+        assert_eq!(size_of::<Option<ViewArray<'_>>>(), 16);
     }
 
     #[test]

@@ -37,7 +37,7 @@ pub mod unstable;
 mod view;
 
 pub use crate::vm::{
-    any::{Any, Constructor, JsonError, Ref, Unpacked, to_any::ToAny},
+    any::{Any, Constructor, JsonError, Ref, to_any::ToAny},
     array::{Array, to_array::ToArray},
     bigint::BigInt,
     function::{CaptureFrame, Function, GroupEntry, HostCode, StaticCode, Values},
@@ -58,7 +58,7 @@ pub use crate::vm::{
     },
     string::{String, to_string::ToString},
     throw::catch_throw,
-    view::ViewAny,
+    view::{View, ViewAny, ViewArray, ViewBigInt, ViewFunction, ViewObject, ViewString},
 };
 
 /// The whole runtime as a value, for this crate's tests: a compiled module

@@ -82,7 +82,7 @@ impl Number {
 #[cfg(test)]
 mod tests {
     use super::Number;
-    use crate::vm::{Any, ToAny, Unpacked, numeric::Numeric, primitive::Primitive};
+    use crate::vm::{Any, Ref, ToAny, numeric::Numeric, primitive::Primitive};
 
     pub(super) fn bits(v: Number) -> u64 {
         f64::from(v).to_bits()
@@ -132,8 +132,8 @@ mod tests {
     /// bare `f64`, a `Numeric`, a `Primitive`, and an operator on `Any`.
     #[test]
     fn every_way_in_canonicalizes() {
-        let number_bits = |v: Any| match v.unpack() {
-            Unpacked::Number(n) => bits(n),
+        let number_bits = |v: Any| match v.unpack_ref() {
+            Ref::Number(n) => bits(n),
             _ => panic!("a number"),
         };
         let nan = -f64::NAN;

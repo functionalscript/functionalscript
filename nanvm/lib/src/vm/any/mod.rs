@@ -65,18 +65,6 @@ use crate::vm::{
 #[repr(transparent)]
 pub struct Any(Internal);
 
-/// A value taken apart by its type: what [`Any::unpack`] answers.
-pub enum Unpacked {
-    Nullish(Nullish),
-    Boolean(bool),
-    Number(Number),
-    String(String),
-    BigInt(BigInt),
-    Object(Object),
-    Array(Array),
-    Function(Function),
-}
-
 /// A value seen by its type: what [`Any::unpack_ref`] answers.
 #[derive(Clone, Copy)]
 pub enum Ref<'a> {
@@ -99,6 +87,20 @@ pub enum Ref<'a> {
 pub(in crate::vm) unsafe trait Typed: Sized {
     const TYPE: Type;
 }
+
+/// A type that is the sixteen bytes of a value: `Any`, and a value of one
+/// type under that type's name. Only this crate implements it.
+///
+/// # Safety
+///
+/// The type is `repr(transparent)` over an `Any`.
+pub unsafe trait Shaped: Sized {}
+
+// SAFETY: it is the value.
+unsafe impl Shaped for Any {}
+
+// SAFETY: by the contract of `Typed`.
+unsafe impl<T: Typed> Shaped for T {}
 
 impl Clone for Any {
     #[inline]
@@ -156,21 +158,6 @@ impl PartialEq for Any {
     }
 }
 
-impl From<Unpacked> for Any {
-    fn from(value: Unpacked) -> Self {
-        match value {
-            Unpacked::Nullish(v) => v.into(),
-            Unpacked::Boolean(v) => v.into(),
-            Unpacked::Number(v) => v.into(),
-            Unpacked::String(v) => v.into(),
-            Unpacked::BigInt(v) => v.into(),
-            Unpacked::Object(v) => v.into(),
-            Unpacked::Array(v) => v.into(),
-            Unpacked::Function(v) => v.into(),
-        }
-    }
-}
-
 impl Any {
     /// A value of these sixteen bytes.
     ///
@@ -222,29 +209,11 @@ impl Any {
         (self.type_() == T::TYPE).then(|| unsafe { &*core::ptr::from_ref(self).cast::<T>() })
     }
 
-    /// The value taken apart by its type.
-    #[inline]
-    pub fn unpack(self) -> Unpacked {
-        // SAFETY: each arm names the type the value is of.
-        unsafe fn typed<T: Typed>(v: Any) -> T {
-            let v = core::mem::ManuallyDrop::new(v);
-            // SAFETY: by the caller.
-            unsafe { core::ptr::read(core::ptr::from_ref(&*v).cast::<T>()) }
-        }
-        // SAFETY: each arm names the type the value is of.
-        unsafe {
-            match self.type_() {
-                Type::Undefined => Unpacked::Nullish(Nullish::Undefined),
-                Type::Null => Unpacked::Nullish(Nullish::Null),
-                Type::Boolean => Unpacked::Boolean(self.0.bits() != 0),
-                Type::Number => Unpacked::Number(Number::from_canonical_bits(self.0.bits())),
-                Type::String => Unpacked::String(typed(self)),
-                Type::BigInt => Unpacked::BigInt(typed(self)),
-                Type::Object => Unpacked::Object(typed(self)),
-                Type::Array => Unpacked::Array(typed(self)),
-                Type::Function => Unpacked::Function(typed(self)),
-            }
-        }
+    /// The value under the name of the type it is known to be of: a copy.
+    /// Panics if it is of another type.
+    pub(in crate::vm) fn cast<T: Typed>(self) -> T {
+        self.typed()
+            .unwrap_or_else(|_| unreachable!("a value of another type"))
     }
 
     /// The value seen by its type.
@@ -428,11 +397,14 @@ impl Any {
     /// through its elements alone, since it owns no `toString`, so a
     /// function inside one is skipped too: `[].join([f])` is `""`.
     pub fn to_string_unused(self) {
-        match self.unpack() {
-            Unpacked::Function(_) => (),
-            Unpacked::Array(a) => a.into_iter().for_each(Self::to_string_unused),
-            value => {
-                Self::from(value).to_string();
+        match self.unpack_ref() {
+            Ref::Function(_) => (),
+            Ref::Array(_) => self
+                .cast::<Array>()
+                .into_iter()
+                .for_each(Self::to_string_unused),
+            _ => {
+                self.to_string();
             }
         }
     }
@@ -460,26 +432,22 @@ impl Any {
 
     /// Convert primitive variants directly and consult ToPrimitive for containers.
     fn coerce<T>(self, hint: ToPrimitivePreferredType, convert: impl FnOnce(Primitive) -> T) -> T {
-        match self.unpack() {
-            Unpacked::Nullish(value) => convert(Primitive::Nullish(value)),
-            Unpacked::Boolean(value) => convert(Primitive::Boolean(value)),
-            Unpacked::Number(value) => convert(Primitive::Number(value)),
-            Unpacked::String(value) => convert(Primitive::String(value)),
-            Unpacked::BigInt(value) => convert(Primitive::BigInt(value)),
-            value => convert(Self::from(value).to_primitive(Some(hint))),
-        }
+        convert(match Primitive::try_from(self) {
+            Ok(primitive) => primitive,
+            Err(value) => value.to_primitive(Some(hint)),
+        })
     }
 
     pub(crate) fn dispatch<T: Dispatch>(self, o: T) -> T::Result {
-        match self.unpack() {
-            Unpacked::Nullish(v) => o.nullish(v),
-            Unpacked::Boolean(v) => o.bool(v),
-            Unpacked::Number(v) => o.number(v),
-            Unpacked::String(v) => o.string(v),
-            Unpacked::BigInt(v) => o.bigint(v),
-            Unpacked::Object(v) => o.object(v),
-            Unpacked::Array(v) => o.array(v),
-            Unpacked::Function(v) => o.function(v),
+        match self.unpack_ref() {
+            Ref::Nullish(v) => o.nullish(v),
+            Ref::Boolean(v) => o.bool(v),
+            Ref::Number(v) => o.number(v),
+            Ref::String(_) => o.string(self.cast()),
+            Ref::BigInt(_) => o.bigint(self.cast()),
+            Ref::Object(_) => o.object(self.cast()),
+            Ref::Array(_) => o.array(self.cast()),
+            Ref::Function(_) => o.function(self.cast()),
         }
     }
 }

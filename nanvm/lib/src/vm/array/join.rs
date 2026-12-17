@@ -1,8 +1,7 @@
 use super::Array;
-use crate::vm::Unpacked;
 use core::mem;
 
-use crate::vm::{Any, String, ToString};
+use crate::vm::{String, ToString};
 
 impl Array {
     /// `Array.prototype.join(separator)`
@@ -34,10 +33,10 @@ impl Array {
                     if !mem::replace(&mut frame.first, false) {
                         out.extend(frame.separator.clone());
                     }
-                    match v.unpack() {
-                        Unpacked::Array(a) => stack.push(Frame::new(a, comma.clone())),
-                        Unpacked::Nullish(_) => {}
-                        other => out.extend(Any::from(other).to_string()),
+                    match v.typed::<Array>() {
+                        Ok(a) => stack.push(Frame::new(a, comma.clone())),
+                        Err(v) if v.is_nullish() => {}
+                        Err(v) => out.extend(v.to_string()),
                     }
                 }
                 None => {

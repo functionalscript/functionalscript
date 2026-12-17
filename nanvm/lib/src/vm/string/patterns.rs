@@ -1,5 +1,4 @@
 use super::{String, create::create};
-use crate::vm::Unpacked;
 use crate::{
     common::sized_index::SizedIndex,
     vm::{Any, Array, Function, Number, ToAny, ToArray, ToString},
@@ -58,9 +57,9 @@ impl<'a> Piece<'a> {
 impl Replacement {
     /// A function is called; anything else is `ToString`ed to a template.
     pub(crate) fn new(v: Any) -> Replacement {
-        match v.unpack() {
-            Unpacked::Function(f) => Replacement::Function(f),
-            v => Replacement::Template(parts(&Any::from(v).to_string())),
+        match v.typed::<Function>() {
+            Ok(f) => Replacement::Function(f),
+            Err(v) => Replacement::Template(parts(&v.to_string())),
         }
     }
 }

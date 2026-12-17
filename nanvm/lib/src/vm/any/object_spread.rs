@@ -1,5 +1,7 @@
-use crate::vm::Unpacked;
-use crate::vm::{Any, ObjectSpread, ToAny, ToArray, member_access::non_nullish_receiver};
+use crate::vm::{
+    Any, Array, Object, ObjectSpread, Ref, String, ToAny, ToArray,
+    member_access::non_nullish_receiver,
+};
 
 impl Any {
     /// What `{...self}` copies: the source side of ECMAScript's
@@ -16,10 +18,10 @@ impl Any {
     /// an executor may evaluate an object spread whose result goes unused
     /// and lose nothing.
     pub fn object_spread(self) -> ObjectSpread {
-        match self.unpack() {
-            Unpacked::Object(object) => ObjectSpread::Object(object.into_own_entries()),
-            Unpacked::Array(array) => ObjectSpread::Array(array.into_iter().enumerate()),
-            Unpacked::String(string) => ObjectSpread::String(string.into_iter().enumerate()),
+        match self.unpack_ref() {
+            Ref::Object(_) => ObjectSpread::Object(self.cast::<Object>().into_own_entries()),
+            Ref::Array(_) => ObjectSpread::Array(self.cast::<Array>().into_iter().enumerate()),
+            Ref::String(_) => ObjectSpread::String(self.cast::<String>().into_iter().enumerate()),
             _ => ObjectSpread::Empty,
         }
     }

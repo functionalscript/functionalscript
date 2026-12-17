@@ -1,5 +1,5 @@
 use super::descriptor::argument;
-use crate::vm::{Ref, Unpacked};
+use crate::vm::Ref;
 use crate::{
     common::sized_index::SizedIndex,
     vm::{
@@ -315,9 +315,9 @@ pub(super) fn array_flat_map(receiver: Array, args: &[Any]) -> Any {
 /// `undefined`, passed or not, or a function, and anything else — `null`
 /// included — the `TypeError` JavaScript throws before any element is read.
 pub(super) fn array_to_sorted(receiver: Array, args: &[Any]) -> Any {
-    let compare = argument(args, 0).defined().map(|c| match c.unpack() {
-        Unpacked::Function(f) => f,
-        _ => throw(error::invalid_comparison_function()),
+    let compare = argument(args, 0).defined().map(|c| {
+        c.typed::<Function>()
+            .unwrap_or_else(|_| throw(error::invalid_comparison_function()))
     });
     receiver.to_sorted(compare).to_any()
 }

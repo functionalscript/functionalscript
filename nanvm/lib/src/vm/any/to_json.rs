@@ -1,4 +1,4 @@
-use crate::vm::Unpacked;
+use crate::vm::Ref;
 use core::{
     fmt::{self, Display, Formatter, Write},
     mem,
@@ -170,16 +170,16 @@ impl Any {
         let mut value = Some(self);
         loop {
             if let Some(v) = value.take() {
-                match v.unpack() {
-                    Unpacked::Array(a) => {
+                match v.unpack_ref() {
+                    Ref::Array(_) => {
                         out.push('[');
-                        stack.push(Open::Array(a.into_iter(), false));
+                        stack.push(Open::Array(v.cast::<Array>().into_iter(), false));
                     }
-                    Unpacked::Object(o) => {
+                    Ref::Object(_) => {
                         out.push('{');
-                        stack.push(Open::Object(o.into_own_entries(), false));
+                        stack.push(Open::Object(v.cast::<Object>().into_own_entries(), false));
                     }
-                    scalar => out.push_str(&Any::from(scalar).dispatch(ToJson)?),
+                    _ => out.push_str(&v.dispatch(ToJson)?),
                 }
             }
             match stack.last_mut() {
