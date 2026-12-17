@@ -38,8 +38,14 @@ const source = name => take(name, sourceOf(readFileSync(name, 'utf8')))
 const errors = take('errors', errorTable(source('fjs/wasm/runtime/l1/error/module.f.js').fast))
 const l1 = source('fjs/wasm/runtime/l1/module.f.js')
 const base = l1Runtime(errors)
-const runtime = { ...base, l1: take('L1', lower(l1Whole, base)(l1.fast, l1.imports)) }
-const file = process.argv[2] ?? 'fjs/stable.f.js'
+// `--inline-limit N`, anywhere among the arguments, bounds inlining: a call of a helper of the
+// module whose body inlined has more than N nodes is a call of the helper's own IR function.
+const limitAt = process.argv.indexOf('--inline-limit')
+const inlineLimit = limitAt < 0 ? undefined : Number(process.argv[limitAt + 1])
+if (inlineLimit !== undefined && !(inlineLimit >= 0)) { throw new Error('--inline-limit takes a number of nodes, 0 or more') }
+const argv = limitAt < 0 ? process.argv : [...process.argv.slice(0, limitAt), ...process.argv.slice(limitAt + 2)]
+const runtime = { ...base, l1: take('L1', lower(l1Whole, base)(l1.fast, l1.imports)), ...(inlineLimit === undefined ? {} : { inlineLimit }) }
+const file = argv[2] ?? 'fjs/stable.f.js'
 // Keep both original exports live during normalization so dispatch is
 // shared with the forwarding function and evaluated once at module scope.
 /** @param {import('../../../fjs/edag/types.ts').Exp} root
@@ -71,7 +77,7 @@ function entryOnly({ statements, exit }) {
 }
 
 const adapt = file === '--cli'
-const graph = take('resolve', await runNodeEffect(resolve(adapt ? process.argv[3] : file)))
+const graph = take('resolve', await runNodeEffect(resolve(adapt ? argv[3] : file)))
 const normalized = take('FAST', toFast(adapt ? withEntry(graph) : graph))
 const fast = adapt ? entryOnly(normalized) : normalized
 mark('module shape', [fast.statements.length, fast.exit[0]])
@@ -84,7 +90,7 @@ const compiled = new WebAssembly.Module(bytes)
 mark('WebAssembly.Module', WebAssembly.Module.imports(compiled))
 const { exports: api, host } = loadProgram(contractFactory())(compiled)
 mark('instantiate and init', [Object.keys(api), host.imports.memory.buffer.byteLength])
-for (const pair of process.argv.slice(adapt ? 4 : 3)) {
+for (const pair of argv.slice(adapt ? 4 : 3)) {
     const [argument, expected] = JSON.parse(pair)
     const input = host.own(argument)
     const main = /** @type {(x: bigint) => bigint} */ (api.main)

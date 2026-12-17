@@ -360,3 +360,20 @@ tried alone. [L1's builtin module](../../../fjs/wasm/runtime/l1/builtin/module.f
 already has bodies for `entry`, `hasEntry`, `slice`,
 `String.fromCharCode` and `Object.entries`; nothing binds them yet.
 These counts are of distinct FAST nodes, not of calls at run time.
+
+## Bound inlining
+
+A program inlines each helper of a module, a function that the module does
+not export, at each call. Where helpers call helpers, one function can
+grow past what an engine compiles: V8 refuses a function body over
+7,654,321 bytes. `--inline-limit N` bounds it, for experiment rounds,
+without a change to the code: a call whose inlined body has more than `N`
+nodes of IR is a call of the helper's own IR function, `#o0` first, of
+`any` alone, as a recursive helper's `#h` function is. The helper keeps
+its body inlined where the call gives more arguments than its parameters,
+or an argument that no value of `any` boxes. With no flag, the lowering is
+as before.
+
+```powershell
+.\dev.ps1 node $probe --inline-limit 5000 --cli fjs/stable.f.js
+```

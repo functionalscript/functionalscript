@@ -200,7 +200,7 @@ import { show } from '../print/module.f.js'
 import { fromUnitTerm, localOf, paramsOf, tags, viewFunctions, viewTerm } from './view/module.f.js'
 import { lengthOf, logicalChoice } from '../../js/ast/module.f.js'
 import { closuresOf, member } from './group/module.f.js'
-import { aligned, anyOf, binary, bind, bindAll, boxedParts, boxes, breaks, calleeOf, calling, comparable, completes, condition, count, exitTerm, firstCast, framedRecord, holding, indexed, isTransfer, left, local, loopTerm, loose, meaning, nameOf, narrow, objectOfRecord, pickedOf, readsLocal, recordsIn, same, sameTerm, sequence, spreadBy, spreadObject, spreadRecords, unary, unwrapped, viaL1, yieldsNone } from './flow/module.f.js'
+import { aligned, anyOf, binary, bind, bindAll, boxedParts, boxes, breaks, calleeOf, calling, comparable, completes, condition, count, exceeds, exitTerm, firstCast, framedRecord, holding, indexed, isTransfer, left, local, loopTerm, loose, meaning, nameOf, narrow, objectOfRecord, pickedOf, readsLocal, recordsIn, same, sameTerm, sequence, spreadBy, spreadObject, spreadRecords, unary, unwrapped, viaL1, yieldsNone } from './flow/module.f.js'
 
 /** The static functions that are operators of the IR. @type {(id: string) => OpName | null} */
 const staticOp = id => id === 'Math.sqrt' ? 'sqrt' : id === 'Math.abs' ? 'abs' : null
@@ -892,6 +892,22 @@ const padded = (scope, name, xs) => {
 }
 
 /**
+ * A call, in a program, of the IR function that a function of the module
+ * is where its body inlined passes the program's bound: each argument a
+ * value of `any`, a missing one `undefined`. None where an argument is no
+ * value of `any` once boxed, or the call gives more than the parameters:
+ * the body stays inlined there.
+ *
+ * @type {(scope: _Scope, name: string, xs: readonly Term[]) => Term | null}
+ */
+const outlinedCall = (scope, name, xs) => {
+    const ys = boxedFor(scope, name, padded(scope, name, xs))
+    const { params } = assertNotNullish(scope.ir.functions.find(([k]) => k === name))[1]
+    const typed = okList(ys.map(y => typeOf(scope.ir)(y)))
+    return ys.length === params.length && typed[0] === 'ok' && typed[1].every(isAny) ? call('self', name, ys) : null
+}
+
+/**
  * The arguments of a call of a function of the module: in a program, each
  * float or boolean that a parameter of `any` takes boxed as one, as a call
  * of an untyped export gives it; elsewhere, as they are.
@@ -1064,7 +1080,16 @@ const callTerm = (lowerValue, scope, callee, items) => {
         case 'native': { return nativeCall(lowerValue, scope, m[1], vs) }
         case 'inline':
         case 'closure': { return inline(lowerValue, scope, m[1], vs, local(scope)) }
-        case 'module': { return inline(lowerValue, scope, m[1], vs, scope.module) }
+        case 'module': {
+            const t = inline(lowerValue, scope, m[1], vs, scope.module)
+            // Past the program's bound, the call is of the function's own IR function, where it has one, not its body inlined.
+            const name = scope.outline === undefined || t[0] === 'error' || !exceeds(scope.outline.limit, t[1]) ? null : scope.outline.nameOf(m[1])
+            if (name === null) { return t }
+            return okThen(/** @type {(xs: readonly Term[]) => Result<Term, string>} */ (xs => {
+                const o = outlinedCall(scope, name, xs)
+                return o === null ? t : ok(o)
+            }))(values(lowerValue, scope, vs))
+        }
         default: {
             const xs = values(lowerValue, scope, vs)
             if (xs[0] === 'error') { return xs }
@@ -1541,7 +1566,7 @@ const outside = () => null
  *
  * @type {(context: _Context, capture: (b: BindingId) => Result<_Meaning, string>) => (entry: readonly [string, FastFunction, Signature]) => Result<readonly [string, Fn], string>}
  */
-const lowerFn = ({ functions, imports, constants, closureOf, functionOf, framed }, capture) => ([name, f, { params, result }]) => {
+const lowerFn = ({ functions, imports, constants, closureOf, functionOf, framed, outline }, capture) => ([name, f, { params, result }]) => {
     /** @type {(message: string) => Result<never, string>} */
     const no = message => error(`${name}: ${message}`)
     if (f.rest !== null) { return no('a rest parameter is not in this slice') }
@@ -1560,7 +1585,7 @@ const lowerFn = ({ functions, imports, constants, closureOf, functionOf, framed 
         ...(f.self === null ? [] : [/** @type {const} */ ([f.self, functionOf(name, f)])]),
         ...captured[1],
     ]
-    const body = block(value, { ir: { name, locals: params, result, functions, imports, constants }, bindings, outer: outside, imported: outside, depth: 0, loops: [], inlining: [], building: [], module, closureOf, framed }, f.body, ['return'])
+    const body = block(value, { ir: { name, locals: params, result, functions, imports, constants }, bindings, outer: outside, imported: outside, depth: 0, loops: [], inlining: [], building: [], module, closureOf, framed, outline }, f.body, ['return'])
     return body[0] === 'error' ? body : ok([name, fn(params, result, body[1])])
 }
 
@@ -1599,7 +1624,7 @@ const restOf = (how, args, p) => {
  *
  * @type {(context: _Context, module: (v: Value) => Result<_Meaning, string>) => (entry: readonly [FastFunction, _Closure]) => Result<readonly [string, Fn], string>}
  */
-const lowerClosure = ({ functions, imports, constants, closureOf, framed }, module) => ([f, c]) => {
+const lowerClosure = ({ functions, imports, constants, closureOf, framed, outline }, module) => ([f, c]) => {
     const self = get('#self')
     const args = get('#args')
     const g = c.group
@@ -1634,7 +1659,7 @@ const lowerClosure = ({ functions, imports, constants, closureOf, framed }, modu
     const locals = [...params, ...(g === undefined ? [] : [/** @type {const} */ (['#group', array])]), ...names.map(k => /** @type {const} */ ([k, any])), ...(f.rest === null ? [] : [/** @type {const} */ ([restName, array])])]
     const ir = { name: c.code, locals, result: any, functions, imports, constants }
     const depth = locals.length - params.length - (g === undefined ? 0 : 1)
-    const body = block(value, { ir, bindings, outer: outside, imported: outside, depth, loops: [], inlining: [], building: [], module, closureOf, framed }, f.body, ['return'])
+    const body = block(value, { ir, bindings, outer: outside, imported: outside, depth, loops: [], inlining: [], building: [], module, closureOf, framed, outline }, f.body, ['return'])
     if (body[0] === 'error') { return body }
     const inner = f.rest === null ? body[1] : let_(restName, restOf(arrayBuilderOf(imports), args, f.parameters.length), body[1])
     const lets = items.reduceRight((x, t, k) => let_(names[Number(k)], t, x), inner)
@@ -1868,8 +1893,11 @@ const nameHostOk = okThen(/** @type {(p: Module) => Result<Module, string>} */ (
  * default (H4e), its debug variant `checkedPaged` where `checkedKind` is
  * set. `debug` links every debug variant; `checkedKind` remains the name
  * of the Any part and `debug` sets it; `paged: false` links the arenas in
- * its place, the release arena or the debug `counted`, as before H4e. A
- * program builds its own arrays, objects and function values in the IR
+ * its place, the release arena or the debug `counted`, as before H4e.
+ * `inlineLimit` bounds a program's inlining: a call of a function of the
+ * module that it does not export, whose body inlined has more nodes than
+ * the limit, is a call of its own IR function, `#o0` first, of `any` alone.
+ * A program builds its own arrays, objects and function values in the IR
  * heap, a closure's frame and a call's arguments as its other arrays
  * ([functions.md](../../../doc/sasha-gil/ir/functions.md)), and nothing
  * that it holds crosses into another form: the host reads each value of
@@ -1880,7 +1908,7 @@ const nameHostOk = okThen(/** @type {(p: Module) => Result<Module, string>} */ (
  * those that the functions read, themselves or through the constants that
  * they read, in their order.
  *
- * @type {(signatures: Readonly<Record<string, Signature>>, runtime?: { readonly l0: string, readonly native: string, readonly errors?: { readonly specifier: string, readonly table: readonly (readonly [string, string])[] }, readonly l1?: Module, readonly checkedKind?: boolean, readonly debug?: boolean, readonly paged?: boolean } | null) => (fast: Block, imports?: readonly AstImport[]) => Result<Module, string>}
+ * @type {(signatures: Readonly<Record<string, Signature>>, runtime?: { readonly l0: string, readonly native: string, readonly errors?: { readonly specifier: string, readonly table: readonly (readonly [string, string])[] }, readonly l1?: Module, readonly checkedKind?: boolean, readonly debug?: boolean, readonly paged?: boolean, readonly inlineLimit?: number } | null) => (fast: Block, imports?: readonly AstImport[]) => Result<Module, string>}
  */
 export const lower = (signatures, runtime = null) => ({ statements, exit }, imports = []) => {
     const table = Object.entries(signatures)
@@ -1940,6 +1968,13 @@ export const lower = (signatures, runtime = null) => ({ statements, exit }, impo
         .map(([b, f], k) => /** @type {const} */ ([`#h${k}`, f, untyped(f), b]))
     const own = [...lowered, ...helpers]
     const unexported = defined.flatMap(([, g]) => g[0] === 'function' ? [g[1]] : [])
+    // In a program with a bound on inlining, each other function of the module that it does not export may be a function of the IR, `#o0` first, of `any` alone, called where its body inlined would pass the bound.
+    const limit = l1 === null ? undefined : runtime?.inlineLimit
+    /** @type {readonly (readonly [string, FastFunction, Signature, BindingId | null])[]} */
+    const outlines = limit === undefined ? [] : defined
+        .flatMap(([b, g]) => g[0] === 'function' && g[1].self === null && g[1].rest === null && g[1].group === undefined && !own.some(([, , , x]) => x === b) ? [/** @type {const} */ ([b, g[1]])] : [])
+        .map(([b, f], k) => /** @type {const} */ ([`#o${k}`, f, untyped(f), b]))
+    const outline = limit === undefined ? {} : { outline: { limit, nameOf: /** @type {(f: FastFunction) => string | null} */ (f => outlines.find(([, g]) => g === f)?.[0] ?? null) } }
     const tops = [...lowered.map(([, f]) => f), ...unexported]
     // A program makes its functions of FAST as values, each of its lifted code.
     const closures = l1 === null ? [] : closuresOf(tops, unexported, [statements, entries[1]])
@@ -1991,7 +2026,7 @@ export const lower = (signatures, runtime = null) => ({ statements, exit }, impo
     const moduleIn = done => ofModule(interfaces, captureIn(done))
     const ir = {
         functions: [
-            ...own.map(([key, , s]) => /** @type {const} */ ([key, s])),
+            ...[...own, ...outlines].map(([key, , s]) => /** @type {const} */ ([key, s])),
             ...(l1 === null ? [] : l1.functions.map(([k, f]) => /** @type {const} */ ([linkedName(k), signature(f.params, f.result)]))),
             ...closures.map(([, { code }]) => /** @type {const} */ ([code, signature([['#self', func], ['#args', array]], any)])),
             ...helpersBound.map(([id]) => /** @type {const} */ ([helperCodeOf(id), signature([['#self', func], ['#args', array]], any)])),
@@ -2000,6 +2035,7 @@ export const lower = (signatures, runtime = null) => ({ statements, exit }, impo
         closureOf, functionOf,
         /** @type {(b: BindingId) => boolean} */
         framed: b => framedOnes.includes(b),
+        ...outline,
     }
     // The empty frame of each such value below is the IR heap's where function values are (no-Rust 7b2,
     // host-boundary-inventory.md finding 7), so `init` asks NaNVM for nothing.
@@ -2043,7 +2079,7 @@ export const lower = (signatures, runtime = null) => ({ statements, exit }, impo
         const reached = [...functions[1], ...before, ...made]
         const [kept] = candidates.reduceRight(keep, [[], reached.flatMap(([, f]) => reads(f.body))])
         const used = [...reached.flatMap(([, f]) => uses(f.body)), ...kept.flatMap(([, c]) => uses(c.value))]
-        const wanted = okList(helpers.filter(([k]) => used.includes(k) && !before.some(([h]) => h === k)).map(([key, f, s]) => lowerFn(context, capture)([key, f, s])))
+        const wanted = okList([...helpers, ...outlines].filter(([k]) => used.includes(k) && !before.some(([h]) => h === k)).map(([key, f, s]) => lowerFn(context, capture)([key, f, s])))
         if (wanted[0] === 'error') { return wanted }
         const next = madeClosures(lowerOne, closures, used, made)
         if (next[0] === 'error') { return next }

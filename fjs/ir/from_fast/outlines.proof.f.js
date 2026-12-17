@@ -1,0 +1,43 @@
+/**
+ * The proofs of a program's bound on inlining (`inlineLimit` of
+ * [`lower`](./module.f.js)): which calls of the helpers of
+ * [`outlines.f.js`](./outlines.f.js) are calls of their IR functions, and
+ * which stay inlined. The [host proof](./proof.mjs) runs them as WASM.
+ */
+
+import { assert, assertEq, assertError, assertOk } from '../../asserts/module.f.js'
+import { print } from '../print/module.f.js'
+import { programRuntime } from './stand_in.f.js'
+import { over } from './program.proof.f.js'
+
+/** @type {(text: string, limit: number) => string} */
+const bounded = (text, limit) => print(assertOk(over({}, text, { ...programRuntime, inlineLimit: limit })))
+
+const twice = 'const twice = x => [x, x]\n'
+
+export const proof = {
+    outlines: () => {
+        // Past the bound, a call is of the helper's IR function, its float boxed, a missing argument `undefined`.
+        {
+            const text = `${twice}const listed = (a, b, c) => [a, b, c]\nexport const f = a => [twice(1.5), listed(a, a)]`
+            const p = bounded(text, 0)
+            assert(p.includes('#o0(self.#n'))
+            assert(p.includes('#o1(p0, p0, self.any.undefined)'))
+            assert(p.includes('fn #o0(p0: any) -> any ='))
+            // Within it, each stays inlined, and no IR function is made.
+            assert(!bounded(text, 1000000).includes('#o'))
+            // With no bound, the same.
+            assert(!print(assertOk(over({}, text, programRuntime))).includes('#o'))
+        }
+        // An argument past the parameters, or one that is no value of `any` once boxed, keeps the body inlined.
+        assert(!bounded(`${twice}export const f = a => twice(a, a)`, 0).includes('#o'))
+        assert(!bounded('const big = x => x === 3n\nexport const f = a => big(1n + 2n)', 0).includes('#o'))
+        // A body that the lowering refuses inlined is refused as it is with no bound.
+        assertEq(assertError(over({}, 'const h = x => x ** 1n\nexport const f = a => h(a)', { ...programRuntime, inlineLimit: 0 })), 'f: ** is not in this slice')
+        // One that the checker refuses is refused in its IR function.
+        assertEq(assertError(over({}, 'const h = x => ({ a: 1 }).b\nexport const f = a => h(a)', { ...programRuntime, inlineLimit: 0 })), '#o0: { a: f64c } has no field b')
+        // A function that calls itself, one with a rest parameter, and a module with no runtime have no such IR function.
+        assert(!bounded('const r = (...xs) => xs\nexport const f = a => r(a)', 0).includes('#o'))
+        assert(!print(assertOk(over({}, `${twice}export const f = a => twice(a)`, { ...programRuntime, l1: undefined, inlineLimit: 0 }))).includes('#o'))
+    },
+}

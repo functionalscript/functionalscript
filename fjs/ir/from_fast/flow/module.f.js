@@ -839,3 +839,14 @@ export const spreadObject = (lowerValue, scope, entries) => {
     }
     return from(scope, [], [])
 }
+
+/** What is left of `left` once each array among the parts of `x` takes one, below 0 once the parts pass it. @type {(left: number, x: unknown) => number} */
+const nodesLeft = (left, x) => left < 0 || !(x instanceof Array) ? left : x.reduce((l, y) => nodesLeft(l, y), left - 1)
+
+/**
+ * Whether a term has more than `limit` nodes, each array among its parts
+ * one: the count stops once it passes the limit.
+ *
+ * @type {(limit: number, t: Term) => boolean}
+ */
+export const exceeds = (limit, t) => nodesLeft(limit, t) < 0
