@@ -579,7 +579,7 @@ export const nameOf = e => e[0] !== ':' ? null : typeof e[1] === 'string' ? e[1]
 /** Whether JavaScript orders a name as an array index: an integer from 0 to 2³² − 2, written as JavaScript writes it. @type {(k: string) => boolean} */
 const isIndex = k => {
     const n = Number(k)
-    return `${n}` === k && n % 1 === 0 && n >= 0 && n < 4294967295
+    return `${n}` === k && n % 1 === 0 && n >= 0 && n < 0xffff_ffff
 }
 
 /**
