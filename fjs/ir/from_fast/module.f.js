@@ -1043,7 +1043,7 @@ const callTerm = (lowerValue, scope, callee, items) => {
             const name = scope.outline === undefined || t[0] === 'error' || !exceeds(scope.outline.limitOf(assertNotNullish(entry(scope.ir, 'name'))), t[1]) ? null : scope.outline.nameOf(m[1])
             if (name === null) { return t }
             return okThen(/** @type {(xs: readonly Term[]) => Result<Term, string>} */ (xs => {
-                const o = outlinedCall(scope, name, xs)
+                const o = outlinedCall(scope, name, xs, /** @type {Term} */ (t[1]))
                 return o === null ? t : ok(o)
             }))(values(lowerValue, scope, vs))
         }
