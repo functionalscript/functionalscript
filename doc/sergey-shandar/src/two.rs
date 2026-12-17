@@ -1,0 +1,90 @@
+use core::marker::PhantomData;
+
+// |          |       | Drop |Comment                 |
+// |----------|-------|------|------------------------|
+// | SAny     | 0     |      |                        |
+// | DAny     | 1     | yes  |                        |
+// | VAny<'a> | 0,1   |      |                        |
+// | EAny<'a> | 0,1,2 | yes  |can contained moved data|
+
+#[derive(Clone, Copy)]
+enum Ownership {
+    Static = 0,
+    Dyn = 1,
+}
+
+#[derive(Clone, Copy)]
+struct Internal {
+    own: Ownership,
+    // type_: Type // string, object,
+    len: u32,
+    ptr: *const DAny,
+}
+
+// Static
+
+#[repr(transparent)]
+#[derive(Clone, Copy)]
+struct SAny(Internal);
+
+impl SAny {
+    const fn new(r: &'static [SAny]) -> Self {
+        Self(Internal {
+            own: Ownership::Static,
+            len: r.len() as u32,
+            ptr: r.as_ptr() as *const DAny,
+        })
+    }
+    const fn dany(self) -> DAny {
+        DAny(self.0)
+    }
+}
+
+unsafe impl Sync for SAny {}
+
+// Dyn
+
+#[repr(transparent)]
+struct DAny(Internal);
+
+impl DAny {
+    const fn vany<'a>(&'a self) -> VAny<'a> {
+        VAny(self.0, PhantomData)
+    }
+}
+
+impl Clone for DAny {
+    fn clone(&self) -> Self {
+        Self(self.0) // should increment a counter if it's not static
+    }
+}
+
+impl Drop for DAny {
+    fn drop(&mut self) {
+        // should drop a counter if it's not a static and destroy if
+    }
+}
+
+//
+
+#[repr(transparent)]
+#[derive(Clone, Copy)]
+struct VAny<'a>(Internal, PhantomData<&'a u8>);
+
+impl<'a> VAny<'a> {
+    const fn dany(self) -> DAny {
+        DAny(self.0) // should increment a counter if it's not static
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    static Y: SAny = SAny::new(&[]);
+
+    #[test]
+    fn it_works() {
+        assert_eq!(2+2, 4);
+    }
+}
