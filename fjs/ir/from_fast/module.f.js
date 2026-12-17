@@ -1717,7 +1717,7 @@ const lowerConstant = ({ functions, imports, constants, prepared, closureOf }, c
     if (x[0] === 'error') { return x }
     const t = typeOf(scope.ir)(x[1])
     if (t[0] === 'error') { return t }
-    const readOf = (/** @type {Type} */ type) => typeOf({ name, locals: [], functions, imports, constants: [[name, type]] })(constant('self', name))
+    const readOf = (/** @type {Type} */ type) => typeOf({ name, locals: [], functions, imports, constants: [[name, type]], prepared })(constant('self', name))
     const read = readOf(t[1])
     if (read[0] === 'ok') { return ok([name, { type: t[1], value: x[1] }]) }
     // A record that a term could not read: in a program, the object of the heap that the literal is.
@@ -2061,15 +2061,20 @@ export const lower = (signatures, runtime = null) => ({ statements, exit }, impo
         type: func,
         value: call('Functions', 'make_function', [codeOf(helperCodeOf(id)), helperFrame(id, frames), n(helperLength(id)), constant('Any', 'undefined')]),
     }]))
+    // The checker's view of the module's functions and imports, made once: each constant below adds its view of the constants before it.
+    const modular = prepare(ir.functions, ir.imports, [])
     /** @type {_Context['constants']} */
     const sharedTypes = [...sharedConstants, ...helperConstants].map(([name, { type }]) => /** @type {const} */ ([name, type]))
     /** The constants that the lowering made, and the next, which reads those. @type {(done: readonly _Lowered[], definition: readonly [BindingId, Value], k: number) => readonly _Lowered[]} */
-    const addConstant = (done, [b, v], k) => [...done, [b, lowerConstant({ ...ir, constants: [...sharedTypes, ...typesOf(done)] }, captureIn(done), importOf)(`#c${k}`, v)]]
+    const addConstant = (done, [b, v], k) => {
+        const constants = [...sharedTypes, ...typesOf(done)]
+        return [...done, [b, lowerConstant({ ...ir, constants, prepared: prepare(ir.functions, ir.imports, constants, modular) }, captureIn(done), importOf)(`#c${k}`, v)]]
+    }
     const done = defined.flatMap(([b, g]) => g[0] === 'constant' ? [/** @type {const} */ ([b, g[1]])] : []).reduce(addConstant, [])
     const capture = captureIn(done)
     const types = [...sharedTypes, ...typesOf(done)]
     // The checker's view of the module, made once for each term that the functions' lowering types.
-    const context = { ...ir, constants: types, prepared: prepare(ir.functions, ir.imports, types) }
+    const context = { ...ir, constants: types, prepared: prepare(ir.functions, ir.imports, types, modular) }
     const functions = okList(lowered.map(([key, f, s]) => lowerFn(context, capture)([key, f, s])))
     if (functions[0] === 'error') { return functions }
     const lowerOne = lowerClosure(context, moduleIn(done))

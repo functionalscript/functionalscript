@@ -1683,20 +1683,6 @@ const shared = (env, loaded) => {
 }
 
 /**
- * Why the checker may not type a term in an environment, or `null` where
- * it may: the interfaces and the signatures that the environment sees are
- * ones a module may have, the types of its locals are ones a local may
- * hold, and `results`, those of its functions, ones a module may write.
- * The import checks read `loaded`, the interfaces that the loader links,
- * which leave out the one that a module defines. Every type that reaches
- * the rules of a term has passed this.
- *
- * @type {(env: _Env, imports: readonly (readonly [string, Interface])[], functions: readonly (readonly [string, Signature])[], locals: readonly Type[], results: readonly Type[], loaded?: readonly (readonly [string, Interface])[]) => string | null}
- */
-const unscoped = (env, imports, functions, locals, results, loaded = imports) =>
-    unmodular(env, imports, functions, loaded) ?? unlocal(env, locals, results)
-
-/**
  * The part of {@link unscoped} that only a module's interfaces and
  * signatures decide.
  *
@@ -1730,6 +1716,20 @@ const unlocal = (env, locals, results) => {
     const local = [...locals.map(t => unheld(env, t)), ...results.map(t => unsupported(env, t))].find(x => x !== null)
     return typeof local === 'string' ? `${assertNotNullish(entry(env, 'name'))}: ${local}` : null
 }
+
+/**
+ * Why the checker may not type a term in an environment, or `null` where
+ * it may: the interfaces and the signatures that the environment sees are
+ * ones a module may have, the types of its locals are ones a local may
+ * hold, and `results`, those of its functions, ones a module may write.
+ * The import checks read `loaded`, the interfaces that the loader links,
+ * which leave out the one that a module defines. Every type that reaches
+ * the rules of a term has passed this.
+ *
+ * @type {(env: _Env, imports: readonly (readonly [string, Interface])[], functions: readonly (readonly [string, Signature])[], locals: readonly Type[], results: readonly Type[], loaded?: readonly (readonly [string, Interface])[]) => string | null}
+ */
+const unscoped = (env, imports, functions, locals, results, loaded = imports) =>
+    unmodular(env, imports, functions, loaded) ?? unlocal(env, locals, results)
 
 /** A function whose signature the checker took: a body of its result's type, with its inline hint, which the passes after the checker read. @type {(functions: OrderedMap<Signature>, imports: OrderedMap<Interface>, constants: OrderedMap<Type>, own: string | null, owned: boolean) => (entry: readonly [string, FunctionOf<Term>]) => Result<readonly [string, FunctionOf<Typed>], string>} */
 const checkFn = (functions, imports, constants, own, owned) => ([name, { params, result, body, inline, counts, slot, root, extractsCodeUnits }]) => {
@@ -2157,6 +2157,29 @@ export const check = m => {
 }
 
 /**
+ * The checker's view of a module's functions, imports and constants, and
+ * why they do not hold together, or `null`: what each producer's scope
+ * over the same three would make again ({@link Scope}'s `prepared`).
+ * A `base` made of the same arrays is the answer; one made of the same
+ * functions and imports (the same arrays, which no one changes) gives its
+ * view of those two and why they do not hold together, and only the
+ * constants' view is made again, since only interfaces and signatures
+ * decide that why.
+ *
+ * @type {(functions: Scope['functions'], imports: Scope['imports'], constants?: Scope['constants'], base?: Prepared) => Prepared}
+ */
+export const prepare = (functions, imports, constants, base) => {
+    if (base !== undefined && base.of[0] === functions && base.of[1] === imports) {
+        return base.of[2] === constants ? base
+            : { of: [functions, imports, constants], functions: base.functions, imports: base.imports, constants: fromEntries(constants ?? []), why: base.why }
+    }
+    const maps = { functions: fromEntries(functions), imports: fromEntries(imports), constants: fromEntries(constants ?? []) }
+    /** @type {_Env} */
+    const env = { name: '', locals: empty, labels: empty, ...maps, own: null, owned: false, body: false, slot: null, extractsCodeUnits: false }
+    return { of: [functions, imports, constants], ...maps, why: unmodular(env, imports, functions, imports) }
+}
+
+/**
  * The checker's view of a producer's scope: why its interfaces, functions
  * and locals do not hold together, or `null`, and its environment, whose
  * labels are `return`, which takes the function's result, then the scope's
@@ -2167,8 +2190,7 @@ export const check = m => {
 const scopeEnv = scope => {
     const name = assertNotNullish(entry(scope, 'name'))
     const { locals, result, functions, imports, constants, labels = [], prepared } = scope
-    const own = prepared !== undefined && prepared.of[0] === functions && prepared.of[1] === imports && prepared.of[2] === constants
-        ? prepared : prepare(functions, imports, constants)
+    const own = prepare(functions, imports, constants, prepared)
     const results = result === undefined ? [] : [result]
     const returned = result === undefined ? empty : label_('return', ['block', result])(empty)
     /** @type {_Env} */
@@ -2187,20 +2209,6 @@ const scopeEnv = scope => {
     }
     const why = own.why ?? unlocal(env, locals.map(([, x]) => x), [...results, ...(constants ?? []).map(([, x]) => x)])
     return [why, env]
-}
-
-/**
- * The checker's view of a module's functions, imports and constants, and
- * why they do not hold together, or `null`: what each producer's scope
- * over the same three would make again ({@link Scope}'s `prepared`).
- *
- * @type {(functions: Scope['functions'], imports: Scope['imports'], constants?: Scope['constants']) => Prepared}
- */
-export const prepare = (functions, imports, constants) => {
-    const maps = { functions: fromEntries(functions), imports: fromEntries(imports), constants: fromEntries(constants ?? []) }
-    /** @type {_Env} */
-    const env = { name: '', locals: empty, labels: empty, ...maps, own: null, owned: false, body: false, slot: null, extractsCodeUnits: false }
-    return { of: [functions, imports, constants], ...maps, why: unmodular(env, imports, functions, imports) }
 }
 
 /** A term checked where it stands in a producer's scope. @type {(scope: Scope) => (t: Term) => Result<Typed, string>} */
