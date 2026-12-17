@@ -25,12 +25,14 @@ const commit = '0123456789abcdef0123456789abcdef01234567'
  */
 const tree = [
     { path: '.', files: ['README.md'], dirs: ['spec'] },
-    { path: 'spec', files: ['README.md', 'named.md'], dirs: ['a', 'b', 'empty', 'todo', 'datajs'] },
+    { path: 'spec', files: ['README.md', 'named.md'], dirs: ['a', 'b', 'empty', 'todo', 'refused', 'datajs'] },
     { path: 'spec/a', files: ['README.md', 'README.dev.md'], dirs: ['x'] },
     { path: 'spec/a/x', files: ['README.md'], dirs: [] },
     { path: 'spec/b', files: ['README.md', 'gen.table.md', 'demo.f.js'], dirs: [] },
     { path: 'spec/empty', files: ['notes.txt'], dirs: [] },
     { path: 'spec/todo', files: ['README.md'], dirs: [] },
+    { path: 'spec/refused', files: ['README.md'], dirs: ['a'] },
+    { path: 'spec/refused/a', files: ['README.md'], dirs: [] },
     { path: 'spec/datajs', files: ['README.md'], dirs: [] },
     { path: 'fjs', files: ['README.md'], dirs: [] },
 ]
@@ -71,7 +73,7 @@ export const proof = {
         assertEq(specRoute, 'specification')
         assertEq(cliRoute, 'specification/cli')
         assertEq(outputFormats, 'spec/command-line/output')
-        assertStructurallySame(excluded, ['todo', 'design', 'undecided', 'datajs'])
+        assertStructurallySame(excluded, ['todo', 'design', 'undecided', 'refused', 'datajs'])
         assertStructurallySame(panelSections, [chaptersLabel, referenceLabel])
         assertStructurallySame(panelSections, ['Specification', 'Reference'])
     },

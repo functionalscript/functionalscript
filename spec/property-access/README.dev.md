@@ -18,3 +18,11 @@ as WebAssembly, and shows what each call returned or threw.
 - A numeric key is the number's normalized spelling in [DataJS](../datajs/README.md#normalized-form).
 - The prototype names, and which member functions are prohibited and which allowed, are held by [`fjs/js/prototype`](../../fjs/js/prototype/module.f.js); [its README](../../fjs/js/prototype/README.md) has one row per prohibited member function, with the reason.
 - The reasons for refusing a prototype name and a key computed at run time are recorded in [property-accessor](../todo/2330-property-accessor.md).
+
+## Refused by design
+
+Refused by design, each page showing what `fjs compile` prints and what to write instead:
+
+- [A Prototype's Method Is Refused](../refused/property-access/prototype-calls/README.md)
+- [A Prototype's Name Is Refused](../refused/property-access/prototype-names/README.md)
+- [A Key Computed at Run Time Is Refused](../refused/property-access/runtime-keys/README.md)

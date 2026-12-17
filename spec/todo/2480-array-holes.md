@@ -6,7 +6,7 @@
 ### Problem
 
 Valid FunctionalScript builds no array with a hole: the elision `[1, , 3]` is
-refused by design ([an array hole is refused](../values/arrays/holes/README.md)),
+refused by design ([an array hole is refused](../refused/values/arrays/holes/README.md)),
 and nothing else in the language originates one. Code written in
 FunctionalScript relies on that, the rtti readers among it: an array with a
 hole is outside what they read

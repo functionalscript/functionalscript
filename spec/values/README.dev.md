@@ -13,3 +13,11 @@ output `fjs compile` makes of it: the expression graph (EDAG), the Rust and
 the WebAssembly that Rust builds to. Its Run button calls the default export
 with `1` and `2`, as JavaScript and as WebAssembly, and shows what each call
 returned or threw.
+
+## Refused by design
+
+Refused by design, each page showing what `fjs compile` prints and what to write instead:
+
+- [An Array Hole Is Refused](../refused/values/arrays/holes/README.md)
+- [A `__proto__:` Key Is Refused](../refused/values/objects/proto-key/README.md)
+- [`\'` in a Double-Quoted String Is Refused](../refused/values/strings/apostrophe-escape/README.md)
