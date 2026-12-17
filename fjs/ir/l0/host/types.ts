@@ -6,7 +6,6 @@
 
 import type { Kind } from '../../../wasm/runtime/l0/types.ts'
 import type { StringEmit } from '../../runtime/string/types.ts'
-import type { Host as NativeHost } from '../../native/host/types.ts'
 
 /** The String module's emit policy, as the hosts take it. */
 export type { StringEmit }
@@ -169,12 +168,6 @@ export type Counting = {
     readonly drop: (b: bigint) => void
     /** The NaN boxes of the first values, in their order. */
     readonly first: readonly bigint[]
-    /**
-     * The `fjs:l1-native` imports of a host that has its own, as NaNVM
-     * does; a host without them gets the [JavaScript
-     * rows](../../native/host/module.mjs) over its cells.
-     */
-    readonly native?: NativeHost
     readonly has_thrown: () => 0 | 1
     readonly thrown: () => bigint
     /**

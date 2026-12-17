@@ -26,7 +26,6 @@ import { write } from '../../../media/wasm/binary/write/module.f.js'
 import { check } from '../../check/module.f.js'
 import { lifetime } from '../../lifetime/module.f.js'
 import { emit } from '../../wasm/module.f.js'
-import { host as nativeHost } from '../../native/host/module.mjs'
 import { hostOf, layoutOf } from '../../wasm/testlib.mjs'
 import { BLOCK, STATIC_STRING, isIrStringBits } from '../box/module.f.js'
 import { irHeapSlot, withIrHeap } from '../heap/bracket.mjs'
@@ -93,7 +92,6 @@ const load = (heapModule, arrayModule) => {
         'fjs:l0': { ...h.imports, length: viaStrings('length'), unit: viaStrings('unit'), concat: strings.concat },
         'fjs:ir/heap': heap,
         // the bigint rows fall back to L1's native rows
-        'fjs:l1-native': nativeHost(h.read, h.made ?? h.own, h.fail),
     })
     /**
      * The array functions, and the ones of Any's that the proof calls:

@@ -9,10 +9,8 @@
  * a `number` and an `i64` as a `bigint`, both read as two's complement, so a
  * value of an unsigned range comes back by its bits, and a `bool` as `0` or
  * `1`. A value of `any` is a handle that the [jsTestHost
- * host](../host/js/module.mjs) of the `fjs:l0` imports reads, and so
- * does the [host](../native/host/module.mjs) of the `fjs:l1-native`
- * imports: each call has hosts of its own, whose first cells hold the
- * call's values of `any` in the order of the parameters. A parameter that
+ * host](../host/js/module.mjs) of the `fjs:l0` imports reads: each call
+ * has hosts of its own, whose first cells hold the call's values of `any` in the order of the parameters. A parameter that
  * owns its argument gets a `dup` of it, so that the caller keeps its own,
  * and a value of `any` that a call answers is the caller's, so the proof
  * reads it and drops it. A result of `unit` is no value: the JavaScript
