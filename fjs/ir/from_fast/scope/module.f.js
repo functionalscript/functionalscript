@@ -28,7 +28,7 @@ import { entry } from '../../../types/object/entry/module.f.js'
 import { error, ok, okList } from '../../../types/result/module.f.js'
 import { typeOf } from '../../check/module.f.js'
 import { any, kinds } from '../../l0/module.f.js'
-import { call, cast, equal, false_, get, let_, only, true_ } from '../../module.f.js'
+import { call, cast, equal, false_, get, let_, make, only, true_ } from '../../module.f.js'
 
 /** @type {(scope: Depth) => (message: string) => Result<never, string>} */
 export const refuse = scope => {
@@ -137,22 +137,46 @@ export const pure = (scope, x, rest) => isPure(x) ? rest(scope, x) : bindTerm(sc
  * The arguments of a call that reads each of them once it has read them
  * all: each lowered where it stands, in its order, a term that does nothing
  * as itself and anything else bound to a local, in whose scope those after
- * it are lowered. `rest` reads them all, as terms that do nothing.
+ * it are lowered. `rest` reads them all, as terms that do nothing. `settle`
+ * binds what a lowered value does, `pure` unless given.
  *
  * @template {Depth} S
  * @param {(scope: S, v: Value) => Result<Term, string>} lowerValue
  * @param {S} scope
  * @param {readonly Value[]} vs
  * @param {(scope: S, xs: readonly Term[]) => Result<Term, string>} rest
+ * @param {(scope: S, x: Term, rest: (scope: S, y: Term) => Result<Term, string>) => Result<Term, string>} [settle]
  * @returns {Result<Term, string>}
  */
-export const settled = (lowerValue, scope, vs, rest) => {
+export const settled = (lowerValue, scope, vs, rest, settle = pure) => {
     /** @type {(s: S, done: readonly Term[]) => Result<Term, string>} */
     const from = (s, done) => {
         if (done.length === vs.length) { return rest(s, done) }
         const x = lowerValue(s, vs[Number(done.length)])
-        return x[0] === 'error' ? x : pure(s, x[1], (t, y) => from(t, [...done, y]))
+        return x[0] === 'error' ? x : settle(s, x[1], (t, y) => from(t, [...done, y]))
     }
+    return from(scope, [])
+}
+
+/**
+ * A term as `pure` settles it, except a record literal: each of its fields,
+ * at any depth, is settled so in their order, and the literal of what they
+ * settle to stays a literal, of terms that do nothing, which a value of
+ * `any` may box (`objectOfRecord`).
+ *
+ * @template {Depth} S
+ * @param {S} scope
+ * @param {Term} x
+ * @param {(scope: S, y: Term) => Result<Term, string>} rest
+ * @returns {Result<Term, string>}
+ */
+export const settledDeep = (scope, x, rest) => {
+    if (x[0] !== 'make') { return pure(scope, x, rest) }
+    const fields = x[1]
+    /** @type {(s: S, done: readonly Term[]) => Result<Term, string>} */
+    const from = (s, done) => done.length === fields.length
+        ? rest(s, make(fields.map(([k], j) => /** @type {const} */ ([k, done[Number(j)]]))))
+        : settledDeep(s, fields[Number(done.length)][1], (t, y) => from(t, [...done, y]))
     return from(scope, [])
 }
 
