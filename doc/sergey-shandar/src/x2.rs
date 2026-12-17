@@ -1,6 +1,6 @@
 use core::marker::PhantomData;
 
-// Now every type is a subset, which allow to make transmute a pointer to array and objects.
+// Now every type is a subset, which allow to make transmute (aka reinterpret_cast) a pointer to Any.
 // Other types (String, Object, Array, value types, etc. also can be seen as subtypes).
 // It is similar to TypeScript type-narrowing w/o converting the whole value
 //
