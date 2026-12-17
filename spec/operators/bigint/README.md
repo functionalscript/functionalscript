@@ -44,7 +44,7 @@ A string still concatenates: `"a" + 1n` is `"a1"`.
 
 ## Examples
 
-Called with no arguments the example returns `[18446744073709551616n, 3n, -1n, true]`.
+The example is `[18446744073709551616n, 3n, -1n, true]`.
 
 ## Reference
 

@@ -34,7 +34,7 @@ cannot continue it.
 
 ## Examples
 
-Called with no arguments the example returns `NaN`.
+The example is `NaN`.
 
 ## Reference
 

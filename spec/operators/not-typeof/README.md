@@ -40,7 +40,7 @@ typeof (1+2)
 
 ## Examples
 
-Called with no arguments the example returns `[true, false, "object", "number"]`.
+The example is `[true, false, "object", "number"]`.
 
 ## Reference
 
