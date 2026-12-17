@@ -4,13 +4,13 @@ import { readFileSync } from 'node:fs'
 import { runNodeEffect } from '../../../fjs/effects/node/module.mjs'
 import { resolve } from '../../../fjs/compiler/edag/module.f.js'
 import { toFast } from '../../../fjs/edag/to_fast/module.f.js'
-import { lower } from '../../../fjs/ir/from_fast/module.f.js'
+import { lower, lowerMade } from '../../../fjs/ir/from_fast/module.f.js'
 import { l1Runtime, l1Whole, sourceOf } from '../../../fjs/ir/from_fast/testlib.f.js'
 import { errorTable } from '../../../fjs/ir/from_fast/link/module.f.js'
 import { lifetime } from '../../../fjs/ir/lifetime/module.f.js'
 import { check } from '../../../fjs/ir/check/module.f.js'
 import { emit } from '../../../fjs/ir/wasm/module.f.js'
-import { write } from '../../../fjs/media/wasm/binary/write/module.f.js'
+import { code, write } from '../../../fjs/media/wasm/binary/write/module.f.js'
 import { contractFactory } from '../../../fjs/ir/host/js/module.mjs'
 import { loadProgram } from '../../../fjs/ir/l0/host/load.mjs'
 
@@ -87,75 +87,44 @@ const normalized = take('FAST', toFast(adapt ? withEntry(graph) : graph))
 const fast = adapt ? entryOnly(normalized) : normalized
 mark('module shape', [fast.statements.length, fast.exit[0]])
 /**
- * The size in bytes of each function body of a WebAssembly binary, by the
- * name that its name section gives it.
+ * The size in bytes of each function body of a WebAssembly module, as the
+ * writer encodes it, by the name that its name section gives it.
  *
- * @param {Uint8Array} bytes
- * @returns {Map<string, number>}
+ * @param {import('../../../fjs/media/wasm/types.ts').Module} w
+ * @returns {readonly (readonly [string, number])[]}
  */
-const bodySizes = bytes => {
-    let p = 8
-    const u = () => { let r = 0, s = 0, b; do { b = bytes[p++]; r += (b & 0x7f) * 2 ** s; s += 7 } while (b & 0x80); return r }
-    const text = (/** @type {number} */ n) => { const t = new TextDecoder().decode(bytes.subarray(p, p + n)); p += n; return t }
-    let imported = 0
-    /** @type {number[]} */
-    const sizes = []
-    const names = new Map()
-    while (p < bytes.length) {
-        const id = bytes[p++]
-        const end = u() + p
-        if (id === 2) {
-            for (let i = u(); i > 0; i--) {
-                text(u()); text(u())
-                const kind = bytes[p++]
-                if (kind === 0) { u(); imported++ }
-                else if (kind === 1) { p++; if (bytes[p++] & 1) { u() } u() }
-                else if (kind === 2) { if (bytes[p++] & 1) { u() } u() }
-                else { p += 2 }
-            }
-        }
-        if (id === 10) { for (let i = u(); i > 0; i--) { const n = u(); sizes.push(n); p += n } }
-        if (id === 0 && text(u()) === 'name') {
-            while (p < end) {
-                const sub = bytes[p++]
-                const subEnd = u() + p
-                if (sub === 1) { for (let i = u(); i > 0; i--) { const k = u(); names.set(k, text(u())) } }
-                p = subEnd
-            }
-        }
-        p = end
-    }
-    return new Map(sizes.map((n, k) => [names.get(k + imported) ?? `#${k + imported}`, n]))
+const bodySizes = w => {
+    const imported = w.imports.filter(i => i.desc[0] === 'func').length
+    const names = new Map(w.customs.flatMap(c => c.content[0] === 'name' ? c.content[1].flatMap(sub => sub[0] === 'function' ? sub[1] : []) : []))
+    return w.functions.map((f, k) => /** @type {const} */ ([names.get(k + imported) ?? `#${k + imported}`, code(f).length]))
 }
 
-// Each round lowers again only the functions whose limit it halved; the others are as the last round made them.
-/** @type {Map<string, number>} */
-const limits = new Map()
-/** @type {Map<string, import('../../../fjs/ir/types.ts').Fn>} */
-const made = new Map()
-/** @type {Set<string>} */
-let halved = new Set()
-/** @type {Uint8Array<ArrayBuffer>} */
-let bytes = new Uint8Array()
-for (let round = 1; ; round++) {
-    /** @type {import('../../../fjs/ir/from_fast/types.ts')._Reuse} */
-    const reuse = { prior: name => halved.has(name) ? undefined : made.get(name), seen: (name, f) => { made.set(name, f) } }
-    const ir = take('lower', lower({}, { ...runtime, inlineLimit: name => limits.get(name) ?? inlineLimit, reuse })(fast))
-    const owned = take('lifetime', lifetime(ir))
-    const checked = take('check', check(owned))
-    bytes = Uint8Array.from(write(emit(checked)))
+/**
+ * The binary of a round, each limit in `limits` by name, else `inlineLimit`:
+ * it lowers again only the functions in `halved`, whose limit the last round
+ * halved, and keeps the others as `made`, what the rounds before made them.
+ * Where a body passes the budget, the next round halves its limit.
+ *
+ * @type {(round: number, limits: ReadonlyMap<string, number>, made: ReadonlyMap<string, import('../../../fjs/ir/types.ts').Fn>, halved: ReadonlySet<string>) => Uint8Array<ArrayBuffer>}
+ */
+const compileRound = (round, limits, made, halved) => {
+    const lowered = take('lower', lowerMade({}, { ...runtime, inlineLimit: name => limits.get(name) ?? inlineLimit, reuse: name => halved.has(name) ? undefined : made.get(name) })(fast))
+    const all = new Map([...made, ...lowered.made])
+    const checked = take('check', check(take('lifetime', lifetime(lowered.module))))
+    const w = emit(checked)
+    const bytes = Uint8Array.from(write(w))
     mark('emit', [round, bytes.length])
     // An export's body is in its bracket, which the Heap's enter and leave wrap.
-    const over = [...bodySizes(bytes)].filter(([, n]) => n > budget).map(([name, n]) => /** @type {const} */ ([name.replace(/^bracket\.body\./, ''), n]))
-    if (over.length === 0) { break }
+    const over = bodySizes(w).filter(([, n]) => n > budget).map(([name, n]) => /** @type {const} */ ([name.replace(/^bracket\.body\./, ''), n]))
+    if (over.length === 0) { return bytes }
     mark('over budget', over)
     for (const [name] of over) {
-        const limit = limits.get(name) ?? inlineLimit
-        if (!made.has(name) || limit === 0) { throw new Error(`${name}: its body passes ${budget} bytes with nothing more to outline`) }
-        limits.set(name, Math.floor(limit / 2))
+        if (!all.has(name) || (limits.get(name) ?? inlineLimit) === 0) { throw new Error(`${name}: its body passes ${budget} bytes with nothing more to outline`) }
     }
-    halved = new Set(over.map(([name]) => name))
+    const next = new Map([...limits, ...over.map(([name]) => /** @type {const} */ ([name, Math.floor((limits.get(name) ?? inlineLimit) / 2)]))])
+    return compileRound(round + 1, next, all, new Set(over.map(([name]) => name)))
 }
+const bytes = compileRound(1, new Map(), new Map(), new Set())
 const compiled = new WebAssembly.Module(bytes)
 mark('WebAssembly.Module', WebAssembly.Module.imports(compiled))
 const { exports: api, host } = loadProgram(contractFactory())(compiled)

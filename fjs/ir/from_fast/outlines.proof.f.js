@@ -3,12 +3,17 @@
  * [`lower`](./module.f.js)): which calls of the helpers of
  * [`outlines.f.js`](./outlines.f.js) are calls of their IR functions, and
  * which stay inlined. The [host proof](./proof.mjs) runs them as WASM.
+ *
+ * @import { Fn } from '../types.ts'
+ * @import { _Made } from './types.ts'
  */
 
 import { assert, assertEq, assertError, assertOk } from '../../asserts/module.f.js'
 import { any } from '../l0/module.f.js'
 import { fn, get } from '../module.f.js'
 import { print } from '../print/module.f.js'
+import { lowerMade } from './module.f.js'
+import { sourceOf } from './testlib.f.js'
 import { programRuntime } from './stand_in.f.js'
 import { over } from './program.proof.f.js'
 
@@ -49,11 +54,36 @@ export const proof = {
         assert(p.includes('fn bracket.body.f(p0: any) -> any =\n    #o0(p0)'))
         assert(!p.includes('fn bracket.body.g(p0: any) -> any =\n    #o0(p0)'))
         // `g` as an earlier lowering made it, here the identity, and `f` lowered again.
-        const reuse = { prior: (/** @type {string} */ name) => name === 'g' ? fn([['p0', any]], any, get('p0')) : undefined, seen: () => undefined }
+        const reuse = (/** @type {string} */ name) => name === 'g' ? fn([['p0', any]], any, get('p0')) : undefined
         const kept = print(assertOk(over({}, text, { ...programRuntime, inlineLimit: 0, reuse })))
         assert(kept.includes('fn bracket.body.g(p0: any) -> any =\n    p0\n'))
         assert(kept.includes('fn bracket.body.f(p0: any) -> any =\n    #o0(p0)'))
-        // A refused function is seen by no one.
+        // A function that is no prior one is lowered, and a refusal stays one.
         assertEq(assertError(over({}, 'export const f = a => a ** 1n', { ...programRuntime, reuse })), 'f: ** is not in this slice')
+    },
+    // A lowering that keeps the functions that an earlier one made, and lowers again only those whose limit changed,
+    // makes the module that a lowering from scratch with the same limits makes: the same `#o<k>`, closure codes and
+    // constants.
+    reuse: () => {
+        const { fast, imports } = assertOk(sourceOf(`${twice}const listed = (a, b) => [twice(a), b]
+export const f = a => [twice(a), listed(a, a)]
+export const g = a => twice(listed(a, 1))
+export const h = a => {
+    const k = x => listed([x, a], twice(x))
+    return k
+}`))
+        /** @type {(limitOf: (name: string) => number, reuse?: (name: string) => Fn | undefined) => _Made} */
+        const lowered = (limitOf, reuse) => assertOk(lowerMade({}, { ...programRuntime, inlineLimit: limitOf, ...(reuse === undefined ? {} : { reuse }) })(fast, imports))
+        const first = lowered(() => 1000000)
+        /** @type {(name: string) => Fn | undefined} */
+        const earlier = name => first.made.find(([k]) => k === name)?.[1]
+        assert(first.made.length > 3)
+        assertEq(print(lowered(() => 1000000, earlier).module), print(first.module))
+        for (const name of ['f', 'g', 'h']) {
+            /** @type {(n: string) => number} */
+            const limitOf = n => n === name ? 0 : 1000000
+            const kept = lowered(limitOf, n => n === name ? undefined : earlier(n))
+            assertEq(print(kept.module), print(lowered(limitOf).module))
+        }
     },
 }
