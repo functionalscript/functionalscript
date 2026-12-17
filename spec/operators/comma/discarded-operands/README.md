@@ -75,7 +75,7 @@ back, that text is the graph it was written from.
 
 ## Examples
 
-Called with no arguments the example returns `0`, the length of `a`.
+The example is `0`, the length of `a`.
 
 ## Reference
 

@@ -23,7 +23,7 @@ JavaScript would throw.
 
 ## Examples
 
-Called with no arguments the example returns `[2, 2]`.
+The example is `[2, 2]`.
 
 ## Reference
 

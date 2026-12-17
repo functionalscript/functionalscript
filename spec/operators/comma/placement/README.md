@@ -66,7 +66,7 @@ is refused at the `b`.
 
 ## Examples
 
-Called with no arguments the example returns `[2, 3]`.
+The example is `[2, 3]`.
 
 ## Reference
 
