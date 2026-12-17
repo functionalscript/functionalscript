@@ -85,3 +85,10 @@ const digits = /** @type {const} */ ({ 0: '0', onenine: ['1', '9'] })
 
 /** Objects whose keys are numbers: each names its property as JavaScript writes the number. @type {(x: any) => unknown} */
 export const numberKeyed = x => [digits, { 1: x, 2.5: [x], n: 3 }]
+
+/** Array indexes among an object's keys come first, in their order, however the object is built. @type {(x: any) => unknown} */
+export const indexKeysFirst = x => [
+    Object.keys({ a: x, '0': 2, b: [x], 10: 1, 2: 3, '01': 4, 4294967295: 5, 4294967294: 6 }),
+    Object.keys({ ...x, 1: 2, z: 3 }),
+    Object.keys(Object.fromEntries([['b', 1], ['7', 2], ['a', 3], ['3', 4]])),
+]

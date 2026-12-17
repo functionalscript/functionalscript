@@ -576,27 +576,6 @@ export const objectOfRecord = recordObject(true)
  */
 export const nameOf = e => e[0] !== ':' ? null : typeof e[1] === 'string' ? e[1] : typeof e[1] === 'number' ? `${e[1]}` : null
 
-/** Whether JavaScript orders a name as an array index: an integer from 0 to 2³² − 2, written as JavaScript writes it. @type {(k: string) => boolean} */
-const isIndex = k => {
-    const n = Number(k)
-    return `${n}` === k && n % 1 === 0 && n >= 0 && n < 0xffff_ffff
-}
-
-/**
- * Whether an object's properties are in the order of its literal's
- * entries: JavaScript lists the names that are array indexes first, in
- * their numeric order, so such a name keeps its place only where the names
- * before it are smaller indexes. A spread before one does not.
- *
- * @type {(entries: readonly Entry<Value>[]) => boolean}
- */
-export const namesInOrder = entries => entries.every((e, i) => {
-    const k = nameOf(e)
-    if (k === null || !isIndex(k) || i === 0) { return true }
-    const before = nameOf(entries[Number(i - 1)])
-    return before !== null && isIndex(before) && Number(before) < Number(k)
-})
-
 /**
  * Whether a value of `any` may box a term of type `t`: as `asAny` boxes it,
  * or, a record literal, as an object of its fields, each boxed so, at any
