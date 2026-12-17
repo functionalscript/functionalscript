@@ -9,9 +9,10 @@
  * name, so the reading order the specification sets is the panel's.
  *
  * **What the section leaves out.** `todo/` (features not implemented),
- * `design/` (design notes), `undecided/` (open questions) and `datajs/`
- * (DataJS, which has its own specification and a later task) stay on the dev
- * site, and a public page does not link them.
+ * `design/` (design notes), `undecided/` (open questions), `dev/`
+ * (a chapter's pages of what the compiler refuses or does not support yet,
+ * each with its demo and proof) and `datajs/` (DataJS, which has its own specification and a
+ * later task) stay on the dev site, and a public page does not link them.
  *
  * **What a public page links** ({@link publicHref}): another page of this
  * section, a fragment of its own, and an address outside the repository,
@@ -50,7 +51,7 @@ export const specRoute = 'specification'
  *
  * @type {readonly string[]}
  */
-export const excluded = ['todo', 'design', 'undecided', 'datajs']
+export const excluded = ['todo', 'design', 'undecided', 'dev', 'datajs']
 
 /** The compiler's output formats, a page the Reference lists. @type {string} */
 export const outputFormats = 'spec/command-line/output'
