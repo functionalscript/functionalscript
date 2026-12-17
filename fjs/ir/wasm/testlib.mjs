@@ -321,7 +321,7 @@ const outcome = (f, h) => {
     try {
         return ['ok', f()]
     } catch (e) {
-        if (h.has_thrown() === 0) { return ['trapped', h.trap === undefined ? e : h.trap(e)] }
+        if (h.has_thrown() === 0) { return ['trapped', e] }
         const t = h.thrown()
         const any = h.take(t)
         h.imports.drop(t)

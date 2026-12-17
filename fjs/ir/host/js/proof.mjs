@@ -21,7 +21,7 @@ import { emitA, emitB, isShort, pack, packEnabled, v1EnabledTags } from '../../r
 import { emit } from '../../wasm/module.f.js'
 import { layoutOf } from '../../wasm/testlib.mjs'
 import { any, array, func, l0 } from '../../l0/module.f.js'
-import { admitHostObjects, dropAdmitted, isIrObjectBits, plainObject } from './module.mjs'
+import { admitHostObjects, dropAdmitted, isIrObjectBits, jsHost, plainObject } from './module.mjs'
 import { jsTestHost, loadCounting } from './test/module.mjs'
 
 const string = only(any, 'string')
@@ -223,7 +223,20 @@ export const proof = {
         assertEq(`${h.read(s)} ${JSON.stringify(h.read(e))} ${cells(h)}`, `a\u{1F600} "" ${handleOf(s)}:1,${handleOf(e)}:1`)
     },
     // make_bigint makes a cell of the words at an address, lowest first, as NaNVM's does, even of a bigint that fits
-    // short, and `own`, as a value enters the program, makes that one short; `made` answers a cell, as NaNVM's rows do.
+    // short, and `own`, as a value enters the program, makes that one short; the test host's `made` answers a cell.
+    // `made` makes a cell of kinds 4-7 for a JavaScript caller: the test host has it for its misuse witnesses, and the
+    // contract host does not (S3), while its own admission, ownership and throws still work
+    madeTestOnly: () => {
+        const t = jsTestHost([])
+        assert(typeof t.made === 'function')
+        assert(!isShortBigintBits(t.made(5n)))
+        const h = /** @type {Record<string, unknown>} */ (/** @type {unknown} */ (jsHost()))
+        assert(!('made' in h))
+        const c = jsHost()
+        assertEq(c.read(c.own(5n)), 5n)
+        c.fail('x')
+        assertEq(c.has_thrown(), 1)
+    },
     makeBigint: () => {
         // 16 bytes of data for make_bigint's words, then 16 of scratch for read_words (B2c).
         const h = jsTestHost([], 16, 0, emitA, 16)
