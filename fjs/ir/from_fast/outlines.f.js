@@ -80,7 +80,7 @@ const second = x => {
 /** Arguments with effects, evaluated in their order: `first` throws before `second` runs. @type {(a: unknown) => unknown} */
 export const order = a => listed(first(a), second(a))
 
-/** @type {(x: unknown) => unknown} */
+/** @type {(x: unknown) => { readonly x: unknown, readonly list: readonly unknown[] }} */
 const made = x => ({ x, list: [x] })
 
 /** An object that the helper makes and the caller reads, and keeps. @type {(a: unknown) => unknown} */
