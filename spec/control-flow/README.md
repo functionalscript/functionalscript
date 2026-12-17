@@ -15,10 +15,6 @@ throws and switches with braced cases.
 - [Loops](./loops/README.md)
 - [Switch](./switch/README.md)
 
-Refused by design, each page showing what `fjs compile` prints and what to write instead:
-
-- [A `default` Before a `case` Is Refused](./switch/default-position/README.md)
-
 ## Reference
 
 - ECMA-262: [Statements and Declarations](https://tc39.es/ecma262/#sec-ecmascript-language-statements-and-declarations); see each page.

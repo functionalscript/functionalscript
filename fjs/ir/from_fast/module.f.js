@@ -940,6 +940,17 @@ const callOf = (lowerValue, scope, lowered, callee, items) => {
 const valueCall = (lowerValue, scope, callee, items) => callOf(lowerValue, scope, () => lowerValue(scope, callee), callee, items)
 
 /**
+ * The arguments of a call, in a program, of a function of the module that
+ * takes more: each missing one `undefined`, as JavaScript gives it.
+ *
+ * @type {(scope: _Scope, name: string, xs: readonly Term[]) => readonly Term[]}
+ */
+const padded = (scope, name, xs) => {
+    const s = linking(scope) ? scope.ir.functions.find(([k]) => k === name) : undefined
+    return s === undefined ? xs : [...xs, ...s[1].params.slice(xs.length).map(() => constant('Any', 'undefined'))]
+}
+
+/**
  * The arguments of a call of a function of the module: in a program, each
  * float or boolean that a parameter of `any` takes boxed as one, as a call
  * of an untyped export gives it; elsewhere, as they are.
@@ -1113,7 +1124,7 @@ const callTerm = (lowerValue, scope, callee, items) => {
         default: {
             const xs = values(lowerValue, scope, vs)
             if (xs[0] === 'error') { return xs }
-            if (m[0] === 'function') { return ok(call('self', m[1], boxedFor(scope, m[1], xs[1]))) }
+            if (m[0] === 'function') { return ok(call('self', m[1], boxedFor(scope, m[1], padded(scope, m[1], xs[1])))) }
             // An operator of the IR takes floats: a static's argument of another type calls the static's body, where L1 has one.
             // Each static that is an operator is bound to a body.
             const name = `l1.${assertNotNullish(boundStatics.find(([id]) => staticOp(id) === m[1]))[1]}`
