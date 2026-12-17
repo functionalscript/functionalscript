@@ -19,7 +19,7 @@ From the tightest to the loosest:
 | 4 | `+` `-` | left |
 | 5 | shifts `<<` `>>` `>>>` | left |
 | 6 | `<` `<=` `>` `>=` `instanceof` | left |
-| 7 | `===` `!==` (and `==` `!=`, [not supported yet](../loose-equality/README.md)) | left |
+| 7 | `===` `!==` (and `==` `!=`, not supported yet) | left |
 | 8 | `&` | left |
 | 9 | `^` | left |
 | 10 | `\|` | left |

@@ -95,12 +95,6 @@ BigInt still throws.
 - [Optional Chaining](./optional-chaining/README.md)
 - [Reading an Entry at Run Time](./entries/README.md)
 
-Refused by design, each page showing what `fjs compile` prints and what to write instead:
-
-- [A Prototype's Method Is Refused](./prototype-calls/README.md)
-- [A Prototype's Name Is Refused](./prototype-names/README.md)
-- [A Key Computed at Run Time Is Refused](./runtime-keys/README.md)
-
 ## Examples
 
 ```js
