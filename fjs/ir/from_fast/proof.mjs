@@ -63,7 +63,7 @@ import { assert, assertEq, assertOk, assertStructurallySame } from '../../assert
 import {
     add, at as l1At, bigInt, bitwiseAnd, bitwiseNot, bitwiseOr, bitwiseXor, shiftLeft, unsignedShiftRight, call as l1Call, charCodeAt, entry as l1Entry, every, filter, hasEntry as l1HasEntry, inOperator, refMapRead, refMapWrite, requireObjectCoercible,
     objectKeys, objectValues, objectEntries, objectFromEntries, objectIs, numberIsFinite, numberIsNaN, numberIsInteger,
-    numberIsSafeInteger, mathAbs, mathClz32, mathImul, mathSqrt, mathTrunc, mathFloor, mathCeil, mathMax, mathMin, fromCharCode, tryFold, toIntegerOrInfinity, divide, functionText, get as l1GetFn, greaterThan, greaterThanOrEqual, lessThan, lessThanOrEqual,
+    numberIsSafeInteger, mathAbs, mathClz32, mathImul, mathLog2, mathSqrt, mathTrunc, mathFloor, mathCeil, mathMax, mathMin, fromCharCode, tryFold, toIntegerOrInfinity, divide, functionText, get as l1GetFn, greaterThan, greaterThanOrEqual, lessThan, lessThanOrEqual,
     exponentiate, multiply, negate, number, objectSpread, remainder, shiftRight, strictEquals, stringEquals, stringIndex, stringLess, subtract, toBoolean,
     toIterable, toNumber, toNumeric, toPrimitive, toPropertyKey, toString as l1ToString, typeOf,
 } from '../../wasm/runtime/l1/module.f.js'
@@ -92,6 +92,7 @@ import * as refMapPrograms from './refmaps.f.js'
 import * as staticPrograms from './statics.f.js'
 import * as foldPrograms from './folds.f.js'
 import * as constObjectPrograms from './constobjects.f.js'
+import * as ownedFieldPrograms from './ownedfields.f.js'
 import * as localGroupPrograms from './localgroups.f.js'
 import * as fallthroughPrograms from './fallthrough.f.js'
 import * as optCallPrograms from './optcalls.f.js'
@@ -223,6 +224,7 @@ const powerTwins = /** @type {const} */ ({
 const fromBoxedLoops = (debug = false) => assertOk(lifetime(fromText(new URL('./boxedloops.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 const fromGroups = (debug = false) => assertOk(lifetime(fromText(new URL('./groups.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 const fromConstObjects = (debug = false) => assertOk(lifetime(fromText(new URL('./constobjects.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
+const fromOwnedFields = (debug = false) => assertOk(lifetime(fromText(new URL('./ownedfields.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 const fromFallthrough = (debug = false) => assertOk(lifetime(fromText(new URL('./fallthrough.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 const fromOptCalls = (debug = false) => assertOk(lifetime(fromText(new URL('./optcalls.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 /** The programs of the common runtime's fold, lowered as the programs are. @type {(debug?: boolean) => Module} */
@@ -1848,6 +1850,7 @@ export const proof = {
             inOperator: plain(inOperator),
             mathClz32: plain(mathClz32),
             mathImul: plain(mathImul),
+            mathLog2: plain(mathLog2),
             mathFloor: plain(mathFloor),
             mathCeil: plain(mathCeil),
             mathMax: plain(mathMax),
@@ -1947,6 +1950,7 @@ export const proof = {
             inOperator: two(keys, values),
             mathClz32: one(values),
             mathImul: pairs,
+            mathLog2: [...one(values), ...[2 ** -1074, 2 ** -1022 * 1.5, 1 + 2 ** -52, 1 - 2 ** -53, Math.SQRT2, 1 + 0x6A09C / 0x10_0000, 3, 10, 1e300, 1.7976931348623157e308].map(x => [{ any: x }])],
             mathFloor: one(values),
             mathCeil: one(values),
             mathMax: one([[], [1, NaN], [0, -0], [-0, 0], ...values.map(v => [v, 1])]),
@@ -2072,6 +2076,7 @@ export const proof = {
     },
     // Module constants that are object literals of scalars, built as objects of the heap, with release and debug heaps alike.
     constObjectsRun: () => runPrograms(fromConstObjects(), constObjectPrograms, ['withNone', 'innerSum', 'nestedSame', 'wrapped', 'viaHelper', 'sameTwice', 'sameInner', 'sameNaN', 'sameInLoop', 'sameReturned']),
+    ownedFieldsRun: () => runPrograms(fromOwnedFields(), ownedFieldPrograms, ['thenThrow', 'throwsAfter']),
     // `if` statements that give no value, whose arms go on with what follows them, with release and debug heaps alike.
     fallthroughRun: () => runPrograms(fromFallthrough(), fallthroughPrograms, ['drain', 'count', 'sumUntil', 'walked']),
     fallthroughRunDebug: () => runPrograms(fromFallthrough(true), fallthroughPrograms, ['drain', 'count', 'sumUntil', 'walked']),
@@ -2112,6 +2117,7 @@ export const proof = {
     optCallsRun: () => runPrograms(fromOptCalls(), optCallPrograms, ['call', 'member', 'chain', 'thenRead', 'method', 'methodChain', 'stringMethod', 'arrayMethod', 'arrayFilter']),
     optCallsRunDebug: () => runPrograms(fromOptCalls(true), optCallPrograms, ['call', 'member', 'chain', 'thenRead', 'method', 'methodChain', 'stringMethod', 'arrayMethod', 'arrayFilter']),
     constObjectsRunDebug: () => runPrograms(fromConstObjects(true), constObjectPrograms, ['withNone', 'innerSum', 'nestedSame', 'wrapped', 'viaHelper', 'sameTwice', 'sameInner', 'sameNaN', 'sameInLoop', 'sameReturned']),
+    ownedFieldsRunDebug: () => runPrograms(fromOwnedFields(true), ownedFieldPrograms, ['thenThrow', 'throwsAfter']),
     // Slice 11c: every export of the spreads, each against JavaScript.
     spreads: () => {
         const m = fromSpreads()

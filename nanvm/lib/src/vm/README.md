@@ -5,10 +5,14 @@ function to `exports` to evaluate it and obtain its export object. Generated
 Rust imports the same value types as handwritten code. Each compiled module
 builds the runtime its code uses. [Runtime](../../../../fjs/js/runtime/README.md)
 
-`Any` is the value enum. Its variants include `String`, `BigInt`,
-`Array`, `Object` and `Function`. Each payload type owns its storage choices.
-An algorithm that only needs indexed items or pointer identity can use
-`IContainer` or `IComplex`. [Storage](./storage/README.md) · [Traits](./internal/mod.rs)
+`Any` is sixteen bytes. One word holds who keeps the data, the type, an
+index and a length; the other is the number's bits or a pointer to the data.
+`String`, `BigInt`, `Array`, `Object` and `Function` are the same sixteen
+bytes under the name of their type, so a conversion between one of them and
+`Any` is a copy. A constant (`StaticAny`) and a view (`ViewAny<'a>`) have that
+shape too. An algorithm that only needs indexed items or pointer identity can
+use `IContainer` or `IComplex`.
+[Value](./internal/value.rs) · [Storage](./storage/README.md) · [Traits](./internal/mod.rs)
 
 Content addressing (CAVM) is a future evolution of this runtime. Today,
 two independently allocated closures can compare unequal even when they
@@ -26,10 +30,11 @@ negation, a call and a member step. A caller that owns the value writes
 `value.view()` and keeps the value for reuse. `is_nullish`, `is_nan` and
 formatting borrow an `Any`, which a view also lends. `defined` takes
 ownership, checks the value by reference and returns it when it is defined.
-The Rust serializer passes a view of a local value for inspection. Array
-access through `item(i)` returns an owned value, while `with_item(i, f)`
-lends it to `f` for the duration of the call and `lend(i)` sees it for as
-long as the array is borrowed.
+`Array::try_from` takes an owned value as an array, and gives the value back
+when it is none. The Rust serializer passes a view of a local value for
+inspection. Array access through `item(i)` returns an owned value, while
+`with_item(i, f)` lends it to `f` for the duration of the call and `lend(i)`
+sees it for as long as the array is borrowed.
 
 Compiled property steps use [`Index`](./index.rs). Literal names refer to
 the module's canonical string descriptors. A precomputed numeric key
@@ -61,7 +66,8 @@ container holds lives as long as the container. It answers what
 `dot_index(key).end()` answers, and throws on a nullish receiver as that
 does: the two share the rules of a read, and differ in the form of the
 answer. `to_any()` is the one place a view counts a reference.
-[View](./view.rs)
+`try_string`, `try_bigint`, `try_object`, `try_array` and `try_function`
+answer a view of one type, `ViewString<'a>` and the like. [View](./view.rs)
 
 `Number` wraps an `f64` and canonicalizes NaNs at construction, including
 results from arithmetic. Its methods implement ECMAScript operations such as
@@ -75,7 +81,7 @@ The EDAG is VM-agnostic and is the stable, serializable representation of functi
 The Rust compiler lowers EDAG to code that uses the concrete VM. The following
 sketch illustrates a possible Rust expression-building API. The low-level
 eDSL and its L0 value interface can evolve independently of Rust's in-memory
-enum layout. [L0 design](../../../../doc/sasha-gil/wasm/l0-design.md)
+value layout. [L0 design](../../../../doc/sasha-gil/wasm/l0-design.md)
 
 ```rust
 /// ```

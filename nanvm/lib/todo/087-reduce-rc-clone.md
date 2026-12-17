@@ -408,19 +408,17 @@ Values are immutable and acyclic, so what a container holds lives as long as
 the container. A read of it needs no reference counted:
 
 ```rust
-#[derive(Clone, Copy)]
-pub enum ViewAny<'a> {
-    Ref(&'a Any),      // an owner keeps it: an argument, a capture, a local, an item of a built container
-    Static(StaticAny), // no owner: a scalar, or an item of a constant
-    Unit(u16),         // one code unit of a string
-}
+/// The sixteen bytes of a value an owner keeps for `'a`, or of a constant. `Copy`.
+#[repr(transparent)]
+pub struct View<'a, T = Any>(Internal, PhantomData<&'a T>);
+pub type ViewAny<'a> = View<'a, Any>;
 ```
 
 `dot(Index)` reads a property as another view with the lifetime of the
-first, `lend()` is the `Cow<'_, Any>` an inspecting operation takes, and
-`to_any()` is the one place a reference is counted. The view holds a
-reference to the value and not to its items, so every operation that takes
-an `&Any` and every `&[&Any]` call takes one as it is.
+first, and `to_any()` is the one place a reference is counted. An inspecting
+operation takes a view by value, and a call takes a slice of them. The first
+form of the view was an enum of a reference, a constant and one code unit of
+a string; with one shape for every value it is that shape.
 
 `dot` reads by the rules the owned read has. What a key names on an indexed
 receiver, the name an object knows a key by, and which property of that name

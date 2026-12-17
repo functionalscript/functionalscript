@@ -16,8 +16,7 @@ JavaScript and as WebAssembly, and shows what each call returned or threw.
 ### Links
 
 - Each node's meaning is owned by [`fjs/edag/operations`](../../fjs/edag/host/operations/module.f.js), and the [`fjs/nanvm`](../../fjs/nanvm/module.f.js) corpus checks its cases against a JavaScript engine.
-- Required FAST definitions are preserved by [`fjs/edag/from_fast`](../../fjs/edag/from_fast/module.f.js) under the anchoring rule.
-- The lazy operators reach EDAG as described in [logical operators](../../fjs/edag/README.md#logical-operators).
+- The text of this page was split into the pages it lists, one subject each: the [anchoring rule](./anchoring/README.dev.md) and the [lazy operators](./lazy/README.dev.md) keep their own links.
 - Loose equality lowering is tracked in the [loose-equality](../todo/loose-equality.md) todo.
 
 ### History
@@ -25,3 +24,12 @@ JavaScript and as WebAssembly, and shows what each call returned or threw.
 The public text lists the operators without the stages they were added in. As first written:
 
 > Beyond unary `-` ([supported value types](../values/README.md)), the language has arithmetic (`+ - * / % **`), comparison (`=== !== > >= < <=`), and bitwise (`& | ^ ~ << >> >>>`) — Stage A, the first the language had — and, above them, the lazy operators (`&& || ??`) and the conditional (`?:`), Stage B — and `!` and `typeof`, the logical not and the type tag, the prefixes neither stage had — and `instanceof Array`, the one instance check
+
+## Refused by design
+
+Refused, each page showing what `fjs compile` prints and what to write instead:
+
+- [`in` With a Computed Key Is Refused](./dev/computed-key/README.md)
+- [`instanceof` Other Than `Array` Is Refused](./dev/other-classes/README.md)
+- [`this` Is Refused](./dev/this/README.md)
+- [Loose Equality Is Not Supported Yet](./dev/loose-equality/README.md)
