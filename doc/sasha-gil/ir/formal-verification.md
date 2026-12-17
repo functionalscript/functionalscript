@@ -1,4 +1,4 @@
-# Formal semantics and verification of the FJS-to-WASM compiler
+# Formal verification: the FJS-to-WASM compiler and FJS programs
 
 Investigation, 2026-12-17. Nothing here is decided; the decisions are at
 the [end](#decisions-for-the-owner). Source snapshot: main `7dc520fc`.
@@ -6,9 +6,10 @@ the [end](#decisions-for-the-owner). Source snapshot: main `7dc520fc`.
 The questions (Sasha, 2026-12-17): the compiler-through-WASM runs keep
 refusing valid FJS because of ad hoc decisions in the WASM backend. How
 hard would it be to formalize the semantics of FJS and of the IR, and
-then verify the compiler formally? Is there a formal semantics of WASM? And
-[how hard is F* support](#f-on-our-compiler-and-interop-with-fjs), with
-interop between FJS and an F* subset?
+then verify the compiler formally? Is there a formal semantics of WASM?
+Then: [how could annotated FJS programs be verified](#verifying-annotated-fjs-programs),
+with F* as inspiration, and [F* as a tool](#f-as-a-tool) with
+interop between FJS and an F* subset.
 
 ## Short answer
 
@@ -42,6 +43,12 @@ interop between FJS and an F* subset?
    three-way differential testing, and translation validation. Mechanized
    proofs (IR type and ownership soundness first) come later, and only for
    parts that have stopped moving.
+5. **Verifying FJS programs is much more within reach than verifying the
+   compiler.** FJS is pure and immutable, the setting of ACL2, Stainless
+   and Liquid Haskell. Specs written as FJS functions in JSDoc can be run
+   as contracts at once, and later proved by translation to Lean 4 (or
+   Why3/Dafny) or by our own SMT-based verifier. A pilot costs months,
+   not years.
 
 ## Why the backend refuses valid code
 
@@ -243,11 +250,128 @@ which the runs have not been the main problem so far.
 Each is a small docs or code PR; none touches the compiler-through-WASM
 branches.
 
-## F* on our compiler, and interop with FJS
+## Verifying annotated FJS programs
 
-Follow-up question (Sasha, 2026-12-17): how hard is it to support F* on
-our compiler infrastructure, possibly with interop between FJS and a
-(restricted) subset of F*?
+Second follow-up (Sasha, 2026-12-17): F* itself is not the goal; it is
+an inspiration for formally verifying FJS programs that are properly
+annotated for it. What else is worth considering in that direction?
+
+### What FJS already gives
+
+FJS is close to the languages where program verification works best.
+Values are immutable, there are no side effects, no `this`, no
+prototypes, no `try`/`catch`. A function is a mathematical function up
+to four things: exceptions (`throw`), nontermination (recursion and
+`while`), identity (`Object.is` on objects) and dynamic types. Local
+`let` reassigned in a loop is the only mutation, and it is local, so a
+loop is a tail-recursive function with an invariant. This is the
+setting of ACL2 (an applicative Lisp subset that is its own logic),
+Stainless (Pure Scala), Liquid Haskell and Imandra, not the much harder
+setting of JavaScript verifiers such as JaVerT or Gillian-JS, which must
+model a mutable heap and prototypes.
+
+The repository already has a first layer: JSDoc `@type` annotations
+(about 20,000 of them) and `types.ts` checked by `tsc`. Verification adds
+a second layer on top of it.
+
+The hard parts are specific: `+` and comparisons are overloaded over
+kinds, numbers are IEEE doubles (SMT has a floating-point theory, but it
+is slow; most code needs "this `number` is an integer in a range", which
+is a refinement), strings are UTF-16 code units, own-key order, bigints
+(easy for SMT as integers), and termination.
+
+### Lessons from F* and its relatives
+
+| Idea | From | For FJS |
+| --- | --- | --- |
+| Refinement types: `x: int{x >= 0}`, checked by an SMT solver | F*, Liquid Haskell, Refined TypeScript (Vekris, Cosman, Jhala, PLDI 2016), Flux | refinements on the types we already write in JSDoc and `types.ts` |
+| Pre/postconditions and termination measures (`requires`, `ensures`, `decreases`) | Dafny, Stainless, Why3, Verus | annotations per exported function and per loop |
+| Specifications are ordinary pure code, and executable | ACL2, Stainless, Liquid Haskell's reflection, esverify (JS, `requires`/`ensures` as calls, SMT) | a spec is an FJS function: the verifier reads it as logic, a debug build runs it as a contract, property tests use it as an oracle |
+| Lemmas are total functions that return a proof | F*, Liquid Haskell, Lean | a lemma is an FJS function returning `true`, with a spec; erased from release builds |
+| Effects as indexed monads (Dijkstra monads) | F*, JS* (Swamy et al., PLDI 2013, which verified JS by translation into F*) | later, for `fjs/effects` programs |
+| Erasure: ghost code exists only for proofs | F*, Dafny, Verus | ghost functions and fields marked in JSDoc, removed by the compiler |
+| Bit-vector decision procedures | Z3, cvc5, Lean's `bv_decide` | NaN box encodings, `fjs/crypto` (sha2, secp), bit sets: fully automatic proofs |
+
+### What an annotation could look like
+
+Only as an illustration; the syntax is a decision (P1 below). The rule
+that every `.f.js` is plain JavaScript stays: annotations live in JSDoc,
+and specifications are FJS functions.
+
+```js
+/** @type {(a: readonly number[]) => boolean} */
+const isSorted = a => ...
+
+/**
+ * @type {(a: readonly number[]) => readonly number[]}
+ * @ensures {(a, r) => isSorted(r) && r.length === a.length}
+ * @decreases {a => a.length}
+ */
+export const sort = a => ...
+```
+
+A postcondition is a function of the arguments and the result; a
+precondition (`@requires`) of the arguments; a measure (`@decreases`)
+maps the arguments to a natural number or bigint that each recursive
+call makes smaller. A loop gets `@invariant` and `@decreases` over its
+`let` variables. `@requires` on a refinement of a type, such as an
+integer `number` in a range, can be a named type in `types.ts` with its
+predicate.
+
+### Options for the verifier
+
+| Option | How | Strengths | Weaknesses | Estimate (first useful version) |
+| --- | --- | --- | --- | --- |
+| P-A Runtime contracts and property tests | a debug build checks `@requires`/`@ensures` at calls; specs drive generated tests | days to build, finds real bugs, uses the same annotations as every option below | not a proof | 2–4 weeks |
+| P-B Translation to Lean 4 | typed subset of normalized FAST → Lean `def`s over a `JsValue` model (or Lean types where the JSDoc type is precise); proofs in Lean with `omega`, `simp`, `grind`, `bv_decide` | a programming language and prover in one; strong automation and libraries; good tooling for machine-assisted proofs | proofs live in separate `.lean` files; interactive | 2–4 months |
+| P-C Translation to Why3 or Dafny | the same subset → WhyML (several SMT provers) or Dafny | automatic for most first-order specs; mature | another language's semantics in between; Dafny's own compilers are not used | 2–4 months |
+| P-D Our own verifier: verification conditions to SMT-LIB | written in FJS over normalized FAST, the way Stainless and esverify work: unfold functions, generate VCs, call Z3 or cvc5 | annotations and errors in FJS terms; no second language; the checker can share code with `fjs/ir/check` | the most work; a solver is an external tool | 6–12 months |
+| P-E Liquid types for FJS | refinement inference over the JSDoc types (Liquid Haskell, Refined TypeScript) | least annotation burden: invariants are inferred | research-grade; dynamic kinds complicate it | 9–18 months |
+
+The translation options (B, C) and the compiler share one need: a
+written semantics of the FJS core (E2 above). The model of `JsValue`
+and of L1's operators in the prover *is* that semantics, so the two
+efforts feed each other: the same model that proves an FJS program can
+later state the lowering's soundness.
+
+### Where it would pay off first in this repository
+
+- The NaN box and other bit layouts (`fjs/ir/l0`, runtime modules in
+  the IR, `nanbox-formal.md`): bit-vector properties, fully automatic.
+- `fjs/types/bigint`, `fjs/crypto` (sha2, secp): arithmetic identities
+  and bit operations; HACL* shows this class is tractable.
+- `fjs/types` containers (btree, list, map): classic functional
+  verification (sorted, balanced, size), Stainless-style.
+- L1 operators against the ECMAScript spec, and the rules of
+  `from_fast`: the most valuable and the hardest, as they need the full
+  value model.
+
+### Trust
+
+A proof holds for the FJS semantics. On WASM it also needs our
+compiler to preserve meaning, which is what the compiler part of this
+note is about; on a JS engine it needs the engine. The specs themselves
+are trusted: a wrong spec proves the wrong thing, which is why
+executable specs (P-A) come first.
+
+### Recommendation
+
+1. Decide the annotation format (P1), keeping specs as FJS functions.
+2. P-A first: contracts in a debug build and spec-driven property tests.
+   They use the same annotations and pay off immediately.
+3. A pilot of P-B (Lean 4) on two small targets with different shapes:
+   one bit-level (a NaN box encode/decode pair) and one structural (a
+   `fjs/types` container). The pilot shows the annotation burden and how
+   much the automation does.
+4. Decide between P-B, P-C and P-D by the pilot. P-D is the long-run
+   home if verification becomes part of the language's workflow, as
+   Dafny's and Stainless's are.
+
+## F* as a tool
+
+The earlier follow-up asked about F* support on our compiler and
+interop with an F* subset. F* remains useful as a tool for parts of
+this, so the analysis is kept.
 
 ### What F* gives and how its code leaves F*
 
@@ -308,7 +432,7 @@ FJS is untyped; F* functions carry refinement types. The contract needs:
    matches FJS's purity; erased ghost code; no machine-level state
    (that is X2's territory).
 
-### How this relates to verifying the compiler
+### How F* relates to verifying the compiler
 
 - F* is a credible prover for E7 (IR meta-theory): refinement types and
   SMT suit integer ranges, and Pulse suits ownership. It has no
@@ -320,14 +444,15 @@ FJS is untyped; F* functions carry refinement types. The contract needs:
 - Every option needs F* (OCaml, opam, Z3) in development or CI, which
   is an external tool and needs approval under AGENTS.md §6.
 
-### Recommendation
+### Recommendation for F*
 
-If F* is wanted: **X3 first**, as a small prototype (a printer for a
+If F* is wanted as a tool: **X3 first**, as a small prototype (a printer for a
 pure, first-order subset plus the value mapping), because it reuses the
 whole pipeline and the interop is by construction the same values. **X2
 next**, only if we decide to write runtime modules in Low* or Pulse
 rather than hand-written IR. X1 only for a specific verified library we
-need. X4 only as the prover choice for proving FJS code, decided with F3.
+need. X4 is the F* form of P-B/P-C above; Lean 4 or Why3 is the lighter choice
+for that.
 
 ## Decisions for the owner
 
@@ -339,8 +464,15 @@ need. X4 only as the prover choice for proving FJS code, decided with F3.
   Recommend yes; it is a design rule, not a proof.
 - **F3** Whether to plan any mechanized proof now. Recommend no, until
   Stage C; then E7 in Rocq.
-- **F4** Whether to take F* in, and how: X1–X4 above. Recommend an X3
-  prototype if F* is wanted, after Stage A.
+- **P1** The annotation format for verified FJS: JSDoc tags whose
+  arguments are FJS spec functions (recommended), or specs as calls in
+  code (esverify style), or a separate spec file per module.
+- **P2** Start with runtime contracts and spec-driven property tests
+  (P-A). Recommend yes.
+- **P3** Prover for the pilot: Lean 4 (recommended), Why3, Dafny, or
+  our own VC generator straight away.
+- **F4** Whether to take F* in as a tool: X1–X4 above. Recommend not
+  now; X3 only if a concrete need appears.
 
 ## References
 
@@ -359,6 +491,12 @@ need. X4 only as the prover choice for proving FJS code, decided with F3.
 - M. Bodin et al., *A Trusted Mechanised JavaScript Specification*, POPL 2014 (JSCert); [From JSCert to JSExplain and beyond](https://vtss.doc.ic.ac.uk/slides/From_JSCert_to_JSExplain_and_beyond.pdf).
 - D. Park, A. Ștefănescu, G. Roșu, *KJS: A Complete Formal Semantics of JavaScript*, PLDI 2015.
 - A. Pnueli, M. Siegel, E. Singerman, *Translation Validation*, TACAS 1998; G. Necula, *Translation Validation for an Optimizing Compiler*, PLDI 2000.
+- P. Vekris, B. Cosman, R. Jhala, *Refinement Types for TypeScript*, PLDI 2016.
+- N. Vazou et al., *Refinement Reflection: Complete Verification with SMT*, POPL 2018 (Liquid Haskell).
+- V. Kuncak et al., Stainless ([Pure Scala](https://epfl-lara.github.io/stainless/purescala.html)); K. R. M. Leino, Dafny; J.-C. Filliâtre, A. Paskevich, Why3.
+- C. Schuster, [esverify](https://github.com/levjj/esverify): verification of a JS subset with `requires`/`ensures` and SMT.
+- N. Swamy et al., *Verifying Higher-order Programs with the Dijkstra Monad*, PLDI 2013 (JS* by translation into F*).
+- J. Fragoso Santos et al., JaVerT (POPL 2018); Gillian (PLDI 2020).
 - C. Fournet, N. Swamy et al., *Fully Abstract Compilation to JavaScript*, POPL 2013.
 - J. Protzenko et al., *Formally Verified Cryptographic Web Applications in WebAssembly*, IEEE S&P 2019; [KaRaMeL](https://github.com/FStarLang/karamel); [F*](https://github.com/FStarLang/FStar).
 - N. Lopes et al., *Alive2: Bounded Translation Validation for LLVM*, PLDI 2021 ([pdf](https://www-old.cs.utah.edu/~regehr/alive2-pldi21.pdf)).
