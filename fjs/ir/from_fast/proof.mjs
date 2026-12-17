@@ -96,6 +96,7 @@ import * as ownedFieldPrograms from './ownedfields.f.js'
 import * as localGroupPrograms from './localgroups.f.js'
 import * as fallthroughPrograms from './fallthrough.f.js'
 import * as optCallPrograms from './optcalls.f.js'
+import * as outlinePrograms from './outlines.f.js'
 import * as groupPrograms from './groups.f.js'
 import * as boxedLoopPrograms from './boxedloops.f.js'
 import * as bitPrograms from './bitops.f.js'
@@ -227,6 +228,8 @@ const fromConstObjects = (debug = false) => assertOk(lifetime(fromText(new URL('
 const fromOwnedFields = (debug = false) => assertOk(lifetime(fromText(new URL('./ownedfields.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 const fromFallthrough = (debug = false) => assertOk(lifetime(fromText(new URL('./fallthrough.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 const fromOptCalls = (debug = false) => assertOk(lifetime(fromText(new URL('./optcalls.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
+/** The calls of helpers of the module, lowered with no bound on inlining, or with `inlineLimit`. @type {(limit?: number, debug?: boolean) => Module} */
+const fromOutlines = (limit, debug = false) => assertOk(lifetime(fromText(new URL('./outlines.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(limit === undefined ? {} : { inlineLimit: limit }), ...(debug ? { debug: true } : {}) })))
 /** The programs of the common runtime's fold, lowered as the programs are. @type {(debug?: boolean) => Module} */
 const fromFolds = (debug = false) => assertOk(lifetime(fromText(new URL('./folds.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 
@@ -2116,6 +2119,10 @@ export const proof = {
     // Guarded calls, with release and debug heaps alike: a callee that is no function throws as JavaScript's does.
     optCallsRun: () => runPrograms(fromOptCalls(), optCallPrograms, ['call', 'member', 'chain', 'thenRead', 'method', 'methodChain', 'stringMethod', 'arrayMethod', 'arrayFilter', 'spreadAny']),
     optCallsRunDebug: () => runPrograms(fromOptCalls(true), optCallPrograms, ['call', 'member', 'chain', 'thenRead', 'method', 'methodChain', 'stringMethod', 'arrayMethod', 'arrayFilter', 'spreadAny']),
+    // A bound of 0 makes each helper that it can a function of the IR; with no bound, each is inlined: both answer as JavaScript does.
+    outlinesRun: () => runPrograms(fromOutlines(), outlinePrograms, ['throwing']),
+    outlinesRunBound: () => runPrograms(fromOutlines(0), outlinePrograms, ['throwing']),
+    outlinesRunBoundDebug: () => runPrograms(fromOutlines(0, true), outlinePrograms, ['throwing']),
     constObjectsRunDebug: () => runPrograms(fromConstObjects(true), constObjectPrograms, ['withNone', 'innerSum', 'nestedSame', 'wrapped', 'viaHelper', 'sameTwice', 'sameInner', 'sameNaN', 'sameInLoop', 'sameReturned', 'keyBeforeValue']),
     ownedFieldsRunDebug: () => runPrograms(fromOwnedFields(true), ownedFieldPrograms, ['thenThrow', 'throwsAfter']),
     // Slice 11c: every export of the spreads, each against JavaScript.

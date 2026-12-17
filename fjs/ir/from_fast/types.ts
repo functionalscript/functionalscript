@@ -71,6 +71,19 @@ export type _Context = {
     readonly closureOf: (f: FastFunction) => _Closure | null
     /** Whether a closure's frame holds the binding: its value is boxed where it is defined, once. */
     readonly framed?: ((b: BindingId) => boolean) | undefined
+    /** Where a program outlines the functions of the module that a call would inline past a size. */
+    readonly outline?: _Outline | undefined
+}
+
+/**
+ * A program's bound on inlining: a call of a function of the module that
+ * the module does not export, whose inlined term has more than `limit`
+ * nodes, is a call of the IR function that `nameOf` names for it, of `any`
+ * alone, as a function of the module that calls itself is.
+ */
+export type _Outline = {
+    readonly limit: number
+    readonly nameOf: (f: FastFunction) => string | null
 }
 
 /**
@@ -151,6 +164,7 @@ export type _Scope = {
     readonly closureOf: (f: FastFunction) => _Closure | null
     /** Whether a closure's frame holds the binding: its value is boxed where it is defined, once. */
     readonly framed?: ((b: BindingId) => boolean) | undefined
+    readonly outline?: _Outline | undefined
     /** Whether a `continue` gives the binding to a loop's parameter of `any`: its value is boxed where it is defined, once. */
     readonly continued?: ((b: BindingId) => boolean) | undefined
 }
