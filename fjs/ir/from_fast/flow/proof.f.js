@@ -17,7 +17,7 @@ import { assertEq, assertStructurallySame } from '../../../asserts/module.f.js'
 import { error, ok } from '../../../types/result/module.f.js'
 import { any, l0 } from '../../l0/module.f.js'
 import { f64, f64c, get, let_, lit, loop, make, product, u } from '../../module.f.js'
-import { aligned, count, completes, framedRecord, holding, loose, meaning, recordsIn, unwrapped } from './module.f.js'
+import { aligned, count, completes, framedRecord, holding, loose, meaning, nameOf, recordsIn, unwrapped } from './module.f.js'
 import { proof as lowering } from '../proof.f.js'
 import { proof as programs } from '../program.proof.f.js'
 import { proof as lowered } from '../lowered.proof.f.js'
@@ -58,6 +58,13 @@ export const proof = {
     continuedRecord: () => {
         const term = let_('#2', get('nope'), make([['a', get('#2')]]))
         assertStructurallySame(framedRecord({ ...scope, continued: b => b === 3 }, 3, ok(term)), ok(term))
+    },
+    // The name of an entry: a name, the string of a number, and none for a computed key or a spread.
+    nameOf: () => {
+        assertEq(nameOf([':', 'a', 1]), 'a')
+        assertEq(nameOf([':', 1e3, 1]), '1000')
+        assertEq(nameOf([':', ['ref', 1], 1]), null)
+        assertEq(nameOf(['...', ['ref', 1]]), null)
     },
     count: () => {
         assertEq(count(1, 'value'), 'one value')

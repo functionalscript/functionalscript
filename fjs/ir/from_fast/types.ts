@@ -9,7 +9,7 @@
 
 import type { Result } from '../../types/result/types.ts'
 import type { BindingId, Block, Capture, Function as FastFunction, Item, LoopTarget, Statement, Value } from '../../js/ast/types.ts'
-import type { ConstantOf, Fn, OpName, Scope, Term, Type } from '../types.ts'
+import type { ConstantOf, Fn, Module, OpName, Scope, Term, Type } from '../types.ts'
 
 /**
  * What a binding of FAST stands for: a local of the IR, a term that does
@@ -88,13 +88,28 @@ export type _Outline = {
 }
 
 /**
- * The functions of a module that an earlier lowering of it made, by name,
- * which a lowering keeps instead of lowering them again, and what it sees
- * of each function that it lowers.
+ * A function of a module that an earlier lowering of it made, by name,
+ * which a lowering keeps instead of lowering it again.
  */
-export type _Reuse = {
-    readonly prior: (name: string) => Fn | undefined
-    readonly seen: (name: string, f: Fn) => void
+export type _Reuse = (name: string) => Fn | undefined
+
+/** The runtime of a lowering, `null` for a module of no program. */
+export type _LowerRuntime = {
+    readonly l0: string
+    readonly native: string
+    readonly errors?: { readonly specifier: string, readonly table: readonly (readonly [string, string])[] }
+    readonly l1?: Module
+    readonly checkedKind?: boolean
+    readonly debug?: boolean
+    readonly paged?: boolean
+    readonly inlineLimit?: number | ((name: string) => number)
+    readonly reuse?: _Reuse
+} | null
+
+/** A module that a lowering made, and the functions that it lowered, before it linked anything in. */
+export type _Made = {
+    readonly module: Module
+    readonly made: readonly (readonly [string, Fn])[]
 }
 
 /**

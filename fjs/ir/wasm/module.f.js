@@ -875,6 +875,7 @@ export const emit = checked => {
     /** @type {readonly FuncType[]} */
     const start = literals.length === 0 ? [] : [{ params: [], results: [] }]
     // The codes that the terms take, read once: each function's own and each constant's.
+    /** @type {readonly string[]} */
     const taken = [...m.functions.flatMap(([, f]) => codesOf(f.body)), ...constants.flatMap(([, c]) => codesOf(c.value))]
     const referenced = m.functions.map(([name]) => name).filter(name => taken.includes(name))
     // `call_indirect` needs table 0 even when no `code(f)` fills it.

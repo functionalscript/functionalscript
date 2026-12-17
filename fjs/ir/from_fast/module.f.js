@@ -172,7 +172,7 @@
  * @import { Providers } from './composition/types.ts'
  * @import { ConstantOf, Fn, LoopParamOf, Module, OpName, Param, Signature, Term, Type } from '../types.ts'
  * @import { ArrayBuilder } from './spread/module.f.js'
- * @import { _Closure, _Context, _Reuse, _Errors, _FirstCast, _Global, _Import, _Lowered, _LowerBlock, _LowerStatement, _LowerValue, _Meaning, _Part, _Scope, _Tail } from './types.ts'
+ * @import { _Closure, _Context, _LowerRuntime, _Made, _Errors, _FirstCast, _Global, _Import, _Lowered, _LowerBlock, _LowerStatement, _LowerValue, _Meaning, _Part, _Scope, _Tail } from './types.ts'
  */
 
 import { assertNotNullish } from '../../asserts/module.f.js'
@@ -1865,8 +1865,9 @@ const nameHostOk = okThen(/** @type {(p: Module) => Result<Module, string>} */ (
  * module that it does not export, whose body inlined has more nodes than
  * the limit, is a call of its own IR function, `#o0` first, of `any` alone;
  * a limit for each function, by its name, where it is a function. `reuse`
- * gives the functions that an earlier lowering of the same module made,
- * which this one keeps, and sees each that it makes.
+ * gives, by name, a function that an earlier lowering of the same module
+ * made, which this one keeps; `made` of {@link lowerMade} is each that a
+ * lowering made, as a value.
  * A program builds its own arrays, objects and function values in the IR
  * heap, a closure's frame and a call's arguments as its other arrays
  * ([functions.md](../../../doc/sasha-gil/ir/functions.md)), and nothing
@@ -1878,9 +1879,9 @@ const nameHostOk = okThen(/** @type {(p: Module) => Result<Module, string>} */ (
  * those that the functions read, themselves or through the constants that
  * they read, in their order.
  *
- * @type {(signatures: Readonly<Record<string, Signature>>, runtime?: { readonly l0: string, readonly native: string, readonly errors?: { readonly specifier: string, readonly table: readonly (readonly [string, string])[] }, readonly l1?: Module, readonly checkedKind?: boolean, readonly debug?: boolean, readonly paged?: boolean, readonly inlineLimit?: number | ((name: string) => number), readonly reuse?: _Reuse } | null) => (fast: Block, imports?: readonly AstImport[]) => Result<Module, string>}
+ * @type {(signatures: Readonly<Record<string, Signature>>, runtime?: _LowerRuntime) => (fast: Block, imports?: readonly AstImport[]) => Result<_Made, string>}
  */
-export const lower = (signatures, runtime = null) => ({ statements, exit }, imports = []) => {
+export const lowerMade = (signatures, runtime = null) => ({ statements, exit }, imports = []) => {
     const table = Object.entries(signatures)
     const exports = exit[0] === 'yield' && exit[1].length === 1 ? exit[1][0] : null
     if (!(exports instanceof Array) || exports[0] !== 'object') { return error('a module that yields no object of exports is not in this slice') }
@@ -2034,14 +2035,10 @@ export const lower = (signatures, runtime = null) => ({ statements, exit }, impo
     const done = defined.flatMap(([b, g]) => g[0] === 'constant' ? [/** @type {const} */ ([b, g[1]])] : []).reduce(addConstant, [])
     const capture = captureIn(done)
     const context = { ...ir, constants: [...sharedTypes, ...typesOf(done)] }
-    const reuse = runtime?.reuse
     /** A function that an earlier lowering made, where `reuse` keeps it, else lowered again. @type {(name: string, again: () => Result<readonly [string, Fn], string>) => Result<readonly [string, Fn], string>} */
     const reused = (name, again) => {
-        const earlier = reuse?.prior(name)
-        if (earlier !== undefined) { return ok([name, earlier]) }
-        const r = again()
-        if (r[0] === 'ok') { reuse?.seen(name, r[1][1]) }
-        return r
+        const earlier = runtime?.reuse?.(name)
+        return earlier === undefined ? again() : ok([name, earlier])
     }
     const functions = okList(lowered.map(([key, f, s]) => reused(key, () => lowerFn(context, capture)([key, f, s]))))
     if (functions[0] === 'error') { return functions }
@@ -2075,7 +2072,7 @@ export const lower = (signatures, runtime = null) => ({ statements, exit }, impo
     const [constants] = candidates.reduceRight(keep, [[], everything.flatMap(([, f]) => reads(f.body))])
     /** @type {Module} */
     const m = { imports: interfaces, constants, functions: everything, exports: lowered.map(([key]) => key) }
-    if (runtime === null || l1 === null) { return ok(literals(m)) }
+    if (runtime === null || l1 === null) { return ok({ module: literals(m), made: everything }) }
     // a program: L1's bodies linked in, then the objects that it only reads back split, then its boxed numbers made once (still as Any.from_f64), then each constant that may hold a long IR string rooted at init (H4e), then Any's module that holds function values so scalar ops and the IR heap's values are local, then String's heap path (length/unit/concat/substring), then the Heap (paged, or the arenas under `paged: false`; the debug variant under debug / checkedKind), then each entry that a host calls bracketed with the Heap's enter and leave (L3), then the calls that a hint asks for inlined
     // `debug` links every debug variant; `checkedKind` is the Any part's name and also
     // selects the debug heap (checkedPaged, or the counted arena under `paged: false`),
@@ -2084,8 +2081,15 @@ export const lower = (signatures, runtime = null) => ({ statements, exit }, impo
     const linkProgram = selected => nameHostOk(okThen(inlineHinted)(okThen(guardLate)(okThen(linkBrackets)(okThen(linkHeap(selected.heap))(okThen(linkString(selected.string))(okThen(linkAny(selected.any))(okThen(p => rootConstants(p, irArrays))(mapOk(x => literals(records('l1.get')(x)))(link(l1)(m))))))))))
     const linked = okThen(linkProgram)(compose(components(runtime)))
     // linkBrackets moves export bodies to `bracket.body.*`; refuse under the export's own name.
-    return linked[0] === 'error' ? error(withoutBracketBody(linked[1])) : linked
+    return linked[0] === 'error' ? error(withoutBracketBody(linked[1])) : ok({ module: linked[1], made: everything })
 }
+
+/**
+ * The module that {@link lowerMade} makes.
+ *
+ * @type {(signatures: Readonly<Record<string, Signature>>, runtime?: _LowerRuntime) => (fast: Block, imports?: readonly AstImport[]) => Result<Module, string>}
+ */
+export const lower = (signatures, runtime = null) => (fast, imports = []) => mapOk(/** @type {(r: _Made) => Module} */ (r => r.module))(lowerMade(signatures, runtime)(fast, imports))
 
 /**
  * A module lowered over a runtime with no L1, linked to run on its own: Any's module that holds arrays and
