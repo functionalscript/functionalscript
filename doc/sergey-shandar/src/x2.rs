@@ -14,6 +14,20 @@ use core::marker::PhantomData;
 // - 0b00 - static reference
 // - 0b01 - ownership
 // - 0b10 - local reference
+//
+// EAny can be used as a function result, also as an argument.
+//
+// fn f<'a>(args: &[EAny<'a>]) -> EAny<'a>
+//
+// For example:
+//
+// JS: `const f = (a, b, c) => a === 0 ? b : c`
+//
+// ```
+// fn f<'a>(args: &[EAny<'a>]) -> EAny<'a> {
+//     if args[0] === Any(0) then { args[1] } else { args[2] }
+// }
+// ```
 
 #[derive(Clone, Copy, PartialEq)]
 enum Ownership {
