@@ -3,10 +3,12 @@
 Investigation, 2026-12-17. Nothing here is decided; the decisions are at
 the [end](#decisions-for-the-owner). Source snapshot: main `7dc520fc`.
 
-The question (Sasha, 2026-12-17): the compiler-through-WASM runs keep
+The questions (Sasha, 2026-12-17): the compiler-through-WASM runs keep
 refusing valid FJS because of ad hoc decisions in the WASM backend. How
 hard would it be to formalize the semantics of FJS and of the IR, and
-then verify the compiler formally? Is there a formal semantics of WASM?
+then verify the compiler formally? Is there a formal semantics of WASM? And
+[how hard is F* support](#f-on-our-compiler-and-interop-with-fjs), with
+interop between FJS and an F* subset?
 
 ## Short answer
 
@@ -241,6 +243,92 @@ which the runs have not been the main problem so far.
 Each is a small docs or code PR; none touches the compiler-through-WASM
 branches.
 
+## F* on our compiler, and interop with FJS
+
+Follow-up question (Sasha, 2026-12-17): how hard is it to support F* on
+our compiler infrastructure, possibly with interop between FJS and a
+(restricted) subset of F*?
+
+### What F* gives and how its code leaves F*
+
+F* is a dependently typed language with refinement types, effects and
+SMT (Z3) automation. Proofs and ghost code are erased; what remains is
+extracted. At F* master of 2026-12-17 extraction lives in `src/custard`
+(an extraction IR called Custard) with printers for OCaml, F#, C and
+`.krml`. Two subsets matter:
+
+- **Pure F*** (`Tot`, inductive types, closures, unbounded `int`):
+  extracted to OCaml or F# today.
+- **Low*** and **Pulse** (machine integers, buffers, stack and heap
+  regions, separation logic in Pulse): extracted to `.krml`, which
+  KaRaMeL turns into C, Rust or WebAssembly. KaRaMeL's input AST
+  (`lib/InputAst.ml`) is 224 lines of OCaml, and F* writes `.krml` as
+  JSON. Its Wasm backend (`lib/CFlatToWasm.ml`, through an intermediate
+  called CFlat) comes from Protzenko et al., *Formally Verified
+  Cryptographic Web Applications in WebAssembly* (IEEE S&P 2019), whose
+  translation rules are formalized on paper; HACL* ships Wasm built
+  with it.
+
+The F* compiler itself is a large effectful OCaml program that needs
+Z3; running *it* on our infrastructure is out of scope. "Support F*"
+means taking its *output* into our pipeline.
+
+### Options
+
+| Option | Path | What we get | Estimate |
+| --- | --- | --- | --- |
+| X1 | KaRaMeL's `.wasm` linked beside a program as a foreign module | verified low-level libraries (HACL*-style crypto, parsers) callable from FJS | 2–6 weeks; KaRaMeL's Wasm keeps its own linear memory and JS loader, so data crosses by copying bytes and machine integers through an adapter, never as `any` |
+| X2 | `.krml` (JSON) → our IR's low level, a second frontend beside `from_fast` | Low*/Pulse code compiled by our backend, in our memory and Heap; runtime modules (NaN box, Heap, Containers) could be written and proved in Low* or Pulse instead of hand-written IR | 2–4 months for a first-order subset (machine ints → exact ranges, buffers → Heap blocks, structs → records, stack allocation → locals or arena); our IR's type system (exact ranges, ownership) is close to Low*'s |
+| X3 | pure F* → FJS source, a new printer next to OCaml and F# in Custard | F* functions with proved specifications become `.f.js` modules: run on JS engines, NaNVM and our WASM backend, and call or are called by FJS with the same values | 1–3 months for a prototype; needs an F* fork or an upstream contribution |
+| X4 | FJS → F*: normalized FAST translated to F* over a model of JS values, with L1's operators as F* functions with specs | proofs about specific FJS modules (L1, rules of `from_fast`) with SMT automation | 6–12 months; this is E2 + E10 of the plan above, done in F* instead of Rocq |
+
+### The interop contract (X3, and X2 at the boundary)
+
+FJS is untyped; F* functions carry refinement types. The contract needs:
+
+1. **A value mapping.** `bool` ↔ boolean; unbounded `int` ↔ `bigint`;
+   machine integers ↔ `number` (up to 32 bits) or `bigint`, with wrap
+   semantics written out (`UInt32.add_mod` is not `+`); records ↔
+   objects in field order; inductives ↔ tagged objects or arrays;
+   `list` ↔ arrays; `option` ↔ a tagged form (not `undefined`, which
+   would collapse `Some None`); functions ↔ arrow functions. Strings are
+   the hard case: F* strings are sequences of code points, FJS strings
+   are UTF-16 code units, so the subset needs its own string type or a
+   proved conversion.
+2. **Entry checks.** A value coming from FJS into an F* function must be
+   checked against the function's refinement type at the boundary
+   (defensive wrappers, as in Fournet et al., *Fully Abstract Compilation
+   to JavaScript*, POPL 2013, which compiled an ML-like source to JS with
+   proved wrappers). Without them the F* proofs say nothing about
+   calls from FJS.
+3. **Calls from F* into FJS** are `assume val` declarations with a
+   stated specification: trusted, not proved.
+4. **The subset.** Total (`Tot`) functions over first-order data and
+   closures; no effects other than divergence-free computation, which
+   matches FJS's purity; erased ghost code; no machine-level state
+   (that is X2's territory).
+
+### How this relates to verifying the compiler
+
+- F* is a credible prover for E7 (IR meta-theory): refinement types and
+  SMT suit integer ranges, and Pulse suits ownership. It has no
+  mechanized Wasm semantics, so for E8/E9 Rocq (WasmCert, Iris-Wasm)
+  stays the better choice.
+- X2 and X3 add a source language whose programs carry proofs, but each
+  proof holds only as far as our compiler preserves meaning, so they
+  increase the value of Stages A–D rather than replace them.
+- Every option needs F* (OCaml, opam, Z3) in development or CI, which
+  is an external tool and needs approval under AGENTS.md §6.
+
+### Recommendation
+
+If F* is wanted: **X3 first**, as a small prototype (a printer for a
+pure, first-order subset plus the value mapping), because it reuses the
+whole pipeline and the interop is by construction the same values. **X2
+next**, only if we decide to write runtime modules in Low* or Pulse
+rather than hand-written IR. X1 only for a specific verified library we
+need. X4 only as the prover choice for proving FJS code, decided with F3.
+
 ## Decisions for the owner
 
 - **F1** Which fragment F the compiler promises to accept: (A) all of
@@ -251,6 +339,8 @@ branches.
   Recommend yes; it is a design rule, not a proof.
 - **F3** Whether to plan any mechanized proof now. Recommend no, until
   Stage C; then E7 in Rocq.
+- **F4** Whether to take F* in, and how: X1–X4 above. Recommend an X3
+  prototype if F* is wanted, after Stage A.
 
 ## References
 
@@ -269,4 +359,6 @@ branches.
 - M. Bodin et al., *A Trusted Mechanised JavaScript Specification*, POPL 2014 (JSCert); [From JSCert to JSExplain and beyond](https://vtss.doc.ic.ac.uk/slides/From_JSCert_to_JSExplain_and_beyond.pdf).
 - D. Park, A. Ștefănescu, G. Roșu, *KJS: A Complete Formal Semantics of JavaScript*, PLDI 2015.
 - A. Pnueli, M. Siegel, E. Singerman, *Translation Validation*, TACAS 1998; G. Necula, *Translation Validation for an Optimizing Compiler*, PLDI 2000.
+- C. Fournet, N. Swamy et al., *Fully Abstract Compilation to JavaScript*, POPL 2013.
+- J. Protzenko et al., *Formally Verified Cryptographic Web Applications in WebAssembly*, IEEE S&P 2019; [KaRaMeL](https://github.com/FStarLang/karamel); [F*](https://github.com/FStarLang/FStar).
 - N. Lopes et al., *Alive2: Bounded Translation Validation for LLVM*, PLDI 2021 ([pdf](https://www-old.cs.utah.edu/~regehr/alive2-pldi21.pdf)).
