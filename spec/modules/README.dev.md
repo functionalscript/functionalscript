@@ -17,11 +17,11 @@ No programs yet: this page's accepted and refused examples are a follow-up.
 
 Refused by design, each page showing what `fjs compile` prints and what to write instead:
 
-- [An Export That Binds Nothing Is Refused](../refused/modules/empty-pattern-export/README.md)
-- [An Empty Statement Is Refused](../refused/modules/empty-statements/README.md)
-- [An Export After `export default` Is Refused](../refused/modules/export-after-default/README.md)
-- [`export let` Is Refused](../refused/modules/export-let/README.md)
-- [Exporting `then` Is Refused](../refused/modules/exports/then/README.md)
-- [An Import After an Export Is Refused](../refused/modules/import-after-export/README.md)
-- [A Module With No Export Is Refused](../refused/modules/no-export/README.md)
-- [A `throw` Beside an Export Is Refused](../refused/modules/throw-position/README.md)
+- [An Export That Binds Nothing Is Refused](./refused/empty-pattern-export/README.md)
+- [An Empty Statement Is Refused](./refused/empty-statements/README.md)
+- [An Export After `export default` Is Refused](./refused/export-after-default/README.md)
+- [`export let` Is Refused](./refused/export-let/README.md)
+- [Exporting `then` Is Refused](./refused/exports/then/README.md)
+- [An Import After an Export Is Refused](./refused/import-after-export/README.md)
+- [A Module With No Export Is Refused](./refused/no-export/README.md)
+- [A `throw` Beside an Export Is Refused](./refused/throw-position/README.md)

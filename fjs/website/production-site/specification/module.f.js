@@ -10,8 +10,8 @@
  *
  * **What the section leaves out.** `todo/` (features not implemented),
  * `design/` (design notes), `undecided/` (open questions), `refused/`
- * (the page of each construct the compiler refuses by design, with its demo
- * and proof) and `datajs/` (DataJS, which has its own specification and a
+ * (a chapter's pages of the constructs the compiler refuses by design, each
+ * with its demo and proof) and `datajs/` (DataJS, which has its own specification and a
  * later task) stay on the dev site, and a public page does not link them.
  *
  * **What a public page links** ({@link publicHref}): another page of this

@@ -23,6 +23,6 @@ as WebAssembly, and shows what each call returned or threw.
 
 Refused by design, each page showing what `fjs compile` prints and what to write instead:
 
-- [A Prototype's Method Is Refused](../refused/property-access/prototype-calls/README.md)
-- [A Prototype's Name Is Refused](../refused/property-access/prototype-names/README.md)
-- [A Key Computed at Run Time Is Refused](../refused/property-access/runtime-keys/README.md)
+- [A Prototype's Method Is Refused](./refused/prototype-calls/README.md)
+- [A Prototype's Name Is Refused](./refused/prototype-names/README.md)
+- [A Key Computed at Run Time Is Refused](./refused/runtime-keys/README.md)

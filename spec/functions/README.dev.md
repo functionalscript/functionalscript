@@ -18,4 +18,4 @@ returned or threw.
 
 Refused by design, each page showing what `fjs compile` prints and what to write instead:
 
-- [An Expression Statement That Is No Call Is Refused](../refused/functions/call-statements/expression-statements/README.md)
+- [An Expression Statement That Is No Call Is Refused](./refused/call-statements/expression-statements/README.md)

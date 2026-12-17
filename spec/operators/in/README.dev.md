@@ -26,4 +26,4 @@ The EDAG node is described in [`fjs/edag`](../../../fjs/edag/README.md). Its ans
 
 Refused by design, showing what `fjs compile` prints and what to write instead:
 
-- [`in` With a Computed Key Is Refused](../../refused/operators/in/computed-key/README.md)
+- [`in` With a Computed Key Is Refused](../refused/in/computed-key/README.md)
