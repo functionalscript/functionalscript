@@ -10,9 +10,9 @@ use nanvm_lib::vm::{
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 #[allow(unused_variables)]
 pub fn module() -> Any {
-    static LITERAL_0: StaticString = ascii("($0)=>$0===0&&1/$0<0");
-    static LITERAL_1: StaticString = ascii("function isNaN() { [native code] }");
-    static LITERAL_2: StaticString = ascii("function is() { [native code] }");
+    static LITERAL_0: StaticString = { static UNITS: [u8; 20] = *b"($0)=>$0===0&&1/$0<0"; ascii(&UNITS) };
+    static LITERAL_1: StaticString = { static UNITS: [u8; 34] = *b"function isNaN() { [native code] }"; ascii(&UNITS) };
+    static LITERAL_2: StaticString = { static UNITS: [u8; 31] = *b"function is() { [native code] }"; ascii(&UNITS) };
     let (runtime, builtin_object_is) = {
         static FUNCTION_6: StaticFunction = StaticFunction { code: { fn fjs_6(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::logical_and(strict_eq(Any::view_argument(_args, 0), f64_any(0x0).view()), || Any::lt(f64_any(0x3ff0000000000000) / Any::argument(_args, 0), f64_any(0x0))) } fjs_6 }, length: 1, text: Some(&LITERAL_0) };
         let _b6: Any = Function::from_static(&FUNCTION_6).to_any();
@@ -20,8 +20,8 @@ pub fn module() -> Any {
         let _b9: Any = Function::from_static(&FUNCTION_9).to_any();
         ({ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }, { static VALUE: StaticFunction = StaticFunction { code: { fn fjs_22(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { if Any::view_argument(_args, 0).strict_eq(Any::view_argument(_args, 1)) { strict_eq(Function::from_static(&FUNCTION_6).to_any().view().call_args(Values::new(&[Any::view_argument(_args, 0)])).view(), Function::from_static(&FUNCTION_6).to_any().view().call_args(Values::new(&[Any::view_argument(_args, 1)])).view()) } else { Any::logical_and(Function::from_static(&FUNCTION_9).to_any().view().call_args(Values::new(&[Any::view_argument(_args, 0)])), || Function::from_static(&FUNCTION_9).to_any().view().call_args(Values::new(&[Any::view_argument(_args, 1)]))) } } fjs_22 }, length: 2, text: Some(&LITERAL_2) }; Function::from_static(&VALUE).to_any() },)
     };
-    static LITERAL_3: StaticString = ascii("()=>Object.is");
-    static LITERAL_4: StaticString = ascii("default");
+    static LITERAL_3: StaticString = { static UNITS: [u8; 13] = *b"()=>Object.is"; ascii(&UNITS) };
+    static LITERAL_4: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
     let _b1: Any = Function::function_with_text({ fn fjs_1(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
         let _frame = _self.frame();
         _frame.item(0)

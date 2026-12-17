@@ -20,20 +20,20 @@ const fn utf16(units: &'static [u16]) -> StaticString {
 
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn run() {
-    static LITERAL_0: StaticString = ascii("a,b,,c");
+    static LITERAL_0: StaticString = { static UNITS: [u8; 6] = *b"a,b,,c"; ascii(&UNITS) };
     use nanvm_lib::vm::known_strings::COMMA as LITERAL_1;
     check("separator", || { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::SPLIT).end_call(|| [String::from_static(&LITERAL_1).to_any()]) }, [string_any("a"), string_any("b"), string_any(""), string_any("c")].to_array().to_any());
-    static LITERAL_2: StaticString = ascii("a,b");
+    static LITERAL_2: StaticString = { static UNITS: [u8; 3] = *b"a,b"; ascii(&UNITS) };
     check("noArgument", || { Any::known_dot(String::from_static(&LITERAL_2).to_any(), &member_functions::SPLIT).end_call(|| []) }, [string_any("a,b")].to_array().to_any());
     check("undefinedSeparator", || { Any::known_dot(String::from_static(&LITERAL_2).to_any(), &member_functions::SPLIT).end_call(|| [Nullish::Undefined.to_any()]) }, [string_any("a,b")].to_array().to_any());
-    static LITERAL_3: StaticString = ascii("abc");
+    static LITERAL_3: StaticString = { static UNITS: [u8; 3] = *b"abc"; ascii(&UNITS) };
     use nanvm_lib::vm::known_strings::EMPTY as LITERAL_4;
     check("emptySeparator", || { Any::known_dot(String::from_static(&LITERAL_3).to_any(), &member_functions::SPLIT).end_call(|| [String::from_static(&LITERAL_4).to_any()]) }, [string_any("a"), string_any("b"), string_any("c")].to_array().to_any());
-    static LITERAL_5: StaticString = ascii("a,b,c");
+    static LITERAL_5: StaticString = { static UNITS: [u8; 5] = *b"a,b,c"; ascii(&UNITS) };
     check("limit", || { Any::known_dot(String::from_static(&LITERAL_5).to_any(), &member_functions::SPLIT).end_call(|| [String::from_static(&LITERAL_1).to_any(), f64_any(0x4000000000000000)]) }, [string_any("a"), string_any("b")].to_array().to_any());
     check("limitZero", || { Any::known_dot(String::from_static(&LITERAL_2).to_any(), &member_functions::SPLIT).end_call(|| [String::from_static(&LITERAL_1).to_any(), f64_any(0x0)]) }, Array::default().to_any());
-    static LITERAL_6: StaticString = ascii("a");
-    static LITERAL_7: StaticString = ascii("()=>undefined");
+    static LITERAL_6: StaticString = { static UNITS: [u8; 1] = *b"a"; ascii(&UNITS) };
+    static LITERAL_7: StaticString = { static UNITS: [u8; 13] = *b"()=>undefined"; ascii(&UNITS) };
     check("limitZeroFunctionSeparator", || { Any::known_dot(String::from_static(&LITERAL_6).to_any(), &member_functions::SPLIT).end_call(|| [{ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Nullish::Undefined.to_any() } fjs_1 }, length: 0, text: Some(&LITERAL_7) }; Function::from_static(&VALUE).to_any() }, f64_any(0x0)]) }, Array::default().to_any());
     check("limitZeroFunctionInSeparator", || { Any::known_dot(String::from_static(&LITERAL_6).to_any(), &member_functions::SPLIT).end_call(|| [{ static VALUE: StaticArray<1> = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_1(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Nullish::Undefined.to_any() } fjs_1 }, length: 0, text: Some(&LITERAL_7) }; StaticArray::new([StaticAny::function(&ITEM_0)]) }; Array::from_static(&VALUE).to_any() }, f64_any(0x0)]) }, Array::default().to_any());
     check("limitNegativeIsHuge", || { Any::known_dot(String::from_static(&LITERAL_2).to_any(), &member_functions::SPLIT).end_call(|| [String::from_static(&LITERAL_1).to_any(), f64_any(0xbff0000000000000)]) }, [string_any("a"), string_any("b")].to_array().to_any());
@@ -41,15 +41,15 @@ pub fn run() {
     check("undefinedLimitZero", || { Any::known_dot(String::from_static(&LITERAL_6).to_any(), &member_functions::SPLIT).end_call(|| [Nullish::Undefined.to_any(), f64_any(0x0)]) }, Array::default().to_any());
     check("emptyString", || { Any::known_dot(String::from_static(&LITERAL_4).to_any(), &member_functions::SPLIT).end_call(|| [String::from_static(&LITERAL_1).to_any()]) }, [string_any("")].to_array().to_any());
     check("emptyStringEmptySeparator", || { Any::known_dot(String::from_static(&LITERAL_4).to_any(), &member_functions::SPLIT).end_call(|| [String::from_static(&LITERAL_4).to_any()]) }, Array::default().to_any());
-    static LITERAL_8: StaticString = ascii("a,");
+    static LITERAL_8: StaticString = { static UNITS: [u8; 2] = *b"a,"; ascii(&UNITS) };
     check("trailing", || { Any::known_dot(String::from_static(&LITERAL_8).to_any(), &member_functions::SPLIT).end_call(|| [String::from_static(&LITERAL_1).to_any()]) }, [string_any("a"), string_any("")].to_array().to_any());
-    static LITERAL_9: StaticString = ascii("a::b::");
-    static LITERAL_10: StaticString = ascii("::");
+    static LITERAL_9: StaticString = { static UNITS: [u8; 6] = *b"a::b::"; ascii(&UNITS) };
+    static LITERAL_10: StaticString = { static UNITS: [u8; 2] = *b"::"; ascii(&UNITS) };
     check("longSeparator", || { Any::known_dot(String::from_static(&LITERAL_9).to_any(), &member_functions::SPLIT).end_call(|| [String::from_static(&LITERAL_10).to_any()]) }, [string_any("a"), string_any("b"), string_any("")].to_array().to_any());
-    static LITERAL_11: StaticString = ascii("anullb");
+    static LITERAL_11: StaticString = { static UNITS: [u8; 6] = *b"anullb"; ascii(&UNITS) };
     check("nullSeparator", || { Any::known_dot(String::from_static(&LITERAL_11).to_any(), &member_functions::SPLIT).end_call(|| [Nullish::Null.to_any()]) }, [string_any("a"), string_any("b")].to_array().to_any());
-    static LITERAL_12: StaticString = utf16(&[55357, 56832]);
+    static LITERAL_12: StaticString = { static UNITS: [u16; 2] = [55357, 56832]; utf16(&UNITS) };
     check("pair", || { Any::known_dot(String::from_static(&LITERAL_12).to_any(), &member_functions::SPLIT).end_call(|| [String::from_static(&LITERAL_4).to_any()]) }, [string_any_utf16(&[55357]), string_any_utf16(&[56832])].to_array().to_any());
-    static LITERAL_13: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000001]);
+    static LITERAL_13: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000001]; bigint(Sign::Positive, &WORDS) };
     check_throws("bigintLimit", || { Any::known_dot(String::from_static(&LITERAL_6).to_any(), &member_functions::SPLIT).end_call(|| [String::from_static(&LITERAL_1).to_any(), BigInt::from_static(&LITERAL_13).to_any()]) });
 }

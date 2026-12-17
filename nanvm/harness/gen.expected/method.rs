@@ -13,11 +13,11 @@ pub fn module() -> Any {
     let runtime: Any = {
         { static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }
     };
-    static LITERAL_0: StaticString = ascii("actual");
-    static LITERAL_1: StaticString = ascii("default");
-    static LITERAL_2: StaticString = ascii("f");
-    static LITERAL_3: StaticString = ascii("(...$0)=>$0[0]");
-    static LITERAL_4: StaticString = ascii("expected");
+    static LITERAL_0: StaticString = { static UNITS: [u8; 6] = *b"actual"; ascii(&UNITS) };
+    static LITERAL_1: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
+    static LITERAL_2: StaticString = { static UNITS: [u8; 1] = *b"f"; ascii(&UNITS) };
+    static LITERAL_3: StaticString = { static UNITS: [u8; 14] = *b"(...$0)=>$0[0]"; ascii(&UNITS) };
+    static LITERAL_4: StaticString = { static UNITS: [u8; 8] = *b"expected"; ascii(&UNITS) };
     [(String::from_static(&LITERAL_0), [(String::from_static(&LITERAL_1), ({ static VALUE: StaticObject<1> = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_2(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
         let _b101: Any = Any::rest(_args, 0).to_any();
         _b101.view().dot(Index::Element(0)).to_any()

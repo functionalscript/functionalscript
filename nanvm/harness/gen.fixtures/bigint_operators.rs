@@ -14,17 +14,17 @@ const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn module() -> Any {
-    static LITERAL_0: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000003]);
-    static LITERAL_1: StaticBigInt = bigint(Sign::Positive, &[0x00000000ee6b2800]);
-    static LITERAL_2: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000005]);
-    static LITERAL_3: StaticBigInt = bigint(Sign::Positive, &[0x000000003b9aca07]);
-    static LITERAL_4: StaticBigInt = bigint(Sign::Positive, &[0x7fffffffffffffff]);
-    static LITERAL_5: StaticString = ascii("default");
-    static LITERAL_6: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000001]);
-    static LITERAL_7: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000002]);
-    static LITERAL_8: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000046]);
-    static LITERAL_9: StaticBigInt = bigint(Sign::Positive, &[0x00000002cb417800]);
-    static LITERAL_10: StaticBigInt = bigint(Sign::Positive, &[]);
+    static LITERAL_0: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000003]; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_1: StaticBigInt = { static WORDS: [u64; 1] = [0x00000000ee6b2800]; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_2: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000005]; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_3: StaticBigInt = { static WORDS: [u64; 1] = [0x000000003b9aca07]; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_4: StaticBigInt = { static WORDS: [u64; 1] = [0x7fffffffffffffff]; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_5: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
+    static LITERAL_6: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000001]; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_7: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000002]; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_8: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000046]; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_9: StaticBigInt = { static WORDS: [u64; 1] = [0x00000002cb417800]; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_10: StaticBigInt = { static WORDS: [u64; 0] = []; bigint(Sign::Positive, &WORDS) };
     let _b0: Any = BigInt::from_static(&LITERAL_0).to_any() * BigInt::from_static(&LITERAL_1).to_any();
     let _b2: Any = <Any as core::ops::Neg>::neg(BigInt::from_static(&LITERAL_2).to_any() * BigInt::from_static(&LITERAL_3).to_any());
     let _b3: Any = BigInt::from_static(&LITERAL_4).to_any() + _b0.clone();

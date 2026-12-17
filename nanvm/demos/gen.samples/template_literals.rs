@@ -9,13 +9,13 @@ use nanvm_lib::vm::{
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn module() -> Any {
-    static LITERAL_0: StaticString = ascii("default");
-    static LITERAL_1: StaticString = ascii("(...$0)=>\"Hello, \"+String($0[0])+\" world\"+String($0[0]>1?\"s\":\"\")+\"!\"");
-    static LITERAL_2: StaticString = ascii("Hello, ");
-    static LITERAL_3: StaticString = ascii(" world");
-    static LITERAL_4: StaticString = ascii("s");
+    static LITERAL_0: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
+    static LITERAL_1: StaticString = { static UNITS: [u8; 68] = *b"(...$0)=>\"Hello, \"+String($0[0])+\" world\"+String($0[0]>1?\"s\":\"\")+\"!\""; ascii(&UNITS) };
+    static LITERAL_2: StaticString = { static UNITS: [u8; 7] = *b"Hello, "; ascii(&UNITS) };
+    static LITERAL_3: StaticString = { static UNITS: [u8; 6] = *b" world"; ascii(&UNITS) };
+    static LITERAL_4: StaticString = { static UNITS: [u8; 1] = *b"s"; ascii(&UNITS) };
     use nanvm_lib::vm::known_strings::EMPTY as LITERAL_5;
-    static LITERAL_6: StaticString = ascii("!");
+    static LITERAL_6: StaticString = { static UNITS: [u8; 1] = *b"!"; ascii(&UNITS) };
     { static VALUE: StaticObject<1> = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_11(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
         let _b524: Any = Any::rest(_args, 0).to_any();
         (((String::from_static(&LITERAL_2).to_any() + _b524.view().dot(Index::Element(0)).to_any().to_string().to_any()) + String::from_static(&LITERAL_3).to_any()) + (if Any::gt(_b524.view().dot(Index::Element(0)).to_any(), f64_any(0x3ff0000000000000)).view().to_boolean() { String::from_static(&LITERAL_4).to_any() } else { String::from_static(&LITERAL_5).to_any() }).to_string().to_any()) + String::from_static(&LITERAL_6).to_any()

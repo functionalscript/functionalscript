@@ -11,24 +11,24 @@ const fn utf16(units: &'static [u16]) -> StaticString {
 
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn run() {
-    static LITERAL_0: StaticString = ascii("aBc");
+    static LITERAL_0: StaticString = { static UNITS: [u8; 3] = *b"aBc"; ascii(&UNITS) };
     check("ascii", || { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::TO_UPPER_CASE).end_call(|| []) }, string_any("ABC"));
-    static LITERAL_1: StaticString = utf16(&[228, 246]);
+    static LITERAL_1: StaticString = { static UNITS: [u16; 2] = [228, 246]; utf16(&UNITS) };
     check("latin1", || { Any::known_dot(String::from_static(&LITERAL_1).to_any(), &member_functions::TO_UPPER_CASE).end_call(|| []) }, string_any("ÄÖ"));
-    static LITERAL_2: StaticString = utf16(&[223]);
+    static LITERAL_2: StaticString = { static UNITS: [u16; 1] = [223]; utf16(&UNITS) };
     check("sharpS", || { Any::known_dot(String::from_static(&LITERAL_2).to_any(), &member_functions::TO_UPPER_CASE).end_call(|| []) }, string_any("SS"));
-    static LITERAL_3: StaticString = utf16(&[329]);
+    static LITERAL_3: StaticString = { static UNITS: [u16; 1] = [329]; utf16(&UNITS) };
     check("apostropheN", || { Any::known_dot(String::from_static(&LITERAL_3).to_any(), &member_functions::TO_UPPER_CASE).end_call(|| []) }, string_any("ʼN"));
-    static LITERAL_4: StaticString = utf16(&[8490]);
+    static LITERAL_4: StaticString = { static UNITS: [u16; 1] = [8490]; utf16(&UNITS) };
     check("kelvinSign", || { Any::known_dot(String::from_static(&LITERAL_4).to_any(), &member_functions::TO_UPPER_CASE).end_call(|| []) }, string_any("K"));
-    static LITERAL_5: StaticString = utf16(&[453]);
+    static LITERAL_5: StaticString = { static UNITS: [u16; 1] = [453]; utf16(&UNITS) };
     check("titlecase", || { Any::known_dot(String::from_static(&LITERAL_5).to_any(), &member_functions::TO_UPPER_CASE).end_call(|| []) }, string_any("Ǆ"));
-    static LITERAL_6: StaticString = utf16(&[55297, 56360]);
+    static LITERAL_6: StaticString = { static UNITS: [u16; 2] = [55297, 56360]; utf16(&UNITS) };
     check("pair", || { Any::known_dot(String::from_static(&LITERAL_6).to_any(), &member_functions::TO_UPPER_CASE).end_call(|| []) }, string_any("𐐀"));
-    static LITERAL_7: StaticString = utf16(&[97, 55296, 98, 56320]);
+    static LITERAL_7: StaticString = { static UNITS: [u16; 4] = [97, 55296, 98, 56320]; utf16(&UNITS) };
     check("loneSurrogate", || { Any::known_dot(String::from_static(&LITERAL_7).to_any(), &member_functions::TO_UPPER_CASE).end_call(|| []) }, string_any_utf16(&[65, 55296, 66, 56320]));
     use nanvm_lib::vm::known_strings::EMPTY as LITERAL_8;
     check("empty", || { Any::known_dot(String::from_static(&LITERAL_8).to_any(), &member_functions::TO_UPPER_CASE).end_call(|| []) }, string_any(""));
-    static LITERAL_9: StaticString = ascii("a");
+    static LITERAL_9: StaticString = { static UNITS: [u8; 1] = *b"a"; ascii(&UNITS) };
     check("argumentIgnored", || { Any::known_dot(String::from_static(&LITERAL_9).to_any(), &member_functions::TO_UPPER_CASE).end_call(|| [f64_any(0x3ff0000000000000)]) }, string_any("A"));
 }

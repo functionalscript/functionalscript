@@ -12,11 +12,11 @@ const fn utf16(units: &'static [u16]) -> StaticString {
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn module() -> Any {
-    static LITERAL_0: StaticString = ascii("default");
-    static LITERAL_1: StaticString = ascii("\u{0}");
-    static LITERAL_2: StaticString = ascii("\u{1f}");
-    static LITERAL_3: StaticString = ascii("\u{7f}");
-    static LITERAL_4: StaticString = utf16(&[8238]);
-    static LITERAL_5: StaticString = utf16(&[8297]);
+    static LITERAL_0: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
+    static LITERAL_1: StaticString = { static UNITS: [u8; 1] = *b"\x00"; ascii(&UNITS) };
+    static LITERAL_2: StaticString = { static UNITS: [u8; 1] = *b"\x1f"; ascii(&UNITS) };
+    static LITERAL_3: StaticString = { static UNITS: [u8; 1] = *b"\x7f"; ascii(&UNITS) };
+    static LITERAL_4: StaticString = { static UNITS: [u16; 1] = [8238]; utf16(&UNITS) };
+    static LITERAL_5: StaticString = { static UNITS: [u16; 1] = [8297]; utf16(&UNITS) };
     { static VALUE: StaticObject<1> = { static ITEM_0: StaticArray<5> = StaticArray::new([StaticAny::string(&LITERAL_1), StaticAny::string(&LITERAL_2), StaticAny::string(&LITERAL_3), StaticAny::string(&LITERAL_4), StaticAny::string(&LITERAL_5)]); StaticObject::new([(&LITERAL_0, StaticAny::array(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }
 }

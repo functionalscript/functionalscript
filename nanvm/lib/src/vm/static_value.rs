@@ -1,13 +1,16 @@
 //! The constants of a program: values that have no owner and nothing to
-//! count. A constant has the shape every value has. An array, an object and
-//! a function point at data laid out as a counted block lays it out, so the
-//! VM reads them as it reads a value the program built. A string and a
-//! bigint point at the `static` that names them, because that address is
-//! the literal's identity: the address of its units is not, as the compiler
-//! may place a copy of them next to each constant that names the literal.
+//! count. A constant has the shape every value has, and points at data laid
+//! out as a counted block lays it out, so the VM reads it as it reads a
+//! value the program built: an array at its items, an object at its slots,
+//! a string at its code units and a bigint at its words, each with its
+//! length in the value.
+//!
+//! The address of that data is the constant's identity, so a `static` of
+//! its own holds it. Data a constant only spells, such as `&[1, 2]` or a
+//! string literal, has no address of its own: the compiler may place a copy
+//! of it next to each constant that names it.
 
 use crate::{
-    common::sized_index::SizedIndex,
     sign::Sign,
     vm::{
         Any, Nullish, Number, StaticCode,
@@ -45,30 +48,14 @@ impl StaticAny {
         Self(Internal::scalar(Type::Number, Number::canonical_bits(v)))
     }
 
+    /// A string constant as a constant of any type: a copy.
     pub const fn string(v: &'static StaticString) -> Self {
-        // SAFETY: a string constant that lives as long as the program.
-        Self(unsafe {
-            Internal::pointer(
-                Ownership::Static,
-                Type::String,
-                v.form,
-                v.len,
-                core::ptr::from_ref(v).cast(),
-            )
-        })
+        Self(v.0)
     }
 
+    /// A bigint constant as a constant of any type: a copy.
     pub const fn bigint(v: &'static StaticBigInt) -> Self {
-        // SAFETY: a bigint constant that lives as long as the program.
-        Self(unsafe {
-            Internal::pointer(
-                Ownership::Static,
-                Type::BigInt,
-                sign_index(v.sign),
-                v.words.len() as u32,
-                core::ptr::from_ref(v).cast(),
-            )
-        })
+        Self(v.0)
     }
 
     pub const fn array<const N: usize>(v: &'static StaticArray<N>) -> Self {
@@ -127,22 +114,21 @@ impl StaticAny {
     }
 }
 
-/// A string constant.
+/// A string constant: the value itself, which points at its code units and
+/// holds their number.
 ///
 /// Two literals of a program are equal exactly when they are one: their
-/// content is not compared. Generated programs reuse canonical descriptors
+/// content is not compared. Generated programs reuse canonical constants
 /// to preserve string equality.
-pub struct StaticString {
-    /// [`form::LITERAL_ASCII`] or [`form::LITERAL_UTF16`].
-    form: u16,
-    len: u32,
-    units: *const u8,
-}
+#[repr(transparent)]
+#[derive(Clone, Copy)]
+pub struct StaticString(Internal);
 
 // SAFETY: a string constant points only at immutable units of the program.
 unsafe impl Sync for StaticString {}
 
-/// A string constant of UTF-16 code units.
+/// A string constant of the UTF-16 code units `units`, which a `static` of
+/// its own holds: `static UNITS: [u16; 1] = [0xd800];`.
 ///
 /// # Safety
 ///
@@ -152,78 +138,69 @@ unsafe impl Sync for StaticString {}
 /// and declare each remaining literal once.
 pub const unsafe fn utf16(units: &'static [u16]) -> StaticString {
     assert!(units.len() <= u32::MAX as usize);
-    StaticString {
-        form: form::LITERAL_UTF16,
-        len: units.len() as u32,
-        units: units.as_ptr().cast(),
-    }
+    // SAFETY: `units` live as long as the program.
+    StaticString(unsafe {
+        Internal::pointer(
+            Ownership::Static,
+            Type::String,
+            form::LITERAL_UTF16,
+            units.len() as u32,
+            units.as_ptr().cast(),
+        )
+    })
 }
 
-/// A string constant of ASCII text. Refuses a non-ASCII character, when
-/// the `static` it initializes is compiled.
+/// A string constant of the ASCII text `units`, one byte for each code
+/// unit, which a `static` of its own holds: `static UNITS: [u8; 2] = *b"ab";`.
+/// Refuses a byte of `0x80` or above, when the `static` it initializes is
+/// compiled.
 ///
 /// Generated programs must reuse a single constant for equal literals,
 /// including entries already provided by [`super::known_strings`].
-pub const fn ascii(text: &'static str) -> StaticString {
-    assert!(text.is_ascii());
-    assert!(text.len() <= u32::MAX as usize);
-    StaticString {
-        form: form::LITERAL_ASCII,
-        len: text.len() as u32,
-        units: text.as_ptr(),
-    }
+pub const fn ascii(units: &'static [u8]) -> StaticString {
+    assert!(units.is_ascii());
+    assert!(units.len() <= u32::MAX as usize);
+    // SAFETY: `units` live as long as the program.
+    StaticString(unsafe {
+        Internal::pointer(
+            Ownership::Static,
+            Type::String,
+            form::LITERAL_ASCII,
+            units.len() as u32,
+            units.as_ptr(),
+        )
+    })
 }
 
 impl StaticString {
-    /// The constant as a value, which points at the constant.
+    /// The constant as a value: a copy.
     #[inline]
-    pub(in crate::vm) const fn any(&'static self) -> Any {
-        StaticAny::string(self).load()
+    pub(in crate::vm) const fn any(&self) -> Any {
+        StaticAny(self.0).load()
     }
 }
 
-impl SizedIndex<usize> for StaticString {
-    type Output = u16;
-    fn length(&self) -> usize {
-        self.len as usize
-    }
-    fn item(&self, i: usize) -> u16 {
-        assert!(i < self.len as usize);
-        // SAFETY: `len` units of the width the form says, and `i` is one.
-        unsafe {
-            if self.form == form::LITERAL_ASCII {
-                (*self.units.add(i)).into()
-            } else {
-                *self.units.cast::<u16>().add(i)
-            }
-        }
-    }
-}
+/// A bigint constant: the value itself, which holds its sign and points at
+/// a canonical little-endian magnitude with no high zero word. Zero has no
+/// words and a positive sign. Made only by [`bigint`], for the reason a
+/// [`StaticString`] is made only by its two functions.
+#[repr(transparent)]
+#[derive(Clone, Copy)]
+pub struct StaticBigInt(Internal);
 
-/// A bigint constant: a sign and a canonical little-endian magnitude with
-/// no high zero word. Zero has no words and a positive sign. Made only by
-/// [`bigint`], for the reason a [`StaticString`] is made only by its two
-/// functions.
-pub struct StaticBigInt {
-    sign: Sign,
-    words: &'static [u64],
-}
+// SAFETY: a bigint constant points only at immutable words of the program.
+unsafe impl Sync for StaticBigInt {}
 
 impl StaticBigInt {
-    pub const fn sign(&self) -> Sign {
-        self.sign
-    }
-    pub const fn words(&self) -> &'static [u64] {
-        self.words
-    }
-    /// The constant as a value, which points at the constant.
+    /// The constant as a value: a copy.
     #[inline]
-    pub(in crate::vm) const fn any(&'static self) -> Any {
-        StaticAny::bigint(self).load()
+    pub(in crate::vm) const fn any(&self) -> Any {
+        StaticAny(self.0).load()
     }
 }
 
-/// A bigint constant of a sign and a canonical magnitude.
+/// A bigint constant of a sign and the canonical magnitude `words`, which a
+/// `static` of its own holds: `static WORDS: [u64; 1] = [42];`.
 ///
 /// # Safety
 ///
@@ -231,7 +208,16 @@ impl StaticBigInt {
 /// bigint that a value of this one can meet.
 pub const unsafe fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
     assert!(words.len() <= u32::MAX as usize);
-    StaticBigInt { sign, words }
+    // SAFETY: `words` live as long as the program.
+    StaticBigInt(unsafe {
+        Internal::pointer(
+            Ownership::Static,
+            Type::BigInt,
+            sign_index(sign),
+            words.len() as u32,
+            words.as_ptr().cast(),
+        )
+    })
 }
 
 /// An array constant. It holds its items, as a counted block does after its
@@ -279,9 +265,12 @@ pub struct StaticFunction {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::vm::{
-        Array, BigInt, ContainerWrapper, Function, IContainer, Object, String, ToAny, ToArray,
-        ToString,
+    use crate::{
+        common::sized_index::SizedIndex,
+        vm::{
+            Array, BigInt, ContainerWrapper, Function, IContainer, Object, String, ToAny, ToArray,
+            ToString,
+        },
     };
 
     #[test]
@@ -324,13 +313,15 @@ mod tests {
     }
 
     static CAPTURED: StaticArray<1> = StaticArray::new([StaticAny::number(42.0)]);
+    static TEXT: [u8; 13] = *b"x => captured";
     static FUNCTION: StaticFunction = StaticFunction {
         code: |_, _| Array::from_static(&CAPTURED).to_any(),
         length: 1,
-        text: Some(&ascii("x => captured")),
+        text: Some(&ascii(&TEXT)),
     };
+    static F: [u16; 1] = [0x66];
     static MODULE: StaticObject<1> =
-        StaticObject::new([(&unsafe { utf16(&[0x66]) }, StaticAny::function(&FUNCTION))]);
+        StaticObject::new([(&unsafe { utf16(&F) }, StaticAny::function(&FUNCTION))]);
     static EMPTY: StaticObject<0> = StaticObject::new([]);
     static OTHER_EMPTY: StaticObject<0> = StaticObject::new([]);
 
@@ -407,7 +398,8 @@ mod tests {
             Object::from_static(&MODULE).own_property(&String::from_utf8("missing")),
             None
         );
-        static ASCII: StaticObject<1> = StaticObject::new([(&ascii("ab"), StaticAny::number(1.0))]);
+        static AB: [u8; 2] = *b"ab";
+        static ASCII: StaticObject<1> = StaticObject::new([(&ascii(&AB), StaticAny::number(1.0))]);
         let ascii = Object::from_static(&ASCII);
         assert_eq!(ascii.property_at(0).0, String::from_utf8("ab"));
         assert_eq!(
@@ -426,17 +418,20 @@ mod tests {
 
     #[test]
     fn primitive_constants_use_runtime_value_semantics() {
-        static BIG: StaticBigInt = unsafe { bigint(Sign::Negative, &[42]) };
-        assert_eq!(BIG.sign(), Sign::Negative);
-        assert_eq!(BIG.words(), [42]);
+        static BIG: StaticBigInt = {
+            static WORDS: [u64; 1] = [42];
+            unsafe { bigint(Sign::Negative, &WORDS) }
+        };
+        static WIDE: [u16; 2] = [0x61, 0xd800];
+        static DELETE: [u8; 2] = *b"a\x7f";
         let fixtures: [(StaticAny, Any); 9] = [
             (StaticAny::bigint(&BIG), BigInt::from(-42_i64).to_any()),
             (
-                StaticAny::string(const { &unsafe { utf16(&[0x61, 0xd800]) } }),
+                StaticAny::string(const { &unsafe { utf16(&WIDE) } }),
                 [0x61, 0xd800].to_string().to_any(),
             ),
             (
-                StaticAny::string(const { &ascii("a\x7f") }),
+                StaticAny::string(const { &ascii(&DELETE) }),
                 String::from_utf8("a\x7f").into(),
             ),
             (
@@ -456,10 +451,17 @@ mod tests {
 
     #[test]
     fn a_string_constant_answers_its_units() {
-        static TEXT: StaticString = ascii("ab");
-        static WIDE: StaticString = unsafe { utf16(&[0xd83d, 0xde00]) };
-        assert_eq!((TEXT.length(), TEXT.item(1)), (2, 0x62));
-        assert_eq!((WIDE.length(), WIDE.item(1)), (2, 0xde00));
+        static TEXT: StaticString = {
+            static UNITS: [u8; 2] = *b"ab";
+            ascii(&UNITS)
+        };
+        static WIDE: StaticString = {
+            static UNITS: [u16; 2] = [0xd83d, 0xde00];
+            unsafe { utf16(&UNITS) }
+        };
+        let (text, wide) = (String::from_static(&TEXT), String::from_static(&WIDE));
+        assert_eq!((text.length(), text.item(1)), (2, 0x62));
+        assert_eq!((wide.length(), wide.item(1)), (2, 0xde00));
     }
 
     /// Check the pointer shortcut as well as the observable result. A content
@@ -481,10 +483,22 @@ mod tests {
     /// which is the program's data without being a literal of it.
     #[test]
     fn literal_string_equality() {
-        static AB: StaticString = ascii("ab");
-        static AC: StaticString = ascii("ac");
-        static A: StaticString = ascii("a");
-        static SURROGATE: StaticString = unsafe { utf16(&[0xd800]) };
+        static AB: StaticString = {
+            static UNITS: [u8; 2] = *b"ab";
+            ascii(&UNITS)
+        };
+        static AC: StaticString = {
+            static UNITS: [u8; 2] = *b"ac";
+            ascii(&UNITS)
+        };
+        static A: StaticString = {
+            static UNITS: [u8; 1] = *b"a";
+            ascii(&UNITS)
+        };
+        static SURROGATE: StaticString = {
+            static UNITS: [u16; 1] = [0xd800];
+            unsafe { utf16(&UNITS) }
+        };
         let load = String::from_static;
         let ab = load(&AB);
         check_equality(&ab, &load(&AB), Some(true), true);
@@ -499,10 +513,13 @@ mod tests {
 
     #[test]
     fn literal_bigint_equality() {
-        const MAGNITUDE: &[u64] = &[5, 1];
-        static POS: StaticBigInt = unsafe { bigint(Sign::Positive, MAGNITUDE) };
-        static NEXT: StaticBigInt = unsafe { bigint(Sign::Positive, &[6, 1]) };
-        static NEG: StaticBigInt = unsafe { bigint(Sign::Negative, MAGNITUDE) };
+        static MAGNITUDE: [u64; 2] = [5, 1];
+        static POS: StaticBigInt = unsafe { bigint(Sign::Positive, &MAGNITUDE) };
+        static NEXT: StaticBigInt = {
+            static WORDS: [u64; 2] = [6, 1];
+            unsafe { bigint(Sign::Positive, &WORDS) }
+        };
+        static NEG: StaticBigInt = unsafe { bigint(Sign::Negative, &MAGNITUDE) };
         let load = BigInt::from_static;
         let pos = load(&POS);
         check_equality(&pos, &load(&POS), Some(true), true);

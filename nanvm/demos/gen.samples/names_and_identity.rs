@@ -9,10 +9,10 @@ use nanvm_lib::vm::{
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn module() -> Any {
-    static LITERAL_0: StaticString = ascii("()=>0");
-    static LITERAL_1: StaticString = ascii("default");
-    static LITERAL_2: StaticString = ascii("make");
-    static LITERAL_3: StaticString = ascii("(...$2)=>[$0===$0,$0===$1.make,[$0,$1.make][Number($2[0])]===$0]");
+    static LITERAL_0: StaticString = { static UNITS: [u8; 5] = *b"()=>0"; ascii(&UNITS) };
+    static LITERAL_1: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
+    static LITERAL_2: StaticString = { static UNITS: [u8; 4] = *b"make"; ascii(&UNITS) };
+    static LITERAL_3: StaticString = { static UNITS: [u8; 64] = *b"(...$2)=>[$0===$0,$0===$1.make,[$0,$1.make][Number($2[0])]===$0]"; ascii(&UNITS) };
     static FUNCTION_0: StaticFunction = StaticFunction { code: { fn fjs_0(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { f64_any(0x0) } fjs_0 }, length: 0, text: Some(&LITERAL_0) };
     let _b0: Any = Function::from_static(&FUNCTION_0).to_any();
     [(String::from_static(&LITERAL_1), {

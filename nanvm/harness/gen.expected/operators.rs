@@ -9,13 +9,13 @@ use nanvm_lib::vm::{
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn module() -> Any {
-    static LITERAL_0: StaticString = ascii("actual");
-    static LITERAL_1: StaticString = ascii("default");
-    static LITERAL_2: StaticString = ascii("a");
-    static LITERAL_3: StaticString = ascii("b");
-    static LITERAL_4: StaticString = ascii("expected");
+    static LITERAL_0: StaticString = { static UNITS: [u8; 6] = *b"actual"; ascii(&UNITS) };
+    static LITERAL_1: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
+    static LITERAL_2: StaticString = { static UNITS: [u8; 1] = *b"a"; ascii(&UNITS) };
+    static LITERAL_3: StaticString = { static UNITS: [u8; 1] = *b"b"; ascii(&UNITS) };
+    static LITERAL_4: StaticString = { static UNITS: [u8; 8] = *b"expected"; ascii(&UNITS) };
     use nanvm_lib::vm::known_strings::NUMBER as LITERAL_5;
-    static LITERAL_6: StaticString = ascii("ab");
+    static LITERAL_6: StaticString = { static UNITS: [u8; 2] = *b"ab"; ascii(&UNITS) };
     [(String::from_static(&LITERAL_0), [(String::from_static(&LITERAL_1), {
         let _b0: Any = f64_any(0x4000000000000000) * f64_any(0x4008000000000000);
         [_b0.clone() + f64_any(0x3ff0000000000000), _b0.clone() - f64_any(0x3ff0000000000000), _b0.clone() * f64_any(0x4000000000000000), _b0.clone() / f64_any(0x4010000000000000), _b0.clone() % f64_any(0x4010000000000000), Any::pow(_b0.clone(), f64_any(0x4000000000000000)), <Any as core::ops::Neg>::neg(_b0.clone()), Any::bitwise_not(_b0.clone()), core::ops::Not::not(_b0.view()), _b0.view().typeof_(), [_b0.clone()].to_array().to_any().view().instanceof_(Constructor::Array), strict_eq(_b0.view(), f64_any(0x4018000000000000).view()), strict_ne(_b0.view(), f64_any(0x4018000000000000).view()), Any::lt(_b0.clone(), f64_any(0x401c000000000000)), Any::le(_b0.clone(), f64_any(0x4018000000000000)), Any::gt(_b0.clone(), f64_any(0x401c000000000000)), Any::ge(_b0.clone(), f64_any(0x4018000000000000)), _b0.clone() & f64_any(0x4008000000000000), _b0.clone() | f64_any(0x3ff0000000000000), _b0.clone() ^ f64_any(0x3ff0000000000000), _b0.clone() << f64_any(0x3ff0000000000000), _b0.clone() >> f64_any(0x3ff0000000000000), Any::unsigned_right_shift(_b0.clone(), f64_any(0x3ff0000000000000)), String::from_static(&LITERAL_2).to_any() + String::from_static(&LITERAL_3).to_any(), f64_any(0x3ff0000000000000) + (f64_any(0x4000000000000000) * f64_any(0x4008000000000000))].to_array().to_any()

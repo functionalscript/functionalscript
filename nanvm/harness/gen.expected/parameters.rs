@@ -9,13 +9,13 @@ use nanvm_lib::vm::{
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn module() -> Any {
-    static LITERAL_0: StaticString = ascii("($0,...$1)=>($2,...$3)=>[$0,$1,$2,$3,$1,$3]");
-    static LITERAL_1: StaticString = ascii("($2,...$3)=>[$0,$1,$2,$3,$1,$3]");
-    static LITERAL_2: StaticString = ascii("($0,$1,$2,...$3)=>[$0,$1,$2,$3]");
-    static LITERAL_3: StaticString = ascii("actual");
-    static LITERAL_4: StaticString = ascii("default");
+    static LITERAL_0: StaticString = { static UNITS: [u8; 43] = *b"($0,...$1)=>($2,...$3)=>[$0,$1,$2,$3,$1,$3]"; ascii(&UNITS) };
+    static LITERAL_1: StaticString = { static UNITS: [u8; 31] = *b"($2,...$3)=>[$0,$1,$2,$3,$1,$3]"; ascii(&UNITS) };
+    static LITERAL_2: StaticString = { static UNITS: [u8; 31] = *b"($0,$1,$2,...$3)=>[$0,$1,$2,$3]"; ascii(&UNITS) };
+    static LITERAL_3: StaticString = { static UNITS: [u8; 6] = *b"actual"; ascii(&UNITS) };
+    static LITERAL_4: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
     use nanvm_lib::vm::known_strings::LENGTH as LITERAL_5;
-    static LITERAL_6: StaticString = ascii("expected");
+    static LITERAL_6: StaticString = { static UNITS: [u8; 8] = *b"expected"; ascii(&UNITS) };
     static FUNCTION_8: StaticFunction = StaticFunction { code: { fn fjs_8(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
         let _b830: Any = Any::rest(_args, 1).to_any();
         Function::function_with_text({ fn fjs_7(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {

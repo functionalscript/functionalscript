@@ -16,8 +16,8 @@ const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 #[allow(unused_variables)]
 pub fn module() -> Any {
-    static LITERAL_0: StaticString = ascii("function floor() { [native code] }");
-    static LITERAL_1: StaticString = ascii("function round() { [native code] }");
+    static LITERAL_0: StaticString = { static UNITS: [u8; 34] = *b"function floor() { [native code] }"; ascii(&UNITS) };
+    static LITERAL_1: StaticString = { static UNITS: [u8; 34] = *b"function round() { [native code] }"; ascii(&UNITS) };
     let (runtime, builtin_math_round) = {
         let _b4: Any = Function::function_with_text({ fn math_floor(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::argument(_args, 0).to_number().floor().to_any() } math_floor }, 1, [], Some(String::from_static(&LITERAL_0))).to_any();
         ({ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }, Function::function_with_text({ fn fjs_18(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
@@ -28,13 +28,13 @@ pub fn module() -> Any {
             if Any::logical_and(strict_eq(_b13.view(), f64_any(0x0).view()), || Any::lt(_b7.clone(), f64_any(0x0))).view().to_boolean() { f64_any(0x8000000000000000) } else { _b13.clone() }
         } fjs_18 }, 1, [_b4.clone()], Some(String::from_static(&LITERAL_1))).to_any(),)
     };
-    static LITERAL_2: StaticString = ascii("default");
+    static LITERAL_2: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
     use nanvm_lib::vm::known_strings::VALUE_OF as LITERAL_3;
-    static LITERAL_4: StaticString = ascii("()=>1n");
-    static LITERAL_5: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000001]);
+    static LITERAL_4: StaticString = { static UNITS: [u8; 6] = *b"()=>1n"; ascii(&UNITS) };
+    static LITERAL_5: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000001]; bigint(Sign::Positive, &WORDS) };
     use nanvm_lib::vm::known_strings::TO_STRING as LITERAL_6;
-    static LITERAL_7: StaticString = ascii("()=>\"4\"");
-    static LITERAL_8: StaticString = ascii("4");
+    static LITERAL_7: StaticString = { static UNITS: [u8; 7] = *b"()=>\"4\""; ascii(&UNITS) };
+    static LITERAL_8: StaticString = { static UNITS: [u8; 1] = *b"4"; ascii(&UNITS) };
     let _b0: Any = builtin_math_round.clone();
     [(String::from_static(&LITERAL_2), _b0.clone().view().call_args(Values::new(&[({ static VALUE: StaticObject<2> = { static ITEM_1: StaticFunction = StaticFunction { code: { fn fjs_2(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { String::from_static(&LITERAL_8).to_any() } fjs_2 }, length: 0, text: Some(&LITERAL_7) }; static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_1(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { BigInt::from_static(&LITERAL_5).to_any() } fjs_1 }, length: 0, text: Some(&LITERAL_4) }; StaticObject::new([(&LITERAL_3, StaticAny::function(&ITEM_0)), (&LITERAL_6, StaticAny::function(&ITEM_1))]) }; Object::from_static(&VALUE).to_any() }).view()])))].to_object().to_any()
 }

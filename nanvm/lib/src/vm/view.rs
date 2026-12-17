@@ -261,13 +261,34 @@ mod tests {
         },
     };
 
-    static ONE: StaticString = ascii("1");
-    static LEADING_ZERO: StaticString = ascii("01");
-    static NAME: StaticString = ascii("name");
-    static MISSING: StaticString = ascii("missing");
-    static TEXT: StaticString = ascii("ab");
-    static WIDE: StaticString = unsafe { utf16(&[0xd83d, 0xde00]) };
-    static BIG: StaticBigInt = unsafe { bigint(Sign::Positive, &[7]) };
+    static ONE: StaticString = {
+        static UNITS: [u8; 1] = *b"1";
+        ascii(&UNITS)
+    };
+    static LEADING_ZERO: StaticString = {
+        static UNITS: [u8; 2] = *b"01";
+        ascii(&UNITS)
+    };
+    static NAME: StaticString = {
+        static UNITS: [u8; 4] = *b"name";
+        ascii(&UNITS)
+    };
+    static MISSING: StaticString = {
+        static UNITS: [u8; 7] = *b"missing";
+        ascii(&UNITS)
+    };
+    static TEXT: StaticString = {
+        static UNITS: [u8; 2] = *b"ab";
+        ascii(&UNITS)
+    };
+    static WIDE: StaticString = {
+        static UNITS: [u16; 2] = [0xd83d, 0xde00];
+        unsafe { utf16(&UNITS) }
+    };
+    static BIG: StaticBigInt = {
+        static WORDS: [u64; 1] = [7];
+        unsafe { bigint(Sign::Positive, &WORDS) }
+    };
     static INNER: StaticArray<2> =
         StaticArray::new([StaticAny::number(1.0), StaticAny::string(&TEXT)]);
     static ITEMS: StaticArray<3> = StaticArray::new([

@@ -9,7 +9,7 @@ use nanvm_lib::vm::{
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn module() -> Any {
-    static LITERAL_0: StaticString = ascii("($0,...$1)=>{const $2=$0;const $3=0;let $4=$2;let $5=$3;let $6=undefined;L0:while(true){const $7=$4;const $8=$5;if($8<$1.length){const $9=$7+String($1[Number($8)]);const $10=$8+1;$4=$9;$5=$10;continue L0;}else{const $11=$7;$6=$11;break L0;}}const $12=$6;return $12;}");
+    static LITERAL_0: StaticString = { static UNITS: [u8; 266] = *b"($0,...$1)=>{const $2=$0;const $3=0;let $4=$2;let $5=$3;let $6=undefined;L0:while(true){const $7=$4;const $8=$5;if($8<$1.length){const $9=$7+String($1[Number($8)]);const $10=$8+1;$4=$9;$5=$10;continue L0;}else{const $11=$7;$6=$11;break L0;}}const $12=$6;return $12;}"; ascii(&UNITS) };
     use nanvm_lib::vm::known_strings::LENGTH as LITERAL_1;
     { static VALUE: StaticFunction = StaticFunction { code: { fn fjs_17(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
         let _b884: Any = Any::rest(_args, 1).to_any();

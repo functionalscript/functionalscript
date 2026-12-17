@@ -8,12 +8,12 @@ use nanvm_lib::vm::{
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn module() -> Any {
-    static LITERAL_0: StaticString = ascii("default");
+    static LITERAL_0: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
     use nanvm_lib::vm::known_strings::EMPTY as LITERAL_1;
     use nanvm_lib::vm::known_strings::TO_STRING as LITERAL_2;
-    static LITERAL_3: StaticString = ascii("()=>{throw \"first concat conversion\";}");
-    static LITERAL_4: StaticString = ascii("first concat conversion");
-    static LITERAL_5: StaticString = ascii("()=>{throw \"second concat conversion\";}");
-    static LITERAL_6: StaticString = ascii("second concat conversion");
+    static LITERAL_3: StaticString = { static UNITS: [u8; 38] = *b"()=>{throw \"first concat conversion\";}"; ascii(&UNITS) };
+    static LITERAL_4: StaticString = { static UNITS: [u8; 23] = *b"first concat conversion"; ascii(&UNITS) };
+    static LITERAL_5: StaticString = { static UNITS: [u8; 39] = *b"()=>{throw \"second concat conversion\";}"; ascii(&UNITS) };
+    static LITERAL_6: StaticString = { static UNITS: [u8; 24] = *b"second concat conversion"; ascii(&UNITS) };
     [(String::from_static(&LITERAL_0), Any::known_dot(String::from_static(&LITERAL_1).to_any(), &member_functions::CONCAT).end_call(|| [{ static VALUE: StaticObject<1> = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_1(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::throw(String::from_static(&LITERAL_4).to_any()) } fjs_1 }, length: 0, text: Some(&LITERAL_3) }; StaticObject::new([(&LITERAL_2, StaticAny::function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }, { static VALUE: StaticObject<1> = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_4(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::throw(String::from_static(&LITERAL_6).to_any()) } fjs_4 }, length: 0, text: Some(&LITERAL_5) }; StaticObject::new([(&LITERAL_2, StaticAny::function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }]))].to_object().to_any()
 }

@@ -11,11 +11,11 @@ use nanvm_lib::vm::{
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 #[allow(unused_variables)]
 pub fn module() -> Any {
-    static LITERAL_0: StaticString = ascii("($1)=>{if(!($1>0)){return $1===0?-Infinity:NaN;}if($1===Infinity){return $1;}else{const $2={\"x\":$1,\"k\":0};const $3=(()=>{const $4=$2.x<1?(()=>{const $5={\"x\":$2.x*4.49423283715579e+307,\"k\":-1022};return $5.x<1?{\"x\":$5.x*4503599627370496,\"k\":$5.k-52}:$5;})():$2;const $6=0;let $7=$4;let $8=$6;let $9=undefined;L0:while(true){const $10=$7;const $11=$8;if($11<$0.length){const $12=$0[Number($11)];const $13=$12 instanceof Array?$12:[...$12];const $14=$13[0];const $15=$13[1];const $16=$10.x>=$14?{\"x\":$10.x/$14,\"k\":$10.k+$15}:$10;const $17=$11+1;$7=$16;$8=$17;continue L0;}else{const $18=[$10,$11];$9=$18;break L0;}}const $19=$9;return $19;})()[0];const $20=$3.x>=1.4142135623730951?{\"x\":$3.x*0.5,\"k\":$3.k+1}:$3;const $21=$20.k;const $22=$20.x-1;const $23=$22/(2+$22);const $24=$23*$23;const $25=$24*$24;const $26=$25*(0.3999999999940942+$25*(0.22222198432149784+$25*0.15313837699209373));const $27=$24*(0.6666666666666735+$25*(0.2857142874366239+$25*(0.1818357216161805+$25*0.14798198605116586)))+$26;const $28=0.5*$22*$22;const $29=$22-$28;const $30=4294967297*$29;const $31=$30-($30-$29);const $32=$22-$31-$28+$23*($28+$27);const $33=$31*1.4426950407214463;const $34=($32+$31)*1.6751713164886512e-10+$32*1.4426950407214463;const $35=$21+$33;return $35+($34+($21-$35+$33));}}");
-    static LITERAL_1: StaticString = ascii("x");
-    static LITERAL_2: StaticString = ascii("k");
+    static LITERAL_0: StaticString = { static UNITS: [u8; 1273] = *b"($1)=>{if(!($1>0)){return $1===0?-Infinity:NaN;}if($1===Infinity){return $1;}else{const $2={\"x\":$1,\"k\":0};const $3=(()=>{const $4=$2.x<1?(()=>{const $5={\"x\":$2.x*4.49423283715579e+307,\"k\":-1022};return $5.x<1?{\"x\":$5.x*4503599627370496,\"k\":$5.k-52}:$5;})():$2;const $6=0;let $7=$4;let $8=$6;let $9=undefined;L0:while(true){const $10=$7;const $11=$8;if($11<$0.length){const $12=$0[Number($11)];const $13=$12 instanceof Array?$12:[...$12];const $14=$13[0];const $15=$13[1];const $16=$10.x>=$14?{\"x\":$10.x/$14,\"k\":$10.k+$15}:$10;const $17=$11+1;$7=$16;$8=$17;continue L0;}else{const $18=[$10,$11];$9=$18;break L0;}}const $19=$9;return $19;})()[0];const $20=$3.x>=1.4142135623730951?{\"x\":$3.x*0.5,\"k\":$3.k+1}:$3;const $21=$20.k;const $22=$20.x-1;const $23=$22/(2+$22);const $24=$23*$23;const $25=$24*$24;const $26=$25*(0.3999999999940942+$25*(0.22222198432149784+$25*0.15313837699209373));const $27=$24*(0.6666666666666735+$25*(0.2857142874366239+$25*(0.1818357216161805+$25*0.14798198605116586)))+$26;const $28=0.5*$22*$22;const $29=$22-$28;const $30=4294967297*$29;const $31=$30-($30-$29);const $32=$22-$31-$28+$23*($28+$27);const $33=$31*1.4426950407214463;const $34=($32+$31)*1.6751713164886512e-10+$32*1.4426950407214463;const $35=$21+$33;return $35+($34+($21-$35+$33));}}"; ascii(&UNITS) };
+    static LITERAL_1: StaticString = { static UNITS: [u8; 1] = *b"x"; ascii(&UNITS) };
+    static LITERAL_2: StaticString = { static UNITS: [u8; 1] = *b"k"; ascii(&UNITS) };
     use nanvm_lib::vm::known_strings::LENGTH as LITERAL_3;
-    static LITERAL_4: StaticString = ascii("function log2() { [native code] }");
+    static LITERAL_4: StaticString = { static UNITS: [u8; 33] = *b"function log2() { [native code] }"; ascii(&UNITS) };
     let (runtime, builtin_math_log2) = {
         ({ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }, {
             let _b115: Any = {
@@ -79,13 +79,13 @@ pub fn module() -> Any {
             } fjs_124 }, 1, [_b115.clone()], Some(String::from_static(&LITERAL_4))).to_any()
         },)
     };
-    static LITERAL_5: StaticString = ascii("default");
+    static LITERAL_5: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
     use nanvm_lib::vm::known_strings::VALUE_OF as LITERAL_6;
-    static LITERAL_7: StaticString = ascii("()=>{throw \"log2 conversion\";}");
-    static LITERAL_8: StaticString = ascii("log2 conversion");
+    static LITERAL_7: StaticString = { static UNITS: [u8; 30] = *b"()=>{throw \"log2 conversion\";}"; ascii(&UNITS) };
+    static LITERAL_8: StaticString = { static UNITS: [u8; 15] = *b"log2 conversion"; ascii(&UNITS) };
     use nanvm_lib::vm::known_strings::TO_STRING as LITERAL_9;
-    static LITERAL_10: StaticString = ascii("()=>\"8\"");
-    static LITERAL_11: StaticString = ascii("8");
+    static LITERAL_10: StaticString = { static UNITS: [u8; 7] = *b"()=>\"8\""; ascii(&UNITS) };
+    static LITERAL_11: StaticString = { static UNITS: [u8; 1] = *b"8"; ascii(&UNITS) };
     let _b0: Any = builtin_math_log2.clone();
     [(String::from_static(&LITERAL_5), _b0.clone().view().call_args(Values::new(&[({ static VALUE: StaticObject<2> = { static ITEM_1: StaticFunction = StaticFunction { code: { fn fjs_3(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { String::from_static(&LITERAL_11).to_any() } fjs_3 }, length: 0, text: Some(&LITERAL_10) }; static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_2(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::throw(String::from_static(&LITERAL_8).to_any()) } fjs_2 }, length: 0, text: Some(&LITERAL_7) }; StaticObject::new([(&LITERAL_6, StaticAny::function(&ITEM_0)), (&LITERAL_9, StaticAny::function(&ITEM_1))]) }; Object::from_static(&VALUE).to_any() }).view()])))].to_object().to_any()
 }

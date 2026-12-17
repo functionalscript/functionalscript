@@ -17,37 +17,37 @@ const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 #[allow(unused_variables)]
 pub fn module() -> Any {
-    static LITERAL_0: StaticString = ascii("function isInteger() { [native code] }");
+    static LITERAL_0: StaticString = { static UNITS: [u8; 38] = *b"function isInteger() { [native code] }"; ascii(&UNITS) };
     use nanvm_lib::vm::known_strings::NUMBER as LITERAL_1;
     fn builtin_number_is_integer() -> Any {
         { static VALUE: StaticFunction = StaticFunction { code: { fn fjs_6(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::logical_and(strict_eq(Any::view_argument(_args, 0).typeof_().view(), String::from_static(&LITERAL_1).to_any().view()), || strict_eq((Any::argument(_args, 0) % f64_any(0x3ff0000000000000)).view(), f64_any(0x0).view())) } fjs_6 }, length: 1, text: Some(&LITERAL_0) }; Function::from_static(&VALUE).to_any() }
     }
-    static LITERAL_2: StaticString = ascii("function isNaN() { [native code] }");
+    static LITERAL_2: StaticString = { static UNITS: [u8; 34] = *b"function isNaN() { [native code] }"; ascii(&UNITS) };
     fn builtin_number_is_nan() -> Any {
         { static VALUE: StaticFunction = StaticFunction { code: { fn fjs_2(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { strict_ne(Any::view_argument(_args, 0), Any::view_argument(_args, 0)) } fjs_2 }, length: 1, text: Some(&LITERAL_2) }; Function::from_static(&VALUE).to_any() }
     }
-    static LITERAL_3: StaticString = ascii("function isFinite() { [native code] }");
+    static LITERAL_3: StaticString = { static UNITS: [u8; 37] = *b"function isFinite() { [native code] }"; ascii(&UNITS) };
     fn builtin_number_is_finite() -> Any {
         { static VALUE: StaticFunction = StaticFunction { code: { fn fjs_6(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::logical_and(strict_eq(Any::view_argument(_args, 0).typeof_().view(), String::from_static(&LITERAL_1).to_any().view()), || strict_eq((Any::argument(_args, 0) * f64_any(0x0)).view(), f64_any(0x0).view())) } fjs_6 }, length: 1, text: Some(&LITERAL_3) }; Function::from_static(&VALUE).to_any() }
     }
-    static LITERAL_4: StaticString = ascii("function isSafeInteger() { [native code] }");
+    static LITERAL_4: StaticString = { static UNITS: [u8; 42] = *b"function isSafeInteger() { [native code] }"; ascii(&UNITS) };
     let (runtime, builtin_number_is_safe_integer) = {
         ({ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }, Function::function_with_text({ fn fjs_18(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
             let _frame = _self.frame();
             Any::logical_and(Any::logical_and(Any::logical_and(strict_eq(Any::view_argument(_args, 0).typeof_().view(), String::from_static(&LITERAL_1).to_any().view()), || _frame.view(0).call_args(Values::new(&[Any::view_argument(_args, 0)]))), || Any::le(f64_any(0xc33fffffffffffff), Any::argument(_args, 0))), || Any::le(Any::argument(_args, 0), f64_any(0x433fffffffffffff)))
         } fjs_18 }, 1, [builtin_number_is_integer()], Some(String::from_static(&LITERAL_4))).to_any(),)
     };
-    static LITERAL_5: StaticString = ascii("()=>Number.isFinite");
-    static LITERAL_6: StaticString = ascii("actual");
-    static LITERAL_7: StaticString = ascii("default");
-    static LITERAL_8: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000001]);
-    static LITERAL_9: StaticString = ascii("1");
+    static LITERAL_5: StaticString = { static UNITS: [u8; 19] = *b"()=>Number.isFinite"; ascii(&UNITS) };
+    static LITERAL_6: StaticString = { static UNITS: [u8; 6] = *b"actual"; ascii(&UNITS) };
+    static LITERAL_7: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
+    static LITERAL_8: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000001]; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_9: StaticString = { static UNITS: [u8; 1] = *b"1"; ascii(&UNITS) };
     use nanvm_lib::vm::known_strings::NAN as LITERAL_10;
-    static LITERAL_11: StaticString = ascii("($1)=>$0($1)");
-    static LITERAL_12: StaticString = ascii("($0)=>{const $1=Number.isNaN;return $1($0);}");
-    static LITERAL_13: StaticString = ascii("($0)=>{const $1=Number.isFinite;return $1($0);}");
+    static LITERAL_11: StaticString = { static UNITS: [u8; 12] = *b"($1)=>$0($1)"; ascii(&UNITS) };
+    static LITERAL_12: StaticString = { static UNITS: [u8; 44] = *b"($0)=>{const $1=Number.isNaN;return $1($0);}"; ascii(&UNITS) };
+    static LITERAL_13: StaticString = { static UNITS: [u8; 47] = *b"($0)=>{const $1=Number.isFinite;return $1($0);}"; ascii(&UNITS) };
     use nanvm_lib::vm::known_strings::LENGTH as LITERAL_14;
-    static LITERAL_15: StaticString = ascii("expected");
+    static LITERAL_15: StaticString = { static UNITS: [u8; 8] = *b"expected"; ascii(&UNITS) };
     use nanvm_lib::vm::known_strings::FUNCTION as LITERAL_16;
     let _b4: Any = builtin_number_is_integer();
     let _b10: Any = builtin_number_is_safe_integer.clone();

@@ -16,25 +16,25 @@ const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn module() -> Any {
-    static LITERAL_0: StaticString = ascii("(function $2($3,$4){return $4===1?$0($3):$1($2($3,$4>>1),$2($3+($4>>1),$4-($4>>1)));})");
-    static LITERAL_1: StaticString = ascii("default");
-    static LITERAL_2: StaticString = ascii("()=>{return {\"command\":\"write\",\"payload\":[\"stdout\",$0($1($2(1,30000-1)))],\"continuation\":()=>()=>[\"ok\",undefined]};}");
-    static LITERAL_3: StaticString = ascii("command");
-    static LITERAL_4: StaticString = ascii("write");
-    static LITERAL_5: StaticString = ascii("payload");
-    static LITERAL_6: StaticString = ascii("stdout");
-    static LITERAL_7: StaticString = ascii("the longest Collatz chain below ");
-    static LITERAL_8: StaticString = ascii(" starts at ");
-    static LITERAL_9: StaticString = ascii(" and takes ");
-    static LITERAL_10: StaticString = ascii(" steps\n");
-    static LITERAL_11: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000001]);
+    static LITERAL_0: StaticString = { static UNITS: [u8; 86] = *b"(function $2($3,$4){return $4===1?$0($3):$1($2($3,$4>>1),$2($3+($4>>1),$4-($4>>1)));})"; ascii(&UNITS) };
+    static LITERAL_1: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
+    static LITERAL_2: StaticString = { static UNITS: [u8; 116] = *b"()=>{return {\"command\":\"write\",\"payload\":[\"stdout\",$0($1($2(1,30000-1)))],\"continuation\":()=>()=>[\"ok\",undefined]};}"; ascii(&UNITS) };
+    static LITERAL_3: StaticString = { static UNITS: [u8; 7] = *b"command"; ascii(&UNITS) };
+    static LITERAL_4: StaticString = { static UNITS: [u8; 5] = *b"write"; ascii(&UNITS) };
+    static LITERAL_5: StaticString = { static UNITS: [u8; 7] = *b"payload"; ascii(&UNITS) };
+    static LITERAL_6: StaticString = { static UNITS: [u8; 6] = *b"stdout"; ascii(&UNITS) };
+    static LITERAL_7: StaticString = { static UNITS: [u8; 32] = *b"the longest Collatz chain below "; ascii(&UNITS) };
+    static LITERAL_8: StaticString = { static UNITS: [u8; 11] = *b" starts at "; ascii(&UNITS) };
+    static LITERAL_9: StaticString = { static UNITS: [u8; 11] = *b" and takes "; ascii(&UNITS) };
+    static LITERAL_10: StaticString = { static UNITS: [u8; 7] = *b" steps\n"; ascii(&UNITS) };
+    static LITERAL_11: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000001]; bigint(Sign::Positive, &WORDS) };
     use nanvm_lib::vm::known_strings::LENGTH as LITERAL_12;
-    static LITERAL_13: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000002]);
-    static LITERAL_14: StaticBigInt = bigint(Sign::Positive, &[]);
-    static LITERAL_15: StaticString = ascii("continuation");
-    static LITERAL_16: StaticString = ascii("()=>()=>[\"ok\",undefined]");
-    static LITERAL_17: StaticString = ascii("()=>[\"ok\",undefined]");
-    static LITERAL_18: StaticString = ascii("ok");
+    static LITERAL_13: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000002]; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_14: StaticBigInt = { static WORDS: [u64; 0] = []; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_15: StaticString = { static UNITS: [u8; 12] = *b"continuation"; ascii(&UNITS) };
+    static LITERAL_16: StaticString = { static UNITS: [u8; 24] = *b"()=>()=>[\"ok\",undefined]"; ascii(&UNITS) };
+    static LITERAL_17: StaticString = { static UNITS: [u8; 20] = *b"()=>[\"ok\",undefined]"; ascii(&UNITS) };
+    static LITERAL_18: StaticString = { static UNITS: [u8; 2] = *b"ok"; ascii(&UNITS) };
     static FUNCTION_85: StaticFunction = StaticFunction { code: { fn fjs_85(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
         let _descriptor = &FUNCTION_85;
         if Any::view_argument(_args, 1).strict_eq(f64_any(0x3ff0000000000000).view()) { (({

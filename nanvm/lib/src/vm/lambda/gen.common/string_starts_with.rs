@@ -9,9 +9,9 @@ use nanvm_lib::vm::{
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn module() -> Any {
-    static LITERAL_0: StaticString = ascii("($0,$1)=>$0.charCodeAt($1)");
-    static LITERAL_1: StaticString = ascii("($0,$1,$2)=>$0.slice($1,$2)");
-    static LITERAL_2: StaticString = ascii("($2,$3,$4)=>$0($2,String($3),$1($4,$2.length))");
+    static LITERAL_0: StaticString = { static UNITS: [u8; 26] = *b"($0,$1)=>$0.charCodeAt($1)"; ascii(&UNITS) };
+    static LITERAL_1: StaticString = { static UNITS: [u8; 27] = *b"($0,$1,$2)=>$0.slice($1,$2)"; ascii(&UNITS) };
+    static LITERAL_2: StaticString = { static UNITS: [u8; 46] = *b"($2,$3,$4)=>$0($2,String($3),$1($4,$2.length))"; ascii(&UNITS) };
     use nanvm_lib::vm::known_strings::LENGTH as LITERAL_3;
     use nanvm_lib::vm::known_strings::NUMBER as LITERAL_4;
     let _b2: Any = {

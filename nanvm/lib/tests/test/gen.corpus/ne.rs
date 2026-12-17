@@ -23,10 +23,10 @@ pub fn run() {
         let _b89: Any = Any::rest(_args, 0).to_any();
         _b89.view().dot_key(f64_any(0x0)).end()
     } fjs_2 }, 0, [], Some("(...$0)=>$0[0]")).to_any();
-    static LITERAL_0: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000000, 0x0000000000000001]);
+    static LITERAL_0: StaticBigInt = { static WORDS: [u64; 2] = [0x0000000000000000, 0x0000000000000001]; bigint(Sign::Positive, &WORDS) };
     check("wideBigintByItself", || { strict_ne(BigInt::from_static(&LITERAL_0).to_any().view(), BigInt::from_static(&LITERAL_0).to_any().view()) }, false.to_any());
     check("wideBigintByItselfSwapped", || { strict_ne(BigInt::from_static(&LITERAL_0).to_any().view(), BigInt::from_static(&LITERAL_0).to_any().view()) }, false.to_any());
-    static LITERAL_1: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000001, 0x0000000000000001]);
+    static LITERAL_1: StaticBigInt = { static WORDS: [u64; 2] = [0x0000000000000001, 0x0000000000000001]; bigint(Sign::Positive, &WORDS) };
     check("wideBigintByNext", || { strict_ne(BigInt::from_static(&LITERAL_0).to_any().view(), BigInt::from_static(&LITERAL_1).to_any().view()) }, true.to_any());
     check("wideBigintByNextSwapped", || { strict_ne(BigInt::from_static(&LITERAL_1).to_any().view(), BigInt::from_static(&LITERAL_0).to_any().view()) }, true.to_any());
     check("nullByNull", || { strict_ne(Nullish::Null.to_any().view(), Nullish::Null.to_any().view()) }, false.to_any());
@@ -63,25 +63,25 @@ pub fn run() {
     check("undefinedByNanSwapped", || { strict_ne(f64_any(0x7ff8000000000000).view(), Nullish::Undefined.to_any().view()) }, true.to_any());
     check("undefinedByZero", || { strict_ne(Nullish::Undefined.to_any().view(), f64_any(0x0).view()) }, true.to_any());
     check("undefinedByZeroSwapped", || { strict_ne(f64_any(0x0).view(), Nullish::Undefined.to_any().view()) }, true.to_any());
-    static LITERAL_2: StaticString = ascii("hello");
+    static LITERAL_2: StaticString = { static UNITS: [u8; 5] = *b"hello"; ascii(&UNITS) };
     check("stringBySameString", || { strict_ne(String::from_static(&LITERAL_2).to_any().view(), String::from_static(&LITERAL_2).to_any().view()) }, false.to_any());
     check("stringBySameStringSwapped", || { strict_ne(String::from_static(&LITERAL_2).to_any().view(), String::from_static(&LITERAL_2).to_any().view()) }, false.to_any());
-    static LITERAL_3: StaticString = ascii("world");
+    static LITERAL_3: StaticString = { static UNITS: [u8; 5] = *b"world"; ascii(&UNITS) };
     check("stringByOtherString", || { strict_ne(String::from_static(&LITERAL_2).to_any().view(), String::from_static(&LITERAL_3).to_any().view()) }, true.to_any());
     check("stringByOtherStringSwapped", || { strict_ne(String::from_static(&LITERAL_3).to_any().view(), String::from_static(&LITERAL_2).to_any().view()) }, true.to_any());
     use nanvm_lib::vm::known_strings::ZERO as LITERAL_4;
     check("zeroByStringZero", || { strict_ne(f64_any(0x0).view(), String::from_static(&LITERAL_4).to_any().view()) }, true.to_any());
     check("zeroByStringZeroSwapped", || { strict_ne(String::from_static(&LITERAL_4).to_any().view(), f64_any(0x0).view()) }, true.to_any());
-    static LITERAL_5: StaticBigInt = bigint(Sign::Positive, &[0x000000000000000c]);
+    static LITERAL_5: StaticBigInt = { static WORDS: [u64; 1] = [0x000000000000000c]; bigint(Sign::Positive, &WORDS) };
     check("bigintBySameBigint", || { strict_ne(BigInt::from_static(&LITERAL_5).to_any().view(), BigInt::from_static(&LITERAL_5).to_any().view()) }, false.to_any());
     check("bigintBySameBigintSwapped", || { strict_ne(BigInt::from_static(&LITERAL_5).to_any().view(), BigInt::from_static(&LITERAL_5).to_any().view()) }, false.to_any());
-    static LITERAL_6: StaticBigInt = bigint(Sign::Negative, &[0x000000000000000c]);
+    static LITERAL_6: StaticBigInt = { static WORDS: [u64; 1] = [0x000000000000000c]; bigint(Sign::Negative, &WORDS) };
     check("bigintByNegatedBigint", || { strict_ne(BigInt::from_static(&LITERAL_5).to_any().view(), BigInt::from_static(&LITERAL_6).to_any().view()) }, true.to_any());
     check("bigintByNegatedBigintSwapped", || { strict_ne(BigInt::from_static(&LITERAL_6).to_any().view(), BigInt::from_static(&LITERAL_5).to_any().view()) }, true.to_any());
-    static LITERAL_7: StaticBigInt = bigint(Sign::Positive, &[0x000000000000000d]);
+    static LITERAL_7: StaticBigInt = { static WORDS: [u64; 1] = [0x000000000000000d]; bigint(Sign::Positive, &WORDS) };
     check("bigintByOtherBigint", || { strict_ne(BigInt::from_static(&LITERAL_5).to_any().view(), BigInt::from_static(&LITERAL_7).to_any().view()) }, true.to_any());
     check("bigintByOtherBigintSwapped", || { strict_ne(BigInt::from_static(&LITERAL_7).to_any().view(), BigInt::from_static(&LITERAL_5).to_any().view()) }, true.to_any());
-    static LITERAL_8: StaticString = ascii("12");
+    static LITERAL_8: StaticString = { static UNITS: [u8; 2] = *b"12"; ascii(&UNITS) };
     check("twelveByStringTwelve", || { strict_ne(BigInt::from_static(&LITERAL_5).to_any().view(), String::from_static(&LITERAL_8).to_any().view()) }, true.to_any());
     check("twelveByStringTwelveSwapped", || { strict_ne(String::from_static(&LITERAL_8).to_any().view(), BigInt::from_static(&LITERAL_5).to_any().view()) }, true.to_any());
     check("arrayByItself", || { strict_ne(empty_array.clone().view(), empty_array.clone().view()) }, false.to_any());
@@ -96,7 +96,7 @@ pub fn run() {
     check("objectByEqualObjectSwapped", || { strict_ne(({ static VALUE: StaticObject<1> = StaticObject::new([(&LITERAL_4, StaticAny::string(&LITERAL_4))]); Object::from_static(&VALUE).to_any() }).view(), object.clone().view()) }, true.to_any());
     check("functionByItself", || { strict_ne(first.clone().view(), first.clone().view()) }, false.to_any());
     check("functionByItselfSwapped", || { strict_ne(first.clone().view(), first.clone().view()) }, false.to_any());
-    static LITERAL_9: StaticString = ascii("(...$0)=>$0[0]");
+    static LITERAL_9: StaticString = { static UNITS: [u8; 14] = *b"(...$0)=>$0[0]"; ascii(&UNITS) };
     check("functionBySameText", || {
         strict_ne(({ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_2(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
             let _b101: Any = Any::rest(_args, 0).to_any();

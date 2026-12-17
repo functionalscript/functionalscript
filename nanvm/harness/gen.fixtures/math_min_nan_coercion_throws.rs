@@ -10,14 +10,14 @@ use nanvm_lib::vm::{
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 #[allow(unused_variables)]
 pub fn module() -> Any {
-    static LITERAL_0: StaticString = ascii("function min() { [native code] }");
+    static LITERAL_0: StaticString = { static UNITS: [u8; 32] = *b"function min() { [native code] }"; ascii(&UNITS) };
     let (runtime, builtin_math_min) = {
         ({ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }, Function::function_with_text({ fn math_min(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { _args.iter().fold(Number::from(f64::INFINITY), |current, value| current.min(value.to_number())).to_any() } math_min }, 2, [], Some(String::from_static(&LITERAL_0))).to_any(),)
     };
-    static LITERAL_1: StaticString = ascii("default");
+    static LITERAL_1: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
     use nanvm_lib::vm::known_strings::VALUE_OF as LITERAL_2;
-    static LITERAL_3: StaticString = ascii("()=>{throw \"min conversion after NaN\";}");
-    static LITERAL_4: StaticString = ascii("min conversion after NaN");
+    static LITERAL_3: StaticString = { static UNITS: [u8; 39] = *b"()=>{throw \"min conversion after NaN\";}"; ascii(&UNITS) };
+    static LITERAL_4: StaticString = { static UNITS: [u8; 24] = *b"min conversion after NaN"; ascii(&UNITS) };
     let _b0: Any = builtin_math_min.clone();
     [(String::from_static(&LITERAL_1), _b0.clone().view().call_args(Values::new(&[f64_any(0x4000000000000000).view(), f64_any(0x7ff8000000000000).view(), ({ static VALUE: StaticObject<1> = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_2(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::throw(String::from_static(&LITERAL_4).to_any()) } fjs_2 }, length: 0, text: Some(&LITERAL_3) }; StaticObject::new([(&LITERAL_2, StaticAny::function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }).view()])))].to_object().to_any()
 }

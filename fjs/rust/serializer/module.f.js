@@ -16,7 +16,7 @@
 
 import { isAllowedCall } from '../../js/prototype/module.f.js'
 import { knownStrings } from '../../nanvm/known_strings/module.f.js'
-import { asciiLiteral, snakeCase, builtInIdentifier, f64Bits, i64Literal, stringLiteral, u64WordItems, utf16Units } from '../../media/rust/module.f.js'
+import { asciiBytes, snakeCase, builtInIdentifier, f64Bits, i64Literal, stringLiteral, u64WordItems, utf16Units } from '../../media/rust/module.f.js'
 import { indent } from '../../media/rust/item/module.f.js'
 import { error, mapOk, ok, okList, okThen, unwrap } from '../../types/result/module.f.js'
 import { helperLength, isHelper, isStatic, staticText } from '../../edag/module.f.js'
@@ -34,8 +34,16 @@ import { assert } from '../../asserts/module.f.js'
 import { empty, fromEntries, mapEntries, mapGet, mapHas, mapSet, size } from '../../types/map/module.f.js'
 import { fromValues, values as setValues } from '../../types/set/module.f.js'
 
-/** A Rust slice with a number literal for each item. @type {(tokens: _Tokens, items: readonly string[]) => string} */
-const slice = (tokens, items) => `&[${items.map(tokens.number).join(', ')}]`
+/** A Rust array with a number literal for each item. @type {(tokens: _Tokens, items: readonly string[]) => string} */
+const numbers = (tokens, items) => `[${items.map(tokens.number).join(', ')}]`
+
+/** A Rust slice of such an array. @type {(tokens: _Tokens, items: readonly string[]) => string} */
+const slice = (tokens, items) => `&${numbers(tokens, items)}`
+
+/** The static that holds the `length` items a literal points at: its code units, or its words.
+ * @type {(tokens: _Tokens, name: string, item: string, length: number, items: string) => string} */
+const unitsStatic = (tokens, name, item, length, items) =>
+    `${tokens.keyword('static')} ${name}: [${item}; ${tokens.number(`${length}`)}] = ${items};`
 
 /**
  * Text spelling no `nanvm_lib` name of its own.
@@ -1869,9 +1877,9 @@ const renderScope = tokens => (b, options, external = []) => {
     const task = blockTask({ ...options, tupleRoot: options.tuple ? b : undefined, tokens, native: true, moduleInit: true, bindings: external.map(e => [e.binding, [e.text, e.uses ?? []]]) }, b, 'value')
     const ids = namesOf(task)
     const known = size(options.known ?? empty)
-    // A nonzero-sized static has its own address, which is the literal's
-    // identity: two literals of a program are one value exactly when they
-    // are one static.
+    // A literal points at its code units or its words, which a static of
+    // their own holds: that address is the literal's identity, and two
+    // literals of a program are one value exactly when they are one static.
     const declarations = mapEntries(ids.literals).filter(([, id]) => id >= known).map(([value, id]) => {
         const prefix = `${tokens.keyword('static')} LITERAL_${id}: `
         if (typeof value === 'string') {
@@ -1879,11 +1887,14 @@ const renderScope = tokens => (b, options, external = []) => {
             if (shared !== undefined) {
                 return code(`${tokens.keyword('use')} nanvm_lib::vm::known_strings::${shared} ${tokens.keyword('as')} LITERAL_${id};`)
             }
-            const [tag, text] = asciiLiteral(value)
-            const units = tag === 'ok' ? [vm('ascii'), `(${tokens.string(text)})`] : [vm('utf16'), `(${slice(tokens, utf16Units(value))})`]
-            return cat([prefix, vm('StaticString'), ' = ', ...units, ';'])
+            const [tag, text] = asciiBytes(value)
+            const [item, units, made] = tag === 'ok'
+                ? /** @type {const} */ (['u8', `*${tokens.string(text)}`, 'ascii'])
+                : /** @type {const} */ (['u16', numbers(tokens, utf16Units(value)), 'utf16'])
+            return cat([prefix, vm('StaticString'), ' = { ', unitsStatic(tokens, 'UNITS', item, value.length, units), ' ', vm(made), '(&UNITS) };'])
         }
-        return cat([prefix, vm('StaticBigInt'), ' = ', vm('bigint'), `(Sign::${value < 0n ? 'Negative' : 'Positive'}, ${slice(tokens, u64WordItems(value))});`])
+        const words = u64WordItems(value)
+        return cat([prefix, vm('StaticBigInt'), ' = { ', unitsStatic(tokens, 'WORDS', 'u64', words.length, numbers(tokens, words)), ' ', vm('bigint'), `(Sign::${value < 0n ? 'Negative' : 'Positive'}, &WORDS) };`])
     })
     const rendered = /** @type {Result<Printed<readonly string[]>, readonly unknown[]>} */ (
         spellingWalk({ ...task, context: { ...task.context, names: ids, literals: ids.literals, ownership: moduleOwnership(task) } }))

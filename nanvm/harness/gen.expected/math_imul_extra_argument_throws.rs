@@ -10,18 +10,18 @@ use nanvm_lib::vm::{
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 #[allow(unused_variables)]
 pub fn module() -> Any {
-    static LITERAL_0: StaticString = ascii("function imul() { [native code] }");
+    static LITERAL_0: StaticString = { static UNITS: [u8; 33] = *b"function imul() { [native code] }"; ascii(&UNITS) };
     let (runtime, builtin_math_imul) = {
         ({ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }, Function::function_with_text({ fn math_imul(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::argument(_args, 0).to_number().imul(Any::argument(_args, 1).to_number()).to_any() } math_imul }, 2, [], Some(String::from_static(&LITERAL_0))).to_any(),)
     };
-    static LITERAL_1: StaticString = ascii("()=>{throw \"imul extra argument\";}");
-    static LITERAL_2: StaticString = ascii("imul extra argument");
-    static LITERAL_3: StaticString = ascii("actual");
-    static LITERAL_4: StaticString = ascii("default");
+    static LITERAL_1: StaticString = { static UNITS: [u8; 34] = *b"()=>{throw \"imul extra argument\";}"; ascii(&UNITS) };
+    static LITERAL_2: StaticString = { static UNITS: [u8; 19] = *b"imul extra argument"; ascii(&UNITS) };
+    static LITERAL_3: StaticString = { static UNITS: [u8; 6] = *b"actual"; ascii(&UNITS) };
+    static LITERAL_4: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
     use nanvm_lib::vm::known_strings::VALUE_OF as LITERAL_5;
-    static LITERAL_6: StaticString = ascii("()=>{throw \"must not convert left\";}");
-    static LITERAL_7: StaticString = ascii("must not convert left");
-    static LITERAL_8: StaticString = ascii("expected");
+    static LITERAL_6: StaticString = { static UNITS: [u8; 36] = *b"()=>{throw \"must not convert left\";}"; ascii(&UNITS) };
+    static LITERAL_7: StaticString = { static UNITS: [u8; 21] = *b"must not convert left"; ascii(&UNITS) };
+    static LITERAL_8: StaticString = { static UNITS: [u8; 8] = *b"expected"; ascii(&UNITS) };
     let _b0: Any = builtin_math_imul.clone();
     static FUNCTION_5: StaticFunction = StaticFunction { code: { fn fjs_5(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::throw(String::from_static(&LITERAL_2).to_any()) } fjs_5 }, length: 0, text: Some(&LITERAL_1) };
     let _b5: Any = Function::from_static(&FUNCTION_5).to_any();

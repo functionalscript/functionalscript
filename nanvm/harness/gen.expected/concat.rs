@@ -16,31 +16,31 @@ const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn module() -> Any {
-    static LITERAL_0: StaticString = ascii("actual");
-    static LITERAL_1: StaticString = ascii("value");
-    static LITERAL_2: StaticString = ascii("()=>{throw \"optional concat argument\";}");
-    static LITERAL_3: StaticString = ascii("optional concat argument");
-    static LITERAL_4: StaticString = ascii("default");
+    static LITERAL_0: StaticString = { static UNITS: [u8; 6] = *b"actual"; ascii(&UNITS) };
+    static LITERAL_1: StaticString = { static UNITS: [u8; 5] = *b"value"; ascii(&UNITS) };
+    static LITERAL_2: StaticString = { static UNITS: [u8; 39] = *b"()=>{throw \"optional concat argument\";}"; ascii(&UNITS) };
+    static LITERAL_3: StaticString = { static UNITS: [u8; 24] = *b"optional concat argument"; ascii(&UNITS) };
+    static LITERAL_4: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
     use nanvm_lib::vm::known_strings::CONCAT as LITERAL_5;
-    static LITERAL_6: StaticString = ascii("($0,$1)=>[\"own\",$0,$1]");
-    static LITERAL_7: StaticString = ascii("own");
+    static LITERAL_6: StaticString = { static UNITS: [u8; 22] = *b"($0,$1)=>[\"own\",$0,$1]"; ascii(&UNITS) };
+    static LITERAL_7: StaticString = { static UNITS: [u8; 3] = *b"own"; ascii(&UNITS) };
     use nanvm_lib::vm::known_strings::EMPTY as LITERAL_8;
-    static LITERAL_9: StaticString = ascii("a");
-    static LITERAL_10: StaticString = ascii("b");
-    static LITERAL_11: StaticString = ascii("c");
-    static LITERAL_12: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000002]);
-    static LITERAL_13: StaticString = ascii("x");
+    static LITERAL_9: StaticString = { static UNITS: [u8; 1] = *b"a"; ascii(&UNITS) };
+    static LITERAL_10: StaticString = { static UNITS: [u8; 1] = *b"b"; ascii(&UNITS) };
+    static LITERAL_11: StaticString = { static UNITS: [u8; 1] = *b"c"; ascii(&UNITS) };
+    static LITERAL_12: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000002]; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_13: StaticString = { static UNITS: [u8; 1] = *b"x"; ascii(&UNITS) };
     use nanvm_lib::vm::known_strings::TO_STRING as LITERAL_14;
-    static LITERAL_15: StaticString = ascii("()=>\"text\"");
-    static LITERAL_16: StaticString = ascii("text");
+    static LITERAL_15: StaticString = { static UNITS: [u8; 10] = *b"()=>\"text\""; ascii(&UNITS) };
+    static LITERAL_16: StaticString = { static UNITS: [u8; 4] = *b"text"; ascii(&UNITS) };
     use nanvm_lib::vm::known_strings::VALUE_OF as LITERAL_17;
-    static LITERAL_18: StaticString = ascii("()=>{throw \"string hint must prefer toString\";}");
-    static LITERAL_19: StaticString = ascii("string hint must prefer toString");
-    static LITERAL_20: StaticString = ascii("()=>{return {};}");
-    static LITERAL_21: StaticString = ascii("()=>7");
-    static LITERAL_22: StaticString = ascii("expected");
-    static LITERAL_23: StaticString = ascii("abc");
-    static LITERAL_24: StaticString = ascii("12nullundefinedtruextext7");
+    static LITERAL_18: StaticString = { static UNITS: [u8; 47] = *b"()=>{throw \"string hint must prefer toString\";}"; ascii(&UNITS) };
+    static LITERAL_19: StaticString = { static UNITS: [u8; 32] = *b"string hint must prefer toString"; ascii(&UNITS) };
+    static LITERAL_20: StaticString = { static UNITS: [u8; 16] = *b"()=>{return {};}"; ascii(&UNITS) };
+    static LITERAL_21: StaticString = { static UNITS: [u8; 5] = *b"()=>7"; ascii(&UNITS) };
+    static LITERAL_22: StaticString = { static UNITS: [u8; 8] = *b"expected"; ascii(&UNITS) };
+    static LITERAL_23: StaticString = { static UNITS: [u8; 3] = *b"abc"; ascii(&UNITS) };
+    static LITERAL_24: StaticString = { static UNITS: [u8; 25] = *b"12nullundefinedtruextext7"; ascii(&UNITS) };
     [(String::from_static(&LITERAL_0), {
         static OBJECT_0: StaticObject<1> = StaticObject::new([(&LITERAL_1, StaticAny::number(f64::from_bits(0x3ff0000000000000)))]);
         let _b0: Any = Object::from_static(&OBJECT_0).to_any();

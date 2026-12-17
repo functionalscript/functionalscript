@@ -365,7 +365,7 @@ const roundTripCorpus = [
  *
  * @type {(index: number, text: string) => string}
  */
-export const staticString = (index, text) => `    static LITERAL_${index}: StaticString = ascii("${text}");`
+export const staticString = (index, text) => `    static LITERAL_${index}: StaticString = { static UNITS: [u8; ${text.length}] = *b"${text}"; ascii(&UNITS) };`
 
 /**
  * The lines of a `.rs` module's body: the indented lines after its `pub fn`,
@@ -381,7 +381,7 @@ export const rustBody = rust => {
 export const proof = {
     nativeExportKeySharesValue: () => {
         const rust = compileSource('export default "default";')('output.rs')
-        assertEq(rust.split(' = ascii("').length, 2)
+        assertEq(rust.split(' = *b"').length, 2)
         assert(rust.includes('StaticObject::new([(&LITERAL_0, StaticAny::string(&LITERAL_0))])'))
     },
     stringifyTree: () => {

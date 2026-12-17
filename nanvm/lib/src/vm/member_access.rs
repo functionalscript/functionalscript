@@ -220,7 +220,10 @@ mod tests {
 
     #[test]
     fn typed_keys_match_value_keys_on_each_receiver() {
-        static LEADING_ZERO: StaticString = ascii("01");
+        static LEADING_ZERO: StaticString = {
+            static UNITS: [u8; 2] = *b"01";
+            ascii(&UNITS)
+        };
         let array = [true.to_any(), false.to_any()].to_array();
         let text = String::from_utf8("😀");
         let function = Function::static_function(|_, _| Any::undefined(), 1, [].to_array(), None);

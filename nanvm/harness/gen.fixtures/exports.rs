@@ -8,13 +8,13 @@ use nanvm_lib::vm::{
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn module() -> Any {
-    static LITERAL_0: StaticString = ascii("add");
-    static LITERAL_1: StaticString = ascii("(...$0)=>$0[0]+$0[1]");
-    static LITERAL_2: StaticString = ascii("answer");
-    static LITERAL_3: StaticString = ascii("fails");
-    static LITERAL_4: StaticString = ascii("(...$0)=>$0[0].x");
-    static LITERAL_5: StaticString = ascii("x");
-    static LITERAL_6: StaticString = ascii("nothing");
+    static LITERAL_0: StaticString = { static UNITS: [u8; 3] = *b"add"; ascii(&UNITS) };
+    static LITERAL_1: StaticString = { static UNITS: [u8; 20] = *b"(...$0)=>$0[0]+$0[1]"; ascii(&UNITS) };
+    static LITERAL_2: StaticString = { static UNITS: [u8; 6] = *b"answer"; ascii(&UNITS) };
+    static LITERAL_3: StaticString = { static UNITS: [u8; 5] = *b"fails"; ascii(&UNITS) };
+    static LITERAL_4: StaticString = { static UNITS: [u8; 16] = *b"(...$0)=>$0[0].x"; ascii(&UNITS) };
+    static LITERAL_5: StaticString = { static UNITS: [u8; 1] = *b"x"; ascii(&UNITS) };
+    static LITERAL_6: StaticString = { static UNITS: [u8; 7] = *b"nothing"; ascii(&UNITS) };
     { static VALUE: StaticObject<4> = { static ITEM_1: StaticArray<1> = StaticArray::new([StaticAny::number(f64::from_bits(0x4045000000000000))]); static ITEM_2: StaticFunction = StaticFunction { code: { fn fjs_9(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
         let _b424: Any = Any::rest(_args, 0).to_any();
         _b424.view().dot(Index::Element(0)).dot(Index::String(&LITERAL_5)).to_any()

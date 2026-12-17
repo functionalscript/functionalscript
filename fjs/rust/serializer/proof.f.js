@@ -95,9 +95,9 @@ export const proof = {
         const rust = print([], ['array', [...Object.keys(knownStrings), 'constructor']])
         for (const [value, name] of Object.entries(knownStrings)) {
             assert(rust.includes(`use nanvm_lib::vm::known_strings::${name} as LITERAL_`), value)
-            assert(!rust.includes(`ascii("${value}")`), value)
+            assert(!rust.includes(`*b"${value}"`), value)
         }
-        assert(rust.includes('ascii("constructor")'))
+        assert(rust.includes('*b"constructor"'))
     },
     /**
      * ASCII literals import the checked constructor directly. Bigint and
@@ -320,7 +320,7 @@ export const proof = {
         const body = yielding([['array', ['hi', 'hi', ['function', fn]]]])
         const output = unwrap(scopeTagged(body, { ...options, text: () => 'hi' }))
         const lines = output.lines.map(untagged)
-        assertEq(lines[0], 'static LITERAL_0: StaticString = ascii("hi");')
+        assertEq(lines[0], 'static LITERAL_0: StaticString = { static UNITS: [u8; 2] = *b"hi"; ascii(&UNITS) };')
         assertEq(lines.join('\n').split('StaticAny::string(&LITERAL_0)').length, 3)
         assert(lines.join('\n').includes('text: Some(&LITERAL_0)'))
         assert(output.uses.vm.includes('StaticFunction'))
@@ -336,7 +336,7 @@ export const proof = {
         const first = unwrap(scopeParts(yielding([['array', ['a', 1n]]]), options))
         assertStructurallySame(first.statics.map(line => line.split(':')[0]), ['static LITERAL_0', 'static LITERAL_1'])
         const second = unwrap(scopeParts(yielding([['array', ['b', 'a', 1n]]]), { ...options, known: first.literals }))
-        assertStructurallySame(second.statics, ['static LITERAL_2: StaticString = ascii("b");'])
+        assertStructurallySame(second.statics, ['static LITERAL_2: StaticString = { static UNITS: [u8; 1] = *b"b"; ascii(&UNITS) };'])
         assertStructurallySame(second.lines, ['{ static VALUE: StaticArray<3> = StaticArray::new([StaticAny::string(&LITERAL_2), StaticAny::string(&LITERAL_0), StaticAny::bigint(&LITERAL_1)]); Array::from_static(&VALUE).to_any() }'])
         // Nothing of its own: nothing declared, and the same literals on.
         const third = unwrap(scopeParts(yielding(['b']), { ...options, known: second.literals }))
@@ -345,7 +345,7 @@ export const proof = {
         // An earlier scope with no literal leaves the numbering to the next.
         const none = unwrap(scopeParts(yielding([1]), options))
         assertStructurallySame(none.statics, [])
-        assertStructurallySame(unwrap(scopeParts(yielding(['a']), { ...options, known: none.literals })).statics, ['static LITERAL_0: StaticString = ascii("a");'])
+        assertStructurallySame(unwrap(scopeParts(yielding(['a']), { ...options, known: none.literals })).statics, ['static LITERAL_0: StaticString = { static UNITS: [u8; 1] = *b"a"; ascii(&UNITS) };'])
         // A bare value declares nothing, whatever it is given.
         assertEq(untagged(unwrap(valueTagged('a', { ...options, known: first.literals }))[0]), 'string_any("a")')
     },
@@ -364,11 +364,11 @@ export const proof = {
         const parts = unwrap(scopeParts(yielding([v]), options))
         assertStructurallySame([...parts.statics, ...parts.lines], plain.lines)
         assertStructurallySame(parts.statics, [
-            'static LITERAL_0: StaticString = ascii("a");',
-            'static LITERAL_1: StaticString = utf16(&[55296]);',
-            'static LITERAL_2: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000005]);',
-            'static LITERAL_3: StaticBigInt = bigint(Sign::Negative, &[0x0000000000000000, 0x0000000000000001]);',
-            'static LITERAL_4: StaticString = ascii("function0");',
+            'static LITERAL_0: StaticString = { static UNITS: [u8; 1] = *b"a"; ascii(&UNITS) };',
+            'static LITERAL_1: StaticString = { static UNITS: [u16; 1] = [55296]; utf16(&UNITS) };',
+            'static LITERAL_2: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000005]; bigint(Sign::Positive, &WORDS) };',
+            'static LITERAL_3: StaticBigInt = { static WORDS: [u64; 2] = [0x0000000000000000, 0x0000000000000001]; bigint(Sign::Negative, &WORDS) };',
+            'static LITERAL_4: StaticString = { static UNITS: [u8; 9] = *b"function0"; ascii(&UNITS) };',
         ])
         assertEq(parts.lines.length, 1)
         assertEq(text(v), "[[(string_key(\"a\"), string_any(\"a\"))].to_object().to_any(), string_any_utf16(&[55296]), bigint_any(5), bigint_any_words(true, &[0x0000000000000000, 0x0000000000000001]), Function::static_function({ fn fjs_0(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {\n    let _frame = _self.frame();\n    string_any(\"a\")\n} fjs_0 }, 0, [runtime.clone()], Some(\"function0\")).to_any()].to_array().to_any()")
@@ -415,7 +415,7 @@ export const proof = {
         const membership = print([], arrow(['in', 'x', ['ref', x]]))
         assert(membership.includes('StaticFunction'))
         assert(membership.includes('Any::view_argument(_args, 0).in_(&String::from_static('))
-        assert(!membership.includes('runtime') && !membership.includes('ascii("in")'))
+        assert(!membership.includes('runtime') && !membership.includes('*b"in"'))
         const simple = arrow(['.', 1, 'x'])
         const nested = print([], arrow(simple))
         assertEq(nested.split('Function::from_static(&VALUE)').length, 2)
@@ -495,14 +495,14 @@ export const proof = {
         assert(printed.uses.vm.includes('Index'))
         const rust = printed.lines.map(untagged).join('\n')
         assert(!rust.includes('string_any') && !rust.includes('LITERAL_undefined'))
-        assert(rust.includes('static LITERAL_2: StaticString = utf16(&[55296]);'))
+        assert(rust.includes('static LITERAL_2: StaticString = { static UNITS: [u16; 1] = [55296]; utf16(&UNITS) };'))
         assert(rust.includes('Index::String(&LITERAL_0)).dot_index(|| Index::String(&LITERAL_1))'))
         assert(rust.includes('|| Index::String(&LITERAL_2)'))
         assert(rust.includes('.member_present_index('))
         const core = unwrap(scopeTagged(yielding([['Math.abs']]), { ...options, runtime: null }))
         assert(core.lines.join('').includes('StaticString'))
         // A string literal is spelled only in a descriptor, never built when the module runs.
-        assert(rust.includes('StaticString = ascii("a");'))
+        assert(rust.includes('StaticString = { static UNITS: [u8; 1] = *b"a"; ascii(&UNITS) };'))
         assert(!quoted(printed.lines.map(untagged)) && !quoted(core.lines.map(untagged)))
     },
     numericIndices: () => {
@@ -510,14 +510,14 @@ export const proof = {
         assertEq(read(0), 'Nullish::Null.to_any().view().dot_index(Index::Element(0)).end()')
         assertEq(read(-0), read(0))
         assertEq(print([], ['.', null, ['Number', -0]]), read(0))
-        assert(read('-0').includes('ascii("-0")'))
+        assert(read('-0').includes('*b"-0"'))
         assert(print([], -0).includes('f64_any(0x8000000000000000)'))
         assert(read(0xffff_ffff).includes('Index::Element(4294967295)'))
         for (const n of [0x1_0000_0000, -7.8, -1, 1.5, 1e-7, NaN, Infinity, -Infinity]) {
             assertEq(read(n), read(String(n)))
         }
         const shared = print([], ['array', [['.', null, ['Number', -7.8]], ['.', null, '-7.8'], '-7.8']])
-        assertEq(shared.split('ascii("-7.8")').length, 2)
+        assertEq(shared.split('*b"-7.8"').length, 2)
         assertEq(shared.split('Index::String(&LITERAL_0)').length, 3)
         assert(shared.includes('String::from_static(&LITERAL_0).to_any()'))
         const computed = /** @type {const} */ (['Number', 1n])
@@ -617,9 +617,9 @@ export const proof = {
         const output = unwrap(scopeTagged(body, options))
         const lines = output.lines.map(untagged)
         assertEq(lines.filter(line => line.endsWith(';')).length, 3)
-        assert(lines.some(line => line.includes('bigint(Sign::Positive, &[])')))
-        assert(lines.some(line => line.includes('bigint(Sign::Negative, &[0x0000000000000001])')))
-        assert(lines.some(line => line.includes('bigint(Sign::Positive, &[0x0000000000000002, 0x0000000000000001])')))
+        assert(lines.some(line => line.includes('static WORDS: [u64; 0] = []; bigint(Sign::Positive, &WORDS)')))
+        assert(lines.some(line => line.includes('static WORDS: [u64; 1] = [0x0000000000000001]; bigint(Sign::Negative, &WORDS)')))
+        assert(lines.some(line => line.includes('static WORDS: [u64; 2] = [0x0000000000000002, 0x0000000000000001]; bigint(Sign::Positive, &WORDS)')))
         assertEq(lines.join('\n').split('StaticAny::bigint(&LITERAL_2)').length, 3)
     },
     primitives: () => {

@@ -13,12 +13,12 @@ const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn module() -> Any {
-    static LITERAL_0: StaticString = ascii("default");
-    static LITERAL_1: StaticBigInt = bigint(Sign::Positive, &[0x7fffffffffffffff]);
-    static LITERAL_2: StaticBigInt = bigint(Sign::Negative, &[0x8000000000000000]);
-    static LITERAL_3: StaticBigInt = bigint(Sign::Positive, &[0x8000000000000000]);
-    static LITERAL_4: StaticBigInt = bigint(Sign::Negative, &[0x8000000000000001]);
-    static LITERAL_5: StaticBigInt = bigint(Sign::Positive, &[0xffffffffffffffff, 0x000000000000000f]);
-    static LITERAL_6: StaticBigInt = bigint(Sign::Positive, &[0xc373e0ee4e3f0ad2, 0x000000018ee90ff6]);
+    static LITERAL_0: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
+    static LITERAL_1: StaticBigInt = { static WORDS: [u64; 1] = [0x7fffffffffffffff]; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_2: StaticBigInt = { static WORDS: [u64; 1] = [0x8000000000000000]; bigint(Sign::Negative, &WORDS) };
+    static LITERAL_3: StaticBigInt = { static WORDS: [u64; 1] = [0x8000000000000000]; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_4: StaticBigInt = { static WORDS: [u64; 1] = [0x8000000000000001]; bigint(Sign::Negative, &WORDS) };
+    static LITERAL_5: StaticBigInt = { static WORDS: [u64; 2] = [0xffffffffffffffff, 0x000000000000000f]; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_6: StaticBigInt = { static WORDS: [u64; 2] = [0xc373e0ee4e3f0ad2, 0x000000018ee90ff6]; bigint(Sign::Positive, &WORDS) };
     { static VALUE: StaticObject<1> = { static ITEM_0: StaticArray<6> = StaticArray::new([StaticAny::bigint(&LITERAL_1), StaticAny::bigint(&LITERAL_2), StaticAny::bigint(&LITERAL_3), StaticAny::bigint(&LITERAL_4), StaticAny::bigint(&LITERAL_5), StaticAny::bigint(&LITERAL_6)]); StaticObject::new([(&LITERAL_0, StaticAny::array(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }
 }

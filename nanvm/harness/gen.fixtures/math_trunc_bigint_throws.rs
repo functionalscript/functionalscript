@@ -15,12 +15,12 @@ const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 #[allow(unused_variables)]
 pub fn module() -> Any {
-    static LITERAL_0: StaticString = ascii("function trunc() { [native code] }");
+    static LITERAL_0: StaticString = { static UNITS: [u8; 34] = *b"function trunc() { [native code] }"; ascii(&UNITS) };
     let (runtime, builtin_math_trunc) = {
         ({ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }, Function::function_with_text({ fn math_trunc(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::argument(_args, 0).to_number().trunc().to_any() } math_trunc }, 1, [], Some(String::from_static(&LITERAL_0))).to_any(),)
     };
-    static LITERAL_1: StaticString = ascii("default");
-    static LITERAL_2: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000001]);
+    static LITERAL_1: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
+    static LITERAL_2: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000001]; bigint(Sign::Positive, &WORDS) };
     let _b0: Any = builtin_math_trunc.clone();
     [(String::from_static(&LITERAL_1), _b0.view().call_args(Values::new(&[BigInt::from_static(&LITERAL_2).to_any().view()])))].to_object().to_any()
 }

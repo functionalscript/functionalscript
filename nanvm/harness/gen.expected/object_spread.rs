@@ -14,20 +14,20 @@ const fn utf16(units: &'static [u16]) -> StaticString {
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn module() -> Any {
-    static LITERAL_0: StaticString = ascii("actual");
-    static LITERAL_1: StaticString = ascii("default");
-    static LITERAL_2: StaticString = ascii("a");
-    static LITERAL_3: StaticString = ascii("b");
-    static LITERAL_4: StaticString = ascii("c");
-    static LITERAL_5: StaticString = ascii("p");
-    static LITERAL_6: StaticString = ascii("z");
-    static LITERAL_7: StaticString = utf16(&[97, 55357, 56832]);
-    static LITERAL_8: StaticString = ascii("expected");
+    static LITERAL_0: StaticString = { static UNITS: [u8; 6] = *b"actual"; ascii(&UNITS) };
+    static LITERAL_1: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
+    static LITERAL_2: StaticString = { static UNITS: [u8; 1] = *b"a"; ascii(&UNITS) };
+    static LITERAL_3: StaticString = { static UNITS: [u8; 1] = *b"b"; ascii(&UNITS) };
+    static LITERAL_4: StaticString = { static UNITS: [u8; 1] = *b"c"; ascii(&UNITS) };
+    static LITERAL_5: StaticString = { static UNITS: [u8; 1] = *b"p"; ascii(&UNITS) };
+    static LITERAL_6: StaticString = { static UNITS: [u8; 1] = *b"z"; ascii(&UNITS) };
+    static LITERAL_7: StaticString = { static UNITS: [u16; 3] = [97, 55357, 56832]; utf16(&UNITS) };
+    static LITERAL_8: StaticString = { static UNITS: [u8; 8] = *b"expected"; ascii(&UNITS) };
     use nanvm_lib::vm::known_strings::ZERO as LITERAL_9;
-    static LITERAL_10: StaticString = ascii("1");
-    static LITERAL_11: StaticString = utf16(&[55357]);
-    static LITERAL_12: StaticString = ascii("2");
-    static LITERAL_13: StaticString = utf16(&[56832]);
+    static LITERAL_10: StaticString = { static UNITS: [u8; 1] = *b"1"; ascii(&UNITS) };
+    static LITERAL_11: StaticString = { static UNITS: [u16; 1] = [55357]; utf16(&UNITS) };
+    static LITERAL_12: StaticString = { static UNITS: [u8; 1] = *b"2"; ascii(&UNITS) };
+    static LITERAL_13: StaticString = { static UNITS: [u16; 1] = [56832]; utf16(&UNITS) };
     [(String::from_static(&LITERAL_0), [(String::from_static(&LITERAL_1), {
         static OBJECT_0: StaticObject<2> = StaticObject::new([(&LITERAL_2, StaticAny::number(f64::from_bits(0x3ff0000000000000))), (&LITERAL_3, StaticAny::number(f64::from_bits(0x4000000000000000)))]);
         let _b0: Any = Object::from_static(&OBJECT_0).to_any();

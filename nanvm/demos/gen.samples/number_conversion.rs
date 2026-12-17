@@ -14,10 +14,10 @@ const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn module() -> Any {
-    static LITERAL_0: StaticString = ascii("default");
-    static LITERAL_1: StaticString = ascii("(...$0)=>[Number(String($0[0])),Number(\"0x10\"),Number(1n),Number(\"\")+$0[0]]");
-    static LITERAL_2: StaticString = ascii("0x10");
-    static LITERAL_3: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000001]);
+    static LITERAL_0: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
+    static LITERAL_1: StaticString = { static UNITS: [u8; 75] = *b"(...$0)=>[Number(String($0[0])),Number(\"0x10\"),Number(1n),Number(\"\")+$0[0]]"; ascii(&UNITS) };
+    static LITERAL_2: StaticString = { static UNITS: [u8; 4] = *b"0x10"; ascii(&UNITS) };
+    static LITERAL_3: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000001]; bigint(Sign::Positive, &WORDS) };
     use nanvm_lib::vm::known_strings::EMPTY as LITERAL_4;
     { static VALUE: StaticObject<1> = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_10(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
         let _b468: Any = Any::rest(_args, 0).to_any();

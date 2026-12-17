@@ -10,15 +10,15 @@ use nanvm_lib::vm::{
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 #[allow(unused_variables)]
 pub fn module() -> Any {
-    static LITERAL_0: StaticString = ascii("($0)=>\"%\"+String(\"0123456789ABCDEF\"[Number($0>>4)])+String(\"0123456789ABCDEF\"[Number($0&15)])");
-    static LITERAL_1: StaticString = ascii("%");
-    static LITERAL_2: StaticString = ascii("0123456789ABCDEF");
-    static LITERAL_3: StaticString = ascii("($0,$1)=>$0.charCodeAt($1)");
-    static LITERAL_4: StaticString = ascii("($0,$1,$2)=>$0.slice($1,$2)");
-    static LITERAL_5: StaticString = ascii("function encodeURIComponent() { [native code] }");
+    static LITERAL_0: StaticString = { static UNITS: [u8; 93] = *b"($0)=>\"%\"+String(\"0123456789ABCDEF\"[Number($0>>4)])+String(\"0123456789ABCDEF\"[Number($0&15)])"; ascii(&UNITS) };
+    static LITERAL_1: StaticString = { static UNITS: [u8; 1] = *b"%"; ascii(&UNITS) };
+    static LITERAL_2: StaticString = { static UNITS: [u8; 16] = *b"0123456789ABCDEF"; ascii(&UNITS) };
+    static LITERAL_3: StaticString = { static UNITS: [u8; 26] = *b"($0,$1)=>$0.charCodeAt($1)"; ascii(&UNITS) };
+    static LITERAL_4: StaticString = { static UNITS: [u8; 27] = *b"($0,$1,$2)=>$0.slice($1,$2)"; ascii(&UNITS) };
+    static LITERAL_5: StaticString = { static UNITS: [u8; 47] = *b"function encodeURIComponent() { [native code] }"; ascii(&UNITS) };
     use nanvm_lib::vm::known_strings::EMPTY as LITERAL_6;
     use nanvm_lib::vm::known_strings::LENGTH as LITERAL_7;
-    static LITERAL_8: StaticString = ascii("encodeURIComponent: unpaired surrogate");
+    static LITERAL_8: StaticString = { static UNITS: [u8; 38] = *b"encodeURIComponent: unpaired surrogate"; ascii(&UNITS) };
     let (runtime, builtin_encode_uricomponent) = {
         static FUNCTION_75: StaticFunction = StaticFunction { code: { fn fjs_75(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { (String::from_static(&LITERAL_1).to_any() + String::from_static(&LITERAL_2).to_any().view().dot_index(Index::Number(Any::number_value(Any::argument(_args, 0) >> f64_any(0x4010000000000000)))).end().to_string().to_any()) + String::from_static(&LITERAL_2).to_any().view().dot_index(Index::Number(Any::number_value(Any::argument(_args, 0) & f64_any(0x402e000000000000)))).end().to_string().to_any() } fjs_75 }, length: 1, text: Some(&LITERAL_0) };
         let _b75: Any = Function::from_static(&FUNCTION_75).to_any();
@@ -64,10 +64,10 @@ pub fn module() -> Any {
             } fjs_154 }, 1, [_b3.clone(), _b75.clone()], Some(String::from_static(&LITERAL_5))).to_any()
         },)
     };
-    static LITERAL_9: StaticString = ascii("()=>{throw \"extra argument\";}");
-    static LITERAL_10: StaticString = ascii("extra argument");
-    static LITERAL_11: StaticString = ascii("default");
-    static LITERAL_12: StaticString = ascii("x");
+    static LITERAL_9: StaticString = { static UNITS: [u8; 29] = *b"()=>{throw \"extra argument\";}"; ascii(&UNITS) };
+    static LITERAL_10: StaticString = { static UNITS: [u8; 14] = *b"extra argument"; ascii(&UNITS) };
+    static LITERAL_11: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
+    static LITERAL_12: StaticString = { static UNITS: [u8; 1] = *b"x"; ascii(&UNITS) };
     let _b0: Any = builtin_encode_uricomponent.clone();
     static FUNCTION_2: StaticFunction = StaticFunction { code: { fn fjs_2(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::throw(String::from_static(&LITERAL_10).to_any()) } fjs_2 }, length: 0, text: Some(&LITERAL_9) };
     let _b2: Any = Function::from_static(&FUNCTION_2).to_any();

@@ -26,16 +26,16 @@ pub fn run() {
     check("numberNegative", || { core::ops::Not::not(f64_any(0xc002666666666666).view()) }, false.to_any());
     use nanvm_lib::vm::known_strings::EMPTY as LITERAL_0;
     check("stringEmpty", || { core::ops::Not::not(String::from_static(&LITERAL_0).to_any().view()) }, true.to_any());
-    static LITERAL_1: StaticString = ascii("a");
+    static LITERAL_1: StaticString = { static UNITS: [u8; 1] = *b"a"; ascii(&UNITS) };
     check("stringNonEmpty", || { core::ops::Not::not(String::from_static(&LITERAL_1).to_any().view()) }, false.to_any());
-    static LITERAL_2: StaticBigInt = bigint(Sign::Positive, &[]);
+    static LITERAL_2: StaticBigInt = { static WORDS: [u64; 0] = []; bigint(Sign::Positive, &WORDS) };
     check("bigintZero", || { core::ops::Not::not(BigInt::from_static(&LITERAL_2).to_any().view()) }, true.to_any());
-    static LITERAL_3: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000005]);
+    static LITERAL_3: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000005]; bigint(Sign::Positive, &WORDS) };
     check("bigintPositive", || { core::ops::Not::not(BigInt::from_static(&LITERAL_3).to_any().view()) }, false.to_any());
-    static LITERAL_4: StaticBigInt = bigint(Sign::Negative, &[0x0000000000000005]);
+    static LITERAL_4: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000005]; bigint(Sign::Negative, &WORDS) };
     check("bigintNegative", || { core::ops::Not::not(BigInt::from_static(&LITERAL_4).to_any().view()) }, false.to_any());
     check("emptyArray", || { core::ops::Not::not(({ static VALUE: StaticArray<0> = StaticArray::new([]); Array::from_static(&VALUE).to_any() }).view()) }, false.to_any());
     check("emptyObject", || { core::ops::Not::not(({ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }).view()) }, false.to_any());
-    static LITERAL_5: StaticString = ascii("()=>undefined");
+    static LITERAL_5: StaticString = { static UNITS: [u8; 13] = *b"()=>undefined"; ascii(&UNITS) };
     check("function", || { core::ops::Not::not(({ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Nullish::Undefined.to_any() } fjs_1 }, length: 0, text: Some(&LITERAL_5) }; Function::from_static(&VALUE).to_any() }).view()) }, false.to_any());
 }

@@ -15,10 +15,10 @@ const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
 
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn run() {
-    static LITERAL_0: StaticBigInt = bigint(Sign::Positive, &[0xffffffffffffffff]);
-    static LITERAL_1: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000001]);
+    static LITERAL_0: StaticBigInt = { static WORDS: [u64; 1] = [0xffffffffffffffff]; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_1: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000001]; bigint(Sign::Positive, &WORDS) };
     check("wideBigintPlusOne", || { BigInt::from_static(&LITERAL_0).to_any() + BigInt::from_static(&LITERAL_1).to_any() }, bigint_any_words(false, &[0x0000000000000000, 0x0000000000000001]));
-    static LITERAL_2: StaticBigInt = bigint(Sign::Positive, &[]);
+    static LITERAL_2: StaticBigInt = { static WORDS: [u64; 0] = []; bigint(Sign::Positive, &WORDS) };
     check_throws("unreachedPlusOne", || { (BigInt::from_static(&LITERAL_1).to_any() / BigInt::from_static(&LITERAL_2).to_any()) + f64_any(0x3ff0000000000000) });
     check("nullPlusOne", || { Nullish::Null.to_any() + f64_any(0x3ff0000000000000) }, f64_any(0x3ff0000000000000));
     check("undefinedPlusOne", || { Nullish::Undefined.to_any() + f64_any(0x3ff0000000000000) }, f64_any(0x7ff8000000000000));
@@ -30,32 +30,32 @@ pub fn run() {
     use nanvm_lib::vm::known_strings::EMPTY as LITERAL_3;
     check("emptyStringPlusOne", || { String::from_static(&LITERAL_3).to_any() + f64_any(0x3ff0000000000000) }, string_any("1"));
     check("onePlusEmptyString", || { f64_any(0x3ff0000000000000) + String::from_static(&LITERAL_3).to_any() }, string_any("1"));
-    static LITERAL_4: StaticString = ascii("1");
+    static LITERAL_4: StaticString = { static UNITS: [u8; 1] = *b"1"; ascii(&UNITS) };
     check("stringOnePlusTwo", || { String::from_static(&LITERAL_4).to_any() + f64_any(0x4000000000000000) }, string_any("12"));
-    static LITERAL_5: StaticString = ascii("2");
+    static LITERAL_5: StaticString = { static UNITS: [u8; 1] = *b"2"; ascii(&UNITS) };
     check("onePlusStringTwo", || { f64_any(0x3ff0000000000000) + String::from_static(&LITERAL_5).to_any() }, string_any("12"));
     check("bigOnePlusBigOne", || { BigInt::from_static(&LITERAL_1).to_any() + BigInt::from_static(&LITERAL_1).to_any() }, bigint_any(2));
     check("bigOnePlusStringTwo", || { BigInt::from_static(&LITERAL_1).to_any() + String::from_static(&LITERAL_5).to_any() }, string_any("12"));
     use nanvm_lib::vm::known_strings::VALUE_OF as LITERAL_6;
-    static LITERAL_7: StaticString = ascii("()=>1");
+    static LITERAL_7: StaticString = { static UNITS: [u8; 5] = *b"()=>1"; ascii(&UNITS) };
     check("ownValueOfPlusOne", || { ({ static VALUE: StaticObject<1> = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_0(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { f64_any(0x3ff0000000000000) } fjs_0 }, length: 0, text: Some(&LITERAL_7) }; StaticObject::new([(&LITERAL_6, StaticAny::function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }) + f64_any(0x3ff0000000000000) }, f64_any(0x4000000000000000));
     use nanvm_lib::vm::known_strings::TO_STRING as LITERAL_8;
-    static LITERAL_9: StaticString = ascii("()=>\"t\"");
-    static LITERAL_10: StaticString = ascii("t");
-    static LITERAL_11: StaticString = ascii("!");
+    static LITERAL_9: StaticString = { static UNITS: [u8; 7] = *b"()=>\"t\""; ascii(&UNITS) };
+    static LITERAL_10: StaticString = { static UNITS: [u8; 1] = *b"t"; ascii(&UNITS) };
+    static LITERAL_11: StaticString = { static UNITS: [u8; 1] = *b"!"; ascii(&UNITS) };
     check("ownBothPlusString", || { ({ static VALUE: StaticObject<2> = { static ITEM_1: StaticFunction = StaticFunction { code: { fn fjs_1(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { String::from_static(&LITERAL_10).to_any() } fjs_1 }, length: 0, text: Some(&LITERAL_9) }; static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_0(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { f64_any(0x3ff0000000000000) } fjs_0 }, length: 0, text: Some(&LITERAL_7) }; StaticObject::new([(&LITERAL_6, StaticAny::function(&ITEM_0)), (&LITERAL_8, StaticAny::function(&ITEM_1))]) }; Object::from_static(&VALUE).to_any() }) + String::from_static(&LITERAL_11).to_any() }, string_any("1!"));
-    static LITERAL_12: StaticString = ascii("a");
-    static LITERAL_13: StaticString = ascii("()=>\"b\"");
-    static LITERAL_14: StaticString = ascii("b");
+    static LITERAL_12: StaticString = { static UNITS: [u8; 1] = *b"a"; ascii(&UNITS) };
+    static LITERAL_13: StaticString = { static UNITS: [u8; 7] = *b"()=>\"b\""; ascii(&UNITS) };
+    static LITERAL_14: StaticString = { static UNITS: [u8; 1] = *b"b"; ascii(&UNITS) };
     check("stringPlusOwnToString", || { String::from_static(&LITERAL_12).to_any() + ({ static VALUE: StaticObject<1> = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_0(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { String::from_static(&LITERAL_14).to_any() } fjs_0 }, length: 0, text: Some(&LITERAL_13) }; StaticObject::new([(&LITERAL_8, StaticAny::function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }) }, string_any("ab"));
-    static LITERAL_15: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000002]);
+    static LITERAL_15: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000002]; bigint(Sign::Positive, &WORDS) };
     check("stringOnePlusBigTwo", || { String::from_static(&LITERAL_4).to_any() + BigInt::from_static(&LITERAL_15).to_any() }, string_any("12"));
     check("emptyArrayPlusOne", || { ({ static VALUE: StaticArray<0> = StaticArray::new([]); Array::from_static(&VALUE).to_any() }) + f64_any(0x3ff0000000000000) }, string_any("1"));
     check("arrayOnePlusTwo", || { ({ static VALUE: StaticArray<1> = StaticArray::new([StaticAny::number(f64::from_bits(0x3ff0000000000000))]); Array::from_static(&VALUE).to_any() }) + f64_any(0x4000000000000000) }, string_any("12"));
     check("emptyObjectPlusOne", || { ({ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }) + f64_any(0x3ff0000000000000) }, string_any("[object Object]1"));
     check_throws("numberPlusBigint", || { f64_any(0x3ff0000000000000) + BigInt::from_static(&LITERAL_1).to_any() });
     check_throws("bigintPlusNumber", || { BigInt::from_static(&LITERAL_1).to_any() + f64_any(0x3ff0000000000000) });
-    static LITERAL_16: StaticString = ascii("()=>undefined");
+    static LITERAL_16: StaticString = { static UNITS: [u8; 13] = *b"()=>undefined"; ascii(&UNITS) };
     check("functionPlusString", || { ({ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Nullish::Undefined.to_any() } fjs_1 }, length: 0, text: Some(&LITERAL_16) }; Function::from_static(&VALUE).to_any() }) + String::from_static(&LITERAL_11).to_any() }, string_any("()=>undefined!"));
     check("onePlusFunction", || { f64_any(0x3ff0000000000000) + ({ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Nullish::Undefined.to_any() } fjs_1 }, length: 0, text: Some(&LITERAL_16) }; Function::from_static(&VALUE).to_any() }) }, string_any("1()=>undefined"));
 }

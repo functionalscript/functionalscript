@@ -9,15 +9,15 @@ use nanvm_lib::vm::{
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn module() -> Any {
-    static LITERAL_0: StaticString = ascii("($0)=>{let $1=0;while((()=>{const $2=$1;return $2<$0;})()){const $3=$1;const $4=$3+1;$1=$4;}return $1;}");
-    static LITERAL_1: StaticString = ascii("($0)=>{let $1=[0,0];while((()=>{const $2=$1;return $2[0]<$0;})()){const $3=$1;const $4=$3[0]+1;const $5=[$4,$3[1]+$4];$1=$5;}return $1;}");
-    static LITERAL_2: StaticString = ascii("($0)=>{let $1=0;while((()=>{const $2=$1;return $2<$0&&$2>=0;})()){const $3=$1;const $4=$3%2===0?$3+1:$3+3;$1=$4;}return $1;}");
-    static LITERAL_3: StaticString = ascii("actual");
-    static LITERAL_4: StaticString = ascii("count");
-    static LITERAL_5: StaticString = ascii("default");
-    static LITERAL_6: StaticString = ascii("lazy");
-    static LITERAL_7: StaticString = ascii("sums");
-    static LITERAL_8: StaticString = ascii("expected");
+    static LITERAL_0: StaticString = { static UNITS: [u8; 103] = *b"($0)=>{let $1=0;while((()=>{const $2=$1;return $2<$0;})()){const $3=$1;const $4=$3+1;$1=$4;}return $1;}"; ascii(&UNITS) };
+    static LITERAL_1: StaticString = { static UNITS: [u8; 136] = *b"($0)=>{let $1=[0,0];while((()=>{const $2=$1;return $2[0]<$0;})()){const $3=$1;const $4=$3[0]+1;const $5=[$4,$3[1]+$4];$1=$5;}return $1;}"; ascii(&UNITS) };
+    static LITERAL_2: StaticString = { static UNITS: [u8; 124] = *b"($0)=>{let $1=0;while((()=>{const $2=$1;return $2<$0&&$2>=0;})()){const $3=$1;const $4=$3%2===0?$3+1:$3+3;$1=$4;}return $1;}"; ascii(&UNITS) };
+    static LITERAL_3: StaticString = { static UNITS: [u8; 6] = *b"actual"; ascii(&UNITS) };
+    static LITERAL_4: StaticString = { static UNITS: [u8; 5] = *b"count"; ascii(&UNITS) };
+    static LITERAL_5: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
+    static LITERAL_6: StaticString = { static UNITS: [u8; 4] = *b"lazy"; ascii(&UNITS) };
+    static LITERAL_7: StaticString = { static UNITS: [u8; 4] = *b"sums"; ascii(&UNITS) };
+    static LITERAL_8: StaticString = { static UNITS: [u8; 8] = *b"expected"; ascii(&UNITS) };
     static FUNCTION_10: StaticFunction = StaticFunction { code: { fn fjs_10(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
         let mut _b3966: Any = f64_any(0x0);
         '_loop8: while ({

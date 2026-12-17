@@ -9,9 +9,9 @@ use nanvm_lib::vm::{
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn module() -> Any {
-    static LITERAL_0: StaticString = ascii("($0,$1)=>$0+$1");
-    static LITERAL_1: StaticString = ascii("default");
-    static LITERAL_2: StaticString = ascii("(...$1)=>[$0.length,$0($1[0],1)]");
+    static LITERAL_0: StaticString = { static UNITS: [u8; 14] = *b"($0,$1)=>$0+$1"; ascii(&UNITS) };
+    static LITERAL_1: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
+    static LITERAL_2: StaticString = { static UNITS: [u8; 32] = *b"(...$1)=>[$0.length,$0($1[0],1)]"; ascii(&UNITS) };
     use nanvm_lib::vm::known_strings::LENGTH as LITERAL_3;
     static FUNCTION_3: StaticFunction = StaticFunction { code: { fn fjs_3(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::argument(_args, 0) + Any::argument(_args, 1) } fjs_3 }, length: 2, text: Some(&LITERAL_0) };
     let _b3: Any = Function::from_static(&FUNCTION_3).to_any();

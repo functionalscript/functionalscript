@@ -14,9 +14,9 @@ const fn utf16(units: &'static [u16]) -> StaticString {
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn module() -> Any {
-    static LITERAL_0: StaticString = ascii("(...$0)=>$0");
-    static LITERAL_1: StaticString = ascii("default");
-    static LITERAL_2: StaticString = utf16(&[97, 55357, 56832]);
+    static LITERAL_0: StaticString = { static UNITS: [u8; 11] = *b"(...$0)=>$0"; ascii(&UNITS) };
+    static LITERAL_1: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
+    static LITERAL_2: StaticString = { static UNITS: [u16; 3] = [97, 55357, 56832]; utf16(&UNITS) };
     use nanvm_lib::vm::known_strings::LENGTH as LITERAL_3;
     static FUNCTION_4: StaticFunction = StaticFunction { code: { fn fjs_4(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
         let _b204: Any = Any::rest(_args, 0).to_any();

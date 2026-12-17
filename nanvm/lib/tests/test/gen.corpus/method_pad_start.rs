@@ -14,24 +14,24 @@ const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
 
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn run() {
-    static LITERAL_0: StaticString = ascii("5");
+    static LITERAL_0: StaticString = { static UNITS: [u8; 1] = *b"5"; ascii(&UNITS) };
     use nanvm_lib::vm::known_strings::ZERO as LITERAL_1;
     check("zeros", || { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::PAD_START).end_call(|| [f64_any(0x4008000000000000), String::from_static(&LITERAL_1).to_any()]) }, string_any("005"));
-    static LITERAL_2: StaticString = ascii("abc");
-    static LITERAL_3: StaticString = ascii("xy");
+    static LITERAL_2: StaticString = { static UNITS: [u8; 3] = *b"abc"; ascii(&UNITS) };
+    static LITERAL_3: StaticString = { static UNITS: [u8; 2] = *b"xy"; ascii(&UNITS) };
     check("cut", || { Any::known_dot(String::from_static(&LITERAL_2).to_any(), &member_functions::PAD_START).end_call(|| [f64_any(0x4020000000000000), String::from_static(&LITERAL_3).to_any()]) }, string_any("xyxyxabc"));
-    static LITERAL_4: StaticString = ascii("a");
+    static LITERAL_4: StaticString = { static UNITS: [u8; 1] = *b"a"; ascii(&UNITS) };
     check("spaces", || { Any::known_dot(String::from_static(&LITERAL_4).to_any(), &member_functions::PAD_START).end_call(|| [f64_any(0x4008000000000000)]) }, string_any("  a"));
     check("undefinedFill", || { Any::known_dot(String::from_static(&LITERAL_4).to_any(), &member_functions::PAD_START).end_call(|| [f64_any(0x4008000000000000), Nullish::Undefined.to_any()]) }, string_any("  a"));
     check("nullFill", || { Any::known_dot(String::from_static(&LITERAL_4).to_any(), &member_functions::PAD_START).end_call(|| [f64_any(0x4008000000000000), Nullish::Null.to_any()]) }, string_any("nua"));
     use nanvm_lib::vm::known_strings::EMPTY as LITERAL_5;
     check("emptyFill", || { Any::known_dot(String::from_static(&LITERAL_4).to_any(), &member_functions::PAD_START).end_call(|| [f64_any(0x4014000000000000), String::from_static(&LITERAL_5).to_any()]) }, string_any("a"));
-    static LITERAL_6: StaticString = ascii("x");
+    static LITERAL_6: StaticString = { static UNITS: [u8; 1] = *b"x"; ascii(&UNITS) };
     check("shorter", || { Any::known_dot(String::from_static(&LITERAL_2).to_any(), &member_functions::PAD_START).end_call(|| [f64_any(0x4000000000000000), String::from_static(&LITERAL_6).to_any()]) }, string_any("abc"));
     check("negative", || { Any::known_dot(String::from_static(&LITERAL_2).to_any(), &member_functions::PAD_START).end_call(|| [f64_any(0xbff0000000000000), String::from_static(&LITERAL_6).to_any()]) }, string_any("abc"));
     check("noArgument", || { Any::known_dot(String::from_static(&LITERAL_2).to_any(), &member_functions::PAD_START).end_call(|| []) }, string_any("abc"));
-    static LITERAL_7: StaticString = ascii("7");
+    static LITERAL_7: StaticString = { static UNITS: [u8; 1] = *b"7"; ascii(&UNITS) };
     check("numberFill", || { Any::known_dot(String::from_static(&LITERAL_7).to_any(), &member_functions::PAD_START).end_call(|| [f64_any(0x4008000000000000), f64_any(0x0)]) }, string_any("007"));
-    static LITERAL_8: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000003]);
+    static LITERAL_8: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000003]; bigint(Sign::Positive, &WORDS) };
     check_throws("bigintLength", || { Any::known_dot(String::from_static(&LITERAL_4).to_any(), &member_functions::PAD_START).end_call(|| [BigInt::from_static(&LITERAL_8).to_any()]) });
 }

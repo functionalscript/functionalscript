@@ -10,16 +10,16 @@ use nanvm_lib::vm::{
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn module() -> Any {
-    static LITERAL_0: StaticString = ascii("unused");
-    static LITERAL_1: StaticString = ascii("($4)=>[$0+$4,$1,$2]");
-    static LITERAL_2: StaticString = ascii("shared");
-    static LITERAL_3: StaticString = ascii("alias");
-    static LITERAL_4: StaticString = ascii("call");
-    static LITERAL_5: StaticString = ascii("again");
-    static LITERAL_6: StaticString = ascii("other");
-    static LITERAL_7: StaticString = ascii("make");
-    static LITERAL_8: StaticString = ascii("($1)=>{const $2=[$1];return ($3)=>{if($3){return [$0,$2,$2];}throw $2;};}");
-    static LITERAL_9: StaticString = ascii("($2)=>{if($2){return [$0,$1,$1];}throw $1;}");
+    static LITERAL_0: StaticString = { static UNITS: [u8; 6] = *b"unused"; ascii(&UNITS) };
+    static LITERAL_1: StaticString = { static UNITS: [u8; 19] = *b"($4)=>[$0+$4,$1,$2]"; ascii(&UNITS) };
+    static LITERAL_2: StaticString = { static UNITS: [u8; 6] = *b"shared"; ascii(&UNITS) };
+    static LITERAL_3: StaticString = { static UNITS: [u8; 5] = *b"alias"; ascii(&UNITS) };
+    static LITERAL_4: StaticString = { static UNITS: [u8; 4] = *b"call"; ascii(&UNITS) };
+    static LITERAL_5: StaticString = { static UNITS: [u8; 5] = *b"again"; ascii(&UNITS) };
+    static LITERAL_6: StaticString = { static UNITS: [u8; 5] = *b"other"; ascii(&UNITS) };
+    static LITERAL_7: StaticString = { static UNITS: [u8; 4] = *b"make"; ascii(&UNITS) };
+    static LITERAL_8: StaticString = { static UNITS: [u8; 73] = *b"($1)=>{const $2=[$1];return ($3)=>{if($3){return [$0,$2,$2];}throw $2;};}"; ascii(&UNITS) };
+    static LITERAL_9: StaticString = { static UNITS: [u8; 43] = *b"($2)=>{if($2){return [$0,$1,$1];}throw $1;}"; ascii(&UNITS) };
     static ARRAY_0: StaticArray<1> = StaticArray::new([StaticAny::number(f64::from_bits(0x4008000000000000))]);
     let _b0: Any = Array::from_static(&ARRAY_0).to_any();
     static OBJECT_1: StaticObject<1> = StaticObject::new([(&LITERAL_0, StaticAny::number(f64::from_bits(0x4022000000000000)))]);

@@ -9,8 +9,8 @@ use nanvm_lib::vm::{
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn module() -> Any {
-    static LITERAL_0: StaticString = ascii("default");
-    static LITERAL_1: StaticString = ascii("(...$0)=>{const $1=[0,0];const $2=$1 instanceof Array?$1:[...$1];const $3=$2[1];const $4=$2[0];const $5=$0[0];const $6=$4+$5;const $7=$3+1;return $5<0?[-$6,$7]:[$6,$7,$5*2];}");
+    static LITERAL_0: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
+    static LITERAL_1: StaticString = { static UNITS: [u8; 174] = *b"(...$0)=>{const $1=[0,0];const $2=$1 instanceof Array?$1:[...$1];const $3=$2[1];const $4=$2[0];const $5=$0[0];const $6=$4+$5;const $7=$3+1;return $5<0?[-$6,$7]:[$6,$7,$5*2];}"; ascii(&UNITS) };
     { static VALUE: StaticObject<1> = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_17(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
         let _b902: Any = Any::rest(_args, 0).to_any();
         let _b0: Any = [f64_any(0x0), f64_any(0x0)].to_array().to_any();

@@ -11,13 +11,13 @@ const fn utf16(units: &'static [u16]) -> StaticString {
 
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn run() {
-    static LITERAL_0: StaticString = ascii("abc");
+    static LITERAL_0: StaticString = { static UNITS: [u8; 3] = *b"abc"; ascii(&UNITS) };
     check("ascii", || { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::TO_WELL_FORMED).end_call(|| []) }, string_any("abc"));
-    static LITERAL_1: StaticString = utf16(&[97, 55357, 56832, 98]);
+    static LITERAL_1: StaticString = { static UNITS: [u16; 4] = [97, 55357, 56832, 98]; utf16(&UNITS) };
     check("pair", || { Any::known_dot(String::from_static(&LITERAL_1).to_any(), &member_functions::TO_WELL_FORMED).end_call(|| []) }, string_any("a😀b"));
-    static LITERAL_2: StaticString = utf16(&[97, 55296, 98, 56320]);
+    static LITERAL_2: StaticString = { static UNITS: [u16; 4] = [97, 55296, 98, 56320]; utf16(&UNITS) };
     check("lone", || { Any::known_dot(String::from_static(&LITERAL_2).to_any(), &member_functions::TO_WELL_FORMED).end_call(|| []) }, string_any("a�b�"));
-    static LITERAL_3: StaticString = utf16(&[56832, 55357]);
+    static LITERAL_3: StaticString = { static UNITS: [u16; 2] = [56832, 55357]; utf16(&UNITS) };
     check("reversedPair", || { Any::known_dot(String::from_static(&LITERAL_3).to_any(), &member_functions::TO_WELL_FORMED).end_call(|| []) }, string_any("��"));
     use nanvm_lib::vm::known_strings::EMPTY as LITERAL_4;
     check("empty", || { Any::known_dot(String::from_static(&LITERAL_4).to_any(), &member_functions::TO_WELL_FORMED).end_call(|| []) }, string_any(""));

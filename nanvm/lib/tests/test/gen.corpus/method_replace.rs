@@ -9,47 +9,47 @@ use nanvm_lib::vm::{
 
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn run() {
-    static LITERAL_0: StaticString = ascii("aXbX");
-    static LITERAL_1: StaticString = ascii("X");
-    static LITERAL_2: StaticString = ascii("-");
+    static LITERAL_0: StaticString = { static UNITS: [u8; 4] = *b"aXbX"; ascii(&UNITS) };
+    static LITERAL_1: StaticString = { static UNITS: [u8; 1] = *b"X"; ascii(&UNITS) };
+    static LITERAL_2: StaticString = { static UNITS: [u8; 1] = *b"-"; ascii(&UNITS) };
     check("first", || { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::REPLACE).end_call(|| [String::from_static(&LITERAL_1).to_any(), String::from_static(&LITERAL_2).to_any()]) }, string_any("a-bX"));
-    static LITERAL_3: StaticString = ascii("ab");
-    static LITERAL_4: StaticString = ascii("z");
+    static LITERAL_3: StaticString = { static UNITS: [u8; 2] = *b"ab"; ascii(&UNITS) };
+    static LITERAL_4: StaticString = { static UNITS: [u8; 1] = *b"z"; ascii(&UNITS) };
     check("none", || { Any::known_dot(String::from_static(&LITERAL_3).to_any(), &member_functions::REPLACE).end_call(|| [String::from_static(&LITERAL_4).to_any(), String::from_static(&LITERAL_2).to_any()]) }, string_any("ab"));
     use nanvm_lib::vm::known_strings::EMPTY as LITERAL_5;
     check("emptyPattern", || { Any::known_dot(String::from_static(&LITERAL_3).to_any(), &member_functions::REPLACE).end_call(|| [String::from_static(&LITERAL_5).to_any(), String::from_static(&LITERAL_2).to_any()]) }, string_any("-ab"));
-    static LITERAL_6: StaticString = ascii("aXb");
-    static LITERAL_7: StaticString = ascii("[$&]");
+    static LITERAL_6: StaticString = { static UNITS: [u8; 3] = *b"aXb"; ascii(&UNITS) };
+    static LITERAL_7: StaticString = { static UNITS: [u8; 4] = *b"[$&]"; ascii(&UNITS) };
     check("match", || { Any::known_dot(String::from_static(&LITERAL_6).to_any(), &member_functions::REPLACE).end_call(|| [String::from_static(&LITERAL_1).to_any(), String::from_static(&LITERAL_7).to_any()]) }, string_any("a[X]b"));
-    static LITERAL_8: StaticString = ascii("$$");
+    static LITERAL_8: StaticString = { static UNITS: [u8; 2] = *b"$$"; ascii(&UNITS) };
     check("dollar", || { Any::known_dot(String::from_static(&LITERAL_6).to_any(), &member_functions::REPLACE).end_call(|| [String::from_static(&LITERAL_1).to_any(), String::from_static(&LITERAL_8).to_any()]) }, string_any("a$b"));
-    static LITERAL_9: StaticString = ascii("$`");
+    static LITERAL_9: StaticString = { static UNITS: [u8; 2] = *b"$`"; ascii(&UNITS) };
     check("before", || { Any::known_dot(String::from_static(&LITERAL_6).to_any(), &member_functions::REPLACE).end_call(|| [String::from_static(&LITERAL_1).to_any(), String::from_static(&LITERAL_9).to_any()]) }, string_any("aab"));
-    static LITERAL_10: StaticString = ascii("$'");
+    static LITERAL_10: StaticString = { static UNITS: [u8; 2] = *b"$'"; ascii(&UNITS) };
     check("after", || { Any::known_dot(String::from_static(&LITERAL_6).to_any(), &member_functions::REPLACE).end_call(|| [String::from_static(&LITERAL_1).to_any(), String::from_static(&LITERAL_10).to_any()]) }, string_any("abb"));
-    static LITERAL_11: StaticString = ascii("$1$<n>$");
+    static LITERAL_11: StaticString = { static UNITS: [u8; 7] = *b"$1$<n>$"; ascii(&UNITS) };
     check("noCaptures", || { Any::known_dot(String::from_static(&LITERAL_6).to_any(), &member_functions::REPLACE).end_call(|| [String::from_static(&LITERAL_1).to_any(), String::from_static(&LITERAL_11).to_any()]) }, string_any("a$1$<n>$b"));
-    static LITERAL_12: StaticString = ascii("(...$0)=>$0");
+    static LITERAL_12: StaticString = { static UNITS: [u8; 11] = *b"(...$0)=>$0"; ascii(&UNITS) };
     check("function", || {
         Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::REPLACE).end_call(|| [String::from_static(&LITERAL_1).to_any(), { static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
             let _b54: Any = Any::rest(_args, 0).to_any();
             _b54.clone()
         } fjs_1 }, length: 0, text: Some(&LITERAL_12) }; Function::from_static(&VALUE).to_any() }])
     }, string_any("aX,1,aXbXbX"));
-    static LITERAL_13: StaticString = ascii("(...$0)=>$0[0]");
+    static LITERAL_13: StaticString = { static UNITS: [u8; 14] = *b"(...$0)=>$0[0]"; ascii(&UNITS) };
     check("functionMatch", || {
         Any::known_dot(String::from_static(&LITERAL_6).to_any(), &member_functions::REPLACE).end_call(|| [String::from_static(&LITERAL_1).to_any(), { static VALUE: StaticFunction = StaticFunction { code: { fn fjs_2(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
             let _b92: Any = Any::rest(_args, 0).to_any();
             _b92.view().dot(Index::Element(0)).to_any()
         } fjs_2 }, length: 0, text: Some(&LITERAL_13) }; Function::from_static(&VALUE).to_any() }])
     }, string_any("aXb"));
-    static LITERAL_14: StaticString = ascii("aundefinedb");
+    static LITERAL_14: StaticString = { static UNITS: [u8; 11] = *b"aundefinedb"; ascii(&UNITS) };
     check("undefinedPattern", || { Any::known_dot(String::from_static(&LITERAL_14).to_any(), &member_functions::REPLACE).end_call(|| [Nullish::Undefined.to_any(), String::from_static(&LITERAL_2).to_any()]) }, string_any("a-b"));
-    static LITERAL_15: StaticString = ascii("a1b");
+    static LITERAL_15: StaticString = { static UNITS: [u8; 3] = *b"a1b"; ascii(&UNITS) };
     check("numberPattern", || { Any::known_dot(String::from_static(&LITERAL_15).to_any(), &member_functions::REPLACE).end_call(|| [f64_any(0x3ff0000000000000), f64_any(0x4000000000000000)]) }, string_any("a2b"));
     check("noReplacement", || { Any::known_dot(String::from_static(&LITERAL_6).to_any(), &member_functions::REPLACE).end_call(|| [String::from_static(&LITERAL_1).to_any()]) }, string_any("aundefinedb"));
-    static LITERAL_16: StaticString = ascii("(...$0)=>$0[0].x");
-    static LITERAL_17: StaticString = ascii("x");
+    static LITERAL_16: StaticString = { static UNITS: [u8; 16] = *b"(...$0)=>$0[0].x"; ascii(&UNITS) };
+    static LITERAL_17: StaticString = { static UNITS: [u8; 1] = *b"x"; ascii(&UNITS) };
     check("undefinedAnswer", || {
         Any::known_dot(String::from_static(&LITERAL_6).to_any(), &member_functions::REPLACE).end_call(|| [String::from_static(&LITERAL_1).to_any(), { static VALUE: StaticFunction = StaticFunction { code: { fn fjs_3(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
             let _b132: Any = Any::rest(_args, 0).to_any();

@@ -9,16 +9,16 @@ use nanvm_lib::vm::{
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn module() -> Any {
-    static LITERAL_0: StaticString = ascii("(function $0($1){return $1<2?1:$1*$0($1-1);})");
-    static LITERAL_1: StaticString = ascii("(function $0(){return $0===$0;})");
-    static LITERAL_2: StaticString = ascii("(function $0($1){return ()=>$1<1?0:$0($1-1)()+1;})");
-    static LITERAL_3: StaticString = ascii("()=>$0<1?0:$1($0-1)()+1");
-    static LITERAL_4: StaticString = ascii("actual");
-    static LITERAL_5: StaticString = ascii("default");
-    static LITERAL_6: StaticString = ascii("($1)=>$1===0||$0($1-1)");
-    static LITERAL_7: StaticString = ascii("($1)=>$1>0&&$0($1-1)");
-    static LITERAL_8: StaticString = ascii("($2)=>$2?$0:$1");
-    static LITERAL_9: StaticString = ascii("expected");
+    static LITERAL_0: StaticString = { static UNITS: [u8; 45] = *b"(function $0($1){return $1<2?1:$1*$0($1-1);})"; ascii(&UNITS) };
+    static LITERAL_1: StaticString = { static UNITS: [u8; 32] = *b"(function $0(){return $0===$0;})"; ascii(&UNITS) };
+    static LITERAL_2: StaticString = { static UNITS: [u8; 50] = *b"(function $0($1){return ()=>$1<1?0:$0($1-1)()+1;})"; ascii(&UNITS) };
+    static LITERAL_3: StaticString = { static UNITS: [u8; 23] = *b"()=>$0<1?0:$1($0-1)()+1"; ascii(&UNITS) };
+    static LITERAL_4: StaticString = { static UNITS: [u8; 6] = *b"actual"; ascii(&UNITS) };
+    static LITERAL_5: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
+    static LITERAL_6: StaticString = { static UNITS: [u8; 22] = *b"($1)=>$1===0||$0($1-1)"; ascii(&UNITS) };
+    static LITERAL_7: StaticString = { static UNITS: [u8; 20] = *b"($1)=>$1>0&&$0($1-1)"; ascii(&UNITS) };
+    static LITERAL_8: StaticString = { static UNITS: [u8; 14] = *b"($2)=>$2?$0:$1"; ascii(&UNITS) };
+    static LITERAL_9: StaticString = { static UNITS: [u8; 8] = *b"expected"; ascii(&UNITS) };
     static FUNCTION_7: StaticFunction = StaticFunction { code: { fn fjs_7(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
         let _descriptor = &FUNCTION_7;
         if Any::lt(Any::argument(_args, 0), f64_any(0x4000000000000000)).view().to_boolean() { f64_any(0x3ff0000000000000) } else { Any::argument(_args, 0) * Function::from_static(_descriptor).to_any().view().call_args(Values::new(&[(Any::argument(_args, 0) - f64_any(0x3ff0000000000000)).view()])) }

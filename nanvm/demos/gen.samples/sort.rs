@@ -16,31 +16,31 @@ const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn module() -> Any {
-    static LITERAL_0: StaticString = ascii("(function $1($2,$3){if($2===1){return [[$3],$0($3)];}else{const $4=$2>>1;const $5=$1($4,$3);const $6=$5 instanceof Array?$5:[...$5];const $7=$6[0];const $8=$6[1];const $9=$1($2-$4,$8);const $10=$9 instanceof Array?$9:[...$9];return [[...$7,...$10[0]],$10[1]];}})");
-    static LITERAL_1: StaticString = ascii("(function $0($1){if($1.length<2){return $1;}else{const $2=$1[Number($1.length>>1)];return [...$0($1.filter(($3)=>$3<$2)),...$1.filter(($4)=>$4===$2),...$0($1.filter(($5)=>$5>$2))];}})");
+    static LITERAL_0: StaticString = { static UNITS: [u8; 262] = *b"(function $1($2,$3){if($2===1){return [[$3],$0($3)];}else{const $4=$2>>1;const $5=$1($4,$3);const $6=$5 instanceof Array?$5:[...$5];const $7=$6[0];const $8=$6[1];const $9=$1($2-$4,$8);const $10=$9 instanceof Array?$9:[...$9];return [[...$7,...$10[0]],$10[1]];}})"; ascii(&UNITS) };
+    static LITERAL_1: StaticString = { static UNITS: [u8; 183] = *b"(function $0($1){if($1.length<2){return $1;}else{const $2=$1[Number($1.length>>1)];return [...$0($1.filter(($3)=>$3<$2)),...$1.filter(($4)=>$4===$2),...$0($1.filter(($5)=>$5>$2))];}})"; ascii(&UNITS) };
     use nanvm_lib::vm::known_strings::LENGTH as LITERAL_2;
-    static LITERAL_3: StaticString = ascii("($1)=>$1<$0");
-    static LITERAL_4: StaticString = ascii("($1)=>$1===$0");
-    static LITERAL_5: StaticString = ascii("($1)=>$1>$0");
-    static LITERAL_6: StaticString = ascii("default");
-    static LITERAL_7: StaticString = ascii("()=>{return {\"command\":\"write\",\"payload\":[\"stdout\",$1($2($3((()=>{const $4=$0(100000,1);return $4 instanceof Array?$4:[...$4];})()[0])))],\"continuation\":()=>()=>[\"ok\",undefined]};}");
-    static LITERAL_8: StaticString = ascii("command");
-    static LITERAL_9: StaticString = ascii("write");
-    static LITERAL_10: StaticString = ascii("payload");
-    static LITERAL_11: StaticString = ascii("stdout");
-    static LITERAL_12: StaticString = ascii("($1,$2)=>$2===0||$0[Number($2-1)]<=$1");
-    static LITERAL_13: StaticString = ascii("sorted ");
-    static LITERAL_14: StaticString = ascii(" integers: smallest ");
-    static LITERAL_15: StaticString = ascii(", largest ");
-    static LITERAL_16: StaticString = ascii("\n");
-    static LITERAL_17: StaticString = ascii("not sorted\n");
-    static LITERAL_18: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000001]);
-    static LITERAL_19: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000002]);
-    static LITERAL_20: StaticBigInt = bigint(Sign::Positive, &[]);
-    static LITERAL_21: StaticString = ascii("continuation");
-    static LITERAL_22: StaticString = ascii("()=>()=>[\"ok\",undefined]");
-    static LITERAL_23: StaticString = ascii("()=>[\"ok\",undefined]");
-    static LITERAL_24: StaticString = ascii("ok");
+    static LITERAL_3: StaticString = { static UNITS: [u8; 11] = *b"($1)=>$1<$0"; ascii(&UNITS) };
+    static LITERAL_4: StaticString = { static UNITS: [u8; 13] = *b"($1)=>$1===$0"; ascii(&UNITS) };
+    static LITERAL_5: StaticString = { static UNITS: [u8; 11] = *b"($1)=>$1>$0"; ascii(&UNITS) };
+    static LITERAL_6: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
+    static LITERAL_7: StaticString = { static UNITS: [u8; 180] = *b"()=>{return {\"command\":\"write\",\"payload\":[\"stdout\",$1($2($3((()=>{const $4=$0(100000,1);return $4 instanceof Array?$4:[...$4];})()[0])))],\"continuation\":()=>()=>[\"ok\",undefined]};}"; ascii(&UNITS) };
+    static LITERAL_8: StaticString = { static UNITS: [u8; 7] = *b"command"; ascii(&UNITS) };
+    static LITERAL_9: StaticString = { static UNITS: [u8; 5] = *b"write"; ascii(&UNITS) };
+    static LITERAL_10: StaticString = { static UNITS: [u8; 7] = *b"payload"; ascii(&UNITS) };
+    static LITERAL_11: StaticString = { static UNITS: [u8; 6] = *b"stdout"; ascii(&UNITS) };
+    static LITERAL_12: StaticString = { static UNITS: [u8; 37] = *b"($1,$2)=>$2===0||$0[Number($2-1)]<=$1"; ascii(&UNITS) };
+    static LITERAL_13: StaticString = { static UNITS: [u8; 7] = *b"sorted "; ascii(&UNITS) };
+    static LITERAL_14: StaticString = { static UNITS: [u8; 20] = *b" integers: smallest "; ascii(&UNITS) };
+    static LITERAL_15: StaticString = { static UNITS: [u8; 10] = *b", largest "; ascii(&UNITS) };
+    static LITERAL_16: StaticString = { static UNITS: [u8; 1] = *b"\n"; ascii(&UNITS) };
+    static LITERAL_17: StaticString = { static UNITS: [u8; 11] = *b"not sorted\n"; ascii(&UNITS) };
+    static LITERAL_18: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000001]; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_19: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000002]; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_20: StaticBigInt = { static WORDS: [u64; 0] = []; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_21: StaticString = { static UNITS: [u8; 12] = *b"continuation"; ascii(&UNITS) };
+    static LITERAL_22: StaticString = { static UNITS: [u8; 24] = *b"()=>()=>[\"ok\",undefined]"; ascii(&UNITS) };
+    static LITERAL_23: StaticString = { static UNITS: [u8; 20] = *b"()=>[\"ok\",undefined]"; ascii(&UNITS) };
+    static LITERAL_24: StaticString = { static UNITS: [u8; 2] = *b"ok"; ascii(&UNITS) };
     static FUNCTION_30: StaticFunction = StaticFunction { code: { fn fjs_30(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
         let _descriptor = &FUNCTION_30;
         if Any::view_argument(_args, 0).strict_eq(f64_any(0x3ff0000000000000).view()) { [[Any::argument(_args, 1)].to_array().to_any(), (Any::argument(_args, 1) * f64_any(0x40e791e000000000)) % f64_any(0x41dfffffffc00000)].to_array().to_any() } else {

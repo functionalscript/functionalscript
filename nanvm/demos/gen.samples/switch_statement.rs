@@ -9,14 +9,14 @@ use nanvm_lib::vm::{
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn module() -> Any {
-    static LITERAL_0: StaticString = ascii("array");
+    static LITERAL_0: StaticString = { static UNITS: [u8; 5] = *b"array"; ascii(&UNITS) };
     use nanvm_lib::vm::known_strings::OBJECT as LITERAL_1;
     use nanvm_lib::vm::known_strings::STRING as LITERAL_2;
-    static LITERAL_3: StaticString = ascii("default");
-    static LITERAL_4: StaticString = ascii("(...$1)=>{const $2=$0[Number($1[0])];if($2===\"array\"||$2===\"object\"){return \"container\";}if($2===\"string\"){return \"text\";}throw [\"unknown\",$1[0]];}");
-    static LITERAL_5: StaticString = ascii("container");
-    static LITERAL_6: StaticString = ascii("text");
-    static LITERAL_7: StaticString = ascii("unknown");
+    static LITERAL_3: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
+    static LITERAL_4: StaticString = { static UNITS: [u8; 147] = *b"(...$1)=>{const $2=$0[Number($1[0])];if($2===\"array\"||$2===\"object\"){return \"container\";}if($2===\"string\"){return \"text\";}throw [\"unknown\",$1[0]];}"; ascii(&UNITS) };
+    static LITERAL_5: StaticString = { static UNITS: [u8; 9] = *b"container"; ascii(&UNITS) };
+    static LITERAL_6: StaticString = { static UNITS: [u8; 4] = *b"text"; ascii(&UNITS) };
+    static LITERAL_7: StaticString = { static UNITS: [u8; 7] = *b"unknown"; ascii(&UNITS) };
     static ARRAY_0: StaticArray<3> = StaticArray::new([StaticAny::string(&LITERAL_0), StaticAny::string(&LITERAL_1), StaticAny::string(&LITERAL_2)]);
     let _b0: Any = Array::from_static(&ARRAY_0).to_any();
     { static VALUE: StaticObject<1> = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_15(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {

@@ -11,9 +11,9 @@ use nanvm_lib::vm::{
 #[allow(unused_variables)]
 pub fn module() -> Any {
     let array_map_body: Any = nanvm_lib::vm::unstable::array_map_body();
-    static LITERAL_0: StaticString = ascii("function entries() { [native code] }");
-    static LITERAL_1: StaticString = ascii("($0)=>($0 instanceof Array?$0:[...$0])[0]");
-    static LITERAL_2: StaticString = ascii("function keys() { [native code] }");
+    static LITERAL_0: StaticString = { static UNITS: [u8; 36] = *b"function entries() { [native code] }"; ascii(&UNITS) };
+    static LITERAL_1: StaticString = { static UNITS: [u8; 41] = *b"($0)=>($0 instanceof Array?$0:[...$0])[0]"; ascii(&UNITS) };
+    static LITERAL_2: StaticString = { static UNITS: [u8; 33] = *b"function keys() { [native code] }"; ascii(&UNITS) };
     let (runtime, builtin_object_keys) = {
         let _b64: Any = Function::function_with_text({ fn object_entries(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::entries(Any::argument(_args, 0)) } object_entries }, 1, [], Some(String::from_static(&LITERAL_0))).to_any();
         static FUNCTION_70: StaticFunction = StaticFunction { code: { fn fjs_70(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { (if Any::view_argument(_args, 0).instanceof_(Constructor::Array).view().to_boolean() { Any::argument(_args, 0) } else { spread_array([spread_item(Any::argument(_args, 0))]) }).view().dot_index(Index::Element(0)).end() } fjs_70 }, length: 1, text: Some(&LITERAL_1) };
@@ -23,7 +23,7 @@ pub fn module() -> Any {
             _frame.view(0).call_args(Values::new(&[_frame.view(1).call_args(Values::new(&[Any::view_argument(_args, 0)])).view(), _frame.view(2)]))
         } fjs_77 }, 1, [array_map_body.clone(), _b64.clone(), _b70.clone()], Some(String::from_static(&LITERAL_2))).to_any(),)
     };
-    static LITERAL_3: StaticString = ascii("default");
+    static LITERAL_3: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
     let _b0: Any = builtin_object_keys.clone();
     [(String::from_static(&LITERAL_3), _b0.view().call_args(Values::new(&[Nullish::Undefined.to_any().view()])))].to_object().to_any()
 }

@@ -13,8 +13,8 @@ use nanvm_lib::vm::{
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 #[allow(unused_variables)]
 pub fn module() -> Any {
-    static LITERAL_0: StaticString = ascii("tryFold");
-    static LITERAL_1: StaticString = ascii("($0,$1,$2,$3)=>{const $4=$2 instanceof Array?$2:[...$2];const $5=$3;const $6=0;let $7=$5;let $8=$6;let $9=undefined;L0:while(true){const $10=$7;const $11=$8;if($11<$4.length){const $12=$0($4[Number($11)],$10);if($12[0]){const $13=$12[1];$9=$13;break L0;}else{const $14=$12[1];const $15=$11+1;$7=$14;$8=$15;continue L0;}}else{const $16=$1($10);$9=$16;break L0;}}const $17=$9;return $17;}");
+    static LITERAL_0: StaticString = { static UNITS: [u8; 7] = *b"tryFold"; ascii(&UNITS) };
+    static LITERAL_1: StaticString = { static UNITS: [u8; 386] = *b"($0,$1,$2,$3)=>{const $4=$2 instanceof Array?$2:[...$2];const $5=$3;const $6=0;let $7=$5;let $8=$6;let $9=undefined;L0:while(true){const $10=$7;const $11=$8;if($11<$4.length){const $12=$0($4[Number($11)],$10);if($12[0]){const $13=$12[1];$9=$13;break L0;}else{const $14=$12[1];const $15=$11+1;$7=$14;$8=$15;continue L0;}}else{const $16=$1($10);$9=$16;break L0;}}const $17=$9;return $17;}"; ascii(&UNITS) };
     use nanvm_lib::vm::known_strings::LENGTH as LITERAL_2;
     let runtime: Any = {
         { static VALUE: StaticObject<1> = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_28(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
@@ -50,18 +50,18 @@ pub fn module() -> Any {
             _b1599
         } fjs_28 }, length: 4, text: Some(&LITERAL_1) }; StaticObject::new([(&LITERAL_0, StaticAny::function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }
     };
-    static LITERAL_3: StaticString = ascii("($0)=>{const $1=($0 instanceof Array?$0:[...$0]).slice(1);return ()=>$1;}");
-    static LITERAL_4: StaticString = ascii("()=>$0");
-    static LITERAL_5: StaticString = ascii("($0,$1,$2)=>{const $3=$2[0];if($0){const $4=$1 instanceof Array?$1:[...$1];const $5=$4[0];const $6=$4.slice(1);return [false,[[...$3,()=>[$5,$6]]]];}return [true,[$3]];}");
-    static LITERAL_6: StaticString = ascii("()=>[$0,$1]");
-    static LITERAL_7: StaticString = ascii("($0,$1,$2)=>{const $3=$2[0];if($0){const $4=$1 instanceof Array?$1:[...$1];const $5=$4[0];const $6=$5===undefined?0:$5;return [false,[$3+($6+$4.slice(1).length)]];}return [true,[$3]];}");
-    static LITERAL_8: StaticString = ascii("(function $0($1){const $2=$1 instanceof Array?$1:[...$1];const $3=$2[0];const $4=$3===undefined?9:$3;const $5=$2.slice(1);return [$0.length,$4,$5];})");
-    static LITERAL_9: StaticString = ascii("actual");
-    static LITERAL_10: StaticString = ascii("($1,$2)=>$0(true,$1,$2)");
-    static LITERAL_11: StaticString = ascii("($1)=>$0(false,undefined,$1)[1]");
-    static LITERAL_12: StaticString = ascii("default");
-    static LITERAL_13: StaticString = ascii("($0)=>$0()");
-    static LITERAL_14: StaticString = ascii("expected");
+    static LITERAL_3: StaticString = { static UNITS: [u8; 73] = *b"($0)=>{const $1=($0 instanceof Array?$0:[...$0]).slice(1);return ()=>$1;}"; ascii(&UNITS) };
+    static LITERAL_4: StaticString = { static UNITS: [u8; 6] = *b"()=>$0"; ascii(&UNITS) };
+    static LITERAL_5: StaticString = { static UNITS: [u8; 169] = *b"($0,$1,$2)=>{const $3=$2[0];if($0){const $4=$1 instanceof Array?$1:[...$1];const $5=$4[0];const $6=$4.slice(1);return [false,[[...$3,()=>[$5,$6]]]];}return [true,[$3]];}"; ascii(&UNITS) };
+    static LITERAL_6: StaticString = { static UNITS: [u8; 11] = *b"()=>[$0,$1]"; ascii(&UNITS) };
+    static LITERAL_7: StaticString = { static UNITS: [u8; 184] = *b"($0,$1,$2)=>{const $3=$2[0];if($0){const $4=$1 instanceof Array?$1:[...$1];const $5=$4[0];const $6=$5===undefined?0:$5;return [false,[$3+($6+$4.slice(1).length)]];}return [true,[$3]];}"; ascii(&UNITS) };
+    static LITERAL_8: StaticString = { static UNITS: [u8; 149] = *b"(function $0($1){const $2=$1 instanceof Array?$1:[...$1];const $3=$2[0];const $4=$3===undefined?9:$3;const $5=$2.slice(1);return [$0.length,$4,$5];})"; ascii(&UNITS) };
+    static LITERAL_9: StaticString = { static UNITS: [u8; 6] = *b"actual"; ascii(&UNITS) };
+    static LITERAL_10: StaticString = { static UNITS: [u8; 23] = *b"($1,$2)=>$0(true,$1,$2)"; ascii(&UNITS) };
+    static LITERAL_11: StaticString = { static UNITS: [u8; 31] = *b"($1)=>$0(false,undefined,$1)[1]"; ascii(&UNITS) };
+    static LITERAL_12: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
+    static LITERAL_13: StaticString = { static UNITS: [u8; 10] = *b"($0)=>$0()"; ascii(&UNITS) };
+    static LITERAL_14: StaticString = { static UNITS: [u8; 8] = *b"expected"; ascii(&UNITS) };
     static FUNCTION_7: StaticFunction = StaticFunction { code: { fn fjs_7(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
         let _b4: Any = Any::known_dot(if Any::view_argument(_args, 0).instanceof_(Constructor::Array).view().to_boolean() { Any::argument(_args, 0) } else { spread_array([spread_item(Any::argument(_args, 0))]) }, &member_functions::SLICE).end_call(|| [f64_any(0x3ff0000000000000)]);
         Function::function_with_text({ fn fjs_6(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {

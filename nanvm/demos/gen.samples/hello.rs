@@ -14,16 +14,16 @@ const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn module() -> Any {
-    static LITERAL_0: StaticString = ascii("default");
-    static LITERAL_1: StaticString = ascii("()=>{return {\"command\":\"write\",\"payload\":[\"stdout\",-18412322765356148968355179291658n],\"continuation\":()=>()=>[\"ok\",undefined]};}");
-    static LITERAL_2: StaticString = ascii("command");
-    static LITERAL_3: StaticString = ascii("write");
-    static LITERAL_4: StaticString = ascii("payload");
-    static LITERAL_5: StaticString = ascii("stdout");
-    static LITERAL_6: StaticBigInt = bigint(Sign::Negative, &[0x2c20776f726c640a, 0x000000e8656c6c6f]);
-    static LITERAL_7: StaticString = ascii("continuation");
-    static LITERAL_8: StaticString = ascii("()=>()=>[\"ok\",undefined]");
-    static LITERAL_9: StaticString = ascii("()=>[\"ok\",undefined]");
-    static LITERAL_10: StaticString = ascii("ok");
+    static LITERAL_0: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
+    static LITERAL_1: StaticString = { static UNITS: [u8; 129] = *b"()=>{return {\"command\":\"write\",\"payload\":[\"stdout\",-18412322765356148968355179291658n],\"continuation\":()=>()=>[\"ok\",undefined]};}"; ascii(&UNITS) };
+    static LITERAL_2: StaticString = { static UNITS: [u8; 7] = *b"command"; ascii(&UNITS) };
+    static LITERAL_3: StaticString = { static UNITS: [u8; 5] = *b"write"; ascii(&UNITS) };
+    static LITERAL_4: StaticString = { static UNITS: [u8; 7] = *b"payload"; ascii(&UNITS) };
+    static LITERAL_5: StaticString = { static UNITS: [u8; 6] = *b"stdout"; ascii(&UNITS) };
+    static LITERAL_6: StaticBigInt = { static WORDS: [u64; 2] = [0x2c20776f726c640a, 0x000000e8656c6c6f]; bigint(Sign::Negative, &WORDS) };
+    static LITERAL_7: StaticString = { static UNITS: [u8; 12] = *b"continuation"; ascii(&UNITS) };
+    static LITERAL_8: StaticString = { static UNITS: [u8; 24] = *b"()=>()=>[\"ok\",undefined]"; ascii(&UNITS) };
+    static LITERAL_9: StaticString = { static UNITS: [u8; 20] = *b"()=>[\"ok\",undefined]"; ascii(&UNITS) };
+    static LITERAL_10: StaticString = { static UNITS: [u8; 2] = *b"ok"; ascii(&UNITS) };
     { static VALUE: StaticObject<1> = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_6(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { [(String::from_static(&LITERAL_2), String::from_static(&LITERAL_3).to_any()), (String::from_static(&LITERAL_4), [String::from_static(&LITERAL_5).to_any(), BigInt::from_static(&LITERAL_6).to_any()].to_array().to_any()), (String::from_static(&LITERAL_7), Function::function_with_text({ fn fjs_4(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Function::function_with_text({ fn fjs_3(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { [String::from_static(&LITERAL_10).to_any(), Nullish::Undefined.to_any()].to_array().to_any() } fjs_3 }, 0, [], Some(String::from_static(&LITERAL_9))).to_any() } fjs_4 }, 0, [], Some(String::from_static(&LITERAL_8))).to_any())].to_object().to_any() } fjs_6 }, length: 0, text: Some(&LITERAL_1) }; StaticObject::new([(&LITERAL_0, StaticAny::function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }
 }

@@ -10,26 +10,26 @@ use nanvm_lib::vm::{
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn module() -> Any {
-    static LITERAL_0: StaticString = ascii("($0,$1)=>{const $2=Object.getOwnPropertyDescriptor($0,$1);return $2?.enumerable?$2.value:undefined;}");
-    static LITERAL_1: StaticString = ascii("x");
+    static LITERAL_0: StaticString = { static UNITS: [u8; 100] = *b"($0,$1)=>{const $2=Object.getOwnPropertyDescriptor($0,$1);return $2?.enumerable?$2.value:undefined;}"; ascii(&UNITS) };
+    static LITERAL_1: StaticString = { static UNITS: [u8; 1] = *b"x"; ascii(&UNITS) };
     use nanvm_lib::vm::known_strings::LENGTH as LITERAL_2;
-    static LITERAL_3: StaticString = ascii("u");
-    static LITERAL_4: StaticString = ascii("($0,$1)=>{const $2=Object.getOwnPropertyDescriptor($0,$1);return $2?.enumerable===true;}");
-    static LITERAL_5: StaticString = ascii("y");
-    static LITERAL_6: StaticString = ascii("1");
-    static LITERAL_7: StaticString = ascii("01");
-    static LITERAL_8: StaticString = ascii("ab");
+    static LITERAL_3: StaticString = { static UNITS: [u8; 1] = *b"u"; ascii(&UNITS) };
+    static LITERAL_4: StaticString = { static UNITS: [u8; 88] = *b"($0,$1)=>{const $2=Object.getOwnPropertyDescriptor($0,$1);return $2?.enumerable===true;}"; ascii(&UNITS) };
+    static LITERAL_5: StaticString = { static UNITS: [u8; 1] = *b"y"; ascii(&UNITS) };
+    static LITERAL_6: StaticString = { static UNITS: [u8; 1] = *b"1"; ascii(&UNITS) };
+    static LITERAL_7: StaticString = { static UNITS: [u8; 2] = *b"01"; ascii(&UNITS) };
+    static LITERAL_8: StaticString = { static UNITS: [u8; 2] = *b"ab"; ascii(&UNITS) };
     use nanvm_lib::vm::known_strings::OBJECT_TEXT as LITERAL_9;
-    static LITERAL_10: StaticString = ascii("($2)=>$0($1,$2)");
-    static LITERAL_11: StaticString = ascii("z");
-    static LITERAL_12: StaticString = ascii("(...$0)=>(...$1)=>$0[0]+$1[0]");
-    static LITERAL_13: StaticString = ascii("(...$1)=>$0[0]+$1[0]");
-    static LITERAL_14: StaticString = ascii("()=>1");
-    static LITERAL_15: StaticString = ascii("default");
-    static LITERAL_16: StaticString = ascii("!");
-    static LITERAL_17: StaticString = ascii("|");
-    static LITERAL_18: StaticString = ascii("()=>2");
-    static LITERAL_19: StaticString = ascii("inc");
+    static LITERAL_10: StaticString = { static UNITS: [u8; 15] = *b"($2)=>$0($1,$2)"; ascii(&UNITS) };
+    static LITERAL_11: StaticString = { static UNITS: [u8; 1] = *b"z"; ascii(&UNITS) };
+    static LITERAL_12: StaticString = { static UNITS: [u8; 29] = *b"(...$0)=>(...$1)=>$0[0]+$1[0]"; ascii(&UNITS) };
+    static LITERAL_13: StaticString = { static UNITS: [u8; 20] = *b"(...$1)=>$0[0]+$1[0]"; ascii(&UNITS) };
+    static LITERAL_14: StaticString = { static UNITS: [u8; 5] = *b"()=>1"; ascii(&UNITS) };
+    static LITERAL_15: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
+    static LITERAL_16: StaticString = { static UNITS: [u8; 1] = *b"!"; ascii(&UNITS) };
+    static LITERAL_17: StaticString = { static UNITS: [u8; 1] = *b"|"; ascii(&UNITS) };
+    static LITERAL_18: StaticString = { static UNITS: [u8; 5] = *b"()=>2"; ascii(&UNITS) };
+    static LITERAL_19: StaticString = { static UNITS: [u8; 3] = *b"inc"; ascii(&UNITS) };
     let _b0: Any = Function::function_with_text({ fn entry(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::entry(Any::argument(_args, 0), Any::argument(_args, 1)) } entry }, 2, [], Some(String::from_static(&LITERAL_0))).to_any();
     static OBJECT_2: StaticObject<3> = StaticObject::new([(&LITERAL_1, StaticAny::number(f64::from_bits(0x3ff0000000000000))), (&LITERAL_2, StaticAny::number(f64::from_bits(0x4008000000000000))), (&LITERAL_3, StaticAny::nullish(Nullish::Undefined))]);
     let _b2: Any = Object::from_static(&OBJECT_2).to_any();

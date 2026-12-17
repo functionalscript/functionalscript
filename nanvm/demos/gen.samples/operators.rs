@@ -9,10 +9,10 @@ use nanvm_lib::vm::{
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn module() -> Any {
-    static LITERAL_0: StaticString = ascii("default");
-    static LITERAL_1: StaticString = ascii("(...$0)=>[$0[0]+2*3,7%$0[0],2**$0[0],~$0[0],!$0[0],typeof $0[0],$0[0]>1?\"big\":\"small\"]");
-    static LITERAL_2: StaticString = ascii("big");
-    static LITERAL_3: StaticString = ascii("small");
+    static LITERAL_0: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
+    static LITERAL_1: StaticString = { static UNITS: [u8; 86] = *b"(...$0)=>[$0[0]+2*3,7%$0[0],2**$0[0],~$0[0],!$0[0],typeof $0[0],$0[0]>1?\"big\":\"small\"]"; ascii(&UNITS) };
+    static LITERAL_2: StaticString = { static UNITS: [u8; 3] = *b"big"; ascii(&UNITS) };
+    static LITERAL_3: StaticString = { static UNITS: [u8; 5] = *b"small"; ascii(&UNITS) };
     { static VALUE: StaticObject<1> = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_18(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
         let _b972: Any = Any::rest(_args, 0).to_any();
         [_b972.view().dot(Index::Element(0)).to_any() + (f64_any(0x4000000000000000) * f64_any(0x4008000000000000)), f64_any(0x401c000000000000) % _b972.view().dot(Index::Element(0)).to_any(), Any::pow(f64_any(0x4000000000000000), _b972.view().dot(Index::Element(0)).to_any()), Any::bitwise_not(_b972.view().dot(Index::Element(0)).to_any()), core::ops::Not::not(_b972.view().dot(Index::Element(0))), _b972.view().dot(Index::Element(0)).typeof_(), if Any::gt(_b972.view().dot(Index::Element(0)).to_any(), f64_any(0x3ff0000000000000)).view().to_boolean() { String::from_static(&LITERAL_2).to_any() } else { String::from_static(&LITERAL_3).to_any() }].to_array().to_any()
