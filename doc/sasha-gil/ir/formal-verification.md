@@ -1,0 +1,272 @@
+# Formal semantics and verification of the FJS-to-WASM compiler
+
+Investigation, 2026-12-17. Nothing here is decided; the decisions are at
+the [end](#decisions-for-the-owner). Source snapshot: main `7dc520fc`.
+
+The question (Sasha, 2026-12-17): the compiler-through-WASM runs keep
+refusing valid FJS because of ad hoc decisions in the WASM backend. How
+hard would it be to formalize the semantics of FJS and of the IR, and
+then verify the compiler formally? Is there a formal semantics of WASM?
+
+## Short answer
+
+1. **WASM is the best-formalized part of the stack.** Its specification
+   has been written in formal notation since 1.0, it is mechanized in
+   Isabelle/HOL and in Rocq (Coq), there is a verified interpreter used as
+   a fuzzing oracle for Wasmtime, a separation logic over it, and since
+   2025 the official spec is generated from SpecTec, which also emits Rocq
+   definitions. We would never write our own WASM semantics.
+2. **A CompCert- or CakeML-style proof of FJS → IR → WASM is years of
+   work**, and most of the cost is not WASM but FJS (a JavaScript subset
+   with IEEE and fdlibm numbers, UTF-16 strings, key order,
+   `toPropertyKey`, bigints, exceptions, identity rules) and the IR's heap,
+   ownership and runtime modules. Rough order: 3 to 6 person-years by
+   specialists, and every change of the compiler afterwards also changes
+   proofs. While the IR and the lowering are still being designed, that
+   cost is paid many times.
+3. **A full correctness proof would not fix the refusals.** A verified
+   compiler proves *soundness*: if it accepts a program, the output means
+   the same. A compiler that refuses everything is trivially sound, and
+   our [principles](../../../spec/principles/README.md) already allow it:
+   "missing support may be refused". The refusals Sasha sees are a
+   failure of **completeness** (totality on a declared fragment), which
+   CompCert-style proofs do not address. Completeness is mostly an
+   *architecture* property: every construct needs a lowering that always
+   applies, and specializations must fall back instead of refusing.
+4. **Recommended:** a staged path whose first stages are cheap and attack
+   completeness directly: a written fragment that the compiler must
+   accept, a refusal inventory, declarative lowering rules with a generic
+   rule per construct, an executable IR reference interpreter for
+   three-way differential testing, and translation validation. Mechanized
+   proofs (IR type and ownership soundness first) come later, and only for
+   parts that have stopped moving.
+
+## Why the backend refuses valid code
+
+The memory of the 2026-12-16/17 runs lists the refusals that stopped the
+compiler-through-WASM runs; each was a specialization that had no
+fallback:
+
+| Refusal | Cause | What a total design would do |
+| --- | --- | --- |
+| `#f3307` structEq frame stack of three record shapes in a loop parameter of `any` | a record kept as a literal (a frame) where `any` was needed | box the record as its object (generic rule); keep frames only where a check proves no `any` use |
+| `#f5353` record literal through an inlined call, non-pure argument | identity guard on a temporary that is read once | generic: materialize the object; the identity question belongs to the [execution model](../../../fjs/edag/execution-models.md), not to a guard in the lowering |
+| `#f4434` number key `{ 0: '0', ... }` | WASM object builder kept literal order, JS puts index keys first | one semantics of key order in the runtime (done on branch `-keyorder`) |
+| `#f4411` computed key | form not yet lowered | `toPropertyKey` then the generic object builder |
+| `#f3338` `**` | operator not in the slice | L1 body of the operator (done) |
+| `#h78` takes 5 arguments, not 4; `#h78` loop param is bool, not any | arity and representation mismatches between specialized paths | one calling convention for the generic path; representation changes only by explicit coercion rules |
+
+At `7dc520fc`, `fjs/ir/from_fast/module.f.js` (129 KB) has 65
+occurrences of `refuse`, `refused` or `refuses` (code and comments) and
+`fjs/ir/check/module.f.js` (127 KB) 12. The lowering is a set of special cases written in code. What it
+promises is nowhere stated as rules, so a refusal cannot be classified
+as "outside the language", "not built yet" or "a guard too conservative"
+without reading the code that raised it.
+
+This is the problem formalization helps with most, and cheaply: once the
+lowering is a list of rules, *totality* (some rule applies to every
+well-formed term of the fragment) can be checked rule by rule, on paper
+first and later mechanically.
+
+## What exists
+
+### WebAssembly
+
+| Work | What it is | Use to us |
+| --- | --- | --- |
+| The spec itself (Haas et al., PLDI 2017) | WASM's validation and execution are defined in formal notation in the official spec since 1.0 | the reference for any WASM-level argument |
+| WasmCert-Isabelle (Watt, CPP 2018) and WasmCert-Coq (Watt et al., FM 2021, "Two mechanisations of WebAssembly 1.0") | full mechanizations of Wasm 1.0 with type soundness | the semantics a proof would target |
+| WasmCert-Coq for Wasm 2.0 (Rao et al., TOPLAS/thesis 2025) | Wasm 2.0 in Rocq, with a "progressful" interpreter certified by dependent types, extracted and fully conformant; found errors in the spec | our baseline is WASM 2.0, so this is the version we would target |
+| WasmRef-Isabelle (Watt et al., PLDI 2023) | a verified monadic interpreter, adopted as a fuzzing oracle for Wasmtime | an oracle for running our output in differential tests, without trusting V8 |
+| Iris-Wasm (Rao, Georges et al., PLDI 2023) | higher-order separation logic for Wasm in Rocq/Iris | the natural tool for proving the runtime modules (Heap, Containers) correct at the WASM level |
+| KWasm (Runtime Verification) | an executable semantics of Wasm in the K framework | symbolic execution; less relevant than the Rocq line |
+| SpecTec (Youn et al., PLDI 2024; adopted by the Wasm CG, announced 2025-03-27) | a DSL in which the Wasm 3.0 spec is written; generates the spec document, an interpreter and Rocq definitions | the future-proof source of a mechanized semantics; its Rocq backend has type soundness for 1.0 and 2.0, the full 3.0 is in progress |
+
+I found no mature Lean 4 mechanization of WASM (December 2026). The
+SpecTec papers list Lean among planned backends.
+
+### Verified compilers
+
+| Work | Prover | Scope | Relevance |
+| --- | --- | --- | --- |
+| CompCert (Leroy, 2006 onward) | Rocq | C → assembly, about ten passes; some passes (register allocation) are unverified but checked by a verified *validator* | the model of "verified pipeline + validators"; Csmith (Yang et al., PLDI 2011) found no wrong-code bugs in its verified parts |
+| CakeML (Kumar et al., POPL 2014; Tan et al., JFP 2019) | HOL4 | an ML to five machine targets, with a verified GC and bignums, bootstrapped | shows the full cost: a decade, many people |
+| CertiCoq-Wasm (Meier, Pichon-Pharabod, Spitters, CPP 2025) | Rocq | CertiCoq's ANF λ-calculus → Wasm, proved against WasmCert-Coq | **the closest analogue to our IR → WASM step**: a functional source, a Wasm target, a mechanized spec to target |
+
+### JavaScript semantics
+
+| Work | What it is | Relevance |
+| --- | --- | --- |
+| λJS (Guha, Saftoiu, Krishnamurthi, ECOOP 2010) | JS desugared to a small core calculus, tested against engines | the method we would use: FJS is already normalized (FAST, EDAG), so a core calculus is close at hand |
+| JSCert / JSRef (Bodin et al., POPL 2014) | ES5 in Coq, about 900 inductive rules, with a reference interpreter proved correct and tested on test262 | scale warning: ES5 alone strained Coq; inversion was impractical |
+| JSExplain and skeletal semantics (Charguéraud, Schmitt, Wood et al.) | an executable, readable form of the spec to make JSCert maintainable | supports writing our semantics as an *executable interpreter* first |
+| KJS (Park, Ștefănescu, Roșu, PLDI 2015) | ES5.1 in K, passes the 2,782 core test262 tests, symbolically executable | another executable route; does not give proofs about a compiler |
+
+FJS needs only a fraction of ES: no mutation, no prototypes beyond the
+whitelisted members, no `this`, no getters. But the parts it keeps are
+the expensive ones in JSCert too: numbers (IEEE 754, fdlibm functions
+such as `log2`, `**`), strings as UTF-16, own-key order with array
+indexes first, `toPropertyKey`, bigints, exceptions and identity
+(`Object.is` and the [identity contract](../../../fjs/edag/execution-models.md)).
+
+### Translation validation
+
+Instead of proving the compiler, check each compilation (Pnueli et al.,
+1998; Necula, PLDI 2000). CompCert verifies its validators once and keeps
+the passes unverified. Alive2 (Lopes et al., PLDI 2021) checks LLVM
+pass refinement with SMT, bounded on loops, and found 47 new bugs in
+LLVM's unit tests. Our checker already is a validator for types and
+ownership: every module that the passes write is re-checked.
+
+## Mapping to our stack
+
+```
+FJS source ─ parse/normalize ─▶ FAST ─ from_fast ─▶ IR(plain) ─ lifetime ─▶ IR(owned)
+   ─ records / inline ─▶ IR(owned) ─ wasm emitter ─▶ WASM module
+                                     + runtime modules in IR (Any, String, BigInt, Containers, Functions, Heap)
+                                     + L1 (JS operators in FJS) + JS host contract (10 imports)
+```
+
+| Layer | Semantics today | What a formal version needs | Already have |
+| --- | --- | --- | --- |
+| FJS | ECMAScript restricted by [spec/](../../../spec/README.md) (222 notes, ~1 MB) and the principles; "same observable result as JS" | a core calculus with an executable definitional interpreter, and the fragment F that the compiler promises to accept | JS engines as oracle; FJS interpreters (EDAG executors); the L1 parity table |
+| normalized FAST | the output of normalization | the same core calculus; normalization's correctness is a separate (smaller) question | `fjs/js/ast` passes with proofs |
+| IR, plain and owned | [definition.md](./definition.md), [type-system.md](./type-system.md), the checker | a typed small-step or big-step semantics over abstract L0 values; ownership as a resource discipline; effects and throws | the checker (typing), the owned check (linearity), the L0 view in FJS (an executable abstract semantics of the L0 interfaces) |
+| runtime modules | heap.md, containers.md, functions.md, host-contract.md | each module refines its L0 interface: the concrete NaN box and heap simulate the abstract value | proofs per module; [nanbox-formal.md](./nanbox-formal.md) |
+| WASM | the official spec | none to write: WasmCert-Coq or SpecTec's Rocq output | V8 and other engines; WasmRef as an oracle |
+
+Correctness then splits into four statements, each usable without the
+others:
+
+1. **Totality of lowering on F:** for every program P in F, `lower(P)`
+   is defined and the checker accepts it.
+2. **Soundness of lowering:** `run_IR(lower(P)) ≈ run_FJS(P)`, where `≈`
+   is the principles' observable equality with their declared exceptions
+   (identity contract, function text, resource limits).
+3. **Soundness of IR passes and emission:** each IR-to-IR pass preserves
+   `run_IR`; `run_WASM(emit(M)) ≈ run_IR(M)` given runtime modules that
+   implement the L0 interfaces.
+4. **Runtime refinement:** each runtime module written in the IR refines
+   its L0 interface (Any over the NaN box, Heap, Containers, ...).
+
+Statement 1 is the one that stops the compiler runs today. It needs no
+proof assistant to make progress.
+
+## Effort estimates
+
+Person-months of focused work, for someone who knows both the stack and
+the method. AI-assisted work changes the constant, not the order of
+magnitude: proofs need many review rounds by Sasha. The ranges are
+judgments by analogy with the published projects, not measurements.
+
+| Item | Form | Estimate | Notes |
+| --- | --- | --- | --- |
+| E1 Refusal inventory: classify every refusal site as outside F / not built / conservative guard | doc + table | 1–2 weeks | immediate payoff |
+| E2 Fragment F: the FJS core grammar and its semantics, each construct citing ES sections and spec/ notes | paper, executable | 1–2 months | mostly already in spec/; needs one place and a core calculus |
+| E3 IR reference interpreter in FJS, over the L0 view (abstract values) | code | 3–6 weeks | gives three-way testing: JS vs IR interpreter vs WASM, so a wrong answer is located in lowering or in emission |
+| E4 Lowering as declarative rules (typing + representation judgment), with a generic rule per construct; specializations as optional rules with checkable side conditions | paper, then code restructuring | 2–4 months | the main fix for refusals; totality checked per rule |
+| E5 Differential testing at scale: random whole-program generators in FJS (`fjs/ir/from_fast/random/todo/generators-in-fjs.md`), the compiler compiling itself, WasmRef as a second oracle | code | 1–2 months | extends the existing seeded random comparison |
+| E6 Per-pass translation validators (lifetime, records, inline), bounded/symbolic | code | 1–3 months per pass | cheaper than proofs; similar to CompCert's validators |
+| E7 Mechanized IR semantics + type soundness + ownership soundness (no leak, no double free, no use after release) | Rocq or Lean | 4–8 months | stable core only; best first mechanized target |
+| E8 Mechanized emitter correctness against WasmCert-Coq | Rocq | 1–2 person-years | CertiCoq-Wasm is the template; our runtime calls and heap make it larger |
+| E9 Mechanized runtime refinement (NaN box, Heap, Containers) | Rocq + Iris-Wasm | 1–2 person-years | separation logic needed |
+| E10 Mechanized FJS core semantics + lowering soundness | Rocq or Lean | 2–3 person-years | numbers, strings, key order, bigints, exceptions; JSCert shows the scale |
+
+Full end to end (E7–E10) is about 3–6 person-years. There is one more
+gap that the published projects avoid: CompCert and CakeML are written
+*inside* their provers and extracted. Our compiler is written in FJS. A
+proof would be about a model of `from_fast`, linked to the real code only
+by testing, unless the prover gets a semantics of FJS itself (another E10)
+or the compiler is rewritten in the prover (which conflicts with
+self-hosting).
+
+## Choice of prover, if we get there
+
+| | Rocq (Coq) | Lean 4 | Isabelle/HOL |
+| --- | --- | --- | --- |
+| WASM semantics | WasmCert-Coq (2.0), SpecTec output, Iris-Wasm | none mature found | WasmCert-Isabelle, WasmRef |
+| Compiler precedent | CompCert, CertiCoq-Wasm | Lean's own IR is unverified; growing use for semantics | CakeML is HOL4, not Isabelle |
+| As a programming language | extraction to OCaml | a good programming language; could host an executable semantics directly | code generation to ML/Haskell |
+
+Recommendation: **Rocq** if the goal includes the emitter (E8) or the
+runtime (E9), because the WASM semantics, Iris-Wasm and the closest
+analogue are all there. Lean 4 only if we stop at IR meta-theory (E7).
+
+## Recommended path
+
+**Stage A, now (weeks): make completeness explicit.**
+- E1 refusal inventory. Each refusal names its class. A conservative
+  guard gets a witness program and a todo; "outside F" refusals must
+  match the fragment.
+- Adopt one rule for the backend: *every construct of F has a generic
+  lowering through `any` and L1 that always applies; a specialized
+  representation (f64, bool, record frame, inlined call, loop
+  parameter type) is an optimization with a side condition, and when the
+  condition fails the lowering falls back, never refuses.* This is how
+  CompCert's optional passes behave (a failed validation keeps the
+  unoptimized code).
+
+**Stage B (1–3 months): reference semantics, executable.**
+- E2 the fragment F and its core calculus, written like λJS, with the
+  existing FJS interpreters and JS engines as its oracles.
+- E3 an IR reference interpreter in FJS over the L0 view, and three-way
+  differential testing (E5). A failing case then says which side is wrong.
+
+**Stage C (2–4 months): lowering as rules.**
+- E4 write the lowering as a typing-and-representation judgment
+  `Γ ⊢ e ⇝ t : τ`, one generic rule per construct plus optional
+  specialized rules. Check totality rule by rule. Restructure
+  `from_fast` to follow the rules, one construct at a time, stacked PRs.
+
+**Stage D (ongoing): validation.** The checker stays the typing
+validator; add bounded semantic validators for the IR passes (E6) where
+bugs appear; add WasmRef as an oracle.
+
+**Stage E (later, optional): mechanization.** Start with E7 in Rocq when
+the IR core stops changing. Then decide on E8/E9 by what bugs remain.
+
+Stages A–C attack the refusals directly; D and E reduce wrong answers,
+which the runs have not been the main problem so far.
+
+## Concrete first steps
+
+1. A note `doc/sasha-gil/ir/refusals.md`: the table of every refusal
+   site in `from_fast` and `check`, with class, witness and rule (E1).
+2. A todo with the generic-fallback rule and the list of
+   specializations that refuse today instead of falling back.
+3. A design note for the IR reference interpreter (E3): abstract values
+   via the L0 view, which IR forms it evaluates first, how it plugs into
+   `random/`.
+
+Each is a small docs or code PR; none touches the compiler-through-WASM
+branches.
+
+## Decisions for the owner
+
+- **F1** Which fragment F the compiler promises to accept: (A) all of
+  FJS as `spec/` defines it, (B) what the self-hosted compiler uses
+  (measured), (C) grown slice by slice as today. Recommend B now, A as
+  the goal.
+- **F2** Adopt the generic-fallback rule for the backend (Stage A).
+  Recommend yes; it is a design rule, not a proof.
+- **F3** Whether to plan any mechanized proof now. Recommend no, until
+  Stage C; then E7 in Rocq.
+
+## References
+
+- A. Haas et al., *Bringing the Web up to Speed with WebAssembly*, PLDI 2017.
+- C. Watt, *Mechanising and Verifying the WebAssembly Specification*, CPP 2018 ([pdf](https://www.cl.cam.ac.uk/~caw77/papers/mechanising-and-verifying-the-webassembly-specification.pdf)).
+- C. Watt et al., *Two Mechanisations of WebAssembly 1.0*, FM 2021 ([record](https://vtss.doc.ic.ac.uk/publications/Watt2021Two.html)).
+- X. Rao, *Designing and Maintaining an Efficient WebAssembly Mechanisation*, thesis 2025 ([pdf](https://www.doc.ic.ac.uk/~pg/publications/Rao2025Designing.pdf)).
+- C. Watt et al., *WasmRef-Isabelle*, PLDI 2023 ([talk](https://pldi23.sigplan.org/details/pldi-2023-pldi/5/WasmRef-Isabelle-A-Verified-Monadic-Interpreter-and-Industrial-Fuzzing-Oracle-for-We)).
+- X. Rao, A. L. Georges et al., *Iris-Wasm*, PLDI 2023 ([page](https://vtss.doc.ic.ac.uk/publications/RaoGeorges2023IrisWasm.html)).
+- D. Youn et al., *Bringing the WebAssembly Standard up to Speed with SpecTec*, PLDI 2024 ([pdf](https://people.mpi-sws.org/~rossberg/papers/Youn,%20Shin,%20Lee,%20Ryu,%20Breitner,%20Gardner,%20Lindley,%20Pretnar,%20Xiaojia,%20Watt,%20Rossberg%20-%20Bringing%20the%20WebAssembly%20Standard%20up%20to%20Speed%20with%20SpecTec.pdf)); [SpecTec has been adopted](https://webassembly.org/news/2025-03-27-spectec/), 2025.
+- W. Meier, J. Pichon-Pharabod, B. Spitters, *CertiCoq-Wasm: A verified WebAssembly backend for CertiCoq*, CPP 2025 ([pdf](https://www.cl.cam.ac.uk/~jp622/certicoq-wasm.pdf)).
+- X. Leroy, *Formal verification of a realistic compiler*, CACM 2009 (CompCert); S. Rideau, X. Leroy, *Validating register allocation and spilling*, CC 2010.
+- R. Kumar et al., *CakeML: a verified implementation of ML*, POPL 2014; Y. K. Tan et al., *The verified CakeML compiler backend*, JFP 2019.
+- X. Yang et al., *Finding and understanding bugs in C compilers*, PLDI 2011 (Csmith).
+- A. Guha, C. Saftoiu, S. Krishnamurthi, *The Essence of JavaScript*, ECOOP 2010 (λJS).
+- M. Bodin et al., *A Trusted Mechanised JavaScript Specification*, POPL 2014 (JSCert); [From JSCert to JSExplain and beyond](https://vtss.doc.ic.ac.uk/slides/From_JSCert_to_JSExplain_and_beyond.pdf).
+- D. Park, A. Ștefănescu, G. Roșu, *KJS: A Complete Formal Semantics of JavaScript*, PLDI 2015.
+- A. Pnueli, M. Siegel, E. Singerman, *Translation Validation*, TACAS 1998; G. Necula, *Translation Validation for an Optimizing Compiler*, PLDI 2000.
+- N. Lopes et al., *Alive2: Bounded Translation Validation for LLVM*, PLDI 2021 ([pdf](https://www-old.cs.utah.edu/~regehr/alive2-pldi21.pdf)).
