@@ -3,18 +3,21 @@ use crate::vm::{Any, Array, Function, ToArray, Values, ViewAny};
 /// A call reads its callee and leaves it with the caller.
 impl Any {
     /// Call a function with argument slots borrowed from the caller.
+    #[inline]
     pub fn call_slice(&self, args: &[Self]) -> Self {
         self.call_args(args.into())
     }
 
     /// Call with references to individual caller values: each is seen
     /// where the caller holds it.
+    #[inline]
     pub fn call_refs<const N: usize>(&self, args: &[&Self; N]) -> Self {
         let slots = args.map(Self::view);
         self.call_args(Values::new(&slots))
     }
 
     /// Forward the argument slots of a compiled call.
+    #[inline]
     pub fn call_args(&self, args: Values<'_>) -> Self {
         <&Function>::try_from(self)
             .unwrap_or_else(|e| crate::vm::throw(e))
@@ -22,12 +25,14 @@ impl Any {
     }
 
     /// A fixed argument the function keeps: stored, captured or returned.
+    #[inline]
     pub fn argument(args: Values<'_>, index: usize) -> Self {
         Self::view_argument(args, index).to_any()
     }
 
     /// A fixed argument the function only reads, lent by the call, or
     /// `undefined` past the end of a short call.
+    #[inline]
     pub fn lend_argument(args: Values<'_>, index: usize) -> ViewAny<'_> {
         Self::view_argument(args, index)
     }

@@ -28,6 +28,7 @@ unsafe impl Typed for BigInt {
 }
 
 impl BigInt {
+    #[inline]
     pub(in crate::vm) fn literal(descriptor: &'static StaticBigInt) -> Self {
         Self(descriptor.any())
     }

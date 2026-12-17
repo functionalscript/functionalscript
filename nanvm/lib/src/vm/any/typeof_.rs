@@ -8,6 +8,7 @@ impl Any {
     /// resolves the collision while keeping the name recognizable. Never
     /// throws.
     /// <https://tc39.es/ecma262/#sec-typeof-operator>
+    #[inline]
     pub fn typeof_(&self) -> Any {
         let tag = match self.unpack_ref() {
             Ref::Nullish(Nullish::Undefined) => &known_strings::UNDEFINED,

@@ -51,15 +51,19 @@ mod word {
     pub struct Word(*const u8);
 
     impl Word {
+        #[inline]
         pub const fn from_bits(bits: u64) -> Self {
             Self(core::ptr::without_provenance(bits as usize))
         }
+        #[inline]
         pub const fn from_ptr(ptr: *const u8) -> Self {
             Self(ptr)
         }
+        #[inline]
         pub fn bits(self) -> u64 {
             self.0.addr() as u64
         }
+        #[inline]
         pub const fn ptr(self) -> *const u8 {
             self.0
         }
@@ -77,18 +81,22 @@ mod word {
     }
 
     impl Word {
+        #[inline]
         pub const fn from_bits(bits: u64) -> Self {
             Self { bits }
         }
+        #[inline]
         pub const fn from_ptr(ptr: *const u8) -> Self {
             let mut word = Self { bits: 0 };
             word.ptr = ptr;
             word
         }
+        #[inline]
         pub fn bits(self) -> u64 {
             // SAFETY: every bit of the word is initialized by both constructors.
             unsafe { self.bits }
         }
+        #[inline]
         pub const fn ptr(self) -> *const u8 {
             // SAFETY: as `bits`; a word of bits is never read as a pointer
             // that is then followed.
@@ -114,6 +122,7 @@ pub struct Internal {
 }
 
 impl Internal {
+    #[inline]
     const fn new(own: Ownership, type_: Type, index: u16, len: u32, word: Word) -> Self {
         let meta = own as u64
             | (type_ as u64) << TYPE_SHIFT
@@ -127,6 +136,7 @@ impl Internal {
     }
 
     /// A value that is its own bits and points at nothing.
+    #[inline]
     pub const fn scalar(type_: Type, bits: u64) -> Self {
         Self::new(Ownership::Static, type_, 0, 0, Word::from_bits(bits))
     }
@@ -139,6 +149,7 @@ impl Internal {
     /// its type lays it out. For [`Ownership::Static`] it lives as long as
     /// the program; for [`Ownership::Dyn`] it is the data of a counted
     /// block, and the caller hands over one reference to it.
+    #[inline]
     pub const unsafe fn pointer(
         own: Ownership,
         type_: Type,
@@ -149,32 +160,39 @@ impl Internal {
         Self::new(own, type_, index, len, Word::from_ptr(ptr))
     }
 
+    #[inline]
     pub const fn is_dyn(self) -> bool {
         self.meta.get() & DYN != 0
     }
 
+    #[inline]
     pub const fn type_(self) -> Type {
         // SAFETY: the byte was written from a `Type` by `new`.
         unsafe { core::mem::transmute::<u8, Type>((self.meta.get() >> TYPE_SHIFT) as u8) }
     }
 
+    #[inline]
     pub const fn index(self) -> u16 {
         (self.meta.get() >> INDEX_SHIFT) as u16
     }
 
+    #[inline]
     pub const fn len(self) -> u32 {
         (self.meta.get() >> LEN_SHIFT) as u32
     }
 
+    #[inline]
     pub fn bits(self) -> u64 {
         self.word.bits()
     }
 
+    #[inline]
     pub const fn ptr(self) -> *const u8 {
         self.word.ptr()
     }
 
     /// The same data under another `index`.
+    #[inline]
     pub const fn with_index(self, index: u16) -> Self {
         let cleared = self.meta.get() & !(0xffff << INDEX_SHIFT);
         Self {
@@ -184,6 +202,7 @@ impl Internal {
     }
 
     /// Whether the two are one: the same sixteen bytes.
+    #[inline]
     pub fn same(self, other: Self) -> bool {
         self.meta == other.meta && self.word.ptr().addr() == other.word.ptr().addr()
     }
@@ -194,6 +213,7 @@ impl Internal {
     ///
     /// The value points at `count` items of `T`, and nothing frees them
     /// during `'a`.
+    #[inline]
     pub unsafe fn items<'a, T>(self, count: usize) -> &'a [T] {
         // SAFETY: by the caller's contract.
         unsafe { core::slice::from_raw_parts(self.ptr().cast::<T>(), count) }
@@ -233,6 +253,7 @@ pub fn allocate(bytes: usize) -> *mut u8 {
 /// # Safety
 ///
 /// `data` is the data of a live counted block.
+#[inline]
 unsafe fn count<'a>(data: *const u8) -> &'a Cell<usize> {
     // SAFETY: a counted block's header precedes its data.
     unsafe { &(*data.sub(HEADER).cast::<Header>()).0 }
@@ -243,6 +264,7 @@ unsafe fn count<'a>(data: *const u8) -> &'a Cell<usize> {
 /// # Safety
 ///
 /// `data` is the data of a live counted block.
+#[inline]
 pub unsafe fn retain(data: *const u8) {
     // SAFETY: by the caller's contract.
     let count = unsafe { count(data) };
@@ -261,6 +283,7 @@ pub unsafe fn retain(data: *const u8) {
 ///
 /// `data` is the data of a live counted block, and the caller gives up one
 /// reference to it.
+#[inline]
 pub unsafe fn release(data: *const u8) -> bool {
     // SAFETY: by the caller's contract.
     let count = unsafe { count(data) };

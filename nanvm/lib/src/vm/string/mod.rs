@@ -50,6 +50,7 @@ unsafe impl crate::vm::any::Typed for String {
 }
 
 impl String {
+    #[inline]
     pub fn from_static(value: &'static crate::vm::StaticString) -> Self {
         Self(crate::vm::storage::String::literal(value))
     }

@@ -16,6 +16,7 @@ unsafe impl Typed for Array {
 
 impl Array {
     /// An array constant as a value. `v` is an array.
+    #[inline]
     pub(in crate::vm) const fn constant(v: StaticAny) -> Self {
         Self(v.load())
     }

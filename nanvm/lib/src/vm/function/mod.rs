@@ -91,6 +91,7 @@ struct Members {
 }
 
 /// Where the members of a group that captures `frame` values start in its block.
+#[inline]
 const fn members_offset(frame: usize) -> usize {
     frame * size_of::<Any>()
 }
@@ -102,6 +103,7 @@ const fn block_bytes(frame: usize, members: usize) -> usize {
 /// # Safety
 ///
 /// `v` is a function built while the program runs.
+#[inline]
 unsafe fn members(v: Internal) -> *mut Members {
     // SAFETY: the members follow the `len` captured values the value points at.
     unsafe {
@@ -115,6 +117,7 @@ unsafe fn members(v: Internal) -> *mut Members {
 /// # Safety
 ///
 /// `v` is a function built while the program runs.
+#[inline]
 unsafe fn entries<'a>(v: Internal) -> &'a [Entry] {
     // SAFETY: the block holds `count` entries after its count.
     unsafe {
@@ -193,6 +196,7 @@ impl Function {
         Self::new(Code::Compiled(code), length, frame, text.map(Text::Vm))
     }
 
+    #[inline]
     fn kind(&self) -> Kind<'_> {
         let v = self.0.internal();
         // SAFETY: a counted function points at a group and names one of its
@@ -206,6 +210,7 @@ impl Function {
         }
     }
 
+    #[inline]
     fn code(&self) -> Code {
         match self.kind() {
             Kind::Dynamic(entry) => entry.code,
@@ -267,10 +272,12 @@ impl Function {
         }
     }
 
+    #[inline]
     pub const fn from_static(descriptor: &'static StaticFunction) -> Self {
         Self(crate::vm::StaticAny::function(descriptor).load())
     }
 
+    #[inline]
     pub fn frame(&self) -> Values<'_> {
         let v = self.0.internal();
         // SAFETY: a function points at `len` captured values, none for a
@@ -290,6 +297,7 @@ impl Function {
     }
 
     /// Forward borrowed slots. Host code receives them as an array of its own.
+    #[inline]
     pub fn call_args(&self, args: Values<'_>) -> Any {
         match self.code() {
             Code::Compiled(code) => code(self, args),

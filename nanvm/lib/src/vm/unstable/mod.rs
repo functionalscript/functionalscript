@@ -64,6 +64,7 @@ pub fn bigint_any_words(negative: bool, words: &[u64]) -> Any {
 /// the double a JavaScript engine held, bit for bit, `-0` included, except a
 /// `NaN`: the language has one, so every `NaN` arrives as the quiet,
 /// empty-payload one, whatever sign or payload the engine held it with.
+#[inline]
 pub fn f64_any(v: u64) -> Any {
     Number::from(f64::from_bits(v)).to_any()
 }
@@ -98,11 +99,13 @@ pub fn static_read_keys(runtime: &Any, provider: String, path: String) -> Any {
 /// JavaScript's `===` uses `==` on `Any`. Convert the Rust `bool` to the
 /// `Any` generated code needs. A comparison only looks at its operands, so
 /// it borrows them; a condition needs no `Any` and is `Any::eq` itself.
+#[inline]
 pub fn strict_eq(a: &Any, b: &Any) -> Any {
     (a == b).to_any()
 }
 
 /// `!==`, the negation of [`strict_eq`].
+#[inline]
 pub fn strict_ne(a: &Any, b: &Any) -> Any {
     (a != b).to_any()
 }

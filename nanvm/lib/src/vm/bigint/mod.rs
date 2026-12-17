@@ -182,6 +182,7 @@ unsafe impl crate::vm::any::Typed for BigInt {
 }
 
 impl BigInt {
+    #[inline]
     pub fn from_static(value: &'static crate::vm::StaticBigInt) -> Self {
         Self(crate::vm::storage::BigInt::literal(value))
     }

@@ -165,27 +165,32 @@ impl Any {
     ///
     /// `v` is a valid value, and if it is counted the caller hands over one
     /// reference to its block.
+    #[inline]
     pub(in crate::vm) const unsafe fn from_internal(v: Internal) -> Self {
         Self(v)
     }
 
     /// The value's sixteen bytes, which it goes on keeping.
+    #[inline]
     pub(in crate::vm) const fn internal(&self) -> Internal {
         self.0
     }
 
     /// The value's sixteen bytes and, if it is counted, its reference.
+    #[inline]
     pub(in crate::vm) const fn into_internal(self) -> Internal {
         let v = self.0;
         core::mem::forget(self);
         v
     }
 
+    #[inline]
     pub(in crate::vm) const fn type_(&self) -> Type {
         self.0.type_()
     }
 
     /// A value of one type as an `Any`: a copy.
+    #[inline]
     pub(in crate::vm) fn from_typed<T: Typed>(v: T) -> Self {
         let v = core::mem::ManuallyDrop::new(v);
         // SAFETY: `T` is transparent over an `Any`, and the read moves it out.
@@ -194,6 +199,7 @@ impl Any {
 
     /// The value under its type's name, or the value back if it is of
     /// another type: a copy either way.
+    #[inline]
     pub(in crate::vm) fn typed<T: Typed>(self) -> Result<T, Self> {
         if self.type_() != T::TYPE {
             return Err(self);
@@ -204,6 +210,7 @@ impl Any {
     }
 
     /// The borrowed value under its type's name, if it is of that type.
+    #[inline]
     pub(in crate::vm) fn typed_ref<T: Typed>(&self) -> Option<&T> {
         // SAFETY: `T` is transparent over an `Any` of this type.
         (self.type_() == T::TYPE).then(|| unsafe { &*core::ptr::from_ref(self).cast::<T>() })
@@ -211,6 +218,7 @@ impl Any {
 
     /// The value under the name of the type it is known to be of: a copy.
     /// Panics if it is of another type.
+    #[inline]
     pub(in crate::vm) fn cast<T: Typed>(self) -> T {
         self.typed()
             .unwrap_or_else(|_| unreachable!("a value of another type"))
@@ -219,6 +227,7 @@ impl Any {
     /// The value seen by its type.
     #[inline]
     pub fn unpack_ref(&self) -> Ref<'_> {
+        #[inline]
         fn typed<T: Typed>(v: &Any) -> &T {
             // SAFETY: the caller's arm names the type the value is of.
             unsafe { &*core::ptr::from_ref(v).cast::<T>() }
@@ -236,25 +245,30 @@ impl Any {
         }
     }
 
+    #[inline]
     pub fn is_function(&self) -> bool {
         self.type_() == Type::Function
     }
 
+    #[inline]
     pub fn is_array(&self) -> bool {
         self.type_() == Type::Array
     }
 
     /// `undefined`.
+    #[inline]
     pub const fn undefined() -> Self {
         Self(Internal::scalar(Type::Undefined, 0))
     }
 
     /// Whether the value is `undefined` or `null`.
+    #[inline]
     pub fn is_nullish(&self) -> bool {
         matches!(self.type_(), Type::Undefined | Type::Null)
     }
 
     /// Whether the value is `undefined`.
+    #[inline]
     pub fn is_undefined(&self) -> bool {
         self.type_() == Type::Undefined
     }
@@ -262,6 +276,7 @@ impl Any {
     /// `None` for `undefined`, `Some(self)` for every other value, `null`
     /// included: the argument an optional parameter was passed, if it was
     /// passed one. Borrows to inspect, then returns the owned value.
+    #[inline]
     pub fn defined(self) -> Option<Self> {
         (!self.is_undefined()).then_some(self)
     }

@@ -80,6 +80,7 @@ impl Array {
         self.0.lend(index)
     }
 
+    #[inline]
     pub const fn from_static<const N: usize>(value: &'static crate::vm::StaticArray<N>) -> Self {
         Self(crate::vm::storage::Array::constant(
             crate::vm::StaticAny::array(value),

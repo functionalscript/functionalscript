@@ -8,6 +8,7 @@ impl Any {
     /// <https://tc39.es/ecma262/#sec-toboolean>
     ///
     /// This is equivalent to `!!x` in JavaScript.
+    #[inline]
     pub fn to_boolean(&self) -> bool {
         match self.unpack_ref() {
             Ref::Nullish(_) => false,
