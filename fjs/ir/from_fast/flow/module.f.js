@@ -11,17 +11,17 @@
  * @import { Result } from '../../../types/result/types.ts'
  * @import { BindingId, Block, Entry, Exit, Item, Loop, Statement, Value } from '../../../js/ast/types.ts'
  * @import { ArmOf, LoopParamOf, Term, Type } from '../../types.ts'
- * @import { _FirstCast, _LowerBlock, _LowerStatement, _LowerValue, _Meaning, _Scope, _Tail } from '../types.ts'
+ * @import { _FirstCast, _LowerBlock, _LowerStatement, _LowerValue, _Meaning, _Part, _Scope, _Tail } from '../types.ts'
  */
 
 import { assertNotNullish } from '../../../asserts/module.f.js'
 import { error, mapOk, ok, okList, okThen } from '../../../types/result/module.f.js'
 import { exitTypes, joinTypes, typeOf } from '../../check/module.f.js'
-import { any, func, kinds, string } from '../../l0/module.f.js'
+import { any, func, kinds, object, string } from '../../l0/module.f.js'
 import { block, bool, br, call, cast, constant, eq, equal, exact, f64, get, if_, let_, lit, loop, lt, match, n, ne, next, not, only, product, return_, terms, throw_, u } from '../../module.f.js'
 import { asAny, boolean, isAny, isFloat, numbered, numberPath, numeric } from '../numbers/module.f.js'
 import { bindTerm, casts, getOf, isPure, l1Of, linking, pure, refuse, settled, standsFor, values } from '../scope/module.f.js'
-import { objectBuilderOf } from '../spread/module.f.js'
+import { objectBuilderOf, objectBuilt } from '../spread/module.f.js'
 import { show } from '../../print/module.f.js'
 import { structurallySame } from '../../../types/object/structurally_same/module.f.js'
 import { localOf } from '../view/module.f.js'
@@ -765,4 +765,98 @@ export const spreadRecords = (lowerValue, scope, entries) => {
     const busy = kept.filter(i => !idle(/** @type {Value} */ (all[Number(i)][2])))
     if (busy.some((i, j) => j > 0 && i < busy[Number(j - 1)])) { return null }
     return kept.map(i => all[Number(i)])
+}
+
+/**
+ * A term of type `t` boxed as a value of `any`: as `asAny` boxes it, and in
+ * a program a record of pure fields as the object that the literal is.
+ *
+ * @type {(scope: _Scope, t: Type, x: Term) => Term | null}
+ */
+export const anyOf = (scope, t, x) => asAny(t, x) ?? (t[0] === 'product' && linking(scope) ? objectOfRecord(scope, x) : null)
+
+
+/**
+ * L1's `name` of a value of `any`, or of a float or a boolean boxed as one,
+ * as a program spreads it: `toIterable`, the array of what `...v` gives in
+ * an array or the arguments of a call, and `objectSpread`, the object of
+ * what it copies into an object, cast to one.
+ *
+ * @type {(name: 'toIterable' | 'objectSpread') => (s: _Scope, x: Term) => Result<Term, string>}
+ */
+export const spreadBy = name => (s, x) => {
+    const f = l1Of(s, name)
+    if (f === null) { return refuse(s)(`a spread uses L1's ${name}, which the program does not link`) }
+    const t = typeOf(s.ir)(x)
+    if (t[0] === 'error') { return t }
+    // A record spread into an object is the object that its literal is.
+    const y = name === 'objectSpread' ? anyOf(s, t[1], x) : asAny(t[1], x)
+    if (y === null) { return refuse(s)(`a spread of ${show(t[1])} is not in this slice`) }
+    const made = call('self', f, [y])
+    return ok(name === 'toIterable' ? made : cast(object, made, 'object', o => o))
+}
+
+/**
+ * Each item of a part that stands alone boxed as a value of `any`, as an
+ * item of an array or an argument of a call is, or why one is not.
+ *
+ * @type {(s: _Scope, parts: readonly _Part[], what: string) => Result<readonly _Part[], string>}
+ */
+export const boxedParts = (s, parts, what) => okList(parts.map(([many, x], k) => {
+    if (many) { return ok(/** @type {_Part} */ ([many, x])) }
+    const t = typeOf(s.ir)(x)
+    if (t[0] === 'error') { return t }
+    const y = anyOf(s, t[1], x)
+    return y === null ? refuse(s)(`${what} is a value of any, and part ${k} is ${show(t[1])}`) : ok(/** @type {_Part} */ ([false, y]))
+}))
+
+
+/**
+ * The key of a computed entry `[k]: v`, as a program reads it: L1's
+ * `toPropertyKey` of the value of `k`, a string, before `v` is read, as
+ * JavaScript reads them.
+ *
+ * @type {(s: _Scope, x: Term) => Result<Term, string>}
+ */
+const propertyKey = (s, x) => {
+    const f = l1Of(s, 'toPropertyKey')
+    if (f === null) { return refuse(s)("a computed key uses L1's toPropertyKey, which the program does not link") }
+    return okThen(/** @type {(t: Type) => Result<Term, string>} */ (t => {
+        const y = asAny(t, x)
+        return y === null ? refuse(s)(`a computed key of ${show(t)} is not in this slice`) : ok(cast(string, call('self', f, [y]), 'string', k => k))
+    }))(typeOf(s.ir)(x))
+}
+
+/**
+ * An object of entries as a program builds one, where one or more of them
+ * is spread or has a computed key: each part read and bound in their
+ * order, L1's `objectSpread` of each spread and L1's `toPropertyKey` of
+ * each computed key before its value, then Containers' builder of each
+ * name or key and its value, and of each key and value of each spread
+ * object, in their order, labelled `S` and the depth. A repeated key keeps
+ * its first place and its last value, as `seal` does.
+ *
+ * @type {(lowerValue: _LowerValue, scope: _Scope, entries: readonly Entry<Value>[]) => Result<Term, string>}
+ */
+export const spreadObject = (lowerValue, scope, entries) => {
+    /** Each value after the parts `done` and the names or keys of those, `''` for a spread. @type {(s: _Scope, done: readonly _Part[], names: readonly (string | Term)[]) => Result<Term, string>} */
+    const from = (s, done, names) => {
+        if (done.length === entries.length) {
+            const boxed = boxedParts(s, done, 'a value of an object')
+            return boxed[0] === 'error' ? boxed : ok(objectBuilt(objectBuilderOf(s.ir.imports), `S${s.depth}`, boxed[1], names))
+        }
+        const e = entries[Number(done.length)]
+        /** The value `v` read and bound, then the parts after it. @type {(t: _Scope, v: Value, many: boolean, name: string | Term) => Result<Term, string>} */
+        const then = (t, v, many, name) => {
+            const x = lowerValue(t, v)
+            const y = x[0] === 'error' || !many ? x : spreadBy('objectSpread')(t, x[1])
+            return y[0] === 'error' ? y : pure(t, y[1], (u, z) => from(u, [...done, [many, z]], [...names, name]))
+        }
+        if (e[0] === '...') { return then(s, e[1], true, '') }
+        const named = nameOf(e)
+        if (named !== null) { return then(s, e[2], false, named) }
+        const k = okThen(/** @type {(x: Term) => Result<Term, string>} */ (x => propertyKey(s, x)))(lowerValue(s, e[1]))
+        return k[0] === 'error' ? k : pure(s, k[1], (t, key) => then(t, e[2], false, key))
+    }
+    return from(scope, [], [])
 }

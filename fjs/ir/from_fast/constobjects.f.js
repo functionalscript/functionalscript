@@ -85,3 +85,9 @@ const digits = /** @type {const} */ ({ 0: '0', onenine: ['1', '9'] })
 
 /** Objects whose keys are numbers: each names its property as JavaScript writes the number. @type {(x: any) => unknown} */
 export const numberKeyed = x => [digits, { 1: x, 2.5: [x], n: 3 }]
+
+/** Objects of computed keys, among names and a spread: each key is its value's string. @type {(k: any, v: any) => unknown} */
+export const computedKeys = (k, v) => typeof k === 'function' ? 0 : [{ [k]: v, b: 2 }, { id: 1, ...v, [k]: [v] }, { ...{ a: 1 }, [k]: 2 }]
+
+/** A computed key is read, and made a key, before its value. @type {(a: any, b: any) => unknown} */
+export const keyBeforeValue = (a, b) => ({ [/** @type {any} */ (BigInt(a))]: b.y })
