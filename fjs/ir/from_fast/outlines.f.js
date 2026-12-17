@@ -64,3 +64,42 @@ export const records = a => field({ x: a, y: 2 })
 
 /** Helpers that call others. @type {(a: unknown, b: unknown) => unknown} */
 export const nested = (a, b) => outer(a, b)
+
+/** @type {(x: unknown) => unknown} */
+const first = x => {
+    if (x === 1) { throw 'first' }
+    return x
+}
+
+/** @type {(x: unknown) => unknown} */
+const second = x => {
+    if (x === 1 || x === 2) { throw 'second' }
+    return x
+}
+
+/** Arguments with effects, evaluated in their order: `first` throws before `second` runs. @type {(a: unknown) => unknown} */
+export const order = a => listed(first(a), second(a))
+
+/** @type {(x: unknown) => unknown} */
+const made = x => ({ x, list: [x] })
+
+/** An object that the helper makes and the caller reads, and keeps. @type {(a: unknown) => unknown} */
+export const owned = a => {
+    const r = made(a)
+    return [r, r.list]
+}
+
+/** @type {(r: { readonly x: unknown, readonly list: readonly unknown[] }) => unknown} */
+const strict = r => {
+    if (typeof r.x !== 'number') { throw 'not a number' }
+    return r.list
+}
+
+/** A throw past an object that the call owns. @type {(a: unknown) => unknown} */
+export const throwOwned = a => strict({ x: a, list: [a, a] })
+
+/** @type {(x: unknown) => boolean} */
+const isNumber = x => typeof x === 'number'
+
+/** A helper called from a callback, and the same helper as a value next to a call of it. @type {(a: unknown) => unknown} */
+export const callbacks = a => [[a, 1].every(x => isNumber(twice(x))), [a, 'b'].filter(isNumber), isNumber(a)]
