@@ -28,8 +28,8 @@ needs an aggregate of imported values, construct that value from the named
 bindings it actually uses. This source cleanup does not implement namespace
 syntax or JavaScript's module namespace objects.
 
-The host proofs for [no exports](../modules/no-export/proof.mjs) and
-[an empty export pattern](../modules/empty-pattern-export/proof.mjs) retain
+The host proofs for [no exports](../modules/dev/no-export/proof.mjs) and
+[an empty export pattern](../modules/dev/empty-pattern-export/proof.mjs) retain
 namespace imports of their samples: they observe that the module has no
 default export. Reconstructing that answer would weaken those checks.
 
