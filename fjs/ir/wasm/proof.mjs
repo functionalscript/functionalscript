@@ -688,6 +688,7 @@ export const proof = {
         assert(thrown(() => readK()) instanceof WebAssembly.RuntimeError)
         init()
         assert(readJ() === 1 && readK() === 2)
+        /** @type {Module} */
         const early = { ...guarded, constants: (guarded.constants ?? []).map(([k, c]) => /** @type {const} */ ([k, k === 'j' ? { ...c, value: call_ref(constant('self', 'd'), []) } : c])) }
         const second = new WebAssembly.Instance(compiledOf(early), {}).exports
         assert(typeof second.init === 'function')
