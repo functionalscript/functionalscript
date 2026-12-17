@@ -4,7 +4,7 @@ import {
     at, charCodeAt, entry as l1Entry, every, filter, hasEntry as l1HasEntry, inOperator, refMapRead, refMapWrite, requireObjectCoercible,
     objectKeys, objectValues, objectEntries, objectFromEntries, objectIs, numberIsFinite, numberIsNaN, numberIsInteger,
     numberIsSafeInteger, mathAbs, mathClz32, mathImul, mathSqrt, mathTrunc, mathFloor, mathCeil, mathMax, mathMin, fromCharCode, tryFold, toIntegerOrInfinity,
-    add, bigInt, bitwiseAnd, bitwiseNot, bitwiseOr, bitwiseXor, divide, greaterThan, greaterThanOrEqual, lessThan, lessThanOrEqual, multiply, negate, remainder,
+    add, bigInt, bitwiseAnd, bitwiseNot, bitwiseOr, bitwiseXor, divide, exponentiate, greaterThan, greaterThanOrEqual, lessThan, lessThanOrEqual, multiply, negate, remainder,
     number, shiftLeft, shiftRight, subtract, unsignedShiftRight,
     functionText, stringEquals, stringLess, strictEquals, toBoolean, toNumber, toNumeric,
     toPrimitive, toPropertyKey, toString, typeOf,
@@ -193,6 +193,32 @@ export const proof = {
                     }
                 }
             }
+        }
+    },
+    // `exponentiate` is `**` on two bigints below the size limit, by square and multiply at each bit of the exponent,
+    // and on two numbers wherever the power is exact: each case the specification fixes, an integral power whose
+    // products are exact, a power of two at each exponent from the smallest subnormal to the largest normal, and a
+    // square root of a square. Inexact powers throw (in `throw` below).
+    exponentiate: () => {
+        for (const [x, y] of [[3n, 0n], [0n, 0n], [-2n, 7n], [2n, 64n], [-3n, 40n], [7n, 13n], [1n, 1000n], [-1n, 1001n], [2n, 1n], [5n, 2n]]) {
+            assertEq(exponentiate(x, y), x ** y, `${String(x)} ** ${String(y)}`)
+        }
+        const special = /** @type {const} */ ([0, -0, 1, -1, 2, -2, 0.5, -0.5, Infinity, -Infinity, NaN])
+        for (const x of special) {
+            for (const y of [0, -0, 1, -1, 2, -2, 3, -3, 0.5, -0.5, 1.5, -1.5, Infinity, -Infinity, NaN]) {
+                if (y % 1 === 0 || !Number.isFinite(y) || !Number.isFinite(x) || x === 0 || x === 1 || x < 0) {
+                    assert(Object.is(exponentiate(x, y), x ** y), `${String(x)} ** ${String(y)}`)
+                }
+            }
+        }
+        for (const [x, y] of [[10, 22], [-3, 3], [4, 0.5], [2.25, 0.5], [1.5, 2], [-1, 2 ** 53 + 2], [7, 18], [0.1, 1], ['3', 2], [true, 5]]) {
+            assert(Object.is(exponentiate(x, y), /** @type {any} */ (x) ** /** @type {any} */ (y)), `${String(x)} ** ${String(y)}`)
+        }
+        let e = -1074
+        while (e <= 1023) {
+            assert(Object.is(exponentiate(2, e), 2 ** e), `2 ** ${e}`)
+            assert(Object.is(exponentiate(-0.5, -e), (-0.5) ** -e), `-0.5 ** ${-e}`)
+            e = e + 1
         }
     },
     // `unsignedShiftRight` is `>>>` on every pair of no bigint, and
@@ -490,6 +516,13 @@ export const proof = {
         addMixed: () => { add(1n, 1) },
         subtractMixed: () => { subtract(1, 1n) },
         multiplyMixed: () => { multiply(1n, true) },
+        exponentiateMixed: () => { exponentiate(2n, 1) },
+        exponentiateNegative: () => { exponentiate(2n, -1n) },
+        exponentiateInexact: () => { exponentiate(10, 23) },
+        exponentiateFraction: () => { exponentiate(2, 0.5) },
+        exponentiateReciprocal: () => { exponentiate(3, -1) },
+        exponentiateOverflow: () => { exponentiate(2, 1024) },
+        exponentiateUnderflow: () => { exponentiate(2, -1075) },
         divideMixed: () => { divide(null, 1n) },
         remainderMixed: () => { remainder(1n, 1) },
         shiftRightMixed: () => { shiftRight(1, 1n) },

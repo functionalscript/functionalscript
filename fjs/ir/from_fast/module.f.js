@@ -1507,6 +1507,7 @@ const value = (scope, v) => {
         case '<<': { return viaL1(value, scope, 'shiftLeft', floats, [v[1], v[2]], shiftLeftRow) ?? rowOf(value, '<<', 'numberShiftLeft', scope, [v[1], v[2]]) }
         case '>>>': { return viaL1(value, scope, 'unsignedShiftRight', floats, [v[1], v[2]], unsignedShiftRightRow) ?? rowOf(value, '>>>', 'numberUnsignedShiftRight', scope, [v[1], v[2]]) }
         case '~': { return viaL1(value, scope, 'bitwiseNot', floats, [v[1]], bitwiseNotRow) ?? notRow(value, scope, v[1]) }
+        case '**': { return viaL1(value, scope, 'exponentiate', null, [v[1], v[2]], null) ?? no('** is not in this slice') }
         case 'object': { return objectLiteral(value, scope, v[1]) }
         case 'array': { return arrayOf(value, scope, v[1]) }
         case '?.': {
