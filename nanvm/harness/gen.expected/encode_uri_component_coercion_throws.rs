@@ -70,7 +70,7 @@ pub fn module() -> Any {
     use nanvm_lib::vm::known_strings::VALUE_OF as LITERAL_12;
     static LITERAL_13: StaticString = ascii("expected");
     let _b0: Any = builtin_encode_uricomponent.clone();
-    [(String::from_static(&LITERAL_9), [(String::from_static(&LITERAL_10), Any::call_refs(&_b0.clone(), &[&{ static VALUE: StaticObject<2> = StaticObject::new([(&LITERAL_11, StaticAny::Number(f64::from_bits(0x0))), (&LITERAL_12, StaticAny::Number(f64::from_bits(0x0)))]); Object::from_static(&VALUE).to_any() }]))].to_object().to_any()), (String::from_static(&LITERAL_13), Nullish::Undefined.to_any())].to_object().to_any()
+    [(String::from_static(&LITERAL_9), [(String::from_static(&LITERAL_10), Any::call_refs(&_b0.clone(), &[&{ static VALUE: StaticObject<2> = StaticObject::new([(&LITERAL_11, StaticAny::number(f64::from_bits(0x0))), (&LITERAL_12, StaticAny::number(f64::from_bits(0x0)))]); Object::from_static(&VALUE).to_any() }]))].to_object().to_any()), (String::from_static(&LITERAL_13), Nullish::Undefined.to_any())].to_object().to_any()
 }
 
 #[rustfmt::skip]

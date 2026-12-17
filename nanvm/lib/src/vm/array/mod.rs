@@ -82,7 +82,7 @@ impl Array {
 
     pub const fn from_static<const N: usize>(value: &'static crate::vm::StaticArray<N>) -> Self {
         Self(crate::vm::storage::Array::constant(
-            crate::vm::StaticAny::Array(value),
+            crate::vm::StaticAny::array(value),
         ))
     }
 }

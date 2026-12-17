@@ -35,7 +35,7 @@ unsafe impl crate::vm::any::Typed for Object {
 impl Object {
     pub const fn from_static<const N: usize>(value: &'static crate::vm::StaticObject<N>) -> Self {
         Self(crate::vm::storage::Object::constant(
-            crate::vm::StaticAny::Object(value),
+            crate::vm::StaticAny::object(value),
         ))
     }
 }

@@ -127,12 +127,12 @@ pub fn module() -> Any {
     static LITERAL_15: StaticString = ascii("default");
     static FUNCTION_1: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Any { Any::throw(String::from_static(&LITERAL_11).to_any()) } fjs_1 }, length: 0, text: Some(&LITERAL_10) };
     let _b1: Any = Function::from_static(&FUNCTION_1).to_any();
-    static OBJECT_3: StaticObject<2> = StaticObject::new([(&LITERAL_12, StaticAny::Nullish(Nullish::Undefined)), (&LITERAL_13, StaticAny::Number(f64::from_bits(0x3ff0000000000000)))]);
+    static OBJECT_3: StaticObject<2> = StaticObject::new([(&LITERAL_12, StaticAny::nullish(Nullish::Undefined)), (&LITERAL_13, StaticAny::number(f64::from_bits(0x3ff0000000000000)))]);
     let _b3: Any = Object::from_static(&OBJECT_3).to_any();
     let _b4: Any = _b3.view().dot(Index::String(&LITERAL_12)).to_any();
     let _b1215: Any = if Any::eq(&_b4, &Nullish::Undefined.to_any()) { Any::call_refs(&_b1, &[]) } else { _b4.clone() };
     let _b9: Any = builtin_object_from_entries();
     let _b10: Any = builtin_object_entries.clone();
     let _b1216: Any = Any::call_refs(&_b9, &[&Any::known_dot(Any::call_refs(&_b10, &[&_b3]), &member_functions::FILTER).end_call(|| [{ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_16(_self: &Function, _args: Values<'_>) -> Any { if Any::ne(&Any::view_argument(_args, 0).dot(Index::Element(0)).lend(), &String::from_static(&LITERAL_12).to_any()) { true.to_any() } else { false.to_any() } } fjs_16 }, length: 1, text: Some(&LITERAL_14) }; Function::from_static(&VALUE).to_any() }])]);
-    { static VALUE: StaticObject<1> = StaticObject::new([(&LITERAL_15, StaticAny::Number(f64::from_bits(0x401c000000000000)))]); Object::from_static(&VALUE).to_any() }
+    { static VALUE: StaticObject<1> = StaticObject::new([(&LITERAL_15, StaticAny::number(f64::from_bits(0x401c000000000000)))]); Object::from_static(&VALUE).to_any() }
 }

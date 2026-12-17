@@ -65,7 +65,7 @@ export const proof = {
         // the access is read, as the data output reads it
         assertEq(compileSource('const a = { b: 1 }; export default a.b;')('output.js'), 'export default 1;')
         const rust = compileSource('const a = { b: 1 }; export default a.b;')('output.rs')
-        assert(rust.includes('StaticAny::Number(f64::from_bits(0x3ff0000000000000))'), rust)
+        assert(rust.includes('StaticAny::number(f64::from_bits(0x3ff0000000000000))'), rust)
         assert(!rust.includes('Any::dot'), rust)
         // the same program from its graph keeps the access
         assertEq(graphSource('const a = { b: 1 }; export default a.b;')('output.js'), 'export default {"b":1}.b;')

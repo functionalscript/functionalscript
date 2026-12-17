@@ -513,7 +513,7 @@ const block = (s, b, mode) => ok(completedBlock(s, b, mode))
 const descriptorName = (s, ref) => `${ref.definition.kind.toUpperCase()}_${binding(s, ref.id).slice(2).toUpperCase()}`
 
 /** @type {(s: _Context, ref: _Descriptor) => Printed<string>} */
-const descriptorItem = (s, ref) => cat([vm('StaticAny'), `::${ref.definition.kind}(&${descriptorName(s, ref)})`])
+const descriptorItem = (s, ref) => cat([vm('StaticAny'), `::${ref.definition.kind.toLowerCase()}(&${descriptorName(s, ref)})`])
 
 /** @type {(v: _StaticValue) => v is _Descriptor} */
 const isDescriptor = v => typeof v === 'object' && v !== null
@@ -560,11 +560,11 @@ const staticItem = (s, v) => {
     if (isDescriptor(v)) { return descriptorItem(s, v) }
     const item = vm('StaticAny')
     if (v === undefined || v === null) {
-        return cat([item, '::Nullish(', vm('Nullish'), v === null ? '::Null)' : '::Undefined)'])
+        return cat([item, '::nullish(', vm('Nullish'), v === null ? '::Null)' : '::Undefined)'])
     }
-    if (typeof v === 'boolean') { return cat([item, `::Boolean(${s.tokens.literal(`${v}`)})`]) }
-    if (typeof v === 'number') { return cat([item, `::Number(f64::from_bits(${s.tokens.number(f64Bits(v))}))`]) }
-    return cat([item, `::${typeof v === 'string' ? 'String' : 'BigInt'}(&LITERAL_${literalId(s, v)})`])
+    if (typeof v === 'boolean') { return cat([item, `::boolean(${s.tokens.literal(`${v}`)})`]) }
+    if (typeof v === 'number') { return cat([item, `::number(f64::from_bits(${s.tokens.number(f64Bits(v))}))`]) }
+    return cat([item, `::${typeof v === 'string' ? 'string' : 'bigint'}(&LITERAL_${literalId(s, v)})`])
 }
 
 /** One callable's explicit invocation environment. @type {(s: _Context, fn: PreparedFunction) => _Context} */
@@ -577,7 +577,7 @@ const closureContext = (s, fn) => {
         ...slots.map((c, i) => captures === undefined
             ? /** @type {const} */ ([c.binding, code(frameSlot(s, i)), code(frameSlot(s, i, true)), frameView(s, i)])
             : /** @type {const} */ ([c.binding, loadStatic(s, mapGet(captures, c.binding)), undefined,
-                cat([vm('ViewAny'), '::Static(', staticItem(s, mapGet(captures, c.binding)), ')'])])),
+                cat([vm('ViewAny'), '::constant(', staticItem(s, mapGet(captures, c.binding)), ')'])])),
         ...fn.captures.flatMap(c => {
             const i = peerIndex(fn, c.value)
             if (i < 0) { return [] }
@@ -724,7 +724,7 @@ const containerDeclaration = (s, name, root) => {
                 if (value.definition.kind === 'Function') {
                     declarations = { first: cat([functionDeclaration(s, value.definition.fn, child), ' ']), tail: declarations }
                 } else { pending = { top: [child, value.definition], rest: pending } }
-                item = cat([vm('StaticAny'), `::${value.definition.kind}(&${child})`])
+                item = cat([vm('StaticAny'), `::${value.definition.kind.toLowerCase()}(&${child})`])
             } else { item = staticItem(s, value) }
             const field = key === null ? item : cat([`(&LITERAL_${literalId(s, key)}, `, item, ')'])
             items = { first: cat([items === null ? '' : ', ', field]), tail: items }

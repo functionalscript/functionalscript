@@ -122,5 +122,5 @@ pub fn module() -> Any {
     let _b0: Any = builtin_object_from_entries();
     let _b1: Any = builtin_object_entries.clone();
     let _b244: Any = Any::call_refs(&_b0, &[&Any::call_refs(&_b1, &[&Nullish::Null.to_any()])]);
-    { static VALUE: StaticObject<1> = StaticObject::new([(&LITERAL_10, StaticAny::Number(f64::from_bits(0x401c000000000000)))]); Object::from_static(&VALUE).to_any() }
+    { static VALUE: StaticObject<1> = StaticObject::new([(&LITERAL_10, StaticAny::number(f64::from_bits(0x401c000000000000)))]); Object::from_static(&VALUE).to_any() }
 }

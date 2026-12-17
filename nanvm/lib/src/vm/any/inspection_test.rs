@@ -242,7 +242,7 @@ fn in_borrows_the_receiver_and_never_reads_a_value() {
     use crate::vm::{Object, StaticAny, StaticObject, known_strings};
 
     static OBJECT: StaticObject<1> =
-        StaticObject::new([(&known_strings::ZERO, StaticAny::Nullish(Nullish::Undefined))]);
+        StaticObject::new([(&known_strings::ZERO, StaticAny::nullish(Nullish::Undefined))]);
     let array = [[].to_object().to_any()].to_array().to_any();
     let object = [(String::from_utf8("0"), [].to_array().to_any())]
         .to_object()

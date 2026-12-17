@@ -22,5 +22,5 @@ pub fn module() -> Any {
         let _b768: Any = Any::rest(_args, 0).to_any();
         let _b878: Any = Any::call_refs(&Function::from_static(&FUNCTION_6).to_any(), &[&Any::ge(_b768.view().dot(Index::Element(0)).to_any(), f64_any(0x0)), &String::from_static(&LITERAL_3).to_any()]);
         _b768.view().dot(Index::Element(0)).to_any() + f64_any(0x4000000000000000)
-    } fjs_15 }, length: 0, text: Some(&LITERAL_2) }; StaticObject::new([(&LITERAL_1, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }
+    } fjs_15 }, length: 0, text: Some(&LITERAL_2) }; StaticObject::new([(&LITERAL_1, StaticAny::function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }
 }

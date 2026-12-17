@@ -22,7 +22,7 @@ pub fn module() -> Any {
         _b154.clone()
     } fjs_1 }, length: 0, text: Some(&LITERAL_0) };
     let _b1: Any = Function::from_static(&FUNCTION_1).to_any();
-    static ARRAY_2: StaticArray<3> = StaticArray::new([StaticAny::Number(f64::from_bits(0x3ff0000000000000)), StaticAny::Number(f64::from_bits(0x4000000000000000)), StaticAny::Number(f64::from_bits(0x4008000000000000))]);
+    static ARRAY_2: StaticArray<3> = StaticArray::new([StaticAny::number(f64::from_bits(0x3ff0000000000000)), StaticAny::number(f64::from_bits(0x4000000000000000)), StaticAny::number(f64::from_bits(0x4008000000000000))]);
     let _b2: Any = Array::from_static(&ARRAY_2).to_any();
     let _b3: Any = Any::call(&_b1.clone(), spread_array([spread_item(_b2.clone())]));
     static FUNCTION_7: StaticFunction = StaticFunction { code: { fn fjs_7(_self: &Function, _args: Values<'_>) -> Any {

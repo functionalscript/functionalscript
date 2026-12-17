@@ -31,7 +31,7 @@ pub fn module() -> Any {
         } fjs_10 }, 0, [_b716.clone()], Some(String::from_static(&LITERAL_1))).to_any()
     } fjs_11 }, length: 0, text: Some(&LITERAL_0) };
     let _b11: Any = Function::from_static(&FUNCTION_11).to_any();
-    static OBJECT_13: StaticObject<1> = { static ITEM_0: StaticArray<1> = StaticArray::new([StaticAny::Number(f64::from_bits(0x3ff0000000000000))]); StaticObject::new([(&LITERAL_2, StaticAny::Array(&ITEM_0))]) };
+    static OBJECT_13: StaticObject<1> = { static ITEM_0: StaticArray<1> = StaticArray::new([StaticAny::number(f64::from_bits(0x3ff0000000000000))]); StaticObject::new([(&LITERAL_2, StaticAny::array(&ITEM_0))]) };
     let _b13: Any = Object::from_static(&OBJECT_13).to_any();
     let _b15: Any = Any::call_refs(&_b11, &[&_b13.view().dot(Index::String(&LITERAL_2)).lend()]);
     [(String::from_static(&LITERAL_3), [Any::call_refs(&_b5, &[]), Any::call_refs(&_b6, &[]), strict_eq(&_b5, &_b6), strict_eq(&_b5, &_b5), strict_eq(&Any::call_refs(&_b15, &[]), &_b13.view().dot(Index::String(&LITERAL_2)).lend()), strict_eq(&Any::call_refs(&_b15, &[]), &Any::call_refs(&_b15, &[]))].to_array().to_any())].to_object().to_any()

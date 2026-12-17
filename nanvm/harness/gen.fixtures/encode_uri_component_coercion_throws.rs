@@ -68,5 +68,5 @@ pub fn module() -> Any {
     use nanvm_lib::vm::known_strings::TO_STRING as LITERAL_10;
     use nanvm_lib::vm::known_strings::VALUE_OF as LITERAL_11;
     let _b0: Any = builtin_encode_uricomponent.clone();
-    [(String::from_static(&LITERAL_9), Any::call_refs(&_b0.clone(), &[&{ static VALUE: StaticObject<2> = StaticObject::new([(&LITERAL_10, StaticAny::Number(f64::from_bits(0x0))), (&LITERAL_11, StaticAny::Number(f64::from_bits(0x0)))]); Object::from_static(&VALUE).to_any() }]))].to_object().to_any()
+    [(String::from_static(&LITERAL_9), Any::call_refs(&_b0.clone(), &[&{ static VALUE: StaticObject<2> = StaticObject::new([(&LITERAL_10, StaticAny::number(f64::from_bits(0x0))), (&LITERAL_11, StaticAny::number(f64::from_bits(0x0)))]); Object::from_static(&VALUE).to_any() }]))].to_object().to_any()
 }

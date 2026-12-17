@@ -11,7 +11,7 @@ use nanvm_lib::vm::{
 pub fn run() {
     static LITERAL_0: StaticString = ascii("(...$0)=>$0[0]+$0[1]");
     check("sum", || {
-        Any::known_dot({ static VALUE: StaticArray<3> = StaticArray::new([StaticAny::Number(f64::from_bits(0x3ff0000000000000)), StaticAny::Number(f64::from_bits(0x4000000000000000)), StaticAny::Number(f64::from_bits(0x4008000000000000))]); Array::from_static(&VALUE).to_any() }, &member_functions::REDUCE_RIGHT).end_call(|| [{ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_6(_self: &Function, _args: Values<'_>) -> Any {
+        Any::known_dot({ static VALUE: StaticArray<3> = StaticArray::new([StaticAny::number(f64::from_bits(0x3ff0000000000000)), StaticAny::number(f64::from_bits(0x4000000000000000)), StaticAny::number(f64::from_bits(0x4008000000000000))]); Array::from_static(&VALUE).to_any() }, &member_functions::REDUCE_RIGHT).end_call(|| [{ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_6(_self: &Function, _args: Values<'_>) -> Any {
             let _b264: Any = Any::rest(_args, 0).to_any();
             _b264.view().dot(Index::Element(0)).to_any() + _b264.view().dot(Index::Element(1)).to_any()
         } fjs_6 }, length: 0, text: Some(&LITERAL_0) }; Function::from_static(&VALUE).to_any() }])
@@ -20,14 +20,14 @@ pub fn run() {
     static LITERAL_2: StaticString = ascii("b");
     static LITERAL_3: StaticString = ascii("c");
     check("order", || {
-        Any::known_dot({ static VALUE: StaticArray<3> = StaticArray::new([StaticAny::String(&LITERAL_1), StaticAny::String(&LITERAL_2), StaticAny::String(&LITERAL_3)]); Array::from_static(&VALUE).to_any() }, &member_functions::REDUCE_RIGHT).end_call(|| [{ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_6(_self: &Function, _args: Values<'_>) -> Any {
+        Any::known_dot({ static VALUE: StaticArray<3> = StaticArray::new([StaticAny::string(&LITERAL_1), StaticAny::string(&LITERAL_2), StaticAny::string(&LITERAL_3)]); Array::from_static(&VALUE).to_any() }, &member_functions::REDUCE_RIGHT).end_call(|| [{ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_6(_self: &Function, _args: Values<'_>) -> Any {
             let _b264: Any = Any::rest(_args, 0).to_any();
             _b264.view().dot(Index::Element(0)).to_any() + _b264.view().dot(Index::Element(1)).to_any()
         } fjs_6 }, length: 0, text: Some(&LITERAL_0) }; Function::from_static(&VALUE).to_any() }])
     }, string_any("cba"));
     static LITERAL_4: StaticString = ascii(">");
     check("initial", || {
-        Any::known_dot({ static VALUE: StaticArray<2> = StaticArray::new([StaticAny::String(&LITERAL_1), StaticAny::String(&LITERAL_2)]); Array::from_static(&VALUE).to_any() }, &member_functions::REDUCE_RIGHT).end_call(|| [{ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_6(_self: &Function, _args: Values<'_>) -> Any {
+        Any::known_dot({ static VALUE: StaticArray<2> = StaticArray::new([StaticAny::string(&LITERAL_1), StaticAny::string(&LITERAL_2)]); Array::from_static(&VALUE).to_any() }, &member_functions::REDUCE_RIGHT).end_call(|| [{ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_6(_self: &Function, _args: Values<'_>) -> Any {
             let _b264: Any = Any::rest(_args, 0).to_any();
             _b264.view().dot(Index::Element(0)).to_any() + _b264.view().dot(Index::Element(1)).to_any()
         } fjs_6 }, length: 0, text: Some(&LITERAL_0) }; Function::from_static(&VALUE).to_any() }, String::from_static(&LITERAL_4).to_any()])
@@ -40,7 +40,7 @@ pub fn run() {
     }, Nullish::Undefined.to_any());
     static LITERAL_5: StaticString = ascii("(...$0)=>$0");
     check("arguments", || {
-        Any::known_dot({ static VALUE: StaticArray<2> = StaticArray::new([StaticAny::Number(f64::from_bits(0x4024000000000000)), StaticAny::Number(f64::from_bits(0x4034000000000000))]); Array::from_static(&VALUE).to_any() }, &member_functions::REDUCE_RIGHT).end_call(|| [{ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_2(_self: &Function, _args: Values<'_>) -> Any {
+        Any::known_dot({ static VALUE: StaticArray<2> = StaticArray::new([StaticAny::number(f64::from_bits(0x4024000000000000)), StaticAny::number(f64::from_bits(0x4034000000000000))]); Array::from_static(&VALUE).to_any() }, &member_functions::REDUCE_RIGHT).end_call(|| [{ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_2(_self: &Function, _args: Values<'_>) -> Any {
             let _b92: Any = Any::rest(_args, 0).to_any();
             _b92.clone()
         } fjs_2 }, length: 0, text: Some(&LITERAL_5) }; Function::from_static(&VALUE).to_any() }])
@@ -51,5 +51,5 @@ pub fn run() {
             _b264.view().dot(Index::Element(0)).to_any() + _b264.view().dot(Index::Element(1)).to_any()
         } fjs_6 }, length: 0, text: Some(&LITERAL_0) }; Function::from_static(&VALUE).to_any() }])
     });
-    check_throws("notAFunction", || { Any::known_dot({ static VALUE: StaticArray<1> = StaticArray::new([StaticAny::Number(f64::from_bits(0x3ff0000000000000))]); Array::from_static(&VALUE).to_any() }, &member_functions::REDUCE_RIGHT).end_call(|| [f64_any(0x3ff0000000000000)]) });
+    check_throws("notAFunction", || { Any::known_dot({ static VALUE: StaticArray<1> = StaticArray::new([StaticAny::number(f64::from_bits(0x3ff0000000000000))]); Array::from_static(&VALUE).to_any() }, &member_functions::REDUCE_RIGHT).end_call(|| [f64_any(0x3ff0000000000000)]) });
 }

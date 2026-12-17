@@ -15,5 +15,5 @@ pub fn module() -> Any {
     { static VALUE: StaticObject<1> = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_8(_self: &Function, _args: Values<'_>) -> Any {
         let _b362: Any = Any::rest(_args, 0).to_any();
         Any::in_(&Any::dot_index(&[[(String::from_static(&LITERAL_2), f64_any(0x3ff0000000000000))].to_object().to_any(), Object::default().to_any()].to_array().to_any(), Index::Number(Any::number_value(_b362.view().dot(Index::Element(0)).to_any()))).end(), &String::from_static(&LITERAL_2))
-    } fjs_8 }, length: 0, text: Some(&LITERAL_1) }; StaticObject::new([(&LITERAL_0, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }
+    } fjs_8 }, length: 0, text: Some(&LITERAL_1) }; StaticObject::new([(&LITERAL_0, StaticAny::function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }
 }

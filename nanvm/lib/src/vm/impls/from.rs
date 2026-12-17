@@ -25,13 +25,13 @@ use crate::vm::{
 
 impl From<Nullish> for Any {
     fn from(value: Nullish) -> Self {
-        StaticAny::Nullish(value).load()
+        StaticAny::nullish(value).load()
     }
 }
 
 impl From<bool> for Any {
     fn from(value: bool) -> Self {
-        StaticAny::Boolean(value).load()
+        StaticAny::boolean(value).load()
     }
 }
 impl From<Number> for Any {

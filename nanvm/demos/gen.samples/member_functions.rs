@@ -20,5 +20,5 @@ pub fn module() -> Any {
             let _frame = Function::frame(_self);
             Any::gt(Any::argument(_args, 0), _frame.view(0).dot(Index::Element(0)).to_any())
         } fjs_6 }, 1, [_b642.clone()], Some(String::from_static(&LITERAL_2))).to_any()]), &member_functions::MAP).end_call(|| [Function::function_with_text({ fn fjs_10(_self: &Function, _args: Values<'_>) -> Any { Any::argument(_args, 0) * f64_any(0x4024000000000000) } fjs_10 }, 1, [], Some(String::from_static(&LITERAL_3))).to_any()]), &member_functions::JOIN).end_call(|| [String::from_static(&LITERAL_4).to_any()])
-    } fjs_13 }, length: 0, text: Some(&LITERAL_1) }; StaticObject::new([(&LITERAL_0, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }
+    } fjs_13 }, length: 0, text: Some(&LITERAL_1) }; StaticObject::new([(&LITERAL_0, StaticAny::function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }
 }

@@ -9,5 +9,5 @@ pub fn module() -> Any {
     static LITERAL_1: StaticString = ascii("a");
     static LITERAL_2: StaticString = ascii("b");
     static LITERAL_3: StaticString = ascii("two");
-    { static VALUE: StaticObject<1> = { static ITEM_0: StaticObject<2> = StaticObject::new([(&LITERAL_1, StaticAny::Number(f64::from_bits(0x3ff0000000000000))), (&LITERAL_2, StaticAny::String(&LITERAL_3))]); StaticObject::new([(&LITERAL_0, StaticAny::Object(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }
+    { static VALUE: StaticObject<1> = { static ITEM_0: StaticObject<2> = StaticObject::new([(&LITERAL_1, StaticAny::number(f64::from_bits(0x3ff0000000000000))), (&LITERAL_2, StaticAny::string(&LITERAL_3))]); StaticObject::new([(&LITERAL_0, StaticAny::object(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }
 }

@@ -25,5 +25,5 @@ pub fn module() -> Any {
         let _b849: ViewAny<'_> = _b1194.view().dot(Index::Element(0));
         let _b1330: Any = Any::call_refs(&Function::from_static(&FUNCTION_6).to_any(), &[&Any::lt(_b849.to_any(), _b848.view().dot(Index::String(&LITERAL_3)).to_any()), &String::from_static(&LITERAL_4).to_any()]);
         Any::known_dot(_b848.clone(), &member_functions::AT).end_call(|| [_b849.to_any()])
-    } fjs_21 }, length: 0, text: Some(&LITERAL_2) }; StaticObject::new([(&LITERAL_1, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }
+    } fjs_21 }, length: 0, text: Some(&LITERAL_2) }; StaticObject::new([(&LITERAL_1, StaticAny::function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }
 }

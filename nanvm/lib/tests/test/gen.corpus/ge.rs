@@ -24,9 +24,9 @@ pub fn run() {
     static LITERAL_1: StaticString = ascii("a");
     check("stringLetterGreaterOrEqualFive", || { Any::ge(String::from_static(&LITERAL_1).to_any(), f64_any(0x4014000000000000)) }, false.to_any());
     check("emptyArrayGreaterOrEqualFive", || { Any::ge({ static VALUE: StaticArray<0> = StaticArray::new([]); Array::from_static(&VALUE).to_any() }, f64_any(0x4014000000000000)) }, false.to_any());
-    check("arrayThreeGreaterOrEqualFive", || { Any::ge({ static VALUE: StaticArray<1> = StaticArray::new([StaticAny::Number(f64::from_bits(0x4008000000000000))]); Array::from_static(&VALUE).to_any() }, f64_any(0x4014000000000000)) }, false.to_any());
-    check("arrayStringThreeGreaterOrEqualFive", || { Any::ge({ static VALUE: StaticArray<1> = StaticArray::new([StaticAny::String(&LITERAL_0)]); Array::from_static(&VALUE).to_any() }, f64_any(0x4014000000000000)) }, false.to_any());
-    check("arrayPairGreaterOrEqualFive", || { Any::ge({ static VALUE: StaticArray<2> = StaticArray::new([StaticAny::Number(f64::from_bits(0x0)), StaticAny::Number(f64::from_bits(0x0))]); Array::from_static(&VALUE).to_any() }, f64_any(0x4014000000000000)) }, false.to_any());
+    check("arrayThreeGreaterOrEqualFive", || { Any::ge({ static VALUE: StaticArray<1> = StaticArray::new([StaticAny::number(f64::from_bits(0x4008000000000000))]); Array::from_static(&VALUE).to_any() }, f64_any(0x4014000000000000)) }, false.to_any());
+    check("arrayStringThreeGreaterOrEqualFive", || { Any::ge({ static VALUE: StaticArray<1> = StaticArray::new([StaticAny::string(&LITERAL_0)]); Array::from_static(&VALUE).to_any() }, f64_any(0x4014000000000000)) }, false.to_any());
+    check("arrayPairGreaterOrEqualFive", || { Any::ge({ static VALUE: StaticArray<2> = StaticArray::new([StaticAny::number(f64::from_bits(0x0)), StaticAny::number(f64::from_bits(0x0))]); Array::from_static(&VALUE).to_any() }, f64_any(0x4014000000000000)) }, false.to_any());
     check("emptyObjectGreaterOrEqualFive", || { Any::ge({ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }, f64_any(0x4014000000000000)) }, false.to_any());
     static LITERAL_2: StaticString = ascii("()=>undefined");
     check("functionGreaterOrEqualFive", || { Any::ge({ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Any { Nullish::Undefined.to_any() } fjs_1 }, length: 0, text: Some(&LITERAL_2) }; Function::from_static(&VALUE).to_any() }, f64_any(0x4014000000000000)) }, false.to_any());

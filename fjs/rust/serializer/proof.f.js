@@ -321,7 +321,7 @@ export const proof = {
         const output = unwrap(scopeTagged(body, { ...options, text: () => 'hi' }))
         const lines = output.lines.map(untagged)
         assertEq(lines[0], 'static LITERAL_0: StaticString = ascii("hi");')
-        assertEq(lines.join('\n').split('StaticAny::String(&LITERAL_0)').length, 3)
+        assertEq(lines.join('\n').split('StaticAny::string(&LITERAL_0)').length, 3)
         assert(lines.join('\n').includes('text: Some(&LITERAL_0)'))
         assert(output.uses.vm.includes('StaticFunction'))
         assert(output.uses.vm.includes('StaticString'))
@@ -337,7 +337,7 @@ export const proof = {
         assertStructurallySame(first.statics.map(line => line.split(':')[0]), ['static LITERAL_0', 'static LITERAL_1'])
         const second = unwrap(scopeParts(yielding([['array', ['b', 'a', 1n]]]), { ...options, known: first.literals }))
         assertStructurallySame(second.statics, ['static LITERAL_2: StaticString = ascii("b");'])
-        assertStructurallySame(second.lines, ['{ static VALUE: StaticArray<3> = StaticArray::new([StaticAny::String(&LITERAL_2), StaticAny::String(&LITERAL_0), StaticAny::BigInt(&LITERAL_1)]); Array::from_static(&VALUE).to_any() }'])
+        assertStructurallySame(second.lines, ['{ static VALUE: StaticArray<3> = StaticArray::new([StaticAny::string(&LITERAL_2), StaticAny::string(&LITERAL_0), StaticAny::bigint(&LITERAL_1)]); Array::from_static(&VALUE).to_any() }'])
         // Nothing of its own: nothing declared, and the same literals on.
         const third = unwrap(scopeParts(yielding(['b']), { ...options, known: second.literals }))
         assertStructurallySame(third.statics, [])
@@ -483,7 +483,7 @@ export const proof = {
         const output = unwrap(scopeTagged(yielding([['object', [[':', 'default', 'default']]]]), options))
         const lines = output.lines.map(untagged)
         assertEq(lines.filter(line => line.endsWith(';')).length, 1)
-        assert(lines[1].includes('(&LITERAL_0, StaticAny::String(&LITERAL_0))'))
+        assert(lines[1].includes('(&LITERAL_0, StaticAny::string(&LITERAL_0))'))
         /** @type {readonly Value[]} */
         const values = [
             ['.', ['object', []], 'a', ['|.', 'b']],
@@ -530,7 +530,7 @@ export const proof = {
         /** @type {Value} */
         const object = ['object', [[':', 'x', 0], [':', '2', true], [':', '1', false], [':', 'x', undefined]]]
         const output = unwrap(scopeTagged(yielding([object]), options))
-        assert(output.lines.map(untagged).join('\n').includes('StaticObject::new([(&LITERAL_2, StaticAny::Boolean(false)), (&LITERAL_1, StaticAny::Boolean(true)), (&LITERAL_0, StaticAny::Nullish(Nullish::Undefined))])'))
+        assert(output.lines.map(untagged).join('\n').includes('StaticObject::new([(&LITERAL_2, StaticAny::boolean(false)), (&LITERAL_1, StaticAny::boolean(true)), (&LITERAL_0, StaticAny::nullish(Nullish::Undefined))])'))
         /** @type {readonly Value[]} */
         const dynamic = [['object', [[':', ['ref', x], 1]]], ['object', [['...', ['ref', x]]]], ['object', [[':', 'x', ['ref', x]]]]]
         for (const value of dynamic) {
@@ -544,9 +544,9 @@ export const proof = {
         const table = ['object', [[':', 'f', ['ref', x]], [':', 'alias', ['ref', y]], [':', 'count', 1]]]
         const rust = print(defs, table)
         assert(rust.includes('StaticObject::new(['))
-        assertEq(rust.split('StaticAny::Function(&FUNCTION_0)').length, 3)
+        assertEq(rust.split('StaticAny::function(&FUNCTION_0)').length, 3)
         const mixed = print(defs, ['object', [[':', 'f', ['ref', x]], [':', 'value', ['array', []]]]])
-        assert(mixed.includes('StaticAny::Array(&ITEM_0)'))
+        assert(mixed.includes('StaticAny::array(&ITEM_0)'))
     },
     nativePrimitiveArrays: () => {
         /** @type {Value} */
@@ -555,7 +555,7 @@ export const proof = {
         const output = unwrap(scopeTagged(body, options))
         const rust = output.lines.map(untagged).join('\n')
         assertEq(rust.split(': StaticArray').length - 1, 4)
-        assert(rust.includes('StaticArray::new([StaticAny::Nullish(Nullish::Null), StaticAny::Nullish(Nullish::Undefined), StaticAny::Boolean(false), StaticAny::Number(f64::from_bits(0x8000000000000000)), StaticAny::String(&LITERAL_0), StaticAny::BigInt(&LITERAL_1)])'))
+        assert(rust.includes('StaticArray::new([StaticAny::nullish(Nullish::Null), StaticAny::nullish(Nullish::Undefined), StaticAny::boolean(false), StaticAny::number(f64::from_bits(0x8000000000000000)), StaticAny::string(&LITERAL_0), StaticAny::bigint(&LITERAL_1)])'))
         assertEq(rust.split('= StaticArray::new([]);').length - 1, 2)
         assert(output.uses.vm.includes('StaticAny'))
         // a bare value has no static to declare
@@ -566,7 +566,7 @@ export const proof = {
         /** @type {(parameters: readonly BindingId[]) => Value} */
         const reader = parameters => ['function', { ...fn, self: null, rest: null, parameters, body }]
         const rust = print([], ['array', [reader([x, y]), reader([y, x])]])
-        assert(rust.includes('StaticArray::new([StaticAny::Function(&ITEM_0), StaticAny::Function(&ITEM_1)])'))
+        assert(rust.includes('StaticArray::new([StaticAny::function(&ITEM_0), StaticAny::function(&ITEM_1)])'))
         assert(rust.includes('Any::argument(_args, 0)') && rust.includes('Any::argument(_args, 1)'))
         const dynamic = print([], ['object', [[':', 'f', ['function', { ...fn, body: yielding([['Boolean', 1]]) }]]]])
         assert(dynamic.includes('Function::function_with_text') && dynamic.includes('.to_object()'))
@@ -575,7 +575,7 @@ export const proof = {
         /** @type {Value} */
         const child = ['object', []]
         const pair = print([], ['array', [child, child]])
-        assert(pair.includes('StaticArray::new([StaticAny::Object(&ITEM_0), StaticAny::Object(&ITEM_1)])'))
+        assert(pair.includes('StaticArray::new([StaticAny::object(&ITEM_0), StaticAny::object(&ITEM_1)])'))
         const dynamic = print([], ['object', [[':', 'x', ['()', ['ref', x], []]], [':', 'x', child]]])
         assert(dynamic.includes('Any::call_refs(') && dynamic.includes('.to_object()'))
         /** @type {Value} */
@@ -590,9 +590,9 @@ export const proof = {
         const defs = [['define', x, ['array', [1]]], ['define', y, ['ref', x]]]
         const nested = print(defs, ['array', [['ref', x], ['ref', y]]])
         assert(nested.includes('static ARRAY_0: StaticArray'))
-        assert(nested.includes('StaticArray::new([StaticAny::Array(&ARRAY_0), StaticAny::Array(&ARRAY_0)])'))
+        assert(nested.includes('StaticArray::new([StaticAny::array(&ARRAY_0), StaticAny::array(&ARRAY_0)])'))
         const record = print(defs, ['object', [[':', 'items', ['ref', y]]]])
-        assert(record.includes('StaticObject::new([(&LITERAL_0, StaticAny::Array(&ARRAY_0))])'))
+        assert(record.includes('StaticObject::new([(&LITERAL_0, StaticAny::array(&ARRAY_0))])'))
         const read = print(defs, ['function', { ...fn, captures: [{ binding: rest, value: ['ref', y] }], body: yielding([['ref', rest]]) }])
         assert(read.includes('Array::from_static(&ARRAY_0).to_any()'))
     },
@@ -620,7 +620,7 @@ export const proof = {
         assert(lines.some(line => line.includes('bigint(Sign::Positive, &[])')))
         assert(lines.some(line => line.includes('bigint(Sign::Negative, &[0x0000000000000001])')))
         assert(lines.some(line => line.includes('bigint(Sign::Positive, &[0x0000000000000002, 0x0000000000000001])')))
-        assertEq(lines.join('\n').split('StaticAny::BigInt(&LITERAL_2)').length, 3)
+        assertEq(lines.join('\n').split('StaticAny::bigint(&LITERAL_2)').length, 3)
     },
     primitives: () => {
         for (const value of [undefined, null, true, false, 0, -0, 1, NaN, Infinity, -Infinity, '', 'a\ud800b', '\u{1f600}', 0n, -(2n ** 63n), 2n ** 64n]) {
@@ -1255,7 +1255,7 @@ export const proof = {
         /** @type {(v: Value) => string} */
         const line = v => unwrap(scopeParts(yielding([v]), options)).lines.join('\n')
         assertEq(line(['+', ['array', [1]], 1]),
-            '({ static VALUE: StaticArray<1> = StaticArray::new([StaticAny::Number(f64::from_bits(0x3ff0000000000000))]); Array::from_static(&VALUE).to_any() }) + f64_any(0x3ff0000000000000)')
+            '({ static VALUE: StaticArray<1> = StaticArray::new([StaticAny::number(f64::from_bits(0x3ff0000000000000))]); Array::from_static(&VALUE).to_any() }) + f64_any(0x3ff0000000000000)')
         assertEq(line(['+', ['function', constant], 1]),
             "({ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_0(_self: &Function, _args: Values<'_>) -> Any { f64_any(0x3ff0000000000000) } fjs_0 }, length: 0, text: Some(&LITERAL_0) }; Function::from_static(&VALUE).to_any() }) + f64_any(0x3ff0000000000000)")
         assertEq(line(['+', 1, 2]), 'f64_any(0x3ff0000000000000) + f64_any(0x4000000000000000)')

@@ -78,7 +78,7 @@ mod tests {
     #[test]
     fn slots_lend_what_they_read() {
         static ITEMS: StaticArray<2> =
-            StaticArray::new([StaticAny::Number(1.0), StaticAny::Number(2.0)]);
+            StaticArray::new([StaticAny::number(1.0), StaticAny::number(2.0)]);
         let [a, b] = [1.0.to_any(), 2.0.to_any()];
         let owned = [a.clone(), b.clone()].to_array();
         let fixed = Array::from_static(&ITEMS);
@@ -101,9 +101,9 @@ mod tests {
     #[test]
     fn compiled_slots_read_a_constant_array() {
         static ITEMS: StaticArray<3> = StaticArray::new([
-            StaticAny::Number(1.0),
-            StaticAny::Number(2.0),
-            StaticAny::Number(3.0),
+            StaticAny::number(1.0),
+            StaticAny::number(2.0),
+            StaticAny::number(3.0),
         ]);
         let source = Array::from_static(&ITEMS);
         let f = Function::static_function(
@@ -125,7 +125,7 @@ mod tests {
     /// Host code receives the forwarded slots as an array of its own.
     #[test]
     fn forwarding_to_host_passes_the_arguments() {
-        static ITEMS: StaticArray<1> = StaticArray::new([StaticAny::Boolean(true)]);
+        static ITEMS: StaticArray<1> = StaticArray::new([StaticAny::boolean(true)]);
         let forward = Function::static_function(
             |this, args| Any::call_args(&this.frame().lend(0), args),
             0,

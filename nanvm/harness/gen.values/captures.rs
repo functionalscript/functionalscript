@@ -20,9 +20,9 @@ pub fn module() -> Any {
     static LITERAL_7: StaticString = ascii("make");
     static LITERAL_8: StaticString = ascii("($1)=>{const $2=[$1];return ($3)=>{if($3){return [$0,$2,$2];}throw $2;};}");
     static LITERAL_9: StaticString = ascii("($2)=>{if($2){return [$0,$1,$1];}throw $1;}");
-    static ARRAY_0: StaticArray<1> = StaticArray::new([StaticAny::Number(f64::from_bits(0x4008000000000000))]);
+    static ARRAY_0: StaticArray<1> = StaticArray::new([StaticAny::number(f64::from_bits(0x4008000000000000))]);
     let _b0: Any = Array::from_static(&ARRAY_0).to_any();
-    static OBJECT_1: StaticObject<1> = StaticObject::new([(&LITERAL_0, StaticAny::Number(f64::from_bits(0x4022000000000000)))]);
+    static OBJECT_1: StaticObject<1> = StaticObject::new([(&LITERAL_0, StaticAny::number(f64::from_bits(0x4022000000000000)))]);
     let _b1: Any = Object::from_static(&OBJECT_1).to_any();
     static FUNCTION_8: StaticFunction = StaticFunction { code: { fn fjs_8(_self: &Function, _args: Values<'_>) -> Any { [f64_any(0x4000000000000000) + Any::argument(_args, 0), Array::from_static(&ARRAY_0).to_any(), Array::from_static(&ARRAY_0).to_any()].to_array().to_any() } fjs_8 }, length: 1, text: Some(&LITERAL_1) };
     let _b8: Any = Function::from_static(&FUNCTION_8).to_any();
@@ -32,5 +32,5 @@ pub fn module() -> Any {
             let _frame = Function::frame(_self);
             if Any::to_boolean(&Any::lend_argument(_args, 0)) { [_frame.item(0), _frame.item(1), _frame.item(1)].to_array().to_any() } else { Any::throw(_frame.item(1)) }
         } fjs_27 }, 1, [Array::from_static(&ARRAY_0).to_any(), _b18.clone()], Some(String::from_static(&LITERAL_9))).to_any()
-    } fjs_28 }, length: 1, text: Some(&LITERAL_8) }; static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_15(_self: &Function, _args: Values<'_>) -> Any { [f64_any(0x4000000000000000) + Any::argument(_args, 0), Array::from_static(&ARRAY_0).to_any(), Array::from_static(&ARRAY_0).to_any()].to_array().to_any() } fjs_15 }, length: 1, text: Some(&LITERAL_1) }; StaticObject::new([(&LITERAL_2, StaticAny::Array(&ARRAY_0)), (&LITERAL_3, StaticAny::Array(&ARRAY_0)), (&LITERAL_4, StaticAny::Function(&FUNCTION_8)), (&LITERAL_5, StaticAny::Function(&FUNCTION_8)), (&LITERAL_6, StaticAny::Function(&ITEM_0)), (&LITERAL_7, StaticAny::Function(&ITEM_1))]) }; Object::from_static(&VALUE).to_any() }
+    } fjs_28 }, length: 1, text: Some(&LITERAL_8) }; static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_15(_self: &Function, _args: Values<'_>) -> Any { [f64_any(0x4000000000000000) + Any::argument(_args, 0), Array::from_static(&ARRAY_0).to_any(), Array::from_static(&ARRAY_0).to_any()].to_array().to_any() } fjs_15 }, length: 1, text: Some(&LITERAL_1) }; StaticObject::new([(&LITERAL_2, StaticAny::array(&ARRAY_0)), (&LITERAL_3, StaticAny::array(&ARRAY_0)), (&LITERAL_4, StaticAny::function(&FUNCTION_8)), (&LITERAL_5, StaticAny::function(&FUNCTION_8)), (&LITERAL_6, StaticAny::function(&ITEM_0)), (&LITERAL_7, StaticAny::function(&ITEM_1))]) }; Object::from_static(&VALUE).to_any() }
 }

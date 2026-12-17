@@ -147,7 +147,7 @@ pub fn module() -> Any {
     static LITERAL_23: StaticString = ascii("default");
     static LITERAL_24: StaticString = ascii("($1)=>{const $2=$1 instanceof Array?$1:[...$1];return [$2[0],(()=>{const $3=$2[1];return $3===$0?\"member\":$3;})()];}");
     static LITERAL_25: StaticString = ascii("member");
-    static OBJECT_0: StaticObject<1> = StaticObject::new([(&LITERAL_4, StaticAny::Number(f64::from_bits(0x4031000000000000)))]);
+    static OBJECT_0: StaticObject<1> = StaticObject::new([(&LITERAL_4, StaticAny::number(f64::from_bits(0x4031000000000000)))]);
     let _b0: Any = Object::from_static(&OBJECT_0).to_any();
     static FUNCTION_1: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Any { f64_any(0x4037000000000000) } fjs_1 }, length: 0, text: Some(&LITERAL_10) };
     let _b1: Any = Function::from_static(&FUNCTION_1).to_any();
@@ -164,7 +164,7 @@ pub fn module() -> Any {
     let _b27: Any = builtin_object_from_entries();
     let _b28: Any = builtin_object_entries.clone();
     let _b30: Any = Any::call_refs(&_b27, &[&Any::call_refs(&_b28, &[&_b3])]);
-    static ARRAY_32: StaticArray<3> = StaticArray::new([StaticAny::Object(&OBJECT_0), StaticAny::Nullish(Nullish::Undefined), StaticAny::Number(f64::from_bits(0x401c000000000000))]);
+    static ARRAY_32: StaticArray<3> = StaticArray::new([StaticAny::object(&OBJECT_0), StaticAny::nullish(Nullish::Undefined), StaticAny::number(f64::from_bits(0x401c000000000000))]);
     let _b32: Any = Array::from_static(&ARRAY_32).to_any();
     let _b33: Any = _b32.view().dot(Index::Element(0)).to_any();
     let _b34: Any = builtin_object_from_entries();

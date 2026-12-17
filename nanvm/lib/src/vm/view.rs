@@ -54,10 +54,10 @@ impl<T> Clone for View<'_, T> {
 impl<T> Copy for View<'_, T> {}
 
 const UNDEFINED: ViewAny<'static> =
-    ViewAny::constant(StaticAny::Nullish(crate::vm::Nullish::Undefined));
+    ViewAny::constant(StaticAny::nullish(crate::vm::Nullish::Undefined));
 
 fn number(n: u32) -> ViewAny<'static> {
-    ViewAny::constant(StaticAny::Number(n as f64))
+    ViewAny::constant(StaticAny::number(n as f64))
 }
 
 /// A view lends itself: a value that is never dropped, so it counts nothing.
@@ -119,12 +119,6 @@ impl<'a> ViewAny<'a> {
     /// The function seen, if the value is one.
     pub fn try_function(self) -> Option<ViewFunction<'a>> {
         self.typed()
-    }
-
-    /// As [`constant`](Self::constant), under the name compiled code writes.
-    #[allow(non_snake_case)]
-    pub const fn Static(v: StaticAny) -> ViewAny<'static> {
-        Self::constant(v)
     }
 
     /// The values of a slice, seen where the slice holds them.
@@ -243,16 +237,16 @@ mod tests {
     static WIDE: StaticString = unsafe { utf16(&[0xd83d, 0xde00]) };
     static BIG: StaticBigInt = unsafe { bigint(Sign::Positive, &[7]) };
     static INNER: StaticArray<2> =
-        StaticArray::new([StaticAny::Number(1.0), StaticAny::String(&TEXT)]);
+        StaticArray::new([StaticAny::number(1.0), StaticAny::string(&TEXT)]);
     static ITEMS: StaticArray<3> = StaticArray::new([
-        StaticAny::Array(&INNER),
-        StaticAny::Nullish(Nullish::Null),
-        StaticAny::Boolean(true),
+        StaticAny::array(&INNER),
+        StaticAny::nullish(Nullish::Null),
+        StaticAny::boolean(true),
     ]);
     static FIELDS: StaticObject<3> = StaticObject::new([
-        (&NAME, StaticAny::Array(&ITEMS)),
-        (&known_strings::LENGTH, StaticAny::Number(5.0)),
-        (&ONE, StaticAny::BigInt(&BIG)),
+        (&NAME, StaticAny::array(&ITEMS)),
+        (&known_strings::LENGTH, StaticAny::number(5.0)),
+        (&ONE, StaticAny::bigint(&BIG)),
     ]);
     static CODE: StaticFunction = StaticFunction {
         code: |_, _| Any::undefined(),
@@ -279,15 +273,15 @@ mod tests {
 
     fn statics() -> [StaticAny; 9] {
         [
-            StaticAny::Array(&ITEMS),
-            StaticAny::Array(&INNER),
-            StaticAny::Object(&FIELDS),
-            StaticAny::String(&TEXT),
-            StaticAny::String(&WIDE),
-            StaticAny::Function(&CODE),
-            StaticAny::BigInt(&BIG),
-            StaticAny::Number(1.5),
-            StaticAny::Boolean(false),
+            StaticAny::array(&ITEMS),
+            StaticAny::array(&INNER),
+            StaticAny::object(&FIELDS),
+            StaticAny::string(&TEXT),
+            StaticAny::string(&WIDE),
+            StaticAny::function(&CODE),
+            StaticAny::bigint(&BIG),
+            StaticAny::number(1.5),
+            StaticAny::boolean(false),
         ]
     }
 
@@ -339,7 +333,7 @@ mod tests {
         }
         for item in statics() {
             let value = item.load();
-            agrees(ViewAny::Static(item), &value);
+            agrees(ViewAny::constant(item), &value);
             agrees(value.view(), &value);
         }
         // a code unit of a string is seen as the string of that unit
@@ -437,9 +431,9 @@ mod tests {
         for value in [Any::undefined(), Nullish::Null.to_any()] {
             assert_throws(|| value.view().dot(key), error::nullish_to_object());
         }
-        for item in [Nullish::Undefined, Nullish::Null].map(StaticAny::Nullish) {
+        for item in [Nullish::Undefined, Nullish::Null].map(StaticAny::nullish) {
             assert_throws(
-                || ViewAny::Static(item).dot(key),
+                || ViewAny::constant(item).dot(key),
                 error::nullish_to_object(),
             );
         }

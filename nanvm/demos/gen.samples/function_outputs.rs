@@ -17,6 +17,6 @@ pub fn module() -> Any {
     let _b3: Any = Function::from_static(&FUNCTION_3).to_any();
     { static VALUE: StaticObject<1> = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_10(_self: &Function, _args: Values<'_>) -> Any {
         let _b468: Any = Any::rest(_args, 0).to_any();
-        [ViewAny::Static(StaticAny::Function(&FUNCTION_3)).dot(Index::String(&LITERAL_3)).to_any(), Any::call_refs(&Function::from_static(&FUNCTION_3).to_any(), &[&_b468.view().dot(Index::Element(0)).lend(), &f64_any(0x3ff0000000000000)])].to_array().to_any()
-    } fjs_10 }, length: 0, text: Some(&LITERAL_2) }; StaticObject::new([(&LITERAL_1, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }
+        [ViewAny::constant(StaticAny::function(&FUNCTION_3)).dot(Index::String(&LITERAL_3)).to_any(), Any::call_refs(&Function::from_static(&FUNCTION_3).to_any(), &[&_b468.view().dot(Index::Element(0)).lend(), &f64_any(0x3ff0000000000000)])].to_array().to_any()
+    } fjs_10 }, length: 0, text: Some(&LITERAL_2) }; StaticObject::new([(&LITERAL_1, StaticAny::function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }
 }

@@ -150,7 +150,7 @@ use nanvm_lib::vm::{Array, Nullish, StaticAny, StaticArray, ToAny, member_functi
 
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn run() {
-    check("last", || { Any::known_dot({ static VALUE: StaticArray<2> = StaticArray::new([StaticAny::Number(f64::from_bits(0x3ff0000000000000)), StaticAny::Number(f64::from_bits(0x4000000000000000))]); Array::from_static(&VALUE).to_any() }, &member_functions::AT).end_call(|| [f64_any(0xbff0000000000000)]) }, f64_any(0x4000000000000000));
+    check("last", || { Any::known_dot({ static VALUE: StaticArray<2> = StaticArray::new([StaticAny::number(f64::from_bits(0x3ff0000000000000)), StaticAny::number(f64::from_bits(0x4000000000000000))]); Array::from_static(&VALUE).to_any() }, &member_functions::AT).end_call(|| [f64_any(0xbff0000000000000)]) }, f64_any(0x4000000000000000));
     check("noArgument", || { Any::known_dot({ static VALUE: StaticArray<0> = StaticArray::new([]); Array::from_static(&VALUE).to_any() }, &member_functions::AT).end_call(|| []) }, Nullish::Undefined.to_any());
 }
 `],

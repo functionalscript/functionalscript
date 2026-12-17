@@ -26,7 +26,7 @@ pub fn module() -> Any {
         } fjs_6 }, 0, [_b648.clone()], Some(String::from_static(&LITERAL_1))).to_any()
     } fjs_7 }, length: 0, text: Some(&LITERAL_0) };
     let _b7: Any = Function::from_static(&FUNCTION_7).to_any();
-    static ARRAY_10: StaticArray<1> = StaticArray::new([StaticAny::Number(f64::from_bits(0x4024000000000000))]);
+    static ARRAY_10: StaticArray<1> = StaticArray::new([StaticAny::number(f64::from_bits(0x4024000000000000))]);
     let _b10: Any = Array::from_static(&ARRAY_10).to_any();
     static FUNCTION_31: StaticFunction = StaticFunction { code: { fn fjs_31(_self: &Function, _args: Values<'_>) -> Any {
         let _b2640: Any = Any::rest(_args, 0).to_any();
@@ -44,7 +44,7 @@ pub fn module() -> Any {
     [(String::from_static(&LITERAL_5), {
         static FUNCTION_16: StaticFunction = StaticFunction { code: { fn fjs_16(_self: &Function, _args: Values<'_>) -> Any {
             let _b1395: Any = Any::rest(_args, 0).to_any();
-            ViewAny::Static(StaticAny::Array(&ARRAY_10)).dot(Index::Element(0)).to_any() + _b1395.view().dot(Index::Element(0)).to_any()
+            ViewAny::constant(StaticAny::array(&ARRAY_10)).dot(Index::Element(0)).to_any() + _b1395.view().dot(Index::Element(0)).to_any()
         } fjs_16 }, length: 0, text: Some(&LITERAL_1) };
         let _b16: Any = Function::from_static(&FUNCTION_16).to_any();
         static FUNCTION_46: StaticFunction = StaticFunction { code: { fn fjs_46(_self: &Function, _args: Values<'_>) -> Any {

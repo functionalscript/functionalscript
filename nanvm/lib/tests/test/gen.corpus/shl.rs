@@ -24,9 +24,9 @@ pub fn run() {
     static LITERAL_1: StaticString = ascii("a");
     check("stringLetterShlThree", || { String::from_static(&LITERAL_1).to_any() << f64_any(0x4008000000000000) }, f64_any(0x0));
     check("emptyArrayShlThree", || { ({ static VALUE: StaticArray<0> = StaticArray::new([]); Array::from_static(&VALUE).to_any() }) << f64_any(0x4008000000000000) }, f64_any(0x0));
-    check("arrayTenShlThree", || { ({ static VALUE: StaticArray<1> = StaticArray::new([StaticAny::Number(f64::from_bits(0x4024000000000000))]); Array::from_static(&VALUE).to_any() }) << f64_any(0x4008000000000000) }, f64_any(0x4054000000000000));
-    check("arrayStringTenShlThree", || { ({ static VALUE: StaticArray<1> = StaticArray::new([StaticAny::String(&LITERAL_0)]); Array::from_static(&VALUE).to_any() }) << f64_any(0x4008000000000000) }, f64_any(0x4054000000000000));
-    check("arrayPairShlThree", || { ({ static VALUE: StaticArray<2> = StaticArray::new([StaticAny::Number(f64::from_bits(0x0)), StaticAny::Number(f64::from_bits(0x0))]); Array::from_static(&VALUE).to_any() }) << f64_any(0x4008000000000000) }, f64_any(0x0));
+    check("arrayTenShlThree", || { ({ static VALUE: StaticArray<1> = StaticArray::new([StaticAny::number(f64::from_bits(0x4024000000000000))]); Array::from_static(&VALUE).to_any() }) << f64_any(0x4008000000000000) }, f64_any(0x4054000000000000));
+    check("arrayStringTenShlThree", || { ({ static VALUE: StaticArray<1> = StaticArray::new([StaticAny::string(&LITERAL_0)]); Array::from_static(&VALUE).to_any() }) << f64_any(0x4008000000000000) }, f64_any(0x4054000000000000));
+    check("arrayPairShlThree", || { ({ static VALUE: StaticArray<2> = StaticArray::new([StaticAny::number(f64::from_bits(0x0)), StaticAny::number(f64::from_bits(0x0))]); Array::from_static(&VALUE).to_any() }) << f64_any(0x4008000000000000) }, f64_any(0x0));
     check("emptyObjectShlThree", || { ({ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }) << f64_any(0x4008000000000000) }, f64_any(0x0));
     static LITERAL_2: StaticString = ascii("()=>undefined");
     check("functionShlThree", || { ({ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Any { Nullish::Undefined.to_any() } fjs_1 }, length: 0, text: Some(&LITERAL_2) }; Function::from_static(&VALUE).to_any() }) << f64_any(0x4008000000000000) }, f64_any(0x0));

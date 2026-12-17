@@ -268,7 +268,7 @@ impl Function {
     }
 
     pub const fn from_static(descriptor: &'static StaticFunction) -> Self {
-        Self(crate::vm::StaticAny::Function(descriptor).load())
+        Self(crate::vm::StaticAny::function(descriptor).load())
     }
 
     pub fn frame(&self) -> Values<'_> {

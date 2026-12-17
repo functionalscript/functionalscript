@@ -273,23 +273,23 @@ mod tests {
         use crate::vm::{Any, StaticAny, StaticObject, ascii};
 
         static OBJECT: StaticObject<17> = StaticObject::new([
-            (&ascii("a"), StaticAny::Number(0.0)),
-            (&ascii("b"), StaticAny::Number(1.0)),
-            (&ascii("c"), StaticAny::Number(2.0)),
-            (&ascii("d"), StaticAny::Number(3.0)),
-            (&ascii("e"), StaticAny::Number(4.0)),
-            (&ascii("f"), StaticAny::Number(5.0)),
-            (&ascii("g"), StaticAny::Number(6.0)),
-            (&ascii("h"), StaticAny::Number(7.0)),
-            (&ascii("i"), StaticAny::Number(8.0)),
-            (&ascii("j"), StaticAny::Number(9.0)),
-            (&ascii("k"), StaticAny::Number(10.0)),
-            (&ascii("l"), StaticAny::Number(11.0)),
-            (&ascii("m"), StaticAny::Number(12.0)),
-            (&ascii("n"), StaticAny::Number(13.0)),
-            (&ascii("o"), StaticAny::Number(14.0)),
-            (&ascii("p"), StaticAny::Number(15.0)),
-            (&ascii("q"), StaticAny::Number(16.0)),
+            (&ascii("a"), StaticAny::number(0.0)),
+            (&ascii("b"), StaticAny::number(1.0)),
+            (&ascii("c"), StaticAny::number(2.0)),
+            (&ascii("d"), StaticAny::number(3.0)),
+            (&ascii("e"), StaticAny::number(4.0)),
+            (&ascii("f"), StaticAny::number(5.0)),
+            (&ascii("g"), StaticAny::number(6.0)),
+            (&ascii("h"), StaticAny::number(7.0)),
+            (&ascii("i"), StaticAny::number(8.0)),
+            (&ascii("j"), StaticAny::number(9.0)),
+            (&ascii("k"), StaticAny::number(10.0)),
+            (&ascii("l"), StaticAny::number(11.0)),
+            (&ascii("m"), StaticAny::number(12.0)),
+            (&ascii("n"), StaticAny::number(13.0)),
+            (&ascii("o"), StaticAny::number(14.0)),
+            (&ascii("p"), StaticAny::number(15.0)),
+            (&ascii("q"), StaticAny::number(16.0)),
         ]);
         let object = Object::from_static(&OBJECT);
         let mut entries = object.own_entries();
@@ -318,9 +318,9 @@ mod tests {
         use crate::vm::{Any, Property, StaticAny, StaticObject, ascii};
 
         static OBJECT: StaticObject<3> = StaticObject::new([
-            (&ascii("a"), StaticAny::Number(1.0)),
-            (&ascii("b"), StaticAny::Number(2.0)),
-            (&ascii("c"), StaticAny::Number(3.0)),
+            (&ascii("a"), StaticAny::number(1.0)),
+            (&ascii("b"), StaticAny::number(2.0)),
+            (&ascii("c"), StaticAny::number(3.0)),
         ]);
 
         fn check<I: Iterator<Item = Property>>(entries: impl Fn() -> I) {
@@ -350,13 +350,13 @@ mod tests {
 
         static NAME: StaticString = ascii("name");
         static OBJECT: StaticObject<4> = StaticObject::new([
-            (&NAME, StaticAny::Boolean(false)),
-            (&ascii("10"), StaticAny::Number(10.0)),
-            (&NAME, StaticAny::Boolean(true)),
-            (&ascii("2"), StaticAny::Number(2.0)),
+            (&NAME, StaticAny::boolean(false)),
+            (&ascii("10"), StaticAny::number(10.0)),
+            (&NAME, StaticAny::boolean(true)),
+            (&ascii("2"), StaticAny::number(2.0)),
         ]);
         static REPEATED: StaticObject<17> =
-            StaticObject::new([const { (&NAME, StaticAny::Boolean(false)) }; 17]);
+            StaticObject::new([const { (&NAME, StaticAny::boolean(false)) }; 17]);
         let entries = Object::from_static(&OBJECT).own_entries();
         assert_eq!(Object::from_static(&REPEATED).own_entries().len(), 1);
         assert_eq!(entries.len(), 3);

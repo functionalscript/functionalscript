@@ -20,5 +20,5 @@ pub fn module() -> Any {
     static LITERAL_4: StaticBigInt = bigint(Sign::Negative, &[0x8000000000000001]);
     static LITERAL_5: StaticBigInt = bigint(Sign::Positive, &[0xffffffffffffffff, 0x000000000000000f]);
     static LITERAL_6: StaticBigInt = bigint(Sign::Positive, &[0xc373e0ee4e3f0ad2, 0x000000018ee90ff6]);
-    { static VALUE: StaticObject<1> = { static ITEM_0: StaticArray<6> = StaticArray::new([StaticAny::BigInt(&LITERAL_1), StaticAny::BigInt(&LITERAL_2), StaticAny::BigInt(&LITERAL_3), StaticAny::BigInt(&LITERAL_4), StaticAny::BigInt(&LITERAL_5), StaticAny::BigInt(&LITERAL_6)]); StaticObject::new([(&LITERAL_0, StaticAny::Array(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }
+    { static VALUE: StaticObject<1> = { static ITEM_0: StaticArray<6> = StaticArray::new([StaticAny::bigint(&LITERAL_1), StaticAny::bigint(&LITERAL_2), StaticAny::bigint(&LITERAL_3), StaticAny::bigint(&LITERAL_4), StaticAny::bigint(&LITERAL_5), StaticAny::bigint(&LITERAL_6)]); StaticObject::new([(&LITERAL_0, StaticAny::array(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }
 }

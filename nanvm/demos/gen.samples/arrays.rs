@@ -17,5 +17,5 @@ pub fn module() -> Any {
         let _b524: Any = Any::rest(_args, 0).to_any();
         let _b3: Any = [String::from_static(&LITERAL_2).to_any(), _b524.view().dot(Index::Element(0)).to_any(), [true.to_any(), Nullish::Null.to_any()].to_array().to_any()].to_array().to_any();
         [_b3.view().dot(Index::String(&LITERAL_3)).to_any(), spread_array([spread_item(_b3.clone()), value_item(_b524.view().dot(Index::Element(0)).to_any() + f64_any(0x3ff0000000000000))]), _b3.view().dot(Index::Element(2)).dot(Index::Element(0)).to_any()].to_array().to_any()
-    } fjs_11 }, length: 0, text: Some(&LITERAL_1) }; StaticObject::new([(&LITERAL_0, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }
+    } fjs_11 }, length: 0, text: Some(&LITERAL_1) }; StaticObject::new([(&LITERAL_0, StaticAny::function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }
 }

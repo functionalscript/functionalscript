@@ -30,22 +30,22 @@ pub fn run() {
         })].to_object().to_any()
     };
     use nanvm_lib::vm::known_strings::ZERO as LITERAL_8;
-    check("element", compare_in(|| { Any::in_(&{ static VALUE: StaticArray<1> = StaticArray::new([StaticAny::Number(f64::from_bits(0x401c000000000000))]); Array::from_static(&VALUE).to_any() }, &String::from_static(&LITERAL_8)) }, || {
+    check("element", compare_in(|| { Any::in_(&{ static VALUE: StaticArray<1> = StaticArray::new([StaticAny::number(f64::from_bits(0x401c000000000000))]); Array::from_static(&VALUE).to_any() }, &String::from_static(&LITERAL_8)) }, || {
         let _b1: Any = Any::dot_index(&rt, Index::String(&LITERAL_0)).end();
-        Any::call_refs(&_b1.clone(), &[&String::from_static(&LITERAL_8).to_any(), &{ static VALUE: StaticArray<1> = StaticArray::new([StaticAny::Number(f64::from_bits(0x401c000000000000))]); Array::from_static(&VALUE).to_any() }])
+        Any::call_refs(&_b1.clone(), &[&String::from_static(&LITERAL_8).to_any(), &{ static VALUE: StaticArray<1> = StaticArray::new([StaticAny::number(f64::from_bits(0x401c000000000000))]); Array::from_static(&VALUE).to_any() }])
     }), true.to_any());
-    check("elementUndefined", compare_in(|| { Any::in_(&{ static VALUE: StaticArray<1> = StaticArray::new([StaticAny::Nullish(Nullish::Undefined)]); Array::from_static(&VALUE).to_any() }, &String::from_static(&LITERAL_8)) }, || {
+    check("elementUndefined", compare_in(|| { Any::in_(&{ static VALUE: StaticArray<1> = StaticArray::new([StaticAny::nullish(Nullish::Undefined)]); Array::from_static(&VALUE).to_any() }, &String::from_static(&LITERAL_8)) }, || {
         let _b1: Any = Any::dot_index(&rt, Index::String(&LITERAL_0)).end();
-        Any::call_refs(&_b1.clone(), &[&String::from_static(&LITERAL_8).to_any(), &{ static VALUE: StaticArray<1> = StaticArray::new([StaticAny::Nullish(Nullish::Undefined)]); Array::from_static(&VALUE).to_any() }])
+        Any::call_refs(&_b1.clone(), &[&String::from_static(&LITERAL_8).to_any(), &{ static VALUE: StaticArray<1> = StaticArray::new([StaticAny::nullish(Nullish::Undefined)]); Array::from_static(&VALUE).to_any() }])
     }), true.to_any());
     check("emptyArray", compare_in(|| { Any::in_(&{ static VALUE: StaticArray<0> = StaticArray::new([]); Array::from_static(&VALUE).to_any() }, &String::from_static(&LITERAL_8)) }, || {
         let _b1: Any = Any::dot_index(&rt, Index::String(&LITERAL_0)).end();
         Any::call_refs(&_b1.clone(), &[&String::from_static(&LITERAL_8).to_any(), &{ static VALUE: StaticArray<0> = StaticArray::new([]); Array::from_static(&VALUE).to_any() }])
     }), false.to_any());
     static LITERAL_9: StaticString = ascii("a");
-    check("entry", compare_in(|| { Any::in_(&{ static VALUE: StaticObject<1> = StaticObject::new([(&LITERAL_8, StaticAny::String(&LITERAL_9))]); Object::from_static(&VALUE).to_any() }, &String::from_static(&LITERAL_8)) }, || {
+    check("entry", compare_in(|| { Any::in_(&{ static VALUE: StaticObject<1> = StaticObject::new([(&LITERAL_8, StaticAny::string(&LITERAL_9))]); Object::from_static(&VALUE).to_any() }, &String::from_static(&LITERAL_8)) }, || {
         let _b1: Any = Any::dot_index(&rt, Index::String(&LITERAL_0)).end();
-        Any::call_refs(&_b1.clone(), &[&String::from_static(&LITERAL_8).to_any(), &{ static VALUE: StaticObject<1> = StaticObject::new([(&LITERAL_8, StaticAny::String(&LITERAL_9))]); Object::from_static(&VALUE).to_any() }])
+        Any::call_refs(&_b1.clone(), &[&String::from_static(&LITERAL_8).to_any(), &{ static VALUE: StaticObject<1> = StaticObject::new([(&LITERAL_8, StaticAny::string(&LITERAL_9))]); Object::from_static(&VALUE).to_any() }])
     }), true.to_any());
     check("emptyObject", compare_in(|| { Any::in_(&{ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }, &String::from_static(&LITERAL_8)) }, || {
         let _b1: Any = Any::dot_index(&rt, Index::String(&LITERAL_0)).end();

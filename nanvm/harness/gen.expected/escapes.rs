@@ -20,7 +20,7 @@ pub fn module() -> Any {
     static LITERAL_5: StaticString = utf16(&[8238]);
     static LITERAL_6: StaticString = utf16(&[8297]);
     static LITERAL_7: StaticString = ascii("expected");
-    { static VALUE: StaticObject<2> = { static ITEM_2: StaticArray<5> = StaticArray::new([StaticAny::String(&LITERAL_2), StaticAny::String(&LITERAL_3), StaticAny::String(&LITERAL_4), StaticAny::String(&LITERAL_5), StaticAny::String(&LITERAL_6)]); static ITEM_0: StaticObject<1> = StaticObject::new([(&LITERAL_1, StaticAny::Array(&ITEM_2))]); static ITEM_1: StaticArray<5> = StaticArray::new([StaticAny::String(&LITERAL_2), StaticAny::String(&LITERAL_3), StaticAny::String(&LITERAL_4), StaticAny::String(&LITERAL_5), StaticAny::String(&LITERAL_6)]); StaticObject::new([(&LITERAL_0, StaticAny::Object(&ITEM_0)), (&LITERAL_7, StaticAny::Array(&ITEM_1))]) }; Object::from_static(&VALUE).to_any() }
+    { static VALUE: StaticObject<2> = { static ITEM_2: StaticArray<5> = StaticArray::new([StaticAny::string(&LITERAL_2), StaticAny::string(&LITERAL_3), StaticAny::string(&LITERAL_4), StaticAny::string(&LITERAL_5), StaticAny::string(&LITERAL_6)]); static ITEM_0: StaticObject<1> = StaticObject::new([(&LITERAL_1, StaticAny::array(&ITEM_2))]); static ITEM_1: StaticArray<5> = StaticArray::new([StaticAny::string(&LITERAL_2), StaticAny::string(&LITERAL_3), StaticAny::string(&LITERAL_4), StaticAny::string(&LITERAL_5), StaticAny::string(&LITERAL_6)]); StaticObject::new([(&LITERAL_0, StaticAny::object(&ITEM_0)), (&LITERAL_7, StaticAny::array(&ITEM_1))]) }; Object::from_static(&VALUE).to_any() }
 }
 
 #[rustfmt::skip]
