@@ -28,12 +28,18 @@ use core::marker::PhantomData;
 //     if args[0] === Any(0) then { args[1] } else { args[2] }
 // }
 // ```
+//
+// Path:
+// 1. Static strings and bigint
+// 2. investigate why it's slower to compile
+// 3. try EAny as a result,
+// 4. try EAny as an argument.
 
 #[derive(Clone, Copy, PartialEq)]
 enum Ownership {
-    Static = 0,
-    Dyn = 1,
-    Local = 2,
+    StaticRef = 0,
+    Own = 1,
+    LocalRef = 2,
 }
 
 #[derive(Clone, Copy)]
@@ -54,7 +60,7 @@ struct SAny(Internal);
 impl SAny {
     const fn new(r: &'static [SAny]) -> Self {
         Self(Internal {
-            own: Ownership::Static,
+            own: Ownership::StaticRef,
             index: 0,
             len: r.len() as u32,
             ptr: r.as_ptr() as *const DAny,
@@ -78,8 +84,8 @@ struct DAny(Internal);
 impl DAny {
     const fn vany<'a>(&'a self) -> VAny<'a> {
         let mut x = self.0;
-        if x.own == Ownership::Dyn {
-            x.own = Ownership::Local
+        if x.own == Ownership::Own {
+            x.own = Ownership::LocalRef
         }
         VAny(x, PhantomData)
     }
@@ -90,7 +96,7 @@ impl DAny {
 
 impl Clone for DAny {
     fn clone(&self) -> Self {
-        if self.0.own == Ownership::Dyn {
+        if self.0.own == Ownership::Own {
             // should increment a counter
         }
         Self(self.0)
@@ -99,7 +105,7 @@ impl Clone for DAny {
 
 impl Drop for DAny {
     fn drop(&mut self) {
-        if self.0.own == Ownership::Dyn {
+        if self.0.own == Ownership::Own {
             // should drop a counter and destroy if the counter is zero
         }
     }
@@ -116,18 +122,18 @@ struct VAny<'a>(Internal, PhantomData<&'a u8>);
 impl<'a> VAny<'a> {
     const fn dany(self) -> DAny {
         let mut x = self.0; // make sure no `self.drop()` is called!
-        if x.own == Ownership::Local {
-            x.own = Ownership::Dyn;
-            // increment a counter
+        if x.own == Ownership::LocalRef {
+            x.own = Ownership::Own;
+            // increment a counter because Local doesn't own
         }
         DAny(x)
     }
     const fn dany(&self) -> DAny {
         let mut x = self.0;
-        if x.own == Ownership::Local {
-            x.own = Ownership::Dyn;
+        if x.own == Ownership::LocalRef {
+            x.own = Ownership::Own;
         }
-        if x.own == Ownership::Dyn {
+        if x.own == Ownership::Own {
             // increment a counter
         }
         DAny(x)
