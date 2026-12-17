@@ -41,6 +41,19 @@ export const fewer = a => {
     return [picked(a), picked(a, a), given(a), given(a, a)]
 }
 
+/** @type {(n: unknown, acc?: unknown) => unknown} */
+const depth = (n, acc) => typeof n === 'number' && n > 0 && n < 5 ? [depth(n - 1)] : acc === undefined ? 0 : acc
+
+/**
+ * Calls with fewer arguments than the parameters of a function of the
+ * module that calls itself, not last, so that a program makes it a function
+ * of the IR of its own: each missing argument is `undefined`, the first
+ * call's and its own.
+ *
+ * @type {(a: unknown) => unknown}
+ */
+export const fewerSelf = a => [depth(a), depth(2), depth(3, 10)]
+
 /** A guarded call of a string's method: an array has no `charCodeAt`, so its call is `undefined`. @type {(o: any, a: any) => unknown} */
 export const stringMethod = (o, a) => o.charCodeAt?.(a)
 

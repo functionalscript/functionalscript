@@ -1302,6 +1302,12 @@ export const proof = {
         assertEq(heapOf({ ...programRuntime, paged: false, debug: true }), 'heap.type_of')
         assertEq(heapOf({ ...programRuntime, paged: true, debug: true }), 'heap.recount,heap.type_of')
     },
+    // A call of a function of the module that calls itself, not last, with fewer arguments than its parameters: each
+    // missing one is `undefined`.
+    fewerSelf: () => {
+        const text = program("const depth = (n, acc) => typeof n === 'number' && n > 0 ? [depth(n - 1)] : acc\nexport const f = a => [depth(a), depth(2, a)]\n")
+        assert(text.includes('#h0(p0, Any.undefined)') && text.includes('fn #h0(p0: any, p1: any)'))
+    },
     // An object literal that makes an array next to a record literal of a comparison is an object, the record an
     // object too, and the comparison bound in its order: a record that held the array would own it. The records pass
     // then splits both, so no object is built.
