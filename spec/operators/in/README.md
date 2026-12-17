@@ -24,10 +24,10 @@ vanishes, and nothing else: a number, a name, an operator's result or an
 `in` of its own is refused at the operator
 (`the left operand of in must be a string literal`), and a key computed at
 run time is `hasEntry`'s to test
-([`in` with a computed key](./computed-key/README.md)). The literal may not
+(`in` with a computed key). The literal may not
 name a property a built-in prototype gives a value — `toString`, `push`,
 `__proto__` and the rest of that inventory — refused as the key of a read is
-([a prototype's name](../../property-access/prototype-names/README.md),
+(a prototype's name,
 `prohibited property name`), with the read's one exemption: `length`,
 which an array and a function own without enumerating it, is a key, and
 `"length" in []` is `true` as in JavaScript. Any other string is a key: an
@@ -57,12 +57,6 @@ grammar, a statement the language does not have.
 The EDAG's node is `['in', key, exp]`: the key is a *spelling*, carried as
 `instanceof`'s constructor name is and never an operand.
 The writer spells it with spaces around the word, `"k" in o`.
-
-## Pages
-
-Refused by design, showing what `fjs compile` prints and what to write instead:
-
-- [`in` With a Computed Key Is Refused](./computed-key/README.md)
 
 ## Examples
 

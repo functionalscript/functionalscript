@@ -47,11 +47,6 @@ indefinitely, so the function cannot silently fall through and answer
 - [Function Fallthrough](./body-end/README.md)
 - [Unreachable Statements](./unreachable/README.md)
 
-Refused by design, each page showing what `fjs compile` prints and what to write instead:
-
-- [An Expression Statement That Is No Call Is Refused](./call-statements/expression-statements/README.md)
-- [More Than 16 Fixed Parameters Are Refused](./parameters/limit/README.md)
-
 ## Examples
 
 ```js
