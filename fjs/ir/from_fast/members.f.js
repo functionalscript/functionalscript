@@ -75,3 +75,28 @@ export const stops = a => [1, a, 3].find(x => {
     if (x === a) { throw 'stop' }
     return false
 })
+
+/** The searches of an array, `NaN` found only by `includes`, and of a string, from either end. @type {(a: any) => unknown} */
+export const searchesWithout = a => {
+    const xs = [1, NaN, a, 'c', a]
+    const s = `x${String(a)}y${String(a)}`
+    return [xs.includes(NaN), xs.indexOf(NaN), xs.includes(a), xs.indexOf(a), xs.lastIndexOf(a), xs.indexOf(a, -2), xs.lastIndexOf(a, -3), xs.lastIndexOf(a, undefined),
+        s.includes(a), s.indexOf(a), s.lastIndexOf(a), s.indexOf(a, 3), s.lastIndexOf(a, 1), s.startsWith(a, 1), s.endsWith(a), s.endsWith('y', 2)]
+}
+
+/** Parts of an array and of a string: relative bounds, either order, a missing end against an explicit `undefined`. @type {(a: any) => unknown} */
+export const parts = a => {
+    const xs = /** @type {any} */ ([a, 1, [2, [3, [4]]], 'd'])
+    const s = `ab${String(a)}cd`
+    return [xs.slice(1), xs.slice(-2, undefined), xs.slice(2, 1), s.slice(1, -1), s.slice(-3), s.substring(4, 1), s.substring(2), s.charAt(1), s.charAt(9), s.codePointAt(0), s.codePointAt(99),
+        xs.flat(), xs.flat(Infinity), xs.flat(0), xs.toReversed(), xs.toSpliced(1, 2, a, a), xs.toSpliced(1), xs.toSpliced(), xs.with(-1, a)]
+}
+
+/** Joins: items of every kind, `undefined` and `null` as nothing, nested arrays with commas, and concatenation. @type {(a: any) => unknown} */
+export const joins = a => [[a, undefined, null, 1, [2, [3]], 'x'].join(), [a, 'b'].join(a), [a].concat(a, [a, [a]], 'z'), /** @type {any} */ (`${String(a)}`).concat(a, 1, null)]
+
+/** A surrogate pair's code point, and a lone surrogate's. @type {(a: any) => unknown} */
+export const codePoints = a => [`${String(a)}\u{1F600}`.codePointAt(1), `\uD800${String(a)}`.codePointAt(0)]
+
+/** `with` outside the array throws `RangeError`. @type {(a: any) => unknown} */
+export const withOutside = a => [a].with(1, a)

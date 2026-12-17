@@ -321,7 +321,11 @@ export const l1Methods = {
  *
  * @type {StringMap<Signature>}
  */
-export const l1Members = Object.fromEntries(['map', 'flatMap', 'some', 'find', 'findIndex', 'findLast', 'findLastIndex', 'reduce', 'reduceRight']
+export const l1Members = Object.fromEntries([
+    'map', 'flatMap', 'some', 'find', 'findIndex', 'findLast', 'findLastIndex', 'reduce', 'reduceRight',
+    'includes', 'indexOf', 'lastIndexOf', 'slice', 'concat', 'join', 'flat', 'with', 'toReversed', 'toSpliced',
+    'charAt', 'codePointAt', 'substring', 'startsWith', 'endsWith',
+]
     .map(name => [`${name}Method`, signature([['o', any], ['args', any]], any)]))
 
 /**
