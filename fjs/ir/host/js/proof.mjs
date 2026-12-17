@@ -222,8 +222,6 @@ export const proof = {
         const e = h.imports.make_string(base, 0)
         assertEq(`${h.read(s)} ${JSON.stringify(h.read(e))} ${cells(h)}`, `a\u{1F600} "" ${handleOf(s)}:1,${handleOf(e)}:1`)
     },
-    // make_bigint makes a cell of the words at an address, lowest first, as NaNVM's does, even of a bigint that fits
-    // short, and `own`, as a value enters the program, makes that one short; the test host's `made` answers a cell.
     // `made` makes a cell of kinds 4-7 for a JavaScript caller: the test host has it for its misuse witnesses, and the
     // contract host does not (S3), while its own admission, ownership and throws still work
     madeTestOnly: () => {
@@ -237,6 +235,8 @@ export const proof = {
         c.fail('x')
         assertEq(c.has_thrown(), 1)
     },
+    // make_bigint makes a cell of the words at an address, lowest first, as NaNVM's does, even of a bigint that fits
+    // short, and `own`, as a value enters the program, makes that one short; the test host's `made` answers a cell.
     makeBigint: () => {
         // 16 bytes of data for make_bigint's words, then 16 of scratch for read_words (B2c).
         const h = jsTestHost([], 16, 0, emitA, 16)
