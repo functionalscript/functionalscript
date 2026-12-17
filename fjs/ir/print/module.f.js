@@ -301,7 +301,7 @@ const showSignature = (name, { params, result, returns, fails, counts }) =>
 const showFn = (name, f) => [`${f.inline === undefined ? '' : `inline ${f.inline} `}${showSignature(name, f)} =`, ...lines(f.body, '    ')]
 
 /** A constant as its type and its term. @type {(name: string, c: ConstantOf<Term>) => readonly string[]} */
-const showConstant = (name, { type, value }) => [`const ${name}: ${show(type)} =`, ...lines(value, '    ')]
+const showConstant = (name, { type, value, guarded }) => [`${guarded === true ? 'guarded ' : ''}const ${name}: ${show(type)} =`, ...lines(value, '    ')]
 
 /** The sealed types of an interface or of a module that defines them, a line for each and one for its parts. @type {(types: readonly (readonly [string, SealedDef])[]) => readonly string[]} */
 const showTypes = types => types.flatMap(([type, { variants, kind, carrier, dup, drop, copy, literal }]) => [

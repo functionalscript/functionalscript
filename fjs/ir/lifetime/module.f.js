@@ -752,12 +752,12 @@ const lifetimeFn = (functions, imports, own) => ([fn, { params, result, body, in
  *
  * @type {(functions: OrderedMap<Signature>, imports: OrderedMap<Interface>, own: string | null) => (entry: readonly [string, ConstantOf<Typed>]) => Result<readonly [string, ConstantOf<Term>], string>}
  */
-const lifetimeConstant = (functions, imports, own) => ([fn, { type, value }]) => {
+const lifetimeConstant = (functions, imports, own) => ([fn, { type, value, guarded }]) => {
     /** @type {_Env} */
     const env = { fn, functions, imports, own, taken: bound(value), locals: empty, frames: [] }
     const [plain, n] = named(env, value, 0)
     const r = go(env, plain, 'take', nothing, nothing, n)
-    return r[0] === 'error' ? r : ok([fn, { type, value: r[1].term }])
+    return r[0] === 'error' ? r : ok([fn, { type, value: r[1].term, ...(guarded === true ? { guarded } : {}) }])
 }
 
 /**

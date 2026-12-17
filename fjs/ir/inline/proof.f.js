@@ -15,6 +15,7 @@ import { print } from '../print/module.f.js'
 import { module as anyModule } from '../runtime/any/module.f.js'
 import { emit } from '../wasm/module.f.js'
 import { inline, inlineHooks } from './module.f.js'
+import { guarded } from '../testlib.f.js'
 
 const one = lit(f64c, 1)
 
@@ -50,6 +51,8 @@ const anyChecked = () => {
 }
 
 export const proof = {
+    // A guarded constant stays guarded.
+    guarded: () => assertEq((assertOk(inline(guarded)).constants ?? []).map(([k, c]) => `${k}${c.guarded === true ? '!' : ''}`).join(), 'c,d,j,k!'),
     // A local of the parameter's type is passed in place; a call is bound, inside the copy's block.
     basics: () => assertEq(passed({
         imports: [],
