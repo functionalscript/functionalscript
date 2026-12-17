@@ -53,18 +53,18 @@ interop between FJS and an F* subset.
 
 ## Why the backend refuses valid code
 
-The memory of the 2026-12-16/17 runs lists the refusals that stopped the
-compiler-through-WASM runs; each was a specialization that had no
-fallback:
+These refusals stopped the compiler-through-WASM runs of 2026-12-16/17;
+each was a specialization that had no fallback. The last column names
+the pull request that handles it, where one exists:
 
-| Refusal | Cause | What a total design would do |
-| --- | --- | --- |
-| `#f3307` structEq frame stack of three record shapes in a loop parameter of `any` | a record kept as a literal (a frame) where `any` was needed | box the record as its object (generic rule); keep frames only where a check proves no `any` use |
-| `#f5353` record literal through an inlined call, non-pure argument | identity guard on a temporary that is read once | generic: materialize the object; the identity question belongs to the [execution model](../../../fjs/edag/execution-models.md), not to a guard in the lowering |
-| `#f4434` number key `{ 0: '0', ... }` | WASM object builder kept literal order, JS puts index keys first | one semantics of key order in the runtime (done on branch `-keyorder`) |
-| `#f4411` computed key | form not yet lowered | `toPropertyKey` then the generic object builder |
-| `#f3338` `**` | operator not in the slice | L1 body of the operator (done) |
-| `#h78` takes 5 arguments, not 4; `#h78` loop param is bool, not any | arity and representation mismatches between specialized paths | one calling convention for the generic path; representation changes only by explicit coercion rules |
+| Refusal | Cause | What a total design would do | Handled by |
+| --- | --- | --- | --- |
+| `#f3307` structEq frame stack of three record shapes in a loop parameter of `any` | a record kept as a literal (a frame) where `any` was needed | box the record as its object (generic rule); keep frames only where a check proves no `any` use | open |
+| `#f5353` record literal through an inlined call, non-pure argument | identity guard on a temporary that is read once | generic: materialize the object; the identity question belongs to the [execution model](../../../fjs/edag/execution-models.md), not to a guard in the lowering | open |
+| `#f4434` number key `{ 0: '0', ... }` | WASM object builder kept literal order, JS puts index keys first | one semantics of key order in the runtime | [#4726](https://github.com/functionalscript/functionalscript/pull/4726) |
+| `#f4411` computed key | form not yet lowered | `toPropertyKey` then the generic object builder | [#4723](https://github.com/functionalscript/functionalscript/pull/4723) |
+| `#f3338` `**` | operator not in the slice | L1 body of the operator | [#4711](https://github.com/functionalscript/functionalscript/pull/4711) (merged) |
+| `#h78` takes 5 arguments, not 4; `#h78` loop param is bool, not any | arity and representation mismatches between specialized paths | one calling convention for the generic path; representation changes only by explicit coercion rules | [#4720](https://github.com/functionalscript/functionalscript/pull/4720) (arity), [#4724](https://github.com/functionalscript/functionalscript/pull/4724) (bool loop parameter) |
 
 At `7dc520fc`, `fjs/ir/from_fast/module.f.js` (129 KB) has 65
 occurrences of `refuse`, `refused` or `refuses` (code and comments) and
