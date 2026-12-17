@@ -91,3 +91,13 @@ export const computedKeys = (k, v) => typeof k === 'function' ? 0 : [{ [k]: v, b
 
 /** A computed key is read, and made a key, before its value. @type {(a: any, b: any) => unknown} */
 export const keyBeforeValue = (a, b) => ({ [/** @type {any} */ (BigInt(a))]: b.y })
+
+/** A computed key that is an array index comes first too, as JavaScript lists it. @type {(k: any, v: any) => unknown} */
+export const indexComputed = (k, v) => typeof k === 'function' ? 0 : [Object.keys({ a: 1, [k]: 2 }), Object.keys({ b: v, [k]: 1, 5: 2 }), Object.keys({ z: v, [String(3)]: 1 })]
+
+/** Array indexes among an object's keys come first, in their order, however the object is built. @type {(x: any) => unknown} */
+export const indexKeysFirst = x => [
+    Object.keys({ a: x, '0': 2, b: [x], 10: 1, 2: 3, '01': 4, 4294967295: 5, 4294967294: 6 }),
+    Object.keys({ ...x, 1: 2, z: 3 }),
+    Object.keys(Object.fromEntries([['b', 1], ['7', 2], ['a', 3], ['3', 4]])),
+]
