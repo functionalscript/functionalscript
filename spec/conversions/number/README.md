@@ -11,7 +11,7 @@ literal, the whitespace around it ignored: `Number("0x10")` is `16`,
 `null` is `0`, `undefined` is `NaN`, and a boolean is `1` or `0`. A `bigint`
 is the nearest number — `Number(1n)` is `1`, and `Number(2n ** 64n)` is
 `18446744073709552000`, rounded as JavaScript rounds it. An array and an
-object are made primitive as the [operators](../../operators/README.md) make them: an array
+object are made primitive as the [operators](../../operators/conversions/README.md) make them: an array
 by joining its elements, so `Number([7])` is `7` and `Number([1, 2])` is
 `NaN`; an object through its own `valueOf` or `toString`, called as
 JavaScript calls them, and `"[object Object]"` otherwise, so `Number({})` is
@@ -21,7 +21,7 @@ JavaScript calls them, and `"[object Object]"` otherwise, so `Number({})` is
 
 It is the language's conversion to a number that accepts a `bigint`: unary
 `+` converts as it does and throws on one
-([operators](../../operators/README.md)). It is the EDAG's own
+([unary plus](../../operators/unary-plus/README.md)). It is the EDAG's own
 `['Number', exp]`, which graph outputs preserve and every executor answers; the
 front end folds nothing, `Number("1")` reaching the graph as a node, as `~1`
 does. The conversion is a value like any other: an operand, `-Number("1")`

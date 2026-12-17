@@ -157,8 +157,8 @@
   first. Where a `const` lives is which edges reach it: one before the
   guard is the scope's, evaluated eagerly as JavaScript evaluates it before
   the condition, so `const a = [1]; if (m) { return a; } return 0;` is
-  `[',', [a, ['?:', m, a, 0]]]`, the anchoring rule of
-  [operators](../../operators/README.md) — and `m ? a : a` is not folded to `a`, the
+  `[',', [a, ['?:', m, a, 0]]]`, the
+  [anchoring rule](../../operators/anchoring/README.md) — and `m ? a : a` is not folded to `a`, the
   condition being an evaluation of its own that may fail; one in the
   guard's block, or after the guard, is reached from its arm alone, and
   evaluated only when JavaScript would evaluate it, so `if (a) { throw 1;
