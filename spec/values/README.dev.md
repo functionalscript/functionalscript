@@ -18,6 +18,6 @@ returned or threw.
 
 Refused by design, each page showing what `fjs compile` prints and what to write instead:
 
-- [An Array Hole Is Refused](./refused/arrays/holes/README.md)
-- [A `__proto__:` Key Is Refused](./refused/objects/proto-key/README.md)
-- [`\'` in a Double-Quoted String Is Refused](./refused/strings/apostrophe-escape/README.md)
+- [An Array Hole Is Refused](./refused/holes/README.md)
+- [A `__proto__:` Key Is Refused](./refused/proto-key/README.md)
+- [`\'` in a Double-Quoted String Is Refused](./refused/apostrophe-escape/README.md)
