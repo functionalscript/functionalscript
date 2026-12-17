@@ -568,6 +568,16 @@ export const viaL1 = (lowerValue, scope, name, fits, vs, native, wrap = x => x) 
 export const objectOfRecord = recordObject(true)
 
 /**
+ * Whether a value of `any` may box a term of type `t`: as `asAny` boxes it,
+ * or, a record literal, as an object of its fields, each boxed so, at any
+ * depth (`objectOfRecord`, once `settledDeep` has bound what they do).
+ *
+ * @type {(t: Type, x: Term) => boolean}
+ */
+export const boxes = (t, x) => asAny(t, x) !== null
+    || (t[0] === 'product' && x[0] === 'make' && x[1].every(([, v], j) => boxes(t[1][Number(j)][1], v)))
+
+/**
  * The term that defines `b`, in a program a record literal that a
  * closure's frame holds, or that a `continue` gives to a loop's parameter
  * of `any`, built as its object here, once, its fields in their order:
