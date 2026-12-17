@@ -177,6 +177,7 @@
 
 import { assertNotNullish } from '../../asserts/module.f.js'
 import { entry } from '../../types/object/entry/module.f.js'
+import { isAllowedCall } from '../../js/prototype/module.f.js'
 import { error, mapOk, ok, okList, okThen } from '../../types/result/module.f.js'
 import { guardLate, typeOf } from '../check/module.f.js'
 import { any, array, builder, func, kinds, l0, object, string } from '../l0/module.f.js'
@@ -946,9 +947,18 @@ const methodCall = (lowerValue, scope, receiver, name, items) => {
         // A binding of no FAST binding stands for the receiver, read once.
         const id = standIn(s)
         if (o === null) { return valueCall(lowerValue, standsFor(s, id, ['term', x]), ['.', ['ref', id], name], items) }
+        const held = t[1][0] === 'sealed' ? t[1][3] ?? kinds : []
+        const member = l1Of(s, `${name}Method`)
+        if (!methods.includes(name)) {
+            // Another member function of the specification: L1's body of it, of the receiver and the array of the arguments.
+            if (member === null) { return refuse(s)(`the member function ${name} is not in this slice`) }
+            const pureArgs = items.every(v => !(v instanceof Array) || v[0] === 'ref' || v[0] === 'function')
+            /** @type {(u: _Scope, y: Term) => Result<Term, string>} */
+            const apply = (u, y) => mapOk(/** @type {(a: Term) => Term} */ (a => call('self', member, [y, a])))(spreadArray(lowerValue, u, items, 'an argument of a member function'))
+            return pureArgs || !held.some(k => k === 'undefined' || k === 'null') ? apply(s, o) : pure(s, call('self', 'l1.requireObjectCoercible', [o]), apply)
+        }
         const [v] = items
         if (items.length !== 1 || isSpread(v)) { return refuse(s)(`a call of the method ${name} with other than one argument is not in this slice`) }
-        const held = t[1][0] === 'sealed' ? t[1][3] ?? kinds : []
         const quiet = !(v instanceof Array) || v[0] === 'ref' || v[0] === 'function' || !held.some(k => k === 'undefined' || k === 'null')
         /** The argument, boxed, where `y` stands for the receiver. @type {(s: _Scope, y: Term) => Result<Term, string>} */
         const then = (u, y) => settled(lowerValue, u, [v], (w, [a]) => {
@@ -1014,7 +1024,7 @@ const callTerm = (lowerValue, scope, callee, items) => {
     const no = refuse(scope)
     const m = calleeOf(scope, callee)
     const read = callee instanceof Array && callee[0] === '.' && callee.length === 3 ? callee : null
-    if (m === null && read !== null && typeof read[2] === 'string' && methods.includes(read[2]) && l1Of(scope, read[2]) !== null) {
+    if (m === null && read !== null && typeof read[2] === 'string' && (methods.includes(read[2]) ? l1Of(scope, read[2]) !== null : isAllowedCall(read[2]) && linking(scope))) {
         return methodCall(lowerValue, scope, read[1], read[2], items)
     }
     const bound = m === null ? staticBody(scope, callee, items) : m[0] === 'static' ? staticBody(scope, /** @type {Value} */ ([m[1]]), items) : null

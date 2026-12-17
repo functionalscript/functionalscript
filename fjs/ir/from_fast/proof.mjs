@@ -61,7 +61,8 @@ import { emitA } from '../runtime/string/short.f.js'
 import { emit } from '../wasm/module.f.js'
 import { assert, assertEq, assertOk, assertStructurallySame } from '../../asserts/module.f.js'
 import {
-    add, at as l1At, bigInt, bitwiseAnd, bitwiseNot, bitwiseOr, bitwiseXor, shiftLeft, unsignedShiftRight, call as l1Call, charCodeAt, entry as l1Entry, every, filter, hasEntry as l1HasEntry, inOperator, refMapRead, refMapWrite, requireObjectCoercible,
+    add, at as l1At, bigInt, bitwiseAnd, bitwiseNot, bitwiseOr, bitwiseXor, shiftLeft, unsignedShiftRight, call as l1Call, charCodeAt, entry as l1Entry, every, filter, hasEntry as l1HasEntry,
+    mapMethod, flatMapMethod, someMethod, findMethod, findIndexMethod, findLastMethod, findLastIndexMethod, reduceMethod, reduceRightMethod, inOperator, refMapRead, refMapWrite, requireObjectCoercible,
     objectKeys, objectValues, objectEntries, objectFromEntries, objectIs, numberIsFinite, numberIsNaN, numberIsInteger,
     numberIsSafeInteger, mathAbs, mathClz32, mathImul, mathLog2, mathSqrt, mathTrunc, mathFloor, mathCeil, mathMax, mathMin, fromCharCode, tryFold, toIntegerOrInfinity, divide, functionText, get as l1GetFn, greaterThan, greaterThanOrEqual, lessThan, lessThanOrEqual,
     exponentiate, multiply, negate, number, objectSpread, remainder, shiftRight, strictEquals, stringEquals, stringIndex, stringLess, subtract, toBoolean,
@@ -97,6 +98,7 @@ import * as localGroupPrograms from './localgroups.f.js'
 import * as fallthroughPrograms from './fallthrough.f.js'
 import * as optCallPrograms from './optcalls.f.js'
 import * as outlinePrograms from './outlines.f.js'
+import * as memberPrograms from './members.f.js'
 import * as groupPrograms from './groups.f.js'
 import * as boxedLoopPrograms from './boxedloops.f.js'
 import * as bitPrograms from './bitops.f.js'
@@ -230,6 +232,8 @@ const fromFallthrough = (debug = false) => assertOk(lifetime(fromText(new URL('.
 const fromOptCalls = (debug = false) => assertOk(lifetime(fromText(new URL('./optcalls.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 /** The calls of helpers of the module, lowered with no bound on inlining, or with `inlineLimit`. @type {(limit?: number, debug?: boolean) => Module} */
 const fromOutlines = (limit, debug = false) => assertOk(lifetime(fromText(new URL('./outlines.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(limit === undefined ? {} : { inlineLimit: limit }), ...(debug ? { debug: true } : {}) })))
+/** The member functions of the specification that L1 has a body for. @type {(debug?: boolean) => Module} */
+const fromMembers = (debug = false) => assertOk(lifetime(fromText(new URL('./members.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 /** The programs of the common runtime's fold, lowered as the programs are. @type {(debug?: boolean) => Module} */
 const fromFolds = (debug = false) => assertOk(lifetime(fromText(new URL('./folds.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 
@@ -1834,6 +1838,7 @@ export const proof = {
             at: boxed(l1At),
             every: boxed(every),
             filter: boxed(filter),
+            ...Object.fromEntries(/** @type {const} */ ([mapMethod, flatMapMethod, someMethod, findMethod, findIndexMethod, findLastMethod, findLastIndexMethod, reduceMethod, reduceRightMethod]).map(m => [m.name, boxed(m)])),
             entry: boxed(l1Entry),
             hasEntry: plain(l1HasEntry),
             refMapRead: boxed(refMapRead),
@@ -1929,6 +1934,10 @@ export const proof = {
             at: two(values, keys),
             every: two(lists, callbacks),
             filter: two(lists, callbacks),
+            // The member functions take the array of the arguments: none, a callback, and a callback with an initial value.
+            ...Object.fromEntries(['map', 'flatMap', 'some', 'find', 'findIndex', 'findLast', 'findLastIndex', 'reduce', 'reduceRight'].map(k => [
+                `${k}Method`, two(lists, [[], ...callbacks.map(c => [c]), ...callbacks.map(c => [c, 0])]),
+            ])),
             entry: two(values, keys),
             hasEntry: two(values, keys),
             // A trie's path is the key's address, 0 here and the block's there, so the rows read the empty trie and
@@ -2119,6 +2128,9 @@ export const proof = {
     // Guarded calls, with release and debug heaps alike: a callee that is no function throws as JavaScript's does.
     optCallsRun: () => runPrograms(fromOptCalls(), optCallPrograms, ['call', 'member', 'chain', 'thenRead', 'method', 'methodChain', 'stringMethod', 'arrayMethod', 'arrayFilter', 'spreadAny']),
     optCallsRunDebug: () => runPrograms(fromOptCalls(true), optCallPrograms, ['call', 'member', 'chain', 'thenRead', 'method', 'methodChain', 'stringMethod', 'arrayMethod', 'arrayFilter', 'spreadAny']),
+    // Member functions of the specification, each against JavaScript, with release and debug heaps alike.
+    membersRun: () => runPrograms(fromMembers(), memberPrograms, Object.keys(memberPrograms)),
+    membersRunDebug: () => runPrograms(fromMembers(true), memberPrograms, Object.keys(memberPrograms)),
     // A bound of 0 makes each helper that it can a function of the IR; with no bound, each is inlined: both answer as JavaScript does.
     outlinesRun: () => runPrograms(fromOutlines(), outlinePrograms, ['throwing', 'order', 'throwOwned']),
     outlinesRunBound: () => runPrograms(fromOutlines(0), outlinePrograms, ['throwing', 'order', 'throwOwned']),

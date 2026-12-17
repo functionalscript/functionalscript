@@ -314,6 +314,17 @@ export const l1Methods = {
 }
 
 /**
+ * The signatures of L1's bodies of the member functions that the FJS
+ * specification admits ([spec/built-ins/member-functions](../../../spec/built-ins/member-functions/README.md)),
+ * which a program lowers `o.name(...)` to: the receiver and the array of
+ * the arguments as the call passed them, each a value of `any`.
+ *
+ * @type {Readonly<Record<string, Signature>>}
+ */
+export const l1Members = Object.fromEntries(['map', 'flatMap', 'some', 'find', 'findIndex', 'findLast', 'findLastIndex', 'reduce', 'reduceRight']
+    .map(name => [`${name}Method`, signature([['o', any], ['args', any]], any)]))
+
+/**
  * The signatures of the language's helpers that L1 has a body for, which a
  * program binds the helper to, called or read as a value: `entry` answers
  * a value of `any`, `hasEntry` a boolean; and those that `refMap`'s calls
@@ -379,6 +390,7 @@ export const l1Whole = {
     ...l1Get,
     ...l1Arith,
     ...l1Methods,
+    ...l1Members,
     ...l1Helpers,
     ...l1Statics,
     toPropertyKey: signature([['v', any]], any),
