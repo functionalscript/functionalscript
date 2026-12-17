@@ -81,7 +81,7 @@ impl<'a> VAny<'a> {
 mod tests {
     use super::*;
 
-    static Y: SAny = SAny::new(&[]);
+    static Y: SAny = SAny::new(&[SAny::new(&[])]);
 
     #[test]
     fn it_works() {
