@@ -66,6 +66,22 @@ owner answers the [decisions](#decisions-for-the-owner).
    always applies, and every specialization falls back to it instead of
    refusing (F2). Then write the lowering as rules and check totality
    rule by rule. Mechanized proofs wait until the IR core stops moving.
+
+   Review (ChatGPT, 2026-12-17, supports F1–F3 and the fallback
+   direction) sharpens this into three rules:
+   - **Soundness and completeness are separate claims.** Soundness: an
+     accepted program means the same. Completeness: every program of F
+     is accepted. Each refusal and each fix says which one it is about.
+   - **The generic lowering is the correctness baseline.** It is the
+     reference that soundness is argued against. A specialization (a
+     float, a record frame, an inlined call) is a *semantic refinement*
+     of the generic lowering, justified on its own: a stated side
+     condition and an argument, or a differential witness, that under
+     it the result equals the generic one.
+   - **A fallback must not move the refusal into L1.** An L1 body that
+     throws "unsupported" at run time is a refusal that arrives later.
+     The generic path counts only where it computes the JavaScript
+     answer for every input of F.
 2. **FJS programs: verify annotated code, the way Bend 2 organizes it.**
    Specs are FJS functions in JSDoc tags; laws are owned by people,
    proofs are written by assistants, one command gates CI (P1, P4).
@@ -94,7 +110,7 @@ owner answers the [decisions](#decisions-for-the-owner).
 | Decision | Recommendation |
 | --- | --- |
 | F1 Fragment the compiler promises | B now (what the self-hosted compiler uses, measured), A (all of FJS) as the goal |
-| F2 Generic-fallback rule | yes |
+| F2 Generic-fallback rule | yes, with the generic lowering as the correctness baseline and specializations as refinements (ChatGPT's review agrees) |
 | F3 Mechanized compiler proofs now | no; E7 in Rocq after the lowering is written as rules |
 | P1 Annotation format | JSDoc tags whose arguments are FJS spec functions |
 | P2 Contracts and property tests first | yes |
