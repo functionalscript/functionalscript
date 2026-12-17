@@ -33,6 +33,7 @@ use core::marker::PhantomData;
 enum Ownership {
     Static = 0,
     Dyn = 1,
+    Local = 2,
 }
 
 #[derive(Clone, Copy)]
@@ -76,7 +77,14 @@ struct DAny(Internal);
 
 impl DAny {
     const fn vany<'a>(&'a self) -> VAny<'a> {
-        VAny(self.0, PhantomData)
+        let mut x = self.0;
+        if x.own == Ownership::Dyn {
+            x.own = Ownership::Local
+        }
+        VAny(x, PhantomData)
+    }
+    const fn vany<'a>(self) -> VAny<'a> {
+        VAny(self.0, PhantomData) // make sure no `self.Drop` is called
     }
 }
 
@@ -99,15 +107,34 @@ impl Drop for DAny {
 
 //
 
+struct EAny<'a>(Internal, PhantomData<&'a u8>);
+
 #[repr(transparent)]
 #[derive(Clone, Copy)]
 struct VAny<'a>(Internal, PhantomData<&'a u8>);
 
 impl<'a> VAny<'a> {
     const fn dany(self) -> DAny {
-        DAny(self.0) // should increment a counter if it's not static
+        let mut x = self.0; // make sure no `self.drop()` is called!
+        if x.own == Ownership::Local {
+            x.own = Ownership::Dyn;
+            // increment a counter
+        }
+        DAny(x)
+    }
+    const fn dany(&self) -> DAny {
+        let mut x = self.0;
+        if x.own == Ownership::Local {
+            x.own = Ownership::Dyn;
+        }
+        if x.own == Ownership::Dyn {
+            // increment a counter
+        }
+        DAny(x)
     }
 }
+
+
 
 #[cfg(test)]
 mod tests {
