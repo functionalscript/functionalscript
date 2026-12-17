@@ -29,3 +29,24 @@ It answers `2`.
 
 - ECMA-262: [The Global Object](https://tc39.es/ecma262/#sec-global-object)
 - MDN: <https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/globalThis>
+
+
+## Development notes
+
+**Status:** refused by design
+
+The row `name.unbound` of [refused constructs](../../../todo/refused-constructs.md)
+registers the refusal, and [global names](../../../todo/2365-global-names.md) gives its reason.
+
+The demo on this page compiles [`sample.mjs`](./sample.mjs), the module in the
+first example, and its replacement is [`alternative.f.js`](./alternative.f.js),
+the module in *What to Write Instead*. The demo shows the line `fjs compile`
+prints, the token it refuses, and what JavaScript answers for the same module.
+
+### A Better Message
+
+Today `fjs compile` prints `const not found` at the refused token. The demo
+proposes what it should print instead: the reason at the same token, what
+JavaScript does there, and the allowed spelling, the line
+`alternative.f.js` writes, as `help`. The page compiles the alternative
+too, so the suggestion is one the compiler accepts.
