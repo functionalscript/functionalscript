@@ -1302,9 +1302,6 @@ export const proof = {
         assertEq(heapOf({ ...programRuntime, paged: false, debug: true }), 'heap.type_of')
         assertEq(heapOf({ ...programRuntime, paged: true, debug: true }), 'heap.recount,heap.type_of')
     },
-    // An object literal that makes an array next to a record literal of a comparison is an object, the record an
-    // object too, and the comparison bound in its order: a record that held the array would own it. The records pass
-    // then splits both, so no object is built.
     // A call of a function of the module that calls itself, not last, with fewer arguments than its parameters: each
     // missing one is `undefined`.
     fewerSelf: () => {
@@ -1318,6 +1315,9 @@ export const proof = {
         const record = over({}, "export const f = a => { const o = { 0: a + 1, x: 2 }\n return o.x }", programRuntime)
         assert(record[0] === 'ok')
     },
+    // An object literal that makes an array next to a record literal of a comparison is an object, the record an
+    // object too, and the comparison bound in its order: a record that held the array would own it. The records pass
+    // then splits both, so no object is built.
     ownedFields: () => {
         const text = program('export const f = (a, b) => {\n    const o = { s: [a], r: { e: a === b } }\n    return o.r.e ? o.s : 0\n}')
         assert(text.includes('let #0/#1 = l1.strictEquals(p0, p1)') && text.includes('let #0.r.e =') && !text.includes('{ s: '))
