@@ -39,10 +39,13 @@ export const proof = {
         // An argument past the parameters, or one that is no value of `any` once boxed, keeps the body inlined.
         assert(!bounded(`${twice}export const f = a => twice(a, a)`, 0).includes('#o'))
         assert(!bounded('const big = x => x === 3n\nexport const f = a => big(1n + 2n)', 0).includes('#o'))
+        // A body that answers what no value of `any` holds stays inlined too; a record of values that `any` holds does not.
+        assert(!bounded('const h = x => ({ n: 1n })\nexport const f = a => h(a).n === 1n', 0).includes('#o'))
+        assert(bounded('const h = x => ({ n: x, m: [x] })\nexport const f = a => h(a).m', 0).includes('#o0(p0)'))
         // A body that the lowering refuses inlined is refused as it is with no bound.
         assertEq(assertError(over({}, 'const h = x => x ** 1n\nexport const f = a => h(a)', { ...programRuntime, inlineLimit: 0 })), 'f: ** is not in this slice')
-        // One that the checker refuses is refused in its IR function.
-        assertEq(assertError(over({}, 'const h = x => ({ a: 1 }).b\nexport const f = a => h(a)', { ...programRuntime, inlineLimit: 0 })), '#o0: { a: f64c } has no field b')
+        // One whose type the checker refuses stays inlined, and is refused where it is.
+        assertEq(assertError(over({}, 'const h = x => ({ a: 1 }).b\nexport const f = a => h(a)', { ...programRuntime, inlineLimit: 0 })), 'f: { a: f64c } has no field b')
         // A function that calls itself, one with a rest parameter, and a module with no runtime have no such IR function.
         assert(!bounded('const r = (...xs) => xs\nexport const f = a => r(a)', 0).includes('#o'))
         assert(!print(assertOk(over({}, `${twice}export const f = a => twice(a)`, { l0: programRuntime.l0, native: programRuntime.native, inlineLimit: 0 }))).includes('#o'))

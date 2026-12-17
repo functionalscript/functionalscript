@@ -18,7 +18,7 @@ const twice = x => typeof x === 'number' ? x + x : [x, x]
 /** @type {(a: unknown, b: unknown, c?: unknown) => readonly unknown[]} */
 const listed = (a, b, c) => c === undefined ? [a, b] : [a, b, c]
 
-const prefix = { text: 'p:' }
+const prefix = /** @type {const} */ ({ text: 'p:' })
 
 /** @type {(s: unknown) => unknown} */
 const named = s => typeof s === 'string' ? prefix.text + s : prefix
