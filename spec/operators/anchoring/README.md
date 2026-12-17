@@ -48,8 +48,7 @@ const c = null.x;
 export default [a && c, b && c];
 ```
 
-Its anchored form is `[',', [c, ['[]', [['?:', a, c, a], ['?:', b, c, b]]]]]`.
-Where `[c, a && c]` deletes `c`, the array evaluating it first.
+Its anchored form is `[',', [c, ['[]', [['?:', a, c, a], ['?:', b, c, b]]]]]`, where `[c, a && c]` deletes `c`, the array evaluating it first.
 
 ## One Level Down
 

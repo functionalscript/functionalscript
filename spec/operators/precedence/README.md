@@ -89,7 +89,7 @@ a && b ?? c
 
 ## Examples
 
-Called with no arguments the example returns `[32, 512, 2]`.
+The example is `[32, 512, 2]`.
 
 ## Reference
 

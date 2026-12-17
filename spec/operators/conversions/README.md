@@ -69,7 +69,7 @@ strings, and numerically otherwise. `===` and `!==` convert nothing.
 
 ## Examples
 
-Called with no arguments the example returns `[3, "a1", true, false]`.
+The example is `[3, "a1", true, false]`.
 
 ## Reference
 

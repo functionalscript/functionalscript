@@ -32,7 +32,7 @@ See [property access](../../property-access/README.md).
 
 ## Examples
 
-Called with no arguments the example returns `[5, 1, 0]`.
+The example is `[5, 1, 0]`.
 
 ## Reference
 
