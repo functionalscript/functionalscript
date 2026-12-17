@@ -46,7 +46,7 @@ throw.
 
 Every operand is an eager position, as a container's item is: a `const`
 reached through any of them counts as reached for what a module or a body
-anchors (the [anchoring rule](../README.md)). The comma makes no EDAG node where it
+anchors (the [anchoring rule](../anchoring/README.md)). The comma makes no EDAG node where it
 stands. Its value is its last operand's node, and each discarded operand
 that is code is anchored by the comma at the nearest block root — the
 module's, a function body's, or the lazy operand it stands in, so

@@ -27,7 +27,7 @@ by the call rule and not the read rule ([property access](../../property-access/
 
 What a group does change is how far an operator reaches. A group is one
 operand of whatever operator stands around it, so it overrides precedence
-and associativity as in JavaScript ([operators](../README.md)): `(1 + 2) * 3`
+and associativity as in JavaScript ([precedence](../precedence/README.md)): `(1 + 2) * 3`
 multiplies the sum, `1 - (2 - 3)` and `(2 ** 3) ** 2` reverse the default
 association, `(a ? b : c) + 1` adds to the chosen arm, and `(1 + 2) ** 2`
 raises the sum. It bounds how far a prefix reaches too, since `-` binds

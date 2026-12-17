@@ -59,8 +59,9 @@ output.
 - [Bindings](./bindings/README.md): [constants](./bindings/constants/README.md),
   [variables](./bindings/variables/README.md),
   [destructuring](./bindings/destructuring/README.md)
-- [Operators](./operators/README.md): [grouping](./operators/grouping/README.md),
-  [`instanceof`](./operators/instanceof/README.md), [`in`](./operators/in/README.md)
+- [Operators](./operators/README.md): [precedence](./operators/precedence/README.md),
+  [grouping](./operators/grouping/README.md), [conversions](./operators/conversions/README.md),
+  [lazy operators](./operators/lazy/README.md), [`instanceof`](./operators/instanceof/README.md), [`in`](./operators/in/README.md)
 - [Conversions](./conversions/README.md): [`Number`](./conversions/number/README.md),
   [`String`](./conversions/string/README.md)
 - [Property access](./property-access/README.md):

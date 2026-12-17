@@ -93,7 +93,7 @@ sentence that says so:
   name bound to `t === undefined ? value : t`.
 - **The default is evaluated only when taken, and at each call.** It is the
   arm of `?:`, which every executor evaluates only when chosen
-  ([lazy operators](../operators/README.md)): `(a = null.x) => a` throws
+  ([lazy operators](../operators/lazy/README.md)): `(a = null.x) => a` throws
   only when called without `a`, and `(a = {}) => a` answers a fresh object
   at each call, while `(a = x) => a` answers the one `x` it captured. The
   default is written in the arm itself and never as a hidden `const` of

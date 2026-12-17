@@ -1043,7 +1043,7 @@ export const proof = {
         assertStructurallySame(properties({ a: 1 }), [['a'], [1], [['a', 1]]])
         assertStructurallySame(fromEntriesS([['a', 1]]), { a: 1 })
         assertStructurallySame(tests(-0, 0), [false, true, false, true, true])
-        assertStructurallySame(maths(-1.5, 2), [1.5, -1, -2, -1, 2, -1.5, -Infinity, -1.5, NaN, 0, -2])
+        assertStructurallySame(maths(-1.5, 2), [1.5, -1, -2, -1, 2, -1.5, -Infinity, -1.5, NaN, 0, -2, NaN])
         assertEq(units(0x61, 0x62), 'abA')
         const values = asValuesS({ b: 2 })
         assertStructurallySame([...values.slice(0, 6), values[7]], [true, 1, 2, 2, 1, false, ['b']])
@@ -1059,7 +1059,7 @@ export const proof = {
         assertEq(read.includes('self.#helper.Object.values.value'), true)
         assertEq(read.includes('l1.mathMax('), true)
         // An argument that the lowering refuses refuses the call of a body, variadic or not.
-        assertEq(assertError(over({}, 'export const f = o => Math.max(o, Math.log2)\n', withBodies)), 'f: Math.log2 is not in this slice')
+        assertEq(assertError(over({}, 'export const f = o => Math.max(o, encodeURIComponent)\n', withBodies)), 'f: encodeURIComponent is not in this slice')
         assertEq(assertError(over({}, 'export const f = o => Object.values(Math.log2)\n', withBodies)), 'f: Math.log2 is not in this slice')
         // A binding of a static whose body takes other arguments is the static's value, which the call calls.
         assertEq(print(withoutLinkedAny(assertOk(over({}, 'const values = Object.values\nexport const f = o => values(o, o)\n', withBodies)))).includes('Any.call(self.#helper.Object.values.value, '), true)
@@ -1301,5 +1301,18 @@ export const proof = {
         assertEq(heapOf({ ...programRuntime, paged: false }), '')
         assertEq(heapOf({ ...programRuntime, paged: false, debug: true }), 'heap.type_of')
         assertEq(heapOf({ ...programRuntime, paged: true, debug: true }), 'heap.recount,heap.type_of')
+    },
+    // A call of a function of the module that calls itself, not last, with fewer arguments than its parameters: each
+    // missing one is `undefined`.
+    fewerSelf: () => {
+        const text = program("const depth = (n, acc) => typeof n === 'number' && n > 0 ? [depth(n - 1)] : acc\nexport const f = a => [depth(a), depth(2, a)]\n")
+        assert(text.includes('#h0(p0, Any.undefined)') && text.includes('fn #h0(p0: any, p1: any)'))
+    },
+    // An object literal that makes an array next to a record literal of a comparison is an object, the record an
+    // object too, and the comparison bound in its order: a record that held the array would own it. The records pass
+    // then splits both, so no object is built.
+    ownedFields: () => {
+        const text = program('export const f = (a, b) => {\n    const o = { s: [a], r: { e: a === b } }\n    return o.r.e ? o.s : 0\n}')
+        assert(text.includes('let #0/#1 = l1.strictEquals(p0, p1)') && text.includes('let #0.r.e =') && !text.includes('{ s: '))
     },
 }

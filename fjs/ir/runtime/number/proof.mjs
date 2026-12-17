@@ -19,7 +19,6 @@ import { write } from '../../../media/wasm/binary/write/module.f.js'
 import { check } from '../../check/module.f.js'
 import { lifetime } from '../../lifetime/module.f.js'
 import { emit } from '../../wasm/module.f.js'
-import { host as nativeHost } from '../../native/host/module.mjs'
 import { hostOf } from '../../wasm/testlib.mjs'
 import { irHeapSlot, withIrHeap } from '../heap/bracket.mjs'
 import { checkedPaged } from '../heap/module.f.js'
@@ -244,7 +243,6 @@ const loadHeapRows = () => {
     const imports = /** @type {const} */ ({
         'fjs:l0': { ...h.imports, length: viaStrings('length'), unit: viaStrings('unit'), concat: stringInst.concat },
         'fjs:ir/heap': heap,
-        'fjs:l1-native': { ...nativeHost(h.read, h.made ?? h.own, h.fail), numberToString: () => { throw Error('native formatting') }, stringToNumber: () => { throw Error('native parsing') } },
     })
     const a = /** @type {{
         readonly numberToString: (n: number) => bigint

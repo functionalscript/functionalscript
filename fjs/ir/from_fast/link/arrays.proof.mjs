@@ -28,7 +28,6 @@ import { admitHostObjects, dropAdmitted } from '../../host/js/module.mjs'
 import { jsTestHost } from '../../host/js/test/module.mjs'
 import { loadAdmitting } from '../../l0/host/load.mjs'
 import { lifetime } from '../../lifetime/module.f.js'
-import { host as nativeHost } from '../../native/host/module.mjs'
 import { isRefBits } from '../../runtime/box/module.f.js'
 import { irHeapSlot, withIrHeap } from '../../runtime/heap/bracket.mjs'
 import { emitB } from '../../runtime/string/short.f.js'
@@ -142,7 +141,6 @@ export const proof = {
         const h = withIrHeap(jsTestHost([], data, entries, emitB, scratch), irHeap.bracket)
         const { exports } = new WebAssembly.Instance(compiled, {
             'fjs:host': h.imports,
-            'fjs:l1-native': nativeHost(h.read, h.made ?? h.own, h.fail),
         })
         assert(irHeap.bind(exports, k => `heap.${k}`))
         // a throw of the program waits in its Heap, which the host reads through its exports (no-Rust 7b3)
