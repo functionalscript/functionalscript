@@ -706,7 +706,12 @@ const term = (env, [type, t]) => {
             assert(v[0] === 'make', v)
             return sequence(term, env, v[1].map(([, x], j) => /** @type {const} */ ([x, target[1][Number(j)][1]])), [...setAll(env, target[1]), leave])
         }
-        case 'constant': { return just([['global.get', assertNotNullish(at(t[2])(assertNotNullish(at(t[1])(env.globals))))]]) }
+        case 'constant': {
+            const read = /** @type {Instruction} */ (['global.get', assertNotNullish(at(t[2])(assertNotNullish(at(t[1])(env.globals))))])
+            // A guarded constant traps where it is read before `init` sets its `ready` flag.
+            const ready = t[1] === 'self' ? at(t[2])(env.ready) : null
+            return just(ready === null ? [read] : [['global.get', ready], ['i32.eqz'], ['if', null], ['unreachable'], ['end'], read])
+        }
         default: { return just([['unreachable']]) }
     }
 }
@@ -895,6 +900,9 @@ export const emit = checked => {
     const tableBase = dataBase + (dataAbi === null ? 0 : 1)
     const literalBase = tableBase + (tableAbi === null ? 0 : 1)
     const constantBase = literalBase + literals.length
+    // A guarded constant's `ready` flag, after the constants: `init` sets it once it evaluates the constant.
+    const readyBase = constantBase + constants.length
+    const guarded = constants.flatMap(([name, { guarded }]) => guarded === true ? [name] : [])
     // Admit's `read_words` needs one word past the data segment when Words.scratch is linked.
     const needsWordScratch = imported.some(x => x.abi === 'fjs:l0' && x.member === 'scratch')
     const globals = fromEntries([
@@ -923,6 +931,7 @@ export const emit = checked => {
     /** @type {_Env} */
     const base = {
         locals: empty, labels: empty, depth: 0, next: 0, functions, imports, bound, interfaces, types, globals, codes: codeIndex, tableBase: tableAbi === null ? null : tableBase,
+        ready: fromEntries(guarded.map((name, k) => /** @type {const} */ ([name, readyBase + k]))),
         literals: literals.map(([t, s], j) => /** @type {const} */ ([t, s, literalBase + j])),
     }
     const codes = m.functions.map(([, { params, result, body }]) => valueOf(term, {
@@ -933,9 +942,12 @@ export const emit = checked => {
     }, 0, body, result))
     const initIndex = own + m.functions.length
     /** @type {(done: _Code, constant: readonly [string, ConstantOf<Typed>], k: number) => _Code} */
-    const evaluate = (done, [, { type, value }], k) => {
+    const evaluate = (done, [name, { type, value }], k) => {
         const c = valueOf(term, { ...base, next: done.locals.length }, 0, value, type)
-        return { code: [...done.code, ...c.code, ['global.set', constantBase + k]], locals: [...done.locals, ...c.locals] }
+        const ready = at(name)(base.ready)
+        /** @type {Expr} */
+        const set = ready === null ? [] : [['i32.const', 1], ['global.set', ready]]
+        return { code: [...done.code, ...c.code, ['global.set', constantBase + k], ...set], locals: [...done.locals, ...c.locals] }
     }
     const initCode = constants.reduce(evaluate, just([]))
     const startIndex = initIndex + init.length
@@ -976,6 +988,7 @@ export const emit = checked => {
         ...(tableAbi === null ? [] : [/** @type {const} */ ([tableBase, 'table_base'])]),
         ...literals.map(([, s], j) => /** @type {const} */ ([literalBase + j, `'${s}'`])),
         ...constants.map(([name], k) => /** @type {const} */ ([constantBase + k, name])),
+        ...guarded.map((name, k) => /** @type {const} */ ([readyBase + k, `ready.${name}`])),
     ]
     return {
         types,
@@ -1002,6 +1015,7 @@ export const emit = checked => {
         globals: [
             ...literals.map(([t]) => definition(interfaces, t).carrier),
             ...constants.map(([, { type }]) => carrier(interfaces, type)[0]),
+            ...guarded.map(() => /** @type {const} */ ('i32')),
         ].map(t => ({ type: { type: t, mutable: true }, init: [zero(t)] })),
         exports: [
             ...m.exports.map(name => funcExport(name, own + m.functions.findIndex(([k]) => k === name))),

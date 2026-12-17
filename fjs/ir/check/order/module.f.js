@@ -79,14 +79,14 @@ const readings = direct => {
 }
 
 /**
- * Why `init` may not evaluate the constants in their order, or `null` where
- * it may: the term of each reads only the constants before it, itself or
- * through the functions that it calls. `foreign` says whether an import
- * gives the module a code.
+ * Each constant that `init` may read before it evaluates it, by the one
+ * whose term reads it, itself or through the functions that it calls: a
+ * constant that is not guarded, at its place or after it. `foreign` says
+ * whether an import gives the module a code.
  *
- * @type {(imports: OrderedMap<Interface>, own: string | null, foreign: boolean, constants: readonly (readonly [string, ConstantOf<Typed>])[], functions: readonly (readonly [string, FunctionOf<Typed>])[]) => string | null}
+ * @type {(imports: OrderedMap<Interface>, own: string | null, foreign: boolean, constants: readonly (readonly [string, ConstantOf<Typed>])[], functions: readonly (readonly [string, FunctionOf<Typed>])[]) => readonly (readonly [string, string])[]}
  */
-export const unordered = (imports, own, foreign, constants, functions) => {
+export const lateReads = (imports, own, foreign, constants, functions) => {
     // An unresolved code value may run any function whose code the module
     // takes, `code(f)`, since only such a code reaches the table's index of
     // `code_bits` and back through `code_at`: in an initializer and in any
@@ -103,9 +103,23 @@ export const unordered = (imports, own, foreign, constants, functions) => {
     }
     const reading = readings(functions.map(([f, { body }]) => /** @type {const} */ ([f, deps(body)])))
     const names = constants.map(([k]) => k)
-    return constants.map(([k, { value: e }], j) => {
+    const guarded = constants.flatMap(([k, { guarded }]) => guarded === true ? [k] : [])
+    return constants.flatMap(([k, { value: e }], j) => {
         const [cs, fs] = deps(e)
-        const late = fs.reduce((r, f) => union(r, assertNotNullish(at(f)(reading))), cs).find(c => names.indexOf(c) >= j)
-        return late === undefined ? null : `${k}: ${late} is read before init evaluates it`
-    }).find(x => x !== null) ?? null
+        return fs.reduce((r, f) => union(r, assertNotNullish(at(f)(reading))), cs)
+            .flatMap(c => names.indexOf(c) >= j && !guarded.includes(c) ? [/** @type {const} */ ([k, c])] : [])
+    })
+}
+
+/**
+ * Why `init` may not evaluate the constants in their order, or `null` where
+ * it may: the term of each reads only the constants before it, itself or
+ * through the functions that it calls, or ones that are guarded, whose
+ * read traps until `init` evaluates them.
+ *
+ * @type {(imports: OrderedMap<Interface>, own: string | null, foreign: boolean, constants: readonly (readonly [string, ConstantOf<Typed>])[], functions: readonly (readonly [string, FunctionOf<Typed>])[]) => string | null}
+ */
+export const unordered = (imports, own, foreign, constants, functions) => {
+    const late = lateReads(imports, own, foreign, constants, functions)[0]
+    return late === undefined ? null : `${late[0]}: ${late[1]} is read before init evaluates it`
 }

@@ -8,7 +8,7 @@ import {
     add, block, bool, br, call, call_ref, code, codeOf, codeUnit, f64, f64c, field, fn, get, hint, i, id6, if_, int, let_, lit, loop, make, match, misuse, n, never, next, only,
     product, return_, sealed, trap, true_, trunc_sat, u, unit, unit7, variant,
 } from '../module.f.js'
-import { addressing, bits, constants, corners, loops, records, referencing, samples, sealing, tagging, unknown } from '../testlib.f.js'
+import { addressing, bits, constants, corners, guarded, loops, records, referencing, samples, sealing, tagging, unknown } from '../testlib.f.js'
 import { print, quote, show } from './module.f.js'
 
 /** @type {Type} */
@@ -52,6 +52,8 @@ const zoo = {
 }
 
 export const proof = {
+    // A guarded constant is printed as such.
+    guarded: () => assertEq(print(guarded).split('\n').filter(l => l.includes('const ')).join('|'), 'const c: code([], f64) =|const d: code([], f64) =|const j: f64 =|guarded const k: f64 ='),
     show: () => {
         assertEq(show(u(8)), 'u(8)')
         assertEq(show(i(8)), 'i(8)')

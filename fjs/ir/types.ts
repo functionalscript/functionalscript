@@ -384,11 +384,14 @@ export type Defines = {
 /**
  * A constant of a module: its type and the term that `init` evaluates once,
  * which reads only the constants before it, itself or through a function
- * that it calls, and which the constant owns.
+ * that it calls, and which the constant owns. A `guarded` constant may be
+ * read before `init` evaluates it, as JavaScript's temporal dead zone
+ * allows: such a read traps.
  */
 export type ConstantOf<T> = {
     readonly type: Type
     readonly value: T
+    readonly guarded?: true
 }
 
 /**

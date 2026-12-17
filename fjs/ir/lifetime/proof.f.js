@@ -14,7 +14,7 @@ import {
     own, release, return_, rootMark, seal as sealOf, sealed, signature, slot, throw_, trap, true_, trunc_sat, u, unit, variant,
 } from '../module.f.js'
 import { print } from '../print/module.f.js'
-import { counting, holding, sealing, sharing, token } from '../testlib.f.js'
+import { counting, guarded, holding, sealing, sharing, token } from '../testlib.f.js'
 import { lifetime } from './module.f.js'
 
 const string = only(any, 'string')
@@ -144,6 +144,8 @@ const closes = r => call('Token', 'close', [r])
 const maybeToken = ['sum', [['none', unit], ['some', tok]]]
 
 export const proof = {
+    // A guarded constant stays guarded.
+    guarded: () => assertEq((assertOk(lifetime(guarded)).constants ?? []).map(([k, c]) => `${k}${c.guarded === true ? '!' : ''}`).join(), 'c,d,j,k!'),
     // `code_at` keeps the code type that it makes, so the owned stage checks as the plain one does.
     codeAt: () => {
         const unary = code([], f64)

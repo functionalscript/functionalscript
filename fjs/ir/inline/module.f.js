@@ -308,7 +308,7 @@ export const inline = m => {
             : [[k, { ...f, body: top(inlined, [...params.map(([x]) => x), ...bound(body)], body) }]]
     })
     /** @type {readonly (readonly [string, ConstantOf<Term>])[]} */
-    const values = constants.map(([k, { type, value }]) => [k, { type, value: top(inlined, bound(value), value) }])
+    const values = constants.map(([k, { type, value, guarded }]) => [k, { type, value: top(inlined, bound(value), value), ...(guarded === true ? { guarded } : {}) }])
     return ok({ ...m, constants: values, functions: written })
 }
 
