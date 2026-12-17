@@ -91,7 +91,6 @@ const load = (heapModule, arrayModule) => {
     const imports = /** @type {const} */ ({
         'fjs:l0': { ...h.imports, length: viaStrings('length'), unit: viaStrings('unit'), concat: strings.concat },
         'fjs:ir/heap': heap,
-        // the bigint rows fall back to L1's native rows
     })
     /**
      * The array functions, and the ones of Any's that the proof calls:
