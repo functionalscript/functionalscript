@@ -21,3 +21,9 @@ and as WebAssembly, and shows what each call returned or threw.
 ### Implementation
 
 The EDAG node is described in [`fjs/edag`](../../../fjs/edag/README.md). Its answer is one body, `runtime.in` in [`fjs/js/runtime`](../../../fjs/js/runtime/module.f.js), the receiver check and then `hasEntry`, which every executor calls or substitutes natively ([DESIGN.md §13](../../../doc/DESIGN.md#13-one-source-of-truth-optimize-by-substitution)).
+
+## Refused by design
+
+Refused by design, showing what `fjs compile` prints and what to write instead:
+
+- [`in` With a Computed Key Is Refused](../dev/computed-key/README.md)
