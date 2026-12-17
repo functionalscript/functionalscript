@@ -140,18 +140,18 @@ unsafe fn release(v: Internal) {
     }
 }
 
+/// `===`. A number, a string and a bigint are equal by their value. Every
+/// other value is equal to itself alone, and is the same sixteen bytes
+/// wherever it is: `undefined`, `null` and a boolean have nothing else, and
+/// an object, an array and a function are what they point at.
 impl PartialEq for Any {
+    #[inline]
     fn eq(&self, other: &Self) -> bool {
-        match (self.unpack_ref(), other.unpack_ref()) {
-            (Ref::Nullish(a), Ref::Nullish(b)) => a == b,
-            (Ref::Boolean(a), Ref::Boolean(b)) => a == b,
-            (Ref::Number(a), Ref::Number(b)) => a == b,
-            (Ref::String(a), Ref::String(b)) => a == b,
-            (Ref::BigInt(a), Ref::BigInt(b)) => a == b,
-            (Ref::Object(a), Ref::Object(b)) => a == b,
-            (Ref::Array(a), Ref::Array(b)) => a == b,
-            (Ref::Function(a), Ref::Function(b)) => a == b,
-            _ => false,
+        match (self.unpack_ref(), other.type_()) {
+            (Ref::Number(a), Type::Number) => f64::from(a) == f64::from_bits(other.0.bits()),
+            (Ref::String(a), Type::String) => Some(a) == other.typed_ref(),
+            (Ref::BigInt(a), Type::BigInt) => Some(a) == other.typed_ref(),
+            _ => self.0.same(other.0),
         }
     }
 }
