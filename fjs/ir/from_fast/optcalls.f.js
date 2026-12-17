@@ -63,8 +63,9 @@ export const fewerSelf = a => [depth(a), depth(2), depth(3, 10)]
  * @type {(a: unknown) => readonly unknown[]}
  */
 export const spreadKnown = a => {
+    // A local function, which reads `a`: the call inlines a local function, not one of the module.
     /** @type {(x: unknown, ...r: readonly unknown[]) => readonly unknown[]} */
-    const rest = (x, ...r) => [x, r.length]
+    const rest = (x, ...r) => [x, r.length, a]
     return [given(...[a, a]), given(...[a]), rest(1, ...[a, 2], a), rest(.../** @type {[string]} */ (/** @type {unknown} */ ('ab'))), depth(...[2, a])]
 }
 
