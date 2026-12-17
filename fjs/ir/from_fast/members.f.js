@@ -1,0 +1,75 @@
+/**
+ * Member functions of the FJS specification
+ * ([spec/built-ins/member-functions](../../../spec/built-ins/member-functions/README.md))
+ * that a program calls L1's body of, `l1.<name>Method(o, args)`: each over
+ * any receiver and callback, an own member of an object that shadows the
+ * built-in, a missing argument against an explicit `undefined`, and a throw
+ * that ends the iteration. The [host proof](./proof.mjs) runs them as WASM
+ * against the functions themselves.
+ *
+ * @module
+ */
+
+/** @type {(o: any, f: any) => unknown} */
+export const map = (o, f) => o.map(f)
+
+/** @type {(o: any, f: any) => unknown} */
+export const flatMap = (o, f) => o.flatMap(f)
+
+/** @type {(o: any, f: any) => unknown} */
+export const some = (o, f) => o.some(f)
+
+/** @type {(o: any, f: any) => unknown} */
+export const find = (o, f) => o.find(f)
+
+/** @type {(o: any, f: any) => unknown} */
+export const findIndex = (o, f) => o.findIndex(f)
+
+/** @type {(o: any, f: any) => unknown} */
+export const findLast = (o, f) => o.findLast(f)
+
+/** @type {(o: any, f: any) => unknown} */
+export const findLastIndex = (o, f) => o.findLastIndex(f)
+
+/** @type {(o: any, f: any) => unknown} */
+export const reduce = (o, f) => o.reduce(f)
+
+/** @type {(o: any, f: any, initial: any) => unknown} */
+export const reduceFrom = (o, f, initial) => o.reduce(f, initial)
+
+/** @type {(o: any, f: any) => unknown} */
+export const reduceRight = (o, f) => o.reduceRight(f)
+
+/** @type {(o: any, f: any, initial: any) => unknown} */
+export const reduceRightFrom = (o, f, initial) => o.reduceRight(f, initial)
+
+/** No items. @type {readonly unknown[]} */
+const none = []
+
+/** The callback's three arguments. @type {(a: unknown) => unknown} */
+export const indexes = a => [a, 'b'].map((x, i, all) => [x, i, all.length])
+
+/** One level of arrays spread, no deeper, and empty ones dropped. @type {(a: unknown) => unknown} */
+export const levels = a => [a, [a, [a]], [], 'c'].flatMap(x => x)
+
+/** The callbacks of the searches, from the front and from the back, each called up to its hit. @type {(a: unknown) => unknown} */
+export const searches = a => {
+    const xs = [1, a, 'c', a]
+    const t = (/** @type {unknown} */ x) => typeof x === 'string'
+    return [xs.some(t), xs.find(t), xs.findIndex(t), xs.findLast(t), xs.findLastIndex(t)]
+}
+
+/** A missing initial value against an explicit `undefined`. @type {(a: unknown) => unknown} */
+export const initials = a => [[a, 2].reduce((s, x) => [s, x]), [a, 2].reduce((s, x) => [s, x], undefined), none.reduce(s => s, undefined), [a, 2].reduceRight((s, x) => [s, x])]
+
+/** An empty array with no initial value throws. @type {(a: unknown) => unknown} */
+export const emptyReduce = a => none.reduceRight(s => [s, a])
+
+/** An own member of an object shadows the built-in, given the arguments as the call passed them. @type {(a: unknown) => unknown} */
+export const own = a => ({ map: (/** @type {readonly unknown[]} */ ...xs) => xs }).map(a)
+
+/** A throw in the callback ends the iteration, at the item it throws for. @type {(a: unknown) => unknown} */
+export const stops = a => [1, a, 3].find(x => {
+    if (x === a) { throw 'stop' }
+    return false
+})
