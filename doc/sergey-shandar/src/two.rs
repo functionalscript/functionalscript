@@ -3,7 +3,7 @@ use core::marker::PhantomData;
 // |          |       | Drop |Comment                 |
 // |----------|-------|------|------------------------|
 // | SAny     | 0     |      |                        |
-// | DAny     | 1     | yes  |                        |
+// | DAny     | 0,1   | yes  |                        |
 // | VAny<'a> | 0,1   |      |                        |
 // | EAny<'a> | 0,1,2 | yes  |can contained moved data|
 
@@ -38,6 +38,9 @@ impl SAny {
     const fn dany(self) -> DAny {
         DAny(self.0)
     }
+    const fn vany(self) -> VAny {
+        VAny(self.0, PhantomData)
+    }
 }
 
 unsafe impl Sync for SAny {}
@@ -55,13 +58,18 @@ impl DAny {
 
 impl Clone for DAny {
     fn clone(&self) -> Self {
-        Self(self.0) // should increment a counter if it's not static
+        if self.0.Ownership == Ownership::Dyn {
+            // should increment a counter
+        }
+        Self(self.0)
     }
 }
 
 impl Drop for DAny {
     fn drop(&mut self) {
-        // should drop a counter if it's not a static and destroy if
+        if self.0.Ownership == Ownership::Dyn {
+            // should drop a counter and destroy if the counter is zero
+        }
     }
 }
 
@@ -85,6 +93,6 @@ mod tests {
 
     #[test]
     fn it_works() {
-        assert_eq!(2+2, 4);
+        let d = Y.dany();
     }
 }
