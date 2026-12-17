@@ -1,7 +1,8 @@
 use core::marker::PhantomData;
 
 // Now every type is a subset, which allow to make transmute a pointer to array and objects.
-// Other types (String, Object, Array, value types, etc. also can be seen as subtype).
+// Other types (String, Object, Array, value types, etc. also can be seen as subtypes).
+// It is similar to TypeScript type-narrowing w/o converting the whole value
 //
 // |          |       | Drop |Comment |
 // |----------|-------|------|--------|
