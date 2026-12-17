@@ -17,7 +17,7 @@ const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
 pub fn module() -> Any {
     static LITERAL_0: StaticString = ascii("function floor() { [native code] }");
     let (runtime, builtin_math_floor) = {
-        ({ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() }, Function::function_with_text({ fn math_floor(_self: &Function, _args: Values<'_>) -> Any { Any::argument(_args, 0).to_number().floor().to_any() } math_floor }, 1, [], Some(String::from_static(&LITERAL_0))).to_any(),)
+        ({ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }, Function::function_with_text({ fn math_floor(_self: &Function, _args: Values<'_>) -> Any { Any::argument(_args, 0).to_number().floor().to_any() } math_floor }, 1, [], Some(String::from_static(&LITERAL_0))).to_any(),)
     };
     static LITERAL_1: StaticString = ascii("actual");
     static LITERAL_2: StaticString = ascii("default");

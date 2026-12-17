@@ -2,7 +2,10 @@ use core::{iter::FusedIterator, ops::Range};
 use std::collections::{BTreeMap, HashSet, btree_map::Entry};
 
 use super::Object;
-use crate::vm::{Any, Property, String, member_access::string_to_index, storage};
+use crate::{
+    common::sized_index::SizedIndex,
+    vm::{Any, ContainerWrapper, IComplex, Property, String, member_access::string_to_index},
+};
 
 /// The `u32` value of `k` if ECMAScript's own-property enumeration treats it
 /// as an "array index" — the keys `JSON.stringify` (via
@@ -127,12 +130,14 @@ impl Object {
     /// ```
     pub fn lists_own_entries(&self) -> bool {
         let n = self.length();
-        let mut large_static = match &self.0 {
-            storage::Object::Static(descriptor) if n > IN_PLACE => {
-                Some((descriptor.0, HashSet::new()))
-            }
-            _ if n > IN_PLACE => return false,
-            _ => None,
+        // The keys of a constant are literals, and two literals are one
+        // string exactly when they are one constant.
+        let mut large_static = if n <= IN_PLACE {
+            None
+        } else if self.0.is_constant() {
+            Some(HashSet::new())
+        } else {
+            return false;
         };
         let mut last: Option<u32> = None;
         let mut other = false;
@@ -147,9 +152,7 @@ impl Object {
                 }
                 None => {
                     let duplicate = match &mut large_static {
-                        Some((properties, seen)) => {
-                            !seen.insert(core::ptr::from_ref(properties[i as usize].0))
-                        }
+                        Some(seen) => !seen.insert((k.internal().address(), k.length())),
                         None => (0..i).any(|j| self.key_at(j) == k),
                     };
                     if duplicate {
@@ -266,10 +269,10 @@ mod tests {
     }
 
     #[test]
-    fn large_static_enumeration_loads_only_requested_values() {
-        use crate::vm::{Any, StaticAny, StaticObject, ascii, static_value::descriptor_loads};
+    fn large_static_enumeration_reads_in_place() {
+        use crate::vm::{Any, StaticAny, StaticObject, ascii};
 
-        static OBJECT: StaticObject = StaticObject(&[
+        static OBJECT: StaticObject<17> = StaticObject::new([
             (&ascii("a"), StaticAny::Number(0.0)),
             (&ascii("b"), StaticAny::Number(1.0)),
             (&ascii("c"), StaticAny::Number(2.0)),
@@ -289,7 +292,6 @@ mod tests {
             (&ascii("q"), StaticAny::Number(16.0)),
         ]);
         let object = Object::from_static(&OBJECT);
-        let before = descriptor_loads();
         let mut entries = object.own_entries();
         assert_eq!(entries.len(), 17);
         assert_eq!(entries.key_at(16), String::from_utf8("q"));
@@ -298,29 +300,24 @@ mod tests {
             object.own_entries().keys().last(),
             Some(String::from_utf8("q"))
         );
-        assert_eq!(descriptor_loads(), before);
         assert_eq!(
             entries.nth(15),
             Some((String::from_utf8("p"), Any::from(15.0)))
         );
         assert_eq!(entries.len(), 1);
         assert_eq!(entries.value_at(0), Any::from(16.0));
-        assert_eq!(descriptor_loads(), before + 2);
         assert_eq!(Any::from(object.clone()).object_spread().count(), 17);
         assert_eq!(
             Any::from(object).object_spread().nth(16),
             Some((String::from_utf8("q"), Any::from(16.0)))
         );
-        assert_eq!(descriptor_loads(), before + 3);
     }
 
     #[test]
-    fn last_loads_only_the_last_remaining_property() {
-        use crate::vm::{
-            Any, Property, StaticAny, StaticObject, ascii, static_value::descriptor_loads,
-        };
+    fn last_reads_the_last_remaining_property() {
+        use crate::vm::{Any, Property, StaticAny, StaticObject, ascii};
 
-        static OBJECT: StaticObject = StaticObject(&[
+        static OBJECT: StaticObject<3> = StaticObject::new([
             (&ascii("a"), StaticAny::Number(1.0)),
             (&ascii("b"), StaticAny::Number(2.0)),
             (&ascii("c"), StaticAny::Number(3.0)),
@@ -332,17 +329,14 @@ mod tests {
                 partial.next(),
                 Some((String::from_utf8("a"), Any::from(1.0)))
             );
-            let before = descriptor_loads();
             assert_eq!(
                 partial.last(),
                 Some((String::from_utf8("c"), Any::from(3.0)))
             );
-            assert_eq!(descriptor_loads(), before + 1);
 
             let mut exhausted = entries();
             assert_eq!(exhausted.nth(3), None);
             assert_eq!(exhausted.last(), None);
-            assert_eq!(descriptor_loads(), before + 1);
         }
 
         let object = Object::from_static(&OBJECT);
@@ -352,29 +346,24 @@ mod tests {
 
     #[test]
     fn noncanonical_static_enumeration_indexes_first_key_and_last_value() {
-        use crate::vm::{
-            Any, StaticAny, StaticObject, StaticString, ascii, static_value::descriptor_loads,
-        };
+        use crate::vm::{Any, StaticAny, StaticObject, StaticString, ascii};
 
         static NAME: StaticString = ascii("name");
-        static OBJECT: StaticObject = StaticObject(&[
+        static OBJECT: StaticObject<4> = StaticObject::new([
             (&NAME, StaticAny::Boolean(false)),
             (&ascii("10"), StaticAny::Number(10.0)),
             (&NAME, StaticAny::Boolean(true)),
             (&ascii("2"), StaticAny::Number(2.0)),
         ]);
-        static REPEATED: StaticObject =
-            StaticObject(&[const { (&NAME, StaticAny::Boolean(false)) }; 17]);
-        let before = descriptor_loads();
+        static REPEATED: StaticObject<17> =
+            StaticObject::new([const { (&NAME, StaticAny::Boolean(false)) }; 17]);
         let entries = Object::from_static(&OBJECT).own_entries();
         assert_eq!(Object::from_static(&REPEATED).own_entries().len(), 1);
         assert_eq!(entries.len(), 3);
         assert_eq!(entries.key_at(0), String::from_utf8("2"));
         assert_eq!(entries.key_at(1), String::from_utf8("10"));
         assert_eq!(entries.key_at(2), String::from_utf8("name"));
-        assert_eq!(descriptor_loads(), before);
         assert_eq!(entries.value_at(2), Any::from(true));
-        assert_eq!(descriptor_loads(), before + 1);
     }
 
     const SIZE: u32 = 100_000;

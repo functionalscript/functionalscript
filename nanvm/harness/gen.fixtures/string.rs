@@ -7,5 +7,5 @@ use nanvm_lib::vm::{Any, Object, StaticAny, StaticObject, StaticString, ToAny, a
 pub fn module() -> Any {
     static LITERAL_0: StaticString = ascii("default");
     static LITERAL_1: StaticString = ascii("hello");
-    { static VALUE: StaticObject = StaticObject(&[(&LITERAL_0, StaticAny::String(&LITERAL_1))]); Object::from_static(&VALUE).to_any() }
+    { static VALUE: StaticObject<1> = StaticObject::new([(&LITERAL_0, StaticAny::String(&LITERAL_1))]); Object::from_static(&VALUE).to_any() }
 }

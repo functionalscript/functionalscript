@@ -13,13 +13,13 @@ pub fn module() -> Any {
     static LITERAL_2: StaticString = ascii("x");
     static LITERAL_3: StaticString = ascii("expected");
     [(String::from_static(&LITERAL_0), [(String::from_static(&LITERAL_1), {
-        static OBJECT_0: StaticObject = StaticObject(&[(&LITERAL_2, StaticAny::Number(f64::from_bits(0x3ff0000000000000)))]);
+        static OBJECT_0: StaticObject<1> = StaticObject::new([(&LITERAL_2, StaticAny::Number(f64::from_bits(0x3ff0000000000000)))]);
         let _b0: Any = Object::from_static(&OBJECT_0).to_any();
-        { static VALUE: StaticArray = StaticArray(&[StaticAny::Object(&OBJECT_0), StaticAny::Object(&OBJECT_0)]); Array::from_static(&VALUE).to_any() }
+        { static VALUE: StaticArray<2> = StaticArray::new([StaticAny::Object(&OBJECT_0), StaticAny::Object(&OBJECT_0)]); Array::from_static(&VALUE).to_any() }
     })].to_object().to_any()), (String::from_static(&LITERAL_3), {
-        static OBJECT_3: StaticObject = StaticObject(&[(&LITERAL_2, StaticAny::Number(f64::from_bits(0x3ff0000000000000)))]);
+        static OBJECT_3: StaticObject<1> = StaticObject::new([(&LITERAL_2, StaticAny::Number(f64::from_bits(0x3ff0000000000000)))]);
         let _b3: Any = Object::from_static(&OBJECT_3).to_any();
-        { static VALUE: StaticArray = StaticArray(&[StaticAny::Object(&OBJECT_3), StaticAny::Object(&OBJECT_3)]); Array::from_static(&VALUE).to_any() }
+        { static VALUE: StaticArray<2> = StaticArray::new([StaticAny::Object(&OBJECT_3), StaticAny::Object(&OBJECT_3)]); Array::from_static(&VALUE).to_any() }
     })].to_object().to_any()
 }
 

@@ -9,5 +9,5 @@ use nanvm_lib::vm::{
 pub fn module() -> Any {
     static LITERAL_0: StaticString = ascii("default");
     static LITERAL_1: StaticString = ascii("a");
-    [(String::from_static(&LITERAL_0), Any::dot_index(&{ static VALUE: StaticObject = StaticObject(&[(&LITERAL_1, StaticAny::Number(f64::from_bits(0x4045000000000000)))]); Object::from_static(&VALUE).to_any() }, Index::String(&LITERAL_1)).end())].to_object().to_any()
+    [(String::from_static(&LITERAL_0), Any::dot_index(&{ static VALUE: StaticObject<1> = StaticObject::new([(&LITERAL_1, StaticAny::Number(f64::from_bits(0x4045000000000000)))]); Object::from_static(&VALUE).to_any() }, Index::String(&LITERAL_1)).end())].to_object().to_any()
 }

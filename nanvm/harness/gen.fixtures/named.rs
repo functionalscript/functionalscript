@@ -10,7 +10,7 @@ pub fn module() -> Any {
     static LITERAL_0: StaticString = ascii("a");
     static LITERAL_1: StaticString = ascii("default");
     static LITERAL_2: StaticString = ascii("z");
-    static ARRAY_0: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x4014000000000000))]);
+    static ARRAY_0: StaticArray<1> = StaticArray::new([StaticAny::Number(f64::from_bits(0x4014000000000000))]);
     let _b0: Any = Array::from_static(&ARRAY_0).to_any();
-    { static VALUE: StaticObject = StaticObject(&[(&LITERAL_0, StaticAny::Array(&ARRAY_0)), (&LITERAL_1, StaticAny::Array(&ARRAY_0)), (&LITERAL_2, StaticAny::Array(&ARRAY_0))]); Object::from_static(&VALUE).to_any() }
+    { static VALUE: StaticObject<3> = StaticObject::new([(&LITERAL_0, StaticAny::Array(&ARRAY_0)), (&LITERAL_1, StaticAny::Array(&ARRAY_0)), (&LITERAL_2, StaticAny::Array(&ARRAY_0))]); Object::from_static(&VALUE).to_any() }
 }

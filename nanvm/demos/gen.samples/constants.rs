@@ -18,9 +18,9 @@ pub fn module() -> Any {
     static LITERAL_6: StaticString = ascii("(...$1)=>[$0.dev===$0.prod,$0.prod.port+$1[0],$0.dev.host]");
     [(String::from_static(&LITERAL_0), {
         let _b1: Any = {
-            static OBJECT_0: StaticObject = StaticObject(&[(&LITERAL_1, StaticAny::Number(f64::from_bits(0x40bf900000000000))), (&LITERAL_2, StaticAny::String(&LITERAL_3))]);
+            static OBJECT_0: StaticObject<2> = StaticObject::new([(&LITERAL_1, StaticAny::Number(f64::from_bits(0x40bf900000000000))), (&LITERAL_2, StaticAny::String(&LITERAL_3))]);
             let _b0: Any = Object::from_static(&OBJECT_0).to_any();
-            { static VALUE: StaticObject = StaticObject(&[(&LITERAL_4, StaticAny::Object(&OBJECT_0)), (&LITERAL_5, StaticAny::Object(&OBJECT_0))]); Object::from_static(&VALUE).to_any() }
+            { static VALUE: StaticObject<2> = StaticObject::new([(&LITERAL_4, StaticAny::Object(&OBJECT_0)), (&LITERAL_5, StaticAny::Object(&OBJECT_0))]); Object::from_static(&VALUE).to_any() }
         };
         Function::function_with_text({ fn fjs_14(_self: &Function, _args: Values<'_>) -> Any {
             let _frame = Function::frame(_self);

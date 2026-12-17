@@ -1,4 +1,5 @@
 use super::descriptor::argument;
+use crate::vm::{Ref, Unpacked};
 use crate::{
     common::sized_index::SizedIndex,
     vm::{
@@ -22,7 +23,7 @@ pub(super) type Named = (&'static StaticString, Method);
 /// descriptor for its literal of the name, so the two compare by address; a
 /// key built while the program runs is compared by its code units.
 pub(super) fn is_name(key: &Any, name: &'static StaticString) -> bool {
-    matches!(key, Any::String(k) if *k == String::from_static(name))
+    matches!(key.unpack_ref(), Ref::String(k) if *k == String::from_static(name))
 }
 
 pub(super) fn call_typed<T: TryFrom<Any, Error = Any>>(
@@ -47,10 +48,10 @@ pub(crate) fn method(receiver: &Any, key: &Any) -> Option<Method> {
     if is_name(key, &known_strings::TO_STRING) {
         return Some(to_string);
     }
-    match receiver {
-        Any::Array(_) => lookup(array(), key),
-        Any::String(_) => lookup(super::string::string(), key),
-        Any::Number(_) => lookup(super::number::number(), key),
+    match receiver.unpack_ref() {
+        Ref::Array(_) => lookup(array(), key),
+        Ref::String(_) => lookup(super::string::string(), key),
+        Ref::Number(_) => lookup(super::number::number(), key),
         _ => None,
     }
 }
@@ -58,8 +59,8 @@ pub(crate) fn method(receiver: &Any, key: &Any) -> Option<Method> {
 /// Explicit native calls also admit the three array operations supplied by
 /// the default runtime. Ordinary calls obtain them from the supplied runtime.
 pub(super) fn native_method(receiver: &Any, key: &Any) -> Option<Method> {
-    method(receiver, key).or_else(|| match receiver {
-        Any::Array(_) => lookup(
+    method(receiver, key).or_else(|| match receiver.unpack_ref() {
+        Ref::Array(_) => lookup(
             [
                 (&known_strings::MAP, |r, a| call_typed(r, a, array_map)),
                 (&known_strings::REDUCE, |r, a| {
@@ -147,16 +148,16 @@ pub(super) fn to_string(receiver: Any, args: Array) -> Any {
 }
 
 pub(super) fn to_string_radix(receiver: Any, arg: Any) -> Any {
-    let radix = match receiver {
-        Any::Number(_) | Any::BigInt(_) => radix(arg),
+    let radix = match receiver.unpack_ref() {
+        Ref::Number(_) | Ref::BigInt(_) => radix(arg),
         _ => 10,
     };
     if radix == 10 {
         return receiver.to_string().to_any();
     }
-    match receiver {
-        Any::Number(n) => n.to_radix_string(radix).to_any(),
-        Any::BigInt(b) => String::from_utf8(b.to_radix_string(radix).as_str()).to_any(),
+    match receiver.unpack_ref() {
+        Ref::Number(n) => n.to_radix_string(radix).to_any(),
+        Ref::BigInt(b) => String::from_utf8(b.to_radix_string(radix).as_str()).to_any(),
         _ => unreachable!("only a number or a bigint reads a radix"),
     }
 }
@@ -314,8 +315,8 @@ pub(super) fn array_flat_map(receiver: Array, args: &[Any]) -> Any {
 /// `undefined`, passed or not, or a function, and anything else — `null`
 /// included — the `TypeError` JavaScript throws before any element is read.
 pub(super) fn array_to_sorted(receiver: Array, args: &[Any]) -> Any {
-    let compare = argument(args, 0).defined().map(|c| match c {
-        Any::Function(f) => f,
+    let compare = argument(args, 0).defined().map(|c| match c.unpack() {
+        Unpacked::Function(f) => f,
         _ => throw(error::invalid_comparison_function()),
     });
     receiver.to_sorted(compare).to_any()

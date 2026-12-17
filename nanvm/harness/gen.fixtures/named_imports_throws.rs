@@ -19,5 +19,5 @@ pub fn module() -> Any {
     static LITERAL_2: StaticBigInt = bigint(Sign::Positive, &[]);
     static LITERAL_3: StaticString = ascii("value");
     let _b154: Any = [(String::from_static(&LITERAL_0), BigInt::from_static(&LITERAL_1).to_any() / BigInt::from_static(&LITERAL_2).to_any())].to_object().to_any();
-    { static VALUE: StaticObject = StaticObject(&[(&LITERAL_3, StaticAny::Number(f64::from_bits(0x4045000000000000)))]); Object::from_static(&VALUE).to_any() }
+    { static VALUE: StaticObject<1> = StaticObject::new([(&LITERAL_3, StaticAny::Number(f64::from_bits(0x4045000000000000)))]); Object::from_static(&VALUE).to_any() }
 }

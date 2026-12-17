@@ -3,6 +3,7 @@
 //! A live optional chain binds the member before evaluating the call arguments.
 
 use crate::vm::{Any, Array, BigInt, Function, Number, Object, StaticString, String, error, throw};
+use crate::vm::{Ref, Unpacked};
 
 type MemberFn<T> = fn(T, &[Any]) -> Any;
 
@@ -47,20 +48,20 @@ impl MemberFunction {
     }
 
     pub(crate) fn bind(&self, receiver: Any) -> Bound {
-        if let Any::Object(object) = &receiver
+        if let Ref::Object(object) = receiver.unpack_ref()
             && let Some(value) = object.own_property(&String::from_static(self.key))
         {
             return Bound::Property(value);
         }
-        let bound = match receiver {
-            Any::Nullish(_) => throw(error::nullish_to_object()),
-            Any::String(value) => self.string.map(|f| Bound::String(value, f)),
-            Any::Array(value) => self.array.map(|f| Bound::Array(value, f)),
-            Any::Number(value) => self.number.map(|f| Bound::Number(value, f)),
-            Any::Boolean(value) => self.boolean.map(|f| Bound::Boolean(value, f)),
-            Any::BigInt(value) => self.bigint.map(|f| Bound::BigInt(value, f)),
-            Any::Function(value) => self.function.map(|f| Bound::Function(value, f)),
-            Any::Object(value) => self.object.map(|f| Bound::Object(value, f)),
+        let bound = match receiver.unpack() {
+            Unpacked::Nullish(_) => throw(error::nullish_to_object()),
+            Unpacked::String(value) => self.string.map(|f| Bound::String(value, f)),
+            Unpacked::Array(value) => self.array.map(|f| Bound::Array(value, f)),
+            Unpacked::Number(value) => self.number.map(|f| Bound::Number(value, f)),
+            Unpacked::Boolean(value) => self.boolean.map(|f| Bound::Boolean(value, f)),
+            Unpacked::BigInt(value) => self.bigint.map(|f| Bound::BigInt(value, f)),
+            Unpacked::Function(value) => self.function.map(|f| Bound::Function(value, f)),
+            Unpacked::Object(value) => self.object.map(|f| Bound::Object(value, f)),
         };
         bound.unwrap_or_else(|| Bound::Property(Any::undefined()))
     }

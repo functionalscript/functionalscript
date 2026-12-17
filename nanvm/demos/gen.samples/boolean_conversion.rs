@@ -12,7 +12,7 @@ pub fn module() -> Any {
     static LITERAL_0: StaticString = ascii("Boolean");
     static LITERAL_1: StaticString = ascii("($0)=>!!$0");
     let runtime: Any = {
-        { static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_3(_self: &Function, _args: Values<'_>) -> Any { <&Any as core::ops::Not>::not(&<&Any as core::ops::Not>::not(&Any::lend_argument(_args, 0))) } fjs_3 }, length: 1, text: Some(&LITERAL_1) }; StaticObject(&[(&LITERAL_0, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }
+        { static VALUE: StaticObject<1> = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_3(_self: &Function, _args: Values<'_>) -> Any { <&Any as core::ops::Not>::not(&<&Any as core::ops::Not>::not(&Any::lend_argument(_args, 0))) } fjs_3 }, length: 1, text: Some(&LITERAL_1) }; StaticObject::new([(&LITERAL_0, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }
     };
     static LITERAL_2: StaticString = ascii("default");
     static LITERAL_3: StaticString = ascii("(...$0)=>[Boolean($0[0]),Boolean(undefined),Boolean(\"false\"),Boolean([]),Boolean({})]");

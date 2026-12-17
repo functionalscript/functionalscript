@@ -11,7 +11,7 @@ use nanvm_lib::vm::{
 #[allow(unused_variables)]
 pub fn module() -> Any {
     let runtime: Any = {
-        { static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() }
+        { static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }
     };
     static LITERAL_0: StaticString = ascii("($0,$1)=>{if($0){const $2=[$1,7];return $2[0]?$2[1]:9;}return 9;}");
     static LITERAL_1: StaticString = ascii("($0,$1)=>{const $2=$0;const $3=$1;const $4=0;const $5=($6)=>$6+5;if($2){const $7={\"a\":()=>$3,\"b\":()=>7,\"c\":()=>3};if($7.a()){return $7.b();}return $5(0+$7.c());}return $5(0);}");

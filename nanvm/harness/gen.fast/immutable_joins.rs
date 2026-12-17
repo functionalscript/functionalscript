@@ -115,7 +115,7 @@ pub fn module() -> Any {
             _b2067
         } fjs_31 }, length: 2, text: Some(&LITERAL_12) };
         let _b31: Any = Function::from_static(&FUNCTION_31).to_any();
-        { static VALUE: StaticObject = StaticObject(&[(&LITERAL_0, StaticAny::Function(&FUNCTION_8)), (&LITERAL_3, StaticAny::Function(&FUNCTION_22)), (&LITERAL_13, StaticAny::Function(&FUNCTION_31))]); Object::from_static(&VALUE).to_any() }
+        { static VALUE: StaticObject<3> = StaticObject::new([(&LITERAL_0, StaticAny::Function(&FUNCTION_8)), (&LITERAL_3, StaticAny::Function(&FUNCTION_22)), (&LITERAL_13, StaticAny::Function(&FUNCTION_31))]); Object::from_static(&VALUE).to_any() }
     }), (String::from_static(&LITERAL_14), { static VALUE: StaticFunction = StaticFunction { code: { fn fjs_0(_self: &Function, _args: Values<'_>) -> Any {
         let _b1: Any = [Any::argument(_args, 0)].to_array().to_any();
         [_b1.clone(), _b1.clone(), Function::function_with_text({ fn fjs_0(_self: &Function, _args: Values<'_>) -> Any {

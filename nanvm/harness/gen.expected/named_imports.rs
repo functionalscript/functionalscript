@@ -37,12 +37,12 @@ pub fn module() -> Any {
             let _b2436: Any = Nullish::Undefined.to_any();
             Nullish::Undefined.to_any()
         };
-        static ARRAY_8: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x4014000000000000))]);
+        static ARRAY_8: StaticArray<1> = StaticArray::new([StaticAny::Number(f64::from_bits(0x4014000000000000))]);
         let _b8: Any = Array::from_static(&ARRAY_8).to_any();
-        let _b10: Any = Any::dot_index(&{ static VALUE: StaticObject = StaticObject(&[(&LITERAL_2, StaticAny::Array(&ARRAY_8)), (&LITERAL_3, StaticAny::Array(&ARRAY_8)), (&LITERAL_4, StaticAny::Array(&ARRAY_8))]); Object::from_static(&VALUE).to_any() }, Index::String(&LITERAL_3)).end();
+        let _b10: Any = Any::dot_index(&{ static VALUE: StaticObject<3> = StaticObject::new([(&LITERAL_2, StaticAny::Array(&ARRAY_8)), (&LITERAL_3, StaticAny::Array(&ARRAY_8)), (&LITERAL_4, StaticAny::Array(&ARRAY_8))]); Object::from_static(&VALUE).to_any() }, Index::String(&LITERAL_3)).end();
         let _b11: Any = _b8.clone();
         let _b12: Any = _b8.clone();
-        static OBJECT_2641: StaticObject = StaticObject(&[(&LITERAL_5, StaticAny::Nullish(Nullish::Undefined)), (&LITERAL_6, StaticAny::Function(&FUNCTION_5))]);
+        static OBJECT_2641: StaticObject<2> = StaticObject::new([(&LITERAL_5, StaticAny::Nullish(Nullish::Undefined)), (&LITERAL_6, StaticAny::Function(&FUNCTION_5))]);
         let _b2641: Any = Object::from_static(&OBJECT_2641).to_any();
         let _b16: Any = Function::function_with_text({ fn fjs_16(_self: &Function, _args: Values<'_>) -> Any {
             let _frame = Function::frame(_self);
@@ -58,7 +58,7 @@ pub fn module() -> Any {
             Any::call_refs(&_b25, &[])
         }, &_b11), strict_eq(&_b7, &Nullish::Undefined.to_any())].to_array().to_any();
         [(String::from_static(&LITERAL_10), _b20.clone()), (String::from_static(&LITERAL_11), _b30.clone()), (String::from_static(&LITERAL_3), _b30.clone()), (String::from_static(&LITERAL_12), _b16.clone())].to_object().to_any()
-    }), (String::from_static(&LITERAL_13), { static VALUE: StaticArray = StaticArray(&[StaticAny::Boolean(true), StaticAny::Boolean(true), StaticAny::Boolean(true), StaticAny::Boolean(true), StaticAny::Boolean(true), StaticAny::Boolean(true)]); Array::from_static(&VALUE).to_any() })].to_object().to_any()
+    }), (String::from_static(&LITERAL_13), { static VALUE: StaticArray<6> = StaticArray::new([StaticAny::Boolean(true), StaticAny::Boolean(true), StaticAny::Boolean(true), StaticAny::Boolean(true), StaticAny::Boolean(true), StaticAny::Boolean(true)]); Array::from_static(&VALUE).to_any() })].to_object().to_any()
 }
 
 #[rustfmt::skip]

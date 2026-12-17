@@ -1,4 +1,5 @@
 use super::Function;
+use crate::vm::Ref;
 use crate::vm::{Any, Index, Number, String, ToAny, member_access::is_length};
 
 impl Function {
@@ -7,8 +8,8 @@ impl Function {
     /// is `None`, for the caller (`Any::dot`) to turn into
     /// `undefined`, the same contract `Array::member_access` has.
     pub(crate) fn member_access(&self, key: &Any) -> Option<Any> {
-        match key {
-            Any::String(s) => self.named_property(s),
+        match key.unpack_ref() {
+            Ref::String(s) => self.named_property(s),
             _ => None,
         }
     }

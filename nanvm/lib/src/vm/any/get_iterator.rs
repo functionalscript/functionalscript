@@ -1,3 +1,4 @@
+use crate::vm::Unpacked;
 use crate::vm::{Any, IteratorRecord, error};
 
 impl Any {
@@ -15,9 +16,9 @@ impl Any {
     /// whole: `[...'ab']` is `['a', 'b']`, not `['ab']`, and `[...{}]`
     /// throws.
     pub fn get_iterator(self) -> IteratorRecord {
-        match self {
-            Any::Array(array) => IteratorRecord::Array(array.into_iter()),
-            Any::String(string) => IteratorRecord::String { string, next: 0 },
+        match self.unpack() {
+            Unpacked::Array(array) => IteratorRecord::Array(array.into_iter()),
+            Unpacked::String(string) => IteratorRecord::String { string, next: 0 },
             _ => crate::vm::throw(error::not_iterable()),
         }
     }

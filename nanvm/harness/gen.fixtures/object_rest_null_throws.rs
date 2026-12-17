@@ -116,11 +116,11 @@ pub fn module() -> Any {
     }
     static LITERAL_9: StaticString = ascii("function entries() { [native code] }");
     let (runtime, builtin_object_entries) = {
-        ({ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() }, Function::function_with_text({ fn object_entries(_self: &Function, _args: Values<'_>) -> Any { Any::entries(Any::argument(_args, 0)) } object_entries }, 1, [], Some(String::from_static(&LITERAL_9))).to_any(),)
+        ({ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }, Function::function_with_text({ fn object_entries(_self: &Function, _args: Values<'_>) -> Any { Any::entries(Any::argument(_args, 0)) } object_entries }, 1, [], Some(String::from_static(&LITERAL_9))).to_any(),)
     };
     static LITERAL_10: StaticString = ascii("default");
     let _b0: Any = builtin_object_from_entries();
     let _b1: Any = builtin_object_entries.clone();
     let _b244: Any = Any::call_refs(&_b0, &[&Any::call_refs(&_b1, &[&Nullish::Null.to_any()])]);
-    { static VALUE: StaticObject = StaticObject(&[(&LITERAL_10, StaticAny::Number(f64::from_bits(0x401c000000000000)))]); Object::from_static(&VALUE).to_any() }
+    { static VALUE: StaticObject<1> = StaticObject::new([(&LITERAL_10, StaticAny::Number(f64::from_bits(0x401c000000000000)))]); Object::from_static(&VALUE).to_any() }
 }

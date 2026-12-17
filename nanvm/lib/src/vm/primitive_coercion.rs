@@ -1,3 +1,4 @@
+use crate::vm::Unpacked;
 use crate::vm::{
     Any, Array, Object, StaticString, String, error, known_strings, primitive::Primitive, throw,
 };
@@ -68,8 +69,8 @@ fn ordinary_to_primitive<M>(
 /// result that is not a primitive moves on, unconverted, so the conversion
 /// never recurses through a result.
 fn obj_method(o: &Object, (name, stock): ConversionMethod) -> Option<Primitive> {
-    match o.own_property(&String::from_static(name)) {
-        Some(Any::Function(f)) => Primitive::try_from(f.call(Array::default())).ok(),
+    match o.own_property(&String::from_static(name)).map(Any::unpack) {
+        Some(Unpacked::Function(f)) => Primitive::try_from(f.call(Array::default())).ok(),
         Some(_) => None,
         None => stock.map(|s| Primitive::String(String::from_static(s))),
     }
@@ -81,18 +82,18 @@ impl Any {
     pub fn to_primitive(self, preferred_type: Option<ToPrimitivePreferredType>) -> Primitive {
         // https://tc39.es/ecma262/#sec-ordinarytoprimitive - point 2 defaults to number preference
         let preferred_type = preferred_type.unwrap_or(ToPrimitivePreferredType::Number);
-        match Primitive::try_from(self) {
+        match Primitive::try_from(self).map_err(Any::unpack) {
             Ok(p) => p,
-            Err(Any::Object(o)) => {
+            Err(Unpacked::Object(o)) => {
                 ordinary_to_primitive(preferred_type, [VALUE_OF, TO_STRING], |m| obj_method(&o, m))
             }
-            Err(Any::Array(a)) => {
+            Err(Unpacked::Array(a)) => {
                 ordinary_to_primitive(preferred_type, [value_of, arr_to_string], |m| m(&a))
             }
             // https://tc39.es/ecma262/#sec-function.prototype.tostring: the
             // stock `valueOf` answers the function itself, so every hint ends at
             // the function's text, and one without a text is refused.
-            Err(Any::Function(f)) => Primitive::String(f.text()),
+            Err(Unpacked::Function(f)) => Primitive::String(f.text()),
             Err(_) => {
                 unreachable!("`Primitive::try_from` refuses only an object, an array or a function")
             }

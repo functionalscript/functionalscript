@@ -1,4 +1,5 @@
 use super::{Array, create::create};
+use crate::vm::Unpacked;
 use crate::{
     common::sized_index::SizedIndex,
     vm::{Any, Function},
@@ -58,9 +59,11 @@ fn flat_length<'a>(items: impl Iterator<Item = Any> + 'a, depth: f64) -> u64 {
             None => {
                 stack.pop();
             }
-            Some(item) => match item {
-                Any::Array(a) if depth > 1.0 => stack.push((Box::new(a.into_iter()), depth - 1.0)),
-                Any::Array(a) if depth > 0.0 => n += u64::from(a.length()),
+            Some(item) => match item.unpack() {
+                Unpacked::Array(a) if depth > 1.0 => {
+                    stack.push((Box::new(a.into_iter()), depth - 1.0))
+                }
+                Unpacked::Array(a) if depth > 0.0 => n += u64::from(a.length()),
                 _ => n += 1,
             },
         }
@@ -83,9 +86,11 @@ fn flatten<'a>(items: impl Iterator<Item = Any> + 'a, depth: f64) -> Vec<Any> {
             None => {
                 stack.pop();
             }
-            Some(item) => match item {
-                Any::Array(a) if depth > 0.0 => stack.push((Box::new(a.into_iter()), depth - 1.0)),
-                _ => out.push(item),
+            Some(item) => match item.unpack() {
+                Unpacked::Array(a) if depth > 0.0 => {
+                    stack.push((Box::new(a.into_iter()), depth - 1.0))
+                }
+                item => out.push(item.into()),
             },
         }
     }

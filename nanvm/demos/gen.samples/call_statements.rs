@@ -19,11 +19,11 @@ pub fn module() -> Any {
         if Any::to_boolean(&_b369.view().dot(Index::Element(0)).lend()) { Nullish::Undefined.to_any() } else { Any::throw(_b369.view().dot(Index::Element(1)).to_any()) }
     } fjs_6 }, length: 0, text: Some(&LITERAL_0) };
     let _b6: Any = Function::from_static(&FUNCTION_6).to_any();
-    { static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_21(_self: &Function, _args: Values<'_>) -> Any {
+    { static VALUE: StaticObject<1> = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_21(_self: &Function, _args: Values<'_>) -> Any {
         let _b1194: Any = Any::rest(_args, 0).to_any();
         let _b848: Any = [f64_any(0x3ff0000000000000), f64_any(0x4000000000000000), f64_any(0x4008000000000000)].to_array().to_any();
         let _b849: ViewAny<'_> = _b1194.view().dot(Index::Element(0));
         let _b1330: Any = Any::call_refs(&Function::from_static(&FUNCTION_6).to_any(), &[&Any::lt(_b849.to_any(), _b848.view().dot(Index::String(&LITERAL_3)).to_any()), &String::from_static(&LITERAL_4).to_any()]);
         Any::known_dot(_b848.clone(), &member_functions::AT).end_call(|| [_b849.to_any()])
-    } fjs_21 }, length: 0, text: Some(&LITERAL_2) }; StaticObject(&[(&LITERAL_1, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }
+    } fjs_21 }, length: 0, text: Some(&LITERAL_2) }; StaticObject::new([(&LITERAL_1, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }
 }

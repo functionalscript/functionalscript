@@ -32,8 +32,8 @@ pub fn run() {
     check("bigZeroAndOne", || { Any::logical_and(BigInt::from_static(&LITERAL_2).to_any(), || f64_any(0x3ff0000000000000)) }, bigint_any(0));
     static LITERAL_3: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000001]);
     check("bigOneAndTwo", || { Any::logical_and(BigInt::from_static(&LITERAL_3).to_any(), || f64_any(0x4000000000000000)) }, f64_any(0x4000000000000000));
-    check("emptyArrayAndOne", || { Any::logical_and({ static VALUE: StaticArray = StaticArray(&[]); Array::from_static(&VALUE).to_any() }, || f64_any(0x3ff0000000000000)) }, f64_any(0x3ff0000000000000));
-    check("emptyObjectAndOne", || { Any::logical_and({ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() }, || f64_any(0x3ff0000000000000)) }, f64_any(0x3ff0000000000000));
+    check("emptyArrayAndOne", || { Any::logical_and({ static VALUE: StaticArray<0> = StaticArray::new([]); Array::from_static(&VALUE).to_any() }, || f64_any(0x3ff0000000000000)) }, f64_any(0x3ff0000000000000));
+    check("emptyObjectAndOne", || { Any::logical_and({ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }, || f64_any(0x3ff0000000000000)) }, f64_any(0x3ff0000000000000));
     static LITERAL_4: StaticString = ascii("()=>undefined");
     check("functionAndOne", || { Any::logical_and({ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Any { Nullish::Undefined.to_any() } fjs_1 }, length: 0, text: Some(&LITERAL_4) }; Function::from_static(&VALUE).to_any() }, || f64_any(0x3ff0000000000000)) }, f64_any(0x3ff0000000000000));
     check("falseAndUnreached", || { Any::logical_and(false.to_any(), || BigInt::from_static(&LITERAL_3).to_any() / BigInt::from_static(&LITERAL_2).to_any()) }, false.to_any());

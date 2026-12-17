@@ -704,6 +704,7 @@ const containerDeclaration = (s, name, root) => {
     /** @type {List<Printed<string>>} */
     let declarations = null
     let initializer = code('')
+    let rootType = code('')
     let next = 0
     while (pending !== null) {
         /** @type {NonNullable<Stack<readonly [string, _Container]>>} */
@@ -728,12 +729,16 @@ const containerDeclaration = (s, name, root) => {
             const field = key === null ? item : cat([`(&LITERAL_${literalId(s, key)}, `, item, ')'])
             items = { first: cat([items === null ? '' : ', ', field]), tail: items }
         }
+        // A constant holds its items, so its type says how many it has.
         const ty = vm(`Static${container.kind}`)
-        const body = cat([ty, '(&[', ...listToArray(items).toReversed(), '])'])
-        if (local === name) { initializer = body }
-        else { declarations = { first: cat([`${s.tokens.keyword('static')} ${local}: `, ty, ' = ', body, '; ']), tail: declarations } }
+        const sized = cat([ty, `<${s.tokens.number(`${fields.length}`)}>`])
+        const body = cat([ty, '::new([', ...listToArray(items).toReversed(), '])'])
+        if (local === name) {
+            initializer = body
+            rootType = sized
+        } else { declarations = { first: cat([`${s.tokens.keyword('static')} ${local}: `, sized, ' = ', body, '; ']), tail: declarations } }
     }
-    return cat([`${s.tokens.keyword('static')} ${name}: `, vm(`Static${root.kind}`), ' = ',
+    return cat([`${s.tokens.keyword('static')} ${name}: `, rootType, ' = ',
         ...(declarations === null ? [initializer] : ['{ ', ...listToArray(declarations), initializer, ' }']), ';'])
 }
 

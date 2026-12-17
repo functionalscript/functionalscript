@@ -37,34 +37,34 @@ pub fn run() {
         })].to_object().to_any()
     };
     static LITERAL_8: StaticString = ascii("x");
-    check("entry", compare_in(|| { Any::in_(&{ static VALUE: StaticObject = StaticObject(&[(&LITERAL_8, StaticAny::Number(f64::from_bits(0x3ff0000000000000)))]); Object::from_static(&VALUE).to_any() }, &String::from_static(&LITERAL_8)) }, || {
+    check("entry", compare_in(|| { Any::in_(&{ static VALUE: StaticObject<1> = StaticObject::new([(&LITERAL_8, StaticAny::Number(f64::from_bits(0x3ff0000000000000)))]); Object::from_static(&VALUE).to_any() }, &String::from_static(&LITERAL_8)) }, || {
         let _b1: Any = Any::dot_index(&rt, Index::String(&LITERAL_0)).end();
-        Any::call_refs(&_b1.clone(), &[&String::from_static(&LITERAL_8).to_any(), &{ static VALUE: StaticObject = StaticObject(&[(&LITERAL_8, StaticAny::Number(f64::from_bits(0x3ff0000000000000)))]); Object::from_static(&VALUE).to_any() }])
+        Any::call_refs(&_b1.clone(), &[&String::from_static(&LITERAL_8).to_any(), &{ static VALUE: StaticObject<1> = StaticObject::new([(&LITERAL_8, StaticAny::Number(f64::from_bits(0x3ff0000000000000)))]); Object::from_static(&VALUE).to_any() }])
     }), true.to_any());
-    check("entryUndefined", compare_in(|| { Any::in_(&{ static VALUE: StaticObject = StaticObject(&[(&LITERAL_8, StaticAny::Nullish(Nullish::Undefined))]); Object::from_static(&VALUE).to_any() }, &String::from_static(&LITERAL_8)) }, || {
+    check("entryUndefined", compare_in(|| { Any::in_(&{ static VALUE: StaticObject<1> = StaticObject::new([(&LITERAL_8, StaticAny::Nullish(Nullish::Undefined))]); Object::from_static(&VALUE).to_any() }, &String::from_static(&LITERAL_8)) }, || {
         let _b1: Any = Any::dot_index(&rt, Index::String(&LITERAL_0)).end();
-        Any::call_refs(&_b1.clone(), &[&String::from_static(&LITERAL_8).to_any(), &{ static VALUE: StaticObject = StaticObject(&[(&LITERAL_8, StaticAny::Nullish(Nullish::Undefined))]); Object::from_static(&VALUE).to_any() }])
+        Any::call_refs(&_b1.clone(), &[&String::from_static(&LITERAL_8).to_any(), &{ static VALUE: StaticObject<1> = StaticObject::new([(&LITERAL_8, StaticAny::Nullish(Nullish::Undefined))]); Object::from_static(&VALUE).to_any() }])
     }), true.to_any());
-    check("entryNull", compare_in(|| { Any::in_(&{ static VALUE: StaticObject = StaticObject(&[(&LITERAL_8, StaticAny::Nullish(Nullish::Null))]); Object::from_static(&VALUE).to_any() }, &String::from_static(&LITERAL_8)) }, || {
+    check("entryNull", compare_in(|| { Any::in_(&{ static VALUE: StaticObject<1> = StaticObject::new([(&LITERAL_8, StaticAny::Nullish(Nullish::Null))]); Object::from_static(&VALUE).to_any() }, &String::from_static(&LITERAL_8)) }, || {
         let _b1: Any = Any::dot_index(&rt, Index::String(&LITERAL_0)).end();
-        Any::call_refs(&_b1.clone(), &[&String::from_static(&LITERAL_8).to_any(), &{ static VALUE: StaticObject = StaticObject(&[(&LITERAL_8, StaticAny::Nullish(Nullish::Null))]); Object::from_static(&VALUE).to_any() }])
+        Any::call_refs(&_b1.clone(), &[&String::from_static(&LITERAL_8).to_any(), &{ static VALUE: StaticObject<1> = StaticObject::new([(&LITERAL_8, StaticAny::Nullish(Nullish::Null))]); Object::from_static(&VALUE).to_any() }])
     }), true.to_any());
     static LITERAL_9: StaticString = ascii("y");
-    check("otherEntry", compare_in(|| { Any::in_(&{ static VALUE: StaticObject = StaticObject(&[(&LITERAL_9, StaticAny::Number(f64::from_bits(0x3ff0000000000000)))]); Object::from_static(&VALUE).to_any() }, &String::from_static(&LITERAL_8)) }, || {
+    check("otherEntry", compare_in(|| { Any::in_(&{ static VALUE: StaticObject<1> = StaticObject::new([(&LITERAL_9, StaticAny::Number(f64::from_bits(0x3ff0000000000000)))]); Object::from_static(&VALUE).to_any() }, &String::from_static(&LITERAL_8)) }, || {
         let _b1: Any = Any::dot_index(&rt, Index::String(&LITERAL_0)).end();
-        Any::call_refs(&_b1.clone(), &[&String::from_static(&LITERAL_8).to_any(), &{ static VALUE: StaticObject = StaticObject(&[(&LITERAL_9, StaticAny::Number(f64::from_bits(0x3ff0000000000000)))]); Object::from_static(&VALUE).to_any() }])
+        Any::call_refs(&_b1.clone(), &[&String::from_static(&LITERAL_8).to_any(), &{ static VALUE: StaticObject<1> = StaticObject::new([(&LITERAL_9, StaticAny::Number(f64::from_bits(0x3ff0000000000000)))]); Object::from_static(&VALUE).to_any() }])
     }), false.to_any());
-    check("emptyObject", compare_in(|| { Any::in_(&{ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() }, &String::from_static(&LITERAL_8)) }, || {
+    check("emptyObject", compare_in(|| { Any::in_(&{ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }, &String::from_static(&LITERAL_8)) }, || {
         let _b1: Any = Any::dot_index(&rt, Index::String(&LITERAL_0)).end();
-        Any::call_refs(&_b1.clone(), &[&String::from_static(&LITERAL_8).to_any(), &{ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() }])
+        Any::call_refs(&_b1.clone(), &[&String::from_static(&LITERAL_8).to_any(), &{ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }])
     }), false.to_any());
-    check("emptyArray", compare_in(|| { Any::in_(&{ static VALUE: StaticArray = StaticArray(&[]); Array::from_static(&VALUE).to_any() }, &String::from_static(&LITERAL_8)) }, || {
+    check("emptyArray", compare_in(|| { Any::in_(&{ static VALUE: StaticArray<0> = StaticArray::new([]); Array::from_static(&VALUE).to_any() }, &String::from_static(&LITERAL_8)) }, || {
         let _b1: Any = Any::dot_index(&rt, Index::String(&LITERAL_0)).end();
-        Any::call_refs(&_b1.clone(), &[&String::from_static(&LITERAL_8).to_any(), &{ static VALUE: StaticArray = StaticArray(&[]); Array::from_static(&VALUE).to_any() }])
+        Any::call_refs(&_b1.clone(), &[&String::from_static(&LITERAL_8).to_any(), &{ static VALUE: StaticArray<0> = StaticArray::new([]); Array::from_static(&VALUE).to_any() }])
     }), false.to_any());
-    check("array", compare_in(|| { Any::in_(&{ static VALUE: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x3ff0000000000000)), StaticAny::Number(f64::from_bits(0x4000000000000000))]); Array::from_static(&VALUE).to_any() }, &String::from_static(&LITERAL_8)) }, || {
+    check("array", compare_in(|| { Any::in_(&{ static VALUE: StaticArray<2> = StaticArray::new([StaticAny::Number(f64::from_bits(0x3ff0000000000000)), StaticAny::Number(f64::from_bits(0x4000000000000000))]); Array::from_static(&VALUE).to_any() }, &String::from_static(&LITERAL_8)) }, || {
         let _b1: Any = Any::dot_index(&rt, Index::String(&LITERAL_0)).end();
-        Any::call_refs(&_b1.clone(), &[&String::from_static(&LITERAL_8).to_any(), &{ static VALUE: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x3ff0000000000000)), StaticAny::Number(f64::from_bits(0x4000000000000000))]); Array::from_static(&VALUE).to_any() }])
+        Any::call_refs(&_b1.clone(), &[&String::from_static(&LITERAL_8).to_any(), &{ static VALUE: StaticArray<2> = StaticArray::new([StaticAny::Number(f64::from_bits(0x3ff0000000000000)), StaticAny::Number(f64::from_bits(0x4000000000000000))]); Array::from_static(&VALUE).to_any() }])
     }), false.to_any());
     static LITERAL_10: StaticString = ascii("()=>undefined");
     check("function", compare_in(|| { Any::in_(&{ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Any { Nullish::Undefined.to_any() } fjs_1 }, length: 0, text: Some(&LITERAL_10) }; Function::from_static(&VALUE).to_any() }, &String::from_static(&LITERAL_8)) }, || {

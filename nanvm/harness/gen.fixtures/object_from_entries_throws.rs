@@ -117,5 +117,5 @@ pub fn module() -> Any {
     static LITERAL_9: StaticString = ascii("default");
     static LITERAL_10: StaticString = ascii("a");
     let _b0: Any = builtin_object_from_entries();
-    [(String::from_static(&LITERAL_9), Any::call_refs(&_b0.clone(), &[&{ static VALUE: StaticArray = { static ITEM_0: StaticArray = StaticArray(&[StaticAny::String(&LITERAL_10), StaticAny::Number(f64::from_bits(0x3ff0000000000000))]); StaticArray(&[StaticAny::Array(&ITEM_0), StaticAny::Number(f64::from_bits(0x4000000000000000))]) }; Array::from_static(&VALUE).to_any() }]))].to_object().to_any()
+    [(String::from_static(&LITERAL_9), Any::call_refs(&_b0.clone(), &[&{ static VALUE: StaticArray<2> = { static ITEM_0: StaticArray<2> = StaticArray::new([StaticAny::String(&LITERAL_10), StaticAny::Number(f64::from_bits(0x3ff0000000000000))]); StaticArray::new([StaticAny::Array(&ITEM_0), StaticAny::Number(f64::from_bits(0x4000000000000000))]) }; Array::from_static(&VALUE).to_any() }]))].to_object().to_any()
 }

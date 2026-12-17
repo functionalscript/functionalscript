@@ -14,7 +14,7 @@ pub fn module() -> Any {
     static LITERAL_2: StaticString = ascii("expected");
     [(String::from_static(&LITERAL_0), {
         let _b338: Any = Any::known_dot(if Any::to_boolean(&Any::instanceof_(&Nullish::Null.to_any(), Constructor::Array)) { Nullish::Null.to_any() } else { spread_array([spread_item(Nullish::Null.to_any())]) }, &member_functions::SLICE).end_call(|| [f64_any(0x0)]);
-        { static VALUE: StaticObject = StaticObject(&[(&LITERAL_1, StaticAny::Number(f64::from_bits(0x401c000000000000)))]); Object::from_static(&VALUE).to_any() }
+        { static VALUE: StaticObject<1> = StaticObject::new([(&LITERAL_1, StaticAny::Number(f64::from_bits(0x401c000000000000)))]); Object::from_static(&VALUE).to_any() }
     }), (String::from_static(&LITERAL_2), Nullish::Undefined.to_any())].to_object().to_any()
 }
 

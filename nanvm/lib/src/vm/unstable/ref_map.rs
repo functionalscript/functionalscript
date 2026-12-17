@@ -5,6 +5,7 @@
 //! keys spread as addresses are. A map keeps its keys alive, so no address
 //! is another key's while it is in a map.
 
+use crate::vm::Ref;
 use crate::vm::String;
 use crate::{
     common::sized_index::SizedIndex,
@@ -14,10 +15,10 @@ use crate::{
 /// The number of a key's identity: an object's, an array's or a function's.
 /// A primitive has none, and is never a key.
 fn address(key: &Any) -> Option<usize> {
-    match key {
-        Any::Object(v) => Some(v.address()),
-        Any::Array(v) => Some(v.address()),
-        Any::Function(v) => Some(v.address()),
+    match key.unpack_ref() {
+        Ref::Object(v) => Some(v.address()),
+        Ref::Array(v) => Some(v.address()),
+        Ref::Function(v) => Some(v.address()),
         _ => None,
     }
 }
@@ -33,10 +34,7 @@ fn path(address: usize) -> u64 {
 
 /// A node, `[key, value, zero, one]`, or `None` where the trie ends.
 fn node(v: &Any) -> Option<&Array> {
-    match v {
-        Any::Array(v) => Some(v),
-        _ => None,
-    }
+    v.typed_ref()
 }
 
 /// Which child a path takes next, by its high bit: `zero`, at `2`, or

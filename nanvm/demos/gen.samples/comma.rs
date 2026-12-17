@@ -18,9 +18,9 @@ pub fn module() -> Any {
         if Any::to_boolean(&_b327.view().dot(Index::Element(0)).lend()) { Nullish::Undefined.to_any() } else { Any::throw(_b327.view().dot(Index::Element(1)).to_any()) }
     } fjs_6 }, length: 0, text: Some(&LITERAL_0) };
     let _b6: Any = Function::from_static(&FUNCTION_6).to_any();
-    { static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_15(_self: &Function, _args: Values<'_>) -> Any {
+    { static VALUE: StaticObject<1> = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_15(_self: &Function, _args: Values<'_>) -> Any {
         let _b768: Any = Any::rest(_args, 0).to_any();
         let _b878: Any = Any::call_refs(&Function::from_static(&FUNCTION_6).to_any(), &[&Any::ge(_b768.view().dot(Index::Element(0)).to_any(), f64_any(0x0)), &String::from_static(&LITERAL_3).to_any()]);
         _b768.view().dot(Index::Element(0)).to_any() + f64_any(0x4000000000000000)
-    } fjs_15 }, length: 0, text: Some(&LITERAL_2) }; StaticObject(&[(&LITERAL_1, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }
+    } fjs_15 }, length: 0, text: Some(&LITERAL_2) }; StaticObject::new([(&LITERAL_1, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }
 }

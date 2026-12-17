@@ -24,15 +24,19 @@ pub mod to_object;
 /// object_test();
 /// ```
 #[derive(Clone)]
+#[repr(transparent)]
 pub struct Object(crate::vm::storage::Object);
 
-impl Object {
-    pub fn from_static(value: &'static crate::vm::StaticObject) -> Self {
-        Self(crate::vm::storage::Object::Static(value))
-    }
+// SAFETY: transparent over the storage object, itself transparent over an `Any` that is an object.
+unsafe impl crate::vm::any::Typed for Object {
+    const TYPE: crate::vm::internal::value::Type = crate::vm::internal::value::Type::Object;
+}
 
-    pub(in crate::vm) fn storage(&self) -> &crate::vm::storage::Object {
-        &self.0
+impl Object {
+    pub const fn from_static<const N: usize>(value: &'static crate::vm::StaticObject<N>) -> Self {
+        Self(crate::vm::storage::Object::constant(
+            crate::vm::StaticAny::Object(value),
+        ))
     }
 }
 

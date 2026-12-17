@@ -11,7 +11,7 @@ use nanvm_lib::vm::{
 #[allow(unused_variables)]
 pub fn module() -> Any {
     let runtime: Any = {
-        { static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() }
+        { static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }
     };
     static LITERAL_0: StaticString = ascii("default");
     static LITERAL_1: StaticString = ascii("a");
@@ -20,10 +20,10 @@ pub fn module() -> Any {
     static LITERAL_4: StaticString = ascii("(...$0)=>$0");
     static LITERAL_5: StaticString = ascii("(...$1)=>{const $2=[$0,null][Number($1[0])];return [$2?.a.b,$2?.f(2),$2?.f?.(3)];}");
     [(String::from_static(&LITERAL_0), {
-        static OBJECT_3: StaticObject = { static ITEM_0: StaticObject = StaticObject(&[(&LITERAL_2, StaticAny::Number(f64::from_bits(0x3ff0000000000000)))]); static ITEM_1: StaticFunction = StaticFunction { code: { fn fjs_2(_self: &Function, _args: Values<'_>) -> Any {
+        static OBJECT_3: StaticObject<2> = { static ITEM_0: StaticObject<1> = StaticObject::new([(&LITERAL_2, StaticAny::Number(f64::from_bits(0x3ff0000000000000)))]); static ITEM_1: StaticFunction = StaticFunction { code: { fn fjs_2(_self: &Function, _args: Values<'_>) -> Any {
             let _b128: Any = Any::rest(_args, 0).to_any();
             _b128.clone()
-        } fjs_2 }, length: 0, text: Some(&LITERAL_4) }; StaticObject(&[(&LITERAL_1, StaticAny::Object(&ITEM_0)), (&LITERAL_3, StaticAny::Function(&ITEM_1))]) };
+        } fjs_2 }, length: 0, text: Some(&LITERAL_4) }; StaticObject::new([(&LITERAL_1, StaticAny::Object(&ITEM_0)), (&LITERAL_3, StaticAny::Function(&ITEM_1))]) };
         let _b3: Any = Object::from_static(&OBJECT_3).to_any();
         Function::function_with_text({ fn fjs_14(_self: &Function, _args: Values<'_>) -> Any {
             let _frame = Function::frame(_self);

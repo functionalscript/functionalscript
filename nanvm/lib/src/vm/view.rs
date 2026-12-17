@@ -1,154 +1,144 @@
 //! A value seen where it lives. Values are immutable and acyclic, so what a
 //! container holds lives as long as the container does, and a read of it
 //! needs no reference counted: [`ViewAny`] is that read. An owner keeps the
-//! value; the view is `Copy`, has nothing to drop, and becomes a value of its
-//! own only where one is kept ([`ViewAny::to_any`]).
+//! value; the view is the same sixteen bytes, `Copy`, with nothing to drop,
+//! and becomes a value of its own only where one is kept
+//! ([`ViewAny::to_any`]), which is where a reference is counted.
 //!
-//! A view is read by the rules a value is read by: what a key names on an
-//! indexed receiver (`indexed_key`), the name an object knows a key by
-//! (`property_name`) and which property of that name it owns
-//! (`storage::Object::find`) are each written once, for both. Only the form
-//! of the answer is written here, and each case gives it where it finds
-//! it. Reading as a value does and converting at the end would cost more
-//! than the read: a view written to memory and at once copied whole stalls
-//! the copy (`nanvm/lib/todo/087-reduce-rc-clone.md`, "A value seen where
-//! it lives").
+//! A view is read by the rules a value is read by, because it is one: it
+//! lends itself as the `&Any` every operation takes. Only a read that
+//! answers another view is written here, by the same rules
+//! (`indexed_key`, `property_name`, `storage::Object::find`).
 
-use std::borrow::Cow;
+use core::{marker::PhantomData, ops::Deref};
 
 use crate::{
     common::sized_index::SizedIndex,
     vm::{
-        Any, ContainerWrapper, Index, StaticAny, StaticArray, StaticObject, String, ToAny, Values,
-        error,
+        Any, Function, Index, StaticAny, String, Values, error,
+        internal::value::{Internal, Type},
         member_access::{Indexed, indexed_key, is_length, property_name},
-        storage, throw,
+        storage::{self, object::Slot},
+        throw,
     },
 };
 
-/// A value seen without owning it.
+/// A value seen without owning it: the bytes of a value some owner keeps for
+/// `'a`, or of one nothing has to keep.
 #[derive(Clone, Copy)]
-pub enum ViewAny<'a> {
-    /// A value an owner keeps for `'a`: an argument, a capture, a local, or
-    /// an item of a container built while the program runs.
-    Ref(&'a Any),
-    /// A value that has no owner: a scalar, or an item of a constant.
-    Static(StaticAny),
-    /// One code unit of a string, which reads as the string of that unit.
-    Unit(u16),
-}
+#[repr(transparent)]
+pub struct ViewAny<'a>(Internal, PhantomData<&'a Any>);
 
 const UNDEFINED: ViewAny<'static> =
-    ViewAny::Static(StaticAny::Nullish(crate::vm::Nullish::Undefined));
+    ViewAny::constant(StaticAny::Nullish(crate::vm::Nullish::Undefined));
 
 fn number(n: u32) -> ViewAny<'static> {
-    ViewAny::Static(StaticAny::Number(n.into()))
+    ViewAny::constant(StaticAny::Number(n as f64))
 }
 
-/// What an indexed receiver of `length` items answers `key` with: an item in
-/// bounds, as `item` reads it, the length for the name `length`, and
-/// `undefined` for every other key.
-fn indexed<'a>(length: u32, key: Index, item: impl FnOnce(u32) -> ViewAny<'a>) -> ViewAny<'a> {
-    match indexed_key(length, key) {
-        Indexed::Element(i) => item(i),
-        Indexed::Length => number(length),
-        Indexed::Absent => UNDEFINED,
-    }
-}
-
-fn units<'a, T: SizedIndex<usize, Output = u16> + ?Sized>(text: &T, key: Index) -> ViewAny<'a> {
-    indexed(text.length() as u32, key, |i| {
-        ViewAny::Unit(text.item(i as usize))
-    })
-}
-
-fn static_array(array: &'static StaticArray, key: Index) -> ViewAny<'static> {
-    indexed(array.0.len() as u32, key, |i| {
-        ViewAny::Static(array.0[i as usize])
-    })
-}
-
-fn static_object(object: &'static StaticObject, key: Index) -> ViewAny<'static> {
-    match object.find(&property_name(key)) {
-        Some(v) => ViewAny::Static(*v),
-        None => UNDEFINED,
-    }
-}
-
-/// A function answers its `length` and no other name.
-fn function(length: u32, key: Index) -> ViewAny<'static> {
-    if matches!(key, Index::String(s) if is_length(&String::from_static(s))) {
-        number(length)
-    } else {
-        UNDEFINED
-    }
-}
-
-fn array<'a>(array: &'a storage::Array, key: Index) -> ViewAny<'a> {
-    match array {
-        storage::Array::Owned(items) => indexed(items.len() as u32, key, |i| {
-            ViewAny::Ref(&items[i as usize])
-        }),
-        storage::Array::Static(descriptor) => static_array(descriptor, key),
-    }
-}
-
-fn object<'a>(object: &'a storage::Object, key: Index) -> ViewAny<'a> {
-    match object {
-        storage::Object::Owned(items) => match storage::Object::find(items, &property_name(key)) {
-            Some(v) => ViewAny::Ref(v),
-            None => UNDEFINED,
-        },
-        storage::Object::Static(descriptor) => static_object(descriptor, key),
+/// A view lends itself: an `Any` that is never dropped, so it counts nothing.
+impl Deref for ViewAny<'_> {
+    type Target = Any;
+    fn deref(&self) -> &Any {
+        // SAFETY: a view is the bytes of a value that lives for `'a`, and a
+        // borrowed `Any` gives up no reference.
+        unsafe { &*core::ptr::from_ref(self).cast::<Any>() }
     }
 }
 
 impl<'a> ViewAny<'a> {
-    /// The value as every operation that looks at an `&Any` takes it. Only a
-    /// constant's item and a code unit are made here, and neither counts a
-    /// reference.
-    pub fn lend(self) -> Cow<'a, Any> {
-        match self {
-            Self::Ref(v) => Cow::Borrowed(v),
-            Self::Static(v) => Cow::Owned(v.load()),
-            Self::Unit(u) => Cow::Owned(String::of_unit(u).to_any()),
-        }
+    /// A constant seen: it has no owner and needs none.
+    pub const fn constant(v: StaticAny) -> ViewAny<'static> {
+        ViewAny(v.internal(), PhantomData)
+    }
+
+    /// As [`constant`](Self::constant), under the name compiled code writes.
+    #[allow(non_snake_case)]
+    pub const fn Static(v: StaticAny) -> ViewAny<'static> {
+        Self::constant(v)
+    }
+
+    /// The values of a slice, seen where the slice holds them.
+    pub(in crate::vm) fn slice(items: &'a [Any]) -> &'a [ViewAny<'a>] {
+        // SAFETY: a view is transparent over the bytes a value is, and the
+        // views live no longer than the values.
+        unsafe { core::slice::from_raw_parts(items.as_ptr().cast(), items.len()) }
+    }
+
+    /// A value that needs no owner, seen: it is not counted.
+    fn unowned(v: Any) -> ViewAny<'static> {
+        let v = v.into_internal();
+        assert!(!v.is_dyn());
+        ViewAny(v, PhantomData)
+    }
+
+    /// The `count` items of `T` the value seen points at.
+    ///
+    /// # Safety
+    ///
+    /// The value points at `count` items of `T`.
+    unsafe fn items<T>(self, count: usize) -> &'a [T] {
+        // SAFETY: by the caller's contract; the owner keeps the data for `'a`.
+        unsafe { self.0.items(count) }
+    }
+
+    /// The value as every operation that looks at an `&Any` takes it.
+    pub const fn lend(self) -> Self {
+        self
     }
 
     /// A value of its own: the one place a view counts a reference.
     pub fn to_any(self) -> Any {
-        self.lend().into_owned()
+        (*self).clone()
     }
 
     /// `self.key` and `self[key]` for a key the compiler resolved: what
     /// [`Any::dot_index`] ends with, seen where the receiver holds it.
     pub fn dot(self, key: Index) -> ViewAny<'a> {
-        match self {
-            Self::Ref(v) => match v {
-                Any::Nullish(_) => throw(error::nullish_to_object()),
-                Any::Array(v) => array(v.storage(), key),
-                Any::String(v) => units(v.internal(), key),
-                Any::Object(v) => object(v.storage(), key),
-                Any::Function(v) => function(v.length(), key),
-                Any::Boolean(_) | Any::Number(_) | Any::BigInt(_) => UNDEFINED,
+        let length = self.0.len();
+        match self.0.type_() {
+            Type::Undefined | Type::Null => throw(error::nullish_to_object()),
+            Type::Array => match indexed_key(length, key) {
+                Indexed::Element(i) => {
+                    // SAFETY: an array points at `length` values.
+                    let items = unsafe { self.items::<ViewAny<'a>>(length as usize) };
+                    items[i as usize]
+                }
+                Indexed::Length => number(length),
+                Indexed::Absent => UNDEFINED,
             },
-            Self::Static(v) => match v {
-                StaticAny::Nullish(_) => throw(error::nullish_to_object()),
-                StaticAny::Array(v) => static_array(v, key),
-                StaticAny::String(v) => units(v, key),
-                StaticAny::Object(v) => static_object(v, key),
-                StaticAny::Function(v) => function(v.length, key),
-                StaticAny::Boolean(_) | StaticAny::Number(_) | StaticAny::BigInt(_) => UNDEFINED,
+            Type::String => match indexed_key(length, key) {
+                Indexed::Element(i) => {
+                    let text = self.typed_ref::<String>().expect("a string");
+                    Self::unowned(String::of_unit(text.item(i)).into())
+                }
+                Indexed::Length => number(length),
+                Indexed::Absent => UNDEFINED,
             },
-            Self::Unit(u) => indexed(1, key, |_| Self::Unit(u)),
+            Type::Object => {
+                // SAFETY: an object points at `length` slots.
+                let slots = unsafe { self.items::<Slot>(length as usize) };
+                match storage::Object::find(slots, &property_name(key)) {
+                    Some(v) => v.view(),
+                    None => UNDEFINED,
+                }
+            }
+            Type::Function => {
+                if matches!(key, Index::String(s) if is_length(&String::from_static(s))) {
+                    number(self.typed_ref::<Function>().expect("a function").length())
+                } else {
+                    UNDEFINED
+                }
+            }
+            Type::Boolean | Type::Number | Type::BigInt => UNDEFINED,
         }
     }
 }
 
 impl Any {
     /// The value seen where it is.
-    pub fn view(&self) -> ViewAny<'_> {
-        ViewAny::Ref(self)
+    pub const fn view(&self) -> ViewAny<'_> {
+        ViewAny(self.internal(), PhantomData)
     }
 
     /// Argument `index` seen where the call holds it, and `undefined` past
@@ -158,22 +148,6 @@ impl Any {
             args.view(index)
         } else {
             UNDEFINED
-        }
-    }
-}
-
-impl<'a> Values<'a> {
-    /// The selected slot seen where it is. Panics if the index is out of bounds.
-    pub fn view(self, index: usize) -> ViewAny<'a> {
-        match self {
-            Self::Slice(items) => ViewAny::Ref(&items[index]),
-            Self::Refs(items) => ViewAny::Ref(items[index]),
-            Self::Receiver(receiver, _) if index == 0 => ViewAny::Ref(receiver),
-            Self::Receiver(_, items) => ViewAny::Ref(&items[index - 1]),
-            Self::Array(items) => match items.storage() {
-                storage::Array::Owned(items) => ViewAny::Ref(&items[index]),
-                storage::Array::Static(descriptor) => ViewAny::Static(descriptor.0[index]),
-            },
         }
     }
 }
@@ -198,13 +172,14 @@ mod tests {
     static TEXT: StaticString = ascii("ab");
     static WIDE: StaticString = unsafe { utf16(&[0xd83d, 0xde00]) };
     static BIG: StaticBigInt = unsafe { bigint(Sign::Positive, &[7]) };
-    static INNER: StaticArray = StaticArray(&[StaticAny::Number(1.0), StaticAny::String(&TEXT)]);
-    static ITEMS: StaticArray = StaticArray(&[
+    static INNER: StaticArray<2> =
+        StaticArray::new([StaticAny::Number(1.0), StaticAny::String(&TEXT)]);
+    static ITEMS: StaticArray<3> = StaticArray::new([
         StaticAny::Array(&INNER),
         StaticAny::Nullish(Nullish::Null),
         StaticAny::Boolean(true),
     ]);
-    static FIELDS: StaticObject = StaticObject(&[
+    static FIELDS: StaticObject<3> = StaticObject::new([
         (&NAME, StaticAny::Array(&ITEMS)),
         (&known_strings::LENGTH, StaticAny::Number(5.0)),
         (&ONE, StaticAny::BigInt(&BIG)),
@@ -297,7 +272,36 @@ mod tests {
             agrees(ViewAny::Static(item), &value);
             agrees(value.view(), &value);
         }
-        agrees(ViewAny::Unit(0x61), &String::from_utf8("a").into());
+        // a code unit of a string is seen as the string of that unit
+        let text: Any = String::from_utf8("ab").into();
+        agrees(
+            text.view().dot(Index::Element(0)),
+            &String::from_utf8("a").into(),
+        );
+    }
+
+    /// A view is the value's own sixteen bytes and counts nothing: only
+    /// keeping it does.
+    #[test]
+    fn a_view_counts_no_reference() {
+        let value = [1.0.to_any()].to_array().to_any();
+        let references = || {
+            // SAFETY: the value keeps its block.
+            unsafe { crate::vm::internal::value::references(value.internal().ptr()) }
+        };
+        assert_eq!(references(), 1);
+        let view = value.view();
+        let lent = view.lend();
+        assert!(lent.same_value(&value));
+        assert_eq!(references(), 1);
+        let kept = view.to_any();
+        assert_eq!(references(), 2);
+        drop(kept);
+        assert_eq!(references(), 1);
+        assert_eq!(size_of::<ViewAny<'_>>(), 16);
+        assert_eq!(size_of::<Option<ViewAny<'_>>>(), 16);
+        assert_eq!(size_of::<Any>(), 16);
+        assert_eq!(size_of::<Option<Any>>(), 16);
     }
 
     #[test]
@@ -331,10 +335,8 @@ mod tests {
             .view()
             .dot(Index::String(&NAME))
             .dot(Index::Element(0));
-        let ViewAny::Ref(found) = found else {
-            panic!("an item of a built array is seen in place");
-        };
-        assert!(core::ptr::eq(found, &*outer.lend(0)));
+        assert!(found.internal().same(outer.lend(0).internal()));
+        assert_eq!(found.to_any(), inner);
         let constant = Object::from_static(&FIELDS).to_any();
         let found = constant
             .view()
@@ -350,11 +352,11 @@ mod tests {
         let items = [a.clone(), b.clone()];
         let array = items.clone().to_array();
         let constant = Array::from_static(&INNER);
+        let refs = [a.view(), b.view()];
         let forms = [
-            Values::Slice(&items),
-            Values::Refs(&[&a, &b]),
-            Values::Receiver(&a, &items[1..]),
-            Values::Array(&array),
+            Values::from(&items),
+            Values::new(&refs),
+            Values::from(&array),
         ];
         for values in forms {
             assert_eq!(values.view(0).to_any(), a);
@@ -362,7 +364,7 @@ mod tests {
             assert_eq!(Any::view_argument(values, 1).to_any(), b);
             assert!(Any::view_argument(values, 2).to_any().is_undefined());
         }
-        let values = Values::Array(&constant);
+        let values = Values::from(&constant);
         assert_eq!(values.view(0).to_any(), 1.0.to_any());
         assert_eq!(values.view(1).to_any(), String::from_static(&TEXT).to_any());
     }

@@ -37,7 +37,7 @@ pub mod unstable;
 mod view;
 
 pub use crate::vm::{
-    any::{Any, Constructor, JsonError, to_any::ToAny},
+    any::{Any, Constructor, JsonError, Ref, Unpacked, to_any::ToAny},
     array::{Array, to_array::ToArray},
     bigint::BigInt,
     function::{CaptureFrame, Function, GroupEntry, HostCode, StaticCode, Values},
@@ -73,9 +73,6 @@ pub use crate::vm::runtime::{Module, exports};
 #[cfg(all(target_arch = "wasm32", panic = "abort"))]
 pub use crate::vm::throw::install_throw_handler;
 pub(crate) use crate::vm::{impls::ContainerWrapper, throw::throw};
-
-#[cfg(test)]
-pub(crate) use static_value::descriptor_loads;
 
 #[cfg(test)]
 mod test {

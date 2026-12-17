@@ -12,8 +12,8 @@ pub fn module() -> Any {
     static LITERAL_0: StaticString = ascii("default");
     static LITERAL_1: StaticString = ascii("(...$0)=>5*$0[0]");
     static LITERAL_2: StaticString = ascii("five");
-    { static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_3(_self: &Function, _args: Values<'_>) -> Any {
+    { static VALUE: StaticObject<2> = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_3(_self: &Function, _args: Values<'_>) -> Any {
         let _b132: Any = Any::rest(_args, 0).to_any();
         f64_any(0x4014000000000000) * _b132.view().dot(Index::Element(0)).to_any()
-    } fjs_3 }, length: 0, text: Some(&LITERAL_1) }; StaticObject(&[(&LITERAL_0, StaticAny::Function(&ITEM_0)), (&LITERAL_2, StaticAny::Number(f64::from_bits(0x4014000000000000)))]) }; Object::from_static(&VALUE).to_any() }
+    } fjs_3 }, length: 0, text: Some(&LITERAL_1) }; StaticObject::new([(&LITERAL_0, StaticAny::Function(&ITEM_0)), (&LITERAL_2, StaticAny::Number(f64::from_bits(0x4014000000000000)))]) }; Object::from_static(&VALUE).to_any() }
 }

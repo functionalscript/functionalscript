@@ -31,8 +31,8 @@ pub fn run() {
     check("bigZeroPicksAlternate", || { if Any::to_boolean(&BigInt::from_static(&LITERAL_1).to_any()) { f64_any(0x3ff0000000000000) } else { f64_any(0x4000000000000000) } }, f64_any(0x4000000000000000));
     static LITERAL_4: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000005]);
     check("bigNonZeroPicksConsequent", || { if Any::to_boolean(&BigInt::from_static(&LITERAL_4).to_any()) { f64_any(0x3ff0000000000000) } else { f64_any(0x4000000000000000) } }, f64_any(0x3ff0000000000000));
-    check("emptyArrayPicksConsequent", || { if Any::to_boolean(&{ static VALUE: StaticArray = StaticArray(&[]); Array::from_static(&VALUE).to_any() }) { f64_any(0x3ff0000000000000) } else { f64_any(0x4000000000000000) } }, f64_any(0x3ff0000000000000));
-    check("emptyObjectPicksConsequent", || { if Any::to_boolean(&{ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() }) { f64_any(0x3ff0000000000000) } else { f64_any(0x4000000000000000) } }, f64_any(0x3ff0000000000000));
+    check("emptyArrayPicksConsequent", || { if Any::to_boolean(&{ static VALUE: StaticArray<0> = StaticArray::new([]); Array::from_static(&VALUE).to_any() }) { f64_any(0x3ff0000000000000) } else { f64_any(0x4000000000000000) } }, f64_any(0x3ff0000000000000));
+    check("emptyObjectPicksConsequent", || { if Any::to_boolean(&{ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }) { f64_any(0x3ff0000000000000) } else { f64_any(0x4000000000000000) } }, f64_any(0x3ff0000000000000));
     static LITERAL_5: StaticString = ascii("()=>undefined");
     check("functionPicksConsequent", || { if Any::to_boolean(&{ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Any { Nullish::Undefined.to_any() } fjs_1 }, length: 0, text: Some(&LITERAL_5) }; Function::from_static(&VALUE).to_any() }) { f64_any(0x3ff0000000000000) } else { f64_any(0x4000000000000000) } }, f64_any(0x3ff0000000000000));
     static LITERAL_6: StaticString = ascii("yes");
@@ -43,5 +43,5 @@ pub fn run() {
     check("trueSkipsAlternate", || { if Any::to_boolean(&true.to_any()) { f64_any(0x3ff0000000000000) } else { BigInt::from_static(&LITERAL_0).to_any() / BigInt::from_static(&LITERAL_1).to_any() } }, f64_any(0x3ff0000000000000));
     check("falseSkipsConsequent", || { if Any::to_boolean(&false.to_any()) { BigInt::from_static(&LITERAL_0).to_any() / BigInt::from_static(&LITERAL_1).to_any() } else { f64_any(0x4000000000000000) } }, f64_any(0x4000000000000000));
     check("nullSkipsConsequent", || { if Any::to_boolean(&Nullish::Null.to_any()) { BigInt::from_static(&LITERAL_0).to_any() / BigInt::from_static(&LITERAL_1).to_any() } else { f64_any(0x4000000000000000) } }, f64_any(0x4000000000000000));
-    check("emptyArraySkipsAlternate", || { if Any::to_boolean(&{ static VALUE: StaticArray = StaticArray(&[]); Array::from_static(&VALUE).to_any() }) { f64_any(0x3ff0000000000000) } else { BigInt::from_static(&LITERAL_0).to_any() / BigInt::from_static(&LITERAL_1).to_any() } }, f64_any(0x3ff0000000000000));
+    check("emptyArraySkipsAlternate", || { if Any::to_boolean(&{ static VALUE: StaticArray<0> = StaticArray::new([]); Array::from_static(&VALUE).to_any() }) { f64_any(0x3ff0000000000000) } else { BigInt::from_static(&LITERAL_0).to_any() / BigInt::from_static(&LITERAL_1).to_any() } }, f64_any(0x3ff0000000000000));
 }

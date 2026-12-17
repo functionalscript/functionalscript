@@ -15,9 +15,9 @@ pub fn module() -> Any {
     static LITERAL_3: StaticString = ascii("an array");
     static LITERAL_4: StaticString = ascii("(...$3)=>$0([$1,$2,{}][Number($3[0])])[0]");
     let _b0: Any = ref_map_with_text(Some(String::from_static(&LITERAL_0)));
-    static OBJECT_1: StaticObject = StaticObject(&[]);
+    static OBJECT_1: StaticObject<0> = StaticObject::new([]);
     let _b1: Any = Object::from_static(&OBJECT_1).to_any();
-    static ARRAY_7: StaticArray = StaticArray(&[]);
+    static ARRAY_7: StaticArray<0> = StaticArray::new([]);
     let _b7: Any = Array::from_static(&ARRAY_7).to_any();
     [(String::from_static(&LITERAL_1), {
         let _b12: Any = Any::dot_index(&{

@@ -117,7 +117,7 @@ pub fn module() -> Any {
     }
     static LITERAL_9: StaticString = ascii("function entries() { [native code] }");
     let (runtime, builtin_object_entries) = {
-        ({ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() }, Function::function_with_text({ fn object_entries(_self: &Function, _args: Values<'_>) -> Any { Any::entries(Any::argument(_args, 0)) } object_entries }, 1, [], Some(String::from_static(&LITERAL_9))).to_any(),)
+        ({ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }, Function::function_with_text({ fn object_entries(_self: &Function, _args: Values<'_>) -> Any { Any::entries(Any::argument(_args, 0)) } object_entries }, 1, [], Some(String::from_static(&LITERAL_9))).to_any(),)
     };
     static LITERAL_10: StaticString = ascii("actual");
     static LITERAL_11: StaticString = ascii("()=>{throw \"object rest default\";}");
@@ -132,12 +132,12 @@ pub fn module() -> Any {
     [(String::from_static(&LITERAL_10), {
         static FUNCTION_1: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Any { Any::throw(String::from_static(&LITERAL_12).to_any()) } fjs_1 }, length: 0, text: Some(&LITERAL_11) };
         let _b1: Any = Function::from_static(&FUNCTION_1).to_any();
-        static OBJECT_3: StaticObject = StaticObject(&[(&LITERAL_13, StaticAny::Nullish(Nullish::Undefined)), (&LITERAL_14, StaticAny::Number(f64::from_bits(0x3ff0000000000000)))]);
+        static OBJECT_3: StaticObject<2> = StaticObject::new([(&LITERAL_13, StaticAny::Nullish(Nullish::Undefined)), (&LITERAL_14, StaticAny::Number(f64::from_bits(0x3ff0000000000000)))]);
         let _b3: Any = Object::from_static(&OBJECT_3).to_any();
         let _b4: Any = _b3.view().dot(Index::String(&LITERAL_13)).to_any();
         let _b1369: Any = if Any::eq(&_b4, &Nullish::Undefined.to_any()) { Any::call_refs(&_b1, &[]) } else { _b4.clone() };
         let _b1370: Any = Any::call_refs(&_b9.clone(), &[&Any::known_dot(Any::call_refs(&_b10, &[&_b3]), &member_functions::FILTER).end_call(|| [{ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_16(_self: &Function, _args: Values<'_>) -> Any { if Any::ne(&Any::view_argument(_args, 0).dot(Index::Element(0)).lend(), &String::from_static(&LITERAL_13).to_any()) { true.to_any() } else { false.to_any() } } fjs_16 }, length: 1, text: Some(&LITERAL_15) }; Function::from_static(&VALUE).to_any() }])]);
-        { static VALUE: StaticObject = StaticObject(&[(&LITERAL_16, StaticAny::Number(f64::from_bits(0x401c000000000000)))]); Object::from_static(&VALUE).to_any() }
+        { static VALUE: StaticObject<1> = StaticObject::new([(&LITERAL_16, StaticAny::Number(f64::from_bits(0x401c000000000000)))]); Object::from_static(&VALUE).to_any() }
     }), (String::from_static(&LITERAL_17), Nullish::Undefined.to_any())].to_object().to_any()
 }
 

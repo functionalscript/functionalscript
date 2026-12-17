@@ -12,7 +12,7 @@ pub fn module() -> Any {
     static LITERAL_1: StaticString = ascii("default");
     static LITERAL_2: StaticString = ascii("a");
     static LITERAL_3: StaticString = ascii("expected");
-    [(String::from_static(&LITERAL_0), [(String::from_static(&LITERAL_1), Any::dot_index(&{ static VALUE: StaticObject = StaticObject(&[(&LITERAL_2, StaticAny::Number(f64::from_bits(0x4045000000000000)))]); Object::from_static(&VALUE).to_any() }, Index::String(&LITERAL_2)).end())].to_object().to_any()), (String::from_static(&LITERAL_3), f64_any(0x4045000000000000))].to_object().to_any()
+    [(String::from_static(&LITERAL_0), [(String::from_static(&LITERAL_1), Any::dot_index(&{ static VALUE: StaticObject<1> = StaticObject::new([(&LITERAL_2, StaticAny::Number(f64::from_bits(0x4045000000000000)))]); Object::from_static(&VALUE).to_any() }, Index::String(&LITERAL_2)).end())].to_object().to_any()), (String::from_static(&LITERAL_3), f64_any(0x4045000000000000))].to_object().to_any()
 }
 
 #[rustfmt::skip]
