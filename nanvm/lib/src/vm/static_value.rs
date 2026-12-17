@@ -270,11 +270,18 @@ impl<const N: usize> StaticObject<N> {
 }
 
 /// A module function whose code refers directly to its captured constants.
+///
+/// Aligned as a value is. A function points at the values it captured, and
+/// a constant, which captured none, points here: where a 32-bit target
+/// aligns the fields to four bytes, that would be no address of a value.
+#[repr(align(8))]
 pub struct StaticFunction {
     pub code: StaticCode,
     pub length: u32,
     pub text: Option<&'static StaticString>,
 }
+
+const _: () = assert!(align_of::<StaticFunction>() >= align_of::<StaticAny>());
 
 #[cfg(test)]
 mod tests {
