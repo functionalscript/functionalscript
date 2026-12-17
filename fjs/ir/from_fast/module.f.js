@@ -192,7 +192,7 @@ import { literals } from './literals/module.f.js'
 import { lengthRead } from './reads/module.f.js'
 import { everyLoop, filterLoops, locals as callbackLocals, names as callbackNames } from './callbacks/module.f.js'
 import { arrayBuilderOf, arrayBuilt, objectBuilderOf, objectBuilt } from './spread/module.f.js'
-import { bindTerm, castCall, casts, getOf, isPure, isSpread, l1Of, linking, pure, refuse, settled, settledParts, standIn, standsFor, values } from './scope/module.f.js'
+import { bindTerm, castCall, casts, getOf, isPure, isSpread, l1Of, linking, pure, refuse, settled, settledDeep, settledParts, standIn, standsFor, values } from './scope/module.f.js'
 import { components, compose } from './composition/module.f.js'
 import { iface as arraysIface } from '../runtime/containers/module.f.js'
 import { link, linkAny, linkBrackets, linkHeap, linkString, linkedName, nameHost, rootConstants, uses } from './link/module.f.js'
@@ -200,7 +200,7 @@ import { show } from '../print/module.f.js'
 import { fromUnitTerm, localOf, paramsOf, tags, viewFunctions, viewTerm } from './view/module.f.js'
 import { lengthOf, logicalChoice } from '../../js/ast/module.f.js'
 import { closuresOf, member } from './group/module.f.js'
-import { aligned, binary, bind, bindAll, breaks, calleeOf, calling, comparable, completes, condition, count, exitTerm, firstCast, framedRecord, holding, indexed, isTransfer, left, local, loopTerm, loose, meaning, narrow, objectOfRecord, pickedOf, readsLocal, recordsIn, same, sameTerm, sequence, spreadRecords, unary, unwrapped, viaL1, yieldsNone } from './flow/module.f.js'
+import { aligned, binary, bind, bindAll, boxes, breaks, calleeOf, calling, comparable, completes, condition, count, exitTerm, firstCast, framedRecord, holding, indexed, isTransfer, left, local, loopTerm, loose, meaning, narrow, objectOfRecord, pickedOf, readsLocal, recordsIn, same, sameTerm, sequence, spreadRecords, unary, unwrapped, viaL1, yieldsNone } from './flow/module.f.js'
 
 /** The static functions that are operators of the IR. @type {(id: string) => OpName | null} */
 const staticOp = id => id === 'Math.sqrt' ? 'sqrt' : id === 'Math.abs' ? 'abs' : null
@@ -779,20 +779,21 @@ const objectOf = (lowerValue, scope, entries) => {
     // A record owns no value of `any`: where the literal makes one, such as an array, it is an object, of each other
     // value boxed as `any`, unless one of them is no float or boolean.
     const owns = typed[1].some((t, i) => isAny(t) && !isPure(peeked[1][Number(i)]))
-    const boxable = typed[1].every((t, i) => isAny(t) || asAny(t, peeked[1][Number(i)]) !== null)
+    const boxable = typed[1].every((t, i) => boxes(t, peeked[1][Number(i)]))
     if (typed[1].some(t => !isAny(t)) && !(owns && boxable)) {
         return ok(make(named.map(([k], i) => /** @type {const} */ ([k, peeked[1][Number(i)]]))))
     }
-    // Bind each value that does something before begin/push/seal, so the builder stays linear between those calls.
-    // `seal` answers array|object; `begin_object` makes an object alone, so narrow.
+    // Bind each value that does something, at any depth of a record literal among them, before begin/push/seal, so
+    // the builder stays linear between those calls. `seal` answers array|object; `begin_object` makes an object
+    // alone, so narrow.
     return settled(lowerValue, scope, named.map(([, v]) => v), (s, xs) => {
         const how = objectBuilderOf(s.ir.imports)
-        const boxed = okList(xs.map(x => okThen(/** @type {(t: Type) => Result<Term, string>} */ (t => isAny(t) ? ok(x) : ok(assertNotNullish(asAny(t, x)))))(typeOf(s.ir)(x))))
+        const boxed = okList(xs.map(x => okThen(/** @type {(t: Type) => Result<Term, string>} */ (t => ok(assertNotNullish(asAny(t, x) ?? objectOfRecord(s, x)))))(typeOf(s.ir)(x))))
         return mapOk(/** @type {(ys: readonly Term[]) => Term} */ (ys => how.seal(ys.reduce(
             (b, x, i) => how.put(b, lit(string, named[Number(i)][0]), x),
             how.begin(n(BigInt(ys.length))),
         ), 'object')))(boxed)
-    })
+    }, settledDeep)
 }
 
 /**
