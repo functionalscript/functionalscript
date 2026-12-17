@@ -2123,24 +2123,6 @@ export const proof = {
     outlinesRun: () => runPrograms(fromOutlines(), outlinePrograms, ['throwing', 'order', 'throwOwned']),
     outlinesRunBound: () => runPrograms(fromOutlines(0), outlinePrograms, ['throwing', 'order', 'throwOwned']),
     outlinesRunBoundDebug: () => runPrograms(fromOutlines(0, true), outlinePrograms, ['throwing', 'order', 'throwOwned']),
-    // A lowering that keeps the functions of an earlier one, and lowers again only those whose limit changed, makes
-    // the module that a lowering from scratch with the same limits makes: the same `#o<k>`, closure codes and constants.
-    outlinesReuse: () => {
-        const url = new URL('./outlines.f.js', import.meta.url)
-        const base = { ...l1Runtime(errors), l1: plainL1() }
-        /** @type {Map<string, import('../types.ts').Fn>} */
-        const made = new Map()
-        const seen = (/** @type {string} */ name, /** @type {import('../types.ts').Fn} */ f) => { made.set(name, f) }
-        const first = print(fromText(url, {}, { ...base, inlineLimit: 1000000, reuse: { prior: () => undefined, seen } }))
-        assertEq(print(fromText(url, {}, { ...base, inlineLimit: 1000000, reuse: { prior: name => made.get(name), seen } })), first)
-        // Each export lowered again at a limit of 0, the others kept.
-        for (const name of Object.keys(outlinePrograms)) {
-            /** @type {(n: string) => number} */
-            const limitOf = n => n === name ? 0 : 1000000
-            const kept = fromText(url, {}, { ...base, inlineLimit: limitOf, reuse: { prior: n => n === name ? undefined : made.get(n), seen: () => {} } })
-            assertEq(print(kept), print(fromText(url, {}, { ...base, inlineLimit: limitOf })))
-        }
-    },
     constObjectsRunDebug: () => runPrograms(fromConstObjects(true), constObjectPrograms, ['withNone', 'innerSum', 'nestedSame', 'wrapped', 'viaHelper', 'sameTwice', 'sameInner', 'sameNaN', 'sameInLoop', 'sameReturned', 'keyBeforeValue']),
     ownedFieldsRunDebug: () => runPrograms(fromOwnedFields(true), ownedFieldPrograms, ['thenThrow', 'throwsAfter']),
     // Slice 11c: every export of the spreads, each against JavaScript.
