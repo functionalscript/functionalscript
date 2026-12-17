@@ -16,8 +16,7 @@ JavaScript and as WebAssembly, and shows what each call returned or threw.
 ### Links
 
 - Each node's meaning is owned by [`fjs/edag/operations`](../../fjs/edag/host/operations/module.f.js), and the [`fjs/nanvm`](../../fjs/nanvm/module.f.js) corpus checks its cases against a JavaScript engine.
-- Required FAST definitions are preserved by [`fjs/edag/from_fast`](../../fjs/edag/from_fast/module.f.js) under the anchoring rule.
-- The lazy operators reach EDAG as described in [logical operators](../../fjs/edag/README.md#logical-operators).
+- The text of this page was split into the pages it lists, one subject each: the [anchoring rule](./anchoring/README.dev.md) and the [lazy operators](./lazy/README.dev.md) keep their own links.
 - Loose equality lowering is tracked in the [loose-equality](../todo/loose-equality.md) todo.
 
 ### History
