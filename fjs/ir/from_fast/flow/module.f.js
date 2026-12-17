@@ -850,3 +850,46 @@ const nodesLeft = (left, x) => left < 0 || !(x instanceof Array) ? left : x.redu
  * @type {(limit: number, t: Term) => boolean}
  */
 export const exceeds = (limit, t) => nodesLeft(limit, t) < 0
+
+/**
+ * The arguments of a call, in a program, of a function of the module that
+ * takes more: each missing one `undefined`, as JavaScript gives it.
+ *
+ * @type {(scope: _Scope, name: string, xs: readonly Term[]) => readonly Term[]}
+ */
+export const padded = (scope, name, xs) => {
+    const s = linking(scope) ? scope.ir.functions.find(([k]) => k === name) : undefined
+    return s === undefined ? xs : [...xs, ...s[1].params.slice(xs.length).map(() => constant('Any', 'undefined'))]
+}
+
+/**
+ * A call, in a program, of the IR function that a function of the module
+ * is where its body inlined passes the program's bound: each argument a
+ * value of `any`, a missing one `undefined`. None where an argument is no
+ * value of `any` once boxed, or the call gives more than the parameters:
+ * the body stays inlined there.
+ *
+ * @type {(scope: _Scope, name: string, xs: readonly Term[]) => Term | null}
+ */
+export const outlinedCall = (scope, name, xs) => {
+    const ys = boxedFor(scope, name, padded(scope, name, xs))
+    const { params } = assertNotNullish(scope.ir.functions.find(([k]) => k === name))[1]
+    const typed = okList(ys.map(y => typeOf(scope.ir)(y)))
+    return ys.length === params.length && typed[0] === 'ok' && typed[1].every(isAny) ? call('self', name, ys) : null
+}
+
+/**
+ * The arguments of a call of a function of the module: in a program, each
+ * float or boolean that a parameter of `any` takes boxed as one, as a call
+ * of an untyped export gives it; elsewhere, as they are.
+ *
+ * @type {(scope: _Scope, name: string, xs: readonly Term[]) => readonly Term[]}
+ */
+export const boxedFor = (scope, name, xs) => {
+    const s = linking(scope) ? scope.ir.functions.find(([k]) => k === name) : undefined
+    return s === undefined ? xs : xs.map((x, k) => {
+        const p = s[1].params[Number(k)]
+        const t = p === undefined || !isAny(p[1]) ? null : typeOf(scope.ir)(x)
+        return t === null || t[0] === 'error' ? x : anyOf(scope, t[1], x) ?? x
+    })
+}

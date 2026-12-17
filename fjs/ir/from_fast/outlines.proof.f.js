@@ -6,6 +6,8 @@
  */
 
 import { assert, assertEq, assertError, assertOk } from '../../asserts/module.f.js'
+import { any } from '../l0/module.f.js'
+import { fn, get } from '../module.f.js'
 import { print } from '../print/module.f.js'
 import { programRuntime } from './stand_in.f.js'
 import { over } from './program.proof.f.js'
@@ -38,6 +40,20 @@ export const proof = {
         assertEq(assertError(over({}, 'const h = x => ({ a: 1 }).b\nexport const f = a => h(a)', { ...programRuntime, inlineLimit: 0 })), '#o0: { a: f64c } has no field b')
         // A function that calls itself, one with a rest parameter, and a module with no runtime have no such IR function.
         assert(!bounded('const r = (...xs) => xs\nexport const f = a => r(a)', 0).includes('#o'))
-        assert(!print(assertOk(over({}, `${twice}export const f = a => twice(a)`, { ...programRuntime, l1: undefined, inlineLimit: 0 }))).includes('#o'))
+        assert(!print(assertOk(over({}, `${twice}export const f = a => twice(a)`, { l0: programRuntime.l0, native: programRuntime.native, inlineLimit: 0 }))).includes('#o'))
+    },
+    // A limit for each function, by its name, and functions that an earlier lowering made, kept.
+    adaptive: () => {
+        const text = `${twice}export const f = a => twice(a)\nexport const g = a => twice(a)`
+        const p = print(assertOk(over({}, text, { ...programRuntime, inlineLimit: name => name === 'f' ? 0 : 1000000 })))
+        assert(p.includes('fn bracket.body.f(p0: any) -> any =\n    #o0(p0)'))
+        assert(!p.includes('fn bracket.body.g(p0: any) -> any =\n    #o0(p0)'))
+        // `g` as an earlier lowering made it, here the identity, and `f` lowered again.
+        const reuse = { prior: (/** @type {string} */ name) => name === 'g' ? fn([['p0', any]], any, get('p0')) : undefined, seen: () => undefined }
+        const kept = print(assertOk(over({}, text, { ...programRuntime, inlineLimit: 0, reuse })))
+        assert(kept.includes('fn bracket.body.g(p0: any) -> any =\n    p0\n'))
+        assert(kept.includes('fn bracket.body.f(p0: any) -> any =\n    #o0(p0)'))
+        // A refused function is seen by no one.
+        assertEq(assertError(over({}, 'export const f = a => a ** 1n', { ...programRuntime, reuse })), 'f: ** is not in this slice')
     },
 }
