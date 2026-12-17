@@ -66,7 +66,6 @@ fn number(n: u32) -> ViewAny<'static> {
 /// A view lends itself: a value that is never dropped, so it counts nothing.
 impl<T: Shaped> Deref for View<'_, T> {
     type Target = T;
-    #[inline]
     fn deref(&self) -> &T {
         // SAFETY: a view is the bytes of a value of `T` that lives for `'a`,
         // and a borrowed value gives up no reference.
@@ -76,13 +75,11 @@ impl<T: Shaped> Deref for View<'_, T> {
 
 impl<'a, T: Shaped> View<'a, T> {
     /// The view without the name of its type: a copy.
-    #[inline]
     pub const fn any(self) -> ViewAny<'a> {
         View(self.0, PhantomData)
     }
 
     /// A value of its own: the one place a view counts a reference.
-    #[inline]
     pub fn keep(self) -> T
     where
         T: Clone,
@@ -93,49 +90,41 @@ impl<'a, T: Shaped> View<'a, T> {
 
 impl<'a> ViewAny<'a> {
     /// A constant seen: it has no owner and needs none.
-    #[inline]
     pub const fn constant(v: StaticAny) -> ViewAny<'static> {
         View(v.internal(), PhantomData)
     }
 
     /// The value seen under the name of `T`, if it is of that type: a copy.
-    #[inline]
     fn typed<T: Typed>(self) -> Option<View<'a, T>> {
         (self.0.type_() == T::TYPE).then_some(View(self.0, PhantomData))
     }
 
     /// The string seen, if the value is one.
-    #[inline]
     pub fn try_string(self) -> Option<ViewString<'a>> {
         self.typed()
     }
 
     /// The bigint seen, if the value is one.
-    #[inline]
     pub fn try_bigint(self) -> Option<ViewBigInt<'a>> {
         self.typed()
     }
 
     /// The object seen, if the value is one.
-    #[inline]
     pub fn try_object(self) -> Option<ViewObject<'a>> {
         self.typed()
     }
 
     /// The array seen, if the value is one.
-    #[inline]
     pub fn try_array(self) -> Option<ViewArray<'a>> {
         self.typed()
     }
 
     /// The function seen, if the value is one.
-    #[inline]
     pub fn try_function(self) -> Option<ViewFunction<'a>> {
         self.typed()
     }
 
     /// The values of a slice, seen where the slice holds them.
-    #[inline]
     pub(in crate::vm) fn slice(items: &'a [Any]) -> &'a [ViewAny<'a>] {
         // SAFETY: a view is transparent over the bytes a value is, and the
         // views live no longer than the values.
@@ -164,13 +153,11 @@ impl<'a> ViewAny<'a> {
     /// # Safety
     ///
     /// Whatever keeps the value keeps it for as long as the result is used.
-    #[inline]
     pub(in crate::vm) const unsafe fn unbound<'b>(self) -> ViewAny<'b> {
         View(self.0, PhantomData)
     }
 
     /// As [`keep`](Self::keep), under the name compiled code writes.
-    #[inline]
     pub fn to_any(self) -> Any {
         self.keep()
     }
@@ -220,7 +207,6 @@ impl<'a> ViewAny<'a> {
 
 impl Function {
     /// The function seen where it is.
-    #[inline]
     pub const fn view(&self) -> ViewFunction<'_> {
         // SAFETY: a function is transparent over an `Any`.
         let value = unsafe { &*core::ptr::from_ref(self).cast::<Any>() };
@@ -230,14 +216,12 @@ impl Function {
 
 impl Any {
     /// The value seen where it is.
-    #[inline]
     pub const fn view(&self) -> ViewAny<'_> {
         View(self.internal(), PhantomData)
     }
 
     /// Argument `index` seen where the call holds it, and `undefined` past
     /// the end of a short call.
-    #[inline]
     pub fn view_argument(args: Values<'_>, index: usize) -> ViewAny<'_> {
         if index < args.len() {
             args.view(index)

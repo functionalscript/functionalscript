@@ -114,13 +114,11 @@ impl StaticAny {
 }
 
 impl StaticAny {
-    #[inline]
     pub(in crate::vm) const fn internal(self) -> Internal {
         self.0
     }
 
     /// The constant as a value: a copy, with nothing to count.
-    #[inline]
     pub const fn load(&self) -> Any {
         // SAFETY: a constant is a valid value that is not counted.
         unsafe { Any::from_internal(self.0) }
@@ -176,7 +174,6 @@ pub const fn ascii(text: &'static str) -> StaticString {
 
 impl StaticString {
     /// The constant as a value, which points at the constant.
-    #[inline]
     pub(in crate::vm) const fn any(&'static self) -> Any {
         StaticAny::string(self).load()
     }
@@ -217,7 +214,6 @@ impl StaticBigInt {
         self.words
     }
     /// The constant as a value, which points at the constant.
-    #[inline]
     pub(in crate::vm) const fn any(&'static self) -> Any {
         StaticAny::bigint(self).load()
     }

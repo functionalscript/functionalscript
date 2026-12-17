@@ -39,7 +39,6 @@ impl IComplex for Object {
 
 impl Object {
     /// An object constant as a value. `v` is an object.
-    #[inline]
     pub(in crate::vm) const fn constant(v: StaticAny) -> Self {
         Self(v.load())
     }
