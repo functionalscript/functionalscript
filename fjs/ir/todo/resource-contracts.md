@@ -43,7 +43,7 @@ Remaining findings include no resource in a sum or product (2) and a
 
 - [Shared stage facts](./shared-stage-facts.md): reuse ownership facts
   across stages rather than introducing another traversal.
-- [No Rust](./no-rust.md): current host boundary and recovery work.
+- [No Rust](../../../doc/sasha-gil/ir/no-rust.md): current host boundary and recovery work.
 - [Recover by exceptions](./recover-by-exceptions.md): existing
   alternative recovery experiment.
 - [Independent IR examples](./independent-ir-examples.md): witnesses.

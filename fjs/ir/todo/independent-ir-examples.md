@@ -139,5 +139,5 @@ answers it. Finding 1 is now resolved by the defining-resource proof.
 - [Abstract value construction](./abstract-value-construction.md).
 - [Resource contracts](./resource-contracts.md).
 - [Composition boundaries](./composition-boundaries.md).
-- [No Rust](./no-rust.md): a separate FJS integration milestone;
+- [No Rust](../../../doc/sasha-gil/ir/no-rust.md): a separate FJS integration milestone;
   these examples do not replace its exit criteria.
