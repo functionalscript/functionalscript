@@ -12,7 +12,7 @@
  * @module
  */
 
-/** @type {(x: unknown) => unknown} */
+/** @type {(x: unknown, y?: unknown) => unknown} */
 const twice = x => typeof x === 'number' ? x + x : [x, x]
 
 /** @type {(a: unknown, b: unknown, c?: unknown) => readonly unknown[]} */

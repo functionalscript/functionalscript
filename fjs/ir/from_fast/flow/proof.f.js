@@ -5,7 +5,8 @@
  * The helpers that take a lowering run in the proofs of the
  * [lowering](../proof.f.js) and its programs, in
  * [`program.proof.f.js`](../program.proof.f.js) and
- * [`lowered.proof.f.js`](../lowered.proof.f.js), which run here too, so
+ * [`lowered.proof.f.js`](../lowered.proof.f.js), and its bound on inlining, in
+ * [`outlines.proof.f.js`](../outlines.proof.f.js), which run here too, so
  * that this module's coverage counts them.
  *
  * @import { Block, Value } from '../../../js/ast/types.ts'
@@ -20,6 +21,7 @@ import { aligned, count, completes, framedRecord, holding, loose, meaning, recor
 import { proof as lowering } from '../proof.f.js'
 import { proof as programs } from '../program.proof.f.js'
 import { proof as lowered } from '../lowered.proof.f.js'
+import { proof as outlines } from '../outlines.proof.f.js'
 
 /** A block that yields its values. @type {(...vs: readonly Value[]) => Block} */
 const yields = (...vs) => ({ statements: [], exit: ['yield', vs] })
@@ -45,6 +47,7 @@ export const proof = {
     lowering,
     programs,
     lowered,
+    outlines,
     // Arms whose types the checker does not find are left as they are, for the checker to refuse.
     aligned: () => {
         const arms = aligned(scope, get('nope'), lit(f64c, 1))

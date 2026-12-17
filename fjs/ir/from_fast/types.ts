@@ -9,7 +9,7 @@
 
 import type { Result } from '../../types/result/types.ts'
 import type { BindingId, Block, Capture, Function as FastFunction, Item, LoopTarget, Statement, Value } from '../../js/ast/types.ts'
-import type { ConstantOf, OpName, Scope, Term, Type } from '../types.ts'
+import type { ConstantOf, Fn, OpName, Scope, Term, Type } from '../types.ts'
 
 /**
  * What a binding of FAST stands for: a local of the IR, a term that does
@@ -77,13 +77,24 @@ export type _Context = {
 
 /**
  * A program's bound on inlining: a call of a function of the module that
- * the module does not export, whose inlined term has more than `limit`
- * nodes, is a call of the IR function that `nameOf` names for it, of `any`
- * alone, as a function of the module that calls itself is.
+ * the module does not export, whose inlined term has more nodes than the
+ * limit that `limitOf` gives the function being lowered, is a call of the
+ * IR function that `nameOf` names for it, of `any` alone, as a function of
+ * the module that calls itself is.
  */
 export type _Outline = {
-    readonly limit: number
+    readonly limitOf: (name: string) => number
     readonly nameOf: (f: FastFunction) => string | null
+}
+
+/**
+ * The functions of a module that an earlier lowering of it made, by name,
+ * which a lowering keeps instead of lowering them again, and what it sees
+ * of each function that it lowers.
+ */
+export type _Reuse = {
+    readonly prior: (name: string) => Fn | undefined
+    readonly seen: (name: string, f: Fn) => void
 }
 
 /**
