@@ -1040,7 +1040,7 @@ const callTerm = (lowerValue, scope, callee, items) => {
         case 'module': {
             const t = inline(lowerValue, scope, m[1], vs, scope.module)
             // Past the program's bound, the call is of the function's own IR function, where it has one, not its body inlined.
-            const name = scope.outline === undefined || t[0] === 'error' || !exceeds(scope.outline.limitOf(scope.ir.name), t[1]) ? null : scope.outline.nameOf(m[1])
+            const name = scope.outline === undefined || t[0] === 'error' || !exceeds(scope.outline.limitOf(assertNotNullish(entry(scope.ir, 'name'))), t[1]) ? null : scope.outline.nameOf(m[1])
             if (name === null) { return t }
             return okThen(/** @type {(xs: readonly Term[]) => Result<Term, string>} */ (xs => {
                 const o = outlinedCall(scope, name, xs)

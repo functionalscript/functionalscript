@@ -863,22 +863,6 @@ export const padded = (scope, name, xs) => {
 }
 
 /**
- * A call, in a program, of the IR function that a function of the module
- * is where its body inlined passes the program's bound: each argument a
- * value of `any`, a missing one `undefined`. None where an argument is no
- * value of `any` once boxed, or the call gives more than the parameters:
- * the body stays inlined there.
- *
- * @type {(scope: _Scope, name: string, xs: readonly Term[]) => Term | null}
- */
-export const outlinedCall = (scope, name, xs) => {
-    const ys = boxedFor(scope, name, padded(scope, name, xs))
-    const { params } = assertNotNullish(scope.ir.functions.find(([k]) => k === name))[1]
-    const typed = okList(ys.map(y => typeOf(scope.ir)(y)))
-    return ys.length === params.length && typed[0] === 'ok' && typed[1].every(isAny) ? call('self', name, ys) : null
-}
-
-/**
  * The arguments of a call of a function of the module: in a program, each
  * float or boolean that a parameter of `any` takes boxed as one, as a call
  * of an untyped export gives it; elsewhere, as they are.
@@ -892,4 +876,20 @@ export const boxedFor = (scope, name, xs) => {
         const t = p === undefined || !isAny(p[1]) ? null : typeOf(scope.ir)(x)
         return t === null || t[0] === 'error' ? x : anyOf(scope, t[1], x) ?? x
     })
+}
+
+/**
+ * A call, in a program, of the IR function that a function of the module
+ * is where its body inlined passes the program's bound: each argument a
+ * value of `any`, a missing one `undefined`. None where an argument is no
+ * value of `any` once boxed, or the call gives more than the parameters:
+ * the body stays inlined there.
+ *
+ * @type {(scope: _Scope, name: string, xs: readonly Term[]) => Term | null}
+ */
+export const outlinedCall = (scope, name, xs) => {
+    const ys = boxedFor(scope, name, padded(scope, name, xs))
+    const { params } = assertNotNullish(scope.ir.functions.find(([k]) => k === name))[1]
+    const typed = okList(ys.map(y => typeOf(scope.ir)(y)))
+    return ys.length === params.length && typed[0] === 'ok' && typed[1].every(isAny) ? call('self', name, ys) : null
 }
