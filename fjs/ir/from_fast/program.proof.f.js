@@ -1326,6 +1326,11 @@ export const proof = {
         const record = over({}, "export const f = a => { const o = { 0: a + 1, x: 2 }\n return o.x }", programRuntime)
         assert(record[0] === 'ok')
     },
+    // A boolean loop parameter that a round gives a value of `any` is boxed, as a float one is.
+    boolLoops: () => {
+        const text = program('export const f = a => {\n    let h = false\n    for (let i = 0; i < 3; i += 1) { if (i === 1) { h = a.b } else { h = i > 1 } }\n    return h\n}')
+        assert(text.includes('#1: any =') && text.includes('seal(any.only(boolean)'))
+    },
     ownedFields: () => {
         const text = program('export const f = (a, b) => {\n    const o = { s: [a], r: { e: a === b } }\n    return o.r.e ? o.s : 0\n}')
         assert(text.includes('let #0/#1 = l1.strictEquals(p0, p1)') && text.includes('let #0.r.e =') && !text.includes('{ s: '))
