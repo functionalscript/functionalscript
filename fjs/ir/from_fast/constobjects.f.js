@@ -80,3 +80,8 @@ export const sameReturned = () => {
     const xs = [wrap({ n: 1 })]
     return xs[0].left === xs[0].right
 }
+
+const digits = /** @type {const} */ ({ 0: '0', onenine: ['1', '9'] })
+
+/** Objects whose keys are numbers: each names its property as JavaScript writes the number. @type {(x: any) => unknown} */
+export const numberKeyed = x => [digits, { 1: x, 2.5: [x], n: 3 }]

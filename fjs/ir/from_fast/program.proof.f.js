@@ -1311,6 +1311,17 @@ export const proof = {
         const text = program("const depth = (n, acc) => typeof n === 'number' && n > 0 ? [depth(n - 1)] : acc\nexport const f = a => [depth(a), depth(2, a)]\n")
         assert(text.includes('#h0(p0, Any.undefined)') && text.includes('fn #h0(p0: any, p1: any)'))
     },
+    // A number as a key names its property as JavaScript writes the number; an array index after another name is
+    // refused, since JavaScript lists such names first.
+    numberKeys: () => {
+        const text = program("export const f = a => ({ 0: 'zero', 1: a, 1.5: [a], n: [a] })")
+        assert(text.includes('"0"') && text.includes('"1"') && text.includes('"1.5"'))
+        assertEq(assertError(over({}, "export const f = a => ({ n: [a], 0: 'zero' })", programRuntime)), 'f: an object literal of an array index after another name is not in this slice: JavaScript lists such names first')
+        assertEq(assertError(over({}, "export const f = a => ({ 1: [a], 0: 'zero' })", programRuntime)), 'f: an object literal of an array index after another name is not in this slice: JavaScript lists such names first')
+        assertEq(assertError(over({}, "export const f = a => ({ ...a, 0: 'zero' })", programRuntime)), 'f: an object literal of an array index after another name is not in this slice: JavaScript lists such names first')
+        const record = over({}, "export const f = a => { const o = { 0: a + 1, x: 2 }\n return o.x }", programRuntime)
+        assert(record[0] === 'ok')
+    },
     ownedFields: () => {
         const text = program('export const f = (a, b) => {\n    const o = { s: [a], r: { e: a === b } }\n    return o.r.e ? o.s : 0\n}')
         assert(text.includes('let #0/#1 = l1.strictEquals(p0, p1)') && text.includes('let #0.r.e =') && !text.includes('{ s: '))
