@@ -17,6 +17,7 @@ enum Ownership {
 struct Internal {
     own: Ownership,
     // type_: Type // string, object,
+    index: u8,
     len: u32,
     ptr: *const DAny,
 }
@@ -31,6 +32,7 @@ impl SAny {
     const fn new(r: &'static [SAny]) -> Self {
         Self(Internal {
             own: Ownership::Static,
+            index: 0,
             len: r.len() as u32,
             ptr: r.as_ptr() as *const DAny,
         })
