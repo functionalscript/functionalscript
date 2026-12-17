@@ -129,6 +129,12 @@ const items = int(0n, most)
 /** A slot of a key in an object's block, as a walk two slots at a time takes it: one past the last item at most. */
 const keySlot = int(0n, most + 1n)
 
+/** The value of a key that is an array index, or -1 for any other key: JavaScript lists array indexes first, in their order. */
+const indexValue = int(-1n, 0xFFFF_FFFEn)
+
+/** An array index's value as its digits give it. */
+const digitsValue = int(0n, 0xFFFF_FFFEn)
+
 /** A string's length in units, which a block of the IR heap holds at most {@link unitsMost} of. */
 const textLength = int(0n, unitsMost)
 
@@ -312,14 +318,40 @@ const functionsOf = (block, holder) => [
                 if_(if_(isShortBits(x), isShortBits(kb), false_), next('key', [['j', add(j, n(2n))]]),
                     if_(call('self', 'same_key', [slotOf(p, j), k]), j, next('key', [['j', add(j, n(2n))]]))))),
             len))))],
+    // The value of `k` as an array index, an integer from 0 to 2³² − 2 written as JavaScript writes it (digits, no
+    // leading zero), or -1 for any other key.
+    ['index_value', fn([['k', string]], indexValue, k => let_('size', call('String', 'length', [k]), size =>
+        if_(if_(lt(n(0n), size), le(size, n(10n)), false_),
+            if_(if_(lt(n(1n), size), eq(call('String', 'unit', [k, n(0n)]), n(0x30n)), false_), n(-1n),
+                loop('digit', [['u', index, n(0n)], ['v', digitsValue, n(0n)]], (u_, v) => if_(lt(u_, size),
+                    let_('c', call('String', 'unit', [k, u_]), c => if_(le(n(0x30n), c), if_(le(c, n(0x39n)),
+                        let_('w', add(add(shl(v, n(3n)), shl(v, n(1n))), sub(c, n(0x30n))), w => if_(lt(w, n(0xFFFF_FFFFn)),
+                            next('digit', [['u', add(u_, n(1n))], ['v', w]]), n(-1n))),
+                        n(-1n)), n(-1n))),
+                    v))),
+            n(-1n))))],
+    // The property just pushed at slot `j`, whose key is the array index `kv`, moved before the first property whose
+    // key is no smaller index: the keys that are array indexes come first, in their order, as JavaScript lists them.
+    // The words move as they are, so no owner changes.
+    ['place_index', fn([own('o', object), ['j', items], ['kv', indexValue]], object, (o, j, kv) => let_('p', call('Heap', 'check', [block(unseal(o))]), p =>
+        let_('at', loop('before', [['i', keySlot, n(0n)]], i => if_(lt(i, j),
+            let_('iv', call('self', 'index_value', [call('self', 'load_key', [slotOf(p, i)])]), iv =>
+                if_(if_(le(n(0n), iv), lt(iv, kv), false_), next('before', [['i', add(i, n(2n))]]), i)),
+            j)), at => let_('gap', sub(j, at), gap => if_(lt(n(0n), gap),
+            let_('kw', memoryOf('load64', [slotOf(p, j)]), kw => let_('vw', memoryOf('load64', [slotOf(p, add(j, n(1n)))]), vw =>
+                let_('moved', memoryOf('copy', [slotOf(p, add(at, n(2n))), slotOf(p, at), shl(gap, n(3n))]), () =>
+                    let_('keyed', memoryOf('store64', [slotOf(p, at), kw]), () =>
+                        let_('valued', memoryOf('store64', [slotOf(p, add(at, n(1n))), vw]), () => o))))),
+            o)))))],
     ['object_begin', fn([['n', index]], object, k => if_(le(k, n(mostProperties)), freshObject(shl(k, n(1n)), n(0n), o => o), misuse('out of memory')))],
     // The property `k` of the value `v`: a key that the object has keeps its place and takes `v`, as L0's builder
-    // keeps a key's first place and its last value, and a new key goes last, the block growing as an array's does.
+    // keeps a key's first place and its last value, and a new key goes last, the block growing as an array's does,
+    // except a key that is an array index, which goes after the smaller ones (`place_index`).
     ['object_push', fn([own('b', object), own('k', string), own('v', any)], object, (b, k, v) => let_('p', call('Heap', 'check', [block(unseal(b))]), p => sizes(p, (len, cap) =>
-        let_('slot', call('self', 'find_slot', [p, len, k]), j => if_(lt(j, len),
+        let_('kv', call('self', 'index_value', [k]), kv => let_('slot', call('self', 'find_slot', [p, len, k]), j => if_(lt(j, len),
             let_('dropped', call('self', 'drop_owned', [slotOf(p, add(j, n(1n)))]), () =>
                 let_('stored', call('self', 'store_owned', [slotOf(p, add(j, n(1n))), v]), () => b)),
-            let_('need', add(len, n(2n)), need => if_(le(need, cap),
+            let_('appended', let_('need', add(len, n(2n)), need => if_(le(need, cap),
                 let_('keyed', call('self', 'store_owned', [slotOf(p, len), k]), () =>
                     let_('stored', call('self', 'store_owned', [slotOf(p, add(len, n(1n))), v]), () =>
                         let_('counted', memoryOf('store32', [p, need]), () => b))),
@@ -330,7 +362,8 @@ const functionsOf = (block, holder) => [
                                 let_('stored', call('self', 'store_owned', [slotOf(q, add(len, n(1n))), v]), () =>
                                     // the old block keeps no owner: its drop frees it alone
                                     let_('emptied', memoryOf('store32', [p, n(0n)]), () => c))))),
-                    misuse('out of memory'))))))))))],
+                    misuse('out of memory'))))),
+                o => if_(le(n(0n), kv), call('self', 'place_index', [o, len, kv]), o))))))))],
     ['object_seal', fn([own('b', object)], object, b => b)],
     // A host object at entry, which the host admits deep itself (no-Rust 7c2, D9): one of the IR heap answers itself,
     // and any other is misuse (S2). Linked programs export it as `any.ir_object`, which the host looks for.
