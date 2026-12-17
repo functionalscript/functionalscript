@@ -1305,6 +1305,12 @@ export const proof = {
     // An object literal that makes an array next to a record literal of a comparison is an object, the record an
     // object too, and the comparison bound in its order: a record that held the array would own it. The records pass
     // then splits both, so no object is built.
+    // A call of a function of the module that calls itself, not last, with fewer arguments than its parameters: each
+    // missing one is `undefined`.
+    fewerSelf: () => {
+        const text = program("const depth = (n, acc) => typeof n === 'number' && n > 0 ? [depth(n - 1)] : acc\nexport const f = a => [depth(a), depth(2, a)]\n")
+        assert(text.includes('#h0(p0, Any.undefined)') && text.includes('fn #h0(p0: any, p1: any)'))
+    },
     ownedFields: () => {
         const text = program('export const f = (a, b) => {\n    const o = { s: [a], r: { e: a === b } }\n    return o.r.e ? o.s : 0\n}')
         assert(text.includes('let #0/#1 = l1.strictEquals(p0, p1)') && text.includes('let #0.r.e =') && !text.includes('{ s: '))
