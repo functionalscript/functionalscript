@@ -42,7 +42,6 @@ unsafe impl Typed for String {
 }
 
 impl String {
-    #[inline]
     pub(in crate::vm) fn literal(descriptor: &'static StaticString) -> Self {
         Self(descriptor.any())
     }

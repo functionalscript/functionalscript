@@ -24,20 +24,17 @@ use crate::vm::{
 };
 
 impl From<Nullish> for Any {
-    #[inline]
     fn from(value: Nullish) -> Self {
         StaticAny::nullish(value).load()
     }
 }
 
 impl From<bool> for Any {
-    #[inline]
     fn from(value: bool) -> Self {
         StaticAny::boolean(value).load()
     }
 }
 impl From<Number> for Any {
-    #[inline]
     fn from(value: Number) -> Self {
         // SAFETY: a scalar is a valid value that is not counted.
         unsafe { Any::from_internal(Internal::scalar(Type::Number, f64::from(value).to_bits())) }
@@ -45,42 +42,36 @@ impl From<Number> for Any {
 }
 
 impl From<f64> for Any {
-    #[inline]
     fn from(value: f64) -> Self {
         Number::from(value).into()
     }
 }
 
 impl From<String> for Any {
-    #[inline]
     fn from(value: String) -> Self {
         Any::from_typed(value)
     }
 }
 
 impl From<BigInt> for Any {
-    #[inline]
     fn from(value: BigInt) -> Self {
         Any::from_typed(value)
     }
 }
 
 impl From<Object> for Any {
-    #[inline]
     fn from(value: Object) -> Self {
         Any::from_typed(value)
     }
 }
 
 impl From<Array> for Any {
-    #[inline]
     fn from(value: Array) -> Self {
         Any::from_typed(value)
     }
 }
 
 impl From<Function> for Any {
-    #[inline]
     fn from(value: Function) -> Self {
         Any::from_typed(value)
     }

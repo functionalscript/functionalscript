@@ -4,7 +4,6 @@ use crate::vm::{Any, Array, ToArray, Values, ViewAny};
 impl ViewAny<'_> {
     /// Call with the arguments seen where the caller holds them. A callee
     /// that is no function throws.
-    #[inline]
     pub fn call_args(self, args: Values<'_>) -> Any {
         match self.try_function() {
             Some(f) => f.call_args(args),
@@ -29,7 +28,6 @@ impl ViewAny<'_> {
 
 impl Any {
     /// A fixed argument the function keeps: stored, captured or returned.
-    #[inline]
     pub fn argument(args: Values<'_>, index: usize) -> Self {
         Self::view_argument(args, index).to_any()
     }

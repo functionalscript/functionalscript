@@ -7,34 +7,28 @@ use crate::vm::{Any, Array, ToArray, ViewAny};
 pub struct Values<'a>(&'a [ViewAny<'a>]);
 
 impl<'a> Values<'a> {
-    #[inline]
     pub const fn new(slots: &'a [ViewAny<'a>]) -> Self {
         Self(slots)
     }
 
-    #[inline]
     pub const fn len(self) -> usize {
         self.0.len()
     }
 
-    #[inline]
     pub const fn is_empty(self) -> bool {
         self.0.is_empty()
     }
 
-    #[inline]
     pub fn get(self, index: usize) -> Option<Any> {
         self.0.get(index).map(|slot| slot.to_any())
     }
 
     /// The selected slot seen where it is. Panics if the index is out of bounds.
-    #[inline]
     pub fn view(self, index: usize) -> ViewAny<'a> {
         self.0[index]
     }
 
     /// Read the selected slot. Panics if the index is out of bounds.
-    #[inline]
     pub fn item(self, index: usize) -> Any {
         self.0[index].to_any()
     }
