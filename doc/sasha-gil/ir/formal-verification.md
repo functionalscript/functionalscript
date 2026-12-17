@@ -265,8 +265,11 @@ gap that the published projects avoid: CompCert and CakeML are written
 *inside* their provers and extracted. Our compiler is written in FJS. A
 proof would be about a model of `from_fast`, linked to the real code only
 by testing, unless the prover gets a semantics of FJS itself (another E10)
-or the compiler is rewritten in the prover (which conflicts with
-self-hosting).
+or the compiler is rewritten in the prover. That does not rule out
+self-hosting: CakeML synthesizes its compiler from the HOL definition
+and then compiles it with itself. It conflicts with keeping the
+authored compiler in FJS, unless FJS code is generated from the
+prover's definitions and is no longer edited by hand.
 
 ## Choice of prover, if we get there
 
