@@ -4,8 +4,8 @@
  * of L1 that have no FunctionalScript body. A host binds them to the
  * `fjs:l1-native` imports, as
  * [l1-design.md](../../../doc/sasha-gil/wasm/l1-design.md#linking-and-substitution)
- * links them, and [`host`](./host/module.f.js) provides them on a JavaScript
- * host.
+ * links them. Linking replaces each call of a row with a body of the IR,
+ * so no host provides them.
  *
  * - **A row's parameters take what its body checks.** `bigintEquals` takes
  *   two bigints, so a module casts a value of unknown kind first, as it does

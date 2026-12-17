@@ -354,6 +354,7 @@ export const l1Statics = {
     mathSqrt: signature([['v', any]], f64),
     mathClz32: signature([['v', any]], f64),
     mathImul: signature([['a', any], ['b', any]], f64),
+    mathLog2: signature([['v', any]], f64),
     mathFloor: signature([['v', any]], f64),
     mathCeil: signature([['v', any]], f64),
     mathMax: signature([['args', any]], f64),

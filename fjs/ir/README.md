@@ -60,7 +60,6 @@ programs faster, and a program's module functions may call themselves.
 |[`host/js`](./host/js/module.mjs)|the JavaScript host: a program's `fjs:host` imports, and the L0 view rows a module that is not a program still takes|
 |[`benchmark`](./benchmark/proof.mjs)     |the benchmark's programs, and the budget of NaNVM's imports that each calls|
 |[`native`](./native/module.f.js)         |the interface of L1's native rows as data, `Native`                    |
-|[`native/host`](./native/host/module.mjs)|a JavaScript host for the `fjs:l1-native` imports, over L1's rows      |
 
 ```js
 import { unwrap } from '../types/result/module.f.js'
@@ -136,10 +135,11 @@ const bytes = write(emit(unwrap(check({ imports: [], functions: [['max', max]], 
 - **L1's native rows**: [the interface `Native`](./native/module.f.js),
   of the ABI `fjs:l1-native`, whose functions are typed by what their
   bodies check: `bigintEquals` takes two values of `any.only(bigint)`, and
-  `numberRemainder`, the row of `%`, two floats. Its
-  [host](./native/host/module.mjs) calls
-  [L1's own rows](../wasm/runtime/l1/native/module.f.js), which gain
-  `numberRemainder`.
+  `numberRemainder`, the row of `%`, two floats. Linking replaces every
+  call of a row with a body of the IR (the number and bigint runtime
+  modules), so no host provides `fjs:l1-native`;
+  [L1's own rows](../wasm/runtime/l1/native/module.f.js) are their
+  FunctionalScript counterparts.
 - **`Any.same`**: whether two arrays, objects or functions are the same
   value, in [the interfaces of L0](./l0/module.f.js) and
   [the host](./l0/host/module.f.js).

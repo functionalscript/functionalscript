@@ -28,7 +28,6 @@ import { jsTestHost } from '../host/js/test/module.mjs'
 import { loadAdmitting, loadProgram } from '../l0/host/load.mjs'
 import { lifetime } from '../lifetime/module.f.js'
 import { emitB } from '../runtime/string/short.f.js'
-import { host as nativeHost } from '../native/host/module.mjs'
 import { emit } from '../wasm/module.f.js'
 import { print } from '../print/module.f.js'
 import { layoutOf } from '../wasm/testlib.mjs'
@@ -111,7 +110,6 @@ const runRefusing = (compiled, name, args, refused) => {
     const h = jsTestHost([], data, entries, emitB, scratch)
     const { exports } = new WebAssembly.Instance(compiled, {
         'fjs:host': refusing('l0', h.imports, refused),
-        'fjs:l1-native': refusing('native', nativeHost(h.read, h.made ?? h.own, h.fail), refused),
     })
     h.bind?.(exports)
     try {
@@ -144,7 +142,6 @@ const within = (compiled, list) => {
     const h = jsTestHost([], data, entries, emitB, scratch)
     const { exports } = new WebAssembly.Instance(compiled, {
         'fjs:host': refusing('l0', h.imports, () => true),
-        'fjs:l1-native': refusing('native', nativeHost(h.read, h.made ?? h.own, h.fail), () => true),
     })
     if (typeof exports.init === 'function') { exports.init() }
     for (const [name, args, budget] of list) {

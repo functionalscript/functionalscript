@@ -13,9 +13,9 @@
  *   a bigint whose magnitude is below `2^51` is made as one, and a short
  *   bigint is read, kept and dropped as a number is, where it enters the
  *   program from the host (`own`). `make_bigint` makes a cell of words in
- *   the memory, of NaNVM's canonical form alone, and NaNVM's rows answer
- *   cells (`made`), as NaNVM's `.wasm` does, so a program's own
- *   conversion of a NaNVM bigint to short runs here too.
+ *   the memory, of NaNVM's canonical form alone, and the test host's
+ *   `made` answers a cell, so a witness can hand a program a bigint of
+ *   the host's, which it refuses.
  * - **A cell holds a counted value.** On the [test host](./test/module.mjs),
  *   long strings, long bigints, arrays, objects and functions live in cells;
  *   on the contract host ({@link jsHost}) only functions do, and `own`
@@ -1530,7 +1530,8 @@ export const contractRows = ['memory', 'table', 'data_base', 'table_base', 'fn_d
  */
 export const jsHost = (data = 0, entries = 0, stringEmit = emitA, scratch = 0) => {
     // no first values: a program's inputs are admitted after its `init` (`loadAdmitting`), or owned with `own`
-    const { internals: _, ...host } = countingHost(true, [], data, entries, stringEmit, scratch)
+    // `made` is the test host's: the contract host makes no cell of kinds 4-7, not even for a JavaScript caller
+    const { internals: _, made: __, ...host } = countingHost(true, [], data, entries, stringEmit, scratch)
     const imports = /** @type {import('../../l0/host/types.ts').ContractImports} */ (Object.freeze(Object.fromEntries(contractRows.map(k => [k, host.imports[k]]))))
     return { ...host, imports }
 }
