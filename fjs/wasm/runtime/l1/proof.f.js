@@ -93,25 +93,32 @@ const done = s => ['done', s]
 /** A fold step that appends the item to the state. @type {(x: unknown, s: unknown) => readonly [boolean, unknown]} */
 const collect = (x, s) => [false, [.../** @type {unknown[]} */ (s), x]]
 
+/** `Math.SQRT2`, which a FunctionalScript module does not name. @type {number} */
+const sqrt2 = 1.4142135623730951
+
+/** fdlibm's log2 halves a significand from here on. @type {number} */
+const halving = 1 + 0x6A09C / 0x10_0000
+
+/** Inputs around a power of two `x`: it, the next number up, the last below `2 * x`, and around the halving point. @type {(x: number) => readonly number[]} */
+const around = x => [x, x * (1 + 2 ** -52), x * (2 - 2 ** -52), x * 1.5, x * halving, x * (halving - 2 ** -52), x * sqrt2]
+
+/** That two numbers are the same, `NaN` and the sign of `0` too. @type {(x: number, y: number, name: string) => void} */
+const sameBits = (x, y, name) => assert(Object.is(x, y), name)
+
 export const proof = {
     // Math.log2 bit for bit with Node 26's (fdlibm): each binade's edges, near `1` and `sqrt(2)`, subnormals.
     log2: () => {
-        /** @type {(x: number, y: number, name: string) => void} */
-        const same = (x, y, name) => assert(Object.is(x, y), name)
-        const halving = 1 + 0x6A09C / 0x10_0000
-        /** @type {(x: number) => readonly number[]} */
-        const around = x => [x, x * (1 + 2 ** -52), x * (2 - 2 ** -52), x * 1.5, x * halving, x * (halving - 2 ** -52), x * Math.SQRT2]
         let x = 2 ** -1074
         while (x < Infinity) {
-            for (const y of around(x)) { same(mathLog2(y), Math.log2(y), String(y)) }
+            for (const y of around(x)) { sameBits(mathLog2(y), Math.log2(y), String(y)) }
             x = x * 2 ** 7
         }
         let d = 1
         while (d > 2 ** -60) {
-            for (const y of [1 + d, 1 - d / 2, Math.SQRT2 + d, Math.SQRT2 - d, 3 + d, 10 + d, 1000003 * d]) { same(mathLog2(y), Math.log2(y), String(y)) }
+            for (const y of [1 + d, 1 - d / 2, sqrt2 + d, sqrt2 - d, 3 + d, 10 + d, 1000003 * d]) { sameBits(mathLog2(y), Math.log2(y), String(y)) }
             d = d / 3
         }
-        for (const y of [0, -0, -1, Infinity, -Infinity, NaN, 1, 2, 0.5, 5e-324, 1.7976931348623157e308]) { same(mathLog2(y), Math.log2(y), String(y)) }
+        for (const y of [0, -0, -1, Infinity, -Infinity, NaN, 1, 2, 0.5, 5e-324, 1.7976931348623157e308]) { sameBits(mathLog2(y), Math.log2(y), String(y)) }
     },
     // `typeOf` is the `typeof` operator.
     typeOf: () => {
