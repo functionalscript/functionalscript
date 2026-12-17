@@ -178,7 +178,7 @@
 import { assertNotNullish } from '../../asserts/module.f.js'
 import { entry } from '../../types/object/entry/module.f.js'
 import { error, mapOk, ok, okList, okThen } from '../../types/result/module.f.js'
-import { typeOf } from '../check/module.f.js'
+import { prepare, typeOf } from '../check/module.f.js'
 import { any, array, builder, func, kinds, l0, object, string } from '../l0/module.f.js'
 import {
     add, bool, call, cast, codeOf, collect, constant, div, eq, equal, exact, f64, f64c, false_, field, float, fn, get, if_, le, let_, lit, loop, lt,
@@ -1585,7 +1585,7 @@ const outside = () => null
  *
  * @type {(context: _Context, capture: (b: BindingId) => Result<_Meaning, string>) => (entry: readonly [string, FastFunction, Signature]) => Result<readonly [string, Fn], string>}
  */
-const lowerFn = ({ functions, imports, constants, closureOf, functionOf, framed }, capture) => ([name, f, { params, result }]) => {
+const lowerFn = ({ functions, imports, constants, prepared, closureOf, functionOf, framed }, capture) => ([name, f, { params, result }]) => {
     /** @type {(message: string) => Result<never, string>} */
     const no = message => error(`${name}: ${message}`)
     if (f.rest !== null) { return no('a rest parameter is not in this slice') }
@@ -1604,7 +1604,7 @@ const lowerFn = ({ functions, imports, constants, closureOf, functionOf, framed 
         ...(f.self === null ? [] : [/** @type {const} */ ([f.self, functionOf(name, f)])]),
         ...captured[1],
     ]
-    const body = block(value, { ir: { name, locals: params, result, functions, imports, constants }, bindings, outer: outside, imported: outside, depth: 0, loops: [], inlining: [], building: [], module, closureOf, framed }, f.body, ['return'])
+    const body = block(value, { ir: { name, locals: params, result, functions, imports, constants, prepared }, bindings, outer: outside, imported: outside, depth: 0, loops: [], inlining: [], building: [], module, closureOf, framed }, f.body, ['return'])
     return body[0] === 'error' ? body : ok([name, fn(params, result, body[1])])
 }
 
@@ -1643,7 +1643,7 @@ const restOf = (how, args, p) => {
  *
  * @type {(context: _Context, module: (v: Value) => Result<_Meaning, string>) => (entry: readonly [FastFunction, _Closure]) => Result<readonly [string, Fn], string>}
  */
-const lowerClosure = ({ functions, imports, constants, closureOf, framed }, module) => ([f, c]) => {
+const lowerClosure = ({ functions, imports, constants, prepared, closureOf, framed }, module) => ([f, c]) => {
     const self = get('#self')
     const args = get('#args')
     const g = c.group
@@ -1676,7 +1676,7 @@ const lowerClosure = ({ functions, imports, constants, closureOf, framed }, modu
     ]
     /** @type {readonly Param[]} */
     const locals = [...params, ...(g === undefined ? [] : [/** @type {const} */ (['#group', array])]), ...names.map(k => /** @type {const} */ ([k, any])), ...(f.rest === null ? [] : [/** @type {const} */ ([restName, array])])]
-    const ir = { name: c.code, locals, result: any, functions, imports, constants }
+    const ir = { name: c.code, locals, result: any, functions, imports, constants, prepared }
     const depth = locals.length - params.length - (g === undefined ? 0 : 1)
     const body = block(value, { ir, bindings, outer: outside, imported: outside, depth, loops: [], inlining: [], building: [], module, closureOf, framed }, f.body, ['return'])
     if (body[0] === 'error') { return body }
@@ -1696,10 +1696,10 @@ const lowerClosure = ({ functions, imports, constants, closureOf, framed }, modu
  *
  * @type {(context: _Context, capture: (b: BindingId) => Result<_Meaning, string>, importOf: (v: Value) => _Import | null) => (name: string, v: Value) => Result<readonly [string, ConstantOf<Term>], string>}
  */
-const lowerConstant = ({ functions, imports, constants, closureOf }, capture, importOf) => (name, v) => {
+const lowerConstant = ({ functions, imports, constants, prepared, closureOf }, capture, importOf) => (name, v) => {
     /** @type {_Scope} */
     const scope = {
-        ir: { name, locals: [], functions, imports, constants },
+        ir: { name, locals: [], functions, imports, constants, prepared },
         bindings: [],
         outer: b => {
             const m = capture(b)
@@ -2067,7 +2067,9 @@ export const lower = (signatures, runtime = null) => ({ statements, exit }, impo
     const addConstant = (done, [b, v], k) => [...done, [b, lowerConstant({ ...ir, constants: [...sharedTypes, ...typesOf(done)] }, captureIn(done), importOf)(`#c${k}`, v)]]
     const done = defined.flatMap(([b, g]) => g[0] === 'constant' ? [/** @type {const} */ ([b, g[1]])] : []).reduce(addConstant, [])
     const capture = captureIn(done)
-    const context = { ...ir, constants: [...sharedTypes, ...typesOf(done)] }
+    const types = [...sharedTypes, ...typesOf(done)]
+    // The checker's view of the module, made once for each term that the functions' lowering types.
+    const context = { ...ir, constants: types, prepared: prepare(ir.functions, ir.imports, types) }
     const functions = okList(lowered.map(([key, f, s]) => lowerFn(context, capture)([key, f, s])))
     if (functions[0] === 'error') { return functions }
     const lowerOne = lowerClosure(context, moduleIn(done))
