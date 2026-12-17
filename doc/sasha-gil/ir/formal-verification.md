@@ -45,7 +45,8 @@ interop between FJS and an F* subset.
    parts that have stopped moving.
 5. **Verifying FJS programs is much more within reach than verifying the
    compiler.** FJS is pure and immutable, the setting of ACL2, Stainless
-   and Liquid Haskell. Specs written as FJS functions in JSDoc can be run
+   and Liquid Haskell. Bend 2 shows the workflow: laws people own,
+   proofs AI assistants write, a gate in CI. Specs written as FJS functions in JSDoc can be run
    as contracts at once, and later proved by translation to Lean 4 (or
    Why3/Dafny) or by our own SMT-based verifier. A pilot costs months,
    not years.
@@ -292,6 +293,61 @@ is a refinement), strings are UTF-16 code units, own-key order, bigints
 | Erasure: ghost code exists only for proofs | F*, Dafny, Verus | ghost functions and fields marked in JSDoc, removed by the compiler |
 | Bit-vector decision procedures | Z3, cvc5, Lean's `bv_decide` | NaN box encodings, `fjs/crypto` (sha2, secp), bit sets: fully automatic proofs |
 
+### Bend 2: laws and proofs as a gate for AI-written code
+
+Bend 2 (bendlang/bend, by Victor Taelin and the Higher Order Company,
+Apache 2.0; read at its main of 2026-12-16) is a new language, unrelated
+in design to Bend 1 and its interaction-combinator runtime HVM2. It is
+the closest existing system to what this section asks for, and its
+workflow fits how this repository is already developed, by AI
+assistants under human review.
+
+- **Laws and proofs in separate files.** `LAWS.bend` states the rules
+  that the program must never break (`law sorted: for xs ... {...}`):
+  the human writes or approves them, and the AI does not touch them.
+  `PROOF.bend` proves each law with a definition of the same name: the
+  AI writes it together with the code. `bend PROOF.bend` is the gate
+  before a commit. Their phrase is "`LAWS.bend` is `AGENTS.md` backed by
+  proof".
+- **Proofs are ordinary definitions.** A dependent type theory (BendTT)
+  where a theorem is a type and a proof is a terminating function; no
+  SMT, no tactics, no proof search. The checker is fast (under a second
+  where other provers take minutes, by their benchmarks).
+- **A small proven kernel.** The kernel, with its consistency argument,
+  is `bend2/bendtt.lean` (169 KB, 227 theorems); `--verdict` runs that
+  kernel. The compiler around it (about 450 KB of TypeScript, by their
+  account 99% AI-written) is not proven, and neither is the translation
+  into the kernel. They state the trust boundary plainly: laws are
+  proven about Bend's semantics, and backends (C, CUDA, Metal,
+  JavaScript) may still differ, for example in F32 NaN.
+- **Quantities: erased, affine and data.** Every binder says whether a
+  value is erased (types and proofs), used at most once, or plain data.
+  Erasure is F*'s ghost code; affinity is close to our IR's ownership,
+  and it is also what makes Bend's compiled code fast and parallel.
+- **Termination by structure.** A recursive call must be on smaller
+  arguments; `@unsafe` turns the check off and the proof report then
+  names every unchecked definition.
+- **Limits that mirror ours.** Numbers are Nat, U32 and F32, and F32 is
+  axiomatic: nothing about floating point can be proven. FJS's `number`
+  meets the same wall; integer refinements are the way around it.
+
+What to take:
+
+1. **The workflow, whatever the prover.** A laws file per module (or
+   project) that people own, proofs that assistants write, and one gate
+   command in CI. With FJS it could be `LAWS.f.js` of spec functions and
+   proofs in the prover the pilot picks. This is the strongest idea here
+   for us, and it needs no new technology.
+2. **A small trusted kernel, the rest checked by it.** If we ever build
+   our own verifier (P-D or P-F), the part that must be right is the
+   kernel; the translation into it is tested, as Bend does.
+3. **Quantities as one mechanism** for erased specs, owned values and
+   plain data, shared with the IR's ownership.
+
+What not to take: Bend's language itself. FJS is a JavaScript subset;
+dependent types and proof terms do not fit JS syntax or `tsc` types, so
+a Bend-like FJS would need a type theory over FJS terms of its own.
+
 ### What an annotation could look like
 
 Only as an illustration; the syntax is a decision (P1 below). The rule
@@ -327,6 +383,7 @@ predicate.
 | P-C Translation to Why3 or Dafny | the same subset → WhyML (several SMT provers) or Dafny | automatic for most first-order specs; mature | another language's semantics in between; Dafny's own compilers are not used | 2–4 months |
 | P-D Our own verifier: verification conditions to SMT-LIB | written in FJS over normalized FAST, the way Stainless and esverify work: unfold functions, generate VCs, call Z3 or cvc5 | annotations and errors in FJS terms; no second language; the checker can share code with `fjs/ir/check` | the most work; a solver is an external tool | 6–12 months |
 | P-E Liquid types for FJS | refinement inference over the JSDoc types (Liquid Haskell, Refined TypeScript) | least annotation burden: invariants are inferred | research-grade; dynamic kinds complicate it | 9–18 months |
+| P-F Bend-style kernel | our own small type theory over FJS terms (quantities, laws as types, proofs as FJS functions), its kernel formalized in Lean as Bend's is | proofs in FJS itself; one mechanism with the IR's ownership | designing a type theory; no automation unless added | 12–24 months |
 
 The translation options (B, C) and the compiler share one need: a
 written semantics of the FJS core (E2 above). The model of `JsValue`
@@ -359,13 +416,15 @@ executable specs (P-A) come first.
 1. Decide the annotation format (P1), keeping specs as FJS functions.
 2. P-A first: contracts in a debug build and spec-driven property tests.
    They use the same annotations and pay off immediately.
-3. A pilot of P-B (Lean 4) on two small targets with different shapes:
+3. Organize it as Bend does: laws that people own, proofs that
+   assistants write, one gate command in CI.
+4. A pilot of P-B (Lean 4) on two small targets with different shapes:
    one bit-level (a NaN box encode/decode pair) and one structural (a
    `fjs/types` container). The pilot shows the annotation burden and how
    much the automation does.
-4. Decide between P-B, P-C and P-D by the pilot. P-D is the long-run
-   home if verification becomes part of the language's workflow, as
-   Dafny's and Stainless's are.
+5. Decide between P-B, P-C, P-D and P-F by the pilot. P-D or P-F is the
+   long-run home if verification becomes part of the language's
+   workflow, as it is for Dafny, Stainless and Bend.
 
 ## F* as a tool
 
@@ -471,6 +530,8 @@ for that.
   (P-A). Recommend yes.
 - **P3** Prover for the pilot: Lean 4 (recommended), Why3, Dafny, or
   our own VC generator straight away.
+- **P4** Adopt the laws/proofs split and a CI gate (Bend's workflow)
+  for verified modules. Recommend yes, with the pilot.
 - **F4** Whether to take F* in as a tool: X1–X4 above. Recommend not
   now; X3 only if a concrete need appears.
 
@@ -496,6 +557,7 @@ for that.
 - V. Kuncak et al., Stainless ([Pure Scala](https://epfl-lara.github.io/stainless/purescala.html)); K. R. M. Leino, Dafny; J.-C. Filliâtre, A. Paskevich, Why3.
 - C. Schuster, [esverify](https://github.com/levjj/esverify): verification of a JS subset with `requires`/`ensures` and SMT.
 - N. Swamy et al., *Verifying Higher-order Programs with the Dijkstra Monad*, PLDI 2013 (JS* by translation into F*).
+- V. Taelin et al., [Bend 2](https://github.com/bendlang/bend): BendTT (affine dependent type theory) and BendRT papers in its `paper/`, kernel in `bend2/bendtt.lean`.
 - J. Fragoso Santos et al., JaVerT (POPL 2018); Gillian (PLDI 2020).
 - C. Fournet, N. Swamy et al., *Fully Abstract Compilation to JavaScript*, POPL 2013.
 - J. Protzenko et al., *Formally Verified Cryptographic Web Applications in WebAssembly*, IEEE S&P 2019; [KaRaMeL](https://github.com/FStarLang/karamel); [F*](https://github.com/FStarLang/FStar).
