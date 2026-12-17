@@ -6,7 +6,6 @@
 
 import type { Kind } from '../../../wasm/runtime/l0/types.ts'
 import type { StringEmit } from '../../runtime/string/types.ts'
-import type { Host as NativeHost } from '../../native/host/types.ts'
 
 /** The String module's emit policy, as the hosts take it. */
 export type { StringEmit }
@@ -153,7 +152,7 @@ export type ContractImports = Pick<Imports, 'memory' | 'table' | 'data_base' | '
  * imports are only {@link ContractImports}, so that a module importing any
  * other row fails to instantiate on it.
  */
-export type ContractHost = Omit<Counting, 'imports'> & { readonly imports: ContractImports }
+export type ContractHost = Omit<Counting, 'imports' | 'made'> & { readonly imports: ContractImports }
 
 /** The bits of a value that a box of its own holds, or `null`, with no cell made. */
 export type ShortBits = (value: unknown) => bigint | null
@@ -169,21 +168,8 @@ export type Counting = {
     readonly drop: (b: bigint) => void
     /** The NaN boxes of the first values, in their order. */
     readonly first: readonly bigint[]
-    /**
-     * The `fjs:l1-native` imports of a host that has its own, as NaNVM
-     * does; a host without them gets the [JavaScript
-     * rows](../../native/host/module.mjs) over its cells.
-     */
-    readonly native?: NativeHost
     readonly has_thrown: () => 0 | 1
     readonly thrown: () => bigint
-    /**
-     * What a trap with nothing thrown said, of a host whose imports trap
-     * in WebAssembly, as NaNVM's do: the text of `e`, the engine's error,
-     * where the host kept it, and `e` where it did not. A host whose
-     * imports throw their reasons to JavaScript has none.
-     */
-    readonly trap?: (e: unknown) => unknown
     readonly recover: () => readonly (readonly [handle: bigint, count: number])[]
     /**
      * A value that the caller holds (an owner from {@link own} or
@@ -216,15 +202,19 @@ export type Counting = {
      */
     readonly short?: ShortBits
     /**
-     * The box of `value` as NaNVM's own rows answer it, where it differs
-     * from {@link own}'s: the counting host makes a bigint that enters the
-     * program short where it fits, and one that NaNVM answers a cell.
+     * Test host only: a cell of the host's for `value` (a long string or
+     * bigint, an array or an object: kinds 4-7), even of a bigint that
+     * {@link own} would make short, for witnesses that a program refuses
+     * such a value. The contract host has none (S3): no JavaScript caller
+     * of it can make a cell of kinds 4-7.
      */
     readonly made?: (value: unknown) => bigint
     /**
-     * Keep a FunctionalScript throw the way `Functions.call` does when a
-     * JavaScript function throws: the host then answers `1` from
-     * `has_thrown` after the import traps.
+     * Records `value` as the thrown value, the way the host records a
+     * throw of a JavaScript function that a program called: `has_thrown`
+     * then answers `1` and `thrown` the value. A JavaScript caller that
+     * stands between a program and a throw uses it, as the IR heap's
+     * [bracket](../../runtime/heap/bracket.mjs) does.
      */
     readonly fail: (value: unknown) => void
     readonly keep: () => void

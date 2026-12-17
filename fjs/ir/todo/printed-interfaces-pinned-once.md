@@ -31,7 +31,7 @@ About forty lines, four times at `a9b9893`. None of the four cases is about
 them: `loops` proves how a loop prints, `records` how a record does.
 
 The interfaces are where the IR is growing — the
-[no-Rust roadmap](./no-rust.md) adds and removes L0 functions step by
+[no-Rust roadmap](../../../doc/sasha-gil/ir/no-rust.md) adds and removes L0 functions step by
 step, and [containers](./heap-containers.md) is changing `Containers` now.
 Each such change edits the same lines in every expectation that happens to
 print a module importing the interface, and a reviewer reads four identical

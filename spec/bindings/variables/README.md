@@ -106,11 +106,10 @@ declaration, such as `[a, b] = values;`, remains a separate language extension.
   itself, `let f = n => n ? f(n - 1) : 0;`, as a `const`'s does, the name
   a capture the rule refuses the moment the variable is assigned anywhere.
 - **The scope is the block.** `let` is not hoisted and has no `var`:
-  `var` is refused ([`var`](../var/README.md)). A module's `let` is a
+  `var` is refused. A module's `let` is a
   variable of the module, which is a function
   ([module structure](../../modules/README.md)), under every rule above;
-  an export is a `const`, so `export let` is refused
-  ([`export let`](../../modules/export-let/README.md)). A loop can step several
+  an export is a `const`, so `export let` is refused. A loop can step several
   variables, at module level as well as in a function body
   ([loops](../../control-flow/loops/README.md)).
 
