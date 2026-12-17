@@ -1,6 +1,8 @@
 use core::marker::PhantomData;
 
-// Now every type is a subset
+// Now every type is a subset, which allow to make transmute a pointer to array and objects.
+// Other types (String, Object, Array, value types, etc. also can be seen as subtype).
+//
 // |          |       | Drop |Comment |
 // |----------|-------|------|--------|
 // | SAny     | 0     |      |        |
