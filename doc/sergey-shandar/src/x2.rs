@@ -72,6 +72,14 @@ impl SAny {
     const fn vany(self) -> VAny<'static> {
         VAny(self.0, PhantomData)
     }
+    const fn ascii<const N: usize>(x: &[u8; N]) -> Self {
+        Self(Internal {
+            own: Ownership::StaticRef,
+            index: 0,
+            len: N as u32,
+            ptr: x.as_ptr() as *const DAny,
+        })
+    }
 }
 
 unsafe impl Sync for SAny {}
@@ -82,14 +90,14 @@ unsafe impl Sync for SAny {}
 struct DAny(Internal);
 
 impl DAny {
-    const fn vany<'a>(&'a self) -> VAny<'a> {
+    fn vany_ref<'a>(&'a self) -> VAny<'a> {
         let mut x = self.0;
         if x.own == Ownership::Own {
             x.own = Ownership::LocalRef
         }
         VAny(x, PhantomData)
     }
-    const fn vany<'a>(self) -> VAny<'a> {
+    fn vany<'a>(self) -> VAny<'a> {
         VAny(self.0, PhantomData) // make sure no `self.Drop` is called
     }
 }
@@ -120,7 +128,7 @@ struct EAny<'a>(Internal, PhantomData<&'a u8>);
 struct VAny<'a>(Internal, PhantomData<&'a u8>);
 
 impl<'a> VAny<'a> {
-    const fn dany(self) -> DAny {
+    fn dany(self) -> DAny {
         let mut x = self.0; // make sure no `self.drop()` is called!
         if x.own == Ownership::LocalRef {
             x.own = Ownership::Own;
@@ -128,7 +136,7 @@ impl<'a> VAny<'a> {
         }
         DAny(x)
     }
-    const fn dany(&self) -> DAny {
+    fn dany_ref(&self) -> DAny {
         let mut x = self.0;
         if x.own == Ownership::LocalRef {
             x.own = Ownership::Own;
@@ -140,7 +148,11 @@ impl<'a> VAny<'a> {
     }
 }
 
+//
 
+// static X: [u8;10] = *b"0123456789";
+
+static L: SAny = SAny::ascii(b"0123456789");
 
 #[cfg(test)]
 mod tests {
