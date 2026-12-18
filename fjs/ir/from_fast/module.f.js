@@ -1816,11 +1816,13 @@ const untyped = f => signature(f.parameters.map((_, k) => /** @type {const} */ (
 /**
  * The lifted code of each closure that the terms of a program reach, by
  * the names in `todo`, themselves or through the code of others, in the
- * order that they are reached.
+ * order that they are reached. A closure that `prior` holds, lowered by an
+ * earlier round, is taken from it rather than lowered again: lowering one
+ * reads nothing that a round changes.
  *
- * @type {(lowerClosure: (entry: readonly [FastFunction, _Closure]) => Result<readonly [string, Fn], string>, closures: readonly (readonly [FastFunction, _Closure])[], todo: readonly string[]) => Result<readonly (readonly [string, Fn])[], string>}
+ * @type {(lowerClosure: (entry: readonly [FastFunction, _Closure]) => Result<readonly [string, Fn], string>, closures: readonly (readonly [FastFunction, _Closure])[], todo: readonly string[], prior: readonly (readonly [string, Fn])[]) => Result<readonly (readonly [string, Fn])[], string>}
  */
-const madeClosures = (lowerClosure, closures, todo) => {
+const madeClosures = (lowerClosure, closures, todo, prior) => {
     let left = todo
     /** @type {readonly (readonly [string, Fn])[]} */
     let made = []
@@ -1829,7 +1831,8 @@ const madeClosures = (lowerClosure, closures, todo) => {
         left = rest
         const c = closures.find(([, { code }]) => code === name)
         if (c !== undefined && !made.some(([k]) => k === name)) {
-            const lowered = lowerClosure(c)
+            const earlier = prior.find(([k]) => k === name)
+            const lowered = earlier !== undefined ? ok(earlier) : lowerClosure(c)
             if (lowered[0] === 'error') { return lowered }
             made = [...made, lowered[1]]
             left = [...left, ...uses(lowered[1][1].body)]
@@ -2042,7 +2045,7 @@ export const lower = (signatures, runtime = null) => ({ statements, exit }, impo
         const used = [...reached.flatMap(([, f]) => uses(f.body)), ...kept.flatMap(([, c]) => uses(c.value))]
         const wanted = okList(helpers.filter(([k]) => used.includes(k) && !before.some(([h]) => h === k)).map(([key, f, s]) => lowerFn(context, capture)([key, f, s])))
         if (wanted[0] === 'error') { return wanted }
-        const next = madeClosures(lowerOne, closures, used)
+        const next = madeClosures(lowerOne, closures, used, made)
         if (next[0] === 'error') { return next }
         growing = next[1].length > made.length || wanted[1].length > 0
         made = next[1]
