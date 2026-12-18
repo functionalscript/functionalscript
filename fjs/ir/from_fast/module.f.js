@@ -559,6 +559,9 @@ const buildObjectOf = (lowerValue, scope, vs) => {
     })
 }
 
+/** D1's answer where the rules without D1 decide alone: no literal must be an object. @type {() => 'product'} */
+const noObjects = () => 'product'
+
 /**
  * `buildArray(n, s, next, at)` of the L0 view
  * ([L0 design §22](../../../doc/sasha-gil/wasm/l0-design.md#22-building-in-one-pass)):
@@ -1974,12 +1977,17 @@ const lowerAvoiding = (signatures, runtime, avoided) => ({ statements, exit }, i
     const types = [...sharedTypes, ...typesOf(done)]
     // The checker's view for every term that the functions' lowering types.
     const context = { ...ir, constants: types, prepared: prepare(ir.functions, ir.imports, types, modular) }
-    // D1's relaxed decisions first, which keep more products; a unit that the lowering refuses so takes the strict ones.
+    // D1's relaxed decisions first, which keep more products; a unit that the lowering refuses so takes the strict ones,
+    // and one that refuses those the rules without D1, which D1 only adds objects to: an object that another unit's
+    // context asks of a literal may take a type away from this unit's (a field's f64 read as `any`).
     const relaxedContext = represented === null ? context : { ...context, represent: represented.relaxed }
+    const legacyContext = represented === null ? context : { ...context, represent: noObjects }
     /** @type {(lowering: (c: typeof context) => Result<readonly [string, Fn], string>) => Result<readonly [string, Fn], string>} */
     const firstOk = lowering => {
         const r = lowering(relaxedContext)
-        return r[0] === 'ok' ? r : lowering(context)
+        if (r[0] === 'ok') { return r }
+        const s = lowering(context)
+        return s[0] === 'ok' ? s : lowering(legacyContext)
     }
     /** A function that an earlier lowering made, where `reuse` keeps it, else lowered again. @type {(name: string, again: () => Result<readonly [string, Fn], string>) => Result<readonly [string, Fn], string>} */
     const reused = (name, again) => {

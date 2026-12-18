@@ -1095,6 +1095,14 @@ export const proof = {
         const framed = 'export const f = a => { const r = { x: 1 }; const g = () => r.x; return g() }'
         assertEq(assertError(over(typed, framed, programRuntime)), 'f: the body is any, not f64')
         assertEq(assertError(over(typed, framed, withoutD1)), 'f: the body is any, not f64')
+        // A literal that another unit's context makes an object (`g`'s array) keeps its product in a unit that the
+        // decisions refuse (`f`'s typed field read): that unit falls back to the rules without D1, as with no D1.
+        {
+            const shared = 'const t = () => ({ x: 1 })\nexport const f = () => t().x\nexport const g = () => [t()]'
+            const both = /** @type {const} */ ({ f: signature([], f64) })
+            assertOk(over(both, shared, programRuntime))
+            assertOk(over(both, shared, withoutD1))
+        }
     },
     // A record that a program boxes is the object that its literal is: a constant's, nested records too, built once
     // where an inlined function boxes its argument twice; a record of a field that is no pure value is refused.

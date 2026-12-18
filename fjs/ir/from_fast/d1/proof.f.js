@@ -222,6 +222,7 @@ export const proof = {
         ["const g = (x, y) => y\nexport const f = a => g({ x: 1 })", ["product"]],
         ["export const f = a => {\n const k = { x: 1 }\n return (() => k.x)()\n}", ["product"]],
         ["export const f = a => {\n let i = 0\n while (true) { if (i > a) { break }\n i = i + 1 }\n return { x: i }.x\n}", ["product"]],
+        ["export const f = (a, b) => {\n let o = { x: 1 }\n if (a) {\n if (b) { return 0 }\n o = { x: 2 }\n }\n return o.x\n}", ["product","product"]],
         ["export const f = a => {\n const g = () => ({ x: a })\n return g\n}", ["object (result-boundary)"]],
         ["const g = o => o\nexport const f = a => [g, g({ x: 1 }).x]", ["object (call-arg-boundary:direct)"]],
         ["export const f = a => { throw { x: 1 } }", ["object (throw:direct)"]],
