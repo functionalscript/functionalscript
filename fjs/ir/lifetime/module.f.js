@@ -110,8 +110,15 @@ const counted = (env, t) => t[0] === 'sealed' && !isCopy(defOf(env, t), t)
 /** Whether a value of a type holds a counted value: it is one, or a product with a field that holds one. @type {(env: _Env, t: Type) => boolean} */
 const holds = (env, t) => counted(env, t) || (t[0] === 'product' && t[1].some(([, x]) => holds(env, x)))
 
-/** Whether a term is a value already, so that naming it changes no order of evaluation: a local, a literal, a constant or a field of such a value. @type {(t: Typed) => boolean} */
-const isSimple = ([, t]) => t[0] === 'get' || t[0] === 'lit' || t[0] === 'constant' || t[0] === 'code' || (t[0] === 'field' && isSimple(t[1]))
+/**
+ * Whether a term is a value already, so that naming it changes no order of evaluation: a local, a literal, a
+ * constant that the module does not guard, a function's code or a field of such a value. A guarded constant's
+ * read may trap before `init` evaluates it, so it keeps its place among the terms around it.
+ *
+ * @type {(env: _Env, x: Typed) => boolean}
+ */
+const isSimple = (env, [, t]) => t[0] === 'get' || t[0] === 'lit' || t[0] === 'code' || (t[0] === 'field' && isSimple(env, t[1]))
+    || (t[0] === 'constant' && !(t[1] === 'self' && env.guarded.includes(t[2])))
 
 /**
  * Whether a term may complete. A term of type `never` does not, and the
@@ -273,7 +280,7 @@ const settle = (env, type, parts, last, n, make) => {
     const [names, n1] = parts.reduce(
         /** @type {(acc: readonly [readonly (string | null)[], number], x: Typed, k: number) => readonly [readonly (string | null)[], number]} */
         ([done, m], x, k) => {
-            if (k > last || isSimple(inner(x))) { return [[...done, null], m] }
+            if (k > last || isSimple(env, inner(x))) { return [[...done, null], m] }
             const [y, m1] = fresh(env.taken, m)
             return [[...done, y], m1]
         },
@@ -306,7 +313,7 @@ const later = (a, b) => a > b ? a : b
  */
 const namedCall = (env, type, module, name, args, n) => {
     const { params } = signatureOf(env, module, name)
-    const lent = args.map((x, k) => !isOwn(params[Number(k)]) && counted(env, x[0]) && !isSimple(x))
+    const lent = args.map((x, k) => !isOwn(params[Number(k)]) && counted(env, x[0]) && !isSimple(env, x))
     return settle(env, type, args, later(lent.lastIndexOf(true), lastLeaving(args)), n, xs => ['call', module, name, xs])
 }
 
@@ -339,7 +346,7 @@ const named = (env, typed, n) => {
             assert(of[0] === 'code', of)
             // The callee first, then the arguments, as the checker and the emitter do.
             const [parts, n1] = each([t[1], ...t[2]], n)
-            const lent = t[2].map((x, k) => of[1][Number(k)][0] !== 'own' && counted(env, x[0]) && !isSimple(x))
+            const lent = t[2].map((x, k) => of[1][Number(k)][0] !== 'own' && counted(env, x[0]) && !isSimple(env, x))
             const arg = lent.lastIndexOf(true)
             return settle(env, type, parts, later(arg < 0 ? -1 : arg + 1, lastLeaving(parts)), n1,
                 xs => ['call_ref', xs[0], xs.slice(1)])
@@ -360,7 +367,7 @@ const named = (env, typed, n) => {
             const [[e, ...bodies], n1] = each([t[1], ...t[2].map(([, , body]) => body)], n)
             /** @type {readonly TypedArm[]} */
             const arms = t[2].map(([variants, binder, , written], k) => [variants, binder, bodies[Number(k)], written])
-            if (!counted(env, e[0]) || isSimple(e)) { return [[type, ['match', e, arms]], n1] }
+            if (!counted(env, e[0]) || isSimple(env, e)) { return [[type, ['match', e, arms]], n1] }
             const [y, n2] = fresh(env.taken, n1)
             return [[type, ['let', y, e, [type, ['match', [e[0], ['get', y]], arms]]]], n2]
         }
@@ -711,16 +718,16 @@ const go = (env, typed, mode, owned, live, n) => {
  * from its `own` parameters of a sealed type, which it owns, and what is
  * left of them dropped after the body's value.
  *
- * @type {(functions: OrderedMap<Signature>, imports: OrderedMap<Interface>, own: string | null) => (entry: readonly [string, FunctionOf<Typed>]) => Result<readonly [string, FunctionOf<Term>], string>}
+ * @type {(functions: OrderedMap<Signature>, imports: OrderedMap<Interface>, own: string | null, guarded: readonly string[]) => (entry: readonly [string, FunctionOf<Typed>]) => Result<readonly [string, FunctionOf<Term>], string>}
  */
-const lifetimeFn = (functions, imports, own) => ([fn, { params, result, body, inline, counts, slot, root, extractsCodeUnits }]) => {
+const lifetimeFn = (functions, imports, own, guarded) => ([fn, { params, result, body, inline, counts, slot, root, extractsCodeUnits }]) => {
     /** @type {readonly (readonly [string, _Local])[]} */
     const locals = params.map(p => {
         const [k, t] = p
         return [k, t[0] !== 'sealed' || isCopy(defIn(imports, t), t) ? ['plain'] : isOwn(p) ? ['own', t] : ['borrow']]
     })
     /** @type {_Env} */
-    const env = { fn, functions, imports, own, taken: [...params.map(([k]) => k), ...bound(body)], locals: fromEntries(locals), frames: [['return', nothing, ['return']]] }
+    const env = { fn, functions, imports, own, guarded, taken: [...params.map(([k]) => k), ...bound(body)], locals: fromEntries(locals), frames: [['return', nothing, ['return']]] }
     const [plain, n] = named(env, body, 0)
     const r = go(env, plain, 'take', locals.flatMap(([k, l]) => l[0] === 'own' ? [k] : []), nothing, n)
     if (r[0] === 'error') { return r }
@@ -750,11 +757,11 @@ const lifetimeFn = (functions, imports, own) => ([fn, { params, result, body, in
  * A constant's owned stage: its temporaries named, then its term written
  * from no owned local, so that the constant owns its value.
  *
- * @type {(functions: OrderedMap<Signature>, imports: OrderedMap<Interface>, own: string | null) => (entry: readonly [string, ConstantOf<Typed>]) => Result<readonly [string, ConstantOf<Term>], string>}
+ * @type {(functions: OrderedMap<Signature>, imports: OrderedMap<Interface>, own: string | null, late: readonly string[]) => (entry: readonly [string, ConstantOf<Typed>]) => Result<readonly [string, ConstantOf<Term>], string>}
  */
-const lifetimeConstant = (functions, imports, own) => ([fn, { type, value, guarded }]) => {
+const lifetimeConstant = (functions, imports, own, late) => ([fn, { type, value, guarded }]) => {
     /** @type {_Env} */
-    const env = { fn, functions, imports, own, taken: bound(value), locals: empty, frames: [] }
+    const env = { fn, functions, imports, own, guarded: late, taken: bound(value), locals: empty, frames: [] }
     const [plain, n] = named(env, value, 0)
     const r = go(env, plain, 'take', nothing, nothing, n)
     return r[0] === 'error' ? r : ok([fn, { type, value: r[1].term, ...(guarded === true ? { guarded } : {}) }])
@@ -775,8 +782,9 @@ export const lifetime = m => {
     if (typed[0] === 'error') { return typed }
     const functions = fromEntries(m.functions)
     const imports = fromEntries(interfacesOf(m))
-    const constants = okList(typed[1].constants.map(lifetimeConstant(functions, imports, definedBy(m))))
+    const late = typed[1].constants.flatMap(([k, c]) => c.guarded === true ? [k] : [])
+    const constants = okList(typed[1].constants.map(lifetimeConstant(functions, imports, definedBy(m), late)))
     if (constants[0] === 'error') { return constants }
-    const written = okList(typed[1].functions.map(lifetimeFn(functions, imports, definedBy(m))))
+    const written = okList(typed[1].functions.map(lifetimeFn(functions, imports, definedBy(m), late)))
     return written[0] === 'error' ? written : ok({ imports: m.imports, ...(m.defines === undefined ? {} : { defines: m.defines }), constants: constants[1], functions: written[1], exports: m.exports })
 }
