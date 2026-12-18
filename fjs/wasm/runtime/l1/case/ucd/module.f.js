@@ -180,6 +180,15 @@ export const versionOf = text => {
     return name.split('.txt', 1).join('')
 }
 
+/** The items of runs, four each. @type {(runs: readonly Run[]) => readonly string[]} */
+const runItems = runs => runs.flatMap(([a, b, d, by]) => [hex(a), hex(b), decimal(d), String(by)])
+
+/** The maps to more than one code point. @type {(maps: readonly Map1[]) => readonly Map1[]} */
+const specials = maps => maps.filter(([, m]) => m.length !== 1)
+
+/** The items of ranges, two each. @type {(rs: readonly (readonly [number, number])[]) => readonly string[]} */
+const rangeItems = rs => rs.flatMap(([a, b]) => [hex(a), hex(b)])
+
 /**
  * The text of the tables, from the text of each of the {@link sources}.
  *
@@ -189,12 +198,6 @@ export const tablesText = (unicodeData, specialCasing, derived) => {
     const version = versionOf(specialCasing)
     const upper = fullMaps(unicodeData, specialCasing, 12, 3)
     const lower = fullMaps(unicodeData, specialCasing, 13, 1)
-    /** @type {(runs: readonly Run[]) => readonly string[]} */
-    const runItems = runs => runs.flatMap(([a, b, d, by]) => [hex(a), hex(b), decimal(d), String(by)])
-    /** @type {(maps: readonly Map1[]) => readonly Map1[]} */
-    const specials = maps => maps.filter(([, m]) => m.length !== 1)
-    /** @type {(rs: readonly (readonly [number, number])[]) => readonly string[]} */
-    const rangeItems = rs => rs.flatMap(([a, b]) => [hex(a), hex(b)])
     return [
         '/**',
         ` * The case maps of Unicode ${version} that L1's \`toUpperCase\` and \`toLowerCase\``,
@@ -258,7 +261,8 @@ const texts = foldStep(pureOk(sources), /** @type {readonly string[]} */ ([]), n
  *
  * @type {NodeProgram}
  */
-export const main = _options => resultStep(
-    step(texts, ([unicodeData, specialCasing, derived]) =>
-        writeFiles([[path, tablesText(String(unicodeData), String(specialCasing), String(derived))]])),
-    r => r[0] === 'ok' ? pureOk(0) : errorExit(typeof r[1] === 'string' ? r[1] : errorMessage(r[1])))
+export const main = _options => {
+    const written = step(texts, ([unicodeData, specialCasing, derived]) =>
+        writeFiles([[path, tablesText(String(unicodeData), String(specialCasing), String(derived))]]))
+    return resultStep(written, r => r[0] === 'ok' ? pureOk(0) : errorExit(typeof r[1] === 'string' ? r[1] : errorMessage(r[1])))
+}
