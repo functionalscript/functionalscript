@@ -33,6 +33,7 @@ export const error = /** @type {const} */ ({
     bigintTooLarge: 'RangeError: Maximum BigInt size exceeded',
     negativeExponent: 'RangeError: Exponent must be non-negative',
     inexactPower: 'RangeError: a power of numbers that is not exact is not in this slice',
+    invalidIndex: 'RangeError: Invalid index',
     numberToBigint: 'RangeError: The number cannot be converted to a BigInt because it is not an integer',
     stringToBigint: 'SyntaxError: Cannot convert string to a BigInt',
     inNotAnObject: 'in: not an object',

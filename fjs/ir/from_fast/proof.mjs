@@ -62,7 +62,9 @@ import { emit } from '../wasm/module.f.js'
 import { assert, assertEq, assertOk, assertStructurallySame } from '../../asserts/module.f.js'
 import {
     add, at as l1At, bigInt, bitwiseAnd, bitwiseNot, bitwiseOr, bitwiseXor, shiftLeft, unsignedShiftRight, call as l1Call, charCodeAt, entry as l1Entry, every, filter, hasEntry as l1HasEntry,
-    mapMethod, flatMapMethod, someMethod, findMethod, findIndexMethod, findLastMethod, findLastIndexMethod, reduceMethod, reduceRightMethod, inOperator, refMapRead, refMapWrite, requireObjectCoercible,
+    mapMethod, flatMapMethod, someMethod, findMethod, findIndexMethod, findLastMethod, findLastIndexMethod, reduceMethod, reduceRightMethod,
+    includesMethod, indexOfMethod, lastIndexOfMethod, sliceMethod, concatMethod, joinMethod, flatMethod, withMethod, toReversedMethod, toSplicedMethod, charAtMethod, codePointAtMethod, substringMethod, startsWithMethod, endsWithMethod,
+    inOperator, refMapRead, refMapWrite, requireObjectCoercible,
     objectKeys, objectValues, objectEntries, objectFromEntries, objectIs, numberIsFinite, numberIsNaN, numberIsInteger,
     numberIsSafeInteger, mathAbs, mathClz32, mathImul, mathLog2, mathSqrt, mathTrunc, mathFloor, mathCeil, mathMax, mathMin, fromCharCode, tryFold, toIntegerOrInfinity, divide, functionText, get as l1GetFn, greaterThan, greaterThanOrEqual, lessThan, lessThanOrEqual,
     exponentiate, multiply, negate, number, objectSpread, remainder, shiftRight, strictEquals, stringEquals, stringIndex, stringLess, subtract, toBoolean,
@@ -1838,7 +1840,8 @@ export const proof = {
             at: boxed(l1At),
             every: boxed(every),
             filter: boxed(filter),
-            ...Object.fromEntries(/** @type {const} */ ([mapMethod, flatMapMethod, someMethod, findMethod, findIndexMethod, findLastMethod, findLastIndexMethod, reduceMethod, reduceRightMethod]).map(m => [m.name, boxed(m)])),
+            ...Object.fromEntries(/** @type {const} */ ([mapMethod, flatMapMethod, someMethod, findMethod, findIndexMethod, findLastMethod, findLastIndexMethod, reduceMethod, reduceRightMethod,
+                includesMethod, indexOfMethod, lastIndexOfMethod, sliceMethod, concatMethod, joinMethod, flatMethod, withMethod, toReversedMethod, toSplicedMethod, charAtMethod, codePointAtMethod, substringMethod, startsWithMethod, endsWithMethod]).map(m => [m.name, boxed(m)])),
             entry: boxed(l1Entry),
             hasEntry: plain(l1HasEntry),
             refMapRead: boxed(refMapRead),
@@ -1937,6 +1940,10 @@ export const proof = {
             // The member functions take the array of the arguments: none, a callback, and a callback with an initial value.
             ...Object.fromEntries(['map', 'flatMap', 'some', 'find', 'findIndex', 'findLast', 'findLastIndex', 'reduce', 'reduceRight'].map(k => [
                 `${k}Method`, two(lists, [[], ...callbacks.map(c => [c]), ...callbacks.map(c => [c, 0])]),
+            ])),
+            // The member functions without a callback: arrays, strings and the other kinds, with positions and searches.
+            ...Object.fromEntries(['includes', 'indexOf', 'lastIndexOf', 'slice', 'concat', 'join', 'flat', 'with', 'toReversed', 'toSpliced', 'charAt', 'codePointAt', 'substring', 'startsWith', 'endsWith'].map(k => [
+                `${k}Method`, two([...lists, 'abcab', 'a\u{1F600}b'], [[], [undefined], ['a'], ['b', 1], [1, -1], [-2, undefined], [0, 1, 'x'], [NaN, Infinity], [[2]]]),
             ])),
             entry: two(values, keys),
             hasEntry: two(values, keys),

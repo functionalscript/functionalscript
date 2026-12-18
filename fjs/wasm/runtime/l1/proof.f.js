@@ -2,7 +2,10 @@ import { assert, assertEq, assertStructurallySame } from '../../../asserts/modul
 import {
     call, get, objectSpread, toIterable,
     at, charCodeAt, entry as l1Entry, every, filter,
-    mapMethod, flatMapMethod, someMethod, findMethod, findIndexMethod, findLastMethod, findLastIndexMethod, reduceMethod, reduceRightMethod, hasEntry as l1HasEntry, inOperator, refMapRead, refMapWrite, requireObjectCoercible,
+    mapMethod, flatMapMethod, someMethod, findMethod, findIndexMethod, findLastMethod, findLastIndexMethod, reduceMethod, reduceRightMethod,
+    includesMethod, indexOfMethod, lastIndexOfMethod, sliceMethod, concatMethod, joinMethod, flatMethod, withMethod, toReversedMethod, toSplicedMethod,
+    charAtMethod, codePointAtMethod, substringMethod, startsWithMethod, endsWithMethod,
+    hasEntry as l1HasEntry, inOperator, refMapRead, refMapWrite, requireObjectCoercible,
     objectKeys, objectValues, objectEntries, objectFromEntries, objectIs, numberIsFinite, numberIsNaN, numberIsInteger,
     numberIsSafeInteger, mathAbs, mathClz32, mathImul, mathLog2, mathSqrt, mathTrunc, mathFloor, mathCeil, mathMax, mathMin, fromCharCode, tryFold, toIntegerOrInfinity,
     add, bigInt, bitwiseAnd, bitwiseNot, bitwiseOr, bitwiseXor, divide, exponentiate, greaterThan, greaterThanOrEqual, lessThan, lessThanOrEqual, multiply, negate, remainder,
@@ -59,9 +62,6 @@ const stringy = v => typeof toPrimitive(v, false) === 'string'
 /** Whether one of two values is a bigint and the other is not. @type {(x: unknown, y: unknown) => boolean} */
 const mixed = (x, y) => (typeof x === 'bigint') !== (typeof y === 'bigint')
 
-/** Each argument as passed: the own member a method's call of an object reaches. @type {(...xs: readonly unknown[]) => unknown} */
-const all = (...xs) => xs
-
 /** Receivers of every kind but the nullish ones, for the member read. */
 const receivers = /** @type {readonly unknown[]} */ (['ab', '', '\u{1F600}', [10, 20], [], { a: 1, 0: 'z', '1.5': 'f', length: 3, '1e+21': 'e' }, {}, f, 5, true, 1n])
 
@@ -108,6 +108,45 @@ const fdlibmLog2 = [[5e-324, -1074], [1e-323, -1073], [1.5e-323, -1072.415037499
 
 /** That two numbers are the same, `NaN` and the sign of `0` too. @type {(x: number, y: number, name: string) => void} */
 const sameBits = (x, y, name) => assert(Object.is(x, y), name)
+
+/** Each argument as passed: the own member a method's call of an object reaches. @type {(...xs: readonly unknown[]) => unknown} */
+const all = (...xs) => xs
+
+/** Arrays that the read members run over. @type {readonly unknown[]} */
+const readArrays = [[], [1, NaN, 'a', -0, null, undefined, [2, [3, [4]]], 'a', 0], [[], [[]], 'b']]
+/** Strings that the read members run over. @type {readonly unknown[]} */
+const readStrings = ['', 'abcab', 'a\u{1F600}b\uD800', '\uDC00\uD83D', '\uD800y', 'undefined1null']
+/** Argument lists: none, an explicit `undefined`, every kind of position, and searches. @type {readonly (readonly unknown[])[]} */
+const readArgLists = [
+    [], [undefined], [undefined, undefined], ['a'], ['b', 1], ['ab', -2], [NaN], [NaN, NaN], [1], [-1], [-2], [0, 2], [1, -1], [-Infinity], [Infinity],
+    [2, undefined], [undefined, 1], ['1', '3'], [1.5, 0], [-0], [0, -0], [1, 1, 'x', 'y'], [0, 0, 'z'], [-1, 9, 'w'], [3, Infinity], [9, -9],
+    [[1], [2, [3]]], [[3, [4]], 'x', null], [null], [null, 2], ['', 5], ['', -1], ['\uD800'], ['ab', 3], ['\u{1F600}', 1], [true], [{ toString: () => 'b' }, { valueOf: () => 1 }],
+]
+/** @typedef {(o: unknown, args: readonly unknown[]) => unknown} Method */
+/** @typedef {(o: any, args: readonly unknown[]) => unknown} Twin */
+/** The read members: each with its twin in JavaScript and its receivers. @type {readonly (readonly [Method, Twin, readonly unknown[]])[]} */
+const reads = [
+    [includesMethod, (o, xs) => o.includes(...xs), [...readArrays, ...readStrings]],
+    [indexOfMethod, (o, xs) => o.indexOf(...xs), [...readArrays, ...readStrings]],
+    [lastIndexOfMethod, (o, xs) => o.lastIndexOf(...xs), [...readArrays, ...readStrings]],
+    [sliceMethod, (o, xs) => o.slice(...xs), [...readArrays, ...readStrings]],
+    [concatMethod, (o, xs) => o.concat(...xs), [...readArrays, ...readStrings]],
+    [joinMethod, (o, xs) => o.join(...xs), readArrays],
+    [flatMethod, (o, xs) => o.flat(...xs), readArrays],
+    [toReversedMethod, (o, xs) => o.toReversed(...xs), readArrays],
+    [toSplicedMethod, (o, xs) => o.toSpliced(...xs), readArrays],
+    [charAtMethod, (o, xs) => o.charAt(...xs), readStrings],
+    [codePointAtMethod, (o, xs) => o.codePointAt(...xs), readStrings],
+    [substringMethod, (o, xs) => o.substring(...xs), readStrings],
+    [startsWithMethod, (o, xs) => o.startsWith(...xs), readStrings],
+    [endsWithMethod, (o, xs) => o.endsWith(...xs), readStrings],
+]
+
+/** An object whose own read members each answer the arguments as passed. */
+const ownReads = /** @type {const} */ ({
+    includes: all, indexOf: all, lastIndexOf: all, slice: all, concat: all, join: all, flat: all, with: all, toReversed: all, toSpliced: all,
+    charAt: all, codePointAt: all, substring: all, startsWith: all, endsWith: all,
+})
 
 export const proof = {
     // Math.log2's contract is fdlibm's log2 (FreeBSD e_log2.c), bit for bit: what Node 26 (V8 14.6) answers. Other
@@ -405,6 +444,26 @@ export const proof = {
             assertStructurallySame(method(own, []), [], name)
         }
     },
+    // The member functions without a callback: arrays and strings, each argument list against JavaScript's.
+    readFunctions: () => {
+        for (const [method, twin, receivers] of reads) {
+            for (const r of receivers) {
+                for (const xs of readArgLists) {
+                    assertStructurallySame(method(r, xs), twin(r, xs), `${String(r)} ${String(xs)}`)
+                }
+            }
+        }
+        // `with` inside the array, from either end
+        for (const xs of [[0, 'x'], [-1], [8, 1], [-9], ['1', 2], [-0.5, 3], [NaN, 4]]) {
+            const r = /** @type {readonly unknown[]} */ (readArrays[1])
+            assertStructurallySame(withMethod(r, xs), r.with(Number(xs[0]), xs[1]))
+        }
+        // an object's own member is called, with the arguments as passed
+        for (const [method] of reads) {
+            assertStructurallySame(method(ownReads, [1, undefined]), [1, undefined])
+        }
+        assertStructurallySame(withMethod(ownReads, []), [])
+    },
     // Each throw is JavaScript's, with NaNVM's text.
     // `entry` and `hasEntry` answer what the language's helpers answer: a
     // missing key and a key holding `undefined` both read `undefined`, and
@@ -563,6 +622,15 @@ export const proof = {
         reduceNoFunction: () => { reduceMethod([1], [1, 0]) },
         mapString: () => { mapMethod('ab', [f]) },
         findNumber: () => { findMethod(1, [f]) },
+        // `with` outside the array, a string's member of an array, an array's member of a string, and a receiver with no such member
+        withPast: () => { withMethod([1], [1, 0]) },
+        withBefore: () => { withMethod([1], [-2, 0]) },
+        withEmpty: () => { withMethod([], []) },
+        startsWithArray: () => { startsWithMethod([], ['a']) },
+        joinString: () => { joinMethod('ab', []) },
+        includesNumber: () => { includesMethod(1, [1]) },
+        sliceNull: () => { sliceMethod(null, []) },
+        sliceBigint: () => { sliceMethod([1], [0n]) },
         entryUndefined: () => { l1Entry(undefined, 'a') },
         refMapKey: () => { refMapWrite(undefined, 1, 'a') },
         objectKeysNull: () => { objectKeys(null) },
