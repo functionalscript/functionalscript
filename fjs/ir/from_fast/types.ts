@@ -35,6 +35,9 @@ export type _Meaning =
     | readonly ['errors', table: _Errors]
     | readonly ['refused', reason: string]
 
+/** The tables of L1, as the runtime gives them: each export's name and its value, an array literal of numbers and strings, which the lowering makes a constant of. */
+export type _Tables = readonly (readonly [name: string, value: Value])[]
+
 /** The error table of L1, as the runtime gives it: each name and the text of its error, in their order. */
 export type _Errors = readonly (readonly [name: string, text: string])[]
 
@@ -44,6 +47,9 @@ export type _Import =
     | readonly ['native', name: string]
     | readonly ['errors', table: _Errors]
     | readonly ['refused', reason: string]
+
+/** What an export of a module of the runtime stands for: an import, or one of L1's tables by its value, which a binding of the module holds as a constant. */
+export type _Sourced = _Import | readonly ['table', value: Value]
 
 /**
  * What a binding that the module defines stands for: one of its functions,
@@ -100,6 +106,8 @@ export type _LowerRuntime = {
     readonly l0: string
     readonly native: string
     readonly errors?: { readonly specifier: string, readonly table: readonly (readonly [string, string])[] }
+    /** L1's tables: the specifier of their module and each export's name and literal value ({@link _Tables}). */
+    readonly tables?: { readonly specifier: string, readonly table: _Tables }
     readonly l1?: Module
     readonly checkedKind?: boolean
     readonly debug?: boolean

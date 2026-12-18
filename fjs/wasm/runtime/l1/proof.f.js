@@ -6,7 +6,7 @@ import {
     includesMethod, indexOfMethod, lastIndexOfMethod, sliceMethod, concatMethod, joinMethod, flatMethod, withMethod, toReversedMethod, toSplicedMethod,
     charAtMethod, codePointAtMethod, substringMethod, startsWithMethod, endsWithMethod,
     replaceMethod, replaceAllMethod, splitMethod, repeatMethod, padStartMethod, padEndMethod, trimMethod, trimStartMethod, trimEndMethod,
-    isWellFormedMethod, toWellFormedMethod,
+    isWellFormedMethod, toWellFormedMethod, toUpperCaseMethod, toLowerCaseMethod,
     hasEntry as l1HasEntry, inOperator, refMapRead, refMapWrite, requireObjectCoercible,
     objectKeys, objectValues, objectEntries, objectFromEntries, objectIs, numberIsFinite, numberIsNaN, numberIsInteger,
     numberIsSafeInteger, mathAbs, mathClz32, mathImul, mathLog2, mathSqrt, mathTrunc, mathFloor, mathCeil, mathMax, mathMin, fromCharCode, tryFold, toIntegerOrInfinity,
@@ -149,7 +149,7 @@ const ownReads = /** @type {const} */ ({
     includes: all, indexOf: all, lastIndexOf: all, slice: all, concat: all, join: all, flat: all, with: all, toReversed: all, toSpliced: all,
     charAt: all, codePointAt: all, substring: all, startsWith: all, endsWith: all,
     replace: all, replaceAll: all, split: all, repeat: all, padStart: all, padEnd: all, trim: all, trimStart: all, trimEnd: all,
-    isWellFormed: all, toWellFormed: all,
+    isWellFormed: all, toWellFormed: all, toUpperCase: all, toLowerCase: all,
 })
 
 /** Strings that the string builds run over. @type {readonly string[]} */
@@ -165,6 +165,37 @@ const splitArgs = [[], [undefined], [','], ['a'], [''], ['', 2], ['a', 1], ['a',
 const repeatArgs = [[], [0], [1], [3], ['2'], [2.9], [NaN], [-0.5], [null], [undefined]]
 /** @type {readonly (readonly unknown[])[]} */
 const padArgs = [[], [5], [5, '-'], [9, 'xyz'], [7, ''], [2, 'q'], [-1], [NaN], [6, undefined], [6, null], [6, 12], ['8', '\u{1F600}'], [Infinity, '']]
+/**
+ * Strings with their upper and lower cases, as Unicode 17 maps them: maps to
+ * more than one code point, code points past U+FFFF, lone surrogates and the
+ * final sigma's contexts.
+ *
+ * @type {readonly (readonly [string, string, string])[]}
+ */
+const caseGoldens = [
+    ['', '', ''],
+    // U+0345 is cased and case-ignorable: the final sigma context skips it.
+    ['\u0345\u03A3', '\u0399\u03A3', '\u0345\u03C3'],
+    ['A\u03A3\u0345', 'A\u03A3\u0399', 'a\u03C2\u0345'],
+    ['aZ09!', 'AZ09!', 'az09!'],
+    ['\u0100\u0101\u0130', '\u0100\u0100\u0130', '\u0101\u0101i\u0307'],
+    ['stra\u00DFe \uFB00 \u0149', 'STRASSE FF \u02BCN', 'stra\u00DFe \uFB00 \u0149'],
+    ['\u0130I\u0131i', '\u0130III', 'i\u0307i\u0131i'],
+    ['\u{10400}\u{10428}\u{1E900}', '\u{10400}\u{10400}\u{1E900}', '\u{10428}\u{10428}\u{1E922}'],
+    ['\uD800a\uDC00', '\uD800A\uDC00', '\uD800a\uDC00'],
+    ['\u01C5\u1E9E\u2126', '\u01C4\u1E9E\u2126', '\u01C6\u00DF\u03C9'],
+    ['\u0390\u1F80', '\u0399\u0308\u0301\u1F08\u0399', '\u0390\u1F80'],
+    ['\u0391\u03A3', '\u0391\u03A3', '\u03B1\u03C2'],
+    ['\u03A3', '\u03A3', '\u03C3'],
+    ['\u0391\u03A3\u0391', '\u0391\u03A3\u0391', '\u03B1\u03C3\u03B1'],
+    ["\u0391'\u03A3'", "\u0391'\u03A3'", "\u03B1'\u03C2'"],
+    ["\u0391\u03A3'\u0391", "\u0391\u03A3'\u0391", "\u03B1\u03C3'\u03B1"],
+    ['\u0391 \u03A3', '\u0391 \u03A3', '\u03B1 \u03C3'],
+    ['\u{10400}\u03A3\u{E0001}', '\u{10400}\u03A3\u{E0001}', '\u{10428}\u03C2\u{E0001}'],
+    ['\u03A3\u{10400}', '\u03A3\u{10400}', '\u03C3\u{10428}'],
+    ['a\u0345\u03A3', 'A\u0399\u03A3', 'a\u0345\u03C2'],
+]
+
 /** The string members that build a string: each with its name, its twin in JavaScript and its argument lists. @type {readonly (readonly [string, (o: unknown, xs: readonly unknown[]) => unknown, (o: any, xs: readonly any[]) => unknown, readonly (readonly unknown[])[]])[]} */
 const builds = [
     ['replace', replaceMethod, (o, xs) => o.replace(...xs), replaceArgs],
@@ -178,6 +209,8 @@ const builds = [
     ['trimEnd', trimEndMethod, o => o.trimEnd(), [[]]],
     ['isWellFormed', isWellFormedMethod, o => o.isWellFormed(), [[]]],
     ['toWellFormed', toWellFormedMethod, o => o.toWellFormed(), [[]]],
+    ['toUpperCase', toUpperCaseMethod, o => o.toUpperCase(), [[]]],
+    ['toLowerCase', toLowerCaseMethod, o => o.toLowerCase(), [[]]],
 ]
 
 /** An item whose string throws. */
@@ -198,6 +231,14 @@ export const proof = {
             r = { x: r.x * 2, k: r.k + 1 }
         }
         for (const [x, y] of fdlibmLog2) { sameBits(mathLog2(x), y, String(x)) }
+    },
+    // `toUpperCase` and `toLowerCase` answer the goldens of Unicode 17, which Node 26 (ICU 78) applies: another engine
+    // may apply another version of Unicode, so the proof checks the goldens, not the engine at hand.
+    cases: () => {
+        for (const [s, upper, lower] of caseGoldens) {
+            assertEq(toUpperCaseMethod(s, []), upper)
+            assertEq(toLowerCaseMethod(s, []), lower)
+        }
     },
     // `typeOf` is the `typeof` operator.
     typeOf: () => {

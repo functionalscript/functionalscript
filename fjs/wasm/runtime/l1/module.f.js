@@ -47,6 +47,7 @@ import {
     numberShiftLeft, numberShiftRight, numberSqrt, numberToBigInt, stringParseBigInt, numberToString, numberUnsignedShiftRight, numberXor, stringToNumber,
 } from './native/module.f.js'
 import { error } from './error/module.f.js'
+import { caseIgnorable, cased, lowerRuns, lowerSpecialMaps, lowerSpecialPoints, upperRuns, upperSpecialMaps, upperSpecialPoints } from './case/module.f.js'
 
 /** The answer of `typeof` for each kind tag, in tag order. */
 const typeNames = /** @type {const} */ (['undefined', 'object', 'boolean', 'number', 'string', 'bigint', 'object', 'object', 'function'])
@@ -2510,3 +2511,153 @@ export const toWellFormedMethod = (o, args) => {
     if (nextLone(o, 0) === n) { return o }
     return join(buildArray(n, 0, i => i + 1, i => loneSurrogate(o, i) ? '\uFFFD' : fromUnit(unit(o, i))), '')
 }
+
+/**
+ * The item `i` of a table of the [case tables](./case/module.f.js), whose
+ * items are in rows of 64.
+ *
+ * @type {(xs: readonly (readonly unknown[])[], i: number) => unknown}
+ */
+const tableItem = (xs, i) => item(item(xs, truncated(i / 64)), i % 64)
+
+/**
+ * The count of the items of a table in rows of 64: every row but the
+ * last is full, and no table is empty.
+ *
+ * @type {(xs: readonly (readonly unknown[])[]) => number}
+ */
+const tableLength = xs => {
+    const n = length(xs)
+    return (n - 1) * 64 + length(item(xs, n - 1))
+}
+
+/**
+ * The position of the last entry of the table `xs` whose first number is
+ * at most `c`, `-1` where none: the table is entries of `w` numbers each,
+ * sorted by their first.
+ *
+ * @type {(xs: readonly (readonly number[])[], w: number, c: number) => number}
+ */
+const lastAtMost = (xs, w, c) => {
+    let r = { low: 0, high: tableLength(xs) / w }
+    while (r.low < r.high) {
+        const m = truncated((r.low + r.high) / 2)
+        r = asNumber(tableItem(xs, m * w)) <= c ? { low: m + 1, high: r.high } : { low: r.low, high: m }
+    }
+    return r.low - 1
+}
+
+/**
+ * Whether the code point `c` is in one of the ranges of the table `xs`:
+ * pairs of the first and the last code point, sorted.
+ *
+ * @type {(xs: readonly (readonly number[])[], c: number) => boolean}
+ */
+const inRanges = (xs, c) => {
+    const k = lastAtMost(xs, 2, c)
+    return k >= 0 && c <= asNumber(tableItem(xs, 2 * k + 1))
+}
+
+/**
+ * The code point `c` mapped by the runs `runs` of the
+ * [case tables](./case/module.f.js), each `start, end, delta, step`: `c`
+ * itself where no run holds it.
+ *
+ * @type {(runs: readonly (readonly number[])[], c: number) => number}
+ */
+const runMapped = (runs, c) => {
+    const k = lastAtMost(runs, 4, c)
+    if (k < 0 || c > asNumber(tableItem(runs, 4 * k + 1))) { return c }
+    return (c - asNumber(tableItem(runs, 4 * k))) % asNumber(tableItem(runs, 4 * k + 3)) === 0 ? c + asNumber(tableItem(runs, 4 * k + 2)) : c
+}
+
+/**
+ * Whether the unit of the string `s` at `i` is the low half of a surrogate
+ * pair.
+ *
+ * @type {(s: unknown, i: number) => boolean}
+ */
+const pairLow = (s, i) => i > 0 && inRange(unit(s, i), 0xDC00, 0xDFFF) && inRange(unit(s, i - 1), 0xD800, 0xDBFF)
+
+/**
+ * The code point of the string `s` that starts at `i`: a surrogate pair's
+ * whole, else the unit.
+ *
+ * @type {(s: unknown, i: number) => number}
+ */
+const pointAt = (s, i) => {
+    const u = unit(s, i)
+    return i + 1 < length(s) && pairLow(s, i + 1) ? (u - 0xD800) * 0x400 + (unit(s, i + 1) - 0xDC00) + 0x1_0000 : u
+}
+
+/**
+ * The string of the code point `c`: a surrogate pair past U+FFFF.
+ *
+ * @type {(c: number) => string}
+ */
+const ofPoint = c => {
+    if (c < 0x1_0000) { return fromUnit(c) }
+    const d = c - 0x1_0000
+    return concat(fromUnit(0xD800 + truncated(d / 0x400)), fromUnit(0xDC00 + d % 0x400))
+}
+
+/**
+ * Whether the code point `c` is cased in the case rules, as the final
+ * sigma rule reads it from `s` at `i` going in the direction `step`:
+ * `true` at a cased one, `false` at the edge or at one neither cased nor
+ * case-ignorable, the next one past a case-ignorable one.
+ *
+ * @type {(s: unknown, i: number, step: number) => boolean}
+ */
+const casedNext = (s, i, step) => {
+    let r = { i }
+    while (r.i >= 0 && r.i < length(s)) {
+        const at = step < 0 && pairLow(s, r.i) ? r.i - 1 : r.i
+        const c = pointAt(s, at)
+        // A letter that is both cased and case-ignorable is skipped, as Unicode's Final_Sigma context reads it.
+        if (!inRanges(caseIgnorable, c)) { return inRanges(cased, c) }
+        r = { i: step < 0 ? at - 1 : at + (c < 0x1_0000 ? 1 : 2) }
+    }
+    return false
+}
+
+/**
+ * The string `s`'s code point at `i` in upper case, or, where `lower`, in
+ * lower case, with the final sigma rule: a capital sigma after a cased
+ * code point, and before none, is a final small sigma. The low half of a
+ * surrogate pair is the empty string, since the pair maps at its high
+ * half.
+ *
+ * @type {(s: unknown, i: number, lower: boolean) => string}
+ */
+const caseAt = (s, i, lower) => {
+    if (pairLow(s, i)) { return '' }
+    const c = pointAt(s, i)
+    const points = lower ? lowerSpecialPoints : upperSpecialPoints
+    const k = lastAtMost(points, 1, c)
+    if (k >= 0 && asNumber(tableItem(points, k)) === c) { return asString(tableItem(lower ? lowerSpecialMaps : upperSpecialMaps, k)) }
+    if (lower && c === 0x3A3 && casedNext(s, i - 1, -1) && !casedNext(s, i + 1, 1)) { return '\u03C2' }
+    return ofPoint(runMapped(lower ? lowerRuns : upperRuns, c))
+}
+
+/**
+ * `o.toUpperCase()`: for a string, each code point in upper case, with the
+ * maps of [Unicode](./case/module.f.js) to more than one code point, as
+ * [`String.prototype.toUpperCase`](https://tc39.es/ecma262/#sec-string.prototype.touppercase)
+ * answers; for any other kind, the call of its own member `toUpperCase`.
+ *
+ * @type {(o: unknown, args: unknown) => unknown}
+ */
+export const toUpperCaseMethod = (o, args) =>
+    kind(o) !== STRING ? ownCall(o, 'toUpperCase', args) : join(buildArray(length(o), 0, i => i + 1, i => caseAt(o, i, false)), '')
+
+/**
+ * `o.toLowerCase()`: for a string, each code point in lower case, with the
+ * final sigma rule, as
+ * [`String.prototype.toLowerCase`](https://tc39.es/ecma262/#sec-string.prototype.tolowercase)
+ * answers; for any other kind, the call of its own member `toLowerCase`.
+ *
+ * @type {(o: unknown, args: unknown) => unknown}
+ */
+export const toLowerCaseMethod = (o, args) =>
+    kind(o) !== STRING ? ownCall(o, 'toLowerCase', args) : join(buildArray(length(o), 0, i => i + 1, i => caseAt(o, i, true)), '')

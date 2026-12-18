@@ -1,6 +1,7 @@
 /**
  * @import { BindingId, Block, Exit, Function as FastFunction, LoopTarget, Statement, Value } from '../../js/ast/types.ts'
  * @import { Param, Signature, Type } from '../types.ts'
+ * @import { _Tables } from './types.ts'
  */
 
 import { assertEq, assertError, assertOk, assertStructurallySame } from '../../asserts/module.f.js'
@@ -16,6 +17,9 @@ import { lower } from './module.f.js'
 import { inner, letter, only as onlyItem, pick } from './reads.f.js'
 import { l1Runtime, runtime, sourceOf } from './testlib.f.js'
 import { bigints, rethrow, sign, textLength } from './throws.f.js'
+
+/** One table of L1's tables, of a number and a string. @type {_Tables} */
+const tableOfTwo = [['xs', ['array', [1, 'a']]]]
 
 /** The signatures of a module of one function, `f`. @type {(params: readonly Param[], result: Type) => Readonly<Record<string, Signature>>} */
 const only = (params, result) => ({ f: signature(params, result) })
@@ -1543,6 +1547,25 @@ export const proof = {
         assertEq(assertError(errorTable(fast('export const error = { a: 1 }'))), 'an error that is not a string of a name is not in this slice')
         assertEq(assertError(errorTable(fast("export const error = { x: 'first', x: 'second' }"))), 'the error table names an error twice')
         assertEq(assertError(errorTable({ statements: [], exit: ['yield', []] })), 'a module that yields no object of exports has no error table')
+    },
+    // A binding of one of L1's tables is a constant of its value, which `init` makes once, and a function reads it.
+    tables: () => {
+        const av = only([['v', any]], any)
+        const r = { ...l1Runtime([]), tables: { specifier: './t.f.js', table: tableOfTwo } }
+        assertEq(print({ ...assertOk(over(av, "import { xs } from './t.f.js'\nexport const f = v => xs", r)), imports: [] }), [
+            'const #c0: any.only(array) =',
+            '    Arrays.array_seal(Arrays.array_push(Arrays.array_push(Arrays.array_begin(2), Any.from_f64(1.0)), "a"))',
+            '',
+            'fn f(v: any) -> any =',
+            '    self.#c0',
+            '',
+            'export f',
+            '',
+        ].join('\n'))
+        // A name that the tables have not, and a module constant whose value reads one.
+        assertEq(assertError(over(av, "import { ys } from './t.f.js'\nexport const f = v => ys", r)), 'f: ./t.f.js exports no table ys')
+        assertEq(assertError(over(av, "import { xs } from './t.f.js'\nconst c = [xs]\nexport const f = v => c", r)),
+            "f: #c0: a read of one of L1's tables in the value of a module constant is not in this slice: a function reads it")
     },
     /** The originals of `throws.f.js` themselves, which the host proof runs as WASM against; `throw` holds those that throw. */
     throwsOf: {

@@ -12,7 +12,7 @@
  * @import { BindingId, Block, Entry, Exit, Item, Loop, Statement, Value } from '../../../js/ast/types.ts'
  * @import { ArmOf, LoopParamOf, Term, Type } from '../../types.ts'
  * @import { AstImport } from '../../../compiler/ast/types.ts'
- * @import { _FirstCast, _Global, _Import, _LowerBlock, _LowerStatement, _LowerValue, _Meaning, _Part, _Scope, _Tail } from '../types.ts'
+ * @import { _FirstCast, _Global, _Import, _Sourced, _LowerBlock, _LowerStatement, _LowerValue, _Meaning, _Part, _Scope, _Tail } from '../types.ts'
  */
 
 import { assertNotNullish } from '../../../asserts/module.f.js'
@@ -935,7 +935,7 @@ const slotIn = (args, v) => {
  * native rows or L1's error table; any other import is refused. `null`
  * where `v` reads no import.
  *
- * @type {(source: (specifier: string, name: string) => _Import | null, imports: readonly AstImport[], slotOf: (v: Value) => number | null, v: Value) => _Import | null}
+ * @type {(source: (specifier: string, name: string) => _Sourced | null, imports: readonly AstImport[], slotOf: (v: Value) => number | null, v: Value) => _Sourced | null}
  */
 const imported = (source, imports, slotOf, v) => {
     if (!(v instanceof Array) || v[0] !== '.' || v.length !== 3 || typeof v[2] !== 'string') { return null }
@@ -963,6 +963,23 @@ const flat = s => {
 }
 
 /**
+ * An import as a binding of the module holds it: one of L1's tables is a
+ * constant of its value, which the module's start function makes once.
+ *
+ * @type {(i: _Sourced | null) => _Global | null}
+ */
+const tabled = i => i !== null && i[0] === 'table' ? ['constant', i[1]] : i
+
+/**
+ * An import as a term reads it where no binding holds it, as the value of
+ * a module constant does: one of L1's tables is refused there, since only
+ * a binding makes its constant.
+ *
+ * @type {(i: _Sourced | null) => _Import | null}
+ */
+const direct = i => i !== null && i[0] === 'table' ? ['refused', "a read of one of L1's tables in the value of a module constant is not in this slice: a function reads it"] : i
+
+/**
  * What each binding that the module's statements define stands for, those
  * of the blocks around a definition's value among them, in their order,
  * and the import that a value reads. A binding that no statement defines
@@ -971,7 +988,7 @@ const flat = s => {
  * that import, one that `special` answers (a static that is an operator
  * of the IR, or one that L1 binds) is that, and any other is a constant.
  *
- * @type {(source: (specifier: string, name: string) => _Import | null, imports: readonly AstImport[], statements: readonly Statement[], special: (v: Value) => _Global | null) => readonly [readonly (readonly [BindingId, _Global])[], (v: Value) => _Import | null]}
+ * @type {(source: (specifier: string, name: string) => _Sourced | null, imports: readonly AstImport[], statements: readonly Statement[], special: (v: Value) => _Global | null) => readonly [readonly (readonly [BindingId, _Global])[], (v: Value) => _Import | null]}
  */
 export const globals = (source, imports, wrapped, special) => {
     const statements = wrapped.flatMap(flat)
@@ -990,8 +1007,8 @@ export const globals = (source, imports, wrapped, special) => {
         const slot = v instanceof Array && v[0] === 'ref' ? slots.find(([b]) => b === v[1]) : undefined
         return slot === undefined ? slotIn(args, v) : slot[1]
     }
-    /** @type {(v: Value) => _Import | null} */
-    const importOf = v => imported(source, imports, slotOf, v)
+    /** @type {(v: Value) => _Sourced | null} */
+    const sourced = v => imported(source, imports, slotOf, v)
     const bindings = statements.flatMap(s => {
         const op = s[0] === 'define' ? special(s[2]) : null
         /** @type {_Global} */
@@ -999,8 +1016,8 @@ export const globals = (source, imports, wrapped, special) => {
             : s[3] === 'lazy' ? ['refused', 'a lazy definition is not in this slice']
             : s[2] instanceof Array && s[2][0] === 'function' ? ['function', s[2][1]]
             : aliases.includes(s[1]) || slots.some(([b]) => b === s[1]) ? ['args']
-            : op ?? importOf(s[2]) ?? ['constant', s[2]]
+            : op ?? tabled(sourced(s[2])) ?? ['constant', s[2]]
         return results(s).map(b => /** @type {const} */ ([b, g]))
     })
-    return [bindings, importOf]
+    return [bindings, v => direct(sourced(v))]
 }
