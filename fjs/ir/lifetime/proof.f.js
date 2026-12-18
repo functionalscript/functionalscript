@@ -14,7 +14,7 @@ import {
     own, release, return_, rootMark, seal as sealOf, sealed, signature, slot, throw_, trap, true_, trunc_sat, u, unit, variant,
 } from '../module.f.js'
 import { print } from '../print/module.f.js'
-import { counting, holding, sealing, sharing, token } from '../testlib.f.js'
+import { counting, guarded, holding, sealing, sharing, token } from '../testlib.f.js'
 import { lifetime } from './module.f.js'
 
 const string = only(any, 'string')
@@ -144,6 +144,27 @@ const closes = r => call('Token', 'close', [r])
 const maybeToken = ['sum', [['none', unit], ['some', tok]]]
 
 export const proof = {
+    // A guarded constant stays guarded.
+    guarded: () => assertEq((assertOk(lifetime(guarded)).constants ?? []).map(([k, c]) => `${k}${c.guarded === true ? '!' : ''}`).join(), 'c,d,j,k!'),
+    // A guarded constant's read keeps its place among a call's arguments: a later one that leaves a block is
+    // bound after it, so the read, which may trap before `init` evaluates the constant, still comes first.
+    guardedOrder: () => assertEq(print(assertOk(lifetime({
+        imports: [],
+        constants: [
+            ['j', { type: f64, value: block('out', f64, call('self', 'ignore', [constant('self', 'k'), block('arg', f64, br('out', one))])) }],
+            ['k', { type: f64, value: add(one, one), guarded: true }],
+        ],
+        functions: [
+            ['ignore', fn([['x', f64], ['y', f64]], f64, () => one)],
+            ['readJ', fn([], f64, constant('self', 'j'))],
+        ],
+        exports: ['readJ'],
+    }))).split('\n').slice(0, 4).join('\n'), [
+        'const j: f64 =',
+        '    block out: f64',
+        '        let $0 = self.k',
+        '        let $1 =',
+    ].join('\n')),
     // `code_at` keeps the code type that it makes, so the owned stage checks as the plain one does.
     codeAt: () => {
         const unary = code([], f64)

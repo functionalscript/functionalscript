@@ -28,7 +28,7 @@
 import { any, builder, container, kinds, l0, memory, ref } from './l0/module.f.js'
 import { isRefTerm } from './runtime/box/module.f.js'
 import {
-    abs, add, and, block, bool, br, call, cast, constant, div, eq, exact, f64, f64c, false_, field, float, fn, from_bits, get, i,
+    abs, add, and, block, bool, br, call, call_ref, cast, code, codeOf, constant, div, eq, exact, f64, f64c, false_, field, float, fn, from_bits, get, i,
     if_, int, le, let_, lit, loop, lt, make, match, mul, n, ne, neg, never, next, not, only, or, own, product, return_, shl, shr,
     canon, misuse, seal as sealOf, sealed, signature, sqrt, sub, throw_, to_bits, trap, true_, trunc_sat, u, unit, unseal, variant, xor,
 } from './module.f.js'
@@ -516,6 +516,31 @@ const self = name => constant('self', name)
 
 /** A `dup` of a value of `any`, which the caller owns. @type {(x: Term) => Term} */
 const dup = x => call('Any', 'dup', [x])
+
+/**
+ * A module whose constant `j` calls a code value at `init`: the checker
+ * takes it to run any function whose code the module takes, `later` too,
+ * which reads `k`, so `k` is guarded. `j` calls `one`, so `init` runs, and
+ * a read of `k` before `init` traps.
+ *
+ * @type {Module}
+ */
+export const guarded = {
+    imports: [],
+    constants: [
+        ['c', { type: code([], f64), value: codeOf('one') }],
+        ['d', { type: code([], f64), value: codeOf('later') }],
+        ['j', { type: f64, value: call_ref(self('c'), []) }],
+        ['k', { type: f64, value: add(c(1), c(1)), guarded: true }],
+    ],
+    functions: [
+        ['one', fn([], f64, c(1))],
+        ['later', fn([], f64, self('k'))],
+        ['readJ', fn([], f64, self('j'))],
+        ['readK', fn([], f64, self('k'))],
+    ],
+    exports: ['readJ', 'readK'],
+}
 
 /**
  * Constants, which `init` evaluates in their order, each reading only

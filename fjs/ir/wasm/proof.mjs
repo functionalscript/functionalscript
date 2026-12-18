@@ -30,7 +30,7 @@ import { ARRAY, FUNCTION, OBJECT, STRING, asNumber, kind, length } from '../../w
 import { stringEquals, stringIndex, stringLess, toBoolean } from '../../wasm/runtime/l1/module.f.js'
 import { any, array, container, func, l0 } from '../l0/module.f.js'
 import { add, call, call_ref, code, codeOf, constant, f64, fn, get, let_, lit, make, n, own, release, seal as sealValue, sealed, signature, u, unit, unseal } from '../module.f.js'
-import { addressing, arrays, bits, constants, corners, counter, counting, holding, ledger, literals, loops, narrowing, records, samples, sharing, tagging, token, unknown } from '../testlib.f.js'
+import { addressing, arrays, bits, constants, corners, counter, counting, guarded, holding, ledger, literals, loops, narrowing, records, samples, sharing, tagging, token, unknown } from '../testlib.f.js'
 import { edges, held, product, run, spellings, trap } from './testlib.mjs'
 
 // arrays
@@ -679,6 +679,20 @@ export const proof = {
             ])
             assert(thrown(() => new WebAssembly.Instance(consumer, { 'test:based': exports })) instanceof WebAssembly.LinkError)
         },
+    },
+    // A guarded constant traps where it is read before `init` evaluates it, as JavaScript's temporal dead zone throws:
+    // `readK` before `init`, and an `init` whose `j` calls `later`, which reads `k`. Once `init` runs, it reads as any.
+    guarded: () => {
+        const { readJ, readK, init } = new WebAssembly.Instance(compiledOf(guarded), {}).exports
+        assert(typeof readJ === 'function' && typeof readK === 'function' && typeof init === 'function')
+        assert(thrown(() => readK()) instanceof WebAssembly.RuntimeError)
+        init()
+        assert(readJ() === 1 && readK() === 2)
+        /** @type {Module} */
+        const early = { ...guarded, constants: (guarded.constants ?? []).map(([k, c]) => /** @type {const} */ ([k, k === 'j' ? { ...c, value: call_ref(constant('self', 'd'), []) } : c])) }
+        const second = new WebAssembly.Instance(compiledOf(early), {}).exports
+        assert(typeof second.init === 'function')
+        assert(thrown(() => /** @type {() => void} */ (second.init)()) instanceof WebAssembly.RuntimeError)
     },
     samples: () => run(samples, twins, inputs),
     corners: () => run(corners, twins, inputs),

@@ -103,7 +103,7 @@
  * @import { _CheckTerm, _Env, _Join, _Label } from './private.ts'
  */
 
-import { error, ok, okList, unwrap } from '../../types/result/module.f.js'
+import { error, mapOk, ok, okList, unwrap } from '../../types/result/module.f.js'
 import { assertNotNullish } from '../../asserts/module.f.js'
 import {
     compared,
@@ -117,7 +117,7 @@ import { at, empty, fromEntries, setReplace } from '../../types/ordered_map/modu
 import { asInt, bool, brandOfName, brandWidth, collect, compareIn, definedBy, equal, f64, f64c, fits, inside, int, interfacesOf, isCopy, isOwn, never, product, u, unit } from '../module.f.js'
 import { quote, show } from '../print/module.f.js'
 import { checkOwned } from './owned/module.f.js'
-import { kindCall, union, unordered } from './order/module.f.js'
+import { kindCall, lateReads, union, unordered } from './order/module.f.js'
 import { hostRename, memory, ref } from '../l0/module.f.js'
 import { SHORT_BIGINT, SHORT_MOST } from '../runtime/box/module.f.js'
 import { fields as stringFields } from '../runtime/string/ir.f.js'
@@ -1748,12 +1748,12 @@ const checkFn = (functions, imports, constants, own, owned) => ([name, { params,
  *
  * @type {(functions: OrderedMap<Signature>, imports: OrderedMap<Interface>, constants: OrderedMap<Type>, own: string | null, owned: boolean) => (entry: readonly [string, ConstantOf<Term>]) => Result<readonly [string, ConstantOf<Typed>], string>}
  */
-const checkConstant = (functions, imports, constants, own, owned) => ([name, { type, value: e }]) => {
+const checkConstant = (functions, imports, constants, own, owned) => ([name, { type, value: e, guarded }]) => {
     /** @type {_Env} */
     const env = { name, locals: empty, labels: empty, functions, imports, constants, own, owned, body: false, slot: null, extractsCodeUnits: false }
     const v = value(term, env, e)
     if (v[0] === 'error') { return v }
-    return sub(env, v[1][0], type) ? ok([name, { type, value: v[1] }])
+    return sub(env, v[1][0], type) ? ok([name, { type, value: v[1], ...(guarded === true ? { guarded } : {}) }])
         : error(`${name}: the value is ${show(v[1][0])}, not ${show(type)}`)
 }
 
@@ -2128,6 +2128,36 @@ const checkStage = (m, owned) => {
  * @type {(m: Module) => Result<Checked, string>}
  */
 export const checkPlain = m => checkStage(m, false)
+
+/**
+ * The constants of a module's plain stage that `init` may read before it
+ * evaluates them, itself or through the functions that a constant's term
+ * calls, each once: the ones to guard, so that the module checks. Any
+ * other reason that the module does not check is its error.
+ *
+ * @type {(m: Module) => Result<readonly string[], string>}
+ */
+export const lateConstants = m => {
+    const declared = m.constants ?? []
+    const typed = checkStage({ ...m, constants: declared.map(([k, c]) => /** @type {const} */ ([k, { ...c, guarded: true }])) }, false)
+    if (typed[0] === 'error') { return typed }
+    const guarded = typed[1].constants.map(([k, c], j) => /** @type {const} */ ([k, declared[Number(j)][1].guarded === true ? c : { type: c.type, value: c.value }]))
+    const reads = lateReads(fromEntries(interfacesOf(m)), definedBy(m), givesCode(m.imports), guarded, typed[1].functions)
+    return ok(reads.reduce((/** @type {readonly string[]} */ r, [, c]) => union(r, [c]), []))
+}
+
+/**
+ * A module with each constant that `init` may read before it evaluates it
+ * guarded, so that the read traps, as JavaScript's temporal dead zone
+ * throws: a constant whose term calls a code value that no `code(f)`
+ * resolves may run any function whose code the module takes.
+ *
+ * @type {(m: Module) => Result<Module, string>}
+ */
+export const guardLate = m => mapOk(late => ({
+    ...m,
+    constants: (m.constants ?? []).map(([k, c]) => /** @type {const} */ ([k, late.includes(k) ? { ...c, guarded: /** @type {const} */ (true) } : c])),
+}))(lateConstants(m))
 
 /**
  * A module, checked: its plain stage typed, and its owned stage checked,
