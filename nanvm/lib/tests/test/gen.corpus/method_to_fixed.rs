@@ -6,7 +6,7 @@ use nanvm_lib::vm::unstable::{f64_any, string_any};
 use nanvm_lib::vm::{BigInt, StaticBigInt, ToAny, member_functions};
 
 const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
-    // SAFETY: this generated program declares one descriptor for each literal value.
+    // SAFETY: this generated program declares one constant for each literal value.
     unsafe { nanvm_lib::vm::bigint(sign, words) }
 }
 

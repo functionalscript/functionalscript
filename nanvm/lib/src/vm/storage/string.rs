@@ -42,8 +42,8 @@ unsafe impl Typed for String {
 }
 
 impl String {
-    pub(in crate::vm) fn literal(descriptor: &'static StaticString) -> Self {
-        Self(descriptor.any())
+    pub(in crate::vm) fn literal(constant: &'static StaticString) -> Self {
+        Self(constant.any())
     }
 
     /// The string of the one code unit `u`, which nothing has to allocate.

@@ -47,13 +47,13 @@ import uses; the target does not rediscover those bindings.
 A scope declares each distinct string and bigint literal once, as a
 `LITERAL_n` static, and loads it wherever the literal is a value, a property
 key or a runtime lookup key. The concrete `String::from_static` and `BigInt::from_static`
-constructors load those descriptors as values.
+constructors load those constants as values.
 
 A property chain in a scope receives an `Index`. A string key uses the
-descriptor directly as `Index::String(&LITERAL_n)`. A precomputed integer
+constant directly as `Index::String(&LITERAL_n)`. A precomputed integer
 key in the `u32` range uses `Index::Element`, including both numeric zeros.
 Other precomputed numbers use their JavaScript property names, so
-`Number(-7.8)` and the string `"-7.8"` share a descriptor. The string
+`Number(-7.8)` and the string `"-7.8"` share a constant. The string
 `"-0"` remains distinct from the numeric key `-0`, and a numeric value
 outside a key retains its sign bit. For a dynamic key, the chain evaluates
 `Number(value)` once in the step that needs the key. An optional step that skips the key
@@ -67,10 +67,10 @@ is given those as `known`: it reads them by their statics, declares only its
 own, numbered after them, and answers the whole set again. Two scopes of one
 function then hold one static per value.
 
-A descriptor is made by `ascii`, `utf16` or `bigint` of `nanvm_lib::vm`,
-which are `unsafe`: two descriptors of one value compare as different
-values, and only a program that declares each literal once can promise
-there is no second. `useLines` answers, after the imports, a safe `const
+A literal's constant is made by `ascii`, `utf16` or `bigint` of
+`nanvm_lib::vm`, which are `unsafe`: two constants of one value compare as
+different values, and only a program that declares each literal once can
+promise there is no second. `useLines` answers, after the imports, a safe `const
 fn` of the same name for each one the file uses, so the promise is written
 once per generated file and its declarations read as before; `imports` is
 the same for a file of several scopes, with exactly the names given. Hand-written
