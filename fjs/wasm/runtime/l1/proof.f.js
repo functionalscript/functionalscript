@@ -142,6 +142,12 @@ const reads = [
     [endsWithMethod, (o, xs) => o.endsWith(...xs), readStrings],
 ]
 
+/** An object whose own read members each answer the arguments as passed. */
+const ownReads = /** @type {const} */ ({
+    includes: all, indexOf: all, lastIndexOf: all, slice: all, concat: all, join: all, flat: all, with: all, toReversed: all, toSpliced: all,
+    charAt: all, codePointAt: all, substring: all, startsWith: all, endsWith: all,
+})
+
 export const proof = {
     // Math.log2's contract is fdlibm's log2 (FreeBSD e_log2.c), bit for bit: what Node 26 (V8 14.6) answers. Other
     // engines, and newer V8 (LLVM libc, correctly rounded), may answer another last bit, so the proof checks the
@@ -453,14 +459,10 @@ export const proof = {
             assertStructurallySame(withMethod(r, xs), r.with(Number(xs[0]), xs[1]))
         }
         // an object's own member is called, with the arguments as passed
-        const own = /** @type {const} */ ({
-            includes: all, indexOf: all, lastIndexOf: all, slice: all, concat: all, join: all, flat: all, with: all, toReversed: all, toSpliced: all,
-            charAt: all, codePointAt: all, substring: all, startsWith: all, endsWith: all,
-        })
         for (const [method] of reads) {
-            assertStructurallySame(method(own, [1, undefined]), [1, undefined])
+            assertStructurallySame(method(ownReads, [1, undefined]), [1, undefined])
         }
-        assertStructurallySame(withMethod(own, []), [])
+        assertStructurallySame(withMethod(ownReads, []), [])
     },
     // Each throw is JavaScript's, with NaNVM's text.
     // `entry` and `hasEntry` answer what the language's helpers answer: a
