@@ -880,27 +880,30 @@ export const boxedFor = (scope, name, xs) => {
 }
 
 /**
- * Whether a value of type `t` (that of `x`) can be one of `any`: `any`
- * itself, a value that `asAny` boxes, or a record of such fields, which a
- * function of `any` builds as its object.
+ * Whether a value of type `t` is one of `any` as it stands: `any` itself or
+ * a record of such fields, which a function of `any` builds as its object
+ * and whose reads are `any` all the same. A number or a boolean that
+ * `asAny` would box is not: the call's caller would read it as `any` where
+ * the inlined body gave it its own type.
  *
- * @type {(t: Type, x: Term) => boolean}
+ * @type {(t: Type) => boolean}
  */
-const anyable = (t, x) => isAny(t) || asAny(t, x) !== null || (t[0] === 'product' && t[1].every(([, f]) => anyable(f, x)))
+const anyable = t => isAny(t) || (t[0] === 'product' && t[1].every(([, f]) => anyable(f)))
 
 /**
  * A call, in a program, of the IR function that a function of the module
  * is where its body inlined, `body`, passes the program's bound: each
  * argument a value of `any`, a missing one `undefined`. None where an
  * argument is no value of `any` once boxed, the call gives more than the
- * parameters, or the body answers what no value of `any` holds: the body
- * stays inlined there.
+ * parameters, or the body answers no value of `any` as it stands: the body
+ * stays inlined there, so a number or a boolean that it answers keeps its
+ * type.
  *
  * @type {(scope: _Scope, name: string, xs: readonly Term[], body: Term) => Term | null}
  */
 export const outlinedCall = (scope, name, xs, body) => {
     const answer = typeOf(scope.ir)(body)
-    if (answer[0] === 'error' || !anyable(answer[1], body)) { return null }
+    if (answer[0] === 'error' || !anyable(answer[1])) { return null }
     const ys = boxedFor(scope, name, padded(scope, name, xs))
     const { params } = assertNotNullish(scope.ir.functions.find(([k]) => k === name))[1]
     const typed = okList(ys.map(y => typeOf(scope.ir)(y)))
