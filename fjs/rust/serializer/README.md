@@ -97,13 +97,14 @@ the graph they came from: a body that preparation wrote into another function
 ([a function used once](../../js/ast/prepare/inline/README.md)) brings its
 built-ins to the function it is written in.
 
-A call borrows its callee and its arguments. Member access through `.` or
-`?.` borrows its receiver. The `in` operator calls `Any::in_` with a borrowed
-value and string key, so the check needs no runtime capture.
+A call takes a view of its callee and of each argument. Member access
+through `.` or `?.` takes a view of its receiver. The `in` operator is a
+method of the value's view, `v.in_(&key)`, with a string key, so the check
+needs no runtime capture.
 A slot of the function's frame or of its arguments is
-lent to them, `&_frame.lend(k)` and `&Any::lend_argument(_args, k)`: nothing
-writes one while the function runs. The runtime is lent the same way to an
-operation that consults it. A local is borrowed in place, `&_b0`, once
+seen where it lives, `_frame.view(k)` and `Any::view_argument(_args, k)`:
+nothing writes one while the function runs. The runtime is seen the same way
+by an operation that consults it. A local is seen in place, `_b0.view()`, once
 nothing the operation still has to run is an expression: no later operand
 of a call, and for a member access neither its key nor a step after the
 read, since the chain holds its receiver until it ends. Such an expression
@@ -117,9 +118,9 @@ these read by itself. A local defined as such a value is a `ViewAny<'_>` and
 no `Any` of its own: `let _b1: ViewAny<'_> = Any::view_argument(_args,
 0).dot(Index::Element(0));`. Values are immutable, so what a container holds
 lives as long as the container, and the view counts no reference. It is
-copied where the value is kept, `_b1.to_any()`, and lent where it is looked
-at, `&_b1.lend()`. A call, a computed value and a property read with a step
-after it make a value of their own.
+copied where the value is kept, `_b1.to_any()`, and passed as it is where it
+is looked at, `_b1`: a view is `Copy`. A call, a computed value and a property
+read with a step after it make a value of their own.
 
 A loop variable is a view where every value written to it is one that
 outlives the loop: a slot, a constant, a local declared no deeper than the
