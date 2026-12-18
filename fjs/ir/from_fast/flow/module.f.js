@@ -893,7 +893,8 @@ const anyable = t => isAny(t) || (t[0] === 'product' && t[1].every(([, f]) => an
 /**
  * A call, in a program, of the IR function that a function of the module
  * is where its body inlined, `body`, passes the program's bound: each
- * argument a value of `any`, a missing one `undefined`. None where an
+ * argument a value of `any`, a missing one `undefined`, its answer cast to
+ * the kinds that the body answers where it answers some only. None where an
  * argument is no value of `any` once boxed, the call gives more than the
  * parameters, or the body answers no value of `any` as it stands: the body
  * stays inlined there, so a number or a boolean that it answers keeps its
@@ -907,7 +908,11 @@ export const outlinedCall = (scope, name, xs, body) => {
     const ys = boxedFor(scope, name, padded(scope, name, xs))
     const { params } = assertNotNullish(scope.ir.functions.find(([k]) => k === name))[1]
     const typed = okList(ys.map(y => typeOf(scope.ir)(y)))
-    return ys.length === params.length && typed[0] === 'ok' && typed[1].every(isAny) ? call('self', name, ys) : null
+    if (ys.length !== params.length || typed[0] !== 'ok' || !typed[1].every(isAny)) { return null }
+    const c = call('self', name, ys)
+    // `any` of some kinds only (a string, an array) is cast back to them: the IR function answers `any`, the same value.
+    const t = answer[1]
+    return t[0] === 'sealed' && t[3] !== null ? cast(t, c, `${name}.kind`, x => x) : c
 }
 
 /**
