@@ -78,7 +78,7 @@ export const stops = a => [1, a, 3].find(x => {
 
 /** The searches of an array, `NaN` found only by `includes`, and of a string, from either end. @type {(a: any) => unknown} */
 export const searchesWithout = a => {
-    const xs = [1, NaN, a, 'c', a]
+    const xs = /** @type {const} */ ([1, NaN, a, 'c', a])
     const s = `x${String(a)}y${String(a)}`
     return [xs.includes(NaN), xs.indexOf(NaN), xs.includes(a), xs.indexOf(a), xs.lastIndexOf(a), xs.indexOf(a, -2), xs.lastIndexOf(a, -3), xs.lastIndexOf(a, undefined),
         s.includes(a), s.indexOf(a), s.lastIndexOf(a), s.indexOf(a, 3), s.lastIndexOf(a, 1), s.startsWith(a, 1), s.endsWith(a), s.endsWith('y', 2)]

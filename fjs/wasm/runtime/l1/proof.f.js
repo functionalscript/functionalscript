@@ -454,10 +454,10 @@ export const proof = {
         // an object's own member is called, with the arguments as passed
         /** @type {(...xs: readonly unknown[]) => unknown} */
         const all = (...xs) => xs
-        const own = {
+        const own = /** @type {const} */ ({
             includes: all, indexOf: all, lastIndexOf: all, slice: all, concat: all, join: all, flat: all, with: all, toReversed: all, toSpliced: all,
             charAt: all, codePointAt: all, substring: all, startsWith: all, endsWith: all,
-        }
+        })
         for (const [method] of table) {
             assertStructurallySame(method(own, [1, undefined]), [1, undefined])
         }
