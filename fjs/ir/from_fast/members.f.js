@@ -54,7 +54,7 @@ export const levels = a => [a, [a, [a]], [], 'c'].flatMap(x => x)
 
 /** The callbacks of the searches, from the front and from the back, each called up to its hit. @type {(a: unknown) => unknown} */
 export const searches = a => {
-    const xs = [1, a, 'c', a]
+    const xs = /** @type {const} */ ([1, a, 'c', a])
     const t = (/** @type {unknown} */ x) => typeof x === 'string'
     return [xs.some(t), xs.find(t), xs.findIndex(t), xs.findLast(t), xs.findLastIndex(t)]
 }

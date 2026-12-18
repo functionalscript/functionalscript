@@ -395,7 +395,7 @@ export const proof = {
         // an object's own member is called, with the arguments as passed
         /** @type {(...xs: readonly unknown[]) => unknown} */
         const all = (...xs) => xs
-        const own = { map: all, flatMap: all, some: all, find: all, findIndex: all, findLast: all, findLastIndex: all, reduce: all, reduceRight: all }
+        const own = /** @type {const} */ ({ map: all, flatMap: all, some: all, find: all, findIndex: all, findLast: all, findLastIndex: all, reduce: all, reduceRight: all })
         for (const [method, name] of /** @type {const} */ ([
             [mapMethod, 'map'], [flatMapMethod, 'flatMap'], [someMethod, 'some'], [findMethod, 'find'], [findIndexMethod, 'findIndex'],
             [findLastMethod, 'findLast'], [findLastIndexMethod, 'findLastIndex'], [reduceMethod, 'reduce'], [reduceRightMethod, 'reduceRight'],
