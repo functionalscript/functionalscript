@@ -53,10 +53,10 @@ directory.
 ### What is refused
 
 Valid JavaScript that the compiler refuses by design is the dev file's: what is
-refused, the compiler's message, and what to write instead, under a `### What Is
-Refused` heading. Say that a construct is valid JavaScript refused by design where it
-is one; an output that refuses to write a value is listed there too. A refused
-construct with a page of its own is a page in the chapter's `dev/` folder
+refused, the compiler's message, and what to write instead, under a
+`### What Is Refused` heading. Say that a construct is valid JavaScript refused by
+design where it is one; an output that refuses to write a value is listed there too.
+A refused construct with a page of its own is a page in the chapter's `dev/` folder
 ([below](#when-to-split)).
 
 ## Only under `spec/`
