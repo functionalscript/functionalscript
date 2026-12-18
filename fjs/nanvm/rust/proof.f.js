@@ -95,10 +95,10 @@ use nanvm_lib::vm::{Array, ToAny};
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn run() {
     let empty_array: Any = Array::default().to_any();
-    check("itself", || { strict_eq(&empty_array.clone(), &empty_array.clone()) }, true.to_any());
-    check("itselfSwapped", || { strict_eq(&empty_array.clone(), &empty_array.clone()) }, true.to_any());
-    // TODO: not yet: check("skipped", || { strict_eq(&Nullish::Null.to_any(), &Nullish::Null.to_any()) }, true.to_any());
-    // TODO: not yet: check("skippedSwapped", || { strict_eq(&Nullish::Null.to_any(), &Nullish::Null.to_any()) }, true.to_any());
+    check("itself", || { strict_eq(empty_array.clone().view(), empty_array.clone().view()) }, true.to_any());
+    check("itselfSwapped", || { strict_eq(empty_array.clone().view(), empty_array.clone().view()) }, true.to_any());
+    // TODO: not yet: check("skipped", || { strict_eq(Nullish::Null.to_any().view(), Nullish::Null.to_any().view()) }, true.to_any());
+    // TODO: not yet: check("skippedSwapped", || { strict_eq(Nullish::Null.to_any().view(), Nullish::Null.to_any().view()) }, true.to_any());
 }
 `],
     ['unary_plus.rs', `${header}use crate::harness::*;
@@ -112,7 +112,7 @@ const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
 
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn run() {
-    static LITERAL_0: StaticBigInt = bigint(Sign::Positive, &[]);
+    static LITERAL_0: StaticBigInt = { static WORDS: [u64; 0] = []; bigint(Sign::Positive, &WORDS) };
     check_throws("bigint", || { Any::unary_plus(BigInt::from_static(&LITERAL_0).to_any()) });
 }
 `],
@@ -128,11 +128,11 @@ const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
 
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn run() {
-    check("pick", || { if Any::to_boolean(&true.to_any()) { f64_any(0x3ff0000000000000) } else { f64_any(0x4000000000000000) } }, f64_any(0x3ff0000000000000));
-    static LITERAL_0: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000001]);
-    static LITERAL_1: StaticBigInt = bigint(Sign::Positive, &[]);
-    check("skip", || { if Any::to_boolean(&false.to_any()) { BigInt::from_static(&LITERAL_0).to_any() / BigInt::from_static(&LITERAL_1).to_any() } else { f64_any(0x4000000000000000) } }, f64_any(0x4000000000000000));
-    // TODO: not yet: check("skipNested", || { if Any::to_boolean(&false.to_any()) { [BigInt::from_static(&LITERAL_0).to_any() / BigInt::from_static(&LITERAL_1).to_any()].to_array().to_any() } else { f64_any(0x4000000000000000) } }, f64_any(0x4000000000000000));
+    check("pick", || { if true.to_any().view().to_boolean() { f64_any(0x3ff0000000000000) } else { f64_any(0x4000000000000000) } }, f64_any(0x3ff0000000000000));
+    static LITERAL_0: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000001]; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_1: StaticBigInt = { static WORDS: [u64; 0] = []; bigint(Sign::Positive, &WORDS) };
+    check("skip", || { if false.to_any().view().to_boolean() { BigInt::from_static(&LITERAL_0).to_any() / BigInt::from_static(&LITERAL_1).to_any() } else { f64_any(0x4000000000000000) } }, f64_any(0x4000000000000000));
+    // TODO: not yet: check("skipNested", || { if false.to_any().view().to_boolean() { [BigInt::from_static(&LITERAL_0).to_any() / BigInt::from_static(&LITERAL_1).to_any()].to_array().to_any() } else { f64_any(0x4000000000000000) } }, f64_any(0x4000000000000000));
 }
 `],
     ['mul.rs', `${header}use crate::harness::*;
@@ -150,7 +150,7 @@ use nanvm_lib::vm::{Array, Nullish, StaticAny, StaticArray, ToAny, member_functi
 
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn run() {
-    check("last", || { Any::known_dot({ static VALUE: StaticArray<2> = StaticArray::new([StaticAny::Number(f64::from_bits(0x3ff0000000000000)), StaticAny::Number(f64::from_bits(0x4000000000000000))]); Array::from_static(&VALUE).to_any() }, &member_functions::AT).end_call(|| [f64_any(0xbff0000000000000)]) }, f64_any(0x4000000000000000));
+    check("last", || { Any::known_dot({ static VALUE: StaticArray<2> = StaticArray::new([StaticAny::number(f64::from_bits(0x3ff0000000000000)), StaticAny::number(f64::from_bits(0x4000000000000000))]); Array::from_static(&VALUE).to_any() }, &member_functions::AT).end_call(|| [f64_any(0xbff0000000000000)]) }, f64_any(0x4000000000000000));
     check("noArgument", || { Any::known_dot({ static VALUE: StaticArray<0> = StaticArray::new([]); Array::from_static(&VALUE).to_any() }, &member_functions::AT).end_call(|| []) }, Nullish::Undefined.to_any());
 }
 `],
@@ -186,18 +186,18 @@ export const proof = {
         assertEq(
             valueExpr({ k: null }),
             '[(string_key("k"), Nullish::Null.to_any())].to_object().to_any()')
-        assertEq(valueExpr(functionValue), "Function::static_function({ fn fjs_1(_self: &Function, _args: Values<'_>) -> Any { Nullish::Undefined.to_any() } fjs_1 }, 0, [], Some(\"()=>undefined\")).to_any()")
+        assertEq(valueExpr(functionValue), "Function::static_function({ fn fjs_1(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Nullish::Undefined.to_any() } fjs_1 }, 0, [], Some(\"()=>undefined\")).to_any()")
         // Nested, a function is the same node inside its container's.
-        assertEq(valueExpr([functionValue]), "[Function::static_function({ fn fjs_1(_self: &Function, _args: Values<'_>) -> Any { Nullish::Undefined.to_any() } fjs_1 }, 0, [], Some(\"()=>undefined\")).to_any()].to_array().to_any()")
+        assertEq(valueExpr([functionValue]), "[Function::static_function({ fn fjs_1(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Nullish::Undefined.to_any() } fjs_1 }, 0, [], Some(\"()=>undefined\")).to_any()].to_array().to_any()")
         // A function answering a value is a closure that ignores its
         // arguments.
-        assertEq(valueExpr(returns('a')), "Function::static_function({ fn fjs_0(_self: &Function, _args: Values<'_>) -> Any { string_any(\"a\") } fjs_0 }, 0, [], Some(\"()=>\\\"a\\\"\")).to_any()")
+        assertEq(valueExpr(returns('a')), "Function::static_function({ fn fjs_0(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { string_any(\"a\") } fjs_0 }, 0, [], Some(\"()=>\\\"a\\\"\")).to_any()")
         // An `unreached` is the throwing operation it lowers to: where it
         // belongs, a lazy position, this is the thunk's own answer — see
         // `generate`'s `skip` case.
         assertEq(valueExpr(unreached), 'bigint_any(1) / bigint_any(0)')
         // A callback is a closure with its body, one `static_function`.
-        assertEq(valueExpr(callback('args')), "Function::static_function({ fn fjs_1(_self: &Function, _args: Values<'_>) -> Any {\n    let _b52: Any = Any::rest(_args, 0).to_any();\n    _b52.clone()\n} fjs_1 }, 0, [], Some(\"(...$0)=>$0\")).to_any()")
+        assertEq(valueExpr(callback('args')), "Function::static_function({ fn fjs_1(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {\n    let _b52: Any = Any::rest(_args, 0).to_any();\n    _b52.clone()\n} fjs_1 }, 0, [], Some(\"(...$0)=>$0\")).to_any()")
     },
     /**
      * The operation nodes, printed straight from the EDAG rather than through
@@ -207,14 +207,14 @@ export const proof = {
     nodeExpr: () => {
         assertEq(nodeExpr(['-', 1]), "<Any as core::ops::Neg>::neg(f64_any(0x3ff0000000000000))")
         assertEq(nodeExpr(['+', 1]), 'Any::unary_plus(f64_any(0x3ff0000000000000))')
-        assertEq(nodeExpr(['typeof', 1]), 'Any::typeof_(&f64_any(0x3ff0000000000000))')
+        assertEq(nodeExpr(['typeof', 1]), 'f64_any(0x3ff0000000000000).view().typeof_()')
         assertEq(
             nodeExpr(['?:', true, 1, 2]),
-            "if Any::to_boolean(&true.to_any()) { f64_any(0x3ff0000000000000) } else { f64_any(0x4000000000000000) }")
+            "if true.to_any().view().to_boolean() { f64_any(0x3ff0000000000000) } else { f64_any(0x4000000000000000) }")
         // The corpus's function value is an ordinary prepared function,
         // including when an operator consumes it.
-        assertEq(nodeExpr(lambdaExp()), "Function::static_function({ fn fjs_1(_self: &Function, _args: Values<'_>) -> Any { Nullish::Undefined.to_any() } fjs_1 }, 0, [], Some(\"()=>undefined\")).to_any()")
-        assertEq(nodeExpr(['-', lambdaExp()]), "<Any as core::ops::Neg>::neg(Function::static_function({ fn fjs_1(_self: &Function, _args: Values<'_>) -> Any { Nullish::Undefined.to_any() } fjs_1 }, 0, [], Some(\"()=>undefined\")).to_any())")
+        assertEq(nodeExpr(lambdaExp()), "Function::static_function({ fn fjs_1(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Nullish::Undefined.to_any() } fjs_1 }, 0, [], Some(\"()=>undefined\")).to_any()")
+        assertEq(nodeExpr(['-', lambdaExp()]), "<Any as core::ops::Neg>::neg(Function::static_function({ fn fjs_1(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Nullish::Undefined.to_any() } fjs_1 }, 0, [], Some(\"()=>undefined\")).to_any())")
         assertEq(
             nodeExpr(['String', 'a']),
             'string_any("a").to_string().to_any()')
@@ -282,7 +282,7 @@ export const proof = {
             }] }],
         }))
         // The statics the case would declare are commented out with it.
-        assert(rust.includes('    // TODO: intentionally commented fixture: static LITERAL_0: StaticString = ascii("(...$0)=>$0");\n    // check("commentedBlock", || {\n'), rust)
+        assert(rust.includes('    // TODO: intentionally commented fixture: static LITERAL_0: StaticString = { static UNITS: [u8; 11] = *b"(...$0)=>$0"; ascii(&UNITS) };\n    // check("commentedBlock", || {\n'), rust)
         assert(rust.includes('\n    //         let _b'), rust)
         assert(!rust.includes('\n        let _b'), rust)
     },
@@ -344,8 +344,8 @@ export const proof = {
         }))
         assert(rust.includes('&member_functions::MAP).end_call('), rust)
         assert(!rust.includes('array_map_body') && !rust.includes('let rt:'), rust)
-        for (const text of ['a', 'b']) { assertEq(rust.split(`= ascii("${text}");`).length, 2, text) }
-        assert(rust.indexOf('check("first"') < rust.indexOf('= ascii("b");'), rust)
+        for (const text of ['a', 'b']) { assertEq(rust.split(`= *b"${text}";`).length, 2, text) }
+        assert(rust.indexOf('check("first"') < rust.indexOf('= *b"b";'), rust)
         // An expected value is no part of the program: its strings are copies.
         assert(rust.includes('string_any("a")'), rust)
         assert(rust.includes('use nanvm_lib::vm::unstable::{'), rust)
@@ -358,7 +358,7 @@ export const proof = {
                 { name: 'primitive', args: [null], expected: throws },
             ] }],
         }))
-        for (const call of ['Any::in_(', 'compare_in(|| ', 'Any::dot_index(&rt, ']) {
+        for (const call of ['.in_(&', 'compare_in(|| ', 'rt.view().dot_index(']) {
             assertEq(rust.split(call).length, 3, call)
         }
     },

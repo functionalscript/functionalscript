@@ -465,11 +465,12 @@ mod tests {
     fn a_static_object_stops_at_the_first_failed_property() {
         use crate::vm::{Object, StaticAny, StaticObject, ascii};
 
+        static LATER: [u8; 5] = *b"later";
         static OBJECT: StaticObject<2> = StaticObject::new([
-            (&ascii("later"), StaticAny::Boolean(true)),
+            (&ascii(&LATER), StaticAny::boolean(true)),
             (
                 &crate::vm::known_strings::ZERO,
-                StaticAny::Nullish(Nullish::Undefined),
+                StaticAny::nullish(Nullish::Undefined),
             ),
         ]);
         let json = Any::from(Object::from_static(&OBJECT)).to_json();

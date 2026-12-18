@@ -2,24 +2,24 @@
 
 use nanvm_lib::vm::unstable::{f64_any, spread_array, spread_item};
 use nanvm_lib::vm::{
-    Any, Constructor, Function, Index, Object, StaticAny, StaticFunction, StaticObject,
-    StaticString, ToAny, ToArray, Values, ViewAny, ascii,
+    Any, Constructor, Index, Object, StaticAny, StaticFunction, StaticObject, StaticString, ToAny,
+    ToArray, Values, ViewAny, ViewFunction, ascii,
 };
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn module() -> Any {
-    static LITERAL_0: StaticString = ascii("default");
-    static LITERAL_1: StaticString = ascii("(...$0)=>{const $1=[0,0];const $2=$1 instanceof Array?$1:[...$1];const $3=$2[1];const $4=$2[0];const $5=$0[0];const $6=$4+$5;const $7=$3+1;return $5<0?[-$6,$7]:[$6,$7,$5*2];}");
-    { static VALUE: StaticObject<1> = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_17(_self: &Function, _args: Values<'_>) -> Any {
+    static LITERAL_0: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
+    static LITERAL_1: StaticString = { static UNITS: [u8; 174] = *b"(...$0)=>{const $1=[0,0];const $2=$1 instanceof Array?$1:[...$1];const $3=$2[1];const $4=$2[0];const $5=$0[0];const $6=$4+$5;const $7=$3+1;return $5<0?[-$6,$7]:[$6,$7,$5*2];}"; ascii(&UNITS) };
+    { static VALUE: StaticObject<1> = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_17(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
         let _b902: Any = Any::rest(_args, 0).to_any();
         let _b0: Any = [f64_any(0x0), f64_any(0x0)].to_array().to_any();
-        let _b3: Any = if Any::to_boolean(&Any::instanceof_(&_b0, Constructor::Array)) { _b0.clone() } else { spread_array([spread_item(_b0.clone())]) };
+        let _b3: Any = if _b0.view().instanceof_(Constructor::Array).view().to_boolean() { _b0.clone() } else { spread_array([spread_item(_b0.clone())]) };
         let _b4: ViewAny<'_> = _b3.view().dot(Index::Element(1));
         let _b5: ViewAny<'_> = _b3.view().dot(Index::Element(0));
         let _b7: ViewAny<'_> = _b902.view().dot(Index::Element(0));
         let _b8: Any = _b5.to_any() + _b7.to_any();
         let _b9: Any = _b4.to_any() + f64_any(0x3ff0000000000000);
-        if Any::to_boolean(&Any::lt(_b7.to_any(), f64_any(0x0))) { [<Any as core::ops::Neg>::neg(_b8.clone()), _b9.clone()].to_array().to_any() } else { [_b8.clone(), _b9.clone(), _b7.to_any() * f64_any(0x4000000000000000)].to_array().to_any() }
-    } fjs_17 }, length: 0, text: Some(&LITERAL_1) }; StaticObject::new([(&LITERAL_0, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }
+        if Any::lt(_b7.to_any(), f64_any(0x0)).view().to_boolean() { [<Any as core::ops::Neg>::neg(_b8.clone()), _b9.clone()].to_array().to_any() } else { [_b8.clone(), _b9.clone(), _b7.to_any() * f64_any(0x4000000000000000)].to_array().to_any() }
+    } fjs_17 }, length: 0, text: Some(&LITERAL_1) }; StaticObject::new([(&LITERAL_0, StaticAny::function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }
 }

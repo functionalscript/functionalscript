@@ -12,11 +12,11 @@ pub(in crate::vm) mod form {
     /// UTF-16 code units: every string built while the program runs, and
     /// a string of one unit, which points into the table of them all.
     pub const UTF16: u16 = 0;
-    /// A literal of the program, a [`StaticString`](crate::vm::StaticString)
-    /// of one byte per code unit, every byte below `0x80`.
+    /// A literal of the program, a [`StaticString`](crate::vm::StaticString):
+    /// one byte for each code unit, every byte below `0x80`.
     pub const LITERAL_ASCII: u16 = 1;
-    /// A literal of the program, a [`StaticString`](crate::vm::StaticString)
-    /// of UTF-16 code units.
+    /// A literal of the program, a [`StaticString`](crate::vm::StaticString):
+    /// UTF-16 code units.
     pub const LITERAL_UTF16: u16 = 2;
 }
 
@@ -81,12 +81,13 @@ impl String {
 ///
 /// `v` is a string whose units are alive.
 pub(in crate::vm) unsafe fn unit(v: Internal, i: usize) -> u16 {
-    if v.index() == form::UTF16 {
-        // SAFETY: the string points at `len` units.
-        unsafe { v.items::<u16>(v.len() as usize)[i] }
+    let len = v.len() as usize;
+    if v.index() == form::LITERAL_ASCII {
+        // SAFETY: an ASCII literal points at `len` bytes.
+        unsafe { v.items::<u8>(len)[i] }.into()
     } else {
-        // SAFETY: a literal points at its constant.
-        unsafe { &*v.ptr().cast::<StaticString>() }.item(i)
+        // SAFETY: any other string points at `len` units.
+        unsafe { v.items::<u16>(len)[i] }
     }
 }
 

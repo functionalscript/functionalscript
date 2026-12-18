@@ -4,28 +4,28 @@
 use nanvm_lib::vm::unstable::f64_any;
 use nanvm_lib::vm::{
     Any, Array, Function, Nullish, StaticArray, StaticFunction, StaticString, ToAny, ToArray,
-    Values, ViewAny, ascii,
+    Values, ViewAny, ViewFunction, ascii,
 };
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn module() -> Any {
-    static LITERAL_0: StaticString = ascii("(function $3($4){const $5=$4;let $6=$5;let $7=undefined;L0:while(true){const $8=$6;if($8>1){const $9=$8-1;$6=$9;continue L0;}else{if($8===1){const $10=$3(0);const $11=[$10,$10];$7=$11;break L0;}else{const $12=[$2,$0,$1,$3];$7=$12;break L0;}}}const $13=$7;return $13;})");
+    static LITERAL_0: StaticString = { static UNITS: [u8; 268] = *b"(function $3($4){const $5=$4;let $6=$5;let $7=undefined;L0:while(true){const $8=$6;if($8>1){const $9=$8-1;$6=$9;continue L0;}else{if($8===1){const $10=$3(0);const $11=[$10,$10];$7=$11;break L0;}else{const $12=[$2,$0,$1,$3];$7=$12;break L0;}}}const $13=$7;return $13;})"; ascii(&UNITS) };
     static ARRAY_0: StaticArray<0> = StaticArray::new([]);
     let _b0: Any = Array::from_static(&ARRAY_0).to_any();
-    static FUNCTION_19: StaticFunction = StaticFunction { code: { fn fjs_19(_self: &Function, _args: Values<'_>) -> Any {
+    static FUNCTION_19: StaticFunction = StaticFunction { code: { fn fjs_19(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
         let _descriptor = &FUNCTION_19;
         let _b1103: ViewAny<'_> = Any::view_argument(_args, 0);
         let mut _b1104: Any = _b1103.to_any();
         let mut _b1105: Any = Nullish::Undefined.to_any();
         '_loop19: loop {
             let _b1008: Any = _b1104.clone();
-            if Any::to_boolean(&Any::gt(_b1008.clone(), f64_any(0x3ff0000000000000))) {
+            if Any::gt(_b1008.clone(), f64_any(0x3ff0000000000000)).view().to_boolean() {
                 let _b1106: Any = _b1008.clone() - f64_any(0x3ff0000000000000);
                 _b1104 = _b1106;
                 continue '_loop19;
-            } else { if Any::eq(&_b1008, &f64_any(0x3ff0000000000000)) {
-                let _b10: Any = Any::call_refs(&Function::from_static(_descriptor).to_any(), &[&f64_any(0x0)]);
+            } else { if _b1008.view().strict_eq(f64_any(0x3ff0000000000000).view()) {
+                let _b10: Any = Function::from_static(_descriptor).to_any().view().call_args(Values::new(&[f64_any(0x0).view()]));
                 let _b1107: Any = [_b10.clone(), _b10.clone()].to_array().to_any();
                 _b1105 = _b1107;
                 break '_loop19;

@@ -12,17 +12,17 @@ const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
 
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn run() {
-    static LITERAL_0: StaticString = ascii("a");
-    static LITERAL_1: StaticString = ascii(".");
+    static LITERAL_0: StaticString = { static UNITS: [u8; 1] = *b"a"; ascii(&UNITS) };
+    static LITERAL_1: StaticString = { static UNITS: [u8; 1] = *b"."; ascii(&UNITS) };
     check("dots", || { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::PAD_END).end_call(|| [f64_any(0x4010000000000000), String::from_static(&LITERAL_1).to_any()]) }, string_any("a..."));
-    static LITERAL_2: StaticString = ascii("abc");
-    static LITERAL_3: StaticString = ascii("xy");
+    static LITERAL_2: StaticString = { static UNITS: [u8; 3] = *b"abc"; ascii(&UNITS) };
+    static LITERAL_3: StaticString = { static UNITS: [u8; 2] = *b"xy"; ascii(&UNITS) };
     check("cut", || { Any::known_dot(String::from_static(&LITERAL_2).to_any(), &member_functions::PAD_END).end_call(|| [f64_any(0x4020000000000000), String::from_static(&LITERAL_3).to_any()]) }, string_any("abcxyxyx"));
     check("spaces", || { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::PAD_END).end_call(|| [f64_any(0x4008000000000000)]) }, string_any("a  "));
     use nanvm_lib::vm::known_strings::EMPTY as LITERAL_4;
     check("emptyFill", || { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::PAD_END).end_call(|| [f64_any(0x4014000000000000), String::from_static(&LITERAL_4).to_any()]) }, string_any("a"));
-    static LITERAL_5: StaticString = ascii("x");
+    static LITERAL_5: StaticString = { static UNITS: [u8; 1] = *b"x"; ascii(&UNITS) };
     check("shorter", || { Any::known_dot(String::from_static(&LITERAL_2).to_any(), &member_functions::PAD_END).end_call(|| [f64_any(0x4000000000000000), String::from_static(&LITERAL_5).to_any()]) }, string_any("abc"));
-    static LITERAL_6: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000003]);
+    static LITERAL_6: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000003]; bigint(Sign::Positive, &WORDS) };
     check_throws("bigintLength", || { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::PAD_END).end_call(|| [BigInt::from_static(&LITERAL_6).to_any()]) });
 }

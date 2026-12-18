@@ -14,10 +14,10 @@ const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn module() -> Any {
-    static LITERAL_0: StaticString = ascii("default");
-    static LITERAL_1: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000001]);
-    static LITERAL_2: StaticBigInt = bigint(Sign::Positive, &[]);
-    static LITERAL_3: StaticString = ascii("value");
+    static LITERAL_0: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
+    static LITERAL_1: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000001]; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_2: StaticBigInt = { static WORDS: [u64; 0] = []; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_3: StaticString = { static UNITS: [u8; 5] = *b"value"; ascii(&UNITS) };
     let _b154: Any = [(String::from_static(&LITERAL_0), BigInt::from_static(&LITERAL_1).to_any() / BigInt::from_static(&LITERAL_2).to_any())].to_object().to_any();
-    { static VALUE: StaticObject<1> = StaticObject::new([(&LITERAL_3, StaticAny::Number(f64::from_bits(0x4045000000000000)))]); Object::from_static(&VALUE).to_any() }
+    { static VALUE: StaticObject<1> = StaticObject::new([(&LITERAL_3, StaticAny::number(f64::from_bits(0x4045000000000000)))]); Object::from_static(&VALUE).to_any() }
 }

@@ -3,22 +3,22 @@
 use nanvm_lib::vm::unstable::f64_any;
 use nanvm_lib::vm::{
     Any, Function, Index, Object, StaticAny, StaticFunction, StaticObject, StaticString, String,
-    ToAny, ToArray, Values, ascii, member_functions,
+    ToAny, ToArray, Values, ViewFunction, ascii, member_functions,
 };
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn module() -> Any {
-    static LITERAL_0: StaticString = ascii("default");
-    static LITERAL_1: StaticString = ascii("(...$0)=>[1,2,3,4].filter(($1)=>$1>$0[0]).map(($2)=>$2*10).join(\"-\")");
-    static LITERAL_2: StaticString = ascii("($1)=>$1>$0[0]");
-    static LITERAL_3: StaticString = ascii("($0)=>$0*10");
-    static LITERAL_4: StaticString = ascii("-");
-    { static VALUE: StaticObject<1> = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_13(_self: &Function, _args: Values<'_>) -> Any {
+    static LITERAL_0: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
+    static LITERAL_1: StaticString = { static UNITS: [u8; 68] = *b"(...$0)=>[1,2,3,4].filter(($1)=>$1>$0[0]).map(($2)=>$2*10).join(\"-\")"; ascii(&UNITS) };
+    static LITERAL_2: StaticString = { static UNITS: [u8; 14] = *b"($1)=>$1>$0[0]"; ascii(&UNITS) };
+    static LITERAL_3: StaticString = { static UNITS: [u8; 11] = *b"($0)=>$0*10"; ascii(&UNITS) };
+    static LITERAL_4: StaticString = { static UNITS: [u8; 1] = *b"-"; ascii(&UNITS) };
+    { static VALUE: StaticObject<1> = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_13(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
         let _b642: Any = Any::rest(_args, 0).to_any();
-        Any::known_dot(Any::known_dot(Any::known_dot([f64_any(0x3ff0000000000000), f64_any(0x4000000000000000), f64_any(0x4008000000000000), f64_any(0x4010000000000000)].to_array().to_any(), &member_functions::FILTER).end_call(|| [Function::function_with_text({ fn fjs_6(_self: &Function, _args: Values<'_>) -> Any {
-            let _frame = Function::frame(_self);
+        Any::known_dot(Any::known_dot(Any::known_dot([f64_any(0x3ff0000000000000), f64_any(0x4000000000000000), f64_any(0x4008000000000000), f64_any(0x4010000000000000)].to_array().to_any(), &member_functions::FILTER).end_call(|| [Function::function_with_text({ fn fjs_6(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
+            let _frame = _self.frame();
             Any::gt(Any::argument(_args, 0), _frame.view(0).dot(Index::Element(0)).to_any())
-        } fjs_6 }, 1, [_b642.clone()], Some(String::from_static(&LITERAL_2))).to_any()]), &member_functions::MAP).end_call(|| [Function::function_with_text({ fn fjs_10(_self: &Function, _args: Values<'_>) -> Any { Any::argument(_args, 0) * f64_any(0x4024000000000000) } fjs_10 }, 1, [], Some(String::from_static(&LITERAL_3))).to_any()]), &member_functions::JOIN).end_call(|| [String::from_static(&LITERAL_4).to_any()])
-    } fjs_13 }, length: 0, text: Some(&LITERAL_1) }; StaticObject::new([(&LITERAL_0, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }
+        } fjs_6 }, 1, [_b642.clone()], Some(String::from_static(&LITERAL_2))).to_any()]), &member_functions::MAP).end_call(|| [Function::function_with_text({ fn fjs_10(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::argument(_args, 0) * f64_any(0x4024000000000000) } fjs_10 }, 1, [], Some(String::from_static(&LITERAL_3))).to_any()]), &member_functions::JOIN).end_call(|| [String::from_static(&LITERAL_4).to_any()])
+    } fjs_13 }, length: 0, text: Some(&LITERAL_1) }; StaticObject::new([(&LITERAL_0, StaticAny::function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }
 }

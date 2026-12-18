@@ -8,11 +8,11 @@ use nanvm_lib::vm::{
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn module() -> Any {
-    static LITERAL_0: StaticString = ascii("default");
-    static LITERAL_1: StaticString = ascii("x");
+    static LITERAL_0: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
+    static LITERAL_1: StaticString = { static UNITS: [u8; 1] = *b"x"; ascii(&UNITS) };
     [(String::from_static(&LITERAL_0), {
-        static OBJECT_0: StaticObject<1> = StaticObject::new([(&LITERAL_1, StaticAny::Number(f64::from_bits(0x3ff0000000000000)))]);
+        static OBJECT_0: StaticObject<1> = StaticObject::new([(&LITERAL_1, StaticAny::number(f64::from_bits(0x3ff0000000000000)))]);
         let _b0: Any = Object::from_static(&OBJECT_0).to_any();
-        { static VALUE: StaticArray<2> = StaticArray::new([StaticAny::Object(&OBJECT_0), StaticAny::Object(&OBJECT_0)]); Array::from_static(&VALUE).to_any() }
+        { static VALUE: StaticArray<2> = StaticArray::new([StaticAny::object(&OBJECT_0), StaticAny::object(&OBJECT_0)]); Array::from_static(&VALUE).to_any() }
     })].to_object().to_any()
 }

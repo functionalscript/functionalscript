@@ -2,28 +2,28 @@
 
 use nanvm_lib::vm::{
     Any, Function, Index, Nullish, Object, StaticAny, StaticFunction, StaticObject, StaticString,
-    String, ToAny, ToArray, ToObject, Values, ascii,
+    String, ToAny, ToArray, ToObject, Values, ViewFunction, ascii,
 };
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 #[allow(unused_variables)]
 pub fn module() -> Any {
-    static LITERAL_0: StaticString = ascii("Boolean");
-    static LITERAL_1: StaticString = ascii("($0)=>!!$0");
+    static LITERAL_0: StaticString = { static UNITS: [u8; 7] = *b"Boolean"; ascii(&UNITS) };
+    static LITERAL_1: StaticString = { static UNITS: [u8; 10] = *b"($0)=>!!$0"; ascii(&UNITS) };
     let runtime: Any = {
-        { static VALUE: StaticObject<1> = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_3(_self: &Function, _args: Values<'_>) -> Any { <&Any as core::ops::Not>::not(&<&Any as core::ops::Not>::not(&Any::lend_argument(_args, 0))) } fjs_3 }, length: 1, text: Some(&LITERAL_1) }; StaticObject::new([(&LITERAL_0, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }
+        { static VALUE: StaticObject<1> = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_3(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { core::ops::Not::not(core::ops::Not::not(Any::view_argument(_args, 0)).view()) } fjs_3 }, length: 1, text: Some(&LITERAL_1) }; StaticObject::new([(&LITERAL_0, StaticAny::function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }
     };
-    static LITERAL_2: StaticString = ascii("()=>{throw \"Boolean operand\";}");
-    static LITERAL_3: StaticString = ascii("Boolean operand");
-    static LITERAL_4: StaticString = ascii("actual");
-    static LITERAL_5: StaticString = ascii("default");
-    static LITERAL_6: StaticString = ascii("expected");
-    static FUNCTION_1: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Any { Any::throw(String::from_static(&LITERAL_3).to_any()) } fjs_1 }, length: 0, text: Some(&LITERAL_2) };
+    static LITERAL_2: StaticString = { static UNITS: [u8; 30] = *b"()=>{throw \"Boolean operand\";}"; ascii(&UNITS) };
+    static LITERAL_3: StaticString = { static UNITS: [u8; 15] = *b"Boolean operand"; ascii(&UNITS) };
+    static LITERAL_4: StaticString = { static UNITS: [u8; 6] = *b"actual"; ascii(&UNITS) };
+    static LITERAL_5: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
+    static LITERAL_6: StaticString = { static UNITS: [u8; 8] = *b"expected"; ascii(&UNITS) };
+    static FUNCTION_1: StaticFunction = StaticFunction { code: { fn fjs_1(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::throw(String::from_static(&LITERAL_3).to_any()) } fjs_1 }, length: 0, text: Some(&LITERAL_2) };
     let _b1: Any = Function::from_static(&FUNCTION_1).to_any();
     [(String::from_static(&LITERAL_4), {
-        let _b338: Any = { let (boolean_value, boolean_body) = (Any::call_refs(&_b1, &[]), Any::dot_index(&runtime, Index::String(&LITERAL_0)).end()); Any::call(&boolean_body, [boolean_value].to_array().to_any()) };
-        { static VALUE: StaticObject<1> = StaticObject::new([(&LITERAL_5, StaticAny::Number(f64::from_bits(0x3ff0000000000000)))]); Object::from_static(&VALUE).to_any() }
+        let _b338: Any = { let (boolean_value, boolean_body) = (_b1.view().call_args(Values::new(&[])), runtime.view().dot_index(Index::String(&LITERAL_0)).end()); boolean_body.view().call([boolean_value].to_array().to_any()) };
+        { static VALUE: StaticObject<1> = StaticObject::new([(&LITERAL_5, StaticAny::number(f64::from_bits(0x3ff0000000000000)))]); Object::from_static(&VALUE).to_any() }
     }), (String::from_static(&LITERAL_6), Nullish::Undefined.to_any())].to_object().to_any()
 }
 

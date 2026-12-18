@@ -2,26 +2,26 @@
 
 use nanvm_lib::vm::{
     Any, Function, Object, StaticAny, StaticFunction, StaticObject, StaticString, String, ToAny,
-    ToObject, Values, ascii,
+    ToObject, Values, ViewFunction, ascii,
 };
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 #[allow(unused_variables)]
 pub fn module() -> Any {
-    static LITERAL_0: StaticString = ascii("function imul() { [native code] }");
+    static LITERAL_0: StaticString = { static UNITS: [u8; 33] = *b"function imul() { [native code] }"; ascii(&UNITS) };
     let (runtime, builtin_math_imul) = {
-        ({ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }, Function::function_with_text({ fn math_imul(_self: &Function, _args: Values<'_>) -> Any { Any::argument(_args, 0).to_number().imul(Any::argument(_args, 1).to_number()).to_any() } math_imul }, 2, [], Some(String::from_static(&LITERAL_0))).to_any(),)
+        ({ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }, Function::function_with_text({ fn math_imul(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::argument(_args, 0).to_number().imul(Any::argument(_args, 1).to_number()).to_any() } math_imul }, 2, [], Some(String::from_static(&LITERAL_0))).to_any(),)
     };
-    static LITERAL_1: StaticString = ascii("default");
+    static LITERAL_1: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
     use nanvm_lib::vm::known_strings::VALUE_OF as LITERAL_2;
-    static LITERAL_3: StaticString = ascii("()=>{throw \"imul first conversion\";}");
-    static LITERAL_4: StaticString = ascii("imul first conversion");
+    static LITERAL_3: StaticString = { static UNITS: [u8; 36] = *b"()=>{throw \"imul first conversion\";}"; ascii(&UNITS) };
+    static LITERAL_4: StaticString = { static UNITS: [u8; 21] = *b"imul first conversion"; ascii(&UNITS) };
     use nanvm_lib::vm::known_strings::TO_STRING as LITERAL_5;
-    static LITERAL_6: StaticString = ascii("()=>\"3\"");
-    static LITERAL_7: StaticString = ascii("3");
-    static LITERAL_8: StaticString = ascii("()=>{throw \"must not convert right\";}");
-    static LITERAL_9: StaticString = ascii("must not convert right");
+    static LITERAL_6: StaticString = { static UNITS: [u8; 7] = *b"()=>\"3\""; ascii(&UNITS) };
+    static LITERAL_7: StaticString = { static UNITS: [u8; 1] = *b"3"; ascii(&UNITS) };
+    static LITERAL_8: StaticString = { static UNITS: [u8; 37] = *b"()=>{throw \"must not convert right\";}"; ascii(&UNITS) };
+    static LITERAL_9: StaticString = { static UNITS: [u8; 22] = *b"must not convert right"; ascii(&UNITS) };
     let _b0: Any = builtin_math_imul.clone();
-    [(String::from_static(&LITERAL_1), Any::call_refs(&_b0.clone(), &[&{ static VALUE: StaticObject<2> = { static ITEM_1: StaticFunction = StaticFunction { code: { fn fjs_3(_self: &Function, _args: Values<'_>) -> Any { String::from_static(&LITERAL_7).to_any() } fjs_3 }, length: 0, text: Some(&LITERAL_6) }; static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_2(_self: &Function, _args: Values<'_>) -> Any { Any::throw(String::from_static(&LITERAL_4).to_any()) } fjs_2 }, length: 0, text: Some(&LITERAL_3) }; StaticObject::new([(&LITERAL_2, StaticAny::Function(&ITEM_0)), (&LITERAL_5, StaticAny::Function(&ITEM_1))]) }; Object::from_static(&VALUE).to_any() }, &{ static VALUE: StaticObject<1> = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_6(_self: &Function, _args: Values<'_>) -> Any { Any::throw(String::from_static(&LITERAL_9).to_any()) } fjs_6 }, length: 0, text: Some(&LITERAL_8) }; StaticObject::new([(&LITERAL_2, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }]))].to_object().to_any()
+    [(String::from_static(&LITERAL_1), _b0.clone().view().call_args(Values::new(&[({ static VALUE: StaticObject<2> = { static ITEM_1: StaticFunction = StaticFunction { code: { fn fjs_3(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { String::from_static(&LITERAL_7).to_any() } fjs_3 }, length: 0, text: Some(&LITERAL_6) }; static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_2(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::throw(String::from_static(&LITERAL_4).to_any()) } fjs_2 }, length: 0, text: Some(&LITERAL_3) }; StaticObject::new([(&LITERAL_2, StaticAny::function(&ITEM_0)), (&LITERAL_5, StaticAny::function(&ITEM_1))]) }; Object::from_static(&VALUE).to_any() }).view(), ({ static VALUE: StaticObject<1> = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_6(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::throw(String::from_static(&LITERAL_9).to_any()) } fjs_6 }, length: 0, text: Some(&LITERAL_8) }; StaticObject::new([(&LITERAL_2, StaticAny::function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }).view()])))].to_object().to_any()
 }

@@ -2,28 +2,28 @@
 
 use nanvm_lib::vm::{
     Any, Function, Index, Nullish, StaticFunction, StaticString, String, ToAny, ToObject, Values,
-    ViewAny, ascii,
+    ViewAny, ViewFunction, ascii,
 };
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn module() -> Any {
-    static LITERAL_0: StaticString = ascii("(...$0)=>{const $1=$0[0].x;return ()=>$1;}");
-    static LITERAL_1: StaticString = ascii("x");
-    static LITERAL_2: StaticString = ascii("()=>$0");
-    static LITERAL_3: StaticString = ascii("actual");
-    static LITERAL_4: StaticString = ascii("default");
-    static LITERAL_5: StaticString = ascii("expected");
-    static FUNCTION_5: StaticFunction = StaticFunction { code: { fn fjs_5(_self: &Function, _args: Values<'_>) -> Any {
+    static LITERAL_0: StaticString = { static UNITS: [u8; 42] = *b"(...$0)=>{const $1=$0[0].x;return ()=>$1;}"; ascii(&UNITS) };
+    static LITERAL_1: StaticString = { static UNITS: [u8; 1] = *b"x"; ascii(&UNITS) };
+    static LITERAL_2: StaticString = { static UNITS: [u8; 6] = *b"()=>$0"; ascii(&UNITS) };
+    static LITERAL_3: StaticString = { static UNITS: [u8; 6] = *b"actual"; ascii(&UNITS) };
+    static LITERAL_4: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
+    static LITERAL_5: StaticString = { static UNITS: [u8; 8] = *b"expected"; ascii(&UNITS) };
+    static FUNCTION_5: StaticFunction = StaticFunction { code: { fn fjs_5(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
         let _b242: Any = Any::rest(_args, 0).to_any();
         let _b2: ViewAny<'_> = _b242.view().dot(Index::Element(0)).dot(Index::String(&LITERAL_1));
-        Function::function_with_text({ fn fjs_4(_self: &Function, _args: Values<'_>) -> Any {
-            let _frame = Function::frame(_self);
+        Function::function_with_text({ fn fjs_4(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
+            let _frame = _self.frame();
             _frame.item(0)
         } fjs_4 }, 0, [_b2.to_any()], Some(String::from_static(&LITERAL_2))).to_any()
     } fjs_5 }, length: 0, text: Some(&LITERAL_0) };
     let _b5: Any = Function::from_static(&FUNCTION_5).to_any();
-    [(String::from_static(&LITERAL_3), [(String::from_static(&LITERAL_4), Any::call_refs(&_b5, &[&Nullish::Undefined.to_any()]))].to_object().to_any()), (String::from_static(&LITERAL_5), Nullish::Undefined.to_any())].to_object().to_any()
+    [(String::from_static(&LITERAL_3), [(String::from_static(&LITERAL_4), _b5.view().call_args(Values::new(&[Nullish::Undefined.to_any().view()])))].to_object().to_any()), (String::from_static(&LITERAL_5), Nullish::Undefined.to_any())].to_object().to_any()
 }
 
 #[rustfmt::skip]

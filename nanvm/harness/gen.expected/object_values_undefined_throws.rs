@@ -3,7 +3,7 @@
 use nanvm_lib::vm::unstable::{spread_array, spread_item};
 use nanvm_lib::vm::{
     Any, Constructor, Function, Index, Nullish, Object, StaticFunction, StaticObject, StaticString,
-    String, ToAny, ToObject, Values, ascii,
+    String, ToAny, ToObject, Values, ViewFunction, ascii,
 };
 
 #[rustfmt::skip]
@@ -11,23 +11,23 @@ use nanvm_lib::vm::{
 #[allow(unused_variables)]
 pub fn module() -> Any {
     let array_map_body: Any = nanvm_lib::vm::unstable::array_map_body();
-    static LITERAL_0: StaticString = ascii("function entries() { [native code] }");
-    static LITERAL_1: StaticString = ascii("($0)=>($0 instanceof Array?$0:[...$0])[1]");
-    static LITERAL_2: StaticString = ascii("function values() { [native code] }");
+    static LITERAL_0: StaticString = { static UNITS: [u8; 36] = *b"function entries() { [native code] }"; ascii(&UNITS) };
+    static LITERAL_1: StaticString = { static UNITS: [u8; 41] = *b"($0)=>($0 instanceof Array?$0:[...$0])[1]"; ascii(&UNITS) };
+    static LITERAL_2: StaticString = { static UNITS: [u8; 35] = *b"function values() { [native code] }"; ascii(&UNITS) };
     let (runtime, builtin_object_values) = {
-        let _b64: Any = Function::function_with_text({ fn object_entries(_self: &Function, _args: Values<'_>) -> Any { Any::entries(Any::argument(_args, 0)) } object_entries }, 1, [], Some(String::from_static(&LITERAL_0))).to_any();
-        static FUNCTION_70: StaticFunction = StaticFunction { code: { fn fjs_70(_self: &Function, _args: Values<'_>) -> Any { Any::dot_index(&if Any::to_boolean(&Any::instanceof_(&Any::lend_argument(_args, 0), Constructor::Array)) { Any::argument(_args, 0) } else { spread_array([spread_item(Any::argument(_args, 0))]) }, Index::Element(1)).end() } fjs_70 }, length: 1, text: Some(&LITERAL_1) };
+        let _b64: Any = Function::function_with_text({ fn object_entries(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::entries(Any::argument(_args, 0)) } object_entries }, 1, [], Some(String::from_static(&LITERAL_0))).to_any();
+        static FUNCTION_70: StaticFunction = StaticFunction { code: { fn fjs_70(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { (if Any::view_argument(_args, 0).instanceof_(Constructor::Array).view().to_boolean() { Any::argument(_args, 0) } else { spread_array([spread_item(Any::argument(_args, 0))]) }).view().dot_index(Index::Element(1)).end() } fjs_70 }, length: 1, text: Some(&LITERAL_1) };
         let _b70: Any = Function::from_static(&FUNCTION_70).to_any();
-        ({ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }, Function::function_with_text({ fn fjs_77(_self: &Function, _args: Values<'_>) -> Any {
-            let _frame = Function::frame(_self);
-            Any::call_refs(&_frame.lend(0), &[&Any::call_refs(&_frame.lend(1), &[&Any::lend_argument(_args, 0)]), &_frame.lend(2)])
+        ({ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }, Function::function_with_text({ fn fjs_77(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
+            let _frame = _self.frame();
+            _frame.view(0).call_args(Values::new(&[_frame.view(1).call_args(Values::new(&[Any::view_argument(_args, 0)])).view(), _frame.view(2)]))
         } fjs_77 }, 1, [array_map_body.clone(), _b64.clone(), _b70.clone()], Some(String::from_static(&LITERAL_2))).to_any(),)
     };
-    static LITERAL_3: StaticString = ascii("actual");
-    static LITERAL_4: StaticString = ascii("default");
-    static LITERAL_5: StaticString = ascii("expected");
+    static LITERAL_3: StaticString = { static UNITS: [u8; 6] = *b"actual"; ascii(&UNITS) };
+    static LITERAL_4: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
+    static LITERAL_5: StaticString = { static UNITS: [u8; 8] = *b"expected"; ascii(&UNITS) };
     let _b0: Any = builtin_object_values.clone();
-    [(String::from_static(&LITERAL_3), [(String::from_static(&LITERAL_4), Any::call_refs(&_b0, &[&Nullish::Undefined.to_any()]))].to_object().to_any()), (String::from_static(&LITERAL_5), Nullish::Undefined.to_any())].to_object().to_any()
+    [(String::from_static(&LITERAL_3), [(String::from_static(&LITERAL_4), _b0.view().call_args(Values::new(&[Nullish::Undefined.to_any().view()])))].to_object().to_any()), (String::from_static(&LITERAL_5), Nullish::Undefined.to_any())].to_object().to_any()
 }
 
 #[rustfmt::skip]

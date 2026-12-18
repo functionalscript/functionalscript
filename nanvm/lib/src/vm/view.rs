@@ -5,10 +5,13 @@
 //! and becomes a value of its own only where one is kept ([`View::keep`]),
 //! which is where a reference is counted.
 //!
-//! A view is read by the rules a value is read by, because it is one: it
-//! lends itself as the `&Any` every operation takes, and a view of one type
-//! as that type ([`ViewAny::try_string`] and the like). Only a read that
-//! answers another view is written here, by the same rules
+//! An operation that only reads an operand takes it as a view, by value:
+//! `to_boolean`, `strict_eq`, a member step, a call. A caller that owns the
+//! value writes [`Any::view`]; one that already sees it passes what it has.
+//! A view is still the value, so it also lends itself as the `&Any` or the
+//! `&String` a method of the value takes, and is seen as one type by
+//! [`ViewAny::try_string`] and the like. The read that answers another view,
+//! [`ViewAny::dot`], is written here by the rules every read follows
 //! (`indexed_key`, `property_name`, `storage::Object::find`).
 
 use core::{marker::PhantomData, ops::Deref};
@@ -54,10 +57,10 @@ impl<T> Clone for View<'_, T> {
 impl<T> Copy for View<'_, T> {}
 
 const UNDEFINED: ViewAny<'static> =
-    ViewAny::constant(StaticAny::Nullish(crate::vm::Nullish::Undefined));
+    ViewAny::constant(StaticAny::nullish(crate::vm::Nullish::Undefined));
 
 fn number(n: u32) -> ViewAny<'static> {
-    ViewAny::constant(StaticAny::Number(n as f64))
+    ViewAny::constant(StaticAny::number(n as f64))
 }
 
 /// A view lends itself: a value that is never dropped, so it counts nothing.
@@ -121,12 +124,6 @@ impl<'a> ViewAny<'a> {
         self.typed()
     }
 
-    /// As [`constant`](Self::constant), under the name compiled code writes.
-    #[allow(non_snake_case)]
-    pub const fn Static(v: StaticAny) -> ViewAny<'static> {
-        Self::constant(v)
-    }
-
     /// The values of a slice, seen where the slice holds them.
     pub(in crate::vm) fn slice(items: &'a [Any]) -> &'a [ViewAny<'a>] {
         // SAFETY: a view is transparent over the bytes a value is, and the
@@ -151,9 +148,13 @@ impl<'a> ViewAny<'a> {
         unsafe { self.0.items(count) }
     }
 
-    /// The value as every operation that looks at an `&Any` takes it.
-    pub const fn lend(self) -> Self {
-        self
+    /// The same view, for a lifetime the caller answers for.
+    ///
+    /// # Safety
+    ///
+    /// Whatever keeps the value keeps it for as long as the result is used.
+    pub(in crate::vm) const unsafe fn unbound<'b>(self) -> ViewAny<'b> {
+        View(self.0, PhantomData)
     }
 
     /// As [`keep`](Self::keep), under the name compiled code writes.
@@ -204,6 +205,15 @@ impl<'a> ViewAny<'a> {
     }
 }
 
+impl Function {
+    /// The function seen where it is.
+    pub const fn view(&self) -> ViewFunction<'_> {
+        // SAFETY: a function is transparent over an `Any`.
+        let value = unsafe { &*core::ptr::from_ref(self).cast::<Any>() };
+        View(value.internal(), PhantomData)
+    }
+}
+
 impl Any {
     /// The value seen where it is.
     pub const fn view(&self) -> ViewAny<'_> {
@@ -235,24 +245,45 @@ mod tests {
         },
     };
 
-    static ONE: StaticString = ascii("1");
-    static LEADING_ZERO: StaticString = ascii("01");
-    static NAME: StaticString = ascii("name");
-    static MISSING: StaticString = ascii("missing");
-    static TEXT: StaticString = ascii("ab");
-    static WIDE: StaticString = unsafe { utf16(&[0xd83d, 0xde00]) };
-    static BIG: StaticBigInt = unsafe { bigint(Sign::Positive, &[7]) };
+    static ONE: StaticString = {
+        static UNITS: [u8; 1] = *b"1";
+        ascii(&UNITS)
+    };
+    static LEADING_ZERO: StaticString = {
+        static UNITS: [u8; 2] = *b"01";
+        ascii(&UNITS)
+    };
+    static NAME: StaticString = {
+        static UNITS: [u8; 4] = *b"name";
+        ascii(&UNITS)
+    };
+    static MISSING: StaticString = {
+        static UNITS: [u8; 7] = *b"missing";
+        ascii(&UNITS)
+    };
+    static TEXT: StaticString = {
+        static UNITS: [u8; 2] = *b"ab";
+        ascii(&UNITS)
+    };
+    static WIDE: StaticString = {
+        static UNITS: [u16; 2] = [0xd83d, 0xde00];
+        unsafe { utf16(&UNITS) }
+    };
+    static BIG: StaticBigInt = {
+        static WORDS: [u64; 1] = [7];
+        unsafe { bigint(Sign::Positive, &WORDS) }
+    };
     static INNER: StaticArray<2> =
-        StaticArray::new([StaticAny::Number(1.0), StaticAny::String(&TEXT)]);
+        StaticArray::new([StaticAny::number(1.0), StaticAny::string(&TEXT)]);
     static ITEMS: StaticArray<3> = StaticArray::new([
-        StaticAny::Array(&INNER),
-        StaticAny::Nullish(Nullish::Null),
-        StaticAny::Boolean(true),
+        StaticAny::array(&INNER),
+        StaticAny::nullish(Nullish::Null),
+        StaticAny::boolean(true),
     ]);
     static FIELDS: StaticObject<3> = StaticObject::new([
-        (&NAME, StaticAny::Array(&ITEMS)),
-        (&known_strings::LENGTH, StaticAny::Number(5.0)),
-        (&ONE, StaticAny::BigInt(&BIG)),
+        (&NAME, StaticAny::array(&ITEMS)),
+        (&known_strings::LENGTH, StaticAny::number(5.0)),
+        (&ONE, StaticAny::bigint(&BIG)),
     ]);
     static CODE: StaticFunction = StaticFunction {
         code: |_, _| Any::undefined(),
@@ -279,15 +310,15 @@ mod tests {
 
     fn statics() -> [StaticAny; 9] {
         [
-            StaticAny::Array(&ITEMS),
-            StaticAny::Array(&INNER),
-            StaticAny::Object(&FIELDS),
-            StaticAny::String(&TEXT),
-            StaticAny::String(&WIDE),
-            StaticAny::Function(&CODE),
-            StaticAny::BigInt(&BIG),
-            StaticAny::Number(1.5),
-            StaticAny::Boolean(false),
+            StaticAny::array(&ITEMS),
+            StaticAny::array(&INNER),
+            StaticAny::object(&FIELDS),
+            StaticAny::string(&TEXT),
+            StaticAny::string(&WIDE),
+            StaticAny::function(&CODE),
+            StaticAny::bigint(&BIG),
+            StaticAny::number(1.5),
+            StaticAny::boolean(false),
         ]
     }
 
@@ -320,12 +351,12 @@ mod tests {
     fn agrees(view: ViewAny<'_>, value: &Any) {
         assert!(view.to_any().same_value(value));
         for key in keys() {
-            let expected = value.dot_index(key).end();
+            let expected = value.view().dot_index(key).end();
             let found = view.dot(key);
             assert!(found.to_any().same_value(&expected));
             if !expected.is_nullish() {
                 for key in keys() {
-                    let expected = expected.dot_index(key).end();
+                    let expected = expected.view().dot_index(key).end();
                     assert!(found.dot(key).to_any().same_value(&expected));
                 }
             }
@@ -339,7 +370,7 @@ mod tests {
         }
         for item in statics() {
             let value = item.load();
-            agrees(ViewAny::Static(item), &value);
+            agrees(ViewAny::constant(item), &value);
             agrees(value.view(), &value);
         }
         // a code unit of a string is seen as the string of that unit
@@ -361,7 +392,7 @@ mod tests {
         };
         assert_eq!(references(), 1);
         let view = value.view();
-        let lent = view.lend();
+        let lent = view;
         assert!(lent.same_value(&value));
         assert_eq!(references(), 1);
         let kept = view.to_any();
@@ -437,9 +468,9 @@ mod tests {
         for value in [Any::undefined(), Nullish::Null.to_any()] {
             assert_throws(|| value.view().dot(key), error::nullish_to_object());
         }
-        for item in [Nullish::Undefined, Nullish::Null].map(StaticAny::Nullish) {
+        for item in [Nullish::Undefined, Nullish::Null].map(StaticAny::nullish) {
             assert_throws(
-                || ViewAny::Static(item).dot(key),
+                || ViewAny::constant(item).dot(key),
                 error::nullish_to_object(),
             );
         }

@@ -7,6 +7,6 @@ use nanvm_lib::vm::{
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn module() -> Any {
-    static LITERAL_0: StaticString = ascii("default");
-    { static VALUE: StaticObject<1> = { static ITEM_0: StaticArray<3> = StaticArray::new([StaticAny::Number(f64::from_bits(0x3ff0000000000000)), StaticAny::Number(f64::from_bits(0x4000000000000000)), StaticAny::Number(f64::from_bits(0x4008000000000000))]); StaticObject::new([(&LITERAL_0, StaticAny::Array(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }
+    static LITERAL_0: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
+    { static VALUE: StaticObject<1> = { static ITEM_0: StaticArray<3> = StaticArray::new([StaticAny::number(f64::from_bits(0x3ff0000000000000)), StaticAny::number(f64::from_bits(0x4000000000000000)), StaticAny::number(f64::from_bits(0x4008000000000000))]); StaticObject::new([(&LITERAL_0, StaticAny::array(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }
 }

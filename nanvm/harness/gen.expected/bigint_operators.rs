@@ -15,49 +15,49 @@ const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn module() -> Any {
-    static LITERAL_0: StaticString = ascii("actual");
-    static LITERAL_1: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000003]);
-    static LITERAL_2: StaticBigInt = bigint(Sign::Positive, &[0x00000000ee6b2800]);
-    static LITERAL_3: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000005]);
-    static LITERAL_4: StaticBigInt = bigint(Sign::Positive, &[0x000000003b9aca07]);
-    static LITERAL_5: StaticBigInt = bigint(Sign::Positive, &[0x7fffffffffffffff]);
-    static LITERAL_6: StaticString = ascii("default");
-    static LITERAL_7: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000001]);
-    static LITERAL_8: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000002]);
-    static LITERAL_9: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000046]);
-    static LITERAL_10: StaticBigInt = bigint(Sign::Positive, &[0x00000002cb417800]);
-    static LITERAL_11: StaticBigInt = bigint(Sign::Positive, &[]);
-    static LITERAL_12: StaticString = ascii("expected");
-    static LITERAL_13: StaticBigInt = bigint(Sign::Positive, &[0x00000001a13b85dd]);
-    static LITERAL_14: StaticBigInt = bigint(Sign::Positive, &[0x00000003f5476a23]);
-    static LITERAL_15: StaticBigInt = bigint(Sign::Negative, &[0x40aad27d05636800, 0x0000000000000003]);
-    static LITERAL_16: StaticBigInt = bigint(Sign::Negative, &[0x0000000000000002]);
-    static LITERAL_17: StaticBigInt = bigint(Sign::Positive, &[0x00000000773593ba]);
-    static LITERAL_18: StaticBigInt = bigint(Sign::Negative, &[0x000000012a05f223]);
-    static LITERAL_19: StaticBigInt = bigint(Sign::Positive, &[0x000000012a05f223]);
-    static LITERAL_20: StaticBigInt = bigint(Sign::Positive, &[0x80000002cb417800]);
-    static LITERAL_21: StaticBigInt = bigint(Sign::Positive, &[0x8000000861c467fd, 0x0000000000000001]);
-    static LITERAL_22: StaticBigInt = bigint(Sign::Positive, &[0x000000002dd01fc1]);
-    static LITERAL_23: StaticBigInt = bigint(Sign::Positive, &[0x00000001215dffff]);
-    static LITERAL_24: StaticBigInt = bigint(Sign::Negative, &[0x80000002cb4177ff]);
-    static LITERAL_25: StaticBigInt = bigint(Sign::Positive, &[0xce66c50891bd1001, 0x40000002cb417806]);
-    static LITERAL_26: StaticBigInt = bigint(Sign::Positive, &[0xbf619b1e00000000, 0x00000015cf781936]);
-    static LITERAL_27: StaticBigInt = bigint(Sign::Positive, &[0x00000002c1400800]);
-    static LITERAL_28: StaticBigInt = bigint(Sign::Negative, &[0x0000000120048223]);
-    static LITERAL_29: StaticBigInt = bigint(Sign::Negative, &[0x00000003e1448a23]);
-    static LITERAL_30: StaticBigInt = bigint(Sign::Negative, &[0x00000002cb417801]);
-    static LITERAL_31: StaticBigInt = bigint(Sign::Positive, &[0x000000012a05f222]);
-    static LITERAL_32: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000000, 0x000000b2d05e0000]);
-    static LITERAL_33: StaticBigInt = bigint(Sign::Positive, &[0x000000059682effe, 0x0000000000000001]);
-    static LITERAL_34: StaticBigInt = bigint(Sign::Positive, &[0x1000000059682eff]);
-    static LITERAL_35: StaticBigInt = bigint(Sign::Negative, &[0x000000009502f912]);
+    static LITERAL_0: StaticString = { static UNITS: [u8; 6] = *b"actual"; ascii(&UNITS) };
+    static LITERAL_1: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000003]; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_2: StaticBigInt = { static WORDS: [u64; 1] = [0x00000000ee6b2800]; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_3: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000005]; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_4: StaticBigInt = { static WORDS: [u64; 1] = [0x000000003b9aca07]; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_5: StaticBigInt = { static WORDS: [u64; 1] = [0x7fffffffffffffff]; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_6: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
+    static LITERAL_7: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000001]; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_8: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000002]; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_9: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000046]; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_10: StaticBigInt = { static WORDS: [u64; 1] = [0x00000002cb417800]; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_11: StaticBigInt = { static WORDS: [u64; 0] = []; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_12: StaticString = { static UNITS: [u8; 8] = *b"expected"; ascii(&UNITS) };
+    static LITERAL_13: StaticBigInt = { static WORDS: [u64; 1] = [0x00000001a13b85dd]; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_14: StaticBigInt = { static WORDS: [u64; 1] = [0x00000003f5476a23]; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_15: StaticBigInt = { static WORDS: [u64; 2] = [0x40aad27d05636800, 0x0000000000000003]; bigint(Sign::Negative, &WORDS) };
+    static LITERAL_16: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000002]; bigint(Sign::Negative, &WORDS) };
+    static LITERAL_17: StaticBigInt = { static WORDS: [u64; 1] = [0x00000000773593ba]; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_18: StaticBigInt = { static WORDS: [u64; 1] = [0x000000012a05f223]; bigint(Sign::Negative, &WORDS) };
+    static LITERAL_19: StaticBigInt = { static WORDS: [u64; 1] = [0x000000012a05f223]; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_20: StaticBigInt = { static WORDS: [u64; 1] = [0x80000002cb417800]; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_21: StaticBigInt = { static WORDS: [u64; 2] = [0x8000000861c467fd, 0x0000000000000001]; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_22: StaticBigInt = { static WORDS: [u64; 1] = [0x000000002dd01fc1]; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_23: StaticBigInt = { static WORDS: [u64; 1] = [0x00000001215dffff]; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_24: StaticBigInt = { static WORDS: [u64; 1] = [0x80000002cb4177ff]; bigint(Sign::Negative, &WORDS) };
+    static LITERAL_25: StaticBigInt = { static WORDS: [u64; 2] = [0xce66c50891bd1001, 0x40000002cb417806]; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_26: StaticBigInt = { static WORDS: [u64; 2] = [0xbf619b1e00000000, 0x00000015cf781936]; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_27: StaticBigInt = { static WORDS: [u64; 1] = [0x00000002c1400800]; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_28: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000120048223]; bigint(Sign::Negative, &WORDS) };
+    static LITERAL_29: StaticBigInt = { static WORDS: [u64; 1] = [0x00000003e1448a23]; bigint(Sign::Negative, &WORDS) };
+    static LITERAL_30: StaticBigInt = { static WORDS: [u64; 1] = [0x00000002cb417801]; bigint(Sign::Negative, &WORDS) };
+    static LITERAL_31: StaticBigInt = { static WORDS: [u64; 1] = [0x000000012a05f222]; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_32: StaticBigInt = { static WORDS: [u64; 2] = [0x0000000000000000, 0x000000b2d05e0000]; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_33: StaticBigInt = { static WORDS: [u64; 2] = [0x000000059682effe, 0x0000000000000001]; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_34: StaticBigInt = { static WORDS: [u64; 1] = [0x1000000059682eff]; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_35: StaticBigInt = { static WORDS: [u64; 1] = [0x000000009502f912]; bigint(Sign::Negative, &WORDS) };
     use nanvm_lib::vm::known_strings::BIGINT as LITERAL_36;
     [(String::from_static(&LITERAL_0), {
         let _b0: Any = BigInt::from_static(&LITERAL_1).to_any() * BigInt::from_static(&LITERAL_2).to_any();
         let _b2: Any = <Any as core::ops::Neg>::neg(BigInt::from_static(&LITERAL_3).to_any() * BigInt::from_static(&LITERAL_4).to_any());
         let _b3: Any = BigInt::from_static(&LITERAL_5).to_any() + _b0.clone();
-        [(String::from_static(&LITERAL_6), [_b0.clone() + _b2.clone(), _b0.clone() - _b2.clone(), _b0.clone() * _b2.clone(), _b0.clone() / _b2.clone(), _b0.clone() % _b2.clone(), _b2.clone() / _b0.clone(), _b2.clone() % _b0.clone(), <Any as core::ops::Neg>::neg(_b2.clone()), _b3.clone() + BigInt::from_static(&LITERAL_7).to_any(), _b3.clone() - ((_b3.clone() - _b0.clone()) + _b0.clone()), _b3.clone() * BigInt::from_static(&LITERAL_1).to_any(), _b3.clone() / _b0.clone(), _b3.clone() % _b0.clone(), <Any as core::ops::Neg>::neg(_b3.clone()), Any::pow(_b3.clone(), BigInt::from_static(&LITERAL_8).to_any()), Any::pow(_b0.clone(), BigInt::from_static(&LITERAL_1).to_any()), _b0.clone() & _b2.clone(), _b0.clone() | _b2.clone(), _b0.clone() ^ _b2.clone(), Any::bitwise_not(_b0.clone()), Any::bitwise_not(_b2.clone()), _b0.clone() << BigInt::from_static(&LITERAL_9).to_any(), _b3.clone() << BigInt::from_static(&LITERAL_7).to_any(), _b3.clone() >> BigInt::from_static(&LITERAL_1).to_any(), _b2.clone() >> BigInt::from_static(&LITERAL_7).to_any(), Any::lt(_b0.clone(), _b2.clone()), Any::le(_b0.clone(), _b0.clone()), Any::gt(_b3.clone(), _b0.clone()), Any::ge(_b2.clone(), _b0.clone()), Any::lt(_b0.clone(), _b3.clone()), Any::lt(_b3.clone(), _b2.clone()), strict_eq(&_b0, &BigInt::from_static(&LITERAL_10).to_any()), strict_ne(&_b0, &_b2), strict_eq(&_b3.clone(), &(_b3.clone() + BigInt::from_static(&LITERAL_11).to_any())), strict_eq(&BigInt::from_static(&LITERAL_11).to_any(), &BigInt::from_static(&LITERAL_11).to_any()), Any::typeof_(&_b0)].to_array().to_any())].to_object().to_any()
-    }), (String::from_static(&LITERAL_12), { static VALUE: StaticArray<36> = StaticArray::new([StaticAny::BigInt(&LITERAL_13), StaticAny::BigInt(&LITERAL_14), StaticAny::BigInt(&LITERAL_15), StaticAny::BigInt(&LITERAL_16), StaticAny::BigInt(&LITERAL_17), StaticAny::BigInt(&LITERAL_11), StaticAny::BigInt(&LITERAL_18), StaticAny::BigInt(&LITERAL_19), StaticAny::BigInt(&LITERAL_20), StaticAny::BigInt(&LITERAL_11), StaticAny::BigInt(&LITERAL_21), StaticAny::BigInt(&LITERAL_22), StaticAny::BigInt(&LITERAL_23), StaticAny::BigInt(&LITERAL_24), StaticAny::BigInt(&LITERAL_25), StaticAny::BigInt(&LITERAL_26), StaticAny::BigInt(&LITERAL_27), StaticAny::BigInt(&LITERAL_28), StaticAny::BigInt(&LITERAL_29), StaticAny::BigInt(&LITERAL_30), StaticAny::BigInt(&LITERAL_31), StaticAny::BigInt(&LITERAL_32), StaticAny::BigInt(&LITERAL_33), StaticAny::BigInt(&LITERAL_34), StaticAny::BigInt(&LITERAL_35), StaticAny::Boolean(false), StaticAny::Boolean(true), StaticAny::Boolean(true), StaticAny::Boolean(false), StaticAny::Boolean(true), StaticAny::Boolean(false), StaticAny::Boolean(true), StaticAny::Boolean(true), StaticAny::Boolean(true), StaticAny::Boolean(true), StaticAny::String(&LITERAL_36)]); Array::from_static(&VALUE).to_any() })].to_object().to_any()
+        [(String::from_static(&LITERAL_6), [_b0.clone() + _b2.clone(), _b0.clone() - _b2.clone(), _b0.clone() * _b2.clone(), _b0.clone() / _b2.clone(), _b0.clone() % _b2.clone(), _b2.clone() / _b0.clone(), _b2.clone() % _b0.clone(), <Any as core::ops::Neg>::neg(_b2.clone()), _b3.clone() + BigInt::from_static(&LITERAL_7).to_any(), _b3.clone() - ((_b3.clone() - _b0.clone()) + _b0.clone()), _b3.clone() * BigInt::from_static(&LITERAL_1).to_any(), _b3.clone() / _b0.clone(), _b3.clone() % _b0.clone(), <Any as core::ops::Neg>::neg(_b3.clone()), Any::pow(_b3.clone(), BigInt::from_static(&LITERAL_8).to_any()), Any::pow(_b0.clone(), BigInt::from_static(&LITERAL_1).to_any()), _b0.clone() & _b2.clone(), _b0.clone() | _b2.clone(), _b0.clone() ^ _b2.clone(), Any::bitwise_not(_b0.clone()), Any::bitwise_not(_b2.clone()), _b0.clone() << BigInt::from_static(&LITERAL_9).to_any(), _b3.clone() << BigInt::from_static(&LITERAL_7).to_any(), _b3.clone() >> BigInt::from_static(&LITERAL_1).to_any(), _b2.clone() >> BigInt::from_static(&LITERAL_7).to_any(), Any::lt(_b0.clone(), _b2.clone()), Any::le(_b0.clone(), _b0.clone()), Any::gt(_b3.clone(), _b0.clone()), Any::ge(_b2.clone(), _b0.clone()), Any::lt(_b0.clone(), _b3.clone()), Any::lt(_b3.clone(), _b2.clone()), strict_eq(_b0.view(), BigInt::from_static(&LITERAL_10).to_any().view()), strict_ne(_b0.view(), _b2.view()), strict_eq(_b3.clone().view(), (_b3.clone() + BigInt::from_static(&LITERAL_11).to_any()).view()), strict_eq(BigInt::from_static(&LITERAL_11).to_any().view(), BigInt::from_static(&LITERAL_11).to_any().view()), _b0.view().typeof_()].to_array().to_any())].to_object().to_any()
+    }), (String::from_static(&LITERAL_12), { static VALUE: StaticArray<36> = StaticArray::new([StaticAny::bigint(&LITERAL_13), StaticAny::bigint(&LITERAL_14), StaticAny::bigint(&LITERAL_15), StaticAny::bigint(&LITERAL_16), StaticAny::bigint(&LITERAL_17), StaticAny::bigint(&LITERAL_11), StaticAny::bigint(&LITERAL_18), StaticAny::bigint(&LITERAL_19), StaticAny::bigint(&LITERAL_20), StaticAny::bigint(&LITERAL_11), StaticAny::bigint(&LITERAL_21), StaticAny::bigint(&LITERAL_22), StaticAny::bigint(&LITERAL_23), StaticAny::bigint(&LITERAL_24), StaticAny::bigint(&LITERAL_25), StaticAny::bigint(&LITERAL_26), StaticAny::bigint(&LITERAL_27), StaticAny::bigint(&LITERAL_28), StaticAny::bigint(&LITERAL_29), StaticAny::bigint(&LITERAL_30), StaticAny::bigint(&LITERAL_31), StaticAny::bigint(&LITERAL_32), StaticAny::bigint(&LITERAL_33), StaticAny::bigint(&LITERAL_34), StaticAny::bigint(&LITERAL_35), StaticAny::boolean(false), StaticAny::boolean(true), StaticAny::boolean(true), StaticAny::boolean(false), StaticAny::boolean(true), StaticAny::boolean(false), StaticAny::boolean(true), StaticAny::boolean(true), StaticAny::boolean(true), StaticAny::boolean(true), StaticAny::string(&LITERAL_36)]); Array::from_static(&VALUE).to_any() })].to_object().to_any()
 }
 
 #[rustfmt::skip]

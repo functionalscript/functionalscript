@@ -5,7 +5,7 @@ use nanvm_lib::sign::Sign;
 use nanvm_lib::vm::unstable::{bigint_any, f64_any};
 use nanvm_lib::vm::{
     Array, BigInt, Function, Nullish, Object, StaticAny, StaticArray, StaticBigInt, StaticFunction,
-    StaticObject, StaticString, String, ToAny, Values, ascii,
+    StaticObject, StaticString, String, ToAny, Values, ViewFunction, ascii,
 };
 
 const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
@@ -19,17 +19,17 @@ pub fn run() {
     check("undefinedMinusOne", || { Nullish::Undefined.to_any() - f64_any(0x3ff0000000000000) }, f64_any(0x7ff8000000000000));
     check("trueMinusOne", || { true.to_any() - f64_any(0x3ff0000000000000) }, f64_any(0x0));
     check("falseMinusOne", || { false.to_any() - f64_any(0x3ff0000000000000) }, f64_any(0xbff0000000000000));
-    static LITERAL_0: StaticString = ascii("10");
+    static LITERAL_0: StaticString = { static UNITS: [u8; 2] = *b"10"; ascii(&UNITS) };
     check("stringTenMinusOne", || { String::from_static(&LITERAL_0).to_any() - f64_any(0x3ff0000000000000) }, f64_any(0x4022000000000000));
-    static LITERAL_1: StaticString = ascii("a");
+    static LITERAL_1: StaticString = { static UNITS: [u8; 1] = *b"a"; ascii(&UNITS) };
     check("stringLetterMinusOne", || { String::from_static(&LITERAL_1).to_any() - f64_any(0x3ff0000000000000) }, f64_any(0x7ff8000000000000));
     check("emptyArrayMinusOne", || { ({ static VALUE: StaticArray<0> = StaticArray::new([]); Array::from_static(&VALUE).to_any() }) - f64_any(0x3ff0000000000000) }, f64_any(0xbff0000000000000));
-    check("arrayTenMinusOne", || { ({ static VALUE: StaticArray<1> = StaticArray::new([StaticAny::Number(f64::from_bits(0x4024000000000000))]); Array::from_static(&VALUE).to_any() }) - f64_any(0x3ff0000000000000) }, f64_any(0x4022000000000000));
-    check("arrayStringTenMinusOne", || { ({ static VALUE: StaticArray<1> = StaticArray::new([StaticAny::String(&LITERAL_0)]); Array::from_static(&VALUE).to_any() }) - f64_any(0x3ff0000000000000) }, f64_any(0x4022000000000000));
-    check("arrayPairMinusOne", || { ({ static VALUE: StaticArray<2> = StaticArray::new([StaticAny::Number(f64::from_bits(0x0)), StaticAny::Number(f64::from_bits(0x0))]); Array::from_static(&VALUE).to_any() }) - f64_any(0x3ff0000000000000) }, f64_any(0x7ff8000000000000));
+    check("arrayTenMinusOne", || { ({ static VALUE: StaticArray<1> = StaticArray::new([StaticAny::number(f64::from_bits(0x4024000000000000))]); Array::from_static(&VALUE).to_any() }) - f64_any(0x3ff0000000000000) }, f64_any(0x4022000000000000));
+    check("arrayStringTenMinusOne", || { ({ static VALUE: StaticArray<1> = StaticArray::new([StaticAny::string(&LITERAL_0)]); Array::from_static(&VALUE).to_any() }) - f64_any(0x3ff0000000000000) }, f64_any(0x4022000000000000));
+    check("arrayPairMinusOne", || { ({ static VALUE: StaticArray<2> = StaticArray::new([StaticAny::number(f64::from_bits(0x0)), StaticAny::number(f64::from_bits(0x0))]); Array::from_static(&VALUE).to_any() }) - f64_any(0x3ff0000000000000) }, f64_any(0x7ff8000000000000));
     check("emptyObjectMinusOne", || { ({ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }) - f64_any(0x3ff0000000000000) }, f64_any(0x7ff8000000000000));
-    static LITERAL_2: StaticString = ascii("()=>undefined");
-    check("functionMinusOne", || { ({ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Any { Nullish::Undefined.to_any() } fjs_1 }, length: 0, text: Some(&LITERAL_2) }; Function::from_static(&VALUE).to_any() }) - f64_any(0x3ff0000000000000) }, f64_any(0x7ff8000000000000));
+    static LITERAL_2: StaticString = { static UNITS: [u8; 13] = *b"()=>undefined"; ascii(&UNITS) };
+    check("functionMinusOne", || { ({ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Nullish::Undefined.to_any() } fjs_1 }, length: 0, text: Some(&LITERAL_2) }; Function::from_static(&VALUE).to_any() }) - f64_any(0x3ff0000000000000) }, f64_any(0x7ff8000000000000));
     check("nullMinusNull", || { Nullish::Null.to_any() - Nullish::Null.to_any() }, f64_any(0x0));
     check("nullMinusZero", || { Nullish::Null.to_any() - f64_any(0x0) }, f64_any(0x0));
     check("negativeZeroMinusZero", || { f64_any(0x8000000000000000) - f64_any(0x0) }, f64_any(0x8000000000000000));
@@ -38,11 +38,11 @@ pub fn run() {
     check("zeroMinusOne", || { f64_any(0x0) - f64_any(0x3ff0000000000000) }, f64_any(0xbff0000000000000));
     check("oneMinusNegativeOne", || { f64_any(0x3ff0000000000000) - f64_any(0xbff0000000000000) }, f64_any(0x4000000000000000));
     check("negativeTenMinusTen", || { f64_any(0xc024000000000000) - f64_any(0x4024000000000000) }, f64_any(0xc034000000000000));
-    static LITERAL_3: StaticBigInt = bigint(Sign::Positive, &[]);
+    static LITERAL_3: StaticBigInt = { static WORDS: [u64; 0] = []; bigint(Sign::Positive, &WORDS) };
     check("bigZeroMinusZero", || { BigInt::from_static(&LITERAL_3).to_any() - BigInt::from_static(&LITERAL_3).to_any() }, bigint_any(0));
-    static LITERAL_4: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000001]);
+    static LITERAL_4: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000001]; bigint(Sign::Positive, &WORDS) };
     check("bigOneMinusOne", || { BigInt::from_static(&LITERAL_4).to_any() - BigInt::from_static(&LITERAL_4).to_any() }, bigint_any(0));
-    static LITERAL_5: StaticBigInt = bigint(Sign::Negative, &[0x0000000000000001]);
+    static LITERAL_5: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000001]; bigint(Sign::Negative, &WORDS) };
     check("bigOneMinusNegativeOne", || { BigInt::from_static(&LITERAL_4).to_any() - BigInt::from_static(&LITERAL_5).to_any() }, bigint_any(2));
     check("bigNegativeOneMinusOne", || { BigInt::from_static(&LITERAL_5).to_any() - BigInt::from_static(&LITERAL_4).to_any() }, bigint_any(-2));
     use nanvm_lib::vm::known_strings::EMPTY as LITERAL_6;

@@ -5,7 +5,7 @@ use nanvm_lib::sign::Sign;
 use nanvm_lib::vm::unstable::{bigint_any, f64_any, string_any};
 use nanvm_lib::vm::{
     Array, BigInt, Function, Nullish, Object, StaticArray, StaticBigInt, StaticFunction,
-    StaticObject, StaticString, String, ToAny, Values, ascii,
+    StaticObject, StaticString, String, ToAny, Values, ViewFunction, ascii,
 };
 
 const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
@@ -22,15 +22,15 @@ pub fn run() {
     check("nanCoalesceOne", || { Any::nullish_coalescing(f64_any(0x7ff8000000000000), || f64_any(0x3ff0000000000000)) }, f64_any(0x7ff8000000000000));
     use nanvm_lib::vm::known_strings::EMPTY as LITERAL_0;
     check("emptyStringCoalesceOne", || { Any::nullish_coalescing(String::from_static(&LITERAL_0).to_any(), || f64_any(0x3ff0000000000000)) }, string_any(""));
-    static LITERAL_1: StaticBigInt = bigint(Sign::Positive, &[]);
+    static LITERAL_1: StaticBigInt = { static WORDS: [u64; 0] = []; bigint(Sign::Positive, &WORDS) };
     check("bigZeroCoalesceOne", || { Any::nullish_coalescing(BigInt::from_static(&LITERAL_1).to_any(), || f64_any(0x3ff0000000000000)) }, bigint_any(0));
     check("oneCoalesceTwo", || { Any::nullish_coalescing(f64_any(0x3ff0000000000000), || f64_any(0x4000000000000000)) }, f64_any(0x3ff0000000000000));
     check("oneCoalesceNull", || { Any::nullish_coalescing(f64_any(0x3ff0000000000000), || Nullish::Null.to_any()) }, f64_any(0x3ff0000000000000));
     check("oneCoalesceEmptyArray", || { Any::nullish_coalescing(f64_any(0x3ff0000000000000), || { static VALUE: StaticArray<0> = StaticArray::new([]); Array::from_static(&VALUE).to_any() }) }, f64_any(0x3ff0000000000000));
     check("oneCoalesceEmptyObject", || { Any::nullish_coalescing(f64_any(0x3ff0000000000000), || { static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }) }, f64_any(0x3ff0000000000000));
-    static LITERAL_2: StaticString = ascii("()=>undefined");
-    check("oneCoalesceFunction", || { Any::nullish_coalescing(f64_any(0x3ff0000000000000), || { static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Any { Nullish::Undefined.to_any() } fjs_1 }, length: 0, text: Some(&LITERAL_2) }; Function::from_static(&VALUE).to_any() }) }, f64_any(0x3ff0000000000000));
-    static LITERAL_3: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000001]);
+    static LITERAL_2: StaticString = { static UNITS: [u8; 13] = *b"()=>undefined"; ascii(&UNITS) };
+    check("oneCoalesceFunction", || { Any::nullish_coalescing(f64_any(0x3ff0000000000000), || { static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Nullish::Undefined.to_any() } fjs_1 }, length: 0, text: Some(&LITERAL_2) }; Function::from_static(&VALUE).to_any() }) }, f64_any(0x3ff0000000000000));
+    static LITERAL_3: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000001]; bigint(Sign::Positive, &WORDS) };
     check("oneCoalesceUnreached", || { Any::nullish_coalescing(f64_any(0x3ff0000000000000), || BigInt::from_static(&LITERAL_3).to_any() / BigInt::from_static(&LITERAL_1).to_any()) }, f64_any(0x3ff0000000000000));
     check("zeroCoalesceUnreached", || { Any::nullish_coalescing(f64_any(0x0), || BigInt::from_static(&LITERAL_3).to_any() / BigInt::from_static(&LITERAL_1).to_any()) }, f64_any(0x0));
     check("falseCoalesceUnreached", || { Any::nullish_coalescing(false.to_any(), || BigInt::from_static(&LITERAL_3).to_any() / BigInt::from_static(&LITERAL_1).to_any()) }, false.to_any());

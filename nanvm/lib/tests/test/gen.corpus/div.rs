@@ -5,7 +5,7 @@ use nanvm_lib::sign::Sign;
 use nanvm_lib::vm::unstable::{bigint_any, f64_any};
 use nanvm_lib::vm::{
     Array, BigInt, Function, Nullish, Object, StaticAny, StaticArray, StaticBigInt, StaticFunction,
-    StaticObject, StaticString, String, ToAny, Values, ascii,
+    StaticObject, StaticString, String, ToAny, Values, ViewFunction, ascii,
 };
 
 const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
@@ -19,17 +19,17 @@ pub fn run() {
     check("undefinedDividedByFour", || { Nullish::Undefined.to_any() / f64_any(0x4010000000000000) }, f64_any(0x7ff8000000000000));
     check("trueDividedByFour", || { true.to_any() / f64_any(0x4010000000000000) }, f64_any(0x3fd0000000000000));
     check("falseDividedByFour", || { false.to_any() / f64_any(0x4010000000000000) }, f64_any(0x0));
-    static LITERAL_0: StaticString = ascii("10");
+    static LITERAL_0: StaticString = { static UNITS: [u8; 2] = *b"10"; ascii(&UNITS) };
     check("stringTenDividedByFour", || { String::from_static(&LITERAL_0).to_any() / f64_any(0x4010000000000000) }, f64_any(0x4004000000000000));
-    static LITERAL_1: StaticString = ascii("a");
+    static LITERAL_1: StaticString = { static UNITS: [u8; 1] = *b"a"; ascii(&UNITS) };
     check("stringLetterDividedByFour", || { String::from_static(&LITERAL_1).to_any() / f64_any(0x4010000000000000) }, f64_any(0x7ff8000000000000));
     check("emptyArrayDividedByFour", || { ({ static VALUE: StaticArray<0> = StaticArray::new([]); Array::from_static(&VALUE).to_any() }) / f64_any(0x4010000000000000) }, f64_any(0x0));
-    check("arrayTenDividedByFour", || { ({ static VALUE: StaticArray<1> = StaticArray::new([StaticAny::Number(f64::from_bits(0x4024000000000000))]); Array::from_static(&VALUE).to_any() }) / f64_any(0x4010000000000000) }, f64_any(0x4004000000000000));
-    check("arrayStringTenDividedByFour", || { ({ static VALUE: StaticArray<1> = StaticArray::new([StaticAny::String(&LITERAL_0)]); Array::from_static(&VALUE).to_any() }) / f64_any(0x4010000000000000) }, f64_any(0x4004000000000000));
-    check("arrayPairDividedByFour", || { ({ static VALUE: StaticArray<2> = StaticArray::new([StaticAny::Number(f64::from_bits(0x0)), StaticAny::Number(f64::from_bits(0x0))]); Array::from_static(&VALUE).to_any() }) / f64_any(0x4010000000000000) }, f64_any(0x7ff8000000000000));
+    check("arrayTenDividedByFour", || { ({ static VALUE: StaticArray<1> = StaticArray::new([StaticAny::number(f64::from_bits(0x4024000000000000))]); Array::from_static(&VALUE).to_any() }) / f64_any(0x4010000000000000) }, f64_any(0x4004000000000000));
+    check("arrayStringTenDividedByFour", || { ({ static VALUE: StaticArray<1> = StaticArray::new([StaticAny::string(&LITERAL_0)]); Array::from_static(&VALUE).to_any() }) / f64_any(0x4010000000000000) }, f64_any(0x4004000000000000));
+    check("arrayPairDividedByFour", || { ({ static VALUE: StaticArray<2> = StaticArray::new([StaticAny::number(f64::from_bits(0x0)), StaticAny::number(f64::from_bits(0x0))]); Array::from_static(&VALUE).to_any() }) / f64_any(0x4010000000000000) }, f64_any(0x7ff8000000000000));
     check("emptyObjectDividedByFour", || { ({ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }) / f64_any(0x4010000000000000) }, f64_any(0x7ff8000000000000));
-    static LITERAL_2: StaticString = ascii("()=>undefined");
-    check("functionDividedByFour", || { ({ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Any { Nullish::Undefined.to_any() } fjs_1 }, length: 0, text: Some(&LITERAL_2) }; Function::from_static(&VALUE).to_any() }) / f64_any(0x4010000000000000) }, f64_any(0x7ff8000000000000));
+    static LITERAL_2: StaticString = { static UNITS: [u8; 13] = *b"()=>undefined"; ascii(&UNITS) };
+    check("functionDividedByFour", || { ({ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Nullish::Undefined.to_any() } fjs_1 }, length: 0, text: Some(&LITERAL_2) }; Function::from_static(&VALUE).to_any() }) / f64_any(0x4010000000000000) }, f64_any(0x7ff8000000000000));
     check("zeroDividedByOne", || { f64_any(0x0) / f64_any(0x3ff0000000000000) }, f64_any(0x0));
     check("negativeZeroDividedByOne", || { f64_any(0x8000000000000000) / f64_any(0x3ff0000000000000) }, f64_any(0x8000000000000000));
     check("tenDividedByFour", || { f64_any(0x4024000000000000) / f64_any(0x4010000000000000) }, f64_any(0x4004000000000000));
@@ -56,24 +56,24 @@ pub fn run() {
     check("oneDividedByNan", || { f64_any(0x3ff0000000000000) / f64_any(0x7ff8000000000000) }, f64_any(0x7ff8000000000000));
     check("sevenDividedByTwo", || { f64_any(0x401c000000000000) / f64_any(0x4000000000000000) }, f64_any(0x400c000000000000));
     check("oneDividedByThree", || { f64_any(0x3ff0000000000000) / f64_any(0x4008000000000000) }, f64_any(0x3fd5555555555555));
-    static LITERAL_3: StaticBigInt = bigint(Sign::Positive, &[0x000000000000000a]);
-    static LITERAL_4: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000003]);
+    static LITERAL_3: StaticBigInt = { static WORDS: [u64; 1] = [0x000000000000000a]; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_4: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000003]; bigint(Sign::Positive, &WORDS) };
     check("bigTenDividedByThree", || { BigInt::from_static(&LITERAL_3).to_any() / BigInt::from_static(&LITERAL_4).to_any() }, bigint_any(3));
-    static LITERAL_5: StaticBigInt = bigint(Sign::Negative, &[0x000000000000000a]);
+    static LITERAL_5: StaticBigInt = { static WORDS: [u64; 1] = [0x000000000000000a]; bigint(Sign::Negative, &WORDS) };
     check("bigNegativeTenDividedByThree", || { BigInt::from_static(&LITERAL_5).to_any() / BigInt::from_static(&LITERAL_4).to_any() }, bigint_any(-3));
-    static LITERAL_6: StaticBigInt = bigint(Sign::Negative, &[0x0000000000000003]);
+    static LITERAL_6: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000003]; bigint(Sign::Negative, &WORDS) };
     check("bigTenDividedByNegativeThree", || { BigInt::from_static(&LITERAL_3).to_any() / BigInt::from_static(&LITERAL_6).to_any() }, bigint_any(-3));
     check("bigNegativeTenDividedByNegativeThree", || { BigInt::from_static(&LITERAL_5).to_any() / BigInt::from_static(&LITERAL_6).to_any() }, bigint_any(3));
-    static LITERAL_7: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000007]);
-    static LITERAL_8: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000002]);
+    static LITERAL_7: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000007]; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_8: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000002]; bigint(Sign::Positive, &WORDS) };
     check("bigSevenDividedByTwo", || { BigInt::from_static(&LITERAL_7).to_any() / BigInt::from_static(&LITERAL_8).to_any() }, bigint_any(3));
-    static LITERAL_9: StaticBigInt = bigint(Sign::Negative, &[0x0000000000000007]);
+    static LITERAL_9: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000007]; bigint(Sign::Negative, &WORDS) };
     check("bigNegativeSevenDividedByTwo", || { BigInt::from_static(&LITERAL_9).to_any() / BigInt::from_static(&LITERAL_8).to_any() }, bigint_any(-3));
-    static LITERAL_10: StaticBigInt = bigint(Sign::Positive, &[]);
-    static LITERAL_11: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000005]);
+    static LITERAL_10: StaticBigInt = { static WORDS: [u64; 0] = []; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_11: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000005]; bigint(Sign::Positive, &WORDS) };
     check("bigZeroDividedByFive", || { BigInt::from_static(&LITERAL_10).to_any() / BigInt::from_static(&LITERAL_11).to_any() }, bigint_any(0));
     check_throws("bigTenDividedByZero", || { BigInt::from_static(&LITERAL_3).to_any() / BigInt::from_static(&LITERAL_10).to_any() });
-    static LITERAL_12: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000001]);
+    static LITERAL_12: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000001]; bigint(Sign::Positive, &WORDS) };
     check_throws("numberDividedByBigint", || { f64_any(0x3ff0000000000000) / BigInt::from_static(&LITERAL_12).to_any() });
     check_throws("bigintDividedByNumber", || { BigInt::from_static(&LITERAL_12).to_any() / f64_any(0x3ff0000000000000) });
 }

@@ -1,14 +1,14 @@
 use crate::vm::Ref;
-use crate::{common::sized_index::SizedIndex, vm::Any};
+use crate::{common::sized_index::SizedIndex, vm::ViewAny};
 
-impl Any {
+impl ViewAny<'_> {
     /// Coerces the value to a `bool`. Unlike number and string coercion,
     /// this never fails — `ToBoolean` inspects the operand's type directly and
     /// never calls `ToPrimitive`, so there is nothing here that can throw.
     /// <https://tc39.es/ecma262/#sec-toboolean>
     ///
     /// This is equivalent to `!!x` in JavaScript.
-    pub fn to_boolean(&self) -> bool {
+    pub fn to_boolean(self) -> bool {
         match self.unpack_ref() {
             Ref::Nullish(_) => false,
             Ref::Boolean(v) => v,

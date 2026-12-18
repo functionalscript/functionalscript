@@ -233,7 +233,17 @@ impl Object {
 #[cfg(test)]
 mod tests {
     use super::array_index_value;
-    use crate::vm::{Object, String, ToAny, ToObject, member_access::string_to_index};
+    use crate::vm::{
+        Object, StaticString, String, ToAny, ToObject, ascii, member_access::string_to_index,
+    };
+
+    static LETTERS: [u8; 17] = *b"abcdefghijklmnopq";
+
+    /// The key of letter `i`: one byte of `LETTERS`, so each key has an
+    /// address of its own.
+    const fn letter(i: usize) -> StaticString {
+        ascii(core::slice::from_ref(&LETTERS[i]))
+    }
 
     /// `array_index_value` is `string_to_index` but for one key,
     /// `"4294967295"`: an element read's index, never an own-key ordering's.
@@ -270,26 +280,26 @@ mod tests {
 
     #[test]
     fn large_static_enumeration_reads_in_place() {
-        use crate::vm::{Any, StaticAny, StaticObject, ascii};
+        use crate::vm::{Any, StaticAny, StaticObject};
 
         static OBJECT: StaticObject<17> = StaticObject::new([
-            (&ascii("a"), StaticAny::Number(0.0)),
-            (&ascii("b"), StaticAny::Number(1.0)),
-            (&ascii("c"), StaticAny::Number(2.0)),
-            (&ascii("d"), StaticAny::Number(3.0)),
-            (&ascii("e"), StaticAny::Number(4.0)),
-            (&ascii("f"), StaticAny::Number(5.0)),
-            (&ascii("g"), StaticAny::Number(6.0)),
-            (&ascii("h"), StaticAny::Number(7.0)),
-            (&ascii("i"), StaticAny::Number(8.0)),
-            (&ascii("j"), StaticAny::Number(9.0)),
-            (&ascii("k"), StaticAny::Number(10.0)),
-            (&ascii("l"), StaticAny::Number(11.0)),
-            (&ascii("m"), StaticAny::Number(12.0)),
-            (&ascii("n"), StaticAny::Number(13.0)),
-            (&ascii("o"), StaticAny::Number(14.0)),
-            (&ascii("p"), StaticAny::Number(15.0)),
-            (&ascii("q"), StaticAny::Number(16.0)),
+            (&letter(0), StaticAny::number(0.0)),
+            (&letter(1), StaticAny::number(1.0)),
+            (&letter(2), StaticAny::number(2.0)),
+            (&letter(3), StaticAny::number(3.0)),
+            (&letter(4), StaticAny::number(4.0)),
+            (&letter(5), StaticAny::number(5.0)),
+            (&letter(6), StaticAny::number(6.0)),
+            (&letter(7), StaticAny::number(7.0)),
+            (&letter(8), StaticAny::number(8.0)),
+            (&letter(9), StaticAny::number(9.0)),
+            (&letter(10), StaticAny::number(10.0)),
+            (&letter(11), StaticAny::number(11.0)),
+            (&letter(12), StaticAny::number(12.0)),
+            (&letter(13), StaticAny::number(13.0)),
+            (&letter(14), StaticAny::number(14.0)),
+            (&letter(15), StaticAny::number(15.0)),
+            (&letter(16), StaticAny::number(16.0)),
         ]);
         let object = Object::from_static(&OBJECT);
         let mut entries = object.own_entries();
@@ -315,12 +325,12 @@ mod tests {
 
     #[test]
     fn last_reads_the_last_remaining_property() {
-        use crate::vm::{Any, Property, StaticAny, StaticObject, ascii};
+        use crate::vm::{Any, Property, StaticAny, StaticObject};
 
         static OBJECT: StaticObject<3> = StaticObject::new([
-            (&ascii("a"), StaticAny::Number(1.0)),
-            (&ascii("b"), StaticAny::Number(2.0)),
-            (&ascii("c"), StaticAny::Number(3.0)),
+            (&letter(0), StaticAny::number(1.0)),
+            (&letter(1), StaticAny::number(2.0)),
+            (&letter(2), StaticAny::number(3.0)),
         ]);
 
         fn check<I: Iterator<Item = Property>>(entries: impl Fn() -> I) {
@@ -346,17 +356,22 @@ mod tests {
 
     #[test]
     fn noncanonical_static_enumeration_indexes_first_key_and_last_value() {
-        use crate::vm::{Any, StaticAny, StaticObject, StaticString, ascii};
+        use crate::vm::{Any, StaticAny, StaticObject};
 
-        static NAME: StaticString = ascii("name");
+        static NAME: StaticString = {
+            static UNITS: [u8; 4] = *b"name";
+            ascii(&UNITS)
+        };
+        static TEN: [u8; 2] = *b"10";
+        static TWO: [u8; 1] = *b"2";
         static OBJECT: StaticObject<4> = StaticObject::new([
-            (&NAME, StaticAny::Boolean(false)),
-            (&ascii("10"), StaticAny::Number(10.0)),
-            (&NAME, StaticAny::Boolean(true)),
-            (&ascii("2"), StaticAny::Number(2.0)),
+            (&NAME, StaticAny::boolean(false)),
+            (&ascii(&TEN), StaticAny::number(10.0)),
+            (&NAME, StaticAny::boolean(true)),
+            (&ascii(&TWO), StaticAny::number(2.0)),
         ]);
         static REPEATED: StaticObject<17> =
-            StaticObject::new([const { (&NAME, StaticAny::Boolean(false)) }; 17]);
+            StaticObject::new([const { (&NAME, StaticAny::boolean(false)) }; 17]);
         let entries = Object::from_static(&OBJECT).own_entries();
         assert_eq!(Object::from_static(&REPEATED).own_entries().len(), 1);
         assert_eq!(entries.len(), 3);

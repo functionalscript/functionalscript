@@ -4,8 +4,8 @@ use crate::harness::*;
 use nanvm_lib::sign::Sign;
 use nanvm_lib::vm::unstable::{bigint_any, bigint_any_words, f64_any};
 use nanvm_lib::vm::{
-    Array, BigInt, Function, Nullish, Object, StaticAny, StaticArray, StaticBigInt, StaticFunction,
-    StaticObject, StaticString, String, ToAny, Values, ascii,
+    Array, BigInt, Nullish, Object, StaticAny, StaticArray, StaticBigInt, StaticFunction,
+    StaticObject, StaticString, String, ToAny, Values, ViewFunction, ascii,
 };
 
 const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
@@ -23,48 +23,48 @@ pub fn run() {
     check("number", || { Any::bigint(f64_any(0x4045000000000000)) }, bigint_any(42));
     check("negativeZero", || { Any::bigint(f64_any(0x8000000000000000)) }, bigint_any(0));
     check("largeNumber", || { Any::bigint(f64_any(0x4630000000000000)) }, bigint_any_words(false, &[0x0000000000000000, 0x0000001000000000]));
-    static LITERAL_0: StaticBigInt = bigint(Sign::Positive, &[0x0020000000000001]);
+    static LITERAL_0: StaticBigInt = { static WORDS: [u64; 1] = [0x0020000000000001]; bigint(Sign::Positive, &WORDS) };
     check("bigint", || { Any::bigint(BigInt::from_static(&LITERAL_0).to_any()) }, bigint_any(9007199254740993));
     check("true", || { Any::bigint(true.to_any()) }, bigint_any(1));
     check("false", || { Any::bigint(false.to_any()) }, bigint_any(0));
-    static LITERAL_1: StaticString = ascii("9007199254740993");
+    static LITERAL_1: StaticString = { static UNITS: [u8; 16] = *b"9007199254740993"; ascii(&UNITS) };
     check("string", || { Any::bigint(String::from_static(&LITERAL_1).to_any()) }, bigint_any(9007199254740993));
     use nanvm_lib::vm::known_strings::EMPTY as LITERAL_2;
     check("empty", || { Any::bigint(String::from_static(&LITERAL_2).to_any()) }, bigint_any(0));
-    static LITERAL_3: StaticString = utf16(&[32, 9, 65279]);
+    static LITERAL_3: StaticString = { static UNITS: [u16; 3] = [32, 9, 65279]; utf16(&UNITS) };
     check("whitespace", || { Any::bigint(String::from_static(&LITERAL_3).to_any()) }, bigint_any(0));
-    static LITERAL_4: StaticString = ascii(" -0012 ");
+    static LITERAL_4: StaticString = { static UNITS: [u8; 7] = *b" -0012 "; ascii(&UNITS) };
     check("signedDecimal", || { Any::bigint(String::from_static(&LITERAL_4).to_any()) }, bigint_any(-12));
-    static LITERAL_5: StaticString = ascii("0xFF");
+    static LITERAL_5: StaticString = { static UNITS: [u8; 4] = *b"0xFF"; ascii(&UNITS) };
     check("hex", || { Any::bigint(String::from_static(&LITERAL_5).to_any()) }, bigint_any(255));
-    static LITERAL_6: StaticString = ascii("0O17");
+    static LITERAL_6: StaticString = { static UNITS: [u8; 4] = *b"0O17"; ascii(&UNITS) };
     check("octal", || { Any::bigint(String::from_static(&LITERAL_6).to_any()) }, bigint_any(15));
-    static LITERAL_7: StaticString = ascii("0b101");
+    static LITERAL_7: StaticString = { static UNITS: [u8; 5] = *b"0b101"; ascii(&UNITS) };
     check("binary", || { Any::bigint(String::from_static(&LITERAL_7).to_any()) }, bigint_any(5));
-    check("array", || { Any::bigint({ static VALUE: StaticArray<1> = StaticArray::new([StaticAny::Number(f64::from_bits(0x401c000000000000))]); Array::from_static(&VALUE).to_any() }) }, bigint_any(7));
+    check("array", || { Any::bigint({ static VALUE: StaticArray<1> = StaticArray::new([StaticAny::number(f64::from_bits(0x401c000000000000))]); Array::from_static(&VALUE).to_any() }) }, bigint_any(7));
     check("emptyArray", || { Any::bigint({ static VALUE: StaticArray<0> = StaticArray::new([]); Array::from_static(&VALUE).to_any() }) }, bigint_any(0));
     use nanvm_lib::vm::known_strings::VALUE_OF as LITERAL_8;
-    static LITERAL_9: StaticString = ascii("()=>12");
-    check("object", || { Any::bigint({ static VALUE: StaticObject<1> = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_0(_self: &Function, _args: Values<'_>) -> Any { f64_any(0x4028000000000000) } fjs_0 }, length: 0, text: Some(&LITERAL_9) }; StaticObject::new([(&LITERAL_8, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }) }, bigint_any(12));
-    static LITERAL_10: StaticString = ascii("()=>{return {};}");
+    static LITERAL_9: StaticString = { static UNITS: [u8; 6] = *b"()=>12"; ascii(&UNITS) };
+    check("object", || { Any::bigint({ static VALUE: StaticObject<1> = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_0(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { f64_any(0x4028000000000000) } fjs_0 }, length: 0, text: Some(&LITERAL_9) }; StaticObject::new([(&LITERAL_8, StaticAny::function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }) }, bigint_any(12));
+    static LITERAL_10: StaticString = { static UNITS: [u8; 16] = *b"()=>{return {};}"; ascii(&UNITS) };
     use nanvm_lib::vm::known_strings::TO_STRING as LITERAL_11;
-    static LITERAL_12: StaticString = ascii("()=>\"13\"");
-    static LITERAL_13: StaticString = ascii("13");
-    check("fallback", || { Any::bigint({ static VALUE: StaticObject<2> = { static ITEM_1: StaticFunction = StaticFunction { code: { fn fjs_2(_self: &Function, _args: Values<'_>) -> Any { String::from_static(&LITERAL_13).to_any() } fjs_2 }, length: 0, text: Some(&LITERAL_12) }; static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Any { Object::default().to_any() } fjs_1 }, length: 0, text: Some(&LITERAL_10) }; StaticObject::new([(&LITERAL_8, StaticAny::Function(&ITEM_0)), (&LITERAL_11, StaticAny::Function(&ITEM_1))]) }; Object::from_static(&VALUE).to_any() }) }, bigint_any(13));
+    static LITERAL_12: StaticString = { static UNITS: [u8; 8] = *b"()=>\"13\""; ascii(&UNITS) };
+    static LITERAL_13: StaticString = { static UNITS: [u8; 2] = *b"13"; ascii(&UNITS) };
+    check("fallback", || { Any::bigint({ static VALUE: StaticObject<2> = { static ITEM_1: StaticFunction = StaticFunction { code: { fn fjs_2(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { String::from_static(&LITERAL_13).to_any() } fjs_2 }, length: 0, text: Some(&LITERAL_12) }; static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_1(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Object::default().to_any() } fjs_1 }, length: 0, text: Some(&LITERAL_10) }; StaticObject::new([(&LITERAL_8, StaticAny::function(&ITEM_0)), (&LITERAL_11, StaticAny::function(&ITEM_1))]) }; Object::from_static(&VALUE).to_any() }) }, bigint_any(13));
     check_throws("fraction", || { Any::bigint(f64_any(0x3ff8000000000000)) });
     check_throws("nan", || { Any::bigint(f64_any(0x7ff8000000000000)) });
     check_throws("infinity", || { Any::bigint(f64_any(0x7ff0000000000000)) });
     check_throws("null", || { Any::bigint(Nullish::Null.to_any()) });
     check_throws("undefined", || { Any::bigint(Nullish::Undefined.to_any()) });
-    static LITERAL_14: StaticString = ascii("1.5");
+    static LITERAL_14: StaticString = { static UNITS: [u8; 3] = *b"1.5"; ascii(&UNITS) };
     check_throws("invalidString", || { Any::bigint(String::from_static(&LITERAL_14).to_any()) });
-    static LITERAL_15: StaticString = ascii("1e3");
+    static LITERAL_15: StaticString = { static UNITS: [u8; 3] = *b"1e3"; ascii(&UNITS) };
     check_throws("exponent", || { Any::bigint(String::from_static(&LITERAL_15).to_any()) });
-    static LITERAL_16: StaticString = ascii("1n");
+    static LITERAL_16: StaticString = { static UNITS: [u8; 2] = *b"1n"; ascii(&UNITS) };
     check_throws("suffix", || { Any::bigint(String::from_static(&LITERAL_16).to_any()) });
-    static LITERAL_17: StaticString = ascii("-0x1");
+    static LITERAL_17: StaticString = { static UNITS: [u8; 4] = *b"-0x1"; ascii(&UNITS) };
     check_throws("signedHex", || { Any::bigint(String::from_static(&LITERAL_17).to_any()) });
-    static LITERAL_18: StaticString = ascii("1_000");
+    static LITERAL_18: StaticString = { static UNITS: [u8; 5] = *b"1_000"; ascii(&UNITS) };
     check_throws("separator", || { Any::bigint(String::from_static(&LITERAL_18).to_any()) });
     check_throws("plainObject", || { Any::bigint({ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }) });
 }

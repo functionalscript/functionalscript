@@ -5,9 +5,9 @@ use nanvm_lib::vm::{Any, Object, StaticAny, StaticObject, StaticString, ToAny, a
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn module() -> Any {
-    static LITERAL_0: StaticString = ascii("default");
-    static LITERAL_1: StaticString = ascii("a");
-    static LITERAL_2: StaticString = ascii("b");
-    static LITERAL_3: StaticString = ascii("two");
-    { static VALUE: StaticObject<1> = { static ITEM_0: StaticObject<2> = StaticObject::new([(&LITERAL_1, StaticAny::Number(f64::from_bits(0x3ff0000000000000))), (&LITERAL_2, StaticAny::String(&LITERAL_3))]); StaticObject::new([(&LITERAL_0, StaticAny::Object(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }
+    static LITERAL_0: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
+    static LITERAL_1: StaticString = { static UNITS: [u8; 1] = *b"a"; ascii(&UNITS) };
+    static LITERAL_2: StaticString = { static UNITS: [u8; 1] = *b"b"; ascii(&UNITS) };
+    static LITERAL_3: StaticString = { static UNITS: [u8; 3] = *b"two"; ascii(&UNITS) };
+    { static VALUE: StaticObject<1> = { static ITEM_0: StaticObject<2> = StaticObject::new([(&LITERAL_1, StaticAny::number(f64::from_bits(0x3ff0000000000000))), (&LITERAL_2, StaticAny::string(&LITERAL_3))]); StaticObject::new([(&LITERAL_0, StaticAny::object(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }
 }

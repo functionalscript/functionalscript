@@ -79,14 +79,8 @@ impl IContainer for BigInt {
 
     fn items(&self) -> &[u64] {
         let v = self.0.internal();
-        if v.is_dyn() {
-            // SAFETY: a bigint built while the program runs points at
-            // `len` words, which live while it does.
-            unsafe { v.items(v.len() as usize) }
-        } else {
-            // SAFETY: a literal points at its constant.
-            unsafe { &*v.ptr().cast::<StaticBigInt>() }.words()
-        }
+        // SAFETY: a bigint points at `len` words, which live while it does.
+        unsafe { v.items(v.len() as usize) }
     }
 
     fn is_literal(&self) -> bool {

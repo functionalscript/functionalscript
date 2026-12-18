@@ -3,8 +3,8 @@
 use nanvm_lib::sign::Sign;
 use nanvm_lib::vm::unstable::f64_any;
 use nanvm_lib::vm::{
-    Any, Array, BigInt, Function, Object, StaticAny, StaticArray, StaticBigInt, StaticFunction,
-    StaticObject, StaticString, String, ToAny, ToArray, ToObject, Values, ascii, member_functions,
+    Any, Array, BigInt, Object, StaticAny, StaticArray, StaticBigInt, StaticFunction, StaticObject,
+    StaticString, String, ToAny, ToArray, ToObject, Values, ViewFunction, ascii, member_functions,
 };
 
 const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
@@ -15,21 +15,21 @@ const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn module() -> Any {
-    static LITERAL_0: StaticString = ascii("actual");
-    static LITERAL_1: StaticString = ascii("default");
-    static LITERAL_2: StaticString = ascii("ab");
-    static LITERAL_3: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000005]);
-    static LITERAL_4: StaticString = ascii("b");
+    static LITERAL_0: StaticString = { static UNITS: [u8; 6] = *b"actual"; ascii(&UNITS) };
+    static LITERAL_1: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
+    static LITERAL_2: StaticString = { static UNITS: [u8; 2] = *b"ab"; ascii(&UNITS) };
+    static LITERAL_3: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000005]; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_4: StaticString = { static UNITS: [u8; 1] = *b"b"; ascii(&UNITS) };
     use nanvm_lib::vm::known_strings::TO_STRING as LITERAL_5;
-    static LITERAL_6: StaticString = ascii("()=>\"own\"");
-    static LITERAL_7: StaticString = ascii("own");
-    static LITERAL_8: StaticString = ascii("expected");
-    static LITERAL_9: StaticString = ascii("1.5");
+    static LITERAL_6: StaticString = { static UNITS: [u8; 9] = *b"()=>\"own\""; ascii(&UNITS) };
+    static LITERAL_7: StaticString = { static UNITS: [u8; 3] = *b"own"; ascii(&UNITS) };
+    static LITERAL_8: StaticString = { static UNITS: [u8; 8] = *b"expected"; ascii(&UNITS) };
+    static LITERAL_9: StaticString = { static UNITS: [u8; 3] = *b"1.5"; ascii(&UNITS) };
     use nanvm_lib::vm::known_strings::TRUE as LITERAL_10;
-    static LITERAL_11: StaticString = ascii("5");
-    static LITERAL_12: StaticString = ascii("1,b");
+    static LITERAL_11: StaticString = { static UNITS: [u8; 1] = *b"5"; ascii(&UNITS) };
+    static LITERAL_12: StaticString = { static UNITS: [u8; 3] = *b"1,b"; ascii(&UNITS) };
     use nanvm_lib::vm::known_strings::OBJECT_TEXT as LITERAL_13;
-    [(String::from_static(&LITERAL_0), [(String::from_static(&LITERAL_1), [Any::known_dot(f64_any(0x3ff8000000000000), &member_functions::TO_STRING).end_call(|| []), Any::known_dot(true.to_any(), &member_functions::TO_STRING).end_call(|| []), Any::known_dot(String::from_static(&LITERAL_2).to_any(), &member_functions::TO_STRING).end_call(|| []), Any::known_dot(BigInt::from_static(&LITERAL_3).to_any(), &member_functions::TO_STRING).end_call(|| []), Any::known_dot({ static VALUE: StaticArray<2> = StaticArray::new([StaticAny::Number(f64::from_bits(0x3ff0000000000000)), StaticAny::String(&LITERAL_4)]); Array::from_static(&VALUE).to_any() }, &member_functions::TO_STRING).end_call(|| []), Any::known_dot({ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }, &member_functions::TO_STRING).end_call(|| []), Any::known_dot({ static VALUE: StaticObject<1> = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_8(_self: &Function, _args: Values<'_>) -> Any { String::from_static(&LITERAL_7).to_any() } fjs_8 }, length: 0, text: Some(&LITERAL_6) }; StaticObject::new([(&LITERAL_5, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }, &member_functions::TO_STRING).end_call(|| [])].to_array().to_any())].to_object().to_any()), (String::from_static(&LITERAL_8), { static VALUE: StaticArray<7> = StaticArray::new([StaticAny::String(&LITERAL_9), StaticAny::String(&LITERAL_10), StaticAny::String(&LITERAL_2), StaticAny::String(&LITERAL_11), StaticAny::String(&LITERAL_12), StaticAny::String(&LITERAL_13), StaticAny::String(&LITERAL_7)]); Array::from_static(&VALUE).to_any() })].to_object().to_any()
+    [(String::from_static(&LITERAL_0), [(String::from_static(&LITERAL_1), [Any::known_dot(f64_any(0x3ff8000000000000), &member_functions::TO_STRING).end_call(|| []), Any::known_dot(true.to_any(), &member_functions::TO_STRING).end_call(|| []), Any::known_dot(String::from_static(&LITERAL_2).to_any(), &member_functions::TO_STRING).end_call(|| []), Any::known_dot(BigInt::from_static(&LITERAL_3).to_any(), &member_functions::TO_STRING).end_call(|| []), Any::known_dot({ static VALUE: StaticArray<2> = StaticArray::new([StaticAny::number(f64::from_bits(0x3ff0000000000000)), StaticAny::string(&LITERAL_4)]); Array::from_static(&VALUE).to_any() }, &member_functions::TO_STRING).end_call(|| []), Any::known_dot({ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }, &member_functions::TO_STRING).end_call(|| []), Any::known_dot({ static VALUE: StaticObject<1> = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_8(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { String::from_static(&LITERAL_7).to_any() } fjs_8 }, length: 0, text: Some(&LITERAL_6) }; StaticObject::new([(&LITERAL_5, StaticAny::function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }, &member_functions::TO_STRING).end_call(|| [])].to_array().to_any())].to_object().to_any()), (String::from_static(&LITERAL_8), { static VALUE: StaticArray<7> = StaticArray::new([StaticAny::string(&LITERAL_9), StaticAny::string(&LITERAL_10), StaticAny::string(&LITERAL_2), StaticAny::string(&LITERAL_11), StaticAny::string(&LITERAL_12), StaticAny::string(&LITERAL_13), StaticAny::string(&LITERAL_7)]); Array::from_static(&VALUE).to_any() })].to_object().to_any()
 }
 
 #[rustfmt::skip]

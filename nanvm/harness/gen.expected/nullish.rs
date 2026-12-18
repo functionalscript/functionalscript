@@ -8,12 +8,12 @@ use nanvm_lib::vm::{
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn module() -> Any {
-    static LITERAL_0: StaticString = ascii("actual");
-    static LITERAL_1: StaticString = ascii("default");
-    static LITERAL_2: StaticString = ascii("a");
-    static LITERAL_3: StaticString = ascii("x");
-    static LITERAL_4: StaticString = ascii("expected");
-    [(String::from_static(&LITERAL_0), [(String::from_static(&LITERAL_1), Any::dot_index(&Any::dot_index(&{ static VALUE: StaticObject<1> = StaticObject::new([(&LITERAL_2, StaticAny::Nullish(Nullish::Null))]); Object::from_static(&VALUE).to_any() }, Index::String(&LITERAL_2)).end(), Index::String(&LITERAL_3)).end())].to_object().to_any()), (String::from_static(&LITERAL_4), Nullish::Undefined.to_any())].to_object().to_any()
+    static LITERAL_0: StaticString = { static UNITS: [u8; 6] = *b"actual"; ascii(&UNITS) };
+    static LITERAL_1: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
+    static LITERAL_2: StaticString = { static UNITS: [u8; 1] = *b"a"; ascii(&UNITS) };
+    static LITERAL_3: StaticString = { static UNITS: [u8; 1] = *b"x"; ascii(&UNITS) };
+    static LITERAL_4: StaticString = { static UNITS: [u8; 8] = *b"expected"; ascii(&UNITS) };
+    [(String::from_static(&LITERAL_0), [(String::from_static(&LITERAL_1), ({ static VALUE: StaticObject<1> = StaticObject::new([(&LITERAL_2, StaticAny::nullish(Nullish::Null))]); Object::from_static(&VALUE).to_any() }).view().dot_index(Index::String(&LITERAL_2)).end().view().dot_index(Index::String(&LITERAL_3)).end())].to_object().to_any()), (String::from_static(&LITERAL_4), Nullish::Undefined.to_any())].to_object().to_any()
 }
 
 #[rustfmt::skip]

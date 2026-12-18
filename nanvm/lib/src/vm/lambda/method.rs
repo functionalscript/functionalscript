@@ -363,8 +363,9 @@ mod tests {
 
     fn to_string_with(receiver: Any, radix: Any) -> Any {
         receiver
-            .dot(String::from_utf8("toString").into())
-            .end_call(&rt(), || [radix].to_array().to_any())
+            .view()
+            .dot_key(String::from_utf8("toString").into())
+            .end_call(rt().view(), || [radix].to_array().to_any())
     }
 
     /// Numbers and bigints read the radix, defaulting to ten. Other
@@ -424,8 +425,9 @@ mod tests {
 
     fn to_string(receiver: Any) -> Any {
         receiver
-            .dot(String::from_utf8("toString").into())
-            .end_call(&rt(), no_args)
+            .view()
+            .dot_key(String::from_utf8("toString").into())
+            .end_call(rt().view(), no_args)
     }
 
     /// `toString()` on every type answers what `String(x)` answers.
@@ -464,8 +466,9 @@ mod tests {
         // A separator's own `toString` is still called, for its throws.
         let g = || returns(1.0.to_any());
         let joined = |a: Any| {
-            a.dot(String::from_utf8("join").into())
-                .end_call(&rt(), || [g()].to_array().to_any())
+            a.view()
+                .dot_key(String::from_utf8("join").into())
+                .end_call(rt().view(), || [g()].to_array().to_any())
         };
         assert_eq!(joined([].to_array().to_any()), String::from_utf8("").into());
         assert_eq!(
@@ -477,8 +480,9 @@ mod tests {
         let join_with = |separator: Any| {
             let empty: Any = [].to_array().to_any();
             empty
-                .dot(String::from_utf8("join").into())
-                .end_call(&rt(), move || [separator.clone()].to_array().to_any())
+                .view()
+                .dot_key(String::from_utf8("join").into())
+                .end_call(rt().view(), move || [separator.clone()].to_array().to_any())
         };
         assert_eq!(
             join_with([g()].to_array().to_any()),
@@ -505,14 +509,16 @@ mod tests {
         let empty: Any = [].to_array().to_any();
         assert_eq!(
             empty
-                .dot(String::from_utf8("join").into())
-                .end_call(&rt(), || [own].to_array().to_any()),
+                .view()
+                .dot_key(String::from_utf8("join").into())
+                .end_call(rt().view(), || [own].to_array().to_any()),
             String::from_utf8("").into()
         );
         let f = || returns(1.0.to_any());
         let join = |a: Any, separator: Any| {
-            a.dot(String::from_utf8("join").into())
-                .end_call(&rt(), || [separator].to_array().to_any())
+            a.view()
+                .dot_key(String::from_utf8("join").into())
+                .end_call(rt().view(), || [separator].to_array().to_any())
         };
         let separator: Any = [(String::from_utf8("toString"), f())].to_object().to_any();
         let pair = || [0.0.to_any(), 2.0.to_any()].to_array().to_any();
@@ -531,8 +537,9 @@ mod tests {
         let start: Any = [(String::from_utf8("valueOf"), f)].to_object().to_any();
         let a: Any = [0.0.to_any(), 1.0.to_any()].to_array().to_any();
         let sliced = a
-            .dot(String::from_utf8("slice").into())
-            .end_call(&rt(), || [start].to_array().to_any());
+            .view()
+            .dot_key(String::from_utf8("slice").into())
+            .end_call(rt().view(), || [start].to_array().to_any());
         assert_eq!(to_string(sliced), String::from_utf8("1").into());
     }
 
@@ -543,22 +550,25 @@ mod tests {
         let arr: Any = [1.0.to_any(), 2.0.to_any()].to_array().to_any();
         assert_eq!(
             arr.clone()
-                .option_dot(|| String::from_utf8("toString").into())
-                .call(&rt(), no_args)
+                .view()
+                .option_dot_key(|| String::from_utf8("toString").into())
+                .call(rt().view(), no_args)
                 .end(),
             String::from_utf8("1,2").into()
         );
         assert_eq!(
             arr.clone()
-                .option_dot(|| String::from_utf8("toString").into())
-                .end_call(&rt(), no_args),
+                .view()
+                .option_dot_key(|| String::from_utf8("toString").into())
+                .end_call(rt().view(), no_args),
             String::from_utf8("1,2").into()
         );
         let o: Any = [(String::from_utf8("b"), arr)].to_object().to_any();
         assert_eq!(
-            o.option_dot(|| String::from_utf8("b").into())
-                .dot(|| String::from_utf8("toString").into())
-                .call(&rt(), no_args)
+            o.view()
+                .option_dot_key(|| String::from_utf8("b").into())
+                .dot_key(|| String::from_utf8("toString").into())
+                .call(rt().view(), no_args)
                 .end(),
             String::from_utf8("1,2").into()
         );
@@ -574,16 +584,18 @@ mod tests {
             .to_any();
         let at = |index: Any| {
             arr.clone()
-                .dot(String::from_utf8("at").into())
-                .end_call(&rt(), || [index].to_array().to_any())
+                .view()
+                .dot_key(String::from_utf8("at").into())
+                .end_call(rt().view(), || [index].to_array().to_any())
         };
         assert_eq!(at(0.0.to_any()), 1.0.to_any());
         assert_eq!(at((-1.0f64).to_any()), 3.0.to_any());
         assert_eq!(at(String::from_utf8("1").into()), 2.0.to_any());
         assert_eq!(at(3.0.to_any()), Any::undefined());
         assert_eq!(
-            arr.dot(String::from_utf8("at").into())
-                .end_call(&rt(), no_args),
+            arr.view()
+                .dot_key(String::from_utf8("at").into())
+                .end_call(rt().view(), no_args),
             1.0.to_any()
         );
     }
@@ -605,12 +617,12 @@ mod tests {
         for (name, unseeded, first_index) in [("reduce", -4.0, 0), ("reduceRight", 0.0, 2)] {
             for native in [false, true] {
                 let reduce = |receiver: &Any, args: Array| {
-                    let member = receiver.dot(String::from_utf8(name).into());
+                    let member = receiver.view().dot_key(String::from_utf8(name).into());
                     let args = || args.to_any();
                     if native {
                         member.end_call_native(args)
                     } else {
-                        member.end_call(&runtime, args)
+                        member.end_call(runtime.view(), args)
                     }
                 };
                 assert_eq!(
@@ -672,19 +684,20 @@ mod tests {
         assert_throws(
             || {
                 receiver
-                    .dot(key.clone())
-                    .end_call(&Any::undefined(), || [identity()].to_array().to_any())
+                    .view()
+                    .dot_key(key.clone())
+                    .end_call(Any::undefined().view(), || [identity()].to_array().to_any())
             },
             error::unexpected_type(),
         );
         for native in [false, true] {
             let map = |array: &Any, args: Array| {
-                let member = array.dot(key.clone());
+                let member = array.view().dot_key(key.clone());
                 let args = || args.to_any();
                 if native {
                     member.end_call_native(args)
                 } else {
-                    member.end_call(&runtime, args)
+                    member.end_call(runtime.view(), args)
                 }
             };
             let mapped = map(
@@ -737,13 +750,15 @@ mod tests {
             assert_eq!(
                 object
                     .clone()
-                    .dot(String::from_utf8(name).into())
-                    .end_call(&throwing_runtime, no_args),
+                    .view()
+                    .dot_key(String::from_utf8(name).into())
+                    .end_call(throwing_runtime.view(), no_args),
                 marker.clone()
             );
             assert_eq!(
                 object
-                    .dot(String::from_utf8(name).into())
+                    .view()
+                    .dot_key(String::from_utf8(name).into())
                     .end_call_native(no_args),
                 marker.clone()
             );
@@ -762,23 +777,35 @@ mod tests {
         for value in [receiver.clone(), String::from_utf8("x").into()] {
             assert!(super::method(&value, &key).is_none());
             assert_throws(
-                || value.dot(key.clone()).end_call(&Any::undefined(), no_args),
+                || {
+                    value
+                        .view()
+                        .dot_key(key.clone())
+                        .end_call(Any::undefined().view(), no_args)
+                },
                 error::unexpected_type(),
             );
         }
-        let copied = receiver.clone().dot(key.clone()).end_call(&rt(), no_args);
+        let copied = receiver
+            .clone()
+            .view()
+            .dot_key(key.clone())
+            .end_call(rt().view(), no_args);
         assert_ne!(copied, receiver);
         assert_eq!(Array::try_from(copied).unwrap().item(0), child);
         let nested = [3.0.to_any()].to_array().to_any();
-        let joined = receiver.dot(key.clone()).end_call(&rt(), || {
-            [
-                [2.0.to_any(), nested.clone()].to_array().to_any(),
-                child.clone(),
-                Any::undefined(),
-            ]
-            .to_array()
-            .to_any()
-        });
+        let joined = receiver
+            .view()
+            .dot_key(key.clone())
+            .end_call(rt().view(), || {
+                [
+                    [2.0.to_any(), nested.clone()].to_array().to_any(),
+                    child.clone(),
+                    Any::undefined(),
+                ]
+                .to_array()
+                .to_any()
+            });
         let joined = Array::try_from(joined).unwrap();
         assert_eq!(joined.length(), 6);
         assert_eq!(joined.item(0), child);
@@ -789,11 +816,14 @@ mod tests {
 
         let text: Any = String::from_utf8("x").into();
         assert_eq!(
-            text.clone().dot(key.clone()).end_call(&rt(), no_args),
+            text.clone()
+                .view()
+                .dot_key(key.clone())
+                .end_call(rt().view(), no_args),
             text.clone()
         );
         assert_eq!(
-            text.dot(key).end_call(&rt(), || {
+            text.view().dot_key(key).end_call(rt().view(), || {
                 [1.0.to_any(), Nullish::Null.to_any(), Any::undefined()]
                     .to_array()
                     .to_any()
@@ -842,12 +872,16 @@ mod tests {
         bound("Array", &super::array());
         bound("String", &super::super::string::string());
         bound("Number", &super::super::number::number());
-        let dot = rt().dot(String::from_utf8("dot").into()).end();
+        let dot = rt().view().dot_key(String::from_utf8("dot").into()).end();
         let has = |(type_, name): &(&str, &str)| {
             let r = receiver(type_);
             let key: Any = String::from_utf8(name).into();
             super::method(&r, &key).is_some()
-                || !dot.clone().call([r, key].to_array().to_any()).is_nullish()
+                || !dot
+                    .clone()
+                    .view()
+                    .call([r, key].to_array().to_any())
+                    .is_nullish()
         };
         for pair in ANSWERED {
             assert!(has(pair), "{pair:?} is answered but has no entry");
@@ -878,7 +912,7 @@ mod tests {
         use super::super::methods_table::STATICS;
         let rt = crate::vm::runtime();
         for path in STATICS {
-            let value = crate::vm::unstable::static_read(&rt, &path.join("."));
+            let value = crate::vm::unstable::static_read(rt.view(), &path.join("."));
             assert!(
                 Function::try_from(value).is_ok(),
                 "{path:?} is admitted but no function in the runtime"

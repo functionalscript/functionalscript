@@ -3,18 +3,18 @@
 use nanvm_lib::vm::unstable::{spread_entries, spread_object};
 use nanvm_lib::vm::{
     Any, Function, Nullish, Object, StaticObject, StaticString, String, ToAny, ToArray, ToObject,
-    Values, ascii,
+    Values, ViewFunction, ascii,
 };
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 #[allow(unused_variables)]
 pub fn module() -> Any {
-    static LITERAL_0: StaticString = ascii("function entries() { [native code] }");
+    static LITERAL_0: StaticString = { static UNITS: [u8; 36] = *b"function entries() { [native code] }"; ascii(&UNITS) };
     let (runtime, builtin_object_entries) = {
-        ({ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }, Function::function_with_text({ fn object_entries(_self: &Function, _args: Values<'_>) -> Any { Any::entries(Any::argument(_args, 0)) } object_entries }, 1, [], Some(String::from_static(&LITERAL_0))).to_any(),)
+        ({ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }, Function::function_with_text({ fn object_entries(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::entries(Any::argument(_args, 0)) } object_entries }, 1, [], Some(String::from_static(&LITERAL_0))).to_any(),)
     };
-    static LITERAL_1: StaticString = ascii("default");
+    static LITERAL_1: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
     let _b1: Any = builtin_object_entries.clone();
-    [(String::from_static(&LITERAL_1), [spread_object([spread_entries(Nullish::Null.to_any())]), Any::call_refs(&_b1, &[&Nullish::Null.to_any()])].to_array().to_any())].to_object().to_any()
+    [(String::from_static(&LITERAL_1), [spread_object([spread_entries(Nullish::Null.to_any())]), _b1.view().call_args(Values::new(&[Nullish::Null.to_any().view()]))].to_array().to_any())].to_object().to_any()
 }

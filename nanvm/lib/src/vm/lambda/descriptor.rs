@@ -70,7 +70,7 @@ impl MemberFunction {
 impl Bound {
     pub(super) fn call(self, args: &[Any]) -> Any {
         match self {
-            Self::Property(callee) => callee.call_slice(args),
+            Self::Property(callee) => callee.view().call_args(args.into()),
             Self::String(value, f) => f(value, args),
             Self::Array(value, f) => f(value, args),
             Self::Number(value, f) => f(value, args),

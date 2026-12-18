@@ -9,14 +9,14 @@ use nanvm_lib::vm::{
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn module() -> Any {
-    static LITERAL_0: StaticString = ascii("actual");
+    static LITERAL_0: StaticString = { static UNITS: [u8; 6] = *b"actual"; ascii(&UNITS) };
     use nanvm_lib::vm::known_strings::LENGTH as LITERAL_1;
-    static LITERAL_2: StaticString = ascii("default");
-    static LITERAL_3: StaticString = ascii("expected");
+    static LITERAL_2: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
+    static LITERAL_3: StaticString = { static UNITS: [u8; 8] = *b"expected"; ascii(&UNITS) };
     [(String::from_static(&LITERAL_0), {
         let _b0: Any = spread_object([property_item((f64_any(0x0)).to_string(), f64_any(0x3ff0000000000000)), property_item(String::from_static(&LITERAL_1), f64_any(0x3ff0000000000000))]);
-        let _b390: Any = Any::known_dot(if Any::to_boolean(&Any::instanceof_(&_b0, Constructor::Array)) { _b0.clone() } else { spread_array([spread_item(_b0.clone())]) }, &member_functions::SLICE).end_call(|| [f64_any(0x3ff0000000000000)]);
-        { static VALUE: StaticObject<1> = StaticObject::new([(&LITERAL_2, StaticAny::Number(f64::from_bits(0x401c000000000000)))]); Object::from_static(&VALUE).to_any() }
+        let _b390: Any = Any::known_dot(if _b0.view().instanceof_(Constructor::Array).view().to_boolean() { _b0.clone() } else { spread_array([spread_item(_b0.clone())]) }, &member_functions::SLICE).end_call(|| [f64_any(0x3ff0000000000000)]);
+        { static VALUE: StaticObject<1> = StaticObject::new([(&LITERAL_2, StaticAny::number(f64::from_bits(0x401c000000000000)))]); Object::from_static(&VALUE).to_any() }
     }), (String::from_static(&LITERAL_3), Nullish::Undefined.to_any())].to_object().to_any()
 }
 

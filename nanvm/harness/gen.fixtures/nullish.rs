@@ -8,8 +8,8 @@ use nanvm_lib::vm::{
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn module() -> Any {
-    static LITERAL_0: StaticString = ascii("default");
-    static LITERAL_1: StaticString = ascii("a");
-    static LITERAL_2: StaticString = ascii("x");
-    [(String::from_static(&LITERAL_0), Any::dot_index(&Any::dot_index(&{ static VALUE: StaticObject<1> = StaticObject::new([(&LITERAL_1, StaticAny::Nullish(Nullish::Null))]); Object::from_static(&VALUE).to_any() }, Index::String(&LITERAL_1)).end(), Index::String(&LITERAL_2)).end())].to_object().to_any()
+    static LITERAL_0: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
+    static LITERAL_1: StaticString = { static UNITS: [u8; 1] = *b"a"; ascii(&UNITS) };
+    static LITERAL_2: StaticString = { static UNITS: [u8; 1] = *b"x"; ascii(&UNITS) };
+    [(String::from_static(&LITERAL_0), ({ static VALUE: StaticObject<1> = StaticObject::new([(&LITERAL_1, StaticAny::nullish(Nullish::Null))]); Object::from_static(&VALUE).to_any() }).view().dot_index(Index::String(&LITERAL_1)).end().view().dot_index(Index::String(&LITERAL_2)).end())].to_object().to_any()
 }

@@ -1,6 +1,6 @@
-use crate::vm::{Any, Nullish, Ref, String, ToAny, known_strings};
+use crate::vm::{Any, Nullish, Ref, String, ToAny, ViewAny, known_strings};
 
-impl Any {
+impl ViewAny<'_> {
     /// `typeof`. Not a `core::ops` trait — Rust has no unary operator to
     /// spell it with — so this is a plain method, the same as `unary_plus`.
     /// Named `typeof_`, not `type_of`: `typeof` is itself a reserved word, and
@@ -8,7 +8,7 @@ impl Any {
     /// resolves the collision while keeping the name recognizable. Never
     /// throws.
     /// <https://tc39.es/ecma262/#sec-typeof-operator>
-    pub fn typeof_(&self) -> Any {
+    pub fn typeof_(self) -> Any {
         let tag = match self.unpack_ref() {
             Ref::Nullish(Nullish::Undefined) => &known_strings::UNDEFINED,
             Ref::Boolean(_) => &known_strings::BOOLEAN,

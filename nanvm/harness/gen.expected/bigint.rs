@@ -13,16 +13,16 @@ const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn module() -> Any {
-    static LITERAL_0: StaticString = ascii("actual");
-    static LITERAL_1: StaticString = ascii("default");
-    static LITERAL_2: StaticBigInt = bigint(Sign::Positive, &[0x7fffffffffffffff]);
-    static LITERAL_3: StaticBigInt = bigint(Sign::Negative, &[0x8000000000000000]);
-    static LITERAL_4: StaticBigInt = bigint(Sign::Positive, &[0x8000000000000000]);
-    static LITERAL_5: StaticBigInt = bigint(Sign::Negative, &[0x8000000000000001]);
-    static LITERAL_6: StaticBigInt = bigint(Sign::Positive, &[0xffffffffffffffff, 0x000000000000000f]);
-    static LITERAL_7: StaticBigInt = bigint(Sign::Positive, &[0xc373e0ee4e3f0ad2, 0x000000018ee90ff6]);
-    static LITERAL_8: StaticString = ascii("expected");
-    { static VALUE: StaticObject<2> = { static ITEM_2: StaticArray<6> = StaticArray::new([StaticAny::BigInt(&LITERAL_2), StaticAny::BigInt(&LITERAL_3), StaticAny::BigInt(&LITERAL_4), StaticAny::BigInt(&LITERAL_5), StaticAny::BigInt(&LITERAL_6), StaticAny::BigInt(&LITERAL_7)]); static ITEM_0: StaticObject<1> = StaticObject::new([(&LITERAL_1, StaticAny::Array(&ITEM_2))]); static ITEM_1: StaticArray<6> = StaticArray::new([StaticAny::BigInt(&LITERAL_2), StaticAny::BigInt(&LITERAL_3), StaticAny::BigInt(&LITERAL_4), StaticAny::BigInt(&LITERAL_5), StaticAny::BigInt(&LITERAL_6), StaticAny::BigInt(&LITERAL_7)]); StaticObject::new([(&LITERAL_0, StaticAny::Object(&ITEM_0)), (&LITERAL_8, StaticAny::Array(&ITEM_1))]) }; Object::from_static(&VALUE).to_any() }
+    static LITERAL_0: StaticString = { static UNITS: [u8; 6] = *b"actual"; ascii(&UNITS) };
+    static LITERAL_1: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
+    static LITERAL_2: StaticBigInt = { static WORDS: [u64; 1] = [0x7fffffffffffffff]; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_3: StaticBigInt = { static WORDS: [u64; 1] = [0x8000000000000000]; bigint(Sign::Negative, &WORDS) };
+    static LITERAL_4: StaticBigInt = { static WORDS: [u64; 1] = [0x8000000000000000]; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_5: StaticBigInt = { static WORDS: [u64; 1] = [0x8000000000000001]; bigint(Sign::Negative, &WORDS) };
+    static LITERAL_6: StaticBigInt = { static WORDS: [u64; 2] = [0xffffffffffffffff, 0x000000000000000f]; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_7: StaticBigInt = { static WORDS: [u64; 2] = [0xc373e0ee4e3f0ad2, 0x000000018ee90ff6]; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_8: StaticString = { static UNITS: [u8; 8] = *b"expected"; ascii(&UNITS) };
+    { static VALUE: StaticObject<2> = { static ITEM_2: StaticArray<6> = StaticArray::new([StaticAny::bigint(&LITERAL_2), StaticAny::bigint(&LITERAL_3), StaticAny::bigint(&LITERAL_4), StaticAny::bigint(&LITERAL_5), StaticAny::bigint(&LITERAL_6), StaticAny::bigint(&LITERAL_7)]); static ITEM_0: StaticObject<1> = StaticObject::new([(&LITERAL_1, StaticAny::array(&ITEM_2))]); static ITEM_1: StaticArray<6> = StaticArray::new([StaticAny::bigint(&LITERAL_2), StaticAny::bigint(&LITERAL_3), StaticAny::bigint(&LITERAL_4), StaticAny::bigint(&LITERAL_5), StaticAny::bigint(&LITERAL_6), StaticAny::bigint(&LITERAL_7)]); StaticObject::new([(&LITERAL_0, StaticAny::object(&ITEM_0)), (&LITERAL_8, StaticAny::array(&ITEM_1))]) }; Object::from_static(&VALUE).to_any() }
 }
 
 #[rustfmt::skip]

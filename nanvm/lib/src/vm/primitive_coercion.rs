@@ -492,8 +492,9 @@ mod tests {
 
     /// The members the call reads: `("slice", [1])` is `a.slice(1)`.
     fn call(recv: Any, name: &str, args: Vec<Any>) -> Any {
-        recv.dot(s(name))
-            .end_call(&crate::vm::runtime(), || args.to_array().to_any())
+        recv.view()
+            .dot_key(s(name))
+            .end_call(crate::vm::runtime().view(), || args.to_array().to_any())
     }
 
     /// `ToNumeric` keeps a `BigInt` answer of `valueOf`, so the operators
@@ -750,9 +751,9 @@ mod tests {
     #[test]
     fn no_conversion_where_none_is_asked() {
         let o = boom;
-        assert!(o().to_boolean());
+        assert!(o().view().to_boolean());
         assert_eq!(!o(), false.to_any());
-        assert_eq!(o().typeof_(), s("object"));
+        assert_eq!(o().view().typeof_(), s("object"));
         assert_eq!(o().logical_and(|| 1.0.to_any()), 1.0.to_any());
         let value = o();
         assert_eq!(value.clone().logical_or(|| 1.0.to_any()), value);
@@ -765,7 +766,7 @@ mod tests {
         // An own method is read, never called, by a member access.
         let method = throws(s("boom"));
         let m = with(&[("toString", method.clone())]);
-        assert_eq!(m.dot(s("toString")).end(), method);
+        assert_eq!(m.view().dot_key(s("toString")).end(), method);
     }
 
     /// An own method gets no arguments, and the conversion calls it once per

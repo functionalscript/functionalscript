@@ -4,9 +4,10 @@ import { generate, knownStrings } from './module.f.js'
 
 export const proof = {
     descriptors: () => {
-        const rust = generate().replaceAll('\n    ', ' ')
+        const rust = generate().replaceAll('\n    ', ' ').replaceAll('\n};', ' };')
         for (const [value, name] of Object.entries(knownStrings)) {
-            assertEq(occurrences(`pub static ${name}: StaticString = ascii("${value}");`)(rust), 1)
+            const units = `static UNITS: [u8; ${value.length}] = *b"${value}";`
+            assertEq(occurrences(`pub static ${name}: StaticString = { ${units} ascii(&UNITS) };`)(rust), 1)
         }
     },
 }

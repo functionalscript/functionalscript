@@ -5,7 +5,7 @@ use nanvm_lib::sign::Sign;
 use nanvm_lib::vm::unstable::f64_any;
 use nanvm_lib::vm::{
     Array, BigInt, Function, Nullish, Object, StaticAny, StaticArray, StaticBigInt, StaticFunction,
-    StaticObject, StaticString, String, ToAny, Values, ascii,
+    StaticObject, StaticString, String, ToAny, Values, ViewFunction, ascii,
 };
 
 const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
@@ -19,17 +19,17 @@ pub fn run() {
     check("undefinedUshrThree", || { Any::unsigned_right_shift(Nullish::Undefined.to_any(), f64_any(0x4008000000000000)) }, f64_any(0x0));
     check("trueUshrThree", || { Any::unsigned_right_shift(true.to_any(), f64_any(0x4008000000000000)) }, f64_any(0x0));
     check("falseUshrThree", || { Any::unsigned_right_shift(false.to_any(), f64_any(0x4008000000000000)) }, f64_any(0x0));
-    static LITERAL_0: StaticString = ascii("10");
+    static LITERAL_0: StaticString = { static UNITS: [u8; 2] = *b"10"; ascii(&UNITS) };
     check("stringTenUshrThree", || { Any::unsigned_right_shift(String::from_static(&LITERAL_0).to_any(), f64_any(0x4008000000000000)) }, f64_any(0x3ff0000000000000));
-    static LITERAL_1: StaticString = ascii("a");
+    static LITERAL_1: StaticString = { static UNITS: [u8; 1] = *b"a"; ascii(&UNITS) };
     check("stringLetterUshrThree", || { Any::unsigned_right_shift(String::from_static(&LITERAL_1).to_any(), f64_any(0x4008000000000000)) }, f64_any(0x0));
     check("emptyArrayUshrThree", || { Any::unsigned_right_shift({ static VALUE: StaticArray<0> = StaticArray::new([]); Array::from_static(&VALUE).to_any() }, f64_any(0x4008000000000000)) }, f64_any(0x0));
-    check("arrayTenUshrThree", || { Any::unsigned_right_shift({ static VALUE: StaticArray<1> = StaticArray::new([StaticAny::Number(f64::from_bits(0x4024000000000000))]); Array::from_static(&VALUE).to_any() }, f64_any(0x4008000000000000)) }, f64_any(0x3ff0000000000000));
-    check("arrayStringTenUshrThree", || { Any::unsigned_right_shift({ static VALUE: StaticArray<1> = StaticArray::new([StaticAny::String(&LITERAL_0)]); Array::from_static(&VALUE).to_any() }, f64_any(0x4008000000000000)) }, f64_any(0x3ff0000000000000));
-    check("arrayPairUshrThree", || { Any::unsigned_right_shift({ static VALUE: StaticArray<2> = StaticArray::new([StaticAny::Number(f64::from_bits(0x0)), StaticAny::Number(f64::from_bits(0x0))]); Array::from_static(&VALUE).to_any() }, f64_any(0x4008000000000000)) }, f64_any(0x0));
+    check("arrayTenUshrThree", || { Any::unsigned_right_shift({ static VALUE: StaticArray<1> = StaticArray::new([StaticAny::number(f64::from_bits(0x4024000000000000))]); Array::from_static(&VALUE).to_any() }, f64_any(0x4008000000000000)) }, f64_any(0x3ff0000000000000));
+    check("arrayStringTenUshrThree", || { Any::unsigned_right_shift({ static VALUE: StaticArray<1> = StaticArray::new([StaticAny::string(&LITERAL_0)]); Array::from_static(&VALUE).to_any() }, f64_any(0x4008000000000000)) }, f64_any(0x3ff0000000000000));
+    check("arrayPairUshrThree", || { Any::unsigned_right_shift({ static VALUE: StaticArray<2> = StaticArray::new([StaticAny::number(f64::from_bits(0x0)), StaticAny::number(f64::from_bits(0x0))]); Array::from_static(&VALUE).to_any() }, f64_any(0x4008000000000000)) }, f64_any(0x0));
     check("emptyObjectUshrThree", || { Any::unsigned_right_shift({ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }, f64_any(0x4008000000000000)) }, f64_any(0x0));
-    static LITERAL_2: StaticString = ascii("()=>undefined");
-    check("functionUshrThree", || { Any::unsigned_right_shift({ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Any { Nullish::Undefined.to_any() } fjs_1 }, length: 0, text: Some(&LITERAL_2) }; Function::from_static(&VALUE).to_any() }, f64_any(0x4008000000000000)) }, f64_any(0x0));
+    static LITERAL_2: StaticString = { static UNITS: [u8; 13] = *b"()=>undefined"; ascii(&UNITS) };
+    check("functionUshrThree", || { Any::unsigned_right_shift({ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Nullish::Undefined.to_any() } fjs_1 }, length: 0, text: Some(&LITERAL_2) }; Function::from_static(&VALUE).to_any() }, f64_any(0x4008000000000000)) }, f64_any(0x0));
     check("truncatesTowardZero", || { Any::unsigned_right_shift(f64_any(0x400f333333333333), f64_any(0x4008000000000000)) }, f64_any(0x0));
     check("negativeTruncatesTowardZero", || { Any::unsigned_right_shift(f64_any(0xc00f333333333333), f64_any(0x4008000000000000)) }, f64_any(0x41bfffffff000000));
     check("nanUshrThree", || { Any::unsigned_right_shift(f64_any(0x7ff8000000000000), f64_any(0x4008000000000000)) }, f64_any(0x0));
@@ -39,8 +39,8 @@ pub fn run() {
     check("shiftCountNegative", || { Any::unsigned_right_shift(f64_any(0x4030000000000000), f64_any(0xbff0000000000000)) }, f64_any(0x0));
     check("valueWrapsAt32Bits", || { Any::unsigned_right_shift(f64_any(0x41f0000000500000), f64_any(0x3ff0000000000000)) }, f64_any(0x4000000000000000));
     check("negativeBecomesLargePositive", || { Any::unsigned_right_shift(f64_any(0xbff0000000000000), f64_any(0x0)) }, f64_any(0x41efffffffe00000));
-    static LITERAL_3: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000005]);
-    static LITERAL_4: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000001]);
+    static LITERAL_3: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000005]; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_4: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000001]; bigint(Sign::Positive, &WORDS) };
     check_throws("bigintUnsignedRightShift", || { Any::unsigned_right_shift(BigInt::from_static(&LITERAL_3).to_any(), BigInt::from_static(&LITERAL_4).to_any()) });
     check_throws("numberUshrBigint", || { Any::unsigned_right_shift(f64_any(0x3ff0000000000000), BigInt::from_static(&LITERAL_4).to_any()) });
     check_throws("bigintUshrNumber", || { Any::unsigned_right_shift(BigInt::from_static(&LITERAL_4).to_any(), f64_any(0x3ff0000000000000)) });
