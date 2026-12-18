@@ -9,7 +9,7 @@
 
 import type { Result } from '../../types/result/types.ts'
 import type { BindingId, Block, Capture, Function as FastFunction, Item, LoopTarget, Statement, Value } from '../../js/ast/types.ts'
-import type { ConstantOf, OpName, Scope, Term, Type } from '../types.ts'
+import type { ConstantOf, Fn, Module, OpName, Scope, Term, Type } from '../types.ts'
 
 /**
  * What a binding of FAST stands for: a local of the IR, a term that does
@@ -71,6 +71,45 @@ export type _Context = {
     readonly closureOf: (f: FastFunction) => _Closure | null
     /** Whether a closure's frame holds the binding: its value is boxed where it is defined, once. */
     readonly framed?: ((b: BindingId) => boolean) | undefined
+    /** Where a program outlines the functions of the module that a call would inline past a size. */
+    readonly outline?: _Outline | undefined
+}
+
+/**
+ * A program's bound on inlining: a call of a function of the module that
+ * the module does not export, whose inlined term has more nodes than the
+ * limit that `limitOf` gives the function being lowered, is a call of the
+ * IR function that `nameOf` names for it, of `any` alone, as a function of
+ * the module that calls itself is.
+ */
+export type _Outline = {
+    readonly limitOf: (name: string) => number
+    readonly nameOf: (f: FastFunction) => string | null
+}
+
+/**
+ * A function of a module that an earlier lowering of it made, by name,
+ * which a lowering keeps instead of lowering it again.
+ */
+export type _Reuse = (name: string) => Fn | undefined
+
+/** The runtime of a lowering, `null` for a module of no program. */
+export type _LowerRuntime = {
+    readonly l0: string
+    readonly native: string
+    readonly errors?: { readonly specifier: string, readonly table: readonly (readonly [string, string])[] }
+    readonly l1?: Module
+    readonly checkedKind?: boolean
+    readonly debug?: boolean
+    readonly paged?: boolean
+    readonly inlineLimit?: number | ((name: string) => number)
+    readonly reuse?: _Reuse
+} | null
+
+/** A module that a lowering made, and the functions that it lowered, before it linked anything in. */
+export type _Made = {
+    readonly module: Module
+    readonly made: readonly (readonly [string, Fn])[]
 }
 
 /**
@@ -151,6 +190,7 @@ export type _Scope = {
     readonly closureOf: (f: FastFunction) => _Closure | null
     /** Whether a closure's frame holds the binding: its value is boxed where it is defined, once. */
     readonly framed?: ((b: BindingId) => boolean) | undefined
+    readonly outline?: _Outline | undefined
     /** Whether a `continue` gives the binding to a loop's parameter of `any`: its value is boxed where it is defined, once. */
     readonly continued?: ((b: BindingId) => boolean) | undefined
 }

@@ -4,13 +4,13 @@ import { readFileSync } from 'node:fs'
 import { runNodeEffect } from '../../../fjs/effects/node/module.mjs'
 import { resolve } from '../../../fjs/compiler/edag/module.f.js'
 import { toFast } from '../../../fjs/edag/to_fast/module.f.js'
-import { lower } from '../../../fjs/ir/from_fast/module.f.js'
+import { lower, lowerMade } from '../../../fjs/ir/from_fast/module.f.js'
 import { l1Runtime, l1Whole, sourceOf } from '../../../fjs/ir/from_fast/testlib.f.js'
 import { errorTable } from '../../../fjs/ir/from_fast/link/module.f.js'
 import { lifetime } from '../../../fjs/ir/lifetime/module.f.js'
 import { check } from '../../../fjs/ir/check/module.f.js'
 import { emit } from '../../../fjs/ir/wasm/module.f.js'
-import { write } from '../../../fjs/media/wasm/binary/write/module.f.js'
+import { code, write } from '../../../fjs/media/wasm/binary/write/module.f.js'
 import { contractFactory } from '../../../fjs/ir/host/js/module.mjs'
 import { loadProgram } from '../../../fjs/ir/l0/host/load.mjs'
 
@@ -38,8 +38,19 @@ const source = name => take(name, sourceOf(readFileSync(name, 'utf8')))
 const errors = take('errors', errorTable(source('fjs/wasm/runtime/l1/error/module.f.js').fast))
 const l1 = source('fjs/wasm/runtime/l1/module.f.js')
 const base = l1Runtime(errors)
+// Inlining is bounded: a call of a helper of the module whose body inlined has more nodes
+// than the function's limit is a call of the helper's own IR function. Each function starts
+// at `startLimit`, or at `--inline-limit N` given anywhere among the arguments; a function
+// whose emitted body passes `budget` is lowered again with half its limit, alone.
+const startLimit = 5_000
+// V8 compiles no function body over 7,654,321 bytes (kV8MaxWasmFunctionSize).
+const budget = Math.floor(7_654_321 * 0.9)
+const limitAt = process.argv.indexOf('--inline-limit')
+const inlineLimit = limitAt < 0 ? startLimit : Number(process.argv[limitAt + 1])
+if (!(inlineLimit >= 0)) { throw new Error('--inline-limit takes a number of nodes, 0 or more') }
+const argv = limitAt < 0 ? process.argv : [...process.argv.slice(0, limitAt), ...process.argv.slice(limitAt + 2)]
 const runtime = { ...base, l1: take('L1', lower(l1Whole, base)(l1.fast, l1.imports)) }
-const file = process.argv[2] ?? 'fjs/stable.f.js'
+const file = argv[2] ?? 'fjs/stable.f.js'
 // Keep both original exports live during normalization so dispatch is
 // shared with the forwarding function and evaluated once at module scope.
 /** @param {import('../../../fjs/edag/types.ts').Exp} root
@@ -71,20 +82,54 @@ function entryOnly({ statements, exit }) {
 }
 
 const adapt = file === '--cli'
-const graph = take('resolve', await runNodeEffect(resolve(adapt ? process.argv[3] : file)))
+const graph = take('resolve', await runNodeEffect(resolve(adapt ? argv[3] : file)))
 const normalized = take('FAST', toFast(adapt ? withEntry(graph) : graph))
 const fast = adapt ? entryOnly(normalized) : normalized
 mark('module shape', [fast.statements.length, fast.exit[0]])
-const ir = take('lower', lower({}, runtime)(fast))
-const owned = take('lifetime', lifetime(ir))
-const checked = take('check', check(owned))
-const bytes = Uint8Array.from(write(emit(checked)))
-mark('emit', bytes.length)
+/**
+ * The size in bytes of each function body of a WebAssembly module, as the
+ * writer encodes it, by the name that its name section gives it.
+ *
+ * @param {import('../../../fjs/media/wasm/types.ts').Module} w
+ * @returns {readonly (readonly [string, number])[]}
+ */
+const bodySizes = w => {
+    const imported = w.imports.filter(i => i.desc[0] === 'func').length
+    const names = new Map(w.customs.flatMap(c => c.content[0] === 'name' ? c.content[1].flatMap(sub => sub[0] === 'function' ? sub[1] : []) : []))
+    return w.functions.map((f, k) => /** @type {const} */ ([names.get(k + imported) ?? `#${k + imported}`, code(f).length]))
+}
+
+/**
+ * The binary of a round, each limit in `limits` by name, else `inlineLimit`:
+ * it lowers again only the functions in `halved`, whose limit the last round
+ * halved, and keeps the others as `made`, what the rounds before made them.
+ * Where a body passes the budget, the next round halves its limit.
+ *
+ * @type {(round: number, limits: ReadonlyMap<string, number>, made: ReadonlyMap<string, import('../../../fjs/ir/types.ts').Fn>, halved: ReadonlySet<string>) => Uint8Array<ArrayBuffer>}
+ */
+const compileRound = (round, limits, made, halved) => {
+    const lowered = take('lower', lowerMade({}, { ...runtime, inlineLimit: name => limits.get(name) ?? inlineLimit, reuse: name => halved.has(name) ? undefined : made.get(name) })(fast))
+    const all = new Map([...made, ...lowered.made])
+    const checked = take('check', check(take('lifetime', lifetime(lowered.module))))
+    const w = emit(checked)
+    const bytes = Uint8Array.from(write(w))
+    mark('emit', [round, bytes.length])
+    // An export's body is in its bracket, which the Heap's enter and leave wrap.
+    const over = bodySizes(w).filter(([, n]) => n > budget).map(([name, n]) => /** @type {const} */ ([name.replace(/^bracket\.body\./, ''), n]))
+    if (over.length === 0) { return bytes }
+    mark('over budget', over)
+    for (const [name] of over) {
+        if (!all.has(name) || (limits.get(name) ?? inlineLimit) === 0) { throw new Error(`${name}: its body passes ${budget} bytes with nothing more to outline`) }
+    }
+    const next = new Map([...limits, ...over.map(([name]) => /** @type {const} */ ([name, Math.floor((limits.get(name) ?? inlineLimit) / 2)]))])
+    return compileRound(round + 1, next, all, new Set(over.map(([name]) => name)))
+}
+const bytes = compileRound(1, new Map(), new Map(), new Set())
 const compiled = new WebAssembly.Module(bytes)
 mark('WebAssembly.Module', WebAssembly.Module.imports(compiled))
 const { exports: api, host } = loadProgram(contractFactory())(compiled)
 mark('instantiate and init', [Object.keys(api), host.imports.memory.buffer.byteLength])
-for (const pair of process.argv.slice(adapt ? 4 : 3)) {
+for (const pair of argv.slice(adapt ? 4 : 3)) {
     const [argument, expected] = JSON.parse(pair)
     const input = host.own(argument)
     const main = /** @type {(x: bigint) => bigint} */ (api.main)

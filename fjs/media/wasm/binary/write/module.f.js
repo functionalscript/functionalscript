@@ -202,8 +202,8 @@ const data = ({ mode, bytes }) => [
     ...bytes,
 ]
 
-/** @type {(f: Module['functions'][number]) => Bytes} */
-const code = ({ locals, body }) => {
+/** The entry of a function body in the code section: its size, then its locals and body. @type {(f: Module['functions'][number]) => Bytes} */
+export const code = ({ locals, body }) => {
     const content = [...vec(locals.map(([count, type]) => [...u32(count), valType(type)])), ...expr(body)]
     return [...u32(content.length), ...content]
 }
