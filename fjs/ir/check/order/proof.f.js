@@ -1,7 +1,7 @@
 /**
  * Proofs of the order of a module's constants, through the checker.
  *
- * @module
+ * @import { Module, Term } from '../../types.ts'
  */
 
 import { assertEq, assertError, assertOk } from '../../../asserts/module.f.js'
@@ -9,8 +9,6 @@ import { add, call, call_ref, code, codeOf, constant, f64, f64c, fn, lit, signat
 import { l0 } from '../../l0/module.f.js'
 import { check } from '../module.f.js'
 import { guarded, sealing, tagging } from '../../testlib.f.js'
-
-/** @import { Module, Term } from '../../types.ts' */
 
 const one_ = lit(f64c, 1)
 
