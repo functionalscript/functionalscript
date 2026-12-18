@@ -48,6 +48,10 @@ export const proof = /** @type {const} */ ({
         // A body that answers a number or a boolean stays inlined, so that its caller reads that type, not `any`.
         assert(!bounded('const h = x => x + 1\nexport const f = a => Math.sqrt(h(2))', 0).includes('#o'))
         assert(!bounded('const h = x => x === 1\nexport const f = a => h(a) ? 1 : 2', 0).includes('#o'))
+        // One that answers `any` of every kind is called as it is.
+        assert(bounded('const h = x => x.a\nexport const f = a => h(a)', 0).includes('-> any =\n    #o0(p0)\n'))
+        // One that answers `any` of some kinds only, such as a string that a key of buildObject needs, is called and cast back to them.
+        assert(bounded("import { buildObject } from '../l0/module.f.js'\nconst key = x => 'k'\nexport const f = a => buildObject(1, a, x => x, x => key(x), x => x)", 0).includes('string as #o0.kind =>'))
         // A body that the lowering refuses inlined is refused as it is with no bound.
         assertEq(assertError(over({}, 'const h = x => x ** 1n\nexport const f = a => h(a)', { ...programRuntime, inlineLimit: 0 })), 'f: ** is not in this slice')
         // One whose type the checker refuses stays inlined, and is refused where it is.
@@ -60,13 +64,13 @@ export const proof = /** @type {const} */ ({
     adaptive: () => {
         const text = `${twice}export const f = a => twice(a)\nexport const g = a => twice(a)`
         const p = print(assertOk(over({}, text, { ...programRuntime, inlineLimit: name => name === 'f' ? 0 : 1_000_000 })))
-        assert(p.includes('fn bracket.body.f(p0: any) -> any =\n    #o0(p0)'))
-        assert(!p.includes('fn bracket.body.g(p0: any) -> any =\n    #o0(p0)'))
+        assert(p.includes('fn bracket.body.f(p0: any) -> any =\n    match #o0(p0)\n      array as #o0.kind'))
+        assert(!p.includes('fn bracket.body.g(p0: any) -> any =\n    match #o0(p0)'))
         // `g` as an earlier lowering made it, here the identity, and `f` lowered again.
         const reuse = (/** @type {string} */ name) => name === 'g' ? fn([['p0', any]], any, get('p0')) : undefined
         const kept = print(assertOk(over({}, text, { ...programRuntime, inlineLimit: 0, reuse })))
         assert(kept.includes('fn bracket.body.g(p0: any) -> any =\n    p0\n'))
-        assert(kept.includes('fn bracket.body.f(p0: any) -> any =\n    #o0(p0)'))
+        assert(kept.includes('fn bracket.body.f(p0: any) -> any =\n    match #o0(p0)\n      array as #o0.kind'))
         // A function that is no prior one is lowered, and a refusal stays one.
         assertEq(assertError(over({}, 'export const f = a => a ** 1n', { ...programRuntime, reuse })), 'f: ** is not in this slice')
     },
