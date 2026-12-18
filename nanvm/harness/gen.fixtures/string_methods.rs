@@ -4,26 +4,26 @@ use nanvm_lib::vm::unstable::f64_any;
 use nanvm_lib::vm::{Any, StaticString, String, ToAny, ToArray, ToObject, ascii, member_functions};
 
 const fn utf16(units: &'static [u16]) -> StaticString {
-    // SAFETY: this generated program declares one descriptor for each literal value.
+    // SAFETY: this generated program declares one constant for each literal value.
     unsafe { nanvm_lib::vm::utf16(units) }
 }
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn module() -> Any {
-    static LITERAL_0: StaticString = ascii("default");
-    static LITERAL_1: StaticString = utf16(&[104, 101, 108, 108, 111, 44, 32, 119, 246, 114, 108, 100]);
-    static LITERAL_2: StaticString = ascii("*");
-    static LITERAL_3: StaticString = ascii("ab");
-    static LITERAL_4: StaticString = ascii(", ");
-    static LITERAL_5: StaticString = ascii("l");
-    static LITERAL_6: StaticString = ascii("L");
-    static LITERAL_7: StaticString = ascii("o");
-    static LITERAL_8: StaticString = utf16(&[119, 246, 114]);
-    static LITERAL_9: StaticString = ascii("hello");
-    static LITERAL_10: StaticString = utf16(&[119, 246, 114, 108, 100]);
-    static LITERAL_11: StaticString = ascii("  x ");
-    static LITERAL_12: StaticString = ascii("!");
-    static LITERAL_13: StaticString = utf16(&[97, 55296]);
+    static LITERAL_0: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
+    static LITERAL_1: StaticString = { static UNITS: [u16; 12] = [104, 101, 108, 108, 111, 44, 32, 119, 246, 114, 108, 100]; utf16(&UNITS) };
+    static LITERAL_2: StaticString = { static UNITS: [u8; 1] = *b"*"; ascii(&UNITS) };
+    static LITERAL_3: StaticString = { static UNITS: [u8; 2] = *b"ab"; ascii(&UNITS) };
+    static LITERAL_4: StaticString = { static UNITS: [u8; 2] = *b", "; ascii(&UNITS) };
+    static LITERAL_5: StaticString = { static UNITS: [u8; 1] = *b"l"; ascii(&UNITS) };
+    static LITERAL_6: StaticString = { static UNITS: [u8; 1] = *b"L"; ascii(&UNITS) };
+    static LITERAL_7: StaticString = { static UNITS: [u8; 1] = *b"o"; ascii(&UNITS) };
+    static LITERAL_8: StaticString = { static UNITS: [u16; 3] = [119, 246, 114]; utf16(&UNITS) };
+    static LITERAL_9: StaticString = { static UNITS: [u8; 5] = *b"hello"; ascii(&UNITS) };
+    static LITERAL_10: StaticString = { static UNITS: [u16; 5] = [119, 246, 114, 108, 100]; utf16(&UNITS) };
+    static LITERAL_11: StaticString = { static UNITS: [u8; 4] = *b"  x "; ascii(&UNITS) };
+    static LITERAL_12: StaticString = { static UNITS: [u8; 1] = *b"!"; ascii(&UNITS) };
+    static LITERAL_13: StaticString = { static UNITS: [u16; 2] = [97, 55296]; utf16(&UNITS) };
     [(String::from_static(&LITERAL_0), [Any::known_dot(String::from_static(&LITERAL_1).to_any(), &member_functions::SLICE).end_call(|| [f64_any(0x3ff0000000000000), f64_any(0x4010000000000000)]), Any::known_dot(String::from_static(&LITERAL_1).to_any(), &member_functions::SLICE).end_call(|| [f64_any(0xc008000000000000)]), Any::known_dot(String::from_static(&LITERAL_1).to_any(), &member_functions::SUBSTRING).end_call(|| [f64_any(0x4010000000000000), f64_any(0x3ff0000000000000)]), Any::known_dot(String::from_static(&LITERAL_1).to_any(), &member_functions::PAD_START).end_call(|| [f64_any(0x402c000000000000), String::from_static(&LITERAL_2).to_any()]), Any::known_dot(String::from_static(&LITERAL_1).to_any(), &member_functions::PAD_END).end_call(|| [f64_any(0x402c000000000000), String::from_static(&LITERAL_3).to_any()]), Any::known_dot(String::from_static(&LITERAL_1).to_any(), &member_functions::REPEAT).end_call(|| [f64_any(0x4000000000000000)]), Any::known_dot(String::from_static(&LITERAL_1).to_any(), &member_functions::SPLIT).end_call(|| [String::from_static(&LITERAL_4).to_any()]), Any::known_dot(String::from_static(&LITERAL_1).to_any(), &member_functions::REPLACE).end_call(|| [String::from_static(&LITERAL_5).to_any(), String::from_static(&LITERAL_6).to_any()]), Any::known_dot(String::from_static(&LITERAL_1).to_any(), &member_functions::REPLACE_ALL).end_call(|| [String::from_static(&LITERAL_5).to_any(), String::from_static(&LITERAL_6).to_any()]), Any::known_dot(String::from_static(&LITERAL_1).to_any(), &member_functions::INDEX_OF).end_call(|| [String::from_static(&LITERAL_7).to_any()]), Any::known_dot(String::from_static(&LITERAL_1).to_any(), &member_functions::LAST_INDEX_OF).end_call(|| [String::from_static(&LITERAL_7).to_any()]), Any::known_dot(String::from_static(&LITERAL_1).to_any(), &member_functions::INCLUDES).end_call(|| [String::from_static(&LITERAL_8).to_any()]), Any::known_dot(String::from_static(&LITERAL_1).to_any(), &member_functions::STARTS_WITH).end_call(|| [String::from_static(&LITERAL_9).to_any()]), Any::known_dot(String::from_static(&LITERAL_1).to_any(), &member_functions::ENDS_WITH).end_call(|| [String::from_static(&LITERAL_10).to_any()]), Any::known_dot(String::from_static(&LITERAL_1).to_any(), &member_functions::AT).end_call(|| [f64_any(0x3ff0000000000000)]), Any::known_dot(String::from_static(&LITERAL_1).to_any(), &member_functions::AT).end_call(|| [f64_any(0xbff0000000000000)]), Any::known_dot(String::from_static(&LITERAL_1).to_any(), &member_functions::CHAR_AT).end_call(|| [f64_any(0x3ff0000000000000)]), Any::known_dot(String::from_static(&LITERAL_1).to_any(), &member_functions::CHAR_CODE_AT).end_call(|| [f64_any(0x3ff0000000000000)]), Any::known_dot(String::from_static(&LITERAL_1).to_any(), &member_functions::CODE_POINT_AT).end_call(|| [f64_any(0x4020000000000000)]), Any::known_dot(String::from_static(&LITERAL_11).to_any(), &member_functions::TRIM).end_call(|| []), Any::known_dot(String::from_static(&LITERAL_11).to_any(), &member_functions::TRIM_START).end_call(|| []), Any::known_dot(String::from_static(&LITERAL_11).to_any(), &member_functions::TRIM_END).end_call(|| []), Any::known_dot(String::from_static(&LITERAL_1).to_any(), &member_functions::CONCAT).end_call(|| [String::from_static(&LITERAL_12).to_any(), f64_any(0x3ff0000000000000)]), Any::known_dot(String::from_static(&LITERAL_13).to_any(), &member_functions::IS_WELL_FORMED).end_call(|| []), Any::known_dot(String::from_static(&LITERAL_13).to_any(), &member_functions::TO_WELL_FORMED).end_call(|| [])].to_array().to_any())].to_object().to_any()
 }

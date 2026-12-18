@@ -32,7 +32,7 @@ impl Array {
         mut indices: impl Iterator<Item = u32>,
         wanted: bool,
     ) -> Option<u32> {
-        indices.find(|&i| self.visit(f, i).to_boolean() == wanted)
+        indices.find(|&i| self.visit(f, i).view().to_boolean() == wanted)
     }
 
     /// `reduce` and `reduceRight` over `indices`: the accumulator starts at

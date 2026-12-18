@@ -3,23 +3,23 @@
 use nanvm_lib::vm::unstable::f64_any;
 use nanvm_lib::vm::{
     Any, Function, Index, Nullish, Object, StaticAny, StaticFunction, StaticObject, StaticString,
-    ToAny, ToArray, Values, ascii,
+    ToAny, ToArray, Values, ViewFunction, ascii,
 };
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn module() -> Any {
-    static LITERAL_0: StaticString = ascii("($0,$1=undefined,...$2)=>[$0,$1===undefined?10:$1,$2.length]");
+    static LITERAL_0: StaticString = { static UNITS: [u8; 60] = *b"($0,$1=undefined,...$2)=>[$0,$1===undefined?10:$1,$2.length]"; ascii(&UNITS) };
     use nanvm_lib::vm::known_strings::LENGTH as LITERAL_1;
-    static LITERAL_2: StaticString = ascii("default");
-    static LITERAL_3: StaticString = ascii("(...$1)=>[$0($1[0]),$0($1[0],$1[0]*2,7,8)]");
-    static FUNCTION_8: StaticFunction = StaticFunction { code: { fn fjs_8(_self: &Function, _args: Values<'_>) -> Any {
+    static LITERAL_2: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
+    static LITERAL_3: StaticString = { static UNITS: [u8; 42] = *b"(...$1)=>[$0($1[0]),$0($1[0],$1[0]*2,7,8)]"; ascii(&UNITS) };
+    static FUNCTION_8: StaticFunction = StaticFunction { code: { fn fjs_8(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
         let _b452: Any = Any::rest(_args, 2).to_any();
-        [Any::argument(_args, 0), if Any::eq(&Any::lend_argument(_args, 1), &Nullish::Undefined.to_any()) { f64_any(0x4024000000000000) } else { Any::argument(_args, 1) }, _b452.view().dot(Index::String(&LITERAL_1)).to_any()].to_array().to_any()
+        [Any::argument(_args, 0), if Any::view_argument(_args, 1).strict_eq(Nullish::Undefined.to_any().view()) { f64_any(0x4024000000000000) } else { Any::argument(_args, 1) }, _b452.view().dot(Index::String(&LITERAL_1)).to_any()].to_array().to_any()
     } fjs_8 }, length: 1, text: Some(&LITERAL_0) };
     let _b8: Any = Function::from_static(&FUNCTION_8).to_any();
-    { static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_18(_self: &Function, _args: Values<'_>) -> Any {
+    { static VALUE: StaticObject<1> = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_18(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
         let _b972: Any = Any::rest(_args, 0).to_any();
-        [Any::call_refs(&Function::from_static(&FUNCTION_8).to_any(), &[&_b972.view().dot(Index::Element(0)).lend()]), Any::call_refs(&Function::from_static(&FUNCTION_8).to_any(), &[&_b972.view().dot(Index::Element(0)).lend(), &(_b972.view().dot(Index::Element(0)).to_any() * f64_any(0x4000000000000000)), &f64_any(0x401c000000000000), &f64_any(0x4020000000000000)])].to_array().to_any()
-    } fjs_18 }, length: 0, text: Some(&LITERAL_3) }; StaticObject(&[(&LITERAL_2, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }
+        [Function::from_static(&FUNCTION_8).to_any().view().call_args(Values::new(&[_b972.view().dot(Index::Element(0))])), Function::from_static(&FUNCTION_8).to_any().view().call_args(Values::new(&[_b972.view().dot(Index::Element(0)), (_b972.view().dot(Index::Element(0)).to_any() * f64_any(0x4000000000000000)).view(), f64_any(0x401c000000000000).view(), f64_any(0x4020000000000000).view()]))].to_array().to_any()
+    } fjs_18 }, length: 0, text: Some(&LITERAL_3) }; StaticObject::new([(&LITERAL_2, StaticAny::function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }
 }

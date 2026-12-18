@@ -8,27 +8,27 @@ use nanvm_lib::vm::{
 };
 
 const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
-    // SAFETY: this generated program declares one descriptor for each literal value.
+    // SAFETY: this generated program declares one constant for each literal value.
     unsafe { nanvm_lib::vm::bigint(sign, words) }
 }
 
 const fn utf16(units: &'static [u16]) -> StaticString {
-    // SAFETY: this generated program declares one descriptor for each literal value.
+    // SAFETY: this generated program declares one constant for each literal value.
     unsafe { nanvm_lib::vm::utf16(units) }
 }
 
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn run() {
-    static LITERAL_0: StaticString = ascii("abc");
+    static LITERAL_0: StaticString = { static UNITS: [u8; 3] = *b"abc"; ascii(&UNITS) };
     check("ascii", || { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::CODE_POINT_AT).end_call(|| [f64_any(0x3ff0000000000000)]) }, f64_any(0x4058800000000000));
-    static LITERAL_1: StaticString = utf16(&[55357, 56832]);
+    static LITERAL_1: StaticString = { static UNITS: [u16; 2] = [55357, 56832]; utf16(&UNITS) };
     check("pair", || { Any::known_dot(String::from_static(&LITERAL_1).to_any(), &member_functions::CODE_POINT_AT).end_call(|| [f64_any(0x0)]) }, f64_any(0x40ff600000000000));
     check("lowHalf", || { Any::known_dot(String::from_static(&LITERAL_1).to_any(), &member_functions::CODE_POINT_AT).end_call(|| [f64_any(0x3ff0000000000000)]) }, f64_any(0x40ebc00000000000));
-    static LITERAL_2: StaticString = utf16(&[55357, 97]);
+    static LITERAL_2: StaticString = { static UNITS: [u16; 2] = [55357, 97]; utf16(&UNITS) };
     check("loneHigh", || { Any::known_dot(String::from_static(&LITERAL_2).to_any(), &member_functions::CODE_POINT_AT).end_call(|| [f64_any(0x0)]) }, f64_any(0x40eb07a000000000));
     check("pastTheEnd", || { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::CODE_POINT_AT).end_call(|| [f64_any(0x4008000000000000)]) }, Nullish::Undefined.to_any());
     check("negative", || { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::CODE_POINT_AT).end_call(|| [f64_any(0xbff0000000000000)]) }, Nullish::Undefined.to_any());
     check("noArgument", || { Any::known_dot(String::from_static(&LITERAL_1).to_any(), &member_functions::CODE_POINT_AT).end_call(|| []) }, f64_any(0x40ff600000000000));
-    static LITERAL_3: StaticBigInt = bigint(Sign::Positive, &[]);
+    static LITERAL_3: StaticBigInt = { static WORDS: [u64; 0] = []; bigint(Sign::Positive, &WORDS) };
     check_throws("bigint", || { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::CODE_POINT_AT).end_call(|| [BigInt::from_static(&LITERAL_3).to_any()]) });
 }

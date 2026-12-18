@@ -5,35 +5,35 @@ use nanvm_lib::sign::Sign;
 use nanvm_lib::vm::unstable::f64_any;
 use nanvm_lib::vm::{
     BigInt, Function, Nullish, StaticBigInt, StaticFunction, StaticString, String, ToAny, Values,
-    ascii, member_functions,
+    ViewFunction, ascii, member_functions,
 };
 
 const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
-    // SAFETY: this generated program declares one descriptor for each literal value.
+    // SAFETY: this generated program declares one constant for each literal value.
     unsafe { nanvm_lib::vm::bigint(sign, words) }
 }
 
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn run() {
-    static LITERAL_0: StaticString = ascii("abc");
-    static LITERAL_1: StaticString = ascii("ab");
+    static LITERAL_0: StaticString = { static UNITS: [u8; 3] = *b"abc"; ascii(&UNITS) };
+    static LITERAL_1: StaticString = { static UNITS: [u8; 2] = *b"ab"; ascii(&UNITS) };
     check("prefix", || { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::STARTS_WITH).end_call(|| [String::from_static(&LITERAL_1).to_any()]) }, true.to_any());
-    static LITERAL_2: StaticString = ascii("bc");
+    static LITERAL_2: StaticString = { static UNITS: [u8; 2] = *b"bc"; ascii(&UNITS) };
     check("notPrefix", || { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::STARTS_WITH).end_call(|| [String::from_static(&LITERAL_2).to_any()]) }, false.to_any());
     check("at", || { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::STARTS_WITH).end_call(|| [String::from_static(&LITERAL_2).to_any(), f64_any(0x3ff0000000000000)]) }, true.to_any());
     use nanvm_lib::vm::known_strings::EMPTY as LITERAL_3;
     check("empty", || { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::STARTS_WITH).end_call(|| [String::from_static(&LITERAL_3).to_any()]) }, true.to_any());
     check("longer", || { Any::known_dot(String::from_static(&LITERAL_1).to_any(), &member_functions::STARTS_WITH).end_call(|| [String::from_static(&LITERAL_0).to_any()]) }, false.to_any());
-    static LITERAL_4: StaticString = ascii("a");
+    static LITERAL_4: StaticString = { static UNITS: [u8; 1] = *b"a"; ascii(&UNITS) };
     check("negative", || { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::STARTS_WITH).end_call(|| [String::from_static(&LITERAL_4).to_any(), f64_any(0xbff0000000000000)]) }, true.to_any());
     check("pastTheEnd", || { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::STARTS_WITH).end_call(|| [String::from_static(&LITERAL_3).to_any(), f64_any(0x4022000000000000)]) }, true.to_any());
-    static LITERAL_5: StaticString = ascii("undefinedx");
+    static LITERAL_5: StaticString = { static UNITS: [u8; 10] = *b"undefinedx"; ascii(&UNITS) };
     check("noArgument", || { Any::known_dot(String::from_static(&LITERAL_5).to_any(), &member_functions::STARTS_WITH).end_call(|| []) }, true.to_any());
-    static LITERAL_6: StaticString = ascii("12");
+    static LITERAL_6: StaticString = { static UNITS: [u8; 2] = *b"12"; ascii(&UNITS) };
     check("number", || { Any::known_dot(String::from_static(&LITERAL_6).to_any(), &member_functions::STARTS_WITH).end_call(|| [f64_any(0x3ff0000000000000)]) }, true.to_any());
-    static LITERAL_7: StaticBigInt = bigint(Sign::Positive, &[]);
+    static LITERAL_7: StaticBigInt = { static WORDS: [u64; 0] = []; bigint(Sign::Positive, &WORDS) };
     check_throws("bigintPosition", || { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::STARTS_WITH).end_call(|| [String::from_static(&LITERAL_4).to_any(), BigInt::from_static(&LITERAL_7).to_any()]) });
-    static LITERAL_8: StaticString = ascii("()=>undefined!");
-    static LITERAL_9: StaticString = ascii("()=>undefined");
-    check("function", || { Any::known_dot(String::from_static(&LITERAL_8).to_any(), &member_functions::STARTS_WITH).end_call(|| [{ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Any { Nullish::Undefined.to_any() } fjs_1 }, length: 0, text: Some(&LITERAL_9) }; Function::from_static(&VALUE).to_any() }]) }, true.to_any());
+    static LITERAL_8: StaticString = { static UNITS: [u8; 14] = *b"()=>undefined!"; ascii(&UNITS) };
+    static LITERAL_9: StaticString = { static UNITS: [u8; 13] = *b"()=>undefined"; ascii(&UNITS) };
+    check("function", || { Any::known_dot(String::from_static(&LITERAL_8).to_any(), &member_functions::STARTS_WITH).end_call(|| [{ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Nullish::Undefined.to_any() } fjs_1 }, length: 0, text: Some(&LITERAL_9) }; Function::from_static(&VALUE).to_any() }]) }, true.to_any());
 }

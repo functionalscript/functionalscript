@@ -2,17 +2,17 @@
 
 use nanvm_lib::vm::unstable::f64_any;
 use nanvm_lib::vm::{
-    Any, Function, Index, Object, StaticAny, StaticFunction, StaticObject, StaticString, ToAny,
-    ToArray, Values, ascii,
+    Any, Index, Object, StaticAny, StaticFunction, StaticObject, StaticString, ToAny, ToArray,
+    Values, ViewFunction, ascii,
 };
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn module() -> Any {
-    static LITERAL_0: StaticString = ascii("default");
-    static LITERAL_1: StaticString = ascii("(...$0)=>[0,-42.5,300,1e-7][Number($0[0])]*2");
-    { static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_6(_self: &Function, _args: Values<'_>) -> Any {
+    static LITERAL_0: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
+    static LITERAL_1: StaticString = { static UNITS: [u8; 44] = *b"(...$0)=>[0,-42.5,300,1e-7][Number($0[0])]*2"; ascii(&UNITS) };
+    { static VALUE: StaticObject<1> = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_6(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
         let _b264: Any = Any::rest(_args, 0).to_any();
-        Any::dot_index(&[f64_any(0x0), f64_any(0xc045400000000000), f64_any(0x4072c00000000000), f64_any(0x3e7ad7f29abcaf48)].to_array().to_any(), Index::Number(Any::number_value(_b264.view().dot(Index::Element(0)).to_any()))).end() * f64_any(0x4000000000000000)
-    } fjs_6 }, length: 0, text: Some(&LITERAL_1) }; StaticObject(&[(&LITERAL_0, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }
+        [f64_any(0x0), f64_any(0xc045400000000000), f64_any(0x4072c00000000000), f64_any(0x3e7ad7f29abcaf48)].to_array().to_any().view().dot_index(Index::Number(Any::number_value(_b264.view().dot(Index::Element(0)).to_any()))).end() * f64_any(0x4000000000000000)
+    } fjs_6 }, length: 0, text: Some(&LITERAL_1) }; StaticObject::new([(&LITERAL_0, StaticAny::function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }
 }

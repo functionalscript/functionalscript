@@ -3,11 +3,11 @@
 use nanvm_lib::sign::Sign;
 use nanvm_lib::vm::{
     Any, BigInt, Function, Nullish, Object, StaticAny, StaticBigInt, StaticFunction, StaticObject,
-    StaticString, String, ToAny, ToObject, Values, ascii,
+    StaticString, String, ToAny, ToObject, Values, ViewFunction, ascii,
 };
 
 const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
-    // SAFETY: this generated program declares one descriptor for each literal value.
+    // SAFETY: this generated program declares one constant for each literal value.
     unsafe { nanvm_lib::vm::bigint(sign, words) }
 }
 
@@ -15,19 +15,19 @@ const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 #[allow(unused_variables)]
 pub fn module() -> Any {
-    static LITERAL_0: StaticString = ascii("function imul() { [native code] }");
+    static LITERAL_0: StaticString = { static UNITS: [u8; 33] = *b"function imul() { [native code] }"; ascii(&UNITS) };
     let (runtime, builtin_math_imul) = {
-        ({ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() }, Function::function_with_text({ fn math_imul(_self: &Function, _args: Values<'_>) -> Any { Any::argument(_args, 0).to_number().imul(Any::argument(_args, 1).to_number()).to_any() } math_imul }, 2, [], Some(String::from_static(&LITERAL_0))).to_any(),)
+        ({ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }, Function::function_with_text({ fn math_imul(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::argument(_args, 0).to_number().imul(Any::argument(_args, 1).to_number()).to_any() } math_imul }, 2, [], Some(String::from_static(&LITERAL_0))).to_any(),)
     };
-    static LITERAL_1: StaticString = ascii("actual");
-    static LITERAL_2: StaticString = ascii("default");
-    static LITERAL_3: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000001]);
+    static LITERAL_1: StaticString = { static UNITS: [u8; 6] = *b"actual"; ascii(&UNITS) };
+    static LITERAL_2: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
+    static LITERAL_3: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000001]; bigint(Sign::Positive, &WORDS) };
     use nanvm_lib::vm::known_strings::VALUE_OF as LITERAL_4;
-    static LITERAL_5: StaticString = ascii("()=>{throw \"must not convert right\";}");
-    static LITERAL_6: StaticString = ascii("must not convert right");
-    static LITERAL_7: StaticString = ascii("expected");
+    static LITERAL_5: StaticString = { static UNITS: [u8; 37] = *b"()=>{throw \"must not convert right\";}"; ascii(&UNITS) };
+    static LITERAL_6: StaticString = { static UNITS: [u8; 22] = *b"must not convert right"; ascii(&UNITS) };
+    static LITERAL_7: StaticString = { static UNITS: [u8; 8] = *b"expected"; ascii(&UNITS) };
     let _b0: Any = builtin_math_imul.clone();
-    [(String::from_static(&LITERAL_1), [(String::from_static(&LITERAL_2), Any::call_refs(&_b0.clone(), &[&BigInt::from_static(&LITERAL_3).to_any(), &{ static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_2(_self: &Function, _args: Values<'_>) -> Any { Any::throw(String::from_static(&LITERAL_6).to_any()) } fjs_2 }, length: 0, text: Some(&LITERAL_5) }; StaticObject(&[(&LITERAL_4, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }]))].to_object().to_any()), (String::from_static(&LITERAL_7), Nullish::Undefined.to_any())].to_object().to_any()
+    [(String::from_static(&LITERAL_1), [(String::from_static(&LITERAL_2), _b0.clone().view().call_args(Values::new(&[BigInt::from_static(&LITERAL_3).to_any().view(), ({ static VALUE: StaticObject<1> = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_2(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::throw(String::from_static(&LITERAL_6).to_any()) } fjs_2 }, length: 0, text: Some(&LITERAL_5) }; StaticObject::new([(&LITERAL_4, StaticAny::function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }).view()])))].to_object().to_any()), (String::from_static(&LITERAL_7), Nullish::Undefined.to_any())].to_object().to_any()
 }
 
 #[rustfmt::skip]

@@ -79,8 +79,8 @@ never evaluated, not an operand, as `instanceof`'s constructor name is a
 name. A reader walking operands generically needs an arm for it, as it has
 one for `instanceof`. The FunctionalScript writer prints it back as
 `"k" in o`; the Rust writer prints a call of the runtime's body below, and
-`nanvm-lib` substitutes a native answer, `Any::in_`, one `Dispatch` over
-`Unpacked` as `instanceof_` is ([DESIGN.md §13](../../doc/DESIGN.md#13-one-source-of-truth-optimize-by-substitution)).
+`nanvm-lib` substitutes a native answer, `ViewAny::in_`, a test of the value's
+type as `instanceof_` is ([DESIGN.md §13](../../doc/DESIGN.md#13-one-source-of-truth-optimize-by-substitution)).
 Not a helper as a value: `['entry']` is a function a module writes and may
 pass, where `in` is an operator with a fixed operand set, no value, and
 nothing the writer could print alone.
@@ -104,7 +104,7 @@ contract is the key rule above: given a prototype name it would answer
 so the parser keeps the rule and the proof checks the body against the
 host's own `in` on admitted keys alone, and its throw on every primitive.
 The Memo and Amnesia interpreters answer the node by calling the body;
-`nanvm-lib` substitutes `Any::in_`, and the generated runtime
+`nanvm-lib` substitutes `ViewAny::in_`, and the generated runtime
 (`nanvm/lib/tests/test/gen.runtime.rs`) carries the body as it carries the
 statics.
 
@@ -147,7 +147,7 @@ shape instead. The node is that shape.
       primitive; `npm run gen` for the generated runtime.
 - [x] The EDAG node `['in', key, exp]`: `fjs/edag` (`module.f.mjs`,
       `types.ts`, the README row), the AST's operand walks in `fjs/js/ast`,
-      the FunctionalScript writer, the Rust writer emitting `Any::in_`, and
+      the FunctionalScript writer, the Rust writer emitting `ViewAny::in_`, and
       the interpreter calling the runtime's body in `fjs/edag/host/operations`,
       each with its proof.
 - [x] The parser: the grammar reads `in` at the relational level as it
@@ -157,7 +157,7 @@ shape instead. The node is that shape.
       move to the accepted forms, and `for (k in o)` stays pinned refused.
       `npm start compile` from the root.
 - [x] The `nanvm-lib` corpus compares the result or thrown value of
-      [`Any::in_`](../../nanvm/lib/src/vm/any/in_.rs) with `runtime.in` for
+      [`ViewAny::in_`](../../nanvm/lib/src/vm/any/in_.rs) with `runtime.in` for
       the keys `"x"`, `"0"` and `"length"` (DESIGN.md §13). The native
       operator borrows the receiver and checks for the key without loading
       its value. Arrays and functions own a non-enumerable `length` that

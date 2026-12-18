@@ -9,12 +9,12 @@ use nanvm_lib::vm::{
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn module() -> Any {
-    static LITERAL_0: StaticString = ascii("default");
-    static ARRAY_0: StaticArray = StaticArray(&[StaticAny::Nullish(Nullish::Null)]);
+    static LITERAL_0: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
+    static ARRAY_0: StaticArray<1> = StaticArray::new([StaticAny::nullish(Nullish::Null)]);
     let _b0: Any = Array::from_static(&ARRAY_0).to_any();
-    let _b3: Any = if Any::to_boolean(&Any::instanceof_(&_b0, Constructor::Array)) { _b0.clone() } else { spread_array([spread_item(_b0.clone())]) };
+    let _b3: Any = if _b0.view().instanceof_(Constructor::Array).view().to_boolean() { _b0.clone() } else { spread_array([spread_item(_b0.clone())]) };
     let _b4: Any = _b3.view().dot(Index::Element(0)).to_any();
-    let _b573: Any = Any::dot_index(&if Any::to_boolean(&Any::instanceof_(&_b4, Constructor::Array)) { _b4.clone() } else { spread_array([spread_item(_b4.clone())]) }, Index::Element(0)).end();
+    let _b573: Any = (if _b4.view().instanceof_(Constructor::Array).view().to_boolean() { _b4.clone() } else { spread_array([spread_item(_b4.clone())]) }).view().dot_index(Index::Element(0)).end();
     let _b574: Any = Any::known_dot(_b3.clone(), &member_functions::SLICE).end_call(|| [f64_any(0x3ff0000000000000)]);
-    { static VALUE: StaticObject = StaticObject(&[(&LITERAL_0, StaticAny::Number(f64::from_bits(0x401c000000000000)))]); Object::from_static(&VALUE).to_any() }
+    { static VALUE: StaticObject<1> = StaticObject::new([(&LITERAL_0, StaticAny::number(f64::from_bits(0x401c000000000000)))]); Object::from_static(&VALUE).to_any() }
 }
