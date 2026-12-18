@@ -12,7 +12,7 @@ use nanvm_lib::vm::{
 pub fn module() -> Any {
     static LITERAL_0: StaticString = ascii("function abs() { [native code] }");
     let (runtime, builtin_math_abs) = {
-        ({ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() }, Function::function_with_text({ fn math_abs(_self: &Function, _args: Values<'_>) -> Any { Any::argument(_args, 0).to_number().abs().to_any() } math_abs }, 1, [], Some(String::from_static(&LITERAL_0))).to_any(),)
+        ({ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }, Function::function_with_text({ fn math_abs(_self: &Function, _args: Values<'_>) -> Any { Any::argument(_args, 0).to_number().abs().to_any() } math_abs }, 1, [], Some(String::from_static(&LITERAL_0))).to_any(),)
     };
     static LITERAL_1: StaticString = ascii("()=>{throw \"abs extra argument\";}");
     static LITERAL_2: StaticString = ascii("abs extra argument");

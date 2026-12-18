@@ -1,3 +1,4 @@
+use crate::vm::Ref;
 use core::cmp::Ordering;
 
 use crate::vm::{
@@ -61,8 +62,8 @@ fn compare(x: Any, y: Any) -> Option<Ordering> {
 /// function without text against a number or a bigint, and refuses it only
 /// against a string.
 fn to_primitive_or_text(v: Any) -> Option<Primitive> {
-    match v {
-        Any::Function(f) => f.source_text().map(Primitive::String),
+    match v.unpack_ref() {
+        Ref::Function(f) => f.source_text().map(Primitive::String),
         _ => Some(v.to_primitive(Some(ToPrimitivePreferredType::Number))),
     }
 }

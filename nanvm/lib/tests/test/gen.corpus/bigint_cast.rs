@@ -41,16 +41,16 @@ pub fn run() {
     check("octal", || { Any::bigint(String::from_static(&LITERAL_6).to_any()) }, bigint_any(15));
     static LITERAL_7: StaticString = ascii("0b101");
     check("binary", || { Any::bigint(String::from_static(&LITERAL_7).to_any()) }, bigint_any(5));
-    check("array", || { Any::bigint({ static VALUE: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x401c000000000000))]); Array::from_static(&VALUE).to_any() }) }, bigint_any(7));
-    check("emptyArray", || { Any::bigint({ static VALUE: StaticArray = StaticArray(&[]); Array::from_static(&VALUE).to_any() }) }, bigint_any(0));
+    check("array", || { Any::bigint({ static VALUE: StaticArray<1> = StaticArray::new([StaticAny::Number(f64::from_bits(0x401c000000000000))]); Array::from_static(&VALUE).to_any() }) }, bigint_any(7));
+    check("emptyArray", || { Any::bigint({ static VALUE: StaticArray<0> = StaticArray::new([]); Array::from_static(&VALUE).to_any() }) }, bigint_any(0));
     use nanvm_lib::vm::known_strings::VALUE_OF as LITERAL_8;
     static LITERAL_9: StaticString = ascii("()=>12");
-    check("object", || { Any::bigint({ static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_0(_self: &Function, _args: Values<'_>) -> Any { f64_any(0x4028000000000000) } fjs_0 }, length: 0, text: Some(&LITERAL_9) }; StaticObject(&[(&LITERAL_8, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }) }, bigint_any(12));
+    check("object", || { Any::bigint({ static VALUE: StaticObject<1> = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_0(_self: &Function, _args: Values<'_>) -> Any { f64_any(0x4028000000000000) } fjs_0 }, length: 0, text: Some(&LITERAL_9) }; StaticObject::new([(&LITERAL_8, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }) }, bigint_any(12));
     static LITERAL_10: StaticString = ascii("()=>{return {};}");
     use nanvm_lib::vm::known_strings::TO_STRING as LITERAL_11;
     static LITERAL_12: StaticString = ascii("()=>\"13\"");
     static LITERAL_13: StaticString = ascii("13");
-    check("fallback", || { Any::bigint({ static VALUE: StaticObject = { static ITEM_1: StaticFunction = StaticFunction { code: { fn fjs_2(_self: &Function, _args: Values<'_>) -> Any { String::from_static(&LITERAL_13).to_any() } fjs_2 }, length: 0, text: Some(&LITERAL_12) }; static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Any { Object::default().to_any() } fjs_1 }, length: 0, text: Some(&LITERAL_10) }; StaticObject(&[(&LITERAL_8, StaticAny::Function(&ITEM_0)), (&LITERAL_11, StaticAny::Function(&ITEM_1))]) }; Object::from_static(&VALUE).to_any() }) }, bigint_any(13));
+    check("fallback", || { Any::bigint({ static VALUE: StaticObject<2> = { static ITEM_1: StaticFunction = StaticFunction { code: { fn fjs_2(_self: &Function, _args: Values<'_>) -> Any { String::from_static(&LITERAL_13).to_any() } fjs_2 }, length: 0, text: Some(&LITERAL_12) }; static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Any { Object::default().to_any() } fjs_1 }, length: 0, text: Some(&LITERAL_10) }; StaticObject::new([(&LITERAL_8, StaticAny::Function(&ITEM_0)), (&LITERAL_11, StaticAny::Function(&ITEM_1))]) }; Object::from_static(&VALUE).to_any() }) }, bigint_any(13));
     check_throws("fraction", || { Any::bigint(f64_any(0x3ff8000000000000)) });
     check_throws("nan", || { Any::bigint(f64_any(0x7ff8000000000000)) });
     check_throws("infinity", || { Any::bigint(f64_any(0x7ff0000000000000)) });
@@ -66,5 +66,5 @@ pub fn run() {
     check_throws("signedHex", || { Any::bigint(String::from_static(&LITERAL_17).to_any()) });
     static LITERAL_18: StaticString = ascii("1_000");
     check_throws("separator", || { Any::bigint(String::from_static(&LITERAL_18).to_any()) });
-    check_throws("plainObject", || { Any::bigint({ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() }) });
+    check_throws("plainObject", || { Any::bigint({ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }) });
 }

@@ -22,8 +22,8 @@ pub fn module() -> Any {
     static LITERAL_5: StaticString = ascii("z");
     static LITERAL_6: StaticString = utf16(&[97, 55357, 56832]);
     [(String::from_static(&LITERAL_0), {
-        static OBJECT_0: StaticObject = StaticObject(&[(&LITERAL_1, StaticAny::Number(f64::from_bits(0x3ff0000000000000))), (&LITERAL_2, StaticAny::Number(f64::from_bits(0x4000000000000000)))]);
+        static OBJECT_0: StaticObject<2> = StaticObject::new([(&LITERAL_1, StaticAny::Number(f64::from_bits(0x3ff0000000000000))), (&LITERAL_2, StaticAny::Number(f64::from_bits(0x4000000000000000)))]);
         let _b0: Any = Object::from_static(&OBJECT_0).to_any();
-        [spread_object([spread_entries(_b0.clone()), property_item(String::from_static(&LITERAL_3), f64_any(0x4008000000000000))]), spread_object([property_item(String::from_static(&LITERAL_2), f64_any(0x0)), spread_entries(_b0.clone())]), spread_object([spread_entries(_b0.clone()), property_item(String::from_static(&LITERAL_1), f64_any(0x0))]), spread_object([spread_entries({ static VALUE: StaticArray = StaticArray(&[StaticAny::String(&LITERAL_4)]); Array::from_static(&VALUE).to_any() }), property_item(String::from_static(&LITERAL_5), f64_any(0x0))]), spread_object([spread_entries(String::from_static(&LITERAL_6).to_any())]), spread_object([spread_entries(Nullish::Null.to_any())])].to_array().to_any()
+        [spread_object([spread_entries(_b0.clone()), property_item(String::from_static(&LITERAL_3), f64_any(0x4008000000000000))]), spread_object([property_item(String::from_static(&LITERAL_2), f64_any(0x0)), spread_entries(_b0.clone())]), spread_object([spread_entries(_b0.clone()), property_item(String::from_static(&LITERAL_1), f64_any(0x0))]), spread_object([spread_entries({ static VALUE: StaticArray<1> = StaticArray::new([StaticAny::String(&LITERAL_4)]); Array::from_static(&VALUE).to_any() }), property_item(String::from_static(&LITERAL_5), f64_any(0x0))]), spread_object([spread_entries(String::from_static(&LITERAL_6).to_any())]), spread_object([spread_entries(Nullish::Null.to_any())])].to_array().to_any()
     })].to_object().to_any()
 }

@@ -94,7 +94,7 @@ function. A part is a closure that the unstable helper `module_part` runs as
 a function of its own:
 
 ```rust
-static ARRAY_18: StaticArray = …;
+static ARRAY_18: StaticArray<2> = …;
 let (_b17, _b18,) = module_part(|| {
     let _b16: Any = …;
     let _b17: Any = [_b16].to_array().to_any();

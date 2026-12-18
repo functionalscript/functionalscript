@@ -29,10 +29,10 @@ pub fn run() {
     check("bigint", || { Any::typeof_(&BigInt::from_static(&LITERAL_2).to_any()) }, string_any("bigint"));
     static LITERAL_3: StaticBigInt = bigint(Sign::Positive, &[]);
     check("bigintZero", || { Any::typeof_(&BigInt::from_static(&LITERAL_3).to_any()) }, string_any("bigint"));
-    check("emptyArray", || { Any::typeof_(&{ static VALUE: StaticArray = StaticArray(&[]); Array::from_static(&VALUE).to_any() }) }, string_any("object"));
-    check("array", || { Any::typeof_(&{ static VALUE: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x3ff0000000000000)), StaticAny::Number(f64::from_bits(0x4000000000000000))]); Array::from_static(&VALUE).to_any() }) }, string_any("object"));
-    check("emptyObject", || { Any::typeof_(&{ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() }) }, string_any("object"));
-    check("object", || { Any::typeof_(&{ static VALUE: StaticObject = StaticObject(&[(&LITERAL_0, StaticAny::Number(f64::from_bits(0x3ff0000000000000)))]); Object::from_static(&VALUE).to_any() }) }, string_any("object"));
+    check("emptyArray", || { Any::typeof_(&{ static VALUE: StaticArray<0> = StaticArray::new([]); Array::from_static(&VALUE).to_any() }) }, string_any("object"));
+    check("array", || { Any::typeof_(&{ static VALUE: StaticArray<2> = StaticArray::new([StaticAny::Number(f64::from_bits(0x3ff0000000000000)), StaticAny::Number(f64::from_bits(0x4000000000000000))]); Array::from_static(&VALUE).to_any() }) }, string_any("object"));
+    check("emptyObject", || { Any::typeof_(&{ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }) }, string_any("object"));
+    check("object", || { Any::typeof_(&{ static VALUE: StaticObject<1> = StaticObject::new([(&LITERAL_0, StaticAny::Number(f64::from_bits(0x3ff0000000000000)))]); Object::from_static(&VALUE).to_any() }) }, string_any("object"));
     static LITERAL_4: StaticString = ascii("()=>undefined");
     check("function", || { Any::typeof_(&{ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Any { Nullish::Undefined.to_any() } fjs_1 }, length: 0, text: Some(&LITERAL_4) }; Function::from_static(&VALUE).to_any() }) }, string_any("function"));
 }

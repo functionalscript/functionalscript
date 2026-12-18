@@ -12,7 +12,7 @@ use nanvm_lib::vm::{
 pub fn module() -> Any {
     static LITERAL_0: StaticString = ascii("function min() { [native code] }");
     let (runtime, builtin_math_min) = {
-        ({ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() }, Function::function_with_text({ fn math_min(_self: &Function, _args: Values<'_>) -> Any { _args.iter().fold(Number::from(f64::INFINITY), |current, value| current.min(value.to_number())).to_any() } math_min }, 2, [], Some(String::from_static(&LITERAL_0))).to_any(),)
+        ({ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }, Function::function_with_text({ fn math_min(_self: &Function, _args: Values<'_>) -> Any { _args.iter().fold(Number::from(f64::INFINITY), |current, value| current.min(value.to_number())).to_any() } math_min }, 2, [], Some(String::from_static(&LITERAL_0))).to_any(),)
     };
     static LITERAL_1: StaticString = ascii("actual");
     static LITERAL_2: StaticString = ascii("default");
@@ -21,7 +21,7 @@ pub fn module() -> Any {
     static LITERAL_5: StaticString = ascii("min conversion after NaN");
     static LITERAL_6: StaticString = ascii("expected");
     let _b0: Any = builtin_math_min.clone();
-    [(String::from_static(&LITERAL_1), [(String::from_static(&LITERAL_2), Any::call_refs(&_b0.clone(), &[&f64_any(0x4000000000000000), &f64_any(0x7ff8000000000000), &{ static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_2(_self: &Function, _args: Values<'_>) -> Any { Any::throw(String::from_static(&LITERAL_5).to_any()) } fjs_2 }, length: 0, text: Some(&LITERAL_4) }; StaticObject(&[(&LITERAL_3, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }]))].to_object().to_any()), (String::from_static(&LITERAL_6), Nullish::Undefined.to_any())].to_object().to_any()
+    [(String::from_static(&LITERAL_1), [(String::from_static(&LITERAL_2), Any::call_refs(&_b0.clone(), &[&f64_any(0x4000000000000000), &f64_any(0x7ff8000000000000), &{ static VALUE: StaticObject<1> = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_2(_self: &Function, _args: Values<'_>) -> Any { Any::throw(String::from_static(&LITERAL_5).to_any()) } fjs_2 }, length: 0, text: Some(&LITERAL_4) }; StaticObject::new([(&LITERAL_3, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }]))].to_object().to_any()), (String::from_static(&LITERAL_6), Nullish::Undefined.to_any())].to_object().to_any()
 }
 
 #[rustfmt::skip]

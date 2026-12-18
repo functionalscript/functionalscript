@@ -11,8 +11,8 @@ pub fn module() -> Any {
     static LITERAL_0: StaticString = ascii("default");
     static LITERAL_1: StaticString = ascii("x");
     [(String::from_static(&LITERAL_0), {
-        static OBJECT_0: StaticObject = StaticObject(&[(&LITERAL_1, StaticAny::Number(f64::from_bits(0x3ff0000000000000)))]);
+        static OBJECT_0: StaticObject<1> = StaticObject::new([(&LITERAL_1, StaticAny::Number(f64::from_bits(0x3ff0000000000000)))]);
         let _b0: Any = Object::from_static(&OBJECT_0).to_any();
-        { static VALUE: StaticArray = StaticArray(&[StaticAny::Object(&OBJECT_0), StaticAny::Object(&OBJECT_0)]); Array::from_static(&VALUE).to_any() }
+        { static VALUE: StaticArray<2> = StaticArray::new([StaticAny::Object(&OBJECT_0), StaticAny::Object(&OBJECT_0)]); Array::from_static(&VALUE).to_any() }
     })].to_object().to_any()
 }

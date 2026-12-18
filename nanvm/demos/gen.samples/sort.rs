@@ -72,7 +72,7 @@ pub fn module() -> Any {
         }
     } fjs_123 }, length: 1, text: Some(&LITERAL_1) };
     let _b123: Any = Function::from_static(&FUNCTION_123).to_any();
-    { static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_142(_self: &Function, _args: Values<'_>) -> Any { [(String::from_static(&LITERAL_8), String::from_static(&LITERAL_9).to_any()), (String::from_static(&LITERAL_10), [String::from_static(&LITERAL_11).to_any(), {
+    { static VALUE: StaticObject<1> = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_142(_self: &Function, _args: Values<'_>) -> Any { [(String::from_static(&LITERAL_8), String::from_static(&LITERAL_9).to_any()), (String::from_static(&LITERAL_10), [String::from_static(&LITERAL_11).to_any(), {
         let _b15808: Any = Any::call_refs(&Function::from_static(&FUNCTION_123).to_any(), &[&Any::dot_index(&{
             let _b128: Any = Any::call_refs(&Function::from_static(&FUNCTION_30).to_any(), &[&f64_any(0x40f86a0000000000), &f64_any(0x3ff0000000000000)]);
             if Any::to_boolean(&Any::instanceof_(&_b128, Constructor::Array)) { _b128.clone() } else { spread_array([spread_item(_b128.clone())]) }
@@ -99,5 +99,5 @@ pub fn module() -> Any {
             <Any as core::ops::Neg>::neg(_b25193.dot(Index::Element(1)).to_any())
         };
         _b10019
-    }].to_array().to_any()), (String::from_static(&LITERAL_21), Function::function_with_text({ fn fjs_140(_self: &Function, _args: Values<'_>) -> Any { Function::function_with_text({ fn fjs_139(_self: &Function, _args: Values<'_>) -> Any { [String::from_static(&LITERAL_24).to_any(), Nullish::Undefined.to_any()].to_array().to_any() } fjs_139 }, 0, [], Some(String::from_static(&LITERAL_23))).to_any() } fjs_140 }, 0, [], Some(String::from_static(&LITERAL_22))).to_any())].to_object().to_any() } fjs_142 }, length: 0, text: Some(&LITERAL_7) }; StaticObject(&[(&LITERAL_6, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }
+    }].to_array().to_any()), (String::from_static(&LITERAL_21), Function::function_with_text({ fn fjs_140(_self: &Function, _args: Values<'_>) -> Any { Function::function_with_text({ fn fjs_139(_self: &Function, _args: Values<'_>) -> Any { [String::from_static(&LITERAL_24).to_any(), Nullish::Undefined.to_any()].to_array().to_any() } fjs_139 }, 0, [], Some(String::from_static(&LITERAL_23))).to_any() } fjs_140 }, 0, [], Some(String::from_static(&LITERAL_22))).to_any())].to_object().to_any() } fjs_142 }, length: 0, text: Some(&LITERAL_7) }; StaticObject::new([(&LITERAL_6, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }
 }

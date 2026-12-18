@@ -98,9 +98,9 @@ operands and reads after a module-level memo retain their clones.
 A call reads its callee by reference: `call`, `call_args`, `call_slice` and
 `call_refs` take `&self`. A slot of a frame or of the arguments has two
 reads. `item` and `Any::argument` return a value to keep. `lend` and
-`Any::lend_argument` lend it as a `Cow<'_, Any>`, since a static array holds
-descriptors and has no value to lend. The Rust serializer lends a slot to a
-call, as its callee or as an argument, and reads the runtime the same way.
+`Any::lend_argument` answer a view of it: the same sixteen bytes, with no
+reference counted. The Rust serializer lends a slot to a call, as its callee
+or as an argument, and reads the runtime the same way.
 
 Member access reads its receiver by reference: `dot`, `option_dot` and
 `member_present` take `&self`. A property step holds the borrowed receiver
@@ -406,19 +406,18 @@ Values are immutable and acyclic, so what a container holds lives as long as
 the container. A read of it needs no reference counted:
 
 ```rust
-#[derive(Clone, Copy)]
-pub enum ViewAny<'a> {
-    Ref(&'a Any),      // an owner keeps it: an argument, a capture, a local, an item of a built container
-    Static(StaticAny), // no owner: a scalar, or an item of a constant
-    Unit(u16),         // one code unit of a string
-}
+/// The sixteen bytes of a value an owner keeps for `'a`, or of a constant. `Copy`.
+#[repr(transparent)]
+pub struct View<'a, T = Any>(Internal, PhantomData<&'a T>);
+pub type ViewAny<'a> = View<'a, Any>;
 ```
 
 `dot(Index)` reads a property as another view with the lifetime of the
-first, `lend()` is the `Cow<'_, Any>` an inspecting operation takes, and
-`to_any()` is the one place a reference is counted. The view holds a
-reference to the value and not to its items, so every operation that takes
-an `&Any` and every `&[&Any]` call takes one as it is.
+first, and `to_any()` is the one place a reference is counted. A view lends
+itself as the `&Any` an operation takes, so every such operation and every
+`&[&Any]` call takes one as it is. The first form of the view was an enum of
+a reference, a constant and one code unit of a string; with one shape for
+every value it is that shape.
 
 `dot` reads by the rules the owned read has. What a key names on an indexed
 receiver, the name an object knows a key by, and which property of that name

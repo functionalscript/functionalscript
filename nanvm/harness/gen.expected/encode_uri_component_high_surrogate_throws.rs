@@ -27,7 +27,7 @@ pub fn module() -> Any {
     let (runtime, builtin_encode_uricomponent) = {
         static FUNCTION_75: StaticFunction = StaticFunction { code: { fn fjs_75(_self: &Function, _args: Values<'_>) -> Any { (String::from_static(&LITERAL_1).to_any() + Any::dot_index(&String::from_static(&LITERAL_2).to_any(), Index::Number(Any::number_value(Any::argument(_args, 0) >> f64_any(0x4010000000000000)))).end().to_string().to_any()) + Any::dot_index(&String::from_static(&LITERAL_2).to_any(), Index::Number(Any::number_value(Any::argument(_args, 0) & f64_any(0x402e000000000000)))).end().to_string().to_any() } fjs_75 }, length: 1, text: Some(&LITERAL_0) };
         let _b75: Any = Function::from_static(&FUNCTION_75).to_any();
-        ({ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() }, {
+        ({ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }, {
             let _b1: Any = Function::function_with_text({ fn char_code_at(_self: &Function, _args: Values<'_>) -> Any { Any::known_dot(Any::argument(_args, 0), &member_functions::CHAR_CODE_AT).end_call(|| [Any::argument(_args, 1)]) } char_code_at }, 2, [], Some(String::from_static(&LITERAL_3))).to_any();
             let _b3: Any = {
                 let _b29493: Any = Function::function_with_text({ fn slice(_self: &Function, _args: Values<'_>) -> Any { Any::known_dot(Any::argument(_args, 0), &member_functions::SLICE).end_call(|| [Any::argument(_args, 1), Any::argument(_args, 2)]) } slice }, 3, [], Some(String::from_static(&LITERAL_4))).to_any();

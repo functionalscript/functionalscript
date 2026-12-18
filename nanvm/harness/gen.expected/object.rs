@@ -11,7 +11,7 @@ pub fn module() -> Any {
     static LITERAL_3: StaticString = ascii("b");
     static LITERAL_4: StaticString = ascii("two");
     static LITERAL_5: StaticString = ascii("expected");
-    { static VALUE: StaticObject = { static ITEM_2: StaticObject = StaticObject(&[(&LITERAL_2, StaticAny::Number(f64::from_bits(0x3ff0000000000000))), (&LITERAL_3, StaticAny::String(&LITERAL_4))]); static ITEM_0: StaticObject = StaticObject(&[(&LITERAL_1, StaticAny::Object(&ITEM_2))]); static ITEM_1: StaticObject = StaticObject(&[(&LITERAL_2, StaticAny::Number(f64::from_bits(0x3ff0000000000000))), (&LITERAL_3, StaticAny::String(&LITERAL_4))]); StaticObject(&[(&LITERAL_0, StaticAny::Object(&ITEM_0)), (&LITERAL_5, StaticAny::Object(&ITEM_1))]) }; Object::from_static(&VALUE).to_any() }
+    { static VALUE: StaticObject<2> = { static ITEM_2: StaticObject<2> = StaticObject::new([(&LITERAL_2, StaticAny::Number(f64::from_bits(0x3ff0000000000000))), (&LITERAL_3, StaticAny::String(&LITERAL_4))]); static ITEM_0: StaticObject<1> = StaticObject::new([(&LITERAL_1, StaticAny::Object(&ITEM_2))]); static ITEM_1: StaticObject<2> = StaticObject::new([(&LITERAL_2, StaticAny::Number(f64::from_bits(0x3ff0000000000000))), (&LITERAL_3, StaticAny::String(&LITERAL_4))]); StaticObject::new([(&LITERAL_0, StaticAny::Object(&ITEM_0)), (&LITERAL_5, StaticAny::Object(&ITEM_1))]) }; Object::from_static(&VALUE).to_any() }
 }
 
 #[rustfmt::skip]

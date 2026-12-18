@@ -6,11 +6,11 @@
 ### Current dispatch
 
 A real dispatch mechanism has since landed: `nanvm/lib/src/vm/dispatch.rs`
-defines a `Dispatch` trait with one method per `Any` variant
+defines a `Dispatch` trait with one method per type of an `Any`
 (`nullish`/`bool`/`number`/`string`/`bigint`/`object`/`array`/`function`),
 and the coercion visitors (`number_coercion.rs`, `string_coercion.rs`,
-`primitive_coercion.rs`) implement it. `Any::dispatch` matches the value
-once and passes its payload to the visitor method for that variant.
+`primitive_coercion.rs`) implement it. `Any::dispatch` reads the type
+once and passes the value, under that type, to the visitor's method for it.
 
 What it does *not* do is what the sketch below actually proposed: a
 compile-time `Unary<Operation>` tag (`UnaryPlus`, `UnaryMinus`, etc.)

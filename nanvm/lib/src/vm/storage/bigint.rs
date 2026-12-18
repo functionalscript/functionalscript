@@ -1,45 +1,58 @@
-use std::rc::Rc;
-
 use crate::{
     sign::Sign,
-    vm::{IComplex, IContainer, StaticBigInt},
+    vm::{
+        Any, IComplex, IContainer, StaticBigInt,
+        any::Typed,
+        internal::value::{Internal, Ownership, Type, collect, from_vec},
+    },
 };
 
-pub enum BigInt {
-    Owned { sign: Sign, words: Rc<[u64]> },
-    Static(&'static StaticBigInt),
+/// The `index` of a negative bigint. A positive one has zero.
+pub(in crate::vm) const NEGATIVE: u16 = 1;
+
+pub(in crate::vm) const fn sign_index(sign: Sign) -> u16 {
+    match sign {
+        Sign::Positive => 0,
+        Sign::Negative => NEGATIVE,
+    }
 }
 
-impl Clone for BigInt {
-    fn clone(&self) -> Self {
-        #[cfg(test)]
-        crate::vm::any::inspection_test::record_clone();
-        match self {
-            Self::Owned { sign, words } => Self::Owned {
-                sign: *sign,
-                words: Rc::clone(words),
-            },
-            Self::Static(descriptor) => Self::Static(descriptor),
-        }
-    }
+/// A bigint's magnitude words, least significant first; its sign is in the value.
+#[derive(Clone)]
+#[repr(transparent)]
+pub struct BigInt(Any);
+
+// SAFETY: transparent over an `Any`, which every constructor makes a bigint.
+unsafe impl Typed for BigInt {
+    const TYPE: Type = Type::BigInt;
 }
 
 impl BigInt {
     pub(in crate::vm) fn literal(descriptor: &'static StaticBigInt) -> Self {
-        Self::Static(descriptor)
+        Self(descriptor.any())
+    }
+
+    fn owned(sign: Sign, (data, len): (*const u8, u32)) -> Self {
+        // SAFETY: a new block of `len` words, kept once.
+        Self(unsafe {
+            Any::from_internal(Internal::pointer(
+                Ownership::Dyn,
+                Type::BigInt,
+                sign_index(sign),
+                len,
+                data,
+            ))
+        })
     }
 }
 
 impl IComplex for BigInt {
     fn ptr_eq(&self, other: &Self) -> bool {
-        self.header() == other.header() && self.address() == other.address()
+        self.0.internal().same(other.0.internal())
     }
 
     fn address(&self) -> usize {
-        match self {
-            Self::Owned { words, .. } => Rc::as_ptr(words).cast::<()>() as usize,
-            Self::Static(descriptor) => core::ptr::from_ref(*descriptor) as usize,
-        }
+        self.0.internal().ptr().addr()
     }
 }
 
@@ -49,34 +62,34 @@ impl IContainer for BigInt {
     type Items = [u64];
 
     fn new<E>(sign: Sign, items: impl IntoIterator<Item = Result<u64, E>>) -> Result<Self, E> {
-        Ok(Self::Owned {
-            sign,
-            words: items.into_iter().collect::<Result<_, _>>()?,
-        })
+        Ok(Self::owned(sign, collect(items)?))
     }
 
     fn from_vec(sign: Sign, words: Vec<u64>) -> Self {
-        Self::Owned {
-            sign,
-            words: words.into(),
-        }
+        Self::owned(sign, from_vec(words))
     }
 
     fn header(&self) -> &Sign {
-        match self {
-            Self::Owned { sign, .. } => sign,
-            Self::Static(descriptor) => &descriptor.sign,
+        if self.0.internal().index() == NEGATIVE {
+            &Sign::Negative
+        } else {
+            &Sign::Positive
         }
     }
 
     fn items(&self) -> &[u64] {
-        match self {
-            Self::Owned { words, .. } => words,
-            Self::Static(descriptor) => descriptor.words(),
+        let v = self.0.internal();
+        if v.is_dyn() {
+            // SAFETY: a bigint built while the program runs points at
+            // `len` words, which live while it does.
+            unsafe { v.items(v.len() as usize) }
+        } else {
+            // SAFETY: a literal points at its constant.
+            unsafe { &*v.ptr().cast::<StaticBigInt>() }.words()
         }
     }
 
     fn is_literal(&self) -> bool {
-        matches!(self, Self::Static(_))
+        !self.0.internal().is_dyn()
     }
 }

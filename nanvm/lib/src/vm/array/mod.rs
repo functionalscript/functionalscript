@@ -47,40 +47,42 @@ pub mod to_array;
 /// assert_ne!(empty, [].to_array());
 /// ```
 #[derive(Clone)]
+#[repr(transparent)]
 pub struct Array(crate::vm::storage::Array);
+
+// SAFETY: transparent over the storage array, itself transparent over an `Any` that is an array.
+unsafe impl crate::vm::any::Typed for Array {
+    const TYPE: crate::vm::internal::value::Type = crate::vm::internal::value::Type::Array;
+}
 
 impl Array {
     pub(crate) fn with_slice<R>(&self, f: impl FnOnce(&[crate::vm::Any]) -> R) -> R {
-        match &self.0 {
-            crate::vm::storage::Array::Owned(items) => f(items),
-            crate::vm::storage::Array::Static(items) => {
-                f(&items.0.iter().map(|v| v.load()).collect::<Vec<_>>())
-            }
-        }
+        f(self.as_slice())
     }
 
-    pub(in crate::vm) fn storage(&self) -> &crate::vm::storage::Array {
-        &self.0
+    /// The items, where the array holds them.
+    pub fn as_slice(&self) -> &[crate::vm::Any] {
+        self.0.as_slice()
     }
 
     pub fn from_slice(items: &[crate::vm::Any]) -> Self {
-        Self(crate::vm::storage::Array::Owned(items.into()))
+        Self(crate::vm::storage::Array::from_items(items.iter().cloned()))
     }
 
-    /// Inspect one element. An owned array lends its value, and a static array
-    /// loads only the selected descriptor. Panics if the index is out of bounds.
+    /// Inspect one element. Panics if the index is out of bounds.
     pub fn with_item<R>(&self, index: u32, f: impl FnOnce(&crate::vm::Any) -> R) -> R {
         f(&self.lend(index))
     }
 
-    /// Lend one element for as long as the array is borrowed. An owned array
-    /// lends its value, and a static array loads only the selected
-    /// descriptor. Panics if the index is out of bounds.
-    pub fn lend(&self, index: u32) -> std::borrow::Cow<'_, crate::vm::Any> {
+    /// Lend one element for as long as the array is borrowed. Panics if the
+    /// index is out of bounds.
+    pub fn lend(&self, index: u32) -> crate::vm::ViewAny<'_> {
         self.0.lend(index)
     }
 
-    pub fn from_static(value: &'static crate::vm::StaticArray) -> Self {
-        Self(crate::vm::storage::Array::Static(value))
+    pub const fn from_static<const N: usize>(value: &'static crate::vm::StaticArray<N>) -> Self {
+        Self(crate::vm::storage::Array::constant(
+            crate::vm::StaticAny::Array(value),
+        ))
     }
 }

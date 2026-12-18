@@ -293,5 +293,5 @@ pub fn module() -> Any {
         _b8457
     } fjs_76 }, length: 3, text: Some(&LITERAL_3) };
     let _b76: Any = Function::from_static(&FUNCTION_76).to_any();
-    { static VALUE: StaticObject = StaticObject(&[(&LITERAL_5, StaticAny::Function(&FUNCTION_15)), (&LITERAL_6, StaticAny::Function(&FUNCTION_34)), (&LITERAL_7, StaticAny::Function(&FUNCTION_54)), (&LITERAL_8, StaticAny::Function(&FUNCTION_76))]); Object::from_static(&VALUE).to_any() }
+    { static VALUE: StaticObject<4> = StaticObject::new([(&LITERAL_5, StaticAny::Function(&FUNCTION_15)), (&LITERAL_6, StaticAny::Function(&FUNCTION_34)), (&LITERAL_7, StaticAny::Function(&FUNCTION_54)), (&LITERAL_8, StaticAny::Function(&FUNCTION_76))]); Object::from_static(&VALUE).to_any() }
 }

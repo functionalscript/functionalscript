@@ -26,8 +26,8 @@ pub fn run() {
     check("bigZeroCoalesceOne", || { Any::nullish_coalescing(BigInt::from_static(&LITERAL_1).to_any(), || f64_any(0x3ff0000000000000)) }, bigint_any(0));
     check("oneCoalesceTwo", || { Any::nullish_coalescing(f64_any(0x3ff0000000000000), || f64_any(0x4000000000000000)) }, f64_any(0x3ff0000000000000));
     check("oneCoalesceNull", || { Any::nullish_coalescing(f64_any(0x3ff0000000000000), || Nullish::Null.to_any()) }, f64_any(0x3ff0000000000000));
-    check("oneCoalesceEmptyArray", || { Any::nullish_coalescing(f64_any(0x3ff0000000000000), || { static VALUE: StaticArray = StaticArray(&[]); Array::from_static(&VALUE).to_any() }) }, f64_any(0x3ff0000000000000));
-    check("oneCoalesceEmptyObject", || { Any::nullish_coalescing(f64_any(0x3ff0000000000000), || { static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() }) }, f64_any(0x3ff0000000000000));
+    check("oneCoalesceEmptyArray", || { Any::nullish_coalescing(f64_any(0x3ff0000000000000), || { static VALUE: StaticArray<0> = StaticArray::new([]); Array::from_static(&VALUE).to_any() }) }, f64_any(0x3ff0000000000000));
+    check("oneCoalesceEmptyObject", || { Any::nullish_coalescing(f64_any(0x3ff0000000000000), || { static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }) }, f64_any(0x3ff0000000000000));
     static LITERAL_2: StaticString = ascii("()=>undefined");
     check("oneCoalesceFunction", || { Any::nullish_coalescing(f64_any(0x3ff0000000000000), || { static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Any { Nullish::Undefined.to_any() } fjs_1 }, length: 0, text: Some(&LITERAL_2) }; Function::from_static(&VALUE).to_any() }) }, f64_any(0x3ff0000000000000));
     static LITERAL_3: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000001]);

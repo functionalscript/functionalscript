@@ -243,7 +243,7 @@ pub fn spread_object(items: impl IntoIterator<Item = ObjectItem>) -> Any {
 #[cfg(test)]
 mod test {
     use super::*;
-    use crate::vm::Function;
+    use crate::vm::{Function, Ref};
     use crate::{
         common::sized_index::SizedIndex,
         vm::{Array, Object, test::assert_throws},
@@ -314,8 +314,8 @@ mod test {
 
     #[test]
     fn numbers_by_their_bits() {
-        let bits = |v: Any| match v {
-            Any::Number(x) => f64::from(x).to_bits(),
+        let bits = |v: Any| match v.unpack_ref() {
+            Ref::Number(x) => f64::from(x).to_bits(),
             _ => panic!("a number"),
         };
         assert_eq!(bits(f64_any(0x4002_6666_6666_6666)), 2.3f64.to_bits());

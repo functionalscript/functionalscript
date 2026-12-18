@@ -58,9 +58,9 @@ fn flat_length<'a>(items: impl Iterator<Item = Any> + 'a, depth: f64) -> u64 {
             None => {
                 stack.pop();
             }
-            Some(item) => match item {
-                Any::Array(a) if depth > 1.0 => stack.push((Box::new(a.into_iter()), depth - 1.0)),
-                Any::Array(a) if depth > 0.0 => n += u64::from(a.length()),
+            Some(item) => match item.typed::<Array>() {
+                Ok(a) if depth > 1.0 => stack.push((Box::new(a.into_iter()), depth - 1.0)),
+                Ok(a) if depth > 0.0 => n += u64::from(a.length()),
                 _ => n += 1,
             },
         }
@@ -83,9 +83,10 @@ fn flatten<'a>(items: impl Iterator<Item = Any> + 'a, depth: f64) -> Vec<Any> {
             None => {
                 stack.pop();
             }
-            Some(item) => match item {
-                Any::Array(a) if depth > 0.0 => stack.push((Box::new(a.into_iter()), depth - 1.0)),
-                _ => out.push(item),
+            Some(item) => match item.typed::<Array>() {
+                Ok(a) if depth > 0.0 => stack.push((Box::new(a.into_iter()), depth - 1.0)),
+                Ok(a) => out.push(a.into()),
+                Err(item) => out.push(item),
             },
         }
     }

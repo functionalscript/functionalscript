@@ -34,11 +34,11 @@ pub fn module() -> Any {
     [(String::from_static(&LITERAL_2), {
         let _b5: Any = Any::call_refs(&_b4, &[&f64_any(0x3ff0000000000000)]);
         let _b6: Any = Any::call_refs(&_b4, &[&f64_any(0x3ff0000000000000)]);
-        static OBJECT_13: StaticObject = { static ITEM_0: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x3ff0000000000000))]); StaticObject(&[(&LITERAL_3, StaticAny::Array(&ITEM_0))]) };
+        static OBJECT_13: StaticObject<1> = { static ITEM_0: StaticArray<1> = StaticArray::new([StaticAny::Number(f64::from_bits(0x3ff0000000000000))]); StaticObject::new([(&LITERAL_3, StaticAny::Array(&ITEM_0))]) };
         let _b13: Any = Object::from_static(&OBJECT_13).to_any();
         let _b15: Any = Any::call_refs(&_b11.clone(), &[&_b13.view().dot(Index::String(&LITERAL_3)).lend()]);
         [(String::from_static(&LITERAL_4), [Any::call_refs(&_b5, &[]), Any::call_refs(&_b6, &[]), strict_eq(&_b5, &_b6), strict_eq(&_b5, &_b5), strict_eq(&Any::call_refs(&_b15, &[]), &_b13.view().dot(Index::String(&LITERAL_3)).lend()), strict_eq(&Any::call_refs(&_b15, &[]), &Any::call_refs(&_b15, &[]))].to_array().to_any())].to_object().to_any()
-    }), (String::from_static(&LITERAL_5), { static VALUE: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x3ff0000000000000)), StaticAny::Number(f64::from_bits(0x3ff0000000000000)), StaticAny::Boolean(false), StaticAny::Boolean(true), StaticAny::Boolean(true), StaticAny::Boolean(true)]); Array::from_static(&VALUE).to_any() })].to_object().to_any()
+    }), (String::from_static(&LITERAL_5), { static VALUE: StaticArray<6> = StaticArray::new([StaticAny::Number(f64::from_bits(0x3ff0000000000000)), StaticAny::Number(f64::from_bits(0x3ff0000000000000)), StaticAny::Boolean(false), StaticAny::Boolean(true), StaticAny::Boolean(true), StaticAny::Boolean(true)]); Array::from_static(&VALUE).to_any() })].to_object().to_any()
 }
 
 #[rustfmt::skip]

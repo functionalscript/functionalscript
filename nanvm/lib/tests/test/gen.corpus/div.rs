@@ -23,11 +23,11 @@ pub fn run() {
     check("stringTenDividedByFour", || { String::from_static(&LITERAL_0).to_any() / f64_any(0x4010000000000000) }, f64_any(0x4004000000000000));
     static LITERAL_1: StaticString = ascii("a");
     check("stringLetterDividedByFour", || { String::from_static(&LITERAL_1).to_any() / f64_any(0x4010000000000000) }, f64_any(0x7ff8000000000000));
-    check("emptyArrayDividedByFour", || { ({ static VALUE: StaticArray = StaticArray(&[]); Array::from_static(&VALUE).to_any() }) / f64_any(0x4010000000000000) }, f64_any(0x0));
-    check("arrayTenDividedByFour", || { ({ static VALUE: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x4024000000000000))]); Array::from_static(&VALUE).to_any() }) / f64_any(0x4010000000000000) }, f64_any(0x4004000000000000));
-    check("arrayStringTenDividedByFour", || { ({ static VALUE: StaticArray = StaticArray(&[StaticAny::String(&LITERAL_0)]); Array::from_static(&VALUE).to_any() }) / f64_any(0x4010000000000000) }, f64_any(0x4004000000000000));
-    check("arrayPairDividedByFour", || { ({ static VALUE: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x0)), StaticAny::Number(f64::from_bits(0x0))]); Array::from_static(&VALUE).to_any() }) / f64_any(0x4010000000000000) }, f64_any(0x7ff8000000000000));
-    check("emptyObjectDividedByFour", || { ({ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() }) / f64_any(0x4010000000000000) }, f64_any(0x7ff8000000000000));
+    check("emptyArrayDividedByFour", || { ({ static VALUE: StaticArray<0> = StaticArray::new([]); Array::from_static(&VALUE).to_any() }) / f64_any(0x4010000000000000) }, f64_any(0x0));
+    check("arrayTenDividedByFour", || { ({ static VALUE: StaticArray<1> = StaticArray::new([StaticAny::Number(f64::from_bits(0x4024000000000000))]); Array::from_static(&VALUE).to_any() }) / f64_any(0x4010000000000000) }, f64_any(0x4004000000000000));
+    check("arrayStringTenDividedByFour", || { ({ static VALUE: StaticArray<1> = StaticArray::new([StaticAny::String(&LITERAL_0)]); Array::from_static(&VALUE).to_any() }) / f64_any(0x4010000000000000) }, f64_any(0x4004000000000000));
+    check("arrayPairDividedByFour", || { ({ static VALUE: StaticArray<2> = StaticArray::new([StaticAny::Number(f64::from_bits(0x0)), StaticAny::Number(f64::from_bits(0x0))]); Array::from_static(&VALUE).to_any() }) / f64_any(0x4010000000000000) }, f64_any(0x7ff8000000000000));
+    check("emptyObjectDividedByFour", || { ({ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }) / f64_any(0x4010000000000000) }, f64_any(0x7ff8000000000000));
     static LITERAL_2: StaticString = ascii("()=>undefined");
     check("functionDividedByFour", || { ({ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Any { Nullish::Undefined.to_any() } fjs_1 }, length: 0, text: Some(&LITERAL_2) }; Function::from_static(&VALUE).to_any() }) / f64_any(0x4010000000000000) }, f64_any(0x7ff8000000000000));
     check("zeroDividedByOne", || { f64_any(0x0) / f64_any(0x3ff0000000000000) }, f64_any(0x0));

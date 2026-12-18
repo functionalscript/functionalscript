@@ -22,7 +22,7 @@ pub fn module() -> Any {
     static LITERAL_5: StaticString = ascii("expected");
     [(String::from_static(&LITERAL_0), {
         let _b240: Any = [(String::from_static(&LITERAL_1), BigInt::from_static(&LITERAL_2).to_any() / BigInt::from_static(&LITERAL_3).to_any())].to_object().to_any();
-        { static VALUE: StaticObject = StaticObject(&[(&LITERAL_4, StaticAny::Number(f64::from_bits(0x4045000000000000)))]); Object::from_static(&VALUE).to_any() }
+        { static VALUE: StaticObject<1> = StaticObject::new([(&LITERAL_4, StaticAny::Number(f64::from_bits(0x4045000000000000)))]); Object::from_static(&VALUE).to_any() }
     }), (String::from_static(&LITERAL_5), Nullish::Undefined.to_any())].to_object().to_any()
 }
 

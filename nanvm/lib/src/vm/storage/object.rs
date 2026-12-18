@@ -1,103 +1,100 @@
-use crate::vm::{Any, IComplex, Property, StaticAny, StaticObject, String};
-use std::rc::Rc;
+use crate::vm::{
+    Any, IComplex, Property, StaticAny, String,
+    any::Typed,
+    internal::value::{Internal, Ownership, Type, collect},
+};
 
-pub enum Object {
-    Owned(Rc<[Property]>),
-    Static(&'static StaticObject),
+/// One own property where an object holds it: its key and then its value.
+#[repr(C)]
+pub struct Slot {
+    pub key: String,
+    pub value: Any,
 }
 
-impl Clone for Object {
-    fn clone(&self) -> Self {
-        #[cfg(test)]
-        crate::vm::any::inspection_test::record_clone();
-        match self {
-            Self::Owned(items) => Self::Owned(items.clone()),
-            Self::Static(object) => Self::Static(object),
-        }
-    }
+/// An object's own properties in VM enumeration order, one [`Slot`] after another.
+#[derive(Clone)]
+#[repr(transparent)]
+pub struct Object(Any);
+
+// SAFETY: transparent over an `Any`, which every constructor makes an object.
+unsafe impl Typed for Object {
+    const TYPE: Type = Type::Object;
 }
 
 impl core::fmt::Debug for Object {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         use crate::vm::container_fmt::container_fmt;
-        match self {
-            Self::Owned(items) => container_fmt(items.iter(), '{', '}', f),
-            Self::Static(_) => {
-                container_fmt((0..self.length()).map(|i| self.property_at(i)), '{', '}', f)
-            }
-        }
+        container_fmt(self.slots().iter().map(|s| (&s.key, &s.value)), '{', '}', f)
     }
 }
 
 impl IComplex for Object {
     fn ptr_eq(&self, other: &Self) -> bool {
-        self.address() == other.address()
+        self.0.internal().same(other.0.internal())
     }
     fn address(&self) -> usize {
-        match self {
-            Self::Owned(items) => Rc::as_ptr(items).cast::<()>() as usize,
-            Self::Static(object) => core::ptr::from_ref(*object) as usize,
-        }
+        self.0.internal().ptr().addr()
     }
 }
 
 impl Object {
+    /// An object constant as a value. `v` is an object.
+    pub(in crate::vm) const fn constant(v: StaticAny) -> Self {
+        Self(v.load())
+    }
+
     pub(in crate::vm) fn from_properties(properties: impl IntoIterator<Item = Property>) -> Self {
-        Self::Owned(properties.into_iter().collect())
+        let slots = properties
+            .into_iter()
+            .map(|(key, value)| Ok::<_, core::convert::Infallible>(Slot { key, value }));
+        let Ok((data, len)) = collect(slots);
+        // SAFETY: a new block of `len` slots, kept once.
+        Self(unsafe {
+            Any::from_internal(Internal::pointer(
+                Ownership::Dyn,
+                Type::Object,
+                0,
+                len,
+                data,
+            ))
+        })
+    }
+    /// Whether the object is a constant of the program.
+    pub(in crate::vm) fn is_constant(&self) -> bool {
+        !self.0.internal().is_dyn()
+    }
+    pub(in crate::vm) fn slots(&self) -> &[Slot] {
+        let v = self.0.internal();
+        // SAFETY: an object points at `len` slots, which live while it does.
+        unsafe { v.items(v.len() as usize) }
     }
     pub(in crate::vm) fn length(&self) -> u32 {
-        match self {
-            Self::Owned(items) => items.len() as u32,
-            Self::Static(object) => object.0.len() as u32,
-        }
+        self.0.internal().len()
     }
     pub(in crate::vm) fn property_at(&self, index: u32) -> Property {
-        match self {
-            Self::Owned(items) => items[index as usize].clone(),
-            Self::Static(object) => {
-                let (key, value) = &object.0[index as usize];
-                (String::from_static(key), value.load())
-            }
-        }
+        let slot = &self.slots()[index as usize];
+        (slot.key.clone(), slot.value.clone())
     }
     pub(in crate::vm) fn value_at(&self, index: u32) -> Any {
-        match self {
-            Self::Owned(items) => items[index as usize].1.clone(),
-            Self::Static(object) => object.0[index as usize].1.load(),
-        }
+        self.slots()[index as usize].value.clone()
     }
     pub(in crate::vm) fn key_at(&self, index: u32) -> String {
-        match self {
-            Self::Owned(items) => items[index as usize].0.clone(),
-            Self::Static(object) => String::from_static(object.0[index as usize].0),
-        }
+        self.slots()[index as usize].key.clone()
     }
-    /// The own property `key` among the properties of an object built
-    /// while the program runs, where the object holds it. Such a list may
-    /// name a key twice, and the last one is the property.
-    pub(in crate::vm) fn find<'a>(items: &'a [Property], key: &String) -> Option<&'a Any> {
-        items.iter().rev().find(|(k, _)| k == key).map(|(_, v)| v)
+    /// The own property `key`, where the object holds it. An object built
+    /// while the program runs may name a key twice, and the last one is the
+    /// property; a constant names a key once.
+    pub(in crate::vm) fn find<'a>(slots: &'a [Slot], key: &String) -> Option<&'a Any> {
+        slots
+            .iter()
+            .rev()
+            .find(|slot| slot.key == *key)
+            .map(|slot| &slot.value)
     }
     pub(in crate::vm) fn has_own_property(&self, key: &String) -> bool {
-        match self {
-            Self::Owned(items) => Self::find(items, key).is_some(),
-            Self::Static(object) => object.find(key).is_some(),
-        }
+        Self::find(self.slots(), key).is_some()
     }
     pub(in crate::vm) fn own_property(&self, key: &String) -> Option<Any> {
-        match self {
-            Self::Owned(items) => Self::find(items, key).cloned(),
-            Self::Static(object) => object.find(key).map(StaticAny::load),
-        }
-    }
-}
-
-impl StaticObject {
-    /// The own property `key` of a constant, which names a key once.
-    pub(in crate::vm) fn find(&'static self, key: &String) -> Option<&'static StaticAny> {
-        self.0
-            .iter()
-            .find(|(k, _)| String::from_static(k) == *key)
-            .map(|(_, v)| v)
+        Self::find(self.slots(), key).cloned()
     }
 }

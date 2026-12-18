@@ -1,17 +1,17 @@
-use std::borrow::Cow;
-
-use crate::vm::{Any, Array, Function, ToArray, Values};
+use crate::vm::{Any, Array, Function, ToArray, Values, ViewAny};
 
 /// A call reads its callee and leaves it with the caller.
 impl Any {
     /// Call a function with argument slots borrowed from the caller.
     pub fn call_slice(&self, args: &[Self]) -> Self {
-        self.call_args(Values::Slice(args))
+        self.call_args(args.into())
     }
 
-    /// Call with references to individual caller values.
-    pub fn call_refs(&self, args: &[&Self]) -> Self {
-        self.call_args(Values::Refs(args))
+    /// Call with references to individual caller values: each is seen
+    /// where the caller holds it.
+    pub fn call_refs<const N: usize>(&self, args: &[&Self; N]) -> Self {
+        let slots = args.map(Self::view);
+        self.call_args(Values::new(&slots))
     }
 
     /// Forward the argument slots of a compiled call.
@@ -23,22 +23,18 @@ impl Any {
 
     /// A fixed argument the function keeps: stored, captured or returned.
     pub fn argument(args: Values<'_>, index: usize) -> Self {
-        Self::lend_argument(args, index).into_owned()
+        Self::view_argument(args, index).to_any()
     }
 
     /// A fixed argument the function only reads, lent by the call, or
     /// `undefined` past the end of a short call.
-    pub fn lend_argument(args: Values<'_>, index: usize) -> Cow<'_, Self> {
-        if index < args.len() {
-            args.lend(index)
-        } else {
-            Cow::Owned(Self::undefined())
-        }
+    pub fn lend_argument(args: Values<'_>, index: usize) -> ViewAny<'_> {
+        Self::view_argument(args, index)
     }
 
     /// A rest binding owns a fresh array, including when the tail is empty.
     pub fn rest(args: Values<'_>, start: usize) -> Array {
-        args.skip(start).to_array()
+        ToArray::to_array(args.skip(start))
     }
 
     /// The EDAG's `()` (`['()', callee, args]`): `callee(...args)`, the
@@ -60,13 +56,13 @@ mod tests {
     use crate::vm::test::function::identity;
     use crate::vm::{
         Any, Array, Function, Nullish, StaticAny, StaticArray, ToAny, ToArray, Values, error,
-        static_value::descriptor_loads, unstable::f64_any,
+        unstable::f64_any,
     };
 
     #[test]
     fn missing_slots_and_escaping_rest() {
         let source = [1.0.to_any(), 2.0.to_any()].to_array();
-        let slots = Values::Array(&source);
+        let slots = Values::from(&source);
         assert_eq!(Any::argument(slots, 2), Any::undefined());
         assert!(Any::rest(slots, 3).into_iter().next().is_none());
         let rest = Any::rest(slots, 0);
@@ -78,34 +74,33 @@ mod tests {
         );
     }
 
-    /// Each kind of slots lends the value it reads, and a static array the
-    /// one descriptor it loads.
+    /// Slots lend the value they read, wherever it is held.
     #[test]
     fn slots_lend_what_they_read() {
-        static ITEMS: StaticArray = StaticArray(&[StaticAny::Number(1.0), StaticAny::Number(2.0)]);
+        static ITEMS: StaticArray<2> =
+            StaticArray::new([StaticAny::Number(1.0), StaticAny::Number(2.0)]);
         let [a, b] = [1.0.to_any(), 2.0.to_any()];
         let owned = [a.clone(), b.clone()].to_array();
         let fixed = Array::from_static(&ITEMS);
-        let before = descriptor_loads();
+        let items = [a.clone(), b.clone()];
+        let views = [a.view(), b.view()];
         for slots in [
-            Values::Slice(&[a.clone(), b.clone()]),
-            Values::Refs(&[&a, &b]),
-            Values::Receiver(&a, core::slice::from_ref(&b)),
-            Values::Array(&owned),
-            Values::Array(&fixed),
+            Values::from(&items),
+            Values::new(&views),
+            Values::from(&owned),
+            Values::from(&fixed),
         ] {
             assert_eq!(*slots.lend(0), a);
             assert_eq!(*Any::lend_argument(slots, 1), b);
             assert_eq!(*Any::lend_argument(slots, 2), Any::undefined());
             assert_eq!(slots.item(1), b);
         }
-        assert_eq!(descriptor_loads() - before, 3);
         assert_eq!(*owned.lend(1), b);
     }
 
     #[test]
-    fn compiled_slots_load_only_selected_descriptors() {
-        static ITEMS: StaticArray = StaticArray(&[
+    fn compiled_slots_read_a_constant_array() {
+        static ITEMS: StaticArray<3> = StaticArray::new([
             StaticAny::Number(1.0),
             StaticAny::Number(2.0),
             StaticAny::Number(3.0),
@@ -123,15 +118,14 @@ mod tests {
             source.clone(),
             None,
         );
-        let before = descriptor_loads();
         let rest = Array::try_from(f.call(source)).unwrap();
-        assert_eq!(descriptor_loads() - before, 2);
         assert_eq!(rest.into_iter().collect::<Vec<_>>(), [3.0.to_any()]);
     }
 
+    /// Host code receives the forwarded slots as an array of its own.
     #[test]
-    fn forwarding_to_host_preserves_the_arguments_array() {
-        static ITEMS: StaticArray = StaticArray(&[StaticAny::Boolean(true)]);
+    fn forwarding_to_host_passes_the_arguments() {
+        static ITEMS: StaticArray<1> = StaticArray::new([StaticAny::Boolean(true)]);
         let forward = Function::static_function(
             |this, args| Any::call_args(&this.frame().lend(0), args),
             0,
@@ -139,9 +133,8 @@ mod tests {
             None,
         );
         for source in [Array::from_static(&ITEMS), [true.to_any()].to_array()] {
-            let before = descriptor_loads();
-            assert_eq!(forward.call(source.clone()), source.to_any());
-            assert_eq!(descriptor_loads(), before);
+            let passed = Array::try_from(forward.call(source.clone())).unwrap();
+            assert_eq!(passed.as_slice(), source.as_slice());
         }
     }
 
