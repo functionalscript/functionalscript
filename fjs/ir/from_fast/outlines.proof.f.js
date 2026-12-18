@@ -20,9 +20,9 @@ import { over } from './program.proof.f.js'
 /** @type {(text: string, limit: number) => string} */
 const bounded = (text, limit) => print(assertOk(over({}, text, { ...programRuntime, inlineLimit: limit })))
 
-const twice = 'const twice = x => [x, x]\n'
+const twice = /** @type {const} */ ('const twice = x => [x, x]\n')
 
-export const proof = {
+export const proof = /** @type {const} */ ({
     outlines: () => {
         // Past the bound, a call is of the helper's IR function, its float boxed, a missing argument `undefined`.
         {
@@ -32,7 +32,7 @@ export const proof = {
             assert(p.includes('#o1(p0, p0, self.any.undefined)'))
             assert(p.includes('fn #o0(p0: any) -> any ='))
             // Within it, each stays inlined, and no IR function is made.
-            assert(!bounded(text, 1000000).includes('#o'))
+            assert(!bounded(text, 1_000_000).includes('#o'))
             // With no bound, the same.
             assert(!print(assertOk(over({}, text, programRuntime))).includes('#o'))
         }
@@ -42,6 +42,8 @@ export const proof = {
         // A body that answers what no value of `any` holds stays inlined too; a record of values that `any` holds does not.
         assert(!bounded('const h = x => ({ n: 1n })\nexport const f = a => h(a).n === 1n', 0).includes('#o'))
         assert(bounded('const h = x => ({ n: x, m: [x] })\nexport const f = a => h(a).m', 0).includes('#o0(p0)'))
+        // A body that lowers only with its arguments' own types, not of `any` alone, stays inlined (lowered again).
+        assert(!bounded('const h = x => Math.sqrt(x)\nexport const f = a => h(2)', 0).includes('#o'))
         // A body that the lowering refuses inlined is refused as it is with no bound.
         assertEq(assertError(over({}, 'const h = x => x ** 1n\nexport const f = a => h(a)', { ...programRuntime, inlineLimit: 0 })), 'f: ** is not in this slice')
         // One whose type the checker refuses stays inlined, and is refused where it is.
@@ -53,7 +55,7 @@ export const proof = {
     // A limit for each function, by its name, and functions that an earlier lowering made, kept.
     adaptive: () => {
         const text = `${twice}export const f = a => twice(a)\nexport const g = a => twice(a)`
-        const p = print(assertOk(over({}, text, { ...programRuntime, inlineLimit: name => name === 'f' ? 0 : 1000000 })))
+        const p = print(assertOk(over({}, text, { ...programRuntime, inlineLimit: name => name === 'f' ? 0 : 1_000_000 })))
         assert(p.includes('fn bracket.body.f(p0: any) -> any =\n    #o0(p0)'))
         assert(!p.includes('fn bracket.body.g(p0: any) -> any =\n    #o0(p0)'))
         // `g` as an earlier lowering made it, here the identity, and `f` lowered again.
@@ -77,16 +79,16 @@ export const h = a => {
 }`))
         /** @type {(limitOf: (name: string) => number, reuse?: (name: string) => Fn | undefined) => _Made} */
         const lowered = (limitOf, reuse) => assertOk(lowerMade({}, { ...programRuntime, inlineLimit: limitOf, ...(reuse === undefined ? {} : { reuse }) })(fast, imports))
-        const first = lowered(() => 1000000)
+        const first = lowered(() => 1_000_000)
         /** @type {(name: string) => Fn | undefined} */
         const earlier = name => first.made.find(([k]) => k === name)?.[1]
         assert(first.made.length > 3)
-        assertEq(print(lowered(() => 1000000, earlier).module), print(first.module))
+        assertEq(print(lowered(() => 1_000_000, earlier).module), print(first.module))
         for (const name of ['f', 'g', 'h']) {
             /** @type {(n: string) => number} */
-            const limitOf = n => n === name ? 0 : 1000000
+            const limitOf = n => n === name ? 0 : 1_000_000
             const kept = lowered(limitOf, n => n === name ? undefined : earlier(n))
             assertEq(print(kept.module), print(lowered(limitOf).module))
         }
     },
-}
+})
