@@ -26,13 +26,9 @@ a instanceof (Array)   // the same: a instanceof Array
 Any other right operand, such as `Map`, an access, a literal or a function, is
 refused at the operator.
 
-`Object` and `Function` are not admitted and never will be. Write these
-instead:
-
-| Instead of | Write |
-|------------|-------|
-| `x instanceof Object` | `typeof x === "object"` |
-| `x instanceof Function` | `typeof x === "function"` |
+`Object` and `Function` are not admitted and never will be:
+`typeof x === "object"` and `typeof x === "function"` are the spellings for
+those.
 
 If more types are added, such as `Set` or `RegExp`, each is one more name on the
 right, once the language can build one.

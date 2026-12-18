@@ -91,7 +91,7 @@ The comma is the one operator that detaches a receiver.
 
 | Source | Reading |
 |--------|---------|
-| `(o.m)(a)` | the method call `o.m(a)` is ([grouping](../grouping/README.md)) |
+| `(o.m)(a)` | the same as the method call `o.m(a)` ([grouping](../grouping/README.md)) |
 | `(0, o.m)(a)` | reads `o.m` and calls the function it holds as a plain one |
 
 That is JavaScript's detached call. A function of this language uses no `this`,
