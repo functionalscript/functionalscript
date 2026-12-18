@@ -1870,11 +1870,6 @@ const lowerAvoiding = (signatures, runtime, avoided) => ({ statements, exit }, i
         .map(([b, f], k) => /** @type {const} */ ([`#o${k}`, f, untyped(f), b]))
         .filter(([key]) => !avoided.includes(key))
     const limitOf = typeof limit === 'number' ? () => limit : limit
-    // A body that checks only with the types of its arguments, which `any` alone loses (such as `Math.sqrt(x)`), stays
-    // inlined: lower again without its IR function. Its lowering never refuses what its inlined body takes, which the
-    // call lowers first.
-    /** @type {(key: string) => Result<_Made, string>} */
-    const again = key => lowerAvoiding(signatures, runtime, [...avoided, key])({ statements, exit }, imports)
     const outline = limitOf === undefined ? {} : { outline: { limitOf, nameOf: /** @type {(f: FastFunction) => string | null} */ (f => outlines.find(([, g]) => g === f)?.[0] ?? null) } }
     const tops = [...lowered.map(([, f]) => f), ...unexported]
     // A program makes its functions of FAST as values, each of its lifted code.
@@ -1977,27 +1972,34 @@ const lowerAvoiding = (signatures, runtime, avoided) => ({ statements, exit }, i
     const types = [...sharedTypes, ...typesOf(done)]
     // The checker's view for every term that the functions' lowering types.
     const context = { ...ir, constants: types, prepared: prepare(ir.functions, ir.imports, types, modular) }
-    // D1's relaxed decisions first, which keep more products; a unit that the lowering refuses so takes the strict ones,
-    // and one that refuses those the rules without D1, which D1 only adds objects to: an object that another unit's
-    // context asks of a literal may take a type away from this unit's (a field's f64 read as `any`).
+    // D1's relaxed decisions first, which keep more products; a unit that the lowering refuses so takes the strict ones.
     const relaxedContext = represented === null ? context : { ...context, represent: represented.relaxed }
-    const legacyContext = represented === null ? context : { ...context, represent: noObjects }
-    /** @type {(lowering: (c: typeof context) => Result<readonly [string, Fn], string>) => Result<readonly [string, Fn], string>} */
-    const firstOk = lowering => {
+    /** @type {(key: string, lowering: (c: typeof context) => Result<readonly [string, Fn], string>) => Result<readonly [string, Fn], string>} */
+    const firstOk = (key, lowering) => {
+        if (avoided.includes(key)) { return lowering({ ...context, represent: noObjects }) }
         const r = lowering(relaxedContext)
-        if (r[0] === 'ok') { return r }
-        const s = lowering(context)
-        return s[0] === 'ok' ? s : lowering(legacyContext)
+        return r[0] === 'ok' ? r : lowering(context)
+    }
+    // A body that lowers or checks only with the types of its arguments, which `any` alone loses (such as
+    // `[Math.sqrt(x)]`), stays inlined: lower again without the IR function that the refusal names.
+    // A unit that D1's decisions refuse takes the rules without D1, which D1 only adds objects to: an object
+    // that another unit's context asks of a literal may take a type away from this unit's (a field's f64 read as `any`).
+    /** @type {(refusal: string, otherwise: () => Result<_Made, string>) => Result<_Made, string>} */
+    const blamed = (refusal, otherwise) => {
+        const key = withoutBracketBody(refusal).split(':')[0]
+        const again = () => lowerAvoiding(signatures, runtime, [...avoided, key])({ statements, exit }, imports)
+        if (outlines.some(([k]) => k === key)) { return again() }
+        return represented !== null && !avoided.includes(key) && [...lowered, ...helpers].some(([k]) => k === key) ? again() : otherwise()
     }
     /** A function that an earlier lowering made, where `reuse` keeps it, else lowered again. @type {(name: string, again: () => Result<readonly [string, Fn], string>) => Result<readonly [string, Fn], string>} */
     const reused = (name, again) => {
         const earlier = runtime?.reuse?.(name)
         return earlier === undefined ? again() : ok([name, earlier])
     }
-    const functions = okList(lowered.map(([key, f, s]) => reused(key, () => firstOk(c => lowerFn(c, capture)([key, f, s])))))
-    if (functions[0] === 'error') { return functions }
+    const functions = okList(lowered.map(([key, f, s]) => reused(key, () => firstOk(key, c => lowerFn(c, capture)([key, f, s])))))
+    if (functions[0] === 'error') { return blamed(functions[1], () => functions) }
     /** @type {(entry: readonly [FastFunction, _Closure]) => Result<readonly [string, Fn], string>} */
-    const lowerOne = entry => reused(entry[1].code, () => firstOk(c => lowerClosure(c, moduleIn(done))(entry)))
+    const lowerOne = entry => reused(entry[1].code, () => firstOk(entry[1].code, c => lowerClosure(c, moduleIn(done))(entry)))
     const candidates = [...sharedConstants, ...helperConstants, ...done.flatMap(([, r]) => r[0] === 'ok' ? [r[1]] : [])]
     // The constants that the functions read keep the code of the closures that they make, whose code may read more,
     // and the functions of the module that call themselves are lowered once something reached calls them.
@@ -2011,8 +2013,8 @@ const lowerAvoiding = (signatures, runtime, avoided) => ({ statements, exit }, i
         const reached = [...functions[1], ...before, ...made]
         const [kept] = candidates.reduceRight(keep, [[], reached.flatMap(([, f]) => reads(f.body))])
         const used = [...reached.flatMap(([, f]) => uses(f.body)), ...kept.flatMap(([, c]) => uses(c.value))]
-        const wanted = okList([...helpers, ...outlines].filter(([k]) => used.includes(k) && !before.some(([h]) => h === k)).map(([key, f, s]) => reused(key, () => firstOk(c => lowerFn(c, capture)([key, f, s])))))
-        if (wanted[0] === 'error') { return wanted }
+        const wanted = okList([...helpers, ...outlines].filter(([k]) => used.includes(k) && !before.some(([h]) => h === k)).map(([key, f, s]) => reused(key, () => firstOk(key, c => lowerFn(c, capture)([key, f, s])))))
+        if (wanted[0] === 'error') { return blamed(wanted[1], () => wanted) }
         const next = madeClosures(lowerOne, closures, used, made)
         if (next[0] === 'error') { return next }
         growing = next[1].length > made.length || wanted[1].length > 0
@@ -2036,8 +2038,7 @@ const lowerAvoiding = (signatures, runtime, avoided) => ({ statements, exit }, i
     const linked = okThen(linkProgram)(compose(components(runtime)))
     // linkBrackets moves export bodies to `bracket.body.*`; refuse under the export's own name.
     if (linked[0] === 'ok') { return ok({ module: linked[1], made: everything, ...(represented === null ? {} : { d1: represented.stats }) }) }
-    const blamed = linked[1].split(':')[0]
-    return outlines.some(([key]) => key === blamed) ? again(blamed) : error(withoutBracketBody(linked[1]))
+    return blamed(linked[1], () => error(withoutBracketBody(linked[1])))
 }
 
 /**
