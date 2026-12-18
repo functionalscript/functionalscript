@@ -9,9 +9,9 @@
 
 ### What Is Refused
 
-Each key below is valid JavaScript, and FunctionalScript refuses it by design.
 Anything else in the brackets is a compilation error,
-`computed key is not Number(...)`, at the token it begins with:
+`computed key is not Number(...)`, at the token it begins with. Each of these
+is valid JavaScript, refused here by design:
 
 | Source | Write instead |
 |--------|---------------|
