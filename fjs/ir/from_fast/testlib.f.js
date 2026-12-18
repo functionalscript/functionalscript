@@ -23,7 +23,7 @@ import { parse } from '../../compiler/transpiler/module.f.js'
 import { toFast } from '../../edag/to_fast/module.f.js'
 import { any, array, container } from '../l0/module.f.js'
 import { bool, f64, i, int, only, signature, u } from '../module.f.js'
-import { caseIgnorable, cased, lowerRuns, lowerSpecialMaps, lowerSpecialPoints, upperRuns, upperSpecialMaps, upperSpecialPoints } from '../../wasm/runtime/l1/case/module.f.js'
+import { caseIgnorable, cased, lowerRuns, lowerSpecialMaps, lowerSpecialPoints, upperRuns, upperSpecialMaps, upperSpecialPoints } from '../../wasm/runtime/l1/case/gen.module.f.js'
 
 /**
  * The normalized FAST of a module's text and its imports: parsed, lowered
@@ -50,7 +50,7 @@ export const runtime = { l0: '../l0/module.f.js', native: './native/module.f.js'
 export const stringsRuntime = { l0: '../../wasm/runtime/l0/module.f.js', native: '../../wasm/runtime/l1/native/module.f.js' }
 
 /**
- * L1's [case tables](../../wasm/runtime/l1/case/module.f.js), each by its
+ * L1's [case tables](../../wasm/runtime/l1/case/gen.module.f.js), each by its
  * name as the FAST of its array literal of rows, as the runtime gives them
  * to the lowering.
  *
@@ -70,7 +70,7 @@ export const caseTables = /** @type {const} */ ([
  *
  * @type {(table: readonly (readonly [string, string])[]) => { readonly l0: string, readonly native: string, readonly errors: { readonly specifier: string, readonly table: readonly (readonly [string, string])[] }, readonly tables: { readonly specifier: string, readonly table: _Tables } }}
  */
-export const l1Runtime = table => ({ ...runtime, errors: { specifier: './error/module.f.js', table }, tables: { specifier: './case/module.f.js', table: caseTables } })
+export const l1Runtime = table => ({ ...runtime, errors: { specifier: './error/module.f.js', table }, tables: { specifier: './case/gen.module.f.js', table: caseTables } })
 
 /**
  * The runtime that `throws.f.js` is lowered over: that of `strings.f.js`,

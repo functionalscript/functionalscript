@@ -47,7 +47,7 @@ import {
     numberShiftLeft, numberShiftRight, numberSqrt, numberToBigInt, stringParseBigInt, numberToString, numberUnsignedShiftRight, numberXor, stringToNumber,
 } from './native/module.f.js'
 import { error } from './error/module.f.js'
-import { caseIgnorable, cased, lowerRuns, lowerSpecialMaps, lowerSpecialPoints, upperRuns, upperSpecialMaps, upperSpecialPoints } from './case/module.f.js'
+import { caseIgnorable, cased, lowerRuns, lowerSpecialMaps, lowerSpecialPoints, upperRuns, upperSpecialMaps, upperSpecialPoints } from './case/gen.module.f.js'
 
 /** The answer of `typeof` for each kind tag, in tag order. */
 const typeNames = /** @type {const} */ (['undefined', 'object', 'boolean', 'number', 'string', 'bigint', 'object', 'object', 'function'])
@@ -2513,7 +2513,7 @@ export const toWellFormedMethod = (o, args) => {
 }
 
 /**
- * The item `i` of a table of the [case tables](./case/module.f.js), whose
+ * The item `i` of a table of the [case tables](./case/gen.module.f.js), whose
  * items are in rows of 64.
  *
  * @type {(xs: readonly (readonly unknown[])[], i: number) => unknown}
@@ -2560,7 +2560,7 @@ const inRanges = (xs, c) => {
 
 /**
  * The code point `c` mapped by the runs `runs` of the
- * [case tables](./case/module.f.js), each `start, end, delta, step`: `c`
+ * [case tables](./case/gen.module.f.js), each `start, end, delta, step`: `c`
  * itself where no run holds it.
  *
  * @type {(runs: readonly (readonly number[])[], c: number) => number}
@@ -2642,7 +2642,7 @@ const caseAt = (s, i, lower) => {
 
 /**
  * `o.toUpperCase()`: for a string, each code point in upper case, with the
- * maps of [Unicode](./case/module.f.js) to more than one code point, as
+ * maps of [Unicode](./case/gen.module.f.js) to more than one code point, as
  * [`String.prototype.toUpperCase`](https://tc39.es/ecma262/#sec-string.prototype.touppercase)
  * answers; for any other kind, the call of its own member `toUpperCase`.
  *

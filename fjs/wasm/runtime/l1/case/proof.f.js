@@ -1,5 +1,5 @@
 import { assert } from '../../../../asserts/module.f.js'
-import { caseIgnorable, cased, lowerRuns, lowerSpecialMaps, lowerSpecialPoints, upperRuns, upperSpecialMaps, upperSpecialPoints } from './module.f.js'
+import { caseIgnorable, cased, lowerRuns, lowerSpecialMaps, lowerSpecialPoints, upperRuns, upperSpecialMaps, upperSpecialPoints } from './gen.module.f.js'
 
 /** @type {(xs: readonly number[]) => boolean} */
 const ascending = xs => xs.slice(1).every((x, i) => (xs.at(i) ?? x) < x)
