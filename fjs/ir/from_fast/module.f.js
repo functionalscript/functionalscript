@@ -200,7 +200,7 @@ import { show } from '../print/module.f.js'
 import { fromUnitTerm, localOf, paramsOf, tags, viewFunctions, viewTerm } from './view/module.f.js'
 import { lengthOf, logicalChoice } from '../../js/ast/module.f.js'
 import { closuresOf, member } from './group/module.f.js'
-import { aligned, binary, bind, bindAll, boxes, breaks, calleeOf, calling, comparable, completes, condition, count, exitTerm, firstCast, framedRecord, holding, indexed, isTransfer, left, local, loopTerm, loose, meaning, nameOf, narrow, objectOfRecord, pickedOf, readsLocal, recordsIn, same, sameTerm, sequence, spreadRecords, unary, unwrapped, viaL1, yieldsNone } from './flow/module.f.js'
+import { aligned, anyOf, binary, bind, bindAll, boxedParts, boxes, breaks, calleeOf, calling, comparable, completes, condition, count, exitTerm, firstCast, framedRecord, holding, indexed, isTransfer, left, local, loopTerm, loose, meaning, nameOf, narrow, objectOfRecord, pickedOf, readsLocal, recordsIn, same, sameTerm, sequence, spreadBy, spreadObject, spreadRecords, unary, unwrapped, viaL1, yieldsNone } from './flow/module.f.js'
 
 /** The static functions that are operators of the IR. @type {(id: string) => OpName | null} */
 const staticOp = id => id === 'Math.sqrt' ? 'sqrt' : id === 'Math.abs' ? 'abs' : null
@@ -235,14 +235,6 @@ const boundStaticOf = v => v instanceof Array && v.length === 1 && boundStatics.
 
 /** The operator of the IR that a value is, where it is a static function that is one. @type {(v: Value) => OpName | null} */
 const staticOf = v => v instanceof Array && v.length === 1 ? staticOp(v[0]) : null
-
-/**
- * A term of type `t` boxed as a value of `any`: as `asAny` boxes it, and in
- * a program a record of pure fields as the object that the literal is.
- *
- * @type {(scope: _Scope, t: Type, x: Term) => Term | null}
- */
-const anyOf = (scope, t, x) => asAny(t, x) ?? (t[0] === 'product' && linking(scope) ? objectOfRecord(scope, x) : null)
 
 /**
  * An `if` of the condition `c` whose arms are the terms that `a` and `b`
@@ -681,39 +673,6 @@ const record = (lowerValue, scope, entries) => {
 // spread
 
 /**
- * L1's `name` of a value of `any`, or of a float or a boolean boxed as one,
- * as a program spreads it: `toIterable`, the array of what `...v` gives in
- * an array or the arguments of a call, and `objectSpread`, the object of
- * what it copies into an object, cast to one.
- *
- * @type {(name: 'toIterable' | 'objectSpread') => (s: _Scope, x: Term) => Result<Term, string>}
- */
-const spreadBy = name => (s, x) => {
-    const f = l1Of(s, name)
-    if (f === null) { return refuse(s)(`a spread uses L1's ${name}, which the program does not link`) }
-    const t = typeOf(s.ir)(x)
-    if (t[0] === 'error') { return t }
-    const y = asAny(t[1], x)
-    if (y === null) { return refuse(s)(`a spread of ${show(t[1])} is not in this slice`) }
-    const made = call('self', f, [y])
-    return ok(name === 'toIterable' ? made : cast(object, made, 'object', o => o))
-}
-
-/**
- * Each item of a part that stands alone boxed as a value of `any`, as an
- * item of an array or an argument of a call is, or why one is not.
- *
- * @type {(s: _Scope, parts: readonly _Part[], what: string) => Result<readonly _Part[], string>}
- */
-const boxedParts = (s, parts, what) => okList(parts.map(([many, x], k) => {
-    if (many) { return ok(/** @type {_Part} */ ([many, x])) }
-    const t = typeOf(s.ir)(x)
-    if (t[0] === 'error') { return t }
-    const y = anyOf(s, t[1], x)
-    return y === null ? refuse(s)(`${what} is a value of any, and part ${k} is ${show(t[1])}`) : ok(/** @type {_Part} */ ([false, y]))
-}))
-
-/**
  * An array of parts, one or more of them spread, as a program builds one:
  * L1's `toIterable` of each spread, then the builder of each part, in
  * their order, an item by `push` and a spread by one `push_all`, labelled
@@ -728,26 +687,6 @@ const spreadArray = (lowerValue, scope, items, what) => settledParts(lowerValue,
     return boxed[0] === 'error' ? boxed : ok(arrayBuilt(arrayBuilderOf(s.ir.imports), `S${s.depth}`, boxed[1]))
 })
 
-/**
- * An object of entries, one or more of them spread, as a program builds
- * one: L1's `objectSpread` of each spread, then Containers' builder of
- * each name and its value, and of each key and value of each spread
- * object, in their order, labelled `S` and the depth. A repeated key keeps
- * its first place and its last value, as `seal` does.
- *
- * @type {(lowerValue: _LowerValue, scope: _Scope, entries: readonly Entry<Value>[]) => Result<Term, string>}
- */
-const spreadObject = (lowerValue, scope, entries) => {
-    if (entries.some(e => e[0] !== '...' && nameOf(e) === null)) { return refuse(scope)('an entry of an object that is not a name and its value is not in this slice') }
-    /** @type {readonly Item<Value>[]} */
-    const items = entries.map(e => e[0] === '...' ? e : e[2])
-    // The name of each entry that is no spread, at its place.
-    const names = entries.map(e => nameOf(e) ?? '')
-    return settledParts(lowerValue, scope, items, spreadBy('objectSpread'), (s, parts) => {
-        const boxed = boxedParts(s, parts, 'a value of an object')
-        return boxed[0] === 'error' ? boxed : ok(objectBuilt(objectBuilderOf(s.ir.imports), `S${s.depth}`, boxed[1], names))
-    })
-}
 
 /**
  * An object literal built by Containers: each name:value as a
@@ -810,6 +749,8 @@ const objectLiteral = (lowerValue, scope, entries) => {
         if (plain !== null) { return objectLiteral(lowerValue, scope, plain) }
         return linking(scope) ? spreadObject(lowerValue, scope, entries) : refuse(scope)('a spread in an object literal is not in this slice')
     }
+    // A computed key: a program builds the object, reading each key before its value.
+    if (linking(scope) && entries.some(e => nameOf(e) === null)) { return spreadObject(lowerValue, scope, entries) }
     if (!scope.ir.imports.some(([k]) => k === 'Containers')) { return record(lowerValue, scope, entries) }
     return objectOf(lowerValue, scope, entries)
 }

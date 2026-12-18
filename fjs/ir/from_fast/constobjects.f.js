@@ -86,6 +86,15 @@ const digits = /** @type {const} */ ({ 0: '0', onenine: ['1', '9'] })
 /** Objects whose keys are numbers: each names its property as JavaScript writes the number. @type {(x: any) => unknown} */
 export const numberKeyed = x => [digits, { 1: x, 2.5: [x], n: 3 }]
 
+/** Objects of computed keys, among names and a spread: each key is its value's string. @type {(k: any, v: any) => unknown} */
+export const computedKeys = (k, v) => typeof k === 'function' ? 0 : [{ [k]: v, b: 2 }, { id: 1, ...v, [k]: [v] }, { ...{ a: 1 }, [k]: 2 }]
+
+/** A computed key is read, and made a key, before its value. @type {(a: any, b: any) => unknown} */
+export const keyBeforeValue = (a, b) => ({ [/** @type {any} */ (BigInt(a))]: b.y })
+
+/** A computed key that is an array index comes first too, as JavaScript lists it. @type {(k: any, v: any) => unknown} */
+export const indexComputed = (k, v) => typeof k === 'function' ? 0 : [Object.keys({ a: 1, [k]: 2 }), Object.keys({ b: v, [k]: 1, 5: 2 }), Object.keys({ z: v, [String(3)]: 1 })]
+
 /** Array indexes among an object's keys come first, in their order, however the object is built. @type {(x: any) => unknown} */
 export const indexKeysFirst = x => [
     Object.keys({ a: x, '0': 2, b: [x], 10: 1, 2: 3, '01': 4, 4294967295: 5, 4294967294: 6 }),
