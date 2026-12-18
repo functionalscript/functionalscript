@@ -22,6 +22,7 @@
 /** The thrown values by NaNVM constructor name, in camel case. */
 export const error = /** @type {const} */ ({
     unexpectedType: 'TypeError: unexpected type',
+    invalidComparisonFunction: 'TypeError: The comparison function must be either a function or undefined',
     nullishToObject: 'TypeError: Cannot convert undefined or null to object',
     bigintToNumber: 'TypeError: Cannot convert a BigInt value to a number',
     cannotConvertToPrimitive: 'TypeError: Cannot convert to primitive value',

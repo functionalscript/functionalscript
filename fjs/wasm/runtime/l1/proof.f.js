@@ -4,7 +4,7 @@ import {
     at, charCodeAt, entry as l1Entry, every, filter,
     mapMethod, flatMapMethod, someMethod, findMethod, findIndexMethod, findLastMethod, findLastIndexMethod, reduceMethod, reduceRightMethod,
     includesMethod, indexOfMethod, lastIndexOfMethod, sliceMethod, concatMethod, joinMethod, flatMethod, withMethod, toReversedMethod, toSplicedMethod,
-    charAtMethod, codePointAtMethod, substringMethod, startsWithMethod, endsWithMethod,
+    charAtMethod, codePointAtMethod, substringMethod, startsWithMethod, endsWithMethod, toSortedMethod,
     replaceMethod, replaceAllMethod, splitMethod, repeatMethod, padStartMethod, padEndMethod, trimMethod, trimStartMethod, trimEndMethod,
     isWellFormedMethod, toWellFormedMethod, toUpperCaseMethod, toLowerCaseMethod, toFixedMethod, toExponentialMethod, toPrecisionMethod, toStringMethod,
     hasEntry as l1HasEntry, inOperator, refMapRead, refMapWrite, requireObjectCoercible,
@@ -147,7 +147,7 @@ const reads = [
 /** An object whose own members of L1's method names each answer the arguments as passed. */
 const ownReads = /** @type {const} */ ({
     includes: all, indexOf: all, lastIndexOf: all, slice: all, concat: all, join: all, flat: all, with: all, toReversed: all, toSpliced: all,
-    charAt: all, codePointAt: all, substring: all, startsWith: all, endsWith: all,
+    charAt: all, codePointAt: all, substring: all, startsWith: all, endsWith: all, toSorted: all,
     replace: all, replaceAll: all, split: all, repeat: all, padStart: all, padEnd: all, trim: all, trimStart: all, trimEnd: all,
     isWellFormed: all, toWellFormed: all, toUpperCase: all, toLowerCase: all,
     toFixed: all, toExponential: all, toPrecision: all,
@@ -307,6 +307,18 @@ const builds = [
     ['toLowerCase', toLowerCaseMethod, o => o.toLowerCase(), [[]]],
 ]
 
+/** Items of every kind that `toSorted` orders. @type {readonly unknown[]} */
+const sortMixed = [3, undefined, 1, 'b', 'a', [2], 10, 2, undefined, -0, 0, null, 'B', '\u{1F600}', '\uffff', true]
+/** Numbers that `toSorted` orders. @type {readonly number[]} */
+const sortNumbers = [5, 4, 3, 2, 1, 0, -1, 9, 8, 7, 6, 5, 4, 3, 2, 1, 1.5, -Infinity, Infinity]
+/** Comparisons of any items, and none. @type {readonly (((x: any, y: any) => unknown) | undefined)[]} */
+const anyComparisons = [undefined, () => 0, () => NaN, (x, y) => String(x).length - String(y).length]
+/** Comparisons of numbers. @type {readonly ((x: any, y: any) => unknown)[]} */
+const numericComparisons = [(x, y) => x - y, (x, y) => y - x, (x, y) => x < y ? -1 : x > y ? 1 : 0, (x, y) => String(y - x)]
+/** Pairs whose sort shows stability: equal by the first item. @type {readonly unknown[]} */
+const sortPairs = [[2, 'a'], [1, 'b'], [2, 'c'], [1, 'd'], [0, 'e'], [2, 'f'], [1, 'g']]
+/** Compares two pairs by their first items. @type {(x: any, y: any) => number} */
+const byFirst = (x, y) => x[0] - y[0]
 /** An item whose string throws. */
 const throwingString = /** @type {const} */ ({ toString: () => { throw 'boom' } })
 
@@ -667,6 +679,20 @@ export const proof = {
             assertStructurallySame(method(ownReads, [1, undefined]), [1, undefined])
         }
         assertStructurallySame(withMethod(ownReads, []), [])
+        assertStructurallySame(toSortedMethod(ownReads, [1, undefined]), [1, undefined])
+    },
+    // `toSorted`: by strings, by consistent comparisons (an inconsistent one sorts as the engine likes), stable, `undefined` last, against JavaScript's.
+    toSorted: () => {
+        for (const [a, cs] of /** @type {const} */ ([[[], anyComparisons], [[1], anyComparisons], [[undefined], anyComparisons], [sortMixed, anyComparisons], [sortNumbers, [...anyComparisons, ...numericComparisons]]])) {
+            for (const c of cs) {
+                assertStructurallySame(toSortedMethod(a, c === undefined ? [] : [c]), a.toSorted(/** @type {any} */ (c)))
+                assertStructurallySame(toSortedMethod(a, [c]), a.toSorted(/** @type {any} */ (c)))
+            }
+        }
+        assertStructurallySame(toSortedMethod(sortPairs, [byFirst]), sortPairs.toSorted(byFirst))
+        // A lone item is not made a string, as nothing compares it (NaNVM's `a_lone_element_is_not_converted`).
+        assertStructurallySame(toSortedMethod([throwingString], []), [throwingString])
+        assertStructurallySame(toSortedMethod([undefined, throwingString], []), [throwingString, undefined])
     },
     // The string members that build a string (G5), against JavaScript's, and an object's own member of each called.
     stringBuilds: () => {
@@ -877,6 +903,9 @@ export const proof = {
         replaceThrows: () => { replaceAllMethod('aa', ['a', () => { throw 'r' }]) },
         splitBigint: () => { splitMethod('a', ['a', 1n]) },
         trimArray: () => { trimMethod([], []) },
+        toSortedComparison: () => { toSortedMethod([], [1]) },
+        toSortedThrows: () => { toSortedMethod([1, 2], [() => { throw 'c' }]) },
+        toSortedStrings: () => { toSortedMethod([throwingString, throwingString], []) },
         entryUndefined: () => { l1Entry(undefined, 'a') },
         refMapKey: () => { refMapWrite(undefined, 1, 'a') },
         objectKeysNull: () => { objectKeys(null) },
