@@ -2187,14 +2187,9 @@ export const check = m => {
 }
 
 /**
- * The checker's view of a module's functions, imports and constants, and
- * why they do not hold together, or `null`: what each producer's scope
- * over the same three would make again ({@link Scope}'s `prepared`).
- * A `base` made of the same arrays is the answer; one made of the same
- * functions and imports (the same arrays, which no one changes) gives its
- * view of those two and why they do not hold together, and only the
- * constants' view is made again, since only interfaces and signatures
- * decide that why.
+ * The checker's view of a module ({@link Prepared}). A `base` of the same
+ * functions and imports keeps its view of them and why; only the
+ * constants' view is made again.
  *
  * @type {(functions: Scope['functions'], imports: Scope['imports'], constants?: Scope['constants'], base?: Prepared) => Prepared}
  */
@@ -2203,7 +2198,7 @@ export const prepare = (functions, imports, constants, base) => {
         return base.of[2] === constants ? base
             : { of: [functions, imports, constants], functions: base.functions, imports: base.imports, constants: fromEntries(constants ?? []), why: base.why }
     }
-    const maps = { functions: fromEntries(functions), imports: fromEntries(imports), constants: fromEntries(constants ?? []) }
+    const maps = /** @type {const} */ ({ functions: fromEntries(functions), imports: fromEntries(imports), constants: fromEntries(constants ?? []) })
     /** @type {_Env} */
     const env = { name: '', locals: empty, labels: empty, ...maps, own: null, owned: false, body: false, slot: null, extractsCodeUnits: false }
     return { of: [functions, imports, constants], ...maps, why: unmodular(env, imports, functions, imports) }

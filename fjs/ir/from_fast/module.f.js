@@ -1796,9 +1796,12 @@ const nameHostOk = okThen(/** @type {(p: Module) => Result<Module, string>} */ (
  * those that the functions read, themselves or through the constants that
  * they read, in their order.
  *
- * @type {(signatures: Readonly<Record<string, Signature>>, runtime?: _LowerRuntime) => (fast: Block, imports?: readonly AstImport[]) => Result<_Made, string>}
+ * `avoided` names the IR functions of `#o` that a lowering before this one
+ * could not make, of `any` alone: each call of one keeps its body inlined.
+ *
+ * @type {(signatures: Readonly<Record<string, Signature>>, runtime: _LowerRuntime, avoided: readonly string[]) => (fast: Block, imports?: readonly AstImport[]) => Result<_Made, string>}
  */
-export const lowerMade = (signatures, runtime = null) => ({ statements, exit }, imports = []) => {
+const lowerAvoiding = (signatures, runtime, avoided) => ({ statements, exit }, imports = []) => {
     const table = Object.entries(signatures)
     const exports = exit[0] === 'yield' && exit[1].length === 1 ? exit[1][0] : null
     if (!(exports instanceof Array) || exports[0] !== 'object') { return error('a module that yields no object of exports is not in this slice') }
@@ -1862,7 +1865,13 @@ export const lowerMade = (signatures, runtime = null) => ({ statements, exit }, 
     const outlines = limit === undefined ? [] : defined
         .flatMap(([b, g]) => g[0] === 'function' && g[1].self === null && g[1].rest === null && g[1].group === undefined && !own.some(([, , , x]) => x === b) ? [/** @type {const} */ ([b, g[1]])] : [])
         .map(([b, f], k) => /** @type {const} */ ([`#o${k}`, f, untyped(f), b]))
+        .filter(([key]) => !avoided.includes(key))
     const limitOf = typeof limit === 'number' ? () => limit : limit
+    // A body that checks only with the types of its arguments, which `any` alone loses (such as `Math.sqrt(x)`), stays
+    // inlined: lower again without its IR function. Its lowering never refuses what its inlined body takes, which the
+    // call lowers first.
+    /** @type {(key: string) => Result<_Made, string>} */
+    const again = key => lowerAvoiding(signatures, runtime, [...avoided, key])({ statements, exit }, imports)
     const outline = limitOf === undefined ? {} : { outline: { limitOf, nameOf: /** @type {(f: FastFunction) => string | null} */ (f => outlines.find(([, g]) => g === f)?.[0] ?? null) } }
     const tops = [...lowered.map(([, f]) => f), ...unexported]
     // A program makes its functions of FAST as values, each of its lifted code.
@@ -1955,11 +1964,13 @@ export const lowerMade = (signatures, runtime = null) => ({ statements, exit }, 
     const modular = prepare(ir.functions, ir.imports, [])
     /** The constants that the lowering made, and the next, which reads those. @type {(done: readonly _Lowered[], definition: readonly [BindingId, Value], k: number) => readonly _Lowered[]} */
     const addConstant = (done, [b, v], k) => {
+        /** @type {_Context['constants']} */
         const constants = [...sharedTypes, ...typesOf(done)]
         return [...done, [b, lowerConstant({ ...ir, constants, prepared: prepare(ir.functions, ir.imports, constants, modular) }, captureIn(done), importOf)(`#c${k}`, v)]]
     }
     const done = defined.flatMap(([b, g]) => g[0] === 'constant' ? [/** @type {const} */ ([b, g[1]])] : []).reduce(addConstant, [])
     const capture = captureIn(done)
+    /** @type {_Context['constants']} */
     const types = [...sharedTypes, ...typesOf(done)]
     // The checker's view for every term that the functions' lowering types.
     const context = { ...ir, constants: types, prepared: prepare(ir.functions, ir.imports, types, modular) }
@@ -2009,8 +2020,17 @@ export const lowerMade = (signatures, runtime = null) => ({ statements, exit }, 
     const linkProgram = selected => nameHostOk(okThen(inlineHinted)(okThen(guardLate)(okThen(linkBrackets)(okThen(linkHeap(selected.heap))(okThen(linkString(selected.string))(okThen(linkAny(selected.any))(okThen(p => rootConstants(p, irArrays))(mapOk(x => literals(records('l1.get')(x)))(link(l1)(m))))))))))
     const linked = okThen(linkProgram)(compose(components(runtime)))
     // linkBrackets moves export bodies to `bracket.body.*`; refuse under the export's own name.
-    return linked[0] === 'error' ? error(withoutBracketBody(linked[1])) : ok({ module: linked[1], made: everything, ...(represented === null ? {} : { d1: represented.stats }) })
+    if (linked[0] === 'ok') { return ok({ module: linked[1], made: everything, ...(represented === null ? {} : { d1: represented.stats }) }) }
+    const blamed = linked[1].split(':')[0]
+    return outlines.some(([key]) => key === blamed) ? again(blamed) : error(withoutBracketBody(linked[1]))
 }
+
+/**
+ * {@link lowerAvoiding} with no IR function of `#o` avoided.
+ *
+ * @type {(signatures: Readonly<Record<string, Signature>>, runtime?: _LowerRuntime) => (fast: Block, imports?: readonly AstImport[]) => Result<_Made, string>}
+ */
+export const lowerMade = (signatures, runtime = null) => lowerAvoiding(signatures, runtime, [])
 
 /**
  * The module that {@link lowerMade} makes.
