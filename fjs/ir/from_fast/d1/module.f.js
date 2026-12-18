@@ -37,10 +37,10 @@ import { union as sortedUnion } from '../../../types/sorted_set/module.f.js'
 import { cmp } from '../../../types/string/module.f.js'
 import { empty as emptyRefMap } from '../../../types/ref_map/module.f.js'
 
-/** The value that stands for everything the analysis does not know: no site ever justifies a product through it. */
+/** The value that stands for everything the analysis does not know: no site ever justifies a product through it. @type {string} */
 export const top = '⊤'
 
-/** The node of every value that is not a site: a primitive, an unknown call's result, a parameter given by the host. */
+/** The node of every value that is not a site: a primitive, an unknown call's result, a parameter given by the host. @type {string} */
 export const otherNode = '#other'
 
 /** The key of a function of FAST, stable over runs: its target, and its member in a group. @type {(f: FastFunction) => string} */
@@ -704,7 +704,7 @@ export const solve = (facts, budget) => {
 
 /** @typedef {readonly [string, Reason, string, string]} Found A site that must be an object, why, where, and what that is. */
 
-/** How deep `compatible` follows the fields that hold sites: a deeper nest is incompatible. */
+/** How deep `compatible` follows the fields that hold sites: a deeper nest is incompatible. @type {number} */
 const nestLimit = 4
 
 
@@ -867,10 +867,10 @@ export const pathTo = (solved, site, node) => {
     return path
 }
 
-/** The default length of the call strings: one inlined call (k = 1). */
+/** The default length of the call strings: one inlined call (k = 1). @type {number} */
 export const defaultDepth = 1
 
-/** The default number of steps that the solver may take before every literal of the module is made an object. */
+/** The default number of steps that the solver may take before every literal of the module is made an object. @type {number} */
 export const defaultBudget = 50_000_000
 
 /**
