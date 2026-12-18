@@ -319,7 +319,7 @@ export const l1Methods = {
  * which a program lowers `o.name(...)` to: the receiver and the array of
  * the arguments as the call passed them, each a value of `any`.
  *
- * @type {Readonly<Record<string, Signature>>}
+ * @type {StringMap<Signature>}
  */
 export const l1Members = Object.fromEntries([
     'map', 'flatMap', 'some', 'find', 'findIndex', 'findLast', 'findLastIndex', 'reduce', 'reduceRight',
