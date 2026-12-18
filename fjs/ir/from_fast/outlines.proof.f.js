@@ -42,8 +42,12 @@ export const proof = /** @type {const} */ ({
         // A body that answers what no value of `any` holds stays inlined too; a record of values that `any` holds does not.
         assert(!bounded('const h = x => ({ n: 1n })\nexport const f = a => h(a).n === 1n', 0).includes('#o'))
         assert(bounded('const h = x => ({ n: x, m: [x] })\nexport const f = a => h(a).m', 0).includes('#o0(p0)'))
-        // A body that lowers only with its arguments' own types, not of `any` alone, stays inlined (lowered again).
-        assert(!bounded('const h = x => Math.sqrt(x)\nexport const f = a => h(2)', 0).includes('#o'))
+        // A body that lowers only with its arguments' own types, not of `any` alone, stays inlined (lowered again without its IR function).
+        assert(!bounded('const h = x => [Math.sqrt(x)]\nexport const f = a => h(2)', 0).includes('#o'))
+        assert(!bounded('const h = x => [x | 0]\nexport const f = a => h(2)', 0).includes('#o'))
+        // A body that answers a number or a boolean stays inlined, so that its caller reads that type, not `any`.
+        assert(!bounded('const h = x => x + 1\nexport const f = a => Math.sqrt(h(2))', 0).includes('#o'))
+        assert(!bounded('const h = x => x === 1\nexport const f = a => h(a) ? 1 : 2', 0).includes('#o'))
         // A body that the lowering refuses inlined is refused as it is with no bound.
         assertEq(assertError(over({}, 'const h = x => x ** 1n\nexport const f = a => h(a)', { ...programRuntime, inlineLimit: 0 })), 'f: ** is not in this slice')
         // One whose type the checker refuses stays inlined, and is refused where it is.
