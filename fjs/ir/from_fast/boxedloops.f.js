@@ -87,3 +87,14 @@ export const framesEqual = (a, b) => {
 
 /** Nested arrays and objects compared as frames, each frame given back once the loop leaves it. @type {() => boolean} */
 export const framesNested = () => framesEqual([1, { a: [2, 'x'] }], [1, { a: [2, 'x'] }])
+
+/** A boolean loop parameter that a round gives a value of `any`: boxed, as a float one is. @type {(a: any) => unknown} */
+export const flagged = a => {
+    let seen = false
+    let anyOf = false
+    for (let i = 0; i < 3; i += 1) {
+        if (i === 1) { seen = a } else { seen = i > 1 }
+        anyOf = anyOf || seen
+    }
+    return [seen, anyOf]
+}

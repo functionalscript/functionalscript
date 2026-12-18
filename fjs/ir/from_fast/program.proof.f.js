@@ -1319,6 +1319,11 @@ export const proof = {
         const record = over({}, "export const f = a => { const o = { 0: a + 1, x: 2 }\n return o.x }", programRuntime)
         assert(record[0] === 'ok')
     },
+    // A boolean loop parameter that a round gives a value of `any` is boxed, as a float one is.
+    boolLoops: () => {
+        const text = program('export const f = a => {\n    let h = false\n    for (let i = 0; i < 3; i += 1) { if (i === 1) { h = a.b } else { h = i > 1 } }\n    return h\n}')
+        assert(text.includes('#1: any =') && text.includes('seal(any.only(boolean)'))
+    },
     // An object literal that makes an array next to a record literal of a comparison is an object, the record an
     // object too, and the comparison bound in its order: a record that held the array would own it. The records pass
     // then splits both, so no object is built.
