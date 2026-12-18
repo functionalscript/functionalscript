@@ -342,7 +342,7 @@ export const l1Members = Object.fromEntries([
     'includes', 'indexOf', 'lastIndexOf', 'slice', 'concat', 'join', 'flat', 'with', 'toReversed', 'toSpliced',
     'charAt', 'codePointAt', 'substring', 'startsWith', 'endsWith',
     'replace', 'replaceAll', 'split', 'repeat', 'padStart', 'padEnd', 'trim', 'trimStart', 'trimEnd', 'isWellFormed', 'toWellFormed',
-    'toUpperCase', 'toLowerCase',
+    'toUpperCase', 'toLowerCase', 'toFixed', 'toExponential', 'toPrecision', 'toString',
 ]
     .map(name => [`${name}Method`, signature([['o', any], ['args', any]], any)]))
 

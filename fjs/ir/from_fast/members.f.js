@@ -126,5 +126,17 @@ export const cases = a => {
     return [s.toUpperCase(), s.toLowerCase(), String(a).toUpperCase()]
 }
 
+/** Number texts: fixed, exponential and precision, exact, with their roundings. @type {(a: any) => unknown} */
+export const numberTexts = a => {
+    const x = Number(a)
+    return [x.toFixed(2), (x / 3).toExponential(4), (x * 1e-9).toPrecision(3), x.toExponential(), (x + 0.5).toFixed(0)]
+}
+
+/** Texts in a radix: an integer, a fraction, a bigint and a string. @type {(a: any) => unknown} */
+export const radixTexts = a => {
+    const x = Number(a)
+    return [x.toString(16), (x / 3).toString(3), BigInt(x - x % 1).toString(36), String(a).toString(), x.toString()]
+}
+
 /** A negative count of `repeat` throws `RangeError`. @type {(a: any) => unknown} */
 export const repeatNegative = a => String(a).repeat(-1)
