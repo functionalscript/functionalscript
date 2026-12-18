@@ -467,7 +467,15 @@ export type Scope = {
     readonly prepared?: Prepared | undefined
 }
 
-/** What `prepare` (`check/`) makes of a module's functions, imports and constants. */
+/**
+ * What `prepare` (`check/`) makes of a module's functions, imports and
+ * constants. Only `prepare` should make one: a value of this shape made
+ * otherwise, with maps or a `why` that do not match the arrays in `of`,
+ * misleads the producer's own `typeOf` questions. It cannot make a module
+ * pass: `check` of a whole module never reads a view and makes its own
+ * environment, so a lowering that a wrong view misled makes a module that
+ * `check` refuses or types as itself.
+ */
 export type Prepared = {
     readonly of: readonly [Scope['functions'], Scope['imports'], Scope['constants']]
     readonly functions: OrderedMap<Signature>

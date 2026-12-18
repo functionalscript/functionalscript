@@ -6,8 +6,6 @@
  * replaced makes its part again, so a scope types a term the same with a
  * view, with a view of other arrays, and without one.
  *
- * @module
- *
  * @import { Scope, Signature, Term, Type } from '../types.ts'
  */
 
@@ -54,6 +52,31 @@ export const proof = {
         assert(prepare(otherFunctions, l0, constants, view).functions !== view.functions, 'functions made again')
         assert(prepare(functions, [...l0], constants, view).imports !== view.imports, 'imports made again')
         assertEq(typed({ name: 'f', locals: [], functions: otherFunctions, imports: l0, constants, prepared: view })(call('self', 'g', [])), 'bool')
+    },
+    /**
+     * An interface changed, each typed by the imports that the scope gives,
+     * not by the view's: `Any.same` with another signature, and dropped; and
+     * `Any.kind` with another, which the interface's own rules refuse, so
+     * the view's verdict on the imports is not kept either.
+     */
+    imports: () => {
+        const any = l0.filter(([k]) => k === 'Any')[0][1]
+        /** @type {(name: string, f: (s: Signature) => readonly Signature[]) => typeof l0} */
+        const changed = (name, f) => l0.map(e => e[0] === 'Any' ? /** @type {const} */ (['Any', { ...any, functions: any.functions.flatMap(([k, s]) => k === name ? f(s).map(t => /** @type {const} */ ([k, t])) : [[k, s]]) }]) : e)
+        const retyped = changed('same', () => [signature([], f64)])
+        const dropped = changed('same', () => [])
+        const badKind = changed('kind', () => [signature([], f64)])
+        const same = call('Any', 'same', [])
+        const viewed = (/** @type {typeof l0} */ imports) => typed({ name: 'f', locals: [], functions, imports, constants, prepared: view })
+        const fresh = (/** @type {typeof l0} */ imports) => typed({ name: 'f', locals: [], functions, imports, constants })
+        assert(fresh(l0)(same) !== 'f64', 'l0 types the call otherwise')
+        assertEq(viewed(retyped)(same), 'f64')
+        assert(viewed(dropped)(same).startsWith('error: '), 'a dropped function')
+        assert(viewed(badKind)(same).startsWith('error: Any: kind'), 'the changed interface refused')
+        for (const imports of [retyped, dropped, badKind]) {
+            assertEq(viewed(imports)(same), fresh(imports)(same))
+            assert(prepare(functions, imports, constants, view).imports !== view.imports, 'imports made again')
+        }
     },
     /** A view of other arrays types a term as no view does, refusals included. */
     stale: () => {
