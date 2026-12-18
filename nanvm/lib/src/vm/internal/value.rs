@@ -502,7 +502,7 @@ mod tests {
             sum(collect(core::iter::empty::<Result<u64, ()>>())),
             Some(0)
         );
-        assert_eq!(sum(Ok(from_vec(vec![5u64, 6]))), Some(11));
+        assert_eq!(sum(Ok(from_vec([5u64, 6].to_vec()))), Some(11));
     }
 
     #[test]
