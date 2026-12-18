@@ -156,7 +156,7 @@ const each = (write, pass, names, ts, n) => ts.reduce(
  * @type {(write: _Write, pass: _Pass, f: CheckedFn, xs: readonly Typed[], args: readonly Term[], n: number) => _Written}
  */
 const copy = (write, pass, f, xs, args, n) => {
-    const [p, n1] = fresh(pass.taken, n)
+    const [p, n1] = fresh(pass.hooks.taken, n)
     const parts = f.params.map((param, j) => /** @type {const} */ ([param, xs[Number(j)][0], args[Number(j)]]))
     // A parameter that the body compares narrows in place only as a local that no other compared parameter
     // receives: `lt(a, b)` of one local twice would narrow it twice, and the second range would hide the first.
@@ -204,7 +204,7 @@ const write = (pass, names, [type, t], n) => {
         case 'call': {
             const [, module, name, xs] = t
             const [args, n1] = each(write, pass, names, xs, n)
-            const f = module === 'self' ? pass.inlined(name) : null
+            const f = module === 'self' ? pass.hooks.inlined(name) : null
             return f === null ? [['call', module, name, args], n1] : copy(write, pass, f, xs, args, n1)
         }
         case 'call_ref': {
@@ -256,7 +256,7 @@ const write = (pass, names, [type, t], n) => {
  * `block` lends the caller's locals to the arguments, so a linear value
  * that the function owns may not move into one.
  *
- * @type {(inlined: _Pass['inlined'], linear: (t: Type) => boolean) => (t: Typed) => string | null}
+ * @type {(inlined: _Hooks['inlined'], linear: (t: Type) => boolean) => (t: Typed) => string | null}
  */
 const uncopied = (inlined, linear) => {
     /** @type {(t: Typed) => string | null} */
@@ -272,8 +272,8 @@ const uncopied = (inlined, linear) => {
     return go
 }
 
-/** A body or a constant's term, written from scratch: its own names as they are. @type {(inlined: _Pass['inlined'], guarded: readonly string[], taken: readonly string[], t: Typed) => Term} */
-const top = (inlined, guarded, taken, t) => write({ inlined, guarded, taken }, asIs, t, 0)[0]
+/** A body or a constant's term, written from scratch: its own names as they are. @type {(inlined: _Hooks['inlined'], guarded: readonly string[], taken: readonly string[], t: Typed) => Term} */
+const top = (inlined, guarded, taken, t) => write({ hooks: { inlined, taken }, guarded }, asIs, t, 0)[0]
 
 /**
  * The hooks of the types that a module defines: each `kind`, `dup` and
@@ -299,7 +299,7 @@ export const inline = m => {
     const hooked = hooksOf(m)
     /** The hint of a function of the module, as the plain stage reads it: a hook's is the emitter's to keep. @type {(name: string) => Fn['inline']} */
     const hintOf = name => hooked.includes(name) ? undefined : assertNotNullish(m.functions.find(([k]) => k === name))[1].inline
-    /** @type {_Pass['inlined']} */
+    /** @type {_Hooks['inlined']} */
     const inlined = name => hintOf(name) === 'always' ? assertNotNullish(functions.find(([k]) => k === name))[1] : null
     const imports = interfacesOf(m)
     /** Whether a type is a linear sealed type: one that names no `dup`, with a variant that is not copy. @type {(t: Type) => boolean} */
