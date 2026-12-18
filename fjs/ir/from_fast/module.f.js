@@ -1854,11 +1854,13 @@ const lowerAvoiding = (signatures, runtime, avoided) => ({ statements, exit }, i
         .map(([b, f], k) => /** @type {const} */ ([`#o${k}`, f, untyped(f), b]))
         .filter(([key]) => !avoided.includes(key))
     const limitOf = typeof limit === 'number' ? () => limit : limit
-    // A body that checks only with the types of its arguments, which `any` alone loses (such as `Math.sqrt(x)`), stays
-    // inlined: lower again without its IR function. Its lowering never refuses what its inlined body takes, which the
-    // call lowers first.
-    /** @type {(key: string) => Result<_Made, string>} */
-    const again = key => lowerAvoiding(signatures, runtime, [...avoided, key])({ statements, exit }, imports)
+    // A body that lowers or checks only with the types of its arguments, which `any` alone loses (such as
+    // `[Math.sqrt(x)]`), stays inlined: lower again without the IR function that the refusal names.
+    /** @type {(refusal: string, otherwise: () => Result<_Made, string>) => Result<_Made, string>} */
+    const blamed = (refusal, otherwise) => {
+        const key = refusal.split(':')[0]
+        return outlines.some(([k]) => k === key) ? lowerAvoiding(signatures, runtime, [...avoided, key])({ statements, exit }, imports) : otherwise()
+    }
     const outline = limitOf === undefined ? {} : { outline: { limitOf, nameOf: /** @type {(f: FastFunction) => string | null} */ (f => outlines.find(([, g]) => g === f)?.[0] ?? null) } }
     const tops = [...lowered.map(([, f]) => f), ...unexported]
     // A program makes its functions of FAST as values, each of its lifted code.
@@ -1971,7 +1973,7 @@ const lowerAvoiding = (signatures, runtime, avoided) => ({ statements, exit }, i
         const [kept] = candidates.reduceRight(keep, [[], reached.flatMap(([, f]) => reads(f.body))])
         const used = [...reached.flatMap(([, f]) => uses(f.body)), ...kept.flatMap(([, c]) => uses(c.value))]
         const wanted = okList([...helpers, ...outlines].filter(([k]) => used.includes(k) && !before.some(([h]) => h === k)).map(([key, f, s]) => reused(key, () => lowerFn(context, capture)([key, f, s]))))
-        if (wanted[0] === 'error') { return wanted }
+        if (wanted[0] === 'error') { return blamed(wanted[1], () => wanted) }
         const next = madeClosures(lowerOne, closures, used, made)
         if (next[0] === 'error') { return next }
         growing = next[1].length > made.length || wanted[1].length > 0
@@ -1995,8 +1997,7 @@ const lowerAvoiding = (signatures, runtime, avoided) => ({ statements, exit }, i
     const linked = okThen(linkProgram)(compose(components(runtime)))
     // linkBrackets moves export bodies to `bracket.body.*`; refuse under the export's own name.
     if (linked[0] === 'ok') { return ok({ module: linked[1], made: everything }) }
-    const blamed = linked[1].split(':')[0]
-    return outlines.some(([key]) => key === blamed) ? again(blamed) : error(withoutBracketBody(linked[1]))
+    return blamed(linked[1], () => error(withoutBracketBody(linked[1])))
 }
 
 /**
