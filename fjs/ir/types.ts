@@ -475,7 +475,9 @@ export type Scope = {
  * do not match `of`. It misleads the producer's own `typeOf` questions,
  * and so its decisions, such as how the lowering represents a value. It
  * cannot make a module pass: `check` of a whole module never reads a view
- * and makes its own environment.
+ * and makes its own environment. `why` depends only on the interfaces and
+ * signatures, so a view over the same functions and imports keeps it, and
+ * the maps of those two, and makes only the constants' map again.
  */
 export type Prepared = {
     readonly of: readonly [Scope['functions'], Scope['imports'], Scope['constants']]

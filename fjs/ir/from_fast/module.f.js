@@ -1957,11 +1957,13 @@ const lowerAvoiding = (signatures, runtime, avoided) => ({ statements, exit }, i
     const modular = prepare(ir.functions, ir.imports, [])
     /** The constants that the lowering made, and the next, which reads those. @type {(done: readonly _Lowered[], definition: readonly [BindingId, Value], k: number) => readonly _Lowered[]} */
     const addConstant = (done, [b, v], k) => {
+        /** @type {_Context['constants']} */
         const constants = [...sharedTypes, ...typesOf(done)]
         return [...done, [b, lowerConstant({ ...ir, constants, prepared: prepare(ir.functions, ir.imports, constants, modular) }, captureIn(done), importOf)(`#c${k}`, v)]]
     }
     const done = defined.flatMap(([b, g]) => g[0] === 'constant' ? [/** @type {const} */ ([b, g[1]])] : []).reduce(addConstant, [])
     const capture = captureIn(done)
+    /** @type {_Context['constants']} */
     const types = [...sharedTypes, ...typesOf(done)]
     // The checker's view for every term that the functions' lowering types.
     const context = { ...ir, constants: types, prepared: prepare(ir.functions, ir.imports, types, modular) }
