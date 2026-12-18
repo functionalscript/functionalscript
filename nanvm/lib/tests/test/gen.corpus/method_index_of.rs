@@ -4,58 +4,58 @@ use crate::harness::*;
 use nanvm_lib::sign::Sign;
 use nanvm_lib::vm::unstable::f64_any;
 use nanvm_lib::vm::{
-    Array, BigInt, Function, Nullish, Object, StaticAny, StaticArray, StaticBigInt, StaticFunction,
-    StaticObject, StaticString, String, ToAny, Values, ascii, member_functions,
+    Array, BigInt, Nullish, Object, StaticAny, StaticArray, StaticBigInt, StaticFunction,
+    StaticObject, StaticString, String, ToAny, Values, ViewFunction, ascii, member_functions,
 };
 
 const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
-    // SAFETY: this generated program declares one descriptor for each literal value.
+    // SAFETY: this generated program declares one constant for each literal value.
     unsafe { nanvm_lib::vm::bigint(sign, words) }
 }
 
 const fn utf16(units: &'static [u16]) -> StaticString {
-    // SAFETY: this generated program declares one descriptor for each literal value.
+    // SAFETY: this generated program declares one constant for each literal value.
     unsafe { nanvm_lib::vm::utf16(units) }
 }
 
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn run() {
-    check("first", || { Any::known_dot({ static VALUE: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x3ff0000000000000)), StaticAny::Number(f64::from_bits(0x4000000000000000)), StaticAny::Number(f64::from_bits(0x3ff0000000000000))]); Array::from_static(&VALUE).to_any() }, &member_functions::INDEX_OF).end_call(|| [f64_any(0x3ff0000000000000)]) }, f64_any(0x0));
-    check("notFound", || { Any::known_dot({ static VALUE: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x3ff0000000000000)), StaticAny::Number(f64::from_bits(0x4000000000000000)), StaticAny::Number(f64::from_bits(0x4008000000000000))]); Array::from_static(&VALUE).to_any() }, &member_functions::INDEX_OF).end_call(|| [f64_any(0x4010000000000000)]) }, f64_any(0xbff0000000000000));
-    check("nan", || { Any::known_dot({ static VALUE: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x7ff8000000000000))]); Array::from_static(&VALUE).to_any() }, &member_functions::INDEX_OF).end_call(|| [f64_any(0x7ff8000000000000)]) }, f64_any(0xbff0000000000000));
-    check("negativeZero", || { Any::known_dot({ static VALUE: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x3ff0000000000000)), StaticAny::Number(f64::from_bits(0x0))]); Array::from_static(&VALUE).to_any() }, &member_functions::INDEX_OF).end_call(|| [f64_any(0x8000000000000000)]) }, f64_any(0x3ff0000000000000));
-    static LITERAL_0: StaticString = ascii("1");
-    check("noCoercion", || { Any::known_dot({ static VALUE: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x3ff0000000000000))]); Array::from_static(&VALUE).to_any() }, &member_functions::INDEX_OF).end_call(|| [String::from_static(&LITERAL_0).to_any()]) }, f64_any(0xbff0000000000000));
-    check("noArgument", || { Any::known_dot({ static VALUE: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x3ff0000000000000)), StaticAny::Nullish(Nullish::Undefined)]); Array::from_static(&VALUE).to_any() }, &member_functions::INDEX_OF).end_call(|| []) }, f64_any(0x3ff0000000000000));
-    check("empty", || { Any::known_dot({ static VALUE: StaticArray = StaticArray(&[]); Array::from_static(&VALUE).to_any() }, &member_functions::INDEX_OF).end_call(|| [Nullish::Undefined.to_any()]) }, f64_any(0xbff0000000000000));
-    check("from", || { Any::known_dot({ static VALUE: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x3ff0000000000000)), StaticAny::Number(f64::from_bits(0x4000000000000000)), StaticAny::Number(f64::from_bits(0x3ff0000000000000))]); Array::from_static(&VALUE).to_any() }, &member_functions::INDEX_OF).end_call(|| [f64_any(0x3ff0000000000000), f64_any(0x3ff0000000000000)]) }, f64_any(0x4000000000000000));
-    check("fromTheEnd", || { Any::known_dot({ static VALUE: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x3ff0000000000000)), StaticAny::Number(f64::from_bits(0x4000000000000000)), StaticAny::Number(f64::from_bits(0x3ff0000000000000))]); Array::from_static(&VALUE).to_any() }, &member_functions::INDEX_OF).end_call(|| [f64_any(0x3ff0000000000000), f64_any(0xbff0000000000000)]) }, f64_any(0x4000000000000000));
-    check("fromBeforeTheStart", || { Any::known_dot({ static VALUE: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x3ff0000000000000)), StaticAny::Number(f64::from_bits(0x4000000000000000)), StaticAny::Number(f64::from_bits(0x3ff0000000000000))]); Array::from_static(&VALUE).to_any() }, &member_functions::INDEX_OF).end_call(|| [f64_any(0x3ff0000000000000), f64_any(0xc022000000000000)]) }, f64_any(0x0));
-    check("fromPastTheEnd", || { Any::known_dot({ static VALUE: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x3ff0000000000000)), StaticAny::Number(f64::from_bits(0x4000000000000000)), StaticAny::Number(f64::from_bits(0x3ff0000000000000))]); Array::from_static(&VALUE).to_any() }, &member_functions::INDEX_OF).end_call(|| [f64_any(0x3ff0000000000000), f64_any(0x4008000000000000)]) }, f64_any(0xbff0000000000000));
-    check("fromNegativeInfinity", || { Any::known_dot({ static VALUE: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x3ff0000000000000))]); Array::from_static(&VALUE).to_any() }, &member_functions::INDEX_OF).end_call(|| [f64_any(0x3ff0000000000000), f64_any(0xfff0000000000000)]) }, f64_any(0x0));
-    static LITERAL_1: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000001]);
-    check("emptyBigintFrom", || { Any::known_dot({ static VALUE: StaticArray = StaticArray(&[]); Array::from_static(&VALUE).to_any() }, &member_functions::INDEX_OF).end_call(|| [f64_any(0x3ff0000000000000), BigInt::from_static(&LITERAL_1).to_any()]) }, f64_any(0xbff0000000000000));
+    check("first", || { Any::known_dot({ static VALUE: StaticArray<3> = StaticArray::new([StaticAny::number(f64::from_bits(0x3ff0000000000000)), StaticAny::number(f64::from_bits(0x4000000000000000)), StaticAny::number(f64::from_bits(0x3ff0000000000000))]); Array::from_static(&VALUE).to_any() }, &member_functions::INDEX_OF).end_call(|| [f64_any(0x3ff0000000000000)]) }, f64_any(0x0));
+    check("notFound", || { Any::known_dot({ static VALUE: StaticArray<3> = StaticArray::new([StaticAny::number(f64::from_bits(0x3ff0000000000000)), StaticAny::number(f64::from_bits(0x4000000000000000)), StaticAny::number(f64::from_bits(0x4008000000000000))]); Array::from_static(&VALUE).to_any() }, &member_functions::INDEX_OF).end_call(|| [f64_any(0x4010000000000000)]) }, f64_any(0xbff0000000000000));
+    check("nan", || { Any::known_dot({ static VALUE: StaticArray<1> = StaticArray::new([StaticAny::number(f64::from_bits(0x7ff8000000000000))]); Array::from_static(&VALUE).to_any() }, &member_functions::INDEX_OF).end_call(|| [f64_any(0x7ff8000000000000)]) }, f64_any(0xbff0000000000000));
+    check("negativeZero", || { Any::known_dot({ static VALUE: StaticArray<2> = StaticArray::new([StaticAny::number(f64::from_bits(0x3ff0000000000000)), StaticAny::number(f64::from_bits(0x0))]); Array::from_static(&VALUE).to_any() }, &member_functions::INDEX_OF).end_call(|| [f64_any(0x8000000000000000)]) }, f64_any(0x3ff0000000000000));
+    static LITERAL_0: StaticString = { static UNITS: [u8; 1] = *b"1"; ascii(&UNITS) };
+    check("noCoercion", || { Any::known_dot({ static VALUE: StaticArray<1> = StaticArray::new([StaticAny::number(f64::from_bits(0x3ff0000000000000))]); Array::from_static(&VALUE).to_any() }, &member_functions::INDEX_OF).end_call(|| [String::from_static(&LITERAL_0).to_any()]) }, f64_any(0xbff0000000000000));
+    check("noArgument", || { Any::known_dot({ static VALUE: StaticArray<2> = StaticArray::new([StaticAny::number(f64::from_bits(0x3ff0000000000000)), StaticAny::nullish(Nullish::Undefined)]); Array::from_static(&VALUE).to_any() }, &member_functions::INDEX_OF).end_call(|| []) }, f64_any(0x3ff0000000000000));
+    check("empty", || { Any::known_dot({ static VALUE: StaticArray<0> = StaticArray::new([]); Array::from_static(&VALUE).to_any() }, &member_functions::INDEX_OF).end_call(|| [Nullish::Undefined.to_any()]) }, f64_any(0xbff0000000000000));
+    check("from", || { Any::known_dot({ static VALUE: StaticArray<3> = StaticArray::new([StaticAny::number(f64::from_bits(0x3ff0000000000000)), StaticAny::number(f64::from_bits(0x4000000000000000)), StaticAny::number(f64::from_bits(0x3ff0000000000000))]); Array::from_static(&VALUE).to_any() }, &member_functions::INDEX_OF).end_call(|| [f64_any(0x3ff0000000000000), f64_any(0x3ff0000000000000)]) }, f64_any(0x4000000000000000));
+    check("fromTheEnd", || { Any::known_dot({ static VALUE: StaticArray<3> = StaticArray::new([StaticAny::number(f64::from_bits(0x3ff0000000000000)), StaticAny::number(f64::from_bits(0x4000000000000000)), StaticAny::number(f64::from_bits(0x3ff0000000000000))]); Array::from_static(&VALUE).to_any() }, &member_functions::INDEX_OF).end_call(|| [f64_any(0x3ff0000000000000), f64_any(0xbff0000000000000)]) }, f64_any(0x4000000000000000));
+    check("fromBeforeTheStart", || { Any::known_dot({ static VALUE: StaticArray<3> = StaticArray::new([StaticAny::number(f64::from_bits(0x3ff0000000000000)), StaticAny::number(f64::from_bits(0x4000000000000000)), StaticAny::number(f64::from_bits(0x3ff0000000000000))]); Array::from_static(&VALUE).to_any() }, &member_functions::INDEX_OF).end_call(|| [f64_any(0x3ff0000000000000), f64_any(0xc022000000000000)]) }, f64_any(0x0));
+    check("fromPastTheEnd", || { Any::known_dot({ static VALUE: StaticArray<3> = StaticArray::new([StaticAny::number(f64::from_bits(0x3ff0000000000000)), StaticAny::number(f64::from_bits(0x4000000000000000)), StaticAny::number(f64::from_bits(0x3ff0000000000000))]); Array::from_static(&VALUE).to_any() }, &member_functions::INDEX_OF).end_call(|| [f64_any(0x3ff0000000000000), f64_any(0x4008000000000000)]) }, f64_any(0xbff0000000000000));
+    check("fromNegativeInfinity", || { Any::known_dot({ static VALUE: StaticArray<1> = StaticArray::new([StaticAny::number(f64::from_bits(0x3ff0000000000000))]); Array::from_static(&VALUE).to_any() }, &member_functions::INDEX_OF).end_call(|| [f64_any(0x3ff0000000000000), f64_any(0xfff0000000000000)]) }, f64_any(0x0));
+    static LITERAL_1: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000001]; bigint(Sign::Positive, &WORDS) };
+    check("emptyBigintFrom", || { Any::known_dot({ static VALUE: StaticArray<0> = StaticArray::new([]); Array::from_static(&VALUE).to_any() }, &member_functions::INDEX_OF).end_call(|| [f64_any(0x3ff0000000000000), BigInt::from_static(&LITERAL_1).to_any()]) }, f64_any(0xbff0000000000000));
     use nanvm_lib::vm::known_strings::VALUE_OF as LITERAL_2;
-    static LITERAL_3: StaticString = ascii("()=>1n/0n");
-    static LITERAL_4: StaticBigInt = bigint(Sign::Positive, &[]);
-    check("emptyOwnValueOfFrom", || { Any::known_dot({ static VALUE: StaticArray = StaticArray(&[]); Array::from_static(&VALUE).to_any() }, &member_functions::INDEX_OF).end_call(|| [f64_any(0x3ff0000000000000), { static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_2(_self: &Function, _args: Values<'_>) -> Any { BigInt::from_static(&LITERAL_1).to_any() / BigInt::from_static(&LITERAL_4).to_any() } fjs_2 }, length: 0, text: Some(&LITERAL_3) }; StaticObject(&[(&LITERAL_2, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }]) }, f64_any(0xbff0000000000000));
-    check_throws("bigintFrom", || { Any::known_dot({ static VALUE: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x3ff0000000000000))]); Array::from_static(&VALUE).to_any() }, &member_functions::INDEX_OF).end_call(|| [f64_any(0x3ff0000000000000), BigInt::from_static(&LITERAL_1).to_any()]) });
-    check_throws("object", || { Any::known_dot({ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() }, &member_functions::INDEX_OF).end_call(|| [f64_any(0x3ff0000000000000)]) });
-    static LITERAL_5: StaticString = ascii("abcabc");
-    static LITERAL_6: StaticString = ascii("bc");
+    static LITERAL_3: StaticString = { static UNITS: [u8; 9] = *b"()=>1n/0n"; ascii(&UNITS) };
+    static LITERAL_4: StaticBigInt = { static WORDS: [u64; 0] = []; bigint(Sign::Positive, &WORDS) };
+    check("emptyOwnValueOfFrom", || { Any::known_dot({ static VALUE: StaticArray<0> = StaticArray::new([]); Array::from_static(&VALUE).to_any() }, &member_functions::INDEX_OF).end_call(|| [f64_any(0x3ff0000000000000), { static VALUE: StaticObject<1> = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_2(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { BigInt::from_static(&LITERAL_1).to_any() / BigInt::from_static(&LITERAL_4).to_any() } fjs_2 }, length: 0, text: Some(&LITERAL_3) }; StaticObject::new([(&LITERAL_2, StaticAny::function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }]) }, f64_any(0xbff0000000000000));
+    check_throws("bigintFrom", || { Any::known_dot({ static VALUE: StaticArray<1> = StaticArray::new([StaticAny::number(f64::from_bits(0x3ff0000000000000))]); Array::from_static(&VALUE).to_any() }, &member_functions::INDEX_OF).end_call(|| [f64_any(0x3ff0000000000000), BigInt::from_static(&LITERAL_1).to_any()]) });
+    check_throws("object", || { Any::known_dot({ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }, &member_functions::INDEX_OF).end_call(|| [f64_any(0x3ff0000000000000)]) });
+    static LITERAL_5: StaticString = { static UNITS: [u8; 6] = *b"abcabc"; ascii(&UNITS) };
+    static LITERAL_6: StaticString = { static UNITS: [u8; 2] = *b"bc"; ascii(&UNITS) };
     check("stringFirst", || { Any::known_dot(String::from_static(&LITERAL_5).to_any(), &member_functions::INDEX_OF).end_call(|| [String::from_static(&LITERAL_6).to_any()]) }, f64_any(0x3ff0000000000000));
     check("stringFrom", || { Any::known_dot(String::from_static(&LITERAL_5).to_any(), &member_functions::INDEX_OF).end_call(|| [String::from_static(&LITERAL_6).to_any(), f64_any(0x4000000000000000)]) }, f64_any(0x4010000000000000));
-    static LITERAL_7: StaticString = ascii("abc");
-    static LITERAL_8: StaticString = ascii("z");
+    static LITERAL_7: StaticString = { static UNITS: [u8; 3] = *b"abc"; ascii(&UNITS) };
+    static LITERAL_8: StaticString = { static UNITS: [u8; 1] = *b"z"; ascii(&UNITS) };
     check("stringNotFound", || { Any::known_dot(String::from_static(&LITERAL_7).to_any(), &member_functions::INDEX_OF).end_call(|| [String::from_static(&LITERAL_8).to_any()]) }, f64_any(0xbff0000000000000));
     use nanvm_lib::vm::known_strings::EMPTY as LITERAL_9;
     check("stringEmpty", || { Any::known_dot(String::from_static(&LITERAL_7).to_any(), &member_functions::INDEX_OF).end_call(|| [String::from_static(&LITERAL_9).to_any()]) }, f64_any(0x0));
     check("stringEmptyPastTheEnd", || { Any::known_dot(String::from_static(&LITERAL_7).to_any(), &member_functions::INDEX_OF).end_call(|| [String::from_static(&LITERAL_9).to_any(), f64_any(0x4024000000000000)]) }, f64_any(0x4008000000000000));
-    static LITERAL_10: StaticString = ascii("ab");
+    static LITERAL_10: StaticString = { static UNITS: [u8; 2] = *b"ab"; ascii(&UNITS) };
     check("stringLonger", || { Any::known_dot(String::from_static(&LITERAL_10).to_any(), &member_functions::INDEX_OF).end_call(|| [String::from_static(&LITERAL_7).to_any()]) }, f64_any(0xbff0000000000000));
-    static LITERAL_11: StaticString = utf16(&[55357, 56832]);
-    static LITERAL_12: StaticString = utf16(&[56832]);
+    static LITERAL_11: StaticString = { static UNITS: [u16; 2] = [55357, 56832]; utf16(&UNITS) };
+    static LITERAL_12: StaticString = { static UNITS: [u16; 1] = [56832]; utf16(&UNITS) };
     check("stringLowSurrogate", || { Any::known_dot(String::from_static(&LITERAL_11).to_any(), &member_functions::INDEX_OF).end_call(|| [String::from_static(&LITERAL_12).to_any()]) }, f64_any(0x3ff0000000000000));
-    static LITERAL_13: StaticString = ascii("a");
+    static LITERAL_13: StaticString = { static UNITS: [u8; 1] = *b"a"; ascii(&UNITS) };
     check_throws("stringBigintFrom", || { Any::known_dot(String::from_static(&LITERAL_7).to_any(), &member_functions::INDEX_OF).end_call(|| [String::from_static(&LITERAL_13).to_any(), BigInt::from_static(&LITERAL_4).to_any()]) });
 }

@@ -3,49 +3,49 @@
 use nanvm_lib::sign::Sign;
 use nanvm_lib::vm::{
     Any, Array, BigInt, Function, Object, StaticAny, StaticArray, StaticBigInt, StaticFunction,
-    StaticObject, StaticString, String, ToAny, ToArray, ToObject, Values, ascii,
+    StaticObject, StaticString, String, ToAny, ToArray, ToObject, Values, ViewFunction, ascii,
 };
 
 const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
-    // SAFETY: this generated program declares one descriptor for each literal value.
+    // SAFETY: this generated program declares one constant for each literal value.
     unsafe { nanvm_lib::vm::bigint(sign, words) }
 }
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn module() -> Any {
-    static LITERAL_0: StaticString = ascii("($0)=>()=>[\"ok\",$0]");
-    static LITERAL_1: StaticString = ascii("()=>[\"ok\",$0]");
-    static LITERAL_2: StaticString = ascii("ok");
-    static LITERAL_3: StaticString = ascii("chain");
-    static LITERAL_4: StaticString = ascii("command");
-    static LITERAL_5: StaticString = ascii("echo");
-    static LITERAL_6: StaticString = ascii("payload");
-    static LITERAL_7: StaticString = ascii("first");
-    static LITERAL_8: StaticString = ascii("continuation");
-    static LITERAL_9: StaticString = ascii("($1)=>{return {\"command\":\"echo\",\"payload\":[$1,\"second\"],\"continuation\":$0};}");
-    static LITERAL_10: StaticString = ascii("second");
-    static LITERAL_11: StaticString = ascii("hello");
-    static LITERAL_12: StaticString = ascii("write");
-    static LITERAL_13: StaticString = ascii("stdout");
-    static LITERAL_14: StaticBigInt = bigint(Sign::Negative, &[0x000000000000e869]);
-    static LITERAL_15: StaticBigInt = bigint(Sign::Negative, &[0x0000000000e27965]);
-    static LITERAL_16: StaticString = ascii("($1)=>$0");
-    static LITERAL_17: StaticString = ascii("missing");
-    static LITERAL_18: StaticString = ascii("fetch");
-    static LITERAL_19: StaticString = ascii("http://example.com");
-    static LITERAL_20: StaticString = ascii("thrown");
-    static LITERAL_21: StaticString = ascii("($0)=>1n/0n");
-    static LITERAL_22: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000001]);
-    static LITERAL_23: StaticBigInt = bigint(Sign::Positive, &[]);
-    static FUNCTION_5: StaticFunction = StaticFunction { code: { fn fjs_5(_self: &Function, _args: Values<'_>) -> Any { Function::function_with_text({ fn fjs_4(_self: &Function, _args: Values<'_>) -> Any {
-        let _frame = Function::frame(_self);
+    static LITERAL_0: StaticString = { static UNITS: [u8; 19] = *b"($0)=>()=>[\"ok\",$0]"; ascii(&UNITS) };
+    static LITERAL_1: StaticString = { static UNITS: [u8; 13] = *b"()=>[\"ok\",$0]"; ascii(&UNITS) };
+    static LITERAL_2: StaticString = { static UNITS: [u8; 2] = *b"ok"; ascii(&UNITS) };
+    static LITERAL_3: StaticString = { static UNITS: [u8; 5] = *b"chain"; ascii(&UNITS) };
+    static LITERAL_4: StaticString = { static UNITS: [u8; 7] = *b"command"; ascii(&UNITS) };
+    static LITERAL_5: StaticString = { static UNITS: [u8; 4] = *b"echo"; ascii(&UNITS) };
+    static LITERAL_6: StaticString = { static UNITS: [u8; 7] = *b"payload"; ascii(&UNITS) };
+    static LITERAL_7: StaticString = { static UNITS: [u8; 5] = *b"first"; ascii(&UNITS) };
+    static LITERAL_8: StaticString = { static UNITS: [u8; 12] = *b"continuation"; ascii(&UNITS) };
+    static LITERAL_9: StaticString = { static UNITS: [u8; 76] = *b"($1)=>{return {\"command\":\"echo\",\"payload\":[$1,\"second\"],\"continuation\":$0};}"; ascii(&UNITS) };
+    static LITERAL_10: StaticString = { static UNITS: [u8; 6] = *b"second"; ascii(&UNITS) };
+    static LITERAL_11: StaticString = { static UNITS: [u8; 5] = *b"hello"; ascii(&UNITS) };
+    static LITERAL_12: StaticString = { static UNITS: [u8; 5] = *b"write"; ascii(&UNITS) };
+    static LITERAL_13: StaticString = { static UNITS: [u8; 6] = *b"stdout"; ascii(&UNITS) };
+    static LITERAL_14: StaticBigInt = { static WORDS: [u64; 1] = [0x000000000000e869]; bigint(Sign::Negative, &WORDS) };
+    static LITERAL_15: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000e27965]; bigint(Sign::Negative, &WORDS) };
+    static LITERAL_16: StaticString = { static UNITS: [u8; 8] = *b"($1)=>$0"; ascii(&UNITS) };
+    static LITERAL_17: StaticString = { static UNITS: [u8; 7] = *b"missing"; ascii(&UNITS) };
+    static LITERAL_18: StaticString = { static UNITS: [u8; 5] = *b"fetch"; ascii(&UNITS) };
+    static LITERAL_19: StaticString = { static UNITS: [u8; 18] = *b"http://example.com"; ascii(&UNITS) };
+    static LITERAL_20: StaticString = { static UNITS: [u8; 6] = *b"thrown"; ascii(&UNITS) };
+    static LITERAL_21: StaticString = { static UNITS: [u8; 11] = *b"($0)=>1n/0n"; ascii(&UNITS) };
+    static LITERAL_22: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000001]; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_23: StaticBigInt = { static WORDS: [u64; 0] = []; bigint(Sign::Positive, &WORDS) };
+    static FUNCTION_5: StaticFunction = StaticFunction { code: { fn fjs_5(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Function::function_with_text({ fn fjs_4(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
+        let _frame = _self.frame();
         [String::from_static(&LITERAL_2).to_any(), _frame.item(0)].to_array().to_any()
     } fjs_4 }, 0, [Any::argument(_args, 0)], Some(String::from_static(&LITERAL_1))).to_any() } fjs_5 }, length: 1, text: Some(&LITERAL_0) };
     let _b5: Any = Function::from_static(&FUNCTION_5).to_any();
-    [(String::from_static(&LITERAL_3), { static VALUE: StaticObject = { static ITEM_0: StaticArray = StaticArray(&[StaticAny::String(&LITERAL_7)]); static ITEM_1: StaticFunction = StaticFunction { code: { fn fjs_10(_self: &Function, _args: Values<'_>) -> Any { [(String::from_static(&LITERAL_4), String::from_static(&LITERAL_5).to_any()), (String::from_static(&LITERAL_6), [Any::argument(_args, 0), String::from_static(&LITERAL_10).to_any()].to_array().to_any()), (String::from_static(&LITERAL_8), Function::from_static(&FUNCTION_5).to_any())].to_object().to_any() } fjs_10 }, length: 1, text: Some(&LITERAL_9) }; StaticObject(&[(&LITERAL_4, StaticAny::String(&LITERAL_5)), (&LITERAL_6, StaticAny::Array(&ITEM_0)), (&LITERAL_8, StaticAny::Function(&ITEM_1))]) }; Object::from_static(&VALUE).to_any() }), (String::from_static(&LITERAL_11), [(String::from_static(&LITERAL_4), String::from_static(&LITERAL_12).to_any()), (String::from_static(&LITERAL_6), { static VALUE: StaticArray = StaticArray(&[StaticAny::String(&LITERAL_13), StaticAny::BigInt(&LITERAL_14)]); Array::from_static(&VALUE).to_any() }), (String::from_static(&LITERAL_8), {
-        static OBJECT_14: StaticObject = { static ITEM_0: StaticArray = StaticArray(&[StaticAny::String(&LITERAL_13), StaticAny::BigInt(&LITERAL_15)]); StaticObject(&[(&LITERAL_4, StaticAny::String(&LITERAL_12)), (&LITERAL_6, StaticAny::Array(&ITEM_0)), (&LITERAL_8, StaticAny::Function(&FUNCTION_5))]) };
+    [(String::from_static(&LITERAL_3), { static VALUE: StaticObject<3> = { static ITEM_0: StaticArray<1> = StaticArray::new([StaticAny::string(&LITERAL_7)]); static ITEM_1: StaticFunction = StaticFunction { code: { fn fjs_10(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { [(String::from_static(&LITERAL_4), String::from_static(&LITERAL_5).to_any()), (String::from_static(&LITERAL_6), [Any::argument(_args, 0), String::from_static(&LITERAL_10).to_any()].to_array().to_any()), (String::from_static(&LITERAL_8), Function::from_static(&FUNCTION_5).to_any())].to_object().to_any() } fjs_10 }, length: 1, text: Some(&LITERAL_9) }; StaticObject::new([(&LITERAL_4, StaticAny::string(&LITERAL_5)), (&LITERAL_6, StaticAny::array(&ITEM_0)), (&LITERAL_8, StaticAny::function(&ITEM_1))]) }; Object::from_static(&VALUE).to_any() }), (String::from_static(&LITERAL_11), [(String::from_static(&LITERAL_4), String::from_static(&LITERAL_12).to_any()), (String::from_static(&LITERAL_6), { static VALUE: StaticArray<2> = StaticArray::new([StaticAny::string(&LITERAL_13), StaticAny::bigint(&LITERAL_14)]); Array::from_static(&VALUE).to_any() }), (String::from_static(&LITERAL_8), {
+        static OBJECT_14: StaticObject<3> = { static ITEM_0: StaticArray<2> = StaticArray::new([StaticAny::string(&LITERAL_13), StaticAny::bigint(&LITERAL_15)]); StaticObject::new([(&LITERAL_4, StaticAny::string(&LITERAL_12)), (&LITERAL_6, StaticAny::array(&ITEM_0)), (&LITERAL_8, StaticAny::function(&FUNCTION_5))]) };
         let _b14: Any = Object::from_static(&OBJECT_14).to_any();
-        { static VALUE: StaticFunction = StaticFunction { code: { fn fjs_16(_self: &Function, _args: Values<'_>) -> Any { Object::from_static(&OBJECT_14).to_any() } fjs_16 }, length: 1, text: Some(&LITERAL_16) }; Function::from_static(&VALUE).to_any() }
-    })].to_object().to_any()), (String::from_static(&LITERAL_17), { static VALUE: StaticObject = { static ITEM_0: StaticArray = StaticArray(&[StaticAny::String(&LITERAL_19)]); StaticObject(&[(&LITERAL_4, StaticAny::String(&LITERAL_18)), (&LITERAL_6, StaticAny::Array(&ITEM_0)), (&LITERAL_8, StaticAny::Function(&FUNCTION_5))]) }; Object::from_static(&VALUE).to_any() }), (String::from_static(&LITERAL_20), { static VALUE: StaticObject = { static ITEM_0: StaticArray = StaticArray(&[]); static ITEM_1: StaticFunction = StaticFunction { code: { fn fjs_22(_self: &Function, _args: Values<'_>) -> Any { BigInt::from_static(&LITERAL_22).to_any() / BigInt::from_static(&LITERAL_23).to_any() } fjs_22 }, length: 1, text: Some(&LITERAL_21) }; StaticObject(&[(&LITERAL_4, StaticAny::String(&LITERAL_5)), (&LITERAL_6, StaticAny::Array(&ITEM_0)), (&LITERAL_8, StaticAny::Function(&ITEM_1))]) }; Object::from_static(&VALUE).to_any() })].to_object().to_any()
+        { static VALUE: StaticFunction = StaticFunction { code: { fn fjs_16(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Object::from_static(&OBJECT_14).to_any() } fjs_16 }, length: 1, text: Some(&LITERAL_16) }; Function::from_static(&VALUE).to_any() }
+    })].to_object().to_any()), (String::from_static(&LITERAL_17), { static VALUE: StaticObject<3> = { static ITEM_0: StaticArray<1> = StaticArray::new([StaticAny::string(&LITERAL_19)]); StaticObject::new([(&LITERAL_4, StaticAny::string(&LITERAL_18)), (&LITERAL_6, StaticAny::array(&ITEM_0)), (&LITERAL_8, StaticAny::function(&FUNCTION_5))]) }; Object::from_static(&VALUE).to_any() }), (String::from_static(&LITERAL_20), { static VALUE: StaticObject<3> = { static ITEM_0: StaticArray<0> = StaticArray::new([]); static ITEM_1: StaticFunction = StaticFunction { code: { fn fjs_22(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { BigInt::from_static(&LITERAL_22).to_any() / BigInt::from_static(&LITERAL_23).to_any() } fjs_22 }, length: 1, text: Some(&LITERAL_21) }; StaticObject::new([(&LITERAL_4, StaticAny::string(&LITERAL_5)), (&LITERAL_6, StaticAny::array(&ITEM_0)), (&LITERAL_8, StaticAny::function(&ITEM_1))]) }; Object::from_static(&VALUE).to_any() })].to_object().to_any()
 }

@@ -81,12 +81,14 @@ mod tests {
 
     /// A property of the runtime value, by its key.
     fn at(value: &Any, key: &str) -> Any {
-        Any::dot(value, String::from_utf8(key).into()).end()
+        value.view().dot_key(String::from_utf8(key).into()).end()
     }
 
     /// The function the runtime's `static` answers for an id.
     fn static_at(rt: &Any, id: &str) -> Any {
-        at(rt, "static").call([String::from_utf8(id).into()].to_array().to_any())
+        at(rt, "static")
+            .view()
+            .call([String::from_utf8(id).into()].to_array().to_any())
     }
 
     /// The generated Boolean body uses logical not twice. Containers and
@@ -126,11 +128,11 @@ mod tests {
         ];
         for (value, expected) in cases {
             assert_eq!(
-                boolean.clone().call([value].to_array().to_any()),
+                boolean.clone().view().call([value].to_array().to_any()),
                 expected.to_any()
             );
         }
-        assert_eq!(boolean.call([].to_array().to_any()), false.to_any());
+        assert_eq!(boolean.view().call([].to_array().to_any()), false.to_any());
     }
 
     /// The runtime as a value: its lookup functions over the shared tables.
@@ -151,10 +153,10 @@ mod tests {
             String::from_utf8("function is() { [native code] }")
         );
         assert_eq!(
-            Any::dot(&is, String::from_utf8("length").into()).end(),
+            is.view().dot_key(String::from_utf8("length").into()).end(),
             2.0.to_any()
         );
-        let call = |a: Any, b: Any| is.clone().call([a, b].to_array().to_any());
+        let call = |a: Any, b: Any| is.clone().view().call([a, b].to_array().to_any());
         assert_eq!(call((-0.0).to_any(), 0.0.to_any()), false.to_any());
         assert_eq!(call(f64::NAN.to_any(), f64::NAN.to_any()), true.to_any());
         assert_eq!(
@@ -176,15 +178,19 @@ mod tests {
             String::from_utf8("function entries() { [native code] }")
         );
         assert_eq!(
-            Any::dot(&entries, String::from_utf8("length").into()).end(),
+            entries
+                .view()
+                .dot_key(String::from_utf8("length").into())
+                .end(),
             1.0.to_any()
         );
         let pairs = entries
             .clone()
+            .view()
             .call([String::from_utf8("ab").into()].to_array().to_any());
         assert_eq!(pairs.to_json(), Ok(r#"[["0","a"],["1","b"]]"#.into()));
         crate::vm::test::assert_throws(
-            || entries.call([].to_array().to_any()),
+            || entries.view().call([].to_array().to_any()),
             error::nullish_to_object(),
         );
         for id in ["Object.assign", "Math.cbrt", "Object", "is", "toString", ""] {
@@ -192,7 +198,7 @@ mod tests {
         }
         let dot = at(&rt, "dot");
         let dispatch = |receiver: Any, key: &str| {
-            dot.clone().call(
+            dot.clone().view().call(
                 [receiver, String::from_utf8(key).into()]
                     .to_array()
                     .to_any(),
@@ -211,7 +217,7 @@ mod tests {
             String::from_utf8("function startsWith() { [native code] }")
         );
         assert_eq!(
-            on_abc.call(
+            on_abc.view().call(
                 [String::from_utf8("bc").into(), 1.0.to_any()]
                     .to_array()
                     .to_any()
@@ -227,20 +233,20 @@ mod tests {
     #[test]
     fn static_read_by_path() {
         let rt: Any = runtime();
-        let is = static_read(&rt, "Object.is");
+        let is = static_read(rt.view(), "Object.is");
         assert_eq!(is, static_at(&rt, "Object.is"));
-        assert_eq!(static_read(&rt, "Object.is"), is);
+        assert_eq!(static_read(rt.view(), "Object.is"), is);
         assert_eq!(
-            static_read(&rt, "Object.entries"),
+            static_read(rt.view(), "Object.entries"),
             static_at(&rt, "Object.entries")
         );
         assert_eq!(
-            static_read(&rt, "Object.keys"),
+            static_read(rt.view(), "Object.keys"),
             static_at(&rt, "Object.keys")
         );
         for path in ["Object.assign", "Math.cbrt", "Object", "Math"] {
             crate::vm::test::assert_throws(
-                || static_read(&rt, path),
+                || static_read(rt.view(), path),
                 error::no_static_function(path),
             );
         }
@@ -260,7 +266,10 @@ mod tests {
         let left = nested(true, true);
         for (field, element) in [(true, true), (false, true), (true, false)] {
             let args = [left.clone(), nested(field, element)].to_array().to_any();
-            assert_eq!(compare.clone().call(args), (field && element).to_any());
+            assert_eq!(
+                compare.clone().view().call(args),
+                (field && element).to_any()
+            );
         }
     }
 
@@ -279,7 +288,7 @@ mod tests {
         for leaf in [0.0, -0.0] {
             let mut right = nested(leaf);
             assert_eq!(
-                compare.clone().call(
+                compare.clone().view().call(
                     [left.last().unwrap().clone(), right.last().unwrap().clone()]
                         .to_array()
                         .to_any()
@@ -298,9 +307,9 @@ mod tests {
     #[test]
     fn fround_uses_the_common_runtime() {
         let rt: Any = runtime();
-        let fround = static_read(&rt, "Math.fround");
+        let fround = static_read(rt.view(), "Math.fround");
         assert_eq!(fround, static_at(&rt, "Math.fround"));
-        assert_eq!(fround, static_read(&rt, "Math.fround"));
+        assert_eq!(fround, static_read(rt.view(), "Math.fround"));
         assert_eq!(
             fround.clone().to_string(),
             String::from_utf8("function fround() { [native code] }")
@@ -324,7 +333,10 @@ mod tests {
             (-f64::MAX, f64::NEG_INFINITY),
             (f64::from_bits(1), 0.0),
         ] {
-            let result = fround.clone().call([input.to_any()].to_array().to_any());
+            let result = fround
+                .clone()
+                .view()
+                .call([input.to_any()].to_array().to_any());
             assert!(result.same_value(&expected.to_any()), "input {input}");
         }
         for (input, expected) in [
@@ -334,12 +346,13 @@ mod tests {
             (Nullish::Null.to_any(), 0.0),
             (Any::undefined(), f64::NAN),
         ] {
-            let result = fround.clone().call([input].to_array().to_any());
+            let result = fround.clone().view().call([input].to_array().to_any());
             assert!(result.same_value(&expected.to_any()));
         }
         assert!(
             fround
                 .clone()
+                .view()
                 .call([].to_array().to_any())
                 .same_value(&f64::NAN.to_any())
         );
@@ -352,18 +365,23 @@ mod tests {
         assert_eq!(
             fround
                 .clone()
+                .view()
                 .call([1.0.to_any(), extra].to_array().to_any()),
             1.0.to_any()
         );
         crate::vm::test::assert_throws(
-            || fround.call([BigInt::from(1i64).to_any()].to_array().to_any()),
+            || {
+                fround
+                    .view()
+                    .call([BigInt::from(1i64).to_any()].to_array().to_any())
+            },
             error::mixed_numeric_operands(),
         );
         let missing: Any = [(String::from_utf8("static"), returns(Any::undefined()))]
             .to_object()
             .to_any();
         crate::vm::test::assert_throws(
-            || static_read(&missing, "Math.fround"),
+            || static_read(missing.view(), "Math.fround"),
             error::no_static_function("Math.fround"),
         );
     }
@@ -374,14 +392,16 @@ mod tests {
     #[test]
     fn object_keys_uses_the_common_runtime() {
         let rt: Any = runtime();
-        let keys = static_read(&rt, "Object.keys");
-        assert_eq!(keys, static_read(&rt, "Object.keys"));
+        let keys = static_read(rt.view(), "Object.keys");
+        assert_eq!(keys, static_read(rt.view(), "Object.keys"));
         assert_eq!(
             keys.clone().to_string(),
             String::from_utf8("function keys() { [native code] }")
         );
         assert_eq!(
-            Any::dot(&keys, String::from_utf8("length").into()).end(),
+            keys.view()
+                .dot_key(String::from_utf8("length").into())
+                .end(),
             1.0.to_any()
         );
         let input = [
@@ -393,25 +413,28 @@ mod tests {
         ]
         .to_object()
         .to_any();
-        let result = keys.clone().call([input].to_array().to_any());
+        let result = keys.clone().view().call([input].to_array().to_any());
         assert_eq!(
             result.to_json(),
             Ok(r#"["2","10","b","u","__proto__"]"#.into())
         );
         let first = keys
             .clone()
+            .view()
             .call([String::from_utf8("").into()].to_array().to_any());
-        let second = keys.call([String::from_utf8("").into()].to_array().to_any());
+        let second = keys
+            .view()
+            .call([String::from_utf8("").into()].to_array().to_any());
         assert_ne!(first, second);
         crate::vm::test::assert_throws(
-            || static_read(&Any::undefined(), "Object.keys"),
+            || static_read(Any::undefined().view(), "Object.keys"),
             error::nullish_to_object(),
         );
         let missing: Any = [(String::from_utf8("static"), returns(Any::undefined()))]
             .to_object()
             .to_any();
         crate::vm::test::assert_throws(
-            || static_read(&missing, "Object.keys"),
+            || static_read(missing.view(), "Object.keys"),
             error::no_static_function("Object.keys"),
         );
     }
@@ -422,15 +445,18 @@ mod tests {
     #[test]
     fn object_values_uses_the_common_runtime() {
         let rt: Any = runtime();
-        let values = static_read(&rt, "Object.values");
+        let values = static_read(rt.view(), "Object.values");
         assert_eq!(values, static_at(&rt, "Object.values"));
-        assert_eq!(values, static_read(&rt, "Object.values"));
+        assert_eq!(values, static_read(rt.view(), "Object.values"));
         assert_eq!(
             values.clone().to_string(),
             String::from_utf8("function values() { [native code] }")
         );
         assert_eq!(
-            Any::dot(&values, String::from_utf8("length").into()).end(),
+            values
+                .view()
+                .dot_key(String::from_utf8("length").into())
+                .end(),
             1.0.to_any()
         );
         let child: Any = [(String::from_utf8("held"), 7.0.to_any())]
@@ -447,40 +473,48 @@ mod tests {
         ]
         .to_object()
         .to_any();
-        let result = values.clone().call([input.clone()].to_array().to_any());
+        let result = values
+            .clone()
+            .view()
+            .call([input.clone()].to_array().to_any());
         assert_eq!(at(&result, "length"), 5.0.to_any());
         assert_eq!(at(&result, "0"), 2.0.to_any());
         assert_eq!(at(&result, "1"), Any::undefined());
         assert_eq!(at(&result, "2"), child);
         assert_eq!(at(&result, "3"), nested);
         assert_eq!(at(&result, "4"), function);
-        assert_ne!(result, values.clone().call([input].to_array().to_any()));
+        assert_ne!(
+            result,
+            values.clone().view().call([input].to_array().to_any())
+        );
         let first = values
             .clone()
+            .view()
             .call([String::from_utf8("").into()].to_array().to_any());
         let second = values
             .clone()
+            .view()
             .call([String::from_utf8("").into()].to_array().to_any());
         assert_ne!(first, second);
         for input in [Nullish::Null.to_any(), Any::undefined()] {
             crate::vm::test::assert_throws(
-                || values.clone().call([input].to_array().to_any()),
+                || values.clone().view().call([input].to_array().to_any()),
                 error::nullish_to_object(),
             );
         }
         crate::vm::test::assert_throws(
-            || values.call([].to_array().to_any()),
+            || values.view().call([].to_array().to_any()),
             error::nullish_to_object(),
         );
         crate::vm::test::assert_throws(
-            || static_read(&Any::undefined(), "Object.values"),
+            || static_read(Any::undefined().view(), "Object.values"),
             error::nullish_to_object(),
         );
         let missing: Any = [(String::from_utf8("static"), returns(Any::undefined()))]
             .to_object()
             .to_any();
         crate::vm::test::assert_throws(
-            || static_read(&missing, "Object.values"),
+            || static_read(missing.view(), "Object.values"),
             error::no_static_function("Object.values"),
         );
     }
@@ -497,37 +531,48 @@ mod tests {
         let key: Any = String::from_utf8("startsWith").into();
         assert_eq!(
             1.0.to_any()
-                .dot(key.clone())
-                .option_call(&rt, || panic!("the arguments of a skipped call"))
+                .view()
+                .dot_key(key.clone())
+                .option_call(rt.view(), || panic!("the arguments of a skipped call"))
                 .end(),
             Any::undefined()
         );
         let abc: Any = String::from_utf8("abc").into();
         let args = || [String::from_utf8("ab").into()].to_array().to_any();
         assert_eq!(
-            abc.clone().dot(key.clone()).end_call(&rt, args),
+            abc.clone()
+                .view()
+                .dot_key(key.clone())
+                .end_call(rt.view(), args),
             true.to_any()
         );
         assert_eq!(
-            abc.clone().dot(key.clone()).option_call(&rt, args).end(),
+            abc.clone()
+                .view()
+                .dot_key(key.clone())
+                .option_call(rt.view(), args)
+                .end(),
             true.to_any()
         );
         assert_eq!(
-            abc.clone().dot(key.clone()).end_call(&rt, || [
-                String::from_utf8("bc").into(),
-                1.0.to_any()
-            ]
-            .to_array()
-            .to_any()),
+            abc.clone()
+                .view()
+                .dot_key(key.clone())
+                .end_call(rt.view(), || [String::from_utf8("bc").into(), 1.0.to_any()]
+                    .to_array()
+                    .to_any()),
             true.to_any()
         );
         crate::vm::test::assert_throws(
             || {
-                abc.clone().dot(key.clone()).end_call(&rt, || {
-                    [String::from_utf8("a").into(), BigInt::from(0i64).to_any()]
-                        .to_array()
-                        .to_any()
-                })
+                abc.clone()
+                    .view()
+                    .dot_key(key.clone())
+                    .end_call(rt.view(), || {
+                        [String::from_utf8("a").into(), BigInt::from(0i64).to_any()]
+                            .to_array()
+                            .to_any()
+                    })
             },
             error::mixed_numeric_operands(),
         );
@@ -535,7 +580,7 @@ mod tests {
         let search: Any = [(String::from_utf8("toString"), boom)].to_object().to_any();
         crate::vm::test::assert_throws(
             || {
-                abc.dot(key).end_call(&rt, || {
+                abc.view().dot_key(key).end_call(rt.view(), || {
                     [search, BigInt::from(0i64).to_any()].to_array().to_any()
                 })
             },
