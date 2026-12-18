@@ -21,8 +21,10 @@ export type _Names = {
     readonly loops: readonly string[]
 }
 
-/** What a function's body is written with: the functions whose calls the pass inlines, the names that it binds already, and the guarded constants. */
-export type _Pass = _Hooks & {
+/** What a function's body is written with: the functions whose calls the pass inlines and the names that it binds already, and the guarded constants. */
+export type _Pass = {
+    /** The functions whose calls the pass inlines, and the names that it binds already. */
+    readonly hooks: _Hooks
     /** The constants that the module guards, whose reads may trap before `init` evaluates them, so no copy passes one in place. */
     readonly guarded: readonly string[]
 }
