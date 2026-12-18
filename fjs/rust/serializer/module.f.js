@@ -1258,82 +1258,6 @@ const loopCondition = condition => {
         && operand[1][0] === 'ref' && operand[1][1] === read[1] ? [test[0], ['typeof', read[2]], test[2]] : condition
 }
 
-/** How many locals one part of a module initializer declares at most. */
-const partSize = 64
-
-/**
- * One part: the items its `define`s declare, and a call of `module_part` with the closure that declares
- * their locals. A `define` spells its local last; what it spells before that is the static of a named
- * descriptor, an item, which is in scope for the whole initializer wherever it is written, the closure
- * included. The closure returns the locals no statement of the part takes, and the initializer declares
- * them again from that. The last local is always one of them, so the tuple is never empty.
- *
- * @type {(s: _Context, part: readonly _Define[]) => Printed<readonly string[]>}
- */
-const partOf = (s, part) => {
-    const texts = part.map(([, text]) => text)
-    if (part.length < 2) { return code(texts.flat()) }
-    const { moves } = /** @type {NonNullable<_Context['ownership']>} */ (s.ownership)
-    const kept = `(${part.flatMap(([[, id]]) => part.some(([st]) => st === mapGet(moves, id)) ? [] : [binding(s, id)]).join(', ')},)`
-    const [call, uses] = cat([`${s.tokens.keyword('let')} ${kept} = `, unstable('module_part'),
-        `(|| ${braced([...texts.map(text => /** @type {string} */ (text.at(-1))), kept])});`])
-    return [[...texts.flatMap(text => text.slice(0, -1)), call], uses]
-}
-
-/**
- * The statements of a module initializer, cut into parts.
- *
- * Every module-level local lives to the end of the initializer. As one function it grows with the program,
- * and the Rust compiler's time for a function grows faster than the function: the compiler compiled by
- * itself has 5,281 such locals, and most of its build went into that one function. A part is a closure
- * that `module_part` runs as a function of its own. It declares its locals as before, captures what it
- * reads of earlier ones, and hands back what later statements read.
- *
- * Only a `define` goes into a part. A group, a slot, a memo or a control statement stays in the
- * initializer and ends the part before it. A statement that spells nothing, an alias, is in no part.
- *
- * @type {(s: _Context, statements: readonly Statement[], texts: readonly (readonly string[])[]) => Printed<readonly string[]>}
- */
-const parted = (s, statements, texts) => {
-    const spelled = statements.flatMap((st, i) => texts[Number(i)].length === 0 ? [] : [/** @type {const} */ ([st, texts[Number(i)]])])
-    /** @type {List<Printed<readonly string[]>>} */
-    let result = null
-    let start = 0
-    for (let i = 0; i <= spelled.length; i += 1) {
-        const st = spelled.at(i)?.[0]
-        const open = st !== undefined && st[0] === 'define' && definedMember(st) === null
-        if (open && i - start < partSize) { continue }
-        // Every statement from `start` on was open.
-        result = { first: partOf(s, /** @type {readonly _Define[]} */ (spelled.slice(start, i))), tail: result }
-        if (!open && st !== undefined) { result = { first: code(spelled[Number(i)][1]), tail: result } }
-        start = open ? i : i + 1
-    }
-    const printed = listToArray(result).toReversed()
-    return [printed.flatMap(([lines]) => lines), uniqueUses(printed.flatMap(([, uses]) => uses))]
-}
-
-/** @type {(s: _Context, b: Block, mode: _BlockMode) => Result<Printed<readonly string[]>, readonly unknown[]>} */
-const blockReady = (s, b, mode) => {
-    const region = flattened(b)
-    const exit = region.exit
-    /** @type {Result<Printed<readonly string[]>, readonly unknown[]>} */
-    const end = exit[0] === 'yield'
-        ? b === s.tupleRoot ? map1(parts => [`(${parts.join(', ')},)`])(all(exit[1].map(v => expression(s, v))))
-            : exit[1].length === 0 ? ok(code([])) : map1(text => [text])(expression(s, exit[1][0]))
-        : exit[0] === 'loop' ? loopText(s, exit)
-            : exit[0] === 'continue' || exit[0] === 'break' ? ok(code([`${s.tokens.keyword(exit[0])} '${loopLabel(s, exit[1])};`]))
-                : exit[0] === 'throw' ? map1(text => [mode === 'statement' ? `${s.tokens.keyword('return')} ${throwValue(text)};` : throwValue(text)])(expression(s, exit[1]))
-                    : map1(text => [mode === 'function' ? text : `${s.tokens.keyword('return')} ${text};`])(expression(s, exit[2]))
-    const statements = all(region.statements.map(st => statement(s, st)))
-    const split = b === s.parts && region.statements.length > partSize
-    /** @type {Result<Printed<readonly string[]>, readonly unknown[]>} */
-    const lines = split ? mapOk((/** @type {Printed<readonly (readonly string[])[]>} */ [texts, uses]) => {
-        const [parts, own] = parted(s, region.statements, texts)
-        return /** @type {const} */ ([parts, uniqueUses([...uses, ...own])])
-    })(statements) : map1((/** @type {readonly (readonly string[])[]} */ texts) => texts.flat())(statements)
-    return map2((/** @type {readonly string[]} */ parts, /** @type {readonly string[]} */ last) => [...parts, ...last])(lines, end)
-}
-
 /** One value spelling request in a selected invocation context. @type {(context: _Context, value: Value) => _Task} */
 const valueTask = (context, value) => ({ kind: 'value', context, value })
 
@@ -1502,6 +1426,102 @@ const children = task => {
             return [...itemTasks(s, step[1]), ...(terminal ? [] : [stepTask(s, step[2], false, false)])]
         }
     }
+}
+
+/** How many locals one part of a module initializer declares at most. */
+const partSize = 64
+
+/**
+ * One part: the items its `define`s declare, and a call of `module_part` with the closure that declares
+ * their locals. A `define` spells its local last; what it spells before that is the static of a named
+ * descriptor, an item, which is in scope for the whole initializer wherever it is written, the closure
+ * included. The closure returns the locals no statement of the part takes, and the initializer declares
+ * them again from that. The last local is always one of them, so the tuple is never empty.
+ *
+ * @type {(s: _Context, part: readonly _Define[]) => Printed<readonly string[]>}
+ */
+const partOf = (s, part) => {
+    const texts = part.map(([, text]) => text)
+    if (part.length < 2) { return code(texts.flat()) }
+    const { moves } = /** @type {NonNullable<_Context['ownership']>} */ (s.ownership)
+    const kept = `(${part.flatMap(([[, id]]) => part.some(([st]) => st === mapGet(moves, id)) ? [] : [binding(s, id)]).join(', ')},)`
+    const [call, uses] = cat([`${s.tokens.keyword('let')} ${kept} = `, unstable('module_part'),
+        `(|| ${braced([...texts.map(text => /** @type {string} */ (text.at(-1))), kept])});`])
+    return [[...texts.flatMap(text => text.slice(0, -1)), call], uses]
+}
+
+/**
+ * Whether a statement spells a `return`: a throw that ends a block of statements leaves the scope the Rust
+ * way. In a closure it would leave the closure instead, and with a value that is not the closure's. The
+ * body of a function is a function of its own and is not looked into.
+ *
+ * @type {(s: _Context, st: Statement) => boolean}
+ */
+const leaves = (s, st) => {
+    /** @type {Stack<_Task>} */
+    let pending = { top: { kind: 'statement', context: s, statement: st }, rest: null }
+    while (pending !== null) {
+        /** @type {NonNullable<Stack<_Task>>} */
+        const { top, rest } = pending
+        if (top.kind === 'block' && top.mode === 'statement' && flattened(top.block).exit[0] === 'throw') { return true }
+        pending = pushAll(top.kind === 'block' && top.callable !== undefined ? [] : children(top), rest)
+    }
+    return false
+}
+
+/**
+ * The statements of a module initializer, cut into parts.
+ *
+ * Every module-level local lives to the end of the initializer. As one function it grows with the program,
+ * and the Rust compiler's time for a function grows faster than the function: the compiler compiled by
+ * itself has 5,281 such locals, and most of its build went into that one function. A part is a closure
+ * that `module_part` runs as a function of its own. It declares its locals as before, captures what it
+ * reads of earlier ones, and hands back what later statements read.
+ *
+ * Only a `define` goes into a part. A group, a slot, a memo or a control statement stays in the
+ * initializer and ends the part before it, and so does a `define` that {@link leaves}. A statement that
+ * spells nothing, an alias, is in no part.
+ *
+ * @type {(s: _Context, statements: readonly Statement[], texts: readonly (readonly string[])[]) => Printed<readonly string[]>}
+ */
+const parted = (s, statements, texts) => {
+    const spelled = statements.flatMap((st, i) => texts[Number(i)].length === 0 ? [] : [/** @type {const} */ ([st, texts[Number(i)]])])
+    /** @type {List<Printed<readonly string[]>>} */
+    let result = null
+    let start = 0
+    for (let i = 0; i <= spelled.length; i += 1) {
+        const st = spelled.at(i)?.[0]
+        const open = st !== undefined && st[0] === 'define' && definedMember(st) === null && !leaves(s, st)
+        if (open && i - start < partSize) { continue }
+        // Every statement from `start` on was open.
+        result = { first: partOf(s, /** @type {readonly _Define[]} */ (spelled.slice(start, i))), tail: result }
+        if (!open && st !== undefined) { result = { first: code(spelled[Number(i)][1]), tail: result } }
+        start = open ? i : i + 1
+    }
+    const printed = listToArray(result).toReversed()
+    return [printed.flatMap(([lines]) => lines), uniqueUses(printed.flatMap(([, uses]) => uses))]
+}
+
+/** @type {(s: _Context, b: Block, mode: _BlockMode) => Result<Printed<readonly string[]>, readonly unknown[]>} */
+const blockReady = (s, b, mode) => {
+    const region = flattened(b)
+    const exit = region.exit
+    /** @type {Result<Printed<readonly string[]>, readonly unknown[]>} */
+    const end = exit[0] === 'yield'
+        ? b === s.tupleRoot ? map1(parts => [`(${parts.join(', ')},)`])(all(exit[1].map(v => expression(s, v))))
+            : exit[1].length === 0 ? ok(code([])) : map1(text => [text])(expression(s, exit[1][0]))
+        : exit[0] === 'loop' ? loopText(s, exit)
+            : exit[0] === 'continue' || exit[0] === 'break' ? ok(code([`${s.tokens.keyword(exit[0])} '${loopLabel(s, exit[1])};`]))
+                : exit[0] === 'throw' ? map1(text => [mode === 'statement' ? `${s.tokens.keyword('return')} ${throwValue(text)};` : throwValue(text)])(expression(s, exit[1]))
+                    : map1(text => [mode === 'function' ? text : `${s.tokens.keyword('return')} ${text};`])(expression(s, exit[2]))
+    const statements = all(region.statements.map(st => statement(s, st)))
+    const split = b === s.parts && region.statements.length > partSize
+    /** @type {Result<Printed<readonly string[]>, readonly unknown[]>} */
+    const lines = split ? mapOk((/** @type {Printed<readonly (readonly string[])[]>} */ [texts, uses]) => {
+        const [parts, own] = parted(s, region.statements, texts)
+        return /** @type {const} */ ([parts, uniqueUses([...uses, ...own])])
+    })(statements) : map1((/** @type {readonly (readonly string[])[]} */ texts) => texts.flat())(statements)
+    return map2((/** @type {readonly string[]} */ parts, /** @type {readonly string[]} */ last) => [...parts, ...last])(lines, end)
 }
 
 /** A small fixed cache separates the spelling modes for the same child identity. @type {(task: _Task) => number} */
