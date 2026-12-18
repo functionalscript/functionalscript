@@ -15,7 +15,8 @@ them.
 | Bitwise | `& \| ^ ~ << >> >>>` | [operand conversions](conversions/README.md), [`bigint`](bigint/README.md) |
 | Unary plus | `+x` | [unary plus](unary-plus/README.md) |
 | Lazy | `&& \|\| ??` and the conditional `?:` | [lazy operators](lazy/README.md) |
-| Logical not and type tag | `!` and `typeof` | [`!` and `typeof`](not-typeof/README.md) |
+| Logical not | `!` | [logical not](logical-not/README.md) |
+| Type tag | `typeof` | [`typeof`](typeof/README.md) |
 | Instance check | `instanceof Array` | [`instanceof`](instanceof/README.md) |
 | Entry check | `"k" in o`, with a literal key | [`in`](in/README.md) |
 | Comma | `(a, b)`, in parentheses | [comma](comma/README.md) |
@@ -31,7 +32,8 @@ Reading order:
 - [Grouping](./grouping/README.md)
 - [Operand Conversions](./conversions/README.md)
 - [Unary Plus](./unary-plus/README.md)
-- [Logical Not and `typeof`](./not-typeof/README.md)
+- [Logical Not](./logical-not/README.md)
+- [`typeof`](./typeof/README.md)
 - [Operators on `bigint`](./bigint/README.md)
 - [Lazy Operators](./lazy/README.md)
 - [The Anchoring Rule](./anchoring/README.md)
