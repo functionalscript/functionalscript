@@ -6,43 +6,92 @@ const n = null;
 export default [o?.a.b, n?.a.b, o.f?.(2), n?.(3), (o?.a).b];
 ```
 
-An optional chain is JavaScript's: `v?.k` and `v?.[k]` read the property
-`v.k` and `v[k]` read, with the key the same constant either takes
-([property access](../README.md)), and `v?.(…)` calls `v` as `v(…)`
-does — unless `v` is `null` or `undefined`, when the whole chain is
-`undefined` and nothing after the `?.` is evaluated: not the key, not the
-arguments, and not the steps written after it. `n?.a.b` is `undefined` under
-a nullish `n`, where `n.a.b` throws, and `n?.f(g())` never calls `g`. The
-steps after a `?.` are the chain's own until a parenthesis ends it, so
-`(n?.a).b` reads `b` of `undefined` and throws — the one thing a group is
-observable through ([grouping](../../operators/grouping/README.md)) — and the value is JavaScript's
-in every spelling: `a?.b.c` and `(a?.b).c` are two programs, `a?.b?.(c)` and
-`(a?.b)?.(c)` one, since a region closed before a guard is unobservable.
+An optional chain is JavaScript's:
+
+| Source | Reads or calls as |
+|--------|-------------------|
+| `v?.k` | `v.k` |
+| `v?.[k]` | `v[k]` |
+| `v?.(…)` | `v(…)` |
+
+The key is the same constant either access takes
+([property access](../README.md)). The difference is when `v` is `null` or
+`undefined`: then the whole chain is `undefined`, and nothing after the `?.` is
+evaluated: not the key, not the arguments, and not the steps written after it.
+
+```js
+n?.a.b       // undefined under a nullish n, where n.a.b throws
+n?.f(g())    // never calls g
+```
+
+## Where a Chain Ends
+
+The steps after a `?.` are the chain's own until a parenthesis ends it:
+
+```js
+(n?.a).b     // reads b of undefined, and throws
+```
+
+That is the one thing a group is observable through
+([grouping](../../operators/grouping/README.md)). The value is JavaScript's in
+every spelling:
+
+| Spellings | Programs |
+|-----------|----------|
+| `a?.b.c` and `(a?.b).c` | two programs |
+| `a?.b?.(c)` and `(a?.b)?.(c)` | one program: a region closed before a guard is unobservable |
+
+## Calls Keep Their Receiver
 
 A call keeps its receiver through a `?.` as it keeps it through a `.`:
-`a?.b(c)` and `a.b?.(c)` call `b` with `a` as `this`, so a built-in member
-function is called through either, and `(a?.b)(c)` keeps it too, as
-`(a.b)(c)` does. The key is judged as an access's is — a prototype name
-refused as a read, `a?.at`, and allowed as a call, `a?.at(0)`; a member
-function a module may not call refused at its key, `a?.push(1)`; `length`
-read from any value — and a key computed at run time is the conversion,
-`a?.[Number(i)]`, as it is after `.`
-([property access](../README.md)), established only where the guard
-lets the chain go on.
 
-The graph is the EDAG's chains, where every spelling has one
-shape and the host engine agrees with it: `a?.b` is `['?.', a, 'b']`, the
-steps after it the node's continuation, `['?.', a, 'b', ['|.', 'c']]` for
-`a?.b.c`, and a group an access over the node, `['.', ['?.', a, 'b'], 'c']`.
-`a.b?.(c)` is the access's own step, `['.', a, 'b', ['|?.()', [c]]]`, and
-`a?.(c)` the call node `['?.()', a, [c]]`. The graph outputs write them: the
-FunctionalScript one as above, a group where the region closed; the EDAG
-one as the nodes; the Rust one as the method chain `nanvm-lib` runs. Value
-outputs evaluate the chain and serialize its selected result. A
-`?.` directly before a decimal digit is the token `?.` here, as the
-tokenizer reads it:
-`a?.5:1` is refused at the `5`, and will be the conditional it is in
+```js
+a?.b(c)      // calls b with a as this
+a.b?.(c)     // calls b with a as this
+(a?.b)(c)    // keeps it too, as (a.b)(c) does
+```
+
+So a built-in member function is called through either.
+
+## Keys
+
+The key is judged as an access's is
+([built-in names](../built-in-names/README.md)):
+
+| Source | Result |
+|--------|--------|
+| `a?.at` | refused: a prototype name as a read |
+| `a?.at(0)` | allowed: a prototype name as a call |
+| `a?.push(1)` | refused at its key: a member function a module may not call |
+| `a?.length` | read from any value |
+| `a?.[Number(i)]` | the conversion, as after `.` ([computed keys](../computed-keys/README.md)), established only where the guard lets the chain go on |
+
+## A Digit After `?.`
+
+A `?.` directly before a decimal digit is the token `?.` here, as the tokenizer
+reads it: `a?.5:1` is refused at the `5`. It will be the conditional it is in
 JavaScript when `.5` is a number.
+
+## Outputs
+
+The graph is the EDAG's chains, where every spelling has one shape and the host
+engine agrees with it:
+
+| Source | EDAG |
+|--------|------|
+| `a?.b` | `['?.', a, 'b']` |
+| `a?.b.c` | `['?.', a, 'b', ['\|.', 'c']]`: the steps after it are the node's continuation |
+| `(a?.b).c` | `['.', ['?.', a, 'b'], 'c']`: a group is an access over the node |
+| `a.b?.(c)` | `['.', a, 'b', ['\|?.()', [c]]]`: the access's own step |
+| `a?.(c)` | `['?.()', a, [c]]`: the call node |
+
+The graph outputs write them:
+
+- **FunctionalScript**: as above, with a group where the region closed;
+- **EDAG**: as the nodes;
+- **Rust**: as the method chain `nanvm-lib` runs.
+
+Value outputs evaluate the chain and serialize its selected result.
 
 ## Examples
 

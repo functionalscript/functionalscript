@@ -28,7 +28,7 @@ a[+x]
 a?.[+x]
 ```
 
-See [property access](../../property-access/README.md).
+See [computed keys](../../property-access/computed-keys/README.md).
 
 ## Examples
 

@@ -21,7 +21,7 @@
   receiver.
 
   A method call's property is the access's, but its key is judged by the
-  call rule and not the read rule ([property access](../../property-access/README.md)): a
+  call rule and not the read rule ([built-in names](../../property-access/built-in-names/README.md)): a
   member function the compiler lists as a prohibited call is a compilation
   error, every other prototype name but `length` is a call the VM answers by
   the receiver's type, and the read of either stays refused. The represented

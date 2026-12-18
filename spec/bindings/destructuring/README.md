@@ -176,7 +176,7 @@ argument still throws.
 Refused, each by name: a **computed key**
 beyond a constant — a string or a number literal alone in the brackets,
 `{ ["a"]: t }` or `{ [3]: t }`, is the constant key an access admits in
-brackets ([property access](../../property-access/README.md)), read by the literal's
+brackets ([constant keys](../../property-access/constant-keys/README.md)), read by the literal's
 spelling as `"a": t` is, while `{ [k]: a }`, `{ [Number(i)]: a }` and a
 grouped literal, `{ [(3)]: a }`, are refused (`computed key in a binding
 pattern not supported`).

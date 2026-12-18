@@ -126,7 +126,7 @@ write the key the value has, `{ "0": 1 }` ([output](../../command-line/output/RE
 A key may be any name, including one a built-in prototype gives a value:
 `{ constructor: 1, toString: 2, push: 3 }` is an object that owns those three
 properties, as in JavaScript, whichever spelling each key takes. What
-[property access](../../property-access/README.md) refuses is reading such a member back,
+[property access](../../property-access/built-in-names/README.md) refuses is reading such a member back,
 not owning it, and `__proto__` is the one key with a rule of its own
 ([below](#the-__proto__-key)).
 
@@ -176,7 +176,7 @@ JavaScript engine.
 
 A value may still carry a `__proto__` property; what a module cannot do is
 *read* it with `o.__proto__`, which
-[property access](../../property-access/README.md) refuses.
+[property access](../../property-access/built-in-names/README.md) refuses.
 
 ### The one key the two languages read differently
 

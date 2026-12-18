@@ -19,7 +19,7 @@ binding. Named-only modules need no default export.
   `import { __proto__ as p, constructor as c } from "./dep.f.js";` binds the
   dependency's own exports of those names, and one it does not export —
   `toString`, `hasOwnProperty` — is an absent export, not a built-in.
-  [Property access](../../property-access/README.md) refuses these names as keys; a
+  [Property access](../../property-access/built-in-names/README.md) refuses these names as keys; a
   selection is not an access, and no output writes it as one.
 - Named lists admit aliases, trailing commas, `default as name`, and an empty
   list. A default binding may precede a named list.

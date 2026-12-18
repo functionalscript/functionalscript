@@ -13,69 +13,125 @@ const escapes = { n: "\n", t: "\t" };
 export default (...c) => hasEntry(escapes, c[0]) ? entry(escapes, c[0]) : c[0];
 ```
 
-A key computed at run time is read by the **`entry` helper** and tested by
-the **`hasEntry` helper**: the two functions above, written in a module
-under any three names each, or imported from
-`fjs/types/object/entry`, which spells them once.
-`entry(a, b)` is the **value** of the enumerable own property `b` names of
-`a` — a member of an object, an element of an array or of a string — and
-`undefined` where there is none: a `length`, which an array, a string and a
-function own without enumerating it; a function's `name`, which the
-language keeps unobservable ([functions](../../functions/README.md)); anything
-of a number, a boolean or a `bigint`; and a name a prototype would give the
-value in JavaScript, since the descriptor is the value's own. `hasEntry(a, b)`
-is the **presence**, `true` where there is one, an entry holding `undefined`
-included, so that `{ x: undefined }` and `{}` come apart, and `false`
-where there is none. The key is converted as `Object.getOwnPropertyDescriptor`
-converts it, so `entry(a, 0)` and `entry(a, "0")` read one element and an
-object key converts through its own `toString`; a `null` or `undefined` `a`
-is an error, as reading a property of one is, and so is a key whose
-conversion fails.
+A key computed at run time is read by the **`entry` helper** and tested by the
+**`hasEntry` helper**: the two functions above. A module writes them under any
+three names each, or imports them from `fjs/types/object/entry`, which spells
+them once.
 
-The pair composes as reads do: `entry(a, b) ?? d` is the value or a
-default, as `a[k] ?? d` is, the default taken for an entry holding
-`undefined` too; where that entry must keep its `undefined`,
-`hasEntry(a, b) ? entry(a, b) : d` reads twice and keeps it; and
-`keys.filter(k => hasEntry(a, k))` is the keys present, in key order.
+## `entry`
+
+`entry(a, b)` is the **value** of the enumerable own property `b` names of `a`:
+a member of an object, or an element of an array or of a string.
+
+It is `undefined` where there is none:
+
+- a `length`, which an array, a string and a function own without enumerating
+  it;
+- a function's `name`, which the language keeps unobservable
+  ([functions](../../functions/README.md));
+- anything of a number, a boolean or a `bigint`;
+- a name a prototype would give the value in JavaScript, since the descriptor is
+  the value's own.
+
+## `hasEntry`
+
+`hasEntry(a, b)` is the **presence**: `true` where there is an entry, one holding
+`undefined` included, and `false` where there is none. So `{ x: undefined }` and
+`{}` come apart:
+
+| Expression | Result |
+|------------|--------|
+| `hasEntry({ x: undefined }, "x")` | `true` |
+| `hasEntry({}, "x")` | `false` |
+| `entry({ x: undefined }, "x")` | `undefined` |
+| `entry({}, "x")` | `undefined` |
+
+## The Key
+
+The key is converted as `Object.getOwnPropertyDescriptor` converts it:
+
+- `entry(a, 0)` and `entry(a, "0")` read one element;
+- an object key converts through its own `toString`.
+
+A `null` or `undefined` `a` is an error, as reading a property of one is, and so
+is a key whose conversion fails.
+
+## Composing Reads
+
+The pair composes as reads do:
+
+```js
+entry(a, b) ?? d                      // the value or a default, as a[k] ?? d is
+hasEntry(a, b) ? entry(a, b) : d      // keeps an entry holding undefined
+keys.filter(k => hasEntry(a, k))      // the keys present, in key order
+```
+
+The first takes the default for an entry holding `undefined` too. The second
+reads twice and keeps that `undefined`.
+
+## `hasEntry` and `in`
+
 Presence with a constant key is the operator `"k" in a`
-([`in`](../../operators/in/README.md)), the same question for a key written
-in the source, as `a.k` is the read; `hasEntry` is its computed-key
-spelling, with one difference the pair keeps on purpose: `a.length` and
-`"length" in a` read the `length` an array and a function own without
-enumerating it, where the helpers list what `Object.entries` lists, the
-enumerable entries, and answer `undefined` and `false` for it.
-`Object.hasOwn` and `a.hasOwnProperty(b)` are not in the language, each
-asking a different question — a non-enumerable own property, or the
-prototype chain.
+([`in`](../../operators/in/README.md)), as `a.k` is the read. `hasEntry` is its
+computed-key spelling, with one difference the pair keeps on purpose:
 
-The helpers are exactly what they spell. The compiler recognizes each
-function whole — its two parameters, the `const` the descriptor binds and
-the `return`, under any three distinct names a module may bind, so no
-keyword and no reserved global, the keys in either spelling, the
-semicolons where JavaScript inserts them — where `Object` is the reserved
-global no scope binds ([built-in static functions](../../built-ins/static-functions/README.md));
-a function that departs from either by a step is an ordinary function, in
-which `Object` is refused at the word as everywhere but `Object.is`. The
-body that returned the option, `x?.enumerable ? [x.value] : []`, is such a
-departure now. Each is a function like any other once recognized: a value,
-of `length` `2`, capturing nothing, a fresh identity wherever it is written
-as every arrow is, passed as a value — `[a, b].map(entry)` — and
-converting to its text as any function does
-([function source](../../principles/README.md#function-source-representation-exception)). Its EDAG
-is the node `['entry']` or `['hasEntry']`, the helper as a value, and a
-read of a computed key is a call of it, `['()', ['entry'], [a, b]]`; the graph outputs write the node back
-as the helper, the FunctionalScript one under names of its own, the Rust
-one as a function the VM answers natively. Value outputs can evaluate calls
-to the helpers; selecting a helper itself is refused as a function value.
+| | `length` of an array or a function |
+|-|-----------------------------------|
+| `a.length`, `"length" in a` | read: the operators see it |
+| `entry(a, "length")`, `hasEntry(a, "length")` | `undefined`, `false`: the helpers list what `Object.entries` lists, the enumerable entries |
+
+`Object.hasOwn` and `a.hasOwnProperty(b)` are not in the language. Each asks a
+different question: a non-enumerable own property, or the prototype chain.
+
+## What the Compiler Recognizes
+
+The helpers are exactly what they spell. The compiler recognizes each function
+whole:
+
+- its two parameters, the `const` the descriptor binds, and the `return`;
+- under any three distinct names a module may bind, so no keyword and no
+  reserved global;
+- the keys in either spelling, and the semicolons where JavaScript inserts them.
+
+`Object` is the reserved global no scope binds
+([built-in static functions](../../built-ins/static-functions/README.md)). A
+function that departs from either helper by a step is an ordinary function, in
+which `Object` is refused at the word, as everywhere but `Object.is`. The body
+that returned the option, `x?.enumerable ? [x.value] : []`, is such a departure
+now.
+
+## A Function Like Any Other
+
+Once recognized, each helper is a function like any other:
+
+- a value, of `length` `2`, capturing nothing;
+- a fresh identity wherever it is written, as every arrow is;
+- passed as a value: `[a, b].map(entry)`;
+- converting to its text as any function does
+  ([function source](../../principles/README.md#function-source-representation-exception)).
+
+## The One Computed Read
 
 The node is the language's one read of a property by a name it computes:
-`Object` is no value a module can name, and its namespace admits `is` and
-`entries` alone, the second listing every entry rather than reading one
-([built-in static functions](../../built-ins/static-functions/README.md)), and `a[i]` stays unread
-([property access](../README.md)). Where a program knows its index to
-be a number, the spelling is `a[Number(i)]`, or `a[+i]` where no `bigint` can
-reach it ([property access](../README.md)); `entry` is the read for a key of
+
+- `Object` is no value a module can name, and its namespace admits `is` and
+  `entries` alone, the second listing every entry rather than reading one
+  ([built-in static functions](../../built-ins/static-functions/README.md));
+- `a[i]` stays unread ([computed keys](../computed-keys/README.md)).
+
+Where a program knows its index to be a number, the spelling is `a[Number(i)]`,
+or `a[+i]` where no `bigint` can reach it
+([computed keys](../computed-keys/README.md)). `entry` is the read for a key of
 any type.
+
+## Outputs
+
+| Output | What it writes |
+|--------|----------------|
+| EDAG | the node `['entry']` or `['hasEntry']`, the helper as a value; a read of a computed key is a call of it, `['()', ['entry'], [a, b]]` |
+| FunctionalScript | the helper, under names of its own |
+| Rust | a function the VM answers natively |
+| JSON, DataJS | can evaluate calls to the helpers; selecting a helper itself is refused as a function value |
 
 ## Examples
 
