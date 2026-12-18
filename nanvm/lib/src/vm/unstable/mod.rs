@@ -59,6 +59,19 @@ pub fn bigint_any_words(negative: bool, words: &[u64]) -> Any {
     BigInt::normalize_new(sign, words.iter().copied()).to_any()
 }
 
+/// Runs one part of a module initializer, as a function of its own.
+///
+/// Every module-level local of a program lives to the end of its
+/// initializer, so as one function the initializer grows with the program,
+/// and a compiler's time for a function grows faster than the function. The
+/// printer cuts the statements into parts, each a closure given to this
+/// function. Its one job is not to be inlined: each closure type is an
+/// instance of it, compiled apart from the initializer that calls it.
+#[inline(never)]
+pub fn module_part<R>(part: impl FnOnce() -> R) -> R {
+    part()
+}
+
 /// An `Any` holding the number whose IEEE 754 bits are `v` — the one
 /// spelling `fjs/media/rust` gives every number, so a generated module holds
 /// the double a JavaScript engine held, bit for bit, `-0` included, except a
@@ -242,6 +255,19 @@ mod test {
         assert_eq!(string_any("a"), direct);
         let key: String = String::from_utf8("a");
         assert_eq!(string_key("a"), key);
+    }
+
+    #[test]
+    fn module_parts() {
+        let earlier = f64_any(0x3ff0_0000_0000_0000);
+        // A part reads an earlier local where it stands and hands back its own.
+        let (a, b) = module_part(|| {
+            let a = earlier.clone();
+            let b = strict_eq(&a, &earlier);
+            (a, b)
+        });
+        assert_eq!(a, earlier);
+        assert_eq!(b, true.to_any());
     }
 
     #[test]

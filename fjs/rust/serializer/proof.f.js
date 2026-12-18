@@ -811,6 +811,76 @@ export const proof = {
         assert(!captured.includes('Any::member_present('))
         assertStructurallySame(valueTagged(['memberPresent', null, 'a'], { ...options, runtime: null }), ['error', ['a member presence query with no runtime in scope; the core may not use what it defines', ['memberPresent', null, 'a']]])
     },
+    /**
+     * An initializer of more statements than a part holds is cut into parts, closures that `module_part`
+     * runs. A part holds at most 64 locals and returns those no statement of it takes. A static is an
+     * item and stays outside; a statement that is no plain `define` stays in the initializer and ends the
+     * part before it; a lone `define` between two such statements stays as it is.
+     */
+    aLongInitializerIsCutIntoParts: () => {
+        const group = [x, y]
+        /** @type {(peer: BindingId) => Value} */
+        const member = peer => ['function', { ...fn, target: { ...fn.target, member: peer === y ? 0 : 1 }, group, parameters: [], rest: null, self: null,
+            captures: [{ binding: rest, value: ['ref', rest] }, { binding: peer, value: ['ref', peer] }],
+            body: yielding([['array', [['ref', peer], ['ref', rest]]]]),
+        }]
+        const [made, held, constant, alias, both, late, single] = /** @type {const} */ ([16, 17, 18, 19, 20, 21, 22])
+        /** @type {(first: BindingId, count: number) => Block['statements']} */
+        const numbers = (first, count) => generate(count, i => ['define', first + i, i])
+        /** @type {(filler: number) => Block['statements']} */
+        const statements = filler => [
+            ['define', made, ['+', 1]],
+            // takes `made`, which the part therefore does not return
+            ['define', held, ['array', [['ref', made]]]],
+            // a static with a name: an item, written before the part
+            ['define', constant, ['array', [1, 2]]],
+            // another name of `held`: it spells nothing and is in no part
+            ['define', alias, ['ref', held]],
+            ...numbers(100, filler),
+            // takes `held` and a number, both locals of an earlier part
+            ['define', both, ['array', [['ref', alias], ['ref', 100]]]],
+            ['define', late, ['+', 2]],
+            ['define', rest, ['+', 3]],
+            // the members of a group share the group's local
+            ['define', x, member(y)],
+            ['define', y, member(x)],
+            ['define', single, ['+', ['ref', late]]],
+            ['block', yielding([])],
+            ...numbers(200, 2),
+        ]
+        /** @type {Value} */
+        const end = ['array', [['ref', single], ['ref', both], ['ref', 201], ['ref', x]]]
+        const lines = print(statements(61), end).split('\n')
+        const names = generate(61, i => `_b${100 + i}`).join(', ')
+        // 64 locals: three before the numbers and the 61 numbers
+        assertEq(lines[0].startsWith('static ARRAY_18: StaticArray = '), true)
+        assertEq(lines[1], `let (_b17, _b18, ${names},) = module_part(|| {`)
+        assertEq(lines[2].startsWith('    let _b16: Any = '), true)
+        assertEq(lines[3], '    let _b17: Any = [_b16].to_array().to_any();')
+        assertEq(lines[4], '    let _b18: Any = Array::from_static(&ARRAY_18).to_any();')
+        assertEq(lines[66], `    (_b17, _b18, ${names},)`)
+        assertEq(lines[67], '});')
+        // the next local opens the next part, which the group ends
+        assertEq(lines[68], 'let (_b20, _b21, _b2,) = module_part(|| {')
+        assertEq(lines[69], '    let _b20: Any = [_b17, _b100].to_array().to_any();')
+        assertEq(lines[72], '    (_b20, _b21, _b2,)')
+        assertEq(lines[73], '});')
+        const rendered = lines.join('\n')
+        const top = lines.filter(line => !line.startsWith(' '))
+        assertEq(top.filter(line => line.startsWith('let _group_b0 = ')).length, 1)
+        assertEq(top.filter(line => line.startsWith('let _b0: Any = _group_b0.group_member(0)')).length, 1)
+        assertEq(top.filter(line => line.startsWith('let _b1: Any = _group_b0.group_member(1)')).length, 1)
+        // one `define` is no part
+        assertEq(top.filter(line => line.startsWith('let _b22: Any = ')).length, 1)
+        assertEq(rendered.includes('let (_b200, _b201,) = module_part(|| {'), true)
+        assertEq(rendered.split('module_part(|| {').length, 4)
+        assertEq(lines.at(-1), '[_b22.clone(), _b20.clone(), _b201.clone(), _b0.clone()].to_array().to_any()')
+        assertEq(unwrap(scope({ statements: statements(61), exit: ['yield', [end]] }, options)).uses.unstable.includes('module_part'), true)
+        // at most 64 statements: one function, as written
+        const short = print(statements(50), end)
+        assertEq(short.includes('module_part'), false)
+        assertEq(short.split('\n').filter(line => line.startsWith('let _b')).length, 61)
+    },
     regions: () => {
         assertEq(text(['block', yielding([1])]), text(1))
         assert(text(['if', true, yielding([1]), yielding([2])]).includes('else'))

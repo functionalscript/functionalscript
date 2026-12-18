@@ -87,6 +87,32 @@ Functions created at run time read their captures by frame position.
 it, and `Options.text` supplies each prepared function's represented source
 text.
 
+A scope of more than 64 statements is cut into parts. Every local of a scope
+lives to the end of it, so as one Rust function the scope grows with the
+program, and the Rust compiler's time for a function grows faster than the
+function. A part is a closure that the unstable helper `module_part` runs as
+a function of its own:
+
+```rust
+static ARRAY_18: StaticArray = …;
+let (_b17, _b18,) = module_part(|| {
+    let _b16: Any = …;
+    let _b17: Any = [_b16].to_array().to_any();
+    let _b18: Any = Array::from_static(&ARRAY_18).to_any();
+    (_b17, _b18,)
+});
+```
+
+It declares at most 64 locals, spelled as they are in a scope of one
+function, and captures what it reads of earlier parts. It returns its locals
+to the scope, except one that a statement of the part takes, which nothing
+after it reads. Only a `define` goes into a part. A function group, a slot,
+a memo or a control statement stays in the scope and ends the part before
+it, and so does the static of a named descriptor: it is an item, in scope
+for every part wherever it is written. The scope runs once, so a part costs
+the program nothing; measurements are with
+[`module_part`](../../../nanvm/lib/src/vm/unstable/README.md).
+
 `Options.links` names the static built-ins the module links. A direct one is
 called where it is read. Any other is a local of the module: a function that
 reads one carries it in its frame, after its captures and the runtime, and so
