@@ -568,6 +568,15 @@ export const viaL1 = (lowerValue, scope, name, fits, vs, native, wrap = x => x) 
 export const objectOfRecord = recordObject(true)
 
 /**
+ * The name that an entry `k: v` of an object literal gives its property: a
+ * name, or the string of a number, as JavaScript makes it (`1e3: v` names
+ * `'1000'`), or `null` for a spread or a key that is computed otherwise.
+ *
+ * @type {(e: Entry<Value>) => string | null}
+ */
+export const nameOf = e => e[0] !== ':' ? null : typeof e[1] === 'string' ? e[1] : typeof e[1] === 'number' ? `${e[1]}` : null
+
+/**
  * Whether a value of `any` may box a term of type `t`: as `asAny` boxes it,
  * or, a record literal, as an object of its fields, each boxed so, at any
  * depth (`objectOfRecord`, once `settledDeep` has bound what they do).
@@ -715,7 +724,7 @@ export const spreadRecords = (lowerValue, scope, entries) => {
     if (expanded.some(x => x === null)) { return null }
     const all = expanded.flatMap(x => /** @type {readonly Entry<Value>[]} */ (x))
     /** The key of a named entry, or `null`. @type {(e: Entry<Value>) => string | null} */
-    const keyOf = e => e[0] === ':' && typeof e[1] === 'string' ? e[1] : null
+    const keyOf = nameOf
     const keys = all.map(keyOf)
     if (keys.some(k => k === null)) { return null }
     /**
@@ -726,7 +735,7 @@ export const spreadRecords = (lowerValue, scope, entries) => {
      */
     const idle = v => !(v instanceof Array) || v[0] === 'ref'
         || (v[0] === 'array' ? v[1].every(x => !(x instanceof Array && x[0] === '...') && idle(/** @type {Value} */ (x)))
-            : v[0] === 'object' ? v[1].every(e => e[0] === ':' && typeof e[1] === 'string' && idle(e[2]))
+            : v[0] === 'object' ? v[1].every(e => nameOf(e) !== null && idle(/** @type {Value} */ (e[2])))
                 : v[0] === '.' && okThen(/** @type {(x: Term) => Result<boolean, string>} */ (x => ok(isPure(x))))(lowerValue(scope, v))[1] === true)
     if (!all.every((e, k) => keys.lastIndexOf(keyOf(e)) === k || idle(/** @type {Value} */ (e[2])))) { return null }
     // Each key at its first place, of its last value: the values that do something must keep their order, or a

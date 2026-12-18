@@ -1308,6 +1308,13 @@ export const proof = {
         const text = program("const depth = (n, acc) => typeof n === 'number' && n > 0 ? [depth(n - 1)] : acc\nexport const f = a => [depth(a), depth(2, a)]\n")
         assert(text.includes('#h0(p0, Any.undefined)') && text.includes('fn #h0(p0: any, p1: any)'))
     },
+    // A number as a key names its property as JavaScript writes the number.
+    numberKeys: () => {
+        const text = program("export const f = a => ({ 0: 'zero', 1: a, 1.5: [a], n: [a] })")
+        assert(text.includes('"0"') && text.includes('"1"') && text.includes('"1.5"'))
+        const record = over({}, "export const f = a => { const o = { 0: a + 1, x: 2 }\n return o.x }", programRuntime)
+        assert(record[0] === 'ok')
+    },
     // An object literal that makes an array next to a record literal of a comparison is an object, the record an
     // object too, and the comparison bound in its order: a record that held the array would own it. The records pass
     // then splits both, so no object is built.

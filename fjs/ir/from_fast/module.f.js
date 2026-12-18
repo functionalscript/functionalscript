@@ -200,7 +200,7 @@ import { show } from '../print/module.f.js'
 import { fromUnitTerm, localOf, paramsOf, tags, viewFunctions, viewTerm } from './view/module.f.js'
 import { lengthOf, logicalChoice } from '../../js/ast/module.f.js'
 import { closuresOf, member } from './group/module.f.js'
-import { aligned, binary, bind, bindAll, boxes, breaks, calleeOf, calling, comparable, completes, condition, count, exitTerm, firstCast, framedRecord, holding, indexed, isTransfer, left, local, loopTerm, loose, meaning, narrow, objectOfRecord, pickedOf, readsLocal, recordsIn, same, sameTerm, sequence, spreadRecords, unary, unwrapped, viaL1, yieldsNone } from './flow/module.f.js'
+import { aligned, binary, bind, bindAll, boxes, breaks, calleeOf, calling, comparable, completes, condition, count, exitTerm, firstCast, framedRecord, holding, indexed, isTransfer, left, local, loopTerm, loose, meaning, nameOf, narrow, objectOfRecord, pickedOf, readsLocal, recordsIn, same, sameTerm, sequence, spreadRecords, unary, unwrapped, viaL1, yieldsNone } from './flow/module.f.js'
 
 /** The static functions that are operators of the IR. @type {(id: string) => OpName | null} */
 const staticOp = id => id === 'Math.sqrt' ? 'sqrt' : id === 'Math.abs' ? 'abs' : null
@@ -670,9 +670,9 @@ const nativeCall = (lowerValue, scope, name, vs) => {
  */
 const record = (lowerValue, scope, entries) => {
     const fields = okList(entries.map(e => {
-        if (e[0] !== ':' || typeof e[1] !== 'string') { return refuse(scope)('an entry of an object that is not a name and its value is not in this slice') }
-        const [, k, v] = e
-        const x = lowerValue(scope, v)
+        const k = nameOf(e)
+        if (k === null) { return refuse(scope)('an entry of an object that is not a name and its value is not in this slice') }
+        const x = lowerValue(scope, /** @type {Value} */ (e[2]))
         return x[0] === 'error' ? x : ok(/** @type {const} */ ([k, x[1]]))
     }))
     return fields[0] === 'error' ? fields : ok(make(fields[1]))
@@ -738,12 +738,11 @@ const spreadArray = (lowerValue, scope, items, what) => settledParts(lowerValue,
  * @type {(lowerValue: _LowerValue, scope: _Scope, entries: readonly Entry<Value>[]) => Result<Term, string>}
  */
 const spreadObject = (lowerValue, scope, entries) => {
-    const keys = entries.flatMap(e => e[0] === '...' ? [] : [e[1]])
-    if (keys.some(k => typeof k !== 'string')) { return refuse(scope)('an entry of an object that is not a name and its value is not in this slice') }
+    if (entries.some(e => e[0] !== '...' && nameOf(e) === null)) { return refuse(scope)('an entry of an object that is not a name and its value is not in this slice') }
     /** @type {readonly Item<Value>[]} */
     const items = entries.map(e => e[0] === '...' ? e : e[2])
     // The name of each entry that is no spread, at its place.
-    const names = entries.map(e => typeof e[1] === 'string' ? e[1] : '')
+    const names = entries.map(e => nameOf(e) ?? '')
     return settledParts(lowerValue, scope, items, spreadBy('objectSpread'), (s, parts) => {
         const boxed = boxedParts(s, parts, 'a value of an object')
         return boxed[0] === 'error' ? boxed : ok(objectBuilt(objectBuilderOf(s.ir.imports), `S${s.depth}`, boxed[1], names))
@@ -765,8 +764,9 @@ const objectOf = (lowerValue, scope, entries) => {
     // `objectLiteral` before this runs; here every entry is a name:value.
     const no = refuse(scope)
     const parsed = okList(entries.map(e => {
-        if (e[0] !== ':' || typeof e[1] !== 'string') { return no('an entry of an object that is not a name and its value is not in this slice') }
-        return ok(/** @type {const} */ ([e[1], e[2]]))
+        const k = nameOf(e)
+        if (k === null) { return no('an entry of an object that is not a name and its value is not in this slice') }
+        return ok(/** @type {const} */ ([k, /** @type {Value} */ (e[2])]))
     }))
     if (parsed[0] === 'error') { return parsed }
     const named = parsed[1]
