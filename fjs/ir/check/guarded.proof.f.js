@@ -1,14 +1,14 @@
 /**
  * Proofs of the checker's `lateConstants` and `guardLate`: the constants
  * that a module reads before `init` evaluates them, and the guard of each.
+ *
+ * @import { Module, Term } from '../types.ts'
  */
 
 import { assertEq, assertError, assertOk } from '../../asserts/module.f.js'
 import { call_ref, code, codeOf, constant, f64, f64c, fn, lit } from '../module.f.js'
 import { l0 } from '../l0/module.f.js'
 import { check, guardLate, lateConstants } from './module.f.js'
-
-/** @import { Module, Term } from '../types.ts' */
 
 const one_ = lit(f64c, 1)
 
