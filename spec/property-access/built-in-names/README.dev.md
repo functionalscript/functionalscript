@@ -10,23 +10,11 @@
 
 ### What Is Refused
 
-Each of these is valid JavaScript, refused here by design.
+- A prototype name as a read, in either spelling, `o.toString` or
+  `o["toString"]`: [A Prototype's Name Is Refused](../dev/prototype-names/README.md).
+- A member function the language does not admit, as a call, `a.hasOwnProperty(k)`:
+  [A Prototype's Method Is Refused](../dev/prototype-calls/README.md).
 
-**As a read.** A prototype name is a compilation error as the key of an access,
-in either spelling, with `prohibited property name`:
-
-```js
-o.toString
-o["toString"]
-```
-
-JavaScript would find a function there and this language nothing, and a module
-must mean one thing in both. The rule refuses reading such a name, not owning
-it. The same names are refused as the key of `"k" in o`, the presence check
+The same names are refused as the key of `"k" in o`, the presence check
 ([`in`](../../operators/in/README.md)). The read stays refused where the call is
-allowed, since a detached built-in is a function that only fails.
-
-**As a call.** `a.push(1)`, `a.valueOf()` and the other member functions the
-compiler lists as prohibited calls are compilation errors,
-`prohibited member function`, each with its own reason. Every other prototype
-name but `length` is an allowed call.
+admitted, since a detached built-in is a function that only fails.

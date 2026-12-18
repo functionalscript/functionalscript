@@ -4,9 +4,10 @@
 export default [[1, 2].at(0), (5).toString()];
 ```
 
-A name a built-in prototype gives a value, such as `toString`, `at` or `map`, is
+A member function the language admits, such as `toString`, `at` or `map`, is
 called as JavaScript calls it: `a.toString()`, `[1, 2].at(0)` and `a.map(f)` call
-the receiver type's built-in. As in JavaScript:
+the receiver type's built-in. The admitted member functions are listed in
+[member functions](../../built-ins/member-functions/README.md). As in JavaScript:
 
 - an own property of the name shadows the built-in;
 - a type without the built-in throws.

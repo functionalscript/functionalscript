@@ -15,7 +15,7 @@ is valid JavaScript, refused here by design:
 
 | Source | Write instead |
 |--------|---------------|
-| `a[i]`, a key whose type the compiler does not know | `entry(a, i)` ([reading an entry at run time](../entries/README.md)) |
+| `a[i]`, a key whose type the compiler does not know | see [A Key Computed at Run Time Is Refused](../dev/runtime-keys/README.md) |
 | `a[-1]` | `a["-1"]` |
 | `a[NaN]` | `a["NaN"]` |
 | `a[(0)]`, `a[("x")]`, a grouped literal | `a[0]`, `a["x"]` |
