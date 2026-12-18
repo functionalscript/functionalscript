@@ -1103,6 +1103,12 @@ export const proof = {
             assertOk(over(both, shared, programRuntime))
             assertOk(over(both, shared, withoutD1))
         }
+        // the same in a lifted closure, whose square root needs the field's f64
+        {
+            const lifted = 'const t = () => ({ x: 1 })\nexport const f = () => () => Math.sqrt(t().x)\nexport const g = () => [t()]'
+            assertOk(over({}, lifted, programRuntime))
+            assertOk(over({}, lifted, withoutD1))
+        }
     },
     // A record that a program boxes is the object that its literal is: a constant's, nested records too, built once
     // where an inlined function boxes its argument twice; a record of a field that is no pure value is refused.

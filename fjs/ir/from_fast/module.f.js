@@ -1982,14 +1982,14 @@ const lowerAvoiding = (signatures, runtime, avoided) => ({ statements, exit }, i
     }
     // A body that lowers or checks only with the types of its arguments, which `any` alone loses (such as
     // `[Math.sqrt(x)]`), stays inlined: lower again without the IR function that the refusal names.
-    // A unit that D1's decisions refuse takes the rules without D1, which D1 only adds objects to: an object
+    // A unit (an export, a helper or a lifted closure) that D1's decisions refuse takes the rules without D1, which D1 only adds objects to: an object
     // that another unit's context asks of a literal may take a type away from this unit's (a field's f64 read as `any`).
     /** @type {(refusal: string, otherwise: () => Result<_Made, string>) => Result<_Made, string>} */
     const blamed = (refusal, otherwise) => {
         const key = withoutBracketBody(refusal).split(':')[0]
         const again = () => lowerAvoiding(signatures, runtime, [...avoided, key])({ statements, exit }, imports)
         if (outlines.some(([k]) => k === key)) { return again() }
-        return represented !== null && !avoided.includes(key) && [...lowered, ...helpers].some(([k]) => k === key) ? again() : otherwise()
+        return represented !== null && !avoided.includes(key) && ([...lowered, ...helpers].some(([k]) => k === key) || closures.some(([, c]) => c.code === key)) ? again() : otherwise()
     }
     /** A function that an earlier lowering made, where `reuse` keeps it, else lowered again. @type {(name: string, again: () => Result<readonly [string, Fn], string>) => Result<readonly [string, Fn], string>} */
     const reused = (name, again) => {
@@ -2016,7 +2016,7 @@ const lowerAvoiding = (signatures, runtime, avoided) => ({ statements, exit }, i
         const wanted = okList([...helpers, ...outlines].filter(([k]) => used.includes(k) && !before.some(([h]) => h === k)).map(([key, f, s]) => reused(key, () => firstOk(key, c => lowerFn(c, capture)([key, f, s])))))
         if (wanted[0] === 'error') { return blamed(wanted[1], () => wanted) }
         const next = madeClosures(lowerOne, closures, used, made)
-        if (next[0] === 'error') { return next }
+        if (next[0] === 'error') { return blamed(next[1], () => next) }
         growing = next[1].length > made.length || wanted[1].length > 0
         made = next[1]
         called = [...called, ...wanted[1]]
