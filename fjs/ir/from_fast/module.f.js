@@ -200,7 +200,7 @@ import { show } from '../print/module.f.js'
 import { fromUnitTerm, localOf, paramsOf, tags, viewFunctions, viewTerm } from './view/module.f.js'
 import { lengthOf, logicalChoice } from '../../js/ast/module.f.js'
 import { closuresOf, member } from './group/module.f.js'
-import { aligned, binary, bind, bindAll, boxes, breaks, calleeOf, calling, comparable, completes, condition, count, exitTerm, firstCast, framedRecord, holding, indexed, isTransfer, left, local, loopTerm, loose, meaning, narrow, objectOfRecord, pickedOf, readsLocal, recordsIn, same, sameTerm, sequence, spreadRecords, unary, unwrapped, viaL1, yieldsNone } from './flow/module.f.js'
+import { aligned, anyOf, binary, bind, bindAll, boxedParts, boxes, breaks, calleeOf, calling, comparable, completes, condition, count, exitTerm, firstCast, framedRecord, holding, indexed, isTransfer, left, local, loopTerm, loose, meaning, nameOf, narrow, objectOfRecord, pickedOf, readsLocal, recordsIn, same, sameTerm, sequence, spreadBy, spreadObject, spreadRecords, unary, unwrapped, viaL1, yieldsNone } from './flow/module.f.js'
 
 /** The static functions that are operators of the IR. @type {(id: string) => OpName | null} */
 const staticOp = id => id === 'Math.sqrt' ? 'sqrt' : id === 'Math.abs' ? 'abs' : null
@@ -235,14 +235,6 @@ const boundStaticOf = v => v instanceof Array && v.length === 1 && boundStatics.
 
 /** The operator of the IR that a value is, where it is a static function that is one. @type {(v: Value) => OpName | null} */
 const staticOf = v => v instanceof Array && v.length === 1 ? staticOp(v[0]) : null
-
-/**
- * A term of type `t` boxed as a value of `any`: as `asAny` boxes it, and in
- * a program a record of pure fields as the object that the literal is.
- *
- * @type {(scope: _Scope, t: Type, x: Term) => Term | null}
- */
-const anyOf = (scope, t, x) => asAny(t, x) ?? (t[0] === 'product' && linking(scope) ? objectOfRecord(scope, x) : null)
 
 /**
  * An `if` of the condition `c` whose arms are the terms that `a` and `b`
@@ -670,48 +662,15 @@ const nativeCall = (lowerValue, scope, name, vs) => {
  */
 const record = (lowerValue, scope, entries) => {
     const fields = okList(entries.map(e => {
-        if (e[0] !== ':' || typeof e[1] !== 'string') { return refuse(scope)('an entry of an object that is not a name and its value is not in this slice') }
-        const [, k, v] = e
-        const x = lowerValue(scope, v)
+        const k = nameOf(e)
+        if (k === null) { return refuse(scope)('an entry of an object that is not a name and its value is not in this slice') }
+        const x = lowerValue(scope, /** @type {Value} */ (e[2]))
         return x[0] === 'error' ? x : ok(/** @type {const} */ ([k, x[1]]))
     }))
     return fields[0] === 'error' ? fields : ok(make(fields[1]))
 }
 
 // spread
-
-/**
- * L1's `name` of a value of `any`, or of a float or a boolean boxed as one,
- * as a program spreads it: `toIterable`, the array of what `...v` gives in
- * an array or the arguments of a call, and `objectSpread`, the object of
- * what it copies into an object, cast to one.
- *
- * @type {(name: 'toIterable' | 'objectSpread') => (s: _Scope, x: Term) => Result<Term, string>}
- */
-const spreadBy = name => (s, x) => {
-    const f = l1Of(s, name)
-    if (f === null) { return refuse(s)(`a spread uses L1's ${name}, which the program does not link`) }
-    const t = typeOf(s.ir)(x)
-    if (t[0] === 'error') { return t }
-    const y = asAny(t[1], x)
-    if (y === null) { return refuse(s)(`a spread of ${show(t[1])} is not in this slice`) }
-    const made = call('self', f, [y])
-    return ok(name === 'toIterable' ? made : cast(object, made, 'object', o => o))
-}
-
-/**
- * Each item of a part that stands alone boxed as a value of `any`, as an
- * item of an array or an argument of a call is, or why one is not.
- *
- * @type {(s: _Scope, parts: readonly _Part[], what: string) => Result<readonly _Part[], string>}
- */
-const boxedParts = (s, parts, what) => okList(parts.map(([many, x], k) => {
-    if (many) { return ok(/** @type {_Part} */ ([many, x])) }
-    const t = typeOf(s.ir)(x)
-    if (t[0] === 'error') { return t }
-    const y = anyOf(s, t[1], x)
-    return y === null ? refuse(s)(`${what} is a value of any, and part ${k} is ${show(t[1])}`) : ok(/** @type {_Part} */ ([false, y]))
-}))
 
 /**
  * An array of parts, one or more of them spread, as a program builds one:
@@ -728,27 +687,6 @@ const spreadArray = (lowerValue, scope, items, what) => settledParts(lowerValue,
     return boxed[0] === 'error' ? boxed : ok(arrayBuilt(arrayBuilderOf(s.ir.imports), `S${s.depth}`, boxed[1]))
 })
 
-/**
- * An object of entries, one or more of them spread, as a program builds
- * one: L1's `objectSpread` of each spread, then Containers' builder of
- * each name and its value, and of each key and value of each spread
- * object, in their order, labelled `S` and the depth. A repeated key keeps
- * its first place and its last value, as `seal` does.
- *
- * @type {(lowerValue: _LowerValue, scope: _Scope, entries: readonly Entry<Value>[]) => Result<Term, string>}
- */
-const spreadObject = (lowerValue, scope, entries) => {
-    const keys = entries.flatMap(e => e[0] === '...' ? [] : [e[1]])
-    if (keys.some(k => typeof k !== 'string')) { return refuse(scope)('an entry of an object that is not a name and its value is not in this slice') }
-    /** @type {readonly Item<Value>[]} */
-    const items = entries.map(e => e[0] === '...' ? e : e[2])
-    // The name of each entry that is no spread, at its place.
-    const names = entries.map(e => typeof e[1] === 'string' ? e[1] : '')
-    return settledParts(lowerValue, scope, items, spreadBy('objectSpread'), (s, parts) => {
-        const boxed = boxedParts(s, parts, 'a value of an object')
-        return boxed[0] === 'error' ? boxed : ok(objectBuilt(objectBuilderOf(s.ir.imports), `S${s.depth}`, boxed[1], names))
-    })
-}
 
 /**
  * An object literal built by Containers: each name:value as a
@@ -765,8 +703,9 @@ const objectOf = (lowerValue, scope, entries) => {
     // `objectLiteral` before this runs; here every entry is a name:value.
     const no = refuse(scope)
     const parsed = okList(entries.map(e => {
-        if (e[0] !== ':' || typeof e[1] !== 'string') { return no('an entry of an object that is not a name and its value is not in this slice') }
-        return ok(/** @type {const} */ ([e[1], e[2]]))
+        const k = nameOf(e)
+        if (k === null) { return no('an entry of an object that is not a name and its value is not in this slice') }
+        return ok(/** @type {const} */ ([k, /** @type {Value} */ (e[2])]))
     }))
     if (parsed[0] === 'error') { return parsed }
     const named = parsed[1]
@@ -810,6 +749,8 @@ const objectLiteral = (lowerValue, scope, entries) => {
         if (plain !== null) { return objectLiteral(lowerValue, scope, plain) }
         return linking(scope) ? spreadObject(lowerValue, scope, entries) : refuse(scope)('a spread in an object literal is not in this slice')
     }
+    // A computed key: a program builds the object, reading each key before its value.
+    if (linking(scope) && entries.some(e => nameOf(e) === null)) { return spreadObject(lowerValue, scope, entries) }
     if (!scope.ir.imports.some(([k]) => k === 'Containers')) { return record(lowerValue, scope, entries) }
     return objectOf(lowerValue, scope, entries)
 }
@@ -1114,7 +1055,10 @@ const callTerm = (lowerValue, scope, callee, items) => {
     if (m[0] === 'refused') { return no(m[1]) }
     if (m[0] === 'errors') { return no("a call of L1's error table is not in this slice") }
     const vs = items.flatMap(item => isSpread(item) ? [] : [item])
-    if (vs.length !== items.length) { return no('a spread argument is not in this slice') }
+    if (vs.length !== items.length) {
+        // In a program, a function that a spread calls is called as its value, its arguments the array that L1 spreads into.
+        return linking(scope) && m[0] !== 'l0' && m[0] !== 'native' ? valueCall(lowerValue, scope, callee, items) : no('a spread argument is not in this slice')
+    }
     switch (m[0]) {
         case 'l0': { return viewCall(lowerValue, scope, m[1], vs) }
         case 'native': { return nativeCall(lowerValue, scope, m[1], vs) }
@@ -1872,11 +1816,13 @@ const untyped = f => signature(f.parameters.map((_, k) => /** @type {const} */ (
 /**
  * The lifted code of each closure that the terms of a program reach, by
  * the names in `todo`, themselves or through the code of others, in the
- * order that they are reached.
+ * order that they are reached. A closure that `prior` holds, lowered by an
+ * earlier round, is taken from it rather than lowered again: lowering one
+ * reads nothing that a round changes.
  *
- * @type {(lowerClosure: (entry: readonly [FastFunction, _Closure]) => Result<readonly [string, Fn], string>, closures: readonly (readonly [FastFunction, _Closure])[], todo: readonly string[]) => Result<readonly (readonly [string, Fn])[], string>}
+ * @type {(lowerClosure: (entry: readonly [FastFunction, _Closure]) => Result<readonly [string, Fn], string>, closures: readonly (readonly [FastFunction, _Closure])[], todo: readonly string[], prior: readonly (readonly [string, Fn])[]) => Result<readonly (readonly [string, Fn])[], string>}
  */
-const madeClosures = (lowerClosure, closures, todo) => {
+const madeClosures = (lowerClosure, closures, todo, prior) => {
     let left = todo
     /** @type {readonly (readonly [string, Fn])[]} */
     let made = []
@@ -1885,7 +1831,8 @@ const madeClosures = (lowerClosure, closures, todo) => {
         left = rest
         const c = closures.find(([, { code }]) => code === name)
         if (c !== undefined && !made.some(([k]) => k === name)) {
-            const lowered = lowerClosure(c)
+            const earlier = prior.find(([k]) => k === name)
+            const lowered = earlier !== undefined ? ok(earlier) : lowerClosure(c)
             if (lowered[0] === 'error') { return lowered }
             made = [...made, lowered[1]]
             left = [...left, ...uses(lowered[1][1].body)]
@@ -2098,7 +2045,7 @@ export const lower = (signatures, runtime = null) => ({ statements, exit }, impo
         const used = [...reached.flatMap(([, f]) => uses(f.body)), ...kept.flatMap(([, c]) => uses(c.value))]
         const wanted = okList(helpers.filter(([k]) => used.includes(k) && !before.some(([h]) => h === k)).map(([key, f, s]) => lowerFn(context, capture)([key, f, s])))
         if (wanted[0] === 'error') { return wanted }
-        const next = madeClosures(lowerOne, closures, used)
+        const next = madeClosures(lowerOne, closures, used, made)
         if (next[0] === 'error') { return next }
         growing = next[1].length > made.length || wanted[1].length > 0
         made = next[1]
