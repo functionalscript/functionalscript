@@ -10,16 +10,16 @@ use nanvm_lib::vm::{
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 #[allow(unused_variables)]
 pub fn module() -> Any {
-    static LITERAL_0: StaticString = ascii("function entries() { [native code] }");
+    static LITERAL_0: StaticString = { static UNITS: [u8; 36] = *b"function entries() { [native code] }"; ascii(&UNITS) };
     let (runtime, builtin_object_entries) = {
         ({ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }, Function::function_with_text({ fn object_entries(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::entries(Any::argument(_args, 0)) } object_entries }, 1, [], Some(String::from_static(&LITERAL_0))).to_any(),)
     };
-    static LITERAL_1: StaticString = ascii("default");
-    static LITERAL_2: StaticString = ascii("(...$0)=>{const $1=Object.entries;const $2={\"a\":\"hello\",\"b\":$0[0],\"c\":[1,2]};return $1($2).length+$2.b;}");
-    static LITERAL_3: StaticString = ascii("a");
-    static LITERAL_4: StaticString = ascii("hello");
-    static LITERAL_5: StaticString = ascii("b");
-    static LITERAL_6: StaticString = ascii("c");
+    static LITERAL_1: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
+    static LITERAL_2: StaticString = { static UNITS: [u8; 104] = *b"(...$0)=>{const $1=Object.entries;const $2={\"a\":\"hello\",\"b\":$0[0],\"c\":[1,2]};return $1($2).length+$2.b;}"; ascii(&UNITS) };
+    static LITERAL_3: StaticString = { static UNITS: [u8; 1] = *b"a"; ascii(&UNITS) };
+    static LITERAL_4: StaticString = { static UNITS: [u8; 5] = *b"hello"; ascii(&UNITS) };
+    static LITERAL_5: StaticString = { static UNITS: [u8; 1] = *b"b"; ascii(&UNITS) };
+    static LITERAL_6: StaticString = { static UNITS: [u8; 1] = *b"c"; ascii(&UNITS) };
     use nanvm_lib::vm::known_strings::LENGTH as LITERAL_7;
     [(String::from_static(&LITERAL_1), Function::function_with_text({ fn fjs_9(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
         let _frame = _self.frame();

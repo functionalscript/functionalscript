@@ -14,31 +14,31 @@ pub fn module() -> Any {
     let runtime: Any = {
         { static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }
     };
-    static LITERAL_0: StaticString = ascii("($0,$1)=>{if($0){const $2=[$1,7];return $2[0]?$2[1]:9;}return 9;}");
-    static LITERAL_1: StaticString = ascii("($0,$1)=>{const $2=$0;const $3=$1;const $4=0;const $5=($6)=>$6+5;if($2){const $7={\"a\":()=>$3,\"b\":()=>7,\"c\":()=>3};if($7.a()){return $7.b();}return $5(0+$7.c());}return $5(0);}");
-    static LITERAL_2: StaticString = ascii("($0)=>$0+5");
-    static LITERAL_3: StaticString = ascii("a");
-    static LITERAL_4: StaticString = ascii("()=>$0");
-    static LITERAL_5: StaticString = ascii("b");
-    static LITERAL_6: StaticString = ascii("()=>7");
-    static LITERAL_7: StaticString = ascii("c");
-    static LITERAL_8: StaticString = ascii("()=>3");
-    static LITERAL_9: StaticString = ascii("($0,$1)=>{const $2=$0;const $3=$1;const $4=5;const $5=($6)=>[$6,$6];if($2){const $7={\"a\":[7],\"b\":$3,\"c\":[99]};const $8=$7.a;const $9=$8;if($7.b){return $7.c;}return $5($8);}return $5(5);}");
-    static LITERAL_10: StaticString = ascii("($0)=>[$0,$0]");
-    static LITERAL_11: StaticString = ascii("($1)=>{const $2=$0($1,false);const $3=$0($1,false);return [$2[0]===$2[1],$2!==$3,$1?$2[0]!==$3[0]:true,$2[0]];}");
-    static LITERAL_12: StaticString = ascii("($0)=>{const $1=0;return ($0?$0?7:8:0)+1;}");
-    static LITERAL_13: StaticString = ascii("($0,$1,$2)=>{const $3=0;if($0){const $4=($1?{\"a\":7}:null).a;return $2?1:$4;}return 0;}");
-    static LITERAL_14: StaticString = ascii("($0,$1)=>{const $2=$0;const $3=$1;let $4=$2;let $5=$3;let $6=undefined;L0:while(true){const $7=$4;const $8=$5;if($7>0){const $9=[$7-1,$8+1];if($7===1){const $10=$9[1];$6=$10;break L0;}else{const $11=$9[1];const $12=$7-1;const $13=$11;$4=$12;$5=$13;continue L0;}}else{const $14=$8;$6=$14;break L0;}}const $15=$6;return $15;}");
-    static LITERAL_15: StaticString = ascii("actual");
-    static LITERAL_16: StaticString = ascii("default");
-    static LITERAL_17: StaticString = ascii("localOwner");
-    static LITERAL_18: StaticString = ascii("nested");
-    static LITERAL_19: StaticString = ascii("parameterized");
-    static LITERAL_20: StaticString = ascii("partial");
-    static LITERAL_21: StaticString = ascii("requiredRead");
-    static LITERAL_22: StaticString = ascii("snapshotObservation");
-    static LITERAL_23: StaticString = ascii("tail");
-    static LITERAL_24: StaticString = ascii("expected");
+    static LITERAL_0: StaticString = { static UNITS: [u8; 65] = *b"($0,$1)=>{if($0){const $2=[$1,7];return $2[0]?$2[1]:9;}return 9;}"; ascii(&UNITS) };
+    static LITERAL_1: StaticString = { static UNITS: [u8; 175] = *b"($0,$1)=>{const $2=$0;const $3=$1;const $4=0;const $5=($6)=>$6+5;if($2){const $7={\"a\":()=>$3,\"b\":()=>7,\"c\":()=>3};if($7.a()){return $7.b();}return $5(0+$7.c());}return $5(0);}"; ascii(&UNITS) };
+    static LITERAL_2: StaticString = { static UNITS: [u8; 10] = *b"($0)=>$0+5"; ascii(&UNITS) };
+    static LITERAL_3: StaticString = { static UNITS: [u8; 1] = *b"a"; ascii(&UNITS) };
+    static LITERAL_4: StaticString = { static UNITS: [u8; 6] = *b"()=>$0"; ascii(&UNITS) };
+    static LITERAL_5: StaticString = { static UNITS: [u8; 1] = *b"b"; ascii(&UNITS) };
+    static LITERAL_6: StaticString = { static UNITS: [u8; 5] = *b"()=>7"; ascii(&UNITS) };
+    static LITERAL_7: StaticString = { static UNITS: [u8; 1] = *b"c"; ascii(&UNITS) };
+    static LITERAL_8: StaticString = { static UNITS: [u8; 5] = *b"()=>3"; ascii(&UNITS) };
+    static LITERAL_9: StaticString = { static UNITS: [u8; 187] = *b"($0,$1)=>{const $2=$0;const $3=$1;const $4=5;const $5=($6)=>[$6,$6];if($2){const $7={\"a\":[7],\"b\":$3,\"c\":[99]};const $8=$7.a;const $9=$8;if($7.b){return $7.c;}return $5($8);}return $5(5);}"; ascii(&UNITS) };
+    static LITERAL_10: StaticString = { static UNITS: [u8; 13] = *b"($0)=>[$0,$0]"; ascii(&UNITS) };
+    static LITERAL_11: StaticString = { static UNITS: [u8; 111] = *b"($1)=>{const $2=$0($1,false);const $3=$0($1,false);return [$2[0]===$2[1],$2!==$3,$1?$2[0]!==$3[0]:true,$2[0]];}"; ascii(&UNITS) };
+    static LITERAL_12: StaticString = { static UNITS: [u8; 42] = *b"($0)=>{const $1=0;return ($0?$0?7:8:0)+1;}"; ascii(&UNITS) };
+    static LITERAL_13: StaticString = { static UNITS: [u8; 86] = *b"($0,$1,$2)=>{const $3=0;if($0){const $4=($1?{\"a\":7}:null).a;return $2?1:$4;}return 0;}"; ascii(&UNITS) };
+    static LITERAL_14: StaticString = { static UNITS: [u8; 323] = *b"($0,$1)=>{const $2=$0;const $3=$1;let $4=$2;let $5=$3;let $6=undefined;L0:while(true){const $7=$4;const $8=$5;if($7>0){const $9=[$7-1,$8+1];if($7===1){const $10=$9[1];$6=$10;break L0;}else{const $11=$9[1];const $12=$7-1;const $13=$11;$4=$12;$5=$13;continue L0;}}else{const $14=$8;$6=$14;break L0;}}const $15=$6;return $15;}"; ascii(&UNITS) };
+    static LITERAL_15: StaticString = { static UNITS: [u8; 6] = *b"actual"; ascii(&UNITS) };
+    static LITERAL_16: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
+    static LITERAL_17: StaticString = { static UNITS: [u8; 10] = *b"localOwner"; ascii(&UNITS) };
+    static LITERAL_18: StaticString = { static UNITS: [u8; 6] = *b"nested"; ascii(&UNITS) };
+    static LITERAL_19: StaticString = { static UNITS: [u8; 13] = *b"parameterized"; ascii(&UNITS) };
+    static LITERAL_20: StaticString = { static UNITS: [u8; 7] = *b"partial"; ascii(&UNITS) };
+    static LITERAL_21: StaticString = { static UNITS: [u8; 12] = *b"requiredRead"; ascii(&UNITS) };
+    static LITERAL_22: StaticString = { static UNITS: [u8; 19] = *b"snapshotObservation"; ascii(&UNITS) };
+    static LITERAL_23: StaticString = { static UNITS: [u8; 4] = *b"tail"; ascii(&UNITS) };
+    static LITERAL_24: StaticString = { static UNITS: [u8; 8] = *b"expected"; ascii(&UNITS) };
     static FUNCTION_7: StaticFunction = StaticFunction { code: { fn fjs_7(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { if Any::view_argument(_args, 0).to_boolean() {
         let _b2: Any = [Any::argument(_args, 1), f64_any(0x401c000000000000)].to_array().to_any();
         if _b2.view().dot(Index::Element(0)).to_boolean() { _b2.view().dot(Index::Element(1)).to_any() } else { f64_any(0x4022000000000000) }

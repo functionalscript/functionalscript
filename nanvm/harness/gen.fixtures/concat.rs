@@ -9,34 +9,34 @@ use nanvm_lib::vm::{
 };
 
 const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
-    // SAFETY: this generated program declares one descriptor for each literal value.
+    // SAFETY: this generated program declares one constant for each literal value.
     unsafe { nanvm_lib::vm::bigint(sign, words) }
 }
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn module() -> Any {
-    static LITERAL_0: StaticString = ascii("value");
-    static LITERAL_1: StaticString = ascii("()=>{throw \"optional concat argument\";}");
-    static LITERAL_2: StaticString = ascii("optional concat argument");
-    static LITERAL_3: StaticString = ascii("default");
+    static LITERAL_0: StaticString = { static UNITS: [u8; 5] = *b"value"; ascii(&UNITS) };
+    static LITERAL_1: StaticString = { static UNITS: [u8; 39] = *b"()=>{throw \"optional concat argument\";}"; ascii(&UNITS) };
+    static LITERAL_2: StaticString = { static UNITS: [u8; 24] = *b"optional concat argument"; ascii(&UNITS) };
+    static LITERAL_3: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
     use nanvm_lib::vm::known_strings::CONCAT as LITERAL_4;
-    static LITERAL_5: StaticString = ascii("($0,$1)=>[\"own\",$0,$1]");
-    static LITERAL_6: StaticString = ascii("own");
+    static LITERAL_5: StaticString = { static UNITS: [u8; 22] = *b"($0,$1)=>[\"own\",$0,$1]"; ascii(&UNITS) };
+    static LITERAL_6: StaticString = { static UNITS: [u8; 3] = *b"own"; ascii(&UNITS) };
     use nanvm_lib::vm::known_strings::EMPTY as LITERAL_7;
-    static LITERAL_8: StaticString = ascii("a");
-    static LITERAL_9: StaticString = ascii("b");
-    static LITERAL_10: StaticString = ascii("c");
-    static LITERAL_11: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000002]);
-    static LITERAL_12: StaticString = ascii("x");
+    static LITERAL_8: StaticString = { static UNITS: [u8; 1] = *b"a"; ascii(&UNITS) };
+    static LITERAL_9: StaticString = { static UNITS: [u8; 1] = *b"b"; ascii(&UNITS) };
+    static LITERAL_10: StaticString = { static UNITS: [u8; 1] = *b"c"; ascii(&UNITS) };
+    static LITERAL_11: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000002]; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_12: StaticString = { static UNITS: [u8; 1] = *b"x"; ascii(&UNITS) };
     use nanvm_lib::vm::known_strings::TO_STRING as LITERAL_13;
-    static LITERAL_14: StaticString = ascii("()=>\"text\"");
-    static LITERAL_15: StaticString = ascii("text");
+    static LITERAL_14: StaticString = { static UNITS: [u8; 10] = *b"()=>\"text\""; ascii(&UNITS) };
+    static LITERAL_15: StaticString = { static UNITS: [u8; 4] = *b"text"; ascii(&UNITS) };
     use nanvm_lib::vm::known_strings::VALUE_OF as LITERAL_16;
-    static LITERAL_17: StaticString = ascii("()=>{throw \"string hint must prefer toString\";}");
-    static LITERAL_18: StaticString = ascii("string hint must prefer toString");
-    static LITERAL_19: StaticString = ascii("()=>{return {};}");
-    static LITERAL_20: StaticString = ascii("()=>7");
+    static LITERAL_17: StaticString = { static UNITS: [u8; 47] = *b"()=>{throw \"string hint must prefer toString\";}"; ascii(&UNITS) };
+    static LITERAL_18: StaticString = { static UNITS: [u8; 32] = *b"string hint must prefer toString"; ascii(&UNITS) };
+    static LITERAL_19: StaticString = { static UNITS: [u8; 16] = *b"()=>{return {};}"; ascii(&UNITS) };
+    static LITERAL_20: StaticString = { static UNITS: [u8; 5] = *b"()=>7"; ascii(&UNITS) };
     static OBJECT_0: StaticObject<1> = StaticObject::new([(&LITERAL_0, StaticAny::number(f64::from_bits(0x3ff0000000000000)))]);
     let _b0: Any = Object::from_static(&OBJECT_0).to_any();
     static ARRAY_1: StaticArray<1> = StaticArray::new([StaticAny::object(&OBJECT_0)]);

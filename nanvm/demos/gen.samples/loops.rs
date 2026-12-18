@@ -9,8 +9,8 @@ use nanvm_lib::vm::{
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn module() -> Any {
-    static LITERAL_0: StaticString = ascii("default");
-    static LITERAL_1: StaticString = ascii("($0)=>{const $1=1;const $2=0;let $3=$1;let $4=$2;let $5=undefined;L0:while(true){const $6=$3;const $7=$4;if($6<$0){const $8=$6*2;const $9=$7+1;$3=$8;$4=$9;continue L0;}else{const $10=[$6,$7];$5=$10;break L0;}}const $11=$5;return $11;}");
+    static LITERAL_0: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
+    static LITERAL_1: StaticString = { static UNITS: [u8; 234] = *b"($0)=>{const $1=1;const $2=0;let $3=$1;let $4=$2;let $5=undefined;L0:while(true){const $6=$3;const $7=$4;if($6<$0){const $8=$6*2;const $9=$7+1;$3=$8;$4=$9;continue L0;}else{const $10=[$6,$7];$5=$10;break L0;}}const $11=$5;return $11;}"; ascii(&UNITS) };
     { static VALUE: StaticObject<1> = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_13(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
         let _b629: Any = f64_any(0x3ff0000000000000);
         let _b630: Any = f64_any(0x0);

@@ -9,7 +9,7 @@ use nanvm_lib::vm::{
 };
 
 const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
-    // SAFETY: this generated program declares one descriptor for each literal value.
+    // SAFETY: this generated program declares one constant for each literal value.
     unsafe { nanvm_lib::vm::bigint(sign, words) }
 }
 
@@ -17,10 +17,10 @@ const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 #[allow(unused_variables)]
 pub fn module() -> Any {
-    static LITERAL_0: StaticString = ascii("($0)=>$0===0&&1/$0<0");
-    static LITERAL_1: StaticString = ascii("function isNaN() { [native code] }");
-    static LITERAL_2: StaticString = ascii("function trunc() { [native code] }");
-    static LITERAL_3: StaticString = ascii("function is() { [native code] }");
+    static LITERAL_0: StaticString = { static UNITS: [u8; 20] = *b"($0)=>$0===0&&1/$0<0"; ascii(&UNITS) };
+    static LITERAL_1: StaticString = { static UNITS: [u8; 34] = *b"function isNaN() { [native code] }"; ascii(&UNITS) };
+    static LITERAL_2: StaticString = { static UNITS: [u8; 34] = *b"function trunc() { [native code] }"; ascii(&UNITS) };
+    static LITERAL_3: StaticString = { static UNITS: [u8; 31] = *b"function is() { [native code] }"; ascii(&UNITS) };
     let (runtime, builtin_math_trunc, builtin_object_is) = {
         static FUNCTION_7: StaticFunction = StaticFunction { code: { fn fjs_7(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::logical_and(strict_eq(Any::view_argument(_args, 0), f64_any(0x0).view()), || Any::lt(f64_any(0x3ff0000000000000) / Any::argument(_args, 0), f64_any(0x0))) } fjs_7 }, length: 1, text: Some(&LITERAL_0) };
         let _b7: Any = Function::from_static(&FUNCTION_7).to_any();
@@ -28,30 +28,30 @@ pub fn module() -> Any {
         let _b10: Any = Function::from_static(&FUNCTION_10).to_any();
         ({ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }, Function::function_with_text({ fn math_trunc(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::argument(_args, 0).to_number().trunc().to_any() } math_trunc }, 1, [], Some(String::from_static(&LITERAL_2))).to_any(), { static VALUE: StaticFunction = StaticFunction { code: { fn fjs_23(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { if Any::view_argument(_args, 0).strict_eq(Any::view_argument(_args, 1)) { strict_eq(Function::from_static(&FUNCTION_7).to_any().view().call_args(Values::new(&[Any::view_argument(_args, 0)])).view(), Function::from_static(&FUNCTION_7).to_any().view().call_args(Values::new(&[Any::view_argument(_args, 1)])).view()) } else { Any::logical_and(Function::from_static(&FUNCTION_10).to_any().view().call_args(Values::new(&[Any::view_argument(_args, 0)])), || Function::from_static(&FUNCTION_10).to_any().view().call_args(Values::new(&[Any::view_argument(_args, 1)]))) } } fjs_23 }, length: 2, text: Some(&LITERAL_3) }; Function::from_static(&VALUE).to_any() },)
     };
-    static LITERAL_4: StaticString = ascii("()=>Math.trunc");
-    static LITERAL_5: StaticString = ascii("actual");
-    static LITERAL_6: StaticString = ascii("default");
-    static LITERAL_7: StaticString = ascii("($1)=>$0($1)");
-    static LITERAL_8: StaticString = ascii("1.9");
-    static LITERAL_9: StaticString = ascii("-1.9");
-    static LITERAL_10: StaticString = ascii("-0");
+    static LITERAL_4: StaticString = { static UNITS: [u8; 14] = *b"()=>Math.trunc"; ascii(&UNITS) };
+    static LITERAL_5: StaticString = { static UNITS: [u8; 6] = *b"actual"; ascii(&UNITS) };
+    static LITERAL_6: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
+    static LITERAL_7: StaticString = { static UNITS: [u8; 12] = *b"($1)=>$0($1)"; ascii(&UNITS) };
+    static LITERAL_8: StaticString = { static UNITS: [u8; 3] = *b"1.9"; ascii(&UNITS) };
+    static LITERAL_9: StaticString = { static UNITS: [u8; 4] = *b"-1.9"; ascii(&UNITS) };
+    static LITERAL_10: StaticString = { static UNITS: [u8; 2] = *b"-0"; ascii(&UNITS) };
     use nanvm_lib::vm::known_strings::EMPTY as LITERAL_11;
-    static LITERAL_12: StaticString = ascii("bad");
+    static LITERAL_12: StaticString = { static UNITS: [u8; 3] = *b"bad"; ascii(&UNITS) };
     use nanvm_lib::vm::known_strings::INFINITY as LITERAL_13;
-    static LITERAL_14: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000001]);
-    static LITERAL_15: StaticString = ascii("()=>1");
+    static LITERAL_14: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000001]; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_15: StaticString = { static UNITS: [u8; 5] = *b"()=>1"; ascii(&UNITS) };
     use nanvm_lib::vm::known_strings::VALUE_OF as LITERAL_16;
-    static LITERAL_17: StaticString = ascii("()=>2.9");
+    static LITERAL_17: StaticString = { static UNITS: [u8; 7] = *b"()=>2.9"; ascii(&UNITS) };
     use nanvm_lib::vm::known_strings::TO_STRING as LITERAL_18;
-    static LITERAL_19: StaticString = ascii("()=>{throw \"must not convert\";}");
-    static LITERAL_20: StaticString = ascii("must not convert");
-    static LITERAL_21: StaticString = ascii("()=>{return {};}");
-    static LITERAL_22: StaticString = ascii("()=>\"-2.9\"");
-    static LITERAL_23: StaticString = ascii("-2.9");
-    static LITERAL_24: StaticString = ascii("()=>\"3.9\"");
-    static LITERAL_25: StaticString = ascii("3.9");
+    static LITERAL_19: StaticString = { static UNITS: [u8; 31] = *b"()=>{throw \"must not convert\";}"; ascii(&UNITS) };
+    static LITERAL_20: StaticString = { static UNITS: [u8; 16] = *b"must not convert"; ascii(&UNITS) };
+    static LITERAL_21: StaticString = { static UNITS: [u8; 16] = *b"()=>{return {};}"; ascii(&UNITS) };
+    static LITERAL_22: StaticString = { static UNITS: [u8; 10] = *b"()=>\"-2.9\""; ascii(&UNITS) };
+    static LITERAL_23: StaticString = { static UNITS: [u8; 4] = *b"-2.9"; ascii(&UNITS) };
+    static LITERAL_24: StaticString = { static UNITS: [u8; 9] = *b"()=>\"3.9\""; ascii(&UNITS) };
+    static LITERAL_25: StaticString = { static UNITS: [u8; 3] = *b"3.9"; ascii(&UNITS) };
     use nanvm_lib::vm::known_strings::LENGTH as LITERAL_26;
-    static LITERAL_27: StaticString = ascii("expected");
+    static LITERAL_27: StaticString = { static UNITS: [u8; 8] = *b"expected"; ascii(&UNITS) };
     use nanvm_lib::vm::known_strings::FUNCTION as LITERAL_28;
     let _b1: Any = builtin_math_trunc.clone();
     let _b29: Any = builtin_math_trunc.clone();

@@ -9,23 +9,23 @@ use nanvm_lib::vm::{
 
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn run() {
-    static LITERAL_0: StaticString = ascii("(...$0)=>$0[0]+$0[1]");
+    static LITERAL_0: StaticString = { static UNITS: [u8; 20] = *b"(...$0)=>$0[0]+$0[1]"; ascii(&UNITS) };
     check("sum", || {
         Any::known_dot({ static VALUE: StaticArray<3> = StaticArray::new([StaticAny::number(f64::from_bits(0x3ff0000000000000)), StaticAny::number(f64::from_bits(0x4000000000000000)), StaticAny::number(f64::from_bits(0x4008000000000000))]); Array::from_static(&VALUE).to_any() }, &member_functions::REDUCE).end_call(|| [{ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_6(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
             let _b264: Any = Any::rest(_args, 0).to_any();
             _b264.view().dot(Index::Element(0)).to_any() + _b264.view().dot(Index::Element(1)).to_any()
         } fjs_6 }, length: 0, text: Some(&LITERAL_0) }; Function::from_static(&VALUE).to_any() }])
     }, f64_any(0x4018000000000000));
-    static LITERAL_1: StaticString = ascii("a");
-    static LITERAL_2: StaticString = ascii("b");
-    static LITERAL_3: StaticString = ascii("c");
+    static LITERAL_1: StaticString = { static UNITS: [u8; 1] = *b"a"; ascii(&UNITS) };
+    static LITERAL_2: StaticString = { static UNITS: [u8; 1] = *b"b"; ascii(&UNITS) };
+    static LITERAL_3: StaticString = { static UNITS: [u8; 1] = *b"c"; ascii(&UNITS) };
     check("order", || {
         Any::known_dot({ static VALUE: StaticArray<3> = StaticArray::new([StaticAny::string(&LITERAL_1), StaticAny::string(&LITERAL_2), StaticAny::string(&LITERAL_3)]); Array::from_static(&VALUE).to_any() }, &member_functions::REDUCE).end_call(|| [{ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_6(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
             let _b264: Any = Any::rest(_args, 0).to_any();
             _b264.view().dot(Index::Element(0)).to_any() + _b264.view().dot(Index::Element(1)).to_any()
         } fjs_6 }, length: 0, text: Some(&LITERAL_0) }; Function::from_static(&VALUE).to_any() }])
     }, string_any("abc"));
-    static LITERAL_4: StaticString = ascii(">");
+    static LITERAL_4: StaticString = { static UNITS: [u8; 1] = *b">"; ascii(&UNITS) };
     check("initial", || {
         Any::known_dot({ static VALUE: StaticArray<2> = StaticArray::new([StaticAny::string(&LITERAL_1), StaticAny::string(&LITERAL_2)]); Array::from_static(&VALUE).to_any() }, &member_functions::REDUCE).end_call(|| [{ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_6(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
             let _b264: Any = Any::rest(_args, 0).to_any();
@@ -50,7 +50,7 @@ pub fn run() {
             _b271.view().dot(Index::Element(0)).to_any() + _b271.view().dot(Index::Element(1)).to_any()
         } fjs_6 }, length: 0, text: Some(&LITERAL_0) }; Function::from_static(&VALUE).to_any() }, Nullish::Undefined.to_any()])
     }, Nullish::Undefined.to_any());
-    static LITERAL_5: StaticString = ascii("(...$0)=>$0");
+    static LITERAL_5: StaticString = { static UNITS: [u8; 11] = *b"(...$0)=>$0"; ascii(&UNITS) };
     check("arguments", || {
         Any::known_dot({ static VALUE: StaticArray<2> = StaticArray::new([StaticAny::number(f64::from_bits(0x4024000000000000)), StaticAny::number(f64::from_bits(0x4034000000000000))]); Array::from_static(&VALUE).to_any() }, &member_functions::REDUCE).end_call(|| [{ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_2(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
             let _b92: Any = Any::rest(_args, 0).to_any();

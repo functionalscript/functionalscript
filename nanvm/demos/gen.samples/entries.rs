@@ -8,14 +8,14 @@ use nanvm_lib::vm::{
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn module() -> Any {
-    static LITERAL_0: StaticString = ascii("($0,$1)=>{const $2=Object.getOwnPropertyDescriptor($0,$1);return $2?.enumerable?$2.value:undefined;}");
-    static LITERAL_1: StaticString = ascii("n");
-    static LITERAL_2: StaticString = ascii("newline");
-    static LITERAL_3: StaticString = ascii("t");
-    static LITERAL_4: StaticString = ascii("tab");
-    static LITERAL_5: StaticString = ascii("default");
-    static LITERAL_6: StaticString = ascii("(...$2)=>$0($1,[\"n\",\"x\"][Number($2[0])])");
-    static LITERAL_7: StaticString = ascii("x");
+    static LITERAL_0: StaticString = { static UNITS: [u8; 100] = *b"($0,$1)=>{const $2=Object.getOwnPropertyDescriptor($0,$1);return $2?.enumerable?$2.value:undefined;}"; ascii(&UNITS) };
+    static LITERAL_1: StaticString = { static UNITS: [u8; 1] = *b"n"; ascii(&UNITS) };
+    static LITERAL_2: StaticString = { static UNITS: [u8; 7] = *b"newline"; ascii(&UNITS) };
+    static LITERAL_3: StaticString = { static UNITS: [u8; 1] = *b"t"; ascii(&UNITS) };
+    static LITERAL_4: StaticString = { static UNITS: [u8; 3] = *b"tab"; ascii(&UNITS) };
+    static LITERAL_5: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
+    static LITERAL_6: StaticString = { static UNITS: [u8; 40] = *b"(...$2)=>$0($1,[\"n\",\"x\"][Number($2[0])])"; ascii(&UNITS) };
+    static LITERAL_7: StaticString = { static UNITS: [u8; 1] = *b"x"; ascii(&UNITS) };
     let _b0: Any = Function::function_with_text({ fn entry(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::entry(Any::argument(_args, 0), Any::argument(_args, 1)) } entry }, 2, [], Some(String::from_static(&LITERAL_0))).to_any();
     static OBJECT_1: StaticObject<2> = StaticObject::new([(&LITERAL_1, StaticAny::string(&LITERAL_2)), (&LITERAL_3, StaticAny::string(&LITERAL_4))]);
     let _b1: Any = Object::from_static(&OBJECT_1).to_any();

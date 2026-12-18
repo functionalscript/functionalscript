@@ -8,24 +8,24 @@ use nanvm_lib::vm::{
 };
 
 const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
-    // SAFETY: this generated program declares one descriptor for each literal value.
+    // SAFETY: this generated program declares one constant for each literal value.
     unsafe { nanvm_lib::vm::bigint(sign, words) }
 }
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn module() -> Any {
-    static LITERAL_0: StaticString = ascii("(...$0)=>($0.length?$0:$0)[0]");
+    static LITERAL_0: StaticString = { static UNITS: [u8; 29] = *b"(...$0)=>($0.length?$0:$0)[0]"; ascii(&UNITS) };
     use nanvm_lib::vm::known_strings::LENGTH as LITERAL_1;
-    static LITERAL_2: StaticString = ascii("(...$0)=>([].length&&$0||$0).length");
-    static LITERAL_3: StaticString = ascii("actual");
-    static LITERAL_4: StaticString = ascii("default");
-    static LITERAL_5: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000001]);
-    static LITERAL_6: StaticBigInt = bigint(Sign::Positive, &[]);
+    static LITERAL_2: StaticString = { static UNITS: [u8; 35] = *b"(...$0)=>([].length&&$0||$0).length"; ascii(&UNITS) };
+    static LITERAL_3: StaticString = { static UNITS: [u8; 6] = *b"actual"; ascii(&UNITS) };
+    static LITERAL_4: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
+    static LITERAL_5: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000001]; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_6: StaticBigInt = { static WORDS: [u64; 0] = []; bigint(Sign::Positive, &WORDS) };
     use nanvm_lib::vm::known_strings::EMPTY as LITERAL_7;
-    static LITERAL_8: StaticString = ascii("x");
-    static LITERAL_9: StaticString = ascii("expected");
-    static LITERAL_10: StaticString = ascii("20");
+    static LITERAL_8: StaticString = { static UNITS: [u8; 1] = *b"x"; ascii(&UNITS) };
+    static LITERAL_9: StaticString = { static UNITS: [u8; 8] = *b"expected"; ascii(&UNITS) };
+    static LITERAL_10: StaticString = { static UNITS: [u8; 2] = *b"20"; ascii(&UNITS) };
     static FUNCTION_43: StaticFunction = StaticFunction { code: { fn fjs_43(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
         let _b4252: Any = Any::rest(_args, 0).to_any();
         (if _b4252.view().dot(Index::String(&LITERAL_1)).to_boolean() { _b4252.clone() } else { _b4252.clone() }).view().dot_index(Index::Element(0)).end()

@@ -11,22 +11,22 @@ use nanvm_lib::vm::{
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 #[allow(unused_variables)]
 pub fn module() -> Any {
-    static LITERAL_0: StaticString = ascii("function fromCharCode() { [native code] }");
+    static LITERAL_0: StaticString = { static UNITS: [u8; 41] = *b"function fromCharCode() { [native code] }"; ascii(&UNITS) };
     let (runtime, builtin_string_from_char_code) = {
         ({ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }, Function::function_with_text({ fn string_from_char_code(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { String::from_char_code(_args).to_any() } string_from_char_code }, 1, [], Some(String::from_static(&LITERAL_0))).to_any(),)
     };
-    static LITERAL_1: StaticString = ascii("()=>String.fromCharCode");
-    static LITERAL_2: StaticString = ascii("default");
-    static LITERAL_3: StaticString = ascii("($1)=>$0($1)");
-    static LITERAL_4: StaticString = ascii("65");
+    static LITERAL_1: StaticString = { static UNITS: [u8; 23] = *b"()=>String.fromCharCode"; ascii(&UNITS) };
+    static LITERAL_2: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
+    static LITERAL_3: StaticString = { static UNITS: [u8; 12] = *b"($1)=>$0($1)"; ascii(&UNITS) };
+    static LITERAL_4: StaticString = { static UNITS: [u8; 2] = *b"65"; ascii(&UNITS) };
     use nanvm_lib::vm::known_strings::EMPTY as LITERAL_5;
-    static LITERAL_6: StaticString = ascii("()=>1");
+    static LITERAL_6: StaticString = { static UNITS: [u8; 5] = *b"()=>1"; ascii(&UNITS) };
     use nanvm_lib::vm::known_strings::VALUE_OF as LITERAL_7;
-    static LITERAL_8: StaticString = ascii("()=>67");
-    static LITERAL_9: StaticString = ascii("()=>{return {};}");
+    static LITERAL_8: StaticString = { static UNITS: [u8; 6] = *b"()=>67"; ascii(&UNITS) };
+    static LITERAL_9: StaticString = { static UNITS: [u8; 16] = *b"()=>{return {};}"; ascii(&UNITS) };
     use nanvm_lib::vm::known_strings::TO_STRING as LITERAL_10;
-    static LITERAL_11: StaticString = ascii("()=>\"68\"");
-    static LITERAL_12: StaticString = ascii("68");
+    static LITERAL_11: StaticString = { static UNITS: [u8; 8] = *b"()=>\"68\""; ascii(&UNITS) };
+    static LITERAL_12: StaticString = { static UNITS: [u8; 2] = *b"68"; ascii(&UNITS) };
     use nanvm_lib::vm::known_strings::LENGTH as LITERAL_13;
     let _b4: Any = builtin_string_from_char_code.clone();
     let _b39: Any = Function::function_with_text({ fn fjs_39(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {

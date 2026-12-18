@@ -14,17 +14,17 @@ pub fn module() -> Any {
     let runtime: Any = {
         { static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }
     };
-    static LITERAL_0: StaticString = ascii("(()=>{const $0=($1,$2)=>{const $3=new WeakMap();let $4=1n;const $5=($6,$7)=>{while(true){if($6===undefined){return undefined;}if($7===1n){return $6.value;}$6=$7&1n?$6.one:$6.zero;$7>>=1n;}};const $8=($9,$10,$11)=>{const {value:$12,zero:$13,one:$14}=$9??{};return $10===1n?{value:$11,zero:$13,one:$14}:$10&1n?{value:$12,zero:$13,one:$8($14,$10>>1n,$11)}:{value:$12,zero:$8($13,$10>>1n,$11),one:$14};};const $15=$16=>{const $17=($18,$19)=>{const $20=$3.get($18);const $21=$20===undefined?undefined:$5($16,$20);if($19===undefined){return [$21,$17];}const $22=$20??$4;if($20===undefined){$4+=1n;}$3.set($18,$22);return [$21,$15($8($16,$22,$19))];};return $17;};return $2===undefined?[undefined,$0]:$15(undefined)($1,$2);};return $0;})()");
-    static LITERAL_1: StaticString = ascii("x");
-    static LITERAL_2: StaticString = ascii("a");
-    static LITERAL_3: StaticString = ascii("list");
-    static LITERAL_4: StaticString = ascii("()=>1");
-    static LITERAL_5: StaticString = ascii("f");
-    static LITERAL_6: StaticString = ascii("again");
-    static LITERAL_7: StaticString = ascii("other");
-    static LITERAL_8: StaticString = ascii("($0)=>$0");
-    static LITERAL_9: StaticString = ascii("default");
-    static LITERAL_10: StaticString = ascii("k");
+    static LITERAL_0: StaticString = { static UNITS: [u8; 732] = *b"(()=>{const $0=($1,$2)=>{const $3=new WeakMap();let $4=1n;const $5=($6,$7)=>{while(true){if($6===undefined){return undefined;}if($7===1n){return $6.value;}$6=$7&1n?$6.one:$6.zero;$7>>=1n;}};const $8=($9,$10,$11)=>{const {value:$12,zero:$13,one:$14}=$9??{};return $10===1n?{value:$11,zero:$13,one:$14}:$10&1n?{value:$12,zero:$13,one:$8($14,$10>>1n,$11)}:{value:$12,zero:$8($13,$10>>1n,$11),one:$14};};const $15=$16=>{const $17=($18,$19)=>{const $20=$3.get($18);const $21=$20===undefined?undefined:$5($16,$20);if($19===undefined){return [$21,$17];}const $22=$20??$4;if($20===undefined){$4+=1n;}$3.set($18,$22);return [$21,$15($8($16,$22,$19))];};return $17;};return $2===undefined?[undefined,$0]:$15(undefined)($1,$2);};return $0;})()"; ascii(&UNITS) };
+    static LITERAL_1: StaticString = { static UNITS: [u8; 1] = *b"x"; ascii(&UNITS) };
+    static LITERAL_2: StaticString = { static UNITS: [u8; 1] = *b"a"; ascii(&UNITS) };
+    static LITERAL_3: StaticString = { static UNITS: [u8; 4] = *b"list"; ascii(&UNITS) };
+    static LITERAL_4: StaticString = { static UNITS: [u8; 5] = *b"()=>1"; ascii(&UNITS) };
+    static LITERAL_5: StaticString = { static UNITS: [u8; 1] = *b"f"; ascii(&UNITS) };
+    static LITERAL_6: StaticString = { static UNITS: [u8; 5] = *b"again"; ascii(&UNITS) };
+    static LITERAL_7: StaticString = { static UNITS: [u8; 5] = *b"other"; ascii(&UNITS) };
+    static LITERAL_8: StaticString = { static UNITS: [u8; 8] = *b"($0)=>$0"; ascii(&UNITS) };
+    static LITERAL_9: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
+    static LITERAL_10: StaticString = { static UNITS: [u8; 1] = *b"k"; ascii(&UNITS) };
     use nanvm_lib::vm::known_strings::LENGTH as LITERAL_11;
     let _b0: Any = ref_map_with_text(Some(String::from_static(&LITERAL_0)));
     static OBJECT_1: StaticObject<1> = StaticObject::new([(&LITERAL_1, StaticAny::number(f64::from_bits(0x3ff0000000000000)))]);

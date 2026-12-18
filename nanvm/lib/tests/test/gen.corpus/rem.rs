@@ -9,7 +9,7 @@ use nanvm_lib::vm::{
 };
 
 const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
-    // SAFETY: this generated program declares one descriptor for each literal value.
+    // SAFETY: this generated program declares one constant for each literal value.
     unsafe { nanvm_lib::vm::bigint(sign, words) }
 }
 
@@ -19,16 +19,16 @@ pub fn run() {
     check("undefinedModThree", || { Nullish::Undefined.to_any() % f64_any(0x4008000000000000) }, f64_any(0x7ff8000000000000));
     check("trueModThree", || { true.to_any() % f64_any(0x4008000000000000) }, f64_any(0x3ff0000000000000));
     check("falseModThree", || { false.to_any() % f64_any(0x4008000000000000) }, f64_any(0x0));
-    static LITERAL_0: StaticString = ascii("10");
+    static LITERAL_0: StaticString = { static UNITS: [u8; 2] = *b"10"; ascii(&UNITS) };
     check("stringTenModThree", || { String::from_static(&LITERAL_0).to_any() % f64_any(0x4008000000000000) }, f64_any(0x3ff0000000000000));
-    static LITERAL_1: StaticString = ascii("a");
+    static LITERAL_1: StaticString = { static UNITS: [u8; 1] = *b"a"; ascii(&UNITS) };
     check("stringLetterModThree", || { String::from_static(&LITERAL_1).to_any() % f64_any(0x4008000000000000) }, f64_any(0x7ff8000000000000));
     check("emptyArrayModThree", || { ({ static VALUE: StaticArray<0> = StaticArray::new([]); Array::from_static(&VALUE).to_any() }) % f64_any(0x4008000000000000) }, f64_any(0x0));
     check("arrayTenModThree", || { ({ static VALUE: StaticArray<1> = StaticArray::new([StaticAny::number(f64::from_bits(0x4024000000000000))]); Array::from_static(&VALUE).to_any() }) % f64_any(0x4008000000000000) }, f64_any(0x3ff0000000000000));
     check("arrayStringTenModThree", || { ({ static VALUE: StaticArray<1> = StaticArray::new([StaticAny::string(&LITERAL_0)]); Array::from_static(&VALUE).to_any() }) % f64_any(0x4008000000000000) }, f64_any(0x3ff0000000000000));
     check("arrayPairModThree", || { ({ static VALUE: StaticArray<2> = StaticArray::new([StaticAny::number(f64::from_bits(0x0)), StaticAny::number(f64::from_bits(0x0))]); Array::from_static(&VALUE).to_any() }) % f64_any(0x4008000000000000) }, f64_any(0x7ff8000000000000));
     check("emptyObjectModThree", || { ({ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }) % f64_any(0x4008000000000000) }, f64_any(0x7ff8000000000000));
-    static LITERAL_2: StaticString = ascii("()=>undefined");
+    static LITERAL_2: StaticString = { static UNITS: [u8; 13] = *b"()=>undefined"; ascii(&UNITS) };
     check("functionModThree", || { ({ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Nullish::Undefined.to_any() } fjs_1 }, length: 0, text: Some(&LITERAL_2) }; Function::from_static(&VALUE).to_any() }) % f64_any(0x4008000000000000) }, f64_any(0x7ff8000000000000));
     check("zeroModOne", || { f64_any(0x0) % f64_any(0x3ff0000000000000) }, f64_any(0x0));
     check("negativeZeroModOne", || { f64_any(0x8000000000000000) % f64_any(0x3ff0000000000000) }, f64_any(0x8000000000000000));
@@ -48,16 +48,16 @@ pub fn run() {
     check("oneModNan", || { f64_any(0x3ff0000000000000) % f64_any(0x7ff8000000000000) }, f64_any(0x7ff8000000000000));
     check("fractionModTwo", || { f64_any(0x4016000000000000) % f64_any(0x4000000000000000) }, f64_any(0x3ff8000000000000));
     check("negativeFractionModTwo", || { f64_any(0xc016000000000000) % f64_any(0x4000000000000000) }, f64_any(0xbff8000000000000));
-    static LITERAL_3: StaticBigInt = bigint(Sign::Positive, &[0x000000000000000a]);
-    static LITERAL_4: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000003]);
+    static LITERAL_3: StaticBigInt = { static WORDS: [u64; 1] = [0x000000000000000a]; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_4: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000003]; bigint(Sign::Positive, &WORDS) };
     check("bigTenModThree", || { BigInt::from_static(&LITERAL_3).to_any() % BigInt::from_static(&LITERAL_4).to_any() }, bigint_any(1));
-    static LITERAL_5: StaticBigInt = bigint(Sign::Negative, &[0x000000000000000a]);
+    static LITERAL_5: StaticBigInt = { static WORDS: [u64; 1] = [0x000000000000000a]; bigint(Sign::Negative, &WORDS) };
     check("bigNegativeTenModThree", || { BigInt::from_static(&LITERAL_5).to_any() % BigInt::from_static(&LITERAL_4).to_any() }, bigint_any(-1));
-    static LITERAL_6: StaticBigInt = bigint(Sign::Negative, &[0x0000000000000003]);
+    static LITERAL_6: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000003]; bigint(Sign::Negative, &WORDS) };
     check("bigTenModNegativeThree", || { BigInt::from_static(&LITERAL_3).to_any() % BigInt::from_static(&LITERAL_6).to_any() }, bigint_any(1));
     check("bigNegativeTenModNegativeThree", || { BigInt::from_static(&LITERAL_5).to_any() % BigInt::from_static(&LITERAL_6).to_any() }, bigint_any(-1));
-    static LITERAL_7: StaticBigInt = bigint(Sign::Positive, &[]);
-    static LITERAL_8: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000001]);
+    static LITERAL_7: StaticBigInt = { static WORDS: [u64; 0] = []; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_8: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000001]; bigint(Sign::Positive, &WORDS) };
     check("bigZeroModOne", || { BigInt::from_static(&LITERAL_7).to_any() % BigInt::from_static(&LITERAL_8).to_any() }, bigint_any(0));
     check_throws("bigTenModZero", || { BigInt::from_static(&LITERAL_3).to_any() % BigInt::from_static(&LITERAL_7).to_any() });
     check_throws("numberModBigint", || { f64_any(0x3ff0000000000000) % BigInt::from_static(&LITERAL_8).to_any() });

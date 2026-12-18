@@ -9,7 +9,7 @@ use nanvm_lib::vm::{
 };
 
 const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
-    // SAFETY: this generated program declares one descriptor for each literal value.
+    // SAFETY: this generated program declares one constant for each literal value.
     unsafe { nanvm_lib::vm::bigint(sign, words) }
 }
 
@@ -19,16 +19,16 @@ pub fn run() {
     check("undefined", || { Any::bitwise_not(Nullish::Undefined.to_any()) }, f64_any(0xbff0000000000000));
     check("booleanFalse", || { Any::bitwise_not(false.to_any()) }, f64_any(0xbff0000000000000));
     check("booleanTrue", || { Any::bitwise_not(true.to_any()) }, f64_any(0xc000000000000000));
-    static LITERAL_0: StaticString = ascii("10");
+    static LITERAL_0: StaticString = { static UNITS: [u8; 2] = *b"10"; ascii(&UNITS) };
     check("stringTen", || { Any::bitwise_not(String::from_static(&LITERAL_0).to_any()) }, f64_any(0xc026000000000000));
-    static LITERAL_1: StaticString = ascii("a");
+    static LITERAL_1: StaticString = { static UNITS: [u8; 1] = *b"a"; ascii(&UNITS) };
     check("stringLetter", || { Any::bitwise_not(String::from_static(&LITERAL_1).to_any()) }, f64_any(0xbff0000000000000));
     check("emptyArray", || { Any::bitwise_not({ static VALUE: StaticArray<0> = StaticArray::new([]); Array::from_static(&VALUE).to_any() }) }, f64_any(0xbff0000000000000));
     check("arrayTen", || { Any::bitwise_not({ static VALUE: StaticArray<1> = StaticArray::new([StaticAny::number(f64::from_bits(0x4024000000000000))]); Array::from_static(&VALUE).to_any() }) }, f64_any(0xc026000000000000));
     check("arrayStringTen", || { Any::bitwise_not({ static VALUE: StaticArray<1> = StaticArray::new([StaticAny::string(&LITERAL_0)]); Array::from_static(&VALUE).to_any() }) }, f64_any(0xc026000000000000));
     check("arrayPair", || { Any::bitwise_not({ static VALUE: StaticArray<2> = StaticArray::new([StaticAny::number(f64::from_bits(0x0)), StaticAny::number(f64::from_bits(0x0))]); Array::from_static(&VALUE).to_any() }) }, f64_any(0xbff0000000000000));
     check("emptyObject", || { Any::bitwise_not({ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }) }, f64_any(0xbff0000000000000));
-    static LITERAL_2: StaticString = ascii("()=>undefined");
+    static LITERAL_2: StaticString = { static UNITS: [u8; 13] = *b"()=>undefined"; ascii(&UNITS) };
     check("function", || { Any::bitwise_not({ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Nullish::Undefined.to_any() } fjs_1 }, length: 0, text: Some(&LITERAL_2) }; Function::from_static(&VALUE).to_any() }) }, f64_any(0xbff0000000000000));
     check("truncatesTowardZero", || { Any::bitwise_not(f64_any(0x400f333333333333)) }, f64_any(0xc010000000000000));
     check("negativeTruncatesTowardZero", || { Any::bitwise_not(f64_any(0xc00f333333333333)) }, f64_any(0x4000000000000000));
@@ -37,14 +37,14 @@ pub fn run() {
     check("negativeInfinity", || { Any::bitwise_not(f64_any(0xfff0000000000000)) }, f64_any(0xbff0000000000000));
     check("wrapsAt32Bits", || { Any::bitwise_not(f64_any(0x41f0000000500000)) }, f64_any(0xc018000000000000));
     check("negativeOne", || { Any::bitwise_not(f64_any(0xbff0000000000000)) }, f64_any(0x0));
-    static LITERAL_3: StaticBigInt = bigint(Sign::Positive, &[]);
+    static LITERAL_3: StaticBigInt = { static WORDS: [u64; 0] = []; bigint(Sign::Positive, &WORDS) };
     check("bigZero", || { Any::bitwise_not(BigInt::from_static(&LITERAL_3).to_any()) }, bigint_any(-1));
-    static LITERAL_4: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000005]);
+    static LITERAL_4: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000005]; bigint(Sign::Positive, &WORDS) };
     check("bigPositive", || { Any::bitwise_not(BigInt::from_static(&LITERAL_4).to_any()) }, bigint_any(-6));
-    static LITERAL_5: StaticBigInt = bigint(Sign::Negative, &[0x0000000000000005]);
+    static LITERAL_5: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000005]; bigint(Sign::Negative, &WORDS) };
     check("bigNegative", || { Any::bitwise_not(BigInt::from_static(&LITERAL_5).to_any()) }, bigint_any(4));
-    static LITERAL_6: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000001]);
+    static LITERAL_6: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000001]; bigint(Sign::Positive, &WORDS) };
     check("bigOne", || { Any::bitwise_not(BigInt::from_static(&LITERAL_6).to_any()) }, bigint_any(-2));
-    static LITERAL_7: StaticBigInt = bigint(Sign::Negative, &[0x0000000000000001]);
+    static LITERAL_7: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000001]; bigint(Sign::Negative, &WORDS) };
     check("bigNegativeOne", || { Any::bitwise_not(BigInt::from_static(&LITERAL_7).to_any()) }, bigint_any(0));
 }

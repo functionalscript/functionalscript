@@ -9,7 +9,7 @@ use nanvm_lib::vm::{
 };
 
 const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
-    // SAFETY: this generated program declares one descriptor for each literal value.
+    // SAFETY: this generated program declares one constant for each literal value.
     unsafe { nanvm_lib::vm::bigint(sign, words) }
 }
 
@@ -17,19 +17,19 @@ const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 #[allow(unused_variables)]
 pub fn module() -> Any {
-    static LITERAL_0: StaticString = ascii("Boolean");
-    static LITERAL_1: StaticString = ascii("($0)=>!!$0");
+    static LITERAL_0: StaticString = { static UNITS: [u8; 7] = *b"Boolean"; ascii(&UNITS) };
+    static LITERAL_1: StaticString = { static UNITS: [u8; 10] = *b"($0)=>!!$0"; ascii(&UNITS) };
     let runtime: Any = {
         { static VALUE: StaticObject<1> = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_3(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { core::ops::Not::not(core::ops::Not::not(Any::view_argument(_args, 0)).view()) } fjs_3 }, length: 1, text: Some(&LITERAL_1) }; StaticObject::new([(&LITERAL_0, StaticAny::function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }
     };
-    static LITERAL_2: StaticString = ascii("default");
-    static LITERAL_3: StaticBigInt = bigint(Sign::Positive, &[]);
+    static LITERAL_2: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
+    static LITERAL_3: StaticBigInt = { static WORDS: [u64; 0] = []; bigint(Sign::Positive, &WORDS) };
     use nanvm_lib::vm::known_strings::EMPTY as LITERAL_4;
-    static LITERAL_5: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000001]);
+    static LITERAL_5: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000001]; bigint(Sign::Positive, &WORDS) };
     use nanvm_lib::vm::known_strings::ZERO as LITERAL_6;
     use nanvm_lib::vm::known_strings::FALSE as LITERAL_7;
-    static LITERAL_8: StaticString = ascii("()=>0");
-    static LITERAL_9: StaticString = ascii("($0)=>Boolean($0)");
+    static LITERAL_8: StaticString = { static UNITS: [u8; 5] = *b"()=>0"; ascii(&UNITS) };
+    static LITERAL_9: StaticString = { static UNITS: [u8; 17] = *b"($0)=>Boolean($0)"; ascii(&UNITS) };
     [(String::from_static(&LITERAL_2), [{ let (boolean_value, boolean_body) = (Nullish::Undefined.to_any(), runtime.view().dot_index(Index::String(&LITERAL_0)).end()); boolean_body.view().call([boolean_value].to_array().to_any()) }, Any::known_dot({ static VALUE: StaticArray<19> = { static ITEM_0: StaticArray<0> = StaticArray::new([]); static ITEM_1: StaticObject<0> = StaticObject::new([]); static ITEM_2: StaticFunction = StaticFunction { code: { fn fjs_5(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { f64_any(0x0) } fjs_5 }, length: 0, text: Some(&LITERAL_8) }; StaticArray::new([StaticAny::nullish(Nullish::Undefined), StaticAny::nullish(Nullish::Null), StaticAny::boolean(false), StaticAny::number(f64::from_bits(0x0)), StaticAny::number(f64::from_bits(0x8000000000000000)), StaticAny::number(f64::from_bits(0x7ff8000000000000)), StaticAny::bigint(&LITERAL_3), StaticAny::string(&LITERAL_4), StaticAny::boolean(true), StaticAny::number(f64::from_bits(0x3ff0000000000000)), StaticAny::number(f64::from_bits(0xbff0000000000000)), StaticAny::number(f64::from_bits(0x7ff0000000000000)), StaticAny::number(f64::from_bits(0xfff0000000000000)), StaticAny::bigint(&LITERAL_5), StaticAny::string(&LITERAL_6), StaticAny::string(&LITERAL_7), StaticAny::array(&ITEM_0), StaticAny::object(&ITEM_1), StaticAny::function(&ITEM_2)]) }; Array::from_static(&VALUE).to_any() }, &member_functions::MAP).end_call(|| [Function::function_with_text({ fn fjs_9(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
         let _frame = _self.frame();
         { let (boolean_value, boolean_body) = (Any::argument(_args, 0), _frame.view(0).dot_index(Index::String(&LITERAL_0)).end()); boolean_body.view().call([boolean_value].to_array().to_any()) }

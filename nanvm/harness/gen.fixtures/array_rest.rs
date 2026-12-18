@@ -8,22 +8,22 @@ use nanvm_lib::vm::{
 };
 
 const fn utf16(units: &'static [u16]) -> StaticString {
-    // SAFETY: this generated program declares one descriptor for each literal value.
+    // SAFETY: this generated program declares one constant for each literal value.
     unsafe { nanvm_lib::vm::utf16(units) }
 }
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn module() -> Any {
-    static LITERAL_0: StaticString = ascii("value");
-    static LITERAL_1: StaticString = ascii("()=>17");
+    static LITERAL_0: StaticString = { static UNITS: [u8; 5] = *b"value"; ascii(&UNITS) };
+    static LITERAL_1: StaticString = { static UNITS: [u8; 6] = *b"()=>17"; ascii(&UNITS) };
     use nanvm_lib::vm::known_strings::LENGTH as LITERAL_2;
-    static LITERAL_3: StaticString = ascii("()=>{throw \"must not use array default\";}");
-    static LITERAL_4: StaticString = ascii("must not use array default");
-    static LITERAL_5: StaticString = utf16(&[55357, 56832, 97, 55348, 56606, 55296, 98, 56320]);
-    static LITERAL_6: StaticString = utf16(&[55296, 120, 56320]);
-    static LITERAL_7: StaticString = utf16(&[55357, 56832, 97, 98]);
-    static LITERAL_8: StaticString = ascii("default");
+    static LITERAL_3: StaticString = { static UNITS: [u8; 41] = *b"()=>{throw \"must not use array default\";}"; ascii(&UNITS) };
+    static LITERAL_4: StaticString = { static UNITS: [u8; 26] = *b"must not use array default"; ascii(&UNITS) };
+    static LITERAL_5: StaticString = { static UNITS: [u16; 8] = [55357, 56832, 97, 55348, 56606, 55296, 98, 56320]; utf16(&UNITS) };
+    static LITERAL_6: StaticString = { static UNITS: [u16; 3] = [55296, 120, 56320]; utf16(&UNITS) };
+    static LITERAL_7: StaticString = { static UNITS: [u16; 4] = [55357, 56832, 97, 98]; utf16(&UNITS) };
+    static LITERAL_8: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
     static OBJECT_0: StaticObject<1> = StaticObject::new([(&LITERAL_0, StaticAny::number(f64::from_bits(0x4031000000000000)))]);
     let _b0: Any = Object::from_static(&OBJECT_0).to_any();
     static FUNCTION_1: StaticFunction = StaticFunction { code: { fn fjs_1(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { f64_any(0x4031000000000000) } fjs_1 }, length: 0, text: Some(&LITERAL_1) };

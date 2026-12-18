@@ -8,49 +8,49 @@ use nanvm_lib::vm::{
 };
 
 const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
-    // SAFETY: this generated program declares one descriptor for each literal value.
+    // SAFETY: this generated program declares one constant for each literal value.
     unsafe { nanvm_lib::vm::bigint(sign, words) }
 }
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn module() -> Any {
-    static LITERAL_0: StaticString = ascii("actual");
-    static LITERAL_1: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000003]);
-    static LITERAL_2: StaticBigInt = bigint(Sign::Positive, &[0x00000000ee6b2800]);
-    static LITERAL_3: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000005]);
-    static LITERAL_4: StaticBigInt = bigint(Sign::Positive, &[0x000000003b9aca07]);
-    static LITERAL_5: StaticBigInt = bigint(Sign::Positive, &[0x7fffffffffffffff]);
-    static LITERAL_6: StaticString = ascii("default");
-    static LITERAL_7: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000001]);
-    static LITERAL_8: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000002]);
-    static LITERAL_9: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000046]);
-    static LITERAL_10: StaticBigInt = bigint(Sign::Positive, &[0x00000002cb417800]);
-    static LITERAL_11: StaticBigInt = bigint(Sign::Positive, &[]);
-    static LITERAL_12: StaticString = ascii("expected");
-    static LITERAL_13: StaticBigInt = bigint(Sign::Positive, &[0x00000001a13b85dd]);
-    static LITERAL_14: StaticBigInt = bigint(Sign::Positive, &[0x00000003f5476a23]);
-    static LITERAL_15: StaticBigInt = bigint(Sign::Negative, &[0x40aad27d05636800, 0x0000000000000003]);
-    static LITERAL_16: StaticBigInt = bigint(Sign::Negative, &[0x0000000000000002]);
-    static LITERAL_17: StaticBigInt = bigint(Sign::Positive, &[0x00000000773593ba]);
-    static LITERAL_18: StaticBigInt = bigint(Sign::Negative, &[0x000000012a05f223]);
-    static LITERAL_19: StaticBigInt = bigint(Sign::Positive, &[0x000000012a05f223]);
-    static LITERAL_20: StaticBigInt = bigint(Sign::Positive, &[0x80000002cb417800]);
-    static LITERAL_21: StaticBigInt = bigint(Sign::Positive, &[0x8000000861c467fd, 0x0000000000000001]);
-    static LITERAL_22: StaticBigInt = bigint(Sign::Positive, &[0x000000002dd01fc1]);
-    static LITERAL_23: StaticBigInt = bigint(Sign::Positive, &[0x00000001215dffff]);
-    static LITERAL_24: StaticBigInt = bigint(Sign::Negative, &[0x80000002cb4177ff]);
-    static LITERAL_25: StaticBigInt = bigint(Sign::Positive, &[0xce66c50891bd1001, 0x40000002cb417806]);
-    static LITERAL_26: StaticBigInt = bigint(Sign::Positive, &[0xbf619b1e00000000, 0x00000015cf781936]);
-    static LITERAL_27: StaticBigInt = bigint(Sign::Positive, &[0x00000002c1400800]);
-    static LITERAL_28: StaticBigInt = bigint(Sign::Negative, &[0x0000000120048223]);
-    static LITERAL_29: StaticBigInt = bigint(Sign::Negative, &[0x00000003e1448a23]);
-    static LITERAL_30: StaticBigInt = bigint(Sign::Negative, &[0x00000002cb417801]);
-    static LITERAL_31: StaticBigInt = bigint(Sign::Positive, &[0x000000012a05f222]);
-    static LITERAL_32: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000000, 0x000000b2d05e0000]);
-    static LITERAL_33: StaticBigInt = bigint(Sign::Positive, &[0x000000059682effe, 0x0000000000000001]);
-    static LITERAL_34: StaticBigInt = bigint(Sign::Positive, &[0x1000000059682eff]);
-    static LITERAL_35: StaticBigInt = bigint(Sign::Negative, &[0x000000009502f912]);
+    static LITERAL_0: StaticString = { static UNITS: [u8; 6] = *b"actual"; ascii(&UNITS) };
+    static LITERAL_1: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000003]; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_2: StaticBigInt = { static WORDS: [u64; 1] = [0x00000000ee6b2800]; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_3: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000005]; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_4: StaticBigInt = { static WORDS: [u64; 1] = [0x000000003b9aca07]; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_5: StaticBigInt = { static WORDS: [u64; 1] = [0x7fffffffffffffff]; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_6: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
+    static LITERAL_7: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000001]; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_8: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000002]; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_9: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000046]; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_10: StaticBigInt = { static WORDS: [u64; 1] = [0x00000002cb417800]; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_11: StaticBigInt = { static WORDS: [u64; 0] = []; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_12: StaticString = { static UNITS: [u8; 8] = *b"expected"; ascii(&UNITS) };
+    static LITERAL_13: StaticBigInt = { static WORDS: [u64; 1] = [0x00000001a13b85dd]; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_14: StaticBigInt = { static WORDS: [u64; 1] = [0x00000003f5476a23]; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_15: StaticBigInt = { static WORDS: [u64; 2] = [0x40aad27d05636800, 0x0000000000000003]; bigint(Sign::Negative, &WORDS) };
+    static LITERAL_16: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000002]; bigint(Sign::Negative, &WORDS) };
+    static LITERAL_17: StaticBigInt = { static WORDS: [u64; 1] = [0x00000000773593ba]; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_18: StaticBigInt = { static WORDS: [u64; 1] = [0x000000012a05f223]; bigint(Sign::Negative, &WORDS) };
+    static LITERAL_19: StaticBigInt = { static WORDS: [u64; 1] = [0x000000012a05f223]; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_20: StaticBigInt = { static WORDS: [u64; 1] = [0x80000002cb417800]; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_21: StaticBigInt = { static WORDS: [u64; 2] = [0x8000000861c467fd, 0x0000000000000001]; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_22: StaticBigInt = { static WORDS: [u64; 1] = [0x000000002dd01fc1]; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_23: StaticBigInt = { static WORDS: [u64; 1] = [0x00000001215dffff]; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_24: StaticBigInt = { static WORDS: [u64; 1] = [0x80000002cb4177ff]; bigint(Sign::Negative, &WORDS) };
+    static LITERAL_25: StaticBigInt = { static WORDS: [u64; 2] = [0xce66c50891bd1001, 0x40000002cb417806]; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_26: StaticBigInt = { static WORDS: [u64; 2] = [0xbf619b1e00000000, 0x00000015cf781936]; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_27: StaticBigInt = { static WORDS: [u64; 1] = [0x00000002c1400800]; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_28: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000120048223]; bigint(Sign::Negative, &WORDS) };
+    static LITERAL_29: StaticBigInt = { static WORDS: [u64; 1] = [0x00000003e1448a23]; bigint(Sign::Negative, &WORDS) };
+    static LITERAL_30: StaticBigInt = { static WORDS: [u64; 1] = [0x00000002cb417801]; bigint(Sign::Negative, &WORDS) };
+    static LITERAL_31: StaticBigInt = { static WORDS: [u64; 1] = [0x000000012a05f222]; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_32: StaticBigInt = { static WORDS: [u64; 2] = [0x0000000000000000, 0x000000b2d05e0000]; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_33: StaticBigInt = { static WORDS: [u64; 2] = [0x000000059682effe, 0x0000000000000001]; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_34: StaticBigInt = { static WORDS: [u64; 1] = [0x1000000059682eff]; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_35: StaticBigInt = { static WORDS: [u64; 1] = [0x000000009502f912]; bigint(Sign::Negative, &WORDS) };
     use nanvm_lib::vm::known_strings::BIGINT as LITERAL_36;
     [(String::from_static(&LITERAL_0), {
         let _b0: Any = BigInt::from_static(&LITERAL_1).to_any() * BigInt::from_static(&LITERAL_2).to_any();

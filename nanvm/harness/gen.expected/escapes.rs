@@ -5,21 +5,21 @@ use nanvm_lib::vm::{
 };
 
 const fn utf16(units: &'static [u16]) -> StaticString {
-    // SAFETY: this generated program declares one descriptor for each literal value.
+    // SAFETY: this generated program declares one constant for each literal value.
     unsafe { nanvm_lib::vm::utf16(units) }
 }
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn module() -> Any {
-    static LITERAL_0: StaticString = ascii("actual");
-    static LITERAL_1: StaticString = ascii("default");
-    static LITERAL_2: StaticString = ascii("\u{0}");
-    static LITERAL_3: StaticString = ascii("\u{1f}");
-    static LITERAL_4: StaticString = ascii("\u{7f}");
-    static LITERAL_5: StaticString = utf16(&[8238]);
-    static LITERAL_6: StaticString = utf16(&[8297]);
-    static LITERAL_7: StaticString = ascii("expected");
+    static LITERAL_0: StaticString = { static UNITS: [u8; 6] = *b"actual"; ascii(&UNITS) };
+    static LITERAL_1: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
+    static LITERAL_2: StaticString = { static UNITS: [u8; 1] = *b"\x00"; ascii(&UNITS) };
+    static LITERAL_3: StaticString = { static UNITS: [u8; 1] = *b"\x1f"; ascii(&UNITS) };
+    static LITERAL_4: StaticString = { static UNITS: [u8; 1] = *b"\x7f"; ascii(&UNITS) };
+    static LITERAL_5: StaticString = { static UNITS: [u16; 1] = [8238]; utf16(&UNITS) };
+    static LITERAL_6: StaticString = { static UNITS: [u16; 1] = [8297]; utf16(&UNITS) };
+    static LITERAL_7: StaticString = { static UNITS: [u8; 8] = *b"expected"; ascii(&UNITS) };
     { static VALUE: StaticObject<2> = { static ITEM_2: StaticArray<5> = StaticArray::new([StaticAny::string(&LITERAL_2), StaticAny::string(&LITERAL_3), StaticAny::string(&LITERAL_4), StaticAny::string(&LITERAL_5), StaticAny::string(&LITERAL_6)]); static ITEM_0: StaticObject<1> = StaticObject::new([(&LITERAL_1, StaticAny::array(&ITEM_2))]); static ITEM_1: StaticArray<5> = StaticArray::new([StaticAny::string(&LITERAL_2), StaticAny::string(&LITERAL_3), StaticAny::string(&LITERAL_4), StaticAny::string(&LITERAL_5), StaticAny::string(&LITERAL_6)]); StaticObject::new([(&LITERAL_0, StaticAny::object(&ITEM_0)), (&LITERAL_7, StaticAny::array(&ITEM_1))]) }; Object::from_static(&VALUE).to_any() }
 }
 

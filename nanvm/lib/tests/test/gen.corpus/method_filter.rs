@@ -10,8 +10,8 @@ use nanvm_lib::vm::{
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn run() {
     use nanvm_lib::vm::known_strings::EMPTY as LITERAL_0;
-    static LITERAL_1: StaticString = ascii("a");
-    static LITERAL_2: StaticString = ascii("(...$0)=>$0[0]");
+    static LITERAL_1: StaticString = { static UNITS: [u8; 1] = *b"a"; ascii(&UNITS) };
+    static LITERAL_2: StaticString = { static UNITS: [u8; 14] = *b"(...$0)=>$0[0]"; ascii(&UNITS) };
     check("truthy", || {
         Any::known_dot({ static VALUE: StaticArray<6> = StaticArray::new([StaticAny::number(f64::from_bits(0x0)), StaticAny::number(f64::from_bits(0x3ff0000000000000)), StaticAny::string(&LITERAL_0), StaticAny::string(&LITERAL_1), StaticAny::nullish(Nullish::Null), StaticAny::number(f64::from_bits(0x4000000000000000))]); Array::from_static(&VALUE).to_any() }, &member_functions::FILTER).end_call(|| [{ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_3(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
             let _b132: Any = Any::rest(_args, 0).to_any();
@@ -30,8 +30,8 @@ pub fn run() {
             _b132.view().dot(Index::Element(0)).to_any()
         } fjs_3 }, length: 0, text: Some(&LITERAL_2) }; Function::from_static(&VALUE).to_any() }])
     }, Array::default().to_any());
-    static LITERAL_3: StaticString = ascii("x");
-    static LITERAL_4: StaticString = ascii("(...$0)=>$0[0].x");
+    static LITERAL_3: StaticString = { static UNITS: [u8; 1] = *b"x"; ascii(&UNITS) };
+    static LITERAL_4: StaticString = { static UNITS: [u8; 16] = *b"(...$0)=>$0[0].x"; ascii(&UNITS) };
     check("elementsNotAnswers", || {
         Any::known_dot({ static VALUE: StaticArray<2> = { static ITEM_0: StaticObject<1> = StaticObject::new([(&LITERAL_3, StaticAny::number(f64::from_bits(0x3ff0000000000000)))]); static ITEM_1: StaticObject<1> = StaticObject::new([(&LITERAL_3, StaticAny::number(f64::from_bits(0x0)))]); StaticArray::new([StaticAny::object(&ITEM_0), StaticAny::object(&ITEM_1)]) }; Array::from_static(&VALUE).to_any() }, &member_functions::FILTER).end_call(|| [{ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_6(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
             let _b264: Any = Any::rest(_args, 0).to_any();

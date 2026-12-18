@@ -9,10 +9,10 @@ use nanvm_lib::vm::{
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn module() -> Any {
-    static LITERAL_0: StaticString = ascii("($0,$1=undefined,...$2)=>[$0,$1===undefined?10:$1,$2.length]");
+    static LITERAL_0: StaticString = { static UNITS: [u8; 60] = *b"($0,$1=undefined,...$2)=>[$0,$1===undefined?10:$1,$2.length]"; ascii(&UNITS) };
     use nanvm_lib::vm::known_strings::LENGTH as LITERAL_1;
-    static LITERAL_2: StaticString = ascii("default");
-    static LITERAL_3: StaticString = ascii("(...$1)=>[$0($1[0]),$0($1[0],$1[0]*2,7,8)]");
+    static LITERAL_2: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
+    static LITERAL_3: StaticString = { static UNITS: [u8; 42] = *b"(...$1)=>[$0($1[0]),$0($1[0],$1[0]*2,7,8)]"; ascii(&UNITS) };
     static FUNCTION_8: StaticFunction = StaticFunction { code: { fn fjs_8(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
         let _b452: Any = Any::rest(_args, 2).to_any();
         [Any::argument(_args, 0), if Any::view_argument(_args, 1).strict_eq(Nullish::Undefined.to_any().view()) { f64_any(0x4024000000000000) } else { Any::argument(_args, 1) }, _b452.view().dot(Index::String(&LITERAL_1)).to_any()].to_array().to_any()

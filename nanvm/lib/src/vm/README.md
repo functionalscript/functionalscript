@@ -37,7 +37,7 @@ inspection. Array access through `item(i)` returns an owned value, while
 sees it for as long as the array is borrowed.
 
 Compiled property steps use [`Index`](./index.rs). Literal names refer to
-the module's canonical string descriptors. A precomputed numeric key
+the module's canonical string constants. A precomputed numeric key
 that fits in `u32` becomes an `Element`, with either numeric zero selecting
 element zero. Other precomputed numbers use static property names.
 Array and string reads of an `Element` need only a bounds check. An object still looks up its decimal property name.

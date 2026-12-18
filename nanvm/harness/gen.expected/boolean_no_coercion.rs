@@ -10,22 +10,22 @@ use nanvm_lib::vm::{
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 #[allow(unused_variables)]
 pub fn module() -> Any {
-    static LITERAL_0: StaticString = ascii("Boolean");
-    static LITERAL_1: StaticString = ascii("($0)=>!!$0");
+    static LITERAL_0: StaticString = { static UNITS: [u8; 7] = *b"Boolean"; ascii(&UNITS) };
+    static LITERAL_1: StaticString = { static UNITS: [u8; 10] = *b"($0)=>!!$0"; ascii(&UNITS) };
     let runtime: Any = {
         { static VALUE: StaticObject<1> = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_3(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { core::ops::Not::not(core::ops::Not::not(Any::view_argument(_args, 0)).view()) } fjs_3 }, length: 1, text: Some(&LITERAL_1) }; StaticObject::new([(&LITERAL_0, StaticAny::function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }
     };
-    static LITERAL_2: StaticString = ascii("actual");
-    static LITERAL_3: StaticString = ascii("default");
-    static LITERAL_4: StaticString = ascii("()=>{throw \"Boolean must not coerce\";}");
-    static LITERAL_5: StaticString = ascii("Boolean must not coerce");
+    static LITERAL_2: StaticString = { static UNITS: [u8; 6] = *b"actual"; ascii(&UNITS) };
+    static LITERAL_3: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
+    static LITERAL_4: StaticString = { static UNITS: [u8; 38] = *b"()=>{throw \"Boolean must not coerce\";}"; ascii(&UNITS) };
+    static LITERAL_5: StaticString = { static UNITS: [u8; 23] = *b"Boolean must not coerce"; ascii(&UNITS) };
     use nanvm_lib::vm::known_strings::VALUE_OF as LITERAL_6;
     use nanvm_lib::vm::known_strings::TO_STRING as LITERAL_7;
-    static LITERAL_8: StaticString = ascii("()=>$0");
-    static LITERAL_9: StaticString = ascii("()=>0");
-    static LITERAL_10: StaticString = ascii("()=>\"\"");
+    static LITERAL_8: StaticString = { static UNITS: [u8; 6] = *b"()=>$0"; ascii(&UNITS) };
+    static LITERAL_9: StaticString = { static UNITS: [u8; 5] = *b"()=>0"; ascii(&UNITS) };
+    static LITERAL_10: StaticString = { static UNITS: [u8; 6] = *b"()=>\"\""; ascii(&UNITS) };
     use nanvm_lib::vm::known_strings::EMPTY as LITERAL_11;
-    static LITERAL_12: StaticString = ascii("expected");
+    static LITERAL_12: StaticString = { static UNITS: [u8; 8] = *b"expected"; ascii(&UNITS) };
     [(String::from_static(&LITERAL_2), [(String::from_static(&LITERAL_3), {
         static FUNCTION_1: StaticFunction = StaticFunction { code: { fn fjs_1(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::throw(String::from_static(&LITERAL_5).to_any()) } fjs_1 }, length: 0, text: Some(&LITERAL_4) };
         let _b1: Any = Function::from_static(&FUNCTION_1).to_any();

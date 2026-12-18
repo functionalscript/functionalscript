@@ -7,7 +7,7 @@ use nanvm_lib::vm::{
 };
 
 const fn utf16(units: &'static [u16]) -> StaticString {
-    // SAFETY: this generated program declares one descriptor for each literal value.
+    // SAFETY: this generated program declares one constant for each literal value.
     unsafe { nanvm_lib::vm::utf16(units) }
 }
 
@@ -15,30 +15,30 @@ const fn utf16(units: &'static [u16]) -> StaticString {
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 #[allow(unused_variables)]
 pub fn module() -> Any {
-    static LITERAL_0: StaticString = ascii("function isNaN() { [native code] }");
+    static LITERAL_0: StaticString = { static UNITS: [u8; 34] = *b"function isNaN() { [native code] }"; ascii(&UNITS) };
     fn builtin_number_is_nan() -> Any {
         { static VALUE: StaticFunction = StaticFunction { code: { fn fjs_2(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { strict_ne(Any::view_argument(_args, 0), Any::view_argument(_args, 0)) } fjs_2 }, length: 1, text: Some(&LITERAL_0) }; Function::from_static(&VALUE).to_any() }
     }
-    static LITERAL_1: StaticString = ascii("($0,$1,$2)=>$0.slice($1,$2)");
-    static LITERAL_2: StaticString = ascii("($0,$1)=>$0.charCodeAt($1)");
-    static LITERAL_3: StaticString = ascii("actual");
-    static LITERAL_4: StaticString = ascii("default");
-    static LITERAL_5: StaticString = ascii("abcdef");
+    static LITERAL_1: StaticString = { static UNITS: [u8; 27] = *b"($0,$1,$2)=>$0.slice($1,$2)"; ascii(&UNITS) };
+    static LITERAL_2: StaticString = { static UNITS: [u8; 26] = *b"($0,$1)=>$0.charCodeAt($1)"; ascii(&UNITS) };
+    static LITERAL_3: StaticString = { static UNITS: [u8; 6] = *b"actual"; ascii(&UNITS) };
+    static LITERAL_4: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
+    static LITERAL_5: StaticString = { static UNITS: [u8; 6] = *b"abcdef"; ascii(&UNITS) };
     use nanvm_lib::vm::known_strings::EMPTY as LITERAL_6;
     use nanvm_lib::vm::known_strings::SLICE as LITERAL_7;
-    static LITERAL_8: StaticString = ascii("()=>\"own\"");
-    static LITERAL_9: StaticString = ascii("own");
+    static LITERAL_8: StaticString = { static UNITS: [u8; 9] = *b"()=>\"own\""; ascii(&UNITS) };
+    static LITERAL_9: StaticString = { static UNITS: [u8; 3] = *b"own"; ascii(&UNITS) };
     use nanvm_lib::vm::known_strings::LENGTH as LITERAL_10;
-    static LITERAL_11: StaticString = ascii("($0)=>$0(\"xyz\",1)");
-    static LITERAL_12: StaticString = ascii("xyz");
-    static LITERAL_13: StaticString = ascii("abc");
-    static LITERAL_14: StaticString = utf16(&[55357, 56832]);
-    static LITERAL_15: StaticString = ascii("expected");
-    static LITERAL_16: StaticString = ascii("bc");
-    static LITERAL_17: StaticString = ascii("cdef");
-    static LITERAL_18: StaticString = ascii("ef");
+    static LITERAL_11: StaticString = { static UNITS: [u8; 17] = *b"($0)=>$0(\"xyz\",1)"; ascii(&UNITS) };
+    static LITERAL_12: StaticString = { static UNITS: [u8; 3] = *b"xyz"; ascii(&UNITS) };
+    static LITERAL_13: StaticString = { static UNITS: [u8; 3] = *b"abc"; ascii(&UNITS) };
+    static LITERAL_14: StaticString = { static UNITS: [u16; 2] = [55357, 56832]; utf16(&UNITS) };
+    static LITERAL_15: StaticString = { static UNITS: [u8; 8] = *b"expected"; ascii(&UNITS) };
+    static LITERAL_16: StaticString = { static UNITS: [u8; 2] = *b"bc"; ascii(&UNITS) };
+    static LITERAL_17: StaticString = { static UNITS: [u8; 4] = *b"cdef"; ascii(&UNITS) };
+    static LITERAL_18: StaticString = { static UNITS: [u8; 2] = *b"ef"; ascii(&UNITS) };
     use nanvm_lib::vm::known_strings::FUNCTION as LITERAL_19;
-    static LITERAL_20: StaticString = ascii("yz");
+    static LITERAL_20: StaticString = { static UNITS: [u8; 2] = *b"yz"; ascii(&UNITS) };
     let _b0: Any = Function::function_with_text({ fn slice(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::known_dot(Any::argument(_args, 0), &member_functions::SLICE).end_call(|| [Any::argument(_args, 1), Any::argument(_args, 2)]) } slice }, 3, [], Some(String::from_static(&LITERAL_1))).to_any();
     let _b22: Any = Function::function_with_text({ fn char_code_at(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::known_dot(Any::argument(_args, 0), &member_functions::CHAR_CODE_AT).end_call(|| [Any::argument(_args, 1)]) } char_code_at }, 2, [], Some(String::from_static(&LITERAL_2))).to_any();
     let _b24: Any = builtin_number_is_nan();

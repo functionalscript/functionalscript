@@ -10,18 +10,18 @@ use nanvm_lib::vm::{
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 #[allow(unused_variables)]
 pub fn module() -> Any {
-    static LITERAL_0: StaticString = ascii("Boolean");
-    static LITERAL_1: StaticString = ascii("($0)=>!!$0");
+    static LITERAL_0: StaticString = { static UNITS: [u8; 7] = *b"Boolean"; ascii(&UNITS) };
+    static LITERAL_1: StaticString = { static UNITS: [u8; 10] = *b"($0)=>!!$0"; ascii(&UNITS) };
     let runtime: Any = {
         { static VALUE: StaticObject<1> = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_3(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { core::ops::Not::not(core::ops::Not::not(Any::view_argument(_args, 0)).view()) } fjs_3 }, length: 1, text: Some(&LITERAL_1) }; StaticObject::new([(&LITERAL_0, StaticAny::function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }
     };
-    static LITERAL_2: StaticString = ascii("($0)=>{const $1=[$0,0+1];return [Boolean($1[0]),$1[1]];}");
-    static LITERAL_3: StaticString = ascii("actual");
-    static LITERAL_4: StaticString = ascii("()=>{throw \"unreached Boolean operand\";}");
-    static LITERAL_5: StaticString = ascii("unreached Boolean operand");
-    static LITERAL_6: StaticString = ascii("default");
+    static LITERAL_2: StaticString = { static UNITS: [u8; 56] = *b"($0)=>{const $1=[$0,0+1];return [Boolean($1[0]),$1[1]];}"; ascii(&UNITS) };
+    static LITERAL_3: StaticString = { static UNITS: [u8; 6] = *b"actual"; ascii(&UNITS) };
+    static LITERAL_4: StaticString = { static UNITS: [u8; 40] = *b"()=>{throw \"unreached Boolean operand\";}"; ascii(&UNITS) };
+    static LITERAL_5: StaticString = { static UNITS: [u8; 25] = *b"unreached Boolean operand"; ascii(&UNITS) };
+    static LITERAL_6: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
     use nanvm_lib::vm::known_strings::EMPTY as LITERAL_7;
-    static LITERAL_8: StaticString = ascii("expected");
+    static LITERAL_8: StaticString = { static UNITS: [u8; 8] = *b"expected"; ascii(&UNITS) };
     let _b9: Any = Function::function_with_text({ fn fjs_9(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
         let _frame = _self.frame();
         let _b4: Any = [Any::argument(_args, 0), f64_any(0x0) + f64_any(0x3ff0000000000000)].to_array().to_any();

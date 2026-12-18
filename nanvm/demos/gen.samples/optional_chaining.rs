@@ -13,12 +13,12 @@ pub fn module() -> Any {
     let runtime: Any = {
         { static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }
     };
-    static LITERAL_0: StaticString = ascii("default");
-    static LITERAL_1: StaticString = ascii("a");
-    static LITERAL_2: StaticString = ascii("b");
-    static LITERAL_3: StaticString = ascii("f");
-    static LITERAL_4: StaticString = ascii("(...$0)=>$0");
-    static LITERAL_5: StaticString = ascii("(...$1)=>{const $2=[$0,null][Number($1[0])];return [$2?.a.b,$2?.f(2),$2?.f?.(3)];}");
+    static LITERAL_0: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
+    static LITERAL_1: StaticString = { static UNITS: [u8; 1] = *b"a"; ascii(&UNITS) };
+    static LITERAL_2: StaticString = { static UNITS: [u8; 1] = *b"b"; ascii(&UNITS) };
+    static LITERAL_3: StaticString = { static UNITS: [u8; 1] = *b"f"; ascii(&UNITS) };
+    static LITERAL_4: StaticString = { static UNITS: [u8; 11] = *b"(...$0)=>$0"; ascii(&UNITS) };
+    static LITERAL_5: StaticString = { static UNITS: [u8; 82] = *b"(...$1)=>{const $2=[$0,null][Number($1[0])];return [$2?.a.b,$2?.f(2),$2?.f?.(3)];}"; ascii(&UNITS) };
     [(String::from_static(&LITERAL_0), {
         static OBJECT_3: StaticObject<2> = { static ITEM_0: StaticObject<1> = StaticObject::new([(&LITERAL_2, StaticAny::number(f64::from_bits(0x3ff0000000000000)))]); static ITEM_1: StaticFunction = StaticFunction { code: { fn fjs_2(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
             let _b128: Any = Any::rest(_args, 0).to_any();

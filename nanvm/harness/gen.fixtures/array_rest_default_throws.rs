@@ -10,9 +10,9 @@ use nanvm_lib::vm::{
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn module() -> Any {
-    static LITERAL_0: StaticString = ascii("()=>{throw \"array rest default\";}");
-    static LITERAL_1: StaticString = ascii("array rest default");
-    static LITERAL_2: StaticString = ascii("default");
+    static LITERAL_0: StaticString = { static UNITS: [u8; 33] = *b"()=>{throw \"array rest default\";}"; ascii(&UNITS) };
+    static LITERAL_1: StaticString = { static UNITS: [u8; 18] = *b"array rest default"; ascii(&UNITS) };
+    static LITERAL_2: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
     static FUNCTION_1: StaticFunction = StaticFunction { code: { fn fjs_1(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::throw(String::from_static(&LITERAL_1).to_any()) } fjs_1 }, length: 0, text: Some(&LITERAL_0) };
     let _b1: Any = Function::from_static(&FUNCTION_1).to_any();
     static ARRAY_3: StaticArray<2> = StaticArray::new([StaticAny::nullish(Nullish::Undefined), StaticAny::number(f64::from_bits(0x3ff0000000000000))]);

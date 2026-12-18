@@ -9,9 +9,9 @@ use nanvm_lib::vm::{
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn module() -> Any {
-    static LITERAL_0: StaticString = ascii("default");
-    static LITERAL_1: StaticString = ascii("(...$0)=>\"x\" in [{\"x\":1},{}][Number($0[0])]");
-    static LITERAL_2: StaticString = ascii("x");
+    static LITERAL_0: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
+    static LITERAL_1: StaticString = { static UNITS: [u8; 43] = *b"(...$0)=>\"x\" in [{\"x\":1},{}][Number($0[0])]"; ascii(&UNITS) };
+    static LITERAL_2: StaticString = { static UNITS: [u8; 1] = *b"x"; ascii(&UNITS) };
     { static VALUE: StaticObject<1> = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_8(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
         let _b362: Any = Any::rest(_args, 0).to_any();
         [[(String::from_static(&LITERAL_2), f64_any(0x3ff0000000000000))].to_object().to_any(), Object::default().to_any()].to_array().to_any().view().dot_index(Index::Number(Any::number_value(_b362.view().dot(Index::Element(0)).to_any()))).end().view().in_(&String::from_static(&LITERAL_2))

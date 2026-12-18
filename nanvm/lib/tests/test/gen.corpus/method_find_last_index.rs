@@ -9,7 +9,7 @@ use nanvm_lib::vm::{
 
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn run() {
-    static LITERAL_0: StaticString = ascii("(...$0)=>$0[0]");
+    static LITERAL_0: StaticString = { static UNITS: [u8; 14] = *b"(...$0)=>$0[0]"; ascii(&UNITS) };
     check("last", || {
         Any::known_dot({ static VALUE: StaticArray<3> = StaticArray::new([StaticAny::number(f64::from_bits(0x3ff0000000000000)), StaticAny::number(f64::from_bits(0x4000000000000000)), StaticAny::number(f64::from_bits(0x0))]); Array::from_static(&VALUE).to_any() }, &member_functions::FIND_LAST_INDEX).end_call(|| [{ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_3(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
             let _b132: Any = Any::rest(_args, 0).to_any();
@@ -29,8 +29,8 @@ pub fn run() {
             _b132.view().dot(Index::Element(0)).to_any()
         } fjs_3 }, length: 0, text: Some(&LITERAL_0) }; Function::from_static(&VALUE).to_any() }])
     }, f64_any(0xbff0000000000000));
-    static LITERAL_2: StaticString = ascii("x");
-    static LITERAL_3: StaticString = ascii("(...$0)=>$0[0].x");
+    static LITERAL_2: StaticString = { static UNITS: [u8; 1] = *b"x"; ascii(&UNITS) };
+    static LITERAL_3: StaticString = { static UNITS: [u8; 16] = *b"(...$0)=>$0[0].x"; ascii(&UNITS) };
     check("stops", || {
         Any::known_dot({ static VALUE: StaticArray<2> = { static ITEM_0: StaticObject<1> = StaticObject::new([(&LITERAL_2, StaticAny::number(f64::from_bits(0x3ff0000000000000)))]); StaticArray::new([StaticAny::nullish(Nullish::Null), StaticAny::object(&ITEM_0)]) }; Array::from_static(&VALUE).to_any() }, &member_functions::FIND_LAST_INDEX).end_call(|| [{ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_5(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
             let _b218: Any = Any::rest(_args, 0).to_any();

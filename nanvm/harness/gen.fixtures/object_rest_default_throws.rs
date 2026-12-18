@@ -13,15 +13,15 @@ use nanvm_lib::vm::{
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 #[allow(unused_variables)]
 pub fn module() -> Any {
-    static LITERAL_0: StaticString = ascii("function fromEntries() { [native code] }");
-    static LITERAL_1: StaticString = ascii("Object.fromEntries: not an array");
+    static LITERAL_0: StaticString = { static UNITS: [u8; 40] = *b"function fromEntries() { [native code] }"; ascii(&UNITS) };
+    static LITERAL_1: StaticString = { static UNITS: [u8; 32] = *b"Object.fromEntries: not an array"; ascii(&UNITS) };
     use nanvm_lib::vm::known_strings::LENGTH as LITERAL_2;
-    static LITERAL_3: StaticString = ascii("size");
-    static LITERAL_4: StaticString = ascii("value");
-    static LITERAL_5: StaticString = ascii("rest");
+    static LITERAL_3: StaticString = { static UNITS: [u8; 4] = *b"size"; ascii(&UNITS) };
+    static LITERAL_4: StaticString = { static UNITS: [u8; 5] = *b"value"; ascii(&UNITS) };
+    static LITERAL_5: StaticString = { static UNITS: [u8; 4] = *b"rest"; ascii(&UNITS) };
     use nanvm_lib::vm::known_strings::OBJECT as LITERAL_6;
     use nanvm_lib::vm::known_strings::FUNCTION as LITERAL_7;
-    static LITERAL_8: StaticString = ascii("Object.fromEntries: an entry is not an object");
+    static LITERAL_8: StaticString = { static UNITS: [u8; 45] = *b"Object.fromEntries: an entry is not an object"; ascii(&UNITS) };
     fn builtin_object_from_entries() -> Any {
         { static VALUE: StaticFunction = StaticFunction { code: { fn fjs_82(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { if core::ops::Not::not(Any::view_argument(_args, 0).instanceof_(Constructor::Array).view()).view().to_boolean() { Any::throw(String::from_static(&LITERAL_1).to_any()) } else { ({
             let _b9987: Any = Nullish::Null.to_any();
@@ -115,16 +115,16 @@ pub fn module() -> Any {
             _b1712
         }).view().dot_index(Index::Element(1)).end() } } fjs_82 }, length: 1, text: Some(&LITERAL_0) }; Function::from_static(&VALUE).to_any() }
     }
-    static LITERAL_9: StaticString = ascii("function entries() { [native code] }");
+    static LITERAL_9: StaticString = { static UNITS: [u8; 36] = *b"function entries() { [native code] }"; ascii(&UNITS) };
     let (runtime, builtin_object_entries) = {
         ({ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }, Function::function_with_text({ fn object_entries(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::entries(Any::argument(_args, 0)) } object_entries }, 1, [], Some(String::from_static(&LITERAL_9))).to_any(),)
     };
-    static LITERAL_10: StaticString = ascii("()=>{throw \"object rest default\";}");
-    static LITERAL_11: StaticString = ascii("object rest default");
-    static LITERAL_12: StaticString = ascii("head");
-    static LITERAL_13: StaticString = ascii("kept");
-    static LITERAL_14: StaticString = ascii("($0)=>$0[0]!==\"head\"?true:false");
-    static LITERAL_15: StaticString = ascii("default");
+    static LITERAL_10: StaticString = { static UNITS: [u8; 34] = *b"()=>{throw \"object rest default\";}"; ascii(&UNITS) };
+    static LITERAL_11: StaticString = { static UNITS: [u8; 19] = *b"object rest default"; ascii(&UNITS) };
+    static LITERAL_12: StaticString = { static UNITS: [u8; 4] = *b"head"; ascii(&UNITS) };
+    static LITERAL_13: StaticString = { static UNITS: [u8; 4] = *b"kept"; ascii(&UNITS) };
+    static LITERAL_14: StaticString = { static UNITS: [u8; 31] = *b"($0)=>$0[0]!==\"head\"?true:false"; ascii(&UNITS) };
+    static LITERAL_15: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
     static FUNCTION_1: StaticFunction = StaticFunction { code: { fn fjs_1(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::throw(String::from_static(&LITERAL_11).to_any()) } fjs_1 }, length: 0, text: Some(&LITERAL_10) };
     let _b1: Any = Function::from_static(&FUNCTION_1).to_any();
     static OBJECT_3: StaticObject<2> = StaticObject::new([(&LITERAL_12, StaticAny::nullish(Nullish::Undefined)), (&LITERAL_13, StaticAny::number(f64::from_bits(0x3ff0000000000000)))]);

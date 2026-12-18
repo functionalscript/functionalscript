@@ -1,16 +1,16 @@
 # Value storage
 
-A string, bigint, array, object or function is a pointer to its data. A value
-the program built points into a counted block, whose count sits before the
-data, and holds the data's length. A constant array, object or function
-points at a `static` of the program that is laid out as that block is, so a
-read does not ask which of the two it has.
-[The value](../internal/value.rs) · [Constants](../static_value.rs)
+A string, bigint, array, object or function is a pointer to its data, with
+the data's length in the value. A value the program built points into a
+counted block, whose count sits before the data. A constant points at a
+`static` of the program that has the same layout, so a read does not ask
+which of the two it has. [The value](../internal/value.rs) ·
+[Constants](../static_value.rs)
 
-A string built while the program runs points at its UTF-16 code units, and a
-bigint at its magnitude words, with its sign in the value. A string or bigint
-constant points at the descriptor that names it, which holds its units or
-words: that address is the literal's identity.
+A string points at its code units: UTF-16, or one byte each for an ASCII
+literal. A bigint points at its magnitude words and keeps its sign in the
+value. A literal is identified by the address of its units, so the program
+holds them in a `static` of their own.
 [String storage](./string.rs) · [Bigint storage](./bigint.rs)
 
 An array points at its items, each a value. Reading its length reads the

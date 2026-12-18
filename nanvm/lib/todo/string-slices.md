@@ -7,8 +7,8 @@
 
 The string built-ins `slice` and `substring` copy the requested code units,
 and spreading a string allocates a string for each code point. Runtime
-strings currently point at their code units in a counted block, or read them
-from a static descriptor. A string of one code unit is the exception: an
+strings currently point at their code units, in a counted block or in a
+`static` of the program. A string of one code unit is the exception: an
 indexed read, `at` and `charAt` answer one that points into a table of every
 code unit, and allocate nothing.
 [String storage](../src/vm/storage/string.rs)

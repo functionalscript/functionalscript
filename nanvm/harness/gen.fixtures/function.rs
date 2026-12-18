@@ -9,14 +9,14 @@ use nanvm_lib::vm::{
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn module() -> Any {
-    static LITERAL_0: StaticString = ascii("()=>undefined");
-    static LITERAL_1: StaticString = ascii("default");
-    static LITERAL_2: StaticString = ascii("()=>42");
-    static LITERAL_3: StaticString = ascii("make");
-    static LITERAL_4: StaticString = ascii("()=>()=>undefined");
-    static LITERAL_5: StaticString = ascii("noop");
-    static LITERAL_6: StaticString = ascii("other");
-    static LITERAL_7: StaticString = ascii("repeated");
+    static LITERAL_0: StaticString = { static UNITS: [u8; 13] = *b"()=>undefined"; ascii(&UNITS) };
+    static LITERAL_1: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
+    static LITERAL_2: StaticString = { static UNITS: [u8; 6] = *b"()=>42"; ascii(&UNITS) };
+    static LITERAL_3: StaticString = { static UNITS: [u8; 4] = *b"make"; ascii(&UNITS) };
+    static LITERAL_4: StaticString = { static UNITS: [u8; 17] = *b"()=>()=>undefined"; ascii(&UNITS) };
+    static LITERAL_5: StaticString = { static UNITS: [u8; 4] = *b"noop"; ascii(&UNITS) };
+    static LITERAL_6: StaticString = { static UNITS: [u8; 5] = *b"other"; ascii(&UNITS) };
+    static LITERAL_7: StaticString = { static UNITS: [u8; 8] = *b"repeated"; ascii(&UNITS) };
     static FUNCTION_5: StaticFunction = StaticFunction { code: { fn fjs_5(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Nullish::Undefined.to_any() } fjs_5 }, length: 0, text: Some(&LITERAL_0) };
     let _b5: Any = Function::from_static(&FUNCTION_5).to_any();
     { static VALUE: StaticObject<5> = { static ITEM_2: StaticFunction = StaticFunction { code: { fn fjs_7(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Nullish::Undefined.to_any() } fjs_7 }, length: 0, text: Some(&LITERAL_0) }; static ITEM_1: StaticFunction = StaticFunction { code: { fn fjs_3(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Function::function_with_text({ fn fjs_2(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Nullish::Undefined.to_any() } fjs_2 }, 0, [], Some(String::from_static(&LITERAL_0))).to_any() } fjs_3 }, length: 0, text: Some(&LITERAL_4) }; static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_0(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { f64_any(0x4045000000000000) } fjs_0 }, length: 0, text: Some(&LITERAL_2) }; StaticObject::new([(&LITERAL_1, StaticAny::function(&ITEM_0)), (&LITERAL_3, StaticAny::function(&ITEM_1)), (&LITERAL_5, StaticAny::function(&FUNCTION_5)), (&LITERAL_6, StaticAny::function(&ITEM_2)), (&LITERAL_7, StaticAny::function(&FUNCTION_5))]) }; Object::from_static(&VALUE).to_any() }

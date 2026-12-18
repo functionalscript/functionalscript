@@ -9,7 +9,7 @@ use nanvm_lib::vm::{
 };
 
 const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
-    // SAFETY: this generated program declares one descriptor for each literal value.
+    // SAFETY: this generated program declares one constant for each literal value.
     unsafe { nanvm_lib::vm::bigint(sign, words) }
 }
 
@@ -17,33 +17,33 @@ const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 #[allow(unused_variables)]
 pub fn module() -> Any {
-    static LITERAL_0: StaticString = ascii("function clz32() { [native code] }");
-    static LITERAL_1: StaticString = ascii("function ceil() { [native code] }");
-    static LITERAL_2: StaticString = ascii("function imul() { [native code] }");
+    static LITERAL_0: StaticString = { static UNITS: [u8; 34] = *b"function clz32() { [native code] }"; ascii(&UNITS) };
+    static LITERAL_1: StaticString = { static UNITS: [u8; 33] = *b"function ceil() { [native code] }"; ascii(&UNITS) };
+    static LITERAL_2: StaticString = { static UNITS: [u8; 33] = *b"function imul() { [native code] }"; ascii(&UNITS) };
     let (runtime, builtin_math_clz32, builtin_math_ceil, builtin_math_imul) = {
         ({ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }, Function::function_with_text({ fn math_clz32(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::argument(_args, 0).to_number().clz32().to_any() } math_clz32 }, 1, [], Some(String::from_static(&LITERAL_0))).to_any(), Function::function_with_text({ fn math_ceil(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::argument(_args, 0).to_number().ceil().to_any() } math_ceil }, 1, [], Some(String::from_static(&LITERAL_1))).to_any(), Function::function_with_text({ fn math_imul(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::argument(_args, 0).to_number().imul(Any::argument(_args, 1).to_number()).to_any() } math_imul }, 2, [], Some(String::from_static(&LITERAL_2))).to_any(),)
     };
-    static LITERAL_3: StaticString = ascii("()=>Math.clz32");
-    static LITERAL_4: StaticString = ascii("default");
-    static LITERAL_5: StaticString = ascii("($1)=>$0($1)");
-    static LITERAL_6: StaticString = ascii("1");
-    static LITERAL_7: StaticString = ascii("-1");
-    static LITERAL_8: StaticString = ascii("0x10");
+    static LITERAL_3: StaticString = { static UNITS: [u8; 14] = *b"()=>Math.clz32"; ascii(&UNITS) };
+    static LITERAL_4: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
+    static LITERAL_5: StaticString = { static UNITS: [u8; 12] = *b"($1)=>$0($1)"; ascii(&UNITS) };
+    static LITERAL_6: StaticString = { static UNITS: [u8; 1] = *b"1"; ascii(&UNITS) };
+    static LITERAL_7: StaticString = { static UNITS: [u8; 2] = *b"-1"; ascii(&UNITS) };
+    static LITERAL_8: StaticString = { static UNITS: [u8; 4] = *b"0x10"; ascii(&UNITS) };
     use nanvm_lib::vm::known_strings::EMPTY as LITERAL_9;
-    static LITERAL_10: StaticString = ascii("bad");
+    static LITERAL_10: StaticString = { static UNITS: [u8; 3] = *b"bad"; ascii(&UNITS) };
     use nanvm_lib::vm::known_strings::NEG_INFINITY as LITERAL_11;
-    static LITERAL_12: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000008]);
-    static LITERAL_13: StaticString = ascii("()=>1");
+    static LITERAL_12: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000008]; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_13: StaticString = { static UNITS: [u8; 5] = *b"()=>1"; ascii(&UNITS) };
     use nanvm_lib::vm::known_strings::VALUE_OF as LITERAL_14;
-    static LITERAL_15: StaticString = ascii("()=>2.9");
+    static LITERAL_15: StaticString = { static UNITS: [u8; 7] = *b"()=>2.9"; ascii(&UNITS) };
     use nanvm_lib::vm::known_strings::TO_STRING as LITERAL_16;
-    static LITERAL_17: StaticString = ascii("()=>{throw \"must not convert\";}");
-    static LITERAL_18: StaticString = ascii("must not convert");
-    static LITERAL_19: StaticString = ascii("()=>{return {};}");
-    static LITERAL_20: StaticString = ascii("()=>\"-1\"");
-    static LITERAL_21: StaticString = ascii("()=>\"255\"");
-    static LITERAL_22: StaticString = ascii("255");
-    static LITERAL_23: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000001]);
+    static LITERAL_17: StaticString = { static UNITS: [u8; 31] = *b"()=>{throw \"must not convert\";}"; ascii(&UNITS) };
+    static LITERAL_18: StaticString = { static UNITS: [u8; 16] = *b"must not convert"; ascii(&UNITS) };
+    static LITERAL_19: StaticString = { static UNITS: [u8; 16] = *b"()=>{return {};}"; ascii(&UNITS) };
+    static LITERAL_20: StaticString = { static UNITS: [u8; 8] = *b"()=>\"-1\""; ascii(&UNITS) };
+    static LITERAL_21: StaticString = { static UNITS: [u8; 9] = *b"()=>\"255\""; ascii(&UNITS) };
+    static LITERAL_22: StaticString = { static UNITS: [u8; 3] = *b"255"; ascii(&UNITS) };
+    static LITERAL_23: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000001]; bigint(Sign::Positive, &WORDS) };
     use nanvm_lib::vm::known_strings::LENGTH as LITERAL_24;
     let _b1: Any = builtin_math_clz32.clone();
     let _b29: Any = builtin_math_clz32.clone();

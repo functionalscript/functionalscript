@@ -9,12 +9,12 @@ use nanvm_lib::vm::{
 };
 
 const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
-    // SAFETY: this generated program declares one descriptor for each literal value.
+    // SAFETY: this generated program declares one constant for each literal value.
     unsafe { nanvm_lib::vm::bigint(sign, words) }
 }
 
 const fn utf16(units: &'static [u16]) -> StaticString {
-    // SAFETY: this generated program declares one descriptor for each literal value.
+    // SAFETY: this generated program declares one constant for each literal value.
     unsafe { nanvm_lib::vm::utf16(units) }
 }
 
@@ -22,15 +22,15 @@ const fn utf16(units: &'static [u16]) -> StaticString {
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 #[allow(unused_variables)]
 pub fn module() -> Any {
-    static LITERAL_0: StaticString = ascii("($0)=>\"%\"+String(\"0123456789ABCDEF\"[Number($0>>4)])+String(\"0123456789ABCDEF\"[Number($0&15)])");
-    static LITERAL_1: StaticString = ascii("%");
-    static LITERAL_2: StaticString = ascii("0123456789ABCDEF");
-    static LITERAL_3: StaticString = ascii("($0,$1)=>$0.charCodeAt($1)");
-    static LITERAL_4: StaticString = ascii("($0,$1,$2)=>$0.slice($1,$2)");
-    static LITERAL_5: StaticString = ascii("function encodeURIComponent() { [native code] }");
+    static LITERAL_0: StaticString = { static UNITS: [u8; 93] = *b"($0)=>\"%\"+String(\"0123456789ABCDEF\"[Number($0>>4)])+String(\"0123456789ABCDEF\"[Number($0&15)])"; ascii(&UNITS) };
+    static LITERAL_1: StaticString = { static UNITS: [u8; 1] = *b"%"; ascii(&UNITS) };
+    static LITERAL_2: StaticString = { static UNITS: [u8; 16] = *b"0123456789ABCDEF"; ascii(&UNITS) };
+    static LITERAL_3: StaticString = { static UNITS: [u8; 26] = *b"($0,$1)=>$0.charCodeAt($1)"; ascii(&UNITS) };
+    static LITERAL_4: StaticString = { static UNITS: [u8; 27] = *b"($0,$1,$2)=>$0.slice($1,$2)"; ascii(&UNITS) };
+    static LITERAL_5: StaticString = { static UNITS: [u8; 47] = *b"function encodeURIComponent() { [native code] }"; ascii(&UNITS) };
     use nanvm_lib::vm::known_strings::EMPTY as LITERAL_6;
     use nanvm_lib::vm::known_strings::LENGTH as LITERAL_7;
-    static LITERAL_8: StaticString = ascii("encodeURIComponent: unpaired surrogate");
+    static LITERAL_8: StaticString = { static UNITS: [u8; 38] = *b"encodeURIComponent: unpaired surrogate"; ascii(&UNITS) };
     let (runtime, builtin_encode_uricomponent) = {
         static FUNCTION_75: StaticFunction = StaticFunction { code: { fn fjs_75(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { (String::from_static(&LITERAL_1).to_any() + String::from_static(&LITERAL_2).to_any().view().dot_index(Index::Number(Any::number_value(Any::argument(_args, 0) >> f64_any(0x4010000000000000)))).end().to_string().to_any()) + String::from_static(&LITERAL_2).to_any().view().dot_index(Index::Number(Any::number_value(Any::argument(_args, 0) & f64_any(0x402e000000000000)))).end().to_string().to_any() } fjs_75 }, length: 1, text: Some(&LITERAL_0) };
         let _b75: Any = Function::from_static(&FUNCTION_75).to_any();
@@ -76,72 +76,72 @@ pub fn module() -> Any {
             } fjs_154 }, 1, [_b3.clone(), _b75.clone()], Some(String::from_static(&LITERAL_5))).to_any()
         },)
     };
-    static LITERAL_9: StaticString = ascii("()=>encodeURIComponent");
-    static LITERAL_10: StaticString = ascii("actual");
-    static LITERAL_11: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000001]);
-    static LITERAL_12: StaticBigInt = bigint(Sign::Negative, &[0x0000000000000002]);
-    static LITERAL_13: StaticString = ascii("a b");
-    static LITERAL_14: StaticString = utf16(&[38634]);
-    static LITERAL_15: StaticString = ascii("a");
+    static LITERAL_9: StaticString = { static UNITS: [u8; 22] = *b"()=>encodeURIComponent"; ascii(&UNITS) };
+    static LITERAL_10: StaticString = { static UNITS: [u8; 6] = *b"actual"; ascii(&UNITS) };
+    static LITERAL_11: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000001]; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_12: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000002]; bigint(Sign::Negative, &WORDS) };
+    static LITERAL_13: StaticString = { static UNITS: [u8; 3] = *b"a b"; ascii(&UNITS) };
+    static LITERAL_14: StaticString = { static UNITS: [u16; 1] = [38634]; utf16(&UNITS) };
+    static LITERAL_15: StaticString = { static UNITS: [u8; 1] = *b"a"; ascii(&UNITS) };
     use nanvm_lib::vm::known_strings::TO_STRING as LITERAL_16;
-    static LITERAL_17: StaticString = utf16(&[40, 41, 61, 62, 34, 120, 32, 47, 32, 38634, 34]);
-    static LITERAL_18: StaticString = utf16(&[120, 32, 47, 32, 38634]);
+    static LITERAL_17: StaticString = { static UNITS: [u16; 11] = [40, 41, 61, 62, 34, 120, 32, 47, 32, 38634, 34]; utf16(&UNITS) };
+    static LITERAL_18: StaticString = { static UNITS: [u16; 5] = [120, 32, 47, 32, 38634]; utf16(&UNITS) };
     use nanvm_lib::vm::known_strings::VALUE_OF as LITERAL_19;
-    static LITERAL_20: StaticString = ascii("()=>{throw \"must not convert\";}");
-    static LITERAL_21: StaticString = ascii("must not convert");
-    static LITERAL_22: StaticString = ascii("()=>{return {};}");
-    static LITERAL_23: StaticString = utf16(&[40, 41, 61, 62, 34, 102, 97, 108, 108, 98, 97, 99, 107, 32, 55357, 56832, 34]);
-    static LITERAL_24: StaticString = utf16(&[102, 97, 108, 108, 98, 97, 99, 107, 32, 55357, 56832]);
-    static LITERAL_25: StaticString = ascii("default");
-    static LITERAL_26: StaticString = ascii("AZaz09-_.!~*'()");
-    static LITERAL_27: StaticString = ascii(" /?:@&=+$,#%[]");
-    static LITERAL_28: StaticString = ascii("\u{0}\t\n\r\u{1f}");
-    static LITERAL_29: StaticString = ascii("\u{7f}");
-    static LITERAL_30: StaticString = utf16(&[128]);
-    static LITERAL_31: StaticString = utf16(&[2047]);
-    static LITERAL_32: StaticString = utf16(&[2048]);
-    static LITERAL_33: StaticString = utf16(&[55295]);
-    static LITERAL_34: StaticString = utf16(&[57344]);
-    static LITERAL_35: StaticString = utf16(&[65535]);
-    static LITERAL_36: StaticString = utf16(&[55296, 56320]);
-    static LITERAL_37: StaticString = utf16(&[56319, 57343]);
-    static LITERAL_38: StaticString = utf16(&[1055, 47, 38634, 32, 55357, 56832]);
-    static LITERAL_39: StaticString = utf16(&[97, 37, 50, 48, 47, 55357, 56832, 0, 38634, 33]);
-    static LITERAL_40: StaticString = ascii("x");
-    static LITERAL_41: StaticString = ascii("()=>{throw \"ignored argument\";}");
-    static LITERAL_42: StaticString = ascii("ignored argument");
-    static LITERAL_43: StaticString = ascii("expected");
-    static LITERAL_44: StaticString = ascii("a%20b");
-    static LITERAL_45: StaticString = ascii("%E9%9B%AA");
-    static LITERAL_46: StaticString = ascii("%20%2F%3F%3A%40%26%3D%2B%24%2C%23%25%5B%5D");
-    static LITERAL_47: StaticString = ascii("%00%09%0A%0D%1F");
-    static LITERAL_48: StaticString = ascii("%7F");
-    static LITERAL_49: StaticString = ascii("%C2%80");
-    static LITERAL_50: StaticString = ascii("%DF%BF");
-    static LITERAL_51: StaticString = ascii("%E0%A0%80");
-    static LITERAL_52: StaticString = ascii("%ED%9F%BF");
-    static LITERAL_53: StaticString = ascii("%EE%80%80");
-    static LITERAL_54: StaticString = ascii("%EF%BF%BF");
-    static LITERAL_55: StaticString = ascii("%F0%90%80%80");
-    static LITERAL_56: StaticString = ascii("%F4%8F%BF%BF");
-    static LITERAL_57: StaticString = ascii("%D0%9F%2F%E9%9B%AA%20%F0%9F%98%80");
-    static LITERAL_58: StaticString = ascii("a%2520%2F%F0%9F%98%80%00%E9%9B%AA!");
+    static LITERAL_20: StaticString = { static UNITS: [u8; 31] = *b"()=>{throw \"must not convert\";}"; ascii(&UNITS) };
+    static LITERAL_21: StaticString = { static UNITS: [u8; 16] = *b"must not convert"; ascii(&UNITS) };
+    static LITERAL_22: StaticString = { static UNITS: [u8; 16] = *b"()=>{return {};}"; ascii(&UNITS) };
+    static LITERAL_23: StaticString = { static UNITS: [u16; 17] = [40, 41, 61, 62, 34, 102, 97, 108, 108, 98, 97, 99, 107, 32, 55357, 56832, 34]; utf16(&UNITS) };
+    static LITERAL_24: StaticString = { static UNITS: [u16; 11] = [102, 97, 108, 108, 98, 97, 99, 107, 32, 55357, 56832]; utf16(&UNITS) };
+    static LITERAL_25: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
+    static LITERAL_26: StaticString = { static UNITS: [u8; 15] = *b"AZaz09-_.!~*'()"; ascii(&UNITS) };
+    static LITERAL_27: StaticString = { static UNITS: [u8; 14] = *b" /?:@&=+$,#%[]"; ascii(&UNITS) };
+    static LITERAL_28: StaticString = { static UNITS: [u8; 5] = *b"\x00\t\n\r\x1f"; ascii(&UNITS) };
+    static LITERAL_29: StaticString = { static UNITS: [u8; 1] = *b"\x7f"; ascii(&UNITS) };
+    static LITERAL_30: StaticString = { static UNITS: [u16; 1] = [128]; utf16(&UNITS) };
+    static LITERAL_31: StaticString = { static UNITS: [u16; 1] = [2047]; utf16(&UNITS) };
+    static LITERAL_32: StaticString = { static UNITS: [u16; 1] = [2048]; utf16(&UNITS) };
+    static LITERAL_33: StaticString = { static UNITS: [u16; 1] = [55295]; utf16(&UNITS) };
+    static LITERAL_34: StaticString = { static UNITS: [u16; 1] = [57344]; utf16(&UNITS) };
+    static LITERAL_35: StaticString = { static UNITS: [u16; 1] = [65535]; utf16(&UNITS) };
+    static LITERAL_36: StaticString = { static UNITS: [u16; 2] = [55296, 56320]; utf16(&UNITS) };
+    static LITERAL_37: StaticString = { static UNITS: [u16; 2] = [56319, 57343]; utf16(&UNITS) };
+    static LITERAL_38: StaticString = { static UNITS: [u16; 6] = [1055, 47, 38634, 32, 55357, 56832]; utf16(&UNITS) };
+    static LITERAL_39: StaticString = { static UNITS: [u16; 10] = [97, 37, 50, 48, 47, 55357, 56832, 0, 38634, 33]; utf16(&UNITS) };
+    static LITERAL_40: StaticString = { static UNITS: [u8; 1] = *b"x"; ascii(&UNITS) };
+    static LITERAL_41: StaticString = { static UNITS: [u8; 31] = *b"()=>{throw \"ignored argument\";}"; ascii(&UNITS) };
+    static LITERAL_42: StaticString = { static UNITS: [u8; 16] = *b"ignored argument"; ascii(&UNITS) };
+    static LITERAL_43: StaticString = { static UNITS: [u8; 8] = *b"expected"; ascii(&UNITS) };
+    static LITERAL_44: StaticString = { static UNITS: [u8; 5] = *b"a%20b"; ascii(&UNITS) };
+    static LITERAL_45: StaticString = { static UNITS: [u8; 9] = *b"%E9%9B%AA"; ascii(&UNITS) };
+    static LITERAL_46: StaticString = { static UNITS: [u8; 42] = *b"%20%2F%3F%3A%40%26%3D%2B%24%2C%23%25%5B%5D"; ascii(&UNITS) };
+    static LITERAL_47: StaticString = { static UNITS: [u8; 15] = *b"%00%09%0A%0D%1F"; ascii(&UNITS) };
+    static LITERAL_48: StaticString = { static UNITS: [u8; 3] = *b"%7F"; ascii(&UNITS) };
+    static LITERAL_49: StaticString = { static UNITS: [u8; 6] = *b"%C2%80"; ascii(&UNITS) };
+    static LITERAL_50: StaticString = { static UNITS: [u8; 6] = *b"%DF%BF"; ascii(&UNITS) };
+    static LITERAL_51: StaticString = { static UNITS: [u8; 9] = *b"%E0%A0%80"; ascii(&UNITS) };
+    static LITERAL_52: StaticString = { static UNITS: [u8; 9] = *b"%ED%9F%BF"; ascii(&UNITS) };
+    static LITERAL_53: StaticString = { static UNITS: [u8; 9] = *b"%EE%80%80"; ascii(&UNITS) };
+    static LITERAL_54: StaticString = { static UNITS: [u8; 9] = *b"%EF%BF%BF"; ascii(&UNITS) };
+    static LITERAL_55: StaticString = { static UNITS: [u8; 12] = *b"%F0%90%80%80"; ascii(&UNITS) };
+    static LITERAL_56: StaticString = { static UNITS: [u8; 12] = *b"%F4%8F%BF%BF"; ascii(&UNITS) };
+    static LITERAL_57: StaticString = { static UNITS: [u8; 33] = *b"%D0%9F%2F%E9%9B%AA%20%F0%9F%98%80"; ascii(&UNITS) };
+    static LITERAL_58: StaticString = { static UNITS: [u8; 34] = *b"a%2520%2F%F0%9F%98%80%00%E9%9B%AA!"; ascii(&UNITS) };
     use nanvm_lib::vm::known_strings::UNDEFINED as LITERAL_59;
     use nanvm_lib::vm::known_strings::NULL as LITERAL_60;
     use nanvm_lib::vm::known_strings::TRUE as LITERAL_61;
     use nanvm_lib::vm::known_strings::FALSE as LITERAL_62;
     use nanvm_lib::vm::known_strings::ZERO as LITERAL_63;
-    static LITERAL_64: StaticString = ascii("1.5");
+    static LITERAL_64: StaticString = { static UNITS: [u8; 3] = *b"1.5"; ascii(&UNITS) };
     use nanvm_lib::vm::known_strings::NAN as LITERAL_65;
     use nanvm_lib::vm::known_strings::INFINITY as LITERAL_66;
     use nanvm_lib::vm::known_strings::NEG_INFINITY as LITERAL_67;
-    static LITERAL_68: StaticString = ascii("1");
-    static LITERAL_69: StaticString = ascii("-2");
-    static LITERAL_70: StaticString = ascii("%2C");
-    static LITERAL_71: StaticString = ascii("1%2Ca%20b%2C%E9%9B%AA");
-    static LITERAL_72: StaticString = ascii("%5Bobject%20Object%5D");
-    static LITERAL_73: StaticString = ascii("x%20%2F%20%E9%9B%AA");
-    static LITERAL_74: StaticString = ascii("fallback%20%F0%9F%98%80");
+    static LITERAL_68: StaticString = { static UNITS: [u8; 1] = *b"1"; ascii(&UNITS) };
+    static LITERAL_69: StaticString = { static UNITS: [u8; 2] = *b"-2"; ascii(&UNITS) };
+    static LITERAL_70: StaticString = { static UNITS: [u8; 3] = *b"%2C"; ascii(&UNITS) };
+    static LITERAL_71: StaticString = { static UNITS: [u8; 21] = *b"1%2Ca%20b%2C%E9%9B%AA"; ascii(&UNITS) };
+    static LITERAL_72: StaticString = { static UNITS: [u8; 21] = *b"%5Bobject%20Object%5D"; ascii(&UNITS) };
+    static LITERAL_73: StaticString = { static UNITS: [u8; 19] = *b"x%20%2F%20%E9%9B%AA"; ascii(&UNITS) };
+    static LITERAL_74: StaticString = { static UNITS: [u8; 23] = *b"fallback%20%F0%9F%98%80"; ascii(&UNITS) };
     use nanvm_lib::vm::known_strings::FUNCTION as LITERAL_75;
     let _b17: Any = builtin_encode_uricomponent.clone();
     let _b19: Any = builtin_encode_uricomponent.clone();

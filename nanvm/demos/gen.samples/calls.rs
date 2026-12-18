@@ -13,13 +13,13 @@ pub fn module() -> Any {
     let runtime: Any = {
         { static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }
     };
-    static LITERAL_0: StaticString = ascii("(...$0)=>(...$1)=>$0[0]+$1[0]");
-    static LITERAL_1: StaticString = ascii("(...$1)=>$0[0]+$1[0]");
-    static LITERAL_2: StaticString = ascii("default");
-    static LITERAL_3: StaticString = ascii("m");
-    static LITERAL_4: StaticString = ascii("(...$0)=>[$0.length,...$0]");
+    static LITERAL_0: StaticString = { static UNITS: [u8; 29] = *b"(...$0)=>(...$1)=>$0[0]+$1[0]"; ascii(&UNITS) };
+    static LITERAL_1: StaticString = { static UNITS: [u8; 20] = *b"(...$1)=>$0[0]+$1[0]"; ascii(&UNITS) };
+    static LITERAL_2: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
+    static LITERAL_3: StaticString = { static UNITS: [u8; 1] = *b"m"; ascii(&UNITS) };
+    static LITERAL_4: StaticString = { static UNITS: [u8; 26] = *b"(...$0)=>[$0.length,...$0]"; ascii(&UNITS) };
     use nanvm_lib::vm::known_strings::LENGTH as LITERAL_5;
-    static LITERAL_6: StaticString = ascii("(...$2)=>[$0($2[0])(10),$1.m(...[$2[0],4],5)]");
+    static LITERAL_6: StaticString = { static UNITS: [u8; 45] = *b"(...$2)=>[$0($2[0])(10),$1.m(...[$2[0],4],5)]"; ascii(&UNITS) };
     static FUNCTION_7: StaticFunction = StaticFunction { code: { fn fjs_7(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
         let _b440: Any = Any::rest(_args, 0).to_any();
         Function::function_with_text({ fn fjs_6(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {

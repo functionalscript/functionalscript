@@ -7,20 +7,20 @@ use nanvm_lib::vm::{
 };
 
 const fn utf16(units: &'static [u16]) -> StaticString {
-    // SAFETY: this generated program declares one descriptor for each literal value.
+    // SAFETY: this generated program declares one constant for each literal value.
     unsafe { nanvm_lib::vm::utf16(units) }
 }
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn module() -> Any {
-    static LITERAL_0: StaticString = ascii("default");
-    static LITERAL_1: StaticString = ascii("a");
-    static LITERAL_2: StaticString = ascii("b");
-    static LITERAL_3: StaticString = ascii("c");
-    static LITERAL_4: StaticString = ascii("p");
-    static LITERAL_5: StaticString = ascii("z");
-    static LITERAL_6: StaticString = utf16(&[97, 55357, 56832]);
+    static LITERAL_0: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
+    static LITERAL_1: StaticString = { static UNITS: [u8; 1] = *b"a"; ascii(&UNITS) };
+    static LITERAL_2: StaticString = { static UNITS: [u8; 1] = *b"b"; ascii(&UNITS) };
+    static LITERAL_3: StaticString = { static UNITS: [u8; 1] = *b"c"; ascii(&UNITS) };
+    static LITERAL_4: StaticString = { static UNITS: [u8; 1] = *b"p"; ascii(&UNITS) };
+    static LITERAL_5: StaticString = { static UNITS: [u8; 1] = *b"z"; ascii(&UNITS) };
+    static LITERAL_6: StaticString = { static UNITS: [u16; 3] = [97, 55357, 56832]; utf16(&UNITS) };
     [(String::from_static(&LITERAL_0), {
         static OBJECT_0: StaticObject<2> = StaticObject::new([(&LITERAL_1, StaticAny::number(f64::from_bits(0x3ff0000000000000))), (&LITERAL_2, StaticAny::number(f64::from_bits(0x4000000000000000)))]);
         let _b0: Any = Object::from_static(&OBJECT_0).to_any();

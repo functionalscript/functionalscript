@@ -10,12 +10,12 @@ use nanvm_lib::vm::{
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn module() -> Any {
-    static LITERAL_0: StaticString = ascii("default");
-    static LITERAL_1: StaticString = ascii("($0)=>$0");
-    static LITERAL_2: StaticString = ascii("s");
-    static LITERAL_3: StaticString = ascii("x");
-    static LITERAL_4: StaticString = ascii("abc");
-    static LITERAL_5: StaticString = ascii("a");
+    static LITERAL_0: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
+    static LITERAL_1: StaticString = { static UNITS: [u8; 8] = *b"($0)=>$0"; ascii(&UNITS) };
+    static LITERAL_2: StaticString = { static UNITS: [u8; 1] = *b"s"; ascii(&UNITS) };
+    static LITERAL_3: StaticString = { static UNITS: [u8; 1] = *b"x"; ascii(&UNITS) };
+    static LITERAL_4: StaticString = { static UNITS: [u8; 3] = *b"abc"; ascii(&UNITS) };
+    static LITERAL_5: StaticString = { static UNITS: [u8; 1] = *b"a"; ascii(&UNITS) };
     [(String::from_static(&LITERAL_0), {
         static ARRAY_0: StaticArray<2> = StaticArray::new([StaticAny::number(f64::from_bits(0x4024000000000000)), StaticAny::number(f64::from_bits(0x4034000000000000))]);
         let _b0: Any = Array::from_static(&ARRAY_0).to_any();

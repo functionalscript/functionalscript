@@ -9,7 +9,7 @@ use nanvm_lib::vm::{
 };
 
 const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
-    // SAFETY: this generated program declares one descriptor for each literal value.
+    // SAFETY: this generated program declares one constant for each literal value.
     unsafe { nanvm_lib::vm::bigint(sign, words) }
 }
 
@@ -19,16 +19,16 @@ pub fn run() {
     check("undefinedLessOrEqualFive", || { Any::le(Nullish::Undefined.to_any(), f64_any(0x4014000000000000)) }, false.to_any());
     check("trueLessOrEqualFive", || { Any::le(true.to_any(), f64_any(0x4014000000000000)) }, true.to_any());
     check("falseLessOrEqualFive", || { Any::le(false.to_any(), f64_any(0x4014000000000000)) }, true.to_any());
-    static LITERAL_0: StaticString = ascii("3");
+    static LITERAL_0: StaticString = { static UNITS: [u8; 1] = *b"3"; ascii(&UNITS) };
     check("stringThreeLessOrEqualFive", || { Any::le(String::from_static(&LITERAL_0).to_any(), f64_any(0x4014000000000000)) }, true.to_any());
-    static LITERAL_1: StaticString = ascii("a");
+    static LITERAL_1: StaticString = { static UNITS: [u8; 1] = *b"a"; ascii(&UNITS) };
     check("stringLetterLessOrEqualFive", || { Any::le(String::from_static(&LITERAL_1).to_any(), f64_any(0x4014000000000000)) }, false.to_any());
     check("emptyArrayLessOrEqualFive", || { Any::le({ static VALUE: StaticArray<0> = StaticArray::new([]); Array::from_static(&VALUE).to_any() }, f64_any(0x4014000000000000)) }, true.to_any());
     check("arrayThreeLessOrEqualFive", || { Any::le({ static VALUE: StaticArray<1> = StaticArray::new([StaticAny::number(f64::from_bits(0x4008000000000000))]); Array::from_static(&VALUE).to_any() }, f64_any(0x4014000000000000)) }, true.to_any());
     check("arrayStringThreeLessOrEqualFive", || { Any::le({ static VALUE: StaticArray<1> = StaticArray::new([StaticAny::string(&LITERAL_0)]); Array::from_static(&VALUE).to_any() }, f64_any(0x4014000000000000)) }, true.to_any());
     check("arrayPairLessOrEqualFive", || { Any::le({ static VALUE: StaticArray<2> = StaticArray::new([StaticAny::number(f64::from_bits(0x0)), StaticAny::number(f64::from_bits(0x0))]); Array::from_static(&VALUE).to_any() }, f64_any(0x4014000000000000)) }, false.to_any());
     check("emptyObjectLessOrEqualFive", || { Any::le({ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }, f64_any(0x4014000000000000)) }, false.to_any());
-    static LITERAL_2: StaticString = ascii("()=>undefined");
+    static LITERAL_2: StaticString = { static UNITS: [u8; 13] = *b"()=>undefined"; ascii(&UNITS) };
     check("functionLessOrEqualFive", || { Any::le({ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Nullish::Undefined.to_any() } fjs_1 }, length: 0, text: Some(&LITERAL_2) }; Function::from_static(&VALUE).to_any() }, f64_any(0x4014000000000000)) }, false.to_any());
     check("threeLessOrEqualFive", || { Any::le(f64_any(0x4008000000000000), f64_any(0x4014000000000000)) }, true.to_any());
     check("fiveLessOrEqualThree", || { Any::le(f64_any(0x4014000000000000), f64_any(0x4008000000000000)) }, false.to_any());
@@ -42,30 +42,30 @@ pub fn run() {
     check("oneLessOrEqualInfinity", || { Any::le(f64_any(0x3ff0000000000000), f64_any(0x7ff0000000000000)) }, true.to_any());
     check("negativeInfinityLessOrEqualInfinity", || { Any::le(f64_any(0xfff0000000000000), f64_any(0x7ff0000000000000)) }, true.to_any());
     check("infinityLessOrEqualInfinity", || { Any::le(f64_any(0x7ff0000000000000), f64_any(0x7ff0000000000000)) }, true.to_any());
-    static LITERAL_3: StaticString = ascii("10");
-    static LITERAL_4: StaticString = ascii("9");
+    static LITERAL_3: StaticString = { static UNITS: [u8; 2] = *b"10"; ascii(&UNITS) };
+    static LITERAL_4: StaticString = { static UNITS: [u8; 1] = *b"9"; ascii(&UNITS) };
     check("stringTenLessOrEqualStringNine", || { Any::le(String::from_static(&LITERAL_3).to_any(), String::from_static(&LITERAL_4).to_any()) }, true.to_any());
     check("stringNineLessOrEqualStringTen", || { Any::le(String::from_static(&LITERAL_4).to_any(), String::from_static(&LITERAL_3).to_any()) }, false.to_any());
-    static LITERAL_5: StaticString = ascii("b");
+    static LITERAL_5: StaticString = { static UNITS: [u8; 1] = *b"b"; ascii(&UNITS) };
     check("stringALessOrEqualStringB", || { Any::le(String::from_static(&LITERAL_1).to_any(), String::from_static(&LITERAL_5).to_any()) }, true.to_any());
     use nanvm_lib::vm::known_strings::EMPTY as LITERAL_6;
     check("emptyStringLessOrEqualStringA", || { Any::le(String::from_static(&LITERAL_6).to_any(), String::from_static(&LITERAL_1).to_any()) }, true.to_any());
-    static LITERAL_7: StaticString = ascii("ab");
-    static LITERAL_8: StaticString = ascii("abc");
+    static LITERAL_7: StaticString = { static UNITS: [u8; 2] = *b"ab"; ascii(&UNITS) };
+    static LITERAL_8: StaticString = { static UNITS: [u8; 3] = *b"abc"; ascii(&UNITS) };
     check("stringAbLessOrEqualStringAbc", || { Any::le(String::from_static(&LITERAL_7).to_any(), String::from_static(&LITERAL_8).to_any()) }, true.to_any());
     check("stringAbcLessOrEqualStringAb", || { Any::le(String::from_static(&LITERAL_8).to_any(), String::from_static(&LITERAL_7).to_any()) }, false.to_any());
-    static LITERAL_9: StaticString = ascii("B");
+    static LITERAL_9: StaticString = { static UNITS: [u8; 1] = *b"B"; ascii(&UNITS) };
     check("stringUppercaseBLessOrEqualStringA", || { Any::le(String::from_static(&LITERAL_9).to_any(), String::from_static(&LITERAL_1).to_any()) }, true.to_any());
     check("stringTenLessOrEqualNine", || { Any::le(String::from_static(&LITERAL_3).to_any(), f64_any(0x4022000000000000)) }, false.to_any());
     check("nineLessOrEqualStringTen", || { Any::le(f64_any(0x4022000000000000), String::from_static(&LITERAL_3).to_any()) }, true.to_any());
     check("stringAbcLessOrEqualFive", || { Any::le(String::from_static(&LITERAL_8).to_any(), f64_any(0x4014000000000000)) }, false.to_any());
     check("fiveLessOrEqualStringAbc", || { Any::le(f64_any(0x4014000000000000), String::from_static(&LITERAL_8).to_any()) }, false.to_any());
-    static LITERAL_10: StaticBigInt = bigint(Sign::Negative, &[0x0000000000000005]);
-    static LITERAL_11: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000003]);
+    static LITERAL_10: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000005]; bigint(Sign::Negative, &WORDS) };
+    static LITERAL_11: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000003]; bigint(Sign::Positive, &WORDS) };
     check("negativeFiveBigLessOrEqualThreeBig", || { Any::le(BigInt::from_static(&LITERAL_10).to_any(), BigInt::from_static(&LITERAL_11).to_any()) }, true.to_any());
     check("threeBigLessOrEqualThreeBig", || { Any::le(BigInt::from_static(&LITERAL_11).to_any(), BigInt::from_static(&LITERAL_11).to_any()) }, true.to_any());
     check("threeBigLessOrEqualNegativeFiveBig", || { Any::le(BigInt::from_static(&LITERAL_11).to_any(), BigInt::from_static(&LITERAL_10).to_any()) }, false.to_any());
-    static LITERAL_12: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000005]);
+    static LITERAL_12: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000005]; bigint(Sign::Positive, &WORDS) };
     check("fiveBigLessOrEqualFiveHalf", || { Any::le(BigInt::from_static(&LITERAL_12).to_any(), f64_any(0x4016000000000000)) }, true.to_any());
     check("fiveBigLessOrEqualFive", || { Any::le(BigInt::from_static(&LITERAL_12).to_any(), f64_any(0x4014000000000000)) }, true.to_any());
     check("fiveLessOrEqualFiveBig", || { Any::le(f64_any(0x4014000000000000), BigInt::from_static(&LITERAL_12).to_any()) }, true.to_any());
@@ -74,9 +74,9 @@ pub fn run() {
     check("fiveBigLessOrEqualInfinity", || { Any::le(BigInt::from_static(&LITERAL_12).to_any(), f64_any(0x7ff0000000000000)) }, true.to_any());
     check("negativeInfinityLessOrEqualFiveBig", || { Any::le(f64_any(0xfff0000000000000), BigInt::from_static(&LITERAL_12).to_any()) }, true.to_any());
     check("infinityLessOrEqualFiveBig", || { Any::le(f64_any(0x7ff0000000000000), BigInt::from_static(&LITERAL_12).to_any()) }, false.to_any());
-    static LITERAL_13: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000014]);
+    static LITERAL_13: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000014]; bigint(Sign::Positive, &WORDS) };
     check("stringTenLessOrEqualTwentyBig", || { Any::le(String::from_static(&LITERAL_3).to_any(), BigInt::from_static(&LITERAL_13).to_any()) }, true.to_any());
-    static LITERAL_14: StaticString = ascii("30");
+    static LITERAL_14: StaticString = { static UNITS: [u8; 2] = *b"30"; ascii(&UNITS) };
     check("twentyBigLessOrEqualStringThirty", || { Any::le(BigInt::from_static(&LITERAL_13).to_any(), String::from_static(&LITERAL_14).to_any()) }, true.to_any());
     check("stringAbcLessOrEqualTwentyBig", || { Any::le(String::from_static(&LITERAL_8).to_any(), BigInt::from_static(&LITERAL_13).to_any()) }, false.to_any());
     check("twentyBigLessOrEqualStringAbc", || { Any::le(BigInt::from_static(&LITERAL_13).to_any(), String::from_static(&LITERAL_8).to_any()) }, false.to_any());

@@ -9,10 +9,10 @@ use nanvm_lib::vm::{
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn module() -> Any {
-    static LITERAL_0: StaticString = ascii("actual");
-    static LITERAL_1: StaticString = ascii("default");
-    static LITERAL_2: StaticString = ascii("1");
-    static LITERAL_3: StaticString = ascii("expected");
+    static LITERAL_0: StaticString = { static UNITS: [u8; 6] = *b"actual"; ascii(&UNITS) };
+    static LITERAL_1: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
+    static LITERAL_2: StaticString = { static UNITS: [u8; 1] = *b"1"; ascii(&UNITS) };
+    static LITERAL_3: StaticString = { static UNITS: [u8; 8] = *b"expected"; ascii(&UNITS) };
     [(String::from_static(&LITERAL_0), [(String::from_static(&LITERAL_1), {
         static ARRAY_0: StaticArray<3> = StaticArray::new([StaticAny::number(f64::from_bits(0x4024000000000000)), StaticAny::number(f64::from_bits(0x4034000000000000)), StaticAny::number(f64::from_bits(0x403e000000000000))]);
         let _b0: Any = Array::from_static(&ARRAY_0).to_any();

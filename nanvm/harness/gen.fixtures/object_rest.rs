@@ -12,12 +12,12 @@ use nanvm_lib::vm::{
 };
 
 const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
-    // SAFETY: this generated program declares one descriptor for each literal value.
+    // SAFETY: this generated program declares one constant for each literal value.
     unsafe { nanvm_lib::vm::bigint(sign, words) }
 }
 
 const fn utf16(units: &'static [u16]) -> StaticString {
-    // SAFETY: this generated program declares one descriptor for each literal value.
+    // SAFETY: this generated program declares one constant for each literal value.
     unsafe { nanvm_lib::vm::utf16(units) }
 }
 
@@ -25,15 +25,15 @@ const fn utf16(units: &'static [u16]) -> StaticString {
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 #[allow(unused_variables)]
 pub fn module() -> Any {
-    static LITERAL_0: StaticString = ascii("function fromEntries() { [native code] }");
-    static LITERAL_1: StaticString = ascii("Object.fromEntries: not an array");
+    static LITERAL_0: StaticString = { static UNITS: [u8; 40] = *b"function fromEntries() { [native code] }"; ascii(&UNITS) };
+    static LITERAL_1: StaticString = { static UNITS: [u8; 32] = *b"Object.fromEntries: not an array"; ascii(&UNITS) };
     use nanvm_lib::vm::known_strings::LENGTH as LITERAL_2;
-    static LITERAL_3: StaticString = ascii("size");
-    static LITERAL_4: StaticString = ascii("value");
-    static LITERAL_5: StaticString = ascii("rest");
+    static LITERAL_3: StaticString = { static UNITS: [u8; 4] = *b"size"; ascii(&UNITS) };
+    static LITERAL_4: StaticString = { static UNITS: [u8; 5] = *b"value"; ascii(&UNITS) };
+    static LITERAL_5: StaticString = { static UNITS: [u8; 4] = *b"rest"; ascii(&UNITS) };
     use nanvm_lib::vm::known_strings::OBJECT as LITERAL_6;
     use nanvm_lib::vm::known_strings::FUNCTION as LITERAL_7;
-    static LITERAL_8: StaticString = ascii("Object.fromEntries: an entry is not an object");
+    static LITERAL_8: StaticString = { static UNITS: [u8; 45] = *b"Object.fromEntries: an entry is not an object"; ascii(&UNITS) };
     fn builtin_object_from_entries() -> Any {
         { static VALUE: StaticFunction = StaticFunction { code: { fn fjs_82(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { if core::ops::Not::not(Any::view_argument(_args, 0).instanceof_(Constructor::Array).view()).view().to_boolean() { Any::throw(String::from_static(&LITERAL_1).to_any()) } else { ({
             let _b9987: Any = Nullish::Null.to_any();
@@ -127,26 +127,26 @@ pub fn module() -> Any {
             _b1712
         }).view().dot_index(Index::Element(1)).end() } } fjs_82 }, length: 1, text: Some(&LITERAL_0) }; Function::from_static(&VALUE).to_any() }
     }
-    static LITERAL_9: StaticString = ascii("function entries() { [native code] }");
+    static LITERAL_9: StaticString = { static UNITS: [u8; 36] = *b"function entries() { [native code] }"; ascii(&UNITS) };
     let (runtime, builtin_object_entries) = {
         ({ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }, Function::function_with_text({ fn object_entries(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::entries(Any::argument(_args, 0)) } object_entries }, 1, [], Some(String::from_static(&LITERAL_9))).to_any(),)
     };
-    static LITERAL_10: StaticString = ascii("()=>23");
-    static LITERAL_11: StaticString = ascii("10");
-    static LITERAL_12: StaticString = ascii("2");
-    static LITERAL_13: StaticString = ascii("drop");
-    static LITERAL_14: StaticString = ascii("alias");
-    static LITERAL_15: StaticString = ascii("missing");
-    static LITERAL_16: StaticString = ascii("__proto__");
-    static LITERAL_17: StaticString = ascii("($0)=>$0[0]!==\"drop\"?$0[0]!==\"1\"?$0[0]!==\"drop\"?true:false:false:false");
-    static LITERAL_18: StaticString = ascii("1");
-    static LITERAL_19: StaticString = ascii("($0)=>$0[0]!==\"0\"?true:false");
+    static LITERAL_10: StaticString = { static UNITS: [u8; 6] = *b"()=>23"; ascii(&UNITS) };
+    static LITERAL_11: StaticString = { static UNITS: [u8; 2] = *b"10"; ascii(&UNITS) };
+    static LITERAL_12: StaticString = { static UNITS: [u8; 1] = *b"2"; ascii(&UNITS) };
+    static LITERAL_13: StaticString = { static UNITS: [u8; 4] = *b"drop"; ascii(&UNITS) };
+    static LITERAL_14: StaticString = { static UNITS: [u8; 5] = *b"alias"; ascii(&UNITS) };
+    static LITERAL_15: StaticString = { static UNITS: [u8; 7] = *b"missing"; ascii(&UNITS) };
+    static LITERAL_16: StaticString = { static UNITS: [u8; 9] = *b"__proto__"; ascii(&UNITS) };
+    static LITERAL_17: StaticString = { static UNITS: [u8; 70] = *b"($0)=>$0[0]!==\"drop\"?$0[0]!==\"1\"?$0[0]!==\"drop\"?true:false:false:false"; ascii(&UNITS) };
+    static LITERAL_18: StaticString = { static UNITS: [u8; 1] = *b"1"; ascii(&UNITS) };
+    static LITERAL_19: StaticString = { static UNITS: [u8; 28] = *b"($0)=>$0[0]!==\"0\"?true:false"; ascii(&UNITS) };
     use nanvm_lib::vm::known_strings::ZERO as LITERAL_20;
-    static LITERAL_21: StaticString = utf16(&[55357, 56832, 97]);
-    static LITERAL_22: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000009]);
-    static LITERAL_23: StaticString = ascii("default");
-    static LITERAL_24: StaticString = ascii("($1)=>{const $2=$1 instanceof Array?$1:[...$1];return [$2[0],(()=>{const $3=$2[1];return $3===$0?\"member\":$3;})()];}");
-    static LITERAL_25: StaticString = ascii("member");
+    static LITERAL_21: StaticString = { static UNITS: [u16; 3] = [55357, 56832, 97]; utf16(&UNITS) };
+    static LITERAL_22: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000009]; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_23: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
+    static LITERAL_24: StaticString = { static UNITS: [u8; 116] = *b"($1)=>{const $2=$1 instanceof Array?$1:[...$1];return [$2[0],(()=>{const $3=$2[1];return $3===$0?\"member\":$3;})()];}"; ascii(&UNITS) };
+    static LITERAL_25: StaticString = { static UNITS: [u8; 6] = *b"member"; ascii(&UNITS) };
     static OBJECT_0: StaticObject<1> = StaticObject::new([(&LITERAL_4, StaticAny::number(f64::from_bits(0x4031000000000000)))]);
     let _b0: Any = Object::from_static(&OBJECT_0).to_any();
     static FUNCTION_1: StaticFunction = StaticFunction { code: { fn fjs_1(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { f64_any(0x4037000000000000) } fjs_1 }, length: 0, text: Some(&LITERAL_10) };

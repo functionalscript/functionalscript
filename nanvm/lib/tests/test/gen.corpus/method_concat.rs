@@ -9,7 +9,7 @@ use nanvm_lib::vm::{
 };
 
 const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
-    // SAFETY: this generated program declares one descriptor for each literal value.
+    // SAFETY: this generated program declares one constant for each literal value.
     unsafe { nanvm_lib::vm::bigint(sign, words) }
 }
 
@@ -20,16 +20,16 @@ pub fn run() {
     check("value", || { Any::known_dot({ static VALUE: StaticArray<1> = StaticArray::new([StaticAny::number(f64::from_bits(0x3ff0000000000000))]); Array::from_static(&VALUE).to_any() }, &member_functions::CONCAT).end_call(|| [f64_any(0x4000000000000000)]) }, [f64_any(0x3ff0000000000000), f64_any(0x4000000000000000)].to_array().to_any());
     check("several", || { Any::known_dot({ static VALUE: StaticArray<1> = StaticArray::new([StaticAny::number(f64::from_bits(0x3ff0000000000000))]); Array::from_static(&VALUE).to_any() }, &member_functions::CONCAT).end_call(|| [f64_any(0x4000000000000000), { static VALUE: StaticArray<1> = StaticArray::new([StaticAny::number(f64::from_bits(0x4008000000000000))]); Array::from_static(&VALUE).to_any() }, { static VALUE: StaticArray<0> = StaticArray::new([]); Array::from_static(&VALUE).to_any() }, f64_any(0x4010000000000000)]) }, [f64_any(0x3ff0000000000000), f64_any(0x4000000000000000), f64_any(0x4008000000000000), f64_any(0x4010000000000000)].to_array().to_any());
     check("oneLevel", || { Any::known_dot({ static VALUE: StaticArray<1> = StaticArray::new([StaticAny::number(f64::from_bits(0x3ff0000000000000))]); Array::from_static(&VALUE).to_any() }, &member_functions::CONCAT).end_call(|| [{ static VALUE: StaticArray<1> = { static ITEM_0: StaticArray<1> = StaticArray::new([StaticAny::number(f64::from_bits(0x4000000000000000))]); StaticArray::new([StaticAny::array(&ITEM_0)]) }; Array::from_static(&VALUE).to_any() }]) }, [f64_any(0x3ff0000000000000), [f64_any(0x4000000000000000)].to_array().to_any()].to_array().to_any());
-    static LITERAL_0: StaticString = ascii("a");
+    static LITERAL_0: StaticString = { static UNITS: [u8; 1] = *b"a"; ascii(&UNITS) };
     check("object", || { Any::known_dot({ static VALUE: StaticArray<0> = StaticArray::new([]); Array::from_static(&VALUE).to_any() }, &member_functions::CONCAT).end_call(|| [{ static VALUE: StaticObject<1> = StaticObject::new([(&LITERAL_0, StaticAny::number(f64::from_bits(0x3ff0000000000000)))]); Object::from_static(&VALUE).to_any() }]) }, [[(string_key("a"), f64_any(0x3ff0000000000000))].to_object().to_any()].to_array().to_any());
     check("nullish", || { Any::known_dot({ static VALUE: StaticArray<0> = StaticArray::new([]); Array::from_static(&VALUE).to_any() }, &member_functions::CONCAT).end_call(|| [Nullish::Null.to_any(), Nullish::Undefined.to_any()]) }, [Nullish::Null.to_any(), Nullish::Undefined.to_any()].to_array().to_any());
-    static LITERAL_1: StaticString = ascii("ab");
+    static LITERAL_1: StaticString = { static UNITS: [u8; 2] = *b"ab"; ascii(&UNITS) };
     check("string", || { Any::known_dot({ static VALUE: StaticArray<0> = StaticArray::new([]); Array::from_static(&VALUE).to_any() }, &member_functions::CONCAT).end_call(|| [String::from_static(&LITERAL_1).to_any()]) }, [string_any("ab")].to_array().to_any());
     check("empty", || { Any::known_dot({ static VALUE: StaticArray<0> = StaticArray::new([]); Array::from_static(&VALUE).to_any() }, &member_functions::CONCAT).end_call(|| []) }, Array::default().to_any());
     check("stringValues", || { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::CONCAT).end_call(|| [f64_any(0x3ff0000000000000), Nullish::Null.to_any(), { static VALUE: StaticArray<2> = StaticArray::new([StaticAny::number(f64::from_bits(0x4000000000000000)), StaticAny::number(f64::from_bits(0x4008000000000000))]); Array::from_static(&VALUE).to_any() }, Nullish::Undefined.to_any()]) }, string_any("a1null2,3undefined"));
     check("stringNoArgument", || { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::CONCAT).end_call(|| []) }, string_any("a"));
     use nanvm_lib::vm::known_strings::EMPTY as LITERAL_2;
     check("stringObject", || { Any::known_dot(String::from_static(&LITERAL_2).to_any(), &member_functions::CONCAT).end_call(|| [{ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }]) }, string_any("[object Object]"));
-    static LITERAL_3: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000001]);
+    static LITERAL_3: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000001]; bigint(Sign::Positive, &WORDS) };
     check("stringBigint", || { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::CONCAT).end_call(|| [BigInt::from_static(&LITERAL_3).to_any()]) }, string_any("a1"));
 }

@@ -9,7 +9,7 @@ use nanvm_lib::vm::{
 };
 
 const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
-    // SAFETY: this generated program declares one descriptor for each literal value.
+    // SAFETY: this generated program declares one constant for each literal value.
     unsafe { nanvm_lib::vm::bigint(sign, words) }
 }
 
@@ -22,14 +22,14 @@ pub fn run() {
     check("null", || { Nullish::Null.to_any().view().instanceof_(Constructor::Array) }, false.to_any());
     check("booleanTrue", || { true.to_any().view().instanceof_(Constructor::Array) }, false.to_any());
     check("number", || { f64_any(0x4002666666666666).view().instanceof_(Constructor::Array) }, false.to_any());
-    static LITERAL_0: StaticString = ascii("a");
+    static LITERAL_0: StaticString = { static UNITS: [u8; 1] = *b"a"; ascii(&UNITS) };
     check("string", || { String::from_static(&LITERAL_0).to_any().view().instanceof_(Constructor::Array) }, false.to_any());
-    static LITERAL_1: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000005]);
+    static LITERAL_1: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000005]; bigint(Sign::Positive, &WORDS) };
     check("bigint", || { BigInt::from_static(&LITERAL_1).to_any().view().instanceof_(Constructor::Array) }, false.to_any());
     check("emptyObject", || { ({ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }).view().instanceof_(Constructor::Array) }, false.to_any());
     check("object", || { ({ static VALUE: StaticObject<1> = StaticObject::new([(&LITERAL_0, StaticAny::number(f64::from_bits(0x3ff0000000000000)))]); Object::from_static(&VALUE).to_any() }).view().instanceof_(Constructor::Array) }, false.to_any());
     use nanvm_lib::vm::known_strings::LENGTH as LITERAL_2;
     check("arrayLikeObject", || { ({ static VALUE: StaticObject<1> = StaticObject::new([(&LITERAL_2, StaticAny::number(f64::from_bits(0x0)))]); Object::from_static(&VALUE).to_any() }).view().instanceof_(Constructor::Array) }, false.to_any());
-    static LITERAL_3: StaticString = ascii("()=>undefined");
+    static LITERAL_3: StaticString = { static UNITS: [u8; 13] = *b"()=>undefined"; ascii(&UNITS) };
     check("function", || { ({ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Nullish::Undefined.to_any() } fjs_1 }, length: 0, text: Some(&LITERAL_3) }; Function::from_static(&VALUE).to_any() }).view().instanceof_(Constructor::Array) }, false.to_any());
 }

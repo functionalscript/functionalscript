@@ -12,15 +12,15 @@ use nanvm_lib::vm::{
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 #[allow(unused_variables)]
 pub fn module() -> Any {
-    static LITERAL_0: StaticString = ascii("function fromEntries() { [native code] }");
-    static LITERAL_1: StaticString = ascii("Object.fromEntries: not an array");
+    static LITERAL_0: StaticString = { static UNITS: [u8; 40] = *b"function fromEntries() { [native code] }"; ascii(&UNITS) };
+    static LITERAL_1: StaticString = { static UNITS: [u8; 32] = *b"Object.fromEntries: not an array"; ascii(&UNITS) };
     use nanvm_lib::vm::known_strings::LENGTH as LITERAL_2;
-    static LITERAL_3: StaticString = ascii("size");
-    static LITERAL_4: StaticString = ascii("value");
-    static LITERAL_5: StaticString = ascii("rest");
+    static LITERAL_3: StaticString = { static UNITS: [u8; 4] = *b"size"; ascii(&UNITS) };
+    static LITERAL_4: StaticString = { static UNITS: [u8; 5] = *b"value"; ascii(&UNITS) };
+    static LITERAL_5: StaticString = { static UNITS: [u8; 4] = *b"rest"; ascii(&UNITS) };
     use nanvm_lib::vm::known_strings::OBJECT as LITERAL_6;
     use nanvm_lib::vm::known_strings::FUNCTION as LITERAL_7;
-    static LITERAL_8: StaticString = ascii("Object.fromEntries: an entry is not an object");
+    static LITERAL_8: StaticString = { static UNITS: [u8; 45] = *b"Object.fromEntries: an entry is not an object"; ascii(&UNITS) };
     fn builtin_object_from_entries() -> Any {
         { static VALUE: StaticFunction = StaticFunction { code: { fn fjs_82(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { if core::ops::Not::not(Any::view_argument(_args, 0).instanceof_(Constructor::Array).view()).view().to_boolean() { Any::throw(String::from_static(&LITERAL_1).to_any()) } else { ({
             let _b9987: Any = Nullish::Null.to_any();
@@ -114,7 +114,7 @@ pub fn module() -> Any {
             _b1712
         }).view().dot_index(Index::Element(1)).end() } } fjs_82 }, length: 1, text: Some(&LITERAL_0) }; Function::from_static(&VALUE).to_any() }
     }
-    static LITERAL_9: StaticString = ascii("default");
+    static LITERAL_9: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
     let _b0: Any = builtin_object_from_entries();
     [(String::from_static(&LITERAL_9), _b0.view().call_args(Values::new(&[f64_any(0x4014000000000000).view()])))].to_object().to_any()
 }

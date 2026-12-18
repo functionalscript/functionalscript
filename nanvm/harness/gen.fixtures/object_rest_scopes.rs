@@ -14,15 +14,15 @@ use nanvm_lib::vm::{
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 #[allow(unused_variables)]
 pub fn module() -> Any {
-    static LITERAL_0: StaticString = ascii("function fromEntries() { [native code] }");
-    static LITERAL_1: StaticString = ascii("Object.fromEntries: not an array");
+    static LITERAL_0: StaticString = { static UNITS: [u8; 40] = *b"function fromEntries() { [native code] }"; ascii(&UNITS) };
+    static LITERAL_1: StaticString = { static UNITS: [u8; 32] = *b"Object.fromEntries: not an array"; ascii(&UNITS) };
     use nanvm_lib::vm::known_strings::LENGTH as LITERAL_2;
-    static LITERAL_3: StaticString = ascii("size");
-    static LITERAL_4: StaticString = ascii("value");
-    static LITERAL_5: StaticString = ascii("rest");
+    static LITERAL_3: StaticString = { static UNITS: [u8; 4] = *b"size"; ascii(&UNITS) };
+    static LITERAL_4: StaticString = { static UNITS: [u8; 5] = *b"value"; ascii(&UNITS) };
+    static LITERAL_5: StaticString = { static UNITS: [u8; 4] = *b"rest"; ascii(&UNITS) };
     use nanvm_lib::vm::known_strings::OBJECT as LITERAL_6;
     use nanvm_lib::vm::known_strings::FUNCTION as LITERAL_7;
-    static LITERAL_8: StaticString = ascii("Object.fromEntries: an entry is not an object");
+    static LITERAL_8: StaticString = { static UNITS: [u8; 45] = *b"Object.fromEntries: an entry is not an object"; ascii(&UNITS) };
     fn builtin_object_from_entries() -> Any {
         { static VALUE: StaticFunction = StaticFunction { code: { fn fjs_82(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { if core::ops::Not::not(Any::view_argument(_args, 0).instanceof_(Constructor::Array).view()).view().to_boolean() { Any::throw(String::from_static(&LITERAL_1).to_any()) } else { ({
             let _b9987: Any = Nullish::Null.to_any();
@@ -116,9 +116,9 @@ pub fn module() -> Any {
             _b1712
         }).view().dot_index(Index::Element(1)).end() } } fjs_82 }, length: 1, text: Some(&LITERAL_0) }; Function::from_static(&VALUE).to_any() }
     }
-    static LITERAL_9: StaticString = ascii("tryFold");
-    static LITERAL_10: StaticString = ascii("($0,$1,$2,$3)=>{const $4=$2 instanceof Array?$2:[...$2];const $5=$3;const $6=0;let $7=$5;let $8=$6;let $9=undefined;L0:while(true){const $10=$7;const $11=$8;if($11<$4.length){const $12=$0($4[Number($11)],$10);if($12[0]){const $13=$12[1];$9=$13;break L0;}else{const $14=$12[1];const $15=$11+1;$7=$14;$8=$15;continue L0;}}else{const $16=$1($10);$9=$16;break L0;}}const $17=$9;return $17;}");
-    static LITERAL_11: StaticString = ascii("function entries() { [native code] }");
+    static LITERAL_9: StaticString = { static UNITS: [u8; 7] = *b"tryFold"; ascii(&UNITS) };
+    static LITERAL_10: StaticString = { static UNITS: [u8; 386] = *b"($0,$1,$2,$3)=>{const $4=$2 instanceof Array?$2:[...$2];const $5=$3;const $6=0;let $7=$5;let $8=$6;let $9=undefined;L0:while(true){const $10=$7;const $11=$8;if($11<$4.length){const $12=$0($4[Number($11)],$10);if($12[0]){const $13=$12[1];$9=$13;break L0;}else{const $14=$12[1];const $15=$11+1;$7=$14;$8=$15;continue L0;}}else{const $16=$1($10);$9=$16;break L0;}}const $17=$9;return $17;}"; ascii(&UNITS) };
+    static LITERAL_11: StaticString = { static UNITS: [u8; 36] = *b"function entries() { [native code] }"; ascii(&UNITS) };
     let (runtime, builtin_object_entries) = {
         ({ static VALUE: StaticObject<1> = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_28(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
             let _b3: Any = if Any::view_argument(_args, 2).instanceof_(Constructor::Array).view().to_boolean() { Any::argument(_args, 2) } else { spread_array([spread_item(Any::argument(_args, 2))]) };
@@ -153,23 +153,23 @@ pub fn module() -> Any {
             _b1651
         } fjs_28 }, length: 4, text: Some(&LITERAL_10) }; StaticObject::new([(&LITERAL_9, StaticAny::function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }, Function::function_with_text({ fn object_entries(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::entries(Any::argument(_args, 0)) } object_entries }, 1, [], Some(String::from_static(&LITERAL_11))).to_any(),)
     };
-    static LITERAL_12: StaticString = ascii("($0)=>{const $1=$0.drop;const $2=Object.fromEntries;const $3=Object.entries;const $4=$2($3($0).filter(($5)=>$5[0]!==\"drop\"?true:false));return ()=>$4;}");
-    static LITERAL_13: StaticString = ascii("drop");
-    static LITERAL_14: StaticString = ascii("($0)=>$0[0]!==\"drop\"?true:false");
-    static LITERAL_15: StaticString = ascii("()=>$0");
-    static LITERAL_16: StaticString = ascii("kept");
-    static LITERAL_17: StaticString = ascii("chosen");
-    static LITERAL_18: StaticString = ascii("($0)=>$0[0]!==\"chosen\"?true:false");
-    static LITERAL_19: StaticString = ascii("($0,$1,$2)=>{const $3=$2[0];if($0){const $4=$1.drop;const $5=Object.fromEntries;const $6=Object.entries;const $7=$5($6($1).filter(($8)=>$8[0]!==\"drop\"?true:false));return [false,[[...$3,()=>[$4,$7]]]];}return [true,[$3]];}");
-    static LITERAL_20: StaticString = ascii("()=>[$0,$1]");
-    static LITERAL_21: StaticString = ascii("($1,$2)=>$0(true,$1,$2)");
-    static LITERAL_22: StaticString = ascii("($1)=>$0(false,undefined,$1)[1]");
-    static LITERAL_23: StaticString = ascii("default");
-    static LITERAL_24: StaticString = ascii("a");
-    static LITERAL_25: StaticString = ascii("b");
-    static LITERAL_26: StaticString = ascii("added");
-    static LITERAL_27: StaticString = ascii("($0)=>$0[0]!==\"a\"?$0[0]!==\"b\"?true:false:false");
-    static LITERAL_28: StaticString = ascii("($0)=>$0()");
+    static LITERAL_12: StaticString = { static UNITS: [u8; 151] = *b"($0)=>{const $1=$0.drop;const $2=Object.fromEntries;const $3=Object.entries;const $4=$2($3($0).filter(($5)=>$5[0]!==\"drop\"?true:false));return ()=>$4;}"; ascii(&UNITS) };
+    static LITERAL_13: StaticString = { static UNITS: [u8; 4] = *b"drop"; ascii(&UNITS) };
+    static LITERAL_14: StaticString = { static UNITS: [u8; 31] = *b"($0)=>$0[0]!==\"drop\"?true:false"; ascii(&UNITS) };
+    static LITERAL_15: StaticString = { static UNITS: [u8; 6] = *b"()=>$0"; ascii(&UNITS) };
+    static LITERAL_16: StaticString = { static UNITS: [u8; 4] = *b"kept"; ascii(&UNITS) };
+    static LITERAL_17: StaticString = { static UNITS: [u8; 6] = *b"chosen"; ascii(&UNITS) };
+    static LITERAL_18: StaticString = { static UNITS: [u8; 33] = *b"($0)=>$0[0]!==\"chosen\"?true:false"; ascii(&UNITS) };
+    static LITERAL_19: StaticString = { static UNITS: [u8; 222] = *b"($0,$1,$2)=>{const $3=$2[0];if($0){const $4=$1.drop;const $5=Object.fromEntries;const $6=Object.entries;const $7=$5($6($1).filter(($8)=>$8[0]!==\"drop\"?true:false));return [false,[[...$3,()=>[$4,$7]]]];}return [true,[$3]];}"; ascii(&UNITS) };
+    static LITERAL_20: StaticString = { static UNITS: [u8; 11] = *b"()=>[$0,$1]"; ascii(&UNITS) };
+    static LITERAL_21: StaticString = { static UNITS: [u8; 23] = *b"($1,$2)=>$0(true,$1,$2)"; ascii(&UNITS) };
+    static LITERAL_22: StaticString = { static UNITS: [u8; 31] = *b"($1)=>$0(false,undefined,$1)[1]"; ascii(&UNITS) };
+    static LITERAL_23: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
+    static LITERAL_24: StaticString = { static UNITS: [u8; 1] = *b"a"; ascii(&UNITS) };
+    static LITERAL_25: StaticString = { static UNITS: [u8; 1] = *b"b"; ascii(&UNITS) };
+    static LITERAL_26: StaticString = { static UNITS: [u8; 5] = *b"added"; ascii(&UNITS) };
+    static LITERAL_27: StaticString = { static UNITS: [u8; 46] = *b"($0)=>$0[0]!==\"a\"?$0[0]!==\"b\"?true:false:false"; ascii(&UNITS) };
+    static LITERAL_28: StaticString = { static UNITS: [u8; 10] = *b"($0)=>$0()"; ascii(&UNITS) };
     let _b15: Any = Function::function_with_text({ fn fjs_15(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
         let _frame = _self.frame();
         let _b28910: ViewAny<'_> = Any::view_argument(_args, 0).dot(Index::String(&LITERAL_13));

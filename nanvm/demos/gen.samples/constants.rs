@@ -9,13 +9,13 @@ use nanvm_lib::vm::{
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn module() -> Any {
-    static LITERAL_0: StaticString = ascii("default");
-    static LITERAL_1: StaticString = ascii("port");
-    static LITERAL_2: StaticString = ascii("host");
-    static LITERAL_3: StaticString = ascii("localhost");
-    static LITERAL_4: StaticString = ascii("dev");
-    static LITERAL_5: StaticString = ascii("prod");
-    static LITERAL_6: StaticString = ascii("(...$1)=>[$0.dev===$0.prod,$0.prod.port+$1[0],$0.dev.host]");
+    static LITERAL_0: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
+    static LITERAL_1: StaticString = { static UNITS: [u8; 4] = *b"port"; ascii(&UNITS) };
+    static LITERAL_2: StaticString = { static UNITS: [u8; 4] = *b"host"; ascii(&UNITS) };
+    static LITERAL_3: StaticString = { static UNITS: [u8; 9] = *b"localhost"; ascii(&UNITS) };
+    static LITERAL_4: StaticString = { static UNITS: [u8; 3] = *b"dev"; ascii(&UNITS) };
+    static LITERAL_5: StaticString = { static UNITS: [u8; 4] = *b"prod"; ascii(&UNITS) };
+    static LITERAL_6: StaticString = { static UNITS: [u8; 58] = *b"(...$1)=>[$0.dev===$0.prod,$0.prod.port+$1[0],$0.dev.host]"; ascii(&UNITS) };
     [(String::from_static(&LITERAL_0), {
         let _b1: Any = {
             static OBJECT_0: StaticObject<2> = StaticObject::new([(&LITERAL_1, StaticAny::number(f64::from_bits(0x40bf900000000000))), (&LITERAL_2, StaticAny::string(&LITERAL_3))]);

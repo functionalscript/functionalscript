@@ -9,7 +9,7 @@ use nanvm_lib::vm::{
 };
 
 const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
-    // SAFETY: this generated program declares one descriptor for each literal value.
+    // SAFETY: this generated program declares one constant for each literal value.
     unsafe { nanvm_lib::vm::bigint(sign, words) }
 }
 
@@ -19,16 +19,16 @@ pub fn run() {
     check("undefinedShlThree", || { Nullish::Undefined.to_any() << f64_any(0x4008000000000000) }, f64_any(0x0));
     check("trueShlThree", || { true.to_any() << f64_any(0x4008000000000000) }, f64_any(0x4020000000000000));
     check("falseShlThree", || { false.to_any() << f64_any(0x4008000000000000) }, f64_any(0x0));
-    static LITERAL_0: StaticString = ascii("10");
+    static LITERAL_0: StaticString = { static UNITS: [u8; 2] = *b"10"; ascii(&UNITS) };
     check("stringTenShlThree", || { String::from_static(&LITERAL_0).to_any() << f64_any(0x4008000000000000) }, f64_any(0x4054000000000000));
-    static LITERAL_1: StaticString = ascii("a");
+    static LITERAL_1: StaticString = { static UNITS: [u8; 1] = *b"a"; ascii(&UNITS) };
     check("stringLetterShlThree", || { String::from_static(&LITERAL_1).to_any() << f64_any(0x4008000000000000) }, f64_any(0x0));
     check("emptyArrayShlThree", || { ({ static VALUE: StaticArray<0> = StaticArray::new([]); Array::from_static(&VALUE).to_any() }) << f64_any(0x4008000000000000) }, f64_any(0x0));
     check("arrayTenShlThree", || { ({ static VALUE: StaticArray<1> = StaticArray::new([StaticAny::number(f64::from_bits(0x4024000000000000))]); Array::from_static(&VALUE).to_any() }) << f64_any(0x4008000000000000) }, f64_any(0x4054000000000000));
     check("arrayStringTenShlThree", || { ({ static VALUE: StaticArray<1> = StaticArray::new([StaticAny::string(&LITERAL_0)]); Array::from_static(&VALUE).to_any() }) << f64_any(0x4008000000000000) }, f64_any(0x4054000000000000));
     check("arrayPairShlThree", || { ({ static VALUE: StaticArray<2> = StaticArray::new([StaticAny::number(f64::from_bits(0x0)), StaticAny::number(f64::from_bits(0x0))]); Array::from_static(&VALUE).to_any() }) << f64_any(0x4008000000000000) }, f64_any(0x0));
     check("emptyObjectShlThree", || { ({ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }) << f64_any(0x4008000000000000) }, f64_any(0x0));
-    static LITERAL_2: StaticString = ascii("()=>undefined");
+    static LITERAL_2: StaticString = { static UNITS: [u8; 13] = *b"()=>undefined"; ascii(&UNITS) };
     check("functionShlThree", || { ({ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Nullish::Undefined.to_any() } fjs_1 }, length: 0, text: Some(&LITERAL_2) }; Function::from_static(&VALUE).to_any() }) << f64_any(0x4008000000000000) }, f64_any(0x0));
     check("truncatesTowardZero", || { f64_any(0x400f333333333333) << f64_any(0x4008000000000000) }, f64_any(0x4038000000000000));
     check("negativeTruncatesTowardZero", || { f64_any(0xc00f333333333333) << f64_any(0x4008000000000000) }, f64_any(0xc038000000000000));
@@ -39,20 +39,20 @@ pub fn run() {
     check("shiftCountNegative", || { f64_any(0x3ff0000000000000) << f64_any(0xbff0000000000000) }, f64_any(0xc1e0000000000000));
     check("valueWrapsAt32Bits", || { f64_any(0x41f0000000500000) << f64_any(0x3ff0000000000000) }, f64_any(0x4024000000000000));
     check("resultOverflowsIntoSignBit", || { f64_any(0x41d0000000000000) << f64_any(0x3ff0000000000000) }, f64_any(0xc1e0000000000000));
-    static LITERAL_3: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000005]);
-    static LITERAL_4: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000003]);
+    static LITERAL_3: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000005]; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_4: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000003]; bigint(Sign::Positive, &WORDS) };
     check("bigFiveShlThree", || { BigInt::from_static(&LITERAL_3).to_any() << BigInt::from_static(&LITERAL_4).to_any() }, bigint_any(40));
-    static LITERAL_5: StaticBigInt = bigint(Sign::Negative, &[0x0000000000000005]);
+    static LITERAL_5: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000005]; bigint(Sign::Negative, &WORDS) };
     check("bigNegativeFiveShlThree", || { BigInt::from_static(&LITERAL_5).to_any() << BigInt::from_static(&LITERAL_4).to_any() }, bigint_any(-40));
-    static LITERAL_6: StaticBigInt = bigint(Sign::Positive, &[]);
+    static LITERAL_6: StaticBigInt = { static WORDS: [u64; 0] = []; bigint(Sign::Positive, &WORDS) };
     check("bigFiveShlZero", || { BigInt::from_static(&LITERAL_3).to_any() << BigInt::from_static(&LITERAL_6).to_any() }, bigint_any(5));
-    static LITERAL_7: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000064]);
+    static LITERAL_7: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000064]; bigint(Sign::Positive, &WORDS) };
     check("bigZeroShlHuge", || { BigInt::from_static(&LITERAL_6).to_any() << BigInt::from_static(&LITERAL_7).to_any() }, bigint_any(0));
-    static LITERAL_8: StaticBigInt = bigint(Sign::Negative, &[0x0000000000000003]);
+    static LITERAL_8: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000003]; bigint(Sign::Negative, &WORDS) };
     check("bigFiveShlNegativeThree", || { BigInt::from_static(&LITERAL_3).to_any() << BigInt::from_static(&LITERAL_8).to_any() }, bigint_any(0));
     check("bigNegativeFiveShlNegativeThree", || { BigInt::from_static(&LITERAL_5).to_any() << BigInt::from_static(&LITERAL_8).to_any() }, bigint_any(-1));
-    static LITERAL_9: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000001]);
-    static LITERAL_10: StaticBigInt = bigint(Sign::Positive, &[0x016345785d8a0000]);
+    static LITERAL_9: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000001]; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_10: StaticBigInt = { static WORDS: [u64; 1] = [0x016345785d8a0000]; bigint(Sign::Positive, &WORDS) };
     check_throws("bigShiftTooLarge", || { BigInt::from_static(&LITERAL_9).to_any() << BigInt::from_static(&LITERAL_10).to_any() });
     check_throws("numberShlBigint", || { f64_any(0x3ff0000000000000) << BigInt::from_static(&LITERAL_9).to_any() });
     check_throws("bigintShlNumber", || { BigInt::from_static(&LITERAL_9).to_any() << f64_any(0x3ff0000000000000) });

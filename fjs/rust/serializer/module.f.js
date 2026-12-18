@@ -16,7 +16,7 @@
 
 import { isAllowedCall } from '../../js/prototype/module.f.js'
 import { knownStrings } from '../../nanvm/known_strings/module.f.js'
-import { asciiLiteral, snakeCase, builtInIdentifier, f64Bits, i64Literal, stringLiteral, u64WordItems, utf16Units } from '../../media/rust/module.f.js'
+import { asciiBytes, snakeCase, builtInIdentifier, f64Bits, i64Literal, stringLiteral, u64WordItems, utf16Units } from '../../media/rust/module.f.js'
 import { indent } from '../../media/rust/item/module.f.js'
 import { error, mapOk, ok, okList, okThen, unwrap } from '../../types/result/module.f.js'
 import { helperLength, isHelper, isStatic, staticText } from '../../edag/module.f.js'
@@ -34,8 +34,16 @@ import { assert } from '../../asserts/module.f.js'
 import { empty, fromEntries, mapEntries, mapGet, mapHas, mapSet, size } from '../../types/map/module.f.js'
 import { fromValues, values as setValues } from '../../types/set/module.f.js'
 
-/** A Rust slice with a number literal for each item. @type {(tokens: _Tokens, items: readonly string[]) => string} */
-const slice = (tokens, items) => `&[${items.map(tokens.number).join(', ')}]`
+/** A Rust array with a number literal for each item. @type {(tokens: _Tokens, items: readonly string[]) => string} */
+const numbers = (tokens, items) => `[${items.map(tokens.number).join(', ')}]`
+
+/** A Rust slice of such an array. @type {(tokens: _Tokens, items: readonly string[]) => string} */
+const slice = (tokens, items) => `&${numbers(tokens, items)}`
+
+/** The static that holds the `length` items a literal points at: its code units, or its words.
+ * @type {(tokens: _Tokens, name: string, item: string, length: number, items: string) => string} */
+const unitsStatic = (tokens, name, item, length, items) =>
+    `${tokens.keyword('static')} ${name}: [${item}; ${tokens.number(`${length}`)}] = ${items};`
 
 /**
  * Text spelling no `nanvm_lib` name of its own.
@@ -307,8 +315,8 @@ const numberExpr = (s, v) => cat([unstable('f64_any'), `(${s.tokens.number(f64Bi
 const literalId = (s, v) => mapGet(/** @type {Literals} */ (s.literals), v)
 
 /**
- * A string or bigint literal loaded from its descriptor, `LITERAL_n`: a
- * static the scope declares once, since the descriptor names no VM.
+ * A string or bigint literal loaded from its constant, `LITERAL_n`: a
+ * static the scope declares once, since the constant names no VM.
  *
  * @type {(s: _Context, v: string | bigint) => Printed<string>}
  */
@@ -316,7 +324,7 @@ const loadLiteral = (s, v) =>
     cat([vm(typeof v === 'string' ? 'String' : 'BigInt'), '::from_static', `(&LITERAL_${literalId(s, v)})`])
 
 /**
- * A string as an object key: its descriptor where a scope declares its
+ * A string as an object key: its constant where a scope declares its
  * literals, and the `vm::unstable` call that builds it for a bare
  * expression or binding, which has nowhere to declare a static.
  *
@@ -759,7 +767,7 @@ const object = (s, entries) => {
         : cat([`[${items.join(', ')}]`, toObject, toAny]))(all(members)))
 }
 
-/** A scope can name its string descriptors. A standalone expression still takes an Any key.
+/** A scope can name its string constants. A standalone expression still takes an Any key.
  * @type {(s: _Context, method: string) => string} */
 const propertyMethod = (s, method) => `${method}_${s.literals === undefined ? 'key' : 'index'}`
 
@@ -1541,9 +1549,9 @@ const bindingIndex = id => id
 const targetIndex = ({ index }) => index
 
 /**
- * VM literals one instruction loads from a descriptor, including names
+ * VM literals one instruction loads from a constant, including names
  * introduced by the Rust backend. In a scope a callable's text and a static's
- * name are descriptors; a value printed outside one passes them as `&str`.
+ * name are constants; a value printed outside one passes them as `&str`.
  *
  * @type {(task: _Task) => readonly (string | bigint)[]}
  */
@@ -1869,9 +1877,9 @@ const renderScope = tokens => (b, options, external = []) => {
     const task = blockTask({ ...options, tupleRoot: options.tuple ? b : undefined, tokens, native: true, moduleInit: true, bindings: external.map(e => [e.binding, [e.text, e.uses ?? []]]) }, b, 'value')
     const ids = namesOf(task)
     const known = size(options.known ?? empty)
-    // A nonzero-sized static has its own address, which is the literal's
-    // identity: two literals of a program are one value exactly when they
-    // are one static.
+    // A literal points at its code units or its words, which a static of
+    // their own holds: that address is the literal's identity, and two
+    // literals of a program are one value exactly when they are one static.
     const declarations = mapEntries(ids.literals).filter(([, id]) => id >= known).map(([value, id]) => {
         const prefix = `${tokens.keyword('static')} LITERAL_${id}: `
         if (typeof value === 'string') {
@@ -1879,11 +1887,14 @@ const renderScope = tokens => (b, options, external = []) => {
             if (shared !== undefined) {
                 return code(`${tokens.keyword('use')} nanvm_lib::vm::known_strings::${shared} ${tokens.keyword('as')} LITERAL_${id};`)
             }
-            const [tag, text] = asciiLiteral(value)
-            const units = tag === 'ok' ? [vm('ascii'), `(${tokens.string(text)})`] : [vm('utf16'), `(${slice(tokens, utf16Units(value))})`]
-            return cat([prefix, vm('StaticString'), ' = ', ...units, ';'])
+            const [tag, text] = asciiBytes(value)
+            const [item, units, made] = tag === 'ok'
+                ? /** @type {const} */ (['u8', `*${tokens.string(text)}`, 'ascii'])
+                : /** @type {const} */ (['u16', numbers(tokens, utf16Units(value)), 'utf16'])
+            return cat([prefix, vm('StaticString'), ' = { ', unitsStatic(tokens, 'UNITS', item, value.length, units), ' ', vm(made), '(&UNITS) };'])
         }
-        return cat([prefix, vm('StaticBigInt'), ' = ', vm('bigint'), `(Sign::${value < 0n ? 'Negative' : 'Positive'}, ${slice(tokens, u64WordItems(value))});`])
+        const words = u64WordItems(value)
+        return cat([prefix, vm('StaticBigInt'), ' = { ', unitsStatic(tokens, 'WORDS', 'u64', words.length, numbers(tokens, words)), ' ', vm('bigint'), `(Sign::${value < 0n ? 'Negative' : 'Positive'}, &WORDS) };`])
     })
     const rendered = /** @type {Result<Printed<readonly string[]>, readonly unknown[]>} */ (
         spellingWalk({ ...task, context: { ...task.context, names: ids, literals: ids.literals, ownership: moduleOwnership(task) } }))
@@ -1946,16 +1957,16 @@ const useLine = (tokens, path, names) => {
 }
 
 /**
- * The functions of `nanvm_lib::vm` that make a literal's descriptor, each
+ * The functions of `nanvm_lib::vm` that make a literal's constant, each
  * with the parameters, type and arguments of the wrapper a generated file
- * declares for it. They are `unsafe`: two descriptors of one value compare
+ * declares for it. They are `unsafe`: two constants of one value compare
  * as different values, and only the program that declares each literal
  * once can promise there is no second. A file states that once, in a
  * wrapper of the same name, and its declarations call the wrapper.
  *
  * @type {readonly (readonly [name: string, parameters: (lifetime: string) => string, type: string, call: string])[]}
  */
-const descriptors = [
+const makers = [
     ['bigint', lifetime => `sign: Sign, words: &'${lifetime} [u64]`, 'StaticBigInt', 'sign, words'],
     ['utf16', lifetime => `units: &'${lifetime} [u16]`, 'StaticString', 'units'],
 ]
@@ -1968,7 +1979,7 @@ const printer = mark => {
     const value = renderValue(tokens)
     /** @type {Printer['imports']} */
     const imports = ({ vm, unstable }) => {
-        const made = descriptors.filter(([name]) => vm.includes(name))
+        const made = makers.filter(([name]) => vm.includes(name))
         const named = setValues(fromValues(vm.filter(name => !made.some(([m]) => m === name)))).toSorted()
         return [
             ...(made.some(([name]) => name === 'bigint') ? [`${tokens.keyword('use')} nanvm_lib::sign::Sign;`] : []),
@@ -1977,7 +1988,7 @@ const printer = mark => {
             ...made.flatMap(([name, parameters, type, call]) => [
                 '',
                 `${tokens.keyword('const')} ${tokens.keyword('fn')} ${name}(${parameters(tokens.keyword('static'))}) -> ${type} {`,
-                `${indent}${mark('comment')('// SAFETY: this generated program declares one descriptor for each literal value.')}`,
+                `${indent}${mark('comment')('// SAFETY: this generated program declares one constant for each literal value.')}`,
                 `${indent}${tokens.keyword('unsafe')} { nanvm_lib::vm::${name}(${call}) }`,
                 '}',
             ]),

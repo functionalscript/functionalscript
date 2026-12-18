@@ -9,30 +9,30 @@ use nanvm_lib::vm::{
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else)]
 pub fn module() -> Any {
-    static LITERAL_0: StaticString = ascii("parameterizedJoin");
-    static LITERAL_1: StaticString = ascii("($0,$1,$2)=>{const $3=($4)=>$2($4+5);if($0){if($1){return 42;}return $3(3);}return $3(0);}");
-    static LITERAL_2: StaticString = ascii("($1)=>$0($1+5)");
-    static LITERAL_3: StaticString = ascii("nested");
-    static LITERAL_4: StaticString = ascii("($0,$1,$2,$3)=>{const $4=($5)=>$3($5);if($0){const $6=$2();const $7=$6.a;if($6.b){return $6.c;}return $4($7);}return $4($1);}");
-    static LITERAL_5: StaticString = ascii("($1)=>$0($1)");
-    static LITERAL_6: StaticString = ascii("a");
-    static LITERAL_7: StaticString = ascii("b");
-    static LITERAL_8: StaticString = ascii("c");
-    static LITERAL_9: StaticString = ascii("graph");
-    static LITERAL_10: StaticString = ascii("($0,$1,$2)=>{const $3=$0;const $4=$1;const $5=$2;const $6=($7)=>$5($7+5);if($3){if($4){return 42;}return $6(3);}return $6(0);}");
-    static LITERAL_11: StaticString = ascii("($0,$1,$2,$3)=>{const $4=$0;const $5=$1;const $6=$2;const $7=$3;const $8=($9)=>$7($9);if($4){const $10=$6();const $11=$10.a;const $12=$11;if($10.b){return $10.c;}return $8($11);}return $8($5);}");
-    static LITERAL_12: StaticString = ascii("($0,$1)=>{const $2=$0;const $3=$1;let $4=$2;let $5=$3;let $6=undefined;L0:while(true){const $7=$4;const $8=$5;if($7>0){const $9=$7-1;const $10=$8+1;$4=$9;$5=$10;continue L0;}else{const $11=$8;$6=$11;break L0;}}const $12=$6;return $12;}");
-    static LITERAL_13: StaticString = ascii("tailSum");
-    static LITERAL_14: StaticString = ascii("operation");
-    static LITERAL_15: StaticString = ascii("($0)=>{const $1=[$0];return [$1,$1,()=>$1];}");
-    static LITERAL_16: StaticString = ascii("()=>$0");
-    static LITERAL_17: StaticString = ascii("factoryNormal");
-    static LITERAL_18: StaticString = ascii("()=>{return {\"a\":3,\"b\":false,\"c\":77};}");
-    static LITERAL_19: StaticString = ascii("factoryEarly");
-    static LITERAL_20: StaticString = ascii("()=>{return {\"a\":3,\"b\":true,\"c\":77};}");
-    static LITERAL_21: StaticString = ascii("failing");
-    static LITERAL_22: StaticString = ascii("()=>{throw \"selected callback\";}");
-    static LITERAL_23: StaticString = ascii("selected callback");
+    static LITERAL_0: StaticString = { static UNITS: [u8; 17] = *b"parameterizedJoin"; ascii(&UNITS) };
+    static LITERAL_1: StaticString = { static UNITS: [u8; 90] = *b"($0,$1,$2)=>{const $3=($4)=>$2($4+5);if($0){if($1){return 42;}return $3(3);}return $3(0);}"; ascii(&UNITS) };
+    static LITERAL_2: StaticString = { static UNITS: [u8; 14] = *b"($1)=>$0($1+5)"; ascii(&UNITS) };
+    static LITERAL_3: StaticString = { static UNITS: [u8; 6] = *b"nested"; ascii(&UNITS) };
+    static LITERAL_4: StaticString = { static UNITS: [u8; 125] = *b"($0,$1,$2,$3)=>{const $4=($5)=>$3($5);if($0){const $6=$2();const $7=$6.a;if($6.b){return $6.c;}return $4($7);}return $4($1);}"; ascii(&UNITS) };
+    static LITERAL_5: StaticString = { static UNITS: [u8; 12] = *b"($1)=>$0($1)"; ascii(&UNITS) };
+    static LITERAL_6: StaticString = { static UNITS: [u8; 1] = *b"a"; ascii(&UNITS) };
+    static LITERAL_7: StaticString = { static UNITS: [u8; 1] = *b"b"; ascii(&UNITS) };
+    static LITERAL_8: StaticString = { static UNITS: [u8; 1] = *b"c"; ascii(&UNITS) };
+    static LITERAL_9: StaticString = { static UNITS: [u8; 5] = *b"graph"; ascii(&UNITS) };
+    static LITERAL_10: StaticString = { static UNITS: [u8; 126] = *b"($0,$1,$2)=>{const $3=$0;const $4=$1;const $5=$2;const $6=($7)=>$5($7+5);if($3){if($4){return 42;}return $6(3);}return $6(0);}"; ascii(&UNITS) };
+    static LITERAL_11: StaticString = { static UNITS: [u8; 193] = *b"($0,$1,$2,$3)=>{const $4=$0;const $5=$1;const $6=$2;const $7=$3;const $8=($9)=>$7($9);if($4){const $10=$6();const $11=$10.a;const $12=$11;if($10.b){return $10.c;}return $8($11);}return $8($5);}"; ascii(&UNITS) };
+    static LITERAL_12: StaticString = { static UNITS: [u8; 235] = *b"($0,$1)=>{const $2=$0;const $3=$1;let $4=$2;let $5=$3;let $6=undefined;L0:while(true){const $7=$4;const $8=$5;if($7>0){const $9=$7-1;const $10=$8+1;$4=$9;$5=$10;continue L0;}else{const $11=$8;$6=$11;break L0;}}const $12=$6;return $12;}"; ascii(&UNITS) };
+    static LITERAL_13: StaticString = { static UNITS: [u8; 7] = *b"tailSum"; ascii(&UNITS) };
+    static LITERAL_14: StaticString = { static UNITS: [u8; 9] = *b"operation"; ascii(&UNITS) };
+    static LITERAL_15: StaticString = { static UNITS: [u8; 44] = *b"($0)=>{const $1=[$0];return [$1,$1,()=>$1];}"; ascii(&UNITS) };
+    static LITERAL_16: StaticString = { static UNITS: [u8; 6] = *b"()=>$0"; ascii(&UNITS) };
+    static LITERAL_17: StaticString = { static UNITS: [u8; 13] = *b"factoryNormal"; ascii(&UNITS) };
+    static LITERAL_18: StaticString = { static UNITS: [u8; 38] = *b"()=>{return {\"a\":3,\"b\":false,\"c\":77};}"; ascii(&UNITS) };
+    static LITERAL_19: StaticString = { static UNITS: [u8; 12] = *b"factoryEarly"; ascii(&UNITS) };
+    static LITERAL_20: StaticString = { static UNITS: [u8; 37] = *b"()=>{return {\"a\":3,\"b\":true,\"c\":77};}"; ascii(&UNITS) };
+    static LITERAL_21: StaticString = { static UNITS: [u8; 7] = *b"failing"; ascii(&UNITS) };
+    static LITERAL_22: StaticString = { static UNITS: [u8; 32] = *b"()=>{throw \"selected callback\";}"; ascii(&UNITS) };
+    static LITERAL_23: StaticString = { static UNITS: [u8; 17] = *b"selected callback"; ascii(&UNITS) };
     [(String::from_static(&LITERAL_0), { static VALUE: StaticFunction = StaticFunction { code: { fn fjs_0(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
         let _b2404: Any = Function::function_with_text({ fn fjs_0(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
             let _frame = _self.frame();

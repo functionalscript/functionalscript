@@ -9,11 +9,11 @@ use nanvm_lib::vm::{
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn module() -> Any {
-    static LITERAL_0: StaticString = ascii("default");
-    static LITERAL_1: StaticString = ascii("(...$0)=>{const $1=$0[0];return $1<0?\"negative\":$1>0?\"positive\":\"zero\";}");
-    static LITERAL_2: StaticString = ascii("negative");
-    static LITERAL_3: StaticString = ascii("positive");
-    static LITERAL_4: StaticString = ascii("zero");
+    static LITERAL_0: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
+    static LITERAL_1: StaticString = { static UNITS: [u8; 72] = *b"(...$0)=>{const $1=$0[0];return $1<0?\"negative\":$1>0?\"positive\":\"zero\";}"; ascii(&UNITS) };
+    static LITERAL_2: StaticString = { static UNITS: [u8; 8] = *b"negative"; ascii(&UNITS) };
+    static LITERAL_3: StaticString = { static UNITS: [u8; 8] = *b"positive"; ascii(&UNITS) };
+    static LITERAL_4: StaticString = { static UNITS: [u8; 4] = *b"zero"; ascii(&UNITS) };
     { static VALUE: StaticObject<1> = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_6(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
         let _b264: Any = Any::rest(_args, 0).to_any();
         let _b1: ViewAny<'_> = _b264.view().dot(Index::Element(0));

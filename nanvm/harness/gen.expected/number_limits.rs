@@ -8,9 +8,9 @@ use nanvm_lib::vm::{
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn module() -> Any {
-    static LITERAL_0: StaticString = ascii("actual");
-    static LITERAL_1: StaticString = ascii("default");
-    static LITERAL_2: StaticString = ascii("expected");
+    static LITERAL_0: StaticString = { static UNITS: [u8; 6] = *b"actual"; ascii(&UNITS) };
+    static LITERAL_1: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
+    static LITERAL_2: StaticString = { static UNITS: [u8; 8] = *b"expected"; ascii(&UNITS) };
     [(String::from_static(&LITERAL_0), [(String::from_static(&LITERAL_1), [f64_any(0x1), f64_any(0x7fefffffffffffff), f64_any(0x444b1ae4d6e2ef50), f64_any(0x3e7ad7f29abcaf48), f64_any(0x433fffffffffffff), f64_any(0x4340000000000000), f64_any(0xc33fffffffffffff), f64_any(0x7fefffffffffffff), f64_any(0x7fefffffffffffff), strict_eq(f64_any(0x7fefffffffffffff).view(), f64_any(0x7fefffffffffffff).view()), strict_eq((f64_any(0x7fefffffffffffff) * f64_any(0x4000000000000000)).view(), f64_any(0x7ff0000000000000).view()), f64_any(0x1), f64_any(0x1), strict_eq(f64_any(0x1).view(), f64_any(0x1).view()), strict_eq((f64_any(0x1) / f64_any(0x4000000000000000)).view(), f64_any(0x0).view()), f64_any(0xc33fffffffffffff), strict_eq(f64_any(0xc33fffffffffffff).view(), f64_any(0xc33fffffffffffff).view())].to_array().to_any())].to_object().to_any()), (String::from_static(&LITERAL_2), { static VALUE: StaticArray<17> = StaticArray::new([StaticAny::number(f64::from_bits(0x1)), StaticAny::number(f64::from_bits(0x7fefffffffffffff)), StaticAny::number(f64::from_bits(0x444b1ae4d6e2ef50)), StaticAny::number(f64::from_bits(0x3e7ad7f29abcaf48)), StaticAny::number(f64::from_bits(0x433fffffffffffff)), StaticAny::number(f64::from_bits(0x4340000000000000)), StaticAny::number(f64::from_bits(0xc33fffffffffffff)), StaticAny::number(f64::from_bits(0x7fefffffffffffff)), StaticAny::number(f64::from_bits(0x7fefffffffffffff)), StaticAny::boolean(true), StaticAny::boolean(true), StaticAny::number(f64::from_bits(0x1)), StaticAny::number(f64::from_bits(0x1)), StaticAny::boolean(true), StaticAny::boolean(true), StaticAny::number(f64::from_bits(0xc33fffffffffffff)), StaticAny::boolean(true)]); Array::from_static(&VALUE).to_any() })].to_object().to_any()
 }
 

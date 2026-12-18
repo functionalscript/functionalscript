@@ -106,13 +106,13 @@ use nanvm_lib::sign::Sign;
 use nanvm_lib::vm::{BigInt, StaticBigInt, ToAny};
 
 const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
-    // SAFETY: this generated program declares one descriptor for each literal value.
+    // SAFETY: this generated program declares one constant for each literal value.
     unsafe { nanvm_lib::vm::bigint(sign, words) }
 }
 
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn run() {
-    static LITERAL_0: StaticBigInt = bigint(Sign::Positive, &[]);
+    static LITERAL_0: StaticBigInt = { static WORDS: [u64; 0] = []; bigint(Sign::Positive, &WORDS) };
     check_throws("bigint", || { Any::unary_plus(BigInt::from_static(&LITERAL_0).to_any()) });
 }
 `],
@@ -122,15 +122,15 @@ use nanvm_lib::vm::unstable::f64_any;
 use nanvm_lib::vm::{BigInt, StaticBigInt, ToAny};
 
 const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
-    // SAFETY: this generated program declares one descriptor for each literal value.
+    // SAFETY: this generated program declares one constant for each literal value.
     unsafe { nanvm_lib::vm::bigint(sign, words) }
 }
 
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn run() {
     check("pick", || { if true.to_any().view().to_boolean() { f64_any(0x3ff0000000000000) } else { f64_any(0x4000000000000000) } }, f64_any(0x3ff0000000000000));
-    static LITERAL_0: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000001]);
-    static LITERAL_1: StaticBigInt = bigint(Sign::Positive, &[]);
+    static LITERAL_0: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000001]; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_1: StaticBigInt = { static WORDS: [u64; 0] = []; bigint(Sign::Positive, &WORDS) };
     check("skip", || { if false.to_any().view().to_boolean() { BigInt::from_static(&LITERAL_0).to_any() / BigInt::from_static(&LITERAL_1).to_any() } else { f64_any(0x4000000000000000) } }, f64_any(0x4000000000000000));
     // TODO: not yet: check("skipNested", || { if false.to_any().view().to_boolean() { [BigInt::from_static(&LITERAL_0).to_any() / BigInt::from_static(&LITERAL_1).to_any()].to_array().to_any() } else { f64_any(0x4000000000000000) } }, f64_any(0x4000000000000000));
 }
@@ -282,7 +282,7 @@ export const proof = {
             }] }],
         }))
         // The statics the case would declare are commented out with it.
-        assert(rust.includes('    // TODO: intentionally commented fixture: static LITERAL_0: StaticString = ascii("(...$0)=>$0");\n    // check("commentedBlock", || {\n'), rust)
+        assert(rust.includes('    // TODO: intentionally commented fixture: static LITERAL_0: StaticString = { static UNITS: [u8; 11] = *b"(...$0)=>$0"; ascii(&UNITS) };\n    // check("commentedBlock", || {\n'), rust)
         assert(rust.includes('\n    //         let _b'), rust)
         assert(!rust.includes('\n        let _b'), rust)
     },
@@ -344,8 +344,8 @@ export const proof = {
         }))
         assert(rust.includes('&member_functions::MAP).end_call('), rust)
         assert(!rust.includes('array_map_body') && !rust.includes('let rt:'), rust)
-        for (const text of ['a', 'b']) { assertEq(rust.split(`= ascii("${text}");`).length, 2, text) }
-        assert(rust.indexOf('check("first"') < rust.indexOf('= ascii("b");'), rust)
+        for (const text of ['a', 'b']) { assertEq(rust.split(`= *b"${text}";`).length, 2, text) }
+        assert(rust.indexOf('check("first"') < rust.indexOf('= *b"b";'), rust)
         // An expected value is no part of the program: its strings are copies.
         assert(rust.includes('string_any("a")'), rust)
         assert(rust.includes('use nanvm_lib::vm::unstable::{'), rust)

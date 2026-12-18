@@ -9,7 +9,7 @@ use nanvm_lib::vm::{
 };
 
 const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
-    // SAFETY: this generated program declares one descriptor for each literal value.
+    // SAFETY: this generated program declares one constant for each literal value.
     unsafe { nanvm_lib::vm::bigint(sign, words) }
 }
 
@@ -20,23 +20,23 @@ pub fn module() -> Any {
     let runtime: Any = {
         { static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }
     };
-    static LITERAL_0: StaticString = ascii("($0)=>{const $1=0;return ($0?0+2:0+5)*10;}");
-    static LITERAL_1: StaticString = ascii("($0)=>{const $1=0;return ($0?0+2:0)*10;}");
-    static LITERAL_2: StaticString = ascii("($0,$1,$2)=>{const $3=$0?[$2,()=>$2]:[$1,()=>$1];return [$3,$3,()=>$3];}");
-    static LITERAL_3: StaticString = ascii("()=>$0");
-    static LITERAL_4: StaticString = ascii("($0)=>{const $1=0;if($0){const $2=1n/0n;return 1;}return 0;}");
-    static LITERAL_5: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000001]);
-    static LITERAL_6: StaticBigInt = bigint(Sign::Positive, &[]);
-    static LITERAL_7: StaticString = ascii("($0,$1)=>{const $2=$0;const $3=$1;let $4=$2;let $5=$3;let $6=undefined;L0:while(true){const $7=$4;const $8=$5;if($7===0){const $9=$8;$6=$9;break L0;}else{const $10=$7>0?$8+1:$8;const $11=$7-1;const $12=$10;$4=$11;$5=$12;continue L0;}}const $13=$6;return $13;}");
-    static LITERAL_8: StaticString = ascii("actual");
-    static LITERAL_9: StaticString = ascii("($1)=>{const $2=$0($1,[3],[7]);const $3=$0($1,[3],[7]);return [$2[0]===$2[1],$2[2]()===$2[0],$2[0][1]()===$2[0][0],$2[0]!==$3[0],$2[0][0][0]];}");
-    static LITERAL_10: StaticString = ascii("alternate");
-    static LITERAL_11: StaticString = ascii("default");
-    static LITERAL_12: StaticString = ascii("normal");
-    static LITERAL_13: StaticString = ascii("selectedFailure");
-    static LITERAL_14: StaticString = ascii("snapshotObservation");
-    static LITERAL_15: StaticString = ascii("tail");
-    static LITERAL_16: StaticString = ascii("expected");
+    static LITERAL_0: StaticString = { static UNITS: [u8; 42] = *b"($0)=>{const $1=0;return ($0?0+2:0+5)*10;}"; ascii(&UNITS) };
+    static LITERAL_1: StaticString = { static UNITS: [u8; 40] = *b"($0)=>{const $1=0;return ($0?0+2:0)*10;}"; ascii(&UNITS) };
+    static LITERAL_2: StaticString = { static UNITS: [u8; 72] = *b"($0,$1,$2)=>{const $3=$0?[$2,()=>$2]:[$1,()=>$1];return [$3,$3,()=>$3];}"; ascii(&UNITS) };
+    static LITERAL_3: StaticString = { static UNITS: [u8; 6] = *b"()=>$0"; ascii(&UNITS) };
+    static LITERAL_4: StaticString = { static UNITS: [u8; 60] = *b"($0)=>{const $1=0;if($0){const $2=1n/0n;return 1;}return 0;}"; ascii(&UNITS) };
+    static LITERAL_5: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000001]; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_6: StaticBigInt = { static WORDS: [u64; 0] = []; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_7: StaticString = { static UNITS: [u8; 259] = *b"($0,$1)=>{const $2=$0;const $3=$1;let $4=$2;let $5=$3;let $6=undefined;L0:while(true){const $7=$4;const $8=$5;if($7===0){const $9=$8;$6=$9;break L0;}else{const $10=$7>0?$8+1:$8;const $11=$7-1;const $12=$10;$4=$11;$5=$12;continue L0;}}const $13=$6;return $13;}"; ascii(&UNITS) };
+    static LITERAL_8: StaticString = { static UNITS: [u8; 6] = *b"actual"; ascii(&UNITS) };
+    static LITERAL_9: StaticString = { static UNITS: [u8; 143] = *b"($1)=>{const $2=$0($1,[3],[7]);const $3=$0($1,[3],[7]);return [$2[0]===$2[1],$2[2]()===$2[0],$2[0][1]()===$2[0][0],$2[0]!==$3[0],$2[0][0][0]];}"; ascii(&UNITS) };
+    static LITERAL_10: StaticString = { static UNITS: [u8; 9] = *b"alternate"; ascii(&UNITS) };
+    static LITERAL_11: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
+    static LITERAL_12: StaticString = { static UNITS: [u8; 6] = *b"normal"; ascii(&UNITS) };
+    static LITERAL_13: StaticString = { static UNITS: [u8; 15] = *b"selectedFailure"; ascii(&UNITS) };
+    static LITERAL_14: StaticString = { static UNITS: [u8; 19] = *b"snapshotObservation"; ascii(&UNITS) };
+    static LITERAL_15: StaticString = { static UNITS: [u8; 4] = *b"tail"; ascii(&UNITS) };
+    static LITERAL_16: StaticString = { static UNITS: [u8; 8] = *b"expected"; ascii(&UNITS) };
     static FUNCTION_6: StaticFunction = StaticFunction { code: { fn fjs_6(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
         let _b10460: Any = f64_any(0x0);
         (if Any::view_argument(_args, 0).to_boolean() { f64_any(0x0) + f64_any(0x4000000000000000) } else { f64_any(0x0) + f64_any(0x4014000000000000) }) * f64_any(0x4024000000000000)

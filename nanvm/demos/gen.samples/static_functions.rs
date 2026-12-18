@@ -7,7 +7,7 @@ use nanvm_lib::vm::{
 };
 
 const fn utf16(units: &'static [u16]) -> StaticString {
-    // SAFETY: this generated program declares one descriptor for each literal value.
+    // SAFETY: this generated program declares one constant for each literal value.
     unsafe { nanvm_lib::vm::utf16(units) }
 }
 
@@ -15,29 +15,29 @@ const fn utf16(units: &'static [u16]) -> StaticString {
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 #[allow(unused_variables)]
 pub fn module() -> Any {
-    static LITERAL_0: StaticString = ascii("function isInteger() { [native code] }");
+    static LITERAL_0: StaticString = { static UNITS: [u8; 38] = *b"function isInteger() { [native code] }"; ascii(&UNITS) };
     use nanvm_lib::vm::known_strings::NUMBER as LITERAL_1;
     fn builtin_number_is_integer() -> Any {
         { static VALUE: StaticFunction = StaticFunction { code: { fn fjs_6(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::logical_and(strict_eq(Any::view_argument(_args, 0).typeof_().view(), String::from_static(&LITERAL_1).to_any().view()), || strict_eq((Any::argument(_args, 0) % f64_any(0x3ff0000000000000)).view(), f64_any(0x0).view())) } fjs_6 }, length: 1, text: Some(&LITERAL_0) }; Function::from_static(&VALUE).to_any() }
     }
-    static LITERAL_2: StaticString = ascii("function isFinite() { [native code] }");
+    static LITERAL_2: StaticString = { static UNITS: [u8; 37] = *b"function isFinite() { [native code] }"; ascii(&UNITS) };
     fn builtin_number_is_finite() -> Any {
         { static VALUE: StaticFunction = StaticFunction { code: { fn fjs_6(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::logical_and(strict_eq(Any::view_argument(_args, 0).typeof_().view(), String::from_static(&LITERAL_1).to_any().view()), || strict_eq((Any::argument(_args, 0) * f64_any(0x0)).view(), f64_any(0x0).view())) } fjs_6 }, length: 1, text: Some(&LITERAL_2) }; Function::from_static(&VALUE).to_any() }
     }
-    static LITERAL_3: StaticString = ascii("($0)=>$0===0&&1/$0<0");
-    static LITERAL_4: StaticString = ascii("function isNaN() { [native code] }");
-    static LITERAL_5: StaticString = ascii("($0)=>\"%\"+String(\"0123456789ABCDEF\"[Number($0>>4)])+String(\"0123456789ABCDEF\"[Number($0&15)])");
-    static LITERAL_6: StaticString = ascii("%");
-    static LITERAL_7: StaticString = ascii("0123456789ABCDEF");
-    static LITERAL_8: StaticString = ascii("function is() { [native code] }");
-    static LITERAL_9: StaticString = ascii("function entries() { [native code] }");
-    static LITERAL_10: StaticString = ascii("function fround() { [native code] }");
-    static LITERAL_11: StaticString = ascii("($0,$1)=>$0.charCodeAt($1)");
-    static LITERAL_12: StaticString = ascii("($0,$1,$2)=>$0.slice($1,$2)");
-    static LITERAL_13: StaticString = ascii("function encodeURIComponent() { [native code] }");
+    static LITERAL_3: StaticString = { static UNITS: [u8; 20] = *b"($0)=>$0===0&&1/$0<0"; ascii(&UNITS) };
+    static LITERAL_4: StaticString = { static UNITS: [u8; 34] = *b"function isNaN() { [native code] }"; ascii(&UNITS) };
+    static LITERAL_5: StaticString = { static UNITS: [u8; 93] = *b"($0)=>\"%\"+String(\"0123456789ABCDEF\"[Number($0>>4)])+String(\"0123456789ABCDEF\"[Number($0&15)])"; ascii(&UNITS) };
+    static LITERAL_6: StaticString = { static UNITS: [u8; 1] = *b"%"; ascii(&UNITS) };
+    static LITERAL_7: StaticString = { static UNITS: [u8; 16] = *b"0123456789ABCDEF"; ascii(&UNITS) };
+    static LITERAL_8: StaticString = { static UNITS: [u8; 31] = *b"function is() { [native code] }"; ascii(&UNITS) };
+    static LITERAL_9: StaticString = { static UNITS: [u8; 36] = *b"function entries() { [native code] }"; ascii(&UNITS) };
+    static LITERAL_10: StaticString = { static UNITS: [u8; 35] = *b"function fround() { [native code] }"; ascii(&UNITS) };
+    static LITERAL_11: StaticString = { static UNITS: [u8; 26] = *b"($0,$1)=>$0.charCodeAt($1)"; ascii(&UNITS) };
+    static LITERAL_12: StaticString = { static UNITS: [u8; 27] = *b"($0,$1,$2)=>$0.slice($1,$2)"; ascii(&UNITS) };
+    static LITERAL_13: StaticString = { static UNITS: [u8; 47] = *b"function encodeURIComponent() { [native code] }"; ascii(&UNITS) };
     use nanvm_lib::vm::known_strings::EMPTY as LITERAL_14;
     use nanvm_lib::vm::known_strings::LENGTH as LITERAL_15;
-    static LITERAL_16: StaticString = ascii("encodeURIComponent: unpaired surrogate");
+    static LITERAL_16: StaticString = { static UNITS: [u8; 38] = *b"encodeURIComponent: unpaired surrogate"; ascii(&UNITS) };
     let (runtime, builtin_object_is, builtin_object_entries, builtin_math_fround, builtin_encode_uricomponent) = {
         static FUNCTION_6: StaticFunction = StaticFunction { code: { fn fjs_6(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::logical_and(strict_eq(Any::view_argument(_args, 0), f64_any(0x0).view()), || Any::lt(f64_any(0x3ff0000000000000) / Any::argument(_args, 0), f64_any(0x0))) } fjs_6 }, length: 1, text: Some(&LITERAL_3) };
         let _b6: Any = Function::from_static(&FUNCTION_6).to_any();
@@ -126,12 +126,12 @@ pub fn module() -> Any {
             } fjs_240 }, 1, [_b89.clone(), _b161.clone()], Some(String::from_static(&LITERAL_13))).to_any()
         },)
     };
-    static LITERAL_17: StaticString = ascii("default");
-    static LITERAL_18: StaticString = utf16(&[40, 46, 46, 46, 36, 50, 41, 61, 62, 123, 99, 111, 110, 115, 116, 32, 36, 51, 61, 78, 117, 109, 98, 101, 114, 46, 105, 115, 70, 105, 110, 105, 116, 101, 59, 99, 111, 110, 115, 116, 32, 36, 52, 61, 79, 98, 106, 101, 99, 116, 46, 101, 110, 116, 114, 105, 101, 115, 59, 99, 111, 110, 115, 116, 32, 36, 53, 61, 77, 97, 116, 104, 46, 102, 114, 111, 117, 110, 100, 59, 99, 111, 110, 115, 116, 32, 36, 54, 61, 101, 110, 99, 111, 100, 101, 85, 82, 73, 67, 111, 109, 112, 111, 110, 101, 110, 116, 59, 114, 101, 116, 117, 114, 110, 32, 91, 36, 48, 40, 36, 50, 91, 48, 93, 44, 45, 48, 41, 44, 36, 49, 40, 36, 50, 91, 48, 93, 41, 44, 36, 51, 40, 49, 47, 36, 50, 91, 48, 93, 41, 44, 36, 52, 40, 123, 34, 98, 34, 58, 36, 50, 91, 48, 93, 44, 34, 48, 34, 58, 50, 125, 41, 44, 36, 53, 40, 36, 50, 91, 48, 93, 41, 44, 36, 54, 40, 34, 110, 61, 34, 43, 83, 116, 114, 105, 110, 103, 40, 36, 50, 91, 48, 93, 41, 43, 34, 32, 47, 55357, 56832, 34, 41, 44, 49, 46, 55, 57, 55, 54, 57, 51, 49, 51, 52, 56, 54, 50, 51, 49, 53, 55, 101, 43, 51, 48, 56, 93, 59, 125]);
-    static LITERAL_19: StaticString = ascii("b");
+    static LITERAL_17: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
+    static LITERAL_18: StaticString = { static UNITS: [u16; 239] = [40, 46, 46, 46, 36, 50, 41, 61, 62, 123, 99, 111, 110, 115, 116, 32, 36, 51, 61, 78, 117, 109, 98, 101, 114, 46, 105, 115, 70, 105, 110, 105, 116, 101, 59, 99, 111, 110, 115, 116, 32, 36, 52, 61, 79, 98, 106, 101, 99, 116, 46, 101, 110, 116, 114, 105, 101, 115, 59, 99, 111, 110, 115, 116, 32, 36, 53, 61, 77, 97, 116, 104, 46, 102, 114, 111, 117, 110, 100, 59, 99, 111, 110, 115, 116, 32, 36, 54, 61, 101, 110, 99, 111, 100, 101, 85, 82, 73, 67, 111, 109, 112, 111, 110, 101, 110, 116, 59, 114, 101, 116, 117, 114, 110, 32, 91, 36, 48, 40, 36, 50, 91, 48, 93, 44, 45, 48, 41, 44, 36, 49, 40, 36, 50, 91, 48, 93, 41, 44, 36, 51, 40, 49, 47, 36, 50, 91, 48, 93, 41, 44, 36, 52, 40, 123, 34, 98, 34, 58, 36, 50, 91, 48, 93, 44, 34, 48, 34, 58, 50, 125, 41, 44, 36, 53, 40, 36, 50, 91, 48, 93, 41, 44, 36, 54, 40, 34, 110, 61, 34, 43, 83, 116, 114, 105, 110, 103, 40, 36, 50, 91, 48, 93, 41, 43, 34, 32, 47, 55357, 56832, 34, 41, 44, 49, 46, 55, 57, 55, 54, 57, 51, 49, 51, 52, 56, 54, 50, 51, 49, 53, 55, 101, 43, 51, 48, 56, 93, 59, 125]; utf16(&UNITS) };
+    static LITERAL_19: StaticString = { static UNITS: [u8; 1] = *b"b"; ascii(&UNITS) };
     use nanvm_lib::vm::known_strings::ZERO as LITERAL_20;
-    static LITERAL_21: StaticString = ascii("n=");
-    static LITERAL_22: StaticString = utf16(&[32, 47, 55357, 56832]);
+    static LITERAL_21: StaticString = { static UNITS: [u8; 2] = *b"n="; ascii(&UNITS) };
+    static LITERAL_22: StaticString = { static UNITS: [u16; 4] = [32, 47, 55357, 56832]; utf16(&UNITS) };
     let _b0: Any = builtin_object_is.clone();
     let _b1: Any = builtin_number_is_integer();
     [(String::from_static(&LITERAL_17), Function::function_with_text({ fn fjs_27(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {

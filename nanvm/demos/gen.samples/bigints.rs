@@ -7,19 +7,19 @@ use nanvm_lib::vm::{
 };
 
 const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
-    // SAFETY: this generated program declares one descriptor for each literal value.
+    // SAFETY: this generated program declares one constant for each literal value.
     unsafe { nanvm_lib::vm::bigint(sign, words) }
 }
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn module() -> Any {
-    static LITERAL_0: StaticString = ascii("default");
-    static LITERAL_1: StaticString = ascii("(...$0)=>[[0n,34n,-34n][Number($0[0])]*2n,typeof 34n]");
-    static LITERAL_2: StaticBigInt = bigint(Sign::Positive, &[]);
-    static LITERAL_3: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000022]);
-    static LITERAL_4: StaticBigInt = bigint(Sign::Negative, &[0x0000000000000022]);
-    static LITERAL_5: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000002]);
+    static LITERAL_0: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
+    static LITERAL_1: StaticString = { static UNITS: [u8; 53] = *b"(...$0)=>[[0n,34n,-34n][Number($0[0])]*2n,typeof 34n]"; ascii(&UNITS) };
+    static LITERAL_2: StaticBigInt = { static WORDS: [u64; 0] = []; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_3: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000022]; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_4: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000022]; bigint(Sign::Negative, &WORDS) };
+    static LITERAL_5: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000002]; bigint(Sign::Positive, &WORDS) };
     { static VALUE: StaticObject<1> = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_8(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
         let _b362: Any = Any::rest(_args, 0).to_any();
         [[BigInt::from_static(&LITERAL_2).to_any(), BigInt::from_static(&LITERAL_3).to_any(), BigInt::from_static(&LITERAL_4).to_any()].to_array().to_any().view().dot_index(Index::Number(Any::number_value(_b362.view().dot(Index::Element(0)).to_any()))).end() * BigInt::from_static(&LITERAL_5).to_any(), BigInt::from_static(&LITERAL_3).to_any().view().typeof_()].to_array().to_any()

@@ -9,20 +9,20 @@ use nanvm_lib::vm::{
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn module() -> Any {
-    static LITERAL_0: StaticString = ascii("(...$0)=>[[3,1,2].map(($1)=>$1*$0[0]),[3,1,2].map(($2,$3)=>$2+$3*$0[0]),[3,1,2].filter(($4)=>$4>$0[0]/10),[3,1,2].reduce(($5,$6)=>$5+$6*$0[0],0),[3,1,2].reduceRight(($7,$8)=>$7+$8*$0[0],\"\"),[3,1,2].find(($9)=>$9<$0[0]&&$9>1),[3,1,2].findIndex(($10)=>$10===$0[0]-8),[3,1,2].findLast(($11)=>$11>$0[0]-9),[3,1,2].findLastIndex(($12)=>$12>$0[0]),[3,1,2].some(($13)=>$13===$0[0]-8),[3,1,2].every(($14)=>$14<$0[0]),[3,1,2].flatMap(($15)=>[$15,$15*$0[0]]),[3,1,2].map(($16,$17,$18)=>$18.length+$17+$0[0])]");
-    static LITERAL_1: StaticString = ascii("($1)=>$1*$0[0]");
-    static LITERAL_2: StaticString = ascii("($1,$2)=>$1+$2*$0[0]");
-    static LITERAL_3: StaticString = ascii("($1)=>$1>$0[0]/10");
+    static LITERAL_0: StaticString = { static UNITS: [u8; 498] = *b"(...$0)=>[[3,1,2].map(($1)=>$1*$0[0]),[3,1,2].map(($2,$3)=>$2+$3*$0[0]),[3,1,2].filter(($4)=>$4>$0[0]/10),[3,1,2].reduce(($5,$6)=>$5+$6*$0[0],0),[3,1,2].reduceRight(($7,$8)=>$7+$8*$0[0],\"\"),[3,1,2].find(($9)=>$9<$0[0]&&$9>1),[3,1,2].findIndex(($10)=>$10===$0[0]-8),[3,1,2].findLast(($11)=>$11>$0[0]-9),[3,1,2].findLastIndex(($12)=>$12>$0[0]),[3,1,2].some(($13)=>$13===$0[0]-8),[3,1,2].every(($14)=>$14<$0[0]),[3,1,2].flatMap(($15)=>[$15,$15*$0[0]]),[3,1,2].map(($16,$17,$18)=>$18.length+$17+$0[0])]"; ascii(&UNITS) };
+    static LITERAL_1: StaticString = { static UNITS: [u8; 14] = *b"($1)=>$1*$0[0]"; ascii(&UNITS) };
+    static LITERAL_2: StaticString = { static UNITS: [u8; 20] = *b"($1,$2)=>$1+$2*$0[0]"; ascii(&UNITS) };
+    static LITERAL_3: StaticString = { static UNITS: [u8; 17] = *b"($1)=>$1>$0[0]/10"; ascii(&UNITS) };
     use nanvm_lib::vm::known_strings::EMPTY as LITERAL_4;
-    static LITERAL_5: StaticString = ascii("($1)=>$1<$0[0]&&$1>1");
-    static LITERAL_6: StaticString = ascii("($1)=>$1===$0[0]-8");
-    static LITERAL_7: StaticString = ascii("($1)=>$1>$0[0]-9");
-    static LITERAL_8: StaticString = ascii("($1)=>$1>$0[0]");
-    static LITERAL_9: StaticString = ascii("($1)=>$1<$0[0]");
-    static LITERAL_10: StaticString = ascii("($1)=>[$1,$1*$0[0]]");
-    static LITERAL_11: StaticString = ascii("($1,$2,$3)=>$3.length+$2+$0[0]");
+    static LITERAL_5: StaticString = { static UNITS: [u8; 20] = *b"($1)=>$1<$0[0]&&$1>1"; ascii(&UNITS) };
+    static LITERAL_6: StaticString = { static UNITS: [u8; 18] = *b"($1)=>$1===$0[0]-8"; ascii(&UNITS) };
+    static LITERAL_7: StaticString = { static UNITS: [u8; 16] = *b"($1)=>$1>$0[0]-9"; ascii(&UNITS) };
+    static LITERAL_8: StaticString = { static UNITS: [u8; 14] = *b"($1)=>$1>$0[0]"; ascii(&UNITS) };
+    static LITERAL_9: StaticString = { static UNITS: [u8; 14] = *b"($1)=>$1<$0[0]"; ascii(&UNITS) };
+    static LITERAL_10: StaticString = { static UNITS: [u8; 19] = *b"($1)=>[$1,$1*$0[0]]"; ascii(&UNITS) };
+    static LITERAL_11: StaticString = { static UNITS: [u8; 30] = *b"($1,$2,$3)=>$3.length+$2+$0[0]"; ascii(&UNITS) };
     use nanvm_lib::vm::known_strings::LENGTH as LITERAL_12;
-    static LITERAL_13: StaticString = ascii("default");
+    static LITERAL_13: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
     static FUNCTION_109: StaticFunction = StaticFunction { code: { fn fjs_109(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
         let _b15824: Any = Any::rest(_args, 0).to_any();
         [Any::known_dot([f64_any(0x4008000000000000), f64_any(0x3ff0000000000000), f64_any(0x4000000000000000)].to_array().to_any(), &member_functions::MAP).end_call(|| [Function::function_with_text({ fn fjs_6(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {

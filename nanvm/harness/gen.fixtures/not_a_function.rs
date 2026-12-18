@@ -6,6 +6,6 @@ use nanvm_lib::vm::{Any, StaticString, String, ToAny, ToObject, Values, ascii};
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn module() -> Any {
-    static LITERAL_0: StaticString = ascii("default");
+    static LITERAL_0: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
     [(String::from_static(&LITERAL_0), f64_any(0x3ff0000000000000).view().call_args(Values::new(&[])))].to_object().to_any()
 }

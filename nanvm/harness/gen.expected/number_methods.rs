@@ -8,24 +8,24 @@ use nanvm_lib::vm::{
 };
 
 const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
-    // SAFETY: this generated program declares one descriptor for each literal value.
+    // SAFETY: this generated program declares one constant for each literal value.
     unsafe { nanvm_lib::vm::bigint(sign, words) }
 }
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn module() -> Any {
-    static LITERAL_0: StaticString = ascii("actual");
-    static LITERAL_1: StaticString = ascii("default");
-    static LITERAL_2: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000005]);
-    static LITERAL_3: StaticString = ascii("expected");
-    static LITERAL_4: StaticString = ascii("1234.57");
-    static LITERAL_5: StaticString = ascii("1235");
-    static LITERAL_6: StaticString = ascii("1.235e+3");
-    static LITERAL_7: StaticString = ascii("1.2345678e+3");
-    static LITERAL_8: StaticString = ascii("ff");
-    static LITERAL_9: StaticString = ascii("-11111111");
-    static LITERAL_10: StaticString = ascii("101");
+    static LITERAL_0: StaticString = { static UNITS: [u8; 6] = *b"actual"; ascii(&UNITS) };
+    static LITERAL_1: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
+    static LITERAL_2: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000005]; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_3: StaticString = { static UNITS: [u8; 8] = *b"expected"; ascii(&UNITS) };
+    static LITERAL_4: StaticString = { static UNITS: [u8; 7] = *b"1234.57"; ascii(&UNITS) };
+    static LITERAL_5: StaticString = { static UNITS: [u8; 4] = *b"1235"; ascii(&UNITS) };
+    static LITERAL_6: StaticString = { static UNITS: [u8; 8] = *b"1.235e+3"; ascii(&UNITS) };
+    static LITERAL_7: StaticString = { static UNITS: [u8; 12] = *b"1.2345678e+3"; ascii(&UNITS) };
+    static LITERAL_8: StaticString = { static UNITS: [u8; 2] = *b"ff"; ascii(&UNITS) };
+    static LITERAL_9: StaticString = { static UNITS: [u8; 9] = *b"-11111111"; ascii(&UNITS) };
+    static LITERAL_10: StaticString = { static UNITS: [u8; 3] = *b"101"; ascii(&UNITS) };
     [(String::from_static(&LITERAL_0), [(String::from_static(&LITERAL_1), [Any::known_dot(f64_any(0x40934a456d5cfaad), &member_functions::TO_FIXED).end_call(|| [f64_any(0x4000000000000000)]), Any::known_dot(f64_any(0x40934a456d5cfaad), &member_functions::TO_FIXED).end_call(|| []), Any::known_dot(f64_any(0x40934a456d5cfaad), &member_functions::TO_PRECISION).end_call(|| [f64_any(0x4018000000000000)]), Any::known_dot(f64_any(0x40934a456d5cfaad), &member_functions::TO_EXPONENTIAL).end_call(|| [f64_any(0x4008000000000000)]), Any::known_dot(f64_any(0x40934a456d5cfaad), &member_functions::TO_EXPONENTIAL).end_call(|| []), Any::known_dot(f64_any(0x406fe00000000000), &member_functions::TO_STRING).end_call(|| [f64_any(0x4030000000000000)]), Any::known_dot(f64_any(0xc06fe00000000000), &member_functions::TO_STRING).end_call(|| [f64_any(0x4000000000000000)]), Any::known_dot(BigInt::from_static(&LITERAL_2).to_any(), &member_functions::TO_STRING).end_call(|| [f64_any(0x4000000000000000)])].to_array().to_any())].to_object().to_any()), (String::from_static(&LITERAL_3), { static VALUE: StaticArray<8> = StaticArray::new([StaticAny::string(&LITERAL_4), StaticAny::string(&LITERAL_5), StaticAny::string(&LITERAL_4), StaticAny::string(&LITERAL_6), StaticAny::string(&LITERAL_7), StaticAny::string(&LITERAL_8), StaticAny::string(&LITERAL_9), StaticAny::string(&LITERAL_10)]); Array::from_static(&VALUE).to_any() })].to_object().to_any()
 }
 
