@@ -96,6 +96,7 @@ import * as staticPrograms from './statics.f.js'
 import * as foldPrograms from './folds.f.js'
 import * as constObjectPrograms from './constobjects.f.js'
 import * as ownedFieldPrograms from './ownedfields.f.js'
+import * as identityPrograms from './identity.f.js'
 import * as localGroupPrograms from './localgroups.f.js'
 import * as fallthroughPrograms from './fallthrough.f.js'
 import * as optCallPrograms from './optcalls.f.js'
@@ -229,6 +230,10 @@ const powerTwins = /** @type {const} */ ({
 const fromBoxedLoops = (debug = false) => assertOk(lifetime(fromText(new URL('./boxedloops.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 const fromGroups = (debug = false) => assertOk(lifetime(fromText(new URL('./groups.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 const fromConstObjects = (debug = false) => assertOk(lifetime(fromText(new URL('./constobjects.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
+/** D1's witnesses of identity, lowered with D1. @type {(debug?: boolean) => Module} */
+const fromIdentity = (debug = false) => assertOk(lifetime(fromText(new URL('./identity.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
+/** The witnesses that throw past a literal that holds an owned array: the host's recover takes the cells it abandons. */
+const identityAbandons = /** @type {const} */ (['exc', 'm8a', 'm8b', 'w5'])
 const fromOwnedFields = (debug = false) => assertOk(lifetime(fromText(new URL('./ownedfields.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 const fromFallthrough = (debug = false) => assertOk(lifetime(fromText(new URL('./fallthrough.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 const fromOptCalls = (debug = false) => assertOk(lifetime(fromText(new URL('./optcalls.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
@@ -2096,6 +2101,7 @@ export const proof = {
     // Module constants that are object literals of scalars, built as objects of the heap, with release and debug heaps alike.
     constObjectsRun: () => runPrograms(fromConstObjects(), constObjectPrograms, ['withNone', 'innerSum', 'nestedSame', 'wrapped', 'viaHelper', 'sameTwice', 'sameInner', 'sameNaN', 'sameInLoop', 'sameReturned', 'keyBeforeValue']),
     ownedFieldsRun: () => runPrograms(fromOwnedFields(), ownedFieldPrograms, ['thenThrow', 'throwsAfter']),
+    identityRun: () => runPrograms(fromIdentity(), identityPrograms, identityAbandons),
     // `if` statements that give no value, whose arms go on with what follows them, with release and debug heaps alike.
     fallthroughRun: () => runPrograms(fromFallthrough(), fallthroughPrograms, ['drain', 'count', 'sumUntil', 'walked']),
     fallthroughRunDebug: () => runPrograms(fromFallthrough(true), fallthroughPrograms, ['drain', 'count', 'sumUntil', 'walked']),
@@ -2144,6 +2150,7 @@ export const proof = {
     outlinesRunBoundDebug: () => runPrograms(fromOutlines(0, true), outlinePrograms, ['throwing', 'order', 'throwOwned']),
     constObjectsRunDebug: () => runPrograms(fromConstObjects(true), constObjectPrograms, ['withNone', 'innerSum', 'nestedSame', 'wrapped', 'viaHelper', 'sameTwice', 'sameInner', 'sameNaN', 'sameInLoop', 'sameReturned', 'keyBeforeValue']),
     ownedFieldsRunDebug: () => runPrograms(fromOwnedFields(true), ownedFieldPrograms, ['thenThrow', 'throwsAfter']),
+    identityRunDebug: () => runPrograms(fromIdentity(true), identityPrograms, identityAbandons),
     // Slice 11c: every export of the spreads, each against JavaScript.
     spreads: () => {
         const m = fromSpreads()

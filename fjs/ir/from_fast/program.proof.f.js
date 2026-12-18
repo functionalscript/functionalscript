@@ -1080,6 +1080,13 @@ export const proof = {
         assertStructurallySame(short, { sites: 1, literals: 1, objects: 1, products: 0, truncated: 0, exhausted: true, steps: 2 })
         assertEq(assertOk(lowerMade({}, runtime)(fast, imports)).d1, undefined)
         assertEq(made(withoutD1)[1], undefined)
+        // Tracked (#4699): with an explicit `f64` result, a record that a closure's frame holds is built as its object by
+        // the frame's own rule, so its field reads `any` and the body is refused. D1 only adds object requirements, so
+        // it does not lift that rule: the same refusal with D1 and without.
+        const typed = /** @type {const} */ ({ f: signature([['a', any]], f64) })
+        const framed = 'export const f = a => { const r = { x: 1 }; const g = () => r.x; return g() }'
+        assertEq(assertError(over(typed, framed, programRuntime)), 'f: the body is any, not f64')
+        assertEq(assertError(over(typed, framed, withoutD1)), 'f: the body is any, not f64')
     },
     // A record that a program boxes is the object that its literal is: a constant's, nested records too, built once
     // where an inlined function boxes its argument twice; a record of a field that is no pure value is refused.
