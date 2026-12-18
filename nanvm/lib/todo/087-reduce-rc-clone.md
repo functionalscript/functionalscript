@@ -85,29 +85,31 @@ performance claims.
 - [ ] A local moves at its last read inside a function, as it does at
       module level.
 
-`is_nullish`, `is_nan`, truthiness, type checks, equality, and formatting
-inspect borrowed values. `defined` borrows for the check before returning
-ownership. Consuming coercions and arithmetic remain available for
-ownership transfers. The Rust serializer borrows a local in place when an
-inspection reads it and evaluates other inspection operands once.
+Truthiness, type checks and equality read a `ViewAny<'_>`; `is_nullish`,
+`is_nan` and formatting inspect borrowed values. `defined` borrows for the
+check before returning ownership. Consuming coercions and arithmetic remain
+available for ownership transfers. The Rust serializer sees a local in place
+when an inspection reads it and evaluates other inspection operands once.
 
 Native Rust now elides top-level aliases of immutable locals and moves a final
 unconditional read into a closure frame or array. Slot snapshots, repeated
 operands and reads after a module-level memo retain their clones.
 
-A call reads its callee by reference: `call`, `call_args`, `call_slice` and
-`call_refs` take `&self`. A slot of a frame or of the arguments has two
-reads. `item` and `Any::argument` return a value to keep. `lend` and
-`Any::lend_argument` lend it as a `Cow<'_, Any>`, since a static array holds
-descriptors and has no value to lend. The Rust serializer lends a slot to a
-call, as its callee or as an argument, and reads the runtime the same way.
+A call sees its callee: `call` and `call_args` are methods of a
+`ViewAny<'_>`, and the code of a function receives the function called as a
+`ViewFunction<'_>`. A slot of a frame or of the arguments has two reads.
+`item` and `Any::argument` return a value to keep. `view` and
+`Any::view_argument` see it where it is held. The Rust serializer passes a
+view of a slot to a call, as its callee or as an argument, and reads the
+runtime the same way.
 
-Member access reads its receiver by reference: `dot`, `option_dot` and
-`member_present` take `&self`. A property step holds the borrowed receiver
-its chain opened on, or the value an earlier step made. A native built-in
-still takes its receiver, so a call of one on a borrowed receiver copies it
-there. The Rust serializer lends a slot as a receiver and borrows a local in
-place where the chain is a read with its key at hand.
+Member access sees its receiver: `dot_key`, `dot_index`, their `option_`
+forms and `member_present_key` and `member_present_index` are methods of a
+`ViewAny<'_>`. A property step holds the view its chain opened on, or the
+value an earlier step made. A native built-in still takes its receiver, so a
+call of one on a receiver that is only seen copies it there. The Rust
+serializer sees a slot as a receiver and a local in place where the chain is
+a read with its key at hand.
 
 ### Where the clones are
 
@@ -406,19 +408,17 @@ Values are immutable and acyclic, so what a container holds lives as long as
 the container. A read of it needs no reference counted:
 
 ```rust
-#[derive(Clone, Copy)]
-pub enum ViewAny<'a> {
-    Ref(&'a Any),      // an owner keeps it: an argument, a capture, a local, an item of a built container
-    Static(StaticAny), // no owner: a scalar, or an item of a constant
-    Unit(u16),         // one code unit of a string
-}
+/// The sixteen bytes of a value an owner keeps for `'a`, or of a constant. `Copy`.
+#[repr(transparent)]
+pub struct View<'a, T = Any>(Internal, PhantomData<&'a T>);
+pub type ViewAny<'a> = View<'a, Any>;
 ```
 
 `dot(Index)` reads a property as another view with the lifetime of the
-first, `lend()` is the `Cow<'_, Any>` an inspecting operation takes, and
-`to_any()` is the one place a reference is counted. The view holds a
-reference to the value and not to its items, so every operation that takes
-an `&Any` and every `&[&Any]` call takes one as it is.
+first, and `to_any()` is the one place a reference is counted. An inspecting
+operation takes a view by value, and a call takes a slice of them. The first
+form of the view was an enum of a reference, a constant and one code unit of
+a string; with one shape for every value it is that shape.
 
 `dot` reads by the rules the owned read has. What a key names on an indexed
 receiver, the name an object knows a key by, and which property of that name

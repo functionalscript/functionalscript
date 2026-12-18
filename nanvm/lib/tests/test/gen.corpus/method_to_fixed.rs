@@ -6,7 +6,7 @@ use nanvm_lib::vm::unstable::{f64_any, string_any};
 use nanvm_lib::vm::{BigInt, StaticBigInt, ToAny, member_functions};
 
 const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
-    // SAFETY: this generated program declares one descriptor for each literal value.
+    // SAFETY: this generated program declares one constant for each literal value.
     unsafe { nanvm_lib::vm::bigint(sign, words) }
 }
 
@@ -33,6 +33,6 @@ pub fn run() {
     check_throws("tooManyDigits", || { Any::known_dot(f64_any(0x3ff0000000000000), &member_functions::TO_FIXED).end_call(|| [f64_any(0x4059400000000000)]) });
     check_throws("negativeDigits", || { Any::known_dot(f64_any(0x3ff0000000000000), &member_functions::TO_FIXED).end_call(|| [f64_any(0xbff0000000000000)]) });
     check_throws("infinityTooManyDigits", || { Any::known_dot(f64_any(0x7ff0000000000000), &member_functions::TO_FIXED).end_call(|| [f64_any(0x4059400000000000)]) });
-    static LITERAL_0: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000001]);
+    static LITERAL_0: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000001]; bigint(Sign::Positive, &WORDS) };
     check_throws("bigint", || { Any::known_dot(f64_any(0x3ff0000000000000), &member_functions::TO_FIXED).end_call(|| [BigInt::from_static(&LITERAL_0).to_any()]) });
 }

@@ -138,9 +138,10 @@ pub fn decode_nullable<T>(
     any: Any,
     f: impl FnOnce(Any) -> Result<T, Malformed>,
 ) -> Result<Option<T>, Malformed> {
-    match any {
-        Any::Nullish(Nullish::Null) => Ok(None),
-        _ => f(any).map(Some),
+    if any == Nullish::Null.to_any() {
+        Ok(None)
+    } else {
+        f(any).map(Some)
     }
 }
 

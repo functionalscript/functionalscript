@@ -2,7 +2,8 @@
 
 The Rust runtime for FunctionalScript. Compiled modules, native callers and
 the generated operator corpus use the concrete types in `nanvm_lib::vm`.
-`Module` is `fn() -> Any`. The Rust value holds a tagged enum.
+`Module` is `fn() -> Any`. A value is sixteen bytes: a word that says what it
+is, and a word that is the number or points at the data.
 [VM](./src/vm/README.md)
 
 VM operations, generated functions and modules return their values directly.
@@ -71,7 +72,7 @@ Operators on [`Any`](src/vm/any/mod.rs) (the top-level VM value type).
 |----------|---------------------|----------|-------|
 | `&&`     | Logical AND         | ✅       | [`any/and.rs`](src/vm/any/and.rs) — `Any::logical_and()` method (no `core::ops` trait fits: Rust's own `&&` takes `bool`); the right operand is a thunk, `impl FnOnce() -> Any`, established only if the left is truthy, so `false && (1n / 0n)` is `false` as in JS |
 | `\|\|`   | Logical OR          | ✅       | [`any/or.rs`](src/vm/any/or.rs) — `Any::logical_or()` method, same reason and same thunk, established only if the left is falsy |
-| `??`     | Nullish coalescing  | ✅       | [`any/nullish_coalescing.rs`](src/vm/any/nullish_coalescing.rs) — `Any::nullish_coalescing()` method, checks the `Any::Nullish` variant and evaluates the right-hand thunk only for `null` or `undefined` |
+| `??`     | Nullish coalescing  | ✅       | [`any/nullish_coalescing.rs`](src/vm/any/nullish_coalescing.rs) — `Any::nullish_coalescing()` method, asks `is_nullish` and evaluates the right-hand thunk only for `null` or `undefined` |
 
 ### Other
 
@@ -84,7 +85,7 @@ Operators on [`Any`](src/vm/any/mod.rs) (the top-level VM value type).
 | `?.` / `?.()` / chains | Optional chaining, method calls | ✅  | [`lambda/mod.rs`](src/vm/lambda/mod.rs) — the EDAG's three continuation types (`fjs/edag/README.md`, Chains) as `PropertyLambda`, `OptionLambda` and `OptionPropertyLambda`, opened by `Any::dot`, `Any::option_dot` ([`any/dot.rs`](src/vm/any/dot.rs)) and `Any::option_call` ([`any/option_call.rs`](src/vm/any/option_call.rs)), one method per legal step, closed by `end` or `end_call`; a key or arguments a region may skip are thunks, and every step is guard, thunk, operation; a call step calls an own property or element first, then the receiver type's built-in member function ([`lambda/method.rs`](src/vm/lambda/method.rs), `toString`, and every `Array` member function the compiler admits ([`array/README.md`](src/vm/array/README.md)), and `String`'s and `Number`'s ([`string/README.md`](src/vm/string/README.md)) — [`todo/member-functions.md`](todo/member-functions.md)), then throws as JavaScript does |
 | `Number`   | The `Number` cast   | ✅       | [`any/mod.rs`](src/vm/any/mod.rs) — `Any::number()`: `ToNumeric`, then a bigint converted to the nearest `Number` ([`bigint/to_f64.rs`](src/vm/bigint/to_f64.rs), ties to even, `Infinity` past the range); the EDAG's `['Number', e]`. Differs from unary `+` only on a bigint, which `+` refuses |
 | `in`       | Entry check         | ✅       | `"k" in o`, the key a string literal naming no prototype property but `length`: the enumerable own entry of an object, an array or a function, or the `length` an array and a function own, a `TypeError` on a primitive. Generated Rust uses [`Any::in_(&o, &key)`](src/vm/any/in_.rs), borrowing both operands and testing presence without loading the value. The corpus compares the result with `runtime.in` in `fjs/js/runtime` for `in_x`, `in_0` and `in_length`. The general operator, a computed key or a prototype name, stays out: it consults the prototype chain, which the language does not have ([record](../../spec/todo/2346-in-operator.md)). |
-| `instanceof` | Instance check    | ✅       | [`any/instanceof_.rs`](src/vm/any/instanceof_.rs) — `Any::instanceof_(&x, Constructor::Array)`, a match on `&Any`: `true` of an `Array`, `false` of everything else, `null` and `undefined` included; never throws, since the right side is a `Constructor` variant by construction — the EDAG's `['instanceof', exp, 'Array']`, whose constructor is a name from a closed list, not a value, so `Constructor` has one variant until the VM has a `Map` or a `Set` for the test to be true of |
+| `instanceof` | Instance check    | ✅       | [`any/instanceof_.rs`](src/vm/any/instanceof_.rs) — `x.view().instanceof_(Constructor::Array)`, a test of the type of a view: `true` of an `Array`, `false` of everything else, `null` and `undefined` included; never throws, since the right side is a `Constructor` variant by construction — the EDAG's `['instanceof', exp, 'Array']`, whose constructor is a name from a closed list, not a value, so `Constructor` has one variant until the VM has a `Map` or a `Set` for the test to be true of |
 
 ### Number-cast scope
 

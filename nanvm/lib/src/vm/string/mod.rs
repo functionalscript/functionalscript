@@ -41,10 +41,16 @@ pub mod to_string;
 /// string_test();
 /// ```
 #[derive(Clone)]
+#[repr(transparent)]
 pub struct String(crate::vm::storage::String);
+
+// SAFETY: transparent over the storage string, itself transparent over an `Any` that is a string.
+unsafe impl crate::vm::any::Typed for String {
+    const TYPE: crate::vm::internal::value::Type = crate::vm::internal::value::Type::String;
+}
 
 impl String {
     pub fn from_static(value: &'static crate::vm::StaticString) -> Self {
-        Self(crate::vm::storage::String::Static(value))
+        Self(crate::vm::storage::String::literal(value))
     }
 }

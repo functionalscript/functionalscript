@@ -52,11 +52,13 @@ export const indexes = a => [a, 'b'].map((x, i, all) => [x, i, all.length])
 /** One level of arrays spread, no deeper, and empty ones dropped. @type {(a: unknown) => unknown} */
 export const levels = a => [a, [a, [a]], [], 'c'].flatMap(x => x)
 
+/** Whether a value is a string: the searches' callback. @type {(x: unknown) => boolean} */
+const isText = x => typeof x === 'string'
+
 /** The callbacks of the searches, from the front and from the back, each called up to its hit. @type {(a: unknown) => unknown} */
 export const searches = a => {
     const xs = /** @type {const} */ ([1, a, 'c', a])
-    const t = (/** @type {unknown} */ x) => typeof x === 'string'
-    return [xs.some(t), xs.find(t), xs.findIndex(t), xs.findLast(t), xs.findLastIndex(t)]
+    return [xs.some(isText), xs.find(isText), xs.findIndex(isText), xs.findLast(isText), xs.findLastIndex(isText)]
 }
 
 /** A missing initial value against an explicit `undefined`. @type {(a: unknown) => unknown} */

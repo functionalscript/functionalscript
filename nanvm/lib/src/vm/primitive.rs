@@ -1,3 +1,4 @@
+use crate::vm::Ref;
 use crate::vm::{Any, BigInt, Number, String, nullish::Nullish};
 
 /// <https://developer.mozilla.org/en-US/docs/Glossary/Primitive>
@@ -15,11 +16,11 @@ pub enum Primitive {
 impl From<Primitive> for Any {
     fn from(value: Primitive) -> Self {
         match value {
-            Primitive::Nullish(n) => Any::Nullish(n),
-            Primitive::Boolean(b) => Any::Boolean(b),
-            Primitive::Number(n) => Any::Number(n),
-            Primitive::String(s) => Any::String(s),
-            Primitive::BigInt(i) => Any::BigInt(i),
+            Primitive::Nullish(n) => n.into(),
+            Primitive::Boolean(b) => b.into(),
+            Primitive::Number(n) => n.into(),
+            Primitive::String(s) => s.into(),
+            Primitive::BigInt(i) => i.into(),
         }
     }
 }
@@ -29,20 +30,22 @@ impl TryFrom<Any> for Primitive {
     type Error = Any;
 
     fn try_from(value: Any) -> Result<Self, Self::Error> {
-        match value {
-            Any::Nullish(n) => Ok(Primitive::Nullish(n)),
-            Any::Boolean(b) => Ok(Primitive::Boolean(b)),
-            Any::Number(n) => Ok(Primitive::Number(n)),
-            Any::String(s) => Ok(Primitive::String(s)),
-            Any::BigInt(i) => Ok(Primitive::BigInt(i)),
-            v @ (Any::Object(_) | Any::Array(_) | Any::Function(_)) => Err(v),
+        match value.unpack_ref() {
+            Ref::Nullish(n) => Ok(Primitive::Nullish(n)),
+            Ref::Boolean(b) => Ok(Primitive::Boolean(b)),
+            Ref::Number(n) => Ok(Primitive::Number(n)),
+            Ref::String(_) => Ok(Primitive::String(value.cast())),
+            Ref::BigInt(_) => Ok(Primitive::BigInt(value.cast())),
+            Ref::Object(_) | Ref::Array(_) | Ref::Function(_) => Err(value),
         }
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use crate::vm::{Any, BigInt, Number, String, ToArray, nullish::Nullish, primitive::Primitive};
+    use crate::vm::{
+        Any, BigInt, Number, String, ToAny, ToArray, nullish::Nullish, primitive::Primitive,
+    };
 
     #[test]
     fn eq() {
@@ -87,7 +90,7 @@ mod tests {
         ] {
             assert_eq!(Primitive::try_from(Any::from(p.clone())), Ok(p));
         }
-        let a = Any::Array([].to_array());
+        let a = [].to_array().to_any();
         assert_eq!(Primitive::try_from(a.clone()), Err(a));
     }
 }

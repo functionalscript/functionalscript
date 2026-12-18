@@ -6,7 +6,7 @@ use nanvm_lib::vm::unstable::{f64_any, string_any};
 use nanvm_lib::vm::{BigInt, StaticBigInt, StaticString, String, ToAny, ascii, member_functions};
 
 const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
-    // SAFETY: this generated program declares one descriptor for each literal value.
+    // SAFETY: this generated program declares one constant for each literal value.
     unsafe { nanvm_lib::vm::bigint(sign, words) }
 }
 
@@ -28,9 +28,9 @@ pub fn run() {
     check("largest", || { Any::known_dot(f64_any(0x7fefffffffffffff), &member_functions::TO_PRECISION).end_call(|| [f64_any(0x4000000000000000)]) }, string_any("1.8e+308"));
     check("exact", || { Any::known_dot(f64_any(0x405ec00000000000), &member_functions::TO_PRECISION).end_call(|| [f64_any(0x4008000000000000)]) }, string_any("123"));
     check("nanZero", || { Any::known_dot(f64_any(0x7ff8000000000000), &member_functions::TO_PRECISION).end_call(|| [f64_any(0x0)]) }, string_any("NaN"));
-    static LITERAL_0: StaticString = ascii("2.9");
+    static LITERAL_0: StaticString = { static UNITS: [u8; 3] = *b"2.9"; ascii(&UNITS) };
     check("stringPrecision", || { Any::known_dot(f64_any(0x3ff0000000000000), &member_functions::TO_PRECISION).end_call(|| [String::from_static(&LITERAL_0).to_any()]) }, string_any("1.0"));
-    static LITERAL_1: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000001]);
+    static LITERAL_1: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000001]; bigint(Sign::Positive, &WORDS) };
     check_throws("bigintOnInfinity", || { Any::known_dot(f64_any(0x7ff0000000000000), &member_functions::TO_PRECISION).end_call(|| [BigInt::from_static(&LITERAL_1).to_any()]) });
     check_throws("zeroPrecision", || { Any::known_dot(f64_any(0x3ff0000000000000), &member_functions::TO_PRECISION).end_call(|| [f64_any(0x0)]) });
     check_throws("tooMany", || { Any::known_dot(f64_any(0x3ff0000000000000), &member_functions::TO_PRECISION).end_call(|| [f64_any(0x4059400000000000)]) });

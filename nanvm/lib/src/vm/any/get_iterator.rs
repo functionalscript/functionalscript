@@ -1,4 +1,5 @@
 use crate::vm::{Any, IteratorRecord, error};
+use crate::vm::{Array, Ref};
 
 impl Any {
     /// ECMAScript's `GetIterator(self, sync)`
@@ -15,9 +16,12 @@ impl Any {
     /// whole: `[...'ab']` is `['a', 'b']`, not `['ab']`, and `[...{}]`
     /// throws.
     pub fn get_iterator(self) -> IteratorRecord {
-        match self {
-            Any::Array(array) => IteratorRecord::Array(array.into_iter()),
-            Any::String(string) => IteratorRecord::String { string, next: 0 },
+        match self.unpack_ref() {
+            Ref::Array(_) => IteratorRecord::Array(self.cast::<Array>().into_iter()),
+            Ref::String(_) => IteratorRecord::String {
+                string: self.cast(),
+                next: 0,
+            },
             _ => crate::vm::throw(error::not_iterable()),
         }
     }

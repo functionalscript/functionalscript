@@ -6,17 +6,17 @@ use nanvm_lib::vm::unstable::f64_any;
 use nanvm_lib::vm::{BigInt, Nullish, StaticBigInt, StaticString, String, ToAny, ascii};
 
 const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
-    // SAFETY: this generated program declares one descriptor for each literal value.
+    // SAFETY: this generated program declares one constant for each literal value.
     unsafe { nanvm_lib::vm::bigint(sign, words) }
 }
 
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn run() {
     check_throws("number", || { Any::throw(f64_any(0x3ff0000000000000)) });
-    static LITERAL_0: StaticString = ascii("a");
+    static LITERAL_0: StaticString = { static UNITS: [u8; 1] = *b"a"; ascii(&UNITS) };
     check_throws("string", || { Any::throw(String::from_static(&LITERAL_0).to_any()) });
     check_throws("null", || { Any::throw(Nullish::Null.to_any()) });
-    static LITERAL_1: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000001]);
-    static LITERAL_2: StaticBigInt = bigint(Sign::Positive, &[]);
+    static LITERAL_1: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000001]; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_2: StaticBigInt = { static WORDS: [u64; 0] = []; bigint(Sign::Positive, &WORDS) };
     check_throws("unreachedOperand", || { Any::throw(BigInt::from_static(&LITERAL_1).to_any() / BigInt::from_static(&LITERAL_2).to_any()) });
 }

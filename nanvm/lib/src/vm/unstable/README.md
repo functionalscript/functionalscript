@@ -37,6 +37,18 @@ property uses `property_item((key).to_string(), value)`. The VM converts the
 key before evaluating the value, so a throw during conversion skips the
 value entirely.
 
+`module_part` runs one part of a module initializer. A program's
+module-level locals all live to the end of the initializer, and an
+initializer of thousands of them in one function costs the Rust compiler
+most of the build. The compiler compiled by itself has 5,281 of them: its
+release build took 25 min 14 s with them in one function and 2 min 48 s
+with them in 84 parts of at most 64, on the same four-core machine. The
+printer hands each part to `module_part` as a closure, which returns the
+locals that later parts read. `module_part` is never inlined, so each part
+is optimized as a function of its own. The initializer runs once, and the
+program runs as fast either way: compiling the tokenizer took 160 s and
+140 s with one function, and 146 s twice with parts.
+
 `ref_map` is the reference map of `fjs/types/ref_map`
 ([reference map](../../../../../spec/built-ins/reference-map/README.md)): a new empty map, a
 function, which a compiled module spells where it establishes the map. A map
