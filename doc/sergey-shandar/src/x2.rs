@@ -35,7 +35,6 @@ use core::marker::PhantomData;
 // 3. try EAny as a result,
 // 4. try EAny as an argument.
 
-#[derive(Clone, Copy, PartialEq)]
 type Ownership = u8;
 
 const SRATIC_REF: Ownership = 0b00;
@@ -144,7 +143,7 @@ impl<'a> VAny<'a> {
         if x.own == LOCAL_REF {
             x.own = OWN;
         }
-        if x.own == Ownership::Own {
+        if x.own == OWN {
             // increment a counter
         }
         DAny(x)
