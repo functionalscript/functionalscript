@@ -1,7 +1,8 @@
 import { assert, assertEq, assertStructurallySame } from '../../../asserts/module.f.js'
 import {
     call, get, objectSpread, toIterable,
-    at, charCodeAt, entry as l1Entry, every, filter, hasEntry as l1HasEntry, inOperator, refMapRead, refMapWrite, requireObjectCoercible,
+    at, charCodeAt, entry as l1Entry, every, filter,
+    mapMethod, flatMapMethod, someMethod, findMethod, findIndexMethod, findLastMethod, findLastIndexMethod, reduceMethod, reduceRightMethod, hasEntry as l1HasEntry, inOperator, refMapRead, refMapWrite, requireObjectCoercible,
     objectKeys, objectValues, objectEntries, objectFromEntries, objectIs, numberIsFinite, numberIsNaN, numberIsInteger,
     numberIsSafeInteger, mathAbs, mathClz32, mathImul, mathLog2, mathSqrt, mathTrunc, mathFloor, mathCeil, mathMax, mathMin, fromCharCode, tryFold, toIntegerOrInfinity,
     add, bigInt, bitwiseAnd, bitwiseNot, bitwiseOr, bitwiseXor, divide, exponentiate, greaterThan, greaterThanOrEqual, lessThan, lessThanOrEqual, multiply, negate, remainder,
@@ -57,6 +58,9 @@ const stringy = v => typeof toPrimitive(v, false) === 'string'
 
 /** Whether one of two values is a bigint and the other is not. @type {(x: unknown, y: unknown) => boolean} */
 const mixed = (x, y) => (typeof x === 'bigint') !== (typeof y === 'bigint')
+
+/** Each argument as passed: the own member a method's call of an object reaches. @type {(...xs: readonly unknown[]) => unknown} */
+const all = (...xs) => xs
 
 /** Receivers of every kind but the nullish ones, for the member read. */
 const receivers = /** @type {readonly unknown[]} */ (['ab', '', '\u{1F600}', [10, 20], [], { a: 1, 0: 'z', '1.5': 'f', length: 3, '1e+21': 'e' }, {}, f, 5, true, 1n])
@@ -359,6 +363,48 @@ export const proof = {
         assertEq(every(own, 1), 1)
         assertEq(filter(own, 2), 2)
     },
+    // Each member function of the specification with a body in L1 is JavaScript's for an array, given the arguments as an array,
+    // and the call of the receiver's own member for an object.
+    memberFunctions: () => {
+        /** @type {readonly unknown[]} */
+        const none = []
+        /** @type {readonly unknown[]} */
+        const list = [10, 'b', null, [30, [40]], [], 'b']
+        /** Callbacks of every kind of answer, and one that reads the array it is given. @type {readonly ((x: unknown, i: number, a: unknown) => unknown)[]} */
+        const callbacks = [() => true, () => 0, x => x, (_, i) => i % 2, (_, i, a) => a === list && i < 2, x => x === 'b']
+        for (const xs of [list, none]) {
+            for (const g of callbacks) {
+                assertStructurallySame(mapMethod(xs, [g]), xs.map(g))
+                assertStructurallySame(flatMapMethod(xs, [g]), xs.flatMap(g))
+                assertEq(someMethod(xs, [g]), xs.some(g))
+                assertEq(findMethod(xs, [g]), xs.find(g))
+                assertEq(findIndexMethod(xs, [g]), xs.findIndex(g))
+                assertEq(findLastMethod(xs, [g]), xs.findLast(g))
+                assertEq(findLastIndexMethod(xs, [g]), xs.findLastIndex(g))
+            }
+        }
+        /** Folds of every kind of answer. @type {readonly ((s: unknown, x: unknown, i: number, a: unknown) => unknown)[]} */
+        const folds = [(s, x) => [s, x], (s, _, i, a) => [s, i, a === list], s => s]
+        for (const g of folds) {
+            assertStructurallySame(reduceMethod(list, [g]), list.reduce(g))
+            assertStructurallySame(reduceRightMethod(list, [g]), list.reduceRight(g))
+            for (const xs of [list, none]) {
+                for (const initial of [undefined, 0, 'i']) {
+                    assertStructurallySame(reduceMethod(xs, [g, initial]), xs.reduce(g, initial))
+                    assertStructurallySame(reduceRightMethod(xs, [g, initial]), xs.reduceRight(g, initial))
+                }
+            }
+        }
+        // an object's own member is called, with the arguments as passed
+        const own = /** @type {const} */ ({ map: all, flatMap: all, some: all, find: all, findIndex: all, findLast: all, findLastIndex: all, reduce: all, reduceRight: all })
+        for (const [method, name] of /** @type {const} */ ([
+            [mapMethod, 'map'], [flatMapMethod, 'flatMap'], [someMethod, 'some'], [findMethod, 'find'], [findIndexMethod, 'findIndex'],
+            [findLastMethod, 'findLast'], [findLastIndexMethod, 'findLastIndex'], [reduceMethod, 'reduce'], [reduceRightMethod, 'reduceRight'],
+        ])) {
+            assertStructurallySame(method(own, [1, undefined]), [1, undefined], name)
+            assertStructurallySame(method(own, []), [], name)
+        }
+    },
     // Each throw is JavaScript's, with NaNVM's text.
     // `entry` and `hasEntry` answer what the language's helpers answer: a
     // missing key and a key holding `undefined` both read `undefined`, and
@@ -506,6 +552,17 @@ export const proof = {
         assertEq(tryFold(() => [1, 'one'], done, [0], 0), 'one')
     },
     throw: {
+        // a callback that is no function, even for an empty array, an empty fold with no initial value, and a receiver with no such member
+        mapNoFunction: () => { mapMethod([], [1]) },
+        mapNoArgument: () => { mapMethod([1], []) },
+        flatMapNoFunction: () => { flatMapMethod([], [null]) },
+        someNoFunction: () => { someMethod([], [{}]) },
+        findLastNoFunction: () => { findLastMethod([1], ['f']) },
+        reduceEmpty: () => { reduceMethod([], [f]) },
+        reduceRightEmpty: () => { reduceRightMethod([], [f]) },
+        reduceNoFunction: () => { reduceMethod([1], [1, 0]) },
+        mapString: () => { mapMethod('ab', [f]) },
+        findNumber: () => { findMethod(1, [f]) },
         entryUndefined: () => { l1Entry(undefined, 'a') },
         refMapKey: () => { refMapWrite(undefined, 1, 'a') },
         objectKeysNull: () => { objectKeys(null) },

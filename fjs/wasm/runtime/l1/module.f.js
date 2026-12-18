@@ -1527,3 +1527,208 @@ export const tryFold = (step, complete, source, initial) => {
     const items = toIterable(source)
     return foldFrom(step, complete, items, length(items), 0, initial)
 }
+
+// member functions of the FJS specification (spec/built-ins/member-functions), each `<name>Method(o, args)`:
+// the receiver and the array of the arguments as the call passed them, so a missing one differs from `undefined`
+
+/**
+ * The call of `o`'s own member `name` with `args`, where `o` is no receiver
+ * that the body of the member function answers: JavaScript calls what `o`
+ * holds there, and a value that is no function throws NaNVM's `TypeError`.
+ *
+ * @type {(o: unknown, name: string, args: unknown) => unknown}
+ */
+const ownCall = (o, name, args) => call(get(o, name), args)
+
+/**
+ * The callback that an array's member function takes first: a value that is
+ * no function throws NaNVM's `TypeError`, even for an empty array.
+ *
+ * @type {(args: unknown) => (...xs: readonly unknown[]) => unknown}
+ */
+const callbackOf = args => {
+    const f = length(args) > 0 ? item(args, 0) : undefined
+    if (kind(f) !== FUNCTION) { throw error.unexpectedType }
+    return asFunction(f)
+}
+
+/**
+ * `o.map(f)`: for an array, `f` of each item, its index and the array, in
+ * order, as [`Array.prototype.map`](https://tc39.es/ecma262/#sec-array.prototype.map)
+ * answers; for any other kind, the call of its own member `map`.
+ *
+ * @type {(o: unknown, args: unknown) => unknown}
+ */
+export const mapMethod = (o, args) => {
+    if (kind(o) !== ARRAY) { return ownCall(o, 'map', args) }
+    const g = callbackOf(args)
+    return buildArray(length(o), 0, i => i + 1, i => g(item(o, i), i, o))
+}
+
+/**
+ * The first part from `i` on that holds an item: an array that is not
+ * empty, or a value that is no array, which is its own one item; `n` where
+ * none does.
+ *
+ * @type {(parts: unknown, n: number, i: number) => number}
+ */
+const nextPart = (parts, n, i) => {
+    let r = { i }
+    while (r.i < n && kind(item(parts, r.i)) === ARRAY && length(item(parts, r.i)) === 0) {
+        r = { i: r.i + 1 }
+    }
+    return r.i
+}
+
+/**
+ * The items of `parts`, flattened one level: the items of a part that is an
+ * array, and any other part itself.
+ *
+ * @type {(parts: unknown) => unknown}
+ */
+const flatOnce = parts => {
+    const n = length(parts)
+    let r = { i: 0, total: 0 }
+    while (r.i < n) {
+        const p = item(parts, r.i)
+        r = { i: r.i + 1, total: r.total + (kind(p) === ARRAY ? length(p) : 1) }
+    }
+    return r.total === 0 ? [] : buildArray(
+        r.total,
+        { i: nextPart(parts, n, 0), j: 0 },
+        s => {
+            const p = item(parts, s.i)
+            return kind(p) === ARRAY && s.j + 1 < length(p) ? { i: s.i, j: s.j + 1 } : { i: nextPart(parts, n, s.i + 1), j: 0 }
+        },
+        s => {
+            const p = item(parts, s.i)
+            return kind(p) === ARRAY ? item(p, s.j) : p
+        },
+    )
+}
+
+/**
+ * `o.flatMap(f)`: for an array, the answers of `f` of each item, its index
+ * and the array, in order, each that is an array spread one level, as
+ * [`Array.prototype.flatMap`](https://tc39.es/ecma262/#sec-array.prototype.flatmap)
+ * answers; for any other kind, the call of its own member `flatMap`.
+ *
+ * @type {(o: unknown, args: unknown) => unknown}
+ */
+export const flatMapMethod = (o, args) => {
+    if (kind(o) !== ARRAY) { return ownCall(o, 'flatMap', args) }
+    const g = callbackOf(args)
+    return flatOnce(buildArray(length(o), 0, i => i + 1, i => g(item(o, i), i, o)))
+}
+
+/**
+ * The first index from `from` on, stepping by `step`, whose item `f` finds,
+ * called in that order up to it: -1 where none.
+ *
+ * @type {(o: unknown, f: (...xs: readonly unknown[]) => unknown, from: number, step: number) => number}
+ */
+const found = (o, f, from, step) => {
+    const n = length(o)
+    let r = { i: from, hit: false }
+    while (!r.hit && r.i >= 0 && r.i < n) {
+        r = toBoolean(f(item(o, r.i), r.i, o)) ? { i: r.i, hit: true } : { i: r.i + step, hit: false }
+    }
+    return r.hit ? r.i : -1
+}
+
+/**
+ * `o.some(f)`: for an array, whether `f` of an item, its index and the
+ * array is truthy, called in order up to the first that is, as
+ * [`Array.prototype.some`](https://tc39.es/ecma262/#sec-array.prototype.some)
+ * answers; for any other kind, the call of its own member `some`.
+ *
+ * @type {(o: unknown, args: unknown) => unknown}
+ */
+export const someMethod = (o, args) => kind(o) !== ARRAY ? ownCall(o, 'some', args) : found(o, callbackOf(args), 0, 1) >= 0
+
+/**
+ * `o.find(f)`: for an array, the first item for which `f` of it, its index
+ * and the array is truthy, else `undefined`, as
+ * [`Array.prototype.find`](https://tc39.es/ecma262/#sec-array.prototype.find)
+ * answers; for any other kind, the call of its own member `find`.
+ *
+ * @type {(o: unknown, args: unknown) => unknown}
+ */
+export const findMethod = (o, args) => {
+    if (kind(o) !== ARRAY) { return ownCall(o, 'find', args) }
+    const i = found(o, callbackOf(args), 0, 1)
+    return i < 0 ? undefined : item(o, i)
+}
+
+/**
+ * `o.findIndex(f)`: for an array, the index of the first item for which `f`
+ * is truthy, else -1, as
+ * [`Array.prototype.findIndex`](https://tc39.es/ecma262/#sec-array.prototype.findindex)
+ * answers; for any other kind, the call of its own member `findIndex`.
+ *
+ * @type {(o: unknown, args: unknown) => unknown}
+ */
+export const findIndexMethod = (o, args) => kind(o) !== ARRAY ? ownCall(o, 'findIndex', args) : found(o, callbackOf(args), 0, 1)
+
+/**
+ * `o.findLast(f)`: {@link findMethod} from the last item back, as
+ * [`Array.prototype.findLast`](https://tc39.es/ecma262/#sec-array.prototype.findlast)
+ * answers.
+ *
+ * @type {(o: unknown, args: unknown) => unknown}
+ */
+export const findLastMethod = (o, args) => {
+    if (kind(o) !== ARRAY) { return ownCall(o, 'findLast', args) }
+    const i = found(o, callbackOf(args), length(o) - 1, -1)
+    return i < 0 ? undefined : item(o, i)
+}
+
+/**
+ * `o.findLastIndex(f)`: {@link findIndexMethod} from the last item back, as
+ * [`Array.prototype.findLastIndex`](https://tc39.es/ecma262/#sec-array.prototype.findlastindex)
+ * answers.
+ *
+ * @type {(o: unknown, args: unknown) => unknown}
+ */
+export const findLastIndexMethod = (o, args) => kind(o) !== ARRAY ? ownCall(o, 'findLastIndex', args) : found(o, callbackOf(args), length(o) - 1, -1)
+
+/**
+ * The fold of `reduce` and `reduceRight`: `f` of the state, the item, its
+ * index and the array, for each index from `from`, stepping by `step`. The
+ * first state is the second argument where the call gives one, even
+ * `undefined`; else the first item that the fold reaches, and an empty
+ * array then throws NaNVM's `TypeError`, as JavaScript throws one.
+ *
+ * @type {(o: unknown, args: unknown, from: number, step: number) => unknown}
+ */
+const reduced = (o, args, from, step) => {
+    const f = callbackOf(args)
+    const n = length(o)
+    const given = length(args) > 1
+    if (!given && n === 0) { throw error.unexpectedType }
+    let i = given ? from : from + step
+    let state = given ? item(args, 1) : item(o, from)
+    while (i >= 0 && i < n) {
+        state = f(state, item(o, i), i, o)
+        i = i + step
+    }
+    return state
+}
+
+/**
+ * `o.reduce(f, initial)`: for an array, the fold of `f` from the first item
+ * on, as [`Array.prototype.reduce`](https://tc39.es/ecma262/#sec-array.prototype.reduce)
+ * answers; for any other kind, the call of its own member `reduce`.
+ *
+ * @type {(o: unknown, args: unknown) => unknown}
+ */
+export const reduceMethod = (o, args) => kind(o) !== ARRAY ? ownCall(o, 'reduce', args) : reduced(o, args, 0, 1)
+
+/**
+ * `o.reduceRight(f, initial)`: for an array, the fold of `f` from the last
+ * item back, as [`Array.prototype.reduceRight`](https://tc39.es/ecma262/#sec-array.prototype.reduceright)
+ * answers; for any other kind, the call of its own member `reduceRight`.
+ *
+ * @type {(o: unknown, args: unknown) => unknown}
+ */
+export const reduceRightMethod = (o, args) => kind(o) !== ARRAY ? ownCall(o, 'reduceRight', args) : reduced(o, args, length(o) - 1, -1)
