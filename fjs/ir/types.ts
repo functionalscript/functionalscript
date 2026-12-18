@@ -16,6 +16,8 @@
  * @module
  */
 
+import type { OrderedMap } from '../types/ordered_map/types.ts'
+
 /** The integers from `lo` to `hi`, both included. */
 export type Int = readonly ['int', lo: bigint, hi: bigint]
 
@@ -456,6 +458,34 @@ export type Scope = {
      * from those `br`s ({@link ScopeLabel}).
      */
     readonly labels?: readonly (readonly [name: string, label: ScopeLabel])[]
+    /**
+     * The checker's view of `functions`, `imports` and `constants`, which a
+     * producer makes once with `prepare` (`check/`) and passes with each
+     * scope that holds the same three. The checker uses it only where all
+     * three are the very ones it was made of, and otherwise makes its own.
+     */
+    readonly prepared?: Prepared | undefined
+}
+
+/**
+ * What `prepare` (`check/`) makes of a module's functions, imports and
+ * constants. The contract: only `prepare` makes one, and the arrays in
+ * `of`, and their contents, never change after it. A value of this shape
+ * made otherwise, or over arrays changed since, has maps or a `why` that
+ * do not match `of`. It misleads the producer's own `typeOf` questions,
+ * and so its decisions, such as how the lowering represents a value. It
+ * cannot make a module pass: `check` of a whole module never reads a view
+ * and makes its own environment. `why` depends only on the interfaces and
+ * signatures, so a view over the same functions and imports keeps it, and
+ * the maps of those two, and makes only the constants' map again.
+ */
+export type Prepared = {
+    readonly of: readonly [Scope['functions'], Scope['imports'], Scope['constants']]
+    readonly functions: OrderedMap<Signature>
+    readonly imports: OrderedMap<Interface>
+    readonly constants: OrderedMap<Type>
+    /** Why the module's interfaces and signatures do not hold together, or `null`. */
+    readonly why: string | null
 }
 
 /** What a label of a {@link Scope} names. */

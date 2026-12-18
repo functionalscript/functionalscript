@@ -68,6 +68,8 @@ export type _Context = {
     readonly functions: Scope['functions']
     readonly imports: Scope['imports']
     readonly constants: readonly (readonly [name: string, Type])[]
+    /** The checker's view of `functions`, `imports` and `constants`, made once (`Scope['prepared']`). */
+    readonly prepared?: Scope['prepared']
     readonly closureOf: (f: FastFunction) => _Closure | null
     /** Whether a closure's frame holds the binding: its value is boxed where it is defined, once. */
     readonly framed?: ((b: BindingId) => boolean) | undefined
