@@ -42,9 +42,9 @@ const base = l1Runtime(errors)
 // than the function's limit is a call of the helper's own IR function. Each function starts
 // at `startLimit`, or at `--inline-limit N` given anywhere among the arguments; a function
 // whose emitted body passes `budget` is lowered again with half its limit, alone.
-const startLimit = 5000
+const startLimit = 5_000
 // V8 compiles no function body over 7,654,321 bytes (kV8MaxWasmFunctionSize).
-const budget = Math.floor(7654321 * 0.9)
+const budget = Math.floor(7_654_321 * 0.9)
 const limitAt = process.argv.indexOf('--inline-limit')
 const inlineLimit = limitAt < 0 ? startLimit : Number(process.argv[limitAt + 1])
 if (!(inlineLimit >= 0)) { throw new Error('--inline-limit takes a number of nodes, 0 or more') }
