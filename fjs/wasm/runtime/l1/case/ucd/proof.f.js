@@ -22,7 +22,9 @@ const unicodeData = [
     '0101;LATIN SMALL LETTER A WITH MACRON;Ll;0;L;0041 0304;;;;N;;;0100;;0100',
     '0102;LATIN CAPITAL LETTER A WITH BREVE;Lu;0;L;0041 0306;;;;N;;;;0103;',
     '0103;LATIN SMALL LETTER A WITH BREVE;Ll;0;L;0041 0306;;;;N;;;0102;;0102',
+    '0130;LATIN CAPITAL LETTER I WITH DOT ABOVE;Lu;0;L;0049 0307;;;;N;;;;0069;',
     '03A3;GREEK CAPITAL LETTER SIGMA;Lu;0;L;;;;;N;;;;03C3;',
+    '0030;DIGIT ZERO;Nd',
     '10400;DESERET CAPITAL LETTER LONG I;Lu;0;L;;;;;N;;;;10428;',
     '',
 ].join('\n')
@@ -33,6 +35,7 @@ const specialCasing = [
     '# Date: 2025-07-31',
     '',
     '00DF; 00DF; 0053 0073; 0053 0053; # LATIN SMALL LETTER SHARP S',
+    '0130; 0069 0307; 0130; 0130; # LATIN CAPITAL LETTER I WITH DOT ABOVE',
     '03A3; 03C2; 03A3; 03A3; Final_Sigma; # GREEK CAPITAL LETTER SIGMA',
     '',
 ].join('\n')
@@ -66,12 +69,12 @@ export const proof = {
             [0x61, [0x41]], [0x62, [0x42]], [0x64, [0x44]], [0xDF, [0x53, 0x53]], [0x101, [0x100]], [0x103, [0x102]],
         ])
         assertStructurallySame(fullMaps(unicodeData, specialCasing, 13, 1), [
-            [0x41, [0x61]], [0x42, [0x62]], [0x44, [0x64]], [0x100, [0x101]], [0x102, [0x103]], [0x3A3, [0x3C3]], [0x1_0400, [0x1_0428]],
+            [0x41, [0x61]], [0x42, [0x62]], [0x44, [0x64]], [0x100, [0x101]], [0x102, [0x103]], [0x130, [0x69, 0x307]], [0x3A3, [0x3C3]], [0x1_0400, [0x1_0428]],
         ])
     },
     // A run of one takes a step of 1 or 2; a longer run keeps its step; another delta starts a run.
     runsOf: () => {
-        assertStructurallySame(runsOf([[0x41, [0x61]], [0x42, [0x62]], [0x44, [0x64]], [0x100, [0x101]], [0x102, [0x103]], [0x3A3, [0x3C3]], [0x3A5, [0x3C5]], [0xDF, [0x53, 0x53]]]), [
+        assertStructurallySame(runsOf([[0x41, [0x61]], [0x42, [0x62]], [0x44, [0x64]], [0x100, [0x101]], [0x102, [0x103]], [0x130, [0x69, 0x307]], [0x3A3, [0x3C3]], [0x3A5, [0x3C5]], [0xDF, [0x53, 0x53]]]), [
             [0x41, 0x42, 32, 1], [0x44, 0x44, 32, 1], [0x100, 0x102, 1, 2], [0x3A3, 0x3A5, 32, 2],
         ])
         assertStructurallySame(runsOf([]), [])
@@ -102,6 +105,7 @@ export const proof = {
         assert(t.includes("export const upperSpecialMaps = /** @type {readonly (readonly string[])[]} */ ([\n    [\n        'SS',\n    ],\n])"))
         assert(t.includes('export const lowerRuns = /** @type {readonly (readonly number[])[]} */ ([\n    [\n        0x41, 0x42, 32, 1, 0x44, 0x44, 32, 1,\n'))
         assert(t.includes('export const caseIgnorable = /** @type {readonly (readonly number[])[]} */ ([\n    [\n        0x27, 0x27,\n    ],\n])'))
+        assert(t.includes("export const lowerSpecialMaps = /** @type {readonly (readonly string[])[]} */ ([\n    [\n        'i\\u0307',\n    ],\n])"))
         assert(t.endsWith('])\n'))
     },
     main: {

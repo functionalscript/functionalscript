@@ -96,7 +96,7 @@ export const fullMaps = (unicodeData, specialCasing, column, special) => {
 export const runsOf = maps => maps
     .filter(([, m]) => m.length === 1)
     .reduce((runs, [c, m]) => {
-        const d = (m.at(0) ?? c) - c
+        const d = Number(m[0]) - c
         const last = runs.at(-1)
         if (last !== undefined) {
             const [start, end, delta, by] = last
@@ -122,9 +122,9 @@ export const rangesOf = (derived, name) => dataLines(derived)
     .map(fields)
     .filter(fs => field(fs, 1) === name)
     .map(fs => {
-        const [a, b] = field(fs, 0).split('..')
+        const ends = field(fs, 0).split('..').map(codePoint)
         /** @type {readonly [number, number]} */
-        const r = [codePoint(a ?? ''), codePoint(b ?? a ?? '')]
+        const r = [Number(ends[0]), Number(ends.at(-1))]
         return r
     })
     .toSorted((x, y) => x[0] - y[0])
@@ -175,9 +175,9 @@ const table = (doc, name, item, items) =>
 
 /** The Unicode version that a file's first line names, such as `# SpecialCasing-17.0.0.txt`. @type {(text: string) => string} */
 export const versionOf = text => {
-    const first = text.split('\n')[0] ?? ''
-    const name = first.split('-')[1] ?? ''
-    return name.split('.txt')[0] ?? ''
+    const first = text.split('\n', 1).join('')
+    const name = first.split('-').slice(1, 2).join('')
+    return name.split('.txt', 1).join('')
 }
 
 /**
@@ -260,5 +260,5 @@ const texts = foldStep(pureOk(sources), /** @type {readonly string[]} */ ([]), n
  */
 export const main = _options => resultStep(
     step(texts, ([unicodeData, specialCasing, derived]) =>
-        writeFiles([[path, tablesText(unicodeData ?? '', specialCasing ?? '', derived ?? '')]])),
+        writeFiles([[path, tablesText(String(unicodeData), String(specialCasing), String(derived))]])),
     r => r[0] === 'ok' ? pureOk(0) : errorExit(typeof r[1] === 'string' ? r[1] : errorMessage(r[1])))
