@@ -112,6 +112,36 @@ const sameBits = (x, y, name) => assert(Object.is(x, y), name)
 /** Each argument as passed: the own member a method's call of an object reaches. @type {(...xs: readonly unknown[]) => unknown} */
 const all = (...xs) => xs
 
+/** Arrays that the read members run over. @type {readonly unknown[]} */
+const readArrays = [[], [1, NaN, 'a', -0, null, undefined, [2, [3, [4]]], 'a', 0], [[], [[]], 'b']]
+/** Strings that the read members run over. @type {readonly unknown[]} */
+const readStrings = ['', 'abcab', 'a\u{1F600}b\uD800', '\uDC00\uD83D', '\uD800y', 'undefined1null']
+/** Argument lists: none, an explicit `undefined`, every kind of position, and searches. @type {readonly (readonly unknown[])[]} */
+const readArgLists = [
+    [], [undefined], [undefined, undefined], ['a'], ['b', 1], ['ab', -2], [NaN], [NaN, NaN], [1], [-1], [-2], [0, 2], [1, -1], [-Infinity], [Infinity],
+    [2, undefined], [undefined, 1], ['1', '3'], [1.5, 0], [-0], [0, -0], [1, 1, 'x', 'y'], [0, 0, 'z'], [-1, 9, 'w'], [3, Infinity], [9, -9],
+    [[1], [2, [3]]], [[3, [4]], 'x', null], [null], [null, 2], ['', 5], ['', -1], ['\uD800'], ['ab', 3], ['\u{1F600}', 1], [true], [{ toString: () => 'b' }, { valueOf: () => 1 }],
+]
+/** @typedef {(o: unknown, args: readonly unknown[]) => unknown} Method */
+/** @typedef {(o: any, args: readonly unknown[]) => unknown} Twin */
+/** The read members: each with its twin in JavaScript and its receivers. @type {readonly (readonly [Method, Twin, readonly unknown[]])[]} */
+const reads = [
+    [includesMethod, (o, xs) => o.includes(...xs), [...readArrays, ...readStrings]],
+    [indexOfMethod, (o, xs) => o.indexOf(...xs), [...readArrays, ...readStrings]],
+    [lastIndexOfMethod, (o, xs) => o.lastIndexOf(...xs), [...readArrays, ...readStrings]],
+    [sliceMethod, (o, xs) => o.slice(...xs), [...readArrays, ...readStrings]],
+    [concatMethod, (o, xs) => o.concat(...xs), [...readArrays, ...readStrings]],
+    [joinMethod, (o, xs) => o.join(...xs), readArrays],
+    [flatMethod, (o, xs) => o.flat(...xs), readArrays],
+    [toReversedMethod, (o, xs) => o.toReversed(...xs), readArrays],
+    [toSplicedMethod, (o, xs) => o.toSpliced(...xs), readArrays],
+    [charAtMethod, (o, xs) => o.charAt(...xs), readStrings],
+    [codePointAtMethod, (o, xs) => o.codePointAt(...xs), readStrings],
+    [substringMethod, (o, xs) => o.substring(...xs), readStrings],
+    [startsWithMethod, (o, xs) => o.startsWith(...xs), readStrings],
+    [endsWithMethod, (o, xs) => o.endsWith(...xs), readStrings],
+]
+
 export const proof = {
     // Math.log2's contract is fdlibm's log2 (FreeBSD e_log2.c), bit for bit: what Node 26 (V8 14.6) answers. Other
     // engines, and newer V8 (LLVM libc, correctly rounded), may answer another last bit, so the proof checks the
@@ -410,45 +440,16 @@ export const proof = {
     },
     // The member functions without a callback: arrays and strings, each argument list against JavaScript's.
     readFunctions: () => {
-        /** @type {readonly unknown[]} */
-        const arrays = [[], [1, NaN, 'a', -0, null, undefined, [2, [3, [4]]], 'a', 0], [[], [[]], 'b']]
-        /** @type {readonly unknown[]} */
-        const strings = ['', 'abcab', 'a\u{1F600}b\uD800', '\uDC00\uD83D', '\uD800y', 'undefined1null']
-        /** Argument lists: none, an explicit `undefined`, every kind of position, and searches. @type {readonly (readonly unknown[])[]} */
-        const argLists = [
-            [], [undefined], [undefined, undefined], ['a'], ['b', 1], ['ab', -2], [NaN], [NaN, NaN], [1], [-1], [-2], [0, 2], [1, -1], [-Infinity], [Infinity],
-            [2, undefined], [undefined, 1], ['1', '3'], [1.5, 0], [-0], [0, -0], [1, 1, 'x', 'y'], [0, 0, 'z'], [-1, 9, 'w'], [3, Infinity], [9, -9],
-            [[1], [2, [3]]], [[3, [4]], 'x', null], [null], [null, 2], ['', 5], ['', -1], ['\uD800'], ['ab', 3], ['\u{1F600}', 1], [true], [{ toString: () => 'b' }, { valueOf: () => 1 }],
-        ]
-        /** @typedef {(o: unknown, args: readonly unknown[]) => unknown} Method */
-        /** @typedef {(o: any, args: readonly unknown[]) => unknown} Twin */
-        /** @type {readonly (readonly [Method, Twin, readonly unknown[]])[]} */
-        const table = [
-            [includesMethod, (o, xs) => o.includes(...xs), [...arrays, ...strings]],
-            [indexOfMethod, (o, xs) => o.indexOf(...xs), [...arrays, ...strings]],
-            [lastIndexOfMethod, (o, xs) => o.lastIndexOf(...xs), [...arrays, ...strings]],
-            [sliceMethod, (o, xs) => o.slice(...xs), [...arrays, ...strings]],
-            [concatMethod, (o, xs) => o.concat(...xs), [...arrays, ...strings]],
-            [joinMethod, (o, xs) => o.join(...xs), arrays],
-            [flatMethod, (o, xs) => o.flat(...xs), arrays],
-            [toReversedMethod, (o, xs) => o.toReversed(...xs), arrays],
-            [toSplicedMethod, (o, xs) => o.toSpliced(...xs), arrays],
-            [charAtMethod, (o, xs) => o.charAt(...xs), strings],
-            [codePointAtMethod, (o, xs) => o.codePointAt(...xs), strings],
-            [substringMethod, (o, xs) => o.substring(...xs), strings],
-            [startsWithMethod, (o, xs) => o.startsWith(...xs), strings],
-            [endsWithMethod, (o, xs) => o.endsWith(...xs), strings],
-        ]
-        for (const [method, twin, receivers] of table) {
+        for (const [method, twin, receivers] of reads) {
             for (const r of receivers) {
-                for (const xs of argLists) {
+                for (const xs of readArgLists) {
                     assertStructurallySame(method(r, xs), twin(r, xs), `${String(r)} ${String(xs)}`)
                 }
             }
         }
         // `with` inside the array, from either end
         for (const xs of [[0, 'x'], [-1], [8, 1], [-9], ['1', 2], [-0.5, 3], [NaN, 4]]) {
-            const r = /** @type {readonly unknown[]} */ (arrays[1])
+            const r = /** @type {readonly unknown[]} */ (readArrays[1])
             assertStructurallySame(withMethod(r, xs), r.with(Number(xs[0]), xs[1]))
         }
         // an object's own member is called, with the arguments as passed
@@ -456,7 +457,7 @@ export const proof = {
             includes: all, indexOf: all, lastIndexOf: all, slice: all, concat: all, join: all, flat: all, with: all, toReversed: all, toSpliced: all,
             charAt: all, codePointAt: all, substring: all, startsWith: all, endsWith: all,
         })
-        for (const [method] of table) {
+        for (const [method] of reads) {
             assertStructurallySame(method(own, [1, undefined]), [1, undefined])
         }
         assertStructurallySame(withMethod(own, []), [])
