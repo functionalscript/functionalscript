@@ -59,6 +59,9 @@ const stringy = v => typeof toPrimitive(v, false) === 'string'
 /** Whether one of two values is a bigint and the other is not. @type {(x: unknown, y: unknown) => boolean} */
 const mixed = (x, y) => (typeof x === 'bigint') !== (typeof y === 'bigint')
 
+/** Each argument as passed: the own member a method's call of an object reaches. @type {(...xs: readonly unknown[]) => unknown} */
+const all = (...xs) => xs
+
 /** Receivers of every kind but the nullish ones, for the member read. */
 const receivers = /** @type {readonly unknown[]} */ (['ab', '', '\u{1F600}', [10, 20], [], { a: 1, 0: 'z', '1.5': 'f', length: 3, '1e+21': 'e' }, {}, f, 5, true, 1n])
 
@@ -393,8 +396,6 @@ export const proof = {
             }
         }
         // an object's own member is called, with the arguments as passed
-        /** @type {(...xs: readonly unknown[]) => unknown} */
-        const all = (...xs) => xs
         const own = /** @type {const} */ ({ map: all, flatMap: all, some: all, find: all, findIndex: all, findLast: all, findLastIndex: all, reduce: all, reduceRight: all })
         for (const [method, name] of /** @type {const} */ ([
             [mapMethod, 'map'], [flatMapMethod, 'flatMap'], [someMethod, 'some'], [findMethod, 'find'], [findIndexMethod, 'findIndex'],
