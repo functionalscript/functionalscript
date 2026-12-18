@@ -2161,7 +2161,7 @@ export const endsWithMethod = (o, args) => {
  *
  * @type {number}
  */
-const longestString = 4_294_967_295
+const longestString = 0xffff_ffff
 
 /**
  * The positions of the string `t` in the string `s` from `from` on, each
@@ -2373,7 +2373,7 @@ export const repeatMethod = (o, args) => {
  */
 const padded = (s, args, start) => {
     const p = positionOf(args, 0)
-    const target = p > 9_007_199_254_740_991 ? 9_007_199_254_740_991 : p
+    const target = p > 0x1f_ffff_ffff_ffff ? 0x1f_ffff_ffff_ffff : p
     const n = length(s)
     if (target <= n) { return s }
     const x = argumentOf(args, 1)
