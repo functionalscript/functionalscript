@@ -11,7 +11,8 @@
  * @import { Result } from '../../../types/result/types.ts'
  * @import { BindingId, Block, Entry, Exit, Item, Loop, Statement, Value } from '../../../js/ast/types.ts'
  * @import { ArmOf, LoopParamOf, Term, Type } from '../../types.ts'
- * @import { _FirstCast, _LowerBlock, _LowerStatement, _LowerValue, _Meaning, _Part, _Scope, _Tail } from '../types.ts'
+ * @import { AstImport } from '../../../compiler/ast/types.ts'
+ * @import { _FirstCast, _Global, _Import, _LowerBlock, _LowerStatement, _LowerValue, _Meaning, _Part, _Scope, _Tail } from '../types.ts'
  */
 
 import { assertNotNullish } from '../../../asserts/module.f.js'
@@ -904,4 +905,94 @@ export const outlinedCall = (scope, name, xs, body) => {
     const { params } = assertNotNullish(scope.ir.functions.find(([k]) => k === name))[1]
     const typed = okList(ys.map(y => typeOf(scope.ir)(y)))
     return ys.length === params.length && typed[0] === 'ok' && typed[1].every(isAny) ? call('self', name, ys) : null
+}
+
+/**
+ * The slot of import `i` that a value reads from the arguments of the
+ * module, `['.', ['ref', args], i]`, where `args` is the module's one free
+ * binding or a definition of it, or `null` where it reads none.
+ *
+ * @type {(args: (b: BindingId) => boolean, v: Value) => number | null}
+ */
+const slotIn = (args, v) => {
+    if (!(v instanceof Array) || v[0] !== '.' || v.length !== 3 || typeof v[2] !== 'number') { return null }
+    const from = v[1]
+    return from instanceof Array && from[0] === 'ref' && args(from[1]) ? v[2] : null
+}
+
+/**
+ * Import `i`'s export `name`, as FAST reads it from the arguments of the
+ * module: `['.', slot, name]`, where `slotOf` reads `i` from the slot. What
+ * `source` makes of an export of a module of the runtime, the L0 view, L1's
+ * native rows or L1's error table; any other import is refused. `null`
+ * where `v` reads no import.
+ *
+ * @type {(source: (specifier: string, name: string) => _Import | null, imports: readonly AstImport[], slotOf: (v: Value) => number | null, v: Value) => _Import | null}
+ */
+const imported = (source, imports, slotOf, v) => {
+    if (!(v instanceof Array) || v[0] !== '.' || v.length !== 3 || typeof v[2] !== 'string') { return null }
+    const i = slotOf(v[1])
+    if (i === null) { return null }
+    const m = imports[Number(i)]
+    const origin = m === undefined || m.json ? null : source(m.specifier, v[2])
+    return m === undefined ? ['refused', `no import ${i}`]
+        : origin === null ? ['refused', `an import of ${m.specifier} is not in this slice`]
+        : origin
+}
+
+/**
+ * A statement of a module, and before it the statements of the blocks that
+ * the normalization puts around the value that it defines, which define
+ * bindings of the module too.
+ *
+ * @type {(s: Statement) => readonly Statement[]}
+ */
+const flat = s => {
+    if (s[0] !== 'define') { return [s] }
+    const [, b, v, kind] = s
+    const [around, w] = unwrapped(v)
+    return [...around.flatMap(flat), ['define', b, w, kind]]
+}
+
+/**
+ * What each binding that the module's statements define stands for, those
+ * of the blocks around a definition's value among them, in their order,
+ * and the import that a value reads. A binding that no statement defines
+ * holds the module's imports, and so does a definition that only names it
+ * or a slot of it; a definition that reads an import from one of them is
+ * that import, one that `special` answers (a static that is an operator
+ * of the IR, or one that L1 binds) is that, and any other is a constant.
+ *
+ * @type {(source: (specifier: string, name: string) => _Import | null, imports: readonly AstImport[], statements: readonly Statement[], special: (v: Value) => _Global | null) => readonly [readonly (readonly [BindingId, _Global])[], (v: Value) => _Import | null]}
+ */
+export const globals = (source, imports, wrapped, special) => {
+    const statements = wrapped.flatMap(flat)
+    /** @type {(s: Statement) => readonly BindingId[]} */
+    const results = s => s[0] === 'define' ? [s[1]] : s[0] === 'loop' ? s[1].results : s[1]
+    const defined = statements.flatMap(results)
+    const aliases = statements.flatMap(s => s[0] === 'define' && s[2] instanceof Array && s[2][0] === 'ref' && !defined.includes(s[2][1]) ? [s[1]] : [])
+    /** @type {(b: BindingId) => boolean} */
+    const args = b => aliases.includes(b) || !defined.includes(b)
+    const slots = statements.flatMap(s => {
+        const i = s[0] === 'define' ? slotIn(args, s[2]) : null
+        return i === null ? [] : [/** @type {const} */ ([s[1], i])]
+    })
+    /** The slot that a value reads: itself, or a binding that a definition of one defines. @type {(v: Value) => number | null} */
+    const slotOf = v => {
+        const slot = v instanceof Array && v[0] === 'ref' ? slots.find(([b]) => b === v[1]) : undefined
+        return slot === undefined ? slotIn(args, v) : slot[1]
+    }
+    /** @type {(v: Value) => _Import | null} */
+    const importOf = v => imported(source, imports, slotOf, v)
+    const bindings = statements.flatMap(s => {
+        const op = s[0] === 'define' ? special(s[2]) : null
+        /** @type {_Global} */
+        const g = s[0] !== 'define' ? ['refused', `a module statement of the kind ${s[0]} is not in this slice`]
+            : s[3] === 'lazy' ? ['refused', 'a lazy definition is not in this slice']
+            : s[2] instanceof Array && s[2][0] === 'function' ? ['function', s[2][1]]
+            : aliases.includes(s[1]) || slots.some(([b]) => b === s[1]) ? ['args']
+            : op ?? importOf(s[2]) ?? ['constant', s[2]]
+        return results(s).map(b => /** @type {const} */ ([b, g]))
+    })
+    return [bindings, importOf]
 }
