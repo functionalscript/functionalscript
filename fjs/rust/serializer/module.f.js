@@ -1428,7 +1428,7 @@ const children = task => {
     }
 }
 
-/** How many locals one part of a module initializer declares at most. */
+/** How many locals one part of a module initializer declares at most. @type {number} */
 const partSize = 64
 
 /**

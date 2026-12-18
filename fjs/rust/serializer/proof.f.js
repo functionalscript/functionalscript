@@ -48,6 +48,12 @@ const captureReader = (values, first = 0x100) => {
     }]
 }
 
+/** Statements with a throw that ends a block of them, spelled `return Any::throw(..);`. @type {(condition: Value, value: number) => Block} */
+const throwing = (condition, value) => ({ statements: [['if', condition, { statements: [], exit: ['throw', value] }, yielding([])]], exit: ['yield', [2]] })
+
+/** `count` locals that each hold a number, numbered from `first`. @type {(first: BindingId, count: number) => Block['statements']} */
+const numbers = (first, count) => generate(count, i => ['define', first + i, i])
+
 /** @type {(statements: Block['statements'], end: Value) => string} */
 const print = (statements, end) => {
     /** @type {Block} */
@@ -819,17 +825,13 @@ export const proof = {
      * statements stays as it is.
      */
     aLongInitializerIsCutIntoParts: () => {
-        const group = [x, y]
+        const group = /** @type {const} */ ([x, y])
         /** @type {(peer: BindingId) => Value} */
         const member = peer => ['function', { ...fn, target: { ...fn.target, member: peer === y ? 0 : 1 }, group, parameters: [], rest: null, self: null,
             captures: [{ binding: rest, value: ['ref', rest] }, { binding: peer, value: ['ref', peer] }],
             body: yielding([['array', [['ref', peer], ['ref', rest]]]]),
         }]
         const [made, held, constant, alias, both, late, single, calm, thrower, leaving] = /** @type {const} */ ([16, 17, 18, 19, 20, 21, 22, 23, 24, 25])
-        /** A throw that ends a block of statements: `return Any::throw(..);`. @type {(condition: Value, value: number) => Block} */
-        const throwing = (condition, value) => ({ statements: [['if', condition, { statements: [], exit: ['throw', value] }, yielding([])]], exit: ['yield', [2]] })
-        /** @type {(first: BindingId, count: number) => Block['statements']} */
-        const numbers = (first, count) => generate(count, i => ['define', first + i, i])
         /** @type {(filler: number) => Block['statements']} */
         const statements = filler => [
             ['define', made, ['+', 1]],
