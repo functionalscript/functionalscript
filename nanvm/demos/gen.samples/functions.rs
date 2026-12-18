@@ -2,18 +2,18 @@
 
 use nanvm_lib::vm::unstable::f64_any;
 use nanvm_lib::vm::{
-    Any, Function, Index, Object, StaticAny, StaticFunction, StaticObject, StaticString, ToAny,
-    ToArray, Values, ascii,
+    Any, Index, Object, StaticAny, StaticFunction, StaticObject, StaticString, ToAny, ToArray,
+    Values, ViewFunction, ascii,
 };
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn module() -> Any {
-    static LITERAL_0: StaticString = ascii("default");
-    static LITERAL_1: StaticString = ascii("(...$0)=>[$0.length,$0[0]*10]");
+    static LITERAL_0: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
+    static LITERAL_1: StaticString = { static UNITS: [u8; 29] = *b"(...$0)=>[$0.length,$0[0]*10]"; ascii(&UNITS) };
     use nanvm_lib::vm::known_strings::LENGTH as LITERAL_2;
-    { static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_5(_self: &Function, _args: Values<'_>) -> Any {
+    { static VALUE: StaticObject<1> = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_5(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
         let _b218: Any = Any::rest(_args, 0).to_any();
         [_b218.view().dot(Index::String(&LITERAL_2)).to_any(), _b218.view().dot(Index::Element(0)).to_any() * f64_any(0x4024000000000000)].to_array().to_any()
-    } fjs_5 }, length: 0, text: Some(&LITERAL_1) }; StaticObject(&[(&LITERAL_0, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }
+    } fjs_5 }, length: 0, text: Some(&LITERAL_1) }; StaticObject::new([(&LITERAL_0, StaticAny::function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }
 }

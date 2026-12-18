@@ -24,8 +24,8 @@ pub enum Numeric {
 impl From<Numeric> for Any {
     fn from(value: Numeric) -> Self {
         match value {
-            Numeric::Number(value) => Any::Number(value),
-            Numeric::BigInt(value) => Any::BigInt(value),
+            Numeric::Number(value) => value.into(),
+            Numeric::BigInt(value) => value.into(),
         }
     }
 }

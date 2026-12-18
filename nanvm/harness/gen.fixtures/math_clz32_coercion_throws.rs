@@ -2,24 +2,24 @@
 
 use nanvm_lib::vm::{
     Any, Function, Object, StaticAny, StaticFunction, StaticObject, StaticString, String, ToAny,
-    ToObject, Values, ascii,
+    ToObject, Values, ViewFunction, ascii,
 };
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 #[allow(unused_variables)]
 pub fn module() -> Any {
-    static LITERAL_0: StaticString = ascii("function clz32() { [native code] }");
+    static LITERAL_0: StaticString = { static UNITS: [u8; 34] = *b"function clz32() { [native code] }"; ascii(&UNITS) };
     let (runtime, builtin_math_clz32) = {
-        ({ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() }, Function::function_with_text({ fn math_clz32(_self: &Function, _args: Values<'_>) -> Any { Any::argument(_args, 0).to_number().clz32().to_any() } math_clz32 }, 1, [], Some(String::from_static(&LITERAL_0))).to_any(),)
+        ({ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }, Function::function_with_text({ fn math_clz32(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::argument(_args, 0).to_number().clz32().to_any() } math_clz32 }, 1, [], Some(String::from_static(&LITERAL_0))).to_any(),)
     };
-    static LITERAL_1: StaticString = ascii("default");
+    static LITERAL_1: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
     use nanvm_lib::vm::known_strings::VALUE_OF as LITERAL_2;
-    static LITERAL_3: StaticString = ascii("()=>{throw \"clz32 conversion\";}");
-    static LITERAL_4: StaticString = ascii("clz32 conversion");
+    static LITERAL_3: StaticString = { static UNITS: [u8; 31] = *b"()=>{throw \"clz32 conversion\";}"; ascii(&UNITS) };
+    static LITERAL_4: StaticString = { static UNITS: [u8; 16] = *b"clz32 conversion"; ascii(&UNITS) };
     use nanvm_lib::vm::known_strings::TO_STRING as LITERAL_5;
-    static LITERAL_6: StaticString = ascii("()=>\"4\"");
-    static LITERAL_7: StaticString = ascii("4");
+    static LITERAL_6: StaticString = { static UNITS: [u8; 7] = *b"()=>\"4\""; ascii(&UNITS) };
+    static LITERAL_7: StaticString = { static UNITS: [u8; 1] = *b"4"; ascii(&UNITS) };
     let _b0: Any = builtin_math_clz32.clone();
-    [(String::from_static(&LITERAL_1), Any::call_refs(&_b0.clone(), &[&{ static VALUE: StaticObject = { static ITEM_1: StaticFunction = StaticFunction { code: { fn fjs_3(_self: &Function, _args: Values<'_>) -> Any { String::from_static(&LITERAL_7).to_any() } fjs_3 }, length: 0, text: Some(&LITERAL_6) }; static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_2(_self: &Function, _args: Values<'_>) -> Any { Any::throw(String::from_static(&LITERAL_4).to_any()) } fjs_2 }, length: 0, text: Some(&LITERAL_3) }; StaticObject(&[(&LITERAL_2, StaticAny::Function(&ITEM_0)), (&LITERAL_5, StaticAny::Function(&ITEM_1))]) }; Object::from_static(&VALUE).to_any() }]))].to_object().to_any()
+    [(String::from_static(&LITERAL_1), _b0.clone().view().call_args(Values::new(&[({ static VALUE: StaticObject<2> = { static ITEM_1: StaticFunction = StaticFunction { code: { fn fjs_3(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { String::from_static(&LITERAL_7).to_any() } fjs_3 }, length: 0, text: Some(&LITERAL_6) }; static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_2(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::throw(String::from_static(&LITERAL_4).to_any()) } fjs_2 }, length: 0, text: Some(&LITERAL_3) }; StaticObject::new([(&LITERAL_2, StaticAny::function(&ITEM_0)), (&LITERAL_5, StaticAny::function(&ITEM_1))]) }; Object::from_static(&VALUE).to_any() }).view()])))].to_object().to_any()
 }

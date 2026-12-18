@@ -7,32 +7,32 @@ use nanvm_lib::vm::{
 };
 
 const fn utf16(units: &'static [u16]) -> StaticString {
-    // SAFETY: this generated program declares one descriptor for each literal value.
+    // SAFETY: this generated program declares one constant for each literal value.
     unsafe { nanvm_lib::vm::utf16(units) }
 }
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn module() -> Any {
-    static LITERAL_0: StaticString = ascii("actual");
-    static LITERAL_1: StaticString = ascii("default");
-    static LITERAL_2: StaticString = ascii("a");
-    static LITERAL_3: StaticString = ascii("b");
-    static LITERAL_4: StaticString = ascii("c");
-    static LITERAL_5: StaticString = ascii("p");
-    static LITERAL_6: StaticString = ascii("z");
-    static LITERAL_7: StaticString = utf16(&[97, 55357, 56832]);
-    static LITERAL_8: StaticString = ascii("expected");
+    static LITERAL_0: StaticString = { static UNITS: [u8; 6] = *b"actual"; ascii(&UNITS) };
+    static LITERAL_1: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
+    static LITERAL_2: StaticString = { static UNITS: [u8; 1] = *b"a"; ascii(&UNITS) };
+    static LITERAL_3: StaticString = { static UNITS: [u8; 1] = *b"b"; ascii(&UNITS) };
+    static LITERAL_4: StaticString = { static UNITS: [u8; 1] = *b"c"; ascii(&UNITS) };
+    static LITERAL_5: StaticString = { static UNITS: [u8; 1] = *b"p"; ascii(&UNITS) };
+    static LITERAL_6: StaticString = { static UNITS: [u8; 1] = *b"z"; ascii(&UNITS) };
+    static LITERAL_7: StaticString = { static UNITS: [u16; 3] = [97, 55357, 56832]; utf16(&UNITS) };
+    static LITERAL_8: StaticString = { static UNITS: [u8; 8] = *b"expected"; ascii(&UNITS) };
     use nanvm_lib::vm::known_strings::ZERO as LITERAL_9;
-    static LITERAL_10: StaticString = ascii("1");
-    static LITERAL_11: StaticString = utf16(&[55357]);
-    static LITERAL_12: StaticString = ascii("2");
-    static LITERAL_13: StaticString = utf16(&[56832]);
+    static LITERAL_10: StaticString = { static UNITS: [u8; 1] = *b"1"; ascii(&UNITS) };
+    static LITERAL_11: StaticString = { static UNITS: [u16; 1] = [55357]; utf16(&UNITS) };
+    static LITERAL_12: StaticString = { static UNITS: [u8; 1] = *b"2"; ascii(&UNITS) };
+    static LITERAL_13: StaticString = { static UNITS: [u16; 1] = [56832]; utf16(&UNITS) };
     [(String::from_static(&LITERAL_0), [(String::from_static(&LITERAL_1), {
-        static OBJECT_0: StaticObject = StaticObject(&[(&LITERAL_2, StaticAny::Number(f64::from_bits(0x3ff0000000000000))), (&LITERAL_3, StaticAny::Number(f64::from_bits(0x4000000000000000)))]);
+        static OBJECT_0: StaticObject<2> = StaticObject::new([(&LITERAL_2, StaticAny::number(f64::from_bits(0x3ff0000000000000))), (&LITERAL_3, StaticAny::number(f64::from_bits(0x4000000000000000)))]);
         let _b0: Any = Object::from_static(&OBJECT_0).to_any();
-        [spread_object([spread_entries(_b0.clone()), property_item(String::from_static(&LITERAL_4), f64_any(0x4008000000000000))]), spread_object([property_item(String::from_static(&LITERAL_3), f64_any(0x0)), spread_entries(_b0.clone())]), spread_object([spread_entries(_b0.clone()), property_item(String::from_static(&LITERAL_2), f64_any(0x0))]), spread_object([spread_entries({ static VALUE: StaticArray = StaticArray(&[StaticAny::String(&LITERAL_5)]); Array::from_static(&VALUE).to_any() }), property_item(String::from_static(&LITERAL_6), f64_any(0x0))]), spread_object([spread_entries(String::from_static(&LITERAL_7).to_any())]), spread_object([spread_entries(Nullish::Null.to_any())])].to_array().to_any()
-    })].to_object().to_any()), (String::from_static(&LITERAL_8), { static VALUE: StaticArray = { static ITEM_0: StaticObject = StaticObject(&[(&LITERAL_2, StaticAny::Number(f64::from_bits(0x3ff0000000000000))), (&LITERAL_3, StaticAny::Number(f64::from_bits(0x4000000000000000))), (&LITERAL_4, StaticAny::Number(f64::from_bits(0x4008000000000000)))]); static ITEM_1: StaticObject = StaticObject(&[(&LITERAL_3, StaticAny::Number(f64::from_bits(0x4000000000000000))), (&LITERAL_2, StaticAny::Number(f64::from_bits(0x3ff0000000000000)))]); static ITEM_2: StaticObject = StaticObject(&[(&LITERAL_2, StaticAny::Number(f64::from_bits(0x0))), (&LITERAL_3, StaticAny::Number(f64::from_bits(0x4000000000000000)))]); static ITEM_3: StaticObject = StaticObject(&[(&LITERAL_9, StaticAny::String(&LITERAL_5)), (&LITERAL_6, StaticAny::Number(f64::from_bits(0x0)))]); static ITEM_4: StaticObject = StaticObject(&[(&LITERAL_9, StaticAny::String(&LITERAL_2)), (&LITERAL_10, StaticAny::String(&LITERAL_11)), (&LITERAL_12, StaticAny::String(&LITERAL_13))]); static ITEM_5: StaticObject = StaticObject(&[]); StaticArray(&[StaticAny::Object(&ITEM_0), StaticAny::Object(&ITEM_1), StaticAny::Object(&ITEM_2), StaticAny::Object(&ITEM_3), StaticAny::Object(&ITEM_4), StaticAny::Object(&ITEM_5)]) }; Array::from_static(&VALUE).to_any() })].to_object().to_any()
+        [spread_object([spread_entries(_b0.clone()), property_item(String::from_static(&LITERAL_4), f64_any(0x4008000000000000))]), spread_object([property_item(String::from_static(&LITERAL_3), f64_any(0x0)), spread_entries(_b0.clone())]), spread_object([spread_entries(_b0.clone()), property_item(String::from_static(&LITERAL_2), f64_any(0x0))]), spread_object([spread_entries({ static VALUE: StaticArray<1> = StaticArray::new([StaticAny::string(&LITERAL_5)]); Array::from_static(&VALUE).to_any() }), property_item(String::from_static(&LITERAL_6), f64_any(0x0))]), spread_object([spread_entries(String::from_static(&LITERAL_7).to_any())]), spread_object([spread_entries(Nullish::Null.to_any())])].to_array().to_any()
+    })].to_object().to_any()), (String::from_static(&LITERAL_8), { static VALUE: StaticArray<6> = { static ITEM_0: StaticObject<3> = StaticObject::new([(&LITERAL_2, StaticAny::number(f64::from_bits(0x3ff0000000000000))), (&LITERAL_3, StaticAny::number(f64::from_bits(0x4000000000000000))), (&LITERAL_4, StaticAny::number(f64::from_bits(0x4008000000000000)))]); static ITEM_1: StaticObject<2> = StaticObject::new([(&LITERAL_3, StaticAny::number(f64::from_bits(0x4000000000000000))), (&LITERAL_2, StaticAny::number(f64::from_bits(0x3ff0000000000000)))]); static ITEM_2: StaticObject<2> = StaticObject::new([(&LITERAL_2, StaticAny::number(f64::from_bits(0x0))), (&LITERAL_3, StaticAny::number(f64::from_bits(0x4000000000000000)))]); static ITEM_3: StaticObject<2> = StaticObject::new([(&LITERAL_9, StaticAny::string(&LITERAL_5)), (&LITERAL_6, StaticAny::number(f64::from_bits(0x0)))]); static ITEM_4: StaticObject<3> = StaticObject::new([(&LITERAL_9, StaticAny::string(&LITERAL_2)), (&LITERAL_10, StaticAny::string(&LITERAL_11)), (&LITERAL_12, StaticAny::string(&LITERAL_13))]); static ITEM_5: StaticObject<0> = StaticObject::new([]); StaticArray::new([StaticAny::object(&ITEM_0), StaticAny::object(&ITEM_1), StaticAny::object(&ITEM_2), StaticAny::object(&ITEM_3), StaticAny::object(&ITEM_4), StaticAny::object(&ITEM_5)]) }; Array::from_static(&VALUE).to_any() })].to_object().to_any()
 }
 
 #[rustfmt::skip]

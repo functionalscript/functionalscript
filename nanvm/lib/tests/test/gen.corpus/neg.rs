@@ -5,11 +5,11 @@ use nanvm_lib::sign::Sign;
 use nanvm_lib::vm::unstable::{bigint_any, f64_any};
 use nanvm_lib::vm::{
     Array, BigInt, Function, Nullish, Object, StaticAny, StaticArray, StaticBigInt, StaticFunction,
-    StaticObject, StaticString, String, ToAny, Values, ascii,
+    StaticObject, StaticString, String, ToAny, Values, ViewFunction, ascii,
 };
 
 const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
-    // SAFETY: this generated program declares one descriptor for each literal value.
+    // SAFETY: this generated program declares one constant for each literal value.
     unsafe { nanvm_lib::vm::bigint(sign, words) }
 }
 
@@ -30,46 +30,46 @@ pub fn run() {
     check("stringEmpty", || { <Any as core::ops::Neg>::neg(String::from_static(&LITERAL_0).to_any()) }, f64_any(0x8000000000000000));
     use nanvm_lib::vm::known_strings::ZERO as LITERAL_1;
     check("stringZero", || { <Any as core::ops::Neg>::neg(String::from_static(&LITERAL_1).to_any()) }, f64_any(0x8000000000000000));
-    static LITERAL_2: StaticString = ascii("2.3");
+    static LITERAL_2: StaticString = { static UNITS: [u8; 3] = *b"2.3"; ascii(&UNITS) };
     check("stringNumber", || { <Any as core::ops::Neg>::neg(String::from_static(&LITERAL_2).to_any()) }, f64_any(0xc002666666666666));
-    static LITERAL_3: StaticString = ascii("2.3e2");
+    static LITERAL_3: StaticString = { static UNITS: [u8; 5] = *b"2.3e2"; ascii(&UNITS) };
     check("stringExponent", || { <Any as core::ops::Neg>::neg(String::from_static(&LITERAL_3).to_any()) }, f64_any(0xc06cc00000000000));
-    static LITERAL_4: StaticString = ascii("a");
+    static LITERAL_4: StaticString = { static UNITS: [u8; 1] = *b"a"; ascii(&UNITS) };
     check("stringNotANumber", || { <Any as core::ops::Neg>::neg(String::from_static(&LITERAL_4).to_any()) }, f64_any(0x7ff8000000000000));
-    check("arrayEmpty", || { <Any as core::ops::Neg>::neg({ static VALUE: StaticArray = StaticArray(&[]); Array::from_static(&VALUE).to_any() }) }, f64_any(0x8000000000000000));
-    check("arrayNumber", || { <Any as core::ops::Neg>::neg({ static VALUE: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x4002666666666666))]); Array::from_static(&VALUE).to_any() }) }, f64_any(0xc002666666666666));
-    check("arrayNegativeNumber", || { <Any as core::ops::Neg>::neg({ static VALUE: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0xbfd3333333333333))]); Array::from_static(&VALUE).to_any() }) }, f64_any(0x3fd3333333333333));
-    static LITERAL_5: StaticString = ascii("-2.3");
-    check("arrayString", || { <Any as core::ops::Neg>::neg({ static VALUE: StaticArray = StaticArray(&[StaticAny::String(&LITERAL_5)]); Array::from_static(&VALUE).to_any() }) }, f64_any(0x4002666666666666));
-    static LITERAL_6: StaticString = ascii("0.3");
-    check("arrayPositiveString", || { <Any as core::ops::Neg>::neg({ static VALUE: StaticArray = StaticArray(&[StaticAny::String(&LITERAL_6)]); Array::from_static(&VALUE).to_any() }) }, f64_any(0xbfd3333333333333));
-    check("arrayNull", || { <Any as core::ops::Neg>::neg({ static VALUE: StaticArray = StaticArray(&[StaticAny::Nullish(Nullish::Null)]); Array::from_static(&VALUE).to_any() }) }, f64_any(0x8000000000000000));
-    check("arrayPair", || { <Any as core::ops::Neg>::neg({ static VALUE: StaticArray = StaticArray(&[StaticAny::Nullish(Nullish::Null), StaticAny::Nullish(Nullish::Null)]); Array::from_static(&VALUE).to_any() }) }, f64_any(0x7ff8000000000000));
-    check("objectEmpty", || { <Any as core::ops::Neg>::neg({ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() }) }, f64_any(0x7ff8000000000000));
+    check("arrayEmpty", || { <Any as core::ops::Neg>::neg({ static VALUE: StaticArray<0> = StaticArray::new([]); Array::from_static(&VALUE).to_any() }) }, f64_any(0x8000000000000000));
+    check("arrayNumber", || { <Any as core::ops::Neg>::neg({ static VALUE: StaticArray<1> = StaticArray::new([StaticAny::number(f64::from_bits(0x4002666666666666))]); Array::from_static(&VALUE).to_any() }) }, f64_any(0xc002666666666666));
+    check("arrayNegativeNumber", || { <Any as core::ops::Neg>::neg({ static VALUE: StaticArray<1> = StaticArray::new([StaticAny::number(f64::from_bits(0xbfd3333333333333))]); Array::from_static(&VALUE).to_any() }) }, f64_any(0x3fd3333333333333));
+    static LITERAL_5: StaticString = { static UNITS: [u8; 4] = *b"-2.3"; ascii(&UNITS) };
+    check("arrayString", || { <Any as core::ops::Neg>::neg({ static VALUE: StaticArray<1> = StaticArray::new([StaticAny::string(&LITERAL_5)]); Array::from_static(&VALUE).to_any() }) }, f64_any(0x4002666666666666));
+    static LITERAL_6: StaticString = { static UNITS: [u8; 3] = *b"0.3"; ascii(&UNITS) };
+    check("arrayPositiveString", || { <Any as core::ops::Neg>::neg({ static VALUE: StaticArray<1> = StaticArray::new([StaticAny::string(&LITERAL_6)]); Array::from_static(&VALUE).to_any() }) }, f64_any(0xbfd3333333333333));
+    check("arrayNull", || { <Any as core::ops::Neg>::neg({ static VALUE: StaticArray<1> = StaticArray::new([StaticAny::nullish(Nullish::Null)]); Array::from_static(&VALUE).to_any() }) }, f64_any(0x8000000000000000));
+    check("arrayPair", || { <Any as core::ops::Neg>::neg({ static VALUE: StaticArray<2> = StaticArray::new([StaticAny::nullish(Nullish::Null), StaticAny::nullish(Nullish::Null)]); Array::from_static(&VALUE).to_any() }) }, f64_any(0x7ff8000000000000));
+    check("objectEmpty", || { <Any as core::ops::Neg>::neg({ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }) }, f64_any(0x7ff8000000000000));
     use nanvm_lib::vm::known_strings::VALUE_OF as LITERAL_7;
-    static LITERAL_8: StaticString = ascii("()=>undefined");
-    check("objectOwnValueOf", || { <Any as core::ops::Neg>::neg({ static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Any { Nullish::Undefined.to_any() } fjs_1 }, length: 0, text: Some(&LITERAL_8) }; StaticObject(&[(&LITERAL_7, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }) }, f64_any(0x7ff8000000000000));
-    static LITERAL_9: StaticString = ascii("()=>2.3");
-    check("objectOwnValueOfNumber", || { <Any as core::ops::Neg>::neg({ static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_0(_self: &Function, _args: Values<'_>) -> Any { f64_any(0x4002666666666666) } fjs_0 }, length: 0, text: Some(&LITERAL_9) }; StaticObject(&[(&LITERAL_7, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }) }, f64_any(0xc002666666666666));
+    static LITERAL_8: StaticString = { static UNITS: [u8; 13] = *b"()=>undefined"; ascii(&UNITS) };
+    check("objectOwnValueOf", || { <Any as core::ops::Neg>::neg({ static VALUE: StaticObject<1> = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_1(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Nullish::Undefined.to_any() } fjs_1 }, length: 0, text: Some(&LITERAL_8) }; StaticObject::new([(&LITERAL_7, StaticAny::function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }) }, f64_any(0x7ff8000000000000));
+    static LITERAL_9: StaticString = { static UNITS: [u8; 7] = *b"()=>2.3"; ascii(&UNITS) };
+    check("objectOwnValueOfNumber", || { <Any as core::ops::Neg>::neg({ static VALUE: StaticObject<1> = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_0(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { f64_any(0x4002666666666666) } fjs_0 }, length: 0, text: Some(&LITERAL_9) }; StaticObject::new([(&LITERAL_7, StaticAny::function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }) }, f64_any(0xc002666666666666));
     use nanvm_lib::vm::known_strings::TO_STRING as LITERAL_10;
-    static LITERAL_11: StaticString = ascii("()=>\"2.3\"");
-    check("objectOwnToString", || { <Any as core::ops::Neg>::neg({ static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_0(_self: &Function, _args: Values<'_>) -> Any { String::from_static(&LITERAL_2).to_any() } fjs_0 }, length: 0, text: Some(&LITERAL_11) }; StaticObject(&[(&LITERAL_10, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }) }, f64_any(0xc002666666666666));
-    static LITERAL_12: StaticString = ascii("()=>1");
-    static LITERAL_13: StaticString = ascii("()=>\"2\"");
-    static LITERAL_14: StaticString = ascii("2");
-    check("objectOwnBoth", || { <Any as core::ops::Neg>::neg({ static VALUE: StaticObject = { static ITEM_1: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Any { String::from_static(&LITERAL_14).to_any() } fjs_1 }, length: 0, text: Some(&LITERAL_13) }; static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_0(_self: &Function, _args: Values<'_>) -> Any { f64_any(0x3ff0000000000000) } fjs_0 }, length: 0, text: Some(&LITERAL_12) }; StaticObject(&[(&LITERAL_7, StaticAny::Function(&ITEM_0)), (&LITERAL_10, StaticAny::Function(&ITEM_1))]) }; Object::from_static(&VALUE).to_any() }) }, f64_any(0xbff0000000000000));
-    static LITERAL_15: StaticString = ascii("x");
-    check("objectOwnValueOfNotAFunction", || { <Any as core::ops::Neg>::neg({ static VALUE: StaticObject = StaticObject(&[(&LITERAL_7, StaticAny::String(&LITERAL_15))]); Object::from_static(&VALUE).to_any() }) }, f64_any(0x7ff8000000000000));
-    static LITERAL_16: StaticString = ascii("()=>{return {};}");
-    check("objectOwnValueOfNotPrimitive", || { <Any as core::ops::Neg>::neg({ static VALUE: StaticObject = { static ITEM_1: StaticFunction = StaticFunction { code: { fn fjs_2(_self: &Function, _args: Values<'_>) -> Any { String::from_static(&LITERAL_14).to_any() } fjs_2 }, length: 0, text: Some(&LITERAL_13) }; static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Any { Object::default().to_any() } fjs_1 }, length: 0, text: Some(&LITERAL_16) }; StaticObject(&[(&LITERAL_7, StaticAny::Function(&ITEM_0)), (&LITERAL_10, StaticAny::Function(&ITEM_1))]) }; Object::from_static(&VALUE).to_any() }) }, f64_any(0xc000000000000000));
-    static LITERAL_17: StaticString = ascii("()=>[]");
-    check_throws("objectOwnNoPrimitive", || { <Any as core::ops::Neg>::neg({ static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Any { Array::default().to_any() } fjs_1 }, length: 0, text: Some(&LITERAL_17) }; StaticObject(&[(&LITERAL_10, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }) });
-    static LITERAL_18: StaticString = ascii("()=>1n/0n");
-    static LITERAL_19: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000001]);
-    static LITERAL_20: StaticBigInt = bigint(Sign::Positive, &[]);
-    check_throws("objectOwnValueOfThrows", || { <Any as core::ops::Neg>::neg({ static VALUE: StaticObject = { static ITEM_1: StaticFunction = StaticFunction { code: { fn fjs_2(_self: &Function, _args: Values<'_>) -> Any { String::from_static(&LITERAL_14).to_any() } fjs_2 }, length: 0, text: Some(&LITERAL_13) }; static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Any { BigInt::from_static(&LITERAL_19).to_any() / BigInt::from_static(&LITERAL_20).to_any() } fjs_1 }, length: 0, text: Some(&LITERAL_18) }; StaticObject(&[(&LITERAL_7, StaticAny::Function(&ITEM_0)), (&LITERAL_10, StaticAny::Function(&ITEM_1))]) }; Object::from_static(&VALUE).to_any() }) });
-    check("function", || { <Any as core::ops::Neg>::neg({ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Any { Nullish::Undefined.to_any() } fjs_1 }, length: 0, text: Some(&LITERAL_8) }; Function::from_static(&VALUE).to_any() }) }, f64_any(0x7ff8000000000000));
+    static LITERAL_11: StaticString = { static UNITS: [u8; 9] = *b"()=>\"2.3\""; ascii(&UNITS) };
+    check("objectOwnToString", || { <Any as core::ops::Neg>::neg({ static VALUE: StaticObject<1> = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_0(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { String::from_static(&LITERAL_2).to_any() } fjs_0 }, length: 0, text: Some(&LITERAL_11) }; StaticObject::new([(&LITERAL_10, StaticAny::function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }) }, f64_any(0xc002666666666666));
+    static LITERAL_12: StaticString = { static UNITS: [u8; 5] = *b"()=>1"; ascii(&UNITS) };
+    static LITERAL_13: StaticString = { static UNITS: [u8; 7] = *b"()=>\"2\""; ascii(&UNITS) };
+    static LITERAL_14: StaticString = { static UNITS: [u8; 1] = *b"2"; ascii(&UNITS) };
+    check("objectOwnBoth", || { <Any as core::ops::Neg>::neg({ static VALUE: StaticObject<2> = { static ITEM_1: StaticFunction = StaticFunction { code: { fn fjs_1(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { String::from_static(&LITERAL_14).to_any() } fjs_1 }, length: 0, text: Some(&LITERAL_13) }; static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_0(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { f64_any(0x3ff0000000000000) } fjs_0 }, length: 0, text: Some(&LITERAL_12) }; StaticObject::new([(&LITERAL_7, StaticAny::function(&ITEM_0)), (&LITERAL_10, StaticAny::function(&ITEM_1))]) }; Object::from_static(&VALUE).to_any() }) }, f64_any(0xbff0000000000000));
+    static LITERAL_15: StaticString = { static UNITS: [u8; 1] = *b"x"; ascii(&UNITS) };
+    check("objectOwnValueOfNotAFunction", || { <Any as core::ops::Neg>::neg({ static VALUE: StaticObject<1> = StaticObject::new([(&LITERAL_7, StaticAny::string(&LITERAL_15))]); Object::from_static(&VALUE).to_any() }) }, f64_any(0x7ff8000000000000));
+    static LITERAL_16: StaticString = { static UNITS: [u8; 16] = *b"()=>{return {};}"; ascii(&UNITS) };
+    check("objectOwnValueOfNotPrimitive", || { <Any as core::ops::Neg>::neg({ static VALUE: StaticObject<2> = { static ITEM_1: StaticFunction = StaticFunction { code: { fn fjs_2(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { String::from_static(&LITERAL_14).to_any() } fjs_2 }, length: 0, text: Some(&LITERAL_13) }; static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_1(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Object::default().to_any() } fjs_1 }, length: 0, text: Some(&LITERAL_16) }; StaticObject::new([(&LITERAL_7, StaticAny::function(&ITEM_0)), (&LITERAL_10, StaticAny::function(&ITEM_1))]) }; Object::from_static(&VALUE).to_any() }) }, f64_any(0xc000000000000000));
+    static LITERAL_17: StaticString = { static UNITS: [u8; 6] = *b"()=>[]"; ascii(&UNITS) };
+    check_throws("objectOwnNoPrimitive", || { <Any as core::ops::Neg>::neg({ static VALUE: StaticObject<1> = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_1(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Array::default().to_any() } fjs_1 }, length: 0, text: Some(&LITERAL_17) }; StaticObject::new([(&LITERAL_10, StaticAny::function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }) });
+    static LITERAL_18: StaticString = { static UNITS: [u8; 9] = *b"()=>1n/0n"; ascii(&UNITS) };
+    static LITERAL_19: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000001]; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_20: StaticBigInt = { static WORDS: [u64; 0] = []; bigint(Sign::Positive, &WORDS) };
+    check_throws("objectOwnValueOfThrows", || { <Any as core::ops::Neg>::neg({ static VALUE: StaticObject<2> = { static ITEM_1: StaticFunction = StaticFunction { code: { fn fjs_2(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { String::from_static(&LITERAL_14).to_any() } fjs_2 }, length: 0, text: Some(&LITERAL_13) }; static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_1(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { BigInt::from_static(&LITERAL_19).to_any() / BigInt::from_static(&LITERAL_20).to_any() } fjs_1 }, length: 0, text: Some(&LITERAL_18) }; StaticObject::new([(&LITERAL_7, StaticAny::function(&ITEM_0)), (&LITERAL_10, StaticAny::function(&ITEM_1))]) }; Object::from_static(&VALUE).to_any() }) });
+    check("function", || { <Any as core::ops::Neg>::neg({ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Nullish::Undefined.to_any() } fjs_1 }, length: 0, text: Some(&LITERAL_8) }; Function::from_static(&VALUE).to_any() }) }, f64_any(0x7ff8000000000000));
     check("bigintPositive", || { <Any as core::ops::Neg>::neg(BigInt::from_static(&LITERAL_19).to_any()) }, bigint_any(-1));
-    static LITERAL_21: StaticBigInt = bigint(Sign::Negative, &[0x0000000000000001]);
+    static LITERAL_21: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000001]; bigint(Sign::Negative, &WORDS) };
     check("bigintNegative", || { <Any as core::ops::Neg>::neg(BigInt::from_static(&LITERAL_21).to_any()) }, bigint_any(1));
 }

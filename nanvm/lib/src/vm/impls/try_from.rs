@@ -4,46 +4,43 @@
 
 use crate::{
     common::sized_index::SizedIndex,
-    vm::{Any, Array, BigInt, Function, Number, Object, String, error, nullish::Nullish},
+    vm::{Any, Array, BigInt, Function, Number, Object, String, any::Ref, error, nullish::Nullish},
 };
 
 impl TryFrom<Any> for Nullish {
     type Error = Any;
     fn try_from(value: Any) -> Result<Self, Self::Error> {
-        let Any::Nullish(result) = value else {
-            return Err(error::unexpected_type());
-        };
-        Ok(result)
+        match value.unpack_ref() {
+            Ref::Nullish(result) => Ok(result),
+            _ => Err(error::unexpected_type()),
+        }
     }
 }
 
 impl TryFrom<Any> for bool {
     type Error = Any;
     fn try_from(value: Any) -> Result<Self, Self::Error> {
-        let Any::Boolean(result) = value else {
-            return Err(error::unexpected_type());
-        };
-        Ok(result)
+        match value.unpack_ref() {
+            Ref::Boolean(result) => Ok(result),
+            _ => Err(error::unexpected_type()),
+        }
     }
 }
 
 impl TryFrom<Any> for Number {
     type Error = Any;
     fn try_from(value: Any) -> Result<Self, Self::Error> {
-        let Any::Number(result) = value else {
-            return Err(error::unexpected_type());
-        };
-        Ok(result)
+        match value.unpack_ref() {
+            Ref::Number(result) => Ok(result),
+            _ => Err(error::unexpected_type()),
+        }
     }
 }
 
 impl TryFrom<Any> for Array {
     type Error = Any;
     fn try_from(value: Any) -> Result<Self, Self::Error> {
-        let Any::Array(result) = value else {
-            return Err(error::unexpected_type());
-        };
-        Ok(result)
+        value.typed().map_err(|_| error::unexpected_type())
     }
 }
 
@@ -63,20 +60,14 @@ impl<const N: usize> TryFrom<Array> for [Any; N] {
 impl TryFrom<Any> for BigInt {
     type Error = Any;
     fn try_from(value: Any) -> Result<Self, Self::Error> {
-        let Any::BigInt(result) = value else {
-            return Err(error::unexpected_type());
-        };
-        Ok(result)
+        value.typed().map_err(|_| error::unexpected_type())
     }
 }
 
 impl TryFrom<Any> for Function {
     type Error = Any;
     fn try_from(value: Any) -> Result<Self, Self::Error> {
-        let Any::Function(result) = value else {
-            return Err(error::unexpected_type());
-        };
-        Ok(result)
+        value.typed().map_err(|_| error::unexpected_type())
     }
 }
 
@@ -84,30 +75,21 @@ impl TryFrom<Any> for Function {
 impl<'a> TryFrom<&'a Any> for &'a Function {
     type Error = Any;
     fn try_from(value: &'a Any) -> Result<Self, Self::Error> {
-        let Any::Function(result) = value else {
-            return Err(error::unexpected_type());
-        };
-        Ok(result)
+        value.typed_ref().ok_or_else(error::unexpected_type)
     }
 }
 
 impl TryFrom<Any> for Object {
     type Error = Any;
     fn try_from(value: Any) -> Result<Self, Self::Error> {
-        let Any::Object(result) = value else {
-            return Err(error::unexpected_type());
-        };
-        Ok(result)
+        value.typed().map_err(|_| error::unexpected_type())
     }
 }
 
 impl TryFrom<Any> for String {
     type Error = Any;
     fn try_from(value: Any) -> Result<Self, Self::Error> {
-        let Any::String(result) = value else {
-            return Err(error::unexpected_type());
-        };
-        Ok(result)
+        value.typed().map_err(|_| error::unexpected_type())
     }
 }
 

@@ -3,23 +3,23 @@
 use nanvm_lib::sign::Sign;
 use nanvm_lib::vm::unstable::f64_any;
 use nanvm_lib::vm::{
-    Any, BigInt, Function, Index, Object, StaticAny, StaticBigInt, StaticFunction, StaticObject,
-    StaticString, ToAny, ToArray, Values, ascii,
+    Any, BigInt, Index, Object, StaticAny, StaticBigInt, StaticFunction, StaticObject,
+    StaticString, ToAny, ToArray, Values, ViewFunction, ascii,
 };
 
 const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
-    // SAFETY: this generated program declares one descriptor for each literal value.
+    // SAFETY: this generated program declares one constant for each literal value.
     unsafe { nanvm_lib::vm::bigint(sign, words) }
 }
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn module() -> Any {
-    static LITERAL_0: StaticString = ascii("default");
-    static LITERAL_1: StaticString = ascii("(...$0)=>[String($0[0]),String(42n),String([1,2]),String($0[0]>0)]");
-    static LITERAL_2: StaticBigInt = bigint(Sign::Positive, &[0x000000000000002a]);
-    { static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_10(_self: &Function, _args: Values<'_>) -> Any {
+    static LITERAL_0: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
+    static LITERAL_1: StaticString = { static UNITS: [u8; 66] = *b"(...$0)=>[String($0[0]),String(42n),String([1,2]),String($0[0]>0)]"; ascii(&UNITS) };
+    static LITERAL_2: StaticBigInt = { static WORDS: [u64; 1] = [0x000000000000002a]; bigint(Sign::Positive, &WORDS) };
+    { static VALUE: StaticObject<1> = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_10(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
         let _b468: Any = Any::rest(_args, 0).to_any();
         [_b468.view().dot(Index::Element(0)).to_any().to_string().to_any(), BigInt::from_static(&LITERAL_2).to_any().to_string().to_any(), [f64_any(0x3ff0000000000000), f64_any(0x4000000000000000)].to_array().to_any().to_string().to_any(), Any::gt(_b468.view().dot(Index::Element(0)).to_any(), f64_any(0x0)).to_string().to_any()].to_array().to_any()
-    } fjs_10 }, length: 0, text: Some(&LITERAL_1) }; StaticObject(&[(&LITERAL_0, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }
+    } fjs_10 }, length: 0, text: Some(&LITERAL_1) }; StaticObject::new([(&LITERAL_0, StaticAny::function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }
 }

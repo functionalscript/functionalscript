@@ -31,7 +31,7 @@ export const proof = {
         const [state, result] = virtualAt(withRuntime(text))(generate())
         assertOk(result)
         const [, rust] = virtual(state)(readUtf8File(rustPath))
-        assert(assertOk(rust).includes('static LITERAL_1: StaticString = ascii("Object.x");') && assertOk(rust).includes('static LITERAL_2: StaticString = ascii("function x() { [native code] }");') && assertOk(rust).includes('text: Some(&LITERAL_2) }; StaticObject(&[(&LITERAL_1, StaticAny::Function(&ITEM_0))]) };'))
+        assert(assertOk(rust).includes('static LITERAL_1: StaticString = { static UNITS: [u8; 8] = *b"Object.x"; ascii(&UNITS) };') && assertOk(rust).includes('static LITERAL_2: StaticString = { static UNITS: [u8; 30] = *b"function x() { [native code] }"; ascii(&UNITS) };') && assertOk(rust).includes('text: Some(&LITERAL_2) }; StaticObject::new([(&LITERAL_1, StaticAny::function(&ITEM_0))]) };'))
         assert(assertOk(rust).includes('pub fn runtime() -> Any {'))
         const [, edag] = virtual(state)(readUtf8File(edagPath))
         const data = assertOk(edag)

@@ -1,4 +1,5 @@
 use crate::vm::Any;
+use crate::vm::Ref;
 
 impl Any {
     /// `SameValueZero` (<https://tc39.es/ecma262/#sec-samevaluezero>), the
@@ -13,10 +14,8 @@ impl Any {
     /// not equal `-0`. Every `NaN` is the one quiet `NaN`
     /// ([`Number::NAN`](crate::vm::Number)), so equal bits are equal values.
     pub fn same_value(&self, other: &Self) -> bool {
-        match (self, other) {
-            (Self::Number(a), Self::Number(b)) => {
-                f64::from(*a).to_bits() == f64::from(*b).to_bits()
-            }
+        match (self.unpack_ref(), other.unpack_ref()) {
+            (Ref::Number(a), Ref::Number(b)) => f64::from(a).to_bits() == f64::from(b).to_bits(),
             _ => self == other,
         }
     }

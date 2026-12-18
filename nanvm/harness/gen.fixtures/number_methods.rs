@@ -8,14 +8,14 @@ use nanvm_lib::vm::{
 };
 
 const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
-    // SAFETY: this generated program declares one descriptor for each literal value.
+    // SAFETY: this generated program declares one constant for each literal value.
     unsafe { nanvm_lib::vm::bigint(sign, words) }
 }
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn module() -> Any {
-    static LITERAL_0: StaticString = ascii("default");
-    static LITERAL_1: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000005]);
+    static LITERAL_0: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
+    static LITERAL_1: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000005]; bigint(Sign::Positive, &WORDS) };
     [(String::from_static(&LITERAL_0), [Any::known_dot(f64_any(0x40934a456d5cfaad), &member_functions::TO_FIXED).end_call(|| [f64_any(0x4000000000000000)]), Any::known_dot(f64_any(0x40934a456d5cfaad), &member_functions::TO_FIXED).end_call(|| []), Any::known_dot(f64_any(0x40934a456d5cfaad), &member_functions::TO_PRECISION).end_call(|| [f64_any(0x4018000000000000)]), Any::known_dot(f64_any(0x40934a456d5cfaad), &member_functions::TO_EXPONENTIAL).end_call(|| [f64_any(0x4008000000000000)]), Any::known_dot(f64_any(0x40934a456d5cfaad), &member_functions::TO_EXPONENTIAL).end_call(|| []), Any::known_dot(f64_any(0x406fe00000000000), &member_functions::TO_STRING).end_call(|| [f64_any(0x4030000000000000)]), Any::known_dot(f64_any(0xc06fe00000000000), &member_functions::TO_STRING).end_call(|| [f64_any(0x4000000000000000)]), Any::known_dot(BigInt::from_static(&LITERAL_1).to_any(), &member_functions::TO_STRING).end_call(|| [f64_any(0x4000000000000000)])].to_array().to_any())].to_object().to_any()
 }

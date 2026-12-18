@@ -2,6 +2,7 @@
 //! An object's own property takes precedence, even when its value is undefined.
 //! A live optional chain binds the member before evaluating the call arguments.
 
+use crate::vm::Ref;
 use crate::vm::{Any, Array, BigInt, Function, Number, Object, StaticString, String, error, throw};
 
 type MemberFn<T> = fn(T, &[Any]) -> Any;
@@ -47,20 +48,20 @@ impl MemberFunction {
     }
 
     pub(crate) fn bind(&self, receiver: Any) -> Bound {
-        if let Any::Object(object) = &receiver
+        if let Ref::Object(object) = receiver.unpack_ref()
             && let Some(value) = object.own_property(&String::from_static(self.key))
         {
             return Bound::Property(value);
         }
-        let bound = match receiver {
-            Any::Nullish(_) => throw(error::nullish_to_object()),
-            Any::String(value) => self.string.map(|f| Bound::String(value, f)),
-            Any::Array(value) => self.array.map(|f| Bound::Array(value, f)),
-            Any::Number(value) => self.number.map(|f| Bound::Number(value, f)),
-            Any::Boolean(value) => self.boolean.map(|f| Bound::Boolean(value, f)),
-            Any::BigInt(value) => self.bigint.map(|f| Bound::BigInt(value, f)),
-            Any::Function(value) => self.function.map(|f| Bound::Function(value, f)),
-            Any::Object(value) => self.object.map(|f| Bound::Object(value, f)),
+        let bound = match receiver.unpack_ref() {
+            Ref::Nullish(_) => throw(error::nullish_to_object()),
+            Ref::String(_) => self.string.map(|f| Bound::String(receiver.cast(), f)),
+            Ref::Array(_) => self.array.map(|f| Bound::Array(receiver.cast(), f)),
+            Ref::Number(value) => self.number.map(|f| Bound::Number(value, f)),
+            Ref::Boolean(value) => self.boolean.map(|f| Bound::Boolean(value, f)),
+            Ref::BigInt(_) => self.bigint.map(|f| Bound::BigInt(receiver.cast(), f)),
+            Ref::Function(_) => self.function.map(|f| Bound::Function(receiver.cast(), f)),
+            Ref::Object(_) => self.object.map(|f| Bound::Object(receiver.cast(), f)),
         };
         bound.unwrap_or_else(|| Bound::Property(Any::undefined()))
     }
@@ -69,7 +70,7 @@ impl MemberFunction {
 impl Bound {
     pub(super) fn call(self, args: &[Any]) -> Any {
         match self {
-            Self::Property(callee) => callee.call_slice(args),
+            Self::Property(callee) => callee.view().call_args(args.into()),
             Self::String(value, f) => f(value, args),
             Self::Array(value, f) => f(value, args),
             Self::Number(value, f) => f(value, args),
