@@ -45,12 +45,12 @@ fn main() {
         let f = black_box(Function::from_static(desc).to_any());
         let run = || {
             if case == "large" {
-                black_box(Any::call(&f, large.clone().to_any()));
+                black_box(f.view().call(large.clone().to_any()));
             } else {
-                black_box(Any::call_slice(
-                    &f,
-                    &[1.0.to_any(), 2.0.to_any(), 3.0.to_any()],
-                ));
+                black_box(
+                    f.view()
+                        .call_args((&[1.0.to_any(), 2.0.to_any(), 3.0.to_any()]).into()),
+                );
             }
         };
         for _ in 0..10000 {

@@ -5,34 +5,34 @@ use nanvm_lib::sign::Sign;
 use nanvm_lib::vm::unstable::{f64_any, string_any};
 use nanvm_lib::vm::{
     Array, BigInt, Function, Nullish, Object, StaticAny, StaticArray, StaticBigInt, StaticFunction,
-    StaticObject, StaticString, String, ToAny, Values, ascii,
+    StaticObject, StaticString, String, ToAny, Values, ViewFunction, ascii,
 };
 
 const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
-    // SAFETY: this generated program declares one descriptor for each literal value.
+    // SAFETY: this generated program declares one constant for each literal value.
     unsafe { nanvm_lib::vm::bigint(sign, words) }
 }
 
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn run() {
-    check("undefined", || { Any::typeof_(&Nullish::Undefined.to_any()) }, string_any("undefined"));
-    check("null", || { Any::typeof_(&Nullish::Null.to_any()) }, string_any("object"));
-    check("booleanTrue", || { Any::typeof_(&true.to_any()) }, string_any("boolean"));
-    check("booleanFalse", || { Any::typeof_(&false.to_any()) }, string_any("boolean"));
-    check("number", || { Any::typeof_(&f64_any(0x4002666666666666)) }, string_any("number"));
-    check("numberNan", || { Any::typeof_(&f64_any(0x7ff8000000000000)) }, string_any("number"));
-    static LITERAL_0: StaticString = ascii("a");
-    check("string", || { Any::typeof_(&String::from_static(&LITERAL_0).to_any()) }, string_any("string"));
+    check("undefined", || { Nullish::Undefined.to_any().view().typeof_() }, string_any("undefined"));
+    check("null", || { Nullish::Null.to_any().view().typeof_() }, string_any("object"));
+    check("booleanTrue", || { true.to_any().view().typeof_() }, string_any("boolean"));
+    check("booleanFalse", || { false.to_any().view().typeof_() }, string_any("boolean"));
+    check("number", || { f64_any(0x4002666666666666).view().typeof_() }, string_any("number"));
+    check("numberNan", || { f64_any(0x7ff8000000000000).view().typeof_() }, string_any("number"));
+    static LITERAL_0: StaticString = { static UNITS: [u8; 1] = *b"a"; ascii(&UNITS) };
+    check("string", || { String::from_static(&LITERAL_0).to_any().view().typeof_() }, string_any("string"));
     use nanvm_lib::vm::known_strings::EMPTY as LITERAL_1;
-    check("stringEmpty", || { Any::typeof_(&String::from_static(&LITERAL_1).to_any()) }, string_any("string"));
-    static LITERAL_2: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000005]);
-    check("bigint", || { Any::typeof_(&BigInt::from_static(&LITERAL_2).to_any()) }, string_any("bigint"));
-    static LITERAL_3: StaticBigInt = bigint(Sign::Positive, &[]);
-    check("bigintZero", || { Any::typeof_(&BigInt::from_static(&LITERAL_3).to_any()) }, string_any("bigint"));
-    check("emptyArray", || { Any::typeof_(&{ static VALUE: StaticArray = StaticArray(&[]); Array::from_static(&VALUE).to_any() }) }, string_any("object"));
-    check("array", || { Any::typeof_(&{ static VALUE: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x3ff0000000000000)), StaticAny::Number(f64::from_bits(0x4000000000000000))]); Array::from_static(&VALUE).to_any() }) }, string_any("object"));
-    check("emptyObject", || { Any::typeof_(&{ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() }) }, string_any("object"));
-    check("object", || { Any::typeof_(&{ static VALUE: StaticObject = StaticObject(&[(&LITERAL_0, StaticAny::Number(f64::from_bits(0x3ff0000000000000)))]); Object::from_static(&VALUE).to_any() }) }, string_any("object"));
-    static LITERAL_4: StaticString = ascii("()=>undefined");
-    check("function", || { Any::typeof_(&{ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Any { Nullish::Undefined.to_any() } fjs_1 }, length: 0, text: Some(&LITERAL_4) }; Function::from_static(&VALUE).to_any() }) }, string_any("function"));
+    check("stringEmpty", || { String::from_static(&LITERAL_1).to_any().view().typeof_() }, string_any("string"));
+    static LITERAL_2: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000005]; bigint(Sign::Positive, &WORDS) };
+    check("bigint", || { BigInt::from_static(&LITERAL_2).to_any().view().typeof_() }, string_any("bigint"));
+    static LITERAL_3: StaticBigInt = { static WORDS: [u64; 0] = []; bigint(Sign::Positive, &WORDS) };
+    check("bigintZero", || { BigInt::from_static(&LITERAL_3).to_any().view().typeof_() }, string_any("bigint"));
+    check("emptyArray", || { ({ static VALUE: StaticArray<0> = StaticArray::new([]); Array::from_static(&VALUE).to_any() }).view().typeof_() }, string_any("object"));
+    check("array", || { ({ static VALUE: StaticArray<2> = StaticArray::new([StaticAny::number(f64::from_bits(0x3ff0000000000000)), StaticAny::number(f64::from_bits(0x4000000000000000))]); Array::from_static(&VALUE).to_any() }).view().typeof_() }, string_any("object"));
+    check("emptyObject", || { ({ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }).view().typeof_() }, string_any("object"));
+    check("object", || { ({ static VALUE: StaticObject<1> = StaticObject::new([(&LITERAL_0, StaticAny::number(f64::from_bits(0x3ff0000000000000)))]); Object::from_static(&VALUE).to_any() }).view().typeof_() }, string_any("object"));
+    static LITERAL_4: StaticString = { static UNITS: [u8; 13] = *b"()=>undefined"; ascii(&UNITS) };
+    check("function", || { ({ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Nullish::Undefined.to_any() } fjs_1 }, length: 0, text: Some(&LITERAL_4) }; Function::from_static(&VALUE).to_any() }).view().typeof_() }, string_any("function"));
 }

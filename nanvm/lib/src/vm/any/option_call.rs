@@ -11,7 +11,7 @@ impl Any {
         OptionLambda(if self.is_nullish() {
             None
         } else {
-            Some(self.call(args()))
+            Some(self.view().call(args()))
         })
     }
 }
@@ -19,7 +19,7 @@ impl Any {
 #[cfg(test)]
 mod tests {
     use crate::vm::Function;
-    use crate::vm::{Any, Nullish, String, ToAny, ToArray, error};
+    use crate::vm::{Any, Array, Nullish, String, ToAny, ToArray, error};
 
     fn args() -> Any {
         [7.0.to_any()].to_array().to_any()
@@ -28,9 +28,10 @@ mod tests {
     #[test]
     fn calls_a_function() {
         let identity: Any =
-            Function::host_function(|_, args| args.to_any(), 0, [].to_array(), None).to_any();
-        let a = args();
-        assert_eq!(identity.option_call(|| a.clone()).end(), a);
+            Function::static_function(|_, args| args.to_array().to_any(), 0, [].to_array(), None)
+                .to_any();
+        let answer = Array::try_from(identity.option_call(args).end()).unwrap();
+        assert_eq!(answer.as_slice(), [7.0.to_any()]);
     }
 
     /// A nullish callee skips the arguments and answers `undefined`.

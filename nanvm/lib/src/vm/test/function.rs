@@ -15,9 +15,9 @@ pub(crate) fn no_args() -> Any {
     [].to_array().to_any()
 }
 
-/// A function that answers its arguments, as the array it was given.
+/// A function that answers its arguments, as an array of them.
 pub(crate) fn identity() -> Any {
-    Function::host_function(|_, args| args.to_any(), 0, [].to_array(), None).to_any()
+    Function::static_function(|_, args| args.to_array().to_any(), 0, [].to_array(), None).to_any()
 }
 
 /// `() => v`, answering its frame's one item.

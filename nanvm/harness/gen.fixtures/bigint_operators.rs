@@ -7,26 +7,26 @@ use nanvm_lib::vm::{
 };
 
 const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
-    // SAFETY: this generated program declares one descriptor for each literal value.
+    // SAFETY: this generated program declares one constant for each literal value.
     unsafe { nanvm_lib::vm::bigint(sign, words) }
 }
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn module() -> Any {
-    static LITERAL_0: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000003]);
-    static LITERAL_1: StaticBigInt = bigint(Sign::Positive, &[0x00000000ee6b2800]);
-    static LITERAL_2: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000005]);
-    static LITERAL_3: StaticBigInt = bigint(Sign::Positive, &[0x000000003b9aca07]);
-    static LITERAL_4: StaticBigInt = bigint(Sign::Positive, &[0x7fffffffffffffff]);
-    static LITERAL_5: StaticString = ascii("default");
-    static LITERAL_6: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000001]);
-    static LITERAL_7: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000002]);
-    static LITERAL_8: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000046]);
-    static LITERAL_9: StaticBigInt = bigint(Sign::Positive, &[0x00000002cb417800]);
-    static LITERAL_10: StaticBigInt = bigint(Sign::Positive, &[]);
+    static LITERAL_0: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000003]; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_1: StaticBigInt = { static WORDS: [u64; 1] = [0x00000000ee6b2800]; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_2: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000005]; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_3: StaticBigInt = { static WORDS: [u64; 1] = [0x000000003b9aca07]; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_4: StaticBigInt = { static WORDS: [u64; 1] = [0x7fffffffffffffff]; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_5: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
+    static LITERAL_6: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000001]; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_7: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000002]; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_8: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000046]; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_9: StaticBigInt = { static WORDS: [u64; 1] = [0x00000002cb417800]; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_10: StaticBigInt = { static WORDS: [u64; 0] = []; bigint(Sign::Positive, &WORDS) };
     let _b0: Any = BigInt::from_static(&LITERAL_0).to_any() * BigInt::from_static(&LITERAL_1).to_any();
     let _b2: Any = <Any as core::ops::Neg>::neg(BigInt::from_static(&LITERAL_2).to_any() * BigInt::from_static(&LITERAL_3).to_any());
     let _b3: Any = BigInt::from_static(&LITERAL_4).to_any() + _b0.clone();
-    [(String::from_static(&LITERAL_5), [_b0.clone() + _b2.clone(), _b0.clone() - _b2.clone(), _b0.clone() * _b2.clone(), _b0.clone() / _b2.clone(), _b0.clone() % _b2.clone(), _b2.clone() / _b0.clone(), _b2.clone() % _b0.clone(), <Any as core::ops::Neg>::neg(_b2.clone()), _b3.clone() + BigInt::from_static(&LITERAL_6).to_any(), _b3.clone() - ((_b3.clone() - _b0.clone()) + _b0.clone()), _b3.clone() * BigInt::from_static(&LITERAL_0).to_any(), _b3.clone() / _b0.clone(), _b3.clone() % _b0.clone(), <Any as core::ops::Neg>::neg(_b3.clone()), Any::pow(_b3.clone(), BigInt::from_static(&LITERAL_7).to_any()), Any::pow(_b0.clone(), BigInt::from_static(&LITERAL_0).to_any()), _b0.clone() & _b2.clone(), _b0.clone() | _b2.clone(), _b0.clone() ^ _b2.clone(), Any::bitwise_not(_b0.clone()), Any::bitwise_not(_b2.clone()), _b0.clone() << BigInt::from_static(&LITERAL_8).to_any(), _b3.clone() << BigInt::from_static(&LITERAL_6).to_any(), _b3.clone() >> BigInt::from_static(&LITERAL_0).to_any(), _b2.clone() >> BigInt::from_static(&LITERAL_6).to_any(), Any::lt(_b0.clone(), _b2.clone()), Any::le(_b0.clone(), _b0.clone()), Any::gt(_b3.clone(), _b0.clone()), Any::ge(_b2.clone(), _b0.clone()), Any::lt(_b0.clone(), _b3.clone()), Any::lt(_b3.clone(), _b2.clone()), strict_eq(&_b0, &BigInt::from_static(&LITERAL_9).to_any()), strict_ne(&_b0, &_b2), strict_eq(&_b3.clone(), &(_b3.clone() + BigInt::from_static(&LITERAL_10).to_any())), strict_eq(&BigInt::from_static(&LITERAL_10).to_any(), &BigInt::from_static(&LITERAL_10).to_any()), Any::typeof_(&_b0)].to_array().to_any())].to_object().to_any()
+    [(String::from_static(&LITERAL_5), [_b0.clone() + _b2.clone(), _b0.clone() - _b2.clone(), _b0.clone() * _b2.clone(), _b0.clone() / _b2.clone(), _b0.clone() % _b2.clone(), _b2.clone() / _b0.clone(), _b2.clone() % _b0.clone(), <Any as core::ops::Neg>::neg(_b2.clone()), _b3.clone() + BigInt::from_static(&LITERAL_6).to_any(), _b3.clone() - ((_b3.clone() - _b0.clone()) + _b0.clone()), _b3.clone() * BigInt::from_static(&LITERAL_0).to_any(), _b3.clone() / _b0.clone(), _b3.clone() % _b0.clone(), <Any as core::ops::Neg>::neg(_b3.clone()), Any::pow(_b3.clone(), BigInt::from_static(&LITERAL_7).to_any()), Any::pow(_b0.clone(), BigInt::from_static(&LITERAL_0).to_any()), _b0.clone() & _b2.clone(), _b0.clone() | _b2.clone(), _b0.clone() ^ _b2.clone(), Any::bitwise_not(_b0.clone()), Any::bitwise_not(_b2.clone()), _b0.clone() << BigInt::from_static(&LITERAL_8).to_any(), _b3.clone() << BigInt::from_static(&LITERAL_6).to_any(), _b3.clone() >> BigInt::from_static(&LITERAL_0).to_any(), _b2.clone() >> BigInt::from_static(&LITERAL_6).to_any(), Any::lt(_b0.clone(), _b2.clone()), Any::le(_b0.clone(), _b0.clone()), Any::gt(_b3.clone(), _b0.clone()), Any::ge(_b2.clone(), _b0.clone()), Any::lt(_b0.clone(), _b3.clone()), Any::lt(_b3.clone(), _b2.clone()), strict_eq(_b0.view(), BigInt::from_static(&LITERAL_9).to_any().view()), strict_ne(_b0.view(), _b2.view()), strict_eq(_b3.clone().view(), (_b3.clone() + BigInt::from_static(&LITERAL_10).to_any()).view()), strict_eq(BigInt::from_static(&LITERAL_10).to_any().view(), BigInt::from_static(&LITERAL_10).to_any().view()), _b0.view().typeof_()].to_array().to_any())].to_object().to_any()
 }

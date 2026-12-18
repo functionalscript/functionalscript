@@ -70,7 +70,7 @@ export const proof = /** @type {const} */ ({
     // none is called.
     rust: () => {
         const rust = graphSource(`export default ${kept}`)('output.rs')
-        assert(rust.includes("'_loop") && !rust.includes('function_with_text') && !rust.includes('call_refs'), rust)
+        assert(rust.includes("'_loop") && !rust.includes('function_with_text') && !rust.includes('call_args'), rust)
     },
     // Rust has the loop where it stands anywhere else too: after another
     // loop, in the body of one, in a branch, in one arm of a conditional that
@@ -85,7 +85,7 @@ export const proof = /** @type {const} */ ({
         ])) {
             for (const write of [graphSource, compileSource]) {
                 const rust = write(`export default ${source}`)('output.rs')
-                assert(rust.includes("'_loop") && !rust.includes('function_with_text') && !rust.includes('call_refs'), rust)
+                assert(rust.includes("'_loop") && !rust.includes('function_with_text') && !rust.includes('call_args'), rust)
             }
         }
     },
@@ -96,7 +96,7 @@ export const proof = /** @type {const} */ ({
         const source = /** @type {const} */ ('export default (n, c) => { if (c) { return 0 } let q = n; while (q > 0) { q = q - 2 } return q }')
         for (const write of [graphSource, compileSource]) {
             const rust = write(source)('output.rs')
-            assert(rust.includes("'_loop") && !rust.includes('call_refs'), rust)
+            assert(rust.includes("'_loop") && !rust.includes('call_args'), rust)
         }
     },
     // The command hoists a function's constants in the order the graph

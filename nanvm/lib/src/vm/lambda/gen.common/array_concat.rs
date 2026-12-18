@@ -3,15 +3,15 @@
 use nanvm_lib::vm::unstable::{f64_any, spread_array, spread_item, value_item};
 use nanvm_lib::vm::{
     Any, Constructor, Function, Index, Nullish, StaticFunction, StaticString, ToAny, Values,
-    ViewAny, ascii,
+    ViewAny, ViewFunction, ascii,
 };
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn module() -> Any {
-    static LITERAL_0: StaticString = ascii("($0,...$1)=>{const $2=[...$0];const $3=0;let $4=$2;let $5=$3;let $6=undefined;L0:while(true){const $7=$4;const $8=$5;if($8<$1.length){const $9=(()=>{const $10=$1[Number($8)];return $10 instanceof Array?[...$7,...$10]:[...$7,$10];})();const $11=$8+1;$4=$9;$5=$11;continue L0;}else{const $12=$7;$6=$12;break L0;}}const $13=$6;return $13;}");
+    static LITERAL_0: StaticString = { static UNITS: [u8; 336] = *b"($0,...$1)=>{const $2=[...$0];const $3=0;let $4=$2;let $5=$3;let $6=undefined;L0:while(true){const $7=$4;const $8=$5;if($8<$1.length){const $9=(()=>{const $10=$1[Number($8)];return $10 instanceof Array?[...$7,...$10]:[...$7,$10];})();const $11=$8+1;$4=$9;$5=$11;continue L0;}else{const $12=$7;$6=$12;break L0;}}const $13=$6;return $13;}"; ascii(&UNITS) };
     use nanvm_lib::vm::known_strings::LENGTH as LITERAL_1;
-    { static VALUE: StaticFunction = StaticFunction { code: { fn fjs_20(_self: &Function, _args: Values<'_>) -> Any {
+    { static VALUE: StaticFunction = StaticFunction { code: { fn fjs_20(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
         let _b1097: Any = Any::rest(_args, 1).to_any();
         let _b1100: Any = spread_array([spread_item(Any::argument(_args, 0))]);
         let _b1101: Any = f64_any(0x0);
@@ -21,10 +21,10 @@ pub fn module() -> Any {
         '_loop16: loop {
             let _b869: Any = _b1102.clone();
             let _b870: Any = _b1103.clone();
-            if Any::to_boolean(&Any::lt(_b870.clone(), _b1097.view().dot(Index::String(&LITERAL_1)).to_any())) {
+            if Any::lt(_b870.clone(), _b1097.view().dot(Index::String(&LITERAL_1)).to_any()).view().to_boolean() {
                 let _b1105: Any = {
                     let _b7: ViewAny<'_> = _b1097.view().dot(Index::Number(Any::number_value(_b870.clone())));
-                    if Any::to_boolean(&Any::instanceof_(&_b7.lend(), Constructor::Array)) { spread_array([spread_item(_b869.clone()), spread_item(_b7.to_any())]) } else { spread_array([spread_item(_b869.clone()), value_item(_b7.to_any())]) }
+                    if _b7.instanceof_(Constructor::Array).view().to_boolean() { spread_array([spread_item(_b869.clone()), spread_item(_b7.to_any())]) } else { spread_array([spread_item(_b869.clone()), value_item(_b7.to_any())]) }
                 };
                 let _b1106: Any = _b870.clone() + f64_any(0x3ff0000000000000);
                 _b1102 = _b1105;

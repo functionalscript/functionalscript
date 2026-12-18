@@ -57,9 +57,9 @@ impl<'a> Piece<'a> {
 impl Replacement {
     /// A function is called; anything else is `ToString`ed to a template.
     pub(crate) fn new(v: Any) -> Replacement {
-        match v {
-            Any::Function(f) => Replacement::Function(f),
-            _ => Replacement::Template(parts(&v.to_string())),
+        match v.typed::<Function>() {
+            Ok(f) => Replacement::Function(f),
+            Err(v) => Replacement::Template(parts(&v.to_string())),
         }
     }
 }

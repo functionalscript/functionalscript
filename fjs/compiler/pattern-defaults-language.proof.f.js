@@ -88,7 +88,7 @@ export const proof = {
             const second = fjsRoundTrip(first)
             assertEq(second, first)
             assert(first.includes('===undefined'), first)
-            assert(compileSource(source)('output.rs').includes('Any::eq('), source)
+            assert(compileSource(source)('output.rs').includes('.strict_eq('), source)
         }
     },
 }
