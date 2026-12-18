@@ -3,33 +3,33 @@
 use nanvm_lib::vm::unstable::{f64_any, strict_eq, strict_ne};
 use nanvm_lib::vm::{
     Any, Function, Index, Nullish, StaticFunction, StaticString, String, ToAny, ToArray, ToObject,
-    Values, ascii,
+    Values, ViewFunction, ascii,
 };
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn module() -> Any {
-    static LITERAL_0: StaticString = ascii("($0,...$1)=>($2,...$3)=>[$0,$1,$2,$3,$1,$3]");
-    static LITERAL_1: StaticString = ascii("($2,...$3)=>[$0,$1,$2,$3,$1,$3]");
-    static LITERAL_2: StaticString = ascii("($0,$1,$2,...$3)=>[$0,$1,$2,$3]");
-    static LITERAL_3: StaticString = ascii("default");
+    static LITERAL_0: StaticString = { static UNITS: [u8; 43] = *b"($0,...$1)=>($2,...$3)=>[$0,$1,$2,$3,$1,$3]"; ascii(&UNITS) };
+    static LITERAL_1: StaticString = { static UNITS: [u8; 31] = *b"($2,...$3)=>[$0,$1,$2,$3,$1,$3]"; ascii(&UNITS) };
+    static LITERAL_2: StaticString = { static UNITS: [u8; 31] = *b"($0,$1,$2,...$3)=>[$0,$1,$2,$3]"; ascii(&UNITS) };
+    static LITERAL_3: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
     use nanvm_lib::vm::known_strings::LENGTH as LITERAL_4;
-    static FUNCTION_8: StaticFunction = StaticFunction { code: { fn fjs_8(_self: &Function, _args: Values<'_>) -> Any {
+    static FUNCTION_8: StaticFunction = StaticFunction { code: { fn fjs_8(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
         let _b767: Any = Any::rest(_args, 1).to_any();
-        Function::function_with_text({ fn fjs_7(_self: &Function, _args: Values<'_>) -> Any {
-            let _frame = Function::frame(_self);
+        Function::function_with_text({ fn fjs_7(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
+            let _frame = _self.frame();
             let _b680: Any = Any::rest(_args, 1).to_any();
             [_frame.item(0), _frame.item(1), Any::argument(_args, 0), _b680.clone(), _frame.item(1), _b680.clone()].to_array().to_any()
         } fjs_7 }, 1, [Any::argument(_args, 0), _b767.clone()], Some(String::from_static(&LITERAL_1))).to_any()
     } fjs_8 }, length: 1, text: Some(&LITERAL_0) };
     let _b8: Any = Function::from_static(&FUNCTION_8).to_any();
-    let _b9: Any = Any::call_refs(&_b8, &[&f64_any(0x3ff0000000000000), &f64_any(0x4000000000000000), &f64_any(0x4008000000000000)]);
-    let _b10: Any = Any::call_refs(&_b9, &[&f64_any(0x4010000000000000), &f64_any(0x4014000000000000)]);
-    let _b11: Any = Any::call_refs(&_b9, &[&f64_any(0x4018000000000000)]);
-    static FUNCTION_17: StaticFunction = StaticFunction { code: { fn fjs_17(_self: &Function, _args: Values<'_>) -> Any {
+    let _b9: Any = _b8.view().call_args(Values::new(&[f64_any(0x3ff0000000000000).view(), f64_any(0x4000000000000000).view(), f64_any(0x4008000000000000).view()]));
+    let _b10: Any = _b9.view().call_args(Values::new(&[f64_any(0x4010000000000000).view(), f64_any(0x4014000000000000).view()]));
+    let _b11: Any = _b9.view().call_args(Values::new(&[f64_any(0x4018000000000000).view()]));
+    static FUNCTION_17: StaticFunction = StaticFunction { code: { fn fjs_17(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
         let _b1550: Any = Any::rest(_args, 3).to_any();
         [Any::argument(_args, 0), Any::argument(_args, 1), Any::argument(_args, 2), _b1550.clone()].to_array().to_any()
     } fjs_17 }, length: 3, text: Some(&LITERAL_2) };
     let _b17: Any = Function::from_static(&FUNCTION_17).to_any();
-    [(String::from_static(&LITERAL_3), [_b17.view().dot(Index::String(&LITERAL_4)).to_any(), Any::call_refs(&_b17, &[&f64_any(0x3ff0000000000000), &f64_any(0x4000000000000000), &f64_any(0x4008000000000000), &f64_any(0x4010000000000000), &f64_any(0x4014000000000000)]), strict_eq(&Any::dot_index(&Any::call_refs(&_b17, &[]), Index::Element(0)).end(), &Nullish::Undefined.to_any()), strict_eq(&Any::dot_index(&Any::call_refs(&_b17, &[&Nullish::Undefined.to_any()]), Index::Element(1)).end(), &Nullish::Undefined.to_any()), strict_eq(&Any::dot_index(&Any::dot_index(&Any::call_refs(&_b17, &[&f64_any(0x3ff0000000000000), &f64_any(0x4000000000000000), &f64_any(0x4008000000000000), &Nullish::Undefined.to_any()]), Index::Element(3)).end(), Index::Element(0)).end(), &Nullish::Undefined.to_any()), Any::dot_index(&Any::dot_index(&Any::call_refs(&_b17, &[&f64_any(0x3ff0000000000000), &f64_any(0x4000000000000000), &f64_any(0x4008000000000000), &Nullish::Undefined.to_any()]), Index::Element(3)).end(), Index::String(&LITERAL_4)).end(), _b9.view().dot(Index::String(&LITERAL_4)).to_any(), _b10.clone(), strict_eq(&_b10.view().dot(Index::Element(1)).lend(), &_b10.view().dot(Index::Element(4)).lend()), strict_eq(&_b10.view().dot(Index::Element(3)).lend(), &_b10.view().dot(Index::Element(5)).lend()), strict_eq(&_b10.view().dot(Index::Element(1)).lend(), &_b11.view().dot(Index::Element(1)).lend()), strict_ne(&_b10.view().dot(Index::Element(3)).lend(), &_b11.view().dot(Index::Element(3)).lend())].to_array().to_any())].to_object().to_any()
+    [(String::from_static(&LITERAL_3), [_b17.view().dot(Index::String(&LITERAL_4)).to_any(), _b17.view().call_args(Values::new(&[f64_any(0x3ff0000000000000).view(), f64_any(0x4000000000000000).view(), f64_any(0x4008000000000000).view(), f64_any(0x4010000000000000).view(), f64_any(0x4014000000000000).view()])), strict_eq(_b17.view().call_args(Values::new(&[])).view().dot_index(Index::Element(0)).end().view(), Nullish::Undefined.to_any().view()), strict_eq(_b17.view().call_args(Values::new(&[Nullish::Undefined.to_any().view()])).view().dot_index(Index::Element(1)).end().view(), Nullish::Undefined.to_any().view()), strict_eq(_b17.view().call_args(Values::new(&[f64_any(0x3ff0000000000000).view(), f64_any(0x4000000000000000).view(), f64_any(0x4008000000000000).view(), Nullish::Undefined.to_any().view()])).view().dot_index(Index::Element(3)).end().view().dot_index(Index::Element(0)).end().view(), Nullish::Undefined.to_any().view()), _b17.view().call_args(Values::new(&[f64_any(0x3ff0000000000000).view(), f64_any(0x4000000000000000).view(), f64_any(0x4008000000000000).view(), Nullish::Undefined.to_any().view()])).view().dot_index(Index::Element(3)).end().view().dot_index(Index::String(&LITERAL_4)).end(), _b9.view().dot(Index::String(&LITERAL_4)).to_any(), _b10.clone(), strict_eq(_b10.view().dot(Index::Element(1)), _b10.view().dot(Index::Element(4))), strict_eq(_b10.view().dot(Index::Element(3)), _b10.view().dot(Index::Element(5))), strict_eq(_b10.view().dot(Index::Element(1)), _b11.view().dot(Index::Element(1))), strict_ne(_b10.view().dot(Index::Element(3)), _b11.view().dot(Index::Element(3)))].to_array().to_any())].to_object().to_any()
 }

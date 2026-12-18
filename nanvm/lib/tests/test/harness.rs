@@ -15,7 +15,7 @@ pub use nanvm_lib::vm::{Any, Nullish, ToAny, ToArray};
 
 use nanvm_lib::{
     common::sized_index::SizedIndex,
-    vm::{Function, catch_throw},
+    vm::{Function, Ref, catch_throw},
 };
 
 /// An `Any` holding the corpus's `() => undefined`, with the text the
@@ -40,12 +40,12 @@ pub fn function_any() -> Any {
 /// object it is identity, and a method such as `map` answers a fresh array,
 /// which no expectation can be the same object as, so containers are walked.
 fn same(a: &Any, b: &Any) -> bool {
-    match (a, b) {
-        (Any::Array(x), Any::Array(y)) => {
+    match (a.unpack_ref(), b.unpack_ref()) {
+        (Ref::Array(x), Ref::Array(y)) => {
             x.length() == y.length()
                 && (0..x.length()).all(|i| x.with_item(i, |a| y.with_item(i, |b| same(a, b))))
         }
-        (Any::Object(x), Any::Object(y)) => {
+        (Ref::Object(x), Ref::Object(y)) => {
             x.length() == y.length()
                 && (0..x.length()).all(|i| {
                     let (k, v) = x.property_at(i);

@@ -5,19 +5,20 @@
 //! keys spread as addresses are. A map keeps its keys alive, so no address
 //! is another key's while it is in a map.
 
+use crate::vm::Ref;
 use crate::vm::String;
 use crate::{
     common::sized_index::SizedIndex,
-    vm::{Any, Array, Function, ToAny, ToArray, Values, error, throw},
+    vm::{Any, Array, Function, ToAny, ToArray, Values, ViewFunction, error, throw},
 };
 
 /// The number of a key's identity: an object's, an array's or a function's.
 /// A primitive has none, and is never a key.
 fn address(key: &Any) -> Option<usize> {
-    match key {
-        Any::Object(v) => Some(v.address()),
-        Any::Array(v) => Some(v.address()),
-        Any::Function(v) => Some(v.address()),
+    match key.unpack_ref() {
+        Ref::Object(v) => Some(v.address()),
+        Ref::Array(v) => Some(v.address()),
+        Ref::Function(v) => Some(v.address()),
         _ => None,
     }
 }
@@ -33,10 +34,7 @@ fn path(address: usize) -> u64 {
 
 /// A node, `[key, value, zero, one]`, or `None` where the trie ends.
 fn node(v: &Any) -> Option<&Array> {
-    match v {
-        Any::Array(v) => Some(v),
-        _ => None,
-    }
+    v.typed_ref()
 }
 
 /// Which child a path takes next, by its high bit: `zero`, at `2`, or
@@ -87,14 +85,14 @@ fn set(root: &Any, path: u64, key: &Any, value: &Any) -> Any {
 /// A map's call: the value `key` has, and the same map for a read, or a
 /// new map with the key set. A `value` of `undefined` is a read. A
 /// primitive key reads as `undefined`, and setting one fails.
-fn call(self_: &Function, args: Values<'_>) -> Any {
+fn call(self_: ViewFunction<'_>, args: Values<'_>) -> Any {
     let root = &self_.frame().item(0);
     let key = Any::argument(args, 0);
     let value = Any::argument(args, 1);
     let path = address(&key).map(path);
     let old = path.map_or_else(Any::undefined, |path| find(root, path, &key));
     if value.is_undefined() {
-        return [old, self_.clone().to_any()].to_array().to_any();
+        return [old, self_.keep().to_any()].to_array().to_any();
     }
     let path = path.unwrap_or_else(|| throw(error::reference_map_key()));
     [old, map(set(root, path, &key, &value), self_.source_text())]
@@ -134,6 +132,7 @@ mod test {
     /// `m(key)` or `m(key, value)`, as its pair.
     fn call(m: &Any, args: impl IntoIterator<Item = Any>) -> [Any; 2] {
         let pair: Array = m
+            .view()
             .call(args.into_iter().collect::<Vec<_>>().to_array().to_any())
             .try_into()
             .unwrap();
@@ -212,7 +211,7 @@ mod test {
         ] {
             assert!(get(&m, &key) == Any::undefined());
             let args = [key, 1.0.to_any()].to_array().to_any();
-            assert_throws(|| m.call(args), error::reference_map_key());
+            assert_throws(|| m.view().call(args), error::reference_map_key());
         }
     }
 

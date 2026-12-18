@@ -17,57 +17,62 @@
 //! canonicalizing conversion, and nothing comes back out as `f64`, so it has a
 //! `From` and no `TryFrom`.
 
-use crate::vm::{Any, Array, BigInt, Function, Number, Object, String, nullish::Nullish};
+use crate::vm::{
+    Any, Array, BigInt, Function, Number, Object, StaticAny, String,
+    internal::value::{Internal, Type},
+    nullish::Nullish,
+};
 
 impl From<Nullish> for Any {
     fn from(value: Nullish) -> Self {
-        Any::Nullish(value)
+        StaticAny::nullish(value).load()
     }
 }
 
 impl From<bool> for Any {
     fn from(value: bool) -> Self {
-        Any::Boolean(value)
+        StaticAny::boolean(value).load()
     }
 }
 impl From<Number> for Any {
     fn from(value: Number) -> Self {
-        Any::Number(value)
+        // SAFETY: a scalar is a valid value that is not counted.
+        unsafe { Any::from_internal(Internal::scalar(Type::Number, f64::from(value).to_bits())) }
     }
 }
 
 impl From<f64> for Any {
     fn from(value: f64) -> Self {
-        Any::Number(value.into())
+        Number::from(value).into()
     }
 }
 
 impl From<String> for Any {
     fn from(value: String) -> Self {
-        Any::String(value)
+        Any::from_typed(value)
     }
 }
 
 impl From<BigInt> for Any {
     fn from(value: BigInt) -> Self {
-        Any::BigInt(value)
+        Any::from_typed(value)
     }
 }
 
 impl From<Object> for Any {
     fn from(value: Object) -> Self {
-        Any::Object(value)
+        Any::from_typed(value)
     }
 }
 
 impl From<Array> for Any {
     fn from(value: Array) -> Self {
-        Any::Array(value)
+        Any::from_typed(value)
     }
 }
 
 impl From<Function> for Any {
     fn from(value: Function) -> Self {
-        Any::Function(value)
+        Any::from_typed(value)
     }
 }

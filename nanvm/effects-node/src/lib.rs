@@ -32,7 +32,7 @@ pub use codec::decode_result;
 #[cfg(all(feature = "test-support", not(target_family = "wasm")))]
 pub use scratch::Scratch;
 
-use nanvm_lib::vm::{Any, String, ToAny, ToArray, catch_throw};
+use nanvm_lib::vm::{Any, Ref, String, ToAny, ToArray, catch_throw};
 
 /// Performs `effect` to its result.
 ///
@@ -54,14 +54,15 @@ pub fn run(
 ) -> Result<Any, Any> {
     catch_throw(|| {
         loop {
-            if let Any::Function(function) = effect {
+            if let Ref::Function(function) = effect.unpack_ref() {
                 return Ok(function.call_slice(&[]));
             }
-            let command = effect.dot(String::from_utf8("command").into()).end();
-            let payload = effect.dot(String::from_utf8("payload").into()).end();
-            let continuation = effect.dot(String::from_utf8("continuation").into()).end();
+            let read = |name| effect.view().dot_key(String::from_utf8(name).into()).end();
+            let command = read("command");
+            let payload = read("payload");
+            let continuation = read("continuation");
             let answer = perform(command, payload)?;
-            effect = continuation.call([answer].to_array().to_any());
+            effect = continuation.view().call([answer].to_array().to_any());
         }
     })?
 }
@@ -71,7 +72,7 @@ mod test {
     use super::*;
     use crate::codec::{decode_result, encode_object, encode_tuple};
     use nanvm_lib::vm::{
-        Function, Nullish, Number, StaticCode, Values,
+        Function, Nullish, Number, StaticCode, Values, ViewFunction,
         unstable::{f64_any, string_any},
     };
 
@@ -192,7 +193,7 @@ mod test {
     #[test]
     #[cfg(panic = "unwind")]
     fn language_throws_propagate() {
-        let thrower: StaticCode = |_: &_, _| Any::throw(string_any("boom"));
+        let thrower: StaticCode = |_, _| Any::throw(string_any("boom"));
         assert_eq!(
             run(function(thrower, []), answers_ok),
             Err(string_any("boom"))
@@ -211,7 +212,7 @@ mod test {
         const TICKS: u64 = 100_000;
         /// The continuation after a command with `n` more to go, `n` being the
         /// frame's one number: the next command, or the end.
-        fn countdown(self_: &Function, _: Values<'_>) -> Any {
+        fn countdown(self_: ViewFunction<'_>, _: Values<'_>) -> Any {
             let n = f64::from(Number::try_from(self_.frame().item(0)).unwrap());
             if n == 0.0 {
                 return pure(encode_tuple("ok", Nullish::Null.to_any()));

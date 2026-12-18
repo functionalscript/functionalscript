@@ -5,11 +5,11 @@ use nanvm_lib::sign::Sign;
 use nanvm_lib::vm::unstable::{bigint_any, f64_any};
 use nanvm_lib::vm::{
     Array, BigInt, Function, Nullish, Object, StaticAny, StaticArray, StaticBigInt, StaticFunction,
-    StaticObject, StaticString, String, ToAny, Values, ascii,
+    StaticObject, StaticString, String, ToAny, Values, ViewFunction, ascii,
 };
 
 const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
-    // SAFETY: this generated program declares one descriptor for each literal value.
+    // SAFETY: this generated program declares one constant for each literal value.
     unsafe { nanvm_lib::vm::bigint(sign, words) }
 }
 
@@ -23,25 +23,25 @@ pub fn run() {
     check("trueBitXorSixSwapped", || { f64_any(0x4018000000000000) ^ true.to_any() }, f64_any(0x401c000000000000));
     check("falseBitXorSix", || { false.to_any() ^ f64_any(0x4018000000000000) }, f64_any(0x4018000000000000));
     check("falseBitXorSixSwapped", || { f64_any(0x4018000000000000) ^ false.to_any() }, f64_any(0x4018000000000000));
-    static LITERAL_0: StaticString = ascii("10");
+    static LITERAL_0: StaticString = { static UNITS: [u8; 2] = *b"10"; ascii(&UNITS) };
     check("stringTenBitXorSix", || { String::from_static(&LITERAL_0).to_any() ^ f64_any(0x4018000000000000) }, f64_any(0x4028000000000000));
     check("stringTenBitXorSixSwapped", || { f64_any(0x4018000000000000) ^ String::from_static(&LITERAL_0).to_any() }, f64_any(0x4028000000000000));
-    static LITERAL_1: StaticString = ascii("a");
+    static LITERAL_1: StaticString = { static UNITS: [u8; 1] = *b"a"; ascii(&UNITS) };
     check("stringLetterBitXorSix", || { String::from_static(&LITERAL_1).to_any() ^ f64_any(0x4018000000000000) }, f64_any(0x4018000000000000));
     check("stringLetterBitXorSixSwapped", || { f64_any(0x4018000000000000) ^ String::from_static(&LITERAL_1).to_any() }, f64_any(0x4018000000000000));
-    check("emptyArrayBitXorSix", || { ({ static VALUE: StaticArray = StaticArray(&[]); Array::from_static(&VALUE).to_any() }) ^ f64_any(0x4018000000000000) }, f64_any(0x4018000000000000));
-    check("emptyArrayBitXorSixSwapped", || { f64_any(0x4018000000000000) ^ ({ static VALUE: StaticArray = StaticArray(&[]); Array::from_static(&VALUE).to_any() }) }, f64_any(0x4018000000000000));
-    check("arrayTenBitXorSix", || { ({ static VALUE: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x4024000000000000))]); Array::from_static(&VALUE).to_any() }) ^ f64_any(0x4018000000000000) }, f64_any(0x4028000000000000));
-    check("arrayTenBitXorSixSwapped", || { f64_any(0x4018000000000000) ^ ({ static VALUE: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x4024000000000000))]); Array::from_static(&VALUE).to_any() }) }, f64_any(0x4028000000000000));
-    check("arrayStringTenBitXorSix", || { ({ static VALUE: StaticArray = StaticArray(&[StaticAny::String(&LITERAL_0)]); Array::from_static(&VALUE).to_any() }) ^ f64_any(0x4018000000000000) }, f64_any(0x4028000000000000));
-    check("arrayStringTenBitXorSixSwapped", || { f64_any(0x4018000000000000) ^ ({ static VALUE: StaticArray = StaticArray(&[StaticAny::String(&LITERAL_0)]); Array::from_static(&VALUE).to_any() }) }, f64_any(0x4028000000000000));
-    check("arrayPairBitXorSix", || { ({ static VALUE: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x0)), StaticAny::Number(f64::from_bits(0x0))]); Array::from_static(&VALUE).to_any() }) ^ f64_any(0x4018000000000000) }, f64_any(0x4018000000000000));
-    check("arrayPairBitXorSixSwapped", || { f64_any(0x4018000000000000) ^ ({ static VALUE: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x0)), StaticAny::Number(f64::from_bits(0x0))]); Array::from_static(&VALUE).to_any() }) }, f64_any(0x4018000000000000));
-    check("emptyObjectBitXorSix", || { ({ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() }) ^ f64_any(0x4018000000000000) }, f64_any(0x4018000000000000));
-    check("emptyObjectBitXorSixSwapped", || { f64_any(0x4018000000000000) ^ ({ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() }) }, f64_any(0x4018000000000000));
-    static LITERAL_2: StaticString = ascii("()=>undefined");
-    check("functionBitXorSix", || { ({ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Any { Nullish::Undefined.to_any() } fjs_1 }, length: 0, text: Some(&LITERAL_2) }; Function::from_static(&VALUE).to_any() }) ^ f64_any(0x4018000000000000) }, f64_any(0x4018000000000000));
-    check("functionBitXorSixSwapped", || { f64_any(0x4018000000000000) ^ ({ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Any { Nullish::Undefined.to_any() } fjs_1 }, length: 0, text: Some(&LITERAL_2) }; Function::from_static(&VALUE).to_any() }) }, f64_any(0x4018000000000000));
+    check("emptyArrayBitXorSix", || { ({ static VALUE: StaticArray<0> = StaticArray::new([]); Array::from_static(&VALUE).to_any() }) ^ f64_any(0x4018000000000000) }, f64_any(0x4018000000000000));
+    check("emptyArrayBitXorSixSwapped", || { f64_any(0x4018000000000000) ^ ({ static VALUE: StaticArray<0> = StaticArray::new([]); Array::from_static(&VALUE).to_any() }) }, f64_any(0x4018000000000000));
+    check("arrayTenBitXorSix", || { ({ static VALUE: StaticArray<1> = StaticArray::new([StaticAny::number(f64::from_bits(0x4024000000000000))]); Array::from_static(&VALUE).to_any() }) ^ f64_any(0x4018000000000000) }, f64_any(0x4028000000000000));
+    check("arrayTenBitXorSixSwapped", || { f64_any(0x4018000000000000) ^ ({ static VALUE: StaticArray<1> = StaticArray::new([StaticAny::number(f64::from_bits(0x4024000000000000))]); Array::from_static(&VALUE).to_any() }) }, f64_any(0x4028000000000000));
+    check("arrayStringTenBitXorSix", || { ({ static VALUE: StaticArray<1> = StaticArray::new([StaticAny::string(&LITERAL_0)]); Array::from_static(&VALUE).to_any() }) ^ f64_any(0x4018000000000000) }, f64_any(0x4028000000000000));
+    check("arrayStringTenBitXorSixSwapped", || { f64_any(0x4018000000000000) ^ ({ static VALUE: StaticArray<1> = StaticArray::new([StaticAny::string(&LITERAL_0)]); Array::from_static(&VALUE).to_any() }) }, f64_any(0x4028000000000000));
+    check("arrayPairBitXorSix", || { ({ static VALUE: StaticArray<2> = StaticArray::new([StaticAny::number(f64::from_bits(0x0)), StaticAny::number(f64::from_bits(0x0))]); Array::from_static(&VALUE).to_any() }) ^ f64_any(0x4018000000000000) }, f64_any(0x4018000000000000));
+    check("arrayPairBitXorSixSwapped", || { f64_any(0x4018000000000000) ^ ({ static VALUE: StaticArray<2> = StaticArray::new([StaticAny::number(f64::from_bits(0x0)), StaticAny::number(f64::from_bits(0x0))]); Array::from_static(&VALUE).to_any() }) }, f64_any(0x4018000000000000));
+    check("emptyObjectBitXorSix", || { ({ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }) ^ f64_any(0x4018000000000000) }, f64_any(0x4018000000000000));
+    check("emptyObjectBitXorSixSwapped", || { f64_any(0x4018000000000000) ^ ({ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }) }, f64_any(0x4018000000000000));
+    static LITERAL_2: StaticString = { static UNITS: [u8; 13] = *b"()=>undefined"; ascii(&UNITS) };
+    check("functionBitXorSix", || { ({ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Nullish::Undefined.to_any() } fjs_1 }, length: 0, text: Some(&LITERAL_2) }; Function::from_static(&VALUE).to_any() }) ^ f64_any(0x4018000000000000) }, f64_any(0x4018000000000000));
+    check("functionBitXorSixSwapped", || { f64_any(0x4018000000000000) ^ ({ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Nullish::Undefined.to_any() } fjs_1 }, length: 0, text: Some(&LITERAL_2) }; Function::from_static(&VALUE).to_any() }) }, f64_any(0x4018000000000000));
     check("truncatesTowardZero", || { f64_any(0x400f333333333333) ^ f64_any(0x4018000000000000) }, f64_any(0x4014000000000000));
     check("truncatesTowardZeroSwapped", || { f64_any(0x4018000000000000) ^ f64_any(0x400f333333333333) }, f64_any(0x4014000000000000));
     check("negativeTruncatesTowardZero", || { f64_any(0xc00f333333333333) ^ f64_any(0x4018000000000000) }, f64_any(0xc014000000000000));
@@ -56,33 +56,33 @@ pub fn run() {
     check("wrapsAt32BitsSwapped", || { f64_any(0x4018000000000000) ^ f64_any(0x41f0000000500000) }, f64_any(0x4008000000000000));
     check("negativeOneBitXorSix", || { f64_any(0xbff0000000000000) ^ f64_any(0x4018000000000000) }, f64_any(0xc01c000000000000));
     check("negativeOneBitXorSixSwapped", || { f64_any(0x4018000000000000) ^ f64_any(0xbff0000000000000) }, f64_any(0xc01c000000000000));
-    static LITERAL_3: StaticBigInt = bigint(Sign::Positive, &[0x000000000000000c]);
-    static LITERAL_4: StaticBigInt = bigint(Sign::Positive, &[0x000000000000000a]);
+    static LITERAL_3: StaticBigInt = { static WORDS: [u64; 1] = [0x000000000000000c]; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_4: StaticBigInt = { static WORDS: [u64; 1] = [0x000000000000000a]; bigint(Sign::Positive, &WORDS) };
     check("bigTwelveBitXorTen", || { BigInt::from_static(&LITERAL_3).to_any() ^ BigInt::from_static(&LITERAL_4).to_any() }, bigint_any(6));
     check("bigTwelveBitXorTenSwapped", || { BigInt::from_static(&LITERAL_4).to_any() ^ BigInt::from_static(&LITERAL_3).to_any() }, bigint_any(6));
-    static LITERAL_5: StaticBigInt = bigint(Sign::Negative, &[0x0000000000000001]);
+    static LITERAL_5: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000001]; bigint(Sign::Negative, &WORDS) };
     check("bigNegativeOneBitXorNegativeOne", || { BigInt::from_static(&LITERAL_5).to_any() ^ BigInt::from_static(&LITERAL_5).to_any() }, bigint_any(0));
     check("bigNegativeOneBitXorNegativeOneSwapped", || { BigInt::from_static(&LITERAL_5).to_any() ^ BigInt::from_static(&LITERAL_5).to_any() }, bigint_any(0));
-    static LITERAL_6: StaticBigInt = bigint(Sign::Negative, &[0x0000000000000002]);
-    static LITERAL_7: StaticBigInt = bigint(Sign::Negative, &[0x0000000000000003]);
+    static LITERAL_6: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000002]; bigint(Sign::Negative, &WORDS) };
+    static LITERAL_7: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000003]; bigint(Sign::Negative, &WORDS) };
     check("bigNegativeTwoBitXorNegativeThree", || { BigInt::from_static(&LITERAL_6).to_any() ^ BigInt::from_static(&LITERAL_7).to_any() }, bigint_any(3));
     check("bigNegativeTwoBitXorNegativeThreeSwapped", || { BigInt::from_static(&LITERAL_7).to_any() ^ BigInt::from_static(&LITERAL_6).to_any() }, bigint_any(3));
-    static LITERAL_8: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000005]);
+    static LITERAL_8: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000005]; bigint(Sign::Positive, &WORDS) };
     check("bigFiveBitXorNegativeOne", || { BigInt::from_static(&LITERAL_8).to_any() ^ BigInt::from_static(&LITERAL_5).to_any() }, bigint_any(-6));
     check("bigFiveBitXorNegativeOneSwapped", || { BigInt::from_static(&LITERAL_5).to_any() ^ BigInt::from_static(&LITERAL_8).to_any() }, bigint_any(-6));
-    static LITERAL_9: StaticBigInt = bigint(Sign::Positive, &[]);
+    static LITERAL_9: StaticBigInt = { static WORDS: [u64; 0] = []; bigint(Sign::Positive, &WORDS) };
     check("bigZeroBitXorZero", || { BigInt::from_static(&LITERAL_9).to_any() ^ BigInt::from_static(&LITERAL_9).to_any() }, bigint_any(0));
     check("bigZeroBitXorZeroSwapped", || { BigInt::from_static(&LITERAL_9).to_any() ^ BigInt::from_static(&LITERAL_9).to_any() }, bigint_any(0));
-    static LITERAL_10: StaticBigInt = bigint(Sign::Positive, &[0x0000000000003039]);
+    static LITERAL_10: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000003039]; bigint(Sign::Positive, &WORDS) };
     check("bigPositiveBitXorZero", || { BigInt::from_static(&LITERAL_10).to_any() ^ BigInt::from_static(&LITERAL_9).to_any() }, bigint_any(12345));
     check("bigPositiveBitXorZeroSwapped", || { BigInt::from_static(&LITERAL_9).to_any() ^ BigInt::from_static(&LITERAL_10).to_any() }, bigint_any(12345));
-    static LITERAL_11: StaticBigInt = bigint(Sign::Negative, &[0x0000000000003039]);
+    static LITERAL_11: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000003039]; bigint(Sign::Negative, &WORDS) };
     check("bigNegativeBitXorZero", || { BigInt::from_static(&LITERAL_11).to_any() ^ BigInt::from_static(&LITERAL_9).to_any() }, bigint_any(-12345));
     check("bigNegativeBitXorZeroSwapped", || { BigInt::from_static(&LITERAL_9).to_any() ^ BigInt::from_static(&LITERAL_11).to_any() }, bigint_any(-12345));
-    static LITERAL_12: StaticBigInt = bigint(Sign::Negative, &[0x4000000000000000]);
+    static LITERAL_12: StaticBigInt = { static WORDS: [u64; 1] = [0x4000000000000000]; bigint(Sign::Negative, &WORDS) };
     check("bigLargeMagnitude", || { BigInt::from_static(&LITERAL_12).to_any() ^ BigInt::from_static(&LITERAL_5).to_any() }, bigint_any(4611686018427387903));
     check("bigLargeMagnitudeSwapped", || { BigInt::from_static(&LITERAL_5).to_any() ^ BigInt::from_static(&LITERAL_12).to_any() }, bigint_any(4611686018427387903));
-    static LITERAL_13: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000001]);
+    static LITERAL_13: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000001]; bigint(Sign::Positive, &WORDS) };
     check_throws("numberBitXorBigint", || { f64_any(0x3ff0000000000000) ^ BigInt::from_static(&LITERAL_13).to_any() });
     check_throws("numberBitXorBigintSwapped", || { BigInt::from_static(&LITERAL_13).to_any() ^ f64_any(0x3ff0000000000000) });
 }

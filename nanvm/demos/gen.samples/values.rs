@@ -2,24 +2,24 @@
 
 use nanvm_lib::sign::Sign;
 use nanvm_lib::vm::{
-    Any, BigInt, Function, Index, Nullish, Object, StaticAny, StaticBigInt, StaticFunction,
-    StaticObject, StaticString, String, ToAny, ToArray, Values, ascii,
+    Any, BigInt, Index, Nullish, Object, StaticAny, StaticBigInt, StaticFunction, StaticObject,
+    StaticString, String, ToAny, ToArray, Values, ViewFunction, ascii,
 };
 
 const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
-    // SAFETY: this generated program declares one descriptor for each literal value.
+    // SAFETY: this generated program declares one constant for each literal value.
     unsafe { nanvm_lib::vm::bigint(sign, words) }
 }
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn module() -> Any {
-    static LITERAL_0: StaticString = ascii("default");
-    static LITERAL_1: StaticString = ascii("(...$0)=>[$0[0],\"s\",true,null,[$0[0]],-$0[0],typeof 1n]");
-    static LITERAL_2: StaticString = ascii("s");
-    static LITERAL_3: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000001]);
-    { static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_8(_self: &Function, _args: Values<'_>) -> Any {
+    static LITERAL_0: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
+    static LITERAL_1: StaticString = { static UNITS: [u8; 55] = *b"(...$0)=>[$0[0],\"s\",true,null,[$0[0]],-$0[0],typeof 1n]"; ascii(&UNITS) };
+    static LITERAL_2: StaticString = { static UNITS: [u8; 1] = *b"s"; ascii(&UNITS) };
+    static LITERAL_3: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000001]; bigint(Sign::Positive, &WORDS) };
+    { static VALUE: StaticObject<1> = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_8(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
         let _b362: Any = Any::rest(_args, 0).to_any();
-        [_b362.view().dot(Index::Element(0)).to_any(), String::from_static(&LITERAL_2).to_any(), true.to_any(), Nullish::Null.to_any(), [_b362.view().dot(Index::Element(0)).to_any()].to_array().to_any(), <Any as core::ops::Neg>::neg(_b362.view().dot(Index::Element(0)).to_any()), Any::typeof_(&BigInt::from_static(&LITERAL_3).to_any())].to_array().to_any()
-    } fjs_8 }, length: 0, text: Some(&LITERAL_1) }; StaticObject(&[(&LITERAL_0, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }
+        [_b362.view().dot(Index::Element(0)).to_any(), String::from_static(&LITERAL_2).to_any(), true.to_any(), Nullish::Null.to_any(), [_b362.view().dot(Index::Element(0)).to_any()].to_array().to_any(), <Any as core::ops::Neg>::neg(_b362.view().dot(Index::Element(0)).to_any()), BigInt::from_static(&LITERAL_3).to_any().view().typeof_()].to_array().to_any()
+    } fjs_8 }, length: 0, text: Some(&LITERAL_1) }; StaticObject::new([(&LITERAL_0, StaticAny::function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }
 }

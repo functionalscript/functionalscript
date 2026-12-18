@@ -5,43 +5,43 @@ use nanvm_lib::sign::Sign;
 use nanvm_lib::vm::unstable::{bigint_any, f64_any, string_any};
 use nanvm_lib::vm::{
     Array, BigInt, Function, Nullish, Object, StaticArray, StaticBigInt, StaticFunction,
-    StaticObject, StaticString, String, ToAny, Values, ascii,
+    StaticObject, StaticString, String, ToAny, Values, ViewFunction, ascii,
 };
 
 const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
-    // SAFETY: this generated program declares one descriptor for each literal value.
+    // SAFETY: this generated program declares one constant for each literal value.
     unsafe { nanvm_lib::vm::bigint(sign, words) }
 }
 
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn run() {
-    static LITERAL_0: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000001]);
-    static LITERAL_1: StaticBigInt = bigint(Sign::Positive, &[]);
-    check_throws("unreachedCondition", || { if Any::to_boolean(&(BigInt::from_static(&LITERAL_0).to_any() / BigInt::from_static(&LITERAL_1).to_any())) { f64_any(0x3ff0000000000000) } else { f64_any(0x4000000000000000) } });
-    check("truePicksConsequent", || { if Any::to_boolean(&true.to_any()) { f64_any(0x3ff0000000000000) } else { f64_any(0x4000000000000000) } }, f64_any(0x3ff0000000000000));
-    check("falsePicksAlternate", || { if Any::to_boolean(&false.to_any()) { f64_any(0x3ff0000000000000) } else { f64_any(0x4000000000000000) } }, f64_any(0x4000000000000000));
-    check("nullPicksAlternate", || { if Any::to_boolean(&Nullish::Null.to_any()) { f64_any(0x3ff0000000000000) } else { f64_any(0x4000000000000000) } }, f64_any(0x4000000000000000));
-    check("undefinedPicksAlternate", || { if Any::to_boolean(&Nullish::Undefined.to_any()) { f64_any(0x3ff0000000000000) } else { f64_any(0x4000000000000000) } }, f64_any(0x4000000000000000));
-    check("zeroPicksAlternate", || { if Any::to_boolean(&f64_any(0x0)) { f64_any(0x3ff0000000000000) } else { f64_any(0x4000000000000000) } }, f64_any(0x4000000000000000));
-    check("nanPicksAlternate", || { if Any::to_boolean(&f64_any(0x7ff8000000000000)) { f64_any(0x3ff0000000000000) } else { f64_any(0x4000000000000000) } }, f64_any(0x4000000000000000));
+    static LITERAL_0: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000001]; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_1: StaticBigInt = { static WORDS: [u64; 0] = []; bigint(Sign::Positive, &WORDS) };
+    check_throws("unreachedCondition", || { if (BigInt::from_static(&LITERAL_0).to_any() / BigInt::from_static(&LITERAL_1).to_any()).view().to_boolean() { f64_any(0x3ff0000000000000) } else { f64_any(0x4000000000000000) } });
+    check("truePicksConsequent", || { if true.to_any().view().to_boolean() { f64_any(0x3ff0000000000000) } else { f64_any(0x4000000000000000) } }, f64_any(0x3ff0000000000000));
+    check("falsePicksAlternate", || { if false.to_any().view().to_boolean() { f64_any(0x3ff0000000000000) } else { f64_any(0x4000000000000000) } }, f64_any(0x4000000000000000));
+    check("nullPicksAlternate", || { if Nullish::Null.to_any().view().to_boolean() { f64_any(0x3ff0000000000000) } else { f64_any(0x4000000000000000) } }, f64_any(0x4000000000000000));
+    check("undefinedPicksAlternate", || { if Nullish::Undefined.to_any().view().to_boolean() { f64_any(0x3ff0000000000000) } else { f64_any(0x4000000000000000) } }, f64_any(0x4000000000000000));
+    check("zeroPicksAlternate", || { if f64_any(0x0).view().to_boolean() { f64_any(0x3ff0000000000000) } else { f64_any(0x4000000000000000) } }, f64_any(0x4000000000000000));
+    check("nanPicksAlternate", || { if f64_any(0x7ff8000000000000).view().to_boolean() { f64_any(0x3ff0000000000000) } else { f64_any(0x4000000000000000) } }, f64_any(0x4000000000000000));
     use nanvm_lib::vm::known_strings::EMPTY as LITERAL_2;
-    check("emptyStringPicksAlternate", || { if Any::to_boolean(&String::from_static(&LITERAL_2).to_any()) { f64_any(0x3ff0000000000000) } else { f64_any(0x4000000000000000) } }, f64_any(0x4000000000000000));
-    static LITERAL_3: StaticString = ascii("a");
-    check("nonEmptyStringPicksConsequent", || { if Any::to_boolean(&String::from_static(&LITERAL_3).to_any()) { f64_any(0x3ff0000000000000) } else { f64_any(0x4000000000000000) } }, f64_any(0x3ff0000000000000));
-    check("bigZeroPicksAlternate", || { if Any::to_boolean(&BigInt::from_static(&LITERAL_1).to_any()) { f64_any(0x3ff0000000000000) } else { f64_any(0x4000000000000000) } }, f64_any(0x4000000000000000));
-    static LITERAL_4: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000005]);
-    check("bigNonZeroPicksConsequent", || { if Any::to_boolean(&BigInt::from_static(&LITERAL_4).to_any()) { f64_any(0x3ff0000000000000) } else { f64_any(0x4000000000000000) } }, f64_any(0x3ff0000000000000));
-    check("emptyArrayPicksConsequent", || { if Any::to_boolean(&{ static VALUE: StaticArray = StaticArray(&[]); Array::from_static(&VALUE).to_any() }) { f64_any(0x3ff0000000000000) } else { f64_any(0x4000000000000000) } }, f64_any(0x3ff0000000000000));
-    check("emptyObjectPicksConsequent", || { if Any::to_boolean(&{ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() }) { f64_any(0x3ff0000000000000) } else { f64_any(0x4000000000000000) } }, f64_any(0x3ff0000000000000));
-    static LITERAL_5: StaticString = ascii("()=>undefined");
-    check("functionPicksConsequent", || { if Any::to_boolean(&{ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Any { Nullish::Undefined.to_any() } fjs_1 }, length: 0, text: Some(&LITERAL_5) }; Function::from_static(&VALUE).to_any() }) { f64_any(0x3ff0000000000000) } else { f64_any(0x4000000000000000) } }, f64_any(0x3ff0000000000000));
-    static LITERAL_6: StaticString = ascii("yes");
-    static LITERAL_7: StaticString = ascii("no");
-    check("truePicksStringConsequent", || { if Any::to_boolean(&true.to_any()) { String::from_static(&LITERAL_6).to_any() } else { String::from_static(&LITERAL_7).to_any() } }, string_any("yes"));
-    static LITERAL_8: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000002]);
-    check("falsePicksBigAlternate", || { if Any::to_boolean(&false.to_any()) { BigInt::from_static(&LITERAL_0).to_any() } else { BigInt::from_static(&LITERAL_8).to_any() } }, bigint_any(2));
-    check("trueSkipsAlternate", || { if Any::to_boolean(&true.to_any()) { f64_any(0x3ff0000000000000) } else { BigInt::from_static(&LITERAL_0).to_any() / BigInt::from_static(&LITERAL_1).to_any() } }, f64_any(0x3ff0000000000000));
-    check("falseSkipsConsequent", || { if Any::to_boolean(&false.to_any()) { BigInt::from_static(&LITERAL_0).to_any() / BigInt::from_static(&LITERAL_1).to_any() } else { f64_any(0x4000000000000000) } }, f64_any(0x4000000000000000));
-    check("nullSkipsConsequent", || { if Any::to_boolean(&Nullish::Null.to_any()) { BigInt::from_static(&LITERAL_0).to_any() / BigInt::from_static(&LITERAL_1).to_any() } else { f64_any(0x4000000000000000) } }, f64_any(0x4000000000000000));
-    check("emptyArraySkipsAlternate", || { if Any::to_boolean(&{ static VALUE: StaticArray = StaticArray(&[]); Array::from_static(&VALUE).to_any() }) { f64_any(0x3ff0000000000000) } else { BigInt::from_static(&LITERAL_0).to_any() / BigInt::from_static(&LITERAL_1).to_any() } }, f64_any(0x3ff0000000000000));
+    check("emptyStringPicksAlternate", || { if String::from_static(&LITERAL_2).to_any().view().to_boolean() { f64_any(0x3ff0000000000000) } else { f64_any(0x4000000000000000) } }, f64_any(0x4000000000000000));
+    static LITERAL_3: StaticString = { static UNITS: [u8; 1] = *b"a"; ascii(&UNITS) };
+    check("nonEmptyStringPicksConsequent", || { if String::from_static(&LITERAL_3).to_any().view().to_boolean() { f64_any(0x3ff0000000000000) } else { f64_any(0x4000000000000000) } }, f64_any(0x3ff0000000000000));
+    check("bigZeroPicksAlternate", || { if BigInt::from_static(&LITERAL_1).to_any().view().to_boolean() { f64_any(0x3ff0000000000000) } else { f64_any(0x4000000000000000) } }, f64_any(0x4000000000000000));
+    static LITERAL_4: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000005]; bigint(Sign::Positive, &WORDS) };
+    check("bigNonZeroPicksConsequent", || { if BigInt::from_static(&LITERAL_4).to_any().view().to_boolean() { f64_any(0x3ff0000000000000) } else { f64_any(0x4000000000000000) } }, f64_any(0x3ff0000000000000));
+    check("emptyArrayPicksConsequent", || { if ({ static VALUE: StaticArray<0> = StaticArray::new([]); Array::from_static(&VALUE).to_any() }).view().to_boolean() { f64_any(0x3ff0000000000000) } else { f64_any(0x4000000000000000) } }, f64_any(0x3ff0000000000000));
+    check("emptyObjectPicksConsequent", || { if ({ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }).view().to_boolean() { f64_any(0x3ff0000000000000) } else { f64_any(0x4000000000000000) } }, f64_any(0x3ff0000000000000));
+    static LITERAL_5: StaticString = { static UNITS: [u8; 13] = *b"()=>undefined"; ascii(&UNITS) };
+    check("functionPicksConsequent", || { if ({ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Nullish::Undefined.to_any() } fjs_1 }, length: 0, text: Some(&LITERAL_5) }; Function::from_static(&VALUE).to_any() }).view().to_boolean() { f64_any(0x3ff0000000000000) } else { f64_any(0x4000000000000000) } }, f64_any(0x3ff0000000000000));
+    static LITERAL_6: StaticString = { static UNITS: [u8; 3] = *b"yes"; ascii(&UNITS) };
+    static LITERAL_7: StaticString = { static UNITS: [u8; 2] = *b"no"; ascii(&UNITS) };
+    check("truePicksStringConsequent", || { if true.to_any().view().to_boolean() { String::from_static(&LITERAL_6).to_any() } else { String::from_static(&LITERAL_7).to_any() } }, string_any("yes"));
+    static LITERAL_8: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000002]; bigint(Sign::Positive, &WORDS) };
+    check("falsePicksBigAlternate", || { if false.to_any().view().to_boolean() { BigInt::from_static(&LITERAL_0).to_any() } else { BigInt::from_static(&LITERAL_8).to_any() } }, bigint_any(2));
+    check("trueSkipsAlternate", || { if true.to_any().view().to_boolean() { f64_any(0x3ff0000000000000) } else { BigInt::from_static(&LITERAL_0).to_any() / BigInt::from_static(&LITERAL_1).to_any() } }, f64_any(0x3ff0000000000000));
+    check("falseSkipsConsequent", || { if false.to_any().view().to_boolean() { BigInt::from_static(&LITERAL_0).to_any() / BigInt::from_static(&LITERAL_1).to_any() } else { f64_any(0x4000000000000000) } }, f64_any(0x4000000000000000));
+    check("nullSkipsConsequent", || { if Nullish::Null.to_any().view().to_boolean() { BigInt::from_static(&LITERAL_0).to_any() / BigInt::from_static(&LITERAL_1).to_any() } else { f64_any(0x4000000000000000) } }, f64_any(0x4000000000000000));
+    check("emptyArraySkipsAlternate", || { if ({ static VALUE: StaticArray<0> = StaticArray::new([]); Array::from_static(&VALUE).to_any() }).view().to_boolean() { f64_any(0x3ff0000000000000) } else { BigInt::from_static(&LITERAL_0).to_any() / BigInt::from_static(&LITERAL_1).to_any() } }, f64_any(0x3ff0000000000000));
 }

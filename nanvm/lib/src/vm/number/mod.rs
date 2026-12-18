@@ -50,6 +50,24 @@ impl Number {
     /// `Number.NaN` — the one `NaN`: quiet, positive, empty payload.
     pub const NAN: Self = Self(f64::from_bits(0x7ff8_0000_0000_0000));
 
+    /// The bits a `Number` of `v` holds: every `NaN` is [`Number::NAN`], and
+    /// everything else keeps its bits. What `From<f64>` does, where a
+    /// constant is compiled.
+    pub(in crate::vm) const fn canonical_bits(v: f64) -> u64 {
+        let bits = v.to_bits();
+        if bits & 0x7fff_ffff_ffff_ffff > 0x7ff0_0000_0000_0000 {
+            0x7ff8_0000_0000_0000
+        } else {
+            bits
+        }
+    }
+
+    /// The number of these bits, which are a `Number`'s own: the way back
+    /// from where a value keeps them.
+    pub(in crate::vm) const fn from_canonical_bits(bits: u64) -> Self {
+        Self(f64::from_bits(bits))
+    }
+
     /// `Number.isNaN(self)`.
     pub fn is_nan(self) -> bool {
         self.0.is_nan()
@@ -64,7 +82,7 @@ impl Number {
 #[cfg(test)]
 mod tests {
     use super::Number;
-    use crate::vm::{Any, ToAny, numeric::Numeric, primitive::Primitive};
+    use crate::vm::{Any, Ref, ToAny, numeric::Numeric, primitive::Primitive};
 
     pub(super) fn bits(v: Number) -> u64 {
         f64::from(v).to_bits()
@@ -114,8 +132,8 @@ mod tests {
     /// bare `f64`, a `Numeric`, a `Primitive`, and an operator on `Any`.
     #[test]
     fn every_way_in_canonicalizes() {
-        let number_bits = |v: Any| match v {
-            Any::Number(n) => bits(n),
+        let number_bits = |v: Any| match v.unpack_ref() {
+            Ref::Number(n) => bits(n),
             _ => panic!("a number"),
         };
         let nan = -f64::NAN;

@@ -3,22 +3,22 @@
 use nanvm_lib::vm::unstable::f64_any;
 use nanvm_lib::vm::{
     Any, Function, Index, Nullish, StaticFunction, StaticString, String, ToAny, ToObject, Values,
-    ascii,
+    ViewFunction, ascii,
 };
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn module() -> Any {
-    static LITERAL_0: StaticString = ascii("(...$0)=>{throw $0[0];}");
-    static LITERAL_1: StaticString = ascii("actual");
-    static LITERAL_2: StaticString = ascii("default");
-    static LITERAL_3: StaticString = ascii("expected");
-    static FUNCTION_3: StaticFunction = StaticFunction { code: { fn fjs_3(_self: &Function, _args: Values<'_>) -> Any {
+    static LITERAL_0: StaticString = { static UNITS: [u8; 23] = *b"(...$0)=>{throw $0[0];}"; ascii(&UNITS) };
+    static LITERAL_1: StaticString = { static UNITS: [u8; 6] = *b"actual"; ascii(&UNITS) };
+    static LITERAL_2: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
+    static LITERAL_3: StaticString = { static UNITS: [u8; 8] = *b"expected"; ascii(&UNITS) };
+    static FUNCTION_3: StaticFunction = StaticFunction { code: { fn fjs_3(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
         let _b144: Any = Any::rest(_args, 0).to_any();
         Any::throw(_b144.view().dot(Index::Element(0)).to_any())
     } fjs_3 }, length: 0, text: Some(&LITERAL_0) };
     let _b3: Any = Function::from_static(&FUNCTION_3).to_any();
-    [(String::from_static(&LITERAL_1), [(String::from_static(&LITERAL_2), Any::call_refs(&_b3, &[&f64_any(0x401c000000000000)]))].to_object().to_any()), (String::from_static(&LITERAL_3), Nullish::Undefined.to_any())].to_object().to_any()
+    [(String::from_static(&LITERAL_1), [(String::from_static(&LITERAL_2), _b3.view().call_args(Values::new(&[f64_any(0x401c000000000000).view()])))].to_object().to_any()), (String::from_static(&LITERAL_3), Nullish::Undefined.to_any())].to_object().to_any()
 }
 
 #[rustfmt::skip]
