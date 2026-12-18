@@ -2,8 +2,8 @@
 
 use nanvm_lib::vm::unstable::f64_any;
 use nanvm_lib::vm::{
-    Any, Function, Index, Object, StaticAny, StaticFunction, StaticObject, StaticString, ToAny,
-    ToArray, Values, ViewAny, ascii,
+    Any, Index, Object, StaticAny, StaticFunction, StaticObject, StaticString, ToAny, ToArray,
+    Values, ViewAny, ViewFunction, ascii,
 };
 
 #[rustfmt::skip]
@@ -12,10 +12,10 @@ pub fn module() -> Any {
     static LITERAL_0: StaticString = ascii("if");
     static LITERAL_1: StaticString = ascii("default");
     static LITERAL_2: StaticString = ascii("(...$1)=>[1+$1[0],2,$0.if,$0.default]");
-    static OBJECT_0: StaticObject<2> = StaticObject::new([(&LITERAL_0, StaticAny::Number(f64::from_bits(0x4008000000000000))), (&LITERAL_1, StaticAny::Number(f64::from_bits(0x4010000000000000)))]);
+    static OBJECT_0: StaticObject<2> = StaticObject::new([(&LITERAL_0, StaticAny::number(f64::from_bits(0x4008000000000000))), (&LITERAL_1, StaticAny::number(f64::from_bits(0x4010000000000000)))]);
     let _b0: Any = Object::from_static(&OBJECT_0).to_any();
-    { static VALUE: StaticObject<1> = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_8(_self: &Function, _args: Values<'_>) -> Any {
+    { static VALUE: StaticObject<1> = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_8(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
         let _b362: Any = Any::rest(_args, 0).to_any();
-        [f64_any(0x3ff0000000000000) + _b362.view().dot(Index::Element(0)).to_any(), f64_any(0x4000000000000000), ViewAny::Static(StaticAny::Object(&OBJECT_0)).dot(Index::String(&LITERAL_0)).to_any(), ViewAny::Static(StaticAny::Object(&OBJECT_0)).dot(Index::String(&LITERAL_1)).to_any()].to_array().to_any()
-    } fjs_8 }, length: 0, text: Some(&LITERAL_2) }; StaticObject::new([(&LITERAL_1, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }
+        [f64_any(0x3ff0000000000000) + _b362.view().dot(Index::Element(0)).to_any(), f64_any(0x4000000000000000), ViewAny::constant(StaticAny::object(&OBJECT_0)).dot(Index::String(&LITERAL_0)).to_any(), ViewAny::constant(StaticAny::object(&OBJECT_0)).dot(Index::String(&LITERAL_1)).to_any()].to_array().to_any()
+    } fjs_8 }, length: 0, text: Some(&LITERAL_2) }; StaticObject::new([(&LITERAL_1, StaticAny::function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }
 }

@@ -8,5 +8,5 @@ use nanvm_lib::vm::{
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn module() -> Any {
     static LITERAL_0: StaticString = ascii("default");
-    { static VALUE: StaticObject<1> = { static ITEM_0: StaticArray<4> = StaticArray::new([StaticAny::Number(f64::from_bits(0x8000000000000000)), StaticAny::Number(f64::from_bits(0x7ff8000000000000)), StaticAny::Number(f64::from_bits(0x7ff0000000000000)), StaticAny::Number(f64::from_bits(0xfff0000000000000))]); StaticObject::new([(&LITERAL_0, StaticAny::Array(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }
+    { static VALUE: StaticObject<1> = { static ITEM_0: StaticArray<4> = StaticArray::new([StaticAny::number(f64::from_bits(0x8000000000000000)), StaticAny::number(f64::from_bits(0x7ff8000000000000)), StaticAny::number(f64::from_bits(0x7ff0000000000000)), StaticAny::number(f64::from_bits(0xfff0000000000000))]); StaticObject::new([(&LITERAL_0, StaticAny::array(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }
 }

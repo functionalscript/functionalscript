@@ -3,7 +3,7 @@
 use nanvm_lib::vm::unstable::f64_any;
 use nanvm_lib::vm::{
     Any, Function, Index, Nullish, Object, StaticAny, StaticFunction, StaticObject, StaticString,
-    String, ToAny, Values, ascii,
+    String, ToAny, Values, ViewFunction, ascii,
 };
 
 #[rustfmt::skip]
@@ -13,14 +13,14 @@ pub fn module() -> Any {
     static LITERAL_1: StaticString = ascii("default");
     static LITERAL_2: StaticString = ascii("(...$1)=>{const $2=$0($1[0]>=0,\"negative\");return $1[0]+2;}");
     static LITERAL_3: StaticString = ascii("negative");
-    static FUNCTION_6: StaticFunction = StaticFunction { code: { fn fjs_6(_self: &Function, _args: Values<'_>) -> Any {
+    static FUNCTION_6: StaticFunction = StaticFunction { code: { fn fjs_6(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
         let _b327: Any = Any::rest(_args, 0).to_any();
-        if Any::to_boolean(&_b327.view().dot(Index::Element(0)).lend()) { Nullish::Undefined.to_any() } else { Any::throw(_b327.view().dot(Index::Element(1)).to_any()) }
+        if _b327.view().dot(Index::Element(0)).to_boolean() { Nullish::Undefined.to_any() } else { Any::throw(_b327.view().dot(Index::Element(1)).to_any()) }
     } fjs_6 }, length: 0, text: Some(&LITERAL_0) };
     let _b6: Any = Function::from_static(&FUNCTION_6).to_any();
-    { static VALUE: StaticObject<1> = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_15(_self: &Function, _args: Values<'_>) -> Any {
+    { static VALUE: StaticObject<1> = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_15(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
         let _b768: Any = Any::rest(_args, 0).to_any();
-        let _b878: Any = Any::call_refs(&Function::from_static(&FUNCTION_6).to_any(), &[&Any::ge(_b768.view().dot(Index::Element(0)).to_any(), f64_any(0x0)), &String::from_static(&LITERAL_3).to_any()]);
+        let _b878: Any = Function::from_static(&FUNCTION_6).to_any().view().call_args(Values::new(&[Any::ge(_b768.view().dot(Index::Element(0)).to_any(), f64_any(0x0)).view(), String::from_static(&LITERAL_3).to_any().view()]));
         _b768.view().dot(Index::Element(0)).to_any() + f64_any(0x4000000000000000)
-    } fjs_15 }, length: 0, text: Some(&LITERAL_2) }; StaticObject::new([(&LITERAL_1, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }
+    } fjs_15 }, length: 0, text: Some(&LITERAL_2) }; StaticObject::new([(&LITERAL_1, StaticAny::function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }
 }

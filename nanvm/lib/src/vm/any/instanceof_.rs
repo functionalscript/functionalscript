@@ -1,4 +1,4 @@
-use crate::vm::{Any, ToAny};
+use crate::vm::{Any, ToAny, ViewAny};
 
 /// The constructors `instanceof` may name: the EDAG's `constructorId`, a
 /// closed list — `Array` alone today, where `Map` and `Set` are one variant
@@ -10,7 +10,7 @@ pub enum Constructor {
     Array,
 }
 
-impl Any {
+impl ViewAny<'_> {
     /// `instanceof`, against a built-in constructor. Not a `core::ops`
     /// trait — Rust has no operator to spell it with — so this is a plain
     /// method, named as `typeof_` is: a trailing underscore keeps the
@@ -18,7 +18,7 @@ impl Any {
     /// a constructor by construction, so JavaScript's `TypeError` for a
     /// non-callable right operand has no case here.
     /// <https://tc39.es/ecma262/#sec-instanceofoperator>
-    pub fn instanceof_(&self, constructor: Constructor) -> Any {
+    pub fn instanceof_(self, constructor: Constructor) -> Any {
         match constructor {
             Constructor::Array => self.is_array(),
         }

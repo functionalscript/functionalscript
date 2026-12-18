@@ -10,7 +10,7 @@ impl Array {
     /// elements whose callback answers truthy, in order.
     pub(crate) fn filter(&self, f: &Function) -> Array {
         (0..self.length())
-            .filter(|&i| self.visit(f, i).to_boolean())
+            .filter(|&i| self.visit(f, i).view().to_boolean())
             .map(|i| self.item(i))
             .to_array()
     }

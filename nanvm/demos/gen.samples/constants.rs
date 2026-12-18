@@ -3,7 +3,7 @@
 use nanvm_lib::vm::unstable::strict_eq;
 use nanvm_lib::vm::{
     Any, Function, Index, Object, StaticAny, StaticObject, StaticString, String, ToAny, ToArray,
-    ToObject, Values, ascii,
+    ToObject, Values, ViewFunction, ascii,
 };
 
 #[rustfmt::skip]
@@ -18,14 +18,14 @@ pub fn module() -> Any {
     static LITERAL_6: StaticString = ascii("(...$1)=>[$0.dev===$0.prod,$0.prod.port+$1[0],$0.dev.host]");
     [(String::from_static(&LITERAL_0), {
         let _b1: Any = {
-            static OBJECT_0: StaticObject<2> = StaticObject::new([(&LITERAL_1, StaticAny::Number(f64::from_bits(0x40bf900000000000))), (&LITERAL_2, StaticAny::String(&LITERAL_3))]);
+            static OBJECT_0: StaticObject<2> = StaticObject::new([(&LITERAL_1, StaticAny::number(f64::from_bits(0x40bf900000000000))), (&LITERAL_2, StaticAny::string(&LITERAL_3))]);
             let _b0: Any = Object::from_static(&OBJECT_0).to_any();
-            { static VALUE: StaticObject<2> = StaticObject::new([(&LITERAL_4, StaticAny::Object(&OBJECT_0)), (&LITERAL_5, StaticAny::Object(&OBJECT_0))]); Object::from_static(&VALUE).to_any() }
+            { static VALUE: StaticObject<2> = StaticObject::new([(&LITERAL_4, StaticAny::object(&OBJECT_0)), (&LITERAL_5, StaticAny::object(&OBJECT_0))]); Object::from_static(&VALUE).to_any() }
         };
-        Function::function_with_text({ fn fjs_14(_self: &Function, _args: Values<'_>) -> Any {
-            let _frame = Function::frame(_self);
+        Function::function_with_text({ fn fjs_14(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
+            let _frame = _self.frame();
             let _b704: Any = Any::rest(_args, 0).to_any();
-            [strict_eq(&_frame.view(0).dot(Index::String(&LITERAL_4)).lend(), &_frame.view(0).dot(Index::String(&LITERAL_5)).lend()), _frame.view(0).dot(Index::String(&LITERAL_5)).dot(Index::String(&LITERAL_1)).to_any() + _b704.view().dot(Index::Element(0)).to_any(), _frame.view(0).dot(Index::String(&LITERAL_4)).dot(Index::String(&LITERAL_2)).to_any()].to_array().to_any()
+            [strict_eq(_frame.view(0).dot(Index::String(&LITERAL_4)), _frame.view(0).dot(Index::String(&LITERAL_5))), _frame.view(0).dot(Index::String(&LITERAL_5)).dot(Index::String(&LITERAL_1)).to_any() + _b704.view().dot(Index::Element(0)).to_any(), _frame.view(0).dot(Index::String(&LITERAL_4)).dot(Index::String(&LITERAL_2)).to_any()].to_array().to_any()
         } fjs_14 }, 0, [_b1.clone()], Some(String::from_static(&LITERAL_6))).to_any()
     })].to_object().to_any()
 }

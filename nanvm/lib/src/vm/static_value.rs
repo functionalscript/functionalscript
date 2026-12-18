@@ -24,10 +24,9 @@ pub struct StaticAny(Internal);
 // SAFETY: a constant points only at immutable data of the program.
 unsafe impl Sync for StaticAny {}
 
-/// One function for each type of constant, named as the type is.
-#[allow(non_snake_case)]
+/// One function for each type of constant.
 impl StaticAny {
-    pub const fn Nullish(v: Nullish) -> Self {
+    pub const fn nullish(v: Nullish) -> Self {
         Self(Internal::scalar(
             match v {
                 Nullish::Undefined => Type::Undefined,
@@ -37,16 +36,16 @@ impl StaticAny {
         ))
     }
 
-    pub const fn Boolean(v: bool) -> Self {
+    pub const fn boolean(v: bool) -> Self {
         Self(Internal::scalar(Type::Boolean, v as u64))
     }
 
     /// Every `NaN` becomes the one `NaN` a `Number` holds.
-    pub const fn Number(v: f64) -> Self {
+    pub const fn number(v: f64) -> Self {
         Self(Internal::scalar(Type::Number, Number::canonical_bits(v)))
     }
 
-    pub const fn String(v: &'static StaticString) -> Self {
+    pub const fn string(v: &'static StaticString) -> Self {
         // SAFETY: a string constant that lives as long as the program.
         Self(unsafe {
             Internal::pointer(
@@ -59,7 +58,7 @@ impl StaticAny {
         })
     }
 
-    pub const fn BigInt(v: &'static StaticBigInt) -> Self {
+    pub const fn bigint(v: &'static StaticBigInt) -> Self {
         // SAFETY: a bigint constant that lives as long as the program.
         Self(unsafe {
             Internal::pointer(
@@ -72,7 +71,7 @@ impl StaticAny {
         })
     }
 
-    pub const fn Array<const N: usize>(v: &'static StaticArray<N>) -> Self {
+    pub const fn array<const N: usize>(v: &'static StaticArray<N>) -> Self {
         assert!(N <= u32::MAX as usize);
         // SAFETY: `N` values that live as long as the program.
         Self(unsafe {
@@ -86,7 +85,7 @@ impl StaticAny {
         })
     }
 
-    pub const fn Object<const N: usize>(v: &'static StaticObject<N>) -> Self {
+    pub const fn object<const N: usize>(v: &'static StaticObject<N>) -> Self {
         assert!(N <= u32::MAX as usize);
         // SAFETY: `N` slots that live as long as the program.
         Self(unsafe {
@@ -100,7 +99,7 @@ impl StaticAny {
         })
     }
 
-    pub const fn Function(v: &'static StaticFunction) -> Self {
+    pub const fn function(v: &'static StaticFunction) -> Self {
         // SAFETY: a function descriptor that lives as long as the program.
         Self(unsafe {
             Internal::pointer(
@@ -176,7 +175,7 @@ pub const fn ascii(text: &'static str) -> StaticString {
 impl StaticString {
     /// The constant as a value, which points at the constant.
     pub(in crate::vm) const fn any(&'static self) -> Any {
-        StaticAny::String(self).load()
+        StaticAny::string(self).load()
     }
 }
 
@@ -216,7 +215,7 @@ impl StaticBigInt {
     }
     /// The constant as a value, which points at the constant.
     pub(in crate::vm) const fn any(&'static self) -> Any {
-        StaticAny::BigInt(self).load()
+        StaticAny::bigint(self).load()
     }
 }
 
@@ -256,10 +255,10 @@ pub struct StaticObject<const N: usize> {
 
 impl<const N: usize> StaticObject<N> {
     pub const fn new(properties: [(&'static StaticString, StaticAny); N]) -> Self {
-        let mut slots = [[StaticAny::Nullish(Nullish::Undefined); 2]; N];
+        let mut slots = [[StaticAny::nullish(Nullish::Undefined); 2]; N];
         let mut i = 0;
         while i < N {
-            slots[i] = [StaticAny::String(properties[i].0), properties[i].1];
+            slots[i] = [StaticAny::string(properties[i].0), properties[i].1];
             i += 1;
         }
         Self { identity: 0, slots }
@@ -291,14 +290,14 @@ mod tests {
     #[test]
     fn a_constant_array_is_read_where_it_is() {
         static ITEMS: StaticArray<3> = StaticArray::new([
-            StaticAny::Number(10.0),
-            StaticAny::Number(20.0),
-            StaticAny::Number(30.0),
+            StaticAny::number(10.0),
+            StaticAny::number(20.0),
+            StaticAny::number(30.0),
         ]);
         static OTHER: StaticArray<3> = StaticArray::new([
-            StaticAny::Number(10.0),
-            StaticAny::Number(20.0),
-            StaticAny::Number(30.0),
+            StaticAny::number(10.0),
+            StaticAny::number(20.0),
+            StaticAny::number(30.0),
         ]);
         static EMPTY: StaticArray<0> = StaticArray::new([]);
         static OTHER_EMPTY: StaticArray<0> = StaticArray::new([]);
@@ -327,14 +326,14 @@ mod tests {
         assert_eq!(array.into_iter().last(), Some(Any::from(30.0)));
     }
 
-    static CAPTURED: StaticArray<1> = StaticArray::new([StaticAny::Number(42.0)]);
+    static CAPTURED: StaticArray<1> = StaticArray::new([StaticAny::number(42.0)]);
     static FUNCTION: StaticFunction = StaticFunction {
         code: |_, _| Array::from_static(&CAPTURED).to_any(),
         length: 1,
         text: Some(&ascii("x => captured")),
     };
     static MODULE: StaticObject<1> =
-        StaticObject::new([(&unsafe { utf16(&[0x66]) }, StaticAny::Function(&FUNCTION))]);
+        StaticObject::new([(&unsafe { utf16(&[0x66]) }, StaticAny::function(&FUNCTION))]);
     static EMPTY: StaticObject<0> = StaticObject::new([]);
     static OTHER_EMPTY: StaticObject<0> = StaticObject::new([]);
 
@@ -411,7 +410,7 @@ mod tests {
             Object::from_static(&MODULE).own_property(&String::from_utf8("missing")),
             None
         );
-        static ASCII: StaticObject<1> = StaticObject::new([(&ascii("ab"), StaticAny::Number(1.0))]);
+        static ASCII: StaticObject<1> = StaticObject::new([(&ascii("ab"), StaticAny::number(1.0))]);
         let ascii = Object::from_static(&ASCII);
         assert_eq!(ascii.property_at(0).0, String::from_utf8("ab"));
         assert_eq!(
@@ -434,24 +433,24 @@ mod tests {
         assert_eq!(BIG.sign(), Sign::Negative);
         assert_eq!(BIG.words(), [42]);
         let fixtures: [(StaticAny, Any); 9] = [
-            (StaticAny::BigInt(&BIG), BigInt::from(-42_i64).to_any()),
+            (StaticAny::bigint(&BIG), BigInt::from(-42_i64).to_any()),
             (
-                StaticAny::String(const { &unsafe { utf16(&[0x61, 0xd800]) } }),
+                StaticAny::string(const { &unsafe { utf16(&[0x61, 0xd800]) } }),
                 [0x61, 0xd800].to_string().to_any(),
             ),
             (
-                StaticAny::String(const { &ascii("a\x7f") }),
+                StaticAny::string(const { &ascii("a\x7f") }),
                 String::from_utf8("a\x7f").into(),
             ),
             (
-                StaticAny::String(&crate::vm::known_strings::EMPTY),
+                StaticAny::string(&crate::vm::known_strings::EMPTY),
                 String::from_utf8("").into(),
             ),
-            (StaticAny::Number(-0.0), (-0.0).to_any()),
-            (StaticAny::Number(-f64::NAN), f64::NAN.to_any()),
-            (StaticAny::Boolean(false), false.to_any()),
-            (StaticAny::Nullish(Nullish::Undefined), Any::undefined()),
-            (StaticAny::Nullish(Nullish::Null), Nullish::Null.to_any()),
+            (StaticAny::number(-0.0), (-0.0).to_any()),
+            (StaticAny::number(-f64::NAN), f64::NAN.to_any()),
+            (StaticAny::boolean(false), false.to_any()),
+            (StaticAny::nullish(Nullish::Undefined), Any::undefined()),
+            (StaticAny::nullish(Nullish::Null), Nullish::Null.to_any()),
         ];
         for (constant, expected) in fixtures {
             assert!(constant.load().same_value(&expected));
@@ -515,6 +514,6 @@ mod tests {
         let built = |sign| BigInt::normalize_new(sign, MAGNITUDE.iter().copied());
         check_equality(&pos, &built(Sign::Positive), None, true);
         check_equality(&load(&NEG), &built(Sign::Positive), None, false);
-        assert_eq!(StaticAny::BigInt(&POS).load(), pos.to_any());
+        assert_eq!(StaticAny::bigint(&POS).load(), pos.to_any());
     }
 }

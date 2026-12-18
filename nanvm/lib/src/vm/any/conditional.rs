@@ -16,7 +16,7 @@ impl Any {
         consequent: impl FnOnce() -> Self,
         alternate: impl FnOnce() -> Self,
     ) -> Self {
-        if self.to_boolean() {
+        if self.view().to_boolean() {
             consequent()
         } else {
             alternate()

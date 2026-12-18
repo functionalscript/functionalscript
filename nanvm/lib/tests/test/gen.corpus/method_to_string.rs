@@ -5,7 +5,8 @@ use nanvm_lib::sign::Sign;
 use nanvm_lib::vm::unstable::{f64_any, string_any};
 use nanvm_lib::vm::{
     Array, BigInt, Function, Index, Nullish, Object, StaticAny, StaticArray, StaticBigInt,
-    StaticFunction, StaticObject, StaticString, String, ToAny, Values, ascii, member_functions,
+    StaticFunction, StaticObject, StaticString, String, ToAny, Values, ViewFunction, ascii,
+    member_functions,
 };
 
 const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
@@ -23,7 +24,7 @@ pub fn run() {
     static LITERAL_1: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000005]);
     check("bigint", || { Any::known_dot(BigInt::from_static(&LITERAL_1).to_any(), &member_functions::TO_STRING).end_call(|| []) }, string_any("5"));
     static LITERAL_2: StaticString = ascii("b");
-    check("array", || { Any::known_dot({ static VALUE: StaticArray<5> = { static ITEM_0: StaticArray<2> = StaticArray::new([StaticAny::Number(f64::from_bits(0x4000000000000000)), StaticAny::Number(f64::from_bits(0x4008000000000000))]); StaticArray::new([StaticAny::Number(f64::from_bits(0x3ff0000000000000)), StaticAny::String(&LITERAL_2), StaticAny::Nullish(Nullish::Null), StaticAny::Nullish(Nullish::Undefined), StaticAny::Array(&ITEM_0)]) }; Array::from_static(&VALUE).to_any() }, &member_functions::TO_STRING).end_call(|| []) }, string_any("1,b,,,2,3"));
+    check("array", || { Any::known_dot({ static VALUE: StaticArray<5> = { static ITEM_0: StaticArray<2> = StaticArray::new([StaticAny::number(f64::from_bits(0x4000000000000000)), StaticAny::number(f64::from_bits(0x4008000000000000))]); StaticArray::new([StaticAny::number(f64::from_bits(0x3ff0000000000000)), StaticAny::string(&LITERAL_2), StaticAny::nullish(Nullish::Null), StaticAny::nullish(Nullish::Undefined), StaticAny::array(&ITEM_0)]) }; Array::from_static(&VALUE).to_any() }, &member_functions::TO_STRING).end_call(|| []) }, string_any("1,b,,,2,3"));
     check("object", || { Any::known_dot({ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }, &member_functions::TO_STRING).end_call(|| []) }, string_any("[object Object]"));
     check("radixTen", || { Any::known_dot(f64_any(0x406fe00000000000), &member_functions::TO_STRING).end_call(|| [f64_any(0x4024000000000000)]) }, string_any("255"));
     check("radixUndefined", || { Any::known_dot(f64_any(0x406fe00000000000), &member_functions::TO_STRING).end_call(|| [Nullish::Undefined.to_any()]) }, string_any("255"));
@@ -48,14 +49,14 @@ pub fn run() {
     check("bigintRadixTen", || { Any::known_dot(BigInt::from_static(&LITERAL_6).to_any(), &member_functions::TO_STRING).end_call(|| [Nullish::Undefined.to_any()]) }, string_any("10"));
     static LITERAL_7: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000001]);
     check_throws("bigintRadixOutOfRange", || { Any::known_dot(BigInt::from_static(&LITERAL_7).to_any(), &member_functions::TO_STRING).end_call(|| [f64_any(0x0)]) });
-    check("argumentIgnored", || { Any::known_dot({ static VALUE: StaticArray<1> = StaticArray::new([StaticAny::Number(f64::from_bits(0x3ff0000000000000))]); Array::from_static(&VALUE).to_any() }, &member_functions::TO_STRING).end_call(|| [f64_any(0x4030000000000000)]) }, string_any("1"));
+    check("argumentIgnored", || { Any::known_dot({ static VALUE: StaticArray<1> = StaticArray::new([StaticAny::number(f64::from_bits(0x3ff0000000000000))]); Array::from_static(&VALUE).to_any() }, &member_functions::TO_STRING).end_call(|| [f64_any(0x4030000000000000)]) }, string_any("1"));
     check_throws("null", || { Any::known_dot(Nullish::Null.to_any(), &member_functions::TO_STRING).end_call(|| []) });
     check_throws("undefined", || { Any::known_dot(Nullish::Undefined.to_any(), &member_functions::TO_STRING).end_call(|| []) });
     static LITERAL_8: StaticString = ascii("()=>undefined");
-    check("function", || { Any::known_dot({ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Any { Nullish::Undefined.to_any() } fjs_1 }, length: 0, text: Some(&LITERAL_8) }; Function::from_static(&VALUE).to_any() }, &member_functions::TO_STRING).end_call(|| []) }, string_any("()=>undefined"));
+    check("function", || { Any::known_dot({ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Nullish::Undefined.to_any() } fjs_1 }, length: 0, text: Some(&LITERAL_8) }; Function::from_static(&VALUE).to_any() }, &member_functions::TO_STRING).end_call(|| []) }, string_any("()=>undefined"));
     static LITERAL_9: StaticString = ascii("(...$0)=>$0[0]");
     check("callback", || {
-        Any::known_dot({ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_2(_self: &Function, _args: Values<'_>) -> Any {
+        Any::known_dot({ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_2(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
             let _b92: Any = Any::rest(_args, 0).to_any();
             _b92.view().dot(Index::Element(0)).to_any()
         } fjs_2 }, length: 0, text: Some(&LITERAL_9) }; Function::from_static(&VALUE).to_any() }, &member_functions::TO_STRING).end_call(|| [])

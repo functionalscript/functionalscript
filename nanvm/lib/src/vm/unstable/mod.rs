@@ -10,7 +10,7 @@ use crate::{
     sign::Sign,
     vm::{
         Any, BigInt, Function, IteratorRecord, Number, String, ToAny, ToArray, ToObject, ToString,
-        error, throw,
+        ViewAny, error, throw,
     },
 };
 
@@ -77,7 +77,7 @@ pub fn f64_any(v: u64) -> Any {
 /// ([`error::no_static_function`]): the parser admitted the id, so the
 /// runtime's table is incomplete, and `undefined` would be a plausible
 /// wrong answer. A throw of `static` itself is the read's.
-pub fn static_read(runtime: &Any, path: &str) -> Any {
+pub fn static_read(runtime: ViewAny<'_>, path: &str) -> Any {
     static_read_keys(
         runtime,
         String::from_static(&crate::vm::known_strings::STATIC),
@@ -86,25 +86,27 @@ pub fn static_read(runtime: &Any, path: &str) -> Any {
 }
 
 /// The compiled native module supplies both VM strings from its static literals.
-pub fn static_read_keys(runtime: &Any, provider: String, path: String) -> Any {
-    let read = runtime.clone().dot(provider.to_any()).end();
-    let value = read.call([path.clone().to_any()].to_array().to_any());
+pub fn static_read_keys(runtime: ViewAny<'_>, provider: String, path: String) -> Any {
+    let read = runtime.dot_key(provider.to_any()).end();
+    let value = read
+        .view()
+        .call([path.clone().to_any()].to_array().to_any());
     match Function::try_from(value) {
         Ok(f) => f.to_any(),
         Err(_) => throw(error::no_static_function(&std::string::String::from(path))),
     }
 }
 
-/// JavaScript's `===` uses `==` on `Any`. Convert the Rust `bool` to the
-/// `Any` generated code needs. A comparison only looks at its operands, so
-/// it borrows them; a condition needs no `Any` and is `Any::eq` itself.
-pub fn strict_eq(a: &Any, b: &Any) -> Any {
-    (a == b).to_any()
+/// JavaScript's `===`, as the `Any` generated code needs. A comparison only
+/// looks at its operands, so it takes a view of each; a condition needs no
+/// `Any` and is [`ViewAny::strict_eq`] itself.
+pub fn strict_eq(a: ViewAny<'_>, b: ViewAny<'_>) -> Any {
+    a.strict_eq(b).to_any()
 }
 
 /// `!==`, the negation of [`strict_eq`].
-pub fn strict_ne(a: &Any, b: &Any) -> Any {
-    (a != b).to_any()
+pub fn strict_ne(a: ViewAny<'_>, b: ViewAny<'_>) -> Any {
+    a.strict_ne(b).to_any()
 }
 
 /// One item of an array literal or a call's argument list, as
@@ -184,7 +186,7 @@ pub fn spread_array(items: impl IntoIterator<Item = ArrayItem>) -> Any {
 /// [`spread_array`] builds, then the call, so a spread's throw comes first,
 /// as JavaScript evaluates the arguments before it calls.
 pub fn spread_call(f: Any, items: impl IntoIterator<Item = ArrayItem>) -> Any {
-    f.call(spread_array(items))
+    f.view().call(spread_array(items))
 }
 
 /// One entry of an object literal, as [`spread_object`] reads it: a
@@ -303,11 +305,14 @@ mod test {
     fn strict_equality() {
         let one = || f64_any(0x3ff0_0000_0000_0000);
         let nan = || f64_any(0x7ff8_0000_0000_0000);
-        assert_eq!(strict_eq(&one(), &one()), true.to_any());
-        assert_eq!(strict_ne(&one(), &one()), false.to_any());
-        assert_eq!(strict_eq(&nan(), &nan()), false.to_any());
-        assert_eq!(strict_ne(&nan(), &nan()), true.to_any());
-        assert_eq!(strict_eq(&one(), &string_any("1")), false.to_any());
+        assert_eq!(strict_eq(one().view(), one().view()), true.to_any());
+        assert_eq!(strict_ne(one().view(), one().view()), false.to_any());
+        assert_eq!(strict_eq(nan().view(), nan().view()), false.to_any());
+        assert_eq!(strict_ne(nan().view(), nan().view()), true.to_any());
+        assert_eq!(
+            strict_eq(one().view(), string_any("1").view()),
+            false.to_any()
+        );
     }
 
     /// The elements of an array result, compared by value: `==` on two
@@ -417,7 +422,8 @@ mod test {
     #[test]
     fn spread_calls() {
         let identity: Any =
-            Function::host_function(|_, args| args.to_any(), 0, [].to_array(), None).to_any();
+            Function::static_function(|_, args| args.to_array().to_any(), 0, [].to_array(), None)
+                .to_any();
         assert_eq!(
             elements(spread_call(identity, [spread_item(string_any("ab"))])),
             [string_any("a"), string_any("b")]

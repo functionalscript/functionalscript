@@ -2,8 +2,8 @@
 
 use nanvm_lib::vm::unstable::f64_any;
 use nanvm_lib::vm::{
-    Any, Function, Index, Object, StaticAny, StaticFunction, StaticObject, StaticString, String,
-    ToAny, Values, ascii,
+    Any, Index, Object, StaticAny, StaticFunction, StaticObject, StaticString, String, ToAny,
+    Values, ViewFunction, ascii,
 };
 
 #[rustfmt::skip]
@@ -16,8 +16,8 @@ pub fn module() -> Any {
     static LITERAL_4: StaticString = ascii("s");
     use nanvm_lib::vm::known_strings::EMPTY as LITERAL_5;
     static LITERAL_6: StaticString = ascii("!");
-    { static VALUE: StaticObject<1> = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_11(_self: &Function, _args: Values<'_>) -> Any {
+    { static VALUE: StaticObject<1> = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_11(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
         let _b524: Any = Any::rest(_args, 0).to_any();
-        (((String::from_static(&LITERAL_2).to_any() + _b524.view().dot(Index::Element(0)).to_any().to_string().to_any()) + String::from_static(&LITERAL_3).to_any()) + (if Any::to_boolean(&Any::gt(_b524.view().dot(Index::Element(0)).to_any(), f64_any(0x3ff0000000000000))) { String::from_static(&LITERAL_4).to_any() } else { String::from_static(&LITERAL_5).to_any() }).to_string().to_any()) + String::from_static(&LITERAL_6).to_any()
-    } fjs_11 }, length: 0, text: Some(&LITERAL_1) }; StaticObject::new([(&LITERAL_0, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }
+        (((String::from_static(&LITERAL_2).to_any() + _b524.view().dot(Index::Element(0)).to_any().to_string().to_any()) + String::from_static(&LITERAL_3).to_any()) + (if Any::gt(_b524.view().dot(Index::Element(0)).to_any(), f64_any(0x3ff0000000000000)).view().to_boolean() { String::from_static(&LITERAL_4).to_any() } else { String::from_static(&LITERAL_5).to_any() }).to_string().to_any()) + String::from_static(&LITERAL_6).to_any()
+    } fjs_11 }, length: 0, text: Some(&LITERAL_1) }; StaticObject::new([(&LITERAL_0, StaticAny::function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }
 }

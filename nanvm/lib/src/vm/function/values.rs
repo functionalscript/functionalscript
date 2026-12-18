@@ -23,11 +23,6 @@ impl<'a> Values<'a> {
         self.0.get(index).map(|slot| slot.to_any())
     }
 
-    /// Lend the selected slot. Panics if the index is out of bounds.
-    pub fn lend(self, index: usize) -> ViewAny<'a> {
-        self.0[index]
-    }
-
     /// The selected slot seen where it is. Panics if the index is out of bounds.
     pub fn view(self, index: usize) -> ViewAny<'a> {
         self.0[index]

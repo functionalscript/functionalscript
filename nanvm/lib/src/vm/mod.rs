@@ -40,7 +40,7 @@ pub use crate::vm::{
     any::{Any, Constructor, JsonError, Ref, to_any::ToAny},
     array::{Array, to_array::ToArray},
     bigint::BigInt,
-    function::{CaptureFrame, Function, GroupEntry, HostCode, StaticCode, Values},
+    function::{CaptureFrame, Function, GroupEntry, StaticCode, Values},
     index::Index,
     internal::{IComplex, IContainer},
     iterator_record::IteratorRecord,

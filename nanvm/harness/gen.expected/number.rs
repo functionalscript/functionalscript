@@ -8,7 +8,7 @@ pub fn module() -> Any {
     static LITERAL_0: StaticString = ascii("actual");
     static LITERAL_1: StaticString = ascii("default");
     static LITERAL_2: StaticString = ascii("expected");
-    { static VALUE: StaticObject<2> = { static ITEM_0: StaticObject<1> = StaticObject::new([(&LITERAL_1, StaticAny::Number(f64::from_bits(0x4045000000000000)))]); StaticObject::new([(&LITERAL_0, StaticAny::Object(&ITEM_0)), (&LITERAL_2, StaticAny::Number(f64::from_bits(0x4045000000000000)))]) }; Object::from_static(&VALUE).to_any() }
+    { static VALUE: StaticObject<2> = { static ITEM_0: StaticObject<1> = StaticObject::new([(&LITERAL_1, StaticAny::number(f64::from_bits(0x4045000000000000)))]); StaticObject::new([(&LITERAL_0, StaticAny::object(&ITEM_0)), (&LITERAL_2, StaticAny::number(f64::from_bits(0x4045000000000000)))]) }; Object::from_static(&VALUE).to_any() }
 }
 
 #[rustfmt::skip]

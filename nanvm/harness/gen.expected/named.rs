@@ -14,10 +14,10 @@ pub fn module() -> Any {
     static LITERAL_3: StaticString = ascii("z");
     static LITERAL_4: StaticString = ascii("expected");
     [(String::from_static(&LITERAL_0), {
-        static ARRAY_0: StaticArray<1> = StaticArray::new([StaticAny::Number(f64::from_bits(0x4014000000000000))]);
+        static ARRAY_0: StaticArray<1> = StaticArray::new([StaticAny::number(f64::from_bits(0x4014000000000000))]);
         let _b0: Any = Array::from_static(&ARRAY_0).to_any();
-        { static VALUE: StaticObject<3> = StaticObject::new([(&LITERAL_1, StaticAny::Array(&ARRAY_0)), (&LITERAL_2, StaticAny::Array(&ARRAY_0)), (&LITERAL_3, StaticAny::Array(&ARRAY_0))]); Object::from_static(&VALUE).to_any() }
-    }), (String::from_static(&LITERAL_4), { static VALUE: StaticArray<1> = StaticArray::new([StaticAny::Number(f64::from_bits(0x4014000000000000))]); Array::from_static(&VALUE).to_any() })].to_object().to_any()
+        { static VALUE: StaticObject<3> = StaticObject::new([(&LITERAL_1, StaticAny::array(&ARRAY_0)), (&LITERAL_2, StaticAny::array(&ARRAY_0)), (&LITERAL_3, StaticAny::array(&ARRAY_0))]); Object::from_static(&VALUE).to_any() }
+    }), (String::from_static(&LITERAL_4), { static VALUE: StaticArray<1> = StaticArray::new([StaticAny::number(f64::from_bits(0x4014000000000000))]); Array::from_static(&VALUE).to_any() })].to_object().to_any()
 }
 
 #[rustfmt::skip]

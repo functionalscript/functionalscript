@@ -2,7 +2,8 @@
 
 use nanvm_lib::vm::unstable::{f64_any, strict_eq};
 use nanvm_lib::vm::{
-    Any, Function, Index, Nullish, StaticString, String, ToAny, Values, ascii, member_functions,
+    Any, Function, Index, Nullish, StaticString, String, ToAny, Values, ViewFunction, ascii,
+    member_functions,
 };
 
 #[rustfmt::skip]
@@ -14,19 +15,19 @@ pub fn module() -> Any {
     use nanvm_lib::vm::known_strings::NUMBER as LITERAL_3;
     use nanvm_lib::vm::known_strings::LENGTH as LITERAL_4;
     let _b27: Any = {
-        let _b25: Any = Function::function_with_text({ fn char_code_at(_self: &Function, _args: Values<'_>) -> Any { Any::known_dot(Any::argument(_args, 0), &member_functions::CHAR_CODE_AT).end_call(|| [Any::argument(_args, 1)]) } char_code_at }, 2, [], Some(String::from_static(&LITERAL_0))).to_any();
-        let _b5662: Any = Function::function_with_text({ fn slice(_self: &Function, _args: Values<'_>) -> Any { Any::known_dot(Any::argument(_args, 0), &member_functions::SLICE).end_call(|| [Any::argument(_args, 1), Any::argument(_args, 2)]) } slice }, 3, [], Some(String::from_static(&LITERAL_1))).to_any();
+        let _b25: Any = Function::function_with_text({ fn char_code_at(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::known_dot(Any::argument(_args, 0), &member_functions::CHAR_CODE_AT).end_call(|| [Any::argument(_args, 1)]) } char_code_at }, 2, [], Some(String::from_static(&LITERAL_0))).to_any();
+        let _b5662: Any = Function::function_with_text({ fn slice(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::known_dot(Any::argument(_args, 0), &member_functions::SLICE).end_call(|| [Any::argument(_args, 1), Any::argument(_args, 2)]) } slice }, 3, [], Some(String::from_static(&LITERAL_1))).to_any();
         _b25.clone()
     };
-    Function::function_with_text({ fn fjs_59(_self: &Function, _args: Values<'_>) -> Any {
-        let _frame = Function::frame(_self);
+    Function::function_with_text({ fn fjs_59(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
+        let _frame = _self.frame();
         let _b16: Any = Any::argument(_args, 1) - f64_any(0x0);
-        let _b30: Any = if Any::ne(&_b16, &_b16) { f64_any(0x0) } else { if Any::to_boolean(&Any::logical_and(strict_eq(&Any::typeof_(&_b16), &String::from_static(&LITERAL_3).to_any()), || strict_eq(&(_b16.clone() * f64_any(0x0)), &f64_any(0x0)))) { _b16.clone() - (_b16.clone() % f64_any(0x3ff0000000000000)) } else { _b16.clone() } };
-        if Any::to_boolean(&Any::logical_or(Any::lt(_b30.clone(), f64_any(0x0)), || Any::ge(_b30.clone(), Any::view_argument(_args, 0).dot(Index::String(&LITERAL_4)).to_any()))) { Nullish::Undefined.to_any() } else {
-            let _b38: Any = Any::call_refs(&_frame.lend(0), &[&Any::lend_argument(_args, 0), &_b30]);
-            if Any::to_boolean(&Any::logical_or(Any::logical_or(Any::lt(_b38.clone(), f64_any(0x40eb000000000000)), || Any::gt(_b38.clone(), f64_any(0x40eb7fe000000000))), || strict_eq(&(_b30.clone() + f64_any(0x3ff0000000000000)), &Any::view_argument(_args, 0).dot(Index::String(&LITERAL_4)).lend()))) { _b38.clone() } else {
-                let _b47: Any = Any::call_refs(&_frame.lend(0), &[&Any::lend_argument(_args, 0), &(_b30.clone() + f64_any(0x3ff0000000000000))]);
-                if Any::to_boolean(&Any::logical_or(Any::lt(_b47.clone(), f64_any(0x40eb800000000000)), || Any::gt(_b47.clone(), f64_any(0x40ebffe000000000)))) { _b38.clone() } else { (((_b38.clone() - f64_any(0x40eb000000000000)) * f64_any(0x4090000000000000)) + (_b47.clone() - f64_any(0x40eb800000000000))) + f64_any(0x40f0000000000000) }
+        let _b30: Any = if _b16.view().strict_ne(_b16.view()) { f64_any(0x0) } else { if Any::logical_and(strict_eq(_b16.view().typeof_().view(), String::from_static(&LITERAL_3).to_any().view()), || strict_eq((_b16.clone() * f64_any(0x0)).view(), f64_any(0x0).view())).view().to_boolean() { _b16.clone() - (_b16.clone() % f64_any(0x3ff0000000000000)) } else { _b16.clone() } };
+        if Any::logical_or(Any::lt(_b30.clone(), f64_any(0x0)), || Any::ge(_b30.clone(), Any::view_argument(_args, 0).dot(Index::String(&LITERAL_4)).to_any())).view().to_boolean() { Nullish::Undefined.to_any() } else {
+            let _b38: Any = _frame.view(0).call_args(Values::new(&[Any::view_argument(_args, 0), _b30.view()]));
+            if Any::logical_or(Any::logical_or(Any::lt(_b38.clone(), f64_any(0x40eb000000000000)), || Any::gt(_b38.clone(), f64_any(0x40eb7fe000000000))), || strict_eq((_b30.clone() + f64_any(0x3ff0000000000000)).view(), Any::view_argument(_args, 0).dot(Index::String(&LITERAL_4)))).view().to_boolean() { _b38.clone() } else {
+                let _b47: Any = _frame.view(0).call_args(Values::new(&[Any::view_argument(_args, 0), (_b30.clone() + f64_any(0x3ff0000000000000)).view()]));
+                if Any::logical_or(Any::lt(_b47.clone(), f64_any(0x40eb800000000000)), || Any::gt(_b47.clone(), f64_any(0x40ebffe000000000))).view().to_boolean() { _b38.clone() } else { (((_b38.clone() - f64_any(0x40eb000000000000)) * f64_any(0x4090000000000000)) + (_b47.clone() - f64_any(0x40eb800000000000))) + f64_any(0x40f0000000000000) }
             }
         }
     } fjs_59 }, 2, [_b27.clone()], Some(String::from_static(&LITERAL_2))).to_any()

@@ -5,7 +5,7 @@ use nanvm_lib::sign::Sign;
 use nanvm_lib::vm::unstable::{bigint_any, f64_any};
 use nanvm_lib::vm::{
     Array, BigInt, Function, Nullish, Object, StaticAny, StaticArray, StaticBigInt, StaticFunction,
-    StaticObject, StaticString, String, ToAny, Values, ascii,
+    StaticObject, StaticString, String, ToAny, Values, ViewFunction, ascii,
 };
 
 const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
@@ -31,17 +31,17 @@ pub fn run() {
     check("stringLetterBitOrSixSwapped", || { f64_any(0x4018000000000000) | String::from_static(&LITERAL_1).to_any() }, f64_any(0x4018000000000000));
     check("emptyArrayBitOrSix", || { ({ static VALUE: StaticArray<0> = StaticArray::new([]); Array::from_static(&VALUE).to_any() }) | f64_any(0x4018000000000000) }, f64_any(0x4018000000000000));
     check("emptyArrayBitOrSixSwapped", || { f64_any(0x4018000000000000) | ({ static VALUE: StaticArray<0> = StaticArray::new([]); Array::from_static(&VALUE).to_any() }) }, f64_any(0x4018000000000000));
-    check("arrayTenBitOrSix", || { ({ static VALUE: StaticArray<1> = StaticArray::new([StaticAny::Number(f64::from_bits(0x4024000000000000))]); Array::from_static(&VALUE).to_any() }) | f64_any(0x4018000000000000) }, f64_any(0x402c000000000000));
-    check("arrayTenBitOrSixSwapped", || { f64_any(0x4018000000000000) | ({ static VALUE: StaticArray<1> = StaticArray::new([StaticAny::Number(f64::from_bits(0x4024000000000000))]); Array::from_static(&VALUE).to_any() }) }, f64_any(0x402c000000000000));
-    check("arrayStringTenBitOrSix", || { ({ static VALUE: StaticArray<1> = StaticArray::new([StaticAny::String(&LITERAL_0)]); Array::from_static(&VALUE).to_any() }) | f64_any(0x4018000000000000) }, f64_any(0x402c000000000000));
-    check("arrayStringTenBitOrSixSwapped", || { f64_any(0x4018000000000000) | ({ static VALUE: StaticArray<1> = StaticArray::new([StaticAny::String(&LITERAL_0)]); Array::from_static(&VALUE).to_any() }) }, f64_any(0x402c000000000000));
-    check("arrayPairBitOrSix", || { ({ static VALUE: StaticArray<2> = StaticArray::new([StaticAny::Number(f64::from_bits(0x0)), StaticAny::Number(f64::from_bits(0x0))]); Array::from_static(&VALUE).to_any() }) | f64_any(0x4018000000000000) }, f64_any(0x4018000000000000));
-    check("arrayPairBitOrSixSwapped", || { f64_any(0x4018000000000000) | ({ static VALUE: StaticArray<2> = StaticArray::new([StaticAny::Number(f64::from_bits(0x0)), StaticAny::Number(f64::from_bits(0x0))]); Array::from_static(&VALUE).to_any() }) }, f64_any(0x4018000000000000));
+    check("arrayTenBitOrSix", || { ({ static VALUE: StaticArray<1> = StaticArray::new([StaticAny::number(f64::from_bits(0x4024000000000000))]); Array::from_static(&VALUE).to_any() }) | f64_any(0x4018000000000000) }, f64_any(0x402c000000000000));
+    check("arrayTenBitOrSixSwapped", || { f64_any(0x4018000000000000) | ({ static VALUE: StaticArray<1> = StaticArray::new([StaticAny::number(f64::from_bits(0x4024000000000000))]); Array::from_static(&VALUE).to_any() }) }, f64_any(0x402c000000000000));
+    check("arrayStringTenBitOrSix", || { ({ static VALUE: StaticArray<1> = StaticArray::new([StaticAny::string(&LITERAL_0)]); Array::from_static(&VALUE).to_any() }) | f64_any(0x4018000000000000) }, f64_any(0x402c000000000000));
+    check("arrayStringTenBitOrSixSwapped", || { f64_any(0x4018000000000000) | ({ static VALUE: StaticArray<1> = StaticArray::new([StaticAny::string(&LITERAL_0)]); Array::from_static(&VALUE).to_any() }) }, f64_any(0x402c000000000000));
+    check("arrayPairBitOrSix", || { ({ static VALUE: StaticArray<2> = StaticArray::new([StaticAny::number(f64::from_bits(0x0)), StaticAny::number(f64::from_bits(0x0))]); Array::from_static(&VALUE).to_any() }) | f64_any(0x4018000000000000) }, f64_any(0x4018000000000000));
+    check("arrayPairBitOrSixSwapped", || { f64_any(0x4018000000000000) | ({ static VALUE: StaticArray<2> = StaticArray::new([StaticAny::number(f64::from_bits(0x0)), StaticAny::number(f64::from_bits(0x0))]); Array::from_static(&VALUE).to_any() }) }, f64_any(0x4018000000000000));
     check("emptyObjectBitOrSix", || { ({ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }) | f64_any(0x4018000000000000) }, f64_any(0x4018000000000000));
     check("emptyObjectBitOrSixSwapped", || { f64_any(0x4018000000000000) | ({ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }) }, f64_any(0x4018000000000000));
     static LITERAL_2: StaticString = ascii("()=>undefined");
-    check("functionBitOrSix", || { ({ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Any { Nullish::Undefined.to_any() } fjs_1 }, length: 0, text: Some(&LITERAL_2) }; Function::from_static(&VALUE).to_any() }) | f64_any(0x4018000000000000) }, f64_any(0x4018000000000000));
-    check("functionBitOrSixSwapped", || { f64_any(0x4018000000000000) | ({ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Any { Nullish::Undefined.to_any() } fjs_1 }, length: 0, text: Some(&LITERAL_2) }; Function::from_static(&VALUE).to_any() }) }, f64_any(0x4018000000000000));
+    check("functionBitOrSix", || { ({ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Nullish::Undefined.to_any() } fjs_1 }, length: 0, text: Some(&LITERAL_2) }; Function::from_static(&VALUE).to_any() }) | f64_any(0x4018000000000000) }, f64_any(0x4018000000000000));
+    check("functionBitOrSixSwapped", || { f64_any(0x4018000000000000) | ({ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Nullish::Undefined.to_any() } fjs_1 }, length: 0, text: Some(&LITERAL_2) }; Function::from_static(&VALUE).to_any() }) }, f64_any(0x4018000000000000));
     check("truncatesTowardZero", || { f64_any(0x400f333333333333) | f64_any(0x4018000000000000) }, f64_any(0x401c000000000000));
     check("truncatesTowardZeroSwapped", || { f64_any(0x4018000000000000) | f64_any(0x400f333333333333) }, f64_any(0x401c000000000000));
     check("negativeTruncatesTowardZero", || { f64_any(0xc00f333333333333) | f64_any(0x4018000000000000) }, f64_any(0xbff0000000000000));

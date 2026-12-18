@@ -2,7 +2,8 @@
 
 use nanvm_lib::vm::unstable::f64_any;
 use nanvm_lib::vm::{
-    Any, Function, Index, Nullish, StaticFunction, StaticString, ToAny, Values, ViewAny, ascii,
+    Any, Function, Index, Nullish, StaticFunction, StaticString, ToAny, Values, ViewAny,
+    ViewFunction, ascii,
 };
 
 #[rustfmt::skip]
@@ -10,7 +11,7 @@ use nanvm_lib::vm::{
 pub fn module() -> Any {
     static LITERAL_0: StaticString = ascii("($0,...$1)=>{const $2=$0;const $3=0;let $4=$2;let $5=$3;let $6=undefined;L0:while(true){const $7=$4;const $8=$5;if($8<$1.length){const $9=$7+String($1[Number($8)]);const $10=$8+1;$4=$9;$5=$10;continue L0;}else{const $11=$7;$6=$11;break L0;}}const $12=$6;return $12;}");
     use nanvm_lib::vm::known_strings::LENGTH as LITERAL_1;
-    { static VALUE: StaticFunction = StaticFunction { code: { fn fjs_17(_self: &Function, _args: Values<'_>) -> Any {
+    { static VALUE: StaticFunction = StaticFunction { code: { fn fjs_17(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
         let _b884: Any = Any::rest(_args, 1).to_any();
         let _b887: ViewAny<'_> = Any::view_argument(_args, 0);
         let _b888: Any = f64_any(0x0);
@@ -20,7 +21,7 @@ pub fn module() -> Any {
         '_loop14: loop {
             let _b718: Any = _b889.clone();
             let _b719: Any = _b890.clone();
-            if Any::to_boolean(&Any::lt(_b719.clone(), _b884.view().dot(Index::String(&LITERAL_1)).to_any())) {
+            if Any::lt(_b719.clone(), _b884.view().dot(Index::String(&LITERAL_1)).to_any()).view().to_boolean() {
                 let _b892: Any = _b718.clone() + _b884.view().dot(Index::Number(Any::number_value(_b719.clone()))).to_any().to_string().to_any();
                 let _b893: Any = _b719.clone() + f64_any(0x3ff0000000000000);
                 _b889 = _b892;

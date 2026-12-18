@@ -5,7 +5,7 @@ use nanvm_lib::sign::Sign;
 use nanvm_lib::vm::unstable::{bigint_any, f64_any};
 use nanvm_lib::vm::{
     Array, BigInt, Function, Nullish, Object, StaticAny, StaticArray, StaticBigInt, StaticFunction,
-    StaticObject, StaticString, String, ToAny, Values, ascii,
+    StaticObject, StaticString, String, ToAny, Values, ViewFunction, ascii,
 };
 
 const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
@@ -24,12 +24,12 @@ pub fn run() {
     static LITERAL_1: StaticString = ascii("a");
     check("stringLetter", || { Any::bitwise_not(String::from_static(&LITERAL_1).to_any()) }, f64_any(0xbff0000000000000));
     check("emptyArray", || { Any::bitwise_not({ static VALUE: StaticArray<0> = StaticArray::new([]); Array::from_static(&VALUE).to_any() }) }, f64_any(0xbff0000000000000));
-    check("arrayTen", || { Any::bitwise_not({ static VALUE: StaticArray<1> = StaticArray::new([StaticAny::Number(f64::from_bits(0x4024000000000000))]); Array::from_static(&VALUE).to_any() }) }, f64_any(0xc026000000000000));
-    check("arrayStringTen", || { Any::bitwise_not({ static VALUE: StaticArray<1> = StaticArray::new([StaticAny::String(&LITERAL_0)]); Array::from_static(&VALUE).to_any() }) }, f64_any(0xc026000000000000));
-    check("arrayPair", || { Any::bitwise_not({ static VALUE: StaticArray<2> = StaticArray::new([StaticAny::Number(f64::from_bits(0x0)), StaticAny::Number(f64::from_bits(0x0))]); Array::from_static(&VALUE).to_any() }) }, f64_any(0xbff0000000000000));
+    check("arrayTen", || { Any::bitwise_not({ static VALUE: StaticArray<1> = StaticArray::new([StaticAny::number(f64::from_bits(0x4024000000000000))]); Array::from_static(&VALUE).to_any() }) }, f64_any(0xc026000000000000));
+    check("arrayStringTen", || { Any::bitwise_not({ static VALUE: StaticArray<1> = StaticArray::new([StaticAny::string(&LITERAL_0)]); Array::from_static(&VALUE).to_any() }) }, f64_any(0xc026000000000000));
+    check("arrayPair", || { Any::bitwise_not({ static VALUE: StaticArray<2> = StaticArray::new([StaticAny::number(f64::from_bits(0x0)), StaticAny::number(f64::from_bits(0x0))]); Array::from_static(&VALUE).to_any() }) }, f64_any(0xbff0000000000000));
     check("emptyObject", || { Any::bitwise_not({ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }) }, f64_any(0xbff0000000000000));
     static LITERAL_2: StaticString = ascii("()=>undefined");
-    check("function", || { Any::bitwise_not({ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Any { Nullish::Undefined.to_any() } fjs_1 }, length: 0, text: Some(&LITERAL_2) }; Function::from_static(&VALUE).to_any() }) }, f64_any(0xbff0000000000000));
+    check("function", || { Any::bitwise_not({ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Nullish::Undefined.to_any() } fjs_1 }, length: 0, text: Some(&LITERAL_2) }; Function::from_static(&VALUE).to_any() }) }, f64_any(0xbff0000000000000));
     check("truncatesTowardZero", || { Any::bitwise_not(f64_any(0x400f333333333333)) }, f64_any(0xc010000000000000));
     check("negativeTruncatesTowardZero", || { Any::bitwise_not(f64_any(0xc00f333333333333)) }, f64_any(0x4000000000000000));
     check("nan", || { Any::bitwise_not(f64_any(0x7ff8000000000000)) }, f64_any(0xbff0000000000000));

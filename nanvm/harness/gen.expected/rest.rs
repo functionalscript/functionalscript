@@ -3,7 +3,7 @@
 use nanvm_lib::vm::unstable::f64_any;
 use nanvm_lib::vm::{
     Any, Array, Function, StaticAny, StaticArray, StaticFunction, StaticString, String, ToAny,
-    ToObject, Values, ascii,
+    ToObject, Values, ViewFunction, ascii,
 };
 
 #[rustfmt::skip]
@@ -13,12 +13,12 @@ pub fn module() -> Any {
     static LITERAL_1: StaticString = ascii("actual");
     static LITERAL_2: StaticString = ascii("default");
     static LITERAL_3: StaticString = ascii("expected");
-    static FUNCTION_1: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Any {
+    static FUNCTION_1: StaticFunction = StaticFunction { code: { fn fjs_1(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
         let _b60: Any = Any::rest(_args, 0).to_any();
         _b60.clone()
     } fjs_1 }, length: 0, text: Some(&LITERAL_0) };
     let _b1: Any = Function::from_static(&FUNCTION_1).to_any();
-    [(String::from_static(&LITERAL_1), [(String::from_static(&LITERAL_2), Any::call_refs(&_b1, &[&f64_any(0x3ff0000000000000), &f64_any(0x4000000000000000), &f64_any(0x4008000000000000)]))].to_object().to_any()), (String::from_static(&LITERAL_3), { static VALUE: StaticArray<3> = StaticArray::new([StaticAny::Number(f64::from_bits(0x3ff0000000000000)), StaticAny::Number(f64::from_bits(0x4000000000000000)), StaticAny::Number(f64::from_bits(0x4008000000000000))]); Array::from_static(&VALUE).to_any() })].to_object().to_any()
+    [(String::from_static(&LITERAL_1), [(String::from_static(&LITERAL_2), _b1.view().call_args(Values::new(&[f64_any(0x3ff0000000000000).view(), f64_any(0x4000000000000000).view(), f64_any(0x4008000000000000).view()])))].to_object().to_any()), (String::from_static(&LITERAL_3), { static VALUE: StaticArray<3> = StaticArray::new([StaticAny::number(f64::from_bits(0x3ff0000000000000)), StaticAny::number(f64::from_bits(0x4000000000000000)), StaticAny::number(f64::from_bits(0x4008000000000000))]); Array::from_static(&VALUE).to_any() })].to_object().to_any()
 }
 
 #[rustfmt::skip]

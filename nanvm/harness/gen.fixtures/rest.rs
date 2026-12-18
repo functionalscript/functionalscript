@@ -2,7 +2,8 @@
 
 use nanvm_lib::vm::unstable::f64_any;
 use nanvm_lib::vm::{
-    Any, Function, StaticFunction, StaticString, String, ToAny, ToObject, Values, ascii,
+    Any, Function, StaticFunction, StaticString, String, ToAny, ToObject, Values, ViewFunction,
+    ascii,
 };
 
 #[rustfmt::skip]
@@ -10,10 +11,10 @@ use nanvm_lib::vm::{
 pub fn module() -> Any {
     static LITERAL_0: StaticString = ascii("(...$0)=>$0");
     static LITERAL_1: StaticString = ascii("default");
-    static FUNCTION_1: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Any {
+    static FUNCTION_1: StaticFunction = StaticFunction { code: { fn fjs_1(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
         let _b56: Any = Any::rest(_args, 0).to_any();
         _b56.clone()
     } fjs_1 }, length: 0, text: Some(&LITERAL_0) };
     let _b1: Any = Function::from_static(&FUNCTION_1).to_any();
-    [(String::from_static(&LITERAL_1), Any::call_refs(&_b1, &[&f64_any(0x3ff0000000000000), &f64_any(0x4000000000000000), &f64_any(0x4008000000000000)]))].to_object().to_any()
+    [(String::from_static(&LITERAL_1), _b1.view().call_args(Values::new(&[f64_any(0x3ff0000000000000).view(), f64_any(0x4000000000000000).view(), f64_any(0x4008000000000000).view()])))].to_object().to_any()
 }

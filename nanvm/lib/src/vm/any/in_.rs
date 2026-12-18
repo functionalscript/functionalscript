@@ -2,17 +2,17 @@ use crate::vm::Ref;
 use crate::{
     common::sized_index::SizedIndex,
     vm::{
-        Any, String, ToAny, known_strings,
+        Any, String, ToAny, ViewAny, known_strings,
         member_access::{is_length, string_to_index},
         throw,
     },
 };
 
-impl Any {
+impl ViewAny<'_> {
     /// FunctionalScript `key in self` tests an own entry, plus the
     /// non-enumerable `length` of an array or function. The key is a
     /// string literal and the property's value is never read.
-    pub fn in_(&self, key: &String) -> Self {
+    pub fn in_(self, key: &String) -> Any {
         match self.unpack_ref() {
             Ref::Object(object) => object.has_own_property(key),
             Ref::Array(array) => {

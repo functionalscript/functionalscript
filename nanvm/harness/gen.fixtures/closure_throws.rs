@@ -2,7 +2,7 @@
 
 use nanvm_lib::vm::{
     Any, Function, Index, Nullish, StaticFunction, StaticString, String, ToAny, ToObject, Values,
-    ViewAny, ascii,
+    ViewAny, ViewFunction, ascii,
 };
 
 #[rustfmt::skip]
@@ -12,14 +12,14 @@ pub fn module() -> Any {
     static LITERAL_1: StaticString = ascii("x");
     static LITERAL_2: StaticString = ascii("()=>$0");
     static LITERAL_3: StaticString = ascii("default");
-    static FUNCTION_5: StaticFunction = StaticFunction { code: { fn fjs_5(_self: &Function, _args: Values<'_>) -> Any {
+    static FUNCTION_5: StaticFunction = StaticFunction { code: { fn fjs_5(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
         let _b230: Any = Any::rest(_args, 0).to_any();
         let _b2: ViewAny<'_> = _b230.view().dot(Index::Element(0)).dot(Index::String(&LITERAL_1));
-        Function::function_with_text({ fn fjs_4(_self: &Function, _args: Values<'_>) -> Any {
-            let _frame = Function::frame(_self);
+        Function::function_with_text({ fn fjs_4(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
+            let _frame = _self.frame();
             _frame.item(0)
         } fjs_4 }, 0, [_b2.to_any()], Some(String::from_static(&LITERAL_2))).to_any()
     } fjs_5 }, length: 0, text: Some(&LITERAL_0) };
     let _b5: Any = Function::from_static(&FUNCTION_5).to_any();
-    [(String::from_static(&LITERAL_3), Any::call_refs(&_b5, &[&Nullish::Undefined.to_any()]))].to_object().to_any()
+    [(String::from_static(&LITERAL_3), _b5.view().call_args(Values::new(&[Nullish::Undefined.to_any().view()])))].to_object().to_any()
 }

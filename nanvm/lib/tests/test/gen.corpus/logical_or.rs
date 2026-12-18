@@ -5,7 +5,7 @@ use nanvm_lib::sign::Sign;
 use nanvm_lib::vm::unstable::{bigint_any, f64_any, string_any};
 use nanvm_lib::vm::{
     Array, BigInt, Function, Nullish, Object, StaticArray, StaticBigInt, StaticFunction,
-    StaticObject, StaticString, String, ToAny, Values, ascii,
+    StaticObject, StaticString, String, ToAny, Values, ViewFunction, ascii,
 };
 
 const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
@@ -35,7 +35,7 @@ pub fn run() {
     check("oneOrEmptyArray", || { Any::logical_or(f64_any(0x3ff0000000000000), || { static VALUE: StaticArray<0> = StaticArray::new([]); Array::from_static(&VALUE).to_any() }) }, f64_any(0x3ff0000000000000));
     check("oneOrEmptyObject", || { Any::logical_or(f64_any(0x3ff0000000000000), || { static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }) }, f64_any(0x3ff0000000000000));
     static LITERAL_4: StaticString = ascii("()=>undefined");
-    check("oneOrFunction", || { Any::logical_or(f64_any(0x3ff0000000000000), || { static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Any { Nullish::Undefined.to_any() } fjs_1 }, length: 0, text: Some(&LITERAL_4) }; Function::from_static(&VALUE).to_any() }) }, f64_any(0x3ff0000000000000));
+    check("oneOrFunction", || { Any::logical_or(f64_any(0x3ff0000000000000), || { static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Nullish::Undefined.to_any() } fjs_1 }, length: 0, text: Some(&LITERAL_4) }; Function::from_static(&VALUE).to_any() }) }, f64_any(0x3ff0000000000000));
     check("trueOrUnreached", || { Any::logical_or(true.to_any(), || BigInt::from_static(&LITERAL_3).to_any() / BigInt::from_static(&LITERAL_2).to_any()) }, true.to_any());
     check("oneOrUnreached", || { Any::logical_or(f64_any(0x3ff0000000000000), || BigInt::from_static(&LITERAL_3).to_any() / BigInt::from_static(&LITERAL_2).to_any()) }, f64_any(0x3ff0000000000000));
     check("nonEmptyStringOrUnreached", || { Any::logical_or(String::from_static(&LITERAL_1).to_any(), || BigInt::from_static(&LITERAL_3).to_any() / BigInt::from_static(&LITERAL_2).to_any()) }, string_any("a"));

@@ -466,10 +466,10 @@ mod tests {
         use crate::vm::{Object, StaticAny, StaticObject, ascii};
 
         static OBJECT: StaticObject<2> = StaticObject::new([
-            (&ascii("later"), StaticAny::Boolean(true)),
+            (&ascii("later"), StaticAny::boolean(true)),
             (
                 &crate::vm::known_strings::ZERO,
-                StaticAny::Nullish(Nullish::Undefined),
+                StaticAny::nullish(Nullish::Undefined),
             ),
         ]);
         let json = Any::from(Object::from_static(&OBJECT)).to_json();

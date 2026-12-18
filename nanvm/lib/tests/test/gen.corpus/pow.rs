@@ -5,7 +5,7 @@ use nanvm_lib::sign::Sign;
 use nanvm_lib::vm::unstable::{bigint_any, f64_any};
 use nanvm_lib::vm::{
     Array, BigInt, Function, Nullish, Object, StaticAny, StaticArray, StaticBigInt, StaticFunction,
-    StaticObject, StaticString, String, ToAny, Values, ascii,
+    StaticObject, StaticString, String, ToAny, Values, ViewFunction, ascii,
 };
 
 const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
@@ -24,12 +24,12 @@ pub fn run() {
     static LITERAL_1: StaticString = ascii("a");
     check("stringLetterToThePowerOfTwo", || { Any::pow(String::from_static(&LITERAL_1).to_any(), f64_any(0x4000000000000000)) }, f64_any(0x7ff8000000000000));
     check("emptyArrayToThePowerOfTwo", || { Any::pow({ static VALUE: StaticArray<0> = StaticArray::new([]); Array::from_static(&VALUE).to_any() }, f64_any(0x4000000000000000)) }, f64_any(0x0));
-    check("arrayThreeToThePowerOfTwo", || { Any::pow({ static VALUE: StaticArray<1> = StaticArray::new([StaticAny::Number(f64::from_bits(0x4008000000000000))]); Array::from_static(&VALUE).to_any() }, f64_any(0x4000000000000000)) }, f64_any(0x4022000000000000));
-    check("arrayStringThreeToThePowerOfTwo", || { Any::pow({ static VALUE: StaticArray<1> = StaticArray::new([StaticAny::String(&LITERAL_0)]); Array::from_static(&VALUE).to_any() }, f64_any(0x4000000000000000)) }, f64_any(0x4022000000000000));
-    check("arrayPairToThePowerOfTwo", || { Any::pow({ static VALUE: StaticArray<2> = StaticArray::new([StaticAny::Number(f64::from_bits(0x0)), StaticAny::Number(f64::from_bits(0x0))]); Array::from_static(&VALUE).to_any() }, f64_any(0x4000000000000000)) }, f64_any(0x7ff8000000000000));
+    check("arrayThreeToThePowerOfTwo", || { Any::pow({ static VALUE: StaticArray<1> = StaticArray::new([StaticAny::number(f64::from_bits(0x4008000000000000))]); Array::from_static(&VALUE).to_any() }, f64_any(0x4000000000000000)) }, f64_any(0x4022000000000000));
+    check("arrayStringThreeToThePowerOfTwo", || { Any::pow({ static VALUE: StaticArray<1> = StaticArray::new([StaticAny::string(&LITERAL_0)]); Array::from_static(&VALUE).to_any() }, f64_any(0x4000000000000000)) }, f64_any(0x4022000000000000));
+    check("arrayPairToThePowerOfTwo", || { Any::pow({ static VALUE: StaticArray<2> = StaticArray::new([StaticAny::number(f64::from_bits(0x0)), StaticAny::number(f64::from_bits(0x0))]); Array::from_static(&VALUE).to_any() }, f64_any(0x4000000000000000)) }, f64_any(0x7ff8000000000000));
     check("emptyObjectToThePowerOfTwo", || { Any::pow({ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }, f64_any(0x4000000000000000)) }, f64_any(0x7ff8000000000000));
     static LITERAL_2: StaticString = ascii("()=>undefined");
-    check("functionToThePowerOfTwo", || { Any::pow({ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Any { Nullish::Undefined.to_any() } fjs_1 }, length: 0, text: Some(&LITERAL_2) }; Function::from_static(&VALUE).to_any() }, f64_any(0x4000000000000000)) }, f64_any(0x7ff8000000000000));
+    check("functionToThePowerOfTwo", || { Any::pow({ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Nullish::Undefined.to_any() } fjs_1 }, length: 0, text: Some(&LITERAL_2) }; Function::from_static(&VALUE).to_any() }, f64_any(0x4000000000000000)) }, f64_any(0x7ff8000000000000));
     check("twoToThePowerOfTen", || { Any::pow(f64_any(0x4000000000000000), f64_any(0x4024000000000000)) }, f64_any(0x4090000000000000));
     check("twoToThePowerOfHalf", || { Any::pow(f64_any(0x4000000000000000), f64_any(0x3fe0000000000000)) }, f64_any(0x3ff6a09e667f3bcd));
     check("twoToThePowerOfNegativeOne", || { Any::pow(f64_any(0x4000000000000000), f64_any(0xbff0000000000000)) }, f64_any(0x3fe0000000000000));

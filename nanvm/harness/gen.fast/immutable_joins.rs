@@ -3,7 +3,7 @@
 use nanvm_lib::vm::unstable::f64_any;
 use nanvm_lib::vm::{
     Any, Function, Index, Nullish, Object, StaticAny, StaticFunction, StaticObject, StaticString,
-    String, ToAny, ToArray, ToObject, Values, ViewAny, ascii,
+    String, ToAny, ToArray, ToObject, Values, ViewAny, ViewFunction, ascii,
 };
 
 #[rustfmt::skip]
@@ -33,64 +33,64 @@ pub fn module() -> Any {
     static LITERAL_21: StaticString = ascii("failing");
     static LITERAL_22: StaticString = ascii("()=>{throw \"selected callback\";}");
     static LITERAL_23: StaticString = ascii("selected callback");
-    [(String::from_static(&LITERAL_0), { static VALUE: StaticFunction = StaticFunction { code: { fn fjs_0(_self: &Function, _args: Values<'_>) -> Any {
-        let _b2404: Any = Function::function_with_text({ fn fjs_0(_self: &Function, _args: Values<'_>) -> Any {
-            let _frame = Function::frame(_self);
-            Any::call_refs(&_frame.lend(0), &[&(Any::argument(_args, 0) + f64_any(0x4014000000000000))])
+    [(String::from_static(&LITERAL_0), { static VALUE: StaticFunction = StaticFunction { code: { fn fjs_0(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
+        let _b2404: Any = Function::function_with_text({ fn fjs_0(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
+            let _frame = _self.frame();
+            _frame.view(0).call_args(Values::new(&[(Any::argument(_args, 0) + f64_any(0x4014000000000000)).view()]))
         } fjs_0 }, 1, [Any::argument(_args, 2)], Some(String::from_static(&LITERAL_2))).to_any();
-        if Any::to_boolean(&Any::lend_argument(_args, 0)) {
-            if Any::to_boolean(&Any::lend_argument(_args, 1)) { return f64_any(0x4045000000000000); }
-            return Any::call_refs(&_b2404, &[&f64_any(0x4008000000000000)]);
+        if Any::view_argument(_args, 0).to_boolean() {
+            if Any::view_argument(_args, 1).to_boolean() { return f64_any(0x4045000000000000); }
+            return _b2404.view().call_args(Values::new(&[f64_any(0x4008000000000000).view()]));
         }
-        Any::call_refs(&_b2404, &[&f64_any(0x0)])
-    } fjs_0 }, length: 3, text: Some(&LITERAL_1) }; Function::from_static(&VALUE).to_any() }), (String::from_static(&LITERAL_3), { static VALUE: StaticFunction = StaticFunction { code: { fn fjs_0(_self: &Function, _args: Values<'_>) -> Any {
-        let _b2408: Any = Function::function_with_text({ fn fjs_0(_self: &Function, _args: Values<'_>) -> Any {
-            let _frame = Function::frame(_self);
-            Any::call_refs(&_frame.lend(0), &[&Any::lend_argument(_args, 0)])
+        _b2404.view().call_args(Values::new(&[f64_any(0x0).view()]))
+    } fjs_0 }, length: 3, text: Some(&LITERAL_1) }; Function::from_static(&VALUE).to_any() }), (String::from_static(&LITERAL_3), { static VALUE: StaticFunction = StaticFunction { code: { fn fjs_0(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
+        let _b2408: Any = Function::function_with_text({ fn fjs_0(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
+            let _frame = _self.frame();
+            _frame.view(0).call_args(Values::new(&[Any::view_argument(_args, 0)]))
         } fjs_0 }, 1, [Any::argument(_args, 3)], Some(String::from_static(&LITERAL_5))).to_any();
-        if Any::to_boolean(&Any::lend_argument(_args, 0)) {
-            let _b4: Any = Any::call_refs(&Any::lend_argument(_args, 2), &[]);
+        if Any::view_argument(_args, 0).to_boolean() {
+            let _b4: Any = Any::view_argument(_args, 2).call_args(Values::new(&[]));
             let _b5: ViewAny<'_> = _b4.view().dot(Index::String(&LITERAL_6));
-            if Any::to_boolean(&_b4.view().dot(Index::String(&LITERAL_7)).lend()) { return _b4.view().dot(Index::String(&LITERAL_8)).to_any(); }
-            return Any::call_refs(&_b2408, &[&_b5.lend()]);
+            if _b4.view().dot(Index::String(&LITERAL_7)).to_boolean() { return _b4.view().dot(Index::String(&LITERAL_8)).to_any(); }
+            return _b2408.view().call_args(Values::new(&[_b5]));
         }
-        Any::call_refs(&_b2408, &[&Any::lend_argument(_args, 1)])
+        _b2408.view().call_args(Values::new(&[Any::view_argument(_args, 1)]))
     } fjs_0 }, length: 4, text: Some(&LITERAL_4) }; Function::from_static(&VALUE).to_any() }), (String::from_static(&LITERAL_9), {
-        static FUNCTION_8: StaticFunction = StaticFunction { code: { fn fjs_8(_self: &Function, _args: Values<'_>) -> Any {
+        static FUNCTION_8: StaticFunction = StaticFunction { code: { fn fjs_8(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
             let _b553: ViewAny<'_> = Any::view_argument(_args, 0);
             let _b554: ViewAny<'_> = Any::view_argument(_args, 1);
             let _b555: ViewAny<'_> = Any::view_argument(_args, 2);
-            let _b2413: Any = Function::function_with_text({ fn fjs_8(_self: &Function, _args: Values<'_>) -> Any {
-                let _frame = Function::frame(_self);
-                Any::call_refs(&_frame.lend(0), &[&(Any::argument(_args, 0) + f64_any(0x4014000000000000))])
+            let _b2413: Any = Function::function_with_text({ fn fjs_8(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
+                let _frame = _self.frame();
+                _frame.view(0).call_args(Values::new(&[(Any::argument(_args, 0) + f64_any(0x4014000000000000)).view()]))
             } fjs_8 }, 1, [_b555.to_any()], Some(String::from_static(&LITERAL_2))).to_any();
-            if Any::to_boolean(&_b553.lend()) {
-                if Any::to_boolean(&_b554.lend()) { return f64_any(0x4045000000000000); }
-                return Any::call_refs(&_b2413, &[&f64_any(0x4008000000000000)]);
+            if _b553.to_boolean() {
+                if _b554.to_boolean() { return f64_any(0x4045000000000000); }
+                return _b2413.view().call_args(Values::new(&[f64_any(0x4008000000000000).view()]));
             }
-            Any::call_refs(&_b2413, &[&f64_any(0x0)])
+            _b2413.view().call_args(Values::new(&[f64_any(0x0).view()]))
         } fjs_8 }, length: 3, text: Some(&LITERAL_10) };
         let _b8: Any = Function::from_static(&FUNCTION_8).to_any();
-        static FUNCTION_22: StaticFunction = StaticFunction { code: { fn fjs_22(_self: &Function, _args: Values<'_>) -> Any {
+        static FUNCTION_22: StaticFunction = StaticFunction { code: { fn fjs_22(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
             let _b1463: ViewAny<'_> = Any::view_argument(_args, 0);
             let _b1464: ViewAny<'_> = Any::view_argument(_args, 1);
             let _b1465: ViewAny<'_> = Any::view_argument(_args, 2);
             let _b1466: ViewAny<'_> = Any::view_argument(_args, 3);
-            let _b2417: Any = Function::function_with_text({ fn fjs_22(_self: &Function, _args: Values<'_>) -> Any {
-                let _frame = Function::frame(_self);
-                Any::call_refs(&_frame.lend(0), &[&Any::lend_argument(_args, 0)])
+            let _b2417: Any = Function::function_with_text({ fn fjs_22(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
+                let _frame = _self.frame();
+                _frame.view(0).call_args(Values::new(&[Any::view_argument(_args, 0)]))
             } fjs_22 }, 1, [_b1466.to_any()], Some(String::from_static(&LITERAL_5))).to_any();
-            if Any::to_boolean(&_b1463.lend()) {
-                let _b11: Any = Any::call_refs(&_b1465.lend(), &[]);
+            if _b1463.to_boolean() {
+                let _b11: Any = _b1465.call_args(Values::new(&[]));
                 let _b12: ViewAny<'_> = _b11.view().dot(Index::String(&LITERAL_6));
                 let _b2278: ViewAny<'_> = _b12;
-                if Any::to_boolean(&_b11.view().dot(Index::String(&LITERAL_7)).lend()) { return _b11.view().dot(Index::String(&LITERAL_8)).to_any(); }
-                return Any::call_refs(&_b2417, &[&_b12.lend()]);
+                if _b11.view().dot(Index::String(&LITERAL_7)).to_boolean() { return _b11.view().dot(Index::String(&LITERAL_8)).to_any(); }
+                return _b2417.view().call_args(Values::new(&[_b12]));
             }
-            Any::call_refs(&_b2417, &[&_b1464.lend()])
+            _b2417.view().call_args(Values::new(&[_b1464]))
         } fjs_22 }, length: 4, text: Some(&LITERAL_11) };
         let _b22: Any = Function::from_static(&FUNCTION_22).to_any();
-        static FUNCTION_31: StaticFunction = StaticFunction { code: { fn fjs_31(_self: &Function, _args: Values<'_>) -> Any {
+        static FUNCTION_31: StaticFunction = StaticFunction { code: { fn fjs_31(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
             let _b2422: ViewAny<'_> = Any::view_argument(_args, 0);
             let _b2423: ViewAny<'_> = Any::view_argument(_args, 1);
             let mut _b2424: Any = _b2422.to_any();
@@ -99,7 +99,7 @@ pub fn module() -> Any {
             '_loop31: loop {
                 let _b2048: Any = _b2424.clone();
                 let _b2049: Any = _b2425.clone();
-                if Any::to_boolean(&Any::gt(_b2048.clone(), f64_any(0x0))) {
+                if Any::gt(_b2048.clone(), f64_any(0x0)).view().to_boolean() {
                     let _b2427: Any = _b2048.clone() - f64_any(0x3ff0000000000000);
                     let _b2428: Any = _b2049.clone() + f64_any(0x3ff0000000000000);
                     _b2424 = _b2427;
@@ -115,12 +115,12 @@ pub fn module() -> Any {
             _b2067
         } fjs_31 }, length: 2, text: Some(&LITERAL_12) };
         let _b31: Any = Function::from_static(&FUNCTION_31).to_any();
-        { static VALUE: StaticObject<3> = StaticObject::new([(&LITERAL_0, StaticAny::Function(&FUNCTION_8)), (&LITERAL_3, StaticAny::Function(&FUNCTION_22)), (&LITERAL_13, StaticAny::Function(&FUNCTION_31))]); Object::from_static(&VALUE).to_any() }
-    }), (String::from_static(&LITERAL_14), { static VALUE: StaticFunction = StaticFunction { code: { fn fjs_0(_self: &Function, _args: Values<'_>) -> Any {
+        { static VALUE: StaticObject<3> = StaticObject::new([(&LITERAL_0, StaticAny::function(&FUNCTION_8)), (&LITERAL_3, StaticAny::function(&FUNCTION_22)), (&LITERAL_13, StaticAny::function(&FUNCTION_31))]); Object::from_static(&VALUE).to_any() }
+    }), (String::from_static(&LITERAL_14), { static VALUE: StaticFunction = StaticFunction { code: { fn fjs_0(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
         let _b1: Any = [Any::argument(_args, 0)].to_array().to_any();
-        [_b1.clone(), _b1.clone(), Function::function_with_text({ fn fjs_0(_self: &Function, _args: Values<'_>) -> Any {
-            let _frame = Function::frame(_self);
+        [_b1.clone(), _b1.clone(), Function::function_with_text({ fn fjs_0(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
+            let _frame = _self.frame();
             _frame.item(0)
         } fjs_0 }, 0, [_b1.clone()], Some(String::from_static(&LITERAL_16))).to_any()].to_array().to_any()
-    } fjs_0 }, length: 1, text: Some(&LITERAL_15) }; Function::from_static(&VALUE).to_any() }), (String::from_static(&LITERAL_17), { static VALUE: StaticFunction = StaticFunction { code: { fn fjs_0(_self: &Function, _args: Values<'_>) -> Any { [(String::from_static(&LITERAL_6), f64_any(0x4008000000000000)), (String::from_static(&LITERAL_7), false.to_any()), (String::from_static(&LITERAL_8), f64_any(0x4053400000000000))].to_object().to_any() } fjs_0 }, length: 0, text: Some(&LITERAL_18) }; Function::from_static(&VALUE).to_any() }), (String::from_static(&LITERAL_19), { static VALUE: StaticFunction = StaticFunction { code: { fn fjs_0(_self: &Function, _args: Values<'_>) -> Any { [(String::from_static(&LITERAL_6), f64_any(0x4008000000000000)), (String::from_static(&LITERAL_7), true.to_any()), (String::from_static(&LITERAL_8), f64_any(0x4053400000000000))].to_object().to_any() } fjs_0 }, length: 0, text: Some(&LITERAL_20) }; Function::from_static(&VALUE).to_any() }), (String::from_static(&LITERAL_21), { static VALUE: StaticFunction = StaticFunction { code: { fn fjs_0(_self: &Function, _args: Values<'_>) -> Any { Any::throw(String::from_static(&LITERAL_23).to_any()) } fjs_0 }, length: 0, text: Some(&LITERAL_22) }; Function::from_static(&VALUE).to_any() })].to_object().to_any()
+    } fjs_0 }, length: 1, text: Some(&LITERAL_15) }; Function::from_static(&VALUE).to_any() }), (String::from_static(&LITERAL_17), { static VALUE: StaticFunction = StaticFunction { code: { fn fjs_0(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { [(String::from_static(&LITERAL_6), f64_any(0x4008000000000000)), (String::from_static(&LITERAL_7), false.to_any()), (String::from_static(&LITERAL_8), f64_any(0x4053400000000000))].to_object().to_any() } fjs_0 }, length: 0, text: Some(&LITERAL_18) }; Function::from_static(&VALUE).to_any() }), (String::from_static(&LITERAL_19), { static VALUE: StaticFunction = StaticFunction { code: { fn fjs_0(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { [(String::from_static(&LITERAL_6), f64_any(0x4008000000000000)), (String::from_static(&LITERAL_7), true.to_any()), (String::from_static(&LITERAL_8), f64_any(0x4053400000000000))].to_object().to_any() } fjs_0 }, length: 0, text: Some(&LITERAL_20) }; Function::from_static(&VALUE).to_any() }), (String::from_static(&LITERAL_21), { static VALUE: StaticFunction = StaticFunction { code: { fn fjs_0(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::throw(String::from_static(&LITERAL_23).to_any()) } fjs_0 }, length: 0, text: Some(&LITERAL_22) }; Function::from_static(&VALUE).to_any() })].to_object().to_any()
 }

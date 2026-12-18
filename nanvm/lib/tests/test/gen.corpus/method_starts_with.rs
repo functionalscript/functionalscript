@@ -5,7 +5,7 @@ use nanvm_lib::sign::Sign;
 use nanvm_lib::vm::unstable::f64_any;
 use nanvm_lib::vm::{
     BigInt, Function, Nullish, StaticBigInt, StaticFunction, StaticString, String, ToAny, Values,
-    ascii, member_functions,
+    ViewFunction, ascii, member_functions,
 };
 
 const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
@@ -35,5 +35,5 @@ pub fn run() {
     check_throws("bigintPosition", || { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::STARTS_WITH).end_call(|| [String::from_static(&LITERAL_4).to_any(), BigInt::from_static(&LITERAL_7).to_any()]) });
     static LITERAL_8: StaticString = ascii("()=>undefined!");
     static LITERAL_9: StaticString = ascii("()=>undefined");
-    check("function", || { Any::known_dot(String::from_static(&LITERAL_8).to_any(), &member_functions::STARTS_WITH).end_call(|| [{ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Any { Nullish::Undefined.to_any() } fjs_1 }, length: 0, text: Some(&LITERAL_9) }; Function::from_static(&VALUE).to_any() }]) }, true.to_any());
+    check("function", || { Any::known_dot(String::from_static(&LITERAL_8).to_any(), &member_functions::STARTS_WITH).end_call(|| [{ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Nullish::Undefined.to_any() } fjs_1 }, length: 0, text: Some(&LITERAL_9) }; Function::from_static(&VALUE).to_any() }]) }, true.to_any());
 }

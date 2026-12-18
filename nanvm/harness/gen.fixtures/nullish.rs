@@ -11,5 +11,5 @@ pub fn module() -> Any {
     static LITERAL_0: StaticString = ascii("default");
     static LITERAL_1: StaticString = ascii("a");
     static LITERAL_2: StaticString = ascii("x");
-    [(String::from_static(&LITERAL_0), Any::dot_index(&Any::dot_index(&{ static VALUE: StaticObject<1> = StaticObject::new([(&LITERAL_1, StaticAny::Nullish(Nullish::Null))]); Object::from_static(&VALUE).to_any() }, Index::String(&LITERAL_1)).end(), Index::String(&LITERAL_2)).end())].to_object().to_any()
+    [(String::from_static(&LITERAL_0), ({ static VALUE: StaticObject<1> = StaticObject::new([(&LITERAL_1, StaticAny::nullish(Nullish::Null))]); Object::from_static(&VALUE).to_any() }).view().dot_index(Index::String(&LITERAL_1)).end().view().dot_index(Index::String(&LITERAL_2)).end())].to_object().to_any()
 }

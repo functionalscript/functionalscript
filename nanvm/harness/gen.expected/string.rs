@@ -9,7 +9,7 @@ pub fn module() -> Any {
     static LITERAL_1: StaticString = ascii("default");
     static LITERAL_2: StaticString = ascii("hello");
     static LITERAL_3: StaticString = ascii("expected");
-    { static VALUE: StaticObject<2> = { static ITEM_0: StaticObject<1> = StaticObject::new([(&LITERAL_1, StaticAny::String(&LITERAL_2))]); StaticObject::new([(&LITERAL_0, StaticAny::Object(&ITEM_0)), (&LITERAL_3, StaticAny::String(&LITERAL_2))]) }; Object::from_static(&VALUE).to_any() }
+    { static VALUE: StaticObject<2> = { static ITEM_0: StaticObject<1> = StaticObject::new([(&LITERAL_1, StaticAny::string(&LITERAL_2))]); StaticObject::new([(&LITERAL_0, StaticAny::object(&ITEM_0)), (&LITERAL_3, StaticAny::string(&LITERAL_2))]) }; Object::from_static(&VALUE).to_any() }
 }
 
 #[rustfmt::skip]

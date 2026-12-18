@@ -2,8 +2,8 @@
 
 use nanvm_lib::sign::Sign;
 use nanvm_lib::vm::{
-    Any, BigInt, Function, Index, Nullish, Object, StaticAny, StaticBigInt, StaticFunction,
-    StaticObject, StaticString, String, ToAny, ToArray, Values, ascii,
+    Any, BigInt, Index, Nullish, Object, StaticAny, StaticBigInt, StaticFunction, StaticObject,
+    StaticString, String, ToAny, ToArray, Values, ViewFunction, ascii,
 };
 
 const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
@@ -18,8 +18,8 @@ pub fn module() -> Any {
     static LITERAL_1: StaticString = ascii("(...$0)=>[$0[0],\"s\",true,null,[$0[0]],-$0[0],typeof 1n]");
     static LITERAL_2: StaticString = ascii("s");
     static LITERAL_3: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000001]);
-    { static VALUE: StaticObject<1> = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_8(_self: &Function, _args: Values<'_>) -> Any {
+    { static VALUE: StaticObject<1> = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_8(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
         let _b362: Any = Any::rest(_args, 0).to_any();
-        [_b362.view().dot(Index::Element(0)).to_any(), String::from_static(&LITERAL_2).to_any(), true.to_any(), Nullish::Null.to_any(), [_b362.view().dot(Index::Element(0)).to_any()].to_array().to_any(), <Any as core::ops::Neg>::neg(_b362.view().dot(Index::Element(0)).to_any()), Any::typeof_(&BigInt::from_static(&LITERAL_3).to_any())].to_array().to_any()
-    } fjs_8 }, length: 0, text: Some(&LITERAL_1) }; StaticObject::new([(&LITERAL_0, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }
+        [_b362.view().dot(Index::Element(0)).to_any(), String::from_static(&LITERAL_2).to_any(), true.to_any(), Nullish::Null.to_any(), [_b362.view().dot(Index::Element(0)).to_any()].to_array().to_any(), <Any as core::ops::Neg>::neg(_b362.view().dot(Index::Element(0)).to_any()), BigInt::from_static(&LITERAL_3).to_any().view().typeof_()].to_array().to_any()
+    } fjs_8 }, length: 0, text: Some(&LITERAL_1) }; StaticObject::new([(&LITERAL_0, StaticAny::function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }
 }
