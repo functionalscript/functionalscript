@@ -10,6 +10,7 @@
 import type { Result } from '../../types/result/types.ts'
 import type { BindingId, Block, Capture, Function as FastFunction, Item, LoopTarget, Statement, Value } from '../../js/ast/types.ts'
 import type { ConstantOf, Fn, Module, OpName, Scope, Term, Type } from '../types.ts'
+import type { D1Stats, Represented } from './d1/types.ts'
 
 /**
  * What a binding of FAST stands for: a local of the IR, a term that does
@@ -75,6 +76,8 @@ export type _Context = {
     readonly framed?: ((b: BindingId) => boolean) | undefined
     /** Where a program outlines the functions of the module that a call would inline past a size. */
     readonly outline?: _Outline | undefined
+    /** D1's representation of a program's object literal, by its entries array of FAST: `'object'` makes it the object it is where it stands. */
+    readonly represent?: Represented['of'] | undefined
 }
 
 /**
@@ -106,12 +109,19 @@ export type _LowerRuntime = {
     readonly paged?: boolean
     readonly inlineLimit?: number | ((name: string) => number)
     readonly reuse?: _Reuse
+    /**
+     * D1's call-string depth and solver budget for a program (`defaultDepth`, `defaultBudget` where not given), or
+     * `false` for none: each literal then is what the lowering's own rules make of it, as before D1.
+     */
+    readonly d1?: false | { readonly depth?: number, readonly budget?: number }
 } | null
 
 /** A module that a lowering made, and the functions that it lowered, before it linked anything in. */
 export type _Made = {
     readonly module: Module
     readonly made: readonly (readonly [string, Fn])[]
+    /** What D1 decided for a program's object literals: absent for a module that is not a program. */
+    readonly d1?: D1Stats
 }
 
 /**
@@ -193,6 +203,7 @@ export type _Scope = {
     /** Whether a closure's frame holds the binding: its value is boxed where it is defined, once. */
     readonly framed?: ((b: BindingId) => boolean) | undefined
     readonly outline?: _Outline | undefined
+    readonly represent?: Represented['of'] | undefined
     /** Whether a `continue` gives the binding to a loop's parameter of `any`: its value is boxed where it is defined, once. */
     readonly continued?: ((b: BindingId) => boolean) | undefined
 }

@@ -190,6 +190,7 @@ import { andRow, asAny, bitwiseNotRow, boolean, complementRow, floats, inOrder, 
 import { records } from '../records/module.f.js'
 import { inline as inlineHinted } from '../inline/module.f.js'
 import { literals } from './literals/module.f.js'
+import { represent } from './d1/module.f.js'
 import { lengthRead } from './reads/module.f.js'
 import { everyLoop, filterLoops, locals as callbackLocals, names as callbackNames } from './callbacks/module.f.js'
 import { arrayBuilderOf, arrayBuilt, objectBuilderOf, objectBuilt } from './spread/module.f.js'
@@ -201,7 +202,7 @@ import { show } from '../print/module.f.js'
 import { fromUnitTerm, localOf, paramsOf, tags, viewFunctions, viewTerm } from './view/module.f.js'
 import { lengthOf, logicalChoice } from '../../js/ast/module.f.js'
 import { closuresOf, member } from './group/module.f.js'
-import { aligned, anyOf, binary, bind, bindAll, boxedFor, boxedParts, boxes, breaks, calleeOf, calling, comparable, completes, condition, count, exceeds, exitTerm, firstCast, framedRecord, holding, indexed, isTransfer, left, local, loopTerm, loose, meaning, nameOf, narrow, objectOfRecord, outlinedCall, padded, pickedOf, readsLocal, recordsIn, same, sameTerm, sequence, spreadBy, spreadObject, spreadRecords, unary, unwrapped, viaL1, yieldsNone } from './flow/module.f.js'
+import { aligned, anyOf, globals, binary, bind, bindAll, boxedFor, boxedParts, boxes, breaks, calleeOf, calling, comparable, completes, condition, count, exceeds, exitTerm, firstCast, framedRecord, holding, indexed, isTransfer, left, local, loopTerm, loose, meaning, nameOf, narrow, objectOfRecord, outlinedCall, padded, pickedOf, readsLocal, recordsIn, same, sameTerm, sequence, spreadBy, spreadObject, spreadRecords, unary, unwrapped, viaL1, yieldsNone } from './flow/module.f.js'
 
 /** The static functions that are operators of the IR. @type {(id: string) => OpName | null} */
 const staticOp = id => id === 'Math.sqrt' ? 'sqrt' : id === 'Math.abs' ? 'abs' : null
@@ -236,6 +237,13 @@ const boundStaticOf = v => v instanceof Array && v.length === 1 && boundStatics.
 
 /** The operator of the IR that a value is, where it is a static function that is one. @type {(v: Value) => OpName | null} */
 const staticOf = v => v instanceof Array && v.length === 1 ? staticOp(v[0]) : null
+
+/** What a static that a module defines is: an operator of the IR, or one that L1 binds. @type {(v: Value) => _Global | null} */
+const specialOf = v => {
+    const op = staticOf(v)
+    const bound = boundStaticOf(v)
+    return op !== null ? ['op', op] : bound !== null ? ['static', bound] : null
+}
 
 /**
  * An `if` of the condition `c` whose arms are the terms that `a` and `b`
@@ -720,7 +728,9 @@ const objectOf = (lowerValue, scope, entries) => {
     // value boxed as `any`, unless one of them is no float or boolean.
     const owns = typed[1].some((t, i) => isAny(t) && !isPure(peeked[1][Number(i)]))
     const boxable = typed[1].every((t, i) => boxes(t, peeked[1][Number(i)]))
-    if (typed[1].some(t => !isAny(t)) && !(owns && boxable)) {
+    // D1: a literal that must be an object is one, made where it stands.
+    const d1 = linking(scope) && scope.represent?.(entries) === 'object'
+    if (typed[1].some(t => !isAny(t)) && !((owns || d1) && boxable)) {
         return ok(make(named.map(([k], i) => /** @type {const} */ ([k, peeked[1][Number(i)]]))))
     }
     // Bind each value that does something, at any depth of a record literal among them, before begin/push/seal, so
@@ -1533,7 +1543,7 @@ const outside = () => null
  *
  * @type {(context: _Context, capture: (b: BindingId) => Result<_Meaning, string>) => (entry: readonly [string, FastFunction, Signature]) => Result<readonly [string, Fn], string>}
  */
-const lowerFn = ({ functions, imports, constants, prepared, closureOf, functionOf, framed, outline }, capture) => ([name, f, { params, result }]) => {
+const lowerFn = ({ functions, imports, constants, prepared, closureOf, functionOf, framed, outline, represent }, capture) => ([name, f, { params, result }]) => {
     /** @type {(message: string) => Result<never, string>} */
     const no = message => error(`${name}: ${message}`)
     if (f.rest !== null) { return no('a rest parameter is not in this slice') }
@@ -1552,7 +1562,7 @@ const lowerFn = ({ functions, imports, constants, prepared, closureOf, functionO
         ...(f.self === null ? [] : [/** @type {const} */ ([f.self, functionOf(name, f)])]),
         ...captured[1],
     ]
-    const body = block(value, { ir: { name, locals: params, result, functions, imports, constants, prepared }, bindings, outer: outside, imported: outside, depth: 0, loops: [], inlining: [], building: [], module, closureOf, framed, outline }, f.body, ['return'])
+    const body = block(value, { ir: { name, locals: params, result, functions, imports, constants, prepared }, bindings, outer: outside, imported: outside, depth: 0, loops: [], inlining: [], building: [], module, closureOf, framed, outline, represent }, f.body, ['return'])
     return body[0] === 'error' ? body : ok([name, fn(params, result, body[1])])
 }
 
@@ -1591,7 +1601,7 @@ const restOf = (how, args, p) => {
  *
  * @type {(context: _Context, module: (v: Value) => Result<_Meaning, string>) => (entry: readonly [FastFunction, _Closure]) => Result<readonly [string, Fn], string>}
  */
-const lowerClosure = ({ functions, imports, constants, prepared, closureOf, framed, outline }, module) => ([f, c]) => {
+const lowerClosure = ({ functions, imports, constants, prepared, closureOf, framed, outline, represent }, module) => ([f, c]) => {
     const self = get('#self')
     const args = get('#args')
     const g = c.group
@@ -1626,7 +1636,7 @@ const lowerClosure = ({ functions, imports, constants, prepared, closureOf, fram
     const locals = [...params, ...(g === undefined ? [] : [/** @type {const} */ (['#group', array])]), ...names.map(k => /** @type {const} */ ([k, any])), ...(f.rest === null ? [] : [/** @type {const} */ ([restName, array])])]
     const ir = { name: c.code, locals, result: any, functions, imports, constants, prepared }
     const depth = locals.length - params.length - (g === undefined ? 0 : 1)
-    const body = block(value, { ir, bindings, outer: outside, imported: outside, depth, loops: [], inlining: [], building: [], module, closureOf, framed, outline }, f.body, ['return'])
+    const body = block(value, { ir, bindings, outer: outside, imported: outside, depth, loops: [], inlining: [], building: [], module, closureOf, framed, outline, represent }, f.body, ['return'])
     if (body[0] === 'error') { return body }
     const inner = f.rest === null ? body[1] : let_(restName, restOf(arrayBuilderOf(imports), args, f.parameters.length), body[1])
     const lets = items.reduceRight((x, t, k) => let_(names[Number(k)], t, x), inner)
@@ -1682,99 +1692,6 @@ const reads = collect(t => t[0] === 'constant' && t[1] === 'self' ? [t[2]] : [])
 
 /** The types of the constants that the lowering made. @type {(done: readonly _Lowered[]) => _Context['constants']} */
 const typesOf = done => done.flatMap(([, r]) => r[0] === 'ok' ? [/** @type {const} */ ([r[1][0], r[1][1].type])] : [])
-
-/**
- * The slot of import `i` that a value reads from the arguments of the
- * module, `['.', ['ref', args], i]`, where `args` is the module's one free
- * binding or a definition of it, or `null` where it reads none.
- *
- * @type {(args: (b: BindingId) => boolean, v: Value) => number | null}
- */
-const slotIn = (args, v) => {
-    if (!(v instanceof Array) || v[0] !== '.' || v.length !== 3 || typeof v[2] !== 'number') { return null }
-    const from = v[1]
-    return from instanceof Array && from[0] === 'ref' && args(from[1]) ? v[2] : null
-}
-
-/**
- * Import `i`'s export `name`, as FAST reads it from the arguments of the
- * module: `['.', slot, name]`, where `slotOf` reads `i` from the slot. What
- * `source` makes of an export of a module of the runtime, the L0 view, L1's
- * native rows or L1's error table; any other import is refused. `null`
- * where `v` reads no import.
- *
- * @type {(source: (specifier: string, name: string) => _Import | null, imports: readonly AstImport[], slotOf: (v: Value) => number | null, v: Value) => _Import | null}
- */
-const imported = (source, imports, slotOf, v) => {
-    if (!(v instanceof Array) || v[0] !== '.' || v.length !== 3 || typeof v[2] !== 'string') { return null }
-    const i = slotOf(v[1])
-    if (i === null) { return null }
-    const m = imports[Number(i)]
-    const origin = m === undefined || m.json ? null : source(m.specifier, v[2])
-    return m === undefined ? ['refused', `no import ${i}`]
-        : origin === null ? ['refused', `an import of ${m.specifier} is not in this slice`]
-        : origin
-}
-
-/**
- * A statement of a module, and before it the statements of the blocks that
- * the normalization puts around the value that it defines, which define
- * bindings of the module too.
- *
- * @type {(s: Statement) => readonly Statement[]}
- */
-const flat = s => {
-    if (s[0] !== 'define') { return [s] }
-    const [, b, v, kind] = s
-    const [around, w] = unwrapped(v)
-    return [...around.flatMap(flat), ['define', b, w, kind]]
-}
-
-/**
- * What each binding that the module's statements define stands for, those
- * of the blocks around a definition's value among them, in their order,
- * and the import that a value reads. A binding that no statement defines
- * holds the module's imports, and so does a definition that only names it
- * or a slot of it; a definition that reads an import from one of them is
- * that import, one of a static function that is an operator of the IR,
- * `Math.abs` or `Math.sqrt`, is that operator, and any other is a
- * constant.
- *
- * @type {(source: (specifier: string, name: string) => _Import | null, imports: readonly AstImport[], statements: readonly Statement[]) => readonly [readonly (readonly [BindingId, _Global])[], (v: Value) => _Import | null]}
- */
-const globals = (source, imports, wrapped) => {
-    const statements = wrapped.flatMap(flat)
-    /** @type {(s: Statement) => readonly BindingId[]} */
-    const results = s => s[0] === 'define' ? [s[1]] : s[0] === 'loop' ? s[1].results : s[1]
-    const defined = statements.flatMap(results)
-    const aliases = statements.flatMap(s => s[0] === 'define' && s[2] instanceof Array && s[2][0] === 'ref' && !defined.includes(s[2][1]) ? [s[1]] : [])
-    /** @type {(b: BindingId) => boolean} */
-    const args = b => aliases.includes(b) || !defined.includes(b)
-    const slots = statements.flatMap(s => {
-        const i = s[0] === 'define' ? slotIn(args, s[2]) : null
-        return i === null ? [] : [/** @type {const} */ ([s[1], i])]
-    })
-    /** The slot that a value reads: itself, or a binding that a definition of one defines. @type {(v: Value) => number | null} */
-    const slotOf = v => {
-        const slot = v instanceof Array && v[0] === 'ref' ? slots.find(([b]) => b === v[1]) : undefined
-        return slot === undefined ? slotIn(args, v) : slot[1]
-    }
-    /** @type {(v: Value) => _Import | null} */
-    const importOf = v => imported(source, imports, slotOf, v)
-    const bindings = statements.flatMap(s => {
-        const op = s[0] === 'define' ? staticOf(s[2]) : null
-        /** @type {_Global} */
-        const g = s[0] !== 'define' ? ['refused', `a module statement of the kind ${s[0]} is not in this slice`]
-            : s[3] === 'lazy' ? ['refused', 'a lazy definition is not in this slice']
-            : s[2] instanceof Array && s[2][0] === 'function' ? ['function', s[2][1]]
-            : aliases.includes(s[1]) || slots.some(([b]) => b === s[1]) ? ['args']
-            : op !== null ? ['op', op]
-            : boundStaticOf(s[2]) !== null ? ['static', /** @type {string} */ (boundStaticOf(s[2]))]
-            : importOf(s[2]) ?? ['constant', s[2]]
-        return results(s).map(b => /** @type {const} */ ([b, g]))
-    })
-    return [bindings, importOf]
-}
 
 /**
  * What a read of a constant stands for: its term, which borrows it, or why
@@ -1902,7 +1819,7 @@ export const lowerMade = (signatures, runtime = null) => ({ statements, exit }, 
             : name === 'error' ? ['errors', errors.table]
             : ['refused', `${x} exports error, and no ${name} that is in this slice`]
     }
-    const [defined, importOf] = globals(source, imports, [...statements, ...entries[1].flatMap(([, ss]) => ss)])
+    const [defined, importOf] = globals(source, imports, [...statements, ...entries[1].flatMap(([, ss]) => ss)], specialOf)
     /** @type {(b: BindingId) => _Global | undefined} */
     const globalOf = b => defined.find(([x]) => x === b)?.[1]
     const l1 = runtime === null ? null : runtime.l1 ?? null
@@ -1994,6 +1911,9 @@ export const lowerMade = (signatures, runtime = null) => ({ statements, exit }, 
     // A module lowered over a runtime, a program or L1 itself, builds its own arrays and objects, and a program its
     // function values, in the IR heap, through `Arrays` (no-Rust 7d3; the opt-outs went in S2).
     const irArrays = runtime !== null
+    // D1 over the same FAST, before any function is lowered: which literals of a program must be objects.
+    const d1 = runtime?.d1 ?? {}
+    const represented = l1 === null || d1 === false ? null : represent({ statements, exit }, d1.depth, d1.budget)
     /** @type {(done: readonly _Lowered[]) => (v: Value) => Result<_Meaning, string>} */
     const moduleIn = done => ofModule(interfaces, captureIn(done))
     const ir = {
@@ -2008,6 +1928,7 @@ export const lowerMade = (signatures, runtime = null) => ({ statements, exit }, 
         /** @type {(b: BindingId) => boolean} */
         framed: b => framedOnes.includes(b),
         ...outline,
+        ...(represented === null ? {} : { represent: represented.of }),
     }
     // The empty frame of each such value below is the IR heap's where function values are (no-Rust 7b2,
     // host-boundary-inventory.md finding 7), so `init` asks NaNVM for nothing.
@@ -2088,7 +2009,7 @@ export const lowerMade = (signatures, runtime = null) => ({ statements, exit }, 
     const linkProgram = selected => nameHostOk(okThen(inlineHinted)(okThen(guardLate)(okThen(linkBrackets)(okThen(linkHeap(selected.heap))(okThen(linkString(selected.string))(okThen(linkAny(selected.any))(okThen(p => rootConstants(p, irArrays))(mapOk(x => literals(records('l1.get')(x)))(link(l1)(m))))))))))
     const linked = okThen(linkProgram)(compose(components(runtime)))
     // linkBrackets moves export bodies to `bracket.body.*`; refuse under the export's own name.
-    return linked[0] === 'error' ? error(withoutBracketBody(linked[1])) : ok({ module: linked[1], made: everything })
+    return linked[0] === 'error' ? error(withoutBracketBody(linked[1])) : ok({ module: linked[1], made: everything, ...(represented === null ? {} : { d1: represented.stats }) })
 }
 
 /**
