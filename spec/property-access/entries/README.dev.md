@@ -57,3 +57,10 @@ option stays available as an ordinary function over the two,
 `hasEntry(a, b) ? [entry(a, b)] : []`, for a caller that wants it. The
 decision was recorded in `spec/todo/2345-has-entry.md`, its three tasks
 done by #3037, #3038 and #3031.
+
+### What Is Refused
+
+- In a function that departs from either helper by a step, `Object` is refused
+  at the word, as everywhere but `Object.is`. The body that returned the option,
+  `x?.enumerable ? [x.value] : []`, is such a departure now.
+- JSON and DataJS output refuse selecting a helper itself, as a function value.

@@ -95,10 +95,7 @@ whole:
 
 `Object` is the reserved global no scope binds
 ([built-in static functions](../../built-ins/static-functions/README.md)). A
-function that departs from either helper by a step is an ordinary function, in
-which `Object` is refused at the word, as everywhere but `Object.is`. The body
-that returned the option, `x?.enumerable ? [x.value] : []`, is such a departure
-now.
+function that departs from either helper by a step is an ordinary function.
 
 ## A Function Like Any Other
 
@@ -131,7 +128,7 @@ any type.
 | EDAG | the node `['entry']` or `['hasEntry']`, the helper as a value; a read of a computed key is a call of it, `['()', ['entry'], [a, b]]` |
 | FunctionalScript | the helper, under names of its own |
 | Rust | a function the VM answers natively |
-| JSON, DataJS | can evaluate calls to the helpers; selecting a helper itself is refused as a function value |
+| JSON, DataJS | can evaluate calls to the helpers |
 
 ## Examples
 

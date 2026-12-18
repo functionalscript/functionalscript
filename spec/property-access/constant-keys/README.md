@@ -25,9 +25,6 @@ is the number's normalized DataJS spelling.
 | `o[1e-7]` | `o["1e-7"]` |
 | `o[1e400]` | `o["Infinity"]`: the literal overflows |
 
-The FunctionalScript (`.js`) output refuses to write `o["Infinity"]` from a
-number, with `a number key no literal reads back`.
-
 ## A String Literal
 
 A string in brackets is the key unchanged. So these name no element and are
@@ -37,11 +34,6 @@ A string in brackets is the key unchanged. So these name no element and are
 a["01"]
 a["1.0"]
 ```
-
-## A Group Is Not a Constant Key
-
-A grouped literal key is refused: `a[(0)]` and `a[("x")]`. Write the literal
-without the parentheses.
 
 ## Examples
 

@@ -21,3 +21,14 @@ as WebAssembly, and shows what each call returned or threw.
 ### Approval
 
 The behavior was added to the compiler and specification in [#2660](https://github.com/functionalscript/functionalscript/pull/2660). Its required explicit language-design approval is not recorded; the [approval-process follow-up](../../todo/2335-optional-chaining.md#authorization-and-approval) remains open.
+
+### What Is Refused
+
+Each of these is valid JavaScript, refused here by design.
+
+- A key is judged as an access's is ([built-in names](../built-in-names/README.md)):
+  `a?.at` is refused, a prototype name as a read, and `a?.push(1)` is refused at
+  its key, a member function a module may not call.
+- A `?.` directly before a decimal digit is the token `?.` here, as the
+  tokenizer reads it: `a?.5:1` is refused at the `5`. It will be the conditional
+  it is in JavaScript when `.5` is a number.

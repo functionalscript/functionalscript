@@ -66,9 +66,8 @@ a
 - A key computed at run time is `a[Number(i)]` or `a[+i]`, a
   [computed key](computed-keys/README.md). A key of any type is read with the
   [`entry` helper](entries/README.md).
-- A name a built-in prototype gives a value, such as `toString` or `push`, is
-  refused as a read and has [rules of its own](built-in-names/README.md) as a
-  call.
+- A name a built-in prototype gives a value, such as `toString` or `at`, is
+  called as JavaScript calls it ([built-in names](built-in-names/README.md)).
 
 ## Pages
 

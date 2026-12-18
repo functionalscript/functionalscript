@@ -60,17 +60,9 @@ The key is judged as an access's is
 
 | Source | Result |
 |--------|--------|
-| `a?.at` | refused: a prototype name as a read |
 | `a?.at(0)` | allowed: a prototype name as a call |
-| `a?.push(1)` | refused at its key: a member function a module may not call |
 | `a?.length` | read from any value |
 | `a?.[Number(i)]` | the conversion, as after `.` ([computed keys](../computed-keys/README.md)), established only where the guard lets the chain go on |
-
-## A Digit After `?.`
-
-A `?.` directly before a decimal digit is the token `?.` here, as the tokenizer
-reads it: `a?.5:1` is refused at the `5`. It will be the conditional it is in
-JavaScript when `.5` is a number.
 
 ## Outputs
 

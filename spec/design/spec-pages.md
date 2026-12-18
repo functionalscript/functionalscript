@@ -13,10 +13,14 @@ taste.
 
 ## `README.md`: what a reader of the language needs
 
-What the feature is and the exact form accepted; what is refused, and what to write
-instead; the examples; the **Reference** to ECMA-262 and MDN. Say what the compiler
-does *today*: where a feature is not supported yet, say "not supported yet", not
-"a follow-up" and not a link to the issue.
+What the feature is and the exact form accepted; the examples; the **Reference** to
+ECMA-262 and MDN. Say what the compiler does *today*: where a feature is not supported
+yet, say "not supported yet", not "a follow-up" and not a link to the issue.
+
+It says what the language accepts, not what it refuses. What is refused, and what to
+write instead, goes in the dev file ([below](#what-is-refused)). Where a refusal is
+needed to read the rest, say what is accepted instead: "`Number()` and `Number(x)` are
+all the call shapes it has", not a list of the shapes that fail.
 
 It links to other pages of the specification and to outside standards, and to nothing
 in the repository: no source file, no `todo/` or `design/` document, no link on
@@ -26,8 +30,7 @@ page: the build fails and names the file and the link.
 
 It does not mention the demo. The compiler demo appears beside a page on the dev site
 only, so "the demo below shows what it prints" points a public reader at something that
-is not there. Say what the compiler prints, and what JavaScript answers, in the text:
-"`fjs compile` refuses it by design, with `reserved word` at `String`." The description
+is not there. Say what the compiler prints in the text: "`String(42n)` is `"42"`." The description
 of the demo itself, its Run button and the outputs it lists, goes in the dev file.
 
 A page that has a runnable example keeps the example's code in the public file, as one of
@@ -46,6 +49,15 @@ The dev file is **appended** to the page, so it opens with `## Development notes
 its own sections below that as `###`, and does not repeat the public text. A heading of
 the dev file may not be one the page has. Its relative links are read from the same
 directory.
+
+### What is refused
+
+Valid JavaScript that the compiler refuses by design is the dev file's: what is
+refused, the compiler's message, and what to write instead, under a `### What Is
+Refused` heading. Say that a construct is valid JavaScript refused by design where it
+is one; an output that refuses to write a value is listed there too. A refused
+construct with a page of its own is a page in the chapter's `dev/` folder
+([below](#when-to-split)).
 
 ## Only under `spec/`
 
