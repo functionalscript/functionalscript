@@ -103,8 +103,19 @@ const within = (names, label, loop) => ({ ...names, loops: [...names.loops.filte
  */
 const blocked = f => leaves(f.body).includes('return') || !equal(f.body[0], f.result)
 
-/** Whether a term is a value already made, which a borrow may read in place: a local, a literal, a constant, a function's code, or a field of such a value. @type {(t: Term) => boolean} */
-const made = t => t[0] === 'get' || t[0] === 'lit' || t[0] === 'constant' || t[0] === 'code' || (t[0] === 'field' && made(t[1]))
+/**
+ * Whether a term is a value already made, which a borrow may read in place: a local, a literal, a constant
+ * that the module does not guard, a function's code, or a field of such a value. A guarded constant's read
+ * may trap before `init` evaluates it, so the copy binds it, which reads it even where the body does not.
+ *
+ * @type {(guarded: readonly string[]) => (t: Term) => boolean}
+ */
+const madeOf = guarded => {
+    /** @type {(t: Term) => boolean} */
+    const made = t => t[0] === 'get' || t[0] === 'lit' || t[0] === 'code' || (t[0] === 'field' && made(t[1]))
+        || (t[0] === 'constant' && !(t[1] === 'self' && guarded.includes(t[2])))
+    return made
+}
 
 /**
  * Whether a typed term compares the local `x` as an integer, by `lt`, `le`
@@ -152,7 +163,7 @@ const copy = (write, pass, f, xs, args, n) => {
     const compared = parts.flatMap(([[k], , a]) => compares(k)(f.body) ? [/** @type {const} */ ([k, a])] : [])
     const alone = (/** @type {string} */ k, /** @type {Term} */ a) => a[0] === 'get'
         && !compared.some(([q, b]) => q !== k && b[0] === 'get' && b[1] === a[1])
-    const inPlace = parts.flatMap(([param, type, a]) => !isOwn(param) && made(a) && equal(type, param[1])
+    const inPlace = parts.flatMap(([param, type, a]) => !isOwn(param) && madeOf(pass.guarded)(a) && equal(type, param[1])
         && (compared.every(([q]) => q !== param[0]) || alone(param[0], a)) ? [/** @type {const} */ ([param[0], a])] : [])
     /** @type {_Names} */
     const names = { local: x => inPlace.find(([k]) => k === x)?.[1] ?? get(`${p}${x}`), rename: x => `${p}${x}`, loops: [] }
@@ -261,8 +272,8 @@ const uncopied = (inlined, linear) => {
     return go
 }
 
-/** A body or a constant's term, written from scratch: its own names as they are. @type {(inlined: _Pass['inlined'], taken: readonly string[], t: Typed) => Term} */
-const top = (inlined, taken, t) => write({ inlined, taken }, asIs, t, 0)[0]
+/** A body or a constant's term, written from scratch: its own names as they are. @type {(inlined: _Pass['inlined'], guarded: readonly string[], taken: readonly string[], t: Typed) => Term} */
+const top = (inlined, guarded, taken, t) => write({ inlined, guarded, taken }, asIs, t, 0)[0]
 
 /**
  * The hooks of the types that a module defines: each `kind`, `dup` and
@@ -301,14 +312,15 @@ export const inline = m => {
     const kept = functions.filter(([k]) => hintOf(k) !== 'always' || m.exports.includes(k))
     const why = [...kept.map(([, f]) => f.body), ...constants.map(([, c]) => c.value)].map(uncopied(inlined, linear)).find(x => x !== null)
     if (why !== undefined && why !== null) { return error(why) }
+    const late = constants.flatMap(([k, c]) => c.guarded === true ? [k] : [])
     /** @type {readonly (readonly [string, Fn])[]} */
     const written = m.functions.flatMap(([k, f], j) => {
         const { params, body } = functions[Number(j)][1]
         return hintOf(k) === 'always' && !m.exports.includes(k) ? []
-            : [[k, { ...f, body: top(inlined, [...params.map(([x]) => x), ...bound(body)], body) }]]
+            : [[k, { ...f, body: top(inlined, late, [...params.map(([x]) => x), ...bound(body)], body) }]]
     })
     /** @type {readonly (readonly [string, ConstantOf<Term>])[]} */
-    const values = constants.map(([k, { type, value, guarded }]) => [k, { type, value: top(inlined, bound(value), value), ...(guarded === true ? { guarded } : {}) }])
+    const values = constants.map(([k, { type, value, guarded }]) => [k, { type, value: top(inlined, late, bound(value), value), ...(guarded === true ? { guarded } : {}) }])
     return ok({ ...m, constants: values, functions: written })
 }
 
