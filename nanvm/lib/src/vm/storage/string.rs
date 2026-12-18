@@ -1,55 +1,112 @@
-use std::rc::Rc;
-
 use crate::{
     common::sized_index::SizedIndex,
-    vm::{IComplex, IContainer, StaticString},
+    vm::{
+        Any, IComplex, IContainer, StaticString,
+        any::Typed,
+        internal::value::{Internal, Ownership, Type, collect, from_vec},
+    },
 };
 
-/// Its own code units, or a constant's descriptor, read in the form it was written in.
-pub enum String {
-    Owned(Rc<[u16]>),
-    Static(&'static StaticString),
+/// What a string points at, in the value's `index`.
+pub(in crate::vm) mod form {
+    /// UTF-16 code units: every string built while the program runs, and
+    /// a string of one unit, which points into the table of them all.
+    pub const UTF16: u16 = 0;
+    /// A literal of the program, a [`StaticString`](crate::vm::StaticString)
+    /// of one byte per code unit, every byte below `0x80`.
+    pub const LITERAL_ASCII: u16 = 1;
+    /// A literal of the program, a [`StaticString`](crate::vm::StaticString)
+    /// of UTF-16 code units.
+    pub const LITERAL_UTF16: u16 = 2;
 }
 
-impl Clone for String {
-    /// Out of line: compiled code clones a value in thousands of places, and a
-    /// release build that inlines the two branches at each of them is larger.
-    #[inline(never)]
-    fn clone(&self) -> Self {
-        #[cfg(test)]
-        crate::vm::any::inspection_test::record_clone();
-        match self {
-            Self::Owned(units) => Self::Owned(units.clone()),
-            Self::Static(value) => Self::Static(value),
-        }
+/// Every code unit, each at its own index: what a string of one unit points at.
+static UNITS: [u16; 0x1_0000] = {
+    let mut units = [0; 0x1_0000];
+    let mut i = 0;
+    while i < units.len() {
+        units[i] = i as u16;
+        i += 1;
+    }
+    units
+};
+
+/// A string's code units.
+#[derive(Clone)]
+#[repr(transparent)]
+pub struct String(Any);
+
+// SAFETY: transparent over an `Any`, which every constructor makes a string.
+unsafe impl Typed for String {
+    const TYPE: Type = Type::String;
+}
+
+impl String {
+    pub(in crate::vm) fn literal(descriptor: &'static StaticString) -> Self {
+        Self(descriptor.any())
+    }
+
+    /// The string of the one code unit `u`, which nothing has to allocate.
+    pub(in crate::vm) fn of_unit(u: u16) -> Self {
+        let unit: *const u16 = &UNITS[usize::from(u)];
+        // SAFETY: one unit that lives as long as the program.
+        Self(unsafe {
+            Any::from_internal(Internal::pointer(
+                Ownership::Static,
+                Type::String,
+                form::UTF16,
+                1,
+                unit.cast(),
+            ))
+        })
+    }
+
+    fn owned((data, len): (*const u8, u32)) -> Self {
+        // SAFETY: a new block of `len` units, kept once.
+        Self(unsafe {
+            Any::from_internal(Internal::pointer(
+                Ownership::Dyn,
+                Type::String,
+                form::UTF16,
+                len,
+                data,
+            ))
+        })
+    }
+}
+
+/// Code unit `i` of the string `v`. Panics if it is out of bounds.
+///
+/// # Safety
+///
+/// `v` is a string whose units are alive.
+pub(in crate::vm) unsafe fn unit(v: Internal, i: usize) -> u16 {
+    if v.index() == form::UTF16 {
+        // SAFETY: the string points at `len` units.
+        unsafe { v.items::<u16>(v.len() as usize)[i] }
+    } else {
+        // SAFETY: a literal points at its constant.
+        unsafe { &*v.ptr().cast::<StaticString>() }.item(i)
     }
 }
 
 impl SizedIndex<usize> for String {
     type Output = u16;
     fn length(&self) -> usize {
-        match self {
-            Self::Owned(units) => units.len(),
-            Self::Static(value) => value.length(),
-        }
+        self.0.internal().len() as usize
     }
     fn item(&self, i: usize) -> u16 {
-        match self {
-            Self::Owned(units) => units[i],
-            Self::Static(value) => value.item(i),
-        }
+        // SAFETY: the string keeps its units while it is borrowed.
+        unsafe { unit(self.0.internal(), i) }
     }
 }
 
 impl IComplex for String {
     fn ptr_eq(&self, other: &Self) -> bool {
-        self.address() == other.address()
+        self.0.internal().same(other.0.internal())
     }
     fn address(&self) -> usize {
-        match self {
-            Self::Owned(units) => Rc::as_ptr(units).cast::<()>() as usize,
-            Self::Static(value) => core::ptr::from_ref(*value) as usize,
-        }
+        self.0.internal().ptr().addr()
     }
 }
 
@@ -58,37 +115,23 @@ impl IContainer for String {
     type Item = u16;
     type Items = Self;
 
-    fn new<E>(_: (), i: impl IntoIterator<Item = Result<u16, E>>) -> Result<Self, E> {
-        Ok(Self::Owned(i.into_iter().collect::<Result<_, _>>()?))
+    fn new<E>((): (), items: impl IntoIterator<Item = Result<u16, E>>) -> Result<Self, E> {
+        Ok(Self::owned(collect(items)?))
     }
-    fn from_vec(_: (), items: Vec<u16>) -> Self {
-        Self::Owned(items.into())
+
+    fn from_vec((): (), units: Vec<u16>) -> Self {
+        Self::owned(from_vec(units))
     }
+
     fn header(&self) -> &() {
         &()
     }
+
     fn items(&self) -> &Self {
         self
     }
+
     fn is_literal(&self) -> bool {
-        matches!(self, Self::Static(_))
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::vm::{Any, ContainerWrapper, String as VmString};
-
-    #[test]
-    fn inspecting_an_owned_string_borrows_its_payload() {
-        let value: Any = VmString::from_utf8("hello").into();
-        let Any::String(text) = &value else {
-            panic!("expected a string");
-        };
-        let String::Owned(units) = text.internal() else {
-            panic!("expected owned code units");
-        };
-        assert_eq!(Rc::strong_count(units), 1);
+        self.0.internal().index() != form::UTF16
     }
 }

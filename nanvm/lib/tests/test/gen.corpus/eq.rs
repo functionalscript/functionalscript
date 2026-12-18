@@ -85,14 +85,14 @@ pub fn run() {
     check("twelveByStringTwelveSwapped", || { strict_eq(&String::from_static(&LITERAL_8).to_any(), &BigInt::from_static(&LITERAL_5).to_any()) }, false.to_any());
     check("arrayByItself", || { strict_eq(&empty_array.clone(), &empty_array.clone()) }, true.to_any());
     check("arrayByItselfSwapped", || { strict_eq(&empty_array.clone(), &empty_array.clone()) }, true.to_any());
-    check("arrayByEqualArray", || { strict_eq(&{ static VALUE: StaticArray = StaticArray(&[]); Array::from_static(&VALUE).to_any() }, &{ static VALUE: StaticArray = StaticArray(&[]); Array::from_static(&VALUE).to_any() }) }, false.to_any());
-    check("arrayByEqualArraySwapped", || { strict_eq(&{ static VALUE: StaticArray = StaticArray(&[]); Array::from_static(&VALUE).to_any() }, &{ static VALUE: StaticArray = StaticArray(&[]); Array::from_static(&VALUE).to_any() }) }, false.to_any());
+    check("arrayByEqualArray", || { strict_eq(&{ static VALUE: StaticArray<0> = StaticArray::new([]); Array::from_static(&VALUE).to_any() }, &{ static VALUE: StaticArray<0> = StaticArray::new([]); Array::from_static(&VALUE).to_any() }) }, false.to_any());
+    check("arrayByEqualArraySwapped", || { strict_eq(&{ static VALUE: StaticArray<0> = StaticArray::new([]); Array::from_static(&VALUE).to_any() }, &{ static VALUE: StaticArray<0> = StaticArray::new([]); Array::from_static(&VALUE).to_any() }) }, false.to_any());
     check("stringArrayByItself", || { strict_eq(&string_array.clone(), &string_array.clone()) }, true.to_any());
     check("stringArrayByItselfSwapped", || { strict_eq(&string_array.clone(), &string_array.clone()) }, true.to_any());
     check("objectByItself", || { strict_eq(&object.clone(), &object.clone()) }, true.to_any());
     check("objectByItselfSwapped", || { strict_eq(&object.clone(), &object.clone()) }, true.to_any());
-    check("objectByEqualObject", || { strict_eq(&object.clone(), &{ static VALUE: StaticObject = StaticObject(&[(&LITERAL_4, StaticAny::String(&LITERAL_4))]); Object::from_static(&VALUE).to_any() }) }, false.to_any());
-    check("objectByEqualObjectSwapped", || { strict_eq(&{ static VALUE: StaticObject = StaticObject(&[(&LITERAL_4, StaticAny::String(&LITERAL_4))]); Object::from_static(&VALUE).to_any() }, &object.clone()) }, false.to_any());
+    check("objectByEqualObject", || { strict_eq(&object.clone(), &{ static VALUE: StaticObject<1> = StaticObject::new([(&LITERAL_4, StaticAny::String(&LITERAL_4))]); Object::from_static(&VALUE).to_any() }) }, false.to_any());
+    check("objectByEqualObjectSwapped", || { strict_eq(&{ static VALUE: StaticObject<1> = StaticObject::new([(&LITERAL_4, StaticAny::String(&LITERAL_4))]); Object::from_static(&VALUE).to_any() }, &object.clone()) }, false.to_any());
     check("functionByItself", || { strict_eq(&first.clone(), &first.clone()) }, true.to_any());
     check("functionByItselfSwapped", || { strict_eq(&first.clone(), &first.clone()) }, true.to_any());
     static LITERAL_9: StaticString = ascii("(...$0)=>$0[0]");

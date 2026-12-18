@@ -17,7 +17,7 @@ const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
 #[allow(unused_variables)]
 pub fn module() -> Any {
     let runtime: Any = {
-        { static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() }
+        { static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }
     };
     static LITERAL_0: StaticString = ascii("($0)=>{const $1=0;return ($0?0+2:0+5)*10;}");
     static LITERAL_1: StaticString = ascii("($0)=>{const $1=0;return ($0?0+2:0)*10;}");

@@ -188,7 +188,7 @@ fn a_call_borrows_its_callee_and_lends_its_slots() {
             true.to_any()
         );
         assert_eq!(
-            borrowed(|| f.call_args(Values::Receiver(&receiver, &[]))),
+            borrowed(|| f.call_args(Values::new(&[receiver.view()]))),
             false.to_any()
         );
     }
@@ -219,8 +219,8 @@ fn member_access_borrows_its_receiver() {
     );
     let before = CLONES.get();
     let found = object.dot(key("a")).end();
-    // The value, and the array it holds.
-    assert_eq!(CLONES.get() - before, 2);
+    // Keeping the value counts one reference.
+    assert_eq!(CLONES.get() - before, 1);
     assert!(found.to_boolean());
 }
 
@@ -239,10 +239,10 @@ fn logical_operators_decide_on_the_operand_they_hold() {
 
 #[test]
 fn in_borrows_the_receiver_and_never_reads_a_value() {
-    use crate::vm::{Object, StaticAny, StaticObject, descriptor_loads, known_strings};
+    use crate::vm::{Object, StaticAny, StaticObject, known_strings};
 
-    static OBJECT: StaticObject =
-        StaticObject(&[(&known_strings::ZERO, StaticAny::Nullish(Nullish::Undefined))]);
+    static OBJECT: StaticObject<1> =
+        StaticObject::new([(&known_strings::ZERO, StaticAny::Nullish(Nullish::Undefined))]);
     let array = [[].to_object().to_any()].to_array().to_any();
     let object = [(String::from_utf8("0"), [].to_array().to_any())]
         .to_object()
@@ -250,9 +250,7 @@ fn in_borrows_the_receiver_and_never_reads_a_value() {
     let literal = Object::from_static(&OBJECT).to_any();
     let check = |value: &Any, name: &str, expected: bool| {
         let key = String::from_utf8(name);
-        let before = descriptor_loads();
         assert_eq!(borrowed(|| value.in_(&key)), expected.to_any());
-        assert_eq!(descriptor_loads(), before);
     };
     for value in [&array, &object, &literal] {
         check(value, "0", true);
@@ -323,7 +321,7 @@ fn a_view_walks_a_list_and_counts_nothing() {
     });
     let before = CLONES.get();
     let kept = found.unwrap().to_any();
-    // The value, and the array it holds.
-    assert_eq!(CLONES.get() - before, 2);
+    // Keeping the value counts one reference.
+    assert_eq!(CLONES.get() - before, 1);
     assert_eq!(kept.dot_index(Index::Element(0)).end(), n(1.0));
 }

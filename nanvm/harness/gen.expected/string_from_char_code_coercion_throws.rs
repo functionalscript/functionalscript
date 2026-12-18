@@ -12,7 +12,7 @@ use nanvm_lib::vm::{
 pub fn module() -> Any {
     static LITERAL_0: StaticString = ascii("function fromCharCode() { [native code] }");
     let (runtime, builtin_string_from_char_code) = {
-        ({ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() }, Function::function_with_text({ fn string_from_char_code(_self: &Function, _args: Values<'_>) -> Any { String::from_char_code(_args).to_any() } string_from_char_code }, 1, [], Some(String::from_static(&LITERAL_0))).to_any(),)
+        ({ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }, Function::function_with_text({ fn string_from_char_code(_self: &Function, _args: Values<'_>) -> Any { String::from_char_code(_args).to_any() } string_from_char_code }, 1, [], Some(String::from_static(&LITERAL_0))).to_any(),)
     };
     static LITERAL_1: StaticString = ascii("actual");
     static LITERAL_2: StaticString = ascii("default");
@@ -23,7 +23,7 @@ pub fn module() -> Any {
     static LITERAL_7: StaticString = ascii("second");
     static LITERAL_8: StaticString = ascii("expected");
     let _b0: Any = builtin_string_from_char_code.clone();
-    [(String::from_static(&LITERAL_1), [(String::from_static(&LITERAL_2), Any::call_refs(&_b0.clone(), &[&f64_any(0x4050400000000000), &{ static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_2(_self: &Function, _args: Values<'_>) -> Any { Any::throw(String::from_static(&LITERAL_5).to_any()) } fjs_2 }, length: 0, text: Some(&LITERAL_4) }; StaticObject(&[(&LITERAL_3, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }, &{ static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_5(_self: &Function, _args: Values<'_>) -> Any { Any::throw(String::from_static(&LITERAL_7).to_any()) } fjs_5 }, length: 0, text: Some(&LITERAL_6) }; StaticObject(&[(&LITERAL_3, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }]))].to_object().to_any()), (String::from_static(&LITERAL_8), Nullish::Undefined.to_any())].to_object().to_any()
+    [(String::from_static(&LITERAL_1), [(String::from_static(&LITERAL_2), Any::call_refs(&_b0.clone(), &[&f64_any(0x4050400000000000), &{ static VALUE: StaticObject<1> = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_2(_self: &Function, _args: Values<'_>) -> Any { Any::throw(String::from_static(&LITERAL_5).to_any()) } fjs_2 }, length: 0, text: Some(&LITERAL_4) }; StaticObject::new([(&LITERAL_3, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }, &{ static VALUE: StaticObject<1> = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_5(_self: &Function, _args: Values<'_>) -> Any { Any::throw(String::from_static(&LITERAL_7).to_any()) } fjs_5 }, length: 0, text: Some(&LITERAL_6) }; StaticObject::new([(&LITERAL_3, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }]))].to_object().to_any()), (String::from_static(&LITERAL_8), Nullish::Undefined.to_any())].to_object().to_any()
 }
 
 #[rustfmt::skip]

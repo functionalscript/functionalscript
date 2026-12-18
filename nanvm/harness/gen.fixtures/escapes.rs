@@ -18,5 +18,5 @@ pub fn module() -> Any {
     static LITERAL_3: StaticString = ascii("\u{7f}");
     static LITERAL_4: StaticString = utf16(&[8238]);
     static LITERAL_5: StaticString = utf16(&[8297]);
-    { static VALUE: StaticObject = { static ITEM_0: StaticArray = StaticArray(&[StaticAny::String(&LITERAL_1), StaticAny::String(&LITERAL_2), StaticAny::String(&LITERAL_3), StaticAny::String(&LITERAL_4), StaticAny::String(&LITERAL_5)]); StaticObject(&[(&LITERAL_0, StaticAny::Array(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }
+    { static VALUE: StaticObject<1> = { static ITEM_0: StaticArray<5> = StaticArray::new([StaticAny::String(&LITERAL_1), StaticAny::String(&LITERAL_2), StaticAny::String(&LITERAL_3), StaticAny::String(&LITERAL_4), StaticAny::String(&LITERAL_5)]); StaticObject::new([(&LITERAL_0, StaticAny::Array(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }
 }

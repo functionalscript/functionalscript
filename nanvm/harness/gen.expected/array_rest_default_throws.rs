@@ -18,13 +18,13 @@ pub fn module() -> Any {
     [(String::from_static(&LITERAL_0), {
         static FUNCTION_1: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Any { Any::throw(String::from_static(&LITERAL_2).to_any()) } fjs_1 }, length: 0, text: Some(&LITERAL_1) };
         let _b1: Any = Function::from_static(&FUNCTION_1).to_any();
-        static ARRAY_3: StaticArray = StaticArray(&[StaticAny::Nullish(Nullish::Undefined), StaticAny::Number(f64::from_bits(0x3ff0000000000000))]);
+        static ARRAY_3: StaticArray<2> = StaticArray::new([StaticAny::Nullish(Nullish::Undefined), StaticAny::Number(f64::from_bits(0x3ff0000000000000))]);
         let _b3: Any = Array::from_static(&ARRAY_3).to_any();
         let _b6: Any = if Any::to_boolean(&Any::instanceof_(&_b3, Constructor::Array)) { _b3.clone() } else { spread_array([spread_item(_b3.clone())]) };
         let _b7: Any = _b6.view().dot(Index::Element(0)).to_any();
         let _b907: Any = if Any::eq(&_b7, &Nullish::Undefined.to_any()) { Any::call_refs(&_b1, &[]) } else { _b7.clone() };
         let _b908: Any = Any::known_dot(_b6.clone(), &member_functions::SLICE).end_call(|| [f64_any(0x3ff0000000000000)]);
-        { static VALUE: StaticObject = StaticObject(&[(&LITERAL_3, StaticAny::Number(f64::from_bits(0x401c000000000000)))]); Object::from_static(&VALUE).to_any() }
+        { static VALUE: StaticObject<1> = StaticObject::new([(&LITERAL_3, StaticAny::Number(f64::from_bits(0x401c000000000000)))]); Object::from_static(&VALUE).to_any() }
     }), (String::from_static(&LITERAL_4), Nullish::Undefined.to_any())].to_object().to_any()
 }
 

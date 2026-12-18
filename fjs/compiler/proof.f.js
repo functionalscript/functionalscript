@@ -382,7 +382,7 @@ export const proof = {
     nativeExportKeySharesValue: () => {
         const rust = compileSource('export default "default";')('output.rs')
         assertEq(rust.split(' = ascii("').length, 2)
-        assert(rust.includes('StaticObject(&[(&LITERAL_0, StaticAny::String(&LITERAL_0))])'))
+        assert(rust.includes('StaticObject::new([(&LITERAL_0, StaticAny::String(&LITERAL_0))])'))
     },
     stringifyTree: () => {
         assertEq(_stringifyTree([null, true, false, 'text', 0, 42n]), '[null,true,false,"text",0,42n]')
@@ -476,7 +476,7 @@ export const proof = {
             assertEq(compileSource(source)('output.f.js'), 'export const a=5;export const z=5;export default 7;')
             const rust = compileSource(source)('output.rs')
             assert(rust.includes([staticString(0, 'a'), staticString(1, 'default'), staticString(2, 'z')].join('\n')))
-            assert(rust.includes('StaticObject(&[(&LITERAL_0, StaticAny::Number(f64::from_bits(0x4014000000000000))), (&LITERAL_1, StaticAny::Number(f64::from_bits(0x401c000000000000))), (&LITERAL_2, StaticAny::Number(f64::from_bits(0x4014000000000000)))])'))
+            assert(rust.includes('StaticObject::new([(&LITERAL_0, StaticAny::Number(f64::from_bits(0x4014000000000000))), (&LITERAL_1, StaticAny::Number(f64::from_bits(0x401c000000000000))), (&LITERAL_2, StaticAny::Number(f64::from_bits(0x4014000000000000)))])'))
         },
     },
     moduleBoundary: {

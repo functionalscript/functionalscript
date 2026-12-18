@@ -22,7 +22,7 @@ pub fn module() -> Any {
     [(String::from_static(&LITERAL_2), [(String::from_static(&LITERAL_3), {
         let _b3: Any = Any::call_refs(&_b2, &[&f64_any(0x3ff0000000000000)]);
         Any::call_refs(&_b3, &[&f64_any(0x4000000000000000), &f64_any(0x4008000000000000)])
-    })].to_object().to_any()), (String::from_static(&LITERAL_4), { static VALUE: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x4000000000000000)), StaticAny::Number(f64::from_bits(0x4008000000000000))]); Array::from_static(&VALUE).to_any() })].to_object().to_any()
+    })].to_object().to_any()), (String::from_static(&LITERAL_4), { static VALUE: StaticArray<2> = StaticArray::new([StaticAny::Number(f64::from_bits(0x4000000000000000)), StaticAny::Number(f64::from_bits(0x4008000000000000))]); Array::from_static(&VALUE).to_any() })].to_object().to_any()
 }
 
 #[rustfmt::skip]

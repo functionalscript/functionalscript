@@ -15,9 +15,9 @@ const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
 
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn run() {
-    check("emptyArray", || { Any::instanceof_(&{ static VALUE: StaticArray = StaticArray(&[]); Array::from_static(&VALUE).to_any() }, Constructor::Array) }, true.to_any());
-    check("array", || { Any::instanceof_(&{ static VALUE: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x3ff0000000000000)), StaticAny::Number(f64::from_bits(0x4000000000000000))]); Array::from_static(&VALUE).to_any() }, Constructor::Array) }, true.to_any());
-    check("nestedArray", || { Any::instanceof_(&{ static VALUE: StaticArray = { static ITEM_0: StaticArray = StaticArray(&[]); StaticArray(&[StaticAny::Array(&ITEM_0)]) }; Array::from_static(&VALUE).to_any() }, Constructor::Array) }, true.to_any());
+    check("emptyArray", || { Any::instanceof_(&{ static VALUE: StaticArray<0> = StaticArray::new([]); Array::from_static(&VALUE).to_any() }, Constructor::Array) }, true.to_any());
+    check("array", || { Any::instanceof_(&{ static VALUE: StaticArray<2> = StaticArray::new([StaticAny::Number(f64::from_bits(0x3ff0000000000000)), StaticAny::Number(f64::from_bits(0x4000000000000000))]); Array::from_static(&VALUE).to_any() }, Constructor::Array) }, true.to_any());
+    check("nestedArray", || { Any::instanceof_(&{ static VALUE: StaticArray<1> = { static ITEM_0: StaticArray<0> = StaticArray::new([]); StaticArray::new([StaticAny::Array(&ITEM_0)]) }; Array::from_static(&VALUE).to_any() }, Constructor::Array) }, true.to_any());
     check("undefined", || { Any::instanceof_(&Nullish::Undefined.to_any(), Constructor::Array) }, false.to_any());
     check("null", || { Any::instanceof_(&Nullish::Null.to_any(), Constructor::Array) }, false.to_any());
     check("booleanTrue", || { Any::instanceof_(&true.to_any(), Constructor::Array) }, false.to_any());
@@ -26,10 +26,10 @@ pub fn run() {
     check("string", || { Any::instanceof_(&String::from_static(&LITERAL_0).to_any(), Constructor::Array) }, false.to_any());
     static LITERAL_1: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000005]);
     check("bigint", || { Any::instanceof_(&BigInt::from_static(&LITERAL_1).to_any(), Constructor::Array) }, false.to_any());
-    check("emptyObject", || { Any::instanceof_(&{ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() }, Constructor::Array) }, false.to_any());
-    check("object", || { Any::instanceof_(&{ static VALUE: StaticObject = StaticObject(&[(&LITERAL_0, StaticAny::Number(f64::from_bits(0x3ff0000000000000)))]); Object::from_static(&VALUE).to_any() }, Constructor::Array) }, false.to_any());
+    check("emptyObject", || { Any::instanceof_(&{ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }, Constructor::Array) }, false.to_any());
+    check("object", || { Any::instanceof_(&{ static VALUE: StaticObject<1> = StaticObject::new([(&LITERAL_0, StaticAny::Number(f64::from_bits(0x3ff0000000000000)))]); Object::from_static(&VALUE).to_any() }, Constructor::Array) }, false.to_any());
     use nanvm_lib::vm::known_strings::LENGTH as LITERAL_2;
-    check("arrayLikeObject", || { Any::instanceof_(&{ static VALUE: StaticObject = StaticObject(&[(&LITERAL_2, StaticAny::Number(f64::from_bits(0x0)))]); Object::from_static(&VALUE).to_any() }, Constructor::Array) }, false.to_any());
+    check("arrayLikeObject", || { Any::instanceof_(&{ static VALUE: StaticObject<1> = StaticObject::new([(&LITERAL_2, StaticAny::Number(f64::from_bits(0x0)))]); Object::from_static(&VALUE).to_any() }, Constructor::Array) }, false.to_any());
     static LITERAL_3: StaticString = ascii("()=>undefined");
     check("function", || { Any::instanceof_(&{ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Any { Nullish::Undefined.to_any() } fjs_1 }, length: 0, text: Some(&LITERAL_3) }; Function::from_static(&VALUE).to_any() }, Constructor::Array) }, false.to_any());
 }

@@ -22,9 +22,9 @@ pub fn module() -> Any {
         } fjs_7 }, 0, [_b416.clone()], Some(String::from_static(&LITERAL_1))).to_any()
     } fjs_8 }, length: 0, text: Some(&LITERAL_0) };
     let _b8: Any = Function::from_static(&FUNCTION_8).to_any();
-    { static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_14(_self: &Function, _args: Values<'_>) -> Any {
+    { static VALUE: StaticObject<1> = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_14(_self: &Function, _args: Values<'_>) -> Any {
         let _b704: Any = Any::rest(_args, 0).to_any();
         let _b12: Any = Any::call_refs(&Function::from_static(&FUNCTION_8).to_any(), &[&_b704.view().dot(Index::Element(0)).lend()]);
         Any::call_refs(&_b12, &[&f64_any(0x4000000000000000)])
-    } fjs_14 }, length: 0, text: Some(&LITERAL_3) }; StaticObject(&[(&LITERAL_2, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }
+    } fjs_14 }, length: 0, text: Some(&LITERAL_3) }; StaticObject::new([(&LITERAL_2, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }
 }

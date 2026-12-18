@@ -23,11 +23,11 @@ pub fn run() {
     check("stringTenShrThree", || { String::from_static(&LITERAL_0).to_any() >> f64_any(0x4008000000000000) }, f64_any(0x3ff0000000000000));
     static LITERAL_1: StaticString = ascii("a");
     check("stringLetterShrThree", || { String::from_static(&LITERAL_1).to_any() >> f64_any(0x4008000000000000) }, f64_any(0x0));
-    check("emptyArrayShrThree", || { ({ static VALUE: StaticArray = StaticArray(&[]); Array::from_static(&VALUE).to_any() }) >> f64_any(0x4008000000000000) }, f64_any(0x0));
-    check("arrayTenShrThree", || { ({ static VALUE: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x4024000000000000))]); Array::from_static(&VALUE).to_any() }) >> f64_any(0x4008000000000000) }, f64_any(0x3ff0000000000000));
-    check("arrayStringTenShrThree", || { ({ static VALUE: StaticArray = StaticArray(&[StaticAny::String(&LITERAL_0)]); Array::from_static(&VALUE).to_any() }) >> f64_any(0x4008000000000000) }, f64_any(0x3ff0000000000000));
-    check("arrayPairShrThree", || { ({ static VALUE: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x0)), StaticAny::Number(f64::from_bits(0x0))]); Array::from_static(&VALUE).to_any() }) >> f64_any(0x4008000000000000) }, f64_any(0x0));
-    check("emptyObjectShrThree", || { ({ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() }) >> f64_any(0x4008000000000000) }, f64_any(0x0));
+    check("emptyArrayShrThree", || { ({ static VALUE: StaticArray<0> = StaticArray::new([]); Array::from_static(&VALUE).to_any() }) >> f64_any(0x4008000000000000) }, f64_any(0x0));
+    check("arrayTenShrThree", || { ({ static VALUE: StaticArray<1> = StaticArray::new([StaticAny::Number(f64::from_bits(0x4024000000000000))]); Array::from_static(&VALUE).to_any() }) >> f64_any(0x4008000000000000) }, f64_any(0x3ff0000000000000));
+    check("arrayStringTenShrThree", || { ({ static VALUE: StaticArray<1> = StaticArray::new([StaticAny::String(&LITERAL_0)]); Array::from_static(&VALUE).to_any() }) >> f64_any(0x4008000000000000) }, f64_any(0x3ff0000000000000));
+    check("arrayPairShrThree", || { ({ static VALUE: StaticArray<2> = StaticArray::new([StaticAny::Number(f64::from_bits(0x0)), StaticAny::Number(f64::from_bits(0x0))]); Array::from_static(&VALUE).to_any() }) >> f64_any(0x4008000000000000) }, f64_any(0x0));
+    check("emptyObjectShrThree", || { ({ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }) >> f64_any(0x4008000000000000) }, f64_any(0x0));
     static LITERAL_2: StaticString = ascii("()=>undefined");
     check("functionShrThree", || { ({ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Any { Nullish::Undefined.to_any() } fjs_1 }, length: 0, text: Some(&LITERAL_2) }; Function::from_static(&VALUE).to_any() }) >> f64_any(0x4008000000000000) }, f64_any(0x0));
     check("truncatesTowardZero", || { f64_any(0x400f333333333333) >> f64_any(0x4008000000000000) }, f64_any(0x0));

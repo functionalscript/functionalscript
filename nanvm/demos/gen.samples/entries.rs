@@ -17,7 +17,7 @@ pub fn module() -> Any {
     static LITERAL_6: StaticString = ascii("(...$2)=>$0($1,[\"n\",\"x\"][Number($2[0])])");
     static LITERAL_7: StaticString = ascii("x");
     let _b0: Any = Function::function_with_text({ fn entry(_self: &Function, _args: Values<'_>) -> Any { Any::entry(Any::argument(_args, 0), Any::argument(_args, 1)) } entry }, 2, [], Some(String::from_static(&LITERAL_0))).to_any();
-    static OBJECT_1: StaticObject = StaticObject(&[(&LITERAL_1, StaticAny::String(&LITERAL_2)), (&LITERAL_3, StaticAny::String(&LITERAL_4))]);
+    static OBJECT_1: StaticObject<2> = StaticObject::new([(&LITERAL_1, StaticAny::String(&LITERAL_2)), (&LITERAL_3, StaticAny::String(&LITERAL_4))]);
     let _b1: Any = Object::from_static(&OBJECT_1).to_any();
     [(String::from_static(&LITERAL_5), Function::function_with_text({ fn fjs_10(_self: &Function, _args: Values<'_>) -> Any {
         let _frame = Function::frame(_self);

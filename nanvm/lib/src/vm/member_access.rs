@@ -13,6 +13,7 @@
 //! alike, sit the two policies they share: [`non_nullish_receiver`] opens
 //! the read and [`undefined_if_absent`] closes it.
 
+use crate::vm::Ref;
 use crate::{
     common::sized_index::SizedIndex,
     vm::{
@@ -59,9 +60,9 @@ pub(crate) fn indexed_member_access<T: SizedIndex<u32>>(
     read: impl FnOnce(&T, u32) -> Any,
 ) -> Option<Any> {
     let length = container.length();
-    let named = match key {
-        Any::Number(n) => indexed_key(length, Index::Number(*n)),
-        Any::String(s) => indexed_name(length, s),
+    let named = match key.unpack_ref() {
+        Ref::Number(n) => indexed_key(length, Index::Number(n)),
+        Ref::String(s) => indexed_name(length, s),
         _ => Indexed::Absent,
     };
     kept(container, named, read)

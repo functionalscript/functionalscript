@@ -34,10 +34,10 @@ pub fn module() -> Any {
         let _b2234: Any = Nullish::Undefined.to_any();
         Nullish::Undefined.to_any()
     };
-    static ARRAY_8: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x4014000000000000))]);
+    static ARRAY_8: StaticArray<1> = StaticArray::new([StaticAny::Number(f64::from_bits(0x4014000000000000))]);
     let _b8: Any = Array::from_static(&ARRAY_8).to_any();
-    let _b10: Any = Any::dot_index(&{ static VALUE: StaticObject = StaticObject(&[(&LITERAL_1, StaticAny::Array(&ARRAY_8)), (&LITERAL_2, StaticAny::Array(&ARRAY_8)), (&LITERAL_3, StaticAny::Array(&ARRAY_8))]); Object::from_static(&VALUE).to_any() }, Index::String(&LITERAL_2)).end();
-    static OBJECT_2439: StaticObject = StaticObject(&[(&LITERAL_4, StaticAny::Nullish(Nullish::Undefined)), (&LITERAL_5, StaticAny::Function(&FUNCTION_5))]);
+    let _b10: Any = Any::dot_index(&{ static VALUE: StaticObject<3> = StaticObject::new([(&LITERAL_1, StaticAny::Array(&ARRAY_8)), (&LITERAL_2, StaticAny::Array(&ARRAY_8)), (&LITERAL_3, StaticAny::Array(&ARRAY_8))]); Object::from_static(&VALUE).to_any() }, Index::String(&LITERAL_2)).end();
+    static OBJECT_2439: StaticObject<2> = StaticObject::new([(&LITERAL_4, StaticAny::Nullish(Nullish::Undefined)), (&LITERAL_5, StaticAny::Function(&FUNCTION_5))]);
     let _b2439: Any = Object::from_static(&OBJECT_2439).to_any();
     let _b16: Any = Function::function_with_text({ fn fjs_16(_self: &Function, _args: Values<'_>) -> Any {
         let _frame = Function::frame(_self);

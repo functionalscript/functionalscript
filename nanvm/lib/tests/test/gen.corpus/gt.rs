@@ -23,11 +23,11 @@ pub fn run() {
     check("stringThreeGreaterThanFive", || { Any::gt(String::from_static(&LITERAL_0).to_any(), f64_any(0x4014000000000000)) }, false.to_any());
     static LITERAL_1: StaticString = ascii("a");
     check("stringLetterGreaterThanFive", || { Any::gt(String::from_static(&LITERAL_1).to_any(), f64_any(0x4014000000000000)) }, false.to_any());
-    check("emptyArrayGreaterThanFive", || { Any::gt({ static VALUE: StaticArray = StaticArray(&[]); Array::from_static(&VALUE).to_any() }, f64_any(0x4014000000000000)) }, false.to_any());
-    check("arrayThreeGreaterThanFive", || { Any::gt({ static VALUE: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x4008000000000000))]); Array::from_static(&VALUE).to_any() }, f64_any(0x4014000000000000)) }, false.to_any());
-    check("arrayStringThreeGreaterThanFive", || { Any::gt({ static VALUE: StaticArray = StaticArray(&[StaticAny::String(&LITERAL_0)]); Array::from_static(&VALUE).to_any() }, f64_any(0x4014000000000000)) }, false.to_any());
-    check("arrayPairGreaterThanFive", || { Any::gt({ static VALUE: StaticArray = StaticArray(&[StaticAny::Number(f64::from_bits(0x0)), StaticAny::Number(f64::from_bits(0x0))]); Array::from_static(&VALUE).to_any() }, f64_any(0x4014000000000000)) }, false.to_any());
-    check("emptyObjectGreaterThanFive", || { Any::gt({ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() }, f64_any(0x4014000000000000)) }, false.to_any());
+    check("emptyArrayGreaterThanFive", || { Any::gt({ static VALUE: StaticArray<0> = StaticArray::new([]); Array::from_static(&VALUE).to_any() }, f64_any(0x4014000000000000)) }, false.to_any());
+    check("arrayThreeGreaterThanFive", || { Any::gt({ static VALUE: StaticArray<1> = StaticArray::new([StaticAny::Number(f64::from_bits(0x4008000000000000))]); Array::from_static(&VALUE).to_any() }, f64_any(0x4014000000000000)) }, false.to_any());
+    check("arrayStringThreeGreaterThanFive", || { Any::gt({ static VALUE: StaticArray<1> = StaticArray::new([StaticAny::String(&LITERAL_0)]); Array::from_static(&VALUE).to_any() }, f64_any(0x4014000000000000)) }, false.to_any());
+    check("arrayPairGreaterThanFive", || { Any::gt({ static VALUE: StaticArray<2> = StaticArray::new([StaticAny::Number(f64::from_bits(0x0)), StaticAny::Number(f64::from_bits(0x0))]); Array::from_static(&VALUE).to_any() }, f64_any(0x4014000000000000)) }, false.to_any());
+    check("emptyObjectGreaterThanFive", || { Any::gt({ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }, f64_any(0x4014000000000000)) }, false.to_any());
     static LITERAL_2: StaticString = ascii("()=>undefined");
     check("functionGreaterThanFive", || { Any::gt({ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Any { Nullish::Undefined.to_any() } fjs_1 }, length: 0, text: Some(&LITERAL_2) }; Function::from_static(&VALUE).to_any() }, f64_any(0x4014000000000000)) }, false.to_any());
     check("threeGreaterThanFive", || { Any::gt(f64_any(0x4008000000000000), f64_any(0x4014000000000000)) }, false.to_any());

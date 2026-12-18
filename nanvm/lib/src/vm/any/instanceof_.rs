@@ -20,7 +20,7 @@ impl Any {
     /// <https://tc39.es/ecma262/#sec-instanceofoperator>
     pub fn instanceof_(&self, constructor: Constructor) -> Any {
         match constructor {
-            Constructor::Array => matches!(self, Self::Array(_)),
+            Constructor::Array => self.is_array(),
         }
         .to_any()
     }

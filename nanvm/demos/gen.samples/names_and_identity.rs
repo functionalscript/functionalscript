@@ -16,7 +16,7 @@ pub fn module() -> Any {
     static FUNCTION_0: StaticFunction = StaticFunction { code: { fn fjs_0(_self: &Function, _args: Values<'_>) -> Any { f64_any(0x0) } fjs_0 }, length: 0, text: Some(&LITERAL_0) };
     let _b0: Any = Function::from_static(&FUNCTION_0).to_any();
     [(String::from_static(&LITERAL_1), {
-        static OBJECT_2: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Any { f64_any(0x0) } fjs_1 }, length: 0, text: Some(&LITERAL_0) }; StaticObject(&[(&LITERAL_2, StaticAny::Function(&ITEM_0))]) };
+        static OBJECT_2: StaticObject<1> = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Any { f64_any(0x0) } fjs_1 }, length: 0, text: Some(&LITERAL_0) }; StaticObject::new([(&LITERAL_2, StaticAny::Function(&ITEM_0))]) };
         let _b2: Any = Object::from_static(&OBJECT_2).to_any();
         { static VALUE: StaticFunction = StaticFunction { code: { fn fjs_16(_self: &Function, _args: Values<'_>) -> Any {
             let _b834: Any = Any::rest(_args, 0).to_any();

@@ -1,3 +1,4 @@
+use crate::vm::Ref;
 use std::borrow::Cow;
 
 use super::method::{Method, is_name, method, native_method};
@@ -17,11 +18,11 @@ pub trait PropertyKey {
 
 impl PropertyKey for Index {
     fn own(&self, receiver: &Any) -> Option<Any> {
-        match receiver {
-            Any::Array(a) => a.member_index(*self),
-            Any::String(s) => s.member_index(*self),
-            Any::Object(o) => o.member_index(*self),
-            Any::Function(f) => f.member_index(*self),
+        match receiver.unpack_ref() {
+            Ref::Array(a) => a.member_index(*self),
+            Ref::String(s) => s.member_index(*self),
+            Ref::Object(o) => o.member_index(*self),
+            Ref::Function(f) => f.member_index(*self),
             _ => None,
         }
     }
@@ -37,11 +38,11 @@ impl PropertyKey for Index {
 
 impl PropertyKey for Any {
     fn own(&self, receiver: &Any) -> Option<Any> {
-        match receiver {
-            Any::Array(a) => a.member_access(self),
-            Any::String(s) => s.member_access(self),
-            Any::Object(o) => o.member_access(self),
-            Any::Function(f) => f.member_access(self),
+        match receiver.unpack_ref() {
+            Ref::Array(a) => a.member_access(self),
+            Ref::String(s) => s.member_access(self),
+            Ref::Object(o) => o.member_access(self),
+            Ref::Function(f) => f.member_access(self),
             _ => None,
         }
     }
@@ -83,13 +84,13 @@ impl<'a, K: PropertyKey> Member<'a, K> {
         if method(&self.receiver, key).is_some() {
             return true;
         }
-        let type_name = match &*self.receiver {
-            Any::Array(_) => "Array",
-            Any::String(_) => "String",
-            Any::Number(_) => "Number",
-            Any::Boolean(_) => "Boolean",
-            Any::BigInt(_) => "BigInt",
-            Any::Function(_) => "Function",
+        let type_name = match self.receiver.unpack_ref() {
+            Ref::Array(_) => "Array",
+            Ref::String(_) => "String",
+            Ref::Number(_) => "Number",
+            Ref::Boolean(_) => "Boolean",
+            Ref::BigInt(_) => "BigInt",
+            Ref::Function(_) => "Function",
             _ => "Object",
         };
         super::methods_table::RUNTIME_ONLY
@@ -151,7 +152,7 @@ impl<'a, K: PropertyKey> Member<'a, K> {
         if !self.admits(key) {
             return None;
         }
-        let Any::Object(object) = runtime else {
+        let Ref::Object(object) = runtime.unpack_ref() else {
             return None;
         };
         let dot =

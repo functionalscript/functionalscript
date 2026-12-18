@@ -18,7 +18,7 @@ const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
 pub fn module() -> Any {
     static LITERAL_0: StaticString = ascii("function max() { [native code] }");
     let (runtime, builtin_math_max) = {
-        ({ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() }, Function::function_with_text({ fn math_max(_self: &Function, _args: Values<'_>) -> Any { _args.iter().fold(Number::from(f64::NEG_INFINITY), |current, value| current.max(value.to_number())).to_any() } math_max }, 2, [], Some(String::from_static(&LITERAL_0))).to_any(),)
+        ({ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }, Function::function_with_text({ fn math_max(_self: &Function, _args: Values<'_>) -> Any { _args.iter().fold(Number::from(f64::NEG_INFINITY), |current, value| current.max(value.to_number())).to_any() } math_max }, 2, [], Some(String::from_static(&LITERAL_0))).to_any(),)
     };
     static LITERAL_1: StaticString = ascii("actual");
     static LITERAL_2: StaticString = ascii("default");
@@ -30,7 +30,7 @@ pub fn module() -> Any {
     static LITERAL_8: StaticString = ascii("4");
     static LITERAL_9: StaticString = ascii("expected");
     let _b0: Any = builtin_math_max.clone();
-    [(String::from_static(&LITERAL_1), [(String::from_static(&LITERAL_2), Any::call_refs(&_b0.clone(), &[&f64_any(0x7ff0000000000000), &f64_any(0x4000000000000000), &{ static VALUE: StaticObject = { static ITEM_1: StaticFunction = StaticFunction { code: { fn fjs_2(_self: &Function, _args: Values<'_>) -> Any { String::from_static(&LITERAL_8).to_any() } fjs_2 }, length: 0, text: Some(&LITERAL_7) }; static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Any { BigInt::from_static(&LITERAL_5).to_any() } fjs_1 }, length: 0, text: Some(&LITERAL_4) }; StaticObject(&[(&LITERAL_3, StaticAny::Function(&ITEM_0)), (&LITERAL_6, StaticAny::Function(&ITEM_1))]) }; Object::from_static(&VALUE).to_any() }]))].to_object().to_any()), (String::from_static(&LITERAL_9), Nullish::Undefined.to_any())].to_object().to_any()
+    [(String::from_static(&LITERAL_1), [(String::from_static(&LITERAL_2), Any::call_refs(&_b0.clone(), &[&f64_any(0x7ff0000000000000), &f64_any(0x4000000000000000), &{ static VALUE: StaticObject<2> = { static ITEM_1: StaticFunction = StaticFunction { code: { fn fjs_2(_self: &Function, _args: Values<'_>) -> Any { String::from_static(&LITERAL_8).to_any() } fjs_2 }, length: 0, text: Some(&LITERAL_7) }; static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Any { BigInt::from_static(&LITERAL_5).to_any() } fjs_1 }, length: 0, text: Some(&LITERAL_4) }; StaticObject::new([(&LITERAL_3, StaticAny::Function(&ITEM_0)), (&LITERAL_6, StaticAny::Function(&ITEM_1))]) }; Object::from_static(&VALUE).to_any() }]))].to_object().to_any()), (String::from_static(&LITERAL_9), Nullish::Undefined.to_any())].to_object().to_any()
 }
 
 #[rustfmt::skip]

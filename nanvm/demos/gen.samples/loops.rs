@@ -11,7 +11,7 @@ use nanvm_lib::vm::{
 pub fn module() -> Any {
     static LITERAL_0: StaticString = ascii("default");
     static LITERAL_1: StaticString = ascii("($0)=>{const $1=1;const $2=0;let $3=$1;let $4=$2;let $5=undefined;L0:while(true){const $6=$3;const $7=$4;if($6<$0){const $8=$6*2;const $9=$7+1;$3=$8;$4=$9;continue L0;}else{const $10=[$6,$7];$5=$10;break L0;}}const $11=$5;return $11;}");
-    { static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_13(_self: &Function, _args: Values<'_>) -> Any {
+    { static VALUE: StaticObject<1> = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_13(_self: &Function, _args: Values<'_>) -> Any {
         let _b629: Any = f64_any(0x3ff0000000000000);
         let _b630: Any = f64_any(0x0);
         let mut _b631: Any = _b629;
@@ -34,5 +34,5 @@ pub fn module() -> Any {
         }
         let _b551: Any = _b633;
         _b551
-    } fjs_13 }, length: 1, text: Some(&LITERAL_1) }; StaticObject(&[(&LITERAL_0, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }
+    } fjs_13 }, length: 1, text: Some(&LITERAL_1) }; StaticObject::new([(&LITERAL_0, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }
 }

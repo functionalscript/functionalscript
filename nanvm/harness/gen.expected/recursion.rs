@@ -65,7 +65,7 @@ pub fn module() -> Any {
             let _b56: Any = _b5423.clone();
             [strict_eq(&_b55, &_b56), strict_eq(&Any::call_refs(&_b56, &[&false.to_any()]), &_b54), Any::call_refs(&_b56, &[&true.to_any()])].to_array().to_any()
         }].to_array().to_any()
-    })].to_object().to_any()), (String::from_static(&LITERAL_9), { static VALUE: StaticArray = { static ITEM_0: StaticArray = StaticArray(&[StaticAny::Boolean(true), StaticAny::Boolean(true), StaticAny::Number(f64::from_bits(0x4045000000000000))]); StaticArray(&[StaticAny::Number(f64::from_bits(0x405e000000000000)), StaticAny::Boolean(true), StaticAny::Number(f64::from_bits(0x4008000000000000)), StaticAny::Boolean(true), StaticAny::Boolean(false), StaticAny::Array(&ITEM_0)]) }; Array::from_static(&VALUE).to_any() })].to_object().to_any()
+    })].to_object().to_any()), (String::from_static(&LITERAL_9), { static VALUE: StaticArray<6> = { static ITEM_0: StaticArray<3> = StaticArray::new([StaticAny::Boolean(true), StaticAny::Boolean(true), StaticAny::Number(f64::from_bits(0x4045000000000000))]); StaticArray::new([StaticAny::Number(f64::from_bits(0x405e000000000000)), StaticAny::Boolean(true), StaticAny::Number(f64::from_bits(0x4008000000000000)), StaticAny::Boolean(true), StaticAny::Boolean(false), StaticAny::Array(&ITEM_0)]) }; Array::from_static(&VALUE).to_any() })].to_object().to_any()
 }
 
 #[rustfmt::skip]

@@ -32,7 +32,7 @@ pub use codec::decode_result;
 #[cfg(all(feature = "test-support", not(target_family = "wasm")))]
 pub use scratch::Scratch;
 
-use nanvm_lib::vm::{Any, String, ToAny, ToArray, catch_throw};
+use nanvm_lib::vm::{Any, Ref, String, ToAny, ToArray, catch_throw};
 
 /// Performs `effect` to its result.
 ///
@@ -54,7 +54,7 @@ pub fn run(
 ) -> Result<Any, Any> {
     catch_throw(|| {
         loop {
-            if let Any::Function(function) = effect {
+            if let Ref::Function(function) = effect.unpack_ref() {
                 return Ok(function.call_slice(&[]));
             }
             let command = effect.dot(String::from_utf8("command").into()).end();

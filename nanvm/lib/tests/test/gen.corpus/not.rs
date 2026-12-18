@@ -34,8 +34,8 @@ pub fn run() {
     check("bigintPositive", || { <&Any as core::ops::Not>::not(&BigInt::from_static(&LITERAL_3).to_any()) }, false.to_any());
     static LITERAL_4: StaticBigInt = bigint(Sign::Negative, &[0x0000000000000005]);
     check("bigintNegative", || { <&Any as core::ops::Not>::not(&BigInt::from_static(&LITERAL_4).to_any()) }, false.to_any());
-    check("emptyArray", || { <&Any as core::ops::Not>::not(&{ static VALUE: StaticArray = StaticArray(&[]); Array::from_static(&VALUE).to_any() }) }, false.to_any());
-    check("emptyObject", || { <&Any as core::ops::Not>::not(&{ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() }) }, false.to_any());
+    check("emptyArray", || { <&Any as core::ops::Not>::not(&{ static VALUE: StaticArray<0> = StaticArray::new([]); Array::from_static(&VALUE).to_any() }) }, false.to_any());
+    check("emptyObject", || { <&Any as core::ops::Not>::not(&{ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }) }, false.to_any());
     static LITERAL_5: StaticString = ascii("()=>undefined");
     check("function", || { <&Any as core::ops::Not>::not(&{ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: &Function, _args: Values<'_>) -> Any { Nullish::Undefined.to_any() } fjs_1 }, length: 0, text: Some(&LITERAL_5) }; Function::from_static(&VALUE).to_any() }) }, false.to_any());
 }
