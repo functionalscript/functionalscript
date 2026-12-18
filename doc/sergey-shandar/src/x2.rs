@@ -36,11 +36,11 @@ use core::marker::PhantomData;
 // 4. try EAny as an argument.
 
 #[derive(Clone, Copy, PartialEq)]
-enum Ownership {
-    StaticRef = 0,
-    Own = 1,
-    LocalRef = 2,
-}
+type Ownership = u8;
+
+const SRATIC_REF: Ownership = 0b00;
+const OWN: Ownership = 0b01;
+const LOCAL_REF: Ownership = 0b10;
 
 #[derive(Clone, Copy)]
 struct Internal {
@@ -60,7 +60,7 @@ struct SAny(Internal);
 impl SAny {
     const fn new(r: &'static [SAny]) -> Self {
         Self(Internal {
-            own: Ownership::StaticRef,
+            own: SRATIC_REF,
             index: 0,
             len: r.len() as u32,
             ptr: r.as_ptr() as *const DAny,
@@ -74,7 +74,7 @@ impl SAny {
     }
     const fn ascii<const N: usize>(x: &[u8; N]) -> Self {
         Self(Internal {
-            own: Ownership::StaticRef,
+            own: SRATIC_REF,
             index: 0,
             len: N as u32,
             ptr: x.as_ptr() as *const DAny,
@@ -92,8 +92,9 @@ struct DAny(Internal);
 impl DAny {
     fn vany_ref<'a>(&'a self) -> VAny<'a> {
         let mut x = self.0;
-        if x.own == Ownership::Own {
-            x.own = Ownership::LocalRef
+        // x.own <<= 1;
+        if x.own == OWN {
+            x.own = LOCAL_REF
         }
         VAny(x, PhantomData)
     }
@@ -104,7 +105,7 @@ impl DAny {
 
 impl Clone for DAny {
     fn clone(&self) -> Self {
-        if self.0.own == Ownership::Own {
+        if self.0.own == OWN {
             // should increment a counter
         }
         Self(self.0)
@@ -113,7 +114,7 @@ impl Clone for DAny {
 
 impl Drop for DAny {
     fn drop(&mut self) {
-        if self.0.own == Ownership::Own {
+        if self.0.own == OWN {
             // should drop a counter and destroy if the counter is zero
         }
     }
@@ -130,16 +131,18 @@ struct VAny<'a>(Internal, PhantomData<&'a u8>);
 impl<'a> VAny<'a> {
     fn dany(self) -> DAny {
         let mut x = self.0; // make sure no `self.drop()` is called!
-        if x.own == Ownership::LocalRef {
-            x.own = Ownership::Own;
+        // x.own = (x.own & 1) | (x.own >> 1);
+        if x.own == LOCAL_REF {
+            x.own = OWN;
             // increment a counter because Local doesn't own
         }
         DAny(x)
     }
     fn dany_ref(&self) -> DAny {
         let mut x = self.0;
-        if x.own == Ownership::LocalRef {
-            x.own = Ownership::Own;
+        // x.own = (x.own & 1) | (x.own >> 1);
+        if x.own == LOCAL_REF {
+            x.own = OWN;
         }
         if x.own == Ownership::Own {
             // increment a counter
