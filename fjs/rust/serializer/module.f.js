@@ -30,7 +30,7 @@ import { toArray as listToArray } from '../../types/list/alt/module.f.js'
 import { generate } from '../../types/array/generate/module.f.js'
 import { isUintUpTo } from '../../types/number/module.f.js'
 import { entry } from '../../types/object/entry/module.f.js'
-import { assert } from '../../asserts/module.f.js'
+import { assert, assertNotNullish } from '../../asserts/module.f.js'
 import { empty, fromEntries, mapEntries, mapGet, mapHas, mapSet, size } from '../../types/map/module.f.js'
 import { fromValues, values as setValues } from '../../types/set/module.f.js'
 
@@ -1459,10 +1459,10 @@ const partSize = 64
 const partOf = (s, part) => {
     const texts = part.map(([, text]) => text)
     if (part.length < 2) { return code(texts.flat()) }
-    const { moves } = /** @type {NonNullable<_Context['ownership']>} */ (s.ownership)
+    const { moves } = assertNotNullish(s.ownership)
     const kept = `(${part.flatMap(([[, id]]) => part.some(([st]) => st === mapGet(moves, id)) ? [] : [binding(s, id)]).join(', ')},)`
     const [call, uses] = cat([`${s.tokens.keyword('let')} ${kept} = `, unstable('module_part'),
-        `(|| ${braced([...texts.map(text => /** @type {string} */ (text.at(-1))), kept])});`])
+        `(|| ${braced([...texts.map(text => assertNotNullish(text.at(-1))), kept])});`])
     return [[...texts.flatMap(text => text.slice(0, -1)), call], uses]
 }
 
