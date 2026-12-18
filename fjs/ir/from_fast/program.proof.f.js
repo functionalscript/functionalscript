@@ -708,15 +708,17 @@ export const proof = {
             '',
         ].join('\n'))
         // What a spread or a rest parameter of this slice refuses: a spread of what
-        // is no value of any, a computed key, a spread into a function that is
-        // inlined, too few arguments for one with a rest parameter, and an export
+        // is no value of any, a computed key, too few arguments for one with a rest parameter, and an export
         // with one, whose signature has no rest.
         assertEq(assertError(over({}, 'export const f = a => [...(1n + 2n)]', programRuntime)), 'f: a spread of int(3, 3) is not in this slice')
         assertOk(over({}, 'export const f = a => [(1n + 2n), ...a]', programRuntime))
         assertOk(over({}, 'export const f = a => ({ ...a, b: (1n + 2n) })', programRuntime))
-        assertEq(assertError(over({}, 'export const f = o => ({ [o]: 1, ...o })', programRuntime)), 'f: an entry of an object that is not a name and its value is not in this slice')
+        // A computed key: L1's toPropertyKey of it, read before its value; one of a record is refused.
+        assertEq(program('export const f = o => ({ [o]: 1, ...o })').includes('l1.toPropertyKey(p0)'), true)
+        assertEq(assertError(over({}, 'export const f = o => ({ [{ a: 1n }]: 1 })', programRuntime)), 'f: a computed key of { a: int(1, 1) } is not in this slice')
         assertOk(over({}, 'export const f = a => (1n + 2n)(...a)', programRuntime))
-        assertEq(assertError(over({}, 'const g = x => x\nexport const f = a => g(...a)', programRuntime)), 'f: a spread argument is not in this slice')
+        // A spread into a function that a call would inline calls the function as its value.
+        assertEq(program('const g = x => x\nexport const f = a => g(...a)').includes('Any.call(\n        self.#v0,\n        let #0 = l1.toIterable(p0)'), true)
         assertOk(over({}, 'const g = (x, ...r) => r\nexport const f = () => g()', programRuntime))
         assertOk(over({}, 'const g = (...r) => r\nexport const f = () => g(1n + 2n)', programRuntime))
         assertEq(assertError(over({}, 'export const f = (...r) => r', programRuntime)), 'f: a rest parameter is not in this slice')
@@ -729,6 +731,8 @@ export const proof = {
         assertEq(assertError(over({}, 'export const f = a => (1n + 2n).f(...a)', programRuntime)), 'f: .f of int(3, 3) is not in this slice')
         const noIterable = { ...programRuntime, l1: { ...standIn, functions: standIn.functions.filter(([k]) => k !== 'toIterable') } }
         assertEq(assertError(over({}, 'export const f = a => [...a]', noIterable)), "f: a spread uses L1's toIterable, which the program does not link")
+        const noKey = { ...programRuntime, l1: { ...standIn, functions: standIn.functions.filter(([k]) => k !== 'toPropertyKey') } }
+        assertEq(assertError(over({}, 'export const f = a => ({ [a]: 1 })', noKey)), "f: a computed key uses L1's toPropertyKey, which the program does not link")
     },
     // A parameter with a default is a parameter past the function's `length`:
     // an inlined call that gives no argument for it reads `undefined`, so its
@@ -997,14 +1001,14 @@ export const proof = {
         assertEq(program('export const f = o => ({ ...[o], a: 1 })').includes('objectSpread'), true)
         assertEq(program('export const f = o => ({ ...{ a: o.b }, a: 1 })').includes('objectSpread'), true)
         assertEq(program('export const f = o => ({ ...{ a: [...o] }, a: 1 })').includes('objectSpread'), true)
-        assertEq(assertError(over({}, 'export const f = o => ({ ...{ a: { [o]: 1 } }, a: 1 })', programRuntime)), 'f: an entry of an object that is not a name and its value is not in this slice')
+        assertEq(program('export const f = o => ({ ...{ a: { [o]: 1 } }, a: 1 })').includes('l1.toPropertyKey(p0)'), true)
         assertEq(program('export const f = o => ({ ...{ a: o(1) }, a: 1 })').includes('objectSpread'), true)
         // A value that does something keeps its order: one that would move ahead of another such is L1's spread.
         assertEq(program('export const f = o => ({ ...{ a: 1, b: o(2) }, a: o(3) })').includes('objectSpread'), true)
         assertEq(program('export const f = o => ({ ...{ a: 1, b: o.y }, a: o.x })').includes('objectSpread'), true)
         assertEq(program('export const f = o => ({ ...{ a: 1, b: 2 }, a: o(3) })').includes('objectSpread'), false)
         assertEq(program('export const f = o => ({ ...{ a: o(1), b: 2 }, b: o(3) })').includes('objectSpread'), false)
-        assertEq(assertError(over({}, 'export const f = o => ({ ...{ a: 1 }, [o]: 1 })', programRuntime)), 'f: an entry of an object that is not a name and its value is not in this slice')
+        assertEq(program('export const f = o => ({ ...{ a: 1 }, [o]: 1 })').includes('l1.toPropertyKey(p0)'), true)
         assertEq(assertError(over({}, 'export const f = o => ({ ...{ a: (1n + 2n).x }, a: 1 })', programRuntime)), 'f: .x of int(3, 3) is not in this slice')
     },
     continuedRecords: () => {
@@ -1307,6 +1311,18 @@ export const proof = {
     fewerSelf: () => {
         const text = program("const depth = (n, acc) => typeof n === 'number' && n > 0 ? [depth(n - 1)] : acc\nexport const f = a => [depth(a), depth(2, a)]\n")
         assert(text.includes('#h0(p0, Any.undefined)') && text.includes('fn #h0(p0: any, p1: any)'))
+    },
+    // A number as a key names its property as JavaScript writes the number.
+    numberKeys: () => {
+        const text = program("export const f = a => ({ 0: 'zero', 1: a, 1.5: [a], n: [a] })")
+        assert(text.includes('"0"') && text.includes('"1"') && text.includes('"1.5"'))
+        const record = over({}, "export const f = a => { const o = { 0: a + 1, x: 2 }\n return o.x }", programRuntime)
+        assert(record[0] === 'ok')
+    },
+    // A boolean loop parameter that a round gives a value of `any` is boxed, as a float one is.
+    boolLoops: () => {
+        const text = program('export const f = a => {\n    let h = false\n    for (let i = 0; i < 3; i += 1) { if (i === 1) { h = a.b } else { h = i > 1 } }\n    return h\n}')
+        assert(text.includes('#1: any =') && text.includes('seal(any.only(boolean)'))
     },
     // An object literal that makes an array next to a record literal of a comparison is an object, the record an
     // object too, and the comparison bound in its order: a record that held the array would own it. The records pass

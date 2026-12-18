@@ -6,7 +6,8 @@
  * @import { Term } from '../../types.ts'
  */
 
-import { assertStructurallySame } from '../../../asserts/module.f.js'
+import { assert, assertStructurallySame } from '../../../asserts/module.f.js'
+import { structurallySame } from '../../../types/object/structurally_same/module.f.js'
 import { array, builder, object, string } from '../../l0/module.f.js'
 import { add, call, cast, exact, f64, f64c, float, get, if_, let_, lit, loop, lt, next, u } from '../../module.f.js'
 import { iface as arraysIface } from '../../runtime/containers/module.f.js'
@@ -38,6 +39,9 @@ const want = (module, type, begin, put, seal) => counted(begin, b =>
             ),
         ), seal(get('S.b1')))), module)
 
+/** Whether the term `t` holds `x` at any depth. @type {(t: unknown, x: unknown) => boolean} */
+const holds = (t, x) => structurallySame(t, x) || (t instanceof Array && t.some(y => holds(y, x)))
+
 export const proof = {
     // An item by `push`, a spread by one `push_all`, sealed as an array.
     array: () => assertStructurallySame(arrayBuilt(arrayBuilderOf([]), 'S', [[false, get('a')], [true, get('s')]]), counted('begin_array', b =>
@@ -66,5 +70,8 @@ export const proof = {
         // Where the module imports `Arrays`, onto an object of the IR heap, whose builder is the object, unnarrowed.
         assertStructurallySame(objectBuilt(objectBuilderOf([['Arrays', arraysIface]]), 'S', parts, ['x', '']),
             want('Arrays', object, 'object_begin', 'object_push', b => call('Arrays', 'object_seal', [b])))
+        // A computed key: the term that holds it, where a name would be its literal.
+        const keyed = objectBuilt(objectBuilderOf([['Arrays', arraysIface]]), 'S', [[false, get('a')]], [get('k')])
+        assert(holds(keyed, ['get', 'k']) && !holds(keyed, lit(string, 'k')), 'the key is its term')
     },
 }
