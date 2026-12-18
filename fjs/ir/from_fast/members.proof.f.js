@@ -13,7 +13,7 @@ import { over } from './program.proof.f.js'
 /** @type {(text: string) => string} */
 const printed = text => print(assertOk(over({}, text, programRuntime)))
 
-export const proof = {
+export const proof = /** @type {const} */ ({
     members: () => {
         // A receiver that is no array or string and an argument that is a read: the body, with no check of the receiver first.
         {
@@ -30,4 +30,4 @@ export const proof = {
         // A name of the specification that L1 has no body of.
         assertEq(assertError(over({}, 'export const f = a => a.join(a)', programRuntime)), 'f: the member function join is not in this slice')
     },
-}
+})
