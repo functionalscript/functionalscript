@@ -190,15 +190,19 @@ export const objectBuilderOf = imports => imports.some(([k]) => k === 'Arrays') 
  * An object of parts, labelled `label`, built as `how` says: a value that
  * stands alone pushed as the property that `names` names at its place, and
  * each key and value of a spread object pushed one by one. A repeated key
- * keeps its first place and its last value.
+ * keeps its first place and its last value. A name is a string literal, or
+ * the term of a computed key, bound where it was read.
  *
- * @type {(how: ObjectBuilder, label: string, parts: readonly Part[], names: readonly string[]) => Term}
+ * @type {(how: ObjectBuilder, label: string, parts: readonly Part[], names: readonly (string | Term)[]) => Term}
  */
 export const objectBuilt = (how, label, parts, names) => builtOf(
     label,
     parts,
     how.begin,
-    (b, x, j) => how.put(b, lit(string, names[Number(j)]), x),
+    (b, x, j) => {
+        const k = names[Number(j)]
+        return how.put(b, typeof k === 'string' ? lit(string, k) : k, x)
+    },
     itemByItem(how.type, (b, x, k) => how.put(b, call('Containers', 'key', [x, k]), call('Containers', 'item', [x, k]))),
     b => how.seal(b, 'object'),
 )

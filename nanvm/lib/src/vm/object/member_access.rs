@@ -1,4 +1,5 @@
 use super::Object;
+use crate::vm::Ref;
 use crate::vm::{Any, Index, member_access::property_name};
 
 impl Object {
@@ -19,9 +20,9 @@ impl Object {
     /// road, converting any key to a `String` first, as
     /// `Object.getOwnPropertyDescriptor` does.
     pub(crate) fn member_access(&self, key: &Any) -> Option<Any> {
-        match key {
-            Any::Number(n) => self.member_index(Index::Number(*n)),
-            Any::String(s) => self.own_property(s),
+        match key.unpack_ref() {
+            Ref::Number(n) => self.member_index(Index::Number(n)),
+            Ref::String(s) => self.own_property(s),
             _ => None,
         }
     }

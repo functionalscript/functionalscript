@@ -27,7 +27,7 @@
 use nanvm_lib::vm::String as VmString;
 use nanvm_lib::{
     common::sized_index::SizedIndex,
-    vm::{Any, Nullish, Object, ToAny, catch_throw, exports},
+    vm::{Any, Nullish, Object, Ref, ToAny, catch_throw, exports},
 };
 
 /// A corpus fixture and what it is expected to be, one row of the generated
@@ -66,8 +66,8 @@ pub fn same_content(actual: &Any, expected: &Any) -> Result<(), String> {
 }
 
 fn walk(path: &str, actual: &Any, expected: &Any) -> Result<(), String> {
-    match (actual, expected) {
-        (Any::Array(a), Any::Array(e)) => {
+    match (actual.unpack_ref(), expected.unpack_ref()) {
+        (Ref::Array(a), Ref::Array(e)) => {
             if a.length() != e.length() {
                 return Err(format!(
                     "{path}: length {} is not {}",
@@ -81,7 +81,7 @@ fn walk(path: &str, actual: &Any, expected: &Any) -> Result<(), String> {
                 })
             })
         }
-        (Any::Object(a), Any::Object(e)) => {
+        (Ref::Object(a), Ref::Object(e)) => {
             let (a, e) = (a.own_entries(), e.own_entries());
             if a.len() != e.len() {
                 return Err(format!("{path}: {} entries are not {}", a.len(), e.len()));

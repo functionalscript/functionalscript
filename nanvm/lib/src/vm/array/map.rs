@@ -18,6 +18,6 @@ impl Array {
         for index in 0..self.length() {
             items.push(self.visit(&callback, index));
         }
-        Self(storage::Array::Owned(items.into()))
+        Self(storage::Array::from_items(items))
     }
 }

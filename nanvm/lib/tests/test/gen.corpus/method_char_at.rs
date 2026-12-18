@@ -6,32 +6,32 @@ use nanvm_lib::vm::unstable::{f64_any, string_any, string_any_utf16};
 use nanvm_lib::vm::{BigInt, StaticBigInt, StaticString, String, ToAny, ascii, member_functions};
 
 const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
-    // SAFETY: this generated program declares one descriptor for each literal value.
+    // SAFETY: this generated program declares one constant for each literal value.
     unsafe { nanvm_lib::vm::bigint(sign, words) }
 }
 
 const fn utf16(units: &'static [u16]) -> StaticString {
-    // SAFETY: this generated program declares one descriptor for each literal value.
+    // SAFETY: this generated program declares one constant for each literal value.
     unsafe { nanvm_lib::vm::utf16(units) }
 }
 
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn run() {
-    static LITERAL_0: StaticString = ascii("abc");
+    static LITERAL_0: StaticString = { static UNITS: [u8; 3] = *b"abc"; ascii(&UNITS) };
     check("first", || { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::CHAR_AT).end_call(|| [f64_any(0x0)]) }, string_any("a"));
     check("last", || { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::CHAR_AT).end_call(|| [f64_any(0x4000000000000000)]) }, string_any("c"));
     check("negative", || { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::CHAR_AT).end_call(|| [f64_any(0xbff0000000000000)]) }, string_any(""));
     check("pastTheEnd", || { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::CHAR_AT).end_call(|| [f64_any(0x4008000000000000)]) }, string_any(""));
     check("noArgument", || { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::CHAR_AT).end_call(|| []) }, string_any("a"));
     check("truncated", || { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::CHAR_AT).end_call(|| [f64_any(0x3ffe666666666666)]) }, string_any("b"));
-    static LITERAL_1: StaticString = ascii("2");
+    static LITERAL_1: StaticString = { static UNITS: [u8; 1] = *b"2"; ascii(&UNITS) };
     check("string", || { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::CHAR_AT).end_call(|| [String::from_static(&LITERAL_1).to_any()]) }, string_any("c"));
     check("nan", || { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::CHAR_AT).end_call(|| [f64_any(0x7ff8000000000000)]) }, string_any("a"));
     check("infinity", || { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::CHAR_AT).end_call(|| [f64_any(0x7ff0000000000000)]) }, string_any(""));
-    static LITERAL_2: StaticString = utf16(&[55357, 56832]);
+    static LITERAL_2: StaticString = { static UNITS: [u16; 2] = [55357, 56832]; utf16(&UNITS) };
     check("codeUnit", || { Any::known_dot(String::from_static(&LITERAL_2).to_any(), &member_functions::CHAR_AT).end_call(|| [f64_any(0x3ff0000000000000)]) }, string_any_utf16(&[56832]));
     use nanvm_lib::vm::known_strings::EMPTY as LITERAL_3;
     check("empty", || { Any::known_dot(String::from_static(&LITERAL_3).to_any(), &member_functions::CHAR_AT).end_call(|| [f64_any(0x0)]) }, string_any(""));
-    static LITERAL_4: StaticBigInt = bigint(Sign::Positive, &[]);
+    static LITERAL_4: StaticBigInt = { static WORDS: [u64; 0] = []; bigint(Sign::Positive, &WORDS) };
     check_throws("bigint", || { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::CHAR_AT).end_call(|| [BigInt::from_static(&LITERAL_4).to_any()]) });
 }

@@ -54,6 +54,24 @@ const depth = (n, acc) => typeof n === 'number' && n > 0 && n < 5 ? [depth(n - 1
  */
 export const fewerSelf = a => [depth(a), depth(2), depth(3, 10)]
 
+/**
+ * Calls with a spread argument of functions that the call would inline and
+ * of one of the module that calls itself: in a program each is called as
+ * its value, its arguments the array that the spread makes, as JavaScript
+ * reads them, a string's characters too.
+ *
+ * @type {(a: unknown) => readonly unknown[]}
+ */
+export const spreadKnown = a => {
+    // A local function, which reads `a`: the call inlines a local function, not one of the module.
+    /** @type {(x: unknown, ...r: readonly unknown[]) => readonly unknown[]} */
+    const rest = (x, ...r) => [x, r.length, a]
+    return [given(...[a, a]), given(...[a]), rest(1, ...[a, 2], a), rest(.../** @type {[string]} */ (/** @type {unknown} */ ('ab'))), depth(...[2, a])]
+}
+
+/** A spread of any value: a value that is not iterable throws. @type {(a: any) => readonly unknown[]} */
+export const spreadAny = a => given(.../** @type {[unknown]} */ (a))
+
 /** A guarded call of a string's method: an array has no `charCodeAt`, so its call is `undefined`. @type {(o: any, a: any) => unknown} */
 export const stringMethod = (o, a) => o.charCodeAt?.(a)
 

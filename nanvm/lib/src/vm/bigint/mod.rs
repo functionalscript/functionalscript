@@ -173,7 +173,13 @@ fn magnitude_from_twos_complement(mut words: Vec<u64>) -> Vec<u64> {
 /// bigint_test();
 /// ```
 #[derive(Clone)]
+#[repr(transparent)]
 pub struct BigInt(crate::vm::storage::BigInt);
+
+// SAFETY: transparent over the storage bigint, itself transparent over an `Any` that is a bigint.
+unsafe impl crate::vm::any::Typed for BigInt {
+    const TYPE: crate::vm::internal::value::Type = crate::vm::internal::value::Type::BigInt;
+}
 
 impl BigInt {
     pub fn from_static(value: &'static crate::vm::StaticBigInt) -> Self {

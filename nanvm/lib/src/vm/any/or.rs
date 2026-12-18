@@ -9,6 +9,10 @@ impl Any {
     /// establishes `rhs` and returns its value.
     /// <https://tc39.es/ecma262/#sec-binary-logical-operators>
     pub fn logical_or(self, rhs: impl FnOnce() -> Self) -> Self {
-        if self.to_boolean() { self } else { rhs() }
+        if self.view().to_boolean() {
+            self
+        } else {
+            rhs()
+        }
     }
 }

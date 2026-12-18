@@ -5,15 +5,15 @@ use nanvm_lib::vm::unstable::f64_any;
 use nanvm_lib::vm::{Any, BigInt, StaticBigInt, StaticString, String, ToAny, ToObject, ascii};
 
 const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
-    // SAFETY: this generated program declares one descriptor for each literal value.
+    // SAFETY: this generated program declares one constant for each literal value.
     unsafe { nanvm_lib::vm::bigint(sign, words) }
 }
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn module() -> Any {
-    static LITERAL_0: StaticString = ascii("default");
-    static LITERAL_1: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000002]);
-    static LITERAL_2: StaticBigInt = bigint(Sign::Positive, &[0x0000000000000003]);
+    static LITERAL_0: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
+    static LITERAL_1: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000002]; bigint(Sign::Positive, &WORDS) };
+    static LITERAL_2: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000003]; bigint(Sign::Positive, &WORDS) };
     [(String::from_static(&LITERAL_0), (BigInt::from_static(&LITERAL_1).to_any() * BigInt::from_static(&LITERAL_2).to_any()) + (f64_any(0x4000000000000000) * f64_any(0x4008000000000000)))].to_object().to_any()
 }

@@ -19,10 +19,15 @@ export type _Definition = _Container | { readonly kind: 'Function'; readonly fn:
 export type _Descriptor = { readonly id: BindingId; readonly definition: _Definition }
 export type _StaticBindings = PersistentMap<BindingId, _StaticValue>
 
+/** A `define` of a module initializer with the lines it spells. */
+export type _Define = readonly [statement: readonly ['define', BindingId, Value], text: readonly string[]]
+
 export type _Tokens = RequiredMap<'keyword' | 'literal' | 'string' | 'number', (text: string) => string>
 
 export type _Context = Omit<Options, 'runtime'> & {
     readonly tupleRoot?: Block | undefined
+    /** The block of a module initializer, whose statements are cut into parts. */
+    readonly parts?: Block | undefined
     readonly linkSlots?: readonly (readonly [string, number])[] | undefined
     /** The target index of every function this point is inside, outermost first. */
     readonly carriers?: readonly number[] | undefined

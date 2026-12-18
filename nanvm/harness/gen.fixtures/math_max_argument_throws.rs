@@ -2,25 +2,25 @@
 
 use nanvm_lib::vm::{
     Any, Function, Number, Object, StaticAny, StaticFunction, StaticObject, StaticString, String,
-    ToAny, ToObject, Values, ascii,
+    ToAny, ToObject, Values, ViewFunction, ascii,
 };
 
 #[rustfmt::skip]
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 #[allow(unused_variables)]
 pub fn module() -> Any {
-    static LITERAL_0: StaticString = ascii("function max() { [native code] }");
+    static LITERAL_0: StaticString = { static UNITS: [u8; 32] = *b"function max() { [native code] }"; ascii(&UNITS) };
     let (runtime, builtin_math_max) = {
-        ({ static VALUE: StaticObject = StaticObject(&[]); Object::from_static(&VALUE).to_any() }, Function::function_with_text({ fn math_max(_self: &Function, _args: Values<'_>) -> Any { _args.iter().fold(Number::from(f64::NEG_INFINITY), |current, value| current.max(value.to_number())).to_any() } math_max }, 2, [], Some(String::from_static(&LITERAL_0))).to_any(),)
+        ({ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }, Function::function_with_text({ fn math_max(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { _args.iter().fold(Number::from(f64::NEG_INFINITY), |current, value| current.max(value.to_number())).to_any() } math_max }, 2, [], Some(String::from_static(&LITERAL_0))).to_any(),)
     };
-    static LITERAL_1: StaticString = ascii("()=>{throw \"max argument expression\";}");
-    static LITERAL_2: StaticString = ascii("max argument expression");
-    static LITERAL_3: StaticString = ascii("default");
+    static LITERAL_1: StaticString = { static UNITS: [u8; 38] = *b"()=>{throw \"max argument expression\";}"; ascii(&UNITS) };
+    static LITERAL_2: StaticString = { static UNITS: [u8; 23] = *b"max argument expression"; ascii(&UNITS) };
+    static LITERAL_3: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
     use nanvm_lib::vm::known_strings::VALUE_OF as LITERAL_4;
-    static LITERAL_5: StaticString = ascii("()=>{throw \"must not convert\";}");
-    static LITERAL_6: StaticString = ascii("must not convert");
+    static LITERAL_5: StaticString = { static UNITS: [u8; 31] = *b"()=>{throw \"must not convert\";}"; ascii(&UNITS) };
+    static LITERAL_6: StaticString = { static UNITS: [u8; 16] = *b"must not convert"; ascii(&UNITS) };
     let _b0: Any = builtin_math_max.clone();
-    static FUNCTION_5: StaticFunction = StaticFunction { code: { fn fjs_5(_self: &Function, _args: Values<'_>) -> Any { Any::throw(String::from_static(&LITERAL_2).to_any()) } fjs_5 }, length: 0, text: Some(&LITERAL_1) };
+    static FUNCTION_5: StaticFunction = StaticFunction { code: { fn fjs_5(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::throw(String::from_static(&LITERAL_2).to_any()) } fjs_5 }, length: 0, text: Some(&LITERAL_1) };
     let _b5: Any = Function::from_static(&FUNCTION_5).to_any();
-    [(String::from_static(&LITERAL_3), Any::call_refs(&_b0.clone(), &[&{ static VALUE: StaticObject = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_2(_self: &Function, _args: Values<'_>) -> Any { Any::throw(String::from_static(&LITERAL_6).to_any()) } fjs_2 }, length: 0, text: Some(&LITERAL_5) }; StaticObject(&[(&LITERAL_4, StaticAny::Function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }, &Any::call_refs(&_b5, &[])]))].to_object().to_any()
+    [(String::from_static(&LITERAL_3), _b0.clone().view().call_args(Values::new(&[({ static VALUE: StaticObject<1> = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_2(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::throw(String::from_static(&LITERAL_6).to_any()) } fjs_2 }, length: 0, text: Some(&LITERAL_5) }; StaticObject::new([(&LITERAL_4, StaticAny::function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }).view(), _b5.view().call_args(Values::new(&[])).view()])))].to_object().to_any()
 }

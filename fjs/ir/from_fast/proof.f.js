@@ -511,7 +511,8 @@ export const proof = {
         // What a record does not hold.
         const entry = 'f: an entry of an object that is not a name and its value is not in this slice'
         assertEq(why(fa, fast('export const f = a => ({ [a]: 1 }).x')), entry)
-        assertEq(why(fa, fast('export const f = a => ({ 1: a }).x')), entry)
+        // A number as a key names its field as JavaScript writes the number.
+        assertEq(ir(fa, fast("export const f = a => ({ 1: a, x: 2 })['1']")), ['fn f(a: f64) -> f64 =', '    a', '', 'export f', ''].join('\n'))
         assertEq(why(fa, fast('export const f = a => ({ ...a }).x')), 'f: a spread in an object literal is not in this slice')
         // A spread of a record copies its fields, which are known where it is lowered: the literal is a record too.
         assertEq(ir(fa, fast('export const f = a => {\n    const r = { x: a }\n    return ({ ...r }).x\n}')), ['fn f(a: f64) -> f64 =', '    a', '', 'export f', ''].join('\n'))
@@ -1613,7 +1614,7 @@ export const proof = {
         assertEq(refused("buildObject(1, 0, s => s, () => 'k', () => ({ a: v }.b))"), 'f: .b of any.only(object) is not in this slice')
         assertEq(refused("buildObject(1, 0, s => s, () => 'k', () => ({ a: 0 }.b))"), 'f: { a: f64c } has no field b')
         // Object Containers: a non-name entry, a field that fails to lower, and one that fails to type.
-        assertEq(assertError(over(only([['n', f64]], object), `${builders}export const f = n => ({ 0: n })`)), 'f: an entry of an object that is not a name and its value is not in this slice')
+        assertEq(assertError(over(only([['n', f64]], object), `${builders}export const f = n => ({ [n]: n })`)), 'f: an entry of an object that is not a name and its value is not in this slice')
         assertEq(assertError(over(only([['n', f64]], object), `${builders}export const f = n => ({ a: (() => n) })`)), 'f: a function as a value is not in this slice')
         assertEq(assertError(over(only([['n', f64]], object), `${builders}export const f = n => ({ x: ({ a: n }.b) })`)), 'f: { a: f64 } has no field b')
     },

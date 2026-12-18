@@ -37,10 +37,10 @@ pub mod unstable;
 mod view;
 
 pub use crate::vm::{
-    any::{Any, Constructor, JsonError, to_any::ToAny},
+    any::{Any, Constructor, JsonError, Ref, to_any::ToAny},
     array::{Array, to_array::ToArray},
     bigint::BigInt,
-    function::{CaptureFrame, Function, GroupEntry, HostCode, StaticCode, Values},
+    function::{CaptureFrame, Function, GroupEntry, StaticCode, Values},
     index::Index,
     internal::{IComplex, IContainer},
     iterator_record::IteratorRecord,
@@ -58,7 +58,7 @@ pub use crate::vm::{
     },
     string::{String, to_string::ToString},
     throw::catch_throw,
-    view::ViewAny,
+    view::{View, ViewAny, ViewArray, ViewBigInt, ViewFunction, ViewObject, ViewString},
 };
 
 /// The whole runtime as a value, for this crate's tests: a compiled module
@@ -73,9 +73,6 @@ pub use crate::vm::runtime::{Module, exports};
 #[cfg(all(target_arch = "wasm32", panic = "abort"))]
 pub use crate::vm::throw::install_throw_handler;
 pub(crate) use crate::vm::{impls::ContainerWrapper, throw::throw};
-
-#[cfg(test)]
-pub(crate) use static_value::descriptor_loads;
 
 #[cfg(test)]
 mod test {

@@ -20,10 +20,10 @@ pub trait IContainer: IComplex {
     fn items(&self) -> &Self::Items;
 
     /// Whether this is a literal of the program: a string or bigint constant
-    /// whose descriptor the VM kept. A program declares each literal once,
-    /// and the values of separately generated programs never meet, so for
-    /// two literals `ptr_eq` agrees with value equality. Separately constructed
-    /// descriptors for the same literal compare as different.
+    /// that points at units the program holds in a `static`. A program
+    /// declares each literal once, and the values of separately generated
+    /// programs never meet, so for two literals `ptr_eq` agrees with value
+    /// equality. Two statics that hold the same units compare as different.
     fn is_literal(&self) -> bool {
         false
     }
