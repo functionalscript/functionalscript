@@ -40,8 +40,8 @@ numeric types are mixed.
 
 ### Equality across representations
 
-If `Any` gains integer variants, replace its derived `PartialEq` with a
-numeric comparison across variants. Rust's `==` on `Any` implements
+If `Any` gains integer types, extend its `PartialEq` with a numeric
+comparison across them. Rust's `==` on `Any` implements
 JavaScript `===`. [`strict_eq` and `strict_ne`](../src/vm/unstable/mod.rs)
 already delegate to `==` and `!=`. Keep that single implementation.
 Every `i32` and `u32` converts exactly to `f64`.

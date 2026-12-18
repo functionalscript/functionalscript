@@ -4,7 +4,7 @@
 
 import { assertEq, assertStructurallySame } from '../../asserts/module.f.js'
 import { error, ok } from '../../types/result/module.f.js'
-import { asciiLiteral, builtInIdentifier, f64Bits, i64Literal, snakeCase, stringLiteral, u64WordItems, u64Words, utf16Literal, utf16Units } from './module.f.js'
+import { asciiBytes, builtInIdentifier, f64Bits, i64Literal, snakeCase, stringLiteral, u64WordItems, u64Words, utf16Literal, utf16Units } from './module.f.js'
 
 export const proof = {
     // the items the literals list, for a printer that marks each one
@@ -23,11 +23,15 @@ export const proof = {
         assertEq(utf16Literal('a\ud800'), '&[97, 55296]')
         assertEq(utf16Literal('\u{1F600}'), '&[55357, 56832]')
     },
-    asciiLiteral: () => {
-        assertStructurallySame(asciiLiteral(''), ok('""'))
-        assertStructurallySame(asciiLiteral('a"\u007f'), ok('"a\\"\\u{7f}"'))
-        assertStructurallySame(asciiLiteral('a\u0080'), error('a\u0080'))
-        assertStructurallySame(asciiLiteral('\ud800'), error('\ud800'))
+    asciiBytes: () => {
+        assertStructurallySame(asciiBytes(''), ok('b""'))
+        assertStructurallySame(asciiBytes('ab'), ok('b"ab"'))
+        // the escapes a string literal shares, and `\x` for a control, which
+        // a byte string spells with no `\u{…}`
+        assertStructurallySame(asciiBytes('a"\\\n\r\t'), ok('b"a\\"\\\\\\n\\r\\t"'))
+        assertStructurallySame(asciiBytes('\u0000\u001f\u007f'), ok('b"\\x00\\x1f\\x7f"'))
+        assertStructurallySame(asciiBytes('a\u0080'), error('a\u0080'))
+        assertStructurallySame(asciiBytes('\ud800'), error('\ud800'))
     },
     stringLiteral: () => {
         assertStructurallySame(stringLiteral(''), ok('""'))

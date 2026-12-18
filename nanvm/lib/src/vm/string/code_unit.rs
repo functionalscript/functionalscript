@@ -1,8 +1,5 @@
 use super::String;
-use crate::{
-    common::sized_index::SizedIndex,
-    vm::{ToString, position::in_range},
-};
+use crate::{common::sized_index::SizedIndex, vm::position::in_range};
 
 /// A code unit that begins a surrogate pair.
 pub(crate) fn is_high_surrogate(u: u16) -> bool {
@@ -22,7 +19,7 @@ impl String {
 
     /// A string of the one code unit `u`.
     pub(crate) fn of_unit(u: u16) -> String {
-        [u].to_string()
+        String(crate::vm::storage::String::of_unit(u))
     }
 }
 

@@ -47,13 +47,13 @@ import uses; the target does not rediscover those bindings.
 A scope declares each distinct string and bigint literal once, as a
 `LITERAL_n` static, and loads it wherever the literal is a value, a property
 key or a runtime lookup key. The concrete `String::from_static` and `BigInt::from_static`
-constructors load those descriptors as values.
+constructors load those constants as values.
 
 A property chain in a scope receives an `Index`. A string key uses the
-descriptor directly as `Index::String(&LITERAL_n)`. A precomputed integer
+constant directly as `Index::String(&LITERAL_n)`. A precomputed integer
 key in the `u32` range uses `Index::Element`, including both numeric zeros.
 Other precomputed numbers use their JavaScript property names, so
-`Number(-7.8)` and the string `"-7.8"` share a descriptor. The string
+`Number(-7.8)` and the string `"-7.8"` share a constant. The string
 `"-0"` remains distinct from the numeric key `-0`, and a numeric value
 outside a key retains its sign bit. For a dynamic key, the chain evaluates
 `Number(value)` once in the step that needs the key. An optional step that skips the key
@@ -67,10 +67,10 @@ is given those as `known`: it reads them by their statics, declares only its
 own, numbered after them, and answers the whole set again. Two scopes of one
 function then hold one static per value.
 
-A descriptor is made by `ascii`, `utf16` or `bigint` of `nanvm_lib::vm`,
-which are `unsafe`: two descriptors of one value compare as different
-values, and only a program that declares each literal once can promise
-there is no second. `useLines` answers, after the imports, a safe `const
+A literal's constant is made by `ascii`, `utf16` or `bigint` of
+`nanvm_lib::vm`, which are `unsafe`: two constants of one value compare as
+different values, and only a program that declares each literal once can
+promise there is no second. `useLines` answers, after the imports, a safe `const
 fn` of the same name for each one the file uses, so the promise is written
 once per generated file and its declarations read as before; `imports` is
 the same for a file of several scopes, with exactly the names given. Hand-written
@@ -87,6 +87,32 @@ Functions created at run time read their captures by frame position.
 it, and `Options.text` supplies each prepared function's represented source
 text.
 
+A scope of more than 64 statements is cut into parts. Every local of a scope
+lives to the end of it, so as one Rust function the scope grows with the
+program, and the Rust compiler's time for a function grows faster than the
+function. A part is a closure that the unstable helper `module_part` runs as
+a function of its own:
+
+```rust
+static ARRAY_18: StaticArray<2> = …;
+let (_b17, _b18,) = module_part(|| {
+    let _b16: Any = …;
+    let _b17: Any = [_b16].to_array().to_any();
+    let _b18: Any = Array::from_static(&ARRAY_18).to_any();
+    (_b17, _b18,)
+});
+```
+
+It declares at most 64 locals, spelled as they are in a scope of one
+function, and captures what it reads of earlier parts. It returns its locals
+to the scope, except one that a statement of the part takes, which nothing
+after it reads. Only a `define` goes into a part. A function group, a slot,
+a memo or a control statement stays in the scope and ends the part before
+it, and so does the static of a named descriptor: it is an item, in scope
+for every part wherever it is written. The scope runs once, so a part costs
+the program nothing; measurements are with
+[`module_part`](../../../nanvm/lib/src/vm/unstable/README.md).
+
 `Options.links` names the static built-ins the module links. A direct one is
 called where it is read. Any other is a local of the module: a function that
 reads one carries it in its frame, after its captures and the runtime, and so
@@ -97,13 +123,14 @@ the graph they came from: a body that preparation wrote into another function
 ([a function used once](../../js/ast/prepare/inline/README.md)) brings its
 built-ins to the function it is written in.
 
-A call borrows its callee and its arguments. Member access through `.` or
-`?.` borrows its receiver. The `in` operator calls `Any::in_` with a borrowed
-value and string key, so the check needs no runtime capture.
+A call takes a view of its callee and of each argument. Member access
+through `.` or `?.` takes a view of its receiver. The `in` operator is a
+method of the value's view, `v.in_(&key)`, with a string key, so the check
+needs no runtime capture.
 A slot of the function's frame or of its arguments is
-lent to them, `&_frame.lend(k)` and `&Any::lend_argument(_args, k)`: nothing
-writes one while the function runs. The runtime is lent the same way to an
-operation that consults it. A local is borrowed in place, `&_b0`, once
+seen where it lives, `_frame.view(k)` and `Any::view_argument(_args, k)`:
+nothing writes one while the function runs. The runtime is seen the same way
+by an operation that consults it. A local is seen in place, `_b0.view()`, once
 nothing the operation still has to run is an expression: no later operand
 of a call, and for a member access neither its key nor a step after the
 read, since the chain holds its receiver until it ends. Such an expression
@@ -117,9 +144,9 @@ these read by itself. A local defined as such a value is a `ViewAny<'_>` and
 no `Any` of its own: `let _b1: ViewAny<'_> = Any::view_argument(_args,
 0).dot(Index::Element(0));`. Values are immutable, so what a container holds
 lives as long as the container, and the view counts no reference. It is
-copied where the value is kept, `_b1.to_any()`, and lent where it is looked
-at, `&_b1.lend()`. A call, a computed value and a property read with a step
-after it make a value of their own.
+copied where the value is kept, `_b1.to_any()`, and passed as it is where it
+is looked at, `_b1`: a view is `Copy`. A call, a computed value and a property
+read with a step after it make a value of their own.
 
 A loop variable is a view where every value written to it is one that
 outlives the loop: a slot, a constant, a local declared no deeper than the

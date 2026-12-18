@@ -1,5 +1,6 @@
 use crate::vm::{
-    Any, Array, Object, StaticString, String, error, known_strings, primitive::Primitive, throw,
+    Any, Array, Function, Object, Ref, StaticString, String, error, known_strings,
+    primitive::Primitive, throw,
 };
 
 /// Preferred type for coercion to primitive, as per ECMAScript specification.
@@ -68,9 +69,12 @@ fn ordinary_to_primitive<M>(
 /// result that is not a primitive moves on, unconverted, so the conversion
 /// never recurses through a result.
 fn obj_method(o: &Object, (name, stock): ConversionMethod) -> Option<Primitive> {
-    match o.own_property(&String::from_static(name)) {
-        Some(Any::Function(f)) => Primitive::try_from(f.call(Array::default())).ok(),
-        Some(_) => None,
+    match o
+        .own_property(&String::from_static(name))
+        .map(Any::typed::<Function>)
+    {
+        Some(Ok(f)) => Primitive::try_from(f.call(Array::default())).ok(),
+        Some(Err(_)) => None,
         None => stock.map(|s| Primitive::String(String::from_static(s))),
     }
 }
@@ -81,19 +85,22 @@ impl Any {
     pub fn to_primitive(self, preferred_type: Option<ToPrimitivePreferredType>) -> Primitive {
         // https://tc39.es/ecma262/#sec-ordinarytoprimitive - point 2 defaults to number preference
         let preferred_type = preferred_type.unwrap_or(ToPrimitivePreferredType::Number);
-        match Primitive::try_from(self) {
-            Ok(p) => p,
-            Err(Any::Object(o)) => {
-                ordinary_to_primitive(preferred_type, [VALUE_OF, TO_STRING], |m| obj_method(&o, m))
+        let value = match Primitive::try_from(self) {
+            Ok(p) => return p,
+            Err(value) => value,
+        };
+        match value.unpack_ref() {
+            Ref::Object(o) => {
+                ordinary_to_primitive(preferred_type, [VALUE_OF, TO_STRING], |m| obj_method(o, m))
             }
-            Err(Any::Array(a)) => {
-                ordinary_to_primitive(preferred_type, [value_of, arr_to_string], |m| m(&a))
+            Ref::Array(a) => {
+                ordinary_to_primitive(preferred_type, [value_of, arr_to_string], |m| m(a))
             }
             // https://tc39.es/ecma262/#sec-function.prototype.tostring: the
             // stock `valueOf` answers the function itself, so every hint ends at
             // the function's text, and one without a text is refused.
-            Err(Any::Function(f)) => Primitive::String(f.text()),
-            Err(_) => {
+            Ref::Function(f) => Primitive::String(f.text()),
+            _ => {
                 unreachable!("`Primitive::try_from` refuses only an object, an array or a function")
             }
         }
@@ -485,8 +492,9 @@ mod tests {
 
     /// The members the call reads: `("slice", [1])` is `a.slice(1)`.
     fn call(recv: Any, name: &str, args: Vec<Any>) -> Any {
-        recv.dot(s(name))
-            .end_call(&crate::vm::runtime(), || args.to_array().to_any())
+        recv.view()
+            .dot_key(s(name))
+            .end_call(crate::vm::runtime().view(), || args.to_array().to_any())
     }
 
     /// `ToNumeric` keeps a `BigInt` answer of `valueOf`, so the operators
@@ -743,9 +751,9 @@ mod tests {
     #[test]
     fn no_conversion_where_none_is_asked() {
         let o = boom;
-        assert!(o().to_boolean());
+        assert!(o().view().to_boolean());
         assert_eq!(!o(), false.to_any());
-        assert_eq!(o().typeof_(), s("object"));
+        assert_eq!(o().view().typeof_(), s("object"));
         assert_eq!(o().logical_and(|| 1.0.to_any()), 1.0.to_any());
         let value = o();
         assert_eq!(value.clone().logical_or(|| 1.0.to_any()), value);
@@ -758,7 +766,7 @@ mod tests {
         // An own method is read, never called, by a member access.
         let method = throws(s("boom"));
         let m = with(&[("toString", method.clone())]);
-        assert_eq!(m.dot(s("toString")).end(), method);
+        assert_eq!(m.view().dot_key(s("toString")).end(), method);
     }
 
     /// An own method gets no arguments, and the conversion calls it once per

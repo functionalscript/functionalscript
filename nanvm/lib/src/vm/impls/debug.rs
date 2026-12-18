@@ -1,5 +1,5 @@
 use crate::common::sized_index::SizedIndex;
-use crate::vm::{Any, Array, numeric::Numeric, primitive::Primitive};
+use crate::vm::{Any, Array, any::Ref, numeric::Numeric, primitive::Primitive};
 use core::fmt::{Debug, Formatter, Result};
 
 impl Debug for Array {
@@ -17,15 +17,15 @@ impl Debug for Array {
 
 impl Debug for Any {
     fn fmt(&self, f: &mut Formatter<'_>) -> Result {
-        match self {
-            Self::Nullish(x) => x.fmt(f),
-            Self::Boolean(x) => x.fmt(f),
-            Self::Number(x) => x.fmt(f),
-            Self::String(x) => x.fmt(f),
-            Self::BigInt(x) => x.fmt(f),
-            Self::Object(x) => x.fmt(f),
-            Self::Array(x) => x.fmt(f),
-            Self::Function(x) => x.fmt(f),
+        match self.unpack_ref() {
+            Ref::Nullish(x) => x.fmt(f),
+            Ref::Boolean(x) => x.fmt(f),
+            Ref::Number(x) => x.fmt(f),
+            Ref::String(x) => x.fmt(f),
+            Ref::BigInt(x) => x.fmt(f),
+            Ref::Object(x) => x.fmt(f),
+            Ref::Array(x) => x.fmt(f),
+            Ref::Function(x) => x.fmt(f),
         }
     }
 }
