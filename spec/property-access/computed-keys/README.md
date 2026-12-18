@@ -45,19 +45,10 @@ promised order: where both fail, which fails first is no observation
 `a?.[Number(i)]` evaluates the key only where `a` is neither `null` nor
 `undefined` ([optional chaining](../optional-chaining/README.md)).
 
-## What Is Refused
+## Other Keys
 
-Anything else in the brackets is a compilation error,
-`computed key is not Number(...)`, at the token it begins with:
-
-| Source | Write instead |
-|--------|---------------|
-| `a[i]`, a key whose type the compiler does not know | `entry(a, i)` ([reading an entry at run time](../entries/README.md)) |
-| `a[-1]` | `a["-1"]` |
-| `a[NaN]` | `a["NaN"]` |
-| `a[(0)]`, `a[("x")]`, a grouped literal | `a[0]`, `a["x"]` |
-
-A grouped conversion, `a[(Number(i))]`, is accepted.
+A grouped conversion, `a[(Number(i))]`, is accepted. A key of any other type is
+read with the `entry` helper ([reading an entry at run time](../entries/README.md)).
 
 ## Examples
 
