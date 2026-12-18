@@ -714,14 +714,19 @@ const innerOf = (pts, a, b, k) => union(ptsOf(pts, slotOf(a[1], k)), ptsOf(pts, 
 /**
  * Whether two sites' literals may share one product type, of three
  * answers: `'no'`; `'yes'`: the same names, in order, each of the same
- * known kind, and a field that holds a literal holds, in each, only sites
+ * known kind, or of a kind one does not show where neither holds a
+ * literal, and a field that holds a literal holds, in each, only sites
  * that may share one in turn, and nothing unknown; `'deep'`: no field
  * says no, but one holds literals nested deeper than `nestLimit`, which
  * the analysis does not follow, so they may not share one either.
  *
- * @type {(sites: OrderedMap<Fact>, pts: OrderedMap<readonly string[]>) => (a: Fact, b: Fact) => 'no' | 'yes' | 'deep'}
+ * `relaxed`: a field of a kind that a literal does not show (an operator's
+ * result, a binding's) may share one where neither side's field holds a
+ * literal of the module; else it never does.
+ *
+ * @type {(sites: OrderedMap<Fact>, pts: OrderedMap<readonly string[]>, relaxed: boolean) => (a: Fact, b: Fact) => 'no' | 'yes' | 'deep'}
  */
-const sharingIn = (sites, pts) => {
+const sharingIn = (sites, pts, relaxed) => {
     /** @type {(a: Fact | null, b: Fact | null, depth: number) => 'no' | 'yes' | 'deep'} */
     const go = (a, b, depth) => {
         if (a === null || b === null || a[0] !== 'site' || b[0] !== 'site' || !a[5] || !b[5] || a[3].length !== b[3].length) { return 'no' }
@@ -729,7 +734,11 @@ const sharingIn = (sites, pts) => {
         const fields = a[3].map((k, i) => {
             const ka = a[4][Number(i)]
             const kb = b[4][Number(i)]
-            if (k !== b[3][Number(i)] || ka !== kb || ka === 'unknown') { return 'no' }
+            if (k !== b[3][Number(i)]) { return 'no' }
+            if (ka !== 'site' && kb !== 'site' && (ka === 'unknown' || kb === 'unknown')) {
+                return relaxed && innerOf(pts, a, b, k).every(s => at(s)(sites) === null) ? 'yes' : 'no'
+            }
+            if (ka !== kb) { return 'no' }
             if (ka !== 'site') { return 'yes' }
             if (depth >= nestLimit) { return 'deep' }
             const inner = innerOf(pts, a, b, k)
@@ -748,10 +757,10 @@ const sharingIn = (sites, pts) => {
  * Whether two sites' literals may share one product type: {@link sharingIn}
  * says yes.
  *
- * @type {(sites: OrderedMap<Fact>, pts: OrderedMap<readonly string[]>) => (a: Fact, b: Fact) => boolean}
+ * @type {(sites: OrderedMap<Fact>, pts: OrderedMap<readonly string[]>, relaxed: boolean) => (a: Fact, b: Fact) => boolean}
  */
-const compatibleIn = (sites, pts) => {
-    const sharing = sharingIn(sites, pts)
+const compatibleIn = (sites, pts, relaxed) => {
+    const sharing = sharingIn(sites, pts, relaxed)
     return (a, b) => sharing(a, b) === 'yes'
 }
 
@@ -760,10 +769,10 @@ const compatibleIn = (sites, pts) => {
  * may hold, and, where they are compatible, what each of their fields that
  * holds literals may hold, as one product type's field is of one type.
  *
- * @type {(sites: OrderedMap<Fact>, pts: OrderedMap<readonly string[]>, nodes: readonly (readonly [string, readonly string[]])[]) => readonly (readonly [string, readonly string[]])[]}
+ * @type {(sites: OrderedMap<Fact>, pts: OrderedMap<readonly string[]>, nodes: readonly (readonly [string, readonly string[]])[], relaxed: boolean) => readonly (readonly [string, readonly string[]])[]}
  */
-const groupsOf = (sites, pts, nodes) => {
-    const compatible = compatibleIn(sites, pts)
+const groupsOf = (sites, pts, nodes, relaxed) => {
+    const compatible = compatibleIn(sites, pts, relaxed)
     /** @type {(where: string, ss: readonly string[], depth: number) => readonly (readonly [string, readonly string[]])[]} */
     const from = (where, ss, depth) => {
         if (ss.length < 2) { return [] }
@@ -780,11 +789,11 @@ const groupsOf = (sites, pts, nodes) => {
  * The representation of each site: a product, or an object made once
  * where its literal stands, with the first reason, to a fixpoint over
  * sinks, nested fields and joins. A run that exhausted its budget makes
- * every site an object.
+ * every site an object. `relaxed` as {@link sharingIn} has it.
  *
- * @type {(facts: readonly Fact[], solved: Solved) => Report}
+ * @type {(facts: readonly Fact[], solved: Solved, relaxed?: boolean) => Report}
  */
-export const decide = (facts, solved) => {
+export const decide = (facts, solved, relaxed = false) => {
     const { pts, slots, exhausted } = solved
     /** @type {OrderedMap<Fact>} */
     const sites = facts.reduce((m, f) => f[0] === 'site' ? setReplace(f[1])(/** @type {Fact} */ (f))(m) : m, /** @type {OrderedMap<Fact>} */ (null))
@@ -796,9 +805,9 @@ export const decide = (facts, solved) => {
     /** @type {readonly Found[]} */
     const sunk = facts.flatMap(f => f[0] === 'sink' ? ptsOf(pts, f[1]).map(s => /** @type {const} */ ([s, f[1] === s ? `${f[2]}:direct` : f[2], f[1], f[3]])) : [])
     const all = toArray(mapEntries(pts))
-    const compatible = compatibleIn(sites, pts)
-    const sharing = sharingIn(sites, pts)
-    const groups = groupsOf(sites, pts, all)
+    const compatible = compatibleIn(sites, pts, relaxed)
+    const sharing = sharingIn(sites, pts, relaxed)
+    const groups = groupsOf(sites, pts, all, relaxed)
     // Joins: a node that may hold a site and something unknown, or sites of two shapes, needs `any`.
     /** @type {readonly Found[]} */
     const joins = all.flatMap(/** @type {(e: readonly [string, readonly string[]]) => readonly Found[]} */ (([n, xs]) => {
@@ -893,25 +902,32 @@ const exportsOf = ({ exit }) => {
 export const represent = (module, depth = defaultDepth, budget = defaultBudget) => {
     const facts = factsOf(module, exportsOf(module), depth)
     const solved = solve(facts, budget)
-    const report = decide(facts, solved)
-    /** @type {OrderedMap<boolean>} */
-    const objects = report.sites.reduce((m, r) => r.proposed === 'object' ? setReplace(r.literal)(true)(m) : m, /** @type {OrderedMap<boolean>} */ (null))
-    /** @type {RefMap} */
-    const byEntries = facts.reduce((m, f) => {
-        if (f[0] !== 'site') { return m }
-        const object = solved.exhausted || at(f[7])(objects) === true || m(f[6])[0] === 'object'
-        return m(f[6], object ? 'object' : 'product')[1]
-    }, emptyRefMap)
     const literals = facts.flatMap(f => f[0] === 'site' ? [f[7]] : []).reduce((m, l) => setReplace(l)(true)(m), /** @type {OrderedMap<boolean>} */ (null))
     const count = toArray(mapEntries(literals)).length
-    const objectCount = solved.exhausted ? count : toArray(mapEntries(objects)).length
+    /** Each literal's representation of one way to decide, by its entries, and how many are objects. @type {(report: Report) => readonly [Represented['of'], number]} */
+    const ofReport = report => {
+        /** @type {OrderedMap<boolean>} */
+        const objects = report.sites.reduce((m, r) => r.proposed === 'object' ? setReplace(r.literal)(true)(m) : m, /** @type {OrderedMap<boolean>} */ (null))
+        /** @type {RefMap} */
+        const byEntries = facts.reduce((m, f) => {
+            if (f[0] !== 'site') { return m }
+            const object = solved.exhausted || at(f[7])(objects) === true || m(f[6])[0] === 'object'
+            return m(f[6], object ? 'object' : 'product')[1]
+        }, emptyRefMap)
+        return [entries => byEntries(entries)[0] === 'product' ? 'product' : 'object', solved.exhausted ? count : toArray(mapEntries(objects)).length]
+    }
+    const report = decide(facts, solved)
+    const [of, objects] = ofReport(report)
+    const [relaxed, relaxedObjects] = ofReport(decide(facts, solved, true))
     return {
-        of: entries => byEntries(entries)[0] === 'product' ? 'product' : 'object',
+        of,
+        relaxed,
         stats: {
             sites: report.sites.length,
             literals: count,
-            objects: objectCount,
-            products: count - objectCount,
+            objects,
+            products: count - objects,
+            relaxedObjects,
             truncated: report.sites.filter(r => r.reason === 'depth-truncated').length,
             exhausted: solved.exhausted,
             steps: solved.steps,

@@ -178,7 +178,14 @@ export const proof = {
         const entries = factsOf(fast, exportedOf(fast), 1).flatMap(f => f[0] === 'site' ? [f[6]] : [])
         const full = represent(fast)
         assertStructurallySame(entries.map(full.of), ['product', 'object'])
-        assertStructurallySame(full.stats, { sites: 2, literals: 2, objects: 1, products: 1, truncated: 0, exhausted: false, steps: full.stats.steps })
+        assertStructurallySame(full.stats, { sites: 2, literals: 2, objects: 1, products: 1, relaxedObjects: 1, truncated: 0, exhausted: false, steps: full.stats.steps })
+        // relaxed: a field of an operator's result joins a number where neither holds a literal; one that holds one does not
+        const loop = fastOf('export const f = a => {\n let o = { x: 1 }\n let i = 0\n while (i < a) { o = { x: o.x + 1 }\n i = i + 1 }\n return o.x\n}')
+        const looped = represent(loop)
+        const loopEntries = factsOf(loop, exportedOf(loop), 1).flatMap(f => f[0] === 'site' ? [f[6]] : [])
+        assertStructurallySame([loopEntries.map(looped.of), loopEntries.map(looped.relaxed), looped.stats.objects, looped.stats.relaxedObjects], [['object', 'object'], ['product', 'product'], 2, 0])
+        const holding = represent(fastOf('export const f = (a, b) => {\n const i = { y: 1 }\n const o = a === b ? { x: 1 } : { x: b ? i : a }\n return [o.x, i.y]\n}'))
+        assertEq(holding.stats.relaxedObjects, holding.stats.objects)
         // entries that D1 never saw, such as those that a lowering makes itself, are an object
         assertEq(full.of([[':', 'x', 1]]), 'object')
         // a budget that runs out before the object requirement reaches `p` keeps no product: every literal is an object

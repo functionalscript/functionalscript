@@ -72,6 +72,8 @@ export type D1Stats = {
     readonly literals: number
     readonly objects: number
     readonly products: number
+    /** The literals that are objects where an unknown field's kind may join (`relaxed`). */
+    readonly relaxedObjects: number
     readonly truncated: number
     readonly exhausted: boolean
     readonly steps: number
@@ -80,5 +82,7 @@ export type D1Stats = {
 /** D1's representation of each object literal of a module, by its entries array of FAST, and what it counted. */
 export type Represented = {
     readonly of: (entries: readonly Entry<Value>[]) => 'object' | 'product'
+    /** The same where a field of a kind that a literal does not show may join, which fewer literals are objects of: a unit that the lowering refuses so is lowered with `of`. */
+    readonly relaxed: (entries: readonly Entry<Value>[]) => 'object' | 'product'
     readonly stats: D1Stats
 }

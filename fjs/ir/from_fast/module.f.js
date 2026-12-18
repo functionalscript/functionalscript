@@ -1974,15 +1974,22 @@ const lowerAvoiding = (signatures, runtime, avoided) => ({ statements, exit }, i
     const types = [...sharedTypes, ...typesOf(done)]
     // The checker's view for every term that the functions' lowering types.
     const context = { ...ir, constants: types, prepared: prepare(ir.functions, ir.imports, types, modular) }
+    // D1's relaxed decisions first, which keep more products; a unit that the lowering refuses so takes the strict ones.
+    const relaxedContext = represented === null ? context : { ...context, represent: represented.relaxed }
+    /** @type {(lowering: (c: typeof context) => Result<readonly [string, Fn], string>) => Result<readonly [string, Fn], string>} */
+    const firstOk = lowering => {
+        const r = lowering(relaxedContext)
+        return r[0] === 'ok' ? r : lowering(context)
+    }
     /** A function that an earlier lowering made, where `reuse` keeps it, else lowered again. @type {(name: string, again: () => Result<readonly [string, Fn], string>) => Result<readonly [string, Fn], string>} */
     const reused = (name, again) => {
         const earlier = runtime?.reuse?.(name)
         return earlier === undefined ? again() : ok([name, earlier])
     }
-    const functions = okList(lowered.map(([key, f, s]) => reused(key, () => lowerFn(context, capture)([key, f, s]))))
+    const functions = okList(lowered.map(([key, f, s]) => reused(key, () => firstOk(c => lowerFn(c, capture)([key, f, s])))))
     if (functions[0] === 'error') { return functions }
     /** @type {(entry: readonly [FastFunction, _Closure]) => Result<readonly [string, Fn], string>} */
-    const lowerOne = entry => reused(entry[1].code, () => lowerClosure(context, moduleIn(done))(entry))
+    const lowerOne = entry => reused(entry[1].code, () => firstOk(c => lowerClosure(c, moduleIn(done))(entry)))
     const candidates = [...sharedConstants, ...helperConstants, ...done.flatMap(([, r]) => r[0] === 'ok' ? [r[1]] : [])]
     // The constants that the functions read keep the code of the closures that they make, whose code may read more,
     // and the functions of the module that call themselves are lowered once something reached calls them.
@@ -1996,7 +2003,7 @@ const lowerAvoiding = (signatures, runtime, avoided) => ({ statements, exit }, i
         const reached = [...functions[1], ...before, ...made]
         const [kept] = candidates.reduceRight(keep, [[], reached.flatMap(([, f]) => reads(f.body))])
         const used = [...reached.flatMap(([, f]) => uses(f.body)), ...kept.flatMap(([, c]) => uses(c.value))]
-        const wanted = okList([...helpers, ...outlines].filter(([k]) => used.includes(k) && !before.some(([h]) => h === k)).map(([key, f, s]) => reused(key, () => lowerFn(context, capture)([key, f, s]))))
+        const wanted = okList([...helpers, ...outlines].filter(([k]) => used.includes(k) && !before.some(([h]) => h === k)).map(([key, f, s]) => reused(key, () => firstOk(c => lowerFn(c, capture)([key, f, s])))))
         if (wanted[0] === 'error') { return wanted }
         const next = madeClosures(lowerOne, closures, used, made)
         if (next[0] === 'error') { return next }

@@ -1054,7 +1054,9 @@ export const proof = {
         // A stack of frames of three shapes in a loop's parameter of `any`: a record literal that an `if` makes, and
         // that a `continue` gives to the parameter, is its object where it is made, once, and so is one that a choice
         // makes beside a value of `any`.
-        const frames = program('export const f = (a, b) => {\n    let pending = { tag: \'value\', a, b, n: undefined }\n    while (pending !== undefined) {\n        const frame = pending\n        pending = frame.n\n        if (frame.tag !== \'value\') {\n            const i = frame.i\n            if (i === frame.a.length) { continue }\n            const next = i + 1 === frame.a.length ? pending : { ...frame, i: i + 1 }\n            if (frame.tag === \'array\') {\n                pending = { tag: \'value\', a: frame.a[Number(i)], b: frame.b[Number(i)], n: next }\n            } else {\n                const left = frame.a[Number(i)]\n                const right = frame.b[Number(i)]\n                if (left[0] !== right[0]) { return false }\n                pending = { tag: \'value\', a: left[1], b: right[1], n: next }\n            }\n            continue\n        }\n        const x = frame.a\n        const y = frame.b\n        if (x === y) { continue }\n        if (x === null || typeof x !== \'object\' || y === null || typeof y !== \'object\') { return false }\n        if (x instanceof Array) {\n            if (!(y instanceof Array) || x.length !== y.length) { return false }\n            pending = { tag: \'array\', a: x, b: y, i: 0, n: pending }\n        } else {\n            if (y instanceof Array) { return false }\n            const left = [x]\n            const right = [y]\n            if (left.length !== right.length) { return false }\n            pending = { tag: \'object\', a: left, b: right, i: 0, n: pending }\n        }\n    }\n    return true\n}')
+        const framesText = 'export const f = (a, b) => {\n    let pending = { tag: \'value\', a, b, n: undefined }\n    while (pending !== undefined) {\n        const frame = pending\n        pending = frame.n\n        if (frame.tag !== \'value\') {\n            const i = frame.i\n            if (i === frame.a.length) { continue }\n            const next = i + 1 === frame.a.length ? pending : { ...frame, i: i + 1 }\n            if (frame.tag === \'array\') {\n                pending = { tag: \'value\', a: frame.a[Number(i)], b: frame.b[Number(i)], n: next }\n            } else {\n                const left = frame.a[Number(i)]\n                const right = frame.b[Number(i)]\n                if (left[0] !== right[0]) { return false }\n                pending = { tag: \'value\', a: left[1], b: right[1], n: next }\n            }\n            continue\n        }\n        const x = frame.a\n        const y = frame.b\n        if (x === y) { continue }\n        if (x === null || typeof x !== \'object\' || y === null || typeof y !== \'object\') { return false }\n        if (x instanceof Array) {\n            if (!(y instanceof Array) || x.length !== y.length) { return false }\n            pending = { tag: \'array\', a: x, b: y, i: 0, n: pending }\n        } else {\n            if (y instanceof Array) { return false }\n            const left = [x]\n            const right = [y]\n            if (left.length !== right.length) { return false }\n            pending = { tag: \'object\', a: left, b: right, i: 0, n: pending }\n        }\n    }\n    return true\n}'
+        const frames = program(framesText)
+        assertEq(programWithoutD1(framesText).includes('Any.object_begin(5)'), true)
         assertEq(frames.includes('Any.object_begin(5)'), true)
         // In a loop inside another, a literal that the inner `continue` gives is its object too.
         assertEq(program('export const f = a => {\n let p = { n: undefined, v: a }\n let i = 0\n while (i < 3) {\n let j = 0\n while (j < 2) {\n const k = j + i\n const s = { n: p, v: k, u: k }\n p = s\n j = j + 1 }\n i = i + 1 }\n return p }').includes('Any.object_begin(3)'), true)
@@ -1074,12 +1076,18 @@ export const proof = {
         }
         const [kept, counted] = made(programRuntime)
         assertEq(kept, false)
-        assertStructurallySame(counted, { sites: 1, literals: 1, objects: 0, products: 1, truncated: 0, exhausted: false, steps: 6 })
+        assertStructurallySame(counted, { sites: 1, literals: 1, objects: 0, products: 1, relaxedObjects: 0, truncated: 0, exhausted: false, steps: 6 })
         const [made0, short] = made({ ...programRuntime, d1: { budget: 0 } })
         assertEq(made0, true)
-        assertStructurallySame(short, { sites: 1, literals: 1, objects: 1, products: 0, truncated: 0, exhausted: true, steps: 2 })
+        assertStructurallySame(short, { sites: 1, literals: 1, objects: 1, products: 0, relaxedObjects: 1, truncated: 0, exhausted: true, steps: 2 })
         assertEq(assertOk(lowerMade({}, runtime)(fast, imports)).d1, undefined)
         assertEq(made(withoutD1)[1], undefined)
+        // A loop's state of an operator's result stays a product (D1's relaxed decisions); a join that the lowering's types
+        // do not hold so takes the strict ones, which make it an object, where the rules alone refuse it.
+        assertEq(program('export const f = a => {\n let o = { x: 1 }\n let i = 0\n while (i < a) { o = { x: o.x + 1 }\n i = i + 1 }\n return o.x\n}').includes('object_begin'), false)
+        const joined = 'export const f = (a, b) => (a === b ? { x: 1, y: true } : { x: a, y: false }).x'
+        assertEq(program(joined).includes('Any.object_begin(2)'), true)
+        assertEq(assertError(over({}, joined, withoutD1)), 'f: match: its arms are { x: f64c, y: bool }, { x: any, y: bool }, which no one type holds')
         // Tracked (#4699): with an explicit `f64` result, a record that a closure's frame holds is built as its object by
         // the frame's own rule, so its field reads `any` and the body is refused. D1 only adds object requirements, so
         // it does not lift that rule: the same refusal with D1 and without.
