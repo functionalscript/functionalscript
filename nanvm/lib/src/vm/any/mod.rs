@@ -34,9 +34,17 @@ pub use instanceof_::Constructor;
 pub use to_json::JsonError;
 
 use crate::vm::{
-    Array, BigInt, Function, Number, Object, String, ToAny, dispatch::Dispatch, error,
-    member_access::non_nullish_receiver, nullish::Nullish, numeric::Numeric, numeric_coercion,
-    primitive::Primitive, primitive_coercion::ToPrimitivePreferredType,
+    Array, BigInt, Function, Number, Object, String, ToAny, ViewAny,
+    dispatch::Dispatch,
+    error,
+    internal::value::{self, Internal, Type},
+    member_access::non_nullish_receiver,
+    nullish::Nullish,
+    numeric::Numeric,
+    numeric_coercion,
+    primitive::Primitive,
+    primitive_coercion::ToPrimitivePreferredType,
+    storage,
 };
 
 /// A NaNVM value. Its `PartialEq` implements JavaScript strict equality (`===`).
@@ -51,52 +59,216 @@ use crate::vm::{
 ///
 /// let entry: Module = module;
 /// let items = exports(entry).own_property(&String::from_utf8("items")).unwrap();
-/// assert!(matches!(&items, Any::Array(_)));
+/// assert!(items.is_array());
 /// assert_eq!(items.to_json().unwrap(), r#"[true,"hello"]"#);
 /// ```
-#[derive(PartialEq)]
-pub enum Any {
+#[repr(transparent)]
+pub struct Any(Internal);
+
+/// A value seen by its type: what [`Any::unpack_ref`] answers.
+#[derive(Clone, Copy)]
+pub enum Ref<'a> {
     Nullish(Nullish),
     Boolean(bool),
     Number(Number),
-    String(String),
-    BigInt(BigInt),
-    Object(Object),
-    Array(Array),
-    Function(Function),
+    String(&'a String),
+    BigInt(&'a BigInt),
+    Object(&'a Object),
+    Array(&'a Array),
+    Function(&'a Function),
 }
 
+/// A value of one type under that type's name: the same sixteen bytes, so
+/// the way to an `Any` and back is a copy.
+///
+/// # Safety
+///
+/// The type is `repr(transparent)` over an `Any` whose type is `TYPE`.
+pub(in crate::vm) unsafe trait Typed: Sized {
+    const TYPE: Type;
+}
+
+/// A type that is the sixteen bytes of a value: `Any`, and a value of one
+/// type under that type's name. Only this crate implements it.
+///
+/// # Safety
+///
+/// The type is `repr(transparent)` over an `Any`.
+pub unsafe trait Shaped: Sized {}
+
+// SAFETY: it is the value.
+unsafe impl Shaped for Any {}
+
+// SAFETY: by the contract of `Typed`.
+unsafe impl<T: Typed> Shaped for T {}
+
 impl Clone for Any {
+    #[inline]
     fn clone(&self) -> Self {
         #[cfg(test)]
         inspection_test::record_clone();
-        match self {
-            Self::Nullish(v) => Self::Nullish(*v),
-            Self::Boolean(v) => Self::Boolean(*v),
-            Self::Number(v) => Self::Number(*v),
-            Self::String(v) => Self::String(v.clone()),
-            Self::BigInt(v) => Self::BigInt(v.clone()),
-            Self::Object(v) => Self::Object(v.clone()),
-            Self::Array(v) => Self::Array(v.clone()),
-            Self::Function(v) => Self::Function(v.clone()),
+        if self.0.is_dyn() {
+            // SAFETY: a counted value points at a live block.
+            unsafe { value::retain(self.0.ptr()) };
+        }
+        Self(self.0)
+    }
+}
+
+impl Drop for Any {
+    #[inline]
+    fn drop(&mut self) {
+        if self.0.is_dyn() {
+            // SAFETY: a counted value holds one reference to a live block,
+            // and gives it up here.
+            unsafe { release(self.0) };
         }
     }
 }
 
+/// Out of line: a value's last use is in thousands of places of compiled
+/// code, and each of them holds one test and this call.
+///
+/// # Safety
+///
+/// `v` is counted, and the caller gives up one reference to its block.
+#[inline(never)]
+unsafe fn release(v: Internal) {
+    // SAFETY: by the caller's contract, and a block nothing keeps is destroyed once.
+    unsafe {
+        if value::release(v.ptr()) {
+            storage::destroy(v);
+        }
+    }
+}
+
+impl ViewAny<'_> {
+    /// `===`. A number, a string and a bigint are equal by their value.
+    /// Every other value is equal to itself alone, and is the same sixteen
+    /// bytes wherever it is: `undefined`, `null` and a boolean have nothing
+    /// else, and an object, an array and a function are what they point at.
+    pub fn strict_eq(self, other: ViewAny<'_>) -> bool {
+        match (self.unpack_ref(), other.type_()) {
+            (Ref::Number(a), Type::Number) => f64::from(a) == f64::from_bits(other.0.bits()),
+            (Ref::String(a), Type::String) => Some(a) == other.typed_ref(),
+            (Ref::BigInt(a), Type::BigInt) => Some(a) == other.typed_ref(),
+            _ => self.0.same(other.0),
+        }
+    }
+
+    /// `!==`, the negation of [`strict_eq`](Self::strict_eq).
+    pub fn strict_ne(self, other: ViewAny<'_>) -> bool {
+        !self.strict_eq(other)
+    }
+}
+
+/// `==` on two values a caller holds is their `===`.
+impl PartialEq for Any {
+    #[inline]
+    fn eq(&self, other: &Self) -> bool {
+        self.view().strict_eq(other.view())
+    }
+}
+
 impl Any {
+    /// A value of these sixteen bytes.
+    ///
+    /// # Safety
+    ///
+    /// `v` is a valid value, and if it is counted the caller hands over one
+    /// reference to its block.
+    pub(in crate::vm) const unsafe fn from_internal(v: Internal) -> Self {
+        Self(v)
+    }
+
+    /// The value's sixteen bytes, which it goes on keeping.
+    pub(in crate::vm) const fn internal(&self) -> Internal {
+        self.0
+    }
+
+    /// The value's sixteen bytes and, if it is counted, its reference.
+    pub(in crate::vm) const fn into_internal(self) -> Internal {
+        let v = self.0;
+        core::mem::forget(self);
+        v
+    }
+
+    pub(in crate::vm) const fn type_(&self) -> Type {
+        self.0.type_()
+    }
+
+    /// A value of one type as an `Any`: a copy.
+    pub(in crate::vm) fn from_typed<T: Typed>(v: T) -> Self {
+        let v = core::mem::ManuallyDrop::new(v);
+        // SAFETY: `T` is transparent over an `Any`, and the read moves it out.
+        unsafe { core::ptr::read(core::ptr::from_ref(&*v).cast::<Any>()) }
+    }
+
+    /// The value under its type's name, or the value back if it is of
+    /// another type: a copy either way.
+    pub(in crate::vm) fn typed<T: Typed>(self) -> Result<T, Self> {
+        if self.type_() != T::TYPE {
+            return Err(self);
+        }
+        let v = core::mem::ManuallyDrop::new(self);
+        // SAFETY: `T` is transparent over an `Any` of this type, and the read moves it out.
+        Ok(unsafe { core::ptr::read(core::ptr::from_ref(&*v).cast::<T>()) })
+    }
+
+    /// The borrowed value under its type's name, if it is of that type.
+    pub(in crate::vm) fn typed_ref<T: Typed>(&self) -> Option<&T> {
+        // SAFETY: `T` is transparent over an `Any` of this type.
+        (self.type_() == T::TYPE).then(|| unsafe { &*core::ptr::from_ref(self).cast::<T>() })
+    }
+
+    /// The value under the name of the type it is known to be of: a copy.
+    /// Panics if it is of another type.
+    pub(in crate::vm) fn cast<T: Typed>(self) -> T {
+        self.typed()
+            .unwrap_or_else(|_| unreachable!("a value of another type"))
+    }
+
+    /// The value seen by its type.
+    #[inline]
+    pub fn unpack_ref(&self) -> Ref<'_> {
+        fn typed<T: Typed>(v: &Any) -> &T {
+            // SAFETY: the caller's arm names the type the value is of.
+            unsafe { &*core::ptr::from_ref(v).cast::<T>() }
+        }
+        match self.type_() {
+            Type::Undefined => Ref::Nullish(Nullish::Undefined),
+            Type::Null => Ref::Nullish(Nullish::Null),
+            Type::Boolean => Ref::Boolean(self.0.bits() != 0),
+            Type::Number => Ref::Number(Number::from_canonical_bits(self.0.bits())),
+            Type::String => Ref::String(typed(self)),
+            Type::BigInt => Ref::BigInt(typed(self)),
+            Type::Object => Ref::Object(typed(self)),
+            Type::Array => Ref::Array(typed(self)),
+            Type::Function => Ref::Function(typed(self)),
+        }
+    }
+
+    pub fn is_function(&self) -> bool {
+        self.type_() == Type::Function
+    }
+
+    pub fn is_array(&self) -> bool {
+        self.type_() == Type::Array
+    }
+
     /// `undefined`.
-    pub fn undefined() -> Self {
-        Self::Nullish(Nullish::Undefined)
+    pub const fn undefined() -> Self {
+        Self(Internal::scalar(Type::Undefined, 0))
     }
 
     /// Whether the value is `undefined` or `null`.
     pub fn is_nullish(&self) -> bool {
-        matches!(self, Self::Nullish(_))
+        matches!(self.type_(), Type::Undefined | Type::Null)
     }
 
     /// Whether the value is `undefined`.
     pub fn is_undefined(&self) -> bool {
-        matches!(self, Self::Nullish(Nullish::Undefined))
+        self.type_() == Type::Undefined
     }
 
     /// `None` for `undefined`, `Some(self)` for every other value, `null`
@@ -134,7 +306,7 @@ impl Any {
     /// then an exact integer conversion. This is an operator, not a value.
     /// <https://tc39.es/ecma262/#sec-bigint-constructor>
     pub fn bigint(self) -> Any {
-        if matches!(self, Self::Function(_)) {
+        if self.is_function() {
             // Function source cannot be a StringIntegerLiteral.
             crate::vm::throw(error::string_to_bigint());
         }
@@ -212,17 +384,17 @@ impl Any {
     fn own_entry(self, key: Self) -> Option<Self> {
         non_nullish_receiver(&self);
         let key = key.to_string();
-        match self {
-            Self::Object(o) => o.own_property(&key),
-            Self::Array(a) => a.entry(&key),
-            Self::String(s) => s.entry(&key),
+        match self.unpack_ref() {
+            Ref::Object(o) => o.own_property(&key),
+            Ref::Array(a) => a.entry(&key),
+            Ref::String(s) => s.entry(&key),
             _ => None,
         }
     }
 
     /// Same as `Number.isNaN` in ECMAScript.
     pub fn is_nan(&self) -> bool {
-        matches!(self, Self::Number(n) if n.is_nan())
+        matches!(self.unpack_ref(), Ref::Number(n) if n.is_nan())
     }
 
     pub fn to_string(self) -> String {
@@ -237,9 +409,12 @@ impl Any {
     /// through its elements alone, since it owns no `toString`, so a
     /// function inside one is skipped too: `[].join([f])` is `""`.
     pub fn to_string_unused(self) {
-        match self {
-            Self::Function(_) => (),
-            Self::Array(a) => a.into_iter().for_each(Self::to_string_unused),
+        match self.unpack_ref() {
+            Ref::Function(_) => (),
+            Ref::Array(_) => self
+                .cast::<Array>()
+                .into_iter()
+                .for_each(Self::to_string_unused),
             _ => {
                 self.to_string();
             }
@@ -247,7 +422,7 @@ impl Any {
     }
 
     pub fn to_number(self) -> Number {
-        if matches!(self, Self::Function(_)) {
+        if self.is_function() {
             // Function source produces NaN even when its text is unavailable.
             return Number::NAN;
         }
@@ -258,7 +433,7 @@ impl Any {
         // https://tc39.es/ecma262/#sec-tonumeric
         // A function's primitive, its text, is a string and not a bigint, so
         // its `ToNumber` answers without converting it.
-        if matches!(self, Self::Function(_)) {
+        if self.is_function() {
             return Numeric::Number(Number::NAN);
         }
         self.coerce(
@@ -269,26 +444,22 @@ impl Any {
 
     /// Convert primitive variants directly and consult ToPrimitive for containers.
     fn coerce<T>(self, hint: ToPrimitivePreferredType, convert: impl FnOnce(Primitive) -> T) -> T {
-        match self {
-            Self::Nullish(value) => convert(Primitive::Nullish(value)),
-            Self::Boolean(value) => convert(Primitive::Boolean(value)),
-            Self::Number(value) => convert(Primitive::Number(value)),
-            Self::String(value) => convert(Primitive::String(value)),
-            Self::BigInt(value) => convert(Primitive::BigInt(value)),
-            value => convert(value.to_primitive(Some(hint))),
-        }
+        convert(match Primitive::try_from(self) {
+            Ok(primitive) => primitive,
+            Err(value) => value.to_primitive(Some(hint)),
+        })
     }
 
     pub(crate) fn dispatch<T: Dispatch>(self, o: T) -> T::Result {
-        match self {
-            Self::Nullish(v) => o.nullish(v),
-            Self::Boolean(v) => o.bool(v),
-            Self::Number(v) => o.number(v),
-            Self::String(v) => o.string(v),
-            Self::BigInt(v) => o.bigint(v),
-            Self::Object(v) => o.object(v),
-            Self::Array(v) => o.array(v),
-            Self::Function(v) => o.function(v),
+        match self.unpack_ref() {
+            Ref::Nullish(v) => o.nullish(v),
+            Ref::Boolean(v) => o.bool(v),
+            Ref::Number(v) => o.number(v),
+            Ref::String(_) => o.string(self.cast()),
+            Ref::BigInt(_) => o.bigint(self.cast()),
+            Ref::Object(_) => o.object(self.cast()),
+            Ref::Array(_) => o.array(self.cast()),
+            Ref::Function(_) => o.function(self.cast()),
         }
     }
 }

@@ -28,7 +28,7 @@ pub use compare::{Case, check, same_content};
 use core::fmt::{self, Display, Formatter};
 use nanvm_lib::vm::String;
 
-use nanvm_lib::vm::{Any, Array, JsonError, Module, catch_throw, exports};
+use nanvm_lib::vm::{Any, Array, JsonError, Module, Ref, catch_throw, exports};
 
 /// What the harness does with the selected export.
 pub enum Action {
@@ -95,7 +95,7 @@ pub fn run(module: Module, export: &str, action: Action) -> Result<std::string::
         match action {
             Action::Read => value,
             Action::Call(args) => {
-                let Any::Function(function) = value else {
+                let Ref::Function(function) = value.unpack_ref() else {
                     return Err(RunError::NotCallable(value));
                 };
                 function.call(args)
@@ -110,7 +110,7 @@ pub fn run(module: Module, export: &str, action: Action) -> Result<std::string::
 #[cfg(test)]
 mod tests {
     use nanvm_lib::vm::{
-        Any, Array, Function, JsonError, Module, Nullish, Number, String, ToAny, ToArray,
+        Any, Array, Function, JsonError, Module, Nullish, Number, Ref, String, ToAny, ToArray,
         exports as exports_of,
     };
 
@@ -140,7 +140,8 @@ mod tests {
     fn default_export(module: Module) -> Any {
         exports_of(module)
             .to_any()
-            .dot(String::from_utf8("default").into())
+            .view()
+            .dot_key(String::from_utf8("default").into())
             .end()
     }
 
@@ -404,7 +405,7 @@ mod tests {
             "123456789012345678901234567890",
         ];
         for (i, text) in expected.into_iter().enumerate() {
-            let item = Any::dot(&list, Number::from(i as f64).to_any()).end();
+            let item = list.view().dot_key(Number::from(i as f64).to_any()).end();
             assert_eq!(item.to_string(), String::from_utf8(text));
         }
     }
@@ -415,8 +416,13 @@ mod tests {
     #[test]
     fn special_numbers() {
         let list = default_export(special_numbers::module);
-        let number = |i: usize| match Any::dot(&list, Number::from(i as f64).to_any()).end() {
-            Any::Number(n) => f64::from(n),
+        let number = |i: usize| match list
+            .view()
+            .dot_key(Number::from(i as f64).to_any())
+            .end()
+            .unpack_ref()
+        {
+            Ref::Number(n) => f64::from(n),
             _ => panic!("item {i} is not a number"),
         };
         assert_eq!(number(0).to_bits(), (-0.0_f64).to_bits());

@@ -6,8 +6,23 @@ fn function(module: Any) -> Function {
     Function::try_from(module).unwrap_or_else(|e| throw(e))
 }
 
+/// Calls `body` with the receiver before the arguments, each seen where
+/// the caller holds it. The slots of a short call are on the stack.
 fn call(body: &Function, receiver: Any, args: &[Any]) -> Any {
-    body.call_args(Values::Receiver(&receiver, args))
+    const SHORT: usize = 8;
+    if args.len() < SHORT {
+        let mut slots = [receiver.view(); SHORT];
+        for (slot, arg) in slots[1..].iter_mut().zip(args) {
+            *slot = arg.view();
+        }
+        body.call_args(Values::new(&slots[..=args.len()]))
+    } else {
+        let slots: Vec<_> = core::iter::once(&receiver)
+            .chain(args)
+            .map(Any::view)
+            .collect();
+        body.call_args(Values::new(&slots))
+    }
 }
 
 mod array_concat {

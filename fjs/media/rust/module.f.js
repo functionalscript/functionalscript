@@ -55,22 +55,31 @@ const unspellable = c =>
     c < ' ' || c === '\u007f' || (c >= '\u202a' && c <= '\u202e') || (c >= '\u2066' && c <= '\u2069')
 
 /**
- * One character of a Rust string literal: the five escapes Rust and
- * JavaScript spell alike, the `\u{…}` escape for what {@link unspellable}
- * names, and every other character as it stands, Rust source being UTF-8.
+ * One character of a Rust literal: the five escapes Rust and JavaScript
+ * spell alike, `escape` of its code unit for what {@link unspellable} names,
+ * and every other character as it stands, Rust source being UTF-8.
  *
- * @type {(c: string) => string}
+ * @type {(escape: (unit: number) => string) => (c: string) => string}
  */
-const character = c => {
+const spelled = escape => c => {
     switch (c) {
         case '\\': { return '\\\\' }
         case '"': { return '\\"' }
         case '\n': { return '\\n' }
         case '\r': { return '\\r' }
         case '\t': { return '\\t' }
-        default: { return unspellable(c) ? `\\u{${c.charCodeAt(0).toString(16)}}` : c }
+        default: { return unspellable(c) ? escape(c.charCodeAt(0)) : c }
     }
 }
+
+/** One character of a Rust string literal, with the `\u{…}` escape. */
+const character = spelled(unit => `\\u{${unit.toString(16)}}`)
+
+/**
+ * One character of a Rust byte string literal, which has no `\u{…}` escape:
+ * `\x` and two digits, for the controls an ASCII string can hold.
+ */
+const byte = spelled(unit => `\\x${unit < 0x10 ? '0' : ''}${unit.toString(16)}`)
 
 /**
  * A double-quoted Rust string literal, or the refusal of a string holding a
@@ -85,14 +94,14 @@ export const stringLiteral = v =>
     isWellFormed(v) ? ok(`"${[...v].map(character).join('')}"`) : error(v)
 
 /**
- * The Rust string literal of an ASCII string, or the refusal of a string
- * with a code unit of `0x80` or above: the spelling for a constant held
- * one byte per code unit.
+ * The Rust byte string literal of an ASCII string, `b"ab"`, or the refusal
+ * of a string with a code unit of `0x80` or above: the spelling of the bytes
+ * of a constant held one byte for each code unit.
  *
  * @type {(v: string) => Result<string, unknown>}
  */
-export const asciiLiteral = v =>
-    toArray(stringToList(v)).every(unit => unit < 0x80) ? stringLiteral(v) : error(v)
+export const asciiBytes = v =>
+    toArray(stringToList(v)).every(unit => unit < 0x80) ? ok(`b"${[...v].map(byte).join('')}"`) : error(v)
 
 const wordDigits = encodeScalar(16)
 

@@ -12,7 +12,7 @@
 use nanvm_effects_node::{Native, run};
 use nanvm_lib::common::sized_index::SizedIndex;
 use nanvm_lib::vm::{
-    Any, Function, Module, Nullish, String as VmString, ToAny, ToArray, catch_throw, exports,
+    Any, Function, Module, Nullish, Ref, String as VmString, ToAny, ToArray, catch_throw, exports,
     unstable::string_any,
 };
 use std::cell::RefCell;
@@ -54,22 +54,22 @@ pub fn call(entry: &Function, input: f64) -> Result<std::string::String, std::st
 /// `n`, an array and an object with their nesting and no spaces, a function
 /// as `(function)`, and anything else as `String(value)` spells it.
 pub fn spell(value: Any) -> std::string::String {
-    match value {
-        Any::Array(items) => {
-            let items: Vec<_> = items.into_iter().map(spell).collect();
+    match value.unpack_ref() {
+        Ref::Array(items) => {
+            let items: Vec<_> = items.clone().into_iter().map(spell).collect();
             format!("[{}]", items.join(","))
         }
-        Any::Object(object) => {
+        Ref::Object(object) => {
             let entries: Vec<_> = object
                 .own_entries()
                 .map(|(key, item)| format!("{}:{}", quote(key.to_any()), spell(item)))
                 .collect();
             format!("{{{}}}", entries.join(","))
         }
-        Any::String(_) => quote(value),
-        Any::BigInt(n) => format!("{n}n"),
-        Any::Function(_) => "(function)".into(),
-        Any::Nullish(Nullish::Undefined) => "undefined".into(),
+        Ref::String(_) => quote(value),
+        Ref::BigInt(n) => format!("{n}n"),
+        Ref::Function(_) => "(function)".into(),
+        Ref::Nullish(Nullish::Undefined) => "undefined".into(),
         _ => value.to_string().into(),
     }
 }
@@ -96,8 +96,8 @@ pub(crate) fn assert_call(entry: &Function, input: f64, expected: Result<&str, &
 /// `['error', value]` failed, as the JavaScript run reports it, and its
 /// result is the error.
 fn output(result: Any, stdout: Vec<u8>) -> Result<Vec<u8>, Any> {
-    match &result {
-        Any::Array(items)
+    match result.unpack_ref() {
+        Ref::Array(items)
             if !items.is_empty() && items.with_item(0, |tag| tag == &string_any("ok")) =>
         {
             Ok(stdout)

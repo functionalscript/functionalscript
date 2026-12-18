@@ -34,9 +34,7 @@
 //! receiver is consumed by the built-in and handed to nothing. Which
 //! built-ins the table answers is `nanvm/lib/todo/member-functions.md`.
 
-use std::borrow::Cow;
-
-use crate::vm::{Any, Index};
+use crate::vm::{Any, Index, ViewAny};
 
 pub(crate) mod member;
 mod method;
@@ -71,7 +69,7 @@ impl<K: PropertyKey> PropertyLambda<'_, K> {
 
     /// `a.b(...args)`. Resolve the member before forcing arguments, but
     /// check callability only after the arguments have been evaluated.
-    pub fn end_call(self, runtime: &Any, args: impl FnOnce() -> Any) -> Any {
+    pub fn end_call(self, runtime: ViewAny<'_>, args: impl FnOnce() -> Any) -> Any {
         self.0.is_nullish(runtime);
         self.0.call(runtime, args())
     }
@@ -83,8 +81,8 @@ impl<K: PropertyKey> PropertyLambda<'_, K> {
     }
 
     /// `a.b?.(...args)`, opening a region.
-    pub fn option_call(self, runtime: &Any, args: impl FnOnce() -> Any) -> OptionLambda {
-        OptionPropertyLambda(Some(self.0)).option_call(runtime, args)
+    pub fn option_call(self, runtime: ViewAny<'_>, args: impl FnOnce() -> Any) -> OptionLambda {
+        OptionPropertyLambda::open(Some(self.0)).option_call(runtime, args)
     }
 }
 
@@ -102,7 +100,7 @@ impl OptionLambda {
 
     /// `|()`: call the current value, inside the region.
     pub fn call(self, args: impl FnOnce() -> Any) -> OptionLambda {
-        OptionLambda(self.0.map(|v| v.call(args())))
+        OptionLambda(self.0.map(|v| v.view().call(args())))
     }
 
     pub fn known_dot(self, descriptor: &'static MemberFunction) -> KnownProperty {
@@ -110,7 +108,7 @@ impl OptionLambda {
     }
 
     /// `|.`: a property of the current value, inside the region.
-    pub fn dot(self, key: impl FnOnce() -> Any) -> OptionPropertyLambda<'static> {
+    pub fn dot_key(self, key: impl FnOnce() -> Any) -> OptionPropertyLambda<'static> {
         self.property(key)
     }
 
@@ -120,32 +118,69 @@ impl OptionLambda {
     }
 
     fn property<K: PropertyKey>(self, key: impl FnOnce() -> K) -> OptionPropertyLambda<'static, K> {
-        OptionPropertyLambda(self.0.map(|v| Member::new(Cow::Owned(v), key())))
+        match self.0 {
+            Some(v) => OptionPropertyLambda::of_kept(v, key),
+            None => OptionPropertyLambda::open(None),
+        }
     }
 }
 
 /// An open region with a receiver, as after `a?.b` or a `|.` step.
-/// As in [`OptionLambda`], `None` means the chain was skipped.
+/// As in [`OptionLambda`], no member means the chain was skipped.
+///
+/// The receiver of the member is seen where it lives. The caller holds the
+/// one the chain opened on. A value a step of the chain made has no other
+/// holder, so the chain keeps it here for as long as the member sees it.
 #[must_use]
-pub struct OptionPropertyLambda<'a, K = Any>(pub(crate) Option<Member<'a, K>>);
+pub struct OptionPropertyLambda<'a, K = Any> {
+    member: Option<Member<'a, K>>,
+    kept: Option<Any>,
+}
 
-impl<K: PropertyKey> OptionPropertyLambda<'_, K> {
+impl<'a, K: PropertyKey> OptionPropertyLambda<'a, K> {
+    /// A step on a receiver the caller holds, or a skipped chain.
+    pub(crate) fn open(member: Option<Member<'a, K>>) -> Self {
+        Self { member, kept: None }
+    }
+
+    /// A step on a value the chain made, which the chain keeps.
+    fn of_kept(receiver: Any, key: impl FnOnce() -> K) -> Self {
+        // SAFETY: the view is of what `receiver` points at, not of the
+        // variable, so it stays good as `receiver` moves into `kept`, and
+        // `kept` outlives the member: every exit drops it after the member.
+        let seen = unsafe { receiver.view().unbound() };
+        let key = key();
+        Self {
+            member: Some(Member::new(seen, key)),
+            kept: Some(receiver),
+        }
+    }
+
+    /// The exit `f` on the member, with the value the member sees kept until
+    /// the exit is done.
+    fn exit<R>(self, f: impl FnOnce(Option<Member<'a, K>>) -> R) -> R {
+        let Self { member, kept } = self;
+        let result = f(member);
+        drop(kept);
+        result
+    }
+
     /// No continuation: the region closes at `(a?.b)`.
     pub fn end(self) -> Any {
-        self.0.map_or_else(Any::undefined, Member::read)
+        self.exit(|m| m.map_or_else(Any::undefined, Member::read))
     }
 
     /// `a?.b(...args)`, the property called on its receiver.
-    pub fn call(self, runtime: &Any, args: impl FnOnce() -> Any) -> OptionLambda {
-        OptionLambda(self.0.map(|m| PropertyLambda(m).end_call(runtime, args)))
+    pub fn call(self, runtime: ViewAny<'_>, args: impl FnOnce() -> Any) -> OptionLambda {
+        self.exit(|m| OptionLambda(m.map(|m| PropertyLambda(m).end_call(runtime, args))))
     }
 
     pub fn known_dot(self, descriptor: &'static MemberFunction) -> KnownProperty {
-        KnownProperty(self.0.map(|m| descriptor.bind(m.read())))
+        self.exit(|m| KnownProperty(m.map(|m| descriptor.bind(m.read()))))
     }
 
     /// `a?.b.c`. Force a computed key before checking the new receiver.
-    pub fn dot(self, key: impl FnOnce() -> Any) -> OptionPropertyLambda<'static> {
+    pub fn dot_key(self, key: impl FnOnce() -> Any) -> OptionPropertyLambda<'static> {
         self.property(key)
     }
 
@@ -155,28 +190,33 @@ impl<K: PropertyKey> OptionPropertyLambda<'_, K> {
     }
 
     fn property<L: PropertyKey>(self, key: impl FnOnce() -> L) -> OptionPropertyLambda<'static, L> {
-        OptionPropertyLambda(self.0.map(|m| {
-            let key = key();
-            Member::new(Cow::Owned(m.read()), key)
-        }))
+        self.exit(|m| match m {
+            Some(m) => {
+                // The key is forced before the property is read.
+                let key = key();
+                OptionPropertyLambda::of_kept(m.read(), || key)
+            }
+            None => OptionPropertyLambda::open(None),
+        })
     }
 
     /// `a?.b?.(...args)`, with a second guard on the callee.
-    pub fn option_call(self, runtime: &Any, args: impl FnOnce() -> Any) -> OptionLambda {
-        OptionLambda(
-            self.0
-                .filter(|m| !m.is_nullish(runtime))
-                .map(|m| m.call(runtime, args())),
-        )
+    pub fn option_call(self, runtime: ViewAny<'_>, args: impl FnOnce() -> Any) -> OptionLambda {
+        self.exit(|m| {
+            OptionLambda(
+                m.filter(|m| !m.is_nullish(runtime))
+                    .map(|m| m.call(runtime, args())),
+            )
+        })
     }
 
     /// `(a?.b)(...args)`. The parentheses close the region first, so a
     /// skipped chain still evaluates arguments and then calls `undefined`.
-    pub fn end_call(self, runtime: &Any, args: impl FnOnce() -> Any) -> Any {
-        match self.0 {
+    pub fn end_call(self, runtime: ViewAny<'_>, args: impl FnOnce() -> Any) -> Any {
+        self.exit(|m| match m {
             Some(m) => PropertyLambda(m).end_call(runtime, args),
-            None => Any::undefined().call(args()),
-        }
+            None => Any::undefined().view().call(args()),
+        })
     }
 }
 
@@ -205,7 +245,9 @@ impl KnownProperty {
 #[cfg(test)]
 mod tests {
     use crate::vm::test::function::{identity, returns, rt};
-    use crate::vm::{Any, String, ToAny, ToArray, ToObject, error, test::assert_throws, throw};
+    use crate::vm::{
+        Any, Array, String, ToAny, ToArray, ToObject, error, test::assert_throws, throw,
+    };
 
     type Thunk = Box<dyn FnOnce() -> Any>;
 
@@ -213,17 +255,15 @@ mod tests {
     fn boom() -> Any {
         throw(String::from_utf8("boom").into())
     }
-    /// A fresh arguments array, for a chain whose answer is not the array.
+    /// A fresh arguments array.
     fn args() -> Any {
         [7.0.to_any()].to_array().to_any()
     }
-    /// Asserts that `chain`, handed a thunk over a fresh arguments array,
-    /// answers that very array: a call of `identity` reached its callee.
-    /// Arrays compare by identity, so the array is made once and cloned.
+    /// Asserts that `chain`, handed a thunk over an arguments array, answers
+    /// an array of its items: a call of `identity` reached its callee.
     fn answers_arguments(chain: impl FnOnce(Thunk) -> Any) {
-        let a = args();
-        let thunk = a.clone();
-        assert_eq!(chain(Box::new(|| thunk)), a);
+        let answer = Array::try_from(chain(Box::new(args))).unwrap();
+        assert_eq!(answer.as_slice(), [7.0.to_any()]);
     }
     /// `{ f: identity, n: 1, u: undefined }`
     fn object() -> Any {
@@ -246,11 +286,16 @@ mod tests {
     #[test]
     fn property_end() {
         assert_eq!(
-            object().dot(String::from_utf8("n").into()).end(),
+            object().view().dot_key(String::from_utf8("n").into()).end(),
             1.0.to_any()
         );
         assert_throws(
-            || Any::undefined().dot(String::from_utf8("n").into()).end(),
+            || {
+                Any::undefined()
+                    .view()
+                    .dot_key(String::from_utf8("n").into())
+                    .end()
+            },
             error::nullish_to_object(),
         );
     }
@@ -260,14 +305,16 @@ mod tests {
     fn property_end_call() {
         answers_arguments(|args| {
             object()
-                .dot(String::from_utf8("f").into())
-                .end_call(&rt(), args)
+                .view()
+                .dot_key(String::from_utf8("f").into())
+                .end_call(rt().view(), args)
         });
         assert_throws(
             || {
                 Any::undefined()
-                    .dot(String::from_utf8("f").into())
-                    .end_call(&rt(), boom)
+                    .view()
+                    .dot_key(String::from_utf8("f").into())
+                    .end_call(rt().view(), boom)
             },
             error::nullish_to_object(),
         );
@@ -280,16 +327,18 @@ mod tests {
         assert_throws(
             || {
                 object()
-                    .dot(String::from_utf8("n").into())
-                    .end_call(&rt(), boom)
+                    .view()
+                    .dot_key(String::from_utf8("n").into())
+                    .end_call(rt().view(), boom)
             },
             String::from_utf8("boom").into(),
         );
         assert_throws(
             || {
                 object()
-                    .dot(String::from_utf8("n").into())
-                    .end_call(&rt(), args)
+                    .view()
+                    .dot_key(String::from_utf8("n").into())
+                    .end_call(rt().view(), args)
             },
             error::unexpected_type(),
         );
@@ -300,22 +349,25 @@ mod tests {
     fn property_option_call() {
         answers_arguments(|args| {
             object()
-                .dot(String::from_utf8("f").into())
-                .option_call(&rt(), args)
+                .view()
+                .dot_key(String::from_utf8("f").into())
+                .option_call(rt().view(), args)
                 .end()
         });
         assert_eq!(
             object()
-                .dot(String::from_utf8("u").into())
-                .option_call(&rt(), boom)
+                .view()
+                .dot_key(String::from_utf8("u").into())
+                .option_call(rt().view(), boom)
                 .end(),
             Any::undefined()
         );
         assert_throws(
             || {
                 object()
-                    .dot(String::from_utf8("n").into())
-                    .option_call(&rt(), boom)
+                    .view()
+                    .dot_key(String::from_utf8("n").into())
+                    .option_call(rt().view(), boom)
                     .end()
             },
             String::from_utf8("boom").into(),
@@ -323,8 +375,9 @@ mod tests {
         assert_throws(
             || {
                 Any::undefined()
-                    .dot(String::from_utf8("f").into())
-                    .option_call(&rt(), boom)
+                    .view()
+                    .dot_key(String::from_utf8("f").into())
+                    .option_call(rt().view(), boom)
                     .end()
             },
             error::nullish_to_object(),
@@ -338,15 +391,15 @@ mod tests {
     #[test]
     fn option_steps_live() {
         assert_eq!(
-            identity().option_call(args).dot(key("length")).end(),
+            identity().option_call(args).dot_key(key("length")).end(),
             1.0.to_any()
         );
         let returns_object: Any = returns(object());
         answers_arguments(|args| {
             returns_object
                 .option_call(|| [].to_array().to_any())
-                .dot(key("f"))
-                .call(&rt(), args)
+                .dot_key(key("f"))
+                .call(rt().view(), args)
                 .end()
         });
     }
@@ -358,9 +411,9 @@ mod tests {
         assert_eq!(
             Any::undefined()
                 .option_call(boom)
-                .dot(boom)
-                .call(&rt(), boom)
-                .dot(boom)
+                .dot_key(boom)
+                .call(rt().view(), boom)
+                .dot_key(boom)
                 .end(),
             Any::undefined()
         );
@@ -373,8 +426,8 @@ mod tests {
             || {
                 identity()
                     .option_call(boom)
-                    .dot(key("x"))
-                    .call(&rt(), args)
+                    .dot_key(key("x"))
+                    .call(rt().view(), args)
                     .end()
             },
             String::from_utf8("boom").into(),
@@ -387,16 +440,36 @@ mod tests {
     /// non-terminal steps on a live chain.
     #[test]
     fn option_property_steps_live() {
-        answers_arguments(|args| object().option_dot(key("f")).call(&rt(), args).end());
+        answers_arguments(|args| {
+            object()
+                .view()
+                .option_dot_key(key("f"))
+                .call(rt().view(), args)
+                .end()
+        });
         assert_eq!(
-            object().option_dot(key("n")).dot(key("x")).end(),
+            object()
+                .view()
+                .option_dot_key(key("n"))
+                .dot_key(key("x"))
+                .end(),
             Any::undefined()
         );
         assert_eq!(
-            object().option_dot(key("u")).option_call(&rt(), boom).end(),
+            object()
+                .view()
+                .option_dot_key(key("u"))
+                .option_call(rt().view(), boom)
+                .end(),
             Any::undefined()
         );
-        answers_arguments(|args| object().option_dot(key("f")).option_call(&rt(), args).end());
+        answers_arguments(|args| {
+            object()
+                .view()
+                .option_dot_key(key("f"))
+                .option_call(rt().view(), args)
+                .end()
+        });
     }
 
     /// `a?.b.c(...d).e?.(...f)` on a nullish `a`: one region, everything
@@ -405,11 +478,12 @@ mod tests {
     fn option_property_steps_skipped() {
         assert_eq!(
             Any::undefined()
-                .option_dot(boom)
-                .dot(boom)
-                .call(&rt(), boom)
-                .dot(boom)
-                .option_call(&rt(), boom)
+                .view()
+                .option_dot_key(boom)
+                .dot_key(boom)
+                .call(rt().view(), boom)
+                .dot_key(boom)
+                .option_call(rt().view(), boom)
                 .end(),
             Any::undefined()
         );
@@ -428,11 +502,17 @@ mod tests {
             String::from_utf8("boom").into(),
         );
         assert_throws(
-            || returns_undefined.option_call(args).dot(boom).end(),
+            || returns_undefined.option_call(args).dot_key(boom).end(),
             String::from_utf8("boom").into(),
         );
         assert_throws(
-            || object().option_dot(key("u")).call(&rt(), boom).end(),
+            || {
+                object()
+                    .view()
+                    .option_dot_key(key("u"))
+                    .call(rt().view(), boom)
+                    .end()
+            },
             String::from_utf8("boom").into(),
         );
     }
@@ -442,11 +522,17 @@ mod tests {
     #[test]
     fn option_property_dot_forces_key_before_read() {
         assert_throws(
-            || object().option_dot(key("u")).dot(boom).end(),
+            || object().view().option_dot_key(key("u")).dot_key(boom).end(),
             String::from_utf8("boom").into(),
         );
         assert_throws(
-            || object().option_dot(key("u")).dot(key("x")).end(),
+            || {
+                object()
+                    .view()
+                    .option_dot_key(key("u"))
+                    .dot_key(key("x"))
+                    .end()
+            },
             error::nullish_to_object(),
         );
     }
@@ -457,13 +543,28 @@ mod tests {
     /// specification's reading.
     #[test]
     fn option_property_end_call() {
-        answers_arguments(|args| object().option_dot(key("f")).end_call(&rt(), args));
+        answers_arguments(|args| {
+            object()
+                .view()
+                .option_dot_key(key("f"))
+                .end_call(rt().view(), args)
+        });
         assert_throws(
-            || Any::undefined().option_dot(boom).end_call(&rt(), boom),
+            || {
+                Any::undefined()
+                    .view()
+                    .option_dot_key(boom)
+                    .end_call(rt().view(), boom)
+            },
             String::from_utf8("boom").into(),
         );
         assert_throws(
-            || Any::undefined().option_dot(boom).end_call(&rt(), args),
+            || {
+                Any::undefined()
+                    .view()
+                    .option_dot_key(boom)
+                    .end_call(rt().view(), args)
+            },
             error::unexpected_type(),
         );
     }
@@ -474,8 +575,9 @@ mod tests {
         assert_throws(
             || {
                 object()
-                    .option_dot(boom)
-                    .end_call(&rt(), || panic!("arguments must be skipped"))
+                    .view()
+                    .option_dot_key(boom)
+                    .end_call(rt().view(), || panic!("arguments must be skipped"))
             },
             String::from_utf8("boom").into(),
         );

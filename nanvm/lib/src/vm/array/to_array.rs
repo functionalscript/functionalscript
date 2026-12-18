@@ -6,7 +6,7 @@ pub trait ToArray {
     where
         Self: Sized + IntoIterator<Item = Any>,
     {
-        Array(crate::vm::storage::Array::Owned(self.into_iter().collect()))
+        Array(crate::vm::storage::Array::from_items(self))
     }
 }
 
