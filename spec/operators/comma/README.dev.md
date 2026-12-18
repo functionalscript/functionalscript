@@ -14,7 +14,8 @@ returned or threw.
 
 ### Links
 
-- The EDAG linking and the refused commas without parentheses moved with their text, to the [discarded operands](./discarded-operands/README.dev.md) and [placement](./placement/README.dev.md) pages.
+- The EDAG linking is in [`fjs/compiler/edag`](../../../fjs/compiler/edag/module.f.js).
+- The refused commas without parentheses are in [refused constructs](../../todo/refused-constructs.md).
 
 ### Approval
 
