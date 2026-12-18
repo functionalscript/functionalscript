@@ -112,6 +112,9 @@ const fdlibmLog2 = [[5e-324, -1074], [1e-323, -1073], [1.5e-323, -1072.415037499
 /** That two numbers are the same, `NaN` and the sign of `0` too. @type {(x: number, y: number, name: string) => void} */
 const sameBits = (x, y, name) => assert(Object.is(x, y), name)
 
+/** Each argument as passed: the own member a method's call of an object reaches. @type {(...xs: readonly unknown[]) => unknown} */
+const all = (...xs) => xs
+
 export const proof = {
     // Math.log2's contract is fdlibm's log2 (FreeBSD e_log2.c), bit for bit: what Node 26 (V8 14.6) answers. Other
     // engines, and newer V8 (LLVM libc, correctly rounded), may answer another last bit, so the proof checks the
@@ -452,8 +455,6 @@ export const proof = {
             assertStructurallySame(withMethod(r, xs), r.with(Number(xs[0]), xs[1]))
         }
         // an object's own member is called, with the arguments as passed
-        /** @type {(...xs: readonly unknown[]) => unknown} */
-        const all = (...xs) => xs
         const own = /** @type {const} */ ({
             includes: all, indexOf: all, lastIndexOf: all, slice: all, concat: all, join: all, flat: all, with: all, toReversed: all, toSpliced: all,
             charAt: all, codePointAt: all, substring: all, startsWith: all, endsWith: all,
