@@ -18,7 +18,7 @@ const self = name => constant('self', name)
 /** A module over L0 of constants and functions, which exports none. @type {(cs: NonNullable<Module['constants']>, fs?: Module['functions']) => Module} */
 const withConstants = (cs, fs = []) => ({ imports: l0, constants: cs, functions: fs, exports: [] })
 
-export const proof = {
+export const proof = /** @type {const} */ ({
     guarded: () => {
         // A guarded constant may be read before `init` evaluates it, since the read traps: the order that an
         // unresolved code value refuses passes once `k` is guarded, and `lateConstants` names `k` as the one to guard.
@@ -38,4 +38,4 @@ export const proof = {
         assertEq(lateConstants(withConstants([['j', { type: f64, value: one_ }]])).join(), 'ok,')
         assertEq(lateConstants(withConstants([['j', { type: f64, value: one_ }], ['j', { type: f64, value: one_ }]])).join(), 'error,two constants are named j')
     },
-}
+})
