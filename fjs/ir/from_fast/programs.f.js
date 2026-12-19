@@ -145,10 +145,10 @@ export const grown = (a, b) => {
     return s
 }
 
-/** @type {(x: any) => any} */
+/** One, where `x` is not `undefined`. @type {(x: any) => number} */
 const needed = x => {
     if (x === undefined) { throw 'needed' }
-    return x
+    return 1
 }
 
 /**
@@ -158,8 +158,8 @@ const needed = x => {
  * @type {(a: any, k: any) => any}
  */
 const heldLoop = (a, k) => {
-    const t = [a]
-    return k === 0 ? t : heldLoop([a, k], k - (needed(a) === undefined ? 0 : 1))
+    const t = /** @type {const} */ ([a])
+    return k === 0 ? t : heldLoop([a, k], k - needed(a))
 }
 
 /** @type {(a: any) => any} */
