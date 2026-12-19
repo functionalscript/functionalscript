@@ -150,6 +150,23 @@ is refused where a field is an integer range. Two records of the same keys
 in another order are of two types, which no one type holds, so
 `c ? { x: a, y: 1 } : { y: 1, x: a }` is refused.
 
+In a program, [D1](./d1/module.f.js) decides first, over the program's
+FAST and before any function is lowered, which object literals need to be
+objects: one that reaches where a value of `any` is needed (an array, a
+call that is not inlined, a result, a comparison of identity, a spread, a
+throw), that joins another of another shape, or that a field of such an
+object holds. It reads each function that the lowering inlines once per
+call (call strings of depth 1), as the lowering makes the literal once per
+call. A literal that it decides is an object, and whose fields box, is
+the object where it stands, once each time it is evaluated; the others are
+what the rules above make of them, which may still make an object (a
+closure's frame, a loop's parameter of `any`). D1 only adds objects. A
+literal that D1 did not see is an object, and so is every literal where
+its solver runs past its budget. `runtime.d1` sets the depth and the
+budget, or is `false` for the rules alone; the lowering answers what D1
+counted (`lowerMade`'s `d1`). [`identity.f.js`](./identity.f.js) holds
+its witnesses, which the host proof runs as WASM against JavaScript.
+
 ## Loops, and functions inside functions
 
 Normalized FAST makes a function of each loop of the source and calls it
