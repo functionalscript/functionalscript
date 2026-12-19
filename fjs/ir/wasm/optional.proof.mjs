@@ -3,7 +3,6 @@
  * The provider consumes even the empty carrier. Only a present handle
  * releases a resource. A named match arm borrows the narrowed handle.
  *
- * @module
  * @import { Module } from '../types.ts'
  */
 
@@ -53,41 +52,51 @@ const client = {
 
 /** A fresh external ledger for each run. @param {WebAssembly.Module} binary */
 const instance = binary => {
-    /** @type {string[]} */
-    const events = []
-    let live = false
-    const provider = {
+    // Observe the provider through real host memory. Bytes 0 and 1 hold
+    // the live flag and trace length. The remaining bytes hold event IDs.
+    const ledger = new DataView(new WebAssembly.Memory({ initial: 1 }).buffer)
+    const live = () => ledger.getUint8(0) !== 0
+    const names = /** @type {const} */ (['open', 'peek', 'finish', 'close'])
+    /** @param {typeof names[number]} event */
+    const record = event => {
+        const size = ledger.getUint8(1)
+        assert(size < 4)
+        ledger.setUint8(2 + size, names.indexOf(event))
+        ledger.setUint8(1, size + 1)
+    }
+    const events = () => Array.from({ length: ledger.getUint8(1) }, (_, i) => names[ledger.getUint8(2 + i)])
+    const provider = /** @type {const} */ ({
         /** @param {bigint} h */
         kind: h => Number(h),
         empty: () => 0n,
         open: () => {
-            assert(!live)
-            live = true
-            events.push('open')
+            assert(!live())
+            ledger.setUint8(0, 1)
+            record('open')
             return 1n
         },
         /** @param {bigint} h */
         peek: h => {
-            assert(live && h === 1n)
-            events.push('peek')
+            assert(live() && h === 1n)
+            record('peek')
             return 42
         },
         /** @param {bigint} h */
         finish: h => {
-            events.push('finish')
+            record('finish')
             if (h === 0n) { return }
-            assert(live && h === 1n)
-            live = false
-            events.push('close')
+            assert(live() && h === 1n)
+            ledger.setUint8(0, 0)
+            record('close')
         },
-    }
+    })
     const { exports } = new WebAssembly.Instance(binary, { 'test:handle': {
         ...provider, table: new WebAssembly.Table({ initial: 2, element: 'anyfunc' }), table_base: 1,
     } })
-    return { exports, events, live: () => live }
+    return { exports, events, live }
 }
 
-export const proof = {
+export const proof = /** @type {const} */ ({
     optional: () => {
         const inlined = assertOk(inline(client))
         assert(!inlined.functions.some(([k]) => k === 'choose'))
@@ -98,7 +107,7 @@ export const proof = {
                     const { exports: { run }, events, live } = instance(binary)
                     assert(typeof run === 'function')
                     assert(run(present, turns) === (present ? 42 : 0))
-                    assertStructurallySame(events, present ? ['open', 'peek', 'finish', 'close'] : ['finish'])
+                    assertStructurallySame(events(), present ? ['open', 'peek', 'finish', 'close'] : ['finish'])
                     assert(!live())
                 }
             }
@@ -108,9 +117,9 @@ export const proof = {
                 const stop = exports[name]
                 assert(typeof stop === 'function')
                 assert(thrown(() => stop()) instanceof WebAssembly.RuntimeError)
-                assertStructurallySame(events, ['open'])
+                assertStructurallySame(events(), ['open'])
                 assert(live())
             }
         }
     },
-}
+})
