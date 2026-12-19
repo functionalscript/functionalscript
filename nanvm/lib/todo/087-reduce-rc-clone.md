@@ -59,6 +59,8 @@ performance claims.
       `member_present` take `&self`, a property step holds a borrowed
       receiver until a later step of its chain makes one, and the Rust
       serializer writes the receiver of a `.` or a `?.` as a borrow.
+- [ ] Lend array elements, the index and the receiver to iteration and fold
+      callbacks. Sort views of the elements and keep each output value once.
 - [ ] A known member call borrows its receiver. `known_dot` binds the
       receiver's payload to a member function that takes it owned.
 - [x] `||` and `&&` test the operand they hold. Each tested a copy of it
