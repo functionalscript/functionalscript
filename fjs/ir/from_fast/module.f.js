@@ -1996,7 +1996,11 @@ const lowerAvoiding = (signatures, runtime, avoided) => ({ statements, exit }, i
         const key = withoutBracketBody(refusal).split(':')[0]
         const again = () => lowerAvoiding(signatures, runtime, [...avoided, key])({ statements, exit }, imports)
         if (outlines.some(([k]) => k === key)) { return again() }
-        return represented !== null && !avoided.includes(key) && ([...lowered, ...helpers].some(([k]) => k === key) || closures.some(([, c]) => c.code === key)) ? again() : otherwise()
+        if (represented === null || avoided.includes(key) || !([...lowered, ...helpers].some(([k]) => k === key) || closures.some(([, c]) => c.code === key))) { return otherwise() }
+        // A refusal without D1 too names both, D1's first.
+        const second = again()
+        const first = withoutBracketBody(refusal)
+        return second[0] === 'ok' || second[1] === first ? second : error(`${first}; without D1: ${second[1]}`)
     }
     /** A function that an earlier lowering made, where `reuse` keeps it, else lowered again. @type {(name: string, again: () => Result<readonly [string, Fn], string>) => Result<readonly [string, Fn], string>} */
     const reused = (name, again) => {
