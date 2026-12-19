@@ -381,7 +381,7 @@ export const thrown = f => {
  *
  * @type {(memory: WebAssembly.Memory, ops: readonly string[]) => readonly string[]}
  */
-const logOf = (memory, ops) => {
+export const logOf = (memory, ops) => {
     const view = new DataView(memory.buffer)
     return Array.from({ length: Number(view.getBigUint64(16, true)) }, (_, k) => view.getBigUint64(24 + 8 * k, true))
         .map(e => `${ops[Number(e & 0xFFn) - 1]} ${e >> 8n}`)
@@ -391,7 +391,7 @@ const logOf = (memory, ops) => {
  * Raw operations stay internal. Only close consumes the token.
  * @type {Module}
  */
-const definingLedger = {
+export const definingLedger = {
     ...ledger,
     defines: { name: 'Token', types: token[1].types },
     functions: [
