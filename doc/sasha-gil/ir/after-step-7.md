@@ -6,13 +6,112 @@ This prompt says where the no-Rust IR runtime stands on 2026-12-12, which work
 is already taken, which work streams come next, and how to avoid colliding
 with each other. Read it fully before you pick anything.
 
-**Last updated: 2026-12-12.** Two kinds of content live here. §2 is a dated
+**Last updated: 2026-12-18.** Read the [current priorities](#current-priorities-2026-12-18) first; the older snapshot and first allocation are historical. Two kinds of content live here. §2 is a dated
 snapshot: PR states and timings in it are true as of its date, not now, so
 check GitHub before relying on them. The rest (rules, boundary, streams,
-decisions) is the living plan. Whoever lands a milestone (a stream step, a
-merged stack, a decision of Sasha's) or hands a task off updates §2's
-snapshot and date, the task owners in §4, and this line, in the same PR as
-the milestone or in a docs-only PR right after it.
+decisions) is the living plan. Whoever lands a milestone (a stream step, a merged stack, a decision of
+Sasha's) or hands a task off updates the current priorities, ownership and
+this date in the same PR as the milestone or in a docs-only PR right after
+it. Preserve the dated §2 snapshot and original §4 allocation as history.
+
+## Current priorities (2026-12-18)
+
+Sasha has prioritized reuse of Sergey's common FJS runtime and member
+implementations. The earlier S-streams, B/C and V-experiments below are
+retained as historical direction and task history, not a second queue.
+The current ordering and ownership below supersede the dated snapshot
+and first allocation where they conflict. Check PR state on GitHub
+before acting.
+
+### Baseline and immediate gate
+
+- No-Rust *runtime* milestone reached, including S3 host lifetime,
+  admission, state and test-host split (#4688, #4689, #4691, #4694).
+  The runtime, compiler-through-WASM and self-hosting are separate
+  milestones; see [no-rust.md](./no-rust.md). Keep NaNVM/Rust products
+  independent, not dependencies of IR execution.
+- The compiler track has separately demonstrated lowering, emission
+  and engine compilation; the reported full compiler run reached init
+  but threw on missing members. Do not claim successful full execution
+  or self-hosting yet. Keep input, head, engine and phase timings for
+  each run; report check, emit, validation, compile, instantiate/init,
+  execute, output equivalence and subsequent-generation evidence
+  separately.
+- Claude maintains the compiler PRs. At the main snapshot
+  `2984f8486e`, #4742/#4743/#4744 and their earlier prerequisites
+  are merged. #4746 (D1) is still open, as are the remaining member
+  stack #4763/#4753/#4754/#4747. No D1 activation/merge without Sasha;
+  do not re-open its precision design solely because most literals are
+  objects. Use a self-compilation profile before tuning it.
+- Codex owns R2 (#4760, draft) and then the approved R3 work, not the
+  compiler stack. The R2 implementation was locally tested according
+  to Codex's report; the published claim is not that implementation.
+  Open PR maintenance comes before starting another step, including
+  review bodies and actual thread status, per [SESSION](../../SESSION.md).
+  One writer per branch; no blind CI reruns or unnecessary restacks.
+
+### Sequence of engineering work
+
+| Priority / gate | Work | Owner or proposed allocation |
+| --- | --- | --- |
+| Now | Finish current self-compilation blockers and maintain the open stack; smallest correct generic paths, preserve existing witnesses | Claude |
+| Now | Publish and validate R2, then investigate optional linear ownership (R3) with accepted/refused witnesses; no new resource syntax without decision | Codex |
+| Now, independent | Inventory common runtime/L1 overlap and exact dependencies; plan first unchanged-source lowering witnesses | ChatGPT (design); execution handoff after coordination |
+| Now, independent | Refusal inventory and explicit generic-versus-specialized obligations on the compiler fragment; begin with concrete existing witnesses | ChatGPT |
+| After working compiler baseline and overlapping stack stabilization | Compile existing common runtime/members through IR and remove duplicated semantics one family at a time | allocate with Sergey, Claude and Codex |
+| As required by concrete reuse witnesses | Reuse generic composition machinery; independently prove interface and init/ownership obligations | ChatGPT design; separate implementation claim |
+| After stable measurements | Tune D1 precision, local scope preparation, linking/code size, runtime hot paths | choose measured lever with Sasha |
+
+The [reuse task](../../../fjs/todo/reuse-common-runtime-in-ir.md) is the
+next high-priority architectural milestone, not permission to rewrite
+the current stack. A file-size split, if immediately necessary for
+compiler progress, must preserve behavior and not establish another
+permanent L1-only linker or a second semantic body unnecessarily.
+Discuss the plan with Sergey; no conclusion about his approval before
+he answers. Do not mechanically rename L0/L1/L2.
+
+### Integration of existing directions
+
+- **Generic lowering and verification:** adopt the existing spec as
+  authority (including failure equivalence and declared identity and
+  function-text profiles). Inventory refusal by construct and stage:
+  outside fragment, missing implementation, conservative guard, resource
+  limit or invariant defect. A supported operation must not merely move
+  refusal into initialization or execution. Generic and specialized
+  paths are tested separately. Shared operations give a reference for
+  later translation validation; mechanized compiler proof waits for
+  the stable stage identified in [formal-verification.md](./formal-verification.md).
+  No new proof tool, annotation syntax or CI gate approved here.
+- **Modularity and providers (B, S6, V3):** reuse motivates a genuine
+  linker/interface consumer. Preserve separate identities, representation
+  validity, private construction authority and resource obligations.
+  An interface signature alone is not representation compatibility.
+  The existing [composition boundaries](../../../fjs/ir/todo/composition-boundaries.md),
+  [runtime composition](../../../fjs/ir/todo/runtime-composition.md) and
+  [abstract construction](../../../fjs/ir/todo/abstract-value-construction.md)
+  issues own generic mechanisms; the reuse task owns FJS integration.
+  No production Any migration or weakened provenance checks.
+- **Resource generalization (C, V4/V5):** R2/R3 are independent witnesses
+  against FJS-specific assumptions in IR composition and ownership.
+  Finish these even if the FJS semantic path works. Use concrete
+  limitations to decide future typed storage, recovery and traversal
+  contracts; not a general resource/GC redesign now.
+- **No-Rust cleanup and performance:** preserve S3 read/take and recovery
+  invariants. N2/N3 (obsolete NaNVM builders/tags) wait for the compiler
+  path; trap text remains an independent candidate. Tuples in L1,
+  S4 hot-path measurements and other S8 hygiene are not abandoned:
+  prefer changes needed by the shared-source witness or measured
+  workload; defer unrelated edits to avoid colliding with the compiler.
+- **Milestone evidence:** acceptance of a generic shared-runtime path
+  is separate from a successful current self-hosting run, and from
+  separate compilation of arbitrary modules. Maintain both baseline
+  and subsequent self-compilation evidence. No claim of bit-identical
+  compiler binaries follows merely from matching program results.
+
+The owner approved the priority, not a specific new abstraction, name,
+directory, linking API, or migration patch. Each outcome requiring a
+choice goes back to Sasha under SESSION. Preserve existing TODOs and
+avoid parallel claims.
 
 ## 1. Ground rules for coordination
 
