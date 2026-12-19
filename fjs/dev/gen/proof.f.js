@@ -23,6 +23,7 @@ import { main as fixtures, modulesPath } from '../../nanvm/harness/module.f.js'
 import { main as demos, samples } from '../../nanvm/demos/module.f.js'
 import { main as fjsrs, output as fjsrsOutput } from '../../nanvm/fjsrs/build/module.f.js'
 import { main as cloudflare } from '../../website/cloudflare/module.f.js'
+import { main as caseTables } from '../../wasm/runtime/l1/case/ucd/module.f.js'
 import { tryStringify } from '../../media/datajs/serializer/module.f.js'
 import { utf8 } from '../../text/module.f.js'
 import { asNominal } from '../../types/nominal/module.f.js'
@@ -109,16 +110,27 @@ const root = {
             },
             'fjsrs': { 'module.f.js': [utf8('export const main = () => 0;')] },
         },
+        'wasm': { 'runtime': { 'l1': { 'case': { 'ucd': {
+            'UnicodeData.txt': [utf8('0041;A;Lu;0;L;;;;;N;;;;0061;\n0061;a;Ll;0;L;;;;;N;;;0041;;0041\n')],
+            'SpecialCasing.txt': [utf8('# SpecialCasing-17.0.0.txt\n00DF; 00DF; 0053 0073; 0053 0053;\n')],
+            'DerivedCoreProperties.txt': [utf8('0041..005A ; Cased\n0027 ; Case_Ignorable\n')],
+        } } } } },
     },
 }
 
 /** A program that logs `s` and exits `0`. @type {(s: string) => NodeProgram} */
 const says = s => () => exitStep(log(s))
 
+/** The entry `name` of the virtual directory `dir`, which must hold it. @type {(dir: unknown, name: string) => unknown} */
+const sub = (dir, name) => {
+    assert(typeof dir === 'object' && dir !== null && !(dir instanceof Array) && hasEntry(dir, name), name)
+    return entry(dir, name)
+}
+
 export const proof = {
     // Source regeneration has a stable order; dependency updates are separate.
     generators: () => {
-        assertEq(generators.length, 8)
+        assertEq(generators.length, 9)
         assert(generators[0] === clean)
         assert(generators[1] === ci)
         assert(generators[2] === rustTests)
@@ -127,6 +139,7 @@ export const proof = {
         assert(generators[5] === demos)
         assert(generators[6] === fjsrs)
         assert(generators[7] === cloudflare)
+        assert(generators[8] === caseTables)
     },
     sequence: {
         allSucceed: () => {
@@ -168,6 +181,9 @@ export const proof = {
             const source = executable['src']
             assert(typeof source === 'object' && !(source instanceof Array))
             assert(hasEntry(source, 'gen.program.rs'), fjsrsOutput)
+            const cases = ['fjs', 'wasm', 'runtime', 'l1', 'case'].reduce(sub, /** @type {unknown} */ (state.root))
+            assert(typeof cases === 'object' && cases !== null && !(cases instanceof Array))
+            assert(hasEntry(cases, 'gen.module.f.js'))
         },
         // A generator that fails stops the regeneration there: the Rust
         // writer cannot compile the runtime from an empty filesystem, and

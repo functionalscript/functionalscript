@@ -63,8 +63,8 @@ import { assert, assertEq, assertOk, assertStructurallySame } from '../../assert
 import {
     add, at as l1At, bigInt, bitwiseAnd, bitwiseNot, bitwiseOr, bitwiseXor, shiftLeft, unsignedShiftRight, call as l1Call, charCodeAt, entry as l1Entry, every, filter, hasEntry as l1HasEntry,
     mapMethod, flatMapMethod, someMethod, findMethod, findIndexMethod, findLastMethod, findLastIndexMethod, reduceMethod, reduceRightMethod,
-    includesMethod, indexOfMethod, lastIndexOfMethod, sliceMethod, concatMethod, joinMethod, flatMethod, withMethod, toReversedMethod, toSplicedMethod, charAtMethod, codePointAtMethod, substringMethod, startsWithMethod, endsWithMethod,
-    replaceMethod, replaceAllMethod, splitMethod, repeatMethod, padStartMethod, padEndMethod, trimMethod, trimStartMethod, trimEndMethod, isWellFormedMethod, toWellFormedMethod,
+    includesMethod, indexOfMethod, lastIndexOfMethod, sliceMethod, concatMethod, joinMethod, flatMethod, withMethod, toReversedMethod, toSplicedMethod, charAtMethod, codePointAtMethod, substringMethod, startsWithMethod, endsWithMethod, toSortedMethod,
+    replaceMethod, replaceAllMethod, splitMethod, repeatMethod, padStartMethod, padEndMethod, trimMethod, trimStartMethod, trimEndMethod, isWellFormedMethod, toWellFormedMethod, toUpperCaseMethod, toLowerCaseMethod, toFixedMethod, toExponentialMethod, toPrecisionMethod, toStringMethod,
     inOperator, refMapRead, refMapWrite, requireObjectCoercible,
     objectKeys, objectValues, objectEntries, objectFromEntries, objectIs, numberIsFinite, numberIsNaN, numberIsInteger,
     numberIsSafeInteger, mathAbs, mathClz32, mathImul, mathLog2, mathSqrt, mathTrunc, mathFloor, mathCeil, mathMax, mathMin, fromCharCode, tryFold, toIntegerOrInfinity, divide, functionText, get as l1GetFn, greaterThan, greaterThanOrEqual, lessThan, lessThanOrEqual,
@@ -1842,8 +1842,8 @@ export const proof = {
             every: boxed(every),
             filter: boxed(filter),
             ...Object.fromEntries(/** @type {const} */ ([mapMethod, flatMapMethod, someMethod, findMethod, findIndexMethod, findLastMethod, findLastIndexMethod, reduceMethod, reduceRightMethod,
-                includesMethod, indexOfMethod, lastIndexOfMethod, sliceMethod, concatMethod, joinMethod, flatMethod, withMethod, toReversedMethod, toSplicedMethod, charAtMethod, codePointAtMethod, substringMethod, startsWithMethod, endsWithMethod,
-                replaceMethod, replaceAllMethod, splitMethod, repeatMethod, padStartMethod, padEndMethod, trimMethod, trimStartMethod, trimEndMethod, isWellFormedMethod, toWellFormedMethod]).map(m => [m.name, boxed(m)])),
+                includesMethod, indexOfMethod, lastIndexOfMethod, sliceMethod, concatMethod, joinMethod, flatMethod, withMethod, toReversedMethod, toSplicedMethod, charAtMethod, codePointAtMethod, substringMethod, startsWithMethod, endsWithMethod, toSortedMethod,
+                replaceMethod, replaceAllMethod, splitMethod, repeatMethod, padStartMethod, padEndMethod, trimMethod, trimStartMethod, trimEndMethod, isWellFormedMethod, toWellFormedMethod, toUpperCaseMethod, toLowerCaseMethod, toFixedMethod, toExponentialMethod, toPrecisionMethod, toStringMethod]).map(m => [m.name, boxed(m)])),
             entry: boxed(l1Entry),
             hasEntry: plain(l1HasEntry),
             refMapRead: boxed(refMapRead),
@@ -1948,9 +1948,15 @@ export const proof = {
                 `${k}Method`, two([...lists, 'abcab', 'a\u{1F600}b'], [[], [undefined], ['a'], ['b', 1], [1, -1], [-2, undefined], [0, 1, 'x'], [NaN, Infinity], [[2]]]),
             ])),
             // The string members that build a string: strings and the other kinds, with patterns, replacements, limits and fillers.
-            ...Object.fromEntries(['replace', 'replaceAll', 'split', 'repeat', 'padStart', 'padEnd', 'trim', 'trimStart', 'trimEnd', 'isWellFormed', 'toWellFormed'].map(k => [
+            ...Object.fromEntries(['replace', 'replaceAll', 'split', 'repeat', 'padStart', 'padEnd', 'trim', 'trimStart', 'trimEnd', 'isWellFormed', 'toWellFormed', 'toUpperCase', 'toLowerCase'].map(k => [
                 `${k}Method`, two([...lists, 'abcab', ' a\u{1F600}b\t', '\uD800x'], [[], [undefined], ['a'], ['b', 1], ['', '$&-'], ['a', f], [2, 'xy'], [NaN, Infinity], [-1]]),
             ])),
+            // The number texts: numbers and the other kinds, with digits in and out of range.
+            toStringMethod: two([...lists, 0.1, -7.25, 2 ** 53 + 2, 1e300, 5e-324, NaN, -255n, f], [[], [undefined], [2], [3], [16], [36], [1], [37], ['8']]),
+            ...Object.fromEntries(['toFixed', 'toExponential', 'toPrecision'].map(k => [
+                `${k}Method`, two([...lists, 0, -0, 2.5, -1e-10, 1e21, 5e-324, 123.456, NaN, Infinity], [[], [undefined], [0], [2], [5], [100], [-1], [101], ['3']]),
+            ])),
+            toSortedMethod: two([...lists, [3, undefined, 1, 'b', 'a', [2], 10, 2, undefined]], [[], [undefined], [f], [(/** @type {number} */ a, /** @type {number} */ b) => b - a], [() => NaN], [1]]),
             entry: two(values, keys),
             hasEntry: two(values, keys),
             // A trie's path is the key's address, 0 here and the block's there, so the rows read the empty trie and

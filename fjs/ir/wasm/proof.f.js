@@ -1,6 +1,8 @@
 /**
  * The WAT texts are what [`fjs/media/wasm/wat`](../../media/wasm/wat/module.f.js)
- * prints, the way `wasmprinter` lays it out. That the modules validate and
+ * prints, the way `wasmprinter` lays it out, of the emitter's code before it
+ * [reuses locals](./reuse/module.f.js): each value's own local, as the
+ * emitter allocates it. That the modules validate and
  * compute what their twins compute is [`proof.mjs`](./proof.mjs)'s, since
  * FunctionalScript runs no WebAssembly.
  *
@@ -22,7 +24,7 @@ import { toJson } from '../../media/json/module.f.js'
 import { nameOf } from '../../types/object/name/module.f.js'
 
 /** @type {(m: Module) => ReturnType<typeof emit>} */
-const emitted = m => emit(assertOk(check(m)))
+const emitted = m => emit(assertOk(check(m)), false)
 
 /** The instructions of a module's first function, one after another. @type {(m: Module) => string} */
 const body = m => emitted(m).functions[0].body.map(x => x.join(' ')).join(', ')
@@ -42,6 +44,17 @@ const op = (name, a, b, result) => {
 }
 
 export const proof = {
+    // Reused locals: the loops fixture takes fewer locals than each value's own, and runs the same instructions
+    // but for the locals' indices.
+    reused: () => {
+        const checked = assertOk(check(loops))
+        const own = emit(checked, false).functions
+        const fewer = emit(checked).functions
+        /** @type {(fs: typeof own) => number} */
+        const count = fs => fs.reduce((n, f) => n + f.locals.reduce((m, [c]) => m + c, 0), 0)
+        assert(count(fewer) < count(own))
+        assertEq(fewer.map(f => f.body.map(([x]) => x).join()).join(';'), own.map(f => f.body.map(([x]) => x).join()).join(';'))
+    },
     // `as` to a wider word extends; brand intros erase; opening a brand to u(64) extends too.
     brands: () => {
         assertEq(body({ imports: [], functions: [['f', fn([], u(64), as(u(64), n(1n)))]], exports: [] }), 'i64.const 1')

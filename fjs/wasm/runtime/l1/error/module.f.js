@@ -22,6 +22,7 @@
 /** The thrown values by NaNVM constructor name, in camel case. */
 export const error = /** @type {const} */ ({
     unexpectedType: 'TypeError: unexpected type',
+    invalidComparisonFunction: 'TypeError: The comparison function must be either a function or undefined',
     nullishToObject: 'TypeError: Cannot convert undefined or null to object',
     bigintToNumber: 'TypeError: Cannot convert a BigInt value to a number',
     cannotConvertToPrimitive: 'TypeError: Cannot convert to primitive value',
@@ -36,6 +37,10 @@ export const error = /** @type {const} */ ({
     invalidIndex: 'RangeError: Invalid index',
     invalidCount: 'RangeError: Invalid count value',
     stringTooLong: 'RangeError: Invalid string length',
+    toFixedDigits: 'RangeError: toFixed() digits argument must be between 0 and 100',
+    toExponentialDigits: 'RangeError: toExponential() argument must be between 0 and 100',
+    toPrecisionDigits: 'RangeError: toPrecision() argument must be between 1 and 100',
+    invalidRadix: 'RangeError: toString() radix must be between 2 and 36',
     numberToBigint: 'RangeError: The number cannot be converted to a BigInt because it is not an integer',
     stringToBigint: 'SyntaxError: Cannot convert string to a BigInt',
     inNotAnObject: 'in: not an object',

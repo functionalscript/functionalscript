@@ -120,5 +120,32 @@ export const builds = a => {
     return [String(a).repeat(3), String(a).padStart(7, 'ab'), String(a).padEnd(6), s.trim(), s.trimStart(), s.trimEnd(), lone.isWellFormed(), lone.toWellFormed(), s.isWellFormed()]
 }
 
+/** Upper and lower cases: maps to more than one code point, a pair past U+FFFF and the final sigma. @type {(a: any) => unknown} */
+export const cases = a => {
+    const s = /** @type {any} */ (`\u00DF${String(a)}\u{10428}\u0391\u03A3 \u0130`)
+    return [s.toUpperCase(), s.toLowerCase(), String(a).toUpperCase()]
+}
+
+/** Number texts: fixed, exponential and precision, exact, with their roundings. @type {(a: any) => unknown} */
+export const numberTexts = a => {
+    const x = Number(a)
+    return [x.toFixed(2), (x / 3).toExponential(4), (x * 1e-9).toPrecision(3), x.toExponential(), (x + 0.5).toFixed(0)]
+}
+
+/** Texts in a radix: an integer, a fraction, a bigint and a string. @type {(a: any) => unknown} */
+export const radixTexts = a => {
+    const x = Number(a)
+    return [x.toString(16), (x / 3).toString(3), BigInt(x - x % 1).toString(36), String(a).toString(), x.toString()]
+}
+
 /** A negative count of `repeat` throws `RangeError`. @type {(a: any) => unknown} */
 export const repeatNegative = a => String(a).repeat(-1)
+
+/** Sorts: by strings, `undefined` last, by a comparison, and stable. @type {(a: any) => unknown} */
+export const sorts = a => {
+    /** @type {readonly unknown[]} */
+    const xs = [3, undefined, a, 10, 2, 'b', a]
+    /** @type {readonly (readonly unknown[])[]} */
+    const pairs = [[2, 'a'], [1, a], [2, 'c'], [1, 'd']]
+    return [xs.toSorted(), [5, 1, 4, 2, 3].toSorted((x, y) => y - x), pairs.toSorted((x, y) => Number(x[0]) - Number(y[0]))]
+}

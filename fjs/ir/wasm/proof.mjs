@@ -361,7 +361,7 @@ const inputs = {
 /** Compile a fixture for direct instantiation, without the runtime host.
  * @type {(m: Module) => WebAssembly.Module}
  */
-const compiledOf = m => new WebAssembly.Module(new Uint8Array(write(emit(assertOk(check(m))))))
+export const compiledOf = m => new WebAssembly.Module(new Uint8Array(write(emit(assertOk(check(m))))))
 
 /**
  * What a call throws, `null` where it returns: an engine's refusal or trap,
@@ -370,7 +370,7 @@ const compiledOf = m => new WebAssembly.Module(new Uint8Array(write(emit(assertO
  *
  * @type {(f: () => unknown) => unknown}
  */
-const thrown = f => {
+export const thrown = f => {
     try { f() } catch (e) { return e }
     return null
 }
@@ -381,7 +381,7 @@ const thrown = f => {
  *
  * @type {(memory: WebAssembly.Memory, ops: readonly string[]) => readonly string[]}
  */
-const logOf = (memory, ops) => {
+export const logOf = (memory, ops) => {
     const view = new DataView(memory.buffer)
     return Array.from({ length: Number(view.getBigUint64(16, true)) }, (_, k) => view.getBigUint64(24 + 8 * k, true))
         .map(e => `${ops[Number(e & 0xFFn) - 1]} ${e >> 8n}`)
@@ -391,7 +391,7 @@ const logOf = (memory, ops) => {
  * Raw operations stay internal. Only close consumes the token.
  * @type {Module}
  */
-const definingLedger = {
+export const definingLedger = {
     ...ledger,
     defines: { name: 'Token', types: token[1].types },
     functions: [
