@@ -19,7 +19,7 @@ import {
 import { toNumber, toString } from '../../abstract/module.f.js'
 import { call, _inRange } from '../../operators/module.f.js'
 import { _truncated } from '../../statics/module.f.js'
-import { _argumentOf, at, _bounded, _ownCall, _positionOf, _unitsAt, _unitsIndex } from '../module.f.js'
+import { _argumentOf, _bounded, _ownCall, _positionOf, _unitsAt, _unitsIndex } from '../module.f.js'
 
 /**
  * `o.charAt(i)`: for a string, the one-unit string at the position `i`

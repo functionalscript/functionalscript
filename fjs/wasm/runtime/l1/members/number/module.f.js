@@ -8,7 +8,7 @@
 
 import {
     BIGINT, NULL, NUMBER, OBJECT, UNDEFINED, asNumber, asString, buildArray, concat, fromUnit, join, kind, length,
-    substring, text, unit,
+    substring, unit,
 } from '../../../l0/module.f.js'
 import {
     bigintAdd, bigintDivide, bigintEquals, bigintLess, bigintMultiply, bigintNegate, bigintRemainder, bigintSubtract,
