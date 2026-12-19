@@ -23,7 +23,7 @@ which resource policies can be expressed without changing the core.
 - [ ] Separate storage transfer and root-table contracts from general
       ownership rules. Compare retaining specialized rules with
       expressing them through checked interfaces.
-- [ ] State obligations on normal and abnormal exits, including
+- [x] State obligations on normal and abnormal exits, including
       `fails`, `misuse`, abandoned owners and nested host calls.
       Compare recovery policies without changing the chosen no-Rust
       recount strategy.
@@ -42,6 +42,10 @@ with proofs: finding 1 is resolved by `definingResource` in
 `fjs/ir/wasm/proof.mjs`: a module can implement a linear type it defines.
 Remaining findings include no resource in a sum or product (2) and a
 `trap` while a linear value is owned being accepted and leaking it (3).
+
+[External recovery](../../../doc/sasha-gil/ir/resource-r4.md) checks the
+transfer boundary, reentry, poisoning and uncertain cleanup outcomes.
+It leaves the production recovery policy open.
 
 ### Related
 
