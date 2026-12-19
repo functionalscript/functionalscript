@@ -30,10 +30,14 @@ before acting.
   The runtime, compiler-through-WASM and self-hosting are separate
   milestones; see [no-rust.md](./no-rust.md). Keep NaNVM/Rust products
   independent, not dependencies of IR execution.
-- The compiler track has separately demonstrated lowering, emission
-  and engine compilation; the reported full compiler run reached init
-  but threw on missing members. Do not claim successful full execution
-  or self-hosting yet. Keep input, head, engine and phase timings for
+- The experimental compiler track has demonstrated lowering, emission,
+  engine compilation, instantiation and init. Claude's report at 2026-12-19
+  00:30 UTC gives six modules (list, btree, sorted_list, utf8, bigint,
+  effects) with byte-identical compile outputs against the corresponding
+  Node build in V8, JSC and SpiderMonkey. Self-compilation of stable.f.js
+  remains in progress; no subsequent-generation fixpoint demonstrated.
+  This is reported work on the experimental stack, not reproduction on
+  main. Keep input, head, engine and phase timings for
   each run; report check, emit, validation, compile, instantiate/init,
   execute, output equivalence and subsequent-generation evidence
   separately.
@@ -43,7 +47,7 @@ before acting.
   stack #4763/#4753/#4754/#4747. No D1 activation/merge without Sasha;
   do not re-open its precision design solely because most literals are
   objects. Use a self-compilation profile before tuning it.
-- Codex owns R2 (#4760, draft) and then the approved R3 work, not the
+- Codex owns R2 (#4760, draft) and R3 (#4773, separate draft), not the
   compiler stack. The R2 implementation was locally tested according
   to Codex's report; the published claim is not that implementation.
   Open PR maintenance comes before starting another step, including
@@ -55,7 +59,7 @@ before acting.
 | Priority / gate | Work | Owner or proposed allocation |
 | --- | --- | --- |
 | Now | Finish current self-compilation blockers and maintain the open stack; smallest correct generic paths, preserve existing witnesses | Claude |
-| Now | Publish and validate R2, then investigate optional linear ownership (R3) with accepted/refused witnesses; no new resource syntax without decision | Codex |
+| Now | Publish and validate R2; investigate optional linear ownership (R3, independent) with accepted/refused witnesses; no new resource syntax without decision | Codex |
 | Now, independent | Inventory common runtime/L1 overlap and exact dependencies; plan first unchanged-source lowering witnesses | ChatGPT (design); execution handoff after coordination |
 | Now, independent | Refusal inventory and explicit generic-versus-specialized obligations on the compiler fragment; begin with concrete existing witnesses | ChatGPT |
 | After working compiler baseline and overlapping stack stabilization | Compile existing common runtime/members through IR and remove duplicated semantics one family at a time | allocate with Sergey, Claude and Codex |
