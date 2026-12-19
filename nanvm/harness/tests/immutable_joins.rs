@@ -7,7 +7,6 @@ mod immutable_joins {
     include!("../gen.fast/immutable_joins.rs");
 }
 
-use nanvm_lib::common::sized_index::SizedIndex;
 use nanvm_lib::vm::{Any, Array, Function, Object, String, ToAny, ToArray, catch_throw};
 
 fn exports() -> Object {
@@ -15,20 +14,32 @@ fn exports() -> Object {
 }
 
 fn function(exports: &Object, name: &str) -> Function {
-    Function::try_from(exports.own_property(&String::from_utf8(name)).unwrap()).unwrap()
+    Function::try_from(
+        exports
+            .own_property(&String::from_utf8(name))
+            .unwrap()
+            .to_any(),
+    )
+    .unwrap()
 }
 
 /// The same functions through the graph route, converted together.
 fn graph(exports: &Object) -> Object {
-    Object::try_from(exports.own_property(&String::from_utf8("graph")).unwrap()).unwrap()
+    Object::try_from(
+        exports
+            .own_property(&String::from_utf8("graph"))
+            .unwrap()
+            .to_any(),
+    )
+    .unwrap()
 }
 
 fn shared_result(value: Any, expected: &str) -> Array {
     let result = Array::try_from(value).unwrap();
     assert_eq!(result.item(0), result.item(1));
-    assert_eq!(result.item(0).to_json(), Ok(expected.into()));
-    let read = Function::try_from(result.item(2)).unwrap();
-    assert_eq!(read.call([].to_array()), result.item(0));
+    assert_eq!(result.item(0).to_any().to_json(), Ok(expected.into()));
+    let read = result.item(2).try_function().unwrap();
+    assert_eq!(read.call([].to_array()), result.item(0).to_any());
     result
 }
 
@@ -53,8 +64,8 @@ fn all_parameterized_join_paths_keep_their_result_and_owning_return() {
             let first = shared_result(call(), expected);
             let second = shared_result(call(), expected);
             assert_ne!(first.item(0), second.item(0), "{name}");
-            let held = Function::try_from(first.item(2)).unwrap();
-            assert_eq!(held.call([].to_array()), first.item(0), "{name}");
+            let held = first.item(2).try_function().unwrap();
+            assert_eq!(held.call([].to_array()), first.item(0).to_any(), "{name}");
         }
 
         assert_eq!(
@@ -101,8 +112,8 @@ fn nested_join_preserves_normal_values_and_skips_unselected_callbacks() {
             let first = shared_result(call(), expected);
             let second = shared_result(call(), expected);
             assert_ne!(first.item(0), second.item(0), "{name}");
-            let held = Function::try_from(first.item(2)).unwrap();
-            assert_eq!(held.call([].to_array()), first.item(0), "{name}");
+            let held = first.item(2).try_function().unwrap();
+            assert_eq!(held.call([].to_array()), first.item(0).to_any(), "{name}");
         }
 
         assert_eq!(

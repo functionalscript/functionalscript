@@ -11,6 +11,6 @@ impl SizedIndex<u32> for Array {
     }
 
     fn item(&self, index: u32) -> Any {
-        self.0.item(index)
+        self.item(index).to_any()
     }
 }

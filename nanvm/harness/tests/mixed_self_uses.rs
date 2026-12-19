@@ -19,10 +19,10 @@ fn function() -> Function {
 fn base_result(value: Any, public: &Function) -> Array {
     let result = Array::try_from(value).unwrap();
     assert_eq!(result.length(), 4);
-    assert_eq!(result.item(0), 9.0.to_any());
-    assert_eq!(result.item(1), 7.0.to_any());
-    assert_eq!(result.item(2).to_json(), Ok("[]".into()));
-    assert_eq!(result.item(3), public.clone().to_any());
+    assert_eq!(*result.item(0), 9.0.to_any());
+    assert_eq!(*result.item(1), 7.0.to_any());
+    assert_eq!(result.item(2).to_any().to_json(), Ok("[]".into()));
+    assert_eq!(*result.item(3), public.clone().to_any());
     result
 }
 
@@ -30,7 +30,7 @@ fn ordinary_result(value: Any, public: &Function) -> (Array, Array) {
     let pair = Array::try_from(value).unwrap();
     assert_eq!(pair.length(), 2);
     assert_eq!(pair.item(0), pair.item(1));
-    let result = base_result(pair.item(0), public);
+    let result = base_result(pair.item(0).to_any(), public);
     (pair, result)
 }
 

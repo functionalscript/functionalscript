@@ -333,3 +333,37 @@ fn a_view_walks_a_list_and_counts_nothing() {
     assert_eq!(CLONES.get() - before, 1);
     assert_eq!(kept.view().dot_index(Index::Element(0)).end(), n(1.0));
 }
+
+#[test]
+fn container_reads_and_known_callbacks_borrow_heap_values() {
+    let key = String::from_utf8("a dynamic property name");
+    let obj = [(
+        key.clone(),
+        String::from_utf8("a dynamic string value").to_any(),
+    )]
+    .to_object();
+    let array = [obj.to_any()].to_array();
+    let name = key.clone().to_any();
+    let callback = Function::static_function(
+        |_, args| Any::view_argument(args, 0).try_object().is_some().to_any(),
+        1,
+        [],
+        None,
+    )
+    .to_any();
+    borrowed(|| {
+        assert_eq!(array.item(0), array.argument(0));
+        assert!(array.item(0).has_entry(name.view()));
+        assert!(array.item(0).entry(name.view()).try_string().is_some());
+        let obj = array.item(0).try_object().unwrap();
+        assert!(obj.own_property(&key).unwrap().try_string().is_some());
+        assert!(
+            array
+                .view()
+                .known_dot(&crate::vm::member_functions::EVERY)
+                .end_call(|| [callback])
+                .view()
+                .to_boolean()
+        );
+    });
+}

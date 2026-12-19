@@ -15,7 +15,7 @@ impl Array {
     /// `[1, 1].lastIndexOf(1)` is `1`. A [`relative`] `from` past the end
     /// starts at the end, and one before the start finds nothing. An empty
     /// array answers before `from` is converted.
-    pub(crate) fn last_index_of(&self, x: &Any, from: Option<Any>) -> Option<u32> {
+    pub(crate) fn last_index_of(&self, x: crate::vm::VAny<'_>, from: Option<Any>) -> Option<u32> {
         let len = self.length();
         if len == 0 {
             return None;
@@ -28,9 +28,7 @@ impl Array {
         if k < 0.0 {
             return None;
         }
-        (0..=k as u32)
-            .rev()
-            .find(|&i| self.with_item(i, |v| v == x))
+        (0..=k as u32).rev().find(|&i| self.item(i).strict_eq(x))
     }
 }
 
@@ -45,12 +43,12 @@ mod tests {
 
     #[test]
     fn from_the_end() {
-        assert_eq!(array().last_index_of(&1.0.to_any(), None), Some(2));
-        assert_eq!(array().last_index_of(&3.0.to_any(), None), None);
+        assert_eq!(array().last_index_of(1.0.to_any().view(), None), Some(2));
+        assert_eq!(array().last_index_of(3.0.to_any().view(), None), None);
         assert_eq!(
             [f64::NAN.to_any()]
                 .to_array()
-                .last_index_of(&f64::NAN.to_any(), None),
+                .last_index_of(f64::NAN.to_any().view(), None),
             None
         );
     }
@@ -60,14 +58,14 @@ mod tests {
     fn passed_undefined_is_zero() {
         let undefined: Any = Any::undefined();
         assert_eq!(
-            array().last_index_of(&1.0.to_any(), Some(undefined)),
+            array().last_index_of(1.0.to_any().view(), Some(undefined)),
             Some(0)
         );
     }
 
     #[test]
     fn from_a_position() {
-        let at = |from: f64| array().last_index_of(&1.0.to_any(), Some(from.to_any()));
+        let at = |from: f64| array().last_index_of(1.0.to_any().view(), Some(from.to_any()));
         assert_eq!(at(1.0), Some(0));
         assert_eq!(at(9.0), Some(2));
         assert_eq!(at(-2.0), Some(0));
@@ -80,11 +78,11 @@ mod tests {
     fn empty_answers_before_converting() {
         let one: Any = bigint_any(1);
         assert_eq!(
-            Array::default().last_index_of(&1.0.to_any(), Some(one.clone())),
+            Array::default().last_index_of(1.0.to_any().view(), Some(one.clone())),
             None
         );
         assert_throws(
-            || array().last_index_of(&1.0.to_any(), Some(one)),
+            || array().last_index_of(1.0.to_any().view(), Some(one)),
             error::bigint_to_number(),
         );
     }

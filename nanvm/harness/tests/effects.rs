@@ -11,6 +11,7 @@ fn export(name: &str) -> Any {
     nanvm_lib::vm::exports(effect::module)
         .own_property(&String::from_utf8(name))
         .unwrap()
+        .to_any()
 }
 
 /// Two commands; `echo` answers its payload, so the result shows both ran in

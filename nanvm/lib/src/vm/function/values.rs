@@ -20,7 +20,11 @@ impl<'a> Values<'a> {
     }
 
     pub fn get(self, index: usize) -> Option<Any> {
-        self.0.get(index).map(|slot| slot.to_any())
+        self.present(index).map(ViewAny::to_any)
+    }
+
+    pub fn present(self, index: usize) -> Option<ViewAny<'a>> {
+        self.0.get(index).copied()
     }
 
     /// The selected slot seen where it is. Panics if the index is out of bounds.

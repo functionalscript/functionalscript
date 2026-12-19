@@ -796,18 +796,18 @@ export const proof = {
         /** @type {string} */
         const items = 'spread_array([spread_item(Nullish::Null.to_any()), value_item(_b0.view().call_args(Values::new(&[])))])'
         assertEq(text(['.', ['()', ['ref', y], []], 'slice', ['|()', args]]),
-            `Any::known_dot(_b1.view().call_args(Values::new(&[])), &member_functions::SLICE).end_call(|| ${items})`)
+            `_b1.view().call_args(Values::new(&[])).view().known_dot(&member_functions::SLICE).end_call(|| ${items})`)
         assertEq(text(['.', 'abc', 'slice', ['|?.()', args]]),
-            `Any::known_dot(string_any("abc"), &member_functions::SLICE).option_call(|| ${items}).end()`)
+            `string_any("abc").view().known_dot(&member_functions::SLICE).option_call(|| ${items}).end()`)
         assertEq(text(['?.', null, 'slice', ['|()', args]]),
-            `Any::option_known_dot(Nullish::Null.to_any(), &member_functions::SLICE).call(|| ${items}).end()`)
+            `Nullish::Null.to_any().view().option_known_dot(&member_functions::SLICE).call(|| ${items}).end()`)
         assertEq(text(['?.()', undefined, args]),
             `Any::option_call(Nullish::Undefined.to_any(), || ${items}).end()`)
         assertEq(text(['?.', null, 'slice', ['|!()', args]]),
-            `Any::option_known_dot(Nullish::Null.to_any(), &member_functions::SLICE).end_call(|| ${items})`)
+            `Nullish::Null.to_any().view().option_known_dot(&member_functions::SLICE).end_call(|| ${items})`)
     },
     memberPresence: () => {
-        assertEq(text(['memberPresent', ['array', []], 'at']), 'Any::known_member_present(Array::default().to_any(), &member_functions::AT)')
+        assertEq(text(['memberPresent', ['array', []], 'at']), 'Array::default().to_any().view().known_member_present(&member_functions::AT)')
         assertEq(text(['memberPresent', ['array', []], 0]), 'Array::default().to_any().view().member_present_key(f64_any(0x0), runtime.view())')
         assertEq(text(['memberPresent', ['array', [1]], ['Number', '0']]), '[f64_any(0x3ff0000000000000)].to_array().to_any().view().member_present_key(Any::number(string_any("0")), runtime.view())')
         const chained = text(['?.', null, 'nested', ['|.', 'charCodeAt', ['|()', []]]])

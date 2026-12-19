@@ -58,9 +58,10 @@ use crate::vm::{
 /// }
 ///
 /// let entry: Module = module;
-/// let items = exports(entry).own_property(&String::from_utf8("items")).unwrap();
+/// let object = exports(entry);
+/// let items = object.own_property(&String::from_utf8("items")).unwrap();
 /// assert!(items.is_array());
-/// assert_eq!(items.to_json().unwrap(), r#"[true,"hello"]"#);
+/// assert_eq!(items.to_any().to_json().unwrap(), r#"[true,"hello"]"#);
 /// ```
 #[repr(transparent)]
 pub struct Any(Internal);
@@ -367,7 +368,7 @@ impl Any {
     /// `BigInt` receiver owns no entry and answers `undefined`, as every
     /// absent key does.
     pub fn entry(self, key: Self) -> Self {
-        self.own_entry(key).unwrap_or_else(Any::undefined)
+        self.view().entry(key.view()).to_any()
     }
 
     /// The `hasEntry` helper: whether the enumerable own property `key`
@@ -376,22 +377,40 @@ impl Any {
     /// `entry` treats them, so a nullish receiver throws and a key converts
     /// first (`spec/property-access/entries/README.md`).
     pub fn has_entry(self, key: Self) -> bool {
+        self.view().has_entry(key.view())
+    }
+}
+
+impl ViewAny<'_> {
+    /// The enumerable property seen through a borrowed receiver.
+    pub fn entry<'a>(&'a self, key: ViewAny<'_>) -> ViewAny<'a> {
+        self.own_entry(key).unwrap_or(crate::vm::view::UNDEFINED)
+    }
+
+    pub fn has_entry(self, key: ViewAny<'_>) -> bool {
         self.own_entry(key).is_some()
     }
 
-    /// The enumerable own property `key` names, or `None`: what `entry` and
-    /// `has_entry` share, the receiver checked before the key is converted.
-    fn own_entry(self, key: Self) -> Option<Self> {
-        non_nullish_receiver(&self);
-        let key = key.to_string();
+    fn own_entry(&self, key: ViewAny<'_>) -> Option<ViewAny<'_>> {
+        non_nullish_receiver(self);
+        let converted;
+        let name = match key.unpack_ref() {
+            Ref::String(s) => s,
+            _ => {
+                converted = key.to_any().to_string();
+                &converted
+            }
+        };
         match self.unpack_ref() {
-            Ref::Object(o) => o.own_property(&key),
-            Ref::Array(a) => a.entry(&key),
-            Ref::String(s) => s.entry(&key),
+            Ref::Object(o) => o.own_property(name),
+            Ref::Array(a) => a.entry(name),
+            Ref::String(s) => s.entry(name),
             _ => None,
         }
     }
+}
 
+impl Any {
     /// Same as `Number.isNaN` in ECMAScript.
     pub fn is_nan(&self) -> bool {
         matches!(self.unpack_ref(), Ref::Number(n) if n.is_nan())

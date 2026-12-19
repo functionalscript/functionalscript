@@ -15,7 +15,7 @@
 use nanvm_lib::{
     common::sized_index::SizedIndex,
     vm::{
-        Any, Array, BigInt, Nullish, Number, Object, String as VmString, ToAny, ToArray, ToObject,
+        Any, Array, BigInt, Nullish, Number, Object, Ref, ToAny, ToArray, ToObject, VAny,
         unstable::{bigint_any_words, string_any, string_key},
     },
 };
@@ -31,7 +31,7 @@ fn malformed<T>(what: impl Into<String>) -> Result<T, Malformed> {
 // Reading
 
 /// Argument `index` of the payload, which must be there.
-pub fn argument(payload: &Array, index: u32, name: &str) -> Result<Any, Malformed> {
+pub fn argument<'a>(payload: &'a Array, index: u32, name: &str) -> Result<VAny<'a>, Malformed> {
     match payload.present(index) {
         Some(any) => Ok(any),
         None => malformed(format!("missing argument {index}, `{name}`")),
@@ -50,25 +50,25 @@ pub fn arity(payload: &Array, parameters: u32) -> Result<(), Malformed> {
     Ok(())
 }
 
-pub fn decode_string(any: Any) -> Result<String, Malformed> {
-    let Ok(string) = VmString::try_from(any) else {
+pub fn decode_string(any: VAny<'_>) -> Result<String, Malformed> {
+    let Some(string) = any.try_string() else {
         return malformed("not a string");
     };
-    Ok(string.into())
+    Ok(String::from(&*string))
 }
 
 /// A `Vec` as its bytes: the magnitude's bits, big-endian, with the stop bit
 /// cleared where the vector was negative. A trailing partial byte is
 /// zero-padded in its low bits, as `fromVec` pads it for the Node runner.
-pub fn decode_bytes(any: Any) -> Result<Vec<u8>, Malformed> {
-    let Ok(vec) = BigInt::try_from(any) else {
+pub fn decode_bytes(any: VAny<'_>) -> Result<Vec<u8>, Malformed> {
+    let Some(vec) = any.try_bigint() else {
         return malformed("not a bit vector");
     };
     let words = vec.length();
     if words == 0 {
         return Ok(Vec::new());
     }
-    let negative = vec < BigInt::default();
+    let negative = *vec < BigInt::default();
     let top = vec.item(words - 1);
     let bits = 64 * (words - 1) + (64 - top.leading_zeros());
     let count = bits.div_ceil(8);
@@ -99,17 +99,17 @@ pub fn decode_bytes(any: Any) -> Result<Vec<u8>, Malformed> {
 
 /// An array read element by element.
 pub fn decode_array<T>(
-    any: Any,
-    f: impl Fn(Any) -> Result<T, Malformed>,
+    any: VAny<'_>,
+    f: impl Fn(VAny<'_>) -> Result<T, Malformed>,
 ) -> Result<Vec<T>, Malformed> {
-    match Array::try_from(any) {
-        Ok(array) => array.into_iter().map(f).collect(),
-        Err(_) => malformed("not an array"),
+    match any.try_array() {
+        Some(array) => array.as_slice().iter().map(|v| f(v.view())).collect(),
+        None => malformed("not an array"),
     }
 }
 
 /// A constant: this very string.
-pub fn decode_literal(any: Any, expected: &str) -> Result<(), Malformed> {
+pub fn decode_literal(any: VAny<'_>, expected: &str) -> Result<(), Malformed> {
     if decode_string(any)? == expected {
         Ok(())
     } else {
@@ -118,7 +118,7 @@ pub fn decode_literal(any: Any, expected: &str) -> Result<(), Malformed> {
 }
 
 /// One of the strings, as its position.
-pub fn decode_choice(any: Any, choices: &[&str]) -> Result<usize, Malformed> {
+pub fn decode_choice(any: VAny<'_>, choices: &[&str]) -> Result<usize, Malformed> {
     let chosen = decode_string(any)?;
     match choices.iter().position(|c| *c == chosen) {
         Some(i) => Ok(i),
@@ -126,19 +126,19 @@ pub fn decode_choice(any: Any, choices: &[&str]) -> Result<usize, Malformed> {
     }
 }
 
-pub fn decode_number(any: Any) -> Result<f64, Malformed> {
-    match Number::try_from(any) {
-        Ok(number) => Ok(f64::from(number)),
-        Err(_) => malformed("not a number"),
+pub fn decode_number(any: VAny<'_>) -> Result<f64, Malformed> {
+    match any.unpack_ref() {
+        Ref::Number(number) => Ok(f64::from(number)),
+        _ => malformed("not a number"),
     }
 }
 
 /// `null` is `None`; anything else is read by `f`.
 pub fn decode_nullable<T>(
-    any: Any,
-    f: impl FnOnce(Any) -> Result<T, Malformed>,
+    any: VAny<'_>,
+    f: impl FnOnce(VAny<'_>) -> Result<T, Malformed>,
 ) -> Result<Option<T>, Malformed> {
-    if any == Nullish::Null.to_any() {
+    if matches!(any.unpack_ref(), Ref::Nullish(Nullish::Null)) {
         Ok(None)
     } else {
         f(any).map(Some)
@@ -147,38 +147,41 @@ pub fn decode_nullable<T>(
 
 /// An argument or member that may be left out, or passed as `undefined`.
 pub fn decode_optional<T>(
-    any: Option<Any>,
-    f: impl FnOnce(Any) -> Result<T, Malformed>,
+    any: Option<VAny<'_>>,
+    f: impl FnOnce(VAny<'_>) -> Result<T, Malformed>,
 ) -> Result<Option<T>, Malformed> {
-    any.and_then(Any::defined).map(f).transpose()
+    any.filter(|v| !v.is_undefined()).map(f).transpose()
 }
 
 /// A flag, `or(option, true)`: left out is `false`, `true` is `true`.
-pub fn decode_flag(any: Option<Any>) -> Result<bool, Malformed> {
+pub fn decode_flag(any: Option<VAny<'_>>) -> Result<bool, Malformed> {
     match any {
         None => Ok(false),
-        Some(any) => match bool::try_from(any) {
-            Ok(true) => Ok(true),
+        Some(any) => match any.unpack_ref() {
+            Ref::Boolean(true) => Ok(true),
             _ => malformed("a flag that is not `true`"),
         },
     }
 }
 
 /// A constant: `true`.
-pub fn decode_true(any: Any) -> Result<(), Malformed> {
-    match bool::try_from(any) {
-        Ok(true) => Ok(()),
+pub fn decode_true(any: VAny<'_>) -> Result<(), Malformed> {
+    match any.unpack_ref() {
+        Ref::Boolean(true) => Ok(()),
         _ => malformed("not `true`"),
     }
 }
 
 /// A closed struct: an object with these keys and no others.
-pub fn decode_object(any: Any, keys: &[&str]) -> Result<Object, Malformed> {
-    let Ok(object) = Object::try_from(any) else {
+pub fn decode_object<'a>(
+    any: VAny<'a>,
+    keys: &[&str],
+) -> Result<nanvm_lib::vm::ViewObject<'a>, Malformed> {
+    let Some(object) = any.try_object() else {
         return malformed("not an object");
     };
     for key in object.own_entries().keys() {
-        let key = decode_string(ToAny::to_any(key))?;
+        let key = String::from(key);
         if !keys.contains(&key.as_str()) {
             return malformed(format!("unexpected member `{key}`"));
         }
@@ -187,12 +190,12 @@ pub fn decode_object(any: Any, keys: &[&str]) -> Result<Object, Malformed> {
 }
 
 /// A member of a struct, if it is there.
-pub fn member(object: &Object, key: &str) -> Option<Any> {
+pub fn member<'a>(object: &'a Object, key: &str) -> Option<VAny<'a>> {
     object.own_property(&string_key(key))
 }
 
 /// A member of a struct that must be there.
-pub fn required(object: &Object, key: &str) -> Result<Any, Malformed> {
+pub fn required<'a>(object: &'a Object, key: &str) -> Result<VAny<'a>, Malformed> {
     match member(object, key) {
         Some(any) => Ok(any),
         None => malformed(format!("missing member `{key}`")),
@@ -287,7 +290,7 @@ pub fn decode_result(any: Any) -> Result<Result<Any, Any>, Malformed> {
     if tuple.length() != 2 {
         return malformed("not a result tuple");
     }
-    let value = tuple.item(1);
+    let value = tuple.item(1).to_any();
     Ok(match decode_choice(tuple.item(0), &["ok", "error"])? {
         0 => Ok(value),
         _ => Err(value),
