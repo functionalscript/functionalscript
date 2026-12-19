@@ -32,10 +32,10 @@ struct Any(Internal);
 
 ## Format
 
-3. `d111_1111_1111_dvvv`
+3. `d111_1111_1111_dttt`
 2. `vvvv_vvvv_vvvv_vvvv`
 1. `vvvv_vvvv_vvvv_vvvv`
-0. `vvvv_vvvv_vvvv_vttt`
+0. `vvvv_vvvv_vvvv_vvvv`
 
 - `v` - a value
 - `dd` - if `dd = 11`, it is a dynamic pointer
@@ -47,7 +47,7 @@ const fn is_dynamic_ptr(v: u64) -> bool {
 }
 
 const fn ptr(v: u64) -> *const u8 {
-    (v & 0x0000_FFFF_FFFF_FFF8) as *const u8
+    (v & 0x0000_FFFF_FFFF_FFFF) as *const u8
 }
 
 const fn add_ref(v: u64);
