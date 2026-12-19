@@ -40,7 +40,7 @@ const down = (n, o) => n <= 0 ? o.v : down(n - 1, o)
  * @type {(a: any) => unknown}
  */
 export const cap = a => {
-    const o = { v: a }
+    const o = /** @type {const} */ ({ v: a })
     const g = () => o
     return g() === g()
 }
@@ -50,7 +50,7 @@ export const cap = a => {
  * @type {(a: any) => unknown}
  */
 export const capv = a => {
-    const o = { v: a }
+    const o = /** @type {const} */ ({ v: a })
     const g = () => o
     return [g, o.v]
 }
@@ -60,7 +60,7 @@ export const capv = a => {
  * @type {(a: any, b: any) => unknown}
  */
 export const exc = (a, b) => {
-    const o = { s: [a], r: { e: a === b } }
+    const o = /** @type {const} */ ({ s: [a], r: { e: a === b } })
     return o.r.e ? o.s : b.y
 }
 
@@ -69,6 +69,7 @@ export const exc = (a, b) => {
  * @type {(a: any, b: any) => unknown}
  */
 export const j1 = (a, b) => {
+    /** @type {{ readonly x?: number, readonly y?: number }} */
     const o = a === b ? { x: 1 } : { y: 2 }
     return [o.x, o.y]
 }
@@ -78,31 +79,32 @@ export const j1 = (a, b) => {
  * @type {(a: any, b: any) => unknown}
  */
 export const j2 = (a, b) => {
-    const i = { v: a }
+    const i = /** @type {const} */ ({ v: a })
+    /** @type {{ readonly i: { readonly v: any } }} */
     const o = a === b ? { i } : { i: { v: 1 } }
     return [o.i]
 }
 
 /** M1a. @type {(a: any) => unknown} */
-export const m1a = a => { const xs = [{ x: 1, y: a }, { x: 1, y: a }]; return [xs, xs[0] === xs[1]] }
+export const m1a = a => { const xs = /** @type {const} */ ([{ x: 1, y: a }, { x: 1, y: a }]); return [xs, xs[0] === xs[1]] }
 
 /** M1b. @type {(a: any) => unknown} */
-export const m1b = a => { const r = { x: 1, y: a }; const s = { x: 1, y: a }; return [r === s, [r, s]] }
+export const m1b = a => { const r = /** @type {const} */ ({ x: 1, y: a }); const s = /** @type {const} */ ({ x: 1, y: a }); return [r === s, [r, s]] }
 
 /** M2. @type {(a: any) => unknown} */
-export const m2 = a => { const r = { x: 1, y: a }; const s = r; const t = s; const xs = [r, t]; return [xs, xs[0] === xs[1]] }
+export const m2 = a => { const r = /** @type {const} */ ({ x: 1, y: a }); const s = r; const t = s; const xs = /** @type {const} */ ([r, t]); return [xs, xs[0] === xs[1]] }
 
 /** M3. @type {(a: any) => unknown} */
-export const m3 = a => { const inner = { x: 1, y: a }; const o = { p: inner, q: inner, k: 1 }; const xs = [o]; return [xs, xs[0].p === xs[0].q] }
+export const m3 = a => { const inner = /** @type {const} */ ({ x: 1, y: a }); const o = /** @type {const} */ ({ p: inner, q: inner, k: 1 }); const xs = /** @type {const} */ ([o]); return [xs, xs[0].p === xs[0].q] }
 
 /** M3b. @type {(a: any) => unknown} */
-export const m3b = a => { const inner = { x: 1, y: a }; const xs = [{ p: inner, k: 1 }, { q: inner, k: 2 }]; return [xs, xs[0].p === xs[1].q] }
+export const m3b = a => { const inner = /** @type {const} */ ({ x: 1, y: a }); const xs = /** @type {const} */ ([{ p: inner, k: 1 }, { q: inner, k: 2 }]); return [xs, xs[0].p === xs[1].q] }
 
 /** M4. @type {(a: any, b: any) => unknown} */
-export const m4 = (a, b) => { const r = { x: 1, y: a }; const s = { x: 2, y: b }; const t = a === b ? r : s; const xs = [t, r, s]; return [xs, xs[0] === xs[1], xs[0] === xs[2]] }
+export const m4 = (a, b) => { const r = /** @type {const} */ ({ x: 1, y: a }); const s = /** @type {const} */ ({ x: 2, y: b }); const t = a === b ? r : s; const xs = /** @type {const} */ ([t, r, s]); return [xs, xs[0] === xs[1], xs[0] === xs[2]] }
 
 /** M5a. @type {(a: any) => unknown} */
-export const m5a = a => { const xs = [mk(a), mk(a)]; return [xs, xs[0] === xs[1]] }
+export const m5a = a => { const xs = /** @type {const} */ ([mk(a), mk(a)]); return [xs, xs[0] === xs[1]] }
 
 /** M5b. @type {(a: any) => unknown} */
 export const m5b = a => {
@@ -117,16 +119,16 @@ export const m5b = a => {
 }
 
 /** M6. @type {(a: any) => unknown} */
-export const m6 = a => { const r = { x: 1, y: a }; const g = () => r; return [g() === g(), [g(), g()], g] }
+export const m6 = a => { const r = /** @type {const} */ ({ x: 1, y: a }); const g = () => r; return [g() === g(), [g(), g()], g] }
 
 /** M6b. @type {(a: any) => unknown} */
 export const m6b = a => { const g = () => ({ x: 1, y: a }); return [g() === g(), [g(), g()]] }
 
 /** M8a. @type {(a: any, b: any) => unknown} */
-export const m8a = (a, b) => { const r = { x: 1, y: [a] }; const xs = [r, r]; return [xs, xs[0] === xs[1], b.z] }
+export const m8a = (a, b) => { const r = /** @type {const} */ ({ x: 1, y: [a] }); const xs = /** @type {const} */ ([r, r]); return [xs, xs[0] === xs[1], b.z] }
 
 /** M8b. @type {(a: any, b: any) => unknown} */
-export const m8b = (a, b) => { const r = { x: a === b, y: [a] }; const g = () => r; return [g(), b.z, g()] }
+export const m8b = (a, b) => { const r = /** @type {const} */ ({ x: a === b, y: [a] }); const g = () => r; return [g(), b.z, g()] }
 
 /**
  * one literal evaluated twice, each a distinct object.
@@ -151,27 +153,27 @@ export const prod = a => sum({ p: 1, q: 2 }) + (a === 0 ? 1 : 0)
  * @type {(a: any) => unknown}
  */
 export const prodn = a => {
-    const o = { i: { v: 3 }, w: 4 }
+    const o = /** @type {const} */ ({ i: { v: 3 }, w: 4 })
     return a === 1 ? o.i.v : o.w
 }
 
 /** R1. @type {(a: any) => unknown} */
-export const r1 = a => { const r = { x: 1, y: a }; const xs = [r, r]; return [xs, xs[0] === xs[1]] }
+export const r1 = a => { const r = /** @type {const} */ ({ x: 1, y: a }); const xs = /** @type {const} */ ([r, r]); return [xs, xs[0] === xs[1]] }
 
 /** R2. @type {(a: any) => unknown} */
-export const r2 = a => { const r = { x: 1, y: a }; return r === r }
+export const r2 = a => { const r = /** @type {const} */ ({ x: 1, y: a }); return r === r }
 
 /** R3. @type {(a: any) => unknown} */
-export const r3 = a => { const r = { x: 1, y: a }; const o = { p: r, q: r }; return [o, o.p === o.q] }
+export const r3 = a => { const r = /** @type {const} */ ({ x: 1, y: a }); const o = /** @type {const} */ ({ p: r, q: r }); return [o, o.p === o.q] }
 
 /** R4. @type {(a: any) => unknown} */
-export const r4 = a => { const r = { x: 1, y: a }; return [r.x, r] }
+export const r4 = a => { const r = /** @type {const} */ ({ x: 1, y: a }); return [r.x, r] }
 
 /** R5. @type {(a: any) => unknown} */
-export const r5 = a => { const r = { x: 1 }; const s = { x: 2 }; const t = a ? r : s; const xs = [t, t, r]; return [xs, xs[0] === xs[1], xs[0] === xs[2]] }
+export const r5 = a => { const r = /** @type {const} */ ({ x: 1 }); const s = /** @type {const} */ ({ x: 2 }); const t = a ? r : s; const xs = /** @type {const} */ ([t, t, r]); return [xs, xs[0] === xs[1], xs[0] === xs[2]] }
 
 /** R6. @type {(a: any) => unknown} */
-export const r6 = a => { const r = { x: 1, y: a }; return a ? r : 0 }
+export const r6 = a => { const r = /** @type {const} */ ({ x: 1, y: a }); return a ? r : 0 }
 
 /** R7. @type {(a: any) => unknown} */
 export const r7 = a => ({ x: 1, y: a })

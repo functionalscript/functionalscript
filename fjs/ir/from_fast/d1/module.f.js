@@ -126,6 +126,7 @@ const definedFunctions = root => {
 const aliasesIn = root => {
     /** @type {(x: any) => readonly (readonly [BindingId, BindingId])[]} */
     const walk = x => {
+        /** @type {readonly (readonly [BindingId, BindingId])[]} */
         const own = isNode(x, 'define') && isNode(x[2], 'ref') ? [/** @type {const} */ ([/** @type {BindingId} */ (x[1]), /** @type {BindingId} */ (x[2][1])])]
             : isCapture(x) ? [/** @type {const} */ ([x.binding, /** @type {BindingId} */ (x.value[1])])]
                 : []
@@ -291,6 +292,7 @@ export const factsOf = (module, exported, depth = 0) => {
             case '?.()': {
                 const [c, cfs] = value(v[1], `${path}.c`, fn, ctx)
                 const [, afs] = items(/** @type {readonly Item<Value>[]} */ (v[2]), `${path}.a`, fn, ctx, 'call-arg-unknown', `${path}: an argument of a guarded call`, false)
+                /** @type {readonly Fact[]} */
                 const own = [...cfs, sink(c, 'operand', `${path}: a callee`), ...afs, copy(otherNode, path)]
                 if (v.length === 3) { return [path, own] }
                 const [n, sfs] = step(/** @type {Step<Value>} */ (v[3]), path, `${path}.s`, fn, ctx)
@@ -374,6 +376,7 @@ export const factsOf = (module, exported, depth = 0) => {
         }
         // A call of a member: an unknown callee.
         const [, afs] = items(s[1], `${path}.a`, fn, ctx, 'call-arg-unknown', `${path}: an argument of a call of a member`, false)
+        /** @type {readonly Fact[]} */
         const own = [...afs, sink(base, 'operand', `${path}: a callee`), copy(otherNode, path)]
         if (s.length === 2) { return [path, own] }
         const [n, sfs] = step(/** @type {Step<Value>} */ (s[2]), path, `${path}.s`, fn, ctx)
@@ -401,6 +404,7 @@ export const factsOf = (module, exported, depth = 0) => {
                 const rest = f.rest === null ? [] : given.slice(p).map(([n]) => sink(n, 'array-item', `${path}: an item of a rest parameter of ${key}`))
                 const restNode = f.rest === null ? [] : [copy(otherNode, bindingNode(f.rest, inner))]
                 // A function literal called where it stands captures what it reads here; its body is of the call's context.
+                /** @type {readonly Fact[]} */
                 const own = literal ? capturesOf(f, ctx, false) : []
                 return [resultNode(key, inner), [...given.flatMap(([, fs]) => fs), ...params, ...rest, ...restNode, ...own, demand(f, inner)]]
             }
@@ -514,6 +518,7 @@ export const factsOf = (module, exported, depth = 0) => {
      */
     const bodyOf = (f, ctx) => {
         const k = functionKey(f)
+        /** @type {readonly Fact[]} */
         const own = !inlined(f) ? [
             ...f.parameters.map(b => copy(otherNode, bindingNode(b, ctx))),
             ...(f.rest === null ? [] : [copy(otherNode, bindingNode(f.rest, ctx))]),
@@ -821,6 +826,7 @@ export const decide = (facts, solved, relaxed = false) => {
             ? /** @type {const} */ ([s, 'depth-truncated', n, `${n}: sites nested deeper than the analysis follows`])
             : /** @type {const} */ ([s, 'join-incompatible', n, `${n}: sites of shapes that no one product holds`]))
     }))
+    /** @type {readonly Found[]} */
     const first = [...budgeted, ...sunk, ...joins]
     let rounds = 0
     /** @type {readonly Found[]} */
