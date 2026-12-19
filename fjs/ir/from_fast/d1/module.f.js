@@ -1,10 +1,11 @@
 /**
- * D1 in shadow mode: a value-flow analysis of normalized FAST that decides,
- * for each object literal (an allocation site), whether a program may keep
- * it an IR product, which has no identity, or must make it an object of
- * `any` once, where the literal stands. It changes no lowering: it only
- * reports, next to what the lowering does
- * ([the design](../../../../doc/sasha-gil/ir/d1-shadow.md)).
+ * D1: a value-flow analysis of normalized FAST that decides, for each
+ * object literal (an allocation site), whether a program may keep it an IR
+ * product, which has no identity, or must make it an object of `any` once,
+ * where the literal stands. A lowering runs it only when its runtime asks
+ * for it (`d1`, off by default): the lowering then builds each literal that
+ * D1 decides is an object as its object, and only adds such objects to what
+ * its own rules make.
  *
  * The analysis is an inclusion-based points-to analysis, field-sensitive
  * over the sites' fields and sensitive to the last `k` calls that the

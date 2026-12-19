@@ -1801,8 +1801,11 @@ const nameHostOk = okThen(/** @type {(p: Module) => Result<Module, string>} */ (
  * those that the functions read, themselves or through the constants that
  * they read, in their order.
  *
- * `avoided` names the IR functions of `#o` that a lowering before this one
- * could not make, of `any` alone: each call of one keeps its body inlined.
+ * `avoided` names what a lowering before this one refused: an IR function
+ * of `#o` that it could not make, of `any` alone, whose calls each keep the
+ * body inlined; and a unit that D1's decisions refused (an export, a helper
+ * or a closure's code, which `blamed` adds), which is lowered again without
+ * D1, by the lowering's own rules.
  *
  * @type {(signatures: Readonly<Record<string, Signature>>, runtime: _LowerRuntime, avoided: readonly string[]) => (fast: Block, imports?: readonly AstImport[]) => Result<_Made, string>}
  */
@@ -1923,7 +1926,7 @@ const lowerAvoiding = (signatures, runtime, avoided) => ({ statements, exit }, i
     // function values, in the IR heap, through `Arrays` (no-Rust 7d3; the opt-outs went in S2).
     const irArrays = runtime !== null
     // D1 over the same FAST, before any function is lowered: which literals of a program must be objects.
-    const d1 = runtime?.d1 ?? {}
+    const d1 = runtime?.d1 ?? false
     const represented = l1 === null || d1 === false ? null : represent({ statements, exit }, d1.depth, d1.budget)
     /** @type {(done: readonly _Lowered[]) => (v: Value) => Result<_Meaning, string>} */
     const moduleIn = done => ofModule(interfaces, captureIn(done))

@@ -1,5 +1,5 @@
 /**
- * Proofs of D1 in shadow mode: the representation that it proposes for
+ * Proofs of D1: the representation that it decides for
  * each literal of small programs, why, and along which path; its contexts
  * of inlined calls; joins of nested literals; its budget; and what the
  * lowering asks of it, a literal's representation by its entries.

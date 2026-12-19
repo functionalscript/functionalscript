@@ -119,7 +119,7 @@ export type _LowerRuntime = {
     readonly reuse?: _Reuse
     /**
      * D1's call-string depth and solver budget for a program (`defaultDepth`, `defaultBudget` where not given), or
-     * `false` for none: each literal then is what the lowering's own rules make of it, as before D1.
+     * `false` or absent (the default) for none: each literal then is what the lowering's own rules make of it, as before D1.
      */
     readonly d1?: false | { readonly depth?: number, readonly budget?: number }
 } | null

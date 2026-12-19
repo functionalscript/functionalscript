@@ -1,5 +1,5 @@
 /**
- * Types of D1 in shadow mode: the facts of a module, the solver's state,
+ * Types of D1: the facts of a module, the solver's state, its decisions
  * and the report.
  *
  * @module

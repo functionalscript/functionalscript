@@ -232,7 +232,7 @@ const fromBoxedLoops = (debug = false) => assertOk(lifetime(fromText(new URL('./
 const fromGroups = (debug = false) => assertOk(lifetime(fromText(new URL('./groups.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 const fromConstObjects = (debug = false) => assertOk(lifetime(fromText(new URL('./constobjects.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 /** D1's witnesses of identity, lowered with D1. @type {(debug?: boolean) => Module} */
-const fromIdentity = (debug = false) => assertOk(lifetime(fromText(new URL('./identity.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
+const fromIdentity = (debug = false) => assertOk(lifetime(fromText(new URL('./identity.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), d1: {}, ...(debug ? { debug: true } : {}) })))
 /** The witnesses that throw past a literal that holds an owned array: the host's recover takes the cells it abandons. */
 const identityAbandons = /** @type {const} */ (['exc', 'm8a', 'm8b', 'w5'])
 const fromOwnedFields = (debug = false) => assertOk(lifetime(fromText(new URL('./ownedfields.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
