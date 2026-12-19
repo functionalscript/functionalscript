@@ -22,7 +22,10 @@
  * array spread, `for...of` and array destructuring of an unknown value
  * through `toIterable`, and object spread through `objectSpread`; and the
  * method calls `charCodeAt`, `at`, `every` and `filter`, which a program
- * calls with the receiver, since NaNVM reads no prototype member.
+ * calls with the receiver, since NaNVM reads no prototype member; and the
+ * member functions of the specification, `<name>Method(o, args)`, so far
+ * the array callbacks, the other array members but `toSorted`, and the
+ * string reads.
  *
  * A thrown value is one of [`error`](./error/module.f.js), each the text
  * NaNVM throws for the same case, so a native substitution and its body
@@ -1526,4 +1529,626 @@ const foldFrom = (step, complete, items, n, i, state) => {
 export const tryFold = (step, complete, source, initial) => {
     const items = toIterable(source)
     return foldFrom(step, complete, items, length(items), 0, initial)
+}
+
+// member functions of the FJS specification (spec/built-ins/member-functions), each `<name>Method(o, args)`:
+// the receiver and the array of the arguments as the call passed them, so a missing one differs from `undefined`
+
+/**
+ * The call of `o`'s own member `name` with `args`, where `o` is no receiver
+ * that the body of the member function answers: JavaScript calls what `o`
+ * holds there, and a value that is no function throws NaNVM's `TypeError`.
+ *
+ * @type {(o: unknown, name: string, args: unknown) => unknown}
+ */
+const ownCall = (o, name, args) => call(get(o, name), args)
+
+/**
+ * The callback that an array's member function takes first: a value that is
+ * no function throws NaNVM's `TypeError`, even for an empty array.
+ *
+ * @type {(args: unknown) => (...xs: readonly unknown[]) => unknown}
+ */
+const callbackOf = args => {
+    const f = length(args) > 0 ? item(args, 0) : undefined
+    if (kind(f) !== FUNCTION) { throw error.unexpectedType }
+    return asFunction(f)
+}
+
+/**
+ * `o.map(f)`: for an array, `f` of each item, its index and the array, in
+ * order, as [`Array.prototype.map`](https://tc39.es/ecma262/#sec-array.prototype.map)
+ * answers; for any other kind, the call of its own member `map`.
+ *
+ * @type {(o: unknown, args: unknown) => unknown}
+ */
+export const mapMethod = (o, args) => {
+    if (kind(o) !== ARRAY) { return ownCall(o, 'map', args) }
+    const g = callbackOf(args)
+    return buildArray(length(o), 0, i => i + 1, i => g(item(o, i), i, o))
+}
+
+/**
+ * The first part from `i` on that holds an item: an array that is not
+ * empty, or a value that is no array, which is its own one item; `n` where
+ * none does.
+ *
+ * @type {(parts: unknown, n: number, i: number) => number}
+ */
+const nextPart = (parts, n, i) => {
+    let r = { i }
+    while (r.i < n && kind(item(parts, r.i)) === ARRAY && length(item(parts, r.i)) === 0) {
+        r = { i: r.i + 1 }
+    }
+    return r.i
+}
+
+/**
+ * The items of `parts`, flattened one level: the items of a part that is an
+ * array, and any other part itself.
+ *
+ * @type {(parts: unknown) => unknown}
+ */
+const flatOnce = parts => {
+    const n = length(parts)
+    let r = { i: 0, total: 0 }
+    while (r.i < n) {
+        const p = item(parts, r.i)
+        r = { i: r.i + 1, total: r.total + (kind(p) === ARRAY ? length(p) : 1) }
+    }
+    return r.total === 0 ? [] : buildArray(
+        r.total,
+        { i: nextPart(parts, n, 0), j: 0 },
+        s => {
+            const p = item(parts, s.i)
+            return kind(p) === ARRAY && s.j + 1 < length(p) ? { i: s.i, j: s.j + 1 } : { i: nextPart(parts, n, s.i + 1), j: 0 }
+        },
+        s => {
+            const p = item(parts, s.i)
+            return kind(p) === ARRAY ? item(p, s.j) : p
+        },
+    )
+}
+
+/**
+ * `o.flatMap(f)`: for an array, the answers of `f` of each item, its index
+ * and the array, in order, each that is an array spread one level, as
+ * [`Array.prototype.flatMap`](https://tc39.es/ecma262/#sec-array.prototype.flatmap)
+ * answers; for any other kind, the call of its own member `flatMap`.
+ *
+ * @type {(o: unknown, args: unknown) => unknown}
+ */
+export const flatMapMethod = (o, args) => {
+    if (kind(o) !== ARRAY) { return ownCall(o, 'flatMap', args) }
+    const g = callbackOf(args)
+    return flatOnce(buildArray(length(o), 0, i => i + 1, i => g(item(o, i), i, o)))
+}
+
+/**
+ * The first index from `from` on, stepping by `step`, whose item `f` finds,
+ * called in that order up to it: -1 where none.
+ *
+ * @type {(o: unknown, f: (...xs: readonly unknown[]) => unknown, from: number, step: number) => number}
+ */
+const found = (o, f, from, step) => {
+    const n = length(o)
+    let r = { i: from, hit: false }
+    while (!r.hit && r.i >= 0 && r.i < n) {
+        r = toBoolean(f(item(o, r.i), r.i, o)) ? { i: r.i, hit: true } : { i: r.i + step, hit: false }
+    }
+    return r.hit ? r.i : -1
+}
+
+/**
+ * `o.some(f)`: for an array, whether `f` of an item, its index and the
+ * array is truthy, called in order up to the first that is, as
+ * [`Array.prototype.some`](https://tc39.es/ecma262/#sec-array.prototype.some)
+ * answers; for any other kind, the call of its own member `some`.
+ *
+ * @type {(o: unknown, args: unknown) => unknown}
+ */
+export const someMethod = (o, args) => kind(o) !== ARRAY ? ownCall(o, 'some', args) : found(o, callbackOf(args), 0, 1) >= 0
+
+/**
+ * `o.find(f)`: for an array, the first item for which `f` of it, its index
+ * and the array is truthy, else `undefined`, as
+ * [`Array.prototype.find`](https://tc39.es/ecma262/#sec-array.prototype.find)
+ * answers; for any other kind, the call of its own member `find`.
+ *
+ * @type {(o: unknown, args: unknown) => unknown}
+ */
+export const findMethod = (o, args) => {
+    if (kind(o) !== ARRAY) { return ownCall(o, 'find', args) }
+    const i = found(o, callbackOf(args), 0, 1)
+    return i < 0 ? undefined : item(o, i)
+}
+
+/**
+ * `o.findIndex(f)`: for an array, the index of the first item for which `f`
+ * is truthy, else -1, as
+ * [`Array.prototype.findIndex`](https://tc39.es/ecma262/#sec-array.prototype.findindex)
+ * answers; for any other kind, the call of its own member `findIndex`.
+ *
+ * @type {(o: unknown, args: unknown) => unknown}
+ */
+export const findIndexMethod = (o, args) => kind(o) !== ARRAY ? ownCall(o, 'findIndex', args) : found(o, callbackOf(args), 0, 1)
+
+/**
+ * `o.findLast(f)`: {@link findMethod} from the last item back, as
+ * [`Array.prototype.findLast`](https://tc39.es/ecma262/#sec-array.prototype.findlast)
+ * answers.
+ *
+ * @type {(o: unknown, args: unknown) => unknown}
+ */
+export const findLastMethod = (o, args) => {
+    if (kind(o) !== ARRAY) { return ownCall(o, 'findLast', args) }
+    const i = found(o, callbackOf(args), length(o) - 1, -1)
+    return i < 0 ? undefined : item(o, i)
+}
+
+/**
+ * `o.findLastIndex(f)`: {@link findIndexMethod} from the last item back, as
+ * [`Array.prototype.findLastIndex`](https://tc39.es/ecma262/#sec-array.prototype.findlastindex)
+ * answers.
+ *
+ * @type {(o: unknown, args: unknown) => unknown}
+ */
+export const findLastIndexMethod = (o, args) => kind(o) !== ARRAY ? ownCall(o, 'findLastIndex', args) : found(o, callbackOf(args), length(o) - 1, -1)
+
+/**
+ * The fold of `reduce` and `reduceRight`: `f` of the state, the item, its
+ * index and the array, for each index from `from`, stepping by `step`. The
+ * first state is the second argument where the call gives one, even
+ * `undefined`; else the first item that the fold reaches, and an empty
+ * array then throws NaNVM's `TypeError`, as JavaScript throws one.
+ *
+ * @type {(o: unknown, args: unknown, from: number, step: number) => unknown}
+ */
+const reduced = (o, args, from, step) => {
+    const f = callbackOf(args)
+    const n = length(o)
+    const given = length(args) > 1
+    if (!given && n === 0) { throw error.unexpectedType }
+    let i = given ? from : from + step
+    let state = given ? item(args, 1) : item(o, from)
+    while (i >= 0 && i < n) {
+        state = f(state, item(o, i), i, o)
+        i = i + step
+    }
+    return state
+}
+
+/**
+ * `o.reduce(f, initial)`: for an array, the fold of `f` from the first item
+ * on, as [`Array.prototype.reduce`](https://tc39.es/ecma262/#sec-array.prototype.reduce)
+ * answers; for any other kind, the call of its own member `reduce`.
+ *
+ * @type {(o: unknown, args: unknown) => unknown}
+ */
+export const reduceMethod = (o, args) => kind(o) !== ARRAY ? ownCall(o, 'reduce', args) : reduced(o, args, 0, 1)
+
+/**
+ * `o.reduceRight(f, initial)`: for an array, the fold of `f` from the last
+ * item back, as [`Array.prototype.reduceRight`](https://tc39.es/ecma262/#sec-array.prototype.reduceright)
+ * answers; for any other kind, the call of its own member `reduceRight`.
+ *
+ * @type {(o: unknown, args: unknown) => unknown}
+ */
+export const reduceRightMethod = (o, args) => kind(o) !== ARRAY ? ownCall(o, 'reduceRight', args) : reduced(o, args, length(o) - 1, -1)
+
+/**
+ * The argument `i` of a call, `undefined` where the call passed none.
+ *
+ * @type {(args: unknown, i: number) => unknown}
+ */
+const argumentOf = (args, i) => length(args) > i ? item(args, i) : undefined
+
+/**
+ * The argument `i` as a position:
+ * [`ToIntegerOrInfinity`](https://tc39.es/ecma262/#sec-tointegerorinfinity)
+ * of its number, `0` where the call passed none.
+ *
+ * @type {(args: unknown, i: number) => number}
+ */
+const positionOf = (args, i) => toIntegerOrInfinity(toNumber(argumentOf(args, i)))
+
+/**
+ * A relative position in a sequence of `n`: a negative one counts from the
+ * end, and either is clamped to `0` to `n`, as `slice` takes its bounds.
+ *
+ * @type {(p: number, n: number) => number}
+ */
+const relative = (p, n) => p < 0 ? (n + p < 0 ? 0 : n + p) : (p > n ? n : p)
+
+/**
+ * A position clamped to `0` to `n`, as the string searches take theirs.
+ *
+ * @type {(p: number, n: number) => number}
+ */
+const bounded = (p, n) => p < 0 ? 0 : (p > n ? n : p)
+
+/**
+ * [`SameValueZero`](https://tc39.es/ecma262/#sec-samevaluezero), the
+ * equality `includes` finds an item by: `===`, and `NaN` equal to itself.
+ *
+ * @type {(a: unknown, b: unknown) => boolean}
+ */
+const sameValueZero = (a, b) => strictEquals(a, b) || (kind(a) === NUMBER && kind(b) === NUMBER && asNumber(a) !== asNumber(a) && asNumber(b) !== asNumber(b))
+
+/**
+ * The first index from `from`, stepping by `step`, whose item of the array
+ * `o` equals `x`, by {@link sameValueZero} where `zero`, else by `===`:
+ * -1 where none.
+ *
+ * @type {(o: unknown, x: unknown, from: number, step: number, zero: boolean) => number}
+ */
+const itemIndex = (o, x, from, step, zero) => {
+    const n = length(o)
+    let r = { i: from, hit: false }
+    while (!r.hit && r.i >= 0 && r.i < n) {
+        r = (zero ? sameValueZero(item(o, r.i), x) : strictEquals(item(o, r.i), x)) ? { i: r.i, hit: true } : { i: r.i + step, hit: false }
+    }
+    return r.hit ? r.i : -1
+}
+
+/**
+ * Whether the units of the string `t` are those of the string `s` from
+ * `at` on, where `at + length(t) <= length(s)`.
+ *
+ * @type {(s: unknown, t: unknown, at: number) => boolean}
+ */
+const unitsAt = (s, t, at) => {
+    const m = length(t)
+    let r = { i: 0 }
+    while (r.i < m && unit(s, at + r.i) === unit(t, r.i)) {
+        r = { i: r.i + 1 }
+    }
+    return r.i === m
+}
+
+/**
+ * The first position from `from`, stepping by `step`, where the string `t`
+ * is found in the string `s`: -1 where none. An empty `t` is found at
+ * `from` itself, where `from` is at most the length of `s`.
+ *
+ * @type {(s: unknown, t: unknown, from: number, step: number) => number}
+ */
+const unitsIndex = (s, t, from, step) => {
+    const last = length(s) - length(t)
+    let r = { i: from, hit: false }
+    while (!r.hit && r.i >= 0 && r.i <= last) {
+        r = unitsAt(s, t, r.i) ? { i: r.i, hit: true } : { i: r.i + step, hit: false }
+    }
+    return r.hit ? r.i : -1
+}
+
+/**
+ * The search of a string's `includes` and `indexOf`: its first argument
+ * as a string, found from the position that the second converts to.
+ *
+ * @type {(s: unknown, args: unknown) => number}
+ */
+const stringIndexOf = (s, args) => {
+    const t = toString(argumentOf(args, 0))
+    return unitsIndex(s, t, bounded(positionOf(args, 1), length(s)), 1)
+}
+
+/**
+ * `o.includes(x, from)`: for an array, whether an item from `from` on is
+ * `x`, by {@link sameValueZero}, as
+ * [`Array.prototype.includes`](https://tc39.es/ecma262/#sec-array.prototype.includes)
+ * answers; for a string, whether the string of `x` is in it from `from` on,
+ * as [`String.prototype.includes`](https://tc39.es/ecma262/#sec-string.prototype.includes)
+ * answers; for any other kind, the call of its own member `includes`.
+ *
+ * @type {(o: unknown, args: unknown) => unknown}
+ */
+export const includesMethod = (o, args) => {
+    const k = kind(o)
+    if (k === STRING) { return stringIndexOf(o, args) >= 0 }
+    if (k !== ARRAY) { return ownCall(o, 'includes', args) }
+    const n = length(o)
+    return n !== 0 && itemIndex(o, argumentOf(args, 0), relative(positionOf(args, 1), n), 1, true) >= 0
+}
+
+/**
+ * `o.indexOf(x, from)`: for an array, the first index from `from` on whose
+ * item is `x`, by `===`, as
+ * [`Array.prototype.indexOf`](https://tc39.es/ecma262/#sec-array.prototype.indexof)
+ * answers; for a string, where the string of `x` is first found from
+ * `from` on, as [`String.prototype.indexOf`](https://tc39.es/ecma262/#sec-string.prototype.indexof)
+ * answers; -1 where none; for any other kind, the call of its own member
+ * `indexOf`.
+ *
+ * @type {(o: unknown, args: unknown) => unknown}
+ */
+export const indexOfMethod = (o, args) => {
+    const k = kind(o)
+    if (k === STRING) { return stringIndexOf(o, args) }
+    if (k !== ARRAY) { return ownCall(o, 'indexOf', args) }
+    const n = length(o)
+    return n === 0 ? -1 : itemIndex(o, argumentOf(args, 0), relative(positionOf(args, 1), n), 1, false)
+}
+
+/**
+ * `o.lastIndexOf(x, from)`: the search of {@link indexOfMethod} from
+ * `from` back, as
+ * [`Array.prototype.lastIndexOf`](https://tc39.es/ecma262/#sec-array.prototype.lastindexof)
+ * and [`String.prototype.lastIndexOf`](https://tc39.es/ecma262/#sec-string.prototype.lastindexof)
+ * answer. For an array, a missing `from` is the last index, and an
+ * explicit `undefined` is `0`; for a string, a `from` whose number is
+ * `NaN` is the end.
+ *
+ * @type {(o: unknown, args: unknown) => unknown}
+ */
+export const lastIndexOfMethod = (o, args) => {
+    const k = kind(o)
+    if (k === STRING) {
+        const t = toString(argumentOf(args, 0))
+        const p = toNumber(argumentOf(args, 1))
+        const last = length(o) - length(t)
+        const start = bounded(p !== p ? Infinity : toIntegerOrInfinity(p), length(o))
+        return unitsIndex(o, t, start < last ? start : last, -1)
+    }
+    if (k !== ARRAY) { return ownCall(o, 'lastIndexOf', args) }
+    const n = length(o)
+    if (n === 0) { return -1 }
+    const p = length(args) > 1 ? positionOf(args, 1) : n - 1
+    return itemIndex(o, argumentOf(args, 0), p < 0 ? n + p : (p > n - 1 ? n - 1 : p), -1, false)
+}
+
+/**
+ * The end of a `slice`: the end of the sequence where the argument is
+ * `undefined`, missing or not, else its relative position.
+ *
+ * @type {(args: unknown, n: number) => number}
+ */
+const endOf = (args, n) => kind(argumentOf(args, 1)) === UNDEFINED ? n : relative(positionOf(args, 1), n)
+
+/**
+ * `o.slice(start, end)`: for an array, the items, and for a string, the
+ * units, from `start` up to `end`, each relative, as
+ * [`Array.prototype.slice`](https://tc39.es/ecma262/#sec-array.prototype.slice)
+ * and [`String.prototype.slice`](https://tc39.es/ecma262/#sec-string.prototype.slice)
+ * answer; for any other kind, the call of its own member `slice`.
+ *
+ * @type {(o: unknown, args: unknown) => unknown}
+ */
+export const sliceMethod = (o, args) => {
+    const k = kind(o)
+    if (k !== ARRAY && k !== STRING) { return ownCall(o, 'slice', args) }
+    const n = length(o)
+    const from = relative(positionOf(args, 0), n)
+    const to = endOf(args, n)
+    const end = to < from ? from : to
+    return k === STRING ? substring(o, from, end) : buildArray(end - from, from, i => i + 1, i => item(o, i))
+}
+
+/**
+ * `o.concat(...xs)`: for an array, its items, then each argument's items
+ * where it is an array, else the argument itself, as
+ * [`Array.prototype.concat`](https://tc39.es/ecma262/#sec-array.prototype.concat)
+ * answers; for a string, the string and the string of each argument, as
+ * [`String.prototype.concat`](https://tc39.es/ecma262/#sec-string.prototype.concat)
+ * answers; for any other kind, the call of its own member `concat`.
+ *
+ * @type {(o: unknown, args: unknown) => unknown}
+ */
+export const concatMethod = (o, args) => {
+    const k = kind(o)
+    const n = length(args)
+    if (k === ARRAY) { return flatOnce(buildArray(n + 1, 0, i => i + 1, i => i === 0 ? o : item(args, i - 1))) }
+    if (k !== STRING) { return ownCall(o, 'concat', args) }
+    return join(buildArray(n + 1, 0, i => i + 1, i => i === 0 ? /** @type {string} */ (o) : toString(item(args, i - 1))), '')
+}
+
+/**
+ * `o.join(separator)`: for an array, the strings of its items, `undefined`
+ * and `null` as nothing, with the string of `separator` between, `,` where
+ * it is `undefined`, as
+ * [`Array.prototype.join`](https://tc39.es/ecma262/#sec-array.prototype.join)
+ * answers; for any other kind, the call of its own member `join`. The
+ * separator converts before any item.
+ *
+ * @type {(o: unknown, args: unknown) => unknown}
+ */
+export const joinMethod = (o, args) => {
+    if (kind(o) !== ARRAY) { return ownCall(o, 'join', args) }
+    const s = argumentOf(args, 0)
+    const separator = kind(s) === UNDEFINED ? ',' : toString(s)
+    return join(buildArray(length(o), 0, i => i + 1, i => {
+        const x = item(o, i)
+        const kx = kind(x)
+        return kx === UNDEFINED || kx === NULL ? '' : toString(x)
+    }), separator)
+}
+
+/**
+ * Whether an item of the array `a` is an array.
+ *
+ * @type {(a: unknown) => boolean}
+ */
+const nested = a => {
+    const n = length(a)
+    let r = { i: 0 }
+    while (r.i < n && kind(item(a, r.i)) !== ARRAY) {
+        r = { i: r.i + 1 }
+    }
+    return r.i < n
+}
+
+/**
+ * The items of the array `a` with arrays among them flattened `depth`
+ * more levels deep: one level at a time, as long as levels and arrays
+ * among the items are left, a call of itself last, so that it is a loop.
+ *
+ * @type {(a: unknown, depth: number) => unknown}
+ */
+const flatTo = (a, depth) => depth < 1 || !nested(a) ? a : flatTo(flatOnce(a), depth - 1)
+
+/**
+ * `o.flat(depth)`: for an array, its items with arrays among them
+ * flattened `depth` levels deep, one where `depth` is `undefined`, as
+ * [`Array.prototype.flat`](https://tc39.es/ecma262/#sec-array.prototype.flat)
+ * answers; for any other kind, the call of its own member `flat`.
+ *
+ * @type {(o: unknown, args: unknown) => unknown}
+ */
+export const flatMethod = (o, args) => {
+    if (kind(o) !== ARRAY) { return ownCall(o, 'flat', args) }
+    const depth = kind(argumentOf(args, 0)) === UNDEFINED ? 1 : positionOf(args, 0)
+    return flatTo(buildArray(length(o), 0, i => i + 1, i => item(o, i)), depth)
+}
+
+/**
+ * A copy of the array `o` with `skip` items from `from` replaced by the
+ * items of `items` from `first` on: what `with` and `toSpliced` answer.
+ *
+ * @type {(o: unknown, from: number, skip: number, items: unknown, first: number) => unknown}
+ */
+const spliced = (o, from, skip, items, first) => {
+    const m = length(items)
+    const added = m > first ? m - first : 0
+    return buildArray(length(o) - skip + added, 0, i => i + 1, i => i < from ? item(o, i) : i < from + added ? item(items, i - from + first) : item(o, i - added + skip))
+}
+
+/**
+ * The index of a relative position in a sequence of `n`, a negative one
+ * counting from the end: NaNVM's `RangeError` where it is outside.
+ *
+ * @type {(p: number, n: number) => number}
+ */
+const indexIn = (p, n) => {
+    const i = p < 0 ? n + p : p
+    if (i < 0 || i >= n) { throw error.invalidIndex }
+    return i
+}
+
+/**
+ * `o.with(i, x)`: for an array, a copy with `x` at the position `i`, a
+ * negative one counting from the end, as
+ * [`Array.prototype.with`](https://tc39.es/ecma262/#sec-array.prototype.with)
+ * answers, and NaNVM's `RangeError` for a position outside it; for any
+ * other kind, the call of its own member `with`.
+ *
+ * @type {(o: unknown, args: unknown) => unknown}
+ */
+export const withMethod = (o, args) => {
+    if (kind(o) !== ARRAY) { return ownCall(o, 'with', args) }
+    return spliced(o, indexIn(positionOf(args, 0), length(o)), 1, [argumentOf(args, 1)], 0)
+}
+
+/**
+ * `o.toReversed()`: for an array, its items from the last back, as
+ * [`Array.prototype.toReversed`](https://tc39.es/ecma262/#sec-array.prototype.toreversed)
+ * answers; for any other kind, the call of its own member `toReversed`.
+ *
+ * @type {(o: unknown, args: unknown) => unknown}
+ */
+export const toReversedMethod = (o, args) => {
+    if (kind(o) !== ARRAY) { return ownCall(o, 'toReversed', args) }
+    const n = length(o)
+    return buildArray(n, n - 1, i => i - 1, i => item(o, i))
+}
+
+/**
+ * `o.toSpliced(start, count, ...xs)`: for an array, a copy with `count`
+ * items from `start`, relative, replaced by `xs`, as
+ * [`Array.prototype.toSpliced`](https://tc39.es/ecma262/#sec-array.prototype.tospliced)
+ * answers: none replaced where the call passes no `start`, and all from
+ * `start` on where it passes no `count`; for any other kind, the call of
+ * its own member `toSpliced`.
+ *
+ * @type {(o: unknown, args: unknown) => unknown}
+ */
+export const toSplicedMethod = (o, args) => {
+    if (kind(o) !== ARRAY) { return ownCall(o, 'toSpliced', args) }
+    const n = length(o)
+    const given = length(args)
+    const from = relative(positionOf(args, 0), n)
+    const skip = given === 0 ? 0 : given === 1 ? n - from : bounded(positionOf(args, 1), n - from)
+    return spliced(o, from, skip, args, 2)
+}
+
+/**
+ * `o.charAt(i)`: for a string, the one-unit string at the position `i`
+ * converts to, or `''` outside it, as
+ * [`String.prototype.charAt`](https://tc39.es/ecma262/#sec-string.prototype.charat)
+ * answers; for any other kind, the call of its own member `charAt`.
+ *
+ * @type {(o: unknown, args: unknown) => unknown}
+ */
+export const charAtMethod = (o, args) => {
+    if (kind(o) !== STRING) { return ownCall(o, 'charAt', args) }
+    const p = positionOf(args, 0)
+    return p >= 0 && p < length(o) ? fromUnit(unit(o, p)) : ''
+}
+
+/**
+ * `o.codePointAt(i)`: for a string, the code point that starts at the
+ * position `i` converts to, a surrogate pair's whole and a lone surrogate
+ * itself, or `undefined` outside it, as
+ * [`String.prototype.codePointAt`](https://tc39.es/ecma262/#sec-string.prototype.codepointat)
+ * answers; for any other kind, the call of its own member `codePointAt`.
+ *
+ * @type {(o: unknown, args: unknown) => unknown}
+ */
+export const codePointAtMethod = (o, args) => {
+    if (kind(o) !== STRING) { return ownCall(o, 'codePointAt', args) }
+    const n = length(o)
+    const p = positionOf(args, 0)
+    if (p < 0 || p >= n) { return undefined }
+    const u = unit(o, p)
+    if (!inRange(u, 0xD800, 0xDBFF) || p + 1 >= n) { return u }
+    const low = unit(o, p + 1)
+    return inRange(low, 0xDC00, 0xDFFF) ? (u - 0xD800) * 0x400 + (low - 0xDC00) + 0x1_0000 : u
+}
+
+/**
+ * `o.substring(start, end)`: for a string, the units between `start` and
+ * `end`, each clamped to the string and in either order, `end` the end
+ * where it is `undefined`, as
+ * [`String.prototype.substring`](https://tc39.es/ecma262/#sec-string.prototype.substring)
+ * answers; for any other kind, the call of its own member `substring`.
+ *
+ * @type {(o: unknown, args: unknown) => unknown}
+ */
+export const substringMethod = (o, args) => {
+    if (kind(o) !== STRING) { return ownCall(o, 'substring', args) }
+    const n = length(o)
+    const a = bounded(positionOf(args, 0), n)
+    const b = kind(argumentOf(args, 1)) === UNDEFINED ? n : bounded(positionOf(args, 1), n)
+    return a < b ? substring(o, a, b) : substring(o, b, a)
+}
+
+/**
+ * `o.startsWith(t, from)`: for a string, whether the string of `t` is its
+ * units from the position `from` on, as
+ * [`String.prototype.startsWith`](https://tc39.es/ecma262/#sec-string.prototype.startswith)
+ * answers; for any other kind, the call of its own member `startsWith`.
+ *
+ * @type {(o: unknown, args: unknown) => unknown}
+ */
+export const startsWithMethod = (o, args) => {
+    if (kind(o) !== STRING) { return ownCall(o, 'startsWith', args) }
+    const t = toString(argumentOf(args, 0))
+    const start = bounded(positionOf(args, 1), length(o))
+    return start + length(t) <= length(o) && unitsAt(o, t, start)
+}
+
+/**
+ * `o.endsWith(t, end)`: for a string, whether the string of `t` is its
+ * units up to the position `end`, its end where `end` is `undefined`, as
+ * [`String.prototype.endsWith`](https://tc39.es/ecma262/#sec-string.prototype.endswith)
+ * answers; for any other kind, the call of its own member `endsWith`.
+ *
+ * @type {(o: unknown, args: unknown) => unknown}
+ */
+export const endsWithMethod = (o, args) => {
+    if (kind(o) !== STRING) { return ownCall(o, 'endsWith', args) }
+    const t = toString(argumentOf(args, 0))
+    const n = length(o)
+    const end = kind(argumentOf(args, 1)) === UNDEFINED ? n : bounded(positionOf(args, 1), n)
+    const start = end - length(t)
+    return start >= 0 && unitsAt(o, t, start)
 }

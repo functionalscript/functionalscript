@@ -15,6 +15,7 @@ import { print } from '../print/module.f.js'
 import { module as anyModule } from '../runtime/any/module.f.js'
 import { emit } from '../wasm/module.f.js'
 import { inline, inlineHooks } from './module.f.js'
+import { guarded } from '../testlib.f.js'
 
 const one = lit(f64c, 1)
 
@@ -50,6 +51,27 @@ const anyChecked = () => {
 }
 
 export const proof = {
+    // A guarded constant stays guarded.
+    guarded: () => assertEq((assertOk(inline(guarded)).constants ?? []).map(([k, c]) => `${k}${c.guarded === true ? '!' : ''}`).join(), 'c,d,j,k!'),
+    // A guarded constant given to a copy is bound, not passed in place, so its read (which may trap before `init`
+    // evaluates it) stays where the body never reads the parameter.
+    guardedArgument: () => assertEq(print(assertOk(inline({
+        imports: [],
+        constants: [
+            ['j', { type: f64, value: call('self', 'ignore', [constant('self', 'k')]) }],
+            ['k', { type: f64, value: add(one, one), guarded: true }],
+        ],
+        functions: [
+            ['ignore', hint({ inline: 'always' }, fn([['x', f64]], f64, () => one))],
+            ['readJ', fn([], f64, constant('self', 'j'))],
+        ],
+        exports: ['readJ'],
+    }))).split('\n').slice(0, 4).join('\n'), [
+        'const j: f64 =',
+        '    block #i0.return: f64',
+        '        let #i0.x = self.k',
+        '        1.0',
+    ].join('\n')),
     // A local of the parameter's type is passed in place; a call is bound, inside the copy's block.
     basics: () => assertEq(passed({
         imports: [],

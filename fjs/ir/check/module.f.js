@@ -99,11 +99,11 @@
  *
  * @import { Result } from '../../types/result/types.ts'
  * @import { OrderedMap } from '../../types/ordered_map/types.ts'
- * @import { ArmOf, Brand, BrandName, Call, Checked, CheckedFn, Code, ConstantOf, FunctionOf, Int, Interface, Module, OpName, Param, Product, Scope, Sealed, SealedDef, Signature, Term, Type, Typed, TypedTerm } from '../types.ts'
+ * @import { ArmOf, Brand, BrandName, Call, Checked, CheckedFn, Code, ConstantOf, FunctionOf, Int, Interface, Module, OpName, Param, Prepared, Product, Scope, Sealed, SealedDef, Signature, Term, Type, Typed, TypedTerm } from '../types.ts'
  * @import { _CheckTerm, _Env, _Join, _Label } from './private.ts'
  */
 
-import { error, ok, okList, unwrap } from '../../types/result/module.f.js'
+import { error, mapOk, ok, okList, unwrap } from '../../types/result/module.f.js'
 import { assertNotNullish } from '../../asserts/module.f.js'
 import {
     compared,
@@ -117,7 +117,7 @@ import { at, empty, fromEntries, setReplace } from '../../types/ordered_map/modu
 import { asInt, bool, brandOfName, brandWidth, collect, compareIn, definedBy, equal, f64, f64c, fits, inside, int, interfacesOf, isCopy, isOwn, never, product, u, unit } from '../module.f.js'
 import { quote, show } from '../print/module.f.js'
 import { checkOwned } from './owned/module.f.js'
-import { kindCall, union, unordered } from './order/module.f.js'
+import { kindCall, lateReads, union, unordered } from './order/module.f.js'
 import { hostRename, memory, ref } from '../l0/module.f.js'
 import { SHORT_BIGINT, SHORT_MOST } from '../runtime/box/module.f.js'
 import { fields as stringFields } from '../runtime/string/ir.f.js'
@@ -1683,17 +1683,12 @@ const shared = (env, loaded) => {
 }
 
 /**
- * Why the checker may not type a term in an environment, or `null` where
- * it may: the interfaces and the signatures that the environment sees are
- * ones a module may have, the types of its locals are ones a local may
- * hold, and `results`, those of its functions, ones a module may write.
- * The import checks read `loaded`, the interfaces that the loader links,
- * which leave out the one that a module defines. Every type that reaches
- * the rules of a term has passed this.
+ * The part of {@link unscoped} that only a module's interfaces and
+ * signatures decide.
  *
- * @type {(env: _Env, imports: readonly (readonly [string, Interface])[], functions: readonly (readonly [string, Signature])[], locals: readonly Type[], results: readonly Type[], loaded?: readonly (readonly [string, Interface])[]) => string | null}
+ * @type {(env: _Env, imports: readonly (readonly [string, Interface])[], functions: readonly (readonly [string, Signature])[], loaded: readonly (readonly [string, Interface])[]) => string | null}
  */
-const unscoped = (env, imports, functions, locals, results, loaded = imports) => {
+const unmodular = (env, imports, functions, loaded) => {
     const interfaces = imports.map(([name]) => name)
     const imported = interfaces.find((k, j) => interfaces.indexOf(k) !== j || k === 'self')
     const names = functions.map(([name]) => name)
@@ -1707,16 +1702,34 @@ const unscoped = (env, imports, functions, locals, results, loaded = imports) =>
         const why = unsigned(env, s)
         return why === null ? null : `${name}: ${why}`
     }).find(x => x !== null)
-    const local = [...locals.map(t => unheld(env, t)), ...results.map(t => unsupported(env, t))].find(x => x !== null)
     return imported === 'self' ? 'self is the module itself, so no interface has that name'
         : imported !== undefined ? `${imported} is imported twice`
         : twice !== undefined ? `two functions are named ${twice}`
         : typeof iface === 'string' ? iface
         : typeof field === 'string' ? field
         : typeof signature === 'string' ? signature
-        : typeof local === 'string' ? `${assertNotNullish(entry(env, 'name'))}: ${local}`
         : null
 }
+
+/** The part of {@link unscoped} that the scope's locals and results decide. @type {(env: _Env, locals: readonly Type[], results: readonly Type[]) => string | null} */
+const unlocal = (env, locals, results) => {
+    const local = [...locals.map(t => unheld(env, t)), ...results.map(t => unsupported(env, t))].find(x => x !== null)
+    return typeof local === 'string' ? `${assertNotNullish(entry(env, 'name'))}: ${local}` : null
+}
+
+/**
+ * Why the checker may not type a term in an environment, or `null` where
+ * it may: the interfaces and the signatures that the environment sees are
+ * ones a module may have, the types of its locals are ones a local may
+ * hold, and `results`, those of its functions, ones a module may write.
+ * The import checks read `loaded`, the interfaces that the loader links,
+ * which leave out the one that a module defines. Every type that reaches
+ * the rules of a term has passed this.
+ *
+ * @type {(env: _Env, imports: readonly (readonly [string, Interface])[], functions: readonly (readonly [string, Signature])[], locals: readonly Type[], results: readonly Type[], loaded?: readonly (readonly [string, Interface])[]) => string | null}
+ */
+const unscoped = (env, imports, functions, locals, results, loaded = imports) =>
+    unmodular(env, imports, functions, loaded) ?? unlocal(env, locals, results)
 
 /** A function whose signature the checker took: a body of its result's type, with its inline hint, which the passes after the checker read. @type {(functions: OrderedMap<Signature>, imports: OrderedMap<Interface>, constants: OrderedMap<Type>, own: string | null, owned: boolean) => (entry: readonly [string, FunctionOf<Term>]) => Result<readonly [string, FunctionOf<Typed>], string>} */
 const checkFn = (functions, imports, constants, own, owned) => ([name, { params, result, body, inline, counts, slot, root, extractsCodeUnits }]) => {
@@ -1748,12 +1761,12 @@ const checkFn = (functions, imports, constants, own, owned) => ([name, { params,
  *
  * @type {(functions: OrderedMap<Signature>, imports: OrderedMap<Interface>, constants: OrderedMap<Type>, own: string | null, owned: boolean) => (entry: readonly [string, ConstantOf<Term>]) => Result<readonly [string, ConstantOf<Typed>], string>}
  */
-const checkConstant = (functions, imports, constants, own, owned) => ([name, { type, value: e }]) => {
+const checkConstant = (functions, imports, constants, own, owned) => ([name, { type, value: e, guarded }]) => {
     /** @type {_Env} */
     const env = { name, locals: empty, labels: empty, functions, imports, constants, own, owned, body: false, slot: null, extractsCodeUnits: false }
     const v = value(term, env, e)
     if (v[0] === 'error') { return v }
-    return sub(env, v[1][0], type) ? ok([name, { type, value: v[1] }])
+    return sub(env, v[1][0], type) ? ok([name, { type, value: v[1], ...(guarded === true ? { guarded } : {}) }])
         : error(`${name}: the value is ${show(v[1][0])}, not ${show(type)}`)
 }
 
@@ -2130,6 +2143,36 @@ const checkStage = (m, owned) => {
 export const checkPlain = m => checkStage(m, false)
 
 /**
+ * The constants of a module's plain stage that `init` may read before it
+ * evaluates them, itself or through the functions that a constant's term
+ * calls, each once: the ones to guard, so that the module checks. Any
+ * other reason that the module does not check is its error.
+ *
+ * @type {(m: Module) => Result<readonly string[], string>}
+ */
+export const lateConstants = m => {
+    const declared = m.constants ?? []
+    const typed = checkStage({ ...m, constants: declared.map(([k, c]) => /** @type {const} */ ([k, { ...c, guarded: true }])) }, false)
+    if (typed[0] === 'error') { return typed }
+    const guarded = typed[1].constants.map(([k, c], j) => /** @type {const} */ ([k, declared[Number(j)][1].guarded === true ? c : { type: c.type, value: c.value }]))
+    const reads = lateReads(fromEntries(interfacesOf(m)), definedBy(m), givesCode(m.imports), guarded, typed[1].functions)
+    return ok(reads.reduce((/** @type {readonly string[]} */ r, [, c]) => union(r, [c]), []))
+}
+
+/**
+ * A module with each constant that `init` may read before it evaluates it
+ * guarded, so that the read traps, as JavaScript's temporal dead zone
+ * throws: a constant whose term calls a code value that no `code(f)`
+ * resolves may run any function whose code the module takes.
+ *
+ * @type {(m: Module) => Result<Module, string>}
+ */
+export const guardLate = m => mapOk(late => ({
+    ...m,
+    constants: (m.constants ?? []).map(([k, c]) => /** @type {const} */ ([k, late.includes(k) ? { ...c, guarded: /** @type {const} */ (true) } : c])),
+}))(lateConstants(m))
+
+/**
  * A module, checked: its plain stage typed, and its owned stage checked,
  * each owned value consumed once on every path. The answer is the module
  * with every term typed, which is what the emitter reads.
@@ -2144,6 +2187,24 @@ export const check = m => {
 }
 
 /**
+ * The checker's view of a module ({@link Prepared}). A `base` of the same
+ * functions and imports keeps its view of them and why; only the
+ * constants' view is made again.
+ *
+ * @type {(functions: Scope['functions'], imports: Scope['imports'], constants?: Scope['constants'], base?: Prepared) => Prepared}
+ */
+export const prepare = (functions, imports, constants, base) => {
+    if (base !== undefined && base.of[0] === functions && base.of[1] === imports) {
+        return base.of[2] === constants ? base
+            : { of: [functions, imports, constants], functions: base.functions, imports: base.imports, constants: fromEntries(constants ?? []), why: base.why }
+    }
+    const maps = /** @type {const} */ ({ functions: fromEntries(functions), imports: fromEntries(imports), constants: fromEntries(constants ?? []) })
+    /** @type {_Env} */
+    const env = { name: '', locals: empty, labels: empty, ...maps, own: null, owned: false, body: false, slot: null, extractsCodeUnits: false }
+    return { of: [functions, imports, constants], ...maps, why: unmodular(env, imports, functions, imports) }
+}
+
+/**
  * The checker's view of a producer's scope: why its interfaces, functions
  * and locals do not hold together, or `null`, and its environment, whose
  * labels are `return`, which takes the function's result, then the scope's
@@ -2153,7 +2214,8 @@ export const check = m => {
  */
 const scopeEnv = scope => {
     const name = assertNotNullish(entry(scope, 'name'))
-    const { locals, result, functions, imports, constants = [], labels = [] } = scope
+    const { locals, result, functions, imports, constants, labels = [], prepared } = scope
+    const own = prepare(functions, imports, constants, prepared)
     const results = result === undefined ? [] : [result]
     const returned = result === undefined ? empty : label_('return', ['block', result])(empty)
     /** @type {_Env} */
@@ -2161,16 +2223,16 @@ const scopeEnv = scope => {
         name,
         locals: localsOf(locals),
         labels: labels.reduce((m, [k, l]) => label_(k, l)(m), returned),
-        functions: fromEntries(functions),
-        imports: fromEntries(imports),
-        constants: fromEntries(constants),
+        functions: own.functions,
+        imports: own.imports,
+        constants: own.constants,
         own: null,
         owned: false,
         body: false,
         slot: null,
         extractsCodeUnits: false,
     }
-    const why = unscoped(env, imports, functions, locals.map(([, x]) => x), [...results, ...constants.map(([, x]) => x)])
+    const why = own.why ?? unlocal(env, locals.map(([, x]) => x), [...results, ...(constants ?? []).map(([, x]) => x)])
     return [why, env]
 }
 

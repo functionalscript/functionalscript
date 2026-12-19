@@ -51,6 +51,8 @@ export type _Env = {
     readonly imports: OrderedMap<Interface>
     /** The name of the sealed types that the module defines, whose hooks it calls on their bits, or `null`. */
     readonly own: string | null
+    /** The constants that the module guards, whose reads keep their place. */
+    readonly guarded: readonly string[]
     readonly taken: readonly string[]
     readonly locals: OrderedMap<_Local>
     readonly frames: readonly _Frame[]

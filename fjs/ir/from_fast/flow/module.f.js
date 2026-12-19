@@ -11,7 +11,8 @@
  * @import { Result } from '../../../types/result/types.ts'
  * @import { BindingId, Block, Entry, Exit, Item, Loop, Statement, Value } from '../../../js/ast/types.ts'
  * @import { ArmOf, LoopParamOf, Term, Type } from '../../types.ts'
- * @import { _FirstCast, _LowerBlock, _LowerStatement, _LowerValue, _Meaning, _Part, _Scope, _Tail } from '../types.ts'
+ * @import { AstImport } from '../../../compiler/ast/types.ts'
+ * @import { _FirstCast, _Global, _Import, _LowerBlock, _LowerStatement, _LowerValue, _Meaning, _Part, _Scope, _Tail } from '../types.ts'
  */
 
 import { assertNotNullish } from '../../../asserts/module.f.js'
@@ -838,4 +839,168 @@ export const spreadObject = (lowerValue, scope, entries) => {
         return k[0] === 'error' ? k : pure(s, k[1], (t, key) => then(t, e[2], false, key))
     }
     return from(scope, [], [])
+}
+
+/** What is left of `left` once each array among the parts of `x` takes one, below 0 once the parts pass it. @type {(left: number, x: unknown) => number} */
+const nodesLeft = (left, x) => left < 0 || !(x instanceof Array) ? left : x.reduce((l, y) => nodesLeft(l, y), left - 1)
+
+/**
+ * Whether a term has more than `limit` nodes, each array among its parts
+ * one: the count stops once it passes the limit.
+ *
+ * @type {(limit: number, t: Term) => boolean}
+ */
+export const exceeds = (limit, t) => nodesLeft(limit, t) < 0
+
+/**
+ * The arguments of a call, in a program, of a function of the module that
+ * takes more: each missing one `undefined`, as JavaScript gives it.
+ *
+ * @type {(scope: _Scope, name: string, xs: readonly Term[]) => readonly Term[]}
+ */
+export const padded = (scope, name, xs) => {
+    const s = linking(scope) ? scope.ir.functions.find(([k]) => k === name) : undefined
+    return s === undefined ? xs : [...xs, ...s[1].params.slice(xs.length).map(() => constant('Any', 'undefined'))]
+}
+
+/**
+ * The arguments of a call of a function of the module: in a program, each
+ * float or boolean that a parameter of `any` takes boxed as one, as a call
+ * of an untyped export gives it; elsewhere, as they are.
+ *
+ * @type {(scope: _Scope, name: string, xs: readonly Term[]) => readonly Term[]}
+ */
+export const boxedFor = (scope, name, xs) => {
+    const s = linking(scope) ? scope.ir.functions.find(([k]) => k === name) : undefined
+    return s === undefined ? xs : xs.map((x, k) => {
+        const p = s[1].params[Number(k)]
+        const t = p === undefined || !isAny(p[1]) ? null : typeOf(scope.ir)(x)
+        return t === null || t[0] === 'error' ? x : anyOf(scope, t[1], x) ?? x
+    })
+}
+
+/**
+ * Whether a value of type `t` is one of `any` as it stands: `any` itself or
+ * a record of such fields, which a function of `any` builds as its object
+ * and whose reads are `any` all the same. A number or a boolean that
+ * `asAny` would box is not: the call's caller would read it as `any` where
+ * the inlined body gave it its own type.
+ *
+ * @type {(t: Type) => boolean}
+ */
+const anyable = t => isAny(t) || (t[0] === 'product' && t[1].every(([, f]) => anyable(f)))
+
+/**
+ * A call, in a program, of the IR function that a function of the module
+ * is where its body inlined, `body`, passes the program's bound: each
+ * argument a value of `any`, a missing one `undefined`, its answer cast to
+ * the kinds that the body answers where it answers some only. None where an
+ * argument is no value of `any` once boxed, the call gives more than the
+ * parameters, or the body answers no value of `any` as it stands: the body
+ * stays inlined there, so a number or a boolean that it answers keeps its
+ * type.
+ *
+ * @type {(scope: _Scope, name: string, xs: readonly Term[], body: Term) => Term | null}
+ */
+export const outlinedCall = (scope, name, xs, body) => {
+    const answer = typeOf(scope.ir)(body)
+    if (answer[0] === 'error' || !anyable(answer[1])) { return null }
+    const ys = boxedFor(scope, name, padded(scope, name, xs))
+    const { params } = assertNotNullish(scope.ir.functions.find(([k]) => k === name))[1]
+    const typed = okList(ys.map(y => typeOf(scope.ir)(y)))
+    if (ys.length !== params.length || typed[0] !== 'ok' || !typed[1].every(isAny)) { return null }
+    const c = call('self', name, ys)
+    // `any` of some kinds only (a string, an array) is cast back to them: the IR function answers `any`, the same value.
+    const t = answer[1]
+    return t[0] === 'sealed' && t[3] !== null ? cast(t, c, `${name}.kind`, x => x) : c
+}
+
+/**
+ * The slot of import `i` that a value reads from the arguments of the
+ * module, `['.', ['ref', args], i]`, where `args` is the module's one free
+ * binding or a definition of it, or `null` where it reads none.
+ *
+ * @type {(args: (b: BindingId) => boolean, v: Value) => number | null}
+ */
+const slotIn = (args, v) => {
+    if (!(v instanceof Array) || v[0] !== '.' || v.length !== 3 || typeof v[2] !== 'number') { return null }
+    const from = v[1]
+    return from instanceof Array && from[0] === 'ref' && args(from[1]) ? v[2] : null
+}
+
+/**
+ * Import `i`'s export `name`, as FAST reads it from the arguments of the
+ * module: `['.', slot, name]`, where `slotOf` reads `i` from the slot. What
+ * `source` makes of an export of a module of the runtime, the L0 view, L1's
+ * native rows or L1's error table; any other import is refused. `null`
+ * where `v` reads no import.
+ *
+ * @type {(source: (specifier: string, name: string) => _Import | null, imports: readonly AstImport[], slotOf: (v: Value) => number | null, v: Value) => _Import | null}
+ */
+const imported = (source, imports, slotOf, v) => {
+    if (!(v instanceof Array) || v[0] !== '.' || v.length !== 3 || typeof v[2] !== 'string') { return null }
+    const i = slotOf(v[1])
+    if (i === null) { return null }
+    const m = imports[Number(i)]
+    const origin = m === undefined || m.json ? null : source(m.specifier, v[2])
+    return m === undefined ? ['refused', `no import ${i}`]
+        : origin === null ? ['refused', `an import of ${m.specifier} is not in this slice`]
+        : origin
+}
+
+/**
+ * A statement of a module, and before it the statements of the blocks that
+ * the normalization puts around the value that it defines, which define
+ * bindings of the module too.
+ *
+ * @type {(s: Statement) => readonly Statement[]}
+ */
+const flat = s => {
+    if (s[0] !== 'define') { return [s] }
+    const [, b, v, kind] = s
+    const [around, w] = unwrapped(v)
+    return [...around.flatMap(flat), ['define', b, w, kind]]
+}
+
+/**
+ * What each binding that the module's statements define stands for, those
+ * of the blocks around a definition's value among them, in their order,
+ * and the import that a value reads. A binding that no statement defines
+ * holds the module's imports, and so does a definition that only names it
+ * or a slot of it; a definition that reads an import from one of them is
+ * that import, one that `special` answers (a static that is an operator
+ * of the IR, or one that L1 binds) is that, and any other is a constant.
+ *
+ * @type {(source: (specifier: string, name: string) => _Import | null, imports: readonly AstImport[], statements: readonly Statement[], special: (v: Value) => _Global | null) => readonly [readonly (readonly [BindingId, _Global])[], (v: Value) => _Import | null]}
+ */
+export const globals = (source, imports, wrapped, special) => {
+    const statements = wrapped.flatMap(flat)
+    /** @type {(s: Statement) => readonly BindingId[]} */
+    const results = s => s[0] === 'define' ? [s[1]] : s[0] === 'loop' ? s[1].results : s[1]
+    const defined = statements.flatMap(results)
+    const aliases = statements.flatMap(s => s[0] === 'define' && s[2] instanceof Array && s[2][0] === 'ref' && !defined.includes(s[2][1]) ? [s[1]] : [])
+    /** @type {(b: BindingId) => boolean} */
+    const args = b => aliases.includes(b) || !defined.includes(b)
+    const slots = statements.flatMap(s => {
+        const i = s[0] === 'define' ? slotIn(args, s[2]) : null
+        return i === null ? [] : [/** @type {const} */ ([s[1], i])]
+    })
+    /** The slot that a value reads: itself, or a binding that a definition of one defines. @type {(v: Value) => number | null} */
+    const slotOf = v => {
+        const slot = v instanceof Array && v[0] === 'ref' ? slots.find(([b]) => b === v[1]) : undefined
+        return slot === undefined ? slotIn(args, v) : slot[1]
+    }
+    /** @type {(v: Value) => _Import | null} */
+    const importOf = v => imported(source, imports, slotOf, v)
+    const bindings = statements.flatMap(s => {
+        const op = s[0] === 'define' ? special(s[2]) : null
+        /** @type {_Global} */
+        const g = s[0] !== 'define' ? ['refused', `a module statement of the kind ${s[0]} is not in this slice`]
+            : s[3] === 'lazy' ? ['refused', 'a lazy definition is not in this slice']
+            : s[2] instanceof Array && s[2][0] === 'function' ? ['function', s[2][1]]
+            : aliases.includes(s[1]) || slots.some(([b]) => b === s[1]) ? ['args']
+            : op ?? importOf(s[2]) ?? ['constant', s[2]]
+        return results(s).map(b => /** @type {const} */ ([b, g]))
+    })
+    return [bindings, importOf]
 }

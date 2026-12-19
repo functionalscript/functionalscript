@@ -1,16 +1,14 @@
 /**
  * Proofs of the order of a module's constants, through the checker.
  *
- * @module
+ * @import { Module, Term } from '../../types.ts'
  */
 
 import { assertEq, assertError, assertOk } from '../../../asserts/module.f.js'
 import { add, call, call_ref, code, codeOf, constant, f64, f64c, fn, lit, signature } from '../../module.f.js'
 import { l0 } from '../../l0/module.f.js'
 import { check } from '../module.f.js'
-import { sealing, tagging } from '../../testlib.f.js'
-
-/** @import { Module, Term } from '../../types.ts' */
+import { guarded, sealing, tagging } from '../../testlib.f.js'
 
 const one_ = lit(f64c, 1)
 
@@ -62,6 +60,9 @@ export const proof = {
             [['c', { type: code([], f64), value: codeOf('g') }], ['j', { type: f64, value: call_ref(self('c'), []) }], ['k', { type: f64, value: one_ }]],
             [['g', fn([], f64, one_)], ['h', fn([], f64, self('k'))]],
         )))
+        // A guard covers only its own constant: `j` reads `k` directly, and `k` is not guarded.
+        assertEq(why(withConstants([['i', { type: f64, value: one_, guarded: true }], ['j', { type: f64, value: self('k') }], ['k', { type: f64, value: one_ }]])), 'j: k is read before init evaluates it')
+        assertOk(check(guarded))
         // An import that answers a code may answer any function's, so then `h` orders `j` after `k` too.
         const provider = /** @type {const} */ (['Provider', { abi: 'test:provider', types: [], constants: [], functions: [['get', signature([], code([], f64))]] }])
         assertEq(why({ ...withConstants(

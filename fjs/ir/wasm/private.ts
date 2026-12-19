@@ -61,6 +61,8 @@ export type _Env = {
     readonly codes: OrderedMap<number>
     readonly tableBase: number | null
     readonly literals: readonly (readonly [type: Sealed, spelling: string, global: number])[]
+    /** The `ready` flag of each guarded constant of the module's own, by its name. */
+    readonly ready: OrderedMap<number>
 }
 
 /** A term's code, and the names and types of the locals that it takes, from `next` on. */
