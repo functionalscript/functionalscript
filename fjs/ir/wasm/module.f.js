@@ -140,6 +140,7 @@ import { toArray } from '../../types/list/alt/module.f.js'
 import { at, empty, fromEntries, setReplace } from '../../types/ordered_map/module.f.js'
 import { inlineHooks } from '../inline/module.f.js'
 import { encode as encodeLayout, name as layoutName } from './layout/module.f.js'
+import { reuseLocals } from './reuse/module.f.js'
 import { asInt, brandWidth, compareIn, definedBy, equal, fits, i, inside, interfacesOf, never, u } from '../module.f.js'
 
 // values
@@ -823,11 +824,13 @@ const zero = t => t === 'f64' ? ['f64.const', 0n] : t === 'i64' ? ['i64.const', 
  * literals' units and the `fjs.layout` section, and a name section for the
  * functions, their locals and the globals. Each call of a hook hinted
  * `always` is a copy of the hook's body
- * ([`inlineHooks`](../inline/module.f.js)).
+ * ([`inlineHooks`](../inline/module.f.js)). Unless `reuse` is `false`, each
+ * function's locals are then [reused](./reuse/module.f.js): locals of one
+ * type whose ranges do not meet share an index.
  *
- * @type {(m: Checked) => WasmModule}
+ * @type {(m: Checked, reuse?: boolean) => WasmModule}
  */
-export const emit = checked => {
+export const emit = (checked, reuse = true) => {
     // A hook hinted `always` is copied into each of its calls first: the lifetime pass wrote them after the inline pass had run.
     const m = inlineHooks(checked)
     const interfaces = fromEntries(interfacesOf(m))
@@ -935,12 +938,14 @@ export const emit = checked => {
         ready: fromEntries(guarded.map((name, k) => /** @type {const} */ ([name, readyBase + k]))),
         literals: literals.map(([t, s], j) => /** @type {const} */ ([t, s, literalBase + j])),
     }
-    const codes = m.functions.map(([, { params, result, body }]) => valueOf(term, {
+    /** A function's code after its `params` parameters, its locals reused unless `reuse` is `false`. @type {(params: number, c: _Code) => _Code} */
+    const finished = (params, c) => reuse ? reuseLocals(params, c) : c
+    const codes = m.functions.map(([, { params, result, body }]) => finished(params.length, valueOf(term, {
         ...base,
         locals: fromEntries(params.map(([name, type], k) => /** @type {const} */ ([name, /** @type {const} */ ([k, type])]))),
         labels: setReplace('return')(/** @type {const} */ ([-1, ['block', result]]))(empty),
         next: params.length,
-    }, 0, body, result))
+    }, 0, body, result)))
     const initIndex = own + m.functions.length
     /** @type {(done: _Code, constant: readonly [string, ConstantOf<Typed>], k: number) => _Code} */
     const evaluate = (done, [name, { type, value }], k) => {
@@ -950,7 +955,7 @@ export const emit = checked => {
         const set = ready === null ? [] : [['i32.const', 1], ['global.set', ready]]
         return { code: [...done.code, ...c.code, ['global.set', constantBase + k], ...set], locals: [...done.locals, ...c.locals] }
     }
-    const initCode = constants.reduce(evaluate, just([]))
+    const initCode = finished(0, constants.reduce(evaluate, just([])))
     const startIndex = initIndex + init.length
     const payloads = literals.map(([, s], j) => {
         const form = forms[Number(j)]
