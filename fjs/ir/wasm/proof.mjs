@@ -361,7 +361,7 @@ const inputs = {
 /** Compile a fixture for direct instantiation, without the runtime host.
  * @type {(m: Module) => WebAssembly.Module}
  */
-const compiledOf = m => new WebAssembly.Module(new Uint8Array(write(emit(assertOk(check(m))))))
+export const compiledOf = m => new WebAssembly.Module(new Uint8Array(write(emit(assertOk(check(m))))))
 
 /**
  * What a call throws, `null` where it returns: an engine's refusal or trap,
@@ -370,7 +370,7 @@ const compiledOf = m => new WebAssembly.Module(new Uint8Array(write(emit(assertO
  *
  * @type {(f: () => unknown) => unknown}
  */
-const thrown = f => {
+export const thrown = f => {
     try { f() } catch (e) { return e }
     return null
 }

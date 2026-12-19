@@ -17,7 +17,7 @@ which resource policies can be expressed without changing the core.
       release capabilities, distinguishing linear resources from
       duplicable resources. Check the actual checker and lifetime
       behavior rather than inferring support from hook names.
-- [ ] Examine a non-heap resource and a sum containing a resource
+- [x] Examine a non-heap resource and a sum containing a resource
       (such as an optional handle). Record what is accepted, refused
       or missing, including joins, loops and indirect calls.
 - [ ] Separate storage transfer and root-table contracts from general
@@ -32,6 +32,10 @@ which resource policies can be expressed without changing the core.
       are verified by the checker.
 
 ### Findings so far
+
+[Optional linear handles](../../../doc/sasha-gil/ir/resource-r3.md) uses a
+sealed carrier across joins, loops and indirect calls. General sums remain
+restricted and a named match binding borrows the narrowed value.
 
 [Independent IR examples](./independent-ir-examples.md#findings),
 with proofs: finding 1 is resolved by `definingResource` in
