@@ -27,8 +27,11 @@ Each of these is valid JavaScript, refused here by design.
 - U+2028 and U+2029 outside a string, a comment included, since an invisible
   line break is no line break here.
 - A hashbang comment, `#!` at the start of the file.
-- A line break at the restricted boundaries: before `=>`, after `return` and
-  after `throw` ([functions](../../functions/README.md)).
+- A line break after `return`. JavaScript ends the statement there and returns
+  `undefined`; FunctionalScript inserts no `;` at a newline as such
+  ([module structure](../../modules/README.md)), so it refuses the line break
+  rather than read `return 1`. A line break before `=>` or after `throw` is not
+  listed here: it is an error in JavaScript too.
 
 Any other character outside a string or a comment is part of a token or an
 error, as it is in JavaScript.
