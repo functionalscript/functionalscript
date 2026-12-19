@@ -1,7 +1,7 @@
 ## Compile the common FJS runtime through Code IR
 
 **Priority:** P2
-**Status:** wip — investigation and planning; no production migration yet
+**Status:** wip — W6 independent lowering dependency environment; no production migration yet
 
 ### Problem
 
@@ -322,6 +322,114 @@ All W3 numbers are from Node 24.24.0 in partial pinned source closures,
 not the prescribed Node 26 environment; no tsc, full proof coverage or
 repo CI result is claimed for the scratch code. Only this Markdown
 record is in the PR. Do not use the prototype as a production API.
+
+### W5: common map as a separately generated component
+
+The [W5 checkpoint](https://github.com/functionalscript/functionalscript/pull/4779#issuecomment-7863039911)
+extends W3 on `dfa71fb0fa`: an adapter `mapArgs(xs, callback)` imports
+the existing common [map](../js/members/array/map/module.f.js).
+A handwritten consumer and generated member provider check independently
+and are composed with the existing L1 and runtime providers. Required
+L1 rows: `strictEquals`, `typeOf`, `get`, `lessThan`, `call`,
+`toIterable`. No duplicate `mapMethod`. Five normal cases (including
+empty, undefined/bigint/null, and 33 elements), shared object identity,
+callback arguments/order, first thrown sentinel, and recovery/reuse of
+the owned input passed on both heaps. WASM 89,867 / 111,079 bytes.
+Same scratch-only restrictions as W3; the adapter's body was not copied.
+
+### W6: dependency catalogue before component realization
+
+At main `852a6536b3c2e0df10439e379ff82b4048b7110e`, inspection of
+[lowerAvoiding](../ir/from_fast/module.f.js) finds exactly two reads of
+`l1.functions` before linking: the helper/static availability lookup
+(`helperBodies` / `helperCode`, which uses only signature information),
+and preparation of `l1.*` self signatures for the local checker.
+The function bodies are needed by `link(l1)`, not by these reads.
+The existing `l1Whole` signature table in
+[testlib](../ir/from_fast/testlib.f.js) already supplies declarations for
+lowering L1 itself. It is a candidate source for the dependency
+environment, not a complete verified external contract.
+
+**Experiment.** On the previous pinned source closure `dfa71fb0fa`
+(Node 24.24.0), use the W3 scratch exit immediately before runtime
+linking. Supply only `{ functions: Object.entries(l1Whole) }` in place
+of `runtime.l1` (deliberately incomplete as a Module, in scratch only).
+Resolve each FJS fixture with its ordinary source imports; lower
+*before reading or lowering the L1 implementation*. For separate checking,
+rewrite the emitted hypothetical `self.l1.*` calls to ordinary imports
+of the selected declared signatures. This is the W3 experiment's
+post-lowering rewrite, not a chosen production lowering implementation.
+All four resulting modules pass `checkPlain`, lifetime and `check`
+before the provider implementation is read.
+
+| Source | Functions / constants | L1 dependencies |
+| --- | --- | --- |
+| common concat adapter (W3) | 2 / 1 | toIterable, lessThan |
+| common map adapter with dynamic callback (W5) | 1 / 0 | strictEquals, typeOf, get, lessThan, call, toIterable |
+| common map with a local lifted callback | 2 / 0 | strictEquals, typeOf, get, toIterable |
+| `x => [Math.log2, Math.log2(x)]` | 2 / 1 | mathLog2 |
+
+Then lower the actual L1 source (110 exported functions for these
+110 declarations on this pinned revision) and repeat the same raw
+lowering with full provider bodies. All four raw IR modules are
+structurally identical to those from signatures alone. All seven
+distinct required rows also pass `sameShape` against the independently
+lifetime-checked implementation.
+
+**Important negative result:** for all seven rows the original
+`l1Whole` signature does not mark `fails`, but the checked provider
+function has `fails: true`. A successful check against the naive
+declaration is therefore not evidence of safe provider substitution.
+Repeat the independent checks using `fails: true` on those imports:
+all four pass. This is evidence for these cases only, not permission
+to blanket-mark every operation or ignore ABI/effect compatibility.
+Use the W4 binding requirements for full declared effects and marks;
+derive or explicitly specify them, and validate against the actual
+provider. Distinguish shape-only type inference from the complete
+contract used at the module boundary.
+
+No claim of conversion of arbitrary source import graphs, emission of a
+component without its dependencies, or byte parity of the full compiler.
+The new experiments are scratch results on the older pinned closure;
+the current-main observation is source inspection only. No project
+tsc, coverage or Node 26 run of this prototype.
+
+#### Proposed next implementation slice (owner decision)
+
+1. **Separate the declaration environment from the provider bodies.**
+   Prefer a small explicit dependency catalogue of named IR function
+   signatures and complete boundary marks. Do not introduce a second
+   handwritten semantic implementation or require the whole L1 body
+   during component creation. Keep the ordinary resolver for FJS
+   imports. A first slice may use the existing catalogue with separately
+   reviewed effect declarations; do not freeze all its current private
+   names as a public API.
+2. **Produce a normal IR Module at the boundary.** Introduce a separate
+   entry point provisionally called `lowerComponent`; leave existing
+   `lower` / `lowerMade` default behavior untouched initially.
+   The output must carry ordinary declared imports, not unresolved
+   `self.l1.*` names. Whether to retain an internal lowering namespace
+   and translate at the boundary or emit imported calls directly is an
+   implementation choice to compare. Refuse absent or incompatible
+   dependencies explicitly. Check the independent module; make the
+   intended handling of declared failures explicit.
+3. **Bind only when a realization is requested.** Reuse W4 plan and
+   static merge evidence. Retain explicit initialization obligations,
+   type/provider identity and target layout rules (R6–R8, #4780, #4784,
+   #4790). Keep runtime provider selection, rooting, brackets and
+   optimization in FJS-specific final realization. Preserve D1
+   default/opt-in and existing fallback diagnostics. Existing callers
+   and compiler-through-WASM remain on the existing path until parity
+   and review establish otherwise.
+
+First implementation acceptance: independently lower/check concat and
+map using declaration-only input; compare against actual selected
+provider contracts before realization; refuse missing, ownership and
+failure-mark mismatches; re-run W3/W5 behavior on both heaps and all
+affected existing proofs. Then test static helper/closure/constant
+behavior. Add no general linker, new IR representation, or L1 rename
+as a prerequisite. Coordinate with Claude before editing
+`from_fast` production code; his bootstrap track remains independent.
 
 ### Acceptance
 
