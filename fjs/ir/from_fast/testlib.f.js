@@ -48,10 +48,10 @@ export const sourceOf = text => {
 export const runtime = { l0: '../l0/module.f.js', native: './native/module.f.js' }
 
 /** The specifier by which L1 imports its error table. */
-const errorsSpecifier = './error/module.f.js'
+const errorsSpecifier = /** @type {const} */ ('./error/module.f.js')
 
 /** The specifier by which L1 imports its case tables. */
-const tablesSpecifier = './case/gen.module.f.js'
+const tablesSpecifier = /** @type {const} */ ('./case/gen.module.f.js')
 
 /**
  * The normalized FAST of [L1](../../wasm/runtime/l1/module.f.js) and its

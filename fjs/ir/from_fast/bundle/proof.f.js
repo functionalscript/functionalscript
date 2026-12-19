@@ -29,7 +29,7 @@ const tree = /** @type {const} */ ({
 
 export const proof = {
     oneFile: () => {
-        const text = "import { x } from './ext.f.js'\nexport const f = v => v + x\n"
+        const text = /** @type {const} */ ("import { x } from './ext.f.js'\nexport const f = v => v + x\n")
         const one = assertOk(sourceOf(text))
         const b = assertOk(bundle(reader({ 'module.f.js': text }), 'module.f.js', ['./ext.f.js']))
         assertStructurallySame(b.fast, one.fast)
