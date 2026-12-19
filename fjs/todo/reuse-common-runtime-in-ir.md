@@ -188,6 +188,141 @@ control run, not the repo proof suite, Node-26 parity, EDAG resolution,
 lowering, or WASM evidence. No code changes, new IR features or
 production migration in this increment.
 
+### Generated component checkpoint (W3)
+
+Follow-up to #4772. Codex owns independent typed compatibility witnesses in
+[#4777](https://github.com/functionalscript/functionalscript/pull/4777) (R6);
+this checkpoint owns the generated-component case and composition proposal.
+The W3 numbering here is for composition, not the earlier source-witness
+list. These are scratch experiments, not a new linker API.
+
+**W0–W2 evidence.** On `5b97732d39`, ordinary source resolution and FAST
+lowering compiled the unchanged common array concat to linked WASM.
+The stronger W0 witness compared five inputs on each heap, including
+element identity, one-level flattening, fresh zero-argument copy, undefined,
+and nested objects. Direct export of the common function is refused
+(`concat: a rest parameter is not in this slice`). A fixed-arity wrapper
+`export const concatArgs = (self, args) => concat(self, ...args)` importing
+the unchanged body compiled and ran as a linked program. The explicit
+signature in the plain (no-L1) lowering mode is refused (`concatArgs: a
+spread argument is not in this slice`). Returning the raw module before
+the existing L1 link instead exposes a different refusal from `checkPlain`:
+`concatArgs: no function l1.toIterable`. The raw module calls future
+`self.l1.*` functions rather than declaring dependencies.
+
+**W3 experimental method.** Repeat on both `5b97732d39` and
+`dfa71fb0fa255512f36dd6d1020169f0a67fcfad`. In a scratch copy of
+`from_fast/module.f.js`, return `ok({ module: m, made: everything })`
+immediately before program linking, retaining the L1-aware lowering
+environment. Resolve the wrapper as an ordinary FJS module, then lower;
+rewrite the raw `self.l1.*` call targets to a declared function-only
+`Semantics` interface. Its required operations are exactly
+`toIterable` and `lessThan`, with signatures from the real L1 exports.
+The shared source body is unchanged, and no new compiler rule was added.
+
+The independently written IR consumer imports the generated
+`Members.concatArgs` with its actual two-any contract, calls it in its
+`main(xs, args)`, and exports only `main`. Each of consumer, generated
+component and L1 passes `checkPlain`, `lifetime` and `check` separately.
+A scratch export of the existing private `merged` operation implements
+two bindings. Validate the required exports and function signatures
+before redirecting calls, and merge shared imports only when their
+declared interfaces are exactly equal, assuming the same explicitly
+selected runtime provider. The model deliberately refuses providers with
+own nominal definitions, interface constants or types, and self-dependency.
+It compares `sameShape` **and** the exact signature fields (including
+marks and parameter names). This is a conservative experiment, not a
+decision that names must match or that exact equality is the final rule.
+
+```js
+// Scratch, only after validation. p = provider, c = consumer.
+const result = merged({
+    prefix: k => name + '.' + k,
+    redirect: (m, k, use) => m === name && use === 'call'
+        && required.functions.some(([n]) => n === k),
+    roots: [],
+})(p, c)
+```
+
+Union the remaining shared interfaces, then check the resulting module.
+Bind Members first, Semantics second. The joined plain module has 10
+functions, one constant, and one export: `main`. It includes
+`Members.concatArgs` and no `concatMethod`. Its remaining imports are
+Any, String, BigInt, Containers, Functions, Native and Arrays. After
+`literals` and the existing `linkAlone` runtime policy, run lifetime,
+check, emit, validate, instantiate and initialize via the contract host.
+
+| Main revision | Release bytes | Debug bytes | Actual returned arrays vs JS |
+| --- | ---: | ---: | --- |
+| `5b97732d39` | 81,265 | 102,765 | 5/5 on each heap |
+| `dfa71fb0fa` | 79,309 | 98,210 | 5/5 on each heap |
+
+Inputs: empty, mixed scalar/array/null/undefined, nested arrays/records,
+repeated objects, and Infinity/-0/BigInt/long string. A second consumer
+on `dfa71fb0fa` adds `packed(pair)`, with an array parameter and two
+`Containers.item` reads; it passes the same five cases on both heaps,
+including equality relationships among returned object elements
+(80,058 / 99,267 bytes). The initial comparison across two independent
+`host.own` admissions failed when testing identity shared between the
+arguments. This is expected under
+[host-contract R1](../../doc/sasha-gil/ir/host-contract.md): each admission
+copies containers with a per-pass memo, not cross-pass identity. Admitting
+the pair in one pass tests the intended identity contract.
+
+Four separately checked consumer/provider pairs are **refused at the
+experimental binding**, before pruning: owned/borrowed mismatch, a
+different failure mark, an absent *unused* required export, and an
+existing but non-exported function. This is not a general compatibility
+test suite and does not duplicate R6.
+
+**Initialization is not reachability.** A second scratch witness on
+`dfa71fb0fa` has a provider exporting `answer() = 7`, with a constant
+`mustInit` of type `u(31)` whose value calls its own `initRequired()`.
+That function has result `u(31)` and body `trap('provider initialization')`.
+The provider and consumer check separately. Emitted provider `init()`
+traps. Linking the consumer's `P.answer()` through `merged` with
+`roots: []` discards both the constant and initializer function:
+the linked module has no init export and `main()` returns 7. With
+`roots: ['mustInit']` the linked init traps again. Thus reachability
+pruning of provider internals alone is not semantics-preserving for
+independently initialized modules. An explicit initialization contract
+must precede pruning, including order, mandatory roots and initialization
+failure. Existing specialized L1 linking has a narrower contract; this
+witness does not claim a regression in its current callers.
+
+**Proposal for W4 (decision still open).** Separate lowering's dependency
+environment from final runtime linking. A generated module should declare
+normal IR imports rather than hypothetical prefixed self calls. Keep
+source-graph resolution as the default for FJS source composition, and
+provide a checked IR binding only where independent generation or
+substitution warrants it. Reuse the term renaming/reachability machinery
+under a **binding plus initialization** contract, not as a bare generic
+export of `merged`. Validate before pruning, and re-check after binding.
+Keep rooting, host bracketing, provider selection and FJS-specific
+optimization outside the generic binding. For the initial slice refuse
+own nominal definitions and unsupported initialization ordering; never
+silently merge two representations, execute an initializer out of order,
+or erase an obligation.
+
+R6's checkpoint reports a further negative case: even two equal
+`Token.res` signatures (`sameShape = true`) can use independent
+provider instances and accidentally close a different resource with the
+same handle bits. The actual binding must therefore identify the selected
+provider's **capability/representation domain**, not merely the nominal
+type spelling, ABI name or signature. For static IR composition this
+means resolving every related type/hook/function reference to the same
+defining authority; separately emitted WASM needs a corresponding
+instantiation-time provider binding guarantee. Shared memory, tables,
+heap or ledger state may belong to one explicitly shared domain, but
+equality of interface declarations does not establish that fact. The
+scratch W3 example chooses one runtime provider set; it does not verify
+arbitrary provider domains. Codex retains the independent R6 witnesses.
+
+All W3 numbers are from Node 24.24.0 in partial pinned source closures,
+not the prescribed Node 26 environment; no tsc, full proof coverage or
+repo CI result is claimed for the scratch code. Only this Markdown
+record is in the PR. Do not use the prototype as a production API.
+
 ### Acceptance
 
 One semantic definition is used by the common-runtime executor and the IR path

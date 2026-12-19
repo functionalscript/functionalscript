@@ -190,6 +190,7 @@ import { andRow, asAny, bitwiseNotRow, boolean, complementRow, floats, inOrder, 
 import { records } from '../records/module.f.js'
 import { inline as inlineHinted } from '../inline/module.f.js'
 import { literals } from './literals/module.f.js'
+import { represent } from './d1/module.f.js'
 import { lengthRead } from './reads/module.f.js'
 import { everyLoop, filterLoops, locals as callbackLocals, names as callbackNames } from './callbacks/module.f.js'
 import { arrayBuilderOf, arrayBuilt, objectBuilderOf, objectBuilt } from './spread/module.f.js'
@@ -558,6 +559,9 @@ const buildObjectOf = (lowerValue, scope, vs) => {
     })
 }
 
+/** D1's answer where the rules without D1 decide alone: no literal must be an object. @type {() => 'product'} */
+const noObjects = () => 'product'
+
 /**
  * `buildArray(n, s, next, at)` of the L0 view
  * ([L0 design §22](../../../doc/sasha-gil/wasm/l0-design.md#22-building-in-one-pass)):
@@ -727,7 +731,9 @@ const objectOf = (lowerValue, scope, entries) => {
     // value boxed as `any`, unless one of them is no float or boolean.
     const owns = typed[1].some((t, i) => isAny(t) && !isPure(peeked[1][Number(i)]))
     const boxable = typed[1].every((t, i) => boxes(t, peeked[1][Number(i)]))
-    if (typed[1].some(t => !isAny(t)) && !(owns && boxable)) {
+    // D1: a literal that must be an object is one, made where it stands.
+    const d1 = linking(scope) && scope.represent?.(entries) === 'object'
+    if (typed[1].some(t => !isAny(t)) && !((owns || d1) && boxable)) {
         return ok(make(named.map(([k], i) => /** @type {const} */ ([k, peeked[1][Number(i)]]))))
     }
     // Bind each value that does something, at any depth of a record literal among them, before begin/push/seal, so
@@ -1540,7 +1546,7 @@ const outside = () => null
  *
  * @type {(context: _Context, capture: (b: BindingId) => Result<_Meaning, string>) => (entry: readonly [string, FastFunction, Signature]) => Result<readonly [string, Fn], string>}
  */
-const lowerFn = ({ functions, imports, constants, prepared, closureOf, functionOf, framed, outline }, capture) => ([name, f, { params, result }]) => {
+const lowerFn = ({ functions, imports, constants, prepared, closureOf, functionOf, framed, outline, represent }, capture) => ([name, f, { params, result }]) => {
     /** @type {(message: string) => Result<never, string>} */
     const no = message => error(`${name}: ${message}`)
     if (f.rest !== null) { return no('a rest parameter is not in this slice') }
@@ -1559,7 +1565,7 @@ const lowerFn = ({ functions, imports, constants, prepared, closureOf, functionO
         ...(f.self === null ? [] : [/** @type {const} */ ([f.self, functionOf(name, f)])]),
         ...captured[1],
     ]
-    const body = block(value, { ir: { name, locals: params, result, functions, imports, constants, prepared }, bindings, outer: outside, imported: outside, depth: 0, loops: [], inlining: [], building: [], module, closureOf, framed, outline }, f.body, ['return'])
+    const body = block(value, { ir: { name, locals: params, result, functions, imports, constants, prepared }, bindings, outer: outside, imported: outside, depth: 0, loops: [], inlining: [], building: [], module, closureOf, framed, outline, represent }, f.body, ['return'])
     return body[0] === 'error' ? body : ok([name, fn(params, result, body[1])])
 }
 
@@ -1598,7 +1604,7 @@ const restOf = (how, args, p) => {
  *
  * @type {(context: _Context, module: (v: Value) => Result<_Meaning, string>) => (entry: readonly [FastFunction, _Closure]) => Result<readonly [string, Fn], string>}
  */
-const lowerClosure = ({ functions, imports, constants, prepared, closureOf, framed, outline }, module) => ([f, c]) => {
+const lowerClosure = ({ functions, imports, constants, prepared, closureOf, framed, outline, represent }, module) => ([f, c]) => {
     const self = get('#self')
     const args = get('#args')
     const g = c.group
@@ -1633,7 +1639,7 @@ const lowerClosure = ({ functions, imports, constants, prepared, closureOf, fram
     const locals = [...params, ...(g === undefined ? [] : [/** @type {const} */ (['#group', array])]), ...names.map(k => /** @type {const} */ ([k, any])), ...(f.rest === null ? [] : [/** @type {const} */ ([restName, array])])]
     const ir = { name: c.code, locals, result: any, functions, imports, constants, prepared }
     const depth = locals.length - params.length - (g === undefined ? 0 : 1)
-    const body = block(value, { ir, bindings, outer: outside, imported: outside, depth, loops: [], inlining: [], building: [], module, closureOf, framed, outline }, f.body, ['return'])
+    const body = block(value, { ir, bindings, outer: outside, imported: outside, depth, loops: [], inlining: [], building: [], module, closureOf, framed, outline, represent }, f.body, ['return'])
     if (body[0] === 'error') { return body }
     const inner = f.rest === null ? body[1] : let_(restName, restOf(arrayBuilderOf(imports), args, f.parameters.length), body[1])
     const lets = items.reduceRight((x, t, k) => let_(names[Number(k)], t, x), inner)
@@ -1795,8 +1801,11 @@ const nameHostOk = okThen(/** @type {(p: Module) => Result<Module, string>} */ (
  * those that the functions read, themselves or through the constants that
  * they read, in their order.
  *
- * `avoided` names the IR functions of `#o` that a lowering before this one
- * could not make, of `any` alone: each call of one keeps its body inlined.
+ * `avoided` names what a lowering before this one refused: an IR function
+ * of `#o` that it could not make, of `any` alone, whose calls each keep the
+ * body inlined; and a unit that D1's decisions refused (an export, a helper
+ * or a closure's code, which `blamed` adds), which is lowered again without
+ * D1, by the lowering's own rules.
  *
  * @type {(signatures: Readonly<Record<string, Signature>>, runtime: _LowerRuntime, avoided: readonly string[]) => (fast: Block, imports?: readonly AstImport[]) => Result<_Made, string>}
  */
@@ -1868,13 +1877,6 @@ const lowerAvoiding = (signatures, runtime, avoided) => ({ statements, exit }, i
         .map(([b, f], k) => /** @type {const} */ ([`#o${k}`, f, untyped(f), b]))
         .filter(([key]) => !avoided.includes(key))
     const limitOf = typeof limit === 'number' ? () => limit : limit
-    // A body that lowers or checks only with the types of its arguments, which `any` alone loses (such as
-    // `[Math.sqrt(x)]`), stays inlined: lower again without the IR function that the refusal names.
-    /** @type {(refusal: string, otherwise: () => Result<_Made, string>) => Result<_Made, string>} */
-    const blamed = (refusal, otherwise) => {
-        const key = refusal.split(':')[0]
-        return outlines.some(([k]) => k === key) ? lowerAvoiding(signatures, runtime, [...avoided, key])({ statements, exit }, imports) : otherwise()
-    }
     const outline = limitOf === undefined ? {} : { outline: { limitOf, nameOf: /** @type {(f: FastFunction) => string | null} */ (f => outlines.find(([, g]) => g === f)?.[0] ?? null) } }
     const tops = [...lowered.map(([, f]) => f), ...unexported]
     // A program makes its functions of FAST as values, each of its lifted code.
@@ -1923,6 +1925,9 @@ const lowerAvoiding = (signatures, runtime, avoided) => ({ statements, exit }, i
     // A module lowered over a runtime, a program or L1 itself, builds its own arrays and objects, and a program its
     // function values, in the IR heap, through `Arrays` (no-Rust 7d3; the opt-outs went in S2).
     const irArrays = runtime !== null
+    // D1 over the same FAST, before any function is lowered: which literals of a program must be objects.
+    const d1 = runtime?.d1 ?? false
+    const represented = l1 === null || d1 === false ? null : represent({ statements, exit }, d1.depth, d1.budget)
     /** @type {(done: readonly _Lowered[]) => (v: Value) => Result<_Meaning, string>} */
     const moduleIn = done => ofModule(interfaces, captureIn(done))
     const ir = {
@@ -1937,6 +1942,7 @@ const lowerAvoiding = (signatures, runtime, avoided) => ({ statements, exit }, i
         /** @type {(b: BindingId) => boolean} */
         framed: b => framedOnes.includes(b),
         ...outline,
+        ...(represented === null ? {} : { represent: represented.of }),
     }
     // The empty frame of each such value below is the IR heap's where function values are (no-Rust 7b2,
     // host-boundary-inventory.md finding 7), so `init` asks NaNVM for nothing.
@@ -1973,15 +1979,38 @@ const lowerAvoiding = (signatures, runtime, avoided) => ({ statements, exit }, i
     const types = [...sharedTypes, ...typesOf(done)]
     // The checker's view for every term that the functions' lowering types.
     const context = { ...ir, constants: types, prepared: prepare(ir.functions, ir.imports, types, modular) }
+    // D1's relaxed decisions first, which keep more products; a unit that the lowering refuses so takes the strict ones.
+    const relaxedContext = represented === null ? context : { ...context, represent: represented.relaxed }
+    /** @type {(key: string, lowering: (c: typeof context) => Result<readonly [string, Fn], string>) => Result<readonly [string, Fn], string>} */
+    const firstOk = (key, lowering) => {
+        if (avoided.includes(key)) { return lowering({ ...context, represent: noObjects }) }
+        const r = lowering(relaxedContext)
+        return r[0] === 'ok' ? r : lowering(context)
+    }
+    // A body that lowers or checks only with the types of its arguments, which `any` alone loses (such as
+    // `[Math.sqrt(x)]`), stays inlined: lower again without the IR function that the refusal names.
+    // A unit (an export, a helper or a lifted closure) that D1's decisions refuse takes the rules without D1, which D1 only adds objects to: an object
+    // that another unit's context asks of a literal may take a type away from this unit's (a field's f64 read as `any`).
+    /** @type {(refusal: string, otherwise: () => Result<_Made, string>) => Result<_Made, string>} */
+    const blamed = (refusal, otherwise) => {
+        const key = withoutBracketBody(refusal).split(':')[0]
+        const again = () => lowerAvoiding(signatures, runtime, [...avoided, key])({ statements, exit }, imports)
+        if (outlines.some(([k]) => k === key)) { return again() }
+        if (represented === null || avoided.includes(key) || !([...lowered, ...helpers].some(([k]) => k === key) || closures.some(([, c]) => c.code === key))) { return otherwise() }
+        // A refusal without D1 too names both, D1's first.
+        const second = again()
+        const first = withoutBracketBody(refusal)
+        return second[0] === 'ok' || second[1] === first ? second : error(`${first}; without D1: ${second[1]}`)
+    }
     /** A function that an earlier lowering made, where `reuse` keeps it, else lowered again. @type {(name: string, again: () => Result<readonly [string, Fn], string>) => Result<readonly [string, Fn], string>} */
     const reused = (name, again) => {
         const earlier = runtime?.reuse?.(name)
         return earlier === undefined ? again() : ok([name, earlier])
     }
-    const functions = okList(lowered.map(([key, f, s]) => reused(key, () => lowerFn(context, capture)([key, f, s]))))
-    if (functions[0] === 'error') { return functions }
+    const functions = okList(lowered.map(([key, f, s]) => reused(key, () => firstOk(key, c => lowerFn(c, capture)([key, f, s])))))
+    if (functions[0] === 'error') { return blamed(functions[1], () => functions) }
     /** @type {(entry: readonly [FastFunction, _Closure]) => Result<readonly [string, Fn], string>} */
-    const lowerOne = entry => reused(entry[1].code, () => lowerClosure(context, moduleIn(done))(entry))
+    const lowerOne = entry => reused(entry[1].code, () => firstOk(entry[1].code, c => lowerClosure(c, moduleIn(done))(entry)))
     const candidates = [...sharedConstants, ...helperConstants, ...done.flatMap(([, r]) => r[0] === 'ok' ? [r[1]] : [])]
     // The constants that the functions read keep the code of the closures that they make, whose code may read more,
     // and the functions of the module that call themselves are lowered once something reached calls them.
@@ -1995,10 +2024,10 @@ const lowerAvoiding = (signatures, runtime, avoided) => ({ statements, exit }, i
         const reached = [...functions[1], ...before, ...made]
         const [kept] = candidates.reduceRight(keep, [[], reached.flatMap(([, f]) => reads(f.body))])
         const used = [...reached.flatMap(([, f]) => uses(f.body)), ...kept.flatMap(([, c]) => uses(c.value))]
-        const wanted = okList([...helpers, ...outlines].filter(([k]) => used.includes(k) && !before.some(([h]) => h === k)).map(([key, f, s]) => reused(key, () => lowerFn(context, capture)([key, f, s]))))
+        const wanted = okList([...helpers, ...outlines].filter(([k]) => used.includes(k) && !before.some(([h]) => h === k)).map(([key, f, s]) => reused(key, () => firstOk(key, c => lowerFn(c, capture)([key, f, s])))))
         if (wanted[0] === 'error') { return blamed(wanted[1], () => wanted) }
         const next = madeClosures(lowerOne, closures, used, made)
-        if (next[0] === 'error') { return next }
+        if (next[0] === 'error') { return blamed(next[1], () => next) }
         growing = next[1].length > made.length || wanted[1].length > 0
         made = next[1]
         called = [...called, ...wanted[1]]
@@ -2019,7 +2048,7 @@ const lowerAvoiding = (signatures, runtime, avoided) => ({ statements, exit }, i
     const linkProgram = selected => nameHostOk(okThen(inlineHinted)(okThen(guardLate)(okThen(linkBrackets)(okThen(linkHeap(selected.heap))(okThen(linkString(selected.string))(okThen(linkAny(selected.any))(okThen(p => rootConstants(p, irArrays))(mapOk(x => literals(records('l1.get')(x)))(link(l1)(m))))))))))
     const linked = okThen(linkProgram)(compose(components(runtime)))
     // linkBrackets moves export bodies to `bracket.body.*`; refuse under the export's own name.
-    if (linked[0] === 'ok') { return ok({ module: linked[1], made: everything }) }
+    if (linked[0] === 'ok') { return ok({ module: linked[1], made: everything, ...(represented === null ? {} : { d1: represented.stats }) }) }
     return blamed(linked[1], () => error(withoutBracketBody(linked[1])))
 }
 

@@ -217,7 +217,7 @@ module boundary, from which a default import selects the document.
   FunctionalScript document and as `"__proto__":` in JSON
   ([the `__proto__` key](../../values/objects/README.md#the-__proto__-key)).
 - An access in a FunctionalScript document is written from its constant key
-  ([property access](../../property-access/README.md)): a string key that is an
+  ([constant keys](../../property-access/constant-keys/README.md)): a string key that is an
   [identifier](../../lexical/identifiers/README.md), a reserved word included, follows a `.`, and
   any other string key is a normalized string in brackets — with the object
   named `$0`, `a["if"]` and `a['c']` are `$0.if` and `$0.c`, while
