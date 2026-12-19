@@ -327,4 +327,6 @@ Small, one step each, in this order:
 4. C1's option C: step 1, the contract host `jsHost` and the test host
    `jsTestHost`, and step 2, the view rows' code in the [test
    host](../../../fjs/ir/host/js/test/module.mjs), are done (S3, 2026-12-16);
-   C3's option B is done for debug builds (§5 R8).
+   C3's option B is done for debug builds (§5 R8); no build passes
+   `reasons` yet, which [trap-reasons-flag.md](../../../fjs/ir/todo/trap-reasons-flag.md)
+   tracks.

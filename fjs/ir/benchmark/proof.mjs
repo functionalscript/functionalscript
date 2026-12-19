@@ -31,6 +31,7 @@ import { emitB } from '../runtime/string/short.f.js'
 import { emit } from '../wasm/module.f.js'
 import { print } from '../print/module.f.js'
 import { layoutOf } from '../wasm/testlib.mjs'
+import { thrown } from '../wasm/proof.mjs'
 import * as programs from './programs.f.js'
 
 /**
@@ -249,12 +250,6 @@ const exitRun = compiled => {
     }
 }
 
-/** What a call throws, `null` where it returns. @type {(f: () => unknown) => unknown} */
-const thrownBy = f => {
-    try { f() } catch (e) { return e }
-    return null
-}
-
 export const proof = {
     exit: () => exitRun(compiledWith({})),
     // a debug build runs the programs as a release build does, and a trap of it reads as its site (host-contract.md R8)
@@ -263,7 +258,7 @@ export const proof = {
         exitRun(compiled)
         const { exports, trapped } = loadAdmitting(contractFactory())(compiled, [])
         // bits of a string's tag over no block: String's `length` refuses them as no value
-        const e = trapped(thrownBy(() => /** @type {(x: bigint) => bigint} */ (exports.sumToAny)(0xFFF9_0000_0000_0008n)))
+        const e = trapped(thrown(() => /** @type {(x: bigint) => bigint} */ (exports.sumToAny)(0xFFF9_0000_0000_0008n)))
         assertEq(e instanceof WebAssembly.RuntimeError && e.message, 'string.length: not a value')
         // a trap whose reason was read reads as the engine's next time
         assertEq(trapped(e), e)
