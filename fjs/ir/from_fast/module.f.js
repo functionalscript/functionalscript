@@ -172,7 +172,7 @@
  * @import { Providers } from './composition/types.ts'
  * @import { ConstantOf, Fn, LoopParamOf, Module, OpName, Param, Signature, Term, Type } from '../types.ts'
  * @import { ArrayBuilder } from './spread/module.f.js'
- * @import { _Closure, _Context, _LowerRuntime, _Made, _Errors, _FirstCast, _Global, _Import, _Lowered, _LowerBlock, _LowerStatement, _LowerValue, _Meaning, _Part, _Scope, _Tail } from './types.ts'
+ * @import { _Closure, _Context, _LowerRuntime, _Made, _Errors, _FirstCast, _Global, _Import, _Lowered, _Sourced, _LowerBlock, _LowerStatement, _LowerValue, _Meaning, _Part, _Scope, _Tail } from './types.ts'
  */
 
 import { assertNotNullish } from '../../asserts/module.f.js'
@@ -1765,7 +1765,9 @@ const nameHostOk = okThen(/** @type {(p: Module) => Result<Module, string>} */ (
  * it: the specifiers by which it imports the L0 view and L1's native rows,
  * whose interfaces it then imports, and, where the module reads L1's error
  * table, its specifier and the table, which [`errorTable`](./link/module.f.js#errortable)
- * reads from its text, and, for a program, L1's plain stage, which
+ * reads from its text, and where it reads L1's tables, their specifier and
+ * the tables, which [`tablesOf`](./link/module.f.js#tablesof) reads from
+ * their text and the lowering makes constants of, and, for a program, L1's plain stage, which
  * [`link`](./link/module.f.js#link) merges into it, and for a program the
  * IR heap path ([crossing.md](../../../doc/sasha-gil/ir/crossing.md) H3d):
  * Any's module that holds arrays, objects and function values in the IR
@@ -1809,12 +1811,14 @@ const lowerAvoiding = (signatures, runtime, avoided) => ({ statements, exit }, i
     const all = entries[1].map(([key, , v]) => /** @type {const} */ ([key, v]))
     const stray = table.find(([k]) => !all.some(([key]) => key === k))
     if (stray !== undefined) { return error(`${stray[0]} has a signature, and the module exports no function ${stray[0]}`) }
-    /** What an export of a module of the runtime stands for, by the module's specifier and the export's name. @type {(specifier: string, name: string) => _Import | null} */
+    /** What an export of a module of the runtime stands for, by the module's specifier and the export's name. @type {(specifier: string, name: string) => _Sourced | null} */
     const source = (x, name) => {
         if (runtime === null) { return null }
-        const { errors } = runtime
+        const { errors, tables } = runtime
+        const t = tables !== undefined && x === tables.specifier ? tables.table.find(([k]) => k === name) : undefined
         return x === runtime.l0 ? ['l0', name]
             : x === runtime.native ? ['native', name]
+            : tables !== undefined && x === tables.specifier ? (t === undefined ? ['refused', `${x} exports no table ${name}`] : ['table', t[1]])
             : errors === undefined || x !== errors.specifier ? null
             : name === 'error' ? ['errors', errors.table]
             : ['refused', `${x} exports error, and no ${name} that is in this slice`]

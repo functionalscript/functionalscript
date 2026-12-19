@@ -120,5 +120,11 @@ export const builds = a => {
     return [String(a).repeat(3), String(a).padStart(7, 'ab'), String(a).padEnd(6), s.trim(), s.trimStart(), s.trimEnd(), lone.isWellFormed(), lone.toWellFormed(), s.isWellFormed()]
 }
 
+/** Upper and lower cases: maps to more than one code point, a pair past U+FFFF and the final sigma. @type {(a: any) => unknown} */
+export const cases = a => {
+    const s = /** @type {any} */ (`\u00DF${String(a)}\u{10428}\u0391\u03A3 \u0130`)
+    return [s.toUpperCase(), s.toLowerCase(), String(a).toUpperCase()]
+}
+
 /** A negative count of `repeat` throws `RangeError`. @type {(a: any) => unknown} */
 export const repeatNegative = a => String(a).repeat(-1)

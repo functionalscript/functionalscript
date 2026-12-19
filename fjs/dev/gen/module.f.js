@@ -14,6 +14,7 @@ import { main as fixtures } from '../../nanvm/harness/module.f.js'
 import { main as demos } from '../../nanvm/demos/module.f.js'
 import { main as fjsrs } from '../../nanvm/fjsrs/build/module.f.js'
 import { main as cloudflare } from '../../website/cloudflare/module.f.js'
+import { main as caseTables } from '../../wasm/runtime/l1/case/ucd/module.f.js'
 
 /**
  * The generators, in the order regeneration needs. Each is a `NodeProgram`
@@ -45,6 +46,8 @@ export const generators = [
     fjsrs,
     // The Cloudflare build script, from the Rust pin.
     cloudflare,
+    // L1's case tables, from the Unicode Character Database files in the repository.
+    caseTables,
 ]
 
 /**
