@@ -1,7 +1,7 @@
 ## Separate IR composition from runtime and target policy
 
 **Priority:** P4
-**Status:** open
+**Status:** wip — W4 typed composition plan (design and scratch validation)
 
 ### Problem
 
