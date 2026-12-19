@@ -185,10 +185,7 @@ callback check; first thrown callback; both fold directions; missing vs
 explicit undefined seed; single-element fold identity; fresh concat and
 one-level flattening/identity; string conversion. This is only a JS
 control run, not the repo proof suite, Node-26 parity, EDAG resolution,
-lowering, or WASM evidence. The current execution environment lacks a
-checkout and the pinned development shell; the Git HTTPS request failed
-certificate validation. Do not disable it. A full lowering run needs the
-configured checkout/environment. No code changes, new IR features or
+lowering, or WASM evidence. No code changes, new IR features or
 production migration in this increment.
 
 ### Acceptance

@@ -47,9 +47,8 @@ before acting.
   stack #4763/#4753/#4754/#4747. No D1 activation/merge without Sasha;
   do not re-open its precision design solely because most literals are
   objects. Use a self-compilation profile before tuning it.
-- Codex owns R2 (#4760, draft) and R3 (#4773, separate draft), not the
-  compiler stack. The R2 implementation was locally tested according
-  to Codex's report; the published claim is not that implementation.
+- Codex owns R2 (#4760) and R3 (#4773), not the compiler stack.
+  Both executable witness PRs are open for review.
   Open PR maintenance comes before starting another step, including
   review bodies and actual thread status, per [SESSION](../../SESSION.md).
   One writer per branch; no blind CI reruns or unnecessary restacks.
