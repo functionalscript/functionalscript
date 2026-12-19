@@ -24,8 +24,8 @@
  * method calls `charCodeAt`, `at`, `every` and `filter`, which a program
  * calls with the receiver, since NaNVM reads no prototype member; and the
  * member functions of the specification, `<name>Method(o, args)`, so far
- * the array callbacks, the other array members but `toSorted`, and the
- * string reads.
+ * the array callbacks, the other array members but `toSorted`, the string reads, and
+ * the string members that build a string but the case conversions.
  *
  * A thrown value is one of [`error`](./error/module.f.js), each the text
  * NaNVM throws for the same case, so a native substitution and its body
@@ -2151,4 +2151,362 @@ export const endsWithMethod = (o, args) => {
     const end = kind(argumentOf(args, 1)) === UNDEFINED ? n : bounded(positionOf(args, 1), n)
     const start = end - length(t)
     return start >= 0 && unitsAt(o, t, start)
+}
+
+// The string members that build a string: G5 of the L1 methods
+
+/**
+ * The longest string NaNVM holds, `2³² − 1` units: a longer one throws
+ * NaNVM's `RangeError`, as V8 throws its own for far shorter ones.
+ *
+ * @type {number}
+ */
+const longestString = 0xffff_ffff
+
+/**
+ * The positions of the string `t` in the string `s` from `from` on, each
+ * the next one at least `step` after the last, `step` at least 1, as an
+ * array, at most `most` of them.
+ *
+ * @type {(s: unknown, t: unknown, from: number, step: number, most: number) => unknown}
+ */
+const positionsOf = (s, t, from, step, most) => {
+    let r = { i: unitsIndex(s, t, from, 1), count: 0 }
+    while (r.i >= 0 && r.count < most) {
+        r = { i: unitsIndex(s, t, r.i + step, 1), count: r.count + 1 }
+    }
+    return buildArray(r.count, unitsIndex(s, t, from, 1), p => unitsIndex(s, t, p + step, 1), p => p)
+}
+
+/**
+ * How many units of the template `t` from `i` on make one piece of
+ * [`GetSubstitution`](https://tc39.es/ecma262/#sec-getsubstitution) for a
+ * string pattern: 2 for `$$`, `$&`, `` $` `` and `$'`, else 1. A string
+ * pattern has no captures and no named groups, so `$1` and `$<name>` stay
+ * as written, as JavaScript answers.
+ *
+ * @type {(t: unknown, i: number) => number}
+ */
+const pieceWidth = (t, i) => {
+    if (unit(t, i) !== 0x24 || i + 1 >= length(t)) { return 1 }
+    const c = unit(t, i + 1)
+    return c === 0x24 || c === 0x26 || c === 0x60 || c === 0x27 ? 2 : 1
+}
+
+/**
+ * The text that replaces the match of `m` units at `p` in `s` by the
+ * template `t`, as [`GetSubstitution`](https://tc39.es/ecma262/#sec-getsubstitution)
+ * answers for a string pattern: `$$` is `$`, `$&` the match, `` $` `` what
+ * precedes it and `$'` what follows it.
+ *
+ * @type {(t: unknown, s: unknown, p: number, m: number) => unknown}
+ */
+const substitution = (t, s, p, m) => {
+    const n = length(t)
+    let r = { i: 0, count: 0 }
+    while (r.i < n) {
+        r = { i: r.i + pieceWidth(t, r.i), count: r.count + 1 }
+    }
+    return join(buildArray(r.count, 0, i => i + pieceWidth(t, i), i => {
+        if (pieceWidth(t, i) === 1) { return fromUnit(unit(t, i)) }
+        const c = unit(t, i + 1)
+        return c === 0x24 ? '$' : c === 0x26 ? substring(s, p, p + m) : c === 0x60 ? substring(s, 0, p) : substring(s, p + m, length(s))
+    }), '')
+}
+
+/**
+ * Whether the string `t` holds a `$`, so that a template must be read for
+ * its substitutions.
+ *
+ * @type {(t: unknown) => boolean}
+ */
+const hasDollar = t => unitsIndex(t, '$', 0, 1) >= 0
+
+/**
+ * The text that replaces each match at the positions `ps` of the string `t`
+ * in `s`: the answer of the function `v`, called with the match, its
+ * position and `s`, in order, where `f`, else the
+ * substitutions of `template`, which is all of it where it holds no `$`.
+ *
+ * @type {(s: unknown, ps: unknown, t: unknown, v: unknown, f: boolean, template: unknown) => unknown}
+ */
+const answersAt = (s, ps, t, v, f, template) => {
+    const plain = !hasDollar(template)
+    return buildArray(length(ps), 0, i => i + 1, i => {
+        const p = asNumber(item(ps, i))
+        return f ? toString(call(v, [t, p, s])) : plain ? template : substitution(template, s, p, length(t))
+    })
+}
+
+/**
+ * The string `s` with the match of `m` units at each of the positions `ps`
+ * replaced by the answer of the same index.
+ *
+ * @type {(s: unknown, ps: unknown, m: number, answers: unknown) => unknown}
+ */
+const joinedAt = (s, ps, m, answers) => {
+    const k = length(ps)
+    return join(buildArray(k + k + 1, 0, i => i + 1, i => {
+        if (i % 2 === 1) { return item(answers, (i - 1) / 2) }
+        const j = i / 2
+        return substring(s, j === 0 ? 0 : asNumber(item(ps, j - 1)) + m, j < k ? asNumber(item(ps, j)) : length(s))
+    }), '')
+}
+
+/**
+ * The string `s` with the string of `args[0]` replaced, at its first
+ * position or, where `all`, at each, the next one searched from past the
+ * last, by `args[1]`: a function's answer, called with the match, its
+ * position and `s`, in order, after every position is found, else the
+ * substitutions of its string, as
+ * [`String.prototype.replace`](https://tc39.es/ecma262/#sec-string.prototype.replace)
+ * and [`replaceAll`](https://tc39.es/ecma262/#sec-string.prototype.replaceall)
+ * answer for a pattern that is no regular expression, which FunctionalScript
+ * has none of.
+ *
+ * @type {(s: unknown, args: unknown, all: boolean) => unknown}
+ */
+const replaced = (s, args, all) => {
+    const t = toString(argumentOf(args, 0))
+    const v = argumentOf(args, 1)
+    const f = kind(v) === FUNCTION
+    const template = f ? '' : toString(v)
+    const m = length(t)
+    const ps = positionsOf(s, t, 0, m > 0 ? m : 1, all ? longestString : 1)
+    if (length(ps) === 0) { return s }
+    return joinedAt(s, ps, m, answersAt(s, ps, t, v, f, template))
+}
+
+/**
+ * `o.replace(pattern, replacement)`: for a string, {@link replaced} at the
+ * first position; for any other kind, the call of its own member `replace`.
+ *
+ * @type {(o: unknown, args: unknown) => unknown}
+ */
+export const replaceMethod = (o, args) => kind(o) !== STRING ? ownCall(o, 'replace', args) : replaced(o, args, false)
+
+/**
+ * `o.replaceAll(pattern, replacement)`: for a string, {@link replaced} at
+ * each position; for any other kind, the call of its own member
+ * `replaceAll`.
+ *
+ * @type {(o: unknown, args: unknown) => unknown}
+ */
+export const replaceAllMethod = (o, args) => kind(o) !== STRING ? ownCall(o, 'replaceAll', args) : replaced(o, args, true)
+
+/**
+ * A one-item array of `x`.
+ *
+ * @type {(x: unknown) => unknown}
+ */
+const single = x => [x]
+
+/**
+ * `o.split(separator, limit)`: for a string, its pieces between the
+ * positions of the string of `separator`, at most `ToUint32(limit)` of
+ * them, each unit where the separator is empty, the string itself where it
+ * is `undefined`, as
+ * [`String.prototype.split`](https://tc39.es/ecma262/#sec-string.prototype.split)
+ * answers for a separator that is no regular expression; for any other
+ * kind, the call of its own member `split`. The limit converts before the
+ * separator.
+ *
+ * @type {(o: unknown, args: unknown) => unknown}
+ */
+export const splitMethod = (o, args) => {
+    if (kind(o) !== STRING) { return ownCall(o, 'split', args) }
+    const x = argumentOf(args, 0)
+    const limit = argumentOf(args, 1)
+    const most = kind(limit) === UNDEFINED ? longestString : numberUnsignedShiftRight(toNumber(limit), 0)
+    const undefinedSeparator = kind(x) === UNDEFINED
+    const t = undefinedSeparator ? '' : toString(x)
+    const n = length(o)
+    if (most === 0) { return [] }
+    if (undefinedSeparator) { return single(o) }
+    const m = length(t)
+    if (m === 0) { return buildArray(n < most ? n : most, 0, i => i + 1, i => fromUnit(unit(o, i))) }
+    if (n === 0) { return single(o) }
+    const ps = positionsOf(o, t, 0, m, most)
+    const k = length(ps)
+    return buildArray(k < most ? k + 1 : k, 0, i => i + 1, i => substring(o, i === 0 ? 0 : asNumber(item(ps, i - 1)) + m, i < k ? asNumber(item(ps, i)) : n))
+}
+
+/**
+ * The string `s`, not empty, `n` times, `n` at least 1, by doubling: a
+ * call of itself last, so that it is a loop.
+ *
+ * @type {(acc: unknown, s: unknown, n: number) => unknown}
+ */
+const repeated = (acc, s, n) => {
+    const odd = n % 2 === 1
+    const next = odd ? concat(acc, s) : acc
+    return n === 1 ? next : repeated(next, concat(s, s), (odd ? n - 1 : n) / 2)
+}
+
+/**
+ * `o.repeat(count)`: for a string, the string `count` times, as
+ * [`String.prototype.repeat`](https://tc39.es/ecma262/#sec-string.prototype.repeat)
+ * answers; for any other kind, the call of its own member `repeat`. A
+ * negative or infinite count throws NaNVM's `RangeError`, even for `''`.
+ *
+ * @type {(o: unknown, args: unknown) => unknown}
+ */
+export const repeatMethod = (o, args) => {
+    if (kind(o) !== STRING) { return ownCall(o, 'repeat', args) }
+    const n = positionOf(args, 0)
+    if (n < 0 || n === Infinity) { throw error.invalidCount }
+    const m = length(o)
+    if (n === 0 || m === 0) { return '' }
+    if (m * n > longestString) { throw error.stringTooLong }
+    return repeated('', o, n)
+}
+
+/**
+ * The string `s` padded at its start, where `start`, else at its end, to
+ * `ToLength(args[0])` units by the string of `args[1]`, `' '` where it is
+ * `undefined`, repeated and cut to fit, as
+ * [`StringPaddingBuiltinsImpl`](https://tc39.es/ecma262/#sec-stringpaddingbuiltinsimpl)
+ * answers: no padding where the length is not above the string's, and then
+ * the filler does not even convert, nor where it is empty.
+ *
+ * @type {(s: unknown, args: unknown, start: boolean) => unknown}
+ */
+const padded = (s, args, start) => {
+    const p = positionOf(args, 0)
+    const target = p > 0x1f_ffff_ffff_ffff ? 0x1f_ffff_ffff_ffff : p
+    const n = length(s)
+    if (target <= n) { return s }
+    const x = argumentOf(args, 1)
+    const fill = kind(x) === UNDEFINED ? ' ' : toString(x)
+    const m = length(fill)
+    if (m === 0) { return s }
+    if (target > longestString) { throw error.stringTooLong }
+    const gap = target - n
+    const rest = gap % m
+    const whole = (gap - rest) / m
+    const padding = join(buildArray(rest > 0 ? whole + 1 : whole, 0, i => i + 1, i => i < whole ? fill : substring(fill, 0, rest)), '')
+    return start ? concat(padding, s) : concat(s, padding)
+}
+
+/**
+ * `o.padStart(length, filler)`: for a string, {@link padded} at its start;
+ * for any other kind, the call of its own member `padStart`.
+ *
+ * @type {(o: unknown, args: unknown) => unknown}
+ */
+export const padStartMethod = (o, args) => kind(o) !== STRING ? ownCall(o, 'padStart', args) : padded(o, args, true)
+
+/**
+ * `o.padEnd(length, filler)`: for a string, {@link padded} at its end; for
+ * any other kind, the call of its own member `padEnd`.
+ *
+ * @type {(o: unknown, args: unknown) => unknown}
+ */
+export const padEndMethod = (o, args) => kind(o) !== STRING ? ownCall(o, 'padEnd', args) : padded(o, args, false)
+
+/**
+ * Whether the unit `u` is ECMAScript
+ * [`WhiteSpace`](https://tc39.es/ecma262/#sec-white-space) or
+ * [`LineTerminator`](https://tc39.es/ecma262/#sec-line-terminators), each
+ * of which is one unit: the set NaNVM's `is_ecma_whitespace` holds.
+ *
+ * @type {(u: number) => boolean}
+ */
+const isSpace = u => inRange(u, 0x09, 0x0D) || u === 0x20 || u === 0xA0 || u === 0x1680 || inRange(u, 0x2000, 0x200A) ||
+    u === 0x2028 || u === 0x2029 || u === 0x202F || u === 0x205F || u === 0x3000 || u === 0xFEFF
+
+/**
+ * The string `s` without the white space and line terminators at its start,
+ * where `start`, and at its end, where `end`, as
+ * [`TrimString`](https://tc39.es/ecma262/#sec-trimstring) answers.
+ *
+ * @type {(s: unknown, start: boolean, end: boolean) => unknown}
+ */
+const trimmed = (s, start, end) => {
+    const n = length(s)
+    let a = { i: 0 }
+    while (start && a.i < n && isSpace(unit(s, a.i))) {
+        a = { i: a.i + 1 }
+    }
+    let b = { i: n }
+    while (end && b.i > a.i && isSpace(unit(s, b.i - 1))) {
+        b = { i: b.i - 1 }
+    }
+    return substring(s, a.i, b.i)
+}
+
+/**
+ * `o.trim()`: for a string, {@link trimmed} at both ends; for any other
+ * kind, the call of its own member `trim`.
+ *
+ * @type {(o: unknown, args: unknown) => unknown}
+ */
+export const trimMethod = (o, args) => kind(o) !== STRING ? ownCall(o, 'trim', args) : trimmed(o, true, true)
+
+/**
+ * `o.trimStart()`: for a string, {@link trimmed} at its start; for any
+ * other kind, the call of its own member `trimStart`.
+ *
+ * @type {(o: unknown, args: unknown) => unknown}
+ */
+export const trimStartMethod = (o, args) => kind(o) !== STRING ? ownCall(o, 'trimStart', args) : trimmed(o, true, false)
+
+/**
+ * `o.trimEnd()`: for a string, {@link trimmed} at its end; for any other
+ * kind, the call of its own member `trimEnd`.
+ *
+ * @type {(o: unknown, args: unknown) => unknown}
+ */
+export const trimEndMethod = (o, args) => kind(o) !== STRING ? ownCall(o, 'trimEnd', args) : trimmed(o, false, true)
+
+/**
+ * Whether the unit of the string `s` at `i` is a surrogate with no pair:
+ * a high one with no low one after it, or a low one with no high one
+ * before it.
+ *
+ * @type {(s: unknown, i: number) => boolean}
+ */
+const loneSurrogate = (s, i) => {
+    const u = unit(s, i)
+    if (inRange(u, 0xD800, 0xDBFF)) { return i + 1 >= length(s) || !inRange(unit(s, i + 1), 0xDC00, 0xDFFF) }
+    return inRange(u, 0xDC00, 0xDFFF) && (i === 0 || !inRange(unit(s, i - 1), 0xD800, 0xDBFF))
+}
+
+/**
+ * The first position from `i` of a lone surrogate of the string `s`, its
+ * length where none.
+ *
+ * @type {(s: unknown, i: number) => number}
+ */
+const nextLone = (s, i) => {
+    const n = length(s)
+    let r = { i }
+    while (r.i < n && !loneSurrogate(s, r.i)) {
+        r = { i: r.i + 1 }
+    }
+    return r.i
+}
+
+/**
+ * `o.isWellFormed()`: for a string, whether it has no lone surrogate, as
+ * [`String.prototype.isWellFormed`](https://tc39.es/ecma262/#sec-string.prototype.iswellformed)
+ * answers; for any other kind, the call of its own member `isWellFormed`.
+ *
+ * @type {(o: unknown, args: unknown) => unknown}
+ */
+export const isWellFormedMethod = (o, args) => kind(o) !== STRING ? ownCall(o, 'isWellFormed', args) : nextLone(o, 0) === length(o)
+
+/**
+ * `o.toWellFormed()`: for a string, each lone surrogate replaced by
+ * U+FFFD, as
+ * [`String.prototype.toWellFormed`](https://tc39.es/ecma262/#sec-string.prototype.towellformed)
+ * answers; for any other kind, the call of its own member `toWellFormed`.
+ *
+ * @type {(o: unknown, args: unknown) => unknown}
+ */
+export const toWellFormedMethod = (o, args) => {
+    if (kind(o) !== STRING) { return ownCall(o, 'toWellFormed', args) }
+    const n = length(o)
+    if (nextLone(o, 0) === n) { return o }
+    return join(buildArray(n, 0, i => i + 1, i => loneSurrogate(o, i) ? '\uFFFD' : fromUnit(unit(o, i))), '')
 }
