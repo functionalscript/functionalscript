@@ -359,8 +359,17 @@ for each variable. The statement has no state of its own: a round writes
 the slots, and what follows the loop reads them. A round ends at its end,
 or, where it is a decision of its ends, at a `continue` that closes each
 arm. The guard's operand supplies the iterable expression in the header.
-Source readback lowers this statement to EDAG `tryFold`. Other targets
-consume their usual loop or fold representation.
+Source readback lowers this statement to EDAG `tryFold`.
+
+Rust uses `nativeForOf` when the step and completion callbacks are private
+and their result is read only through known state projections. It iterates
+the original operand with NaNVM’s `get_iterator()`. Each round takes a
+snapshot of the current slots before computing their next values, so
+swaps and closures see the original values. Both `continue` and `break`
+transfer the whole state to the slots. When the caller immediately checks
+a return tag, a matching step can return directly from the Rust function.
+Unrecognized folds retain the runtime call. The rules below apply to
+JavaScript source output.
 
 - **Writes.** A block that ends a round writes the variables it changes.
   A definition of that block the round reads once, as a variable's next

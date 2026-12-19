@@ -644,6 +644,27 @@ const forOfTask = (prepareBlock, prepareValue, loop, after, context) => call(() 
     const { variables, results } = loop
     const item = loop.item ?? context.next
     const body = round(loop, item)
+    // A native round always transfers all state at once. Continue and
+    // break share the same destinations, including simultaneous swaps.
+    if (context.nativeForOf) {
+        return bind(values(prepareValue, [loop.source, ...loop.initial], { ...context, next: context.next + 1 }), entry =>
+            bind(prepareBlock(body, {
+                ...context, flows: flows(['block', body], context.flows), next: entry.next, yields: null,
+                loops: [...context.loops, { target: loop.target, parameters: results, results, packed: false }],
+            }), prepared => done({
+                value: [
+                    ...entry.statements,
+                    ...results.map((slot, k) => /** @type {Statement} */ (['slot', slot, entry.value[Number(k + 1)], true])),
+                    ['for-of', { target: loop.target, item, source: entry.value[0], body: {
+                        statements: [
+                            ...variables.map((id, k) => /** @type {Statement} */ (['define', id, ['ref', results[Number(k)]]])),
+                            ...prepared.value.statements,
+                        ], exit: prepared.value.exit,
+                    } }],
+                ],
+                next: prepared.next,
+            })))
+    }
     const ended = ends(loop.target)(body)
     const given = results.map(result => context.slots.find(([id]) => id === result)?.[1])
     const escaping = results.map(result => captured(result, after))
@@ -842,7 +863,7 @@ const prepareBlock = (block, context) => {
             }))
         }
         const statement = block.statements[Number(index)]
-        const forOf = current.sourceLoops ? forOfLoopOf(block, index) : null
+        const forOf = current.sourceLoops || current.nativeForOf ? forOfLoopOf(block, index, current.nativeForOf) : null
         if (forOf !== null) {
             return bind(forOfTask(prepareBlock, prepareValue, forOf, { statements: block.statements.slice(index + 2), exit: block.exit }, current), result =>
                 each(index + 2, { ...current, next: result.next }, { head: previous, tail: result.value }))
@@ -864,13 +885,13 @@ const standaloneValue = prepareValueWith(prepareBlock)
  * Prepare one normalized region, retaining its ordinary result signature.
  * Source loop spelling shares single-input/result storage so parsing does not
  * introduce another state component. Other consumers keep independent slots.
- * @type {(block: NormalBlock, options?: { readonly sourceLoops?: boolean }) => Block}
+ * @type {(block: NormalBlock, options?: { readonly sourceLoops?: boolean, readonly nativeForOf?: boolean }) => Block}
  */
-export const prepare = (source, { sourceLoops = false } = {}) => {
+export const prepare = (source, { sourceLoops = false, nativeForOf = false } = {}) => {
     // A function the block defines and uses once is no function of code output.
     const block = sourceLoops ? source : _inlineOnceIn(source)
     const summary = flows(['block', block])
-    return run(prepareBlock(block, { sourceLoops, sourceBranchTarget: null, flows: summary, owner: null, next: assertNotNullish(mapGet(summary, block)).next, memos: [], loops: [], yields: null, reads: [], slots: [], text: false })).value
+    return run(prepareBlock(block, { sourceLoops, nativeForOf, sourceBranchTarget: null, flows: summary, owner: null, next: assertNotNullish(mapGet(summary, block)).next, memos: [], loops: [], yields: null, reads: [], slots: [], text: false })).value
 }
 
 /**

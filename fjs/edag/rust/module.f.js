@@ -16,6 +16,7 @@
  */
 
 import { identityAnalysis, checked } from '../analysis/module.f.js'
+import { _sourceForOf } from '../to_fast/source/for_of/module.f.js'
 import { fromAnalysis } from '../to_fast/module.f.js'
 import { isAllowedCall } from '../../js/prototype/module.f.js'
 import { prepare } from '../../js/ast/prepare/module.f.js'
@@ -144,7 +145,9 @@ const converted = (mark, root, shared, text, runtime, known, links) => {
         { binding: rest, text: 'rest.clone().to_any()', uses: [['vm', 'ToAny']] },
         { binding: self, text: 'self_.clone().to_any()', uses: [['vm', 'ToAny']] },
     ]
-    const block = prepare(fromAnalysis(a, supplied.map(e => [e.index, e.binding]), { parameters, captures, args, rest, self }))
+    const normal = fromAnalysis(a, supplied.map(e => [e.index, e.binding]), { parameters, captures, args, rest, self })
+    const recovered = runtime !== null && a.nodes.some(n => n[0] === 'tryFold') ? _sourceForOf(normal, true) : normal
+    const block = prepare(recovered, { nativeForOf: recovered !== normal })
     /** @type {Options} */
     const options = { links, known, runtime: runtime !== null && needsRuntime(root, links !== undefined) ? runtime : null, text: text === undefined ? functionStringify : fn => {
         const owner = a.exps[Number(fn.target.index)]

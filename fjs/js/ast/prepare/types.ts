@@ -68,12 +68,12 @@ export type While = {
 }
 
 /**
- * The source spelling of a loop over the items of what `source` is: an
+ * A loop over the items of what `source` is: an
  * array as it is, anything else by what iterating it gives, which fails at
  * entry for what cannot be iterated. `item` is one round's own immutable
  * binding. The loop has no state of its own: a round writes the slots
  * declared before the statement, and what follows reads them. A round
- * ends at its end, or at a `continue` of `target`.
+ * can fall through or continue. Native rounds may also break or return.
  */
 export type ForOf = {
     readonly target: LoopTarget

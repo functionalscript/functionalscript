@@ -46,6 +46,7 @@ export type _Loop = {
 
 export type _Context = {
     readonly sourceLoops: boolean
+    readonly nativeForOf?: boolean
     /** Only an observed-rest invocation root widens the existing scalar profile. */
     readonly sourceBranchTarget: LoopTarget | null
     readonly flows: _Flows

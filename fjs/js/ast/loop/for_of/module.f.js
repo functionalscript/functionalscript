@@ -93,14 +93,14 @@ export const mapEnds = (target, f) => {
 /** Whether a value is made where it stands: neither a primitive nor a reference. @type {(value: Value) => boolean} */
 const made = value => value instanceof Array && value[0] !== 'ref'
 
-/** How many transfers a tree makes to a loop. @type {(target: LoopTarget) => (root: Block) => number} */
-const transfers = target => countNodes(node => node !== null && typeof node === 'object' && !(node instanceof Array)
-    && (node.exit[0] === 'continue' || node.exit[0] === 'break') && node.exit[1] === target)
+/** How many transfers a tree makes to a loop. @type {(target: LoopTarget, native: boolean) => (root: Block) => number} */
+const transfers = (target, native) => countNodes(node => node !== null && typeof node === 'object' && !(node instanceof Array)
+    && (node.exit[0] === 'continue' || !native && node.exit[0] === 'break') && node.exit[1] === target)
 
-/** Whether a round of a loop can leave it: by an owning return, or by a transfer to a loop that is neither the round's own nor held by it. @type {(target: LoopTarget, round: Block) => boolean} */
-const leaves = (target, round) => {
+/** Whether a round of a loop can leave it: by an owning return, or by a transfer to a loop that is neither the round's own nor held by it. @type {(target: LoopTarget, round: Block, native: boolean) => boolean} */
+const leaves = (target, round, native) => {
     const [held, named] = targets(round)
-    return someBlock(({ exit }) => exit[0] === 'return')(round) || named.some(to => to !== target && !held.includes(to))
+    return !native && someBlock(({ exit }) => exit[0] === 'return')(round) || named.some(to => to !== target && !held.includes(to))
 }
 
 /**
@@ -120,9 +120,9 @@ const leaves = (target, round) => {
  * a value an end made where it is handed would be written as one and
  * read back as another graph.
  *
- * @type {(block: Block, index: number) => ForOfLoop | null}
+ * @type {(block: Block, index: number, native?: boolean) => ForOfLoop | null}
  */
-export const forOfLoopOf = (block, index) => {
+export const forOfLoopOf = (block, index, native = false) => {
     const [first, second] = block.statements.slice(index, index + 2)
     if (first === undefined || second === undefined || first[0] !== 'define' || first[3] !== 'required' || second[0] !== 'loop') { return null }
     const source = guarded(first[2])
@@ -142,16 +142,16 @@ export const forOfLoopOf = (block, index) => {
         exit: ['yield', []],
     } }
     /** @type {Block} */
-    const body = closing[0] === whole ? { statements: whole.statements, exit: ['yield', all[0].slice(1)] } : mapEnds(target, next => next.slice(1))(whole)
+    const body = !native && closing[0] === whole ? { statements: whole.statements, exit: ['yield', all[0].slice(1)] } : mapEnds(target, next => next.slice(1))(whole)
     /** @type {Value} */
     const access = ['.', ref(items), ['Number', ref(cursor)]]
     const accesses = countNodes(node => structurallySame(node, access))(body)
     if (!structurallySame(loop, expected) || results.length !== variables.length || initial.length !== variables.length
-        || all.length === 0 || transfers(target)(whole) !== all.length || closing[0] !== whole && all.some(next => next.slice(1).some(made))
+        || !native && all.length === 0 || transfers(target, native)(whole) !== all.length || closing[0] !== whole && all.some(next => next.slice(1).some(made))
         || all.some(next => next.length !== variables.length + 1 || !structurallySame(next[0], ['+', ref(cursor), 1]))
-        || leaves(target, body) || reads(cursor)(body) !== accesses || reads(items)(body) !== accesses
+        || leaves(target, body, native) || reads(cursor)(body) !== accesses || reads(items)(body) !== accesses
         || reads(items)({ statements: block.statements.slice(index + 2), exit: block.exit }) !== 0 || reads(items)(['array', initial]) !== 0
-        || variables.some((variable, k) => all.every(next => structurallySame(next[Number(k + 1)], ref(variable))))) { return null }
+        || !native && variables.some((variable, k) => all.every(next => structurallySame(next[Number(k + 1)], ref(variable))))) { return null }
     const named = whole.statements.flatMap(statement => statement[0] === 'define' && statement[3] === 'required' && structurallySame(statement[2], access) ? [statement[1]] : [])
     return { target, source: source[0], item: named.length === 0 ? null : named[0], access, variables, initial, results, body }
 }

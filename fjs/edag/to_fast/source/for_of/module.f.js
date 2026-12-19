@@ -7,7 +7,7 @@
  * for the count and one for each variable. Anything else stays as it was,
  * so a helper that is not such a loop keeps its meaning and its spelling.
  *
- * Only the source writer runs this, after its other loop preparation.
+ * Rust also recovers private folds, including early exits with loop state.
  *
  * @module
  *
@@ -133,9 +133,9 @@ const callOf = (id, value) => {
  * of that value where reading it twice would evaluate it twice. The
  * results are numbered from `first`.
  *
- * @type {(values: _Facts['holds']) => (block: Block, index: number, helper: _Helper, first: BindingId) => Block | null}
+ * @type {(values: _Facts['holds'], native?: boolean) => (block: Block, index: number, helper: _Helper, first: BindingId) => Block | null}
  */
-const dissolved = values => (block, index, { id, target, test, cursor, variables, round }, first) => {
+const dissolved = (values, native = false) => (block, index, { id, target, test, cursor, variables, round }, first) => {
     const rest = without(block, index)
     const calls = [...rest.statements.map(statement => statement[0] === 'define' && statement[3] === 'required' ? callOf(id, statement[2]) : null),
         exitValues(rest.exit).reduce(/** @type {(found: ReturnType<typeof callOf>, value: Value) => ReturnType<typeof callOf>} */ ((found, value) => found ?? callOf(id, value)), null)]
@@ -159,7 +159,7 @@ const dissolved = values => (block, index, { id, target, test, cursor, variables
     // a definition that only names a result is that result
     const aliases = rest.statements.flatMap(statement => statement[0] === 'define' && statement[3] === 'required' && answered(statement[2]) !== -1
         ? [/** @type {const} */ ([answered(statement[2]), statement[1]])] : [])
-    const changed = variables.map((variable, k) => ends(target)(round).some(end => !structurallySame(exitValues(end.exit)[Number(k + 1)], ref(variable))))
+    const changed = variables.map((variable, k) => native || ends(target)(round).some(end => !structurallySame(exitValues(end.exit)[Number(k + 1)], ref(variable))))
     /** @type {<T>(items: readonly T[]) => readonly T[]} */
     const kept = items => items.filter((_, k) => changed[Number(k)])
     const results = generate(variables.length, k => changed[Number(k)] ? aliases.find(([variable]) => variable === k)?.[1] ?? first + k : first + k)
@@ -180,13 +180,31 @@ const dissolved = values => (block, index, { id, target, test, cursor, variables
         moved.statements[Number(guard)], loop,
         ...moved.statements.slice(named === null ? place : place + 1).filter(statement => statement[0] !== 'define' || !results.includes(statement[1])),
     ], exit: moved.exit }
-    return forOfLoopOf(candidate, place - 1 + constants.length) === null ? null : candidate
+    return forOfLoopOf(candidate, place - 1 + constants.length, native) === null ? null : candidate
 }
 
-/** @type {(values: _Facts['holds'], block: Block, place: number, fold: _TryFold<Value>, first: number) => Block | null} */
-const folded = (values, block, place, fold, first) => {
+/** @type {(values: _Facts['holds'], block: Block, place: number, fold: _TryFold<Value>, first: number, native: boolean) => Block | null} */
+const folded = (values, original, place, fold, first, native) => {
+    // Early returns have a tagged answer. Only unwrap it when the caller
+    // consumes the tag immediately and all other reads use the state.
+    let candidate = original
+    const last = original.statements[Number(place)]
+    const exit = original.exit
+    if (native && place + 1 === original.statements.length && last[0] === 'define' && exit[0] === 'return'
+        && last[2] instanceof Array && last[2][0] === '.' && last[2][1] === fold && structurallySame(last[2], ['.', fold, 0])) {
+        const branch = exit[2]
+        const id = last[1]
+        const payload = /** @type {Value} */ (['.', ref(id), 1])
+        if (branch instanceof Array && branch[0] === 'if' && structurallySame(branch[1], ['===', ['.', ref(id), 0], 'return'])
+            && structurallySame(branch[2], { statements: [], exit: ['yield', [payload]] })
+            && reads(id)(branch[3]) === countNodes(node => structurallySame(node, payload))(branch[3])) {
+            const rest = mapValues(value => structurallySame(value, payload) ? ref(id) : value)(branch[3])
+            candidate = { statements: [...original.statements.slice(0, place), ['define', id, fold, 'required']], exit: ['return', exit[1], ['block', rest]] }
+        }
+    }
+    const block = candidate
     const items = first + 1
-    const helper = foldHelper(values, fold, first, items, first + 2, first + 3)
+    const helper = foldHelper(values, fold, first, items, first + 2, first + 3, block !== original && exit[0] === 'return' ? exit[1] : native)
     const tuple = held(values, fold[4])
     if (helper === null || !(tuple instanceof Array) || tuple[0] !== 'array' || tuple[1].some(isSpread)) { return null }
     // A native loop initializes its variables before entering the iterable.
@@ -208,7 +226,7 @@ const folded = (values, block, place, fold, first) => {
     const before = /** @type {readonly Statement[]} */ ([...sourceBlock?.statements ?? [], ['define', items, guard, 'required'], ['define', first, undefined, 'required']])
     /** @type {Block} */
     const staged = { statements: [...mapped.statements.slice(0, place).filter((_, k) => k !== old), ...before, ...mapped.statements.slice(place)], exit: mapped.exit }
-    return dissolved(values)(staged, place - (old === -1 ? 0 : 1) + before.length - 1, helper, Math.max(first + 3, after(helper.round)))
+    return dissolved(values, native)(staged, place - (old === -1 ? 0 : 1) + before.length - 1, helper, Math.max(first + 3, after(helper.round)))
 }
 
 /** The definitions, functions, handed bindings, folds and reference counts of one invocation. */
@@ -309,15 +327,15 @@ const factsOf = root => {
  * helper's state at entry. Bindings the pass makes are numbered after the
  * tree's own.
  *
- * @type {(block: Block, facts: _Facts, inherited: _Facts['passed']) => Block}
+ * @type {(block: Block, facts: _Facts, inherited: _Facts['passed'], native: boolean) => Block}
  */
-const pass = (block, { holds, passed, privateFolds }, inherited) => {
+const pass = (block, { holds, passed, privateFolds }, inherited, native) => {
     const dissolve = dissolved(holds)
     /** Whether a binding held a call's argument that nothing reads now. @type {(id: BindingId, scope: Block) => boolean} */
     const spent = (id, scope) => (mapHas(passed, id) || mapHas(inherited, id)) && reads(id)(scope) === 0
     /** @type {(block: Block, index: number) => Task<Result<Block, string>>} */
     const each = (block, index) => call(() => {
-        if (index === block.statements.length) {
+        if (native || index === block.statements.length) {
             const read = block.statements.filter(statement => statement[0] !== 'define' || !inert(statement[2]) || !spent(statement[1], block))
             return done(ok(read.length === block.statements.length ? block : { statements: read, exit: block.exit }))
         }
@@ -341,22 +359,22 @@ const pass = (block, { holds, passed, privateFolds }, inherited) => {
         /** @type {(k: number) => Task<Result<Block, string>>} */
         const attempt = k => k === sites.length ? each(block, 0) : bind(fresh(0), first => {
             const [fold, place] = sites[Number(k)]
-            const made = folded(holds, block, place, fold, first)
+            const made = folded(holds, block, place, fold, first, native)
             return made === null ? call(() => attempt(k + 1)) : bind(fresh(after(made) - first), () => each(made, 0))
         })
         return attempt(0)
     }
-    return unwrap(runFrom(rebuild({ value: released, statement: statement => done(ok(statement)), block: atSites })(block), after(block))[0])
+    return unwrap(runFrom(rebuild({ preserveText: native, value: released, statement: statement => done(ok(statement)), block: atSites })(block), after(block))[0])
 
 }
 
-/** The recovered loops of a source block, including loops exposed by inlining a callback. @type {(block: Block) => Block} */
-export const _sourceForOf = block => {
+/** The recovered loops of a source block, including loops exposed by inlining a callback. @type {(block: Block, native?: boolean) => Block} */
+export const _sourceForOf = (block, native = false) => {
     let facts = factsOf(block)
     const { passed } = facts
     let current = block
     while (true) {
-        const result = pass(current, facts, passed)
+        const result = pass(current, facts, passed, native)
         if (result === current) { return result }
         current = result
         facts = factsOf(result)

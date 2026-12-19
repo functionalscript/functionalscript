@@ -77,6 +77,17 @@ const everyKind = id => {
 const kept = node => done(ok(node))
 
 export const proof = {
+    preserveText: () => {
+        const original = yielding(fn([{ binding: a, value: 2 }], nestedReturning(1)))
+        const changed = assertOk(run(rebuild({ preserveText: true, statement: kept, block: kept,
+            value: value => kept(value === 1 ? 3 : value),
+        })(original)))
+        const value = exitValues(changed.exit)[0]
+        assertStructurallySame(value instanceof Array && value[0] === 'function' ? value[1].text : null, {
+            target: nestedTarget, parameters: [], rest: null, self: null,
+            captures: [{ binding: a, value: undefined }], body: nestedReturning(1),
+        })
+    },
     // A walk that changes nothing answers the block it was given; one that
     // changes a leaf rebuilds every node above it, a function's body with it.
     rebuild: () => {
