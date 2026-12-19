@@ -59,8 +59,8 @@ const fixed = n => value => generate(n, k => Number((value >> BigInt(8 * k)) & 0
 /** @type {(items: readonly Bytes[]) => Bytes} */
 const vec = items => [...u32(items.length), ...items.flat()]
 
-/** @type {(text: string) => Bytes} */
-const name = text => {
+/** A name: its UTF-8 bytes after their count, an unsigned 32-bit LEB128. @type {(text: string) => Bytes} */
+export const name = text => {
     const utf8 = toArray(stringToU8List(text))
     return [...u32(utf8.length), ...utf8]
 }
