@@ -15,7 +15,6 @@
 import { assert, assertEq, assertStructurallySame } from '../../asserts/module.f.js'
 import { mapOk, ok, unwrap } from '../../types/result/module.f.js'
 import { bindingLine, bindingPrinted, expExpr, expExprTagged, needsRuntime, printedExpWith, readsArgs, runtimeUses, runtimeUsesOf, scopeTagged as scopePartsTagged, scopeWith } from './module.f.js'
-import { _sourceGraph } from '../to_fast/source/loops/proof.f.js'
 import { plainPrinter } from '../../rust/serializer/module.f.js'
 import { fromTagged, untagged } from '../../text/marked/module.f.js'
 import { unmarkedWords } from './unmarked/module.f.js'
@@ -110,18 +109,6 @@ export const _twice = twice
 export const _usedBy = usedBy
 
 export const proof = {
-    directForOf: () => {
-        for (const body of [
-            'if (x < 0) { continue } s += x',
-            'if (x > 5) { return x } s += x',
-            'for (const y of xs) { if (x === y) { s += y; break } }',
-        ]) {
-            const graph = _sourceGraph(`export default xs => { let s = 0; for (const x of xs) { ${body} } return s }`)
-            const code = unwrap(plainScope(graph, undefined, 'runtime')).lines.join('\n')
-            assertEq(code.split('.get_iterator()').length, body.startsWith('for') ? 3 : 2)
-            assert(!code.includes('fold_body.view()') && !code.includes('continue L'))
-        }
-    },
     linkedClosures: () => {
         /** @type {Exp} */
         const root = ['=>', 0, [], ['[]', [['=>', 0, [], ['Object.is']], ['=>', 0, [], ['[]', [['Object.is'], ['Number.isNaN']]]]]]]

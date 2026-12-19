@@ -1210,12 +1210,6 @@ const statementReady = (s, st, dependencies, members) => {
         case 'block': { return map1(parts => [braced(parts)])(block(s, st[1])) }
         case 'if': { return map3((test, yes, no) => [`${s.tokens.keyword('if')} ${test} ${braced(yes)}${no.length === 0 ? '' : ` ${s.tokens.keyword('else')} ${braced(no)}`}`])(condition(s, st[1]), block(s, st[2]), block(s, st[3])) }
         case 'loop': { return loopText(s, st) }
-        case 'for-of': {
-            const { target, item, source, body } = st[1]
-            return map2((iterable, lines) => [
-                `'${loopLabel(s, target)}: ${s.tokens.keyword('for')} ${binding(s, item)} ${s.tokens.keyword('in')} (${iterable}).get_iterator() ${braced(lines)}`,
-            ])(expression(s, source), block(s, body))
-        }
         // `'while'`, the one statement left: `children` refuses any other
         default: {
             const w = /** @type {While} */ (st[1])
@@ -1427,7 +1421,6 @@ const children = task => {
                 case 'block': { return [blockTask(s, st[1])] }
                 case 'if': { return [...conditionTasks(s, st[1]), blockTask(s, st[2]), blockTask(s, st[3])] }
                 case 'loop': { return loopTasks(s, st) }
-                case 'for-of': { return [valueTask(s, st[1].source), blockTask({ ...s, moduleInit: false }, st[1].body)] }
                 case 'while': {
                     const repeated = { ...s, moduleInit: false }
                     const update = loopUpdate(st[1])
@@ -1603,7 +1596,6 @@ const instructionBindings = task => {
     switch (st[0]) {
         case 'define': case 'slot': case 'write': { return [st[1]] }
         case 'memo': { return [st[1].binding, st[1].valueSlot, st[1].doneSlot] }
-        case 'for-of': { return [st[1].item] }
         case 'while': { return [st[1].slot, st[1].result] }
         default: { return [] }
     }
@@ -1613,7 +1605,7 @@ const instructionBindings = task => {
 const instructionLoops = task => {
     if (task.kind === 'statement') {
         const st = task.statement
-        return st[0] === 'loop' ? [st[1]] : st[0] === 'while' || st[0] === 'for-of' ? [st[1].target] : []
+        return st[0] === 'loop' ? [st[1]] : st[0] === 'while' ? [st[1].target] : []
     }
     if (task.kind !== 'block') { return [] }
     const exit = flattened(task.block).exit
@@ -1813,7 +1805,6 @@ const namesOf = root => {
                 if (st[0] === 'define') { found = [context.moduleInit ? ['place', st[1], depth] : ['define', st[1], depth, context, st[2]]] }
                 if (st[0] === 'slot') { found = st[3] ? context.moduleInit ? [] : [['slot', st[1], depth, context, st[2]]] : [['place', st[1], depth]] }
                 if (st[0] === 'write') { found = [['write', st[1], context, st[2]]] }
-                if (st[0] === 'for-of') { found = [['place', st[1].item, depth + 1]] }
                 if (st[0] === 'while') {
                     const w = st[1]
                     found = [

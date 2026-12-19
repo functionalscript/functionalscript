@@ -1,6 +1,6 @@
 /**
  * A guard and its loop are prepared as slots and one `for…of` statement
- * for source and native loop output.
+ * for source output, and as the loop they were for every other target.
  * Where a round's variable is written before its last read, or a function
  * would capture what is reassigned, the value is named first.
  *
@@ -92,11 +92,6 @@ const tail = '}export default [$1,$2];'
 const sum = ['+', ref(a), access(items, cursor)]
 
 export const proof = /** @type {const} */ ({
-    nativeSwap: () => {
-        const prepared = prepare({ statements: [guard(items, ref(given)), loop([], [ref(b), ref(a)])], exit: ['yield', [both]] }, { nativeForOf: true })
-        const statement = prepared.statements[2]
-        assert(statement[0] === 'for-of' && statement[1].body.exit[0] === 'continue')
-    },
     // A definition read once, as a next value, is the write; a next value
     // written in place closes the round.
     writes: () => {

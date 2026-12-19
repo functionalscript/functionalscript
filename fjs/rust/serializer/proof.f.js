@@ -77,12 +77,6 @@ const inFunction = (statements, end, self = null) =>
 const quoted = lines => lines.filter(line => !line.startsWith('static LITERAL_')).join('').includes('\"')
 
 export const proof = {
-    forOfStatement: () => {
-        const target = /** @type {const} */ ({ kind: 'loop', index: 0 })
-        const body = /** @type {Block} */ ({ statements: [], exit: ['continue', target] })
-        const code = unwrap(scope({ statements: [['for-of', { target, item: x, source: ['array', []], body }]], exit: ['yield', []] }, options)).lines.join('\n')
-        assert(code.includes('for _b') && code.includes('.get_iterator()') && code.includes("continue '_loop"))
-    },
     linkedScope: () => {
         const captured = /** @type {const} */ ({ id: 'Object.is', local: 'builtin_object_is', direct: false })
         /** @type {Options} */
@@ -1455,6 +1449,9 @@ export const proof = {
         // `undefined`.
         unknownPrimitive: () => valueTagged(/** @type {never} */ ({}), options),
         unknownStatement: () => scope({ statements: [/** @type {never} */ (['bogus'])], exit: ['yield', []] }, options),
+        // Source preparation alone makes a `for…of` statement; one that
+        // strays here has no Rust spelling.
+        forOfStatement: () => scope({ statements: [['for-of', { target: { kind: 'loop', index: 0 }, item: x, source: ['array', []], body: yielding([]) }]], exit: ['yield', []] }, options),
         unsupportedStaticWithoutRuntime: () => unwrap(valueTagged(['Object.is'], { ...options, runtime: null })),
         memberWithoutRuntime: () => unwrap(valueTagged(['.', ['array', []], 'userMethod', ['|()', []]], { ...options, runtime: null })),
     },

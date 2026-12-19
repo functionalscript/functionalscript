@@ -62,15 +62,6 @@ const fold = (iteration = ['function', adapter(true)], complete = ['function', a
 const recover = (fn, value = fold()) => foldHelper(mapSet(empty, shared, /** @type {Value} */ (['function', fn])), value, loop.index, items, cursor, next)
 
 export const proof = /** @type {const} */ ({
-    taggedExit: () => {
-        const normal = array(['normal', array([ref(variable)])])
-        const complete = yielding(array([true, array([normal])]))
-        /** @type {(value: Value) => ReturnType<typeof foldHelper>} */
-        const recoverTagged = value => foldHelper(mapSet(empty, shared, /** @type {Value} */ (['function', step(yielding(array([true, value])), complete)])), fold(), loop.index, items, cursor, next, target)
-        assertStructurallySame(assertNotNullish(recoverTagged(array([normal]))).round.exit, ['break', loop, [ref(variable)]])
-        assertStructurallySame(assertNotNullish(recoverTagged(array([array(['return', ref(item)])]))).round.exit, ['return', target, ref(item)])
-        for (const malformed of [null, array([0]), array([array(['unknown', 1])])]) { assertEq(recoverTagged(malformed), null) }
-    },
     firstEagerOperand: () => {
         const candidate = fold()
         const hidden = /** @type {const} */ (['if', false, yielding(candidate), yielding(0)])

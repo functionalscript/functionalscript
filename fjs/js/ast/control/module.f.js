@@ -229,10 +229,7 @@ export const rebuild = hooks => {
         if (source[0] === 'function') {
             const fn = source[1]
             return then(each(fn.captures, capture => then(valueTask(capture.value), value => rebuilt(Object.is(value, capture.value) ? capture : { ...capture, value }))), captures =>
-                then(hooks.own === true ? rebuilt(fn.body) : blockTask(fn.body), body => hooks.value(captures === fn.captures && body === fn.body ? source : ['function', {
-                    ...fn, captures, body,
-                    ...hooks.preserveText === true && fn.text === undefined ? { text: { ...fn, captures: fn.captures.map(({ binding }) => ({ binding, value: undefined })) } } : {},
-                }])))
+                then(hooks.own === true ? rebuilt(fn.body) : blockTask(fn.body), body => hooks.value(captures === fn.captures && body === fn.body ? source : ['function', { ...fn, captures, body }])))
         }
         const values = operatorOperands(source)
         return then(each(values, valueTask), operands => hooks.value(operands === values ? source : mapOperator((_, index) => operands[Number(index)])(source)))

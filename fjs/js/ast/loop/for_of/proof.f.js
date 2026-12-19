@@ -76,10 +76,6 @@ const decided = (then, otherwise) => ({ statements: [whether(then, otherwise)], 
 const deciding = (statements, then, otherwise) => bodied({ statements: [['if', [], test, { statements: [...statements, whether(then, otherwise)], exit: ['yield', []] }, stop]], exit: ['yield', []] })
 
 export const proof = /** @type {const} */ ({
-    nativeRound: () => {
-        const result = assertNotNullish(forOfLoopOf(block, 0, true))
-        assertStructurallySame(result.body.exit, ['continue', target, [ref(sum)]])
-    },
     // The item is read in place, or named by a definition of the round.
     read: () => {
         const inPlace = assertNotNullish(forOfLoopOf(block, 0))

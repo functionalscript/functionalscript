@@ -9,8 +9,6 @@ export type Rebuilt<T> = Task<Result<T, string>>
 
 /** What a rebuilding walk hands each rebuilt node to. */
 export type Rebuild = {
-    /** Keep observable function text when a target changes the body. */
-    readonly preserveText?: boolean
     readonly value: (value: Value) => Rebuilt<Value>
     readonly statement: (statement: Statement) => Rebuilt<Statement>
     readonly block: (block: Block) => Rebuilt<Block>

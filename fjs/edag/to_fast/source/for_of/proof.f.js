@@ -121,14 +121,6 @@ const exported = source => {
 }
 
 export const proof = /** @type {const} */ ({
-    nativeExits: () => {
-        for (const transfer of ['break', 'return x']) {
-            const tree = sourceBlock(`export default xs => { let s = 0; for (const x of xs) { if (x > 5) { ${transfer} } s += x } return s }`)
-            const result = _sourceForOf(tree, true)
-            assert(result !== tree)
-            assertEq(collisions(result).length, 0)
-        }
-    },
     // The guard, the loop of the count and the total, and the result where
     // the answer was read.
     dissolves: () => {
