@@ -12,3 +12,18 @@ to. Its Run button calls the default export with `1` and `2`, as JavaScript
 and as WebAssembly, and shows what each call returned or threw.
 
 The compiler demo has no programs for this page yet: its accepted and refused examples are a follow-up.
+
+### What Is Refused
+
+An elision, a comma where an element would stand, is valid JavaScript and refused
+by design at that comma, with `array hole`:
+
+```js
+[1, , 2]
+[, 1]
+[,]
+```
+
+The same comma in an array pattern skips an element
+([destructuring](../../bindings/destructuring/README.md)), which is where the
+grammar reads it.
