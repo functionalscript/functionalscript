@@ -129,7 +129,7 @@ are counted at compile time.** That is the rule for the built-ins a module
 names by a word — a global word or a namespace's member. A member function
 of a receiver, `[1].slice(1)` or `"a".trim()`, is the third kind: a call on
 a value's prototype, which is no value of the language, since its read
-alone is refused ([built-in names](../property-access/built-in-names/README.md)), and
+alone is refused ([property access](../property-access/README.md)), and
 whose call takes its arguments as a function's does, unchecked at compile
 time ([member functions](../built-ins/member-functions/README.md)).
 
