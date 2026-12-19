@@ -140,3 +140,12 @@ export const radixTexts = a => {
 
 /** A negative count of `repeat` throws `RangeError`. @type {(a: any) => unknown} */
 export const repeatNegative = a => String(a).repeat(-1)
+
+/** Sorts: by strings, `undefined` last, by a comparison, and stable. @type {(a: any) => unknown} */
+export const sorts = a => {
+    /** @type {readonly unknown[]} */
+    const xs = [3, undefined, a, 10, 2, 'b', a]
+    /** @type {readonly (readonly unknown[])[]} */
+    const pairs = [[2, 'a'], [1, a], [2, 'c'], [1, 'd']]
+    return [xs.toSorted(), [5, 1, 4, 2, 3].toSorted((x, y) => y - x), pairs.toSorted((x, y) => Number(x[0]) - Number(y[0]))]
+}

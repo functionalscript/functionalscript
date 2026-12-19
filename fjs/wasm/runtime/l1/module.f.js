@@ -24,7 +24,7 @@
  * method calls `charCodeAt`, `at`, `every` and `filter`, which a program
  * calls with the receiver, since NaNVM reads no prototype member; and the
  * member functions of the specification, `<name>Method(o, args)`, so far
- * the array callbacks, the other array members but `toSorted`, the string reads, and
+ * the array callbacks, the other array members, the string reads, and
  * the string members that build a string but the case conversions.
  *
  * A thrown value is one of [`error`](./error/module.f.js), each the text
@@ -3047,4 +3047,114 @@ export const toStringMethod = (o, args) => {
     const negative = bigintLess(o, zero) === 1
     const digits = bigintDigits(negative ? bigintNegate(o) : o, numberToBigInt(r), '')
     return negative ? concat('-', digits) : digits
+}
+
+/**
+ * Whether the entry `x`, before `y` in the array being sorted, goes after
+ * it, each entry the string of an item and the item: by the comparison `c`
+ * of the two items, above zero, where it is a function, else by the
+ * strings, as [`SortCompare`](https://tc39.es/ecma262/#sec-sortcompare)
+ * orders two items that are not `undefined`. `NaN` is no answer above
+ * zero, so the two keep their order.
+ *
+ * @type {(c: unknown, x: unknown, y: unknown) => boolean}
+ */
+const sortsAfter = (c, x, y) => kind(c) === UNDEFINED ? stringLess(item(y, 0), item(x, 0)) : toNumber(call(c, [item(x, 1), item(y, 1)])) > 0
+
+/**
+ * The state of a merge from the left run's `l` up to `lEnd` and the right
+ * run's `r` up to `rEnd`, of which at least one is left, and whether the
+ * next entry comes from the left: it does unless the left run is done or
+ * its entry goes after the right one's, so equal entries keep their order.
+ *
+ * @type {(a: unknown, c: unknown, l: number, lEnd: number, r: number, rEnd: number) => { readonly l: number, readonly lEnd: number, readonly r: number, readonly rEnd: number, readonly left: boolean }}
+ */
+const merging = (a, c, l, lEnd, r, rEnd) => ({ l, lEnd, r, rEnd, left: r >= rEnd || (l < lEnd && !sortsAfter(c, item(a, l), item(a, r))) })
+
+/**
+ * The state after `s`, in a pass of runs of `w` over `n` entries: the next
+ * of the same two runs, else the first of the next two.
+ *
+ * @type {(a: unknown, c: unknown, w: number, n: number, s: { readonly l: number, readonly lEnd: number, readonly r: number, readonly rEnd: number, readonly left: boolean }) => { readonly l: number, readonly lEnd: number, readonly r: number, readonly rEnd: number, readonly left: boolean }}
+ */
+const merged = (a, c, w, n, s) => {
+    const l = s.left ? s.l + 1 : s.l
+    const r = s.left ? s.r : s.r + 1
+    if (l < s.lEnd || r < s.rEnd) { return merging(a, c, l, s.lEnd, r, s.rEnd) }
+    const lEnd = s.rEnd + w > n ? n : s.rEnd + w
+    return merging(a, c, s.rEnd, lEnd, lEnd, lEnd + w > n ? n : lEnd + w)
+}
+
+/**
+ * The entries of `a`, more than `w`, with each two runs of `w` merged into
+ * one of `2w`.
+ *
+ * @type {(a: unknown, c: unknown, w: number) => unknown}
+ */
+const mergePass = (a, c, w) => {
+    const n = length(a)
+    // {@link sortedFrom} makes a pass only where `w` is below `n`, so the first left run is whole.
+    return buildArray(n, merging(a, c, 0, w, w, w + w > n ? n : w + w), s => merged(a, c, w, n, s), s => item(a, s.left ? s.l : s.r))
+}
+
+/**
+ * The entries of `a`, whose runs of `w` are each in order, sorted: a pass
+ * that doubles the runs at a time, a call of itself last, so that it is a
+ * loop. A merge sort keeps equal entries in their order, as `toSorted`
+ * must.
+ *
+ * @type {(a: unknown, c: unknown, w: number) => unknown}
+ */
+const sortedFrom = (a, c, w) => w >= length(a) ? a : sortedFrom(mergePass(a, c, w), c, w * 2)
+
+/**
+ * The first index from `i` whose item of the array `o` is not `undefined`:
+ * there is one, since {@link toSortedMethod} asks only for as many as it
+ * counted.
+ *
+ * @type {(o: unknown, i: number) => number}
+ */
+const nextDefined = (o, i) => {
+    let r = { i }
+    while (kind(item(o, r.i)) === UNDEFINED) {
+        r = { i: r.i + 1 }
+    }
+    return r.i
+}
+
+/**
+ * The items of sorted entries, then `undefined` up to `n` items.
+ *
+ * @type {(sorted: unknown, n: number) => unknown}
+ */
+const itemsThenUndefined = (sorted, n) => {
+    return buildArray(n, 0, i => i + 1, i => i < length(sorted) ? item(item(sorted, i), 1) : undefined)
+}
+
+/**
+ * `o.toSorted(c)`: for an array, its items in order, by the comparison `c`
+ * where it is a function, else by their strings, each made once (none for a
+ * lone item, which nothing compares), with `undefined` items last and equal ones in their order, as
+ * [`Array.prototype.toSorted`](https://tc39.es/ecma262/#sec-array.prototype.tosorted)
+ * answers; NaNVM's `TypeError` where `c` is neither `undefined` nor a
+ * function; for any other kind, the call of its own member `toSorted`.
+ *
+ * @type {(o: unknown, args: unknown) => unknown}
+ */
+export const toSortedMethod = (o, args) => {
+    if (kind(o) !== ARRAY) { return ownCall(o, 'toSorted', args) }
+    const c = argumentOf(args, 0)
+    const kc = kind(c)
+    if (kc !== UNDEFINED && kc !== FUNCTION) { throw error.invalidComparisonFunction }
+    const n = length(o)
+    let r = { i: 0, count: 0 }
+    while (r.i < n) {
+        r = { i: r.i + 1, count: kind(item(o, r.i)) === UNDEFINED ? r.count : r.count + 1 }
+    }
+    const count = r.count
+    const entries = count === 0 ? [] : buildArray(count, nextDefined(o, 0), i => nextDefined(o, i + 1), i => {
+        const x = item(o, i)
+        return [kc === UNDEFINED && count > 1 ? toString(x) : '', x]
+    })
+    return itemsThenUndefined(sortedFrom(entries, c, 1), n)
 }

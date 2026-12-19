@@ -340,7 +340,7 @@ export const l1Methods = {
 export const l1Members = Object.fromEntries([
     'map', 'flatMap', 'some', 'find', 'findIndex', 'findLast', 'findLastIndex', 'reduce', 'reduceRight',
     'includes', 'indexOf', 'lastIndexOf', 'slice', 'concat', 'join', 'flat', 'with', 'toReversed', 'toSpliced',
-    'charAt', 'codePointAt', 'substring', 'startsWith', 'endsWith',
+    'charAt', 'codePointAt', 'substring', 'startsWith', 'endsWith', 'toSorted',
     'replace', 'replaceAll', 'split', 'repeat', 'padStart', 'padEnd', 'trim', 'trimStart', 'trimEnd', 'isWellFormed', 'toWellFormed',
     'toUpperCase', 'toLowerCase', 'toFixed', 'toExponential', 'toPrecision', 'toString',
 ]
