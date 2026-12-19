@@ -52,7 +52,7 @@ const proposals = (text, depth = 0, budget = 1_000_000) => {
     })
 }
 
-export const proof = {
+export const proof = /** @type {const} */ ({
     names: () => {
         assertEq(inContext('b1', ''), 'b1')
         assertEq(inContext('b1', 'f2.x'), 'b1@f2.x')
@@ -134,13 +134,16 @@ export const proof = {
     },
     // Contexts: a function that the lowering inlines is analysed per call, as the lowering lowers it.
     contexts: () => {
+        /** @type {string} */
         const twice = 'const id = o => o\nexport const f = a => [id({ x: a }), id({ x: 1 }).x]'
         assertStructurallySame(proposals(twice, 0), ['object (array-item)', 'object (array-item)'])
         assertStructurallySame(proposals(twice, 1), ['object (array-item)', 'product'])
+        /** @type {string} */
         const deeper = 'const id = o => o\nconst id2 = o => id(o)\nexport const f = a => [id2({ x: a }), id2({ x: 1 }).x]'
         assertStructurallySame(proposals(deeper, 1), ['object (array-item)', 'object (array-item)'])
         assertStructurallySame(proposals(deeper, 2), ['object (array-item)', 'product'])
         // a literal in an inlined function: one site per context, which the lowering makes per call
+        /** @type {string} */
         const made = 'const t = (k, p) => ({ k, p })\nexport const f = (a, b) => [t(a, a === b), t(b, false).p]'
         assertStructurallySame(sitesOf(made, 1).map(s => `${s.site} ${s.context} ${s.proposed}`), ['f12.x.0§f3.x f12.x.0 object', 'f12.x.1.r§f3.x f12.x.1.r product'])
         assertStructurallySame(proposals(made, 0), ['object (array-item)'])
@@ -152,6 +155,7 @@ export const proof = {
     },
     // The facts of a program are the same on each run, ids included.
     stable: () => {
+        /** @type {string} */
         const text = 'const t = (k, p) => ({ k, p })\nexport const f = (a, b) => [t(a, a === b), t(b, false).p]'
         assertStructurallySame(factsOfText(text, 2), factsOfText(text, 2))
     },
@@ -167,12 +171,14 @@ export const proof = {
     },
     // A run past its budget proposes an object for every literal.
     budget: () => {
+        /** @type {string} */
         const text = 'export const f = a => {\n const o = { x: a }\n return o.x\n}'
         assertStructurallySame(proposals(text), ['product'])
         assertStructurallySame(proposals(text, 0, 0), ['object (budget)'])
     },
     // What the lowering asks: each literal by its entries array of FAST, and what D1 counted.
     represent: () => {
+        /** @type {string} */
         const text = 'export const f = a => {\n const o = { x: a }\n const p = { y: a }\n return [o.x, p]\n}'
         const fast = fastOf(text)
         const entries = factsOf(fast, exportedOf(fast), 1).flatMap(f => f[0] === 'site' ? [f[6]] : [])
@@ -282,4 +288,4 @@ export const proof = {
         assertEq(represent({ statements: [], exit: ['yield', [['object', [[':', 'x', ['object', [[':', 'y', 1]]]]]]]] }).stats.objects, 1)
         assertEq(represent({ statements: [], exit: ['yield', [['object', [['...', ['ref', 1]], [':', 'x', ['ref', 2]]]]]] }).stats.literals, 0)
     },
-}
+})
