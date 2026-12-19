@@ -100,3 +100,52 @@ export const codePoints = a => [`${String(a)}\u{1F600}`.codePointAt(1), `\uD800$
 
 /** `with` outside the array throws `RangeError`. @type {(a: any) => unknown} */
 export const withOutside = a => [a].with(1, a)
+
+/** Replacements: the first and each match, the substitutions, an empty pattern, and a function given each match, its position and the string. @type {(a: any) => unknown} */
+export const replaces = a => {
+    const s = `x${String(a)}y${String(a)}`
+    return [s.replace(a, '[$&]'), s.replaceAll(a, "$`|$'|$$|$1"), s.replaceAll('', '-'), s.replace('z', 'q'), s.replaceAll(a, (/** @type {unknown} */ m, /** @type {unknown} */ p) => `${String(m)}@${String(p)}`)]
+}
+
+/** Splits: by a separator, with a limit, by units, and without a separator. @type {(a: any) => unknown} */
+export const splits = a => {
+    const s = `p${String(a)}q${String(a)}${String(a)}r`
+    return [s.split(a), s.split(a, 2), s.split(''), /** @type {any} */ (s).split(), s.split(a, 0), ''.split(a)]
+}
+
+/** Repeats, pads, trims and well-formed strings. @type {(a: any) => unknown} */
+export const builds = a => {
+    const s = /** @type {any} */ (` \t${String(a)}\u2028 `)
+    const lone = /** @type {any} */ (`\uD800${String(a)}\uDE00`)
+    return [String(a).repeat(3), String(a).padStart(7, 'ab'), String(a).padEnd(6), s.trim(), s.trimStart(), s.trimEnd(), lone.isWellFormed(), lone.toWellFormed(), s.isWellFormed()]
+}
+
+/** Upper and lower cases: maps to more than one code point, a pair past U+FFFF and the final sigma. @type {(a: any) => unknown} */
+export const cases = a => {
+    const s = /** @type {any} */ (`\u00DF${String(a)}\u{10428}\u0391\u03A3 \u0130`)
+    return [s.toUpperCase(), s.toLowerCase(), String(a).toUpperCase()]
+}
+
+/** Number texts: fixed, exponential and precision, exact, with their roundings. @type {(a: any) => unknown} */
+export const numberTexts = a => {
+    const x = Number(a)
+    return [x.toFixed(2), (x / 3).toExponential(4), (x * 1e-9).toPrecision(3), x.toExponential(), (x + 0.5).toFixed(0)]
+}
+
+/** Texts in a radix: an integer, a fraction, a bigint and a string. @type {(a: any) => unknown} */
+export const radixTexts = a => {
+    const x = Number(a)
+    return [x.toString(16), (x / 3).toString(3), BigInt(x - x % 1).toString(36), String(a).toString(), x.toString()]
+}
+
+/** A negative count of `repeat` throws `RangeError`. @type {(a: any) => unknown} */
+export const repeatNegative = a => String(a).repeat(-1)
+
+/** Sorts: by strings, `undefined` last, by a comparison, and stable. @type {(a: any) => unknown} */
+export const sorts = a => {
+    /** @type {readonly unknown[]} */
+    const xs = [3, undefined, a, 10, 2, 'b', a]
+    /** @type {readonly (readonly unknown[])[]} */
+    const pairs = [[2, 'a'], [1, a], [2, 'c'], [1, 'd']]
+    return [xs.toSorted(), [5, 1, 4, 2, 3].toSorted((x, y) => y - x), pairs.toSorted((x, y) => Number(x[0]) - Number(y[0]))]
+}

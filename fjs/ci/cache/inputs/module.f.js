@@ -42,7 +42,9 @@ const javascript = (/** @type {string} */ path) => {
         || path === 'fjs/fjs.mjs' || path === 'fjs/fjs-preview.mjs' || path === 'fjs/spidermonkey.mjs'
         || path === 'fjs/types/result/module.mjs'
         || path.split('/').some(p => p.startsWith('gen.'))
-        || path.endsWith('.f.mjs') || path.endsWith('.f.js') || path.endsWith('.data.js')) { return 'fjs' }
+        || path.endsWith('.f.mjs') || path.endsWith('.f.js') || path.endsWith('.data.js')
+        // The source data a generator reads, such as the Unicode files of L1's case tables.
+        || (path.startsWith('fjs/') && path.endsWith('.txt'))) { return 'fjs' }
     if (path.endsWith('.mjs') || path.endsWith('.js') || path.endsWith('.cjs')) {
         return path.startsWith('fjs/effects/') || path.startsWith('fjs/emergent_testing/') ? 'fjs' : 'js'
     }

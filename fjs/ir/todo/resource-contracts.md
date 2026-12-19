@@ -17,13 +17,13 @@ which resource policies can be expressed without changing the core.
       release capabilities, distinguishing linear resources from
       duplicable resources. Check the actual checker and lifetime
       behavior rather than inferring support from hook names.
-- [ ] Examine a non-heap resource and a sum containing a resource
+- [x] Examine a non-heap resource and a sum containing a resource
       (such as an optional handle). Record what is accepted, refused
       or missing, including joins, loops and indirect calls.
 - [ ] Separate storage transfer and root-table contracts from general
       ownership rules. Compare retaining specialized rules with
       expressing them through checked interfaces.
-- [ ] State obligations on normal and abnormal exits, including
+- [x] State obligations on normal and abnormal exits, including
       `fails`, `misuse`, abandoned owners and nested host calls.
       Compare recovery policies without changing the chosen no-Rust
       recount strategy.
@@ -33,11 +33,19 @@ which resource policies can be expressed without changing the core.
 
 ### Findings so far
 
+[Optional linear handles](../../../doc/sasha-gil/ir/resource-r3.md) uses a
+sealed carrier across joins, loops and indirect calls. General sums remain
+restricted and a named match binding borrows the narrowed value.
+
 [Independent IR examples](./independent-ir-examples.md#findings),
 with proofs: finding 1 is resolved by `definingResource` in
 `fjs/ir/wasm/proof.mjs`: a module can implement a linear type it defines.
 Remaining findings include no resource in a sum or product (2) and a
 `trap` while a linear value is owned being accepted and leaking it (3).
+
+[External recovery](../../../doc/sasha-gil/ir/resource-r4.md) checks the
+transfer boundary, reentry, poisoning and uncertain cleanup outcomes.
+It leaves the production recovery policy open.
 
 ### Related
 

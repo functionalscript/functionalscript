@@ -54,6 +54,17 @@ merged members for outstanding comments as well.
   use `jq -e 'all(.[]; (.isResolved | type) == "boolean")'` before filtering.
   If validation fails, report the count as unknown, not zero. Cross-check
   against the PR page when in doubt.
+- Treat a merge conflict as actionable maintenance even when CI and review
+  are green. Re-check affected PRs after their base changes, a lower PR
+  merges or is retargeted, or a branch is rewritten. Read the actual
+  mergeability status exposed by the API; if it has not been computed or
+  is unavailable, report it as unknown and re-check, not as conflict-free.
+  A branch merely behind its base does not itself require a push.
+  Fetch the current base and remote head, merge into the lowest affected
+  branch, resolve each conflict against both changes, and propagate upward.
+  Run the scoped checks and push once per review round. Do not choose one
+  side by a blanket rule, rebase a shared branch, or overwrite a remote
+  head advanced by another writer.
 - Distinguish passing, failing, pending and unavailable checks. Read failing
   job logs; do not assume an infrastructure failure or rerun blindly.
 - If action requires the owner, another branch writer, or unavailable tools,

@@ -4,7 +4,9 @@ import {
     at, charCodeAt, entry as l1Entry, every, filter,
     mapMethod, flatMapMethod, someMethod, findMethod, findIndexMethod, findLastMethod, findLastIndexMethod, reduceMethod, reduceRightMethod,
     includesMethod, indexOfMethod, lastIndexOfMethod, sliceMethod, concatMethod, joinMethod, flatMethod, withMethod, toReversedMethod, toSplicedMethod,
-    charAtMethod, codePointAtMethod, substringMethod, startsWithMethod, endsWithMethod,
+    charAtMethod, codePointAtMethod, substringMethod, startsWithMethod, endsWithMethod, toSortedMethod,
+    replaceMethod, replaceAllMethod, splitMethod, repeatMethod, padStartMethod, padEndMethod, trimMethod, trimStartMethod, trimEndMethod,
+    isWellFormedMethod, toWellFormedMethod, toUpperCaseMethod, toLowerCaseMethod, toFixedMethod, toExponentialMethod, toPrecisionMethod, toStringMethod,
     hasEntry as l1HasEntry, inOperator, refMapRead, refMapWrite, requireObjectCoercible,
     objectKeys, objectValues, objectEntries, objectFromEntries, objectIs, numberIsFinite, numberIsNaN, numberIsInteger,
     numberIsSafeInteger, mathAbs, mathClz32, mathImul, mathLog2, mathSqrt, mathTrunc, mathFloor, mathCeil, mathMax, mathMin, fromCharCode, tryFold, toIntegerOrInfinity,
@@ -142,11 +144,183 @@ const reads = [
     [endsWithMethod, (o, xs) => o.endsWith(...xs), readStrings],
 ]
 
-/** An object whose own read members each answer the arguments as passed. */
+/** An object whose own members of L1's method names each answer the arguments as passed. */
 const ownReads = /** @type {const} */ ({
     includes: all, indexOf: all, lastIndexOf: all, slice: all, concat: all, join: all, flat: all, with: all, toReversed: all, toSpliced: all,
-    charAt: all, codePointAt: all, substring: all, startsWith: all, endsWith: all,
+    charAt: all, codePointAt: all, substring: all, startsWith: all, endsWith: all, toSorted: all,
+    replace: all, replaceAll: all, split: all, repeat: all, padStart: all, padEnd: all, trim: all, trimStart: all, trimEnd: all,
+    isWellFormed: all, toWellFormed: all, toUpperCase: all, toLowerCase: all,
+    toFixed: all, toExponential: all, toPrecision: all,
 })
+
+/** Strings that the string builds run over. @type {readonly string[]} */
+const buildStrings = ['', 'a', 'abcab', 'aaa', ' \t\n a b \u00a0\u2028\ufeff', '\u1680\u2000x\u200a\u3000\u0085', 'a\u{1F600}b', '\ud800a\udc00', 'x\ud83d', '\ude00y', '$a$']
+/** A replacement that shows its arguments. @type {(...xs: readonly unknown[]) => unknown} */
+const atJoined = (...xs) => xs.join('|')
+/** @type {readonly (readonly unknown[])[]} */
+const replaceArgs = [[], ['a'], ['a', 'X'], ['', '-'], ['ab', '[$&]'], ['a', '$$'], ['b', '$`'], ['b', "$'"], ['a', '$1$<n>$'], ['a', '$$&'],
+    ['aa', 'b'], ['z', 'y'], [undefined, 'u'], [1, 2], ['a', atJoined], ['', atJoined], ['a', null], [{ toString: () => 'b' }, { toString: () => '$&!' }]]
+/** @type {readonly (readonly unknown[])[]} */
+const splitArgs = [[], [undefined], [','], ['a'], [''], ['', 2], ['a', 1], ['a', 0], [undefined, 0], ['ab'], ['b', -1], ['a', 4_294_967_297], ['a', NaN], ['a', '2'], [null], ['\ud800']]
+/** @type {readonly (readonly unknown[])[]} */
+const repeatArgs = [[], [0], [1], [3], ['2'], [2.9], [NaN], [-0.5], [null], [undefined]]
+/** @type {readonly (readonly unknown[])[]} */
+const padArgs = [[], [5], [5, '-'], [9, 'xyz'], [7, ''], [2, 'q'], [-1], [NaN], [6, undefined], [6, null], [6, 12], ['8', '\u{1F600}'], [Infinity, '']]
+/**
+ * Strings with their upper and lower cases, as Unicode 17 maps them: maps to
+ * more than one code point, code points past U+FFFF, lone surrogates and the
+ * final sigma's contexts.
+ *
+ * @type {readonly (readonly [string, string, string])[]}
+ */
+const caseGoldens = [
+    ['', '', ''],
+    // U+0345 is cased and case-ignorable: the final sigma context skips it.
+    ['\u0345\u03A3', '\u0399\u03A3', '\u0345\u03C3'],
+    ['A\u03A3\u0345', 'A\u03A3\u0399', 'a\u03C2\u0345'],
+    ['aZ09!', 'AZ09!', 'az09!'],
+    ['\u0100\u0101\u0130', '\u0100\u0100\u0130', '\u0101\u0101i\u0307'],
+    ['stra\u00DFe \uFB00 \u0149', 'STRASSE FF \u02BCN', 'stra\u00DFe \uFB00 \u0149'],
+    ['\u0130I\u0131i', '\u0130III', 'i\u0307i\u0131i'],
+    ['\u{10400}\u{10428}\u{1E900}', '\u{10400}\u{10400}\u{1E900}', '\u{10428}\u{10428}\u{1E922}'],
+    ['\uD800a\uDC00', '\uD800A\uDC00', '\uD800a\uDC00'],
+    ['\u01C5\u1E9E\u2126', '\u01C4\u1E9E\u2126', '\u01C6\u00DF\u03C9'],
+    ['\u0390\u1F80', '\u0399\u0308\u0301\u1F08\u0399', '\u0390\u1F80'],
+    ['\u0391\u03A3', '\u0391\u03A3', '\u03B1\u03C2'],
+    ['\u03A3', '\u03A3', '\u03C3'],
+    ['\u0391\u03A3\u0391', '\u0391\u03A3\u0391', '\u03B1\u03C3\u03B1'],
+    ["\u0391'\u03A3'", "\u0391'\u03A3'", "\u03B1'\u03C2'"],
+    ["\u0391\u03A3'\u0391", "\u0391\u03A3'\u0391", "\u03B1\u03C3'\u03B1"],
+    ['\u0391 \u03A3', '\u0391 \u03A3', '\u03B1 \u03C3'],
+    ['\u{10400}\u03A3\u{E0001}', '\u{10400}\u03A3\u{E0001}', '\u{10428}\u03C2\u{E0001}'],
+    ['\u03A3\u{10400}', '\u03A3\u{10400}', '\u03C3\u{10428}'],
+    ['a\u0345\u03A3', 'A\u0399\u03A3', 'a\u0345\u03C2'],
+]
+
+/** Numbers that the number texts write: ties, carries, the ends of the ranges, subnormals and the non-finite. @type {readonly number[]} */
+const textNumbers = [0, -0, 1, -1, 0.5, 2.5, -2.5, 1.005, 1.45, 9.995, 999.9999, 123.456, 0.1, 25, 1e20, 1e21, -1e21, 1e-6, 1e-7, -1e-10, 5e-324, 1.7976931348623157e308, NaN, Infinity, -Infinity]
+/** The digits arguments of `toFixed` and `toExponential`, in their range. @type {readonly unknown[]} */
+const textDigits = [undefined, 0, 1, 2, 3, 10, 20, 100, 1.9, '3', null]
+/** The digits arguments of `toPrecision`, in its range. @type {readonly unknown[]} */
+const precisions = [undefined, 1, 2, 3, 10, 21, 100, 1.9, '3', true]
+/** The number texts: each with its name, its twin in JavaScript and its digits arguments. @type {readonly (readonly [string, (o: unknown, xs: readonly unknown[]) => unknown, (o: any, xs: readonly any[]) => unknown, readonly unknown[]])[]} */
+const numberTexts = [
+    ['toFixed', toFixedMethod, (o, xs) => o.toFixed(...xs), textDigits],
+    ['toExponential', toExponentialMethod, (o, xs) => o.toExponential(...xs), textDigits],
+    ['toPrecision', toPrecisionMethod, (o, xs) => o.toPrecision(...xs), precisions],
+]
+/** Texts that the number texts write, exactly, by the method, the number and its digits argument. @type {readonly (readonly [(o: unknown, xs: readonly unknown[]) => unknown, number, readonly unknown[], string])[]} */
+const textGoldens = [
+    [toFixedMethod, 1.005, [2], '1.00'], [toFixedMethod, 2.5, [0], '3'], [toFixedMethod, -2.5, [0], '-3'], [toFixedMethod, -1e-10, [2], '-0.00'], [toFixedMethod, -0, [2], '0.00'],
+    [toFixedMethod, 1e21, [2], '1e+21'], [toFixedMethod, 0.000001, [7], '0.0000010'], [toFixedMethod, 123.456, [10], '123.4560000000'],
+    [toFixedMethod, 5e-324, [2], '0.00'], [toFixedMethod, 0.5, [0], '1'], [toFixedMethod, 1.45, [1], '1.4'],
+    [toExponentialMethod, 123_456, [2], '1.23e+5'], [toExponentialMethod, 0, [], '0e+0'], [toExponentialMethod, 0.00015, [], '1.5e-4'],
+    [toExponentialMethod, 9.995, [2], '9.99e+0'], [toExponentialMethod, 99.5, [0], '1e+2'], [toExponentialMethod, 5e-324, [3], '4.941e-324'], [toExponentialMethod, 1e21, [], '1e+21'],
+    [toPrecisionMethod, 123.456, [4], '123.5'], [toPrecisionMethod, 0.000001234, [2], '0.0000012'], [toPrecisionMethod, 1e-7, [1], '1e-7'], [toPrecisionMethod, 123_456, [2], '1.2e+5'],
+    [toPrecisionMethod, 99.99, [3], '100'], [toPrecisionMethod, 0, [3], '0.00'], [toPrecisionMethod, 1.5, [], '1.5'], [toPrecisionMethod, -1.25, [2], '-1.3'],
+]
+
+/** Values whose `toString` the proof calls: numbers past the precision, fractions, the ends, and every other kind. @type {readonly unknown[]} */
+const radixValues = [0, -0, 1, -7.25, 0.1, 1 / 3, 255.5, 2 ** 53 + 2, 1e21, 1e300, 1.7976931348623157e308, 5e-324, 0.9999999999999999, NaN, -Infinity,
+    0n, -255n, 2n ** 64n, 'ab', true, [1, [2, null], 'x'], f]
+/** The radix arguments of `toString`, in range. @type {readonly unknown[]} */
+const radixes = [undefined, 2, 3, 7, 10, 16, 36, '8', 16.9]
+/**
+ * A number's text in a radix other than 10 is the engine's own where the
+ * number has a fraction or is past `2 ** 53` (JavaScriptCore and
+ * SpiderMonkey write other digits): L1 writes V8's, as Node 26 gives them.
+ *
+ * @type {(x: unknown, r: unknown) => boolean}
+ */
+const engineOwn = (x, r) => typeof x === 'number' && r !== undefined && r !== 10 && x === x && x !== Infinity && x !== -Infinity
+    && (x % 1 !== 0 || x > 0x20_0000_0000_0000 || x < -0x20_0000_0000_0000)
+/** V8's texts of numbers in radixes other than 10. @type {readonly (readonly [number, number, string])[]} */
+const radixGoldens = [
+    [-7.25, 2, '-111.01'],
+    [-7.25, 3, '-21.0202020202020202020202020202021'],
+    [-7.25, 7, '-10.151515151515151515'],
+    [-7.25, 16, '-7.4'],
+    [-7.25, 36, '-7.9'],
+    [0.1, 2, '0.0001100110011001100110011001100110011001100110011001101'],
+    [0.1, 3, '0.0022002200220022002200220022002201'],
+    [0.1, 7, '0.04620462046204620463'],
+    [0.1, 16, '0.1999999999999a'],
+    [0.1, 36, '0.3lllllllllm'],
+    [1 / 3, 2, '0.010101010101010101010101010101010101010101010101010101'],
+    [1 / 3, 3, '0.1'],
+    [1 / 3, 7, '0.2222222222222222222'],
+    [1 / 3, 16, '0.55555555555554'],
+    [1 / 3, 36, '0.c'],
+    [255.5, 2, '11111111.1'],
+    [255.5, 3, '100110.11111111111111111111111111112'],
+    [255.5, 7, '513.33333333333333334'],
+    [255.5, 16, 'ff.8'],
+    [255.5, 36, '73.i'],
+    [2 ** 53 + 2, 2, '100000000000000000000000000000000000000000000000000010'],
+    [2 ** 53 + 2, 3, '1121202011211211122211100012101111'],
+    [2 ** 53 + 2, 7, '5350140446150306056'],
+    [2 ** 53 + 2, 16, '20000000000002'],
+    [2 ** 53 + 2, 36, '2gosa7pa2gy'],
+    [1e21, 2, '1101100011010111001001101011011100010111011110101000000000000000000000'],
+    [1e21, 3, '100010202110111202020110202012022200000000000'],
+    [1e21, 7, '5135235413265003022600000'],
+    [1e21, 16, '3635c9adc5dea00000'],
+    [1e21, 36, '5v1j4f4ds7c000'],
+    [1e300, 2, '1011111100100001111001000100000000000011101011001110000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000'],
+    [1e300, 3, '20222221112102120111122202200001200000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000'],
+    [1e300, 7, '6562255533065302131000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000'],
+    [1e300, 16, '17e43c8800759c00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000'],
+    [1e300, 36, 'fhgyjdfcg7s00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000'],
+    [1.7976931348623157e308, 2, '1111111111111111111111111111111111111111111111111111100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000'],
+    [1.7976931348623157e308, 3, '10020200012020012100112000100111212000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000'],
+    [1.7976931348623157e308, 7, '42326224003605451334000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000'],
+    [1.7976931348623157e308, 16, 'fffffffffffff800000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000'],
+    [1.7976931348623157e308, 36, '1a1e4vngaiqo0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000'],
+    [5e-324, 2, '0.000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001'],
+    [5e-324, 3, '0.00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001'],
+    [5e-324, 7, '0.00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000002'],
+    [5e-324, 16, '0.00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000004'],
+    [5e-324, 36, '0.0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000003'],
+    [0.9999999999999999, 2, '0.11111111111111111111111111111111111111111111111111111'],
+    [0.9999999999999999, 3, '0.222222222222222222222222222222222'],
+    [0.9999999999999999, 7, '0.6666666666666666666'],
+    [0.9999999999999999, 16, '0.fffffffffffff8'],
+    [0.9999999999999999, 36, '0.zzzzzzzzzza'],
+]
+/** An object with its own `toString`, which answers its arguments. */
+const ownText = /** @type {const} */ ({ toString: all })
+
+/** The string members that build a string: each with its name, its twin in JavaScript and its argument lists. @type {readonly (readonly [string, (o: unknown, xs: readonly unknown[]) => unknown, (o: any, xs: readonly any[]) => unknown, readonly (readonly unknown[])[]])[]} */
+const builds = [
+    ['replace', replaceMethod, (o, xs) => o.replace(...xs), replaceArgs],
+    ['replaceAll', replaceAllMethod, (o, xs) => o.replaceAll(...xs), replaceArgs],
+    ['split', splitMethod, (o, xs) => o.split(...xs), splitArgs],
+    ['repeat', repeatMethod, (o, xs) => o.repeat(...xs), repeatArgs],
+    ['padStart', padStartMethod, (o, xs) => o.padStart(...xs), padArgs],
+    ['padEnd', padEndMethod, (o, xs) => o.padEnd(...xs), padArgs],
+    ['trim', trimMethod, o => o.trim(), [[]]],
+    ['trimStart', trimStartMethod, o => o.trimStart(), [[]]],
+    ['trimEnd', trimEndMethod, o => o.trimEnd(), [[]]],
+    ['isWellFormed', isWellFormedMethod, o => o.isWellFormed(), [[]]],
+    ['toWellFormed', toWellFormedMethod, o => o.toWellFormed(), [[]]],
+    ['toUpperCase', toUpperCaseMethod, o => o.toUpperCase(), [[]]],
+    ['toLowerCase', toLowerCaseMethod, o => o.toLowerCase(), [[]]],
+]
+
+/** Items of every kind that `toSorted` orders. @type {readonly unknown[]} */
+const sortMixed = [3, undefined, 1, 'b', 'a', [2], 10, 2, undefined, -0, 0, null, 'B', '\u{1F600}', '\uffff', true]
+/** Numbers that `toSorted` orders. @type {readonly number[]} */
+const sortNumbers = [5, 4, 3, 2, 1, 0, -1, 9, 8, 7, 6, 5, 4, 3, 2, 1, 1.5, -Infinity, Infinity]
+/** Comparisons of any items, and none. @type {readonly (((x: any, y: any) => unknown) | undefined)[]} */
+const anyComparisons = [undefined, () => 0, () => NaN, (x, y) => String(x).length - String(y).length]
+/** Comparisons of numbers. @type {readonly ((x: any, y: any) => unknown)[]} */
+const numericComparisons = [(x, y) => x - y, (x, y) => y - x, (x, y) => x < y ? -1 : x > y ? 1 : 0, (x, y) => String(y - x)]
+/** Pairs whose sort shows stability: equal by the first item. @type {readonly unknown[]} */
+const sortPairs = [[2, 'a'], [1, 'b'], [2, 'c'], [1, 'd'], [0, 'e'], [2, 'f'], [1, 'g']]
+/** Compares two pairs by their first items. @type {(x: any, y: any) => number} */
+const byFirst = (x, y) => x[0] - y[0]
+/** An item whose string throws. */
+const throwingString = /** @type {const} */ ({ toString: () => { throw 'boom' } })
 
 export const proof = {
     // Math.log2's contract is fdlibm's log2 (FreeBSD e_log2.c), bit for bit: what Node 26 (V8 14.6) answers. Other
@@ -163,6 +337,48 @@ export const proof = {
             r = { x: r.x * 2, k: r.k + 1 }
         }
         for (const [x, y] of fdlibmLog2) { sameBits(mathLog2(x), y, String(x)) }
+    },
+    // `toUpperCase` and `toLowerCase` answer the goldens of Unicode 17, which Node 26 (ICU 78) applies: another engine
+    // may apply another version of Unicode, so the proof checks the goldens, not the engine at hand.
+    cases: () => {
+        for (const [s, upper, lower] of caseGoldens) {
+            assertEq(toUpperCaseMethod(s, []), upper)
+            assertEq(toLowerCaseMethod(s, []), lower)
+        }
+    },
+    // `toFixed`, `toExponential` and `toPrecision` write a number's text exactly, as JavaScript does, and throw each its
+    // `RangeError` for digits out of range; another kind calls its own member.
+    numberTexts: () => {
+        for (const [name, method, twin, digits] of numberTexts) {
+            for (const x of textNumbers) {
+                for (const d of digits) {
+                    const xs = d === undefined ? [] : [d]
+                    assertEq(method(x, xs), twin(x, xs), `${name}(${String(x)}, ${String(d)})`)
+                }
+            }
+            assertStructurallySame(method(ownReads, [1]), [1])
+        }
+        for (const [method, x, xs, t] of textGoldens) {
+            assertEq(method(x, xs), t)
+        }
+    },
+    // `toString` writes a number or a bigint in a radix, as V8 writes it, and every other kind as `ToString` does; an
+    // object calls its own.
+    radixTexts: () => {
+        for (const x of radixValues) {
+            for (const r of radixes) {
+                const xs = r === undefined ? [] : [r]
+                if (!engineOwn(x, r)) { assertEq(toStringMethod(x, xs), /** @type {any} */ (x).toString(...xs), `${String(x)}.toString(${String(r)})`) }
+            }
+        }
+        for (const [x, r, text] of radixGoldens) { assertEq(toStringMethod(x, [r]), text, `${String(x)}.toString(${String(r)})`) }
+        assertEq(toStringMethod(255, [16]), 'ff')
+        assertEq(toStringMethod(0.1, [3]), '0.0022002200220022002200220022002201')
+        assertEq(toStringMethod(2 ** 53 + 2, [3]), '1121202011211211122211100012101111')
+        assertEq(toStringMethod(-(2n ** 70n), [32]), '-100000000000000')
+        // The rounding carries over a last digit `8`: `0.23888…` in radix 9.
+        assertEq(toStringMethod(22 / 81, [9]), '0.24')
+        assertStructurallySame(toStringMethod(ownText, [16]), [16])
     },
     // `typeOf` is the `typeof` operator.
     typeOf: () => {
@@ -463,6 +679,38 @@ export const proof = {
             assertStructurallySame(method(ownReads, [1, undefined]), [1, undefined])
         }
         assertStructurallySame(withMethod(ownReads, []), [])
+        assertStructurallySame(toSortedMethod(ownReads, [1, undefined]), [1, undefined])
+    },
+    // `toSorted`: by strings, by consistent comparisons (an inconsistent one sorts as the engine likes), stable, `undefined` last, against JavaScript's.
+    toSorted: () => {
+        for (const [a, cs] of /** @type {const} */ ([[[], anyComparisons], [[1], anyComparisons], [[undefined], anyComparisons], [sortMixed, anyComparisons], [sortNumbers, [...anyComparisons, ...numericComparisons]]])) {
+            for (const c of cs) {
+                assertStructurallySame(toSortedMethod(a, c === undefined ? [] : [c]), a.toSorted(/** @type {any} */ (c)))
+                assertStructurallySame(toSortedMethod(a, [c]), a.toSorted(/** @type {any} */ (c)))
+            }
+        }
+        assertStructurallySame(toSortedMethod(sortPairs, [byFirst]), sortPairs.toSorted(byFirst))
+        // A lone item is not made a string, as nothing compares it (NaNVM's `a_lone_element_is_not_converted`).
+        assertStructurallySame(toSortedMethod([throwingString], []), [throwingString])
+        assertStructurallySame(toSortedMethod([undefined, throwingString], []), [throwingString, undefined])
+    },
+    // The string members that build a string (G5), against JavaScript's, and an object's own member of each called.
+    stringBuilds: () => {
+        for (const [name, method, twin, argLists] of builds) {
+            for (const r of buildStrings) {
+                for (const xs of argLists) {
+                    assertStructurallySame(method(r, xs), twin(r, xs), `${String(r)} ${String(xs)}`)
+                }
+            }
+            assertStructurallySame(method({ [name]: all }, [1, undefined]), [1, undefined])
+        }
+        // a replacement function is called with each match, its position and the string
+        assertEq(replaceAllMethod('xaxa', ['a', (/** @type {unknown[]} */ ...xs) => `[${xs.join(',')}]`]), 'x[a,1,xaxa]x[a,3,xaxa]')
+        // the filler converts only where it pads
+        assertEq(padStartMethod('abc', [2, { toString: () => { throw 'filler' } }]), 'abc')
+        assertEq(repeatMethod('', [1e9]), '')
+        assertEq(error.invalidCount, 'RangeError: Invalid count value')
+        assertEq(error.stringTooLong, 'RangeError: Invalid string length')
     },
     // Each throw is JavaScript's, with NaNVM's text.
     // `entry` and `hasEntry` answer what the language's helpers answer: a
@@ -631,6 +879,33 @@ export const proof = {
         includesNumber: () => { includesMethod(1, [1]) },
         sliceNull: () => { sliceMethod(null, []) },
         sliceBigint: () => { sliceMethod([1], [0n]) },
+        splitSeparator: () => { splitMethod('a', [throwingString]) },
+        splitLimit: () => { splitMethod('a', ['a', { valueOf: () => { throw 'l' } }]) },
+        // `repeat` of a negative or infinite count, even of `''`, and a string past NaNVM's longest
+        repeatNegative: () => { repeatMethod('', [-1]) },
+        // Digits out of range: below and above, and the infinities, even of a number that is not finite where the check comes first.
+        toFixedLow: () => { toFixedMethod(1.25, [-1]) },
+        toFixedHigh: () => { toFixedMethod(NaN, [101]) },
+        toFixedInfinite: () => { toFixedMethod(1.25, [-Infinity]) },
+        toExponentialLow: () => { toExponentialMethod(1.25, [-1]) },
+        toExponentialHigh: () => { toExponentialMethod(1.25, [Infinity]) },
+        toPrecisionLow: () => { toPrecisionMethod(1.25, [0]) },
+        toPrecisionHigh: () => { toPrecisionMethod(1.25, [101]) },
+        toFixedDigits: () => { toFixedMethod(1, [{ valueOf: () => { throw 'd' } }]) },
+        // A radix out of range, of a number and of a bigint, and the receivers that have no `toString`.
+        radixLow: () => { toStringMethod(1, [1]) },
+        radixHigh: () => { toStringMethod(1n, [37]) },
+        radixNullish: () => { toStringMethod(null, []) },
+        radixObject: () => { toStringMethod({}, []) },
+        repeatInfinite: () => { repeatMethod('a', [Infinity]) },
+        repeatLong: () => { repeatMethod('ab', [2_147_483_648]) },
+        padLong: () => { padEndMethod('a', [4_294_967_296]) },
+        replaceThrows: () => { replaceAllMethod('aa', ['a', () => { throw 'r' }]) },
+        splitBigint: () => { splitMethod('a', ['a', 1n]) },
+        trimArray: () => { trimMethod([], []) },
+        toSortedComparison: () => { toSortedMethod([], [1]) },
+        toSortedThrows: () => { toSortedMethod([1, 2], [() => { throw 'c' }]) },
+        toSortedStrings: () => { toSortedMethod([throwingString, throwingString], []) },
         entryUndefined: () => { l1Entry(undefined, 'a') },
         refMapKey: () => { refMapWrite(undefined, 1, 'a') },
         objectKeysNull: () => { objectKeys(null) },
