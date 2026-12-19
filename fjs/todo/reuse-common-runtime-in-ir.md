@@ -188,6 +188,20 @@ control run, not the repo proof suite, Node-26 parity, EDAG resolution,
 lowering, or WASM evidence. No code changes, new IR features or
 production migration in this increment.
 
+### Generated component checkpoint (W3)
+
+Follow-up to #4772 (merged). First investigate the minimum checked binding
+needed by a generated common-source component and a separate IR consumer.
+Use the existing concat witness, ordinary FJS source resolution, and a
+packed-argument adapter. Keep physical representation and runtime policy
+unchanged. The earlier scratch W2 result established a separately checked
+IR module with declared semantic imports; it did not establish linking.
+
+Codex owns independent typed compatibility witnesses in #4777 (R6);
+this checkpoint owns the generated-component case and the composition
+proposal. No checker, core, production host, or compiler changes in
+this design increment. Record failures before choosing a generic API.
+
 ### Acceptance
 
 One semantic definition is used by the common-runtime executor and the IR path
