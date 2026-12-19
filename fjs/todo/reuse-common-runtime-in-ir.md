@@ -1,7 +1,7 @@
 ## Compile the common FJS runtime through Code IR
 
 **Priority:** P2
-**Status:** wip — investigation and planning; no production migration yet
+**Status:** wip — W6 independent lowering dependency environment; no production migration yet
 
 ### Problem
 
