@@ -29,3 +29,28 @@ This uses the existing shared lexer and cooked-value decoder, without a new AST 
 `sergey-shandar` approved the untagged-template design in [#2822](https://github.com/functionalscript/functionalscript/pull/2822#issuecomment-6106236760), as [DESIGN.md §12](../../../doc/DESIGN.md#new-language-features-start-with-a-todo) requires.
 
 The language designer `sergey-shandar` approved the hexadecimal and vertical-tab increments in the [working session](https://chatgpt.com/local/01a19f43-23cd-76b0-9836-c24644dc8019).
+
+### What Is Refused
+
+Valid JavaScript, not supported yet, and refused:
+
+- JavaScript's other template escapes, such as identity escapes;
+- raw C0 controls other than CR and LF;
+- line continuations.
+
+Valid JavaScript, refused by design:
+
+- the NUL shorthand `\0`, even when followed by an otherwise valid character:
+  write `` `\u0000${"key"}\u0000` `` for `` `\0${"key"}\0` ``;
+- a tagged template, such as `` tag`a${b}c` ``.
+
+Errors in both languages:
+
+- a hexadecimal escape with missing or non-hexadecimal digits, such as `\x8?`;
+- a malformed or unterminated template.
+
+For a refused line continuation, join the lines without the continuation sequence
+to keep the value. Before marking a module compiler-compatible with the `.f.js`
+extension, normalize any spellings not supported yet that it uses: template
+support alone does not admit every existing template spelling. The codebase's
+NUL rule also applies to proofs, helpers and host adapters.
