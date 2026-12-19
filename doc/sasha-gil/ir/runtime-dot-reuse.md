@@ -8,11 +8,14 @@ IR core, linker, or runtime change. Baseline: `main`
 
 Witnesses live in [`runtime-dot-reuse/`](./runtime-dot-reuse/). Each
 program imports the real common body or calls a language member; none
-copies a semantic implementation. Related planning remains
+copies a semantic implementation. [Reproduction](#reproduction) runs
+every witness on the interpreter and on WASM. Related planning remains
 [`fjs/todo/reuse-common-runtime-in-ir.md`](../../../fjs/todo/reuse-common-runtime-in-ir.md)
 and [`fjs/js/todo/runtime-members.md`](../../../fjs/js/todo/runtime-members.md).
 This PR does not take that `todo/` file; W6 is
 [#4791](https://github.com/functionalscript/functionalscript/pull/4791).
+The silent optional `map` and `concat` answers are tracked in
+[`optional-map-concat.md`](../../../fjs/ir/from_fast/todo/optional-map-concat.md).
 
 ## Dispatch today
 
@@ -79,6 +82,12 @@ release and debug heaps. Debug matched release on every compiled case.
 
 `null.map?.(f)` throws: optional call still reads the member. `null?.map?.(f)` skips.
 
+Optional `map` and `concat` on an array are the silent WASM answers
+`undefined`. Lowering is unchanged on this branch; the inputs stay
+tracked in
+[`optional-map-concat.md`](../../../fjs/ir/from_fast/todo/optional-map-concat.md)
+until lowering refuses them or matches the interpreter.
+
 ## Unchanged dispatcher
 
 | Program | Result |
@@ -111,3 +120,35 @@ rather than extending the four-name table. Substitute compiled common
 `map`/`concat` bodies only after `dot` compiles. Coordinate any
 `from_fast` edit with the bootstrap owner. Do not add a second dispatcher
 or copy member bodies.
+
+## Reproduction
+
+The table above is what
+[`runtime-dot-reuse.run.mjs`](./runtime-dot-reuse.run.mjs) prints. The
+interpreter is EDAG `memo` with the package runtime
+(`fjs/js/runtime/gen.edag.js`). WASM is the ordinary path
+`resolve → toFast → lowerMade → lifetime → check → emit → loadProgram`,
+once with the release heap (`d1: {}`) and once with the debug heap
+(`debug: true`). Each JSON line is one program and one input: `interp`,
+`wasm` and `debug`. A lowering refusal is `{ refuse: "lower", message }`.
+A throw is `{ ok: false, throw }`. `undefined` prints as
+`{ undefined: true }`. An interpreter throw whose value does not convert
+prints `{ throw: { undefined: true } }`. When FAST succeeds, the line
+also carries `fastCount`, the number of FAST statements. The last line
+reports `debugMismatches`; the recorded run had none.
+
+From the repository root, after `./dev.sh npm ci`:
+
+```sh
+./dev.sh node --version
+./dev.sh node doc/sasha-gil/ir/runtime-dot-reuse.run.mjs
+./dev.sh node doc/sasha-gil/ir/runtime-dot-reuse.run.mjs opt-map.f.js
+./dev.sh node doc/sasha-gil/ir/runtime-dot-reuse.run.mjs opt-concat.f.js
+./dev.sh node doc/sasha-gil/ir/runtime-dot-reuse.run.mjs dot-wrap.f.js
+./dev.sh node doc/sasha-gil/ir/runtime-dot-reuse.run.mjs member-map.f.js
+```
+
+Windows PowerShell uses `.\dev.ps1` in place of `./dev.sh`. Node 26.15.0.
+The first measurement was on baseline
+`852a6536b3c2e0df10439e379ff82b4048b7110e`. The same script is the check
+after a later merge of `main`.
