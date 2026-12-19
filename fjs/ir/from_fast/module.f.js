@@ -202,7 +202,7 @@ import { show } from '../print/module.f.js'
 import { fromUnitTerm, localOf, paramsOf, tags, viewFunctions, viewTerm } from './view/module.f.js'
 import { lengthOf, logicalChoice } from '../../js/ast/module.f.js'
 import { closuresOf, member } from './group/module.f.js'
-import { aligned, anyOf, globals, binary, bind, bindAll, boxedFor, boxedParts, boxes, breaks, calleeOf, calling, comparable, completes, condition, count, exceeds, exitTerm, firstCast, framedRecord, holding, indexed, isTransfer, left, local, loopTerm, loose, meaning, nameOf, narrow, objectOfRecord, outlinedCall, padded, pickedOf, readsLocal, recordsIn, same, sameTerm, sequence, spreadBy, spreadObject, spreadRecords, unary, unwrapped, viaL1, yieldsNone } from './flow/module.f.js'
+import { aligned, anyOf, globals, binary, bind, bindAll, boxedFor, boxedParts, boxes, breaks, calleeOf, calling, choiceOf, comparable, completes, condition, count, exceeds, exitTerm, firstCast, framedRecord, holding, indexed, left, local, loopTerm, loose, meaning, nameOf, narrow, objectOfRecord, outlinedCall, padded, pickedOf, readsLocal, recordsIn, same, sameTerm, sequence, spreadBy, spreadObject, spreadRecords, unary, unwrapped, viaL1, yieldsNone } from './flow/module.f.js'
 
 /** The static functions that are operators of the IR. @type {(id: string) => OpName | null} */
 const staticOp = id => id === 'Math.sqrt' ? 'sqrt' : id === 'Math.abs' ? 'abs' : null
@@ -243,22 +243,6 @@ const specialOf = v => {
     const op = staticOf(v)
     const bound = boundStaticOf(v)
     return op !== null ? ['op', op] : bound !== null ? ['static', bound] : null
-}
-
-/**
- * An `if` of the condition `c` whose arms are the terms that `a` and `b`
- * lower, aligned to one type unless one of them transfers.
- *
- * @type {(lowerValue: _LowerValue, scope: _Scope, c: Value, a: () => Result<Term, string>, b: () => Result<Term, string>) => Result<Term, string>}
- */
-const choiceOf = (lowerValue, scope, c, a, b) => {
-    const parts = okList([lowerValue(scope, c), a(), b()])
-    if (parts[0] === 'error') { return parts }
-    const [, test, x, y] = [null, parts[1][0], parts[1][1], parts[1][2]]
-    const cond = condition(scope, test)
-    if (isTransfer(x) || isTransfer(y)) { return ok(if_(cond, x, y)) }
-    const [left, right] = aligned(scope, x, y)
-    return ok(if_(cond, left, right))
 }
 
 /** @type {(lowerValue: _LowerValue, lowerBlock: _LowerBlock, scope: _Scope, c: Value, a: Block, b: Block, tail: _Tail) => Result<Term, string>} */
@@ -902,10 +886,11 @@ const valueCall = (lowerValue, scope, callee, items) => callOf(lowerValue, scope
  * the perf demos), and whose arm for the other kinds, if any, is `slow`,
  * L1's call. The callback's item, index and array stand for its
  * parameters, and what it answers is read as JavaScript reads a
- * condition. A `throw` inside `filter`'s is refused, as it would leave the
- * builder of its mask behind. A callback whose answer is no `bool` once it
- * is read as a condition, a record say, is not inlined: the answer is
- * `null`, and the call is L1's.
+ * condition. A callback whose answer is no `bool` once it is read as a
+ * condition, a record say, is not inlined: the answer is `null`, and the
+ * call is L1's. So is one of `filter` that lowers only with no builder
+ * open, one that may throw: a `throw` inlined there would leave the
+ * builder of its mask behind.
  *
  * @type {(lowerValue: _LowerValue, s: _Scope, name: string, f: FastFunction, o: Term, held: readonly string[], slow: (s: _Scope, y: Term) => Result<Term, string>) => Result<Term, string> | null}
  */
@@ -922,8 +907,9 @@ const inlinedCallback = (lowerValue, s, name, f, o, held, slow) => {
         depth: s.depth + 1,
         building: building ? [label, ...s.building] : s.building,
     }
-    const body = inlineTerms(lowerValue, inner, f, [get(v.x), get(v.i), get(a)].slice(0, f.parameters.length), local(inner))
-    if (body[0] === 'error') { return body }
+    const lowered = (/** @type {_Scope} */ u) => inlineTerms(lowerValue, u, f, [get(v.x), get(v.i), get(a)].slice(0, f.parameters.length), local(u))
+    const body = lowered(inner)
+    if (body[0] === 'error') { return lowered({ ...inner, building: [] })[0] === 'ok' ? null : body }
     const test = condition(inner, body[1])
     const tested = typeOf(inner.ir)(test)
     if (tested[0] === 'error' || !equal(tested[1], bool)) { return null }

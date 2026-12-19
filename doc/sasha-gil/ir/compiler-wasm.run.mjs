@@ -5,9 +5,11 @@
 // would. See compiler-wasm.md, "Self-compile".
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
+import { exitCode } from '../../../fjs/effects/node/module.f.js'
 import { runNodeEffect } from '../../../fjs/effects/node/module.mjs'
 import { contractFactory } from '../../../fjs/ir/host/js/module.mjs'
 import { loadProgram } from '../../../fjs/ir/l0/host/load.mjs'
+import { toPosix } from '../../../fjs/path/module.f.js'
 
 const file = process.argv[2]
 if (file === undefined) { throw new Error('usage: node doc/sasha-gil/ir/compiler-wasm.run.mjs FILE ARGS...') }
@@ -24,7 +26,7 @@ const options = {
     args: process.argv.slice(3),
     env: { ...process.env },
     std: {},
-    packageRoot: fileURLToPath(new URL('../../..', import.meta.url)).replaceAll('\\', '/'),
+    packageRoot: toPosix(fileURLToPath(new URL('../../..', import.meta.url))),
     engine: 'Bun' in globalThis ? 'bun' : 'Deno' in globalThis ? 'deno' : 'node',
 }
 const input = host.own(options)
@@ -32,7 +34,7 @@ const main = /** @type {(x: bigint) => bigint} */ (api.main)
 const answer = main(input)
 host.drop(input)
 // The answer stays owned: the effect's continuations are borrowed from it.
-const effect = /** @type {Parameters<typeof runNodeEffect>[0]} */ (host.take(answer))
+const effect = /** @type {ReturnType<import('../../../fjs/effects/node/types.ts').NodeProgram>} */ (host.take(answer))
 const code = await runNodeEffect(effect)
 console.error(JSON.stringify({ stage: 'run', ms: performance.now() - loadedAt, code, maxRssKiB: process.resourceUsage().maxRSS }))
-process.exitCode = code instanceof Array && code[0] === 'ok' && typeof code[1] === 'number' ? code[1] : 1
+process.exitCode = exitCode(code)
