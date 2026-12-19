@@ -1,7 +1,7 @@
 ## Separate IR composition from runtime and target policy
 
 **Priority:** P4
-**Status:** wip — W4 proposal and scratch results available for review
+**Status:** wip — W4 executable code-table witness (type/scoped checks pending)
 
 ### Problem
 
