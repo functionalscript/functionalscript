@@ -547,7 +547,7 @@ const f = v => lit(f64, v)
 
 /**
  * Traps of three sites in two functions, for a debug build's codes
- * ([trap-text.md](./todo/trap-text.md)): `pick`'s two `not a value`s are
+ * ([host-contract.md R8](../../doc/sasha-gil/ir/host-contract.md#5-rules)): `pick`'s two `not a value`s are
  * one site, its `two` another, and `never`'s `not a value` a third.
  *
  * @type {Module}

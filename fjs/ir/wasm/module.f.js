@@ -95,7 +95,7 @@
  *   holds the trap and the trap's reason, and its code is its place, from 1
  *   on, in the `fjs.traps` section ([the codec](./traps/module.f.js)),
  *   which the host reads to tell why a program trapped
- *   ([trap-text.md](../todo/trap-text.md)). A read of a guarded constant
+ *   ([host-contract.md R8](../../../doc/sasha-gil/ir/host-contract.md#5-rules)). A read of a guarded constant
  *   before `init` sets it is a site too, of the reason `read before init`.
  *   A module with no site has neither the global nor the section. A
  *   release build stores nothing: V8 compiles a branch that holds only an

@@ -225,9 +225,11 @@ export type Counting = {
      * of a host function whose arguments are an array of the IR heap reads
      * them through `any.length` and Any's value readers (no-Rust 7b1, 7c1).
      * Answers whether the instance exports them; a host left unbound
-     * refuses such a call.
+     * refuses such a call. `trapped`, which the loader gives, is what a trap
+     * of the instance reads as: a debug build's names its site
+     * ([host-contract.md R8](../../../../doc/sasha-gil/ir/host-contract.md#5-rules)).
      */
-    readonly bind?: (exports: WebAssembly.Exports) => boolean
+    readonly bind?: (exports: WebAssembly.Exports, trapped?: (e: unknown) => unknown) => boolean
     /**
      * Admits each first box of a long string or a long bigint into the IR
      * heap, as `own` makes one, once the bound program's `init` ran, and

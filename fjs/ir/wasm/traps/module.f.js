@@ -1,7 +1,7 @@
 /**
  * The `fjs.traps` custom section, written by [the emitter](../module.f.js)
  * and read by [the host](../../host/js/module.mjs)
- * ([trap-text.md](../../todo/trap-text.md)): the reason of each trap site
+ * ([host-contract.md R8](../../../../doc/sasha-gil/ir/host-contract.md#5-rules)): the reason of each trap site
  * of the module, by its code. A site stores its code before it traps, and
  * the host reads the code after a trap with nothing thrown.
  *
