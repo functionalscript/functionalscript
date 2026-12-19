@@ -184,6 +184,61 @@ repository test run. No prescribed Node 26, tsc or coverage result is
 claimed. No unsupported general static linking or initialization
 behavior is claimed.
 
+#### R7 follow-up: a narrow static realization
+
+R7 [#4782](https://github.com/functionalscript/functionalscript/pull/4782)
+was independently re-run against its exact witness blob at
+`c9c7b92353`: all eight groups passed on the above partial source
+closure. It confirms not just mandatory roots, but distinct obligations
+for instance identity, initialization ordering and ordinary public entry.
+A guarded constant read is not an instance-wide readiness gate.
+Replacing a failed instance can repeat externally visible effects; it
+does not establish authorized recovery. A strict initialization read
+cycle is not the same as recursive function imports.
+
+An additional scratch realization deliberately restricts the input to
+function-only scalar modules with explicit, acyclic dependencies, local
+aliases already equal to bound instance IDs, one shared external trace
+provider, and no defining interfaces. Before any instantiation/side
+effect, independently check each module, compare the simple bound
+function signatures and validate a complete explicit order (root last).
+For the static path, apply the existing `merged` in *reverse* order,
+prefixing by instance ID and rooting **all** provider constants, even
+when unused. Confirm the resulting constants are in the requested
+order; check the final IR and emit WASM. The separate-instance oracle
+binds exactly the selected provider objects.
+
+A test-only gate keeps ordinary entry unavailable until the complete
+schedule succeeds, stops on the first failure, and forbids repeated
+initialization. This gate is **not** the existing production host and
+does not implement cleanup/recovery. Internal calls to ready
+dependencies are possible before the entire graph is ready.
+
+| Graph | Separate WASM and statically merged WASM |
+| --- | --- |
+| Shared-provider diamond | result 23; trace [1,2,3,4] |
+| Same artifact, two private provider instances | result 23; trace [1,1,2,3,4] |
+| Mandatory unused provider U | result 23; trace [1,2,3,8,4] |
+| Explicit alternate independent order (R before L) | result 23; trace [1,3,2,4] |
+| Q fails after P succeeds | both fail, trace [1,2]; no public entry/retry |
+
+Both modes refuse an omitted participant (even unused), duplicate
+instance, or reversed dependency before effects. During init, a host
+callback that attempts reentrant public entry and reentrant init is
+refused by the test-only gate in both modes; after successful
+completion the ordinary result is 23. Successful and failing schedules
+also refuse another init without repeating effects. This establishes
+that the existing merge mechanism can realize this *restricted* graph
+with mandatory roots and explicit scheduling. It does not establish
+generic static linking, reentrant internal import semantics, or
+preservation of all guarded-read behavior: `merged` still drops
+`guarded`, and the external gate is independent of its local checks.
+
+Code-table probe follow-up: use actual `layoutOf` entry counts (one
+each). In addition to base 0/1, shared nonoverlapping bases 5/2 returned
+41; shared overlapping bases 3/3 returned 99. A committed host proof is
+the next isolated test step, pending the normal type/scoped checks.
+
 #### Proposed next slice (review before implementation)
 
 - Agree on the plan/realization separation and conservative compatibility
