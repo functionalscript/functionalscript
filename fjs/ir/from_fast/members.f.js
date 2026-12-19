@@ -100,3 +100,25 @@ export const codePoints = a => [`${String(a)}\u{1F600}`.codePointAt(1), `\uD800$
 
 /** `with` outside the array throws `RangeError`. @type {(a: any) => unknown} */
 export const withOutside = a => [a].with(1, a)
+
+/** Replacements: the first and each match, the substitutions, an empty pattern, and a function given each match, its position and the string. @type {(a: any) => unknown} */
+export const replaces = a => {
+    const s = `x${String(a)}y${String(a)}`
+    return [s.replace(a, '[$&]'), s.replaceAll(a, "$`|$'|$$|$1"), s.replaceAll('', '-'), s.replace('z', 'q'), s.replaceAll(a, (/** @type {unknown} */ m, /** @type {unknown} */ p) => `${String(m)}@${String(p)}`)]
+}
+
+/** Splits: by a separator, with a limit, by units, and without a separator. @type {(a: any) => unknown} */
+export const splits = a => {
+    const s = `p${String(a)}q${String(a)}${String(a)}r`
+    return [s.split(a), s.split(a, 2), s.split(''), /** @type {any} */ (s).split(), s.split(a, 0), ''.split(a)]
+}
+
+/** Repeats, pads, trims and well-formed strings. @type {(a: any) => unknown} */
+export const builds = a => {
+    const s = /** @type {any} */ (` \t${String(a)}\u2028 `)
+    const lone = /** @type {any} */ (`\uD800${String(a)}\uDE00`)
+    return [String(a).repeat(3), String(a).padStart(7, 'ab'), String(a).padEnd(6), s.trim(), s.trimStart(), s.trimEnd(), lone.isWellFormed(), lone.toWellFormed(), s.isWellFormed()]
+}
+
+/** A negative count of `repeat` throws `RangeError`. @type {(a: any) => unknown} */
+export const repeatNegative = a => String(a).repeat(-1)

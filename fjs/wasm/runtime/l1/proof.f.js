@@ -5,6 +5,8 @@ import {
     mapMethod, flatMapMethod, someMethod, findMethod, findIndexMethod, findLastMethod, findLastIndexMethod, reduceMethod, reduceRightMethod,
     includesMethod, indexOfMethod, lastIndexOfMethod, sliceMethod, concatMethod, joinMethod, flatMethod, withMethod, toReversedMethod, toSplicedMethod,
     charAtMethod, codePointAtMethod, substringMethod, startsWithMethod, endsWithMethod,
+    replaceMethod, replaceAllMethod, splitMethod, repeatMethod, padStartMethod, padEndMethod, trimMethod, trimStartMethod, trimEndMethod,
+    isWellFormedMethod, toWellFormedMethod,
     hasEntry as l1HasEntry, inOperator, refMapRead, refMapWrite, requireObjectCoercible,
     objectKeys, objectValues, objectEntries, objectFromEntries, objectIs, numberIsFinite, numberIsNaN, numberIsInteger,
     numberIsSafeInteger, mathAbs, mathClz32, mathImul, mathLog2, mathSqrt, mathTrunc, mathFloor, mathCeil, mathMax, mathMin, fromCharCode, tryFold, toIntegerOrInfinity,
@@ -142,11 +144,44 @@ const reads = [
     [endsWithMethod, (o, xs) => o.endsWith(...xs), readStrings],
 ]
 
-/** An object whose own read members each answer the arguments as passed. */
+/** An object whose own members of L1's method names each answer the arguments as passed. */
 const ownReads = /** @type {const} */ ({
     includes: all, indexOf: all, lastIndexOf: all, slice: all, concat: all, join: all, flat: all, with: all, toReversed: all, toSpliced: all,
     charAt: all, codePointAt: all, substring: all, startsWith: all, endsWith: all,
+    replace: all, replaceAll: all, split: all, repeat: all, padStart: all, padEnd: all, trim: all, trimStart: all, trimEnd: all,
+    isWellFormed: all, toWellFormed: all,
 })
+
+/** Strings that the string builds run over. @type {readonly string[]} */
+const buildStrings = ['', 'a', 'abcab', 'aaa', ' \t\n a b \u00a0\u2028\ufeff', '\u1680\u2000x\u200a\u3000\u0085', 'a\u{1F600}b', '\ud800a\udc00', 'x\ud83d', '\ude00y', '$a$']
+/** A replacement that shows its arguments. @type {(...xs: readonly unknown[]) => unknown} */
+const atJoined = (...xs) => xs.join('|')
+/** @type {readonly (readonly unknown[])[]} */
+const replaceArgs = [[], ['a'], ['a', 'X'], ['', '-'], ['ab', '[$&]'], ['a', '$$'], ['b', '$`'], ['b', "$'"], ['a', '$1$<n>$'], ['a', '$$&'],
+    ['aa', 'b'], ['z', 'y'], [undefined, 'u'], [1, 2], ['a', atJoined], ['', atJoined], ['a', null], [{ toString: () => 'b' }, { toString: () => '$&!' }]]
+/** @type {readonly (readonly unknown[])[]} */
+const splitArgs = [[], [undefined], [','], ['a'], [''], ['', 2], ['a', 1], ['a', 0], [undefined, 0], ['ab'], ['b', -1], ['a', 4_294_967_297], ['a', NaN], ['a', '2'], [null], ['\ud800']]
+/** @type {readonly (readonly unknown[])[]} */
+const repeatArgs = [[], [0], [1], [3], ['2'], [2.9], [NaN], [-0.5], [null], [undefined]]
+/** @type {readonly (readonly unknown[])[]} */
+const padArgs = [[], [5], [5, '-'], [9, 'xyz'], [7, ''], [2, 'q'], [-1], [NaN], [6, undefined], [6, null], [6, 12], ['8', '\u{1F600}'], [Infinity, '']]
+/** The string members that build a string: each with its name, its twin in JavaScript and its argument lists. @type {readonly (readonly [string, (o: unknown, xs: readonly unknown[]) => unknown, (o: any, xs: readonly any[]) => unknown, readonly (readonly unknown[])[]])[]} */
+const builds = [
+    ['replace', replaceMethod, (o, xs) => o.replace(...xs), replaceArgs],
+    ['replaceAll', replaceAllMethod, (o, xs) => o.replaceAll(...xs), replaceArgs],
+    ['split', splitMethod, (o, xs) => o.split(...xs), splitArgs],
+    ['repeat', repeatMethod, (o, xs) => o.repeat(...xs), repeatArgs],
+    ['padStart', padStartMethod, (o, xs) => o.padStart(...xs), padArgs],
+    ['padEnd', padEndMethod, (o, xs) => o.padEnd(...xs), padArgs],
+    ['trim', trimMethod, o => o.trim(), [[]]],
+    ['trimStart', trimStartMethod, o => o.trimStart(), [[]]],
+    ['trimEnd', trimEndMethod, o => o.trimEnd(), [[]]],
+    ['isWellFormed', isWellFormedMethod, o => o.isWellFormed(), [[]]],
+    ['toWellFormed', toWellFormedMethod, o => o.toWellFormed(), [[]]],
+]
+
+/** An item whose string throws. */
+const throwingString = /** @type {const} */ ({ toString: () => { throw 'boom' } })
 
 export const proof = {
     // Math.log2's contract is fdlibm's log2 (FreeBSD e_log2.c), bit for bit: what Node 26 (V8 14.6) answers. Other
@@ -464,6 +499,24 @@ export const proof = {
         }
         assertStructurallySame(withMethod(ownReads, []), [])
     },
+    // The string members that build a string (G5), against JavaScript's, and an object's own member of each called.
+    stringBuilds: () => {
+        for (const [name, method, twin, argLists] of builds) {
+            for (const r of buildStrings) {
+                for (const xs of argLists) {
+                    assertStructurallySame(method(r, xs), twin(r, xs), `${String(r)} ${String(xs)}`)
+                }
+            }
+            assertStructurallySame(method({ [name]: all }, [1, undefined]), [1, undefined])
+        }
+        // a replacement function is called with each match, its position and the string
+        assertEq(replaceAllMethod('xaxa', ['a', (/** @type {unknown[]} */ ...xs) => `[${xs.join(',')}]`]), 'x[a,1,xaxa]x[a,3,xaxa]')
+        // the filler converts only where it pads
+        assertEq(padStartMethod('abc', [2, { toString: () => { throw 'filler' } }]), 'abc')
+        assertEq(repeatMethod('', [1e9]), '')
+        assertEq(error.invalidCount, 'RangeError: Invalid count value')
+        assertEq(error.stringTooLong, 'RangeError: Invalid string length')
+    },
     // Each throw is JavaScript's, with NaNVM's text.
     // `entry` and `hasEntry` answer what the language's helpers answer: a
     // missing key and a key holding `undefined` both read `undefined`, and
@@ -631,6 +684,16 @@ export const proof = {
         includesNumber: () => { includesMethod(1, [1]) },
         sliceNull: () => { sliceMethod(null, []) },
         sliceBigint: () => { sliceMethod([1], [0n]) },
+        splitSeparator: () => { splitMethod('a', [throwingString]) },
+        splitLimit: () => { splitMethod('a', ['a', { valueOf: () => { throw 'l' } }]) },
+        // `repeat` of a negative or infinite count, even of `''`, and a string past NaNVM's longest
+        repeatNegative: () => { repeatMethod('', [-1]) },
+        repeatInfinite: () => { repeatMethod('a', [Infinity]) },
+        repeatLong: () => { repeatMethod('ab', [2_147_483_648]) },
+        padLong: () => { padEndMethod('a', [4_294_967_296]) },
+        replaceThrows: () => { replaceAllMethod('aa', ['a', () => { throw 'r' }]) },
+        splitBigint: () => { splitMethod('a', ['a', 1n]) },
+        trimArray: () => { trimMethod([], []) },
         entryUndefined: () => { l1Entry(undefined, 'a') },
         refMapKey: () => { refMapWrite(undefined, 1, 'a') },
         objectKeysNull: () => { objectKeys(null) },
