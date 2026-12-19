@@ -144,3 +144,23 @@ export const grown = (a, b) => {
     }
     return s
 }
+
+/** One, where `x` is not `undefined`. @type {(x: any) => number} */
+const needed = x => {
+    if (x === undefined) { throw 'needed' }
+    return 1
+}
+
+/**
+ * A loop whose next values are a new array, then one that throws, while the body owns `t`: the lifetime pass
+ * binds the array to a local before the throw, which drops it with `t`, so nothing is left behind.
+ *
+ * @type {(a: any, k: any) => any}
+ */
+const heldLoop = (a, k) => {
+    const t = /** @type {const} */ ([a])
+    return k === 0 ? t : heldLoop([a, k], k - needed(a))
+}
+
+/** @type {(a: any) => any} */
+export const heldThrow = a => heldLoop(a, 2)
