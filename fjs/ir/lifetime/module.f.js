@@ -75,7 +75,7 @@ import { assert, assertNotNullish } from '../../asserts/module.f.js'
 import { error, ok, okList } from '../../types/result/module.f.js'
 import { at, empty, fromEntries, setReplace } from '../../types/ordered_map/module.f.js'
 import { checkPlain } from '../check/module.f.js'
-import { definedBy, equal, freshName, interfacesOf, isCopy, isOwn, leaves, never } from '../module.f.js'
+import { definedBy, equal, freshName, inside, interfacesOf, isCopy, isOwn, leaves, never } from '../module.f.js'
 import { quote, show } from '../print/module.f.js'
 
 // sets of names, as lists
@@ -297,8 +297,17 @@ const settle = (env, type, parts, last, n, make) => {
     return [names.reduceRight(wrap, term), n1]
 }
 
-/** The last of some parts that may leave the term that they make, by a `br` out of it, or `-1`. @type {(parts: readonly Typed[]) => number} */
-const lastLeaving = parts => parts.findLastIndex(x => leaves(x).length > 0)
+/** Whether a term may throw: has a call in it that answers `never`. @type {(x: Typed) => boolean} */
+const throws = x => ((x[1][0] === 'call' || x[1][0] === 'call_ref') && !completes(x)) || inside(x[1]).some(throws)
+
+/**
+ * The last of some parts that may leave the term that they make, by a `br` out of it, or `-1`. Where the term
+ * holds its parts in locals before it drops, a `br` or a call that answers `never`, so is the last one that may
+ * throw: the parts before it are then in locals, which its throw drops.
+ *
+ * @type {(parts: readonly Typed[], held: boolean) => number}
+ */
+const lastLeaving = (parts, held) => parts.findLastIndex(x => leaves(x).length > 0 || (held && throws(x)))
 
 /** The greater of two indices. @type {(a: number, b: number) => number} */
 const later = (a, b) => a > b ? a : b
@@ -314,7 +323,7 @@ const later = (a, b) => a > b ? a : b
 const namedCall = (env, type, module, name, args, n) => {
     const { params } = signatureOf(env, module, name)
     const lent = args.map((x, k) => !isOwn(params[Number(k)]) && counted(env, x[0]) && !isSimple(env, x))
-    return settle(env, type, args, later(lent.lastIndexOf(true), lastLeaving(args)), n, xs => ['call', module, name, xs])
+    return settle(env, type, args, later(lent.lastIndexOf(true), lastLeaving(args, equal(type, never))), n, xs => ['call', module, name, xs])
 }
 
 /** @type {_Name} */
@@ -348,7 +357,7 @@ const named = (env, typed, n) => {
             const [parts, n1] = each([t[1], ...t[2]], n)
             const lent = t[2].map((x, k) => of[1][Number(k)][0] !== 'own' && counted(env, x[0]) && !isSimple(env, x))
             const arg = lent.lastIndexOf(true)
-            return settle(env, type, parts, later(arg < 0 ? -1 : arg + 1, lastLeaving(parts)), n1,
+            return settle(env, type, parts, later(arg < 0 ? -1 : arg + 1, lastLeaving(parts, equal(type, never))), n1,
                 xs => ['call_ref', xs[0], xs.slice(1)])
         }
         case 'make': {
@@ -378,14 +387,14 @@ const named = (env, typed, n) => {
         case 'loop': {
             const [firsts, n1] = each(t[2].map(([, , first]) => first), n)
             const [[body], n2] = each([t[3]], n1)
-            return settle(env, type, firsts, lastLeaving(firsts), n2, xs => ['loop', t[1], t[2].map(([k, x], j) => [k, x, xs[Number(j)]]), body])
+            return settle(env, type, firsts, lastLeaving(firsts, false), n2, xs => ['loop', t[1], t[2].map(([k, x], j) => [k, x, xs[Number(j)]]), body])
         }
         case 'br': {
             const [[e], n1] = each([t[2]], n)
             const [of, v] = e
             if (v[0] !== 'make') { return [[type, ['br', t[1], e]], n1] }
             const fields = v[1].map(([, x]) => x)
-            return settle(env, type, fields, lastLeaving(fields), n1, xs => ['br', t[1], [of, ['make', v[1].map(([k], j) => [k, xs[Number(j)]])]]])
+            return settle(env, type, fields, lastLeaving(fields, true), n1, xs => ['br', t[1], [of, ['make', v[1].map(([k], j) => [k, xs[Number(j)]])]]])
         }
         default: { return [typed, n] }
     }
