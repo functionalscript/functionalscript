@@ -74,6 +74,9 @@ checkability, simplicity and the cost of implementation.
 
 ## Approved next goals (2026-12-14)
 
+For the current order and integration of these directions, see
+[Common executable semantics](#common-executable-semantics-2026-12-18).
+
 The [no-Rust roadmap](./no-rust.md) established the runtime-in-IR direction.
 Production host stabilization and closure of its remaining tasks precede
 further runtime migration. Running programs without Rust WASM is distinct
@@ -112,6 +115,34 @@ See [abstract value construction](../../../fjs/ir/todo/abstract-value-constructi
 [runtime composition](../../../fjs/ir/todo/runtime-composition.md) and
 [resource contracts](../../../fjs/ir/todo/resource-contracts.md).
 Neither a second frontend nor a new memory policy is scheduled by this note.
+
+## Common executable semantics (2026-12-18)
+
+The owner prioritizes reuse of Sergey's common runtime and member bodies
+after the compiler-through-WASM milestone. This restores the intent of
+the [original L2 design](../wasm/l2-design.md), now against the modular
+IR runtime rather than the old host L0 ABI. The proposed term
+`semantics` denotes executable language operations and built-ins, not
+all of FJS semantics and not the IR core. Names, directories, interface
+shape and the final migration sequence remain decisions for the owner,
+with Sergey's input.
+
+Build on the existing `lower` producer of IR modules, without inventing
+a second IR. Use the common runtime as a concrete consumer that motivates
+the [composition boundaries](../../../fjs/ir/todo/composition-boundaries.md)
+work. Do not conflate linking resolved FJS source graphs with separately
+compiling IR modules. Runtime providers implement value and resource
+contracts; the generic IR must not gain FunctionalScript-specific
+representations, identities or semantic operations.
+
+The [reuse task](../../../fjs/todo/reuse-common-runtime-in-ir.md) owns
+the FJS-facing investigation. The B/C representation and resource
+directions remain: independent provider and non-memory resource
+witnesses constrain any generic composition contract. The
+[formal verification plan](./formal-verification.md) gains a concrete
+first consumer: shared executable semantics as the baseline against
+which lowering specializations are justified. Current task order is
+in [coordination](./after-step-7.md#current-priorities-2026-12-18).
 
 ## Reader's guide
 
