@@ -55,9 +55,11 @@ const derived = [
 const bytesOf = s => [...s].map(c => c.codePointAt(0) ?? 0)
 
 /** A virtual filesystem with the source files `texts`, by name. @type {(texts: readonly (readonly [string, string])[]) => State} */
-const withSources = texts => virtual(emptyState)(step(
-    mkdir(directory, { recursive: true }),
-    () => foldStep(pureOk(texts), null, ([name, text]) => () => step(writeUtf8File(`${directory}/${name}`, text), () => pureOk(null)))))[0]
+const withSources = texts => {
+    const made = mkdir(directory, { recursive: true })
+    const written = foldStep(pureOk(texts), null, ([name, text]) => () => step(writeUtf8File(`${directory}/${name}`, text), () => pureOk(null)))
+    return virtual(emptyState)(step(made, () => written))[0]
+}
 
 /** The three fixtures as the sources, in order. @type {readonly (readonly [string, string])[]} */
 const fixtures = [[sources[0], unicodeData], [sources[1], specialCasing], [sources[2], derived]]

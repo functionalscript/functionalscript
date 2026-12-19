@@ -121,6 +121,12 @@ const root = {
 /** A program that logs `s` and exits `0`. @type {(s: string) => NodeProgram} */
 const says = s => () => exitStep(log(s))
 
+/** The entry `name` of the virtual directory `dir`, which must hold it. @type {(dir: unknown, name: string) => unknown} */
+const sub = (dir, name) => {
+    assert(typeof dir === 'object' && dir !== null && !(dir instanceof Array) && hasEntry(dir, name), name)
+    return entry(dir, name)
+}
+
 export const proof = {
     // Source regeneration has a stable order; dependency updates are separate.
     generators: () => {
@@ -175,11 +181,6 @@ export const proof = {
             const source = executable['src']
             assert(typeof source === 'object' && !(source instanceof Array))
             assert(hasEntry(source, 'gen.program.rs'), fjsrsOutput)
-            /** @type {(dir: unknown, name: string) => unknown} */
-            const sub = (dir, name) => {
-                assert(typeof dir === 'object' && dir !== null && !(dir instanceof Array) && hasEntry(dir, name), name)
-                return entry(dir, name)
-            }
             const cases = ['fjs', 'wasm', 'runtime', 'l1', 'case'].reduce(sub, /** @type {unknown} */ (state.root))
             assert(typeof cases === 'object' && cases !== null && !(cases instanceof Array))
             assert(hasEntry(cases, 'gen.module.f.js'))
