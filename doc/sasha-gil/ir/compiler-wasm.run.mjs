@@ -4,6 +4,7 @@
 // `init`, calls `main` with the CLI's options and runs the effect that it answers, as `fjs/fjs.mjs ARGS...`
 // would. See compiler-wasm.md, "Self-compile".
 import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { runNodeEffect } from '../../../fjs/effects/node/module.mjs'
 import { contractFactory } from '../../../fjs/ir/host/js/module.mjs'
 import { loadProgram } from '../../../fjs/ir/l0/host/load.mjs'
@@ -16,7 +17,16 @@ const compiledAt = performance.now()
 const { exports: api, host } = loadProgram(contractFactory())(compiled)
 const loadedAt = performance.now()
 console.error(JSON.stringify({ stage: 'load', compileMs: compiledAt - start, initMs: loadedAt - compiledAt }))
-const options = { args: process.argv.slice(3), env: {}, std: {}, packageRoot: process.cwd(), engine: 'node' }
+// The stable CLI's options (fjs/effects/node/module.mjs), as plain data the binary takes a copy of: its arguments, the
+// environment (`INIT_CWD` picks what `compile` checks), the repository root. Its streams and test context are host
+// objects, which no program owns.
+const options = {
+    args: process.argv.slice(3),
+    env: { ...process.env },
+    std: {},
+    packageRoot: fileURLToPath(new URL('../../..', import.meta.url)).replaceAll('\\', '/'),
+    engine: 'Bun' in globalThis ? 'bun' : 'Deno' in globalThis ? 'deno' : 'node',
+}
 const input = host.own(options)
 const main = /** @type {(x: bigint) => bigint} */ (api.main)
 const answer = main(input)

@@ -400,6 +400,14 @@ node fjs/fjs.mjs compile fjs/stable.f.js js.f.js
 cmp wasm.f.js js.f.js
 ```
 
+The runner passes the binary the stable CLI's options as plain data: the
+arguments, the environment and the repository root (its streams and test
+context are host objects, which no program owns). So `INIT_CWD` still picks
+what a `compile` with no file checks. Witness, with r22's binary: from the
+root, `INIT_CWD=$PWD/fjs/types/btree` with `compile` and no file prints
+`.f.js: 14 checked` for both `node fjs/fjs.mjs` and the runner. The output
+is identical, the run takes 129 s and peaks at 592 MiB.
+
 The whole compiler lowers only with D1 (#4746), which the probe asks for;
 without it the lowering refuses a record literal that an array holds
 (`rust/serializer`'s `stepTask`). Every member function that the compiler
