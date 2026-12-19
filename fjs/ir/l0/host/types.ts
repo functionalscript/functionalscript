@@ -370,3 +370,15 @@ export type IrFunctions = {
     readonly reached: (b: bigint) => readonly HostReference[]
     readonly pin: (references: readonly HostReference[], by: 1 | -1) => void
 }
+
+/**
+ * A module that the [loader](./load.mjs) loaded: its exports, its host,
+ * and what a trap of it reads as, which a caller passes what its own call
+ * of an export threw through: in a debug build, its site's text
+ * ([host-contract.md R8](../../../../doc/sasha-gil/ir/host-contract.md#5-rules)).
+ */
+export type Loaded<H> = {
+    readonly exports: WebAssembly.Exports
+    readonly host: H
+    readonly trapped: (e: unknown) => unknown
+}
