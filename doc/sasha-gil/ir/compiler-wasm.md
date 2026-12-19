@@ -383,3 +383,42 @@ module 6.0 MB, from 15.9 MB. `--inline-limit N` starts each function at
 ```powershell
 .\dev.ps1 node $probe --inline-limit 20000 --cli fjs/stable.f.js
 ```
+
+## Self-compile
+
+`--out FILE` saves the binary that the rounds made, and
+[compiler-wasm.run.mjs](compiler-wasm.run.mjs) runs it as the stable CLI:
+it instantiates the binary, runs its `init`, calls `main` with the CLI's
+options and runs the effect that `main` answers. A self-compile builds the
+compiler, has that binary compile `fjs/stable.f.js`, and compares the
+output with the JavaScript compiler's, byte for byte:
+
+```sh
+node doc/sasha-gil/ir/compiler-wasm.mjs --out compiler.wasm --cli fjs/stable.f.js
+node doc/sasha-gil/ir/compiler-wasm.run.mjs compiler.wasm compile fjs/stable.f.js wasm.f.js
+node fjs/fjs.mjs compile fjs/stable.f.js js.f.js
+cmp wasm.f.js js.f.js
+```
+
+The runner passes the binary the stable CLI's options as plain data: the
+arguments, the environment and the repository root (its streams and test
+context are host objects, which no program owns). So `INIT_CWD` still picks
+what a `compile` with no file checks. Witness, with r22's binary: from the
+root, `INIT_CWD=$PWD/fjs/types/btree` with `compile` and no file prints
+`.f.js: 14 checked` for both `node fjs/fjs.mjs` and the runner. The output
+is identical, the run takes 129 s and peaks at 592 MiB.
+
+The whole compiler lowers only with D1 (#4746), which the probe asks for;
+without it the lowering refuses a record literal that an array holds
+(`rust/serializer`'s `stepTask`). Every member function that the compiler
+calls has its L1 body: a missing one is a refusal, never a dynamic call
+that throws when it runs.
+
+The build takes about 1.3 to 1.7 hours of lowering and 8 to 10 GB of RSS;
+the self-compile about 3.3 hours in Bun or V8, under 0.8 GB, against 714 s
+for Node 26 on the JavaScript compiler. Bun needs a deep stack (`ulimit -s
+4000000` and `BUN_JSC_maxPerThreadStackUsage=3500000000`). On 2026-12-19
+the first self-compiles, in Bun and in V8, gave output byte-identical to
+Node's (1,258,404 bytes), from a tree that was this probe with D1 and the
+L1 member bodies, before they were on main. That output is not a binary
+fixpoint: building a compiler from it is the next bootstrap stage.
