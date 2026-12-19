@@ -1,6 +1,7 @@
 # Runtime-selected ownership (R2)
 
 Run from the root with `./dev.sh node --input-type=module -e "import {proof} from './fjs/ir/wasm/proof.mjs'; proof.dynamicResource(); proof.definingResource(); proof.standaloneResource.trapped()"`.
+For the combined native suite, run `../../../dev.sh node --test ../../emergent_testing/all.test.mjs` from `fjs/ir/wasm`.
 The host proof checks a fresh WASM provider and consumer for each case.
 The table starts at index 1. The selector is inlined in the second run
 and the test checks its removal. The owning indirect call remains.
@@ -49,4 +50,3 @@ In a separate probe wrapping the normal transfer in
 trapped with the traces above and zero live handles, before and after
 selector inlining. A trap *before* release is different. The existing
 `standaloneResource.trapped` observes one live handle.
-
