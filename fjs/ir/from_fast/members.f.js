@@ -76,6 +76,34 @@ export const stops = a => [1, a, 3].find(x => {
     return false
 })
 
+/** A check that throws its own value for `'c'` and `'d'`, which a program inlines where it is called. @type {(x: unknown) => undefined} */
+const checked = x => {
+    if (x === 'c') { throw 'c!' }
+    if (x === 'd') { throw 'd!' }
+    return undefined
+}
+
+/**
+ * A `filter` callback that may throw through an inlined helper is L1's call: the first item it throws for ends the
+ * iteration, with the value thrown. @type {(a: unknown) => unknown}
+ */
+export const filterChecked = a => [1, a, 'c', 'd', 2].filter(x => {
+    checked(x)
+    return x !== 1
+})
+
+/** The items in the other order: `'d'` throws first. @type {(a: unknown) => unknown} */
+export const filterOrder = a => ['d', a, 'c'].filter(x => {
+    checked(x)
+    return x !== 'd'
+})
+
+/** The same callback with no item it throws for, unless `a` is one. @type {(a: unknown) => unknown} */
+export const filterUnchecked = a => [1, a, 2].filter(x => {
+    checked(x)
+    return x !== 1
+})
+
 /** The searches of an array, `NaN` found only by `includes`, and of a string, from either end. @type {(a: any) => unknown} */
 export const searchesWithout = a => {
     const xs = /** @type {const} */ ([1, NaN, a, 'c', a])
