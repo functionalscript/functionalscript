@@ -142,11 +142,6 @@ const withD1 = { ...programRuntime, d1: {} }
 
 /** `program` with D1. @type {(text: string) => string} */
 const programWithD1 = text => print(withoutLinkedAny(assertOk(over({}, text, withD1))))
-// a filter callback that throws, and the refusal of its builder's label
-/** @type {string} */
-const thrown = 'a.filter(x => { if (x === 1) { throw x }\n return x === 2 })'
-/** @type {(label: string) => string} */
-const builder = label => `f: a throw inside a callback of buildArray or buildObject is not in this slice: it would leave the builder of ${label}, which is linear, behind`
 
 /**
  * Why a program is refused: by the inline pass at the end of the lowering,
@@ -1122,12 +1117,13 @@ export const proof = {
             assertOk(over({}, lifted, withD1))
             assertOk(over({}, lifted, withoutD1))
         }
-        // A unit that D1's decisions refuse and the rules without D1 refuse too: the refusal names D1's first, and
-        // the one without D1 after it, once if they are the same.
+        // A unit that D1's decisions refuse (`f`'s typed field read, as above) and the rules without D1 refuse too
+        // (its computed key): the refusal names D1's first, and the one without D1 after it. `framed` above, the
+        // same refusal both ways, names it once.
         {
-            const keyed = `export const f = a => [({ [{ a: 1n }]: 1 }), ${thrown}]`
-            assertEq(assertError(over({}, keyed, withD1)), `${builder('F1')}; without D1: f: a computed key of { a: int(1, 1) } is not in this slice`)
-            assertEq(assertError(over({}, `export const f = a => [0, ${thrown}]`, withD1)), builder('F0'))
+            const keyed = /** @type {string} */ ('const t = () => ({ x: 1 })\nexport const f = () => { const k = ({ [{ a: 1n }]: 1 })\n return t().x }\nexport const g = () => [t()]')
+            const both = /** @type {const} */ ({ f: signature([], f64) })
+            assertEq(assertError(over(both, keyed, withD1)), 'f: the body is any, not f64; without D1: f: a computed key of { a: int(1, 1) } is not in this slice')
         }
     },
     // A record that a program boxes is the object that its literal is: a constant's, nested records too, built once
