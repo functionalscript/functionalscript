@@ -1,7 +1,7 @@
 ## A reason for every trap of the IR
 
 **Priority:** P2
-**Status:** in progress
+**Status:** wip
 
 Sasha, 2026-12-14: C3 of [host-contract.md](../../../doc/sasha-gil/ir/host-contract.md#7-decisions)
 picked A for the contract now (R8: a trap of the IR has no reason) and
