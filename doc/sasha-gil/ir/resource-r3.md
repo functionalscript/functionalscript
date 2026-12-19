@@ -38,7 +38,7 @@ establish whether a foreign implementation really closes its handle.
   exposing two consumers each valid for only part of its declared domain.
 - A named arm binds a **borrow**. Giving its narrowed binding to an
   owning close would copy a linear value. This follows from the current
-  [match rule](../../../fjs/ir/lifetime/module.f.js#L446). The consumer
+  [matchStep](../../../fjs/ir/lifetime/module.f.js#L461). The consumer
   cannot move the narrowed payload out by naming it. A consuming match
   would need rules for invalidating the original and accounting for
   the payload on every normal and exceptional path.
@@ -98,13 +98,13 @@ reject(finish, 'H: handle names copy variants, and only a counted type has them'
     { ...api, types: [['handle', { ...shape, copy: ['none'] }]] })
 ```
 
-## Next investigation ? abandoned owners
+## Next investigation — abandoned owners
 
 The two traps above abandon a real external obligation. A host catch
 does not resume the abandoned frame. Heap recount can reconstruct
 references to reachable heap blocks. This ledger has no heap root and
 recount cannot identify a file, transaction or device handle to close.
-[Misuse](../../../fjs/ir/module.f.js#L378) can trap even without a
+[Misuse](../../../fjs/ir/module.f.js#L385) can trap even without a
 declared failing effect. Checking only calls marked `fails` misses it.
 
 Proposed contract for discussion with Sasha:
