@@ -49,10 +49,10 @@ const client = {
 }
 
 const failed = new Error('delivery failed')
-const refused = 0
-const accepted = 1
-const attempted = 2
-const confirmed = 3
+const refused = /** @type {const} */ (0)
+const accepted = /** @type {const} */ (1)
+const attempted = /** @type {const} */ (2)
+const confirmed = /** @type {const} */ (3)
 
 /** @param {WebAssembly.Module} binary */
 const issuer = binary => {
