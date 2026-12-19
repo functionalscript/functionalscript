@@ -296,8 +296,16 @@ export const proof = {
             assertEq(text.includes('loop E') || text.includes('loop F'), false)
             assertEq(text.includes(`l1.${m}(`), true)
         }
-        // A throw in `filter`'s callback would leave its mask's builder behind.
-        assertEq(assertError(over({}, 'export const f = a => a.filter(x => { throw x })', programRuntime)), "f: a throw inside a callback of buildArray or buildObject is not in this slice: it would leave the builder of F0, which is linear, behind")
+        // A throw in `filter`'s callback would leave its mask's builder behind: a callback that may throw, itself or
+        // through a helper that the program inlines, is L1's call.
+        {
+            const thrown = program('export const f = a => a.filter(x => { throw x })')
+            assertEq(thrown.includes('loop F') || !thrown.includes('l1.filter('), false)
+            const helped = program("const check = b => { if (!b) { throw 'failed' } return undefined }\nexport const f = a => a.filter(x => { check(x !== 1)\n return x === 2 })")
+            assertEq(helped.includes('loop F') || !helped.includes('l1.filter('), false)
+            // `every`'s callback opens no builder, so its throw stays inlined
+            assertEq(program('export const f = a => a.every(x => { if (x === 1) { throw x }\n return x === 2 })').includes('loop E'), true)
+        }
         // A receiver of no `any` is read and called as any callee is.
         assertOk(over({}, 'export const f = () => (1n + 2n).at(0)', programRuntime))
         assertEq(program('export const f = () => ({ at: 1 }).at(0)').includes('l1.call(self.#n0, Any.array_seal('), true)
