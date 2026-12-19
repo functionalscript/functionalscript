@@ -919,8 +919,6 @@ const inlinedCallback = (lowerValue, s, name, f, o, held, slow) => {
     }
     const lowered = (/** @type {_Scope} */ u) => inlineTerms(lowerValue, u, f, [get(v.x), get(v.i), get(a)].slice(0, f.parameters.length), local(u))
     const body = lowered(inner)
-    // A callback that may throw where no builder is open, a helper's `assert` say, is L1's call: its own function
-    // throws, and no builder of the mask is left behind.
     if (body[0] === 'error') { return lowered({ ...inner, building: [] })[0] === 'ok' ? null : body }
     const test = condition(inner, body[1])
     const tested = typeOf(inner.ir)(test)
