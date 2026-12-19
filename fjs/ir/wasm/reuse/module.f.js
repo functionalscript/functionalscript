@@ -37,10 +37,19 @@
  *
  * @import { Expr, Instruction, ValType } from '../../../media/wasm/types.ts'
  * @import { OrderedMap } from '../../../types/ordered_map/types.ts'
- * @import { _Code } from '../private.ts'
  */
 
 import { at, empty, remove, setReplace } from '../../../types/ordered_map/module.f.js'
+
+/**
+ * A function's code and the names and types of its locals after its
+ * parameters, as the emitter makes them.
+ *
+ * @typedef {{
+ *     readonly code: Expr,
+ *     readonly locals: readonly (readonly [name: string, type: ValType])[],
+ * }} Code
+ */
 
 /**
  * A region of the walk: its number, whether it is a loop's body, the
@@ -219,7 +228,7 @@ const renamed = (params, slot) => x => {
  * `c`, a function's code after its `params` parameters, with its locals
  * reused as the module's documentation says.
  *
- * @type {(params: number, c: _Code) => _Code}
+ * @type {(params: number, c: Code) => Code}
  */
 export const reuseLocals = (params, c) => {
     /** @type {Region} */

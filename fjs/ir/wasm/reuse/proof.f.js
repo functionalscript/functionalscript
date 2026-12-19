@@ -4,19 +4,19 @@
  * which runs every emitted module, its locals reused.
  *
  * @import { Expr } from '../../../media/wasm/types.ts'
- * @import { _Code } from '../private.ts'
+ * @import { Code } from './module.f.js'
  */
 
 import { assertEq } from '../../../asserts/module.f.js'
 import { reuseLocals } from './module.f.js'
 
-/** `code` with locals `a`, `b`, ... of the types `types`. @type {(code: Expr, ...types: readonly ('i32' | 'i64' | 'f64')[]) => _Code} */
+/** `code` with locals `a`, `b`, ... of the types `types`. @type {(code: Expr, ...types: readonly ('i32' | 'i64' | 'f64')[]) => Code} */
 const fn = (code, ...types) => ({ code, locals: types.map((t, k) => /** @type {const} */ ([String.fromCharCode(0x61 + k), t])) })
 
-/** The code and the locals, as one text. @type {(c: _Code) => string} */
+/** The code and the locals, as one text. @type {(c: Code) => string} */
 const text = c => `${c.code.map(x => x.filter(y => y !== null).join(' ')).join(', ')} | ${c.locals.map(([name, t]) => `${name}:${t}`).join(' ')}`
 
-/** @type {(params: number, c: _Code, expected: string) => void} */
+/** @type {(params: number, c: Code, expected: string) => void} */
 const reused = (params, c, expected) => assertEq(text(reuseLocals(params, c)), expected)
 
 export const proof = {
