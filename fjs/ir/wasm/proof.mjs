@@ -25,11 +25,12 @@ import { assert, assertOk, assertStructurallySame } from '../../asserts/module.f
 import { write } from '../../media/wasm/binary/write/module.f.js'
 import { check } from '../check/module.f.js'
 import { emit } from './module.f.js'
+import { inline } from '../inline/module.f.js'
 import { lifetime } from '../lifetime/module.f.js'
 import { ARRAY, FUNCTION, OBJECT, STRING, asNumber, kind, length } from '../../wasm/runtime/l0/module.f.js'
 import { stringEquals, stringIndex, stringLess, toBoolean } from '../../wasm/runtime/l1/module.f.js'
 import { any, array, container, func, l0 } from '../l0/module.f.js'
-import { add, call, call_ref, code, codeOf, constant, f64, fn, get, let_, lit, make, n, own, release, seal as sealValue, sealed, signature, u, unit, unseal } from '../module.f.js'
+import { add, call, call_ref, code, codeOf, constant, eq, f64, fn, get, hint, if_, let_, lit, make, n, own, release, seal as sealValue, sealed, signature, u, unit, unseal } from '../module.f.js'
 import { addressing, arrays, bits, constants, corners, counter, counting, holding, ledger, literals, loops, narrowing, records, samples, sharing, tagging, token, unknown } from '../testlib.f.js'
 import { edges, held, product, run, spellings, trap } from './testlib.mjs'
 
@@ -413,6 +414,28 @@ const indirectHolding = {
     exports: ['run'],
 }
 
+/** Runtime selection between two owning callees. @type {Module} */
+const dynamicHolding = {
+    imports: [token],
+    functions: [
+        ['take', fn([own('r', sealed('Token', 'res'))], f64, r =>
+            let_('d', call('Token', 'close', [r]), () => lit(f64, 10)))],
+        ['inspect', fn([own('r', sealed('Token', 'res'))], f64, r =>
+            let_('v', call('Token', 'peek', [r]), v =>
+                let_('d', call('Token', 'close', [r]), () => v)))],
+        ['choose', hint({ inline: 'always' }, fn([['choice', f64]], code([['own', sealed('Token', 'res')]], f64), choice =>
+            if_(eq(choice, lit(f64, 0)), codeOf('take'), codeOf('inspect'))))],
+        ['apply', fn([['c', code([['own', sealed('Token', 'res')]], f64)],
+            own('r', sealed('Token', 'res'))], f64, (c, r) => call_ref(c, [r]))],
+        ['run', fn([['choice', f64]], f64, choice =>
+            let_('r', call('Token', 'open', []), r =>
+                call('self', 'apply', [
+                    call('self', 'choose', [choice]), r,
+                ])))],
+    ],
+    exports: ['run'],
+}
+
 /** The ledger, and `holding` after the lifetime pass, compiled. */
 const resourceModules = () => ({ provider: compiledOf(ledger), consumer: compiledOf(assertOk(lifetime(holding))) })
 
@@ -555,6 +578,31 @@ export const proof = {
             assert(f() === expected)
             assert(live() === 0)
             assertStructurallySame(logOf(memory, ['open', 'peek', 'close']), events)
+        }
+    },
+    // Both runtime-selected targets consume the same nominal owner.
+    dynamicResource: () => {
+        const provider = compiledOf(assertOk(lifetime(definingLedger)))
+        const inlined = assertOk(inline(dynamicHolding))
+        assert(!inlined.functions.some(([name]) => name === 'choose'))
+        for (const client of [dynamicHolding, inlined]) {
+            const consumer = compiledOf(assertOk(lifetime(client)))
+            for (const choice of [0, 1]) {
+                const memory = new WebAssembly.Memory({ initial: 1 })
+                const exports = new WebAssembly.Instance(provider, { 'fjs:l0': { memory } }).exports
+                const binding = {
+                    ...exports,
+                    table: new WebAssembly.Table({ initial: 3, element: 'anyfunc' }),
+                    table_base: 1,
+                }
+                const { run } = new WebAssembly.Instance(consumer, { 'test:token': binding }).exports
+                const { live } = exports
+                assert(typeof run === 'function' && typeof live === 'function')
+                assert(run(choice) === (choice === 0 ? 10 : 1))
+                assert(live() === 0)
+                assertStructurallySame(logOf(memory, ['open', 'peek', 'close']),
+                    choice === 0 ? ['open 1', 'close 1'] : ['open 1', 'peek 1', 'close 1'])
+            }
         }
     },
     // A linear resource of its own ABI, provided by another module that
