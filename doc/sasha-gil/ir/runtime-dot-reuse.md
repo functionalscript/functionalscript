@@ -83,22 +83,31 @@ release and debug heaps. Debug matched release on every compiled case.
 
 | Program | Result |
 | --- | --- |
-| [`dot-wrap.f.js`](./runtime-dot-reuse/dot-wrap.f.js) imports real `runtime.dot` | FAST succeeds (17 statements); lower refused: `charCodeAt is not in this slice` |
-| [`member-map.f.js`](./runtime-dot-reuse/member-map.f.js) imports real `member` | lower refused: `slice is not in this slice` |
+| [`dot-wrap.f.js`](./runtime-dot-reuse/dot-wrap.f.js) imports real `runtime.dot` | FAST succeeds (17 statements); first lower refusal: `charCodeAt is not in this slice` |
+| [`member-map.f.js`](./runtime-dot-reuse/member-map.f.js) imports real `member` | first lower refusal: `slice is not in this slice` |
 | [`charcode.f.js`](./runtime-dot-reuse/charcode.f.js) | smallest `charCodeAt` refusal |
 | [`slice.f.js`](./runtime-dot-reuse/slice.f.js) | smallest `slice` refusal |
 
 Importing `dot` pulls `codePointAt` → `charCodeAt` and `startsWith` →
-`slice`. Those helper calls are not bound. Limitation class: lowering /
-helper binding. Optional `map` is a separate lowering / dispatch limit.
-Missing common `at`/`filter` bodies are a third limit: `dot` cannot yet
-replace those L1 rows.
+`slice`. Those helper calls are unbound, and `charCodeAt is not in this
+slice` and `slice is not in this slice` are the first lowering refusals
+of unchanged `dot-wrap.f.js` and of the `{ member }` import. Binding them
+leaves the next refusal, or a successful lower, still to measure.
+Importing
+[`fjs/js/runtime/module.f.js`](../../../fjs/js/runtime/module.f.js) also
+pulls other names that the WASM self-compile has not exercised.
+Limitation class: lowering / helper binding. Optional `map` is a separate
+lowering / dispatch limit. Missing common `at`/`filter` bodies are a
+third limit: `dot` cannot yet replace those L1 rows.
 
 ## Smallest migration
 
 Keep the working L1 baseline. Bind `charCodeAt` and `slice` helper calls,
-then recompile unchanged `dot-wrap.f.js`. Lower every optional member call
-through one two-stage presence check rather than extending the four-name
-table. Substitute compiled common `map`/`concat` bodies only after `dot`
-compiles. Coordinate any `from_fast` edit with the bootstrap owner. Do
-not add a second dispatcher or copy member bodies.
+then recompile unchanged `dot-wrap.f.js` and report whatever refusal
+comes next, or that it lowers. `charCodeAt` and `slice` are the first
+refusals; a later refusal or a successful lower is still to measure.
+Lower every optional member call through one two-stage presence check
+rather than extending the four-name table. Substitute compiled common
+`map`/`concat` bodies only after `dot` compiles. Coordinate any
+`from_fast` edit with the bootstrap owner. Do not add a second dispatcher
+or copy member bodies.
