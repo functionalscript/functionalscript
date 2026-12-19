@@ -1,7 +1,7 @@
 /**
  * R8. Separate Code IR emissions, real active segments and nested calls.
- * @module
  */
+
 import { assert, assertEq, assertStructurallySame } from '../../asserts/module.f.js'
 import { call, fn, let_, lit, signature, u } from '../module.f.js'
 import { l0, memory, string, words } from '../l0/module.f.js'
@@ -34,7 +34,8 @@ const compile = text => compiledOf({
     exports: ['length', 'read', 'send', 'touch', 'nested'],
 })
 
-const base = 0x100
+const unexpected = () => { throw new Error('unbound peer') }
+const base = /** @type {const} */ (0x100)
 const a = compile('AAAA')
 const b = compile('BBBB')
 const layout = layoutOf(a)
@@ -53,7 +54,6 @@ const fresh = () => new WebAssembly.Memory({ initial: 1 })
  * @param {number} [slot]
  */
 const load = (module, mem, start, peer, slot = start + layoutOf(module).data) => {
-    const unexpected = () => { throw new Error('unbound peer') }
     const instance = new WebAssembly.Instance(module, {
         'test:peer': peer ?? { read: unexpected, touch: unexpected },
         'fjs:l0': {
