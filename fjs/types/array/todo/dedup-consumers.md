@@ -7,7 +7,8 @@
 
 [`dedup`](../module.f.js) — the array without repeated items, each kept at its
 first position — is exported, documented and proved, and at `dfa71fb0` only
-proofs import it. The code that needs it spells it out instead:
+`rtti/data` and `rtti/ts` use it outside proofs. The rest of the code that
+needs it spells it out instead:
 
 ```js
 // edag/rust's `distinct`; `unique` in compiler/demo_files and in
@@ -15,12 +16,14 @@ proofs import it. The code that needs it spells it out instead:
 const distinct = values => values.filter((value, index) => values.indexOf(value) === index)
 ```
 
-Three modules give that line a private name, each a different one, and about
+Three modules give that line a private name, `unique` twice and `distinct`
+once, and about
 ten more write it inside a larger expression — `ir/bridge-b1`'s `expected`,
 `ir/from_fast/group`'s `closuresOf`, `ir/from_fast/link`, `ir/records`,
 `js/ast/unique`, `js/ast/memo/cells`, `deps`, `compiler/demo.f.js` and the
 B-tree playground among them. A reader meets `all.indexOf(f) === i` and has to
-recognise the idiom each time; the name that says it exists and is not used.
+recognise the idiom each time; the name that says it exists, and two modules
+out of some fifteen use it.
 
 The inverse question, *are these all different?*, has the same two spellings
 and no name at all: `names.every((n, i) => names.indexOf(n) === i)` in
