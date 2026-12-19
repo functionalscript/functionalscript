@@ -40,6 +40,7 @@ const client = {
 const compiled = () => new WebAssembly.Module(new Uint8Array(write(emit(assertOk(check(assertOk(lifetime(client))))))))
 
 const failure = new Error('provider failure')
+const busy = new Error('outstanding obligation')
 const stopped = new Error('poisoned domain')
 const stale = new Error('invalid capability')
 const uncertain = new Error('release failed')
@@ -72,7 +73,8 @@ const external = () => {
             if (h !== capability() || owner() !== caller) { throw stale }
         }
         return {
-            owner, borrow,
+            owner, borrow, capability,
+            available: () => owner() === 0 || owner() === released,
             state: () => [owner(), live(), attempts()],
             open: () => {
                 assert(owner() === 0 || owner() === released)
@@ -112,7 +114,7 @@ const external = () => {
  * @param {'transfer' | 'trap' | 'misuse'} child
  */
 const domain = (binary, slot, id, outcome, child) => {
-    const control = new DataView(new ArrayBuffer(2))
+    const control = new DataView(new ArrayBuffer(18))
     const poisoned = () => control.getUint8(0) !== 0
     const depth = () => control.getUint8(1)
     const current = () => slot(id * 2 + depth() - 1)
@@ -121,6 +123,7 @@ const domain = (binary, slot, id, outcome, child) => {
         if (poisoned()) { throw stopped }
         const f = instance.exports[name]
         assert(typeof f === 'function' && depth() < 2)
+        if (!slot(id * 2 + depth()).available()) { throw busy }
         control.setUint8(1, depth() + 1)
         try {
             return f()
@@ -133,7 +136,11 @@ const domain = (binary, slot, id, outcome, child) => {
         }
     }
     const imports = /** @type {const} */ ({
-        open: () => current().open(),
+        open: () => {
+            const h = current().open()
+            control.setBigUint64(2 + (depth() - 1) * 8, h)
+            return h
+        },
         /** @param {bigint} h */
         send: h => {
             const local = current()
@@ -168,7 +175,9 @@ const domain = (binary, slot, id, outcome, child) => {
             // A failure in the child must not skip the parent's independent release.
             return [1, 0].flatMap(i => {
                 try {
-                    slot(id * 2 + i).cleanup(caller, fault)
+                    const local = slot(id * 2 + i)
+                    const lease = control.getBigUint64(2 + i * 8)
+                    if (lease !== 0n && lease === local.capability()) { local.cleanup(caller, fault) }
                     return []
                 } catch (e) { return [e] }
             })
@@ -188,6 +197,10 @@ export const proof = /** @type {const} */ ({
             assert(!d.poisoned())
             if (outcome === 'after') {
                 assertStructurallySame(slot(0).state(), [provider, 1, 0])
+                assert(caught(run) === busy && !d.poisoned())
+                assertStructurallySame(slot(0).state(), [provider, 1, 0])
+                slot(0).cleanup(provider, 'ok')
+                assert(caught(run) === failure && !d.poisoned())
                 slot(0).cleanup(provider, 'ok')
             }
             assertStructurallySame(slot(0).state(), [released, 0, 1])
@@ -240,6 +253,22 @@ export const proof = /** @type {const} */ ({
                 assertStructurallySame(slot(i).state(), [attempted, fault === 'before' ? 1 : 0, 1])
             }
         }
+    },
+    staleDisposal: () => {
+        const binary = compiled()
+        const slot = external()
+        const old = domain(binary, slot, 0, 'success', 'trap')
+        assert(caught(() => old.enter('parent')) instanceof WebAssembly.RuntimeError)
+        assertStructurallySame(old.dispose('ok'), [])
+        const next = domain(binary, slot, 0, 'success', 'trap')
+        assert(caught(() => next.enter('parent')) instanceof WebAssembly.RuntimeError)
+        assertStructurallySame(old.dispose('ok'), [])
+        for (const i of [0, 1]) { assertStructurallySame(slot(i).state(), [caller, 1, 0]) }
+        assertEq(next.dispose('before').length, 2)
+        assertStructurallySame(old.dispose('ok'), [])
+        const replacement = domain(binary, slot, 0, 'success', 'trap')
+        assert(caught(() => replacement.enter('transfer')) === busy && !replacement.poisoned())
+        for (const i of [0, 1]) { assertStructurallySame(slot(i).state(), [attempted, 1, 1]) }
     },
     stale: () => {
         const slot = external()

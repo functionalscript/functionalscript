@@ -44,6 +44,20 @@ a possible exit, without identifying the acceptance point. An IR
 [misuse](../../../fjs/ir/module.f.js#L385) can trap outside that effect.
 No new IR feature was needed to test this boundary.
 
+## Readiness and disposal authority
+
+A non-poisoned domain may still be busy. An outstanding provider owner
+or unresolved attempt occupies the slot. Entry refuses with `busy`
+before calling WASM. The post-acceptance witness checks the busy refusal,
+preservation of the provider owner and entry again after settlement.
+
+Each wrapper records the capability issued at each depth. Disposal checks
+that exact generation before attempting cleanup. The stale disposal
+witness retires an old wrapper, reuses its domain ID at both depths and
+calls the old disposal again. Both new owners survive. Failed disposal
+by the new wrapper leaves both attempts unresolved. Neither stale
+disposal nor opening another wrapper clears them.
+
 ## Reentry and isolation
 
 The outer entry borrows its owner to a host callback. The callback
