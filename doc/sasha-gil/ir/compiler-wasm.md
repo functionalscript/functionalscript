@@ -400,6 +400,11 @@ node fjs/fjs.mjs compile fjs/stable.f.js js.f.js
 cmp wasm.f.js js.f.js
 ```
 
+With `--trap-reasons` as well, the saved binary is a debug build: a trap of
+it, in `init`, `main` or a step of its effect, reads as its site,
+`where: reason`, in both scripts ([host-contract.md
+R8](host-contract.md#5-rules)). It is slower, so a timed run leaves it out.
+
 The runner passes the binary the stable CLI's options as plain data: the
 arguments, the environment and the repository root (its streams and test
 context are host objects, which no program owns). So `INIT_CWD` still picks
