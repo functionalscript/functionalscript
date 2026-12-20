@@ -62,7 +62,7 @@ written.
 - A name must be declared before it is read. Consecutive function constants
   that refer to one another can form a [function group](#function-groups).
 - Imported and constant names share one namespace, the module function's
-  ([a module is a function](../../modules/module-function/README.md)): declaring the same
+  ([a module is a function](../../modules/README.md#a-module-is-a-function)): declaring the same
   name twice is an error.
 - Every `const` is evaluated as its own statement, whether or not anything
   reads it — a module's when the module loads, a function body's at every
