@@ -1337,12 +1337,14 @@ export const countingHost = (contract, values, data, entries, stringEmit, scratc
         }
         return b
     }
-    /** The value that a trapped call of the program threw: the host's, or the one that waits in its Heap. @type {(e: unknown) => unknown} */
+    /** What a trap of the bound instance reads as, as `bind` was told: in a debug build, its site's text (host-contract.md R8). @type {(e: unknown) => unknown} */
+    let trapped = e => e
+    /** The value that a trapped call of the program threw: the host's, the one that waits in its Heap, or the trap itself. @type {(e: unknown) => unknown} */
     const caught = e => {
         const held = takeHeld()
         if (held === null) {
             const h = takeIrThrown(readers)
-            if (h === null) { return e }
+            if (h === null) { return trapped(e) }
             return readThrown(h)
         }
         return held[0]
@@ -1475,8 +1477,9 @@ export const countingHost = (contract, values, data, entries, stringEmit, scratc
                 first[i] = b
             }
         },
-        bind: exports => {
+        bind: (exports, reasons = e => e) => {
             bound = exports
+            trapped = reasons
             readers = argsReadersOf(exports)
             fns = readers === null ? null : irFunctionsOf(exports, readers, value => make(value, true), drop, memory,
                 (b, memo, scope) => irReader(readers, () => memory.buffer, read, drop, fns)(b, memo, scope), caught,

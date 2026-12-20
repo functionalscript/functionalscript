@@ -32,6 +32,7 @@ import { emitB } from '../runtime/string/short.f.js'
 import { emit } from '../wasm/module.f.js'
 import { print } from '../print/module.f.js'
 import { layoutOf } from '../wasm/testlib.mjs'
+import { thrown } from '../wasm/proof.mjs'
 import * as programs from './programs.f.js'
 
 /**
@@ -89,8 +90,8 @@ const loweredWith = more => {
     return assertOk(lifetime(fromText(here('./programs.f.js'), {}, runtime)))
 }
 
-/** {@link loweredWith}, checked and compiled. @type {(more: { readonly functions?: boolean }) => WebAssembly.Module} */
-const compiledWith = more => new WebAssembly.Module(new Uint8Array(write(emit(assertOk(check(loweredWith(more)))))))
+/** {@link loweredWith}, checked and compiled, as a debug build where `reasons` is `true` (host-contract.md R8). @type {(more: { readonly functions?: boolean }, reasons?: boolean) => WebAssembly.Module} */
+const compiledWith = (more, reasons = false) => new WebAssembly.Module(new Uint8Array(write(emit(assertOk(check(loweredWith(more))), true, reasons))))
 
 /**
  * `imports` where each function whose name, under `prefix`, `refused`
@@ -258,6 +259,17 @@ const exitRun = compiled => {
 
 export const proof = {
     exit: () => exitRun(compiledWith({})),
+    // a debug build runs the programs as a release build does, and a trap of it reads as its site (host-contract.md R8)
+    debugReasons: () => {
+        const compiled = compiledWith({}, true)
+        exitRun(compiled)
+        const { exports, trapped } = loadAdmitting(contractFactory())(compiled, [])
+        // bits of a string's tag over no block: String's `length` refuses them as no value
+        const e = trapped(thrown(() => /** @type {(x: bigint) => bigint} */ (exports.sumToAny)(0xFFF9_0000_0000_0008n)))
+        assertEq(e instanceof WebAssembly.RuntimeError && e.message, 'string.length: not a value')
+        // a trap whose reason was read reads as the engine's next time
+        assertEq(trapped(e), e)
+    },
     // callbacks both ways, a throw and the recovery after it, on the loader's host with no Rust module
     exitBoundary: () => {
         const compiled = exitCompiled()
