@@ -17,6 +17,7 @@ import { check } from '../../../ir/check/module.f.js'
 import { lower } from '../../../ir/from_fast/module.f.js'
 import { errorTable } from '../../../ir/from_fast/link/module.f.js'
 import { l1Runtime, l1Whole, sourceOf } from '../../../ir/from_fast/testlib.f.js'
+import { readL1 } from '../../../ir/from_fast/bundle/module.mjs'
 import { lifetime } from '../../../ir/lifetime/module.f.js'
 import { emit } from '../../../ir/wasm/module.f.js'
 
@@ -32,8 +33,11 @@ const fromText = (path, table, runtime) => {
 /** L1's error table, from its text. */
 const errors = assertOk(errorTable(assertOk(sourceOf(readFileSync(here('fjs/wasm/runtime/l1/error/module.f.js'), 'utf8'))).fast))
 
-/** L1 lowered once from its text, with its error table, as every program's runtime. */
-const runtime = { ...l1Runtime(errors), l1: fromText(here('fjs/wasm/runtime/l1/module.f.js'), l1Whole, l1Runtime(errors)) }
+/** L1 as one module, read from its files. */
+const l1 = assertOk(readL1())
+
+/** L1 lowered once from its files, with its error table, as every program's runtime. */
+const runtime = { ...l1Runtime(errors), l1: assertOk(lower(l1Whole, l1Runtime(errors))(l1.fast, l1.imports)) }
 
 /**
  * The WebAssembly bytes of the demo `name`'s `ir.f.js`. A module that check
