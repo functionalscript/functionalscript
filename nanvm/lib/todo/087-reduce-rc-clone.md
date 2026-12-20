@@ -11,8 +11,8 @@ had to clone it first. Cloning and dropping an owned string, bigint or
 container can increment and decrement a reference count.
 
 Inspection matches on `&Any` to borrow a payload in place. A match on an
-owned `Any` can move its payload. Coercions and arithmetic still consume
-operands and can require a clone at a borrowed call site.
+owned `Any` can move its payload. Coercions and arithmetic accept views
+when the caller retains an operand.
 [Value API](../src/vm/any/mod.rs) · [Coercion dispatch](../src/vm/dispatch.rs).
 
 ### Proposal
@@ -21,7 +21,7 @@ Use `&self` and `VAny` where an operation only reads its operands. Keep
 the representation behind the operation so storage can evolve without
 changing its callers.
 
-Consider reference operator implementations so callers can write `&a + &b`.
+Use view operators so callers can write `a.view() + b.view()`.
 Keep ownership-taking paths where they transfer values into containers,
 captures, or results, or let a conversion reuse an owned value. Clone at the
 point an independent owned value is actually needed.
@@ -39,7 +39,7 @@ performance claims.
 - [x] Verify value semantics and operand reuse with tests that count
       value and payload clones during borrowed inspection.
       [Inspection tests](../src/vm/any/inspection_test.rs).
-- [ ] Extend borrowing to coercions and arithmetic where it simplifies their
+- [x] Extend borrowing to coercions and arithmetic where it simplifies their
       ownership contract; assess borrowed binary operators and verify errors.
 - [x] Emit direct local borrows for conditions, logical negation, `typeof`,
       and `instanceof` in the Rust serializer.
@@ -74,16 +74,16 @@ performance claims.
       local: a write of a loop's slot, a slot's initial value, and the
       result read out of a slot
       ([a local that is taken](#a-local-that-is-taken)).
-- [ ] Borrow numeric conversions, arithmetic inputs and computed keys in generated Rust.
-- [ ] Borrow loop snapshots whose uses finish before the slot is written.
-- [ ] A relational operator and a number key borrow their operands.
+- [x] Borrow loop snapshots used only by straight-line calculations before
+      the slot is written.
+- [x] A relational operator and a number key borrow their operands.
 - [x] A read of an element or of a property lends the value it finds to a
       reader that only looks at it: a `ViewAny`
       ([a value seen where it lives](#a-value-seen-where-it-lives)).
-- [ ] A loop reads its slot in place. A slot that is a view is read where it
-      is; the head of a loop still copies a slot that keeps its own values.
-- [ ] An operator that takes its operands by value takes a view. About half
-      of the view reads are copied at once for one.
+- [ ] Extend slot borrowing across branches where every path finishes
+      reading the old value before the write.
+- [x] Generate borrowed inputs for arithmetic, comparisons, numeric
+      conversions and computed number keys.
 - [ ] The destructuring preamble, `isArray(a) ? a : [...a]`, lends its
       argument. It copies it once per call.
 - [ ] A local moves at its last read inside a function, as it does at
@@ -96,8 +96,8 @@ available for ownership transfers. The Rust serializer sees a local in place
 when an inspection reads it and evaluates other inspection operands once.
 
 Native Rust now elides top-level aliases of immutable locals and moves a final
-unconditional read into a closure frame or array. Slot snapshots, repeated
-operands and reads after a module-level memo retain their clones.
+unconditional read into a closure frame or array. A snapshot that spans a write and a read
+after a module-level memo still keep their values.
 
 A call sees its callee: `call` and `call_args` are methods of a
 `ViewAny<'_>`, and the code of a function receives the function called as a
@@ -116,11 +116,20 @@ accumulator until the first callback produces a new value. Sorting moves
 views through the merge and keeps each element once in the output.
 Generated `entry` and `hasEntry` borrow both arguments.
 
+The Rust serializer lends a known place to numeric coercions, computed
+number keys, comparisons and arithmetic. Two computed operands can still
+move. A loop guard comparing the slot to a literal can read it directly,
+as can a single update like `x = x + x`. For a named snapshot, the
+serializer counts the direct uses in consecutive eager calculations and
+compares that count with all reads of the binding. It stops at a write,
+nested evaluation or possible escape. A later use keeps the snapshot
+owned.
+
 The remaining copies fall into three groups.
 
-- A conversion that consumes a value, including numeric positions, string
-  operations and arithmetic, can still copy a borrowed operand. Computed
-  property keys and spread calls can also keep an operand.
+- A conversion that returns its input, such as `String(s)` on a string,
+  must keep that result. Spread calls and pattern replacement can also
+  keep operands.
 - A local read before a possible write needs a snapshot until the compiler
   proves the write cannot affect it. This includes loop slots and arguments
   evaluated after the receiver.

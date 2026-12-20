@@ -7,7 +7,16 @@ impl Rem for BigInt {
 
     /// The remainder of [`BigInt::div_mod`].
     fn rem(self, rhs: Self) -> Self::Output {
-        self.div_mod(rhs).1
+        (&self).rem(&rhs)
+    }
+}
+
+impl Rem for &BigInt {
+    type Output = BigInt;
+
+    /// The remainder of [`BigInt::div_mod`].
+    fn rem(self, rhs: Self) -> Self::Output {
+        self.divide(rhs).1
     }
 }
 

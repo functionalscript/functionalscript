@@ -13,13 +13,21 @@ impl Shl for BigInt {
     type Output = Self;
 
     fn shl(self, rhs: Self) -> Self::Output {
+        (&self).shl(&rhs)
+    }
+}
+
+impl Shl for &BigInt {
+    type Output = BigInt;
+
+    fn shl(self, rhs: Self) -> Self::Output {
         // A negative shift amount is a right shift by its magnitude.
         if rhs.sign() == Sign::Negative {
-            return self >> -rhs;
+            return self >> &-rhs;
         }
 
-        let (word_shift, bit_shift) = match self.shift_amount(&rhs) {
-            ShiftAmount::Noop => return self,
+        let (word_shift, bit_shift) = match self.shift_amount(rhs) {
+            ShiftAmount::Noop => return self.clone(),
             ShiftAmount::TooWide => throw(error::bigint_too_large()),
             ShiftAmount::Words(word_shift, bit_shift) => (word_shift, bit_shift),
         };
@@ -74,7 +82,7 @@ impl Shl for BigInt {
         // still aborts the process before the VM can throw a `RangeError`.
         // Making container construction reuse this buffer, or exposing a
         // fallible construction path, needs a change to container construction.
-        Self::unchecked_new(self.sign(), value)
+        BigInt::unchecked_new(self.sign(), value)
     }
 }
 

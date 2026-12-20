@@ -1,6 +1,6 @@
 use core::cmp::Ordering;
 
-use crate::{common::sized_index::SizedIndex, vm::String};
+use crate::vm::String;
 
 /// Lexicographic order by UTF-16 code unit — `String::lessThan`, the rule
 /// `<` uses when both operands are strings. Not codepoint-aware: a
@@ -16,7 +16,7 @@ impl Eq for String {}
 
 impl Ord for String {
     fn cmp(&self, other: &Self) -> Ordering {
-        self.clone().index_iter().cmp(other.clone())
+        self.code_units().cmp(other.code_units())
     }
 }
 

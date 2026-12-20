@@ -21,8 +21,8 @@ impl Ord for BigInt {
 
         let sign = self.sign();
         sign.cmp(&rhs.sign()).then_with(|| match sign {
-            Sign::Positive => self.clone().abs_cmp_vec(rhs.clone()),
-            Sign::Negative => rhs.clone().abs_cmp_vec(self.clone()),
+            Sign::Positive => self.abs_cmp_vec(rhs),
+            Sign::Negative => rhs.abs_cmp_vec(self),
         })
     }
 }

@@ -12,8 +12,16 @@ impl Mul for BigInt {
     type Output = Self;
 
     fn mul(self, rhs: Self) -> Self::Output {
+        (&self).mul(&rhs)
+    }
+}
+
+impl Mul for &BigInt {
+    type Output = BigInt;
+
+    fn mul(self, rhs: Self) -> Self::Output {
         if self.is_zero() || rhs.is_zero() {
-            return Self::default();
+            return BigInt::default();
         }
 
         let lhs_max = self.length() - 1;
@@ -42,13 +50,14 @@ impl Mul for BigInt {
             let mut j = i.saturating_sub(rhs_max);
             let max = if i < lhs_max { i } else { lhs_max };
             while j <= max {
-                value = Self::add_to_vec(value, i, self.item(j) as u128 * rhs.item(i - j) as u128);
+                value =
+                    BigInt::add_to_vec(value, i, self.item(j) as u128 * rhs.item(i - j) as u128);
                 j += 1;
             }
             i += 1;
         }
 
-        Self::normalize_new(self.sign() * rhs.sign(), value).within_limit()
+        BigInt::normalize_new(self.sign() * rhs.sign(), value).within_limit()
     }
 }
 

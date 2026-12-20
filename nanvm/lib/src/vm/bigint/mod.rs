@@ -251,13 +251,13 @@ impl BigInt {
     /// The effective sign is threaded as a parameter instead of negating `rhs`
     /// via `Neg`, because `Neg` rebuilds the container (copying every word) —
     /// don't "simplify" `sub` back to `self + (-rhs)`.
-    fn add_signed(self, rhs: Self, rhs_sign: Sign) -> Self {
+    fn add_signed(&self, rhs: &Self, rhs_sign: Sign) -> Self {
         let lhs_sign = self.sign();
         let (sign, vec) = if lhs_sign == rhs_sign {
             (lhs_sign, self.abs_add_vec(rhs))
         } else {
             // Signs differ: the result takes the sign of the larger magnitude.
-            match self.clone().abs_cmp_vec(rhs.clone()) {
+            match self.abs_cmp_vec(rhs) {
                 Ordering::Equal => return Self::default(),
                 Ordering::Greater => (lhs_sign, self.abs_sub_vec(rhs)),
                 Ordering::Less => (rhs_sign, rhs.abs_sub_vec(self)),
@@ -278,6 +278,10 @@ impl BigInt {
     ///
     /// Throws a `RangeError` when `rhs` is zero.
     pub fn div_mod(self, rhs: Self) -> (Self, Self) {
+        self.divide(&rhs)
+    }
+
+    fn divide(&self, rhs: &Self) -> (Self, Self) {
         if rhs.is_zero() {
             throw(error::division_by_zero());
         }
@@ -318,18 +322,21 @@ impl BigInt {
     ///
     /// Precondition: both `self` and `rhs` must be normalized, i.e. they must
     /// not contain leading (most-significant) zero words.
-    fn abs_cmp_vec(self, rhs: Self) -> Ordering {
-        self.assert_normalized_with(&rhs);
+    fn abs_cmp_vec(&self, rhs: &Self) -> Ordering {
+        self.assert_normalized_with(rhs);
         cmp_words(self.0.items(), rhs.0.items())
     }
 
-    fn abs_add_vec(self, rhs: Self) -> Vec<u64> {
-        self.assert_normalized_with(&rhs);
+    fn abs_add_vec(&self, rhs: &Self) -> Vec<u64> {
+        self.assert_normalized_with(rhs);
 
         let mut carry: u128 = 0;
         let mut out: Vec<u64> = self
-            .index_iter()
-            .zip_longest(rhs.index_iter())
+            .0
+            .items()
+            .iter()
+            .copied()
+            .zip_longest(rhs.0.items().iter().copied())
             .map(|(a, b)| {
                 let sum = a.unwrap_or_default() as u128 + b.unwrap_or_default() as u128 + carry;
                 carry = sum >> 64;
@@ -350,16 +357,16 @@ impl BigInt {
     ///
     /// Precondition: both operands are normalized, and `|rhs| <= |self|`;
     /// panics with [`RHS_GREATER`] otherwise.
-    fn abs_sub_vec(self, rhs: Self) -> Vec<u64> {
-        self.assert_normalized_with(&rhs);
+    fn abs_sub_vec(&self, rhs: &Self) -> Vec<u64> {
+        self.assert_normalized_with(rhs);
 
         // Normalized, a longer `rhs` is a greater one; `sub_words_borrow`
         // would not read its extra words.
         if rhs.length() > self.length() {
             panic!("{RHS_GREATER}");
         }
-        let mut out: Vec<u64> = self.index_iter().collect();
-        if sub_words_borrow(&mut out, rhs.index_iter()) {
+        let mut out = self.0.items().to_vec();
+        if sub_words_borrow(&mut out, rhs.0.items().iter().copied()) {
             panic!("{RHS_GREATER}");
         }
         trim(&mut out);
@@ -372,11 +379,11 @@ impl BigInt {
     /// enough, recording a quotient bit each time it is.
     ///
     /// Precondition: both operands are normalized, and `rhs` is non-zero.
-    fn abs_divmod_vec(self, rhs: Self) -> (Vec<u64>, Vec<u64>) {
-        self.assert_normalized_with(&rhs);
+    fn abs_divmod_vec(&self, rhs: &Self) -> (Vec<u64>, Vec<u64>) {
+        self.assert_normalized_with(rhs);
 
-        let denom: Vec<u64> = rhs.index_iter().collect();
-        let numer: Vec<u64> = self.index_iter().collect();
+        let denom = rhs.0.items();
+        let numer = self.0.items();
 
         let mut quotient: Vec<u64> = vec![0; numer.len()];
         let mut remainder: Vec<u64> = Vec::new();
@@ -393,8 +400,8 @@ impl BigInt {
                 remainder.push(carry);
             }
 
-            if cmp_words(remainder.as_slice(), denom.as_slice()) != Ordering::Less {
-                sub_words_assign(&mut remainder, &denom);
+            if cmp_words(remainder.as_slice(), denom) != Ordering::Less {
+                sub_words_assign(&mut remainder, denom);
                 quotient[(bit / 64) as usize] |= 1u64 << (bit % 64);
             }
         }
@@ -411,9 +418,9 @@ impl BigInt {
     /// the sign bit implicitly repeats forever above the magnitude, and
     /// subtracting first keeps that repetition free instead of needing it
     /// threaded through the padding words too.
-    fn twos_complement_words(self, len: u32) -> Vec<u64> {
+    fn twos_complement_words(&self, len: u32) -> Vec<u64> {
         let sign = self.sign();
-        let mut words: Vec<u64> = self.index_iter().collect();
+        let mut words = self.0.items().to_vec();
         words.resize(len as usize, 0);
         if sign == Sign::Negative {
             sub_one(&mut words);
@@ -432,8 +439,8 @@ impl BigInt {
     /// pattern is turned back into a magnitude via
     /// [`magnitude_from_twos_complement`].
     fn bitwise_op(
-        self,
-        rhs: Self,
+        &self,
+        rhs: &Self,
         word_op: impl Fn(u64, u64) -> u64,
         result_negative: impl Fn(bool, bool) -> bool,
     ) -> Self {
@@ -567,64 +574,61 @@ mod tests {
     fn test_abs_cmp_vec_equal_numbers() {
         let a: T = 12_345u64.into();
         let b: T = 12_345u64.into();
-        assert_eq!(a.abs_cmp_vec(b), Ordering::Equal);
+        assert_eq!(a.abs_cmp_vec(&b), Ordering::Equal);
     }
 
     #[test]
     fn test_abs_cmp_vec_equal_zero() {
         let a: T = 0u64.into();
         let b: T = 0u64.into();
-        assert_eq!(a.abs_cmp_vec(b), Ordering::Equal);
+        assert_eq!(a.abs_cmp_vec(&b), Ordering::Equal);
     }
 
     #[test]
     fn test_abs_cmp_vec_simple_different_lengths() {
         let one_digit = pos([100u64]);
         let two_digits = pos([100u64, 1u64]);
-        assert_eq!(
-            two_digits.clone().abs_cmp_vec(one_digit.clone()),
-            Ordering::Greater
-        );
-        assert_eq!(one_digit.abs_cmp_vec(two_digits), Ordering::Less);
+        assert_eq!(two_digits.abs_cmp_vec(&one_digit), Ordering::Greater);
+        assert_eq!(one_digit.abs_cmp_vec(&two_digits), Ordering::Less);
     }
 
     #[test]
     fn test_abs_cmp_vec_same_length_first_greater() {
         let a: T = 12_346u64.into();
         let b: T = 12_345u64.into();
-        assert_eq!(a.abs_cmp_vec(b), Ordering::Greater);
+        assert_eq!(a.abs_cmp_vec(&b), Ordering::Greater);
     }
 
     #[test]
     fn test_abs_cmp_vec_same_length_first_less() {
         let a: T = 12_344u64.into();
         let b: T = 12_345u64.into();
-        assert_eq!(a.abs_cmp_vec(b), Ordering::Less);
+        assert_eq!(a.abs_cmp_vec(&b), Ordering::Less);
     }
 
     #[test]
     fn test_abs_cmp_vec_most_significant_digit_differs() {
         let a: T = 0x8000_0000_0000_0000u64.into();
         let b: T = 0x7FFF_FFFF_FFFF_FFFFu64.into();
-        assert_eq!(a.abs_cmp_vec(b), Ordering::Greater);
+        assert_eq!(a.abs_cmp_vec(&b), Ordering::Greater);
     }
 
     #[test]
     fn test_abs_cmp_vec_least_significant_digit_differs() {
         let a: T = 0x1000_0000_0000_0001u64.into();
         let b: T = 0x1000_0000_0000_0000u64.into();
-        assert_eq!(a.abs_cmp_vec(b), Ordering::Greater);
+        assert_eq!(a.abs_cmp_vec(&b), Ordering::Greater);
     }
 
     #[test]
     fn test_abs_cmp_vec_zero_vs_nonzero() {
         let a: T = 0u64.into();
         let b: T = 1u64.into();
-        assert_eq!(a.abs_cmp_vec(b), Ordering::Less);
+        assert_eq!(a.abs_cmp_vec(&b), Ordering::Less);
 
         let a: T = 1u64.into();
         let b: T = 0u64.into();
-        assert_eq!(a.abs_cmp_vec(b), Ordering::Greater);
+        assert_eq!(a.abs_cmp_vec(&b), Ordering::Greater);
     }
 
     #[test]
@@ -633,12 +637,9 @@ mod tests {
         let large1: T = 0xFFFF_FFFF_FFFF_FFFFu64.into();
         let large2: T = 0xFFFF_FFFF_FFFF_FFFEu64.into();
 
-        assert_eq!(
-            large1.clone().abs_cmp_vec(large2.clone()),
-            Ordering::Greater
-        );
-        assert_eq!(large2.clone().abs_cmp_vec(large1.clone()), Ordering::Less);
-        assert_eq!(large1.clone().abs_cmp_vec(large1.clone()), Ordering::Equal);
+        assert_eq!(large1.abs_cmp_vec(&large2), Ordering::Greater);
+        assert_eq!(large2.abs_cmp_vec(&large1), Ordering::Less);
+        assert_eq!(large1.abs_cmp_vec(&large1), Ordering::Equal);
     }
 
     #[test]
@@ -646,7 +647,7 @@ mod tests {
         let large1: T = 0x1234_5678_9ABC_DEF0u64.into();
         let large2: T = 0x1234_5678_9ABC_DEF0u64.into();
 
-        assert_eq!(large1.abs_cmp_vec(large2), Ordering::Equal);
+        assert_eq!(large1.abs_cmp_vec(&large2), Ordering::Equal);
     }
 
     #[test]
@@ -655,7 +656,7 @@ mod tests {
         let large1: T = 0x8000_0000_0000_0000u64.into();
         let large2: T = 0x7FFF_FFFF_FFFF_FFFFu64.into();
 
-        assert_eq!(large1.abs_cmp_vec(large2), Ordering::Greater);
+        assert_eq!(large1.abs_cmp_vec(&large2), Ordering::Greater);
     }
 
     #[test]
@@ -667,7 +668,7 @@ mod tests {
         let self_val = pos([5u64, 10u64]);
         let rhs_val = pos([20u64, 9u64]);
 
-        assert_eq!(self_val.abs_cmp_vec(rhs_val), Ordering::Greater);
+        assert_eq!(self_val.abs_cmp_vec(&rhs_val), Ordering::Greater);
     }
 
     #[test]
@@ -705,32 +706,32 @@ mod tests {
     fn test_abs_add_vec_basic() {
         let a: T = 123u64.into();
         let b: T = 456u64.into();
-        let result = a.abs_add_vec(b);
+        let result = a.abs_add_vec(&b);
         let expected = pos(result);
         let expected_value: T = 579u64.into();
-        assert_eq!(expected.abs_cmp_vec(expected_value), Ordering::Equal);
+        assert_eq!(expected.abs_cmp_vec(&expected_value), Ordering::Equal);
     }
 
     #[test]
     fn test_abs_add_vec_zero() {
         let a: T = 42u64.into();
         let b: T = 0u64.into();
-        let result = a.clone().abs_add_vec(b);
+        let result = a.abs_add_vec(&b);
         let result_bigint = pos(result);
-        assert_eq!(result_bigint.abs_cmp_vec(a), Ordering::Equal);
+        assert_eq!(result_bigint.abs_cmp_vec(&a), Ordering::Equal);
 
         let c: T = 0u64.into();
         let d: T = 17u64.into();
-        let result2 = c.abs_add_vec(d.clone());
+        let result2 = c.abs_add_vec(&d);
         let result2_bigint = pos(result2);
-        assert_eq!(result2_bigint.abs_cmp_vec(d), Ordering::Equal);
+        assert_eq!(result2_bigint.abs_cmp_vec(&d), Ordering::Equal);
     }
 
     #[test]
     fn test_abs_add_vec_carry() {
         let a: T = u64::MAX.into();
         let b: T = 1u64.into();
-        let result = a.abs_add_vec(b);
+        let result = a.abs_add_vec(&b);
 
         // u64::MAX + 1 should produce [0, 1] (carry to next digit)
         assert_eq!(result.len(), 2);
@@ -743,8 +744,8 @@ mod tests {
         let small = pos([100u64]);
         let large = pos([200u64, 1u64]);
 
-        let result1 = small.clone().abs_add_vec(large.clone());
-        let result2 = large.abs_add_vec(small);
+        let result1 = small.abs_add_vec(&large);
+        let result2 = large.abs_add_vec(&small);
 
         // Addition should be commutative
         assert_eq!(result1.len(), result2.len());
@@ -762,7 +763,7 @@ mod tests {
         let a = pos([u64::MAX, u64::MAX]);
         let b: T = 1u64.into();
 
-        let result = a.abs_add_vec(b);
+        let result = a.abs_add_vec(&b);
 
         // [u64::MAX, u64::MAX] + 1 should produce [0, 0, 1]
         assert_eq!(result.len(), 3);
@@ -774,18 +775,18 @@ mod tests {
     #[test]
     fn test_abs_add_vec_same_large_numbers() {
         let large: T = 0x7FFF_FFFF_FFFF_FFFFu64.into();
-        let result = large.clone().abs_add_vec(large);
+        let result = large.abs_add_vec(&large);
         let result_bigint = pos(result);
 
         let expected: T = 0xFFFF_FFFF_FFFF_FFFEu64.into();
-        assert_eq!(result_bigint.abs_cmp_vec(expected), Ordering::Equal);
+        assert_eq!(result_bigint.abs_cmp_vec(&expected), Ordering::Equal);
     }
 
     #[test]
     fn test_abs_add_vec_no_carry() {
         let a: T = 1_000u64.into();
         let b: T = 2_000u64.into();
-        let result = a.abs_add_vec(b);
+        let result = a.abs_add_vec(&b);
 
         assert_eq!(result.len(), 1);
         assert_eq!(result[0], 3_000u64);
@@ -795,7 +796,7 @@ mod tests {
     fn test_abs_add_vec_both_zero() {
         let a: T = 0u64.into();
         let b: T = 0u64.into();
-        let result = a.abs_add_vec(b);
+        let result = a.abs_add_vec(&b);
 
         // Zero might be represented as empty vector in this implementation
         assert!(result.is_empty() || (result.len() == 1 && result[0] == 0u64));
@@ -807,16 +808,16 @@ mod tests {
     fn test_abs_sub_vec_basic() {
         let a: T = 456u64.into();
         let b: T = 123u64.into();
-        let result = a.abs_sub_vec(b);
+        let result = a.abs_sub_vec(&b);
         let result_bigint = pos(result);
         let expected: T = 333u64.into();
-        assert_eq!(result_bigint.abs_cmp_vec(expected), Ordering::Equal);
+        assert_eq!(result_bigint.abs_cmp_vec(&expected), Ordering::Equal);
     }
 
     #[test]
     fn test_abs_sub_vec_same_numbers() {
         let a: T = 12_345u64.into();
-        let result = a.clone().abs_sub_vec(a);
+        let result = a.abs_sub_vec(&a);
 
         // Result should be zero (empty vec or [0])
         assert!(result.is_empty() || (result.len() == 1 && result[0] == 0u64));
@@ -826,16 +827,16 @@ mod tests {
     fn test_abs_sub_vec_subtract_zero() {
         let a: T = 42u64.into();
         let b: T = 0u64.into();
-        let result = a.clone().abs_sub_vec(b);
+        let result = a.abs_sub_vec(&b);
         let result_bigint = pos(result);
-        assert_eq!(result_bigint.abs_cmp_vec(a), Ordering::Equal);
+        assert_eq!(result_bigint.abs_cmp_vec(&a), Ordering::Equal);
     }
 
     #[test]
     fn test_abs_sub_vec_with_borrow() {
         let a: T = 1_000u64.into();
         let b: T = 1u64.into();
-        let result = a.abs_sub_vec(b);
+        let result = a.abs_sub_vec(&b);
 
         assert_eq!(result.len(), 1);
         assert_eq!(result[0], 999u64);
@@ -846,7 +847,7 @@ mod tests {
         let large = pos([300u64, 2u64]);
         let small = pos([100u64]);
 
-        let result = large.abs_sub_vec(small);
+        let result = large.abs_sub_vec(&small);
 
         // [300, 2] - [100] should be [200, 2]
         assert_eq!(result.len(), 2);
@@ -859,7 +860,7 @@ mod tests {
         let a = pos([0u64, 1u64]); // 2^64
         let b: T = 1u64.into();
 
-        let result = a.abs_sub_vec(b);
+        let result = a.abs_sub_vec(&b);
 
         // 2^64 - 1 should be u64::MAX
         assert_eq!(result.len(), 1);
@@ -871,7 +872,7 @@ mod tests {
         let a = pos([100u64, 1u64]);
         let b = pos([100u64, 1u64]);
 
-        let result = a.abs_sub_vec(b);
+        let result = a.abs_sub_vec(&b);
 
         // Should trim leading zeros and result in empty or [0]
         assert!(result.is_empty() || (result.len() == 1 && result[0] == 0u64));
@@ -881,7 +882,7 @@ mod tests {
     fn test_abs_sub_vec_large_numbers() {
         let a: T = u64::MAX.into();
         let b: T = (u64::MAX - 1_000u64).into();
-        let result = a.abs_sub_vec(b);
+        let result = a.abs_sub_vec(&b);
 
         assert_eq!(result.len(), 1);
         assert_eq!(result[0], 1_000u64);
@@ -891,7 +892,7 @@ mod tests {
     fn test_abs_sub_vec_no_borrow() {
         let a: T = 5_000u64.into();
         let b: T = 2_000u64.into();
-        let result = a.abs_sub_vec(b);
+        let result = a.abs_sub_vec(&b);
 
         assert_eq!(result.len(), 1);
         assert_eq!(result[0], 3_000u64);
@@ -902,7 +903,7 @@ mod tests {
     fn test_abs_sub_vec_panic_rhs_greater() {
         let a: T = 100u64.into();
         let b: T = 200u64.into();
-        let _ = a.abs_sub_vec(b); // Should panic
+        let _ = a.abs_sub_vec(&b); // Should panic
     }
 
     #[test]
@@ -910,6 +911,6 @@ mod tests {
     fn test_abs_sub_vec_panic_different_lengths() {
         let small = pos([100u64]);
         let large = pos([100u64, 1u64]);
-        let _ = small.abs_sub_vec(large); // Should panic - small < large
+        let _ = small.abs_sub_vec(&large); // Should panic - small < large
     }
 }

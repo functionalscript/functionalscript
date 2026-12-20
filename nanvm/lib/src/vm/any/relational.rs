@@ -2,29 +2,44 @@ use crate::vm::Ref;
 use core::cmp::Ordering;
 
 use crate::vm::{
-    Any, ToAny, error, numeric_coercion::to_numeric, primitive::Primitive,
-    primitive_coercion::ToPrimitivePreferredType, string_numeric_literal::string_to_bigint,
+    Any, ToAny, ViewAny, error, numeric::partial_cmp_bigint_number,
+    string_numeric_literal::string_to_bigint,
 };
 
 impl Any {
+    pub fn lt(self, rhs: Self) -> Self {
+        self.view().lt(rhs.view())
+    }
+    pub fn gt(self, rhs: Self) -> Self {
+        self.view().gt(rhs.view())
+    }
+    pub fn le(self, rhs: Self) -> Self {
+        self.view().le(rhs.view())
+    }
+    pub fn ge(self, rhs: Self) -> Self {
+        self.view().ge(rhs.view())
+    }
+}
+
+impl ViewAny<'_> {
     /// `<`. Throws where `ToPrimitive` does, and where the text of a function
     /// without text would be compared (`error::function_text`).
-    pub fn lt(self, rhs: Self) -> Self {
+    pub fn lt(self, rhs: Self) -> Any {
         matches!(compare(self, rhs), Some(Ordering::Less)).to_any()
     }
 
     /// `>`.
-    pub fn gt(self, rhs: Self) -> Self {
+    pub fn gt(self, rhs: Self) -> Any {
         matches!(compare(self, rhs), Some(Ordering::Greater)).to_any()
     }
 
     /// `<=`. Not `!(x > y)`: a `NaN` anywhere gives `false`.
-    pub fn le(self, rhs: Self) -> Self {
+    pub fn le(self, rhs: Self) -> Any {
         matches!(compare(self, rhs), Some(Ordering::Less | Ordering::Equal)).to_any()
     }
 
     /// `>=`. Not `!(x < y)`: a `NaN` anywhere gives `false`.
-    pub fn ge(self, rhs: Self) -> Self {
+    pub fn ge(self, rhs: Self) -> Any {
         matches!(
             compare(self, rhs),
             Some(Ordering::Greater | Ordering::Equal)
@@ -42,44 +57,30 @@ impl Any {
 /// Both operands' `ToPrimitive` run left first, the spec's `LeftFirst` flag.
 /// The order is observable, since an object's own `valueOf` or `toString` may
 /// throw: `a > b` with both throwing throws `a`'s.
-fn compare(x: Any, y: Any) -> Option<Ordering> {
-    let px = to_primitive_or_text(x);
-    match (px, to_primitive_or_text(y)) {
-        // A function's text against a string compares the texts.
-        (None, None) | (None, Some(Primitive::String(_))) | (Some(Primitive::String(_)), None) => {
-            crate::vm::throw(error::function_text())
+fn compare(x: ViewAny<'_>, y: ViewAny<'_>) -> Option<Ordering> {
+    let left = x.primitive();
+    let right = y.primitive();
+    let (a, b) = match (left.as_deref(), right.as_deref()) {
+        (Some(a), Some(b)) => (a.view(), b.view()),
+        // Unavailable function text would be NaN against a numeric
+        // operand. Only a comparison of two strings needs the text.
+        (Some(v), None) | (None, Some(v)) if v.typed_ref::<crate::vm::String>().is_none() => {
+            return None;
         }
-        // Against anything else, the text is numeric: `NaN` for a number
-        // and no `StringToBigInt` for a bigint, so `undefined` either way.
-        (None, Some(_)) | (Some(_), None) => None,
-        (Some(px), Some(py)) => compare_primitives(px, py),
-    }
-}
-
-/// `ToPrimitive(v, number)`, where `None` is the text of a function that has
-/// none (`error::function_text`). A function's text is a string that neither
-/// `StringToNumber` nor `StringToBigInt` accepts, so `compare` answers a
-/// function without text against a number or a bigint, and refuses it only
-/// against a string.
-fn to_primitive_or_text(v: Any) -> Option<Primitive> {
-    match v.unpack_ref() {
-        Ref::Function(f) => f.source_text().map(Primitive::String),
-        _ => Some(v.to_primitive(Some(ToPrimitivePreferredType::Number))),
-    }
-}
-
-fn compare_primitives(px: Primitive, py: Primitive) -> Option<Ordering> {
-    match (px, py) {
-        (Primitive::String(sx), Primitive::String(sy)) => Some(sx.cmp(&sy)),
-        (Primitive::BigInt(bx), Primitive::String(sy)) => {
-            let s: std::string::String = sy.into();
-            string_to_bigint(&s).map(|by| bx.cmp(&by))
+        _ => crate::vm::throw(error::function_text()),
+    };
+    match (a.unpack_ref(), b.unpack_ref()) {
+        (Ref::String(x), Ref::String(y)) => Some(x.cmp(y)),
+        (Ref::BigInt(x), Ref::String(y)) => {
+            string_to_bigint(&std::string::String::from(y)).map(|y| x.cmp(&y))
         }
-        (Primitive::String(sx), Primitive::BigInt(by)) => {
-            let s: std::string::String = sx.into();
-            string_to_bigint(&s).map(|bx| bx.cmp(&by))
+        (Ref::String(x), Ref::BigInt(y)) => {
+            string_to_bigint(&std::string::String::from(x)).map(|x| x.cmp(y))
         }
-        (px, py) => to_numeric(px).compare(&to_numeric(py)),
+        (Ref::BigInt(x), Ref::BigInt(y)) => Some(x.cmp(y)),
+        (Ref::BigInt(x), _) => partial_cmp_bigint_number(x, b.to_number()),
+        (_, Ref::BigInt(y)) => partial_cmp_bigint_number(y, a.to_number()).map(Ordering::reverse),
+        _ => a.to_number().partial_cmp(&b.to_number()),
     }
 }
 
