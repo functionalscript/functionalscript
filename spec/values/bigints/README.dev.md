@@ -12,3 +12,17 @@ Its Run button calls the default export with `0`, `1` and `2`, as JavaScript
 and as WebAssembly, and shows what each call returned or threw.
 
 The compiler demo has no programs for this page yet: its accepted and refused examples are a follow-up.
+
+### What Is Refused
+
+Each of these is an error in both languages:
+
+| Spelling | Example |
+|----------|---------|
+| a fraction | `1.5n` |
+| an exponent | `1e3n` |
+| a leading zero | `01n` |
+| an uppercase `N` | `1N` |
+
+JSON has no spelling for a `bigint`, so a `.json` output refuses one, whatever its
+spelling ([output](../../command-line/output/README.md)).

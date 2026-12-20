@@ -15,11 +15,12 @@ import { assert } from '../../asserts/module.f.js'
 import { add, as, bool, call, call_ref, code, code_at, code_bits, codeOf, codeUnit, code_unit_of, extractsCodeUnits, f64, f64c, fn, get, hint, i, if_, int, let_, lit, n, never, only, own, seal, sealed, signature, throw_, trap, true_, u, unseal } from '../module.f.js'
 import { check } from '../check/module.f.js'
 import { any, l0, memory, string, words } from '../l0/module.f.js'
-import { addressing, arrays, bits, constants, corners, counting, guarded, literals, loops, narrowing, records, samples, sealing, tagging, unknown } from '../testlib.f.js'
+import { addressing, arrays, bits, constants, corners, counting, guarded, literals, loops, narrowing, records, samples, sealing, tagging, trapSites, unknown } from '../testlib.f.js'
 import { inline } from '../inline/module.f.js'
 import { lifetime } from '../lifetime/module.f.js'
 import { records as recordsPass } from '../records/module.f.js'
 import { emit } from './module.f.js'
+import { fromSections, name as trapsName } from './traps/module.f.js'
 import { toJson } from '../../media/json/module.f.js'
 import { nameOf } from '../../types/object/name/module.f.js'
 
@@ -2044,6 +2045,67 @@ export const proof = {
     ")",
     "",
     ].join('\n')),
+    // A debug build: each trap stores its site's code in `trap_reason` before it traps, and `fjs.traps` holds the sites.
+    trapReasons: () => assertEq(wat(emit(assertOk(check(trapSites)), false, true)), [
+    "(module",
+    "  (type (;0;) (func (param f64) (result f64)))",
+    "  (global $trap_reason (;0;) (mut i32) i32.const 0)",
+    "  (export \"pick\" (func $pick))",
+    "  (export \"never\" (func $never))",
+    "  (export \"trap_reason\" (global $trap_reason))",
+    "  (func $pick (;0;) (type 0) (param $x f64) (result f64)",
+    "    local.get $x",
+    "    f64.const 0x0p+0 (;=0;)",
+    "    f64.eq",
+    "    if (result f64) ;; label = @1",
+    "      i32.const 1",
+    "      global.set $trap_reason",
+    "      unreachable",
+    "    else",
+    "      local.get $x",
+    "      f64.const 0x1p+0 (;=1;)",
+    "      f64.eq",
+    "      if (result f64) ;; label = @2",
+    "        i32.const 1",
+    "        global.set $trap_reason",
+    "        unreachable",
+    "      else",
+    "        local.get $x",
+    "        f64.const 0x1p+1 (;=2;)",
+    "        f64.eq",
+    "        if (result f64) ;; label = @3",
+    "          i32.const 2",
+    "          global.set $trap_reason",
+    "          unreachable",
+    "        else",
+    "          local.get $x",
+    "        end",
+    "      end",
+    "    end",
+    "  )",
+    "  (func $never (;1;) (type 0) (param $x f64) (result f64)",
+    "    local.get $x",
+    "    f64.const 0x0p+0 (;=0;)",
+    "    f64.eq",
+    "    if (result f64) ;; label = @1",
+    "      i32.const 3",
+    "      global.set $trap_reason",
+    "      unreachable",
+    "    else",
+    "      local.get $x",
+    "    end",
+    "  )",
+    "  (@custom \"fjs.traps\" (after code) \"\\03\\04pick\\0bnot a value\\04pick\\03two\\05never\\0bnot a value\")",
+    ")",
+    "",
+    ].join('\n')),
+    // A read of a guarded constant before `init` is a site of the function that reads it.
+    trapGuarded: () => {
+        const traps = emit(assertOk(check(guarded)), false, true).customs.flatMap(({ content }) => content[0] === 'raw' && content[1] === trapsName ? [content[2]] : [])
+        assertEq(toJson(assertOk(fromSections(traps))), '[["later","k read before init"],["readK","k read before init"]]')
+    },
+    // A release build of the same module traps alone.
+    trapRelease: () => assertEq(emitted(trapSites).exports.map(nameOf).join(), 'pick,never'),
     // A module that has no constants has no `init`.
     none: () => assertEq(emitted(unknown).exports.map(nameOf).join(), unknown.exports.join()),
     constants: () => assertEq(wat(emitted(constants)), [

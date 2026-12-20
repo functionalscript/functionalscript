@@ -202,7 +202,7 @@ import { show } from '../print/module.f.js'
 import { fromUnitTerm, localOf, paramsOf, tags, viewFunctions, viewTerm } from './view/module.f.js'
 import { lengthOf, logicalChoice } from '../../js/ast/module.f.js'
 import { closuresOf, member } from './group/module.f.js'
-import { aligned, anyOf, globals, binary, bind, bindAll, boxedFor, boxedParts, boxes, breaks, calleeOf, calling, comparable, completes, condition, count, exceeds, exitTerm, firstCast, framedRecord, holding, indexed, isTransfer, left, local, loopTerm, loose, meaning, nameOf, narrow, objectOfRecord, outlinedCall, padded, pickedOf, readsLocal, recordsIn, same, sameTerm, sequence, spreadBy, spreadObject, spreadRecords, unary, unwrapped, viaL1, yieldsNone } from './flow/module.f.js'
+import { aligned, anyOf, globals, binary, bind, bindAll, boxedFor, boxedParts, boxes, breaks, calleeOf, calling, choiceOf, comparable, completes, condition, count, exceeds, exitTerm, firstCast, framedRecord, holding, indexed, left, local, loopTerm, loose, meaning, nameOf, narrow, objectOfRecord, outlinedCall, padded, pickedOf, readsLocal, recordsIn, same, sameTerm, sequence, spreadBy, spreadObject, spreadRecords, unary, unwrapped, viaL1, yieldsNone } from './flow/module.f.js'
 
 /** The static functions that are operators of the IR. @type {(id: string) => OpName | null} */
 const staticOp = id => id === 'Math.sqrt' ? 'sqrt' : id === 'Math.abs' ? 'abs' : null
@@ -243,22 +243,6 @@ const specialOf = v => {
     const op = staticOf(v)
     const bound = boundStaticOf(v)
     return op !== null ? ['op', op] : bound !== null ? ['static', bound] : null
-}
-
-/**
- * An `if` of the condition `c` whose arms are the terms that `a` and `b`
- * lower, aligned to one type unless one of them transfers.
- *
- * @type {(lowerValue: _LowerValue, scope: _Scope, c: Value, a: () => Result<Term, string>, b: () => Result<Term, string>) => Result<Term, string>}
- */
-const choiceOf = (lowerValue, scope, c, a, b) => {
-    const parts = okList([lowerValue(scope, c), a(), b()])
-    if (parts[0] === 'error') { return parts }
-    const [, test, x, y] = [null, parts[1][0], parts[1][1], parts[1][2]]
-    const cond = condition(scope, test)
-    if (isTransfer(x) || isTransfer(y)) { return ok(if_(cond, x, y)) }
-    const [left, right] = aligned(scope, x, y)
-    return ok(if_(cond, left, right))
 }
 
 /** @type {(lowerValue: _LowerValue, lowerBlock: _LowerBlock, scope: _Scope, c: Value, a: Block, b: Block, tail: _Tail) => Result<Term, string>} */

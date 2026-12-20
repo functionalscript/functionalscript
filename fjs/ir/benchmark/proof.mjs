@@ -23,6 +23,7 @@ import { check } from '../check/module.f.js'
 import { lower } from '../from_fast/module.f.js'
 import { errorTable } from '../from_fast/link/module.f.js'
 import { l1Runtime, l1Whole, sourceOf } from '../from_fast/testlib.f.js'
+import { readL1 } from '../from_fast/bundle/module.mjs'
 import { admitHostObjects, contractFactory, jsHost, dropAdmitted, keepFunction } from '../host/js/module.mjs'
 import { jsTestHost } from '../host/js/test/module.mjs'
 import { loadAdmitting, loadProgram } from '../l0/host/load.mjs'
@@ -31,6 +32,7 @@ import { emitB } from '../runtime/string/short.f.js'
 import { emit } from '../wasm/module.f.js'
 import { print } from '../print/module.f.js'
 import { layoutOf } from '../wasm/testlib.mjs'
+import { thrown } from '../wasm/proof.mjs'
 import * as programs from './programs.f.js'
 
 /**
@@ -67,6 +69,12 @@ const budgets = [
     ['bigSum', [1_000n, 1n], []],
 ]
 
+/** L1 lowered from its files over `runtime`. @type {(runtime: Parameters<typeof lower>[1]) => Module} */
+const lowerL1 = runtime => {
+    const { fast, imports } = assertOk(readL1())
+    return assertOk(lower(l1Whole, runtime)(fast, imports))
+}
+
 /** The module that the lowering makes of a file's text, with the types of `table`. @type {(url: URL, table: Parameters<typeof lower>[0], runtime: Parameters<typeof lower>[1]) => Module} */
 const fromText = (url, table, runtime) => {
     const { fast, imports } = assertOk(sourceOf(readFileSync(url, 'utf8')))
@@ -78,12 +86,12 @@ const here = (/** @type {string} */ path) => new URL(path, import.meta.url)
 /** The programs, lowered with the runtime's options `more` over L1 that builds arrays of the IR heap, and linked with the bodies of L1 that they reach. @type {(more: { readonly functions?: boolean }) => Module} */
 const loweredWith = more => {
     const errors = assertOk(errorTable(assertOk(sourceOf(readFileSync(here('../../wasm/runtime/l1/error/module.f.js'), 'utf8'))).fast))
-    const runtime = /** @type {const} */ ({ ...l1Runtime(errors), l1: fromText(here('../../wasm/runtime/l1/module.f.js'), l1Whole, l1Runtime(errors)), ...more })
+    const runtime = /** @type {const} */ ({ ...l1Runtime(errors), l1: lowerL1(l1Runtime(errors)), ...more })
     return assertOk(lifetime(fromText(here('./programs.f.js'), {}, runtime)))
 }
 
-/** {@link loweredWith}, checked and compiled. @type {(more: { readonly functions?: boolean }) => WebAssembly.Module} */
-const compiledWith = more => new WebAssembly.Module(new Uint8Array(write(emit(assertOk(check(loweredWith(more)))))))
+/** {@link loweredWith}, checked and compiled, as a debug build where `reasons` is `true` (host-contract.md R8). @type {(more: { readonly functions?: boolean }, reasons?: boolean) => WebAssembly.Module} */
+const compiledWith = (more, reasons = false) => new WebAssembly.Module(new Uint8Array(write(emit(assertOk(check(loweredWith(more))), true, reasons))))
 
 /**
  * `imports` where each function whose name, under `prefix`, `refused`
@@ -192,7 +200,7 @@ const exitText = [
 /** {@link exitText}, lowered and linked as the benchmark programs are, checked and compiled. @type {() => WebAssembly.Module} */
 const exitCompiled = () => {
     const errors = assertOk(errorTable(assertOk(sourceOf(readFileSync(here('../../wasm/runtime/l1/error/module.f.js'), 'utf8'))).fast))
-    const runtime = /** @type {const} */ ({ ...l1Runtime(errors), l1: fromText(here('../../wasm/runtime/l1/module.f.js'), l1Whole, l1Runtime(errors)) })
+    const runtime = /** @type {const} */ ({ ...l1Runtime(errors), l1: lowerL1(l1Runtime(errors)) })
     const { fast, imports } = assertOk(sourceOf(exitText))
     return new WebAssembly.Module(new Uint8Array(write(emit(assertOk(check(assertOk(lifetime(assertOk(lower({}, runtime)(fast, imports))))))))))
 }
@@ -251,6 +259,17 @@ const exitRun = compiled => {
 
 export const proof = {
     exit: () => exitRun(compiledWith({})),
+    // a debug build runs the programs as a release build does, and a trap of it reads as its site (host-contract.md R8)
+    debugReasons: () => {
+        const compiled = compiledWith({}, true)
+        exitRun(compiled)
+        const { exports, trapped } = loadAdmitting(contractFactory())(compiled, [])
+        // bits of a string's tag over no block: String's `length` refuses them as no value
+        const e = trapped(thrown(() => /** @type {(x: bigint) => bigint} */ (exports.sumToAny)(0xFFF9_0000_0000_0008n)))
+        assertEq(e instanceof WebAssembly.RuntimeError && e.message, 'string.length: not a value')
+        // a trap whose reason was read reads as the engine's next time
+        assertEq(trapped(e), e)
+    },
     // callbacks both ways, a throw and the recovery after it, on the loader's host with no Rust module
     exitBoundary: () => {
         const compiled = exitCompiled()

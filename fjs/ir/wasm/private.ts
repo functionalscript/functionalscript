@@ -63,6 +63,10 @@ export type _Env = {
     readonly literals: readonly (readonly [type: Sealed, spelling: string, global: number])[]
     /** The `ready` flag of each guarded constant of the module's own, by its name. */
     readonly ready: OrderedMap<number>
+    /** The function, or the constant, whose code the term is part of: the `where` of its trap sites. */
+    readonly where: string
+    /** The code of each trap site, by its text, and the index of `trap_reason`, the global that a trap stores its code in, where the module has a site. */
+    readonly sites: { readonly codes: OrderedMap<number>, readonly global: number | null }
 }
 
 /** A term's code, and the names and types of the locals that it takes, from `next` on. */

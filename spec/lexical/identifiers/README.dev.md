@@ -15,3 +15,14 @@ call returned or threw.
 ### Links
 
 The rest of JavaScript's identifier grammar is on the [roadmap](../../todo/README.md).
+
+### What Is Refused
+
+Each of these is valid JavaScript, refused with `unexpected token` until the rest
+of the identifier grammar is supported. Write a non-ASCII key as a string,
+`{ "é": 1 }`, `o["é"]`.
+
+| Spelling | Examples |
+|----------|----------|
+| a non-ASCII character in a name, U+200C and U+200D (ZWNJ, ZWJ) included | `const é = 1;`, `{ π: 1 }`, `o.é` |
+| a Unicode escape in a name | `const \u0061 = 1;`, `\u{61}`, `{ \u0069f: 1 }` |

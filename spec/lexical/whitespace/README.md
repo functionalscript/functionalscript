@@ -1,37 +1,70 @@
 # Whitespace and Line Terminators
 
-Whitespace is a space (U+0020) or a tab (U+0009). A newline is a line feed
-(LF, U+000A), a carriage return (CR, U+000D), or CR followed by LF, which is
-one line break. Those are JSON's four whitespace characters, the same four
-DataJS admits.
+```js
+const a = [1, 2];
+export default a
+    .length;
+```
 
-Trivia may stand between any two tokens, before the first and after the last,
-and it is insignificant there, newlines included, but for one: a statement
+Trivia is the whitespace and line breaks between tokens. FunctionalScript admits
+JSON's four whitespace characters, the same four DataJS admits:
+
+| Character | Code point | Kind |
+|-----------|------------|------|
+| space | U+0020 | whitespace |
+| tab | U+0009 | whitespace |
+| line feed (LF) | U+000A | newline |
+| carriage return (CR) | U+000D | newline |
+
+CR followed by LF is one line break. Nothing else is trivia.
+
+## Where Trivia Stands
+
+Trivia may stand between any two tokens, before the first and after the last, and
+it is insignificant there, newlines included, with one exception: a statement
 written without its `;` ends at the newline before the next statement
-([module structure](../../modules/README.md)). Inside an expression a line break
-reads as a space does, exactly as JavaScript reads it: `a` followed by
-`.length`, `[0]` or `+ 2` on the next line is `a.length`, `a[0]` or `a + 2`,
-and `f` followed by `(1)` is the call `f(1)`. Trivia is needed only where two
-tokens would otherwise read as one: `const a`, not `consta`
-([module structure](../../modules/README.md)); `1 .x`, not `1.x`
-([property access](../../property-access/README.md)).
+([module structure](../../modules/README.md)).
 
-The exceptions are the boundaries JavaScript restricts, before `=>` and after
-`return` and `throw`, where a line break is refused ([functions](../../functions/README.md)). There the
-trivia is a line break if a newline of any of the three forms stands in it,
-inside a block comment or not ([comments](../comments/README.md)).
+## A Line Break Reads as a Space
 
-Nothing else is trivia. JavaScript's other whitespace — VT (U+000B), FF
-(U+000C), U+FEFF, and the Unicode space separators such as NBSP (U+00A0) and
-U+3000 — is refused, although JavaScript accepts it, a byte order mark at the
-start of the file included ([source text](../../command-line/source-text/README.md)). JavaScript's other
-two line terminators, U+2028 and U+2029, may stand raw only inside a
-[string](../../values/strings/README.md), as in JSON; anywhere else, a comment included, they are
-refused, since an invisible line break is no line break here. A hashbang
-comment, `#!` at the start of the file, is refused too, although JavaScript
-admits one. Any
-other character outside a string or a comment is part of a token or an
-error, as it is in JavaScript.
+Inside an expression a line break reads as a space does, exactly as JavaScript
+reads it:
+
+| Source | Reads as |
+|--------|----------|
+| `a`, then `.length` on the next line | `a.length` |
+| `a`, then `[0]` on the next line | `a[0]` |
+| `a`, then `+ 2` on the next line | `a + 2` |
+| `f`, then `(1)` on the next line | the call `f(1)` |
+
+## Where Trivia Is Needed
+
+Trivia is needed only where two tokens would otherwise read as one:
+
+```js
+const a     // not consta (module structure)
+1 .x        // not 1.x (property access)
+```
+
+See [module structure](../../modules/README.md) and
+[property access](../../property-access/README.md).
+
+## Where a Line Break Matters
+
+JavaScript restricts a line break at a few boundaries, and so does
+FunctionalScript ([functions](../../functions/README.md)):
+
+- before `=>`;
+- after `return`;
+- after `throw`.
+
+There the trivia is a line break if a newline of any of the three forms stands
+in it, inside a block comment or not ([comments](../comments/README.md)).
+
+## Line Terminators in Strings
+
+JavaScript's other two line terminators, U+2028 and U+2029, may stand raw inside
+a [string](../../values/strings/README.md), as in JSON.
 
 ## Examples
 
@@ -45,8 +78,6 @@ export default (...a) =>
 ```
 
 Called with `1` it returns `2`; called with `2`, `3`.
-
-A no-break space (U+00A0) where `export default 1;` has its space is refused with `unexpected token`.
 
 ## Reference
 

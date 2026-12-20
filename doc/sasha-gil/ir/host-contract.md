@@ -83,6 +83,7 @@ freed cell, a non-function to `fn_call`) throws a text that starts with
 | Admission | `any.host_string`, `any.array_begin/push/seal`, `any.object_begin/push/seal`, `any.big_alloc`, `any.big_finish`, `any.host_dup`, `any.ir_object` | Build an IR value of a host value (D9 deep copy, D3 memo per pass); each answer is one owner, the host's. |
 | Ownership | `any.forget` (IR drop of a host-owned owner), `heap.root`, `heap.hold`, `heap.unroot` | Give up an owner; keep one past recover (`hold`) or past a call (`root`). |
 | Recovery | `heap.depth`, `heap.recover_to`, `heap.has_thrown`, `heap.take_thrown` | §5 R7. |
+| Trap reason | `trap_reason`, a global, in a debug build only | Read after a trap with nothing thrown, with the `fjs.traps` section: §5 R8. |
 
 The linker exports these under `any.*` / `heap.*` (`linkedAnyHostNames`,
 `linkedAnyEntryNames`, `linkedHeapHostNames`); none is called by the
@@ -201,11 +202,35 @@ host recover does not free a cell an IR closure captured.
   host takes after the throw survives.
 - A throw while a throw is held is refused (`a throw after a throw`).
 
-**R8. Trap text.** An IR misuse or a failed check is a bare
-`unreachable`: the host gets the engine's error with no reason. A host
-import's refusal throws its own text (`fjs:l0 host: ...`). So a trap
-without a thrown value and without a host text means "the program refused"
-and nothing more ([C3](#7-decisions)).
+**R8. Trap text.** An IR misuse or a failed check is an `unreachable`. A
+host import's refusal throws its own text (`fjs:l0 host: ...`).
+- **A release build** traps bare: the host gets the engine's error with no
+  reason, so a trap with no thrown value and no host text means "the
+  program refused" and nothing more.
+- **A debug build** (the emitter's `reasons`) stores its site's code in
+  the exported mutable `i32` global `trap_reason` first, and the module's
+  `fjs.traps` custom section ([codec](../../../fjs/ir/wasm/traps/module.f.js))
+  gives each code's site: the function that holds the trap and its reason.
+  Codes count from 1; 0 is none. A read of a guarded constant before
+  `init` is a site of the reason `<constant> read before init`. The
+  [loader](../../../fjs/ir/l0/host/load.mjs) reads them
+  ([`reasonsOf`](../../../fjs/ir/wasm/traps.mjs)): a trap of `init`, of an
+  IR function that the host calls, and of an export that the caller calls
+  and passes through the loader's `trapped`, all with nothing thrown, is a
+  `RuntimeError` whose message is `where: reason`, such as
+  `string.length: not a value`, with the engine's error as its cause.
+  Reading a reason sets `trap_reason` back to 0. No function of a module
+  is named `trap_reason` (the checker refuses one).
+- **Why release builds store nothing** (Sasha, 2026-12-19): any
+  instruction before a trap's `unreachable`, a `global.set` or a call of a
+  shared `trap(code)` alike, slowed 6 of the 10 benchmark programs by 3 to
+  7% (`benchmark.run.mjs table B`, Node 26, medians of 8 runs), while as
+  many bytes of `nop` cost nothing: V8 compiles a branch that holds only an
+  `unreachable` as a cheap conditional trap. The code lives in a module
+  global, not in the Heap's meta (Sasha, 2026-12-19): `init` sets the
+  meta's address, so a trap site outside the Heap could not store a
+  constant there. Reading the engine's stack (C3's option C) gives nothing
+  on JavaScriptCore, which prints `at unknown` for a WASM frame.
 
 ## 6. What the host still has that the contract leaves out
 
@@ -254,8 +279,9 @@ Each had a recommendation; Sasha's pick is marked.
   nothing of an IR refusal. B: a misuse stores a reason code in the Heap's
   meta before `unreachable`, and the host reads `heap.trap_reason` (one
   store per trap site, only on the failing path; a separate PR with a size
-  and timing report). **Picked 2026-12-14: A**, with B planned in
-  [trap-text.md](../../../fjs/ir/todo/trap-text.md).
+  and timing report). **Picked 2026-12-14: A**, with B planned; B is
+  done for debug builds (2026-12-19), with the code in a module global
+  rather than the Heap's meta: §5 R8.
 - **C4. Host-visible exports.** A (recommended): the linker stops exporting
   `heap.enter`, `leave`, `note_throw`, `recover` and `park` (no host calls
   them), so the export list is §4. B: keep them for proofs. **Picked 2026-12-14: A.**
@@ -301,4 +327,6 @@ Small, one step each, in this order:
 4. C1's option C: step 1, the contract host `jsHost` and the test host
    `jsTestHost`, and step 2, the view rows' code in the [test
    host](../../../fjs/ir/host/js/test/module.mjs), are done (S3, 2026-12-16);
-   [trap-text.md](../../../fjs/ir/todo/trap-text.md) (C3's option B) is open.
+   C3's option B is done for debug builds (§5 R8); no build passes
+   `reasons` yet, which [trap-reasons-flag.md](../../../fjs/ir/todo/trap-reasons-flag.md)
+   tracks.

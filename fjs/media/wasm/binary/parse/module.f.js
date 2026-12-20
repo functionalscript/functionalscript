@@ -151,6 +151,14 @@ const name = then(u32, n => (b, i) => {
 })
 
 /**
+ * A name at offset `i` of `b`, its UTF-8 bytes after their count, with the
+ * offset after it.
+ *
+ * @type {(b: Bytes, i: number) => Result<readonly [string, number], string>}
+ */
+export const readName = name
+
+/**
  * One byte, answered by `table`, or refused as `what`.
  *
  * @type {<T>(what: string, table: Readonly<Record<number, T>>) => _Read<T>}

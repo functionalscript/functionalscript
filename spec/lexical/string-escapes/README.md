@@ -1,50 +1,90 @@
 # String Escapes and Quotes
 
-Quoted strings admit JSON escapes and `\u{…}`. Single quotes add the escapes
-described below:
-
 ```js
 export default ["hello!", 'hello!'];
 ```
 
-Between double quotes it admits JSON's escapes — `\"`,
-`\\`, `\/`, `\b`, `\f`, `\n`, `\r`, `\t`, and `\uXXXX` — and no unescaped `"`,
-`\` or C0 control character (U+0000 through U+001F). Between single quotes
-the delimiters are swapped: a `"` stands for itself, and `\'` escapes the
-apostrophe, so `'it\'s'` and `"it's"` are one string. Single quotes also
-accept `\xHH`, exactly two hexadecimal digits denoting a UTF-16 code unit
-from U+0000 through U+00FF, and `\v`, denoting U+000B (vertical tab).
-Hexadecimal digits may use either case: `'\x41'` and `"A"` are one string,
-as are `'\v'` and `"\u000b"`. Every other
-code point may stand raw in either quote, as in JSON: DEL (U+007F), the C1
-controls (U+0080 through U+009F), U+FEFF, U+2028 and U+2029, and a code point
-above U+FFFF included. The quote is a spelling, not part of the value, and
-every output writes the string between double quotes.
+A string is written between double or single quotes. The quote is a spelling,
+not part of the value, and every output writes the string between double quotes.
 
-`\'`, `\xHH` and `\v` stay refused between double quotes, where JavaScript
-accepts them, while braced Unicode escapes are accepted in either quote style. JavaScript's
-other spellings — the `\0` escape, a raw TAB or other C0 control
-character, a line continuation — are refused in both quotes. Backtick-delimited
-[template literals](../../values/template-literals/README.md) have their own
-expression syntax and escape policy; `\xHH` and `\v` are admitted there.
+## Double Quotes
 
-A braced Unicode escape has one or more hexadecimal digits between braces,
-with a value from `0` through `0x10ffff`. Leading zeros and either hex case
-are allowed. For example, `'\u{1f600}'`, `"\ud83d\ude00"` and `"😀"`
-denote the same string. Surrogate values such as `\u{d800}` remain lone
-UTF-16 code units, as in JavaScript. Empty braces, malformed digits, missing
-braces and values above the limit are rejected. The spelling is also admitted
-in templates. JSON and DataJS retain their own string grammars.
+Between double quotes a string admits JSON's escapes, and `\u{…}`:
 
-The NUL shorthand `\0` is intentionally prohibited. Use `\u0000` in
-any delimiter, or `\x00` in single quotes and templates. Both are fixed-width and remain
-unambiguous when a digit follows. Literal backslash-zero text is still ordinary
-string data, for example `\\0` inside a quoted source string.
+| Escape | Denotes |
+|--------|---------|
+| `\"` | `"` |
+| `\\` | `\` |
+| `\/` | `/` |
+| `\b`, `\f`, `\n`, `\r`, `\t` | backspace, form feed, line feed, carriage return, tab |
+| `\uXXXX` | the UTF-16 code unit `XXXX` |
+| `\u{…}` | a code point ([below](#braced-unicode-escapes)) |
 
-This holds at every string position of a module: a value, an object key,
-plain or in brackets, the key of a property access in brackets (`o['k']`),
-the path of an `import` statement and the value of its attribute —
-`with { type: 'json' }` is the attribute `with { type: "json" }` is.
+An unescaped `"`, `\` or C0 control character (U+0000 through U+001F) does not
+stand between double quotes.
+
+## Single Quotes
+
+Between single quotes the delimiters are swapped: a `"` stands for itself, and
+`\'` escapes the apostrophe. Single quotes also add two escapes:
+
+| Escape | Denotes |
+|--------|---------|
+| `\'` | `'` |
+| `\xHH` | exactly two hexadecimal digits: a UTF-16 code unit from U+0000 through U+00FF |
+| `\v` | U+000B, vertical tab |
+
+Hexadecimal digits may use either case.
+
+| Single quotes | Double quotes |
+|---------------|---------------|
+| `'it\'s'` | `"it's"` |
+| `'\x41'` | `"A"` |
+| `'\v'` | `"\u000b"` |
+
+## Braced Unicode Escapes
+
+A braced Unicode escape has one or more hexadecimal digits between braces, with a
+value from `0` through `0x10ffff`. It is admitted in either quote, and in
+templates. Leading zeros and either hex case are allowed. These denote the same
+string:
+
+```js
+'\u{1f600}'
+"\ud83d\ude00"
+"😀"
+```
+
+A surrogate value such as `\u{d800}` remains a lone UTF-16 code unit, as in
+JavaScript.
+
+## Raw Characters
+
+Every other code point may stand raw in either quote, as in JSON:
+
+- DEL (U+007F);
+- the C1 controls (U+0080 through U+009F);
+- U+FEFF, U+2028 and U+2029;
+- a code point above U+FFFF.
+
+## NUL
+
+Write NUL as `\u0000` in any delimiter, or `\x00` in single quotes and templates.
+Both are fixed-width and remain unambiguous when a digit follows.
+
+## Every String Position
+
+These rules hold at every string position of a module:
+
+- a value;
+- an object key, plain or in brackets;
+- the key of a property access in brackets, `o['k']`;
+- the path of an `import` statement, and the value of its attribute:
+  `with { type: 'json' }` is the attribute `with { type: "json" }` is.
+
+Backtick-delimited [template literals](../../values/template-literals/README.md)
+have their own expression syntax and escape policy; `\xHH` and `\v` are admitted
+there. JSON and DataJS keep their own string grammars.
 
 ## Examples
 
