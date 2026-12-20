@@ -31,6 +31,9 @@ performance claims.
 
 ### Tasks
 
+- [ ] Pass borrowed arguments to native members and generated member calls.
+      Measure time and retain and release counts.
+
 - [x] Borrow Values slots, tryFold inputs and state, reference map lookups
       and native Math arguments. Measure retain and release calls and time.
 
