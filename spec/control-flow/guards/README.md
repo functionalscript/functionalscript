@@ -1,7 +1,7 @@
 # Bodies and Guards
 
 - A body `const` is the body's, and binds as a module's does, a module
-  being a function too ([a module is a function](../../modules/README.md#a-module-is-a-function)):
+  being a function too ([a module is a function](../../modules/module-function/README.md)):
   it names a value the `return` and the statements after it may use, it may
   not be written twice, and it is not in its own initializer's scope — except
   that a function that is the whole initializer has the name as its own, as

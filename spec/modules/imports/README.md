@@ -51,7 +51,7 @@ A local binding is a name under the [rule](../../bindings/constants/README.md) a
 `const` follows, so `import from from "./f.f.js"` is a binding named `from`.
 
 It cannot duplicate another import or a module constant: both are names of the one
-module function ([a module is a function](../README.md#a-module-is-a-function)).
+module function ([a module is a function](../module-function/README.md)).
 Every `import` comes before every `const` ([module structure](../README.md)).
 
 ## Specifiers

@@ -793,7 +793,7 @@ pattern's fixed-parameter count
 default form introduces an EDAG operation.
 
 **A module becomes a function in two places and belongs to one.**
-[Spec: modules](../../spec/modules/README.md#a-module-is-a-function) says a
+[Spec: modules](../../spec/modules/module-function/README.md) says a
 module is one function over its imports. The fold writes it as `AstModule`,
 `[imports, body]`, the body reading import `i` as `['aref', i]` with the
 import list beside it; `unresolved` in
@@ -914,7 +914,7 @@ function, which `from_fast` compiles as it compiles any body, spelling its
 import array as the module scope's `['args']` rather than an invocation's
 `['rest']`, and that linking applies it to the export objects of the
 modules loaded, so the linked program has no parameter left
-([spec: a module is a function](../../spec/modules/README.md#a-module-is-a-function)).
+([spec: a module is a function](../../spec/modules/module-function/README.md)).
 
 Beyond desugaring, one rule of the graph: a conditional reference does not
 make an eager anchor redundant:
@@ -1133,7 +1133,7 @@ parts do not delay the epic's foundation gate:
   directory organization.
 - [Specification tree](../../spec/todo/spec-tree.md) — the page layout the
   layer line joins.
-- [A module is a function](../../spec/modules/README.md#a-module-is-a-function)
+- [A module is a function](../../spec/modules/module-function/README.md)
   and [destructuring](../../spec/bindings/destructuring/README.md) — the two
   features placed above.
 - [Design principles](../../doc/DESIGN.md) — simplicity, reuse and incremental
