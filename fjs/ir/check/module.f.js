@@ -1153,6 +1153,8 @@ const term = (env, t) => {
             if (hook !== undefined) { return no(`code of ${t[1]}: only the lifetime pass calls ${show(['sealed', assertNotNullish(env.own), hook[0], null])}'s ${hook[1].dup === t[1] ? 'dup' : 'drop'}`) }
             const f = callee(env, 'self', t[1])
             if (f[0] === 'error') { return no(f[1]) }
+            // A code type says nothing of a borrowed result, so a call_ref would own what the function lends.
+            if (f[1].lends === true) { return no(`code of ${t[1]}: ${t[1]} lends its result, which a code value would answer as owned`) }
             const { params, result } = f[1]
             /** @type {import('../types.ts').Code} */
             const type = ['code', params.map(p => /** @type {const} */ ([isOwn(p) ? 'own' : 'borrow', p[1]])), result]

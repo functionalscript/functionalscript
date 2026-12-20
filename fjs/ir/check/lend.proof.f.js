@@ -9,7 +9,7 @@
 
 import { assertEq, assertError, assertOk } from '../../asserts/module.f.js'
 import { memory } from '../l0/module.f.js'
-import { call, fn, get, lends, let_, own, seal, sealed, slot, u, unseal } from '../module.f.js'
+import { call, call_ref, codeOf, fn, get, lends, let_, own, seal, sealed, slot, u, unseal } from '../module.f.js'
 import { lifetime } from '../lifetime/module.f.js'
 import { print } from '../print/module.f.js'
 import { counting } from '../testlib.f.js'
@@ -61,5 +61,7 @@ export const proof = {
     marks: () => {
         assertEq(plainWhy(plus([['f', slot('lend', fn([['a', u(32)]], cell, a => seal(cell, load(a))))]])), 'f: a slot function that lends is marked lends')
         assertEq(plainWhy(plus([['f', lends(fn([own('v', cell)], cell, () => get('v')))]])), 'f lends its result, so it owns no parameter')
+        // a code value says nothing of a borrowed result, so none names a function that lends (Codex P1 on #4827)
+        assertEq(plainWhy(plus([['lend', lend], ['f', fn([['a', u(32)]], u(64), a => unseal(call_ref(codeOf('lend'), [a])))]])), 'f: code of lend: lend lends its result, which a code value would answer as owned')
     },
 }
