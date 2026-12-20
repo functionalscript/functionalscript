@@ -9,15 +9,15 @@
 import {
     BIGINT, NULL, NUMBER, OBJECT, UNDEFINED, asNumber, asString, buildArray, concat, fromUnit, join, kind, length,
     substring, unit,
-} from '../../../l0/module.f.js'
+} from '../../l0/module.f.js'
 import {
     bigintAdd, bigintDivide, bigintEquals, bigintLess, bigintMultiply, bigintNegate, bigintRemainder, bigintSubtract,
     bigintToNumber, bigintToString, numberToBigInt, numberToString,
-} from '../../native/module.f.js'
-import { error } from '../../error/module.f.js'
-import { toNumber, toString } from '../../abstract/module.f.js'
-import { _exponentOf, _timesPowerOfTwo, _truncated } from '../../statics/module.f.js'
-import { _argumentOf, _ownCall, _positionOf } from '../module.f.js'
+} from '../native/module.f.js'
+import { error } from '../error/module.f.js'
+import {
+    _argumentOf, _exponentOf, _ownCall, _positionOf, _timesPowerOfTwo, toNumber, toString, _truncated,
+} from '../core/module.f.js'
 
 /**
  * `p * b ** n` of bigints `p` and `b` and a count `n`, by squaring.
@@ -62,9 +62,8 @@ const two = numberToBigInt(2)
  * @type {(x: number, d: number) => unknown}
  */
 const roundedTimesTen = (x, d) => {
-    const mk = binaryOf(x)
-    const m = mk[0]
-    const k = asNumber(mk[1])
+    const [m, binaryK] = binaryOf(x)
+    const k = asNumber(binaryK)
     const num = bigintMultiply(bigintMultiply(m, bigintPower(ten, d > 0 ? d : 0)), bigintPower(two, k > 0 ? k : 0))
     const den = bigintMultiply(bigintPower(ten, d < 0 ? -d : 0), bigintPower(two, k < 0 ? -k : 0))
     return bigintDivide(bigintAdd(bigintMultiply(two, num), den), bigintMultiply(two, den))
@@ -96,9 +95,8 @@ const exponentUp = (m, k, e) => {
  * @type {(x: number) => number}
  */
 const decimalExponent = x => {
-    const mk = binaryOf(x)
-    const m = mk[0]
-    const k = asNumber(mk[1])
+    const [m, binaryK] = binaryOf(x)
+    const k = asNumber(binaryK)
     // `E * 0.30103`, of the binary exponent `E`, is at most `1` past `E * log10(2)` toward `+∞` for every `E` of a
     // number (`|E| <= 1074`), and truncation is at most `1` past the floor, so the estimate less `1` is at most `e`.
     return exponentUp(m, k, _truncated((_exponentOf(x) * 30_103) / 100_000) - 1)
@@ -253,8 +251,8 @@ export const toExponentialMethod = (o, args) => {
     digitsIn(f, 0, error.toExponentialDigits)
     const x = v < 0 ? -v : v
     const sign = v < 0 ? '-' : ''
-    const de = exponential(x, given, f)
-    return concat(concat(sign, pointAfter(asString(de[0]), 1)), exponentText(asNumber(de[1])))
+    const [ds, e] = exponential(x, given, f)
+    return concat(concat(sign, pointAfter(asString(ds), 1)), exponentText(asNumber(e)))
 }
 
 /**
@@ -276,9 +274,9 @@ export const toPrecisionMethod = (o, args) => {
     digitsIn(p, 1, error.toPrecisionDigits)
     const x = v < 0 ? -v : v
     const sign = v < 0 ? '-' : ''
-    const de = x === 0 ? zero(p) : significant(x, p)
-    const ds = asString(de[0])
-    const e = asNumber(de[1])
+    const [digits, exponent] = x === 0 ? zero(p) : significant(x, p)
+    const ds = asString(digits)
+    const e = asNumber(exponent)
     const m = e < -6 || e >= p ? concat(pointAfter(ds, 1), exponentText(e))
         : e >= 0 ? pointAfter(ds, e + 1)
         : concat(concat('0.', zeros(-(e + 1))), ds)

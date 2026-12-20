@@ -8,12 +8,10 @@
  *
  * This module names every operation; the bodies live in submodules, in
  * the order they depend on each other:
- * [abstract operations](./abstract/module.f.js),
- * [operators](./operators/module.f.js), [statics](./statics/module.f.js),
- * the [member functions](./members/module.f.js) of
- * [arrays](./members/array/module.f.js), [strings](./members/string/module.f.js)
- * and [numbers](./members/number/module.f.js), and the
- * [library hooks](./hooks/module.f.js). The lowering reads them as one
+ * the [core](./core/module.f.js) (the abstract operations, the operators,
+ * the statics and what the member functions share), the member functions
+ * of [arrays](./array/module.f.js), [strings](./string/module.f.js) and
+ * [numbers](./number/module.f.js), and the [library hooks](./hooks/module.f.js). The lowering reads them as one
  * module, which [`bundle`](../../../ir/from_fast/bundle/module.f.js) links
  * over the L0 view, the native rows, the [errors](./error/module.f.js) and
  * the [case tables](./case/gen.module.f.js).
@@ -33,33 +31,25 @@
  */
 
 import {
-    functionText as functionTextBody, number as numberBody, requireObjectCoercible as requireObjectCoercibleBody,
-    strictEquals as strictEqualsBody, stringEquals as stringEqualsBody, stringIndex as stringIndexBody,
-    stringLess as stringLessBody, toBoolean as toBooleanBody, toIntegerOrInfinity as toIntegerOrInfinityBody,
-    toNumber as toNumberBody, toNumeric as toNumericBody, toPrimitive as toPrimitiveBody,
-    toPropertyKey as toPropertyKeyBody, toString as toStringBody, typeOf as typeOfBody,
-} from './abstract/module.f.js'
-import {
-    add as addBody, bigInt as bigIntBody, bitwiseAnd as bitwiseAndBody, bitwiseNot as bitwiseNotBody,
-    bitwiseOr as bitwiseOrBody, bitwiseXor as bitwiseXorBody, call as callBody, divide as divideBody,
-    exponentiate as exponentiateBody, get as getBody, greaterThan as greaterThanBody,
+    add as addBody, at as atBody, bigInt as bigIntBody, bitwiseAnd as bitwiseAndBody, bitwiseNot as bitwiseNotBody,
+    bitwiseOr as bitwiseOrBody, bitwiseXor as bitwiseXorBody, call as callBody, charCodeAt as charCodeAtBody,
+    divide as divideBody, every as everyBody, exponentiate as exponentiateBody, filter as filterBody,
+    fromCharCode as fromCharCodeBody, functionText as functionTextBody, get as getBody, greaterThan as greaterThanBody,
     greaterThanOrEqual as greaterThanOrEqualBody, lessThan as lessThanBody, lessThanOrEqual as lessThanOrEqualBody,
-    multiply as multiplyBody, negate as negateBody, objectSpread as objectSpreadBody, remainder as remainderBody,
-    shiftLeft as shiftLeftBody, shiftRight as shiftRightBody, subtract as subtractBody, toIterable as toIterableBody,
-    unsignedShiftRight as unsignedShiftRightBody,
-} from './operators/module.f.js'
-import {
-    fromCharCode as fromCharCodeBody, mathAbs as mathAbsBody, mathCeil as mathCeilBody, mathClz32 as mathClz32Body,
-    mathFloor as mathFloorBody, mathImul as mathImulBody, mathLog2 as mathLog2Body, mathMax as mathMaxBody,
-    mathMin as mathMinBody, mathSqrt as mathSqrtBody, mathTrunc as mathTruncBody, numberIsFinite as numberIsFiniteBody,
-    numberIsInteger as numberIsIntegerBody, numberIsNaN as numberIsNaNBody,
-    numberIsSafeInteger as numberIsSafeIntegerBody, objectEntries as objectEntriesBody,
+    mathAbs as mathAbsBody, mathCeil as mathCeilBody, mathClz32 as mathClz32Body, mathFloor as mathFloorBody,
+    mathImul as mathImulBody, mathLog2 as mathLog2Body, mathMax as mathMaxBody, mathMin as mathMinBody,
+    mathSqrt as mathSqrtBody, mathTrunc as mathTruncBody, multiply as multiplyBody, negate as negateBody,
+    number as numberBody, numberIsFinite as numberIsFiniteBody, numberIsInteger as numberIsIntegerBody,
+    numberIsNaN as numberIsNaNBody, numberIsSafeInteger as numberIsSafeIntegerBody, objectEntries as objectEntriesBody,
     objectFromEntries as objectFromEntriesBody, objectIs as objectIsBody, objectKeys as objectKeysBody,
-    objectValues as objectValuesBody,
-} from './statics/module.f.js'
-import {
-    at as atBody, charCodeAt as charCodeAtBody, every as everyBody, filter as filterBody,
-} from './members/module.f.js'
+    objectSpread as objectSpreadBody, objectValues as objectValuesBody, remainder as remainderBody,
+    requireObjectCoercible as requireObjectCoercibleBody, shiftLeft as shiftLeftBody, shiftRight as shiftRightBody,
+    strictEquals as strictEqualsBody, stringEquals as stringEqualsBody, stringIndex as stringIndexBody,
+    stringLess as stringLessBody, subtract as subtractBody, toBoolean as toBooleanBody,
+    toIntegerOrInfinity as toIntegerOrInfinityBody, toIterable as toIterableBody, toNumber as toNumberBody,
+    toNumeric as toNumericBody, toPrimitive as toPrimitiveBody, toPropertyKey as toPropertyKeyBody,
+    toString as toStringBody, typeOf as typeOfBody, unsignedShiftRight as unsignedShiftRightBody,
+} from './core/module.f.js'
 import {
     concatMethod as concatMethodBody, findIndexMethod as findIndexMethodBody,
     findLastIndexMethod as findLastIndexMethodBody, findLastMethod as findLastMethodBody, findMethod as findMethodBody,
@@ -68,7 +58,7 @@ import {
     mapMethod as mapMethodBody, reduceMethod as reduceMethodBody, reduceRightMethod as reduceRightMethodBody,
     sliceMethod as sliceMethodBody, someMethod as someMethodBody, toReversedMethod as toReversedMethodBody,
     toSortedMethod as toSortedMethodBody, toSplicedMethod as toSplicedMethodBody, withMethod as withMethodBody,
-} from './members/array/module.f.js'
+} from './array/module.f.js'
 import {
     charAtMethod as charAtMethodBody, codePointAtMethod as codePointAtMethodBody, endsWithMethod as endsWithMethodBody,
     isWellFormedMethod as isWellFormedMethodBody, padEndMethod as padEndMethodBody,
@@ -77,11 +67,11 @@ import {
     substringMethod as substringMethodBody, toLowerCaseMethod as toLowerCaseMethodBody,
     toUpperCaseMethod as toUpperCaseMethodBody, toWellFormedMethod as toWellFormedMethodBody,
     trimEndMethod as trimEndMethodBody, trimMethod as trimMethodBody, trimStartMethod as trimStartMethodBody,
-} from './members/string/module.f.js'
+} from './string/module.f.js'
 import {
     toExponentialMethod as toExponentialMethodBody, toFixedMethod as toFixedMethodBody,
     toPrecisionMethod as toPrecisionMethodBody, toStringMethod as toStringMethodBody,
-} from './members/number/module.f.js'
+} from './number/module.f.js'
 import {
     entry as entryBody, hasEntry as hasEntryBody, inOperator as inOperatorBody, refMapRead as refMapReadBody,
     refMapWrite as refMapWriteBody, tryFold as tryFoldBody,

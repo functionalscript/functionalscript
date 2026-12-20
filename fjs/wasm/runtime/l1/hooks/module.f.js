@@ -1,8 +1,8 @@
 /**
  * L1's bodies of library functions that a program's calls are bound to:
- * `entry` and `hasEntry` of `fjs/types/object/entry`, `in` through them, the reads and
- * writes of `fjs/types/ref_map`, and the common runtime's `tryFold`. Each
- * equals the function it stands for.
+ * `entry` and `hasEntry` of `fjs/types/object/entry`, `in` through them, the
+ * reads and writes of `fjs/types/ref_map`, and the common runtime's
+ * `tryFold`. Each equals the function it stands for.
  *
  * @module
  */
@@ -12,8 +12,7 @@ import {
     unit,
 } from '../../l0/module.f.js'
 import { error } from '../error/module.f.js'
-import { strictEquals, stringIndex, toBoolean, toPropertyKey } from '../abstract/module.f.js'
-import { call, get, toIterable } from '../operators/module.f.js'
+import { call, get, strictEquals, stringIndex, toBoolean, toIterable, toPropertyKey } from '../core/module.f.js'
 
 /**
  * The entry `entry` and `hasEntry` read: `[v]` for the value `v` of the

@@ -1,7 +1,7 @@
 /**
  * L1's bodies of the string members of the specification,
  * `<name>Method(o, args)`: the reads, the searches, the members that build
- * a string, and the case conversions over the [case tables](../../case/gen.module.f.js).
+ * a string, and the case conversions over the [case tables](../case/gen.module.f.js).
  *
  * @module
  */
@@ -9,17 +9,17 @@
 import {
     FUNCTION, STRING, UNDEFINED, asNumber, asString, buildArray, concat, fromUnit, item, join, kind, length, substring,
     unit,
-} from '../../../l0/module.f.js'
-import { numberUnsignedShiftRight } from '../../native/module.f.js'
-import { error } from '../../error/module.f.js'
+} from '../../l0/module.f.js'
+import { numberUnsignedShiftRight } from '../native/module.f.js'
+import { error } from '../error/module.f.js'
 import {
     caseIgnorable, cased, lowerRuns, lowerSpecialMaps, lowerSpecialPoints, upperRuns, upperSpecialMaps,
     upperSpecialPoints,
-} from '../../case/gen.module.f.js'
-import { toNumber, toString } from '../../abstract/module.f.js'
-import { call, _inRange } from '../../operators/module.f.js'
-import { _truncated } from '../../statics/module.f.js'
-import { _argumentOf, _bounded, _ownCall, _positionOf, _unitsAt, _unitsIndex } from '../module.f.js'
+} from '../case/gen.module.f.js'
+import {
+    _argumentOf, _bounded, call, _inRange, _ownCall, _positionOf, toNumber, toString, _truncated, _unitsAt,
+    _unitsIndex,
+} from '../core/module.f.js'
 
 /**
  * `o.charAt(i)`: for a string, the one-unit string at the position `i`

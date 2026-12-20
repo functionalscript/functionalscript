@@ -8,13 +8,12 @@
 
 import {
     ARRAY, FUNCTION, NULL, NUMBER, STRING, UNDEFINED, asNumber, buildArray, item, join, kind, length, substring,
-} from '../../../l0/module.f.js'
-import { error } from '../../error/module.f.js'
+} from '../../l0/module.f.js'
+import { error } from '../error/module.f.js'
 import {
-    strictEquals, stringLess, toBoolean, toIntegerOrInfinity, toNumber, toString,
-} from '../../abstract/module.f.js'
-import { call } from '../../operators/module.f.js'
-import { _argumentOf, _bounded, _callbackOf, _ownCall, _positionOf, _relative, _unitsIndex } from '../module.f.js'
+    _argumentOf, _bounded, call, _callbackOf, _ownCall, _positionOf, _relative, strictEquals, stringLess, toBoolean,
+    toIntegerOrInfinity, toNumber, toString, _unitsIndex,
+} from '../core/module.f.js'
 
 /**
  * `o.map(f)`: for an array, `f` of each item, its index and the array, in
