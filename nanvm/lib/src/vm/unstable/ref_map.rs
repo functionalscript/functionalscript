@@ -7,7 +7,7 @@
 
 use crate::vm::Ref;
 use crate::vm::String;
-use crate::vm::{Any, Function, Index, ToAny, ToArray, VAny, Values, ViewFunction, error, throw};
+use crate::vm::{Any, Function, ToAny, ToArray, VAny, Values, ViewFunction, error, throw};
 
 /// The number of a key's identity: an object's, an array's or a function's.
 /// A primitive has none, and is never a key.
@@ -37,11 +37,11 @@ fn child(path: u64) -> u32 {
 
 /// The value `key` has under `root`, or `undefined`.
 fn find<'a>(mut root: VAny<'a>, mut path: u64, key: VAny<'_>) -> VAny<'a> {
-    while root.try_array().is_some() {
-        if root.dot(Index::Element(0)) == key {
-            return root.dot(Index::Element(1));
+    while let Some(n) = root.try_array() {
+        if n.item(0).strict_eq(key) {
+            return n.item(1);
         }
-        root = root.dot(Index::Element(child(path)));
+        root = n.item(child(path));
         path <<= 1;
     }
     VAny::undefined()
@@ -60,7 +60,7 @@ fn set(root: VAny<'_>, path: u64, key: VAny<'_>, value: VAny<'_>) -> Any {
         .to_array()
         .to_any();
     };
-    if n.item(0) == key {
+    if n.item(0).strict_eq(key) {
         return [
             key.to_any(),
             value.to_any(),
