@@ -187,7 +187,7 @@ export const proof = {
         const graph = /** @type {Exp} */ (/** @type {unknown} */ (runtime))
         const stock = assertOk(generateRuntime(graph, true))
         const common = assertOk(generateRuntime(graph))
-        for (const [name, uses] of /** @type {const} */ ([['array_map_body', 4], ['array_reduce_body', 1], ['array_reduce_right_body', 1]])) {
+        for (const [name, uses] of /** @type {const} */ ([['array_map_body', 3], ['array_reduce_body', 1], ['array_reduce_right_body', 1], ['try_fold_body', 1]])) {
             assertEq(occurrences(`nanvm_lib::vm::unstable::${name}()`)(stock), 1)
             assertEq(occurrences(`${name}.clone()`)(stock), uses)
             assert(!common.includes(name))
@@ -290,6 +290,9 @@ export const proof = {
         const stock = /** @type {Exp} */ (/** @type {unknown} */ (runtime))
         const mapped = assertOk(generateRuntime(stock, true, { statics: [], members: ['map'], operators: [] }))
         assert(mapped.includes('array_map_body()') && !mapped.includes('array_reduce_body') && !mapped.includes('known_strings::STATIC as '))
+        const folded = assertOk(generateRuntime(stock, true, { statics: [], members: [], operators: ['tryFold'] }))
+        assert(folded.includes('try_fold_body()') && !folded.includes('array_map_body()'))
+        assert(!mapped.includes('try_fold_body()'))
         assert(mapped.length * 4 < assertOk(generateRuntime(stock, true)).length)
         // Each is bound exactly where the runtime's own scope reads it: `reduce`
         // and `reduceRight` are built one after the other, and one alone

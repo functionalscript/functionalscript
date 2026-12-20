@@ -21,7 +21,7 @@
  * static `Object.entries`, which `statics` lists as itself, is the
  * closure the value holds.
  *
- * The two stock Rust artifacts also bind the three typed helper values
+ * The two stock Rust artifacts also bind the iteration helpers
  * named by the source's `arrayBodies` export to native Rust functions.
  * Their consumers keep the common receiver dispatch, arities and function
  * texts. Ordinary runtime printing, including custom runtimes, uses source
@@ -154,14 +154,14 @@ const builtIns = table => {
 const sameFunction = (a, b) => a === b || a[0] === 'fn' && b[0] === 'fn' && a[1] === b[1] && a[2] === b[2]
 
 /**
- * Only the stock runtime generator opts in. Its source names the exact three
+ * Only the stock runtime generator opts in. Its source names the exact four
  * values eligible for substitution, including the two calls that construct
  * reduction bodies. Every consumer of the same node gets the same local.
  * @type {(table: Exp) => Result<readonly SuppliedValue[], readonly unknown[]>}
  */
 const arrayBindings = table => {
     const properties = literalProperties(table)
-    const names = /** @type {const} */ ([['map', 'array_map_body'], ['reduce', 'array_reduce_body'], ['reduceRight', 'array_reduce_right_body']])
+    const names = /** @type {const} */ ([['map', 'array_map_body'], ['reduce', 'array_reduce_body'], ['reduceRight', 'array_reduce_right_body'], ['tryFold', 'try_fold_body']])
     return okList(names.map(/** @returns {Result<SuppliedValue, readonly unknown[]>} */ ([key, name]) => {
         const property = properties?.find(p => p[1] === key)
         if (property === undefined) { return error(['missing typed array body', key]) }
@@ -211,7 +211,7 @@ const table = (root, stockArrays) => {
 const only = (properties, keys) => ['{}', /** @type {any} */ (properties.filter(p => keys.includes(p[1])))]
 
 /** A function closing over `to` where it closed over `from`; any other node as it is. @type {(node: Exp, from: Exp | undefined, to: Exp | undefined) => Exp} */
-const rebound = (node, from, to) => node instanceof Array && node[0] === '=>'
+const rebound = (node, from, to) => node instanceof Array && node[0] === '=>' && node[2].length > 0
     ? arrow(node[1], node[2].map(slot => slot === from && to !== undefined ? to : slot), node[3], node[4])
     : node
 
@@ -376,7 +376,7 @@ export const bundleOf = printer => {
  * same function, {@link pruned} to what `root` uses, and the two sharing
  * one set of literal statics (`../module.f.js`'s `itemWith`). A module
  * that needs no runtime is printed as it is without one. `stockArrays`
- * binds the typed array bodies of the stock runtime, as it does for the
+ * binds the iteration bodies of the stock runtime, as it does for the
  * runtime's own item.
  *
  * @type {(printer: Printer) => (runtime: Exp, stockArrays?: boolean) => (root: Exp) => Result<string, readonly unknown[]>}
@@ -397,7 +397,7 @@ export const bundled = bundledWith(plainPrinter)
 
 /**
  * The writer of `.rs` modules over a runtime: each module carries the
- * runtime `runtime`, {@link bundled}, with the typed array bodies the
+ * runtime `runtime`, {@link bundled}, with the iteration bodies the
  * runtime registers bound natively; or, with no runtime, the module alone,
  * `toRust`, which refuses a module that reads a built-in. A refusal is reported
  * as `toRust` reports its own.
