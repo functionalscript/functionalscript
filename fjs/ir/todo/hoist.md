@@ -1,7 +1,7 @@
 ## Hoist call-invariant terms
 
 **Priority:** P3
-**Status:** open — design only; the owner chooses among the options below before any pass is written
+**Status:** open — design only; the owner chooses among the options below before any pass is written. A closed term that may not terminate stays where it stands until that choice is made.
 
 ### Problem
 
@@ -141,6 +141,35 @@ The written `run` adds `2000`. Lower the same text with
 [`print`](../print/module.f.js), and the inner loop is still there.
 Call `init` before timing a module that has constants.
 
+### A closed loop that may not terminate
+
+`1 / 0` is `Infinity`. The witness with `expensive(2000)` replaced by
+`expensive(1 / 0)` is still closed, pure, and free of `throw`. At
+`d741ecc6`, typed lowering accepts it, `checkPlain` accepts it, and the
+checked `run` has `fails: false`. `run(0)` answers `0` on Node and on
+that WASM: the outer loop never calls `expensive`. `fjs compile` of the
+same module leaves `$0(1 / 0)` in `run`. Precompute stops a closed call
+that does not finish inside the step budget and leaves that node where
+it is.
+
+The same loop written as a module definition,
+`const table = expensive(1 / 0)`, is evaluated when the module loads.
+`fjs compile` of that module did not finish within 8 seconds, and wrote
+no `.rs`. Module initialization is not covered by the step budget
+([precompute closed nodes](../../edag/todo/precompute-closed-nodes.md)).
+
+The checker's `fails` bit says the term does not throw or trap. It does
+not say the term returns. Moving this loop into `init`, into the making
+of a closure, or to the entry of `run` makes a module or a call that
+returns today run forever, including `run(0)`, which never reached the
+loop. A candidate therefore needs more than purity, ownership, failure,
+and independence of the arguments.
+
+The witness `expensive(2000)` does terminate, and the divergent form
+does not. A pass that sees only a closed numeric loop cannot tell them
+apart. Hoisting the witness into `init` is sound only with a termination
+argument, or with some other restriction the owner picks below.
+
 ### Which terms count as invariant
 
 A term is a candidate when all of these hold of the term and of every
@@ -160,11 +189,19 @@ operand it evaluates:
 - **Independent of the call.** It reads no parameter, no rest, and no
   `self` of the function that holds it. A loop index, a parameter, and
   a value derived from either stay where they are.
+- **Known to terminate, or otherwise barred from moving earlier.**
+  Evaluating the term at `init`, when a closure is made, or at function
+  entry happens even when the original program never reached the term.
+  `fails: false` does not establish that the term returns. Until the
+  owner picks a restriction, a term that may not terminate stays where
+  it stands.
 
 A candidate may still read a capture, a module constant, a literal, or
-another candidate. `expensive(2000)` on the witness is a candidate: the
-inlined body is a numeric loop, it answers an `f64`, and it cannot fail.
-`expensive(n)` is not: it reads `n`.
+another candidate. `expensive(2000)` on the witness is closed, answers
+an `f64`, and cannot fail. It is a candidate for hoisting only once a
+termination or execution-preservation rule accepts it. `expensive(n)`
+is not a candidate: it reads `n`. `expensive(1 / 0)` is closed and
+cannot fail, and it may not terminate.
 
 Allocation needs the owner's rule. A fresh array or object is pure in
 FunctionalScript and, under the
@@ -179,6 +216,8 @@ What this pass leaves in place, even when the term is closed:
 - a term that may fail, including `throw` and a call the checker marks
   `fails`
 - a term whose result is owned or linear
+- a term that may not terminate, until the owner picks the restriction
+  in the options below
 - a read of a mutable binding, which normalized FAST has already turned
   into a loop or a local
 - `self`, until the owner decides the open question precompute still
@@ -217,7 +256,8 @@ the closure is made, stored in the frame, and read with
 A module constant is the wrong place for a capture-dependent term: the
 constant is one value for the module, and the capture differs per
 closure. A frame slot is more than a closed numeric term needs: the
-witness capture set is empty, and `init` can compute the value once.
+witness capture set is empty, and `init` can compute the value once
+when that term is known to return.
 
 Recommended split, for the owner to accept or replace:
 
@@ -227,9 +267,10 @@ Recommended split, for the owner to accept or replace:
 - any parameter, rest, or `self`: left in the body
 
 A term inside a loop that does not read the loop's parameters is still
-invariant for the function. Lifting it out of the loop, to the function
-entry or to a constant, is the same decision as lifting it out of the
-call. The witness spends its time in that inner loop.
+independent of those parameters. Lifting it out of the loop, to the
+function entry or to a constant, evaluates it even when the loop runs
+zero times. That move is sound for termination only when the term
+returns. The witness spends its time in that inner loop.
 
 ### Ownership, lifetime, and the inline pass
 
@@ -309,8 +350,11 @@ it, as it calls `literals` and `inlineHinted`.
 Add a plain-stage pass, in its own module, that replaces each invariant
 term with a read of the place that holds its value. Module-level closed
 definitions already take that path; the pass covers the same terms
-inside functions. The witness becomes the control: `run` reads a
-constant, and the inner loop runs in `init`.
+inside functions. The terminating witness can become the control: `run`
+reads a constant, and the inner loop runs in `init`. That rewrite is
+held until the owner picks how the pass treats a term that may not
+terminate. The divergent witness stays in `run`, so `run(0)` still
+returns.
 
 No code lands with this note. Implementation waits on the choices
 below.
@@ -321,11 +365,14 @@ below.
    evaluates a closed node on the host and substitutes the value, within
    100 000 steps, and leaves a node the count does not finish. The IR
    can instead lift the term itself into a constant or a frame slot and
-   let `init`, or closure creation, run it. Lifting needs no step
-   budget and keeps the computation in the IR. Compile-time evaluation
+   let `init`, or closure creation, run it. Lifting keeps the
+   computation in the IR. Compile-time evaluation
    matches the Rust output, including a primitive that replaces the
    term. The witness is cheap enough for either: `init` running the
-   2000-step loop once is the whole gain.
+   2000-step loop once is the whole gain. Lifting needs a termination
+   rule. Precompute's step budget leaves an unfinished closed call in
+   the function; an unbounded `init` does not. `expensive(1 / 0)` is
+   the case.
 2. **Module constant, per-closure slot, or both.** The split in
    [Where a hoisted value lives](#where-a-hoisted-value-lives) is the
    recommendation. A first slice can hoist only terms with no capture,
@@ -352,6 +399,23 @@ below.
 8. **Typed modules and programs.** The same pass can run on both. A
    typed module has no frame, so only module constants arise. A program
    has closures, so option 2 matters there.
+9. **A term that may not terminate.** The pass needs one of these
+   before it moves a closed loop earlier than the call that reached it:
+   - a termination restriction: hoist only a term the pass can show
+     returns, and leave every other loop and call in place
+   - an execution-preservation restriction: evaluate the term earlier
+     only when every path that reaches the function already evaluated
+     it, which leaves `expensive(2000)` inside `run` because `run(0)`
+     does not call it
+   - an explicit deferral: leave every potentially divergent term where
+     it stands, including a loop whose bound is a literal, until a
+     later slice adds a termination argument
+
+   The recommendation until that choice is a deferral of potentially
+   divergent terms. `fails: false` is not the restriction. The
+   terminating witness is the case a later termination rule would
+   reopen. The divergent witness is the case every choice has to keep
+   returning from `run(0)`.
 
 ### Tasks
 
@@ -361,6 +425,9 @@ below.
       as the caller
 - [ ] The witness lowers to a read of the hoisted value, and the
       control stays a constant
+- [ ] The divergent witness, `expensive(1 / 0)` inside `run`, still
+      answers `run(0)` with `0`, and the module still initializes
+- [ ] Record which nontermination choice the owner picked
 
 ### Related
 
