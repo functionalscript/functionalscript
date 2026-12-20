@@ -32,6 +32,10 @@ const emitted = m => emit(assertOk(check(m)), false)
 /** The instructions of a module's first function, one after another. @type {(m: Module) => string} */
 const body = m => emitted(m).functions[0].body.map(x => x.join(' ')).join(', ')
 
+/** The known section each custom follows, and the custom's name. @type {(bytes: readonly number[]) => string} */
+const places = bytes => toJson(assertOk(parse(bytes)).customs.map(({ after, content }) =>
+    [after, content[0] === 'name' ? 'name' : content[1]]))
+
 /**
  * The instructions of `f(a, b) = name(a, b)`, or of `f(a) = name(a)`
  * where `b` is `null`.
@@ -2111,9 +2115,6 @@ export const proof = {
     // Custom sections follow the last known section: `data` where the writer
     // emits one, `code` otherwise. wabt refuses a data section after `name`.
     sectionOrder: () => {
-        /** The known section each custom follows, and the custom's name. @type {(bytes: readonly number[]) => string} */
-        const places = bytes => toJson(assertOk(parse(bytes)).customs.map(({ after, content }) =>
-            [after, content[0] === 'name' ? 'name' : content[1]]))
         assertEq(places(write(emitted(literals))), '[["data","name"],["data","fjs.layout"]]')
         assertEq(places(write(emitted(addressing))), '[["data","name"],["data","fjs.layout"]]')
         assertEq(places(write(emit(assertOk(check(trapSites)), false, true))), '[["data","name"],["data","fjs.traps"]]')
