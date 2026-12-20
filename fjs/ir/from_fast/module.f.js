@@ -203,34 +203,10 @@ import { fromUnitTerm, localOf, paramsOf, tags, viewFunctions, viewTerm } from '
 import { lengthOf, logicalChoice } from '../../js/ast/module.f.js'
 import { closuresOf, member } from './group/module.f.js'
 import { aligned, anyOf, globals, binary, bind, bindAll, boxedFor, boxedParts, boxes, breaks, calleeOf, calling, choiceOf, comparable, completes, condition, count, exceeds, exitTerm, firstCast, framedRecord, holding, indexed, left, local, loopTerm, loose, meaning, nameOf, narrow, objectOfRecord, outlinedCall, padded, pickedOf, readsLocal, recordsIn, same, sameTerm, sequence, spreadBy, spreadObject, spreadRecords, unary, unwrapped, viaL1, yieldsNone } from './flow/module.f.js'
+import { boundHelpers, boundStatics, helperBodies, helperLength } from './bind/module.f.js'
 
 /** The static functions that are operators of the IR. @type {(id: string) => OpName | null} */
 const staticOp = id => id === 'Math.sqrt' ? 'sqrt' : id === 'Math.abs' ? 'abs' : null
-
-/**
- * The statics that a program binds to a body of L1, called or read as a
- * value: each with the body's name, the function's `length`, and whether
- * the body takes the arguments as an array, as L1's variadic operations
- * take them.
- *
- * @type {readonly (readonly [id: string, body: string, length: bigint, variadic: boolean])[]}
- */
-const boundStatics = [
-    ['Object.keys', 'objectKeys', 1n, false], ['Object.values', 'objectValues', 1n, false],
-    ['Object.entries', 'objectEntries', 1n, false], ['Object.fromEntries', 'objectFromEntries', 1n, false],
-    ['Object.is', 'objectIs', 2n, false],
-    ['Number.isFinite', 'numberIsFinite', 1n, false], ['Number.isNaN', 'numberIsNaN', 1n, false],
-    ['Number.isInteger', 'numberIsInteger', 1n, false], ['Number.isSafeInteger', 'numberIsSafeInteger', 1n, false],
-    ['Math.abs', 'mathAbs', 1n, false], ['Math.trunc', 'mathTrunc', 1n, false], ['Math.floor', 'mathFloor', 1n, false],
-    ['Math.ceil', 'mathCeil', 1n, false], ['Math.sqrt', 'mathSqrt', 1n, false], ['Math.clz32', 'mathClz32', 1n, false], ['Math.imul', 'mathImul', 2n, false], ['Math.log2', 'mathLog2', 1n, false], ['Math.max', 'mathMax', 2n, true], ['Math.min', 'mathMin', 2n, true],
-    ['String.fromCharCode', 'fromCharCode', 1n, true],
-]
-
-/** The language's helpers and statics that a program binds to L1's bodies, called or read as a value. */
-const boundHelpers = /** @type {const} */ (['entry', 'hasEntry', 'refMap', ...boundStatics.map(([id]) => id)])
-
-/** The `length` of a bound helper or static: `2` for each helper. @type {(id: string) => bigint} */
-const helperLength = id => boundStatics.find(([k]) => k === id)?.[2] ?? 2n
 
 /** The static that a value is, where it is one that {@link boundStatics} binds. @type {(v: Value) => string | null} */
 const boundStaticOf = v => v instanceof Array && v.length === 1 && boundStatics.some(([id]) => id === v[0]) ? /** @type {string} */ (v[0]) : null
@@ -1308,15 +1284,6 @@ const argOf = j => {
 }
 
 /**
- * The bodies of L1 that a bound helper or static calls: `entry` and
- * `hasEntry` their own, `refMap` those that read and set a map's trie,
- * and a static the one {@link boundStatics} names.
- *
- * @type {(id: string) => readonly string[]}
- */
-const helperBodies = id => id === 'refMap' ? ['refMapRead', 'refMapWrite'] : [boundStatics.find(([k]) => k === id)?.[1] ?? id]
-
-/**
  * The frame of a bound helper's one value: `refMap`'s, the empty map, holds
  * its trie, `undefined`; the others' is empty.
  *
@@ -1355,19 +1322,45 @@ const refMapCode = how => {
 }
 
 /**
+ * The rest parameter of lifted code: an array of the items of `args` from
+ * `p` on, none where it has no more than `p`, labelled `R`, as its loop
+ * pushes each onto a builder of `how`, as the module's other arrays are.
+ *
+ * @type {(how: ArrayBuilder, args: Term, p: number) => Term}
+ */
+const restOf = (how, args, p) => {
+    const length = float(call('Containers', 'length', [args]))
+    const from = lit(f64c, p)
+    const total = if_(lt(from, length), sub(length, from), lit(f64c, 0))
+    return exact(u(31), total, 'R.n', k => loop(
+        'R',
+        [['R.b', how.type, how.begin(k)], ['R.i', f64, lit(f64c, 0)]],
+        if_(
+            lt(get('R.i'), float(k)),
+            exact(u(31), add(get('R.i'), from), 'R.k', j => let_('R.pushed', how.put(get('R.b'), call('Containers', 'item', [args, j])), next('R', [['R.b', get('R.pushed')], ['R.i', add(get('R.i'), lit(f64c, 1))]]))),
+            how.seal(get('R.b'), 'array'),
+        ),
+    ))
+}
+
+/**
  * The lifted code of a helper or a static that a program binds to L1's
  * function `body` of `params`: each parameter an item of `#args`,
- * `undefined` past its length, as a closure's code reads them, or `#args`
- * itself for a variadic static, and L1's answer, boxed as `any`;
- * `refMap`'s is {@link refMapCode}.
+ * `undefined` past its length, as a closure's code reads them, `#args`
+ * itself for a variadic static, or the first argument and the rest as an
+ * array for `slice`, and L1's answer, boxed as `any`; `refMap`'s is
+ * {@link refMapCode}. The L1 body is the first of {@link helperBodies}.
  *
  * @type {(id: string, body: Signature, how: ArrayBuilder) => Fn}
  */
 const helperCode = (id, body, how) => {
     if (id === 'refMap') { return refMapCode(how) }
     const bound = boundStatics.find(([k]) => k === id)
-    const name = bound?.[1] ?? id
-    const args = bound?.[3] === true ? [get('#args')] : body.params.map((_, j) => argOf(BigInt(j)))
+    // `sliceMethod` takes the receiver and the rest of the arguments as one array; a variadic static takes every argument as one array.
+    const args = id === 'slice' ? [argOf(0n), restOf(how, get('#args'), 1)]
+        : bound?.[3] === true ? [get('#args')]
+        : body.params.map((_, j) => argOf(BigInt(j)))
+    const name = assertNotNullish(helperBodies(id)[0])
     return fn([['#self', func], ['#args', array]], any, assertNotNullish(asAny(body.result, call('self', `l1.${name}`, args))))
 }
 
@@ -1466,9 +1459,14 @@ const value = (scope, v) => {
             const step = v.length === 4 ? v[3] : null
             if (!linking(scope)) { return no('?.() is not in this slice') }
             // A method's guarded call, `o.at?.(0)`, is the method's where `o` has it: L1's `get` reads no prototype.
-            return callee instanceof Array && callee[0] === '.' && callee.length === 3 && typeof callee[2] === 'string' && methods.includes(callee[2]) && l1Of(scope, callee[2]) !== null
-                ? guardedMethod(value, scope, callee[1], callee[2], items, step)
-                : guarded(value, scope, callee, id => ['()', ['ref', id], items], step, '?.()')
+            if (callee instanceof Array && callee[0] === '.' && callee.length === 3 && typeof callee[2] === 'string' && methods.includes(callee[2]) && l1Of(scope, callee[2]) !== null) {
+                return guardedMethod(value, scope, callee[1], callee[2], items, step)
+            }
+            // A prototype member outside those four: `l1.get` reads no prototype, so `o.map?.(f)` would skip. Any other name stays an own read.
+            if (callee instanceof Array && callee[0] === '.' && callee.length === 3 && typeof callee[2] === 'string' && isAllowedCall(callee[2]) && !methods.includes(callee[2])) {
+                return no(`the guarded call of ${callee[2]} is not in this slice`)
+            }
+            return guarded(value, scope, callee, id => ['()', ['ref', id], items], step, '?.()')
         }
         case '.': {
             const key = v[2]
@@ -1553,28 +1551,6 @@ const lowerFn = ({ functions, imports, constants, prepared, closureOf, functionO
     ]
     const body = block(value, { ir: { name, locals: params, result, functions, imports, constants, prepared }, bindings, outer: outside, imported: outside, depth: 0, loops: [], inlining: [], building: [], module, closureOf, framed, outline, represent }, f.body, ['return'])
     return body[0] === 'error' ? body : ok([name, fn(params, result, body[1])])
-}
-
-/**
- * The rest parameter of lifted code: an array of the items of `args` from
- * `p` on, none where it has no more than `p`, labelled `R`, as its loop
- * pushes each onto a builder of `how`, as the module's other arrays are.
- *
- * @type {(how: ArrayBuilder, args: Term, p: number) => Term}
- */
-const restOf = (how, args, p) => {
-    const length = float(call('Containers', 'length', [args]))
-    const from = lit(f64c, p)
-    const total = if_(lt(from, length), sub(length, from), lit(f64c, 0))
-    return exact(u(31), total, 'R.n', k => loop(
-        'R',
-        [['R.b', how.type, how.begin(k)], ['R.i', f64, lit(f64c, 0)]],
-        if_(
-            lt(get('R.i'), float(k)),
-            exact(u(31), add(get('R.i'), from), 'R.k', j => let_('R.pushed', how.put(get('R.b'), call('Containers', 'item', [args, j])), next('R', [['R.b', get('R.pushed')], ['R.i', add(get('R.i'), lit(f64c, 1))]]))),
-            how.seal(get('R.b'), 'array'),
-        ),
-    ))
 }
 
 /**
