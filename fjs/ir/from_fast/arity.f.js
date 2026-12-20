@@ -93,3 +93,48 @@ export const everyMissing = () => pair.every()
 
 /** `[1, 2].map()`: the missing callback is `undefined`. @type {() => unknown} */
 export const mapMissing = () => pair.map()
+
+/** `[1, 2].at(...[])`: a spread of no item is a missing index. @type {() => unknown} */
+export const atSpreadMissing = () => pair.at(...[])
+
+/** `[1, 2].at(...[0])`. @type {() => unknown} */
+export const atSpreadExact = () => pair.at(...[0])
+
+/** `[1, 2].at(...[0, 9])`: the extra spread item is evaluated and dropped. @type {() => unknown} */
+export const atSpreadExtra = () => pair.at(...[0, 9])
+
+/** `'abcd'.slice(...[1])`: a spread start and a missing end. @type {() => unknown} */
+export const sliceSpreadMissingEnd = () => abcd.slice(...[1])
+
+/** A throw in a spread extra of `at`. @type {() => unknown} */
+export const atSpreadExtraThrow = () => pair.at(...[0, none.x])
+
+/** `[1, 2].filter(...[])`: the missing callback is `undefined`. @type {() => unknown} */
+export const filterSpreadMissing = () => pair.filter(...[])
+
+/** The second of two arguments. @type {(a: unknown, b: unknown) => unknown} */
+const second = (a, b) => b
+
+/** How many arguments a call passed. @type {(...xs: readonly unknown[]) => number} */
+const count = (...xs) => xs.length
+
+/** `{ at: (a, b) => b }.at(1, 2)`: the own method sees both arguments. @type {() => unknown} */
+export const ownAtExtra = () => /** @type {any} */ ({ at: second }).at(1, 2)
+
+/** `{ at: (...xs) => xs.length }.at()`: the own method sees no argument, not one `undefined`. @type {() => unknown} */
+export const ownAtMissing = () => /** @type {any} */ ({ at: count }).at()
+
+/** `{ at: (...xs) => xs.length }.at(1)`: the own method sees the one argument. @type {() => unknown} */
+export const ownAtExact = () => /** @type {any} */ ({ at: count }).at(1)
+
+/** `{ at: (a, b) => b }.at(...[1, 2])`: a spread keeps both arguments for the own method. @type {() => unknown} */
+export const ownAtSpreadExtra = () => /** @type {any} */ ({ at: second }).at(...[1, 2])
+
+/** `{ filter: (...xs) => xs.length }.filter()`: the own method sees no argument. @type {() => unknown} */
+export const ownFilterMissing = () => /** @type {any} */ ({ filter: count }).filter()
+
+/** `{ map: (a, b) => b }.map(1, 2)`: a Method-path own member already sees both arguments. @type {() => unknown} */
+export const ownMapExtra = () => /** @type {any} */ ({ map: second }).map(1, 2)
+
+/** `{ map: (...xs) => xs.length }.map()`: a Method-path own member sees no argument. @type {() => unknown} */
+export const ownMapMissing = () => /** @type {any} */ ({ map: count }).map()

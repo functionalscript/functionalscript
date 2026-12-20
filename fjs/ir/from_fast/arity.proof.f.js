@@ -1,7 +1,8 @@
 /**
  * Proofs of missing, exact and extra arguments of L1's built-in methods:
  * the originals of [`arity.f.js`](./arity.f.js), the IR a missing or extra
- * argument lowers to, and the refusal of a spread.
+ * argument lowers to, a spread of those arguments, and the refusal of a
+ * guarded call that step A still keeps.
  */
 
 import { assert, assertEq, assertError, assertOk, assertStructurallySame } from '../../asserts/module.f.js'
@@ -9,9 +10,11 @@ import { print } from '../print/module.f.js'
 import { programRuntime } from './stand_in.f.js'
 import { over } from './program.proof.f.js'
 import {
-    atExact, atExtra, atExtraThrow, atMissing, charExact, charExtra, charMissing, concatExact, concatMissing,
-    everyExact, everyExtra, everyMissing, filterExact, filterExtra, filterMissing, mapExact, mapExtra, mapMissing,
-    sliceArrayMissingEnd, sliceExact, sliceExtra, sliceExtraThrow, sliceMissing, sliceMissingEnd,
+    atExact, atExtra, atExtraThrow, atMissing, atSpreadExact, atSpreadExtra, atSpreadExtraThrow, atSpreadMissing,
+    charExact, charExtra, charMissing, concatExact, concatMissing,
+    everyExact, everyExtra, everyMissing, filterExact, filterExtra, filterMissing, filterSpreadMissing, mapExact, mapExtra, mapMissing,
+    ownAtExact, ownAtExtra, ownAtMissing, ownAtSpreadExtra, ownFilterMissing, ownMapExtra, ownMapMissing,
+    sliceArrayMissingEnd, sliceExact, sliceExtra, sliceExtraThrow, sliceMissing, sliceMissingEnd, sliceSpreadMissingEnd,
 } from './arity.f.js'
 
 export const proof = {
@@ -35,6 +38,17 @@ export const proof = {
         assertStructurallySame(mapExtra(), [1, 2])
         assertStructurallySame(concatMissing(), [1, 2])
         assertStructurallySame(concatExact(), [1, 2, 3])
+        assertEq(atSpreadMissing(), 1)
+        assertEq(atSpreadExact(), 1)
+        assertEq(atSpreadExtra(), 1)
+        assertEq(sliceSpreadMissingEnd(), 'bcd')
+        assertEq(ownAtExtra(), 2)
+        assertEq(ownAtMissing(), 0)
+        assertEq(ownAtExact(), 1)
+        assertEq(ownAtSpreadExtra(), 2)
+        assertEq(ownFilterMissing(), 0)
+        assertEq(ownMapExtra(), 2)
+        assertEq(ownMapMissing(), 0)
     },
     throw: {
         originals: () => {
@@ -43,19 +57,32 @@ export const proof = {
             filterMissing()
             everyMissing()
             mapMissing()
+            atSpreadExtraThrow()
+            filterSpreadMissing()
         },
     },
     lowered: () => {
-        const missing = print(assertOk(over({}, 'export const f = () => [1, 2].at()', programRuntime)))
-        assert(missing.includes('l1.at('))
-        assert(missing.includes('any.undefined'))
+        const arrayMissing = print(assertOk(over({}, 'export const f = () => [1, 2].at()', programRuntime)))
+        assert(arrayMissing.includes('l1.at('))
+        assert(arrayMissing.includes('any.undefined'))
         const extra = print(assertOk(over({}, 'export const f = (s, i) => s.at(0, i >> 3)', programRuntime)))
         assert(extra.includes('l1.at('))
         assert(extra.includes('l1.shiftRight('))
         const sliced = print(assertOk(over({}, "export const f = () => 'abcd'.slice(1)", programRuntime)))
         assert(sliced.includes('l1.sliceMethod('))
         assert(extra.includes('l1.requireObjectCoercible'))
-        assertEq(assertError(over({}, 'export const f = s => s.at(...s)', programRuntime)), 'f: a call of the method at with a spread is not in this slice')
+        const spread = print(assertOk(over({}, 'export const f = s => s.at(...s)', programRuntime)))
+        assert(spread.includes('l1.at('))
+        assert(spread.includes('Containers.item(') || spread.includes('item('))
+        const own = print(assertOk(over({}, 'export const f = () => ({ at: (a, b) => b }).at(1, 2)', programRuntime)))
+        assert(own.includes('l1.call('))
+        assert(own.includes('l1.get('))
+        const mixed = print(assertOk(over({}, 'export const f = o => o.at(1, 2)', programRuntime)))
+        assert(mixed.includes('l1.at('))
+        assert(mixed.includes('l1.call('))
+        const missing = print(assertOk(over({}, 'export const f = o => o.at()', programRuntime)))
+        assert(missing.includes('l1.at('))
+        assert(missing.includes('l1.call('))
         assertEq(assertError(over({}, 'export const f = () => [1, 2].map?.(x => x)', programRuntime)), 'f: the guarded call of map is not in this slice')
     },
 }

@@ -333,7 +333,7 @@ export const proof = {
         assertOk(over({}, 'export const f = s => s.charCodeAt()', programRuntime))
         assertOk(over({}, 'export const f = s => s.at()', programRuntime))
         assertOk(over({}, 'export const f = (s, i) => s.at(i, i)', programRuntime))
-        assertEq(assertError(over({}, 'export const f = s => s.at(...s)', programRuntime)), 'f: a call of the method at with a spread is not in this slice')
+        assertOk(over({}, 'export const f = s => s.at(...s)', programRuntime))
         assertOk(over({}, 'export const f = s => s.at(1n + 2n)', programRuntime))
         assertEq(assertError(over({}, 'export const f = s => s.at(2n ** 2n)', programRuntime)), 'f: ** is not in this slice')
         assertEq(assertError(over({}, 'export const f = () => (2n ** 2n).at(0)', programRuntime)), 'f: ** is not in this slice')
