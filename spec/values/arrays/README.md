@@ -8,21 +8,18 @@ export default [
 ];
 ```
 
-An array may be empty, may hold any value including another array or an
-object, and may end with a **trailing comma**. It has no **holes**: an
-elision, a comma where an element would stand — `[1, , 2]`, `[, 1]` or
-`[,]` — is refused by design at that comma (`array hole`), every array of
-this language holding a value at each of its indexes. The same comma in an
-array pattern skips an element ([destructuring](../../bindings/destructuring/README.md)),
-which is where the grammar reads it.
+An array:
 
-See
-<https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Trailing_commas>.
+- may be empty;
+- may hold any value, another array or an object included;
+- may end with a **trailing comma**
+  ([MDN](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Trailing_commas));
+- has no **holes**: every array holds a value at each of its indexes.
 
 ## Spread
 
-An item may be a **spread**, `...` and any value, at any position and any
-number of times:
+An item may be a **spread**, `...` and any value, at any position and any number
+of times:
 
 ```js
 const a = [1, 2];
@@ -30,29 +27,52 @@ export default [[0, ...a, 3], [...a, ...a], [...'a😀']];
 // [[0, 1, 2, 3], [1, 2, 1, 2], ['a', '😀']]
 ```
 
-The operand is evaluated in its place among the items, left to right, and
-then iterated, each value it yields becoming one item, as JavaScript's
-`SpreadElement` does. An array yields its elements in index order, and a
-string its code points, each a string of its own: `[...'😀']` is one item
-of two code units. Every other value — `null`, `undefined`, a boolean, a
-number, a `bigint`, an object, a function — is not iterable, and the spread
-fails, as JavaScript's `GetIterator` throws its `TypeError` (`a spread of a
-value that is not iterable`): a FunctionalScript object cannot define
-`Symbol.iterator`, so no object is iterable here, and none is in JavaScript
-either. A call's arguments take a spread the same way
-([functions](../../functions/README.md)).
+The operand is evaluated in its place among the items, left to right, and then
+iterated, each value it yields becoming one item, as JavaScript's
+`SpreadElement` does.
 
-The value outputs write the array the spread made, and the graph outputs
-the spread itself: `.js` and `.f.js` write it back, `[0, ...a]`, the EDAG
-keeps its `['...', exp]` item, and `.rs` prints it through `nanvm-lib`'s
-`get_iterator`. A constant spread is not folded, so `[...[1, 2]]` is a
-different graph from `[1, 2]`, as `1 + 1` is from `2`. A spread puts its
-operand's elements in the array and not the operand, so it shares what an
-element shares: `const a = [{}]; export default [[...a], a];` holds the
-object once, a `const` in DataJS and written where each reference reaches
-it in JSON ([Output](../../command-line/output/README.md)), where `const a = [1]` in its place shares
-nothing. An object literal takes a spread too, with a different reading
-([objects](../objects/README.md)).
+| Operand | Yields |
+|---------|--------|
+| an array | its elements, in index order |
+| a string | its code points, each a string of its own: `[...'😀']` is one item of two code units |
+| anything else: `null`, `undefined`, a boolean, a number, a `bigint`, an object, a function | nothing: the spread fails |
+
+The last row is JavaScript's own: its `GetIterator` throws a `TypeError`, here
+`a spread of a value that is not iterable`. A FunctionalScript object cannot
+define `Symbol.iterator`, so no object is iterable here, and none is in
+JavaScript either.
+
+A call's arguments take a spread the same way
+([functions](../../functions/README.md)). An object literal takes a spread too,
+with a different reading ([objects](../objects/README.md#object-spread)).
+
+### Sharing
+
+A spread puts its operand's elements in the array, not the operand, so it shares
+what an element shares:
+
+```js
+const a = [{}];
+export default [[...a], a];
+```
+
+This holds the object once: a `const` in DataJS, and written where each
+reference reaches it in JSON ([output](../../command-line/output/README.md)).
+With `const a = [1]` in its place, it shares nothing.
+
+### Outputs
+
+The value outputs write the array the spread made. The graph outputs write the
+spread itself:
+
+| Output | What it writes |
+|--------|----------------|
+| `.js`, `.f.js` | the spread, `[0, ...a]` |
+| EDAG | its `['...', exp]` item |
+| `.rs` | the spread, through `nanvm-lib`'s `get_iterator` |
+
+A constant spread is not folded, so `[...[1, 2]]` is a different graph from
+`[1, 2]`, as `1 + 1` is from `2`.
 
 ## Examples
 
