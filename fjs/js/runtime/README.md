@@ -83,6 +83,9 @@ Generated Rust calls NaNVM's left-to-right or right-to-left fold.
 `runtime.tryFold(step, complete, source, initial)` traverses an array or expands
 a string into code points. A step returns `[false, nextState]` to advance or
 `[true, result]` to finish immediately. Exhaustion calls `complete(state)` once.
+The stock Rust backend substitutes NaNVM’s native `try_fold_body` for this
+function. It uses the same iterator as spread and consumes strings one code
+point at a time, so an early exit skips the rest of the string.
 
 ## Inside the admitted set
 

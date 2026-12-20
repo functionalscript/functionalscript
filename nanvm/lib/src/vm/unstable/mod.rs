@@ -3,7 +3,7 @@
 mod array;
 mod ref_map;
 
-pub use array::{array_map_body, array_reduce_body, array_reduce_right_body};
+pub use array::{array_map_body, array_reduce_body, array_reduce_right_body, try_fold_body};
 pub use ref_map::{ref_map, ref_map_with_text};
 
 use crate::{
