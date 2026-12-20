@@ -65,7 +65,7 @@ impl BigInt {
     /// Reads one more digit as `self * base + digit`. Both operations
     /// check the size limit because adding the digit can carry into
     /// another word even if the product fits.
-    pub(crate) fn mul_add(self, base: Self, digit: u64) -> Self {
+    pub(crate) fn mul_add(&self, base: &Self, digit: u64) -> Self {
         self * base + Self::from(digit)
     }
 }
@@ -92,8 +92,8 @@ mod tests {
     #[test]
     fn mul_add_checks_its_sum() {
         let ones = pow2(1_048_575) + (pow2(1_048_575) - int(1));
-        assert_eq!(ones.clone().mul_add(int(1), 0), ones);
-        assert_throws(|| ones.mul_add(int(1), 1), error::bigint_too_large());
+        assert_eq!(ones.mul_add(&int(1), 0), ones);
+        assert_throws(|| ones.mul_add(&int(1), 1), error::bigint_too_large());
     }
 
     #[test]
