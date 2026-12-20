@@ -76,10 +76,22 @@ const establish = (available, values) => {
     return available
 }
 
-/** A requested suffix after already completed values. @type {(exp: Exp, required: readonly Exp[], index: number, available: RefMap, selected: readonly (readonly [Exp, boolean])[]) => boolean} */
+/**
+ * A requested suffix after already completed values.
+ *
+ * A shared node is walked again only after a request matched since its last
+ * walk began. The established values grow only with a match, so a walk with
+ * none since repeats the last one step for step: it meets no request, and it
+ * meets no barrier, for the last one met none. That bounds a trial by the
+ * graph's nodes times the requests, not by its paths.
+ *
+ * @type {(exp: Exp, required: readonly Exp[], index: number, available: RefMap, selected: readonly (readonly [Exp, boolean])[]) => boolean}
+ */
 const demandsFrom = (exp, required, index, available, selected) => {
     /** @type {_Work | null} */
     let pending = { first: [exp], tail: null }
+    // each walked node's request index when its last walk began
+    let walked = empty
     while (index < required.length && known(required[Number(index)])(available)) { index += 1 }
     if (index === required.length) { return true }
     while (pending !== null) {
@@ -92,7 +104,8 @@ const demandsFrom = (exp, required, index, available, selected) => {
             available = establish(available, [node])
             while (index < required.length && known(required[Number(index)])(available)) { index += 1 }
             if (index === required.length) { return true }
-        } else if (!known(node)(available) && node instanceof Array) {
+        } else if (!known(node)(available) && node instanceof Array && walked(node)[0] !== index) {
+            walked = walked(node, index)[1]
             pending = prepend(prefix(node, selected), pending)
         }
     }

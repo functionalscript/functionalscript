@@ -55,7 +55,12 @@ const limited = limitAt < 0 ? process.argv : [...process.argv.slice(0, limitAt),
 const outAt = limited.indexOf('--out')
 const out = outAt < 0 ? undefined : limited[outAt + 1]
 if (outAt >= 0 && (out === undefined || out.startsWith('--'))) { throw new Error('--out takes the path of the file to write') }
-const argv = outAt < 0 ? limited : [...limited.slice(0, outAt), ...limited.slice(outAt + 2)]
+const saved = outAt < 0 ? limited : [...limited.slice(0, outAt), ...limited.slice(outAt + 2)]
+// `--trap-reasons`, anywhere among the arguments, makes a debug build: each trap stores its
+// site's code first, and a trap of `init` or of a call reads as `where: reason`
+// (host-contract.md R8). It slows a run (a store before `unreachable` costs V8's cheap trap).
+const reasons = saved.includes('--trap-reasons')
+const argv = saved.filter(a => a !== '--trap-reasons')
 const runtime = { ...base, l1: take('L1', lower(l1Whole, base)(l1.fast, l1.imports)) }
 const file = argv[2] ?? 'fjs/stable.f.js'
 // Keep both original exports live during normalization so dispatch is
@@ -121,7 +126,7 @@ const compileRound = (round, limits, made, halved) => {
     mark('D1', lowered.d1)
     const all = new Map([...made, ...lowered.made])
     const checked = take('check', check(take('lifetime', lifetime(lowered.module))))
-    const w = emit(checked)
+    const w = emit(checked, true, reasons)
     const bytes = Uint8Array.from(write(w))
     mark('emit', [round, bytes.length])
     // An export's body is in its bracket, which the Heap's enter and leave wrap.
@@ -141,13 +146,15 @@ if (out !== undefined) {
 }
 const compiled = new WebAssembly.Module(bytes)
 mark('WebAssembly.Module', WebAssembly.Module.imports(compiled))
-const { exports: api, host } = loadProgram(contractFactory())(compiled)
+const { exports: api, host, trapped } = loadProgram(contractFactory())(compiled)
 mark('instantiate and init', [Object.keys(api), host.imports.memory.buffer.byteLength])
 for (const pair of argv.slice(adapt ? 4 : 3)) {
     const [argument, expected] = JSON.parse(pair)
     const input = host.own(argument)
     const main = /** @type {(x: bigint) => bigint} */ (api.main)
-    const answer = main(input)
+    const answer = (() => {
+        try { return main(input) } catch (e) { throw trapped(e) }
+    })()
     const value = host.take(answer)
     host.drop(answer)
     host.drop(input)
