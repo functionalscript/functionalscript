@@ -542,6 +542,25 @@ export const guarded = {
     exports: ['readJ', 'readK'],
 }
 
+/** A float of `f64`, as a parameter's operand. @type {(v: number) => Term} */
+const f = v => lit(f64, v)
+
+/**
+ * Traps of three sites in two functions, for a debug build's codes
+ * ([trap-text.md](./todo/trap-text.md)): `pick`'s two `not a value`s are
+ * one site, its `two` another, and `never`'s `not a value` a third.
+ *
+ * @type {Module}
+ */
+export const trapSites = {
+    imports: [],
+    functions: [
+        ['pick', fn([['x', f64]], f64, x => if_(eq(x, f(0)), misuse('not a value'), if_(eq(x, f(1)), misuse('not a value'), if_(eq(x, f(2)), trap('two'), x))))],
+        ['never', fn([['x', f64]], f64, x => if_(eq(x, f(0)), misuse('not a value'), x))],
+    ],
+    exports: ['pick', 'never'],
+}
+
 /**
  * Constants, which `init` evaluates in their order, each reading only
  * those before it: the module's own of each word that a global holds, a
