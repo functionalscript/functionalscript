@@ -120,7 +120,7 @@ const bodySizes = w => {
  * @type {(round: number, limits: ReadonlyMap<string, number>, made: ReadonlyMap<string, import('../../../fjs/ir/types.ts').Fn>, halved: ReadonlySet<string>) => Uint8Array<ArrayBuffer>}
  */
 const compileRound = (round, limits, made, halved) => {
-    const lowered = take('lower', lowerMade({}, { ...runtime, d1: {}, inlineLimit: name => limits.get(name) ?? inlineLimit, reuse: name => halved.has(name) ? undefined : made.get(name) })(fast))
+    const lowered = take('lower', lowerMade({}, { ...runtime, inlineLimit: name => limits.get(name) ?? inlineLimit, reuse: name => halved.has(name) ? undefined : made.get(name) })(fast))
     // The program asks for D1 (a lowering has none unless its runtime names it); what D1 decided for its object
     // literals: sites, literals, objects, products, truncations, budget, steps.
     mark('D1', lowered.d1)

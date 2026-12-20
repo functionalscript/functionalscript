@@ -416,8 +416,8 @@ entries until the program ends. The stage-3 binary (built from the stage-1
 bundle) has 2,855 constant roots and ran out after about 1,170 steps; with
 the release its live roots stay at 2,858.
 
-The whole compiler lowers only with D1 (#4746), which the probe asks for;
-without it the lowering refuses a record literal that an array holds
+The whole compiler lowers only with D1 (#4746), which is the lowering's
+default; without it (`d1: false`) the lowering refuses a record literal that an array holds
 (`rust/serializer`'s `stepTask`). Every member function that the compiler
 calls has its L1 body: a missing one is a refusal, never a dynamic call
 that throws when it runs.

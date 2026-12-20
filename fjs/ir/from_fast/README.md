@@ -162,8 +162,8 @@ the object where it stands, once each time it is evaluated; the others are
 what the rules above make of them, which may still make an object (a
 closure's frame, a loop's parameter of `any`). D1 only adds objects. A
 literal that D1 did not see is an object, and so is every literal where
-its solver runs past its budget. `runtime.d1` sets the depth and the
-budget, or is `false` for the rules alone; the lowering answers what D1
+its solver runs past its budget. D1 is on by default; `runtime.d1` sets
+the depth and the budget, or is `false` for the rules alone; the lowering answers what D1
 counted (`lowerMade`'s `d1`). [`identity.f.js`](./identity.f.js) holds
 its witnesses, which the host proof runs as WASM against JavaScript.
 

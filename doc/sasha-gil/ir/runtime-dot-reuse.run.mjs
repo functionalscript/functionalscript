@@ -84,7 +84,7 @@ const fastOf = async file => take('FAST', toFast(take('resolve', await runNodeEf
  * @param {boolean} [debug]
  */
 const compileFast = (fast, debug = false) => {
-    const runtime = { ...base, l1: l1plain, d1: {}, ...(debug ? { debug: true } : {}) }
+    const runtime = { ...base, l1: l1plain, ...(debug ? { debug: true } : {}) }
     const lowered = take('lower', lowerMade({}, runtime)(fast))
     const checked = take('check', check(take('lifetime', lifetime(lowered.module))))
     const bytes = Uint8Array.from(write(emit(checked)))
