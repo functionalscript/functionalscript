@@ -24,9 +24,9 @@ pub fn module() -> Any {
         static FUNCTION_75: StaticFunction = StaticFunction { code: { fn fjs_75(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { (String::from_static(&LITERAL_1).to_any() + String::from_static(&LITERAL_2).to_any().view().dot_index(Index::Number((Any::view_argument(_args, 0) >> f64_any(0x4010000000000000).view()).view().number_value())).end().to_string().to_any()) + String::from_static(&LITERAL_2).to_any().view().dot_index(Index::Number((Any::view_argument(_args, 0) & f64_any(0x402e000000000000).view()).view().number_value())).end().to_string().to_any() } fjs_75 }, length: 1, text: Some(&LITERAL_0) };
         let _b75: Any = Function::from_static(&FUNCTION_75).to_any();
         ({ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }, {
-            let _b1: Any = Function::function_with_text({ fn char_code_at(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::view_argument(_args, 0).known_dot(&member_functions::CHAR_CODE_AT).end_call(|| [Any::argument(_args, 1)]) } char_code_at }, 2, [], Some(String::from_static(&LITERAL_3))).to_any();
+            let _b1: Any = Function::function_with_text({ fn char_code_at(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::view_argument(_args, 0).known_dot(&member_functions::CHAR_CODE_AT).end_call_with(|call| call(Values::new(&[Any::view_argument(_args, 1)]))) } char_code_at }, 2, [], Some(String::from_static(&LITERAL_3))).to_any();
             let _b3: Any = {
-                let _b29493: Any = Function::function_with_text({ fn slice(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::view_argument(_args, 0).known_dot(&member_functions::SLICE).end_call(|| [Any::argument(_args, 1), Any::argument(_args, 2)]) } slice }, 3, [], Some(String::from_static(&LITERAL_4))).to_any();
+                let _b29493: Any = Function::function_with_text({ fn slice(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::view_argument(_args, 0).known_dot(&member_functions::SLICE).end_call_with(|call| call(Values::new(&[Any::view_argument(_args, 1), Any::view_argument(_args, 2)]))) } slice }, 3, [], Some(String::from_static(&LITERAL_4))).to_any();
                 _b1.clone()
             };
             Function::function_with_text({ fn fjs_154(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {

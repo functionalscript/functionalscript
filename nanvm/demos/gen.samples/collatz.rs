@@ -78,7 +78,7 @@ pub fn module() -> Any {
             let _b3426: Any = _b13317.clone();
             let _b13321: Any = {
                 let _b8: ViewAny<'_> = _b3426.view().dot(Index::Element(0));
-                [_b8 + f64_any(0x3ff0000000000000).view(), (_b3426.view().dot(Index::Element(1)) * BigInt::from_static(&LITERAL_13).to_any().view()) + (if ((_b3825.clone().view().known_dot(&member_functions::CHAR_CODE_AT).end_call(|| [_b8 >> f64_any(0x4008000000000000).view()]) >> (f64_any(0x401c000000000000) - (_b8 % f64_any(0x4020000000000000).view()))) & f64_any(0x3ff0000000000000)).view().to_boolean() { BigInt::from_static(&LITERAL_11).to_any() } else { BigInt::from_static(&LITERAL_14).to_any() })].to_array().to_any()
+                [_b8 + f64_any(0x3ff0000000000000).view(), (_b3426.view().dot(Index::Element(1)) * BigInt::from_static(&LITERAL_13).to_any().view()) + (if ((_b3825.clone().view().known_dot(&member_functions::CHAR_CODE_AT).end_call_with(|call| call(Values::new(&[(_b8 >> f64_any(0x4008000000000000).view()).view()]))) >> (f64_any(0x401c000000000000) - (_b8 % f64_any(0x4020000000000000).view()))) & f64_any(0x3ff0000000000000)).view().to_boolean() { BigInt::from_static(&LITERAL_11).to_any() } else { BigInt::from_static(&LITERAL_14).to_any() })].to_array().to_any()
             };
             _b13317 = _b13321;
         }

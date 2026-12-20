@@ -1,7 +1,7 @@
 use super::String;
 use crate::common::sized_index::SizedIndex;
 use crate::vm::{
-    Any, Index, ToAny,
+    Index, ToAny,
     member_access::{indexed_entry, indexed_member_access, indexed_read},
 };
 
@@ -12,7 +12,7 @@ impl String {
     /// `String` (matches JS `str[i]`, *not* `.charAt`, which is a
     /// prototype method and out of scope, same as every other built-in
     /// method), and `"length"` reads the UTF-16 length.
-    pub(crate) fn member_access(&self, key: &Any) -> Option<crate::vm::VAny<'_>> {
+    pub(crate) fn member_access(&self, key: crate::vm::VAny<'_>) -> Option<crate::vm::VAny<'_>> {
         indexed_member_access(self, key, unit)
     }
 
@@ -49,12 +49,12 @@ mod tests {
     fn index_reads_code_unit() {
         let s = string("ab");
         assert_eq!(
-            s.member_access(&1.0.to_any())
+            s.member_access(1.0.to_any().view())
                 .map(crate::vm::ViewAny::to_any),
             Some(string("b").to_any())
         );
         assert_eq!(
-            s.member_access(&String::from_utf8("1").into())
+            s.member_access(String::from_utf8("1").to_any().view())
                 .map(crate::vm::ViewAny::to_any),
             Some(string("b").to_any())
         );
@@ -74,7 +74,7 @@ mod tests {
         let lone_high_surrogate = 0xD800u16;
         let s: String = [lone_high_surrogate].to_string();
         assert_eq!(
-            s.member_access(&0.0.to_any())
+            s.member_access(0.0.to_any().view())
                 .map(crate::vm::ViewAny::to_any),
             Some([lone_high_surrogate].to_string().to_any())
         );

@@ -34,7 +34,11 @@
 //! receiver is consumed by the built-in and handed to nothing. Which
 //! built-ins the table answers is `nanvm/lib/todo/member-functions.md`.
 
-use crate::vm::{Any, Index, ViewAny};
+use crate::vm::{Any, Index, Values, ViewAny};
+
+/// Evaluate a fixed list only after binding the member. Computed argument
+/// owners live through the call inside the closure, including on optional paths.
+type Invoke<'a> = &'a dyn Fn(Values<'_>) -> Any;
 
 pub(crate) mod member;
 mod method;
@@ -70,19 +74,39 @@ impl<K: PropertyKey> PropertyLambda<'_, K> {
     /// `a.b(...args)`. Resolve the member before forcing arguments, but
     /// check callability only after the arguments have been evaluated.
     pub fn end_call(self, runtime: ViewAny<'_>, args: impl FnOnce() -> Any) -> Any {
+        self.end_call_with(runtime, |call| args().with_arguments(call))
+    }
+
+    pub fn end_call_with(
+        self,
+        runtime: ViewAny<'_>,
+        evaluate: impl FnOnce(Invoke<'_>) -> Any,
+    ) -> Any {
         self.0.is_nullish(runtime);
-        self.0.call(runtime, args())
+        evaluate(&|slots| self.0.call(runtime, slots))
     }
 
     /// The call of an intrinsic's helper, `slice(s, a, b)`, which does
     /// not need the runtime.
     pub fn end_call_native(self, args: impl FnOnce() -> Any) -> Any {
-        self.0.call_native(args())
+        self.end_call_native_with(|call| args().with_arguments(call))
+    }
+
+    pub fn end_call_native_with(self, evaluate: impl FnOnce(Invoke<'_>) -> Any) -> Any {
+        evaluate(&|slots| self.0.call_native(slots))
     }
 
     /// `a.b?.(...args)`, opening a region.
     pub fn option_call(self, runtime: ViewAny<'_>, args: impl FnOnce() -> Any) -> OptionLambda {
-        OptionPropertyLambda::open(Some(self.0)).option_call(runtime, args)
+        self.option_call_with(runtime, |call| args().with_arguments(call))
+    }
+
+    pub fn option_call_with(
+        self,
+        runtime: ViewAny<'_>,
+        evaluate: impl FnOnce(Invoke<'_>) -> Any,
+    ) -> OptionLambda {
+        OptionPropertyLambda::open(Some(self.0)).option_call_with(runtime, evaluate)
     }
 }
 
@@ -172,7 +196,15 @@ impl<'a, K: PropertyKey> OptionPropertyLambda<'a, K> {
 
     /// `a?.b(...args)`, the property called on its receiver.
     pub fn call(self, runtime: ViewAny<'_>, args: impl FnOnce() -> Any) -> OptionLambda {
-        self.exit(|m| OptionLambda(m.map(|m| PropertyLambda(m).end_call(runtime, args))))
+        self.call_with(runtime, |call| args().with_arguments(call))
+    }
+
+    pub fn call_with(
+        self,
+        runtime: ViewAny<'_>,
+        evaluate: impl FnOnce(Invoke<'_>) -> Any,
+    ) -> OptionLambda {
+        self.exit(|m| OptionLambda(m.map(|m| PropertyLambda(m).end_call_with(runtime, evaluate))))
     }
 
     pub fn known_dot(self, descriptor: &'static MemberFunction) -> KnownProperty<'static> {
@@ -202,10 +234,18 @@ impl<'a, K: PropertyKey> OptionPropertyLambda<'a, K> {
 
     /// `a?.b?.(...args)`, with a second guard on the callee.
     pub fn option_call(self, runtime: ViewAny<'_>, args: impl FnOnce() -> Any) -> OptionLambda {
+        self.option_call_with(runtime, |call| args().with_arguments(call))
+    }
+
+    pub fn option_call_with(
+        self,
+        runtime: ViewAny<'_>,
+        evaluate: impl FnOnce(Invoke<'_>) -> Any,
+    ) -> OptionLambda {
         self.exit(|m| {
             OptionLambda(
                 m.filter(|m| !m.is_nullish(runtime))
-                    .map(|m| m.call(runtime, args())),
+                    .map(|m| evaluate(&|slots| m.call(runtime, slots))),
             )
         })
     }
@@ -213,9 +253,17 @@ impl<'a, K: PropertyKey> OptionPropertyLambda<'a, K> {
     /// `(a?.b)(...args)`. The parentheses close the region first, so a
     /// skipped chain still evaluates arguments and then calls `undefined`.
     pub fn end_call(self, runtime: ViewAny<'_>, args: impl FnOnce() -> Any) -> Any {
+        self.end_call_with(runtime, |call| args().with_arguments(call))
+    }
+
+    pub fn end_call_with(
+        self,
+        runtime: ViewAny<'_>,
+        evaluate: impl FnOnce(Invoke<'_>) -> Any,
+    ) -> Any {
         self.exit(|m| match m {
-            Some(m) => PropertyLambda(m).end_call(runtime, args),
-            None => Any::undefined().view().call(args()),
+            Some(m) => PropertyLambda(m).end_call_with(runtime, evaluate),
+            None => evaluate(&|slots| ViewAny::undefined().call_args(slots)),
         })
     }
 }
@@ -252,25 +300,37 @@ impl<'a> KnownProperty<'a> {
     }
 
     pub fn call<A: MemberArguments>(self, args: impl FnOnce() -> A) -> OptionLambda {
+        self.call_with(|call| args().with_arguments(call))
+    }
+
+    pub fn call_with(self, evaluate: impl FnOnce(Invoke<'_>) -> Any) -> OptionLambda {
         OptionLambda(self.0.map(|target| {
             let bound = target.bind();
-            args().with_arguments(|slots| bound.call(slots))
+            evaluate(&|slots| bound.call(slots))
         }))
     }
 
     pub fn option_call<A: MemberArguments>(self, args: impl FnOnce() -> A) -> OptionLambda {
+        self.option_call_with(|call| args().with_arguments(call))
+    }
+
+    pub fn option_call_with(self, evaluate: impl FnOnce(Invoke<'_>) -> Any) -> OptionLambda {
         OptionLambda(self.0.and_then(|target| {
             let bound = target.bind();
-            (!bound.is_nullish()).then(|| args().with_arguments(|slots| bound.call(slots)))
+            (!bound.is_nullish()).then(|| evaluate(&|slots| bound.call(slots)))
         }))
     }
 
     pub fn end_call<A: MemberArguments>(self, args: impl FnOnce() -> A) -> Any {
+        self.end_call_with(|call| args().with_arguments(call))
+    }
+
+    pub fn end_call_with(self, evaluate: impl FnOnce(Invoke<'_>) -> Any) -> Any {
         let bound = self
             .0
             .as_ref()
             .map_or(Bound::Property(crate::vm::view::UNDEFINED), Target::bind);
-        args().with_arguments(|slots| bound.call(slots))
+        evaluate(&|slots| bound.call(slots))
     }
 }
 

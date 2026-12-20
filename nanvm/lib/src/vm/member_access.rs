@@ -56,7 +56,7 @@ pub(crate) fn is_length(key: &String) -> bool {
 /// `array[array.length]` collide with `array["length"]`.
 pub(crate) fn indexed_member_access<'a, T: SizedIndex<u32>>(
     container: &'a T,
-    key: &Any,
+    key: crate::vm::VAny<'_>,
     read: impl FnOnce(&'a T, u32) -> crate::vm::VAny<'a>,
 ) -> Option<crate::vm::VAny<'a>> {
     let length = container.length();
@@ -240,21 +240,26 @@ mod tests {
         let check = |key: Index, value: Any| {
             assert_eq!(
                 array.member_index(key).map(crate::vm::ViewAny::to_any),
-                array.member_access(&value).map(crate::vm::ViewAny::to_any)
+                array
+                    .member_access(value.view())
+                    .map(crate::vm::ViewAny::to_any)
             );
             assert_eq!(
                 text.member_index(key).map(crate::vm::ViewAny::to_any),
-                text.member_access(&value).map(crate::vm::ViewAny::to_any)
+                text.member_access(value.view())
+                    .map(crate::vm::ViewAny::to_any)
             );
             assert_eq!(
                 function.member_index(key).map(crate::vm::ViewAny::to_any),
                 function
-                    .member_access(&value)
+                    .member_access(value.view())
                     .map(crate::vm::ViewAny::to_any)
             );
             assert_eq!(
                 object.member_index(key).map(crate::vm::ViewAny::to_any),
-                object.member_access(&value).map(crate::vm::ViewAny::to_any)
+                object
+                    .member_access(value.view())
+                    .map(crate::vm::ViewAny::to_any)
             );
         };
         for name in [&known_strings::ZERO, &LEADING_ZERO, &known_strings::LENGTH] {
@@ -301,8 +306,10 @@ mod tests {
             .to_array();
         check(
             &|key| {
-                indexed_member_access(&array, &key, |_, i| crate::vm::ViewAny::unowned(element(i)))
-                    .map(crate::vm::ViewAny::to_any)
+                indexed_member_access(&array, key.view(), |_, i| {
+                    crate::vm::ViewAny::unowned(element(i))
+                })
+                .map(crate::vm::ViewAny::to_any)
             },
             &|key| {
                 indexed_entry(&array, &String::from_utf8(key), |_, i| {
@@ -314,7 +321,7 @@ mod tests {
         let string: String = String::from_utf8("abc");
         check(
             &|key| {
-                indexed_member_access(&string, &key, |_, i| {
+                indexed_member_access(&string, key.view(), |_, i| {
                     crate::vm::ViewAny::unowned(element(i))
                 })
                 .map(crate::vm::ViewAny::to_any)
