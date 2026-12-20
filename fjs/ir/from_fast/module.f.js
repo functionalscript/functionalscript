@@ -896,19 +896,21 @@ const inlinedCallback = (lowerValue, s, name, f, o, held, slow) => {
     return mapOk(/** @type {(y: Term) => Term} */ (y => match(o, [[['array'], a, arm], [null, other, y]])))(r)
 }
 
-/** The methods that L1 has an operation for, each called with one argument: `o.name(x)` is `l1.name(o, x)`. @type {readonly string[]} */
+/** The methods that L1 has an operation for, each of the receiver and one argument: `o.name(x)` is `l1.name(o, x)`. @type {readonly string[]} */
 const methods = ['charCodeAt', 'at', 'every', 'filter']
 
 /**
- * A call `o.name(x)` of a method in {@link methods}, in a program that
- * links L1: L1's operation `name` of the receiver and the argument, each
+ * A call `o.name(...)` of a method in {@link methods}, in a program that
+ * links L1: L1's operation `name` of the receiver and one argument, each
  * boxed as `any`, which calls the receiver's own member where it has no
- * body for its kind. JavaScript reads `o.name`, which throws for
- * `undefined` and `null`, before it reads `x`, so a receiver that may be
- * one passes L1's `requireObjectCoercible` first where `x` is no literal,
- * binding or arrow function, which make nothing that can throw. A
- * receiver that is no value of `any`, a record say, reads and calls its
- * member as any other callee does.
+ * body for its kind. A missing argument is `undefined`. Extra arguments
+ * are evaluated left to right and then dropped. JavaScript reads
+ * `o.name`, which throws for `undefined` and `null`, before it reads the
+ * arguments, so a receiver that may be one passes L1's
+ * `requireObjectCoercible` first where an argument is no literal, binding
+ * or arrow function, which make nothing that can throw. A receiver that
+ * is no value of `any`, a record say, reads and calls its member as any
+ * other callee does.
  *
  * @type {(lowerValue: _LowerValue, scope: _Scope, receiver: Value, name: string, items: readonly Item<Value>[]) => Result<Term, string>}
  */
@@ -932,17 +934,24 @@ const methodCall = (lowerValue, scope, receiver, name, items) => {
             const apply = (u, y) => mapOk(/** @type {(a: Term) => Term} */ (a => call('self', member, [y, a])))(spreadArray(lowerValue, u, items, 'an argument of a member function'))
             return pureArgs || !held.some(k => k === 'undefined' || k === 'null') ? apply(s, o) : pure(s, call('self', 'l1.requireObjectCoercible', [o]), apply)
         }
-        const [v] = items
-        if (items.length !== 1 || isSpread(v)) { return refuse(s)(`a call of the method ${name} with other than one argument is not in this slice`) }
-        const quiet = !(v instanceof Array) || v[0] === 'ref' || v[0] === 'function' || !held.some(k => k === 'undefined' || k === 'null')
-        /** The argument, boxed, where `y` stands for the receiver. @type {(s: _Scope, y: Term) => Result<Term, string>} */
-        const then = (u, y) => settled(lowerValue, u, [v], (w, [a]) => {
-            const at = typeOf(w.ir)(a)
-            if (at[0] === 'error') { return at }
-            const b = asAny(at[1], a)
-            return b === null ? refuse(w)(`the argument of the method ${name} is ${show(at[1])}`) : ok(call('self', `l1.${name}`, [y, b]))
-        })
-        const f = v instanceof Array && v[0] === 'function' ? v[1] : null
+        const given = items.flatMap(item => isSpread(item) ? [] : [item])
+        if (given.length !== items.length) { return refuse(s)(`a call of the method ${name} with a spread is not in this slice`) }
+        const [v, ...rest] = given
+        const quiet = given.every(item => !(item instanceof Array) || item[0] === 'ref' || item[0] === 'function') || !held.some(k => k === 'undefined' || k === 'null')
+        /** The argument, boxed, extras evaluated and dropped, where `y` stands for the receiver. @type {(s: _Scope, y: Term) => Result<Term, string>} */
+        const then = (u, y) => {
+            /** @type {(w: _Scope, b: Term) => Result<Term, string>} */
+            const done = (w, b) => rest.length === 0 ? ok(call('self', `l1.${name}`, [y, b]))
+                : settled(lowerValue, w, rest, z => ok(call('self', `l1.${name}`, [y, b])))
+            if (v === undefined) { return done(u, constant('Any', 'undefined')) }
+            return settled(lowerValue, u, [v], (w, [a]) => {
+                const at = typeOf(w.ir)(a)
+                if (at[0] === 'error') { return at }
+                const b = asAny(at[1], a)
+                return b === null ? refuse(w)(`the argument of the method ${name} is ${show(at[1])}`) : done(w, b)
+            })
+        }
+        const f = rest.length === 0 && v instanceof Array && v[0] === 'function' ? v[1] : null
         if (f !== null && (name === 'every' || name === 'filter') && f.rest === null && f.self === null && f.parameters.length <= 3 && isAny(t[1]) && held.includes('array')) {
             const inlined = inlinedCallback(lowerValue, s, name, f, o, held, then)
             if (inlined !== null) { return inlined }
