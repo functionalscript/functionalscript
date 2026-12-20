@@ -23,6 +23,7 @@ import { parse } from '../../compiler/transpiler/module.f.js'
 import { toFast } from '../../edag/to_fast/module.f.js'
 import { any, array, container } from '../l0/module.f.js'
 import { bool, f64, i, int, only, signature, u } from '../module.f.js'
+import { bundle } from './bundle/module.f.js'
 import { caseIgnorable, cased, lowerRuns, lowerSpecialMaps, lowerSpecialPoints, upperRuns, upperSpecialMaps, upperSpecialPoints } from '../../wasm/runtime/l1/case/gen.module.f.js'
 
 /**
@@ -45,6 +46,24 @@ export const sourceOf = text => {
 
 /** The runtime that L1 is lowered over: the specifiers by which it imports the L0 view and its native rows. */
 export const runtime = { l0: '../l0/module.f.js', native: './native/module.f.js' }
+
+/** The specifier by which L1 imports its error table. */
+const errorsSpecifier = /** @type {const} */ ('./error/module.f.js')
+
+/** The specifier by which L1 imports its case tables. */
+const tablesSpecifier = /** @type {const} */ ('./case/gen.module.f.js')
+
+/**
+ * The normalized FAST of [L1](../../wasm/runtime/l1/module.f.js) and its
+ * imports, as {@link sourceOf} answers for one file: its submodules linked
+ * into one module by [`bundle`](./bundle/module.f.js), over the L0 view,
+ * the native rows, the error table and the case tables, which stay its
+ * imports. `read` answers the text of a file by its path relative to L1's
+ * directory, `null` where there is none.
+ *
+ * @type {(read: (path: string) => string | null) => Result<{ readonly fast: Block, readonly imports: readonly AstImport[] }, string>}
+ */
+export const l1Source = read => bundle(read, 'module.f.js', [runtime.l0, runtime.native, errorsSpecifier, tablesSpecifier])
 
 /** The runtime that `strings.f.js` is lowered over: the specifiers by which a module of this directory imports the L0 view and L1's native rows. */
 export const stringsRuntime = { l0: '../../wasm/runtime/l0/module.f.js', native: '../../wasm/runtime/l1/native/module.f.js' }
@@ -70,7 +89,7 @@ export const caseTables = /** @type {const} */ ([
  *
  * @type {(table: readonly (readonly [string, string])[]) => { readonly l0: string, readonly native: string, readonly errors: { readonly specifier: string, readonly table: readonly (readonly [string, string])[] }, readonly tables: { readonly specifier: string, readonly table: _Tables } }}
  */
-export const l1Runtime = table => ({ ...runtime, errors: { specifier: './error/module.f.js', table }, tables: { specifier: './case/gen.module.f.js', table: caseTables } })
+export const l1Runtime = table => ({ ...runtime, errors: { specifier: errorsSpecifier, table }, tables: { specifier: tablesSpecifier, table: caseTables } })
 
 /**
  * The runtime that `throws.f.js` is lowered over: that of `strings.f.js`,

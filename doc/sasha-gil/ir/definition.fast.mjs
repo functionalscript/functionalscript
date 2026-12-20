@@ -17,10 +17,11 @@ import { parse } from '../../../fjs/compiler/transpiler/module.f.js'
 import { tryUnresolved } from '../../../fjs/compiler/edag/module.f.js'
 import { checked, identityAnalysis } from '../../../fjs/edag/analysis/module.f.js'
 import { fromAnalysis } from '../../../fjs/edag/to_fast/module.f.js'
+import { readL1 } from '../../../fjs/ir/from_fast/bundle/module.mjs'
 
 const isFile = arg => arg.endsWith('.js') || arg.endsWith('.mjs')
 const args = process.argv.slice(2)
-const file = args.find(isFile) ?? new URL('../../../fjs/wasm/runtime/l1/module.f.js', import.meta.url)
+const file = args.find(isFile)
 const which = args.find(arg => !isFile(arg))
 
 /** A step of the compiler's pipeline answers `['ok', value]` or `['error', reason]`. */
@@ -28,9 +29,13 @@ const ok = (step, result) => {
     if (result[0] === 'error') { console.error(`${step}: ${JSON.stringify(result[1])}`); process.exit(1) }
     return result[1]
 }
-const ast = ok('parse', parse('')(readFileSync(file, 'utf8')))
-const edag = ok('lower', tryUnresolved(ast)).edag
-const fast = fromAnalysis(ok('check', checked(ok('analysis', identityAnalysis(edag)))))
+/** The FAST of one file; of L1, which is split into files, as the lowering reads it, its files linked into one module. */
+const fastOf = path => {
+    const ast = ok('parse', parse('')(readFileSync(path, 'utf8')))
+    const edag = ok('lower', tryUnresolved(ast)).edag
+    return fromAnalysis(ok('check', checked(ok('analysis', identityAnalysis(edag)))))
+}
+const fast = file === undefined ? ok('L1', readL1()).fast : fastOf(file)
 
 const text = x => JSON.stringify(x, (_, y) => typeof y === 'bigint' ? `${y}n` : y === undefined ? null : y)
 /** JSON that breaks a line only where it is longer than `width`. */

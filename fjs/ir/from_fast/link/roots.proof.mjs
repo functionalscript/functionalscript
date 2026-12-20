@@ -24,6 +24,7 @@ import { emit } from '../../wasm/module.f.js'
 import { layoutOf } from '../../wasm/testlib.mjs'
 import { lower } from '../module.f.js'
 import { l1Runtime, l1Whole, sourceOf } from '../testlib.f.js'
+import { readL1 } from '../bundle/module.mjs'
 import { errorTable } from './module.f.js'
 
 const here = (/** @type {string} */ path) => new URL(path, import.meta.url)
@@ -40,7 +41,7 @@ const text = [
 /** The program, lowered over L1 with the debug paged heap, and compiled. */
 const compiled = (() => {
     const errors = assertOk(errorTable(assertOk(sourceOf(readFileSync(here('../../../wasm/runtime/l1/error/module.f.js'), 'utf8'))).fast))
-    const l1Source = assertOk(sourceOf(readFileSync(here('../../../wasm/runtime/l1/module.f.js'), 'utf8')))
+    const l1Source = assertOk(readL1())
     const l1 = assertOk(lower(l1Whole, l1Runtime(errors))(l1Source.fast, l1Source.imports))
     const { fast, imports } = assertOk(sourceOf(text))
     const program = assertOk(lower({}, { ...l1Runtime(errors), l1, paged: true, debug: true })(fast, imports))

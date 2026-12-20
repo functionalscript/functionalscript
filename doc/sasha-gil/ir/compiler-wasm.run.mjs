@@ -7,9 +7,38 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { exitCode } from '../../../fjs/effects/node/module.f.js'
 import { runNodeEffect } from '../../../fjs/effects/node/module.mjs'
-import { contractFactory } from '../../../fjs/ir/host/js/module.mjs'
+import { contractFactory, keepFunction } from '../../../fjs/ir/host/js/module.mjs'
 import { loadProgram } from '../../../fjs/ir/l0/host/load.mjs'
 import { toPosix } from '../../../fjs/path/module.f.js'
+
+/**
+ * The effect `e` of the binary, where each step gives back the step before it: a continuation is kept, so its
+ * results get a scope of their own, and then `release` gives back the step that answered `e`, with what that step
+ * held. The host holds an answer that holds IR functions as long as the scope it was borrowed in, so without this
+ * every effect of the run stays held, one Heap root entry each, until the program ends (stage 3 ran out of the
+ * Heap's 4,029 root entries this way).
+ *
+ * @type {(e: any, release: () => void) => any}
+ */
+const stepped = (e, release) => {
+    if (typeof e === 'function') {
+        return () => {
+            const r = e()
+            release()
+            return r
+        }
+    }
+    const { command, payload, continuation } = e
+    return {
+        command,
+        payload: command === 'all' ? payload.map((/** @type {any} */ x) => stepped(x, () => {})) : payload,
+        continuation: (/** @type {unknown} */ x) => {
+            const kept = keepFunction(continuation)
+            release()
+            return stepped(kept(x), kept.release)
+        },
+    }
+}
 
 const file = process.argv[2]
 if (file === undefined) { throw new Error('usage: node doc/sasha-gil/ir/compiler-wasm.run.mjs FILE ARGS...') }
@@ -35,6 +64,6 @@ const answer = main(input)
 host.drop(input)
 // The answer stays owned: the effect's continuations are borrowed from it.
 const effect = /** @type {ReturnType<import('../../../fjs/effects/node/types.ts').NodeProgram>} */ (host.take(answer))
-const code = await runNodeEffect(effect)
+const code = await runNodeEffect(stepped(effect, () => {}))
 console.error(JSON.stringify({ stage: 'run', ms: performance.now() - loadedAt, code, maxRssKiB: process.resourceUsage().maxRSS }))
 process.exitCode = exitCode(code)

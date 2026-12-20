@@ -31,6 +31,7 @@ import { edges, held, run } from '../../wasm/testlib.mjs'
 import { assertOk } from '../../../asserts/module.f.js'
 import { linkAlone, lower } from '../module.f.js'
 import { l1Runtime, l1Whole, runtime, sourceOf } from '../testlib.f.js'
+import { readL1 } from '../bundle/module.mjs'
 import { readFileSync } from 'node:fs'
 
 /**
@@ -807,7 +808,7 @@ const linkedL1 = (() => {
     let made = null
     return () => {
         if (made === null) {
-            const { fast, imports } = assertOk(sourceOf(readFileSync(new URL('../../../wasm/runtime/l1/module.f.js', import.meta.url), 'utf8')))
+            const { fast, imports } = assertOk(readL1())
             made = assertOk(lower(l1Whole, l1Runtime(Object.entries(error)))(fast, imports))
         }
         return made
