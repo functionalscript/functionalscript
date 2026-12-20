@@ -13,6 +13,17 @@ the Rust and the WebAssembly that Rust builds to. Its Run button calls the
 default export with `1` and `2`, as JavaScript and as WebAssembly, and shows
 what each call returned or threw.
 
+### What Is Refused
+
+- **Exporting `then`** is refused whatever its value (`reserved export name then`),
+  and nowhere else is the name reserved ([exporting `then` is refused](../dev/then/README.md)).
+- **A module with no export**, unless it ends in `throw`, is refused
+  (`module exports nothing`) ([no export](../dev/no-export/README.md)). A module
+  whose only exports bind no name is refused at its last `export`
+  ([an export that binds nothing](../dev/empty-pattern-export/README.md)).
+- **An export after `export default`**
+  ([export after default](../dev/export-after-default/README.md)).
+
 ### Links
 
 Export-list options are tracked separately in [export-lists](../../todo/export-lists.md).
