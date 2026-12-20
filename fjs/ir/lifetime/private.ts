@@ -24,12 +24,13 @@ export type _Local =
 export type _Mode = 'take' | 'read'
 
 /**
- * What a label names: the function's `return`; a block, with how its
+ * What a label names: the function's `return`, with how its caller takes
+ * its value (a function that lends answers a borrow); a block, with how its
  * context takes its value; or a loop, with how a repeat gives each of its
  * parameters.
  */
 export type _Target =
-    | readonly ['return']
+    | readonly ['return', mode: _Mode]
     | readonly ['block', mode: _Mode]
     | readonly ['loop', modes: readonly _Mode[]]
 

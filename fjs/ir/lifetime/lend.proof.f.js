@@ -10,7 +10,7 @@
 import { assertEq, assertError, assertOk } from '../../asserts/module.f.js'
 import { check } from '../check/module.f.js'
 import { any, l0, memory } from '../l0/module.f.js'
-import { bool, call, constant, fn, get, if_, lends, let_, lit, match, only, own, seal, sealed, slot, trap, u, unseal } from '../module.f.js'
+import { bool, call, constant, fn, get, if_, lends, let_, lit, match, only, own, return_, seal, sealed, slot, trap, u, unseal } from '../module.f.js'
 import { print } from '../print/module.f.js'
 import { counting, token } from '../testlib.f.js'
 import { lifetime } from './module.f.js'
@@ -174,5 +174,11 @@ export const proof = {
     lender: () => {
         const r = assertOk(lifetime(module_(abc, u(31), lit(u(31), 0n))))
         assertEq(print({ imports: [], functions: r.functions.filter(([k]) => k === 'pick'), exports: [] }), 'fn pick(s: any.only(string)) -> any.only(string) =\n    s\n')
+    },
+    /** A `br` to `return` in a function that lends gives a borrow, as the body's value does. */
+    returned: () => {
+        const r = assertOk(lifetime({ imports: l0, functions: [['f', lends(fn([['s', string]], string, s => return_(s)))]], exports: ['f'] }))
+        assertOk(check(r))
+        assertEq(print({ imports: [], functions: r.functions, exports: [] }), 'fn f(s: any.only(string)) -> any.only(string) =\n    return s\n')
     },
 }

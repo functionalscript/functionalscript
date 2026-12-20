@@ -616,7 +616,7 @@ const brStep = (go, env, label, value, owned, n) => {
     const [, , target] = env.frames[Number(k)]
     const next = target[0] === 'loop' ? repeatOf(value) : []
     /** @type {readonly (readonly [Typed, _Mode])[]} */
-    const items = target[0] === 'loop' ? next.map(([, x], j) => [x, target[1][Number(j)]]) : [[value, target[0] === 'block' ? target[1] : 'take']]
+    const items = target[0] === 'loop' ? next.map(([, x], j) => [x, target[1][Number(j)]]) : [[value, target[1]]]
     const r = sequence(go, env, items, owned, nothing, n)
     if (r[0] === 'error') { return r }
     const { terms, owned: o, n: n1 } = r[1]
@@ -772,11 +772,14 @@ const lifetimeFn = (functions, imports, own, guarded) => ([fn, { params, result,
         const [k, t] = p
         return [k, t[0] !== 'sealed' || isCopy(defIn(imports, t), t) ? ['plain'] : isOwn(p) ? ['own', t] : ['borrow']]
     })
+    // A function that lends answers a borrow, which its caller copies where it keeps it,
+    // whether its body ends with the value or a `br` to `return` gives it.
+    /** @type {_Mode} */
+    const mode = lends === true ? 'read' : 'take'
     /** @type {_Env} */
-    const env = { fn, functions, imports, own, guarded, taken: [...params.map(([k]) => k), ...bound(body)], locals: fromEntries(locals), frames: [['return', nothing, ['return']]] }
+    const env = { fn, functions, imports, own, guarded, taken: [...params.map(([k]) => k), ...bound(body)], locals: fromEntries(locals), frames: [['return', nothing, ['return', mode]]] }
     const [plain, n] = named(env, body, 0)
-    // A function that lends answers a borrow, which its caller copies where it keeps it.
-    const r = go(env, plain, lends === true ? 'read' : 'take', locals.flatMap(([k, l]) => l[0] === 'own' ? [k] : []), nothing, n)
+    const r = go(env, plain, mode, locals.flatMap(([k, l]) => l[0] === 'own' ? [k] : []), nothing, n)
     if (r[0] === 'error') { return r }
     const { term, owned, n: n1 } = r[1]
     const d = completes(plain) ? after(env, term, owned, n1) : ok([term, n1])
