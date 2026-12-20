@@ -2101,10 +2101,10 @@ export const proof = {
     entriesRun: () => runPrograms(fromEntries(), entryPrograms, ['read', 'has', 'passed', 'asValue']),
     entriesRunDebug: () => runPrograms(fromEntries(true), entryPrograms, ['read', 'has', 'passed', 'asValue']),
     // `charCodeAt` and `slice` bound to L1's bodies, called and read as values, with D1 off and on and with release and debug heaps.
-    intrinsicsRun: () => runPrograms(fromIntrinsics(), intrinsicPrograms, ['code', 'cut', 'cutFrom', 'codes', 'slices', 'own', 'asValue', 'passed']),
-    intrinsicsRunDebug: () => runPrograms(fromIntrinsics(true), intrinsicPrograms, ['code', 'cut', 'cutFrom', 'codes', 'slices', 'own', 'asValue', 'passed']),
-    intrinsicsRunD1: () => runPrograms(fromIntrinsics(false, true), intrinsicPrograms, ['code', 'cut', 'cutFrom', 'codes', 'slices', 'own', 'asValue', 'passed']),
-    intrinsicsRunD1Debug: () => runPrograms(fromIntrinsics(true, true), intrinsicPrograms, ['code', 'cut', 'cutFrom', 'codes', 'slices', 'own', 'asValue', 'passed']),
+    intrinsicsRun: () => runPrograms(fromIntrinsics(), intrinsicPrograms, ['code', 'cut', 'cutFrom', 'codes', 'slices', 'own', 'asValue', 'passed', 'arity']),
+    intrinsicsRunDebug: () => runPrograms(fromIntrinsics(true), intrinsicPrograms, ['code', 'cut', 'cutFrom', 'codes', 'slices', 'own', 'asValue', 'passed', 'arity']),
+    intrinsicsRunD1: () => runPrograms(fromIntrinsics(false, true), intrinsicPrograms, ['code', 'cut', 'cutFrom', 'codes', 'slices', 'own', 'asValue', 'passed', 'arity']),
+    intrinsicsRunD1Debug: () => runPrograms(fromIntrinsics(true, true), intrinsicPrograms, ['code', 'cut', 'cutFrom', 'codes', 'slices', 'own', 'asValue', 'passed', 'arity']),
     // An own record field's guarded call runs where the field is present and skips where it is not.
     optfieldRun: () => runPrograms(fromOptfield(), optfieldPrograms, ['own', 'missing']),
     optfieldRunDebug: () => runPrograms(fromOptfield(true), optfieldPrograms, ['own', 'missing']),

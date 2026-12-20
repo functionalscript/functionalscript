@@ -1322,42 +1322,24 @@ const refMapCode = how => {
 }
 
 /**
- * The rest parameter of lifted code: an array of the items of `args` from
- * `p` on, none where it has no more than `p`, labelled `R`, as its loop
- * pushes each onto a builder of `how`, as the module's other arrays are.
- *
- * @type {(how: ArrayBuilder, args: Term, p: number) => Term}
- */
-const restOf = (how, args, p) => {
-    const length = float(call('Containers', 'length', [args]))
-    const from = lit(f64c, p)
-    const total = if_(lt(from, length), sub(length, from), lit(f64c, 0))
-    return exact(u(31), total, 'R.n', k => loop(
-        'R',
-        [['R.b', how.type, how.begin(k)], ['R.i', f64, lit(f64c, 0)]],
-        if_(
-            lt(get('R.i'), float(k)),
-            exact(u(31), add(get('R.i'), from), 'R.k', j => let_('R.pushed', how.put(get('R.b'), call('Containers', 'item', [args, j])), next('R', [['R.b', get('R.pushed')], ['R.i', add(get('R.i'), lit(f64c, 1))]]))),
-            how.seal(get('R.b'), 'array'),
-        ),
-    ))
-}
-
-/**
  * The lifted code of a helper or a static that a program binds to L1's
  * function `body` of `params`: each parameter an item of `#args`,
  * `undefined` past its length, as a closure's code reads them, `#args`
- * itself for a variadic static, or the first argument and the rest as an
- * array for `slice`, and L1's answer, boxed as `any`; `refMap`'s is
- * {@link refMapCode}. The L1 body is the first of {@link helperBodies}.
+ * itself for a variadic static, or the receiver and exactly `start` and
+ * `end` as an array for `slice`, and L1's answer, boxed as `any`; `refMap`'s
+ * is {@link refMapCode}. The L1 body is the first of {@link helperBodies}.
  *
  * @type {(id: string, body: Signature, how: ArrayBuilder) => Fn}
  */
 const helperCode = (id, body, how) => {
     if (id === 'refMap') { return refMapCode(how) }
     const bound = boundStatics.find(([k]) => k === id)
-    // `sliceMethod` takes the receiver and the rest of the arguments as one array; a variadic static takes every argument as one array.
-    const args = id === 'slice' ? [argOf(0n), restOf(how, get('#args'), 1)]
+    // `sliceMethod` takes the receiver and exactly `start` and `end` as one
+    // array, `undefined` where the call omitted one, as the helper
+    // `(s, start, end) => s.slice(start, end)` calls the method; a variadic
+    // static takes every argument as one array.
+    const args = id === 'slice'
+        ? [argOf(0n), how.seal(how.put(how.put(how.begin(n(2n)), argOf(1n)), argOf(2n)), 'array')]
         : bound?.[3] === true ? [get('#args')]
         : body.params.map((_, j) => argOf(BigInt(j)))
     const name = assertNotNullish(helperBodies(id)[0])
@@ -1551,6 +1533,28 @@ const lowerFn = ({ functions, imports, constants, prepared, closureOf, functionO
     ]
     const body = block(value, { ir: { name, locals: params, result, functions, imports, constants, prepared }, bindings, outer: outside, imported: outside, depth: 0, loops: [], inlining: [], building: [], module, closureOf, framed, outline, represent }, f.body, ['return'])
     return body[0] === 'error' ? body : ok([name, fn(params, result, body[1])])
+}
+
+/**
+ * The rest parameter of lifted code: an array of the items of `args` from
+ * `p` on, none where it has no more than `p`, labelled `R`, as its loop
+ * pushes each onto a builder of `how`, as the module's other arrays are.
+ *
+ * @type {(how: ArrayBuilder, args: Term, p: number) => Term}
+ */
+const restOf = (how, args, p) => {
+    const length = float(call('Containers', 'length', [args]))
+    const from = lit(f64c, p)
+    const total = if_(lt(from, length), sub(length, from), lit(f64c, 0))
+    return exact(u(31), total, 'R.n', k => loop(
+        'R',
+        [['R.b', how.type, how.begin(k)], ['R.i', f64, lit(f64c, 0)]],
+        if_(
+            lt(get('R.i'), float(k)),
+            exact(u(31), add(get('R.i'), from), 'R.k', j => let_('R.pushed', how.put(get('R.b'), call('Containers', 'item', [args, j])), next('R', [['R.b', get('R.pushed')], ['R.i', add(get('R.i'), lit(f64c, 1))]]))),
+            how.seal(get('R.b'), 'array'),
+        ),
+    ))
 }
 
 /**

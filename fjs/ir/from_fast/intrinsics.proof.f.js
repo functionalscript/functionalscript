@@ -7,7 +7,7 @@ import { assert, assertEq, assertError, assertOk, assertStructurallySame } from 
 import { print } from '../print/module.f.js'
 import { programRuntime, standIn } from './stand_in.f.js'
 import { over } from './program.proof.f.js'
-import { asValue, code, codes, cut, cutFrom, own, passed, slices } from './intrinsics.f.js'
+import { arity, asValue, code, codes, cut, cutFrom, own, passed, slices } from './intrinsics.f.js'
 
 /** The text of a program that spells the two helpers as the compiler recognizes them. @type {(body: string) => string} */
 const spelled = body => `const charCodeAt = (s, at) => s.charCodeAt(at)\nconst slice = (s, start, end) => s.slice(start, end)\nexport const f = ${body}\n`
@@ -33,6 +33,7 @@ export const proof = {
         assertEq(values[4], 0x61)
         assertEq(passed('ab')[0], 0x61)
         assertEq(passed('ab')[1], 'b')
+        assertStructurallySame(arity(), [2, 2, 2, 2, 1])
     },
     lowered: () => {
         const called = print(assertOk(over({}, spelled('(s, i) => charCodeAt(s, i)'), programRuntime)))

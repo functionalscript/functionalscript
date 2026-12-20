@@ -64,3 +64,33 @@ const applySlice = (f, s) => f(s, 1)
 
 /** Each helper passed to a function and called there. @type {(s: any) => readonly unknown[]} */
 export const passed = s => [applyCode(charCodeAt, s), applySlice(slice, s)]
+
+/** An own member that answers how many arguments it received. @type {(...xs: readonly unknown[]) => number} */
+const countArgs = (...xs) => xs.length
+
+/** The `slice` helper on a call that may pass a surplus argument. @type {(...xs: readonly unknown[]) => unknown} */
+const sliceAny = /** @type {(...xs: readonly unknown[]) => unknown} */ (/** @type {unknown} */ (slice))
+
+/** The `charCodeAt` helper on a call that may pass a surplus argument. @type {(...xs: readonly unknown[]) => unknown} */
+const codeAny = /** @type {(...xs: readonly unknown[]) => unknown} */ (/** @type {unknown} */ (charCodeAt))
+
+/**
+ * An own `slice` receives exactly `start` and `end`, a missing end
+ * `undefined`, and a surplus caller argument is dropped; the same holds
+ * when the helper is read as a value. An own `charCodeAt` receives exactly
+ * `at`.
+ *
+ * @type {() => readonly unknown[]}
+ */
+export const arity = () => {
+    const sliced = { slice: countArgs }
+    const coded = { charCodeAt: countArgs }
+    const sl = sliceAny
+    return [
+        slice(sliced, 1),
+        sliceAny(sliced, 1, 2, 3),
+        sl(sliced, 1),
+        sl(sliced, 1, 2, 3),
+        codeAny(coded, 0, 9),
+    ]
+}
