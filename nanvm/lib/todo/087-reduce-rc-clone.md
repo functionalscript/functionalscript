@@ -74,6 +74,8 @@ performance claims.
       local: a write of a loop's slot, a slot's initial value, and the
       result read out of a slot
       ([a local that is taken](#a-local-that-is-taken)).
+- [ ] Borrow numeric conversions, arithmetic inputs and computed keys in generated Rust.
+- [ ] Borrow loop snapshots whose uses finish before the slot is written.
 - [ ] A relational operator and a number key borrow their operands.
 - [x] A read of an element or of a property lends the value it finds to a
       reader that only looks at it: a `ViewAny`
