@@ -124,15 +124,16 @@ normalized form:
 - objects and arrays are shared by identity, so two separately written objects
   with equal contents stay two objects.
 
-| Source | DataJS and FunctionalScript | JSON |
-|--------|-----------------------------|------|
-| `const a = { "x": 1 }; const b = [a, a]; export default [b, b, a];` | `const $0={"x":1};const $1=[$0,$0];export default [$1,$1,$0];` | `[[{"x":1},{"x":1}],[{"x":1},{"x":1}],{"x":1}]` |
-| `const s = "str"; export default [s, s];` | the string written twice | the string written twice |
-| `const f = () => 1; export default [f, f];` | `const $0=()=>1;export default [$0,$0];` | |
+| Source | FunctionalScript | DataJS | JSON |
+|--------|------------------|--------|------|
+| `const a = { "x": 1 }; const b = [a, a]; export default [b, b, a];` | `const $0={"x":1};const $1=[$0,$0];export default [$1,$1,$0];` | the same | `[[{"x":1},{"x":1}],[{"x":1},{"x":1}],{"x":1}]` |
+| `const s = "str"; export default [s, s];` | the string written twice | the string written twice | the string written twice |
+| `const f = () => 1; export default [f, f];` | `const $0=()=>1;export default [$0,$0];` | none: no function value | none: no function value |
 
 JSON is a tree, so it writes the node where each reference reaches it. A function
 has identity as an object does ([functions](../../functions/README.md)), so a
-FunctionalScript document shares one the same way.
+FunctionalScript document shares one the same way; DataJS and JSON have no
+function value ([function outputs](../../functions/function-outputs/README.md)).
 
 Not every FunctionalScript document is in normalized form: a module with a named
 export, among others, gives what it computes more names than normalized form does
