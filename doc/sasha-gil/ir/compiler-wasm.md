@@ -408,6 +408,14 @@ root, `INIT_CWD=$PWD/fjs/types/btree` with `compile` and no file prints
 `.f.js: 14 checked` for both `node fjs/fjs.mjs` and the runner. The output
 is identical, the run takes 129 s and peaks at 592 MiB.
 
+The runner gives back each effect step as it goes: it keeps the next
+continuation and releases the step before it. The host holds an answer
+that holds IR functions as long as the scope it was borrowed in, so
+otherwise every effect of the run keeps one of the Heap's 4,029 root
+entries until the program ends. The stage-3 binary (built from the stage-1
+bundle) has 2,855 constant roots and ran out after about 1,170 steps; with
+the release its live roots stay at 2,858.
+
 The whole compiler lowers only with D1 (#4746), which the probe asks for;
 without it the lowering refuses a record literal that an array holds
 (`rust/serializer`'s `stepTask`). Every member function that the compiler
