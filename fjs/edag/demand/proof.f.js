@@ -236,6 +236,26 @@ export const proof = /** @type {const} */ ({
         assertEq(requiredPrefixLength(0, required), required.length)
         assertEq(requiredPrefixLength(required[Number(required.length - 1)], required), required.length - 1)
     },
+    // a trial walks a shared node again only after a request matched: the
+    // chain below has 2^64 paths and 65 nodes
+    sharedNodesAreWalkedOncePerMatch: () => {
+        /** @type {Exp} */
+        const a = ['[]', [['arg', 0]]]
+        /** @type {Exp} */
+        const b = ['[]', [['arg', 1]]]
+        /** @type {Exp} */
+        let chain = ['!', ['arg', 2]]
+        for (let depth = 0; depth < 64; depth += 1) { chain = ['===', chain, chain] }
+        assertEq(demandsInOrder(['[]', [chain, a]], [b]), false)
+        assertEq(demandsInOrder(['[]', [chain, a]], [a]), true)
+        assertEq(requiredPrefixLength(['[]', [chain, a]], [b, a]), 1)
+        // a request met inside a shared node before an earlier request
+        // matched is met when the node is walked again after that match
+        /** @type {Exp} */
+        const shared = ['!', b]
+        assertEq(demandsInOrder(['[]', [shared, a, shared]], [a, b]), true)
+        assertEq(demandsInOrder(['[]', [shared, a]], [a, b]), false)
+    },
     requiredPrefixesUseOnlyCompletedContext: () => {
         /** @type {Exp} */
         const read = ['.', ['arg', 0], 0]

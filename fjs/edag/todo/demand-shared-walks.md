@@ -39,9 +39,9 @@ change for its own note, not part of this fix.
 
 ### Tasks
 
-- [ ] `demandsFrom` records, per walked node, the request index its last
+- [x] `demandsFrom` records, per walked node, the request index its last
       walk began at, and skips a node walked at the current index.
-- [ ] A proof that a deep chain of shared nodes is linear, and that a node
+- [x] A proof that a deep chain of shared nodes is linear, and that a node
       walked again after a match still meets a later request.
 - [ ] Confirm byte-identical linked output: L1 split and flat, and
       `npm start compile` over the tree.
