@@ -82,6 +82,7 @@ import { keySources, value, withFunction } from '../../wasm/runtime/l1/parity/te
 import * as helpers from './helpers.f.js'
 import { errorTable, linkedAnyEntryNames, linkedAnyHostNames, linkedHeapHostNames } from './link/module.f.js'
 import { linkAlone, lower } from './module.f.js'
+import { readL1 } from './bundle/module.mjs'
 import * as sample from './sample.f.js'
 import * as strings from './strings.f.js'
 import * as constants from './constants.f.js'
@@ -126,6 +127,12 @@ const fromText = (url, table, r = null) => {
     return assertOk(lower(table, r)(fast, imports))
 }
 
+/** The module that the lowering makes of L1, read from its files, for the functions that `table` names, over the runtime `r`. @type {(table: Parameters<typeof lower>[0], r: Parameters<typeof lower>[1]) => Module} */
+const lowerL1 = (table, r) => {
+    const { fast, imports } = assertOk(readL1())
+    return assertOk(lower(table, r)(fast, imports))
+}
+
 /**
  * The owned stage of `m`, what the lifetime pass writes; with `alone`, linked first to run on its own, since a module
  * with no L1 builds its containers in the IR heap (S2 of the post-step-7 plan).
@@ -138,7 +145,7 @@ const owned = (m, alone) => assertOk(lifetime(alone ? assertOk(linkAlone()(m)) :
 const lowered = () => fromText(new URL('./sample.f.js', import.meta.url), signatures)
 
 /** The module that the lowering makes of L1's text, over the runtime. @type {() => Module} */
-const fromL1 = () => fromText(new URL('../../wasm/runtime/l1/module.f.js', import.meta.url), l1, runtime)
+const fromL1 = () => lowerL1(l1, runtime)
 
 /** The module that the lowering makes of the helpers' text, over the runtime. @type {() => Module} */
 const fromHelpers = () => fromText(new URL('./helpers.f.js', import.meta.url), helperSignatures, runtime)
@@ -165,34 +172,34 @@ const errors = assertOk(errorTable(assertOk(sourceOf(readFileSync(new URL('../..
 const fromThrows = (alone = false) => owned(fromText(new URL('./throws.f.js', import.meta.url), throwSignatures, throwsRuntime(errors)), alone)
 
 /** The owned stage of the module that the lowering makes of L1's text for the functions that throw its errors, over the runtime and the table. @type {(alone?: boolean) => Module} */
-const fromL1Throws = (alone = false) => owned(fromText(new URL('../../wasm/runtime/l1/module.f.js', import.meta.url), l1Throws, l1Runtime(errors)), alone)
+const fromL1Throws = (alone = false) => owned(lowerL1(l1Throws, l1Runtime(errors)), alone)
 
 /** The owned stage of the module that the lowering makes of the builds' text, over the runtime: what the lifetime pass writes. @type {(alone?: boolean) => Module} */
 const fromBuilds = (alone = false) => owned(fromText(new URL('./builds.f.js', import.meta.url), buildSignatures, stringsRuntime), alone)
 
 /** The owned stage of the module that the lowering makes of L1's `toIterable`, over the runtime and the table. @type {(alone?: boolean) => Module} */
-const fromL1Iterable = (alone = false) => owned(fromText(new URL('../../wasm/runtime/l1/module.f.js', import.meta.url), l1Iterable, l1Runtime(errors)), alone)
+const fromL1Iterable = (alone = false) => owned(lowerL1(l1Iterable, l1Runtime(errors)), alone)
 
 /** The owned stage of the module that the lowering makes of the objects' text, over the runtime. @type {(alone?: boolean) => Module} */
 const fromObjects = (alone = false) => owned(fromText(new URL('./objects.f.js', import.meta.url), objectSignatures, stringsRuntime), alone)
 
 /** The owned stage of the module that the lowering makes of L1's builders, over the runtime and the table. @type {(alone?: boolean) => Module} */
-const fromL1Builders = (alone = false) => owned(fromText(new URL('../../wasm/runtime/l1/module.f.js', import.meta.url), l1Builders, l1Runtime(errors)), alone)
+const fromL1Builders = (alone = false) => owned(lowerL1(l1Builders, l1Runtime(errors)), alone)
 
 /** The owned stage of L1's coercions and `call`, over the runtime and the table. @type {(alone?: boolean) => Module} */
-const fromL1Coerce = (alone = false) => owned(fromText(new URL('../../wasm/runtime/l1/module.f.js', import.meta.url), l1Coerce, l1Runtime(errors)), alone)
+const fromL1Coerce = (alone = false) => owned(lowerL1(l1Coerce, l1Runtime(errors)), alone)
 
 /** The owned stage of L1's `get`, over the runtime and the table. @type {(alone?: boolean) => Module} */
-const fromL1Get = (alone = false) => owned(fromText(new URL('../../wasm/runtime/l1/module.f.js', import.meta.url), l1Get, l1Runtime(errors)), alone)
+const fromL1Get = (alone = false) => owned(lowerL1(l1Get, l1Runtime(errors)), alone)
 
 /** The owned stage of L1's arithmetic and relational operators, over the runtime and the table. @type {(alone?: boolean) => Module} */
-const fromL1Arith = (alone = false) => owned(fromText(new URL('../../wasm/runtime/l1/module.f.js', import.meta.url), l1Arith, l1Runtime(errors)), alone)
+const fromL1Arith = (alone = false) => owned(lowerL1(l1Arith, l1Runtime(errors)), alone)
 
 /** The owned stage of every export of L1, over the runtime and the table. @type {(alone?: boolean) => Module} */
-const fromL1Whole = (alone = false) => owned(fromText(new URL('../../wasm/runtime/l1/module.f.js', import.meta.url), l1Whole, l1Runtime(errors)), alone)
+const fromL1Whole = (alone = false) => owned(lowerL1(l1Whole, l1Runtime(errors)), alone)
 
 /** The plain stage of every export of L1, which a program links. @type {() => Module} */
-const plainL1 = () => fromText(new URL('../../wasm/runtime/l1/module.f.js', import.meta.url), l1Whole, l1Runtime(errors))
+const plainL1 = () => lowerL1(l1Whole, l1Runtime(errors))
 
 /** The owned stage of the programs, which no table types, with the bodies of L1 that they reach linked in. @type {(debug?: boolean) => Module} */
 const fromPrograms = (debug = false) => assertOk(lifetime(fromText(new URL('./programs.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
@@ -665,7 +672,7 @@ export const proof = {
         "    fn object_push(own b: any.only(object), own k: any.only(string), own v: any) -> any.only(object) may fail",
         "    fn object_seal(own b: any.only(object)) -> any.only(object)",
         "",
-        "const #c0: any.only(array) =",
+        "const #c1: any.only(array) =",
         "    Arrays.array_seal(Arrays.array_push(Arrays.array_push(Arrays.array_push(Arrays.array_push(Arrays.array_push(Arrays.array_push(Arrays.array_push(Arrays.array_push(Arrays.array_push(Arrays.array_begin(9), \"undefined\"), \"object\"), \"boolean\"), \"number\"), \"string\"), \"bigint\"), \"object\"), \"object\"), \"function\"))",
         "",
         "fn strictEquals(a: any, b: any) -> bool =",
@@ -968,7 +975,7 @@ export const proof = {
         "    let array.index = trunc_sat(u(31), #0)",
         "    if eq(float(array.index), #0)",
         "    then",
-        "        if lt(array.index, Containers.length(self.#c0)) then Containers.item(self.#c0, array.index) else Any.undefined",
+        "        if lt(array.index, Containers.length(self.#c1)) then Containers.item(self.#c1, array.index) else Any.undefined",
         "    else",
         "        Any.undefined",
         "",

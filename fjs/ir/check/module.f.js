@@ -2074,7 +2074,7 @@ const checkStage = (m, owned) => {
     if (why !== null) { return error(why) }
     if (missing !== undefined) { return error(`no function ${missing} to export`) }
     if (again !== undefined) { return error(`${again} is exported twice`) }
-    if (names.includes('init')) { return error('init is the function that evaluates the constants, so no function has that name') }
+    if (names.includes('init') || names.includes('trap_reason')) { return error('init and trap_reason are the module\'s own exports, so no function has either name') }
     if (constant !== undefined) { return error(`two constants are named ${constant}`) }
     if (typeof kept === 'string') { return error(kept) }
     const typed = okList(m.functions.map(checkFn(functions, imports, constants, own, owned)))

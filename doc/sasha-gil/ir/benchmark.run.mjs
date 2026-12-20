@@ -24,6 +24,7 @@ import { check } from '../../../fjs/ir/check/module.f.js'
 import { lower } from '../../../fjs/ir/from_fast/module.f.js'
 import { errorTable } from '../../../fjs/ir/from_fast/link/module.f.js'
 import { l1Runtime, l1Whole, sourceOf } from '../../../fjs/ir/from_fast/testlib.f.js'
+import { readL1 } from '../../../fjs/ir/from_fast/bundle/module.mjs'
 import { lifetime } from '../../../fjs/ir/lifetime/module.f.js'
 import { jsTestHost } from '../../../fjs/ir/host/js/test/module.mjs'
 import { loadAdmitting } from '../../../fjs/ir/l0/host/load.mjs'
@@ -48,10 +49,10 @@ const compile = m => {
     return new WebAssembly.Module(new Uint8Array(write(emit(checked))))
 }
 
-const l1Text = here('../../../fjs/wasm/runtime/l1/module.f.js')
+const l1 = assertOk(readL1())
 const errors = assertOk(errorTable(assertOk(sourceOf(readFileSync(here('../../../fjs/wasm/runtime/l1/error/module.f.js'), 'utf8'))).fast))
 // The paged heap is the default (H4e); `arena` anywhere in the arguments links the release arena instead
-const runtime = /** @type {const} */ ({ ...l1Runtime(errors), l1: fromText(l1Text, l1Whole, l1Runtime(errors)), paged: !process.argv.includes('arena') })
+const runtime = /** @type {const} */ ({ ...l1Runtime(errors), l1: assertOk(lower(l1Whole, l1Runtime(errors))(l1.fast, l1.imports)), paged: !process.argv.includes('arena') })
 const untyped = compile(assertOk(lifetime(fromText(here('../../../fjs/ir/benchmark/programs.f.js'), {}, runtime))))
 const plain = compile(fromText(here('./benchmark.typed.mjs'), { sumTo: signature([['n', f64]], f64), fib: signature([['n', f64]], f64) }, null))
 

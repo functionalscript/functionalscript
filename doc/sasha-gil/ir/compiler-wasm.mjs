@@ -7,6 +7,7 @@ import { toFast } from '../../../fjs/edag/to_fast/module.f.js'
 import { lower, lowerMade } from '../../../fjs/ir/from_fast/module.f.js'
 import { l1Runtime, l1Whole, sourceOf } from '../../../fjs/ir/from_fast/testlib.f.js'
 import { errorTable } from '../../../fjs/ir/from_fast/link/module.f.js'
+import { readL1 } from '../../../fjs/ir/from_fast/bundle/module.mjs'
 import { lifetime } from '../../../fjs/ir/lifetime/module.f.js'
 import { check } from '../../../fjs/ir/check/module.f.js'
 import { emit } from '../../../fjs/ir/wasm/module.f.js'
@@ -36,7 +37,7 @@ function take(stage, result) {
 /** @param {string} name */
 const source = name => take(name, sourceOf(readFileSync(name, 'utf8')))
 const errors = take('errors', errorTable(source('fjs/wasm/runtime/l1/error/module.f.js').fast))
-const l1 = source('fjs/wasm/runtime/l1/module.f.js')
+const l1 = take('L1 source', readL1())
 const base = l1Runtime(errors)
 // Inlining is bounded: a call of a helper of the module whose body inlined has more nodes
 // than the function's limit is a call of the helper's own IR function. Each function starts

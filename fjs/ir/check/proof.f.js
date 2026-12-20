@@ -119,7 +119,9 @@ export const proof = {
         assertEq(why(withConstants([['k', { type: never, value: trap('no') }]])), 'k: a constant of never holds no value')
         assertEq(why(withConstants([['k', { type: product([['a', f64]]), value: make([['a', one_]]) }]])), 'k: { a: f64 } is not in this slice')
         assertEq(why(withConstants([['k', { type: f64, value: one_ }], ['k', { type: f64, value: one_ }]])), 'two constants are named k')
-        assertEq(why(withConstants([], [['init', fn([], f64, one_)]])), 'init is the function that evaluates the constants, so no function has that name')
+        // `init` evaluates the constants, and a debug build exports the global `trap_reason` (host-contract.md R8).
+        assertEq(why(withConstants([], [['init', fn([], f64, one_)]])), 'init and trap_reason are the module\'s own exports, so no function has either name')
+        assertEq(why(withConstants([], [['trap_reason', fn([], f64, one_)]])), 'init and trap_reason are the module\'s own exports, so no function has either name')
         // The loader makes the table of code, and the module exports none, so a function may be exported as `table`.
         assertOk(check({ imports: [], functions: [['table', fn([], f64, one_)]], exports: ['table'] }))
         // An interface names each of its constants once, each of a type that a global holds.

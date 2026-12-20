@@ -225,9 +225,11 @@ export type Counting = {
      * of a host function whose arguments are an array of the IR heap reads
      * them through `any.length` and Any's value readers (no-Rust 7b1, 7c1).
      * Answers whether the instance exports them; a host left unbound
-     * refuses such a call.
+     * refuses such a call. `trapped`, which the loader gives, is what a trap
+     * of the instance reads as: a debug build's names its site
+     * ([host-contract.md R8](../../../../doc/sasha-gil/ir/host-contract.md#5-rules)).
      */
-    readonly bind?: (exports: WebAssembly.Exports) => boolean
+    readonly bind?: (exports: WebAssembly.Exports, trapped?: (e: unknown) => unknown) => boolean
     /**
      * Admits each first box of a long string or a long bigint into the IR
      * heap, as `own` makes one, once the bound program's `init` ran, and
@@ -367,4 +369,16 @@ export type IrFunctions = {
      */
     readonly reached: (b: bigint) => readonly HostReference[]
     readonly pin: (references: readonly HostReference[], by: 1 | -1) => void
+}
+
+/**
+ * A module that the [loader](./load.mjs) loaded: its exports, its host,
+ * and what a trap of it reads as, which a caller passes what its own call
+ * of an export threw through: in a debug build, its site's text
+ * ([host-contract.md R8](../../../../doc/sasha-gil/ir/host-contract.md#5-rules)).
+ */
+export type Loaded<H> = {
+    readonly exports: WebAssembly.Exports
+    readonly host: H
+    readonly trapped: (e: unknown) => unknown
 }

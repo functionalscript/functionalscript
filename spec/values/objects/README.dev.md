@@ -20,3 +20,44 @@ The rule that a module cannot read `o.__proto__`, and that there are no prototyp
 ### Approval
 
 `sergey-shandar` approved the design in [#2828](https://github.com/functionalscript/functionalscript/pull/2828#issuecomment-6111260970), as [DESIGN.md §12](../../../doc/DESIGN.md#new-language-features-start-with-a-todo) requires.
+
+### What Is Refused
+
+**Shorthand.** The shorthand's name is resolved and refused as any reference is:
+
+| Source | Why |
+|--------|-----|
+| `{ b }`, with nothing binding `b` | an unbound reference |
+| `{ typeof }` | a reserved word |
+| `{ NaN }` | `NaN`, `Infinity` and `undefined` denote a value and name no binding |
+| `{ "a" }`, `{ ["a"] }` | the key alone is no reference |
+
+**Members holding `undefined`.** A `.json` output refuses `{ x: undefined }`
+rather than drop the member the way `JSON.stringify` does
+([output](../../command-line/output/README.md)).
+
+**The `__proto__` key.** The two keyed spellings that set a prototype in
+JavaScript are valid JavaScript and refused by design, with
+`__proto__ requires the computed key form`:
+
+```js
+export default { __proto__: 1 };    // error
+export default { "__proto__": 1 };  // error
+export default { ["__proto__"]: 1 }; // ok
+```
+
+The bracketed form is the workaround: it is how a module holds a property
+actually named `__proto__`. FunctionalScript has no prototype chains at run time,
+so a spelling whose only meaning is "assign a prototype" has no meaning to give.
+Rejecting it is the whitelist principle rather than a special case, and it keeps
+principle 2: a module means on the FunctionalScript VM what it means on any other
+JavaScript engine.
+
+The module parser refuses the spelling rather than give a module a value no
+JavaScript engine would give it. The identifier spelling is not a key in either
+language: no JSON document contains one, so `{ __proto__: 1 }` is an error
+whatever the input file is called.
+
+A value may still carry a `__proto__` property; what a module cannot do is *read*
+it with `o.__proto__`, which [property access](../../property-access/README.md)
+refuses.

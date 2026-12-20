@@ -1,7 +1,7 @@
 ## Separate IR composition from runtime and target policy
 
 **Priority:** P4
-**Status:** wip — W4 proposal and scratch results available for review
+**Status:** wip — W4 executable code-table witness
 
 ### Problem
 
@@ -236,14 +236,15 @@ preservation of all guarded-read behavior: `merged` still drops
 
 Code-table probe follow-up: use actual `layoutOf` entry counts (one
 each). In addition to base 0/1, shared nonoverlapping bases 5/2 returned
-41; shared overlapping bases 3/3 returned 99. A committed host proof is
-the next isolated test step, pending the normal type/scoped checks.
+41; shared overlapping bases 3/3 returned 99. The committed [host proof](../wasm/composition-code.proof.mjs)
+covers these cases.
 
 #### Proposed next slice (review before implementation)
 
 - Agree on the plan/realization separation and conservative compatibility
-  requirements above. Add small committed, reproducible plan and actual
-  wiring witnesses first (including the three code-table cases).
+  requirements above. The three code-table wiring cases are covered by
+  the committed [host proof](../wasm/composition-code.proof.mjs).
+  Add small committed, reproducible plan and remaining wiring witnesses.
 - Use W3's generated common component as the first static realization:
   internally bound functions, existing `merged` as a mechanism after
   validation, and explicit initialization retention. Preserve the

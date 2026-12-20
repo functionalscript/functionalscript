@@ -88,7 +88,20 @@
  *   the function that the type names as its `kind`, once, and tests it with
  *   an `if` for each arm but the last, which takes the variants that no arm
  *   before it took. An arm's name for the operand is the operand's local.
- * - **A `trap` is an `unreachable`.**
+ * - **A `trap` is an `unreachable`.** In a debug build, which `reasons`
+ *   asks for, it first stores its site's code in the mutable `i32` global
+ *   that the module exports as `trap_reason`: `i32.const` of the code and
+ *   `global.set`, only on the failing path. A site is the function that
+ *   holds the trap and the trap's reason, and its code is its place, from 1
+ *   on, in the `fjs.traps` section ([the codec](./traps/module.f.js)),
+ *   which the host reads to tell why a program trapped
+ *   ([host-contract.md R8](../../../doc/sasha-gil/ir/host-contract.md#5-rules)). A read of a guarded constant
+ *   before `init` sets it is a site too, of the reason `read before init`.
+ *   A module with no site has neither the global nor the section. A
+ *   release build stores nothing: V8 compiles a branch that holds only an
+ *   `unreachable` as a cheap conditional trap, and any instruction before
+ *   it, a `global.set` or a call, slowed 6 of the 10 benchmark programs by
+ *   3 to 7% (2026-12-19).
  * - **A constant is a global**, which `constant` reads with `global.get`.
  *   One of an interface is an immutable global that the module imports
  *   from the interface's `abi` by the constant's name
@@ -131,6 +144,7 @@
  * @import { Checked, Code, ConstantOf, Int, Interface, OpName, Sealed, SealedDef, Signature, Type, Typed, TypedArm } from '../types.ts'
  * @import { OrderedMap } from '../../types/ordered_map/types.ts'
  * @import { _Bound, _Callee, _Code, _EmitTerm, _Env, _Target, _ValueOf } from './private.ts'
+ * @import { Site } from './traps/types.ts'
  */
 
 import { assert, assertNotNullish } from '../../asserts/module.f.js'
@@ -140,6 +154,7 @@ import { toArray } from '../../types/list/alt/module.f.js'
 import { at, empty, fromEntries, setReplace } from '../../types/ordered_map/module.f.js'
 import { inlineHooks } from '../inline/module.f.js'
 import { encode as encodeLayout, name as layoutName } from './layout/module.f.js'
+import { encode as encodeTraps, name as trapsName } from './traps/module.f.js'
 import { reuseLocals } from './reuse/module.f.js'
 import { asInt, brandWidth, compareIn, definedBy, equal, fits, i, inside, interfacesOf, never, u } from '../module.f.js'
 
@@ -486,6 +501,16 @@ const operator = (emitTerm, env, type, name, args) => {
 /** @type {(env: _Env) => _Env} */
 const deeper = env => ({ ...env, depth: env.depth + 1 })
 
+/** The text of a trap site, which the host gives: `where: reason`. @type {(site: Site) => string} */
+const siteText = ([where, reason]) => `${where}: ${reason}`
+
+/** A trap of `reason` in `env`'s function: its site's code into `trap_reason`, then `unreachable`. @type {(env: _Env, reason: string) => Expr} */
+const trapped = (env, reason) => {
+    if (env.sites.global === null) { return [['unreachable']] }
+    const code = assertNotNullish(at(siteText([env.where, reason]))(env.sites.codes))
+    return [['i32.const', code], ['global.set', assertNotNullish(env.sites.global)], ['unreachable']]
+}
+
 /** The labels of `env` and `label`, which names a structure at `env`'s depth. @type {(env: _Env, label: string, target: _Target) => _Env['labels']} */
 const labelled = (env, label, target) => setReplace(label)(/** @type {const} */ ([env.depth, target]))(env.labels)
 
@@ -711,9 +736,10 @@ const term = (env, [type, t]) => {
             const read = /** @type {Instruction} */ (['global.get', assertNotNullish(at(t[2])(assertNotNullish(at(t[1])(env.globals))))])
             // A guarded constant traps where it is read before `init` sets its `ready` flag.
             const ready = t[1] === 'self' ? at(t[2])(env.ready) : null
-            return just(ready === null ? [read] : [['global.get', ready], ['i32.eqz'], ['if', null], ['unreachable'], ['end'], read])
+            return just(ready === null ? [read] : [['global.get', ready], ['i32.eqz'], ['if', null], ...trapped(env, `${t[2]} read before init`), ['end'], read])
         }
-        default: { return just([['unreachable']]) }
+        // the only term left: a `trap`
+        default: { return just(trapped(env, t[1])) }
     }
 }
 
@@ -767,6 +793,21 @@ const funcExport = (name, index) => ({ name, kind: 'func', index })
 
 /** The string literals that a typed term holds, with their types, in their order. @type {(x: Typed) => readonly (readonly [Sealed, string])[]} */
 const literalsOf = ([type, t]) => t[0] === 'lit' && type[0] === 'sealed' && typeof t[2] === 'string' ? [[type, t[2]]] : inside(t).flatMap(literalsOf)
+
+/**
+ * The trap sites of a typed term in `where`, in their order: each `trap`'s
+ * reason, and each read of a constant of `guarded` before `init` sets it.
+ *
+ * @type {(guarded: readonly string[], where: string) => (x: Typed) => readonly Site[]}
+ */
+const sitesOf = (guarded, where) => {
+    /** @type {(x: Typed) => readonly Site[]} */
+    const f = ([, t]) =>
+        t[0] === 'trap' ? [[where, t[1]]]
+        : t[0] === 'constant' && t[1] === 'self' && guarded.includes(t[2]) ? [[where, `${t[2]} read before init`]]
+        : inside(t).flatMap(f)
+    return f
+}
 
 /** The names of the module's functions that a typed term takes as `code` values. @type {(x: Typed) => readonly string[]} */
 const codesOf = ([, t]) => t[0] === 'code' ? [t[1]] : inside(t).flatMap(codesOf)
@@ -826,11 +867,13 @@ const zero = t => t === 'f64' ? ['f64.const', 0n] : t === 'i64' ? ['i64.const', 
  * `always` is a copy of the hook's body
  * ([`inlineHooks`](../inline/module.f.js)). Unless `reuse` is `false`, each
  * function's locals are then [reused](./reuse/module.f.js): locals of one
- * type whose ranges do not meet share an index.
+ * type whose ranges do not meet share an index. Where `reasons` is `true`,
+ * each trap stores its site's code first, for a debug build: see `trap`
+ * above.
  *
- * @type {(m: Checked, reuse?: boolean) => WasmModule}
+ * @type {(m: Checked, reuse?: boolean, reasons?: boolean) => WasmModule}
  */
-export const emit = (checked, reuse = true) => {
+export const emit = (checked, reuse = true, reasons = false) => {
     // A hook hinted `always` is copied into each of its calls first: the lifetime pass wrote them after the inline pass had run.
     const m = inlineHooks(checked)
     const interfaces = fromEntries(interfacesOf(m))
@@ -907,6 +950,15 @@ export const emit = (checked, reuse = true) => {
     // A guarded constant's `ready` flag, after the constants: `init` sets it once it evaluates the constant.
     const readyBase = constantBase + constants.length
     const guarded = constants.flatMap(([name, { guarded }]) => guarded === true ? [name] : [])
+    // Each trap site once, in the order of the functions and then of the constants, and `trap_reason` after the `ready` flags where there is one.
+    const placed = !reasons ? [] : [
+        ...m.functions.flatMap(([name, f]) => sitesOf(guarded, name)(f.body)),
+        ...constants.flatMap(([name, c]) => sitesOf(guarded, name)(c.value)),
+    ]
+    const sites = placed.reduce(/** @type {(done: { readonly list: readonly Site[], readonly codes: OrderedMap<number> }, site: Site) => { readonly list: readonly Site[], readonly codes: OrderedMap<number> }} */ ((done, site) =>
+        at(siteText(site))(done.codes) !== null ? done
+        : { list: [...done.list, site], codes: setReplace(siteText(site))(done.list.length + 1)(done.codes) }), { list: [], codes: empty })
+    const trapGlobal = sites.list.length === 0 ? null : readyBase + guarded.length
     // Admit's `read_words` needs one word past the data segment when Words.scratch is linked.
     const needsWordScratch = imported.some(x => x.abi === 'fjs:l0' && x.member === 'scratch')
     const globals = fromEntries([
@@ -936,12 +988,14 @@ export const emit = (checked, reuse = true) => {
     const base = {
         locals: empty, labels: empty, depth: 0, next: 0, functions, imports, bound, interfaces, types, globals, codes: codeIndex, tableBase: tableAbi === null ? null : tableBase,
         ready: fromEntries(guarded.map((name, k) => /** @type {const} */ ([name, readyBase + k]))),
+        where: '', sites: { codes: sites.codes, global: trapGlobal },
         literals: literals.map(([t, s], j) => /** @type {const} */ ([t, s, literalBase + j])),
     }
     /** A function's code after its `params` parameters, its locals reused unless `reuse` is `false`. @type {(params: number, c: _Code) => _Code} */
     const finished = (params, c) => reuse ? reuseLocals(params, c) : c
-    const codes = m.functions.map(([, { params, result, body }]) => finished(params.length, valueOf(term, {
+    const codes = m.functions.map(([name, { params, result, body }]) => finished(params.length, valueOf(term, {
         ...base,
+        where: name,
         locals: fromEntries(params.map(([name, type], k) => /** @type {const} */ ([name, /** @type {const} */ ([k, type])]))),
         labels: setReplace('return')(/** @type {const} */ ([-1, ['block', result]]))(empty),
         next: params.length,
@@ -949,7 +1003,7 @@ export const emit = (checked, reuse = true) => {
     const initIndex = own + m.functions.length
     /** @type {(done: _Code, constant: readonly [string, ConstantOf<Typed>], k: number) => _Code} */
     const evaluate = (done, [name, { type, value }], k) => {
-        const c = valueOf(term, { ...base, next: done.locals.length }, 0, value, type)
+        const c = valueOf(term, { ...base, where: name, next: done.locals.length }, 0, value, type)
         const ready = at(name)(base.ready)
         /** @type {Expr} */
         const set = ready === null ? [] : [['i32.const', 1], ['global.set', ready]]
@@ -995,6 +1049,7 @@ export const emit = (checked, reuse = true) => {
         ...literals.map(([, s], j) => /** @type {const} */ ([literalBase + j, `'${s}'`])),
         ...constants.map(([name], k) => /** @type {const} */ ([constantBase + k, name])),
         ...guarded.map((name, k) => /** @type {const} */ ([readyBase + k, `ready.${name}`])),
+        ...(trapGlobal === null ? [] : [/** @type {const} */ ([trapGlobal, 'trap_reason'])]),
     ]
     return {
         types,
@@ -1022,10 +1077,12 @@ export const emit = (checked, reuse = true) => {
             ...literals.map(([t]) => definition(interfaces, t).carrier),
             ...constants.map(([, { type }]) => carrier(interfaces, type)[0]),
             ...guarded.map(() => /** @type {const} */ ('i32')),
+            ...(trapGlobal === null ? [] : [/** @type {const} */ ('i32')]),
         ].map(t => ({ type: { type: t, mutable: true }, init: [zero(t)] })),
         exports: [
             ...m.exports.map(name => funcExport(name, own + m.functions.findIndex(([k]) => k === name))),
             ...(init.length === 0 ? [] : [funcExport('init', initIndex)]),
+            ...(trapGlobal === null ? [] : [/** @type {Export} */ ({ name: 'trap_reason', kind: 'global', index: trapGlobal })]),
         ],
         start: start.length === 0 ? null : startIndex,
         elements: referenced.length === 0 ? [] : [{
@@ -1049,6 +1106,7 @@ export const emit = (checked, reuse = true) => {
                     ...(globalNames.length === 0 ? [] : [/** @type {const} */ (['global', globalNames])]),
                 ]],
             },
+            ...(trapGlobal === null ? [] : [/** @type {Custom} */ ({ after: 'data', content: ['raw', trapsName, encodeTraps(sites.list)] })]),
             // Scratch past the data segment: admit's `read_words` writes one word there
             // (`Words.scratch`), never over static string payloads at `data_base`.
             ...(memoryAbi === null && tableAbi === null ? [] : [layout(

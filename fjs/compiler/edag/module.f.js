@@ -172,9 +172,13 @@ const resolved = (edag, path = null, imports = []) => ({
  * would be, and a diamond of imports joins at one node. A JSON module is the
  * tree its document denotes, under `default`.
  *
+ * Exported for the IR's [bundle](../../ir/from_fast/bundle/module.f.js),
+ * which links a module tree over modules it leaves as imports; the `_`
+ * says linkage.
+ *
  * @type {_Load<_Resolved, Exp, ParseError>}
  */
-const linking = {
+export const _linking = {
     json: value => resolved(_jsonModule(value)),
     select: ({ exports, bindings }, name) => name === null ? exports : bindings.find(([key]) => key === name)?.[1],
     module: ({ path }, imports, module) => {
@@ -199,7 +203,7 @@ const linking = {
  *
  * @type {(path: string) => Effect<ReadWhole | ResolveFileModule, Exp, ParseError>}
  */
-export const resolve = _program(pureOk(linking), ({ exports }) => exports)
+export const resolve = _program(pureOk(_linking), ({ exports }) => exports)
 
 /**
  * {@link resolve} over the modules earlier links completed, answering the
@@ -214,7 +218,7 @@ export const resolve = _program(pureOk(linking), ({ exports }) => exports)
  *
  * @type {(path: string, linked: _Linked) => Effect<ReadWhole | ResolveFileModule, readonly [_Linked, Exp], ParseError>}
  */
-export const resolveOver = _programOver(pureOk(linking), ({ exports }) => exports)
+export const resolveOver = _programOver(pureOk(_linking), ({ exports }) => exports)
 
 /**
  * Whether the module made `node`: it is reached from the module's exports,

@@ -205,6 +205,6 @@ export const jsTestHost = (values, data = 0, entries = 0, stringEmit = emitA, sc
  * Loads a module on the test host of `values`, of string emission A, its
  * control: every L0 view row under `fjs:l0`.
  *
- * @type {(compiled: WebAssembly.Module, values?: readonly unknown[]) => { readonly exports: WebAssembly.Exports, readonly host: Counting }}
+ * @type {(compiled: WebAssembly.Module, values?: readonly unknown[]) => { readonly exports: WebAssembly.Exports, readonly host: Counting, readonly trapped: (e: unknown) => unknown }}
  */
 export const loadCounting = load((values, { data, scratch, entries }) => jsTestHost(values, data, entries, emitA, scratch))

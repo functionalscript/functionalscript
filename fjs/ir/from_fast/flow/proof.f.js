@@ -10,14 +10,16 @@
  * that this module's coverage counts them.
  *
  * @import { Block, Value } from '../../../js/ast/types.ts'
- * @import { _Scope } from '../types.ts'
+ * @import { Result } from '../../../types/result/types.ts'
+ * @import { Term } from '../../types.ts'
+ * @import { _LowerValue, _Scope } from '../types.ts'
  */
 
 import { assertEq, assertStructurallySame } from '../../../asserts/module.f.js'
 import { error, ok } from '../../../types/result/module.f.js'
 import { any, l0 } from '../../l0/module.f.js'
-import { f64, f64c, get, let_, lit, loop, make, product, u } from '../../module.f.js'
-import { aligned, count, completes, framedRecord, holding, loose, meaning, nameOf, recordsIn, unwrapped } from './module.f.js'
+import { f64, f64c, false_, get, let_, lit, loop, make, product, true_, u } from '../../module.f.js'
+import { aligned, choiceOf, count, completes, framedRecord, holding, loose, meaning, nameOf, recordsIn, unwrapped } from './module.f.js'
 import { proof as lowering } from '../proof.f.js'
 import { proof as programs } from '../program.proof.f.js'
 import { proof as lowered } from '../lowered.proof.f.js'
@@ -43,11 +45,23 @@ const scope = {
     closureOf: () => null,
 }
 
+/** A condition that lowers to `t`, whatever the value. @type {(t: Term) => _LowerValue} */
+const lowersTo = t => () => ok(t)
+
+/** An arm that must not be lowered. @type {() => Result<Term, string>} */
+const unlowered = () => error('lowered')
+
 export const proof = {
     lowering,
     programs,
     lowered,
     outlines,
+    // A condition that lowers to a constant picks its arm, and the other arm is not lowered.
+    constantChoice: () => {
+        const one = () => ok(lit(f64c, 1))
+        assertStructurallySame(choiceOf(lowersTo(true_), scope, 0, one, unlowered), ok(lit(f64c, 1)))
+        assertStructurallySame(choiceOf(lowersTo(false_), scope, 0, unlowered, one), ok(lit(f64c, 1)))
+    },
     // Arms whose types the checker does not find are left as they are, for the checker to refuse.
     aligned: () => {
         const arms = aligned(scope, get('nope'), lit(f64c, 1))

@@ -1,77 +1,99 @@
 # Template Literals
 
-An untagged template is a backtick-delimited primary expression, with cooked
-text chunks separated by `${expression}` substitutions:
-
 ```js
 const name = "world";
 export default `Hello, ${name}!`;
 // "Hello, world!"
 ```
 
-Each substitution uses the ordinary full expression grammar, including object
-literals, function bodies and nested templates. A template can be an operand,
-call argument or property-access base, as in `` `abc`.length ``. Empty templates
-and adjacent substitutions are admitted too.
+An untagged template is a backtick-delimited primary expression: cooked text
+chunks separated by `${expression}` substitutions.
 
-Text chunks accept JSON's escapes (`\"`, `\\`, `\/`, `\b`, `\f`, `\n`, `\r`,
-`\t`, `\uXXXX`, `\u{…}`), hexadecimal escapes (`\xHH`), vertical-tab escapes
-(`\v`), escaped backticks and the escaped substitution opener `\${`.
-Quotes stand raw. Only an unescaped `${` opens a substitution. Literal LF, CR
-and CRLF are admitted; raw CR and CRLF cook to LF, while escaped `\r` or
-`\u000D` stays CR. Raw U+2028 and U+2029 keep their values. Additional JavaScript
-template escapes, other raw C0 controls and line continuations are not supported
-yet and are refused. Malformed or unterminated templates and tagged templates such as `` tag`a${b}c` ``
-are compilation errors.
+## Substitutions
+
+Each substitution uses the ordinary full expression grammar, object literals,
+function bodies and nested templates included. Empty templates and adjacent
+substitutions are admitted too.
+
+A template is an expression like any other: an operand, a call argument, or a
+property-access base, as in `` `abc`.length ``.
+
+## Text Chunks
+
+Text chunks accept these escapes:
+
+| Escape | Denotes |
+|--------|---------|
+| JSON's escapes: `\"`, `\\`, `\/`, `\b`, `\f`, `\n`, `\r`, `\t`, `\uXXXX` | as in a string |
+| `\u{…}` | a code point ([string escapes](../../lexical/string-escapes/README.md)) |
+| `\xHH` | one UTF-16 code unit ([below](#hexadecimal-escapes)) |
+| `\v` | U+000B, exactly as `\u000b` |
+| `` \` `` | a backtick |
+| `\${` | the text `${` |
+
+Quotes stand raw. Only an unescaped `${` opens a substitution.
+
+### Line Breaks
+
+Literal LF, CR and CRLF are admitted:
+
+- raw CR and CRLF cook to LF;
+- escaped `\r` or `\u000D` stays CR;
+- raw U+2028 and U+2029 keep their values.
+
+### Hexadecimal Escapes
 
 A hexadecimal escape consumes exactly two hexadecimal digits, in either case.
-`\xHH` denotes the same single UTF-16 code unit as `\u00HH`, including
-`\x80` through `\xff`; it is not a UTF-8 byte sequence. A following digit
-is ordinary text: `\x414` denotes `A4`. Missing or non-hexadecimal digits
-are errors, including `\x8?`.
+`\xHH` denotes the same single UTF-16 code unit as `\u00HH`, `\x80` through
+`\xff` included; it is not a UTF-8 byte sequence. A following digit is ordinary
+text: `\x414` denotes `A4`.
 
 Hexadecimal and vertical-tab escapes are also admitted in single-quoted strings;
-double-quoted strings keep their existing escape subset. `\v` denotes U+000B,
-exactly as `\u000b` does, in every template chunk. Identity escapes, raw C0
-controls other than CR/LF, and line continuations remain refused here.
+double-quoted strings keep their escape subset
+([string escapes](../../lexical/string-escapes/README.md)).
 
-The NUL shorthand `\0` is intentionally prohibited, even when followed by
-an otherwise valid character. Use the fixed-width `\u0000` or `\x00` spelling instead.
-The codebase rule also applies to proofs, helpers and host adapters.
+### NUL
 
-| Refused template spelling | Admitted spelling with the same value |
-| --- | --- |
-| `` `\0${"key"}\0` `` | `` `\u0000${"key"}\u0000` `` |
+Write NUL as the fixed-width `\u0000` or `\x00`:
 
-For a refused line continuation, join the lines without the continuation
-sequence to preserve the value. Before marking a module compiler-compatible
-with the `.f.js` extension, normalize any spellings not supported yet that it uses. For
-example, `` `\0${key}\0` `` has the supported equivalent
-`` `\u0000${key}\u0000` ``. Template support alone does not admit every existing
-template spelling.
+```js
+`\u0000${"key"}\u0000`
+```
 
-The compiler converts each substitution with [String](../../conversions/string/README.md).
-It joins the conversions and nonempty cooked text chunks in source order
-with left-associated binary `+`. For example, `` `hello ${a}!` `` has the same
-meaning and EDAG as `"hello " + String(a) + "!"`.
+## Lowering
+
+The compiler converts each substitution with
+[String](../../conversions/string/README.md), then joins the conversions and the
+nonempty cooked text chunks in source order with left-associated binary `+`.
+
+| Template | Same meaning and EDAG as |
+|----------|--------------------------|
+| `` `hello ${a}!` `` | `"hello " + String(a) + "!"` |
+| `` `${x}` `` | `String(x)` |
+| `` `${1}${2}` `` | `String(1) + String(2)`, which is `"12"` |
+| `` `abc` `` | `"abc"`: a template without substitutions is its cooked string leaf |
+
+The EDAG of the first, with `A` the lowered expression for `a`:
 
 ```js
 ['+', ['+', 'hello ', ['String', A]], '!']
 ```
 
-Here `A` is the lowered expression for `a`. Skipping empty text chunks
-preserves every conversion. A lone substitution `` `${x}` `` lowers to
-`String(x)`, and `` `${1}${2}` `` lowers to `String(1) + String(2)`, producing
-`"12"`.
+Skipping empty text chunks preserves every conversion.
 
-The result of a successful template evaluation is always a string. Evaluation
-or conversion failure propagates under [failure is one outcome](../../principles/README.md#failure-is-one-outcome):
-the graph construction order does not impose evaluation-count or source-order
-barriers on failing computations. Function conversion follows the existing
+## Results
+
+The result of a successful template evaluation is always a string. Evaluation or
+conversion failure propagates under
+[failure is one outcome](../../principles/README.md#failure-is-one-outcome): the
+graph construction order does not impose evaluation-count or source-order
+barriers on failing computations. Function conversion follows the
 [function-source representation exception](../../principles/README.md#function-source-representation-exception).
 
-Explicit string conversion matters for objects: `String` tries `toString`
-before `valueOf`, whereas raw `+` coercion tries them in the opposite order.
+### `String` and `+` Differ for Objects
+
+Explicit string conversion matters for objects: `String` tries `toString` before
+`valueOf`, whereas raw `+` coercion tries them in the opposite order.
 
 ```js
 const a = { valueOf: () => 7, toString: () => "a" };
@@ -79,7 +101,7 @@ export default ["hello " + a + "!", `hello ${a}!`];
 // ["hello 7!", "hello a!"]
 ```
 
-Some further examples:
+## More Examples
 
 ```js
 ``;                      // ""
@@ -95,12 +117,16 @@ Some further examples:
 break`;                  // "line\nbreak"
 ```
 
-A template without substitutions lowers directly to its cooked string leaf,
-so `` `abc` `` and `"abc"` have the same EDAG. Every template is FJS source
-syntax, including this case; cooking does not classify it as JSON or DataJS.
-FunctionalScript output writes a string or the explicit `String`/`+` expansion
-instead of reconstructing template spelling. EDAG and Rust outputs use those
-existing operations, and JSON and DataJS outputs evaluate them.
+## Outputs
+
+Every template is FunctionalScript source syntax, a template without
+substitutions included; cooking does not classify it as JSON or DataJS.
+
+| Output | What it writes |
+|--------|----------------|
+| FunctionalScript | a string, or the explicit `String`/`+` expansion; it does not reconstruct template spelling |
+| EDAG, Rust | the same `String` and `+` operations |
+| JSON, DataJS | the evaluated string |
 
 ## Examples
 
