@@ -16,10 +16,10 @@ pub fn module() -> Any {
         let _b4: Any = Function::function_with_text({ fn math_floor(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::argument(_args, 0).to_number().floor().to_any() } math_floor }, 1, [], Some(String::from_static(&LITERAL_0))).to_any();
         ({ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }, Function::function_with_text({ fn fjs_18(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
             let _frame = _self.frame();
-            let _b7: Any = Any::argument(_args, 0) - f64_any(0x0);
+            let _b7: Any = Any::view_argument(_args, 0) - f64_any(0x0).view();
             let _b9: Any = _frame.view(0).call_args(Values::new(&[_b7.view()]));
-            let _b13: Any = if Any::ge(_b7.clone() - _b9.clone(), f64_any(0x3fe0000000000000)).view().to_boolean() { _b9.clone() + f64_any(0x3ff0000000000000) } else { _b9.clone() };
-            if Any::logical_and(strict_eq(_b13.view(), f64_any(0x0).view()), || Any::lt(_b7.clone(), f64_any(0x0))).view().to_boolean() { f64_any(0x8000000000000000) } else { _b13.clone() }
+            let _b13: Any = if Any::ge(_b7.view() - _b9.view(), f64_any(0x3fe0000000000000)).view().to_boolean() { _b9.view() + f64_any(0x3ff0000000000000).view() } else { _b9.clone() };
+            if Any::logical_and(strict_eq(_b13.view(), f64_any(0x0).view()), || _b7.view().lt(f64_any(0x0).view())).view().to_boolean() { f64_any(0x8000000000000000) } else { _b13.clone() }
         } fjs_18 }, 1, [_b4.clone()], Some(String::from_static(&LITERAL_1))).to_any(),)
     };
     static LITERAL_2: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };

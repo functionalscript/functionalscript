@@ -36,7 +36,7 @@ pub fn module() -> Any {
     [(String::from_static(&LITERAL_0), { static VALUE: StaticFunction = StaticFunction { code: { fn fjs_0(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
         let _b2404: Any = Function::function_with_text({ fn fjs_0(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
             let _frame = _self.frame();
-            _frame.view(0).call_args(Values::new(&[(Any::argument(_args, 0) + f64_any(0x4014000000000000)).view()]))
+            _frame.view(0).call_args(Values::new(&[(Any::view_argument(_args, 0) + f64_any(0x4014000000000000).view()).view()]))
         } fjs_0 }, 1, [Any::argument(_args, 2)], Some(String::from_static(&LITERAL_2))).to_any();
         if Any::view_argument(_args, 0).to_boolean() {
             if Any::view_argument(_args, 1).to_boolean() { return f64_any(0x4045000000000000); }
@@ -62,7 +62,7 @@ pub fn module() -> Any {
             let _b555: ViewAny<'_> = Any::view_argument(_args, 2);
             let _b2413: Any = Function::function_with_text({ fn fjs_8(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
                 let _frame = _self.frame();
-                _frame.view(0).call_args(Values::new(&[(Any::argument(_args, 0) + f64_any(0x4014000000000000)).view()]))
+                _frame.view(0).call_args(Values::new(&[(Any::view_argument(_args, 0) + f64_any(0x4014000000000000).view()).view()]))
             } fjs_8 }, 1, [_b555.to_any()], Some(String::from_static(&LITERAL_2))).to_any();
             if _b553.to_boolean() {
                 if _b554.to_boolean() { return f64_any(0x4045000000000000); }
@@ -99,9 +99,9 @@ pub fn module() -> Any {
             '_loop31: loop {
                 let _b2048: Any = _b2424.clone();
                 let _b2049: Any = _b2425.clone();
-                if Any::gt(_b2048.clone(), f64_any(0x0)).view().to_boolean() {
-                    let _b2427: Any = _b2048.clone() - f64_any(0x3ff0000000000000);
-                    let _b2428: Any = _b2049.clone() + f64_any(0x3ff0000000000000);
+                if _b2048.view().gt(f64_any(0x0).view()).view().to_boolean() {
+                    let _b2427: Any = _b2048.view() - f64_any(0x3ff0000000000000).view();
+                    let _b2428: Any = _b2049.view() + f64_any(0x3ff0000000000000).view();
                     _b2424 = _b2427;
                     _b2425 = _b2428;
                     continue '_loop31;

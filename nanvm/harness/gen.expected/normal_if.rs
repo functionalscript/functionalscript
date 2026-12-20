@@ -83,8 +83,8 @@ pub fn module() -> Any {
                 _b10778 = _b10779.to_any();
                 break '_loop79;
             } else {
-                let _b73: Any = if Any::gt(_b9488.clone(), f64_any(0x0)).view().to_boolean() { _b9489.clone() + f64_any(0x3ff0000000000000) } else { _b9489.clone() };
-                let _b10780: Any = _b9488.clone() - f64_any(0x3ff0000000000000);
+                let _b73: Any = if _b9488.view().gt(f64_any(0x0).view()).view().to_boolean() { _b9489.view() + f64_any(0x3ff0000000000000).view() } else { _b9489.clone() };
+                let _b10780: Any = _b9488.view() - f64_any(0x3ff0000000000000).view();
                 let _b10781: Any = _b73;
                 _b10776 = _b10780;
                 _b10777 = _b10781;

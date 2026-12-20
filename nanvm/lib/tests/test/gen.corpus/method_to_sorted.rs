@@ -27,20 +27,20 @@ pub fn run() {
     check("ascending", || {
         ({ static VALUE: StaticArray<3> = StaticArray::new([StaticAny::number(f64::from_bits(0x4024000000000000)), StaticAny::number(f64::from_bits(0x4022000000000000)), StaticAny::number(f64::from_bits(0x3ff0000000000000))]); Array::from_static(&VALUE).to_any() }).view().known_dot(&member_functions::TO_SORTED).end_call(|| [{ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_6(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
             let _b264: Any = Any::rest(_args, 0).to_any();
-            _b264.view().dot(Index::Element(0)).to_any() - _b264.view().dot(Index::Element(1)).to_any()
+            _b264.view().dot(Index::Element(0)) - _b264.view().dot(Index::Element(1))
         } fjs_6 }, length: 0, text: Some(&LITERAL_3) }; Function::from_static(&VALUE).to_any() }])
     }, [f64_any(0x3ff0000000000000), f64_any(0x4022000000000000), f64_any(0x4024000000000000)].to_array().to_any());
     static LITERAL_4: StaticString = { static UNITS: [u8; 20] = *b"(...$0)=>$0[1]-$0[0]"; ascii(&UNITS) };
     check("descending", || {
         ({ static VALUE: StaticArray<3> = StaticArray::new([StaticAny::number(f64::from_bits(0x3ff0000000000000)), StaticAny::number(f64::from_bits(0x4024000000000000)), StaticAny::number(f64::from_bits(0x4022000000000000))]); Array::from_static(&VALUE).to_any() }).view().known_dot(&member_functions::TO_SORTED).end_call(|| [{ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_6(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
             let _b264: Any = Any::rest(_args, 0).to_any();
-            _b264.view().dot(Index::Element(1)).to_any() - _b264.view().dot(Index::Element(0)).to_any()
+            _b264.view().dot(Index::Element(1)) - _b264.view().dot(Index::Element(0))
         } fjs_6 }, length: 0, text: Some(&LITERAL_4) }; Function::from_static(&VALUE).to_any() }])
     }, [f64_any(0x4024000000000000), f64_any(0x4022000000000000), f64_any(0x3ff0000000000000)].to_array().to_any());
     check("undefinedNeverCompared", || {
         ({ static VALUE: StaticArray<3> = StaticArray::new([StaticAny::number(f64::from_bits(0x4000000000000000)), StaticAny::nullish(Nullish::Undefined), StaticAny::number(f64::from_bits(0x3ff0000000000000))]); Array::from_static(&VALUE).to_any() }).view().known_dot(&member_functions::TO_SORTED).end_call(|| [{ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_7(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
             let _b312: Any = Any::rest(_args, 0).to_any();
-            _b312.view().dot(Index::Element(0)).to_any() - _b312.view().dot(Index::Element(1)).to_any()
+            _b312.view().dot(Index::Element(0)) - _b312.view().dot(Index::Element(1))
         } fjs_7 }, length: 0, text: Some(&LITERAL_3) }; Function::from_static(&VALUE).to_any() }])
     }, [f64_any(0x3ff0000000000000), f64_any(0x4000000000000000), Nullish::Undefined.to_any()].to_array().to_any());
     static LITERAL_5: StaticString = { static UNITS: [u8; 16] = *b"(...$0)=>$0[0].x"; ascii(&UNITS) };
@@ -58,7 +58,7 @@ pub fn run() {
     check("one", || {
         ({ static VALUE: StaticArray<1> = StaticArray::new([StaticAny::number(f64::from_bits(0x3ff0000000000000))]); Array::from_static(&VALUE).to_any() }).view().known_dot(&member_functions::TO_SORTED).end_call(|| [{ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_6(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
             let _b264: Any = Any::rest(_args, 0).to_any();
-            _b264.view().dot(Index::Element(0)).to_any() - _b264.view().dot(Index::Element(1)).to_any()
+            _b264.view().dot(Index::Element(0)) - _b264.view().dot(Index::Element(1))
         } fjs_6 }, length: 0, text: Some(&LITERAL_3) }; Function::from_static(&VALUE).to_any() }])
     }, [f64_any(0x3ff0000000000000)].to_array().to_any());
     check_throws("nullComparator", || { ({ static VALUE: StaticArray<2> = StaticArray::new([StaticAny::number(f64::from_bits(0x4000000000000000)), StaticAny::number(f64::from_bits(0x3ff0000000000000))]); Array::from_static(&VALUE).to_any() }).view().known_dot(&member_functions::TO_SORTED).end_call(|| [Nullish::Null.to_any()]) });

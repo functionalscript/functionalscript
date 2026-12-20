@@ -25,7 +25,7 @@ pub fn module() -> Any {
         Function::function_with_text({ fn fjs_6(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
             let _frame = _self.frame();
             let _b383: Any = Any::rest(_args, 0).to_any();
-            _frame.view(0).dot(Index::Element(0)).to_any() + _b383.view().dot(Index::Element(0)).to_any()
+            _frame.view(0).dot(Index::Element(0)) + _b383.view().dot(Index::Element(0))
         } fjs_6 }, 0, [_b440.clone()], Some(String::from_static(&LITERAL_1))).to_any()
     } fjs_7 }, length: 0, text: Some(&LITERAL_0) };
     let _b7: Any = Function::from_static(&FUNCTION_7).to_any();
