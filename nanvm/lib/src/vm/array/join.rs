@@ -23,10 +23,10 @@ impl Array {
     /// A consuming wrapper, including
     /// `String(a)`, can overflow when it releases a sole-owned deep
     /// receiver. See `nanvm/lib/todo/array-deep-nesting.md`.
-    pub(crate) fn join(&self, separator: String) -> String {
+    pub(crate) fn join(&self, separator: &String) -> String {
         let comma: String = String::from_static(&crate::vm::known_strings::COMMA);
         let mut out: Vec<u16> = Vec::new();
-        let mut stack = vec![Frame::new(self, &separator)];
+        let mut stack = vec![Frame::new(self, separator)];
         while let Some(frame) = stack.last_mut() {
             match frame.items.next() {
                 Some(v) => {
@@ -72,7 +72,7 @@ mod tests {
     use crate::vm::{Any, Array, Nullish, String, ToAny, ToArray};
 
     fn join(items: Vec<Any>, separator: &str) -> String {
-        items.to_array().join(String::from_utf8(separator))
+        items.to_array().join(&String::from_utf8(separator))
     }
 
     #[test]
@@ -107,7 +107,7 @@ mod tests {
             let a = nested_arrays(DEPTH, String::from_utf8("x").into());
             leak(a.clone());
             let array = Array::try_from(a.clone()).unwrap();
-            assert_eq!(array.join(String::from_utf8(",")), String::from_utf8("x"));
+            assert_eq!(array.join(&String::from_utf8(",")), String::from_utf8("x"));
             assert_eq!(a.clone().to_string(), String::from_utf8("x"));
         });
     }
@@ -124,7 +124,7 @@ mod tests {
             });
             leak(a.clone());
             let array = Array::try_from(a.clone()).unwrap();
-            let joined: String = array.join(String::from_utf8(";"));
+            let joined: String = array.join(&String::from_utf8(";"));
             let text: std::string::String =
                 char::decode_utf16(joined).map(|c| c.unwrap()).collect();
             // The outer separator joins only the top array's own two

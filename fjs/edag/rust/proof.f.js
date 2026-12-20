@@ -333,8 +333,8 @@ export const proof = {
         assertEq(needsRuntime(['structEq']), true)
         // an intrinsic: the closure answering the member call of the name
         // on its first argument with the rest, the library's call step
-        assertEq(printed(['charCodeAt']), "Function::static_function({ fn char_code_at(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::view_argument(_args, 0).known_dot(&member_functions::CHAR_CODE_AT).end_call(|| [Any::argument(_args, 1)]) } char_code_at }, 2, [], Some(\"($0,$1)=>$0.charCodeAt($1)\")).to_any()")
-        assertEq(printed(['slice']), "Function::static_function({ fn slice(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::view_argument(_args, 0).known_dot(&member_functions::SLICE).end_call(|| [Any::argument(_args, 1), Any::argument(_args, 2)]) } slice }, 3, [], Some(\"($0,$1,$2)=>$0.slice($1,$2)\")).to_any()")
+        assertEq(printed(['charCodeAt']), "Function::static_function({ fn char_code_at(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::view_argument(_args, 0).known_dot(&member_functions::CHAR_CODE_AT).end_call_with(|call| call(Values::new(&[Any::view_argument(_args, 1)]))) } char_code_at }, 2, [], Some(\"($0,$1)=>$0.charCodeAt($1)\")).to_any()")
+        assertEq(printed(['slice']), "Function::static_function({ fn slice(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::view_argument(_args, 0).known_dot(&member_functions::SLICE).end_call_with(|call| call(Values::new(&[Any::view_argument(_args, 1), Any::view_argument(_args, 2)]))) } slice }, 3, [], Some(\"($0,$1,$2)=>$0.slice($1,$2)\")).to_any()")
     },
     /**
      * A shared operation established inside a lazy region — read eagerly
@@ -1180,13 +1180,13 @@ export const proof = {
                 `Object::default().to_any().view().dot_key(string_any("b")).end_call(runtime.view(), ${thunk})`)
             assertStructurallySame(
                 scoped(['.', ['{}', []], 'b', ['|()', [['/', 1n, 0n]]]]),
-                ['static LITERAL_0: StaticString = { static UNITS: [u8; 1] = *b"b"; ascii(&UNITS) };','static LITERAL_1: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000001]; bigint(Sign::Positive, &WORDS) };','static LITERAL_2: StaticBigInt = { static WORDS: [u64; 0] = []; bigint(Sign::Positive, &WORDS) };','({ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }).view().dot_index(Index::String(&LITERAL_0)).end_call(runtime.view(), || [BigInt::from_static(&LITERAL_1).to_any() / BigInt::from_static(&LITERAL_2).to_any()].to_array().to_any())'])
+                ['static LITERAL_0: StaticString = { static UNITS: [u8; 1] = *b"b"; ascii(&UNITS) };','static LITERAL_1: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000001]; bigint(Sign::Positive, &WORDS) };','static LITERAL_2: StaticBigInt = { static WORDS: [u64; 0] = []; bigint(Sign::Positive, &WORDS) };','({ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }).view().dot_index(Index::String(&LITERAL_0)).end_call_with(runtime.view(), |call| call(Values::new(&[(BigInt::from_static(&LITERAL_1).to_any() / BigInt::from_static(&LITERAL_2).to_any()).view()])))'])
             assertStructurallySame(
                 scoped(['?.()', ['undefined'], [['-', 1]]]),
                 ["Any::option_call(Nullish::Undefined.to_any(), || [<Any as core::ops::Neg>::neg(f64_any(0x3ff0000000000000))].to_array().to_any()).end()"])
             assertStructurallySame(
                 scoped(['?.', ['{}', []], 'b', ['|.', 'c', ['|()', [['-', 1]]]]]),
-                ['static LITERAL_0: StaticString = { static UNITS: [u8; 1] = *b"b"; ascii(&UNITS) };','static LITERAL_1: StaticString = { static UNITS: [u8; 1] = *b"c"; ascii(&UNITS) };','({ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }).view().option_dot_index(|| Index::String(&LITERAL_0)).dot_index(|| Index::String(&LITERAL_1)).call(runtime.view(), || [<Any as core::ops::Neg>::neg(f64_any(0x3ff0000000000000))].to_array().to_any()).end()'])
+                ['static LITERAL_0: StaticString = { static UNITS: [u8; 1] = *b"b"; ascii(&UNITS) };','static LITERAL_1: StaticString = { static UNITS: [u8; 1] = *b"c"; ascii(&UNITS) };','({ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }).view().option_dot_index(|| Index::String(&LITERAL_0)).dot_index(|| Index::String(&LITERAL_1)).call_with(runtime.view(), |call| call(Values::new(&[<Any as core::ops::Neg>::neg(f64_any(0x3ff0000000000000)).view()]))).end()'])
         },
         /** An unshared chain remains nested. */
         temporary: () => {
@@ -1220,12 +1220,12 @@ export const proof = {
         preparedRegions: () => {
             /** @type {Exp} */
             const c = ['[]', []]
-            assertStructurallySame(scoped(['.', c, 'a', ['|()', []]]), ['static LITERAL_0: StaticString = { static UNITS: [u8; 1] = *b"a"; ascii(&UNITS) };','({ static VALUE: StaticArray<0> = StaticArray::new([]); Array::from_static(&VALUE).to_any() }).view().dot_index(Index::String(&LITERAL_0)).end_call(runtime.view(), || Array::default().to_any())'])
+            assertStructurallySame(scoped(['.', c, 'a', ['|()', []]]), ['static LITERAL_0: StaticString = { static UNITS: [u8; 1] = *b"a"; ascii(&UNITS) };','({ static VALUE: StaticArray<0> = StaticArray::new([]); Array::from_static(&VALUE).to_any() }).view().dot_index(Index::String(&LITERAL_0)).end_call_with(runtime.view(), |call| call(Values::new(&[])))'])
             assertStructurallySame(scoped(['?.', c, 'a']), ['static LITERAL_0: StaticString = { static UNITS: [u8; 1] = *b"a"; ascii(&UNITS) };','({ static VALUE: StaticArray<0> = StaticArray::new([]); Array::from_static(&VALUE).to_any() }).view().option_dot_index(|| Index::String(&LITERAL_0)).end()'])
             assertStructurallySame(scoped(['?.()', c, []]), ['static ARRAY_0: StaticArray<0> = StaticArray::new([]);','let _b0: Any = Array::from_static(&ARRAY_0).to_any();','Any::option_call(_b0.clone(), || Array::default().to_any()).end()'])
-            assertStructurallySame(scoped(['.', ['{}', []], 'a', ['|()', [c]]]), ['static LITERAL_0: StaticString = { static UNITS: [u8; 1] = *b"a"; ascii(&UNITS) };','({ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }).view().dot_index(Index::String(&LITERAL_0)).end_call(runtime.view(), || [{ static VALUE: StaticArray<0> = StaticArray::new([]); Array::from_static(&VALUE).to_any() }].to_array().to_any())'])
+            assertStructurallySame(scoped(['.', ['{}', []], 'a', ['|()', [c]]]), ['static LITERAL_0: StaticString = { static UNITS: [u8; 1] = *b"a"; ascii(&UNITS) };','({ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }).view().dot_index(Index::String(&LITERAL_0)).end_call_with(runtime.view(), |call| call(Values::new(&[({ static VALUE: StaticArray<0> = StaticArray::new([]); Array::from_static(&VALUE).to_any() }).view()])))'])
             assertStructurallySame(scoped(['?.()', ['undefined'], [c]]), ['Any::option_call(Nullish::Undefined.to_any(), || [{ static VALUE: StaticArray<0> = StaticArray::new([]); Array::from_static(&VALUE).to_any() }].to_array().to_any()).end()'])
-            assertStructurallySame(scoped(['?.', ['{}', []], 'a', ['|.', 'b', ['|()', [c]]]]), ['static LITERAL_0: StaticString = { static UNITS: [u8; 1] = *b"a"; ascii(&UNITS) };','static LITERAL_1: StaticString = { static UNITS: [u8; 1] = *b"b"; ascii(&UNITS) };','({ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }).view().option_dot_index(|| Index::String(&LITERAL_0)).dot_index(|| Index::String(&LITERAL_1)).call(runtime.view(), || [{ static VALUE: StaticArray<0> = StaticArray::new([]); Array::from_static(&VALUE).to_any() }].to_array().to_any()).end()'])
+            assertStructurallySame(scoped(['?.', ['{}', []], 'a', ['|.', 'b', ['|()', [c]]]]), ['static LITERAL_0: StaticString = { static UNITS: [u8; 1] = *b"a"; ascii(&UNITS) };','static LITERAL_1: StaticString = { static UNITS: [u8; 1] = *b"b"; ascii(&UNITS) };','({ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }).view().option_dot_index(|| Index::String(&LITERAL_0)).dot_index(|| Index::String(&LITERAL_1)).call_with(runtime.view(), |call| call(Values::new(&[({ static VALUE: StaticArray<0> = StaticArray::new([]); Array::from_static(&VALUE).to_any() }).view()]))).end()'])
         },
     },
     /**

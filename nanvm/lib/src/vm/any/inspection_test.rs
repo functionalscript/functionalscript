@@ -508,3 +508,51 @@ fn native_slots_and_fold_borrow_heap_values() {
         n(1234.0)
     );
 }
+
+#[test]
+fn member_argument_views_survive_dispatch() {
+    use crate::vm::{member_functions as members, unstable::string_any};
+    let pos = string_any("00000000000000000000000000000001");
+    let text = string_any("abcdefghijklmnop");
+    let values = [text.clone(), pos.clone()].to_array();
+    let key = string_any("includes");
+    let runtime = Any::undefined();
+    borrowed(|| {
+        let result = text
+            .view()
+            .known_dot(&members::CHAR_CODE_AT)
+            .end_call_with(|call| call(Values::new(&[pos.view()])));
+        assert_eq!(result, n(98.0));
+        assert!(
+            values
+                .view()
+                .known_dot(&members::INCLUDES)
+                .option_call_with(|call| call(Values::new(&[pos.view()])))
+                .end()
+                .view()
+                .to_boolean()
+        );
+        assert!(
+            values
+                .view()
+                .dot_view(key.view())
+                .end_call_with(runtime.view(), |call| { call(Values::new(&[text.view()])) })
+                .view()
+                .to_boolean()
+        );
+    });
+    let skipped = runtime
+        .view()
+        .option_known_dot(&members::SLICE)
+        .call_with(|_| panic!("skipped call evaluated arguments"))
+        .end();
+    assert!(skipped.is_undefined());
+    let skipped = runtime
+        .view()
+        .option_dot_view(|| panic!("skipped access evaluated key"))
+        .option_call_with(runtime.view(), |_| {
+            panic!("skipped call evaluated arguments")
+        })
+        .end();
+    assert!(skipped.is_undefined());
+}

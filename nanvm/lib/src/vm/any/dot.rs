@@ -64,6 +64,11 @@ impl<'a> ViewAny<'a> {
         PropertyLambda(Member::new(self, key))
     }
 
+    /// A dynamic key held by the caller through the member call.
+    pub fn dot_view<'k>(self, key: ViewAny<'k>) -> PropertyLambda<'a, ViewAny<'k>> {
+        PropertyLambda(Member::new(self, key))
+    }
+
     /// A compiled property step keeps its typed index until the read.
     pub fn dot_index(self, key: Index) -> PropertyLambda<'a, Index> {
         PropertyLambda(Member::new(self, key))
@@ -74,6 +79,14 @@ impl<'a> ViewAny<'a> {
     /// of the chain — `u?.[todo()]` never calls `todo` — which is why the
     /// key is a thunk. Any other receiver takes the step `dot_key` takes.
     pub fn option_dot_key(self, key: impl FnOnce() -> Any) -> OptionPropertyLambda<'a> {
+        self.optional_property(key)
+    }
+
+    /// Borrow a dynamic key only on the live path.
+    pub fn option_dot_view<'k>(
+        self,
+        key: impl FnOnce() -> ViewAny<'k>,
+    ) -> OptionPropertyLambda<'a, ViewAny<'k>> {
         self.optional_property(key)
     }
 

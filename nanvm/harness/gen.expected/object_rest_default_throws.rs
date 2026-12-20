@@ -136,7 +136,7 @@ pub fn module() -> Any {
         let _b3: Any = Object::from_static(&OBJECT_3).to_any();
         let _b4: Any = _b3.view().dot(Index::String(&LITERAL_13)).to_any();
         let _b1369: Any = if _b4.view().strict_eq(Nullish::Undefined.to_any().view()) { _b1.view().call_args(Values::new(&[])) } else { _b4.clone() };
-        let _b1370: Any = _b9.clone().view().call_args(Values::new(&[_b10.view().call_args(Values::new(&[_b3.view()])).view().known_dot(&member_functions::FILTER).end_call(|| [{ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_16(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { if Any::view_argument(_args, 0).dot(Index::Element(0)).strict_ne(String::from_static(&LITERAL_13).to_any().view()) { true.to_any() } else { false.to_any() } } fjs_16 }, length: 1, text: Some(&LITERAL_15) }; Function::from_static(&VALUE).to_any() }]).view()]));
+        let _b1370: Any = _b9.clone().view().call_args(Values::new(&[_b10.view().call_args(Values::new(&[_b3.view()])).view().known_dot(&member_functions::FILTER).end_call_with(|call| call(Values::new(&[({ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_16(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { if Any::view_argument(_args, 0).dot(Index::Element(0)).strict_ne(String::from_static(&LITERAL_13).to_any().view()) { true.to_any() } else { false.to_any() } } fjs_16 }, length: 1, text: Some(&LITERAL_15) }; Function::from_static(&VALUE).to_any() }).view()]))).view()]));
         { static VALUE: StaticObject<1> = StaticObject::new([(&LITERAL_16, StaticAny::number(f64::from_bits(0x401c000000000000)))]); Object::from_static(&VALUE).to_any() }
     }), (String::from_static(&LITERAL_17), Nullish::Undefined.to_any())].to_object().to_any()
 }

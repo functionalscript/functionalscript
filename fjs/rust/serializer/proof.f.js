@@ -474,16 +474,16 @@ export const proof = {
         const wrapper = value => ['function', { ...fn, captures: [{ binding: rest, value: ['ref', y] }], body: yielding([value]) }]
         const own = print(defs, wrapper(['.', ['ref', rest], 'f', ['|()', []]]))
         assert(own.includes('Object::from_static(&OBJECT_0).to_any().view().dot_index('))
-        assert(own.includes('.end_call_native('))
+        assert(own.includes('.end_call_native_with('))
         const terminal = print(defs, wrapper(['.', ['ref', rest], 'f', ['|!()', []]]))
-        assert(terminal.includes('.end_call_native('))
+        assert(terminal.includes('.end_call_native_with('))
         const guarded = print(defs, wrapper(['.', ['ref', rest], 'f', ['|?.()', []]]))
-        assert(!guarded.includes('.end_call_native('))
+        assert(!guarded.includes('.end_call_native_with('))
         const runtimeArg = print(defs, wrapper(['.', ['ref', rest], 'f', ['|()', [['Boolean', 1]]]]))
         assert(runtimeArg.includes('Function::function_with_text'))
         const missing = print(defs, wrapper(['.', ['ref', rest], 'missing', ['|()', []]]))
         assert(missing.includes('Function::function_with_text'))
-        assert(missing.includes('.end_call(_frame.item(1)'))
+        assert(missing.includes('.end_call_with(_frame.item(1)'))
     },
     nativeKeys: () => {
         const output = unwrap(scopeTagged(yielding([['object', [[':', 'default', 'default']]]]), options))
@@ -806,6 +806,18 @@ export const proof = {
         assertEq(text(['?.', null, 'slice', ['|!()', args]]),
             `Nullish::Null.to_any().view().option_known_dot(&member_functions::SLICE).end_call(|| ${items})`)
     },
+    borrowedMemberArguments: () => {
+        const arg = /** @type {const} */ (['ref', x])
+        const code = inFunction([], ['array', [
+            ['.', arg, 'slice', ['|()', [arg, ['+', arg, 1]]]],
+            ['?.', arg, 'includes', ['|?.()', [arg]]],
+            ['.', arg, 'other', ['|()', [arg]]],
+        ]])
+        assert(code.includes('.end_call_with(|call| call(Values::new(&[Any::view_argument(_args, 0), ('), code)
+        assert(code.includes('.option_call_with(|call| call(Values::new(&[Any::view_argument(_args, 0)])))'), code)
+        assert(code.includes('.end_call_with(_frame.item('), code)
+        assert(!code.includes('Any::argument('), code)
+    },
     memberPresence: () => {
         assertEq(text(['memberPresent', ['array', []], 'at']), 'Array::default().to_any().view().known_member_present(&member_functions::AT)')
         assertEq(text(['memberPresent', ['array', []], 0]), 'Array::default().to_any().view().member_present_key(f64_any(0x0), runtime.view())')
@@ -1068,7 +1080,7 @@ export const proof = {
         for (const line of [
             "let _b10: ViewAny<'_> = Any::view_argument(_args, 0).dot(Index::String(&LITERAL_1));",
             "let _b11: ViewAny<'_> = _b10.dot(Index::String(&LITERAL_2)).dot(Index::String(&LITERAL_3));",
-            'let _b12: Any = Any::view_argument(_args, 0).dot_index(Index::String(&LITERAL_4)).end_call(',
+            'let _b12: Any = Any::view_argument(_args, 0).dot_index(Index::String(&LITERAL_4)).end_call_with(',
             'let _b13: Any = strict_eq(_b10, _b11.dot(Index::String(&LITERAL_5)));',
             '[_b10.to_any(), _b11.to_any(), _b12.clone(), _b13.clone()].to_array().to_any()',
         ]) {

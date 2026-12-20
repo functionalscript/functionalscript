@@ -870,14 +870,28 @@ const descriptor = key => cat(['&', vm('member_functions'), `::${snakeCase(key).
 const knownReceiver = (s, method, receiver, key) =>
     map2((v, d) => `${v}.${method}(${d})`)(borrowedOperand(s, receiver, method === 'known_member_present'), ok(descriptor(key)))
 
+/** Keep temporary owners in the closure until the member returns. A later
+ * computation can overwrite a slot, so use the same snapshots as a direct call.
+ * @type {(s: _Context, method: string, items: readonly Item<Value>[], known: boolean, prefix: string) => Result<Printed<string>, readonly unknown[]>} */
+const memberCall = (s, method, items, known, prefix) => {
+    const spread = hasSpread(items)
+    const values = /** @type {readonly Value[]} */ (items)
+    if (s.native && !spread) {
+        const last = values.findLastIndex(computed)
+        const args = all(values.map((v, i) => borrowedOperand(s, v, i >= last)))
+        return flat(map1((/** @type {readonly string[]} */ args) => cat([`.${method}_with(${prefix}|call| call(`, vm('Values'), `::new(&[${args.join(', ')}])))`]))(args))
+    }
+    const thunk = known && !spread
+        ? map1((/** @type {readonly string[]} */ args) => `|| [${args.join(', ')}]`)(all(values.map(v => expression(s, v))))
+        : argumentThunk(s, items)
+    return map1(args => `.${method}(${prefix}${args})`)(thunk)
+}
+
 /** @type {(s: _Context, step: _MemberCall, property: boolean) => Result<Printed<string>, readonly unknown[]>} */
 const knownStep = (s, step, property) => {
     const terminal = step[0] === '|!()' || step[0] === '|()' && property
     const method = terminal ? 'end_call' : step[0] === '|()' ? 'call' : 'option_call'
-    const items = step[1]
-    const args = hasSpread(items) ? argumentThunk(s, items)
-        : map1((/** @type {readonly string[]} */ values) => `|| [${values.join(', ')}]`)(all(items.map(v => expression(s, /** @type {Value} */ (v)))))
-    return map2((a, rest) => `.${method}(${a})${rest}`)(args, terminal ? plain('') : steps(s, step[2], false, false))
+    return map2((call, rest) => call + rest)(memberCall(s, method, step[1], true, ''), terminal ? plain('') : steps(s, step[2], false, false))
 }
 
 /** An immutable object's own literal key wins before runtime member dispatch.
@@ -941,10 +955,10 @@ const operation = (s, n) => {
             ]))
         }
         const length = helperLength(id)
-        const args = generate(length - 1, k => argRead(s, k + 1))
+        const args = generate(length - 1, k => argView(s, k + 1))
         const native = id === 'entry' ? [argView(s, 0), '.entry(', argView(s, 1), ').to_any()']
             : id === 'hasEntry' ? [argView(s, 0), '.has_entry(', argView(s, 1), ').to_any()']
-            : [argView(s, 0), '.known_dot(', descriptor(id), ').end_call(|| [', ...args.flatMap((x, k) => k === 0 ? [x] : [', ', x]), '])']
+            : [argView(s, 0), '.known_dot(', descriptor(id), ').end_call_with(|call| call(', vm('Values'), '::new(&[', ...args.flatMap((x, k) => k === 0 ? [x] : [', ', x]), '])))']
         return ok(cat([staticFunction(s), '(', nativeCode(s, id, native), ', ', s.tokens.number(`${length}`), ', [], ', represented(s, helperText(_helperText(id)('helper'))), ')', toAny]))
     }
     switch (tag) {
@@ -987,7 +1001,7 @@ const operation = (s, n) => {
                 : map2((v, args) => `Any::option_call(${v}, ${args})`)(expression(s, n[1]), argumentThunk(s, /** @type {readonly (Value | readonly ['...', Value])[]} */ (n[2])))
             const args = ownCallArgs(s, n)
             if (args !== undefined) {
-                return map2((start, thunk) => `${start}.end_call_native(${thunk})`)(open, argumentThunk(s, args))
+                return map2((start, call) => start + call)(open, memberCall(s, 'end_call_native', args, false, ''))
             }
             return map2((start, rest) => `${start}${rest}`)(open, steps(s, step, tag === '.', tag !== '?.()'))
         }
@@ -1090,8 +1104,9 @@ const stepsReady = (s, step, property, member) => {
     if (member && s.runtime === null) { return error(['a member call with no runtime in scope; the core may not use what it defines', step]) }
     const terminal = step[0] === '|!()' || (step[0] === '|()' && property)
     const method = terminal ? 'end_call' : step[0] === '|()' ? 'call' : 'option_call'
-    return map2((args, rest) => `.${method}(${member ? `${runtimeExpr(s, true)}, ` : ''}${args})${rest}`)(
-        argumentThunk(s, step[1]), terminal ? plain('') : steps(s, step[2], false, false))
+    const call = member ? memberCall(s, method, step[1], false, `${runtimeExpr(s, true)}, `)
+        : map1(args => `.${method}(${args})`)(argumentThunk(s, step[1]))
+    return map2((call, rest) => call + rest)(call, terminal ? plain('') : steps(s, step[2], false, false))
 }
 
 /** Borrowed trait objects keep memo dependency diamonds out of closure types. @type {(s: _Context, m: Memo) => Result<Printed<readonly string[]>, readonly unknown[]>} */

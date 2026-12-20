@@ -1,6 +1,6 @@
 use super::Array;
 use crate::vm::{
-    Any, Index, String,
+    Index, String,
     member_access::{indexed_entry, indexed_member_access, indexed_read},
 };
 
@@ -8,7 +8,7 @@ impl Array {
     /// `self[key]` by the indexed-receiver rule
     /// (`vm/member_access.rs`'s `indexed_member_access`): an index reads
     /// the element.
-    pub(crate) fn member_access(&self, key: &Any) -> Option<crate::vm::VAny<'_>> {
+    pub(crate) fn member_access(&self, key: crate::vm::VAny<'_>) -> Option<crate::vm::VAny<'_>> {
         indexed_member_access(self, key, Self::item)
     }
 
@@ -36,12 +36,12 @@ mod tests {
     fn index_reads_element() {
         let a: Array = [10.0.to_any(), 20.0.to_any()].to_array();
         assert_eq!(
-            a.member_access(&1.0.to_any())
+            a.member_access(1.0.to_any().view())
                 .map(crate::vm::ViewAny::to_any),
             Some(20.0.to_any())
         );
         assert_eq!(
-            a.member_access(&String::from_utf8("1").into())
+            a.member_access(String::from_utf8("1").to_any().view())
                 .map(crate::vm::ViewAny::to_any),
             Some(20.0.to_any())
         );

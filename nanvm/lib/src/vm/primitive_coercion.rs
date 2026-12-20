@@ -26,7 +26,7 @@ fn arr_to_string(a: &Array) -> Option<Primitive> {
     // The stock method: an array owns only its elements and `length`, never a "toString" or a
     // "join", so this is the built-in `join` with its default separator.
     Some(Primitive::String(
-        a.join(String::from_static(&known_strings::COMMA)),
+        a.join(&String::from_static(&known_strings::COMMA)),
     ))
 }
 
