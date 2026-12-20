@@ -51,7 +51,8 @@
  *   which defines a counted type marks `slot` has one more form than the
  *   lifetime pass's: `store` writes `Memory.store64(a, release(v))`, which
  *   takes `v` over; `load` answers `seal(t, self.dup(Memory.load64(a)))`;
- *   `drop` writes `self.drop(Memory.load64(a))`. A slot may be a root of
+ *   `lend`, in a function that `lends`, answers `seal(t, Memory.load64(a))`,
+ *   a borrow; `drop` writes `self.drop(Memory.load64(a))`. A slot may be a root of
  *   the Heap's table as well: `store` writes `Heap.park(release(v))`,
  *   `load` reads `Heap.parked(h)` and `drop` takes `Heap.unroot(h)`, as
  *   an array keeps its NaNVM copy (containers.md, choice 9), each function
@@ -956,7 +957,9 @@ const callTerm = (checkTerm, env, module, name, xs, made) => {
  *   pack (tag + magnitude chunks + zero-normalized sign) when `t` is
  *   bigint-only;
  * - **a copy**, `seal(t, self.dup(unseal(e)))` for a value `e` of `t`,
- *   which only the lifetime pass writes, so only the owned stage has it.
+ *   which only the lifetime pass writes, so only the owned stage has it;
+ * - **a slot's value, lent**, `seal(t, Memory.load64(a))` in a slot
+ *   function of the form `lend`, which the owned check takes as a borrow.
  *
  * @type {(checkTerm: _CheckTerm, env: _Env, target: Sealed, dup: string, xs: readonly Term[]) => Result<Typed, string>}
  */
@@ -988,6 +991,11 @@ const sealCounted = (checkTerm, env, target, dup, xs) => {
         return typeof v === 'bigint' && (v & ((1n << w) - 8n)) !== 0n
             ? no(`seal of ${show(target)}: the tag ${v} of a new owner sets bits from 3 to ${w - 1n}, which hold its address`)
             : sealOf([type[1], ['op', 'or', [l[1], c[1]]]])
+    }
+    // a slot function's lend: the value that a slot holds, borrowed, which its function's caller copies where it keeps it
+    if (env.slot === 'lend' && isSlotRead(env, x, 'load')) {
+        const v = value(checkTerm, env, x)
+        return v[0] === 'error' ? v : sealOf(v[1])
     }
     // the pass's copy
     const inner = x[0] === 'call' && x[1] === 'self' && x[2] === dup && x[3].length === 1 ? x[3][0] : undefined
@@ -1623,7 +1631,7 @@ const unscoped = (env, imports, functions, locals, results, loaded = imports) =>
     unmodular(env, imports, functions, loaded) ?? unlocal(env, locals, results)
 
 /** A function whose signature the checker took: a body of its result's type, with its inline hint, which the passes after the checker read. @type {(functions: OrderedMap<Signature>, imports: OrderedMap<Interface>, constants: OrderedMap<Type>, own: string | null, owned: boolean) => (entry: readonly [string, FunctionOf<Term>]) => Result<readonly [string, FunctionOf<Typed>], string>} */
-const checkFn = (functions, imports, constants, own, owned) => ([name, { params, result, body, inline, counts, slot, root, extractsCodeUnits }]) => {
+const checkFn = (functions, imports, constants, own, owned) => ([name, { params, result, body, inline, counts, slot, root, lends, extractsCodeUnits }]) => {
     const rootWhy = misrooted({ params, result, ...(root === undefined ? {} : { root }) })
     if (rootWhy !== null) { return error(`${name}: ${rootWhy}`) }
     /** @type {_Env} */
@@ -1640,6 +1648,7 @@ const checkFn = (functions, imports, constants, own, owned) => ([name, { params,
         ...(counts === undefined ? {} : { counts }),
         ...(slot === undefined ? {} : { slot }),
         ...(root === undefined ? {} : { root }),
+        ...(lends === undefined ? {} : { lends }),
         ...(extractsCodeUnits === undefined ? {} : { extractsCodeUnits }),
     }])
         : error(`${name}: the body is ${show(b[1][0])}, not ${show(result)}`)
@@ -1913,19 +1922,24 @@ const misinlined = m => {
 
 /**
  * Why a module's slot marks are wrong, or `null`: a slot function is
- * `store`, `load` or `drop`, of a module that defines a counted type, whose
+ * `store`, `load`, `lend` or `drop`, of a module that defines a counted type, whose
  * forms the checker takes only in it, and it is not inline always, since
  * the inline pass would write those forms into a function that no mark
- * names.
+ * names. A `lend` is a function that `lends`, and one that `lends` owns no
+ * parameter, since its result leans on what its arguments lean on.
  *
  * @type {(m: Module, own: string | null) => string | null}
  */
 const misslotted = (m, own) => {
     const marked = m.functions.filter(([, f]) => f.slot !== undefined)
-    const strange = marked.find(([, { slot }]) => slot !== 'store' && slot !== 'load' && slot !== 'drop')
+    const strange = marked.find(([, { slot }]) => slot !== 'store' && slot !== 'load' && slot !== 'lend' && slot !== 'drop')
+    const unlent = marked.find(([, f]) => f.slot === 'lend' && f.lends !== true)
+    const owning = m.functions.find(([, f]) => f.lends === true && f.params.some(isOwn))
     const counted = (m.defines?.types ?? []).some(([, { dup, drop }]) => dup !== undefined && drop !== undefined)
     const always = marked.find(([, { inline }]) => inline === 'always')
-    return strange !== undefined ? `${strange[0]}: a slot function is store, load or drop, not ${/** @type {unknown} */ (strange[1].slot)}`
+    return strange !== undefined ? `${strange[0]}: a slot function is store, load, lend or drop, not ${/** @type {unknown} */ (strange[1].slot)}`
+        : unlent !== undefined ? `${unlent[0]}: a slot function that lends is marked lends`
+        : owning !== undefined ? `${owning[0]} lends its result, so it owns no parameter`
         : marked.length > 0 && (own === null || !counted) ? `${marked[0][0]}: a slot function is of a module that defines a counted type`
         : always !== undefined ? `${always[0]} is inline always and a slot function, whose forms no other function may hold`
         : null

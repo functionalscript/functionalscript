@@ -11,8 +11,8 @@ import type { Interface, Sealed, Signature, Term, Typed } from '../types.ts'
 /**
  * A local as the pass sees it: one that its region owns, of its sealed
  * type; a borrow, a parameter that borrows or the name of an arm; a product
- * that holds a sealed value, with the locals that it was made from, which
- * it leans on; or one that holds no sealed value.
+ * that holds a sealed value, or a value that is lent, with the locals that
+ * it was made from, which it leans on; or one that holds no sealed value.
  */
 export type _Local =
     | readonly ['own', type: Sealed]
