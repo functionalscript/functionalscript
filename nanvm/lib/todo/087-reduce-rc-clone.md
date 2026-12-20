@@ -31,6 +31,9 @@ performance claims.
 
 ### Tasks
 
+- [ ] Borrow Values slots, tryFold inputs and state, reference map lookups
+      and native Math arguments. Measure retain and release calls and time.
+
 - [x] Audit `Any` operations and their callers for borrowing versus ownership
       transfer; choose a small first scope of inspection operations.
 - [x] Design and implement borrowing through the VM inspection path.
