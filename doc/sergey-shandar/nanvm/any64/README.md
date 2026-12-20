@@ -1,5 +1,8 @@
 # A 64-bit Any in the native FunctionalScript compiler
 
+See the [direct #4799 versus #4810 comparison](slots/README.md) for
+the native compiler results and the borrowed slot benchmark code.
+
 See the [borrowed-operand measurements on #4805](borrowed/README.md)
 for the comparison across compiler revisions and the direct `VAny` tests.
 The measurements below are the original 128-bit and 64-bit comparison.
