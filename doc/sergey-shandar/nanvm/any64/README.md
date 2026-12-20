@@ -1,8 +1,8 @@
 # A 64-bit Any in the native FunctionalScript compiler
 
-Making each value half the size saved memory. It also made every measured
-compile of the path module on the same CPU slower. Keep the 128-bit default
-while investigating the extra reads for lengths and function groups.
+See the [borrowed-operand measurements on #4805](borrowed/README.md)
+for the comparison across compiler revisions and the direct `VAny` tests.
+The measurements below are the original 128-bit and 64-bit comparison.
 
 The [prototype](any64.patch) applies to [9db3ebe](https://github.com/functionalscript/functionalscript/commit/9db3ebea73b344f621dc08e4d0257f1c22959eb1).
 Both builds use that revision. The patch stays separate from the default VM
@@ -43,10 +43,9 @@ reports the raw comparison.
 
 ### Compile fjs/stable.f.js to Rust
 
-Self-compilation is in progress. The two native compilers run on CPUs 1
-and 2 and exchange CPUs for the second pair. Each compiles the source from
-which both executables were built. This measures the compiler through Rust
-emission. The generated Rust is not passed through Cargo inside the timer.
+Both original native compilers overflowed the default 8 MiB process
+stack compiling their own source. Neither wrote a Rust file. There is no
+completed self-compilation timing. The path module is a separate workload.
 
 ## Representation
 
