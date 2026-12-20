@@ -236,7 +236,7 @@ pub fn module() -> Any {
             let _b61: Any = [_b8438.clone()].to_array().to_any();
             let _b63: Any = Function::function_with_text({ fn fjs_63(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
                 let _frame = _self.frame();
-                _frame.item(0)
+                _frame.item(0).to_any()
             } fjs_63 }, 0, [_b61.clone()], Some(String::from_static(&LITERAL_4))).to_any();
             if _b8438.view().gt(f64_any(0x0).view()).view().to_boolean() {
                 let mut _b9818: Any = Nullish::Undefined.to_any();

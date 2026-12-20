@@ -31,7 +31,7 @@ performance claims.
 
 ### Tasks
 
-- [ ] Borrow Values slots, tryFold inputs and state, reference map lookups
+- [x] Borrow Values slots, tryFold inputs and state, reference map lookups
       and native Math arguments. Measure retain and release calls and time.
 
 - [x] Audit `Any` operations and their callers for borrowing versus ownership
@@ -105,8 +105,8 @@ after a module-level memo still keep their values.
 A call sees its callee: `call` and `call_args` are methods of a
 `ViewAny<'_>`, and the code of a function receives the function called as a
 `ViewFunction<'_>`. A slot of a frame or of the arguments has two reads.
-`Values::item` and `Any::argument` return a value to keep. `view` and
-`Any::view_argument` see it where it is held. The Rust serializer passes a
+`Values::item` and `Any::view_argument` lend a slot. A capture kept
+past the call uses `.to_any()`, and `Any::argument` keeps an argument. The Rust serializer passes a
 view of a slot to a call, as its callee or as an argument, and reads the
 runtime the same way.
 

@@ -33,7 +33,7 @@ pub fn module() -> Any {
         let _b4: Any = (if Any::view_argument(_args, 0).instanceof_(Constructor::Array).view().to_boolean() { Any::argument(_args, 0) } else { spread_array([spread_item(Any::argument(_args, 0))]) }).view().known_dot(&member_functions::SLICE).end_call(|| [f64_any(0x3ff0000000000000)]);
         Function::function_with_text({ fn fjs_6(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
             let _frame = _self.frame();
-            _frame.item(0)
+            _frame.item(0).to_any()
         } fjs_6 }, 0, [_b4.clone()], Some(String::from_static(&LITERAL_2))).to_any()
     } fjs_7 }, length: 1, text: Some(&LITERAL_1) };
     let _b7: Any = Function::from_static(&FUNCTION_7).to_any();
@@ -50,7 +50,7 @@ pub fn module() -> Any {
             let _b21: Any = _b19.clone().view().known_dot(&member_functions::SLICE).end_call(|| [f64_any(0x3ff0000000000000)]);
             [false.to_any(), [spread_array([spread_item(_b14.to_any()), value_item(Function::function_with_text({ fn fjs_25(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
                 let _frame = _self.frame();
-                [_frame.item(0), _frame.item(1)].to_array().to_any()
+                [_frame.item(0).to_any(), _frame.item(1).to_any()].to_array().to_any()
             } fjs_25 }, 0, [_b20.to_any(), _b21.clone()], Some(String::from_static(&LITERAL_4))).to_any())])].to_array().to_any()].to_array().to_any()
         } else { [true.to_any(), [_b14.to_any()].to_array().to_any()].to_array().to_any() }
     } fjs_34 }, length: 3, text: Some(&LITERAL_3) };

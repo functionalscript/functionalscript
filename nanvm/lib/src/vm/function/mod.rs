@@ -315,7 +315,7 @@ mod tests {
             |this, _| {
                 let slots = this.frame();
                 assert_eq!(slots.len(), 1);
-                slots.item(0)
+                slots.item(0).to_any()
             },
             0,
             [42.0.to_any()],
@@ -338,7 +338,7 @@ mod tests {
                         if Any::argument(args, 0) == Any::undefined() {
                             self_.group_member(0).to_any()
                         } else {
-                            self_.frame().item(0)
+                            self_.frame().item(0).to_any()
                         }
                     },
                     length: 1,

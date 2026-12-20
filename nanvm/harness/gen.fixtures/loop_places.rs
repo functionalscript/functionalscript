@@ -255,14 +255,14 @@ pub fn module() -> Any {
             let _frame = _self.frame();
             let _b169: ViewAny<'_> = Any::view_argument(_args, 2).dot(Index::Element(0));
             if Any::view_argument(_args, 0).to_boolean() { [false.to_any(), [_b169 + Any::view_argument(_args, 1)].to_array().to_any()].to_array().to_any() } else { [true.to_any(), [_b169.to_any()].to_array().to_any()].to_array().to_any() }
-        } fjs_179 }, 3, [_frame.item(0)], Some(String::from_static(&LITERAL_11))).to_any();
+        } fjs_179 }, 3, [_frame.item(0).to_any()], Some(String::from_static(&LITERAL_11))).to_any();
         let _b197: Any = ({ let (fold_args, fold_body) = ([Function::function_with_text({ fn fjs_184(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
             let _frame = _self.frame();
-            _frame.view(0).call_args(Values::new(&[true.to_any().view(), Any::view_argument(_args, 0), Any::view_argument(_args, 1)]))
-        } fjs_184 }, 2, [_b179.clone(), _frame.item(0)], Some(String::from_static(&LITERAL_12))).to_any(), Function::function_with_text({ fn fjs_190(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
+            _frame.item(0).call_args(Values::new(&[true.to_any().view(), Any::view_argument(_args, 0), Any::view_argument(_args, 1)]))
+        } fjs_184 }, 2, [_b179.clone(), _frame.item(0).to_any()], Some(String::from_static(&LITERAL_12))).to_any(), Function::function_with_text({ fn fjs_190(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
             let _frame = _self.frame();
-            _frame.view(0).call_args(Values::new(&[false.to_any().view(), Nullish::Undefined.to_any().view(), Any::view_argument(_args, 0)])).view().dot_index(Index::Element(1)).end()
-        } fjs_190 }, 1, [_b179.clone(), _frame.item(0)], Some(String::from_static(&LITERAL_13))).to_any(), if Any::view_argument(_args, 0).instanceof_(Constructor::Array).view().to_boolean() { Any::argument(_args, 0) } else { spread_array([spread_item(Any::argument(_args, 0))]) }, [f64_any(0x0)].to_array().to_any()].to_array().to_any(), _frame.view(0).dot_index(Index::String(&LITERAL_0)).end()); fold_body.view().call(fold_args) }).view().dot_index(Index::Element(0)).end();
+            _frame.item(0).call_args(Values::new(&[false.to_any().view(), Nullish::Undefined.to_any().view(), Any::view_argument(_args, 0)])).view().dot_index(Index::Element(1)).end()
+        } fjs_190 }, 1, [_b179.clone(), _frame.item(0).to_any()], Some(String::from_static(&LITERAL_13))).to_any(), if Any::view_argument(_args, 0).instanceof_(Constructor::Array).view().to_boolean() { Any::argument(_args, 0) } else { spread_array([spread_item(Any::argument(_args, 0))]) }, [f64_any(0x0)].to_array().to_any()].to_array().to_any(), _frame.item(0).dot_index(Index::String(&LITERAL_0)).end()); fold_body.view().call(fold_args) }).view().dot_index(Index::Element(0)).end();
         let mut _b81321: Any = f64_any(0x0);
         '_loop206: while ({
             let _b81322: Any = _b81321.clone();

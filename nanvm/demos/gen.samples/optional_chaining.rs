@@ -28,8 +28,8 @@ pub fn module() -> Any {
         Function::function_with_text({ fn fjs_14(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
             let _frame = _self.frame();
             let _b704: Any = Any::rest(_args, 0).to_any();
-            let _b9: Any = [_frame.item(0), Nullish::Null.to_any()].to_array().to_any().view().dot_index(Index::Number(_b704.view().dot(Index::Element(0)).number_value())).end();
-            [_b9.clone().view().option_dot_index(|| Index::String(&LITERAL_1)).dot_index(|| Index::String(&LITERAL_2)).end(), _b9.clone().view().option_dot_index(|| Index::String(&LITERAL_3)).call(_frame.view(1), || [f64_any(0x4000000000000000)].to_array().to_any()).end(), _b9.clone().view().option_dot_index(|| Index::String(&LITERAL_3)).option_call(_frame.view(1), || [f64_any(0x4008000000000000)].to_array().to_any()).end()].to_array().to_any()
+            let _b9: Any = [_frame.item(0).to_any(), Nullish::Null.to_any()].to_array().to_any().view().dot_index(Index::Number(_b704.view().dot(Index::Element(0)).number_value())).end();
+            [_b9.clone().view().option_dot_index(|| Index::String(&LITERAL_1)).dot_index(|| Index::String(&LITERAL_2)).end(), _b9.clone().view().option_dot_index(|| Index::String(&LITERAL_3)).call(_frame.item(1), || [f64_any(0x4000000000000000)].to_array().to_any()).end(), _b9.clone().view().option_dot_index(|| Index::String(&LITERAL_3)).option_call(_frame.item(1), || [f64_any(0x4008000000000000)].to_array().to_any()).end()].to_array().to_any()
         } fjs_14 }, 0, [_b3.clone(), runtime.clone()], Some(String::from_static(&LITERAL_5))).to_any()
     })].to_object().to_any()
 }

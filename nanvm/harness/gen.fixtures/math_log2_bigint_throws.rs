@@ -81,7 +81,7 @@ pub fn module() -> Any {
             };
             Function::function_with_text({ fn fjs_124(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
                 let _frame = _self.frame();
-                _frame.view(0).call_args(Values::new(&[(Any::view_argument(_args, 0) - f64_any(0x0).view()).view()]))
+                _frame.item(0).call_args(Values::new(&[(Any::view_argument(_args, 0) - f64_any(0x0).view()).view()]))
             } fjs_124 }, 1, [_b115.clone()], Some(String::from_static(&LITERAL_4))).to_any()
         },)
     };

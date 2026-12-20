@@ -12,7 +12,7 @@ use nanvm_lib::vm::{
 pub fn module() -> Any {
     static LITERAL_0: StaticString = { static UNITS: [u8; 32] = *b"function abs() { [native code] }"; ascii(&UNITS) };
     let (runtime, builtin_math_abs) = {
-        ({ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }, Function::function_with_text({ fn math_abs(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::argument(_args, 0).to_number().abs().to_any() } math_abs }, 1, [], Some(String::from_static(&LITERAL_0))).to_any(),)
+        ({ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }, Function::function_with_text({ fn math_abs(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::view_argument(_args, 0).to_number().abs().to_any() } math_abs }, 1, [], Some(String::from_static(&LITERAL_0))).to_any(),)
     };
     static LITERAL_1: StaticString = { static UNITS: [u8; 17] = *b"($0)=>{throw $0;}"; ascii(&UNITS) };
     static LITERAL_2: StaticString = { static UNITS: [u8; 31] = *b"($1,$2)=>[$1?$2?1:$0(\"body\"):0]"; ascii(&UNITS) };
@@ -66,13 +66,13 @@ pub fn module() -> Any {
         let _b31: Any = Function::function_with_text({ fn fjs_31(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
             let _frame = _self.frame();
             ({
-                let _b21: Any = _frame.item(1);
-                _b21.clone().view().call_args(Values::new(&[(Any::view_argument(_args, 0) - _frame.view(0)).view()]))
+                let _b21: Any = _frame.item(1).to_any();
+                _b21.clone().view().call_args(Values::new(&[(Any::view_argument(_args, 0) - _frame.item(0)).view()]))
             }) + f64_any(0x3ff0000000000000)
-        } fjs_31 }, 1, [Any::argument(_args, 0), _frame.item(0)], Some(String::from_static(&LITERAL_5))).to_any();
+        } fjs_31 }, 1, [Any::argument(_args, 0), _frame.item(0).to_any()], Some(String::from_static(&LITERAL_5))).to_any();
         [_b31.view().call_args(Values::new(&[f64_any(0x3ff0000000000000).view()])), _b31.view().call_args(Values::new(&[f64_any(0x4000000000000000).view()])), {
             let _b5528: Any = f64_any(0x0).view() - Any::view_argument(_args, 0);
-            let _b16: Any = _frame.item(0);
+            let _b16: Any = _frame.item(0).to_any();
             _b16.view().call_args(Values::new(&[_b5528.view()]))
         }].to_array().to_any()
     } fjs_38 }, 1, [builtin_math_abs.clone()], Some(String::from_static(&LITERAL_4))).to_any();

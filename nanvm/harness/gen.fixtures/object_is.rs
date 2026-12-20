@@ -24,7 +24,7 @@ pub fn module() -> Any {
     static LITERAL_4: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
     let _b1: Any = Function::function_with_text({ fn fjs_1(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
         let _frame = _self.frame();
-        _frame.item(0)
+        _frame.item(0).to_any()
     } fjs_1 }, 0, [builtin_object_is.clone()], Some(String::from_static(&LITERAL_3))).to_any();
     let _b9: Any = builtin_object_is.clone();
     let _b12: Any = builtin_object_is.clone();

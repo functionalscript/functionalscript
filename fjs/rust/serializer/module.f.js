@@ -285,14 +285,14 @@ const argRead = (s, k, lend = false) => cat([`Any::${lend ? 'view_argument' : 'a
 
 /** Slot `k` of the frame of the function being called: read as a value to keep, or lent to a reader that only looks at it.
  * @type {(s: _Context, k: number, lend?: boolean) => string} */
-const frameSlot = (s, k, lend = false) => `_frame.${lend ? 'view' : 'item'}(${s.tokens.number(`${k}`)})`
+const frameSlot = (s, k, lend = false) => `_frame.item(${s.tokens.number(`${k}`)})${lend ? '' : '.to_any()'}`
 
 /** Argument `k` seen where the call holds it: a `ViewAny`, which counts no reference.
  * @type {(s: _Context, k: number) => Printed<string>} */
 const argView = (s, k) => cat(['Any::view_argument(_args, ', s.tokens.number(`${k}`), ')'])
 
 /** Slot `k` of the frame, seen where the frame holds it. @type {(s: _Context, k: number) => Printed<string>} */
-const frameView = (s, k) => code(`_frame.view(${s.tokens.number(`${k}`)})`)
+const frameView = (s, k) => code(`_frame.item(${s.tokens.number(`${k}`)})`)
 
 /**
  * A bigint through an i64 literal where it fits, or its sign and words.
@@ -910,10 +910,10 @@ const operation = (s, n) => {
         }
         if (tag === 'Math.trunc' || tag === 'Math.floor' || tag === 'Math.abs' || tag === 'Math.sqrt' || tag === 'Math.ceil' || tag === 'Math.clz32') {
             const method = tag.slice(5)
-            return ok(cat([staticFunction(s), '(', nativeCode(s, tag, [argRead(s, 0), `.to_number().${method}().to_any()`]), ', 1, [], ', represented(s, staticText(tag)), ')', toAny]))
+            return ok(cat([staticFunction(s), '(', nativeCode(s, tag, [argView(s, 0), `.to_number().${method}().to_any()`]), ', 1, [], ', represented(s, staticText(tag)), ')', toAny]))
         }
         if (tag === 'Math.imul') {
-            return ok(cat([staticFunction(s), '(', nativeCode(s, tag, [argRead(s, 0), '.to_number().imul(', argRead(s, 1), '.to_number()).to_any()']), ', 2, [], ', represented(s, staticText(tag)), ')', toAny]))
+            return ok(cat([staticFunction(s), '(', nativeCode(s, tag, [argView(s, 0), '.to_number().imul(', argView(s, 1), '.to_number()).to_any()']), ', 2, [], ', represented(s, staticText(tag)), ')', toAny]))
         }
         if (tag === 'Math.max' || tag === 'Math.min') {
             const method = tag.slice(5)

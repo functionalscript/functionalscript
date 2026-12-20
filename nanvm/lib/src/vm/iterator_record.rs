@@ -43,29 +43,30 @@ pub enum IteratorRecord {
     String { string: String, next: u32 },
 }
 
+pub(super) fn next_code_point(string: &String, next: &mut u32) -> Option<Any> {
+    let length = string.length();
+    if *next >= length {
+        return None;
+    }
+    let first = string.item(*next);
+    let pair =
+        is_high_surrogate(first) && *next + 1 < length && is_low_surrogate(string.item(*next + 1));
+    let code_point: String = if pair {
+        [first, string.item(*next + 1)].to_string()
+    } else {
+        [first].to_string()
+    };
+    *next += if pair { 2 } else { 1 };
+    Some(code_point.to_any())
+}
+
 impl Iterator for IteratorRecord {
     type Item = Any;
 
     fn next(&mut self) -> Option<Any> {
         match self {
             IteratorRecord::Array(elements) => elements.next(),
-            IteratorRecord::String { string, next } => {
-                let length = string.length();
-                if *next >= length {
-                    return None;
-                }
-                let first = string.item(*next);
-                let pair = is_high_surrogate(first)
-                    && *next + 1 < length
-                    && is_low_surrogate(string.item(*next + 1));
-                let code_point: String = if pair {
-                    [first, string.item(*next + 1)].to_string()
-                } else {
-                    [first].to_string()
-                };
-                *next += if pair { 2 } else { 1 };
-                Some(code_point.to_any())
-            }
+            IteratorRecord::String { string, next } => next_code_point(string, next),
         }
     }
 

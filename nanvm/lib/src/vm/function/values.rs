@@ -1,8 +1,7 @@
 use crate::vm::{Any, Array, ToArray, ViewAny};
 
 /// Borrowed argument or capture slots: values seen where the caller, or the
-/// closure, holds them. A reader that only looks at a slot has it lent; one
-/// that keeps the value reads it.
+/// closure, holds them. Call `to_any()` on a slot to keep its value.
 #[derive(Clone, Copy)]
 pub struct Values<'a>(&'a [ViewAny<'a>]);
 
@@ -19,8 +18,8 @@ impl<'a> Values<'a> {
         self.0.is_empty()
     }
 
-    pub fn get(self, index: usize) -> Option<Any> {
-        self.present(index).map(ViewAny::to_any)
+    pub fn get(self, index: usize) -> Option<ViewAny<'a>> {
+        self.present(index)
     }
 
     pub fn present(self, index: usize) -> Option<ViewAny<'a>> {
@@ -33,24 +32,22 @@ impl<'a> Values<'a> {
     }
 
     /// Read the selected slot. Panics if the index is out of bounds.
-    pub fn item(self, index: usize) -> Any {
-        self.0[index].to_any()
+    pub fn item(self, index: usize) -> ViewAny<'a> {
+        self.view(index)
     }
 
-    pub fn iter(self) -> impl ExactSizeIterator<Item = Any> + 'a {
+    pub fn iter(self) -> impl ExactSizeIterator<Item = ViewAny<'a>> + 'a {
         self.skip(0)
     }
 
     /// Read the tail. Slots before `start` are never read.
-    pub fn skip(self, start: usize) -> impl ExactSizeIterator<Item = Any> + 'a {
-        self.0[start.min(self.0.len())..]
-            .iter()
-            .map(|slot| slot.to_any())
+    pub fn skip(self, start: usize) -> impl ExactSizeIterator<Item = ViewAny<'a>> + 'a {
+        self.0[start.min(self.0.len())..].iter().copied()
     }
 
     /// The slots kept as an array of their own.
     pub fn to_array(self) -> Array {
-        self.iter().to_array()
+        self.iter().map(ViewAny::to_any).to_array()
     }
 }
 
