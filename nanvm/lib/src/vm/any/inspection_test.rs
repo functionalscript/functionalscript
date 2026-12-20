@@ -469,7 +469,7 @@ fn native_slots_and_fold_borrow_heap_values() {
     borrowed(|| {
         assert_eq!(slots.get(0), Some(text.view()));
         assert_eq!(slots.item(1), text.view());
-        assert_eq!(slots.skip(1).next(), Some(text.view()));
+        assert!(slots.skip(1).eq([text.view()]));
         assert_eq!(
             slots.iter().map(|v| f64::from(v.to_number())).sum::<f64>(),
             2468.0
