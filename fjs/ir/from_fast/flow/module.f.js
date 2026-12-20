@@ -19,7 +19,7 @@ import { assertNotNullish } from '../../../asserts/module.f.js'
 import { error, mapOk, ok, okList, okThen } from '../../../types/result/module.f.js'
 import { exitTypes, joinTypes, typeOf } from '../../check/module.f.js'
 import { any, func, kinds, object, string } from '../../l0/module.f.js'
-import { block, bool, br, call, cast, constant, eq, equal, exact, f64, get, if_, let_, lit, loop, lt, match, n, ne, next, not, only, product, return_, terms, throw_, u } from '../../module.f.js'
+import { block, bool, br, call, cast, constant, eq, equal, exact, f64, false_, get, if_, let_, lit, loop, lt, match, n, ne, next, not, only, product, return_, terms, throw_, true_, u } from '../../module.f.js'
 import { asAny, boolean, isAny, isFloat, numbered, numberPath, numeric } from '../numbers/module.f.js'
 import { bindTerm, casts, getOf, isPure, l1Of, linking, pure, refuse, settled, standsFor, values } from '../scope/module.f.js'
 import { objectBuilderOf, objectBuilt } from '../spread/module.f.js'
@@ -252,6 +252,30 @@ export const aligned = (scope, a, b) => {
     const right = both || isAny(ta[1]) ? asAny(tb[1], b) ?? (isAny(ta[1]) ? madeObject(scope, b) : null) : b
     if (left === null || right === null) { return [a, b] }
     return [left, right]
+}
+
+/**
+ * An `if` of the condition `c` whose arms are the terms that `a` and `b`
+ * lower, aligned to one type unless one of them transfers. A condition that
+ * lowers to `true` or `false`, such as `instanceof Array` of an array, gives
+ * the arm that it takes alone: the other never runs, so it is not lowered,
+ * which keeps what it would refuse, the `[...t]` that `const [a, b] = t`
+ * spreads where `t` is no array, from refusing the `if`.
+ *
+ * @type {(lowerValue: _LowerValue, scope: _Scope, c: Value, a: () => Result<Term, string>, b: () => Result<Term, string>) => Result<Term, string>}
+ */
+export const choiceOf = (lowerValue, scope, c, a, b) => {
+    const test = lowerValue(scope, c)
+    if (test[0] === 'error') { return test }
+    if (structurallySame(test[1], true_)) { return a() }
+    if (structurallySame(test[1], false_)) { return b() }
+    const parts = okList([a(), b()])
+    if (parts[0] === 'error') { return parts }
+    const [x, y] = parts[1]
+    const cond = condition(scope, test[1])
+    if (isTransfer(x) || isTransfer(y)) { return ok(if_(cond, x, y)) }
+    const [left, right] = aligned(scope, x, y)
+    return ok(if_(cond, left, right))
 }
 
 // loops and inlined functions
