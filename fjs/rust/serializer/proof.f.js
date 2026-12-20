@@ -1250,11 +1250,14 @@ export const proof = {
         const parameter = /** @type {const} */ (['ref', x])
         const code = inFunction([], ['array', [
             ['-', parameter, 1], ['<', parameter, 2], ['.', parameter, ['Number', parameter]],
-            ['Number', parameter], ['BigInt', parameter], ['String', parameter],
+            ['Number', parameter], ['BigInt', parameter], ['String', parameter], ['~', parameter],
         ]])
         assert(!code.includes('Any::argument('), code)
         assert(code.includes('Index::Number(Any::view_argument(_args, 0).number_value())'), code)
         assert(code.includes('Any::view_argument(_args, 0) - '), code)
+        assert(code.includes('.bitwise_not()'), code)
+        const supplied = unwrap(scope(yielding([['-', parameter, 1]]), options, [{ binding: x, text: 'supplied()' }]))
+        assert(supplied.lines.join(' ').includes('supplied()'), supplied)
         // The last read of the snapshot precedes the write.
         /** @type {Block['statements']} */
         const reads = [
@@ -1286,12 +1289,15 @@ export const proof = {
         ])) { assert(!rendered(value).includes('.clone()'), value) }
         // Retain the snapshot across a call or when storing both values.
         for (const value of /** @type {readonly Value[]} */ ([
-            ['()', current, [current]], ['array', [current, current]],
+            ['()', current, [current]], ['array', [current, current]], ['+', current, ['()', current, []]],
         ])) { assert(rendered(value).includes('.clone()'), value) }
         for (const value of /** @type {readonly Value[]} */ ([1, ['-', 1]])) {
             assert(rendered(value).includes('.clone()'), value)
         }
         assert(rendered(['-', current], true).includes('.clone()'))
+        for (const guard of /** @type {readonly Value[]} */ ([
+            ['!', snapshot], ['<', 1, snapshot], ['===', ['!', snapshot], 'function'],
+        ])) { assert(rendered(['-', current], guard).includes('.clone()'), guard) }
         const throwingGuard = /** @type {const} */ (['block', { statements: [], exit: ['throw', false] }])
         const guarded = print([['while', {
             target, slot: x, initial: false, mutable: false, result: y, condition: throwingGuard, body: yielding([]),

@@ -1,11 +1,14 @@
 use std::ops::Add;
 
-use crate::vm::{Any, ToAny, numeric::Numeric, primitive::Primitive};
+use crate::vm::{Any, Ref, ToAny, numeric::Numeric, primitive::Primitive};
 
 impl Add for Any {
     type Output = Self;
 
     fn add(self, rhs: Self) -> Self::Output {
+        if let (Ref::Number(a), Ref::Number(b)) = (self.unpack_ref(), rhs.unpack_ref()) {
+            return (a + b).to_any();
+        }
         let lhs = self.to_primitive(None);
         let rhs = rhs.to_primitive(None);
         let concat = matches!(&lhs, Primitive::String(_)) || matches!(&rhs, Primitive::String(_));
@@ -23,7 +26,14 @@ impl Add for crate::vm::ViewAny<'_> {
 
     fn add(self, rhs: Self) -> Any {
         use crate::common::sized_index::SizedIndex;
-        use crate::vm::{Ref, error, throw};
+        use crate::vm::{error, throw};
+        match (self.unpack_ref(), rhs.unpack_ref()) {
+            (Ref::Number(a), Ref::Number(b)) => return (a + b).to_any(),
+            (Ref::String(a), Ref::String(b)) if !a.is_empty() && !b.is_empty() => {
+                return a.concat(b).to_any();
+            }
+            _ => {}
+        }
         let left = self
             .primitive()
             .unwrap_or_else(|| throw(error::function_text()));

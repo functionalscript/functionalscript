@@ -58,6 +58,10 @@ impl ViewAny<'_> {
 /// The order is observable, since an object's own `valueOf` or `toString` may
 /// throw: `a > b` with both throwing throws `a`'s.
 fn compare(x: ViewAny<'_>, y: ViewAny<'_>) -> Option<Ordering> {
+    // Two strings already have their final comparison type.
+    if let (Ref::String(a), Ref::String(b)) = (x.unpack_ref(), y.unpack_ref()) {
+        return Some(a.cmp(b));
+    }
     let left = x.primitive();
     let right = y.primitive();
     let (a, b) = match (left.as_deref(), right.as_deref()) {
