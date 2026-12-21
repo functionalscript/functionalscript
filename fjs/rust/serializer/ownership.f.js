@@ -4,6 +4,7 @@
  * @import { Block, Statement, Value } from '../../js/ast/prepare/types.ts'
  * @import { BindingId } from '../../js/ast/types.ts'
  * @import { _Context, _Names, _Record } from './types.ts'
+ * @import { _SnapshotPath } from './private.ts'
  * @import { List } from '../../types/list/types.ts'
  * @import { Stack } from '../../types/stack_walk/types.ts'
  * @import { PersistentMap } from '../../types/map/types.ts'
@@ -112,13 +113,12 @@ const terminalWrites = (statements, slot, independent) => {
  */
 const snapshotReads = (s, statements, start, previous, consumedReads) => {
     let counts = previous
-    /** @typedef {readonly [readonly Statement[], number, PersistentMap<BindingId, boolean>]} _Path */
-    /** @type {Stack<_Path>} */
+    /** @type {Stack<_SnapshotPath>} */
     let paths = { top: [statements, start, empty], rest: null }
     while (paths !== null) {
-        /** @type {NonNullable<Stack<_Path>>} */
+        /** @type {NonNullable<Stack<_SnapshotPath>>} */
         const { top, rest } = paths
-        /** @type {_Path} */
+        /** @type {_SnapshotPath} */
         const [items, first, inherited] = top
         paths = rest
         /** @type {PersistentMap<BindingId, boolean>} */
