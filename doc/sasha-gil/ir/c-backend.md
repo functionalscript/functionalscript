@@ -85,12 +85,81 @@ two outputs can be compared construct by construct.
 writes each term into named destination locals (A-normal form): a
 `match`, `block` or `loop` assigns its result locals on each path, and an
 operator's operands become locals first where they hold control flow.
-Terms with no control flow stay C expressions. This is the one structural
+C leaves the order in which a call's arguments and most operators'
+operands are evaluated unspecified, while the WASM emitter's `sequence`
+evaluates them in order (and a proof in `fjs/ir/wasm/proof.f.js` relies
+on the callee being evaluated before the arguments). So an operand that
+may trap, fail, call a function or touch Memory is bound to a temporary
+first, in order. Only pure operands (locals, literals, arithmetic that
+cannot trap) stay nested C expressions. This is the one structural
 difference from the WASM emitter, which leaves values on the stack.
 
 **Floating point must not change bits.** The build uses `-ffp-contract=off`
 (no fused multiply-add) and no `-ffast-math`. Otherwise a number in the
 compiler's output could differ from Node's, and M3 compares bytes.
+
+## Where C can beat WASM
+
+The [measurement](./second-backend.md#measurement-wasm2c-and-clang-2026-12-20)
+gave about 2.5× over V8 with wasm2c, which keeps WASM's shape. These are
+the gains that only an emitter of our own can take, roughly in order of
+expected size. None is measured yet. Each is either in a slice below or
+listed under "later".
+
+1. **No crossing into the host.** On V8 every import call crosses between
+   WASM and JavaScript, and every `i64` turns into a `BigInt` on the way.
+   In C, the `fn_*` rows, admission and readers are plain C calls, and
+   the effect runner reads results in place. callMany, all host calls,
+   and the compiler's effects gain most (c4, c5).
+2. **The IR's types become facts for the C compiler.** The checker knows
+   the exact range of every integer, which arm of a sum a value is in
+   after a `match`, and which functions cannot fail. C can say all of
+   this. `__builtin_assume` (clang) or `if (!(lo <= x && x <= hi))
+   __builtin_unreachable()` passes ranges on, so the optimizer drops
+   redundant checks and narrows arithmetic. A trap function marked
+   `noreturn` and `cold` moves every failing path out of the hot code. WASM
+   carries only the word width, and V8 has to rediscover the rest (c1 for
+   `cold`, ranges as a later slice, measured before it is kept).
+3. **Heap blocks as structs.** Heap and the runtime modules declare their
+   block layouts. The emitter can describe a block as a C `struct` with
+   its alignment, so a field read is one load at a constant offset that
+   clang can combine and keep in registers, instead of `memcpy` of a
+   computed address. This needs care with C's aliasing rules: the buffer
+   is read only through `memcpy` or through one `struct` type per block
+   kind, and the build uses `-fno-strict-aliasing` until a proof shows
+   that it is not needed (later).
+4. **Products and records stay in registers.** A product is already one
+   local per field, and a product result is a small `struct` that clang
+   and gcc return in registers. V8 supports multi-value too, but its
+   register allocator is a JIT's. The gain here is in the optimizer, not
+   in a new form (c2).
+5. **Constants known at compile time.** A literal, a static string block
+   and every constant that `init` computes from literals alone can be a C
+   initializer, so clang folds it. In WASM they are mutable globals that
+   `start` and `init` set, which the optimizer cannot see through (c2 for
+   literals, constants later).
+6. **Whole-program optimization.** clang sees every function at once:
+   inlining past the IR's own inline pass, constant propagation across
+   calls, dead code removal, and, later, LTO across the split files and
+   profile-guided optimization from a benchmark run. V8 optimizes one
+   function at a time, and only the hot ones.
+7. **`match` dispatch.** A `match` of a sealed type with many arms can be
+   a `switch` that clang turns into a jump table, or a computed `goto`
+   (later).
+8. **Wider operations.** `__builtin_clz`, `popcount`, and when ranges grow
+   past 64 bits, `unsigned __int128` multiply and add with carry for the
+   bigint limbs. WASM has the first two, but not the last (later, needs
+   choice C7's compiler list).
+9. **No JIT warm-up.** Ahead-of-time code is fast from the first call.
+   V8 starts in Liftoff and tiers up. This matters for short CLI runs
+   and for the compiler's start-up (instantiate + init took 32 s for the
+   reference compiler under V8).
+
+What does not change: the runtime's own algorithms. On 6 of 9 benchmark
+programs plain JavaScript is still faster than the native build, because
+the time goes into the NaN box, the heap and property lookups. Items 2
+and 3 help there. The rest of that gap is runtime work, and it helps every
+backend.
 
 ## Memory
 
@@ -152,10 +221,13 @@ only has to regain control.
   stores its code's table index, so `code(f)` stays a `uint32_t` index,
   with the same `table_base` arithmetic as WASM. The table is a static
   array of `void (*)(void)`, filled at compile time, and `call_ref` casts
-  the entry to the signature that the checker gave it. The IR checker
-  already proves that the signature matches. A debug build also stores a
-  signature id per entry and traps on a mismatch, as `call_indirect`
-  does.
+  the entry to the signature that the checker gave it. The checker does
+  not prove that the entry exists or has that signature: `code_at` only
+  bounds its index to `u(31)` (`codeAtType` in the checker), and WASM's
+  `call_indirect` checks both at run time today. So every `call_ref`,
+  release builds included, checks the index against the table's size and
+  a signature id stored per entry, and traps on a mismatch. That is one
+  compare per indirect call. Dropping it would need a proof of the entry.
 - **Tail calls.** None are needed: the WASM emitter emits no
   `return_call`, and loops are explicit.
 - **Stack.** The C stack replaces V8's. Deep recursion in the compiler
@@ -265,7 +337,7 @@ library's admission, reader and effect functions.
 | C3 | Memory bounds | **A** reserved 4 GiB plus guard pages in release, explicit checks in debug; **B** explicit checks always; **C** no checks in release | **A**: safe like WASM at no cost (the measurement); B is the fallback for 32-bit hosts. C trades safety for nothing, given A |
 | C4 | Program state | **A** static, one program per process; **B** an instance struct | **A**: simpler and faster; nothing needs two programs in one process yet |
 | C5 | Product results | **A** a `struct` per result shape; **B** out-parameters | **A**: clang and gcc return small structs in registers |
-| C6 | `call_ref` | **A** a static table of function pointers, cast at the call, signature checked in debug; **B** a `switch` dispatch per signature | **A**: one indirect call, as `call_indirect` |
+| C6 | `call_ref` | **A** a static table of function pointers, cast at the call, index and signature checked in every build; **B** a `switch` dispatch per signature | **A**: one indirect call, as `call_indirect` |
 | C7 | Compilers | **A** clang and gcc on Linux and macOS, MSVC later; **B** MSVC from the start | **A**: MSVC needs a Win32 effect host and a separate CI job; add it after M3 |
 | C8 | Run proofs in CI | **A** run proofs that call the system C compiler, required on jobs that have one; **B** golden text proofs only | **A**, with the owner's approval (AGENTS.md §6): golden text alone cannot show that the C computes the right bits |
 | C9 | Output files | **A** N translation units plus a header, N an option; **B** one file | **A**: one 350 MB file cannot build in parallel |
