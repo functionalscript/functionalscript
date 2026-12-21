@@ -1,5 +1,8 @@
 # A 64-bit Any in the native FunctionalScript compiler
 
+See the [#4799 versus #4815 comparison](members/README.md) for the native compiler,
+array indexing, borrowed slots and demos with borrowed member arguments.
+
 See the [direct #4799 versus #4810 comparison](slots/README.md) for
 the native compiler results and the borrowed slot benchmark code.
 
