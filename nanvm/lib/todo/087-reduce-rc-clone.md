@@ -74,6 +74,7 @@ performance claims.
       of an `if` is a Rust `bool`
       ([a comparison that borrows](#a-comparison-that-borrows)).
 - [x] Borrow generated tryFold arguments and avoid allocating an argument array.
+- [ ] Borrow string patterns, replacement callbacks, split limits and spread callees.
 - [ ] A comparison under `||` or `&&`, and the guard of a `while`, are a
       Rust `bool` where a condition reads them. Each still makes an `Any`.
 - [x] A statement takes the local it stores where nothing else reads that
