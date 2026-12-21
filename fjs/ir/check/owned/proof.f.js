@@ -6,10 +6,10 @@
  */
 
 import { assertEq, assertError, assertOk } from '../../../asserts/module.f.js'
-import { any, l0, string } from '../../l0/module.f.js'
+import { any, l0, memory, string } from '../../l0/module.f.js'
 import {
     add, block, bool, br, call, call_ref, code, codeOf, constant, f64, field, float, fn, get, if_, let_, lit, loop, lt, make, match, never, next, only, own, release, return_, seal, sealed, trap, true_,
-    u, unit, unseal, variant,
+    u, unit, unseal, variant, lends, slot,
 } from '../../module.f.js'
 import { check } from '../module.f.js'
 import { counting } from '../../testlib.f.js'
@@ -449,6 +449,30 @@ export const proof = {
         assertEq(why(hooked([own('v', cell)], unit, let_('d', gone(v), () => gone(v)))), 'f: v is used after it was consumed')
         assertEq(why(hooked([own('v', cell)], u(64), let_('d', gone(v), () => unseal(v)))), 'f: v is used after it was consumed')
         assertEq(why(hooked([own('v', cell)], unit, make([]))), 'f: v is left over')
+    },
+
+    // A function that lends answers a borrow of what its borrowed arguments lean on, which nothing drops.
+    lends: () => {
+        const pick = /** @type {const} */ (['pick', lends(fn([['s', string]], string, s => s))])
+        /** @type {(s: Term) => Term} */
+        const picked = s => call('self', 'pick', [s])
+        const v = get('v')
+        fine(overL0([['a', string]], u(31), let_('x', picked(a), x => length(x)), [pick]))
+        fine(overL0([own('v', string)], u(31), let_('x', picked(v), x => let_('n', length(x), n => let_('d', drop(v), () => n))), [pick]))
+        fine(overL0([['a', string]], string, dup(picked(a)), [pick]))
+        assertEq(why(overL0([own('v', string)], u(31), let_('x', picked(v), x => let_('d', drop(v), () => length(x))), [pick])), 'f: x is used after v, which it borrows, was consumed')
+        assertEq(why(overL0([['a', string]], unit, let_('x', picked(a), x => drop(x)), [pick])), "f: Any.drop's v: x is borrowed")
+        assertEq(why(overL0([['a', string]], string, picked(a), [pick])), 'f: the result is borrowed, and its caller would own it')
+        // its end borrows its value: an owned one would never be dropped
+        assertEq(why(overL0([['c', u(16)]], u(31), lit(u(31), 0n), [['made', lends(fn([['c', u(16)]], string, c => fromUnit(c)))]])), 'made: the result is owned, and the function lends it: its caller would never drop it')
+        // a slot function's lend seals the word that a slot holds, which the slot keeps owning
+        const cell = sealed('C', 'cell')
+        /** `counting`'s hooks over L0's Memory, with more functions, in the owned stage. @type {(fs: Module['functions']) => Module} */
+        const plus = fs => ({ ...counting, imports: [memory], functions: [...counting.functions.filter(([k]) => ['tag', 'dup', 'drop'].includes(k)), ...fs], exports: [] })
+        const lend = /** @type {const} */ (['lend', slot('lend', lends(fn([['a', u(32)]], cell, p => seal(cell, call('Memory', 'load64', [p])))))])
+        fine(plus([lend, ['f', fn([['a', u(32)]], u(64), p => let_('x', call('self', 'lend', [p]), x => unseal(x)))]]))
+        assertEq(why(plus([lend, ['f', fn([['a', u(32)]], unit, p => let_('x', call('self', 'lend', [p]), x => call('self', 'drop', [release(x)])))]])), 'f: release: x is borrowed')
+        assertEq(why(plus([['copy', slot('lend', lends(fn([['w', cell]], cell, w => seal(cell, call('self', 'dup', [unseal(w)])))))]])), 'copy: the result is owned, and the function lends it: its caller would never drop it')
     },
 
 }
