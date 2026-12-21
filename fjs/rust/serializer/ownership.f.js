@@ -8,7 +8,7 @@
  * @import { Stack } from '../../types/stack_walk/types.ts'
  * @import { PersistentMap } from '../../types/map/types.ts'
  */
-import { assert } from '../../asserts/module.f.js'
+import { assert, assertNotNullish } from '../../asserts/module.f.js'
 import { pushAll } from '../../types/stack_walk/module.f.js'
 import { toArray as listToArray } from '../../types/list/alt/module.f.js'
 import { empty, fromEntries, mapEntries, mapGet, mapHas, mapSet } from '../../types/map/module.f.js'
@@ -86,30 +86,43 @@ const terminalWrites = (statements, slot, independent) => {
 
 /** @typedef {(s: _Context, value: Value) => readonly BindingId[] | undefined} _ConsumedReads */
 
-/** Follow each arm up to its first write or nested control transfer.
- * Do not resume after the join. Comparing the count with all reads
- * rejects uses after a write, outside these paths or through an alias.
- * @type {(s: _Context, statements: readonly Statement[], i: number, id: BindingId, consumedReads: _ConsumedReads) => number} */
-const snapshotReads = (s, statements, i, id, consumedReads) => {
-    /** @type {Stack<readonly Statement[]>} */
-    let paths = { top: statements.slice(i + 1), rest: null }
-    let count = 0
+/** Share one scan across snapshots. Arms inherit active IDs until a write or join.
+ * @type {(s: _Context, statements: readonly Statement[], start: number, previous: _Names['reads'], consumedReads: _ConsumedReads) => _Names['reads']}
+ */
+const snapshotReads = (s, statements, start, previous, consumedReads) => {
+    let counts = previous
+    /** @typedef {readonly [readonly Statement[], number, PersistentMap<BindingId, boolean>]} _Path */
+    /** @type {Stack<_Path>} */
+    let paths = { top: [statements, start, empty], rest: null }
     while (paths !== null) {
-        /** @type {NonNullable<Stack<readonly Statement[]>>} */
+        /** @type {NonNullable<Stack<_Path>>} */
         const { top, rest } = paths
+        /** @type {_Path} */
+        const [items, first, inherited] = top
         paths = rest
-        for (const st of top) {
+        /** @type {PersistentMap<BindingId, boolean>} */
+        let active = inherited
+        for (let i = first; i < items.length; i += 1) {
+            /** @type {Statement} */
+            const st = items[Number(i)]
+            if (st[0] === 'define' && st[2] instanceof Array && st[2][0] === 'ref') {
+                active = mapSet(active, st[1], true)
+                counts = mapSet(counts, st[1], 0)
+                continue
+            }
             if (st[0] !== 'define' && st[0] !== 'if') { break }
             const reads = consumedReads(s, st[0] === 'if' ? st[1] : st[2])
             if (reads === undefined) { break }
-            count += reads.filter(read => read === id).length
+            for (const id of reads) {
+                if (mapHas(active, id)) { counts = mapSet(counts, id, assertNotNullish(mapGet(counts, id)) + 1) }
+            }
             if (st[0] === 'if') {
-                paths = pushAll([st[2].statements, st[3].statements], paths)
+                paths = pushAll(/** @type {const} */ ([[st[2].statements, 0, active], [st[3].statements, 0, active]]), paths)
                 break
             }
         }
     }
-    return count
+    return counts
 }
 
 /**
@@ -188,6 +201,8 @@ export const _kindsOf = (records, moved, snapshots, reads, consumedReads) => {
     }
     /** @type {_Names['kinds']} */
     let kinds = empty
+    /** @type {_Names['reads']} */
+    let counted = empty
     for (const r of records) {
         switch (r[0]) {
             case 'place': { kinds = mapSet(kinds, r[1], 'place'); break }
@@ -196,8 +211,11 @@ export const _kindsOf = (records, moved, snapshots, reads, consumedReads) => {
             case 'define': {
                 const source = rootOf(r[4])
                 const site = mapGet(snapshots, r[1])
-                const snapshot = site !== undefined && source !== undefined && mapGet(all, source)?.[0] === 'slot'
-                    && (mapGet(reads, r[1]) === snapshotReads(r[3], site[0], site[1], r[1], consumedReads)
+                const candidate = site !== undefined && source !== undefined && mapGet(all, source)?.[0] === 'slot'
+                if (candidate && !mapHas(counted, r[1])) {
+                    counted = snapshotReads(r[3], site[0], site[1], counted, consumedReads)
+                }
+                const snapshot = candidate && (mapGet(reads, r[1]) === mapGet(counted, r[1])
                         || site[2] === source && mapGet(writes, source) === 1
                         || mapGet(writes, source) === terminalWrites(site[0], source, independent(source)))
                 const view = mapGet(kinds, r[1]) !== 'place' && !mapHas(moved, r[1]) && (snapshot
