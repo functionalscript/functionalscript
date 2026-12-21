@@ -561,7 +561,7 @@ const term = (env, [type, t]) => {
             // A function that gives back its argument answers nothing, and the call's value is that argument's.
             return callee.returns === null
                 ? seq(code, called(after(env, code.taken), name, callee.result, text))
-                : seq(code, lines(env, [`${text};`]), values(each[callee.returns]))
+                : seq(code, lines(env, [`${text};`]), values(each[Number(callee.returns)]))
         }
         case 'make': { return sequence(term, env, t[1].map(([, x]) => /** @type {const} */ ([x, x[0]]))).code }
         case 'field': {
