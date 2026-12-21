@@ -7,7 +7,7 @@
  * @import { Block, Function as PreparedFunction, Memo, Statement, Value, While } from '../../js/ast/prepare/types.ts'
  * @import { BindingId, FunctionTarget, LoopTarget, Entry, Item, Key, Step, Operator } from '../../js/ast/types.ts'
  * @import { Literals, Printed, Printer, StaticLink, Use, Uses } from './types.ts'
- * @import { _BlockMode, _Context, _Tokens, _Descriptor, _Define, _Definition, _Container, _ContainerItem, _ContainerLiteral, _ContainerVisit, _StaticBindings, _StaticValue, _Frame, _Names, _Output, _Record, _Seen, _Task } from './private.ts'
+ * @import { _BlockMode, _Context, _Tokens, _Descriptor, _Define, _Definition, _Container, _ContainerItem, _ContainerLiteral, _ContainerVisit, _StaticBindings, _StaticValue, _Frame, _Names, _Output, _Record, _Seen, _SnapshotPath, _Task } from './private.ts'
  * @import { Result } from '../../types/result/types.ts'
  * @import { List } from '../../types/list/types.ts'
  * @import { Stack } from '../../types/stack_walk/types.ts'
@@ -1776,13 +1776,12 @@ const consumedReads = (s, value) => {
  */
 const snapshotReads = (s, statements, start, previous) => {
     let counts = previous
-    /** @typedef {readonly [readonly Statement[], number, PersistentMap<BindingId, boolean>]} _Path */
-    /** @type {Stack<_Path>} */
+    /** @type {Stack<_SnapshotPath>} */
     let paths = { top: [statements, start, empty], rest: null }
     while (paths !== null) {
-        /** @type {NonNullable<Stack<_Path>>} */
+        /** @type {NonNullable<Stack<_SnapshotPath>>} */
         const { top, rest } = paths
-        /** @type {_Path} */
+        /** @type {_SnapshotPath} */
         const [items, first, inherited] = top
         paths = rest
         /** @type {PersistentMap<BindingId, boolean>} */
