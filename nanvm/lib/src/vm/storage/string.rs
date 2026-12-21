@@ -42,6 +42,10 @@ unsafe impl Typed for String {
 }
 
 impl String {
+    pub(in crate::vm) fn view(&self) -> crate::vm::ViewAny<'_> {
+        self.0.view()
+    }
+
     pub(in crate::vm) fn literal(constant: &'static StaticString) -> Self {
         Self(constant.any())
     }

@@ -579,3 +579,32 @@ fn destructuring() {
         error::not_iterable(),
     );
 }
+
+#[test]
+fn borrowed_string_patterns() {
+    use crate::vm::unstable::string_any;
+    let text = String::from_utf8("😀xyxy");
+    let pattern = string_any("xy");
+    let template = string_any("<$&>");
+    let replaced = borrowed(|| text.replace(pattern.view(), template.view()));
+    assert_eq!(replaced, String::from_utf8("😀<xy>xy"));
+
+    let callback = Function::static_function(
+        |_, args| {
+            assert_eq!(args.len(), 3);
+            assert!(args.view(0).strict_eq(string_any("xy").view()));
+            assert!(args.view(2).strict_eq(string_any("😀xyxy").view()));
+            args.view(1).to_number().to_any()
+        },
+        3,
+        [].to_array(),
+        None,
+    )
+    .to_any();
+    let result = borrowed(|| text.replace_all(pattern.view(), callback.view()));
+    assert_eq!(result, String::from_utf8("😀24"));
+
+    let separator = [function()].to_array().to_any();
+    let pieces = borrowed(|| text.split(separator.view(), n(0.0).view()));
+    assert!(Values::from(&pieces).is_empty());
+}
