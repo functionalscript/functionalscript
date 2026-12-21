@@ -15,7 +15,7 @@ import { toData } from '../../../edag/host/module.f.js'
 import { read } from '../../../edag/host/property/module.f.js'
 import runtimeEdag from '../../runtime/gen.edag.js'
 import { normalize as normalizeModule, _extended, _noEnvironment, _versionOf, _without } from './module.f.js'
-import { toArray } from '../../../types/list/alt/module.f.js'
+import { fromTop } from '../../../types/stack_walk/module.f.js'
 import { collisions, declared } from '../unique/module.f.js'
 import { generate } from '../../../types/array/module.f.js'
 
@@ -63,7 +63,7 @@ export const proof = {
         const environment = _extended(_noEnvironment, [[1, 'a'], [2, 'b'], [3, 'c'], [4, 'd']])
         const dropped = _without(environment, 2)
         assertEq(dropped.count, 3)
-        assertStructurallySame(toArray(dropped.versions), [[4, 'd'], [3, 'c'], [1, 'a']])
+        assertStructurallySame(fromTop(dropped.versions), [[4, 'd'], [3, 'c'], [1, 'a']])
         assertEq(_without(dropped, 4).count, 2)
     },
     // Past the small size an environment keeps a tree of latest versions;
@@ -76,7 +76,7 @@ export const proof = {
         const dropped = _without(environment, 50)
         assertEq(dropped.count, n - 1)
         assert(dropped.latest !== undefined)
-        assertEq(toArray(dropped.versions).length, n - 1)
+        assertEq(fromTop(dropped.versions).length, n - 1)
         assertEq(_versionOf(dropped, 50), null)
         assertEq(_versionOf(dropped, 70)?.[1], 'v70')
         assertEq(_versionOf(_extended(dropped, [[70, 'w70']]), 70)?.[1], 'w70')

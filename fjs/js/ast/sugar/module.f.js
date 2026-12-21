@@ -10,7 +10,8 @@
  * @import { ResolvedModule } from '../../../compiler/parser/types.ts'
  * @import { LogicalId } from '../../../edag/types.ts'
  * @import { ExpansionPlan, SourceBlock, SourceExit, SourceForOf, SourceFunction, SourceLoop, SourceOperator, SourceStatement, SourceSwitch, SourceValue } from './source.ts'
- * @import { Environment, Module, _ById, _Stack } from './types.ts'
+ * @import { Environment, Module, _ById } from './types.ts'
+ * @import { Stack } from '../../../types/stack_walk/types.ts'
  * @import { Task } from '../task/types.ts'
  * @import { Context, Established, _Sorted, _Evaluated, _EvaluatedValues, Normalized, _NormalizeBlock, _StateTask, _Recipes, _Established, Results, Work } from './private.ts'
  * @import { Sign } from '../../../types/function/compare/types.ts'
@@ -33,6 +34,7 @@ import { remove as btreeRemove } from '../../../types/btree/remove/module.f.js'
 import { bsearch, cmp } from '../../../types/function/compare/module.f.js'
 import { fromValues, has } from '../../../types/set/module.f.js'
 import { toArray } from '../../../types/list/alt/module.f.js'
+import { fromBottom, fromTop, pushAll } from '../../../types/stack_walk/module.f.js'
 import { concat } from '../../../types/list/module.f.js'
 import { generate } from '../../../types/array/generate/module.f.js'
 import { entry } from '../../../types/object/entry/module.f.js'
@@ -129,12 +131,12 @@ const written = (sources, writes, results) => {
  */
 const smallEnvironment = 64
 
-/** A binding's latest version, newest first among the few there are. @type {(versions: _Stack<readonly [BindingId, Value]>, id: BindingId) => readonly [BindingId, Value] | null} */
+/** A binding's latest version, newest first among the few there are. @type {(versions: Stack<readonly [BindingId, Value]>, id: BindingId) => readonly [BindingId, Value] | null} */
 const scanned = (versions, id) => {
     let rest = versions
     while (rest !== null) {
-        if (rest.first[0] === id) { return rest.first }
-        rest = rest.tail
+        if (rest.top[0] === id) { return rest.top }
+        rest = rest.rest
     }
     return null
 }
@@ -166,18 +168,18 @@ export const _noEnvironment = { versions: null, count: 0, latest: undefined }
  * built from all the versions, oldest first, once it outgrows that; else
  * the old tree with the new version set.
  *
- * @type {(latest: _ById<Value> | undefined, versions: _Stack<readonly [BindingId, Value]>, count: number, pair: readonly [BindingId, Value]) => _ById<Value> | undefined}
+ * @type {(latest: _ById<Value> | undefined, versions: Stack<readonly [BindingId, Value]>, count: number, pair: readonly [BindingId, Value]) => _ById<Value> | undefined}
  */
 const latestOf = (latest, versions, count, pair) => latest !== undefined
     ? idSet(latest, pair[0], pair[1])
     : count <= smallEnvironment
     ? undefined
-    : idFrom(toArray(versions).toReversed())
+    : idFrom(fromBottom(versions))
 
 /** @type {(environment: Environment, pair: readonly [BindingId, Value]) => Environment} */
 const extendedBy = (environment, pair) => {
-    /** @type {_Stack<readonly [BindingId, Value]>} */
-    const versions = { first: pair, tail: environment.versions }
+    /** @type {Stack<readonly [BindingId, Value]>} */
+    const versions = { top: pair, rest: environment.versions }
     const count = environment.count + 1
     return { versions, count, latest: latestOf(environment.latest, versions, count, pair) }
 }
@@ -192,14 +194,14 @@ export const _extended = (environment, pairs) => pairs.reduce(extendedBy, enviro
  * @type {(after: Environment, before: Environment) => readonly BindingId[]}
  */
 const writtenSince = (after, before) => {
-    /** @type {_Stack<BindingId>} */
+    /** @type {Stack<BindingId>} */
     let ids = null
     let versions = after.versions
     for (let k = after.count - before.count; k > 0 && versions !== null; k -= 1) {
-        ids = { first: versions.first[0], tail: ids }
-        versions = versions.tail
+        ids = { top: versions.top[0], rest: ids }
+        versions = versions.rest
     }
-    return toArray(ids)
+    return fromTop(ids)
 }
 
 /**
@@ -209,19 +211,19 @@ const writtenSince = (after, before) => {
  * @type {(environment: Environment, id: BindingId) => Environment}
  */
 export const _without = (environment, id) => {
-    /** @type {_Stack<readonly [BindingId, Value]>} */
+    /** @type {Stack<readonly [BindingId, Value]>} */
     let above = null
     let count = 0
     let versions = environment.versions
-    while (versions !== null && versions.first[0] !== id) {
-        above = { first: versions.first, tail: above }
+    while (versions !== null && versions.top[0] !== id) {
+        above = { top: versions.top, rest: above }
         count += 1
-        versions = versions.tail
+        versions = versions.rest
     }
     assert(versions !== null, 'the binding has no version')
     /** @type {Environment} */
-    const below = { versions: /** @type {NonNullable<_Stack<readonly [BindingId, Value]>>} */ (versions).tail, count: environment.count - 1 - count, latest: environment.latest === undefined ? undefined : idRemove(environment.latest, id) }
-    return _extended(below, toArray(above))
+    const below = { versions: /** @type {NonNullable<Stack<readonly [BindingId, Value]>>} */ (versions).rest, count: environment.count - 1 - count, latest: environment.latest === undefined ? undefined : idRemove(environment.latest, id) }
+    return _extended(below, fromTop(above))
 }
 
 /** @type {(a: readonly [BindingId, number], b: readonly [BindingId, number]) => number} */
@@ -254,28 +256,22 @@ const firstEach = ids => ids.length <= smallList
     .toSorted(byPlace)
     .map(([id]) => id)
 
-/** Events on top of a stack, the first on top. @type {(events: readonly BindingEvent[], below: _Stack<BindingEvent>) => _Stack<BindingEvent>} */
-const pushedOver = (events, below) => events.reduceRight(
-    /** @type {(stack: _Stack<BindingEvent>, event: BindingEvent) => _Stack<BindingEvent>} */
-    ((stack, event) => ({ first: event, tail: stack })),
-    below)
-
 /** Source regions retain their function; only ordinary functions add scopes. @type {(root: BindingScope) => readonly BindingScope[]} */
 const scopesOf = root => {
-    /** @type {_Stack<BindingScope>} */
+    /** @type {Stack<BindingScope>} */
     let scopes = null
-    /** @type {_Stack<BindingEvent>} */
-    let pending = { first: ['function', root], tail: null }
+    /** @type {Stack<BindingEvent>} */
+    let pending = { top: ['function', root], rest: null }
     while (pending !== null) {
         /** @type {BindingEvent} */
-        const event = pending.first
+        const event = pending.top
         // nested events go on top of the rest, first on top: each event is
         // pushed once, and nothing the walk has yet to read is copied
-        pending = event[0] === 'function' ? pushedOver(event[1].events, pending.tail)
-            : event[0] === 'region' ? pushedOver(event[1], pending.tail) : pending.tail
-        if (event[0] === 'function') { scopes = { first: event[1], tail: scopes } }
+        pending = event[0] === 'function' ? pushAll(event[1].events, pending.rest)
+            : event[0] === 'region' ? pushAll(event[1], pending.rest) : pending.rest
+        if (event[0] === 'function') { scopes = { top: event[1], rest: scopes } }
     }
-    return toArray(scopes).toReversed()
+    return fromBottom(scopes)
 }
 
 /**
@@ -283,23 +279,23 @@ const scopesOf = root => {
  * @type {(events: readonly BindingEvent[]) => { readonly references: readonly BindingId[], readonly writes: readonly BindingId[] }}
  */
 const eventFacts = events => {
-    /** @type {_Stack<BindingId>} */
+    /** @type {Stack<BindingId>} */
     let found = null
-    /** @type {_Stack<BindingId>} */
+    /** @type {Stack<BindingId>} */
     let writes = null
-    let pending = pushedOver(events, null)
+    let pending = pushAll(events, null)
     while (pending !== null) {
         /** @type {BindingEvent} */
-        const event = pending.first
-        pending = event[0] === 'function' ? pushedOver(event[1].events, pending.tail)
-            : event[0] === 'region' ? pushedOver(event[1], pending.tail) : pending.tail
+        const event = pending.top
+        pending = event[0] === 'function' ? pushAll(event[1].events, pending.rest)
+            : event[0] === 'region' ? pushAll(event[1], pending.rest) : pending.rest
         if (event[0] !== 'function' && event[0] !== 'region') {
             const id = event[1]
-            if (event[0] !== 'initialize') { found = { first: id, tail: found } }
-            if (event[0] === 'write') { writes = { first: id, tail: writes } }
+            if (event[0] !== 'initialize') { found = { top: id, rest: found } }
+            if (event[0] === 'write') { writes = { top: id, rest: writes } }
         }
     }
-    return { references: firstEach(toArray(found).toReversed()), writes: firstEach(toArray(writes).toReversed()) }
+    return { references: firstEach(fromBottom(found)), writes: firstEach(fromBottom(writes)) }
 }
 
 /**
@@ -331,10 +327,10 @@ const captureSources = (context, fn) => {
 const loopSources = (used, environment, context) => inOrder(context, used
     .filter(id => factOf(context, id)?.isMutable === true && holds(environment, id)))
 
-/** Every `ref`, newest first, repeats included. @type {(root: Block) => _Stack<BindingId>} */
+/** Every `ref`, newest first, repeats included. @type {(root: Block) => Stack<BindingId>} */
 const allReferences = foldNodes(
-    /** @type {(found: _Stack<BindingId>, node: Value | Block) => _Stack<BindingId>} */
-    (found, node) => node instanceof Array && node[0] === 'ref' ? { first: node[1], tail: found } : found,
+    /** @type {(found: Stack<BindingId>, node: Value | Block) => Stack<BindingId>} */
+    (found, node) => node instanceof Array && node[0] === 'ref' ? { top: node[1], rest: found } : found,
     null)
 
 /**
@@ -345,7 +341,7 @@ const allReferences = foldNodes(
  *
  * @type {(root: Block) => readonly BindingId[]}
  */
-const references = root => firstEach(toArray(allReferences(root)).toReversed())
+const references = root => firstEach(fromBottom(allReferences(root)))
 
 /**
  * An established read carries no evaluation or identity of its own.
@@ -367,16 +363,16 @@ const pruneAliases = (block, results) => {
         ...references({ statements: [], exit: ['yield', results] }),
     ].map(id => /** @type {const} */ ([id, true])))
     // walked from the end, so the kept statements stack up in order
-    /** @type {_Stack<Statement>} */
+    /** @type {Stack<Statement>} */
     let statements = null
     for (const statement of block.statements.toReversed()) {
         if (readAlias(statement)) {
             if (idGet(used, statement[1]) === null) { continue }
             used = idSet(used, statement[2][1], true)
         }
-        statements = { first: statement, tail: statements }
+        statements = { top: statement, rest: statements }
     }
-    return { ...block, statements: toArray(statements) }
+    return { ...block, statements: fromTop(statements) }
 }
 
 /**
@@ -688,17 +684,17 @@ const normalizedValueWith = (normalizedBlock, stateTask) => (environment, contex
 
 /** Snapshot earlier operand computations before any later state-changing prefix. @type {<T>(inputs: readonly T[], environment: Environment, next: number, evaluate: (source: T, environment: Environment, next: number) => Task<_Evaluated>) => Task<_EvaluatedValues>} */
 const evaluatedValues = (inputs, environment, next, evaluate) => {
-    /** @type {(index: number, inner: Environment, made: number, newest: _Stack<_Evaluated>) => Task<_EvaluatedValues>} */
+    /** @type {(index: number, inner: Environment, made: number, newest: Stack<_Evaluated>) => Task<_EvaluatedValues>} */
     const each = (index, inner, made, newest) => call(() => {
-        if (index !== inputs.length && (newest === null || newest.first.normal)) {
-            return bind(evaluate(inputs[Number(index)], inner, made), part => each(index + 1, part.environment, part.next, { first: part, tail: newest }))
+        if (index !== inputs.length && (newest === null || newest.top.normal)) {
+            return bind(evaluate(inputs[Number(index)], inner, made), part => each(index + 1, part.environment, part.next, { top: part, rest: newest }))
         }
-        const parts = toArray(newest).toReversed()
+        const parts = fromBottom(newest)
         let count = made
         const lifted = parts.some(part => part.statements.length !== 0)
         /** @type {List<Statement>} */
         let statements = null
-        /** @type {_Stack<Value>} */
+        /** @type {Stack<Value>} */
         let values = null
         for (const part of parts) {
             statements = concat(statements)(part.statements)
@@ -707,10 +703,10 @@ const evaluatedValues = (inputs, environment, next, evaluate) => {
                 const id = count
                 count = count + 1
                 statements = concat(statements)([['define', id, part.value, 'required']])
-                values = { first: reference(id), tail: values }
-            } else { values = { first: part.value, tail: values } }
+                values = { top: reference(id), rest: values }
+            } else { values = { top: part.value, rest: values } }
         }
-        return done({ statements: toArray(statements), values: toArray(values).toReversed(), environment: inner, normal: parts.every(part => part.normal), next: count })
+        return done({ statements: toArray(statements), values: fromBottom(values), environment: inner, normal: parts.every(part => part.normal), next: count })
     })
     return each(0, environment, next, null)
 }
@@ -990,14 +986,14 @@ const normalizedSwitchWith = (normalizedBlock, stateTask) => (source, environmen
     const inner = { ...context, breakRegion: { target: source.target, sources } }
     const discriminant = next
     let count = next + 1
-    /** @type {_Stack<Normalized>} */
+    /** @type {Stack<Normalized>} */
     let newest = null
     for (const region of [...source.cases.map(arm => arm.body), source.otherwise]) {
         const made = normalizedBlock(region, environment, inner, count, sources)
-        newest = { first: made, tail: newest }
+        newest = { top: made, rest: newest }
         count = made.next
     }
-    const alternatives = toArray(newest).toReversed()
+    const alternatives = fromBottom(newest)
     /** @type {(made: Normalized) => Block} */
     const completed = made => made.normal ? { ...made.block, exit: ['break', source.target, sources.map(source => lookup(made.environment, source))] } : made.block
     const value = normalizedValueWith(normalizedBlock, stateTask)(environment, context)

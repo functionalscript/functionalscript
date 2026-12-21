@@ -27,9 +27,11 @@
  *
  * @import { Result } from '../result/types.ts'
  * @import { Stack, Step, Walk, WalkFold } from './types.ts'
+ * @import { Result as ListResult } from '../list/types.ts'
  */
 
 import { mapOk, ok } from '../result/module.f.js'
+import { toArray } from '../list/alt/module.f.js'
 
 /**
  * The value `root` comes to, with the accumulator as the walk left it, or
@@ -90,6 +92,31 @@ export const pushAll = (items, stack) => {
     }
     return result
 }
+
+/**
+ * The items of `stack` in the order they were pushed: the bottom first, the
+ * top last. One pass over the stack and one array.
+ *
+ * @type {<F>(stack: Stack<F>) => readonly F[]}
+ */
+export const fromBottom = stack => {
+    /** @typedef {typeof stack extends Stack<infer F> ? F : never} F */
+    /** @type {ListResult<F>} */
+    let pushed = null
+    let rest = stack
+    while (rest !== null) {
+        pushed = { first: rest.top, tail: pushed }
+        rest = rest.rest
+    }
+    return toArray(pushed)
+}
+
+/**
+ * The items of `stack` from the top down: the newest first.
+ *
+ * @type {<F>(stack: Stack<F>) => readonly F[]}
+ */
+export const fromTop = stack => fromBottom(stack).toReversed()
 
 /**
  * A step that visits the node `result` holds inside `frame`, or ends the
