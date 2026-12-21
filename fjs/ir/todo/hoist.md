@@ -1,7 +1,7 @@
 ## Hoist call-invariant terms
 
 **Priority:** P3
-**Status:** open — design only; the owner has picked the options below. The first slice hoists a module constant only when the pass can show the term returns. The method that shows a term returns is an open question for the implementation PR. Until that method is written down, `expensive(2000)` and `expensive(1 / 0)` both stay in place.
+**Status:** open — design only; the owner has picked the options below. The method is now open between the two options in [Two methods](#two-methods). Until Sasha picks one, `expensive(2000)` and `expensive(1 / 0)` both stay in place.
 
 ### Problem
 
@@ -169,15 +169,12 @@ The witness `expensive(2000)` does terminate, and the divergent form
 does not. A pass that sees only a closed numeric loop cannot tell them
 apart. The owner picked the termination restriction: the pass hoists a
 term only when it can show that term returns, and leaves every other
-loop and call in place. `fails: false` is not that proof. The note
-records that restriction and not the method. Which loops and calls
-count as shown to return, and whether a terminating term that is
-merely expensive, such as `expensive(1e12)`, may still move into
-`init`, is an open question for the implementation PR. Until that
-method is written down, `expensive(2000)` and `expensive(1 / 0)` both
-stay in place: the first slice hoists a loop only after the method
-is written down. Under this rule the divergent witness stays in
-`run`, so `run(0)` still answers `0` and the module still initializes.
+loop and call in place. `fails: false` is not that proof. That
+record stays. The method is now open between the two options in
+[Two methods](#two-methods). Until Sasha picks one, `expensive(2000)`
+and `expensive(1 / 0)` both stay in place. Under this rule the
+divergent witness stays in `run`, so `run(0)` still answers `0` and
+the module still initializes.
 
 ### Which terms count as invariant
 
@@ -198,13 +195,14 @@ operand it evaluates:
 - **Independent of the call.** It reads no parameter, no rest, and no
   `self` of the function that holds it. A loop index, a parameter, and
   a value derived from either stay where they are.
-- **Shown to terminate.** The pass hoists a term only when it can show
-  that term returns. Evaluating the term at `init` happens even when
-  the original program never reached the term. `fails: false` does not
-  establish that the term returns. A loop or a call the pass cannot
-  show returns stays where it stands. The method that shows a term
-  returns is not written in this note. Until it is, a loop stays where
-  it stands.
+- **Shown to terminate.** The owner picked that the pass hoists a term
+  only when it can show that term returns. Evaluating the term at
+  `init` happens even when the original program never reached the
+  term. `fails: false` does not establish that the term returns. A
+  loop or a call the pass cannot show returns stays where it stands.
+  The method is now open between the two options in
+  [Two methods](#two-methods). Until Sasha picks one, a loop stays
+  where it stands.
 
 The first slice also requires that the term read no capture. A
 capture-dependent term waits for the later slice that puts a value in
@@ -212,12 +210,11 @@ a closure frame.
 
 A candidate of the first slice may still read a module constant, a
 literal, or another candidate. `expensive(2000)` on the witness is
-the loop a later method would have to show returns: the inlined body
-is a numeric loop, it answers an `f64`, it cannot fail, and it reads
-no parameter and no capture. Until that method is written down,
-`expensive(2000)` stays in `run`. `expensive(n)` is not a candidate:
-it reads `n`. `expensive(1 / 0)` is closed and cannot fail, and it
-stays in `run`.
+the loop a later method would treat: the inlined body is a numeric
+loop, it answers an `f64`, it cannot fail, and it reads no parameter
+and no capture. Until Sasha picks a method, `expensive(2000)` stays
+in `run`. `expensive(n)` is not a candidate: it reads `n`.
+`expensive(1 / 0)` is closed and cannot fail, and it stays in `run`.
 
 Allocation is refused for now. A fresh array or object is pure in
 FunctionalScript and, under the
@@ -234,9 +231,9 @@ What this pass leaves in place, even when the term is closed:
   `fails`
 - a term whose result is owned or linear, including an allocating term
   whose result is owned
-- a loop or a call the pass cannot show returns, and, until the
-  method is written down, every loop, including `expensive(2000)`
-  and `expensive(1 / 0)`
+- a loop or a call the pass cannot show returns, and, until Sasha
+  picks a method, every loop, including `expensive(2000)` and
+  `expensive(1 / 0)`
 - a read of a mutable binding, which normalized FAST has already turned
   into a loop or a local
 - `self` and a function-group body, as precompute does today
@@ -284,16 +281,20 @@ The owner picked this split, with the frame slot deferred:
   when the closure is made
 - any parameter, rest, or `self`: left in the body
 
-The hoisted term is evaluated by the IR at the place that holds it:
-`init` for a module constant, and, in the later slice, when a closure
-is made. The pass does not substitute a value computed on the host
-ahead of time.
+The owner picked that the hoisted term is evaluated by the IR at the
+place that holds it: `init` for a module constant, and, in the later
+slice, when a closure is made. The pass does not substitute a value
+computed on the host ahead of time. The method is now open between
+the two options in [Two methods](#two-methods). The lazy option
+computes the term at first use and caches it in a module global.
 
 A term inside a loop that does not read the loop's parameters is still
 independent of those parameters. Lifting it out of the loop, to a
-constant, evaluates it even when the loop runs zero times. That move
-is sound for termination only when the pass can show the term returns.
-The witness spends its time in that inner loop.
+constant, evaluates it even when the loop runs zero times. Under the
+earlier pick, that move is sound for termination only when the pass
+can show the term returns. The lazy option evaluates the term at
+first use, so a loop that never runs never evaluates it. The witness
+spends its time in that inner loop.
 
 ### Ownership, lifetime, and the inline pass
 
@@ -372,20 +373,21 @@ it, as it calls `literals` and `inlineHinted`.
 ### Proposal
 
 Add a plain-stage pass, in its own module, that replaces each invariant
-term of the first slice with a read of the module constant that holds
-its value. `init` evaluates that constant. Module-level closed
-definitions already take that path; the pass covers the same terms
-inside functions when the pass can show they return. The method that
-shows a term returns is an open question for the implementation PR.
-Until that method is written down, the terminating witness and the
-divergent witness both stay in `run`, so `run(0)` still returns `0`
-and the module still initializes. After the method is written down,
-the terminating witness can become the control if that method shows
-it returns: `run` would then read a constant, and the inner loop
-would run in `init`.
+term of the first slice with a read of the place that holds its value.
+The owner had picked a module constant that `init` evaluates.
+Module-level closed definitions already take that path; the pass
+covers the same terms inside functions when the chosen method allows
+it. The method is now
+open between the two options in [Two methods](#two-methods). Until
+Sasha picks one, the terminating witness and the divergent witness
+both stay in `run`, so `run(0)` still returns `0` and the module
+still initializes. After a method is picked, the terminating witness
+can become the control if that method allows it.
 
-No code lands with this note. The owner has picked the design. A later
-pull request writes the pass.
+No code lands with this note. The owner has picked the design
+recorded below. The method is now open between the two options.
+Implementation waits until Sasha picks one. A later pull request
+writes the pass.
 
 ### Choices the owner picked
 
@@ -418,9 +420,28 @@ stand for now.
    returns. Leave every other loop and call in place. `fails: false`
    is not that proof. The divergent witness, `expensive(1 / 0)` inside
    `run`, still lets `run(0)` return `0`, and the module still
-   initializes. The method that shows a term returns is not chosen
-   here. Until it is written down, `expensive(2000)` stays in place
-   with the divergent witness.
+   initializes. That record stays. The method is now open between the
+   two options below. Until Sasha picks one, `expensive(2000)` stays
+   in place with the divergent witness.
+
+### Two methods
+
+The owner had picked evaluation in `init`, with a termination
+restriction. That record stays. The method is now open between these
+two. Neither is chosen here. Implementation waits until Sasha picks
+one.
+
+**Lazy.** Compute the term at first use and cache it in a module
+global. No termination proof is needed. A divergent term diverges
+where it did before. An unused term costs nothing. Cost: a flag check
+per read, and mutable module state.
+
+**In `init`.** Hoist only non-recursive terms whose loops have a
+constant step and a known bound, with a cap on total iterations, so
+both `expensive(1 / 0)` and `expensive(1e12)` stay in place.
+
+Until a method is chosen, `expensive(2000)` and `expensive(1 / 0)`
+both stay in place.
 
 ### Tasks
 
@@ -433,10 +454,10 @@ stand for now.
 - [ ] The divergent witness, `expensive(1 / 0)` inside `run`, still
       answers `run(0)` with `0`, and the module still initializes
 - [x] Record which nontermination choice the owner picked
-- [ ] The method that shows a term returns, and whether a merely
-      expensive terminating term may move into `init`, is an open
-      question for the implementation PR. Until that method is written
-      down, `expensive(2000)` and `expensive(1 / 0)` both stay in place.
+- [ ] Sasha picks one of the two methods in [Two methods](#two-methods):
+      lazy first-use caching in a module global, or a bounded hoist in
+      `init`. Implementation waits until Sasha picks one. Until then,
+      `expensive(2000)` and `expensive(1 / 0)` both stay in place.
 
 ### Related
 
