@@ -2,7 +2,7 @@
  * Number rows of `fjs:l1-native` in the IR
  * ([number-rows-in-ir.md](../../todo/number-rows-in-ir.md)): `%`, `>>`, `<<`,
  * `>>>`, `&`, `|`, `^`, `Math.sqrt`,
- * `numberToString` and `stringToNumber`,
+ * `numberToString`, `stringToNumber` and `stringEqual` (`===` of two strings),
  * written over `f64` so `linkAny` redirects each `Native.*` call of the
  * same name. `%` is the musl / fdlibm bit-at-a-time remainder loop. The
  * bit operators go through ECMAScript `ToInt32` / `ToUint32`. Integer
@@ -26,7 +26,7 @@ import { blockTerm } from '../box/module.f.js'
 import { pack } from '../string/short.f.js'
 
 /** The rows this module answers in place of NaNVM's. @type {readonly string[]} */
-export const rows = ['numberRemainder', 'numberShiftRight', 'numberShiftLeft', 'numberUnsignedShiftRight', 'numberAnd', 'numberOr', 'numberXor', 'numberSqrt', 'numberToString', 'stringToNumber']
+export const rows = ['numberRemainder', 'numberShiftRight', 'numberShiftLeft', 'numberUnsignedShiftRight', 'numberAnd', 'numberOr', 'numberXor', 'numberSqrt', 'numberToString', 'stringToNumber', 'stringEqual']
 
 /**
  * Rows that need no Heap / Memory / Native: typed and compiled alone.
@@ -40,7 +40,7 @@ export const aloneRows = ['numberRemainder', 'numberShiftRight', 'numberShiftLef
  * @type {readonly string[]}
  */
 export const heapNames = [
-    'numberToString', 'stringToNumber', 'num_int_string',
+    'numberToString', 'stringToNumber', 'stringEqual', 'num_int_string',
     'num_times', 'num_scale', 'num_prefix', 'num_tail', 'num_bound', 'num_reduce', 'num_interval', 'num_body', 'num_render', 'num_float',
     'num_above', 'num_search', 'num_exponent', 'num_decimal_end', 'num_decimal', 'num_radix', 'num_general',
     'num_trim_lo', 'num_trim_hi', 'num_is_infinity', 'num_digits_f64',
@@ -654,4 +654,12 @@ export const functions = (_block) => [
                                             if_(call('self', 'num_is_infinity', [s, st, hi]),
                                                 if_(minus, neg(bits(INF_BITS)), bits(INF_BITS)),
                                                 call('self', 'num_digits_f64', [s, st, hi, if_(minus, n(1n), n(0n)), ne(st, lo)]))))))))))))],
+    // `===` of two strings: one value (the same box) is equal at once; else by length, then unit by unit.
+    ['stringEqual', fn([['a', string], ['b', string]], bool, (a, b) =>
+        if_(eq(unseal(a), unseal(b)), true_,
+            let_('qn', call('String', 'length', [a]), len =>
+                if_(ne(len, call('String', 'length', [b])), false_,
+                    loop('qe', [['qi', u(31), n(0n)]], i => if_(lt(i, len),
+                        if_(eq(call('String', 'unit', [a, i]), call('String', 'unit', [b, i])), next('qe', [['qi', at(add(i, n(1n)))]]), false_),
+                        true_))))))],
 ]

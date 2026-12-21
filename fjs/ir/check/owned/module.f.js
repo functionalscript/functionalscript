@@ -48,6 +48,11 @@
  *   product that holds a counted value. A product's borrow leans on every
  *   field's roots together; projecting one field keeps that aggregate
  *   ([todo](./todo/product-field-borrow-roots.md)).
+ * - **A function that `lends` answers a borrow.** A call of one is a borrow
+ *   of what its borrowed arguments lean on, which its caller copies where
+ *   it keeps it, and the function's end borrows its value, since an owned
+ *   one would never be dropped. A slot function's lend seals a word that a
+ *   slot keeps owning: a borrow that leans on nothing.
  * - **A constant is a borrow that leans on nothing**, since nothing drops
  *   it, and its term gives it an owned value, as a function's body gives
  *   an owned result. So is a string literal, which the module makes once.
@@ -87,6 +92,9 @@ const owned = ['owned']
 
 /** No owned local. @type {readonly string[]} */
 const nothing = []
+
+/** Whether a term reads a word of the target's memory, as a slot function's lend seals it. @type {(t: Typed) => boolean} */
+const isSlotRead = ([, t]) => t[0] === 'call' && t[1] === 'Memory' && t[2] === 'load64'
 
 /** The owned locals that a value leans on: a borrow's, and none for any other value. @type {(v: _Value) => readonly string[]} */
 const rootsOf = v => v[0] === 'borrowed' ? v[1] : []
@@ -203,12 +211,13 @@ const leaving = (env, full, after, results, exits) => {
  * and owned, and any other borrowed, in their order; then no borrowed
  * argument may lean on a local that an argument consumed. Its value is
  * owned where its result holds a counted value, and nothing that only
- * borrows may take it.
+ * borrows may take it, or, where the function `lends`, a borrow of what its
+ * borrowed arguments lean on.
  *
  * @type {(walk: _Walk, env: _Env, alive: readonly string[], type: Type, mode: _Mode, module: string, name: string, args: readonly Typed[]) => Result<_Out, string>}
  */
 const callTerm = (walk, env, alive, type, mode, module, name, args) => {
-    const { params } = module === 'self' ? assertNotNullish(at(name)(env.functions))
+    const { params, lends } = module === 'self' ? assertNotNullish(at(name)(env.functions))
         : assertNotNullish(assertNotNullish(at(module)(env.imports)).functions.find(([k]) => k === name))[1]
     const full = module === 'self' ? name : `${module}.${name}`
     /** @type {readonly (readonly [Typed, _Mode])[]} */
@@ -231,6 +240,7 @@ const callTerm = (walk, env, alive, type, mode, module, name, args) => {
     return gone.length > 0 ? no(env, `${full} borrows ${gone[0]}, which an argument of the call consumes`)
         : equal(type, never) ? leaving(env, full, after, results, exits)
         : !holds(env.imports)(type) ? ok(out(after, plain, exits))
+        : lends === true ? ok(out(after, ['borrowed', results.reduce((acc, v) => union(acc, rootsOf(v)), nothing)], exits))
         : mode === 'read' ? no(env, `${full} answers an owned value that nothing takes over: bind it first`)
         : ok(out(after, owned, exits))
 }
@@ -424,12 +434,15 @@ const repeat = (walk, env, alive, label, start, params, e) => {
  * The end of a function, at the end of its body or at a `br` to `return`,
  * or of a constant's term: nothing it owns is left, and it owns its value
  * where its result holds a counted value, since the caller, or the
- * constant, owns it then. `lent` says why a borrowed value may not end it.
+ * constant, owns it then, or borrows it where the function `lends`, from
+ * what its borrowed arguments lean on, so that its caller does not drop
+ * it. `lent` says why a borrowed value may not end it.
  *
  * @type {(env: _Env, alive: readonly string[], value: _Value, lent?: string) => Result<null, string>}
  */
 const end = (env, alive, value, lent = 'the result is borrowed, and its caller would own it') =>
     alive.length > 0 ? no(env, `${are(alive)} left over`)
+    : env.lends ? (value[0] === 'owned' ? no(env, 'the result is owned, and the function lends it: its caller would never drop it') : ok(null))
     : holds(env.imports)(env.result) && value[0] === 'borrowed' ? no(env, lent)
     : ok(null)
 
@@ -472,6 +485,8 @@ const walk = (env, alive, [type, t], mode) => {
             if (r[0] === 'error') { return r }
             // `seal` makes a value of the type that it names, which its context owns, as a call's result is
             if (r[1].owned === null || !holds(env.imports)(type)) { return ok(out(r[1].owned, plain, r[1].exits)) }
+            // but a slot function's lend seals the word that a slot holds, which the slot keeps owning (an op that holds a counted value is a seal)
+            if (env.slot === 'lend' && isSlotRead(t[2][0])) { return ok(out(r[1].owned, ['borrowed', []], r[1].exits)) }
             return mode === 'read' ? no(env, `${t[1]} answers an owned value that nothing takes over: bind it first`) : ok(out(r[1].owned, owned, r[1].exits))
         }
         case 'call': { return callTerm(walk, env, alive, type, mode, t[1], t[2], t[3]) }
@@ -504,11 +519,11 @@ const returns = ['return']
  *
  * @type {(functions: OrderedMap<Signature>, imports: OrderedMap<Interface>) => (entry: readonly [string, FunctionOf<Typed>]) => Result<null, string>}
  */
-const checkFn = (functions, imports) => ([name, { params, result, body }]) => {
+const checkFn = (functions, imports) => ([name, { params, result, body, slot, lends }]) => {
     /** @type {readonly (readonly [string, _Local])[]} */
     const locals = params.map(p => [p[0], !holds(imports)(p[1]) ? ['plain'] : isOwn(p) ? ['own'] : ['borrow', []]])
     /** @type {_Env} */
-    const env = { name, result, functions, imports, locals: fromEntries(locals), labels: setReplace('return')(returns)(empty) }
+    const env = { name, result, functions, imports, locals: fromEntries(locals), labels: setReplace('return')(returns)(empty), slot: slot ?? null, lends: lends === true }
     const r = walk(env, locals.flatMap(([k, l]) => l[0] === 'own' ? [k] : []), body, 'take')
     return r[0] === 'error' ? r : r[1].next === null ? ok(null) : end(env, r[1].next, r[1].value)
 }
@@ -521,7 +536,7 @@ const checkFn = (functions, imports) => ([name, { params, result, body }]) => {
  */
 const checkConstant = (functions, imports) => ([name, { type, value }]) => {
     /** @type {_Env} */
-    const env = { name, result: type, functions, imports, locals: empty, labels: empty }
+    const env = { name, result: type, functions, imports, locals: empty, labels: empty, slot: null, lends: false }
     const r = walk(env, [], value, 'take')
     return r[0] === 'error' ? r : end(env, assertNotNullish(r[1].next), r[1].value, 'the value is borrowed, and the constant would own it')
 }

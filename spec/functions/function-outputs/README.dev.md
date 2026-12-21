@@ -12,3 +12,8 @@ Its Run button calls the default export with `0` and `2`, as JavaScript and
 as WebAssembly, and shows what each call returned or threw.
 
 The compiler demo has no programs for this page yet: its accepted and refused examples are a follow-up.
+
+### What Is Refused
+
+- **A function in a JSON or DataJS result,** even inside an array or an object:
+  these outputs refuse it, having no function value.
