@@ -1,7 +1,7 @@
 ## Hoist call-invariant terms
 
 **Priority:** P3
-**Status:** open — design only; the owner chooses among the options below before any pass is written. A closed term that may not terminate stays where it stands until that choice is made.
+**Status:** open — design only; the owner has picked the options below. The first slice hoists a module constant only when the pass can show the term returns. A closed term it cannot show returns stays where it stands.
 
 ### Problem
 
@@ -167,8 +167,11 @@ and independence of the arguments.
 
 The witness `expensive(2000)` does terminate, and the divergent form
 does not. A pass that sees only a closed numeric loop cannot tell them
-apart. Hoisting the witness into `init` is sound only with a termination
-argument, or with some other restriction the owner picks below.
+apart. The owner picked the termination restriction: the pass hoists a
+term only when it can show that term returns, and leaves every other
+loop and call in place. `fails: false` is not that proof. Under this
+rule the divergent witness stays in `run`, so `run(0)` still answers
+`0` and the module still initializes.
 
 ### Which terms count as invariant
 
@@ -189,39 +192,44 @@ operand it evaluates:
 - **Independent of the call.** It reads no parameter, no rest, and no
   `self` of the function that holds it. A loop index, a parameter, and
   a value derived from either stay where they are.
-- **Known to terminate, or otherwise barred from moving earlier.**
-  Evaluating the term at `init`, when a closure is made, or at function
-  entry happens even when the original program never reached the term.
-  `fails: false` does not establish that the term returns. Until the
-  owner picks a restriction, a term that may not terminate stays where
-  it stands.
+- **Shown to terminate.** The pass hoists a term only when it can show
+  that term returns. Evaluating the term at `init` happens even when
+  the original program never reached the term. `fails: false` does not
+  establish that the term returns. A loop or a call the pass cannot
+  show returns stays where it stands.
 
-A candidate may still read a capture, a module constant, a literal, or
-another candidate. `expensive(2000)` on the witness is closed, answers
-an `f64`, and cannot fail. It is a candidate for hoisting only once a
-termination or execution-preservation rule accepts it. `expensive(n)`
-is not a candidate: it reads `n`. `expensive(1 / 0)` is closed and
-cannot fail, and it may not terminate.
+The first slice also requires that the term read no capture. A
+capture-dependent term waits for the later slice that puts a value in
+a closure frame.
 
-Allocation needs the owner's rule. A fresh array or object is pure in
+A candidate of the first slice may still read a module constant, a
+literal, or another candidate. `expensive(2000)` on the witness is a
+candidate only when the pass can show that loop returns: the inlined
+body is a numeric loop, it answers an `f64`, it cannot fail, and it
+reads no parameter and no capture. `expensive(n)` is not: it reads
+`n`. `expensive(1 / 0)` is closed and cannot fail, and the pass
+cannot show that it returns, so it stays in `run`.
+
+Allocation is refused for now. A fresh array or object is pure in
 FunctionalScript and, under the
 [value-identity proposal](../../../spec/todo/value-identity.md), two
 calls may share one equal value. The criterion above refuses that term
 when the lowering's result is an owned `any`. Precompute today lifts
-such a value into a capture. Whether the IR does the same is an option
-below.
+such a value into a capture. The owner accepts refusing an owned or
+linear result for now, and does not hoist an allocating term whose
+result is owned.
 
 What this pass leaves in place, even when the term is closed:
 
 - a term that may fail, including `throw` and a call the checker marks
   `fails`
-- a term whose result is owned or linear
-- a term that may not terminate, until the owner picks the restriction
-  in the options below
+- a term whose result is owned or linear, including an allocating term
+  whose result is owned
+- a loop or a call the pass cannot show returns
 - a read of a mutable binding, which normalized FAST has already turned
   into a loop or a local
-- `self`, until the owner decides the open question precompute still
-  lists for a recursive closure
+- `self` and a function-group body, as precompute does today
+- a term that reads a capture, until the later frame-slot slice
 
 ### Where a hoisted value lives
 
@@ -237,11 +245,9 @@ block of the IR heap is rooted by
 free it. The witness control already uses this place: `#c0` holds
 `expensive(2000)`, and every call of `run` reads it.
 
-A term that reads neither a parameter nor a capture can become a new
-module constant. Two functions that compute the same closed term can
-share one constant, or each can keep its own. Sharing is a size and
-identity choice, not a soundness requirement: both orders answer the
-same number on the witness.
+A term that reads neither a parameter nor a capture becomes a new
+module constant. Two functions that compute the same closed term share
+one constant.
 
 **A per-closure slot.** In a program, a function that is a value keeps
 its captures in a frame
@@ -257,35 +263,43 @@ A module constant is the wrong place for a capture-dependent term: the
 constant is one value for the module, and the capture differs per
 closure. A frame slot is more than a closed numeric term needs: the
 witness capture set is empty, and `init` can compute the value once
-when that term is known to return.
+when that term is shown to return.
 
-Recommended split, for the owner to accept or replace:
+The owner picked this split, with the frame slot deferred:
 
-- no parameter and no capture: a module constant
-- captures and no parameter: a slot of that closure's frame, computed
-  where the closure is made
+- no parameter and no capture: a module constant, evaluated in `init`
+- captures and no parameter: left in the body for the first slice. A
+  later slice may store the value in that closure's frame, computed
+  when the closure is made
 - any parameter, rest, or `self`: left in the body
 
+The hoisted term is evaluated by the IR at the place that holds it:
+`init` for a module constant, and, in the later slice, when a closure
+is made. The pass does not substitute a value computed on the host
+ahead of time.
+
 A term inside a loop that does not read the loop's parameters is still
-independent of those parameters. Lifting it out of the loop, to the
-function entry or to a constant, evaluates it even when the loop runs
-zero times. That move is sound for termination only when the term
-returns. The witness spends its time in that inner loop.
+independent of those parameters. Lifting it out of the loop, to a
+constant, evaluates it even when the loop runs zero times. That move
+is sound for termination only when the pass can show the term returns.
+The witness spends its time in that inner loop.
 
 ### Ownership, lifetime, and the inline pass
 
 The hoist runs on the plain stage. In that stage a sealed value may be
 read as often as the term needs, and nothing copies or drops it. The
 [lifetime pass](../lifetime/module.f.js) then inserts `dup` and `drop`.
-A new constant is a borrow there, the same as `#c0` today. A new frame
-slot is a capture the closure owns, read as the other captures are.
+A new constant is a borrow there, the same as `#c0` today. A frame
+slot, when a later slice adds one, is a capture the closure owns, read
+as the other captures are.
 
 Because candidates answer neither an owned nor a linear value, the
 lifetime pass does not have to invent an owner for a value the body used
 to compute and drop inside the call. A later widening that hoists an
 owned `any` has to say who owns the constant or the frame slot, and
 `rootConstants` has to see every new constant that may hold a heap
-block. That widening is outside the criterion above.
+block. That widening is outside the criterion above. The owner accepts
+refusing an owned or linear result for now.
 
 The lowering already inlines a function the module does not export, and
 a nested function that is only called, while it lowers the body. After
@@ -329,17 +343,16 @@ A typed module with no runtime stops after step 1, apart from
 emit when a sealed value appears. The witness is numeric, so the typed
 path shows the inner loop with no linker involved.
 
+The owner picked the slot after `inlineHinted` and before `lifetime`.
 The hoist belongs on the plain stage, in its own module, after the
 bodies it inspects are the bodies that will run, and before lifetime
-assigns ownership. The slot that matches that is after `inlineHinted`
-and before `lifetime`. `rootConstants` currently runs before Any is
-linked, because rooting a constant introduces a call of Any. A constant
-the hoist adds after that point has to be rooted by the same rule, or
-the hoist has to run before `rootConstants` and a second hoist after
-`inlineHinted` has to root what it adds. One pass after inlining, with
-rooting of any constant it adds, keeps the order readable. The owner
-may prefer the hoist before linking, so every later pass sees the
-constants; that misses terms that inlining of hinted calls creates.
+assigns ownership. `rootConstants` currently runs before Any is
+linked, because rooting a constant introduces a call of Any. A
+constant the hoist adds after that point is rooted by the same rule:
+the pass roots any new heap constant it adds.
+
+The same pass runs on a typed module and on a program. A typed module
+has no frame, so only module constants arise.
 
 The pass does not belong in
 [`from_fast/module.f.js`](../from_fast/module.f.js). The driver calls
@@ -348,78 +361,53 @@ it, as it calls `literals` and `inlineHinted`.
 ### Proposal
 
 Add a plain-stage pass, in its own module, that replaces each invariant
-term with a read of the place that holds its value. Module-level closed
+term of the first slice with a read of the module constant that holds
+its value. `init` evaluates that constant. Module-level closed
 definitions already take that path; the pass covers the same terms
-inside functions. The terminating witness can become the control: `run`
-reads a constant, and the inner loop runs in `init`. That rewrite is
-held until the owner picks how the pass treats a term that may not
-terminate. The divergent witness stays in `run`, so `run(0)` still
-returns.
+inside functions when the pass can show they return. The terminating
+witness can become the control: `run` reads a constant, and the inner
+loop runs in `init`. The divergent witness stays in `run`, so `run(0)`
+still returns `0` and the module still initializes.
 
-No code lands with this note. Implementation waits on the choices
-below.
+No code lands with this note. The owner has picked the design. A later
+pull request writes the pass.
 
-### Options for the owner
+### Choices the owner picked
 
-1. **Evaluate at compile time, or evaluate in `init`.** Precompute
-   evaluates a closed node on the host and substitutes the value, within
-   100 000 steps, and leaves a node the count does not finish. The IR
-   can instead lift the term itself into a constant or a frame slot and
-   let `init`, or closure creation, run it. Lifting keeps the
-   computation in the IR. Compile-time evaluation
-   matches the Rust output, including a primitive that replaces the
-   term. The witness is cheap enough for either: `init` running the
-   2000-step loop once is the whole gain. Lifting needs a termination
-   rule. Precompute's step budget leaves an unfinished closed call in
-   the function; an unbounded `init` does not. `expensive(1 / 0)` is
-   the case.
-2. **Module constant, per-closure slot, or both.** The split in
-   [Where a hoisted value lives](#where-a-hoisted-value-lives) is the
-   recommendation. A first slice can hoist only terms with no capture,
-   to module constants, and leave capture-dependent terms for a later
-   slice.
-3. **Share one constant or keep one per function.** Sharing reduces
-   `init` work and makes two functions read one value. Separate
-   constants keep each function's initializer readable on its own.
-4. **Whether an allocating term is a candidate.** The criterion above
-   refuses an owned or linear result. Accepting an owned `any` means
-   the constant or the frame owns one value and every call shares it,
-   which the value-identity proposal allows and which changes
-   `Object.is` across calls. The witness does not need that.
-5. **Pipeline slot.** After `inlineHinted` and before lifetime, with
-   rooting of new heap constants; or before linking, accepting that a
-   hinted inline can recreate a closed term; or both.
-6. **A term that may fail.** Leave it in place, so the call that
-   reaches it still fails. Precompute's open question 4 asks whether a
-   known failure becomes a `throw` of that value. This note leaves
-   failing terms where they are.
-7. **`self` and function groups.** Precompute treats `self` as open
-   and does not yet precompute a group member's body. The IR pass can
-   use the same restriction until those questions are decided.
-8. **Typed modules and programs.** The same pass can run on both. A
-   typed module has no frame, so only module constants arise. A program
-   has closures, so option 2 matters there.
-9. **A term that may not terminate.** The pass needs one of these
-   before it moves a closed loop earlier than the call that reached it:
-   - a termination restriction: hoist only a term the pass can show
-     returns, and leave every other loop and call in place
-   - an execution-preservation restriction: evaluate the term earlier
-     only when every path that reaches the function already evaluated
-     it, which leaves `expensive(2000)` inside `run` because `run(0)`
-     does not call it
-   - an explicit deferral: leave every potentially divergent term where
-     it stands, including a loop whose bound is a literal, until a
-     later slice adds a termination argument
+The owner picked options 1, 2, 5, and 9. The other recommendations
+stand for now.
 
-   The recommendation until that choice is a deferral of potentially
-   divergent terms. `fails: false` is not the restriction. The
-   terminating witness is the case a later termination rule would
-   reopen. The divergent witness is the case every choice has to keep
-   returning from `run(0)`.
+1. **Evaluate the hoisted term in `init`, or when a closure is made.**
+   The pass lifts the term itself. `init` runs a module constant.
+   Closure creation is the evaluation site for a frame slot, which the
+   first slice does not add. The pass does not evaluate the term on
+   the host ahead of time.
+2. **First slice: module constants only, for terms with no capture.**
+   A term that reads no capture and no parameter becomes a module
+   constant. A capture-dependent term stays in the body. A later slice
+   may put that value in the closure's frame.
+3. **Share one constant for the same closed term.** Two functions that
+   compute the same closed term read one constant. Accepted for now.
+4. **Refuse an owned or linear result.** The pass does not hoist an
+   allocating term whose result is owned. Accepted for now.
+5. **Pipeline slot.** After `inlineHinted` and before `lifetime`. The
+   pass roots any new heap constant it adds.
+6. **Leave a failing term in place**, so the call that reaches it still
+   fails. Accepted for now.
+7. **Keep `self` and function-group bodies out**, as precompute does
+   today. Accepted for now.
+8. **Run the same pass on typed modules and on programs.** A typed
+   module has no frame, so only module constants arise. Accepted for
+   now.
+9. **Termination restriction.** Hoist only a term the pass can show
+   returns. Leave every other loop and call in place. `fails: false`
+   is not that proof. The divergent witness, `expensive(1 / 0)` inside
+   `run`, still lets `run(0)` return `0`, and the module still
+   initializes.
 
 ### Tasks
 
-- [ ] Owner picks the options above
+- [x] Owner picks the options above
 - [ ] A later pull request implements the pass in its own module, with
       proofs, and leaves [`from_fast/module.f.js`](../from_fast/module.f.js)
       as the caller
@@ -427,7 +415,7 @@ below.
       control stays a constant
 - [ ] The divergent witness, `expensive(1 / 0)` inside `run`, still
       answers `run(0)` with `0`, and the module still initializes
-- [ ] Record which nontermination choice the owner picked
+- [x] Record which nontermination choice the owner picked
 
 ### Related
 
