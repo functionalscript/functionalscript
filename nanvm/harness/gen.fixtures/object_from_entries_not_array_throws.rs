@@ -37,7 +37,7 @@ pub fn module() -> Any {
                 let _b8594: Any = _b9992.clone();
                 let _b8595: Any = _b9993.clone();
                 let _b8596: Any = _b9994.clone();
-                if _b8596.clone().view().lt(Any::view_argument(_args, 0).dot(Index::String(&LITERAL_2))).view().to_boolean() {
+                if _b8596.view().lt(Any::view_argument(_args, 0).dot(Index::String(&LITERAL_2))).view().to_boolean() {
                     let _b49: Any = if _b8596.view().strict_eq(_b8595.view()) { [{
                         let _b9996: ViewAny<'_> = _b8593.view();
                         let _b9997: ViewAny<'_> = _b8594.view();

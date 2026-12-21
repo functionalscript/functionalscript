@@ -79,7 +79,7 @@ pub fn module() -> Any {
         let _b1: Any = Object::from_static(&OBJECT_1).to_any();
         static FUNCTION_3: StaticFunction = StaticFunction { code: { fn fjs_3(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::throw(f64_any(0x401c000000000000)) } fjs_3 }, length: 0, text: Some(&LITERAL_6) };
         let _b3: Any = Function::from_static(&FUNCTION_3).to_any();
-        let _b5: Any = _b0.clone().view().call_args(Values::new(&[({ static VALUE: StaticObject<3> = StaticObject::new([(&LITERAL_7, StaticAny::object(&OBJECT_1)), (&LITERAL_8, StaticAny::object(&OBJECT_1)), (&LITERAL_9, StaticAny::function(&FUNCTION_3))]); Object::from_static(&VALUE).to_any() }).view()]));
+        let _b5: Any = _b0.view().call_args(Values::new(&[({ static VALUE: StaticObject<3> = StaticObject::new([(&LITERAL_7, StaticAny::object(&OBJECT_1)), (&LITERAL_8, StaticAny::object(&OBJECT_1)), (&LITERAL_9, StaticAny::function(&FUNCTION_3))]); Object::from_static(&VALUE).to_any() }).view()]));
         static OBJECT_7: StaticObject<7> = StaticObject::new([(&LITERAL_12, StaticAny::number(f64::from_bits(0x4008000000000000))), (&LITERAL_11, StaticAny::number(f64::from_bits(0x4000000000000000))), (&LITERAL_10, StaticAny::object(&OBJECT_1)), (&LITERAL_13, StaticAny::nullish(Nullish::Undefined)), (&LITERAL_14, StaticAny::object(&OBJECT_1)), (&LITERAL_15, StaticAny::number(f64::from_bits(0x4014000000000000))), (&LITERAL_16, StaticAny::number(f64::from_bits(0x4018000000000000)))]);
         let _b7: Any = Object::from_static(&OBJECT_7).to_any();
         let _b12: Any = [_b7.clone(), { static VALUE: StaticArray<2> = StaticArray::new([StaticAny::number(f64::from_bits(0x401c000000000000)), StaticAny::object(&OBJECT_1)]); Array::from_static(&VALUE).to_any() }, String::from_static(&LITERAL_17).to_any(), String::from_static(&LITERAL_18).to_any(), f64_any(0x3ff0000000000000), true.to_any(), BigInt::from_static(&LITERAL_19).to_any(), { static VALUE: StaticFunction = StaticFunction { code: { fn fjs_9(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { f64_any(0x0) } fjs_9 }, length: 0, text: Some(&LITERAL_20) }; Function::from_static(&VALUE).to_any() }, { static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }, builtin_object_values.clone()].to_array().to_any();
@@ -87,8 +87,8 @@ pub fn module() -> Any {
             let _frame = _self.frame();
             _frame.item(0).call_args(Values::new(&[Any::view_argument(_args, 0)]))
         } fjs_16 }, 1, [_b0.clone()], Some(String::from_static(&LITERAL_21))).to_any();
-        let _b17: Any = _b12.clone().view().known_dot(&member_functions::MAP).end_call_with(|call| call(Values::new(&[_b16.view()])));
-        let _b18: Any = _b12.clone().view().known_dot(&member_functions::MAP).end_call_with(|call| call(Values::new(&[_b0.view()])));
+        let _b17: Any = _b12.view().known_dot(&member_functions::MAP).end_call_with(|call| call(Values::new(&[_b16.view()])));
+        let _b18: Any = _b12.view().known_dot(&member_functions::MAP).end_call_with(|call| call(Values::new(&[_b0.view()])));
         let _b20: Any = _b19.view().call_args(Values::new(&[_b7.view()]));
         let _b22: Any = Any::option_call(_b21.clone(), || [_b7.clone()].to_array().to_any()).end();
         let _b24: Any = spread_object([spread_entries(_b7.clone()), property_item(String::from_static(&LITERAL_10), f64_any(0x4022000000000000)), property_item(String::from_static(&LITERAL_22), Nullish::Undefined.to_any())]);
@@ -118,7 +118,7 @@ pub fn module() -> Any {
         let _b49: Any = _b5.view().dot(Index::Element(2)).to_any();
         let _b55: Any = [{ static VALUE: StaticObject<1> = StaticObject::new([(&LITERAL_26, StaticAny::number(f64::from_bits(0x401c000000000000)))]); Object::from_static(&VALUE).to_any() }, (f64_any(0x0) * f64_any(0x4024000000000000)) + f64_any(0x3ff0000000000000)].to_array().to_any();
         let _b59: Any = [f64_any(0x0), (_b55.view().dot(Index::Element(1)) * f64_any(0x4024000000000000).view()) + f64_any(0x4000000000000000)].to_array().to_any();
-        [(String::from_static(&LITERAL_27), [_b17.clone(), _b18.clone(), _b20.clone(), _b22.clone(), _b25.clone(), _b27.clone(), _b43.clone(), [_b45.clone(), _b48.clone(), strict_eq(_b49.view(), _b3.view())].to_array().to_any(), [_b0.clone().view().call_args(Values::new(&[_b55.view().dot(Index::Element(0)), _b59.view().dot(Index::Element(0))])), _b59.view().dot(Index::Element(1)).to_any()].to_array().to_any()].to_array().to_any())].to_object().to_any()
+        [(String::from_static(&LITERAL_27), [_b17.clone(), _b18.clone(), _b20.clone(), _b22.clone(), _b25.clone(), _b27.clone(), _b43.clone(), [_b45.clone(), _b48.clone(), strict_eq(_b49.view(), _b3.view())].to_array().to_any(), [_b0.view().call_args(Values::new(&[_b55.view().dot(Index::Element(0)), _b59.view().dot(Index::Element(0))])), _b59.view().dot(Index::Element(1)).to_any()].to_array().to_any()].to_array().to_any())].to_object().to_any()
     }), (String::from_static(&LITERAL_28), {
         static OBJECT_69: StaticObject<1> = StaticObject::new([(&LITERAL_5, StaticAny::number(f64::from_bits(0x401c000000000000)))]);
         let _b69: Any = Object::from_static(&OBJECT_69).to_any();

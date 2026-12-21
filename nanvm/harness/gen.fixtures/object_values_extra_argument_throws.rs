@@ -29,5 +29,5 @@ pub fn module() -> Any {
     let _b0: Any = builtin_object_values.clone();
     static FUNCTION_2: StaticFunction = StaticFunction { code: { fn fjs_2(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::throw(String::from_static(&LITERAL_4).to_any()) } fjs_2 }, length: 0, text: Some(&LITERAL_3) };
     let _b2: Any = Function::from_static(&FUNCTION_2).to_any();
-    [(String::from_static(&LITERAL_5), _b0.clone().view().call_args(Values::new(&[Nullish::Null.to_any().view(), _b2.view().call_args(Values::new(&[])).view()])))].to_object().to_any()
+    [(String::from_static(&LITERAL_5), _b0.view().call_args(Values::new(&[Nullish::Null.to_any().view(), _b2.view().call_args(Values::new(&[])).view()])))].to_object().to_any()
 }
