@@ -13,6 +13,7 @@
  * @import { _FunctionRun, _Plan, _Ref, _Scope } from '../scope/types.ts'
  */
 import { empty, setReplace } from '../../../types/ordered_map/module.f.js'
+import { toArray } from '../../../types/list/alt/module.f.js'
 import { ok, error } from '../../../types/result/module.f.js'
 import { nameOf } from '../syntax/module.f.js'
 import { isFunctionGroup } from '../../../edag/group/module.f.js'
@@ -28,7 +29,7 @@ export const memberClosed = (outer, fn) => {
     if (run === undefined || fn.selfBinding === null) { return outer }
     // a member is known by its place in the run, not by its number
     const from = run.ids.indexOf(fn.selfBinding)
-    const edges = fn.captures.flatMap(({ id, refusal }) => {
+    const edges = toArray(fn.captures).flatMap(({ id, refusal }) => {
         const to = run.ids.indexOf(id)
         return to === -1 ? [] : [{ from, to, metadata: refusal.metadata }]
     })
