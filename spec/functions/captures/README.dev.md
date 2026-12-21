@@ -14,6 +14,18 @@ Rust builds to. Its Run button calls the default export with `1` and `10`,
 as JavaScript and as WebAssembly, and shows what each call returned or
 threw.
 
+### What Is Refused
+
+Refused by design:
+
+- **A self-reference where the function is not the whole value:**
+  `const f = [() => f];` is `const not found`, since the value is no function with
+  a self to read. `const f = (() => f)();` is refused the same way; JavaScript
+  throws a `ReferenceError` there at run time.
+- **A parameter or body `const` shadowing the function's name after the body read
+  it by that word,** refused as a capture shadowed is
+  ([functions](../README.md)).
+
 ### Links
 
 - The frame is the one the [function-frame](../../design/3111-function-frame.md) design and the EDAG's closed-scope model ([`["frame", N]`](../../../todo/edag-stage1-discussion.md)) describe.
