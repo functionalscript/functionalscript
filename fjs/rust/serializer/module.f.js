@@ -1770,15 +1770,13 @@ const constantCaptures = (s, known, fn) => {
     return size(captures) === slots.length && !bodyNeedsRuntime({ ...s, captures }, fn) ? captures : null
 }
 
-/** Count reads consumed by a call or calculation, including calls inside
- * a larger expression. A nested statement can write a slot, so give up
- * on the whole expression there. Only an operation that consumes its
- * inputs may count them: a property read can carry the borrow onward.
- * @type {(s: _Context, value: Value, id: BindingId) => number | undefined} */
-const consumedReads = (s, value, id) => {
+/** Only consuming operations end a borrow. Nested statements may write slots.
+ * @type {(s: _Context, value: Value) => readonly BindingId[] | undefined} */
+const consumedReads = (s, value) => {
     /** @type {Stack<_Task>} */
     let pending = { top: valueTask(s, value), rest: null }
-    let count = 0
+    /** @type {List<BindingId>} */
+    let reads = null
     while (pending !== null) {
         /** @type {NonNullable<Stack<_Task>>} */
         const { top, rest } = pending
@@ -1787,12 +1785,16 @@ const consumedReads = (s, value, id) => {
         if (top.kind === 'value' && top.value instanceof Array) {
             const v = top.value
             if (v[0] === '()' && !hasSpread(v[2]) || infix(v[0], v.length) || entry(binaryView, v[0]) !== undefined || v.length === 2 && entry(unaryView, v[0]) !== undefined) {
-                count += inputs.filter(t => t.kind === 'value' && t.value instanceof Array && t.value[0] === 'ref' && t.value[1] === id).length
+                for (const input of inputs) {
+                    if (input.kind === 'value' && input.value instanceof Array && input.value[0] === 'ref') {
+                        reads = { first: input.value[1], tail: reads }
+                    }
+                }
             }
         }
         pending = pushAll(inputs, rest)
     }
-    return count
+    return listToArray(reads)
 }
 
 /** The destructured view can escape the read that created it. If the only write
@@ -1815,38 +1817,46 @@ const destructuredBeforeContinue = (statements, i, id, slot) => {
     return false
 }
 
-/** Follow each arm up to its first write or nested control transfer.
- * Do not resume after the join. Comparing the count with all reads
- * rejects uses after a write, outside these paths or through an alias.
- * @type {(s: _Context, statements: readonly Statement[], i: number, id: BindingId) => number} */
-const snapshotReads = (s, statements, i, id) => {
-    /** @type {Stack<readonly Statement[]>} */
-    let paths = { top: statements.slice(i + 1), rest: null }
-    let count = 0
+/** Share one scan across snapshots. Arms inherit active IDs until a write or join.
+ * @type {(s: _Context, statements: readonly Statement[], start: number, previous: _Names['reads']) => _Names['reads']}
+ */
+const snapshotReads = (s, statements, start, previous) => {
+    let counts = previous
+    /** @typedef {readonly [readonly Statement[], number, PersistentMap<BindingId, boolean>]} _Path */
+    /** @type {Stack<_Path>} */
+    let paths = { top: [statements, start, empty], rest: null }
     while (paths !== null) {
-        /** @type {NonNullable<Stack<readonly Statement[]>>} */
+        /** @type {NonNullable<Stack<_Path>>} */
         const { top, rest } = paths
+        /** @type {_Path} */
+        const [items, first, inherited] = top
         paths = rest
-        for (const st of top) {
+        /** @type {PersistentMap<BindingId, boolean>} */
+        let active = inherited
+        for (let i = first; i < items.length; i += 1) {
+            /** @type {Statement} */
+            const st = items[Number(i)]
+            if (st[0] === 'define' && st[2] instanceof Array && st[2][0] === 'ref') {
+                active = mapSet(active, st[1], true)
+                counts = mapSet(counts, st[1], 0)
+                continue
+            }
             if (st[0] !== 'define' && st[0] !== 'if') { break }
-            const reads = consumedReads(s, st[0] === 'if' ? st[1] : st[2], id)
+            const reads = consumedReads(s, st[0] === 'if' ? st[1] : st[2])
             if (reads === undefined) { break }
-            count += reads
+            for (const id of reads) {
+                if (mapHas(active, id)) { counts = mapSet(counts, id, assertNotNullish(mapGet(counts, id)) + 1) }
+            }
             if (st[0] === 'if') {
-                paths = pushAll([st[2].statements, st[3].statements], paths)
+                paths = pushAll(/** @type {const} */ ([[st[2].statements, 0, active], [st[3].statements, 0, active]]), paths)
                 break
             }
         }
     }
-    return count
+    return counts
 }
 
-/**
- * Which locals are views. A `define` is one where its value is seen where it lives. A mutable slot is one
- * where every value stored in it is, and is rooted in what outlives the slot: a slot of the arguments or of
- * the frame, a constant, a local declared no deeper than the slot, the slot itself, or another such slot. A
- * value rooted in what one round of a loop declares dies with the round, and the slot keeps a copy.
- *
+/** A slot can borrow only when all stored values outlive it, including across loop iterations.
  * @type {(records: readonly _Record[], moved: PersistentMap<BindingId, boolean>, snapshots: PersistentMap<BindingId, readonly [readonly Statement[], number]>, reads: _Names['reads']) => _Names['kinds']}
  */
 const kindsOf = (records, moved, snapshots, reads) => {
@@ -1860,9 +1870,8 @@ const kindsOf = (records, moved, snapshots, reads) => {
         if (store !== undefined) { stores = mapSet(stores, r[1], { first: store, tail: mapGet(stores, r[1]) ?? null }) }
     }
     const all = declared
-    /** What a stored value is rooted in: `true` for what outlives the slot, `false` for what does not or is
-     * no view, and a slot for a view of that slot. A `define` one round declares is followed to its value.
-     * @type {(slot: BindingId, depth: number, context: _Context, value: Value) => BindingId | boolean} */
+    /** Return a slot dependency or whether the root outlives the slot.
+ * @type {(slot: BindingId, depth: number, context: _Context, value: Value) => BindingId | boolean} */
     const rooted = (slot, depth, context, value) => {
         let c = context
         let v = value
@@ -1901,6 +1910,8 @@ const kindsOf = (records, moved, snapshots, reads) => {
     }
     /** @type {_Names['kinds']} */
     let kinds = empty
+    /** @type {_Names['reads']} */
+    let counted = empty
     for (const r of records) {
         switch (r[0]) {
             case 'place': { kinds = mapSet(kinds, r[1], 'place'); break }
@@ -1909,8 +1920,11 @@ const kindsOf = (records, moved, snapshots, reads) => {
             case 'define': {
                 const source = rootOf(r[4])
                 const site = mapGet(snapshots, r[1])
-                const snapshot = site !== undefined && source !== undefined && mapGet(all, source)?.[0] === 'slot'
-                    && (mapGet(reads, r[1]) === snapshotReads(r[3], site[0], site[1], r[1])
+                const candidate = site !== undefined && source !== undefined && mapGet(all, source)?.[0] === 'slot'
+                if (candidate && !mapHas(counted, r[1])) {
+                    counted = snapshotReads(r[3], site[0], site[1], counted)
+                }
+                const snapshot = candidate && (mapGet(reads, r[1]) === mapGet(counted, r[1])
                         || (mapHas(singleWrite, source) && destructuredBeforeContinue(site[0], site[1], r[1], source)))
                 const view = mapGet(kinds, r[1]) !== 'place' && !mapHas(moved, r[1]) && (snapshot
                     || seenFrom(r[3].bindings, kinds, source) || seenFrom(r[3].bindings, kinds, destructureSource(r[4])))
