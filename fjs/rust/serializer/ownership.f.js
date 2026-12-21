@@ -55,24 +55,25 @@ export const _destructureSource = value => {
         ? input[1] : undefined
 }
 
-/** The destructured view can escape the read that created it. If the only write
- * ends this iteration, even derived views are dead before the slot changes.
- * Follow only branches, never a nested loop or function.
- * @type {(statements: readonly Statement[], i: number, id: BindingId, slot: BindingId) => boolean} */
-const destructuredBeforeContinue = (statements, i, id, slot) => {
-    const next = statements.at(i + 1)
+/** Count overwrites that immediately leave the snapshot's scope. Follow
+ * only final branches, never a nested loop where a continue could keep the
+ * snapshot alive. The caller compares against every write to the slot,
+ * including writes inside expressions and before a join.
+ * @type {(statements: readonly Statement[], slot: BindingId) => number} */
+const terminalWrites = (statements, slot) => {
     const last = statements.at(-1)
-    if (next?.[0] !== 'define' || _destructureSource(next[2]) !== id || last?.[0] !== 'if') { return false }
+    if (last?.[0] !== 'if') { return 0 }
     /** @type {Stack<Block>} */
     let paths = pushAll([last[2], last[3]], null)
+    let count = 0
     while (paths !== null) {
         /** @type {NonNullable<Stack<Block>>} */
         const { top, rest } = paths
         const end = top.statements.at(-1)
-        if (end?.[0] === 'write' && end[1] === slot && top.exit[0] === 'continue') { return true }
+        if (end?.[0] === 'write' && end[1] === slot && top.exit[0] === 'continue') { count += 1 }
         paths = end?.[0] === 'if' ? pushAll([end[2], end[3]], rest) : rest
     }
-    return false
+    return count
 }
 
 /** @typedef {(s: _Context, value: Value) => readonly BindingId[] | undefined} _ConsumedReads */
@@ -145,13 +146,13 @@ export const _kindsOf = (records, moved, snapshots, reads, consumedReads) => {
     }
     /** @type {PersistentMap<BindingId, readonly BindingId[]>} */
     let needs = empty
-    /** Slots with an initializer and exactly one write. @type {PersistentMap<BindingId, boolean>} */
-    let singleWrite = empty
+    /** Writes excluding the initializer. @type {PersistentMap<BindingId, number>} */
+    let writes = empty
     for (const [slot, values] of mapEntries(stores)) {
         const r = mapGet(all, slot)
         if (r === undefined || r[0] !== 'slot') { continue }
         const roots = listToArray(values).map(([c, v]) => rooted(slot, r[2], c, v))
-        if (roots.length === 2) { singleWrite = mapSet(singleWrite, slot, true) }
+        if (roots.length > 1) { writes = mapSet(writes, slot, roots.length - 1) }
         if (!roots.includes(false)) { needs = mapSet(needs, slot, roots.flatMap(root => typeof root === 'number' ? [root] : [])) }
     }
     // A slot that is a view of a slot that keeps its own values keeps its own too.
@@ -173,7 +174,7 @@ export const _kindsOf = (records, moved, snapshots, reads, consumedReads) => {
                 const site = mapGet(snapshots, r[1])
                 const snapshot = site !== undefined && source !== undefined && mapGet(all, source)?.[0] === 'slot'
                     && (mapGet(reads, r[1]) === snapshotReads(r[3], site[0], site[1], r[1], consumedReads)
-                        || (mapHas(singleWrite, source) && destructuredBeforeContinue(site[0], site[1], r[1], source)))
+                        || mapGet(writes, source) === terminalWrites(site[0], source))
                 const view = mapGet(kinds, r[1]) !== 'place' && !mapHas(moved, r[1]) && (snapshot
                     || seenFrom(r[3].bindings, kinds, source) || seenFrom(r[3].bindings, kinds, _destructureSource(r[4])))
                 kinds = mapSet(kinds, r[1], view ? 'view' : 'place')

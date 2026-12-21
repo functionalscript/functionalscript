@@ -1368,6 +1368,29 @@ export const proof = {
         assert(render({ statements: [write], exit: ['yield', []] }).includes(ownedSnapshot))
         assert(render(again, [write, read]).includes(ownedSnapshot))
     },
+    terminalWrites: () => {
+        const loop = /** @type {const} */ ({ kind: 'loop', index: 1 })
+        const nested = /** @type {const} */ ({ kind: 'loop', index: 2 })
+        const again = /** @type {const} */ (['continue', loop])
+        const write = /** @type {const} */ (['write', 10, ['array', [['ref', x]]]])
+        const read = /** @type {const} */ (['define', 13, ['array', [['ref', 12]]]])
+        /** @type {(other: Block) => string} */
+        const code = other => inFunction([
+            ['slot', 10, ['array', []], true],
+            ['loop', loop, { statements: [
+                ['define', 11, ['ref', 10]],
+                ['define', 12, ['.', ['ref', 11], 0]],
+                ['if', ['ref', x], { statements: [read, write], exit: again }, other],
+            ], exit: ['yield', []] }],
+        ], 0)
+        const safe = code({ statements: [write], exit: again })
+        assert(safe.includes("let _b11: ViewAny<'_> = _b10.view();"), safe)
+        assert(safe.includes('_b11.dot(Index::Element(0))'), safe)
+        const later = /** @type {const} */ (['define', 14, ['array', [['ref', 12]]]])
+        assert(code({ statements: [write, later], exit: again }).includes(ownedSnapshot))
+        assert(code({ statements: [['loop', nested, { statements: [write], exit: ['continue', nested] }], later], exit: again }).includes(ownedSnapshot))
+        assert(code({ statements: [write], exit: ['yield', []] }).includes(ownedSnapshot))
+    },
     branchSnapshots: () => {
         const read = /** @type {const} */ (['ref', 11])
         const callee = /** @type {const} */ (['ref', x])
