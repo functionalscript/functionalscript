@@ -15,8 +15,8 @@ pub fn module() -> Any {
     use nanvm_lib::vm::known_strings::NUMBER as LITERAL_3;
     use nanvm_lib::vm::known_strings::LENGTH as LITERAL_4;
     let _b27: Any = {
-        let _b25: Any = Function::function_with_text({ fn char_code_at(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::view_argument(_args, 0).known_dot(&member_functions::CHAR_CODE_AT).end_call(|| [Any::argument(_args, 1)]) } char_code_at }, 2, [], Some(String::from_static(&LITERAL_0))).to_any();
-        let _b5662: Any = Function::function_with_text({ fn slice(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::view_argument(_args, 0).known_dot(&member_functions::SLICE).end_call(|| [Any::argument(_args, 1), Any::argument(_args, 2)]) } slice }, 3, [], Some(String::from_static(&LITERAL_1))).to_any();
+        let _b25: Any = Function::function_with_text({ fn char_code_at(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::view_argument(_args, 0).known_dot(&member_functions::CHAR_CODE_AT).end_call_with(|call| call(Values::new(&[Any::view_argument(_args, 1)]))) } char_code_at }, 2, [], Some(String::from_static(&LITERAL_0))).to_any();
+        let _b5662: Any = Function::function_with_text({ fn slice(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::view_argument(_args, 0).known_dot(&member_functions::SLICE).end_call_with(|call| call(Values::new(&[Any::view_argument(_args, 1), Any::view_argument(_args, 2)]))) } slice }, 3, [], Some(String::from_static(&LITERAL_1))).to_any();
         _b25.clone()
     };
     Function::function_with_text({ fn fjs_59(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {

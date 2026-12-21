@@ -31,6 +31,9 @@ performance claims.
 
 ### Tasks
 
+- [x] Pass borrowed arguments to native members and generated member calls.
+      Measure time and retain and release counts.
+
 - [x] Borrow Values slots, tryFold inputs and state, reference map lookups
       and native Math arguments. Measure retain and release calls and time.
 
@@ -113,7 +116,11 @@ runtime the same way.
 Member access sees its receiver: `dot_key`, `dot_index`, their `option_`
 forms and `member_present_key` and `member_present_index` are methods of a
 `ViewAny<'_>`. A property step holds the view its chain opened on, or the
-value an earlier step made. A known member binds a view of the receiver. Array callbacks
+value an earlier step made. A known member binds a view of the receiver.
+Native member calls take `Values`. Generated fixed arguments borrow their
+owners inside the call closure, so temporary results live through dispatch.
+A spread lends its array storage. Dynamic callers can lend a key with
+`dot_view` or `option_dot_view`. Array callbacks
 borrow the element, index and receiver. A fold also borrows its initial
 accumulator until the first callback produces a new value. Sorting moves
 views through the merge and keeps each element once in the output.

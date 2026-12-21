@@ -85,9 +85,9 @@ pub fn module() -> Any {
                 }
             }
         } fjs_86 }, length: 1, text: Some(&LITERAL_10) }; Function::from_static(&VALUE).to_any() }, {
-            let _b87: Any = Function::function_with_text({ fn char_code_at(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::view_argument(_args, 0).known_dot(&member_functions::CHAR_CODE_AT).end_call(|| [Any::argument(_args, 1)]) } char_code_at }, 2, [], Some(String::from_static(&LITERAL_11))).to_any();
+            let _b87: Any = Function::function_with_text({ fn char_code_at(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::view_argument(_args, 0).known_dot(&member_functions::CHAR_CODE_AT).end_call_with(|call| call(Values::new(&[Any::view_argument(_args, 1)]))) } char_code_at }, 2, [], Some(String::from_static(&LITERAL_11))).to_any();
             let _b89: Any = {
-                let _b66817: Any = Function::function_with_text({ fn slice(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::view_argument(_args, 0).known_dot(&member_functions::SLICE).end_call(|| [Any::argument(_args, 1), Any::argument(_args, 2)]) } slice }, 3, [], Some(String::from_static(&LITERAL_12))).to_any();
+                let _b66817: Any = Function::function_with_text({ fn slice(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::view_argument(_args, 0).known_dot(&member_functions::SLICE).end_call_with(|call| call(Values::new(&[Any::view_argument(_args, 1), Any::view_argument(_args, 2)]))) } slice }, 3, [], Some(String::from_static(&LITERAL_12))).to_any();
                 _b87.clone()
             };
             Function::function_with_text({ fn fjs_240(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {

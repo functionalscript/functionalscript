@@ -2,7 +2,7 @@
 
 use crate::harness::*;
 use nanvm_lib::vm::unstable::string_any;
-use nanvm_lib::vm::{StaticString, String, ToAny, ascii, member_functions};
+use nanvm_lib::vm::{StaticString, String, ToAny, Values, ascii, member_functions};
 
 const fn utf16(units: &'static [u16]) -> StaticString {
     // SAFETY: this generated program declares one constant for each literal value.
@@ -12,13 +12,13 @@ const fn utf16(units: &'static [u16]) -> StaticString {
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn run() {
     static LITERAL_0: StaticString = { static UNITS: [u8; 3] = *b"abc"; ascii(&UNITS) };
-    check("ascii", || { String::from_static(&LITERAL_0).to_any().view().known_dot(&member_functions::TO_WELL_FORMED).end_call(|| []) }, string_any("abc"));
+    check("ascii", || { String::from_static(&LITERAL_0).to_any().view().known_dot(&member_functions::TO_WELL_FORMED).end_call_with(|call| call(Values::new(&[]))) }, string_any("abc"));
     static LITERAL_1: StaticString = { static UNITS: [u16; 4] = [97, 55357, 56832, 98]; utf16(&UNITS) };
-    check("pair", || { String::from_static(&LITERAL_1).to_any().view().known_dot(&member_functions::TO_WELL_FORMED).end_call(|| []) }, string_any("a😀b"));
+    check("pair", || { String::from_static(&LITERAL_1).to_any().view().known_dot(&member_functions::TO_WELL_FORMED).end_call_with(|call| call(Values::new(&[]))) }, string_any("a😀b"));
     static LITERAL_2: StaticString = { static UNITS: [u16; 4] = [97, 55296, 98, 56320]; utf16(&UNITS) };
-    check("lone", || { String::from_static(&LITERAL_2).to_any().view().known_dot(&member_functions::TO_WELL_FORMED).end_call(|| []) }, string_any("a�b�"));
+    check("lone", || { String::from_static(&LITERAL_2).to_any().view().known_dot(&member_functions::TO_WELL_FORMED).end_call_with(|call| call(Values::new(&[]))) }, string_any("a�b�"));
     static LITERAL_3: StaticString = { static UNITS: [u16; 2] = [56832, 55357]; utf16(&UNITS) };
-    check("reversedPair", || { String::from_static(&LITERAL_3).to_any().view().known_dot(&member_functions::TO_WELL_FORMED).end_call(|| []) }, string_any("��"));
+    check("reversedPair", || { String::from_static(&LITERAL_3).to_any().view().known_dot(&member_functions::TO_WELL_FORMED).end_call_with(|call| call(Values::new(&[]))) }, string_any("��"));
     use nanvm_lib::vm::known_strings::EMPTY as LITERAL_4;
-    check("empty", || { String::from_static(&LITERAL_4).to_any().view().known_dot(&member_functions::TO_WELL_FORMED).end_call(|| []) }, string_any(""));
+    check("empty", || { String::from_static(&LITERAL_4).to_any().view().known_dot(&member_functions::TO_WELL_FORMED).end_call_with(|call| call(Values::new(&[]))) }, string_any(""));
 }

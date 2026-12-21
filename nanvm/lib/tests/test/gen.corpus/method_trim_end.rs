@@ -2,7 +2,7 @@
 
 use crate::harness::*;
 use nanvm_lib::vm::unstable::{f64_any, string_any};
-use nanvm_lib::vm::{StaticString, String, ToAny, ascii, member_functions};
+use nanvm_lib::vm::{StaticString, String, ToAny, Values, ascii, member_functions};
 
 const fn utf16(units: &'static [u16]) -> StaticString {
     // SAFETY: this generated program declares one constant for each literal value.
@@ -12,15 +12,15 @@ const fn utf16(units: &'static [u16]) -> StaticString {
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn run() {
     static LITERAL_0: StaticString = { static UNITS: [u16; 10] = [32, 9, 10, 65279, 97, 32, 98, 12288, 13, 10]; utf16(&UNITS) };
-    check("padded", || { String::from_static(&LITERAL_0).to_any().view().known_dot(&member_functions::TRIM_END).end_call(|| []) }, string_any(" \t\n﻿a b"));
+    check("padded", || { String::from_static(&LITERAL_0).to_any().view().known_dot(&member_functions::TRIM_END).end_call_with(|call| call(Values::new(&[]))) }, string_any(" \t\n﻿a b"));
     static LITERAL_1: StaticString = { static UNITS: [u8; 4] = *b"a  b"; ascii(&UNITS) };
-    check("inner", || { String::from_static(&LITERAL_1).to_any().view().known_dot(&member_functions::TRIM_END).end_call(|| []) }, string_any("a  b"));
+    check("inner", || { String::from_static(&LITERAL_1).to_any().view().known_dot(&member_functions::TRIM_END).end_call_with(|call| call(Values::new(&[]))) }, string_any("a  b"));
     static LITERAL_2: StaticString = { static UNITS: [u8; 3] = *b" \t "; ascii(&UNITS) };
-    check("blank", || { String::from_static(&LITERAL_2).to_any().view().known_dot(&member_functions::TRIM_END).end_call(|| []) }, string_any(""));
+    check("blank", || { String::from_static(&LITERAL_2).to_any().view().known_dot(&member_functions::TRIM_END).end_call_with(|call| call(Values::new(&[]))) }, string_any(""));
     use nanvm_lib::vm::known_strings::EMPTY as LITERAL_3;
-    check("empty", || { String::from_static(&LITERAL_3).to_any().view().known_dot(&member_functions::TRIM_END).end_call(|| []) }, string_any(""));
+    check("empty", || { String::from_static(&LITERAL_3).to_any().view().known_dot(&member_functions::TRIM_END).end_call_with(|call| call(Values::new(&[]))) }, string_any(""));
     static LITERAL_4: StaticString = { static UNITS: [u16; 3] = [133, 97, 133]; utf16(&UNITS) };
-    check("nextLineIsNotSpace", || { String::from_static(&LITERAL_4).to_any().view().known_dot(&member_functions::TRIM_END).end_call(|| []) }, string_any("a"));
+    check("nextLineIsNotSpace", || { String::from_static(&LITERAL_4).to_any().view().known_dot(&member_functions::TRIM_END).end_call_with(|call| call(Values::new(&[]))) }, string_any("a"));
     static LITERAL_5: StaticString = { static UNITS: [u8; 3] = *b" a "; ascii(&UNITS) };
-    check("argumentIgnored", || { String::from_static(&LITERAL_5).to_any().view().known_dot(&member_functions::TRIM_END).end_call(|| [f64_any(0x3ff0000000000000)]) }, string_any(" a"));
+    check("argumentIgnored", || { String::from_static(&LITERAL_5).to_any().view().known_dot(&member_functions::TRIM_END).end_call_with(|call| call(Values::new(&[f64_any(0x3ff0000000000000).view()]))) }, string_any(" a"));
 }

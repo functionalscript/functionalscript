@@ -17,23 +17,23 @@ const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
 pub fn run() {
     static LITERAL_0: StaticString = { static UNITS: [u8; 3] = *b"abc"; ascii(&UNITS) };
     static LITERAL_1: StaticString = { static UNITS: [u8; 2] = *b"ab"; ascii(&UNITS) };
-    check("prefix", || { String::from_static(&LITERAL_0).to_any().view().known_dot(&member_functions::STARTS_WITH).end_call(|| [String::from_static(&LITERAL_1).to_any()]) }, true.to_any());
+    check("prefix", || { String::from_static(&LITERAL_0).to_any().view().known_dot(&member_functions::STARTS_WITH).end_call_with(|call| call(Values::new(&[String::from_static(&LITERAL_1).to_any().view()]))) }, true.to_any());
     static LITERAL_2: StaticString = { static UNITS: [u8; 2] = *b"bc"; ascii(&UNITS) };
-    check("notPrefix", || { String::from_static(&LITERAL_0).to_any().view().known_dot(&member_functions::STARTS_WITH).end_call(|| [String::from_static(&LITERAL_2).to_any()]) }, false.to_any());
-    check("at", || { String::from_static(&LITERAL_0).to_any().view().known_dot(&member_functions::STARTS_WITH).end_call(|| [String::from_static(&LITERAL_2).to_any(), f64_any(0x3ff0000000000000)]) }, true.to_any());
+    check("notPrefix", || { String::from_static(&LITERAL_0).to_any().view().known_dot(&member_functions::STARTS_WITH).end_call_with(|call| call(Values::new(&[String::from_static(&LITERAL_2).to_any().view()]))) }, false.to_any());
+    check("at", || { String::from_static(&LITERAL_0).to_any().view().known_dot(&member_functions::STARTS_WITH).end_call_with(|call| call(Values::new(&[String::from_static(&LITERAL_2).to_any().view(), f64_any(0x3ff0000000000000).view()]))) }, true.to_any());
     use nanvm_lib::vm::known_strings::EMPTY as LITERAL_3;
-    check("empty", || { String::from_static(&LITERAL_0).to_any().view().known_dot(&member_functions::STARTS_WITH).end_call(|| [String::from_static(&LITERAL_3).to_any()]) }, true.to_any());
-    check("longer", || { String::from_static(&LITERAL_1).to_any().view().known_dot(&member_functions::STARTS_WITH).end_call(|| [String::from_static(&LITERAL_0).to_any()]) }, false.to_any());
+    check("empty", || { String::from_static(&LITERAL_0).to_any().view().known_dot(&member_functions::STARTS_WITH).end_call_with(|call| call(Values::new(&[String::from_static(&LITERAL_3).to_any().view()]))) }, true.to_any());
+    check("longer", || { String::from_static(&LITERAL_1).to_any().view().known_dot(&member_functions::STARTS_WITH).end_call_with(|call| call(Values::new(&[String::from_static(&LITERAL_0).to_any().view()]))) }, false.to_any());
     static LITERAL_4: StaticString = { static UNITS: [u8; 1] = *b"a"; ascii(&UNITS) };
-    check("negative", || { String::from_static(&LITERAL_0).to_any().view().known_dot(&member_functions::STARTS_WITH).end_call(|| [String::from_static(&LITERAL_4).to_any(), f64_any(0xbff0000000000000)]) }, true.to_any());
-    check("pastTheEnd", || { String::from_static(&LITERAL_0).to_any().view().known_dot(&member_functions::STARTS_WITH).end_call(|| [String::from_static(&LITERAL_3).to_any(), f64_any(0x4022000000000000)]) }, true.to_any());
+    check("negative", || { String::from_static(&LITERAL_0).to_any().view().known_dot(&member_functions::STARTS_WITH).end_call_with(|call| call(Values::new(&[String::from_static(&LITERAL_4).to_any().view(), f64_any(0xbff0000000000000).view()]))) }, true.to_any());
+    check("pastTheEnd", || { String::from_static(&LITERAL_0).to_any().view().known_dot(&member_functions::STARTS_WITH).end_call_with(|call| call(Values::new(&[String::from_static(&LITERAL_3).to_any().view(), f64_any(0x4022000000000000).view()]))) }, true.to_any());
     static LITERAL_5: StaticString = { static UNITS: [u8; 10] = *b"undefinedx"; ascii(&UNITS) };
-    check("noArgument", || { String::from_static(&LITERAL_5).to_any().view().known_dot(&member_functions::STARTS_WITH).end_call(|| []) }, true.to_any());
+    check("noArgument", || { String::from_static(&LITERAL_5).to_any().view().known_dot(&member_functions::STARTS_WITH).end_call_with(|call| call(Values::new(&[]))) }, true.to_any());
     static LITERAL_6: StaticString = { static UNITS: [u8; 2] = *b"12"; ascii(&UNITS) };
-    check("number", || { String::from_static(&LITERAL_6).to_any().view().known_dot(&member_functions::STARTS_WITH).end_call(|| [f64_any(0x3ff0000000000000)]) }, true.to_any());
+    check("number", || { String::from_static(&LITERAL_6).to_any().view().known_dot(&member_functions::STARTS_WITH).end_call_with(|call| call(Values::new(&[f64_any(0x3ff0000000000000).view()]))) }, true.to_any());
     static LITERAL_7: StaticBigInt = { static WORDS: [u64; 0] = []; bigint(Sign::Positive, &WORDS) };
-    check_throws("bigintPosition", || { String::from_static(&LITERAL_0).to_any().view().known_dot(&member_functions::STARTS_WITH).end_call(|| [String::from_static(&LITERAL_4).to_any(), BigInt::from_static(&LITERAL_7).to_any()]) });
+    check_throws("bigintPosition", || { String::from_static(&LITERAL_0).to_any().view().known_dot(&member_functions::STARTS_WITH).end_call_with(|call| call(Values::new(&[String::from_static(&LITERAL_4).to_any().view(), BigInt::from_static(&LITERAL_7).to_any().view()]))) });
     static LITERAL_8: StaticString = { static UNITS: [u8; 14] = *b"()=>undefined!"; ascii(&UNITS) };
     static LITERAL_9: StaticString = { static UNITS: [u8; 13] = *b"()=>undefined"; ascii(&UNITS) };
-    check("function", || { String::from_static(&LITERAL_8).to_any().view().known_dot(&member_functions::STARTS_WITH).end_call(|| [{ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Nullish::Undefined.to_any() } fjs_1 }, length: 0, text: Some(&LITERAL_9) }; Function::from_static(&VALUE).to_any() }]) }, true.to_any());
+    check("function", || { String::from_static(&LITERAL_8).to_any().view().known_dot(&member_functions::STARTS_WITH).end_call_with(|call| call(Values::new(&[({ static VALUE: StaticFunction = StaticFunction { code: { fn fjs_1(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Nullish::Undefined.to_any() } fjs_1 }, length: 0, text: Some(&LITERAL_9) }; Function::from_static(&VALUE).to_any() }).view()]))) }, true.to_any());
 }

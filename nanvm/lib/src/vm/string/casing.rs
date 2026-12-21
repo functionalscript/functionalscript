@@ -27,7 +27,7 @@ impl String {
     fn convert_case(&self, convert: fn(&str) -> std::string::String) -> String {
         let mut units: Vec<u16> = Vec::new();
         let mut run = std::string::String::new();
-        for c in char::decode_utf16(self.clone()) {
+        for c in char::decode_utf16(self.code_units()) {
             match c {
                 Ok(c) => run.push(c),
                 Err(e) => {

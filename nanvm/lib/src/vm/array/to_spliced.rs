@@ -2,10 +2,7 @@ use super::{Array, create::create};
 use crate::vm::VAny;
 use crate::{
     common::sized_index::SizedIndex,
-    vm::{
-        Any,
-        position::{clamped, relative},
-    },
+    vm::position::{clamped, relative},
 };
 
 impl Array {
@@ -20,11 +17,11 @@ impl Array {
     /// clamped to what remains — so `toSpliced(0)` empties the array where
     /// `toSpliced(0, undefined)` removes nothing. A result past the length
     /// limit is the `RangeError` [`create`] throws.
-    pub(crate) fn to_spliced(
+    pub(crate) fn to_spliced<'a>(
         &self,
         start: Option<VAny<'_>>,
         skip: Option<VAny<'_>>,
-        items: &[Any],
+        items: impl ExactSizeIterator<Item = VAny<'a>>,
     ) -> Array {
         let len = self.length();
         let passed = start.is_some();
@@ -40,7 +37,7 @@ impl Array {
             new_len,
             (0..from)
                 .map(|i| self.item(i).to_any())
-                .chain(items.iter().cloned())
+                .chain(items.map(VAny::to_any))
                 .chain((from + skip..len).map(|i| self.item(i).to_any())),
         )
     }
@@ -57,7 +54,7 @@ mod tests {
         a.to_spliced(
             start.as_ref().map(Any::view),
             skip.as_ref().map(Any::view),
-            items.as_slice(),
+            items.as_slice().iter().map(Any::view),
         )
         .into_iter()
         .collect()
