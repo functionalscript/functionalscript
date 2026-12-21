@@ -53,7 +53,7 @@ impl<const N: usize> TryFrom<Array> for [Any; N] {
         if value.length() as usize != N {
             return Err(value);
         }
-        Ok(core::array::from_fn(|i| value.item(i as u32)))
+        Ok(core::array::from_fn(|i| value.item(i as u32).to_any()))
     }
 }
 

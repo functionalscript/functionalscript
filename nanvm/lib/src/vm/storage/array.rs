@@ -28,6 +28,10 @@ impl Array {
         })
     }
 
+    pub(in crate::vm) fn view(&self) -> ViewAny<'_> {
+        self.0.view()
+    }
+
     pub(in crate::vm) fn as_slice(&self) -> &[Any] {
         let v = self.0.internal();
         // SAFETY: an array points at `len` values, which live while it does.
@@ -36,11 +40,6 @@ impl Array {
 
     pub(in crate::vm) fn length(&self) -> u32 {
         self.0.internal().len()
-    }
-
-    /// Panics if the index is out of bounds.
-    pub(in crate::vm) fn item(&self, index: u32) -> Any {
-        self.as_slice()[index as usize].clone()
     }
 
     /// Panics if the index is out of bounds.

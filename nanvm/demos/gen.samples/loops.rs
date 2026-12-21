@@ -20,9 +20,9 @@ pub fn module() -> Any {
         '_loop11: loop {
             let _b532: Any = _b631.clone();
             let _b533: Any = _b632.clone();
-            if Any::lt(_b532.clone(), Any::argument(_args, 0)).view().to_boolean() {
-                let _b634: Any = _b532.clone() * f64_any(0x4000000000000000);
-                let _b635: Any = _b533.clone() + f64_any(0x3ff0000000000000);
+            if _b532.view().lt(Any::view_argument(_args, 0)).view().to_boolean() {
+                let _b634: Any = _b532.view() * f64_any(0x4000000000000000).view();
+                let _b635: Any = _b533.view() + f64_any(0x3ff0000000000000).view();
                 _b631 = _b634;
                 _b632 = _b635;
                 continue '_loop11;

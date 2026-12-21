@@ -14,6 +14,6 @@ pub fn module() -> Any {
     static LITERAL_2: StaticString = { static UNITS: [u8; 4] = *b"five"; ascii(&UNITS) };
     { static VALUE: StaticObject<2> = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_3(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
         let _b132: Any = Any::rest(_args, 0).to_any();
-        f64_any(0x4014000000000000) * _b132.view().dot(Index::Element(0)).to_any()
+        f64_any(0x4014000000000000).view() * _b132.view().dot(Index::Element(0))
     } fjs_3 }, length: 0, text: Some(&LITERAL_1) }; StaticObject::new([(&LITERAL_0, StaticAny::function(&ITEM_0)), (&LITERAL_2, StaticAny::number(f64::from_bits(0x4014000000000000)))]) }; Object::from_static(&VALUE).to_any() }
 }

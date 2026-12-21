@@ -26,15 +26,24 @@ runtime, and the IR suite checks compiled programs against a JavaScript host.
 
 An operation that only reads an operand takes it as a `ViewAny<'_>`, by
 value: `to_boolean`, `typeof_`, `instanceof_`, `in_`, `strict_eq`, logical
-negation, a call and a member step. A caller that owns the value writes
+negation, a call, a member step, arithmetic and comparisons. A caller that owns the value writes
 `value.view()` and keeps the value for reuse. `is_nullish`, `is_nan` and
-formatting borrow an `Any`, which a view also lends. `defined` takes
-ownership, checks the value by reference and returns it when it is defined.
+formatting borrow an `Any`, which a view also lends. `defined` preserves the ownership of its input.
 `Array::try_from` takes an owned value as an array, and gives the value back
 when it is none. The Rust serializer passes a view of a local value for
-inspection. Array access through `item(i)` returns an owned value, while
-`with_item(i, f)` lends it to `f` for the duration of the call and `lend(i)`
-sees it for as long as the array is borrowed.
+inspection. `Array::item`, `Array::argument`, `Array::present`,
+`Object::own_property` and `OwnEntries::value_at` lend values for as long as
+the container is borrowed. `VAny<'a>` is the short name for `ViewAny<'a>`.
+Call `to_any()` when the value must outlive its owner. Generic code using
+`SizedIndex::item` still receives an owned value.
+
+Numeric operands use `a.view() - b.view()` when both owners keep their
+values. The result is an owned `Any`. Two fresh operands can still move
+into an operation. A view of a string lends its code units for parsing,
+and bigint operators read borrowed words. Converting an object can run
+a method and produce a temporary, which the operator keeps alive.
+`to_number()` throws for a bigint. `number_value()` implements explicit
+`Number` conversion and accepts one, including in a computed key.
 
 Compiled property steps use [`Index`](./index.rs). Literal names refer to
 the module's canonical string constants. A precomputed numeric key
@@ -53,9 +62,10 @@ and reads its captures through the same interface. Member access sees its
 receiver: `dot_key`, `dot_index`, their `option_` forms and
 `member_present_key` and `member_present_index` are methods of a view, and
 the chain they open holds the view until it ends. A later step of the chain
-owns the value the step before it made. `item(i)` and `Any::argument` return
-a value to keep. `view(i)` and `Any::view_argument` see one where the caller
-holds it. [Borrowing and remaining work](../../todo/087-reduce-rc-clone.md)
+owns the value the step before it made. `Values::item`, `get`, `iter`
+and `skip` lend slots for the lifetime of their owner. Use `.to_any()` on
+a view to keep it, or `Any::argument` for an owned argument that defaults
+to `undefined`. [Borrowing and remaining work](../../todo/087-reduce-rc-clone.md)
 
 `ViewAny<'a>` is a value seen where it lives, with nothing owned: the
 sixteen bytes of a value an owner keeps, or of a constant. It is `Copy` and

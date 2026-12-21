@@ -27,7 +27,7 @@
 use nanvm_lib::vm::String as VmString;
 use nanvm_lib::{
     common::sized_index::SizedIndex,
-    vm::{Any, Nullish, Object, Ref, ToAny, catch_throw, exports},
+    vm::{Any, Object, Ref, catch_throw, exports},
 };
 
 /// A corpus fixture and what it is expected to be, one row of the generated
@@ -102,10 +102,10 @@ fn walk(path: &str, actual: &Any, expected: &Any) -> Result<(), String> {
 /// An own property of an object, `undefined` where it has none: the
 /// expectation is the interpreter's `read 'default'`, which answers
 /// `undefined` for a module without a default.
-fn property(object: &Object, name: &str) -> Any {
+fn property<'a>(object: &'a Object, name: &str) -> nanvm_lib::vm::VAny<'a> {
     object
         .own_property(&VmString::from_utf8(name))
-        .unwrap_or(Nullish::Undefined.to_any())
+        .unwrap_or_else(nanvm_lib::vm::VAny::undefined)
 }
 
 /// Runs both layers for one case: `Ok` when the compiled fixture is what its
@@ -121,8 +121,9 @@ pub fn check(case: &Case) -> Result<(), String> {
         (Err(thrown), false) => Err(format!("threw {thrown:?}, expected a value")),
         (Ok(value), true) => Err(format!("expected a throw, got {value:?}")),
         (Ok(sides), false) => {
-            let actual = Object::try_from(property(&sides, "actual"))
-                .map_err(|_| "the fixture answered no export object".to_string())?;
+            let actual = property(&sides, "actual")
+                .try_object()
+                .ok_or_else(|| "the fixture answered no export object".to_string())?;
             let actual = property(&actual, "default");
             check_json(case.json, &actual)?;
             same_content(&actual, &property(&sides, "expected"))

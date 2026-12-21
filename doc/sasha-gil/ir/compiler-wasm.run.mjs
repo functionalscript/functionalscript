@@ -2,7 +2,9 @@
 // Runs a compiler that compiler-wasm.mjs built and saved with `--out FILE`, as the stable CLI: from the
 // repository root, `node doc/sasha-gil/ir/compiler-wasm.run.mjs FILE ARGS...` instantiates the binary, runs its
 // `init`, calls `main` with the CLI's options and runs the effect that it answers, as `fjs/fjs.mjs ARGS...`
-// would. See compiler-wasm.md, "Self-compile".
+// would. See compiler-wasm.md, "Self-compile". A binary saved with `--trap-reasons` too is a debug build: a trap
+// of it, in `init`, `main` or an effect's continuation, reads as its site, `where: reason` (host-contract.md R8);
+// a trap of a release build reads as the engine's.
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { exitCode } from '../../../fjs/effects/node/module.f.js'
@@ -45,7 +47,7 @@ if (file === undefined) { throw new Error('usage: node doc/sasha-gil/ir/compiler
 const start = performance.now()
 const compiled = new WebAssembly.Module(readFileSync(file))
 const compiledAt = performance.now()
-const { exports: api, host } = loadProgram(contractFactory())(compiled)
+const { exports: api, host, trapped } = loadProgram(contractFactory())(compiled)
 const loadedAt = performance.now()
 console.error(JSON.stringify({ stage: 'load', compileMs: compiledAt - start, initMs: loadedAt - compiledAt }))
 // The stable CLI's options (fjs/effects/node/module.mjs), as plain data the binary takes a copy of: its arguments, the
@@ -60,10 +62,14 @@ const options = {
 }
 const input = host.own(options)
 const main = /** @type {(x: bigint) => bigint} */ (api.main)
-const answer = main(input)
+const answer = (() => {
+    try { return main(input) } catch (e) { throw trapped(e) }
+})()
 host.drop(input)
 // The answer stays owned: the effect's continuations are borrowed from it.
 const effect = /** @type {ReturnType<import('../../../fjs/effects/node/types.ts').NodeProgram>} */ (host.take(answer))
-const code = await runNodeEffect(stepped(effect, () => {}))
+const code = await (async () => {
+    try { return await runNodeEffect(stepped(effect, () => {})) } catch (e) { throw trapped(e) }
+})()
 console.error(JSON.stringify({ stage: 'run', ms: performance.now() - loadedAt, code, maxRssKiB: process.resourceUsage().maxRSS }))
 process.exitCode = exitCode(code)

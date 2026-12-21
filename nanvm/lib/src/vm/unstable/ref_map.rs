@@ -7,14 +7,11 @@
 
 use crate::vm::Ref;
 use crate::vm::String;
-use crate::{
-    common::sized_index::SizedIndex,
-    vm::{Any, Array, Function, ToAny, ToArray, Values, ViewFunction, error, throw},
-};
+use crate::vm::{Any, Function, ToAny, ToArray, VAny, Values, ViewFunction, error, throw};
 
 /// The number of a key's identity: an object's, an array's or a function's.
 /// A primitive has none, and is never a key.
-fn address(key: &Any) -> Option<usize> {
+fn address(key: VAny<'_>) -> Option<usize> {
     match key.unpack_ref() {
         Ref::Object(v) => Some(v.address()),
         Ref::Array(v) => Some(v.address()),
@@ -32,11 +29,6 @@ fn path(address: usize) -> u64 {
     (address as u64).wrapping_mul(0x9e37_79b9_7f4a_7c15)
 }
 
-/// A node, `[key, value, zero, one]`, or `None` where the trie ends.
-fn node(v: &Any) -> Option<&Array> {
-    v.typed_ref()
-}
-
 /// Which child a path takes next, by its high bit: `zero`, at `2`, or
 /// `one`, at `3`.
 fn child(path: u64) -> u32 {
@@ -44,39 +36,55 @@ fn child(path: u64) -> u32 {
 }
 
 /// The value `key` has under `root`, or `undefined`.
-fn find(root: &Any, path: u64, key: &Any) -> Any {
-    let Some(n) = node(root) else {
-        return Any::undefined();
-    };
-    if n.with_item(0, |stored| stored == key) {
-        return n.item(1);
+fn find<'a>(mut root: VAny<'a>, mut path: u64, key: VAny<'_>) -> VAny<'a> {
+    while let Some(n) = root.try_array() {
+        if n.item(0).strict_eq(key) {
+            return n.item(1);
+        }
+        root = n.item(child(path));
+        path <<= 1;
     }
-    n.with_item(child(path), |child| find(child, path << 1, key))
+    VAny::undefined()
 }
 
 /// The trie under `root` with `key` set to `value`: the nodes on the key's
 /// path made anew, the rest shared.
-fn set(root: &Any, path: u64, key: &Any, value: &Any) -> Any {
-    let Some(n) = node(root) else {
+fn set(root: VAny<'_>, path: u64, key: VAny<'_>, value: VAny<'_>) -> Any {
+    let Some(n) = root.try_array() else {
         return [
-            key.clone(),
-            value.clone(),
+            key.to_any(),
+            value.to_any(),
             Any::undefined(),
             Any::undefined(),
         ]
         .to_array()
         .to_any();
     };
-    if n.with_item(0, |stored| stored == key) {
-        return [key.clone(), value.clone(), n.item(2), n.item(3)]
-            .to_array()
-            .to_any();
+    if n.item(0).strict_eq(key) {
+        return [
+            key.to_any(),
+            value.to_any(),
+            n.item(2).to_any(),
+            n.item(3).to_any(),
+        ]
+        .to_array()
+        .to_any();
     }
-    let next = n.with_item(child(path), |child| set(child, path << 1, key, value));
+    let next = set(n.item(child(path)), path << 1, key, value);
     if child(path) == 2 {
-        [n.item(0), n.item(1), next, n.item(3)]
+        [
+            n.item(0).to_any(),
+            n.item(1).to_any(),
+            next,
+            n.item(3).to_any(),
+        ]
     } else {
-        [n.item(0), n.item(1), n.item(2), next]
+        [
+            n.item(0).to_any(),
+            n.item(1).to_any(),
+            n.item(2).to_any(),
+            next,
+        ]
     }
     .to_array()
     .to_any()
@@ -86,16 +94,18 @@ fn set(root: &Any, path: u64, key: &Any, value: &Any) -> Any {
 /// new map with the key set. A `value` of `undefined` is a read. A
 /// primitive key reads as `undefined`, and setting one fails.
 fn call(self_: ViewFunction<'_>, args: Values<'_>) -> Any {
-    let root = &self_.frame().item(0);
-    let key = Any::argument(args, 0);
-    let value = Any::argument(args, 1);
-    let path = address(&key).map(path);
-    let old = path.map_or_else(Any::undefined, |path| find(root, path, &key));
+    let root = self_.frame().item(0);
+    let key = Any::view_argument(args, 0);
+    let value = Any::view_argument(args, 1);
+    let path = address(key).map(path);
+    let old = path
+        .map_or_else(VAny::undefined, |path| find(root, path, key))
+        .to_any();
     if value.is_undefined() {
         return [old, self_.keep().to_any()].to_array().to_any();
     }
     let path = path.unwrap_or_else(|| throw(error::reference_map_key()));
-    [old, map(set(root, path, &key, &value), self_.source_text())]
+    [old, map(set(root, path, key, value), self_.source_text())]
         .to_array()
         .to_any()
 }

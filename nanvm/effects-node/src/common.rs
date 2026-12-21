@@ -14,7 +14,7 @@
 //! random: see [`CLOCK`] and [`RANDOM`].
 
 use crate::codec::{encode_number, encode_object, encode_ok, encode_result};
-use nanvm_lib::vm::{Any, ToAny, ToArray, catch_throw};
+use nanvm_lib::vm::{Any, catch_throw};
 use std::{
     hash::RandomState,
     hash::{BuildHasher, Hasher},
@@ -30,17 +30,17 @@ pub const CLOCK: bool = !cfg!(all(target_family = "wasm", target_os = "unknown")
 pub const RANDOM: bool = CLOCK;
 
 /// A thunk called with no arguments.
-fn call(thunk: Any) -> Result<Any, Any> {
-    catch_throw(|| thunk.view().call([].to_array().to_any()))
+fn call(thunk: nanvm_lib::vm::VAny<'_>) -> Result<Any, Any> {
+    catch_throw(|| thunk.call_args(nanvm_lib::vm::Values::new(&[])))
 }
 
 /// `catch`: what the thunk did, as the answer's `Result`.
-pub fn catch(thunk: Any) -> Any {
+pub fn catch(thunk: nanvm_lib::vm::VAny<'_>) -> Any {
     encode_ok(encode_result(call(thunk)))
 }
 
 /// `sandbox`: what the thunk did and how long it took, in milliseconds.
-pub fn sandbox(thunk: Any) -> Any {
+pub fn sandbox(thunk: nanvm_lib::vm::VAny<'_>) -> Any {
     // The clock brackets the call and nothing else: the outcome is encoded
     // after it is read, as `sandbox` in `fjs/effects/common/module.mjs` does.
     let before = Instant::now();

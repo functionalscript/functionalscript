@@ -20,7 +20,7 @@ pub fn module() -> Any {
         let _b2: Any = Object::from_static(&OBJECT_2).to_any();
         { static VALUE: StaticFunction = StaticFunction { code: { fn fjs_16(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
             let _b834: Any = Any::rest(_args, 0).to_any();
-            [strict_eq(Function::from_static(&FUNCTION_0).to_any().view(), Function::from_static(&FUNCTION_0).to_any().view()), strict_eq(Function::from_static(&FUNCTION_0).to_any().view(), ViewAny::constant(StaticAny::object(&OBJECT_2)).dot(Index::String(&LITERAL_2))), strict_eq([Function::from_static(&FUNCTION_0).to_any(), ViewAny::constant(StaticAny::object(&OBJECT_2)).dot(Index::String(&LITERAL_2)).to_any()].to_array().to_any().view().dot_index(Index::Number(Any::number_value(_b834.view().dot(Index::Element(0)).to_any()))).end().view(), Function::from_static(&FUNCTION_0).to_any().view())].to_array().to_any()
+            [strict_eq(Function::from_static(&FUNCTION_0).to_any().view(), Function::from_static(&FUNCTION_0).to_any().view()), strict_eq(Function::from_static(&FUNCTION_0).to_any().view(), ViewAny::constant(StaticAny::object(&OBJECT_2)).dot(Index::String(&LITERAL_2))), strict_eq([Function::from_static(&FUNCTION_0).to_any(), ViewAny::constant(StaticAny::object(&OBJECT_2)).dot(Index::String(&LITERAL_2)).to_any()].to_array().to_any().view().dot_index(Index::Number(_b834.view().dot(Index::Element(0)).number_value())).end().view(), Function::from_static(&FUNCTION_0).to_any().view())].to_array().to_any()
         } fjs_16 }, length: 0, text: Some(&LITERAL_3) }; Function::from_static(&VALUE).to_any() }
     })].to_object().to_any()
 }

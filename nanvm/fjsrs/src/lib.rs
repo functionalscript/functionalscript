@@ -84,10 +84,11 @@ pub fn run<R: Read, O: Write, E: Write>(
     host: &mut Native<R, O, E>,
 ) -> Result<u8, Any> {
     let effect = catch_throw(|| {
-        let main = exports(module)
+        let object = exports(module);
+        let main = object
             .own_property(&VmString::from_utf8("main"))
-            .unwrap_or_else(|| Nullish::Undefined.to_any());
-        main.view().call([options.to_any()].to_array().to_any())
+            .unwrap_or(nanvm_lib::vm::VAny::undefined());
+        main.call_args(nanvm_lib::vm::Values::new(&[options.to_any().view()]))
     })?;
     let end = nanvm_effects_node::run(effect, |command, payload| host.perform(command, payload))?;
     let code = Array::try_from(end)?
@@ -180,7 +181,7 @@ mod tests {
                     f64::from(Number::try_from(length).unwrap()) + if named { 10.0 } else { 0.0 };
                 let end = [VmString::from_utf8("error").into(), code.to_any()].to_array();
                 Function::static_function(
-                    |this, _| this.frame().item(0),
+                    |this, _| this.frame().item(0).to_any(),
                     0,
                     [end.to_any()].to_array(),
                     None,
@@ -230,7 +231,7 @@ mod tests {
             None,
         );
         let main = Function::static_function(
-            |this, _| this.frame().item(0),
+            |this, _| this.frame().item(0).to_any(),
             1,
             [end.to_any()].to_array(),
             None,

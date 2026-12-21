@@ -1,5 +1,6 @@
 use crate::vm::{
-    Any, Array, Function, Index, StaticCode, ToAny, Values, array::callback::callback, throw,
+    Any, Array, Function, Index, Ref, StaticCode, ToAny, VAny, Values, array::callback::callback,
+    iterator_record::next_code_point, throw,
 };
 
 /// An implementation captured by the generated runtime's common member
@@ -12,24 +13,30 @@ fn body(code: StaticCode) -> Any {
 /// The Rust implementation of the common array map body.
 pub fn array_map_body() -> Any {
     body(|_, args| {
-        let array = Array::try_from(Any::argument(args, 0)).unwrap_or_else(|e| throw(e));
-        array.map(Any::argument(args, 1)).to_any()
+        let array = Any::view_argument(args, 0)
+            .try_array()
+            .unwrap_or_else(|| throw(crate::vm::error::unexpected_type()));
+        array.map(Any::view_argument(args, 1)).to_any()
     })
 }
 
 /// The Rust implementation of the common left-to-right reduction.
 pub fn array_reduce_body() -> Any {
     body(|_, args| {
-        let array = Array::try_from(Any::argument(args, 0)).unwrap_or_else(|e| throw(e));
-        array.reduce(&callback(Any::argument(args, 1)), args.get(2))
+        let array = Any::view_argument(args, 0)
+            .try_array()
+            .unwrap_or_else(|| throw(crate::vm::error::unexpected_type()));
+        array.reduce(&callback(Any::view_argument(args, 1)), args.present(2))
     })
 }
 
 /// The Rust implementation of the common right-to-left reduction.
 pub fn array_reduce_right_body() -> Any {
     body(|_, args| {
-        let array = Array::try_from(Any::argument(args, 0)).unwrap_or_else(|e| throw(e));
-        array.reduce_right(&callback(Any::argument(args, 1)), args.get(2))
+        let array = Any::view_argument(args, 0)
+            .try_array()
+            .unwrap_or_else(|| throw(crate::vm::error::unexpected_type()));
+        array.reduce_right(&callback(Any::view_argument(args, 1)), args.present(2))
     })
 }
 
@@ -39,16 +46,42 @@ pub fn try_fold_body() -> Any {
     Function::static_function(
         |_, args| {
             let step = Any::view_argument(args, 0);
-            let mut state = Any::argument(args, 3);
-            for item in Any::argument(args, 2).get_iterator() {
-                let pair = step.call_args(Values::new(&[item.view(), state.view()]));
-                let done = pair.view().dot(Index::Element(0)).to_boolean();
-                state = pair.view().dot(Index::Element(1)).to_any();
-                if done {
-                    return state;
-                }
+            let initial = Any::view_argument(args, 3);
+            // Hold the previous result until the next step has read its state.
+            let mut previous: Option<Any> = None;
+            fn state(pair: VAny<'_>) -> VAny<'_> {
+                pair.dot(Index::Element(1))
             }
-            Any::view_argument(args, 1).call_args(Values::new(&[state.view()]))
+            let mut visit = |item: VAny<'_>| {
+                let acc = previous.as_ref().map(Any::view).map_or(initial, state);
+                let pair = step.call_args(Values::new(&[item, acc]));
+                let done = pair.view().dot(Index::Element(0)).to_boolean();
+                if done {
+                    return Some(state(pair.view()).to_any());
+                }
+                previous = Some(pair);
+                None
+            };
+            match Any::view_argument(args, 2).unpack_ref() {
+                Ref::Array(a) => {
+                    for item in Values::from(a).iter() {
+                        if let Some(result) = visit(item) {
+                            return result;
+                        }
+                    }
+                }
+                Ref::String(s) => {
+                    let mut next = 0;
+                    while let Some(item) = next_code_point(s, &mut next) {
+                        if let Some(result) = visit(item.view()) {
+                            return result;
+                        }
+                    }
+                }
+                _ => throw(crate::vm::error::not_iterable()),
+            }
+            let acc = previous.as_ref().map(Any::view).map_or(initial, state);
+            Any::view_argument(args, 1).call_args(Values::new(&[acc]))
         },
         4,
         Array::default(),

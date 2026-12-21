@@ -6,6 +6,13 @@ use crate::vm::BigInt;
 impl Add for BigInt {
     type Output = Self;
     fn add(self, rhs: Self) -> Self::Output {
+        (&self).add(&rhs)
+    }
+}
+
+impl Add for &BigInt {
+    type Output = BigInt;
+    fn add(self, rhs: Self) -> Self::Output {
         let rhs_sign = rhs.sign();
         self.add_signed(rhs, rhs_sign).within_limit()
     }

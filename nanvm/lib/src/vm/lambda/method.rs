@@ -3,8 +3,8 @@ use crate::vm::Ref;
 use crate::{
     common::sized_index::SizedIndex,
     vm::{
-        Any, Array, Function, Number, StaticString, String, ToAny, array::callback::callback,
-        error, known_strings, throw,
+        Any, Array, Number, StaticString, String, ToAny, array::callback::callback, error,
+        known_strings, throw,
     },
 };
 
@@ -13,7 +13,7 @@ use crate::{
 /// built-in runs, throwing for a non-array as `Any::call` does — answering
 /// the value. Each adapter knows the type of its receiver because
 /// [`method`] selected its table by that type.
-pub(crate) type Method = fn(Any, Array) -> Any;
+pub(crate) type Method = fn(crate::vm::ViewAny<'_>, Array) -> Any;
 
 /// A row of a type's table: the VM's descriptor of a name, and the built-in
 /// under it.
@@ -26,13 +26,15 @@ pub(super) fn is_name(key: &Any, name: &'static StaticString) -> bool {
     matches!(key.unpack_ref(), Ref::String(k) if *k == String::from_static(name))
 }
 
-pub(super) fn call_typed<T: TryFrom<Any, Error = Any>>(
-    receiver: Any,
+pub(super) fn call_typed<T: crate::vm::any::Typed>(
+    receiver: crate::vm::ViewAny<'_>,
     args: Array,
-    method: fn(T, &[Any]) -> Any,
+    method: fn(crate::vm::View<'_, T>, &[Any]) -> Any,
 ) -> Any {
-    let receiver = T::try_from(receiver).unwrap_or_else(|e| throw(e));
-    args.with_slice(|items| method(receiver, items))
+    method(
+        receiver.typed().expect("method selected by receiver type"),
+        args.as_slice(),
+    )
 }
 
 /// The built-in member function a key names on the receiver's type, for
@@ -143,17 +145,17 @@ pub(super) fn index_or_minus_one(found: Option<u32>) -> Any {
 /// function answers its text, and one without text is refused, as the
 /// conversion refuses it. Every other type's `toString` ignores its
 /// arguments, as JavaScript's does.
-pub(super) fn to_string(receiver: Any, args: Array) -> Any {
+pub(super) fn to_string(receiver: crate::vm::ViewAny<'_>, args: Array) -> Any {
     to_string_radix(receiver, args.argument(0))
 }
 
-pub(super) fn to_string_radix(receiver: Any, arg: Any) -> Any {
+pub(super) fn to_string_radix(receiver: crate::vm::ViewAny<'_>, arg: crate::vm::VAny<'_>) -> Any {
     let radix = match receiver.unpack_ref() {
         Ref::Number(_) | Ref::BigInt(_) => radix(arg),
         _ => 10,
     };
     if radix == 10 {
-        return receiver.to_string().to_any();
+        return receiver.string_value().to_any();
     }
     match receiver.unpack_ref() {
         Ref::Number(n) => n.to_radix_string(radix).to_any(),
@@ -166,7 +168,7 @@ pub(super) fn to_string_radix(receiver: Any, arg: Any) -> Any {
 /// of it, which must be `2` to `36` or is the `RangeError` JavaScript
 /// throws — checked before the number is looked at, so `NaN.toString(1)`
 /// throws too.
-fn radix(radix: Any) -> u32 {
+fn radix(radix: crate::vm::VAny<'_>) -> u32 {
     let Some(radix) = radix.defined() else {
         return 10;
     };
@@ -178,146 +180,140 @@ fn radix(radix: Any) -> u32 {
 }
 
 /// `Array.prototype.at`, `vm/array/at.rs`.
-pub(super) fn array_at(receiver: Array, args: &[Any]) -> Any {
-    receiver.at(argument(args, 0))
+pub(super) fn array_at(receiver: crate::vm::ViewArray<'_>, args: &[Any]) -> Any {
+    receiver.at(argument(args, 0)).to_any()
 }
 
 /// `Array.prototype.includes`, `vm/array/includes.rs`.
-pub(super) fn array_includes(receiver: Array, args: &[Any]) -> Any {
+pub(super) fn array_includes(receiver: crate::vm::ViewArray<'_>, args: &[Any]) -> Any {
     receiver
-        .includes(&argument(args, 0), argument(args, 1))
+        .includes(argument(args, 0), argument(args, 1))
         .to_any()
 }
 
 /// `Array.prototype.indexOf`, `vm/array/index_of.rs`.
-pub(super) fn array_index_of(receiver: Array, args: &[Any]) -> Any {
-    let found = receiver.index_of(&argument(args, 0), argument(args, 1));
+pub(super) fn array_index_of(receiver: crate::vm::ViewArray<'_>, args: &[Any]) -> Any {
+    let found = receiver.index_of(argument(args, 0), argument(args, 1));
     index_or_minus_one(found)
 }
 
 /// `Array.prototype.slice`, `vm/array/slice.rs`.
-pub(super) fn array_slice(receiver: Array, args: &[Any]) -> Any {
+pub(super) fn array_slice(receiver: crate::vm::ViewArray<'_>, args: &[Any]) -> Any {
     receiver
         .slice(argument(args, 0), argument(args, 1))
         .to_any()
 }
 
 /// `Array.prototype.toReversed`, `vm/array/to_reversed.rs`.
-pub(super) fn array_to_reversed(receiver: Array, _: &[Any]) -> Any {
+pub(super) fn array_to_reversed(receiver: crate::vm::ViewArray<'_>, _: &[Any]) -> Any {
     receiver.to_reversed().to_any()
 }
 
 /// `Array.prototype.toSpliced`, `vm/array/to_spliced.rs`: whether `start`
 /// and `skip` were passed decides how many elements go, so both are read
 /// as present or not.
-pub(super) fn array_to_spliced(receiver: Array, args: &[Any]) -> Any {
+pub(super) fn array_to_spliced(receiver: crate::vm::ViewArray<'_>, args: &[Any]) -> Any {
     receiver
         .to_spliced(
-            args.first().cloned(),
-            args.get(1).cloned(),
-            Array::from_slice(args.get(2..).unwrap_or_default()),
+            args.first().map(Any::view),
+            args.get(1).map(Any::view),
+            args.get(2..).unwrap_or_default(),
         )
         .to_any()
 }
 
 /// `Array.prototype.with`, `vm/array/with.rs`.
-pub(super) fn array_with(receiver: Array, args: &[Any]) -> Any {
+pub(super) fn array_with(receiver: crate::vm::ViewArray<'_>, args: &[Any]) -> Any {
     receiver.with(argument(args, 0), argument(args, 1)).to_any()
 }
 
-/// The receiver and the callback of an iteration or a fold, the callback
-/// checked before anything is visited (`vm/array/callback.rs`). A second
-/// argument, `thisArg`, is never read: no function here reads `this`.
-fn with_callback(receiver: Array, args: &[Any]) -> (Array, Function) {
-    (receiver, callback(argument(args, 0)))
-}
-
 /// `Array.prototype.every`, `vm/array/every.rs`.
-pub(super) fn array_every(receiver: Array, args: &[Any]) -> Any {
-    let (a, f) = with_callback(receiver, args);
-    a.every(&f).to_any()
+pub(super) fn array_every(receiver: crate::vm::ViewArray<'_>, args: &[Any]) -> Any {
+    let f = callback(argument(args, 0));
+    receiver.every(&f).to_any()
 }
 
 /// `Array.prototype.some`, `vm/array/some.rs`.
-pub(super) fn array_some(receiver: Array, args: &[Any]) -> Any {
-    let (a, f) = with_callback(receiver, args);
-    a.some(&f).to_any()
+pub(super) fn array_some(receiver: crate::vm::ViewArray<'_>, args: &[Any]) -> Any {
+    let f = callback(argument(args, 0));
+    receiver.some(&f).to_any()
 }
 
 /// `Array.prototype.find`, `vm/array/find.rs`.
-pub(super) fn array_find(receiver: Array, args: &[Any]) -> Any {
-    let (a, f) = with_callback(receiver, args);
-    a.find(&f)
+pub(super) fn array_find(receiver: crate::vm::ViewArray<'_>, args: &[Any]) -> Any {
+    let f = callback(argument(args, 0));
+    receiver.find(&f).to_any()
 }
 
 /// `Array.prototype.findLast`, `vm/array/find.rs`.
-pub(super) fn array_find_last(receiver: Array, args: &[Any]) -> Any {
-    let (a, f) = with_callback(receiver, args);
-    a.find_last(&f)
+pub(super) fn array_find_last(receiver: crate::vm::ViewArray<'_>, args: &[Any]) -> Any {
+    let f = callback(argument(args, 0));
+    receiver.find_last(&f).to_any()
 }
 
 /// `Array.prototype.findIndex`, `vm/array/find_index.rs`.
-pub(super) fn array_find_index(receiver: Array, args: &[Any]) -> Any {
-    let (a, f) = with_callback(receiver, args);
-    index_or_minus_one(a.find_index(&f))
+pub(super) fn array_find_index(receiver: crate::vm::ViewArray<'_>, args: &[Any]) -> Any {
+    let f = callback(argument(args, 0));
+    index_or_minus_one(receiver.find_index(&f))
 }
 
 /// `Array.prototype.findLastIndex`, `vm/array/find_last_index.rs`.
-pub(super) fn array_find_last_index(receiver: Array, args: &[Any]) -> Any {
-    let (a, f) = with_callback(receiver, args);
-    index_or_minus_one(a.find_last_index(&f))
+pub(super) fn array_find_last_index(receiver: crate::vm::ViewArray<'_>, args: &[Any]) -> Any {
+    let f = callback(argument(args, 0));
+    index_or_minus_one(receiver.find_last_index(&f))
 }
 
 /// `Array.prototype.filter`, `vm/array/filter.rs`.
-pub(super) fn array_filter(receiver: Array, args: &[Any]) -> Any {
-    let (a, f) = with_callback(receiver, args);
-    a.filter(&f).to_any()
+pub(super) fn array_filter(receiver: crate::vm::ViewArray<'_>, args: &[Any]) -> Any {
+    let f = callback(argument(args, 0));
+    receiver.filter(&f).to_any()
 }
 
 /// The callback check uses the diagnostic of the shared `map` body,
 /// including when the receiver is empty.
-pub(super) fn array_map(receiver: Array, args: &[Any]) -> Any {
+pub(super) fn array_map(receiver: crate::vm::ViewArray<'_>, args: &[Any]) -> Any {
     receiver.map(argument(args, 0)).to_any()
 }
 
 /// `Array.prototype.reduce`, `vm/array/reduce.rs`: the initial value read
 /// only when passed, since `[].reduce(f)` throws where
 /// `[].reduce(f, undefined)` answers `undefined`.
-pub(super) fn array_reduce(receiver: Array, args: &[Any]) -> Any {
-    let (a, f) = with_callback(receiver, args);
-    a.reduce(&f, args.get(1).cloned())
+pub(super) fn array_reduce(receiver: crate::vm::ViewArray<'_>, args: &[Any]) -> Any {
+    let f = callback(argument(args, 0));
+    receiver.reduce(&f, args.get(1).map(Any::view))
 }
 
 /// `Array.prototype.reduceRight`, `vm/array/reduce.rs`.
-pub(super) fn array_reduce_right(receiver: Array, args: &[Any]) -> Any {
-    let (a, f) = with_callback(receiver, args);
-    a.reduce_right(&f, args.get(1).cloned())
+pub(super) fn array_reduce_right(receiver: crate::vm::ViewArray<'_>, args: &[Any]) -> Any {
+    let f = callback(argument(args, 0));
+    receiver.reduce_right(&f, args.get(1).map(Any::view))
 }
 
 /// `Array.prototype.flat`, `vm/array/flat.rs`: the depth `1` when absent or
 /// `undefined`, and otherwise `ToIntegerOrInfinity` of it, a bigint's throw
 /// included.
-pub(super) fn array_flat(receiver: Array, args: &[Any]) -> Any {
+pub(super) fn array_flat(receiver: crate::vm::ViewArray<'_>, args: &[Any]) -> Any {
     let a = receiver;
     let depth = argument(args, 0)
         .defined()
-        .map_or(1.0, Any::to_integer_or_infinity);
+        .map_or(1.0, crate::vm::VAny::to_integer_or_infinity);
     a.flat(depth).to_any()
 }
 
 /// `Array.prototype.flatMap`, `vm/array/flat.rs`.
-pub(super) fn array_flat_map(receiver: Array, args: &[Any]) -> Any {
-    let (a, f) = with_callback(receiver, args);
-    a.flat_map(&f).to_any()
+pub(super) fn array_flat_map(receiver: crate::vm::ViewArray<'_>, args: &[Any]) -> Any {
+    let f = callback(argument(args, 0));
+    receiver.flat_map(&f).to_any()
 }
 
 /// `Array.prototype.toSorted`, `vm/array/to_sorted.rs`: the comparator
 /// `undefined`, passed or not, or a function, and anything else — `null`
 /// included — the `TypeError` JavaScript throws before any element is read.
-pub(super) fn array_to_sorted(receiver: Array, args: &[Any]) -> Any {
-    let compare = argument(args, 0).defined().map(|c| {
-        c.typed::<Function>()
-            .unwrap_or_else(|_| throw(error::invalid_comparison_function()))
+pub(super) fn array_to_sorted(receiver: crate::vm::ViewArray<'_>, args: &[Any]) -> Any {
+    let compare = args.first().filter(|v| !v.is_undefined()).map(|c| {
+        c.view()
+            .try_function()
+            .unwrap_or_else(|| throw(error::invalid_comparison_function()))
     });
     receiver.to_sorted(compare).to_any()
 }
@@ -325,9 +321,9 @@ pub(super) fn array_to_sorted(receiver: Array, args: &[Any]) -> Any {
 /// `Array.prototype.join`, `vm/array/join.rs`: the separator `","` when
 /// absent or `undefined`, and otherwise `ToString` of it, so `null` joins
 /// with `"null"`.
-pub(super) fn array_join(receiver: Array, args: &[Any]) -> Any {
+pub(super) fn array_join(receiver: crate::vm::ViewArray<'_>, args: &[Any]) -> Any {
     let a = receiver;
-    let separator = match argument(args, 0).defined() {
+    let separator = match argument(args, 0).to_any().defined() {
         None => crate::vm::String::from_static(&crate::vm::known_strings::COMMA),
         // Fewer than two elements never place the separator, so it is
         // converted for its throws alone.
@@ -344,8 +340,8 @@ pub(super) fn array_join(receiver: Array, args: &[Any]) -> Any {
 
 /// `Array.prototype.lastIndexOf`, `vm/array/last_index_of.rs`: the one of
 /// the three whose position is read only when passed.
-pub(super) fn array_last_index_of(receiver: Array, args: &[Any]) -> Any {
-    let found = receiver.last_index_of(&argument(args, 0), args.get(1).cloned());
+pub(super) fn array_last_index_of(receiver: crate::vm::ViewArray<'_>, args: &[Any]) -> Any {
+    let found = receiver.last_index_of(argument(args, 0), args.get(1).map(Any::view));
     index_or_minus_one(found)
 }
 
@@ -708,11 +704,11 @@ mod tests {
             let mapped = Array::try_from(mapped).unwrap();
             assert_eq!(mapped.length(), 2);
             for index in 0..2 {
-                let args = Array::try_from(mapped.item(index)).unwrap();
+                let args = mapped.item(index).try_array().unwrap();
                 assert_eq!(args.length(), 3);
                 assert_eq!(args.item(0), values.item(index));
-                assert_eq!(args.item(1), f64::from(index).to_any());
-                assert_eq!(args.item(2), receiver);
+                assert_eq!(args.item(1), f64::from(index).to_any().view());
+                assert_eq!(args.item(2), receiver.view());
             }
             let mapped_empty = map(&empty, [identity()].to_array());
             assert_ne!(mapped_empty, empty);
@@ -729,7 +725,7 @@ mod tests {
             );
             assert_throws(
                 || map(&receiver, [throw_element.to_any()].to_array()),
-                values.item(0),
+                values.item(0).to_any(),
             );
         }
     }
@@ -792,7 +788,7 @@ mod tests {
             .dot_key(key.clone())
             .end_call(rt().view(), no_args);
         assert_ne!(copied, receiver);
-        assert_eq!(Array::try_from(copied).unwrap().item(0), child);
+        assert_eq!(Array::try_from(copied).unwrap().item(0), child.view());
         let nested = [3.0.to_any()].to_array().to_any();
         let joined = receiver
             .view()
@@ -808,11 +804,11 @@ mod tests {
             });
         let joined = Array::try_from(joined).unwrap();
         assert_eq!(joined.length(), 6);
-        assert_eq!(joined.item(0), child);
-        assert_eq!(joined.item(2), 2.0.to_any());
-        assert_eq!(joined.item(3), nested);
-        assert_eq!(joined.item(4), child);
-        assert_eq!(joined.item(5), Any::undefined());
+        assert_eq!(joined.item(0), child.view());
+        assert_eq!(joined.item(2), 2.0.to_any().view());
+        assert_eq!(joined.item(3), nested.view());
+        assert_eq!(joined.item(4), child.view());
+        assert_eq!(joined.item(5), Any::undefined().view());
 
         let text: Any = String::from_utf8("x").into();
         assert_eq!(

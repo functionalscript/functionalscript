@@ -3,8 +3,19 @@
 //! `vm/string/README.md`'s and whose arithmetic is `vm/number/format.rs`'s.
 
 use super::descriptor::argument;
-use super::method::{Named, call_typed};
+use super::method::Named;
 use crate::vm::{Any, Number, ToAny, known_strings};
+
+fn call_typed(
+    receiver: crate::vm::ViewAny<'_>,
+    args: crate::vm::Array,
+    method: fn(Number, &[Any]) -> Any,
+) -> Any {
+    let crate::vm::Ref::Number(n) = receiver.unpack_ref() else {
+        unreachable!("number method")
+    };
+    method(n, args.as_slice())
+}
 
 /// `Number.prototype`'s.
 pub(super) fn number() -> [Named; 3] {
@@ -20,8 +31,8 @@ pub(super) fn number() -> [Named; 3] {
 }
 
 /// A digit count: `ToIntegerOrInfinity` of it, or `None` when `undefined`.
-fn digits(v: Any) -> Option<f64> {
-    v.defined().map(Any::to_integer_or_infinity)
+fn digits(v: crate::vm::VAny<'_>) -> Option<f64> {
+    v.defined().map(crate::vm::VAny::to_integer_or_infinity)
 }
 
 /// An `undefined` count is `0`, which `ToIntegerOrInfinity` answers too.

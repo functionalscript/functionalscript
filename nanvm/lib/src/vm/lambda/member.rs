@@ -3,7 +3,7 @@ use std::borrow::Cow;
 
 use super::method::{Method, is_name, method, native_method};
 use crate::vm::{
-    Any, Array, Function, Index, Number, String, ToArray, ViewAny,
+    Any, Array, Index, Number, String, ViewAny,
     member_access::{non_nullish_receiver, undefined_if_absent},
     throw,
 };
@@ -12,12 +12,12 @@ use crate::vm::{
 /// literal table may supply an owned string in an `Any`. Only a method
 /// fallback needs the key as a VM value.
 pub trait PropertyKey {
-    fn own(&self, receiver: &Any) -> Option<Any>;
+    fn own<'a>(&self, receiver: &'a Any) -> Option<ViewAny<'a>>;
     fn value(&self) -> Cow<'_, Any>;
 }
 
 impl PropertyKey for Index {
-    fn own(&self, receiver: &Any) -> Option<Any> {
+    fn own<'a>(&self, receiver: &'a Any) -> Option<ViewAny<'a>> {
         match receiver.unpack_ref() {
             Ref::Array(a) => a.member_index(*self),
             Ref::String(s) => s.member_index(*self),
@@ -37,7 +37,7 @@ impl PropertyKey for Index {
 }
 
 impl PropertyKey for Any {
-    fn own(&self, receiver: &Any) -> Option<Any> {
+    fn own<'a>(&self, receiver: &'a Any) -> Option<ViewAny<'a>> {
         match receiver.unpack_ref() {
             Ref::Array(a) => a.member_access(self),
             Ref::String(s) => s.member_access(self),
@@ -126,7 +126,7 @@ impl<'a, K: PropertyKey> Member<'a, K> {
     /// function is called and thrown for, never passed over for a built-in:
     /// `"a"[0]()` and `f.length()` are the `TypeError` JavaScript throws,
     /// and `"a"[0]?.()` throws too, since the character is not nullish.
-    fn own(&self) -> Option<Any> {
+    fn own(&self) -> Option<ViewAny<'_>> {
         self.key.own(&self.receiver)
     }
 
@@ -157,8 +157,8 @@ impl<'a, K: PropertyKey> Member<'a, K> {
         };
         let dot =
             object.member_access(&String::from_static(&crate::vm::known_strings::DOT).into())?;
-        let dot = Function::try_from(dot).ok()?;
-        dot.call([Any::clone(&self.receiver), key.clone()].to_array())
+        let dot = dot.try_function()?;
+        dot.call_args(crate::vm::Values::new(&[self.receiver, key.view()]))
             .defined()
     }
 
@@ -209,7 +209,7 @@ impl<'a, K: PropertyKey> Member<'a, K> {
         args: Any,
     ) -> Any {
         if let Some(callee) = self.own() {
-            return callee.view().call(args);
+            return callee.call(args);
         }
         let key = self.key.value();
         if let Some(f) = body(&self, &key) {
@@ -217,7 +217,7 @@ impl<'a, K: PropertyKey> Member<'a, K> {
         }
         match fallback(&self.receiver, &key) {
             Some(f) => f(
-                self.receiver.to_any(),
+                self.receiver,
                 Array::try_from(args).unwrap_or_else(|e| throw(e)),
             ),
             None => Any::undefined().view().call(args),
@@ -243,7 +243,7 @@ mod tests {
         [(
             String::from_utf8("dot"),
             Function::static_function(
-                |self_, _| self_.frame().item(0),
+                |self_, _| self_.frame().item(0).to_any(),
                 2,
                 [value].to_array(),
                 None,
@@ -551,7 +551,7 @@ mod tests {
         let answering: Any = [(
             String::from_utf8("dot"),
             Function::static_function(
-                |self_, _| self_.frame().item(0),
+                |self_, _| self_.frame().item(0).to_any(),
                 2,
                 [seven()].to_array(),
                 None,
