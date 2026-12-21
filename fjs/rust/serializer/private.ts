@@ -46,6 +46,8 @@ export type _Context = Omit<Options, 'runtime'> & {
         readonly aliases: PersistentMap<BindingId, BindingId>
         readonly moves: PersistentMap<BindingId, Statement | null>
     }
+    /** Owned locals consumed by this statement or block result. */
+    readonly takes?: PersistentMap<BindingId, boolean>
     readonly moveLocal?: BindingId | undefined
     /** How many blocks of the scope enclose this point: what a deeper block declares dies before it. */
     readonly depth?: number

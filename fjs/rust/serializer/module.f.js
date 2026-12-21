@@ -1071,7 +1071,8 @@ const expressionReady = (s, v) => {
             const id = originalBinding(s, v[1])
             const name = binding(s, id)
             if (viewBinding(s, v[1])) { return ok(kept(code(name))) }
-            const move = s.moveLocal === id || s.owner !== undefined && s.ownership !== undefined && mapGet(s.ownership.moves, id) === s.owner
+            const move = s.moveLocal === id || s.takes !== undefined && mapHas(s.takes, id)
+                || s.owner !== undefined && s.ownership !== undefined && mapGet(s.ownership.moves, id) === s.owner
             const text = code(`${name}${move ? '' : '.clone()'}`)
             return ok(s.names !== undefined && mapGet(s.names.kinds, v[1]) === 'place' ? withView(text, code(`${name}.view()`)) : text)
         }
@@ -1645,23 +1646,6 @@ const completed = (task, dependencies, values) => {
     }
 }
 
-/** The walk owns depth; each suspended frame holds only its immediate children. @type {(task: _Task) => Result<_Output, readonly unknown[]>} */
-const spellingWalk = walk({
-    enter: (/** @type {_Task} */ task) => {
-        const dependencies = children(task)
-        return dependencies.length === 0 ? completed(task, [], []) : ['push', { task, children: dependencies, index: 0, values: null }, dependencies[0]]
-    },
-    resume: (/** @type {_Frame} */ frame, /** @type {_Output} */ value) => {
-        const tail = entry(frame, 'values')
-        assert(tail !== undefined)
-        const values = /** @type {const} */ ({ first: value, tail })
-        const index = frame.index + 1
-        return index === frame.children.length
-            ? completed(frame.task, frame.children, listToArray(values).toReversed())
-            : ['push', { ...frame, index, values }, frame.children[Number(index)]]
-    },
-})
-
 /** @type {(fn: PreparedFunction) => readonly BindingId[]} */
 const invocationBindings = fn => [...fn.parameters, ...[fn.rest, fn.self].flatMap(id => id === null ? [] : [id]), ...fn.captures.map(c => c.binding)]
 
@@ -1770,30 +1754,112 @@ const constantCaptures = (s, known, fn) => {
     return size(captures) === slots.length && !bodyNeedsRuntime({ ...s, captures }, fn) ? captures : null
 }
 
-/** Count reads consumed by a call or calculation, including calls inside
+/** List reads consumed by a call or calculation, including calls inside
  * a larger expression. A nested statement can write a slot, so give up
  * on the whole expression there. Only an operation that consumes its
  * inputs may count them: a property read can carry the borrow onward.
- * @type {(s: _Context, value: Value, id: BindingId) => number | undefined} */
-const consumedReads = (s, value, id) => {
+ * @type {(s: _Context, value: Value) => readonly BindingId[] | undefined} */
+const consumedReads = (s, value) => {
     /** @type {Stack<_Task>} */
     let pending = { top: valueTask(s, value), rest: null }
-    let count = 0
+    /** @type {List<BindingId>} */
+    let reads = null
     while (pending !== null) {
         /** @type {NonNullable<Stack<_Task>>} */
         const { top, rest } = pending
         if (top.kind === 'block' && (top.block.statements.length !== 0 || top.block.exit[0] === 'loop')) { return undefined }
+        if (top.kind === 'block' && top.callable !== undefined) { pending = rest; continue }
         const inputs = children(top)
         if (top.kind === 'value' && top.value instanceof Array) {
             const v = top.value
-            if (v[0] === '()' && !hasSpread(v[2]) || infix(v[0], v.length) || entry(binaryView, v[0]) !== undefined || v.length === 2 && entry(unaryView, v[0]) !== undefined) {
-                count += inputs.filter(t => t.kind === 'value' && t.value instanceof Array && t.value[0] === 'ref' && t.value[1] === id).length
+            if (comparison(v) !== undefined || v[0] === '()' && !hasSpread(v[2]) || infix(v[0], v.length) || entry(binaryView, v[0]) !== undefined || v.length === 2 && entry(unaryView, v[0]) !== undefined) {
+                for (const input of inputs) {
+                    if (input.kind === 'value' && input.value instanceof Array && input.value[0] === 'ref') {
+                        reads = { first: input.value[1], tail: reads }
+                    }
+                }
             }
         }
         pending = pushAll(inputs, rest)
     }
-    return count
+    return listToArray(reads)
 }
+
+/** Only follow positions that store the value itself. Stop at computations,
+ * branches and callable bodies, which can borrow or repeat their inputs.
+ * @type {(value: Value, remaining: _Names['reads']) => PersistentMap<BindingId, boolean>} */
+const lastUses = (value, remaining) => {
+    /** @type {Stack<Value>} */
+    let pending = { top: value, rest: null }
+    /** @type {PersistentMap<BindingId, boolean>} */
+    let takes = empty
+    while (pending !== null) {
+        /** @type {NonNullable<Stack<Value>>} */
+        const { top, rest } = pending
+        pending = rest
+        if (!(top instanceof Array)) { continue }
+        switch (top[0]) {
+            case 'ref': {
+                if (mapGet(remaining, top[1]) === 1) { takes = mapSet(takes, top[1], true) }
+                break
+            }
+            case 'array': { pending = pushAll(top[1].map(item => item instanceof Array && item[0] === '...' ? item[1] : /** @type {Value} */ (item)), rest); break }
+            case 'object': { pending = pushAll(top[1].map(e => e[0] === '...' ? e[1] : e[2]), rest); break }
+            case 'function': { pending = pushAll(frameCaptures(top[1]).map(c => c.value), rest); break }
+            default: { break }
+        }
+    }
+    return takes
+}
+
+/** A move must share a statement list with the declaration. Start with all
+ * reads, even in nested regions. Discount only earlier reads consumed by
+ * completed operations. A saved view or a second use in the same expression
+ * therefore keeps the owner alive. A rest parameter is owned by its function.
+ * @type {(task: _Task) => readonly _Task[]} */
+const spellingChildren = task => {
+    const tasks = children(task)
+    const s = task.context
+    if (task.kind !== 'block' || s.moduleInit || !s.native) { return tasks }
+    const { reads, kinds } = assertNotNullish(s.names)
+    const rest = task.callable?.rest
+    /** @type {_Names['reads']} */
+    let remaining = rest === null || rest === undefined ? empty : mapSet(empty, rest, mapGet(reads, rest) ?? 0)
+    /** @type {List<_Task>} */
+    let result = null
+    for (const child of tasks) {
+        const st = child.kind === 'statement' ? child.statement : undefined
+        const value = st?.[0] === 'define' ? st[2] : child.kind === 'value' ? child.value : undefined
+        if (value === undefined) { result = { first: child, tail: result }; continue }
+        const takes = lastUses(value, remaining)
+        if (st?.[0] === 'define') {
+            for (const id of consumedReads(s, value) ?? []) {
+                const count = mapGet(remaining, id)
+                if (count !== undefined) { remaining = mapSet(remaining, id, count - 1) }
+            }
+            if (mapGet(kinds, st[1]) === 'place') { remaining = mapSet(remaining, st[1], mapGet(reads, st[1]) ?? 0) }
+        }
+        result = { first: { ...child, context: { ...child.context, takes } }, tail: result }
+    }
+    return listToArray(result).toReversed()
+}
+
+/** The walk owns depth; each suspended frame holds only its immediate children. @type {(task: _Task) => Result<_Output, readonly unknown[]>} */
+const spellingWalk = walk({
+    enter: (/** @type {_Task} */ task) => {
+        const dependencies = spellingChildren(task)
+        return dependencies.length === 0 ? completed(task, [], []) : ['push', { task, children: dependencies, index: 0, values: null }, dependencies[0]]
+    },
+    resume: (/** @type {_Frame} */ frame, /** @type {_Output} */ value) => {
+        const tail = entry(frame, 'values')
+        assert(tail !== undefined)
+        const values = /** @type {const} */ ({ first: value, tail })
+        const index = frame.index + 1
+        return index === frame.children.length
+            ? completed(frame.task, frame.children, listToArray(values).toReversed())
+            : ['push', { ...frame, index, values }, frame.children[Number(index)]]
+    },
+})
 
 /** The destructured view can escape the read that created it. If the only write
  * ends this iteration, even derived views are dead before the slot changes.
@@ -1829,9 +1895,9 @@ const snapshotReads = (s, statements, i, id) => {
         paths = rest
         for (const st of top) {
             if (st[0] !== 'define' && st[0] !== 'if') { break }
-            const reads = consumedReads(s, st[0] === 'if' ? st[1] : st[2], id)
+            const reads = consumedReads(s, st[0] === 'if' ? st[1] : st[2])
             if (reads === undefined) { break }
-            count += reads
+            count += reads.filter(read => read === id).length
             if (st[0] === 'if') {
                 paths = pushAll([st[2].statements, st[3].statements], paths)
                 break
