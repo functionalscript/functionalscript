@@ -57,10 +57,9 @@ performance claims.
       ([where the clones are](#where-the-clones-are)).
 - [x] An inspection borrows a slot: a condition, `typeof`, `!` and
       `instanceof` over a parameter or a capture read it where it is.
-- [ ] A call borrows an immutable local in place wherever it reads one. A
-      local read before a later expression operand is a copy today, since
-      that expression can write a loop's slot and the serializer does not
-      tell a slot from a definition there.
+- [ ] Borrow immutable locals before computed operands in calls, member
+      access and comparisons. Keep snapshots of mutable slots. Measure
+      generated clones, retain and release calls and tokenizer time.
 - [x] Member access borrows its receiver: `dot`, `option_dot` and
       `member_present` take `&self`, a property step holds a borrowed
       receiver until a later step of its chain makes one, and the Rust
