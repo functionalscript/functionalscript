@@ -2,11 +2,10 @@
  * The source language admits an interval of consecutive functions when each
  * can reach every other by following references within that interval.
  * @module
- */
-/**
  * @import { PersistentSet } from '../../types/set/types.ts'
  * @import { _Adjacency, _Members } from './private.ts'
  */
+
 import { empty as emptyMap, mapGet, mapSet } from '../../types/map/module.f.js'
 import { empty as emptySet, add, has, size } from '../../types/set/module.f.js'
 
