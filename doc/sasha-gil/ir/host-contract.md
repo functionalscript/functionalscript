@@ -220,7 +220,11 @@ host import's refusal throws its own text (`fjs:l0 host: ...`).
   `RuntimeError` whose message is `where: reason`, such as
   `string.length: not a value`, with the engine's error as its cause.
   Reading a reason sets `trap_reason` back to 0. No function of a module
-  is named `trap_reason` (the checker refuses one).
+  is named `trap_reason` (the checker refuses one). `--trap-reasons` makes
+  a debug build: of the compiler in
+  [compiler-wasm.mjs](./compiler-wasm.mjs), whose saved binary
+  [compiler-wasm.run.mjs](./compiler-wasm.run.mjs) runs with the same
+  texts, and of the programs in [benchmark.run.mjs](./benchmark.run.mjs).
 - **Why release builds store nothing** (Sasha, 2026-12-19): any
   instruction before a trap's `unreachable`, a `global.set` or a call of a
   shared `trap(code)` alike, slowed 6 of the 10 benchmark programs by 3 to
@@ -327,6 +331,5 @@ Small, one step each, in this order:
 4. C1's option C: step 1, the contract host `jsHost` and the test host
    `jsTestHost`, and step 2, the view rows' code in the [test
    host](../../../fjs/ir/host/js/test/module.mjs), are done (S3, 2026-12-16);
-   C3's option B is done for debug builds (§5 R8); no build passes
-   `reasons` yet, which [trap-reasons-flag.md](../../../fjs/ir/todo/trap-reasons-flag.md)
-   tracks.
+   C3's option B is done for debug builds, which `--trap-reasons` makes
+   (§5 R8).

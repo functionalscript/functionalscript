@@ -390,30 +390,31 @@ export const factsOf = (module, exported, depth = 0) => {
             : callee instanceof Array && callee[0] === 'function' ? /** @type {FastFunction} */ (callee[1])
             : null
         const literal = callee instanceof Array && callee[0] === 'function'
-        if (f !== null && (inlined(f) || literal) && f.self === null && f.group === undefined) {
-            const spread = args.some(x => x instanceof Array && x[0] === '...')
-            if (!spread) {
-                const key = functionKey(f)
-                const inner = calledFrom(depth, ctx, literalOf(path))
-                const plain = /** @type {readonly Value[]} */ (args)
-                const given = plain.map((x, i) => value(x, `${path}.${i}`, fn, ctx))
-                const p = f.parameters.length
-                const params = f.parameters.map((b, i) => {
-                    const a = given[Number(i)]
-                    return copy(a === undefined ? otherNode : a[0], bindingNode(b, inner))
-                })
-                const rest = f.rest === null ? [] : given.slice(p).map(([n]) => sink(n, 'array-item', `${path}: an item of a rest parameter of ${key}`))
-                const restNode = f.rest === null ? [] : [copy(otherNode, bindingNode(f.rest, inner))]
-                // A function literal called where it stands captures what it reads here; its body is of the call's context.
-                /** @type {readonly Fact[]} */
-                const own = literal ? capturesOf(f, ctx, false) : []
-                return [resultNode(key, inner), [...given.flatMap(([, fs]) => fs), ...params, ...rest, ...restNode, ...own, demand(f, inner)]]
-            }
+        const spread = args.some(x => x instanceof Array && x[0] === '...')
+        // The boundary is one return, so the writer can spell the facts of a callee that is not inlined.
+        if (f !== null && (inlined(f) || literal) && f.self === null && f.group === undefined && !spread) {
+            const key = functionKey(f)
+            const inner = calledFrom(depth, ctx, literalOf(path))
+            const plain = /** @type {readonly Value[]} */ (args)
+            const given = plain.map((x, i) => value(x, `${path}.${i}`, fn, ctx))
+            const p = f.parameters.length
+            const params = f.parameters.map((b, i) => {
+                const a = given[Number(i)]
+                return copy(a === undefined ? otherNode : a[0], bindingNode(b, inner))
+            })
+            const rest = f.rest === null ? [] : given.slice(p).map(([n]) => sink(n, 'array-item', `${path}: an item of a rest parameter of ${key}`))
+            const restNode = f.rest === null ? [] : [copy(otherNode, bindingNode(f.rest, inner))]
+            // A function literal called where it stands captures what it reads here; its body is of the call's context.
+            /** @type {readonly Fact[]} */
+            const own = literal ? capturesOf(f, ctx, false) : []
+            return [resultNode(key, inner), [...given.flatMap(([, fs]) => fs), ...params, ...rest, ...restNode, ...own, demand(f, inner)]]
         }
         // A static, such as `Object.is`, is a binding of the module that FAST defines and calls by its `ref`: an
         // unknown callee, whose arguments are sinks.
         const code = f !== null ? 'call-arg-boundary' : 'call-arg-unknown'
-        const [c, cfs] = f !== null ? [otherNode, []] : value(callee, `${path}.c`, fn, ctx)
+        const calleeFacts = f !== null ? /** @type {const} */ ([otherNode, /** @type {const} */ ([])]) : value(callee, `${path}.c`, fn, ctx)
+        const c = calleeFacts[0]
+        const cfs = calleeFacts[1]
         const [, afs] = items(args, `${path}.a`, fn, ctx, code, `${path}: an argument of ${f !== null ? functionKey(f) : 'a value'}`, false)
         return [path, [...cfs, ...(f !== null ? [] : [sink(c, 'operand', `${path}: a callee`)]), ...afs, copy(otherNode, path)]]
     }
