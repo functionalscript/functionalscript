@@ -21,11 +21,13 @@
  * @import { ArraySet, Data, Node, ObjectSet, RuleSet, UnionAlgebra, UnionSet } from '../../../rtti/data/types.ts'
  * @import { Ts } from '../../../rtti/ts/types.ts'
  * @import { Phantom } from '../../../types/phantom/types.ts'
+ * @import { List } from '../../../types/list/types.ts'
  */
 
 import { assert } from '../../../asserts/module.f.js'
 import { definedEntries } from '../../../types/object/module.f.js'
 import { entry } from '../../../types/object/entry/module.f.js'
+import { toArray } from '../../../types/list/alt/module.f.js'
 import { encodeUriComponent } from '../../../text/percent/module.f.js'
 import { array, number, option, or, record, string } from '../../../rtti/module.f.js'
 import {
@@ -103,11 +105,13 @@ export const unknown = _unknownThunk
  * @type {(name: string) => string}
  */
 const refEncode = name => {
-    let result = ''
+    // the pieces, newest first, joined once
+    /** @type {List<string>} */
+    let pieces = null
     for (const c of name) {
-        result += c === '~' ? '~0' : c === '/' ? '~1' : encodeUriComponent(c)
+        pieces = { first: c === '~' ? '~0' : c === '/' ? '~1' : encodeUriComponent(c), tail: pieces }
     }
-    return result
+    return toArray(pieces).toReversed().join('')
 }
 
 /**

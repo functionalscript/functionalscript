@@ -9,11 +9,14 @@
  * fits on one line, and how it is spaced, are not part of the syntax.
  *
  * @module
+ *
+ * @import { List } from '../../types/list/types.ts'
  */
 
 import { specifierKind } from '../../path/import/module.f.js'
 import { isIdentifierPart } from '../../js/identifier/module.f.js'
 import { charIs } from '../../text/ascii/module.f.js'
+import { toArray } from '../../types/list/alt/module.f.js'
 
 /** A one-character string that may continue a JavaScript identifier. */
 const isNamePart = charIs(isIdentifierPart)
@@ -35,12 +38,7 @@ const nameChar = char => char !== undefined && isNamePart(char)
 /** @type {(char: string) => boolean} */
 const space = char => char === ' ' || char === '\t' || char === '\n' || char === '\r'
 
-/**
- * Separates tokens while they are collected. The scan is a single pass over a
- * whole file, so tokens accumulate as text rather than into a growing array;
- * authored source holds no U+0000 to be mistaken for the separator.
- */
-const separator = '\u0000'
+/** A token of the source. @typedef {{ readonly kind: 'name' | 'string' | 'punctuation', readonly text: string }} Token */
 
 /**
  * The source as tokens: names, the text of string literals, and single
@@ -51,10 +49,15 @@ const separator = '\u0000'
  * An escape inside a string becomes a space: escapes belong to prose, and a
  * module specifier — the only string this module reads — has none.
  *
- * @type {(source: string) => readonly { readonly kind: 'name' | 'string' | 'punctuation', readonly text: string }[]}
+ * The scan is a single pass over a whole file: tokens are pushed on a list,
+ * newest first, and read back once at the end, so nothing collected is
+ * copied again.
+ *
+ * @type {(source: string) => readonly Token[]}
  */
 const read = source => {
-    let out = ''
+    /** @type {List<Token>} */
+    let out = null
     let index = 0
     // The end of the source is read as a value — `undefined` — rather than
     // tested for as a length. Each is the same loop, and the first has no
@@ -78,36 +81,35 @@ const read = source => {
         }
         if (char === '\'' || char === '"' || char === '`') {
             index += 1
-            let text = ''
+            // the runs between escapes, newest first, each escape a space
+            /** @type {List<string>} */
+            let runs = null
+            let from = index
             while (index < source.length && source[Number(index)] !== char) {
                 if (source[Number(index)] === '\\') {
-                    text += ' '
+                    runs = { first: ' ', tail: { first: source.slice(from, index), tail: runs } }
                     index += 2
+                    from = index
                     continue
                 }
-                text += source[Number(index)]
                 index += 1
             }
+            const last = source.slice(from, index)
+            const text = runs === null ? last : toArray({ first: last, tail: runs }).toReversed().join('')
             index += 1
-            out += char === '`' ? `${separator}p\`` : `${separator}s${text}`
+            out = { first: char === '`' ? { kind: 'punctuation', text: '`' } : { kind: 'string', text }, tail: out }
             continue
         }
         if (nameChar(char)) {
-            let text = ''
-            while (nameChar(source[Number(index)])) {
-                text += source[Number(index)]
-                index += 1
-            }
-            out += `${separator}n${text}`
+            const from = index
+            while (nameChar(source[Number(index)])) { index += 1 }
+            out = { first: { kind: 'name', text: source.slice(from, index) }, tail: out }
             continue
         }
-        if (!space(char)) { out += `${separator}p${char}` }
+        if (!space(char)) { out = { first: { kind: 'punctuation', text: char }, tail: out } }
         index += 1
     }
-    return out.split(separator).slice(1).map(token => ({
-        kind: token[0] === 'n' ? 'name' : token[0] === 's' ? 'string' : 'punctuation',
-        text: token.slice(1),
-    }))
+    return toArray(out).toReversed()
 }
 
 /**
