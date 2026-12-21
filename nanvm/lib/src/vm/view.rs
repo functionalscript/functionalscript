@@ -56,7 +56,7 @@ impl<T> Clone for View<'_, T> {
 
 impl<T> Copy for View<'_, T> {}
 
-const UNDEFINED: ViewAny<'static> =
+pub(crate) const UNDEFINED: ViewAny<'static> =
     ViewAny::constant(StaticAny::nullish(crate::vm::Nullish::Undefined));
 
 fn number(n: u32) -> ViewAny<'static> {
@@ -88,14 +88,31 @@ impl<'a, T: Shaped> View<'a, T> {
     }
 }
 
+impl core::fmt::Debug for ViewAny<'_> {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        (**self).fmt(f)
+    }
+}
+
+impl PartialEq for ViewAny<'_> {
+    fn eq(&self, other: &Self) -> bool {
+        self.strict_eq(*other)
+    }
+}
+
 impl<'a> ViewAny<'a> {
+    /// A missing argument or property needs no owner.
+    pub const fn undefined() -> Self {
+        UNDEFINED
+    }
+
     /// A constant seen: it has no owner and needs none.
     pub const fn constant(v: StaticAny) -> ViewAny<'static> {
         View(v.internal(), PhantomData)
     }
 
     /// The value seen under the name of `T`, if it is of that type: a copy.
-    fn typed<T: Typed>(self) -> Option<View<'a, T>> {
+    pub(in crate::vm) fn typed<T: Typed>(self) -> Option<View<'a, T>> {
         (self.0.type_() == T::TYPE).then_some(View(self.0, PhantomData))
     }
 
@@ -132,7 +149,7 @@ impl<'a> ViewAny<'a> {
     }
 
     /// A value that needs no owner, seen: it is not counted.
-    fn unowned(v: Any) -> ViewAny<'static> {
+    pub(in crate::vm) fn unowned(v: Any) -> ViewAny<'static> {
         let v = v.into_internal();
         assert!(!v.is_dyn());
         View(v, PhantomData)
@@ -185,14 +202,11 @@ impl<'a> ViewAny<'a> {
                 Indexed::Length => number(length),
                 Indexed::Absent => UNDEFINED,
             },
-            Type::Object => {
-                // SAFETY: an object points at `length` slots.
-                let slots = unsafe { self.items::<Slot>(length as usize) };
-                match storage::Object::find(slots, &property_name(key)) {
-                    Some(v) => v.view(),
-                    None => UNDEFINED,
-                }
-            }
+            Type::Object => self
+                .try_object()
+                .expect("an object")
+                .own_property(&property_name(key))
+                .unwrap_or(UNDEFINED),
             Type::Function => {
                 if matches!(key, Index::String(s) if is_length(&String::from_static(s))) {
                     number(self.try_function().expect("a function").length())
@@ -202,6 +216,15 @@ impl<'a> ViewAny<'a> {
             }
             Type::Boolean | Type::Number | Type::BigInt => UNDEFINED,
         }
+    }
+}
+
+impl<'a> View<'a, Object> {
+    /// Look up a property for as long as the owner keeps the object.
+    pub fn own_property(self, key: &String) -> Option<ViewAny<'a>> {
+        // SAFETY: the object points at `len` slots held by its owner for 'a.
+        let slots = unsafe { self.any().items::<Slot>(self.0.len() as usize) };
+        storage::Object::find(slots, key)
     }
 }
 
@@ -493,7 +516,7 @@ mod tests {
             .view()
             .dot(Index::String(&NAME))
             .dot(Index::Element(0));
-        assert!(found.internal().same(outer.lend(0).internal()));
+        assert!(found.internal().same(outer.item(0).internal()));
         assert_eq!(found.to_any(), inner);
         let constant = Object::from_static(&FIELDS).to_any();
         let found = constant

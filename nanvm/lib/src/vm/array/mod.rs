@@ -37,8 +37,8 @@ pub mod to_array;
 ///
 /// let a: Array = [1.0.to_any(), true.to_any()].to_array();
 /// assert_eq!(a.length(), 2);
-/// assert_eq!(a.item(0), 1.0.to_any());
-/// assert_eq!(a.item(1), true.to_any());
+/// assert_eq!(*a.item(0), 1.0.to_any());
+/// assert_eq!(*a.item(1), true.to_any());
 /// let value: Any = a.clone().to_any();
 /// assert_eq!(Array::try_from(value).unwrap(), a);
 /// let another: Array = [1.0.to_any(), true.to_any()].to_array();
@@ -69,14 +69,19 @@ impl Array {
         Self(crate::vm::storage::Array::from_items(items.iter().cloned()))
     }
 
+    /// The receiver as a value, for callbacks that can inspect the array.
+    pub fn view(&self) -> crate::vm::ViewAny<'_> {
+        self.0.view()
+    }
+
     /// Inspect one element. Panics if the index is out of bounds.
     pub fn with_item<R>(&self, index: u32, f: impl FnOnce(&crate::vm::Any) -> R) -> R {
-        f(&self.lend(index))
+        f(&self.item(index))
     }
 
     /// Lend one element for as long as the array is borrowed. Panics if the
     /// index is out of bounds.
-    pub fn lend(&self, index: u32) -> crate::vm::ViewAny<'_> {
+    pub fn item<'a>(&'a self, index: u32) -> crate::vm::VAny<'a> {
         self.0.lend(index)
     }
 

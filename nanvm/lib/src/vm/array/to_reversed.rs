@@ -6,7 +6,10 @@ impl Array {
     /// (<https://tc39.es/ecma262/#sec-array.prototype.toreversed>): a new
     /// array of the elements in reverse order.
     pub(crate) fn to_reversed(&self) -> Array {
-        (0..self.length()).rev().map(|i| self.item(i)).to_array()
+        (0..self.length())
+            .rev()
+            .map(|i| self.item(i).to_any())
+            .to_array()
     }
 }
 

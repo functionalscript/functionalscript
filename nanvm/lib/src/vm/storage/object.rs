@@ -75,8 +75,8 @@ impl Object {
         let slot = &self.slots()[index as usize];
         (slot.key.clone(), slot.value.clone())
     }
-    pub(in crate::vm) fn value_at(&self, index: u32) -> Any {
-        self.slots()[index as usize].value.clone()
+    pub(in crate::vm) fn value_at(&self, index: u32) -> crate::vm::VAny<'_> {
+        self.slots()[index as usize].value.view()
     }
     pub(in crate::vm) fn key_at(&self, index: u32) -> String {
         self.slots()[index as usize].key.clone()
@@ -84,17 +84,17 @@ impl Object {
     /// The own property `key`, where the object holds it. An object built
     /// while the program runs may name a key twice, and the last one is the
     /// property; a constant names a key once.
-    pub(in crate::vm) fn find<'a>(slots: &'a [Slot], key: &String) -> Option<&'a Any> {
+    pub(in crate::vm) fn find<'a>(slots: &'a [Slot], key: &String) -> Option<crate::vm::VAny<'a>> {
         slots
             .iter()
             .rev()
             .find(|slot| slot.key == *key)
-            .map(|slot| &slot.value)
+            .map(|slot| slot.value.view())
     }
     pub(in crate::vm) fn has_own_property(&self, key: &String) -> bool {
         Self::find(self.slots(), key).is_some()
     }
-    pub(in crate::vm) fn own_property(&self, key: &String) -> Option<Any> {
-        Self::find(self.slots(), key).cloned()
+    pub(in crate::vm) fn own_property(&self, key: &String) -> Option<crate::vm::VAny<'_>> {
+        Self::find(self.slots(), key)
     }
 }

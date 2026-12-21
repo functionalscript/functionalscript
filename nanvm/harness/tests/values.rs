@@ -6,14 +6,13 @@ mod captures {
     include!("../gen.values/captures.rs");
 }
 
-use nanvm_lib::common::sized_index::SizedIndex;
 use nanvm_lib::vm::{Array, Function, Object, String, ToAny, ToArray, catch_throw};
 
 #[test]
 fn evaluated_captures_keep_their_values_and_identity() {
     let exports: Object = nanvm_lib::vm::exports(captures::module);
     let shared = exports.own_property(&String::from_utf8("shared")).unwrap();
-    assert_eq!(shared.clone().to_json(), Ok("[3]".into()));
+    assert_eq!(shared.to_any().to_json(), Ok("[3]".into()));
     assert_eq!(
         shared,
         exports.own_property(&String::from_utf8("alias")).unwrap()
@@ -28,7 +27,7 @@ fn evaluated_captures_keep_their_values_and_identity() {
     assert_ne!(call, other);
 
     for (value, argument) in [(call, 3.0), (other, 4.0)] {
-        let function = Function::try_from(value).unwrap();
+        let function = value.try_function().unwrap();
         assert_eq!(function.length(), 1);
         let first: Array = function
             .call([argument.to_any()].to_array())
@@ -38,8 +37,8 @@ fn evaluated_captures_keep_their_values_and_identity() {
             .call([argument.to_any()].to_array())
             .try_into()
             .unwrap();
-        assert_eq!(first.item(0), (argument + 2.0).to_any());
-        assert_eq!(second.item(0), (argument + 2.0).to_any());
+        assert_eq!(*first.item(0), (argument + 2.0).to_any());
+        assert_eq!(*second.item(0), (argument + 2.0).to_any());
         assert_ne!(first, second);
         for result in [first, second] {
             assert_eq!(result.item(1), shared);
@@ -52,8 +51,11 @@ fn evaluated_captures_keep_their_values_and_identity() {
 fn nested_closures_preserve_captures_through_lazy_results_and_throws() {
     let exports: Object = nanvm_lib::vm::exports(captures::module);
     let shared = exports.own_property(&String::from_utf8("shared")).unwrap();
-    let make =
-        Function::try_from(exports.own_property(&String::from_utf8("make")).unwrap()).unwrap();
+    let make = exports
+        .own_property(&String::from_utf8("make"))
+        .unwrap()
+        .try_function()
+        .unwrap();
     assert_eq!(make.length(), 1);
     let create = || Function::try_from(make.call([7.0.to_any()].to_array())).unwrap();
     let read = |function: &Function| -> Array {
@@ -72,10 +74,10 @@ fn nested_closures_preserve_captures_through_lazy_results_and_throws() {
 
     for (function, before) in [(first, first_result), (second, second_result)] {
         assert_eq!(function.length(), 1);
-        let local = before.item(1);
+        let local = before.item(1).to_any();
         assert_eq!(local.clone().to_json(), Ok("[7]".into()));
         assert_eq!(before.item(0), shared);
-        assert_eq!(before.item(2), local);
+        assert_eq!(*before.item(2), local);
         if cfg!(panic = "unwind") {
             assert_eq!(
                 catch_throw(|| function.call([false.to_any()].to_array())),
@@ -86,8 +88,8 @@ fn nested_closures_preserve_captures_through_lazy_results_and_throws() {
         let after = read(&function);
         assert_ne!(before, after);
         assert_eq!(after.item(0), shared);
-        assert_eq!(after.item(1), local);
-        assert_eq!(after.item(2), local);
+        assert_eq!(*after.item(1), local);
+        assert_eq!(*after.item(2), local);
     }
 }
 

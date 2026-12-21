@@ -848,7 +848,7 @@ const descriptor = key => cat(['&', vm('member_functions'), `::${snakeCase(key).
 
 /** @type {(s: _Context, method: string, receiver: Value, key: string) => Result<Printed<string>, readonly unknown[]>} */
 const knownReceiver = (s, method, receiver, key) =>
-    map2((v, d) => `Any::${method}(${v}, ${d})`)(expression(s, receiver), ok(descriptor(key)))
+    map2((v, d) => `${v}.${method}(${d})`)(borrowedOperand(s, receiver, method === 'known_member_present'), ok(descriptor(key)))
 
 /** @type {(s: _Context, step: _MemberCall, property: boolean) => Result<Printed<string>, readonly unknown[]>} */
 const knownStep = (s, step, property) => {
@@ -922,9 +922,9 @@ const operation = (s, n) => {
         }
         const length = helperLength(id)
         const args = generate(length - 1, k => argRead(s, k + 1))
-        const native = id === 'entry' ? ['Any::entry(', argRead(s, 0), ', ', argRead(s, 1), ')']
-            : id === 'hasEntry' ? ['Any::has_entry(', argRead(s, 0), ', ', argRead(s, 1), ').to_any()']
-            : ['Any::known_dot(', argRead(s, 0), ', ', descriptor(id), ').end_call(|| [', ...args.flatMap((x, k) => k === 0 ? [x] : [', ', x]), '])']
+        const native = id === 'entry' ? [argView(s, 0), '.entry(', argView(s, 1), ').to_any()']
+            : id === 'hasEntry' ? [argView(s, 0), '.has_entry(', argView(s, 1), ').to_any()']
+            : [argView(s, 0), '.known_dot(', descriptor(id), ').end_call(|| [', ...args.flatMap((x, k) => k === 0 ? [x] : [', ', x]), '])']
         return ok(cat([staticFunction(s), '(', nativeCode(s, id, native), ', ', s.tokens.number(`${length}`), ', [], ', represented(s, helperText(_helperText(id)('helper'))), ')', toAny]))
     }
     switch (tag) {

@@ -16,7 +16,7 @@ pub fn module() -> Any {
     static LITERAL_5: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
     static LITERAL_6: StaticString = { static UNITS: [u8; 40] = *b"(...$2)=>$0($1,[\"n\",\"x\"][Number($2[0])])"; ascii(&UNITS) };
     static LITERAL_7: StaticString = { static UNITS: [u8; 1] = *b"x"; ascii(&UNITS) };
-    let _b0: Any = Function::function_with_text({ fn entry(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::entry(Any::argument(_args, 0), Any::argument(_args, 1)) } entry }, 2, [], Some(String::from_static(&LITERAL_0))).to_any();
+    let _b0: Any = Function::function_with_text({ fn entry(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::view_argument(_args, 0).entry(Any::view_argument(_args, 1)).to_any() } entry }, 2, [], Some(String::from_static(&LITERAL_0))).to_any();
     static OBJECT_1: StaticObject<2> = StaticObject::new([(&LITERAL_1, StaticAny::string(&LITERAL_2)), (&LITERAL_3, StaticAny::string(&LITERAL_4))]);
     let _b1: Any = Object::from_static(&OBJECT_1).to_any();
     [(String::from_static(&LITERAL_5), Function::function_with_text({ fn fjs_10(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
