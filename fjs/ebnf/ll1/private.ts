@@ -9,13 +9,31 @@ import type { OrderedMap } from '../../types/ordered_map/types.ts'
 import type { RangeSet } from '../../types/range_set/types.ts'
 import type { Step } from '../../types/stack_walk/types.ts'
 import type { PersistentMap } from '../../types/map/types.ts'
-import type { FirstMap } from './types.ts'
+import type { StringSet } from '../../types/string_set/types.ts'
 
 /**
  * One step of the first-set walk: the map extended with every rule computed
  * on the way, and the first set of the rule the step was asked for.
  */
-export type _FirstState = readonly [map: FirstMap, first: RangeSet]
+export type _FirstState = readonly [map: _FirstSets, first: RangeSet]
+
+/**
+ * The first sets computed so far, and the order the rules were completed
+ * in, newest first.
+ */
+export type _FirstSets = {
+    readonly sets: OrderedMap<RangeSet>
+    readonly order: _Names
+}
+
+/**
+ * The rules a walk from the entry has found so far: a set to ask, and the
+ * order they were found in, newest first.
+ */
+export type _Reach = {
+    readonly seen: StringSet
+    readonly order: _Names
+}
 
 /**
  * What one rule says about the follow set of one rule it names: the symbols
@@ -33,11 +51,11 @@ export type _Follows = readonly _Follow[]
  */
 export type _FollowWalk = {
     readonly follow: OrderedMap<RangeSet>
-    readonly pending: _Pending
+    readonly pending: _Names
 }
 
-/** The rules a worklist still has to pass on, a stack of names. */
-export type _Pending = null | { readonly first: string, readonly tail: _Pending }
+/** A stack of rule names, newest first. */
+export type _Names = null | { readonly first: string, readonly tail: _Names }
 
 /**
  * A mapping's function as the machine holds it, keyed by the rule's name:

@@ -26,7 +26,7 @@
  * @import { FirstMap, Mapping, Parser, RewriteSet } from './types.ts'
  * @import { List } from '../../types/list/types.ts'
  * @import { OrderedMap } from '../../types/ordered_map/types.ts'
- * @import { _FirstState, _Follow, _Follows, _FollowWalk, _Frame, _Pending, _Mappers, _RepeatFrame, _Visit } from './private.ts'
+ * @import { _FirstSets, _FirstState, _Follow, _Follows, _FollowWalk, _Frame, _Mappers, _Names, _Reach, _RepeatFrame, _Visit } from './private.ts'
  */
 
 import { assert, assertNotNullish } from '../../asserts/module.f.js'
@@ -41,27 +41,41 @@ import { _nullable as nullable, emptyTagMap, eofSymbol, isSymbol, matchRule, toD
 import { min as minNumber } from '../../types/number/min/module.f.js'
 import { walkFold } from '../../types/stack_walk/module.f.js'
 import { empty as emptyMap, mapGet, mapHas, mapSet } from '../../types/map/module.f.js'
-import { at, fromEntries as fromEntriesMap, setReduce, setReplace } from '../../types/ordered_map/module.f.js'
+import { at, empty as emptyOrdered, fromEntries as fromEntriesMap, setReduce, setReplace } from '../../types/ordered_map/module.f.js'
 
-const { keys } = Object
+const { keys, fromEntries } = Object
+
+/** @type {(name: string) => <T>(map: OrderedMap<T>) => T} */
+const get = name => map => assertNotNullish(at(name)(map))
+
+/** @type {(tail: _Names, name: string) => _Names} */
+const pushName = (tail, name) => ({ first: name, tail })
+
+/**
+ * The names of a stack in the order they were pushed.
+ *
+ * @type {(names: _Names) => readonly string[]}
+ */
+const namesOf = names => toArray(names).toReversed()
 const { isSafeInteger } = Number
 
 /**
- * The first set of `name`, and the map extended with every rule computed on
- * the way. `current` holds the rules whose first sets are still being
+ * The first set of `name`, and the sets extended with every rule computed on
+ * the way, each one step in an ordered map, with the order the rules were
+ * completed in beside it. `current` holds the rules whose first sets are still being
  * computed: reaching one of them again is reaching it before any symbol was
  * consumed, which is left recursion.
  *
  * @type {(ruleSet: RuleSet, nullable: (name: string) => boolean) =>
  *  (current: StringSet) =>
- *  (map: FirstMap, name: string) =>
+ *  (map: _FirstSets, name: string) =>
  *  _FirstState}
  */
 const firstOf = (ruleSet, nullable) => {
-    /** @type {(current: StringSet) => (map: FirstMap, name: string) => _FirstState} */
+    /** @type {(current: StringSet) => (map: _FirstSets, name: string) => _FirstState} */
     const first = current => (map, name) => {
-        const known = ownEntry(map, name)
-        if (known !== undefined) { return [map, known] }
+        const known = at(name)(map.sets)
+        if (known !== null) { return [map, known] }
         assert(!visiting(name)(current), ['left recursion', name])
         const inner = first(visit(name)(current))
         /** @type {RuleVisitor<_FirstState>} */
@@ -73,7 +87,7 @@ const firstOf = (ruleSet, nullable) => {
             // the top rather than from here.
             sequence: items => {
                 const [m, f] = items.reduce(
-                    /** @type {(acc: readonly [FirstMap, RangeSet, boolean], item: string) => readonly [FirstMap, RangeSet, boolean]} */
+                    /** @type {(acc: readonly [_FirstSets, RangeSet, boolean], item: string) => readonly [_FirstSets, RangeSet, boolean]} */
                     (([m, f, open], item) => {
                         if (!open) { return [m, f, open] }
                         const [next, itemFirst] = inner(m, item)
@@ -100,7 +114,7 @@ const firstOf = (ruleSet, nullable) => {
             repeat: (_min, max, item) => max === 0 ? [map, empty] : inner(map, item),
         }
         const [next, f] = matchRule(v)(assertNotNullish(ownEntry(ruleSet, name)))
-        return [{ ...next, [name]: f }, f]
+        return [{ sets: setReplace(name)(f)(next.sets), order: pushName(next.order, name) }, f]
     }
     return first
 }
@@ -108,14 +122,14 @@ const firstOf = (ruleSet, nullable) => {
 /**
  * The first sets of the rules named, and of every rule they reach.
  *
- * @type {(ruleSet: RuleSet, nullable: (name: string) => boolean) => (names: readonly string[]) => FirstMap}
+ * @type {(ruleSet: RuleSet, nullable: (name: string) => boolean) => (names: readonly string[]) => _FirstSets}
  */
 const firstMapOf = (ruleSet, nullable) => {
     const first = firstOf(ruleSet, nullable)(noNames)
     return names => names.reduce(
-        /** @type {(map: FirstMap, name: string) => FirstMap} */
+        /** @type {(map: _FirstSets, name: string) => _FirstSets} */
         ((map, name) => first(map, name)[0]),
-        {})
+        { sets: emptyOrdered, order: null })
 }
 
 /**
@@ -137,7 +151,10 @@ const firstMapOf = (ruleSet, nullable) => {
  *
  * @type {(ruleSet: RuleSet) => FirstMap}
  */
-export const firstMap = ruleSet => firstMapOf(ruleSet, nullable(emptyTagMap(ruleSet)))(keys(ruleSet))
+export const firstMap = ruleSet => {
+    const { sets, order } = firstMapOf(ruleSet, nullable(emptyTagMap(ruleSet)))(keys(ruleSet))
+    return fromEntries(namesOf(order).map(name => [name, get(name)(sets)]))
+}
 
 /**
  * The rules a rule enters: the ones it names, except the item of a
@@ -158,11 +175,16 @@ const references = {
  * a parser leaves it out of its analysis rather than refusing the set over
  * it.
  *
- * @type {(ruleSet: RuleSet) => (found: readonly string[], name: string) => readonly string[]}
+ * The names found so far are a set, to ask, and a stack, for their order,
+ * so finding one more is a step in each rather than a scan and a copy.
+ *
+ * @type {(ruleSet: RuleSet) => (found: _Reach, name: string) => _Reach}
  */
-const reach = ruleSet => (found, name) => found.includes(name)
+const reach = ruleSet => (found, name) => visiting(name)(found.seen)
     ? found
-    : matchRule(references)(assertNotNullish(ownEntry(ruleSet, name))).reduce(reach(ruleSet), [...found, name])
+    : matchRule(references)(assertNotNullish(ownEntry(ruleSet, name))).reduce(
+        reach(ruleSet),
+        { seen: visit(name)(found.seen), order: pushName(found.order, name) })
 
 /**
  * What one rule says about the symbols that may follow the rules it names:
@@ -175,7 +197,7 @@ const reach = ruleSet => (found, name) => found.includes(name)
  * A sequence is walked from its end, and its entries are consed on the way,
  * so building them costs one step per item rather than a copy per item.
  *
- * @type {(first: FirstMap, nullable: (name: string) => boolean) => RuleVisitor<_Follows>}
+ * @type {(first: OrderedMap<RangeSet>, nullable: (name: string) => boolean) => RuleVisitor<_Follows>}
  */
 const followsOf = (first, nullable) => ({
     set: () => [],
@@ -183,15 +205,12 @@ const followsOf = (first, nullable) => ({
         /** @type {(acc: readonly [List<_Follow>, RangeSet, boolean], item: string) => readonly [List<_Follow>, RangeSet, boolean]} */
         (([follows, after, open], item) => [
             { first: [item, after, open], tail: follows },
-            union(assertNotNullish(ownEntry(first, item)))(nullable(item) ? after : empty),
+            union(get(item)(first))(nullable(item) ? after : empty),
             open && nullable(item)]),
         [null, empty, true])[0]),
     variant: branches => definedValues(branches).map(item => [item, empty, true]),
-    repeat: (_min, max, item) => max === 0 ? [] : [[item, max > 1 ? assertNotNullish(ownEntry(first, item)) : empty, true]],
+    repeat: (_min, max, item) => max === 0 ? [] : [[item, max > 1 ? get(item)(first) : empty, true]],
 })
-
-/** @type {(name: string) => <T>(map: OrderedMap<T>) => T} */
-const get = name => map => assertNotNullish(at(name)(map))
 
 /**
  * The rules that inherit what follows a rule, from what the rule says.
@@ -211,9 +230,6 @@ const addOutright = (m, [, said]) => said.reduce(
     ((m, [item, symbols]) => setReduce(union)(item)(symbols)(m)),
     m)
 
-/** @type {(tail: _Pending, name: string) => _Pending} */
-const pushPending = (tail, name) => ({ first: name, tail })
-
 /**
  * The symbols that may come right after a match of each rule named: the
  * least sets that hold what every rule says about the rules it names, in
@@ -229,7 +245,7 @@ const pushPending = (tail, name) => ({ first: name, tail })
  * so the walk terminates, and the least solution is unique, so the order of
  * the walk does not change the result.
  *
- * @type {(ruleSet: RuleSet, first: FirstMap, nullable: (name: string) => boolean, names: readonly string[]) => OrderedMap<RangeSet>}
+ * @type {(ruleSet: RuleSet, first: OrderedMap<RangeSet>, nullable: (name: string) => boolean, names: readonly string[]) => OrderedMap<RangeSet>}
  */
 const followMap = (ruleSet, first, nullable, names) => {
     const follows = followsOf(first, nullable)
@@ -240,7 +256,7 @@ const followMap = (ruleSet, first, nullable, names) => {
     /** @type {_FollowWalk} */
     const start = {
         follow: said.reduce(addOutright, fromEntriesMap(names.map(name => [name, empty]))),
-        pending: names.reduceRight(pushPending, null),
+        pending: names.reduceRight(pushName, null),
     }
     let s = start
     while (s.pending !== null) {
@@ -271,15 +287,15 @@ const followMap = (ruleSet, first, nullable, names) => {
  * is a decision; every other rule is entered by its parent, which is the
  * parent's decision and not this one's.
  *
- * @type {(first: FirstMap, nullable: (name: string) => boolean) => (name: string) => RuleVisitor<RangeSet>}
+ * @type {(first: OrderedMap<RangeSet>, nullable: (name: string) => boolean) => (name: string) => RuleVisitor<RangeSet>}
  */
 const decisionOf = (first, nullable) => name => {
-    const skip = nullable(name) ? assertNotNullish(ownEntry(first, name)) : empty
+    const skip = nullable(name) ? get(name)(first) : empty
     return {
         set: () => skip,
         sequence: () => skip,
         variant: () => skip,
-        repeat: (min, max, item) => union(skip)(max > min ? assertNotNullish(ownEntry(first, item)) : empty),
+        repeat: (min, max, item) => union(skip)(max > min ? get(item)(first) : empty),
     }
 }
 
@@ -292,7 +308,7 @@ const decisionOf = (first, nullable) => name => {
  * refusal names the rule and the symbols. Explicit continuation symbols
  * assign those overlaps to consumption; every other overlap is refused.
  *
- * @type {(ruleSet: RuleSet, first: FirstMap, nullable: (name: string) => boolean, names: readonly string[], greedy: RangeSet) => void}
+ * @type {(ruleSet: RuleSet, first: OrderedMap<RangeSet>, nullable: (name: string) => boolean, names: readonly string[], greedy: RangeSet) => void}
  */
 const checkFollow = (ruleSet, first, nullable, names, greedy) => {
     const follow = followMap(ruleSet, first, nullable, names)
@@ -358,8 +374,8 @@ const emitBy = mappers => (name, node) => {
  */
 const build = (ruleSet, empty, entry, mappers, greedy) => {
     const isNullable = nullable(empty)
-    const names = reach(ruleSet)([], entry)
-    const first = firstMapOf(ruleSet, isNullable)(names)
+    const names = namesOf(reach(ruleSet)({ seen: noNames, order: null }, entry).order)
+    const first = firstMapOf(ruleSet, isNullable)(names).sets
     checkFollow(ruleSet, first, isNullable, names, greedy)
     const emit = emitBy(mappers)
     return (symbols, start = 0) => {
@@ -398,7 +414,7 @@ const build = (ruleSet, empty, entry, mappers, greedy) => {
         const accepts = s => pos => pos <= length && contains(s)(symbolAt(pos))
 
         /** @type {(name: string) => (pos: number) => boolean} */
-        const starts = name => accepts(assertNotNullish(ownEntry(first, name)))
+        const starts = name => accepts(get(name)(first))
 
         /**
          * Consuming a symbol contributes the symbol as it arrived, its
