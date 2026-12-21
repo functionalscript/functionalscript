@@ -1397,6 +1397,8 @@ export const proof = {
             ['...', other], ['block', { statements: [['write', 10, ['array', []]]], exit: ['yield', [arg]] }],
         ]])
         assert(snapshot.includes('spread_item(_b10.clone())'), snapshot)
+        const finalRead = inFunction([['slot', 10, 0, true], ['write', 10, 1], ['define', 11, other]], ['ref', 11])
+        assert(!finalRead.includes('destructure('), finalRead)
         for (const value of [pattern(1), pattern(arg, other), pattern(arg, arg, other),
             pattern(arg, arg, 1), pattern(arg, ['block', { statements: [['define', 15, 1]], exit: ['yield', [arg]] }])]) {
             assert(!inFunction([['define', 10, ['array', [arg]]], ['define', 12, value]], ['ref', 12]).includes('destructure('))
