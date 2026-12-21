@@ -24,13 +24,13 @@ pub fn module() -> Any {
     let _b1: Any = Function::from_static(&FUNCTION_1).to_any();
     static ARRAY_2: StaticArray<3> = StaticArray::new([StaticAny::number(f64::from_bits(0x3ff0000000000000)), StaticAny::number(f64::from_bits(0x4000000000000000)), StaticAny::number(f64::from_bits(0x4008000000000000))]);
     let _b2: Any = Array::from_static(&ARRAY_2).to_any();
-    let _b3: Any = _b1.clone().view().call(spread_array([spread_item(_b2.clone())]));
+    let _b3: Any = _b1.view().call(spread_array([spread_item(_b2.clone())]));
     static FUNCTION_7: StaticFunction = StaticFunction { code: { fn fjs_7(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
         let _b664: Any = Any::rest(_args, 0).to_any();
         Function::from_static(&FUNCTION_1).to_any().view().call(spread_array([spread_item(_b664.clone())]))
     } fjs_7 }, length: 0, text: Some(&LITERAL_1) };
     let _b7: Any = Function::from_static(&FUNCTION_7).to_any();
-    let _b8: Any = _b7.clone().view().call(spread_array([spread_item(_b2.clone())]));
+    let _b8: Any = _b7.view().call(spread_array([spread_item(_b2.clone())]));
     static FUNCTION_10: StaticFunction = StaticFunction { code: { fn fjs_10(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::argument(_args, 0) } fjs_10 }, length: 2, text: Some(&LITERAL_2) };
     let _b10: Any = Function::from_static(&FUNCTION_10).to_any();
     static FUNCTION_13: StaticFunction = StaticFunction { code: { fn fjs_13(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::argument(_args, 1) } fjs_13 }, length: 2, text: Some(&LITERAL_3) };

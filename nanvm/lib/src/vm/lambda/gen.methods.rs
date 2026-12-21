@@ -170,8 +170,8 @@ pub mod member_functions {
         object: Some(descriptor::to_string),
         array: Some(descriptor::to_string),
         string: Some(descriptor::to_string),
-        number: Some(descriptor::to_string),
-        boolean: Some(descriptor::to_string),
+        number: Some(descriptor::scalar_to_string),
+        boolean: Some(descriptor::scalar_to_string),
         bigint: Some(descriptor::to_string),
         function: Some(descriptor::to_string),
         ..MemberFunction::empty(&known_strings::TO_STRING)

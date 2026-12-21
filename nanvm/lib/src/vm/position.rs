@@ -4,7 +4,7 @@
 
 use core::ops::Range;
 
-use crate::vm::Any;
+use crate::vm::{Any, VAny};
 
 impl Any {
     /// `ToIntegerOrInfinity(ToNumber(self))`, the reading every index, count
@@ -21,7 +21,7 @@ impl Any {
 /// `lastIndexOf`, `toSpliced` and `with` all read one. The answer is
 /// unclamped, an infinity included, so each built-in clamps or range-checks
 /// it its own way; the arithmetic is on `f64`, which holds a length exactly.
-pub(crate) fn relative(index: Any, len: u32) -> f64 {
+pub(crate) fn relative(index: VAny<'_>, len: u32) -> f64 {
     let relative = index.to_integer_or_infinity();
     if relative >= 0.0 {
         relative
@@ -45,7 +45,7 @@ pub(crate) fn in_range(k: f64, len: u32) -> Option<u32> {
 /// `start..end` as `slice` reads them: two [`relative`] positions clamped
 /// into the collection, `start` converted first, and `end` the length when
 /// `undefined`. An `end` before `start` is the empty range at `start`.
-pub(crate) fn relative_range(start: Any, end: Any, len: u32) -> Range<u32> {
+pub(crate) fn relative_range(start: VAny<'_>, end: VAny<'_>, len: u32) -> Range<u32> {
     let from = clamped(relative(start, len), len);
     let to = end
         .defined()
@@ -61,7 +61,7 @@ mod tests {
     };
 
     fn r(v: Any) -> f64 {
-        relative(v, 3)
+        relative(v.view(), 3)
     }
 
     #[test]
@@ -112,7 +112,7 @@ mod tests {
 
     #[test]
     fn ranges() {
-        let range = |start: f64, end: Any| relative_range(start.to_any(), end, 3);
+        let range = |start: f64, end: Any| relative_range(start.to_any().view(), end.view(), 3);
         assert_eq!(range(1.0, Any::undefined()), 1..3);
         assert_eq!(range(-2.0, (-1.0f64).to_any()), 1..2);
         assert_eq!(range(-9.0, 9.0.to_any()), 0..3);

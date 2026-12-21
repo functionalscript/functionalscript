@@ -8,6 +8,7 @@
  * @import { BindingEvent, BindingId, BindingScope, LoopTarget } from '../../js/ast/types.ts'
  * @import { ExpansionPlan, SourceValue, SourceStatement, SourceBlock, SourceImport, SourceModule, SourceSwitch, SourceForOf } from '../../js/ast/sugar/source.ts'
  * @import { List } from '../../types/list/types.ts'
+ * @import { PersistentSet } from '../../types/set/types.ts'
  * @import { ModuleTokenWithMetadata } from '../tokenizer/types.ts'
  * @import { AstImport } from '../ast/types.ts'
  * @import { BindingOrigin, ParseError, ResolvedModule } from './types.ts'
@@ -20,7 +21,8 @@ import { declarations } from './declarations/module.f.js'
 import { _flattenedStandalone as flattenedStandalone, _hasArmThrow as hasArmThrow, _regionBlock as regionBlock } from './block/module.f.js'
 import { returnedBlock, hasRetainedReturn } from '../../js/ast/sugar/completion/module.f.js'
 import { error, mapOk, ok } from '../../types/result/module.f.js'
-import { concat, reverse } from '../../types/list/module.f.js'
+import { concat, next, reverse } from '../../types/list/module.f.js'
+import { add, empty as noIds, fromValues as fromIds, has, size, values } from '../../types/set/module.f.js'
 import { toArray } from '../../types/list/alt/module.f.js'
 import { sort } from '../../types/object/module.f.js'
 import { at, empty, setReplace } from '../../types/ordered_map/module.f.js'
@@ -38,7 +40,7 @@ import { blocks, isRefMap, isStructEq, names as boundNames } from './ref_map/mod
 import { isBinary, isUnary } from '../ast/module.f.js'
 import { helperLength, intrinsics, staticIds, staticPath } from '../../edag/module.f.js'
 import { entry, hasEntry } from '../../types/object/entry/module.f.js'
-import { _traced as traced, _completedTrace as completedTrace, _planOrigins as planOrigins, _declared as declared, _isVariable as isVariable, _initialized as initialized, _moduleScope as moduleScope, _regionScope as regionScope, _restoredScope as restoredScope } from './scope/module.f.js'
+import { _logArray as logArray, _logged as logged, _logMerged as logMerged, _logSince as logSince, _noLog as noLog, _withIds as withIds, _traced as traced, _completedTrace as completedTrace, _planOrigins as planOrigins, _declared as declared, _isVariable as isVariable, _initialized as initialized, _moduleScope as moduleScope, _regionScope as regionScope, _restoredScope as restoredScope } from './scope/module.f.js'
 
 // Match the exact emitted helper while ignoring token source positions.
 const tryFoldTemplate = assertNotNullish(assertOk(parseSyntax(tokenize(stringToList(`export default ${tryFoldSource};`))('<tryFold>'))).exported).value
@@ -684,14 +686,14 @@ const assigned = (scope, name) => {
     // Declaration identity, rather than that search's path, owns the write.
     let current = inner
     let crossed = false
-    while (!current.trace.bindings.includes(ref.id)) {
+    while (!has(ref.id)(current.trace.bindings)) {
         if (!current.region) {
             if (!current.blockCall) { return error(reassignedCaptured(name)) }
             crossed = true
         }
         current = assertNotNullish(current.outer, 'an assignment has no declaring scope')
     }
-    return ok([crossed ? { ...inner, captures: [...inner.captures, { id: ref.id, refusal: reassignedCaptured(name), escaped: false, written: true }] } : inner, ref.id])
+    return ok([crossed ? { ...inner, captures: concat(inner.captures)([{ id: ref.id, refusal: reassignedCaptured(name), escaped: false, written: true }]) } : inner, ref.id])
 }
 
 /** Whether the operand and write occur in a conditional source region. @type {(statement: Assignment) => boolean} */
@@ -733,7 +735,7 @@ const selfReference = ([scope, ref, crossed]) => [scope, ref, crossed || (ref.ki
  *
  * @type {(found: readonly [_Scope, _Ref, boolean], name: ModuleTokenWithMetadata) => _Scope}
  */
-const referenced = ([scope, ref, crossed], name) => crossed ? { ...scope, captures: [...scope.captures, { id: ref.id, refusal: reassignedCaptured(name), escaped: false, written: false }] } : scope
+const referenced = ([scope, ref, crossed], name) => crossed ? { ...scope, captures: concat(scope.captures)([{ id: ref.id, refusal: reassignedCaptured(name), escaped: false, written: false }]) } : scope
 
 /** Whether the step after a key makes the key a call's: any step but a property. @type {(step: Step | undefined) => boolean} */
 const isCallStep = step => step !== undefined && step[0] !== '|.'
@@ -1070,8 +1072,8 @@ const commaRound = (stack, scope, frame) => {
 const parameterBindings = (bound, plan, initialize) => ({
     ...bound,
     origins: initialize ? plan.names.reduce((origins, [name, index]) => setReplace(nameOf(name))(plan.ids[Number(index)])(origins), bound.origins) : bound.origins,
-    bindings: [...bound.bindings, ...plan.ids],
-    sourceOrigins: [...bound.sourceOrigins, ...planOrigins(plan, 'parameter')],
+    bindings: withIds(bound.bindings, plan.ids),
+    sourceOrigins: logged(bound.sourceOrigins, planOrigins(plan, 'parameter')),
     initialized: initialize ? [...bound.initialized, ...plan.ids] : bound.initialized,
 })
 
@@ -1134,7 +1136,7 @@ const functionScope = list => {
     const defaulted = fixed.findIndex(parameter => parameter[0] === '=')
     const count = defaulted === -1 ? fixed.length : defaulted
     /** @type {_Bound} */
-    let bound = { names: empty, count, parameters: [], rest: null, late: [], origins: empty, bindings: [], sourceOrigins: [], initialized: [] }
+    let bound = { names: empty, count, parameters: [], rest: null, late: [], origins: empty, bindings: noIds, sourceOrigins: noLog, initialized: [] }
     /** @type {_Env} */
     let seen = empty
     for (let i = 0; i < fixed.length; i += 1) {
@@ -1182,11 +1184,11 @@ const hasTargetBreak = (root, target) => {
 
 /** The same lexical loop entry serves a function, enclosing loop, or module continuation. @type {(stack: _Stack, scope: _Scope, loop: While | For, body: _LoopBodyFrame | null) => _State} */
 const enterLoop = (stack, scope, loop, body) =>
-    [{ top: { loop, target: { kind: 'loop', index: scope.trace.count + 1 }, body, condition: null, step: null }, rest: stack }, regionScope(scope, empty, null), ['enter', loop.condition]]
+    [{ top: { loop, target: { kind: 'loop', index: scope.trace.events.length + 1 }, body, condition: null, step: null }, rest: stack }, regionScope(scope, empty, null), ['enter', loop.condition]]
 
 /** Resolve the body before the condition, in a separate lexical region. @type {(stack: _Stack, scope: _Scope, loop: DoWhile, body: _LoopBodyFrame | null) => _State} */
 const enterDoLoop = (stack, scope, loop, body) => {
-    const target = /** @type {const} */ ({ kind: 'loop', index: scope.trace.count + 1 })
+    const target = /** @type {const} */ ({ kind: 'loop', index: scope.trace.events.length + 1 })
     return [{ top: { doLoop: loop, target, body, resolvedBody: null }, rest: stack }, regionScope(regionScope(scope, empty, null), empty, null), ['region', {
         block: loop.block[1], target, breakTarget: target, index: 0, plan: null, assigned: null, done: null,
     }]]
@@ -1194,7 +1196,7 @@ const enterDoLoop = (stack, scope, loop, body) => {
 
 /** Resolve a for initializer in a lexical region that remains open for its loop. @type {(stack: _Stack, scope: _Scope, loop: For, body: _LoopBodyFrame | null) => _State} */
 const enterFor = (stack, scope, loop, body) => {
-    const target = /** @type {const} */ ({ kind: 'loop', index: scope.trace.count + 1 })
+    const target = /** @type {const} */ ({ kind: 'loop', index: scope.trace.events.length + 1 })
     return [{ top: { for: loop, body, initial: null }, rest: stack }, regionScope(scope, empty, null), ['region', {
         block: loop.initializer === null ? [] : [loop.initializer], target, breakTarget: target, index: 0, plan: null, assigned: null, done: null, open: true,
     }]]
@@ -1208,7 +1210,7 @@ const enterForOf = (stack, scope, loop, body) => {
     const [kind, plan] = planned(bodyBindable(inner))(loop.target, null)
     if (kind === 'error') { return [stack, scope, error(plan)] }
     /** @type {_ForOfFrame} */
-    const frame = { forOf: loop, body, target: { kind: 'loop', index: scope.trace.count + 1 }, item: sourceBinding(loop.start), plan, source: null, initial: [] }
+    const frame = { forOf: loop, body, target: { kind: 'loop', index: scope.trace.events.length + 1 }, item: sourceBinding(loop.start), plan, source: null, initial: [] }
     return [{ top: frame, rest: stack }, inner, ['enter', loop.iterable]]
 }
 
@@ -1538,8 +1540,8 @@ const templateScope = (scope, node) => {
         const [first, last] = node[2][1]
         const declaration = /** @type {Const} */ (first[1])
         const plan = assertOk(planned(bindable(bound.names))(declaration.target, null))
-        const bindings = [...trace.bindings, ...plan.ids]
-        const sourceOrigins = [...trace.sourceOrigins, ...planOrigins(plan, 'const')]
+        const bindings = withIds(trace.bindings, plan.ids)
+        const sourceOrigins = logged(trace.sourceOrigins, planOrigins(plan, 'const'))
         const events = [...trace.events, ...templateReads(declaration.value, bound.origins), ...plan.ids.map(id => /** @type {BindingEvent} */ (['initialize', id]))]
         const origins = plan.names.reduce((origins, [name, i]) => setReplace(nameOf(name))(plan.ids[Number(i)])(origins), bound.origins)
         trace = { bindings, sourceOrigins, events: [...events, ...templateReads(/** @type {ValueStatement} */ (last[1]).value, origins)] }
@@ -1547,7 +1549,7 @@ const templateScope = (scope, node) => {
         trace = { ...trace, events: [...trace.events, ...templateReads(node[2], bound.origins)] }
     }
     const { bindings, sourceOrigins, events } = trace
-    return traced({ ...scope, sourceOrigins: [...scope.sourceOrigins, ...sourceOrigins] }, [['function', { target: { kind: 'function', index: scope.trace.count + 1 }, bindings, events }]])
+    return traced({ ...scope, sourceOrigins: logMerged(scope.sourceOrigins, sourceOrigins) }, [['function', { target: { kind: 'function', index: scope.trace.events.length + 1 }, bindings: values(bindings), events }]])
 }
 
 /**
@@ -1561,7 +1563,7 @@ const refMapScope = (scope, node, self) => {
     const { bindings, initialized, sourceOrigins } = assertOk(functionScope(node[1]))
     /** @type {readonly BindingEvent[]} */
     const events = [...initialized.map(id => /** @type {BindingEvent} */ (['initialize', id])), ['read', self[1]]]
-    return traced({ ...scope, sourceOrigins: [...scope.sourceOrigins, ...sourceOrigins] }, [['function', { target: { kind: 'function', index: scope.trace.count + 1 }, bindings, events }]])
+    return traced({ ...scope, sourceOrigins: logMerged(scope.sourceOrigins, sourceOrigins) }, [['function', { target: { kind: 'function', index: scope.trace.events.length + 1 }, bindings: values(bindings), events }]])
 }
 
 /**
@@ -1583,17 +1585,17 @@ const entered = (stack, scope, node, self) => {
     const [tag, bound] = functionScope(node[1])
     if (tag === 'error') { return [stack, scope, error(bound)] }
     const { names, count, parameters, rest, late } = bound
-    const target = /** @type {const} */ ({ kind: 'function', index: scope.trace.count + 1 })
+    const target = /** @type {const} */ ({ kind: 'function', index: scope.trace.events.length + 1 })
     /** @type {_Scope} */
     const inner = {
         // Mark the whole definition, then resolve its body normally. Object,
         // Array and Number are reserved globals checked by ordinary admission.
         structEq: self !== null && !self[2] && isStructEq(node, self[0]),
-        names, count, parameters, rest, enclosing: null, outer: scope, self: self?.[0] ?? null, selfBinding: self?.[1] ?? null, selfVariable: self?.[2] ?? false, captures: [], region: false, inFunction: true,
+        names, count, parameters, rest, enclosing: null, outer: scope, self: self?.[0] ?? null, selfBinding: self?.[1] ?? null, selfVariable: self?.[2] ?? false, captures: null, region: false, inFunction: true,
         blockCall: stack !== null && hasEntry(stack.top, 'call') && stack.top.index === 0 && assertNotNullish(entry(stack.top, 'call'))[2].length === 0
             && count === 0 && late.length === 0 && rest === null,
         origins: self === null || at(self[0])(bound.origins) !== null ? bound.origins : setReplace(self[0])(self[1])(bound.origins),
-        trace: { target, bindings: bound.bindings, events: bound.initialized.map(id => ['initialize', id]), count: bound.initialized.length }, sourceOrigins: bound.sourceOrigins,
+        trace: { target, bindings: bound.bindings, events: logged(noLog, bound.initialized.map(id => /** @type {BindingEvent} */ (['initialize', id]))) }, sourceOrigins: bound.sourceOrigins,
     }
     return [stack, inner, ['parameter', { late, index: 0, body: node[2] }]]
 }
@@ -1708,18 +1710,21 @@ const lateRound = (stack, scope, frame) => {
 
 /** Count only writes in the arms to identities established before arm entry. @type {(scope: _Scope, frame: { readonly firstEvent: number; readonly firstOrigin: number }) => number} */
 const outerArmWrites = (scope, frame) => {
-    const locals = scope.sourceOrigins.slice(frame.firstOrigin).map(origin => origin.id)
-    /** @type {readonly BindingId[]} */
-    let writes = []
-    let pending = completedTrace(scope).events.slice(frame.firstEvent)
-    while (pending.length !== 0) {
-        const [event, ...rest] = pending
-        if (event[0] === 'region') { pending = [...event[1], ...rest]; continue }
-        if (event[0] === 'function') { pending = [...event[1].events, ...rest]; continue }
-        if (event[0] === 'write' && !locals.includes(event[1]) && !writes.includes(event[1])) { writes = [...writes, event[1]] }
-        pending = rest
+    const locals = fromIds(logSince(scope.sourceOrigins, frame.firstOrigin).map(origin => origin.id))
+    /** @type {PersistentSet<BindingId>} */
+    let writes = noIds
+    /** @type {List<BindingEvent>} */
+    let pending = logSince(scope.trace.events, frame.firstEvent)
+    // a region's and a function's events are walked in their place, each
+    // pushed in front of the rest as one lazy concatenation, not a copy
+    let current = next(pending)
+    while (current !== null) {
+        const { first: event, tail: rest } = current
+        pending = event[0] === 'region' ? concat(event[1])(rest) : event[0] === 'function' ? concat(event[1].events)(rest) : rest
+        if (event[0] === 'write' && !has(event[1])(locals)) { writes = add(event[1])(writes) }
+        current = next(pending)
     }
-    return writes.length
+    return size(writes)
 }
 
 /**
@@ -1829,7 +1834,7 @@ const closed = (stack, scope, body) => {
     // A block-call candidate with a nonterminal owning return must still
     // keep its invocation. Other invocation boundaries were refused at the
     // assignment, before its right-hand side was entered.
-    const externalWrite = scope.captures.find(capture => capture.written && !scope.trace.bindings.includes(capture.id))
+    const externalWrite = toArray(scope.captures).find(capture => capture.written && !has(capture.id)(scope.trace.bindings))
     if (!scope.region && externalWrite !== undefined && hasRetainedReturn(returnedBlock(body))) { return [stack, scope, error(externalWrite.refusal)] }
     /** @type {SourceValue} */
     const value = scope.region ? ['block', body] : scope.structEq ? ['structEq'] : ['function', {
@@ -1895,7 +1900,7 @@ const loopRound = (stack, scope, frame) => {
         if (kind === 'for') { return enterFor(stack, scope, statement, frame) }
         if (kind === 'for-of') { return enterForOf(stack, scope, statement, frame) }
         if (kind === 'switch') {
-            return [{ top: { loopSwitch: statement, body: frame, target: { kind: 'loop', index: scope.trace.count + 1 }, discriminant: null, index: 0, label: 0, labels: [], arms: null }, rest: stack },
+            return [{ top: { loopSwitch: statement, body: frame, target: { kind: 'loop', index: scope.trace.events.length + 1 }, discriminant: null, index: 0, label: 0, labels: [], arms: null }, rest: stack },
                 regionScope(scope, empty, null), ['enter', statement.discriminant]]
         }
         if (kind === 'assign') {
@@ -2018,7 +2023,7 @@ const returned = (stack, scope, frame, value) => {
     if (hasEntry(frame, 'block')) {
         const [kind, statement] = frame.block[Number(frame.index)]
         if (kind === 'if') {
-            return [{ top: { loopGuard: frame, condition: value, otherwise: statement.otherwise, then: null, firstEvent: scope.trace.count, firstOrigin: scope.sourceOrigins.length, start: statement.start }, rest: stack }, regionScope(scope, empty, null), ['region', {
+            return [{ top: { loopGuard: frame, condition: value, otherwise: statement.otherwise, then: null, firstEvent: scope.trace.events.length, firstOrigin: scope.sourceOrigins.length, start: statement.start }, rest: stack }, regionScope(scope, empty, null), ['region', {
                 block: statement.block[1], target: frame.target, breakTarget: frame.breakTarget, index: 0, plan: null, assigned: null, done: null ,
             }]]
         }
@@ -2122,10 +2127,11 @@ const exportMember = ([name, value]) => [':', name, value]
 const resolvedModule = (source, scope) => {
     const trace = completedTrace(scope)
     const bindings = analyzeBindings(trace)
-    const reassigned = bindings.filter(fact => fact.isMutable).map(fact => fact.id)
-    const escape = scope.captures.find(capture => capture.escaped && reassigned.includes(capture.id))
+    const reassigned = fromIds(bindings.filter(fact => fact.isMutable).map(fact => fact.id))
+    const escape = toArray(scope.captures).find(capture => capture.escaped && has(capture.id)(reassigned))
     if (escape !== undefined) { return error(escape.refusal) }
-    return ok({ ...source, scope: trace, bindings, origins: scope.sourceOrigins, ...(scope.groups?.length ? { groups: scope.groups } : {}) })
+    const groups = toArray(scope.groups ?? null)
+    return ok({ ...source, scope: trace, bindings, origins: logArray(scope.sourceOrigins), ...(groups.length !== 0 ? { groups } : {}) })
 }
 
 /**
@@ -2142,12 +2148,14 @@ const foldModule = ({ imports, statements: syntaxStatements, exported, thrown: f
     const statements = syntaxStatements.flatMap(/** @returns {Module['statements']} */ statement => statement[0] === 'const'
         ? declarations(statement[1].declaration).map(declaration => /** @type {const} */ (['const', { declaration, exported: statement[1].exported }])) : [statement])
     let scope = moduleScope()
-    /** @type {readonly SourceImport[]} */
-    let modules = []
-    /** @type {readonly SourceStatement[]} */
-    let body = []
-    /** @type {readonly (readonly [string, SourceValue])[]} */
-    let exports = []
+    // what the module holds so far, each a lazy list a statement appends to
+    // in one step and that is turned into an array once, at the end
+    /** @type {List<SourceImport>} */
+    let modules = null
+    /** @type {List<SourceStatement>} */
+    let body = null
+    /** @type {List<readonly [string, SourceValue]>} */
+    let exports = null
     // the statement before the one being read, whose omitted `;` the one
     // being read has to begin a line for
     /** @type {Parameters<typeof unterminated>[0]} */
@@ -2163,20 +2171,18 @@ const foldModule = ({ imports, statements: syntaxStatements, exported, thrown: f
             const id = sourceBinding(local)
             scope = traced({
                 ...scope, names: extended(scope.names)(word, { id, kind: 'own', assignable: false }), origins: setReplace(word)(id)(scope.origins),
-                trace: { ...scope.trace, bindings: [...scope.trace.bindings, id] },
-                sourceOrigins: [...scope.sourceOrigins, { id, name: word, kind: 'import', metadata: local.metadata }],
+                trace: { ...scope.trace, bindings: add(id)(scope.trace.bindings) },
+                sourceOrigins: logged(scope.sourceOrigins, [{ id, name: word, kind: 'import', metadata: local.metadata }]),
             }, [['initialize', id]])
             importIds = [...importIds, id]
         }
         const [read, record] = _readImport(statement)
         if (read === 'error') { return error(record) }
         const ids = importIds
-        modules = [
-            ...modules,
-            ...(statement.bindings.length === 0
+        modules = concat(modules)(
+            (statement.bindings.length === 0
                 ? [{ ...record, name: null, binding: null }]
-                : statement.bindings.map((binding, i) => ({ ...record, name: assertNotNullish(entry(binding, 'name')), binding: ids[Number(i)] }))),
-        ]
+                : statement.bindings.map((binding, i) => ({ ...record, name: assertNotNullish(entry(binding, 'name')), binding: ids[Number(i)] }))))
     }
     for (let index = 0; index <= statements.length; index += 1) {
         const [ready, prepared] = scopeAt(scope, index, i => {
@@ -2193,7 +2199,7 @@ const foldModule = ({ imports, statements: syntaxStatements, exported, thrown: f
             const [tag, evaluated] = evaluateState(enterStandalone(null, scope, statement[1]))
             if (tag === 'error') { return error(evaluated) }
             scope = evaluated.scope
-            body = [...body, ...regionBlock(evaluated.value).statements]
+            body = concat(body)(regionBlock(evaluated.value).statements)
             continue
         }
         if (statement[0] === 'while' || statement[0] === 'do' || statement[0] === 'for' || statement[0] === 'for-of') {
@@ -2203,7 +2209,7 @@ const foldModule = ({ imports, statements: syntaxStatements, exported, thrown: f
             const [tag, evaluated] = evaluateState(statement[0] === 'do' ? enterDoLoop(null, scope, statement[1], null) : statement[0] === 'for-of' ? enterForOf(null, scope, statement[1], null) : statement[0] === 'for' ? enterFor(null, scope, statement[1], null) : enterLoop(null, scope, statement[1], null))
             if (tag === 'error') { return error(evaluated) }
             scope = evaluated.scope
-            body = [...body, ...regionBlock(evaluated.value).statements]
+            body = concat(body)(regionBlock(evaluated.value).statements)
             continue
         }
         if (statement[0] === 'assign') {
@@ -2215,7 +2221,7 @@ const foldModule = ({ imports, statements: syntaxStatements, exported, thrown: f
             const [resolved, evaluated] = evaluate(assignmentScope(target[0], assignment, target[1]), null)(assignment.value)
             if (resolved === 'error') { return error(evaluated) }
             scope = written(evaluated.scope, assignment, target[1])
-            body = [...body, assignmentStatement(assignment, target[1], evaluated.value)]
+            body = concat(body)([assignmentStatement(assignment, target[1], evaluated.value)])
             continue
         }
         const [kind, { declaration, exported: named }] = statement
@@ -2243,12 +2249,12 @@ const foldModule = ({ imports, statements: syntaxStatements, exported, thrown: f
             const [tag, selected] = evaluateState([null, evaluated.scope, ['pattern', { pattern: plan, index: 0, reads: [], kind, continuation: { module: evaluated.value } }]])
             if (tag === 'error') { return error(selected) }
             scope = selected.scope
-            body = [...body, ...regionBlock(selected.value).statements]
+            body = concat(body)(regionBlock(selected.value).statements)
         } else {
             scope = boundPlan(evaluated.scope, plan, isVariable(kind))
-            body = [...body, ['initialize', expansion(plan), evaluated.value]]
+            body = concat(body)([['initialize', expansion(plan), evaluated.value]])
         }
-        if (named) { exports = [...exports, ...plan.names.map(([token, i]) => /** @type {const} */ ([nameOf(token), ['ref', plan.ids[Number(i)]]]))] }
+        if (named) { exports = concat(exports)(plan.names.map(([token, i]) => /** @type {const} */ ([nameOf(token), ['ref', plan.ids[Number(i)]]]))) }
     }
     if (failing !== null) {
         if (unterminated(previous, failing)) { return error(unexpectedToken(failing.start)) }
@@ -2256,7 +2262,7 @@ const foldModule = ({ imports, statements: syntaxStatements, exported, thrown: f
         const [resolved, evaluated] = evaluate(scope, null)(failing.value)
         if (resolved === 'error') { return error(evaluated) }
         /** @type {SourceModule} */
-        const failingModule = { imports: modules, body: { statements: body, exit: ['throw', evaluated.value] } }
+        const failingModule = { imports: toArray(modules), body: { statements: toArray(body), exit: ['throw', evaluated.value] } }
         return resolvedModule(failingModule, evaluated.scope)
     }
     let completed = { scope, exports }
@@ -2264,17 +2270,18 @@ const foldModule = ({ imports, statements: syntaxStatements, exported, thrown: f
         if (unterminated(previous, exported)) { return error(unexpectedToken(exported.start)) }
         const [resolved, evaluated] = evaluate(scope, null)(exported.value)
         if (resolved === 'error') { return error(evaluated) }
-        completed = { scope: evaluated.scope, exports: [...exports, ['default', evaluated.value]] }
+        completed = { scope: evaluated.scope, exports: concat(exports)([['default', evaluated.value]]) }
     }
     // an exported pattern binding no name exports nothing, and the grammar
     // saw only the `export`: the module is refused where a name was owed
-    if (completed.exports.length === 0) {
+    const exportList = toArray(completed.exports)
+    if (exportList.length === 0) {
         const last = assertNotNullish(statements.findLast(s => s[0] === 'const' && s[1].exported), ['a module with no export and no throw', statements])
         assert(last[0] === 'const')
         return error(noExport(last[1].declaration.start))
     }
     /** @type {SourceModule} */
-    const sourceModule = { imports: modules, body: { statements: body, exit: ['yield', ['object', toArray(sort(completed.exports)).map(exportMember)]] } }
+    const sourceModule = { imports: toArray(modules), body: { statements: toArray(body), exit: ['yield', ['object', toArray(sort(exportList)).map(exportMember)]] } }
     return resolvedModule(sourceModule, completed.scope)
 }
 

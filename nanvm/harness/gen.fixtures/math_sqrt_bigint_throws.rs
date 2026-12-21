@@ -17,7 +17,7 @@ const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
 pub fn module() -> Any {
     static LITERAL_0: StaticString = { static UNITS: [u8; 33] = *b"function sqrt() { [native code] }"; ascii(&UNITS) };
     let (runtime, builtin_math_sqrt) = {
-        ({ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }, Function::function_with_text({ fn math_sqrt(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::argument(_args, 0).to_number().sqrt().to_any() } math_sqrt }, 1, [], Some(String::from_static(&LITERAL_0))).to_any(),)
+        ({ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }, Function::function_with_text({ fn math_sqrt(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::view_argument(_args, 0).to_number().sqrt().to_any() } math_sqrt }, 1, [], Some(String::from_static(&LITERAL_0))).to_any(),)
     };
     static LITERAL_1: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
     static LITERAL_2: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000001]; bigint(Sign::Positive, &WORDS) };

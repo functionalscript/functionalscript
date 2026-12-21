@@ -11,7 +11,7 @@ use nanvm_lib::vm::{
 pub fn module() -> Any {
     static LITERAL_0: StaticString = { static UNITS: [u8; 34] = *b"function clz32() { [native code] }"; ascii(&UNITS) };
     let (runtime, builtin_math_clz32) = {
-        ({ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }, Function::function_with_text({ fn math_clz32(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::argument(_args, 0).to_number().clz32().to_any() } math_clz32 }, 1, [], Some(String::from_static(&LITERAL_0))).to_any(),)
+        ({ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }, Function::function_with_text({ fn math_clz32(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::view_argument(_args, 0).to_number().clz32().to_any() } math_clz32 }, 1, [], Some(String::from_static(&LITERAL_0))).to_any(),)
     };
     static LITERAL_1: StaticString = { static UNITS: [u8; 35] = *b"()=>{throw \"clz32 extra argument\";}"; ascii(&UNITS) };
     static LITERAL_2: StaticString = { static UNITS: [u8; 20] = *b"clz32 extra argument"; ascii(&UNITS) };
@@ -22,5 +22,5 @@ pub fn module() -> Any {
     let _b0: Any = builtin_math_clz32.clone();
     static FUNCTION_5: StaticFunction = StaticFunction { code: { fn fjs_5(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::throw(String::from_static(&LITERAL_2).to_any()) } fjs_5 }, length: 0, text: Some(&LITERAL_1) };
     let _b5: Any = Function::from_static(&FUNCTION_5).to_any();
-    [(String::from_static(&LITERAL_3), _b0.clone().view().call_args(Values::new(&[({ static VALUE: StaticObject<1> = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_2(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::throw(String::from_static(&LITERAL_6).to_any()) } fjs_2 }, length: 0, text: Some(&LITERAL_5) }; StaticObject::new([(&LITERAL_4, StaticAny::function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }).view(), _b5.view().call_args(Values::new(&[])).view()])))].to_object().to_any()
+    [(String::from_static(&LITERAL_3), _b0.view().call_args(Values::new(&[({ static VALUE: StaticObject<1> = { static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_2(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::throw(String::from_static(&LITERAL_6).to_any()) } fjs_2 }, length: 0, text: Some(&LITERAL_5) }; StaticObject::new([(&LITERAL_4, StaticAny::function(&ITEM_0))]) }; Object::from_static(&VALUE).to_any() }).view(), _b5.view().call_args(Values::new(&[])).view()])))].to_object().to_any()
 }

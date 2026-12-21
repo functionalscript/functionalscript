@@ -1,5 +1,5 @@
 use super::Object;
-use crate::vm::{Any, String};
+use crate::vm::{String, VAny};
 
 impl Object {
     /// Test the key without cloning or loading the property's value.
@@ -27,13 +27,13 @@ impl Object {
     /// use nanvm_lib::vm::{Any, Object, String, ToObject};
     /// fn own_property_test() {
     ///     let o: Object = [(String::from_utf8("a"), Any::undefined())].to_object();
-    ///     assert_eq!(o.own_property(&String::from_utf8("a")), Some(Any::undefined()));
+    ///     assert_eq!(o.own_property(&String::from_utf8("a")).map(|v| v.to_any()), Some(Any::undefined()));
     ///     assert_eq!(o.own_property(&String::from_utf8("b")), None);
     /// }
     ///
     /// own_property_test();
     /// ```
-    pub fn own_property(&self, key: &String) -> Option<Any> {
+    pub fn own_property<'a>(&'a self, key: &String) -> Option<VAny<'a>> {
         self.0.own_property(key)
     }
 }
@@ -51,27 +51,46 @@ mod tests {
     #[test]
     fn finds_present_property() {
         let obj: T = [(key("a"), 7.0.to_any())].to_object();
-        assert_eq!(obj.own_property(&key("a")), Some(7.0.to_any()));
+        assert_eq!(
+            obj.own_property(&key("a")).map(crate::vm::ViewAny::to_any),
+            Some(7.0.to_any())
+        );
     }
 
     #[test]
     fn missing_property_is_none() {
         let obj: T = [].to_object();
-        assert_eq!(obj.own_property(&key("a")), None);
+        assert_eq!(
+            obj.own_property(&key("a")).map(crate::vm::ViewAny::to_any),
+            None
+        );
     }
 
     #[test]
     fn distinguishes_keys() {
         let obj: T = [(key("a"), 1.0.to_any()), (key("b"), 2.0.to_any())].to_object();
-        assert_eq!(obj.own_property(&key("a")), Some(1.0.to_any()));
-        assert_eq!(obj.own_property(&key("b")), Some(2.0.to_any()));
-        assert_eq!(obj.own_property(&key("c")), None);
+        assert_eq!(
+            obj.own_property(&key("a")).map(crate::vm::ViewAny::to_any),
+            Some(1.0.to_any())
+        );
+        assert_eq!(
+            obj.own_property(&key("b")).map(crate::vm::ViewAny::to_any),
+            Some(2.0.to_any())
+        );
+        assert_eq!(
+            obj.own_property(&key("c")).map(crate::vm::ViewAny::to_any),
+            None
+        );
     }
 
     #[test]
     fn empty_object_has_no_properties() {
         let obj: T = [].to_object();
-        assert_eq!(obj.own_property(&key("toString")), None);
+        assert_eq!(
+            obj.own_property(&key("toString"))
+                .map(crate::vm::ViewAny::to_any),
+            None
+        );
     }
 
     #[test]
@@ -80,6 +99,9 @@ mod tests {
         // never deduplicated on construction, so the lookup itself has to
         // prefer the last entry rather than the first.
         let obj: T = [(key("a"), 1.0.to_any()), (key("a"), 2.0.to_any())].to_object();
-        assert_eq!(obj.own_property(&key("a")), Some(2.0.to_any()));
+        assert_eq!(
+            obj.own_property(&key("a")).map(crate::vm::ViewAny::to_any),
+            Some(2.0.to_any())
+        );
     }
 }

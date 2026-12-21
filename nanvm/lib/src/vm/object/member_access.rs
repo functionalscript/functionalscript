@@ -1,6 +1,6 @@
 use super::Object;
 use crate::vm::Ref;
-use crate::vm::{Any, Index, member_access::property_name};
+use crate::vm::{Index, member_access::property_name};
 
 impl Object {
     /// `self[key]`: a `String` key is looked up as `own_property` already
@@ -19,7 +19,7 @@ impl Object {
     /// is the contract. `Any::entry` reaches `own_property` by another
     /// road, converting any key to a `String` first, as
     /// `Object.getOwnPropertyDescriptor` does.
-    pub(crate) fn member_access(&self, key: &Any) -> Option<Any> {
+    pub(crate) fn member_access(&self, key: crate::vm::VAny<'_>) -> Option<crate::vm::VAny<'_>> {
         match key.unpack_ref() {
             Ref::Number(n) => self.member_index(Index::Number(n)),
             Ref::String(s) => self.own_property(s),
@@ -29,7 +29,7 @@ impl Object {
 
     /// The same read for a key the compiler resolved, by the name an
     /// object knows the key by.
-    pub(crate) fn member_index(&self, key: Index) -> Option<Any> {
+    pub(crate) fn member_index(&self, key: Index) -> Option<crate::vm::VAny<'_>> {
         self.own_property(&property_name(key))
     }
 }
@@ -47,7 +47,8 @@ mod tests {
     fn string_key_reads_matching_property() {
         let obj: Object = [(key("a"), 1.0.to_any())].to_object();
         assert_eq!(
-            obj.member_access(&String::from_utf8("a").into()),
+            obj.member_access(String::from_utf8("a").to_any().view())
+                .map(crate::vm::ViewAny::to_any),
             Some(1.0.to_any())
         );
     }
@@ -55,7 +56,11 @@ mod tests {
     #[test]
     fn string_key_with_no_match_is_none() {
         let obj: Object = [(key("a"), 1.0.to_any())].to_object();
-        assert_eq!(obj.member_access(&String::from_utf8("b").into()), None);
+        assert_eq!(
+            obj.member_access(String::from_utf8("b").to_any().view())
+                .map(crate::vm::ViewAny::to_any),
+            None
+        );
     }
 
     /// `{0:'a'}[0]` and `{0:'a'}['0']` must read the same property: a
@@ -65,7 +70,8 @@ mod tests {
     fn numeric_key_reads_the_stringified_property() {
         let obj: Object = [(key("0"), String::from_utf8("a").into())].to_object();
         assert_eq!(
-            obj.member_access(&0.0.to_any()),
+            obj.member_access(0.0.to_any().view())
+                .map(crate::vm::ViewAny::to_any),
             Some(String::from_utf8("a").into())
         );
     }
@@ -76,7 +82,8 @@ mod tests {
     fn negative_zero_key_reads_the_same_property_as_zero() {
         let obj: Object = [(key("0"), String::from_utf8("a").into())].to_object();
         assert_eq!(
-            obj.member_access(&(-0.0f64).to_any()),
+            obj.member_access((-0.0f64).to_any().view())
+                .map(crate::vm::ViewAny::to_any),
             Some(String::from_utf8("a").into())
         );
     }
@@ -84,7 +91,11 @@ mod tests {
     #[test]
     fn numeric_key_with_no_matching_property_is_none() {
         let obj: Object = [(key("0"), String::from_utf8("a").into())].to_object();
-        assert_eq!(obj.member_access(&1.0.to_any()), None);
+        assert_eq!(
+            obj.member_access(1.0.to_any().view())
+                .map(crate::vm::ViewAny::to_any),
+            None
+        );
     }
 
     /// A key that reaches `Object::member_access` as anything but a
@@ -94,6 +105,10 @@ mod tests {
     #[test]
     fn unrelated_key_type_is_none() {
         let obj: Object = [(key("true"), String::from_utf8("a").into())].to_object();
-        assert_eq!(obj.member_access(&true.to_any()), None);
+        assert_eq!(
+            obj.member_access(true.to_any().view())
+                .map(crate::vm::ViewAny::to_any),
+            None
+        );
     }
 }

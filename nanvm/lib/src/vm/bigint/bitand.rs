@@ -5,6 +5,13 @@ use crate::vm::BigInt;
 impl BitAnd for BigInt {
     type Output = Self;
     fn bitand(self, rhs: Self) -> Self::Output {
+        (&self).bitand(&rhs)
+    }
+}
+
+impl BitAnd for &BigInt {
+    type Output = BigInt;
+    fn bitand(self, rhs: Self) -> Self::Output {
         self.bitwise_op(rhs, |a, b| a & b, |a_neg, b_neg| a_neg && b_neg)
     }
 }

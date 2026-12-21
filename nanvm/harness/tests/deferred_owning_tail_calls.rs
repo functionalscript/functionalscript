@@ -21,7 +21,13 @@ fn exports() -> Object {
 }
 
 fn function(exports: &Object, name: &str) -> Function {
-    Function::try_from(exports.own_property(&String::from_utf8(name)).unwrap()).unwrap()
+    Function::try_from(
+        exports
+            .own_property(&String::from_utf8(name))
+            .unwrap()
+            .to_any(),
+    )
+    .unwrap()
 }
 
 #[test]
@@ -79,13 +85,13 @@ fn selected_tail_values_read_one_argument_snapshot() {
         let result =
             Array::try_from(call.call([n.to_any(), left.clone(), right.clone()].to_array()))
                 .unwrap();
-        assert_eq!(result.item(0), first);
-        assert_eq!(result.item(1), second);
+        assert_eq!(*result.item(0), first);
+        assert_eq!(*result.item(1), second);
     }
     let shared =
         Array::try_from(call.call([2.0.to_any(), left.clone(), left.clone()].to_array())).unwrap();
-    assert_eq!(shared.item(0), left);
-    assert_eq!(shared.item(1), left);
+    assert_eq!(*shared.item(0), left);
+    assert_eq!(*shared.item(1), left);
 }
 
 #[test]
@@ -118,10 +124,10 @@ fn rest_snapshots_stay_shared_within_one_invocation() {
         .unwrap();
     assert_ne!(first.item(0), first.item(1));
     assert_eq!(first.item(1), first.item(2));
-    assert_eq!(first.item(0).to_json(), Ok("[9]".into()));
-    assert_eq!(first.item(1).to_json(), Ok("[9]".into()));
-    let held = Function::try_from(first.item(3)).unwrap();
-    assert_eq!(held.call([].to_array()), first.item(1));
+    assert_eq!(first.item(0).to_any().to_json(), Ok("[9]".into()));
+    assert_eq!(first.item(1).to_any().to_json(), Ok("[9]".into()));
+    let held = first.item(3).try_function().unwrap();
+    assert_eq!(held.call([].to_array()), first.item(1).to_any());
 
     let second: Array = call
         .call([2.0.to_any(), Nullish::Null.to_any(), 9.0.to_any()].to_array())
@@ -130,7 +136,7 @@ fn rest_snapshots_stay_shared_within_one_invocation() {
     assert_ne!(second.item(0), second.item(1));
     assert_eq!(second.item(1), second.item(2));
     assert_ne!(first.item(1), second.item(1));
-    assert_eq!(held.call([].to_array()), first.item(1));
+    assert_eq!(held.call([].to_array()), first.item(1).to_any());
 }
 
 #[test]
@@ -141,31 +147,31 @@ fn rest_snapshots_preserve_opaque_elements_and_fresh_empty_arrays() {
         call.call([2.0.to_any(), Nullish::Null.to_any(), element.clone()].to_array()),
     )
     .unwrap();
-    let previous = Array::try_from(populated.item(0)).unwrap();
-    let current = Array::try_from(populated.item(1)).unwrap();
+    let previous = Array::try_from(populated.item(0).to_any()).unwrap();
+    let current = Array::try_from(populated.item(1).to_any()).unwrap();
     assert_ne!(previous, current);
-    assert_eq!(previous.item(0), element);
-    assert_eq!(current.item(0), element);
+    assert_eq!(*previous.item(0), element);
+    assert_eq!(*current.item(0), element);
     assert_eq!(populated.item(1), populated.item(2));
-    let read = Function::try_from(populated.item(3)).unwrap();
+    let read = populated.item(3).try_function().unwrap();
     assert_eq!(read.length(), 0);
-    assert_eq!(read.call([].to_array()), populated.item(1));
+    assert_eq!(read.call([].to_array()), populated.item(1).to_any());
 
     let empty =
         Array::try_from(call.call([2.0.to_any(), Nullish::Null.to_any()].to_array())).unwrap();
-    let previous_empty = Array::try_from(empty.item(0)).unwrap();
-    let current_empty = Array::try_from(empty.item(1)).unwrap();
+    let previous_empty = Array::try_from(empty.item(0).to_any()).unwrap();
+    let current_empty = Array::try_from(empty.item(1).to_any()).unwrap();
     assert!(previous_empty.is_empty());
     assert!(current_empty.is_empty());
     assert_ne!(previous_empty, current_empty);
     assert_eq!(empty.item(1), empty.item(2));
-    let held = Function::try_from(empty.item(3)).unwrap();
-    assert_eq!(held.call([].to_array()), empty.item(1));
+    let held = empty.item(3).try_function().unwrap();
+    assert_eq!(held.call([].to_array()), empty.item(1).to_any());
 
     let next =
         Array::try_from(call.call([2.0.to_any(), Nullish::Null.to_any()].to_array())).unwrap();
     assert_ne!(empty.item(1), next.item(1));
-    assert_eq!(held.call([].to_array()), empty.item(1));
+    assert_eq!(held.call([].to_array()), empty.item(1).to_any());
 }
 
 #[test]
@@ -220,7 +226,7 @@ fn normal_payloads_keep_their_sharing_and_opaque_tags() {
                 .unwrap();
             assert_eq!(result.item(0), result.item(1));
             assert_eq!(
-                result.item(0).to_json(),
+                result.item(0).to_any().to_json(),
                 Ok(format!("[\"{tag}\",[{result_n}]]"))
             );
         }
@@ -237,8 +243,8 @@ fn identical_calls_create_fresh_normal_memo_payloads() {
         assert_eq!(first.item(0), first.item(1));
         assert_eq!(second.item(0), second.item(1));
         assert_ne!(first.item(0), second.item(0));
-        let first_payload = Array::try_from(first.item(0)).unwrap();
-        let second_payload = Array::try_from(second.item(0)).unwrap();
+        let first_payload = Array::try_from(first.item(0).to_any()).unwrap();
+        let second_payload = Array::try_from(second.item(0).to_any()).unwrap();
         assert_ne!(first_payload.item(1), second_payload.item(1));
     }
 }

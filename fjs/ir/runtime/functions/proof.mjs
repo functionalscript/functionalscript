@@ -101,7 +101,7 @@ const steps = (heapModule, anyModule) => {
         const f = a.make_function(0, fr, 0, UNDEFINED)
         const y = a.frame(f, 0)
         assertEq(`${y === x} ${a.frame(f, 1)}`, `true ${0x4000_0000_0000_0000n}`)
-        a.forget(y)
+        // `frame` lends its item (M3): the caller holds no owner of `y` to give back
         a.forget(f)
     })
     // a frame that the caller holds too: the function copies its items, and the frame keeps them
@@ -112,8 +112,7 @@ const steps = (heapModule, anyModule) => {
         a.forget(fr)
         const y = a.frame(f, 0)
         assertEq(`${y === x} ${z === x}`, 'true true')
-        a.forget(z)
-        a.forget(y)
+        // `item` and `frame` lend (M3): `z` and `y` borrow `x`, which `f` still holds
         a.forget(f)
     })
 }

@@ -4,7 +4,7 @@ use crate::harness::*;
 use nanvm_lib::sign::Sign;
 use nanvm_lib::vm::unstable::f64_any;
 use nanvm_lib::vm::{
-    BigInt, Nullish, StaticBigInt, StaticString, String, ToAny, ascii, member_functions,
+    BigInt, Nullish, StaticBigInt, StaticString, String, ToAny, Values, ascii, member_functions,
 };
 
 const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
@@ -16,19 +16,19 @@ const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
 pub fn run() {
     static LITERAL_0: StaticString = { static UNITS: [u8; 3] = *b"abc"; ascii(&UNITS) };
     static LITERAL_1: StaticString = { static UNITS: [u8; 2] = *b"bc"; ascii(&UNITS) };
-    check("suffix", || { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::ENDS_WITH).end_call(|| [String::from_static(&LITERAL_1).to_any()]) }, true.to_any());
+    check("suffix", || { String::from_static(&LITERAL_0).to_any().view().known_dot(&member_functions::ENDS_WITH).end_call_with(|call| call(Values::new(&[String::from_static(&LITERAL_1).to_any().view()]))) }, true.to_any());
     static LITERAL_2: StaticString = { static UNITS: [u8; 2] = *b"ab"; ascii(&UNITS) };
-    check("notSuffix", || { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::ENDS_WITH).end_call(|| [String::from_static(&LITERAL_2).to_any()]) }, false.to_any());
-    check("at", || { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::ENDS_WITH).end_call(|| [String::from_static(&LITERAL_2).to_any(), f64_any(0x4000000000000000)]) }, true.to_any());
+    check("notSuffix", || { String::from_static(&LITERAL_0).to_any().view().known_dot(&member_functions::ENDS_WITH).end_call_with(|call| call(Values::new(&[String::from_static(&LITERAL_2).to_any().view()]))) }, false.to_any());
+    check("at", || { String::from_static(&LITERAL_0).to_any().view().known_dot(&member_functions::ENDS_WITH).end_call_with(|call| call(Values::new(&[String::from_static(&LITERAL_2).to_any().view(), f64_any(0x4000000000000000).view()]))) }, true.to_any());
     static LITERAL_3: StaticString = { static UNITS: [u8; 1] = *b"c"; ascii(&UNITS) };
-    check("undefinedEnd", || { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::ENDS_WITH).end_call(|| [String::from_static(&LITERAL_3).to_any(), Nullish::Undefined.to_any()]) }, true.to_any());
+    check("undefinedEnd", || { String::from_static(&LITERAL_0).to_any().view().known_dot(&member_functions::ENDS_WITH).end_call_with(|call| call(Values::new(&[String::from_static(&LITERAL_3).to_any().view(), Nullish::Undefined.to_any().view()]))) }, true.to_any());
     use nanvm_lib::vm::known_strings::EMPTY as LITERAL_4;
-    check("empty", || { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::ENDS_WITH).end_call(|| [String::from_static(&LITERAL_4).to_any()]) }, true.to_any());
-    check("longer", || { Any::known_dot(String::from_static(&LITERAL_1).to_any(), &member_functions::ENDS_WITH).end_call(|| [String::from_static(&LITERAL_0).to_any()]) }, false.to_any());
-    check("pastTheEnd", || { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::ENDS_WITH).end_call(|| [String::from_static(&LITERAL_3).to_any(), f64_any(0x4022000000000000)]) }, true.to_any());
-    check("negative", || { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::ENDS_WITH).end_call(|| [String::from_static(&LITERAL_4).to_any(), f64_any(0xbff0000000000000)]) }, true.to_any());
+    check("empty", || { String::from_static(&LITERAL_0).to_any().view().known_dot(&member_functions::ENDS_WITH).end_call_with(|call| call(Values::new(&[String::from_static(&LITERAL_4).to_any().view()]))) }, true.to_any());
+    check("longer", || { String::from_static(&LITERAL_1).to_any().view().known_dot(&member_functions::ENDS_WITH).end_call_with(|call| call(Values::new(&[String::from_static(&LITERAL_0).to_any().view()]))) }, false.to_any());
+    check("pastTheEnd", || { String::from_static(&LITERAL_0).to_any().view().known_dot(&member_functions::ENDS_WITH).end_call_with(|call| call(Values::new(&[String::from_static(&LITERAL_3).to_any().view(), f64_any(0x4022000000000000).view()]))) }, true.to_any());
+    check("negative", || { String::from_static(&LITERAL_0).to_any().view().known_dot(&member_functions::ENDS_WITH).end_call_with(|call| call(Values::new(&[String::from_static(&LITERAL_4).to_any().view(), f64_any(0xbff0000000000000).view()]))) }, true.to_any());
     static LITERAL_5: StaticString = { static UNITS: [u8; 1] = *b"a"; ascii(&UNITS) };
-    check("zero", || { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::ENDS_WITH).end_call(|| [String::from_static(&LITERAL_5).to_any(), f64_any(0x0)]) }, false.to_any());
+    check("zero", || { String::from_static(&LITERAL_0).to_any().view().known_dot(&member_functions::ENDS_WITH).end_call_with(|call| call(Values::new(&[String::from_static(&LITERAL_5).to_any().view(), f64_any(0x0).view()]))) }, false.to_any());
     static LITERAL_6: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000001]; bigint(Sign::Positive, &WORDS) };
-    check_throws("bigintEnd", || { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::ENDS_WITH).end_call(|| [String::from_static(&LITERAL_5).to_any(), BigInt::from_static(&LITERAL_6).to_any()]) });
+    check_throws("bigintEnd", || { String::from_static(&LITERAL_0).to_any().view().known_dot(&member_functions::ENDS_WITH).end_call_with(|call| call(Values::new(&[String::from_static(&LITERAL_5).to_any().view(), BigInt::from_static(&LITERAL_6).to_any().view()]))) });
 }

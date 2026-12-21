@@ -3,7 +3,9 @@
 use crate::harness::*;
 use nanvm_lib::sign::Sign;
 use nanvm_lib::vm::unstable::{f64_any, string_any};
-use nanvm_lib::vm::{BigInt, StaticBigInt, StaticString, String, ToAny, ascii, member_functions};
+use nanvm_lib::vm::{
+    BigInt, StaticBigInt, StaticString, String, ToAny, Values, ascii, member_functions,
+};
 
 const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
     // SAFETY: this generated program declares one constant for each literal value.
@@ -13,18 +15,18 @@ const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn run() {
     static LITERAL_0: StaticString = { static UNITS: [u8; 2] = *b"ab"; ascii(&UNITS) };
-    check("twice", || { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::REPEAT).end_call(|| [f64_any(0x4000000000000000)]) }, string_any("abab"));
-    check("truncated", || { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::REPEAT).end_call(|| [f64_any(0x4007333333333333)]) }, string_any("abab"));
-    check("zero", || { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::REPEAT).end_call(|| [f64_any(0x0)]) }, string_any(""));
-    check("noArgument", || { Any::known_dot(String::from_static(&LITERAL_0).to_any(), &member_functions::REPEAT).end_call(|| []) }, string_any(""));
+    check("twice", || { String::from_static(&LITERAL_0).to_any().view().known_dot(&member_functions::REPEAT).end_call_with(|call| call(Values::new(&[f64_any(0x4000000000000000).view()]))) }, string_any("abab"));
+    check("truncated", || { String::from_static(&LITERAL_0).to_any().view().known_dot(&member_functions::REPEAT).end_call_with(|call| call(Values::new(&[f64_any(0x4007333333333333).view()]))) }, string_any("abab"));
+    check("zero", || { String::from_static(&LITERAL_0).to_any().view().known_dot(&member_functions::REPEAT).end_call_with(|call| call(Values::new(&[f64_any(0x0).view()]))) }, string_any(""));
+    check("noArgument", || { String::from_static(&LITERAL_0).to_any().view().known_dot(&member_functions::REPEAT).end_call_with(|call| call(Values::new(&[]))) }, string_any(""));
     static LITERAL_1: StaticString = { static UNITS: [u8; 1] = *b"a"; ascii(&UNITS) };
     static LITERAL_2: StaticString = { static UNITS: [u8; 1] = *b"3"; ascii(&UNITS) };
-    check("string", || { Any::known_dot(String::from_static(&LITERAL_1).to_any(), &member_functions::REPEAT).end_call(|| [String::from_static(&LITERAL_2).to_any()]) }, string_any("aaa"));
+    check("string", || { String::from_static(&LITERAL_1).to_any().view().known_dot(&member_functions::REPEAT).end_call_with(|call| call(Values::new(&[String::from_static(&LITERAL_2).to_any().view()]))) }, string_any("aaa"));
     use nanvm_lib::vm::known_strings::EMPTY as LITERAL_3;
-    check("emptyMany", || { Any::known_dot(String::from_static(&LITERAL_3).to_any(), &member_functions::REPEAT).end_call(|| [f64_any(0x408f400000000000)]) }, string_any(""));
-    check_throws("negative", || { Any::known_dot(String::from_static(&LITERAL_1).to_any(), &member_functions::REPEAT).end_call(|| [f64_any(0xbff0000000000000)]) });
-    check_throws("infinity", || { Any::known_dot(String::from_static(&LITERAL_1).to_any(), &member_functions::REPEAT).end_call(|| [f64_any(0x7ff0000000000000)]) });
-    check_throws("emptyInfinity", || { Any::known_dot(String::from_static(&LITERAL_3).to_any(), &member_functions::REPEAT).end_call(|| [f64_any(0x7ff0000000000000)]) });
+    check("emptyMany", || { String::from_static(&LITERAL_3).to_any().view().known_dot(&member_functions::REPEAT).end_call_with(|call| call(Values::new(&[f64_any(0x408f400000000000).view()]))) }, string_any(""));
+    check_throws("negative", || { String::from_static(&LITERAL_1).to_any().view().known_dot(&member_functions::REPEAT).end_call_with(|call| call(Values::new(&[f64_any(0xbff0000000000000).view()]))) });
+    check_throws("infinity", || { String::from_static(&LITERAL_1).to_any().view().known_dot(&member_functions::REPEAT).end_call_with(|call| call(Values::new(&[f64_any(0x7ff0000000000000).view()]))) });
+    check_throws("emptyInfinity", || { String::from_static(&LITERAL_3).to_any().view().known_dot(&member_functions::REPEAT).end_call_with(|call| call(Values::new(&[f64_any(0x7ff0000000000000).view()]))) });
     static LITERAL_4: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000001]; bigint(Sign::Positive, &WORDS) };
-    check_throws("bigint", || { Any::known_dot(String::from_static(&LITERAL_1).to_any(), &member_functions::REPEAT).end_call(|| [BigInt::from_static(&LITERAL_4).to_any()]) });
+    check_throws("bigint", || { String::from_static(&LITERAL_1).to_any().view().known_dot(&member_functions::REPEAT).end_call_with(|call| call(Values::new(&[BigInt::from_static(&LITERAL_4).to_any().view()]))) });
 }

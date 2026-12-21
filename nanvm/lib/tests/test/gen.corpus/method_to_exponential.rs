@@ -3,7 +3,7 @@
 use crate::harness::*;
 use nanvm_lib::sign::Sign;
 use nanvm_lib::vm::unstable::{f64_any, string_any};
-use nanvm_lib::vm::{BigInt, Nullish, StaticBigInt, ToAny, member_functions};
+use nanvm_lib::vm::{BigInt, Nullish, StaticBigInt, ToAny, Values, member_functions};
 
 const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
     // SAFETY: this generated program declares one constant for each literal value.
@@ -12,25 +12,25 @@ const fn bigint(sign: Sign, words: &'static [u64]) -> StaticBigInt {
 
 #[allow(clippy::if_same_then_else, clippy::cloned_ref_to_slice_refs)]
 pub fn run() {
-    check("digits", || { Any::known_dot(f64_any(0x40fe240000000000), &member_functions::TO_EXPONENTIAL).end_call(|| [f64_any(0x4000000000000000)]) }, string_any("1.23e+5"));
-    check("noArgument", || { Any::known_dot(f64_any(0x40fe240000000000), &member_functions::TO_EXPONENTIAL).end_call(|| []) }, string_any("1.23456e+5"));
-    check("passedUndefined", || { Any::known_dot(f64_any(0x3ff8000000000000), &member_functions::TO_EXPONENTIAL).end_call(|| [Nullish::Undefined.to_any()]) }, string_any("1.5e+0"));
-    check("zero", || { Any::known_dot(f64_any(0x0), &member_functions::TO_EXPONENTIAL).end_call(|| [f64_any(0x4000000000000000)]) }, string_any("0.00e+0"));
-    check("zeroNoArgument", || { Any::known_dot(f64_any(0x0), &member_functions::TO_EXPONENTIAL).end_call(|| []) }, string_any("0e+0"));
-    check("negativeZero", || { Any::known_dot(f64_any(0x8000000000000000), &member_functions::TO_EXPONENTIAL).end_call(|| [f64_any(0x4000000000000000)]) }, string_any("0.00e+0"));
-    check("tie", || { Any::known_dot(f64_any(0x3ff4000000000000), &member_functions::TO_EXPONENTIAL).end_call(|| [f64_any(0x3ff0000000000000)]) }, string_any("1.3e+0"));
-    check("negativeTie", || { Any::known_dot(f64_any(0xc004000000000000), &member_functions::TO_EXPONENTIAL).end_call(|| [f64_any(0x0)]) }, string_any("-3e+0"));
-    check("negativeSmall", || { Any::known_dot(f64_any(0xbf23a92a30553261), &member_functions::TO_EXPONENTIAL).end_call(|| [f64_any(0x3ff0000000000000)]) }, string_any("-1.5e-4"));
-    check("roundsUp", || { Any::known_dot(f64_any(0x4023fae147ae147b), &member_functions::TO_EXPONENTIAL).end_call(|| [f64_any(0x3ff0000000000000)]) }, string_any("1.0e+1"));
-    check("belowAPower", || { Any::known_dot(f64_any(0x44b52d02c7e14af6), &member_functions::TO_EXPONENTIAL).end_call(|| [f64_any(0x4034000000000000)]) }, string_any("9.99999999999999916114e+22"));
-    check("belowAPowerRounded", || { Any::known_dot(f64_any(0x44b52d02c7e14af6), &member_functions::TO_EXPONENTIAL).end_call(|| [f64_any(0x0)]) }, string_any("1e+23"));
-    check("subnormal", || { Any::known_dot(f64_any(0x1), &member_functions::TO_EXPONENTIAL).end_call(|| [f64_any(0x4000000000000000)]) }, string_any("4.94e-324"));
-    check("subnormalNoArgument", || { Any::known_dot(f64_any(0x1), &member_functions::TO_EXPONENTIAL).end_call(|| []) }, string_any("5e-324"));
-    check("largest", || { Any::known_dot(f64_any(0x7fefffffffffffff), &member_functions::TO_EXPONENTIAL).end_call(|| [f64_any(0x4008000000000000)]) }, string_any("1.798e+308"));
-    check("infinityTooManyDigits", || { Any::known_dot(f64_any(0x7ff0000000000000), &member_functions::TO_EXPONENTIAL).end_call(|| [f64_any(0x4059400000000000)]) }, string_any("Infinity"));
-    check("nanDigits", || { Any::known_dot(f64_any(0x3ff0000000000000), &member_functions::TO_EXPONENTIAL).end_call(|| [f64_any(0x7ff8000000000000)]) }, string_any("1e+0"));
+    check("digits", || { f64_any(0x40fe240000000000).view().known_dot(&member_functions::TO_EXPONENTIAL).end_call_with(|call| call(Values::new(&[f64_any(0x4000000000000000).view()]))) }, string_any("1.23e+5"));
+    check("noArgument", || { f64_any(0x40fe240000000000).view().known_dot(&member_functions::TO_EXPONENTIAL).end_call_with(|call| call(Values::new(&[]))) }, string_any("1.23456e+5"));
+    check("passedUndefined", || { f64_any(0x3ff8000000000000).view().known_dot(&member_functions::TO_EXPONENTIAL).end_call_with(|call| call(Values::new(&[Nullish::Undefined.to_any().view()]))) }, string_any("1.5e+0"));
+    check("zero", || { f64_any(0x0).view().known_dot(&member_functions::TO_EXPONENTIAL).end_call_with(|call| call(Values::new(&[f64_any(0x4000000000000000).view()]))) }, string_any("0.00e+0"));
+    check("zeroNoArgument", || { f64_any(0x0).view().known_dot(&member_functions::TO_EXPONENTIAL).end_call_with(|call| call(Values::new(&[]))) }, string_any("0e+0"));
+    check("negativeZero", || { f64_any(0x8000000000000000).view().known_dot(&member_functions::TO_EXPONENTIAL).end_call_with(|call| call(Values::new(&[f64_any(0x4000000000000000).view()]))) }, string_any("0.00e+0"));
+    check("tie", || { f64_any(0x3ff4000000000000).view().known_dot(&member_functions::TO_EXPONENTIAL).end_call_with(|call| call(Values::new(&[f64_any(0x3ff0000000000000).view()]))) }, string_any("1.3e+0"));
+    check("negativeTie", || { f64_any(0xc004000000000000).view().known_dot(&member_functions::TO_EXPONENTIAL).end_call_with(|call| call(Values::new(&[f64_any(0x0).view()]))) }, string_any("-3e+0"));
+    check("negativeSmall", || { f64_any(0xbf23a92a30553261).view().known_dot(&member_functions::TO_EXPONENTIAL).end_call_with(|call| call(Values::new(&[f64_any(0x3ff0000000000000).view()]))) }, string_any("-1.5e-4"));
+    check("roundsUp", || { f64_any(0x4023fae147ae147b).view().known_dot(&member_functions::TO_EXPONENTIAL).end_call_with(|call| call(Values::new(&[f64_any(0x3ff0000000000000).view()]))) }, string_any("1.0e+1"));
+    check("belowAPower", || { f64_any(0x44b52d02c7e14af6).view().known_dot(&member_functions::TO_EXPONENTIAL).end_call_with(|call| call(Values::new(&[f64_any(0x4034000000000000).view()]))) }, string_any("9.99999999999999916114e+22"));
+    check("belowAPowerRounded", || { f64_any(0x44b52d02c7e14af6).view().known_dot(&member_functions::TO_EXPONENTIAL).end_call_with(|call| call(Values::new(&[f64_any(0x0).view()]))) }, string_any("1e+23"));
+    check("subnormal", || { f64_any(0x1).view().known_dot(&member_functions::TO_EXPONENTIAL).end_call_with(|call| call(Values::new(&[f64_any(0x4000000000000000).view()]))) }, string_any("4.94e-324"));
+    check("subnormalNoArgument", || { f64_any(0x1).view().known_dot(&member_functions::TO_EXPONENTIAL).end_call_with(|call| call(Values::new(&[]))) }, string_any("5e-324"));
+    check("largest", || { f64_any(0x7fefffffffffffff).view().known_dot(&member_functions::TO_EXPONENTIAL).end_call_with(|call| call(Values::new(&[f64_any(0x4008000000000000).view()]))) }, string_any("1.798e+308"));
+    check("infinityTooManyDigits", || { f64_any(0x7ff0000000000000).view().known_dot(&member_functions::TO_EXPONENTIAL).end_call_with(|call| call(Values::new(&[f64_any(0x4059400000000000).view()]))) }, string_any("Infinity"));
+    check("nanDigits", || { f64_any(0x3ff0000000000000).view().known_dot(&member_functions::TO_EXPONENTIAL).end_call_with(|call| call(Values::new(&[f64_any(0x7ff8000000000000).view()]))) }, string_any("1e+0"));
     static LITERAL_0: StaticBigInt = { static WORDS: [u64; 1] = [0x0000000000000001]; bigint(Sign::Positive, &WORDS) };
-    check_throws("bigintOnInfinity", || { Any::known_dot(f64_any(0x7ff0000000000000), &member_functions::TO_EXPONENTIAL).end_call(|| [BigInt::from_static(&LITERAL_0).to_any()]) });
-    check_throws("tooManyDigits", || { Any::known_dot(f64_any(0x3ff0000000000000), &member_functions::TO_EXPONENTIAL).end_call(|| [f64_any(0x4059400000000000)]) });
-    check_throws("bigint", || { Any::known_dot(f64_any(0x3ff0000000000000), &member_functions::TO_EXPONENTIAL).end_call(|| [BigInt::from_static(&LITERAL_0).to_any()]) });
+    check_throws("bigintOnInfinity", || { f64_any(0x7ff0000000000000).view().known_dot(&member_functions::TO_EXPONENTIAL).end_call_with(|call| call(Values::new(&[BigInt::from_static(&LITERAL_0).to_any().view()]))) });
+    check_throws("tooManyDigits", || { f64_any(0x3ff0000000000000).view().known_dot(&member_functions::TO_EXPONENTIAL).end_call_with(|call| call(Values::new(&[f64_any(0x4059400000000000).view()]))) });
+    check_throws("bigint", || { f64_any(0x3ff0000000000000).view().known_dot(&member_functions::TO_EXPONENTIAL).end_call_with(|call| call(Values::new(&[BigInt::from_static(&LITERAL_0).to_any().view()]))) });
 }

@@ -20,6 +20,6 @@ pub fn module() -> Any {
         _b424.view().dot(Index::Element(0)).dot(Index::String(&LITERAL_5)).to_any()
     } fjs_9 }, length: 0, text: Some(&LITERAL_4) }; static ITEM_0: StaticFunction = StaticFunction { code: { fn fjs_4(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
         let _b204: Any = Any::rest(_args, 0).to_any();
-        _b204.view().dot(Index::Element(0)).to_any() + _b204.view().dot(Index::Element(1)).to_any()
+        _b204.view().dot(Index::Element(0)) + _b204.view().dot(Index::Element(1))
     } fjs_4 }, length: 0, text: Some(&LITERAL_1) }; StaticObject::new([(&LITERAL_0, StaticAny::function(&ITEM_0)), (&LITERAL_2, StaticAny::array(&ITEM_1)), (&LITERAL_3, StaticAny::function(&ITEM_2)), (&LITERAL_6, StaticAny::nullish(Nullish::Undefined))]) }; Object::from_static(&VALUE).to_any() }
 }

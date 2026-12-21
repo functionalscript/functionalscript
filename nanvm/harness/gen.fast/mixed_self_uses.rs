@@ -20,8 +20,8 @@ pub fn module() -> Any {
         let mut _b1105: Any = Nullish::Undefined.to_any();
         '_loop19: loop {
             let _b1008: Any = _b1104.clone();
-            if Any::gt(_b1008.clone(), f64_any(0x3ff0000000000000)).view().to_boolean() {
-                let _b1106: Any = _b1008.clone() - f64_any(0x3ff0000000000000);
+            if _b1008.view().gt(f64_any(0x3ff0000000000000).view()).view().to_boolean() {
+                let _b1106: Any = _b1008.view() - f64_any(0x3ff0000000000000).view();
                 _b1104 = _b1106;
                 continue '_loop19;
             } else { if _b1008.view().strict_eq(f64_any(0x3ff0000000000000).view()) {

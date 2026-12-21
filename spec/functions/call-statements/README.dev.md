@@ -14,6 +14,37 @@ WebAssembly that Rust builds to. Its Run button calls the default export
 with `2` and `5`, as JavaScript and as WebAssembly, and shows what each call
 returned or threw.
 
+### What Is Refused
+
+An error in both languages:
+
+- **Two calls on one line with no `;`:** `f(1) f(2)` is refused at the second `f`,
+  as JavaScript refuses it.
+
+Valid JavaScript, refused by design:
+
+- **A value that is no call,** refused at the statement's name (`unexpected token`):
+  an operator's result discarded, `x;`, `x.y;`, `f(x).y;` or `f(x) + 1;`, is almost
+  always a mistake. A read made only for its failure is spelled as a `const` or a
+  comma operand. A bare array, `[f];`, is refused the same way.
+- **The conversions,** `Number(x);` and `String(x);`: each is an operator, not a
+  call ([operators and functions](../../principles/README.md#operators-and-functions)).
+- **A statement opening with `(` or a backtick:** `(0, o.f)(x);`, `(f(x));`,
+  `` `a`.trim(); ``. Each would continue the statement before it where no `;` ends
+  it (JavaScript reads `f` on one line and `(g)(x)` on the next as `f(g)(x)`, and a
+  backtick there as the tagged template `` f`x` ``, which the grammar refuses at
+  its head), so the grammar could not tell them from a new statement with one
+  symbol. They are refused, never split into a statement JavaScript would not see.
+- **A statement opening with a prefix** opens an operator's result, refused as any
+  is.
+- **A call on a literal,** `"a".trim();`. A literal continues nothing before it, so
+  this has no such hazard; it is left out because no module calls a member of a
+  constant for its failure, and whether to admit it is open.
+- **A reserved word,** `var`, `for` or `else`, begins no statement, and is refused
+  at the word.
+- **`"use strict";`,** JavaScript's directive. A module is strict already, so it
+  does nothing; whether to admit it as the nothing it is, is open.
+
 ### Links
 
 - The register rows [`st.literal-call` and `st.directive`](../../todo/refused-constructs.md) record the two forms the page leaves open.

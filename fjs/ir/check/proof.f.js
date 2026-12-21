@@ -1227,7 +1227,7 @@ export const proof = {
         // the mark itself
         assertEq(plainWhy({ imports: [memory], functions: [['f', slot('drop', fn(lp, unit, () => make([])))]], exports: [] }), 'f: a slot function is of a module that defines a counted type')
         assertEq(plainWhy(plus(hint({ inline: 'always' }, slot('drop', fn(lp, unit, dropBody))))), 'f is inline always and a slot function, whose forms no other function may hold')
-        assertEq(plainWhy(plus(/** @type {Fn} */ ({ ...fn(lp, unit, dropBody), slot: /** @type {'drop'} */ (/** @type {unknown} */ ('bogus')) }))), 'f: a slot function is store, load or drop, not bogus')
+        assertEq(plainWhy(plus(/** @type {Fn} */ ({ ...fn(lp, unit, dropBody), slot: /** @type {'drop'} */ (/** @type {unknown} */ ('bogus')) }))), 'f: a slot function is store, load, lend or drop, not bogus')
     },
     // Closed brands: literal ctor and marked extractors introduce; open as into a brand is refused; unmarked dynamic intro is refused.
     codeUnits: () => {

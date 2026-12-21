@@ -12,7 +12,7 @@ use nanvm_lib::vm::{
 pub fn module() -> Any {
     static LITERAL_0: StaticString = { static UNITS: [u8; 34] = *b"function floor() { [native code] }"; ascii(&UNITS) };
     let (runtime, builtin_math_floor) = {
-        ({ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }, Function::function_with_text({ fn math_floor(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::argument(_args, 0).to_number().floor().to_any() } math_floor }, 1, [], Some(String::from_static(&LITERAL_0))).to_any(),)
+        ({ static VALUE: StaticObject<0> = StaticObject::new([]); Object::from_static(&VALUE).to_any() }, Function::function_with_text({ fn math_floor(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::view_argument(_args, 0).to_number().floor().to_any() } math_floor }, 1, [], Some(String::from_static(&LITERAL_0))).to_any(),)
     };
     static LITERAL_1: StaticString = { static UNITS: [u8; 35] = *b"()=>{throw \"floor extra argument\";}"; ascii(&UNITS) };
     static LITERAL_2: StaticString = { static UNITS: [u8; 20] = *b"floor extra argument"; ascii(&UNITS) };
@@ -22,7 +22,7 @@ pub fn module() -> Any {
     let _b0: Any = builtin_math_floor.clone();
     static FUNCTION_2: StaticFunction = StaticFunction { code: { fn fjs_2(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::throw(String::from_static(&LITERAL_2).to_any()) } fjs_2 }, length: 0, text: Some(&LITERAL_1) };
     let _b2: Any = Function::from_static(&FUNCTION_2).to_any();
-    [(String::from_static(&LITERAL_3), [(String::from_static(&LITERAL_4), _b0.clone().view().call_args(Values::new(&[f64_any(0x3ffe666666666666).view(), _b2.view().call_args(Values::new(&[])).view()])))].to_object().to_any()), (String::from_static(&LITERAL_5), Nullish::Undefined.to_any())].to_object().to_any()
+    [(String::from_static(&LITERAL_3), [(String::from_static(&LITERAL_4), _b0.view().call_args(Values::new(&[f64_any(0x3ffe666666666666).view(), _b2.view().call_args(Values::new(&[])).view()])))].to_object().to_any()), (String::from_static(&LITERAL_5), Nullish::Undefined.to_any())].to_object().to_any()
 }
 
 #[rustfmt::skip]

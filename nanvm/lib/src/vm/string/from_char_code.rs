@@ -5,9 +5,9 @@ impl String {
     /// `String.fromCharCode(...args)`: ToUint16 of each argument, in order.
     /// Code units are preserved, including unpaired surrogates.
     pub fn from_char_code<'a>(args: impl Into<Values<'a>>) -> Self {
-        args.into()
-            .iter()
-            .map(|value| value.to_number().to_uint32() as u16)
+        let args = args.into();
+        (0..args.len())
+            .map(|i| args.view(i).to_number().to_uint32() as u16)
             .to_string()
     }
 }

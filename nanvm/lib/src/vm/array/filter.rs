@@ -11,7 +11,7 @@ impl Array {
     pub(crate) fn filter(&self, f: &Function) -> Array {
         (0..self.length())
             .filter(|&i| self.visit(f, i).view().to_boolean())
-            .map(|i| self.item(i))
+            .map(|i| self.item(i).to_any())
             .to_array()
     }
 }

@@ -10,6 +10,17 @@ impl Neg for Any {
     }
 }
 
+impl Neg for crate::vm::ViewAny<'_> {
+    type Output = Any;
+    fn neg(self) -> Self::Output {
+        // https://tc39.es/ecma262/#sec-unary-minus-operator
+        match self.unpack_ref() {
+            crate::vm::Ref::BigInt(b) => (-b).into(),
+            _ => (-self.to_numeric()).into(),
+        }
+    }
+}
+
 #[cfg(test)]
 mod test {
 

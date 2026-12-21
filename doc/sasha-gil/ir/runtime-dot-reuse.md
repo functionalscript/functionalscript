@@ -128,7 +128,7 @@ The table above is what
 interpreter is EDAG `memo` with the package runtime
 (`fjs/js/runtime/gen.edag.js`). WASM is the ordinary path
 `resolve → toFast → lowerMade → lifetime → check → emit → loadProgram`,
-once with the release heap (`d1: {}`) and once with the debug heap
+once with the release heap (with D1, the default) and once with the debug heap
 (`debug: true`). Each JSON line is one program and one input: `interp`,
 `wasm` and `debug`. A lowering refusal is `{ refuse: "lower", message }`.
 A throw is `{ ok: false, throw }`. `undefined` prints as
