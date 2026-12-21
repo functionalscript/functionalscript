@@ -32,10 +32,14 @@ export type _Lowered<T> = readonly [_State, T]
 export type _Lower = (state: _State, hint: string, fr: FRule) => _Lowered<string>
 
 /**
- * The nullability worklist: the tags found so far, and the rules to
- * recompute, newest first.
+ * How a rule uses a rule it names: a sequence needs all of its items, a
+ * repeat its one item, and a variant has it as the branch at `place`, with
+ * that branch's `tag`.
  */
-export type _TagWalk = {
-    readonly tags: OrderedMap<EmptyTag>
-    readonly pending: _Stack<string>
-}
+export type _How =
+    | { readonly kind: 'all' }
+    | { readonly kind: 'one' }
+    | { readonly kind: 'branch', readonly place: number, readonly tag: string }
+
+/** One use of a rule by the rule `user`. */
+export type _Use = { readonly user: string, readonly how: _How }

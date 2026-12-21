@@ -16,7 +16,7 @@
  * @import { DataRule, Rule as FRule, Thunk } from '../types.ts'
  * @import { EmptyTag, EmptyTagMap, GrammarData, Rule, RuleNameMap, RuleSet, RuleVisitor, Sequence, Terminal, Variant } from './types.ts'
  * @import { OrderedMap } from '../../types/ordered_map/types.ts'
- * @import { _Lower, _Lowered, _Stack, _State, _TagWalk } from './private.ts'
+ * @import { _How, _Lower, _Lowered, _Stack, _State, _Use } from './private.ts'
  */
 
 import { assert, assertNotNullish } from '../../asserts/module.f.js'
@@ -102,71 +102,126 @@ const emptyTagVisitor = nullable => ({
     repeat: (min, _max, item) => min === 0 || nullable(item) ? true : undefined,
 })
 
+/** @type {_How} */
+const all = { kind: 'all' }
+
+/** @type {_How} */
+const one = { kind: 'one' }
+
 /**
- * The rules a rule names, by name: what its tag is computed from, so what a
- * change of theirs may change. A name that is no string names no rule.
+ * How a rule uses each rule it names: a sequence needs all its items, a
+ * repeat its one item, and a variant names a branch by its place and tag.
+ * A name that is no string names no rule.
  *
- * @type {RuleVisitor<readonly unknown[]>}
+ * @type {RuleVisitor<readonly (readonly [unknown, _How])[]>}
  */
-const named = {
+const uses = {
     set: () => [],
-    sequence: items => items,
-    variant: branches => definedValues(branches),
-    repeat: (_min, _max, item) => [item],
+    sequence: items => items.map(item => [item, all]),
+    variant: branches => definedEntries(branches).map(([tag, item], place) => [item, { kind: 'branch', place, tag }]),
+    repeat: (_min, _max, item) => [[item, one]],
+}
+
+/** How many items a sequence still waits for, before any is nullable. @type {RuleVisitor<number>} */
+const needs = {
+    set: () => 0,
+    sequence: items => items.length,
+    variant: () => 0,
+    repeat: () => 0,
 }
 
 /** @type {(tail: _Stack<string>, name: string) => _Stack<string>} */
 const pushName = (tail, name) => ({ first: name, tail })
 
-/**
- * The rules that name each rule, a stack per name.
- *
- * @type {(m: OrderedMap<_Stack<string>>, rule: readonly [string, Rule]) => OrderedMap<_Stack<string>>}
- */
-const addUsers = (m, [name, rule]) => matchRule(named)(rule).reduce(
-    /** @type {(m: OrderedMap<_Stack<string>>, item: unknown) => OrderedMap<_Stack<string>>} */
-    ((m, item) => typeof item === 'string' ? setReplace(item)(pushName(at(item)(m), name))(m) : m),
-    m)
-
 /** The tag of a rule so far: none until one is found. @type {(tags: OrderedMap<EmptyTag>) => (name: string) => EmptyTag} */
 const tagOf = tags => name => at(name)(tags) ?? undefined
 
-/** Whether a name is nullable so far; a name that is no string never is. @type {(tags: OrderedMap<EmptyTag>) => (item: unknown) => boolean} */
-const nullableIn = tags => item => typeof item === 'string' && tagOf(tags)(item) !== undefined
+/** @type {(name: string, tag: EmptyTag) => (tags: OrderedMap<EmptyTag>) => OrderedMap<EmptyTag>} */
+const setTag = (name, tag) => setReplace(name)(tag)
+
+/** @type {(name: string, use: _Use) => (m: OrderedMap<_Stack<_Use>>) => OrderedMap<_Stack<_Use>>} */
+const addUse = (name, use) => m => setReplace(name)(/** @type {_Stack<_Use>} */ ({ first: use, tail: at(name)(m) ?? null }))(m)
+
+/**
+ * The uses of each rule, a stack per name; a rule named twice is used twice.
+ *
+ * @type {(m: OrderedMap<_Stack<_Use>>, rule: readonly [string, Rule]) => OrderedMap<_Stack<_Use>>}
+ */
+const addUses = (m, [user, rule]) => matchRule(uses)(rule).reduce(
+    /** @type {(m: OrderedMap<_Stack<_Use>>, use: readonly [unknown, _How]) => OrderedMap<_Stack<_Use>>} */
+    ((m, [item, how]) => typeof item === 'string' ? addUse(item, { user, how })(m) : m),
+    m)
+
+/** Nothing is nullable yet: what a rule's tag is from its own shape alone. */
+const shapeOnly = emptyTagVisitor(() => false)
 
 /**
  * Computes, for every rule in the set, whether it can match empty input, by
  * the standard nullable-set fixpoint: a sequence is nullable iff all of its
- * items are, a variant iff at least one branch is (its tag is that
+ * items are, a variant iff at least one branch is (its tag is the last such
  * branch's), a repeat iff its `min` is `0` or its item is nullable, and a
  * set never. A name that is no string is never nullable.
  *
- * Rules may reference each other cyclically, so every rule starts as
- * non-nullable, and a worklist recomputes a rule and, when its tag changes,
- * the rules that name it, until nothing changes. A change only ever makes a
- * rule nullable or moves a variant's tag to a later nullable branch, both
- * bounded, so this terminates, at the least solution, whatever the order. A
- * rule is recomputed once per change of a rule it names, not once per round
- * over the whole set, and every update is one step in an ordered map.
+ * Rules may reference each other cyclically, so this is the least solution,
+ * found the way Horn clauses are: every rule starts from its own shape; a
+ * rule found nullable is visited once, and each use of it is read once. A
+ * sequence counts down the items it still waits for, a repeat is nullable at
+ * once, and a variant keeps its latest nullable branch. A variant whose tag
+ * moves stays nullable, so the rules that use it learn nothing new. The work
+ * is linear in the size of the set.
  *
  * @type {(ruleSet: RuleSet) => EmptyTagMap}
  */
 export const emptyTagMap = ruleSet => {
     const names = keys(ruleSet)
-    const all = entries(ruleSet)
-    const users = all.reduce(addUsers, emptyOrdered)
-    /** @type {_TagWalk} */
-    const start = { tags: emptyOrdered, pending: names.reduceRight(pushName, null) }
-    let s = start
-    while (s.pending !== null) {
-        const { tags, pending } = s
-        const name = pending.first
-        const tag = matchRule(emptyTagVisitor(nullableIn(tags)))(assertNotNullish(entry(ruleSet, name)))
-        s = tag === tagOf(tags)(name)
-            ? { tags, pending: pending.tail }
-            : { tags: setReplace(name)(tag)(tags), pending: toArray(at(name)(users)).reduce(pushName, pending.tail) }
+    const rules = entries(ruleSet)
+    const usesOf = rules.reduce(addUses, emptyOrdered)
+    /** @type {OrderedMap<EmptyTag>} */
+    let tags = emptyOrdered
+    /** @type {OrderedMap<number>} */
+    let waiting = emptyOrdered
+    /** @type {OrderedMap<number>} */
+    let latest = emptyOrdered
+    /** @type {_Stack<string>} */
+    let found = null
+    for (const [name, rule] of rules) {
+        const tag = matchRule(shapeOnly)(rule)
+        if (tag !== undefined) {
+            tags = setTag(name, tag)(tags)
+            found = pushName(found, name)
+        }
+        waiting = setReplace(name)(matchRule(needs)(rule))(waiting)
     }
-    const tagIn = tagOf(s.tags)
+    while (found !== null) {
+        let use = at(found.first)(usesOf) ?? null
+        found = found.tail
+        while (use !== null) {
+            const { user, how } = use.first
+            use = use.tail
+            const was = tagOf(tags)(user) !== undefined
+            if (how.kind === 'all') {
+                const left = (at(user)(waiting) ?? 0) - 1
+                waiting = setReplace(user)(left)(waiting)
+                if (left === 0) {
+                    tags = setTag(user, true)(tags)
+                    found = pushName(found, user)
+                }
+            } else if (how.kind === 'one') {
+                if (!was) {
+                    tags = setTag(user, true)(tags)
+                    found = pushName(found, user)
+                }
+            } else {
+                const place = at(user)(latest)
+                if (place === null || how.place > place) {
+                    latest = setReplace(user)(how.place)(latest)
+                    tags = setTag(user, how.tag)(tags)
+                    if (!was) { found = pushName(found, user) }
+                }
+            }
+        }
+    }
+    const tagIn = tagOf(tags)
     return fromEntries(names.map(name => [name, tagIn(name)]))
 }
 

@@ -230,6 +230,40 @@ export const proof = {
             assertEq(keys(tags).length, n + 1)
             assert(keys(tags).every(name => valueAt(tags, name) === true))
         },
+        // A wide sequence of empty rules, each named after the sequence:
+        // every item is counted down once, not the whole prefix rescanned.
+        wideSequence: () => {
+            const n = 4000
+            /** @type {RuleSet} */
+            const ruleSet = fromEntries([
+                ['top', ['sequence', ...generate(n, i => `e${i}`)]],
+                ...generate(n, i => /** @type {const} */ ([`e${i}`, ['sequence']])),
+            ])
+            assertEq(valueAt(emptyTagMap(ruleSet), 'top'), true)
+        },
+        // The same empty rule named four thousand times: each use is read
+        // once, and the sequence becomes nullable once.
+        repeatedItem: () => {
+            const n = 4000
+            /** @type {RuleSet} */
+            const ruleSet = { top: ['sequence', ...generate(n, () => 'e')], e: ['sequence'], other: ['sequence', 'e', 'x'], x: one('x') }
+            const tags = emptyTagMap(ruleSet)
+            assertEq(valueAt(tags, 'top'), true)
+            assertEq(valueAt(tags, 'other'), undefined)
+        },
+        // A wide variant keeps its latest nullable branch as branches are
+        // found, without rereading the others.
+        wideVariant: () => {
+            const n = 4000
+            /** @type {RuleSet} */
+            const ruleSet = fromEntries([
+                ['top', ['variant', fromEntries(generate(n, i => [`k${i}`, i % 3 === 0 ? 'x' : `e${i}`]))]],
+                ...generate(n, i => /** @type {const} */ ([`e${i}`, ['sequence']])),
+                ['x', one('x')],
+            ])
+            // the last branch names no nullable rule, so the one before it is the tag
+            assertEq(valueAt(emptyTagMap(ruleSet), 'top'), `k${n - 2}`)
+        },
     },
     validate: {
         ok: () => {
