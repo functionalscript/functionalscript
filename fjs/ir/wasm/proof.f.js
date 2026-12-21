@@ -23,12 +23,18 @@ import { emit } from './module.f.js'
 import { fromSections, name as trapsName } from './traps/module.f.js'
 import { toJson } from '../../media/json/module.f.js'
 import { nameOf } from '../../types/object/name/module.f.js'
+import { write } from '../../media/wasm/binary/write/module.f.js'
+import { parse } from '../../media/wasm/binary/parse/module.f.js'
 
 /** @type {(m: Module) => ReturnType<typeof emit>} */
 const emitted = m => emit(assertOk(check(m)), false)
 
 /** The instructions of a module's first function, one after another. @type {(m: Module) => string} */
 const body = m => emitted(m).functions[0].body.map(x => x.join(' ')).join(', ')
+
+/** The known section each custom follows, and the custom's name. @type {(bytes: readonly number[]) => string} */
+const places = bytes => toJson(assertOk(parse(bytes)).customs.map(({ after, content }) =>
+    [after, content[0] === 'name' ? 'name' : content[1]]))
 
 /**
  * The instructions of `f(a, b) = name(a, b)`, or of `f(a) = name(a)`
@@ -2106,6 +2112,14 @@ export const proof = {
     },
     // A release build of the same module traps alone.
     trapRelease: () => assertEq(emitted(trapSites).exports.map(nameOf).join(), 'pick,never'),
+    // Custom sections follow the last known section: `data` where the writer
+    // emits one, `code` otherwise. wabt refuses a data section after `name`.
+    sectionOrder: () => {
+        assertEq(places(write(emitted(literals))), '[["data","name"],["data","fjs.layout"]]')
+        assertEq(places(write(emitted(addressing))), '[["data","name"],["data","fjs.layout"]]')
+        assertEq(places(write(emit(assertOk(check(trapSites)), false, true))), '[["data","name"],["data","fjs.traps"]]')
+        assertEq(places(write(emitted(samples))), '[["code","name"]]')
+    },
     // A module that has no constants has no `init`.
     none: () => assertEq(emitted(unknown).exports.map(nameOf).join(), unknown.exports.join()),
     constants: () => assertEq(wat(emitted(constants)), [

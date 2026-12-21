@@ -34,6 +34,7 @@ import { lifetime } from '../../../fjs/ir/lifetime/module.f.js'
 import { check } from '../../../fjs/ir/check/module.f.js'
 import { emit } from '../../../fjs/ir/wasm/module.f.js'
 import { write } from '../../../fjs/media/wasm/binary/write/module.f.js'
+import { readL1 } from '../../../fjs/ir/from_fast/bundle/module.mjs'
 import { contractFactory } from '../../../fjs/ir/host/js/module.mjs'
 import { loadProgram } from '../../../fjs/ir/l0/host/load.mjs'
 
@@ -72,7 +73,7 @@ if (runtimeRead[0] !== 'ok' || runtimeRead[1] === null || typeof runtimeRead[1] 
 const interpRuntime = /** @type {HostObject} */ (runtimeRead[1])
 const errorSrc = take('error source', sourceOf(readFileSync(join(root, 'fjs/wasm/runtime/l1/error/module.f.js'), 'utf8')))
 const errors = take('errors', errorTable(errorSrc.fast))
-const l1src = take('l1 source', sourceOf(readFileSync(join(root, 'fjs/wasm/runtime/l1/module.f.js'), 'utf8')))
+const l1src = take('l1 source', readL1())
 const base = l1Runtime(errors)
 const l1plain = take('L1', lower(l1Whole, base)(l1src.fast, l1src.imports))
 
