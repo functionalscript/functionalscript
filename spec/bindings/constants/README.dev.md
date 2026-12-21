@@ -32,8 +32,10 @@ Valid JavaScript, refused by design:
 
 - **`undefined`, `NaN` and `Infinity` as names,** although a JavaScript module may
   bind them, so that each denotes its value wherever a value stands.
-- **`Array`, `Boolean`, `Number`, `Object` and `String` as names** (reserved under
-  [global names](../../todo/2365-global-names.md)).
+- **`Array`, `BigInt`, `Boolean`, `Math`, `Number`, `Object`, `String` and
+  `encodeURIComponent` as names** (reserved under
+  [global names](../../todo/2365-global-names.md); the list is `reservedGlobals` in
+  [`fjs/js/keywords`](../../../fjs/js/keywords/module.f.js)).
 - **`then` as an export's name,** and only there
   ([exporting a value](../../modules/exports/README.md)).
 - **A name read before its declaration.** An ordinary function that only refers
@@ -43,7 +45,7 @@ Valid JavaScript, refused by design:
 
 ### Links
 
-`Array`, `Boolean`, `Number`, `Object` and `String` are reserved under
+The reserved global names are listed under
 [global names](../../todo/2365-global-names.md). A DataJS document writes shared
 values in its [normalized form](../../datajs/README.md#normalized-form).
 

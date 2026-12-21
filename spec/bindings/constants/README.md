@@ -56,19 +56,22 @@ A name is an [identifier](../../lexical/identifiers/README.md). One rule says wh
 identifiers a binding may take, for every kind of binding: a `const`, a body
 `const`, a parameter (fixed or rest), and an import's local name.
 
-- **Any word JavaScript lets a module bind**, with nine exceptions.
-- **The exceptions always mean the built-in:** `undefined`, `NaN` and `Infinity`
-  denote their values wherever a value stands
-  ([numbers](../../values/numbers/README.md)). `Array`, `Boolean`, `Number`,
-  `Object` and `String` have no standalone values:
+- **Any word JavaScript lets a module bind**, except the words below, which always
+  mean the built-in.
+- **`undefined`, `NaN` and `Infinity`** denote their values wherever a value stands
+  ([numbers](../../values/numbers/README.md)).
+- **Eight global names** stand only in their built-in places:
 
   | Word | Stands as |
   |------|-----------|
   | `Array` | [instance checks](../../operators/instanceof/README.md) |
+  | `BigInt` | the [BigInt conversion](../../conversions/bigint/README.md) |
   | `Boolean` | the [boolean conversion](../../conversions/boolean/README.md) |
   | `Number` | the [number conversion](../../conversions/number/README.md), and a namespace of [static functions](../../built-ins/static-functions/README.md) |
-  | `String` | the [string conversion](../../conversions/string/README.md) |
+  | `String` | the [string conversion](../../conversions/string/README.md), and the namespace of `String.fromCharCode` |
   | `Object` | a namespace of [static functions](../../built-ins/static-functions/README.md) |
+  | `Math` | a namespace of [static functions](../../built-ins/static-functions/README.md) |
+  | `encodeURIComponent` | the global [function](../../built-ins/static-functions/README.md#uri-component-encoding) |
 
 - **A word that is a keyword only in some position** is an ordinary name, as in
   JavaScript: `async`, `of`, `get`, `set`, `from`, `as`, and also `type` and
