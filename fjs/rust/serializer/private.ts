@@ -4,6 +4,9 @@ import type { BindingId, Step } from '../../js/ast/types.ts'
 import type { Block, Function, Statement, Value } from '../../js/ast/prepare/types.ts'
 import type { _Context, _Output } from './types.ts'
 import type { List } from '../../types/list/types.ts'
+import type { PersistentMap } from '../../types/map/types.ts'
+
+export type _SnapshotPath = readonly [statements: readonly Statement[], start: number, active: PersistentMap<BindingId, boolean>]
 
 /** A `define` of a module initializer with the lines it spells. */
 export type _Define = readonly [statement: readonly ['define', BindingId, Value], text: readonly string[]]
