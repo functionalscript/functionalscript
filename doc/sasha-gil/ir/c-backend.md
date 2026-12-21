@@ -228,8 +228,15 @@ only has to regain control.
   release builds included, checks the index against the table's size and
   a signature id stored per entry, and traps on a mismatch. That is one
   compare per indirect call. Dropping it would need a proof of the entry.
-- **Tail calls.** None are needed: the WASM emitter emits no
-  `return_call`, and loops are explicit.
+- **Tail calls.** None are needed today: the WASM emitter emits no
+  `return_call`, and loops are explicit. If the IR gets a tail call form
+  later (mutual recursion that is not a loop, or a state machine of
+  functions), C spells it `[[clang::musttail]] return f(...)`. clang has
+  had it since clang 13. GCC 15 accepts the same attribute, with fixes
+  still landing in 15.x ([second-backend.md](./second-backend.md#c-recommended)).
+  Both refuse to compile a call they cannot make a tail call, so the
+  guarantee is checked at build time. MSVC has no such attribute, so there
+  the form would need a trampoline. WASM's twin is `return_call`.
 - **Stack.** The C stack replaces V8's. Deep recursion in the compiler
   (recursive descent and the FAST passes) needs a large stack: the host
   runs the program on a thread with a stack size it sets (for example
