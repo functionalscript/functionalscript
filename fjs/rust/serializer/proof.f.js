@@ -1402,6 +1402,11 @@ export const proof = {
         const spreads = inFunction([], ['object', [['...', arg], [':', 'items', ['array', [['...', arg]]]]]])
         assert(spreads.includes('spread_item_view(Any::view_argument(_args, 0))'), spreads)
         assert(spreads.includes('spread_entries_view(Any::view_argument(_args, 0))'), spreads)
+        for (const items of /** @type {const} */ ([[], [0], [arg], [['...', arg], arg]])) {
+            const otherArm = yielding([['array', items]])
+            const result = inFunction([['define', 12, ['if', ['instanceof', arg, 'Array'], yielding([arg]), otherArm]]], ['ref', 12])
+            assert(!result.includes('destructure('), result)
+        }
         const direct = inFunction([['define', 12, pattern(arg)]], ['ref', 12])
         assert(direct.includes('destructure(Any::view_argument(_args, 0))'), direct)
         assert(direct.includes('_b12.to_any()'), direct)
