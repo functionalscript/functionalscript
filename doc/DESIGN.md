@@ -40,6 +40,23 @@ parser) is an acceptable interim answer — provided crossing it is refused rath
 than silently mishandled ([§10](#10-refuse-what-you-cannot-handle)); a semantic
 assumption baked into a format or contract for speed is not.
 
+**Never write quadratic code, not even the first time.** The right complexity
+class is not an optimization: it is part of being correct, and it is chosen
+when the code is written, not after a measurement exposes it. A loop over n
+items that copies or scans something of size n at each step is O(n²), and it
+always turns up later, at the worst moment, on a larger input or a slower
+backend (an LL(1) follow analysis that copied an object per update cost the
+WASM-built compiler 29 s at start-up). It costs no more to write the linear
+or n log n form the first time, and it is what an experienced programmer does by habit.
+The usual forms are a growing value copied at every step, a scan of a
+growing collection at every step, and rounds over a whole structure until
+nothing changes; the FunctionalScript traps and their replacements are in
+[fjs/AGENTS.md](../fjs/AGENTS.md#no-quadratic-loops).
+
+This is not the premature optimization the rule above forbids: it changes no
+design, adds no special case, and keeps the code simple. Constant factors are
+still a separate, measured task.
+
 ## 2. The API is the most important part of quality
 
 **Quality is the main priority, and the API is the most important part of it.**

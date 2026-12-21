@@ -424,8 +424,10 @@ Where each kind of documentation belongs:
 - Don't mutate arrays, sets, maps, or objects in place. Avoid `.push`, `.pop`,
   `.shift`, `.unshift`, `.splice`, `.sort`, `.reverse`, `Set#add`, `Set#delete`,
   `Map#set`, `Map#delete`, and index/property assignment on accumulators. Build
-  new values with `.map`, `.filter`, `.flatMap`, spread, `new Set([...prev, x])`,
-  `new Map([...prev, [k, v]])`, and `Object.fromEntries(entries.map(...))`.
+  new values with `.map`, `.filter`, `.flatMap`, spread, and
+  `Object.fromEntries(entries.map(...))`. A spread copies the whole value, so
+  it builds one value, never an accumulator a loop grows: see
+  [No quadratic loops](#no-quadratic-loops).
 - Use `let` variables only within the function body where they are declared.
 
 #### One realm, one prototype chain
@@ -1178,6 +1180,28 @@ duplicating it (e.g. `fjs/rtti/parse` and `fjs/rtti/validate` take the error
 shape, the path bookkeeping, the primitive checks and the container readers
 from `fjs/rtti/common`, through `readerOf`, rather than one reader importing
 them from the other).
+
+#### No quadratic loops
+
+Never write quadratic code, not even the first time
+([DESIGN.md §1](../doc/DESIGN.md#1-simplicity-first)). Immutability makes the
+quadratic form the easy one to write, so watch for it in every loop, `reduce`
+and recursion over an input:
+
+- `{ ...m, [k]: v }`, `[...acc, x]`, `new Set([...prev, x])` or
+  `new Map([...prev, [k, v]])` on an accumulator copies all of it at every
+  step. Grow a persistent structure instead — `types/ordered_map`,
+  `types/map`, `types/string_set`, `types/btree` — or cons a list
+  (`{ first, tail }`) and convert it once at the end (`toArray`, then
+  `toReversed()` where the order matters).
+- `.includes`, `.indexOf`, `.find` or `.some` on an array that grows as the
+  loop runs is a scan per step: ask a set or a map.
+- Relaxing a whole structure round after round until nothing changes costs a
+  round per step of the longest chain: use a worklist that revisits only what
+  changed.
+
+A spread of a fixed-shape record (`{ ...state, index: i + 1 }`) is not this:
+its size does not grow with the input.
 
 #### Hoist helpers to module scope
 
