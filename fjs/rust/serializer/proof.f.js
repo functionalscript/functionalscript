@@ -1103,7 +1103,7 @@ export const proof = {
             "let _b11: ViewAny<'_> = _b10.dot(Index::String(&LITERAL_2)).dot(Index::String(&LITERAL_3));",
             'let _b12: Any = Any::view_argument(_args, 0).dot_index(Index::String(&LITERAL_4)).end_call_with(',
             'let _b13: Any = strict_eq(_b10, _b11.dot(Index::String(&LITERAL_5)));',
-            '[_b10.to_any(), _b11.to_any(), _b12.clone(), _b13.clone()].to_array().to_any()',
+            '[_b10.to_any(), _b11.to_any(), _b12, _b13].to_array().to_any()',
         ]) {
             assert(code.includes(line), code)
         }
@@ -1244,7 +1244,7 @@ export const proof = {
         assert(code.includes("'_loop0_1: loop {"))
         assert(code.includes("continue '_loop0;"))
         assert(code.includes("break '_loop0_1;"))
-        assert(code.includes('return _b0.clone();'))
+        assert(code.includes('return _b0;'))
         const throws = unwrap(scope({ statements: [], exit: ['loop', outer, { statements: [], exit: ['throw', 2] }] }, options))
         assertEq(throws.lines.join('\n'), "'_loop0: loop { return Any::throw(f64_any(0x4000000000000000)); }")
     },
@@ -1305,6 +1305,30 @@ export const proof = {
         assert(safe.includes("let _b11: ViewAny<'_> = _b10.view();"), safe)
         const live = inFunction(reads, ['ref', 11])
         assert(live.includes('let _b11: Any = _b10.clone();'), live)
+    },
+    lastUses: () => {
+        const local = /** @type {const} */ (['ref', 10])
+        const start = /** @type {const} */ (['define', 10, ['array', [['ref', x]]]])
+        const inspect = /** @type {const} */ (['define', 11, ['()', ['ref', x], [['!==', local, null]]]])
+        const returned = inFunction([start, inspect], local)
+        assert(returned.includes('_b10.view()') && !returned.includes('_b10.clone()'), returned)
+        const nested = inFunction([start, inspect], ['object', [[':', 'a', ['array', [local]]]]])
+        assert(nested.includes('[_b10].to_array()'), nested)
+        const captured = inFunction([start, ['define', 11, captureReader([local])]], ['ref', 11])
+        assert(captured.includes('[_b10]'), captured)
+        const spread = inFunction([start], ['object', [['...', ['array', [['...', local]]]]]])
+        assert(spread.includes('spread_item(_b10)'), spread)
+        const repeated = inFunction([start], ['array', [local, local]])
+        assert(repeated.includes('[_b10.clone(), _b10.clone()]'), repeated)
+        const live = inFunction([start, ['define', 11, ['.', local, 0]]], ['array', [local, ['ref', 11]]])
+        assert(live.includes('[_b10.clone(), _b11.to_any()]'), live)
+        const later = inFunction([start, ['define', 11, captureReader([local])]], local)
+        assert(later.includes('[_b10.clone()]'), later)
+        const target = /** @type {const} */ ({ kind: 'loop', index: 2 })
+        const loop = inFunction([start, ['loop', target, {
+            statements: [['define', 11, ['array', [local]]]], exit: ['continue', target],
+        }]], 0)
+        assert(loop.includes('[_b10.clone()]'), loop)
     },
     destructuring: () => {
         const arg = /** @type {const} */ (['ref', x])

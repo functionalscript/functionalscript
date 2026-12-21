@@ -36,7 +36,7 @@ pub fn module() -> Any {
         Function::function_with_text({ fn fjs_6(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
             let _frame = _self.frame();
             _frame.item(0).to_any()
-        } fjs_6 }, 0, [_b4.clone()], Some(String::from_static(&LITERAL_2))).to_any()
+        } fjs_6 }, 0, [_b4], Some(String::from_static(&LITERAL_2))).to_any()
     } fjs_7 }, length: 1, text: Some(&LITERAL_1) };
     let _b7: Any = Function::from_static(&FUNCTION_7).to_any();
     static FUNCTION_34: StaticFunction = StaticFunction { code: { fn fjs_34(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
@@ -49,7 +49,7 @@ pub fn module() -> Any {
             [false.to_any(), [spread_array([spread_item(_b14.to_any()), value_item(Function::function_with_text({ fn fjs_25(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
                 let _frame = _self.frame();
                 [_frame.item(0).to_any(), _frame.item(1).to_any()].to_array().to_any()
-            } fjs_25 }, 0, [_b20.to_any(), _b21.clone()], Some(String::from_static(&LITERAL_4))).to_any())])].to_array().to_any()].to_array().to_any()
+            } fjs_25 }, 0, [_b20.to_any(), _b21], Some(String::from_static(&LITERAL_4))).to_any())])].to_array().to_any()].to_array().to_any()
         } else { [true.to_any(), [_b14.to_any()].to_array().to_any()].to_array().to_any() }
     } fjs_34 }, length: 3, text: Some(&LITERAL_3) };
     let _b34: Any = Function::from_static(&FUNCTION_34).to_any();
@@ -71,7 +71,7 @@ pub fn module() -> Any {
         let _b103: ViewAny<'_> = _b102.dot(Index::Element(0));
         let _b106: Any = if _b103.strict_eq(Nullish::Undefined.to_any().view()) { f64_any(0x4022000000000000) } else { _b103.to_any() };
         let _b107: Any = _b102.known_dot(&member_functions::SLICE).end_call_with(|call| call(Values::new(&[f64_any(0x3ff0000000000000).view()])));
-        [Function::from_static(_descriptor).to_any().view().dot_index(Index::String(&LITERAL_6)).end(), _b106.clone(), _b107.clone()].to_array().to_any()
+        [Function::from_static(_descriptor).to_any().view().dot_index(Index::String(&LITERAL_6)).end(), _b106, _b107].to_array().to_any()
     } fjs_112 }, length: 1, text: Some(&LITERAL_7) };
     let _b112: Any = Function::from_static(&FUNCTION_112).to_any();
     [(String::from_static(&LITERAL_8), {

@@ -92,8 +92,9 @@ performance claims.
       conversions and computed number keys.
 - [x] Borrow arrays in the destructuring preamble `isArray(a) ? a : [...a]`.
       Measure generated clones, retain and release calls and tokenizer time.
-- [ ] A local moves at its last read inside a function, as it does at
-      module level.
+- [x] Move owned function locals at their last read in returns, arrays,
+      object properties and closure captures. Measure generated clones,
+      retain and release calls and tokenizer time.
 
 Truthiness, type checks and equality read a `ViewAny<'_>`; `is_nullish`,
 `is_nan` and formatting inspect borrowed values. `defined` borrows for the
@@ -399,9 +400,15 @@ let _b737: Any = _b891;
 The count is of the values that read a binding, whatever each is spelled as,
 so a read that borrows in place counts with the rest and a move is never
 made ahead of one. A wrong move would not compile. Module locals keep
-`moduleOwnership`. A local that a statement in another list stores, such as
-a slot's snapshot written to a result from inside a branch, is still a copy:
-it waits for a move at the last read of a local.
+`moduleOwnership`.
+
+Within a function, a return, array element, object property or closure
+capture can take an owned local in the same statement list. Earlier calls
+and calculations can finish reading the local before that move. A saved
+view, another use in the same expression or a read in another branch
+still counts against the move. A loop can take a local it declares on
+each iteration. It must keep a local declared outside the loop available
+for the next iteration.
 
 ### What the three changes are worth
 
