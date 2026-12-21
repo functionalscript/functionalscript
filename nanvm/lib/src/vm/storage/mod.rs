@@ -14,8 +14,8 @@ pub(super) use object::Object;
 pub(super) use string::String;
 
 use crate::vm::{
-    Any, ViewAny, function,
-    internal::value::{Internal, Type, free},
+    ViewAny, function,
+    internal::value::{self, Internal, Type, free},
 };
 
 /// The `count` values a block holds, seen where it holds them: the items of
@@ -31,6 +31,40 @@ pub(super) unsafe fn values<'a>(v: Internal, count: usize) -> &'a [ViewAny<'a>] 
     unsafe { v.items(count) }
 }
 
+/// Lets go of a value by its bytes: what dropping an [`Any`] is. A constant
+/// or a scalar has nothing to give up. A counted value gives up one
+/// reference, and the last one lets go of what its block holds, by this
+/// same function, and frees the block. No block is read as owners to be
+/// dropped: the values it holds are let go of as the bytes they are.
+///
+/// # Safety
+///
+/// If `v` is counted, its block is live and the caller gives up one
+/// reference to it.
+#[inline]
+pub(super) unsafe fn internal_drop(v: Internal) {
+    if v.is_dyn() {
+        // SAFETY: by the caller's contract.
+        unsafe { release(v) };
+    }
+}
+
+/// Out of line: a value's last use is in thousands of places of compiled
+/// code, and each of them holds one test and this call.
+///
+/// # Safety
+///
+/// `v` is counted, and the caller gives up one reference to its block.
+#[inline(never)]
+unsafe fn release(v: Internal) {
+    // SAFETY: by the caller's contract, and a block nothing keeps is destroyed once.
+    unsafe {
+        if value::release(v.ptr()) {
+            destroy(v);
+        }
+    }
+}
+
 /// Gives up the `count` values a counted block owns: the one place the
 /// views a block holds are owners.
 ///
@@ -40,12 +74,11 @@ pub(super) unsafe fn values<'a>(v: Internal, count: usize) -> &'a [ViewAny<'a>] 
 /// and nothing reads them again.
 pub(super) unsafe fn release_values(data: *const u8, count: usize) {
     // SAFETY: by the caller's contract; each value was moved into the block
-    // as an owner, and is dropped as one.
+    // as an owner, and gives up its reference here.
     unsafe {
-        core::ptr::drop_in_place(core::ptr::slice_from_raw_parts_mut(
-            data.cast_mut().cast::<Any>(),
-            count,
-        ));
+        for &item in core::slice::from_raw_parts(data.cast::<Internal>(), count) {
+            internal_drop(item);
+        }
     }
 }
 
@@ -58,7 +91,7 @@ unsafe fn drop_values(v: Internal, count: usize) {
     // SAFETY: by the caller's contract.
     unsafe {
         release_values(v.ptr(), count);
-        free(v.ptr(), count * size_of::<Any>());
+        free(v.ptr(), count * size_of::<Internal>());
     }
 }
 
@@ -67,8 +100,7 @@ unsafe fn drop_values(v: Internal, count: usize) {
 /// # Safety
 ///
 /// `v` is a counted value whose block nothing keeps any more.
-#[inline(never)]
-pub(super) unsafe fn destroy(v: Internal) {
+unsafe fn destroy(v: Internal) {
     let len = v.len() as usize;
     // SAFETY: each type frees the block it lays out.
     unsafe {

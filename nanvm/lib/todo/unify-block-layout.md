@@ -28,9 +28,10 @@ A block is described by what a reader sees:
 A counted block also owns its items. Building it moves owned values in:
 an array through `collect`, a frame through `CaptureFrame::move_to`, and an
 object as a private owning slot of the same bytes, so that a source that
-fails part way drops what it wrote. Freeing it drops them in
-`storage::release_values`, which `storage::destroy` and
-`function::destroy` share. A constant is never freed.
+fails part way drops what it wrote. Freeing it lets go of each value by
+its bytes in `storage::internal_drop`, which is also what dropping an `Any`
+is: it gives up a reference, and the last one lets go of what the block
+holds by the same function. A constant is never freed.
 
 `Array::as_slice` answers views. `ViewAny::slice` remains for a slice of
 owners a caller lends as arguments, which is no block.
@@ -75,6 +76,8 @@ string is always UTF-16. Whether these two need anything is undecided.
 - [x] Drop a captured frame through the function an array's items are
       dropped through.
 - [x] Declare the items of `StaticArray` as `ViewAny<'static>`.
+- [x] Let go of a value in one function of its bytes, `internal_drop`,
+      which `Any`'s `Drop` calls and which recurs into a block.
 - [x] Update the [storage](../src/vm/storage/README.md) document.
 - [ ] Decide whether strings and bigints need anything.
 

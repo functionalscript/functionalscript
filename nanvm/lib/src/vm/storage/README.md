@@ -19,8 +19,10 @@ object's properties are `Slot`, a `ViewString` key and a `ViewAny` value.
 `StaticArray` and `StaticObject` hold those types at `'static`, so a
 constant's block and a counted one are one layout under one name. A counted
 block also owns what it holds. Only building and freeing it say so: owned
-values are moved in, and `release_values` drops them when nothing keeps the
-block. A constant is never freed. [Blocks](./mod.rs)
+values are moved in, and when nothing keeps the block `internal_drop` lets
+go of each by its bytes. Dropping an `Any` is that function too, so a block
+is never read as owners to be dropped. A constant is never freed.
+[Blocks](./mod.rs)
 
 An array points at its items, each a value. Reading its length reads the
 value alone. An item of a constant array is itself a constant, and loading
