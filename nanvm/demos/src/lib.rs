@@ -27,7 +27,7 @@ pub mod samples;
 pub fn load(module: Module) -> Result<Function, Any> {
     catch_throw(|| exports(module))?
         .own_property(&VmString::from_utf8("default"))
-        .and_then(|value| Function::try_from(value).ok())
+        .and_then(|value| value.try_function().map(|f| f.keep()))
         .ok_or_else(|| VmString::from_utf8("module has no default function").into())
 }
 

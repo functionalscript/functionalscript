@@ -32,9 +32,11 @@ formatting borrow an `Any`, which a view also lends. `defined` takes
 ownership, checks the value by reference and returns it when it is defined.
 `Array::try_from` takes an owned value as an array, and gives the value back
 when it is none. The Rust serializer passes a view of a local value for
-inspection. Array access through `item(i)` returns an owned value, while
-`with_item(i, f)` lends it to `f` for the duration of the call and `lend(i)`
-sees it for as long as the array is borrowed.
+inspection. `Array::item`, `Array::argument`, `Array::present`,
+`Object::own_property` and `OwnEntries::value_at` lend values for as long as
+the container is borrowed. `VAny<'a>` is the short name for `ViewAny<'a>`.
+Call `to_any()` when the value must outlive its owner. Generic code using
+`SizedIndex::item` still receives an owned value.
 
 Compiled property steps use [`Index`](./index.rs). Literal names refer to
 the module's canonical string constants. A precomputed numeric key
@@ -53,8 +55,8 @@ and reads its captures through the same interface. Member access sees its
 receiver: `dot_key`, `dot_index`, their `option_` forms and
 `member_present_key` and `member_present_index` are methods of a view, and
 the chain they open holds the view until it ends. A later step of the chain
-owns the value the step before it made. `item(i)` and `Any::argument` return
-a value to keep. `view(i)` and `Any::view_argument` see one where the caller
+owns the value the step before it made. `Values::item(i)` and `Any::argument` return
+a value to keep. `Values::view(i)` and `Any::view_argument` see one where the caller
 holds it. [Borrowing and remaining work](../../todo/087-reduce-rc-clone.md)
 
 `ViewAny<'a>` is a value seen where it lives, with nothing owned: the

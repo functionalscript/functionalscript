@@ -7,10 +7,7 @@
 
 use crate::vm::Ref;
 use crate::vm::String;
-use crate::{
-    common::sized_index::SizedIndex,
-    vm::{Any, Array, Function, ToAny, ToArray, Values, ViewFunction, error, throw},
-};
+use crate::vm::{Any, Array, Function, ToAny, ToArray, Values, ViewFunction, error, throw};
 
 /// The number of a key's identity: an object's, an array's or a function's.
 /// A primitive has none, and is never a key.
@@ -49,7 +46,7 @@ fn find(root: &Any, path: u64, key: &Any) -> Any {
         return Any::undefined();
     };
     if n.with_item(0, |stored| stored == key) {
-        return n.item(1);
+        return n.item(1).to_any();
     }
     n.with_item(child(path), |child| find(child, path << 1, key))
 }
@@ -68,15 +65,30 @@ fn set(root: &Any, path: u64, key: &Any, value: &Any) -> Any {
         .to_any();
     };
     if n.with_item(0, |stored| stored == key) {
-        return [key.clone(), value.clone(), n.item(2), n.item(3)]
-            .to_array()
-            .to_any();
+        return [
+            key.clone(),
+            value.clone(),
+            n.item(2).to_any(),
+            n.item(3).to_any(),
+        ]
+        .to_array()
+        .to_any();
     }
     let next = n.with_item(child(path), |child| set(child, path << 1, key, value));
     if child(path) == 2 {
-        [n.item(0), n.item(1), next, n.item(3)]
+        [
+            n.item(0).to_any(),
+            n.item(1).to_any(),
+            next,
+            n.item(3).to_any(),
+        ]
     } else {
-        [n.item(0), n.item(1), n.item(2), next]
+        [
+            n.item(0).to_any(),
+            n.item(1).to_any(),
+            n.item(2).to_any(),
+            next,
+        ]
     }
     .to_array()
     .to_any()

@@ -87,8 +87,8 @@ pub fn module() -> Any {
             let _frame = _self.frame();
             _frame.view(0).call_args(Values::new(&[Any::view_argument(_args, 0)]))
         } fjs_16 }, 1, [_b0.clone()], Some(String::from_static(&LITERAL_21))).to_any();
-        let _b17: Any = Any::known_dot(_b12.clone(), &member_functions::MAP).end_call(|| [_b16.clone()]);
-        let _b18: Any = Any::known_dot(_b12.clone(), &member_functions::MAP).end_call(|| [_b0.clone()]);
+        let _b17: Any = _b12.clone().view().known_dot(&member_functions::MAP).end_call(|| [_b16.clone()]);
+        let _b18: Any = _b12.clone().view().known_dot(&member_functions::MAP).end_call(|| [_b0.clone()]);
         let _b20: Any = _b19.view().call_args(Values::new(&[_b7.view()]));
         let _b22: Any = Any::option_call(_b21.clone(), || [_b7.clone()].to_array().to_any()).end();
         let _b24: Any = spread_object([spread_entries(_b7.clone()), property_item(String::from_static(&LITERAL_10), f64_any(0x4022000000000000)), property_item(String::from_static(&LITERAL_22), Nullish::Undefined.to_any())]);

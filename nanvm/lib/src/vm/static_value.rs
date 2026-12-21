@@ -302,7 +302,7 @@ mod tests {
         assert_eq!(array.length(), 3);
         assert!(array.get(3).is_none());
 
-        assert_eq!(array.item(1), Any::from(20.0));
+        assert_eq!(array.item(1), Any::from(20.0).view());
         another.with_item(2, |value| assert_eq!(value, &Any::from(30.0)));
         assert_eq!(
             array.as_slice(),
@@ -394,7 +394,9 @@ mod tests {
         let (name, value) = Object::from_static(&MODULE).property_at(0);
         assert_eq!(name, key);
         assert_eq!(
-            Object::from_static(&MODULE).own_property(&key),
+            Object::from_static(&MODULE)
+                .own_property(&key)
+                .map(crate::vm::ViewAny::to_any),
             Some(value.clone())
         );
         assert_eq!(
@@ -406,7 +408,9 @@ mod tests {
         let ascii = Object::from_static(&ASCII);
         assert_eq!(ascii.property_at(0).0, String::from_utf8("ab"));
         assert_eq!(
-            ascii.own_property(&String::from_utf8("ab")),
+            ascii
+                .own_property(&String::from_utf8("ab"))
+                .map(crate::vm::ViewAny::to_any),
             Some(1.0.to_any())
         );
         for missing in ["a", "abc", "ac"] {

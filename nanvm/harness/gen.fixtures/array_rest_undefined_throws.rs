@@ -10,7 +10,7 @@ use nanvm_lib::vm::{
 pub fn module() -> Any {
     static LITERAL_0: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
     [(String::from_static(&LITERAL_0), {
-        let _b440: Any = Any::known_dot(if Nullish::Undefined.to_any().view().instanceof_(Constructor::Array).view().to_boolean() { Nullish::Undefined.to_any() } else { spread_array([spread_item(Nullish::Undefined.to_any())]) }, &member_functions::SLICE).end_call(|| [f64_any(0x0)]);
+        let _b440: Any = (if Nullish::Undefined.to_any().view().instanceof_(Constructor::Array).view().to_boolean() { Nullish::Undefined.to_any() } else { spread_array([spread_item(Nullish::Undefined.to_any())]) }).view().known_dot(&member_functions::SLICE).end_call(|| [f64_any(0x0)]);
         f64_any(0x401c000000000000)
     })].to_object().to_any()
 }

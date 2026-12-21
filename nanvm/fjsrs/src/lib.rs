@@ -84,10 +84,11 @@ pub fn run<R: Read, O: Write, E: Write>(
     host: &mut Native<R, O, E>,
 ) -> Result<u8, Any> {
     let effect = catch_throw(|| {
-        let main = exports(module)
+        let object = exports(module);
+        let main = object
             .own_property(&VmString::from_utf8("main"))
-            .unwrap_or_else(|| Nullish::Undefined.to_any());
-        main.view().call([options.to_any()].to_array().to_any())
+            .unwrap_or(nanvm_lib::vm::VAny::undefined());
+        main.call_args(nanvm_lib::vm::Values::new(&[options.to_any().view()]))
     })?;
     let end = nanvm_effects_node::run(effect, |command, payload| host.perform(command, payload))?;
     let code = Array::try_from(end)?

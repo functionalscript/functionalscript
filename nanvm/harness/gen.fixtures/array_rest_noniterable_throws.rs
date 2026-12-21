@@ -12,6 +12,6 @@ pub fn module() -> Any {
     use nanvm_lib::vm::known_strings::LENGTH as LITERAL_0;
     static LITERAL_1: StaticString = { static UNITS: [u8; 7] = *b"default"; ascii(&UNITS) };
     let _b0: Any = spread_object([property_item((f64_any(0x0)).to_string(), f64_any(0x3ff0000000000000)), property_item(String::from_static(&LITERAL_0), f64_any(0x3ff0000000000000))]);
-    let _b292: Any = Any::known_dot(if _b0.view().instanceof_(Constructor::Array).view().to_boolean() { _b0.clone() } else { spread_array([spread_item(_b0.clone())]) }, &member_functions::SLICE).end_call(|| [f64_any(0x3ff0000000000000)]);
+    let _b292: Any = (if _b0.view().instanceof_(Constructor::Array).view().to_boolean() { _b0.clone() } else { spread_array([spread_item(_b0.clone())]) }).view().known_dot(&member_functions::SLICE).end_call(|| [f64_any(0x3ff0000000000000)]);
     { static VALUE: StaticObject<1> = StaticObject::new([(&LITERAL_1, StaticAny::number(f64::from_bits(0x401c000000000000)))]); Object::from_static(&VALUE).to_any() }
 }

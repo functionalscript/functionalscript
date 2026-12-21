@@ -322,10 +322,10 @@ export const proof = {
      * the writer gives the helper.
      */
     entry: () => {
-        assertEq(printed(['entry']), "Function::static_function({ fn entry(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::entry(Any::argument(_args, 0), Any::argument(_args, 1)) } entry }, 2, [], Some(\"($0,$1)=>{const $2=Object.getOwnPropertyDescriptor($0,$1);return $2?.enumerable?$2.value:undefined;}\")).to_any()")
-        assertEq(printed(['()', ['entry'], [1, 2]]), "{\n    let _b0: Any = Function::static_function({ fn entry(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::entry(Any::argument(_args, 0), Any::argument(_args, 1)) } entry }, 2, [], Some(\"($0,$1)=>{const $2=Object.getOwnPropertyDescriptor($0,$1);return $2?.enumerable?$2.value:undefined;}\")).to_any();\n    _b0.view().call_args(Values::new(&[f64_any(0x3ff0000000000000).view(), f64_any(0x4000000000000000).view()]))\n}")
+        assertEq(printed(['entry']), "Function::static_function({ fn entry(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::view_argument(_args, 0).entry(Any::view_argument(_args, 1)).to_any() } entry }, 2, [], Some(\"($0,$1)=>{const $2=Object.getOwnPropertyDescriptor($0,$1);return $2?.enumerable?$2.value:undefined;}\")).to_any()")
+        assertEq(printed(['()', ['entry'], [1, 2]]), "{\n    let _b0: Any = Function::static_function({ fn entry(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::view_argument(_args, 0).entry(Any::view_argument(_args, 1)).to_any() } entry }, 2, [], Some(\"($0,$1)=>{const $2=Object.getOwnPropertyDescriptor($0,$1);return $2?.enumerable?$2.value:undefined;}\")).to_any();\n    _b0.view().call_args(Values::new(&[f64_any(0x3ff0000000000000).view(), f64_any(0x4000000000000000).view()]))\n}")
         // `hasEntry` the same, its `bool` made an `Any`
-        assertEq(printed(['hasEntry']), "Function::static_function({ fn has_entry(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::has_entry(Any::argument(_args, 0), Any::argument(_args, 1)).to_any() } has_entry }, 2, [], Some(\"($0,$1)=>{const $2=Object.getOwnPropertyDescriptor($0,$1);return $2?.enumerable===true;}\")).to_any()")
+        assertEq(printed(['hasEntry']), "Function::static_function({ fn has_entry(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::view_argument(_args, 0).has_entry(Any::view_argument(_args, 1)).to_any() } has_entry }, 2, [], Some(\"($0,$1)=>{const $2=Object.getOwnPropertyDescriptor($0,$1);return $2?.enumerable===true;}\")).to_any()")
         // the empty reference map is NaNVM's own native map, a value as
         // `entry` is, needing no runtime
         assert(printed(['refMap']).startsWith('ref_map(Some("(()=>{const $0=($1,$2)=>{'))
@@ -333,8 +333,8 @@ export const proof = {
         assertEq(needsRuntime(['structEq']), true)
         // an intrinsic: the closure answering the member call of the name
         // on its first argument with the rest, the library's call step
-        assertEq(printed(['charCodeAt']), "Function::static_function({ fn char_code_at(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::known_dot(Any::argument(_args, 0), &member_functions::CHAR_CODE_AT).end_call(|| [Any::argument(_args, 1)]) } char_code_at }, 2, [], Some(\"($0,$1)=>$0.charCodeAt($1)\")).to_any()")
-        assertEq(printed(['slice']), "Function::static_function({ fn slice(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::known_dot(Any::argument(_args, 0), &member_functions::SLICE).end_call(|| [Any::argument(_args, 1), Any::argument(_args, 2)]) } slice }, 3, [], Some(\"($0,$1,$2)=>$0.slice($1,$2)\")).to_any()")
+        assertEq(printed(['charCodeAt']), "Function::static_function({ fn char_code_at(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::view_argument(_args, 0).known_dot(&member_functions::CHAR_CODE_AT).end_call(|| [Any::argument(_args, 1)]) } char_code_at }, 2, [], Some(\"($0,$1)=>$0.charCodeAt($1)\")).to_any()")
+        assertEq(printed(['slice']), "Function::static_function({ fn slice(_self: ViewFunction<'_>, _args: Values<'_>) -> Any { Any::view_argument(_args, 0).known_dot(&member_functions::SLICE).end_call(|| [Any::argument(_args, 1), Any::argument(_args, 2)]) } slice }, 3, [], Some(\"($0,$1,$2)=>$0.slice($1,$2)\")).to_any()")
     },
     /**
      * A shared operation established inside a lazy region — read eagerly
@@ -1247,7 +1247,7 @@ export const proof = {
         },
         /** A call step and an optional call each take a thunk returning `spread_array`'s value. */
         thunks: () => {
-            assertStructurallySame(scoped(['.', ['args'], 'at', ['|()', [['...', 'ab']]]]), ["static LITERAL_0: StaticString = { static UNITS: [u8; 2] = *b\"ab\"; ascii(&UNITS) };","Any::known_dot(args.clone().to_any(), &member_functions::AT).end_call(|| spread_array([spread_item(String::from_static(&LITERAL_0).to_any())]))"])
+            assertStructurallySame(scoped(['.', ['args'], 'at', ['|()', [['...', 'ab']]]]), ["static LITERAL_0: StaticString = { static UNITS: [u8; 2] = *b\"ab\"; ascii(&UNITS) };","args.clone().to_any().view().known_dot(&member_functions::AT).end_call(|| spread_array([spread_item(String::from_static(&LITERAL_0).to_any())]))"])
             assertEq(
                 printed(['?.()', ['undefined'], [['...', 'ab']]]),
                 'Any::option_call(Nullish::Undefined.to_any(), || spread_array([spread_item(string_any("ab"))])).end()')
@@ -1287,7 +1287,7 @@ export const proof = {
                 
                 'static LITERAL_0: StaticString = { static UNITS: [u8; 1] = *b"a"; ascii(&UNITS) };',
                 'let _b2: Any = args.clone().to_any().view().dot_index(Index::String(&LITERAL_0)).end();',
-                'Any::known_dot(args.clone().to_any(), &member_functions::AT).end_call(|| spread_array([spread_item(_b2.clone()), spread_item(_b2.clone())]))',
+                'args.clone().to_any().view().known_dot(&member_functions::AT).end_call(|| spread_array([spread_item(_b2.clone()), spread_item(_b2.clone())]))',
             ])
             /** @type {Property} */
             const p = [':', 'k', a]

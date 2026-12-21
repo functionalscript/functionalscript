@@ -18,7 +18,9 @@ impl Array {
         if i == 0 {
             return self.clone();
         }
-        (i..self.length().max(i)).map(|k| self.item(k)).to_array()
+        (i..self.length().max(i))
+            .map(|k| self.item(k).to_any())
+            .to_array()
     }
 }
 
