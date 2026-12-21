@@ -5,6 +5,7 @@
  */
 
 import type { List } from '../../types/list/types.ts'
+import type { OrderedMap } from '../../types/ordered_map/types.ts'
 import type { RangeSet } from '../../types/range_set/types.ts'
 import type { Step } from '../../types/stack_walk/types.ts'
 import type { PersistentMap } from '../../types/map/types.ts'
@@ -17,10 +18,26 @@ import type { FirstMap } from './types.ts'
 export type _FirstState = readonly [map: FirstMap, first: RangeSet]
 
 /**
- * What one rule contributes to the follow sets of the rules it names: the
- * symbols that may come right after each, in that rule.
+ * What one rule says about the follow set of one rule it names: the symbols
+ * that may come right after it there, and whether whatever follows the rule
+ * itself may come right after it too.
  */
-export type _Follows = readonly (readonly [name: string, symbols: RangeSet])[]
+export type _Follow = readonly [name: string, symbols: RangeSet, inherits: boolean]
+
+/** What one rule says about the follow sets of the rules it names. */
+export type _Follows = readonly _Follow[]
+
+/**
+ * The follow-set worklist: the sets so far, and the rules whose sets have
+ * grown since they were last passed on.
+ */
+export type _FollowWalk = {
+    readonly follow: OrderedMap<RangeSet>
+    readonly pending: _Pending
+}
+
+/** The rules a worklist still has to pass on, a stack of names. */
+export type _Pending = null | { readonly first: string, readonly tail: _Pending }
 
 /**
  * A mapping's function as the machine holds it, keyed by the rule's name:
