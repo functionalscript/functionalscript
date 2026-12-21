@@ -1,6 +1,7 @@
 # Fast `for…of` over arrays in the IR
 
-Proposed (2026-12-21, nothing decided). On 2026-12-20 the IR-to-WASM route
+Decided (2026-12-21, Sasha): F1 A, then F2 A step by step, with F4's
+proofs along the way; F3 is postponed (see [Decision](#decision)). On 2026-12-20 the IR-to-WASM route
 was about 4× slower than FAST-to-Rust on `for…of` over an array
 ([Rust vs IR report](https://claude.ai/artifact/5XhH7eMknSWSZhcfFUeKn1),
 benchmark `forOf2`). This note says where that time goes, gives four
@@ -28,6 +29,19 @@ are medians of up to 15 runs; single runs on this VM vary by about 20%.
 - **Recommended:** recover the loop inside the IR's lowering by reusing that
   code (F1 A), widen what it admits in steps (F2 A), and make L1's fallback
   `tryFold` cheaper for the folds that stay (F3 A).
+
+## Decision
+
+Sasha, 2026-12-21: recover the loop first (F1 A), then widen the recovery
+(F2 A: non-inert initial values, then `break` and `return`), each a PR with
+its proofs. F3 is not done first: once most folds are loops, a faster L1
+`tryFold` matters only for the ones left. After F2, count the compiler's
+folds that still reach L1's `tryFold`; if almost none do, F3 is dropped.
+
+On main at `17b18a1`, the compiler (`fjs/stable.f.js`) has 130 `tryFold`
+nodes in its FAST. The recovery as it is today turns 59 of them into
+loops and leaves 71, in about 9 s over the 5 MB FAST (4 passes, each
+linear in the tree).
 
 ## Measurement
 
@@ -154,11 +168,12 @@ where it must. `benchmark.md` gets `forOf`, `forOf2` and `forOfIdx` rows.
 
 ## Order of PRs
 
-1. F3: L1 `tryFold` reads by index with an array fast path (small, L1
-   only).
-2. F1: `lowerMade` runs the existing recovery; proofs; benchmark rows.
-3. F2 (1): non-inert initial values; count on the compiler first.
-4. F2 (2): `break` and `return`.
+As decided:
+
+1. F1: `lowerMade` runs the existing recovery; proofs.
+2. F2 (1): non-inert initial values.
+3. F2 (2): `break` and `return`.
+4. Count the folds left in the compiler; F3 only if enough remain.
 5. Measure the compiler-through-WASM run before and after.
 
 ## What is left after this
