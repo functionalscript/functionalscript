@@ -1736,15 +1736,19 @@ const consumedReads = (s, value) => {
     while (pending !== null) {
         /** @type {NonNullable<Stack<_Task>>} */
         const { top, rest } = pending
-        if (top.kind === 'block' && (top.block.statements.length !== 0 || top.block.exit[0] === 'loop')) { return undefined }
+        if (top.kind === 'block') {
+            const { statements, exit } = top.block
+            if (statements.length !== 0 || exit[0] === 'loop') { return undefined }
+        }
         if (top.kind === 'block' && top.callable !== undefined) { pending = rest; continue }
         const inputs = children(top)
         if (top.kind === 'value' && top.value instanceof Array) {
-            const v = top.value
-            if (comparison(v) !== undefined || v[0] === '()' && !hasSpread(v[2]) || infix(v[0], v.length) || entry(binaryView, v[0]) !== undefined || v.length === 2 && entry(unaryView, v[0]) !== undefined) {
+            const [op, , args] = top.value
+            if (comparison(top.value) !== undefined || op === '()' && !hasSpread(args) || infix(op, top.value.length) || entry(binaryView, op) !== undefined || top.value.length === 2 && entry(unaryView, op) !== undefined) {
                 for (const input of inputs) {
-                    if (input.kind === 'value' && input.value instanceof Array && input.value[0] === 'ref') {
-                        reads = { first: input.value[1], tail: reads }
+                    if (input.kind === 'value' && input.value instanceof Array) {
+                        const [tag, id] = input.value
+                        if (tag === 'ref') { reads = { first: id, tail: reads } }
                     }
                 }
             }
@@ -1897,12 +1901,12 @@ const namesOf = root => {
                 const last = statements.at(-1)
                 const finalSlot = last?.[0] === 'write' && last[1] === top.whileSlot && exit[0] === 'yield' && exit[1].length === 0 ? top.whileSlot : undefined
                 for (let i = 0; i < statements.length; i += 1) {
-                    const st = statements[Number(i)]
-                    if (st[0] === 'define' && st[2] instanceof Array && st[2][0] === 'ref') {
-                        snapshots = mapSet(snapshots, st[1], [statements, i, finalSlot])
+                    const [tag, id, value] = statements[Number(i)]
+                    if (tag === 'define' && value instanceof Array && value[0] === 'ref') {
+                        snapshots = mapSet(snapshots, id, [statements, i, finalSlot])
                     }
                     const local = stored(statements, i)
-                    if (st[0] === 'define' && local !== undefined) { heirs = { first: [st[1], local], tail: heirs } }
+                    if (tag === 'define' && local !== undefined) { heirs = { first: [id, local], tail: heirs } }
                 }
             }
         }
