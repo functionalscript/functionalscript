@@ -1,14 +1,23 @@
 /** Implementation details of resolved-source normalization. @module */
 
-import type { Binding, BindingId, BindingScope, Block, LoopTarget, Operator, Statement, Value } from '../types.ts'
+import type { Binding, BindingId, BindingScope, Block, FunctionTarget, LoopTarget, Operator, Statement, Value } from '../types.ts'
 import type { SourceBlock, SourceValue } from './source.ts'
 import type { PersistentMap } from '../../../types/map/types.ts'
+import type { Tree } from '../../../types/btree/types/types.ts'
+import type { List } from '../../../types/list/types.ts'
 import type { Task } from '../task/types.ts'
+import type { Environment, _ById, _Stack } from './types.ts'
 
-export type Environment = readonly (readonly [BindingId, Value])[]
+export type { Environment, _ById, _Stack }
+
 export type Context = {
     readonly bindings: readonly Binding[]
-    readonly scopes: readonly BindingScope[]
+    /** Each of `bindings` by its identity. */
+    readonly facts: _ById<Binding>
+    /** Each binding's place among all the module's, in declaration order. */
+    readonly order: _ById<number>
+    /** Each source function's facts by its target. */
+    readonly scopes: PersistentMap<FunctionTarget, BindingScope>
     readonly groups: readonly (readonly BindingId[])[]
     readonly loop: {
         readonly target: LoopTarget
@@ -31,6 +40,12 @@ export type Normalized = {
     readonly hasLoopExit: boolean
     readonly hasFunctionExit: boolean
     /** The first number no binding made so far has. */
+    readonly next: number
+}
+/** {@link Established} while its statements are still being appended to. */
+export type _Established = {
+    readonly environment: Environment
+    readonly statements: List<Statement>
     readonly next: number
 }
 /** An expression may establish new immutable versions before yielding its value. */

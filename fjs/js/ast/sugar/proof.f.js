@@ -14,7 +14,8 @@ import { memo } from '../../../edag/host/memo/module.f.js'
 import { toData } from '../../../edag/host/module.f.js'
 import { read } from '../../../edag/host/property/module.f.js'
 import runtimeEdag from '../../runtime/gen.edag.js'
-import { normalize as normalizeModule } from './module.f.js'
+import { normalize as normalizeModule, _extended, _noEnvironment, _without } from './module.f.js'
+import { toArray } from '../../../types/list/alt/module.f.js'
 import { collisions, declared } from '../unique/module.f.js'
 import { generate } from '../../../types/array/module.f.js'
 
@@ -55,6 +56,20 @@ const fn = source => {
 }
 
 export const proof = {
+    // A generated binding's version is dropped from the middle of an
+    // environment: the versions after it keep their order, and the count
+    // drops by one.
+    environmentWithout: () => {
+        const environment = _extended(_noEnvironment, [[1, 'a'], [2, 'b'], [3, 'c'], [4, 'd']])
+        const dropped = _without(environment, 2)
+        assertEq(dropped.count, 3)
+        assertStructurallySame(toArray(dropped.versions), [[4, 'd'], [3, 'c'], [1, 'a']])
+        assertEq(_without(dropped, 4).count, 2)
+    },
+    throw: {
+        // a binding with no version cannot be dropped
+        environmentWithoutUnknown: () => _without(_extended(_noEnvironment, [[1, 'a']]), 2),
+    },
     // One count runs through a normalization: two patterns in one function,
     // a logical operator, functions inside functions with parameters, and
     // the versions an assignment in a branch or a loop makes each have an index no
