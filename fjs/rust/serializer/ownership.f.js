@@ -3,7 +3,7 @@
  * @module
  * @import { Block, Statement, Value } from '../../js/ast/prepare/types.ts'
  * @import { BindingId } from '../../js/ast/types.ts'
- * @import { _Context, _Names, _Record } from './private.ts'
+ * @import { _Context, _Names, _Record } from './types.ts'
  * @import { List } from '../../types/list/types.ts'
  * @import { Stack } from '../../types/stack_walk/types.ts'
  * @import { PersistentMap } from '../../types/map/types.ts'
