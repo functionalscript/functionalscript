@@ -19,9 +19,9 @@
  * @import { _How, _Lower, _Lowered, _Stack, _State, _Use } from './private.ts'
  */
 
-import { assert, assertNotNullish } from '../../asserts/module.f.js'
+import { assert } from '../../asserts/module.f.js'
 import { codePoints } from '../../text/utf16/module.f.js'
-import { definedEntries, definedValues, isObject, structurallySame } from '../../types/object/module.f.js'
+import { definedEntries, isObject, structurallySame } from '../../types/object/module.f.js'
 import { entry } from '../../types/object/entry/module.f.js'
 import { fromUndefined } from '../../types/nullable/module.f.js'
 import { intersection, isRangeSet, rangeSet } from '../../types/range_set/module.f.js'
@@ -83,25 +83,6 @@ export const matchRule = v => rule => {
  */
 export const _nullable = map => item => entry(map, item) !== undefined
 
-/**
- * The nullability of one rule, given that of the rules it names.
- *
- * @type {(nullable: (item: string) => boolean) => RuleVisitor<EmptyTag>}
- */
-const emptyTagVisitor = nullable => ({
-    set: () => undefined,
-    sequence: items => items.every(nullable) ? true : undefined,
-    // A variant's tag is its last nullable branch's, the one a dispatch
-    // miss selects.
-    variant: branches => definedEntries(branches)
-        .filter(([, item]) => nullable(item))
-        .at(-1)
-        ?.[0],
-    // A repetition is a sequence of items, not a choice, so it carries no
-    // tag of its own; zero rounds match whatever the item does.
-    repeat: (min, _max, item) => min === 0 || nullable(item) ? true : undefined,
-})
-
 /** @type {_How} */
 const all = { kind: 'all' }
 
@@ -152,8 +133,19 @@ const addUses = (m, [user, rule]) => matchRule(uses)(rule).reduce(
     ((m, [item, how]) => typeof item === 'string' ? addUse(item, { user, how })(m) : m),
     m)
 
-/** Nothing is nullable yet: what a rule's tag is from its own shape alone. */
-const shapeOnly = emptyTagVisitor(() => false)
+/**
+ * A rule's tag from its own shape alone, before any rule it names is known
+ * to be nullable: an empty sequence and a repeat from zero match empty, with
+ * no tag; a set never does, and a variant waits for a nullable branch.
+ *
+ * @type {RuleVisitor<EmptyTag>}
+ */
+const shapeOnly = {
+    set: () => undefined,
+    sequence: items => items.length === 0 ? true : undefined,
+    variant: () => undefined,
+    repeat: min => min === 0 ? true : undefined,
+}
 
 /**
  * Computes, for every rule in the set, whether it can match empty input, by
@@ -200,7 +192,8 @@ export const emptyTagMap = ruleSet => {
             use = use.tail
             const was = tagOf(tags)(user) !== undefined
             if (how.kind === 'all') {
-                const left = (at(user)(waiting) ?? 0) - 1
+                // every rule's count is set before the walk
+                const left = /** @type {number} */ (at(user)(waiting)) - 1
                 waiting = setReplace(user)(left)(waiting)
                 if (left === 0) {
                     tags = setTag(user, true)(tags)

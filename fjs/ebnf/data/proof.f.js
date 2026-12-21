@@ -220,6 +220,7 @@ export const proof = {
         // names: what reaches the first rule is recomputed once per change,
         // not once per round over the whole set.
         chain: () => {
+            /** @type {number} */
             const n = 2000
             /** @type {RuleSet} */
             const ruleSet = fromEntries([
@@ -233,6 +234,7 @@ export const proof = {
         // A wide sequence of empty rules, each named after the sequence:
         // every item is counted down once, not the whole prefix rescanned.
         wideSequence: () => {
+            /** @type {number} */
             const n = 4000
             /** @type {RuleSet} */
             const ruleSet = fromEntries([
@@ -244,6 +246,7 @@ export const proof = {
         // The same empty rule named four thousand times: each use is read
         // once, and the sequence becomes nullable once.
         repeatedItem: () => {
+            /** @type {number} */
             const n = 4000
             /** @type {RuleSet} */
             const ruleSet = { top: ['sequence', ...generate(n, () => 'e')], e: ['sequence'], other: ['sequence', 'e', 'x'], x: one('x') }
@@ -254,6 +257,7 @@ export const proof = {
         // A wide variant keeps its latest nullable branch as branches are
         // found, without rereading the others.
         wideVariant: () => {
+            /** @type {number} */
             const n = 4000
             /** @type {RuleSet} */
             const ruleSet = fromEntries([
@@ -325,6 +329,7 @@ export const proof = {
         // thousand and one rules, in the order they were met, each emitted
         // once rather than copied with every rule before it.
         wide: () => {
+            /** @type {number} */
             const n = 3000
             const [ruleSet, entry] = toData(generate(n, i => i))
             const names = keys(ruleSet)
