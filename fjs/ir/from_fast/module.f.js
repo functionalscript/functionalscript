@@ -335,8 +335,10 @@ const statement = (lowerValue, lowerBlock, scope, s, tail, rest) => {
         }
         default: {
             const [, l] = s
-            return l.results.length !== 1 ? no(`a loop with ${count(l.results.length, 'result')} is not in this slice`)
-                : bind(scope, l.results[0], loopTerm(lowerValue, lowerBlock, scope, l, anyOf), rest)
+            if (l.results.length === 1) { return bind(scope, l.results[0], loopTerm(lowerValue, lowerBlock, scope, l, anyOf), rest) }
+            // A loop of any other count of results breaks with a record of their values, which the results then read.
+            const x = loopTerm(lowerValue, lowerBlock, scope, l, anyOf)
+            return x[0] === 'error' ? x : bindTerm(scope, x[1], (next, name) => bindAll(next, l.results, l.results.map((_, j) => field(get(name), `${j}`)), rest))
         }
     }
 }
