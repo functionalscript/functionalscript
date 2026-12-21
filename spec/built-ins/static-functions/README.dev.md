@@ -15,6 +15,30 @@ the WebAssembly that Rust builds to. Its Run button calls the default export
 with `0`, `1.5` and `0.1`, as JavaScript and as WebAssembly, and shows what each
 call returned or threw.
 
+### What Is Refused
+
+Valid JavaScript, refused by design (`reserved word`, at the word):
+
+- **A namespace word alone,** `const o = Object;`, and the same for `Number` (other
+  than its call), `Math` and `String`.
+- **A guard on a namespace,** `Object?.is`, `Object?.["is"]`,
+  `Number?.MAX_SAFE_INTEGER`. A guard asks whether a value is nullish, and a
+  namespace is no value, so the expression asks nothing. JavaScript, whose
+  `Object` is never nullish, reads it as `Object.is`, and a missing global would
+  throw before the guard was asked, so no module needs it.
+- **A member a namespace does not admit:** `Object.assign(o)`, `Number.NaN` (the
+  language has `NaN`, and a second spelling adds nothing), other `Math` members,
+  other `String` statics.
+- **A computed key on a namespace,** `Object[k]`, or a dynamic key.
+- **An array pattern over a namespace.**
+- **Binding a namespace word or `encodeURIComponent`** as a `const`, a parameter
+  or an import.
+- **The global `isFinite`,** which converts its argument.
+
+Not admissible: a built-in that builds with `this` as its constructor,
+`Promise.resolve` or `Uint8Array.from`, throws detached, so destructuring could not
+be sugar for it.
+
 ### Links
 
 - The [`encodeURIComponent` proposal and approval](../../todo/2360-built-in.md#encodeuricomponent-proposal-and-approval) record the admission.

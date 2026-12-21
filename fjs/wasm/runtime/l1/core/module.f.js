@@ -26,7 +26,7 @@ import {
     bigintAdd, bigintAnd, bigintDivide, bigintEquals, bigintLess, bigintMultiply, bigintNegate, bigintNot, bigintOr,
     bigintRemainder, bigintShiftRight, bigintSubtract, bigintToNumber, bigintToString, bigintXor, numberAnd, numberOr,
     numberRemainder, numberShiftLeft, numberShiftRight, numberSqrt, numberToBigInt, numberToString,
-    numberUnsignedShiftRight, numberXor, stringParseBigInt, stringToNumber,
+    numberUnsignedShiftRight, numberXor, stringEqual, stringParseBigInt, stringToNumber,
 } from '../native/module.f.js'
 import { error } from '../error/module.f.js'
 
@@ -68,16 +68,7 @@ export const toBoolean = v => {
  *
  * @type {(a: unknown, b: unknown) => boolean}
  */
-export const stringEquals = (a, b) => {
-    const n = length(asString(a))
-    asString(b)
-    if (n !== length(b)) { return false }
-    let i = 0
-    while (i < n && unit(a, i) === unit(b, i)) {
-        i = i + 1
-    }
-    return i === n
-}
+export const stringEquals = (a, b) => stringEqual(asString(a), asString(b))
 
 /**
  * Whether string `a` sorts before string `b`: `<` on two strings, unit by
@@ -110,7 +101,7 @@ export const strictEquals = (a, b) => {
     if (k !== kind(b)) { return false }
     if (k === BOOLEAN) { return asBoolean(a) === asBoolean(b) }
     if (k === NUMBER) { return asNumber(a) === asNumber(b) }
-    if (k === STRING) { return stringEquals(a, b) }
+    if (k === STRING) { return stringEqual(a, b) }
     if (k === BIGINT) { return bigintEquals(a, b) }
     if (k === ARRAY || k === OBJECT || k === FUNCTION) { return same(a, b) }
     return true
