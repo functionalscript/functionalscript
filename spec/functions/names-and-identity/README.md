@@ -1,27 +1,47 @@
 # Names and Identity
 
-- A function **carries no name**. An ordinary function's EDAG is `['=>', length, slots, body]`,
-  name-erased, so the function in `{ make: () => 0 }.make`, in
-  `const hello = () => 0` and in `export default () => 0` is the same node,
-  `['=>', 0, [], 0]`, whatever JavaScript would name it (`make`, `hello`,
-  `default`), and no program observes the difference: `f.name` is
-  refused at the key of `.`, and `entry(f, 'name')` is `undefined` and
-  `hasEntry(f, 'name')` `false`, since `name` is not an enumerable own
-  property
-  ([reading an entry at run time](../../property-access/entries/README.md)). The
-  name a JavaScript engine gives a function it loads from the written
-  output is the writer's spelling, not a result of the program
-  ([principles](../../principles/README.md)).
-  Empty and rest-only parameter lists both have `length === 0`.
-- A function binding has a stable identity. With `const f = () => 1`,
-  `f === f` is true. Members of a recursive group have the identity of the
-  group and their member index. Reading a sibling inside a member gives the
-  same function that a caller can read through the sibling's declaration.
-  [Function groups](../../bindings/constants/README.md#function-groups).
-- For two separately written functions of equal content, the result of
-  `(() => 1) === (() => 1)` may differ across executors. A compiler may
-  use the same function for equivalent code and captures. Programs that need
-  two distinguishable functions can give them different content.
+```js
+const hello = () => 0;
+const o = { make: () => 0 };
+export default [hello === hello, hello === o.make];
+```
+
+## A Function Carries No Name
+
+An ordinary function's EDAG is `['=>', length, slots, body]`, name-erased. So the
+function is the same node, `['=>', 0, [], 0]`, wherever it is written, whatever
+JavaScript would name it:
+
+| Written as | JavaScript's name |
+|------------|-------------------|
+| `{ make: () => 0 }.make` | `make` |
+| `const hello = () => 0` | `hello` |
+| `export default () => 0` | `default` |
+
+No program observes the difference. `name` is not an enumerable own property, so
+`entry(f, 'name')` is `undefined` and `hasEntry(f, 'name')` is `false`
+([reading an entry at run time](../../property-access/entries/README.md)).
+
+The name a JavaScript engine gives a function it loads from the written output is
+the writer's spelling, not a result of the program
+([principles](../../principles/README.md)).
+
+Empty and rest-only parameter lists both have `length === 0`.
+
+## A Binding Has a Stable Identity
+
+- With `const f = () => 1`, `f === f` is true.
+- Members of a recursive group have the identity of the group and their member
+  index ([function groups](../../bindings/constants/README.md#function-groups)).
+- Reading a sibling inside a member gives the same function that a caller reads
+  through the sibling's declaration.
+
+## Equal Content May Compare Either Way
+
+For two separately written functions of equal content, the result of
+`(() => 1) === (() => 1)` may differ across executors. A compiler may use the same
+function for equivalent code and captures. Programs that need two distinguishable
+functions can give them different content.
 
 ## Examples
 

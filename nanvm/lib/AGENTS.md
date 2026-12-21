@@ -26,6 +26,11 @@ Rust skips them ([AGENTS.md](../../AGENTS.md)).
 
 ## 2. Coding style
 
+Never write quadratic code, not even the first time
+([DESIGN.md §1](../../doc/DESIGN.md#1-simplicity-first)): no `contains` or
+linear search over a `Vec` that a loop grows, no `clone` of a growing
+collection per step, no re-scan of a whole buffer per element.
+
 ### 2.1 Avoid `macro_rules!`
 
 Avoid `macro_rules!` in Rust code. Declarative macros hide types from

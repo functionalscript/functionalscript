@@ -112,6 +112,7 @@ import * as bitPrograms from './bitops.f.js'
 import * as inPrograms from './inops.f.js'
 import * as toBigIntPrograms from './tobigint.f.js'
 import * as intValuePrograms from './intvalues.f.js'
+import * as stringLiteralPrograms from './strlit.f.js'
 import { runtime as jsRuntime } from '../../js/runtime/module.f.js'
 import * as spreads from './spreads.f.js'
 import * as programs from './programs.f.js'
@@ -232,6 +233,7 @@ const staticTwins = /** @type {const} */ ({ ...staticPrograms, fromEntries: (/**
 const fromStatics = (debug = false) => assertOk(lifetime(fromText(new URL('./statics.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 
 /** The programs of integers that the lowering knows, lowered as the programs are. @type {(debug?: boolean) => Module} */
+const fromStringLiterals = (debug = false) => assertOk(lifetime(fromText(new URL('./strlit.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 const fromIntValues = (debug = false) => assertOk(lifetime(fromText(new URL('./intvalues.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 const fromToBigInt = (debug = false) => assertOk(lifetime(fromText(new URL('./tobigint.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
 const fromIns = (debug = false) => assertOk(lifetime(fromText(new URL('./inops.f.js', import.meta.url), {}, { ...l1Runtime(errors), l1: plainL1(), ...(debug ? { debug: true } : {}) })))
@@ -653,6 +655,7 @@ export const proof = {
         "    fn numberSqrt(a: f64) -> f64",
         "    fn numberToString(n: f64) -> any.only(string)",
         "    fn stringToNumber(s: any.only(string)) -> f64",
+        "    fn stringEqual(a: any.only(string), b: any.only(string)) -> bool",
         "    fn stringToBigInt(s: any.only(string)) -> any.only(bigint) may fail",
         "    fn bigintToString(b: any.only(bigint)) -> any.only(string)",
         "    fn bigintAdd(a: any.only(bigint), b: any.only(bigint)) -> any.only(bigint) may fail",
@@ -732,7 +735,15 @@ export const proof = {
         "            else",
         "                if eq(#0, 4.0)",
         "                then",
-        "                    stringEquals(a, b)",
+        "                    match a",
+        "                      string as a.string =>",
+        "                        match b",
+        "                          string as b.string =>",
+        "                            Native.stringEqual(a.string, b.string)",
+        "                          else =>",
+        "                            trap('not string')",
+        "                      else =>",
+        "                        trap('not string')",
         "                else",
         "                    if eq(#0, 5.0)",
         "                    then",
@@ -765,43 +776,19 @@ export const proof = {
         "                            true",
         "",
         "fn stringEquals(a: any, b: any) -> bool =",
-        "    match a",
-        "      string as a.string =>",
-        "        let #0 = float(String.length(a.string))",
-        "        match b",
-        "          string as b.string =>",
-        "            if if eq(#0, float(String.length(b.string))) then false else true",
-        "            then",
-        "                false",
-        "            else",
-        "                eq(",
-        "                    loop L0 (#1: f64 = 0.0)",
-        "                        if",
-        "                            let #2 = lt(#1, #0)",
-        "                            if #2",
-        "                            then",
-        "                                eq(",
-        "                                    float(",
-        "                                        let #1.index = trunc_sat(u(31), #1)",
-        "                                        if eq(float(#1.index), #1) then String.unit(a.string, #1.index) else trap('inexact')",
-        "                                    ),",
-        "                                    float(",
-        "                                        let #1.index = trunc_sat(u(31), #1)",
-        "                                        if eq(float(#1.index), #1) then String.unit(b.string, #1.index) else trap('inexact')",
-        "                                    )",
-        "                                )",
-        "                            else",
-        "                                #2",
-        "                        then",
-        "                            br L0 { #1: add(#1, 1.0) }",
-        "                        else",
-        "                            #1,",
-        "                    #0",
-        "                )",
+        "    let #0 =",
+        "        match a",
+        "          string as a.string =>",
+        "            a.string",
         "          else =>",
         "            trap('not string')",
-        "      else =>",
-        "        trap('not string')",
+        "    let #1 =",
+        "        match b",
+        "          string as b.string =>",
+        "            b.string",
+        "          else =>",
+        "            trap('not string')",
+        "    Native.stringEqual(#0, #1)",
         "",
         "fn stringIndex(s: any) -> f64 =",
         "    let #0 =",
@@ -1163,10 +1150,10 @@ export const proof = {
             '    let #0 =',
             '        match s',
             '          string as s.string =>',
-            '            Any.dup(s.string)',
+            '            s.string',
             '          else =>',
             "            trap('not string')",
-            '    loop L0 (#1: any.only(string) = #0)',
+            '    loop L0 (#1: any.only(string) = Any.dup(#0))',
             '        if',
             '            let #2 =',
             '                let #2 = float(String.length(#1))',
@@ -1483,8 +1470,8 @@ export const proof = {
         '        loop B0 (B0.b: any.only(array) = Arrays.array_begin(B0.n), B0.s: f64 = 0.0, B0.i: f64 = 0.0)',
         '            if lt(B0.i, float(B0.n))',
         '            then',
-        '                let B0.item = Any.dup(v)',
-        '                let B0.pushed = Arrays.array_push(B0.b, B0.item)',
+        '                let B0.item = v',
+        '                let B0.pushed = Arrays.array_push(B0.b, Any.dup(B0.item))',
         '                let B0.i.next = add(B0.i, 1.0)',
         '                let B0.s.next = if lt(B0.i.next, float(B0.n)) then add(B0.s, 1.0) else B0.s',
         '                br B0 { B0.b: B0.pushed, B0.s: B0.s.next, B0.i: B0.i.next }',
@@ -2163,6 +2150,9 @@ export const proof = {
         for (const debug of [false, true]) { run(fromFallthrough(debug), { ...Object.fromEntries(Object.keys(fallthroughPrograms).map(k => [k, twins.sumUntil])), ...twins }, inputs, []) }
     },
     // An integer the lowering knows, boxed where a program takes a value of any, with release and debug heaps alike.
+    // `===` and `!==` of a value and a string literal, with release and debug heaps alike.
+    stringLiteralsRun: () => runPrograms(fromStringLiterals(), stringLiteralPrograms, Object.keys(stringLiteralPrograms)),
+    stringLiteralsRunDebug: () => runPrograms(fromStringLiterals(true), stringLiteralPrograms, Object.keys(stringLiteralPrograms)),
     intValuesRun: () => runPrograms(fromIntValues(), intValuePrograms, ['called', 'guarded', 'argument', 'parts', 'method', 'index']),
     intValuesRunDebug: () => runPrograms(fromIntValues(true), intValuePrograms, ['called', 'guarded', 'argument', 'parts', 'method', 'index']),
     // Loops whose parameter is an integer or a record of one, a value of any in a program, with release and debug heaps alike.
