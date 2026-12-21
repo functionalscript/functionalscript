@@ -76,6 +76,11 @@ const inFunction = (statements, end, self = null) =>
 /** Whether code outside the literal descriptors spells a string literal. @type {(lines: readonly string[]) => boolean} */
 const quoted = lines => lines.filter(line => !line.startsWith('static LITERAL_')).join('').includes('\"')
 
+/** @type {(statements: Block['statements']) => Block} */
+const arm = statements => ({ statements, exit: ['yield', []] })
+
+const ownedSnapshot = /** @type {const} */ ('let _b11: Any = _b10.clone();')
+
 export const proof = {
     linkedScope: () => {
         const captured = /** @type {const} */ ({ id: 'Object.is', local: 'builtin_object_is', direct: false })
@@ -1284,6 +1289,49 @@ export const proof = {
         assert(safe.includes("let _b11: ViewAny<'_> = _b10.view();"), safe)
         const live = inFunction(reads, ['ref', 11])
         assert(live.includes('let _b11: Any = _b10.clone();'), live)
+    },
+    sharedSnapshotScan: () => {
+        const many = inFunction([
+            ['slot', 10, ['array', []], true],
+            ...generate(256, i => /** @type {const} */ ([
+                ['define', 11 + 2 * i, ['ref', 10]],
+                ['define', 12 + 2 * i, ['-', ['ref', 11 + 2 * i]]],
+            ])).flat(),
+        ], 0)
+        assertEq(many.split('= _b10.view();').length, 257)
+        // A later path cannot count a read of an earlier snapshot after a write.
+        const mixed = inFunction([
+            ['slot', 10, ['array', []], true],
+            ['define', 11, ['ref', 10]],
+            ['define', 12, ['ref', 10]],
+            ['write', 10, 1],
+            ['define', 13, ['ref', 10]],
+            ['define', 14, ['+', ['ref', 11], ['ref', 13]]],
+        ], 0)
+        assert(mixed.includes(ownedSnapshot), mixed)
+        assert(mixed.includes("let _b13: ViewAny<'_> = _b10.view();"), mixed)
+    },
+    branchSnapshots: () => {
+        const read = /** @type {const} */ (['ref', 11])
+        const callee = /** @type {const} */ (['ref', x])
+        const call = /** @type {const} */ (['()', callee, [read, ['()', callee, []]]])
+        /** @type {Block['statements']} */
+        const start = [['slot', 10, ['array', []], true], ['define', 14, ['!', ['ref', 10]]], ['define', 11, ['ref', 10]]]
+        /** @type {(yes: Block, no: Block, end?: Value) => string} */
+        const render = (yes, no, end = 0) => inFunction([...start, ['if', callee, yes, no]], end)
+        const first = arm([
+            ['define', 15, ['if', callee, yielding([1]), yielding([2])]],
+            ['define', 12, ['object', [[':', 'result', call]]]],
+            ['write', 10, 1],
+        ])
+        const second = arm([['if', callee, arm([['define', 13, ['()', callee, [read]]], ['write', 10, 2]]), yielding([])]])
+        const safe = render(first, second)
+        assert(safe.includes("let _b11: ViewAny<'_> = _b10.view();"), safe)
+        assert(safe.includes('Values::new(&[_b11, '), safe)
+        assert(!safe.includes('_b11.clone()'), safe)
+        assert(render(first, arm([['write', 10, 2], ['define', 13, call]])).includes(ownedSnapshot))
+        assert(render(first, second, read).includes(ownedSnapshot))
+        assert(render(first, arm([['define', 13, ['block', { statements: [['write', 10, 2]], exit: ['yield', [call]] }]]])).includes(ownedSnapshot))
     },
     loopOwnership: () => {
         const target = /** @type {const} */ ({ kind: 'loop', index: 1 })

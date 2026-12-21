@@ -232,7 +232,7 @@ pub fn module() -> Any {
         '_loop76: loop {
             let _b8438: Any = _b9812.clone();
             let _b8439: Any = _b9813.clone();
-            let _b8440: Any = _b9814.clone();
+            let _b8440: ViewAny<'_> = _b9814.view();
             let _b61: Any = [_b8438.clone()].to_array().to_any();
             let _b63: Any = Function::function_with_text({ fn fjs_63(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
                 let _frame = _self.frame();
@@ -284,7 +284,7 @@ pub fn module() -> Any {
                     continue '_loop76;
                 }
             } else {
-                let _b9833: Any = [_b61.clone(), _b61.clone(), _b63.clone(), _b8440.view().call_args(Values::new(&[]))].to_array().to_any();
+                let _b9833: Any = [_b61.clone(), _b61.clone(), _b63.clone(), _b8440.call_args(Values::new(&[]))].to_array().to_any();
                 _b9815 = _b9833;
                 break '_loop76;
             }

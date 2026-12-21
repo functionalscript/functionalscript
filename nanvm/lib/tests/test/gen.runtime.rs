@@ -182,10 +182,10 @@ pub fn runtime() -> Any {
         let mut _b1098687: Any = Nullish::Undefined.to_any();
         '_loop268: loop {
             let _b282956: Any = _b1098685.clone();
-            let _b282957: Any = _b1098686.clone();
-            if _b282957.clone().view().lt(_b286128.view().dot(Index::String(&LITERAL_6))).view().to_boolean() {
-                let _b1098688: Any = _b282956.clone().view() + _b286128.view().dot(Index::Number(_b282957.view().number_value())).string_value().to_any().view();
-                let _b1098689: Any = _b282957.view() + f64_any(0x3ff0000000000000).view();
+            let _b282957: ViewAny<'_> = _b1098686.view();
+            if _b282957.lt(_b286128.view().dot(Index::String(&LITERAL_6))).view().to_boolean() {
+                let _b1098688: Any = _b282956.clone().view() + _b286128.view().dot(Index::Number(_b282957.number_value())).string_value().to_any().view();
+                let _b1098689: Any = _b282957 + f64_any(0x3ff0000000000000).view();
                 _b1098685 = _b1098688;
                 _b1098686 = _b1098689;
                 continue '_loop268;
