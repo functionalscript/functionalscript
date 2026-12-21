@@ -61,9 +61,10 @@
  *   `release` are the value itself. A `match` of one calls the type's
  *   `kind` once, into a local, and tests it in an `if` chain.
  * - **A function of an interface is a C function that the host defines**,
- *   declared `extern` after the prelude as `fjsi_`, its ABI's name and its
- *   own, each character that may not stand in a C name a `_`:
- *   `fjsi_test_host_read`.
+ *   declared `extern` after the prelude as `fjsi_`, then the length of its
+ *   ABI's name, that name and its own, each character that is no letter or
+ *   digit written `_`, its code in hex and `_`, so that two functions never
+ *   share a name: `fjsi_12_test_3a_host_read`.
  *
  *   A function of the same ABI and name is one of the host: interfaces
  *   that share the ABI must declare it alike. A constant of an interface
@@ -151,6 +152,14 @@ const identifierChar = c => (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || 
 
 /** A name as part of a C identifier: each character that may not stand in one is `_`. @type {(s: string) => string} */
 const sanitize = s => s.split('').map(c => identifierChar(c) ? c : '_').join('')
+
+/**
+ * A name as part of a C identifier, one to one: a letter or a digit stays,
+ * and any other character, `_` too, is `_`, its code in hex and `_`.
+ *
+ * @type {(s: string) => string}
+ */
+const encoded = s => s.split('').map(c => identifierChar(c) && c !== '_' ? c : `_${c.charCodeAt(0).toString(16)}_`).join('')
 
 /** Whether a name is a C identifier, which an export's name must be. @type {(s: string) => boolean} */
 const isIdentifier = s => s.length > 0 && !(s[0] >= '0' && s[0] <= '9') && s.split('').every(identifierChar)
@@ -494,8 +503,9 @@ const sealedMatch = (emitTerm, env, type, operand, arms) => {
     const codes = toArray(bodies.list).toReversed()
     const results = localsOf(env.sealed, inner.next + bodies.taken, 'match', type)
     const names = namesOf(results)
+    const tags = fromEntries(variants.map((v, j) => /** @type {const} */ ([v, j])))
     /** The test of an arm: its tag is one of the arm's variants. @type {(vs: readonly string[]) => string} */
-    const test = vs => vs.map(v => `${tag} == ${intLiteral(tagType, BigInt(variants.indexOf(v)))}`).join(' || ')
+    const test = vs => vs.map(v => `${tag} == ${intLiteral(tagType, BigInt(assertNotNullish(at(v)(tags))))}`).join(' || ')
     const chain = codes.map((b, k) => seq(
         lines(rest, [k === 0 ? `if (${test(arms[0][0])}) {` : k === codes.length - 1 ? '} else {' : `} else if (${test(arms[Number(k)][0])}) {`]),
         b.dead ? { ...b, dead: false } : seq(b, assign(inner, names, b.vals)),
@@ -752,8 +762,17 @@ const functionText = (env, f, head) => {
     return [`${head} {`, ...declared, ...toArray(body.stmts), ...last.map(x => `    ${x}`), '}'].join('\n')
 }
 
-/** The C name of a function or a constant of an interface: `fjsi_`, then its ABI's name and its own. @type {(abi: string, name: string) => string} */
-const importName = (abi, name) => `fjsi_${sanitize(abi)}_${sanitize(name)}`
+/**
+ * The C name of a function or a constant of an interface: `fjsi_`, the length of its
+ * ABI's name, encoded, then that name and its own, so that no two pairs
+ * share one.
+ *
+ * @type {(abi: string, name: string) => string}
+ */
+const importName = (abi, name) => {
+    const a = encoded(abi)
+    return `fjsi_${a.length}_${a}_${encoded(name)}`
+}
 
 /** The C head of a function: its result, its name and its parameters. @type {(sealed: _Sealed, symbol: string, f: { readonly params: readonly Param[], readonly result: Type }) => string} */
 const headOf = (sealed, symbol, f) => {
@@ -820,7 +839,7 @@ export const emit = m => {
     if (clash !== undefined) { return error(`the module imports ${clash[0]} of two types: not in the C emitter`) }
     const externs = [
         ...declared.filter(([symbol, f]) => at(symbol)(firsts) === f).map(([symbol, f]) => `extern ${headOf(sealed, symbol, f)};`),
-        ...m.imports.flatMap(([, x]) => (x.constants ?? []).flatMap(([name, t]) => constantNames(importName(x.abi, ''), name, t).map((y, k) => `extern const ${ctypes(sealed, t)[Number(k)]} ${y};`))),
+        ...m.imports.flatMap(([, x]) => (x.constants ?? []).flatMap(([name, t]) => scalars(name, t).map(([y]) => importName(x.abi, y)).map((y, k) => `extern const ${ctypes(sealed, t)[Number(k)]} ${y};`))),
     ]
     const defined = definedBy(m)
     /** @type {OrderedMap<OrderedMap<_Callee>>} */
@@ -841,7 +860,7 @@ export const emit = m => {
             c.guarded === true ? `fjsr_${k}_${sanitize(name)}` : null,
         ])])))]),
         ...m.imports.map(([module, x]) => /** @type {const} */ ([module, fromEntries((x.constants ?? []).map(([name, t]) => /** @type {const} */ ([name, /** @type {_Constant} */ ([
-            constantNames(importName(x.abi, ''), name, t),
+            scalars(name, t).map(([y]) => importName(x.abi, y)),
             t,
             null,
         ])])))])),
