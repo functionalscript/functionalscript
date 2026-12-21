@@ -19,13 +19,14 @@ Valid JavaScript, refused by design:
 
 - **A case whose path reaches its closing brace without an exit:** no case falls
   through to another.
-- **An assignment to a constant.**
 - **A held function capturing a binding reassigned anywhere in its scope,** even
   after the capture or in an unreachable loop
   ([variables](../../bindings/variables/README.md)).
 
 Errors in both languages:
 
+- **An assignment to a constant.** JavaScript throws a `TypeError` at run time;
+  this compiler refuses it where it is written (`assignment to const`).
 - **`break` or `continue` across an ordinary nested function boundary:** a nested
   function's body cannot break or continue a loop in the enclosing function.
 - **`return` in a module body,** a module loop included.
