@@ -78,7 +78,7 @@ performance claims.
 - [x] Borrow loop snapshots when every overwrite immediately continues the loop.
 - [x] Borrow consecutive loop updates, while snapshots and supplied operands.
 - [x] Borrow logical operands and return a view when both alternatives can lend.
-- [ ] Borrow object and array spread sources and inline destructuring receivers.
+- [x] Borrow object and array spread sources and inline destructuring receivers.
 - [ ] Use a Rust `bool` for comparisons under `||` or `&&` and remaining
       relational guards of a `while` where a condition reads them.
 - [x] A statement takes the local it stores where nothing else reads that

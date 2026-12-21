@@ -2,7 +2,7 @@
 
 use nanvm_lib::sign::Sign;
 use nanvm_lib::vm::unstable::{
-    call_try_fold, destructure, f64_any, spread_array, spread_item, strict_eq, strict_ne,
+    call_try_fold, destructure, f64_any, spread_array, spread_item_view, strict_eq, strict_ne,
     value_item,
 };
 use nanvm_lib::vm::{
@@ -404,7 +404,7 @@ pub fn module() -> Any {
                     let _b387: Any = _frame.item(0).dot_index(Index::Number(Any::view_argument(_args, 0).number_value())).end_call_with(_frame.item(2), |call| call(Values::new(&[Any::view_argument(_args, 1), _frame.item(1).dot(Index::Number(Any::view_argument(_args, 0).number_value()))])));
                     let _b388: ViewAny<'_> = _b387.view().dot(Index::Element(0));
                     let _b398: Any = if _b388.strict_eq(Nullish::Undefined.to_any().view()) { [Nullish::Undefined.to_any(), _frame.item(1).known_dot(&member_functions::SLICE).end_call_with(|call| call(Values::new(&[(Any::view_argument(_args, 0) + f64_any(0x3ff0000000000000).view()).view()])))].to_array().to_any() } else { _self.keep().to_any().view().call_args(Values::new(&[(Any::view_argument(_args, 0) + f64_any(0x3ff0000000000000).view()).view(), _b388])) };
-                    [_b398.view().dot(Index::Element(0)).to_any(), spread_array([value_item(_b387.view().dot(Index::Element(1)).to_any()), spread_item(_b398.view().dot(Index::Element(1)).to_any())])].to_array().to_any()
+                    [_b398.view().dot(Index::Element(0)).to_any(), spread_array([value_item(_b387.view().dot(Index::Element(1)).to_any()), spread_item_view(_b398.view().dot(Index::Element(1)))])].to_array().to_any()
                 }
             } fjs_405 }, 2, [_frame.item(0).to_any(), Any::argument(_args, 1), _frame.item(1).to_any()], Some(String::from_static(&LITERAL_39))).to_any();
             let _b407: Any = _b405.view().call_args(Values::new(&[f64_any(0x0).view(), Any::view_argument(_args, 0)]));
@@ -1508,7 +1508,7 @@ pub fn module() -> Any {
                 } fjs_1711 }, 2, [_b1706.clone(), _frame.item(2).to_any()], Some(String::from_static(&LITERAL_212))).to_any().view(), Function::function_with_text({ fn fjs_1717(_self: ViewFunction<'_>, _args: Values<'_>) -> Any {
                     let _frame = _self.frame();
                     _frame.item(0).call_args(Values::new(&[false.to_any().view(), Nullish::Undefined.to_any().view(), Any::view_argument(_args, 0)])).view().dot_index(Index::Element(1)).end()
-                } fjs_1717 }, 1, [_b1706.clone(), _frame.item(2).to_any()], Some(String::from_static(&LITERAL_213))).to_any().view(), (if _b3160790.view().instanceof_(Constructor::Array).view().to_boolean() { _b3160790.clone() } else { spread_array([spread_item(_b3160790.clone())]) }).view(), [BigInt::from_static(&LITERAL_32).to_any(), BigInt::from_static(&LITERAL_33).to_any(), BigInt::from_static(&LITERAL_33).to_any()].to_array().to_any().view()], _frame.item(2).dot_index(Index::String(&LITERAL_4)).end().view());
+                } fjs_1717 }, 1, [_b1706.clone(), _frame.item(2).to_any()], Some(String::from_static(&LITERAL_213))).to_any().view(), (if _b3160790.view().instanceof_(Constructor::Array).view().to_boolean() { _b3160790.clone() } else { spread_array([spread_item_view(_b3160790.view())]) }).view(), [BigInt::from_static(&LITERAL_32).to_any(), BigInt::from_static(&LITERAL_33).to_any(), BigInt::from_static(&LITERAL_33).to_any()].to_array().to_any().view()], _frame.item(2).dot_index(Index::String(&LITERAL_4)).end().view());
                 ({
                     let _b1725: Any = _frame.item(1).call_args(Values::new(&[_b1723.view().dot(Index::Element(1))]));
                     _b1725.view().call_args(Values::new(&[_b1723.view().dot(Index::Element(0))]))

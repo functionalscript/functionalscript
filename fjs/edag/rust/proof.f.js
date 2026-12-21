@@ -1281,13 +1281,13 @@ export const proof = {
             const a = ['.', ['args'], 'a']
             /** @type {Spread} */
             const s = ['...', a]
-            assertStructurallySame(scoped(['[]', [s, s]]), ["static LITERAL_0: StaticString = { static UNITS: [u8; 1] = *b\"a\"; ascii(&UNITS) };","let _b1: Any = args.clone().to_any().view().dot_index(Index::String(&LITERAL_0)).end();","spread_array([spread_item(_b1.clone()), spread_item(_b1.clone())])"])
+            assertStructurallySame(scoped(['[]', [s, s]]), ["static LITERAL_0: StaticString = { static UNITS: [u8; 1] = *b\"a\"; ascii(&UNITS) };","let _b1: Any = args.clone().to_any().view().dot_index(Index::String(&LITERAL_0)).end();","spread_array([spread_item_view(_b1.view()), spread_item_view(_b1.view())])"])
             // Member lookup is no barrier before the arguments' shared demand.
             assertStructurallySame(scoped(['.', ['args'], 'at', ['|()', [s, s]]]), [
                 
                 'static LITERAL_0: StaticString = { static UNITS: [u8; 1] = *b"a"; ascii(&UNITS) };',
                 'let _b2: Any = args.clone().to_any().view().dot_index(Index::String(&LITERAL_0)).end();',
-                'args.clone().to_any().view().known_dot(&member_functions::AT).end_call(|| spread_array([spread_item(_b2.clone()), spread_item(_b2.clone())]))',
+                'args.clone().to_any().view().known_dot(&member_functions::AT).end_call(|| spread_array([spread_item_view(_b2.view()), spread_item_view(_b2.view())]))',
             ])
             /** @type {Property} */
             const p = [':', 'k', a]

@@ -588,6 +588,17 @@ fn member_argument_views_survive_dispatch() {
 }
 
 #[test]
+fn spread_sources_are_borrowed() {
+    use crate::vm::unstable::{spread_array, spread_entries_view, spread_item_view, spread_object};
+    let array = [n(1.0)].to_array().to_any();
+    let object = [(String::from_utf8("key"), n(2.0))].to_object().to_any();
+    let item = borrowed(|| spread_item_view(array.view()));
+    let entry = borrowed(|| spread_entries_view(object.view()));
+    assert!(spread_array([item]).is_array());
+    assert!(spread_object([entry]).view().try_object().is_some());
+}
+
+#[test]
 fn destructuring() {
     use crate::vm::{
         error,

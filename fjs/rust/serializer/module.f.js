@@ -662,12 +662,21 @@ const helperText = text => chunksText(_resolve([text], [], []))
 /** @type {(values: readonly (Value | readonly ['...', Value])[]) => boolean} */
 const hasSpread = values => values.some(v => v instanceof Array && v[0] === '...')
 
+/** Only lend a stable view. A later operand can overwrite a mutable slot.
+ * @type {(s: _Context, name: string, value: Value) => Result<Printed<string>, readonly unknown[]>} */
+const spreadOperand = (s, name, value) => {
+    const view = seen(s, value)
+    return view === undefined
+        ? flat(map1(x => cat([unstable(name), `(${x})`]))(expression(s, value)))
+        : ok(cat([unstable(`${name}_view`), '(', view, ')']))
+}
+
 /** An array's/call's prepared operands, each retained in its selected region. @type {(s: _Context, values: readonly (Value | readonly ['...', Value])[]) => Result<Printed<string>, readonly unknown[]>} */
 const array = (s, values) => {
     if (hasSpread(values)) {
         return flat(map1((/** @type {readonly string[]} */ items) => cat([unstable('spread_array'), `([${items.join(', ')}])`]))(all(values.map(v =>
             v instanceof Array && v[0] === '...'
-                ? flat(map1(x => cat([unstable('spread_item'), `(${x})`]))(expression(s, v[1])))
+                ? spreadOperand(s, 'spread_item', v[1])
                 : flat(map1(x => cat([unstable('value_item'), `(${x})`]))(expression(s, /** @type {Value} */ (v))))))))
     }
     return values.length === 0 ? ok(cat([vm('Array'), '::default()', toAny]))
@@ -757,7 +766,7 @@ const object = (s, entries) => {
     if (entries.length === 0) { return ok(cat([vm('Object'), '::default()', toAny])) }
     const spread = entries.some(e => e[0] === '...' || typeof e[1] !== 'string')
     const members = entries.map(e => e[0] === '...'
-        ? flat(map1(v => cat([unstable('spread_entries'), `(${v})`]))(expression(s, e[1])))
+        ? spreadOperand(s, 'spread_entries', e[1])
         : typeof e[1] === 'string'
             ? flat(map1(v => cat([spread ? unstable('property_item') : code(''), '(', stringKey(s, /** @type {string} */ (e[1])), `, ${v})`]))(expression(s, e[2])))
             : flat(map2((k, v) => cat([unstable('property_item'), `((${k}).to_string(), ${v})`]))(expression(s, e[1]), expression(s, e[2]))))
@@ -978,6 +987,15 @@ const operation = (s, n) => {
             const view = tag === '.' && step === undefined && s.literals !== undefined ? seen(s, n[1]) : undefined
             if (view !== undefined) {
                 return mapOk(kept)(map2((v, k) => `${v}.dot(${k})`)(ok(view), key(s, /** @type {Key<Value>} */ (n[2]))))
+            }
+            // A temporary fallback lives through this read, never through a later statement.
+            const input = tag === '.' && step === undefined && s.literals !== undefined ? destructureSource(n[1]) : undefined
+            if (input !== undefined) {
+                const source = s.bindings.find(([id]) => id === input)?.[3]
+                    ?? (inPlace(s, ['ref', input]) ? unwrap(inspectionOperand(s, ['ref', input])) : undefined)
+                if (source !== undefined) {
+                    return flat(map1(k => cat([unstable('destructure'), '(', source, `).view().dot(${k}).to_any()`]))(key(s, /** @type {Key<Value>} */ (n[2]))))
+                }
             }
             // The chain holds its receiver until it ends. A local is read in place where nothing the
             // chain runs can write it: a key that is at hand, and no step after the read.
