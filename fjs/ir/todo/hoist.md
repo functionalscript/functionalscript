@@ -196,12 +196,6 @@ operand it evaluates:
 - **Independent of the call.** It reads no parameter, no rest, and no
   `self` of the function that holds it. A loop index, a parameter, and
   a value derived from either stay where they are.
-- **Shown to terminate.** The owner had picked that the pass hoists a
-  term only when it can show that term returns. Evaluating the term at
-  `init` happens even when the original program never reached the
-  term. `fails: false` does not establish that the term returns. The
-  chosen method is lazy, so a termination proof is not required. A
-  divergent term diverges where it did before.
 
 The first slice also requires that the term read no capture. A
 capture-dependent term waits for the later slice that puts a value in
