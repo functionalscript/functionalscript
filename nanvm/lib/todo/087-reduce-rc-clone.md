@@ -77,6 +77,7 @@ performance claims.
 - [x] Borrow string patterns, replacement callbacks, split limits and spread callees.
 - [x] Borrow loop snapshots when every overwrite immediately continues the loop.
 - [x] Borrow consecutive loop updates, while snapshots and supplied operands.
+- [ ] Borrow logical operands and return a view when both alternatives can lend.
 - [ ] Use a Rust `bool` for comparisons under `||` or `&&` and remaining
       relational guards of a `while` where a condition reads them.
 - [x] A statement takes the local it stores where nothing else reads that
