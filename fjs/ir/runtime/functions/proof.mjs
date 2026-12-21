@@ -118,7 +118,7 @@ const steps = (heapModule, anyModule) => {
     })
 }
 
-export const proof = {
+export const proof = /** @type {const} */ ({
     debug: () => steps(compile(checkedPaged), compile(checkedWithFunctions)),
     release: () => steps(compile(paged), compile(withFunctions)),
-}
+})
