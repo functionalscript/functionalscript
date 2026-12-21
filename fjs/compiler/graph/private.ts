@@ -32,3 +32,6 @@ export type _Definition = readonly [id: BindingId, children: readonly _Child[], 
 
 /** Deferred depth-first work in the binding-definition scan. */
 export type _DefinitionTask = { readonly definition: _Definition } | { readonly expand: () => readonly _DefinitionTask[] }
+
+/** A stack, newest first: what the scan pushes rather than copies. */
+export type _Stack<T> = null | { readonly first: T, readonly tail: _Stack<T> }
