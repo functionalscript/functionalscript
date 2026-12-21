@@ -11,8 +11,9 @@ import { digit, json, string, uint, value, ws, wsSymbol } from '../lib/json/modu
 import { emptyTagMap, eofSymbol, isSymbol, matchRule, toData, validate } from './module.f.js'
 import { mapGet, size as mapSize } from '../../types/map/module.f.js'
 import { entry as valueAt } from '../../types/object/entry/module.f.js'
+import { generate } from '../../types/array/module.f.js'
 
-const { keys } = Object
+const { keys, fromEntries } = Object
 const { MAX_SAFE_INTEGER } = Number
 
 /**
@@ -197,9 +198,9 @@ export const proof = {
             const ruleSet = { constructor: self }
             assertStructurallySame(emptyTagMap(ruleSet), { constructor: undefined })
         },
-        // Nullability propagates along a chain one rule per round, so a
-        // rule three references away from the empty sequence needs three
-        // rounds; a rule that reaches only itself never becomes nullable.
+        // Nullability propagates along a chain, from the empty sequence back
+        // to a rule three references away; a rule that reaches only itself
+        // never becomes nullable.
         rounds: () => {
             /** @type {RuleSet} */
             const ruleSet = {
@@ -214,6 +215,58 @@ export const proof = {
                 c: true,
                 self: undefined,
             })
+        },
+        // The same along two thousand rules, each named before the one it
+        // names: what reaches the first rule is recomputed once per change,
+        // not once per round over the whole set.
+        chain: () => {
+            /** @type {number} */
+            const n = 2000
+            /** @type {RuleSet} */
+            const ruleSet = fromEntries([
+                ...generate(n, i => /** @type {const} */ ([`r${i}`, ['sequence', `r${i + 1}`]])),
+                [`r${n}`, ['sequence']],
+            ])
+            const tags = emptyTagMap(ruleSet)
+            assertEq(keys(tags).length, n + 1)
+            assert(keys(tags).every(name => valueAt(tags, name) === true))
+        },
+        // A wide sequence of empty rules, each named after the sequence:
+        // every item is counted down once, not the whole prefix rescanned.
+        wideSequence: () => {
+            /** @type {number} */
+            const n = 4000
+            /** @type {RuleSet} */
+            const ruleSet = fromEntries([
+                ['top', ['sequence', ...generate(n, i => `e${i}`)]],
+                ...generate(n, i => /** @type {const} */ ([`e${i}`, ['sequence']])),
+            ])
+            assertEq(valueAt(emptyTagMap(ruleSet), 'top'), true)
+        },
+        // The same empty rule named four thousand times: each use is read
+        // once, and the sequence becomes nullable once.
+        repeatedItem: () => {
+            /** @type {number} */
+            const n = 4000
+            /** @type {RuleSet} */
+            const ruleSet = { top: ['sequence', ...generate(n, () => 'e')], e: ['sequence'], other: ['sequence', 'e', 'x'], x: one('x') }
+            const tags = emptyTagMap(ruleSet)
+            assertEq(valueAt(tags, 'top'), true)
+            assertEq(valueAt(tags, 'other'), undefined)
+        },
+        // A wide variant keeps its latest nullable branch as branches are
+        // found, without rereading the others.
+        wideVariant: () => {
+            /** @type {number} */
+            const n = 4000
+            /** @type {RuleSet} */
+            const ruleSet = fromEntries([
+                ['top', ['variant', fromEntries(generate(n, i => [`k${i}`, i % 3 === 0 ? 'x' : `e${i}`]))]],
+                ...generate(n, i => /** @type {const} */ ([`e${i}`, ['sequence']])),
+                ['x', one('x')],
+            ])
+            // the last branch names no nullable rule, so the one before it is the tag
+            assertEq(valueAt(emptyTagMap(ruleSet), 'top'), `k${n - 2}`)
         },
     },
     validate: {
@@ -272,6 +325,21 @@ export const proof = {
         },
     },
     toData: {
+        // A sequence of three thousand distinct symbols lowers to three
+        // thousand and one rules, in the order they were met, each emitted
+        // once rather than copied with every rule before it.
+        wide: () => {
+            /** @type {number} */
+            const n = 3000
+            const [ruleSet, entry] = toData(generate(n, i => i))
+            const names = keys(ruleSet)
+            assertEq(names.length, n + 1)
+            assertEq(names[0], '0')
+            assertEq(names[Number(n)], entry)
+            const top = assertNotNullish(valueAt(ruleSet, entry))
+            assertEq(top.length, n + 1)
+            assertStructurallySame(valueAt(ruleSet, names[Number(n - 1)]), ['set', n - 1, n])
+        },
         // A number is one symbol; the entry of an anonymous rule is `''`.
         symbol: () => {
             const [ruleSet, entry, names] = toData(c('a'))
