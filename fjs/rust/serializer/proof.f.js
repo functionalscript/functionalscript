@@ -1302,6 +1302,27 @@ export const proof = {
         const live = inFunction(reads, ['ref', 11])
         assert(live.includes('let _b11: Any = _b10.clone();'), live)
     },
+    sharedSnapshotScan: () => {
+        const many = inFunction([
+            ['slot', 10, ['array', []], true],
+            ...generate(256, i => /** @type {const} */ ([
+                ['define', 11 + 2 * i, ['ref', 10]],
+                ['define', 12 + 2 * i, ['-', ['ref', 11 + 2 * i]]],
+            ])).flat(),
+        ], 0)
+        assertEq(many.split('= _b10.view();').length, 257)
+        // A later path cannot count a read of an earlier snapshot after a write.
+        const mixed = inFunction([
+            ['slot', 10, ['array', []], true],
+            ['define', 11, ['ref', 10]],
+            ['define', 12, ['ref', 10]],
+            ['write', 10, 1],
+            ['define', 13, ['ref', 10]],
+            ['define', 14, ['+', ['ref', 11], ['ref', 13]]],
+        ], 0)
+        assert(mixed.includes(ownedSnapshot), mixed)
+        assert(mixed.includes("let _b13: ViewAny<'_> = _b10.view();"), mixed)
+    },
     branchSnapshots: () => {
         const read = /** @type {const} */ (['ref', 11])
         const callee = /** @type {const} */ (['ref', x])
