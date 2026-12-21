@@ -15,18 +15,20 @@
  * @import { StringSet } from '../../types/string_set/types.ts'
  * @import { DataRule, Rule as FRule, Thunk } from '../types.ts'
  * @import { EmptyTag, EmptyTagMap, GrammarData, Rule, RuleNameMap, RuleSet, RuleVisitor, Sequence, Terminal, Variant } from './types.ts'
- * @import { _Lower, _Lowered, _State } from './private.ts'
+ * @import { OrderedMap } from '../../types/ordered_map/types.ts'
+ * @import { _Lower, _Lowered, _Stack, _State, _TagWalk } from './private.ts'
  */
 
-import { assert } from '../../asserts/module.f.js'
+import { assert, assertNotNullish } from '../../asserts/module.f.js'
 import { codePoints } from '../../text/utf16/module.f.js'
-import { fixpoint } from '../../types/function/module.f.js'
-import { definedEntries, isObject, structurallySame } from '../../types/object/module.f.js'
+import { definedEntries, definedValues, isObject, structurallySame } from '../../types/object/module.f.js'
 import { entry } from '../../types/object/entry/module.f.js'
 import { fromUndefined } from '../../types/nullable/module.f.js'
 import { intersection, isRangeSet, rangeSet } from '../../types/range_set/module.f.js'
 import { contains, empty as noStrings, set as stringSetAdd } from '../../types/string_set/module.f.js'
 import { empty as emptyMap, mapGet, mapSet } from '../../types/map/module.f.js'
+import { toArray } from '../../types/list/alt/module.f.js'
+import { at, empty as emptyOrdered, setReplace } from '../../types/ordered_map/module.f.js'
 
 const { isSafeInteger, MAX_SAFE_INTEGER } = Number
 const { entries, fromEntries, keys, is: sameValue } = Object
@@ -100,37 +102,73 @@ const emptyTagVisitor = nullable => ({
     repeat: (min, _max, item) => min === 0 || nullable(item) ? true : undefined,
 })
 
-/** @type {(map: EmptyTagMap) => (rule: Rule) => EmptyTag} */
-const emptyTagOf = map => matchRule(emptyTagVisitor(_nullable(map)))
-
-/** @type {(ruleSet: RuleSet) => (map: EmptyTagMap) => EmptyTagMap} */
-const emptyTagStep = ruleSet => map => {
-    const of = emptyTagOf(map)
-    return fromEntries(entries(ruleSet).map(([name, rule]) => [name, of(rule)]))
+/**
+ * The rules a rule names, by name: what its tag is computed from, so what a
+ * change of theirs may change. A name that is no string names no rule.
+ *
+ * @type {RuleVisitor<readonly unknown[]>}
+ */
+const named = {
+    set: () => [],
+    sequence: items => items,
+    variant: branches => definedValues(branches),
+    repeat: (_min, _max, item) => [item],
 }
 
+/** @type {(tail: _Stack<string>, name: string) => _Stack<string>} */
+const pushName = (tail, name) => ({ first: name, tail })
+
 /**
- * Whether two maps agree on every rule named — each read as an own entry,
- * and compared by `===`, which an `EmptyTag` is decided by.
+ * The rules that name each rule, a stack per name.
  *
- * @type {(names: readonly string[]) => (a: EmptyTagMap, b: EmptyTagMap) => boolean}
+ * @type {(m: OrderedMap<_Stack<string>>, rule: readonly [string, Rule]) => OrderedMap<_Stack<string>>}
  */
-const sameTags = names => (a, b) => names.every(name => entry(a, name) === entry(b, name))
+const addUsers = (m, [name, rule]) => matchRule(named)(rule).reduce(
+    /** @type {(m: OrderedMap<_Stack<string>>, item: unknown) => OrderedMap<_Stack<string>>} */
+    ((m, item) => typeof item === 'string' ? setReplace(item)(pushName(at(item)(m), name))(m) : m),
+    m)
+
+/** The tag of a rule so far: none until one is found. @type {(tags: OrderedMap<EmptyTag>) => (name: string) => EmptyTag} */
+const tagOf = tags => name => at(name)(tags) ?? undefined
+
+/** Whether a name is nullable so far; a name that is no string never is. @type {(tags: OrderedMap<EmptyTag>) => (item: unknown) => boolean} */
+const nullableIn = tags => item => typeof item === 'string' && tagOf(tags)(item) !== undefined
 
 /**
  * Computes, for every rule in the set, whether it can match empty input, by
  * the standard nullable-set fixpoint: a sequence is nullable iff all of its
  * items are, a variant iff at least one branch is (its tag is that
  * branch's), a repeat iff its `min` is `0` or its item is nullable, and a
- * set never. Rules may reference each other cyclically, so this starts every
- * rule as non-nullable and relaxes every rule, one round at a time, until a
- * full round changes nothing. A round only ever grows the nullable set or
- * moves a variant's tag to a later nullable branch, both bounded, so this
- * always terminates.
+ * set never. A name that is no string is never nullable.
+ *
+ * Rules may reference each other cyclically, so every rule starts as
+ * non-nullable, and a worklist recomputes a rule and, when its tag changes,
+ * the rules that name it, until nothing changes. A change only ever makes a
+ * rule nullable or moves a variant's tag to a later nullable branch, both
+ * bounded, so this terminates, at the least solution, whatever the order. A
+ * rule is recomputed once per change of a rule it names, not once per round
+ * over the whole set, and every update is one step in an ordered map.
  *
  * @type {(ruleSet: RuleSet) => EmptyTagMap}
  */
-export const emptyTagMap = ruleSet => fixpoint(emptyTagStep(ruleSet), sameTags(keys(ruleSet)))({})
+export const emptyTagMap = ruleSet => {
+    const names = keys(ruleSet)
+    const all = entries(ruleSet)
+    const users = all.reduce(addUsers, emptyOrdered)
+    /** @type {_TagWalk} */
+    const start = { tags: emptyOrdered, pending: names.reduceRight(pushName, null) }
+    let s = start
+    while (s.pending !== null) {
+        const { tags, pending } = s
+        const name = pending.first
+        const tag = matchRule(emptyTagVisitor(nullableIn(tags)))(assertNotNullish(entry(ruleSet, name)))
+        s = tag === tagOf(tags)(name)
+            ? { tags, pending: pending.tail }
+            : { tags: setReplace(name)(tag)(tags), pending: toArray(at(name)(users)).reduce(pushName, pending.tail) }
+    }
+    const tagIn = tagOf(s.tags)
+    return fromEntries(names.map(name => [name, tagIn(name)]))
+}
 
 /**
  * EOF's number: the one symbol below the domain, so it can be told from
@@ -264,15 +302,20 @@ const freshName = taken => hint => freshFrom(taken, hint)(0)
 const childHint = (parent, key) => parent === '' ? key : `${parent}.${key}`
 
 /** @type {(state: _State, name: string, fr: FRule) => _State} */
-const register = ({ names, taken, ruleSet }, name, fr) => ({
+const register = ({ names, taken, rules }, name, fr) => ({
     names: mapSet(names, fr, name),
     taken: stringSetAdd(name)(taken),
-    ruleSet,
+    rules,
 })
 
-/** @type {(state: _State, name: string, rule: Rule) => _State} */
-const emit = ({ names, taken, ruleSet }, name, rule) =>
-    ({ names, taken, ruleSet: { ...ruleSet, [name]: rule } })
+/**
+ * Emits a rule: one more entry consed on the stack, so a grammar of n rules
+ * is emitted in n steps rather than n copies of the set so far.
+ *
+ * @type {(state: _State, name: string, rule: Rule) => _State}
+ */
+const emit = ({ names, taken, rules }, name, rule) =>
+    ({ names, taken, rules: { first: [name, rule], tail: rules } })
 
 /**
  * One symbol, and the top ordinary symbol is the open tail; EOF is `null`,
@@ -285,17 +328,23 @@ const symbolTerminal = n => {
     return n === MAX_SAFE_INTEGER ? ['set', n] : ['set', n, n + 1]
 }
 
-/** @type {(lowerRule: _Lower, parent: string) => (acc: _Lowered<readonly Entry<string>[]>, child: Entry<FRule>) => _Lowered<readonly Entry<string>[]>} */
+/** @type {(lowerRule: _Lower, parent: string) => (acc: _Lowered<_Stack<Entry<string>>>, child: Entry<FRule>) => _Lowered<_Stack<Entry<string>>>} */
 const lowerChild = (lowerRule, parent) => ([state, done], [key, child]) => {
     const [next, name] = lowerRule(state, childHint(parent, key), child)
-    return [next, [...done, [key, name]]]
+    return [next, { first: [key, name], tail: done }]
 }
 
-/** @type {(lowerRule: _Lower, state: _State, parent: string, children: readonly Entry<FRule>[]) => _Lowered<readonly Entry<string>[]>} */
+/**
+ * The children lowered in order. The names are consed as they come and
+ * turned into an array once, so a rule of n children costs n steps.
+ *
+ * @type {(lowerRule: _Lower, state: _State, parent: string, children: readonly Entry<FRule>[]) => _Lowered<readonly Entry<string>[]>}
+ */
 const lowerChildren = (lowerRule, state, parent, children) => {
-    /** @type {_Lowered<readonly Entry<string>[]>} */
-    const init = [state, []]
-    return children.reduce(lowerChild(lowerRule, parent), init)
+    /** @type {_Lowered<_Stack<Entry<string>>>} */
+    const init = [state, null]
+    const [next, done] = children.reduce(lowerChild(lowerRule, parent), init)
+    return [next, toArray(done).toReversed()]
 }
 
 /**
@@ -413,7 +462,7 @@ const lower = (state, hint, fr) => {
 const noNames = emptyMap
 
 /** @type {_State} */
-const initial = { names: noNames, taken: noStrings, ruleSet: {} }
+const initial = { names: noNames, taken: noStrings, rules: null }
 
 /**
  * Lowers a front-end rule into a rule set, validated, with its entry and the
@@ -429,7 +478,9 @@ const initial = { names: noNames, taken: noStrings, ruleSet: {} }
  * @type {(fr: FRule) => GrammarData}
  */
 export const toData = fr => {
-    const [{ names, ruleSet }, entry] = lower(initial, '', fr)
+    const [{ names, rules }, entry] = lower(initial, '', fr)
+    /** @type {RuleSet} */
+    const ruleSet = fromEntries(toArray(rules).toReversed())
     validate(ruleSet, entry)
     return [ruleSet, entry, names]
 }
