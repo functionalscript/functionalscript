@@ -48,16 +48,10 @@ always turns up later, at the worst moment, on a larger input or a slower
 backend (an LL(1) follow analysis that copied an object per update cost the
 WASM-built compiler 29 s at start-up). It costs no more to write the linear
 or n log n form the first time, and it is what an experienced programmer does by habit.
-In FunctionalScript the usual traps are:
-
-- `{ ...m, [k]: v }` or `[...a, x]` inside a `reduce` or a loop: use the
-  persistent structures (`types/ordered_map`, `types/map`,
-  `types/string_set`, B-trees), or cons a list and convert it once at the
-  end;
-- `a.includes(x)` or `a.find(...)` on an array that grows as the loop runs:
-  use a set or a map;
-- relaxing a whole structure round after round until nothing changes: use a
-  worklist that revisits only what changed.
+The usual forms are a growing value copied at every step, a scan of a
+growing collection at every step, and rounds over a whole structure until
+nothing changes; the FunctionalScript traps and their replacements are in
+[fjs/AGENTS.md](../fjs/AGENTS.md#no-quadratic-loops).
 
 This is not the premature optimization the rule above forbids: it changes no
 design, adds no special case, and keeps the code simple. Constant factors are
